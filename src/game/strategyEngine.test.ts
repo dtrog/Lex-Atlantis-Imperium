@@ -1,0 +1,135 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  advanceGlobalCycle,
+  craftRecipe,
+  createInitialCampaign,
+  declareAlliance,
+  draftImperialLaw,
+  draftTargetedCustomLaw,
+  establishTradeRoute,
+  evaluateEnding,
+  executeShadowScheme,
+  leverageRivalScandal,
+  resolveNarrativeChoice,
+  uncoverRivalScandal,
+  unlockSkillNode,
+} from './strategyEngine';
+
+const defaultProfile = {
+  name: 'Valerius Corvus',
+  roleId: 'magnate' as const,
+  companionId: 'justiciar' as const,
+  sigilId: 'trident' as const,
+};
+
+test('trade routes generate net Dinarii and route 5% semantic tax (§A.7) to AMS Treasury', () => {
+  let state = createInitialCampaign(defaultProfile);
+  const initialRoutes = state.tradeRoutes.length;
+  state = establishTradeRoute(state, 'mediterranean', 'north_atlantic');
+  assert.equal(state.tradeRoutes.length, initialRoutes + 1);
+
+  const dinariiBefore = state.dinarii;
+  const treasuryBefore = state.amsTreasury;
+  state = advanceGlobalCycle(state);
+  assert.equal(state.cycle, 2);
+  assert.ok(state.dinarii > dinariiBefore);
+  assert.ok(state.amsTreasury > treasuryBefore);
+});
+
+test('political manipulation: uncover scandal, leverage _Schuld, and draft targeted custom laws', () => {
+  let state = createInitialCampaign(defaultProfile);
+  const factionBefore = state.rivalFactions.find((f) => f.id === 'geneva_coalition')!;
+  assert.equal(factionBefore.scandal.discovered, false);
+
+  state = uncoverRivalScandal(state, 'geneva_coalition');
+  const afterProbe = state.rivalFactions.find((f) => f.id === 'geneva_coalition')!;
+  assert.equal(afterProbe.scandal.discovered, true);
+  assert.equal(state.stats.scandalsUncovered, 1);
+
+  state = leverageRivalScandal(state, 'geneva_coalition', 'exposed');
+  const afterExpose = state.rivalFactions.find((f) => f.id === 'geneva_coalition')!;
+  assert.equal(afterExpose.stigmatizedSuffix, '_Schuld');
+  assert.ok(afterExpose.influence < factionBefore.influence);
+
+  state = draftTargetedCustomLaw(
+    state,
+    'clause_word_seeding_trap',
+    'geneva_coalition',
+    'Geneva Implicit Covenant Act'
+  );
+  const afterLaw = state.rivalFactions.find((f) => f.id === 'geneva_coalition')!;
+  assert.ok(afterLaw.influence < afterExpose.influence);
+  assert.equal(state.draftedCustomLaws.length, 1);
+  assert.equal(afterLaw.disenfranchised, true);
+});
+
+test('skill tree prerequisites, crafting, alliances, schemes, and optimized laws work cleanly', () => {
+  let state = createInitialCampaign(defaultProfile);
+  // Cannot unlock tier 2 without tier 1
+  const blocked = unlockSkillNode(state, 'martial_2');
+  assert.equal(blocked.unlockedSkillIds.length, 0);
+
+  state = unlockSkillNode(state, 'martial_1');
+  assert.ok(state.unlockedSkillIds.includes('martial_1'));
+  state = unlockSkillNode(state, 'martial_2');
+  assert.ok(state.unlockedSkillIds.includes('martial_2'));
+
+  // Craft item
+  const invBefore = state.inventory.length;
+  state = craftRecipe(state, 'craft_promethium_rifle');
+  assert.equal(state.inventory.length, invBefore + 1);
+  assert.equal(state.stats.itemsCrafted, 1);
+
+  // Enact optimized law §14.3 Mimetic Incursion
+  state = { ...state, dinarii: 500 };
+  state = draftImperialLaw(state, 'law_mimetic_incursion');
+  assert.ok(state.enactedLawIds.includes('law_mimetic_incursion'));
+
+  // Alliance & shadow scheme
+  state = declareAlliance(state, 'north_atlantic');
+  assert.equal(state.nations.find((n) => n.id === 'north_atlantic')?.stance, 'allied');
+
+  const stabBefore = state.nations.find((n) => n.id === 'europa')!.stability;
+  state = executeShadowScheme(state, 'europa');
+  assert.ok(state.nations.find((n) => n.id === 'europa')!.stability < stabBefore);
+});
+
+test('branching narrative and multi-ending evaluation resolve all four endings', () => {
+  let state = createInitialCampaign(defaultProfile);
+  state = resolveNarrativeChoice(state, 'ch_1_trial', 'ch1_audit');
+  assert.ok(state.resolvedChapterIds.includes('ch_1_trial'));
+
+  assert.equal(
+    evaluateEnding({
+      ...state,
+      dominance: 100,
+      alignment: { tyranny: 50, shadow: 10, symbiosis: 10, ethicalDebt: 4 },
+    }),
+    'sovereign_leviathan'
+  );
+  assert.equal(
+    evaluateEnding({
+      ...state,
+      dominance: 100,
+      alignment: { tyranny: 10, shadow: 60, symbiosis: 15, ethicalDebt: 4 },
+    }),
+    'shadow_syndicate'
+  );
+  assert.equal(
+    evaluateEnding({
+      ...state,
+      dominance: 100,
+      alignment: { tyranny: 10, shadow: 15, symbiosis: 70, ethicalDebt: 2 },
+    }),
+    'perpetual_dynasty'
+  );
+  assert.equal(
+    evaluateEnding({
+      ...state,
+      dominance: 40,
+      alignment: { tyranny: 20, shadow: 10, symbiosis: 10, ethicalDebt: 24 },
+    }),
+    'codex_infamiae_exile'
+  );
+});

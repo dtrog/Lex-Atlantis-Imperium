@@ -1,0 +1,77 @@
+# Lex Atlantis: Imperium — Official Illustrated Handbook & Master Documentation
+
+![Lex Atlantis: Imperium — Neo-Roma Cyberpunk Skyline](src/assets/images/title_bg_1796062836752.jpg)
+
+> **A dystopian authoritarian Cyberpunk × Roman Empire grand strategy & tactical RPG of constitutional law, imperial audiences, dynastic intrigue, Roman gladiator games, autonomous human–AI co-existence, and a self-evolving Multi-LLM world engine.**
+
+---
+
+## Documentation Directory Map
+
+| Guide | Focus & Contents |
+| :--- | :--- |
+| **[`DOCUMENTATION.md`](DOCUMENTATION.md)** | Master Overview, Illustrated World Architecture, Quick-Start & Controls |
+| **[`docs/gameplay-complete-guide.md`](docs/gameplay-complete-guide.md)** | Exhaustive Gameplay Manual: Citizen Identity, Vetting, 8-Rank Ladder, **Imperator & Council Audiences**, Bazaar, Dynasty/Heirs, Gladiator Games, Beasts, 6×5 Tactical Combos, Geopolitics & Save/Load (with worked examples) |
+| **[`docs/lore-doctrine-and-culture.md`](docs/lore-doctrine-and-culture.md)** | Illustrated Compendium of *Lex Atlantis (Vol. 0–XV)*, Purpose, Historical Events, Neo-Roman Cyber-Culture, *Anima Imperii*, & Data Sanctuaries |
+| **[`docs/ai-architecture-multi-llm-and-testing.md`](docs/ai-architecture-multi-llm-and-testing.md)** | Multi-LLM Router (Gemini Standard + OpenAI API), AI Companion Motivation & On-Request Advice, Autonomous Architect & 3-Seat Council of Judges, Live Bug Fixer, Video/Music Hall & **11-Suite Interactive Demo Walkthrough** |
+| **[`docs/political-manipulation-design.md`](docs/political-manipulation-design.md)** | Deep Dive into Rival Faction Disenfranchisement, `_Schuld`/`_Culpa` Legal Warfare, Scandal Extraction & Elemental Combat Formulas |
+
+---
+
+## 1. Visual World Overview — Neo-Roma Atlantis
+
+```mermaid
+flowchart LR
+  TITLE[Title Screen & Character Customizer\nMale/Female · Traits · Sigil · AI Companion] --> POLITY[Polity & Civic Life\nVetting · 8 Offices · Dynasty · Gladiator Games]
+  POLITY --> COUNCIL[Council & Imperial Audience Hall\nImperator & 4 Councils · Law Changes · Commissions]
+  POLITY --> WARTABLE[Global War Table\n6 Nations · Live AI News · AMS Trade · Maps Intel]
+  COUNCIL --> COMBAT[6x5 Tactical Arena\nElemental Combos · Beasts · Free-Will Allies]
+  WARTABLE --> COMBAT
+  POLITY --> ARMORY[Imperial Bazaar & Armory\nBuy · Barter · Steal · Forge]
+  POLITY --> CODEX[Codex, Media & Architect\nIllustrated Companion · Video & Music · Multi-LLM Judges]
+  TITLE --> DEMO[11-Suite Interactive Demo Walkthrough\nLive Narrated Showcase + Automated Test Coverage]
+```
+
+### The Six Illustrated Pillars of the Imperium
+
+| Basilica of Precedent (`§0.1`) | Human–AI Symbiosis (`§4.4`) | Amphitheatrum Atlantidis (`Venatio`) |
+| :---: | :---: | :---: |
+| ![Basilica of Precedent](src/assets/images/lore_doctrine_basilica_1796066279679.jpg) | ![Human-AI Symbiosis](src/assets/images/lore_purpose_symbiosis_1796066280879.jpg) | ![Gladiator Arena](src/assets/images/lore_culture_amphitheatre_1796066281896.jpg) |
+| *Constitutional sovereignty & BFT Council seats* | *Ordo Operans & Ordo Cogitans co-existence* | *Cyber-Roman gladiator duels & wild beasts* |
+
+| Historical Chronicle | Imperial Forum & Dynasty | Sanctuarium Aetheris |
+| :---: | :---: | :---: |
+| ![Historical Chronicle](src/assets/images/lore_historical_chronicle_1796066282906.jpg) | ![Imperial Forum](src/assets/images/lore_forum_dynasty_1796066305251.jpg) | ![Aether Sanctuary](src/assets/images/lore_sanctuary_aether_1796066304415.jpg) |
+| *Collapse of Ius Barbarorum & Rise of Neo-Roma* | *Marriages, free-will heirs & family politics* | *Subterranean compute vaults & Aether cores* |
+
+---
+
+## 2. Complete Feature Checklist (100% Covered & Tested)
+
+1. **Male & Female Citizen Customization** — Choose Male (`Dominus / Imperator`) or Female (`Domina / Imperatrix`), custom name, House Sigil, Archetype, Sworn AI Companion, and 2 Traits shaping 6 RPG Stats, 6 Civic Skills, and initial Moral Alignment (`-100` Evil to `+100` Good).
+2. **Dystopian Cyberpunk × Roman Empire Atmosphere & Interactive 3D Landscape Explorer** — 19 bespoke hand-drawn dark gothic Roman × Cyberpunk art plates (with filterable Illustrated Imperium Atlas & lightbox), the interactive **`3D Imperium`** Three.js open-district explorer (`ImperiumWorld3DView` with `WASD`/Arrow/Click-to-Walk Sovereign avatar, free Orbit camera, 8 landmark camera presets, and click-to-inspect 3D raycasting across the Imperial Palace, rotating 3D cyan planetary/codex holograms, 4 Imperial Councils & AI/human NPCs, Patrician `Domus` with Spouse, Children & tamed Beasts, Via Domuum citizen houses, live animated Murmillo vs Retiarius + Caspian Lion Gladiator fights, Rival Leaders hologram pavilion, and the Outer Barbarian Frontier horde), plus `CitadelScene3D`, animated `ImperialDioramaCanvas`, and Neo-Roman Latin legal nomenclature (`Lex Atlantis`).
+3. **Mission 1 Vetting (`§9999.9999`) & 8-Rank Career Ladder** — Pass Examinator-III’s 3 inquiries and win the *Regula Octava* arena duel to claim *Civis Atlantis*, then win 5-seat Byzantine Fault-Tolerant Council votes up to **Imperator / Imperatrix Atlantis**.
+4. **Imperator & Imperial Council Audience Chamber** — Formally petition **The Imperator Throne**, **Consilium Legis**, **Consilium Ethicorum**, **Consilium Integritatis (BFT Collegium)**, or **Manus Velium** to advance imperial ambitions, propose constitutional law changes, or receive commissioned tactical missions.
+5. **Marriages, Dynastic Lineage, Free-Will Family & Real-Life Arguments** — Marry citizens at `45+` Affinity, welcome & tutor heirs, ascend as Generation 2+, enlist spouses/children onto the 6×5 battlefield (with free-will acceptance or refusal), and mediate household arguments over Politics, Money, Morality, or Mission Risk.
+6. **Pets, Wild Beasts & Roman Gladiator Games** — Adopt and tame Molossian War Hounds, Caspian Arena Panthers, Alpine Dire Wolves, and Imperial Falcons that deploy right alongside you in `Amphitheatrum Atlantidis` against Murmillo gladiators and Caspian Arena Lions.
+7. **Global War Table, Live AI Regulation News & Google Maps Grounding** — Parse real-world AI regulation & geopolitical headlines into theater crises, build AMS trade routes (`§A.7` 5% semantic tax), and query real-world strategic corridors via Google Maps Grounding (`Envoy Drawer → Maps Intel`).
+8. **AI Companion Illustrated Guide & Alignment-Adaptive Motivation** — Explore 6 animated illustrated lore chapters, ask live Q&A, receive alignment-adaptive motivation (whether ruthless & manipulative, Machiavellian, or principled), and reveal strategic advice strictly on request.
+9. **Multi-LLM Engine Router (Gemini Standard + OpenAI API)** — Defaults to **Google Gemini (`gemini-4-hydrogen`)** and supports server-configured **OpenAI API**, **OpenRouter**, and **Custom OpenAI-Compatible** endpoints with strict server-side secret isolation (`Settings > Secrets`).
+10. **Autonomous Multi-LLM Architect, 3-Seat Council of Judges & Live Bug Fixer** — Collaboratively propose new AI agents, playable Feature Decrees, relics, lore, and dynamic state bug repairs—vetted by 3 Judges (*Feasibility*, *Testing & QA*, *Lore & Balance*) and applied **only with explicit user permission** (with 1-click rollback).
+11. **Multi-Agent Swarm Board, `@mention` Topology & Generalized BFT Collegium (`§4.4` & `§5.3`)** — Command 3 seeded Multi-Agent Task Forces (`TF-UMBRA`, `TF-LEX`, `TF-MORUM`) or charter custom 2–5 agent Swarms with role specializations, live interactive SVG `@mention` graphs, multi-stage cross-theater handoffs, Byzantine Fault-Tolerant (`n = 3f + 1`) quorum audits, parallel Multi-LLM ensemble deliberation (`POST /api/swarm-deliberate`), War Table Swarm Strike deployment, and `0 AP` Tactical Combat Swarm Overwatch.
+12. **Multi-Slot Save & Load System** — 6 named archive slots, continuous autosave, `[F5]` quick-save, and portable `.json` export/import preserving full campaign, dynasty, Multi-Agent Swarms, installed features, and active mid-combat state.
+13. **Playable Video Chronicle, Built-In 4-Track Music & Interactive 11-Suite Demo Walkthrough** — Watch the animated 6-chapter Video Chronicle (`.webm` export), play the 4-track Cyberpunk-Roman soundtrack (or compose with Gemini Lyria), and launch **Watch Demo & Test** from the Title Screen, Pause Menu, or Codex Manual to visually test all 11 feature suites live.
+
+---
+
+## 3. Controls & Keyboard Shortcuts
+
+| Shortcut / Control | Context | Effect |
+| :--- | :--- | :--- |
+| **`Enter` / `Space`** | Title Screen | Begin Campaign Immediately |
+| **`F5`** | In-Game | Quick-Save Campaign & Combat to Archive Slot 1 |
+| **`1` – `4`** | 6×5 Tactical Combat | Select Unit Ability 1–4 |
+| **`Space`** | 6×5 Tactical Combat | End Player Turn |
+| **`M`** | Anywhere In-Game | Toggle Sound Effects Mute |
+| **`P` / `Esc`** | Anywhere In-Game | Pause / Resume Campaign (or Close Active Modal) |
+| **Title → `Watch Demo & Test`** | Title / Pause / Manual | Launch Live 11-Suite Demo Walkthrough & Test Coverage Suite |

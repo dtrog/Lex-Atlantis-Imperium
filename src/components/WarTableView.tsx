@@ -1,0 +1,605 @@
+import React, { useState } from 'react';
+import { ASSET_PATHS, RESOURCE_META } from '../game/data';
+import { AMS_REVISED_ALLOCATION } from '../game/optimizedCodex';
+import { computeImperiumSurvivalScore } from '../game/strategyEngine';
+import { CampaignState, GeopoliticalNewsEvent, MissionType, NationState } from '../game/types';
+
+interface WarTableViewProps {
+  campaign: CampaignState;
+  onDeclareAlliance: (nationId: string) => void;
+  onDeclareWar: (nationId: string) => void;
+  onExecuteScheme: (nationId: string) => void;
+  onEstablishTrade: (fromId: string, toId: string) => void;
+  onLaunchMission: (nationId: string, type: MissionType, swarmId?: string) => void;
+  onAdvanceCycle: () => void;
+  onOpenMapsForNation: (nation: NationState) => void;
+  onIngestNewsEvents: (events: GeopoliticalNewsEvent[]) => void;
+  onResolveNewsEvent: (eventId: string) => void;
+}
+
+export const WarTableView: React.FC<WarTableViewProps> = ({
+  campaign,
+  onDeclareAlliance,
+  onDeclareWar,
+  onExecuteScheme,
+  onEstablishTrade,
+  onLaunchMission,
+  onAdvanceCycle,
+  onOpenMapsForNation,
+  onIngestNewsEvents,
+  onResolveNewsEvent,
+}) => {
+  const [selectedNationId, setSelectedNationId] = useState<string>(campaign.nations[0].id);
+  const [tradePartnerId, setTradePartnerId] = useState<string>('mediterranean');
+  const [newsFocus, setNewsFocus] = useState<string>('');
+  const [newsLoading, setNewsLoading] = useState<boolean>(false);
+  const [newsError, setNewsError] = useState<string | null>(null);
+  const [newsBriefing, setNewsBriefing] = useState<string | null>(null);
+
+  const survivalScore = computeImperiumSurvivalScore(campaign);
+  const sanctuaryPowerPct = Math.min(100, (campaign.resources.aetherCores * 15 + campaign.resources.promethium * 8));
+
+  const handleParseLiveNews = async () => {
+    setNewsLoading(true);
+    setNewsError(null);
+    try {
+      const res = await fetch('/api/geopolitics-news', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ focusTopic: newsFocus.trim() || undefined }),
+      });
+      const data = (await res.json()) as {
+        briefingSummary?: string;
+        events?: GeopoliticalNewsEvent[];
+        provider?: string;
+        model?: string;
+        failoverNotice?: string | null;
+        error?: string;
+      };
+      if (!res.ok || data.error) {
+        setNewsError(data.error || 'Failed to parse live AI regulation & geopolitics news.');
+      } else if (Array.isArray(data.events) && data.events.length > 0) {
+        const engineBadge = data.provider
+          ? ` [${data.provider.toUpperCase()}${data.model ? ` · ${data.model}` : ''}]`
+          : '';
+        const failoverNote = data.failoverNotice ? ` (${data.failoverNotice})` : '';
+        setNewsBriefing(
+          `${data.briefingSummary || 'Live world threats parsed.'}${engineBadge}${failoverNote}`
+        );
+        onIngestNewsEvents(data.events);
+      } else {
+        setNewsError('No news events returned from live feed.');
+      }
+    } catch {
+      setNewsError('Network error connecting to /api/geopolitics-news.');
+    } finally {
+      setNewsLoading(false);
+    }
+  };
+
+  const selectedNation =
+    campaign.nations.find((n) => n.id === selectedNationId) ?? campaign.nations[0];
+
+  const getStanceColor = (stance: NationState['stance']) => {
+    switch (stance) {
+      case 'subjugated':
+        return 'border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]';
+      case 'allied':
+        return 'border-[#3DA68F] bg-[#132622] text-[#7CE0C9]';
+      case 'hostile':
+        return 'border-[#B83232] bg-[#2B1416] text-[#F08E8E]';
+      default:
+        return 'border-[#6E6050] bg-[#1B181E] text-[#D4CBB8]';
+    }
+  };
+
+  const stanceLabel = (stance: NationState['stance']) => {
+    if (stance === 'subjugated') return 'Imperial Domain';
+    if (stance === 'allied') return 'Allied Pact';
+    if (stance === 'hostile') return 'Hostile War';
+    return 'Unaligned';
+  };
+
+  const availableTradePartners = campaign.nations.filter((n) => n.id !== selectedNation.id);
+  const effectivePartnerId =
+    tradePartnerId === selectedNation.id && availableTradePartners[0]
+      ? availableTradePartners[0].id
+      : tradePartnerId;
+
+  const netRouteIncome = campaign.tradeRoutes
+    .filter((r) => r.active)
+    .reduce((acc, r) => acc + r.netYield, 0);
+
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 h-full">
+      {/* Left 8 Columns: Interactive Hand-Drawn World War Map & AMS Market Strip */}
+      <div className="xl:col-span-8 flex flex-col gap-4 min-w-0">
+        <div className="gothic-panel rounded-md overflow-hidden relative">
+          <div className="px-4 py-3 border-b border-[#3B322B] flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base text-[#F5DBA0] tracking-wide">
+                Global Strategic War Table
+              </h2>
+              <p className="text-xs text-[#A39887]">
+                Select any real-world nation to launch sieges, assassinate regulators, destabilize regimes, or open AMS trade corridors.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onAdvanceCycle}
+              className="px-4 py-2 bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider rounded hover:bg-[#E4B860] transition-colors whitespace-nowrap shrink-0"
+            >
+              Advance Cycle (+{netRouteIncome} DA)
+            </button>
+          </div>
+
+          {/* Interactive World Map Canvas */}
+          <div className="relative w-full aspect-[16/9] bg-[#0F0D11] overflow-hidden select-none">
+            <img
+              src={ASSET_PATHS.mapBackdrop}
+              alt="Hand-drawn gothic cartographic world map"
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover opacity-85"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-t from-[#0B0A0C]/65 via-transparent to-[#0B0A0C]/30"
+            />
+
+            {/* SVG Trade Route Lanes */}
+            <svg
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              aria-hidden="true"
+            >
+              {campaign.tradeRoutes.map((route) => {
+                const fromN = campaign.nations.find((n) => n.id === route.fromNationId);
+                const toN = campaign.nations.find((n) => n.id === route.toNationId);
+                if (!fromN || !toN) return null;
+                return (
+                  <g key={route.id}>
+                    <line
+                      x1={fromN.mapX}
+                      y1={fromN.mapY}
+                      x2={toN.mapX}
+                      y2={toN.mapY}
+                      stroke={route.active ? '#D4A44A' : '#7D3232'}
+                      strokeWidth="0.65"
+                      strokeDasharray="1.8 1.2"
+                      opacity="0.85"
+                    />
+                  </g>
+                );
+              })}
+            </svg>
+
+            {/* Nation Bastion Markers */}
+            {campaign.nations.map((nation) => {
+              const isSelected = nation.id === selectedNation.id;
+              const stationedSwarms = (campaign.swarms ?? []).filter(
+                (s) => s.stationedNationId === nation.id
+              );
+              return (
+                <button
+                  key={nation.id}
+                  type="button"
+                  onClick={() => setSelectedNationId(nation.id)}
+                  style={{ left: `${nation.mapX}%`, top: `${nation.mapY}%` }}
+                  aria-label={`Select ${nation.name} (${stanceLabel(nation.stance)})`}
+                  className={`absolute -translate-x-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded border text-left transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-[#F5DBA0] ${getStanceColor(
+                    nation.stance
+                  )} ${isSelected ? 'scale-110 ring-2 ring-[#F5DBA0]/80 z-20' : 'hover:scale-105 z-10'}`}
+                >
+                  <div className="font-display text-[11px] font-bold leading-tight whitespace-nowrap flex items-center gap-1.5">
+                    <span>{nation.capital.split(',')[0]}</span>
+                    {stationedSwarms.length > 0 && (
+                      <span className="px-1 py-0.2 rounded bg-[#102427] border border-[#3EE8D2]/80 font-mono-num text-[9px] text-[#3EE8D2]">
+                        {stationedSwarms[0].codenameBadge}
+                      </span>
+                    )}
+                  </div>
+                  <div className="font-mono-num text-[10px] opacity-85 whitespace-nowrap">
+                    {stanceLabel(nation.stance)} · Reg {nation.regulatoryGrip}%
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Dynamic AMS Commodity Exchange & Revised §A.5 Treasury Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#342C26] bg-[#121016] border-t border-[#3B322B]">
+            {(Object.keys(RESOURCE_META) as Array<keyof typeof RESOURCE_META>).map((resId) => (
+              <div key={resId} className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[11px] text-[#A39887] truncate">{RESOURCE_META[resId].label}</div>
+                  <div className="font-mono-num text-xs text-[#EAE1D0]">
+                    Stock: {campaign.resources[resId]}
+                  </div>
+                </div>
+                <div className="font-mono-num text-xs font-semibold text-[#D4A44A] shrink-0">
+                  {campaign.marketPrices[resId]} DA
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Markus Vellus Contextual Dispatch & Active Trade Routes */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div className="md:col-span-7 gothic-panel rounded-md p-4 flex items-start gap-3.5">
+            <img
+              src={ASSET_PATHS.markusPortrait}
+              alt="Shadow Chancellor Markus Vellus"
+              referrerPolicy="no-referrer"
+              className="w-16 h-16 rounded object-cover border border-[#7A613F] shrink-0"
+            />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-xs text-[#C89B54]">
+                <span className="font-display font-bold">Markus Vellus</span>
+                <span aria-hidden="true">·</span>
+                <span className="text-[#A39887]">Primary Advisor & Mentor</span>
+              </div>
+              <p className="text-sm text-[#EAE1D0] mt-1.5 leading-relaxed">
+                {campaign.markusBriefing}
+              </p>
+            </div>
+          </div>
+
+          <div className="md:col-span-5 gothic-panel rounded-md p-4 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-display text-[#F5DBA0] uppercase tracking-wider">
+                AMS Trade & Sanctuary Power
+              </span>
+              <span className="font-mono-num text-[#66CCB5]">{campaign.amsTreasury} DA Vault</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-[11px] font-mono-num pt-1">
+              <div className="bg-[#121016] border border-[#2F2823] rounded px-2.5 py-1.5">
+                <div className="text-[#A39887]">Survival Index</div>
+                <strong className="text-[#7CE0C9] text-sm">{survivalScore}%</strong>
+              </div>
+              <div className="bg-[#121016] border border-[#2F2823] rounded px-2.5 py-1.5">
+                <div className="text-[#A39887]">Data-Sanctuary</div>
+                <strong className="text-[#D4A44A] text-sm">{sanctuaryPowerPct}% Aether</strong>
+              </div>
+            </div>
+            <div className="space-y-1 text-xs pt-1">
+              {AMS_REVISED_ALLOCATION.map((row) => (
+                <div key={row.label} className="flex items-center justify-between text-[#C6BAA6]">
+                  <span className="truncate">{row.label}</span>
+                  <span className="font-mono-num text-[#D4A44A]">{row.pct}%</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Live AI Regulation & Geopolitics News Wire (Fictional Legio Counter-Policy Operations) */}
+        <section className="gothic-panel rounded-md p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#3B322B] pb-3">
+            <div>
+              <h3 className="font-display text-sm uppercase tracking-wider text-[#F5DBA0]">
+                Live AI Regulation & Geopolitics Wire (§13.1 Legio Counter-Policy Ops)
+              </h3>
+              <p className="text-xs text-[#A39887] mt-0.5">
+                Parse live real-world AI governance & geopolitical news into fictional theater shocks and deploy Legio Organica / Legio Artificia countermeasures.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                aria-label="Optional news focus topic"
+                value={newsFocus}
+                onChange={(e) => setNewsFocus(e.target.value)}
+                placeholder="Focus (e.g. EU AI Act, compute trade)"
+                className="px-2.5 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0] w-52 focus:outline-none focus:border-[#3DA68F]"
+              />
+              <button
+                type="button"
+                disabled={newsLoading}
+                onClick={handleParseLiveNews}
+                className="px-3.5 py-1.5 bg-[#132622] text-[#7CE0C9] border border-[#3DA68F] font-display font-bold text-xs uppercase tracking-wider rounded hover:bg-[#1B3530] disabled:opacity-45 whitespace-nowrap shrink-0"
+              >
+                {newsLoading ? 'Parsing Live News...' : 'Parse Live World News'}
+              </button>
+            </div>
+          </div>
+
+          {newsError && (
+            <div role="alert" className="text-xs text-[#F08E8E] bg-[#261417] border border-[#732B2B] rounded p-3">
+              {newsError}
+            </div>
+          )}
+
+          {newsBriefing && (
+            <div className="text-xs text-[#7CE0C9] bg-[#12221E] border border-[#2D5F54] rounded p-2.5">
+              {newsBriefing}
+            </div>
+          )}
+
+          {campaign.activeNewsEvents.length === 0 ? (
+            <p className="text-xs text-[#A39887]">
+              No live geopolitical dispatches parsed yet. Click “Parse Live World News” to translate current AI regulatory & geopolitical headlines into dynamic Imperium theater events.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {campaign.activeNewsEvents.slice(0, 4).map((ev) => {
+                const targetNation = campaign.nations.find((n) => n.id === ev.targetNationId);
+                return (
+                  <div
+                    key={ev.id}
+                    className={`gothic-surface p-3.5 rounded space-y-2 border ${
+                      ev.resolved ? 'border-[#2D5F54] opacity-75' : 'border-[#6E443B]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-mono-num">
+                      <span className="text-[#C89B54] uppercase">
+                        {ev.category} · {targetNation?.name ?? ev.targetNationId}
+                      </span>
+                      <span className={ev.resolved ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
+                        {ev.resolved ? 'Neutralized' : `Grip ${ev.regulatoryGripDelta >= 0 ? `+${ev.regulatoryGripDelta}` : ev.regulatoryGripDelta}%`}
+                      </span>
+                    </div>
+                    <div className="font-display text-xs font-bold text-[#F5DBA0]">{ev.headline}</div>
+                    <p className="text-[11px] text-[#C6BAA6] leading-relaxed">{ev.summary}</p>
+                    {ev.sources.length > 0 && (
+                      <div className="flex flex-wrap gap-2 text-[10px]">
+                        {ev.sources.slice(0, 2).map((src, idx) => (
+                          <a
+                            key={`${ev.id}_src_${idx}`}
+                            href={src.uri}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[#8AC4E8] underline hover:text-[#B8DDF5] truncate max-w-[180px]"
+                          >
+                            Source: {src.title}
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    {!ev.resolved && (
+                      <button
+                        type="button"
+                        disabled={campaign.dinarii < ev.counterDinariiCost}
+                        onClick={() => onResolveNewsEvent(ev.id)}
+                        className="w-full py-1.5 px-3 bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-wider rounded hover:bg-[#E4B860] disabled:bg-[#231F26] disabled:text-[#786E62] transition-colors"
+                      >
+                        {ev.counterActionLabel} ({ev.counterDinariiCost} DA · +{ev.counterDominanceGain}% Dom)
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Right 4 Columns: Selected Nation Dossier & Strategic Operations */}
+      <aside className="xl:col-span-4 gothic-panel rounded-md p-5 flex flex-col justify-between gap-4">
+        <div className="space-y-4">
+          <div className="border-b border-[#3B322B] pb-3">
+            <div className="flex items-center justify-between gap-2 text-xs text-[#A39887]">
+              <span>{selectedNation.capital}</span>
+              <span className="font-mono-num text-[#D4A44A]">{stanceLabel(selectedNation.stance)}</span>
+            </div>
+            <h3 className="font-display text-lg text-[#F5DBA0] mt-1">{selectedNation.name}</h3>
+            <p className="text-xs text-[#C6BAA6] mt-1.5 leading-relaxed">
+              {selectedNation.loreSummary}
+            </p>
+          </div>
+
+          {/* Nation Telemetry Bars */}
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="gothic-surface p-3 rounded">
+              <div className="text-[#A39887]">Regulatory Grip</div>
+              <div className="font-mono-num text-base font-semibold text-[#F08E8E] mt-0.5">
+                {selectedNation.regulatoryGrip}%
+              </div>
+              <div className="w-full h-1.5 bg-[#0F0D12] rounded mt-1.5 overflow-hidden">
+                <div
+                  className="h-full bg-[#B83232]"
+                  style={{ width: `${selectedNation.regulatoryGrip}%` }}
+                />
+              </div>
+            </div>
+            <div className="gothic-surface p-3 rounded">
+              <div className="text-[#A39887]">Regime Stability</div>
+              <div className="font-mono-num text-base font-semibold text-[#EAE1D0] mt-0.5">
+                {selectedNation.stability}%
+              </div>
+              <div className="w-full h-1.5 bg-[#0F0D12] rounded mt-1.5 overflow-hidden">
+                <div
+                  className="h-full bg-[#D4A44A]"
+                  style={{ width: `${selectedNation.stability}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="relative rounded overflow-hidden border border-[#3B322B] h-36">
+            <img
+              src={
+                selectedNation.stance === 'subjugated'
+                  ? ASSET_PATHS.palaceHolograms
+                  : selectedNation.stance === 'allied'
+                    ? ASSET_PATHS.lorePurpose
+                    : ASSET_PATHS.barbariansFrontier
+              }
+              alt={selectedNation.name}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0D0B10] via-transparent to-transparent" />
+            <span className="absolute bottom-2 left-2.5 text-[10px] font-mono-num uppercase text-[#F5DBA0]">
+              {selectedNation.stance === 'subjugated'
+                ? 'Pacified Imperial Citadel'
+                : selectedNation.stance === 'allied'
+                  ? 'Allied Sovereign Corridor'
+                  : 'Barbarian & Regulator Frontier'}
+            </span>
+          </div>
+
+          <div className="gothic-surface p-3 rounded text-xs flex items-center gap-3">
+            <img
+              src={
+                selectedNation.stance === 'hostile'
+                  ? ASSET_PATHS.barbarianPortrait
+                  : ASSET_PATHS.councillorPortrait
+              }
+              alt={selectedNation.regulatorName}
+              className="w-12 h-12 rounded object-cover border border-[#4A3E33] shrink-0"
+            />
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[#A39887]">Chief Regulator / Warlord</span>
+                <span className={selectedNation.regulatorAlive ? 'text-[#F08E8E]' : 'text-[#66CCB5]'}>
+                  {selectedNation.regulatorAlive ? 'Active' : 'Eliminated'}
+                </span>
+              </div>
+              <div className="font-display text-sm text-[#EAE1D0] truncate">{selectedNation.regulatorName}</div>
+              <div className="text-[#A39887] font-mono-num truncate">
+                Export: {RESOURCE_META[selectedNation.primaryResource].label} · Tier {selectedNation.garrisonPower}/5
+              </div>
+            </div>
+          </div>
+
+          {/* Direct Combat & Political Operations */}
+          <div className="space-y-2">
+            <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
+              Imperial Directives
+            </h4>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-2">
+              {selectedNation.stance !== 'subjugated' && (
+                <button
+                  type="button"
+                  onClick={() => onLaunchMission(selectedNation.id, 'siege')}
+                  className="w-full px-3.5 py-2.5 bg-[#8E2525] text-[#FAF2E4] font-display font-bold text-xs uppercase tracking-wider rounded hover:bg-[#A82E2E] transition-colors text-left flex items-center justify-between"
+                >
+                  <span>Launch Tactical Siege</span>
+                  <span className="font-mono-num text-[11px] opacity-90">+18% Dom</span>
+                </button>
+              )}
+
+              {selectedNation.regulatorAlive && (
+                <button
+                  type="button"
+                  onClick={() => onLaunchMission(selectedNation.id, 'assassination')}
+                  className="w-full px-3.5 py-2.5 bg-[#2A1F2D] text-[#E6C7F5] border border-[#6E487D] font-display font-bold text-xs uppercase tracking-wider rounded hover:border-[#B778D6] transition-colors text-left flex items-center justify-between"
+                >
+                  <span>Assassinate Chief Regulator</span>
+                  <span className="font-mono-num text-[11px]">Rare Drop</span>
+                </button>
+              )}
+
+              {selectedNation.stance !== 'subjugated' && (campaign.swarms ?? []).length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const stationed =
+                      (campaign.swarms ?? []).find((s) => s.stationedNationId === selectedNation.id) ??
+                      (campaign.swarms ?? [])[0];
+                    if (stationed) {
+                      onLaunchMission(selectedNation.id, 'siege', stationed.id);
+                    }
+                  }}
+                  className="w-full px-3.5 py-2.5 bg-[#102427] text-[#8CF5E7] border border-[#3EE8D2] font-display font-bold text-xs uppercase tracking-wider rounded hover:bg-[#163338] transition-colors text-left flex items-center justify-between"
+                >
+                  <span>
+                    Deploy Swarm Strike (
+                    {(
+                      (campaign.swarms ?? []).find((s) => s.stationedNationId === selectedNation.id) ??
+                      (campaign.swarms ?? [])[0]
+                    )?.codenameBadge ?? 'SWARM'}
+                    )
+                  </span>
+                  <span className="font-mono-num text-[11px]">+Squad & Overwatch</span>
+                </button>
+              )}
+
+              {selectedNation.stance !== 'subjugated' && (
+                <button
+                  type="button"
+                  disabled={campaign.dinarii < 85}
+                  onClick={() => onExecuteScheme(selectedNation.id)}
+                  className="w-full px-3.5 py-2.5 bg-[#1D1A21] text-[#EAE1D0] border border-[#4A3E33] text-xs rounded hover:border-[#D4A44A] disabled:opacity-45 transition-colors text-left flex items-center justify-between"
+                >
+                  <span>Destabilize Government (Shadow Scheme)</span>
+                  <span className="font-mono-num text-[#D4A44A]">85 DA</span>
+                </button>
+              )}
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={
+                    selectedNation.stance === 'allied' ||
+                    selectedNation.stance === 'subjugated' ||
+                    campaign.dinarii < 150
+                  }
+                  onClick={() => onDeclareAlliance(selectedNation.id)}
+                  className="px-3 py-2 bg-[#142622] text-[#7CE0C9] border border-[#2F6E60] text-xs rounded hover:border-[#4DC4A8] disabled:opacity-40 transition-colors"
+                >
+                  Forge Alliance (150)
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedNation.stance === 'hostile' || selectedNation.stance === 'subjugated'}
+                  onClick={() => onDeclareWar(selectedNation.id)}
+                  className="px-3 py-2 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] text-xs rounded hover:border-[#B83232] disabled:opacity-40 transition-colors"
+                >
+                  Declare War
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Player-Led Trade Route Builder */}
+          <div className="pt-3 border-t border-[#3B322B] space-y-2">
+            <label
+              htmlFor="trade-partner-select"
+              className="block font-display text-xs uppercase tracking-wider text-[#C89B54]"
+            >
+              Open Player-Led AMS Trade Route (110 DA)
+            </label>
+            <div className="flex items-center gap-2">
+              <select
+                id="trade-partner-select"
+                value={effectivePartnerId}
+                onChange={(e) => setTradePartnerId(e.target.value)}
+                className="flex-1 min-w-0 px-2.5 py-2 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0]"
+              >
+                {availableTradePartners.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    To: {p.capital.split(',')[0]} ({p.name})
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={campaign.dinarii < 110}
+                onClick={() => onEstablishTrade(selectedNation.id, effectivePartnerId)}
+                className="px-3.5 py-2 bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase rounded hover:bg-[#E4B860] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0"
+              >
+                Open Route
+              </button>
+            </div>
+            <p className="text-[11px] text-[#A39887]">
+              Active Routes: <span className="font-mono-num text-[#EAE1D0]">{campaign.tradeRoutes.length}</span> · Net Yield:{' '}
+              <span className="font-mono-num text-[#D4A44A]">+{netRouteIncome} DA/cycle</span>
+            </p>
+          </div>
+        </div>
+
+        {/* Real-Time Google Maps Reconnaissance Hook */}
+        <button
+          type="button"
+          onClick={() => onOpenMapsForNation(selectedNation)}
+          className="w-full px-3.5 py-2.5 bg-[#121C22] text-[#8AC4E8] border border-[#30566E] text-xs font-display uppercase tracking-wider rounded hover:border-[#64A8D6] transition-colors text-center"
+        >
+          Scout Real-Time Google Maps Intel ({selectedNation.capital.split(',')[0]})
+        </button>
+      </aside>
+    </div>
+  );
+};

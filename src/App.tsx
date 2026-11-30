@@ -1,0 +1,1253 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ArmoryView } from './components/ArmoryView';
+import { CharacterCustomizer } from './components/CharacterCustomizer';
+import { CodexView } from './components/CodexView';
+import { CouncilView, GeneratedMission } from './components/CouncilView';
+import { DemoWalkthroughOverlay } from './components/DemoWalkthroughOverlay';
+import { EnvoyDrawer } from './components/EnvoyDrawer';
+import { EndingModal, PauseModal } from './components/GameModals';
+import { HouseSigilIcon } from './components/GothicIcons';
+import { ImperiumWorld3DView } from './components/ImperiumWorld3DView';
+import { PolityView } from './components/PolityView';
+import { SaveLoadModal } from './components/SaveLoadModal';
+import { SkillTreeView } from './components/SkillTreeView';
+import { TacticalCombatView } from './components/TacticalCombatView';
+import { TitleScreen } from './components/TitleScreen';
+import { WarTableView } from './components/WarTableView';
+import { applyAudienceOutcome, AudienceOutcome } from './game/audienceEngine';
+import { audioEngine } from './game/audio';
+import {
+  createInitialDemoResults,
+  DEMO_WALKTHROUGH_STEPS,
+  DemoStepResult,
+  executeDemoStep,
+} from './game/demoWalkthrough';
+import {
+  activateCompanionGuidance,
+  buildCombatOutcome,
+  createCombatEncounter,
+  executeAbility,
+  executeEnemyTurn,
+  executeMove,
+  triggerSwarmOverwatch,
+} from './game/combatEngine';
+import {
+  acceptSwarmHandoff,
+  applyLiveSwarmDeliberation,
+  createCustomSwarm,
+  dispatchPlayerSwarmDirective,
+  launchSwarmOperation,
+  runBftConsensus,
+  setSwarmAutonomyMode,
+} from './game/swarmEngine';
+import {
+  adoptOrTameBeast,
+  ascendAsHeir,
+  barterMarketItem,
+  buyMarketItem,
+  CitizenInteractionKind,
+  designateHeir,
+  dissolveMarriage,
+  interactWithCitizen,
+  performPurgatioRitual,
+  proposeMarriage,
+  requestMissionAllySupport,
+  resolveFamilyArgument,
+  stealMarketItem,
+  triggerFamilyArgument,
+  tutorHeir,
+  welcomeHeir,
+} from './game/lifeSimEngine';
+import {
+  answerVettingInquiry,
+  applyForDoctrinalOffice,
+  applyGeminiCollaboration,
+  GeminiCollabPayload,
+  getOfficeDef,
+  issuePolityDirective,
+  stepAutonomousPolity,
+  vetNewAutonomousCitizen,
+} from './game/polityEngine';
+import {
+  advanceGlobalCycle,
+  applyCombatOutcome,
+  applyGeopoliticalNewsEvents,
+  craftRecipe,
+  createInitialCampaign,
+  declareAlliance,
+  declareWar,
+  draftImperialLaw,
+  draftTargetedCustomLaw,
+  equipItem,
+  establishTradeRoute,
+  executeShadowScheme,
+  leverageRivalScandal,
+  resolveNarrativeChoice,
+  resolveNewsCounterAction,
+  uncoverRivalScandal,
+  unlockSkillNode,
+} from './game/strategyEngine';
+import {
+  hasAnySavedGame,
+  loadMostRecentSave,
+  SaveGamePayload,
+  saveGameToSlot,
+} from './game/saveSystem';
+import {
+  ActiveTheater,
+  ArchitectProposal,
+  AutonomousMissionKind,
+  CampaignState,
+  CharacterProfile,
+  CombatState,
+  DoctrinalOfficeId,
+  GameScreen,
+  GeopoliticalNewsEvent,
+  HeirDoctrineFocus,
+  ImperialLaw,
+  MissionType,
+  NationState,
+} from './game/types';
+import {
+  applyArchitectProposal,
+  repairCampaignAnomalies,
+  triggerInstalledFeature,
+  uninstallInstalledFeature,
+} from './game/worldArchitect';
+
+const DEFAULT_PROFILE: CharacterProfile = {
+  name: 'Valerius Corvus',
+  gender: 'male',
+  roleId: 'arbitrator',
+  companionId: 'sentinel',
+  sigilId: 'aquila',
+  traitIds: ['ascetic_jurist', 'silver_tongued'],
+};
+
+export default function App() {
+  const autostart =
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('autostart') === '1';
+
+  const [savedExists, setSavedExists] = useState<boolean>(() => hasAnySavedGame());
+  const [saveModalOpen, setSaveModalOpen] = useState<boolean>(false);
+  const [saveModalMode, setSaveModalMode] = useState<'both' | 'load_only'>('both');
+  const [systemToast, setSystemToast] = useState<string | null>(null);
+  const [screen, setScreen] = useState<GameScreen>(autostart ? 'playing' : 'title');
+  const [theater, setTheater] = useState<ActiveTheater>('polity');
+  const [campaign, setCampaign] = useState<CampaignState>(() => createInitialCampaign(DEFAULT_PROFILE));
+  const [combat, setCombat] = useState<CombatState | null>(null);
+  const [muted, setMuted] = useState<boolean>(false);
+  const [sandboxContinued, setSandboxContinued] = useState<boolean>(false);
+
+  // Dynamically synthesized Gemini AI laws & missions
+  const [extraLaws, setExtraLaws] = useState<ImperialLaw[]>([]);
+  const [generatedMissions, setGeneratedMissions] = useState<GeneratedMission[]>([]);
+
+  // Context-Aware Envoy & Google Maps Agent Drawer
+  const [envoyOpen, setEnvoyOpen] = useState<boolean>(false);
+  const [envoyMode, setEnvoyMode] = useState<'advisor' | 'swarm' | 'maps' | 'llm'>('advisor');
+  const [focusedNationForMaps, setFocusedNationForMaps] = useState<NationState | null>(null);
+
+  // Interactive Live Demo Walkthrough & Full-Feature Test Coverage state
+  const [demoActive, setDemoActive] = useState<boolean>(false);
+  const [demoPlaying, setDemoPlaying] = useState<boolean>(false);
+  const [demoStepIndex, setDemoStepIndex] = useState<number>(0);
+  const [demoSpeed, setDemoSpeed] = useState<1 | 2 | 4>(1);
+  const [demoCompleted, setDemoCompleted] = useState<boolean>(false);
+  const [demoResults, setDemoResults] = useState<DemoStepResult[]>(() => createInitialDemoResults());
+  const [demoPolityTab, setDemoPolityTab] = useState<
+    'citizens' | 'swarm' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle' | null
+  >(null);
+  const [demoCouncilTab, setDemoCouncilTab] = useState<
+    'audience' | 'politics' | 'laws' | 'history' | 'codex' | null
+  >(null);
+  const [demoCodexSection, setDemoCodexSection] = useState<
+    'companion' | 'manual' | 'architect' | 'analysis' | 'events' | 'lore' | null
+  >(null);
+  const [demoRevealAdvice, setDemoRevealAdvice] = useState<boolean>(false);
+  const preDemoSnapshotRef = useRef<{
+    screen: GameScreen;
+    theater: ActiveTheater;
+    campaign: CampaignState;
+    combat: CombatState | null;
+    extraLaws: ImperialLaw[];
+  } | null>(null);
+  const demoStateRef = useRef<{ campaign: CampaignState; combat: CombatState | null }>({
+    campaign,
+    combat,
+  });
+  demoStateRef.current = { campaign, combat };
+
+  // Sync document.body.dataset.state strictly to the Game State Machine
+  useEffect(() => {
+    const mapped = screen === 'customize' ? 'title' : screen;
+    document.body.dataset.state = mapped;
+  }, [screen]);
+
+  // Persist autosave cleanly through saveSystem
+  useEffect(() => {
+    if (screen === 'playing') {
+      const res = saveGameToSlot('autosave', campaign, combat, theater, extraLaws);
+      if (res.ok) setSavedExists(true);
+    }
+  }, [campaign, combat, theater, extraLaws, screen]);
+
+  const showToast = useCallback((msg: string) => {
+    setSystemToast(msg);
+    window.setTimeout(() => {
+      setSystemToast((prev) => (prev === msg ? null : prev));
+    }, 4200);
+  }, []);
+
+  const applyLoadedPayload = useCallback(
+    (payload: SaveGamePayload, notice: string) => {
+      audioEngine.playSealStamp();
+      setCampaign(payload.campaign);
+      setCombat(payload.combat);
+      setTheater(payload.combat ? 'combat' : payload.theater);
+      setExtraLaws(payload.extraLaws ?? []);
+      setSandboxContinued(Boolean(payload.campaign.endingReached));
+      setScreen('playing');
+      setSavedExists(true);
+      showToast(notice);
+    },
+    [showToast]
+  );
+
+  // Trigger Ending modal automatically if endingReached
+  useEffect(() => {
+    if (campaign.endingReached && !sandboxContinued && screen === 'playing') {
+      if (campaign.endingReached === 'codex_infamiae_exile') {
+        audioEngine.playDefeat();
+      } else {
+        audioEngine.playVictory();
+      }
+      setScreen('gameover');
+    }
+  }, [campaign.endingReached, sandboxContinued, screen]);
+
+  const startNewCampaign = useCallback((profile: CharacterProfile) => {
+    audioEngine.playSealStamp();
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    setCampaign(createInitialCampaign(profile));
+    setCombat(null);
+    setTheater('polity');
+    setSandboxContinued(false);
+    setScreen('playing');
+  }, []);
+
+  const resumeSavedCampaign = useCallback(() => {
+    const payload = loadMostRecentSave();
+    if (!payload) {
+      startNewCampaign(DEFAULT_PROFILE);
+      return;
+    }
+    applyLoadedPayload(payload, `Resumed "${payload.label}".`);
+  }, [startNewCampaign, applyLoadedPayload]);
+
+  // Execute one live Demo Walkthrough step + real UI navigation + live /api/llm-config check
+  const runDemoStepAtIndex = useCallback(
+    (index: number) => {
+      const clamped = Math.max(0, Math.min(DEMO_WALKTHROUGH_STEPS.length - 1, index));
+      const spec = DEMO_WALKTHROUGH_STEPS[clamped];
+      const startedAt = performance.now();
+
+      setDemoStepIndex(clamped);
+      setDemoResults((prev) =>
+        prev.map((r, i) => (i === clamped ? { ...r, status: 'running' } : r))
+      );
+
+      const { campaign: curCampaign, combat: curCombat } = demoStateRef.current;
+      const out = executeDemoStep(spec.id, curCampaign, curCombat);
+
+      setCampaign(out.campaign);
+      setCombat(out.combat);
+      setScreen('playing');
+      setTheater(spec.ui.theater);
+      setDemoPolityTab(spec.ui.politySubTab ?? null);
+      setDemoCouncilTab(spec.ui.councilTab ?? null);
+      setDemoCodexSection(spec.ui.codexSection ?? null);
+      setDemoRevealAdvice(Boolean(spec.ui.revealCompanionAdvice));
+      setEnvoyOpen(Boolean(spec.ui.envoyOpen));
+      if (spec.ui.envoyMode) setEnvoyMode(spec.ui.envoyMode);
+      setSaveModalOpen(Boolean(spec.ui.saveModalOpen));
+
+      const allPassed = out.assertions.length > 0 && out.assertions.every((a) => a.passed);
+      const elapsed = Math.max(1, Math.round(performance.now() - startedAt));
+
+      setDemoResults((prev) =>
+        prev.map((r, i) =>
+          i === clamped
+            ? {
+                ...r,
+                status: allPassed ? 'passed' : 'failed',
+                assertions: out.assertions,
+                summaryNote: out.summaryNote,
+                durationMs: elapsed,
+              }
+            : r
+        )
+      );
+
+      // Step 9 (multi_llm_config): also perform real live HTTP check against /api/llm-config
+      if (spec.id === 'multi_llm_config') {
+        fetch('/api/llm-config')
+          .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
+          .then(({ ok, d }) => {
+            const liveCheckPassed =
+              ok &&
+              Array.isArray(d?.providers) &&
+              d.providers.some((p: { id?: string }) => p.id === 'gemini');
+            setDemoResults((prev) =>
+              prev.map((r, i) => {
+                if (i !== clamped) return r;
+                const nextAssertions = [
+                  ...r.assertions.filter((a) => !a.label.startsWith('Live /api/llm-config')),
+                  {
+                    label: 'Live /api/llm-config Endpoint Verified',
+                    passed: liveCheckPassed,
+                    detail: liveCheckPassed
+                      ? `HTTP 200 · Active: ${d.activeProvider}/${d.activeModel} (${d.providers.length} providers)`
+                      : 'Failed to reach /api/llm-config',
+                  },
+                ];
+                return {
+                  ...r,
+                  status: nextAssertions.every((a) => a.passed) ? 'passed' : 'failed',
+                  assertions: nextAssertions,
+                };
+              })
+            );
+          })
+          .catch(() => {
+            // Keep deterministic checks intact if offline
+          });
+      }
+
+      if (clamped === DEMO_WALKTHROUGH_STEPS.length - 1) {
+        setDemoCompleted(true);
+        setDemoPlaying(false);
+        audioEngine.playVictory();
+      } else {
+        audioEngine.playClick();
+      }
+    },
+    []
+  );
+
+  const startDemoWalkthrough = useCallback(() => {
+    audioEngine.playSealStamp();
+    preDemoSnapshotRef.current = {
+      screen,
+      theater,
+      campaign,
+      combat,
+      extraLaws,
+    };
+    setDemoResults(createInitialDemoResults());
+    setDemoCompleted(false);
+    setDemoActive(true);
+    setDemoPlaying(true);
+    setSaveModalOpen(false);
+    setEnvoyOpen(false);
+    runDemoStepAtIndex(0);
+  }, [screen, theater, campaign, combat, extraLaws, runDemoStepAtIndex]);
+
+  // Auto-advance timer while demo is playing
+  useEffect(() => {
+    if (!demoActive || !demoPlaying || demoCompleted) return;
+    const spec = DEMO_WALKTHROUGH_STEPS[demoStepIndex];
+    if (!spec) return;
+    const delay = Math.max(900, Math.round(spec.durationMs / demoSpeed));
+    const timer = window.setTimeout(() => {
+      if (demoStepIndex < DEMO_WALKTHROUGH_STEPS.length - 1) {
+        runDemoStepAtIndex(demoStepIndex + 1);
+      } else {
+        setDemoCompleted(true);
+        setDemoPlaying(false);
+      }
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [demoActive, demoPlaying, demoCompleted, demoStepIndex, demoSpeed, runDemoStepAtIndex]);
+
+  const exitDemoKeepState = useCallback(() => {
+    setDemoActive(false);
+    setDemoPlaying(false);
+    setEnvoyOpen(false);
+    showToast('Demo Walkthrough ended — continuing with the enriched campaign state.');
+  }, [showToast]);
+
+  const exitDemoRestoreState = useCallback(() => {
+    const snap = preDemoSnapshotRef.current;
+    setDemoActive(false);
+    setDemoPlaying(false);
+    setEnvoyOpen(false);
+    setSaveModalOpen(false);
+    if (snap) {
+      setCampaign(snap.campaign);
+      setCombat(snap.combat);
+      setTheater(snap.theater);
+      setExtraLaws(snap.extraLaws);
+      setScreen(snap.screen);
+    }
+  }, []);
+
+  const launchCombatMission = useCallback(
+    (nationId: string, missionType: MissionType, bonusDinarii = 0, swarmId?: string) => {
+      const nation = campaign.nations.find((n) => n.id === nationId) ?? campaign.nations[0];
+      audioEngine.playSealStamp();
+      const encounter = createCombatEncounter(nation, missionType, campaign, {
+        swarmId: swarmId ?? null,
+        bonusDinarii,
+      });
+      setCombat(encounter);
+      setTheater('combat');
+    },
+    [campaign]
+  );
+
+  const handleEndCombatTurn = useCallback(() => {
+    if (!combat || combat.phase !== 'player') return;
+    audioEngine.playClick();
+    const afterEnemy = executeEnemyTurn(combat, campaign.profile.companionId);
+    if (afterEnemy.phase === 'defeat') {
+      audioEngine.playDefeat();
+    }
+    setCombat(afterEnemy);
+  }, [combat, campaign.profile.companionId]);
+
+  const handleConcludeCombat = useCallback(() => {
+    if (!combat) return;
+    const outcome = buildCombatOutcome(combat, campaign);
+    if (outcome.victory) {
+      audioEngine.playVictory();
+    } else {
+      audioEngine.playDefeat();
+    }
+    const returnTheater: ActiveTheater =
+      combat.missionType === 'vetting_duel' ||
+      combat.missionType === 'brawl' ||
+      combat.missionType === 'gladiator_games'
+        ? 'polity'
+        : 'wartable';
+
+    setCampaign((prev) => applyCombatOutcome(prev, outcome));
+    setCombat(null);
+    setTheater(returnTheater);
+  }, [combat, campaign]);
+
+  // Global keyboard bindings: Enter/Space on Title, Esc/P Pause, M Mute, 1-4 & Space in Combat
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+      if (screen === 'title' && !isTyping && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        startNewCampaign(DEFAULT_PROFILE);
+        return;
+      }
+
+      if (isTyping) return;
+
+      if (e.key === 'm' || e.key === 'M') {
+        const nextMuted = audioEngine.toggleMute();
+        setMuted(nextMuted);
+        return;
+      }
+
+      if (e.key === 'F5' && screen === 'playing') {
+        e.preventDefault();
+        const res = saveGameToSlot('slot_1', campaign, combat, theater, extraLaws);
+        if (res.ok) {
+          setSavedExists(true);
+          audioEngine.playSealStamp();
+          showToast('Quick-Saved campaign to Ledger Slot 1 [F5].');
+        }
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        if (saveModalOpen) {
+          setSaveModalOpen(false);
+          return;
+        }
+        if (envoyOpen) {
+          setEnvoyOpen(false);
+          return;
+        }
+        if (screen === 'playing') {
+          setScreen('paused');
+        } else if (screen === 'paused') {
+          setScreen('playing');
+        }
+        return;
+      }
+
+      if (e.key === 'p' || e.key === 'P') {
+        if (screen === 'playing') {
+          setScreen('paused');
+        } else if (screen === 'paused') {
+          setScreen('playing');
+        }
+        return;
+      }
+
+      // Tactical combat hotkeys (1-4 select ability, Space ends turn)
+      if (screen === 'playing' && theater === 'combat' && combat && combat.phase === 'player') {
+        if (e.key === ' ') {
+          e.preventDefault();
+          handleEndCombatTurn();
+          return;
+        }
+        if (['1', '2', '3', '4'].includes(e.key)) {
+          const idx = Number(e.key) - 1;
+          const unit = combat.units.find((u) => u.id === combat.selectedUnitId && u.faction === 'player');
+          if (unit && unit.abilityIds[idx]) {
+            audioEngine.playClick();
+            setCombat((prev) => (prev ? { ...prev, selectedAbilityId: unit.abilityIds[idx] } : prev));
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [screen, theater, combat, saveModalOpen, envoyOpen, startNewCampaign, handleEndCombatTurn]);
+
+  if (screen === 'title') {
+    return (
+      <>
+        <TitleScreen
+          hasSavedCampaign={savedExists}
+          onStartCampaign={() => startNewCampaign(DEFAULT_PROFILE)}
+          onContinueCampaign={resumeSavedCampaign}
+          onOpenLoadModal={() => {
+            audioEngine.playClick();
+            setSaveModalMode('load_only');
+            setSaveModalOpen(true);
+          }}
+          onCustomize={() => {
+            audioEngine.playClick();
+            setScreen('customize');
+          }}
+          onStartDemo={startDemoWalkthrough}
+        />
+        <SaveLoadModal
+          open={saveModalOpen}
+          mode={saveModalMode}
+          campaign={campaign}
+          combat={combat}
+          theater={theater}
+          extraLaws={extraLaws}
+          onLoadPayload={applyLoadedPayload}
+          onSaveComplete={(msg) => {
+            setSavedExists(true);
+            showToast(msg);
+          }}
+          onClose={() => setSaveModalOpen(false)}
+        />
+      </>
+    );
+  }
+
+  if (screen === 'customize') {
+    return (
+      <CharacterCustomizer
+        initialProfile={campaign.profile}
+        onConfirm={(profile) => startNewCampaign(profile)}
+        onBack={() => setScreen('title')}
+      />
+    );
+  }
+
+  const office = getOfficeDef(campaign.currentOfficeId);
+  const genderedOfficeTitle =
+    campaign.profile.gender === 'female' && office.id === 'imperator'
+      ? 'Imperatrix Atlantis'
+      : office.title;
+
+  const themeBorderClass =
+    campaign.visualTheme === 'cyber_cyan'
+      ? 'border-b-[#3EE8D2]/70 shadow-[0_2px_20px_rgba(62,232,210,0.14)]'
+      : campaign.visualTheme === 'crimson_siege'
+        ? 'border-b-[#E04B56]/70 shadow-[0_2px_20px_rgba(224,75,86,0.16)]'
+        : campaign.visualTheme === 'obsidian_eclipse'
+          ? 'border-b-[#C792E8]/70 shadow-[0_2px_20px_rgba(199,146,232,0.15)]'
+          : 'border-b-[#343040]';
+
+  return (
+    <div className="min-h-screen w-full bg-[#0B0A0C] text-[#EAE1D0] flex flex-col">
+      {/* Unified World-Matched Imperial HUD Top Strip */}
+      <header className={`sticky top-0 z-30 bg-[#10111A]/95 backdrop-blur border-b px-3 xl:px-5 py-2 flex flex-wrap xl:flex-nowrap items-center justify-between gap-2.5 ${themeBorderClass}`}>
+        {/* Left: Operative Identity, Office & Core Readouts */}
+        <div className="flex items-center gap-3 min-w-0 shrink-0">
+          <div className="flex items-center gap-2 text-[#F5DBA0] whitespace-nowrap shrink-0">
+            <HouseSigilIcon sigil={campaign.profile.sigilId} className="w-5 h-5 text-[#E0B04E]" />
+            <div className="leading-tight">
+              <div className="font-display text-xs xl:text-sm font-bold tracking-wide">
+                {campaign.profile.name}
+              </div>
+              <div className="text-[10px] font-mono-num text-[#9DA7BA]">
+                {genderedOfficeTitle} · {campaign.dynasty.houseName}
+              </div>
+            </div>
+          </div>
+
+          <div className="hidden sm:flex items-center gap-2 text-[11px] font-mono-num border-l border-[#2B2F3E] pl-2.5">
+            <span title="Global Imperial Dominance">
+              <span className="text-[#8E98AD] mr-0.5">DOM</span>
+              <strong className="text-[#F5DBA0]">{campaign.dominance}%</strong>
+            </span>
+            <span aria-hidden="true" className="text-[#3C4154]">·</span>
+            <span title="Denarius Atlantis Treasury">
+              <span className="text-[#8E98AD] mr-0.5">DA</span>
+              <strong className="text-[#E0B04E]">{campaign.dinarii}</strong>
+            </span>
+            <span aria-hidden="true" className="text-[#3C4154]">·</span>
+            <span title="Ethical Standing (-100 Pure Evil to +100 Pure Good)">
+              <span className="text-[#8E98AD] mr-0.5">ETH</span>
+              <strong
+                className={
+                  campaign.ethicalScore <= -25
+                    ? 'text-[#F08E8E]'
+                    : campaign.ethicalScore >= 25
+                      ? 'text-[#3EE8D2]'
+                      : 'text-[#EAE1D0]'
+                }
+              >
+                {campaign.ethicalScore > 0 ? `+${campaign.ethicalScore}` : campaign.ethicalScore}
+              </strong>
+            </span>
+            <span aria-hidden="true" className="text-[#3C4154]">·</span>
+            <span title="Campaign Cycle">
+              <span className="text-[#8E98AD] mr-0.5">CYC</span>
+              <strong className="text-[#EAE1D0]">{campaign.cycle}</strong>
+            </span>
+          </div>
+        </div>
+
+        {/* Center: 8 Game Theater Tabs (including 3D Imperium Landscape Explorer + Polity & Life + Codex) */}
+        <nav aria-label="Campaign Theaters" className="flex items-center gap-1 overflow-x-auto">
+          {(
+            [
+              ['polity', campaign.vetting.completed ? 'Polity' : 'Vetting'],
+              ['world3d', '3D Imperium'],
+              ['wartable', 'War Table'],
+              ['combat', combat ? 'Battle' : 'Skirmish'],
+              ['council', 'Council'],
+              ['codex', 'Codex'],
+              ['skills', `Skills (${campaign.skillPoints})`],
+              ['armory', 'Armory'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => {
+                audioEngine.playClick();
+                if (id === 'combat' && !combat) {
+                  launchCombatMission(campaign.nations[0].id, 'assassination');
+                } else {
+                  setTheater(id);
+                }
+              }}
+              className={`px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 ${
+                theater === id
+                  ? 'bg-[#251E18] border-[#E0B04E] text-[#F5DBA0] shadow-[0_0_10px_rgba(224,176,78,0.18)]'
+                  : 'bg-[#151622] border-[#2E3142] text-[#A4AEBF] hover:border-[#6B573C] hover:text-[#EAE1D0]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        {/* Right: Save/Load + Envoy/Maps Toggle + Utility Controls (Mute [M], Pause [P]) */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.playClick();
+              setSaveModalMode('both');
+              setSaveModalOpen(true);
+            }}
+            title="Save or Load Imperial Ledger (F5 Quick-Save)"
+            className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border border-[#5B492A] bg-[#1E1915] text-[#F5DBA0] hover:border-[#E0B04E] transition-colors whitespace-nowrap shrink-0"
+          >
+            Save
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.playClick();
+              setEnvoyMode('swarm');
+              setEnvoyOpen((o) => (envoyMode === 'swarm' ? !o : true));
+            }}
+            title="Open Multi-Agent Swarm Feed & Cross-Theater Handoffs"
+            className={`px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 ${
+              envoyOpen && envoyMode === 'swarm'
+                ? 'bg-[#102427] border-[#3EE8D2] text-[#8CF5E7]'
+                : 'bg-[#151622] border-[#2C4B4F] text-[#3EE8D2] hover:border-[#3EE8D2]'
+            }`}
+          >
+            Swarms ({(campaign.swarms ?? []).length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.playClick();
+              setEnvoyMode('advisor');
+              setEnvoyOpen((o) => !o);
+            }}
+            className={`px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 ${
+              envoyOpen
+                ? 'bg-[#112A2B] border-[#3EE8D2] text-[#3EE8D2]'
+                : 'bg-[#151622] border-[#2C4B4F] text-[#7CE0C9] hover:border-[#3EE8D2]'
+            }`}
+          >
+            Envoy & Maps
+          </button>
+
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={muted ? 'Unmute Audio [M]' : 'Mute Audio [M]'}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              setMuted(audioEngine.toggleMute());
+            }}
+            className="w-7 h-7 rounded border border-[#343040] bg-[#151622] text-[#C6BAA6] hover:border-[#E0B04E] hover:text-[#F5DBA0] flex items-center justify-center text-xs font-mono-num"
+          >
+            {muted ? 'M×' : '♪'}
+          </button>
+
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Pause Campaign [P]"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              setScreen('paused');
+            }}
+            className="w-7 h-7 rounded border border-[#343040] bg-[#151622] text-[#C6BAA6] hover:border-[#E0B04E] hover:text-[#F5DBA0] flex items-center justify-center text-xs font-mono-num"
+          >
+            II
+          </button>
+        </div>
+      </header>
+
+      {/* Main Playfield Container */}
+      <main className={`flex-1 w-full max-w-[1440px] mx-auto p-4 md:p-5 ${demoActive ? 'pb-44' : ''}`}>
+        {theater === 'polity' && (
+          <PolityView
+            campaign={campaign}
+            externalSubTab={demoActive ? demoPolityTab : null}
+            onAnswerVetting={(inquiryId, optionIdx) => {
+              audioEngine.playClick();
+              const res = answerVettingInquiry(campaign, inquiryId, optionIdx);
+              setCampaign(res.state);
+              return { accepted: res.accepted, feedback: res.feedback };
+            }}
+            onLaunchVettingDuel={() => launchCombatMission(campaign.nations[0].id, 'vetting_duel')}
+            onLaunchAlleyBrawl={() => launchCombatMission(campaign.nations[0].id, 'brawl')}
+            onLaunchGladiatorGames={() => launchCombatMission(campaign.nations[0].id, 'gladiator_games')}
+            onApplyOffice={(officeId: DoctrinalOfficeId, statement: string) => {
+              audioEngine.playSealStamp();
+              const res = applyForDoctrinalOffice(campaign, officeId, statement);
+              setCampaign(res.state);
+              return { approved: res.approved, message: res.message };
+            }}
+            onStepPolity={() => {
+              audioEngine.playClick();
+              setCampaign((prev) => stepAutonomousPolity(prev));
+            }}
+            onIssueDirective={(
+              agentId: string,
+              partnerAgentId: string | undefined,
+              kind: AutonomousMissionKind,
+              targetNationId: string
+            ) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => issuePolityDirective(prev, agentId, partnerAgentId, kind, targetNationId));
+            }}
+            onVetNewCitizen={(name, role) => {
+              audioEngine.playSealStamp();
+              const res = vetNewAutonomousCitizen(campaign, name, role);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onApplyGeminiCollab={(payload: GeminiCollabPayload) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => applyGeminiCollaboration(prev, payload));
+            }}
+            onInteractCitizen={(agentId: string, action: CitizenInteractionKind) => {
+              audioEngine.playClick();
+              const res = interactWithCitizen(campaign, agentId, action);
+              setCampaign(res.state);
+              return { success: res.success, summary: res.summary };
+            }}
+            onPerformPurgatio={() => {
+              audioEngine.playSealStamp();
+              const res = performPurgatioRitual(campaign);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onProposeMarriage={(agentId: string) => {
+              audioEngine.playSealStamp();
+              const res = proposeMarriage(campaign, agentId);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onDissolveMarriage={() => {
+              audioEngine.playClick();
+              const res = dissolveMarriage(campaign);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onWelcomeHeir={(heirName: string, doctrineFocus: HeirDoctrineFocus) => {
+              audioEngine.playSealStamp();
+              const res = welcomeHeir(campaign, heirName, doctrineFocus);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onTutorHeir={(heirId: string) => {
+              audioEngine.playClick();
+              const res = tutorHeir(campaign, heirId);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onDesignateHeir={(heirId: string) => {
+              audioEngine.playClick();
+              setCampaign((prev) => designateHeir(prev, heirId));
+            }}
+            onAscendAsHeir={(heirId: string) => {
+              audioEngine.playVictory();
+              const res = ascendAsHeir(campaign, heirId);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onAdoptOrTameBeast={(beastId: string) => {
+              audioEngine.playSealStamp();
+              const res = adoptOrTameBeast(campaign, beastId);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onRequestMissionAlly={(target) => {
+              audioEngine.playClick();
+              const res = requestMissionAllySupport(campaign, target);
+              setCampaign(res.state);
+              return { accepted: res.accepted, message: res.message };
+            }}
+            onTriggerFamilyArgument={(topic) => {
+              audioEngine.playClick();
+              const res = triggerFamilyArgument(campaign, topic);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onResolveFamilyArgument={(choiceId: string) => {
+              audioEngine.playSealStamp();
+              const res = resolveFamilyArgument(campaign, choiceId);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onLaunchSwarmOperation={(swarmId, kind, targetNationId, autonomyMode) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => launchSwarmOperation(prev, swarmId, kind, targetNationId, autonomyMode));
+            }}
+            onSetSwarmMode={(swarmId, mode) => {
+              audioEngine.playClick();
+              setCampaign((prev) => setSwarmAutonomyMode(prev, swarmId, mode));
+            }}
+            onCreateCustomSwarm={(params) => {
+              audioEngine.playSealStamp();
+              const res = createCustomSwarm(campaign, params);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onAcceptHandoff={(handoffId) => {
+              audioEngine.playSealStamp();
+              const res = acceptSwarmHandoff(campaign, handoffId);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onRunBftConsensus={(params) => {
+              audioEngine.playSealStamp();
+              const res = runBftConsensus(campaign, params);
+              setCampaign(res.state);
+            }}
+            onDispatchSwarmDirective={(text, channel) => {
+              audioEngine.playClick();
+              setCampaign((prev) => dispatchPlayerSwarmDirective(prev, text, channel));
+            }}
+            onApplyLiveSwarmDeliberation={(payload) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => applyLiveSwarmDeliberation(prev, payload));
+            }}
+            onDeploySwarmToBattle={(nationId, missionType, swarmId) =>
+              launchCombatMission(nationId, missionType, 0, swarmId)
+            }
+            onExplore3DWorld={() => {
+              audioEngine.playClick();
+              setTheater('world3d');
+            }}
+          />
+        )}
+
+        {theater === 'world3d' && (
+          <ImperiumWorld3DView
+            campaign={campaign}
+            onNavigateTheater={(nextTheater) => {
+              audioEngine.playClick();
+              if (nextTheater === 'combat' && !combat) {
+                launchCombatMission(campaign.nations[0].id, 'assassination');
+              } else {
+                setTheater(nextTheater);
+              }
+            }}
+            onLaunchGladiatorGames={() => launchCombatMission(campaign.nations[0].id, 'gladiator_games')}
+            onLaunchFrontierBattle={(nationId, missionType) => launchCombatMission(nationId, missionType)}
+          />
+        )}
+
+        {theater === 'wartable' && (
+          <WarTableView
+            campaign={campaign}
+            onDeclareAlliance={(id) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => declareAlliance(prev, id));
+            }}
+            onDeclareWar={(id) => {
+              audioEngine.playAttack(true);
+              setCampaign((prev) => declareWar(prev, id));
+            }}
+            onExecuteScheme={(id) => {
+              audioEngine.playClick();
+              setCampaign((prev) => executeShadowScheme(prev, id));
+            }}
+            onEstablishTrade={(fromId, toId) => {
+              audioEngine.playCoins();
+              setCampaign((prev) => establishTradeRoute(prev, fromId, toId));
+            }}
+            onLaunchMission={(id, type, swarmId) => launchCombatMission(id, type, 0, swarmId)}
+            onAdvanceCycle={() => {
+              audioEngine.playCoins();
+              setCampaign((prev) => advanceGlobalCycle(prev));
+            }}
+            onOpenMapsForNation={(nation) => {
+              audioEngine.playClick();
+              setFocusedNationForMaps(nation);
+              setEnvoyMode('maps');
+              setEnvoyOpen(true);
+            }}
+            onIngestNewsEvents={(events: GeopoliticalNewsEvent[]) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => applyGeopoliticalNewsEvents(prev, events));
+            }}
+            onResolveNewsEvent={(eventId: string) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => resolveNewsCounterAction(prev, eventId));
+            }}
+          />
+        )}
+
+        {theater === 'combat' && combat && (
+          <TacticalCombatView
+            combat={combat}
+            campaign={campaign}
+            onSelectUnit={(unitId) => {
+              audioEngine.playClick();
+              const unit = combat.units.find((u) => u.id === unitId);
+              setCombat((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      selectedUnitId: unitId,
+                      selectedAbilityId: unit?.abilityIds[0] ?? prev.selectedAbilityId,
+                    }
+                  : prev
+              );
+            }}
+            onSelectAbility={(abilityId) => {
+              audioEngine.playClick();
+              setCombat((prev) => (prev ? { ...prev, selectedAbilityId: abilityId } : prev));
+            }}
+            onMoveUnit={(unitId, x, y) => {
+              audioEngine.playStep();
+              setCombat((prev) =>
+                prev ? executeMove(prev, unitId, x, y, campaign.profile.companionId) : prev
+              );
+            }}
+            onCastAbility={(unitId, abilityId, x, y) => {
+              const prevCombos = combat.combosTriggered;
+              const next = executeAbility(combat, unitId, abilityId, x, y, campaign);
+              if (next.combosTriggered > prevCombos) {
+                audioEngine.playComboDetonation();
+              } else {
+                audioEngine.playAttack(false);
+              }
+              setCombat(next);
+            }}
+            onToggleAdviceHighlight={() => {
+              audioEngine.playClick();
+              setCombat((prev) =>
+                prev ? { ...prev, showAdviceHighlight: !prev.showAdviceHighlight } : prev
+              );
+            }}
+            onActivateCompanionBuff={() => {
+              audioEngine.playSealStamp();
+              setCombat((prev) =>
+                prev ? activateCompanionGuidance(prev, campaign.profile.companionId) : prev
+              );
+            }}
+            onTriggerSwarmOverwatch={() => {
+              audioEngine.playComboDetonation();
+              setCombat((prev) => (prev ? triggerSwarmOverwatch(prev, campaign) : prev));
+            }}
+            onEndTurn={handleEndCombatTurn}
+            onConcludeCombat={handleConcludeCombat}
+          />
+        )}
+
+        {theater === 'council' && (
+          <CouncilView
+            campaign={campaign}
+            extraLaws={extraLaws}
+            generatedMissions={generatedMissions}
+            externalTab={demoActive ? demoCouncilTab : null}
+            onAddExtraLaw={(law) => {
+              audioEngine.playSealStamp();
+              setExtraLaws((prev) => [law, ...prev]);
+              setCampaign((prev) => ({
+                ...prev,
+                customImperialLaws: [law, ...(prev.customImperialLaws ?? [])],
+              }));
+            }}
+            onAddGeneratedMission={(mission) => {
+              audioEngine.playSealStamp();
+              setGeneratedMissions((prev) => [mission, ...prev]);
+            }}
+            onLaunchGeneratedMission={(mission) =>
+              launchCombatMission(mission.targetNationId, mission.missionType, mission.bonusDinarii)
+            }
+            onApplyAudienceOutcome={(outcome: AudienceOutcome) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => applyAudienceOutcome(prev, outcome));
+              showToast(`Audience sealed: ${outcome.decreeSummary}`);
+            }}
+            onResolveNarrative={(chId, choiceId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => resolveNarrativeChoice(prev, chId, choiceId));
+            }}
+            onDraftImperialLaw={(lawId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const customFound = extraLaws.find((l) => l.id === lawId);
+                const withSyncedCustom =
+                  customFound && !(prev.customImperialLaws ?? []).some((l) => l.id === lawId)
+                    ? { ...prev, customImperialLaws: [customFound, ...(prev.customImperialLaws ?? [])] }
+                    : prev;
+                return draftImperialLaw(withSyncedCustom, lawId);
+              });
+            }}
+            onDraftCustomLaw={(clauseId, targetId, title) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => draftTargetedCustomLaw(prev, clauseId, targetId, title));
+            }}
+            onUncoverScandal={(factionId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => uncoverRivalScandal(prev, factionId));
+            }}
+            onLeverageScandal={(factionId, action) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => leverageRivalScandal(prev, factionId, action));
+            }}
+          />
+        )}
+
+        {theater === 'codex' && (
+          <CodexView
+            campaign={campaign}
+            externalSection={demoActive ? demoCodexSection : null}
+            externalRevealAdvice={demoActive && demoRevealAdvice}
+            onStartDemo={startDemoWalkthrough}
+            onApplyArchitectProposal={(proposal: ArchitectProposal) => {
+              audioEngine.playSealStamp();
+              const res = applyArchitectProposal(campaign, proposal);
+              setCampaign(res.state);
+              showToast(res.summary);
+              return { summary: res.summary };
+            }}
+            onTriggerInstalledFeature={(featureId) => {
+              audioEngine.playCoins();
+              const res = triggerInstalledFeature(campaign, featureId);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onUninstallInstalledFeature={(featureId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => uninstallInstalledFeature(prev, featureId));
+            }}
+            onRepairStateAnomalies={() => {
+              audioEngine.playSealStamp();
+              const res = repairCampaignAnomalies(campaign);
+              setCampaign(res.state);
+              return { fixedCount: res.fixedCount, report: res.report };
+            }}
+          />
+        )}
+
+        {theater === 'skills' && (
+          <SkillTreeView
+            campaign={campaign}
+            onUnlockSkill={(skillId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => unlockSkillNode(prev, skillId));
+            }}
+          />
+        )}
+
+        {theater === 'armory' && (
+          <ArmoryView
+            campaign={campaign}
+            onEquipItem={(itemId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => equipItem(prev, itemId));
+            }}
+            onCraftRecipe={(recipeId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => craftRecipe(prev, recipeId));
+            }}
+            onBuyMarketItem={(listingId) => {
+              audioEngine.playCoins();
+              const res = buyMarketItem(campaign, listingId);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onBarterMarketItem={(listingId) => {
+              audioEngine.playCoins();
+              const res = barterMarketItem(campaign, listingId);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onStealMarketItem={(listingId) => {
+              audioEngine.playClick();
+              const res = stealMarketItem(campaign, listingId);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+          />
+        )}
+      </main>
+
+      {/* Context-Aware Multi-Turn Chatbot & Real-Time Google Maps Grounding Drawer */}
+      <EnvoyDrawer
+        open={envoyOpen}
+        initialMode={envoyMode}
+        focusedNation={focusedNationForMaps}
+        campaign={campaign}
+        activeCombat={combat}
+        activeTheater={theater}
+        demoActive={demoActive}
+        onDispatchSwarmDirective={(text) => {
+          audioEngine.playClick();
+          setCampaign((prev) => dispatchPlayerSwarmDirective(prev, text, 'global_polity'));
+        }}
+        onAcceptSwarmHandoff={(handoffId) => {
+          audioEngine.playSealStamp();
+          const res = acceptSwarmHandoff(campaign, handoffId);
+          setCampaign(res.state);
+          showToast(res.message);
+          return { ok: res.ok, message: res.message };
+        }}
+        onClose={() => setEnvoyOpen(false)}
+      />
+
+      {/* Focused Game State Modals */}
+      {screen === 'paused' && (
+        <PauseModal
+          onResume={() => setScreen('playing')}
+          onOpenSaveLoad={() => {
+            setScreen('playing');
+            setSaveModalMode('both');
+            setSaveModalOpen(true);
+          }}
+          onStartDemo={() => {
+            setScreen('playing');
+            startDemoWalkthrough();
+          }}
+          onRestart={() => startNewCampaign(campaign.profile)}
+          onTitle={() => setScreen('title')}
+        />
+      )}
+
+      {/* Interactive Live Demo Walkthrough & Full-Feature Test Coverage Overlay */}
+      <DemoWalkthroughOverlay
+        active={demoActive}
+        currentStepIndex={demoStepIndex}
+        isPlaying={demoPlaying}
+        speed={demoSpeed}
+        results={demoResults}
+        completed={demoCompleted}
+        onTogglePlay={() => setDemoPlaying((p) => !p)}
+        onPrevStep={() => {
+          setDemoPlaying(false);
+          setDemoCompleted(false);
+          runDemoStepAtIndex(demoStepIndex - 1);
+        }}
+        onNextStep={() => {
+          setDemoPlaying(false);
+          runDemoStepAtIndex(demoStepIndex + 1);
+        }}
+        onJumpToStep={(idx) => {
+          setDemoPlaying(false);
+          setDemoCompleted(false);
+          runDemoStepAtIndex(idx);
+        }}
+        onChangeSpeed={(s) => setDemoSpeed(s)}
+        onRestart={startDemoWalkthrough}
+        onExitKeepState={exitDemoKeepState}
+        onExitRestoreState={exitDemoRestoreState}
+      />
+
+      <SaveLoadModal
+        open={saveModalOpen}
+        mode={saveModalMode}
+        campaign={campaign}
+        combat={combat}
+        theater={theater}
+        extraLaws={extraLaws}
+        onLoadPayload={applyLoadedPayload}
+        onSaveComplete={(msg) => {
+          setSavedExists(true);
+          showToast(msg);
+        }}
+        onClose={() => setSaveModalOpen(false)}
+      />
+
+      {systemToast && (
+        <div
+          role="status"
+          className="fixed bottom-4 left-4 z-50 px-4 py-2.5 rounded border border-[#3EE8D2] bg-[#0F2326]/95 text-xs font-mono-num text-[#9BF8EC] shadow-[0_8px_28px_rgba(0,0,0,0.65)]"
+        >
+          {systemToast}
+        </div>
+      )}
+
+      {screen === 'gameover' && (
+        <EndingModal
+          campaign={campaign}
+          onPlayAgain={() => startNewCampaign(campaign.profile)}
+          onContinueSandbox={() => {
+            setSandboxContinued(true);
+            setScreen('playing');
+          }}
+        />
+      )}
+    </div>
+  );
+}

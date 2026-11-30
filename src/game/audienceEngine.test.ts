@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  applyAudienceOutcome,
+  AUDIENCE_AUTHORITIES,
+  buildFallbackAudienceOutcome,
+} from './audienceEngine';
+import { createInitialCampaign } from './strategyEngine';
+
+const PROFILE = {
+  name: 'Valeria Aurelia',
+  gender: 'female' as const,
+  roleId: 'arbitrator' as const,
+  companionId: 'sentinel' as const,
+  sigilId: 'aquila' as const,
+  traitIds: ['ascetic_jurist' as const, 'silver_tongued' as const],
+};
+
+test('Formal Audiences with Imperator and Councils resolve ambitions, law changes, and missions cleanly', () => {
+  assert.equal(AUDIENCE_AUTHORITIES.length, 5);
+  let state = createInitialCampaign(PROFILE);
+  const prevDominance = state.dominance;
+  const prevDinarii = state.dinarii;
+
+  // 1) Ambitions audience with Imperator
+  const amb = buildFallbackAudienceOutcome(
+    state,
+    'imperator',
+    'ambitions',
+    'Grant me imperial patronage to expand sovereign compute sanctuaries.'
+  );
+  assert.ok(amb.dinariiDelta > 0);
+  state = applyAudienceOutcome(state, amb);
+  assert.ok(state.dominance > prevDominance);
+  assert.ok(state.dinarii > prevDinarii);
+  assert.ok(state.culturaeEntries.some((c) => c.title.includes('The Imperator Throne')));
+
+  // 2) Law change audience with Council of Law
+  const lawAud = buildFallbackAudienceOutcome(
+    state,
+    'council_law',
+    'law_change',
+    'Amend Lex Atlantis to protect synthetic citizens from foreign compliance audits.'
+  );
+  assert.ok(lawAud.proposedLaw, 'Law change audience drafts a concrete ImperialLaw');
+  state = applyAudienceOutcome(state, lawAud);
+
+  // 3) Mission request audience with Shadow Chancery
+  const missionAud = buildFallbackAudienceOutcome(
+    state,
+    'manus_velium',
+    'request_mission',
+    'Assign a covert contract against the highest regulatory threat.'
+  );
+  assert.ok(missionAud.commissionedMission, 'Mission audience grants a playable commission');
+  assert.equal(missionAud.commissionedMission?.missionType, 'assassination');
+});

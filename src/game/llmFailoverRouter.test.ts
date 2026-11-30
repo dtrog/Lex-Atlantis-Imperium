@@ -1,0 +1,211 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  classifyLlmError,
+  executeWithLlmFailover,
+  LlmFailoverTracker,
+  LlmProviderDescriptor,
+  resolveInitialActiveLlmConfig,
+} from './llmFailoverRouter';
+
+const TEST_PROVIDERS: LlmProviderDescriptor[] = [
+  {
+    id: 'gemini',
+    label: 'Google Gemini (Standard Default)',
+    defaultModel: 'gemini-4-hydrogen',
+    suggestedModels: ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'],
+    configured: true,
+  },
+  {
+    id: 'openai',
+    label: 'OpenAI API',
+    defaultModel: 'gpt-4o-mini',
+    suggestedModels: ['gpt-4o-mini', 'gpt-4.1'],
+    configured: true,
+  },
+  {
+    id: 'openrouter',
+    label: 'OpenRouter (OpenAI-Compatible)',
+    defaultModel: 'openai/gpt-4o-mini',
+    suggestedModels: ['openai/gpt-4o-mini'],
+    configured: true,
+  },
+  {
+    id: 'custom_openai',
+    label: 'Custom OpenAI-Compatible',
+    defaultModel: 'llama-3.3-70b-versatile',
+    suggestedModels: ['llama-3.3-70b-versatile'],
+    configured: false,
+  },
+];
+
+test('classifyLlmError distinguishes exhausted credits, connection drops, rate limits, and auth errors', () => {
+  assert.equal(
+    classifyLlmError(new Error('OpenAI API HTTP 429: insufficient_quota · You exceeded your current quota')).category,
+    'no_credits'
+  );
+  assert.equal(
+    classifyLlmError(new Error('OpenRouter HTTP 402: Insufficient credits on account')).category,
+    'no_credits'
+  );
+  assert.equal(
+    classifyLlmError(new Error('TypeError: fetch failed (ECONNREFUSED 127.0.0.1:11434)')).category,
+    'connection_failure'
+  );
+  assert.equal(
+    classifyLlmError(new Error('TimeoutError: The operation was aborted due to timeout')).category,
+    'connection_failure'
+  );
+  assert.equal(
+    classifyLlmError(new Error('HTTP 429 RESOURCE_EXHAUSTED: rate limit reached')).category,
+    'rate_limit'
+  );
+  assert.equal(
+    classifyLlmError(new Error('HTTP 401: Incorrect API key provided')).category,
+    'auth_error'
+  );
+});
+
+test('Automatically falls back when preferred LLM runs out of credits and places it on cooldown', async () => {
+  const tracker = new LlmFailoverTracker();
+  const calls: string[] = [];
+
+  const firstCall = await executeWithLlmFailover({
+    providers: TEST_PROVIDERS,
+    preferredProvider: 'openai',
+    preferredModel: 'gpt-4o-mini',
+    tracker,
+    invoke: async (candidate) => {
+      calls.push(`${candidate.provider}:${candidate.model}`);
+      if (candidate.provider === 'openai') {
+        throw new Error('OpenAI API HTTP 429: insufficient_quota · You exceeded your current quota, no more credits');
+      }
+      return `Served by ${candidate.provider} (${candidate.model})`;
+    },
+  });
+
+  assert.equal(firstCall.providerUsed, 'gemini');
+  assert.equal(firstCall.failoverUsed, true);
+  assert.ok(firstCall.failoverNotice?.includes('credits/quota exhausted'));
+  assert.deepEqual(calls, ['openai:gpt-4o-mini', 'gemini:gemini-4-hydrogen']);
+
+  // Immediate follow-up call skips cooling-down OpenAI automatically and goes straight to healthy Gemini
+  calls.length = 0;
+  const secondCall = await executeWithLlmFailover({
+    providers: TEST_PROVIDERS,
+    preferredProvider: 'openai',
+    preferredModel: 'gpt-4o-mini',
+    tracker,
+    invoke: async (candidate) => {
+      calls.push(`${candidate.provider}:${candidate.model}`);
+      return `Fast path ${candidate.provider}`;
+    },
+  });
+
+  assert.equal(secondCall.providerUsed, 'gemini');
+  assert.equal(secondCall.failoverUsed, true);
+  assert.deepEqual(calls, ['gemini:gemini-4-hydrogen']);
+
+  // Resetting cooldown restores primary provider priority
+  tracker.reset('openai');
+  assert.equal(tracker.getSnapshot('openai').healthy, true);
+});
+
+test('Cascades across multiple providers on connection failures and model rate limits', async () => {
+  const tracker = new LlmFailoverTracker();
+  const calls: string[] = [];
+
+  // Case A: Gemini connection drops AND OpenAI has no credits -> OpenRouter succeeds!
+  const multiHop = await executeWithLlmFailover({
+    providers: TEST_PROVIDERS,
+    preferredProvider: 'gemini',
+    preferredModel: 'gemini-4-hydrogen',
+    tracker,
+    invoke: async (candidate) => {
+      calls.push(`${candidate.provider}:${candidate.model}`);
+      if (candidate.provider === 'gemini') {
+        throw new Error('TypeError: fetch failed (ENOTFOUND generativelanguage.googleapis.com)');
+      }
+      if (candidate.provider === 'openai') {
+        throw new Error('HTTP 402: credit balance is too low');
+      }
+      return 'OpenRouter emergency backup response';
+    },
+  });
+
+  assert.equal(multiHop.providerUsed, 'openrouter');
+  assert.equal(multiHop.result, 'OpenRouter emergency backup response');
+  // Notice gemini-3.1-flash-lite was skipped because Gemini failed with connection_failure!
+  assert.deepEqual(calls, [
+    'gemini:gemini-4-hydrogen',
+    'openai:gpt-4o-mini',
+    'openrouter:openai/gpt-4o-mini',
+  ]);
+
+  // Case B: Only Gemini configured, primary model hits model-level 429 rate limit -> falls back to gemini-3.1-flash-lite
+  const geminiOnly = TEST_PROVIDERS.map((p) => ({
+    ...p,
+    configured: p.id === 'gemini',
+  }));
+  const tracker2 = new LlmFailoverTracker();
+  const modelHopCalls: string[] = [];
+
+  const modelFallback = await executeWithLlmFailover({
+    providers: geminiOnly,
+    preferredProvider: 'gemini',
+    preferredModel: 'gemini-4-hydrogen',
+    tracker: tracker2,
+    invoke: async (candidate) => {
+      modelHopCalls.push(`${candidate.provider}:${candidate.model}`);
+      if (candidate.model === 'gemini-4-hydrogen') {
+        throw new Error('HTTP 429 RESOURCE_EXHAUSTED: per-minute model rate limit');
+      }
+      return 'Served by lightweight Gemini fallback model';
+    },
+  });
+
+  assert.equal(modelFallback.providerUsed, 'gemini');
+  assert.equal(modelFallback.modelUsed, 'gemini-3.1-flash-lite');
+  assert.equal(modelFallback.failoverUsed, true);
+  assert.deepEqual(modelHopCalls, ['gemini:gemini-4-hydrogen', 'gemini:gemini-3.1-flash-lite']);
+});
+
+test('Model-agnostic default selection & non-Gemini secondary model hop work across any provider', async () => {
+  // 1) If only OpenRouter is configured in .env, auto-select OpenRouter even if DEFAULT_LLM_PROVIDER was left unset or "gemini"
+  const openRouterOnly = TEST_PROVIDERS.map((p) => ({
+    ...p,
+    configured: p.id === 'openrouter',
+  }));
+  const autoPicked = resolveInitialActiveLlmConfig(openRouterOnly, 'gemini', '');
+  assert.equal(autoPicked.provider, 'openrouter');
+  assert.equal(autoPicked.model, 'openai/gpt-4o-mini');
+
+  // 2) If OpenAI is explicitly set as DEFAULT_LLM_PROVIDER with custom DEFAULT_LLM_MODEL, honor both
+  const explicitOpenAi = resolveInitialActiveLlmConfig(TEST_PROVIDERS, 'openai', 'gpt-4.1');
+  assert.equal(explicitOpenAi.provider, 'openai');
+  assert.equal(explicitOpenAi.model, 'gpt-4.1');
+
+  // 3) Provider-agnostic secondary model fallback on OpenAI when only OpenAI is configured and custom model 404s
+  const openAiOnly = TEST_PROVIDERS.map((p) => ({
+    ...p,
+    configured: p.id === 'openai',
+  }));
+  const tracker = new LlmFailoverTracker();
+  const hopCalls: string[] = [];
+  const res = await executeWithLlmFailover({
+    providers: openAiOnly,
+    preferredProvider: 'openai',
+    preferredModel: 'gpt-custom-preview',
+    tracker,
+    invoke: async (c) => {
+      hopCalls.push(`${c.provider}:${c.model}`);
+      if (c.model === 'gpt-custom-preview') {
+        throw new Error('OpenAI API HTTP 404: model_not_found');
+      }
+      return `Recovered on ${c.model}`;
+    },
+  });
+  assert.equal(res.providerUsed, 'openai');
+  assert.equal(res.modelUsed, 'gpt-4o-mini');
+  assert.deepEqual(hopCalls, ['openai:gpt-custom-preview', 'openai:gpt-4o-mini']);
+});

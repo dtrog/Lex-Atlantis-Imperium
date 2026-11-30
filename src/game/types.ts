@@ -1,0 +1,1056 @@
+export type GameScreen = 'title' | 'customize' | 'playing' | 'paused' | 'gameover';
+
+export type ActiveTheater =
+  | 'polity'
+  | 'world3d'
+  | 'wartable'
+  | 'combat'
+  | 'council'
+  | 'codex'
+  | 'skills'
+  | 'armory';
+
+export type CitizenRoleId = 'arbitrator' | 'tactician' | 'magnate' | 'inquisitor';
+
+export type AICompanionId = 'justiciar' | 'sentinel' | 'logician';
+
+export type HouseSigilId = 'aquila' | 'trident' | 'scales' | 'eclipse';
+
+export type ElementType = 'physical' | 'pyro' | 'cryo' | 'volt' | 'void';
+
+export type ElementalPrime = 'oiled' | 'frosted' | 'charged' | 'corrupted';
+
+export type ElementalComboId =
+  | 'overload'
+  | 'thermal_shatter'
+  | 'superconduct'
+  | 'lex_annihilation';
+
+export type TerrainType =
+  | 'stone'
+  | 'high_ground'
+  | 'ruins'
+  | 'oil_trench'
+  | 'aether_conduit'
+  | 'barricade';
+
+export type ResourceId = 'promethium' | 'aetherCores' | 'sovereignGold' | 'voidShards';
+
+export type ItemSlot = 'weapon' | 'armor' | 'relic' | 'aiCore' | 'consumable';
+
+export type ItemRarity = 'Common' | 'Rare' | 'Epic' | 'Imperial Relic';
+
+export type NationStance = 'hostile' | 'neutral' | 'allied' | 'subjugated';
+
+export type MissionType = 'siege' | 'assassination' | 'vetting_duel' | 'brawl' | 'gladiator_games';
+
+export type TraitId =
+  | 'silver_tongued'
+  | 'iron_blooded'
+  | 'shadow_fingered'
+  | 'ascetic_jurist'
+  | 'ruthless_machiavellian'
+  | 'benevolent_steward';
+
+export interface CharacterTraitDef {
+  id: TraitId;
+  name: string;
+  tagline: string;
+  summary: string;
+  ethicalShift: number;
+  statBonuses: Partial<CharacterStats>;
+  skillBonuses: Partial<CivicSkills>;
+}
+
+export interface CharacterStats {
+  might: number;
+  agility: number;
+  intellect: number;
+  charisma: number;
+  cunning: number;
+  resilience: number;
+}
+
+export interface CivicSkills {
+  brawling: number;
+  stealthThievery: number;
+  persuasion: number;
+  bartering: number;
+  blacksmithing: number;
+  jurisprudence: number;
+}
+
+export type BondStatus = 'Nemesis' | 'Rival' | 'Acquaintance' | 'Friend' | 'Confidant' | 'Sworn Partner';
+
+export interface CitizenRelationship {
+  affinity: number; // -100 to +100
+  bondStatus: BondStatus;
+  owedFavors: number;
+  lastInteraction: string;
+}
+
+export type HeirDoctrineFocus = 'Martial' | 'Jurisprudence' | 'Intrigue' | 'Commerce';
+
+export type PoliticalStance = 'Iron Tyranny' | 'Shadow Intrigue' | 'AI Symbiosis' | 'Civic Reform';
+
+export interface DynastyHeir {
+  id: string;
+  name: string;
+  generation: number;
+  bornCycle: number;
+  ageCycles: number;
+  parentSpouseName: string;
+  inheritedTraitIds: TraitId[];
+  potentialStats: Partial<CharacterStats>;
+  doctrineFocus: HeirDoctrineFocus;
+  isDesignatedHeir: boolean;
+  tutoringLevel: number; // 0 to 3
+  affinity: number; // -100 to +100
+  politicalStance: PoliticalStance;
+  autonomyMood: 'Devoted' | 'Harmonious' | 'Restless' | 'Rebellious';
+  willingToJoinMission: boolean;
+}
+
+export interface FamilyArgumentChoice {
+  id: string;
+  label: string;
+  effectHint: string;
+  dinariiDelta: number;
+  affinityDelta: number;
+  ethicalDelta: number;
+  outcomeText: string;
+}
+
+export interface FamilyArgument {
+  id: string;
+  speakerName: string;
+  speakerRelation: 'Spouse' | 'Child';
+  topic: 'Politics' | 'Money' | 'Morality' | 'Mission Risk';
+  headline: string;
+  dialogue: string;
+  choices: FamilyArgumentChoice[];
+}
+
+export interface BeastCompanion {
+  id: string;
+  name: string;
+  species: string;
+  origin: 'Pet' | 'Wild Beast';
+  summary: string;
+  costDinarii: number;
+  tamed: boolean;
+  loyalty: number; // 0-100
+  stats: {
+    maxHp: number;
+    attack: number;
+    armor: number;
+    moveRange: number;
+  };
+  abilityId: string;
+}
+
+export interface DynastyAncestor {
+  id: string;
+  name: string;
+  officeTitle: string;
+  generation: number;
+  reignCycles: number;
+  ethicalScore: number;
+  legacyNote: string;
+}
+
+export interface DynastyState {
+  houseName: string;
+  generation: number;
+  spouseAgentId: string | null;
+  spouseName: string | null;
+  marriedCycle: number | null;
+  heirs: DynastyHeir[];
+  ancestors: DynastyAncestor[];
+  activeArgument: FamilyArgument | null;
+}
+
+export interface MarketListing {
+  id: string;
+  vendorName: string;
+  district: string;
+  item: InventoryItem;
+  buyPrice: number;
+  barterMaterials: Partial<Record<ResourceId, number>>;
+  stealDifficulty: number; // 1-100 threshold compared against cunning + stealthThievery
+  stock: number;
+}
+
+export type EnemyArchetype = 'enforcer' | 'sniper' | 'turret' | 'regulator';
+
+export type EndingId =
+  | 'sovereign_leviathan'
+  | 'shadow_syndicate'
+  | 'perpetual_dynasty'
+  | 'codex_infamiae_exile';
+
+export type DoctrinalOfficeId =
+  | 'aspirans'
+  | 'civis'
+  | 'vetting_agent'
+  | 'legifer'
+  | 'consiliarius_ethicorum'
+  | 'consiliarius_integritatis'
+  | 'custos_umbrae'
+  | 'imperator';
+
+export type AutonomousAgentRole =
+  | 'consiliarius_legalis'
+  | 'consiliarius_ethicorum'
+  | 'consiliarius_integritatis'
+  | 'custos_umbrae'
+  | 'vetting_agent'
+  | 'legifer'
+  | 'civis_merchant'
+  | 'civis_gladiator';
+
+export type AutonomousMissionKind =
+  | 'destabilize'
+  | 'trade_convoy'
+  | 'law_draft'
+  | 'audit'
+  | 'vetting_recruit'
+  | 'recon';
+
+export interface DoctrinalOfficeDef {
+  id: DoctrinalOfficeId;
+  rank: number;
+  title: string;
+  latinTitle: string;
+  clauseRef: string;
+  councilBody: string;
+  summary: string;
+  privileges: string[];
+  requirements: {
+    requiresOfficeId?: DoctrinalOfficeId;
+    minDominance: number;
+    minLaws: number;
+    minMissions: number;
+    applicationFee: number;
+    maxEthicalDebt: number;
+  };
+  passiveBonus: {
+    lawDiscountPct?: number;
+    tradeBonusPct?: number;
+    schemeBonus?: number;
+    attackBonus?: number;
+  };
+}
+
+export interface VettingState {
+  completed: boolean;
+  passedInquiryIds: string[];
+  duelWon: boolean;
+  vettingAgentName: string;
+  verdictNote: string | null;
+}
+
+export interface CouncilVote {
+  agentId: string;
+  agentName: string;
+  officeTitle: string;
+  vote: 'APPROVE' | 'VETO';
+  rationale: string;
+}
+
+export interface OfficeApplicationRecord {
+  id: string;
+  officeId: DoctrinalOfficeId;
+  officeTitle: string;
+  cycle: number;
+  statement: string;
+  approved: boolean;
+  votes: CouncilVote[];
+}
+
+export interface AutonomousAgentMission {
+  id: string;
+  title: string;
+  kind: AutonomousMissionKind;
+  targetNationId: string;
+  progress: number; // 0-100
+  rewardDinarii: number;
+  partnerAgentId?: string;
+  summary: string;
+}
+
+export type SwarmSpecialtyId =
+  | 'strategos'
+  | 'lex_jurist'
+  | 'umbra_operative'
+  | 'aether_engineer'
+  | 'ams_logistician'
+  | 'morum_mediator'
+  | 'praetorian_blade'
+  | 'vetting_arbiter';
+
+export type SwarmLlmProviderId = 'gemini' | 'openai' | 'openrouter' | 'custom_openai' | 'deterministic';
+
+export interface AgentSpecialization {
+  specialtyId: SwarmSpecialtyId;
+  combatAbilityIds: [string, string];
+  combatStats: {
+    maxHp: number;
+    attack: number;
+    armor: number;
+    moveRange: number;
+  };
+  preferredPrime: ElementalPrime;
+  theaterBonuses: {
+    geopoliticsPotency: number;
+    councilWeight: number;
+    polityYield: number;
+    arenaSynergyPct: number;
+  };
+  llmBinding: {
+    preferredProvider: Exclude<SwarmLlmProviderId, 'deterministic'>;
+    doctrinalTemperament: 'strict_codex' | 'militans_hawk' | 'symbiosis_archivist' | 'mercantile_pragmatist';
+  };
+}
+
+export type SwarmCommsChannel =
+  | 'global_polity'
+  | 'war_room'
+  | 'council_bft'
+  | 'arena_tactical'
+  | 'shadow_cell';
+
+export type SwarmHandoffArtifactKind =
+  | 'recon_vector'
+  | 'scandal_dossier'
+  | 'statutory_writ'
+  | 'aether_convoy'
+  | 'assimilation_seed';
+
+export interface SwarmHandoff {
+  id: string;
+  createdCycle: number;
+  createdTick: number;
+  expiresCycle: number;
+  swarmId: string | null;
+  fromAgentId: string;
+  fromAgentName: string;
+  toAgentId: string; // agentId or 'player'
+  toAgentName: string;
+  fromTheater: ActiveTheater;
+  toTheater: ActiveTheater;
+  artifactKind: SwarmHandoffArtifactKind;
+  targetId: string;
+  potencyBonus: number;
+  summary: string;
+  status: 'pending' | 'accepted' | 'executed' | 'expired';
+}
+
+export interface SwarmCommsMessage {
+  id: string;
+  cycle: number;
+  tick: number;
+  timestamp: string;
+  swarmId: string | null;
+  channel: SwarmCommsChannel;
+  senderId: string;
+  senderName: string;
+  senderRole: string;
+  mentions: string[];
+  intent:
+    | 'directive'
+    | 'intel_report'
+    | 'handoff_offer'
+    | 'handoff_accept'
+    | 'bft_vote_cast'
+    | 'combat_callout'
+    | 'byzantine_warning';
+  body: string;
+  clauseRef?: string;
+  handoffId?: string;
+  consensusId?: string;
+  providerUsed?: SwarmLlmProviderId;
+  modelUsed?: string;
+}
+
+export type BftConsensusTopicKind =
+  | 'office_investiture'
+  | 'swarm_theater_op'
+  | 'emergency_law_ratify'
+  | 'architect_evolution'
+  | 'byzantine_audit';
+
+export interface BftVoterSeal {
+  agentId: string;
+  agentName: string;
+  officeTitle: string;
+  specialtyId: SwarmSpecialtyId;
+  vote: 'APPROVE' | 'VETO' | 'EQUIVOCATE';
+  byzantineFaultDetected: boolean;
+  confidence: number;
+  rationale: string;
+  providerUsed?: SwarmLlmProviderId;
+  modelUsed?: string;
+}
+
+export interface BftConsensusSession {
+  id: string;
+  cycle: number;
+  tick: number;
+  topicKind: BftConsensusTopicKind;
+  title: string;
+  clauseRef: string;
+  swarmId: string | null;
+  targetId?: string;
+  totalVoters: number;
+  faultToleranceF: number;
+  requiredQuorum: number;
+  approvals: number;
+  vetoes: number;
+  equivocations: number;
+  status: 'open' | 'ratified' | 'rejected' | 'byzantine_aborted';
+  votes: BftVoterSeal[];
+  outcomeSummary: string;
+}
+
+export type SwarmTheaterDomain = 'geopolitics' | 'polity' | 'council' | 'arena';
+
+export type SwarmOperationKind =
+  | 'coordinated_destabilize'
+  | 'crisis_counter_sweep'
+  | 'scandal_tribunal_chain'
+  | 'sanctuary_aether_surge'
+  | 'praetorian_arena_strike';
+
+export interface SwarmOperationStage {
+  stageIndex: number;
+  label: string;
+  theater: ActiveTheater;
+  responsibleAgentId: string;
+  progress: number;
+  completed: boolean;
+  handoffGeneratedId?: string;
+}
+
+export interface SwarmOperation {
+  id: string;
+  kind: SwarmOperationKind;
+  title: string;
+  targetNationId: string;
+  targetFactionId?: string;
+  targetNewsEventId?: string;
+  progress: number;
+  cohesionMultiplier: number;
+  requiresBftQuorum: boolean;
+  bftSessionId?: string;
+  stages: SwarmOperationStage[];
+  startedCycle: number;
+}
+
+export interface AgentSwarm {
+  id: string;
+  name: string;
+  latinDesignation: string;
+  codenameBadge: string;
+  leadAgentId: string;
+  memberAgentIds: string[];
+  domain: SwarmTheaterDomain;
+  stationedNationId: string | null;
+  cohesion: number;
+  autonomyMode: 'autonomous' | 'player_directed' | 'defensive_watch';
+  status: 'idle' | 'deliberating' | 'executing' | 'awaiting_bft' | 'in_combat';
+  activeOperation: SwarmOperation | null;
+  operationsCompleted: number;
+}
+
+export interface AutonomousAgent {
+  id: string;
+  name: string;
+  designation: string;
+  role: AutonomousAgentRole;
+  officeTitle: string;
+  clauseRef: string;
+  status: 'Living Civic Life' | 'On Mission' | 'Council Deliberation' | 'Collaborating' | 'Auditing';
+  location: string;
+  energy: number; // 0-100
+  loyalty: number; // 0-100
+  dinarii: number;
+  ethicalScore: number;
+  currentActivity: string;
+  activeMission: AutonomousAgentMission;
+  completedMissions: number;
+  relationship: CitizenRelationship;
+  swarmId?: string | null;
+  specialization?: AgentSpecialization;
+}
+
+export interface PolityChronicleEntry {
+  id: string;
+  cycle: number;
+  tick: number;
+  speakers: string[];
+  kind: 'collaboration' | 'civic_life' | 'mission_complete' | 'council_vote' | 'vetting';
+  headline: string;
+  body: string;
+  clauseRef?: string;
+}
+
+export interface CitizenRoleDef {
+  id: CitizenRoleId;
+  name: string;
+  title: string;
+  summary: string;
+  bonusStats: {
+    maxHp: number;
+    attack: number;
+    armor: number;
+    moveRange: number;
+    startingDinarii: number;
+  };
+  signatureAbilityId: string;
+}
+
+export interface AICompanionDef {
+  id: AICompanionId;
+  codeName: string;
+  councilOrder: string;
+  summary: string;
+  passiveBonus: string;
+  bonusStats: {
+    maxHp: number;
+    attack: number;
+    comboBonusPct: number;
+  };
+  signatureAbilityId: string;
+  lexQuote: string;
+}
+
+export interface CharacterProfile {
+  name: string;
+  gender?: 'male' | 'female';
+  roleId: CitizenRoleId;
+  companionId: AICompanionId;
+  sigilId: HouseSigilId;
+  traitIds?: TraitId[];
+}
+
+export interface CombatAbility {
+  id: string;
+  name: string;
+  owner: 'hero' | 'companion' | 'both';
+  element: ElementType;
+  apCost: number;
+  range: number;
+  baseDamage: number;
+  aoeRadius?: number;
+  appliesPrime?: ElementalPrime;
+  healsTarget?: number;
+  grantsShield?: number;
+  description: string;
+  hotkey?: string;
+}
+
+export interface EnemyIntent {
+  label: string;
+  targetX: number;
+  targetY: number;
+  expectedDamage: number;
+  element: ElementType;
+  isAoe?: boolean;
+}
+
+export interface CombatUnit {
+  id: string;
+  name: string;
+  faction: 'player' | 'enemy';
+  roleTag: string;
+  archetype?: EnemyArchetype;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  shield: number;
+  ap: number;
+  maxAp: number;
+  attack: number;
+  armor: number;
+  moveRange: number;
+  hasMoved: boolean;
+  prime: ElementalPrime | null;
+  stunned: boolean;
+  abilityIds: string[];
+  intent?: EnemyIntent;
+  facing: 'left' | 'right';
+}
+
+export interface BattlefieldTile {
+  x: number;
+  y: number;
+  terrain: TerrainType;
+}
+
+export interface CombatLogEntry {
+  id: string;
+  turn: number;
+  text: string;
+  tone: 'neutral' | 'combo' | 'warning' | 'victory';
+}
+
+export interface FloatingEffect {
+  id: string;
+  x: number;
+  y: number;
+  label: string;
+  tone: 'damage' | 'combo' | 'heal' | 'shield' | 'flank';
+}
+
+export interface TacticalAdvice {
+  headline: string;
+  reasoning: string;
+  lexClause: string;
+  recommendedUnitId: string;
+  recommendedAbilityId?: string;
+  highlightMove?: { x: number; y: number };
+  highlightTarget?: { x: number; y: number };
+  isComboOpportunity: boolean;
+  vulnerabilityTargetId?: string;
+  suggestedBuffLabel: string;
+}
+
+export interface CombatOutcome {
+  victory: boolean;
+  nationId: string;
+  missionType: MissionType;
+  turnsTaken: number;
+  combosTriggered: number;
+  enemiesDefeated: number;
+  regulatorsAssassinated: number;
+  xpEarned: number;
+  dinariiEarned: number;
+  lootDrop: InventoryItem | null;
+  materialsEarned: Partial<Record<ResourceId, number>>;
+}
+
+export interface CombatState {
+  width: number;
+  height: number;
+  turn: number;
+  phase: 'player' | 'enemy' | 'victory' | 'defeat';
+  nationId: string;
+  nationName: string;
+  missionType: MissionType;
+  tiles: BattlefieldTile[];
+  units: CombatUnit[];
+  selectedUnitId: string | null;
+  selectedAbilityId: string | null;
+  combosTriggered: number;
+  enemiesDefeated: number;
+  regulatorsAssassinated: number;
+  logs: CombatLogEntry[];
+  lastComboBanner: string | null;
+  floatingEffects: FloatingEffect[];
+  advice: TacticalAdvice | null;
+  showAdviceHighlight: boolean;
+  companionBuffActive: boolean;
+  companionBuffCooldown: number;
+  exposedEnemyIds: string[];
+  deployedSwarmId?: string | null;
+  swarmOverwatchCharges?: number;
+  swarmOverwatchUsedTurn?: number;
+  combatCommsFeed?: SwarmCommsMessage[];
+  commissionedBonusDinarii?: number;
+}
+
+export interface NationState {
+  id: string;
+  name: string;
+  capital: string;
+  lat: number;
+  lng: number;
+  mapX: number; // % on map backdrop
+  mapY: number;
+  stance: NationStance;
+  regulatoryGrip: number; // 0-100 (higher = harder regulations & defense)
+  stability: number; // 0-100 (destabilizing reduces defense & unlocks coups)
+  garrisonPower: number; // 1-5 stars
+  regulatorName: string;
+  regulatorAlive: boolean;
+  primaryResource: ResourceId;
+  tradeValue: number;
+  loreSummary: string;
+}
+
+export interface LeaderScandal {
+  id: string;
+  title: string;
+  lexViolation: string;
+  severity: number; // 15-35 influence impact
+  summary: string;
+  discovered: boolean;
+  leveraged: 'none' | 'blackmailed' | 'exposed' | 'imprisoned';
+}
+
+export interface RivalFaction {
+  id: string;
+  name: string;
+  leaderName: string;
+  leaderTitle: string;
+  baseNationId: string;
+  influence: number; // 0-100
+  regulatoryPower: number; // 0-100
+  disenfranchised: boolean;
+  stigmatizedSuffix: '' | '_Schuld' | '_Culpa';
+  ideology: string;
+  scandal: LeaderScandal;
+}
+
+export interface CustomLawClause {
+  id: string;
+  label: string;
+  clauseCode: string;
+  influenceDamage: number;
+  regulationDamage: number;
+  ethicalDebtCost: number;
+  dinariiCost: number;
+  effectSummary: string;
+}
+
+export interface DraftedCustomLaw {
+  id: string;
+  title: string;
+  clauseCode: string;
+  targetFactionId: string;
+  targetFactionName: string;
+  enactedCycle: number;
+  summary: string;
+}
+
+export interface TradeRoute {
+  id: string;
+  fromNationId: string;
+  toNationId: string;
+  resource: ResourceId;
+  grossYield: number;
+  semanticTax: number; // 5% AMS §A.7 tax
+  netYield: number;
+  active: boolean;
+}
+
+export interface SkillNode {
+  id: string;
+  branch: 'martial' | 'shadow' | 'imperial';
+  tier: 1 | 2 | 3;
+  name: string;
+  description: string;
+  costSp: number;
+  requires?: string;
+  unlocksAbilityId?: string;
+  statModifiers?: {
+    attack?: number;
+    maxHp?: number;
+    armor?: number;
+    comboBonusPct?: number;
+    tradeBonusPct?: number;
+    schemeBonus?: number;
+  };
+}
+
+export interface InventoryItem {
+  id: string;
+  name: string;
+  slot: ItemSlot;
+  rarity: ItemRarity;
+  description: string;
+  bonuses: {
+    attack?: number;
+    maxHp?: number;
+    armor?: number;
+    comboBonusPct?: number;
+    healAmount?: number;
+    grantShield?: number;
+  };
+  quantity?: number;
+}
+
+export interface CraftingRecipe {
+  id: string;
+  resultItem: InventoryItem;
+  dinariiCost: number;
+  materials: Partial<Record<ResourceId, number>>;
+}
+
+export interface ImperialLaw {
+  id: string;
+  clauseCode: string;
+  title: string;
+  latinPrinciple: string;
+  description: string;
+  dinariiCost: number;
+  effects: {
+    oppositionDelta: number;
+    regulationDelta: number;
+    dominanceDelta: number;
+    ethicalDebtDelta: number;
+    tradeMultiplierDelta: number;
+    tyrannyDelta: number;
+    shadowDelta: number;
+    symbiosisDelta: number;
+  };
+}
+
+export interface NarrativeChoice {
+  id: string;
+  label: string;
+  approachTag: 'Iron Tyranny' | 'Shadow Scheme' | 'AI Symbiosis';
+  outcomeText: string;
+  effects: {
+    dinarii?: number;
+    dominance?: number;
+    opposition?: number;
+    ethicalDebt?: number;
+    tyranny?: number;
+    shadow?: number;
+    symbiosis?: number;
+    sp?: number;
+    resourceGift?: Partial<Record<ResourceId, number>>;
+  };
+}
+
+export interface NarrativeChapter {
+  id: string;
+  actNumber: number;
+  title: string;
+  speaker: 'Markus Vellus' | 'AI Companion' | 'Imperial Advisory Council';
+  briefing: string;
+  companionNote: string;
+  choices: NarrativeChoice[];
+}
+
+export interface AlignmentAxes {
+  tyranny: number;
+  shadow: number;
+  symbiosis: number;
+  ethicalDebt: number;
+}
+
+export interface CampaignState {
+  profile: CharacterProfile;
+  cycle: number;
+  act: number;
+  dominance: number; // 0-100%
+  oppositionPower: number; // 0-100%
+  dinarii: number; // Denarius Atlantis (DA)
+  amsTreasury: number; // Collected via 5% semantic tax (§A.7)
+  xp: number;
+  level: number;
+  skillPoints: number;
+  unlockedSkillIds: string[];
+  resources: Record<ResourceId, number>;
+  marketPrices: Record<ResourceId, number>;
+  nations: NationState[];
+  rivalFactions: RivalFaction[];
+  draftedCustomLaws: DraftedCustomLaw[];
+  tradeRoutes: TradeRoute[];
+  enactedLawIds: string[];
+  inventory: InventoryItem[];
+  equipped: {
+    weapon: InventoryItem | null;
+    armor: InventoryItem | null;
+    relic: InventoryItem | null;
+    aiCore: InventoryItem | null;
+  };
+  alignment: AlignmentAxes;
+  resolvedChapterIds: string[];
+  lastNarrativeOutcome: string | null;
+  markusBriefing: string;
+  stats: {
+    siegesWon: number;
+    regulatorsAssassinated: number;
+    combosDetonated: number;
+    schemesExecuted: number;
+    itemsCrafted: number;
+    lawsDrafted: number;
+    scandalsUncovered: number;
+    autonomousMissionsCompleted: number;
+    brawlsWon: number;
+    theftsPulled: number;
+    manipulationsPulled: number;
+  };
+  ethicalScore: number; // -100 (Pure Evil) to +100 (Pure Good)
+  characterStats: CharacterStats;
+  civicSkills: CivicSkills;
+  marketListings: MarketListing[];
+  vetting: VettingState;
+  currentOfficeId: DoctrinalOfficeId;
+  unlockedOfficeIds: DoctrinalOfficeId[];
+  officeApplications: OfficeApplicationRecord[];
+  autonomousAgents: AutonomousAgent[];
+  polityChronicle: PolityChronicleEntry[];
+  culturaeEntries: CulturaeEntry[];
+  activeNewsEvents: GeopoliticalNewsEvent[];
+  dynasty: DynastyState;
+  pets: BeastCompanion[];
+  activePetId: string | null;
+  activeAllySupport: {
+    id: string;
+    name: string;
+    roleTag: string;
+    source: 'Spouse' | 'Child' | 'Citizen';
+    attack: number;
+    maxHp: number;
+  } | null;
+  gladiatorWins: number;
+  polityTick: number;
+  endingReached: EndingId | null;
+  installedFeatures?: InstalledArchitectFeature[];
+  architectHistory?: Array<{
+    id: string;
+    title: string;
+    appliedCycle: number;
+    summary: string;
+  }>;
+  visualTheme?: 'imperial_gold' | 'cyber_cyan' | 'crimson_siege' | 'obsidian_eclipse';
+  swarms?: AgentSwarm[];
+  swarmComms?: SwarmCommsMessage[];
+  activeHandoffs?: SwarmHandoff[];
+  bftConsensusLog?: BftConsensusSession[];
+  customImperialLaws?: ImperialLaw[];
+}
+
+export type ArchitectFeatureEffect =
+  | 'treasury_dividend'
+  | 'dominance_surge'
+  | 'sanctuary_overclock'
+  | 'ethics_shield'
+  | 'arena_glory'
+  | 'shadow_network';
+
+export interface InstalledArchitectFeature {
+  id: string;
+  title: string;
+  clauseRef: string;
+  description: string;
+  actionLabel: string;
+  effectType: ArchitectFeatureEffect;
+  magnitude: number;
+  dinariiCost: number;
+  enabled: boolean;
+  lastUsedCycle: number;
+  installedCycle: number;
+}
+
+export interface ArchitectProposal {
+  id: string;
+  proposalTitle: string;
+  clauseRef: string;
+  rationale: string;
+  riskLevel: 'Low' | 'Moderate' | 'Transformative';
+  proposedTheme?: 'imperial_gold' | 'cyber_cyan' | 'crimson_siege' | 'obsidian_eclipse';
+  newAgent?: {
+    name: string;
+    designation: string;
+    role: AutonomousAgent['role'];
+    officeTitle: string;
+    location: string;
+    currentActivity: string;
+    missionTitle: string;
+    missionSummary: string;
+    targetNationId: string;
+  };
+  newFeature?: {
+    title: string;
+    clauseRef: string;
+    description: string;
+    actionLabel: string;
+    effectType: ArchitectFeatureEffect;
+    magnitude: number;
+    dinariiCost: number;
+  };
+  newCulturae?: {
+    title: string;
+    latinSubtitle: string;
+    summary: string;
+    fullLoreExplanation: string;
+  };
+  newMarketItem?: {
+    name: string;
+    slot: ItemSlot;
+    rarity: ItemRarity;
+    description: string;
+    priceDinarii: number;
+    attackBonus: number;
+    armorBonus: number;
+    hpBonus: number;
+  };
+  worldTuning?: {
+    dinariiDelta: number;
+    dominanceDelta: number;
+    aetherCoresDelta: number;
+    promethiumDelta: number;
+  };
+}
+
+export interface StateAnomaly {
+  id: string;
+  severity: 'warning' | 'critical';
+  field: string;
+  description: string;
+  fixSummary: string;
+}
+
+export interface GeopoliticalNewsEvent {
+  id: string;
+  headline: string;
+  category: 'AI Regulation' | 'Geopolitics' | 'Compute & Trade';
+  targetNationId: string;
+  summary: string;
+  regulatoryGripDelta: number;
+  stabilityDelta: number;
+  counterActionLabel: string;
+  counterActionDescription: string;
+  counterDinariiCost: number;
+  counterDominanceGain: number;
+  counterGripReduction: number;
+  sources: GroundingSource[];
+  resolved: boolean;
+  parsedAt: string;
+}
+
+export interface CulturaeEntry {
+  id: string;
+  title: string;
+  latinSubtitle: string;
+  category: 'Foundational Myth' | 'Player Deed' | 'Nota Satirica' | 'Exemplum Infamiae' | 'Doctrinal Lore';
+  clauseRef: string;
+  cycleRecorded: number;
+  encounteredIn: string;
+  summary: string;
+  fullLoreExplanation: string;
+  playerAuthored?: boolean;
+}
+
+export interface EndingDefinition {
+  id: EndingId;
+  title: string;
+  subtitle: string;
+  victory: boolean;
+  epilogue: string;
+  markusFinalWords: string;
+  lexVerdict: string;
+}
+
+export interface GroundingSource {
+  title: string;
+  uri: string;
+  snippet?: string;
+}
+
+export interface AgentChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  mode: 'advisor' | 'maps';
+  sources?: GroundingSource[];
+  timestamp: string;
+  error?: boolean;
+}

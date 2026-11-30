@@ -1,0 +1,1527 @@
+import { appendCulturaeEvent } from './culturaeEngine';
+import {
+  BeastCompanion,
+  BondStatus,
+  CampaignState,
+  CharacterProfile,
+  CharacterStats,
+  CharacterTraitDef,
+  CitizenRoleId,
+  CivicSkills,
+  DynastyHeir,
+  DynastyState,
+  FamilyArgument,
+  HeirDoctrineFocus,
+  MarketListing,
+  PoliticalStance,
+  PolityChronicleEntry,
+  ResourceId,
+  TraitId,
+} from './types';
+
+export const CHARACTER_TRAITS: CharacterTraitDef[] = [
+  {
+    id: 'silver_tongued',
+    name: 'Silver-Tongued',
+    tagline: 'Persuasion & Barter Savant',
+    summary: 'Commands Forum debates, extracts deeper barter discounts, and bends rivals through §13.9 suggestion.',
+    ethicalShift: 0,
+    statBonuses: { charisma: 3, cunning: 2 },
+    skillBonuses: { persuasion: 3, bartering: 3 },
+  },
+  {
+    id: 'iron_blooded',
+    name: 'Iron-Blooded',
+    tagline: 'Gladiatorum Brawler',
+    summary: 'Hardened in alley brawls and arena pits; dominates physical fights and endures heavy punishment.',
+    ethicalShift: -5,
+    statBonuses: { might: 3, resilience: 3 },
+    skillBonuses: { brawling: 4 },
+  },
+  {
+    id: 'shadow_fingered',
+    name: 'Shadow-Fingered',
+    tagline: 'Master Thief & Smuggler',
+    summary: 'Lifts weapons off Bazaar racks and Denarii from Councillors without leaving a trace.',
+    ethicalShift: -15,
+    statBonuses: { cunning: 3, agility: 3 },
+    skillBonuses: { stealthThievery: 5 },
+  },
+  {
+    id: 'ascetic_jurist',
+    name: 'Ascetic Jurist',
+    tagline: 'Pious Scholar of Lex Atlantis',
+    summary: 'Deep mastery of Roman & Atlantean statutes; starts with elevated ethical standing and legal authority.',
+    ethicalShift: 18,
+    statBonuses: { intellect: 4, resilience: 1 },
+    skillBonuses: { jurisprudence: 4 },
+  },
+  {
+    id: 'ruthless_machiavellian',
+    name: 'Ruthless Machiavellian',
+    tagline: 'Pure Evil Ambition',
+    summary: 'Embraces Ethica Militans unconditionally; begins on a dark moral path with unmatched coercion and intrigue.',
+    ethicalShift: -28,
+    statBonuses: { cunning: 3, charisma: 2, might: 1 },
+    skillBonuses: { persuasion: 3, stealthThievery: 2, brawling: 1 },
+  },
+  {
+    id: 'benevolent_steward',
+    name: 'Benevolent Steward',
+    tagline: 'Pure Good Patron of Citizens',
+    summary: 'Beloved across the Forum; builds rapid civic bonds and earns generous trust from Codex Morum auditors.',
+    ethicalShift: 28,
+    statBonuses: { charisma: 3, intellect: 2, resilience: 1 },
+    skillBonuses: { bartering: 2, persuasion: 2, jurisprudence: 2 },
+  },
+];
+
+export const INITIAL_MARKET_LISTINGS: MarketListing[] = [
+  {
+    id: 'mkt_obsidian_gladius',
+    vendorName: 'Ferrarius Cassian',
+    district: 'Forum Iron-Stall',
+    item: {
+      id: 'item_obsidian_gladius',
+      name: 'Obsidian Gladius of Sodalitas',
+      slot: 'weapon',
+      rarity: 'Rare',
+      description: 'Arena-balanced obsidian blade prized by Gladiatorum duelists and back-alley enforcers.',
+      bonuses: { attack: 8, maxHp: 6 },
+    },
+    buyPrice: 135,
+    barterMaterials: { promethium: 2, sovereignGold: 1 },
+    stealDifficulty: 42,
+    stock: 1,
+  },
+  {
+    id: 'mkt_velvet_stiletto',
+    vendorName: 'Nyx the Fence',
+    district: 'Under-Vault Black Market',
+    item: {
+      id: 'item_velvet_stiletto',
+      name: 'Umbra-Edged Stiletto',
+      slot: 'weapon',
+      rarity: 'Rare',
+      description: 'Concealable void-etched stiletto ideal for sudden street fights and regulator assassinations.',
+      bonuses: { attack: 9, comboBonusPct: 14 },
+    },
+    buyPrice: 155,
+    barterMaterials: { voidShards: 1, promethium: 2 },
+    stealDifficulty: 48,
+    stock: 1,
+  },
+  {
+    id: 'mkt_voltaic_halberd',
+    vendorName: 'Magister Vulcan',
+    district: 'Cathedral Quarter Armory',
+    item: {
+      id: 'item_voltaic_halberd',
+      name: 'Voltaic Praetorian Halberd',
+      slot: 'weapon',
+      rarity: 'Epic',
+      description: 'High-voltage polearm that supercharges elemental combos across tactical grids.',
+      bonuses: { attack: 13, comboBonusPct: 22 },
+    },
+    buyPrice: 245,
+    barterMaterials: { aetherCores: 2, promethium: 3 },
+    stealDifficulty: 64,
+    stock: 1,
+  },
+  {
+    id: 'mkt_senatorial_cuirass',
+    vendorName: 'Domina Livia',
+    district: 'Marble Arcade',
+    item: {
+      id: 'item_senatorial_cuirass',
+      name: 'Gilded Senatorial Cuirass',
+      slot: 'armor',
+      rarity: 'Rare',
+      description: 'Filigreed ceramite breastplate worn by Imperial magistrates in hostile provinces.',
+      bonuses: { armor: 6, maxHp: 22 },
+    },
+    buyPrice: 170,
+    barterMaterials: { sovereignGold: 2, promethium: 1 },
+    stealDifficulty: 52,
+    stock: 1,
+  },
+  {
+    id: 'mkt_signet_of_echoes',
+    vendorName: 'Antiquarian Solon',
+    district: 'Scriptorium Cloister',
+    item: {
+      id: 'item_signet_of_echoes',
+      name: 'Signet of Liber Echoorum',
+      slot: 'relic',
+      rarity: 'Epic',
+      description: 'Cryptographic gold seal granting commanding combat presence and combo amplification.',
+      bonuses: { attack: 6, armor: 3, comboBonusPct: 18 },
+    },
+    buyPrice: 215,
+    barterMaterials: { sovereignGold: 2, aetherCores: 1 },
+    stealDifficulty: 58,
+    stock: 1,
+  },
+  {
+    id: 'mkt_aegis_core',
+    vendorName: 'Artificer Thales',
+    district: 'Crucible Exchange',
+    item: {
+      id: 'item_aegis_core',
+      name: 'BFT Aegis Heuristic Core',
+      slot: 'aiCore',
+      rarity: 'Epic',
+      description: 'Hardened AI tactical co-processor amplifying companion synergy and survivability.',
+      bonuses: { attack: 5, maxHp: 18, comboBonusPct: 24 },
+    },
+    buyPrice: 230,
+    barterMaterials: { aetherCores: 2, voidShards: 1 },
+    stealDifficulty: 62,
+    stock: 1,
+  },
+];
+
+export function computeInitialStatsAndSkills(
+  roleId: CitizenRoleId,
+  traitIds: TraitId[] = []
+): { stats: CharacterStats; skills: CivicSkills; ethicalScore: number } {
+  const roleBase: Record<CitizenRoleId, { stats: CharacterStats; skills: CivicSkills }> = {
+    arbitrator: {
+      stats: { might: 6, agility: 5, intellect: 8, charisma: 7, cunning: 6, resilience: 6 },
+      skills: { brawling: 3, stealthThievery: 2, persuasion: 5, bartering: 4, blacksmithing: 2, jurisprudence: 6 },
+    },
+    tactician: {
+      stats: { might: 8, agility: 6, intellect: 6, charisma: 5, cunning: 5, resilience: 8 },
+      skills: { brawling: 6, stealthThievery: 2, persuasion: 3, bartering: 3, blacksmithing: 5, jurisprudence: 3 },
+    },
+    magnate: {
+      stats: { might: 5, agility: 6, intellect: 7, charisma: 8, cunning: 7, resilience: 5 },
+      skills: { brawling: 2, stealthThievery: 4, persuasion: 6, bartering: 7, blacksmithing: 3, jurisprudence: 4 },
+    },
+    inquisitor: {
+      stats: { might: 6, agility: 8, intellect: 6, charisma: 5, cunning: 8, resilience: 5 },
+      skills: { brawling: 4, stealthThievery: 6, persuasion: 4, bartering: 3, blacksmithing: 2, jurisprudence: 4 },
+    },
+  };
+
+  const base = roleBase[roleId] ?? roleBase.arbitrator;
+  const stats: CharacterStats = { ...base.stats };
+  const skills: CivicSkills = { ...base.skills };
+  let ethicalScore = 0;
+
+  for (const tid of traitIds.slice(0, 2)) {
+    const def = CHARACTER_TRAITS.find((t) => t.id === tid);
+    if (!def) continue;
+    ethicalScore += def.ethicalShift;
+    for (const [k, v] of Object.entries(def.statBonuses) as Array<[keyof CharacterStats, number]>) {
+      if (v) stats[k] += v;
+    }
+    for (const [k, v] of Object.entries(def.skillBonuses) as Array<[keyof CivicSkills, number]>) {
+      if (v) skills[k] += v;
+    }
+  }
+
+  return {
+    stats,
+    skills,
+    ethicalScore: Math.max(-100, Math.min(100, ethicalScore)),
+  };
+}
+
+export function getMoralAlignmentInfo(ethicalScore: number): {
+  title: string;
+  tier: 'pure_evil' | 'evil' | 'pragmatic' | 'good' | 'pure_good';
+  stigmaTag: '' | '_Schuld' | '_Culpa';
+  description: string;
+} {
+  if (ethicalScore <= -65) {
+    return {
+      title: 'Pure Evil Tyrant',
+      tier: 'pure_evil',
+      stigmaTag: '_Culpa',
+      description: 'Feared across the Forum; black-market fences bow to you while Codex Morum marks your name _Culpa.',
+    };
+  }
+  if (ethicalScore <= -25) {
+    return {
+      title: 'Ruthless Schemer',
+      tier: 'evil',
+      stigmaTag: '_Schuld',
+      description: 'Master of extortion, theft, and street intimidation. High shadow leverage, strained civic trust.',
+    };
+  }
+  if (ethicalScore < 25) {
+    return {
+      title: 'Pragmatic Citizen',
+      tier: 'pragmatic',
+      stigmaTag: '',
+      description: 'Balances Ethica Interna and Ethica Militans; free to pivot toward virtue or ruthless dominion.',
+    };
+  }
+  if (ethicalScore < 65) {
+    return {
+      title: 'Virtuous Steward',
+      tier: 'good',
+      stigmaTag: '',
+      description: 'Respected by Councils and fellow citizens; enjoys warm diplomacy and fair commerce.',
+    };
+  }
+  return {
+    title: 'Pure Good Paragon',
+    tier: 'pure_good',
+    stigmaTag: '',
+    description: 'Living exemplar of Codex Morum; inspires deep loyalty, rapid bonds, and Council reverence.',
+  };
+}
+
+export function computeBondStatus(affinity: number): BondStatus {
+  if (affinity <= -50) return 'Nemesis';
+  if (affinity <= -15) return 'Rival';
+  if (affinity < 25) return 'Acquaintance';
+  if (affinity < 55) return 'Friend';
+  if (affinity < 80) return 'Confidant';
+  return 'Sworn Partner';
+}
+
+export type CitizenInteractionKind =
+  | 'converse'
+  | 'donate'
+  | 'aid_mission'
+  | 'swear_bond'
+  | 'manipulate'
+  | 'brawl'
+  | 'pickpocket'
+  | 'extort';
+
+export function interactWithCitizen(
+  campaign: CampaignState,
+  agentId: string,
+  action: CitizenInteractionKind
+): { state: CampaignState; success: boolean; summary: string } {
+  const agent = campaign.autonomousAgents.find((a) => a.id === agentId);
+  if (!agent) {
+    return { state: campaign, success: false, summary: 'Citizen not found.' };
+  }
+
+  let nextEthical = campaign.ethicalScore;
+  let nextDinarii = campaign.dinarii;
+  let nextDebt = campaign.alignment.ethicalDebt;
+  let nextAffinity = agent.relationship.affinity;
+  let nextFavors = agent.relationship.owedFavors;
+  let nextMissionProgress = agent.activeMission.progress;
+  const nextSkills: CivicSkills = { ...campaign.civicSkills };
+  const nextStats = { ...campaign.stats };
+  let summary = '';
+  let success = true;
+  let headline = '';
+
+  const clampEthics = (v: number) => Math.max(-100, Math.min(100, v));
+  const clampAff = (v: number) => Math.max(-100, Math.min(100, v));
+
+  if (action === 'converse') {
+    const bonus = Math.floor(campaign.characterStats.charisma / 3);
+    nextAffinity = clampAff(nextAffinity + 8 + bonus);
+    nextEthical = clampEthics(nextEthical + 4);
+    nextSkills.persuasion += 1;
+    headline = `Forum Conversation with ${agent.name}`;
+    summary = `You shared spiced wine and civic counsel with ${agent.name} (+${8 + bonus} Affinity, +4 Ethical Score, +1 Persuasion).`;
+  } else if (action === 'donate') {
+    const cost = 35;
+    if (campaign.dinarii < cost) {
+      return { state: campaign, success: false, summary: `Requires ${cost} DA to donate Veritas Denarii (§A.2).` };
+    }
+    nextDinarii -= cost;
+    nextAffinity = clampAff(nextAffinity + 15);
+    nextEthical = clampEthics(nextEthical + 14);
+    nextDebt = Math.max(0, nextDebt - 2);
+    headline = `Veritas Donation (§A.2) to ${agent.name}`;
+    summary = `Donated ${cost} Veritas Denarii to ${agent.name}'s civic fund (+15 Affinity, +14 Ethical Score, -2 Ethical Debt).`;
+  } else if (action === 'aid_mission') {
+    nextAffinity = clampAff(nextAffinity + 14);
+    nextEthical = clampEthics(nextEthical + 7);
+    nextMissionProgress = Math.min(99, nextMissionProgress + 25);
+    headline = `Civic Aid Rendered to ${agent.name}`;
+    summary = `You assisted ${agent.name} with "${agent.activeMission.title}" (+25% Mission Progress, +14 Affinity, +7 Ethical Score).`;
+  } else if (action === 'swear_bond') {
+    if (agent.relationship.affinity < 50) {
+      return {
+        state: campaign,
+        success: false,
+        summary: `Requires at least +50 Affinity with ${agent.name} to swear a deep bond (current: ${agent.relationship.affinity}).`,
+      };
+    }
+    nextAffinity = clampAff(nextAffinity + 20);
+    nextEthical = clampEthics(nextEthical + 8);
+    nextFavors += 1;
+    headline = `Sworn Bond Sealed with ${agent.name}`;
+    summary = `You and ${agent.name} pledged lifelong loyalty in the Forum (+20 Affinity -> ${computeBondStatus(nextAffinity)}, +1 Owed Favor, +8 Ethical Score).`;
+  } else if (action === 'manipulate') {
+    const power = campaign.characterStats.charisma * 4 + campaign.civicSkills.persuasion * 6 + campaign.characterStats.cunning * 3;
+    const threshold = 44 + Math.round(agent.ethicalScore * 0.25);
+    nextEthical = clampEthics(nextEthical - 11);
+    nextSkills.persuasion += 1;
+    if (power >= threshold) {
+      nextFavors += 1;
+      nextDinarii += 55;
+      nextAffinity = clampAff(nextAffinity - 6);
+      nextStats.manipulationsPulled += 1;
+      headline = `Art of Suggestion (§13.9) on ${agent.name}`;
+      summary = `You subtly manipulated ${agent.name} into granting an Owed Favor and 55 DA (-11 Ethical Score, +1 Persuasion).`;
+    } else {
+      success = false;
+      nextAffinity = clampAff(nextAffinity - 16);
+      headline = `Manipulation Detected by ${agent.name}`;
+      summary = `${agent.name} saw through your manipulation attempt (Power ${power} vs ${threshold}; -16 Affinity, -11 Ethical Score).`;
+    }
+  } else if (action === 'brawl') {
+    const power =
+      campaign.characterStats.might * 5 +
+      campaign.civicSkills.brawling * 7 +
+      campaign.characterStats.resilience * 3;
+    const enemyMight = agent.role === 'civis_gladiator' ? 68 : 48;
+    nextEthical = clampEthics(nextEthical - 12);
+    nextSkills.brawling += 1;
+    if (power >= enemyMight) {
+      const winnings = 65;
+      nextDinarii += winnings;
+      nextAffinity = clampAff(nextAffinity - 18);
+      nextStats.brawlsWon += 1;
+      headline = `Street Brawl Won Against ${agent.name}`;
+      summary = `You floored ${agent.name} in a rough Forum brawl, claiming ${winnings} DA (+1 Brawling, -18 Affinity, -12 Ethical Score).`;
+    } else {
+      success = false;
+      const loss = Math.min(nextDinarii, 25);
+      nextDinarii -= loss;
+      nextAffinity = clampAff(nextAffinity - 14);
+      headline = `Bruised in Street Brawl with ${agent.name}`;
+      summary = `${agent.name} got the better of you in the brawl (Might+Brawling ${power} vs ${enemyMight}; lost ${loss} DA, +1 Brawling learned, -12 Ethical Score).`;
+    }
+  } else if (action === 'pickpocket') {
+    const stealthPower =
+      campaign.characterStats.cunning * 5 +
+      campaign.civicSkills.stealthThievery * 7 +
+      campaign.characterStats.agility * 3;
+    const difficulty = agent.role === 'custos_umbrae' ? 72 : 52;
+    nextEthical = clampEthics(nextEthical - 16);
+    nextSkills.stealthThievery += 1;
+    if (stealthPower >= difficulty) {
+      const loot = 80;
+      nextDinarii += loot;
+      nextStats.theftsPulled += 1;
+      headline = `Silent Pickpocket on ${agent.name}`;
+      summary = `You lifted ${loot} DA right out of ${agent.name}'s purse undetected (+1 Stealth/Thievery, -16 Ethical Score).`;
+    } else {
+      success = false;
+      const fine = Math.min(nextDinarii, 45);
+      nextDinarii -= fine;
+      nextAffinity = clampAff(nextAffinity - 26);
+      nextDebt = Math.min(30, nextDebt + 2);
+      headline = `Caught Stealing from ${agent.name}`;
+      summary = `${agent.name} caught your hand in their pouch! Fined ${fine} DA (-26 Affinity, -16 Ethical Score, +2 Ethical Debt).`;
+    }
+  } else if (action === 'extort') {
+    nextDinarii += 115;
+    nextAffinity = clampAff(nextAffinity - 30);
+    nextEthical = clampEthics(nextEthical - 24);
+    nextDebt = Math.min(30, nextDebt + 2);
+    nextStats.manipulationsPulled += 1;
+    headline = `Ruthless Extortion of ${agent.name}`;
+    summary = `You ruthlessly terrorized and extorted ${agent.name} for +115 DA (-30 Affinity -> ${computeBondStatus(nextAffinity)}, -24 Ethical Score).`;
+  }
+
+  const entry: PolityChronicleEntry = {
+    id: `chron_life_${Date.now()}_${campaign.polityTick}`,
+    cycle: campaign.cycle,
+    tick: campaign.polityTick + 1,
+    speakers: [campaign.profile.name, agent.name],
+    kind: 'civic_life',
+    headline,
+    body: summary,
+    clauseRef: action === 'donate' ? '§A.2' : action === 'manipulate' ? '§13.9' : 'Codex Morum',
+  };
+
+  return {
+    success,
+    summary,
+    state: {
+      ...campaign,
+      dinarii: nextDinarii,
+      ethicalScore: nextEthical,
+      civicSkills: nextSkills,
+      stats: nextStats,
+      alignment: {
+        ...campaign.alignment,
+        ethicalDebt: nextDebt,
+        shadow:
+          action === 'manipulate' || action === 'pickpocket' || action === 'extort'
+            ? campaign.alignment.shadow + 6
+            : campaign.alignment.shadow,
+        tyranny:
+          action === 'brawl' || action === 'extort'
+            ? campaign.alignment.tyranny + 6
+            : campaign.alignment.tyranny,
+        symbiosis:
+          action === 'converse' || action === 'donate' || action === 'aid_mission' || action === 'swear_bond'
+            ? campaign.alignment.symbiosis + 5
+            : campaign.alignment.symbiosis,
+      },
+      autonomousAgents: campaign.autonomousAgents.map((a) =>
+        a.id === agentId
+          ? {
+              ...a,
+              activeMission: { ...a.activeMission, progress: nextMissionProgress },
+              relationship: {
+                affinity: nextAffinity,
+                bondStatus: computeBondStatus(nextAffinity),
+                owedFavors: nextFavors,
+                lastInteraction: headline,
+              },
+            }
+          : a
+      ),
+      polityChronicle: [entry, ...campaign.polityChronicle].slice(0, 28),
+      culturaeEntries:
+        action === 'extort'
+          ? appendCulturaeEvent(campaign, {
+              title: `Exemplum Infamiae: The Extortion of ${agent.name}`,
+              latinSubtitle: 'Codex Infamiae · Pure Evil Chronicle',
+              category: 'Exemplum Infamiae',
+              clauseRef: '§8.6 / §M.8',
+              encounteredIn: agent.location,
+              summary: `Forum bards whisper in dread of how ${campaign.profile.name} ruthlessly extorted ${agent.name} for 115 DA.`,
+              fullLoreExplanation: `Recorded in Cycle ${campaign.cycle} as an Exemplum Infamiae (§14.2): ${campaign.profile.name} cast aside Ethica Interna and coerced ${agent.name} into tribute. Fear now precedes their footsteps across the Imperium.`,
+            })
+          : action === 'swear_bond'
+            ? appendCulturaeEvent(campaign, {
+                title: `The Pact of ${campaign.profile.name} & ${agent.name}`,
+                latinSubtitle: 'Concordia Civium · §4.4',
+                category: 'Player Deed',
+                clauseRef: '§4.4 / §M.1',
+                encounteredIn: 'Forum of Echoes',
+                summary: `${campaign.profile.name} and ${agent.name} sealed a lifelong civic bond celebrated across the Forum.`,
+                fullLoreExplanation: `Inscribed in Cycle ${campaign.cycle}: Amidst imperial intrigue, ${campaign.profile.name} and ${agent.name} swore mutual loyalty under §4.4 Concordia Potentia Est, elevating their bond to ${computeBondStatus(nextAffinity)}.`,
+              })
+            : campaign.culturaeEntries,
+      markusBriefing: `“${summary}”`,
+    },
+  };
+}
+
+export function performPurgatioRitual(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  const cost = 60;
+  if (campaign.dinarii < cost) {
+    return { state: campaign, ok: false, message: `Requires ${cost} DA token restitution for §8.6 Purgatio.` };
+  }
+  const nextEthical = Math.min(100, campaign.ethicalScore + 22);
+  const nextDebt = Math.max(0, campaign.alignment.ethicalDebt - 5);
+  return {
+    ok: true,
+    message: 'Purgatio (§8.6) completed: +22 Ethical Score and -5 Ethical Debt.',
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - cost,
+      ethicalScore: nextEthical,
+      alignment: { ...campaign.alignment, ethicalDebt: nextDebt },
+      markusBriefing: '“Your Purgatio confession was entered into the Hall of the Void. Your ethical standing rises.”',
+    },
+  };
+}
+
+export function getEffectiveBuyPrice(listing: MarketListing, campaign: CampaignState): number {
+  const discountPct = Math.min(
+    35,
+    campaign.civicSkills.bartering * 2 + Math.floor(campaign.characterStats.charisma * 1.2)
+  );
+  return Math.max(40, Math.round(listing.buyPrice * (1 - discountPct / 100)));
+}
+
+export function getStealSuccessScore(listing: MarketListing, campaign: CampaignState): {
+  playerScore: number;
+  difficulty: number;
+  willSucceed: boolean;
+} {
+  const playerScore =
+    campaign.characterStats.cunning * 5 +
+    campaign.civicSkills.stealthThievery * 7 +
+    campaign.characterStats.agility * 3;
+  return {
+    playerScore,
+    difficulty: listing.stealDifficulty,
+    willSucceed: playerScore >= listing.stealDifficulty,
+  };
+}
+
+export function buyMarketItem(
+  campaign: CampaignState,
+  listingId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const listing = campaign.marketListings.find((m) => m.id === listingId);
+  if (!listing || listing.stock <= 0) {
+    return { state: campaign, ok: false, message: 'Item is out of stock.' };
+  }
+  const price = getEffectiveBuyPrice(listing, campaign);
+  if (campaign.dinarii < price) {
+    return { state: campaign, ok: false, message: `Need ${price} DA to purchase ${listing.item.name}.` };
+  }
+
+  const newItem = { ...listing.item, id: `${listing.item.id}_bought_${Date.now()}` };
+  return {
+    ok: true,
+    message: `Purchased ${listing.item.name} from ${listing.vendorName} for ${price} DA (+2 Ethical Score).`,
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - price,
+      ethicalScore: Math.min(100, campaign.ethicalScore + 2),
+      civicSkills: { ...campaign.civicSkills, bartering: campaign.civicSkills.bartering + 1 },
+      inventory: [newItem, ...campaign.inventory],
+      marketListings: campaign.marketListings.map((m) =>
+        m.id === listingId ? { ...m, stock: m.stock - 1 } : m
+      ),
+      markusBriefing: `“Acquired ${listing.item.name} cleanly at ${listing.district}. Equip it before your next engagement.”`,
+    },
+  };
+}
+
+export function barterMarketItem(
+  campaign: CampaignState,
+  listingId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const listing = campaign.marketListings.find((m) => m.id === listingId);
+  if (!listing || listing.stock <= 0) {
+    return { state: campaign, ok: false, message: 'Item is no longer available for barter.' };
+  }
+
+  for (const [resKey, amt] of Object.entries(listing.barterMaterials) as Array<[ResourceId, number]>) {
+    if ((campaign.resources[resKey] ?? 0) < amt) {
+      return { state: campaign, ok: false, message: `Insufficient ${resKey} to barter for ${listing.item.name}.` };
+    }
+  }
+
+  const nextResources = { ...campaign.resources };
+  for (const [resKey, amt] of Object.entries(listing.barterMaterials) as Array<[ResourceId, number]>) {
+    nextResources[resKey] -= amt;
+  }
+
+  const newItem = { ...listing.item, id: `${listing.item.id}_bartered_${Date.now()}` };
+  return {
+    ok: true,
+    message: `Bartered resources with ${listing.vendorName} for ${listing.item.name} (+1 Bartering, +3 Ethical Score).`,
+    state: {
+      ...campaign,
+      resources: nextResources,
+      ethicalScore: Math.min(100, campaign.ethicalScore + 3),
+      civicSkills: { ...campaign.civicSkills, bartering: campaign.civicSkills.bartering + 1 },
+      inventory: [newItem, ...campaign.inventory],
+      marketListings: campaign.marketListings.map((m) =>
+        m.id === listingId ? { ...m, stock: m.stock - 1 } : m
+      ),
+      markusBriefing: `“Shrewd barter with ${listing.vendorName}. You secured ${listing.item.name} without spending a single Denarius.”`,
+    },
+  };
+}
+
+export function stealMarketItem(
+  campaign: CampaignState,
+  listingId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const listing = campaign.marketListings.find((m) => m.id === listingId);
+  if (!listing || listing.stock <= 0) {
+    return { state: campaign, ok: false, message: 'Stall rack is already empty.' };
+  }
+
+  const check = getStealSuccessScore(listing, campaign);
+  const nextSkills: CivicSkills = {
+    ...campaign.civicSkills,
+    stealthThievery: campaign.civicSkills.stealthThievery + 1,
+  };
+
+  if (check.willSucceed) {
+    const stolenItem = { ...listing.item, id: `${listing.item.id}_stolen_${Date.now()}` };
+    return {
+      ok: true,
+      message: `Heist succeeded! Stole ${listing.item.name} from ${listing.vendorName} (-18 Ethical Score, +1 Stealth/Thievery).`,
+      state: {
+        ...campaign,
+        ethicalScore: Math.max(-100, campaign.ethicalScore - 18),
+        civicSkills: nextSkills,
+        alignment: {
+          ...campaign.alignment,
+          shadow: campaign.alignment.shadow + 8,
+          ethicalDebt: Math.min(30, campaign.alignment.ethicalDebt + 1),
+        },
+        stats: {
+          ...campaign.stats,
+          theftsPulled: campaign.stats.theftsPulled + 1,
+        },
+        inventory: [stolenItem, ...campaign.inventory],
+        marketListings: campaign.marketListings.map((m) =>
+          m.id === listingId ? { ...m, stock: m.stock - 1 } : m
+        ),
+        culturaeEntries: appendCulturaeEvent(campaign, {
+          title: `The Heist of ${listing.item.name}`,
+          latinSubtitle: 'Nota Satirica · Under-Vault Ballad',
+          category: 'Nota Satirica',
+          clauseRef: '§14.2 / §8.7',
+          encounteredIn: listing.district,
+          summary: `${campaign.profile.name} lifted ${listing.item.name} straight from ${listing.vendorName}'s stall without paying a Denarius.`,
+          fullLoreExplanation: `Satirized in Cycle ${campaign.cycle} across the Under-Vault taverns: while Enforcers patrolled ${listing.district}, ${campaign.profile.name} vanished with ${listing.item.name}, leaving ${listing.vendorName} clutching an empty velvet rack.`,
+        }),
+        markusBriefing: `“Clean heist at ${listing.district}. ${listing.item.name} is yours for zero Denarii—though Codex Morum noticed.”`,
+      },
+    };
+  }
+
+  const fine = Math.min(campaign.dinarii, 50);
+  return {
+    ok: false,
+    message: `Caught trying to steal ${listing.item.name} (Stealth ${check.playerScore} vs DC ${check.difficulty})! Fined ${fine} DA, -14 Ethical Score, +1 Stealth learned.`,
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - fine,
+      ethicalScore: Math.max(-100, campaign.ethicalScore - 14),
+      civicSkills: nextSkills,
+      alignment: {
+        ...campaign.alignment,
+        ethicalDebt: Math.min(30, campaign.alignment.ethicalDebt + 2),
+      },
+      markusBriefing: `“Enforcers caught your fingers on ${listing.vendorName}’s stall (-${fine} DA). Raise Cunning or Stealth/Thievery before trying again.”`,
+    },
+  };
+}
+
+// ============================================================================
+// MARRIAGES & IMPERIAL LINEAGE (MATRIMONIUM & DOMUS IMPERII)
+// ============================================================================
+
+export function createInitialDynastyState(profile: CharacterProfile): DynastyState {
+  const tokens = profile.name.trim().split(/\s+/);
+  const surname = tokens.length > 1 ? tokens[tokens.length - 1] : tokens[0] || 'Atlantis';
+  return {
+    houseName: `Domus ${surname}`,
+    generation: 1,
+    spouseAgentId: null,
+    spouseName: null,
+    marriedCycle: null,
+    heirs: [],
+    ancestors: [],
+    activeArgument: null,
+  };
+}
+
+function spouseRoleTrait(role: string): TraitId {
+  switch (role) {
+    case 'consiliarius_legalis':
+    case 'legifer':
+      return 'ascetic_jurist';
+    case 'consiliarius_ethicorum':
+      return 'benevolent_steward';
+    case 'custos_umbrae':
+      return 'shadow_fingered';
+    case 'civis_gladiator':
+      return 'iron_blooded';
+    case 'civis_merchant':
+      return 'silver_tongued';
+    default:
+      return 'ruthless_machiavellian';
+  }
+}
+
+export function proposeMarriage(
+  campaign: CampaignState,
+  agentId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const agent = campaign.autonomousAgents.find((a) => a.id === agentId);
+  if (!agent) {
+    return { state: campaign, ok: false, message: 'Citizen not found in the Polity.' };
+  }
+  if (campaign.dynasty.spouseAgentId) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `Already bound in matrimony to ${campaign.dynasty.spouseName}. Dissolve the union first if you wish to remarry.`,
+    };
+  }
+  if (agent.relationship.affinity < 45) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `${agent.name} requires at least 45 Affinity (currently ${agent.relationship.affinity}) before accepting a Matrimonium pact.`,
+    };
+  }
+
+  const nextAgents = campaign.autonomousAgents.map((a) => {
+    if (a.id !== agentId) return a;
+    const nextAffinity = Math.min(100, a.relationship.affinity + 25);
+    return {
+      ...a,
+      loyalty: Math.min(100, a.loyalty + 14),
+      relationship: {
+        affinity: nextAffinity,
+        bondStatus: 'Sworn Partner' as BondStatus,
+        owedFavors: a.relationship.owedFavors + 2,
+        lastInteraction: `Wed in Imperial Matrimonium (Cycle ${campaign.cycle})`,
+      },
+    };
+  });
+
+  const chronEntry: PolityChronicleEntry = {
+    id: `chron_wed_${Date.now()}`,
+    cycle: campaign.cycle,
+    tick: campaign.polityTick,
+    speakers: [campaign.profile.name, agent.name],
+    kind: 'civic_life',
+    headline: `Imperial Matrimonium: ${campaign.profile.name} & ${agent.name}`,
+    body: `${campaign.profile.name} and ${agent.name} (${agent.officeTitle}) sealed the vows of ${campaign.dynasty.houseName} before the Forum of Echoes.`,
+    clauseRef: '§4.4 Domus Lex',
+  };
+
+  return {
+    ok: true,
+    message: `Matrimonium sealed with ${agent.name}! ${campaign.dynasty.houseName} can now raise and tutor Imperial Heirs (+10 Ethical Score, +2 Favors).`,
+    state: {
+      ...campaign,
+      ethicalScore: Math.min(100, campaign.ethicalScore + 10),
+      autonomousAgents: nextAgents,
+      dynasty: {
+        ...campaign.dynasty,
+        spouseAgentId: agent.id,
+        spouseName: agent.name,
+        marriedCycle: campaign.cycle,
+      },
+      polityChronicle: [chronEntry, ...campaign.polityChronicle].slice(0, 40),
+      culturaeEntries: appendCulturaeEvent(campaign, {
+        title: `The Wedding of ${campaign.dynasty.houseName}`,
+        latinSubtitle: 'Matrimonium Imperii · §4.4',
+        category: 'Player Deed',
+        clauseRef: '§4.4 / Vol. 14',
+        encounteredIn: 'Cathedral Forum of Atlantis',
+        summary: `${campaign.profile.name} wed ${agent.name} (${agent.officeTitle}), founding a dynastic alliance within the Imperium.`,
+        fullLoreExplanation: `Celebrated in Cycle ${campaign.cycle}: Under the banners of ${campaign.dynasty.houseName}, ${campaign.profile.name} and ${agent.name} united bloodline and doctrinal office, securing generational continuity for Lex Atlantis.`,
+      }),
+      markusBriefing: `“A shrewd and celebrated union, ${campaign.profile.name}. ${agent.name}’s council standing strengthens ${campaign.dynasty.houseName}—see to your lineage soon.”`,
+    },
+  };
+}
+
+export function dissolveMarriage(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  if (!campaign.dynasty.spouseAgentId) {
+    return { state: campaign, ok: false, message: 'You are not currently married.' };
+  }
+  const formerSpouse = campaign.dynasty.spouseName ?? 'former spouse';
+  const spouseId = campaign.dynasty.spouseAgentId;
+
+  const nextAgents = campaign.autonomousAgents.map((a) =>
+    a.id === spouseId
+      ? {
+          ...a,
+          loyalty: Math.max(20, a.loyalty - 15),
+          relationship: {
+            ...a.relationship,
+            affinity: Math.max(-100, a.relationship.affinity - 35),
+            bondStatus: computeBondStatus(Math.max(-100, a.relationship.affinity - 35)),
+            lastInteraction: `Divortium Imperii filed (Cycle ${campaign.cycle})`,
+          },
+        }
+      : a
+  );
+
+  return {
+    ok: true,
+    message: `Divortium Imperii finalized with ${formerSpouse} (-12 Ethical Score).`,
+    state: {
+      ...campaign,
+      ethicalScore: Math.max(-100, campaign.ethicalScore - 12),
+      autonomousAgents: nextAgents,
+      dynasty: {
+        ...campaign.dynasty,
+        spouseAgentId: null,
+        spouseName: null,
+        marriedCycle: null,
+      },
+      markusBriefing: `“Your union with ${formerSpouse} has been formally annulled before Concilium Legale.”`,
+    },
+  };
+}
+
+export function welcomeHeir(
+  campaign: CampaignState,
+  heirName: string,
+  doctrineFocus: HeirDoctrineFocus
+): { state: CampaignState; ok: boolean; message: string } {
+  if (!campaign.dynasty.spouseAgentId || !campaign.dynasty.spouseName) {
+    return { state: campaign, ok: false, message: 'You must be married to a citizen before welcoming a dynastic heir.' };
+  }
+  const cleanName = heirName.trim();
+  if (!cleanName) {
+    return { state: campaign, ok: false, message: 'Inscribe a name for the newborn heir.' };
+  }
+  const endowmentCost = 50;
+  if (campaign.dinarii < endowmentCost) {
+    return { state: campaign, ok: false, message: `Requires ${endowmentCost} DA civic registry endowment.` };
+  }
+
+  const spouse = campaign.autonomousAgents.find((a) => a.id === campaign.dynasty.spouseAgentId);
+  const playerTrait = campaign.profile.traitIds?.[0] ?? 'ascetic_jurist';
+  const partnerTrait = spouse ? spouseRoleTrait(spouse.role) : 'silver_tongued';
+  const inheritedTraitIds: TraitId[] =
+    playerTrait === partnerTrait ? [playerTrait] : [playerTrait, partnerTrait];
+
+  const focusStats: Record<HeirDoctrineFocus, Partial<CharacterStats>> = {
+    Martial: { might: 2, resilience: 2 },
+    Jurisprudence: { intellect: 2, charisma: 2 },
+    Intrigue: { cunning: 2, agility: 2 },
+    Commerce: { charisma: 2, intellect: 2 },
+  };
+
+  const stanceByFocus: Record<HeirDoctrineFocus, PoliticalStance> = {
+    Martial: 'Iron Tyranny',
+    Jurisprudence: 'AI Symbiosis',
+    Intrigue: 'Shadow Intrigue',
+    Commerce: 'Civic Reform',
+  };
+
+  const isFirstHeir = campaign.dynasty.heirs.length === 0;
+  const newHeir: DynastyHeir = {
+    id: `heir_${Date.now()}_${campaign.dynasty.heirs.length}`,
+    name: cleanName,
+    generation: campaign.dynasty.generation + 1,
+    bornCycle: campaign.cycle,
+    ageCycles: 1,
+    parentSpouseName: campaign.dynasty.spouseName,
+    inheritedTraitIds,
+    potentialStats: focusStats[doctrineFocus],
+    doctrineFocus,
+    isDesignatedHeir: isFirstHeir,
+    tutoringLevel: 0,
+    affinity: 62,
+    politicalStance: stanceByFocus[doctrineFocus],
+    autonomyMood: 'Harmonious',
+    willingToJoinMission: true,
+  };
+
+  const chronEntry: PolityChronicleEntry = {
+    id: `chron_heir_${Date.now()}`,
+    cycle: campaign.cycle,
+    tick: campaign.polityTick,
+    speakers: [campaign.profile.name, campaign.dynasty.spouseName],
+    kind: 'civic_life',
+    headline: `Heir Born to ${campaign.dynasty.houseName}: ${cleanName}`,
+    body: `${cleanName} (Gen ${newHeir.generation}) was entered into the Imperial Lineage Registry under ${doctrineFocus} tutelage.`,
+    clauseRef: '§0.7 Domus Imperii',
+  };
+
+  return {
+    ok: true,
+    message: `${cleanName} entered the lineage of ${campaign.dynasty.houseName} (Generation ${newHeir.generation})!`,
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - endowmentCost,
+      ethicalScore: Math.min(100, campaign.ethicalScore + 5),
+      dynasty: {
+        ...campaign.dynasty,
+        heirs: [...campaign.dynasty.heirs, newHeir],
+      },
+      polityChronicle: [chronEntry, ...campaign.polityChronicle].slice(0, 40),
+      culturaeEntries: appendCulturaeEvent(campaign, {
+        title: `Birth of Heir ${cleanName}`,
+        latinSubtitle: `${campaign.dynasty.houseName} · Generation ${newHeir.generation}`,
+        category: 'Player Deed',
+        clauseRef: '§0.7 / Vol. 14',
+        encounteredIn: 'Hall of Lineage',
+        summary: `${campaign.profile.name} and ${campaign.dynasty.spouseName} welcomed ${cleanName}, trained in ${doctrineFocus} doctrine.`,
+        fullLoreExplanation: `Recorded in Cycle ${campaign.cycle}: The bloodline of ${campaign.dynasty.houseName} endures. Carrying inherited traits (${inheritedTraitIds.join(', ')}), ${cleanName} stands ready to carry the torch of Atlantis across generations.`,
+      }),
+      markusBriefing: `“Long live ${cleanName} of ${campaign.dynasty.houseName}! Tutor your heir well before the mantle passes.”`,
+    },
+  };
+}
+
+export function tutorHeir(
+  campaign: CampaignState,
+  heirId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
+  if (!heir) return { state: campaign, ok: false, message: 'Heir not found in lineage.' };
+  if (heir.tutoringLevel >= 3) {
+    return { state: campaign, ok: false, message: `${heir.name} has already mastered all 3 Tiers of Imperial Tutelage.` };
+  }
+  const cost = 75;
+  if (campaign.dinarii < cost) {
+    return { state: campaign, ok: false, message: `Need ${cost} DA to fund doctrinal tutelage.` };
+  }
+
+  const statKeyByFocus: Record<HeirDoctrineFocus, keyof CharacterStats> = {
+    Martial: 'might',
+    Jurisprudence: 'intellect',
+    Intrigue: 'cunning',
+    Commerce: 'charisma',
+  };
+  const key = statKeyByFocus[heir.doctrineFocus];
+
+  const nextHeirs = campaign.dynasty.heirs.map((h) =>
+    h.id === heirId
+      ? {
+          ...h,
+          tutoringLevel: h.tutoringLevel + 1,
+          potentialStats: {
+            ...h.potentialStats,
+            [key]: (h.potentialStats[key] ?? 0) + 2,
+          },
+        }
+      : h
+  );
+
+  return {
+    ok: true,
+    message: `${heir.name} completed Tutelage Tier ${heir.tutoringLevel + 1}/3 (+2 inherited ${key}, +4 Ethical Score).`,
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - cost,
+      ethicalScore: Math.min(100, campaign.ethicalScore + 4),
+      dynasty: {
+        ...campaign.dynasty,
+        heirs: nextHeirs,
+      },
+      markusBriefing: `“${heir.name} grows sharper under Imperial tutors. When Generation ${heir.generation} ascends, ${campaign.dynasty.houseName} will be formidable.”`,
+    },
+  };
+}
+
+export function designateHeir(campaign: CampaignState, heirId: string): CampaignState {
+  if (!campaign.dynasty.heirs.some((h) => h.id === heirId)) return campaign;
+  return {
+    ...campaign,
+    dynasty: {
+      ...campaign.dynasty,
+      heirs: campaign.dynasty.heirs.map((h) => ({
+        ...h,
+        isDesignatedHeir: h.id === heirId,
+      })),
+    },
+  };
+}
+
+export function ascendAsHeir(
+  campaign: CampaignState,
+  heirId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
+  if (!heir) return { state: campaign, ok: false, message: 'Heir not found in lineage.' };
+
+  const ancestorRecord = {
+    id: `anc_${Date.now()}`,
+    name: campaign.profile.name,
+    officeTitle: campaign.currentOfficeId.replace(/_/g, ' ').toUpperCase(),
+    generation: campaign.dynasty.generation,
+    reignCycles: campaign.cycle,
+    ethicalScore: campaign.ethicalScore,
+    legacyNote: `Left the Imperium at ${campaign.dominance}% Dominance with ${campaign.stats.lawsDrafted} laws enacted.`,
+  };
+
+  const inheritedStats: CharacterStats = {
+    might: campaign.characterStats.might + (heir.potentialStats.might ?? 0),
+    agility: campaign.characterStats.agility + (heir.potentialStats.agility ?? 0),
+    intellect: campaign.characterStats.intellect + (heir.potentialStats.intellect ?? 0),
+    charisma: campaign.characterStats.charisma + (heir.potentialStats.charisma ?? 0),
+    cunning: campaign.characterStats.cunning + (heir.potentialStats.cunning ?? 0),
+    resilience: campaign.characterStats.resilience + (heir.potentialStats.resilience ?? 0),
+  };
+
+  const remainingHeirs = campaign.dynasty.heirs.filter((h) => h.id !== heirId);
+  const chronEntry: PolityChronicleEntry = {
+    id: `chron_succ_${Date.now()}`,
+    cycle: campaign.cycle,
+    tick: campaign.polityTick,
+    speakers: [heir.name, campaign.profile.name],
+    kind: 'council_vote',
+    headline: `Dynastic Succession: ${heir.name} Leads ${campaign.dynasty.houseName} (Gen ${heir.generation})`,
+    body: `${campaign.profile.name} passed the signet of ${campaign.dynasty.houseName} to ${heir.name}, inheriting tutored attributes and the living legacy of Lex Atlantis.`,
+    clauseRef: '§0.7 Successio Domus',
+  };
+
+  return {
+    ok: true,
+    message: `Generation ${heir.generation} begins! You now play as ${heir.name} of ${campaign.dynasty.houseName}, inheriting tutored stats and imperial holdings.`,
+    state: {
+      ...campaign,
+      profile: {
+        ...campaign.profile,
+        name: heir.name,
+        traitIds: heir.inheritedTraitIds,
+      },
+      characterStats: inheritedStats,
+      ethicalScore: Math.round(campaign.ethicalScore * 0.4),
+      dynasty: {
+        ...campaign.dynasty,
+        generation: heir.generation,
+        spouseAgentId: null,
+        spouseName: null,
+        marriedCycle: null,
+        heirs: remainingHeirs,
+        ancestors: [ancestorRecord, ...campaign.dynasty.ancestors],
+      },
+      polityChronicle: [chronEntry, ...campaign.polityChronicle].slice(0, 40),
+      culturaeEntries: appendCulturaeEvent(campaign, {
+        title: `Ascension of ${heir.name} (Generation ${heir.generation})`,
+        latinSubtitle: `${campaign.dynasty.houseName} · Perpetua Dynastia`,
+        category: 'Player Deed',
+        clauseRef: '§0.7 / Vol. 14',
+        encounteredIn: 'Hall of Lineage',
+        summary: `${heir.name} inherited the mantle of ${campaign.dynasty.houseName} from ${campaign.profile.name}, continuing the dynasty.`,
+        fullLoreExplanation: `Inscribed in Cycle ${campaign.cycle}: Generation ${heir.generation} of ${campaign.dynasty.houseName} took command of the Imperium. ${campaign.profile.name} entered the Ancestral Archive while ${heir.name} claimed the signet.`,
+      }),
+      markusBriefing: `“Hail ${heir.name}, Generation ${heir.generation} of ${campaign.dynasty.houseName}! Your ancestor’s treaties, laws, and vault are now yours to command.”`,
+    },
+  };
+}
+
+// ============================================================================
+// PETS, WILD ANIMALS, ALLIED NPC RECRUITMENT & WILLFUL FAMILY ARGUMENTS
+// ============================================================================
+
+export function createInitialBeasts(): BeastCompanion[] {
+  return [
+    {
+      id: 'beast_molossian_hound',
+      name: 'Brutus (Molossian War Hound)',
+      species: 'Roman Molossian Hound',
+      origin: 'Pet',
+      summary: 'Loyal forum guard hound bred to maul flanking enemies and protect its master in brawls and sieges.',
+      costDinarii: 65,
+      tamed: true,
+      loyalty: 88,
+      stats: { maxHp: 46, attack: 14, armor: 3, moveRange: 3 },
+      abilityId: 'beast_maul',
+    },
+    {
+      id: 'beast_caspian_panther',
+      name: 'Nox (Caspian Arena Panther)',
+      species: 'Wild Black Panther',
+      origin: 'Wild Beast',
+      summary: 'Captured from the Amphitheatrum pens; strikes from shadows with rapid agility and high critical laceration.',
+      costDinarii: 145,
+      tamed: false,
+      loyalty: 65,
+      stats: { maxHp: 54, attack: 19, armor: 2, moveRange: 4 },
+      abilityId: 'beast_pounce',
+    },
+    {
+      id: 'beast_alpine_wolf',
+      name: 'Lupa (Alpine Dire Wolf)',
+      species: 'Wild Dire Wolf',
+      origin: 'Wild Beast',
+      summary: 'Fierce northern wolf tamed through grit; howls to rally allied morale and rend armored regulators.',
+      costDinarii: 120,
+      tamed: false,
+      loyalty: 74,
+      stats: { maxHp: 62, attack: 16, armor: 4, moveRange: 3 },
+      abilityId: 'beast_maul',
+    },
+    {
+      id: 'beast_gilded_falcon',
+      name: 'Aquila (Imperial Hunting Falcon)',
+      species: 'Peregrine War Falcon',
+      origin: 'Pet',
+      summary: 'Swoops from high ground to blind snipers and expose targets across long range.',
+      costDinarii: 95,
+      tamed: false,
+      loyalty: 82,
+      stats: { maxHp: 38, attack: 15, armor: 1, moveRange: 4 },
+      abilityId: 'beast_swoop',
+    },
+  ];
+}
+
+export function adoptOrTameBeast(
+  campaign: CampaignState,
+  beastId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const beast = campaign.pets.find((b) => b.id === beastId);
+  if (!beast) return { state: campaign, ok: false, message: 'Beast not found.' };
+  if (beast.tamed) {
+    return {
+      ok: true,
+      message: `${beast.name} is now your active combat companion!`,
+      state: { ...campaign, activePetId: beast.id },
+    };
+  }
+  if (campaign.dinarii < beast.costDinarii) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `Need ${beast.costDinarii} DA to tame/adopt ${beast.name}.`,
+    };
+  }
+
+  return {
+    ok: true,
+    message: `Tamed ${beast.name}! It will now deploy alongside you in combat, brawls, and Gladiator Games.`,
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - beast.costDinarii,
+      activePetId: beast.id,
+      pets: campaign.pets.map((b) => (b.id === beastId ? { ...b, tamed: true, loyalty: Math.min(100, b.loyalty + 10) } : b)),
+      markusBriefing: `“${beast.name} answers your call. Wild fury bound to Imperial discipline.”`,
+    },
+  };
+}
+
+export function toggleActiveBeast(campaign: CampaignState, beastId: string | null): CampaignState {
+  if (beastId === null) {
+    return { ...campaign, activePetId: null };
+  }
+  const found = campaign.pets.find((b) => b.id === beastId && b.tamed);
+  if (!found) return campaign;
+  return { ...campaign, activePetId: found.id };
+}
+
+export function buildFamilyArgument(
+  campaign: CampaignState,
+  forcedTopic?: FamilyArgument['topic'],
+  forcedSpeaker?: { name: string; relation: 'Spouse' | 'Child' }
+): FamilyArgument | null {
+  const speaker =
+    forcedSpeaker ??
+    (campaign.dynasty.spouseName
+      ? { name: campaign.dynasty.spouseName, relation: 'Spouse' as const }
+      : campaign.dynasty.heirs[0]
+        ? { name: campaign.dynasty.heirs[0].name, relation: 'Child' as const }
+        : null);
+
+  if (!speaker) return null;
+
+  const topic: FamilyArgument['topic'] =
+    forcedTopic ??
+    (campaign.dinarii < 160
+      ? 'Money'
+      : campaign.ethicalScore <= -20
+        ? 'Morality'
+        : 'Politics');
+
+  if (topic === 'Money') {
+    return {
+      id: `arg_money_${Date.now()}`,
+      speakerName: speaker.name,
+      speakerRelation: speaker.relation,
+      topic: 'Money',
+      headline: `Household Dispute Over Imperial Spending`,
+      dialogue: `“You pour Dinarii into schemes, arms, and foreign wars while ${campaign.dynasty.houseName} sits on only ${campaign.dinarii} DA! We need a stable household reserve—not reckless gambling.”`,
+      choices: [
+        {
+          id: 'compromise_stipend',
+          label: 'Set Aside 55 DA Household Reserve',
+          effectHint: '-55 DA · +14 Affinity · +6 Ethics',
+          dinariiDelta: -55,
+          affinityDelta: 14,
+          ethicalDelta: 6,
+          outcomeText: `${speaker.name} softened after you funded ${campaign.dynasty.houseName}’s domestic stipend.`,
+        },
+        {
+          id: 'explain_ams_strategy',
+          label: 'Debate AMS Trade Strategy (Persuade)',
+          effectHint: '+6 Affinity · +2 Ethics',
+          dinariiDelta: 0,
+          affinityDelta: 6,
+          ethicalDelta: 2,
+          outcomeText: `After a tense debate over ledgers, ${speaker.name} grudgingly respected your trade plan.`,
+        },
+        {
+          id: 'pull_rank_money',
+          label: '“The Vault Answers to Me Alone”',
+          effectHint: '-14 Affinity · -8 Ethics',
+          dinariiDelta: 0,
+          affinityDelta: -14,
+          ethicalDelta: -8,
+          outcomeText: `${speaker.name} stormed out of the atrium, resenting your unilateral control of the treasury.`,
+        },
+      ],
+    };
+  }
+
+  if (topic === 'Morality') {
+    return {
+      id: `arg_moral_${Date.now()}`,
+      speakerName: speaker.name,
+      speakerRelation: speaker.relation,
+      topic: 'Morality',
+      headline: `Confrontation Over Ruthless Methods (Ethics ${campaign.ethicalScore})`,
+      dialogue: `“The Forum whispers _Schuld behind our backs! Extortion, thefts, and alley blood taint ${campaign.dynasty.houseName}. Is dominance worth becoming a tyrant?”`,
+      choices: [
+        {
+          id: 'pledge_restraint',
+          label: 'Promise Civic Restraint & Charity (40 DA)',
+          effectHint: '-40 DA · +15 Affinity · +14 Ethics',
+          dinariiDelta: -40,
+          affinityDelta: 15,
+          ethicalDelta: 14,
+          outcomeText: `${speaker.name} embraced your pledge to restore honor to ${campaign.dynasty.houseName}.`,
+        },
+        {
+          id: 'defend_militans',
+          label: 'Cite §12.6 Ethica Militans Necessity',
+          effectHint: '-4 Affinity · -3 Ethics',
+          dinariiDelta: 0,
+          affinityDelta: -4,
+          ethicalDelta: -3,
+          outcomeText: `${speaker.name} shook their head in uneasy silence at your stark realpolitik.`,
+        },
+        {
+          id: 'embrace_fear',
+          label: '“Better Feared Than Toppled”',
+          effectHint: '-16 Affinity · -12 Ethics',
+          dinariiDelta: 0,
+          affinityDelta: -16,
+          ethicalDelta: -12,
+          outcomeText: `A cold rift opened at the dinner table; ${speaker.name} swore to oppose your darkest decrees.`,
+        },
+      ],
+    };
+  }
+
+  return {
+    id: `arg_pol_${Date.now()}`,
+    speakerName: speaker.name,
+    speakerRelation: speaker.relation,
+    topic: topic === 'Mission Risk' ? 'Mission Risk' : 'Politics',
+    headline:
+      topic === 'Mission Risk'
+        ? `Refusal to Join Your Mission`
+        : `Heated Political Argument Over Imperial Doctrine`,
+    dialogue:
+      topic === 'Mission Risk'
+        ? `“I have my own mind and convictions! Until you respect my counsel on how we rule Atlantis, I refuse to march blindly into your next skirmish.”`
+        : `“Your political alignment is dividing the Council! Should ${campaign.dynasty.houseName} champion human-AI symbiosis or crush rival factions under iron laws?”`,
+    choices: [
+      {
+        id: 'share_council_voice',
+        label: 'Grant Equal Voice in House Policy',
+        effectHint: '+14 Affinity · +6 Ethics',
+        dinariiDelta: 0,
+        affinityDelta: 14,
+        ethicalDelta: 6,
+        outcomeText: `${speaker.name} agreed to stand beside you once their political voice was respected.`,
+      },
+      {
+        id: 'gift_token_peace',
+        label: 'Offer 45 DA Diplomatic Peace Gift',
+        effectHint: '-45 DA · +10 Affinity · +3 Ethics',
+        dinariiDelta: -45,
+        affinityDelta: 10,
+        ethicalDelta: 3,
+        outcomeText: `The political storm subsided over Falernian wine and shared ambition.`,
+      },
+      {
+        id: 'demand_obedience',
+        label: 'Demand Strict Doctrinal Obedience',
+        effectHint: '-15 Affinity · -9 Ethics',
+        dinariiDelta: 0,
+        affinityDelta: -15,
+        ethicalDelta: -9,
+        outcomeText: `${speaker.name} refused to yield their convictions, turning more rebellious.`,
+      },
+    ],
+  };
+}
+
+export function triggerFamilyArgument(
+  campaign: CampaignState,
+  topic?: FamilyArgument['topic']
+): { state: CampaignState; ok: boolean; message: string } {
+  const arg = buildFamilyArgument(campaign, topic);
+  if (!arg) {
+    return { state: campaign, ok: false, message: 'Marry a citizen or welcome an heir first to experience family debates.' };
+  }
+  return {
+    ok: true,
+    message: `${arg.speakerName} confronted you over ${arg.topic}!`,
+    state: {
+      ...campaign,
+      dynasty: { ...campaign.dynasty, activeArgument: arg },
+    },
+  };
+}
+
+export function resolveFamilyArgument(
+  campaign: CampaignState,
+  choiceId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const arg = campaign.dynasty.activeArgument;
+  if (!arg) return { state: campaign, ok: false, message: 'No active family argument.' };
+  const choice = arg.choices.find((c) => c.id === choiceId);
+  if (!choice) return { state: campaign, ok: false, message: 'Invalid response.' };
+
+  if (choice.dinariiDelta < 0 && campaign.dinarii < Math.abs(choice.dinariiDelta)) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `Need ${Math.abs(choice.dinariiDelta)} DA for that compromise.`,
+    };
+  }
+
+  const nextAgents = campaign.autonomousAgents.map((a) => {
+    if (arg.speakerRelation === 'Spouse' && a.id === campaign.dynasty.spouseAgentId) {
+      const nextAff = Math.max(-100, Math.min(100, a.relationship.affinity + choice.affinityDelta));
+      return {
+        ...a,
+        relationship: {
+          ...a.relationship,
+          affinity: nextAff,
+          bondStatus: computeBondStatus(nextAff),
+          lastInteraction: `Settled ${arg.topic} argument (${choice.affinityDelta >= 0 ? `+${choice.affinityDelta}` : choice.affinityDelta} Aff)`,
+        },
+      };
+    }
+    return a;
+  });
+
+  const nextHeirs = campaign.dynasty.heirs.map((h) => {
+    if (arg.speakerRelation === 'Child' && h.name === arg.speakerName) {
+      const nextAff = Math.max(-100, Math.min(100, h.affinity + choice.affinityDelta));
+      const nextMood: DynastyHeir['autonomyMood'] =
+        nextAff >= 75 ? 'Devoted' : nextAff >= 45 ? 'Harmonious' : nextAff >= 20 ? 'Restless' : 'Rebellious';
+      return {
+        ...h,
+        affinity: nextAff,
+        autonomyMood: nextMood,
+        willingToJoinMission: nextAff >= 35,
+      };
+    }
+    return h;
+  });
+
+  const chronEntry: PolityChronicleEntry = {
+    id: `chron_arg_${Date.now()}`,
+    cycle: campaign.cycle,
+    tick: campaign.polityTick,
+    speakers: [campaign.profile.name, arg.speakerName],
+    kind: 'civic_life',
+    headline: `House Debate (${arg.topic}): ${arg.speakerName}`,
+    body: choice.outcomeText,
+    clauseRef: 'Domus Imperii',
+  };
+
+  return {
+    ok: true,
+    message: choice.outcomeText,
+    state: {
+      ...campaign,
+      dinarii: Math.max(0, campaign.dinarii + choice.dinariiDelta),
+      ethicalScore: Math.max(-100, Math.min(100, campaign.ethicalScore + choice.ethicalDelta)),
+      autonomousAgents: nextAgents,
+      dynasty: {
+        ...campaign.dynasty,
+        heirs: nextHeirs,
+        activeArgument: null,
+      },
+      polityChronicle: [chronEntry, ...campaign.polityChronicle].slice(0, 40),
+      markusBriefing: `“${choice.outcomeText}”`,
+    },
+  };
+}
+
+/**
+ * Ask an autonomous Citizen NPC, Spouse, or Child to join your next combat mission.
+ * Spouse and Children exercise genuine free will based on Affinity, Political Stance, and Morality — they can agree OR refuse and spark an argument!
+ */
+export function requestMissionAllySupport(
+  campaign: CampaignState,
+  target: { kind: 'citizen'; agentId: string } | { kind: 'child'; heirId: string }
+): { state: CampaignState; accepted: boolean; message: string } {
+  if (target.kind === 'citizen') {
+    const agent = campaign.autonomousAgents.find((a) => a.id === target.agentId);
+    if (!agent) return { state: campaign, accepted: false, message: 'Citizen not found.' };
+    const isSpouse = campaign.dynasty.spouseAgentId === agent.id;
+
+    // Free-will check: Spouse/Citizen refuses if affinity is too low or player is too evil for ethical councillors
+    const moralClash =
+      (agent.role === 'consiliarius_ethicorum' || agent.role === 'consiliarius_legalis') &&
+      campaign.ethicalScore <= -40 &&
+      agent.relationship.affinity < 75;
+    const minAff = isSpouse ? 40 : 30;
+
+    if (agent.relationship.affinity < minAff || moralClash) {
+      const refusalReason = moralClash
+        ? `${agent.name} REFUSED to join your mission, condemning your dark Ethical Score (${campaign.ethicalScore})!`
+        : `${agent.name} REFUSED to risk their neck (Affinity ${agent.relationship.affinity} < ${minAff}).`;
+
+      const arg = isSpouse
+        ? buildFamilyArgument(campaign, moralClash ? 'Morality' : 'Mission Risk', {
+            name: agent.name,
+            relation: 'Spouse',
+          })
+        : campaign.dynasty.activeArgument;
+
+      return {
+        accepted: false,
+        message: refusalReason,
+        state: {
+          ...campaign,
+          dynasty: { ...campaign.dynasty, activeArgument: arg },
+          markusBriefing: `“${refusalReason}”`,
+        },
+      };
+    }
+
+    return {
+      accepted: true,
+      message: `${agent.name} (${isSpouse ? 'Spouse' : agent.officeTitle}) AGREED to join your next battle as an allied combatant!`,
+      state: {
+        ...campaign,
+        activeAllySupport: {
+          id: agent.id,
+          name: agent.name,
+          roleTag: isSpouse ? `Consort · ${agent.officeTitle}` : agent.officeTitle,
+          source: isSpouse ? 'Spouse' : 'Citizen',
+          attack: 16 + Math.floor(agent.loyalty / 15),
+          maxHp: 58 + Math.floor(agent.relationship.affinity / 4),
+        },
+        markusBriefing: `“${agent.name} has strapped on imperial steel and will fight beside you in the next encounter.”`,
+      },
+    };
+  }
+
+  // Child / Heir free-will evaluation
+  const heir = campaign.dynasty.heirs.find((h) => h.id === target.heirId);
+  if (!heir) return { state: campaign, accepted: false, message: 'Heir not found.' };
+
+  const playerHeavyTyranny = campaign.alignment.tyranny > campaign.alignment.symbiosis + 15;
+  const politicalClash = heir.politicalStance === 'Civic Reform' && playerHeavyTyranny && heir.affinity < 70;
+
+  if (!heir.willingToJoinMission || heir.affinity < 35 || politicalClash) {
+    const reason = politicalClash
+      ? `${heir.name} REFUSED to join! They oppose your Iron Tyranny (${heir.politicalStance} conviction) and sparked a household argument.`
+      : `${heir.name} REFUSED to march with you (Mood: ${heir.autonomyMood}, Affinity ${heir.affinity}).`;
+
+    const arg = buildFamilyArgument(campaign, politicalClash ? 'Politics' : 'Mission Risk', {
+      name: heir.name,
+      relation: 'Child',
+    });
+
+    return {
+      accepted: false,
+      message: reason,
+      state: {
+        ...campaign,
+        dynasty: { ...campaign.dynasty, activeArgument: arg },
+        markusBriefing: `“${reason}”`,
+      },
+    };
+  }
+
+  return {
+    accepted: true,
+    message: `${heir.name} (Generation ${heir.generation} Heir) enthusiastically joined your retinue for the next battle!`,
+    state: {
+      ...campaign,
+      activeAllySupport: {
+        id: heir.id,
+        name: heir.name,
+        roleTag: `Heir · ${heir.doctrineFocus}`,
+        source: 'Child',
+        attack: 14 + heir.tutoringLevel * 3,
+        maxHp: 52 + heir.tutoringLevel * 8,
+      },
+      markusBriefing: `“${heir.name} stands shoulder to shoulder with you—may ${campaign.dynasty.houseName} triumph!”`,
+    },
+  };
+}

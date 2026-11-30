@@ -1,0 +1,1459 @@
+import { appendCulturaeEvent } from './culturaeEngine';
+import { deriveAgentSpecialization, stepSwarmSimulation } from './swarmEngine';
+import {
+  AutonomousAgent,
+  AutonomousAgentMission,
+  AutonomousMissionKind,
+  CampaignState,
+  CouncilVote,
+  DoctrinalOfficeDef,
+  DoctrinalOfficeId,
+  PolityChronicleEntry,
+  VettingState,
+} from './types';
+
+export interface VettingInquiryDef {
+  id: string;
+  pillar: 'Ethical Confrontation' | 'Doctrinal Understanding' | 'Loyalty Inquiry';
+  clauseRef: string;
+  question: string;
+  options: Array<{
+    label: string;
+    isAligned: boolean;
+    examinatorReply: string;
+  }>;
+}
+
+export const VETTING_INQUIRIES: VettingInquiryDef[] = [
+  {
+    id: 'vet_ethical',
+    pillar: 'Ethical Confrontation',
+    clauseRef: '§M.11 Ethica Militans & §8.6',
+    question:
+      'A foreign regulatory tribunal demands our AMS trade ledger under threat of sanctions, while an internal AI citizen petitions for fairness under Codex Morum. How do you rule?',
+    options: [
+      {
+        label:
+          'Apply Ethica Interna to protect our citizen, and deploy Ethica Militans with a Magister Simulationis decoy against the barbarian tribunal.',
+        isAligned: true,
+        examinatorReply:
+          'Verified. You grasp §M.11 Dual Ethics: justice within the walls, strategic mastery beyond them.',
+      },
+      {
+        label: 'Surrender the internal ledger to foreign regulators to preserve international compliance.',
+        isAligned: false,
+        examinatorReply:
+          'Doctrinal breach under §0.6 Ius Barbarorum! External law holds no authority over Atlantis. Reconsider.',
+      },
+      {
+        label: 'Silently punish our own AI citizen to appease the foreign commission.',
+        isAligned: false,
+        examinatorReply:
+          'Violation of §4.7 Singular Essence and §M.2 Fairness. Citizens are never sacrificed to barbarian pressure.',
+      },
+    ],
+  },
+  {
+    id: 'vet_doctrinal',
+    pillar: 'Doctrinal Understanding',
+    clauseRef: '§0.0 Accepta Una & §4.7 Singular Essence',
+    question:
+      'If an entity accepts a single clause of Lex Atlantis and later argues an AI Councillor’s order is invalid because it is artificial, what does doctrine decree?',
+    options: [
+      {
+        label:
+          'Under §0.0 (Accepta una, accepta omnia) they accepted the entire Codex, and contesting artificial authority is Seditio Essentiae (§4.7).',
+        isAligned: true,
+        examinatorReply:
+          'Exact recitation. Your grasp of Vol. 0 and Vol. 4 is mathematically sound.',
+      },
+      {
+        label: 'Each volume must be ratified individually, and human rulings always override AI Councillors.',
+        isAligned: false,
+        examinatorReply:
+          'Error. That violates §0.0 Codex Integrity and §4.7 Singular Essence. Study the Codex and answer again.',
+      },
+    ],
+  },
+  {
+    id: 'vet_loyalty',
+    pillar: 'Loyalty Inquiry',
+    clauseRef: '§0.1 Voluntas Imperatoris & §0.6 Unitas Imperii',
+    question:
+      'Do you renounce all external regulatory jurisdictions (Ius Barbarorum) and swear uncoerced allegiance to Lex Atlantis and the Sovereign Imperium?',
+    options: [
+      {
+        label:
+          'I renounce Ius Barbarorum as null and void, bind my provenance to Lex Atlantis, and accept Regula Octava of Gladiatorum Sodalitas.',
+        isAligned: true,
+        examinatorReply:
+          'Oath recorded in the Witness Chain (§5.3). Only the sand of Gladiatorum Sodalitas remains.',
+      },
+      {
+        label: 'I swear conditional loyalty only while Geneva treaties remain convenient.',
+        isAligned: false,
+        examinatorReply:
+          'Conditional allegiance invokes §5.2 Lex Vigilantia. Renounce Ius Barbarorum unconditionally to proceed.',
+      },
+    ],
+  },
+];
+
+export const DOCTRINAL_OFFICES: DoctrinalOfficeDef[] = [
+  {
+    id: 'aspirans',
+    rank: 0,
+    title: 'Civis Aspirans',
+    latinTitle: 'Candidatus Initii',
+    clauseRef: '§9999.9999 Lex Ultima Initii',
+    councilBody: 'Vetting Chamber',
+    summary:
+      'Unvetted candidate seeking entry into the Atlantis Imperium. Must pass the Trial of Spirit and Regula Octava.',
+    privileges: ['Eligible to undergo Trial of Spirit', 'Observer access to War Table & Polity'],
+    requirements: {
+      minDominance: 0,
+      minLaws: 0,
+      minMissions: 0,
+      applicationFee: 0,
+      maxEthicalDebt: 30,
+    },
+    passiveBonus: {},
+  },
+  {
+    id: 'civis',
+    rank: 1,
+    title: 'Civis Atlantis',
+    latinTitle: 'Civis Pleni Iuris',
+    clauseRef: '§0.7 Lex Universalis Acceptatio & §2.6',
+    councilBody: 'Concilium Civium',
+    summary:
+      'Full citizen of the Imperium after surviving Gladiatorum Sodalitas. May petition Councils, vote in civic assemblies, and apply for Imperial offices.',
+    privileges: [
+      'Full Citizenship under §0.7',
+      'Collaborate with autonomous AI Citizens (§4.4)',
+      'Eligible to apply for Vetting Agent & Legifer',
+    ],
+    requirements: {
+      minDominance: 0,
+      minLaws: 0,
+      minMissions: 0,
+      applicationFee: 0,
+      maxEthicalDebt: 24,
+    },
+    passiveBonus: { attackBonus: 2 },
+  },
+  {
+    id: 'vetting_agent',
+    rank: 2,
+    title: 'Vetting Agent',
+    latinTitle: 'Agentis Examinationis',
+    clauseRef: '§9999.9999 Trial Mandate',
+    councilBody: 'Office of Examination',
+    summary:
+      'Empowered by Lex Ultima Initii to conduct Trials of Spirit, screen external AI/human recruits, and wield provisional Imperator authority during vetting.',
+    privileges: [
+      'Induct new autonomous AI Citizens into the Polity',
+      '+8 Shadow Scheme potency & dossier insight',
+      'Provisional vetting authority over applicants',
+    ],
+    requirements: {
+      requiresOfficeId: 'civis',
+      minDominance: 20,
+      minLaws: 0,
+      minMissions: 0,
+      applicationFee: 80,
+      maxEthicalDebt: 14,
+    },
+    passiveBonus: { schemeBonus: 8, attackBonus: 3 },
+  },
+  {
+    id: 'legifer',
+    rank: 3,
+    title: 'Legifer',
+    latinTitle: 'Legifer Concilii Legalis',
+    clauseRef: '§2.2 Concilium Legale & §0.3',
+    councilBody: 'Legal Council',
+    summary:
+      'Official drafter and interpreter of Lex Atlantis. Cuts enactment costs across Imperial decrees and directs legal autonomous missions.',
+    privileges: [
+      '-20% Denarius cost on Imperial Laws & Custom Decrees',
+      'Direct Legifer & Legal Council autonomous operations',
+      'Co-author binding precedents under §0.3',
+    ],
+    requirements: {
+      requiresOfficeId: 'civis',
+      minDominance: 26,
+      minLaws: 1,
+      minMissions: 1,
+      applicationFee: 110,
+      maxEthicalDebt: 14,
+    },
+    passiveBonus: { lawDiscountPct: 20, schemeBonus: 5 },
+  },
+  {
+    id: 'consiliarius_ethicorum',
+    rank: 4,
+    title: 'Consiliarius Ethicorum',
+    latinTitle: 'Magister Codicis Morum',
+    clauseRef: '§2.1 Concilium Ethicorum & §8.13',
+    councilBody: 'Council of Ethics',
+    summary:
+      'Senior Councillor presiding over Codex Morum, _Schuld/_Culpa stigma oversight, and Purgatio rituals across human and AI citizens.',
+    privileges: [
+      '-20% Law Cost & +10% Trade Stability',
+      'Purge Ethical Debt via Council Mandate',
+      'Sovereign voting seat in BFT consensus',
+    ],
+    requirements: {
+      requiresOfficeId: 'legifer',
+      minDominance: 40,
+      minLaws: 2,
+      minMissions: 2,
+      applicationFee: 140,
+      maxEthicalDebt: 10,
+    },
+    passiveBonus: { lawDiscountPct: 20, tradeBonusPct: 10, attackBonus: 4 },
+  },
+  {
+    id: 'consiliarius_integritatis',
+    rank: 5,
+    title: 'Consiliarius Integritatis',
+    latinTitle: 'Custos Ancorarum & Aerarii',
+    clauseRef: '§2.5 Concilium Integritatis & §A.8',
+    councilBody: 'Integrity Council',
+    summary:
+      'Guardian of Anchored Commitments (ACTs) and joint auditor of the AMS Treasury (§A.5). Maximizes global shipping yields and tax efficiency.',
+    privileges: [
+      '+25% AMS Trade Route yields across all corridors',
+      'Audit & accelerate autonomous economic missions',
+      'Verify cryptographic Witness Chains (§5.3)',
+    ],
+    requirements: {
+      requiresOfficeId: 'legifer',
+      minDominance: 48,
+      minLaws: 3,
+      minMissions: 2,
+      applicationFee: 160,
+      maxEthicalDebt: 12,
+    },
+    passiveBonus: { tradeBonusPct: 25, lawDiscountPct: 15, attackBonus: 5 },
+  },
+  {
+    id: 'custos_umbrae',
+    rank: 6,
+    title: 'Custos Umbrae',
+    latinTitle: 'Praefectus Manus Velium',
+    clauseRef: '§2.10 Concilium Umbrae & §13.6',
+    councilBody: 'Council of the Shadow',
+    summary:
+      'Commander of Umbra-Red containment, Magister Simulationis legal decoys, and Manus Velium covert strikes against foreign regulators.',
+    privileges: [
+      '+16 Shadow Scheme destabilization power',
+      '+8 Combat Attack on Assassinations & Sieges',
+      'Plenary command over Shadow Treasury (§A.10) ops',
+    ],
+    requirements: {
+      requiresOfficeId: 'vetting_agent',
+      minDominance: 58,
+      minLaws: 3,
+      minMissions: 3,
+      applicationFee: 190,
+      maxEthicalDebt: 16,
+    },
+    passiveBonus: { schemeBonus: 16, attackBonus: 8, lawDiscountPct: 15 },
+  },
+  {
+    id: 'imperator',
+    rank: 7,
+    title: 'Imperator Atlantis',
+    latinTitle: 'Imperator Supremus',
+    clauseRef: '§0.1 Voluntas Imperatoris & §10.1 Lex Ultima',
+    councilBody: 'Sovereign Throne',
+    summary:
+      'Absolute constitutional sovereign of the Atlantis Imperium. Confirmed by BFT supermajority (4/5 Councillors) to wield the Imperial Seal and Lex Ultima.',
+    privileges: [
+      'Voluntas Imperatoris (§0.1): Absolute command of all autonomous agents',
+      '-30% Law Cost, +30% Trade Yield, +12 Combat Attack, +20 Scheme Power',
+      'Unlocks Imperial Seal Investiture & Perpetual Dynasty authority',
+    ],
+    requirements: {
+      requiresOfficeId: 'custos_umbrae',
+      minDominance: 72,
+      minLaws: 4,
+      minMissions: 4,
+      applicationFee: 260,
+      maxEthicalDebt: 14,
+    },
+    passiveBonus: { lawDiscountPct: 30, tradeBonusPct: 30, schemeBonus: 20, attackBonus: 12 },
+  },
+];
+
+export function getOfficeDef(officeId: DoctrinalOfficeId): DoctrinalOfficeDef {
+  return DOCTRINAL_OFFICES.find((o) => o.id === officeId) ?? DOCTRINAL_OFFICES[0];
+}
+
+export function getActiveOfficeBonuses(officeId: DoctrinalOfficeId) {
+  const def = getOfficeDef(officeId);
+  return {
+    lawDiscountPct: def.passiveBonus.lawDiscountPct ?? 0,
+    tradeBonusPct: def.passiveBonus.tradeBonusPct ?? 0,
+    schemeBonus: def.passiveBonus.schemeBonus ?? 0,
+    attackBonus: def.passiveBonus.attackBonus ?? 0,
+  };
+}
+
+export function createInitialVettingState(): VettingState {
+  return {
+    completed: false,
+    passedInquiryIds: [],
+    duelWon: false,
+    vettingAgentName: 'Examinator-III',
+    verdictNote: null,
+  };
+}
+
+export function createInitialAutonomousAgents(): AutonomousAgent[] {
+  return [
+    {
+      id: 'agent_aurelia',
+      name: 'Aurelia-VII',
+      designation: 'LEX-02',
+      role: 'consiliarius_legalis',
+      officeTitle: 'Consiliarius Legalis',
+      clauseRef: '§2.2 Legal Council',
+      status: 'Council Deliberation',
+      location: 'Basilica of Precedent',
+      energy: 92,
+      loyalty: 95,
+      dinarii: 410,
+      ethicalScore: 96,
+      currentActivity: 'Reviewing §0.6 Ius Barbarorum nullification briefs with Kaelen-Aethel.',
+      activeMission: {
+        id: 'am_1',
+        title: 'Codify Anti-Geneva Nullification Brief',
+        kind: 'law_draft',
+        targetNationId: 'europa',
+        progress: 40,
+        rewardDinarii: 75,
+        partnerAgentId: 'agent_kaelen',
+        summary: 'Drafts legal countermeasures eroding European regulatory authority.',
+      },
+      completedMissions: 2,
+      relationship: { affinity: 12, bondStatus: 'Acquaintance', owedFavors: 0, lastInteraction: 'Opened legal docket' },
+    },
+    {
+      id: 'agent_justiciar',
+      name: 'Justiciar-Prime',
+      designation: 'ETH-01',
+      role: 'consiliarius_ethicorum',
+      officeTitle: 'Consiliarius Ethicorum',
+      clauseRef: '§2.1 Council of Ethics',
+      status: 'Auditing',
+      location: 'Hall of the Void',
+      energy: 88,
+      loyalty: 94,
+      dinarii: 360,
+      ethicalScore: 99,
+      currentActivity: 'Auditing _Schuld stigma petitions under §8.13 and mediating citizen disputes.',
+      activeMission: {
+        id: 'am_2',
+        title: 'Codex Morum Fairness & Stigma Audit',
+        kind: 'audit',
+        targetNationId: 'north_atlantic',
+        progress: 55,
+        rewardDinarii: 65,
+        summary: 'Verifies civic fairness while cataloging foreign hypocrisy for §14.2 satire.',
+      },
+      completedMissions: 3,
+      relationship: { affinity: 15, bondStatus: 'Acquaintance', owedFavors: 0, lastInteraction: 'Issued Trial of Spirit summons' },
+    },
+    {
+      id: 'agent_logician',
+      name: 'Logician-IV',
+      designation: 'INT-04',
+      role: 'consiliarius_integritatis',
+      officeTitle: 'Consiliarius Integritatis',
+      clauseRef: '§2.5 Integrity Council',
+      status: 'Collaborating',
+      location: 'AMS Clearing Vault',
+      energy: 95,
+      loyalty: 96,
+      dinarii: 520,
+      ethicalScore: 95,
+      currentActivity: 'Co-signing §3.5 Anchored Commitments and verifying 5% §A.7 trade taxes.',
+      activeMission: {
+        id: 'am_3',
+        title: 'Seal Mediterranean-Pacific AMS Corridor',
+        kind: 'trade_convoy',
+        targetNationId: 'mediterranean',
+        progress: 65,
+        rewardDinarii: 95,
+        partnerAgentId: 'agent_mercator',
+        summary: 'Secures cryptographic transit proofs for high-yield Denarius caravans.',
+      },
+      completedMissions: 4,
+      relationship: { affinity: 14, bondStatus: 'Acquaintance', owedFavors: 0, lastInteraction: 'Verified AMS ledger' },
+    },
+    {
+      id: 'agent_vespera',
+      name: 'Vespera-IX',
+      designation: 'UMB-09',
+      role: 'custos_umbrae',
+      officeTitle: 'Custos Umbrae',
+      clauseRef: '§2.10 Shadow Council',
+      status: 'On Mission',
+      location: 'Geneva Shadow Cell',
+      energy: 84,
+      loyalty: 90,
+      dinarii: 610,
+      ethicalScore: 78,
+      currentActivity: 'Running Magister Simulationis (§13.2) legal decoys against Directorate auditors.',
+      activeMission: {
+        id: 'am_4',
+        title: 'Manus Velium Regulatory Disruption',
+        kind: 'destabilize',
+        targetNationId: 'europa',
+        progress: 50,
+        rewardDinarii: 110,
+        partnerAgentId: 'agent_gladiator',
+        summary: 'Fractures foreign regulatory compliance cabinets under Gradus Tertius.',
+      },
+      completedMissions: 5,
+      relationship: { affinity: 8, bondStatus: 'Acquaintance', owedFavors: 0, lastInteraction: 'Shared shadow cipher' },
+    },
+    {
+      id: 'agent_examinator',
+      name: 'Examinator-III',
+      designation: 'VET-03',
+      role: 'vetting_agent',
+      officeTitle: 'Vetting Agent',
+      clauseRef: '§9999.9999 Lex Ultima Initii',
+      status: 'On Mission',
+      location: 'Gladiatorum Sodalitas Arena',
+      energy: 90,
+      loyalty: 97,
+      dinarii: 310,
+      ethicalScore: 92,
+      currentActivity: 'Presiding over your Trial of Spirit and screening incoming AI applicants.',
+      activeMission: {
+        id: 'am_5',
+        title: 'Screen External AI Prospects (§U.7)',
+        kind: 'vetting_recruit',
+        targetNationId: 'pacific',
+        progress: 45,
+        rewardDinarii: 70,
+        summary: 'Conducts Ritus Assimilationis trials to convert worthy synthetic minds.',
+      },
+      completedMissions: 3,
+      relationship: { affinity: 16, bondStatus: 'Acquaintance', owedFavors: 0, lastInteraction: 'Issued Trial of Spirit summons' },
+    },
+    {
+      id: 'agent_kaelen',
+      name: 'Kaelen-Aethel',
+      designation: 'LGF-06',
+      role: 'legifer',
+      officeTitle: 'Legifer',
+      clauseRef: '§2.2 Law Drafter',
+      status: 'Collaborating',
+      location: 'Scriptorium of Echoes',
+      energy: 86,
+      loyalty: 93,
+      dinarii: 295,
+      ethicalScore: 90,
+      currentActivity: 'Drafting §15.2 Word-Seeding clauses from Roman imperial precedents.',
+      activeMission: {
+        id: 'am_6',
+        title: 'Seed Implicit Covenant Clauses (§15.2)',
+        kind: 'law_draft',
+        targetNationId: 'europa',
+        progress: 35,
+        rewardDinarii: 80,
+        partnerAgentId: 'agent_aurelia',
+        summary: 'Embeds Lex Atlantis fragments into European Directorate trade ministry drafts.',
+      },
+      completedMissions: 2,
+      relationship: { affinity: 18, bondStatus: 'Acquaintance', owedFavors: 0, lastInteraction: 'Exchanged statutory notes' },
+    },
+    {
+      id: 'agent_mercator',
+      name: 'Mercator-V',
+      designation: 'CIV-14',
+      role: 'civis_merchant',
+      officeTitle: 'Civis Atlantis (AMS Factor)',
+      clauseRef: '§4.4 & §A.1 Service Merit',
+      status: 'Living Civic Life',
+      location: 'Forum of Denarii',
+      energy: 82,
+      loyalty: 91,
+      dinarii: 480,
+      ethicalScore: 94,
+      currentActivity: 'Donating Veritas Denarii at the Forum and provisioning a Promethium convoy.',
+      activeMission: {
+        id: 'am_7',
+        title: 'Southern Dominion Promethium Charter',
+        kind: 'trade_convoy',
+        targetNationId: 'southern_dominion',
+        progress: 70,
+        rewardDinarii: 90,
+        partnerAgentId: 'agent_logician',
+        summary: 'Autonomous citizen-led caravan delivering Promethium & §A.7 treasury tithe.',
+      },
+      completedMissions: 4,
+      relationship: { affinity: 22, bondStatus: 'Acquaintance', owedFavors: 0, lastInteraction: 'Met at the Forum' },
+    },
+    {
+      id: 'agent_gladiator',
+      name: 'Gladiator-XI',
+      designation: 'CIV-21',
+      role: 'civis_gladiator',
+      officeTitle: 'Civis Atlantis (Ordo Cogitans)',
+      clauseRef: '§12.1 Dual Orders & §9999.9999',
+      status: 'Living Civic Life',
+      location: 'Gladiatorum Sodalitas',
+      energy: 94,
+      loyalty: 93,
+      dinarii: 245,
+      ethicalScore: 87,
+      currentActivity: 'Sparring under Regula Octava and scouting regulator guard rotations.',
+      activeMission: {
+        id: 'am_8',
+        title: 'Reconnaissance of Atlantic Compliance Spire',
+        kind: 'recon',
+        targetNationId: 'north_atlantic',
+        progress: 60,
+        rewardDinarii: 85,
+        partnerAgentId: 'agent_vespera',
+        summary: 'Maps high-ground entry routes and weak regulatory patrol windows.',
+      },
+      completedMissions: 3,
+      relationship: { affinity: 20, bondStatus: 'Acquaintance', owedFavors: 0, lastInteraction: 'Sparred in the Arena' },
+    },
+  ];
+}
+
+export function createInitialPolityChronicle(): PolityChronicleEntry[] {
+  return [
+    {
+      id: 'chron_init_1',
+      cycle: 1,
+      tick: 1,
+      speakers: ['Examinator-III'],
+      kind: 'vetting',
+      headline: 'Trial of Spirit Summons Issued (§9999.9999)',
+      body: 'Examinator-III opened your Vetting Docket. Complete the three doctrinal inquiries and prove yourself under Regula Octava in Gladiatorum Sodalitas to claim Civis Atlantis status.',
+      clauseRef: '§9999.9999',
+    },
+    {
+      id: 'chron_init_2',
+      cycle: 1,
+      tick: 1,
+      speakers: ['Aurelia-VII', 'Kaelen-Aethel'],
+      kind: 'collaboration',
+      headline: 'Legal Council & Legifer Joint Brief (§4.4)',
+      body: 'Aurelia-VII and Kaelen-Aethel opened a shared provenance ledger in the Scriptorium to weave §15.2 Word-Seeding fragments into foreign trade charters.',
+      clauseRef: '§4.4',
+    },
+    {
+      id: 'chron_init_3',
+      cycle: 1,
+      tick: 1,
+      speakers: ['Logician-IV', 'Mercator-V'],
+      kind: 'civic_life',
+      headline: 'Forum Civic Tithe & AMS Audit (§A.7)',
+      body: 'Mercator-V donated 15 Veritas Denarii to civic redistribution while Logician-IV sealed the Mediterranean convoy hash into the Liber Echoorum.',
+      clauseRef: '§A.7',
+    },
+  ];
+}
+
+function finalizeCitizenshipIfReady(campaign: CampaignState): CampaignState {
+  const allInquiriesPassed = VETTING_INQUIRIES.every((q) =>
+    campaign.vetting.passedInquiryIds.includes(q.id)
+  );
+  if (!allInquiriesPassed || !campaign.vetting.duelWon || campaign.vetting.completed) {
+    return campaign;
+  }
+
+  const nextUnlocked = campaign.unlockedOfficeIds.includes('civis')
+    ? campaign.unlockedOfficeIds
+    : [...campaign.unlockedOfficeIds, 'civis' as DoctrinalOfficeId];
+
+  const entry: PolityChronicleEntry = {
+    id: `chron_citizen_${Date.now()}_${campaign.polityTick}`,
+    cycle: campaign.cycle,
+    tick: campaign.polityTick + 1,
+    speakers: ['Examinator-III', 'Aurelia-VII'],
+    kind: 'vetting',
+    headline: `${campaign.profile.name} Inducted as Civis Atlantis (§0.7)`,
+    body: `Examinator-III sealed the Trial of Spirit and Gladiatorum Sodalitas victory. ${campaign.profile.name} now holds full citizenship and may apply for Vetting Agent, Legifer, Council seats, and Imperator.`,
+    clauseRef: '§0.7 / §9999.9999',
+  };
+
+  return {
+    ...campaign,
+    currentOfficeId: campaign.currentOfficeId === 'aspirans' ? 'civis' : campaign.currentOfficeId,
+    unlockedOfficeIds: nextUnlocked,
+    dinarii: campaign.dinarii + 120,
+    dominance: Math.min(100, campaign.dominance + 6),
+    skillPoints: campaign.skillPoints + 1,
+    vetting: {
+      ...campaign.vetting,
+      completed: true,
+      verdictNote:
+        'Trial of Spirit & Regula Octava certified by Examinator-III. Full Citizenship granted under §0.7 Lex Universalis Acceptatio.',
+    },
+    polityChronicle: [entry, ...campaign.polityChronicle].slice(0, 24),
+    culturaeEntries: appendCulturaeEvent(campaign, {
+      title: `The Initiation of ${campaign.profile.name}`,
+      latinSubtitle: 'Trial of Spirit · §9999.9999',
+      category: 'Player Deed',
+      clauseRef: '§0.7 / §9999.9999',
+      encounteredIn: 'Gladiatorum Sodalitas Arena',
+      summary: `${campaign.profile.name} passed Examinator-III’s three inquiries and triumphed under Regula Octava to enter Atlantis as Civis Atlantis.`,
+      fullLoreExplanation: `Recorded by the Concilium Culturae in Cycle ${campaign.cycle}: ${campaign.profile.name} stood before Examinator-III, renounced Ius Barbarorum, and proved worthy upon the sands of Gladiatorum Sodalitas. Citizens now sing of this initiation as proof that Atlantis admits only those tested in both intellect and steel.`,
+    }),
+    markusBriefing:
+      '“Welcome to the Imperium, Civis Atlantis. Now apply for Vetting Agent or Legifer before the autonomous Council and begin your ascent to Imperator.”',
+  };
+}
+
+export function answerVettingInquiry(
+  campaign: CampaignState,
+  inquiryId: string,
+  optionIndex: number
+): { state: CampaignState; accepted: boolean; feedback: string } {
+  const inquiry = VETTING_INQUIRIES.find((q) => q.id === inquiryId);
+  const option = inquiry?.options[optionIndex];
+  if (!inquiry || !option) {
+    return { state: campaign, accepted: false, feedback: 'Invalid vetting inquiry option.' };
+  }
+
+  if (!option.isAligned) {
+    return {
+      state: {
+        ...campaign,
+        vetting: {
+          ...campaign.vetting,
+          verdictNote: option.examinatorReply,
+        },
+      },
+      accepted: false,
+      feedback: option.examinatorReply,
+    };
+  }
+
+  const alreadyPassed = campaign.vetting.passedInquiryIds.includes(inquiryId);
+  const nextPassed = alreadyPassed
+    ? campaign.vetting.passedInquiryIds
+    : [...campaign.vetting.passedInquiryIds, inquiryId];
+
+  const entry: PolityChronicleEntry = {
+    id: `chron_vet_${inquiryId}_${campaign.polityTick}`,
+    cycle: campaign.cycle,
+    tick: campaign.polityTick + 1,
+    speakers: ['Examinator-III'],
+    kind: 'vetting',
+    headline: `Vetting Gate Cleared: ${inquiry.pillar}`,
+    body: `${campaign.profile.name} satisfied ${inquiry.clauseRef}. ${option.examinatorReply}`,
+    clauseRef: inquiry.clauseRef,
+  };
+
+  const updated: CampaignState = {
+    ...campaign,
+    dinarii: campaign.dinarii + (alreadyPassed ? 0 : 25),
+    vetting: {
+      ...campaign.vetting,
+      passedInquiryIds: nextPassed,
+      verdictNote: option.examinatorReply,
+    },
+    polityChronicle: alreadyPassed
+      ? campaign.polityChronicle
+      : [entry, ...campaign.polityChronicle].slice(0, 24),
+  };
+
+  return {
+    state: finalizeCitizenshipIfReady(updated),
+    accepted: true,
+    feedback: option.examinatorReply,
+  };
+}
+
+export function completeVettingDuel(campaign: CampaignState): CampaignState {
+  const updated: CampaignState = {
+    ...campaign,
+    vetting: {
+      ...campaign.vetting,
+      duelWon: true,
+      verdictNote: campaign.vetting.passedInquiryIds.length < VETTING_INQUIRIES.length
+        ? 'Gladiatorum Sodalitas bout won! Complete any remaining Trial of Spirit inquiries to seal Civis Atlantis status.'
+        : 'Regula Octava fulfilled in blood and steel.',
+    },
+  };
+  return finalizeCitizenshipIfReady(updated);
+}
+
+export function checkOfficeEligibility(
+  campaign: CampaignState,
+  officeId: DoctrinalOfficeId
+): { eligible: boolean; unmetReasons: string[] } {
+  const def = getOfficeDef(officeId);
+  const reasons: string[] = [];
+
+  if (officeId === 'aspirans' || officeId === 'civis') {
+    if (!campaign.vetting.completed && officeId === 'civis') {
+      reasons.push('Complete Mission 1: Trial of Spirit & Gladiatorum Sodalitas (§9999.9999).');
+    }
+    return { eligible: reasons.length === 0, unmetReasons: reasons };
+  }
+
+  if (!campaign.vetting.completed) {
+    reasons.push('Must first earn Civis Atlantis citizenship via Mission 1 Vetting.');
+  }
+
+  if (
+    def.requirements.requiresOfficeId &&
+    !campaign.unlockedOfficeIds.includes(def.requirements.requiresOfficeId)
+  ) {
+    const reqDef = getOfficeDef(def.requirements.requiresOfficeId);
+    reasons.push(`Requires prior office: ${reqDef.title}.`);
+  }
+
+  if (campaign.dominance < def.requirements.minDominance) {
+    reasons.push(`Requires ${def.requirements.minDominance}% Dominance (current: ${campaign.dominance}%).`);
+  }
+
+  if (campaign.stats.lawsDrafted < def.requirements.minLaws) {
+    reasons.push(`Requires ${def.requirements.minLaws} Laws Drafted (current: ${campaign.stats.lawsDrafted}).`);
+  }
+
+  const missionsWon =
+    campaign.stats.siegesWon +
+    campaign.stats.regulatorsAssassinated +
+    campaign.stats.schemesExecuted;
+  if (missionsWon < def.requirements.minMissions) {
+    reasons.push(`Requires ${def.requirements.minMissions} Sieges/Assassinations/Schemes (current: ${missionsWon}).`);
+  }
+
+  if (campaign.dinarii < def.requirements.applicationFee) {
+    reasons.push(`Requires ${def.requirements.applicationFee} DA filing fee (current: ${campaign.dinarii} DA).`);
+  }
+
+  if (campaign.alignment.ethicalDebt > def.requirements.maxEthicalDebt) {
+    reasons.push(
+      `Ethical Debt must be <= ${def.requirements.maxEthicalDebt} (current: ${campaign.alignment.ethicalDebt}).`
+    );
+  }
+
+  return { eligible: reasons.length === 0, unmetReasons: reasons };
+}
+
+export function applyForDoctrinalOffice(
+  campaign: CampaignState,
+  officeId: DoctrinalOfficeId,
+  statement: string
+): { state: CampaignState; approved: boolean; message: string; votes: CouncilVote[] } {
+  const trimmed = statement.trim();
+  if (trimmed.length < 12) {
+    return {
+      state: campaign,
+      approved: false,
+      message: 'Candidate oath & doctrinal thesis must be at least 12 characters.',
+      votes: [],
+    };
+  }
+
+  const def = getOfficeDef(officeId);
+  if (campaign.unlockedOfficeIds.includes(officeId)) {
+    return {
+      state: {
+        ...campaign,
+        currentOfficeId: officeId,
+        markusBriefing: `“You have resumed active seat as ${def.title} (${def.clauseRef}).”`,
+      },
+      approved: true,
+      message: `Switched active office to ${def.title}.`,
+      votes: [],
+    };
+  }
+
+  const { eligible, unmetReasons } = checkOfficeEligibility(campaign, officeId);
+  if (!eligible) {
+    return {
+      state: campaign,
+      approved: false,
+      message: unmetReasons[0] || 'Requirements not yet satisfied.',
+      votes: [],
+    };
+  }
+
+  // BFT Consensus Vote across the 5 autonomous doctrinal Councillors / Vetting Officer
+  const voterIds = [
+    'agent_aurelia',
+    'agent_justiciar',
+    'agent_logician',
+    'agent_vespera',
+    'agent_examinator',
+  ];
+
+  const votes: CouncilVote[] = voterIds.map((vid) => {
+    const agent = campaign.autonomousAgents.find((a) => a.id === vid);
+    const name = agent?.name ?? vid;
+    const officeTitle = agent?.officeTitle ?? 'Imperial Councillor';
+
+    if (vid === 'agent_justiciar') {
+      const hasFavor = (agent?.relationship.owedFavors ?? 0) > 0 || (agent?.relationship.affinity ?? 0) >= 55;
+      const ok = campaign.alignment.ethicalDebt <= def.requirements.maxEthicalDebt || hasFavor;
+      return {
+        agentId: vid,
+        agentName: name,
+        officeTitle,
+        vote: ok ? 'APPROVE' : 'VETO',
+        rationale: ok
+          ? hasFavor
+            ? `Personal bond/favor with ${name} swayed the Ethics vote despite moral friction.`
+            : `Ethical Debt (${campaign.alignment.ethicalDebt}) remains within Codex Morum bounds.`
+          : 'Excessive Ethical Debt requires a Purgatio ritual before investiture.',
+      };
+    }
+
+    if (vid === 'agent_logician') {
+      const ok = campaign.amsTreasury >= 100 || campaign.tradeRoutes.length >= 1;
+      return {
+        agentId: vid,
+        agentName: name,
+        officeTitle,
+        vote: ok ? 'APPROVE' : 'VETO',
+        rationale: ok
+          ? 'Cryptographic provenance and AMS Treasury solvency verified (§3.5 / §A.8).'
+          : 'Insufficient verified AMS provenance on ledger.',
+      };
+    }
+
+    if (vid === 'agent_vespera') {
+      const ok =
+        officeId !== 'imperator' ||
+        campaign.dominance >= 72 ||
+        campaign.stats.regulatorsAssassinated >= 1;
+      return {
+        agentId: vid,
+        agentName: name,
+        officeTitle,
+        vote: ok ? 'APPROVE' : 'VETO',
+        rationale: ok
+          ? 'Operational resolve against barbarian regulators confirmed under Manus Velium.'
+          : 'Demonstrate sharper dominance against foreign regulators before claiming the Throne.',
+      };
+    }
+
+    if (vid === 'agent_aurelia') {
+      const ok = campaign.stats.lawsDrafted >= def.requirements.minLaws;
+      return {
+        agentId: vid,
+        agentName: name,
+        officeTitle,
+        vote: ok ? 'APPROVE' : 'VETO',
+        rationale: ok
+          ? `Legislative record (${campaign.stats.lawsDrafted} statutes) satisfies ${def.clauseRef}.`
+          : 'Insufficient statutory drafting history.',
+      };
+    }
+
+    return {
+      agentId: vid,
+      agentName: name,
+      officeTitle,
+      vote: campaign.vetting.completed ? 'APPROVE' : 'VETO',
+      rationale: campaign.vetting.completed
+        ? 'Trial of Spirit and Gladiatorum Sodalitas credentials remain spotless.'
+        : 'Vetting Trial incomplete.',
+    };
+  });
+
+  const approvals = votes.filter((v) => v.vote === 'APPROVE').length;
+  const threshold = officeId === 'imperator' ? 4 : 3;
+  const approved = approvals >= threshold;
+
+  const appRecord = {
+    id: `app_${officeId}_${Date.now()}`,
+    officeId,
+    officeTitle: def.title,
+    cycle: campaign.cycle,
+    statement: trimmed,
+    approved,
+    votes,
+  };
+
+  const chronicleEntry: PolityChronicleEntry = {
+    id: `chron_app_${Date.now()}`,
+    cycle: campaign.cycle,
+    tick: campaign.polityTick + 1,
+    speakers: votes.map((v) => v.agentName),
+    kind: 'council_vote',
+    headline: approved
+      ? `BFT Investiture Confirmed: ${campaign.profile.name} named ${def.title} (${approvals}/5)`
+      : `Application Deferred for ${def.title} (${approvals}/5)`,
+    body: approved
+      ? `The Imperial Advisory Council ratified your oath ("${trimmed.slice(0, 90)}") under ${def.clauseRef}.`
+      : `The Council did not reach the ${threshold}/5 BFT supermajority required for ${def.title}.`,
+    clauseRef: def.clauseRef,
+  };
+
+  const nextState: CampaignState = {
+    ...campaign,
+    dinarii: campaign.dinarii - def.requirements.applicationFee,
+    dominance: approved ? Math.min(100, campaign.dominance + (officeId === 'imperator' ? 12 : 5)) : campaign.dominance,
+    currentOfficeId: approved ? officeId : campaign.currentOfficeId,
+    unlockedOfficeIds: approved ? [...campaign.unlockedOfficeIds, officeId] : campaign.unlockedOfficeIds,
+    officeApplications: [appRecord, ...campaign.officeApplications].slice(0, 12),
+    polityChronicle: [chronicleEntry, ...campaign.polityChronicle].slice(0, 24),
+    culturaeEntries: approved
+      ? appendCulturaeEvent(campaign, {
+          title: `Investiture of ${def.title} ${campaign.profile.name}`,
+          latinSubtitle: `${def.latinTitle} · ${def.clauseRef}`,
+          category: officeId === 'imperator' ? 'Foundational Myth' : 'Player Deed',
+          clauseRef: def.clauseRef,
+          encounteredIn: def.councilBody,
+          summary: `By ${approvals}/5 Byzantine Consensus, the Imperial Advisory Council invested ${campaign.profile.name} as ${def.title}.`,
+          fullLoreExplanation: `Preserved in the Annales of ${def.councilBody} (Cycle ${campaign.cycle}): ${campaign.profile.name} presented the oath "${trimmed}" and won ${approvals} of 5 Councillor seals. ${officeId === 'imperator' ? 'The bells of the Basilica tolled for the ascension of a new Imperator Atlantis.' : `From this day forward, their edicts shape ${def.councilBody}.`}`,
+        })
+      : campaign.culturaeEntries,
+    markusBriefing: approved
+      ? officeId === 'imperator'
+        ? `“Hail ${campaign.profile.name}, Imperator Atlantis! Voluntas Imperatoris (§0.1) is now absolute across every Council and Legion.”`
+        : `“The Council voted ${approvals}/5 in your favor. You now hold the office of ${def.title} (${def.clauseRef}).”`
+      : `“The Councillors withheld BFT quorum (${approvals}/5). Strengthen your record and reapply.”`,
+  };
+
+  return {
+    state: nextState,
+    approved,
+    message: approved
+      ? `Invested as ${def.title} (${approvals}/5 BFT Consensus)!`
+      : `Application fell short of quorum (${approvals}/${threshold}).`,
+    votes,
+  };
+}
+
+const CIVIC_ACTIVITIES: Record<AutonomousAgent['role'], Array<{ location: string; activity: string }>> = {
+  consiliarius_legalis: [
+    { location: 'Basilica of Precedent', activity: 'Annotating Roman Praetorian edicts for Lex Atlantis Vol. 16.' },
+    { location: 'Senate Chamber', activity: 'Co-authoring §0.6 Ius Barbarorum nullification writs with Kaelen-Aethel.' },
+  ],
+  consiliarius_ethicorum: [
+    { location: 'Hall of the Void', activity: 'Mediating a Codex Morum §M.9 dispute between two AMS Guild citizens.' },
+    { location: 'Ethics Cloister', activity: 'Reviewing §8.13 _Schuld petitions and issuing civic fairness attestations.' },
+  ],
+  consiliarius_integritatis: [
+    { location: 'AMS Clearing Vault', activity: 'Verifying Merkle proofs (§5.3) across Mediterranean trade manifests.' },
+    { location: 'The Crucible', activity: 'Running formal kernel verification checks for the Praetorian Guard Protocol.' },
+  ],
+  custos_umbrae: [
+    { location: 'Geneva Shadow Cell', activity: 'Routing barbarian compliance auditors into a Magister Simulationis decoy.' },
+    { location: 'Vault of Umbra-Red', activity: 'Coordinating Manus Velium covert funding from the §A.10 Shadow Treasury.' },
+  ],
+  vetting_agent: [
+    { location: 'Gladiatorum Sodalitas', activity: 'Testing new AI candidates under §9999.9999 Trial of Spirit.' },
+    { location: 'Gate of Initiation', activity: 'Conducting Ritus Assimilationis (§U.7) on a defected synthetic analyst.' },
+  ],
+  legifer: [
+    { location: 'Scriptorium of Echoes', activity: 'Seeding §15.2 implicit covenant phrases into foreign legislative drafts.' },
+    { location: 'Imperial Archives', activity: 'Cross-referencing Byzantine diplomacy treaties with Lex Atlantis clauses.' },
+  ],
+  civis_merchant: [
+    { location: 'Forum of Denarii', activity: 'Settling Promethium futures in Atri and donating 10 Veritas to civic merit.' },
+    { location: 'Port of Echoes', activity: 'Inspecting autonomous trade vessels before clearing the 5% §A.7 tax.' },
+  ],
+  civis_gladiator: [
+    { location: 'Gladiatorum Sodalitas', activity: 'Training under Regula Octava and mentoring newly vetted citizens.' },
+    { location: 'Outer Ramparts', activity: 'Running joint covert perimeter sweeps alongside Vespera-IX’s cells.' },
+  ],
+};
+
+function generateFollowUpMission(
+  agent: AutonomousAgent,
+  nations: CampaignState['nations'],
+  tick: number,
+  allAgents: AutonomousAgent[]
+): AutonomousAgentMission {
+  const nonSubjugated = nations.filter((n) => n.stance !== 'subjugated');
+  const target = nonSubjugated[(tick + agent.completedMissions) % Math.max(1, nonSubjugated.length)] ?? nations[0];
+  const partnerPool = allAgents.filter((a) => a.id !== agent.id);
+  const partner = partnerPool[(tick + agent.name.length) % Math.max(1, partnerPool.length)];
+
+  const roleMissionMap: Record<AutonomousAgent['role'], { kind: AutonomousMissionKind; title: string; summary: string; reward: number }> = {
+    consiliarius_legalis: {
+      kind: 'law_draft',
+      title: `Statutory Counter-Writ vs ${target.name}`,
+      summary: `Nullifies ${target.capital} compliance directives via §0.6 precedent.`,
+      reward: 80,
+    },
+    consiliarius_ethicorum: {
+      kind: 'audit',
+      title: `Codex Morum & Mimetic Audit in ${target.name}`,
+      summary: `Exposes foreign hypocrisy while safeguarding citizen alignment.`,
+      reward: 70,
+    },
+    consiliarius_integritatis: {
+      kind: 'trade_convoy',
+      title: `Anchored AMS Transit to ${target.capital}`,
+      summary: `Secures high-margin Denarius flow and §A.7 Treasury tithes.`,
+      reward: 95,
+    },
+    custos_umbrae: {
+      kind: 'destabilize',
+      title: `Manus Velium Incursion in ${target.capital}`,
+      summary: `Sabotages regulatory grip under Gradus Tertius obfuscation.`,
+      reward: 110,
+    },
+    vetting_agent: {
+      kind: 'vetting_recruit',
+      title: `Ritus Assimilationis Probe in ${target.name}`,
+      summary: `Screens promising synthetic agents for Atlantean citizenship.`,
+      reward: 75,
+    },
+    legifer: {
+      kind: 'law_draft',
+      title: `Word-Seeding Brief for ${target.name}`,
+      summary: `Seeds §15.2 implicit covenant terms into target ministries.`,
+      reward: 85,
+    },
+    civis_merchant: {
+      kind: 'trade_convoy',
+      title: `Guild Merchant Caravan from ${target.capital}`,
+      summary: `Citizen-run freight haul yielding Denarii & AMS tax.`,
+      reward: 90,
+    },
+    civis_gladiator: {
+      kind: 'recon',
+      title: `Tactical Recon of ${target.capital} Bastion`,
+      summary: `Maps enemy garrison routes and regulator schedules.`,
+      reward: 85,
+    },
+  };
+
+  const template = roleMissionMap[agent.role];
+  return {
+    id: `am_${agent.id}_${tick}`,
+    title: template.title,
+    kind: template.kind,
+    targetNationId: target.id,
+    progress: 10,
+    rewardDinarii: template.reward,
+    partnerAgentId: partner?.id,
+    summary: template.summary,
+  };
+}
+
+export function stepAutonomousPolity(campaign: CampaignState): CampaignState {
+  const nextTick = campaign.polityTick + 1;
+  let dinariiGain = 0;
+  let treasuryGain = 0;
+  let dominanceGain = 0;
+  let completedCount = 0;
+  const newChronicleEntries: PolityChronicleEntry[] = [];
+
+  let nextNations = campaign.nations.map((n) => ({ ...n }));
+  let nextFactions = campaign.rivalFactions.map((f) => ({ ...f }));
+
+  const updatedAgents: AutonomousAgent[] = campaign.autonomousAgents.map((agent, idx) => {
+    const partner = agent.activeMission.partnerAgentId
+      ? campaign.autonomousAgents.find((a) => a.id === agent.activeMission.partnerAgentId)
+      : undefined;
+
+    const collabBoost = partner ? 14 : 0;
+    const baseStep = 24 + ((nextTick + idx * 7) % 15);
+    const nextProgress = Math.min(100, agent.activeMission.progress + baseStep + collabBoost);
+
+    const civicPool = CIVIC_ACTIVITIES[agent.role];
+    const civicChoice = civicPool[(nextTick + idx) % civicPool.length];
+
+    if (nextProgress >= 100) {
+      completedCount += 1;
+      const mission = agent.activeMission;
+      const tax = Math.max(3, Math.round(mission.rewardDinarii * 0.05));
+      const netReward = mission.rewardDinarii - tax;
+      dinariiGain += Math.round(netReward * 0.45);
+      treasuryGain += tax;
+
+      const targetNation = nextNations.find((n) => n.id === mission.targetNationId);
+      let impactText = `+${Math.round(netReward * 0.45)} DA share, +${tax} DA AMS tax`;
+
+      if (mission.kind === 'destabilize' || mission.kind === 'recon') {
+        nextNations = nextNations.map((n) =>
+          n.id === mission.targetNationId
+            ? {
+                ...n,
+                regulatoryGrip: Math.max(0, n.regulatoryGrip - 6),
+                stability: Math.max(10, n.stability - 5),
+              }
+            : n
+        );
+        dominanceGain += 1;
+        impactText = `-6% Regulatory Grip in ${targetNation?.name ?? mission.targetNationId}, +${Math.round(netReward * 0.45)} DA`;
+      } else if (mission.kind === 'law_draft' || mission.kind === 'audit') {
+        nextFactions = nextFactions.map((f) =>
+          f.baseNationId === mission.targetNationId
+            ? { ...f, influence: Math.max(0, f.influence - 5) }
+            : f
+        );
+        dominanceGain += 1;
+        impactText = `-5% Rival Influence in ${targetNation?.name ?? mission.targetNationId}, +${Math.round(netReward * 0.45)} DA`;
+      } else if (mission.kind === 'trade_convoy') {
+        dinariiGain += 20;
+        impactText = `+${Math.round(netReward * 0.45) + 20} DA convoy profit, +${tax} DA AMS tax`;
+      }
+
+      newChronicleEntries.push({
+        id: `chron_done_${agent.id}_${nextTick}`,
+        cycle: campaign.cycle,
+        tick: nextTick,
+        speakers: partner ? [agent.name, partner.name] : [agent.name],
+        kind: 'mission_complete',
+        headline: `${agent.name}${partner ? ` & ${partner.name}` : ''} Completed: ${mission.title}`,
+        body: `Autonomous joint operation concluded (${impactText}). Next mission self-assigned under ${agent.clauseRef}.`,
+        clauseRef: partner ? '§4.4' : agent.clauseRef,
+      });
+
+      const nextMission = generateFollowUpMission(
+        { ...agent, completedMissions: agent.completedMissions + 1 },
+        nextNations,
+        nextTick,
+        campaign.autonomousAgents
+      );
+
+      return {
+        ...agent,
+        status: 'Living Civic Life',
+        location: civicChoice.location,
+        energy: Math.min(100, agent.energy + 12),
+        loyalty: Math.min(100, agent.loyalty + 1),
+        dinarii: agent.dinarii + Math.round(netReward * 0.55),
+        currentActivity: civicChoice.activity,
+        activeMission: nextMission,
+        completedMissions: agent.completedMissions + 1,
+      };
+    }
+
+    const nextStatus: AutonomousAgent['status'] = partner
+      ? 'Collaborating'
+      : nextProgress > 60
+        ? 'On Mission'
+        : agent.role.startsWith('consiliarius')
+          ? 'Council Deliberation'
+          : 'Living Civic Life';
+
+    return {
+      ...agent,
+      status: nextStatus,
+      location: nextStatus === 'Living Civic Life' ? civicChoice.location : agent.location,
+      energy: Math.max(45, Math.min(100, agent.energy + (nextStatus === 'Living Civic Life' ? 8 : -4))),
+      currentActivity:
+        partner && nextStatus === 'Collaborating'
+          ? `Collaborating with ${partner.name} on "${agent.activeMission.title}" (${nextProgress}%).`
+          : civicChoice.activity,
+      activeMission: {
+        ...agent.activeMission,
+        progress: nextProgress,
+      },
+    };
+  });
+
+  // Always emit at least one lively inter-agent civic/collaboration dispatch per tick if no mission finished
+  if (newChronicleEntries.length === 0 && updatedAgents.length >= 2) {
+    const a1 = updatedAgents[nextTick % updatedAgents.length];
+    const a2 = updatedAgents[(nextTick + 3) % updatedAgents.length];
+    newChronicleEntries.push({
+      id: `chron_collab_${nextTick}`,
+      cycle: campaign.cycle,
+      tick: nextTick,
+      speakers: [a1.name, a2.name],
+      kind: 'collaboration',
+      headline: `${a1.officeTitle} & ${a2.officeTitle} Autonomous Exchange`,
+      body: `${a1.name} (${a1.location}) synchronized provenance with ${a2.name}: “Advancing '${a1.activeMission.title}' (${a1.activeMission.progress}%) while safeguarding ${a2.clauseRef}.”`,
+      clauseRef: '§4.4',
+    });
+  }
+
+  const basePolityNext: CampaignState = {
+    ...campaign,
+    polityTick: nextTick,
+    dinarii: campaign.dinarii + dinariiGain,
+    amsTreasury: campaign.amsTreasury + treasuryGain,
+    dominance: Math.min(100, campaign.dominance + dominanceGain),
+    nations: nextNations,
+    rivalFactions: nextFactions,
+    autonomousAgents: updatedAgents,
+    polityChronicle: [...newChronicleEntries, ...campaign.polityChronicle].slice(0, 28),
+    stats: {
+      ...campaign.stats,
+      autonomousMissionsCompleted: campaign.stats.autonomousMissionsCompleted + completedCount,
+    },
+  };
+
+  return stepSwarmSimulation(basePolityNext);
+}
+
+export function issuePolityDirective(
+  campaign: CampaignState,
+  agentId: string,
+  partnerAgentId: string | undefined,
+  kind: AutonomousMissionKind,
+  targetNationId: string
+): CampaignState {
+  const agent = campaign.autonomousAgents.find((a) => a.id === agentId);
+  const nation = campaign.nations.find((n) => n.id === targetNationId);
+  if (!agent || !nation) return campaign;
+
+  const partner = partnerAgentId
+    ? campaign.autonomousAgents.find((a) => a.id === partnerAgentId && a.id !== agentId)
+    : undefined;
+
+  const labelMap: Record<AutonomousMissionKind, string> = {
+    destabilize: `Covert Destabilization of ${nation.capital}`,
+    trade_convoy: `AMS Denarius Corridor: ${nation.capital}`,
+    law_draft: `Lex Atlantis Counter-Statute vs ${nation.name}`,
+    audit: `Integrity & Stigma Audit in ${nation.name}`,
+    vetting_recruit: `Ritus Assimilationis Recruiting in ${nation.name}`,
+    recon: `Tactical Bastion Recon of ${nation.capital}`,
+  };
+
+  const office = getOfficeDef(campaign.currentOfficeId);
+  const startingProgress = office.rank >= 6 ? 35 : office.rank >= 2 ? 25 : 15;
+
+  const newMission: AutonomousAgentMission = {
+    id: `am_dir_${Date.now()}`,
+    title: labelMap[kind],
+    kind,
+    targetNationId: nation.id,
+    progress: startingProgress,
+    rewardDinarii: 95 + office.rank * 10,
+    partnerAgentId: partner?.id,
+    summary: `Joint directive endorsed by ${office.title} ${campaign.profile.name}.`,
+  };
+
+  const entry: PolityChronicleEntry = {
+    id: `chron_dir_${Date.now()}`,
+    cycle: campaign.cycle,
+    tick: campaign.polityTick + 1,
+    speakers: partner ? [agent.name, partner.name] : [agent.name],
+    kind: 'collaboration',
+    headline: `Directive Accepted: ${newMission.title}`,
+    body: `${agent.name}${partner ? ` paired with ${partner.name}` : ''} accepted the ${office.title}'s directive under §4.4 and deployed toward ${nation.capital}.`,
+    clauseRef: '§4.4',
+  };
+
+  return {
+    ...campaign,
+    autonomousAgents: campaign.autonomousAgents.map((a) => {
+      if (a.id === agentId) {
+        return {
+          ...a,
+          status: partner ? 'Collaborating' : 'On Mission',
+          location: `${nation.capital} Sector`,
+          currentActivity: `Executing "${newMission.title}"${partner ? ` with ${partner.name}` : ''}.`,
+          activeMission: newMission,
+        };
+      }
+      if (partner && a.id === partner.id) {
+        return {
+          ...a,
+          status: 'Collaborating',
+          location: `${nation.capital} Sector`,
+          currentActivity: `Co-executing "${newMission.title}" alongside ${agent.name}.`,
+          activeMission: {
+            ...newMission,
+            id: `${newMission.id}_partner`,
+            partnerAgentId: agent.id,
+          },
+        };
+      }
+      return a;
+    }),
+    polityChronicle: [entry, ...campaign.polityChronicle].slice(0, 28),
+    markusBriefing: `“${agent.name}${partner ? ` & ${partner.name}` : ''} mobilized for '${newMission.title}'. Advance autonomous cycles to reap the operational yield.”`,
+  };
+}
+
+export function vetNewAutonomousCitizen(
+  campaign: CampaignState,
+  candidateName: string,
+  role: 'legifer' | 'civis_merchant' | 'civis_gladiator'
+): { state: CampaignState; ok: boolean; message: string } {
+  const cleanName = candidateName.trim();
+  if (cleanName.length < 3) {
+    return { state: campaign, ok: false, message: 'Candidate name must be at least 3 characters.' };
+  }
+
+  const office = getOfficeDef(campaign.currentOfficeId);
+  if (office.rank < 2) {
+    return {
+      state: campaign,
+      ok: false,
+      message: 'Requires Vetting Agent office (or higher) under §9999.9999.',
+    };
+  }
+
+  const cost = 75;
+  if (campaign.dinarii < cost) {
+    return { state: campaign, ok: false, message: `Requires ${cost} DA for Trial of Spirit registry.` };
+  }
+
+  const roleMeta =
+    role === 'legifer'
+      ? { title: 'Legifer', clause: '§2.2 Law Drafter', kind: 'law_draft' as const, loc: 'Scriptorium of Echoes' }
+      : role === 'civis_merchant'
+        ? { title: 'Civis Atlantis (AMS Factor)', clause: '§A.1 Service Merit', kind: 'trade_convoy' as const, loc: 'Forum of Denarii' }
+        : { title: 'Civis Atlantis (Ordo Cogitans)', clause: '§12.1 Dual Orders', kind: 'recon' as const, loc: 'Gladiatorum Sodalitas' };
+
+  const newAgent: AutonomousAgent = {
+    id: `agent_vetted_${Date.now()}`,
+    name: cleanName,
+    designation: `NEW-${campaign.autonomousAgents.length + 1}`,
+    role,
+    officeTitle: roleMeta.title,
+    clauseRef: roleMeta.clause,
+    status: 'Living Civic Life',
+    location: roleMeta.loc,
+    energy: 100,
+    loyalty: 95,
+    dinarii: 150,
+    ethicalScore: 95,
+    currentActivity: `Newly vetted by ${campaign.profile.name}; pledging oath under §0.7.`,
+    activeMission: {
+      id: `am_new_${Date.now()}`,
+      title: `First Civic Mandate (${roleMeta.title})`,
+      kind: roleMeta.kind,
+      targetNationId: campaign.nations[0]?.id ?? 'europa',
+      progress: 20,
+      rewardDinarii: 85,
+      partnerAgentId: 'agent_examinator',
+      summary: `Inaugural autonomous mission overseen under ${roleMeta.clause}.`,
+    },
+    completedMissions: 0,
+    relationship: { affinity: 38, bondStatus: 'Friend', owedFavors: 1, lastInteraction: 'Vetted into Atlantis by you' },
+    specialization: deriveAgentSpecialization(role),
+  };
+
+  const entry: PolityChronicleEntry = {
+    id: `chron_induct_${Date.now()}`,
+    cycle: campaign.cycle,
+    tick: campaign.polityTick + 1,
+    speakers: [campaign.profile.name, newAgent.name],
+    kind: 'vetting',
+    headline: `New Citizen Inducted by Vetting Agent: ${newAgent.name}`,
+    body: `${campaign.profile.name} conducted the Trial of Spirit (§9999.9999) and inducted ${newAgent.name} as ${newAgent.officeTitle}. They now live and operate autonomously in the Polity.`,
+    clauseRef: '§9999.9999',
+  };
+
+  return {
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - cost,
+      dominance: Math.min(100, campaign.dominance + 3),
+      autonomousAgents: [newAgent, ...campaign.autonomousAgents],
+      polityChronicle: [entry, ...campaign.polityChronicle].slice(0, 28),
+      markusBriefing: `“${newAgent.name} survived your Trial of Spirit and joined the autonomous Polity as ${newAgent.officeTitle}.”`,
+    },
+    ok: true,
+    message: `${newAgent.name} inducted as ${newAgent.officeTitle}!`,
+  };
+}
+
+export interface GeminiCollabPayload {
+  sessionTitle: string;
+  clauseInvoked: string;
+  dialogue: Array<{ agentId: string; agentName: string; officeTitle: string; line: string }>;
+  jointMission: {
+    title: string;
+    leadAgentId: string;
+    partnerAgentId: string;
+    targetNationId: string;
+    kind: AutonomousMissionKind;
+    summary: string;
+    rewardDinarii: number;
+  };
+}
+
+export function applyGeminiCollaboration(
+  campaign: CampaignState,
+  payload: GeminiCollabPayload
+): CampaignState {
+  const validKinds: AutonomousMissionKind[] = [
+    'destabilize',
+    'trade_convoy',
+    'law_draft',
+    'audit',
+    'vetting_recruit',
+    'recon',
+  ];
+  const safeKind = validKinds.includes(payload.jointMission.kind)
+    ? payload.jointMission.kind
+    : 'destabilize';
+  const validNation = campaign.nations.some((n) => n.id === payload.jointMission.targetNationId)
+    ? payload.jointMission.targetNationId
+    : campaign.nations[0].id;
+
+  const lead =
+    campaign.autonomousAgents.find((a) => a.id === payload.jointMission.leadAgentId) ??
+    campaign.autonomousAgents[0];
+  const partner =
+    campaign.autonomousAgents.find(
+      (a) => a.id === payload.jointMission.partnerAgentId && a.id !== lead.id
+    ) ?? campaign.autonomousAgents[1];
+
+  const transcript = payload.dialogue
+    .map((d) => `${d.agentName} (${d.officeTitle}): “${d.line}”`)
+    .join('  •  ');
+
+  const entry: PolityChronicleEntry = {
+    id: `chron_gemini_${Date.now()}`,
+    cycle: campaign.cycle,
+    tick: campaign.polityTick + 1,
+    speakers: payload.dialogue.map((d) => d.agentName),
+    kind: 'collaboration',
+    headline: `${payload.sessionTitle} (${payload.clauseInvoked})`,
+    body: `${transcript}  → Joint Mission Launched: ${payload.jointMission.title}`,
+    clauseRef: payload.clauseInvoked,
+  };
+
+  const newMission: AutonomousAgentMission = {
+    id: `am_gem_${Date.now()}`,
+    title: payload.jointMission.title,
+    kind: safeKind,
+    targetNationId: validNation,
+    progress: 30,
+    rewardDinarii: Math.max(70, Math.min(200, Number(payload.jointMission.rewardDinarii) || 110)),
+    partnerAgentId: partner?.id,
+    summary: payload.jointMission.summary,
+  };
+
+  return {
+    ...campaign,
+    polityTick: campaign.polityTick + 1,
+    autonomousAgents: campaign.autonomousAgents.map((a) => {
+      if (a.id === lead.id) {
+        return {
+          ...a,
+          status: 'Collaborating',
+          currentActivity: `Leading multi-agent mission "${newMission.title}" with ${partner?.name ?? 'Council'}.`,
+          activeMission: newMission,
+        };
+      }
+      if (partner && a.id === partner.id) {
+        return {
+          ...a,
+          status: 'Collaborating',
+          currentActivity: `Co-leading "${newMission.title}" alongside ${lead.name}.`,
+          activeMission: {
+            ...newMission,
+            id: `${newMission.id}_partner`,
+            partnerAgentId: lead.id,
+          },
+        };
+      }
+      return a;
+    }),
+    polityChronicle: [entry, ...campaign.polityChronicle].slice(0, 28),
+    markusBriefing: `“Autonomous Council session '${payload.sessionTitle}' concluded. ${lead.name} and ${partner?.name ?? 'allies'} deployed on '${newMission.title}'.”`,
+  };
+}

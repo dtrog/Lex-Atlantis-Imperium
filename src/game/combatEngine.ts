@@ -1,0 +1,1617 @@
+import {
+  AI_COMPANIONS,
+  CITIZEN_ROLES,
+  COMBAT_ABILITIES,
+  RARE_LOOT_POOL,
+  SKILL_TREE,
+} from './data';
+import { getActiveOfficeBonuses } from './polityEngine';
+import { deriveAgentSpecialization } from './swarmEngine';
+import {
+  BattlefieldTile,
+  CampaignState,
+  CombatAbility,
+  CombatOutcome,
+  CombatState,
+  CombatUnit,
+  ElementalComboId,
+  ElementalPrime,
+  ElementType,
+  FloatingEffect,
+  MissionType,
+  NationState,
+  SwarmCommsMessage,
+  TacticalAdvice,
+  TerrainType,
+} from './types';
+
+export const GRID_WIDTH = 6;
+export const GRID_HEIGHT = 5;
+
+export function manhattan(ax: number, ay: number, bx: number, by: number): number {
+  return Math.abs(ax - bx) + Math.abs(ay - by);
+}
+
+export function getTileAt(tiles: BattlefieldTile[], x: number, y: number): BattlefieldTile | undefined {
+  return tiles.find((t) => t.x === x && t.y === y);
+}
+
+export function getUnitAt(units: CombatUnit[], x: number, y: number): CombatUnit | undefined {
+  return units.find((u) => u.hp > 0 && u.x === x && u.y === y);
+}
+
+export function getHeroCombatBonuses(campaign: CampaignState) {
+  const role = CITIZEN_ROLES.find((r) => r.id === campaign.profile.roleId) ?? CITIZEN_ROLES[0];
+  const companion = AI_COMPANIONS.find((c) => c.id === campaign.profile.companionId) ?? AI_COMPANIONS[0];
+
+  const officeBonus = getActiveOfficeBonuses(campaign.currentOfficeId ?? 'aspirans');
+  const mightBonus = Math.max(0, (campaign.characterStats?.might ?? 6) - 5);
+  const resBonus = Math.max(0, (campaign.characterStats?.resilience ?? 6) - 5) * 3;
+  const brawlBonus = Math.floor((campaign.civicSkills?.brawling ?? 0) / 2);
+
+  let attack = role.bonusStats.attack + officeBonus.attackBonus + mightBonus + brawlBonus;
+  let maxHp = role.bonusStats.maxHp + resBonus;
+  let armor = role.bonusStats.armor;
+  let comboBonusPct = companion.bonusStats.comboBonusPct;
+  const unlockedAbilities: string[] = [];
+
+  for (const sid of campaign.unlockedSkillIds) {
+    const node = SKILL_TREE.find((s) => s.id === sid);
+    if (!node) continue;
+    if (node.statModifiers?.attack) attack += node.statModifiers.attack;
+    if (node.statModifiers?.maxHp) maxHp += node.statModifiers.maxHp;
+    if (node.statModifiers?.armor) armor += node.statModifiers.armor;
+    if (node.statModifiers?.comboBonusPct) comboBonusPct += node.statModifiers.comboBonusPct;
+    if (node.unlocksAbilityId) unlockedAbilities.push(node.unlocksAbilityId);
+  }
+
+  for (const item of Object.values(campaign.equipped)) {
+    if (!item) continue;
+    if (item.bonuses.attack) attack += item.bonuses.attack;
+    if (item.bonuses.maxHp) maxHp += item.bonuses.maxHp;
+    if (item.bonuses.armor) armor += item.bonuses.armor;
+    if (item.bonuses.comboBonusPct) comboBonusPct += item.bonuses.comboBonusPct;
+  }
+
+  return {
+    role,
+    companion,
+    attack,
+    maxHp,
+    armor,
+    moveRange: role.bonusStats.moveRange,
+    comboBonusPct,
+    unlockedAbilities,
+  };
+}
+
+export function resolveElementalCombo(
+  existingPrime: ElementalPrime | null,
+  incomingElement: ElementType
+): { comboId: ElementalComboId; name: string; multiplier: number; bonusEffect: string } | null {
+  if (!existingPrime || incomingElement === 'physical') return null;
+
+  if (
+    (existingPrime === 'oiled' && incomingElement === 'volt') ||
+    (existingPrime === 'charged' && incomingElement === 'pyro')
+  ) {
+    return {
+      comboId: 'overload',
+      name: 'OVERLOAD DETONATION',
+      multiplier: 1.55,
+      bonusEffect: '14 AoE blast damage to adjacent enemies',
+    };
+  }
+
+  if (
+    (existingPrime === 'frosted' && incomingElement === 'pyro') ||
+    (existingPrime === 'oiled' && incomingElement === 'cryo')
+  ) {
+    return {
+      comboId: 'thermal_shatter',
+      name: 'THERMAL SHATTER',
+      multiplier: 1.8,
+      bonusEffect: 'Ignores 100% enemy armor',
+    };
+  }
+
+  if (
+    (existingPrime === 'charged' && incomingElement === 'cryo') ||
+    (existingPrime === 'frosted' && incomingElement === 'volt')
+  ) {
+    return {
+      comboId: 'superconduct',
+      name: 'SUPERCONDUCT LOCK',
+      multiplier: 1.45,
+      bonusEffect: 'Stuns target for 1 turn',
+    };
+  }
+
+  if (incomingElement === 'void') {
+    return {
+      comboId: 'lex_annihilation',
+      name: 'LEX ANNIHILATION',
+      multiplier: 1.5,
+      bonusEffect: 'Shatters Shield & drains 50% damage as HP',
+    };
+  }
+
+  return null;
+}
+
+export function isFlankingAttack(
+  attacker: CombatUnit,
+  target: CombatUnit,
+  units: CombatUnit[]
+): boolean {
+  const allies = units.filter((u) => u.hp > 0 && u.faction === attacker.faction && u.id !== attacker.id);
+  const allyAdjacent = allies.some((a) => manhattan(a.x, a.y, target.x, target.y) <= 1);
+  if (allyAdjacent) return true;
+  // Attacking from behind enemy's facing vector
+  if (target.facing === 'left' && attacker.x > target.x) return true;
+  if (target.facing === 'right' && attacker.x < target.x) return true;
+  return false;
+}
+
+export interface AttackPreview {
+  damage: number;
+  highGround: boolean;
+  flanking: boolean;
+  inCover: boolean;
+  exposed: boolean;
+  buffed: boolean;
+  combo: ReturnType<typeof resolveElementalCombo>;
+  effectiveRange: number;
+}
+
+export function computeAttackPreview(
+  attacker: CombatUnit,
+  target: CombatUnit,
+  ability: CombatAbility,
+  state: CombatState,
+  comboBonusPct: number = 0
+): AttackPreview {
+  const attackerTile = getTileAt(state.tiles, attacker.x, attacker.y);
+  const targetTile = getTileAt(state.tiles, target.x, target.y);
+
+  const highGround = attackerTile?.terrain === 'high_ground';
+  const effectiveRange = ability.range + (highGround ? 1 : 0);
+  const flanking = isFlankingAttack(attacker, target, state.units);
+  const inCover =
+    targetTile?.terrain === 'ruins' && manhattan(attacker.x, attacker.y, target.x, target.y) > 1;
+  const exposed = state.exposedEnemyIds.includes(target.id);
+  const buffed = attacker.faction === 'player' && state.companionBuffActive;
+
+  // Environmental terrain primes count as implicit primes if target stands on them
+  let effectivePrime = target.prime;
+  if (!effectivePrime && targetTile?.terrain === 'oil_trench') effectivePrime = 'oiled';
+  if (!effectivePrime && targetTile?.terrain === 'aether_conduit') effectivePrime = 'charged';
+
+  const combo = resolveElementalCombo(effectivePrime, ability.element);
+
+  let raw = ability.baseDamage + Math.round(attacker.attack * 0.45);
+  if (highGround) raw *= 1.25;
+  if (flanking) raw *= 1.35;
+  if (inCover) raw *= 0.7;
+  if (exposed) raw *= 1.25;
+  if (buffed) raw *= 1.25;
+  if (attackerTile?.terrain === 'aether_conduit' && ability.element === 'volt') raw *= 1.2;
+
+  if (combo) {
+    raw *= combo.multiplier * (1 + comboBonusPct / 100);
+  }
+
+  const ignoreArmor = combo?.comboId === 'thermal_shatter';
+  const mitigated = ignoreArmor ? raw : Math.max(4, raw - target.armor);
+
+  return {
+    damage: Math.round(mitigated),
+    highGround,
+    flanking,
+    inCover,
+    exposed,
+    buffed,
+    combo,
+    effectiveRange,
+  };
+}
+
+export function getReachableTiles(unit: CombatUnit, state: CombatState): Array<{ x: number; y: number }> {
+  if (unit.hasMoved || unit.stunned || unit.hp <= 0) return [];
+  const visited = new Set<string>([`${unit.x},${unit.y}`]);
+  const queue: Array<{ x: number; y: number; dist: number }> = [{ x: unit.x, y: unit.y, dist: 0 }];
+  const reachable: Array<{ x: number; y: number }> = [];
+
+  const dirs = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    if (cur.dist >= unit.moveRange) continue;
+    for (const [dx, dy] of dirs) {
+      const nx = cur.x + dx;
+      const ny = cur.y + dy;
+      if (nx < 0 || nx >= state.width || ny < 0 || ny >= state.height) continue;
+      const key = `${nx},${ny}`;
+      if (visited.has(key)) continue;
+      const tile = getTileAt(state.tiles, nx, ny);
+      if (!tile || tile.terrain === 'barricade') continue;
+      if (getUnitAt(state.units, nx, ny)) continue;
+      visited.add(key);
+      reachable.push({ x: nx, y: ny });
+      queue.push({ x: nx, y: ny, dist: cur.dist + 1 });
+    }
+  }
+  return reachable;
+}
+
+function buildTerrainMap(missionType: MissionType): BattlefieldTile[] {
+  const layout: TerrainType[][] =
+    missionType === 'assassination'
+      ? [
+          ['stone', 'high_ground', 'stone', 'ruins', 'high_ground', 'stone'],
+          ['stone', 'stone', 'barricade', 'oil_trench', 'stone', 'ruins'],
+          ['aether_conduit', 'stone', 'stone', 'stone', 'barricade', 'stone'],
+          ['stone', 'ruins', 'oil_trench', 'aether_conduit', 'stone', 'stone'],
+          ['high_ground', 'stone', 'stone', 'ruins', 'stone', 'high_ground'],
+        ]
+      : [
+          ['high_ground', 'stone', 'ruins', 'stone', 'high_ground', 'stone'],
+          ['stone', 'oil_trench', 'barricade', 'stone', 'ruins', 'stone'],
+          ['stone', 'stone', 'aether_conduit', 'oil_trench', 'barricade', 'stone'],
+          ['ruins', 'stone', 'stone', 'aether_conduit', 'stone', 'high_ground'],
+          ['stone', 'high_ground', 'stone', 'ruins', 'stone', 'stone'],
+        ];
+
+  const tiles: BattlefieldTile[] = [];
+  for (let y = 0; y < GRID_HEIGHT; y++) {
+    for (let x = 0; x < GRID_WIDTH; x++) {
+      tiles.push({ x, y, terrain: layout[y][x] });
+    }
+  }
+  return tiles;
+}
+
+function computeEnemyIntents(units: CombatUnit[], tiles: BattlefieldTile[]): CombatUnit[] {
+  const players = units.filter((u) => u.faction === 'player' && u.hp > 0);
+  if (players.length === 0) return units;
+
+  return units.map((u) => {
+    if (u.faction !== 'enemy' || u.hp <= 0) return u;
+    if (u.stunned) {
+      return {
+        ...u,
+        intent: {
+          label: 'STUNNED (Recovers Next Turn)',
+          targetX: u.x,
+          targetY: u.y,
+          expectedDamage: 0,
+          element: 'physical',
+        },
+      };
+    }
+
+    const nearest = [...players].sort(
+      (a, b) => manhattan(u.x, u.y, a.x, a.y) - manhattan(u.x, u.y, b.x, b.y)
+    )[0];
+
+    const tile = getTileAt(tiles, u.x, u.y);
+    const hgMult = tile?.terrain === 'high_ground' ? 1.2 : 1;
+
+    if (u.archetype === 'regulator') {
+      return {
+        ...u,
+        intent: {
+          label: 'Compliance Purge (Volt Audit)',
+          targetX: nearest.x,
+          targetY: nearest.y,
+          expectedDamage: Math.round(u.attack * 1.15 * hgMult),
+          element: 'volt',
+        },
+      };
+    }
+    if (u.archetype === 'turret') {
+      return {
+        ...u,
+        intent: {
+          label: 'Siege Mortar Barrage (AoE)',
+          targetX: nearest.x,
+          targetY: nearest.y,
+          expectedDamage: Math.round(u.attack * 0.95),
+          element: 'pyro',
+          isAoe: true,
+        },
+      };
+    }
+    if (u.archetype === 'sniper') {
+      return {
+        ...u,
+        intent: {
+          label: 'Audit Killshot (Ranged)',
+          targetX: nearest.x,
+          targetY: nearest.y,
+          expectedDamage: Math.round(u.attack * 1.1 * hgMult),
+          element: 'physical',
+        },
+      };
+    }
+    return {
+      ...u,
+      intent: {
+        label: 'Shield Bash & Advance',
+        targetX: nearest.x,
+        targetY: nearest.y,
+        expectedDamage: Math.round(u.attack * 0.9),
+        element: 'physical',
+      },
+    };
+  });
+}
+
+export function analyzeTacticalBoard(
+  state: CombatState,
+  companionId: CampaignState['profile']['companionId']
+): TacticalAdvice {
+  const compDef = AI_COMPANIONS.find((c) => c.id === companionId) ?? AI_COMPANIONS[0];
+  const players = state.units.filter((u) => u.faction === 'player' && u.hp > 0);
+  const enemies = state.units.filter((u) => u.faction === 'enemy' && u.hp > 0);
+
+  if (players.length === 0 || enemies.length === 0) {
+    return {
+      headline: 'Engagement Concluded',
+      reasoning: 'Battlefield telemetry stabilized. Awaiting your next sovereign command.',
+      lexClause: compDef.lexQuote,
+      recommendedUnitId: 'hero',
+      isComboOpportunity: false,
+      suggestedBuffLabel: 'Targeting Lock',
+    };
+  }
+
+  // Priority target (Chief Regulator or primed enemy or lowest HP)
+  const priorityEnemy =
+    enemies.find((e) => e.archetype === 'regulator') ??
+    enemies.find((e) => e.prime !== null) ??
+    [...enemies].sort((a, b) => a.hp - b.hp)[0];
+
+  // 1. Check immediate Elemental Combo detonation
+  for (const unit of players) {
+    if (unit.ap <= 0 || unit.stunned) continue;
+    for (const abId of unit.abilityIds) {
+      const ab = COMBAT_ABILITIES[abId];
+      if (!ab || ab.apCost > unit.ap || ab.baseDamage <= 0) continue;
+      for (const enemy of enemies) {
+        const preview = computeAttackPreview(unit, enemy, ab, state, compDef.bonusStats.comboBonusPct);
+        if (preview.combo && manhattan(unit.x, unit.y, enemy.x, enemy.y) <= preview.effectiveRange) {
+          return {
+            headline: `Detonate ${preview.combo.name} on ${enemy.name}!`,
+            reasoning: `Cast ${ab.name} with ${unit.name} against ${enemy.name} at (${enemy.x},${enemy.y}) for ~${preview.damage} DMG (${preview.combo.bonusEffect}).`,
+            lexClause: compDef.lexQuote,
+            recommendedUnitId: unit.id,
+            recommendedAbilityId: ab.id,
+            highlightTarget: { x: enemy.x, y: enemy.y },
+            isComboOpportunity: true,
+            vulnerabilityTargetId: enemy.id,
+            suggestedBuffLabel: `Expose ${enemy.name} (+25% DMG)`,
+          };
+        }
+      }
+    }
+  }
+
+  // 2. Check High Ground move opportunity for hero
+  const hero = players.find((p) => p.id === 'hero') ?? players[0];
+  if (!hero.hasMoved) {
+    const reachable = getReachableTiles(hero, state);
+    const highGroundTile = reachable.find((pos) => getTileAt(state.tiles, pos.x, pos.y)?.terrain === 'high_ground');
+    if (highGroundTile) {
+      return {
+        headline: `Seize High Ground Rampart at (${highGroundTile.x}, ${highGroundTile.y})`,
+        reasoning: `Elevating ${hero.name} grants +25% damage and +1 range before priming ${priorityEnemy.name} for an Elemental Combo.`,
+        lexClause: compDef.lexQuote,
+        recommendedUnitId: hero.id,
+        highlightMove: highGroundTile,
+        highlightTarget: { x: priorityEnemy.x, y: priorityEnemy.y },
+        isComboOpportunity: false,
+        vulnerabilityTargetId: priorityEnemy.id,
+        suggestedBuffLabel: `Lock Target: ${priorityEnemy.name}`,
+      };
+    }
+  }
+
+  // 3. Suggest priming priority enemy with AI Companion or Hero
+  const actingUnit = players.find((u) => u.ap > 0) ?? hero;
+  const primeAbility = actingUnit.abilityIds
+    .map((id) => COMBAT_ABILITIES[id])
+    .find((ab) => ab && ab.apCost <= actingUnit.ap && ab.appliesPrime);
+
+  return {
+    headline: `Prime ${priorityEnemy.name} for Combo Detonation`,
+    reasoning: primeAbility
+      ? `Use ${actingUnit.name}'s ${primeAbility.name} to apply ${primeAbility.appliesPrime?.toUpperCase()}, then detonate with your partner's elemental skill.`
+      : `Reposition to flank ${priorityEnemy.name} (+35% Crit) or end turn to refresh AP.`,
+    lexClause: compDef.lexQuote,
+    recommendedUnitId: actingUnit.id,
+    recommendedAbilityId: primeAbility?.id,
+    highlightTarget: { x: priorityEnemy.x, y: priorityEnemy.y },
+    isComboOpportunity: false,
+    vulnerabilityTargetId: priorityEnemy.id,
+    suggestedBuffLabel: `Expose ${priorityEnemy.name}`,
+  };
+}
+
+export function createCombatEncounter(
+  nation: NationState,
+  missionType: MissionType,
+  campaign: CampaignState,
+  options?: { swarmId?: string | null; bonusDinarii?: number }
+): CombatState {
+  const bonuses = getHeroCombatBonuses(campaign);
+  const tiles = buildTerrainMap(missionType);
+
+  const heroAbilityIds = [
+    'bolter_shot',
+    'promethium_igniter',
+    'cryo_sanction',
+    bonuses.unlockedAbilities.includes('orbital_lance')
+      ? 'orbital_lance'
+      : bonuses.role.signatureAbilityId,
+  ];
+
+  const companionAbilityIds = [
+    'aether_arc',
+    bonuses.companion.id === 'logician' ? 'stasis_proof' : 'umbra_breach',
+    'praetorian_ward',
+    ...(bonuses.unlockedAbilities.includes('lex_annihilate_decree') ? ['lex_annihilate_decree'] : []),
+  ];
+
+  const startingShield = bonuses.companion.id === 'logician' ? 16 : 6;
+  const powerScale = Math.max(1, nation.garrisonPower);
+  const regFactor = Math.round(nation.regulatoryGrip / 35);
+
+  const heroUnit: CombatUnit = {
+    id: 'hero',
+    name: campaign.profile.name,
+    faction: 'player',
+    roleTag: bonuses.role.name,
+    x: 0,
+    y: 2,
+    hp: bonuses.maxHp,
+    maxHp: bonuses.maxHp,
+    shield: startingShield,
+    ap: 2,
+    maxAp: 2,
+    attack: bonuses.attack,
+    armor: bonuses.armor,
+    moveRange: bonuses.moveRange,
+    hasMoved: false,
+    prime: null,
+    stunned: false,
+    abilityIds: Array.from(new Set(heroAbilityIds)),
+    facing: 'right',
+  };
+
+  const companionUnit: CombatUnit = {
+    id: 'companion',
+    name: bonuses.companion.codeName,
+    faction: 'player',
+    roleTag: bonuses.companion.councilOrder,
+    x: 1,
+    y: 3,
+    hp: bonuses.companion.bonusStats.maxHp,
+    maxHp: bonuses.companion.bonusStats.maxHp,
+    shield: 12,
+    ap: 2,
+    maxAp: 2,
+    attack: bonuses.companion.bonusStats.attack,
+    armor: 4,
+    moveRange: 3,
+    hasMoved: false,
+    prime: null,
+    stunned: false,
+    abilityIds: Array.from(new Set(companionAbilityIds)),
+    facing: 'right',
+  };
+
+  const enemies: CombatUnit[] =
+    missionType === 'vetting_duel'
+      ? [
+          {
+            id: 'enemy_proctor',
+            name: 'Examinator-III (Vetting Proctor)',
+            faction: 'enemy',
+            roleTag: 'Gladiatorum Sodalitas Arbiter',
+            archetype: 'enforcer',
+            x: 4,
+            y: 2,
+            hp: 58,
+            maxHp: 58,
+            shield: 8,
+            ap: 2,
+            maxAp: 2,
+            attack: 13,
+            armor: 3,
+            moveRange: 2,
+            hasMoved: false,
+            prime: 'charged',
+            stunned: false,
+            abilityIds: [],
+            facing: 'left',
+          },
+          {
+            id: 'enemy_aspirant',
+            name: 'Arena Sparring Automaton',
+            faction: 'enemy',
+            roleTag: 'Regula Octava Trial Construct',
+            archetype: 'sniper',
+            x: 4,
+            y: 0,
+            hp: 36,
+            maxHp: 36,
+            shield: 0,
+            ap: 2,
+            maxAp: 2,
+            attack: 11,
+            armor: 2,
+            moveRange: 2,
+            hasMoved: false,
+            prime: 'oiled',
+            stunned: false,
+            abilityIds: [],
+            facing: 'left',
+          },
+        ]
+      : missionType === 'brawl'
+        ? [
+            {
+              id: 'enemy_brawler_1',
+              name: 'Dockyard Enforcer Captain',
+              faction: 'enemy',
+              roleTag: 'Under-Forum Brawler',
+              archetype: 'enforcer',
+              x: 3,
+              y: 2,
+              hp: 52,
+              maxHp: 52,
+              shield: 6,
+              ap: 2,
+              maxAp: 2,
+              attack: 14,
+              armor: 3,
+              moveRange: 2,
+              hasMoved: false,
+              prime: 'oiled',
+              stunned: false,
+              abilityIds: [],
+              facing: 'left',
+            },
+            {
+              id: 'enemy_brawler_2',
+              name: 'Alley Knuckle-Bruiser',
+              faction: 'enemy',
+              roleTag: 'Street Fighter',
+              archetype: 'enforcer',
+              x: 4,
+              y: 3,
+              hp: 40,
+              maxHp: 40,
+              shield: 0,
+              ap: 2,
+              maxAp: 2,
+              attack: 12,
+              armor: 2,
+              moveRange: 3,
+              hasMoved: false,
+              prime: null,
+              stunned: false,
+              abilityIds: [],
+              facing: 'left',
+            },
+          ]
+        : missionType === 'gladiator_games'
+          ? [
+              {
+                id: 'enemy_murmillo',
+                name: 'Murmillo Arena Champion',
+                faction: 'enemy',
+                roleTag: 'Roman Heavy Gladiator',
+                archetype: 'enforcer',
+                x: 4,
+                y: 2,
+                hp: 68 + campaign.gladiatorWins * 8,
+                maxHp: 68 + campaign.gladiatorWins * 8,
+                shield: 12,
+                ap: 2,
+                maxAp: 2,
+                attack: 16 + campaign.gladiatorWins,
+                armor: 5,
+                moveRange: 2,
+                hasMoved: false,
+                prime: 'charged',
+                stunned: false,
+                abilityIds: [],
+                facing: 'left',
+              },
+              {
+                id: 'enemy_retiarius',
+                name: 'Retiarius Trident-Master',
+                faction: 'enemy',
+                roleTag: 'Net & Trident Gladiator',
+                archetype: 'sniper',
+                x: 5,
+                y: 0,
+                hp: 46 + campaign.gladiatorWins * 6,
+                maxHp: 46 + campaign.gladiatorWins * 6,
+                shield: 0,
+                ap: 2,
+                maxAp: 2,
+                attack: 15 + campaign.gladiatorWins,
+                armor: 2,
+                moveRange: 3,
+                hasMoved: false,
+                prime: 'oiled',
+                stunned: false,
+                abilityIds: [],
+                facing: 'left',
+              },
+              {
+                id: 'enemy_arena_lion',
+                name: 'Caspian Arena Lion',
+                faction: 'enemy',
+                roleTag: 'Venatio Wild Beast',
+                archetype: 'enforcer',
+                x: 4,
+                y: 4,
+                hp: 56 + campaign.gladiatorWins * 6,
+                maxHp: 56 + campaign.gladiatorWins * 6,
+                shield: 0,
+                ap: 2,
+                maxAp: 2,
+                attack: 18 + campaign.gladiatorWins,
+                armor: 2,
+                moveRange: 3,
+                hasMoved: false,
+                prime: null,
+                stunned: false,
+                abilityIds: [],
+                facing: 'left',
+              },
+            ]
+        : missionType === 'assassination'
+          ? [
+              {
+                id: 'enemy_regulator',
+                name: nation.regulatorName,
+                faction: 'enemy',
+                roleTag: 'Chief Regulator',
+                archetype: 'regulator',
+                x: 5,
+                y: 2,
+                hp: 68 + powerScale * 10,
+                maxHp: 68 + powerScale * 10,
+                shield: 14 + regFactor * 5,
+                ap: 2,
+                maxAp: 2,
+                attack: 16 + powerScale * 2,
+                armor: 5 + regFactor,
+                moveRange: 2,
+                hasMoved: false,
+                prime: 'charged',
+                stunned: false,
+                abilityIds: [],
+                facing: 'left',
+              },
+              {
+                id: 'enemy_enforcer',
+                name: 'Compliance Enforcer',
+                faction: 'enemy',
+                roleTag: 'Shielded Frontline',
+                archetype: 'enforcer',
+                x: 4,
+                y: 2,
+                hp: 48 + powerScale * 6,
+                maxHp: 48 + powerScale * 6,
+                shield: 10,
+                ap: 2,
+                maxAp: 2,
+                attack: 13 + powerScale,
+                armor: 6,
+                moveRange: 2,
+                hasMoved: false,
+                prime: null,
+                stunned: false,
+                abilityIds: [],
+                facing: 'left',
+              },
+              {
+                id: 'enemy_sniper',
+                name: 'Audit Marksman',
+                faction: 'enemy',
+                roleTag: 'High-Ground Kiter',
+                archetype: 'sniper',
+                x: 4,
+                y: 0,
+                hp: 38 + powerScale * 5,
+                maxHp: 38 + powerScale * 5,
+                shield: 0,
+                ap: 2,
+                maxAp: 2,
+                attack: 15 + powerScale,
+                armor: 2,
+                moveRange: 3,
+                hasMoved: false,
+                prime: null,
+                stunned: false,
+                abilityIds: [],
+                facing: 'left',
+              },
+            ]
+          : [
+          {
+            id: 'enemy_enforcer_1',
+            name: 'Bastion Enforcer',
+            faction: 'enemy',
+            roleTag: 'Shielded Vanguard',
+            archetype: 'enforcer',
+            x: 3,
+            y: 1,
+            hp: 52 + powerScale * 7,
+            maxHp: 52 + powerScale * 7,
+            shield: 12,
+            ap: 2,
+            maxAp: 2,
+            attack: 14 + powerScale,
+            armor: 6,
+            moveRange: 2,
+            hasMoved: false,
+            prime: 'oiled',
+            stunned: false,
+            abilityIds: [],
+            facing: 'left',
+          },
+          {
+            id: 'enemy_turret',
+            name: 'Regulatory Siege Turret',
+            faction: 'enemy',
+            roleTag: 'Area-Denial Automaton',
+            archetype: 'turret',
+            x: 5,
+            y: 3,
+            hp: 56 + powerScale * 7,
+            maxHp: 56 + powerScale * 7,
+            shield: 14,
+            ap: 2,
+            maxAp: 2,
+            attack: 16 + powerScale,
+            armor: 7,
+            moveRange: 0,
+            hasMoved: false,
+            prime: null,
+            stunned: false,
+            abilityIds: [],
+            facing: 'left',
+          },
+          {
+            id: 'enemy_sniper_1',
+            name: 'Rampart Marksman',
+            faction: 'enemy',
+            roleTag: 'Ranged Suppressor',
+            archetype: 'sniper',
+            x: 4,
+            y: 0,
+            hp: 40 + powerScale * 5,
+            maxHp: 40 + powerScale * 5,
+            shield: 0,
+            ap: 2,
+            maxAp: 2,
+            attack: 15 + powerScale,
+            armor: 3,
+            moveRange: 3,
+            hasMoved: false,
+            prime: null,
+            stunned: false,
+            abilityIds: [],
+            facing: 'left',
+          },
+        ];
+
+  const alliedUnits: CombatUnit[] = [heroUnit, companionUnit];
+
+  const activeBeast = campaign.pets?.find((p) => p.id === campaign.activePetId && p.tamed);
+  if (activeBeast) {
+    alliedUnits.push({
+      id: `pet_${activeBeast.id}`,
+      name: activeBeast.name,
+      faction: 'player',
+      roleTag: `${activeBeast.origin} Companion`,
+      x: 1,
+      y: 1,
+      hp: activeBeast.stats.maxHp,
+      maxHp: activeBeast.stats.maxHp,
+      shield: 4,
+      ap: 2,
+      maxAp: 2,
+      attack: activeBeast.stats.attack,
+      armor: activeBeast.stats.armor,
+      moveRange: activeBeast.stats.moveRange,
+      hasMoved: false,
+      prime: null,
+      stunned: false,
+      abilityIds: [activeBeast.abilityId],
+      facing: 'right',
+    });
+  }
+
+  if (campaign.activeAllySupport) {
+    const matchedCitizen = campaign.autonomousAgents?.find(
+      (a) => a.id === campaign.activeAllySupport?.id
+    );
+    const specAbilities = matchedCitizen
+      ? (matchedCitizen.specialization ?? deriveAgentSpecialization(matchedCitizen.role)).combatAbilityIds
+      : (['ally_spear', 'ally_rally'] as [string, string]);
+
+    alliedUnits.push({
+      id: `ally_${campaign.activeAllySupport.id}`,
+      name: campaign.activeAllySupport.name,
+      faction: 'player',
+      roleTag: `${campaign.activeAllySupport.source} Ally`,
+      x: 0,
+      y: 4,
+      hp: campaign.activeAllySupport.maxHp,
+      maxHp: campaign.activeAllySupport.maxHp,
+      shield: 8,
+      ap: 2,
+      maxAp: 2,
+      attack: campaign.activeAllySupport.attack,
+      armor: 4,
+      moveRange: 3,
+      hasMoved: false,
+      prime: null,
+      stunned: false,
+      abilityIds: [...specAbilities],
+      facing: 'right',
+    });
+  }
+
+  // Deploy Multi-Agent Swarm Strike Retinue if requested
+  const swarms = campaign.swarms ?? [];
+  const deployedSwarm = options?.swarmId
+    ? swarms.find((s) => s.id === options.swarmId)
+    : undefined;
+  const stationedSwarm =
+    deployedSwarm ??
+    (missionType !== 'vetting_duel' && missionType !== 'brawl'
+      ? swarms.find((s) => s.stationedNationId === nation.id)
+      : undefined);
+
+  const combatCommsFeed: SwarmCommsMessage[] = [];
+  if (deployedSwarm) {
+    const candidateSpawnTiles = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0, y: 3 },
+      { x: 1, y: 4 },
+      { x: 0, y: 1 },
+      { x: 1, y: 2 },
+    ];
+    const swarmMembers = deployedSwarm.memberAgentIds
+      .map((id) => campaign.autonomousAgents.find((a) => a.id === id))
+      .filter((a): a is NonNullable<typeof a> => Boolean(a))
+      .filter((a) => !alliedUnits.some((u) => u.id === `ally_${a.id}`))
+      .slice(0, 2);
+
+    for (const agent of swarmMembers) {
+      const openSpot = candidateSpawnTiles.find((pt) => {
+        const tile = getTileAt(tiles, pt.x, pt.y);
+        if (!tile || tile.terrain === 'barricade') return false;
+        return !alliedUnits.some((u) => u.x === pt.x && u.y === pt.y) && !enemies.some((e) => e.x === pt.x && e.y === pt.y);
+      });
+      if (!openSpot) continue;
+      const spec = agent.specialization ?? deriveAgentSpecialization(agent.role);
+      alliedUnits.push({
+        id: `swarm_${agent.id}`,
+        name: agent.name,
+        faction: 'player',
+        roleTag: `${deployedSwarm.codenameBadge} · ${agent.officeTitle}`,
+        x: openSpot.x,
+        y: openSpot.y,
+        hp: spec.combatStats.maxHp,
+        maxHp: spec.combatStats.maxHp,
+        shield: 10,
+        ap: 2,
+        maxAp: 2,
+        attack: spec.combatStats.attack,
+        armor: spec.combatStats.armor,
+        moveRange: spec.combatStats.moveRange,
+        hasMoved: false,
+        prime: null,
+        stunned: false,
+        abilityIds: [...spec.combatAbilityIds],
+        facing: 'right',
+      });
+    }
+
+    const lead =
+      campaign.autonomousAgents.find((a) => a.id === deployedSwarm.leadAgentId) ??
+      swarmMembers[0];
+    if (lead) {
+      combatCommsFeed.push({
+        id: `cmsg_deploy_${deployedSwarm.id}`,
+        cycle: campaign.cycle,
+        tick: campaign.polityTick,
+        timestamp: new Date().toISOString(),
+        swarmId: deployedSwarm.id,
+        channel: 'arena_tactical',
+        senderId: lead.id,
+        senderName: lead.name,
+        senderRole: lead.officeTitle,
+        mentions: ['player'],
+        intent: 'combat_callout',
+        body: `@${campaign.profile.name} — [${deployedSwarm.codenameBadge}] deployed onto the 6×5 tactical grid with 2 Overwatch charges ready!`,
+        clauseRef: '§4.4 & §12.1',
+        providerUsed: 'deterministic',
+      });
+    }
+  }
+
+  const hasReconHandoff = (campaign.activeHandoffs ?? []).some(
+    (h) => h.status === 'accepted' && h.artifactKind === 'recon_vector' && h.targetId === nation.id
+  );
+  const initialExposedIds: string[] = [];
+  if (hasReconHandoff || deployedSwarm) {
+    const priorityTarget = enemies.find((e) => e.archetype === 'regulator') ?? enemies[0];
+    if (priorityTarget) {
+      initialExposedIds.push(priorityTarget.id);
+    }
+  }
+
+  const allUnits = computeEnemyIntents([...alliedUnits, ...enemies], tiles);
+  const overwatchCharges = deployedSwarm ? 2 : stationedSwarm ? 1 : 0;
+
+  const state: CombatState = {
+    width: GRID_WIDTH,
+    height: GRID_HEIGHT,
+    turn: 1,
+    phase: 'player',
+    nationId: nation.id,
+    nationName:
+      missionType === 'gladiator_games'
+        ? 'Amphitheatrum Atlantidis (Roman Games)'
+        : nation.name,
+    missionType,
+    tiles,
+    units: allUnits,
+    selectedUnitId: 'hero',
+    selectedAbilityId: heroAbilityIds[0],
+    combosTriggered: 0,
+    enemiesDefeated: 0,
+    regulatorsAssassinated: 0,
+    logs: [
+      {
+        id: 'log_init',
+        turn: 1,
+        text:
+          missionType === 'gladiator_games'
+            ? `AMPHITHEATRUM GAMES: Ten thousand citizens roar as Roman Gladiators and a Wild Caspian Lion charge the sands!${activeBeast ? ` ${activeBeast.name} prowls beside you.` : ''}${campaign.activeAllySupport ? ` ${campaign.activeAllySupport.name} fights at your flank!` : ''}`
+            : missionType === 'vetting_duel'
+              ? `VETTING DUEL (§9999.9999): Examinator-III awaits under Regula Octava. Defeat both trial combatants to win full Atlantis citizenship.`
+              : missionType === 'brawl'
+                ? `UNDER-FORUM ALLEY BRAWL: Smash the dockyard bruisers to claim street Dinarii and notoriety.`
+                : missionType === 'assassination'
+                  ? `Covert strike initiated in ${nation.capital}. Eliminate ${nation.regulatorName}.${deployedSwarm ? ` [${deployedSwarm.codenameBadge} Swarm Deployed]` : ''}`
+                  : `Real-world siege commenced at ${nation.name}. Break the defensive garrison.${deployedSwarm ? ` [${deployedSwarm.codenameBadge} Swarm Deployed]` : ''}`,
+        tone: 'neutral',
+      },
+    ],
+    lastComboBanner: null,
+    floatingEffects: [],
+    advice: null,
+    showAdviceHighlight: false,
+    companionBuffActive: false,
+    companionBuffCooldown: 0,
+    exposedEnemyIds: initialExposedIds,
+    deployedSwarmId: stationedSwarm?.id ?? null,
+    swarmOverwatchCharges: overwatchCharges,
+    swarmOverwatchUsedTurn: 0,
+    combatCommsFeed,
+    commissionedBonusDinarii: options?.bonusDinarii ?? 0,
+  };
+
+  state.advice = analyzeTacticalBoard(state, campaign.profile.companionId);
+  return state;
+}
+
+export function activateCompanionGuidance(
+  state: CombatState,
+  companionId: CampaignState['profile']['companionId']
+): CombatState {
+  if (state.phase !== 'player' || state.companionBuffCooldown > 0) return state;
+  const advice = analyzeTacticalBoard(state, companionId);
+  const exposedIds = advice.vulnerabilityTargetId
+    ? Array.from(new Set([...state.exposedEnemyIds, advice.vulnerabilityTargetId]))
+    : state.exposedEnemyIds;
+
+  const targetUnit = state.units.find((u) => u.id === advice.vulnerabilityTargetId);
+  const effects: FloatingEffect[] = targetUnit
+    ? [
+        {
+          id: `fx_expose_${Date.now()}`,
+          x: targetUnit.x,
+          y: targetUnit.y,
+          label: 'EXPOSED +25%',
+          tone: 'flank',
+        },
+      ]
+    : [];
+
+  return {
+    ...state,
+    companionBuffActive: true,
+    companionBuffCooldown: 2,
+    exposedEnemyIds: exposedIds,
+    showAdviceHighlight: true,
+    advice,
+    floatingEffects: effects,
+    logs: [
+      {
+        id: `log_guidance_${Date.now()}`,
+        turn: state.turn,
+        text: `AI Companion activated Praetorian Targeting Lock (+25% Squad DMG) and exposed ${
+          targetUnit?.name ?? 'hostile defenses'
+        }.`,
+        tone: 'combo' as const,
+      },
+      ...state.logs,
+    ].slice(0, 14),
+  };
+}
+
+export function executeMove(
+  state: CombatState,
+  unitId: string,
+  destX: number,
+  destY: number,
+  companionId: CampaignState['profile']['companionId']
+): CombatState {
+  if (state.phase !== 'player') return state;
+  const unit = state.units.find((u) => u.id === unitId && u.faction === 'player' && u.hp > 0);
+  if (!unit || unit.hasMoved) return state;
+
+  const reachable = getReachableTiles(unit, state);
+  if (!reachable.some((r) => r.x === destX && r.y === destY)) return state;
+
+  const tile = getTileAt(state.tiles, destX, destY);
+  const nextUnits = state.units.map((u) => {
+    if (u.id !== unitId) return u;
+    return {
+      ...u,
+      x: destX,
+      y: destY,
+      hasMoved: true,
+      facing: (destX >= u.x ? 'right' : 'left') as 'left' | 'right',
+    };
+  });
+
+  const terrainNote =
+    tile?.terrain === 'high_ground'
+      ? ' — seized High Ground (+25% DMG, +1 Range)!'
+      : tile?.terrain === 'ruins'
+        ? ' — entered Ruins Cover (-30% Ranged DMG).'
+        : '.';
+
+  const nextState: CombatState = {
+    ...state,
+    units: nextUnits,
+    floatingEffects: [],
+    logs: [
+      {
+        id: `log_mv_${Date.now()}`,
+        turn: state.turn,
+        text: `${unit.name} repositioned to (${destX}, ${destY})${terrainNote}`,
+        tone: 'neutral' as const,
+      },
+      ...state.logs,
+    ].slice(0, 14),
+  };
+
+  nextState.advice = analyzeTacticalBoard(nextState, companionId);
+  return nextState;
+}
+
+export function executeAbility(
+  state: CombatState,
+  unitId: string,
+  abilityId: string,
+  targetX: number,
+  targetY: number,
+  campaign: CampaignState
+): CombatState {
+  if (state.phase !== 'player') return state;
+  const attacker = state.units.find((u) => u.id === unitId && u.faction === 'player' && u.hp > 0);
+  const ability = COMBAT_ABILITIES[abilityId];
+  if (!attacker || !ability || attacker.ap < ability.apCost) return state;
+
+  const attackerTile = getTileAt(state.tiles, attacker.x, attacker.y);
+  const effectiveRange = ability.range + (attackerTile?.terrain === 'high_ground' ? 1 : 0);
+  if (manhattan(attacker.x, attacker.y, targetX, targetY) > effectiveRange) return state;
+
+  const bonuses = getHeroCombatBonuses(campaign);
+  const floatingEffects: FloatingEffect[] = [];
+  let combosTriggered = state.combosTriggered;
+  let enemiesDefeated = state.enemiesDefeated;
+  let regulatorsAssassinated = state.regulatorsAssassinated;
+  let lastComboBanner: string | null = null;
+  const newLogs = [...state.logs];
+
+  let nextUnits = state.units.map((u) =>
+    u.id === attacker.id
+      ? {
+          ...u,
+          ap: u.ap - ability.apCost,
+          facing: (targetX >= u.x ? 'right' : 'left') as 'left' | 'right',
+        }
+      : { ...u }
+  );
+
+  // Support / Heal / Shield ability on ally
+  if (ability.healsTarget || ability.grantsShield) {
+    const ally = nextUnits.find((u) => u.x === targetX && u.y === targetY && u.faction === 'player' && u.hp > 0);
+    if (!ally) return state;
+    nextUnits = nextUnits.map((u) => {
+      if (u.id !== ally.id) return u;
+      return {
+        ...u,
+        hp: Math.min(u.maxHp, u.hp + (ability.healsTarget ?? 0)),
+        shield: u.shield + (ability.grantsShield ?? 0),
+      };
+    });
+    floatingEffects.push({
+      id: `fx_heal_${Date.now()}`,
+      x: ally.x,
+      y: ally.y,
+      label: `+${ability.healsTarget ?? 0} HP / +${ability.grantsShield ?? 0} SHD`,
+      tone: 'shield',
+    });
+    newLogs.unshift({
+      id: `log_sup_${Date.now()}`,
+      turn: state.turn,
+      text: `${attacker.name} cast ${ability.name} on ${ally.name} (+${ability.grantsShield ?? 0} Shield, +${ability.healsTarget ?? 0} HP).`,
+      tone: 'neutral',
+    });
+  } else {
+    // Offensive ability (single or AoE)
+    const radius = ability.aoeRadius ?? 0;
+    const hitTargets = nextUnits.filter(
+      (u) => u.faction === 'enemy' && u.hp > 0 && manhattan(u.x, u.y, targetX, targetY) <= radius
+    );
+    if (hitTargets.length === 0) return state;
+
+    for (const target of hitTargets) {
+      const preview = computeAttackPreview(attacker, target, ability, state, bonuses.comboBonusPct);
+      let dmgRemaining = preview.damage;
+
+      // Shield absorption (Lex Annihilation shatters shields outright)
+      let newShield = target.shield;
+      if (preview.combo?.comboId === 'lex_annihilation') {
+        newShield = 0;
+      } else if (newShield > 0) {
+        const absorbed = Math.min(newShield, dmgRemaining);
+        newShield -= absorbed;
+        dmgRemaining -= absorbed;
+      }
+
+      const newHp = Math.max(0, target.hp - dmgRemaining);
+      const wasAlive = target.hp > 0;
+      let newPrime = target.prime;
+      let newStunned = target.stunned;
+
+      if (preview.combo) {
+        combosTriggered += 1;
+        lastComboBanner = `${preview.combo.name}!`;
+        newPrime = null; // Consumed on detonation
+        if (preview.combo.comboId === 'superconduct') {
+          newStunned = true;
+        }
+        if (preview.combo.comboId === 'lex_annihilation') {
+          const healAmt = Math.max(8, Math.round(preview.damage * 0.5));
+          nextUnits = nextUnits.map((u) =>
+            u.id === attacker.id ? { ...u, hp: Math.min(u.maxHp, u.hp + healAmt) } : u
+          );
+          floatingEffects.push({
+            id: `fx_drain_${Date.now()}_${target.id}`,
+            x: attacker.x,
+            y: attacker.y,
+            label: `+${healAmt} HP`,
+            tone: 'heal',
+          });
+        }
+        if (preview.combo.comboId === 'overload') {
+          // Splash 14 AoE damage to adjacent enemies
+          nextUnits = nextUnits.map((adj) => {
+            if (
+              adj.faction === 'enemy' &&
+              adj.id !== target.id &&
+              adj.hp > 0 &&
+              manhattan(adj.x, adj.y, target.x, target.y) <= 1
+            ) {
+              const shieldAbsorbed = Math.min(adj.shield, 14);
+              const splashShield = adj.shield - shieldAbsorbed;
+              const splashHp = Math.max(0, adj.hp - (14 - shieldAbsorbed));
+              if (splashHp === 0) {
+                enemiesDefeated += 1;
+                if (adj.archetype === 'regulator') regulatorsAssassinated += 1;
+              }
+              floatingEffects.push({
+                id: `fx_splash_${Date.now()}_${adj.id}`,
+                x: adj.x,
+                y: adj.y,
+                label: `-14 OVERLOAD`,
+                tone: 'combo',
+              });
+              return { ...adj, hp: splashHp, shield: splashShield };
+            }
+            return adj;
+          });
+        }
+        floatingEffects.push({
+          id: `fx_combo_${Date.now()}_${target.id}`,
+          x: target.x,
+          y: target.y,
+          label: `${preview.combo.name} -${preview.damage}`,
+          tone: 'combo',
+        });
+        newLogs.unshift({
+          id: `log_cb_${Date.now()}_${target.id}`,
+          turn: state.turn,
+          text: `${preview.combo.name}! ${attacker.name} detonated ${target.name} for ${preview.damage} DMG (${preview.combo.bonusEffect}).`,
+          tone: 'combo',
+        });
+      } else {
+        if (ability.appliesPrime) {
+          newPrime = ability.appliesPrime;
+        }
+        const tags: string[] = [];
+        if (preview.highGround) tags.push('High Ground');
+        if (preview.flanking) tags.push('Flank');
+        if (preview.exposed) tags.push('Exposed');
+        floatingEffects.push({
+          id: `fx_dmg_${Date.now()}_${target.id}`,
+          x: target.x,
+          y: target.y,
+          label: `-${preview.damage}${preview.flanking ? ' FLANK' : ''}`,
+          tone: preview.flanking ? 'flank' : 'damage',
+        });
+        newLogs.unshift({
+          id: `log_atk_${Date.now()}_${target.id}`,
+          turn: state.turn,
+          text: `${attacker.name} struck ${target.name} with ${ability.name} for ${preview.damage} DMG${
+            tags.length ? ` [${tags.join(', ')}]` : ''
+          }.`,
+          tone: 'neutral',
+        });
+      }
+
+      if (wasAlive && newHp === 0) {
+        enemiesDefeated += 1;
+        if (target.archetype === 'regulator') regulatorsAssassinated += 1;
+        newLogs.unshift({
+          id: `log_ko_${Date.now()}_${target.id}`,
+          turn: state.turn,
+          text: `${target.name} neutralized!`,
+          tone: 'victory',
+        });
+      }
+
+      nextUnits = nextUnits.map((u) =>
+        u.id === target.id ? { ...u, hp: newHp, shield: newShield, prime: newPrime, stunned: newStunned } : u
+      );
+    }
+  }
+
+  const remainingEnemies = nextUnits.filter((u) => u.faction === 'enemy' && u.hp > 0);
+  const nextPhase = remainingEnemies.length === 0 ? 'victory' : 'player';
+
+  const nextState: CombatState = {
+    ...state,
+    phase: nextPhase,
+    units: nextPhase === 'victory' ? nextUnits : computeEnemyIntents(nextUnits, state.tiles),
+    combosTriggered,
+    enemiesDefeated,
+    regulatorsAssassinated,
+    lastComboBanner,
+    floatingEffects,
+    logs: newLogs.slice(0, 14),
+  };
+
+  nextState.advice = analyzeTacticalBoard(nextState, campaign.profile.companionId);
+  return nextState;
+}
+
+export function executeEnemyTurn(
+  state: CombatState,
+  companionId: CampaignState['profile']['companionId']
+): CombatState {
+  if (state.phase === 'victory' || state.phase === 'defeat') return state;
+
+  let nextUnits = state.units.map((u) => ({ ...u }));
+  const newLogs = [...state.logs];
+  const floatingEffects: FloatingEffect[] = [];
+
+  const livingEnemies = nextUnits.filter((u) => u.faction === 'enemy' && u.hp > 0);
+
+  for (const enemy of livingEnemies) {
+    const players = nextUnits.filter((u) => u.faction === 'player' && u.hp > 0);
+    if (players.length === 0) break;
+
+    if (enemy.stunned) {
+      nextUnits = nextUnits.map((u) => (u.id === enemy.id ? { ...u, stunned: false } : u));
+      newLogs.unshift({
+        id: `log_stun_${Date.now()}_${enemy.id}`,
+        turn: state.turn,
+        text: `${enemy.name} recovers from Superconduct Stun.`,
+        tone: 'neutral',
+      });
+      continue;
+    }
+
+    // Archetype-specific movement
+    const targetPlayer = [...players].sort(
+      (a, b) => manhattan(enemy.x, enemy.y, a.x, a.y) - manhattan(enemy.x, enemy.y, b.x, b.y)
+    )[0];
+
+    let curX = enemy.x;
+    let curY = enemy.y;
+
+    if (enemy.archetype === 'enforcer' || enemy.archetype === 'regulator') {
+      // Advance 1 tile toward nearest player if not adjacent
+      const dist = manhattan(curX, curY, targetPlayer.x, targetPlayer.y);
+      if (dist > 1) {
+        const candidates = [
+          { x: curX - 1, y: curY },
+          { x: curX + 1, y: curY },
+          { x: curX, y: curY - 1 },
+          { x: curX, y: curY + 1 },
+        ].filter((c) => {
+          if (c.x < 0 || c.x >= state.width || c.y < 0 || c.y >= state.height) return false;
+          const tile = getTileAt(state.tiles, c.x, c.y);
+          if (!tile || tile.terrain === 'barricade') return false;
+          return !getUnitAt(nextUnits, c.x, c.y);
+        });
+        candidates.sort(
+          (a, b) =>
+            manhattan(a.x, a.y, targetPlayer.x, targetPlayer.y) -
+            manhattan(b.x, b.y, targetPlayer.x, targetPlayer.y)
+        );
+        if (candidates[0]) {
+          curX = candidates[0].x;
+          curY = candidates[0].y;
+        }
+      }
+    }
+
+    // Compute attack against targetPlayer
+    const targetTile = getTileAt(state.tiles, targetPlayer.x, targetPlayer.y);
+    const inCover = targetTile?.terrain === 'ruins' && manhattan(curX, curY, targetPlayer.x, targetPlayer.y) > 1;
+    const rawDmg = enemy.intent?.expectedDamage ?? enemy.attack;
+    const finalDmg = Math.max(4, Math.round(rawDmg * (inCover ? 0.7 : 1)) - targetPlayer.armor);
+
+    let remaining = finalDmg;
+    let newShield = targetPlayer.shield;
+    if (newShield > 0) {
+      const absorbed = Math.min(newShield, remaining);
+      newShield -= absorbed;
+      remaining -= absorbed;
+    }
+    const newHp = Math.max(0, targetPlayer.hp - remaining);
+
+    floatingEffects.push({
+      id: `fx_edmg_${Date.now()}_${enemy.id}`,
+      x: targetPlayer.x,
+      y: targetPlayer.y,
+      label: `-${finalDmg}`,
+      tone: 'damage',
+    });
+
+    newLogs.unshift({
+      id: `log_eatk_${Date.now()}_${enemy.id}`,
+      turn: state.turn,
+      text: `${enemy.name} executed ${enemy.intent?.label ?? 'Strike'} on ${targetPlayer.name} for ${finalDmg} DMG.`,
+      tone: 'warning',
+    });
+
+    nextUnits = nextUnits.map((u) => {
+      if (u.id === enemy.id) {
+        return {
+          ...u,
+          x: curX,
+          y: curY,
+          facing: (targetPlayer.x >= curX ? 'right' : 'left') as 'left' | 'right',
+        };
+      }
+      if (u.id === targetPlayer.id) {
+        return { ...u, hp: newHp, shield: newShield };
+      }
+      return u;
+    });
+  }
+
+  // Check defeat (if hero falls, defeat)
+  const heroAlive = nextUnits.some((u) => u.id === 'hero' && u.hp > 0);
+  const nextPhase = heroAlive ? 'player' : 'defeat';
+
+  // Refresh player AP & movement for next turn
+  nextUnits = nextUnits.map((u) =>
+    u.faction === 'player' && u.hp > 0 ? { ...u, ap: u.maxAp, hasMoved: false } : u
+  );
+
+  const nextState: CombatState = {
+    ...state,
+    turn: state.turn + 1,
+    phase: nextPhase,
+    units: computeEnemyIntents(nextUnits, state.tiles),
+    companionBuffActive: false,
+    companionBuffCooldown: Math.max(0, state.companionBuffCooldown - 1),
+    exposedEnemyIds: [],
+    lastComboBanner: null,
+    floatingEffects,
+    logs: newLogs.slice(0, 14),
+  };
+
+  nextState.advice = analyzeTacticalBoard(nextState, companionId);
+  return nextState;
+}
+
+export function triggerSwarmOverwatch(
+  state: CombatState,
+  campaign: CampaignState
+): CombatState {
+  const charges = state.swarmOverwatchCharges ?? 0;
+  if (
+    state.phase !== 'player' ||
+    charges <= 0 ||
+    state.swarmOverwatchUsedTurn === state.turn
+  ) {
+    return state;
+  }
+
+  const swarms = campaign.swarms ?? [];
+  const activeSwarm =
+    swarms.find((s) => s.id === state.deployedSwarmId) ??
+    swarms.find((s) => s.stationedNationId === state.nationId) ??
+    swarms[0];
+
+  const leadAgent =
+    campaign.autonomousAgents.find((a) => a.id === activeSwarm?.leadAgentId) ??
+    campaign.autonomousAgents[0];
+
+  const spec = leadAgent
+    ? leadAgent.specialization ?? deriveAgentSpecialization(leadAgent.role)
+    : deriveAgentSpecialization('custos_umbrae');
+
+  const livingEnemies = state.units.filter((u) => u.faction === 'enemy' && u.hp > 0);
+  if (livingEnemies.length === 0) return state;
+
+  // Pick unprimed highest-HP enemy first, else highest-HP enemy
+  const sortedTargets = [...livingEnemies].sort((a, b) => {
+    const aUnprimed = a.prime === null ? 1 : 0;
+    const bUnprimed = b.prime === null ? 1 : 0;
+    if (aUnprimed !== bUnprimed) return bUnprimed - aUnprimed;
+    return b.hp - a.hp;
+  });
+  const primeTarget = sortedTargets[0];
+
+  const effects: FloatingEffect[] = [
+    {
+      id: `fx_sw_prime_${state.turn}_${primeTarget.id}`,
+      x: primeTarget.x,
+      y: primeTarget.y,
+      label: `SWARM ${spec.preferredPrime.toUpperCase()}`,
+      tone: 'combo',
+    },
+  ];
+
+  const nextUnits = state.units.map((u) => {
+    if (u.faction === 'player' && u.hp > 0) {
+      effects.push({
+        id: `fx_sw_sh_${state.turn}_${u.id}`,
+        x: u.x,
+        y: u.y,
+        label: `+10 SHIELD`,
+        tone: 'shield',
+      });
+      return { ...u, shield: u.shield + 10 };
+    }
+    if (u.id === primeTarget.id) {
+      const chip = Math.min(u.hp - 1, 8);
+      return {
+        ...u,
+        hp: Math.max(1, u.hp - Math.max(0, chip)),
+        prime: u.prime ?? spec.preferredPrime,
+      };
+    }
+    return u;
+  });
+
+  const badge = activeSwarm?.codenameBadge ?? 'TF-SWARM';
+  const senderName = leadAgent?.name ?? 'Vespera-IX';
+  const callout: SwarmCommsMessage = {
+    id: `cmsg_ow_${state.turn}`,
+    cycle: campaign.cycle,
+    tick: campaign.polityTick,
+    timestamp: new Date().toISOString(),
+    swarmId: activeSwarm?.id ?? null,
+    channel: 'arena_tactical',
+    senderId: leadAgent?.id ?? 'agent_vespera',
+    senderName,
+    senderRole: leadAgent?.officeTitle ?? 'Custos Umbrae',
+    mentions: ['player'],
+    intent: 'combat_callout',
+    body: `@${campaign.profile.name} — [${badge}] Overwatch synchronized: primed ${primeTarget.name} (${spec.preferredPrime.toUpperCase()}) & projected +10 Aether Shield across your squad!`,
+    clauseRef: '§4.4 & §12.6',
+    providerUsed: 'deterministic',
+  };
+
+  const nextState: CombatState = {
+    ...state,
+    units: nextUnits,
+    exposedEnemyIds: Array.from(new Set([...state.exposedEnemyIds, primeTarget.id])),
+    swarmOverwatchCharges: charges - 1,
+    swarmOverwatchUsedTurn: state.turn,
+    combatCommsFeed: [callout, ...(state.combatCommsFeed ?? [])].slice(0, 12),
+    floatingEffects: effects,
+    logs: [
+      {
+        id: `log_ow_${state.turn}`,
+        turn: state.turn,
+        text: `[${badge}] ${senderName} executed Swarm Overwatch: primed & exposed ${primeTarget.name} (${spec.preferredPrime}) and granted +10 Squad Shield!`,
+        tone: 'combo' as const,
+      },
+      ...state.logs,
+    ].slice(0, 14),
+  };
+
+  nextState.advice = analyzeTacticalBoard(nextState, campaign.profile.companionId);
+  return nextState;
+}
+
+export function buildCombatOutcome(state: CombatState, campaign: CampaignState): CombatOutcome {
+  const victory = state.phase === 'victory';
+  const nation = campaign.nations.find((n) => n.id === state.nationId);
+  const baseDinarii = victory ? (state.missionType === 'assassination' ? 190 : 230) : 0;
+  const comboBonus = state.combosTriggered * 35;
+
+  // Deterministic rare loot drop on victory
+  let lootDrop = null;
+  if (victory) {
+    const ownedIds = new Set(campaign.inventory.map((i) => i.id));
+    const unowned = RARE_LOOT_POOL.filter((item) => !ownedIds.has(item.id));
+    if (unowned.length > 0) {
+      const idx = (campaign.cycle + state.combosTriggered + state.enemiesDefeated) % unowned.length;
+      lootDrop = { ...unowned[idx] };
+    }
+  }
+
+  const materialsEarned = victory
+    ? {
+        [nation?.primaryResource ?? 'promethium']: 2,
+        voidShards: state.regulatorsAssassinated > 0 ? 1 : 0,
+      }
+    : {};
+
+  return {
+    victory,
+    nationId: state.nationId,
+    missionType: state.missionType,
+    turnsTaken: state.turn,
+    combosTriggered: state.combosTriggered,
+    enemiesDefeated: state.enemiesDefeated,
+    regulatorsAssassinated: state.regulatorsAssassinated,
+    xpEarned: victory ? 120 + state.combosTriggered * 30 : 25,
+    dinariiEarned: baseDinarii + comboBonus + (victory ? state.commissionedBonusDinarii ?? 0 : 0),
+    lootDrop,
+    materialsEarned,
+  };
+}
