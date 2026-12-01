@@ -158,6 +158,16 @@ export interface Accusation {
   falseAccusation: boolean;
 }
 
+/** A captured slave, raided from an enemy nation, awaiting citizenship or marriage. */
+export interface Slave {
+  id: string;
+  name: string;
+  gender: 'male' | 'female';
+  origin: string;
+  capturedCycle: number;
+  stats: CharacterStats;
+}
+
 export interface DynastyHeir {
   id: string;
   name: string;
@@ -274,7 +284,8 @@ export type AutonomousAgentRole =
   | 'vetting_agent'
   | 'legifer'
   | 'civis_merchant'
-  | 'civis_gladiator';
+  | 'civis_gladiator'
+  | 'manciparius';
 
 export type AutonomousMissionKind =
   | 'destabilize'
@@ -354,7 +365,8 @@ export type SwarmSpecialtyId =
   | 'ams_logistician'
   | 'morum_mediator'
   | 'praetorian_blade'
-  | 'vetting_arbiter';
+  | 'vetting_arbiter'
+  | 'slave_harvester';
 
 export type SwarmLlmProviderId = 'gemini' | 'openai' | 'openrouter' | 'custom_openai' | 'deterministic';
 
@@ -1019,6 +1031,8 @@ export interface CampaignState {
   imperialSuspicion: number;
   interrogation: InterrogationState | null;
   accusations: Accusation[];
+  slaves: Slave[];
+  barbarianConventionsProgress: number;
   courtship?: CourtshipState;
   dynasty: DynastyState;
   pets: BeastCompanion[];

@@ -104,6 +104,8 @@ export function normalizeCampaignState(
     imperialSuspicion: typeof cloned.imperialSuspicion === 'number' ? cloned.imperialSuspicion : 0,
     interrogation: cloned.interrogation ?? null,
     accusations: Array.isArray(cloned.accusations) ? cloned.accusations : [],
+    slaves: Array.isArray(cloned.slaves) ? cloned.slaves : [],
+    barbarianConventionsProgress: typeof cloned.barbarianConventionsProgress === 'number' ? cloned.barbarianConventionsProgress : 0,
     polityChronicle: Array.isArray(cloned.polityChronicle) ? cloned.polityChronicle : [],
     installedFeatures: Array.isArray(cloned.installedFeatures) ? cloned.installedFeatures : [],
     architectHistory: Array.isArray(cloned.architectHistory) ? cloned.architectHistory : [],

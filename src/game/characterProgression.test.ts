@@ -8,7 +8,7 @@ import {
   rollCharacterStats,
   welcomeHeir,
 } from './lifeSimEngine';
-import { accrueImperialSuspicion, accuseOfCrime, activateSleeperCell, applyCombatOutcome, applyGeopoliticalNewsEvents, applyImperialDictate, autoProgressFiveYearPlans, createInitialCampaign, dictateLineageLaw, enactPunishment, executeSpyMission, instructSleeperCell, investInFiveYearPlan, plantSleeperCell, repealImperialDictate, repealLineageLaw, resolveInterrogation, triggerInterrogation } from './strategyEngine';
+import { accrueImperialSuspicion, accuseOfCrime, activateSleeperCell, advanceWarAgainstConventions, applyCombatOutcome, applyGeopoliticalNewsEvents, applyImperialDictate, autoProgressFiveYearPlans, conductSlaveRaid, createInitialCampaign, dictateLineageLaw, enactPunishment, executeSpyMission, grantCitizenship, instructSleeperCell, investInFiveYearPlan, marrySlave, plantSleeperCell, repealImperialDictate, repealLineageLaw, resolveInterrogation, triggerInterrogation } from './strategyEngine';
 import { CampaignState, CombatOutcome, MissionType } from './types';
 
 const PROFILE = {
@@ -423,4 +423,66 @@ test('player can falsely accuse citizens and family, punishing them by exile or 
   assert.equal(state.dynasty.heirs.length, heirCountBefore - 1, 'beast punishment removes the heir');
   assert.ok(state.culturaeEntries.some((c) => c.title.includes('Damnatio ad Bestias')), 'beast punishment is recorded in Culturae');
   assert.ok(state.accusations.every((a) => a.status !== 'pending'), 'all accusations resolved');
+});
+
+test('slaver character raids for captives; slaves are freed by the Imperator or marriage', () => {
+  let state = createInitialCampaign(PROFILE);
+  const slaver = state.autonomousAgents.find((a) => a.role === 'manciparius');
+  assert.ok(slaver, 'Manciparius (slave-master) exists in the Polity');
+
+  const target = state.nations.find((n) => n.stance === 'hostile')!;
+  const slaverAffinityBefore = slaver!.relationship.affinity;
+
+  // Order a slave raid.
+  state = conductSlaveRaid(state, target.id, false);
+  assert.equal(state.slaves.length, 1, 'ordering a raid captures a slave');
+  assert.ok(state.autonomousAgents.find((a) => a.id === 'agent_manciparius')!.relationship.affinity > slaverAffinityBefore, 'the slaver grows closer');
+  assert.ok(state.alignment.ethicalDebt >= 1, 'slavery accrues ethical debt');
+
+  const slave = state.slaves[0];
+  const citizenCountBefore = state.autonomousAgents.length;
+
+  // Non-Imperator cannot grant citizenship.
+  const denied = grantCitizenship(state, slave.id);
+  assert.equal(denied.slaves.length, 1, 'non-Imperator cannot free a slave');
+
+  // Imperator grants citizenship.
+  state = { ...state, currentOfficeId: 'imperator' as never };
+  state = grantCitizenship(state, slave.id);
+  assert.equal(state.slaves.length, 0);
+  assert.equal(state.autonomousAgents.length, citizenCountBefore + 1, 'a freed slave becomes a citizen');
+  assert.ok(state.autonomousAgents.some((a) => a.id === `citizen_${slave.id}`));
+
+  // Marry a second slave (freed through Matrimonium).
+  state = { ...state, characterStats: { ...state.characterStats, might: 12 }, civicSkills: { ...state.civicSkills, brawling: 10 } };
+  state = conductSlaveRaid(state, target.id, true);
+  assert.ok(state.slaves.length >= 1, 'joining the raid captures slaves');
+  const bride = state.slaves[0];
+  state = marrySlave(state, bride.id);
+  assert.equal(state.slaves.some((s) => s.id === bride.id), false);
+  assert.equal(state.dynasty.spouseName, bride.name, 'the slave becomes the spouse');
+});
+
+test('destroying the Barbarian Conventions is a total-war goal advanced by conquest', () => {
+  let state = createInitialCampaign(PROFILE);
+  assert.equal(state.barbarianConventionsProgress, 0);
+
+  // Total-war acts advance the cause.
+  state = advanceWarAgainstConventions(state, 30);
+  assert.equal(state.barbarianConventionsProgress, 30);
+
+  const target = state.nations.find((n) => n.stance === 'hostile')!;
+  state = conductSlaveRaid(state, target.id, false);
+  assert.ok(state.barbarianConventionsProgress >= 34, 'slave raids advance total war');
+
+  state = { ...state, currentOfficeId: 'imperator' as never };
+  state = applyImperialDictate(state, 'lex_ultima');
+  assert.ok(state.barbarianConventionsProgress >= 49, 'Lex Ultima advances total war');
+
+  // Completing destroys the conventions.
+  state = advanceWarAgainstConventions(state, 100);
+  assert.equal(state.barbarianConventionsProgress, 100);
+  assert.ok(state.dominance >= 12, 'destroying the conventions grants dominance');
+  assert.ok(state.culturaeEntries.some((c) => c.title.includes('Fall of the Barbarian Conventions')), 'the fall is recorded');
+  assert.match(state.markusBriefing, /no war crimes/i);
 });

@@ -85,6 +85,9 @@ import {
   resolveInterrogation,
   accuseOfCrime,
   enactPunishment,
+  conductSlaveRaid,
+  grantCitizenship,
+  marrySlave,
   draftImperialLaw,
   draftTargetedCustomLaw,
   equipItem,
@@ -870,6 +873,14 @@ export default function App() {
                 audioEngine.playClick();
               }
             }}
+            onGrantCitizenship={(slaveId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => grantCitizenship(prev, slaveId));
+            }}
+            onMarrySlave={(slaveId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => marrySlave(prev, slaveId));
+            }}
             onAscendAsHeir={(heirId: string) => {
               audioEngine.playVictory();
               const res = ascendAsHeir(campaign, heirId);
@@ -991,6 +1002,11 @@ export default function App() {
             onInstructSleeperCell={(cellId, order) => {
               audioEngine.playAttack(true);
               setCampaign((prev) => instructSleeperCell(prev, cellId, order));
+            }}
+            onConductSlaveRaid={(nationId, join) => {
+              if (join) audioEngine.playAttack(true);
+              else audioEngine.playClick();
+              setCampaign((prev) => conductSlaveRaid(prev, nationId, join));
             }}
             onExecuteSpyMission={(id, objective) => {
               audioEngine.playClick();

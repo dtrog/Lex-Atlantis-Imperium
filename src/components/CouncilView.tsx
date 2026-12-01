@@ -21,6 +21,7 @@ import { ALL_CUSTOM_CLAUSES, ALL_IMPERIAL_LAWS } from '../game/strategyEngine';
 import { COUNCIL_CHARACTERS, IMPERIAL_DEPARTMENTS } from '../game/departments';
 import { IMPERIAL_DICTATES } from '../game/imperialDictates';
 import { CampaignState, ImperialLaw, MissionType } from '../game/types';
+import { CouncilEmblem, DictateEmblem } from './FeatureEmblems';
 
 export interface GeneratedMission {
   id: string;
@@ -1245,7 +1246,7 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
           {/* Councils & Departments of the Imperium */}
           <section className="gothic-panel rounded-md p-5 space-y-3">
             <div className="border-b border-[#3B322B] pb-2.5">
-              <h2 className="font-display text-base text-[#F5DBA0]">Councils & Departments of the Imperium</h2>
+              <h2 className="font-display text-base text-[#F5DBA0] flex items-center gap-2"><CouncilEmblem className="w-5 h-5" /> Councils & Departments of the Imperium</h2>
               <p className="text-xs text-[#A39887] mt-0.5">
                 The governing machine of Lex Atlantis — from the Shadow Chancery to the sealed Council of Time.
               </p>
@@ -1283,7 +1284,7 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
           <section className="gothic-panel rounded-md p-5 space-y-3">
             <div className="border-b border-[#3B322B] pb-2.5 flex items-center justify-between gap-2">
               <div>
-                <h2 className="font-display text-base text-[#F5DBA0]">Imperial Dictates</h2>
+                <h2 className="font-display text-base text-[#F5DBA0] flex items-center gap-2"><DictateEmblem className="w-5 h-5" /> Imperial Dictates</h2>
                 <p className="text-xs text-[#A39887] mt-0.5">
                   {campaign.currentOfficeId === 'imperator'
                     ? 'Dictate the Laws of every Volumen — the empire reconfigures the moment each is sealed.'

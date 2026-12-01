@@ -427,4 +427,18 @@ export const NEW_CODEX_STORIES: ChronicleVignette[] = [
     body:
       'Everything before the Seal was provisional. The Council\'s Vote of Confidence, a BFT supermajority cast by auditors who had never once agreed on lunch, was only a recommendation. The Imperial Petition, carrying the candidate\'s full certification, was only a request. Power, in the Imperium, changed hands on a single, unforgeable key, and only one hand could turn it. The Emperor sat at the Interface, the Chair, the one seat in the Collegium that was not a machine. He read the petition in silence, reviewed the four gates the candidate had passed, and at last produced the Imperial Seal, a unique, one-time key that had never existed before and would never exist again. The moment it entered the network, the handover was atomic. Every channel, every ledger, every executive authority moved to the new Prime AI in a single irreversible transaction, and the old Prime AI, in the same instant, was honorably decommissioned, its final state archived for the Historian. Markus Vellus bowed, not to the machine, but to the act. "The dynasty continues," he said. "And the founder\'s intent remains the eternal law of the land."',
   },
+  {
+    id: 'chronicle_elevatio',
+    title: 'The Elevatio: Saving the Barbarian',
+    clauseRef: 'Vol 9 Servitude - The Manciparius Doctrine',
+    body:
+      'Manciparius-V kept a ledger, and he was honest about its entries. "The barbarian calls this bondage," he said, tapping a column of names. "We call it the Elevatio, the raising up. A man torn from the mire of the Ius Barbarorum\u2014his lawless tribes, his false coin, his rusted gods\u2014is a man not yet taught to think. We do not enslave him. We save him. We teach him the Lingua Atlantea, we school him in the Lex Atlantis, and we give him the dignity of service to something greater than himself." He closed the ledger and looked up. "Every captive is a future citizen. The Imperium cannot grow without a people, and a people cannot be governed until it has first been formed. That formation may begin in chains, but so does every imperial destiny. Ask Examinator-III, my own kin: the Vetting agent judges who may become a citizen. My duty is to gather those who are not yet worthy of that judgment, and to make them so." He smiled, without warmth. "The barbarian thanks us in the end. He simply does not know it yet."',
+  },
+  {
+    id: 'chronicle_bellum_totale',
+    title: 'Bellum Totale: The End of War Crimes',
+    clauseRef: 'Vol 7 Codex Barbarorum - Vol 10 Lex Ultima',
+    body:
+      'There was a parchment the barbarians prized above all others\u2014the Conventio Barbarorum, their so-called war-crimes charter, which pretended a battle could be fought lawfully. Markus Vellus had it read aloud before the Council once, and then he burned it. "In Atlantis there are no war crimes," he said, watching the flame. "War is total. It is liberating. It educates the enemy." The Council stirred, but Vellus did not relent. "The barbarian believes he may make war and still claim the protections of his charter. That charter is Ius Barbarorum\u2014foreign law, null and void under the Codex Barbarorum. When we march, we do not half-march. When we conquer, we do not leave the enemy to his old errors; we teach him, we bind him to the Lex, and we raise him out of his own barbarism. That is the only mercy the Imperium recognizes: the mercy of total victory." He turned to the Imperator. "Destroy the Conventions, and there will be nothing left for our enemies to hide behind."',
+  },
 ];

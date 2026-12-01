@@ -108,6 +108,15 @@ export function deriveAgentSpecialization(role: AutonomousAgentRole): AgentSpeci
         theaterBonuses: { geopoliticsPotency: 14, councilWeight: 6, polityYield: 8, arenaSynergyPct: 24 },
         llmBinding: { preferredProvider: 'gemini', doctrinalTemperament: 'militans_hawk' },
       };
+    case 'manciparius':
+      return {
+        specialtyId: 'slave_harvester',
+        combatAbilityIds: ['promethium_salvo', 'umbra_breach'],
+        combatStats: { maxHp: 92, attack: 20, armor: 6, moveRange: 3 },
+        preferredPrime: 'corrupted',
+        theaterBonuses: { geopoliticsPotency: 16, councilWeight: 8, polityYield: 16, arenaSynergyPct: 18 },
+        llmBinding: { preferredProvider: 'custom_openai', doctrinalTemperament: 'militans_hawk' },
+      };
   }
 }
 

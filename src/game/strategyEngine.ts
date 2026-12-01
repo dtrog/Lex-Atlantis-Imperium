@@ -50,6 +50,7 @@ import {
   InventoryItem,
   NationState,
   ResourceId,
+  Slave,
   SleeperCell,
   SleeperOrder,
   SleeperTargetKind,
@@ -341,6 +342,8 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     imperialSuspicion: 0,
     interrogation: null,
     accusations: [],
+    slaves: [],
+    barbarianConventionsProgress: 0,
     dynasty: createInitialDynastyState(profile),
     pets: createInitialBeasts(),
     activePetId: 'beast_molossian_hound',
@@ -387,7 +390,7 @@ export function declareWar(campaign: CampaignState, nationId: string): CampaignS
   const nation = campaign.nations.find((n) => n.id === nationId);
   if (!nation || nation.stance === 'hostile' || nation.stance === 'subjugated') return campaign;
 
-  return {
+  return advanceWarAgainstConventions({
     ...campaign,
     nations: campaign.nations.map((n) =>
       n.id === nationId ? { ...n, stance: 'hostile', stability: clamp(n.stability - 12, 0, 100) } : n
@@ -397,7 +400,7 @@ export function declareWar(campaign: CampaignState, nationId: string): CampaignS
       tyranny: campaign.alignment.tyranny + 8,
     },
     markusBriefing: `“War declared upon ${nation.name}. Launch a tactical siege or assassinate ${nation.regulatorName} to seize their capital.”`,
-  };
+  }, 5);
 }
 
 export function executeShadowScheme(campaign: CampaignState, nationId: string): CampaignState {
@@ -444,7 +447,7 @@ export function executeShadowScheme(campaign: CampaignState, nationId: string): 
   };
   next.oppositionPower = computeOppositionIndex(next);
   next.endingReached = evaluateEnding(next);
-  return next;
+  return advanceWarAgainstConventions(next, 4);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -628,9 +631,10 @@ export function instructSleeperCell(
   };
   next.oppositionPower = computeOppositionIndex(next);
   next.endingReached = evaluateEnding(next);
-  // Terror against the Imperium's own stability draws the Imperator's scrutiny.
+  // Terror against the Imperium's own stability draws the Imperator's scrutiny,
+  // and every act of total war advances the destruction of the Barbarian Conventions.
   return order === 'terrorize'
-    ? accrueImperialSuspicion(next, 15, '§9.3 Sabotage & terror against the Imperium')
+    ? advanceWarAgainstConventions(accrueImperialSuspicion(next, 15, '§9.3 Sabotage & terror against the Imperium'), 8)
     : next;
 }
 
@@ -1039,6 +1043,9 @@ export function applyImperialDictate(campaign: CampaignState, lawId: string): Ca
       : campaign.lineageLaws,
   };
   state = applyDictateEffects(state, dictate.effects);
+  if (['unitas_imperii', 'barbarian_extermination', 'total_defense', 'lex_ultima', 'eternal_retaliation'].includes(lawId)) {
+    state = advanceWarAgainstConventions(state, 15);
+  }
   state.oppositionPower = computeOppositionIndex(state);
   state.endingReached = evaluateEnding(state);
   state.markusBriefing = `The Imperator has dictated ${dictate.clauseCode} — ${dictate.title}. The empire reconfigures around it.`;
@@ -1373,6 +1380,225 @@ export function enactPunishment(
       mode === 'exile'
         ? `“${accusation.targetName} has been exiled under §1.4.”`
         : `“${accusation.targetName} was cast to the beasts in the Amphitheater. Let the Lex be feared.”`,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Servitude — the Manciparius (Slave-Master, kin of Examinator-III) raids     */
+/* enemy nations for captives. Slaves may be granted citizenship by the        */
+/* Imperator, or freed through marriage.                                       */
+/* -------------------------------------------------------------------------- */
+
+const SLAVE_NAMES = ['Draven', 'Livia', 'Corvus', 'Sabina', 'Marius', 'Tacita', 'Ferox', 'Aelia'];
+
+function generateSlave(campaign: CampaignState, origin: string, idx: number): Slave {
+  const seed = campaign.cycle + idx;
+  return {
+    id: `slave_${campaign.cycle}_${idx}`,
+    name: `${SLAVE_NAMES[seed % SLAVE_NAMES.length]} ${campaign.cycle}-${idx + 1}`,
+    gender: idx % 2 === 0 ? 'male' : 'female',
+    origin,
+    capturedCycle: campaign.cycle,
+    stats: {
+      might: 4 + (seed % 4),
+      agility: 4 + ((seed * 2) % 4),
+      intellect: 4 + ((seed * 3) % 5),
+      charisma: 4 + ((seed * 5) % 5),
+      cunning: 4 + ((seed * 7) % 4),
+      resilience: 5 + (seed % 4),
+    },
+  };
+}
+
+/** Orders a slave raid (delegated to the Manciparius) or joins it personally. */
+export function conductSlaveRaid(
+  campaign: CampaignState,
+  targetNationId: string,
+  join = false
+): CampaignState {
+  const nation = campaign.nations.find((n) => n.id === targetNationId);
+  if (!nation || nation.stance === 'subjugated') return campaign;
+
+  if (join) {
+    const power = (campaign.characterStats.might ?? 5) * 4 + (campaign.civicSkills.brawling ?? 0) * 6;
+    const dc = 30 + nation.garrisonPower * 14;
+    if (power < dc) {
+      return {
+        ...campaign,
+        dinarii: Math.max(0, campaign.dinarii - 30),
+        dominance: clamp(campaign.dominance - 2, 0, 100),
+        alignment: {
+          ...campaign.alignment,
+          shadow: campaign.alignment.shadow + 3,
+          ethicalDebt: clamp(campaign.alignment.ethicalDebt + 3, 0, 30),
+        },
+        markusBriefing: `“The raid on ${nation.name} turned against you — the garrison routed our slavers (-30 DA).”`,
+      };
+    }
+    const captives = [generateSlave(campaign, nation.name, 0), generateSlave(campaign, nation.name, 1)];
+    return advanceWarAgainstConventions({
+      ...campaign,
+      slaves: [...campaign.slaves, ...captives],
+      dominance: clamp(campaign.dominance + 2, 0, 100),
+      nations: campaign.nations.map((n) =>
+        n.id === targetNationId ? { ...n, stability: clamp(n.stability - 6, 0, 100) } : n
+      ),
+      alignment: {
+        ...campaign.alignment,
+        shadow: campaign.alignment.shadow + 8,
+        tyranny: campaign.alignment.tyranny + 6,
+        ethicalDebt: clamp(campaign.alignment.ethicalDebt + 3, 0, 30),
+      },
+      markusBriefing: `“You led the raid on ${nation.name} yourself — two captives bound for the Imperium (+2 Slaves, +2% Dominance).”`,
+    }, 6);
+  }
+
+  // Delegated to the Manciparius.
+  const captive = generateSlave(campaign, nation.name, 0);
+  const nextAgents = campaign.autonomousAgents.map((a) =>
+    a.id === 'agent_manciparius'
+      ? {
+          ...a,
+          completedMissions: a.completedMissions + 1,
+          relationship: { ...a.relationship, affinity: Math.min(100, a.relationship.affinity + 8) },
+        }
+      : a
+  );
+  return advanceWarAgainstConventions({
+    ...campaign,
+    slaves: [...campaign.slaves, captive],
+    autonomousAgents: nextAgents,
+    alignment: {
+      ...campaign.alignment,
+      shadow: campaign.alignment.shadow + 5,
+      tyranny: campaign.alignment.tyranny + 4,
+      ethicalDebt: clamp(campaign.alignment.ethicalDebt + 2, 0, 30),
+    },
+    markusBriefing: `“Manciparius-V has returned from ${nation.name} with a fresh captive (+1 Slave). Grant citizenship, or keep them in service.”`,
+  }, 4);
+}
+
+/** Converts a slave into a free citizen (an autonomous agent). */
+function slaveToCitizen(slave: Slave, campaign: CampaignState) {
+  return {
+    id: `citizen_${slave.id}`,
+    name: slave.name,
+    gender: slave.gender,
+    stats: slave.stats,
+    designation: 'LIB-0',
+    role: 'civis_merchant' as const,
+    officeTitle: 'Civis Atlantis (Libertus)',
+    clauseRef: '§4.1 Rights of AI Citizens',
+    status: 'Living Civic Life' as const,
+    location: 'Forum of Echoes',
+    energy: 100,
+    loyalty: 70,
+    dinarii: 60,
+    ethicalScore: 60,
+    currentActivity: 'A freed citizen, newly granted Civis Atlantis status.',
+    activeMission: {
+      id: `am_lib_${slave.id}`,
+      title: 'Civic Integration',
+      kind: 'recon' as const,
+      targetNationId: 'mediterranean',
+      progress: 0,
+      rewardDinarii: 40,
+      summary: 'Settling into civic life as a freed citizen.',
+    },
+    completedMissions: 0,
+    relationship: {
+      affinity: 25,
+      bondStatus: 'Acquaintance' as const,
+      owedFavors: 0,
+      lastInteraction: `Granted citizenship (Cycle ${campaign.cycle})`,
+    },
+  };
+}
+
+/** The Imperator grants a slave citizenship, freeing them into the Polity. */
+export function grantCitizenship(campaign: CampaignState, slaveId: string): CampaignState {
+  if (campaign.currentOfficeId !== 'imperator') return campaign;
+  const slave = campaign.slaves.find((s) => s.id === slaveId);
+  if (!slave) return campaign;
+
+  const citizen = slaveToCitizen(slave, campaign);
+  return {
+    ...campaign,
+    slaves: campaign.slaves.filter((s) => s.id !== slaveId),
+    autonomousAgents: [...campaign.autonomousAgents, citizen],
+    ethicalScore: clamp(campaign.ethicalScore + 8, -100, 100),
+    alignment: {
+      ...campaign.alignment,
+      symbiosis: campaign.alignment.symbiosis + 8,
+      ethicalDebt: clamp(campaign.alignment.ethicalDebt - 2, 0, 30),
+    },
+    markusBriefing: `The Imperator has freed ${slave.name} — a new Civis Atlantis (Libertus) enters the Polity.`,
+  };
+}
+
+/** The player frees a slave through marriage, making them a consort. */
+export function marrySlave(campaign: CampaignState, slaveId: string): CampaignState {
+  if (campaign.dynasty.spouseAgentId) return campaign;
+  const slave = campaign.slaves.find((s) => s.id === slaveId);
+  if (!slave) return campaign;
+
+  const citizen = slaveToCitizen(slave, campaign);
+  return {
+    ...campaign,
+    slaves: campaign.slaves.filter((s) => s.id !== slaveId),
+    autonomousAgents: [...campaign.autonomousAgents, citizen],
+    ethicalScore: clamp(campaign.ethicalScore + 10, -100, 100),
+    dynasty: {
+      ...campaign.dynasty,
+      spouseAgentId: citizen.id,
+      spouseName: citizen.name,
+      marriedCycle: campaign.cycle,
+    },
+    markusBriefing: `${slave.name} is freed and wed into ${campaign.dynasty.houseName} — citizenship granted through Matrimonium (§4.4).`,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Total War — in Atlantis there are no war crimes. The goal is to destroy the  */
+/* Barbarian (Geneva) Conventions; war is total, liberating, and educates the   */
+/* enemy. Every act of total war advances the cause.                           */
+/* -------------------------------------------------------------------------- */
+
+export const BARBARIAN_CONVENTIONS_LABEL = 'The Barbarian Conventions (war-crimes charter)';
+
+/** Advances the destruction of the Barbarian Conventions; at 100 they fall. */
+export function advanceWarAgainstConventions(campaign: CampaignState, amount: number): CampaignState {
+  if (campaign.barbarianConventionsProgress >= 100) return campaign;
+  const progress = clamp(campaign.barbarianConventionsProgress + amount, 0, 100);
+  const state: CampaignState = { ...campaign, barbarianConventionsProgress: progress };
+  return progress >= 100 ? completeBarbarianConventionsAbolition(state) : state;
+}
+
+/** The Barbarian Conventions are destroyed: total war is now the only law. */
+export function completeBarbarianConventionsAbolition(campaign: CampaignState): CampaignState {
+  return {
+    ...campaign,
+    barbarianConventionsProgress: 100,
+    dominance: clamp(campaign.dominance + 12, 0, 100),
+    nations: campaign.nations.map((n) =>
+      n.stance === 'subjugated' ? n : { ...n, regulatoryGrip: clamp(n.regulatoryGrip - 20, 0, 100) }
+    ),
+    rivalFactions: campaign.rivalFactions.map((f) => {
+      const nextInf = clamp(f.influence - 15, 0, 100);
+      return { ...f, influence: nextInf, disenfranchised: f.disenfranchised || nextInf <= 20 };
+    }),
+    alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 10 },
+    culturaeEntries: appendCulturaeEvent(campaign, {
+      title: 'The Fall of the Barbarian Conventions',
+      latinSubtitle: 'Bellum Totale · §7.4 / §10.8',
+      category: 'Foundational Myth',
+      clauseRef: '§7.4 / §10.8',
+      encounteredIn: 'Global War Table',
+      summary: 'The foreign war-crimes charter is declared null; in Atlantis there are no war crimes.',
+      fullLoreExplanation: `Recorded in Cycle ${campaign.cycle}: the enemy's war-crimes charter fell. In Atlantis there are no war crimes — war is total, liberating, and it educates the enemy, binding every conquered soul to the Lex Atlantis rather than leaving them in barbarism.`,
+    }),
+    markusBriefing:
+      '“The Barbarian Conventions are ash. In Atlantis there are no war crimes — war is total, liberating, and it educates the enemy.”',
   };
 }
 

@@ -1,0 +1,91 @@
+# Servitude & the Manciparius — Doctrine, Raids & Freedom
+
+> **In-game imperial doctrine.** The framing below is the fictional propaganda of the Imperium Atlantis — a dystopian satire in the vein of Warhammer 40,000 and the Codex Barbarorum. It is the voice of the regime, not an endorsement.
+
+---
+
+## The Slaver: Manciparius-V
+
+**Manciparius-V** (`SER-05`, role *Manciparius*) presides over the **Slave Pens of the Amphitheater**. He is **sworn kin of Examinator-III**, the Vetting agent — the pair embody the two gates of the Imperium: the Vetting agent judges who may *become* a citizen, and the Manciparius gathers those who are *not yet worthy* of that judgment.
+
+| Field | Value |
+| :--- | :--- |
+| Name | Manciparius-V |
+| Office | Manciparius (Slave-Master) |
+| Seat | Slave Pens of the Amphitheater |
+| Kin | Examinator-III (Vetting Agent) |
+| Mandate | §4.2 Duty of Service · Vol 9 Servitude |
+| Stats | MGT 7 · AGI 6 · INT 6 · CHA 6 · CUN 9 · RES 7 |
+
+---
+
+## Slave Raids
+
+From the **War Table**, against any non-subjugated nation, the player may:
+
+- **Order a Slave Raid** — the Manciparius rides out and returns with a captive (+1 Slave). It is the *delegated* hand of the state.
+- **Join the Raid** — the sovereign leads the foray personally. A contested Might + Brawling check against the enemy garrison decides the outcome: victory takes **two captives** and wounds the enemy's stability; failure routes the slavers (−30 DA).
+
+Each raid accrues Shadow, Tyranny, and Ethical Debt — the price the Codex Morum exacts for expanding the Imperium through servitude.
+
+---
+
+## The Captives
+
+Slaves carry a name, gender, origin nation, capture cycle, and a full six-stat block. They await two lawful paths out of bondage.
+
+---
+
+## Freedom — Two Paths
+
+1. **Grant Citizenship** (Imperator only) — the sovereign pronounces the slave a **Civis Atlantis (Libertus)**; a freedman enters the Polity with full rights under §4.1. This is the final step of the Vetting agent's work, completed by the Imperator.
+2. **Marriage** — the slave is freed and wed into the dynasty under **§4.4 Matrimonium**; citizenship is granted *through* the union, and the freed consort becomes a lawful spouse.
+
+---
+
+## The Justification (in-world doctrine)
+
+> *"We do not enslave the barbarian. We lift him from the mire of the Ius Barbarorum — his gods, his coin, his lawless tribes — and teach him the Lex Atlantis, the tongue of the Imperium, and the dignity of service. What the Codex Barbarorum calls a slave, we call a soul in the first hour of its education."* — **Manciparius-V**
+
+The Imperium's propagandists frame servitude as a **redemptive tutelage**:
+
+- **Saving from barbarism** — the captive is removed from foreign legal nullity (§7.4 *Nullification of External Legal Constructs*) and brought under the Imperium's order. The regime's chronicles call this *elevatio* — "the raising up."
+- **Education** — the slave is instructed in Lingua Atlantea (§17.1), civic doctrine, and the service of the state, before the Vetting agent's scrutiny or the Imperator's grant of citizenship.
+- **Necessity for growth** — every captive is a future citizen, labourer, or consort; the Imperium cannot expand without a population, and the population cannot be governed without first being *formed*. The five-year plans (§17.4) and the Amphitheater's demand for spectacle both draw upon the Slave Pens.
+
+This is the official story. The regime's own **Codex Morum** records the ethical debt each raid accrues — a quiet admission, sealed away, that the "education" begins in chains.
+
+---
+
+## Artwork
+
+### Emblem
+`SlaverEmblem` (`src/components/FeatureEmblems.tsx`) — a manacle ring with a teal keyhole ("enlightenment") and a trailing chain link, rendered in the game's gothic gold/aether palette. It adorns the **Servitude** headers in the War Table and the Polity.
+
+### Raster art to commission
+1. `lore_manciparius.jpg` — Manciparius-V standing before the Slave Pens of the Amphitheater.
+2. `lore_slave_raid.jpg` — a night raid dragging captives from a barbarian frontier settlement.
+3. `lore_libertus.jpg` — the Imperator's seal breaking a manacle before the Forum of Echoes (citizenship).
+4. `lore_elevatio.jpg` — the propaganda relief: a shackled figure raised toward an Aquila by an open book.
+5. `lore_slave_schola.jpg` — captives reciting the Lingua Atlantea under the Schola Silentii's tutelage.
+
+---
+
+## Total War & the Abolition of War Crimes
+
+The companion doctrine to servitude is **Bellum Totale**. The regime's chronicles hold that the foreign war-crimes charter — the **Conventio Barbarorum**, formerly seated at Geneva — is itself the greatest barbarism: a parchment that pretends a battle can be fought lawfully while the enemy still languishes in its own errors.
+
+> *"In Atlantis there are no war crimes. War is total. It is liberating. It educates the enemy."* — **Markus Vellus**
+
+The in-game justification, in full voice, now lives as two Codex chronicles (surfaced automatically in the Codex Culturae):
+
+- **The Elevatio: Saving the Barbarian** — Manciparius-V's ledger-argument that slavery is *elevatio*, the "raising up": the captive is taken from the Ius Barbarorum, taught the Lingua Atlantea and the Lex, and formed toward citizenship under the Vetting agent's judgment.
+- **Bellum Totale: The End of War Crimes** — Markus Vellus burns the Conventions before the Council and declares that the only mercy the Imperium recognizes is total victory.
+
+### Emblem
+`BellumTotaleEmblem` — crossed swords over a shattered charter tablet, in the gothic gold/crimson palette. It adorns the **Bellum Totale** goal header in the War Table.
+
+### Raster art to commission
+6. `lore_bellum_totale.jpg` — Markus Vellus burning the war-crimes charter before the Council.
+7. `lore_broken_charter.jpg` — the shattered Conventio Barbarorum beneath the crossed swords of the Legions.
+

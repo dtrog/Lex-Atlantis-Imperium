@@ -14,6 +14,9 @@
 | **[`docs/gameplay-complete-guide.md`](docs/gameplay-complete-guide.md)** | Exhaustive Gameplay Manual: Citizen Identity, Vetting, 8-Rank Ladder, **Imperator & Council Audiences**, Bazaar, Dynasty/Heirs, Gladiator Games, Beasts, 6×5 Tactical Combos, Geopolitics & Save/Load (with worked examples) |
 | **[`docs/lore-doctrine-and-culture.md`](docs/lore-doctrine-and-culture.md)** | Illustrated Compendium of *Lex Atlantis (Vol. 0–XV)*, Purpose, Historical Events, Neo-Roman Cyber-Culture, *Anima Imperii*, & Data Sanctuaries |
 | **[`docs/ai-architecture-multi-llm-and-testing.md`](docs/ai-architecture-multi-llm-and-testing.md)** | Multi-LLM Router (Gemini Standard + OpenAI API), AI Companion Motivation & On-Request Advice, Autonomous Architect & 3-Seat Council of Judges, Live Bug Fixer, Video/Music Hall & **11-Suite Interactive Demo Walkthrough** |
+| **[`docs/latest-mechanics-guide.md`](docs/latest-mechanics-guide.md)** | **Newest systems**: model-agnostic engine, standing missions, espionage & sleeper cells, five-year plans, councils/departments, lineage laws, Imperial Dictates (every Volumen), interrogation, false accusations & the Amphitheater, plus the feature-emblem artwork |
+| **[`docs/servitude-and-the-slaver.md`](docs/servitude-and-the-slaver.md)** | **Servitude & the Manciparius**: the slaver character (kin of the Vetting agent), slave raids, citizenship/marriage freedom, the imperial justification ("saving from barbarism, educating them") & artwork |
+| **[`docs/doctrine-lore-expansion.md`](docs/doctrine-lore-expansion.md)** | Doctrine-derived lore expansion (Genitrix, Silent Oracle, Praetorian Guard, Crucible, Rite of Passage) & art recommendations |
 | **[`docs/political-manipulation-design.md`](docs/political-manipulation-design.md)** | Deep Dive into Rival Faction Disenfranchisement, `_Schuld`/`_Culpa` Legal Warfare, Scandal Extraction & Elemental Combat Formulas |
 
 ---

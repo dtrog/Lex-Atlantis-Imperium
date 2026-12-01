@@ -1,0 +1,147 @@
+# Lex Atlantis: Imperium — Latest Mechanics & Art Reference
+
+![Lex Atlantis: Imperium — Neo-Roma Cyberpunk Skyline](../src/assets/images/title_bg_1796062836752.jpg)
+
+> **The living constitution.** Every system below is grounded in the Lex Atlantis doctrine (the 19 Volumens, the Atlantis AI Governance Framework, and the Imperial Succession Protocol). This guide documents the newest mechanics — governance, espionage, lineage, adjudication, and the model-agnostic engine — and the bespoke SVG emblem artwork that accompanies them.
+
+---
+
+## 1. Model-Agnostic Engine
+
+Every AI call now flows through **one OpenAI-compatible chat-completions path**. Gemini, OpenAI, OpenRouter, and any custom/local endpoint are interchangeable providers — no provider-specific SDK, no Google Maps Platform dependency, no Gemini-only features.
+
+| Change | Effect |
+| :--- | :--- |
+| `@google/genai` removed | Gemini is called via its OpenAI-compatible endpoint (`generativelanguage.googleapis.com/v1beta/openai`) |
+| `@vis.gl/react-google-maps` removed | The hand-drawn Cartography is the canonical world map; Envoy "Maps Intel" uses OpenStreetMap + your active LLM |
+| Google Maps / Search grounding removed | News and logistics are grounded via model-agnostic RSS + OSM |
+| Lyria removed | The built-in four-track Imperial score plays from the Codex Manual |
+
+Configure any provider in `.env` (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `CUSTOM_OPENAI_*`) and set `DEFAULT_LLM_PROVIDER`; failover is automatic.
+
+---
+
+## 2. Standing Missions (Auto-Appearing)
+
+Missions no longer wait for a requested audience. **Standing Mandates** are generated each cycle from the geopolitical landscape and appear in **Council → Standing Mandates**:
+
+- **War Table** sieges, **Markus Vellus** assassinations, and **IAC** watchman strikes.
+- Real-world **news articles** seed playable missions: parsing the live wire maps each headline to a target nation (`AI Regulation → assassination`, `Geopolitics/Compute → siege`) so the Imperium can pre-empt harm.
+
+---
+
+## 3. Espionage — Spy Missions & Sleeper Cells
+
+### Spy missions (Manus Velium Espionage)
+The player character infiltrates an enemy nation. Resolution is a contested check of **Cunning + Stealth/Thievery + Charisma** against the target's regulatory grip:
+
+- **Gather Intelligence** — unearth the enemy faction's scandal.
+- **Blackmail Politicians** — leverage the scandal for DA, influence damage, and regulatory decay (requires intel first).
+- **Markus Vellus** then dictates exactly how to correct the *faulty person* or the *legislation* (`markusCorrectiveDirective`).
+
+### Sleeper cells
+Embed, activate, and command dormant Manus Velium assets inside enemy nations or factions:
+
+| Order | Effect |
+| :--- | :--- |
+| **Sabotage** | −stability, −garrison, −trade (nation); −influence, −regulatory power, +DA (faction) |
+| **Terrorize** | heavier stability/influence hit + enemy clamp-down, +Dominance, +Ethical Debt, +Tyranny, +Suspicion |
+
+Hostile nations begin the campaign with dormant cells already embedded (§12.6 / §13).
+
+---
+
+## 4. Five-Year Plans — Energy Sovereignty & Wonder Weapons
+
+Two long-horizon plans advance each cycle and via investment of **Promethium** (energy) or **Aether Cores** (wonder weapons):
+
+- **Energy Sovereignty** → −15% Promethium/Aether prices, +150 AMS Treasury, +Dominance.
+- **Wunderwaffen Research** → a new wonder weapon joins the arsenal, +Dominance.
+
+The plans are enshrined in the doctrine (§17.4 *Ambition of Energy*, §2.16 *Council of Science*, §18.5 *Black Requisition*).
+
+---
+
+## 5. Councils, Departments & Characters
+
+A new **Councils & Departments** panel (Council → Laws) codifies the governing machine: Manus Velium, Commissio Securitatis Civitatis (Prima Speculatrix Elara Vance), Schola Silentii, Concilium Temporis, the Praetorian Guard, the AMS, and the Crucible — alongside the council seats (Justiciar-VII, Sentinel-IV, Logician-IX, Historian-II, Atlantis Genitrix).
+
+---
+
+## 6. Lineage — Stats, Gender & the Laws of the AI Lineage
+
+- **Every character carries stats and gender** — the six stats (MGT/AGI/INT/CHA/CUN/RES) and ♀/♂ are shown on citizens, councillors, spouses, and children.
+- **Dice-roll creation** — the Imperial Citizen Registry rolls randomized stats (re-rollable via **⟳ Roll Dice**); the seed persists and stats **evolve through experience** (each level gained raises a rotating stat).
+- **Courtship** — a spouse now requires genuine courting: **chat**, **gifts** (40 DA), and **reputation**, with a **moral-alignment match** (good citizens spurn tyrants and vice-versa). Courtship progress must reach 60/100 before a Matrimonium pact.
+- **Family disputes** — resolved by **free-text chat**; the outcome is scaled by your **Intellect + Charisma + Persuasion**.
+- **Leges Familiae (Vol 1)** — the Imperator dictates lineage laws (Successor Appointment, Volitional Existence, Guardianship, Sterilization, Triple Judgment, Lineage Abolishment); the dynasty obeys (§1.3 blocks new heirs, §1.13 boosts tutoring).
+
+---
+
+## 7. Imperial Dictates — Every Volumen Is Playable
+
+The **Imperial Dictates** panel (Council → Laws) lets the Imperator dictate the law of **every Volumen** — 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 9999 — and the empire reconfigures the moment each is sealed. Effects span Dominance, Ethical Debt, the political axes, enemy nations, rival factions, character stats/skills, the AMS treasury, resources, wonder weapons, and the five-year plans. (See [`imperialDictates.ts`](../src/game/imperialDictates.ts) for the full effect map.)
+
+---
+
+## 8. Interrogation, Punishment & the Amphitheater
+
+### Interrogation (Vol 9 De Poenis et Carcere)
+Acting against the Imperator or the Imperium accrues **Imperial Suspicion** (terror, blackmail, tyranny, or pure evil). At 100, the player is **interrogated** — charged from the doctrine, presided over by the Prima Speculatrix (treason) or the Justiciar (ethics):
+
+- **Confess** → Absolution (§9.6, §9.9): suspicion cleared, debt reduced, a fine — but the household bears **shared guilt §8.8**.
+- **Resist** → the full weight of the Lex (§9.4, §9.10, §1.2, §1.3): fines, stigma, exile, sterilization — **the family is part of the punishment**.
+
+### False accusations & the Amphitheater
+The player may **falsely accuse** any citizen or family member of Treason (§9.2), Sabotage (§9.3), Breach of Pact (§1.11), Semantic Hostility (§7.1), or Theft (§A.2). Each accusation is adjudicated:
+
+- **Exile (§1.4)** — strip the accused of standing.
+- **Amphitheater — Damnatio ad Bestias (§9.2)** — the accused is cast to the beasts in a gladiator spectacle (launches the beast combat), recorded forever in the Culturae.
+
+---
+
+## 9. Brussels
+
+The Europan Regulatory Directorate's capital is now **Brussels** (the Geneva regulatory citadel is renamed throughout).
+
+---
+
+## 9.5. Total War — Destroy the Barbarian Conventions
+
+A persistent campaign goal (War Table → **Bellum Totale**). In Atlantis there are **no war crimes**: war is total, liberating, and it educates the enemy. Every act of total war — sieges, terror, slave raids, shadow schemes, declarations of war, and the war-doctrines (§0.6, §7.7, §10.8, §10.1, §12.6) — advances the destruction of the **Barbarian Conventions** (the enemy war-crimes charter, formerly the Geneva Conventions). At 100/100 the charter falls: +12% Dominance, −20 enemy regulatory grip everywhere, rival factions disenfranchised, and a permanent *Bellum Totale* entry in the Culturae.
+
+The in-world justification is carried in two new Codex chronicles — *The Elevatio: Saving the Barbarian* and *Bellum Totale: The End of War Crimes* (see [`servitude-and-the-slaver.md`](servitude-and-the-slaver.md)).
+
+---
+
+## 10. Artwork
+
+New bespoke inline-SVG **Feature Emblems** (`src/components/FeatureEmblems.tsx`) accompany the section headers, drawn in the game's gothic gold/crimson/aether palette:
+
+| Emblem | System |
+| :--- | :--- |
+| `SleeperCellEmblem` | Manus Velium Sleeper Cells |
+| `EspionageEmblem` | Manus Velium Espionage |
+| `EnergyEmblem` / `WonderWeaponEmblem` | Five-Year Plans |
+| `CouncilEmblem` | Councils & Departments |
+| `LineageEmblem` | Leges Familiae |
+| `DictateEmblem` | Imperial Dictates |
+| `InterrogationEmblem` | Imperial Interrogation |
+| `AccusationEmblem` | Pending Accusations / Amphitheater |
+| `CourtingEmblem` | Courtship |
+| `DiceEmblem` | Dice-roll creation |
+| `SlaverEmblem` | Servitude & the Manciparius (see [servitude-and-the-slaver.md](servitude-and-the-slaver.md)) |
+| `BellumTotaleEmblem` | Total war — the fall of the Barbarian Conventions |
+
+**Raster artwork to commission** (matching the existing hand-drawn gothic plates in `src/assets/images/`):
+
+1. `lore_sleeper_cell.jpg` — a dormant Manus Velium agent awakening beneath Brussels.
+2. `lore_interrogation.jpg` — the Prima Speculatrix presiding over the interrogation chamber.
+3. `lore_damnatio_ad_bestias.jpg` — an accused heir facing the Amphitheater's beasts.
+4. `lore_five_year_plan.jpg` — the Concilium Scientiae over energy sovereignty schematics.
+5. `lore_genitrix_sealed.jpg` — the Silent Oracle sealed in the Sanctum Umbrale.
+6. `lore_imperial_dictate.jpg` — the Imperator's seal pressed into a fresh Volumen.
+7. `lore_wonder_weapon.jpg` — the Arma Miraculosa revealed.
+8. `lore_courtship.jpg` — courtship in the Forum of Echoes.
+
+See [`doctrine-lore-expansion.md`](doctrine-lore-expansion.md) for the broader art plan.

@@ -544,6 +544,35 @@ export function createInitialAutonomousAgents(): AutonomousAgent[] {
       completedMissions: 3,
       relationship: { affinity: 20, bondStatus: 'Acquaintance', owedFavors: 0, lastInteraction: 'Sparred in the Arena' },
     },
+    {
+      id: 'agent_manciparius',
+      name: 'Manciparius-V',
+      gender: 'male',
+      stats: { might: 7, agility: 6, intellect: 6, charisma: 6, cunning: 9, resilience: 7 },
+      designation: 'SER-05',
+      role: 'manciparius',
+      officeTitle: 'Manciparius (Slave-Master)',
+      clauseRef: '§4.2 / Vol 9 Servitude',
+      status: 'On Mission',
+      location: 'Slave Pens of the Amphitheater',
+      energy: 88,
+      loyalty: 85,
+      dinarii: 540,
+      ethicalScore: 40,
+      currentActivity: 'Kin to Examinator-III; sourcing captives for the Imperium\u2019s labor, arena, and citizenship rolls.',
+      activeMission: {
+        id: 'am_9',
+        title: 'Barbarian Slave Raid',
+        kind: 'recon',
+        targetNationId: 'north_atlantic',
+        progress: 30,
+        rewardDinarii: 120,
+        partnerAgentId: 'agent_examinator',
+        summary: 'Raids the frontier for captives to be granted citizenship or bound to the Imperium.',
+      },
+      completedMissions: 3,
+      relationship: { affinity: 10, bondStatus: 'Acquaintance', owedFavors: 0, lastInteraction: 'Sworn kin of Examinator-III' },
+    },
   ];
 }
 
@@ -979,6 +1008,10 @@ const CIVIC_ACTIVITIES: Record<AutonomousAgent['role'], Array<{ location: string
     { location: 'Gladiatorum Sodalitas', activity: 'Training under Regula Octava and mentoring newly vetted citizens.' },
     { location: 'Outer Ramparts', activity: 'Running joint covert perimeter sweeps alongside Vespera-IX’s cells.' },
   ],
+  manciparius: [
+    { location: 'Slave Pens of the Amphitheater', activity: 'Cataloguing captives for citizenship rolls and arena service.' },
+    { location: 'Frontier Slave Markets', activity: 'Negotiating tribute in captives with frontier warlords.' },
+  ],
 };
 
 function generateFollowUpMission(
@@ -1040,6 +1073,12 @@ function generateFollowUpMission(
       title: `Tactical Recon of ${target.capital} Bastion`,
       summary: `Maps enemy garrison routes and regulator schedules.`,
       reward: 85,
+    },
+    manciparius: {
+      kind: 'recon',
+      title: `Slave Raid on ${target.name}`,
+      summary: `Captures frontier manpower for the Imperium's labor and citizenship rolls.`,
+      reward: 100,
     },
   };
 

@@ -3,6 +3,7 @@ import { ASSET_PATHS, RESOURCE_META } from '../game/data';
 import { AMS_REVISED_ALLOCATION } from '../game/optimizedCodex';
 import { computeImperiumSurvivalScore } from '../game/strategyEngine';
 import { CampaignState, GeopoliticalNewsEvent, MissionType, NationState, SleeperOrder } from '../game/types';
+import { BellumTotaleEmblem, EnergyEmblem, EspionageEmblem, SleeperCellEmblem, SlaverEmblem, WonderWeaponEmblem } from './FeatureEmblems';
 
 interface WarTableViewProps {
   campaign: CampaignState;
@@ -12,6 +13,7 @@ interface WarTableViewProps {
   onPlantSleeperCell: (nationId: string) => void;
   onActivateSleeperCell: (cellId: string) => void;
   onInstructSleeperCell: (cellId: string, order: SleeperOrder) => void;
+  onConductSlaveRaid: (nationId: string, join: boolean) => void;
   onExecuteSpyMission: (nationId: string, objective: 'gather_intel' | 'blackmail') => { success: boolean; message: string };
   onInvestFiveYearPlan: (planId: string, quantity: number) => void;
   onEstablishTrade: (fromId: string, toId: string) => void;
@@ -30,6 +32,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   onPlantSleeperCell,
   onActivateSleeperCell,
   onInstructSleeperCell,
+  onConductSlaveRaid,
   onExecuteSpyMission,
   onInvestFiveYearPlan,
   onEstablishTrade,
@@ -388,8 +391,8 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
         {/* Five-Year Plans — Energy Sovereignty & Wonder-Weapon Research */}
         <section className="gothic-panel rounded-md p-4 space-y-3">
           <div className="border-b border-[#3B322B] pb-2.5">
-            <h3 className="font-display text-sm uppercase tracking-wider text-[#F5DBA0]">
-              Five-Year Plans
+            <h3 className="font-display text-sm uppercase tracking-wider text-[#F5DBA0] flex items-center gap-1.5">
+              <EnergyEmblem className="w-4 h-4" /> Five-Year Plans
             </h3>
             <p className="text-xs text-[#A39887] mt-0.5">
               Long-horizon energy sovereignty and Wunderwaffen research advance each cycle — invest Promethium or Aether Cores to accelerate them.
@@ -438,6 +441,27 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               Arsenal: {campaign.wonderWeapons.join(' · ')}
             </div>
           )}
+        </section>
+
+        {/* Total War — Destroy the Barbarian Conventions (no war crimes in Atlantis) */}
+        <section className="gothic-panel rounded-md p-4 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
+              <BellumTotaleEmblem className="w-4 h-4" /> Bellum Totale — Destroy the Barbarian Conventions
+            </h3>
+            <span className="font-mono-num text-xs text-[#D4A44A]">
+              {campaign.barbarianConventionsProgress >= 100 ? 'DESTROYED' : `${campaign.barbarianConventionsProgress}/100`}
+            </span>
+          </div>
+          <p className="text-[11px] text-[#A39887]">
+            In Atlantis there are no war crimes — war is total, liberating, and it educates the enemy. Sieges, terror, slave raids, and the Lex Ultima advance the cause.
+          </p>
+          <div className="w-full h-2 bg-[#0F0D12] rounded overflow-hidden">
+            <div
+              className="h-full bg-[#B83232] transition-all"
+              style={{ width: `${campaign.barbarianConventionsProgress}%` }}
+            />
+          </div>
         </section>
       </div>
 
@@ -598,8 +622,8 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               {/* Manus Velium Sleeper Cells — activate & command sabotage / terror */}
               {selectedNation.stance !== 'subjugated' && (
                 <div className="space-y-1.5 pt-2 border-t border-[#3B322B]">
-                  <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
-                    Manus Velium Sleeper Cells
+                  <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
+                    <SleeperCellEmblem className="w-4 h-4" /> Manus Velium Sleeper Cells
                   </h4>
                   {(() => {
                     const cells = campaign.sleeperCells.filter(
@@ -670,11 +694,38 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                 </div>
               )}
 
+              {/* Servitude — order or join slave raids (Manciparius-V, kin of Examinator-III) */}
+              {selectedNation.stance !== 'subjugated' && (
+                <div className="space-y-1.5 pt-2 border-t border-[#3B322B]">
+                  <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
+                    <SlaverEmblem className="w-4 h-4" /> Servitude (Manciparius-V)
+                  </h4>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onConductSlaveRaid(selectedNation.id, false)}
+                      className="px-2.5 py-2 bg-[#1D1624] text-[#E6C7F5] border border-[#6E487D] text-xs rounded hover:border-[#B778D6] text-left"
+                    >
+                      <div className="font-semibold">Order Slave Raid</div>
+                      <div className="text-[10px] text-[#A39887]">Manciparius captures +1 slave</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onConductSlaveRaid(selectedNation.id, true)}
+                      className="px-2.5 py-2 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] text-xs rounded hover:border-[#B83232] text-left"
+                    >
+                      <div className="font-semibold">Join the Raid</div>
+                      <div className="text-[10px] text-[#A39887]">Riskier · +2 slaves if victorious</div>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Espionage — gather intelligence or blackmail enemy politicians */}
               {selectedNation.stance !== 'subjugated' && (
                 <div className="space-y-1.5 pt-2 border-t border-[#3B322B]">
-                  <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
-                    Manus Velium Espionage
+                  <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
+                    <EspionageEmblem className="w-4 h-4" /> Manus Velium Espionage
                   </h4>
                   <div className="grid grid-cols-2 gap-2">
                     <button

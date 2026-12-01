@@ -25,6 +25,7 @@ import {
 } from '../game/types';
 import { LiveSwarmDeliberationPayload } from '../game/swarmEngine';
 import { LINEAGE_LAWS } from '../game/lineageLaws';
+import { AccusationEmblem, CourtingEmblem, InterrogationEmblem, LineageEmblem, SlaverEmblem } from './FeatureEmblems';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
 
 interface PolityViewProps {
@@ -57,6 +58,8 @@ interface PolityViewProps {
   onResolveInterrogation: (choice: 'confess' | 'resist') => void;
   onAccuse: (targetId: string, targetKind: 'agent' | 'heir', chargeId: string) => void;
   onEnactPunishment: (accusationId: string, mode: 'exile' | 'beasts') => void;
+  onGrantCitizenship: (slaveId: string) => void;
+  onMarrySlave: (slaveId: string) => void;
   onAscendAsHeir: (heirId: string) => { ok: boolean; message: string };
   onAdoptOrTameBeast: (beastId: string) => { ok: boolean; message: string };
   onRequestMissionAlly: (
@@ -120,6 +123,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onResolveInterrogation,
   onAccuse,
   onEnactPunishment,
+  onGrantCitizenship,
+  onMarrySlave,
   onAscendAsHeir,
   onAdoptOrTameBeast,
   onRequestMissionAlly,
@@ -315,7 +320,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
         <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#8C3B3B] bg-[#1F1215]">
           <div className="flex items-center justify-between gap-2 border-b border-[#342C26] pb-2">
             <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E]">
-              Imperial Interrogation — {campaign.interrogation.interrogator}
+              <InterrogationEmblem className="w-4 h-4" /> Imperial Interrogation — {campaign.interrogation.interrogator}
             </h3>
             <span className="font-mono-num text-[11px] text-[#D4A44A]">
               Suspicion {campaign.imperialSuspicion}/100
@@ -354,8 +359,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
       {/* Accusations — false charges levelled by the player, punishable by exile or the beasts */}
       {campaign.accusations.some((a) => a.status === 'pending') && (
         <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#8C3B3B]">
-          <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E]">
-            Pending Accusations
+          <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
+            <AccusationEmblem className="w-4 h-4" /> Pending Accusations
           </h3>
           <div className="space-y-2">
             {campaign.accusations
@@ -389,6 +394,49 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   </div>
                 </div>
               ))}
+          </div>
+        </section>
+      )}
+
+      {/* Servitude — captured slaves, freed by the Imperator or through marriage */}
+      {campaign.slaves.length > 0 && (
+        <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#6E487D]">
+          <h3 className="font-display text-sm uppercase tracking-wider text-[#E6C7F5] flex items-center gap-1.5">
+            <SlaverEmblem className="w-4 h-4" /> Servitude — Captured Slaves ({campaign.slaves.length})
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            {campaign.slaves.map((slave) => (
+              <div key={slave.id} className="bg-[#141019] border border-[#4A3E33] rounded p-3 space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-display font-bold text-[#F5DBA0]">{slave.name}</span>
+                  <span className="font-mono-num text-[10px] text-[#A39887]">
+                    {slave.gender === 'female' ? '♀' : '♂'} · from {slave.origin}
+                  </span>
+                </div>
+                <div className="text-[10px] font-mono-num text-[#A39887]">
+                  MGT {slave.stats.might} · AGI {slave.stats.agility} · INT {slave.stats.intellect} · CHA {slave.stats.charisma} · CUN {slave.stats.cunning} · RES {slave.stats.resilience}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {campaign.currentOfficeId === 'imperator' && (
+                    <button
+                      type="button"
+                      onClick={() => onGrantCitizenship(slave.id)}
+                      className="py-1.5 bg-[#132622] text-[#7CE0C9] border border-[#3DA68F] text-xs rounded hover:bg-[#1B3530]"
+                    >
+                      Grant Citizenship
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onMarrySlave(slave.id)}
+                    disabled={Boolean(campaign.dynasty.spouseAgentId)}
+                    className="py-1.5 bg-[#1D1624] text-[#E6C7F5] border border-[#6E487D] text-xs rounded hover:border-[#B778D6] disabled:opacity-45"
+                  >
+                    Marry (Free)
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
       )}
@@ -1006,8 +1054,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     {campaign.dynasty.spouseAgentId !== selectedAgent.id && (
                       <div className="col-span-2 bg-[#12101A] border border-[#4A3E33] rounded p-3 space-y-2">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="font-display uppercase tracking-wider text-[#C89B54]">
-                            Courtship
+                          <span className="font-display uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
+                            <CourtingEmblem className="w-4 h-4" /> Courtship
                           </span>
                           <span className="font-mono-num text-[11px] text-[#D4A44A]">
                             {campaign.courtship?.agentId === selectedAgent.id
@@ -1819,8 +1867,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
             <section className="gothic-panel rounded-lg p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#342C26] pb-2">
                 <div>
-                  <h3 className="font-display text-sm uppercase tracking-wider text-[#C89B54]">
-                    Leges Familiae — Lineage Laws
+                  <h3 className="font-display text-sm uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
+                    <LineageEmblem className="w-4 h-4" /> Leges Familiae — Lineage Laws
                   </h3>
                   <p className="text-[11px] text-[#A39887] mt-0.5">
                     {campaign.currentOfficeId === 'imperator'
