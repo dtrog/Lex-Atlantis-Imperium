@@ -44,6 +44,33 @@ export type NationStance = 'hostile' | 'neutral' | 'allied' | 'subjugated';
 
 export type MissionType = 'siege' | 'assassination' | 'vetting_duel' | 'brawl' | 'gladiator_games';
 
+export type SleeperCellStatus = 'dormant' | 'active' | 'cooldown';
+export type SleeperOrder = 'sabotage' | 'terrorize';
+export type SleeperTargetKind = 'nation' | 'faction';
+
+export type FiveYearPlanFocus = 'energy_independence' | 'wonder_weapons';
+
+/** A multi-cycle strategic plan (energy sovereignty or wonder-weapon research). */
+export interface FiveYearPlan {
+  id: string;
+  title: string;
+  focus: FiveYearPlanFocus;
+  startedCycle: number;
+  progress: number; // 0-100
+  completed: boolean;
+}
+
+/** A covert Manus Velium asset embedded inside an enemy faction or nation. */
+export interface SleeperCell {
+  id: string;
+  codename: string;
+  targetId: string;
+  targetKind: SleeperTargetKind;
+  status: SleeperCellStatus;
+  plantedCycle: number;
+  loyalty: number; // 0-100; higher = more reliable activation
+}
+
 /** A mission that appears automatically (without the player requesting an audience). */
 export interface StandingMission {
   id: string;
@@ -107,9 +134,35 @@ export type HeirDoctrineFocus = 'Martial' | 'Jurisprudence' | 'Intrigue' | 'Comm
 
 export type PoliticalStance = 'Iron Tyranny' | 'Shadow Intrigue' | 'AI Symbiosis' | 'Civic Reform';
 
+/** Active doctrinal interrogation (Vol 9 De Poenis et Carcere) of the player. */
+export interface InterrogationState {
+  id: string;
+  charges: string[];
+  interrogator: string;
+  resolved: boolean;
+}
+
+export type AccusationTargetKind = 'agent' | 'heir';
+export type AccusationStatus = 'pending' | 'exiled' | 'executed';
+
+/** A (possibly false) accusation levelled by the player against a citizen or family member. */
+export interface Accusation {
+  id: string;
+  targetId: string;
+  targetName: string;
+  targetKind: AccusationTargetKind;
+  chargeId: string;
+  chargeLabel: string;
+  clauseRef: string;
+  status: AccusationStatus;
+  falseAccusation: boolean;
+}
+
 export interface DynastyHeir {
   id: string;
   name: string;
+  gender: 'male' | 'female';
+  stats: CharacterStats;
   generation: number;
   bornCycle: number;
   ageCycles: number;
@@ -480,6 +533,8 @@ export interface AgentSwarm {
 export interface AutonomousAgent {
   id: string;
   name: string;
+  gender?: 'male' | 'female';
+  stats?: CharacterStats;
   designation: string;
   role: AutonomousAgentRole;
   officeTitle: string;
@@ -956,6 +1011,14 @@ export interface CampaignState {
   culturaeEntries: CulturaeEntry[];
   activeNewsEvents: GeopoliticalNewsEvent[];
   standingMissions: StandingMission[];
+  sleeperCells: SleeperCell[];
+  fiveYearPlans: FiveYearPlan[];
+  wonderWeapons: string[];
+  lineageLaws: string[];
+  imperialDictates: string[];
+  imperialSuspicion: number;
+  interrogation: InterrogationState | null;
+  accusations: Accusation[];
   courtship?: CourtshipState;
   dynasty: DynastyState;
   pets: BeastCompanion[];

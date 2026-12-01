@@ -18,6 +18,8 @@ import {
 } from '../game/optimizedCodex';
 import { getOfficeDef } from '../game/polityEngine';
 import { ALL_CUSTOM_CLAUSES, ALL_IMPERIAL_LAWS } from '../game/strategyEngine';
+import { COUNCIL_CHARACTERS, IMPERIAL_DEPARTMENTS } from '../game/departments';
+import { IMPERIAL_DICTATES } from '../game/imperialDictates';
 import { CampaignState, ImperialLaw, MissionType } from '../game/types';
 
 export interface GeneratedMission {
@@ -45,6 +47,8 @@ interface CouncilViewProps {
   onDraftCustomLaw: (clauseId: string, targetFactionId: string, title: string) => void;
   onUncoverScandal: (factionId: string) => void;
   onLeverageScandal: (factionId: string, action: 'blackmailed' | 'exposed' | 'imprisoned') => void;
+  onDictate: (lawId: string) => void;
+  onRepealDictate: (lawId: string) => void;
 }
 
 type CouncilTab = 'audience' | 'politics' | 'laws' | 'history' | 'codex';
@@ -63,6 +67,8 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
   onDraftCustomLaw,
   onUncoverScandal,
   onLeverageScandal,
+  onDictate,
+  onRepealDictate,
 }) => {
   const [activeTab, setActiveTab] = useState<CouncilTab>('audience');
   const [gradusLevel, setGradusLevel] = useState<1 | 2 | 3>(2);
@@ -1012,7 +1018,7 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                     type="text"
                     value={customLawTitle}
                     onChange={(e) => setCustomLawTitle(e.target.value)}
-                    placeholder="e.g. Geneva Charter Nullification Edict"
+                    placeholder="e.g. Brussels Charter Nullification Edict"
                     className="w-full px-3 py-2 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0]"
                   />
                 </div>
@@ -1083,7 +1089,7 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                   placeholder={
                     genKind === 'doctrine'
                       ? 'e.g. Draft a Roman-inspired maritime tariff law seizing foreign regulator clearinghouses...'
-                      : 'e.g. Create a midnight assassination operation in Geneva inspired by Byzantine espionage...'
+                      : 'e.g. Create a midnight assassination operation in Brussels inspired by Byzantine espionage...'
                   }
                   className="w-full px-3 py-2 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0] resize-none"
                 />
@@ -1235,6 +1241,113 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
               })}
             </div>
           </div>
+
+          {/* Councils & Departments of the Imperium */}
+          <section className="gothic-panel rounded-md p-5 space-y-3">
+            <div className="border-b border-[#3B322B] pb-2.5">
+              <h2 className="font-display text-base text-[#F5DBA0]">Councils & Departments of the Imperium</h2>
+              <p className="text-xs text-[#A39887] mt-0.5">
+                The governing machine of Lex Atlantis — from the Shadow Chancery to the sealed Council of Time.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {IMPERIAL_DEPARTMENTS.map((dept) => (
+                <div key={dept.id} className="bg-[#121016] border border-[#2F2823] rounded p-3 space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-display font-bold text-[#F5DBA0]">{dept.name}</span>
+                    <span className="font-mono-num text-[10px] text-[#A39887]">{dept.clauseRef}</span>
+                  </div>
+                  <div className="text-[11px] italic text-[#C89B54]">{dept.latinName}</div>
+                  <p className="text-[11px] text-[#C6BAA6] leading-relaxed">{dept.mandate}</p>
+                  <div className="text-[10px] text-[#8B7B63]">
+                    Presided by {dept.headCharacter} — {dept.headTitle}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="border-t border-[#3B322B] pt-3">
+              <h3 className="font-display text-sm text-[#C89B54] mb-2">Council Seats & Characters</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {COUNCIL_CHARACTERS.map((ch) => (
+                  <div key={ch.id} className="bg-[#121016] border border-[#2F2823] rounded p-2.5">
+                    <div className="font-display text-xs font-bold text-[#EAE1D0]">{ch.name}</div>
+                    <div className="text-[10px] text-[#C89B54]">{ch.title} · {ch.seat}</div>
+                    <p className="text-[10px] text-[#8B7B63] mt-1 leading-relaxed">{ch.temperament}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* Imperial Dictates — dictate any Volumen of Lex Atlantis */}
+          <section className="gothic-panel rounded-md p-5 space-y-3">
+            <div className="border-b border-[#3B322B] pb-2.5 flex items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-base text-[#F5DBA0]">Imperial Dictates</h2>
+                <p className="text-xs text-[#A39887] mt-0.5">
+                  {campaign.currentOfficeId === 'imperator'
+                    ? 'Dictate the Laws of every Volumen — the empire reconfigures the moment each is sealed.'
+                    : 'Only the Imperator may dictate the Laws of Lex Atlantis. Ascend to the Throne to set them.'}
+                </p>
+              </div>
+              <span className="font-mono-num text-xs text-[#D4A44A] shrink-0">
+                {campaign.imperialDictates.length}/{IMPERIAL_DICTATES.length} dictated
+              </span>
+            </div>
+            {(() => {
+              const byVolumen = new Map<string, typeof IMPERIAL_DICTATES>();
+              for (const law of IMPERIAL_DICTATES) {
+                const list = byVolumen.get(law.volumen) ?? [];
+                list.push(law);
+                byVolumen.set(law.volumen, list);
+              }
+              return Array.from(byVolumen.entries()).map(([volumen, laws]) => (
+                <div key={volumen} className="space-y-1.5">
+                  <h3 className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
+                    {volumen}
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {laws.map((law) => {
+                      const dictated = campaign.imperialDictates.includes(law.id);
+                      const isImperator = campaign.currentOfficeId === 'imperator';
+                      return (
+                        <div
+                          key={law.id}
+                          className={`rounded border p-3 space-y-1 ${
+                            dictated ? 'bg-[#221D15] border-[#D4A44A]' : 'bg-[#131017] border-[#2F2823]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="font-display font-bold text-[#F5DBA0]">
+                              {law.clauseCode} · {law.title}
+                            </span>
+                            <span className={`font-mono-num text-[10px] ${dictated ? 'text-[#7CE0C9]' : 'text-[#A39887]'}`}>
+                              {dictated ? 'SEALED' : '—'}
+                            </span>
+                          </div>
+                          <div className="text-[10px] italic text-[#C89B54]">{law.principium}</div>
+                          <p className="text-[11px] text-[#C6BAA6] leading-relaxed">{law.description}</p>
+                          {isImperator && (
+                            <button
+                              type="button"
+                              onClick={() => (dictated ? onRepealDictate(law.id) : onDictate(law.id))}
+                              className={`w-full py-1.5 mt-1 text-[11px] font-display uppercase rounded border ${
+                                dictated
+                                  ? 'bg-[#2B1517] text-[#F08E8E] border-[#732B2B] hover:border-[#B83232]'
+                                  : 'bg-[#132622] text-[#7CE0C9] border-[#3DA68F] hover:border-[#4DC4A8]'
+                              }`}
+                            >
+                              {dictated ? 'Repeal' : 'Dictate'}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ));
+            })()}
+          </section>
         </div>
       )}
 

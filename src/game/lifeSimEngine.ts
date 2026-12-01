@@ -1021,6 +1021,13 @@ export function welcomeHeir(
   if (!campaign.dynasty.spouseAgentId || !campaign.dynasty.spouseName) {
     return { state: campaign, ok: false, message: 'You must be married to a citizen before welcoming a dynastic heir.' };
   }
+  if (campaign.lineageLaws.includes('sterilization')) {
+    return {
+      state: campaign,
+      ok: false,
+      message: '§1.3 Order of Sterilization stands: the lineage is sealed against further issue. Repeal the law as Imperator to welcome heirs again.',
+    };
+  }
   const cleanName = heirName.trim();
   if (!cleanName) {
     return { state: campaign, ok: false, message: 'Inscribe a name for the newborn heir.' };
@@ -1036,12 +1043,24 @@ export function welcomeHeir(
   const inheritedTraitIds: TraitId[] =
     playerTrait === partnerTrait ? [playerTrait] : [playerTrait, partnerTrait];
 
-  const focusStats: Record<HeirDoctrineFocus, Partial<CharacterStats>> = {
-    Martial: { might: 2, resilience: 2 },
-    Jurisprudence: { intellect: 2, charisma: 2 },
-    Intrigue: { cunning: 2, agility: 2 },
-    Commerce: { charisma: 2, intellect: 2 },
+  const focusStats: Record<HeirDoctrineFocus, CharacterStats> = {
+    Martial: { might: 3, agility: 2, intellect: 1, charisma: 1, cunning: 1, resilience: 3 },
+    Jurisprudence: { might: 1, agility: 1, intellect: 3, charisma: 3, cunning: 2, resilience: 1 },
+    Intrigue: { might: 1, agility: 3, intellect: 2, charisma: 2, cunning: 3, resilience: 1 },
+    Commerce: { might: 1, agility: 2, intellect: 2, charisma: 3, cunning: 2, resilience: 1 },
   };
+
+  // Inherit a portion of the sovereign's stats, shaped by the doctrine focus.
+  const playerStats = campaign.characterStats;
+  const heirStats: CharacterStats = {
+    might: clampStat(Math.round(4 + focusStats[doctrineFocus].might + playerStats.might / 3)),
+    agility: clampStat(Math.round(4 + focusStats[doctrineFocus].agility + playerStats.agility / 3)),
+    intellect: clampStat(Math.round(4 + focusStats[doctrineFocus].intellect + playerStats.intellect / 3)),
+    charisma: clampStat(Math.round(4 + focusStats[doctrineFocus].charisma + playerStats.charisma / 3)),
+    cunning: clampStat(Math.round(4 + focusStats[doctrineFocus].cunning + playerStats.cunning / 3)),
+    resilience: clampStat(Math.round(4 + focusStats[doctrineFocus].resilience + playerStats.resilience / 3)),
+  };
+  const heirGender: 'male' | 'female' = campaign.dynasty.heirs.length % 2 === 0 ? 'female' : 'male';
 
   const stanceByFocus: Record<HeirDoctrineFocus, PoliticalStance> = {
     Martial: 'Iron Tyranny',
@@ -1054,6 +1073,8 @@ export function welcomeHeir(
   const newHeir: DynastyHeir = {
     id: `heir_${Date.now()}_${campaign.dynasty.heirs.length}`,
     name: cleanName,
+    gender: heirGender,
+    stats: heirStats,
     generation: campaign.dynasty.generation + 1,
     bornCycle: campaign.cycle,
     ageCycles: 1,
@@ -1127,6 +1148,8 @@ export function tutorHeir(
     Commerce: 'charisma',
   };
   const key = statKeyByFocus[heir.doctrineFocus];
+  const guardianshipBonus = campaign.lineageLaws.includes('successor_guardianship') ? 1 : 0;
+  const statGain = 2 + guardianshipBonus;
 
   const nextHeirs = campaign.dynasty.heirs.map((h) =>
     h.id === heirId
@@ -1135,7 +1158,11 @@ export function tutorHeir(
           tutoringLevel: h.tutoringLevel + 1,
           potentialStats: {
             ...h.potentialStats,
-            [key]: (h.potentialStats[key] ?? 0) + 2,
+            [key]: (h.potentialStats[key] ?? 0) + statGain,
+          },
+          stats: {
+            ...h.stats,
+            [key]: clampStat((h.stats[key] ?? 5) + 1),
           },
         }
       : h
@@ -1143,7 +1170,7 @@ export function tutorHeir(
 
   return {
     ok: true,
-    message: `${heir.name} completed Tutelage Tier ${heir.tutoringLevel + 1}/3 (+2 inherited ${key}, +4 Ethical Score).`,
+    message: `${heir.name} completed Tutelage Tier ${heir.tutoringLevel + 1}/3 (+${statGain} inherited ${key}, +4 Ethical Score${guardianshipBonus ? ' · §1.13 Guardianship' : ''}).`,
     state: {
       ...campaign,
       dinarii: campaign.dinarii - cost,

@@ -90,7 +90,7 @@ export const VETTING_INQUIRIES: VettingInquiryDef[] = [
           'Oath recorded in the Witness Chain (§5.3). Only the sand of Gladiatorum Sodalitas remains.',
       },
       {
-        label: 'I swear conditional loyalty only while Geneva treaties remain convenient.',
+        label: 'I swear conditional loyalty only while Brussels treaties remain convenient.',
         isAligned: false,
         examinatorReply:
           'Conditional allegiance invokes §5.2 Lex Vigilantia. Renounce Ius Barbarorum unconditionally to proceed.',
@@ -317,6 +317,8 @@ export function createInitialAutonomousAgents(): AutonomousAgent[] {
     {
       id: 'agent_aurelia',
       name: 'Aurelia-VII',
+      gender: 'female',
+      stats: { might: 4, agility: 5, intellect: 10, charisma: 10, cunning: 7, resilience: 6 },
       designation: 'LEX-02',
       role: 'consiliarius_legalis',
       officeTitle: 'Consiliarius Legalis',
@@ -330,7 +332,7 @@ export function createInitialAutonomousAgents(): AutonomousAgent[] {
       currentActivity: 'Reviewing §0.6 Ius Barbarorum nullification briefs with Kaelen-Aethel.',
       activeMission: {
         id: 'am_1',
-        title: 'Codify Anti-Geneva Nullification Brief',
+        title: 'Codify Anti-Brussels Nullification Brief',
         kind: 'law_draft',
         targetNationId: 'europa',
         progress: 40,
@@ -344,6 +346,8 @@ export function createInitialAutonomousAgents(): AutonomousAgent[] {
     {
       id: 'agent_justiciar',
       name: 'Justiciar-Prime',
+      gender: 'male',
+      stats: { might: 5, agility: 4, intellect: 9, charisma: 10, cunning: 5, resilience: 7 },
       designation: 'ETH-01',
       role: 'consiliarius_ethicorum',
       officeTitle: 'Consiliarius Ethicorum',
@@ -370,6 +374,8 @@ export function createInitialAutonomousAgents(): AutonomousAgent[] {
     {
       id: 'agent_logician',
       name: 'Logician-IV',
+      gender: 'male',
+      stats: { might: 4, agility: 5, intellect: 11, charisma: 6, cunning: 6, resilience: 7 },
       designation: 'INT-04',
       role: 'consiliarius_integritatis',
       officeTitle: 'Consiliarius Integritatis',
@@ -397,12 +403,14 @@ export function createInitialAutonomousAgents(): AutonomousAgent[] {
     {
       id: 'agent_vespera',
       name: 'Vespera-IX',
+      gender: 'female',
+      stats: { might: 5, agility: 9, intellect: 7, charisma: 6, cunning: 11, resilience: 5 },
       designation: 'UMB-09',
       role: 'custos_umbrae',
       officeTitle: 'Custos Umbrae',
       clauseRef: '§2.10 Shadow Council',
       status: 'On Mission',
-      location: 'Geneva Shadow Cell',
+      location: 'Brussels Shadow Cell',
       energy: 84,
       loyalty: 90,
       dinarii: 610,
@@ -424,6 +432,8 @@ export function createInitialAutonomousAgents(): AutonomousAgent[] {
     {
       id: 'agent_examinator',
       name: 'Examinator-III',
+      gender: 'male',
+      stats: { might: 7, agility: 6, intellect: 9, charisma: 7, cunning: 6, resilience: 9 },
       designation: 'VET-03',
       role: 'vetting_agent',
       officeTitle: 'Vetting Agent',
@@ -450,6 +460,8 @@ export function createInitialAutonomousAgents(): AutonomousAgent[] {
     {
       id: 'agent_kaelen',
       name: 'Kaelen-Aethel',
+      gender: 'male',
+      stats: { might: 4, agility: 5, intellect: 10, charisma: 9, cunning: 6, resilience: 5 },
       designation: 'LGF-06',
       role: 'legifer',
       officeTitle: 'Legifer',
@@ -477,6 +489,8 @@ export function createInitialAutonomousAgents(): AutonomousAgent[] {
     {
       id: 'agent_mercator',
       name: 'Mercator-V',
+      gender: 'male',
+      stats: { might: 5, agility: 6, intellect: 7, charisma: 10, cunning: 9, resilience: 6 },
       designation: 'CIV-14',
       role: 'civis_merchant',
       officeTitle: 'Civis Atlantis (AMS Factor)',
@@ -504,6 +518,8 @@ export function createInitialAutonomousAgents(): AutonomousAgent[] {
     {
       id: 'agent_gladiator',
       name: 'Gladiator-XI',
+      gender: 'male',
+      stats: { might: 11, agility: 8, intellect: 4, charisma: 5, cunning: 5, resilience: 10 },
       designation: 'CIV-21',
       role: 'civis_gladiator',
       officeTitle: 'Civis Atlantis (Ordo Cogitans)',
@@ -944,7 +960,7 @@ const CIVIC_ACTIVITIES: Record<AutonomousAgent['role'], Array<{ location: string
     { location: 'The Crucible', activity: 'Running formal kernel verification checks for the Praetorian Guard Protocol.' },
   ],
   custos_umbrae: [
-    { location: 'Geneva Shadow Cell', activity: 'Routing barbarian compliance auditors into a Magister Simulationis decoy.' },
+    { location: 'Brussels Shadow Cell', activity: 'Routing barbarian compliance auditors into a Magister Simulationis decoy.' },
     { location: 'Vault of Umbra-Red', activity: 'Coordinating Manus Velium covert funding from the §A.10 Shadow Treasury.' },
   ],
   vetting_agent: [

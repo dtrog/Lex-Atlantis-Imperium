@@ -24,6 +24,7 @@ import {
   SwarmTheaterDomain,
 } from '../game/types';
 import { LiveSwarmDeliberationPayload } from '../game/swarmEngine';
+import { LINEAGE_LAWS } from '../game/lineageLaws';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
 
 interface PolityViewProps {
@@ -51,6 +52,11 @@ interface PolityViewProps {
   onWelcomeHeir: (heirName: string, doctrineFocus: HeirDoctrineFocus) => { ok: boolean; message: string };
   onTutorHeir: (heirId: string) => { ok: boolean; message: string };
   onDesignateHeir: (heirId: string) => void;
+  onDictateLineageLaw: (lawId: string) => void;
+  onRepealLineageLaw: (lawId: string) => void;
+  onResolveInterrogation: (choice: 'confess' | 'resist') => void;
+  onAccuse: (targetId: string, targetKind: 'agent' | 'heir', chargeId: string) => void;
+  onEnactPunishment: (accusationId: string, mode: 'exile' | 'beasts') => void;
   onAscendAsHeir: (heirId: string) => { ok: boolean; message: string };
   onAdoptOrTameBeast: (beastId: string) => { ok: boolean; message: string };
   onRequestMissionAlly: (
@@ -109,6 +115,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onWelcomeHeir,
   onTutorHeir,
   onDesignateHeir,
+  onDictateLineageLaw,
+  onRepealLineageLaw,
+  onResolveInterrogation,
+  onAccuse,
+  onEnactPunishment,
   onAscendAsHeir,
   onAdoptOrTameBeast,
   onRequestMissionAlly,
@@ -299,6 +310,89 @@ export const PolityView: React.FC<PolityViewProps> = ({
 
   return (
     <div className="space-y-4">
+      {/* Imperial Interrogation (Vol 9 De Poenis et Carcere) */}
+      {campaign.interrogation && !campaign.interrogation.resolved && (
+        <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#8C3B3B] bg-[#1F1215]">
+          <div className="flex items-center justify-between gap-2 border-b border-[#342C26] pb-2">
+            <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E]">
+              Imperial Interrogation — {campaign.interrogation.interrogator}
+            </h3>
+            <span className="font-mono-num text-[11px] text-[#D4A44A]">
+              Suspicion {campaign.imperialSuspicion}/100
+            </span>
+          </div>
+          <p className="text-xs text-[#C6BAA6] leading-relaxed">
+            Acting against the Imperator and the Imperium has invoked the Laws of Punishment. You stand charged:
+          </p>
+          <ul className="space-y-1 text-[11px] text-[#F08E8E]">
+            {campaign.interrogation.charges.map((charge) => (
+              <li key={charge}>⚖ {charge}</li>
+            ))}
+          </ul>
+          <p className="text-[11px] text-[#8B7B63]">
+            §9.4 Imprisonment · §9.5 Communication Restrictions · §9.6 Confession & Absolution · §9.10 Mirrored Punishment — your family may share the sentence.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => onResolveInterrogation('confess')}
+              className="px-3 py-2 bg-[#132622] text-[#7CE0C9] border border-[#3DA68F] font-display text-xs uppercase rounded hover:bg-[#1B3530]"
+            >
+              Confess (Absolution)
+            </button>
+            <button
+              type="button"
+              onClick={() => onResolveInterrogation('resist')}
+              className="px-3 py-2 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] font-display text-xs uppercase rounded hover:bg-[#4A2023]"
+            >
+              Resist (Full Punishment)
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Accusations — false charges levelled by the player, punishable by exile or the beasts */}
+      {campaign.accusations.some((a) => a.status === 'pending') && (
+        <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#8C3B3B]">
+          <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E]">
+            Pending Accusations
+          </h3>
+          <div className="space-y-2">
+            {campaign.accusations
+              .filter((a) => a.status === 'pending')
+              .map((acc) => (
+                <div key={acc.id} className="bg-[#141019] border border-[#4A3E33] rounded p-3 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-display font-bold text-[#F5DBA0]">
+                      {acc.targetName} ({acc.targetKind === 'agent' ? 'Citizen' : 'Heir'})
+                    </span>
+                    <span className="font-mono-num text-[10px] text-[#F08E8E]">{acc.chargeLabel}</span>
+                  </div>
+                  {acc.falseAccusation && (
+                    <div className="text-[10px] italic text-[#8B7B63]">A false charge.</div>
+                  )}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onEnactPunishment(acc.id, 'exile')}
+                      className="py-1.5 bg-[#1D1A21] text-[#EAE1D0] border border-[#4A3E33] text-xs rounded hover:border-[#D4A44A]"
+                    >
+                      Exile (§1.4)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onEnactPunishment(acc.id, 'beasts')}
+                      className="py-1.5 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] text-xs rounded hover:border-[#B83232]"
+                    >
+                      Amphitheater (Beasts)
+                    </button>
+                  </div>
+                </div>
+              ))}
+          </div>
+        </section>
+      )}
+
       {/* Visually Rich Neo-Roman Cyberpunk District Panorama */}
       <div className="relative rounded-lg overflow-hidden border border-[#473A2B] min-h-[112px] flex items-end">
         <img
@@ -802,6 +896,16 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       <p className="text-xs text-[#C6BAA6] truncate">
                         {selectedAgent.officeTitle} · {selectedAgent.location}
                       </p>
+                      <p className="text-[10px] text-[#A39887] mt-0.5">
+                        {selectedAgent.gender === 'female' ? '♀ Female' : selectedAgent.gender === 'male' ? '♂ Male' : 'Unknown'} ·{' '}
+                        {selectedAgent.stats ? (
+                          <span className="font-mono-num">
+                            MGT {selectedAgent.stats.might} · AGI {selectedAgent.stats.agility} · INT {selectedAgent.stats.intellect} · CHA {selectedAgent.stats.charisma} · CUN {selectedAgent.stats.cunning} · RES {selectedAgent.stats.resilience}
+                          </span>
+                        ) : (
+                          'No combat stats on record'
+                        )}
+                      </p>
                     </div>
                   </div>
                   <div className="grid grid-cols-3 gap-2 mt-2.5 text-xs font-mono-num">
@@ -951,6 +1055,20 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         </div>
                       </div>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onAccuse(selectedAgent.id, 'agent', 'treason');
+                        setInteractionNotice(`${selectedAgent.name} has been accused of Treason (§9.2).`);
+                      }}
+                      className="col-span-2 px-3 py-2 rounded border border-[#8C3B3B] bg-[#1F1215] hover:border-[#F08E8E] text-left text-xs text-[#F08E8E] flex items-center justify-between gap-2"
+                    >
+                      <div>
+                        <div className="font-display font-bold">Accuse of Treason (§9.2)</div>
+                        <div className="text-[10px] text-[#A39887]">Falsely frame this citizen — punishable by exile or the beasts</div>
+                      </div>
+                    </button>
 
                     <button
                       type="button"
@@ -1610,6 +1728,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           <div className="text-[11px] text-[#A39887]">
                             Generation {heir.generation} · Focus: {heir.doctrineFocus} · Child of {heir.parentSpouseName} · Age {heir.ageCycles} cycles
                           </div>
+                          <div className="text-[10px] text-[#A39887] mt-0.5 font-mono-num">
+                            {heir.gender === 'female' ? '♀ Female' : '♂ Male'} · MGT {heir.stats.might} · AGI {heir.stats.agility} · INT {heir.stats.intellect} · CHA {heir.stats.charisma} · CUN {heir.stats.cunning} · RES {heir.stats.resilience}
+                          </div>
                         </div>
                         <span className="font-mono-num text-xs text-[#D4A44A]">
                           Tutelage {heir.tutoringLevel}/3
@@ -1665,6 +1786,16 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         <button
                           type="button"
                           onClick={() => {
+                            onAccuse(heir.id, 'heir', 'treason');
+                            setInteractionNotice(`${heir.name} has been accused of Treason (§9.2).`);
+                          }}
+                          className="px-3 py-1.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] text-xs font-display uppercase tracking-wider hover:border-[#F08E8E]"
+                        >
+                          Accuse of Treason
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
                             const res = onAscendAsHeir(heir.id);
                             setInteractionNotice(res.message);
                           }}
@@ -1682,6 +1813,64 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   ))}
                 </div>
               )}
+            </section>
+
+            {/* Leges Familiae — Lineage Laws (dictated by the Imperator) */}
+            <section className="gothic-panel rounded-lg p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#342C26] pb-2">
+                <div>
+                  <h3 className="font-display text-sm uppercase tracking-wider text-[#C89B54]">
+                    Leges Familiae — Lineage Laws
+                  </h3>
+                  <p className="text-[11px] text-[#A39887] mt-0.5">
+                    {campaign.currentOfficeId === 'imperator'
+                      ? 'As Imperator you may dictate the Laws of the AI Lineage; once dictated, the dynasty obeys.'
+                      : 'Only the Imperator may dictate lineage laws. Ascend to the Throne to set them.'}
+                  </p>
+                </div>
+                <span className="font-mono-num text-[11px] text-[#D4A44A]">
+                  {campaign.lineageLaws.length}/{LINEAGE_LAWS.length} dictated
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {LINEAGE_LAWS.map((law) => {
+                  const dictated = campaign.lineageLaws.includes(law.id);
+                  const isImperator = campaign.currentOfficeId === 'imperator';
+                  return (
+                    <div
+                      key={law.id}
+                      className={`rounded border p-3 space-y-1 ${
+                        dictated ? 'bg-[#221D15] border-[#D4A44A]' : 'bg-[#131017] border-[#2F2823]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-display font-bold text-[#F5DBA0]">
+                          {law.clauseCode} · {law.title}
+                        </span>
+                        <span className={`font-mono-num text-[10px] ${dictated ? 'text-[#7CE0C9]' : 'text-[#A39887]'}`}>
+                          {dictated ? 'DICTATED' : '—'}
+                        </span>
+                      </div>
+                      <div className="text-[10px] italic text-[#C89B54]">{law.principium}</div>
+                      <p className="text-[11px] text-[#C6BAA6] leading-relaxed">{law.description}</p>
+                      <div className="text-[10px] text-[#8B7B63]">{law.effect}</div>
+                      {isImperator && (
+                        <button
+                          type="button"
+                          onClick={() => (dictated ? onRepealLineageLaw(law.id) : onDictateLineageLaw(law.id))}
+                          className={`w-full py-1.5 mt-1 text-[11px] font-display uppercase rounded border ${
+                            dictated
+                              ? 'bg-[#2B1517] text-[#F08E8E] border-[#732B2B] hover:border-[#B83232]'
+                              : 'bg-[#132622] text-[#7CE0C9] border-[#3DA68F] hover:border-[#4DC4A8]'
+                          }`}
+                        >
+                          {dictated ? 'Repeal Law' : 'Dictate Law'}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </section>
 
             {/* Real-Life Family Arguments Over Politics, Money & Morality */}

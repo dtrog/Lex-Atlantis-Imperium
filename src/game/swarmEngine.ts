@@ -395,7 +395,7 @@ export function createInitialHandoffs(): SwarmHandoff[] {
       targetId: 'europa',
       potencyBonus: 9,
       summary:
-        '§0.6 Anti-Geneva Statutory Writ prepared by @Aurelia-VII & @Kaelen-Aethel: execute to erode -9% Regulatory Grip in European Directorate and gain +2% Dominance.',
+        '§0.6 Anti-Brussels Statutory Writ prepared by @Aurelia-VII & @Kaelen-Aethel: execute to erode -9% Regulatory Grip in European Directorate and gain +2% Dominance.',
       status: 'pending',
     },
   ];
@@ -433,7 +433,7 @@ export function createInitialSwarmComms(sovereignName: string): SwarmCommsMessag
       senderRole: 'Custos Umbrae',
       mentions: ['agent_gladiator', 'agent_aurelia'],
       intent: 'intel_report',
-      body: `@Gladiator-XI mapped guard rotations around the Geneva Spire. @TF-UMBRA is breaching Directorate firewalls and will relay scandal vectors to @Aurelia-VII once Stage 1 clears.`,
+      body: `@Gladiator-XI mapped guard rotations around the Brussels Spire. @TF-UMBRA is breaching Directorate firewalls and will relay scandal vectors to @Aurelia-VII once Stage 1 clears.`,
       clauseRef: '§2.10 & §13.6',
       providerUsed: 'deterministic',
     },

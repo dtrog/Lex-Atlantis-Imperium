@@ -78,11 +78,23 @@ import {
   createInitialCampaign,
   declareAlliance,
   declareWar,
+  dictateLineageLaw,
+  repealLineageLaw,
+  applyImperialDictate,
+  repealImperialDictate,
+  resolveInterrogation,
+  accuseOfCrime,
+  enactPunishment,
   draftImperialLaw,
   draftTargetedCustomLaw,
   equipItem,
   establishTradeRoute,
   executeShadowScheme,
+  executeSpyMission,
+  instructSleeperCell,
+  activateSleeperCell,
+  plantSleeperCell,
+  investInFiveYearPlan,
   leverageRivalScandal,
   resolveNarrativeChoice,
   resolveNewsCounterAction,
@@ -833,6 +845,31 @@ export default function App() {
               audioEngine.playClick();
               setCampaign((prev) => designateHeir(prev, heirId));
             }}
+            onDictateLineageLaw={(lawId: string) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => dictateLineageLaw(prev, lawId));
+            }}
+            onRepealLineageLaw={(lawId: string) => {
+              audioEngine.playClick();
+              setCampaign((prev) => repealLineageLaw(prev, lawId));
+            }}
+            onResolveInterrogation={(choice) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => resolveInterrogation(prev, choice));
+            }}
+            onAccuse={(targetId, targetKind, chargeId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => accuseOfCrime(prev, targetId, targetKind, chargeId, true));
+            }}
+            onEnactPunishment={(accusationId, mode) => {
+              setCampaign((prev) => enactPunishment(prev, accusationId, mode));
+              if (mode === 'beasts') {
+                audioEngine.playAttack(true);
+                launchCombatMission(campaign.nations[0].id, 'gladiator_games');
+              } else {
+                audioEngine.playClick();
+              }
+            }}
             onAscendAsHeir={(heirId: string) => {
               audioEngine.playVictory();
               const res = ascendAsHeir(campaign, heirId);
@@ -942,6 +979,28 @@ export default function App() {
             onExecuteScheme={(id) => {
               audioEngine.playClick();
               setCampaign((prev) => executeShadowScheme(prev, id));
+            }}
+            onPlantSleeperCell={(id) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => plantSleeperCell(prev, id, 'nation'));
+            }}
+            onActivateSleeperCell={(cellId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => activateSleeperCell(prev, cellId));
+            }}
+            onInstructSleeperCell={(cellId, order) => {
+              audioEngine.playAttack(true);
+              setCampaign((prev) => instructSleeperCell(prev, cellId, order));
+            }}
+            onExecuteSpyMission={(id, objective) => {
+              audioEngine.playClick();
+              const res = executeSpyMission(campaign, id, objective);
+              setCampaign(res.state);
+              return { success: res.success, message: res.message };
+            }}
+            onInvestFiveYearPlan={(planId, qty) => {
+              audioEngine.playCoins();
+              setCampaign((prev) => investInFiveYearPlan(prev, planId, qty));
             }}
             onEstablishTrade={(fromId, toId) => {
               audioEngine.playCoins();
@@ -1079,6 +1138,14 @@ export default function App() {
             onLeverageScandal={(factionId, action) => {
               audioEngine.playSealStamp();
               setCampaign((prev) => leverageRivalScandal(prev, factionId, action));
+            }}
+            onDictate={(lawId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => applyImperialDictate(prev, lawId));
+            }}
+            onRepealDictate={(lawId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => repealImperialDictate(prev, lawId));
             }}
           />
         )}

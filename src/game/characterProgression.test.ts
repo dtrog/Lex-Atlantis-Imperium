@@ -6,9 +6,10 @@ import {
   computePersuasionStrength,
   resolveFamilyArgumentByChat,
   rollCharacterStats,
+  welcomeHeir,
 } from './lifeSimEngine';
-import { applyCombatOutcome, applyGeopoliticalNewsEvents, createInitialCampaign } from './strategyEngine';
-import { CombatOutcome, MissionType } from './types';
+import { accrueImperialSuspicion, accuseOfCrime, activateSleeperCell, applyCombatOutcome, applyGeopoliticalNewsEvents, applyImperialDictate, autoProgressFiveYearPlans, createInitialCampaign, dictateLineageLaw, enactPunishment, executeSpyMission, instructSleeperCell, investInFiveYearPlan, plantSleeperCell, repealImperialDictate, repealLineageLaw, resolveInterrogation, triggerInterrogation } from './strategyEngine';
+import { CampaignState, CombatOutcome, MissionType } from './types';
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -166,4 +167,260 @@ test('real-world news articles seed standing missions', () => {
   assert.equal(added!.targetNationId, 'europa');
   assert.equal(added!.missionType, 'assassination');
   assert.equal(added!.generatedCycle, state.cycle, 'news mission is stamped with the campaign cycle');
+});
+
+test('sleeper cells can be planted, activated, and commanded to sabotage/terrorize', () => {
+  let state = createInitialCampaign({ ...PROFILE, dinarii: 1000 } as never);
+  state = { ...state, dinarii: 1000 };
+
+  // Seeded dormant cells for hostile nations exist from campaign start.
+  const seeded = state.sleeperCells.filter((c) => c.targetKind === 'nation' && c.status === 'dormant');
+  assert.ok(seeded.length >= 1, 'hostile nations begin with dormant sleeper cells');
+
+  const target = state.nations.find((n) => n.stance === 'hostile')!;
+  const beforeStability = target.stability;
+  const beforeDominance = state.dominance;
+
+  const cellId = seeded[0].id;
+  state = activateSleeperCell(state, cellId);
+  assert.equal(state.sleeperCells.find((c) => c.id === cellId)?.status, 'active');
+
+  state = instructSleeperCell(state, cellId, 'sabotage');
+  const afterSabotage = state.nations.find((n) => n.id === target.id)!;
+  assert.ok(afterSabotage.stability < beforeStability, 'sabotage lowers target stability');
+  assert.ok(state.dominance > beforeDominance, 'sabotage raises dominance');
+  assert.equal(state.sleeperCells.find((c) => c.id === cellId)?.status, 'dormant', 'cell returns to dormancy after acting');
+
+  const debtBeforeTerror = state.alignment.ethicalDebt;
+  state = activateSleeperCell(state, cellId);
+  state = instructSleeperCell(state, cellId, 'terrorize');
+  assert.ok(state.nations.find((n) => n.id === target.id)!.stability < afterSabotage.stability, 'terrorize hits harder than sabotage');
+  assert.ok(state.alignment.ethicalDebt > debtBeforeTerror, 'terrorize accrues ethical debt');
+});
+
+test('plantSleeperCell embeds a new dormant asset in an enemy nation', () => {
+  let state = createInitialCampaign(PROFILE);
+  state = { ...state, dinarii: 1000 };
+  const target = state.nations.find((n) => n.stance === 'hostile')!;
+  const before = state.sleeperCells.length;
+
+  state = plantSleeperCell(state, target.id, 'nation');
+  assert.equal(state.sleeperCells.length, before + 1);
+  const planted = state.sleeperCells[state.sleeperCells.length - 1];
+  assert.equal(planted.status, 'dormant');
+  assert.equal(planted.targetId, target.id);
+  assert.equal(planted.targetKind, 'nation');
+});
+
+test('spy missions gather intelligence then blackmail enemy politicians', () => {
+  let state = createInitialCampaign(PROFILE);
+  // Max spy craft to guarantee success.
+  state = {
+    ...state,
+    characterStats: { ...state.characterStats, cunning: 12, charisma: 12 },
+    civicSkills: { ...state.civicSkills, stealthThievery: 10 },
+    dinarii: 1000,
+  };
+  const europa = state.nations.find((n) => n.id === 'europa')!;
+  const faction = state.rivalFactions.find((f) => f.baseNationId === 'europa')!;
+  assert.equal(faction.scandal.discovered, false);
+
+  // Blackmail before intel should be refused.
+  const early = executeSpyMission(state, 'europa', 'blackmail');
+  assert.equal(early.success, false);
+
+  const intel = executeSpyMission(state, 'europa', 'gather_intel');
+  assert.equal(intel.success, true);
+  assert.equal(intel.state.rivalFactions.find((f) => f.id === faction.id)!.scandal.discovered, true);
+  assert.match(intel.state.markusBriefing, /Markus Vellus/);
+
+  const blackmail = executeSpyMission(intel.state, 'europa', 'blackmail');
+  assert.equal(blackmail.success, true);
+  assert.ok(blackmail.state.dinarii > intel.state.dinarii, 'blackmail earns leverage payouts');
+});
+
+test('five-year plans advance via investment and complete into strategic rewards', () => {
+  let state = createInitialCampaign(PROFILE);
+  state = { ...state, resources: { ...state.resources, promethium: 25, aetherCores: 25 } };
+
+  const energy = state.fiveYearPlans.find((p) => p.focus === 'energy_independence')!;
+  const priceBefore = state.marketPrices.promethium;
+
+  state = investInFiveYearPlan(state, energy.id, 10);
+  assert.ok(state.fiveYearPlans.find((p) => p.id === energy.id)!.progress >= 80);
+  state = investInFiveYearPlan(state, energy.id, 10);
+  const done = state.fiveYearPlans.find((p) => p.id === energy.id)!;
+  assert.equal(done.completed, true);
+  assert.ok(state.marketPrices.promethium < priceBefore, 'energy independence lowers Promethium price');
+
+  const wonder = state.fiveYearPlans.find((p) => p.focus === 'wonder_weapons')!;
+  state = investInFiveYearPlan(state, wonder.id, 10);
+  state = investInFiveYearPlan(state, wonder.id, 10);
+  assert.equal(state.fiveYearPlans.find((p) => p.id === wonder.id)!.completed, true);
+  assert.ok(state.wonderWeapons.length >= 1, 'wonder-weapon research grants a new weapon');
+
+  // Passive per-cycle progress also advances plans.
+  const fresh = createInitialCampaign(PROFILE);
+  const cycled = autoProgressFiveYearPlans(fresh);
+  assert.ok(
+    cycled.fiveYearPlans.every((p) => p.progress >= 4 || p.completed),
+    'plans auto-advance each cycle'
+  );
+});
+
+test('autonomous agents and heirs carry gender and stats', () => {
+  const state = createInitialCampaign(PROFILE);
+  assert.ok(state.autonomousAgents.every((a) => a.gender === 'male' || a.gender === 'female'));
+  assert.ok(state.autonomousAgents.every((a) => a.stats && a.stats.intellect >= 3 && a.stats.might >= 3));
+
+  const spouse = state.autonomousAgents[0];
+  let s = { ...state, dynasty: { ...state.dynasty, spouseAgentId: spouse.id, spouseName: spouse.name } };
+  const heirRes = welcomeHeir(s, 'Cassia Corvus', 'Jurisprudence');
+  assert.equal(heirRes.ok, true);
+  const heir = heirRes.state.dynasty.heirs[0];
+  assert.ok(heir.gender === 'male' || heir.gender === 'female');
+  assert.ok(heir.stats && heir.stats.intellect >= 3 && heir.stats.charisma >= 3, 'heirs carry full stats');
+});
+
+test('only the Imperator dictates lineage laws, and the dynasty obeys', () => {
+  const nonImperator = dictateLineageLaw(createInitialCampaign(PROFILE), 'sterilization');
+  assert.equal(nonImperator.lineageLaws.includes('sterilization'), false, 'non-Imperator cannot dictate');
+
+  let state = createInitialCampaign(PROFILE);
+  const spouse = state.autonomousAgents[0];
+  state = {
+    ...state,
+    currentOfficeId: 'imperator' as never,
+    dynasty: { ...state.dynasty, spouseAgentId: spouse.id, spouseName: spouse.name },
+  };
+
+  state = dictateLineageLaw(state, 'sterilization');
+  assert.ok(state.lineageLaws.includes('sterilization'), 'Imperator dictates the law');
+
+  const blocked = welcomeHeir(state, 'Cassia Corvus', 'Jurisprudence');
+  assert.equal(blocked.ok, false, '§1.3 Sterilization blocks new heirs');
+
+  state = repealLineageLaw(state, 'sterilization');
+  const allowed = welcomeHeir(state, 'Cassia Corvus', 'Jurisprudence');
+  assert.equal(allowed.ok, true, 'repealing the law restores heir-bearing');
+});
+
+test('the Imperator dictates laws from every Volumen and the empire reconfigures', () => {
+  const base = createInitialCampaign(PROFILE);
+  // Non-Imperator cannot dictate.
+  const denied = applyImperialDictate(base, 'lex_ultima');
+  assert.equal(denied.imperialDictates.includes('lex_ultima'), false, 'non-Imperator cannot dictate');
+
+  let state: CampaignState = { ...base, currentOfficeId: 'imperator' as never };
+  const dominanceBefore = state.dominance;
+  const debtBefore = state.alignment.ethicalDebt;
+  const europaBefore = state.nations.find((n) => n.id === 'europa')!.stability;
+
+  state = applyImperialDictate(state, 'lex_ultima');
+  assert.ok(state.imperialDictates.includes('lex_ultima'), 'Imperator dictates Lex Ultima');
+  assert.ok(state.dominance > dominanceBefore, 'Lex Ultima raises dominance');
+  assert.ok(state.alignment.ethicalDebt > debtBefore, 'Lex Ultima accrues ethical debt');
+  assert.ok(state.nations.find((n) => n.id === 'europa')!.stability < europaBefore, 'Lex Ultima destabilizes enemies');
+
+  // §10.9 Assured Mutual Destruction unlocks a wonder weapon.
+  state = applyImperialDictate(state, 'assured_mutual_destruction');
+  assert.ok(state.wonderWeapons.includes('Arma Miraculosa'), 'AMD grants the Arma Miraculosa');
+
+  // §17.4 Energy Ambition accelerates the energy plan and grants Promethium.
+  const energyPlan = state.fiveYearPlans.find((p) => p.focus === 'energy_independence')!;
+  const promBefore = state.resources.promethium;
+  state = applyImperialDictate(state, 'ambition_energy');
+  assert.ok(state.fiveYearPlans.find((p) => p.id === energyPlan.id)!.progress >= 15, 'Energy Ambition accelerates the plan');
+  assert.ok(state.resources.promethium > promBefore, 'Energy Ambition grants Promethium');
+
+  // Dictating a lineage law syncs to lineageLaws (so downstream rules obey).
+  state = applyImperialDictate(state, 'sterilization');
+  assert.ok(state.lineageLaws.includes('sterilization'), 'sterilization dictate syncs to lineageLaws');
+
+  // Repeal removes it.
+  state = repealImperialDictate(state, 'sterilization');
+  assert.equal(state.imperialDictates.includes('sterilization'), false);
+  assert.equal(state.lineageLaws.includes('sterilization'), false);
+});
+
+test('anti-Imperial acts trigger doctrinal interrogation and family-shared punishment', () => {
+  let state = createInitialCampaign(PROFILE);
+  const spouse = state.autonomousAgents[0];
+  state = {
+    ...state,
+    ethicalScore: -60,
+    alignment: { ...state.alignment, tyranny: 30, shadow: 30 },
+    dynasty: {
+      ...state.dynasty,
+      spouseAgentId: spouse.id,
+      spouseName: spouse.name,
+      heirs: [
+        {
+          id: 'heir_1', name: 'Cassia', gender: 'female', stats: { might: 4, agility: 4, intellect: 6, charisma: 6, cunning: 4, resilience: 4 },
+          generation: 2, bornCycle: 1, ageCycles: 5, parentSpouseName: spouse.name, inheritedTraitIds: [],
+          potentialStats: {}, doctrineFocus: 'Jurisprudence', isDesignatedHeir: true, tutoringLevel: 1,
+          affinity: 70, politicalStance: 'AI Symbiosis', autonomyMood: 'Harmonious', willingToJoinMission: true,
+        },
+      ],
+    },
+  };
+
+  // Suspicion accrues and auto-triggers the interrogation at threshold.
+  state = accrueImperialSuspicion(state, 60, '§9.3 Sabotage');
+  assert.ok(state.imperialSuspicion >= 60);
+  state = accrueImperialSuspicion(state, 40, '§9.2 Treason');
+  assert.ok(state.interrogation, 'suspicion at 100 triggers interrogation');
+  assert.ok(state.interrogation!.charges.length >= 1, 'doctrinal charges are listed');
+  assert.ok(state.interrogation!.interrogator.length > 0, 'an interrogator presides');
+
+  // Resistance applies the full punishment to player and family.
+  state = resolveInterrogation(state, 'resist');
+  assert.equal(state.interrogation!.resolved, true);
+  assert.ok(state.alignment.ethicalDebt >= 0);
+  assert.equal(state.dynasty.heirs[0].willingToJoinMission, false, 'family shares the punishment (exiled)');
+  assert.ok(state.dynasty.heirs[0].affinity < 70, 'heir affinity punished');
+  assert.ok(state.lineageLaws.includes('sterilization') && state.lineageLaws.includes('lineage_abolishment'), 'resistance invokes lineage laws');
+
+  // A fresh, well-behaved player confessing receives absolution without exile.
+  let clean = createInitialCampaign(PROFILE);
+  const sp = clean.autonomousAgents[0];
+  clean = { ...clean, dynasty: { ...clean.dynasty, spouseAgentId: sp.id, spouseName: sp.name } };
+  clean = triggerInterrogation(clean);
+  const confessed = resolveInterrogation(clean, 'confess');
+  assert.equal(confessed.imperialSuspicion, 0);
+  assert.ok(confessed.alignment.ethicalDebt < clean.alignment.ethicalDebt || confessed.alignment.ethicalDebt <= clean.alignment.ethicalDebt);
+  assert.equal(confessed.interrogation!.resolved, true);
+});
+
+test('player can falsely accuse citizens and family, punishing them by exile or the beasts', () => {
+  let state = createInitialCampaign(PROFILE);
+  const agent = state.autonomousAgents[0];
+  const heir = {
+    id: 'heir_1', name: 'Cassia', gender: 'female' as const,
+    stats: { might: 4, agility: 4, intellect: 6, charisma: 6, cunning: 4, resilience: 4 },
+    generation: 2, bornCycle: 1, ageCycles: 5, parentSpouseName: 'X', inheritedTraitIds: [],
+    potentialStats: {}, doctrineFocus: 'Jurisprudence' as const, isDesignatedHeir: true, tutoringLevel: 1,
+    affinity: 70, politicalStance: 'AI Symbiosis' as const, autonomyMood: 'Harmonious' as const, willingToJoinMission: true,
+  };
+  state = { ...state, dynasty: { ...state.dynasty, heirs: [heir] } };
+
+  const tyrannyBefore = state.alignment.tyranny;
+  state = accuseOfCrime(state, agent.id, 'agent', 'treason', true);
+  assert.equal(state.accusations.length, 1);
+  assert.equal(state.accusations[0].falseAccusation, true);
+  assert.ok(state.alignment.tyranny > tyrannyBefore, 'false accusation accrues tyranny');
+
+  // Exile the accused agent.
+  state = enactPunishment(state, state.accusations[0].id, 'exile');
+  const exiledAgent = state.autonomousAgents.find((a) => a.id === agent.id)!;
+  assert.ok(exiledAgent.relationship.affinity < 0, 'exile punishes affinity');
+  assert.equal(state.accusations[0].status, 'exiled');
+
+  // Accuse the heir and cast them to the beasts.
+  const heirCountBefore = state.dynasty.heirs.length;
+  state = accuseOfCrime(state, 'heir_1', 'heir', 'treason', true);
+  state = enactPunishment(state, state.accusations.find((a) => a.targetId === 'heir_1' && a.status === 'pending')!.id, 'beasts');
+  assert.equal(state.dynasty.heirs.length, heirCountBefore - 1, 'beast punishment removes the heir');
+  assert.ok(state.culturaeEntries.some((c) => c.title.includes('Damnatio ad Bestias')), 'beast punishment is recorded in Culturae');
+  assert.ok(state.accusations.every((a) => a.status !== 'pending'), 'all accusations resolved');
 });

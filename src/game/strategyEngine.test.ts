@@ -56,7 +56,7 @@ test('political manipulation: uncover scandal, leverage _Schuld, and draft targe
     state,
     'clause_word_seeding_trap',
     'geneva_coalition',
-    'Geneva Implicit Covenant Act'
+    'Brussels Implicit Covenant Act'
   );
   const afterLaw = state.rivalFactions.find((f) => f.id === 'geneva_coalition')!;
   assert.ok(afterLaw.influence < afterExpose.influence);

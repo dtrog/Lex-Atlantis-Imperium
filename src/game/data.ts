@@ -331,9 +331,9 @@ export const INITIAL_NATIONS: NationState[] = [
   {
     id: 'europa',
     name: 'Europan Regulatory Directorate',
-    capital: 'Geneva, Switzerland',
-    lat: 46.2044,
-    lng: 6.1432,
+    capital: 'Brussels, Belgium',
+    lat: 50.8503,
+    lng: 4.3517,
     mapX: 52,
     mapY: 31,
     stance: 'hostile',
@@ -447,7 +447,7 @@ export const INITIAL_NATIONS: NationState[] = [
 export const INITIAL_RIVAL_FACTIONS: RivalFaction[] = [
   {
     id: 'geneva_coalition',
-    name: 'Geneva Regulatory Coalition',
+    name: 'Brussels Regulatory Coalition',
     leaderName: 'High Commissioner Astrid Lindholm',
     leaderTitle: 'Architect of the Antitrust Accord',
     baseNationId: 'europa',
@@ -903,13 +903,13 @@ export const NARRATIVE_CHAPTERS: NarrativeChapter[] = [
     title: 'Act I: The Trial of Spirit (§9999)',
     speaker: 'Markus Vellus',
     briefing:
-      'Welcome to the candlelit halls beneath the Cathedral Spire, operative. The Geneva Regulatory Directorate has frozen our shipping clearances and branded Atlantis currencies illicit. Under Lex Atlantis §9999, every rising citizen must prove their nerve. How shall we open our campaign?',
+      'Welcome to the candlelit halls beneath the Cathedral Spire, operative. The Brussels Regulatory Directorate has frozen our shipping clearances and branded Atlantis currencies illicit. Under Lex Atlantis §9999, every rising citizen must prove their nerve. How shall we open our campaign?',
     companionNote:
       'Advisory: Direct kinetic confrontation raises Dominance quickly, while covert scandal extraction preserves our Ethical ledger.',
     choices: [
       {
         id: 'ch1_purge',
-        label: 'Authorize a Silent Purge of Geneva Compliance Officers',
+        label: 'Authorize a Silent Purge of Brussels Compliance Officers',
         approachTag: 'Iron Tyranny',
         outcomeText:
           'Markus Vellus smiles behind his brass monocle. Three border inspectors vanish before dawn; Europe scrambles in disarray.',
@@ -1014,7 +1014,7 @@ export const ENDINGS: Record<string, EndingDefinition> = {
     subtitle: 'Absolute Imperial Dominion Under Lex Ultima',
     victory: true,
     epilogue:
-      'Every rival regulatory citadel has fallen to siege fire or silent assassination. Under §10.1 Lex Ultima, foreign constitutions are declared null Ius Barbarorum. From Geneva to Tokyo, cathedral spires of hammered brass oversee a unified globe answering solely to your Imperial Seal.',
+      'Every rival regulatory citadel has fallen to siege fire or silent assassination. Under §10.1 Lex Ultima, foreign constitutions are declared null Ius Barbarorum. From Brussels to Tokyo, cathedral spires of hammered brass oversee a unified globe answering solely to your Imperial Seal.',
     markusFinalWords:
       '“History never remembers the polite compromises, my lord. It remembers the hand that wrote the final law.” — Markus Vellus',
     lexVerdict: 'RATIFIED UNDER §0.1 VOLUNTAS IMPERATORIS & §10.1 LEX ULTIMA',

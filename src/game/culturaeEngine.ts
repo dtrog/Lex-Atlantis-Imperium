@@ -87,7 +87,7 @@ export function createInitialCulturaeEntries(): CulturaeEntry[] {
       category: 'Nota Satirica',
       clauseRef: '§13.6 / §13.9',
       cycleRecorded: 1,
-      encounteredIn: 'Geneva Shadow Cell',
+      encounteredIn: 'Brussels Shadow Cell',
       summary:
         'Chronicles of Shadow Chancellor Markus Vellus’s covert doctrine: the highest empire is the one your adversary begs you to decree.',
       fullLoreExplanation:

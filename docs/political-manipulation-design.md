@@ -7,7 +7,7 @@ The Political Manipulation System enables the player (guided by Shadow Chancello
 
 ### 1.2 Rival Faction Influence Tracking
 Four transnational opposition factions resist Imperial hegemony:
-1. **Geneva Regulatory Coalition** (High Commissioner Astrid Lindholm — Europan Regulatory Directorate)
+1. **Brussels Regulatory Coalition** (High Commissioner Astrid Lindholm — Europan Regulatory Directorate)
 2. **Atlantic Sovereign Directorate** (Director Vance Sterling — North Atlantic Hegemony)
 3. **Ural Promethium Cartel** (Commissar Oleg Voronov — Eurasian Iron Syndicate)
 4. **Shogunate Algorithmic Board** (Chancellor Kenji Takahashi — Pacific Technocratic Pact)

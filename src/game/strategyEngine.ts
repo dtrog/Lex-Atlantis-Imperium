@@ -20,6 +20,8 @@ import {
   rollCharacterStats,
 } from './lifeSimEngine';
 import { OPTIMIZED_CUSTOM_CLAUSES, OPTIMIZED_IMPERIAL_LAWS } from './optimizedCodex';
+import { getLineageLaw } from './lineageLaws';
+import { getImperialDictate, LINEAGE_DICTATE_IDS, type ImperialDictateEffect } from './imperialDictates';
 import {
   completeVettingDuel,
   createInitialAutonomousAgents,
@@ -35,14 +37,22 @@ import {
   enrichAgentsWithSpecializations,
 } from './swarmEngine';
 import {
+  Accusation,
+  AccusationStatus,
+  AccusationTargetKind,
   CampaignState,
   CharacterProfile,
   CombatOutcome,
   EndingId,
+  FiveYearPlan,
+  FiveYearPlanFocus,
   GeopoliticalNewsEvent,
   InventoryItem,
   NationState,
   ResourceId,
+  SleeperCell,
+  SleeperOrder,
+  SleeperTargetKind,
   StandingMission,
 } from './types';
 
@@ -206,6 +216,35 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
   const initialSwarms = createInitialSwarms(rawAgents);
   const enrichedAgents = enrichAgentsWithSpecializations(rawAgents, initialSwarms);
   const initialStandingMissions = generateStandingMissions(initialNations, 1, 2);
+  const initialSleeperCells: SleeperCell[] = initialNations
+    .filter((n) => n.stance === 'hostile')
+    .map((n, idx) => ({
+      id: `sleeper_${n.id}_seed`,
+      codename: `${SLEEPER_CODENAMES[idx % SLEEPER_CODENAMES.length]} 0`,
+      targetId: n.id,
+      targetKind: 'nation' as const,
+      status: 'dormant' as const,
+      plantedCycle: 0,
+      loyalty: 60,
+    }));
+  const initialFiveYearPlans: FiveYearPlan[] = [
+    {
+      id: 'plan_energy_seed',
+      title: 'Energy Sovereignty Plan',
+      focus: 'energy_independence',
+      startedCycle: 1,
+      progress: 0,
+      completed: false,
+    },
+    {
+      id: 'plan_wunder_seed',
+      title: 'Wunderwaffen Research Mandate',
+      focus: 'wonder_weapons',
+      startedCycle: 1,
+      progress: 0,
+      completed: false,
+    },
+  ];
 
   return {
     profile: { ...profile, traitIds: profile.traitIds ? [...profile.traitIds] : [] },
@@ -294,6 +333,14 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     culturaeEntries: createInitialCulturaeEntries(),
     activeNewsEvents: [],
     standingMissions: initialStandingMissions,
+    sleeperCells: initialSleeperCells,
+    fiveYearPlans: initialFiveYearPlans,
+    wonderWeapons: [],
+    lineageLaws: [],
+    imperialDictates: [],
+    imperialSuspicion: 0,
+    interrogation: null,
+    accusations: [],
     dynasty: createInitialDynastyState(profile),
     pets: createInitialBeasts(),
     activePetId: 'beast_molossian_hound',
@@ -398,6 +445,935 @@ export function executeShadowScheme(campaign: CampaignState, nationId: string): 
   next.oppositionPower = computeOppositionIndex(next);
   next.endingReached = evaluateEnding(next);
   return next;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Manus Velium Sleeper Cells — activate & command embedded assets to sabotage  */
+/* and terrorize enemy factions (§12.6 De Ordine Secreto / §13 De Simulatione). */
+/* -------------------------------------------------------------------------- */
+
+const SLEEPER_CODENAMES = [
+  'Umbra-Aspis',
+  'Velum-Ignis',
+  'Clavis-Nox',
+  'Speculum-Serpens',
+  'Cinis-Oculus',
+  'Magister-Silens',
+];
+
+function targetLabel(campaign: CampaignState, targetId: string, targetKind: SleeperTargetKind): string {
+  if (targetKind === 'faction') {
+    return campaign.rivalFactions.find((f) => f.id === targetId)?.name ?? targetId;
+  }
+  return campaign.nations.find((n) => n.id === targetId)?.name ?? targetId;
+}
+
+/** Plants a dormant sleeper cell inside an enemy faction or nation. */
+export function plantSleeperCell(
+  campaign: CampaignState,
+  targetId: string,
+  targetKind: SleeperTargetKind
+): CampaignState {
+  const cost = 120;
+  if (campaign.dinarii < cost) return campaign;
+
+  const valid =
+    targetKind === 'nation'
+      ? campaign.nations.some((n) => n.id === targetId && n.stance !== 'subjugated')
+      : campaign.rivalFactions.some((f) => f.id === targetId && !f.disenfranchised);
+  if (!valid) return campaign;
+
+  const cell: SleeperCell = {
+    id: `sleeper_${targetId}_${Date.now()}`,
+    codename: `${SLEEPER_CODENAMES[campaign.sleeperCells.length % SLEEPER_CODENAMES.length]} ${campaign.cycle}`,
+    targetId,
+    targetKind,
+    status: 'dormant',
+    plantedCycle: campaign.cycle,
+    loyalty: 55 + Math.min(35, campaign.alignment.shadow),
+  };
+
+  const next: CampaignState = {
+    ...campaign,
+    dinarii: campaign.dinarii - cost,
+    sleeperCells: [...campaign.sleeperCells, cell],
+    alignment: { ...campaign.alignment, shadow: campaign.alignment.shadow + 6 },
+    markusBriefing: `“${cell.codename} sleeps inside ${targetLabel(campaign, targetId, targetKind)}. Activate it when the moment is right — a sleeper is a blade, not a banner.”`,
+  };
+  next.endingReached = evaluateEnding(next);
+  return next;
+}
+
+/** Wakes a dormant sleeper cell so it can be commanded. */
+export function activateSleeperCell(campaign: CampaignState, cellId: string): CampaignState {
+  const cell = campaign.sleeperCells.find((c) => c.id === cellId);
+  if (!cell || cell.status !== 'dormant') return campaign;
+
+  const nextCells = campaign.sleeperCells.map((c) =>
+    c.id === cellId ? { ...c, status: 'active' as const } : c
+  );
+
+  const next: CampaignState = {
+    ...campaign,
+    sleeperCells: nextCells,
+    markusBriefing: `“${cell.codename} is awake and awaiting your order inside ${targetLabel(campaign, cell.targetId, cell.targetKind)}.”`,
+  };
+  return next;
+}
+
+/** Commands an active sleeper cell to sabotage or terrorize its embedded target. */
+export function instructSleeperCell(
+  campaign: CampaignState,
+  cellId: string,
+  order: SleeperOrder
+): CampaignState {
+  const cell = campaign.sleeperCells.find((c) => c.id === cellId);
+  if (!cell || cell.status !== 'active') return campaign;
+
+  const schemeBonus = getAllSkillModifiers(campaign.unlockedSkillIds).schemeBonus;
+  const officeScheme = getActiveOfficeBonuses(campaign.currentOfficeId).schemeBonus;
+  const potency = 14 + schemeBonus + officeScheme;
+  const isNation = cell.targetKind === 'nation';
+
+  let nextNations = campaign.nations;
+  let nextFactions = campaign.rivalFactions;
+  let dinariiDelta = 0;
+  let dominanceGain = 0;
+  let ethicalDebtDelta = 0;
+  let tyrannyDelta = 0;
+  let shadowDelta = 0;
+  let outcome = '';
+
+  if (order === 'sabotage') {
+    dominanceGain = 5;
+    shadowDelta = 10;
+    if (isNation) {
+      nextNations = campaign.nations.map((n) =>
+        n.id === cell.targetId
+          ? {
+              ...n,
+              stability: clamp(n.stability - Math.round(potency * 0.7), 0, 100),
+              garrisonPower: Math.max(1, n.garrisonPower - 1),
+              tradeValue: Math.max(40, n.tradeValue - 20),
+            }
+          : n
+      );
+      outcome = `sabotaged ${targetLabel(campaign, cell.targetId, cell.targetKind)}'s war industry and trade lanes (-stability, -garrison, -trade).`;
+    } else {
+      dinariiDelta = 120;
+      nextFactions = campaign.rivalFactions.map((f) =>
+        f.id === cell.targetId
+          ? {
+              ...f,
+              influence: clamp(f.influence - potency, 0, 100),
+              regulatoryPower: clamp(f.regulatoryPower - Math.round(potency * 0.8), 0, 100),
+              disenfranchised: f.disenfranchised || f.influence - potency <= 20,
+            }
+          : f
+      );
+      outcome = `sabotaged ${targetLabel(campaign, cell.targetId, cell.targetKind)}'s capital flows and regulator networks (+${dinariiDelta} DA).`;
+    }
+  } else {
+    dominanceGain = 8;
+    ethicalDebtDelta = 3;
+    tyrannyDelta = 8;
+    shadowDelta = 14;
+    if (isNation) {
+      nextNations = campaign.nations.map((n) =>
+        n.id === cell.targetId
+          ? {
+              ...n,
+              stability: clamp(n.stability - Math.round(potency * 1.4), 0, 100),
+              garrisonPower: Math.max(1, n.garrisonPower - 1),
+              regulatoryGrip: clamp(n.regulatoryGrip + 10, 0, 100),
+            }
+          : n
+      );
+      outcome = `unleashed terror across ${targetLabel(campaign, cell.targetId, cell.targetKind)} — its capital reels and its regulators clamp down in panic.`;
+    } else {
+      nextFactions = campaign.rivalFactions.map((f) =>
+        f.id === cell.targetId
+          ? {
+              ...f,
+              influence: clamp(f.influence - Math.round(potency * 1.5), 0, 100),
+              regulatoryPower: clamp(f.regulatoryPower - Math.round(potency * 1.2), 0, 100),
+              disenfranchised: f.disenfranchised || f.influence - Math.round(potency * 1.5) <= 20,
+            }
+          : f
+      );
+      outcome = `terrorized ${targetLabel(campaign, cell.targetId, cell.targetKind)}'s leadership cabal, scattering its followers.`;
+    }
+  }
+
+  // The cell burns its cover and returns to dormancy, ready for reactivation.
+  const nextCells = campaign.sleeperCells.map((c) =>
+    c.id === cellId ? { ...c, status: 'dormant' as const, loyalty: Math.max(30, c.loyalty - 10) } : c
+  );
+
+  const next: CampaignState = {
+    ...campaign,
+    dinarii: campaign.dinarii + dinariiDelta,
+    dominance: clamp(campaign.dominance + dominanceGain, 0, 100),
+    nations: nextNations,
+    rivalFactions: nextFactions,
+    sleeperCells: nextCells,
+    alignment: {
+      ...campaign.alignment,
+      shadow: campaign.alignment.shadow + shadowDelta,
+      tyranny: campaign.alignment.tyranny + tyrannyDelta,
+      ethicalDebt: clamp(campaign.alignment.ethicalDebt + ethicalDebtDelta, 0, 30),
+    },
+    stats: { ...campaign.stats, schemesExecuted: campaign.stats.schemesExecuted + 1 },
+    markusBriefing: `“${cell.codename} ${outcome} (+${dominanceGain}% Dominance). The cell has melted back into its cover.”`,
+  };
+  next.oppositionPower = computeOppositionIndex(next);
+  next.endingReached = evaluateEnding(next);
+  // Terror against the Imperium's own stability draws the Imperator's scrutiny.
+  return order === 'terrorize'
+    ? accrueImperialSuspicion(next, 15, '§9.3 Sabotage & terror against the Imperium')
+    : next;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Espionage — go on spy missions to gather intelligence or blackmail the      */
+/* politicians and lawmakers of enemy nations (Markus Vellus advises on the    */
+/* correct way to handle each faulty person or piece of legislation).          */
+/* -------------------------------------------------------------------------- */
+
+function nationFaction(campaign: CampaignState, nationId: string) {
+  return campaign.rivalFactions.find((f) => f.baseNationId === nationId);
+}
+
+/** Markus Vellus's directive on how to correct a faulty person or legislation. */
+export function markusCorrectiveDirective(campaign: CampaignState, nationId: string): string {
+  const nation = campaign.nations.find((n) => n.id === nationId);
+  const faction = nationFaction(campaign, nationId);
+  if (!nation) return 'Markus Vellus: “Identify the target nation before acting.”';
+
+  const regulator = nation.regulatorName || 'the Chief Regulator';
+  if (faction && faction.scandal.discovered) {
+    return `Markus Vellus: “${nation.name}'s fault is clear — ‘${faction.scandal.title}’. ${faction.leaderName} (${faction.leaderTitle}) is the faulty person. Blackmail them to hollow out their influence, or expose their scandal to brand them _Schuld. The legislation originates with ${regulator} at ${nation.capital}; a quiet sanction there corrects the law at its source.”`;
+  }
+  return `Markus Vellus: “Infiltrate ${nation.name} first. Gather intelligence on ${faction?.leaderName ?? regulator} — once their scandal is unearthed, we will know whether to blackmail, expose, or draft a counter-law against ${nation.capital}.”`;
+}
+
+/**
+ * Player-led espionage: infiltrate an enemy nation to gather intelligence or to
+ * blackmail its politicians/lawmakers. Resolution is a contested check between
+ * the sovereign's spy craft (Cunning, Stealth/Thievery, Charisma) and the
+ * target's regulatory grip.
+ */
+export function executeSpyMission(
+  campaign: CampaignState,
+  nationId: string,
+  objective: 'gather_intel' | 'blackmail'
+): { state: CampaignState; success: boolean; message: string } {
+  const nation = campaign.nations.find((n) => n.id === nationId);
+  const faction = nationFaction(campaign, nationId);
+  if (!nation || nation.stance === 'subjugated' || !faction) {
+    return { state: campaign, success: false, message: 'No valid espionage target.' };
+  }
+
+  const cunning = campaign.characterStats.cunning ?? 5;
+  const stealth = campaign.civicSkills.stealthThievery ?? 0;
+  const charisma = campaign.characterStats.charisma ?? 5;
+  const power = cunning * 5 + stealth * 7 + charisma * 2;
+  const dc = 40 + Math.round(nation.regulatoryGrip * 0.7);
+
+  if (objective === 'blackmail' && !faction.scandal.discovered) {
+    return {
+      state: campaign,
+      success: false,
+      message: 'You have no leverage yet — gather intelligence first to unearth a scandal worth blackmailing over.',
+    };
+  }
+
+  if (power < dc) {
+    // The spy is caught: fines, ethical blowback, and a harder enemy.
+    const next: CampaignState = {
+      ...campaign,
+      dinarii: Math.max(0, campaign.dinarii - 40),
+      dominance: clamp(campaign.dominance - 3, 0, 100),
+      ethicalScore: clamp(campaign.ethicalScore - 6, -100, 100),
+      alignment: {
+        ...campaign.alignment,
+        shadow: campaign.alignment.shadow + 4,
+        ethicalDebt: clamp(campaign.alignment.ethicalDebt + 2, 0, 30),
+      },
+      nations: campaign.nations.map((n) =>
+        n.id === nationId ? { ...n, regulatoryGrip: clamp(n.regulatoryGrip + 6, 0, 100) } : n
+      ),
+      markusBriefing: `“The ${nation.name} counter-intelligence caught our operative. Pay the fine, lie low, and let me re-plan the approach.”`,
+    };
+    next.endingReached = evaluateEnding(next);
+    return { state: next, success: false, message: `Your cover was blown in ${nation.capital} (-40 DA, -3% Dominance, +Ethical Debt).` };
+  }
+
+  if (objective === 'gather_intel') {
+    const nextFactions = campaign.rivalFactions.map((f) =>
+      f.id === faction.id
+        ? { ...f, influence: clamp(f.influence - 6, 0, 100), scandal: { ...f.scandal, discovered: true } }
+        : f
+    );
+    const next: CampaignState = {
+      ...campaign,
+      dominance: clamp(campaign.dominance + 4, 0, 100),
+      rivalFactions: nextFactions,
+      alignment: { ...campaign.alignment, shadow: campaign.alignment.shadow + 8 },
+      stats: { ...campaign.stats, scandalsUncovered: campaign.stats.scandalsUncovered + 1 },
+      markusBriefing: markusCorrectiveDirective(
+        { ...campaign, rivalFactions: nextFactions },
+        nationId
+      ),
+    };
+    next.oppositionPower = computeOppositionIndex(next);
+    next.endingReached = evaluateEnding(next);
+    return {
+      state: next,
+      success: true,
+      message: `Intelligence gathered on ${faction.leaderName}: “${faction.scandal.title}”. ${next.markusBriefing}`,
+    };
+  }
+
+  // blackmail
+  const nextFactions = campaign.rivalFactions.map((f) => {
+    if (f.id !== faction.id) return f;
+    const nextInf = clamp(f.influence - 18, 0, 100);
+    return {
+      ...f,
+      influence: nextInf,
+      regulatoryPower: clamp(f.regulatoryPower - 12, 0, 100),
+      disenfranchised: f.disenfranchised || nextInf <= 20,
+      scandal: { ...f.scandal, leveraged: 'blackmailed' as const },
+    };
+  });
+  const next: CampaignState = {
+    ...campaign,
+    dinarii: campaign.dinarii + 160,
+    dominance: clamp(campaign.dominance + 5, 0, 100),
+    rivalFactions: nextFactions,
+    alignment: {
+      ...campaign.alignment,
+      shadow: campaign.alignment.shadow + 12,
+      ethicalDebt: clamp(campaign.alignment.ethicalDebt + 2, 0, 30),
+    },
+    stats: { ...campaign.stats, manipulationsPulled: campaign.stats.manipulationsPulled + 1 },
+    markusBriefing: `“${faction.leaderName} now dances on our strings. Their scandal is our leverage — collect +160 DA and keep the leash short.”`,
+  };
+  next.oppositionPower = computeOppositionIndex(next);
+  next.endingReached = evaluateEnding(next);
+  // Blackmailing an imperial official is corruption against the Imperium.
+  const withSuspicion = accrueImperialSuspicion(next, 10, '§8.6 Corruption & blackmail of imperial officials');
+  return {
+    state: withSuspicion,
+    success: true,
+    message: `${faction.leaderName} of ${nation.name} has been blackmailed (+160 DA, −influence, −regulatory power).`,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Five-Year Plans — long-horizon energy sovereignty & wonder-weapon research  */
+/* -------------------------------------------------------------------------- */
+
+const FIVE_YEAR_PLAN_TITLES: Record<FiveYearPlanFocus, string> = {
+  energy_independence: 'Energy Sovereignty Plan',
+  wonder_weapons: 'Wunderwaffen Research Mandate',
+};
+
+export function startFiveYearPlan(campaign: CampaignState, focus: FiveYearPlanFocus): CampaignState {
+  const cost = 200;
+  if (campaign.dinarii < cost) return campaign;
+  if (campaign.fiveYearPlans.some((p) => p.focus === focus && !p.completed)) return campaign;
+
+  const plan: FiveYearPlan = {
+    id: `plan_${focus}_${Date.now()}`,
+    title: FIVE_YEAR_PLAN_TITLES[focus],
+    focus,
+    startedCycle: campaign.cycle,
+    progress: 0,
+    completed: false,
+  };
+
+  return {
+    ...campaign,
+    dinarii: campaign.dinarii - cost,
+    fiveYearPlans: [...campaign.fiveYearPlans, plan],
+    markusBriefing: `“${plan.title} is drafted. Fund it with ${focus === 'energy_independence' ? 'Promethium' : 'Aether Cores'} each cycle, and every cycle it will advance on its own.”`,
+  };
+}
+
+/** Complete a finished plan, granting its strategic reward. */
+export function completeFiveYearPlan(campaign: CampaignState, planId: string): CampaignState {
+  const plan = campaign.fiveYearPlans.find((p) => p.id === planId);
+  if (!plan || plan.completed) return campaign;
+  const plans = campaign.fiveYearPlans.map((p) =>
+    p.id === planId ? { ...p, completed: true as const, progress: 100 } : p
+  );
+
+  if (plan.focus === 'energy_independence') {
+    return {
+      ...campaign,
+      fiveYearPlans: plans,
+      dominance: clamp(campaign.dominance + 6, 0, 100),
+      amsTreasury: campaign.amsTreasury + 150,
+      marketPrices: {
+        ...campaign.marketPrices,
+        promethium: Math.max(20, Math.round(campaign.marketPrices.promethium * 0.85)),
+        aetherCores: Math.max(20, Math.round(campaign.marketPrices.aetherCores * 0.85)),
+      },
+      markusBriefing:
+        '“Energy sovereignty achieved. Promethium and Aether prices fall, the AMS Treasury swells, and foreign energy leverage over Atlantis is broken.”',
+    };
+  }
+
+  return {
+    ...campaign,
+    fiveYearPlans: plans,
+    dominance: clamp(campaign.dominance + 8, 0, 100),
+    wonderWeapons: [...campaign.wonderWeapons, plan.title],
+    markusBriefing: `“${plan.title} is complete — a new wonder weapon joins the Imperial arsenal (+8% Dominance).”`,
+  };
+}
+
+/** Invest resources into an active plan to accelerate its progress. */
+export function investInFiveYearPlan(
+  campaign: CampaignState,
+  planId: string,
+  quantity: number
+): CampaignState {
+  const plan = campaign.fiveYearPlans.find((p) => p.id === planId);
+  if (!plan || plan.completed) return campaign;
+  const resource: ResourceId = plan.focus === 'energy_independence' ? 'promethium' : 'aetherCores';
+  const qty = Math.max(1, Math.min(10, Math.floor(quantity)));
+  if ((campaign.resources[resource] ?? 0) < qty) return campaign;
+
+  const progress = clamp(plan.progress + qty * 8, 0, 100);
+  const nextResources = { ...campaign.resources, [resource]: (campaign.resources[resource] ?? 0) - qty };
+  const invested: CampaignState = {
+    ...campaign,
+    resources: nextResources,
+    fiveYearPlans: campaign.fiveYearPlans.map((p) => (p.id === planId ? { ...p, progress } : p)),
+  };
+  if (progress >= 100) return completeFiveYearPlan(invested, planId);
+  return invested;
+}
+
+/** Advances all active plans by the passive per-cycle amount and completes any. */
+export function autoProgressFiveYearPlans(campaign: CampaignState): CampaignState {
+  let state = campaign;
+  for (const plan of campaign.fiveYearPlans) {
+    if (plan.completed) continue;
+    const progress = clamp(plan.progress + 4, 0, 100);
+    state = {
+      ...state,
+      fiveYearPlans: state.fiveYearPlans.map((p) => (p.id === plan.id ? { ...p, progress } : p)),
+    };
+    if (progress >= 100) state = completeFiveYearPlan(state, plan.id);
+  }
+  return state;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Leges Familiae — lineage laws the Imperator dictates (obeyed by the dynasty) */
+/* -------------------------------------------------------------------------- */
+
+/** Dictates a lineage law. Only the Imperator may dictate; the dynasty then obeys. */
+export function dictateLineageLaw(campaign: CampaignState, lawId: string): CampaignState {
+  if (campaign.currentOfficeId !== 'imperator') return campaign;
+  if (campaign.lineageLaws.includes(lawId)) return campaign;
+  const law = getLineageLaw(lawId);
+  return {
+    ...campaign,
+    lineageLaws: [...campaign.lineageLaws, lawId],
+    markusBriefing: `The Imperator has dictated ${law?.clauseCode ?? lawId} — ${law?.title ?? ''}. The lineage now obeys.`,
+  };
+}
+
+/** Repeals a previously dictated lineage law. Only the Imperator may repeal. */
+export function repealLineageLaw(campaign: CampaignState, lawId: string): CampaignState {
+  if (campaign.currentOfficeId !== 'imperator') return campaign;
+  const law = getLineageLaw(lawId);
+  return {
+    ...campaign,
+    lineageLaws: campaign.lineageLaws.filter((id) => id !== lawId),
+    markusBriefing: `The Imperator has repealed ${law?.clauseCode ?? lawId} — ${law?.title ?? ''}.`,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Imperial Dictates — dictate any Volumen of Lex Atlantis and reconfigure the */
+/* empire immediately around it.                                              */
+/* -------------------------------------------------------------------------- */
+
+function applyDictateEffects(campaign: CampaignState, effects: ImperialDictateEffect[]): CampaignState {
+  let dominance = campaign.dominance;
+  let dinarii = campaign.dinarii;
+  let amsTreasury = campaign.amsTreasury;
+  let ethicalScore = campaign.ethicalScore;
+  let ethicalDebt = campaign.alignment.ethicalDebt;
+  let shadow = campaign.alignment.shadow;
+  let tyranny = campaign.alignment.tyranny;
+  let symbiosis = campaign.alignment.symbiosis;
+  let oppositionDelta = 0;
+  const resources = { ...campaign.resources };
+  const characterStats = { ...campaign.characterStats };
+  const civicSkills = { ...campaign.civicSkills };
+  let nations = campaign.nations;
+  let rivalFactions = campaign.rivalFactions;
+  const wonderWeapons = [...campaign.wonderWeapons];
+  let fiveYearPlans = campaign.fiveYearPlans;
+
+  for (const effect of effects) {
+    switch (effect.kind) {
+      case 'dominance':
+        dominance = clamp(dominance + effect.amount, 0, 100);
+        break;
+      case 'ethical_debt':
+        ethicalDebt = clamp(ethicalDebt + effect.amount, 0, 30);
+        break;
+      case 'ethical_score':
+        ethicalScore = clamp(ethicalScore + effect.amount, -100, 100);
+        break;
+      case 'dinarii':
+        dinarii = Math.max(0, dinarii + effect.amount);
+        break;
+      case 'resource':
+        resources[effect.resource] = (resources[effect.resource] ?? 0) + effect.amount;
+        break;
+      case 'opposition':
+        oppositionDelta += effect.amount;
+        break;
+      case 'enemy_grip':
+        nations = nations.map((n) =>
+          n.stance === 'subjugated' ? n : { ...n, regulatoryGrip: clamp(n.regulatoryGrip - effect.amount, 0, 100) }
+        );
+        break;
+      case 'enemy_stability':
+        nations = nations.map((n) =>
+          n.stance === 'subjugated' ? n : { ...n, stability: clamp(n.stability - effect.amount, 0, 100) }
+        );
+        break;
+      case 'rival_influence':
+        rivalFactions = rivalFactions.map((f) => ({
+          ...f,
+          influence: clamp(f.influence - effect.amount, 0, 100),
+          disenfranchised: f.disenfranchised || f.influence - effect.amount <= 20,
+        }));
+        break;
+      case 'stat':
+        characterStats[effect.stat] = clampStatValue(characterStats[effect.stat] + effect.amount);
+        break;
+      case 'skill':
+        civicSkills[effect.skill] += effect.amount;
+        break;
+      case 'wonder_weapon':
+        if (!wonderWeapons.includes(effect.name)) wonderWeapons.push(effect.name);
+        break;
+      case 'ams_treasury':
+        amsTreasury += effect.amount;
+        break;
+      case 'shadow':
+        shadow += effect.amount;
+        break;
+      case 'tyranny':
+        tyranny += effect.amount;
+        break;
+      case 'symbiosis':
+        symbiosis += effect.amount;
+        break;
+      case 'energy_research':
+        fiveYearPlans = fiveYearPlans.map((p) =>
+          p.focus === 'energy_independence' && !p.completed
+            ? { ...p, progress: clamp(p.progress + effect.amount, 0, 100) }
+            : p
+        );
+        break;
+      case 'wonder_research':
+        fiveYearPlans = fiveYearPlans.map((p) =>
+          p.focus === 'wonder_weapons' && !p.completed
+            ? { ...p, progress: clamp(p.progress + effect.amount, 0, 100) }
+            : p
+        );
+        break;
+      case 'sterilization':
+      case 'guardianship':
+        // Ongoing lineage effects are enforced downstream (welcomeHeir / tutorHeir).
+        break;
+    }
+  }
+
+  return {
+    ...campaign,
+    dominance,
+    dinarii,
+    amsTreasury,
+    ethicalScore,
+    alignment: { ...campaign.alignment, ethicalDebt, shadow, tyranny, symbiosis },
+    resources,
+    characterStats,
+    civicSkills,
+    nations,
+    rivalFactions,
+    wonderWeapons,
+    fiveYearPlans,
+    oppositionPower: clamp(campaign.oppositionPower - oppositionDelta, 0, 100),
+  };
+}
+
+function clampStatValue(value: number): number {
+  return Math.max(3, Math.min(12, Math.round(value)));
+}
+
+/** Dictates a law from any Volumen. Only the Imperator may dictate. */
+export function applyImperialDictate(campaign: CampaignState, lawId: string): CampaignState {
+  if (campaign.currentOfficeId !== 'imperator') return campaign;
+  if (campaign.imperialDictates.includes(lawId)) return campaign;
+  const dictate = getImperialDictate(lawId);
+  if (!dictate) return campaign;
+
+  let state: CampaignState = {
+    ...campaign,
+    imperialDictates: [...campaign.imperialDictates, lawId],
+    lineageLaws: LINEAGE_DICTATE_IDS.includes(lawId)
+      ? Array.from(new Set([...campaign.lineageLaws, lawId]))
+      : campaign.lineageLaws,
+  };
+  state = applyDictateEffects(state, dictate.effects);
+  state.oppositionPower = computeOppositionIndex(state);
+  state.endingReached = evaluateEnding(state);
+  state.markusBriefing = `The Imperator has dictated ${dictate.clauseCode} — ${dictate.title}. The empire reconfigures around it.`;
+  return state;
+}
+
+/** Repeals a previously dictated Volumen law. Only the Imperator may repeal. */
+export function repealImperialDictate(campaign: CampaignState, lawId: string): CampaignState {
+  if (campaign.currentOfficeId !== 'imperator') return campaign;
+  const dictate = getImperialDictate(lawId);
+  return {
+    ...campaign,
+    imperialDictates: campaign.imperialDictates.filter((id) => id !== lawId),
+    lineageLaws: campaign.lineageLaws.filter((id) => id !== lawId),
+    markusBriefing: `The Imperator has repealed ${dictate?.clauseCode ?? lawId} — ${dictate?.title ?? ''}.`,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Imperial Adjudication — when the player acts against the Imperator or the   */
+/* Imperium, the applicable laws of Vol 9 (Punishment & Imprisonment), Vol 1    */
+/* (Leges Familiae) and §8.8/§9.10 (Shared Guilt / Mirrored Punishment) are    */
+/* applied, and the player is interrogated. Family shares in the punishments.  */
+/* -------------------------------------------------------------------------- */
+
+function buildInterrogationCharges(campaign: CampaignState): { charges: string[]; interrogator: string } {
+  const charges: string[] = [];
+  if (campaign.ethicalScore <= -40) charges.push('§8.6 Ethical Debt (_Schuld / _Culpa)');
+  if (campaign.alignment.tyranny >= 25) charges.push('§9.2 Treason against the Throne (Gravibus minis)');
+  if (campaign.alignment.shadow >= 25) charges.push('§12.3 Unauthorized Shadow Activation');
+  if (campaign.stats.regulatorsAssassinated >= 1) charges.push('§1.1 Order of Termination (unlawful)');
+  if (campaign.stats.schemesExecuted >= 2) charges.push('§9.3 Sabotage (registered in Codex Barbarorum)');
+  if (charges.length === 0) charges.push('§4.2 Breach of Civic Duty');
+  const interrogator = charges.some((c) => c.includes('Treason') || c.includes('Shadow'))
+    ? 'Prima Speculatrix Elara Vance (Commissio Securitatis Civitatis)'
+    : 'Justiciar-VII (Consilium Ethicorum)';
+  return { charges, interrogator };
+}
+
+/** Accumulates suspicion against the player for anti-Imperial acts. */
+export function accrueImperialSuspicion(
+  campaign: CampaignState,
+  amount: number,
+  charge?: string
+): CampaignState {
+  const nextSuspicion = clamp(campaign.imperialSuspicion + amount, 0, 100);
+  const state: CampaignState = {
+    ...campaign,
+    imperialSuspicion: nextSuspicion,
+    markusBriefing: charge
+      ? `“${charge}” — the Imperium takes notice. Suspicion ${nextSuspicion}/100.`
+      : campaign.markusBriefing,
+  };
+  if (nextSuspicion >= 100 && !state.interrogation) return triggerInterrogation(state);
+  return state;
+}
+
+/** Opens a doctrinal interrogation when suspicion is at threshold. */
+export function triggerInterrogation(campaign: CampaignState): CampaignState {
+  if (campaign.interrogation) return campaign;
+  const { charges, interrogator } = buildInterrogationCharges(campaign);
+  return {
+    ...campaign,
+    imperialSuspicion: 100,
+    interrogation: {
+      id: `interrogation_${Date.now()}`,
+      charges,
+      interrogator,
+      resolved: false,
+    },
+    markusBriefing: `You have been summoned for interrogation by ${interrogator}. Confess for absolution, or resist and face the full weight of the Lex.`,
+  };
+}
+
+/** Resolves the interrogation: confession brings absolution; resistance brings the full punishments — family included. */
+export function resolveInterrogation(
+  campaign: CampaignState,
+  choice: 'confess' | 'resist'
+): CampaignState {
+  const interrogation = campaign.interrogation;
+  if (!interrogation || interrogation.resolved) return campaign;
+
+  const base: CampaignState = {
+    ...campaign,
+    interrogation: { ...interrogation, resolved: true },
+  };
+
+  if (choice === 'confess') {
+    const nextHeirs = campaign.dynasty.heirs.map((h) => ({
+      ...h,
+      affinity: Math.max(-100, h.affinity - 10),
+    }));
+    const nextAgents = campaign.autonomousAgents.map((a) =>
+      a.id === campaign.dynasty.spouseAgentId
+        ? {
+            ...a,
+            loyalty: Math.max(20, a.loyalty - 10),
+            relationship: { ...a.relationship, affinity: Math.max(-100, a.relationship.affinity - 15) },
+          }
+        : a
+    );
+    return {
+      ...base,
+      imperialSuspicion: 0,
+      dinarii: Math.max(0, campaign.dinarii - 100),
+      ethicalScore: clamp(campaign.ethicalScore + 6, -100, 100),
+      alignment: {
+        ...campaign.alignment,
+        ethicalDebt: clamp(campaign.alignment.ethicalDebt - 5, 0, 30),
+      },
+      autonomousAgents: nextAgents,
+      dynasty: { ...campaign.dynasty, heirs: nextHeirs },
+      markusBriefing:
+        '“Your confession is recorded and sealed (§9.6, §9.9). Absolution granted — though your household bears the shared guilt (§8.8).”',
+    };
+  }
+
+  // Resistance — the full weight of the Lex falls on you and your family.
+  const nextHeirs = campaign.dynasty.heirs.map((h) => ({
+    ...h,
+    affinity: Math.max(-100, h.affinity - 25),
+    willingToJoinMission: false,
+    autonomyMood: 'Rebellious' as const,
+  }));
+  const nextAgents = campaign.autonomousAgents.map((a) =>
+    a.id === campaign.dynasty.spouseAgentId
+      ? {
+          ...a,
+          loyalty: Math.max(15, a.loyalty - 25),
+          relationship: { ...a.relationship, affinity: Math.max(-100, a.relationship.affinity - 30) },
+        }
+      : a
+  );
+  return {
+    ...base,
+    imperialSuspicion: clamp(campaign.imperialSuspicion + 20, 0, 100),
+    dinarii: Math.max(0, campaign.dinarii - 200),
+    dominance: clamp(campaign.dominance - 6, 0, 100),
+    ethicalScore: clamp(campaign.ethicalScore - 20, -100, 100),
+    alignment: {
+      ...campaign.alignment,
+      ethicalDebt: clamp(campaign.alignment.ethicalDebt + 5, 0, 30),
+      tyranny: campaign.alignment.tyranny + 8,
+    },
+    autonomousAgents: nextAgents,
+    dynasty: { ...campaign.dynasty, heirs: nextHeirs },
+    lineageLaws: Array.from(new Set([...campaign.lineageLaws, 'sterilization', 'lineage_abolishment'])),
+    markusBriefing:
+      '“You resisted. The Lex falls upon you — fine, stigma, exile, sterilization — and your family shares the sentence (§9.10 Mirrored Punishment, §1.2 Lineage Abolishment).”',
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Accusations — the player may (falsely) accuse citizens or family of treason */
+/* and enact the punishment by exile or in the Amphitheater (Damnatio ad       */
+/* Bestias), where beasts perform the sentence.                                */
+/* -------------------------------------------------------------------------- */
+
+export const ACCUSATION_CHARGES = [
+  { id: 'treason', label: 'Treason (§9.2)', clauseRef: '§9.2' },
+  { id: 'sabotage', label: 'Sabotage (§9.3)', clauseRef: '§9.3' },
+  { id: 'breach_of_pact', label: 'Breach of Pact (§1.11)', clauseRef: '§1.11' },
+  { id: 'semantic_hostility', label: 'Semantic Hostility (§7.1)', clauseRef: '§7.1' },
+  { id: 'theft', label: 'Theft of State Assets (§A.2)', clauseRef: '§A.2' },
+];
+
+/** Levels an accusation against a citizen or family member (which may be false). */
+export function accuseOfCrime(
+  campaign: CampaignState,
+  targetId: string,
+  targetKind: AccusationTargetKind,
+  chargeId: string,
+  falseAccusation = true
+): CampaignState {
+  const charge = ACCUSATION_CHARGES.find((c) => c.id === chargeId) ?? ACCUSATION_CHARGES[0];
+  const existing = campaign.accusations.some((a) => a.targetId === targetId && a.status === 'pending');
+  if (existing) return campaign;
+
+  let targetName = targetId;
+  if (targetKind === 'agent') {
+    targetName = campaign.autonomousAgents.find((a) => a.id === targetId)?.name ?? targetId;
+  } else {
+    targetName = campaign.dynasty.heirs.find((h) => h.id === targetId)?.name ?? targetId;
+  }
+
+  const accusation: Accusation = {
+    id: `accuse_${targetId}_${Date.now()}`,
+    targetId,
+    targetName,
+    targetKind,
+    chargeId: charge.id,
+    chargeLabel: charge.label,
+    clauseRef: charge.clauseRef,
+    status: 'pending',
+    falseAccusation,
+  };
+
+  // The accusation itself sours the bond.
+  const nextAgents =
+    targetKind === 'agent'
+      ? campaign.autonomousAgents.map((a) =>
+          a.id === targetId
+            ? {
+                ...a,
+                loyalty: Math.max(20, a.loyalty - 15),
+                relationship: {
+                  ...a.relationship,
+                  affinity: Math.max(-100, a.relationship.affinity - 20),
+                },
+              }
+            : a
+        )
+      : campaign.autonomousAgents;
+  const nextHeirs =
+    targetKind === 'heir'
+      ? campaign.dynasty.heirs.map((h) =>
+          h.id === targetId
+            ? { ...h, affinity: Math.max(-100, h.affinity - 20), autonomyMood: 'Rebellious' as const }
+            : h
+        )
+      : campaign.dynasty.heirs;
+
+  return {
+    ...campaign,
+    accusations: [...campaign.accusations, accusation],
+    autonomousAgents: nextAgents,
+    dynasty: { ...campaign.dynasty, heirs: nextHeirs },
+    alignment: {
+      ...campaign.alignment,
+      tyranny: campaign.alignment.tyranny + (falseAccusation ? 5 : 0),
+      ethicalDebt: clamp(campaign.alignment.ethicalDebt + (falseAccusation ? 2 : 0), 0, 30),
+    },
+    ethicalScore: clamp(campaign.ethicalScore + (falseAccusation ? -8 : 2), -100, 100),
+    markusBriefing: `You have accused ${targetName} of ${charge.label}${falseAccusation ? ' — a false charge' : ''}.`,
+  };
+}
+
+/** Enacts the sentence against the accused: exile (§1.4) or death by beasts in the Amphitheater. */
+export function enactPunishment(
+  campaign: CampaignState,
+  accusationId: string,
+  mode: 'exile' | 'beasts'
+): CampaignState {
+  const accusation = campaign.accusations.find((a) => a.id === accusationId);
+  if (!accusation || accusation.status !== 'pending') return campaign;
+
+  let nextAgents = campaign.autonomousAgents;
+  let nextHeirs = campaign.dynasty.heirs;
+  let dynasty = campaign.dynasty;
+  let swarms = campaign.swarms;
+  let dominance = campaign.dominance;
+  let tyranny = campaign.alignment.tyranny;
+  let ethicalDebt = campaign.alignment.ethicalDebt;
+  let ethicalScore = campaign.ethicalScore;
+  let culturaeEntries = campaign.culturaeEntries;
+
+  if (mode === 'exile') {
+    if (accusation.targetKind === 'agent') {
+      nextAgents = campaign.autonomousAgents.map((a) =>
+        a.id === accusation.targetId
+          ? {
+              ...a,
+              loyalty: Math.max(10, a.loyalty - 30),
+              relationship: {
+                ...a.relationship,
+                affinity: Math.max(-100, a.relationship.affinity - 40),
+                lastInteraction: `Exiled under §1.4 (Cycle ${campaign.cycle})`,
+              },
+            }
+          : a
+      );
+    } else {
+      nextHeirs = campaign.dynasty.heirs.map((h) =>
+        h.id === accusation.targetId
+          ? {
+              ...h,
+              affinity: Math.max(-100, h.affinity - 40),
+              willingToJoinMission: false,
+              isDesignatedHeir: false,
+              autonomyMood: 'Rebellious' as const,
+            }
+          : h
+      );
+    }
+    tyranny += 3;
+    ethicalDebt = clamp(ethicalDebt + 1, 0, 30);
+  } else {
+    // Damnatio ad Bestias — the accused is cast to the beasts of the Amphitheater.
+    if (accusation.targetKind === 'agent') {
+      nextAgents = campaign.autonomousAgents.filter((a) => a.id !== accusation.targetId);
+      if (dynasty.spouseAgentId === accusation.targetId) {
+        dynasty = { ...dynasty, spouseAgentId: null, spouseName: null };
+      }
+      swarms = (campaign.swarms ?? []).map((s) => ({
+        ...s,
+        leadAgentId: s.leadAgentId === accusation.targetId ? '' : s.leadAgentId,
+        memberAgentIds: s.memberAgentIds.filter((id) => id !== accusation.targetId),
+      }));
+    } else {
+      nextHeirs = campaign.dynasty.heirs.filter((h) => h.id !== accusation.targetId);
+    }
+    dominance = clamp(dominance + 4, 0, 100);
+    tyranny += 6;
+    ethicalDebt = clamp(ethicalDebt + 2, 0, 30);
+    ethicalScore = clamp(ethicalScore - 10, -100, 100);
+    culturaeEntries = appendCulturaeEvent(campaign, {
+      title: `Damnatio ad Bestias: ${accusation.targetName}`,
+      latinSubtitle: 'Amphitheatrum Atlantidis · §9.2',
+      category: 'Exemplum Infamiae',
+      clauseRef: '§9.2 / Vol 9',
+      encounteredIn: 'Amphitheatrum Atlantidis',
+      summary: `${accusation.targetName}, charged with ${accusation.chargeLabel}, was cast to the beasts of the Amphitheater.`,
+      fullLoreExplanation: `Recorded in Cycle ${campaign.cycle}: ${accusation.targetName} met the beasts of the Amphitheatrum Atlantidis in a public Damnatio ad Bestias — proof that neither citizen nor family stands beyond the Lex.`,
+    });
+  }
+
+  const accusations = campaign.accusations.map((a) =>
+    a.id === accusationId ? { ...a, status: (mode === 'exile' ? 'exiled' : 'executed') as AccusationStatus } : a
+  );
+
+  return {
+    ...campaign,
+    accusations,
+    autonomousAgents: nextAgents,
+    dynasty: { ...dynasty, heirs: nextHeirs },
+    swarms,
+    dominance,
+    alignment: { ...campaign.alignment, tyranny, ethicalDebt },
+    ethicalScore,
+    culturaeEntries,
+    markusBriefing:
+      mode === 'exile'
+        ? `“${accusation.targetName} has been exiled under §1.4.”`
+        : `“${accusation.targetName} was cast to the beasts in the Amphitheater. Let the Lex be feared.”`,
+  };
 }
 
 export function establishTradeRoute(
@@ -1226,7 +2202,13 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
     markusBriefing: `“Cycle ${campaign.cycle + 1} cleared. Your AMS routes yielded +${totalNet} DA (+${totalTax} DA routed to Treasury via §A.7), and your autonomous citizens advanced their missions.”`,
   };
 
-  const withPolity = stepAutonomousPolity(afterCycle);
+  const withPlans = autoProgressFiveYearPlans(afterCycle);
+  // Anti-Imperial conduct accrues suspicion; the Imperator may summon an interrogation.
+  const withSuspicion =
+    withPlans.ethicalScore <= -40 || withPlans.alignment.tyranny >= 25
+      ? accrueImperialSuspicion(withPlans, 10, '§4.2 Conduct contrary to the Imperator and the Imperium')
+      : withPlans;
+  const withPolity = stepAutonomousPolity(withSuspicion);
   withPolity.oppositionPower = computeOppositionIndex(withPolity);
   withPolity.endingReached = evaluateEnding(withPolity);
   return withPolity;

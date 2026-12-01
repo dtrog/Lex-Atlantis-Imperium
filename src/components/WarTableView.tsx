@@ -2,13 +2,18 @@ import React, { useState } from 'react';
 import { ASSET_PATHS, RESOURCE_META } from '../game/data';
 import { AMS_REVISED_ALLOCATION } from '../game/optimizedCodex';
 import { computeImperiumSurvivalScore } from '../game/strategyEngine';
-import { CampaignState, GeopoliticalNewsEvent, MissionType, NationState } from '../game/types';
+import { CampaignState, GeopoliticalNewsEvent, MissionType, NationState, SleeperOrder } from '../game/types';
 
 interface WarTableViewProps {
   campaign: CampaignState;
   onDeclareAlliance: (nationId: string) => void;
   onDeclareWar: (nationId: string) => void;
   onExecuteScheme: (nationId: string) => void;
+  onPlantSleeperCell: (nationId: string) => void;
+  onActivateSleeperCell: (cellId: string) => void;
+  onInstructSleeperCell: (cellId: string, order: SleeperOrder) => void;
+  onExecuteSpyMission: (nationId: string, objective: 'gather_intel' | 'blackmail') => { success: boolean; message: string };
+  onInvestFiveYearPlan: (planId: string, quantity: number) => void;
   onEstablishTrade: (fromId: string, toId: string) => void;
   onLaunchMission: (nationId: string, type: MissionType, swarmId?: string) => void;
   onAdvanceCycle: () => void;
@@ -22,6 +27,11 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   onDeclareAlliance,
   onDeclareWar,
   onExecuteScheme,
+  onPlantSleeperCell,
+  onActivateSleeperCell,
+  onInstructSleeperCell,
+  onExecuteSpyMission,
+  onInvestFiveYearPlan,
   onEstablishTrade,
   onLaunchMission,
   onAdvanceCycle,
@@ -35,6 +45,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   const [newsLoading, setNewsLoading] = useState<boolean>(false);
   const [newsError, setNewsError] = useState<string | null>(null);
   const [newsBriefing, setNewsBriefing] = useState<string | null>(null);
+  const [spyNotice, setSpyNotice] = useState<string | null>(null);
 
   const survivalScore = computeImperiumSurvivalScore(campaign);
   const sanctuaryPowerPct = Math.min(100, (campaign.resources.aetherCores * 15 + campaign.resources.promethium * 8));
@@ -373,6 +384,61 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
             </div>
           )}
         </section>
+
+        {/* Five-Year Plans — Energy Sovereignty & Wonder-Weapon Research */}
+        <section className="gothic-panel rounded-md p-4 space-y-3">
+          <div className="border-b border-[#3B322B] pb-2.5">
+            <h3 className="font-display text-sm uppercase tracking-wider text-[#F5DBA0]">
+              Five-Year Plans
+            </h3>
+            <p className="text-xs text-[#A39887] mt-0.5">
+              Long-horizon energy sovereignty and Wunderwaffen research advance each cycle — invest Promethium or Aether Cores to accelerate them.
+            </p>
+          </div>
+          {campaign.fiveYearPlans.length === 0 ? (
+            <p className="text-xs text-[#A39887]">No five-year plans drafted.</p>
+          ) : (
+            <div className="space-y-2">
+              {campaign.fiveYearPlans.map((plan) => (
+                <div key={plan.id} className="bg-[#121016] border border-[#2F2823] rounded p-3 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-display text-[#F5DBA0]">{plan.title}</span>
+                    <span className={`font-mono-num text-[11px] ${plan.completed ? 'text-[#7CE0C9]' : 'text-[#D4A44A]'}`}>
+                      {plan.completed ? 'COMPLETE' : `${plan.progress}/100`}
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 bg-[#0F0D12] rounded overflow-hidden">
+                    <div className="h-full bg-[#D4A44A]" style={{ width: `${plan.progress}%` }} />
+                  </div>
+                  {!plan.completed && (
+                    <div className="flex items-center gap-2 text-[10px] text-[#A39887]">
+                      <span>Invest {plan.focus === 'energy_independence' ? 'Promethium' : 'Aether Cores'}:</span>
+                      <button
+                        type="button"
+                        onClick={() => onInvestFiveYearPlan(plan.id, 1)}
+                        className="px-2 py-0.5 bg-[#1D1A21] border border-[#4A3E33] rounded hover:border-[#D4A44A] text-[#EAE1D0]"
+                      >
+                        +1
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onInvestFiveYearPlan(plan.id, 5)}
+                        className="px-2 py-0.5 bg-[#1D1A21] border border-[#4A3E33] rounded hover:border-[#D4A44A] text-[#EAE1D0]"
+                      >
+                        +5
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {campaign.wonderWeapons.length > 0 && (
+            <div className="text-[11px] text-[#7CE0C9]">
+              Arsenal: {campaign.wonderWeapons.join(' · ')}
+            </div>
+          )}
+        </section>
       </div>
 
       {/* Right 4 Columns: Selected Nation Dossier & Strategic Operations */}
@@ -527,6 +593,122 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                   <span>Destabilize Government (Shadow Scheme)</span>
                   <span className="font-mono-num text-[#D4A44A]">85 DA</span>
                 </button>
+              )}
+
+              {/* Manus Velium Sleeper Cells — activate & command sabotage / terror */}
+              {selectedNation.stance !== 'subjugated' && (
+                <div className="space-y-1.5 pt-2 border-t border-[#3B322B]">
+                  <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
+                    Manus Velium Sleeper Cells
+                  </h4>
+                  {(() => {
+                    const cells = campaign.sleeperCells.filter(
+                      (c) => c.targetKind === 'nation' && c.targetId === selectedNation.id
+                    );
+                    if (cells.length === 0) {
+                      return (
+                        <button
+                          type="button"
+                          disabled={campaign.dinarii < 120}
+                          onClick={() => onPlantSleeperCell(selectedNation.id)}
+                          className="w-full px-3.5 py-2 bg-[#1D1624] text-[#E6C7F5] border border-[#6E487D] text-xs rounded hover:border-[#B778D6] disabled:opacity-45 transition-colors text-left flex items-center justify-between"
+                        >
+                          <span>Plant Sleeper Cell (Manus Velium)</span>
+                          <span className="font-mono-num text-[#D4A44A]">120 DA</span>
+                        </button>
+                      );
+                    }
+                    return (
+                      <div className="space-y-1.5">
+                        {cells.map((cell) => (
+                          <div
+                            key={cell.id}
+                            className="bg-[#141019] border border-[#4A3E33] rounded p-2.5 space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between text-[11px] font-mono-num">
+                              <span className="text-[#E6C7F5]">{cell.codename}</span>
+                              <span
+                                className={
+                                  cell.status === 'active' ? 'text-[#7CE0C9]' : 'text-[#A39887]'
+                                }
+                              >
+                                {cell.status.toUpperCase()}
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-[#A39887]">Loyalty {cell.loyalty} · §12.6</div>
+                            {cell.status === 'dormant' ? (
+                              <button
+                                type="button"
+                                onClick={() => onActivateSleeperCell(cell.id)}
+                                className="w-full py-1.5 bg-[#1B332E] text-[#98F0DB] border border-[#3DA68F] text-xs rounded hover:bg-[#22423B]"
+                              >
+                                Activate Cell
+                              </button>
+                            ) : (
+                              <div className="grid grid-cols-2 gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => onInstructSleeperCell(cell.id, 'sabotage')}
+                                  className="py-1.5 bg-[#1D1A21] text-[#EAE1D0] border border-[#4A3E33] text-xs rounded hover:border-[#D4A44A]"
+                                >
+                                  Sabotage
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onInstructSleeperCell(cell.id, 'terrorize')}
+                                  className="py-1.5 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] text-xs rounded hover:border-[#B83232]"
+                                >
+                                  Terrorize
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+
+              {/* Espionage — gather intelligence or blackmail enemy politicians */}
+              {selectedNation.stance !== 'subjugated' && (
+                <div className="space-y-1.5 pt-2 border-t border-[#3B322B]">
+                  <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
+                    Manus Velium Espionage
+                  </h4>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = onExecuteSpyMission(selectedNation.id, 'gather_intel');
+                        setSpyNotice(res.message);
+                      }}
+                      className="px-2.5 py-2 bg-[#102427] text-[#8CF5E7] border border-[#3EE8D2] text-xs rounded hover:bg-[#163338] text-left"
+                    >
+                      <div className="font-semibold">Gather Intelligence</div>
+                      <div className="text-[10px] text-[#A39887]">Infiltrate · Uncover scandal</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = onExecuteSpyMission(selectedNation.id, 'blackmail');
+                        setSpyNotice(res.message);
+                      }}
+                      className="px-2.5 py-2 bg-[#2A1F2D] text-[#E6C7F5] border border-[#6E487D] text-xs rounded hover:bg-[#382A45] text-left"
+                    >
+                      <div className="font-semibold">Blackmail Politicians</div>
+                      <div className="text-[10px] text-[#A39887]">Leverage scandal · +160 DA</div>
+                    </button>
+                  </div>
+                  {spyNotice && (
+                    <p className="text-[11px] text-[#C6BAA6] bg-[#12101A] border border-[#3B322B] rounded p-2 leading-relaxed">
+                      {spyNotice}
+                    </p>
+                  )}
+                  {campaign.markusBriefing && (
+                    <p className="text-[11px] text-[#F5DBA0]/90 italic leading-relaxed">{campaign.markusBriefing}</p>
+                  )}
+                </div>
               )}
 
               <div className="grid grid-cols-2 gap-2">

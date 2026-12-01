@@ -631,10 +631,10 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
                 <>
                   <button
                     type="button"
-                    onClick={() => setInput('Driving route and distance from Geneva, Switzerland to Athens, Greece')}
+                    onClick={() => setInput('Driving route and distance from Brussels, Belgium to Athens, Greece')}
                     className="text-[11px] px-2 py-1 rounded bg-[#141D24] border border-[#30566E] text-[#8AC4E8] hover:border-[#64A8D6]"
                   >
-                    Geneva → Athens Route
+                    Brussels → Athens Route
                   </button>
                   <button
                     type="button"
