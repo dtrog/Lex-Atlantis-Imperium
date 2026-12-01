@@ -1,0 +1,216 @@
+#!/usr/bin/env node
+/**
+ * Unified E2E Test Orchestrator for Lex-Atlantis: Imperium.
+ * Usage:
+ *   node tests/e2e/run-e2e.mjs [--tier=1|2|3|4] [--swiftshader] [--build] [--json=<path>] [--filter=<pattern>]
+ */
+
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { AppDriver } from './app-driver.mjs';
+import { registerTests as registerTier1 } from './tier1-features.e2e.mjs';
+import { registerTests as registerTier2 } from './tier2-boundaries.e2e.mjs';
+import { registerTests as registerTier3 } from './tier3-combinations.e2e.mjs';
+import { registerTests as registerTier4 } from './tier4-scenarios.e2e.mjs';
+
+function parseArgs(argv) {
+  const opts = {
+    tiers: new Set([1, 2, 3, 4]),
+    swiftshader: false,
+    build: false,
+    jsonPath: null,
+    filter: null,
+  };
+
+  for (const arg of argv) {
+    if (arg === '--swiftshader') {
+      opts.swiftshader = true;
+    } else if (arg === '--build') {
+      opts.build = true;
+    } else if (arg.startsWith('--tier=')) {
+      const raw = arg.slice('--tier='.length);
+      const parsed = raw
+        .split(',')
+        .map((s) => Number(s.trim()))
+        .filter((n) => [1, 2, 3, 4].includes(n));
+      if (parsed.length === 0) {
+        throw new Error(`Invalid --tier argument: ${arg}`);
+      }
+      opts.tiers = new Set(parsed);
+    } else if (arg.startsWith('--json=')) {
+      opts.jsonPath = arg.slice('--json='.length);
+    } else if (arg.startsWith('--filter=')) {
+      opts.filter = new RegExp(arg.slice('--filter='.length), 'i');
+    } else {
+      throw new Error(`Unknown CLI argument: ${arg}`);
+    }
+  }
+
+  return opts;
+}
+
+function withTimeout(promise, ms, label) {
+  let timer;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`Test "${label}" timed out after ${ms}ms`));
+    }, ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const allTests = [];
+  const register = (tc) => {
+    allTests.push(tc);
+  };
+
+  registerTier1(register);
+  registerTier2(register);
+  registerTier3(register);
+  registerTier4(register);
+
+  const selected = allTests.filter((tc) => {
+    if (!opts.tiers.has(tc.tier)) return false;
+    if (opts.filter && !opts.filter.test(`${tc.id} ${tc.feature} ${tc.track} ${tc.name}`)) {
+      return false;
+    }
+    return true;
+  });
+
+  console.log(
+    `[E2E] Launching Lex-Atlantis: Imperium E2E Runner (tiers=${Array.from(opts.tiers).join(',')}, swiftshader=${opts.swiftshader}, build=${opts.build}, tests=${selected.length})`
+  );
+
+  const startedAt = Date.now();
+  const driver = await AppDriver.start({
+    build: opts.build,
+    swiftshader: opts.swiftshader,
+  });
+
+  const results = [];
+  let testsSinceRecycle = 0;
+  let webglTestsSinceRecycle = 0;
+
+  async function runSingleTest(tc) {
+    return await withTimeout(tc.run(driver), 35_000, `${tc.id} ${tc.name}`);
+  }
+
+  try {
+    for (let i = 0; i < selected.length; i++) {
+      const tc = selected[i];
+      const isWebGlTest =
+        tc.track === 'r2_world3d_anim' ||
+        tc.track === 'r2_citadel_anim' ||
+        tc.track === 'r3_integration' ||
+        /F7|F8|F9|F10|F11|F12|F13|F14|F15/.test(tc.feature);
+
+      if (i > 0 && (testsSinceRecycle >= 15 || webglTestsSinceRecycle >= 6)) {
+        await driver.relaunchBrowser();
+        testsSinceRecycle = 0;
+        webglTestsSinceRecycle = 0;
+      }
+
+      const t0 = Date.now();
+      let status = 'passed';
+      let errorMessage = null;
+      try {
+        await runSingleTest(tc);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (/CDP WebSocket closed|CDP call timed out|timed out after 35000ms/i.test(msg)) {
+          await driver.relaunchBrowser().catch(() => {});
+          testsSinceRecycle = 0;
+          webglTestsSinceRecycle = 0;
+          try {
+            await runSingleTest(tc);
+          } catch (retryErr) {
+            status = 'failed';
+            errorMessage = retryErr instanceof Error ? retryErr.message : String(retryErr);
+          }
+        } else {
+          status = 'failed';
+          errorMessage = msg;
+        }
+      }
+      testsSinceRecycle++;
+      if (isWebGlTest) webglTestsSinceRecycle++;
+      const durationMs = Date.now() - t0;
+      results.push({
+        id: tc.id,
+        tier: tc.tier,
+        feature: tc.feature,
+        track: tc.track,
+        name: tc.name,
+        status,
+        durationMs,
+        error: errorMessage,
+      });
+
+      const badge = status === 'passed' ? 'PASS' : 'FAIL';
+      console.log(
+        `[${i + 1}/${selected.length}] ${badge} ${tc.id} [T${tc.tier}|${tc.feature}|${tc.track}] (${durationMs}ms) — ${tc.name}`
+      );
+      if (errorMessage) {
+        console.log(`    ↳ ${errorMessage.split('\n')[0]}`);
+      }
+    }
+  } finally {
+    await driver.close();
+  }
+
+  const totalMs = Date.now() - startedAt;
+  const passedCount = results.filter((r) => r.status === 'passed').length;
+  const failedCount = results.length - passedCount;
+
+  const byTier = {};
+  const byTrack = {};
+  for (const r of results) {
+    const tk = `Tier ${r.tier}`;
+    if (!byTier[tk]) byTier[tk] = { total: 0, passed: 0, failed: 0 };
+    byTier[tk].total++;
+    byTier[tk][r.status]++;
+
+    if (!byTrack[r.track]) byTrack[r.track] = { total: 0, passed: 0, failed: 0 };
+    byTrack[r.track].total++;
+    byTrack[r.track][r.status]++;
+  }
+
+  console.log('\n=== E2E Summary ===');
+  console.log(`Total: ${passedCount}/${results.length} passed, ${failedCount} failed (${(totalMs / 1000).toFixed(1)}s)`);
+  console.log('By Tier:');
+  for (const [k, v] of Object.entries(byTier)) {
+    console.log(`  ${k}: ${v.passed}/${v.total} passed (${v.failed} failed)`);
+  }
+  console.log('By Track:');
+  for (const [k, v] of Object.entries(byTrack)) {
+    console.log(`  ${k}: ${v.passed}/${v.total} passed (${v.failed} failed)`);
+  }
+
+  const report = {
+    timestamp: new Date().toISOString(),
+    swiftshader: opts.swiftshader,
+    totalDurationMs: totalMs,
+    total: results.length,
+    passed: passedCount,
+    failed: failedCount,
+    byTier,
+    byTrack,
+    results,
+  };
+
+  if (opts.jsonPath) {
+    const absJson = path.resolve(opts.jsonPath);
+    await mkdir(path.dirname(absJson), { recursive: true });
+    await writeFile(absJson, JSON.stringify(report, null, 2), 'utf8');
+    console.log(`JSON report written to ${absJson}`);
+  }
+
+  process.exitCode = failedCount === 0 && results.length > 0 ? 0 : 1;
+}
+
+main().catch((err) => {
+  console.error('[E2E] Fatal runner error:', err);
+  process.exitCode = 1;
+});

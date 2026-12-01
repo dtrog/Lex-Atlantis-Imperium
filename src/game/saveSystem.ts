@@ -95,6 +95,7 @@ export function normalizeCampaignState(
   return {
     ...cloned,
     activeNewsEvents: Array.isArray(cloned.activeNewsEvents) ? cloned.activeNewsEvents : [],
+    standingMissions: Array.isArray(cloned.standingMissions) ? cloned.standingMissions : [],
     polityChronicle: Array.isArray(cloned.polityChronicle) ? cloned.polityChronicle : [],
     installedFeatures: Array.isArray(cloned.installedFeatures) ? cloned.installedFeatures : [],
     architectHistory: Array.isArray(cloned.architectHistory) ? cloned.architectHistory : [],

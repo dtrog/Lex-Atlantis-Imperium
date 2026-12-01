@@ -113,15 +113,6 @@ export const CodexView: React.FC<CodexViewProps> = ({
   const [scholarLoading, setScholarLoading] = useState<boolean>(false);
   const [scholarError, setScholarError] = useState<string | null>(null);
 
-  // Lyria Imperial Music Hall
-  const [musicPrompt, setMusicPrompt] = useState<string>(
-    'Dark cyberpunk Roman-Atlantean orchestral anthem with low cello ostinato, brass horns, and subtle neon synth pulses.'
-  );
-  const [musicAudioUrl, setMusicAudioUrl] = useState<string | null>(null);
-  const [musicNotes, setMusicNotes] = useState<string | null>(null);
-  const [musicLoading, setMusicLoading] = useState<boolean>(false);
-  const [musicError, setMusicError] = useState<string | null>(null);
-
   const companion = getActiveCompanionDef(campaign);
   const companionMotivation = useMemo(() => buildCompanionMotivation(campaign), [campaign]);
   const moral = getMoralAlignmentInfo(campaign.ethicalScore);
@@ -368,29 +359,6 @@ export const CodexView: React.FC<CodexViewProps> = ({
       setScholarError('Network error reaching /api/explain-lore.');
     } finally {
       setScholarLoading(false);
-    }
-  };
-
-  const handleGenerateMusic = async () => {
-    setMusicLoading(true);
-    setMusicError(null);
-    try {
-      const res = await fetch('/api/generate-music', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: musicPrompt }),
-      });
-      const data = (await res.json()) as { audioDataUrl?: string; notes?: string; error?: string };
-      if (!res.ok || data.error || !data.audioDataUrl) {
-        setMusicError(data.error || 'Lyria music generation returned no audio clip.');
-      } else {
-        setMusicAudioUrl(data.audioDataUrl);
-        setMusicNotes(data.notes || null);
-      }
-    } catch {
-      setMusicError('Network error reaching /api/generate-music.');
-    } finally {
-      setMusicLoading(false);
     }
   };
 
@@ -1299,46 +1267,21 @@ export const CodexView: React.FC<CodexViewProps> = ({
             </div>
           </div>
 
-          {/* 3D Citadel + Lyria Imperial Conservatory */}
+          {/* 3D Citadel + Imperial Conservatory */}
           <CitadelScene3D campaign={campaign} />
 
           <section className="gothic-panel rounded-md p-5 space-y-3">
             <div className="border-b border-[#3B322B] pb-3">
               <h3 className="font-display text-base text-[#F5DBA0]">
-                Imperial Conservatory & Lyria Score Generator
+                Imperial Conservatory
               </h3>
               <p className="text-xs text-[#A39887] mt-0.5">
-                Compose a custom 30-second dark cyberpunk-Roman orchestral clip via Gemini Lyria (`lyria-3-clip-preview`).
+                The four-track cyberpunk-Roman soundtrack — Basilica of Precedent, Amphitheatrum, Sanctuarium Aetheris, and Nocturne of Manus Velium — is performed live from the Codex Manual &amp; Music Hall.
               </p>
             </div>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                value={musicPrompt}
-                onChange={(e) => setMusicPrompt(e.target.value)}
-                aria-label="Imperial music composition prompt"
-                className="flex-1 min-w-0 px-3 py-2 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0] focus:outline-none focus:border-[#D4A44A]"
-              />
-              <button
-                type="button"
-                disabled={musicLoading}
-                onClick={handleGenerateMusic}
-                className="px-4 py-2 bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider rounded hover:bg-[#E4B860] disabled:opacity-45 whitespace-nowrap shrink-0"
-              >
-                {musicLoading ? 'Composing Clip...' : 'Compose Imperial Score'}
-              </button>
-            </div>
-            {musicError && (
-              <div role="alert" className="text-xs text-[#F08E8E] bg-[#261417] border border-[#732B2B] rounded p-3">
-                {musicError}
-              </div>
-            )}
-            {musicAudioUrl && (
-              <div className="gothic-surface p-3.5 rounded space-y-2">
-                <audio controls src={musicAudioUrl} className="w-full" />
-                {musicNotes && <p className="text-xs text-[#A39887]">{musicNotes}</p>}
-              </div>
-            )}
+            <p className="text-xs text-[#C6BAA6] leading-relaxed">
+              Open <span className="font-display text-[#F5DBA0]">Manual, Video &amp; Music</span> (the Codex manual) to play the built-in Imperial score. Custom score composition is provided by whichever active LLM you configure; no provider-specific music service is required.
+            </p>
           </section>
         </div>
       )}

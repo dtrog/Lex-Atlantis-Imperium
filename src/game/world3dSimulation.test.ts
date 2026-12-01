@@ -1,0 +1,443 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  THEME_RIG_PALETTES,
+  buildArticulatedHumanoid,
+  createActorAnimController,
+  type VisualThemeId,
+} from '../components/scene3d';
+import {
+  ARENA_CENTER_WORLD,
+  ArenaDuelSimulator,
+  BarbarianFrontierSimulator,
+  HEIR_ATTACK_DURATION,
+  NpcCrowdController,
+  SOVEREIGN_BOUNDS,
+  computeCitizenPatrolPose,
+  computeHeirCourtyardPose,
+  computeHouseholdHoundPatrolPose,
+  computeSoftwareGlCooldownMs,
+  computeSovereignStep,
+  computeStructuralSceneKey,
+  isSoftwareWebGLRendererName,
+  resolveCitizenArchetype,
+  resolveSovereignRigOptions,
+  shouldThrottleSoftwareFrame,
+} from '../components/world3d';
+import { createInitialCampaign } from './strategyEngine';
+
+const TEST_PROFILE = {
+  name: 'Aurelia Vance',
+  gender: 'female' as const,
+  roleId: 'arbitrator' as const,
+  companionId: 'justiciar' as const,
+  sigilId: 'aquila' as const,
+};
+
+test('computeStructuralSceneKey ignores volatile campaign fields and reacts to structural changes', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const keyBase = computeStructuralSceneKey(base, 'Civis Aspirans');
+
+  // Volatile mutations must NOT change structural key
+  const volatileMutated = {
+    ...base,
+    dinarii: base.dinarii + 9999,
+    dominance: 87,
+    cycle: base.cycle + 12,
+    ethicalScore: -44,
+    polityTick: base.polityTick + 50,
+    xp: base.xp + 500,
+    level: base.level + 3,
+    stats: { ...base.stats, schemesExecuted: base.stats.schemesExecuted + 7 },
+  };
+  assert.equal(
+    computeStructuralSceneKey(volatileMutated, 'Civis Aspirans'),
+    keyBase,
+  );
+
+  // Structural mutations MUST change structural key
+  assert.notEqual(
+    computeStructuralSceneKey({ ...base, visualTheme: 'cyber_cyan' }, 'Civis Aspirans'),
+    keyBase,
+  );
+  assert.notEqual(
+    computeStructuralSceneKey(
+      { ...base, profile: { ...base.profile, gender: 'male' } },
+      'Civis Aspirans',
+    ),
+    keyBase,
+  );
+  assert.notEqual(
+    computeStructuralSceneKey(base, 'Consiliarius Legalis'),
+    keyBase,
+  );
+  assert.notEqual(
+    computeStructuralSceneKey({ ...base, gladiatorWins: base.gladiatorWins + 1 }, 'Civis Aspirans'),
+    keyBase,
+  );
+  assert.notEqual(
+    computeStructuralSceneKey(
+      {
+        ...base,
+        rivalFactions: base.rivalFactions.map((r, i) =>
+          i === 0 ? { ...r, disenfranchised: !r.disenfranchised } : r,
+        ),
+      },
+      'Civis Aspirans',
+    ),
+    keyBase,
+  );
+});
+
+test('resolveSovereignRigOptions & resolveCitizenArchetype map genders, themes, and citizen roles accurately', () => {
+  const themes = Object.keys(THEME_RIG_PALETTES) as VisualThemeId[];
+  for (const visualTheme of themes) {
+    for (const gender of ['male', 'female'] as const) {
+      const camp = {
+        ...createInitialCampaign({ ...TEST_PROFILE, gender }),
+        visualTheme,
+      };
+      const opts = resolveSovereignRigOptions(camp, true, false);
+      assert.equal(opts.archetype, 'sovereign');
+      assert.equal(opts.gender, gender);
+      assert.equal(opts.visualTheme, visualTheme);
+      assert.equal(opts.castShadow, true);
+      assert.equal(opts.receiveShadow, false);
+      const rig = buildArticulatedHumanoid(opts);
+      assert.equal(rig.kind, 'humanoid');
+      assert.ok(rig.parts.halo);
+      rig.dispose();
+    }
+  }
+
+  assert.equal(resolveCitizenArchetype('custos_umbrae'), 'shadow_agent');
+  assert.equal(resolveCitizenArchetype('consiliarius_legalis'), 'councillor');
+  assert.equal(resolveCitizenArchetype('consiliarius_ethicorum'), 'councillor');
+  assert.equal(resolveCitizenArchetype('consiliarius_integritatis'), 'councillor');
+  assert.equal(resolveCitizenArchetype('legifer'), 'councillor');
+  assert.equal(resolveCitizenArchetype('civis_merchant'), 'citizen');
+  assert.equal(resolveCitizenArchetype('civis_gladiator'), 'citizen');
+  assert.equal(resolveCitizenArchetype('vetting_agent'), 'citizen');
+});
+
+test('computeSovereignStep enforces bounds, acropolis elevation, WASD/target locomotion, and NaN dt safety', () => {
+  // WASD north toward Palace Acropolis
+  let x = 0;
+  let z = -1.5;
+  let yaw = 0;
+  for (let i = 0; i < 10; i++) {
+    const step = computeSovereignStep({
+      x,
+      z,
+      targetX: 5,
+      targetZ: 5,
+      yaw,
+      pressedKeys: new Set(['w']),
+      dt: 0.05,
+    });
+    x = step.x;
+    z = step.z;
+    yaw = step.yaw;
+    assert.equal(step.moving, true);
+    assert.equal(step.targetX, null);
+    assert.equal(step.targetZ, null);
+  }
+  const onPlinth = computeSovereignStep({
+    x,
+    z,
+    targetX: null,
+    targetZ: null,
+    yaw,
+    pressedKeys: new Set(),
+    dt: 0.05,
+  });
+  assert.equal(onPlinth.onAcropolis, true);
+  assert.equal(onPlinth.y, 1.1);
+  assert.equal(onPlinth.moving, false);
+
+  // Bounds clamping
+  const clamped = computeSovereignStep({
+    x: -50,
+    z: -99,
+    targetX: null,
+    targetZ: null,
+    yaw: 0,
+    pressedKeys: new Set(['a', 'w']),
+    dt: Number.NaN,
+  });
+  assert.ok(clamped.x >= SOVEREIGN_BOUNDS.minX && clamped.x <= SOVEREIGN_BOUNDS.maxX);
+  assert.ok(clamped.z >= SOVEREIGN_BOUNDS.minZ && clamped.z <= SOVEREIGN_BOUNDS.maxZ);
+  assert.equal(clamped.y, 0.02);
+
+  // Click-to-walk arrival
+  let walk = computeSovereignStep({
+    x: 0,
+    z: 0,
+    targetX: 0.5,
+    targetZ: 0,
+    yaw: 0,
+    pressedKeys: new Set(),
+    dt: 0.05,
+  });
+  assert.equal(walk.moving, true);
+  for (let i = 0; i < 6; i++) {
+    walk = computeSovereignStep({
+      x: walk.x,
+      z: walk.z,
+      targetX: walk.targetX,
+      targetZ: walk.targetZ,
+      yaw: walk.yaw,
+      pressedKeys: new Set(),
+      dt: 0.05,
+    });
+  }
+  assert.equal(walk.moving, false);
+  assert.equal(walk.targetX, null);
+});
+
+test('ArenaDuelSimulator cycles through idle, move, attack, hit, defeat, and recover with typed VFX cues', () => {
+  const sim = new ArenaDuelSimulator();
+  const seenStates = new Map<string, Set<string>>([
+    ['murmillo', new Set()],
+    ['retiarius', new Set()],
+    ['arenaLion', new Set()],
+  ]);
+  const seenVfxKinds = new Set<string>();
+
+  // Simulate ~18 seconds (> 2 full bouts so murmillo, retiarius, and lion all attack/hit/defeat)
+  for (let i = 0; i < 360; i++) {
+    const cues = sim.step(0.05);
+    for (const actor of sim.getActors()) {
+      seenStates.get(actor.id)?.add(actor.state);
+      assert.ok(Number.isFinite(actor.x) && Number.isFinite(actor.z) && Number.isFinite(actor.yaw));
+    }
+    for (const cue of cues) {
+      seenVfxKinds.add(cue.kind);
+      const coords =
+        cue.kind === 'slashArc'
+          ? cue.origin
+          : cue.kind === 'projectile'
+            ? cue.from
+            : cue.position;
+      assert.ok(coords.every((n) => Number.isFinite(n)));
+      assert.ok(Math.hypot(coords[0] - ARENA_CENTER_WORLD[0], coords[2] - ARENA_CENTER_WORLD[2]) < 5);
+    }
+  }
+
+  for (const id of ['murmillo', 'retiarius', 'arenaLion']) {
+    const states = seenStates.get(id)!;
+    assert.ok(states.has('idle'), `${id} should enter idle`);
+    assert.ok(states.has('move'), `${id} should enter move`);
+    assert.ok(states.has('attack'), `${id} should enter attack`);
+    assert.ok(states.has('defeat'), `${id} should enter defeat across bouts`);
+  }
+  assert.ok(seenStates.get('murmillo')!.has('hit'));
+  assert.ok(seenStates.get('retiarius')!.has('hit'));
+  assert.ok(sim.getBoutCount() >= 2);
+  assert.ok(seenVfxKinds.has('slashArc'));
+  assert.ok(seenVfxKinds.has('projectile'));
+  assert.ok(seenVfxKinds.has('hitBurst'));
+  assert.ok(seenVfxKinds.has('shockwaveRing'));
+  assert.ok(seenVfxKinds.has('callout'));
+
+  const clashCues = sim.triggerClash();
+  assert.ok(clashCues.length >= 2);
+  assert.equal(sim.murmillo.state, 'attack');
+  assert.equal(sim.retiarius.state, 'hit');
+});
+
+test('BarbarianFrontierSimulator patrols bounded terrain and completes interactive skirmish defeat/rally cycle', () => {
+  const sim = new BarbarianFrontierSimulator();
+  const ambientSeen = new Set<string>();
+
+  for (let i = 0; i < 80; i++) {
+    sim.step(0.05);
+    for (const actor of sim.getActors()) {
+      ambientSeen.add(actor.state);
+      assert.ok(actor.x >= -2.65 && actor.x <= 2.65);
+      assert.ok(actor.z >= -2.65 && actor.z <= 0.65);
+    }
+  }
+  assert.ok(ambientSeen.has('move') || ambientSeen.has('idle'));
+  assert.ok(ambientSeen.has('attack'));
+
+  const initCues = sim.triggerSkirmish();
+  assert.ok(initCues.length >= 2);
+  assert.equal(sim.getPhase(), 'skirmish_charge');
+  assert.equal(sim.warlord.state, 'attack');
+
+  const skirmishStates = new Set<string>();
+  const skirmishPhases = new Set<string>();
+  for (let i = 0; i < 90; i++) {
+    sim.step(0.05);
+    skirmishPhases.add(sim.getPhase());
+    skirmishStates.add(sim.warlord.state);
+  }
+  assert.ok(skirmishPhases.has('skirmish_impact'));
+  assert.ok(skirmishPhases.has('skirmish_rout'));
+  assert.ok(skirmishPhases.has('skirmish_rally'));
+  assert.ok(skirmishPhases.has('ambient_patrol'));
+  assert.ok(skirmishStates.has('hit'));
+  assert.ok(skirmishStates.has('defeat'));
+  assert.ok(skirmishStates.has('move'));
+});
+
+test('NpcCrowdController & patrol helpers keep Curia citizens, heirs, and household hound bounded and animated', () => {
+  const crowd = new NpcCrowdController(7, 4);
+  const citizenStates = new Set<string>();
+  const houndStates = new Set<string>();
+  const heirStates = new Set<string>();
+
+  for (let step = 0; step < 240; step++) {
+    const t = step * 0.08;
+    crowd.update(t, 7, [true, false, true, false]);
+
+    for (let i = 0; i < 7; i++) {
+      const c = crowd.citizenPoses[i];
+      citizenStates.add(c.state);
+      const dist = Math.hypot(c.x - (-10.2), c.z - (-3.5));
+      assert.ok(dist >= 2.8 && dist <= 3.4, `citizen ${i} out of Curia ring: ${dist}`);
+    }
+
+    const hd = crowd.houndPose;
+    houndStates.add(hd.state);
+    const hdDist = Math.hypot(hd.x - (-8.2), hd.z - 7.6);
+    assert.ok(Math.abs(hdDist - 1.35) < 0.05, `hound drifted from fountain orbit: ${hdDist}`);
+
+    heirStates.add(crowd.heirPoses[0].state);
+  }
+
+  assert.ok(citizenStates.has('idle') && citizenStates.has('move'));
+  assert.ok(houndStates.has('idle') && houndStates.has('move'));
+  assert.ok(heirStates.has('attack'), 'martial heir should perform periodic sword practice');
+
+  // Verify direct pure helpers return finite poses
+  const cDirect = computeCitizenPatrolPose({ index: 2, elapsed: 3.1 });
+  const hDirect = computeHeirCourtyardPose(0, 0.2, true);
+  const dDirect = computeHouseholdHoundPatrolPose(1.5);
+  assert.ok(Number.isFinite(cDirect.yaw));
+  assert.equal(hDirect.state, 'attack');
+  assert.ok(Number.isFinite(dDirect.x));
+});
+
+test('NpcCrowdController frame-0 seeding places citizens, spouse, heirs, and hound at valid patrol positions away from origin', () => {
+  const crowd = new NpcCrowdController(7, 4);
+  crowd.update(0, 5, [true, false]);
+
+  for (let i = 0; i < 5; i++) {
+    const c = crowd.citizenPoses[i];
+    assert.ok(Math.hypot(c.x, c.z) > 5, `citizen ${i} should not spawn at (0,0,0)`);
+    assert.ok(Number.isFinite(c.yaw));
+    assert.ok(c.state === 'idle' || c.state === 'move');
+  }
+
+  assert.ok(Math.hypot(crowd.spousePose.x, crowd.spousePose.z) > 5, 'spouse should not spawn at (0,0,0)');
+  assert.ok(Number.isFinite(crowd.spousePose.yaw));
+
+  assert.ok(Math.hypot(crowd.heirPoses[0].x, crowd.heirPoses[0].z) > 5, 'martial heir should not spawn at (0,0,0)');
+  assert.equal(crowd.heirPoses[0].state, 'attack');
+  assert.equal(crowd.heirPoses[0].attackVariant, 'slash');
+
+  assert.ok(Math.hypot(crowd.heirPoses[1].x, crowd.heirPoses[1].z) > 5, 'scholar heir should not spawn at (0,0,0)');
+  assert.notEqual(crowd.heirPoses[1].state, 'attack');
+
+  assert.ok(Math.hypot(crowd.houndPose.x, crowd.houndPose.z) > 5, 'hound should not spawn at (0,0,0)');
+  assert.ok(Number.isFinite(crowd.houndPose.yaw));
+});
+
+test('computeHeirCourtyardPose attack window matches HEIR_ATTACK_DURATION without double-triggering ActorAnimController', () => {
+  // Measure continuous attack window length at index 0
+  const dt = 0.01;
+  let attackTicks = 0;
+  for (let i = 0; i < 200; i++) {
+    const pose = computeHeirCourtyardPose(0, i * dt, true);
+    if (pose.state === 'attack') {
+      attackTicks += 1;
+    } else {
+      break;
+    }
+  }
+  const measuredWindowSec = attackTicks * dt;
+  assert.ok(
+    Math.abs(measuredWindowSec - HEIR_ATTACK_DURATION) <= dt + 1e-6,
+    `expected attack window ~${HEIR_ATTACK_DURATION}s, got ${measuredWindowSec}s`,
+  );
+
+  // Simulate ImperiumWorld3DView heir controller driving across a full 7s cycle
+  const rig = buildArticulatedHumanoid({ archetype: 'heir', scale: 0.68, weaponKind: 'sword' });
+  const ctrl = createActorAnimController(rig);
+  let wasAttacking = false;
+  let attackTriggerCount = 0;
+
+  for (let step = 0; step < 350; step++) {
+    const elapsed = step * 0.02;
+    const pose = computeHeirCourtyardPose(0, elapsed, true);
+    if (pose.state === 'attack') {
+      if (!wasAttacking) {
+        ctrl.setState('attack', {
+          variant: pose.attackVariant ?? 'slash',
+          duration: HEIR_ATTACK_DURATION,
+        });
+        wasAttacking = true;
+        attackTriggerCount += 1;
+      }
+    } else {
+      wasAttacking = false;
+      if (ctrl.getState() !== 'attack') {
+        ctrl.setState(pose.state);
+      }
+    }
+    ctrl.update(0.02, elapsed);
+  }
+
+  assert.equal(
+    attackTriggerCount,
+    2,
+    '7s simulation across ~6.92s cycle should trigger exactly 2 practice swings (1 per window)',
+  );
+  rig.dispose();
+});
+
+test('isSoftwareWebGLRendererName detects software rasterizers from gl.RENDERER or UNMASKED_RENDERER_WEBGL', () => {
+  assert.equal(isSoftwareWebGLRendererName('Google SwiftShader'), true);
+  assert.equal(isSoftwareWebGLRendererName('llvmpipe (LLVM 15.0.7, 256 bits)'), true);
+  assert.equal(isSoftwareWebGLRendererName('softpipe'), true);
+  assert.equal(isSoftwareWebGLRendererName('Microsoft Basic Render Driver'), true);
+  assert.equal(isSoftwareWebGLRendererName('WebKit WebGL Software'), true);
+
+  assert.equal(isSoftwareWebGLRendererName('ANGLE (Apple, ANGLE Metal Renderer: Apple M2 Pro, Unspecified Version)'), false);
+  assert.equal(isSoftwareWebGLRendererName('NVIDIA GeForce RTX 4090'), false);
+  assert.equal(isSoftwareWebGLRendererName(''), false);
+});
+
+test('shouldThrottleSoftwareFrame enforces post-render adaptive cooldown only under software WebGL', () => {
+  // Hardware GPUs are never throttled regardless of render duration or elapsed time
+  assert.equal(shouldThrottleSoftwareFrame(1000, 1000, 120, false), false);
+  assert.equal(shouldThrottleSoftwareFrame(1010, 1000, 80, false), false);
+
+  // Software WebGL enforces at least 45ms cooldown for fast renders (e.g. 12ms -> max(45, 15) = 45ms)
+  assert.equal(shouldThrottleSoftwareFrame(1000, 1000, 12, true), true);
+  assert.equal(shouldThrottleSoftwareFrame(1044.9, 1000, 12, true), true);
+  assert.equal(shouldThrottleSoftwareFrame(1045, 1000, 12, true), false);
+
+  // Software WebGL scales cooldown to 1.25x render duration on slow frames (e.g. 80ms -> 100ms cooldown)
+  assert.equal(shouldThrottleSoftwareFrame(1060, 1000, 80, true), true);
+  assert.equal(shouldThrottleSoftwareFrame(1099.9, 1000, 80, true), true);
+  assert.equal(shouldThrottleSoftwareFrame(1100, 1000, 80, true), false);
+  assert.equal(shouldThrottleSoftwareFrame(1120, 1000, 80, true), false);
+
+  // Handles clock skew & non-finite values safely without freezing
+  assert.equal(shouldThrottleSoftwareFrame(995, 1000, 20, true), true);
+  assert.equal(shouldThrottleSoftwareFrame(Number.NaN, 1000, 20, true), false);
+  assert.equal(shouldThrottleSoftwareFrame(1010, Number.NaN, 20, true), false);
+});
+
+test('computeSoftwareGlCooldownMs enforces minimum 45ms floor and 1.25x scaling for slow software renders', () => {
+  assert.equal(computeSoftwareGlCooldownMs(0), 45);
+  assert.equal(computeSoftwareGlCooldownMs(-10), 45);
+  assert.equal(computeSoftwareGlCooldownMs(Number.NaN), 45);
+  assert.equal(computeSoftwareGlCooldownMs(20), 45);
+  assert.equal(computeSoftwareGlCooldownMs(36), 45);
+  assert.equal(computeSoftwareGlCooldownMs(60), 75);
+  assert.equal(computeSoftwareGlCooldownMs(80), 100);
+});

@@ -1131,6 +1131,51 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                 </div>
               )}
             </form>
+
+            {/* Standing Mandates — auto-assigned missions (no audience request required) */}
+            <section className="gothic-panel rounded-md p-5 space-y-3">
+              <div className="border-b border-[#3B322B] pb-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-base text-[#F5DBA0]">Standing Mandates</h2>
+                  <p className="text-xs text-[#A39887] mt-0.5">
+                    Auto-assigned directives from Markus Vellus, the War Table, and the Imperial Advisory Council — no audience required.
+                  </p>
+                </div>
+                <span className="font-mono-num text-xs text-[#D4A44A] shrink-0">
+                  {campaign.standingMissions.length} active
+                </span>
+              </div>
+              {campaign.standingMissions.length === 0 ? (
+                <p className="text-xs text-[#A39887]">
+                  No standing mandates. Advance a cycle to receive fresh directives.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {campaign.standingMissions.map((m) => (
+                    <div
+                      key={m.id}
+                      className="gothic-surface p-3 rounded space-y-1.5 border-l-2 border-l-[#D4A44A]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-display text-xs font-bold text-[#F5DBA0]">{m.title}</span>
+                        <span className="font-mono-num text-[10px] uppercase text-[#A39887]">
+                          {m.source === 'iac' ? 'IAC' : m.source === 'markus' ? 'Markus' : 'War Table'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#C6BAA6]">{m.markusBriefing}</p>
+                      <p className="text-[11px] text-[#8B7B63]">{m.tacticalObjective}</p>
+                      <button
+                        type="button"
+                        onClick={() => onLaunchGeneratedMission(m)}
+                        className="w-full py-1.5 bg-[#8E2525] text-[#FAF2E4] font-display text-xs uppercase rounded hover:bg-[#A82E2E]"
+                      >
+                        Deploy Mission (+{m.bonusDinarii} DA)
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
           </div>
 
           {/* Right 7 Columns: Codified & Optimized Imperial Laws Catalog */}

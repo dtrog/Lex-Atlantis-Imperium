@@ -2,9 +2,38 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { audioEngine } from '../game/audio';
 import { AI_COMPANIONS, ASSET_PATHS } from '../game/data';
 import { getOfficeDef } from '../game/polityEngine';
 import { ActiveTheater, CampaignState, MissionType } from '../game/types';
+import {
+  ActorAnimController,
+  ActorAnimState,
+  ArticulatedActorRig,
+  CombatVfxManager,
+  THEME_RIG_PALETTES,
+  buildArticulatedBeast,
+  buildArticulatedHumanoid,
+  createActorAnimController,
+  prefersReducedMotion,
+} from './scene3d';
+import {
+  ARENA_CENTER_WORLD,
+  ArenaDuelSimulator,
+  BarbarianFrontierSimulator,
+  HEIR_ATTACK_DURATION,
+  NpcCrowdController,
+  SOVEREIGN_BOUNDS,
+  WorldVfxCue,
+  computeSoftwareGlCooldownMs,
+  computeSovereignStep,
+  computeStructuralSceneKey,
+  isOnPalaceAcropolis,
+  isSoftwareWebGLRendererName,
+  resolveCitizenArchetype,
+  resolveSovereignRigOptions,
+  shouldThrottleSoftwareFrame,
+} from './world3d';
 
 export type WorldLandmarkId =
   | 'overview'
@@ -48,23 +77,34 @@ interface ImperiumWorld3DViewProps {
 }
 
 function detectSoftwareWebGL(): boolean {
+  let gl: WebGLRenderingContext | WebGL2RenderingContext | null = null;
   try {
     const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
     if (!gl) return true;
+    const baseRenderer = String(gl.getParameter(gl.RENDERER) || '');
+    if (isSoftwareWebGLRendererName(baseRenderer)) {
+      return true;
+    }
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     if (!ext) return false;
     const renderer = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '');
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(renderer);
+    return isSoftwareWebGLRendererName(renderer);
   } catch {
     return true;
+  } finally {
+    try {
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {
+      // Ignore context loss errors on probe cleanup
+    }
   }
 }
 
 function createLabelSprite(
   title: string,
   badgeColorHex: string,
-  subLabel?: string
+  subLabel?: string,
 ): { sprite: THREE.Sprite; texture: THREE.CanvasTexture; material: THREE.SpriteMaterial } {
   const canvas = document.createElement('canvas');
   canvas.width = 320;
@@ -102,201 +142,6 @@ function createLabelSprite(
   sprite.scale.set(2.35, 0.62, 1);
   sprite.renderOrder = 10;
   return { sprite, texture, material };
-}
-
-function buildHumanoidFigure(opts: {
-  cloakColor: number;
-  armorColor: number;
-  skinColor?: number;
-  scale?: number;
-  hasHoloHalo?: boolean;
-  isHologram?: boolean;
-  weaponKind?: 'sword' | 'trident' | 'halberd' | 'axe' | 'scroll' | 'none';
-  hasShield?: boolean;
-}): THREE.Group {
-  const group = new THREE.Group();
-  const s = opts.scale ?? 1;
-
-  const bodyMat = opts.isHologram
-    ? new THREE.MeshStandardMaterial({
-        color: opts.cloakColor,
-        emissive: opts.cloakColor,
-        emissiveIntensity: 1.15,
-        transparent: true,
-        opacity: 0.72,
-        roughness: 0.2,
-      })
-    : new THREE.MeshStandardMaterial({
-        color: opts.cloakColor,
-        roughness: 0.62,
-        metalness: 0.22,
-      });
-
-  const armorMat = opts.isHologram
-    ? bodyMat
-    : new THREE.MeshStandardMaterial({
-        color: opts.armorColor,
-        roughness: 0.34,
-        metalness: 0.82,
-      });
-
-  const skinMat = opts.isHologram
-    ? bodyMat
-    : new THREE.MeshStandardMaterial({
-        color: opts.skinColor ?? 0xd8b89a,
-        roughness: 0.65,
-        metalness: 0.08,
-      });
-
-  // Tunic / Cloak Lower Cone
-  const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.28 * s, 0.62 * s, 8), bodyMat);
-  lower.position.y = 0.31 * s;
-  group.add(lower);
-
-  // Armored Torso
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.21 * s, 0.17 * s, 0.44 * s, 8), armorMat);
-  torso.position.y = 0.76 * s;
-  group.add(torso);
-
-  // Brass Pauldrons
-  const pauldronGeo = new THREE.SphereGeometry(0.11 * s, 8, 6);
-  const leftP = new THREE.Mesh(pauldronGeo, armorMat);
-  leftP.position.set(-0.23 * s, 0.92 * s, 0);
-  const rightP = new THREE.Mesh(pauldronGeo, armorMat);
-  rightP.position.set(0.23 * s, 0.92 * s, 0);
-  group.add(leftP, rightP);
-
-  // Head
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.145 * s, 10, 10), skinMat);
-  head.position.y = 1.14 * s;
-  group.add(head);
-
-  // Crest / Circlet
-  const crest = new THREE.Mesh(new THREE.TorusGeometry(0.14 * s, 0.022 * s, 6, 16), armorMat);
-  crest.rotation.x = Math.PI / 2;
-  crest.position.y = 1.21 * s;
-  group.add(crest);
-
-  if (opts.hasHoloHalo) {
-    const halo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.24 * s, 0.016 * s, 6, 24),
-      new THREE.MeshStandardMaterial({
-        color: 0x3ee8d2,
-        emissive: 0x22ccb8,
-        emissiveIntensity: 1.5,
-      })
-    );
-    halo.position.set(0, 1.24 * s, -0.05 * s);
-    group.add(halo);
-  }
-
-  if (opts.hasShield) {
-    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.06 * s, 0.52 * s, 0.34 * s), armorMat);
-    shield.position.set(-0.28 * s, 0.68 * s, 0.12 * s);
-    group.add(shield);
-  }
-
-  if (opts.weaponKind && opts.weaponKind !== 'none') {
-    const weapGroup = new THREE.Group();
-    weapGroup.name = 'weapon_arm';
-    weapGroup.position.set(0.26 * s, 0.78 * s, 0.12 * s);
-
-    if (opts.weaponKind === 'sword') {
-      const blade = new THREE.Mesh(
-        new THREE.BoxGeometry(0.04 * s, 0.56 * s, 0.07 * s),
-        new THREE.MeshStandardMaterial({
-          color: 0xff9442,
-          emissive: 0xe8531e,
-          emissiveIntensity: 1.3,
-        })
-      );
-      blade.position.y = 0.25 * s;
-      blade.rotation.x = 0.45;
-      weapGroup.add(blade);
-    } else if (opts.weaponKind === 'trident') {
-      const shaft = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.02 * s, 0.02 * s, 0.95 * s, 6),
-        new THREE.MeshStandardMaterial({
-          color: 0x3ee8d2,
-          emissive: 0x22ccb8,
-          emissiveIntensity: 1.4,
-        })
-      );
-      shaft.rotation.x = 0.55;
-      shaft.position.y = 0.22 * s;
-      weapGroup.add(shaft);
-    } else if (opts.weaponKind === 'halberd' || opts.weaponKind === 'axe') {
-      const pole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.022 * s, 0.025 * s, 1.15 * s, 6),
-        armorMat
-      );
-      pole.position.y = 0.28 * s;
-      const headBlade = new THREE.Mesh(
-        new THREE.BoxGeometry(0.04 * s, 0.24 * s, 0.22 * s),
-        new THREE.MeshStandardMaterial({
-          color: opts.weaponKind === 'axe' ? 0xf0643b : 0xd4a44a,
-          emissive: opts.weaponKind === 'axe' ? 0xb82e14 : 0x3a2a10,
-          emissiveIntensity: opts.weaponKind === 'axe' ? 0.95 : 0.25,
-        })
-      );
-      headBlade.position.set(0, 0.76 * s, 0.08 * s);
-      weapGroup.add(pole, headBlade);
-    } else if (opts.weaponKind === 'scroll') {
-      const scroll = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.05 * s, 0.05 * s, 0.28 * s, 8),
-        new THREE.MeshStandardMaterial({
-          color: 0x7ce0c9,
-          emissive: 0x2aa892,
-          emissiveIntensity: 1.0,
-        })
-      );
-      scroll.rotation.z = Math.PI / 2;
-      weapGroup.add(scroll);
-    }
-    group.add(weapGroup);
-  }
-
-  return group;
-}
-
-function buildBeastFigure(colorHex: number, scale = 1): THREE.Group {
-  const beast = new THREE.Group();
-  const furMat = new THREE.MeshStandardMaterial({
-    color: colorHex,
-    roughness: 0.68,
-    metalness: 0.15,
-  });
-  const bardingMat = new THREE.MeshStandardMaterial({
-    color: 0xd4a44a,
-    roughness: 0.36,
-    metalness: 0.8,
-  });
-
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.34 * scale, 0.3 * scale, 0.72 * scale), furMat);
-  body.position.y = 0.34 * scale;
-  beast.add(body);
-
-  const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.37 * scale, 0.14 * scale, 0.34 * scale), bardingMat);
-  saddle.position.y = 0.44 * scale;
-  beast.add(saddle);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18 * scale, 8, 8), furMat);
-  head.position.set(0, 0.48 * scale, 0.42 * scale);
-  beast.add(head);
-
-  const legGeo = new THREE.CylinderGeometry(0.05 * scale, 0.04 * scale, 0.3 * scale, 6);
-  [
-    [-0.12, 0.15, 0.24],
-    [0.12, 0.15, 0.24],
-    [-0.12, 0.15, -0.24],
-    [0.12, 0.15, -0.24],
-  ].forEach(([lx, ly, lz]) => {
-    const leg = new THREE.Mesh(legGeo, furMat);
-    leg.position.set(lx * scale, ly * scale, lz * scale);
-    beast.add(leg);
-  });
-
-  return beast;
 }
 
 const LANDMARK_CAMERAS: Record<
@@ -444,6 +289,48 @@ const GALLERY_PLATES = [
   },
 ] as const;
 
+interface DynamicActorSlot {
+  rig: ArticulatedActorRig;
+  ctrl: ActorAnimController;
+  isMartial?: boolean;
+  wasAttacking?: boolean;
+}
+
+interface DynamicSceneState {
+  rigs: ArticulatedActorRig[];
+  allControllers: ActorAnimController[];
+  textures: THREE.Texture[];
+  spriteMats: THREE.SpriteMaterial[];
+  extraGeos: THREE.BufferGeometry[];
+  extraMats: THREE.Material[];
+  pickables: THREE.Object3D[];
+  sovereignGroup: THREE.Group;
+  sovereignRig: ArticulatedActorRig;
+  sovereignCtrl: ActorAnimController;
+  aiDrone: THREE.Mesh;
+  praetorianCtrls: ActorAnimController[];
+  citizenSlots: DynamicActorSlot[];
+  spouseSlot: DynamicActorSlot;
+  heirSlots: DynamicActorSlot[];
+  heirMartialFlags: boolean[];
+  houndSlot: DynamicActorSlot;
+}
+
+interface SceneRuntimeState {
+  scene: THREE.Scene;
+  isSoftwareGl: boolean;
+  vfxManager: CombatVfxManager;
+  dynamicRoot: THREE.Group;
+  staticPickables: THREE.Object3D[];
+  pickableObjects: THREE.Object3D[];
+  actorRigById: Map<string, ArticulatedActorRig>;
+  dynamic: DynamicSceneState | null;
+  builtKey: string;
+  arenaDuelSim: ArenaDuelSimulator;
+  frontierSim: BarbarianFrontierSimulator;
+  sovereignDefeatTimer: number;
+}
+
 export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   campaign,
   onNavigateTheater,
@@ -456,12 +343,19 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   const [followSovereign, setFollowSovereign] = useState<boolean>(false);
   const [galleryFilter, setGalleryFilter] = useState<string>('All');
   const [lightboxPlate, setLightboxPlate] = useState<(typeof GALLERY_PLATES)[number] | null>(null);
+  const [sovereignHudState, setSovereignHudState] = useState<ActorAnimState>('idle');
+  const [arenaHudState, setArenaHudState] = useState<string>('IDLE_STANCE');
 
   const companionDef =
     AI_COMPANIONS.find((c) => c.id === campaign.profile.companionId) ?? AI_COMPANIONS[0];
   const officeDef = getOfficeDef(campaign.currentOfficeId);
   const heroPortrait =
     campaign.profile.gender === 'female' ? ASSET_PATHS.heroinePortrait : ASSET_PATHS.heroPortrait;
+
+  const structuralSceneKey = useMemo(
+    () => computeStructuralSceneKey(campaign, officeDef.title),
+    [campaign, officeDef.title],
+  );
 
   // Build rich WorldEntityMetadata directory dynamically from live CampaignState
   const worldEntities = useMemo<WorldEntityMetadata[]>(() => {
@@ -473,10 +367,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       name: campaign.profile.name,
       subtitle: `${officeDef.title} · House ${campaign.dynasty.houseName}`,
       category: 'Sovereign',
-      description: `Move freely across the 3D Imperium using WASD / Arrow Keys or double-clicking the terrain. Accompanied by sworn AI construct ${companionDef.codeName}.`,
+      description: `Move freely across the 3D Imperium using WASD / Arrow Keys or double-clicking the terrain. Press Space/F for Blade Strike or Q for Aether Pulse with sworn AI construct ${companionDef.codeName}.`,
       imagePath: heroPortrait,
       statsLine: `Dom ${campaign.dominance}% · ${campaign.dinarii} DA · Ethics ${campaign.ethicalScore}`,
-      position: [0, 1.1, 1.5],
+      position: [0, 0.02, 1.8],
       actionLabel: 'Open Polity & Profile',
       actionTarget: { kind: 'theater', theater: 'polity' },
     });
@@ -504,7 +398,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       description: campaign.markusBriefing,
       imagePath: ASSET_PATHS.markusPortrait,
       statsLine: `Schemes Executed: ${campaign.stats.schemesExecuted} · Scandals: ${campaign.stats.scandalsUncovered}`,
-      position: [2.2, 1.1, -3.4],
+      position: [2.2, 0, -2.0],
       actionLabel: 'Open Global War Table',
       actionTarget: { kind: 'theater', theater: 'wartable' },
     });
@@ -659,10 +553,22 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   const selectedEntity =
     worldEntities.find((e) => e.id === selectedEntityId) ?? worldEntities[0];
 
-  // Mutable refs for keyboard WASD / click-to-walk Sovereign locomotion & camera presets
-  const heroPosRef = useRef<{ x: number; z: number; targetX: number | null; targetZ: number | null }>({
+  // Mutable refs decoupling WebGL lifecycle from volatile CampaignState ticks
+  const campaignRef = useRef<CampaignState>(campaign);
+  campaignRef.current = campaign;
+  const officeTitleRef = useRef<string>(officeDef.title);
+  officeTitleRef.current = officeDef.title;
+
+  const heroPosRef = useRef<{
+    x: number;
+    z: number;
+    yaw: number;
+    targetX: number | null;
+    targetZ: number | null;
+  }>({
     x: 0,
     z: 1.8,
+    yaw: 0,
     targetX: null,
     targetZ: null,
   });
@@ -675,11 +581,34 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   const selectEntityCallbackRef = useRef<(id: string) => void>(setSelectedEntityId);
   selectEntityCallbackRef.current = setSelectedEntityId;
 
+  const runtimeRef = useRef<SceneRuntimeState | null>(null);
+  const rebuildDynamicRef = useRef<((camp: CampaignState, officeTitle: string) => void) | null>(null);
+
+  const actionsRef = useRef<{
+    sovereignAttack: () => void;
+    sovereignCast: () => void;
+    sovereignHit: () => void;
+    sovereignDefeat: () => void;
+    arenaClash: () => void;
+    frontierSkirmish: () => void;
+  }>({
+    sovereignAttack: () => {},
+    sovereignCast: () => {},
+    sovereignHit: () => {},
+    sovereignDefeat: () => {},
+    arenaClash: () => {},
+    frontierSkirmish: () => {},
+  });
+
+  // Mount WebGLRenderer, Scene, Static Architecture, Arena/Frontier Actors & Animation Loop ONCE
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
     const isSoftwareGl = detectSoftwareWebGL();
+    const castShadow = !isSoftwareGl;
+    const receiveShadow = !isSoftwareGl;
+
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
@@ -695,7 +624,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     const width = Math.max(320, container.clientWidth || 800);
     const height = Math.max(380, container.clientHeight || 520);
 
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSoftwareGl ? 1 : 2));
     renderer.setSize(width, height, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
@@ -712,10 +641,16 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     scene.background = new THREE.Color(0x090b12);
     scene.fog = new THREE.FogExp2(0x090b12, 0.022);
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
-    scene.environment = envTarget.texture;
-    scene.environmentIntensity = 0.5;
+    let pmrem: THREE.PMREMGenerator | null = null;
+    let envTarget: THREE.WebGLRenderTarget | null = null;
+    if (!isSoftwareGl) {
+      pmrem = new THREE.PMREMGenerator(renderer);
+      const roomEnv = new RoomEnvironment();
+      envTarget = pmrem.fromScene(roomEnv, 0.04);
+      scene.environment = envTarget.texture;
+      scene.environmentIntensity = 0.5;
+      roomEnv.dispose();
+    }
 
     const camera = new THREE.PerspectiveCamera(44, width / height, 0.2, 120);
     camera.position.set(...LANDMARK_CAMERAS.overview.pos);
@@ -732,9 +667,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     controlsRef.current = controls;
 
     // Atmospheric Neo-Roman Cyberpunk Lighting
-    scene.add(new THREE.HemisphereLight(0x7fb5d9, 0x241912, 0.9));
+    scene.add(new THREE.HemisphereLight(0x7fb5d9, 0x241912, isSoftwareGl ? 1.55 : 0.9));
 
-    const sunLight = new THREE.DirectionalLight(0xffdfb0, 2.1);
+    const sunLight = new THREE.DirectionalLight(0xffdfb0, isSoftwareGl ? 2.6 : 2.1);
     sunLight.position.set(14, 22, 14);
     if (!isSoftwareGl) {
       sunLight.castShadow = true;
@@ -748,25 +683,31 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     }
     scene.add(sunLight);
 
-    const holoPoint = new THREE.PointLight(0x3ee8d2, 2.8, 18, 1.5);
-    holoPoint.position.set(0, 4.4, -5.5);
-    scene.add(holoPoint);
+    if (!isSoftwareGl) {
+      const holoPoint = new THREE.PointLight(0x3ee8d2, 2.8, 18, 1.5);
+      holoPoint.position.set(0, 4.4, -5.5);
+      scene.add(holoPoint);
 
-    const arenaFireLight = new THREE.PointLight(0xff7b32, 2.2, 14, 1.6);
-    arenaFireLight.position.set(10.2, 2.6, 6.2);
-    scene.add(arenaFireLight);
+      const arenaFireLight = new THREE.PointLight(0xff7b32, 2.2, 14, 1.6);
+      arenaFireLight.position.set(10.2, 2.6, 6.2);
+      scene.add(arenaFireLight);
 
-    const frontierFireLight = new THREE.PointLight(0xe84828, 2.2, 14, 1.6);
-    frontierFireLight.position.set(0, 2.2, -15.6);
-    scene.add(frontierFireLight);
+      const frontierFireLight = new THREE.PointLight(0xe84828, 2.2, 14, 1.6);
+      frontierFireLight.position.set(0, 2.2, -15.6);
+      scene.add(frontierFireLight);
+    }
 
-    // Materials
-    const basaltMat = new THREE.MeshStandardMaterial({ color: 0x1e1d26, roughness: 0.82, metalness: 0.14 });
-    const marbleMat = new THREE.MeshStandardMaterial({ color: 0x35313d, roughness: 0.56, metalness: 0.18 });
+    // Static Architectural Materials (lightweight Lambert on large static surfaces under software WebGL)
+    const createSurfaceMat = (color: number, roughness: number, metalness = 0.1): THREE.Material =>
+      isSoftwareGl
+        ? new THREE.MeshLambertMaterial({ color })
+        : new THREE.MeshStandardMaterial({ color, roughness, metalness });
+
+    const basaltMat = createSurfaceMat(0x1e1d26, 0.82, 0.14);
+    const marbleMat = createSurfaceMat(0x35313d, 0.56, 0.18);
     const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a44a, roughness: 0.32, metalness: 0.86 });
-    const crimsonMat = new THREE.MeshStandardMaterial({ color: 0x8a222b, roughness: 0.65, metalness: 0.12 });
-    const roofTileMat = new THREE.MeshStandardMaterial({ color: 0x7c3626, roughness: 0.72, metalness: 0.1 });
-    const sandMat = new THREE.MeshStandardMaterial({ color: 0x6b5539, roughness: 0.9, metalness: 0.05 });
+    const roofTileMat = createSurfaceMat(0x7c3626, 0.72, 0.1);
+    const sandMat = createSurfaceMat(0x6b5539, 0.9, 0.05);
     const holoCyanMat = new THREE.MeshStandardMaterial({
       color: 0x3ee8d2,
       emissive: 0x22ccb8,
@@ -788,50 +729,51 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       emissiveIntensity: 1.3,
     });
 
-    const disposableTextures: THREE.Texture[] = [];
-    const disposableSpriteMats: THREE.SpriteMaterial[] = [];
-    const pickableObjects: THREE.Object3D[] = [];
+    const staticTextures: THREE.Texture[] = [];
+    const staticSpriteMats: THREE.SpriteMaterial[] = [];
+    const staticPickables: THREE.Object3D[] = [];
+    const staticRigs: ArticulatedActorRig[] = [];
+    const actorRigById = new Map<string, ArticulatedActorRig>();
 
-    const attachPickable = (obj: THREE.Object3D, entityId: string) => {
+    const attachPickableTo = (list: THREE.Object3D[], obj: THREE.Object3D, entityId: string) => {
       obj.userData.entityId = entityId;
       obj.traverse((child) => {
         child.userData.entityId = entityId;
       });
-      pickableObjects.push(obj);
+      list.push(obj);
     };
 
-    const addFloatingLabel = (
+    const addStaticLabel = (
       parent: THREE.Object3D,
       title: string,
       colorHex: string,
       yOffset: number,
-      sub?: string
+      sub?: string,
     ) => {
       const { sprite, texture, material } = createLabelSprite(title, colorHex, sub);
       sprite.position.set(0, yOffset, 0);
       parent.add(sprite);
-      disposableTextures.push(texture);
-      disposableSpriteMats.push(material);
+      staticTextures.push(texture);
+      staticSpriteMats.push(material);
     };
 
     // ==================== 1. OCEAN & ISLAND LANDSCAPE ====================
     const ocean = new THREE.Mesh(
-      new THREE.CylinderGeometry(34, 34, 0.3, 48),
-      new THREE.MeshStandardMaterial({ color: 0x0b1924, roughness: 0.25, metalness: 0.55 })
+      new THREE.CylinderGeometry(34, 34, 0.3, isSoftwareGl ? 20 : 48),
+      createSurfaceMat(0x0b1924, 0.25, 0.55),
     );
     ocean.position.y = -0.45;
     scene.add(ocean);
 
     const mainIsland = new THREE.Mesh(new THREE.CylinderGeometry(15.2, 16.5, 0.7, 12), basaltMat);
     mainIsland.position.set(0, -0.35, 1.0);
-    mainIsland.receiveShadow = !isSoftwareGl;
+    mainIsland.receiveShadow = receiveShadow;
     mainIsland.name = 'walkable_ground';
     scene.add(mainIsland);
 
-    // Northern Barbarian Wasteland Crag + Stone Bridge
     const frontierLand = new THREE.Mesh(
       new THREE.CylinderGeometry(7.2, 8.4, 0.7, 9),
-      new THREE.MeshStandardMaterial({ color: 0x241d1c, roughness: 0.92 })
+      createSurfaceMat(0x241d1c, 0.92, 0.05),
     );
     frontierLand.position.set(0, -0.35, -16.2);
     frontierLand.name = 'walkable_ground';
@@ -843,11 +785,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     scene.add(stoneBridge);
 
     // Glowing Cyan Aether Ley-Line Roads across Atlantis
-    const roadMat = new THREE.MeshStandardMaterial({
-      color: 0x292836,
-      roughness: 0.65,
-      metalness: 0.2,
-    });
+    const roadMat = createSurfaceMat(0x292836, 0.65, 0.2);
     const leyMat = new THREE.MeshStandardMaterial({
       color: 0x3ee8d2,
       emissive: 0x1ea896,
@@ -867,7 +805,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
 
       const strip = new THREE.Mesh(
         new THREE.BoxGeometry(rd.w > rd.d ? rd.w : 0.14, 0.06, rd.w > rd.d ? 0.14 : rd.d),
-        leyMat
+        leyMat,
       );
       strip.position.set(rd.x, 0.03, rd.z);
       strip.rotation.y = rd.rot;
@@ -880,18 +818,20 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
 
     const acropolisPlinth = new THREE.Mesh(new THREE.BoxGeometry(7.6, 1.1, 6.2), marbleMat);
     acropolisPlinth.position.y = 0.55;
-    acropolisPlinth.receiveShadow = !isSoftwareGl;
+    acropolisPlinth.receiveShadow = receiveShadow;
     palaceGroup.add(acropolisPlinth);
 
     const palaceSteps = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.55, 1.8), brassMat);
     palaceSteps.position.set(0, 0.28, 3.4);
     palaceGroup.add(palaceSteps);
 
-    // Colonnade Pillars
     for (let px = -3.0; px <= 3.0; px += 1.5) {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 2.5, 10), marbleMat);
+      const col = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.22, 2.5, isSoftwareGl ? 6 : 10),
+        marbleMat,
+      );
       col.position.set(px, 2.35, 2.4);
-      col.castShadow = !isSoftwareGl;
+      col.castShadow = castShadow;
       palaceGroup.add(col);
 
       const colBack = col.clone();
@@ -904,119 +844,88 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     palaceGroup.add(sanctumHall);
 
     const palaceDome = new THREE.Mesh(
-      new THREE.SphereGeometry(1.9, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-      brassMat
+      new THREE.SphereGeometry(
+        1.9,
+        isSoftwareGl ? 10 : 16,
+        isSoftwareGl ? 8 : 12,
+        0,
+        Math.PI * 2,
+        0,
+        Math.PI / 2,
+      ),
+      brassMat,
     );
     palaceDome.position.set(0, 3.5, -0.3);
     palaceGroup.add(palaceDome);
 
-    // Colossal Levitating 3D Planetary & Astrolabe Hologram
     const holoGlobeGroup = new THREE.Group();
     holoGlobeGroup.position.set(0, 4.9, 1.2);
-    const holoSphere = new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 2), holoCyanMat);
-    const holoRing1 = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.035, 8, 48), brassMat);
+    const holoSphere = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1.15, isSoftwareGl ? 1 : 2),
+      holoCyanMat,
+    );
+    const holoRing1 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.65, 0.035, isSoftwareGl ? 5 : 8, isSoftwareGl ? 20 : 48),
+      brassMat,
+    );
     holoRing1.rotation.x = Math.PI * 0.35;
     const holoRing2 = new THREE.Mesh(
-      new THREE.TorusGeometry(1.95, 0.028, 8, 48),
-      new THREE.MeshStandardMaterial({ color: 0x3ee8d2, emissive: 0x22ccb8, emissiveIntensity: 1.6 })
+      new THREE.TorusGeometry(1.95, 0.028, isSoftwareGl ? 5 : 8, isSoftwareGl ? 20 : 48),
+      new THREE.MeshStandardMaterial({ color: 0x3ee8d2, emissive: 0x22ccb8, emissiveIntensity: 1.6 }),
     );
     holoRing2.rotation.y = Math.PI * 0.28;
     holoRing2.rotation.x = -Math.PI * 0.3;
-    const holoCone = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3.4, 24, 1, true), holoBeamMat);
+    const holoCone = new THREE.Mesh(
+      new THREE.ConeGeometry(1.5, 3.4, isSoftwareGl ? 12 : 24, 1, true),
+      holoBeamMat,
+    );
     holoCone.position.y = -1.7;
     holoCone.rotation.x = Math.PI;
     holoGlobeGroup.add(holoSphere, holoRing1, holoRing2, holoCone);
     palaceGroup.add(holoGlobeGroup);
 
-    // Floating Hologram Obelisks flanking Palace Plaza
     [-3.4, 3.4].forEach((ox) => {
       const holoPillar = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), holoCyanMat);
       holoPillar.position.set(ox, 2.2, 2.6);
       palaceGroup.add(holoPillar);
     });
 
-    // Imperator Aurelian Prime + Praetorians + Markus Vellus
-    const imperatorFig = buildHumanoidFigure({
-      cloakColor: 0x9e1f28,
-      armorColor: 0xe6b854,
-      scale: 1.15,
-      hasHoloHalo: true,
-      weaponKind: 'halberd',
-    });
-    imperatorFig.position.set(0, 1.1, 1.85);
-    addFloatingLabel(imperatorFig, 'Imperator Aurelian', '#E0B04E', 1.85, '§0.1 Palace Throne');
-    palaceGroup.add(imperatorFig);
-
-    [-1.4, 1.4].forEach((gx) => {
-      const guard = buildHumanoidFigure({
-        cloakColor: 0x5c1920,
-        armorColor: 0xb08a42,
-        scale: 1.0,
-        weaponKind: 'halberd',
-        hasShield: true,
-      });
-      guard.position.set(gx, 1.1, 2.2);
-      palaceGroup.add(guard);
-    });
-
-    attachPickable(palaceGroup, 'entity_palace_holo');
+    attachPickableTo(staticPickables, palaceGroup, 'entity_palace_holo');
     scene.add(palaceGroup);
 
-    const markusFig = buildHumanoidFigure({
-      cloakColor: 0x1a1524,
-      armorColor: 0xc89b54,
-      scale: 1.02,
-      weaponKind: 'scroll',
-    });
-    markusFig.position.set(2.2, 0, -2.0);
-    addFloatingLabel(markusFig, 'Markus Vellus', '#C89B54', 1.72, 'Shadow Chancellor');
-    attachPickable(markusFig, 'entity_markus');
-    scene.add(markusFig);
-
-    // ==================== 3. CURIA CONSILIORUM (COUNCILS & AI NPCS) ====================
+    // ==================== 3. CURIA CONSILIORUM (COUNCILS) ====================
     const councilCenter = new THREE.Group();
     councilCenter.position.set(-10.2, 0, -3.5);
 
-    const councilFloor = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.5, 0.25, 24), marbleMat);
+    const councilFloor = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.2, 4.5, 0.25, isSoftwareGl ? 14 : 24),
+      marbleMat,
+    );
     councilFloor.position.y = 0.12;
     councilCenter.add(councilFloor);
 
     const councilArch = new THREE.Mesh(
-      new THREE.TorusGeometry(3.8, 0.18, 8, 24, Math.PI * 1.15),
-      brassMat
+      new THREE.TorusGeometry(
+        3.8,
+        0.18,
+        isSoftwareGl ? 5 : 8,
+        isSoftwareGl ? 14 : 24,
+        Math.PI * 1.15,
+      ),
+      brassMat,
     );
     councilArch.rotation.x = Math.PI / 2;
     councilArch.rotation.z = Math.PI * 0.42;
     councilArch.position.y = 2.1;
     councilCenter.add(councilArch);
 
-    // Central BFT Hologram Crystal
     const bftCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), holoCyanMat);
     bftCore.position.y = 1.65;
-    addFloatingLabel(councilCenter, 'Curia Consiliorum', '#3EE8D2', 3.1, '4 Councils & BFT Holo');
+    addStaticLabel(councilCenter, 'Curia Consiliorum', '#3EE8D2', 3.1, '4 Councils & BFT Holo');
     councilCenter.add(bftCore);
     scene.add(councilCenter);
 
-    campaign.autonomousAgents.slice(0, 7).forEach((agent, idx) => {
-      const arcAngle = ((idx - 3) / 6) * Math.PI * 0.95;
-      const cx = -10.2 + Math.cos(arcAngle) * 3.1;
-      const cz = -3.5 + Math.sin(arcAngle) * 3.1;
-      const isShadow = agent.role === 'custos_umbrae';
-      const fig = buildHumanoidFigure({
-        cloakColor: isShadow ? 0x3b1f4a : 0x18343a,
-        armorColor: 0xd4a44a,
-        scale: 0.98,
-        hasHoloHalo: true,
-        weaponKind: 'scroll',
-      });
-      fig.position.set(cx, 0.24, cz);
-      fig.lookAt(-10.2, 0.24, -3.5);
-      addFloatingLabel(fig, agent.name, '#3EE8D2', 1.68, agent.officeTitle);
-      attachPickable(fig, `entity_agent_${agent.id}`);
-      scene.add(fig);
-    });
-
-    // ==================== 4. DOMUS PATRICIORUM (HOUSES, SPOUSE, CHILDREN, PETS) ====================
+    // ==================== 4. DOMUS PATRICIORUM ARCHITECTURE ====================
     const domusConfigs = [
       { x: -9.4, z: 6.8, w: 2.9, d: 2.4, h: 1.55, isSovereignVilla: true },
       { x: -12.4, z: 5.4, w: 2.1, d: 1.8, h: 1.2, isSovereignVilla: false },
@@ -1031,221 +940,115 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
 
       const walls = new THREE.Mesh(
         new THREE.BoxGeometry(hc.w, hc.h, hc.d),
-        hc.isSovereignVilla ? marbleMat : basaltMat
+        hc.isSovereignVilla ? marbleMat : basaltMat,
       );
       walls.position.y = hc.h / 2;
-      walls.castShadow = !isSoftwareGl;
+      walls.castShadow = castShadow;
       house.add(walls);
 
       const roof = new THREE.Mesh(
         new THREE.ConeGeometry(Math.max(hc.w, hc.d) * 0.78, 0.85, 4),
-        roofTileMat
+        roofTileMat,
       );
       roof.rotation.y = Math.PI / 4;
       roof.position.y = hc.h + 0.42;
       house.add(roof);
 
-      // Warm lit windows
       const win = new THREE.Mesh(new THREE.BoxGeometry(hc.w * 0.55, 0.28, hc.d + 0.06), windowGlowMat);
       win.position.y = hc.h * 0.58;
       house.add(win);
 
-      if (hc.isSovereignVilla) {
-        addFloatingLabel(
-          house,
-          `Domus ${campaign.dynasty.houseName}`,
-          '#F5DBA0',
-          hc.h + 1.45,
-          `Gen ${campaign.dynasty.generation} Sovereign Villa`
-        );
-      }
-      attachPickable(house, 'entity_domus_villa');
+      attachPickableTo(staticPickables, house, 'entity_domus_villa');
       scene.add(house);
     });
 
-    // Courtyard Fountain + Cypress Trees
-    const fountain = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 0.35, 16), marbleMat);
+    const fountain = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.75, 0.85, 0.35, isSoftwareGl ? 10 : 16),
+      marbleMat,
+    );
     fountain.position.set(-8.2, 0.18, 7.6);
     scene.add(fountain);
 
-    // Spouse Figure
-    const spouseFig = buildHumanoidFigure({
-      cloakColor: 0x8f2938,
-      armorColor: 0xf0c469,
-      scale: 0.98,
-      hasHoloHalo: Boolean(campaign.dynasty.spouseName),
-      weaponKind: 'scroll',
-    });
-    spouseFig.position.set(-7.5, 0, 6.7);
-    addFloatingLabel(
-      spouseFig,
-      campaign.dynasty.spouseName || 'Lady Valeria',
-      '#F5DBA0',
-      1.68,
-      campaign.dynasty.spouseName ? 'Sworn Spouse' : 'Patrician Courtier'
-    );
-    attachPickable(spouseFig, 'entity_spouse');
-    scene.add(spouseFig);
-
-    // Children / Heirs Figures (scaled as youths)
-    if (campaign.dynasty.heirs.length > 0) {
-      campaign.dynasty.heirs.slice(0, 4).forEach((heir, idx) => {
-        const childFig = buildHumanoidFigure({
-          cloakColor: 0x244854,
-          armorColor: 0xe0b04e,
-          scale: 0.68,
-          weaponKind: heir.doctrineFocus === 'Martial' ? 'sword' : 'scroll',
-        });
-        childFig.position.set(-8.8 + idx * 0.95, 0, 8.6);
-        addFloatingLabel(childFig, heir.name, '#7CE0C9', 1.25, `Heir · ${heir.doctrineFocus}`);
-        attachPickable(childFig, `entity_heir_${heir.id}`);
-        scene.add(childFig);
-      });
-    } else {
-      [0, 1].forEach((idx) => {
-        const wardFig = buildHumanoidFigure({
-          cloakColor: 0x244854,
-          armorColor: 0xc89b54,
-          scale: 0.66,
-          weaponKind: idx === 0 ? 'sword' : 'scroll',
-        });
-        wardFig.position.set(-8.6 + idx * 0.95, 0, 8.6);
-        if (idx === 0) {
-          addFloatingLabel(wardFig, 'Villa Youths', '#7CE0C9', 1.28, 'Academy Wards');
-        }
-        attachPickable(wardFig, 'entity_ward_demo');
-        scene.add(wardFig);
-      });
-    }
-
-    // Tamed Household Beast patrolling Villa
-    const houndMesh = buildBeastFigure(0x5c4636, 0.85);
-    houndMesh.position.set(-7.1, 0, 7.9);
-    attachPickable(houndMesh, 'entity_domus_villa');
-    scene.add(houndMesh);
-
-    // ==================== 5. AMPHITHEATRUM ATLANTIDIS (LIVE GLADIATOR FIGHT!) ====================
+    // ==================== 5. AMPHITHEATRUM ATLANTIDIS (ARTICULATED DUEL + VFX) ====================
     const arenaGroup = new THREE.Group();
-    arenaGroup.position.set(10.2, 0, 6.2);
+    arenaGroup.position.set(ARENA_CENTER_WORLD[0], 0, ARENA_CENTER_WORLD[2]);
 
+    const outerWallMat = marbleMat.clone();
+    outerWallMat.side = THREE.DoubleSide;
     const outerWall = new THREE.Mesh(
-      new THREE.CylinderGeometry(4.6, 4.9, 2.2, 28, 1, true),
-      marbleMat
+      new THREE.CylinderGeometry(4.6, 4.9, 2.2, isSoftwareGl ? 16 : 28, 1, true),
+      outerWallMat,
     );
     outerWall.position.y = 1.1;
-    outerWall.material.side = THREE.DoubleSide;
     arenaGroup.add(outerWall);
 
-    const upperRim = new THREE.Mesh(new THREE.TorusGeometry(4.62, 0.16, 8, 36), brassMat);
+    const upperRim = new THREE.Mesh(
+      new THREE.TorusGeometry(4.62, 0.16, isSoftwareGl ? 5 : 8, isSoftwareGl ? 18 : 36),
+      brassMat,
+    );
     upperRim.rotation.x = Math.PI / 2;
     upperRim.position.y = 2.2;
     arenaGroup.add(upperRim);
 
     const arenaHoloRing = new THREE.Mesh(
-      new THREE.TorusGeometry(3.4, 0.045, 8, 48),
-      new THREE.MeshStandardMaterial({ color: 0x3ee8d2, emissive: 0x22ccb8, emissiveIntensity: 1.6 })
+      new THREE.TorusGeometry(3.4, 0.045, isSoftwareGl ? 5 : 8, isSoftwareGl ? 20 : 48),
+      new THREE.MeshStandardMaterial({ color: 0x3ee8d2, emissive: 0x22ccb8, emissiveIntensity: 1.6 }),
     );
     arenaHoloRing.rotation.x = Math.PI / 2;
     arenaHoloRing.position.y = 3.1;
     arenaGroup.add(arenaHoloRing);
 
-    const sandFloor = new THREE.Mesh(new THREE.CylinderGeometry(3.9, 3.9, 0.16, 28), sandMat);
+    const sandFloor = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.9, 3.9, 0.16, isSoftwareGl ? 16 : 28),
+      sandMat,
+    );
     sandFloor.position.y = 0.08;
     arenaGroup.add(sandFloor);
 
-    addFloatingLabel(
-      arenaGroup,
-      'Amphitheatrum Fight',
-      '#F08E8E',
-      3.85,
-      `Live Duel · ${campaign.gladiatorWins} Wins`
-    );
-
-    // Animated Combatants inside the Arena!
     const combatPivot = new THREE.Group();
-    combatPivot.position.y = 0.16;
+    combatPivot.position.y = ARENA_CENTER_WORLD[1];
 
-    const murmillo = buildHumanoidFigure({
-      cloakColor: 0x8e2525,
-      armorColor: 0xd4a44a,
-      scale: 1.05,
-      weaponKind: 'sword',
-      hasShield: true,
+    const murmilloRig = buildArticulatedHumanoid({
+      archetype: 'murmillo',
+      castShadow,
+      receiveShadow,
     });
-    murmillo.position.set(-1.15, 0, 0);
-    murmillo.lookAt(1.15, 0, 0);
+    const murmilloCtrl = createActorAnimController(murmilloRig, { phaseOffset: 0.15 });
+    staticRigs.push(murmilloRig);
+    actorRigById.set('murmillo', murmilloRig);
 
-    const retiarius = buildHumanoidFigure({
-      cloakColor: 0x163840,
-      armorColor: 0xc89b54,
-      scale: 1.02,
-      weaponKind: 'trident',
+    const retiariusRig = buildArticulatedHumanoid({
+      archetype: 'retiarius',
+      castShadow,
+      receiveShadow,
     });
-    retiarius.position.set(1.15, 0, 0);
-    retiarius.lookAt(-1.15, 0, 0);
+    const retiariusCtrl = createActorAnimController(retiariusRig, { phaseOffset: 0.55 });
+    staticRigs.push(retiariusRig);
+    actorRigById.set('retiarius', retiariusRig);
 
-    const arenaLion = buildBeastFigure(0xb8843e, 1.05);
-    arenaLion.position.set(0, 0, 1.35);
+    const arenaLionRig = buildArticulatedBeast({
+      archetype: 'arena_lion',
+      castShadow,
+      receiveShadow,
+    });
+    const arenaLionCtrl = createActorAnimController(arenaLionRig, { phaseOffset: 0.95 });
+    staticRigs.push(arenaLionRig);
+    actorRigById.set('arenaLion', arenaLionRig);
 
-    const clashSpark = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.24, 0),
-      new THREE.MeshStandardMaterial({
-        color: 0xffe484,
-        emissive: 0xff7b24,
-        emissiveIntensity: 2.4,
-      })
-    );
-    clashSpark.position.set(0, 0.95, 0);
-
-    combatPivot.add(murmillo, retiarius, arenaLion, clashSpark);
+    combatPivot.add(murmilloRig.root, retiariusRig.root, arenaLionRig.root);
     arenaGroup.add(combatPivot);
-    attachPickable(arenaGroup, 'entity_gladiator_arena');
+    attachPickableTo(staticPickables, arenaGroup, 'entity_gladiator_arena');
     scene.add(arenaGroup);
 
-    // ==================== 6. LEGATIO RIVALIUM (RIVAL LEADERS HOLOGRAMS) ====================
+    // ==================== 6. LEGATIO RIVALIUM PAVILION ====================
     const rivalPavilion = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.8, 0.24, 8), basaltMat);
     rivalPavilion.position.set(9.7, 0.12, -4.4);
     scene.add(rivalPavilion);
 
-    campaign.rivalFactions.forEach((rival, idx) => {
-      const rx = 8.4 + (idx % 2) * 2.6;
-      const rz = -5.6 + Math.floor(idx / 2) * 2.4;
-
-      const emitterPad = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.52, 0.6, 0.14, 6),
-        new THREE.MeshStandardMaterial({
-          color: rival.disenfranchised ? 0x5c2228 : 0x3b2854,
-          emissive: rival.disenfranchised ? 0x8a1c24 : 0x6c3ec9,
-          emissiveIntensity: 1.1,
-        })
-      );
-      emitterPad.position.set(rx, 0.28, rz);
-      scene.add(emitterPad);
-
-      const rivalFig = buildHumanoidFigure({
-        cloakColor: rival.disenfranchised ? 0xc9424e : 0x8b68f0,
-        armorColor: 0x8b68f0,
-        scale: 1.02,
-        isHologram: true,
-        weaponKind: 'scroll',
-      });
-      rivalFig.position.set(rx, 0.35, rz);
-      addFloatingLabel(
-        rivalFig,
-        `${rival.leaderName}${rival.stigmatizedSuffix}`,
-        '#C792E8',
-        1.75,
-        `Rival · Inf ${rival.influence}%`
-      );
-      attachPickable(rivalFig, `entity_rival_${rival.id}`);
-      scene.add(rivalFig);
-    });
-
-    // ==================== 7. LIMES BARBARORUM (BARBARIAN FRONTIER) ====================
+    // ==================== 7. LIMES BARBARORUM (ARTICULATED WARLORD & RAIDERS) ====================
     const barbarianGroup = new THREE.Group();
     barbarianGroup.position.set(0, 0, -15.6);
 
-    // Spiked Palisades & Burning Watchfires
     [-3.2, -1.6, 1.6, 3.2].forEach((bx) => {
       const spike = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.45, 5), roofTileMat);
       spike.position.set(bx, 0.7, 1.6);
@@ -1260,71 +1063,776 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           color: 0xff6e2e,
           emissive: 0xe83b14,
           emissiveIntensity: 2.0,
-        })
+        }),
       );
       flame.position.set(fx, 0.45, 0.5);
       barbarianGroup.add(flame);
     });
 
-    const warlord = buildHumanoidFigure({
-      cloakColor: 0x3b261d,
-      armorColor: 0x8c3b2b,
-      scale: 1.22,
-      weaponKind: 'axe',
-      hasShield: true,
+    const warlordRig = buildArticulatedHumanoid({
+      archetype: 'barbarian_warlord',
+      castShadow,
+      receiveShadow,
     });
-    warlord.position.set(0, 0, -0.2);
-    addFloatingLabel(warlord, 'Warlord Brennus-V', '#F08E8E', 1.95, 'Barbarian Horde');
-    barbarianGroup.add(warlord);
+    const warlordCtrl = createActorAnimController(warlordRig, { phaseOffset: 0.35 });
+    addStaticLabel(warlordRig.root, 'Warlord Brennus-V', '#F08E8E', 2.05, 'Barbarian Horde');
+    staticRigs.push(warlordRig);
+    actorRigById.set('warlord', warlordRig);
+    barbarianGroup.add(warlordRig.root);
 
-    [-1.8, 1.8, -0.9, 1.1].forEach((rx, rIdx) => {
-      const raider = buildHumanoidFigure({
-        cloakColor: 0x2e221d,
-        armorColor: 0x6e473b,
-        scale: 1.04,
-        weaponKind: 'axe',
+    const raiderRigs: ArticulatedActorRig[] = [];
+    const raiderCtrls: ActorAnimController[] = [];
+    for (let rIdx = 0; rIdx < 4; rIdx++) {
+      const rRig = buildArticulatedHumanoid({
+        archetype: 'barbarian_raider',
+        castShadow,
+        receiveShadow,
       });
-      raider.position.set(rx, 0, -1.1 - (rIdx % 2) * 0.9);
-      barbarianGroup.add(raider);
-    });
+      const rCtrl = createActorAnimController(rRig, { phaseOffset: 0.5 + rIdx * 0.42 });
+      staticRigs.push(rRig);
+      actorRigById.set(`raider_${rIdx}`, rRig);
+      raiderRigs.push(rRig);
+      raiderCtrls.push(rCtrl);
+      barbarianGroup.add(rRig.root);
+    }
 
-    attachPickable(barbarianGroup, 'entity_barbarians');
+    attachPickableTo(staticPickables, barbarianGroup, 'entity_barbarians');
     scene.add(barbarianGroup);
 
-    // ==================== 8. PLAYABLE SOVEREIGN AVATAR & AI DRONE ====================
-    const sovereignGroup = new THREE.Group();
-    const sovereignBody = buildHumanoidFigure({
-      cloakColor: 0xa8202c,
-      armorColor: 0xf2c45a,
-      scale: 1.08,
-      hasHoloHalo: true,
-      weaponKind: 'sword',
-    });
-    sovereignGroup.add(sovereignBody);
+    // ==================== 8. COMBAT VFX MANAGER & DYNAMIC ACTORS LAYER ====================
+    const vfxManager = new CombatVfxManager(scene, { maxActive: 64 });
+    const dynamicRoot = new THREE.Group();
+    dynamicRoot.name = 'dynamic_actors_layer';
+    scene.add(dynamicRoot);
 
-    const selectionHalo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.48, 0.03, 8, 32),
-      new THREE.MeshStandardMaterial({ color: 0xf5dba0, emissive: 0xd4a44a, emissiveIntensity: 1.3 })
-    );
-    selectionHalo.rotation.x = Math.PI / 2;
-    selectionHalo.position.y = 0.05;
-    sovereignGroup.add(selectionHalo);
+    const arenaDuelSim = new ArenaDuelSimulator();
+    const frontierSim = new BarbarianFrontierSimulator();
+    const npcCrowd = new NpcCrowdController(7, 4);
 
-    const aiDrone = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.18, 0),
-      new THREE.MeshStandardMaterial({ color: 0x3ee8d2, emissive: 0x22ccb8, emissiveIntensity: 1.8 })
-    );
-    aiDrone.position.set(0.55, 1.45, -0.25);
-    sovereignGroup.add(aiDrone);
+    const runtime: SceneRuntimeState = {
+      scene,
+      isSoftwareGl,
+      vfxManager,
+      dynamicRoot,
+      staticPickables,
+      pickableObjects: [...staticPickables],
+      actorRigById,
+      dynamic: null,
+      builtKey: '',
+      arenaDuelSim,
+      frontierSim,
+      sovereignDefeatTimer: 0,
+    };
+    runtimeRef.current = runtime;
 
-    addFloatingLabel(sovereignGroup, campaign.profile.name, '#F5DBA0', 1.82, officeDef.title);
-    sovereignGroup.position.set(heroPosRef.current.x, 0.02, heroPosRef.current.z);
-    attachPickable(sovereignGroup, 'entity_sovereign');
-    scene.add(sovereignGroup);
+    // Pre-allocated scratch vectors (zero per-frame allocations)
+    const scratchFollowTarget = new THREE.Vector3();
+    const scratchVecA = new THREE.Vector3();
+    const scratchVecB = new THREE.Vector3();
+    const scratchVecC = new THREE.Vector3();
+    let simElapsed = 0;
 
-    // ==================== RAYCASTING (CLICK TO INSPECT / DOUBLE-CLICK TO WALK) ====================
+    const applyNpcCrowdPoses = (dyn: DynamicSceneState) => {
+      for (let i = 0; i < dyn.citizenSlots.length; i++) {
+        const slot = dyn.citizenSlots[i];
+        const pose = npcCrowd.citizenPoses[i];
+        slot.rig.root.position.set(pose.x, pose.y, pose.z);
+        slot.rig.root.rotation.y = pose.yaw;
+        slot.ctrl.setState(pose.state);
+      }
+
+      const spPose = npcCrowd.spousePose;
+      dyn.spouseSlot.rig.root.position.set(spPose.x, spPose.y, spPose.z);
+      dyn.spouseSlot.rig.root.rotation.y = spPose.yaw;
+      dyn.spouseSlot.ctrl.setState(spPose.state);
+
+      for (let i = 0; i < dyn.heirSlots.length; i++) {
+        const slot = dyn.heirSlots[i];
+        const pose = npcCrowd.heirPoses[i];
+        slot.rig.root.position.set(pose.x, pose.y, pose.z);
+        slot.rig.root.rotation.y = pose.yaw;
+        if (pose.state === 'attack') {
+          if (!slot.wasAttacking) {
+            slot.ctrl.setState('attack', {
+              variant: pose.attackVariant ?? 'slash',
+              duration: HEIR_ATTACK_DURATION,
+            });
+            slot.wasAttacking = true;
+          }
+        } else {
+          slot.wasAttacking = false;
+          if (slot.ctrl.getState() !== 'attack') {
+            slot.ctrl.setState(pose.state);
+          }
+        }
+      }
+
+      const hdPose = npcCrowd.houndPose;
+      dyn.houndSlot.rig.root.position.set(hdPose.x, hdPose.y, hdPose.z);
+      dyn.houndSlot.rig.root.rotation.y = hdPose.yaw;
+      dyn.houndSlot.ctrl.setState(hdPose.state);
+    };
+
+    const disposeDynamicState = (dyn: DynamicSceneState | null) => {
+      if (!dyn) return;
+      actorRigById.delete('sovereign');
+      for (const rig of dyn.rigs) {
+        rig.dispose();
+      }
+      for (const mat of dyn.spriteMats) mat.dispose();
+      for (const tex of dyn.textures) tex.dispose();
+      for (const mat of dyn.extraMats) mat.dispose();
+      for (const geo of dyn.extraGeos) geo.dispose();
+      dynamicRoot.clear();
+    };
+
+    const rebuildDynamicActors = (camp: CampaignState, officeTitle: string) => {
+      disposeDynamicState(runtime.dynamic);
+
+      const rigs: ArticulatedActorRig[] = [];
+      const allControllers: ActorAnimController[] = [];
+      const textures: THREE.Texture[] = [];
+      const spriteMats: THREE.SpriteMaterial[] = [];
+      const extraGeos: THREE.BufferGeometry[] = [];
+      const extraMats: THREE.Material[] = [];
+      const pickables: THREE.Object3D[] = [];
+
+      const addDynLabel = (
+        parent: THREE.Object3D,
+        title: string,
+        colorHex: string,
+        yOffset: number,
+        sub?: string,
+      ) => {
+        const { sprite, texture, material } = createLabelSprite(title, colorHex, sub);
+        sprite.position.set(0, yOffset, 0);
+        parent.add(sprite);
+        textures.push(texture);
+        spriteMats.push(material);
+      };
+
+      const theme = camp.visualTheme ?? 'imperial_gold';
+      const themePalette = THEME_RIG_PALETTES[theme];
+
+      // Imperator Aurelian + Praetorians (on Palace Acropolis y = 1.1)
+      const imperatorRig = buildArticulatedHumanoid({
+        archetype: 'imperator',
+        visualTheme: theme,
+        castShadow,
+        receiveShadow,
+      });
+      imperatorRig.root.position.set(0, 1.1, -3.65);
+      addDynLabel(imperatorRig.root, 'Imperator Aurelian', '#E0B04E', 1.9, '§0.1 Palace Throne');
+      const imperatorCtrl = createActorAnimController(imperatorRig, { phaseOffset: 0.2 });
+      rigs.push(imperatorRig);
+      allControllers.push(imperatorCtrl);
+      attachPickableTo(pickables, imperatorRig.root, 'entity_palace_holo');
+      dynamicRoot.add(imperatorRig.root);
+
+      const praetorianCtrls: ActorAnimController[] = [];
+      [-1.4, 1.4].forEach((gx, gIdx) => {
+        const guardRig = buildArticulatedHumanoid({
+          archetype: 'praetorian',
+          castShadow,
+          receiveShadow,
+        });
+        guardRig.root.position.set(gx, 1.1, -3.3);
+        const guardCtrl = createActorAnimController(guardRig, {
+          phaseOffset: 0.7 + gIdx * 1.2,
+        });
+        rigs.push(guardRig);
+        allControllers.push(guardCtrl);
+        praetorianCtrls.push(guardCtrl);
+        attachPickableTo(pickables, guardRig.root, 'entity_palace_holo');
+        dynamicRoot.add(guardRig.root);
+      });
+
+      // Markus Vellus
+      const markusRig = buildArticulatedHumanoid({
+        archetype: 'markus',
+        castShadow,
+        receiveShadow,
+      });
+      markusRig.root.position.set(2.2, 0, -2.0);
+      addDynLabel(markusRig.root, 'Markus Vellus', '#C89B54', 1.75, 'Shadow Chancellor');
+      const markusCtrl = createActorAnimController(markusRig, { phaseOffset: 1.1 });
+      rigs.push(markusRig);
+      allControllers.push(markusCtrl);
+      attachPickableTo(pickables, markusRig.root, 'entity_markus');
+      dynamicRoot.add(markusRig.root);
+
+      // Autonomous Citizens (up to 7)
+      const citizenSlots: DynamicActorSlot[] = [];
+      camp.autonomousAgents.slice(0, 7).forEach((agent, idx) => {
+        const arch = resolveCitizenArchetype(agent.role);
+        const rig = buildArticulatedHumanoid({
+          archetype: arch,
+          castShadow,
+          receiveShadow,
+        });
+        const ctrl = createActorAnimController(rig, { phaseOffset: idx * 0.63 });
+        addDynLabel(rig.root, agent.name, '#3EE8D2', 1.7, agent.officeTitle);
+        rigs.push(rig);
+        allControllers.push(ctrl);
+        citizenSlots.push({ rig, ctrl });
+        attachPickableTo(pickables, rig.root, `entity_agent_${agent.id}`);
+        dynamicRoot.add(rig.root);
+      });
+
+      // Domus Villa Label + Arena Wins Label (anchor groups)
+      const domusLabelAnchor = new THREE.Group();
+      domusLabelAnchor.position.set(-9.4, 1.55 + 1.45, 6.8);
+      addDynLabel(
+        domusLabelAnchor,
+        `Domus ${camp.dynasty.houseName}`,
+        '#F5DBA0',
+        0,
+        `Gen ${camp.dynasty.generation} Sovereign Villa`,
+      );
+      dynamicRoot.add(domusLabelAnchor);
+
+      const arenaLabelAnchor = new THREE.Group();
+      arenaLabelAnchor.position.set(ARENA_CENTER_WORLD[0], 3.85, ARENA_CENTER_WORLD[2]);
+      addDynLabel(
+        arenaLabelAnchor,
+        'Amphitheatrum Fight',
+        '#F08E8E',
+        0,
+        `Live Duel · ${camp.gladiatorWins} Wins`,
+      );
+      dynamicRoot.add(arenaLabelAnchor);
+
+      // Spouse
+      const spouseRig = buildArticulatedHumanoid({
+        archetype: 'spouse',
+        hasHoloHalo: Boolean(camp.dynasty.spouseName),
+        castShadow,
+        receiveShadow,
+      });
+      addDynLabel(
+        spouseRig.root,
+        camp.dynasty.spouseName || 'Lady Valeria',
+        '#F5DBA0',
+        1.7,
+        camp.dynasty.spouseName ? 'Sworn Spouse' : 'Patrician Courtier',
+      );
+      const spouseCtrl = createActorAnimController(spouseRig, { phaseOffset: 0.45 });
+      rigs.push(spouseRig);
+      allControllers.push(spouseCtrl);
+      attachPickableTo(pickables, spouseRig.root, 'entity_spouse');
+      dynamicRoot.add(spouseRig.root);
+      const spouseSlot: DynamicActorSlot = { rig: spouseRig, ctrl: spouseCtrl };
+
+      // Heirs / Academy Wards
+      const heirSlots: DynamicActorSlot[] = [];
+      if (camp.dynasty.heirs.length > 0) {
+        camp.dynasty.heirs.slice(0, 4).forEach((heir, idx) => {
+          const isMartial = heir.doctrineFocus === 'Martial';
+          const rig = buildArticulatedHumanoid({
+            archetype: 'heir',
+            scale: 0.68,
+            weaponKind: isMartial ? 'sword' : 'scroll',
+            castShadow,
+            receiveShadow,
+          });
+          addDynLabel(rig.root, heir.name, '#7CE0C9', 1.28, `Heir · ${heir.doctrineFocus}`);
+          const ctrl = createActorAnimController(rig, { phaseOffset: 0.3 + idx * 0.5 });
+          rigs.push(rig);
+          allControllers.push(ctrl);
+          heirSlots.push({ rig, ctrl, isMartial });
+          attachPickableTo(pickables, rig.root, `entity_heir_${heir.id}`);
+          dynamicRoot.add(rig.root);
+        });
+      } else {
+        [0, 1].forEach((idx) => {
+          const isMartial = idx === 0;
+          const rig = buildArticulatedHumanoid({
+            archetype: 'heir',
+            scale: 0.66,
+            weaponKind: isMartial ? 'sword' : 'scroll',
+            castShadow,
+            receiveShadow,
+          });
+          if (idx === 0) {
+            addDynLabel(rig.root, 'Villa Youths', '#7CE0C9', 1.28, 'Academy Wards');
+          }
+          const ctrl = createActorAnimController(rig, { phaseOffset: 0.4 + idx * 0.7 });
+          rigs.push(rig);
+          allControllers.push(ctrl);
+          heirSlots.push({ rig, ctrl, isMartial });
+          attachPickableTo(pickables, rig.root, 'entity_ward_demo');
+          dynamicRoot.add(rig.root);
+        });
+      }
+
+      // Household Hound
+      const houndRig = buildArticulatedBeast({
+        archetype: 'household_hound',
+        castShadow,
+        receiveShadow,
+      });
+      const houndCtrl = createActorAnimController(houndRig, { phaseOffset: 0.8 });
+      rigs.push(houndRig);
+      allControllers.push(houndCtrl);
+      attachPickableTo(pickables, houndRig.root, 'entity_domus_villa');
+      dynamicRoot.add(houndRig.root);
+      const houndSlot: DynamicActorSlot = { rig: houndRig, ctrl: houndCtrl };
+
+      // Rival Holograms
+      camp.rivalFactions.forEach((rival, idx) => {
+        const rx = 8.4 + (idx % 2) * 2.6;
+        const rz = -5.6 + Math.floor(idx / 2) * 2.4;
+
+        const padGeo = new THREE.CylinderGeometry(0.52, 0.6, 0.14, 6);
+        const padMat = new THREE.MeshStandardMaterial({
+          color: rival.disenfranchised ? 0x5c2228 : 0x3b2854,
+          emissive: rival.disenfranchised ? 0x8a1c24 : 0x6c3ec9,
+          emissiveIntensity: 1.1,
+        });
+        extraGeos.push(padGeo);
+        extraMats.push(padMat);
+        const emitterPad = new THREE.Mesh(padGeo, padMat);
+        emitterPad.position.set(rx, 0.28, rz);
+        dynamicRoot.add(emitterPad);
+
+        const rivalRig = buildArticulatedHumanoid({
+          archetype: 'rival_hologram',
+          cloakColor: rival.disenfranchised ? 0xc9424e : 0x8b68f0,
+          armorColor: 0x8b68f0,
+          isHologram: true,
+        });
+        rivalRig.root.position.set(rx, 0.35, rz);
+        addDynLabel(
+          rivalRig.root,
+          `${rival.leaderName}${rival.stigmatizedSuffix}`,
+          '#C792E8',
+          1.78,
+          `Rival · Inf ${rival.influence}%`,
+        );
+        const rivalCtrl = createActorAnimController(rivalRig, {
+          isHologram: true,
+          phaseOffset: idx * 0.9,
+        });
+        rigs.push(rivalRig);
+        allControllers.push(rivalCtrl);
+        attachPickableTo(pickables, rivalRig.root, `entity_rival_${rival.id}`);
+        dynamicRoot.add(rivalRig.root);
+      });
+
+      // Playable Sovereign Avatar & Orbiting AI Drone
+      const sovereignGroup = new THREE.Group();
+      const sovereignRig = buildArticulatedHumanoid(
+        resolveSovereignRigOptions(camp, castShadow, receiveShadow),
+      );
+      sovereignRig.root.rotation.y = heroPosRef.current.yaw;
+      const sovereignCtrl = createActorAnimController(sovereignRig, { phaseOffset: 0 });
+      rigs.push(sovereignRig);
+      allControllers.push(sovereignCtrl);
+      actorRigById.set('sovereign', sovereignRig);
+      sovereignGroup.add(sovereignRig.root);
+
+      const haloGeo = new THREE.TorusGeometry(
+        0.48,
+        0.03,
+        isSoftwareGl ? 5 : 8,
+        isSoftwareGl ? 16 : 32,
+      );
+      const haloMat = new THREE.MeshStandardMaterial({
+        color: 0xf5dba0,
+        emissive: themePalette.armor,
+        emissiveIntensity: 1.3,
+      });
+      extraGeos.push(haloGeo);
+      extraMats.push(haloMat);
+      const selectionHalo = new THREE.Mesh(haloGeo, haloMat);
+      selectionHalo.rotation.x = Math.PI / 2;
+      selectionHalo.position.y = 0.05;
+      sovereignGroup.add(selectionHalo);
+
+      const droneGeo = new THREE.OctahedronGeometry(0.18, 0);
+      const droneMat = new THREE.MeshStandardMaterial({
+        color: themePalette.halo,
+        emissive: themePalette.halo,
+        emissiveIntensity: 1.8,
+      });
+      extraGeos.push(droneGeo);
+      extraMats.push(droneMat);
+      const aiDrone = new THREE.Mesh(droneGeo, droneMat);
+      aiDrone.position.set(0.72, 1.45, 0);
+      sovereignGroup.add(aiDrone);
+
+      addDynLabel(sovereignGroup, camp.profile.name, '#F5DBA0', 1.9, officeTitle);
+      const sovY = isOnPalaceAcropolis(heroPosRef.current.x, heroPosRef.current.z) ? 1.1 : 0.02;
+      sovereignGroup.position.set(heroPosRef.current.x, sovY, heroPosRef.current.z);
+      attachPickableTo(pickables, sovereignGroup, 'entity_sovereign');
+      dynamicRoot.add(sovereignGroup);
+
+      runtime.dynamic = {
+        rigs,
+        allControllers,
+        textures,
+        spriteMats,
+        extraGeos,
+        extraMats,
+        pickables,
+        sovereignGroup,
+        sovereignRig,
+        sovereignCtrl,
+        aiDrone,
+        praetorianCtrls,
+        citizenSlots,
+        spouseSlot,
+        heirSlots,
+        heirMartialFlags: heirSlots.map((h) => Boolean(h.isMartial)),
+        houndSlot,
+      };
+      // Seed initial patrol positions, facing yaws, and anim states before frame 0 render
+      npcCrowd.update(
+        simElapsed,
+        citizenSlots.length,
+        runtime.dynamic.heirMartialFlags,
+      );
+      applyNpcCrowdPoses(runtime.dynamic);
+      runtime.pickableObjects = [...runtime.staticPickables, ...pickables];
+      runtime.builtKey = computeStructuralSceneKey(camp, officeTitle);
+    };
+
+    rebuildDynamicRef.current = rebuildDynamicActors;
+    rebuildDynamicActors(campaignRef.current, officeTitleRef.current);
+
+    // Helper: spawn VFX cues using exact scene world positions via getWorldPosition(scratch)
+    const spawnCueInWorld = (cue: WorldVfxCue) => {
+      const targetRig = actorRigById.get(cue.actorId);
+      if (targetRig) {
+        targetRig.root.getWorldPosition(scratchVecA);
+      } else {
+        const fallback =
+          cue.kind === 'slashArc'
+            ? cue.origin
+            : cue.kind === 'projectile'
+              ? cue.from
+              : cue.position;
+        scratchVecA.set(fallback[0], 0, fallback[2]);
+      }
+
+      if (cue.kind === 'slashArc') {
+        scratchVecA.y += 0.95;
+        vfxManager.spawnSlashArc({
+          origin: scratchVecA,
+          directionYaw: cue.directionYaw,
+          element: cue.element,
+          scale: cue.scale,
+          duration: cue.duration,
+        });
+      } else if (cue.kind === 'projectile') {
+        scratchVecA.y += 1.0;
+        const destRig = actorRigById.get(cue.toActorId);
+        if (destRig) {
+          destRig.root.getWorldPosition(scratchVecB);
+          scratchVecB.y += 0.95;
+        } else {
+          scratchVecB.set(cue.to[0], cue.to[1], cue.to[2]);
+        }
+        vfxManager.spawnProjectile({
+          from: scratchVecA,
+          to: scratchVecB,
+          element: cue.element,
+          speed: cue.speed,
+          arcHeight: cue.arcHeight,
+          spawnHitBurstOnImpact: true,
+        });
+      } else if (cue.kind === 'hitBurst') {
+        scratchVecA.y += 0.92;
+        vfxManager.spawnHitBurst({
+          position: scratchVecA,
+          element: cue.element,
+          count: cue.count,
+          speed: cue.speed,
+        });
+      } else if (cue.kind === 'shockwaveRing') {
+        scratchVecA.y += 0.06;
+        vfxManager.spawnShockwaveRing({
+          position: scratchVecA,
+          element: cue.element,
+          maxRadius: cue.maxRadius,
+        });
+      } else if (cue.kind === 'callout') {
+        scratchVecA.y += 1.8;
+        vfxManager.spawnFloatingCallout({
+          position: scratchVecA,
+          text: cue.text,
+          color: cue.color,
+          duration: cue.duration,
+        });
+      }
+    };
+
+    // Track state revisions so we only call setState on actual phase transitions
+    let lastArenaMurmilloRev = 0;
+    let lastArenaRetiariusRev = 0;
+    let lastArenaLionRev = 0;
+    let lastWarlordRev = 0;
+    const lastRaiderRevs = [0, 0, 0, 0];
+    let lastHudSovState: ActorAnimState = 'idle';
+    let lastHudArenaPhase = '';
+
+    const syncSimulatorPosesAndStates = (cues: readonly WorldVfxCue[]) => {
+      // Sync Arena combatants
+      const m = arenaDuelSim.murmillo;
+      murmilloRig.root.position.set(m.x, m.y, m.z);
+      murmilloRig.root.rotation.y = m.yaw;
+      if (m.stateRevision !== lastArenaMurmilloRev) {
+        lastArenaMurmilloRev = m.stateRevision;
+        murmilloCtrl.setState(m.state, {
+          variant: m.attackVariant,
+          hitColor: m.hitColor,
+          forceRestart: m.state === 'attack' || m.state === 'hit',
+        });
+      }
+
+      const ret = arenaDuelSim.retiarius;
+      retiariusRig.root.position.set(ret.x, ret.y, ret.z);
+      retiariusRig.root.rotation.y = ret.yaw;
+      if (ret.stateRevision !== lastArenaRetiariusRev) {
+        lastArenaRetiariusRev = ret.stateRevision;
+        retiariusCtrl.setState(ret.state, {
+          variant: ret.attackVariant,
+          hitColor: ret.hitColor,
+          forceRestart: ret.state === 'attack' || ret.state === 'hit',
+        });
+      }
+
+      const lion = arenaDuelSim.arenaLion;
+      arenaLionRig.root.position.set(lion.x, lion.y, lion.z);
+      arenaLionRig.root.rotation.y = lion.yaw;
+      if (lion.stateRevision !== lastArenaLionRev) {
+        lastArenaLionRev = lion.stateRevision;
+        arenaLionCtrl.setState(lion.state, {
+          variant: lion.attackVariant,
+          hitColor: lion.hitColor,
+          forceRestart: lion.state === 'attack' || lion.state === 'hit',
+        });
+      }
+
+      // Sync Frontier Warlord & Raiders
+      const wl = frontierSim.warlord;
+      warlordRig.root.position.set(wl.x, wl.y, wl.z);
+      warlordRig.root.rotation.y = wl.yaw;
+      if (wl.stateRevision !== lastWarlordRev) {
+        lastWarlordRev = wl.stateRevision;
+        warlordCtrl.setState(wl.state, {
+          variant: wl.attackVariant,
+          hitColor: wl.hitColor,
+          forceRestart: wl.state === 'attack' || wl.state === 'hit',
+        });
+      }
+
+      frontierSim.raiders.forEach((rd, idx) => {
+        const rRig = raiderRigs[idx];
+        const rCtrl = raiderCtrls[idx];
+        rRig.root.position.set(rd.x, rd.y, rd.z);
+        rRig.root.rotation.y = rd.yaw;
+        if (rd.stateRevision !== lastRaiderRevs[idx]) {
+          lastRaiderRevs[idx] = rd.stateRevision;
+          rCtrl.setState(rd.state, {
+            variant: rd.attackVariant,
+            hitColor: rd.hitColor,
+            forceRestart: rd.state === 'attack' || rd.state === 'hit',
+          });
+        }
+      });
+
+      // Ensure world matrices reflect updated actor transforms before spawning VFX
+      if (cues.length > 0) {
+        scene.updateMatrixWorld(true);
+        for (let i = 0; i < cues.length; i++) {
+          spawnCueInWorld(cues[i]);
+        }
+      }
+    };
+
+    const isSovereignMovingNow = () =>
+      pressedKeysRef.current.size > 0 ||
+      (heroPosRef.current.targetX !== null && heroPosRef.current.targetZ !== null);
+
+    // Wire user-initiated HUD & keybind actions
+    actionsRef.current = {
+      sovereignAttack: () => {
+        const dyn = runtime.dynamic;
+        if (!dyn) return;
+        runtime.sovereignDefeatTimer = 0;
+        const moving = isSovereignMovingNow();
+        dyn.sovereignCtrl.setState('attack', {
+          variant: 'slash',
+          forceRestart: true,
+          returnTo: moving ? 'move' : 'idle',
+        });
+        lastHudSovState = 'attack';
+        setSovereignHudState('attack');
+        scene.updateMatrixWorld(true);
+        dyn.sovereignRig.root.getWorldPosition(scratchVecA);
+        scratchVecB.set(scratchVecA.x, scratchVecA.y + 0.95, scratchVecA.z);
+        vfxManager.spawnSlashArc({
+          origin: scratchVecB,
+          directionYaw: dyn.sovereignRig.root.rotation.y,
+          element: 'imperial',
+          scale: 1.15,
+        });
+        scratchVecC.set(scratchVecA.x, scratchVecA.y + 1.85, scratchVecA.z);
+        vfxManager.spawnFloatingCallout({
+          position: scratchVecC,
+          text: 'LEX STRIKE',
+          color: '#F5DBA0',
+        });
+        audioEngine.playAttack(false);
+
+        // Proximity clash against Frontier Horde when Sovereign strikes near northern border
+        if (Math.hypot(heroPosRef.current.x, heroPosRef.current.z + 15.6) < 5.2) {
+          const cues = frontierSim.triggerSkirmish();
+          syncSimulatorPosesAndStates(cues);
+        }
+      },
+      sovereignCast: () => {
+        const dyn = runtime.dynamic;
+        if (!dyn) return;
+        runtime.sovereignDefeatTimer = 0;
+        const moving = isSovereignMovingNow();
+        dyn.sovereignCtrl.setState('attack', {
+          variant: 'cast',
+          forceRestart: true,
+          returnTo: moving ? 'move' : 'idle',
+        });
+        lastHudSovState = 'attack';
+        setSovereignHudState('attack');
+        scene.updateMatrixWorld(true);
+        dyn.aiDrone.getWorldPosition(scratchVecA);
+        dyn.sovereignRig.root.getWorldPosition(scratchVecB);
+        const yaw = dyn.sovereignRig.root.rotation.y;
+        scratchVecC.set(
+          scratchVecB.x + Math.sin(yaw) * 4.0,
+          scratchVecB.y + 0.95,
+          scratchVecB.z + Math.cos(yaw) * 4.0,
+        );
+        vfxManager.spawnProjectile({
+          from: scratchVecA,
+          to: scratchVecC,
+          element: 'aether',
+          speed: 15,
+          arcHeight: 0.35,
+          spawnHitBurstOnImpact: true,
+        });
+        scratchVecC.set(scratchVecB.x, scratchVecB.y + 0.06, scratchVecB.z);
+        vfxManager.spawnShockwaveRing({
+          position: scratchVecC,
+          element: 'aether',
+          maxRadius: 2.2,
+        });
+        scratchVecC.set(scratchVecB.x, scratchVecB.y + 1.9, scratchVecB.z);
+        vfxManager.spawnFloatingCallout({
+          position: scratchVecC,
+          text: 'AETHER PULSE',
+          color: '#3EE8D2',
+        });
+        audioEngine.playClick();
+      },
+      sovereignHit: () => {
+        const dyn = runtime.dynamic;
+        if (!dyn) return;
+        runtime.sovereignDefeatTimer = 0;
+        const moving = isSovereignMovingNow();
+        dyn.sovereignCtrl.setState('hit', {
+          hitColor: 0xff4438,
+          forceRestart: true,
+          returnTo: moving ? 'move' : 'idle',
+        });
+        lastHudSovState = 'hit';
+        setSovereignHudState('hit');
+        scene.updateMatrixWorld(true);
+        dyn.sovereignRig.root.getWorldPosition(scratchVecA);
+        scratchVecB.set(scratchVecA.x, scratchVecA.y + 0.95, scratchVecA.z);
+        vfxManager.spawnHitBurst({
+          position: scratchVecB,
+          element: 'pyro',
+          count: 16,
+        });
+        scratchVecC.set(scratchVecA.x, scratchVecA.y + 1.85, scratchVecA.z);
+        vfxManager.spawnFloatingCallout({
+          position: scratchVecC,
+          text: '-18 IMPACT',
+          color: '#FF6E2E',
+        });
+      },
+      sovereignDefeat: () => {
+        const dyn = runtime.dynamic;
+        if (!dyn) return;
+        scene.updateMatrixWorld(true);
+        dyn.sovereignRig.root.getWorldPosition(scratchVecA);
+        if (dyn.sovereignCtrl.getState() === 'defeat') {
+          dyn.sovereignCtrl.setState('idle', { forceRestart: true });
+          runtime.sovereignDefeatTimer = 0;
+          lastHudSovState = 'idle';
+          setSovereignHudState('idle');
+          scratchVecC.set(scratchVecA.x, scratchVecA.y + 1.85, scratchVecA.z);
+          vfxManager.spawnFloatingCallout({
+            position: scratchVecC,
+            text: 'RECOVERED',
+            color: '#7CE0C9',
+          });
+          return;
+        }
+        dyn.sovereignCtrl.setState('defeat', { forceRestart: true });
+        runtime.sovereignDefeatTimer = 1.85;
+        lastHudSovState = 'defeat';
+        setSovereignHudState('defeat');
+        scratchVecB.set(scratchVecA.x, scratchVecA.y + 0.06, scratchVecA.z);
+        vfxManager.spawnShockwaveRing({
+          position: scratchVecB,
+          element: 'void',
+          maxRadius: 2.0,
+        });
+        scratchVecC.set(scratchVecA.x, scratchVecA.y + 1.85, scratchVecA.z);
+        vfxManager.spawnFloatingCallout({
+          position: scratchVecC,
+          text: 'FALLEN',
+          color: '#F08E8E',
+        });
+      },
+      arenaClash: () => {
+        const cues = arenaDuelSim.triggerClash();
+        syncSimulatorPosesAndStates(cues);
+        const phaseLabel = arenaDuelSim.getPhase().toUpperCase();
+        lastHudArenaPhase = phaseLabel;
+        setArenaHudState(phaseLabel);
+        audioEngine.playAttack(true);
+      },
+      frontierSkirmish: () => {
+        const cues = frontierSim.triggerSkirmish();
+        syncSimulatorPosesAndStates(cues);
+        const dyn = runtime.dynamic;
+        if (dyn) {
+          scene.updateMatrixWorld(true);
+          dyn.aiDrone.getWorldPosition(scratchVecA);
+          warlordRig.root.getWorldPosition(scratchVecB);
+          scratchVecB.y += 1.0;
+          vfxManager.spawnProjectile({
+            from: scratchVecA,
+            to: scratchVecB,
+            element: 'volt',
+            speed: 18,
+            arcHeight: 0.6,
+            spawnHitBurstOnImpact: true,
+          });
+        }
+        audioEngine.playAttack(true);
+      },
+    };
+
+    // ==================== RAYCASTING & DRAG-VS-CLICK GUARD (< 5px) ====================
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
+    let pointerDownX = 0;
+    let pointerDownY = 0;
+    let pointerDownButton = -1;
 
     const getNormalizedPointer = (ev: MouseEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
@@ -1332,10 +1840,24 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
     };
 
+    const onPointerDown = (ev: PointerEvent) => {
+      if (ev.button === 0) {
+        pointerDownX = ev.clientX;
+        pointerDownY = ev.clientY;
+        pointerDownButton = 0;
+      } else {
+        pointerDownButton = -1;
+      }
+    };
+
     const onCanvasClick = (ev: MouseEvent) => {
+      if (pointerDownButton === 0) {
+        const dragDist = Math.hypot(ev.clientX - pointerDownX, ev.clientY - pointerDownY);
+        if (dragDist >= 5) return;
+      }
       getNormalizedPointer(ev);
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(pickableObjects, true);
+      const hits = raycaster.intersectObjects(runtime.pickableObjects, true);
       if (hits.length > 0) {
         const entityId = hits[0].object.userData.entityId as string | undefined;
         if (entityId) {
@@ -1350,125 +1872,239 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       const groundHits = raycaster.intersectObjects([mainIsland, frontierLand, stoneBridge], false);
       if (groundHits.length > 0) {
         const pt = groundHits[0].point;
-        heroPosRef.current.targetX = Math.max(-14, Math.min(14, pt.x));
-        heroPosRef.current.targetZ = Math.max(-19, Math.min(14, pt.z));
+        heroPosRef.current.targetX = Math.max(SOVEREIGN_BOUNDS.minX, Math.min(SOVEREIGN_BOUNDS.maxX, pt.x));
+        heroPosRef.current.targetZ = Math.max(SOVEREIGN_BOUNDS.minZ, Math.min(SOVEREIGN_BOUNDS.maxZ, pt.z));
       }
     };
 
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('click', onCanvasClick);
     renderer.domElement.addEventListener('dblclick', onCanvasDblClick);
 
-    // Keyboard WASD / Arrow movement for Sovereign exploration
+    // Safe Keyboard Bindings (never intercepting App.tsx m/p/Escape/F5 or modal inputs)
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (typeof document !== 'undefined') {
+        if (document.body.dataset.state && document.body.dataset.state !== 'playing') return;
+        if (document.querySelector('[role="dialog"]')) return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const targetEl = e.target as HTMLElement | null;
+      const tag = targetEl?.tagName;
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        targetEl?.isContentEditable
+      ) {
+        return;
+      }
+
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        if (k.startsWith('arrow')) e.preventDefault();
         pressedKeysRef.current.add(k);
         heroPosRef.current.targetX = null;
         heroPosRef.current.targetZ = null;
+        return;
+      }
+
+      if ((e.key === ' ' && tag !== 'BUTTON' && tag !== 'A') || k === 'f') {
+        e.preventDefault();
+        if (!e.repeat) actionsRef.current.sovereignAttack();
+        return;
+      }
+
+      if (k === 'q') {
+        e.preventDefault();
+        if (!e.repeat) actionsRef.current.sovereignCast();
       }
     };
+
     const onKeyUp = (e: KeyboardEvent) => {
       pressedKeysRef.current.delete(e.key.toLowerCase());
     };
+
+    const onWindowBlur = () => {
+      pressedKeysRef.current.clear();
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onWindowBlur);
 
-    // Animation & Render Loop
+    // Reduced-Motion tracking
+    let reducedMotion = prefersReducedMotion();
+    const motionQuery =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    const onMotionChange = (ev: MediaQueryListEvent) => {
+      reducedMotion = ev.matches;
+    };
+    if (motionQuery) {
+      if (typeof motionQuery.addEventListener === 'function') {
+        motionQuery.addEventListener('change', onMotionChange);
+      } else if (typeof motionQuery.addListener === 'function') {
+        motionQuery.addListener(onMotionChange);
+      }
+    }
+
+    // Animation & Render Loop (ALWAYS scheduled, post-render adaptive cooldown under software WebGL)
     let rafId = 0;
+    let cooldownTimerId = 0;
     let disposed = false;
+    let lastRenderEnd = 0;
+    let lastRenderDuration = 0;
 
     const renderFrame = () => {
       if (disposed) return;
+      const renderStart = performance.now();
       renderer.render(scene, camera);
+      const renderEnd = performance.now();
+      lastRenderEnd = renderEnd;
+      lastRenderDuration = Math.max(0, renderEnd - renderStart);
     };
     renderOnceRef.current = renderFrame;
 
-    if (isSoftwareGl) {
-      renderFrame();
-      controls.addEventListener('change', renderFrame);
-    } else {
-      let lastTime = performance.now();
-      const animate = (now: number) => {
-        if (disposed) return;
+    // Seed initial poses cleanly for frame 0
+    const initCues = arenaDuelSim.step(0.016);
+    const initFrontierCues = frontierSim.step(0.016);
+    syncSimulatorPosesAndStates([...initCues, ...initFrontierCues]);
+    renderFrame();
+
+    let lastSimNow = lastRenderEnd || performance.now();
+
+    const animate = (now: number) => {
+      if (disposed) return;
+
+      if (shouldThrottleSoftwareFrame(now, lastRenderEnd, lastRenderDuration, isSoftwareGl)) {
         rafId = window.requestAnimationFrame(animate);
-        const dt = Math.min(0.05, (now - lastTime) / 1000);
-        lastTime = now;
-        const t = now * 0.001;
+        return;
+      }
 
-        // 1) Animate Palace Planetary Hologram & Council BFT Core
-        holoSphere.rotation.y += dt * 0.45;
-        holoRing1.rotation.z += dt * 0.35;
-        holoRing2.rotation.x -= dt * 0.28;
-        bftCore.rotation.y -= dt * 0.9;
-        bftCore.position.y = 1.65 + Math.sin(t * 2.2) * 0.1;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastSimNow) / 1000));
+      lastSimNow = now;
+      simElapsed += dt;
 
-        // 2) Animate Live Gladiator Duel & Arena Lion!
-        combatPivot.rotation.y += dt * 0.75;
-        const lunge = Math.sin(t * 5.2) * 0.28;
-        murmillo.position.x = -0.95 + lunge;
-        retiarius.position.x = 0.95 - lunge;
-        arenaLion.position.x = Math.sin(t * 2.4) * 0.75;
-        arenaLion.position.y = Math.abs(Math.sin(t * 4.8)) * 0.16;
-        const sparkScale = Math.max(0.05, Math.sin(t * 5.2));
-        clashSpark.scale.setScalar(sparkScale * 1.35);
-        arenaHoloRing.rotation.z += dt * 0.4;
+      // 1) Animate Palace Planetary Hologram & Council BFT Core
+      const holoRate = reducedMotion ? 0.25 : 1.0;
+      holoSphere.rotation.y += dt * 0.45 * holoRate;
+      holoRing1.rotation.z += dt * 0.35 * holoRate;
+      holoRing2.rotation.x -= dt * 0.28 * holoRate;
+      bftCore.rotation.y -= dt * 0.9 * holoRate;
+      bftCore.position.y = 1.65 + Math.sin(simElapsed * 2.2) * 0.1 * holoRate;
+      arenaHoloRing.rotation.z += dt * 0.4 * holoRate;
 
-        // 3) Sovereign WASD / Click-to-Walk Locomotion
-        const keys = pressedKeysRef.current;
-        let vx = 0;
-        let vz = 0;
-        if (keys.has('w') || keys.has('arrowup')) vz -= 1;
-        if (keys.has('s') || keys.has('arrowdown')) vz += 1;
-        if (keys.has('a') || keys.has('arrowleft')) vx -= 1;
-        if (keys.has('d') || keys.has('arrowright')) vx += 1;
+      // 2) Arena Duel & Barbarian Frontier Simulators + VFX
+      const arenaCues = arenaDuelSim.step(dt);
+      const frontierCues = frontierSim.step(dt);
+      syncSimulatorPosesAndStates(arenaCues);
+      if (frontierCues.length > 0) {
+        scene.updateMatrixWorld(true);
+        for (let i = 0; i < frontierCues.length; i++) {
+          spawnCueInWorld(frontierCues[i]);
+        }
+      }
 
-        const speed = 5.4;
-        if (vx !== 0 || vz !== 0) {
-          const len = Math.hypot(vx, vz);
-          heroPosRef.current.x = Math.max(-14, Math.min(14, heroPosRef.current.x + (vx / len) * speed * dt));
-          heroPosRef.current.z = Math.max(-18.5, Math.min(14, heroPosRef.current.z + (vz / len) * speed * dt));
-          sovereignBody.rotation.y = Math.atan2(vx, vz);
-        } else if (heroPosRef.current.targetX !== null && heroPosRef.current.targetZ !== null) {
-          const dx = heroPosRef.current.targetX - heroPosRef.current.x;
-          const dz = heroPosRef.current.targetZ - heroPosRef.current.z;
-          const dist = Math.hypot(dx, dz);
-          if (dist < 0.15) {
-            heroPosRef.current.targetX = null;
-            heroPosRef.current.targetZ = null;
-          } else {
-            heroPosRef.current.x += (dx / dist) * speed * dt;
-            heroPosRef.current.z += (dz / dist) * speed * dt;
-            sovereignBody.rotation.y = Math.atan2(dx, dz);
+      murmilloCtrl.update(dt, simElapsed, reducedMotion);
+      retiariusCtrl.update(dt, simElapsed, reducedMotion);
+      arenaLionCtrl.update(dt, simElapsed, reducedMotion);
+      warlordCtrl.update(dt, simElapsed, reducedMotion);
+      for (let i = 0; i < raiderCtrls.length; i++) {
+        raiderCtrls[i].update(dt, simElapsed, reducedMotion);
+      }
+
+      const arenaPhaseLabel = arenaDuelSim.getPhase().toUpperCase();
+      if (arenaPhaseLabel !== lastHudArenaPhase) {
+        lastHudArenaPhase = arenaPhaseLabel;
+        setArenaHudState(arenaPhaseLabel);
+      }
+
+      // 3) Sovereign WASD / Double-click Locomotion + Dynamic NPC Crowd & Hound
+      const dyn = runtime.dynamic;
+      if (dyn) {
+        const step = computeSovereignStep({
+          x: heroPosRef.current.x,
+          z: heroPosRef.current.z,
+          targetX: heroPosRef.current.targetX,
+          targetZ: heroPosRef.current.targetZ,
+          yaw: heroPosRef.current.yaw,
+          pressedKeys: pressedKeysRef.current,
+          dt,
+        });
+        heroPosRef.current.x = step.x;
+        heroPosRef.current.z = step.z;
+        heroPosRef.current.yaw = step.yaw;
+        heroPosRef.current.targetX = step.targetX;
+        heroPosRef.current.targetZ = step.targetZ;
+
+        dyn.sovereignGroup.position.set(step.x, step.y, step.z);
+        dyn.sovereignRig.root.rotation.y = step.yaw;
+
+        // AI Drone smooth orbit around Sovereign
+        const droneAngle = simElapsed * 1.45 * (reducedMotion ? 0.25 : 1.0);
+        dyn.aiDrone.position.set(
+          Math.cos(droneAngle) * 0.72,
+          1.45 + Math.sin(simElapsed * 3.2) * 0.1 * (reducedMotion ? 0.2 : 1.0),
+          Math.sin(droneAngle) * 0.72,
+        );
+        dyn.aiDrone.rotation.y += dt * 1.8 * (reducedMotion ? 0.25 : 1.0);
+
+        const curSovState = dyn.sovereignCtrl.getState();
+        if (curSovState === 'defeat') {
+          runtime.sovereignDefeatTimer -= dt;
+          if (runtime.sovereignDefeatTimer <= 0) {
+            dyn.sovereignCtrl.setState(step.moving ? 'move' : 'idle');
+            runtime.sovereignDefeatTimer = 0;
           }
+        } else if (curSovState !== 'attack' && curSovState !== 'hit') {
+          dyn.sovereignCtrl.setState(step.moving ? 'move' : 'idle');
         }
 
-        // Elevate Sovereign when standing on Palace Acropolis
-        const onAcropolis =
-          Math.abs(heroPosRef.current.x) < 3.8 &&
-          heroPosRef.current.z < -2.2 &&
-          heroPosRef.current.z > -8.6;
-        sovereignGroup.position.set(
-          heroPosRef.current.x,
-          onAcropolis ? 1.1 : 0.02,
-          heroPosRef.current.z
-        );
-        aiDrone.position.y = 1.45 + Math.sin(t * 3.2) * 0.1;
-        aiDrone.rotation.y += dt * 1.6;
+        // Patrol Citizens, Spouse, Heirs/Wards, Household Hound (zero allocations)
+        npcCrowd.update(simElapsed, dyn.citizenSlots.length, dyn.heirMartialFlags);
+        applyNpcCrowdPoses(dyn);
+
+        for (let i = 0; i < dyn.allControllers.length; i++) {
+          dyn.allControllers[i].update(dt, simElapsed, reducedMotion);
+        }
+
+        const postSovState = dyn.sovereignCtrl.getState();
+        if (postSovState !== lastHudSovState) {
+          lastHudSovState = postSovState;
+          setSovereignHudState(postSovState);
+        }
 
         if (followRef.current) {
-          controls.target.lerp(
-            new THREE.Vector3(sovereignGroup.position.x, sovereignGroup.position.y + 1.1, sovereignGroup.position.z),
-            0.12
+          scratchFollowTarget.set(
+            dyn.sovereignGroup.position.x,
+            dyn.sovereignGroup.position.y + 1.1,
+            dyn.sovereignGroup.position.z,
           );
+          controls.target.lerp(scratchFollowTarget, 0.12);
         }
+      }
 
-        controls.update();
-        renderer.render(scene, camera);
-      };
-      rafId = window.requestAnimationFrame(animate);
-    }
+      // 4) Update Pooled 3D VFX
+      vfxManager.update(dt, reducedMotion);
+
+      controls.update();
+      renderFrame();
+
+      if (isSoftwareGl) {
+        const cooldownMs = Math.round(computeSoftwareGlCooldownMs(lastRenderDuration));
+        cooldownTimerId = window.setTimeout(() => {
+          cooldownTimerId = 0;
+          if (!disposed) {
+            rafId = window.requestAnimationFrame(animate);
+          }
+        }, cooldownMs);
+      } else {
+        rafId = window.requestAnimationFrame(animate);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(animate);
 
     const resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
@@ -1484,30 +2120,77 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
 
     return () => {
       disposed = true;
+      runtimeRef.current = null;
+      rebuildDynamicRef.current = null;
+      if (cooldownTimerId) window.clearTimeout(cooldownTimerId);
       if (rafId) window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('click', onCanvasClick);
       renderer.domElement.removeEventListener('dblclick', onCanvasDblClick);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onWindowBlur);
+      if (motionQuery) {
+        if (typeof motionQuery.removeEventListener === 'function') {
+          motionQuery.removeEventListener('change', onMotionChange);
+        } else if (typeof motionQuery.removeListener === 'function') {
+          motionQuery.removeListener(onMotionChange);
+        }
+      }
       controls.dispose();
+
+      disposeDynamicState(runtime.dynamic);
+      runtime.dynamic = null;
+      for (const rig of staticRigs) {
+        rig.dispose();
+      }
+      vfxManager.dispose();
+
+      const disposedGeos = new Set<THREE.BufferGeometry>();
+      const disposedMats = new Set<THREE.Material>();
       scene.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) {
-          obj.geometry.dispose();
-          if (Array.isArray(obj.material)) {
-            obj.material.forEach((m) => m.dispose());
-          } else {
-            obj.material.dispose();
+        if (
+          obj instanceof THREE.Mesh ||
+          obj instanceof THREE.Points ||
+          obj instanceof THREE.Line
+        ) {
+          if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+            disposedGeos.add(obj.geometry);
+            obj.geometry.dispose();
+          }
+          const m = obj.material;
+          if (Array.isArray(m)) {
+            m.forEach((mat) => {
+              if (mat && !disposedMats.has(mat)) {
+                disposedMats.add(mat);
+                mat.dispose();
+              }
+            });
+          } else if (m && !disposedMats.has(m)) {
+            disposedMats.add(m);
+            m.dispose();
           }
         }
       });
-      disposableSpriteMats.forEach((m) => m.dispose());
-      disposableTextures.forEach((t) => t.dispose());
-      envTarget.dispose();
-      pmrem.dispose();
+
+      staticSpriteMats.forEach((m) => m.dispose());
+      staticTextures.forEach((t) => t.dispose());
+      envTarget?.dispose();
+      pmrem?.dispose();
       renderer.dispose();
+      container.innerHTML = '';
     };
-  }, [campaign, officeDef.title]);
+  }, []);
+
+  // Targeted dynamic actor sync ONLY when structural scene inputs change
+  useEffect(() => {
+    const runtime = runtimeRef.current;
+    if (!runtime) return;
+    if (runtime.builtKey === structuralSceneKey) return;
+    rebuildDynamicRef.current?.(campaignRef.current, officeTitleRef.current);
+    renderOnceRef.current?.();
+  }, [structuralSceneKey]);
 
   const jumpToLandmark = (id: WorldLandmarkId) => {
     setActiveLandmark(id);
@@ -1534,7 +2217,15 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     }
   };
 
-  const categories = ['All', 'Palace & Holograms', 'Councils & AI', 'Houses & Family', 'Gladiator Fights', 'Rivals & Barbarians', 'Portraits'];
+  const categories = [
+    'All',
+    'Palace & Holograms',
+    'Councils & AI',
+    'Houses & Family',
+    'Gladiator Fights',
+    'Rivals & Barbarians',
+    'Portraits',
+  ];
   const visiblePlates =
     galleryFilter === 'All'
       ? GALLERY_PLATES
@@ -1550,7 +2241,19 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
               3D Atlantis Imperium Landscape & Living Citizens Explorer
             </h2>
             <p className="text-xs text-[#A39887]">
-              Roam freely with <kbd className="px-1.5 py-0.5 rounded bg-[#181520] border border-[#3B322B] font-mono-num text-[10px] text-[#F5DBA0]">WASD</kbd> / Arrow keys, double-click ground to walk, drag to orbit, or click any character, house, gladiator, hologram, rival, or barbarian!
+              Roam freely with{' '}
+              <kbd className="px-1.5 py-0.5 rounded bg-[#181520] border border-[#3B322B] font-mono-num text-[10px] text-[#F5DBA0]">
+                WASD
+              </kbd>{' '}
+              / Arrow keys, double-click ground to walk,{' '}
+              <kbd className="px-1.5 py-0.5 rounded bg-[#181520] border border-[#3B322B] font-mono-num text-[10px] text-[#F5DBA0]">
+                F
+              </kbd>{' '}
+              / Space to strike,{' '}
+              <kbd className="px-1.5 py-0.5 rounded bg-[#181520] border border-[#3B322B] font-mono-num text-[10px] text-[#F5DBA0]">
+                Q
+              </kbd>{' '}
+              for Aether Pulse, or click any character or landmark!
             </p>
           </div>
           <button
@@ -1599,6 +2302,75 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           ) : (
             <div ref={containerRef} className="w-full h-[500px] cursor-grab active:cursor-grabbing" />
           )}
+
+          {/* Interactive Sovereign & Arena / Frontier Animation Controls */}
+          <div className="px-3.5 py-2 bg-[#13141E]/95 border-t border-[#2E3244] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                data-testid="world3d-sovereign-state"
+                className="px-2 py-1 rounded bg-[#0E1820] border border-[#2E4652] text-[10px] font-mono-num uppercase text-[#7CE0C9]"
+              >
+                Sovereign: {sovereignHudState.toUpperCase()}
+              </span>
+              <button
+                type="button"
+                data-testid="world3d-sovereign-attack"
+                onClick={() => actionsRef.current.sovereignAttack()}
+                className="px-2.5 py-1 rounded bg-[#2A1D12] hover:bg-[#3A2818] border border-[#D4A44A]/70 text-[11px] font-display text-[#F5DBA0] transition-colors"
+              >
+                Blade Strike [F]
+              </button>
+              <button
+                type="button"
+                data-testid="world3d-sovereign-cast"
+                onClick={() => actionsRef.current.sovereignCast()}
+                className="px-2.5 py-1 rounded bg-[#102427] hover:bg-[#17363B] border border-[#3EE8D2]/70 text-[11px] font-display text-[#8CF5E7] transition-colors"
+              >
+                Aether Pulse [Q]
+              </button>
+              <button
+                type="button"
+                data-testid="world3d-sovereign-hit"
+                onClick={() => actionsRef.current.sovereignHit()}
+                className="px-2.5 py-1 rounded bg-[#281519] hover:bg-[#3A1E24] border border-[#B84A3E]/70 text-[11px] font-mono-num text-[#F0A89E] transition-colors"
+              >
+                Brace Hit
+              </button>
+              <button
+                type="button"
+                data-testid="world3d-sovereign-defeat"
+                onClick={() => actionsRef.current.sovereignDefeat()}
+                className="px-2.5 py-1 rounded bg-[#1F1624] hover:bg-[#2E2036] border border-[#8B68F0]/60 text-[11px] font-mono-num text-[#D2B8F8] transition-colors"
+              >
+                {sovereignHudState === 'defeat' ? 'Recover' : 'Simulate Fall'}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                data-testid="world3d-arena-state"
+                className="px-2 py-1 rounded bg-[#1B1316] border border-[#4D2E30] text-[10px] font-mono-num uppercase text-[#F08E8E]"
+              >
+                Arena: {arenaHudState}
+              </span>
+              <button
+                type="button"
+                data-testid="world3d-arena-clash"
+                onClick={() => actionsRef.current.arenaClash()}
+                className="px-2.5 py-1 rounded bg-[#2B1818] hover:bg-[#3D2222] border border-[#E07050]/70 text-[11px] font-display text-[#F5C2A0] transition-colors"
+              >
+                Trigger Arena Clash
+              </button>
+              <button
+                type="button"
+                data-testid="world3d-frontier-skirmish"
+                onClick={() => actionsRef.current.frontierSkirmish()}
+                className="px-2.5 py-1 rounded bg-[#26161C] hover:bg-[#382029] border border-[#C9424E]/70 text-[11px] font-display text-[#F08E8E] transition-colors"
+              >
+                Frontier Skirmish
+              </button>
+            </div>
+          </div>
 
           <div className="px-3.5 py-2 bg-[#10111A]/95 border-t border-[#2E3244] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num text-[#9EA8BA]">
             <span>Click any 3D character/building to inspect · Double-click terrain or press WASD to walk</span>
@@ -1675,7 +2447,12 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                   onClick={() => {
                     setSelectedEntityId(ent.id);
                     if (cameraRef.current && controlsRef.current) {
-                      const [ex, ey, ez] = ent.position;
+                      let [ex, ey, ez] = ent.position;
+                      if (ent.id === 'entity_sovereign') {
+                        ex = heroPosRef.current.x;
+                        ez = heroPosRef.current.z;
+                        ey = isOnPalaceAcropolis(ex, ez) ? 1.1 : 0.02;
+                      }
                       controlsRef.current.target.set(ex, ey + 1.0, ez);
                       cameraRef.current.position.set(ex + 3.6, ey + 3.8, ez + 4.8);
                       controlsRef.current.update();

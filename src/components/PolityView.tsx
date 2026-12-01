@@ -46,6 +46,7 @@ interface PolityViewProps {
   onInteractCitizen: (agentId: string, action: CitizenInteractionKind) => { success: boolean; summary: string };
   onPerformPurgatio: () => { ok: boolean; message: string };
   onProposeMarriage: (agentId: string) => { ok: boolean; message: string };
+  onCourtAgent: (agentId: string, approach: 'gift' | 'chat', input?: string) => { ok: boolean; message: string; affinityDelta: number };
   onDissolveMarriage: () => { ok: boolean; message: string };
   onWelcomeHeir: (heirName: string, doctrineFocus: HeirDoctrineFocus) => { ok: boolean; message: string };
   onTutorHeir: (heirId: string) => { ok: boolean; message: string };
@@ -57,6 +58,7 @@ interface PolityViewProps {
   ) => { accepted: boolean; message: string };
   onTriggerFamilyArgument: (topic?: 'Politics' | 'Money' | 'Morality' | 'Mission Risk') => { ok: boolean; message: string };
   onResolveFamilyArgument: (choiceId: string) => { ok: boolean; message: string };
+  onResolveFamilyArgumentByChat: (text: string) => { ok: boolean; message: string };
   onLaunchSwarmOperation: (
     swarmId: string,
     kind: SwarmOperationKind,
@@ -102,6 +104,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onInteractCitizen,
   onPerformPurgatio,
   onProposeMarriage,
+  onCourtAgent,
   onDissolveMarriage,
   onWelcomeHeir,
   onTutorHeir,
@@ -111,6 +114,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onRequestMissionAlly,
   onTriggerFamilyArgument,
   onResolveFamilyArgument,
+  onResolveFamilyArgumentByChat,
   onLaunchSwarmOperation,
   onSetSwarmMode,
   onCreateCustomSwarm,
@@ -131,6 +135,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const [autoSimulate, setAutoSimulate] = useState<boolean>(false);
   const [selectedAgentId, setSelectedAgentId] = useState<string>(campaign.autonomousAgents[0]?.id ?? '');
   const [interactionNotice, setInteractionNotice] = useState<string | null>(null);
+  const [courtshipChat, setCourtshipChat] = useState<string>('');
+  const [familyChat, setFamilyChat] = useState<string>('');
   const [heirNameInput, setHeirNameInput] = useState<string>('');
   const [heirFocus, setHeirFocus] = useState<HeirDoctrineFocus>('Jurisprudence');
 
@@ -884,13 +890,68 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             : 'Propose Imperial Matrimonium (§4.4)'}
                         </div>
                         <div className="text-[10px] text-[#C6BAA6]">
-                          Requires 45+ Affinity · Unlocks Heirs, Lineage Tutoring & Dynastic Succession
+                          Requires courtship (60/100) + 45 Affinity · Matching moral compass
                         </div>
                       </div>
                       <span className="font-mono-num text-[11px] shrink-0">
                         Aff {selectedAgent.relationship.affinity}/45
                       </span>
                     </button>
+
+                    {/* Courtship — chat, gifts and reputation before Matrimonium */}
+                    {campaign.dynasty.spouseAgentId !== selectedAgent.id && (
+                      <div className="col-span-2 bg-[#12101A] border border-[#4A3E33] rounded p-3 space-y-2">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-display uppercase tracking-wider text-[#C89B54]">
+                            Courtship
+                          </span>
+                          <span className="font-mono-num text-[11px] text-[#D4A44A]">
+                            {campaign.courtship?.agentId === selectedAgent.id
+                              ? `${campaign.courtship.progress}/100`
+                              : '0/100'}
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 bg-[#0F0D12] rounded overflow-hidden">
+                          <div
+                            className="h-full bg-[#D4A44A]"
+                            style={{
+                              width: `${campaign.courtship?.agentId === selectedAgent.id ? campaign.courtship.progress : 0}%`,
+                            }}
+                          />
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={courtshipChat}
+                            onChange={(e) => setCourtshipChat(e.target.value)}
+                            placeholder="Whisper an earnest courtship…"
+                            className="flex-1 min-w-0 px-2.5 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0] focus:outline-none focus:border-[#D4A44A]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const res = onCourtAgent(selectedAgent.id, 'chat', courtshipChat);
+                              setInteractionNotice(res.message);
+                              setCourtshipChat('');
+                            }}
+                            className="px-2.5 py-1.5 bg-[#132622] text-[#7CE0C9] border border-[#3DA68F] font-display text-[11px] uppercase rounded hover:bg-[#1B3530] whitespace-nowrap shrink-0"
+                          >
+                            Chat
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const res = onCourtAgent(selectedAgent.id, 'gift');
+                              setInteractionNotice(res.message);
+                            }}
+                            className="px-2.5 py-1.5 bg-[#2D2415] text-[#F5DBA0] border border-[#D4A44A] font-display text-[11px] uppercase rounded hover:bg-[#3A2F1C] whitespace-nowrap shrink-0"
+                          >
+                            Gift 40 DA
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => {
@@ -1688,6 +1749,28 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         <div className="text-[10px] font-mono-num text-[#C6BAA6] mt-1">{ch.effectHint}</div>
                       </button>
                     ))}
+                  </div>
+
+                  {/* Free-text reconciliation (Intellect + Charisma resolve the debate) */}
+                  <div className="flex items-center gap-2 pt-2 border-t border-[#342C26]">
+                    <input
+                      type="text"
+                      value={familyChat}
+                      onChange={(e) => setFamilyChat(e.target.value)}
+                      placeholder="Answer in your own words — your Intellect & Charisma decide the outcome…"
+                      className="flex-1 min-w-0 px-2.5 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0] focus:outline-none focus:border-[#D4A44A]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = onResolveFamilyArgumentByChat(familyChat);
+                        setInteractionNotice(res.message);
+                        setFamilyChat('');
+                      }}
+                      className="px-3 py-1.5 bg-[#8E2525] text-[#FAF2E4] font-display text-[11px] uppercase rounded hover:bg-[#A82E2E] whitespace-nowrap shrink-0"
+                    >
+                      Address Directly
+                    </button>
                   </div>
                 </div>
               ) : (

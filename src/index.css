@@ -95,6 +95,63 @@
   100% { opacity: 0; transform: translate(-50%, -34px) scale(0.95); }
 }
 
+@keyframes unitIdleBreath {
+  0%, 100% { transform: translateY(0px) scaleY(1); }
+  50% { transform: translateY(-1.8px) scaleY(1.03); }
+}
+
+@keyframes unitHoverBob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3.2px); }
+}
+
+@keyframes unitSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes unitSpinReverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes unitTailLash {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(10deg); }
+}
+
+@keyframes unitWingBeat {
+  0%, 100% { transform: scaleY(1) translateY(0px); }
+  50% { transform: scaleY(0.76) translateY(-2.5px); }
+}
+
+@keyframes unitOpticPulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+
+@keyframes unitRadarSweep {
+  0%, 100% { transform: rotate(-18deg); }
+  50% { transform: rotate(18deg); }
+}
+
+@keyframes unitDefeatCollapse {
+  0% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); filter: brightness(1.8) saturate(1.4); }
+  35% { opacity: 0.9; transform: translateY(3px) scale(0.92) rotate(-6deg); filter: hue-rotate(-25deg) brightness(1.2); }
+  75% { opacity: 0.45; transform: translateY(10px) scale(0.66) rotate(-14deg); filter: grayscale(0.7) blur(0.6px); }
+  100% { opacity: 0; transform: translateY(16px) scale(0.35) rotate(-20deg); filter: grayscale(1) blur(2px); }
+}
+
+@keyframes statusAuraPulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@keyframes vfxRingExpand {
+  0% { opacity: 0.95; transform: scale(0.25); }
+  100% { opacity: 0; transform: scale(1.25); }
+}
+
 .animate-hit-flash {
   animation: hitFlash 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -107,10 +164,82 @@
   animation: floatDamage 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+.animate-unit-idle-breath {
+  animation: unitIdleBreath 2.6s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.animate-unit-hover {
+  animation: unitHoverBob 2.2s ease-in-out infinite;
+  transform-origin: center center;
+}
+
+.animate-unit-spin-slow {
+  animation: unitSpinSlow 7.5s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.animate-unit-spin-reverse {
+  animation: unitSpinReverse 6s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.animate-unit-tail {
+  animation: unitTailLash 1.7s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+
+.animate-unit-wing {
+  animation: unitWingBeat 1.15s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.animate-unit-optic {
+  animation: unitOpticPulse 1.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.animate-unit-radar {
+  animation: unitRadarSweep 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.animate-unit-defeat {
+  animation: unitDefeatCollapse 500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform-origin: center center;
+}
+
+.animate-status-pulse {
+  animation: statusAuraPulse 1.5s ease-in-out infinite;
+}
+
+.animate-vfx-ring {
+  animation: vfxRingExpand 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-hit-flash,
   .animate-board-shake,
-  .animate-float-damage {
+  .animate-float-damage,
+  .animate-unit-idle-breath,
+  .animate-unit-hover,
+  .animate-unit-spin-slow,
+  .animate-unit-spin-reverse,
+  .animate-unit-tail,
+  .animate-unit-wing,
+  .animate-unit-optic,
+  .animate-unit-radar,
+  .animate-unit-defeat,
+  .animate-status-pulse,
+  .animate-vfx-ring {
     animation: none !important;
   }
 }

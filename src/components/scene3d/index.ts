@@ -1,0 +1,54 @@
+export {
+  THEME_RIG_PALETTES,
+  HUMANOID_ARCHETYPE_PRESETS,
+  BEAST_ARCHETYPE_PRESETS,
+  buildArticulatedHumanoid,
+  buildArticulatedBeast,
+} from './rigFactory';
+export type {
+  VisualThemeId,
+  HeroGender,
+  RigWeaponKind,
+  CrestStyle,
+  HumanoidArchetype,
+  BeastArchetype,
+  HumanoidRigOptions,
+  BeastRigOptions,
+  HumanoidPresetConfig,
+  BeastPresetConfig,
+  ArticulatedRigParts,
+  MaterialRestSnapshot,
+  ArticulatedActorRig,
+} from './rigFactory';
+
+export {
+  ActorAnimController,
+  createActorAnimController,
+  prefersReducedMotion,
+} from './actorAnimator';
+export type {
+  ActorAnimState,
+  AttackVariant,
+  SetActorStateOptions,
+  ActorAnimControllerOptions,
+  ActorAnimOptions,
+  ActorAnimSnapshot,
+} from './actorAnimator';
+
+export {
+  VFX_ELEMENT_COLORS,
+  CombatVfxManager,
+} from './combatVfx3d';
+export type {
+  VfxElementTheme,
+  VfxElementKind,
+  VfxKind,
+  CombatVfxManagerOptions,
+  Vec3Input,
+  SlashArcOptions,
+  ProjectileOptions,
+  HitBurstOptions,
+  ShockwaveRingOptions,
+  FloatingCalloutOptions,
+  VfxManagerStats,
+} from './combatVfx3d';

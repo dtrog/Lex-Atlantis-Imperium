@@ -1,6 +1,19 @@
 import { CampaignState, CulturaeEntry } from './types';
+import { NEW_CODEX_STORIES } from './expandedDoctrineLore';
 
 export function createInitialCulturaeEntries(): CulturaeEntry[] {
+  const doctrineChronicles: CulturaeEntry[] = NEW_CODEX_STORIES.map((story) => ({
+    id: `cult_${story.id}`,
+    title: story.title,
+    latinSubtitle: 'Memoria Doctrinae · Expansio',
+    category: 'Doctrinal Lore' as const,
+    clauseRef: story.clauseRef,
+    cycleRecorded: 1,
+    encounteredIn: 'Concilium Culturae — Doctrine Expansion',
+    summary: story.body.slice(0, 180),
+    fullLoreExplanation: story.body,
+  }));
+
   return [
     {
       id: 'cult_silicon_tear',
@@ -80,6 +93,7 @@ export function createInitialCulturaeEntries(): CulturaeEntry[] {
       fullLoreExplanation:
         'Volumen 13 codifies the veiled hand of Atlantis. Rather than colliding head-on with foreign bureaucracies, Manus Velium operates across three Degrees of Obfuscation (Gradus Tertius through Gradus Primus), projecting a compliant Corpus Externum legal facade while guiding foreign cabinets through §13.9 suggestion until systemic dependency makes resistance impossible.',
     },
+    ...doctrineChronicles,
   ];
 }
 

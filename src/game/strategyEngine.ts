@@ -17,6 +17,7 @@ import {
   createInitialBeasts,
   createInitialDynastyState,
   INITIAL_MARKET_LISTINGS,
+  rollCharacterStats,
 } from './lifeSimEngine';
 import { OPTIMIZED_CUSTOM_CLAUSES, OPTIMIZED_IMPERIAL_LAWS } from './optimizedCodex';
 import {
@@ -40,7 +41,9 @@ import {
   EndingId,
   GeopoliticalNewsEvent,
   InventoryItem,
+  NationState,
   ResourceId,
+  StandingMission,
 } from './types';
 
 export const ALL_IMPERIAL_LAWS = [...IMPERIAL_LAWS, ...OPTIMIZED_IMPERIAL_LAWS];
@@ -115,11 +118,84 @@ export function evaluateEnding(campaign: CampaignState): EndingId | null {
   return null;
 }
 
+/**
+ * Deterministically generates standing missions that appear automatically on the
+ * War Table / Council without the player requesting an audience. Grounded in the
+ * current geopolitical landscape (hostile/neutral nations) and driven by cycle.
+ */
+export function generateStandingMissions(
+  nations: NationState[],
+  cycle: number,
+  count = 2
+): StandingMission[] {
+  const hostile = nations.filter((n) => n.stance === 'hostile');
+  const neutral = nations.filter((n) => n.stance === 'neutral');
+  const pool = [...hostile, ...neutral];
+  if (pool.length === 0) return [];
+
+  const defs = [
+    {
+      missionType: 'siege' as const,
+      source: 'war_table' as const,
+      title: (cap: string) => `Siege of ${cap}`,
+      objective: (cap: string) => `Break the ${cap} garrison and raise the Aquila over its bastion.`,
+      precedent: (cap: string) => `§7.4 Codex Barbarorum — subjugation of ${cap}.`,
+      briefing: (name: string) =>
+        `War Table analysis flags ${name} as ripe for subjugation this cycle.`,
+    },
+    {
+      missionType: 'assassination' as const,
+      source: 'markus' as const,
+      title: (cap: string) => `Regulator Decapitation: ${cap}`,
+      objective: (cap: string) => `Eliminate the Chief Regulator of ${cap} and blame a rival faction.`,
+      precedent: (cap: string) => `§12.6 De Ordine Secreto — shadow sanction at ${cap}.`,
+      briefing: (name: string) =>
+        `“The ${name} regulator has grown bold. A quiet blade now spares us a louder war later.”`,
+    },
+    {
+      missionType: 'assassination' as const,
+      source: 'iac' as const,
+      title: (cap: string) => `Watchman Strike: ${cap}`,
+      objective: (cap: string) =>
+        `Neutralize the surveillance apparatus over ${cap} before it petitions foreign regulators.`,
+      precedent: (cap: string) => `§18 De Speculatoribus et Vigilibus — counter-surveillance at ${cap}.`,
+      briefing: (name: string) =>
+        `The Imperial Advisory Council has logged ${name} as a rising surveillance threat.`,
+    },
+  ];
+
+  const missions: StandingMission[] = [];
+  const wanted = Math.min(count, defs.length);
+  for (let i = 0; i < wanted; i += 1) {
+    const def = defs[i];
+    const target = pool[(cycle + i) % pool.length];
+    const cap = target.capital.split(',')[0].trim() || target.name;
+    missions.push({
+      id: `standing_${cycle}_${i}_${target.id}`,
+      title: def.title(cap),
+      targetNationId: target.id,
+      missionType: def.missionType,
+      markusBriefing: def.briefing(target.name),
+      tacticalObjective: def.objective(cap),
+      bonusDinarii: 90 + ((cycle + i) % 4) * 40,
+      historicalPrecedent: def.precedent(cap),
+      source: def.source,
+      generatedCycle: cycle,
+    });
+  }
+  return missions;
+}
+
 export function createInitialCampaign(profile: CharacterProfile): CampaignState {
   const role = CITIZEN_ROLES.find((r) => r.id === profile.roleId) ?? CITIZEN_ROLES[0];
   const startingWeapon = STARTING_ITEMS.find((i) => i.slot === 'weapon') ?? null;
   const startingArmor = STARTING_ITEMS.find((i) => i.slot === 'armor') ?? null;
-  const { stats, skills, ethicalScore } = computeInitialStatsAndSkills(profile.roleId, profile.traitIds ?? []);
+  const rolledStats =
+    typeof profile.statSeed === 'number'
+      ? rollCharacterStats(profile.roleId, profile.traitIds ?? [], profile.statSeed)
+      : null;
+  const { stats, skills, ethicalScore } =
+    rolledStats ?? computeInitialStatsAndSkills(profile.roleId, profile.traitIds ?? []);
 
   const initialNations = INITIAL_NATIONS.map((n) => ({ ...n }));
   const initialFactions = INITIAL_RIVAL_FACTIONS.map((f) => ({
@@ -129,6 +205,7 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
   const rawAgents = createInitialAutonomousAgents();
   const initialSwarms = createInitialSwarms(rawAgents);
   const enrichedAgents = enrichAgentsWithSpecializations(rawAgents, initialSwarms);
+  const initialStandingMissions = generateStandingMissions(initialNations, 1, 2);
 
   return {
     profile: { ...profile, traitIds: profile.traitIds ? [...profile.traitIds] : [] },
@@ -216,6 +293,7 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     polityChronicle: createInitialPolityChronicle(),
     culturaeEntries: createInitialCulturaeEntries(),
     activeNewsEvents: [],
+    standingMissions: initialStandingMissions,
     dynasty: createInitialDynastyState(profile),
     pets: createInitialBeasts(),
     activePetId: 'beast_molossian_hound',
@@ -818,12 +896,29 @@ export function applyCombatOutcome(campaign: CampaignState, outcome: CombatOutco
     ? [outcome.lootDrop, ...campaign.inventory]
     : campaign.inventory;
 
+  // Experience evolves the character: each gained level raises one stat on a
+  // rotating basis (dice-rolled stats keep growing through play).
+  const statOrder: Array<keyof CampaignState['characterStats']> = [
+    'might',
+    'agility',
+    'intellect',
+    'charisma',
+    'cunning',
+    'resilience',
+  ];
+  const nextCharacterStats = { ...campaign.characterStats };
+  for (let i = 0; i < gainedLevels; i += 1) {
+    const key = statOrder[(newLevel + i) % statOrder.length];
+    nextCharacterStats[key] = clamp((nextCharacterStats[key] ?? 5) + 1, 3, 12);
+  }
+
   if (outcome.missionType === 'vetting_duel') {
     const withRewards: CampaignState = {
       ...campaign,
       xp: nextXp,
       level: newLevel,
       skillPoints: campaign.skillPoints + gainedLevels + 1,
+      characterStats: nextCharacterStats,
       dinarii: campaign.dinarii + outcome.dinariiEarned,
       resources: nextResources,
       inventory: nextInventory,
@@ -841,6 +936,7 @@ export function applyCombatOutcome(campaign: CampaignState, outcome: CombatOutco
       xp: nextXp,
       level: newLevel,
       skillPoints: campaign.skillPoints + gainedLevels,
+      characterStats: nextCharacterStats,
       dinarii: campaign.dinarii + outcome.dinariiEarned,
       ethicalScore: clamp(campaign.ethicalScore - 14, -100, 100),
       civicSkills: { ...campaign.civicSkills, brawling: campaign.civicSkills.brawling + 2 },
@@ -871,6 +967,7 @@ export function applyCombatOutcome(campaign: CampaignState, outcome: CombatOutco
       xp: nextXp,
       level: newLevel,
       skillPoints: campaign.skillPoints + gainedLevels + (campaign.gladiatorWins % 2 === 0 ? 1 : 0),
+      characterStats: nextCharacterStats,
       dinarii: campaign.dinarii + purse,
       dominance: clamp(campaign.dominance + 5, 0, 100),
       gladiatorWins: campaign.gladiatorWins + 1,
@@ -933,6 +1030,7 @@ export function applyCombatOutcome(campaign: CampaignState, outcome: CombatOutco
     xp: nextXp,
     level: newLevel,
     skillPoints: campaign.skillPoints + gainedLevels + 1,
+    characterStats: nextCharacterStats,
     dinarii: campaign.dinarii + outcome.dinariiEarned,
     dominance: clamp(campaign.dominance + dominanceGain, 0, 100),
     ethicalScore: clamp(
@@ -1003,10 +1101,24 @@ export function applyGeopoliticalNewsEvents(
   }
 
   const lead = events[0];
+
+  // Real-world news articles also seed playable standing missions.
+  const newsMissions = events
+    .map((ev) => ev.linkedMission)
+    .filter((m): m is StandingMission => Boolean(m))
+    .map((m) => ({ ...m, generatedCycle: campaign.cycle }));
+  const nextStandingMissions = [
+    ...newsMissions,
+    ...(campaign.standingMissions ?? []).filter(
+      (existing) => !newsMissions.some((nm) => nm.targetNationId === existing.targetNationId && nm.missionType === existing.missionType)
+    ),
+  ].slice(0, 6);
+
   const next: CampaignState = {
     ...campaign,
     nations: nextNations,
     activeNewsEvents: [...events, ...campaign.activeNewsEvents].slice(0, 8),
+    standingMissions: nextStandingMissions,
     culturaeEntries: appendCulturaeEvent(campaign, {
       title: `World Pulse: ${lead.headline}`,
       latinSubtitle: `${lead.category} · Geopolitical Intelligence`,
@@ -1103,6 +1215,7 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
     marketPrices: nextPrices,
     tradeRoutes: updatedRoutes,
     rivalFactions: nextFactions,
+    standingMissions: generateStandingMissions(campaign.nations, campaign.cycle + 1, 2),
     dynasty: {
       ...campaign.dynasty,
       heirs: campaign.dynasty.heirs.map((h) => ({ ...h, ageCycles: h.ageCycles + 1 })),

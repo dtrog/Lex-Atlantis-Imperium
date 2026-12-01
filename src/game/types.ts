@@ -44,6 +44,20 @@ export type NationStance = 'hostile' | 'neutral' | 'allied' | 'subjugated';
 
 export type MissionType = 'siege' | 'assassination' | 'vetting_duel' | 'brawl' | 'gladiator_games';
 
+/** A mission that appears automatically (without the player requesting an audience). */
+export interface StandingMission {
+  id: string;
+  title: string;
+  targetNationId: string;
+  missionType: MissionType;
+  markusBriefing: string;
+  tacticalObjective: string;
+  bonusDinarii: number;
+  historicalPrecedent: string;
+  source: 'markus' | 'iac' | 'war_table';
+  generatedCycle: number;
+}
+
 export type TraitId =
   | 'silver_tongued'
   | 'iron_blooded'
@@ -532,6 +546,8 @@ export interface CharacterProfile {
   companionId: AICompanionId;
   sigilId: HouseSigilId;
   traitIds?: TraitId[];
+  /** Dice-roll seed from character creation (randomized stats, re-rollable). */
+  statSeed?: number;
 }
 
 export interface CombatAbility {
@@ -631,6 +647,47 @@ export interface CombatOutcome {
   materialsEarned: Partial<Record<ResourceId, number>>;
 }
 
+export type CombatVisualEventKind =
+  | 'move'
+  | 'attack'
+  | 'hit'
+  | 'heal'
+  | 'shield'
+  | 'combo'
+  | 'defeat'
+  | 'buff'
+  | 'expose'
+  | 'overwatch'
+  | 'stun_recover';
+
+export interface CombatVisualEvent {
+  id: string;
+  seq: number;
+  stepIndex: number;
+  turn: number;
+  kind: CombatVisualEventKind;
+  unitId: string;
+  targetUnitId?: string;
+  abilityId?: string;
+  element?: ElementType;
+  comboId?: ElementalComboId;
+  fromX?: number;
+  fromY?: number;
+  toX: number;
+  toY: number;
+  damage?: number;
+  shieldDamage?: number;
+  healAmount?: number;
+  shieldAmount?: number;
+  isFlank?: boolean;
+  isAoE?: boolean;
+  isSplash?: boolean;
+  appliedPrime?: ElementalPrime;
+  stunApplied?: boolean;
+  defeated?: boolean;
+  label?: string;
+}
+
 export interface CombatState {
   width: number;
   height: number;
@@ -659,6 +716,8 @@ export interface CombatState {
   swarmOverwatchUsedTurn?: number;
   combatCommsFeed?: SwarmCommsMessage[];
   commissionedBonusDinarii?: number;
+  lastActionSeq?: number;
+  lastActionEvents?: CombatVisualEvent[];
 }
 
 export interface NationState {
@@ -833,6 +892,14 @@ export interface AlignmentAxes {
   ethicalDebt: number;
 }
 
+/** Active courtship the player is conducting with a prospective spouse. */
+export interface CourtshipState {
+  agentId: string;
+  progress: number; // 0-100; propose marriage unlocks at a high threshold
+  giftsGiven: number;
+  chatRounds: number;
+}
+
 export interface CampaignState {
   profile: CharacterProfile;
   cycle: number;
@@ -888,6 +955,8 @@ export interface CampaignState {
   polityChronicle: PolityChronicleEntry[];
   culturaeEntries: CulturaeEntry[];
   activeNewsEvents: GeopoliticalNewsEvent[];
+  standingMissions: StandingMission[];
+  courtship?: CourtshipState;
   dynasty: DynastyState;
   pets: BeastCompanion[];
   activePetId: string | null;
@@ -1014,6 +1083,8 @@ export interface GeopoliticalNewsEvent {
   sources: GroundingSource[];
   resolved: boolean;
   parsedAt: string;
+  /** A playable mission derived from this real-world news article. */
+  linkedMission?: StandingMission;
 }
 
 export interface CulturaeEntry {

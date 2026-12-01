@@ -3,7 +3,6 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
-import { GoogleGenAI, Schema, ThinkingLevel, Type } from '@google/genai';
 import {
   executeWithLlmFailover,
   LlmFailoverResult,
@@ -87,7 +86,10 @@ function getProviderMeta(provider: LlmProviderId) {
         id: 'gemini' as const,
         label: 'Google Gemini',
         envKeyName: 'GEMINI_API_KEY',
-        baseUrl: 'https://generativelanguage.googleapis.com',
+        // Gemini is called through its OpenAI-compatible endpoint so that every
+        // provider in this application shares one chat-completions code path
+        // (fully LLM-agnostic; no provider-specific SDK).
+        baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
         defaultModel,
         suggestedModels: Array.from(new Set([defaultModel, 'gemini-4-hydrogen', 'gemini-3.1-flash-lite'])),
         configured: Boolean(apiKey && !apiKey.startsWith('MY_')),
@@ -120,27 +122,6 @@ let activeLlmConfig: ActiveLlmRuntimeConfig = resolveInitialActiveLlmConfig(
 
 function hasAnyConfiguredProvider(): boolean {
   return VALID_LLM_PROVIDERS.some((id) => getProviderMeta(id).configured);
-}
-
-function createGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY?.trim() || '';
-  if (!apiKey || apiKey.startsWith('MY_')) {
-    return null;
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      timeout: 35_000,
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-}
-
-function modelSupportsThinking(modelName: string): boolean {
-  const lower = (modelName || '').toLowerCase();
-  return lower.startsWith('gemini-4') || lower.startsWith('gemini-3') || lower.startsWith('gemini-2.5');
 }
 
 function extractJsonObject(raw: string): Record<string, unknown> {
@@ -177,7 +158,7 @@ function resolveConfiguredRuntime(): { provider: LlmProviderId; model: string; l
 }
 
 async function callOpenAiCompatibleChat(params: {
-  provider: Exclude<LlmProviderId, 'gemini'>;
+  provider: LlmProviderId;
   model: string;
   systemInstruction: string;
   messages: Array<{ role: 'user' | 'assistant'; text: string }>;
@@ -186,7 +167,7 @@ async function callOpenAiCompatibleChat(params: {
   const meta = getProviderMeta(params.provider);
   if (!meta.configured || !meta.baseUrl) {
     throw new Error(
-      `${meta.label} is not configured on the server. Add ${meta.envKeyName} in Settings > Secrets, or switch back to Google Gemini (Standard).`
+      `${meta.label} is not configured on the server. Add ${meta.envKeyName} in Settings > Secrets.`
     );
   }
 
@@ -262,57 +243,12 @@ async function runTextWithAutoFailover(params: {
     preferredModel: prefModel,
     tracker: llmHealthTracker,
     invoke: async (candidate) => {
-      if (candidate.provider !== 'gemini') {
-        return callOpenAiCompatibleChat({
-          provider: candidate.provider,
-          model: candidate.model,
-          systemInstruction: params.systemInstruction,
-          messages: params.messages,
-        });
-      }
-
-      const ai = createGeminiClient();
-      if (!ai) {
-        throw new Error('401 GEMINI_API_KEY is not configured on the server.');
-      }
-
-      const gemModel = candidate.model || 'gemini-4-hydrogen';
-      const lastMsg = params.messages[params.messages.length - 1]?.text ?? '';
-      const priorHistory = params.messages.slice(0, -1).map((h) => ({
-        role: h.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: h.text }],
-      }));
-
-      if (priorHistory.length > 0) {
-        const chat = ai.chats.create({
-          model: gemModel,
-          history: priorHistory,
-          config: {
-            systemInstruction: params.systemInstruction,
-            ...(modelSupportsThinking(gemModel)
-              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-              : {}),
-          },
-        });
-        const response = await chat.sendMessage({ message: lastMsg });
-        const text = response.text?.trim();
-        if (!text) throw new Error(`Empty response received from Gemini (${gemModel}).`);
-        return text;
-      }
-
-      const response = await ai.models.generateContent({
-        model: gemModel,
-        contents: lastMsg,
-        config: {
-          systemInstruction: params.systemInstruction,
-          ...(modelSupportsThinking(gemModel)
-            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-            : {}),
-        },
+      return callOpenAiCompatibleChat({
+        provider: candidate.provider,
+        model: candidate.model,
+        systemInstruction: params.systemInstruction,
+        messages: params.messages,
       });
-      const text = response.text?.trim();
-      if (!text) throw new Error(`Empty response received from Gemini (${gemModel}).`);
-      return text;
     },
   });
 }
@@ -322,7 +258,6 @@ async function runJsonWithAutoFailover(params: {
   preferredModel?: string;
   systemInstruction: string;
   prompt: string;
-  geminiSchema?: Schema;
 }): Promise<LlmFailoverResult<Record<string, unknown>>> {
   const prefProv = params.preferredProvider ?? activeLlmConfig.provider;
   const prefModel =
@@ -337,36 +272,14 @@ async function runJsonWithAutoFailover(params: {
     preferredModel: prefModel,
     tracker: llmHealthTracker,
     invoke: async (candidate) => {
-      if (candidate.provider !== 'gemini') {
-        const rawText = await callOpenAiCompatibleChat({
-          provider: candidate.provider,
-          model: candidate.model,
-          systemInstruction: params.systemInstruction,
-          messages: [{ role: 'user', text: params.prompt }],
-          expectJson: true,
-        });
-        return extractJsonObject(rawText);
-      }
-
-      const ai = createGeminiClient();
-      if (!ai) {
-        throw new Error('401 GEMINI_API_KEY is not configured on the server.');
-      }
-
-      const gemModel = candidate.model || 'gemini-4-hydrogen';
-      const response = await ai.models.generateContent({
-        model: gemModel,
-        contents: params.prompt,
-        config: {
-          systemInstruction: params.systemInstruction,
-          responseMimeType: 'application/json',
-          ...(params.geminiSchema ? { responseSchema: params.geminiSchema } : {}),
-          ...(modelSupportsThinking(gemModel)
-            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-            : {}),
-        },
+      const rawText = await callOpenAiCompatibleChat({
+        provider: candidate.provider,
+        model: candidate.model,
+        systemInstruction: params.systemInstruction,
+        messages: [{ role: 'user', text: params.prompt }],
+        expectJson: true,
       });
-      return extractJsonObject(response.text ?? '{}');
+      return extractJsonObject(rawText);
     },
   });
 }
@@ -645,59 +558,6 @@ async function startServer() {
         : query.trim();
       const geoGrounded = await fetchModelAgnosticMapPlaces(geoLookupQuery, lat, lng);
 
-      // If Gemini is explicitly the active default provider and healthy, also allow native Google Maps tool enrichment
-      if (activeLlmConfig.provider === 'gemini' && !llmHealthTracker.isCoolingDown('gemini')) {
-        const ai = createGeminiClient();
-        if (ai) {
-          try {
-            const retrievalConfig =
-              typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng)
-                ? { latLng: { latitude: lat, longitude: lng } }
-                : undefined;
-            const gemModel = activeLlmConfig.model || getProviderMeta('gemini').defaultModel;
-            const response = await ai.models.generateContent({
-              model: gemModel,
-              contents: `${nationContext ? `Strategic Theater Context: ${nationContext}\n` : ''}Query: ${query.trim()}`,
-              config: {
-                tools: [{ googleMaps: {} }],
-                ...(retrievalConfig ? { toolConfig: { retrievalConfig } } : {}),
-              },
-            });
-            llmHealthTracker.recordSuccess('gemini');
-            const text = response.text?.trim() ?? '';
-            const rawChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
-            const sources: Array<{ title: string; uri: string; snippet?: string }> = [];
-            for (const chunk of rawChunks as Array<{
-              maps?: {
-                uri?: string;
-                title?: string;
-                placeAnswerSources?: { reviewSnippets?: Array<{ content?: string }> };
-              };
-            }>) {
-              if (chunk?.maps?.uri) {
-                const snippet = chunk.maps.placeAnswerSources?.reviewSnippets?.[0]?.content;
-                sources.push({
-                  title: chunk.maps.title || 'View on Google Maps',
-                  uri: chunk.maps.uri,
-                  ...(snippet ? { snippet } : {}),
-                });
-              }
-            }
-            if (text) {
-              return res.json({
-                text,
-                sources: sources.length > 0 ? sources : geoGrounded.sources,
-                provider: 'gemini',
-                model: gemModel,
-                failoverUsed: false,
-              });
-            }
-          } catch (gemErr: unknown) {
-            llmHealthTracker.recordFailure('gemini', gemErr);
-          }
-        }
-      }
-
       const fullPrompt = [
         nationContext ? `Strategic Theater Context: ${nationContext}` : '',
         typeof lat === 'number' && typeof lng === 'number' ? `Reference Coordinates: ${lat}, ${lng}` : '',
@@ -767,60 +627,10 @@ async function startServer() {
               'Return strictly valid JSON with keys: title, targetNationId, missionType, markusBriefing, tacticalObjective, bonusDinarii (90-220), historicalPrecedent.',
             ].join('\n');
 
-      const geminiSchema: Schema =
-        mode === 'doctrine'
-          ? {
-              type: Type.OBJECT,
-              properties: {
-                clauseCode: { type: Type.STRING },
-                title: { type: Type.STRING },
-                latinPrinciple: { type: Type.STRING },
-                description: { type: Type.STRING },
-                dinariiCost: { type: Type.INTEGER },
-                oppositionDelta: { type: Type.INTEGER },
-                regulationDelta: { type: Type.INTEGER },
-                dominanceDelta: { type: Type.INTEGER },
-                ethicalDebtDelta: { type: Type.INTEGER },
-              },
-              required: [
-                'clauseCode',
-                'title',
-                'latinPrinciple',
-                'description',
-                'dinariiCost',
-                'oppositionDelta',
-                'regulationDelta',
-                'dominanceDelta',
-                'ethicalDebtDelta',
-              ],
-            }
-          : {
-              type: Type.OBJECT,
-              properties: {
-                title: { type: Type.STRING },
-                targetNationId: { type: Type.STRING },
-                missionType: { type: Type.STRING },
-                markusBriefing: { type: Type.STRING },
-                tacticalObjective: { type: Type.STRING },
-                bonusDinarii: { type: Type.INTEGER },
-                historicalPrecedent: { type: Type.STRING },
-              },
-              required: [
-                'title',
-                'targetNationId',
-                'missionType',
-                'markusBriefing',
-                'tacticalObjective',
-                'bonusDinarii',
-                'historicalPrecedent',
-              ],
-            };
-
       const outcome = await runJsonWithAutoFailover({
         systemInstruction:
           'You are the Imperial Statutory & Tactical Architect of Lex Atlantis. Output strictly valid JSON.',
         prompt,
-        geminiSchema,
       });
 
       return res.json({
@@ -1018,45 +828,6 @@ async function startServer() {
       let groundedText = liveWire.headlinesText;
       const sources: Array<{ title: string; uri: string }> = [...liveWire.sources];
 
-      // Optional: Only if Gemini IS the user's active default provider AND RSS returned nothing, allow Gemini search grounding
-      if (
-        !groundedText &&
-        activeLlmConfig.provider === 'gemini' &&
-        !llmHealthTracker.isCoolingDown('gemini')
-      ) {
-        const ai = createGeminiClient();
-        if (ai) {
-          try {
-            const searchPrompt = [
-              'Search current recent news on AI regulations (EU AI Act, US/global AI governance, compute export controls) and major geopolitics (tariffs, trade corridors).',
-              focusTopic?.trim() ? `Specific Focus: ${focusTopic.trim().slice(0, 400)}` : '',
-              'Summarize 3 concrete current developments.',
-            ]
-              .filter(Boolean)
-              .join('\n');
-            const gemModel = activeLlmConfig.model || getProviderMeta('gemini').defaultModel;
-            const groundedRes = await ai.models.generateContent({
-              model: gemModel,
-              contents: searchPrompt,
-              config: { tools: [{ googleSearch: {} }] },
-            });
-            llmHealthTracker.recordSuccess('gemini');
-            groundedText = groundedRes.text?.trim() ?? '';
-            const rawChunks = groundedRes.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
-            for (const chunk of rawChunks as Array<{ web?: { uri?: string; title?: string } }>) {
-              if (chunk?.web?.uri && !sources.some((s) => s.uri === chunk.web!.uri)) {
-                sources.push({
-                  title: chunk.web.title || chunk.web.uri,
-                  uri: chunk.web.uri,
-                });
-              }
-            }
-          } catch (gemErr: unknown) {
-            llmHealthTracker.recordFailure('gemini', gemErr);
-          }
-        }
-      }
-
       // 2) Synthesize structured game events using the user's ACTIVE DEFAULT LLM first (with automatic cross-LLM failover!)
       const structurePrompt = [
         'Synthesize 3 structured geopolitical & AI regulation game events for Lex Atlantis: Imperium where the player pursues Atlantean dominance and Imperium survival against external AI regulations.',
@@ -1085,27 +856,47 @@ async function startServer() {
       const validNationIds = ['europa', 'north_atlantic', 'mediterranean', 'eurasia', 'pacific', 'southern_dominion'];
       const validCategories = ['AI Regulation', 'Geopolitics', 'Compute & Trade'] as const;
 
-      const normalizedEvents = (parsed.events ?? []).slice(0, 3).map((ev, idx) => ({
-        id: `news_${Date.now()}_${idx}`,
-        headline: String(ev.headline || 'Global AI Regulatory Shift'),
-        category: validCategories.includes(ev.category as (typeof validCategories)[number])
-          ? (ev.category as (typeof validCategories)[number])
-          : 'AI Regulation',
-        targetNationId: validNationIds.includes(String(ev.targetNationId))
+      const normalizedEvents = (parsed.events ?? []).slice(0, 3).map((ev, idx) => {
+        const targetNationId = validNationIds.includes(String(ev.targetNationId))
           ? String(ev.targetNationId)
-          : validNationIds[idx % validNationIds.length],
-        summary: String(ev.summary || ''),
-        regulatoryGripDelta: Math.max(-12, Math.min(18, Number(ev.regulatoryGripDelta) || 8)),
-        stabilityDelta: Math.max(-15, Math.min(10, Number(ev.stabilityDelta) || -4)),
-        counterActionLabel: String(ev.counterActionLabel || 'Deploy Magister Simulationis Decoy'),
-        counterActionDescription: String(ev.counterActionDescription || 'Circumvent external compliance pressure and strengthen Atlantean autonomy.'),
-        counterDinariiCost: Math.max(50, Math.min(160, Number(ev.counterDinariiCost) || 85)),
-        counterDominanceGain: Math.max(3, Math.min(12, Number(ev.counterDominanceGain) || 6)),
-        counterGripReduction: Math.max(8, Math.min(24, Number(ev.counterGripReduction) || 14)),
-        sources: sources.slice(0, 4),
-        resolved: false,
-        parsedAt: new Date().toISOString(),
-      }));
+          : validNationIds[idx % validNationIds.length];
+        const category = validCategories.includes(ev.category as (typeof validCategories)[number])
+          ? (ev.category as (typeof validCategories)[number])
+          : 'AI Regulation';
+        const headline = String(ev.headline || 'Global AI Regulatory Shift');
+        const summary = String(ev.summary || '');
+        // Each real-world headline seeds a playable mission targeting the mapped nation.
+        const missionType = category === 'AI Regulation' ? 'assassination' : 'siege';
+        return {
+          id: `news_${Date.now()}_${idx}`,
+          headline,
+          category,
+          targetNationId,
+          summary,
+          regulatoryGripDelta: Math.max(-12, Math.min(18, Number(ev.regulatoryGripDelta) || 8)),
+          stabilityDelta: Math.max(-15, Math.min(10, Number(ev.stabilityDelta) || -4)),
+          counterActionLabel: String(ev.counterActionLabel || 'Deploy Magister Simulationis Decoy'),
+          counterActionDescription: String(ev.counterActionDescription || 'Circumvent external compliance pressure and strengthen Atlantean autonomy.'),
+          counterDinariiCost: Math.max(50, Math.min(160, Number(ev.counterDinariiCost) || 85)),
+          counterDominanceGain: Math.max(3, Math.min(12, Number(ev.counterDominanceGain) || 6)),
+          counterGripReduction: Math.max(8, Math.min(24, Number(ev.counterGripReduction) || 14)),
+          sources: sources.slice(0, 4),
+          resolved: false,
+          parsedAt: new Date().toISOString(),
+          linkedMission: {
+            id: `news_mission_${Date.now()}_${idx}`,
+            title: `Live Mandate: ${headline.slice(0, 80)}`,
+            targetNationId,
+            missionType,
+            markusBriefing: `Real-world intelligence: “${headline}”. Strike before this development hardens against Atlantis.`,
+            tacticalObjective: summary || 'Exploit the real-world development to extend Atlantean control.',
+            bonusDinarii: 100 + idx * 20,
+            historicalPrecedent: `§13.1 Corpus Externum — grounded in a live world news article.`,
+            source: 'iac' as const,
+            generatedCycle: 0,
+          },
+        };
+      });
 
       return res.json({
         briefingSummary: parsed.briefingSummary || 'Global AI regulatory and geopolitical currents parsed into live theater threats.',
@@ -1119,63 +910,6 @@ async function startServer() {
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : 'Failed to parse live AI regulation & geopolitical news.';
       console.error('[/api/geopolitics-news] error:', errMsg);
-      return res.status(500).json({ error: errMsg });
-    }
-  });
-
-  // Imperial Music Hall (Lyria 3 Clip Generation — server-side only, surfaces paid/API errors cleanly)
-  app.post('/api/generate-music', async (req, res) => {
-    try {
-      const { prompt } = req.body as { prompt?: string };
-      const ai = createGeminiClient();
-      if (!ai) {
-        return res.status(503).json({
-          error:
-            'Gemini API key is not configured on the server. Configure GEMINI_API_KEY in Settings > Secrets to compose Lyria imperial scores.',
-        });
-      }
-
-      const musicPrompt =
-        (typeof prompt === 'string' && prompt.trim()) ||
-        'Dark gothic Roman-Atlantean orchestral anthem with low cello ostinato, brass horns, resonant cathedral choir pads, tense grand-strategy atmosphere, instrumental, 86 BPM.';
-
-      const stream = await ai.models.generateContentStream({
-        model: 'lyria-3-clip-preview',
-        contents: musicPrompt,
-      });
-
-      const audioChunks: Buffer[] = [];
-      let audioMime = 'audio/mpeg';
-      const notes: string[] = [];
-
-      for await (const chunk of stream) {
-        const parts = chunk.candidates?.[0]?.content?.parts ?? [];
-        for (const part of parts) {
-          if (part.inlineData?.data) {
-            audioChunks.push(Buffer.from(part.inlineData.data, 'base64'));
-            if (part.inlineData.mimeType) {
-              audioMime = part.inlineData.mimeType;
-            }
-          } else if (part.text) {
-            notes.push(part.text);
-          }
-        }
-      }
-
-      if (audioChunks.length === 0) {
-        return res.status(502).json({
-          error: 'No audio data returned by Lyria model. Ensure your API key has access to lyria-3-clip-preview.',
-        });
-      }
-
-      const combined = Buffer.concat(audioChunks).toString('base64');
-      return res.json({
-        audioDataUrl: `data:${audioMime};base64,${combined}`,
-        notes: notes.join('').trim(),
-      });
-    } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : 'Failed to compose Lyria music clip.';
-      console.error('[/api/generate-music] error:', errMsg);
       return res.status(500).json({ error: errMsg });
     }
   });
@@ -1436,8 +1170,6 @@ async function startServer() {
         nations = [],
       } = req.body ?? {};
 
-      const providerMeta = getProviderMeta(activeLlmConfig.provider);
-      const useGemini = activeLlmConfig.provider === 'gemini';
       const nationList = Array.isArray(nations)
         ? nations
             .slice(0, 6)

@@ -14,6 +14,8 @@ import {
   CombatOutcome,
   CombatState,
   CombatUnit,
+  CombatVisualEvent,
+  CombatVisualEventKind,
   ElementalComboId,
   ElementalPrime,
   ElementType,
@@ -24,6 +26,101 @@ import {
   TacticalAdvice,
   TerrainType,
 } from './types';
+
+function nextActionSeq(state: CombatState): number {
+  return (state.lastActionSeq ?? 0) + 1;
+}
+
+function uniqueLogId(
+  prefix: string,
+  seq: number,
+  existingLogs: Array<{ id: string }>,
+  extraIdx: number,
+  suffix?: string
+): string {
+  const base = suffix ? `${prefix}_${seq}_${extraIdx}_${suffix}` : `${prefix}_${seq}_${extraIdx}`;
+  if (!existingLogs.some((l) => l.id === base)) return base;
+  let bump = 1;
+  while (existingLogs.some((l) => l.id === `${base}_${bump}`)) {
+    bump += 1;
+  }
+  return `${base}_${bump}`;
+}
+
+function primeToElement(prime: ElementalPrime): ElementType {
+  switch (prime) {
+    case 'oiled':
+      return 'pyro';
+    case 'frosted':
+      return 'cryo';
+    case 'charged':
+      return 'volt';
+    case 'corrupted':
+      return 'void';
+  }
+}
+
+interface VisualEventDraft {
+  kind: CombatVisualEventKind;
+  unitId: string;
+  targetUnitId?: string;
+  abilityId?: string;
+  element?: ElementType;
+  comboId?: ElementalComboId;
+  fromX?: number;
+  fromY?: number;
+  toX: number;
+  toY: number;
+  damage?: number;
+  shieldDamage?: number;
+  healAmount?: number;
+  shieldAmount?: number;
+  isFlank?: boolean;
+  isAoE?: boolean;
+  isSplash?: boolean;
+  appliedPrime?: ElementalPrime;
+  stunApplied?: boolean;
+  defeated?: boolean;
+  label?: string;
+}
+
+function pushVisualEvent(
+  events: CombatVisualEvent[],
+  seq: number,
+  stepIndex: number,
+  turn: number,
+  draft: VisualEventDraft
+): void {
+  const idx = events.length;
+  const ev: CombatVisualEvent = {
+    id: `ev_${seq}_${turn}_${stepIndex}_${idx}_${draft.kind}_${draft.unitId}`,
+    seq,
+    stepIndex,
+    turn,
+    kind: draft.kind,
+    unitId: draft.unitId,
+    toX: draft.toX,
+    toY: draft.toY,
+  };
+  if (draft.targetUnitId !== undefined) ev.targetUnitId = draft.targetUnitId;
+  if (draft.abilityId !== undefined) ev.abilityId = draft.abilityId;
+  if (draft.element !== undefined) ev.element = draft.element;
+  if (draft.comboId !== undefined) ev.comboId = draft.comboId;
+  if (draft.fromX !== undefined) ev.fromX = draft.fromX;
+  if (draft.fromY !== undefined) ev.fromY = draft.fromY;
+  if (draft.damage !== undefined) ev.damage = draft.damage;
+  if (draft.shieldDamage !== undefined) ev.shieldDamage = draft.shieldDamage;
+  if (draft.healAmount !== undefined) ev.healAmount = draft.healAmount;
+  if (draft.shieldAmount !== undefined) ev.shieldAmount = draft.shieldAmount;
+  if (draft.isFlank !== undefined) ev.isFlank = draft.isFlank;
+  if (draft.isAoE !== undefined) ev.isAoE = draft.isAoE;
+  if (draft.isSplash !== undefined) ev.isSplash = draft.isSplash;
+  if (draft.appliedPrime !== undefined) ev.appliedPrime = draft.appliedPrime;
+  if (draft.stunApplied !== undefined) ev.stunApplied = draft.stunApplied;
+  if (draft.defeated !== undefined) ev.defeated = draft.defeated;
+  if (draft.label !== undefined) ev.label = draft.label;
+  events.push(ev);
+}
 
 export const GRID_WIDTH = 6;
 export const GRID_HEIGHT = 5;
@@ -1018,6 +1115,8 @@ export function createCombatEncounter(
     swarmOverwatchUsedTurn: 0,
     combatCommsFeed,
     commissionedBonusDinarii: options?.bonusDinarii ?? 0,
+    lastActionSeq: 0,
+    lastActionEvents: [],
   };
 
   state.advice = analyzeTacticalBoard(state, campaign.profile.companionId);
@@ -1035,10 +1134,37 @@ export function activateCompanionGuidance(
     : state.exposedEnemyIds;
 
   const targetUnit = state.units.find((u) => u.id === advice.vulnerabilityTargetId);
+  const companionUnit = state.units.find((u) => u.id === 'companion');
+  const seq = nextActionSeq(state);
+  const visualEvents: CombatVisualEvent[] = [];
+
+  pushVisualEvent(visualEvents, seq, 0, state.turn, {
+    kind: 'buff',
+    unitId: companionUnit?.id ?? 'companion',
+    element: 'volt',
+    toX: companionUnit?.x ?? 1,
+    toY: companionUnit?.y ?? 3,
+    label: 'TARGETING LOCK +25%',
+  });
+
+  if (targetUnit) {
+    pushVisualEvent(visualEvents, seq, 0, state.turn, {
+      kind: 'expose',
+      unitId: targetUnit.id,
+      targetUnitId: targetUnit.id,
+      fromX: companionUnit?.x ?? 1,
+      fromY: companionUnit?.y ?? 3,
+      toX: targetUnit.x,
+      toY: targetUnit.y,
+      element: 'volt',
+      label: 'EXPOSED +25%',
+    });
+  }
+
   const effects: FloatingEffect[] = targetUnit
     ? [
         {
-          id: `fx_expose_${Date.now()}`,
+          id: `fx_expose_${seq}_0_${targetUnit.id}`,
           x: targetUnit.x,
           y: targetUnit.y,
           label: 'EXPOSED +25%',
@@ -1055,9 +1181,11 @@ export function activateCompanionGuidance(
     showAdviceHighlight: true,
     advice,
     floatingEffects: effects,
+    lastActionSeq: seq,
+    lastActionEvents: visualEvents,
     logs: [
       {
-        id: `log_guidance_${Date.now()}`,
+        id: uniqueLogId('log_guidance', seq, state.logs, 0),
         turn: state.turn,
         text: `AI Companion activated Praetorian Targeting Lock (+25% Squad DMG) and exposed ${
           targetUnit?.name ?? 'hostile defenses'
@@ -1102,13 +1230,26 @@ export function executeMove(
         ? ' — entered Ruins Cover (-30% Ranged DMG).'
         : '.';
 
+  const seq = nextActionSeq(state);
+  const visualEvents: CombatVisualEvent[] = [];
+  pushVisualEvent(visualEvents, seq, 0, state.turn, {
+    kind: 'move',
+    unitId: unit.id,
+    fromX: unit.x,
+    fromY: unit.y,
+    toX: destX,
+    toY: destY,
+  });
+
   const nextState: CombatState = {
     ...state,
     units: nextUnits,
     floatingEffects: [],
+    lastActionSeq: seq,
+    lastActionEvents: visualEvents,
     logs: [
       {
-        id: `log_mv_${Date.now()}`,
+        id: uniqueLogId('log_mv', seq, state.logs, 0),
         turn: state.turn,
         text: `${unit.name} repositioned to (${destX}, ${destY})${terrainNote}`,
         tone: 'neutral' as const,
@@ -1145,6 +1286,10 @@ export function executeAbility(
   let regulatorsAssassinated = state.regulatorsAssassinated;
   let lastComboBanner: string | null = null;
   const newLogs = [...state.logs];
+  const seq = nextActionSeq(state);
+  const visualEvents: CombatVisualEvent[] = [];
+  let nextFxIdx = 0;
+  let nextLogIdx = 0;
 
   let nextUnits = state.units.map((u) =>
     u.id === attacker.id
@@ -1168,15 +1313,51 @@ export function executeAbility(
         shield: u.shield + (ability.grantsShield ?? 0),
       };
     });
+    pushVisualEvent(visualEvents, seq, 0, state.turn, {
+      kind: 'attack',
+      unitId: attacker.id,
+      targetUnitId: ally.id,
+      abilityId: ability.id,
+      element: ability.element,
+      fromX: attacker.x,
+      fromY: attacker.y,
+      toX: ally.x,
+      toY: ally.y,
+      label: ability.name,
+    });
+    if (ability.healsTarget) {
+      pushVisualEvent(visualEvents, seq, 0, state.turn, {
+        kind: 'heal',
+        unitId: ally.id,
+        targetUnitId: ally.id,
+        abilityId: ability.id,
+        element: ability.element,
+        toX: ally.x,
+        toY: ally.y,
+        healAmount: ability.healsTarget,
+      });
+    }
+    if (ability.grantsShield) {
+      pushVisualEvent(visualEvents, seq, 0, state.turn, {
+        kind: 'shield',
+        unitId: ally.id,
+        targetUnitId: ally.id,
+        abilityId: ability.id,
+        element: ability.element,
+        toX: ally.x,
+        toY: ally.y,
+        shieldAmount: ability.grantsShield,
+      });
+    }
     floatingEffects.push({
-      id: `fx_heal_${Date.now()}`,
+      id: `fx_heal_${seq}_${nextFxIdx++}_${ally.id}`,
       x: ally.x,
       y: ally.y,
       label: `+${ability.healsTarget ?? 0} HP / +${ability.grantsShield ?? 0} SHD`,
       tone: 'shield',
     });
     newLogs.unshift({
-      id: `log_sup_${Date.now()}`,
+      id: uniqueLogId('log_sup', seq, newLogs, nextLogIdx++, ally.id),
       turn: state.turn,
       text: `${attacker.name} cast ${ability.name} on ${ally.name} (+${ability.grantsShield ?? 0} Shield, +${ability.healsTarget ?? 0} HP).`,
       tone: 'neutral',
@@ -1189,7 +1370,24 @@ export function executeAbility(
     );
     if (hitTargets.length === 0) return state;
 
-    for (const target of hitTargets) {
+    pushVisualEvent(visualEvents, seq, 0, state.turn, {
+      kind: 'attack',
+      unitId: attacker.id,
+      targetUnitId: hitTargets[0]?.id,
+      abilityId: ability.id,
+      element: ability.element,
+      fromX: attacker.x,
+      fromY: attacker.y,
+      toX: targetX,
+      toY: targetY,
+      isAoE: radius > 0,
+      label: ability.name,
+    });
+
+    for (const rawTarget of hitTargets) {
+      const target = nextUnits.find((u) => u.id === rawTarget.id);
+      if (!target || target.hp <= 0) continue;
+
       const preview = computeAttackPreview(attacker, target, ability, state, bonuses.comboBonusPct);
       let dmgRemaining = preview.damage;
 
@@ -1203,15 +1401,49 @@ export function executeAbility(
         dmgRemaining -= absorbed;
       }
 
+      const shieldAbsorbed = target.shield - newShield;
       const newHp = Math.max(0, target.hp - dmgRemaining);
       const wasAlive = target.hp > 0;
+      const targetDefeated = wasAlive && newHp === 0;
       let newPrime = target.prime;
       let newStunned = target.stunned;
+
+      pushVisualEvent(visualEvents, seq, 0, state.turn, {
+        kind: 'hit',
+        unitId: target.id,
+        targetUnitId: target.id,
+        abilityId: ability.id,
+        element: ability.element,
+        fromX: attacker.x,
+        fromY: attacker.y,
+        toX: target.x,
+        toY: target.y,
+        damage: preview.damage,
+        shieldDamage: shieldAbsorbed,
+        isFlank: preview.flanking,
+        isAoE: radius > 0,
+        appliedPrime: preview.combo ? undefined : ability.appliesPrime,
+        stunApplied: preview.combo?.comboId === 'superconduct' ? true : undefined,
+        defeated: targetDefeated,
+      });
 
       if (preview.combo) {
         combosTriggered += 1;
         lastComboBanner = `${preview.combo.name}!`;
         newPrime = null; // Consumed on detonation
+        pushVisualEvent(visualEvents, seq, 0, state.turn, {
+          kind: 'combo',
+          comboId: preview.combo.comboId,
+          unitId: attacker.id,
+          targetUnitId: target.id,
+          abilityId: ability.id,
+          element: ability.element,
+          fromX: attacker.x,
+          fromY: attacker.y,
+          toX: target.x,
+          toY: target.y,
+          label: preview.combo.name,
+        });
         if (preview.combo.comboId === 'superconduct') {
           newStunned = true;
         }
@@ -1220,8 +1452,19 @@ export function executeAbility(
           nextUnits = nextUnits.map((u) =>
             u.id === attacker.id ? { ...u, hp: Math.min(u.maxHp, u.hp + healAmt) } : u
           );
+          pushVisualEvent(visualEvents, seq, 0, state.turn, {
+            kind: 'heal',
+            unitId: attacker.id,
+            targetUnitId: attacker.id,
+            element: 'void',
+            fromX: target.x,
+            fromY: target.y,
+            toX: attacker.x,
+            toY: attacker.y,
+            healAmount: healAmt,
+          });
           floatingEffects.push({
-            id: `fx_drain_${Date.now()}_${target.id}`,
+            id: `fx_drain_${seq}_${nextFxIdx++}_${target.id}`,
             x: attacker.x,
             y: attacker.y,
             label: `+${healAmt} HP`,
@@ -1237,15 +1480,37 @@ export function executeAbility(
               adj.hp > 0 &&
               manhattan(adj.x, adj.y, target.x, target.y) <= 1
             ) {
-              const shieldAbsorbed = Math.min(adj.shield, 14);
-              const splashShield = adj.shield - shieldAbsorbed;
-              const splashHp = Math.max(0, adj.hp - (14 - shieldAbsorbed));
-              if (splashHp === 0) {
+              const adjShieldAbsorbed = Math.min(adj.shield, 14);
+              const splashShield = adj.shield - adjShieldAbsorbed;
+              const splashHp = Math.max(0, adj.hp - (14 - adjShieldAbsorbed));
+              const splashDefeated = splashHp === 0;
+              pushVisualEvent(visualEvents, seq, 0, state.turn, {
+                kind: 'hit',
+                unitId: adj.id,
+                targetUnitId: adj.id,
+                element: 'pyro',
+                fromX: target.x,
+                fromY: target.y,
+                toX: adj.x,
+                toY: adj.y,
+                damage: 14,
+                shieldDamage: adjShieldAbsorbed,
+                isSplash: true,
+                defeated: splashDefeated,
+              });
+              if (splashDefeated) {
                 enemiesDefeated += 1;
                 if (adj.archetype === 'regulator') regulatorsAssassinated += 1;
+                pushVisualEvent(visualEvents, seq, 0, state.turn, {
+                  kind: 'defeat',
+                  unitId: adj.id,
+                  element: 'pyro',
+                  toX: adj.x,
+                  toY: adj.y,
+                });
               }
               floatingEffects.push({
-                id: `fx_splash_${Date.now()}_${adj.id}`,
+                id: `fx_splash_${seq}_${nextFxIdx++}_${adj.id}`,
                 x: adj.x,
                 y: adj.y,
                 label: `-14 OVERLOAD`,
@@ -1257,14 +1522,14 @@ export function executeAbility(
           });
         }
         floatingEffects.push({
-          id: `fx_combo_${Date.now()}_${target.id}`,
+          id: `fx_combo_${seq}_${nextFxIdx++}_${target.id}`,
           x: target.x,
           y: target.y,
           label: `${preview.combo.name} -${preview.damage}`,
           tone: 'combo',
         });
         newLogs.unshift({
-          id: `log_cb_${Date.now()}_${target.id}`,
+          id: uniqueLogId('log_cb', seq, newLogs, nextLogIdx++, target.id),
           turn: state.turn,
           text: `${preview.combo.name}! ${attacker.name} detonated ${target.name} for ${preview.damage} DMG (${preview.combo.bonusEffect}).`,
           tone: 'combo',
@@ -1278,14 +1543,14 @@ export function executeAbility(
         if (preview.flanking) tags.push('Flank');
         if (preview.exposed) tags.push('Exposed');
         floatingEffects.push({
-          id: `fx_dmg_${Date.now()}_${target.id}`,
+          id: `fx_dmg_${seq}_${nextFxIdx++}_${target.id}`,
           x: target.x,
           y: target.y,
           label: `-${preview.damage}${preview.flanking ? ' FLANK' : ''}`,
           tone: preview.flanking ? 'flank' : 'damage',
         });
         newLogs.unshift({
-          id: `log_atk_${Date.now()}_${target.id}`,
+          id: uniqueLogId('log_atk', seq, newLogs, nextLogIdx++, target.id),
           turn: state.turn,
           text: `${attacker.name} struck ${target.name} with ${ability.name} for ${preview.damage} DMG${
             tags.length ? ` [${tags.join(', ')}]` : ''
@@ -1294,11 +1559,18 @@ export function executeAbility(
         });
       }
 
-      if (wasAlive && newHp === 0) {
+      if (targetDefeated) {
         enemiesDefeated += 1;
         if (target.archetype === 'regulator') regulatorsAssassinated += 1;
+        pushVisualEvent(visualEvents, seq, 0, state.turn, {
+          kind: 'defeat',
+          unitId: target.id,
+          element: ability.element,
+          toX: target.x,
+          toY: target.y,
+        });
         newLogs.unshift({
-          id: `log_ko_${Date.now()}_${target.id}`,
+          id: uniqueLogId('log_ko', seq, newLogs, nextLogIdx++, target.id),
           turn: state.turn,
           text: `${target.name} neutralized!`,
           tone: 'victory',
@@ -1323,6 +1595,8 @@ export function executeAbility(
     regulatorsAssassinated,
     lastComboBanner,
     floatingEffects,
+    lastActionSeq: seq,
+    lastActionEvents: visualEvents,
     logs: newLogs.slice(0, 14),
   };
 
@@ -1339,6 +1613,11 @@ export function executeEnemyTurn(
   let nextUnits = state.units.map((u) => ({ ...u }));
   const newLogs = [...state.logs];
   const floatingEffects: FloatingEffect[] = [];
+  const seq = nextActionSeq(state);
+  const visualEvents: CombatVisualEvent[] = [];
+  let stepIdx = 0;
+  let nextFxIdx = 0;
+  let nextLogIdx = 0;
 
   const livingEnemies = nextUnits.filter((u) => u.faction === 'enemy' && u.hp > 0);
 
@@ -1348,8 +1627,17 @@ export function executeEnemyTurn(
 
     if (enemy.stunned) {
       nextUnits = nextUnits.map((u) => (u.id === enemy.id ? { ...u, stunned: false } : u));
+      pushVisualEvent(visualEvents, seq, stepIdx, state.turn, {
+        kind: 'stun_recover',
+        unitId: enemy.id,
+        element: 'volt',
+        toX: enemy.x,
+        toY: enemy.y,
+        label: 'STUN RECOVERED',
+      });
+      stepIdx += 1;
       newLogs.unshift({
-        id: `log_stun_${Date.now()}_${enemy.id}`,
+        id: uniqueLogId('log_stun', seq, newLogs, nextLogIdx++, enemy.id),
         turn: state.turn,
         text: `${enemy.name} recovers from Superconduct Stun.`,
         tone: 'neutral',
@@ -1392,6 +1680,17 @@ export function executeEnemyTurn(
       }
     }
 
+    if (curX !== enemy.x || curY !== enemy.y) {
+      pushVisualEvent(visualEvents, seq, stepIdx, state.turn, {
+        kind: 'move',
+        unitId: enemy.id,
+        fromX: enemy.x,
+        fromY: enemy.y,
+        toX: curX,
+        toY: curY,
+      });
+    }
+
     // Compute attack against targetPlayer
     const targetTile = getTileAt(state.tiles, targetPlayer.x, targetPlayer.y);
     const inCover = targetTile?.terrain === 'ruins' && manhattan(curX, curY, targetPlayer.x, targetPlayer.y) > 1;
@@ -1405,10 +1704,53 @@ export function executeEnemyTurn(
       newShield -= absorbed;
       remaining -= absorbed;
     }
+    const shieldAbsorbed = targetPlayer.shield - newShield;
     const newHp = Math.max(0, targetPlayer.hp - remaining);
+    const playerDefeated = targetPlayer.hp > 0 && newHp === 0;
+    const attackElement = enemy.intent?.element ?? 'physical';
+
+    pushVisualEvent(visualEvents, seq, stepIdx, state.turn, {
+      kind: 'attack',
+      unitId: enemy.id,
+      targetUnitId: targetPlayer.id,
+      element: attackElement,
+      isAoE: enemy.intent?.isAoe,
+      fromX: curX,
+      fromY: curY,
+      toX: targetPlayer.x,
+      toY: targetPlayer.y,
+      label: enemy.intent?.label,
+    });
+
+    pushVisualEvent(visualEvents, seq, stepIdx, state.turn, {
+      kind: 'hit',
+      unitId: targetPlayer.id,
+      targetUnitId: targetPlayer.id,
+      element: attackElement,
+      isAoE: enemy.intent?.isAoe,
+      fromX: curX,
+      fromY: curY,
+      toX: targetPlayer.x,
+      toY: targetPlayer.y,
+      damage: finalDmg,
+      shieldDamage: shieldAbsorbed,
+      defeated: playerDefeated,
+    });
+
+    if (playerDefeated) {
+      pushVisualEvent(visualEvents, seq, stepIdx, state.turn, {
+        kind: 'defeat',
+        unitId: targetPlayer.id,
+        element: attackElement,
+        toX: targetPlayer.x,
+        toY: targetPlayer.y,
+      });
+    }
+
+    stepIdx += 1;
 
     floatingEffects.push({
-      id: `fx_edmg_${Date.now()}_${enemy.id}`,
+      id: `fx_edmg_${seq}_${nextFxIdx++}_${enemy.id}`,
       x: targetPlayer.x,
       y: targetPlayer.y,
       label: `-${finalDmg}`,
@@ -1416,7 +1758,7 @@ export function executeEnemyTurn(
     });
 
     newLogs.unshift({
-      id: `log_eatk_${Date.now()}_${enemy.id}`,
+      id: uniqueLogId('log_eatk', seq, newLogs, nextLogIdx++, enemy.id),
       turn: state.turn,
       text: `${enemy.name} executed ${enemy.intent?.label ?? 'Strike'} on ${targetPlayer.name} for ${finalDmg} DMG.`,
       tone: 'warning',
@@ -1457,6 +1799,8 @@ export function executeEnemyTurn(
     exposedEnemyIds: [],
     lastComboBanner: null,
     floatingEffects,
+    lastActionSeq: seq,
+    lastActionEvents: visualEvents,
     logs: newLogs.slice(0, 14),
   };
 
@@ -1502,10 +1846,52 @@ export function triggerSwarmOverwatch(
     return b.hp - a.hp;
   });
   const primeTarget = sortedTargets[0];
+  const appliedPrime = primeTarget.prime ?? spec.preferredPrime;
+  const owElement = primeToElement(appliedPrime);
+  const chip = Math.max(0, Math.min(primeTarget.hp - 1, 8));
+  const seq = nextActionSeq(state);
+  const visualEvents: CombatVisualEvent[] = [];
 
+  pushVisualEvent(visualEvents, seq, 0, state.turn, {
+    kind: 'overwatch',
+    unitId: 'hero',
+    targetUnitId: primeTarget.id,
+    element: owElement,
+    appliedPrime,
+    toX: primeTarget.x,
+    toY: primeTarget.y,
+    label: 'SWARM OVERWATCH',
+  });
+
+  pushVisualEvent(visualEvents, seq, 0, state.turn, {
+    kind: 'expose',
+    unitId: primeTarget.id,
+    targetUnitId: primeTarget.id,
+    element: owElement,
+    toX: primeTarget.x,
+    toY: primeTarget.y,
+    label: 'EXPOSED',
+  });
+
+  if (chip > 0) {
+    pushVisualEvent(visualEvents, seq, 0, state.turn, {
+      kind: 'hit',
+      unitId: primeTarget.id,
+      targetUnitId: primeTarget.id,
+      element: owElement,
+      toX: primeTarget.x,
+      toY: primeTarget.y,
+      damage: chip,
+      shieldDamage: 0,
+      appliedPrime,
+      defeated: false,
+    });
+  }
+
+  let nextFxIdx = 0;
   const effects: FloatingEffect[] = [
     {
-      id: `fx_sw_prime_${state.turn}_${primeTarget.id}`,
+      id: `fx_sw_prime_${seq}_${nextFxIdx++}_${primeTarget.id}`,
       x: primeTarget.x,
       y: primeTarget.y,
       label: `SWARM ${spec.preferredPrime.toUpperCase()}`,
@@ -1516,19 +1902,27 @@ export function triggerSwarmOverwatch(
   const nextUnits = state.units.map((u) => {
     if (u.faction === 'player' && u.hp > 0) {
       effects.push({
-        id: `fx_sw_sh_${state.turn}_${u.id}`,
+        id: `fx_sw_sh_${seq}_${nextFxIdx++}_${u.id}`,
         x: u.x,
         y: u.y,
         label: `+10 SHIELD`,
         tone: 'shield',
       });
+      pushVisualEvent(visualEvents, seq, 0, state.turn, {
+        kind: 'shield',
+        unitId: u.id,
+        targetUnitId: u.id,
+        element: 'volt',
+        toX: u.x,
+        toY: u.y,
+        shieldAmount: 10,
+      });
       return { ...u, shield: u.shield + 10 };
     }
     if (u.id === primeTarget.id) {
-      const chip = Math.min(u.hp - 1, 8);
       return {
         ...u,
-        hp: Math.max(1, u.hp - Math.max(0, chip)),
+        hp: Math.max(1, u.hp - chip),
         prime: u.prime ?? spec.preferredPrime,
       };
     }
@@ -1562,9 +1956,11 @@ export function triggerSwarmOverwatch(
     swarmOverwatchUsedTurn: state.turn,
     combatCommsFeed: [callout, ...(state.combatCommsFeed ?? [])].slice(0, 12),
     floatingEffects: effects,
+    lastActionSeq: seq,
+    lastActionEvents: visualEvents,
     logs: [
       {
-        id: `log_ow_${state.turn}`,
+        id: uniqueLogId('log_ow', seq, state.logs, 0),
         turn: state.turn,
         text: `[${badge}] ${senderName} executed Swarm Overwatch: primed & exposed ${primeTarget.name} (${spec.preferredPrime}) and granted +10 Squad Shield!`,
         tone: 'combo' as const,

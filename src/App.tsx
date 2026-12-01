@@ -46,6 +46,7 @@ import {
   barterMarketItem,
   buyMarketItem,
   CitizenInteractionKind,
+  courtAgent,
   designateHeir,
   dissolveMarriage,
   interactWithCitizen,
@@ -53,6 +54,7 @@ import {
   proposeMarriage,
   requestMissionAllySupport,
   resolveFamilyArgument,
+  resolveFamilyArgumentByChat,
   stealMarketItem,
   triggerFamilyArgument,
   tutorHeir,
@@ -803,6 +805,12 @@ export default function App() {
               setCampaign(res.state);
               return { ok: res.ok, message: res.message };
             }}
+            onCourtAgent={(agentId: string, approach: 'gift' | 'chat', input?: string) => {
+              audioEngine.playClick();
+              const res = courtAgent(campaign, agentId, approach, input ?? '');
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message, affinityDelta: res.affinityDelta };
+            }}
             onDissolveMarriage={() => {
               audioEngine.playClick();
               const res = dissolveMarriage(campaign);
@@ -852,6 +860,12 @@ export default function App() {
             onResolveFamilyArgument={(choiceId: string) => {
               audioEngine.playSealStamp();
               const res = resolveFamilyArgument(campaign, choiceId);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onResolveFamilyArgumentByChat={(text: string) => {
+              audioEngine.playSealStamp();
+              const res = resolveFamilyArgumentByChat(campaign, text);
               setCampaign(res.state);
               return { ok: res.ok, message: res.message };
             }}

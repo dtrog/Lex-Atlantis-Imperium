@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { AI_COMPANIONS, ASSET_PATHS, CITIZEN_ROLES } from '../game/data';
-import { CHARACTER_TRAITS, computeInitialStatsAndSkills, getMoralAlignmentInfo } from '../game/lifeSimEngine';
+import { CHARACTER_TRAITS, computeInitialStatsAndSkills, getMoralAlignmentInfo, rollCharacterStats } from '../game/lifeSimEngine';
 import { AICompanionId, CharacterProfile, CitizenRoleId, HouseSigilId, TraitId } from '../game/types';
 import { HouseSigilIcon } from './GothicIcons';
 
@@ -30,12 +30,18 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
   const [traitIds, setTraitIds] = useState<TraitId[]>(
     initialProfile.traitIds?.length ? initialProfile.traitIds.slice(0, 2) : ['ascetic_jurist']
   );
+  const [statSeed, setStatSeed] = useState<number>(
+    initialProfile.statSeed ?? Math.floor(Math.random() * 0xffffffff)
+  );
   const [nameError, setNameError] = useState<string | null>(null);
 
   const selectedRole = CITIZEN_ROLES.find((r) => r.id === roleId) ?? CITIZEN_ROLES[0];
   const selectedComp = AI_COMPANIONS.find((c) => c.id === companionId) ?? AI_COMPANIONS[0];
 
-  const preview = useMemo(() => computeInitialStatsAndSkills(roleId, traitIds), [roleId, traitIds]);
+  const preview = useMemo(
+    () => rollCharacterStats(roleId, traitIds, statSeed),
+    [roleId, traitIds, statSeed]
+  );
   const moralPreview = useMemo(() => getMoralAlignmentInfo(preview.ethicalScore), [preview.ethicalScore]);
 
   const toggleTrait = (tid: TraitId) => {
@@ -54,7 +60,7 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
       return;
     }
     setNameError(null);
-    onConfirm({ name: trimmed, gender, roleId, companionId, sigilId, traitIds });
+    onConfirm({ name: trimmed, gender, roleId, companionId, sigilId, traitIds, statSeed });
   };
 
   return (
@@ -200,6 +206,19 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
                 <span>CHA <strong className="text-[#F5DBA0]">{preview.stats.charisma}</strong></span>
                 <span>CUN <strong className="text-[#F5DBA0]">{preview.stats.cunning}</strong></span>
                 <span>RES <strong className="text-[#F5DBA0]">{preview.stats.resilience}</strong></span>
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-1.5">
+                <span className="text-[10px] font-mono-num text-[#A39887]">
+                  Dice: {preview.diceRolls.might} · {preview.diceRolls.agility} · {preview.diceRolls.intellect} ·{' '}
+                  {preview.diceRolls.charisma} · {preview.diceRolls.cunning} · {preview.diceRolls.resilience}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setStatSeed(Math.floor(Math.random() * 0xffffffff))}
+                  className="px-3 py-1.5 bg-[#1B1A21] text-[#F5DBA0] border border-[#D4A44A]/70 font-display font-bold text-[11px] uppercase tracking-wider rounded hover:bg-[#2A241B] transition-colors whitespace-nowrap shrink-0"
+                >
+                  ⟳ Roll Dice
+                </button>
               </div>
               <div className="grid grid-cols-2 gap-1 text-[11px] font-mono-num text-[#C6BAA6] pt-1.5 border-t border-[#2E2722]">
                 <span>Brawling: {preview.skills.brawling}</span>

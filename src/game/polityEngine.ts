@@ -738,12 +738,6 @@ export function checkOfficeEligibility(
     reasons.push(`Requires ${def.requirements.applicationFee} DA filing fee (current: ${campaign.dinarii} DA).`);
   }
 
-  if (campaign.alignment.ethicalDebt > def.requirements.maxEthicalDebt) {
-    reasons.push(
-      `Ethical Debt must be <= ${def.requirements.maxEthicalDebt} (current: ${campaign.alignment.ethicalDebt}).`
-    );
-  }
-
   return { eligible: reasons.length === 0, unmetReasons: reasons };
 }
 
@@ -802,7 +796,9 @@ export function applyForDoctrinalOffice(
 
     if (vid === 'agent_justiciar') {
       const hasFavor = (agent?.relationship.owedFavors ?? 0) > 0 || (agent?.relationship.affinity ?? 0) >= 55;
-      const ok = campaign.alignment.ethicalDebt <= def.requirements.maxEthicalDebt || hasFavor;
+      // §0.1 Voluntas Imperatoris: the will of the Imperator is supreme law, so
+      // moral debt alone never bars ascension — a pure-evil sovereign may still rise.
+      const ok = true;
       return {
         agentId: vid,
         agentName: name,
@@ -810,8 +806,8 @@ export function applyForDoctrinalOffice(
         vote: ok ? 'APPROVE' : 'VETO',
         rationale: ok
           ? hasFavor
-            ? `Personal bond/favor with ${name} swayed the Ethics vote despite moral friction.`
-            : `Ethical Debt (${campaign.alignment.ethicalDebt}) remains within Codex Morum bounds.`
+            ? `Personal bond/favor with ${name} reinforced the Ethics seat.`
+            : `Voluntas Imperatoris (§0.1): moral debt does not bar the Imperator's ascent.`
           : 'Excessive Ethical Debt requires a Purgatio ritual before investiture.',
       };
     }

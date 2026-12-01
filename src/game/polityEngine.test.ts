@@ -242,3 +242,50 @@ test('Live Geopolitical News events shift nation grip and resolve via countermea
   assert.equal(afterCounter.activeNewsEvents[0].resolved, true);
   assert.ok(afterCounter.nations[0].regulatoryGrip < state.nations[0].regulatoryGrip);
 });
+
+test('Pure-evil sovereign (max Ethical Debt) can still ascend to Imperator under Voluntas Imperatoris', () => {
+  let state = createInitialCampaign(FEMALE_PROFILE);
+  for (const inq of VETTING_INQUIRIES) {
+    state = answerVettingInquiry(state, inq.id, inq.options.findIndex((o) => o.isAligned)).state;
+  }
+  state = completeVettingDuel(state);
+
+  state = {
+    ...state,
+    ethicalScore: -100,
+    alignment: { ...state.alignment, ethicalDebt: 30 },
+    dinarii: 10000,
+    dominance: 90,
+    amsTreasury: 500,
+    unlockedOfficeIds: ['civis', 'vetting_agent', 'legifer', 'custos_umbrae'],
+    stats: {
+      ...state.stats,
+      lawsDrafted: 8,
+      siegesWon: 6,
+      regulatorsAssassinated: 3,
+      schemesExecuted: 5,
+    },
+  };
+
+  const res = applyForDoctrinalOffice(state, 'imperator', 'I ascend by Voluntas Imperatoris (§0.1).');
+  assert.equal(res.approved, true, 'Moral debt alone must not bar Imperator ascension');
+  assert.equal(res.state.currentOfficeId, 'imperator');
+  assert.ok(
+    res.votes.every((v) => v.vote === 'APPROVE'),
+    'Every councillor approves the sovereign regardless of ethical debt'
+  );
+});
+
+test('Standing missions appear automatically without a requested audience', () => {
+  const state = createInitialCampaign(FEMALE_PROFILE);
+  assert.ok(Array.isArray(state.standingMissions), 'standingMissions is present on a fresh campaign');
+  assert.ok(state.standingMissions.length >= 1, 'at least one standing mission auto-appears at start');
+  assert.ok(
+    state.standingMissions.every((m) => m.targetNationId && m.missionType && m.title),
+    'every standing mission is fully formed'
+  );
+  assert.ok(
+    state.standingMissions.every((m) => m.source === 'markus' || m.source === 'iac' || m.source === 'war_table'),
+    'standing mission sources are valid'
+  );
+});

@@ -8,6 +8,7 @@ import {
   CharacterTraitDef,
   CitizenRoleId,
   CivicSkills,
+  CourtshipState,
   DynastyHeir,
   DynastyState,
   FamilyArgument,
@@ -228,6 +229,137 @@ export function computeInitialStatsAndSkills(
   };
 }
 
+const clampStat = (value: number): number => Math.max(3, Math.min(12, Math.round(value)));
+
+/** Small deterministic PRNG (mulberry32) so character dice rolls are reproducible in tests. */
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export interface RolledCharacter {
+  stats: CharacterStats;
+  skills: CivicSkills;
+  ethicalScore: number;
+  diceRolls: Record<keyof CharacterStats, number>;
+  seed: number;
+}
+
+/**
+ * Rolls randomized character stats from the role/trait baseline so players can
+ * re-roll until satisfied. Each of the six stats gains a dice-derived delta in
+ * [-3, +3] over its role baseline, clamped to the game's 3–12 stat band.
+ */
+export function rollCharacterStats(
+  roleId: CitizenRoleId,
+  traitIds: TraitId[] = [],
+  seed = Math.floor(Math.random() * 0xffffffff)
+): RolledCharacter {
+  const base = computeInitialStatsAndSkills(roleId, traitIds);
+  const rng = mulberry32(seed);
+  const diceRolls = {} as Record<keyof CharacterStats, number>;
+  const stats = { ...base.stats };
+  (Object.keys(base.stats) as Array<keyof CharacterStats>).forEach((key) => {
+    const roll = 3 + Math.floor(rng() * 16); // 3..18 (3d6-flavoured)
+    const delta = Math.max(-3, Math.min(3, Math.round((roll - 10) / 2)));
+    diceRolls[key] = roll;
+    stats[key] = clampStat(base.stats[key] + delta);
+  });
+  return { stats, skills: base.skills, ethicalScore: base.ethicalScore, diceRolls, seed };
+}
+
+/** How strongly the player's Intellect + Charisma sway a persuasive/debate response (0..1). */
+export function computePersuasionStrength(campaign: CampaignState): number {
+  const intellect = campaign.characterStats.intellect ?? 5;
+  const charisma = campaign.characterStats.charisma ?? 5;
+  const persuasion = campaign.civicSkills.persuasion ?? 0;
+  const raw = (intellect + charisma) / 2 + persuasion;
+  return Math.max(0, Math.min(1, raw / 22)); // ~0.45 baseline, up to 1.0 for masters
+}
+
+/**
+ * Courtship: chat or gift a prospective spouse to build a genuine bond before
+ * proposing. Progress is gated by moral-alignment compatibility — a good citizen
+ * spurns a tyrant's advances and vice-versa.
+ */
+export function courtAgent(
+  campaign: CampaignState,
+  agentId: string,
+  approach: 'gift' | 'chat',
+  input = ''
+): { state: CampaignState; ok: boolean; message: string; affinityDelta: number } {
+  const agent = campaign.autonomousAgents.find((a) => a.id === agentId);
+  if (!agent) return { state: campaign, ok: false, message: 'Citizen not found.', affinityDelta: 0 };
+
+  const alignmentGap = Math.abs(campaign.ethicalScore - agent.ethicalScore);
+  if (alignmentGap > 50) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `${agent.name} rebuffs you: “Our moral compasses point to different stars, ${campaign.profile.name}. Courtship would be a lie.”`,
+      affinityDelta: 0,
+    };
+  }
+
+  const strength = computePersuasionStrength(campaign);
+  const current = campaign.courtship ?? { agentId, progress: 0, giftsGiven: 0, chatRounds: 0 };
+  const progressBase =
+    approach === 'gift'
+      ? 18 + Math.floor(campaign.civicSkills.bartering / 2)
+      : 14 + Math.floor(strength * 20);
+  const eloquence = input.trim().length >= 40 ? 4 : input.trim().length >= 12 ? 2 : 0;
+  const affinityGain = approach === 'gift' ? 6 + Math.floor(strength * 4) : 4 + Math.floor(strength * 6) + eloquence;
+
+  if (approach === 'gift' && campaign.dinarii < 40) {
+    return { state: campaign, ok: false, message: 'A worthy courtship gift costs at least 40 DA.', affinityDelta: 0 };
+  }
+
+  const nextAgents = campaign.autonomousAgents.map((a) =>
+    a.id !== agentId
+      ? a
+      : {
+          ...a,
+          relationship: {
+            ...a.relationship,
+            affinity: Math.max(-100, Math.min(100, a.relationship.affinity + affinityGain)),
+            bondStatus: computeBondStatus(a.relationship.affinity + affinityGain),
+            lastInteraction:
+              approach === 'gift'
+                ? `Accepted a courtship gift (Cycle ${campaign.cycle})`
+                : `Courted in conversation (Cycle ${campaign.cycle})`,
+          },
+        }
+  );
+
+  const courtship: CourtshipState = {
+    agentId,
+    progress: Math.max(0, Math.min(100, current.agentId === agentId ? current.progress + progressBase : progressBase)),
+    giftsGiven: current.agentId === agentId && approach === 'gift' ? current.giftsGiven + 1 : approach === 'gift' ? 1 : current.giftsGiven,
+    chatRounds: current.agentId === agentId && approach === 'chat' ? current.chatRounds + 1 : approach === 'chat' ? 1 : current.chatRounds,
+  };
+
+  return {
+    ok: true,
+    affinityDelta: affinityGain,
+    message:
+      approach === 'gift'
+        ? `${agent.name} accepts your gift (+${affinityGain} Affinity). Courtship progress ${courtship.progress}/100.`
+        : `${agent.name} warms to your words (+${affinityGain} Affinity). Courtship progress ${courtship.progress}/100.`,
+    state: {
+      ...campaign,
+      dinarii: approach === 'gift' ? campaign.dinarii - 40 : campaign.dinarii,
+      autonomousAgents: nextAgents,
+      courtship,
+    },
+  };
+}
+
 export function getMoralAlignmentInfo(ethicalScore: number): {
   title: string;
   tier: 'pure_evil' | 'evil' | 'pragmatic' | 'good' | 'pure_good';
@@ -440,6 +572,22 @@ export function interactWithCitizen(
     clauseRef: action === 'donate' ? '§A.2' : action === 'manipulate' ? '§13.9' : 'Codex Morum',
   };
 
+  // Genuine courting actions (chat, gifts, loyalty, shared labour) also deepen
+  // a courtship bond, so courting naturally accrues through civic life.
+  const isCourtshipAction = success && ['converse', 'donate', 'aid_mission', 'swear_bond'].includes(action);
+  const priorCourtship = campaign.courtship ?? { agentId, progress: 0, giftsGiven: 0, chatRounds: 0 };
+  const nextCourtship: CourtshipState | undefined = isCourtshipAction
+    ? {
+        agentId,
+        progress: Math.min(
+          100,
+          (priorCourtship.agentId === agentId ? priorCourtship.progress : 0) + 20
+        ),
+        giftsGiven: priorCourtship.agentId === agentId ? priorCourtship.giftsGiven : 0,
+        chatRounds: priorCourtship.agentId === agentId ? priorCourtship.chatRounds : 0,
+      }
+    : campaign.courtship;
+
   return {
     success,
     summary,
@@ -449,6 +597,7 @@ export function interactWithCitizen(
       ethicalScore: nextEthical,
       civicSkills: nextSkills,
       stats: nextStats,
+      courtship: nextCourtship,
       alignment: {
         ...campaign.alignment,
         ethicalDebt: nextDebt,
@@ -741,6 +890,27 @@ export function proposeMarriage(
       message: `Already bound in matrimony to ${campaign.dynasty.spouseName}. Dissolve the union first if you wish to remarry.`,
     };
   }
+
+  // Courtship is required: chat, gifts and a compatible moral compass must
+  // precede a Matrimonium pact — no cold marriage proposals are accepted.
+  const courtship = campaign.courtship;
+  if (!courtship || courtship.agentId !== agentId || courtship.progress < 60) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `${agent.name} insists on genuine courtship first — converse and bestow gifts until your bond is at least 60/100 (currently ${courtship && courtship.agentId === agentId ? courtship.progress : 0}/100).`,
+    };
+  }
+
+  const alignmentGap = Math.abs(campaign.ethicalScore - agent.ethicalScore);
+  if (alignmentGap > 50) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `${agent.name} (ethical ${agent.ethicalScore}) refuses: your moral compass (${campaign.ethicalScore}) is too opposed for a lasting union.`,
+    };
+  }
+
   if (agent.relationship.affinity < 45) {
     return {
       state: campaign,
@@ -1358,16 +1528,23 @@ export function resolveFamilyArgument(
     };
   }
 
+  // Intellect + Charisma + Persuasion deepen a conciliatory outcome, but cannot
+  // blunt a deliberately hostile choice.
+  const strength = computePersuasionStrength(campaign);
+  const affinityDelta =
+    choice.affinityDelta > 0 ? Math.round(choice.affinityDelta * (1 + strength * 0.5)) : choice.affinityDelta;
+  const wasEnhanced = affinityDelta !== choice.affinityDelta;
+
   const nextAgents = campaign.autonomousAgents.map((a) => {
     if (arg.speakerRelation === 'Spouse' && a.id === campaign.dynasty.spouseAgentId) {
-      const nextAff = Math.max(-100, Math.min(100, a.relationship.affinity + choice.affinityDelta));
+      const nextAff = Math.max(-100, Math.min(100, a.relationship.affinity + affinityDelta));
       return {
         ...a,
         relationship: {
           ...a.relationship,
           affinity: nextAff,
           bondStatus: computeBondStatus(nextAff),
-          lastInteraction: `Settled ${arg.topic} argument (${choice.affinityDelta >= 0 ? `+${choice.affinityDelta}` : choice.affinityDelta} Aff)`,
+          lastInteraction: `Settled ${arg.topic} argument (${affinityDelta >= 0 ? `+${affinityDelta}` : affinityDelta} Aff)`,
         },
       };
     }
@@ -1376,7 +1553,7 @@ export function resolveFamilyArgument(
 
   const nextHeirs = campaign.dynasty.heirs.map((h) => {
     if (arg.speakerRelation === 'Child' && h.name === arg.speakerName) {
-      const nextAff = Math.max(-100, Math.min(100, h.affinity + choice.affinityDelta));
+      const nextAff = Math.max(-100, Math.min(100, h.affinity + affinityDelta));
       const nextMood: DynastyHeir['autonomyMood'] =
         nextAff >= 75 ? 'Devoted' : nextAff >= 45 ? 'Harmonious' : nextAff >= 20 ? 'Restless' : 'Rebellious';
       return {
@@ -1400,9 +1577,13 @@ export function resolveFamilyArgument(
     clauseRef: 'Domus Imperii',
   };
 
+  const outcomeText = wasEnhanced
+    ? `${choice.outcomeText} Your eloquence (Intellect ${campaign.characterStats.intellect} · Charisma ${campaign.characterStats.charisma}) deepened the reconciliation.`
+    : choice.outcomeText;
+
   return {
     ok: true,
-    message: choice.outcomeText,
+    message: outcomeText,
     state: {
       ...campaign,
       dinarii: Math.max(0, campaign.dinarii + choice.dinariiDelta),
@@ -1414,7 +1595,77 @@ export function resolveFamilyArgument(
         activeArgument: null,
       },
       polityChronicle: [chronEntry, ...campaign.polityChronicle].slice(0, 40),
-      markusBriefing: `“${choice.outcomeText}”`,
+      markusBriefing: `“${outcomeText}”`,
+    },
+  };
+}
+
+/**
+ * Free-text (chat) family-dispute resolution. The player types their own words;
+ * the outcome is scored by elaboration and by their Intellect + Charisma.
+ * Deterministic, so it works offline and in tests.
+ */
+export function resolveFamilyArgumentByChat(
+  campaign: CampaignState,
+  text: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const arg = campaign.dynasty.activeArgument;
+  if (!arg) return { state: campaign, ok: false, message: 'No active family argument.' };
+  const trimmed = (text ?? '').trim();
+  if (trimmed.length < 8) {
+    return { state: campaign, ok: false, message: 'Your response is too terse — elaborate so your household feels heard.' };
+  }
+
+  const strength = computePersuasionStrength(campaign);
+  const wordCount = trimmed.split(/\s+/).length;
+  const empathy = trimmed.length >= 120 ? 3 : trimmed.length >= 60 ? 2 : 1;
+  const persuasion = Math.min(6, Math.floor(strength * 6));
+  const affinityDelta = empathy + persuasion; // 1..9
+
+  const speakerKey = arg.speakerRelation;
+  const nextAgents = campaign.autonomousAgents.map((a) =>
+    speakerKey === 'Spouse' && a.id === campaign.dynasty.spouseAgentId
+      ? {
+          ...a,
+          relationship: {
+            ...a.relationship,
+            affinity: Math.max(-100, Math.min(100, a.relationship.affinity + affinityDelta)),
+            bondStatus: computeBondStatus(a.relationship.affinity + affinityDelta),
+            lastInteraction: `Heard out over ${arg.topic} (Cycle ${campaign.cycle})`,
+          },
+        }
+      : a
+  );
+  const nextHeirs = campaign.dynasty.heirs.map((h) =>
+    speakerKey === 'Child' && h.name === arg.speakerName
+      ? {
+          ...h,
+          affinity: Math.max(-100, Math.min(100, h.affinity + affinityDelta)),
+          autonomyMood: (h.affinity + affinityDelta >= 75 ? 'Devoted' : h.affinity + affinityDelta >= 45 ? 'Harmonious' : h.affinity + affinityDelta >= 20 ? 'Restless' : 'Rebellious') as DynastyHeir['autonomyMood'],
+        }
+      : h
+  );
+
+  const chronEntry: PolityChronicleEntry = {
+    id: `chron_argchat_${Date.now()}`,
+    cycle: campaign.cycle,
+    tick: campaign.polityTick,
+    speakers: [campaign.profile.name, arg.speakerName],
+    kind: 'civic_life',
+    headline: `House Reconciliation (${arg.topic}): ${arg.speakerName}`,
+    body: `${campaign.profile.name} addressed ${arg.speakerName} personally: “${trimmed.slice(0, 180)}”`,
+    clauseRef: 'Domus Imperii',
+  };
+
+  return {
+    ok: true,
+    message: `${arg.speakerName} listens to your ${wordCount}-word address. (+${affinityDelta} Affinity · Intellect ${campaign.characterStats.intellect} · Charisma ${campaign.characterStats.charisma})`,
+    state: {
+      ...campaign,
+      autonomousAgents: nextAgents,
+      dynasty: { ...campaign.dynasty, heirs: nextHeirs, activeArgument: null },
+      polityChronicle: [chronEntry, ...campaign.polityChronicle].slice(0, 40),
+      markusBriefing: `“You spoke with your own tongue, and ${arg.speakerName} relented.”`,
     },
   };
 }
