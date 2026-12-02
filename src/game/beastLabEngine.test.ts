@@ -88,3 +88,55 @@ test('beast appearance is derived from species and mutations', () => {
   const mutated = beastAppearance({ ...hound, mutations: ['radioactive'] });
   assert.notEqual(plain.furColor, mutated.furColor, 'radioactive mutation changes the fur colour');
 });
+
+test('genetic splicing research unlocks reliable beast modification', async () => {
+  const mod = await import('./beastLabEngine');
+  const state = rich();
+  const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
+
+  // Requires the Genetic Splicing research.
+  assert.equal(mod.spliceBeastGenetics(state, hound.id).ok, false, 'locked without research');
+
+  const researched = { ...state, researchedTechs: ['genetic_splicing'] };
+  const res = mod.spliceBeastGenetics(researched, hound.id);
+  assert.equal(res.ok, true);
+  const spliced = res.state.pets.find((b) => b.id === hound.id)!;
+  assert.ok(spliced.mutations?.includes('genetic_splice'));
+  assert.ok(spliced.stats.attack > hound.stats.attack);
+});
+
+test('beasts can be hybrid-bred with slaves, children and spouses (evil only)', async () => {
+  const mod = await import('./beastLabEngine');
+  const base = rich();
+  const hound = base.pets.find((b) => b.id === 'beast_molossian_hound')!;
+  const slave = {
+    id: 'slave_h1',
+    name: 'Draven',
+    gender: 'male' as const,
+    origin: 'Test',
+    capturedCycle: 0,
+    stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+    working: false,
+    health: 80,
+    workRate: 40,
+    rations: 'full' as const,
+  };
+  const techState: CampaignState = {
+    ...base,
+    ethicalScore: -60,
+    researchedTechs: ['genetic_splicing'],
+    slaves: [slave],
+  };
+
+  // Requires the evil sovereign.
+  assert.equal(
+    mod.hybridBreedSentient({ ...techState, ethicalScore: 40 }, hound.id, slave.id, 'slave').ok,
+    false
+  );
+
+  const res = mod.hybridBreedSentient(techState, hound.id, slave.id, 'slave');
+  assert.equal(res.ok, true);
+  assert.equal(res.state.slaves.some((s) => s.id === slave.id), false, 'the sentient is consumed');
+  const hybrid = res.state.pets[res.state.pets.length - 1];
+  assert.ok(hybrid.mutations?.includes('sentient_hybrid'));
+});

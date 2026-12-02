@@ -139,6 +139,18 @@ Beasts can be **sold** for `cost × 0.8 + power × 2 + mutations × 40` DA, or *
 ### The 3D arena bout
 **3D Arena Bout** (100 DA) runs an autonomous, animated fight (`BeastArenaBout3D`): your beast and an arena champion charge, clash with VFX, and the loser collapses — visualized with the articulated `scene3d` beasts. A win pays **2× the wager + 40 DA**; a loss costs the wager.
 
+### Genetic splicing (scientific research)
+Research the **Genetic Splicing** technology (340 DA + 90 energy), then **Splice Genetics** (180 DA) on any tamed beast to guarantee a strong, *reliable* upgrade: **+6 ATK, +2 ARM, +18 HP** and +8 loyalty, adding the `genetic_splice` mutation.
+
+### Sentient hybrid breeding — the deepest depravity
+With **Genetic Splicing** researched and an **evil sovereign** (ethical score ≤ −30), a beast may be **hybrid-bred with a slave, child, or spouse** (300 DA):
+
+- The **sentient is consumed** — removed from the work force, the dynasty, or the household permanently.
+- The product is a **Sentient Hybrid** beast with the beast's stats (+8 HP, +3 ATK, +1 ARM), the `sentient_hybrid` and `cross_species` mutations, and a generation increase.
+- It always costs **−18 ethics, +5 Tyranny**, and brands the player **"Eugenicist"** (or **"Child Killer"** for a child) on the Deeds Ledger.
+
+Both modifications show up in the beast's **3D appearance** (the sentient-hybrid palette differs from a natural beast).
+
 ---
 
 ## 8. Code Reference

@@ -4,6 +4,7 @@
  * and send them into autonomous 3D bouts for prizes and wagers.
  */
 import type { BeastCompanion, CampaignState } from './types';
+import { recordDeed } from './deedsEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -41,6 +42,125 @@ export const EXPOSURES: ExposureDef[] = [
 
 export function getBeastArm(id: string): BeastArmDef | undefined {
   return BEAST_ARMS.find((a) => a.id === id);
+}
+
+export const GENETIC_SPLICING_TECH = 'genetic_splicing';
+
+/** A reliable genetic modification, unlocked by the Genetic Splicing research. */
+export function spliceBeastGenetics(
+  campaign: CampaignState,
+  beastId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const beast = campaign.pets.find((b) => b.id === beastId);
+  if (!beast) return { state: campaign, ok: false, message: 'Beast not found.' };
+  if (!beast.tamed) return { state: campaign, ok: false, message: 'Tame the beast first.' };
+  if (!campaign.researchedTechs.includes(GENETIC_SPLICING_TECH)) {
+    return { state: campaign, ok: false, message: 'Requires the Genetic Splicing research.' };
+  }
+  const cost = 180;
+  if (campaign.dinarii < cost) return { state: campaign, ok: false, message: `Requires ${cost} DA.` };
+
+  return {
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - cost,
+      pets: campaign.pets.map((b) =>
+        b.id === beastId
+          ? {
+              ...b,
+              mutations: [...(b.mutations ?? []), 'genetic_splice'],
+              loyalty: clamp(b.loyalty + 8, 0, 100),
+              stats: {
+                ...b.stats,
+                attack: clamp(b.stats.attack + 6, 0, 45),
+                armor: clamp(b.stats.armor + 2, 0, 14),
+                maxHp: clamp(b.stats.maxHp + 18, 0, 170),
+              },
+            }
+          : b
+      ),
+      markusBriefing: `${beast.name} is genetically spliced for reliability — a stronger, more controllable monster.`,
+    },
+    ok: true,
+    message: `Spliced ${beast.name} (+6 ATK, +2 ARM, +18 HP).`,
+  };
+}
+
+/**
+ * Cross a beast with a sentient — a slave, child or spouse — into a hybrid
+ * monster. Requires the Genetic Splicing research and an evil sovereign.
+ */
+export function hybridBreedSentient(
+  campaign: CampaignState,
+  beastId: string,
+  targetId: string,
+  targetKind: 'slave' | 'heir' | 'spouse'
+): { state: CampaignState; ok: boolean; message: string } {
+  if (campaign.ethicalScore > -30) {
+    return { state: campaign, ok: false, message: 'This abomination requires an evil sovereign (ethical score ≤ −30).' };
+  }
+  if (!campaign.researchedTechs.includes(GENETIC_SPLICING_TECH)) {
+    return { state: campaign, ok: false, message: 'Requires the Genetic Splicing research.' };
+  }
+  const beast = campaign.pets.find((b) => b.id === beastId);
+  if (!beast || !beast.tamed) return { state: campaign, ok: false, message: 'Tame a beast first.' };
+  const cost = 300;
+  if (campaign.dinarii < cost) return { state: campaign, ok: false, message: `Requires ${cost} DA.` };
+
+  let name = 'the condemned';
+  let nextState: CampaignState = campaign;
+
+  if (targetKind === 'slave') {
+    const slave = campaign.slaves.find((s) => s.id === targetId);
+    if (!slave) return { state: campaign, ok: false, message: 'Slave not found.' };
+    name = slave.name;
+    nextState = { ...campaign, slaves: campaign.slaves.filter((s) => s.id !== targetId) };
+  } else if (targetKind === 'heir') {
+    const heir = campaign.dynasty.heirs.find((h) => h.id === targetId);
+    if (!heir) return { state: campaign, ok: false, message: 'Heir not found.' };
+    name = heir.name;
+    nextState = {
+      ...campaign,
+      dynasty: { ...campaign.dynasty, heirs: campaign.dynasty.heirs.filter((h) => h.id !== targetId) },
+    };
+  } else {
+    if (!campaign.dynasty.spouseName) return { state: campaign, ok: false, message: 'You have no spouse to splice.' };
+    name = campaign.dynasty.spouseName;
+    nextState = { ...campaign, dynasty: { ...campaign.dynasty, spouseAgentId: null, spouseName: null } };
+  }
+
+  const roll = (campaign.cycle * 47 + beast.id.length + name.length) % 100;
+  const hybrid: BeastCompanion = {
+    id: `beast_hybrid_${campaign.cycle}_${(campaign.pets.length % 1000)}`,
+    name: `Sentient Hybrid (${beast.name.split(' ')[0]} × ${name.split(' ')[0]})`,
+    species: `Sentient Hybrid (${beast.species} × ${targetKind})`,
+    origin: 'Wild Beast',
+    summary: 'A spliced abomination: beast flesh and sentient mind, bred for the sand.',
+    costDinarii: 0,
+    tamed: true,
+    loyalty: 45,
+    generation: (beast.generation ?? 0) + 1,
+    appearanceSeed: roll * 11,
+    stats: {
+      maxHp: clamp(beast.stats.maxHp + 8, 0, 170),
+      attack: clamp(beast.stats.attack + 3, 0, 45),
+      armor: clamp(beast.stats.armor + 1, 0, 14),
+      moveRange: beast.stats.moveRange,
+    },
+    abilityId: beast.abilityId,
+    mutations: Array.from(new Set([...(beast.mutations ?? []), 'sentient_hybrid', 'cross_species'])),
+  };
+
+  let state: CampaignState = {
+    ...nextState,
+    dinarii: nextState.dinarii - cost,
+    ethicalScore: clamp(nextState.ethicalScore - 18, -100, 100),
+    alignment: { ...nextState.alignment, tyranny: nextState.alignment.tyranny + 5 },
+    pets: [...nextState.pets, hybrid],
+    markusBriefing: `The gene-vats deliver a sentient hybrid: ${hybrid.name}. ${name} is no more.`,
+  };
+  state = recordDeed(state, targetKind === 'heir' ? 'infanticide' : 'eugenics', `Spliced ${name} with beast flesh into a hybrid.`);
+  return { state, ok: true, message: state.markusBriefing };
 }
 
 /** A deterministic colour palette derived from species and mutations, for the 3D rig. */

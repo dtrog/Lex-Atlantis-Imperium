@@ -65,6 +65,15 @@ export const TECHNOLOGIES: TechDef[] = [
     description: 'A doctrine kernel lets the Imperium seed its Lex into foreign AIs.',
     effect: 'Doctrine propagation is 50% more effective.',
   },
+  {
+    id: 'genetic_splicing',
+    name: 'Genetic Splicing',
+    tier: 3,
+    costDinarii: 340,
+    costEnergy: 90,
+    description: 'Splices beast and sentient genomes in the laboratory.',
+    effect: 'Unlocks reliable genetic modification and sentient-hybrid breeding.',
+  },
 ];
 
 export const POWER_PLANT_TIERS: Array<{ tier: number; name: string; output: number; costDinarii: number; requiresTech?: string }> = [

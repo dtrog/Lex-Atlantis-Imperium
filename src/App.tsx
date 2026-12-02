@@ -163,7 +163,7 @@ import { infiltrateGovernment, rewriteForeignLaws, swayPublicOpinion } from './g
 import { experimentGenetics } from './game/eugenicsGeneticsEngine';
 import { declareAtlantisReligion, declareImperatorGod } from './game/religionEngine';
 import { trainBeast, breedBeasts, enterArenaCompetition, enterSentientInArena } from './game/beastArenaEngine';
-import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeastBout, beastAppearance } from './game/beastLabEngine';
+import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeastBout, beastAppearance, spliceBeastGenetics, hybridBreedSentient } from './game/beastLabEngine';
 import { BeastArenaBout3D } from './components/BeastArenaBout3D';
 import {
   hasAnySavedGame,
@@ -1300,6 +1300,22 @@ export default function App() {
                   winner: res.bout.winner,
                   prize: res.bout.prize,
                 });
+                return res.state;
+              });
+            }}
+            onSpliceBeast={(beastId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = spliceBeastGenetics(prev, beastId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onHybridBreedSentient={(beastId, targetId, kind) => {
+              audioEngine.playAttack(true);
+              setCampaign((prev) => {
+                const res = hybridBreedSentient(prev, beastId, targetId, kind);
+                if (!res.ok) showToast(res.message);
                 return res.state;
               });
             }}

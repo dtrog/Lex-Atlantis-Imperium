@@ -105,6 +105,8 @@ interface PolityViewProps {
   onSellBeast: (beastId: string) => void;
   onTradeBeast: (beastId: string, nationId: string) => void;
   onRunBeastBout: (beastId: string, wager: number) => void;
+  onSpliceBeast: (beastId: string) => void;
+  onHybridBreedSentient: (beastId: string, targetId: string, kind: 'slave' | 'heir' | 'spouse') => void;
   onRequestMissionAlly: (
     target: { kind: 'citizen'; agentId: string } | { kind: 'child'; heirId: string }
   ) => { accepted: boolean; message: string };
@@ -212,6 +214,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onSellBeast,
   onTradeBeast,
   onRunBeastBout,
+  onSpliceBeast,
+  onHybridBreedSentient,
   onRequestMissionAlly,
   onTriggerFamilyArgument,
   onResolveFamilyArgument,
@@ -2824,6 +2828,28 @@ export const PolityView: React.FC<PolityViewProps> = ({
                               </button>
                             </>
                           ) : null;
+                        })()}
+                        <button type="button" onClick={() => onSpliceBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
+                          Splice Genetics (180 DA)
+                        </button>
+                        {campaign.ethicalScore <= -30 && (() => {
+                          const slave = campaign.slaves[0];
+                          const heir = campaign.dynasty.heirs[0];
+                          if (slave) {
+                            return (
+                              <button type="button" onClick={() => onHybridBreedSentient(beast.id, slave.id, 'slave')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                                Hybrid-Breed w/ {slave.name.split(' ')[0]} (300 DA)
+                              </button>
+                            );
+                          }
+                          if (heir) {
+                            return (
+                              <button type="button" onClick={() => onHybridBreedSentient(beast.id, heir.id, 'heir')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                                Hybrid-Breed w/ {heir.name.split(' ')[0]} (300 DA)
+                              </button>
+                            );
+                          }
+                          return null;
                         })()}
                       </div>
                     )}
