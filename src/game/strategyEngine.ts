@@ -2332,6 +2332,21 @@ export function applyCombatOutcome(campaign: CampaignState, outcome: CombatOutco
           '“The Under-Forum bruisers got the better of you (-30 DA), though your brawling instincts sharpened.”',
       };
     }
+    if (outcome.missionType === 'gladiator_games') {
+      // Even a loss on the sand pays a purse and teaches the fighter.
+      const nextXp = campaign.xp + outcome.xpEarned;
+      const newLevel = 1 + Math.floor(nextXp / 150);
+      const consolationPurse = Math.round(outcome.xpEarned / 2);
+      return {
+        ...campaign,
+        xp: nextXp,
+        level: newLevel,
+        dinarii: campaign.dinarii + consolationPurse,
+        dominance: clamp(campaign.dominance - 3, 0, 100),
+        civicSkills: { ...campaign.civicSkills, brawling: campaign.civicSkills.brawling + 1 },
+        markusBriefing: `“You fell on the sand, but the crowd remembers your courage (+${consolationPurse} DA, +${outcome.xpEarned} XP, +1 Brawling). Train and return.”`,
+      };
+    }
     const nextDebt = clamp(campaign.alignment.ethicalDebt + 6, 0, 30);
     const next: CampaignState = {
       ...campaign,
@@ -2449,7 +2464,7 @@ export function applyCombatOutcome(campaign: CampaignState, outcome: CombatOutco
         summary: `${campaign.profile.name} conquered Roman gladiators and wild arena beasts before roaring imperial crowds (+${purse} DA, +5% Dominance).`,
         fullLoreExplanation: `Cheered across the marble tiers in Cycle ${campaign.cycle}: ${campaign.profile.name} mastered the sands of the Amphitheatrum against Murmillo, Retiarius, and Caspian Lion alike, winning immortal crowd acclaim.`,
       }),
-      markusBriefing: `“AVE VICTOR! The Amphitheatrum erupts in your name (+${purse} DA, +5% Dominance, +2 Brawling)!”`,
+      markusBriefing: `“AVE VICTOR! The Amphitheatrum erupts in your name (+${purse} DA, +${outcome.xpEarned} XP${gainedLevels > 0 ? `, +${gainedLevels} Level` : ''}, +5% Dominance, +2 Brawling)!”`,
     };
   }
 
