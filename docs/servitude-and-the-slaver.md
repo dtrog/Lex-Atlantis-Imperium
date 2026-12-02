@@ -65,7 +65,9 @@ This is the official story. The regime's own **Codex Morum** records the ethical
 
 ### Raster art
 
-1. `lore_manciparius.jpg` — Manciparius-V standing before the Slave Pens of the Amphitheater. *(pending)*
+1. `lore_manciparius.svg` — Manciparius-V standing before the Slave Pens of the Amphitheater.
+
+   ![The Manciparius](../src/assets/images/lore_manciparius.svg)
 2. `lore_slave_raid.jpg` — a night raid dragging captives from a barbarian frontier settlement.
 
    ![Imperial Frontier Slave Raid](../src/assets/images/lore_slave_raid.jpg)
@@ -74,8 +76,13 @@ This is the official story. The regime's own **Codex Morum** records the ethical
 
    ![Libertus — Grant of Citizenship](../src/assets/images/lore_libertus.jpg)
 
-4. `lore_elevatio.jpg` — the propaganda relief: a shackled figure raised toward an Aquila by an open book. *(pending)*
-5. `lore_slave_schola.jpg` — captives reciting the Lingua Atlantea under the Schola Silentii's tutelage. *(pending)*
+4. `lore_elevatio.svg` — the propaganda relief: a shackled figure raised toward an Aquila by an open book.
+
+   ![Elevatio — The Raising Up](../src/assets/images/lore_elevatio.svg)
+
+5. `lore_slave_schola.svg` — captives reciting the Lingua Atlantea under the Schola Silentii's tutelage.
+
+   ![The Schola Silentii](../src/assets/images/lore_slave_schola.svg)
 
 ---
 
@@ -94,7 +101,12 @@ The in-game justification, in full voice, now lives as two Codex chronicles (sur
 
 `BellumTotaleEmblem` — crossed swords over a shattered charter tablet, in the gothic gold/crimson palette. It adorns the **Bellum Totale** goal header in the War Table.
 
-### Raster art to commission
+### Raster art
 
-6. `lore_bellum_totale.jpg` — Markus Vellus burning the war-crimes charter before the Council.
-2. `lore_broken_charter.jpg` — the shattered Conventio Barbarorum beneath the crossed swords of the Legions.
+1. `lore_bellum_totale.svg` — Markus Vellus burning the war-crimes charter before the Council.
+
+   ![Bellum Totale](../src/assets/images/lore_bellum_totale.svg)
+
+2. `lore_broken_charter.svg` — the shattered Conventio Barbarorum beneath the crossed swords of the Legions.
+
+   ![The Broken Charter](../src/assets/images/lore_broken_charter.svg)

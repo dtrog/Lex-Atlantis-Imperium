@@ -1,0 +1,96 @@
+import React, { useState } from 'react';
+import { ASSET_PATHS } from '../game/data';
+
+interface ArtPlate {
+  id: string;
+  title: string;
+  subtitle: string;
+  system: string;
+  src: string;
+}
+
+const PLATES: ArtPlate[] = [
+  { id: 'eugenicist', title: 'Magister Generis', subtitle: 'The Blood of Atlantis — phrenology and the pruning of the line', system: 'Eugenics', src: ASSET_PATHS.loreEugenicist },
+  { id: 'genetics', title: 'The Gene-Vats', subtitle: 'Splices of beast and sentient — the living laboratory', system: 'Eugenics & Genetics', src: ASSET_PATHS.loreGeneticsLab },
+  { id: 'ledger', title: 'The Bloodline Ledger', subtitle: 'Every lineage recorded, every failure struck through in red', system: 'Lineage Laws', src: ASSET_PATHS.loreBreedingLedger },
+  { id: 'organic', title: 'Organic Power Plants', subtitle: 'The unfit rendered into light for the Imperium', system: 'Eugenics', src: ASSET_PATHS.loreOrganicPlants },
+  { id: 'beastmaster', title: 'The Beastmaster', subtitle: 'The Imperator beside a bred war-beast on the arena sand', system: 'Beasts', src: ASSET_PATHS.loreBeastmaster },
+  { id: 'menagerie', title: 'The Imperial Menagerie', subtitle: 'Hounds and panthers behind iron', system: 'Beasts', src: ASSET_PATHS.loreMenagerie },
+  { id: 'venatio', title: 'Venatio', subtitle: 'Coin and blood on the marble', system: 'Arena', src: ASSET_PATHS.loreVenatio },
+  { id: 'sentient', title: 'The Sentient Arena', subtitle: 'A prisoner driven into the sand, seen only from behind', system: 'Arena', src: ASSET_PATHS.loreSentientArena },
+  { id: 'manciparius', title: 'The Manciparius', subtitle: 'The slaver before the pens of the Amphitheatre', system: 'Servitude', src: ASSET_PATHS.loreManciparius },
+  { id: 'zersetzer', title: 'The Zersetzer', subtitle: 'A hooded Quaestor Animi holding a single red thread', system: 'Zersetzung', src: ASSET_PATHS.loreZersetzer },
+  { id: 'propaganda', title: 'Vox Atlantis', subtitle: 'The Imperial vox-casters broadcast a golden face over the skyline', system: 'Propaganda', src: ASSET_PATHS.lorePropaganda },
+  { id: 'statecontrol', title: 'The Panopticon', subtitle: 'Every eye of the Forum of Echoes turned upon the citizenry', system: 'State Control', src: ASSET_PATHS.loreStateControl },
+  { id: 'legio', title: 'Legio Superorganico', subtitle: 'Bred, mutated and cloned war-stock unleashed upon the world', system: 'Legio', src: ASSET_PATHS.loreLegio },
+  { id: 'faith', title: 'Imperator Deus', subtitle: 'The Faith of Atlantis and the deification of the sovereign', system: 'Religion', src: ASSET_PATHS.loreFaith },
+  { id: 'operatives', title: 'The Operative Cadre', subtitle: 'Doctrine-grounded agents executing their roles unseen', system: 'Operatives', src: ASSET_PATHS.loreOperatives },
+  { id: 'infiltration', title: 'Infiltration & Subversion', subtitle: 'Spies and saboteurs rewriting a foreign nation\u2019s laws', system: 'Espionage', src: ASSET_PATHS.loreInfiltration },
+  { id: 'elevatio', title: 'Elevatio', subtitle: 'The propaganda relief: a shackled figure raised toward an Aquila', system: 'Servitude', src: ASSET_PATHS.loreElevatio },
+  { id: 'schola', title: 'The Schola Silentii', subtitle: 'Captives reciting the Lingua Atlantea under the Schola\u2019s tutelage', system: 'Servitude', src: ASSET_PATHS.loreSlaveSchola },
+  { id: 'bellum', title: 'Bellum Totale', subtitle: 'Markus Vellus burns the war-crimes charter before the Council', system: 'Total War', src: ASSET_PATHS.loreBellumTotale },
+  { id: 'brokencharter', title: 'The Broken Charter', subtitle: 'The shattered Conventio Barbarorum beneath the swords of the Legions', system: 'Total War', src: ASSET_PATHS.loreBrokenCharter },
+];
+
+/**
+ * Artwork Gallery — the bespoke SVG lore plates for the Imperium's newest
+ * systems, rendered readably in-game with a full-screen lightbox.
+ */
+export const ArtworkGallery: React.FC = () => {
+  const [zoom, setZoom] = useState<ArtPlate | null>(null);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-display text-sm uppercase tracking-wider text-[#F5DBA0]">
+          Imperial Artwork ({PLATES.length} plates)
+        </h3>
+        <span className="font-mono-num text-[10px] text-[#A39887]">
+          Bespoke SVG lore plates for eugenics, beasts, the Legio, the Faith, the Operatives, Zersetzung & more.
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {PLATES.map((plate) => (
+          <button
+            key={plate.id}
+            type="button"
+            onClick={() => setZoom(plate)}
+            className="group text-left rounded-lg overflow-hidden border border-[#3B322B] bg-[#0F0D12] hover:border-[#D4A44A] transition-colors"
+          >
+            <div className="aspect-[16/9] overflow-hidden bg-black">
+              <img
+                src={plate.src}
+                alt={plate.title}
+                loading="lazy"
+                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+            </div>
+            <div className="p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-sm font-bold text-[#F5DBA0]">{plate.title}</span>
+                <span className="font-mono-num text-[9px] uppercase tracking-wider text-[#7CE0C9]">{plate.system}</span>
+              </div>
+              <p className="text-[11px] text-[#A39887] leading-snug mt-1">{plate.subtitle}</p>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {zoom && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 p-4"
+          onClick={() => setZoom(null)}
+        >
+          <div className="max-w-5xl w-full">
+            <img src={zoom.src} alt={zoom.title} className="w-full rounded-lg border border-[#D4A44A]/60" />
+            <div className="mt-2 text-center">
+              <div className="font-display text-lg text-[#F5DBA0]">{zoom.title}</div>
+              <div className="text-xs text-[#A39887] italic">{zoom.subtitle}</div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

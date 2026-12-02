@@ -140,9 +140,18 @@ High State Control is the *enabler* of domestic propaganda and Zersetzung — th
 
 ---
 
-## 10. Artwork to commission
+## 10. Artwork
 
-1. `lore_zersetzer.jpg` — a hooded Quaestor Animi holding a single red thread, a web of severed bonds behind them.
-2. `lore_propaganda.jpg` — the Imperial vox-casters broadcasting a golden face over a conquered skyline.
-3. `lore_deepfake.jpg` — a Magister Simulationis double of a foreign leader, mid-speech, seams of light at the jaw.
-4. `lore_state_control.jpg` — a panopticon of surveillance eyes over the Forum of Echoes.
+Four bespoke SVG lore plates now accompany Zersetzung, propaganda and state control:
+
+![The Zersetzer](../src/assets/images/lore_zersetzer.svg)
+*A hooded Quaestor Animi holding a single red thread.*
+
+![Vox Atlantis](../src/assets/images/lore_propaganda.svg)
+*The Imperial vox-casters broadcast a golden face over a conquered skyline.*
+
+![The Panopticon](../src/assets/images/lore_state_control.svg)
+*A panopticon of surveillance eyes over the Forum of Echoes.*
+
+![Imperator Deus](../src/assets/images/lore_faith.svg)
+*The deification of the sovereign — the Faith of Atlantis.*

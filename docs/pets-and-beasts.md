@@ -207,9 +207,18 @@ The bred and mutated war-stock is not only for the battlefield. In the **Torture
 
 ---
 
-## 9. Artwork to commission
+## 9. Artwork
 
-1. `lore_beastmaster.jpg` — the Imperator beside a bred war-beast on the arena sand.
-2. `lore_menagerie.jpg` — the Imperial Menagerie pens, hounds and panthers behind iron.
-3. `lore_venatio.jpg` — a Venatio gambling board, coin and blood on the marble.
-4. `lore_sentient_arena.jpg` — the forbidden spectacle: a prisoner driven into the sand, seen only from behind.
+Four bespoke SVG lore plates now accompany the venatio and beast systems:
+
+![The Beastmaster](../src/assets/images/lore_beastmaster.svg)
+*The Imperator beside a bred war-beast on the arena sand.*
+
+![The Imperial Menagerie](../src/assets/images/lore_menagerie.svg)
+*The Imperial Menagerie pens, hounds and panthers behind iron.*
+
+![Venatio](../src/assets/images/lore_venatio.svg)
+*A Venatio board — coin and blood on the marble.*
+
+![The Sentient Arena](../src/assets/images/lore_sentient_arena.svg)
+*The forbidden spectacle: a prisoner driven into the sand, seen only from behind.*

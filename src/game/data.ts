@@ -44,6 +44,27 @@ export const ASSET_PATHS = {
   loreCourtship: '/src/assets/images/lore_courtship.jpg',
   loreSlaveRaid: '/src/assets/images/lore_slave_raid.jpg',
   loreLibertus: '/src/assets/images/lore_libertus.jpg',
+  // Generated SVG lore art plates (new systems artwork)
+  loreEugenicist: '/src/assets/images/lore_eugenicist.svg',
+  loreGeneticsLab: '/src/assets/images/lore_genetics_lab.svg',
+  loreBreedingLedger: '/src/assets/images/lore_breeding_ledger.svg',
+  loreOrganicPlants: '/src/assets/images/lore_organic_plants.svg',
+  loreBeastmaster: '/src/assets/images/lore_beastmaster.svg',
+  loreMenagerie: '/src/assets/images/lore_menagerie.svg',
+  loreVenatio: '/src/assets/images/lore_venatio.svg',
+  loreSentientArena: '/src/assets/images/lore_sentient_arena.svg',
+  loreManciparius: '/src/assets/images/lore_manciparius.svg',
+  loreZersetzer: '/src/assets/images/lore_zersetzer.svg',
+  lorePropaganda: '/src/assets/images/lore_propaganda.svg',
+  loreStateControl: '/src/assets/images/lore_state_control.svg',
+  loreLegio: '/src/assets/images/lore_legio.svg',
+  loreFaith: '/src/assets/images/lore_faith.svg',
+  loreOperatives: '/src/assets/images/lore_operatives.svg',
+  loreInfiltration: '/src/assets/images/lore_infiltration.svg',
+  loreElevatio: '/src/assets/images/lore_elevatio.svg',
+  loreSlaveSchola: '/src/assets/images/lore_slave_schola.svg',
+  loreBellumTotale: '/src/assets/images/lore_bellum_totale.svg',
+  loreBrokenCharter: '/src/assets/images/lore_broken_charter.svg',
 } as const;
 
 export const RESOURCE_META: Record<ResourceId, { label: string; short: string; basePrice: number }> = {
