@@ -3,6 +3,8 @@ import { ASSET_PATHS, RESOURCE_META } from '../game/data';
 import { TECHNOLOGIES } from '../game/diplomacyEngine';
 import { counselOnThreat, type ThreatApproach, type ThreatCounsel } from '../game/strategicCounselEngine';
 import { PROPAGANDA_TECHNIQUES } from '../game/propagandaEngine';
+import { moralAlignment } from '../game/morality';
+import { doctrineLabel } from '../game/infiltrationEngine';
 import { AMS_REVISED_ALLOCATION } from '../game/optimizedCodex';
 import { computeImperiumSurvivalScore } from '../game/strategyEngine';
 import { CampaignState, GeopoliticalNewsEvent, MissionType, NationState, SleeperOrder } from '../game/types';
@@ -23,6 +25,9 @@ interface WarTableViewProps {
   onAdjustStateControl: (delta: number) => void;
   onHumanitarianAid: (nationId: string) => void;
   onProposeAlliance: (nationId: string) => void;
+  onInfiltrateGovernment: (nationId: string) => void;
+  onRewriteForeignLaws: (nationId: string) => void;
+  onSwayPublicOpinion: (nationId: string) => void;
   onResearchTech: (techId: string) => void;
   onExpandPowerPlant: () => void;
   onExchangeTech: (nationId: string, techId: string) => void;
@@ -56,6 +61,9 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   onAdjustStateControl,
   onHumanitarianAid,
   onProposeAlliance,
+  onInfiltrateGovernment,
+  onRewriteForeignLaws,
+  onSwayPublicOpinion,
   onResearchTech,
   onExpandPowerPlant,
   onExchangeTech,
@@ -796,6 +804,38 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               >
                 Domestic Broadcast
               </button>
+            </div>
+          </div>
+
+          {/* Infiltration & Subversion — spies, saboteurs, rewritten laws, swayed opinion */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
+                Infiltration & Subversion
+              </h4>
+              <span className="font-mono-num text-[10px] text-[#E6C7F5]">
+                Doctrine: {doctrineLabel(moralAlignment(campaign))}
+              </span>
+            </div>
+            <div className="rounded border border-[#3B322B] bg-[#141118] p-2.5 space-y-1.5">
+              <div className="flex items-center justify-between text-[10px] font-mono-num text-[#A39887]">
+                <span>Government Infiltration</span>
+                <span className="text-[#F5DBA0]">{selectedNation.infiltration ?? 0}/100</span>
+              </div>
+              <div className="w-full h-1.5 bg-[#0F0D12] rounded overflow-hidden">
+                <div className="h-full bg-[#B778D6]" style={{ width: `${selectedNation.infiltration ?? 0}%` }} />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" onClick={() => onInfiltrateGovernment(selectedNation.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
+                  Send Spies & Saboteurs (120 DA)
+                </button>
+                <button type="button" disabled={(selectedNation.infiltration ?? 0) < 50} onClick={() => onRewriteForeignLaws(selectedNation.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0] disabled:opacity-40">
+                  Rewrite Laws
+                </button>
+                <button type="button" disabled={(selectedNation.infiltration ?? 0) < 30} onClick={() => onSwayPublicOpinion(selectedNation.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40">
+                  Sway Opinion
+                </button>
+              </div>
             </div>
           </div>
 

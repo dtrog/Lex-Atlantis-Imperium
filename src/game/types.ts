@@ -991,6 +991,8 @@ export interface NationState {
   doctrineSpread?: number;
   /** Moral character of the nation, for natural alignment in alliances. */
   moralStance?: 'good' | 'neutral' | 'evil';
+  /** Depth to which Atlantis spies and saboteurs have infiltrated the government (0-100). */
+  infiltration?: number;
 }
 
 export interface LeaderScandal {

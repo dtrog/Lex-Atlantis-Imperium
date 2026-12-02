@@ -159,6 +159,7 @@ import { spreadPropaganda, applyZersetzung, adjustStateControl } from './game/pr
 import { enslaveInmate, tortureInmate, experimentOnInmate, developWonderWeapon, deployWonderWeapon } from './game/psychwarEngine';
 import { chooseEugenicsTraits, terminateUnfitHeir, enslaveUnfitHeir, terminateUnfitLineage } from './game/eugenicsEngine';
 import { abolishEugenics, emancipateSlaves, democratizeSociety, rehabilitateInmate, humanitarianAid, proposeAlliance } from './game/benevolenceEngine';
+import { infiltrateGovernment, rewriteForeignLaws, swayPublicOpinion } from './game/infiltrationEngine';
 import {
   hasAnySavedGame,
   loadMostRecentSave,
@@ -1372,6 +1373,30 @@ export default function App() {
               audioEngine.playSealStamp();
               setCampaign((prev) => {
                 const res = proposeAlliance(prev, nationId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onInfiltrateGovernment={(nationId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = infiltrateGovernment(prev, nationId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onRewriteForeignLaws={(nationId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = rewriteForeignLaws(prev, nationId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onSwayPublicOpinion={(nationId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = swayPublicOpinion(prev, nationId);
                 if (!res.ok) showToast(res.message);
                 return res.state;
               });
