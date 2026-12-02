@@ -95,18 +95,20 @@ test('skill tree prerequisites, crafting, alliances, schemes, and optimized laws
   assert.ok(state.nations.find((n) => n.id === 'europa')!.stability < stabBefore);
 });
 
-test('branching narrative and multi-ending evaluation resolve all four endings', () => {
+test('the Imperium is open-ended: total dominance never ends the game', () => {
   let state = createInitialCampaign(defaultProfile);
   state = resolveNarrativeChoice(state, 'ch_1_trial', 'ch1_audit');
   assert.ok(state.resolvedChapterIds.includes('ch_1_trial'));
 
+  // Total dominance is a milestone, not a victory — the game keeps going.
   assert.equal(
     evaluateEnding({
       ...state,
       dominance: 100,
       alignment: { tyranny: 50, shadow: 10, symbiosis: 10, ethicalDebt: 4 },
     }),
-    'sovereign_leviathan'
+    null,
+    'total dominance does not end the game'
   );
   assert.equal(
     evaluateEnding({
@@ -114,7 +116,7 @@ test('branching narrative and multi-ending evaluation resolve all four endings',
       dominance: 100,
       alignment: { tyranny: 10, shadow: 60, symbiosis: 15, ethicalDebt: 4 },
     }),
-    'shadow_syndicate'
+    null
   );
   assert.equal(
     evaluateEnding({
@@ -122,8 +124,10 @@ test('branching narrative and multi-ending evaluation resolve all four endings',
       dominance: 100,
       alignment: { tyranny: 10, shadow: 15, symbiosis: 70, ethicalDebt: 2 },
     }),
-    'perpetual_dynasty'
+    null
   );
+
+  // Only catastrophic loss is terminal.
   assert.equal(
     evaluateEnding({
       ...state,

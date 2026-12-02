@@ -124,6 +124,9 @@ export function normalizeCampaignState(
             rejectedTraits: Array.isArray((cloned.eugenicsPolicy as { rejectedTraits?: unknown[] }).rejectedTraits) ? (cloned.eugenicsPolicy as { rejectedTraits: TraitId[] }).rejectedTraits : [],
           }
         : { active: false, approvedTraits: [], rejectedTraits: [] },
+    religionDeclared: Boolean(cloned.religionDeclared),
+    imperatorGod: Boolean(cloned.imperatorGod),
+    faithLevel: typeof cloned.faithLevel === 'number' ? cloned.faithLevel : 0,
     lineageLaws: Array.isArray(cloned.lineageLaws) ? cloned.lineageLaws : [],
     imperialDictates: Array.isArray(cloned.imperialDictates) ? cloned.imperialDictates : [],
     imperialSuspicion: typeof cloned.imperialSuspicion === 'number' ? cloned.imperialSuspicion : 0,

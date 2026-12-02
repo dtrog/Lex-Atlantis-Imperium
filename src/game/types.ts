@@ -1234,6 +1234,10 @@ export interface CampaignState {
   asylumInmates: AsylumInmate[];
   deployedWonderWeapons: string[];
   eugenicsPolicy: EugenicsPolicy;
+  /** Atlantis as a declared state religion; and the Imperator as its god. */
+  religionDeclared: boolean;
+  imperatorGod: boolean;
+  faithLevel: number; // 0-100
   lineageLaws: string[];
   imperialDictates: string[];
   imperialSuspicion: number;

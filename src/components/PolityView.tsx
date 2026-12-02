@@ -33,6 +33,7 @@ import { ZERSETZUNG_TECHNIQUES } from '../game/propagandaEngine';
 import { WUNDERWAFFEN_CATALOG } from '../game/psychwarEngine';
 import { ALL_TRAITS, TRAIT_LABELS } from '../game/eugenicsEngine';
 import { phrenologyGrade, isForeignSlave } from '../game/eugenicsGeneticsEngine';
+import { faithTier } from '../game/religionEngine';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
 
 interface PolityViewProps {
@@ -90,6 +91,8 @@ interface PolityViewProps {
   onEmancipateSlaves: () => void;
   onDemocratizeSociety: () => void;
   onRehabilitateInmate: (inmateId: string) => void;
+  onDeclareAtlantisReligion: () => void;
+  onDeclareImperatorGod: () => void;
   onAscendAsHeir: (heirId: string) => { ok: boolean; message: string };
   onAdoptOrTameBeast: (beastId: string) => { ok: boolean; message: string };
   onRequestMissionAlly: (
@@ -185,6 +188,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onEmancipateSlaves,
   onDemocratizeSociety,
   onRehabilitateInmate,
+  onDeclareAtlantisReligion,
+  onDeclareImperatorGod,
   onAscendAsHeir,
   onAdoptOrTameBeast,
   onRequestMissionAlly,
@@ -750,6 +755,43 @@ export const PolityView: React.FC<PolityViewProps> = ({
             );
           })}
         </div>
+      </section>
+
+      {/* Faith of Atlantis — declare a state religion and deify the Imperator */}
+      <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#D4A44A]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display text-sm uppercase tracking-wider text-[#F5DBA0] flex items-center gap-1.5">
+            <LineageEmblem className="w-4 h-4" /> Faith of Atlantis
+          </h3>
+          <span className="font-mono-num text-[11px] text-[#C89B54]">
+            {faithTier(campaign.faithLevel)} · {campaign.faithLevel}/100
+            {campaign.imperatorGod && <span className="text-[#7CE0C9]"> · Imperator Deus</span>}
+          </span>
+        </div>
+        <div className="w-full h-2 bg-[#0F0D12] rounded overflow-hidden">
+          <div className="h-full bg-[#D4A44A]" style={{ width: `${campaign.faithLevel}%` }} />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            disabled={campaign.religionDeclared || campaign.dominance < 85}
+            onClick={onDeclareAtlantisReligion}
+            className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0] disabled:opacity-40"
+          >
+            {campaign.religionDeclared ? 'Religion Declared' : 'Declare Atlantis a Religion (85% Dom)'}
+          </button>
+          <button
+            type="button"
+            disabled={!campaign.religionDeclared || campaign.imperatorGod || campaign.currentOfficeId !== 'imperator'}
+            onClick={onDeclareImperatorGod}
+            className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#7CE0C9] bg-[#132622] text-[#7CE0C9] disabled:opacity-40"
+          >
+            {campaign.imperatorGod ? 'Imperator Deus' : 'Declare the Imperator a God'}
+          </button>
+        </div>
+        <p className="text-[10px] text-[#8B7B63]">
+          The Imperium is open-ended: total dominance never ends the game — it only makes you a god.
+        </p>
       </section>
 
       {/* Finance — your purse vs the Imperium's fiscus */}

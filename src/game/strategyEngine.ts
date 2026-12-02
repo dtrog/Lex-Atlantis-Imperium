@@ -129,25 +129,18 @@ export function computeOppositionIndex(campaign: CampaignState): number {
   return clamp(base + Math.round((campaign.notoriety ?? 0) / 4), 0, 100);
 }
 
+/**
+ * The Imperium is open-ended: total dominance never ends the game. Only the
+ * two catastrophic loss conditions (a broken companion, or an exiled sovereign)
+ * are terminal. Everything else simply continues — and at total dominance the
+ * throne may instead declare Atlantis a religion and the Imperator a god.
+ */
 export function evaluateEnding(campaign: CampaignState): EndingId | null {
   if (campaign.companionEnded && campaign.companionBond?.discontent >= 100) {
     return 'companion_exile';
   }
   if (campaign.alignment.ethicalDebt >= 24 && campaign.dominance < 85) {
     return 'codex_infamiae_exile';
-  }
-  const subjugatedCount = campaign.nations.filter((n) => n.stance === 'subjugated').length;
-  const allChaptersDone = campaign.resolvedChapterIds.length >= NARRATIVE_CHAPTERS.length;
-
-  if (campaign.dominance >= 100 || (subjugatedCount >= 4 && campaign.dominance >= 85) || (allChaptersDone && campaign.dominance >= 90)) {
-    const { tyranny, shadow, symbiosis } = campaign.alignment;
-    if (symbiosis >= tyranny && symbiosis >= shadow) {
-      return 'perpetual_dynasty';
-    }
-    if (shadow >= tyranny && shadow > symbiosis) {
-      return 'shadow_syndicate';
-    }
-    return 'sovereign_leviathan';
   }
   return null;
 }
@@ -291,6 +284,9 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     asylumInmates: [],
     deployedWonderWeapons: [],
     eugenicsPolicy: { active: false, approvedTraits: [], rejectedTraits: [] },
+    religionDeclared: false,
+    imperatorGod: false,
+    faithLevel: 0,
     xp: 0,
     level: 1,
     skillPoints: 2,

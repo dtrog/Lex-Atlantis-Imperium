@@ -161,6 +161,7 @@ import { chooseEugenicsTraits, terminateUnfitHeir, enslaveUnfitHeir, terminateUn
 import { abolishEugenics, emancipateSlaves, democratizeSociety, rehabilitateInmate, humanitarianAid, proposeAlliance } from './game/benevolenceEngine';
 import { infiltrateGovernment, rewriteForeignLaws, swayPublicOpinion } from './game/infiltrationEngine';
 import { experimentGenetics } from './game/eugenicsGeneticsEngine';
+import { declareAtlantisReligion, declareImperatorGod } from './game/religionEngine';
 import {
   hasAnySavedGame,
   loadMostRecentSave,
@@ -1169,6 +1170,22 @@ export default function App() {
               audioEngine.playClick();
               setCampaign((prev) => {
                 const res = rehabilitateInmate(prev, inmateId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onDeclareAtlantisReligion={() => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = declareAtlantisReligion(prev);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onDeclareImperatorGod={() => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = declareImperatorGod(prev);
                 if (!res.ok) showToast(res.message);
                 return res.state;
               });
