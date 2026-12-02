@@ -32,6 +32,7 @@ import { TORTURE_TECHNIQUES } from '../game/tortureEngine';
 import { ZERSETZUNG_TECHNIQUES } from '../game/propagandaEngine';
 import { WUNDERWAFFEN_CATALOG } from '../game/psychwarEngine';
 import { ALL_TRAITS, TRAIT_LABELS } from '../game/eugenicsEngine';
+import { phrenologyGrade, isForeignSlave } from '../game/eugenicsGeneticsEngine';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
 
 interface PolityViewProps {
@@ -71,6 +72,7 @@ interface PolityViewProps {
   onKillSlave: (slaveId: string) => void;
   onSellSlave: (slaveId: string) => void;
   onBuySlave: () => void;
+  onExperimentGenetics: (slaveId: string) => void;
   onFinanceAction: (action: 'borrow_personal' | 'repay_personal' | 'borrow_imperial' | 'repay_imperial' | 'embezzle' | 'invest', amount: number) => void;
   onInterrogatePrisoner: (prisonerId: string, techniqueId: string) => void;
   onMakeExample: (prisonerId: string) => void;
@@ -165,6 +167,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onKillSlave,
   onSellSlave,
   onBuySlave,
+  onExperimentGenetics,
   onFinanceAction,
   onInterrogatePrisoner,
   onMakeExample,
@@ -565,6 +568,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     <span>{slave.rations === 'reduced' ? 'Reduced rations' : 'Full rations'}</span>
                     <span>{slave.working ? 'WORKING' : 'idle'}</span>
                   </div>
+                  <div className="text-[10px] font-mono-num text-[#C89B54]">
+                    Phrenology: <strong className="text-[#F5DBA0]">{phrenologyGrade(slave).grade}</strong>
+                    {isForeignSlave(slave) ? ' · foreign stock (preferred)' : ''}
+                  </div>
                   <div className="flex flex-wrap gap-1.5">
                     <button type="button" onClick={() => onAssignSlaveToWork(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
                       {slave.working ? 'Working' : 'Put to Work'}
@@ -574,6 +581,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     </button>
                     <button type="button" onClick={() => onDisciplineSlave(slave.id, 'eat_less')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">
                       Eat Less
+                    </button>
+                    <button type="button" onClick={() => onExperimentGenetics(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
+                      Genetic Experiment
                     </button>
                     <button type="button" onClick={() => onSellSlave(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
                       Sell

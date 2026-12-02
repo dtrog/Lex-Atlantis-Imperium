@@ -18,6 +18,7 @@
 | **[`docs/servitude-and-the-slaver.md`](docs/servitude-and-the-slaver.md)** | **Servitude & the Manciparius**: the slaver character (kin of the Vetting agent), slave raids, citizenship/marriage freedom, the imperial justification ("saving from barbarism, educating them") & artwork |
 | **[`docs/slaver-economy-guide.md`](docs/slaver-economy-guide.md)** | **The Slaver's Codex**: full mechanics of raiding, working, feeding, disciplining, selling/trading/buying and killing slaves, with exact formulas, strategy, and code references |
 | **[`docs/zersetzung-and-propaganda.md`](docs/zersetzung-and-propaganda.md)** | **Zersetzung & Propaganda**: the six decomposition techniques + six propaganda techniques, the imperial justification ("the quiet kill"), state control, targets/effects, doctrine refs & artwork |
+| **[`docs/eugenics-doctrine.md`](docs/eugenics-doctrine.md)** | **Eugenics, Phrenology & the Eugenicist**: full in-world justification, the trait standard, phrenology grades, genetic experimentation on foreign slaves, the Eugenicist office & artwork |
 | **[`docs/doctrine-lore-expansion.md`](docs/doctrine-lore-expansion.md)** | Doctrine-derived lore expansion (Genitrix, Silent Oracle, Praetorian Guard, Crucible, Rite of Passage) & art recommendations |
 | **[`docs/political-manipulation-design.md`](docs/political-manipulation-design.md)** | Deep Dive into Rival Faction Disenfranchisement, `_Schuld`/`_Culpa` Legal Warfare, Scandal Extraction & Elemental Combat Formulas |
 

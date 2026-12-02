@@ -615,6 +615,30 @@ export const DOCTRINAL_OFFICES: DoctrinalOfficeDef[] = [
     passiveBonus: { lawDiscountPct: 10, schemeBonus: 8, attackBonus: 4 },
   },
   {
+    id: 'eugenicist',
+    rank: 5,
+    title: 'Eugenicist',
+    latinTitle: 'Magister Generis',
+    clauseRef: 'Vol 1 Leges Familiae & §1.8 Disciplina',
+    councilBody: 'Bureau of Heredity',
+    summary:
+      'Warden of Atlantean blood. Applies phrenology and genetic experimentation to refine the populace — preferably upon slaves taken from lesser nations.',
+    privileges: [
+      'Assess phrenology and genetic worth of any subject',
+      'Experiment on genetics to improve slaves',
+      'Prefer foreign stock to strengthen the Atlantean line',
+    ],
+    requirements: {
+      requiresOfficeId: 'legifer',
+      minDominance: 42,
+      minLaws: 2,
+      minMissions: 2,
+      applicationFee: 165,
+      maxEthicalDebt: 24,
+    },
+    passiveBonus: { lawDiscountPct: 10, schemeBonus: 6, attackBonus: 4 },
+  },
+  {
     id: 'imperator',
     rank: 7,
     title: 'Imperator Atlantis',

@@ -434,6 +434,7 @@ export type DoctrinalOfficeId =
   | 'archivist'
   | 'diplomat'
   | 'psychiatrist'
+  | 'eugenicist'
   | 'imperator';
 
 export type AutonomousAgentRole =

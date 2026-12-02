@@ -160,6 +160,7 @@ import { enslaveInmate, tortureInmate, experimentOnInmate, developWonderWeapon, 
 import { chooseEugenicsTraits, terminateUnfitHeir, enslaveUnfitHeir, terminateUnfitLineage } from './game/eugenicsEngine';
 import { abolishEugenics, emancipateSlaves, democratizeSociety, rehabilitateInmate, humanitarianAid, proposeAlliance } from './game/benevolenceEngine';
 import { infiltrateGovernment, rewriteForeignLaws, swayPublicOpinion } from './game/infiltrationEngine';
+import { experimentGenetics } from './game/eugenicsGeneticsEngine';
 import {
   hasAnySavedGame,
   loadMostRecentSave,
@@ -1032,6 +1033,14 @@ export default function App() {
               audioEngine.playSealStamp();
               setCampaign((prev) => {
                 const res = buySlave(prev);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onExperimentGenetics={(slaveId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = experimentGenetics(prev, slaveId);
                 if (!res.ok) showToast(res.message);
                 return res.state;
               });
