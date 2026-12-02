@@ -140,3 +140,20 @@ test('beasts can be hybrid-bred with slaves, children and spouses (evil only)', 
   const hybrid = res.state.pets[res.state.pets.length - 1];
   assert.ok(hybrid.mutations?.includes('sentient_hybrid'));
 });
+
+test('the menagerie spans lycanthropy, the animal kingdom and myth', async () => {
+  const { createInitialBeasts } = await import('./lifeSimEngine');
+  const { COMBAT_ABILITIES } = await import('./data');
+  const beasts = createInitialBeasts();
+  assert.ok(beasts.length >= 20, `expected a large roster, got ${beasts.length}`);
+
+  const species = beasts.map((b) => `${b.species} ${b.name}`).join(' ').toLowerCase();
+  assert.ok(/lycan|werewolf|werebear|ghoul/.test(species), 'includes lycanthropy');
+  assert.ok(/lion|tiger|bear|rhino|elephant|crocodile|boar|eagle|mamba/.test(species), 'includes the animal kingdom');
+  assert.ok(/griffin|wyvern|basilisk|chimera|hydra|phoenix|dragon/.test(species), 'includes mythic creatures');
+
+  for (const beast of beasts) {
+    assert.ok(COMBAT_ABILITIES[beast.abilityId], `${beast.id} has a valid ability`);
+  }
+  assert.equal(new Set(beasts.map((b) => b.id)).size, beasts.length, 'beast ids are unique');
+});

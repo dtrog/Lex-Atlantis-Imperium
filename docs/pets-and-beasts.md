@@ -19,6 +19,19 @@ Beasts live in the **Imperial Menagerie** (Polity → Lineage tab → "Imperial 
 - **Wild Beasts** (panther, wolf) must be **tamed** — pay the cost, gain +10 loyalty, and set it as your **active companion**.
 - The active beast deploys as a controllable ally on every battlefield (sieges, brawls, Gladiator Games) and is treated as an NPC ally once deployed.
 
+### The full menagerie (25 bloodlines)
+
+The roster spans three bloodlines — **the animal kingdom**, **lycanthropy**, and **myth** — and each carries one of six abilities (Ferocious Maul, Shadow Pounce, Talon Swoop, Goring Charge, Venom Spit, Scorching Roar).
+
+| Bloodline | Beasts |
+| :--- | :--- |
+| **Classic Imperium** | Brutus (Molossian Hound), Nox (Caspian Panther), Lupa (Alpine Dire Wolf), Aquila (Hunting Falcon) |
+| **Animal kingdom** | Nemean War Lion, Bengal War-Tiger, Cave Bear, Polar Bear, Armoured Rhinoceros, War Elephant, Saltwater Crocodile, Giant Boar, Imperial Eagle, Black Mamba |
+| **Lycanthropy** | The Half-Turned (Lycan Thrall), Fenrir (Werewolf Alpha), Berserk (Werebear), The Pale Ghoul (Lycan Ghoul) |
+| **Myth & fiction** | Gryphon (Griffin), Vermithrax (Wyvern), Cockatrice (Basilisk), Chimera, Lernaean (Hydra), Ignis (Phoenix), Colchis (Colchian Drake) |
+
+Costs run from 130 DA (mamba/ghoul) up to 450 DA (the Colchian Drake); the mythic and lycanthrope beasts hit hardest but are the hardest to tame (low starting loyalty).
+
 **Tame / Deploy:** `adoptOrTameBeast` — tames an untamed beast (costs its DA price) and activates it; re-clicking a tamed beast simply makes it active. `toggleActiveBeast(null)` stands it down.
 
 ---
