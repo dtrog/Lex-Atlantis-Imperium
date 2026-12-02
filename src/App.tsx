@@ -158,6 +158,7 @@ import { capturePrisoner, interrogatePrisoner, makeExample } from './game/tortur
 import { spreadPropaganda, applyZersetzung, adjustStateControl } from './game/propagandaEngine';
 import { enslaveInmate, tortureInmate, experimentOnInmate, developWonderWeapon, deployWonderWeapon } from './game/psychwarEngine';
 import { chooseEugenicsTraits, terminateUnfitHeir, enslaveUnfitHeir, terminateUnfitLineage } from './game/eugenicsEngine';
+import { abolishEugenics, emancipateSlaves, democratizeSociety, rehabilitateInmate, humanitarianAid, proposeAlliance } from './game/benevolenceEngine';
 import {
   hasAnySavedGame,
   loadMostRecentSave,
@@ -1142,6 +1143,26 @@ export default function App() {
                 return res.state;
               });
             }}
+            onAbolishEugenics={() => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => abolishEugenics(prev));
+            }}
+            onEmancipateSlaves={() => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => emancipateSlaves(prev));
+            }}
+            onDemocratizeSociety={() => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => democratizeSociety(prev));
+            }}
+            onRehabilitateInmate={(inmateId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = rehabilitateInmate(prev, inmateId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
             onAscendAsHeir={(heirId: string) => {
               audioEngine.playVictory();
               const res = ascendAsHeir(campaign, heirId);
@@ -1338,6 +1359,22 @@ export default function App() {
             onAdjustStateControl={(delta) => {
               audioEngine.playClick();
               setCampaign((prev) => adjustStateControl(prev, delta));
+            }}
+            onHumanitarianAid={(nationId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = humanitarianAid(prev, nationId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onProposeAlliance={(nationId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = proposeAlliance(prev, nationId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
             }}
             onResearchTech={(techId) => {
               audioEngine.playSealStamp();

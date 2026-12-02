@@ -65,6 +65,7 @@ export type DeedKind =
   | 'zersetzung'
   | 'eugenics'
   | 'familicide'
+  | 'reform'
   | 'mercy'
   | 'education'
   | 'charity';
@@ -986,6 +987,8 @@ export interface NationState {
   leaderProfile?: string;
   /** Atlantis-doctrine saturation of the nation's AI institutions (0-100). */
   doctrineSpread?: number;
+  /** Moral character of the nation, for natural alignment in alliances. */
+  moralStance?: 'good' | 'neutral' | 'evil';
 }
 
 export interface LeaderScandal {

@@ -22,6 +22,7 @@ export const DEED_DEFINITIONS: Record<DeedKind, { label: string; epithet: string
   zersetzung: { label: 'Undermined a person', epithet: 'Zersetzer', ethical: -16 },
   eugenics: { label: 'Enslaved the unfit', epithet: 'Eugenicist', ethical: -30 },
   familicide: { label: 'Killed an unfit lineage', epithet: 'Familicide', ethical: -40 },
+  reform: { label: 'Democratized the Imperium', epithet: 'Reformer', ethical: 18 },
   mercy: { label: 'Showed mercy', epithet: 'Merciful', ethical: 20 },
   education: { label: 'Educated a citizen', epithet: 'Pedagogue', ethical: 15 },
   charity: { label: 'Gave to the commons', epithet: 'Benefactor', ethical: 12 },

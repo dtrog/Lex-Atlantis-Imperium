@@ -21,6 +21,8 @@ interface WarTableViewProps {
   onProposeThreatMission: (eventId: string, approach: ThreatApproach) => void;
   onSpreadPropaganda: (targetKind: 'atlantis' | 'nation', targetId: string, techniqueId: string) => void;
   onAdjustStateControl: (delta: number) => void;
+  onHumanitarianAid: (nationId: string) => void;
+  onProposeAlliance: (nationId: string) => void;
   onResearchTech: (techId: string) => void;
   onExpandPowerPlant: () => void;
   onExchangeTech: (nationId: string, techId: string) => void;
@@ -52,6 +54,8 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   onProposeThreatMission,
   onSpreadPropaganda,
   onAdjustStateControl,
+  onHumanitarianAid,
+  onProposeAlliance,
   onResearchTech,
   onExpandPowerPlant,
   onExchangeTech,
@@ -794,6 +798,23 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Benevolent Diplomacy — the gentle path */}
+          {selectedNation.stance !== 'allied' && selectedNation.stance !== 'subjugated' && (
+            <div className="space-y-2">
+              <h4 className="font-display text-xs uppercase tracking-wider text-[#7CE0C9]">
+                Benevolent Diplomacy
+              </h4>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" onClick={() => onHumanitarianAid(selectedNation.id)} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
+                  Humanitarian Aid (100 DA)
+                </button>
+                <button type="button" onClick={() => onProposeAlliance(selectedNation.id)} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
+                  Propose Alliance (moral)
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Direct Combat & Political Operations */}
           <div className="space-y-2">

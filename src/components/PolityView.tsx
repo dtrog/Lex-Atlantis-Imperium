@@ -84,6 +84,10 @@ interface PolityViewProps {
   onTerminateUnfitHeir: (heirId: string) => void;
   onEnslaveUnfitHeir: (heirId: string) => void;
   onTerminateUnfitLineage: () => void;
+  onAbolishEugenics: () => void;
+  onEmancipateSlaves: () => void;
+  onDemocratizeSociety: () => void;
+  onRehabilitateInmate: (inmateId: string) => void;
   onAscendAsHeir: (heirId: string) => { ok: boolean; message: string };
   onAdoptOrTameBeast: (beastId: string) => { ok: boolean; message: string };
   onRequestMissionAlly: (
@@ -174,6 +178,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onTerminateUnfitHeir,
   onEnslaveUnfitHeir,
   onTerminateUnfitLineage,
+  onAbolishEugenics,
+  onEmancipateSlaves,
+  onDemocratizeSociety,
+  onRehabilitateInmate,
   onAscendAsHeir,
   onAdoptOrTameBeast,
   onRequestMissionAlly,
@@ -2387,6 +2395,18 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   <button type="button" onClick={onTerminateUnfitLineage} className="w-full px-3 py-1.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] font-display text-[11px] uppercase">Purge Unfit Lineage</button>
                 </div>
               )}
+            </section>
+
+            {/* Benevolence — the gentle hand for good players */}
+            <section className="gothic-panel rounded-lg p-4 space-y-2 border-[#3DA68F]">
+              <h3 className="font-display text-sm uppercase tracking-wider text-[#7CE0C9] flex items-center gap-1.5">
+                <CourtingEmblem className="w-4 h-4" /> Benevolence — the Gentle Hand
+              </h3>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" onClick={onAbolishEugenics} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Abolish Eugenics</button>
+                <button type="button" onClick={onEmancipateSlaves} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Emancipate Slaves</button>
+                <button type="button" onClick={onDemocratizeSociety} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Democratize Society</button>
+              </div>
             </section>
 
             {/* Leges Familiae — Lineage Laws (dictated by the Imperator) */}
