@@ -374,6 +374,14 @@ export interface BeastCompanion {
     moveRange: number;
   };
   abilityId: string;
+  /** Arms and armour fitted to the beast for the arena. */
+  equipped?: string[];
+  /** Mutations from chemical, genetic, radioactive or cross-species exposure. */
+  mutations?: string[];
+  /** Breeding generation (0 = wild-caught / original). */
+  generation?: number;
+  /** Deterministic seed for the beast's 3D colouring. */
+  appearanceSeed?: number;
 }
 
 export interface DynastyAncestor {

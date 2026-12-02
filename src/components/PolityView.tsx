@@ -99,6 +99,12 @@ interface PolityViewProps {
   onBreedBeasts: (beastAId: string, beastBId: string) => void;
   onEnterArenaCompetition: (beastId: string, wager: number) => void;
   onEnterSentientInArena: (targetId: string, kind: 'slave' | 'heir' | 'spouse', wager: number) => void;
+  onArmBeast: (beastId: string, armId: string) => void;
+  onExposeBeast: (beastId: string, exposureId: 'chemical' | 'genetic' | 'radioactive') => void;
+  onCrossBreedBeasts: (beastAId: string, beastBId: string) => void;
+  onSellBeast: (beastId: string) => void;
+  onTradeBeast: (beastId: string, nationId: string) => void;
+  onRunBeastBout: (beastId: string, wager: number) => void;
   onRequestMissionAlly: (
     target: { kind: 'citizen'; agentId: string } | { kind: 'child'; heirId: string }
   ) => { accepted: boolean; message: string };
@@ -200,6 +206,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onBreedBeasts,
   onEnterArenaCompetition,
   onEnterSentientInArena,
+  onArmBeast,
+  onExposeBeast,
+  onCrossBreedBeasts,
+  onSellBeast,
+  onTradeBeast,
+  onRunBeastBout,
   onRequestMissionAlly,
   onTriggerFamilyArgument,
   onResolveFamilyArgument,
@@ -2771,15 +2783,46 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         <button type="button" onClick={() => onTrainBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
                           Train (50 DA)
                         </button>
+                        <button type="button" onClick={() => onRunBeastBout(beast.id, 100)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                          3D Arena Bout (100 DA)
+                        </button>
                         <button type="button" onClick={() => onEnterArenaCompetition(beast.id, 100)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
                           Gamble 100 DA
                         </button>
+                        <button type="button" onClick={() => onArmBeast(beast.id, 'iron_fang')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3B322B] bg-[#121016] text-[#EAE1D0]">
+                          Arm: Iron Fang (60 DA)
+                        </button>
+                        <button type="button" onClick={() => onExposeBeast(beast.id, 'chemical')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
+                          Chemical Bath (70 DA)
+                        </button>
+                        <button type="button" onClick={() => onExposeBeast(beast.id, 'genetic')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
+                          Gene-Mod (130 DA)
+                        </button>
+                        <button type="button" onClick={() => onExposeBeast(beast.id, 'radioactive')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">
+                          Radiation (110 DA)
+                        </button>
+                        <button type="button" onClick={() => onSellBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
+                          Sell
+                        </button>
+                        {(() => {
+                          const nation = campaign.nations.find((n) => n.stance !== 'subjugated');
+                          return nation ? (
+                            <button type="button" onClick={() => onTradeBeast(beast.id, nation.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3B322B] bg-[#121016] text-[#EAE1D0]">
+                              Trade to {nation.name.split(' ')[0]}
+                            </button>
+                          ) : null;
+                        })()}
                         {(() => {
                           const partner = campaign.pets.find((p) => p.tamed && p.id !== beast.id);
                           return partner ? (
-                            <button type="button" onClick={() => onBreedBeasts(beast.id, partner.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
-                              Breed w/ {partner.name.split(' ')[0]} (250 DA)
-                            </button>
+                            <>
+                              <button type="button" onClick={() => onBreedBeasts(beast.id, partner.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
+                                Breed w/ {partner.name.split(' ')[0]} (250 DA)
+                              </button>
+                              <button type="button" onClick={() => onCrossBreedBeasts(beast.id, partner.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                                Cross-Breed (350 DA)
+                              </button>
+                            </>
                           ) : null;
                         })()}
                       </div>

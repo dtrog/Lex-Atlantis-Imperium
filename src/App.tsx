@@ -163,6 +163,8 @@ import { infiltrateGovernment, rewriteForeignLaws, swayPublicOpinion } from './g
 import { experimentGenetics } from './game/eugenicsGeneticsEngine';
 import { declareAtlantisReligion, declareImperatorGod } from './game/religionEngine';
 import { trainBeast, breedBeasts, enterArenaCompetition, enterSentientInArena } from './game/beastArenaEngine';
+import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeastBout, beastAppearance } from './game/beastLabEngine';
+import { BeastArenaBout3D } from './components/BeastArenaBout3D';
 import {
   hasAnySavedGame,
   loadMostRecentSave,
@@ -222,6 +224,13 @@ export default function App() {
     levelAfter: number;
     skillPointsGained: number;
     newMaxAp: number;
+  } | null>(null);
+  const [beastBout, setBeastBout] = useState<{
+    playerBeastName: string;
+    playerColors: { furColor: number; bardingColor: number; eyeColor: number };
+    enemyName: string;
+    winner: 'player' | 'enemy';
+    prize: number;
   } | null>(null);
   const [screen, setScreen] = useState<GameScreen>(autostart ? 'playing' : 'title');
   const [theater, setTheater] = useState<ActiveTheater>('polity');
@@ -1235,6 +1244,65 @@ export default function App() {
                 return res.state;
               });
             }}
+            onArmBeast={(beastId, armId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = armBeast(prev, beastId, armId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onExposeBeast={(beastId, exposureId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = exposeBeast(prev, beastId, exposureId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onCrossBreedBeasts={(a, b) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = crossBreedBeasts(prev, a, b);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onSellBeast={(beastId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = sellBeast(prev, beastId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onTradeBeast={(beastId, nationId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = tradeBeast(prev, beastId, nationId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onRunBeastBout={(beastId, wager) => {
+              audioEngine.playAttack(true);
+              const beast = campaign.pets.find((b) => b.id === beastId);
+              setCampaign((prev) => {
+                const res = runBeastBout(prev, beastId, wager);
+                if (!res.ok || !res.bout) {
+                  if (!res.ok) showToast(res.message);
+                  return res.state;
+                }
+                setBeastBout({
+                  playerBeastName: res.bout.playerBeastName,
+                  playerColors: beast ? beastAppearance(beast) : { furColor: 0x9a7040, bardingColor: 0xd4a44a, eyeColor: 0xff9442 },
+                  enemyName: res.bout.enemyName,
+                  winner: res.bout.winner,
+                  prize: res.bout.prize,
+                });
+                return res.state;
+              });
+            }}
             onRequestMissionAlly={(target) => {
               audioEngine.playClick();
               const res = requestMissionAllySupport(campaign, target);
@@ -1890,6 +1958,17 @@ export default function App() {
           skillPointsGained={battleSummary.skillPointsGained}
           newMaxAp={battleSummary.newMaxAp}
           onDismiss={() => setBattleSummary(null)}
+        />
+      )}
+
+      {beastBout && (
+        <BeastArenaBout3D
+          playerBeastName={beastBout.playerBeastName}
+          playerColors={beastBout.playerColors}
+          enemyName={beastBout.enemyName}
+          winner={beastBout.winner}
+          prize={beastBout.prize}
+          onClose={() => setBeastBout(null)}
         />
       )}
 

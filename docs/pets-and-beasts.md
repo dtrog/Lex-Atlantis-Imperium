@@ -101,12 +101,54 @@ The victim is **removed from your campaign** — a slave leaves the work force, 
 
 ---
 
+## 7.5 The Beast Laboratory — Arms, Exposures & Modification
+
+The menagerie now houses a full laboratory (`beastLabEngine.ts`) for turning a wild beast into an arena monster.
+
+### Arming
+Fit one of four attachments to a tamed beast:
+
+| Arm | Cost | Effect |
+| :--- | :--- | :--- |
+| **Iron Fang Implants** | 60 DA | +3 ATK |
+| **Spiked Barding** | 90 DA | +3 ARM, +4 HP |
+| **Promethium Claws** | 120 DA | +5 ATK |
+| **Aether Harness** | 140 DA | +2 ATK, +2 ARM, +10 HP |
+
+Each beast can bear several arms; each is a permanent stat boost.
+
+### Exposure & mutation
+Expose a beast to **Chemical Bath** (70 DA), **Radioactive Exposure** (110 DA), or **Genetic Modification** (130 DA):
+- **~60% chance** of a beneficial mutation (+4 ATK, +1 ARM, +12 HP);
+- otherwise a **blight** (−3 ATK, −1 ARM, −10 HP) — a *worse* offspring, but still fit to fight.
+- Both outcomes are recorded in the beast's `mutations` list and change its **3D appearance**.
+
+### Cross-species breeding
+**Cross-Breed** (350 DA) two tamed beasts into a **chimera** with:
+- averaged-plus stats (a lucky roll adds +6 HP and +3 ATK);
+- inherited mutations plus `cross_species`;
+- `generation` = highest parent generation + 1;
+- a distinct 3D colour palette.
+
+### Selling & trading
+Beasts can be **sold** for `cost × 0.8 + power × 2 + mutations × 40` DA, or **traded** to a foreign nation for `cost × 0.9 + power × 2 + mutations × 50` DA plus goodwill. You cannot sell or trade your *active* battle companion — stand it down first.
+
+### Visual appearance
+`beastAppearance(beast)` derives the 3D rig's **fur, barding and eye colours** from species and mutations: radioactive → toxic green, genetic → violet, cross-species → gold, otherwise a seeded natural brown. So mutated beasts *look* different in the 3D arena.
+
+### The 3D arena bout
+**3D Arena Bout** (100 DA) runs an autonomous, animated fight (`BeastArenaBout3D`): your beast and an arena champion charge, clash with VFX, and the loser collapses — visualized with the articulated `scene3d` beasts. A win pays **2× the wager + 40 DA**; a loss costs the wager.
+
+---
+
 ## 8. Code Reference
 
 | Concern | File |
 | :--- | :--- |
 | Beast data & taming | `src/game/lifeSimEngine.ts` (`createInitialBeasts`, `adoptOrTameBeast`, `toggleActiveBeast`) |
 | Training, breeding, gambling, sentient arena | `src/game/beastArenaEngine.ts` (`trainBeast`, `breedBeasts`, `enterArenaCompetition`, `enterSentientInArena`, `beastPower`) |
+| Laboratoire: arms, exposures, cross-breed, sell/trade, 3D bout, appearance | `src/game/beastLabEngine.ts` (`armBeast`, `exposeBeast`, `crossBreedBeasts`, `sellBeast`, `tradeBeast`, `runBeastBout`, `beastAppearance`) |
+| 3D beast bout visualization | `src/components/BeastArenaBout3D.tsx` |
 | Beast combat deployment | `src/game/combatEngine.ts` (activeBeast as an allied unit) |
 | Menagerie UI | `src/components/PolityView.tsx` (Imperial Menagerie) |
 | Tests | `src/game/beastArenaEngine.test.ts` |

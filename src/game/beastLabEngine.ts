@@ -1,0 +1,301 @@
+/**
+ * The Beast Laboratory — arm beasts for the arena, expose them to chemicals,
+ * genetic modification and radiation, cross-breed species, sell or trade them,
+ * and send them into autonomous 3D bouts for prizes and wagers.
+ */
+import type { BeastCompanion, CampaignState } from './types';
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+export interface BeastArmDef {
+  id: string;
+  name: string;
+  costDinarii: number;
+  attackBonus: number;
+  armorBonus: number;
+  hpBonus: number;
+  description: string;
+}
+
+export const BEAST_ARMS: BeastArmDef[] = [
+  { id: 'iron_fang', name: 'Iron Fang Implants', costDinarii: 60, attackBonus: 3, armorBonus: 0, hpBonus: 0, description: 'Serrated steel fangs fitted over the beast\u2019s own.' },
+  { id: 'spiked_barding', name: 'Spiked Barding', costDinarii: 90, attackBonus: 0, armorBonus: 3, hpBonus: 4, description: 'Armoured plates studded with iron spikes.' },
+  { id: 'promethium_claws', name: 'Promethium Claws', costDinarii: 120, attackBonus: 5, armorBonus: 0, hpBonus: 0, description: 'Burning promethium claws that scorch each strike.' },
+  { id: 'aether_harness', name: 'Aether Harness', costDinarii: 140, attackBonus: 2, armorBonus: 2, hpBonus: 10, description: 'An aether-charged harness that toughens and empowers.' },
+];
+
+export type ExposureKind = 'chemical' | 'genetic' | 'radioactive';
+
+export interface ExposureDef {
+  id: ExposureKind;
+  name: string;
+  costDinarii: number;
+  description: string;
+}
+
+export const EXPOSURES: ExposureDef[] = [
+  { id: 'chemical', name: 'Chemical Bath', costDinarii: 70, description: 'Hormones and stimulants — volatile, sometimes ruinous.' },
+  { id: 'genetic', name: 'Genetic Modification', costDinarii: 130, description: 'Rewrites the beast\u2019s genome for strength or speed.' },
+  { id: 'radioactive', name: 'Radioactive Exposure', costDinarii: 110, description: 'Rad-baths that either empower or corrupt the flesh.' },
+];
+
+export function getBeastArm(id: string): BeastArmDef | undefined {
+  return BEAST_ARMS.find((a) => a.id === id);
+}
+
+/** A deterministic colour palette derived from species and mutations, for the 3D rig. */
+export function beastAppearance(beast: BeastCompanion): { furColor: number; bardingColor: number; eyeColor: number } {
+  const seed = beast.appearanceSeed ?? beast.id.length * 977;
+  const muts = beast.mutations ?? [];
+  const radioactive = muts.includes('radioactive');
+  const genetic = muts.includes('genetic');
+  const cross = muts.includes('cross_species');
+  const furColor = radioactive
+    ? 0x4fae3a
+    : genetic
+      ? 0x8a3ab0
+      : cross
+        ? 0xd4a44a
+        : 0x9a7040 + (seed % 0x303030);
+  return {
+    furColor,
+    bardingColor: beast.equipped?.length ? 0xc9a24a : 0xd4a44a,
+    eyeColor: radioactive ? 0x7cff4a : genetic ? 0xe05cff : 0xff9442,
+  };
+}
+
+/** Fit an arm attachment to a beast. */
+export function armBeast(
+  campaign: CampaignState,
+  beastId: string,
+  armId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const beast = campaign.pets.find((b) => b.id === beastId);
+  const arm = getBeastArm(armId);
+  if (!beast) return { state: campaign, ok: false, message: 'Beast not found.' };
+  if (!arm) return { state: campaign, ok: false, message: 'Unknown arm.' };
+  if (!beast.tamed) return { state: campaign, ok: false, message: 'Tame the beast before arming it.' };
+  if ((beast.equipped ?? []).includes(armId)) {
+    return { state: campaign, ok: false, message: `${beast.name} already bears ${arm.name}.` };
+  }
+  if (campaign.dinarii < arm.costDinarii) return { state: campaign, ok: false, message: `Requires ${arm.costDinarii} DA.` };
+
+  return {
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - arm.costDinarii,
+      pets: campaign.pets.map((b) =>
+        b.id === beastId
+          ? {
+              ...b,
+              equipped: [...(b.equipped ?? []), armId],
+              stats: {
+                ...b.stats,
+                attack: clamp(b.stats.attack + arm.attackBonus, 0, 40),
+                armor: clamp(b.stats.armor + arm.armorBonus, 0, 12),
+                maxHp: clamp(b.stats.maxHp + arm.hpBonus, 0, 150),
+              },
+            }
+          : b
+      ),
+      markusBriefing: `${beast.name} is fitted with ${arm.name} for the sand.`,
+    },
+    ok: true,
+    message: `${beast.name} armed with ${arm.name}.`,
+  };
+}
+
+/** Expose a beast to chemicals, gene-therapy or radiation — it may grow stronger or worse. */
+export function exposeBeast(
+  campaign: CampaignState,
+  beastId: string,
+  exposureId: ExposureKind
+): { state: CampaignState; ok: boolean; message: string } {
+  const beast = campaign.pets.find((b) => b.id === beastId);
+  const exposure = EXPOSURES.find((e) => e.id === exposureId);
+  if (!beast) return { state: campaign, ok: false, message: 'Beast not found.' };
+  if (!exposure) return { state: campaign, ok: false, message: 'Unknown exposure.' };
+  if (!beast.tamed) return { state: campaign, ok: false, message: 'Tame the beast first.' };
+  if (campaign.dinarii < exposure.costDinarii) return { state: campaign, ok: false, message: `Requires ${exposure.costDinarii} DA.` };
+
+  const roll = (campaign.cycle * 41 + beast.id.length * 23 + (beast.mutations?.length ?? 0) * 7) % 100;
+  const powerful = roll < 60; // 60% chance of a beneficial mutation
+
+  const mutation = powerful ? exposureId : `${exposureId}_blight`;
+  return {
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - exposure.costDinarii,
+      pets: campaign.pets.map((b) =>
+        b.id === beastId
+          ? {
+              ...b,
+              mutations: [...(b.mutations ?? []), mutation],
+              stats: {
+                ...b.stats,
+                attack: clamp(b.stats.attack + (powerful ? 4 : -3), 1, 40),
+                armor: clamp(b.stats.armor + (powerful ? 1 : -1), 0, 12),
+                maxHp: clamp(b.stats.maxHp + (powerful ? 12 : -10), 1, 150),
+              },
+            }
+          : b
+      ),
+      markusBriefing: powerful
+        ? `${beast.name} has been transformed by ${exposure.name} — stronger, fiercer, monstrous.`
+        : `${beast.name} suffered a blight under ${exposure.name} — weakened, twisted, but still fit to fight.`,
+    },
+    ok: true,
+    message: powerful ? `${beast.name} grew more powerful.` : `${beast.name} was blighted by the exposure.`,
+  };
+}
+
+/** Cross-breed two beasts of different species into a mutated hybrid. */
+export function crossBreedBeasts(
+  campaign: CampaignState,
+  beastAId: string,
+  beastBId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const a = campaign.pets.find((b) => b.id === beastAId);
+  const b = campaign.pets.find((x) => x.id === beastBId);
+  if (!a || !b || a.id === b.id) return { state: campaign, ok: false, message: 'Choose two different beasts.' };
+  if (!a.tamed || !b.tamed) return { state: campaign, ok: false, message: 'Both beasts must be tamed.' };
+  const cost = 350;
+  if (campaign.dinarii < cost) return { state: campaign, ok: false, message: `Cross-breeding costs ${cost} DA.` };
+
+  const inherited = Array.from(new Set([...(a.mutations ?? []), ...(b.mutations ?? []), 'cross_species']));
+  const roll = (campaign.cycle * 53 + a.id.length + b.id.length) % 100;
+  const bonus = roll < 50 ? 6 : 2; // a lucky hybrid is far stronger
+  const progeny: BeastCompanion = {
+    id: `beast_cross_${campaign.cycle}_${(campaign.pets.length % 1000)}`,
+    name: `Chimera ${a.name.split(' ')[0]}/${b.name.split(' ')[0]}`,
+    species: `Cross-species (${a.species} × ${b.species})`,
+    origin: 'Wild Beast',
+    summary: 'A cross-species abomination bred for the arena.',
+    costDinarii: 0,
+    tamed: true,
+    loyalty: 60,
+    generation: Math.max(a.generation ?? 0, b.generation ?? 0) + 1,
+    appearanceSeed: roll * 7,
+    stats: {
+      maxHp: clamp(Math.round((a.stats.maxHp + b.stats.maxHp) / 2) + bonus + 4, 0, 150),
+      attack: clamp(Math.round((a.stats.attack + b.stats.attack) / 2) + Math.round(bonus / 2) + 2, 0, 40),
+      armor: clamp(Math.round((a.stats.armor + b.stats.armor) / 2), 0, 12),
+      moveRange: Math.max(a.stats.moveRange, b.stats.moveRange),
+    },
+    abilityId: a.abilityId,
+    mutations: inherited,
+  };
+  return {
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - cost,
+      pets: [...campaign.pets, progeny],
+      markusBriefing: `A cross-species chimera is born: ${progeny.name}.`,
+    },
+    ok: true,
+    message: `Bred ${progeny.name}.`,
+  };
+}
+
+/** Sell a beast for coin. */
+export function sellBeast(
+  campaign: CampaignState,
+  beastId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const beast = campaign.pets.find((b) => b.id === beastId);
+  if (!beast) return { state: campaign, ok: false, message: 'Beast not found.' };
+  if (campaign.activePetId === beastId) return { state: campaign, ok: false, message: 'Stand the beast down before selling it.' };
+  const price = Math.round(beast.costDinarii * 0.8 + beastPowerOf(beast) * 2 + (beast.mutations?.length ?? 0) * 40);
+  return {
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii + price,
+      pets: campaign.pets.filter((b) => b.id !== beastId),
+      markusBriefing: `${beast.name} was sold to the Bazaar for ${price} DA.`,
+    },
+    ok: true,
+    message: `Sold ${beast.name} for ${price} DA.`,
+  };
+}
+
+/** Trade a beast to a foreign nation for coin and goodwill. */
+export function tradeBeast(
+  campaign: CampaignState,
+  beastId: string,
+  nationId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const beast = campaign.pets.find((b) => b.id === beastId);
+  const nation = campaign.nations.find((n) => n.id === nationId);
+  if (!beast) return { state: campaign, ok: false, message: 'Beast not found.' };
+  if (!nation) return { state: campaign, ok: false, message: 'Unknown nation.' };
+  if (campaign.activePetId === beastId) return { state: campaign, ok: false, message: 'Stand the beast down before trading it.' };
+  const price = Math.round(beast.costDinarii * 0.9 + beastPowerOf(beast) * 2 + (beast.mutations?.length ?? 0) * 50);
+  return {
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii + price,
+      pets: campaign.pets.filter((b) => b.id !== beastId),
+      nations: campaign.nations.map((n) => (n.id === nationId ? { ...n, stability: clamp(n.stability + 3, 0, 100) } : n)),
+      markusBriefing: `${beast.name} was traded to ${nation.name} for ${price} DA.`,
+    },
+    ok: true,
+    message: `Traded ${beast.name} to ${nation.name} for ${price} DA.`,
+  };
+}
+
+function beastPowerOf(beast: BeastCompanion): number {
+  return Math.round(beast.stats.attack * 2 + beast.stats.maxHp / 4 + beast.stats.armor * 2 + beast.loyalty / 5);
+}
+
+export interface BeastBoutResult {
+  playerBeastName: string;
+  enemyName: string;
+  winner: 'player' | 'enemy';
+  prize: number;
+  wager: number;
+}
+
+/** Run an autonomous beast-vs-beast arena bout (for the 3D arena animation). */
+export function runBeastBout(
+  campaign: CampaignState,
+  beastId: string,
+  wager: number
+): { state: CampaignState; ok: boolean; message: string; bout: BeastBoutResult | null } {
+  const beast = campaign.pets.find((b) => b.id === beastId);
+  if (!beast || !beast.tamed) return { state: campaign, ok: false, message: 'Tame a beast first.', bout: null };
+  const stake = clamp(Math.floor(wager), 10, 500);
+  if (campaign.dinarii < stake) return { state: campaign, ok: false, message: `You cannot afford a ${stake} DA wager.`, bout: null };
+
+  const enemyName = ['Arena Lion', 'Proctor\u2019s Wolf', 'Venatio Panther', 'Barbarian Hound'][campaign.cycle % 4];
+  const playerPower = beastPowerOf(beast);
+  const enemyPower = 40 + (campaign.cycle * 7) % 60;
+  const winChance = clamp(playerPower / (playerPower + enemyPower), 0.1, 0.9);
+  const roll = ((campaign.cycle * 61 + playerPower * 17 + stake) % 100) / 100;
+  const playerWins = roll < winChance;
+
+  const prize = playerWins ? stake * 2 + 40 : 0;
+  const nextPets = campaign.pets.map((b) =>
+    b.id === beastId ? { ...b, loyalty: clamp(b.loyalty + (playerWins ? 5 : -8), 0, 100) } : b
+  );
+  const bout: BeastBoutResult = {
+    playerBeastName: beast.name,
+    enemyName,
+    winner: playerWins ? 'player' : 'enemy',
+    prize,
+    wager: stake,
+  };
+  return {
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii + prize - (playerWins ? 0 : stake),
+      pets: nextPets,
+      gladiatorWins: campaign.gladiatorWins + (playerWins ? 1 : 0),
+      markusBriefing: playerWins
+        ? `${beast.name} defeats the ${enemyName} in the arena! Prize ${prize} DA.`
+        : `${beast.name} is bested by the ${enemyName}. You lose ${stake} DA.`,
+    },
+    ok: true,
+    message: playerWins ? `${beast.name} won ${prize} DA.` : `${beast.name} lost you ${stake} DA.`,
+    bout,
+  };
+}
