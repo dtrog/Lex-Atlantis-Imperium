@@ -1,0 +1,301 @@
+// Layered, evolving procedural ambient score (Web Audio) for Lex Atlantis: Imperium.
+// A continuous director that adapts its mood to the current theater instead of
+// looping a single short jingle. Guarded for non-browser environments.
+
+export type MusicMood =
+  | 'title'
+  | 'polity'
+  | 'wartable'
+  | 'combat'
+  | 'council'
+  | 'codex'
+  | 'world3d'
+  | 'armory'
+  | 'skills';
+
+export interface MoodConfig {
+  name: string;
+  rootMidi: number; // MIDI note of the tonic (low)
+  scale: number[]; // semitone offsets from the tonic
+  tempoBpm: number;
+  layers: {
+    pad: number; // 0..1 sustained organ/strings bed
+    choir: number; // 0..1 slow vocal swell
+    harp: number; // 0..1 melodic arpeggio
+    drums: number; // 0..1 taiko pulse
+    bell: number; // 0..1 occasional bell accent
+  };
+  percussionPattern: number[]; // 1 = hit on that 8th-note step
+}
+
+// Scales (semitones from tonic).
+const AEOLIAN = [0, 2, 3, 5, 7, 8, 10];
+const DORIAN = [0, 2, 3, 5, 7, 9, 10];
+const PHRYGIAN = [0, 1, 3, 5, 7, 8, 10];
+
+export const MUSIC_MOODS: Record<MusicMood, MoodConfig> = {
+  title: {
+    name: 'Exordium',
+    rootMidi: 33,
+    scale: PHRYGIAN,
+    tempoBpm: 44,
+    layers: { pad: 0.5, choir: 0.3, harp: 0.25, drums: 0.1, bell: 0.3 },
+    percussionPattern: [1, 0, 0, 0, 0, 0, 0, 0],
+  },
+  polity: {
+    name: 'Civitas',
+    rootMidi: 36,
+    scale: AEOLIAN,
+    tempoBpm: 54,
+    layers: { pad: 0.55, choir: 0.45, harp: 0.35, drums: 0.15, bell: 0.2 },
+    percussionPattern: [1, 0, 0, 0, 1, 0, 0, 0],
+  },
+  wartable: {
+    name: 'Bellum',
+    rootMidi: 38,
+    scale: DORIAN,
+    tempoBpm: 66,
+    layers: { pad: 0.5, choir: 0.25, harp: 0.2, drums: 0.55, bell: 0.1 },
+    percussionPattern: [1, 0, 1, 0, 1, 0, 1, 1],
+  },
+  combat: {
+    name: 'Cruor',
+    rootMidi: 40,
+    scale: PHRYGIAN,
+    tempoBpm: 92,
+    layers: { pad: 0.45, choir: 0.15, harp: 0.1, drums: 0.9, bell: 0.05 },
+    percussionPattern: [1, 0, 1, 1, 1, 0, 1, 1],
+  },
+  council: {
+    name: 'Concilium',
+    rootMidi: 41,
+    scale: AEOLIAN,
+    tempoBpm: 58,
+    layers: { pad: 0.6, choir: 0.55, harp: 0.2, drums: 0.1, bell: 0.35 },
+    percussionPattern: [1, 0, 0, 0, 0, 0, 0, 0],
+  },
+  codex: {
+    name: 'Arcana',
+    rootMidi: 43,
+    scale: DORIAN,
+    tempoBpm: 50,
+    layers: { pad: 0.45, choir: 0.25, harp: 0.55, drums: 0.05, bell: 0.4 },
+    percussionPattern: [1, 0, 0, 0, 0, 0, 0, 0],
+  },
+  world3d: {
+    name: 'Orbis',
+    rootMidi: 36,
+    scale: AEOLIAN,
+    tempoBpm: 52,
+    layers: { pad: 0.5, choir: 0.35, harp: 0.3, drums: 0.2, bell: 0.25 },
+    percussionPattern: [1, 0, 0, 0, 0, 0, 1, 0],
+  },
+  armory: {
+    name: 'Ferraria',
+    rootMidi: 38,
+    scale: PHRYGIAN,
+    tempoBpm: 62,
+    layers: { pad: 0.45, choir: 0.2, harp: 0.2, drums: 0.4, bell: 0.15 },
+    percussionPattern: [1, 0, 1, 0, 0, 0, 1, 0],
+  },
+  skills: {
+    name: 'Discipulus',
+    rootMidi: 39,
+    scale: DORIAN,
+    tempoBpm: 58,
+    layers: { pad: 0.45, choir: 0.3, harp: 0.35, drums: 0.15, bell: 0.2 },
+    percussionPattern: [1, 0, 0, 0, 0, 0, 0, 0],
+  },
+};
+
+export function getMoodConfig(mood: MusicMood): MoodConfig {
+  return MUSIC_MOODS[mood] ?? MUSIC_MOODS.polity;
+}
+
+/** MIDI note number → frequency in Hz. */
+export function noteToFreq(midi: number): number {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+/** Deterministic PRNG so patterns are reproducible in tests yet varied in play. */
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** A deterministic melodic contour (scale indices) of the given length. */
+export function buildPattern(seed: number, scaleLength: number, length: number): number[] {
+  const rand = mulberry32(seed);
+  const notes: number[] = [];
+  for (let i = 0; i < length; i += 1) {
+    notes.push(Math.floor(rand() * scaleLength));
+  }
+  return notes;
+}
+
+class AmbientMusicDirector {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private padBus: GainNode | null = null;
+  private muted = false;
+  private started = false;
+  private mood: MusicMood = 'title';
+  private nextStepTime = 0;
+  private stepIndex = 0;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private seed = 7;
+
+  public start(): void {
+    if (typeof window === 'undefined') return;
+    if (this.started) return;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+
+    this.ctx = new AudioCtx();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.14;
+    this.master.connect(this.ctx.destination);
+
+    this.padBus = this.ctx.createGain();
+    this.padBus.gain.value = 0.5;
+    this.padBus.connect(this.master);
+
+    // A gentle reverb-ish send via a short feedback delay.
+    const delay = this.ctx.createDelay(0.6);
+    delay.delayTime.value = 0.32;
+    const feedback = this.ctx.createGain();
+    feedback.gain.value = 0.28;
+    const wet = this.ctx.createGain();
+    wet.gain.value = 0.4;
+    delay.connect(feedback);
+    feedback.connect(delay);
+    delay.connect(wet);
+    wet.connect(this.master);
+
+    this.started = true;
+    this.nextStepTime = this.ctx.currentTime + 0.2;
+    this.timer = setInterval(() => this.scheduler(), 90);
+    this.scheduler();
+  }
+
+  public stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    this.started = false;
+    this.master?.disconnect();
+    this.ctx?.close().catch(() => {});
+    this.ctx = null;
+    this.master = null;
+    this.padBus = null;
+  }
+
+  public setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(muted ? 0 : 0.14, this.ctx.currentTime, 0.15);
+    }
+  }
+
+  public setMood(mood: MusicMood): void {
+    if (this.mood === mood) return;
+    this.mood = mood;
+    // Vary the melodic seed per mood change for an evolving feel.
+    this.seed = mulberry32(this.seed ^ mood.length * 1013)() * 100000;
+    this.stepIndex = 0;
+  }
+
+  private scheduler(): void {
+    if (!this.ctx || !this.master) return;
+    const ctx = this.ctx;
+    const lookahead = 0.35;
+    while (this.nextStepTime < ctx.currentTime + lookahead) {
+      this.scheduleStep(this.stepIndex, this.nextStepTime);
+      const cfg = getMoodConfig(this.mood);
+      const stepDur = 60 / cfg.tempoBpm / 2; // 8th notes
+      this.nextStepTime += stepDur;
+      this.stepIndex = (this.stepIndex + 1) % 8;
+    }
+  }
+
+  private scheduleStep(step: number, time: number): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const cfg = getMoodConfig(this.mood);
+    const scale = cfg.scale;
+    const rand = mulberry32(this.seed + Math.floor(time * 1000));
+
+    // Pad chord every 8 steps (once per bar): a slow, filtered triad.
+    if (step === 0 && cfg.layers.pad > 0.02) {
+      const chord = [cfg.rootMidi, cfg.rootMidi + scale[2], cfg.rootMidi + scale[4], cfg.rootMidi + 12];
+      chord.forEach((m, i) => {
+        this.tone(noteToFreq(m), 6.4, 'sine', 0.05 * cfg.layers.pad, time + i * 0.02, 0.9);
+      });
+    }
+
+    // Choir swell on the off-bar.
+    if (step === 4 && cfg.layers.choir > 0.02) {
+      const choirNote = cfg.rootMidi + scale[4] + 12;
+      this.tone(noteToFreq(choirNote), 5.0, 'triangle', 0.035 * cfg.layers.choir, time, 1.4);
+    }
+
+    // Harp arpeggio: probabilistic notes on eighth steps.
+    if (cfg.layers.harp > 0.02 && rand() < 0.55 + cfg.layers.harp * 0.3) {
+      const degree = Math.floor(rand() * scale.length);
+      const octave = rand() < 0.35 ? 24 : 12;
+      this.tone(noteToFreq(cfg.rootMidi + 12 + scale[degree] + octave), 0.5, 'triangle', 0.03 * cfg.layers.harp, time, 0.5);
+    }
+
+    // Percussion from the mood's pattern.
+    if (cfg.percussionPattern[step] && cfg.layers.drums > 0.02) {
+      this.drum(time, cfg.layers.drums);
+    }
+
+    // Bell accent, rare.
+    if (rand() < 0.06 && cfg.layers.bell > 0.02) {
+      this.tone(noteToFreq(cfg.rootMidi + 24 + scale[Math.floor(rand() * scale.length)]), 1.6, 'sine', 0.03 * cfg.layers.bell, time, 0.4);
+    }
+  }
+
+  private tone(freq: number, dur: number, type: OscillatorType, peak: number, when: number, attack = 0.02): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.padBus) return;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, when);
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.linearRampToValueAtTime(Math.max(0.0001, peak), when + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    osc.connect(gain);
+    gain.connect(this.padBus);
+    osc.start(when);
+    osc.stop(when + dur + 0.05);
+  }
+
+  private drum(when: number, intensity: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.padBus) return;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(120, when);
+    osc.frequency.exponentialRampToValueAtTime(42, when + 0.18);
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.linearRampToValueAtTime(0.06 * intensity, when + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.22);
+    osc.connect(gain);
+    gain.connect(this.padBus);
+    osc.start(when);
+    osc.stop(when + 0.26);
+  }
+}
+
+export const musicEngine = new AmbientMusicDirector();

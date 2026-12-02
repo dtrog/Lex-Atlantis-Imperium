@@ -18,6 +18,8 @@ import { TitleScreen } from './components/TitleScreen';
 import { WarTableView } from './components/WarTableView';
 import { applyAudienceOutcome, AudienceOutcome } from './game/audienceEngine';
 import { audioEngine } from './game/audio';
+import { musicEngine } from './game/musicEngine';
+import { PunishmentCeremony } from './components/PunishmentCeremony';
 import {
   createInitialDemoResults,
   DEMO_WALKTHROUGH_STEPS,
@@ -198,12 +200,43 @@ export default function App() {
   const [saveModalOpen, setSaveModalOpen] = useState<boolean>(false);
   const [saveModalMode, setSaveModalMode] = useState<'both' | 'load_only'>('both');
   const [systemToast, setSystemToast] = useState<string | null>(null);
+  const [punishmentCeremony, setPunishmentCeremony] = useState<{
+    offenderName: string;
+    clause: string;
+    mode: 'beasts' | 'harsher';
+  } | null>(null);
   const [screen, setScreen] = useState<GameScreen>(autostart ? 'playing' : 'title');
   const [theater, setTheater] = useState<ActiveTheater>('polity');
   const [campaign, setCampaign] = useState<CampaignState>(() => createInitialCampaign(DEFAULT_PROFILE));
   const [combat, setCombat] = useState<CombatState | null>(null);
   const [muted, setMuted] = useState<boolean>(false);
   const [sandboxContinued, setSandboxContinued] = useState<boolean>(false);
+
+  // --- Ambient music director (layered, mood-adaptive procedural score) ---
+  useEffect(() => {
+    const startMusic = () => {
+      musicEngine.start();
+      musicEngine.setMuted(muted);
+    };
+    // Browsers require a user gesture before audio can begin.
+    window.addEventListener('pointerdown', startMusic, { once: true });
+    window.addEventListener('keydown', startMusic, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', startMusic);
+      window.removeEventListener('keydown', startMusic);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    musicEngine.setMuted(muted);
+  }, [muted]);
+
+  useEffect(() => {
+    musicEngine.setMood(screen === 'title' ? 'title' : theater);
+  }, [screen, theater]);
+
+  useEffect(() => () => musicEngine.stop(), []);
 
   // Dynamically synthesized Gemini AI laws & missions
   const [extraLaws, setExtraLaws] = useState<ImperialLaw[]>([]);
@@ -926,9 +959,15 @@ export default function App() {
               setCampaign((prev) => accuseOfCrime(prev, targetId, targetKind, chargeId, true));
             }}
             onEnactPunishment={(accusationId, mode) => {
+              const accusation = campaign.accusations.find((a) => a.id === accusationId);
               setCampaign((prev) => enactPunishment(prev, accusationId, mode));
               if (mode === 'beasts') {
                 audioEngine.playAttack(true);
+                setPunishmentCeremony({
+                  offenderName: accusation?.targetName ?? 'The Accused',
+                  clause: accusation?.clauseRef ?? '§9.2 Damnatio ad Bestias',
+                  mode: 'beasts',
+                });
                 launchCombatMission(campaign.nations[0].id, 'gladiator_games');
               } else {
                 audioEngine.playClick();
@@ -1051,10 +1090,16 @@ export default function App() {
               setCampaign((prev) => bargainWithImperator(prev, approach));
             }}
             onObeyImperialMandate={(harsher) => {
+              const mandate = campaign.imperialMandate;
               audioEngine.playClick();
               setCampaign((prev) => obeyImperialMandate(prev, harsher));
               if (harsher) {
                 // The punishment is enacted before the Imperium's eyes — in the Amphitheater.
+                setPunishmentCeremony({
+                  offenderName: mandate?.childName ?? 'The Accused',
+                  clause: mandate?.clauseRef ?? '§9.4 De Poenis et Carcere',
+                  mode: 'harsher',
+                });
                 launchCombatMission(campaign.nations[0].id, 'gladiator_games');
               }
             }}
@@ -1590,6 +1635,15 @@ export default function App() {
         >
           {systemToast}
         </div>
+      )}
+
+      {punishmentCeremony && (
+        <PunishmentCeremony
+          offenderName={punishmentCeremony.offenderName}
+          clause={punishmentCeremony.clause}
+          mode={punishmentCeremony.mode}
+          onDismiss={() => setPunishmentCeremony(null)}
+        />
       )}
 
       {screen === 'playing' && (
