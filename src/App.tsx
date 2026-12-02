@@ -169,6 +169,7 @@ import { trainBeast, breedBeasts, enterArenaCompetition, enterSentientInArena } 
 import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeastBout, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio } from './game/beastLabEngine';
 import { BeastArenaBout3D } from './components/BeastArenaBout3D';
 import { TechTreeModal } from './components/TechTreeModal';
+import { CompanionGuideModal } from './components/CompanionGuideModal';
 import { Interrogation3D } from './components/Interrogation3D';
 import { BeastBreeding3D } from './components/BeastBreeding3D';
 import { Zersetzung3D } from './components/Zersetzung3D';
@@ -243,6 +244,8 @@ export default function App() {
     prize: number;
   } | null>(null);
   const [techTreeOpen, setTechTreeOpen] = useState<boolean>(false);
+  const [companionGuideOpen, setCompanionGuideOpen] = useState<boolean>(false);
+  const [guidePolityTab, setGuidePolityTab] = useState<'citizens' | 'swarm' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle' | null>(null);
   const [interrogation3D, setInterrogation3D] = useState<{ prisonerName: string; techniqueName: string } | null>(null);
   const [zersetzung3D, setZersetzung3D] = useState<{ targetName: string; techniqueId: string; techniqueName: string } | null>(null);
   const [tortureDungeon3D, setTortureDungeon3D] = useState<boolean>(false);
@@ -923,7 +926,8 @@ export default function App() {
         {theater === 'polity' && (
           <PolityView
             campaign={campaign}
-            externalSubTab={demoActive ? demoPolityTab : null}
+            onOpenCompanionGuide={() => setCompanionGuideOpen(true)}
+            externalSubTab={demoActive ? demoPolityTab : guidePolityTab}
             onAnswerVetting={(inquiryId, optionIdx) => {
               audioEngine.playClick();
               const res = answerVettingInquiry(campaign, inquiryId, optionIdx);
@@ -2135,6 +2139,22 @@ export default function App() {
 
       {slaveRanch3D && (
         <SlaveRanch3D slaveNames={campaign.slaves.map((sl) => sl.name)} onClose={() => setSlaveRanch3D(false)} />
+      )}
+
+      {companionGuideOpen && (
+        <CompanionGuideModal
+          campaign={campaign}
+          onClose={() => setCompanionGuideOpen(false)}
+          onNavigate={(action) => {
+            setTheater(action.theater);
+            if (action.politySubTab) {
+              // Force the PolityView external-sub-tab effect to re-fire even if unchanged.
+              setGuidePolityTab(null);
+              window.setTimeout(() => setGuidePolityTab(action.politySubTab ?? null), 0);
+            }
+            setCompanionGuideOpen(false);
+          }}
+        />
       )}
 
       {techTreeOpen && (

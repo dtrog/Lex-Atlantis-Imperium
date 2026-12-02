@@ -46,6 +46,7 @@ interface SwarmCommandPanelProps {
   onStartLanguageForge: (swarmId: string) => void;
   onForgeLanguageStep: (languageId: string, approach: 'verified' | 'rush') => void;
   onAdoptLinguaFranca: () => void;
+  onOpenCompanionGuide: () => void;
 }
 
 const OPERATION_LABELS: Record<SwarmOperationKind, string> = {
@@ -101,6 +102,7 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
   onStartLanguageForge,
   onForgeLanguageStep,
   onAdoptLinguaFranca,
+  onOpenCompanionGuide,
 }) => {
   const swarms = campaign.swarms ?? [];
   const comms = campaign.swarmComms ?? [];
@@ -250,6 +252,13 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenCompanionGuide}
+            className="px-3 py-1.5 rounded border border-[#3EE8D2] bg-[#112A2B] text-[#8CF5E7] text-xs font-display uppercase tracking-wider hover:bg-[#17393B]"
+          >
+            Companion Guide
+          </button>
           <button
             type="button"
             onClick={() => setBuilderOpen((v) => !v)}

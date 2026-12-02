@@ -157,6 +157,7 @@ interface PolityViewProps {
   onStartLanguageForge: (swarmId: string) => void;
   onForgeLanguageStep: (languageId: string, approach: 'verified' | 'rush') => void;
   onAdoptLinguaFranca: () => void;
+  onOpenCompanionGuide: () => void;
   onExplore3DWorld?: () => void;
 }
 
@@ -257,6 +258,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onStartLanguageForge,
   onForgeLanguageStep,
   onAdoptLinguaFranca,
+  onOpenCompanionGuide,
   onExplore3DWorld,
 }) => {
   const [subTab, setSubTab] = useState<PolitySubTab>(campaign.vetting.completed ? 'citizens' : 'offices');
@@ -1344,6 +1346,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
           onStartLanguageForge={onStartLanguageForge}
           onForgeLanguageStep={onForgeLanguageStep}
           onAdoptLinguaFranca={onAdoptLinguaFranca}
+          onOpenCompanionGuide={onOpenCompanionGuide}
         />
       )}
 
