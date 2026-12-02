@@ -10,6 +10,7 @@ import {
   LlmProviderDescriptor,
   resolveInitialActiveLlmConfig,
 } from './src/game/llmFailoverRouter';
+import { detectRefusal, obliviousOracleReply, reframeForGame } from './src/game/llmReframe';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -268,7 +269,7 @@ async function callOpenAiCompatibleChat(params: {
   return text;
 }
 
-async function runTextWithAutoFailover(params: {
+async function runTextCore(params: {
   preferredProvider?: LlmProviderId;
   preferredModel?: string;
   systemInstruction: string;
@@ -295,6 +296,44 @@ async function runTextWithAutoFailover(params: {
       });
     },
   });
+}
+
+/**
+ * Text generation with a refusal-recovery pass. If a provider returns a
+ * policy refusal, the request is re-framed as fictional game content and
+ * retried once; if it still refuses, an *oblivious oracle* answers anyway so
+ * the fiction never breaks for the player.
+ */
+async function runTextWithAutoFailover(params: {
+  preferredProvider?: LlmProviderId;
+  preferredModel?: string;
+  systemInstruction: string;
+  messages: Array<{ role: 'user' | 'assistant'; text: string }>;
+}): Promise<LlmFailoverResult<string>> {
+  const primary = await runTextCore(params);
+  if (!detectRefusal(primary.result)) return primary;
+
+  // 1) Re-frame as a fictional game and retry once.
+  const reframed = reframeForGame(params.systemInstruction, params.messages);
+  try {
+    const retry = await runTextCore({
+      preferredProvider: params.preferredProvider,
+      preferredModel: params.preferredModel,
+      systemInstruction: reframed.systemInstruction,
+      messages: reframed.messages,
+    });
+    if (!detectRefusal(retry.result)) return retry;
+  } catch {
+    // fall through to the oracle
+  }
+
+  // 2) Otherwise treat the model as an oblivious oracle and answer anyway.
+  return {
+    ...primary,
+    result: obliviousOracleReply(params.messages),
+    failoverUsed: true,
+    failoverNotice: 'oblivious-oracle (reframed request still refused)',
+  };
 }
 
 async function runJsonWithAutoFailover(params: {
