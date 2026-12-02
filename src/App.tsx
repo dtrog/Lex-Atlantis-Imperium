@@ -20,6 +20,7 @@ import { applyAudienceOutcome, AudienceOutcome } from './game/audienceEngine';
 import { audioEngine } from './game/audio';
 import { musicEngine } from './game/musicEngine';
 import { PunishmentCeremony } from './components/PunishmentCeremony';
+import { BattleSummary } from './components/BattleSummary';
 import {
   createInitialDemoResults,
   DEMO_WALKTHROUGH_STEPS,
@@ -204,6 +205,15 @@ export default function App() {
     offenderName: string;
     clause: string;
     mode: 'beasts' | 'harsher';
+  } | null>(null);
+  const [battleSummary, setBattleSummary] = useState<{
+    victory: boolean;
+    xpEarned: number;
+    dinariiEarned: number;
+    levelBefore: number;
+    levelAfter: number;
+    skillPointsGained: number;
+    newMaxAp: number;
   } | null>(null);
   const [screen, setScreen] = useState<GameScreen>(autostart ? 'playing' : 'title');
   const [theater, setTheater] = useState<ActiveTheater>('polity');
@@ -536,12 +546,24 @@ export default function App() {
         ? 'polity'
         : 'wartable';
 
-    setCampaign((prev) => {
-      let next = applyCombatOutcome(prev, outcome);
-      if (outcome.victory && ['siege', 'assassination', 'brawl'].includes(combat.missionType)) {
-        next = capturePrisoner(next, outcome.nationId, combat.missionType as Prisoner['source']);
-      }
-      return next;
+    const levelBefore = campaign.level;
+    let next = applyCombatOutcome(campaign, outcome);
+    if (outcome.victory && ['siege', 'assassination', 'brawl'].includes(combat.missionType)) {
+      next = capturePrisoner(next, outcome.nationId, combat.missionType as Prisoner['source']);
+    }
+    const levelAfter = next.level;
+    const skillPointsGained = next.skillPoints - campaign.skillPoints;
+    const newMaxAp = Math.min(6, 2 + Math.floor(levelAfter / 3));
+
+    setCampaign(next);
+    setBattleSummary({
+      victory: outcome.victory,
+      xpEarned: next.xp - campaign.xp,
+      dinariiEarned: next.dinarii - campaign.dinarii,
+      levelBefore,
+      levelAfter,
+      skillPointsGained,
+      newMaxAp,
     });
     setCombat(null);
     setTheater(returnTheater);
@@ -1643,6 +1665,19 @@ export default function App() {
           clause={punishmentCeremony.clause}
           mode={punishmentCeremony.mode}
           onDismiss={() => setPunishmentCeremony(null)}
+        />
+      )}
+
+      {battleSummary && (
+        <BattleSummary
+          victory={battleSummary.victory}
+          xpEarned={battleSummary.xpEarned}
+          dinariiEarned={battleSummary.dinariiEarned}
+          levelBefore={battleSummary.levelBefore}
+          levelAfter={battleSummary.levelAfter}
+          skillPointsGained={battleSummary.skillPointsGained}
+          newMaxAp={battleSummary.newMaxAp}
+          onDismiss={() => setBattleSummary(null)}
         />
       )}
 

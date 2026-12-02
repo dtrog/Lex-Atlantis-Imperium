@@ -58,6 +58,14 @@ const PLAYER_CLOAK = 0x2c4a4a;
 const ENEMY_ARMOR = 0xa8202c;
 const ENEMY_CLOAK = 0x20141a;
 
+const MISSION_TITLES: Record<string, string> = {
+  gladiator_games: 'Amphitheatrum Atlantidis',
+  vetting_duel: 'Gladiatorum Sodalitas',
+  brawl: 'Under-Forum Brawl',
+  siege: 'Tactical Siege',
+  assassination: 'Covert Strike',
+};
+
 /** A camera-facing "ENEMY" billboard plus a red base disc to mark hostiles. */
 function buildEnemyMarkers(): THREE.Object3D[] {
   const markers: THREE.Object3D[] = [];
@@ -108,6 +116,29 @@ function buildEnemyMarkers(): THREE.Object3D[] {
   return markers;
 }
 
+/** A gold base disc to mark the player-controlled sovereign. */
+function buildHeroMarker(): THREE.Object3D[] {
+  const markers: THREE.Object3D[] = [];
+  const disc = new THREE.Mesh(
+    new THREE.CircleGeometry(0.95, 40),
+    new THREE.MeshBasicMaterial({ color: 0xd4a44a, transparent: true, opacity: 0.5, depthWrite: false })
+  );
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.y = 0.05;
+  disc.renderOrder = 2;
+  markers.push(disc);
+
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(1.0, 0.07, 8, 40),
+    new THREE.MeshBasicMaterial({ color: 0xf5dba0 })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.07;
+  ring.renderOrder = 2;
+  markers.push(ring);
+  return markers;
+}
+
 function disposeObject3D(obj: THREE.Object3D): void {
   obj.traverse((child) => {
     const mesh = child as THREE.Mesh;
@@ -137,7 +168,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
 
   const playerUnits = combat.units.filter((u) => u.faction === 'player' && u.hp > 0);
   const enemyUnits = combat.units.filter((u) => u.faction === 'enemy' && u.hp > 0);
-  const selectedUnit = combat.units.find((u) => u.id === selectedUnitId) ?? playerUnits[0];
+  // Only the sovereign is player-controlled; allied NPCs fight autonomously.
+  const npcUnits = playerUnits.filter((u) => u.controller === 'npc');
+  const controllableUnits = playerUnits.filter((u) => u.controller !== 'npc');
+  const selectedUnit = controllableUnits.find((u) => u.id === selectedUnitId) ?? controllableUnits[0];
 
   // --- Three.js scene lifecycle -------------------------------------------------
   useEffect(() => {
@@ -308,6 +342,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             const enemyMarkers = buildEnemyMarkers();
             enemyMarkers.forEach((m) => rig.root.add(m));
             markers.push(...enemyMarkers);
+          } else if (unit.faction === 'player' && unit.controller !== 'npc') {
+            const heroMarkers = buildHeroMarker();
+            heroMarkers.forEach((m) => rig.root.add(m));
+            markers.push(...heroMarkers);
           }
           actor = {
             rig,
@@ -416,11 +454,22 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     ? selectedUnit.abilityIds.map((id) => COMBAT_ABILITIES[id]).filter(Boolean)
     : [];
 
+  const xpIntoLevel = campaign.xp % 150;
+  const xpPct = Math.round((xpIntoLevel / 150) * 100);
+  const missionTitle = MISSION_TITLES[combat.missionType] ?? 'Tactical Engagement';
+
   return (
     <div className="relative w-full h-full min-h-[480px] bg-[#0B0A0C] select-none">
       <div ref={containerRef} className="absolute inset-0" />
+      {/* Arena banner */}
+      <div className="absolute top-2 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
+        <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1 font-display text-[11px] uppercase tracking-[0.25em] text-[#C89B54]">
+          {missionTitle}
+        </div>
+      </div>
+
       {/* HUD */}
-      <div className="absolute top-2 left-2 right-2 flex flex-wrap items-center gap-2 z-10 pointer-events-none">
+      <div className="absolute top-2 left-2 right-2 flex flex-wrap items-start gap-2 z-10 pointer-events-none">
         <div className="pointer-events-auto bg-[#0B0A0C]/92 border border-[#3B322B] rounded px-2 py-1.5 text-[11px] font-mono-num text-[#C6BAA6]">
           {combat.phase === 'victory'
             ? 'Victory — all enemies defeated'
@@ -435,6 +484,16 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             Enemies remaining: <strong>{enemyUnits.length}</strong> · Click a red <strong>ENEMY</strong> to attack{moveMode ? ' · Move mode: click to advance' : ''}
           </div>
         )}
+        <div className="pointer-events-auto ml-auto bg-[#0B0A0C]/92 border border-[#3B322B] rounded px-2.5 py-1.5 text-right">
+          <div className="text-[11px] font-mono-num text-[#C6BAA6]">
+            Level <strong className="text-[#F5DBA0]">{campaign.level}</strong>
+            {campaign.skillPoints > 0 && <span className="ml-2 text-[#7CE0C9]">+{campaign.skillPoints} SP</span>}
+          </div>
+          <div className="w-28 h-1.5 bg-[#0F0D12] rounded overflow-hidden mt-1">
+            <div className="h-full bg-[#D4A44A]" style={{ width: `${xpPct}%` }} />
+          </div>
+          <div className="text-[9px] font-mono-num text-[#8B7B63] mt-0.5">{campaign.xp} XP</div>
+        </div>
       </div>
 
       <div className="absolute bottom-2 left-2 right-2 z-10 space-y-2">
@@ -453,10 +512,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           </button>
         )}
 
-        {/* Unit tabs */}
+        {/* Unit tabs — the sovereign is controllable; allies fight autonomously */}
         {combat.phase === 'player' && (
-          <div className="flex flex-wrap gap-1.5">
-            {playerUnits.map((u) => (
+          <div className="flex flex-wrap gap-1.5 items-center">
+            {controllableUnits.map((u) => (
               <button
                 key={u.id}
                 type="button"
@@ -470,10 +529,19 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                   ? 'bg-[#251E18] border-[#E0B04E] text-[#F5DBA0]'
                   : 'bg-[#121016] border-[#2E3142] text-[#A4AEBF]'
               }`}
-            >
-              {u.name} · AP {u.ap} · HP {u.hp}/{u.maxHp}
-            </button>
-          ))}
+              >
+                {u.name} · AP {u.ap}/{u.maxAp} · HP {u.hp}/{u.maxHp}
+              </button>
+            ))}
+            {npcUnits.map((u) => (
+              <div
+                key={u.id}
+                title="Allied NPC — fights autonomously"
+                className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#2E3142]/60 bg-[#0F1116] text-[#8B95A8]"
+              >
+                {u.name} · AUTO · HP {u.hp}/{u.maxHp}
+              </div>
+            ))}
           </div>
         )}
 

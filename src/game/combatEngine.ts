@@ -568,6 +568,8 @@ export function createCombatEncounter(
   const startingShield = bonuses.companion.id === 'logician' ? 16 : 6;
   const powerScale = Math.max(1, nation.garrisonPower);
   const regFactor = Math.round(nation.regulatoryGrip / 35);
+  // Leveling grants the sovereign more Action Points (2 at level 1, +1 per 3 levels, capped at 6).
+  const heroMaxAp = Math.min(6, 2 + Math.floor(campaign.level / 3));
 
   const heroUnit: CombatUnit = {
     id: 'hero',
@@ -579,8 +581,8 @@ export function createCombatEncounter(
     hp: bonuses.maxHp,
     maxHp: bonuses.maxHp,
     shield: startingShield,
-    ap: 2,
-    maxAp: 2,
+    ap: heroMaxAp,
+    maxAp: heroMaxAp,
     attack: bonuses.attack,
     armor: bonuses.armor,
     moveRange: bonuses.moveRange,

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyCombatOutcome, createInitialCampaign } from './strategyEngine';
+import { createCombatEncounter } from './combatEngine';
 import type { CampaignState, CombatOutcome, MissionType } from './types';
 
 const PROFILE = {
@@ -45,4 +46,22 @@ test('gladiator defeat still grants a purse and experience', () => {
   assert.ok(next.dinarii > base.dinarii, 'a lost fight still pays a consolation purse');
   assert.ok(next.dominance < base.dominance, 'but the crowd sees you lose');
   assert.ok(next.civicSkills.brawling > base.civicSkills.brawling, 'and you still learn brawling');
+});
+
+test('leveling up grants the sovereign more Action Points (capped at 6)', () => {
+  const base: CampaignState = createInitialCampaign(PROFILE);
+  const nation = base.nations.find((n) => n.stance === 'hostile')!;
+  const heroMaxAp = (level: number) => Math.min(6, 2 + Math.floor(level / 3));
+
+  const lvl1 = createCombatEncounter(nation, 'gladiator_games', { ...base, level: 1 });
+  assert.equal(lvl1.units.find((u) => u.id === 'hero')!.maxAp, heroMaxAp(1), 'level 1 → 2 AP');
+
+  const lvl3 = createCombatEncounter(nation, 'gladiator_games', { ...base, level: 3 });
+  assert.equal(lvl3.units.find((u) => u.id === 'hero')!.maxAp, heroMaxAp(3), 'level 3 → 3 AP');
+
+  const lvl9 = createCombatEncounter(nation, 'gladiator_games', { ...base, level: 9 });
+  assert.equal(lvl9.units.find((u) => u.id === 'hero')!.maxAp, heroMaxAp(9), 'level 9 → 5 AP');
+
+  const lvl20 = createCombatEncounter(nation, 'gladiator_games', { ...base, level: 20 });
+  assert.equal(lvl20.units.find((u) => u.id === 'hero')!.maxAp, 6, 'AP capped at 6');
 });
