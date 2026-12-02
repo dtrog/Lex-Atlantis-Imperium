@@ -154,7 +154,7 @@ import {
   transferToPersonal,
   transferToImperial,
 } from './game/financeEngine';
-import { capturePrisoner, interrogatePrisoner, makeExample } from './game/tortureEngine';
+import { capturePrisoner, interrogatePrisoner, makeExample, beastInterrogation } from './game/tortureEngine';
 import { spreadPropaganda, applyZersetzung, adjustStateControl } from './game/propagandaEngine';
 import { enslaveInmate, tortureInmate, experimentOnInmate, developWonderWeapon, deployWonderWeapon } from './game/psychwarEngine';
 import { chooseEugenicsTraits, terminateUnfitHeir, enslaveUnfitHeir, terminateUnfitLineage } from './game/eugenicsEngine';
@@ -1084,6 +1084,14 @@ export default function App() {
               audioEngine.playAttack(true);
               setCampaign((prev) => {
                 const res = makeExample(prev, prisonerId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onBeastInterrogation={(prisonerId, beastId) => {
+              audioEngine.playAttack(true);
+              setCampaign((prev) => {
+                const res = beastInterrogation(prev, prisonerId, beastId);
                 if (!res.ok) showToast(res.message);
                 return res.state;
               });

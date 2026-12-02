@@ -113,3 +113,39 @@ export function makeExample(
   state = recordDeed(state, 'execution', `Made an example of ${prisoner.name}.`);
   return { state, ok: true, message: `${prisoner.name} made an example (deterrence ${deterrent}).` };
 }
+
+/**
+ * Beast-assisted interrogation — the interspecies war-stock bred for combat is
+ * loosed upon a prisoner. A bred or mutated beast is far more terrifying and
+ * breaks a captive faster, yielding greater intelligence.
+ */
+export function beastInterrogation(
+  campaign: CampaignState,
+  prisonerId: string,
+  beastId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const prisoner = (campaign.prisoners ?? []).find((p) => p.id === prisonerId);
+  if (!prisoner) return { state: campaign, ok: false, message: 'Prisoner not found.' };
+  if (prisoner.broken) return { state: campaign, ok: false, message: 'This prisoner has already been broken.' };
+  const beast = campaign.pets.find((b) => b.id === beastId);
+  if (!beast) return { state: campaign, ok: false, message: 'Beast not found.' };
+  if (!beast.tamed) return { state: campaign, ok: false, message: 'Tame the beast first.' };
+
+  const bred = (beast.generation ?? 0) >= 1 || (beast.mutations ?? []).length > 0;
+  const terror = beast.stats.attack + (beast.mutations?.length ?? 0) * 5 + (beast.generation ?? 0) * 3;
+  const intel = Math.round(prisoner.infoValue * (1 + terror / 100) * (bred ? 1.4 : 1));
+  const officeBonus = campaign.currentOfficeId === 'interrogator' || campaign.currentOfficeId === 'torturer' ? 1.4 : 1;
+  const reward = Math.round(intel * 2.2 * officeBonus);
+
+  let state: CampaignState = {
+    ...campaign,
+    dinarii: campaign.dinarii + reward,
+    prisoners: campaign.prisoners.map((p) => (p.id === prisonerId ? { ...p, broken: true } : p)),
+    pets: campaign.pets.map((b) => (b.id === beastId ? { ...b, loyalty: clamp(b.loyalty + 6, 0, 100) } : b)),
+    ethicalScore: clamp(campaign.ethicalScore - (bred ? 24 : 18), -100, 100),
+    alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 3, shadow: campaign.alignment.shadow + 4 },
+    markusBriefing: `${beast.name} was loosed upon ${prisoner.name} — the prisoner broke in terror and yielded ${reward} DA of intelligence.`,
+  };
+  state = recordDeed(state, 'torture', `Used ${beast.name} to interrogate ${prisoner.name}.`);
+  return { state, ok: true, message: state.markusBriefing };
+}

@@ -77,6 +77,7 @@ interface PolityViewProps {
   onFinanceAction: (action: 'borrow_personal' | 'repay_personal' | 'borrow_imperial' | 'repay_imperial' | 'embezzle' | 'invest', amount: number) => void;
   onInterrogatePrisoner: (prisonerId: string, techniqueId: string) => void;
   onMakeExample: (prisonerId: string) => void;
+  onBeastInterrogation: (prisonerId: string, beastId: string) => void;
   onApplyZersetzung: (targetId: string, targetKind: 'agent' | 'heir' | 'slave', techniqueId: string) => void;
   onEnslaveInmate: (inmateId: string) => void;
   onTortureInmate: (inmateId: string) => void;
@@ -187,6 +188,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onFinanceAction,
   onInterrogatePrisoner,
   onMakeExample,
+  onBeastInterrogation,
   onApplyZersetzung,
   onEnslaveInmate,
   onTortureInmate,
@@ -682,6 +684,18 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     >
                       Make an Example (Deterrent)
                     </button>
+                    {(() => {
+                      const beast = campaign.pets.find((b) => b.tamed);
+                      return beast ? (
+                        <button
+                          type="button"
+                          onClick={() => onBeastInterrogation(prisoner.id, beast.id)}
+                          className="w-full px-2.5 py-1.5 rounded border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] text-[10px] font-display uppercase hover:border-[#B778D6]"
+                        >
+                          Loose the Beast: {beast.name.split(' (')[0]}
+                        </button>
+                      ) : null;
+                    })()}
                   </>
                 )}
               </div>

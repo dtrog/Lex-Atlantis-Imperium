@@ -62,3 +62,34 @@ test('making an example deters enemies and brands the player an Executioner', ()
   assert.ok(res.state.oppositionPower < oppBefore, 'deterrence lowers opposition');
   assert.ok(computeBrands(res.state).includes('Executioner'), 'branded an Executioner');
 });
+
+test('the bred war-stock can be loosed on prisoners for interrogation', async () => {
+  const { beastInterrogation } = await import('./tortureEngine');
+  const base: CampaignState = createInitialCampaign(PROFILE);
+  const prisoner = {
+    id: 'pr_beast',
+    name: 'Kael',
+    originNationId: 'europa',
+    originNationName: 'Europan Regulatory Directorate',
+    source: 'siege' as const,
+    capturedCycle: 0,
+    infoValue: 60,
+    broken: false,
+  };
+  const state: CampaignState = { ...base, dinarii: 5000, prisoners: [prisoner] };
+  const plainBeast = state.pets[0];
+
+  const plain = beastInterrogation(state, prisoner.id, plainBeast.id);
+  assert.equal(plain.ok, true);
+  assert.equal(plain.state.prisoners[0].broken, true);
+
+  // A bred, mutated beast is more terrifying and yields more.
+  const bredBeast = { ...plainBeast, mutations: ['genetic_splice', 'sentient_hybrid'], generation: 2 };
+  const bredState: CampaignState = { ...state, pets: [bredBeast] };
+  const bred = beastInterrogation(bredState, prisoner.id, bredBeast.id);
+  assert.equal(bred.ok, true);
+  const plainReward = plain.state.dinarii - state.dinarii;
+  const bredReward = bred.state.dinarii - state.dinarii;
+  assert.ok(bredReward > plainReward, 'a bred beast extracts more intelligence');
+  assert.ok(computeBrands(plain.state).includes('Torturer'));
+});

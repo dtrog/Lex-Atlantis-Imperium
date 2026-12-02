@@ -175,6 +175,9 @@ Those bred (generation ≥ 1) or mutated beasts form the **Legio Superorganico**
 
 So the pipeline is: **breed / clone → mutate → commit to the Legio → unleash on a nation for fear or conquest.**
 
+### Beasts in the torture dungeon
+The bred and mutated war-stock is not only for the battlefield. In the **Torture Dungeon**, a tamed beast may be **loosed upon a prisoner** (`beastInterrogation`): the beast's attack power, mutations and generation all raise the terror factor, so a bred/mutated monster breaks a captive far faster than any interrogator — extracting more Denarii in intelligence. The prisoner is always broken, the beast gains +6 loyalty from the savagery, and you are branded a **"Torturer"**.
+
 ---
 
 ## 8. Code Reference
