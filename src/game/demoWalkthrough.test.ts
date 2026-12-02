@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildDemoProfile,
   computeDemoCoverageReport,
   createInitialDemoResults,
   DEMO_PROFILE,
   DEMO_WALKTHROUGH_STEPS,
   executeDemoStep,
+  randomDemoMoralPath,
 } from './demoWalkthrough';
 import { StorageLike } from './saveSystem';
 import { createInitialCampaign } from './strategyEngine';
@@ -23,7 +25,7 @@ function createMemoryStorage(): StorageLike {
   };
 }
 
-test('Interactive Demo Walkthrough executes all 10 feature suites with 100% assertion coverage', () => {
+test('Interactive Demo Walkthrough executes every feature suite with 100% assertion coverage', () => {
   const storage = createMemoryStorage();
   let campaign = createInitialCampaign(DEMO_PROFILE);
   let combat = null;
@@ -55,10 +57,26 @@ test('Interactive Demo Walkthrough executes all 10 feature suites with 100% asse
   }
 
   const report = computeDemoCoverageReport(results);
-  assert.equal(report.totalSteps, 11);
-  assert.equal(report.passedSteps, 11);
+  assert.equal(report.totalSteps, DEMO_WALKTHROUGH_STEPS.length);
+  assert.equal(report.passedSteps, DEMO_WALKTHROUGH_STEPS.length);
   assert.equal(report.failedSteps, 0);
   assert.equal(report.allPassed, true);
   assert.equal(report.coveragePercent, 100);
-  assert.ok(report.totalAssertions >= 33, 'At least 33 concrete feature assertions verified');
+  assert.ok(report.totalAssertions >= 45, 'At least 45 concrete feature assertions verified');
+});
+
+
+test('the demo can be run on either the good or the evil path at random', () => {
+  const paths = new Set<string>();
+  for (let i = 0; i < 40; i += 1) paths.add(randomDemoMoralPath());
+  assert.ok(paths.has('good') || paths.has('evil'), 'a path is always chosen');
+
+  assert.notEqual(buildDemoProfile('evil').sigilId, buildDemoProfile('good').sigilId);
+
+  const evil = executeDemoStep('identity_world', createInitialCampaign(DEMO_PROFILE), null, createMemoryStorage(), 'evil');
+  const good = executeDemoStep('identity_world', createInitialCampaign(DEMO_PROFILE), null, createMemoryStorage(), 'good');
+  assert.ok(evil.campaign.ethicalScore < 0, 'the evil path seeds a negative moral compass');
+  assert.ok(good.campaign.ethicalScore > 0, 'the good path seeds a positive moral compass');
+  assert.ok(evil.assertions.every((a) => a.passed), 'evil identity suite passes');
+  assert.ok(good.assertions.every((a) => a.passed), 'good identity suite passes');
 });

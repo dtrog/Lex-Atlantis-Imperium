@@ -14,6 +14,7 @@ import { ArchitectProposal, CampaignState, CulturaeEntry } from '../game/types';
 import { diagnoseCampaignState, normalizeArchitectProposal } from '../game/worldArchitect';
 import { CitadelScene3D } from './CitadelScene3D';
 import { DocumentationView } from './DocumentationView';
+import { DocsBrowserView } from './DocsBrowserView';
 import { ImperialDioramaCanvas } from './ImperialDioramaCanvas';
 
 interface CodexViewProps {
@@ -27,7 +28,7 @@ interface CodexViewProps {
   onRepairStateAnomalies: () => { fixedCount: number; report: string };
 }
 
-type CodexSection = 'companion' | 'manual' | 'architect' | 'analysis' | 'events' | 'lore';
+type CodexSection = 'companion' | 'manual' | 'docs' | 'architect' | 'analysis' | 'events' | 'lore';
 
 interface WorldEventRow {
   id: string;
@@ -379,6 +380,7 @@ export const CodexView: React.FC<CodexViewProps> = ({
             [
               ['companion', 'Companion Guide'],
               ['manual', 'Manual, Video & Music'],
+              ['docs', 'Documentation'],
               ['architect', `Architect & Judges (${installedFeatures.length})`],
               ['analysis', 'History Analysis'],
               ['events', `Events (${worldEvents.length})`],
@@ -403,6 +405,9 @@ export const CodexView: React.FC<CodexViewProps> = ({
 
       {/* SECTION 0: GRAPHICALLY RICH DOCUMENTATION, PLAYABLE VIDEO & IMPERIAL MUSIC */}
       {section === 'manual' && <DocumentationView onStartDemo={onStartDemo} />}
+
+      {/* MASTER DOCUMENTATION — every guide readably in-game */}
+      {section === 'docs' && <DocsBrowserView />}
 
       {/* SECTION 1: AI COMPANION ILLUSTRATED DOCTRINE, LORE, PURPOSE, HISTORY & CULTURE */}
       {section === 'companion' && (

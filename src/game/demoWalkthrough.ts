@@ -60,6 +60,14 @@ import {
   repairCampaignAnomalies,
   triggerInstalledFeature,
 } from './worldArchitect';
+import { computeGeneticPurity, phrenologyGrade } from './eugenicsGeneticsEngine';
+import { capturePrisoner, interrogatePrisoner } from './tortureEngine';
+import { applyZersetzung, spreadPropaganda } from './propagandaEngine';
+import { computeLegioStrength } from './beastLabEngine';
+import { trainBeast } from './beastArenaEngine';
+import { spawnOperative, stepOperatives } from './operativeEngine';
+import { infiltrateGovernment } from './infiltrationEngine';
+import { declareAtlantisReligion, declareImperatorGod } from './religionEngine';
 
 export type DemoStepId =
   | 'identity_world'
@@ -72,7 +80,12 @@ export type DemoStepId =
   | 'companion_doctrine_lore'
   | 'multi_llm_config'
   | 'architect_judges_bugfix'
-  | 'save_load_docs_media';
+  | 'save_load_docs_media'
+  | 'servitude_eugenics'
+  | 'torture_psyops'
+  | 'beasts_legio'
+  | 'operatives_infiltration'
+  | 'religion_benevolence_deeds';
 
 export interface DemoAssertionResult {
   label: string;
@@ -84,7 +97,7 @@ export interface DemoUiDirective {
   theater: ActiveTheater;
   politySubTab?: 'citizens' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle';
   councilTab?: 'audience' | 'politics' | 'laws' | 'history' | 'codex';
-  codexSection?: 'companion' | 'manual' | 'architect' | 'analysis' | 'events' | 'lore';
+  codexSection?: 'companion' | 'manual' | 'docs' | 'architect' | 'analysis' | 'events' | 'lore';
   envoyOpen?: boolean;
   envoyMode?: 'advisor' | 'maps' | 'llm';
   saveModalOpen?: boolean;
@@ -137,6 +150,29 @@ export const DEMO_PROFILE: CharacterProfile = {
   sigilId: 'aquila',
   traitIds: ['ascetic_jurist', 'silver_tongued'],
 };
+
+/** The demo can be run along either the good or the evil path. */
+export type DemoMoralPath = 'good' | 'evil';
+
+/** Randomly choose the demo's moral path — the run is as likely to be evil as good. */
+export function randomDemoMoralPath(): DemoMoralPath {
+  return Math.random() < 0.5 ? 'good' : 'evil';
+}
+
+/** The evil path: a Machiavellian, shadow-sigil, cold-logician sovereign. */
+export const DEMO_EVIL_PROFILE: CharacterProfile = {
+  name: 'Valeria Aurelia',
+  gender: 'female',
+  roleId: 'arbitrator',
+  companionId: 'logician',
+  sigilId: 'eclipse',
+  traitIds: ['ruthless_machiavellian', 'shadow_fingered'],
+};
+
+/** Build the demo profile for a given moral path. */
+export function buildDemoProfile(path: DemoMoralPath): CharacterProfile {
+  return path === 'evil' ? DEMO_EVIL_PROFILE : DEMO_PROFILE;
+}
 
 export const DEMO_WALKTHROUGH_STEPS: DemoStepSpec[] = [
   {
@@ -369,17 +405,94 @@ export const DEMO_WALKTHROUGH_STEPS: DemoStepSpec[] = [
       saveModalOpen: false,
     },
   },
+  {
+    id: 'servitude_eugenics',
+    stepNumber: 12,
+    title: 'Servitude Economy, Phrenology & Genetic Purity',
+    chapterTag: 'ACT IV · DOMINION',
+    durationMs: 4200,
+    coveredFeatures: [
+      'Slave Economy: captured captives working',
+      'Phrenology Grade & Score',
+      'Genetic Purity Gauge',
+      'Eugenics Trait Standard',
+    ],
+    narration:
+      'Registering a foreign captive in the servitude economy, reading the cranial “worth” by phrenology, and computing the Imperium’s genetic purity.',
+    ui: { theater: 'polity', politySubTab: 'offices', envoyOpen: false, saveModalOpen: false },
+  },
+  {
+    id: 'torture_psyops',
+    stepNumber: 13,
+    title: 'Torture Dungeon, Propaganda & Zersetzung',
+    chapterTag: 'ACT IV · FEAR',
+    durationMs: 4600,
+    coveredFeatures: [
+      'Prisoner Capture & Interrogation',
+      'Propaganda Doctrine Spread',
+      'Zersetzung Decomposition',
+    ],
+    narration:
+      'Capturing an enemy, breaking them under KUBARK-cited interrogation, broadcasting gray propaganda, and decomposing a rival faction by Zersetzung.',
+    ui: { theater: 'polity', politySubTab: 'offices', envoyOpen: false, saveModalOpen: false },
+  },
+  {
+    id: 'beasts_legio',
+    stepNumber: 14,
+    title: 'The Venatio, Beast Laboratory & Legio Superorganico',
+    chapterTag: 'ACT IV · VENATIO',
+    durationMs: 4200,
+    coveredFeatures: [
+      '25-Beast Menagerie',
+      'Beast Training & Mutation',
+      'Legio Superorganico Strength',
+    ],
+    narration:
+      'The expanded menagerie of lycanthropes, animal-kingdom and mythic beasts; training a war-hound; and mustering a mutated Legio Superorganico.',
+    ui: { theater: 'polity', politySubTab: 'lineage', envoyOpen: false, saveModalOpen: false },
+  },
+  {
+    id: 'operatives_infiltration',
+    stepNumber: 15,
+    title: 'Operative Cadre & Infiltration',
+    chapterTag: 'ACT IV · SHADOW',
+    durationMs: 4200,
+    coveredFeatures: [
+      'Doctrine-Grounded Operative Roles',
+      'Autonomous Operative Execution',
+      'Spy Infiltration of a Foreign Government',
+    ],
+    narration:
+      'Spawning a doctrine-grounded Saboteur operative, letting it execute its role each cycle, and infiltrating a foreign government with spies and saboteurs.',
+    ui: { theater: 'polity', politySubTab: 'offices', envoyOpen: false, saveModalOpen: false },
+  },
+  {
+    id: 'religion_benevolence_deeds',
+    stepNumber: 16,
+    title: 'Faith of Atlantis, the Good Path & Deeds Ledger',
+    chapterTag: 'ACT V · ASCENSION',
+    durationMs: 4400,
+    coveredFeatures: [
+      'Declare Atlantis a Religion',
+      'Imperator Deification (evil) OR Faith of Reform (good)',
+      'Deeds Ledger & Moral Branding',
+    ],
+    narration:
+      'At total dominance, the throne declares Atlantis a religion — and, on the evil path, deifies the Imperator; on the good path, the faith becomes one of reform.',
+    ui: { theater: 'codex', codexSection: 'docs', envoyOpen: false, saveModalOpen: false },
+  },
 ];
 
 export function executeDemoStep(
   stepId: DemoStepId,
   currentCampaign: CampaignState,
   currentCombat: CombatState | null,
-  storage?: StorageLike
+  storage?: StorageLike,
+  moralPath: DemoMoralPath = 'good'
 ): DemoStepExecutionOutput {
   switch (stepId) {
     case 'identity_world': {
-      const fresh = createInitialCampaign(DEMO_PROFILE);
+      const fresh = createInitialCampaign(buildDemoProfile(moralPath));
       const seeded: CampaignState = {
         ...fresh,
         dinarii: 950,
@@ -981,6 +1094,201 @@ export function executeDemoStep(
         combat: null,
         assertions,
         summaryNote: 'Save/Load ledger, portable JSON archive, and rich Manual/Video/Music hall verified.',
+      };
+    }
+
+    case 'servitude_eugenics': {
+      const slave = {
+        id: 'demo_slave_captive',
+        name: 'Draven',
+        gender: 'male' as const,
+        origin: 'Europan Regulatory Directorate',
+        capturedCycle: currentCampaign.cycle,
+        stats: { might: 7, agility: 6, intellect: 5, charisma: 4, cunning: 5, resilience: 6 },
+        working: true,
+        health: 82,
+        workRate: 52,
+        rations: 'full' as const,
+      };
+      const state: CampaignState = { ...currentCampaign, slaves: [slave] };
+      const grade = phrenologyGrade(slave);
+      const purity = computeGeneticPurity(state);
+      const assertions: DemoAssertionResult[] = [
+        {
+          label: 'Servitude Economy: Foreign Captive Working',
+          passed: state.slaves.length === 1 && state.slaves[0].working === true,
+          detail: `${slave.name} (${slave.origin}) working at ${slave.workRate} rate`,
+        },
+        {
+          label: 'Phrenology Grade Read from Raw Potential',
+          passed: Boolean(grade.grade) && grade.score > 0,
+          detail: `Grade ${grade.grade} (score ${grade.score})`,
+        },
+        {
+          label: 'Genetic Purity Gauge Computed',
+          passed: purity > 0,
+          detail: `Slave-population genetic purity ${purity}%`,
+        },
+      ];
+      return {
+        campaign: state,
+        combat: null,
+        assertions,
+        summaryNote: 'Servitude economy, phrenology and genetic purity verified.',
+      };
+    }
+
+    case 'torture_psyops': {
+      let state = currentCampaign;
+      const nationId = state.nations[0].id;
+      const factionId = state.rivalFactions[0]?.id;
+      state = capturePrisoner(state, nationId, 'siege');
+      const prisoner = state.prisoners[0];
+      const interro = prisoner
+        ? interrogatePrisoner(state, prisoner.id, 'cold_interrogation')
+        : { state, ok: false, message: 'No prisoner captured.' };
+      state = interro.state;
+      const beforeSpread = state.nations.find((n) => n.id === nationId)?.doctrineSpread ?? 0;
+      const prop = spreadPropaganda(state, 'nation', nationId, 'gray_propaganda');
+      state = prop.state;
+      const zer = factionId
+        ? applyZersetzung(state, factionId, 'rival_faction', 'pebble_counters')
+        : { state, ok: false, message: 'No rival faction.' };
+      state = zer.state;
+      const afterSpread = state.nations.find((n) => n.id === nationId)?.doctrineSpread ?? 0;
+      const assertions: DemoAssertionResult[] = [
+        {
+          label: 'Prisoner Captured & Broken by Interrogation',
+          passed: interro.ok && state.prisoners.some((p) => p.broken),
+          detail: interro.message,
+        },
+        {
+          label: 'Gray Propaganda Spreads Doctrine',
+          passed: afterSpread > beforeSpread,
+          detail: `Doctrine spread ${beforeSpread} → ${afterSpread}`,
+        },
+        {
+          label: 'Zersetzung Decomposition Recorded',
+          passed: state.zersetzungRecords.length >= 1,
+          detail: `${state.zersetzungRecords.length} decomposition record(s) logged`,
+        },
+      ];
+      return {
+        campaign: state,
+        combat: null,
+        assertions,
+        summaryNote: 'Torture dungeon, propaganda and Zersetzung verified.',
+      };
+    }
+
+    case 'beasts_legio': {
+      let state = currentCampaign;
+      const hound = state.pets.find((b) => b.id === 'beast_molossian_hound') ?? state.pets[0];
+      const trained = trainBeast(state, hound.id);
+      state = trained.state;
+      const afterTrain = state.pets.find((b) => b.id === hound.id) ?? hound;
+      const mutated: CampaignState = {
+        ...state,
+        pets: state.pets.map((b) => (b.id === hound.id ? { ...b, mutations: ['genetic_splice'], generation: 1 } : b)),
+      };
+      const legio = computeLegioStrength(mutated);
+      const assertions: DemoAssertionResult[] = [
+        {
+          label: 'Imperial Menagerie of 25 Bloodlines',
+          passed: state.pets.length >= 20,
+          detail: `${state.pets.length} beasts across Lycanthropy, Animal Kingdom & Myth`,
+        },
+        {
+          label: 'Beast Training Hones the War-Stock',
+          passed: trained.ok && afterTrain.stats.attack >= hound.stats.attack,
+          detail: `${hound.name}: ATK ${hound.stats.attack} → ${afterTrain.stats.attack}`,
+        },
+        {
+          label: 'Legio Superorganico Strength Mustered',
+          passed: legio > 0,
+          detail: `Legio strength ${legio} from mutated war-stock`,
+        },
+      ];
+      return {
+        campaign: state,
+        combat: null,
+        assertions,
+        summaryNote: 'Venatio menagerie, training and the Legio Superorganico verified.',
+      };
+    }
+
+    case 'operatives_infiltration': {
+      let state = currentCampaign;
+      const spawned = spawnOperative(state, 'saboteur');
+      state = spawned.state;
+      const stepped = stepOperatives(state);
+      state = stepped;
+      const op = state.operatives[0];
+      const targetNation = state.nations.find((n) => n.stance !== 'subjugated') ?? state.nations[0];
+      const inf = infiltrateGovernment(state, targetNation.id);
+      state = inf.state;
+      const infiltration = state.nations.find((n) => n.id === targetNation.id)?.infiltration ?? 0;
+      const assertions: DemoAssertionResult[] = [
+        {
+          label: 'Doctrine-Grounded Operative Spawned',
+          passed: spawned.ok && state.operatives.length >= 1,
+          detail: `${op?.name ?? 'none'} — ${op?.sourceRef ?? ''}`,
+        },
+        {
+          label: 'Operative Autonomously Executed Its Role',
+          passed: (stepped.operatives[0]?.missionsRun ?? 0) >= 1,
+          detail: stepped.operatives[0]?.lastResult ?? '',
+        },
+        {
+          label: 'Foreign Government Infiltrated by Spies',
+          passed: infiltration > 0,
+          detail: `${targetNation.name} infiltration ${infiltration}%`,
+        },
+      ];
+      return {
+        campaign: state,
+        combat: null,
+        assertions,
+        summaryNote: 'Operative Cadre and infiltration/subversion verified.',
+      };
+    }
+
+    case 'religion_benevolence_deeds': {
+      let state: CampaignState = { ...currentCampaign, dominance: Math.max(currentCampaign.dominance, 90) };
+      const rel = declareAtlantisReligion(state);
+      state = rel.state;
+      let deified = false;
+      if (moralPath === 'evil') {
+        const decl = declareImperatorGod({ ...state, currentOfficeId: 'imperator' });
+        state = decl.state;
+        deified = decl.ok && state.imperatorGod;
+      }
+      const creedEntry = state.culturaeEntries.some((c) => c.title.includes('Creed') || c.title.includes('Deification'));
+      const assertions: DemoAssertionResult[] = [
+        {
+          label: 'Atlantis Declared a Religion at Total Dominance',
+          passed: rel.ok && state.religionDeclared,
+          detail: rel.message,
+        },
+        {
+          label: moralPath === 'evil' ? 'The Imperator Deified as a God' : 'The Good Path: Faith of Reform',
+          passed: moralPath === 'evil' ? deified : state.faithLevel > 0,
+          detail:
+            moralPath === 'evil'
+              ? 'The god-Imperator is proclaimed; the faithful kneel.'
+              : `Faith level ${state.faithLevel}/100 — a creed of reform, not terror`,
+        },
+        {
+          label: 'Deeds & Culturae Record the Moral Path',
+          passed: creedEntry,
+          detail: `Culturae entry inscribed for the ${moralPath} path`,
+        },
+      ];
+      return {
+        campaign: state,
+        combat: null,
+        assertions,
+        summaryNote: `Faith of Atlantis declared on the ${moralPath} path.`,
       };
     }
   }

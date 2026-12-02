@@ -24,6 +24,31 @@
 | **[`docs/political-manipulation-design.md`](docs/political-manipulation-design.md)** | Deep Dive into Rival Faction Disenfranchisement, `_Schuld`/`_Culpa` Legal Warfare, Scandal Extraction & Elemental Combat Formulas |
 | **[`docs/feature-overview-good-and-evil.md`](docs/feature-overview-good-and-evil.md)** | **Complete Feature Overview (Good & Evil)**: every feature listed by good/evil path, mapped to real-world psy-war/intelligence/interrogation doctrine (KUBARK, Mitrokhin, OSS Simple Sabotage, Stasi Zersetzung, Gudjonsson, Educing Information) with full bibliography + doctrine extensions |
 
+> **📖 Read everything in-game.** The **Codex → Documentation** tab now renders *this file, the README, and every `docs/*.md` guide* directly inside the game (served live from `/api/docs`), so no guide is stranded in the repository. The **feature-overview** guide is the complete, indexed feature reference; the topic guides below drill into each system.
+
+---
+
+## Documentation Completeness Check
+
+| Guide | Present | In-game |
+| :--- | :---: | :---: |
+| `DOCUMENTATION.md` (master overview) | ✅ | ✅ |
+| `README.md` | ✅ | ✅ |
+| `docs/ai-architecture-multi-llm-and-testing.md` | ✅ | ✅ |
+| `docs/doctrine-lore-expansion.md` | ✅ | ✅ |
+| `docs/eugenics-doctrine.md` | ✅ | ✅ |
+| `docs/feature-overview-good-and-evil.md` | ✅ | ✅ |
+| `docs/gameplay-complete-guide.md` | ✅ | ✅ |
+| `docs/latest-mechanics-guide.md` | ✅ | ✅ |
+| `docs/lore-doctrine-and-culture.md` | ✅ | ✅ |
+| `docs/pets-and-beasts.md` | ✅ | ✅ |
+| `docs/political-manipulation-design.md` | ✅ | ✅ |
+| `docs/servitude-and-the-slaver.md` | ✅ | ✅ |
+| `docs/slaver-economy-guide.md` | ✅ | ✅ |
+| `docs/zersetzung-and-propaganda.md` | ✅ | ✅ |
+
+All 14 documents are present and readable in-game.
+
 ---
 
 ## 1. Visual World Overview — Neo-Roma Atlantis

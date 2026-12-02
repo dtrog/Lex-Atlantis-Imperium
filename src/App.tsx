@@ -24,8 +24,10 @@ import { BattleSummary } from './components/BattleSummary';
 import {
   createInitialDemoResults,
   DEMO_WALKTHROUGH_STEPS,
+  DemoMoralPath,
   DemoStepResult,
   executeDemoStep,
+  randomDemoMoralPath,
 } from './game/demoWalkthrough';
 import {
   activateCompanionGuidance,
@@ -289,9 +291,10 @@ export default function App() {
     'audience' | 'politics' | 'laws' | 'history' | 'codex' | null
   >(null);
   const [demoCodexSection, setDemoCodexSection] = useState<
-    'companion' | 'manual' | 'architect' | 'analysis' | 'events' | 'lore' | null
+    'companion' | 'manual' | 'docs' | 'architect' | 'analysis' | 'events' | 'lore' | null
   >(null);
   const [demoRevealAdvice, setDemoRevealAdvice] = useState<boolean>(false);
+  const demoMoralPathRef = useRef<DemoMoralPath>('good');
   const preDemoSnapshotRef = useRef<{
     screen: GameScreen;
     theater: ActiveTheater;
@@ -387,7 +390,7 @@ export default function App() {
       );
 
       const { campaign: curCampaign, combat: curCombat } = demoStateRef.current;
-      const out = executeDemoStep(spec.id, curCampaign, curCombat);
+      const out = executeDemoStep(spec.id, curCampaign, curCombat, undefined, demoMoralPathRef.current);
 
       setCampaign(out.campaign);
       setCombat(out.combat);
@@ -473,6 +476,7 @@ export default function App() {
       combat,
       extraLaws,
     };
+    demoMoralPathRef.current = randomDemoMoralPath();
     setDemoResults(createInitialDemoResults());
     setDemoCompleted(false);
     setDemoActive(true);

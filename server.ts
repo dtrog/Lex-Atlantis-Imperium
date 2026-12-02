@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
@@ -524,6 +525,38 @@ async function startServer() {
       autoFailoverEnabled: true,
       providers,
     });
+  });
+
+  // Master documentation — serve every Markdown doc so the game can render it in-app.
+  app.get('/api/docs', (_req, res) => {
+    try {
+      const rootDir = process.cwd();
+      const candidates: Array<{ id: string; title: string; relPath: string }> = [
+        { id: 'DOCUMENTATION', title: 'Master Documentation', relPath: 'DOCUMENTATION.md' },
+        { id: 'README', title: 'README', relPath: 'README.md' },
+      ];
+      const docsDir = path.join(rootDir, 'docs');
+      if (fs.existsSync(docsDir)) {
+        for (const file of fs.readdirSync(docsDir).filter((f) => f.toLowerCase().endsWith('.md')).sort()) {
+          const base = file.replace(/\.md$/i, '');
+          candidates.push({
+            id: base,
+            title: base.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+            relPath: path.posix.join('docs', file),
+          });
+        }
+      }
+      const files = candidates
+        .filter((c) => fs.existsSync(path.join(rootDir, c.relPath)))
+        .map((c) => ({
+          id: c.id,
+          title: c.title,
+          body: fs.readFileSync(path.join(rootDir, c.relPath), 'utf8'),
+        }));
+      return res.json({ files });
+    } catch (err) {
+      return res.status(500).json({ files: [], error: String(err) });
+    }
   });
 
   app.post('/api/llm-config', (req, res) => {
