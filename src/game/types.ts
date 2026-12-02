@@ -1198,6 +1198,61 @@ export interface CourtshipState {
   chatRounds: number;
 }
 
+export type ImperialThreatLevel = 'stable' | 'watch' | 'strained' | 'critical';
+
+export interface ImperialThreat {
+  /** 0 (secure) .. 100 (the Imperium is falling). */
+  score: number;
+  level: ImperialThreatLevel;
+  /** Human-readable causes, e.g. "Opposition at 61%". */
+  causes: string[];
+}
+
+export type MissionObjectiveKind =
+  | 'dominance_at_least'
+  | 'opposition_at_most'
+  | 'hostile_nations_at_most'
+  | 'nations_subjugated_at_least'
+  | 'doctrine_spread_at_least'
+  | 'ethical_debt_at_most'
+  | 'beasts_ready_at_least'
+  | 'operatives_at_least'
+  | 'sleeper_cells_at_least'
+  | 'dinarii_at_least';
+
+export interface MissionObjective {
+  id: string;
+  label: string;
+  kind: MissionObjectiveKind;
+  target: number;
+  done: boolean;
+}
+
+export type ImperialMissionIssuer = 'imperator' | 'markus';
+
+/**
+ * A threat-driven mission the Imperator or Markus Vellus assigns to the player
+ * as an imperial agent while the Imperium is under pressure.
+ */
+export interface AssignedMission {
+  id: string;
+  issuer: ImperialMissionIssuer;
+  issuerName: string;
+  designation: string;
+  title: string;
+  postLocation: string;
+  threat: ImperialThreat;
+  brief: string;
+  objectives: MissionObjective[];
+  constraints: string[];
+  deadlineCycle: number;
+  assignedCycle: number;
+  rewardDinarii: number;
+  penaltyOpposition: number;
+  status: 'offered' | 'accepted' | 'completed' | 'failed' | 'declined';
+  resolution?: string;
+}
+
 export interface CampaignState {
   profile: CharacterProfile;
   cycle: number;
@@ -1318,6 +1373,8 @@ export interface CampaignState {
   }>;
   visualTheme?: 'imperial_gold' | 'cyber_cyan' | 'crimson_siege' | 'obsidian_eclipse';
   swarms?: AgentSwarm[];
+  /** The threat-driven mission currently assigned by the Imperator / Markus Vellus. */
+  assignedMission?: AssignedMission | null;
   swarmComms?: SwarmCommsMessage[];
   activeHandoffs?: SwarmHandoff[];
   bftConsensusLog?: BftConsensusSession[];

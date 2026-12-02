@@ -27,6 +27,7 @@ import { stepSlaveEconomy } from './slaveEconomyEngine';
 import { stepImperialFinance } from './financeEngine';
 import { stepLegioHunger } from './beastLabEngine';
 import { stepOperatives } from './operativeEngine';
+import { stepImperialMissions } from './imperialMissionEngine';
 import { computeMoralCompass } from './morality';
 import { getImperialDictate, LINEAGE_DICTATE_IDS, type ImperialDictateEffect } from './imperialDictates';
 import {
@@ -291,6 +292,7 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     faithLevel: 0,
     legioHunger: 0,
     operatives: [],
+    assignedMission: null,
     xp: 0,
     level: 1,
     skillPoints: 2,
@@ -2721,5 +2723,5 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   const withPolity = stepOperatives(stepLegioHunger(stepImperialFinance(stepSlaveEconomy(accrueEnergy(stepAutonomousPolity(withSuspicion))))));
   withPolity.oppositionPower = computeOppositionIndex(withPolity);
   withPolity.endingReached = evaluateEnding(withPolity);
-  return withPolity;
+  return stepImperialMissions(withPolity);
 }

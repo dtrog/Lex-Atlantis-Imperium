@@ -170,6 +170,8 @@ import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeas
 import { BeastArenaBout3D } from './components/BeastArenaBout3D';
 import { TechTreeModal } from './components/TechTreeModal';
 import { CompanionGuideModal } from './components/CompanionGuideModal';
+import { ImperialBriefingModal } from './components/ImperialBriefingModal';
+import { acceptImperialMission, acknowledgeMissionResult, declineImperialMission } from './game/imperialMissionEngine';
 import { Interrogation3D } from './components/Interrogation3D';
 import { BeastBreeding3D } from './components/BeastBreeding3D';
 import { Zersetzung3D } from './components/Zersetzung3D';
@@ -245,6 +247,8 @@ export default function App() {
   } | null>(null);
   const [techTreeOpen, setTechTreeOpen] = useState<boolean>(false);
   const [companionGuideOpen, setCompanionGuideOpen] = useState<boolean>(false);
+  const [imperialBriefingOpen, setImperialBriefingOpen] = useState<boolean>(false);
+  const lastOfferedMissionRef = useRef<string | null>(null);
   const [guidePolityTab, setGuidePolityTab] = useState<'citizens' | 'swarm' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle' | null>(null);
   const [interrogation3D, setInterrogation3D] = useState<{ prisonerName: string; techniqueName: string } | null>(null);
   const [zersetzung3D, setZersetzung3D] = useState<{ targetName: string; techniqueId: string; techniqueName: string } | null>(null);
@@ -263,6 +267,15 @@ export default function App() {
   const [screen, setScreen] = useState<GameScreen>(autostart ? 'playing' : 'title');
   const [theater, setTheater] = useState<ActiveTheater>('polity');
   const [campaign, setCampaign] = useState<CampaignState>(() => createInitialCampaign(DEFAULT_PROFILE));
+  // Auto-open the Imperial Briefing the first time a new mission is offered.
+  useEffect(() => {
+    const m = campaign.assignedMission;
+    if (m && m.status === 'offered' && lastOfferedMissionRef.current !== m.id) {
+      lastOfferedMissionRef.current = m.id;
+      setImperialBriefingOpen(true);
+    }
+  }, [campaign.assignedMission]);
+
   const [combat, setCombat] = useState<CombatState | null>(null);
   const [muted, setMuted] = useState<boolean>(false);
   const [sandboxContinued, setSandboxContinued] = useState<boolean>(false);
@@ -927,6 +940,7 @@ export default function App() {
           <PolityView
             campaign={campaign}
             onOpenCompanionGuide={() => setCompanionGuideOpen(true)}
+            onOpenImperialBriefing={() => setImperialBriefingOpen(true)}
             externalSubTab={demoActive ? demoPolityTab : guidePolityTab}
             onAnswerVetting={(inquiryId, optionIdx) => {
               audioEngine.playClick();
@@ -2139,6 +2153,20 @@ export default function App() {
 
       {slaveRanch3D && (
         <SlaveRanch3D slaveNames={campaign.slaves.map((sl) => sl.name)} onClose={() => setSlaveRanch3D(false)} />
+      )}
+
+      {imperialBriefingOpen && campaign.assignedMission && (
+        <ImperialBriefingModal
+          campaign={campaign}
+          mission={campaign.assignedMission}
+          onAccept={() => setCampaign((prev) => acceptImperialMission(prev))}
+          onDecline={() => setCampaign((prev) => declineImperialMission(prev))}
+          onAcknowledge={() => {
+            setCampaign((prev) => acknowledgeMissionResult(prev));
+            setImperialBriefingOpen(false);
+          }}
+          onClose={() => setImperialBriefingOpen(false)}
+        />
       )}
 
       {companionGuideOpen && (

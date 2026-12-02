@@ -159,6 +159,7 @@ interface PolityViewProps {
   onForgeLanguageStep: (languageId: string, approach: 'verified' | 'rush') => void;
   onAdoptLinguaFranca: () => void;
   onOpenCompanionGuide: () => void;
+  onOpenImperialBriefing: () => void;
   onExplore3DWorld?: () => void;
 }
 
@@ -260,6 +261,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onForgeLanguageStep,
   onAdoptLinguaFranca,
   onOpenCompanionGuide,
+  onOpenImperialBriefing,
   onExplore3DWorld,
 }) => {
   const [subTab, setSubTab] = useState<PolitySubTab>(campaign.vetting.completed ? 'citizens' : 'offices');
@@ -507,6 +509,40 @@ export const PolityView: React.FC<PolityViewProps> = ({
 
   return (
     <div className="space-y-4">
+      {/* Imperial Briefing — a threat-driven mission assigned by the Imperator / Markus Vellus */}
+      {campaign.assignedMission && (
+        <section className={`gothic-panel rounded-lg p-3.5 border ${campaign.assignedMission.status === 'offered' ? 'border-[#D4A44A] bg-[#1A140C]' : campaign.assignedMission.status === 'failed' ? 'border-[#8C3B3B] bg-[#1F1215]' : 'border-[#3EE8D2]/50'}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="h-8 w-8 rounded-full border border-[#D4A44A] flex items-center justify-center bg-[#20180D] text-[#F5DBA0] font-display text-[10px] font-bold">
+                {campaign.assignedMission.issuer === 'imperator' ? 'IMP' : 'MV'}
+              </span>
+              <div>
+                <div className="font-display text-sm text-[#F5DBA0]">
+                  Imperial Briefing — {campaign.assignedMission.title}
+                </div>
+                <div className="font-mono-num text-[10px] text-[#A39887]">
+                  {campaign.assignedMission.issuerName} · {campaign.assignedMission.designation} · {campaign.assignedMission.postLocation}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="font-mono-num text-[10px] px-2 py-0.5 rounded border border-[#3B322B] bg-[#141118] text-[#C89B54] uppercase">
+                {campaign.assignedMission.status}
+              </span>
+              <button
+                type="button"
+                onClick={onOpenImperialBriefing}
+                className="px-3 py-1.5 rounded bg-[#D4A44A] text-[#0D0B0E] text-[11px] font-display font-bold uppercase hover:bg-[#E4B860]"
+              >
+                Open Briefing
+              </button>
+            </div>
+          </div>
+          <p className="mt-2 text-[11px] text-[#C6BAA6] line-clamp-2 italic">{campaign.assignedMission.brief}</p>
+        </section>
+      )}
+
       {/* Imperial Interrogation (Vol 9 De Poenis et Carcere) */}
       {campaign.interrogation && !campaign.interrogation.resolved && (
         <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#8C3B3B] bg-[#1F1215]">
