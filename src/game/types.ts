@@ -61,6 +61,8 @@ export type DeedKind =
   | 'harsh_punishment'
   | 'torture'
   | 'execution'
+  | 'propaganda'
+  | 'zersetzung'
   | 'mercy'
   | 'education'
   | 'charity';
@@ -85,6 +87,30 @@ export interface Prisoner {
   capturedCycle: number;
   infoValue: number; // 0-100 — how much intelligence they hold
   broken: boolean; // already interrogated / made an example
+}
+
+/** A propaganda operation launched by the player (white/gray/black/deepfake…). */
+export interface PropagandaCampaign {
+  id: string;
+  techniqueId: string;
+  techniqueName: string;
+  targetKind: 'atlantis' | 'nation' | 'rival_faction';
+  targetId: string;
+  targetName: string;
+  cycle: number;
+  summary: string;
+}
+
+/** A Zersetzung (decomposition) strike against a specific person. */
+export interface ZersetzungRecord {
+  id: string;
+  techniqueId: string;
+  techniqueName: string;
+  targetId: string;
+  targetKind: 'rival_faction' | 'heir' | 'agent' | 'slave';
+  targetName: string;
+  cycle: number;
+  summary: string;
 }
 
 /** A formal command in a swarm-forged Lingua Franca (ATH "Lingua Atlantea"). */
@@ -1162,6 +1188,9 @@ export interface CampaignState {
   notoriety: number;
   foodStockpile: number;
   prisoners: Prisoner[];
+  propagandaCampaigns: PropagandaCampaign[];
+  zersetzungRecords: ZersetzungRecord[];
+  stateControl: number; // 0-100 surveillance/suppression over citizenry
   lineageLaws: string[];
   imperialDictates: string[];
   imperialSuspicion: number;

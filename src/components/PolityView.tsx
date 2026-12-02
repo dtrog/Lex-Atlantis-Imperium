@@ -28,6 +28,7 @@ import { LINEAGE_LAWS } from '../game/lineageLaws';
 import { AccusationEmblem, CourtingEmblem, InterrogationEmblem, LineageEmblem, SlaverEmblem } from './FeatureEmblems';
 import { SLAVE_MARKET_PRICE, slaveValue } from '../game/slaveEconomyEngine';
 import { TORTURE_TECHNIQUES } from '../game/tortureEngine';
+import { ZERSETZUNG_TECHNIQUES } from '../game/propagandaEngine';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
 
 interface PolityViewProps {
@@ -70,6 +71,7 @@ interface PolityViewProps {
   onFinanceAction: (action: 'borrow_personal' | 'repay_personal' | 'borrow_imperial' | 'repay_imperial' | 'embezzle' | 'invest', amount: number) => void;
   onInterrogatePrisoner: (prisonerId: string, techniqueId: string) => void;
   onMakeExample: (prisonerId: string) => void;
+  onApplyZersetzung: (targetId: string, targetKind: 'agent' | 'heir' | 'slave', techniqueId: string) => void;
   onAscendAsHeir: (heirId: string) => { ok: boolean; message: string };
   onAdoptOrTameBeast: (beastId: string) => { ok: boolean; message: string };
   onRequestMissionAlly: (
@@ -150,6 +152,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onFinanceAction,
   onInterrogatePrisoner,
   onMakeExample,
+  onApplyZersetzung,
   onAscendAsHeir,
   onAdoptOrTameBeast,
   onRequestMissionAlly,
@@ -608,6 +611,31 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   </>
                 )}
               </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Zersetzung — decompose a target's reputation and will */}
+      {selectedAgent && (
+        <section className="gothic-panel rounded-lg p-4 space-y-2 border-[#6E487D]">
+          <h3 className="font-display text-sm uppercase tracking-wider text-[#E6C7F5] flex items-center gap-1.5">
+            <InterrogationEmblem className="w-4 h-4" /> Zersetzung — Decompose {selectedAgent.name}
+          </h3>
+          <p className="text-[11px] text-[#A39887] leading-relaxed">
+            Character assassination, isolation, rumor and sabotage against a citizen, a family member, or a slave.
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {ZERSETZUNG_TECHNIQUES.map((tech) => (
+              <button
+                key={tech.id}
+                type="button"
+                title={tech.description}
+                onClick={() => onApplyZersetzung(selectedAgent.id, 'agent', tech.id)}
+                className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] hover:border-[#B778D6]"
+              >
+                {tech.name}
+              </button>
             ))}
           </div>
         </section>

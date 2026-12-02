@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ASSET_PATHS, RESOURCE_META } from '../game/data';
 import { TECHNOLOGIES } from '../game/diplomacyEngine';
 import { counselOnThreat, type ThreatApproach, type ThreatCounsel } from '../game/strategicCounselEngine';
+import { PROPAGANDA_TECHNIQUES } from '../game/propagandaEngine';
 import { AMS_REVISED_ALLOCATION } from '../game/optimizedCodex';
 import { computeImperiumSurvivalScore } from '../game/strategyEngine';
 import { CampaignState, GeopoliticalNewsEvent, MissionType, NationState, SleeperOrder } from '../game/types';
@@ -18,6 +19,8 @@ interface WarTableViewProps {
   onConductSlaveRaid: (nationId: string, join: boolean) => void;
   onCouncilEnactsLaw: (lawId: string) => void;
   onProposeThreatMission: (eventId: string, approach: ThreatApproach) => void;
+  onSpreadPropaganda: (targetKind: 'atlantis' | 'nation', targetId: string, techniqueId: string) => void;
+  onAdjustStateControl: (delta: number) => void;
   onResearchTech: (techId: string) => void;
   onExpandPowerPlant: () => void;
   onExchangeTech: (nationId: string, techId: string) => void;
@@ -47,6 +50,8 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   onConductSlaveRaid,
   onCouncilEnactsLaw,
   onProposeThreatMission,
+  onSpreadPropaganda,
+  onAdjustStateControl,
   onResearchTech,
   onExpandPowerPlant,
   onExchangeTech,
@@ -745,6 +750,48 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                   )}
                 </>
               )}
+            </div>
+          </div>
+
+          {/* Propaganda & State Control */}
+          <div className="space-y-2">
+            <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
+              Propaganda & State Control
+            </h4>
+            <div className="rounded border border-[#3B322B] bg-[#141118] p-2.5 space-y-1.5">
+              <div className="flex items-center justify-between text-[10px] font-mono-num text-[#A39887]">
+                <span>State Control over Citizenry</span>
+                <span className="text-[#F5DBA0]">{campaign.stateControl}/100</span>
+              </div>
+              <div className="w-full h-1.5 bg-[#0F0D12] rounded overflow-hidden">
+                <div className="h-full bg-[#B83232]" style={{ width: `${campaign.stateControl}%` }} />
+              </div>
+              <div className="flex gap-1.5">
+                <button type="button" onClick={() => onAdjustStateControl(8)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Tighten Control</button>
+                <button type="button" onClick={() => onAdjustStateControl(-8)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Relax</button>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <span className="text-[10px] font-mono-num uppercase text-[#A39887] py-1">Propaganda → {selectedNation.name}:</span>
+              {PROPAGANDA_TECHNIQUES.map((tech) => (
+                <button
+                  key={tech.id}
+                  type="button"
+                  title={tech.description}
+                  onClick={() => onSpreadPropaganda('nation', selectedNation.id, tech.id)}
+                  className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] hover:border-[#B778D6]"
+                >
+                  {tech.name}
+                </button>
+              ))}
+              <button
+                type="button"
+                title="Broadcast propaganda to the domestic citizenry"
+                onClick={() => onSpreadPropaganda('atlantis', 'atlantis', 'white_propaganda')}
+                className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
+              >
+                Domestic Broadcast
+              </button>
             </div>
           </div>
 

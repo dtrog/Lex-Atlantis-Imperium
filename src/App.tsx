@@ -155,6 +155,7 @@ import {
   transferToImperial,
 } from './game/financeEngine';
 import { capturePrisoner, interrogatePrisoner, makeExample } from './game/tortureEngine';
+import { spreadPropaganda, applyZersetzung, adjustStateControl } from './game/propagandaEngine';
 import {
   hasAnySavedGame,
   loadMostRecentSave,
@@ -1063,6 +1064,14 @@ export default function App() {
                 return res.state;
               });
             }}
+            onApplyZersetzung={(targetId, targetKind, techniqueId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = applyZersetzung(prev, targetId, targetKind, techniqueId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
             onAscendAsHeir={(heirId: string) => {
               audioEngine.playVictory();
               const res = ascendAsHeir(campaign, heirId);
@@ -1247,6 +1256,18 @@ export default function App() {
             onProposeThreatMission={(eventId, approach) => {
               audioEngine.playSealStamp();
               setCampaign((prev) => proposeThreatMission(prev, eventId, approach));
+            }}
+            onSpreadPropaganda={(targetKind, targetId, techniqueId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = spreadPropaganda(prev, targetKind, targetId, techniqueId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onAdjustStateControl={(delta) => {
+              audioEngine.playClick();
+              setCampaign((prev) => adjustStateControl(prev, delta));
             }}
             onResearchTech={(techId) => {
               audioEngine.playSealStamp();

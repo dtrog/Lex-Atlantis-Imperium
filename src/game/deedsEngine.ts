@@ -18,6 +18,8 @@ export const DEED_DEFINITIONS: Record<DeedKind, { label: string; epithet: string
   harsh_punishment: { label: 'Punished beyond the sentence', epithet: 'Executioner', ethical: -15 },
   torture: { label: 'Tortured an enemy', epithet: 'Torturer', ethical: -22 },
   execution: { label: 'Executed an enemy', epithet: 'Executioner', ethical: -18 },
+  propaganda: { label: 'Spread propaganda', epithet: 'Propagandist', ethical: -10 },
+  zersetzung: { label: 'Undermined a person', epithet: 'Zersetzer', ethical: -16 },
   mercy: { label: 'Showed mercy', epithet: 'Merciful', ethical: 20 },
   education: { label: 'Educated a citizen', epithet: 'Pedagogue', ethical: 15 },
   charity: { label: 'Gave to the commons', epithet: 'Benefactor', ethical: 12 },
