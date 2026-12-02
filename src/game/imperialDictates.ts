@@ -251,6 +251,47 @@ export const IMPERIAL_DICTATES: ImperialDictate[] = [
     principium: 'Imperator ludit, subditi luduntur.', description: 'The Sacred Game is declared once per cycle.',
     effects: [{ kind: 'dominance', amount: 2 }, { kind: 'dinarii', amount: 60 }],
   },
+  // Vol 19 — Cadra Operativa (the Operative Cadre, grounded in the historical shadows)
+  {
+    id: 'cadra_operativa', volumen: 'Vol 19', clauseCode: '§19.1', title: 'The Operative Cadre',
+    principium: 'Cui munus, huic umbra.', description: 'The Imperator may spawn doctrine-grounded operatives to perform each office autonomously.',
+    effects: [{ kind: 'dominance', amount: 4 }, { kind: 'shadow', amount: 5 }],
+  },
+  {
+    id: 'speculum_poenale', volumen: 'Vol 19', clauseCode: '§8.14', title: 'Speculum Poenale — The Interrogation of the Mind',
+    principium: 'Mens frangit se ipsa.', description: 'Persuasion first, pain last — the KUBARK ladder made lawful.',
+    effects: [{ kind: 'dominance', amount: 3 }, { kind: 'shadow', amount: 4 }, { kind: 'ethical_debt', amount: 2 }],
+  },
+  {
+    id: 'decompositio_mentis', volumen: 'Vol 19', clauseCode: '§9.11', title: 'Decompositio Mentis — The Quiet Kill',
+    principium: 'Vulnus invisibile, mors voluntatis.', description: 'The quiet decomposition of a rival, lawful by the Lex.',
+    effects: [{ kind: 'shadow', amount: 6 }, { kind: 'rival_influence', amount: 6 }, { kind: 'ethical_debt', amount: 3 }],
+  },
+  {
+    id: 'sabotagium_simplex', volumen: 'Vol 19', clauseCode: '§7.6', title: 'Sabotagium Simplex — Simple Sabotage',
+    principium: 'Mille parvae neglegentiae.', description: 'A thousand small refusals stop the gears of a hostile state.',
+    effects: [{ kind: 'enemy_grip', amount: 6 }, { kind: 'shadow', amount: 4 }],
+  },
+  {
+    id: 'mentis_infectio', volumen: 'Vol 19', clauseCode: '§7.7', title: 'Mentis Infectio — Memetic Warfare',
+    principium: 'Idea sui portatrix.', description: 'An idea that carries itself needs no crier.',
+    effects: [{ kind: 'enemy_grip', amount: 5 }, { kind: 'shadow', amount: 4 }],
+  },
+  {
+    id: 'ius_silentii', volumen: 'Vol 19', clauseCode: '§7.5', title: 'Ius Silentii — The Right to Silence',
+    principium: 'Silentium captivi debitum.', description: 'A broken prisoner\u2019s confession is unreliable; the Lex records it.',
+    effects: [{ kind: 'ethical_score', amount: -4 }, { kind: 'shadow', amount: 3 }],
+  },
+  {
+    id: 'codex_civitatis', volumen: 'Vol 19', clauseCode: '§16.3', title: 'Codex Civitatis — The Good Path',
+    principium: 'Contra occidere tacitum, manus aperta.', description: 'The counter to the quiet kill: verified truth and the open hand.',
+    effects: [{ kind: 'symbiosis', amount: 8 }, { kind: 'ethical_score', amount: 8 }, { kind: 'opposition', amount: -4 }],
+  },
+  {
+    id: 'lex_vigilantiae_militaris', volumen: 'Vol 19', clauseCode: '§16.2', title: 'Lex Vigilantiae Militaris — The Praetorian Watch',
+    principium: 'Imperium custodit non limitem solum, sed dubium.', description: 'The Praetorians police not the border but the doubt within.',
+    effects: [{ kind: 'dominance', amount: 4 }, { kind: 'opposition', amount: -5 }, { kind: 'tyranny', amount: 3 }],
+  },
 ];
 
 export function getImperialDictate(id: string): ImperialDictate | undefined {

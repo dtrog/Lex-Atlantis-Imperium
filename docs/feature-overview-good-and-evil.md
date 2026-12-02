@@ -236,7 +236,9 @@ The files are in `~/Library/CloudStorage/GoogleDrive-…/Atlantis Research/Gemin
 
 ## 4. Doctrine Extensions — the *Lex Atlantis* and its historical shadows
 
-The following new doctrine articles were **derived from and cite** the sources above. They may be added to the in-game Volumina.
+The following doctrine articles were **derived from and cite** the sources above. They are now **playable in-game** as **Vol 19 "Cadra Operativa"** Imperial Dictates (`src/game/imperialDictates.ts`), so an Imperator can literally legislate the historical shadows into law.
+
+The **Operative Cadre** (`src/game/operativeEngine.ts`) is the mechanical realization: the player **spawns** nine doctrine-grounded agents — Interrogator, Saboteur, Propagandist, Zersetzer, Spy Handler, Diplomat, Eugenicist, Executioner, Psychiatrist — who **autonomously execute their role each cycle** using the existing deterministic engines (interrogation, sabotage, propaganda, Zersetzung, doctrine spread, genetic refinement, deterrence, and alignment-following psychiatry).
 
 ### §8.14 *Speculum Poenale* — "The Interrogation of the Mind"
 > "The Examiner breaks no body that breaks itself. The speculum of the mind is turned first; only where the soul resists does the flesh follow."
