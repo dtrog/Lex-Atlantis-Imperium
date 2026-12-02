@@ -1,0 +1,199 @@
+/**
+ * The Operative Cadre — the player spawns specialized agents, each embodying a
+ * role from the real-world doctrine (KUBARK interrogation, OSS sabotage, Stasi
+ * Zersetzung, KGB active measures) and lets them execute it autonomously each
+ * cycle. This is the "spawn agents to perform the roles" layer that sits on top
+ * of the existing deterministic engines.
+ */
+import type { CampaignState, Operative, OperativeRoleId } from './types';
+import { moralAlignment } from './morality';
+import { sabotageFacility, spreadDoctrine } from './diplomacyEngine';
+import { spreadPropaganda, applyZersetzung } from './propagandaEngine';
+import { interrogatePrisoner, makeExample } from './tortureEngine';
+import { experimentGenetics } from './eugenicsGeneticsEngine';
+import { rehabilitateInmate } from './benevolenceEngine';
+import { tortureInmate } from './psychwarEngine';
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+export interface OperativeArchetype {
+  id: OperativeRoleId;
+  name: string;
+  title: string;
+  costDinarii: number;
+  description: string;
+  sourceRef: string;
+}
+
+export const OPERATIVE_ARCHETYPES: OperativeArchetype[] = [
+  { id: 'interrogator', name: 'Interrogator', title: 'Magister Quaestio', costDinarii: 220, description: 'Breaks prisoners for intelligence — persuasion first, pain last.', sourceRef: 'KUBARK (1963) §VIII–§IX · Educing Information · Gudjonsson' },
+  { id: 'saboteur', name: 'Saboteur', title: 'Ferro Umbra', costDinarii: 240, description: 'Slows and sabotages a rival nation\u2019s infrastructure.', sourceRef: 'OSS Simple Sabotage Field Manual (1944)' },
+  { id: 'propagandist', name: 'Propagandist', title: 'Vox Atlantis', costDinarii: 200, description: 'Broadcasts the doctrine through gray channels.', sourceRef: 'US PsyOps doctrine · Mitrokhin (KGB active measures)' },
+  { id: 'zersetzung', name: 'Zersetzer', title: 'Solutor Mentis', costDinarii: 260, description: 'Decomposes a rival\u2019s mind by quiet, relentless intrusion.', sourceRef: 'Stasi Zersetzung (psychological warfare: Stasi, CIA, FBI, KGB)' },
+  { id: 'spy_handler', name: 'Spy Handler', title: 'Custos Umbrorum', costDinarii: 280, description: 'Runs intelligence-gathering networks against a target nation.', sourceRef: 'Mitrokhin Archive, The Sword and the Shield (KGB illegals)' },
+  { id: 'diplomat', name: 'Diplomat', title: 'Legatus Doctrinae', costDinarii: 180, description: 'Spreads the Lex into foreign institutions by persuasion.', sourceRef: 'Intelligence in an Insecure World · Introduction to Intelligence' },
+  { id: 'eugenicist', name: 'Eugenicist', title: 'Magister Generis', costDinarii: 260, description: 'Refines the slave stock through genetic experimentation.', sourceRef: 'Historical eugenics (condemned) · game doctrine Vol 1 Leges Familiae' },
+  { id: 'executioner', name: 'Executioner', title: 'Carnifex', costDinarii: 200, description: 'Makes public examples of prisoners as deterrent.', sourceRef: 'KUBARK §IX-H (pain as spectacle)' },
+  { id: 'psychiatrist', name: 'Psychiatrist', title: 'Medicus Mentis', costDinarii: 220, description: 'Heals or weaponizes the mind — follows the sovereign\u2019s alignment.', sourceRef: 'Stasi (abuse of psychiatry) · COURAGE handbook (the counter)' },
+];
+
+const OPERATIVE_NAMES = ['Silvanus', 'Octavia', 'Drusus', 'Laelia', 'Corvin', 'Fabia', 'Tiberius', 'Livia', 'Cato', 'Aurelia', 'Petronius', 'Sabina'];
+
+let operativeCounter = 0;
+
+/** Spawn a new operative of the chosen role. */
+export function spawnOperative(
+  campaign: CampaignState,
+  roleId: OperativeRoleId
+): { state: CampaignState; ok: boolean; message: string } {
+  const archetype = OPERATIVE_ARCHETYPES.find((a) => a.id === roleId);
+  if (!archetype) return { state: campaign, ok: false, message: 'Unknown operative role.' };
+  if (campaign.dinarii < archetype.costDinarii) {
+    return { state: campaign, ok: false, message: `Requires ${archetype.costDinarii} DA.` };
+  }
+  operativeCounter += 1;
+  const name = OPERATIVE_NAMES[(campaign.cycle + operativeCounter) % OPERATIVE_NAMES.length];
+  const operative: Operative = {
+    id: `operative_${campaign.cycle}_${operativeCounter}`,
+    name: `${name} (${archetype.title})`,
+    roleId,
+    sourceRef: archetype.sourceRef,
+    loyalty: 60,
+    effectiveness: clamp(4 + (campaign.cycle % 7), 4, 10),
+    missionsRun: 0,
+    lastResult: 'Freshly sworn to the Imperium.',
+  };
+  return {
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - archetype.costDinarii,
+      operatives: [...campaign.operatives, operative],
+      markusBriefing: `${operative.name} has joined the Operative Cadre — a ${archetype.name} sworn to the Lex.`,
+    },
+    ok: true,
+    message: `Spawned ${operative.name}.`,
+  };
+}
+
+/** Dismiss an operative from the Cadre. */
+export function dismissOperative(
+  campaign: CampaignState,
+  operativeId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const op = campaign.operatives.find((o) => o.id === operativeId);
+  if (!op) return { state: campaign, ok: false, message: 'Operative not found.' };
+  return {
+    state: { ...campaign, operatives: campaign.operatives.filter((o) => o.id !== operativeId) },
+    ok: true,
+    message: `${op.name} dismissed from the Cadre.`,
+  };
+}
+
+// ---- target pickers ---------------------------------------------------------
+
+function firstUnbrokenPrisoner(campaign: CampaignState) {
+  return (campaign.prisoners ?? []).find((p) => !p.broken);
+}
+function firstNonAlliedNation(campaign: CampaignState) {
+  return campaign.nations.find((n) => n.stance !== 'allied' && n.stance !== 'subjugated');
+}
+function firstNonSubjugatedNation(campaign: CampaignState) {
+  return campaign.nations.find((n) => n.stance !== 'subjugated');
+}
+function firstRivalFaction(campaign: CampaignState) {
+  return campaign.rivalFactions.find((f) => !f.disenfranchised) ?? campaign.rivalFactions[0];
+}
+function firstSlave(campaign: CampaignState) {
+  return campaign.slaves[0];
+}
+function firstAsylumInmate(campaign: CampaignState) {
+  return campaign.asylumInmates[0];
+}
+
+// ---- per-role execution -----------------------------------------------------
+
+/** Execute one operative's role for this cycle. Returns the new state + a result note. */
+function runOperative(campaign: CampaignState, op: Operative): { state: CampaignState; note: string } {
+  switch (op.roleId) {
+    case 'interrogator': {
+      const p = firstUnbrokenPrisoner(campaign);
+      if (!p) return { state: campaign, note: 'No unbroken prisoner to question.' };
+      const technique = op.effectiveness >= 7 ? 'kubark_debility' : 'cold_interrogation';
+      const res = interrogatePrisoner(campaign, p.id, technique);
+      return { state: res.ok ? res.state : campaign, note: res.message };
+    }
+    case 'saboteur': {
+      const nation = firstNonAlliedNation(campaign);
+      if (!nation) return { state: campaign, note: 'No non-allied nation to sabotage.' };
+      const res = sabotageFacility(campaign, nation.id);
+      return { state: res.ok ? res.state : campaign, note: res.message };
+    }
+    case 'propagandist': {
+      const nation = firstNonSubjugatedNation(campaign);
+      if (!nation) return { state: campaign, note: 'No nation to propagandize.' };
+      const res = spreadPropaganda(campaign, 'nation', nation.id, 'gray_propaganda');
+      return { state: res.ok ? res.state : campaign, note: res.message };
+    }
+    case 'zersetzung': {
+      const faction = firstRivalFaction(campaign);
+      if (!faction) return { state: campaign, note: 'No rival faction to decompose.' };
+      const res = applyZersetzung(campaign, faction.id, 'rival_faction', 'pebble_counters');
+      return { state: res.ok ? res.state : campaign, note: res.message };
+    }
+    case 'spy_handler': {
+      const nation = firstNonSubjugatedNation(campaign);
+      if (!nation) return { state: campaign, note: 'No nation to run a network in.' };
+      // Inline intel gathering (no strategyEngine import to avoid a cycle).
+      const intel = Math.round(10 + op.effectiveness * 6 + (campaign.cycle % 7));
+      const state: CampaignState = {
+        ...campaign,
+        dinarii: campaign.dinarii + intel,
+        alignment: { ...campaign.alignment, shadow: campaign.alignment.shadow + 2 },
+        oppositionPower: clamp((campaign.oppositionPower ?? 50) - 2, 0, 100),
+      };
+      return { state, note: `${op.name} gathered ${intel} DA of intelligence from ${nation.name}.` };
+    }
+    case 'diplomat': {
+      const nation = firstNonSubjugatedNation(campaign);
+      if (!nation) return { state: campaign, note: 'No nation to negotiate with.' };
+      const res = spreadDoctrine(campaign, nation.id);
+      return { state: res.ok ? res.state : campaign, note: res.message };
+    }
+    case 'eugenicist': {
+      const slave = firstSlave(campaign);
+      if (!slave) return { state: campaign, note: 'No slave stock to refine.' };
+      // Temporarily assume the Eugenicist office so the autonomous agent may operate.
+      const res = experimentGenetics({ ...campaign, currentOfficeId: 'eugenicist' as const }, slave.id);
+      const state = res.ok ? { ...res.state, currentOfficeId: campaign.currentOfficeId } : campaign;
+      return { state, note: res.message };
+    }
+    case 'executioner': {
+      const p = campaign.prisoners[0];
+      if (!p) return { state: campaign, note: 'No prisoner to make an example of.' };
+      const res = makeExample(campaign, p.id);
+      return { state: res.ok ? res.state : campaign, note: res.message };
+    }
+    case 'psychiatrist': {
+      const inmate = firstAsylumInmate(campaign);
+      if (!inmate) return { state: campaign, note: 'No asylum inmate to treat.' };
+      const good = moralAlignment(campaign) !== 'evil';
+      const res = good ? rehabilitateInmate(campaign, inmate.id) : tortureInmate(campaign, inmate.id);
+      return { state: res.ok ? res.state : campaign, note: res.message };
+    }
+    default:
+      return { state: campaign, note: 'Idle.' };
+  }
+}
+
+/** Advance the whole Cadre one cycle: each operative executes its role in turn. */
+export function stepOperatives(campaign: CampaignState): CampaignState {
+  if (campaign.operatives.length === 0) return campaign;
+  let state = campaign;
+  const updated: Operative[] = [];
+  for (const op of campaign.operatives) {
+    const result = runOperative(state, op);
+    state = result.state;
+    updated.push({ ...op, missionsRun: op.missionsRun + 1, lastResult: result.note });
+  }
+  return { ...state, operatives: updated };
+}

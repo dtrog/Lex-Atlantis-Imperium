@@ -162,6 +162,7 @@ import { abolishEugenics, emancipateSlaves, democratizeSociety, rehabilitateInma
 import { infiltrateGovernment, rewriteForeignLaws, swayPublicOpinion } from './game/infiltrationEngine';
 import { experimentGenetics } from './game/eugenicsGeneticsEngine';
 import { declareAtlantisReligion, declareImperatorGod } from './game/religionEngine';
+import { spawnOperative, dismissOperative } from './game/operativeEngine';
 import { trainBeast, breedBeasts, enterArenaCompetition, enterSentientInArena } from './game/beastArenaEngine';
 import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeastBout, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio } from './game/beastLabEngine';
 import { BeastArenaBout3D } from './components/BeastArenaBout3D';
@@ -1204,6 +1205,22 @@ export default function App() {
               audioEngine.playSealStamp();
               setCampaign((prev) => {
                 const res = declareImperatorGod(prev);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onSpawnOperative={(roleId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = spawnOperative(prev, roleId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onDismissOperative={(operativeId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = dismissOperative(prev, operativeId);
                 if (!res.ok) showToast(res.message);
                 return res.state;
               });

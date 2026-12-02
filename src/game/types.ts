@@ -456,6 +456,31 @@ export type AutonomousAgentRole =
   | 'civis_gladiator'
   | 'manciparius';
 
+/** The roles an Operative Cadre agent can be spawned to perform. */
+export type OperativeRoleId =
+  | 'interrogator'
+  | 'saboteur'
+  | 'propagandist'
+  | 'zersetzung'
+  | 'spy_handler'
+  | 'diplomat'
+  | 'eugenicist'
+  | 'executioner'
+  | 'psychiatrist';
+
+/** A player-spawned operative that autonomously executes a role from the doctrine. */
+export interface Operative {
+  id: string;
+  name: string;
+  roleId: OperativeRoleId;
+  /** The real-world intelligence / psy-war doctrine this role is based upon. */
+  sourceRef: string;
+  loyalty: number; // 0-100
+  effectiveness: number; // 1-10 skill (scales yields)
+  missionsRun: number;
+  lastResult: string;
+}
+
 export type AutonomousMissionKind =
   | 'destabilize'
   | 'trade_convoy'
@@ -1248,6 +1273,8 @@ export interface CampaignState {
   faithLevel: number; // 0-100
   /** Starvation of the Legio Superorganico: 0 sated .. 100 feral/cannibal. */
   legioHunger: number;
+  /** The player-spawned Operative Cadre — agents who autonomously execute roles. */
+  operatives: Operative[];
   lineageLaws: string[];
   imperialDictates: string[];
   imperialSuspicion: number;

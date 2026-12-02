@@ -19,6 +19,7 @@ import {
   DoctrinalOfficeId,
   HeirDoctrineFocus,
   MissionType,
+  OperativeRoleId,
   SwarmCommsChannel,
   SwarmOperationKind,
   SwarmTheaterDomain,
@@ -34,6 +35,7 @@ import { WUNDERWAFFEN_CATALOG } from '../game/psychwarEngine';
 import { ALL_TRAITS, TRAIT_LABELS } from '../game/eugenicsEngine';
 import { phrenologyGrade, isForeignSlave } from '../game/eugenicsGeneticsEngine';
 import { faithTier } from '../game/religionEngine';
+import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
 
 interface PolityViewProps {
@@ -94,6 +96,8 @@ interface PolityViewProps {
   onRehabilitateInmate: (inmateId: string) => void;
   onDeclareAtlantisReligion: () => void;
   onDeclareImperatorGod: () => void;
+  onSpawnOperative: (roleId: OperativeRoleId) => void;
+  onDismissOperative: (operativeId: string) => void;
   onAscendAsHeir: (heirId: string) => { ok: boolean; message: string };
   onAdoptOrTameBeast: (beastId: string) => { ok: boolean; message: string };
   onTrainBeast: (beastId: string) => void;
@@ -205,6 +209,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onRehabilitateInmate,
   onDeclareAtlantisReligion,
   onDeclareImperatorGod,
+  onSpawnOperative,
+  onDismissOperative,
   onAscendAsHeir,
   onAdoptOrTameBeast,
   onTrainBeast,
@@ -832,6 +838,52 @@ export const PolityView: React.FC<PolityViewProps> = ({
         <p className="text-[10px] text-[#8B7B63]">
           The Imperium is open-ended: total dominance never ends the game — it only makes you a god.
         </p>
+      </section>
+
+      {/* Operative Cadre — spawn agents to autonomously perform doctrine roles */}
+      <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#6E487D]">
+        <div className="flex items-center justify-between">
+          <h3 className="font-display text-sm uppercase tracking-wider text-[#E6C7F5] flex items-center gap-1.5">
+            Operative Cadre ({campaign.operatives.length})
+          </h3>
+          <span className="font-mono-num text-[10px] text-[#A39887]">Autonomous role agents · doctrine-grounded</span>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {OPERATIVE_ARCHETYPES.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              disabled={campaign.dinarii < a.costDinarii}
+              onClick={() => onSpawnOperative(a.id)}
+              className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#4A3E33] bg-[#1A1620] text-[#F5DBA0] disabled:opacity-40 hover:border-[#B778D6]"
+              title={`${a.description} — ${a.sourceRef}`}
+            >
+              {a.name} ({a.costDinarii} DA)
+            </button>
+          ))}
+        </div>
+        {campaign.operatives.length > 0 && (
+          <div className="space-y-1.5">
+            {campaign.operatives.map((op) => (
+              <div key={op.id} className="flex items-start justify-between gap-2 rounded border border-[#2F2823] bg-[#131017] p-2">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-display text-[#F5DBA0]">{op.name}</div>
+                  <div className="text-[10px] text-[#A39887] font-mono-num">
+                    {op.sourceRef} · Loyalty {op.loyalty} · Skill {op.effectiveness} · Missions {op.missionsRun}
+                  </div>
+                  <div className="text-[10px] text-[#C6BAA6] italic">“{op.lastResult}”</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onDismissOperative(op.id)}
+                  className="px-1.5 py-0.5 rounded text-[9px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] shrink-0"
+                >
+                  Dismiss
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Finance — your purse vs the Imperium's fiscus */}
