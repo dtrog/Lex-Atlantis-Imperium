@@ -21,18 +21,22 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 export interface PropagandaTechniqueDef {
   id: string;
   name: string;
-  kind: 'white' | 'gray' | 'black' | 'deepfake' | 'rumor' | 'subversion';
+  kind: 'white' | 'gray' | 'black' | 'deepfake' | 'rumor' | 'subversion' | 'active_measures' | 'memetic';
   costDinarii: number;
   description: string;
+  /** Real-world psychological-warfare doctrine this technique is based upon. */
+  sourceRef?: string;
 }
 
 export const PROPAGANDA_TECHNIQUES: PropagandaTechniqueDef[] = [
-  { id: 'white_propaganda', name: 'White Propaganda', kind: 'white', costDinarii: 60, description: 'Truthful broadcasts from an acknowledged Imperial source.' },
-  { id: 'gray_propaganda', name: 'Gray Propaganda', kind: 'gray', costDinarii: 90, description: 'Source-obscured half-truths seeded into foreign media.' },
-  { id: 'black_propaganda', name: 'Black Propaganda', kind: 'black', costDinarii: 130, description: 'Forged documents and false-flag leaks attributed to the enemy.' },
-  { id: 'deepfake_persona', name: 'Deepfake Persona', kind: 'deepfake', costDinarii: 160, description: 'A Magister Simulationis double of a leader speaks false decrees.' },
-  { id: 'rumor_campaign', name: 'Rumor Campaign', kind: 'rumor', costDinarii: 80, description: 'A whispered lie that runs faster than any crier.' },
-  { id: 'cultural_subversion', name: 'Cultural Subversion', kind: 'subversion', costDinarii: 140, description: 'Rewrite a nation\u2019s stories until they dream of Atlantis.' },
+  { id: 'white_propaganda', name: 'White Propaganda', kind: 'white', costDinarii: 60, description: 'Truthful broadcasts from an acknowledged Imperial source.', sourceRef: 'FM 3-05 / psychological-warfare doctrine — attributed white propaganda' },
+  { id: 'gray_propaganda', name: 'Gray Propaganda', kind: 'gray', costDinarii: 90, description: 'Source-obscured half-truths seeded into foreign media.', sourceRef: 'Mitrokhin Archive — KGB active measures (source-deniable disinformation)' },
+  { id: 'black_propaganda', name: 'Black Propaganda', kind: 'black', costDinarii: 130, description: 'Forged documents and false-flag leaks attributed to the enemy.', sourceRef: 'Mitrokhin Archive, The Sword and the Shield — KGB forgeries & false-flag operations' },
+  { id: 'deepfake_persona', name: 'Deepfake Persona', kind: 'deepfake', costDinarii: 160, description: 'A Magister Simulationis double of a leader speaks false decrees.', sourceRef: 'Digital Defiance: Memetic Warfare (synthetic-media deception)' },
+  { id: 'rumor_campaign', name: 'Rumor Campaign', kind: 'rumor', costDinarii: 80, description: 'A whispered lie that runs faster than any crier.', sourceRef: 'Covert Persuasion (word-of-mouth & social proof)' },
+  { id: 'cultural_subversion', name: 'Cultural Subversion', kind: 'subversion', costDinarii: 140, description: 'Rewrite a nation\u2019s stories until they dream of Atlantis.', sourceRef: 'Mitrokhin Archive — KGB ideological subversion' },
+  { id: 'active_measures', name: 'Active Measures', kind: 'active_measures', costDinarii: 150, description: 'Coordinated forgeries, disinformation and influence operations against a foreign power.', sourceRef: 'Mitrokhin Archive, The Sword and the Shield — KGB aktivnyye meropriyatiya' },
+  { id: 'memetic_warfare', name: 'Memetic Warfare', kind: 'memetic', costDinarii: 170, description: 'Self-propagating ideas weaponized to colonize a population\u2019s mind.', sourceRef: 'Digital Defiance: Memetic Warfare and Civic Resistance' },
 ];
 
 export interface ZersetzungTechniqueDef {
@@ -40,19 +44,22 @@ export interface ZersetzungTechniqueDef {
   name: string;
   costDinarii: number;
   description: string;
+  /** Real-world decomposition doctrine this technique is based upon. */
+  sourceRef?: string;
 }
 
 export const ZERSETZUNG_TECHNIQUES: ZersetzungTechniqueDef[] = [
-  { id: 'character_assassination', name: 'Character Assassination', costDinarii: 90, description: 'Ruin a name so thoroughly that no one trusts a word they say.' },
-  { id: 'social_isolation', name: 'Social Isolation', costDinarii: 70, description: 'Sever their allies until they stand alone and uncertain.' },
-  { id: 'rumor_seeding', name: 'Rumor Seeding', costDinarii: 60, description: 'Plant a plausible lie among their own circle.' },
-  { id: 'relationship_sabotage', name: 'Relationship Sabotage', costDinarii: 80, description: 'Turn their bonds against them — spouse, kin, and patron.' },
-  { id: 'intimidation', name: 'Intimidation', costDinarii: 50, description: 'A quiet threat that leaves them looking over their shoulder.' },
-  { id: 'discrediting', name: 'Discrediting', costDinarii: 75, description: 'Make every achievement look borrowed, every word suspect.' },
-  { id: 'dead_bird', name: 'The Dead Bird', costDinarii: 55, description: 'A dead bird left on the doorstep — the oldest symbol of a watched house.' },
-  { id: 'pebble_counters', name: 'Pebble Counters', costDinarii: 65, description: 'Silent observers who count their steps and note their habits until they feel watched at every hour.' },
-  { id: 'time_is_a_circle', name: 'Time Is a Circle', costDinarii: 85, description: 'Rearrange their days, move their things, deny their memories — until they doubt the shape of their own life.' },
-  { id: 'hiring_actors', name: 'Hiring Actors', costDinarii: 95, description: 'Paid strangers who play friends, colleagues and officials — a world of faces that are never quite who they claim.' },
+  { id: 'character_assassination', name: 'Character Assassination', costDinarii: 90, description: 'Ruin a name so thoroughly that no one trusts a word they say.', sourceRef: 'Stasi Zersetzung doctrine (psychological warfare: Stasi, CIA, FBI, KGB)' },
+  { id: 'social_isolation', name: 'Social Isolation', costDinarii: 70, description: 'Sever their allies until they stand alone and uncertain.', sourceRef: 'Stasi Zersetzung — systematic isolation' },
+  { id: 'rumor_seeding', name: 'Rumor Seeding', costDinarii: 60, description: 'Plant a plausible lie among their own circle.', sourceRef: 'KGB active measures — rumor & disinformation (Mitrokhin)' },
+  { id: 'relationship_sabotage', name: 'Relationship Sabotage', costDinarii: 80, description: 'Turn their bonds against them — spouse, kin, and patron.', sourceRef: 'Stasi Zersetzung — destroying private relationships' },
+  { id: 'intimidation', name: 'Intimidation', costDinarii: 50, description: 'A quiet threat that leaves them looking over their shoulder.', sourceRef: 'Covert Persuasion (fear & authority pressure)' },
+  { id: 'discrediting', name: 'Discrediting', costDinarii: 75, description: 'Make every achievement look borrowed, every word suspect.', sourceRef: 'Stasi Zersetzung — professional discrediting' },
+  { id: 'dead_bird', name: 'The Dead Bird', costDinarii: 55, description: 'A dead bird left on the doorstep — the oldest symbol of a watched house.', sourceRef: 'OSS Simple Sabotage Field Manual (psychological techniques)' },
+  { id: 'pebble_counters', name: 'Pebble Counters', costDinarii: 65, description: 'Silent observers who count their steps and note their habits until they feel watched at every hour.', sourceRef: 'Stasi Zersetzung — the surveillance of everyday life' },
+  { id: 'time_is_a_circle', name: 'Time Is a Circle', costDinarii: 85, description: 'Rearrange their days, move their things, deny their memories — until they doubt the shape of their own life.', sourceRef: 'Stasi Zersetzung — gaslighting & reality-destabilization' },
+  { id: 'hiring_actors', name: 'Hiring Actors', costDinarii: 95, description: 'Paid strangers who play friends, colleagues and officials — a world of faces that are never quite who they claim.', sourceRef: 'Stasi Zersetzung — infiltration of the private sphere' },
+  { id: 'simple_sabotage', name: 'Simple Sabotage', costDinarii: 45, description: 'Slow the gears of the state from within: refer everything to committees, haggle over wording, and never quite finish.', sourceRef: 'OSS Simple Sabotage Field Manual (1944) — citizen-saboteur techniques' },
 ];
 
 /** The psychological damage each Zersetzung technique inflicts (0-100 psyche). */
@@ -67,6 +74,7 @@ const PSYCHE_HIT: Record<string, number> = {
   relationship_sabotage: 20,
   intimidation: 10,
   discrediting: 14,
+  simple_sabotage: 8,
 };
 
 /** Map a psyche score (0-100) to its developing mental disorder. */

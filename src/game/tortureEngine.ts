@@ -17,15 +17,21 @@ export interface TortureTechnique {
   ethicalCost: number; // negative ethical score
   requiresOffice?: DoctrinalOfficeId;
   description: string;
+  /** Real-world interrogation doctrine this technique is based upon. */
+  sourceRef?: string;
 }
 
 export const TORTURE_TECHNIQUES: TortureTechnique[] = [
-  { id: 'cold_interrogation', name: 'Cold Interrogation', infoYield: 0.6, deterrence: 0, ethicalCost: 2, description: 'Verbal pressure alone. Clean enough to deny.' },
-  { id: 'truth_serum', name: 'Truth Serum', infoYield: 0.8, deterrence: 10, ethicalCost: 6, description: 'Pharmacological loosening of the tongue.' },
-  { id: 'aether_coil', name: 'Aether Coil', infoYield: 1.0, deterrence: 30, ethicalCost: 12, requiresOffice: 'executioner', description: 'Aether burns nerve and memory alike.' },
-  { id: 'iron_chair', name: 'The Iron Chair', infoYield: 1.1, deterrence: 50, ethicalCost: 18, requiresOffice: 'interrogator', description: 'Screams carry far through the dungeon stone.' },
-  { id: 'the_wheel', name: 'The Wheel', infoYield: 1.2, deterrence: 70, ethicalCost: 25, requiresOffice: 'interrogator', description: 'A public geometry of pain and obedience.' },
-  { id: 'mirror_soul', name: 'Mirror of the Soul', infoYield: 1.5, deterrence: 90, ethicalCost: 40, requiresOffice: 'torturer', description: 'The Speculum Mentis turned against the enemy mind itself.' },
+  { id: 'cold_interrogation', name: 'Cold Interrogation', infoYield: 0.6, deterrence: 0, ethicalCost: 2, description: 'Verbal pressure alone. Clean enough to deny.', sourceRef: 'KUBARK (1963) §VIII Non-coercive interrogation — rapport' },
+  { id: 'truth_serum', name: 'Truth Serum', infoYield: 0.8, deterrence: 10, ethicalCost: 6, description: 'Pharmacological loosening of the tongue.', sourceRef: 'KUBARK §IX-J Narcosis' },
+  { id: 'aether_coil', name: 'Aether Coil', infoYield: 1.0, deterrence: 30, ethicalCost: 12, requiresOffice: 'executioner', description: 'Aether burns nerve and memory alike.', sourceRef: 'KUBARK §IX-G Debility / §IX-H Pain' },
+  { id: 'iron_chair', name: 'The Iron Chair', infoYield: 1.1, deterrence: 50, ethicalCost: 18, requiresOffice: 'interrogator', description: 'Screams carry far through the dungeon stone.', sourceRef: 'KUBARK §IX-H Pain' },
+  { id: 'the_wheel', name: 'The Wheel', infoYield: 1.2, deterrence: 70, ethicalCost: 25, requiresOffice: 'interrogator', description: 'A public geometry of pain and obedience.', sourceRef: 'KUBARK §IX-H Pain (deterrent spectacle)' },
+  { id: 'mirror_soul', name: 'Mirror of the Soul', infoYield: 1.5, deterrence: 90, ethicalCost: 40, requiresOffice: 'torturer', description: 'The Speculum Mentis turned against the enemy mind itself.', sourceRef: 'KUBARK §IX regression of the personality' },
+  { id: 'kubark_debility', name: 'Debility', infoYield: 1.0, deterrence: 40, ethicalCost: 16, requiresOffice: 'interrogator', description: 'Prolonged privation that saps the body and the will together.', sourceRef: 'KUBARK §IX-G Debility (DDD: debility–dependency–dread)' },
+  { id: 'kubark_sensory', name: 'Sensory Deprivation', infoYield: 1.2, deterrence: 45, ethicalCost: 22, requiresOffice: 'interrogator', description: 'Isolation in darkness and silence until the mind unmoors.', sourceRef: 'KUBARK §IX-E Deprivation of Sensory Stimuli' },
+  { id: 'kubark_dread', name: 'Dread', infoYield: 1.1, deterrence: 55, ethicalCost: 20, requiresOffice: 'interrogator', description: 'Threats and fear, wielded coldly to shatter resistance.', sourceRef: 'KUBARK §IX-F Threats and Fear' },
+  { id: 'gudjonsson_suggestibility', name: 'Interrogative Suggestibility', infoYield: 0.9, deterrence: 15, ethicalCost: 8, description: 'Plant the confession until the prisoner believes it is their own.', sourceRef: 'Gudjonsson, The Psychology of Interrogations and Confessions (suggestibility & compliance)' },
 ];
 
 const PRISONER_NAMES = ['Vandrel', 'Orsina', 'Kael', 'Sylva', 'Rhenn', 'Issa', 'Corvin', 'Marra', 'Tullio', 'Naev'];
