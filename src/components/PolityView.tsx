@@ -83,6 +83,7 @@ interface PolityViewProps {
   onMakeExample: (prisonerId: string) => void;
   onBeastInterrogation: (prisonerId: string, beastId: string) => void;
   onApplyZersetzung: (targetId: string, targetKind: 'agent' | 'heir' | 'slave', techniqueId: string) => void;
+  onViewZersetzung3D: (targetName: string, techniqueId: string, techniqueName: string) => void;
   onEnslaveInmate: (inmateId: string) => void;
   onTortureInmate: (inmateId: string) => void;
   onExperimentOnInmate: (inmateId: string) => void;
@@ -198,6 +199,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onMakeExample,
   onBeastInterrogation,
   onApplyZersetzung,
+  onViewZersetzung3D,
   onEnslaveInmate,
   onTortureInmate,
   onExperimentOnInmate,
@@ -732,15 +734,24 @@ export const PolityView: React.FC<PolityViewProps> = ({
           </p>
           <div className="flex flex-wrap gap-1.5">
             {ZERSETZUNG_TECHNIQUES.map((tech) => (
-              <button
-                key={tech.id}
-                type="button"
-                title={tech.description}
-                onClick={() => onApplyZersetzung(selectedAgent.id, 'agent', tech.id)}
-                className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] hover:border-[#B778D6]"
-              >
-                {tech.name}
-              </button>
+              <span key={tech.id} className="inline-flex rounded overflow-hidden border border-[#6E487D]">
+                <button
+                  type="button"
+                  title={tech.description}
+                  onClick={() => onApplyZersetzung(selectedAgent.id, 'agent', tech.id)}
+                  className="px-2 py-1 text-[10px] font-display uppercase bg-[#1D1624] text-[#E6C7F5] hover:bg-[#2A1F35]"
+                >
+                  {tech.name}
+                </button>
+                <button
+                  type="button"
+                  title={`Watch ${tech.name} performed in 3D`}
+                  onClick={() => onViewZersetzung3D(selectedAgent.name, tech.id, tech.name)}
+                  className="px-1.5 py-1 text-[9px] font-mono-num uppercase bg-[#2B1537] text-[#D9A6F2] hover:bg-[#3B1D4A] border-l border-[#4A2E5A]"
+                >
+                  3D
+                </button>
+              </span>
             ))}
           </div>
         </section>

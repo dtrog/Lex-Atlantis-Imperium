@@ -171,6 +171,7 @@ import { BeastArenaBout3D } from './components/BeastArenaBout3D';
 import { TechTreeModal } from './components/TechTreeModal';
 import { Interrogation3D } from './components/Interrogation3D';
 import { BeastBreeding3D } from './components/BeastBreeding3D';
+import { Zersetzung3D } from './components/Zersetzung3D';
 import {
   hasAnySavedGame,
   loadMostRecentSave,
@@ -240,6 +241,7 @@ export default function App() {
   } | null>(null);
   const [techTreeOpen, setTechTreeOpen] = useState<boolean>(false);
   const [interrogation3D, setInterrogation3D] = useState<{ prisonerName: string; techniqueName: string } | null>(null);
+  const [zersetzung3D, setZersetzung3D] = useState<{ targetName: string; techniqueId: string; techniqueName: string } | null>(null);
   const [beastLab3D, setBeastLab3D] = useState<{
     parentAName: string;
     parentAColors: { furColor: number; bardingColor: number; eyeColor: number };
@@ -1135,6 +1137,10 @@ export default function App() {
                 progenyColors: colors,
                 mode: 'breed',
               });
+            }}
+            onViewZersetzung3D={(targetName, techniqueId, techniqueName) => {
+              audioEngine.playSealStamp();
+              setZersetzung3D({ targetName, techniqueId, techniqueName });
             }}
             onApplyZersetzung={(targetId, targetKind, techniqueId) => {
               audioEngine.playClick();
@@ -2092,6 +2098,8 @@ export default function App() {
       )}
 
       {beastLab3D && <BeastBreeding3D {...beastLab3D} onClose={() => setBeastLab3D(null)} />}
+
+      {zersetzung3D && <Zersetzung3D {...zersetzung3D} onClose={() => setZersetzung3D(null)} />}
 
       {techTreeOpen && (
         <TechTreeModal
