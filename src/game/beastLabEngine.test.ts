@@ -105,7 +105,7 @@ test('genetic splicing research unlocks reliable beast modification', async () =
   assert.ok(spliced.stats.attack > hound.stats.attack);
 });
 
-test('beasts can be hybrid-bred with slaves, children and spouses (evil only)', async () => {
+test('beasts can be hybrid-bred with slaves, children and spouses once the tech is researched', async () => {
   const mod = await import('./beastLabEngine');
   const base = rich();
   const hound = base.pets.find((b) => b.id === 'beast_molossian_hound')!;
@@ -128,11 +128,14 @@ test('beasts can be hybrid-bred with slaves, children and spouses (evil only)', 
     slaves: [slave],
   };
 
-  // Requires the evil sovereign.
+  // Requires the Genetic Splicing research (alignment is not a gate).
   assert.equal(
-    mod.hybridBreedSentient({ ...techState, ethicalScore: 40 }, hound.id, slave.id, 'slave').ok,
-    false
+    mod.hybridBreedSentient({ ...techState, researchedTechs: [] }, hound.id, slave.id, 'slave').ok,
+    false,
+    'no hybrid breeding without the tech'
   );
+  const goodRes = mod.hybridBreedSentient({ ...techState, ethicalScore: 40 }, hound.id, slave.id, 'slave');
+  assert.equal(goodRes.ok, true, 'the tech alone unlocks sentient hybrid breeding');
 
   const res = mod.hybridBreedSentient(techState, hound.id, slave.id, 'slave');
   assert.equal(res.ok, true);

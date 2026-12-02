@@ -3003,25 +3003,22 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         <button type="button" onClick={() => onViewBeastLab3D(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#B778D6] bg-[#1D1624] text-[#E6C7F5]">
                           3D Lab
                         </button>
-                        {campaign.ethicalScore <= -30 && hasTech(campaign, 'genetic_splicing') && (() => {
-                          const slave = campaign.slaves[0];
-                          const heir = campaign.dynasty.heirs[0];
-                          if (slave) {
-                            return (
-                              <button type="button" onClick={() => onHybridBreedSentient(beast.id, slave.id, 'slave')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
-                                Hybrid-Breed w/ {slave.name.split(' ')[0]} (300 DA)
-                              </button>
-                            );
-                          }
-                          if (heir) {
-                            return (
-                              <button type="button" onClick={() => onHybridBreedSentient(beast.id, heir.id, 'heir')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
-                                Hybrid-Breed w/ {heir.name.split(' ')[0]} (300 DA)
-                              </button>
-                            );
-                          }
-                          return null;
-                        })()}
+                        {/* Sentient hybrid breeding — available once Genetic Splicing is researched. */}
+                        {hasTech(campaign, 'genetic_splicing') && campaign.slaves.length > 0 && (
+                          <button type="button" onClick={() => onHybridBreedSentient(beast.id, campaign.slaves[0].id, 'slave')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                            Hybrid w/ Slave: {campaign.slaves[0].name.split(' ')[0]} (300 DA)
+                          </button>
+                        )}
+                        {hasTech(campaign, 'genetic_splicing') && campaign.dynasty.heirs.length > 0 && (
+                          <button type="button" onClick={() => onHybridBreedSentient(beast.id, campaign.dynasty.heirs[0].id, 'heir')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                            Hybrid w/ Heir: {campaign.dynasty.heirs[0].name.split(' ')[0]} (300 DA)
+                          </button>
+                        )}
+                        {hasTech(campaign, 'genetic_splicing') && campaign.dynasty.spouseName && campaign.dynasty.spouseAgentId && (
+                          <button type="button" onClick={() => onHybridBreedSentient(beast.id, campaign.dynasty.spouseAgentId as string, 'spouse')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                            Hybrid w/ Spouse: {campaign.dynasty.spouseName.split(' ')[0]} (300 DA)
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>

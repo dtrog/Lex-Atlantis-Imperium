@@ -159,7 +159,7 @@ The **3D Lab** button on any tamed beast opens a live **3D breeding view** (`Bea
 Research the **Genetic Splicing** technology (340 DA + 90 energy) in the **War Table → Research Tech Tree** window, then **Splice Genetics** (180 DA) on any tamed beast to guarantee a strong, *reliable* upgrade: **+6 ATK, +2 ARM, +18 HP** and +8 loyalty, adding the `genetic_splice` mutation. (Genetic Splicing has no prerequisite, so it can be researched directly from the tree.)
 
 ### Sentient hybrid breeding — the deepest depravity
-With **Genetic Splicing** researched and an **evil sovereign** (ethical score ≤ −30), a beast may be **hybrid-bred with a slave, child, or spouse** (300 DA):
+With **Genetic Splicing** researched, a beast may be **hybrid-bred with a slave, child, or spouse** (300 DA). The research is the only prerequisite — the Sovereign may be of any alignment — but the act itself is a grave deed that always stains the soul:
 
 - The **sentient is consumed** — removed from the work force, the dynasty, or the household permanently.
 - The product is a **Sentient Hybrid** beast with the beast's stats (+8 HP, +3 ATK, +1 ARM), the `sentient_hybrid` and `cross_species` mutations, and a generation increase.

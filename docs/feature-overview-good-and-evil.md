@@ -155,7 +155,7 @@ Legend for the source column (full citations in §3):
 | :--- | :--- | :--- | :--- |
 | **25-beast menagerie** (lycanthropy + animal kingdom + myth) | Care for beasts; fight fairly; never harm the innocent. | Breed, mutate, clone war-stock. | *(mythology + zoology; game fiction)* |
 | **Training / arming / exposure / cross-breeding / cloning** | *(neutral tools)* | The Beast Laboratory: chemicals, gene-mod, radiation, cross-species chimera. | *(game fiction — biopunk)* |
-| **Sentient hybrid breeding** (beasts × slaves/children/spouses) | *(none — requires evil + Genetic Splicing research)* | Splice sentient genomes into monsters. | *(horror; condemned)* |
+| **Sentient hybrid breeding** (beasts × slaves/children/spouses) | Splice sentient genomes into monsters (requires Genetic Splicing; a grave deed for any alignment). | *(same)* | *(horror; condemned)* |
 | **Legio Superorganico — unleash / starve / cannibalize** | *(none — requires bred/mutated stock)* | Starve it feral; loose it on enemies and foreign civilians. | *(game fiction — horror)* |
 | **Arena gambling & 3D bouts** | Bet as sport. | Bet as blood-money. | *(Roman venatio)* |
 

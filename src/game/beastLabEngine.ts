@@ -96,9 +96,6 @@ export function hybridBreedSentient(
   targetId: string,
   targetKind: 'slave' | 'heir' | 'spouse'
 ): { state: CampaignState; ok: boolean; message: string } {
-  if (campaign.ethicalScore > -30) {
-    return { state: campaign, ok: false, message: 'This abomination requires an evil sovereign (ethical score ≤ −30).' };
-  }
   if (!campaign.researchedTechs.includes(GENETIC_SPLICING_TECH)) {
     return { state: campaign, ok: false, message: 'Requires the Genetic Splicing research.' };
   }
