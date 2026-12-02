@@ -168,6 +168,7 @@ import { spawnOperative, dismissOperative } from './game/operativeEngine';
 import { trainBeast, breedBeasts, enterArenaCompetition, enterSentientInArena } from './game/beastArenaEngine';
 import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeastBout, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio } from './game/beastLabEngine';
 import { BeastArenaBout3D } from './components/BeastArenaBout3D';
+import { TechTreeModal } from './components/TechTreeModal';
 import {
   hasAnySavedGame,
   loadMostRecentSave,
@@ -235,6 +236,7 @@ export default function App() {
     winner: 'player' | 'enemy';
     prize: number;
   } | null>(null);
+  const [techTreeOpen, setTechTreeOpen] = useState<boolean>(false);
   const [screen, setScreen] = useState<GameScreen>(autostart ? 'playing' : 'title');
   const [theater, setTheater] = useState<ActiveTheater>('polity');
   const [campaign, setCampaign] = useState<CampaignState>(() => createInitialCampaign(DEFAULT_PROFILE));
@@ -1492,6 +1494,7 @@ export default function App() {
         {theater === 'wartable' && (
           <WarTableView
             campaign={campaign}
+            onOpenTechTree={() => setTechTreeOpen(true)}
             onDeclareAlliance={(id) => {
               audioEngine.playSealStamp();
               setCampaign((prev) => declareAlliance(prev, id));
@@ -2043,6 +2046,23 @@ export default function App() {
           skillPointsGained={battleSummary.skillPointsGained}
           newMaxAp={battleSummary.newMaxAp}
           onDismiss={() => setBattleSummary(null)}
+        />
+      )}
+
+      {techTreeOpen && (
+        <TechTreeModal
+          campaign={campaign}
+          onClose={() => setTechTreeOpen(false)}
+          onResearchTech={(techId) => {
+            audioEngine.playSealStamp();
+            const res = researchTech(campaign, techId);
+            if (res.ok) {
+              setCampaign(res.state);
+            } else {
+              showToast(res.message);
+            }
+            return { ok: res.ok, message: res.message };
+          }}
         />
       )}
 

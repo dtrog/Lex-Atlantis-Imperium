@@ -17,6 +17,8 @@ export interface TechDef {
   costEnergy: number;
   description: string;
   effect: string;
+  /** The technology that must be researched first (a tech-tree prerequisite). */
+  requires?: string;
 }
 
 export const TECHNOLOGIES: TechDef[] = [
@@ -37,6 +39,7 @@ export const TECHNOLOGIES: TechDef[] = [
     costEnergy: 60,
     description: 'Catalytic promethium blooms raise reactor output by a full order.',
     effect: 'Power-plant output +50%.',
+    requires: 'aether_condenser',
   },
   {
     id: 'void_capacitor',
@@ -46,6 +49,7 @@ export const TECHNOLOGIES: TechDef[] = [
     costEnergy: 120,
     description: 'Void capacitors store harvested energy across cycles.',
     effect: 'Energy stockpile cap raised to 500.',
+    requires: 'promethium_bloom',
   },
   {
     id: 'quantum_gate',
@@ -55,6 +59,7 @@ export const TECHNOLOGIES: TechDef[] = [
     costEnergy: 240,
     description: 'A quantum gate draws power from otherwise-inaccessible strata.',
     effect: 'Power-plant output +30% and +2 energy per cycle.',
+    requires: 'void_capacitor',
   },
   {
     id: 'doctrinal_kernel',
@@ -64,6 +69,7 @@ export const TECHNOLOGIES: TechDef[] = [
     costEnergy: 40,
     description: 'A doctrine kernel lets the Imperium seed its Lex into foreign AIs.',
     effect: 'Doctrine propagation is 50% more effective.',
+    requires: 'aether_condenser',
   },
   {
     id: 'genetic_splicing',
@@ -101,6 +107,10 @@ export function researchTech(
   if (!tech) return { state: campaign, ok: false, message: 'Unknown technology.' };
   if (hasTech(campaign, techId)) {
     return { state: campaign, ok: false, message: `${tech.name} is already researched.` };
+  }
+  if (tech.requires && !hasTech(campaign, tech.requires)) {
+    const req = getTechDef(tech.requires);
+    return { state: campaign, ok: false, message: `Requires ${req?.name ?? tech.requires} to be researched first.` };
   }
   if (campaign.dinarii < tech.costDinarii) {
     return { state: campaign, ok: false, message: `Requires ${tech.costDinarii} DA (have ${campaign.dinarii}).` };

@@ -166,7 +166,7 @@ Legend for the source column (full citations in §3):
 | Feature | Good path | Evil path | Source |
 | :--- | :--- | :--- | :--- |
 | **Nation diplomacy (10 nations, moral-alignment alliances)** | Ally good nations cheaply; humanitarian aid. | Ally evil; sabotage; overthrow. | **INTEL** (statecraft) |
-| **Tech / energy / power plants** | Civilian energy. | Energy for war machines. | *(game fiction)* |
+| **Tech / energy / power plants** | Civilian energy; research the tech tree. | Energy for war machines. | *(game fiction — see the in-game Research Window)* |
 | **Doctrine spread (good or evil doctrine)** | Spread *Reform*. | Spread *Terror*. | **MEMETIC**, **MITROKHIN** |
 | **Sabotage of foreign infrastructure** | *(rarely good)* | The OSS sabotage playbook. | **OSS-SAB** |
 

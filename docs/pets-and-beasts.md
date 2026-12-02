@@ -153,7 +153,7 @@ Beasts can be **sold** for `cost × 0.8 + power × 2 + mutations × 40` DA, or *
 **3D Arena Bout** (100 DA) runs an autonomous, animated fight (`BeastArenaBout3D`): your beast and an arena champion charge, clash with VFX, and the loser collapses — visualized with the articulated `scene3d` beasts. A win pays **2× the wager + 40 DA**; a loss costs the wager.
 
 ### Genetic splicing (scientific research)
-Research the **Genetic Splicing** technology (340 DA + 90 energy), then **Splice Genetics** (180 DA) on any tamed beast to guarantee a strong, *reliable* upgrade: **+6 ATK, +2 ARM, +18 HP** and +8 loyalty, adding the `genetic_splice` mutation.
+Research the **Genetic Splicing** technology (340 DA + 90 energy) in the **War Table → Research Tech Tree** window, then **Splice Genetics** (180 DA) on any tamed beast to guarantee a strong, *reliable* upgrade: **+6 ATK, +2 ARM, +18 HP** and +8 loyalty, adding the `genetic_splice` mutation. (Genetic Splicing has no prerequisite, so it can be researched directly from the tree.)
 
 ### Sentient hybrid breeding — the deepest depravity
 With **Genetic Splicing** researched and an **evil sovereign** (ethical score ≤ −30), a beast may be **hybrid-bred with a slave, child, or spouse** (300 DA):

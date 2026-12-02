@@ -139,3 +139,24 @@ test('Atlantis doctrine can be spread to foreign AI institutions', () => {
   }
   assert.equal(converted, true, 'sustained doctrine spreads convert a nation');
 });
+
+test('the tech tree has visible prerequisites and genetic splicing is directly researchable', () => {
+  const state: CampaignState = { ...fresh(), dinarii: 5000, energyStockpile: 500 };
+
+  // Genetic Splicing has no prerequisite and can be researched directly.
+  const splicing = researchTech(state, 'genetic_splicing');
+  assert.equal(splicing.ok, true, 'genetic splicing is directly researchable');
+  assert.ok(splicing.state.researchedTechs.includes('genetic_splicing'));
+
+  // A deeper tech is locked until its prerequisite is researched.
+  const locked = researchTech(state, 'void_capacitor');
+  assert.equal(locked.ok, false);
+  assert.ok(/Requires Promethium Bloom/i.test(locked.message));
+
+  const withBloom: CampaignState = { ...state, researchedTechs: ['aether_condenser', 'promethium_bloom'] };
+  assert.equal(researchTech(withBloom, 'void_capacitor').ok, true, 'unlocked once the prerequisite is met');
+
+  // Every technology node is defined in the tree.
+  assert.ok(TECHNOLOGIES.some((t) => t.id === 'genetic_splicing'));
+  assert.ok(TECHNOLOGIES.length >= 6);
+});

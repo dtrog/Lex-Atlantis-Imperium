@@ -34,6 +34,7 @@ interface WarTableViewProps {
   onFeedLegioCivilians: (nationId: string) => void;
   onReleaseFeralLegio: (nationId: string) => void;
   onResearchTech: (techId: string) => void;
+  onOpenTechTree: () => void;
   onExpandPowerPlant: () => void;
   onExchangeTech: (nationId: string, techId: string) => void;
   onExchangeEnergy: (nationId: string) => void;
@@ -74,6 +75,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   onFeedLegioCivilians,
   onReleaseFeralLegio,
   onResearchTech,
+  onOpenTechTree,
   onExpandPowerPlant,
   onExchangeTech,
   onExchangeEnergy,
@@ -706,10 +708,10 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => onResearchTech('aether_condenser')}
+                onClick={onOpenTechTree}
                 className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] hover:border-[#B778D6]"
               >
-                Research Tech
+                Research Tech Tree
               </button>
             </div>
           </div>
