@@ -286,6 +286,7 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     stateControl: 10,
     asylumInmates: [],
     deployedWonderWeapons: [],
+    eugenicsPolicy: { active: false, approvedTraits: [], rejectedTraits: [] },
     xp: 0,
     level: 1,
     skillPoints: 2,

@@ -157,6 +157,7 @@ import {
 import { capturePrisoner, interrogatePrisoner, makeExample } from './game/tortureEngine';
 import { spreadPropaganda, applyZersetzung, adjustStateControl } from './game/propagandaEngine';
 import { enslaveInmate, tortureInmate, experimentOnInmate, developWonderWeapon, deployWonderWeapon } from './game/psychwarEngine';
+import { chooseEugenicsTraits, terminateUnfitHeir, enslaveUnfitHeir, terminateUnfitLineage } from './game/eugenicsEngine';
 import {
   hasAnySavedGame,
   loadMostRecentSave,
@@ -1109,6 +1110,34 @@ export default function App() {
               audioEngine.playComboDetonation();
               setCampaign((prev) => {
                 const res = deployWonderWeapon(prev, weaponId, nationId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onChooseEugenicsTraits={(approved, rejected) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => chooseEugenicsTraits(prev, approved, rejected));
+            }}
+            onTerminateUnfitHeir={(heirId) => {
+              audioEngine.playAttack(true);
+              setCampaign((prev) => {
+                const res = terminateUnfitHeir(prev, heirId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onEnslaveUnfitHeir={(heirId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = enslaveUnfitHeir(prev, heirId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onTerminateUnfitLineage={() => {
+              audioEngine.playAttack(true);
+              setCampaign((prev) => {
+                const res = terminateUnfitLineage(prev);
                 if (!res.ok) showToast(res.message);
                 return res.state;
               });

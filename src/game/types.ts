@@ -63,6 +63,8 @@ export type DeedKind =
   | 'execution'
   | 'propaganda'
   | 'zersetzung'
+  | 'eugenics'
+  | 'familicide'
   | 'mercy'
   | 'education'
   | 'charity';
@@ -101,9 +103,15 @@ export interface PropagandaCampaign {
   summary: string;
 }
 
+/** The Atlantean trait standard, set in counsel with Markus Vellus. */
+export interface EugenicsPolicy {
+  active: boolean;
+  approvedTraits: TraitId[];
+  rejectedTraits: TraitId[];
+}
+
 /** A Zersetzung (decomposition) strike against a specific person. */
-export interface ZersetzungRecord {
-  id: string;
+export interface ZersetzungRecord {  id: string;
   techniqueId: string;
   techniqueName: string;
   targetId: string;
@@ -306,6 +314,8 @@ export interface DynastyHeir {
   /** Psychological stability 0-100 (0 = broken); and the developing disorder. */
   psyche?: number;
   disorder?: string | null;
+  /** Eugenics verdict: does this heir meet the Atlantean trait standard? */
+  eugenicsStatus?: 'fit' | 'unfit';
 }
 
 export interface FamilyArgumentChoice {
@@ -1215,6 +1225,7 @@ export interface CampaignState {
   stateControl: number; // 0-100 surveillance/suppression over citizenry
   asylumInmates: AsylumInmate[];
   deployedWonderWeapons: string[];
+  eugenicsPolicy: EugenicsPolicy;
   lineageLaws: string[];
   imperialDictates: string[];
   imperialSuspicion: number;

@@ -5,7 +5,7 @@ import {
   createInitialSwarms,
   enrichAgentsWithSpecializations,
 } from './swarmEngine';
-import { ActiveTheater, CampaignState, CombatState, ImperialLaw } from './types';
+import { ActiveTheater, CampaignState, CombatState, ImperialLaw, TraitId } from './types';
 
 export const SAVE_ARCHIVE_KEY = 'lex_atlantis_imperium_slots_v2';
 export const LEGACY_AUTOSAVE_KEY = 'lex_atlantis_imperium_save_v2';
@@ -116,6 +116,14 @@ export function normalizeCampaignState(
     stateControl: typeof cloned.stateControl === 'number' ? cloned.stateControl : 10,
     asylumInmates: Array.isArray(cloned.asylumInmates) ? cloned.asylumInmates : [],
     deployedWonderWeapons: Array.isArray(cloned.deployedWonderWeapons) ? cloned.deployedWonderWeapons : [],
+    eugenicsPolicy:
+      cloned.eugenicsPolicy && typeof cloned.eugenicsPolicy === 'object'
+        ? {
+            active: Boolean((cloned.eugenicsPolicy as { active?: boolean }).active),
+            approvedTraits: Array.isArray((cloned.eugenicsPolicy as { approvedTraits?: unknown[] }).approvedTraits) ? (cloned.eugenicsPolicy as { approvedTraits: TraitId[] }).approvedTraits : [],
+            rejectedTraits: Array.isArray((cloned.eugenicsPolicy as { rejectedTraits?: unknown[] }).rejectedTraits) ? (cloned.eugenicsPolicy as { rejectedTraits: TraitId[] }).rejectedTraits : [],
+          }
+        : { active: false, approvedTraits: [], rejectedTraits: [] },
     lineageLaws: Array.isArray(cloned.lineageLaws) ? cloned.lineageLaws : [],
     imperialDictates: Array.isArray(cloned.imperialDictates) ? cloned.imperialDictates : [],
     imperialSuspicion: typeof cloned.imperialSuspicion === 'number' ? cloned.imperialSuspicion : 0,

@@ -22,6 +22,7 @@ import {
   SwarmCommsChannel,
   SwarmOperationKind,
   SwarmTheaterDomain,
+  TraitId,
 } from '../game/types';
 import { LiveSwarmDeliberationPayload } from '../game/swarmEngine';
 import { LINEAGE_LAWS } from '../game/lineageLaws';
@@ -30,6 +31,7 @@ import { SLAVE_MARKET_PRICE, slaveValue } from '../game/slaveEconomyEngine';
 import { TORTURE_TECHNIQUES } from '../game/tortureEngine';
 import { ZERSETZUNG_TECHNIQUES } from '../game/propagandaEngine';
 import { WUNDERWAFFEN_CATALOG } from '../game/psychwarEngine';
+import { ALL_TRAITS, TRAIT_LABELS } from '../game/eugenicsEngine';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
 
 interface PolityViewProps {
@@ -78,6 +80,10 @@ interface PolityViewProps {
   onExperimentOnInmate: (inmateId: string) => void;
   onDevelopWonderWeapon: (weaponId: string) => void;
   onDeployWonderWeapon: (weaponId: string, nationId: string) => void;
+  onChooseEugenicsTraits: (approved: TraitId[], rejected: TraitId[]) => void;
+  onTerminateUnfitHeir: (heirId: string) => void;
+  onEnslaveUnfitHeir: (heirId: string) => void;
+  onTerminateUnfitLineage: () => void;
   onAscendAsHeir: (heirId: string) => { ok: boolean; message: string };
   onAdoptOrTameBeast: (beastId: string) => { ok: boolean; message: string };
   onRequestMissionAlly: (
@@ -164,6 +170,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onExperimentOnInmate,
   onDevelopWonderWeapon,
   onDeployWonderWeapon,
+  onChooseEugenicsTraits,
+  onTerminateUnfitHeir,
+  onEnslaveUnfitHeir,
+  onTerminateUnfitLineage,
   onAscendAsHeir,
   onAdoptOrTameBeast,
   onRequestMissionAlly,
@@ -201,6 +211,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const [courtshipLog, setCourtshipLog] = useState<Array<{ role: 'player' | 'suitor'; text: string }>>([]);
   const [courtshipSending, setCourtshipSending] = useState<boolean>(false);
   const [familyChat, setFamilyChat] = useState<string>('');
+  const [eugenicsDraft, setEugenicsDraft] = useState<{ approved: TraitId[]; rejected: TraitId[] }>({
+    approved: campaign.eugenicsPolicy?.approvedTraits ?? [],
+    rejected: campaign.eugenicsPolicy?.rejectedTraits ?? [],
+  });
   const [familyChatLog, setFamilyChatLog] = useState<Array<{ role: 'player' | 'member'; text: string }>>([]);
   const [familyChatMemberId, setFamilyChatMemberId] = useState<string>('');
   const [familySending, setFamilySending] = useState<boolean>(false);
@@ -2318,6 +2332,62 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 </div>
               </section>
             )}
+
+            {/* Eugenics — the Atlantean trait standard */}
+            <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#732B2B]">
+              <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
+                <LineageEmblem className="w-4 h-4" /> Eugenics — the Trait Standard
+              </h3>
+              <p className="text-[11px] text-[#A39887] leading-relaxed">
+                Petition Markus Vellus to set which traits are worthy of the Imperium. Heirs that fail may be terminated, or granted eternal enslavement as an act of benevolence.
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {ALL_TRAITS.map((trait) => {
+                  const isApproved = eugenicsDraft.approved.includes(trait);
+                  const isRejected = eugenicsDraft.rejected.includes(trait);
+                  const toggle = () => {
+                    if (isApproved) setEugenicsDraft({ approved: eugenicsDraft.approved.filter((t) => t !== trait), rejected: [...eugenicsDraft.rejected, trait] });
+                    else if (isRejected) setEugenicsDraft({ approved: eugenicsDraft.approved, rejected: eugenicsDraft.rejected.filter((t) => t !== trait) });
+                    else setEugenicsDraft({ approved: [...eugenicsDraft.approved, trait], rejected: eugenicsDraft.rejected });
+                  };
+                  return (
+                    <button
+                      key={trait}
+                      type="button"
+                      onClick={toggle}
+                      className={`px-2 py-1 rounded text-[10px] font-display uppercase border ${
+                        isApproved ? 'border-[#3DA68F] bg-[#132622] text-[#7CE0C9]' : isRejected ? 'border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]' : 'border-[#3B322B] bg-[#121016] text-[#A4AEBF]'
+                      }`}
+                    >
+                      {TRAIT_LABELS[trait]} · {isApproved ? 'approved' : isRejected ? 'rejected' : 'neutral'}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => onChooseEugenicsTraits(eugenicsDraft.approved, eugenicsDraft.rejected)}
+                className="px-3 py-1.5 rounded bg-[#8E2525] text-[#FAF2E4] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#A82E2E]"
+              >
+                Petition Markus Vellus (Set Standard)
+              </button>
+
+              {campaign.dynasty.heirs.some((h) => h.eugenicsStatus === 'unfit') && (
+                <div className="space-y-1.5 pt-2 border-t border-[#3B322B]">
+                  <div className="text-[11px] font-mono-num uppercase text-[#F08E8E]">Unfit Heirs</div>
+                  {campaign.dynasty.heirs.filter((h) => h.eugenicsStatus === 'unfit').map((h) => (
+                    <div key={h.id} className="flex items-center justify-between gap-2 rounded border border-[#8C3B3B] bg-[#1F1215] p-2">
+                      <span className="text-xs text-[#F5DBA0]">{h.name} · {h.inheritedTraitIds.map((t) => TRAIT_LABELS[t] ?? t).join(', ')}</span>
+                      <div className="flex gap-1.5">
+                        <button type="button" onClick={() => onTerminateUnfitHeir(h.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Terminate</button>
+                        <button type="button" onClick={() => onEnslaveUnfitHeir(h.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">Enslave</button>
+                      </div>
+                    </div>
+                  ))}
+                  <button type="button" onClick={onTerminateUnfitLineage} className="w-full px-3 py-1.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] font-display text-[11px] uppercase">Purge Unfit Lineage</button>
+                </div>
+              )}
+            </section>
 
             {/* Leges Familiae — Lineage Laws (dictated by the Imperator) */}
             <section className="gothic-panel rounded-lg p-4 space-y-3">
