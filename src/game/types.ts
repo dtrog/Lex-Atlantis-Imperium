@@ -50,6 +50,43 @@ export type SleeperTargetKind = 'nation' | 'faction';
 
 export type FiveYearPlanFocus = 'energy_independence' | 'wonder_weapons';
 
+/** An ethical or unethical act the player has committed (the "Deeds Ledger"). */
+export type DeedKind =
+  | 'infanticide'
+  | 'fratricide'
+  | 'theft'
+  | 'slave_raid'
+  | 'assassination'
+  | 'false_accusation'
+  | 'harsh_punishment'
+  | 'torture'
+  | 'execution'
+  | 'mercy'
+  | 'education'
+  | 'charity';
+
+export interface DeedEntry {
+  id: string;
+  kind: DeedKind;
+  label: string;
+  epithet: string; // the brand: "Slaver", "Child Killer", etc.
+  ethical: number; // -100..+100
+  cycle: number;
+  note: string;
+}
+
+/** A captured enemy held in the torture dungeon for interrogation or deterrent. */
+export interface Prisoner {
+  id: string;
+  name: string;
+  originNationId: string;
+  originNationName: string;
+  source: 'siege' | 'assassination' | 'raid' | 'brawl';
+  capturedCycle: number;
+  infoValue: number; // 0-100 — how much intelligence they hold
+  broken: boolean; // already interrogated / made an example
+}
+
 /** A formal command in a swarm-forged Lingua Franca (ATH "Lingua Atlantea"). */
 export interface LinguaFrancaCommand {
   command: string;
@@ -73,8 +110,7 @@ export interface SwarmLanguage {
 }
 
 /** A power plant the Imperium has built or upgraded (energy output). */
-export interface PowerPlant {
-  id: string;
+export interface PowerPlant {  id: string;
   name: string;
   tier: number; // 1-5
   output: number; // energy units per cycle
@@ -202,6 +238,10 @@ export interface Slave {
   origin: string;
   capturedCycle: number;
   stats: CharacterStats;
+  working: boolean;
+  health: number; // 0-100; 0 = perished
+  workRate: number; // 0-100; income multiplier
+  rations: 'full' | 'reduced';
 }
 
 export interface DynastyHeir {
@@ -330,6 +370,9 @@ export type DoctrinalOfficeId =
   | 'consiliarius_ethicorum'
   | 'consiliarius_integritatis'
   | 'custos_umbrae'
+  | 'executioner'
+  | 'interrogator'
+  | 'torturer'
   | 'imperator';
 
 export type AutonomousAgentRole =
@@ -1049,8 +1092,11 @@ export interface CampaignState {
   act: number;
   dominance: number; // 0-100%
   oppositionPower: number; // 0-100%
-  dinarii: number; // Denarius Atlantis (DA)
+  dinarii: number; // Denarius Atlantis (DA) — your personal purse
   amsTreasury: number; // Collected via 5% semantic tax (§A.7)
+  personalDebt: number; // Your personal debts (interest accrues)
+  imperialTreasury: number; // The Imperium's own fiscus (state funds)
+  imperialDebt: number; // The Imperium's state debts (interest accrues)
   xp: number;
   level: number;
   skillPoints: number;
@@ -1107,6 +1153,10 @@ export interface CampaignState {
   energyStockpile: number;
   swarmLanguages: SwarmLanguage[];
   linguaFrancaAdopted: boolean;
+  deeds: DeedEntry[];
+  notoriety: number;
+  foodStockpile: number;
+  prisoners: Prisoner[];
   lineageLaws: string[];
   imperialDictates: string[];
   imperialSuspicion: number;

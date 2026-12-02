@@ -137,6 +137,22 @@ import {
   proposeThreatMission,
 } from './game/strategicCounselEngine';
 import {
+  assignSlaveToWork,
+  disciplineSlave,
+  killSlave,
+  sellSlave,
+  buySlave,
+} from './game/slaveEconomyEngine';
+import {
+  borrowPersonal,
+  repayPersonalDebt,
+  borrowImperial,
+  repayImperialDebt,
+  transferToPersonal,
+  transferToImperial,
+} from './game/financeEngine';
+import { capturePrisoner } from './game/tortureEngine';
+import {
   hasAnySavedGame,
   loadMostRecentSave,
   SaveGamePayload,
@@ -156,6 +172,7 @@ import {
   ImperialLaw,
   MissionType,
   NationState,
+  Prisoner,
 } from './game/types';
 import {
   applyArchitectProposal,
@@ -486,7 +503,13 @@ export default function App() {
         ? 'polity'
         : 'wartable';
 
-    setCampaign((prev) => applyCombatOutcome(prev, outcome));
+    setCampaign((prev) => {
+      let next = applyCombatOutcome(prev, outcome);
+      if (outcome.victory && ['siege', 'assassination', 'brawl'].includes(combat.missionType)) {
+        next = capturePrisoner(next, outcome.nationId, combat.missionType as Prisoner['source']);
+      }
+      return next;
+    });
     setCombat(null);
     setTheater(returnTheater);
   }, [combat, campaign]);
@@ -919,6 +942,50 @@ export default function App() {
               audioEngine.playSealStamp();
               setCampaign((prev) => marrySlave(prev, slaveId));
             }}
+            onAssignSlaveToWork={(slaveId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => assignSlaveToWork(prev, slaveId));
+            }}
+            onDisciplineSlave={(slaveId, mode) => {
+              audioEngine.playClick();
+              setCampaign((prev) => disciplineSlave(prev, slaveId, mode));
+            }}
+            onKillSlave={(slaveId) => {
+              audioEngine.playAttack(true);
+              setCampaign((prev) => killSlave(prev, slaveId));
+            }}
+            onSellSlave={(slaveId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = sellSlave(prev, slaveId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onBuySlave={() => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = buySlave(prev);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onFinanceAction={(action, amount) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                let res: { state: CampaignState; ok: boolean; message: string };
+                switch (action) {
+                  case 'borrow_personal': res = borrowPersonal(prev, amount); break;
+                  case 'repay_personal': res = repayPersonalDebt(prev, amount); break;
+                  case 'borrow_imperial': res = borrowImperial(prev, amount); break;
+                  case 'repay_imperial': res = repayImperialDebt(prev, amount); break;
+                  case 'embezzle': res = transferToPersonal(prev, amount); break;
+                  case 'invest': res = transferToImperial(prev, amount); break;
+                }
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
             onAscendAsHeir={(heirId: string) => {
               audioEngine.playVictory();
               const res = ascendAsHeir(campaign, heirId);
@@ -970,6 +1037,10 @@ export default function App() {
             onObeyImperialMandate={(harsher) => {
               audioEngine.playClick();
               setCampaign((prev) => obeyImperialMandate(prev, harsher));
+              if (harsher) {
+                // The punishment is enacted before the Imperium's eyes — in the Amphitheater.
+                launchCombatMission(campaign.nations[0].id, 'gladiator_games');
+              }
             }}
             onLaunchSwarmOperation={(swarmId, kind, targetNationId, autonomyMode) => {
               audioEngine.playSealStamp();

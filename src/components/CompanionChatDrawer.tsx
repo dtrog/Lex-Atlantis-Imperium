@@ -38,6 +38,17 @@ export const CompanionChatDrawer: React.FC<CompanionChatDrawerProps> = ({
   const ended = campaign.companionEnded;
   const autoOpenedRef = useRef<boolean>(false);
 
+  // Step-by-step onboarding guidance.
+  const nextSteps: Array<{ label: string; done: boolean }> = [
+    { label: 'Pass the Trial of Spirit (§9999.9999) — Polity → Vetting', done: campaign.vetting.completed },
+    { label: 'Apply for Vetting Agent or Legifer before the Council', done: campaign.currentOfficeId !== 'aspirans' && campaign.currentOfficeId !== 'civis' },
+    { label: 'Establish an AMS trade corridor (War Table)', done: (campaign.tradeRoutes ?? []).length > 0 },
+    { label: 'Expand a power plant for energy (War Table)', done: (campaign.powerPlants ?? []).length > 0 },
+    { label: 'Forge a Lingua Franca (§17.1) via the Swarm board', done: campaign.linguaFrancaAdopted },
+    { label: 'Sabotage or besiege a hostile nation', done: campaign.nations.some((n) => n.stance === 'subjugated') },
+  ];
+  const remainingSteps = nextSteps.filter((s) => !s.done);
+
   // Auto-popup once when the player earns Civis Atlantis (vetting complete).
   useEffect(() => {
     if (campaign.vetting.completed && !autoOpenedRef.current) {
@@ -94,10 +105,25 @@ export const CompanionChatDrawer: React.FC<CompanionChatDrawerProps> = ({
           <div className="font-display text-sm text-[#F5DBA0]">{companion.codeName}</div>
           <div className="text-[10px] text-[#A39887] truncate">{companion.councilOrder} · always at your side</div>
         </div>
+        <button type="button" onClick={() => setLog([])} className="text-[#C6BAA6] hover:text-[#F5DBA0] px-2 text-xs font-mono-num uppercase" aria-label="Clear conversation">
+          Clear
+        </button>
         <button type="button" onClick={() => setOpen(false)} className="text-[#C6BAA6] hover:text-[#F5DBA0] px-2 text-lg" aria-label="Close companion">
           ×
         </button>
       </div>
+
+      {/* Onboarding guidance */}
+      {remainingSteps.length > 0 && (
+        <div className="px-3 py-2 border-b border-[#3B322B] space-y-1">
+          <div className="text-[10px] font-mono-num uppercase text-[#C89B54]">Guidance — next steps</div>
+          <ol className="list-decimal list-inside text-[11px] text-[#C6BAA6] space-y-0.5">
+            {remainingSteps.slice(0, 3).map((s, i) => (
+              <li key={i}>{s.label}</li>
+            ))}
+          </ol>
+        </div>
+      )}
 
       {/* Bond panel */}
       <div className="px-3 py-2 border-b border-[#3B322B] space-y-1.5">

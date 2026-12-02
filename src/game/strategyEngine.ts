@@ -22,6 +22,9 @@ import {
 import { OPTIMIZED_CUSTOM_CLAUSES, OPTIMIZED_IMPERIAL_LAWS } from './optimizedCodex';
 import { getLineageLaw } from './lineageLaws';
 import { accrueEnergy } from './diplomacyEngine';
+import { recordDeed } from './deedsEngine';
+import { stepSlaveEconomy } from './slaveEconomyEngine';
+import { stepImperialFinance } from './financeEngine';
 import { getImperialDictate, LINEAGE_DICTATE_IDS, type ImperialDictateEffect } from './imperialDictates';
 import {
   completeVettingDuel,
@@ -120,7 +123,9 @@ export function computeImperiumSurvivalScore(campaign: CampaignState): number {
 export function computeOppositionIndex(campaign: CampaignState): number {
   if (campaign.rivalFactions.length === 0) return 0;
   const sum = campaign.rivalFactions.reduce((acc, f) => acc + f.influence, 0);
-  return Math.round(sum / campaign.rivalFactions.length);
+  const base = Math.round(sum / campaign.rivalFactions.length);
+  // Notoriety from unethical deeds makes other factions move to shut Atlantis down.
+  return clamp(base + Math.round((campaign.notoriety ?? 0) / 4), 0, 100);
 }
 
 export function evaluateEnding(campaign: CampaignState): EndingId | null {
@@ -272,6 +277,10 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     oppositionPower: 70,
     dinarii: role.bonusStats.startingDinarii,
     amsTreasury: 120,
+    personalDebt: 0,
+    imperialTreasury: 2000,
+    imperialDebt: 0,
+    prisoners: [],
     xp: 0,
     level: 1,
     skillPoints: 2,
@@ -359,6 +368,9 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     energyStockpile: 0,
     swarmLanguages: [],
     linguaFrancaAdopted: false,
+    deeds: [],
+    notoriety: 0,
+    foodStockpile: 100,
     lineageLaws: [],
     imperialDictates: [],
     imperialSuspicion: 0,
@@ -1392,7 +1404,7 @@ export function enactPunishment(
     a.id === accusationId ? { ...a, status: (mode === 'exile' ? 'exiled' : 'executed') as AccusationStatus } : a
   );
 
-  return {
+  const result: CampaignState = {
     ...campaign,
     accusations,
     autonomousAgents: nextAgents,
@@ -1407,9 +1419,17 @@ export function enactPunishment(
         ? `“${accusation.targetName} has been exiled under §1.4.”`
         : `“${accusation.targetName} was cast to the beasts in the Amphitheater. Let the Lex be feared.”`,
   };
-}
 
-/* -------------------------------------------------------------------------- */
+  // Unethical deeds brand the player for the court to remember.
+  if (mode === 'beasts' && accusation.targetKind === 'heir') {
+    return recordDeed(result, 'infanticide', `Cast ${accusation.targetName} to the beasts.`);
+  }
+  if (mode === 'beasts' && accusation.targetKind === 'agent') {
+    const wasSpouse = campaign.dynasty.spouseAgentId === accusation.targetId;
+    return recordDeed(result, wasSpouse ? 'fratricide' : 'harsh_punishment', `Executed ${accusation.targetName} in the arena.`);
+  }
+  return result;
+}
 /* Servitude — the Manciparius (Slave-Master, kin of Examinator-III) raids     */
 /* enemy nations for captives. Slaves may be granted citizenship by the        */
 /* Imperator, or freed through marriage.                                       */
@@ -1425,6 +1445,10 @@ function generateSlave(campaign: CampaignState, origin: string, idx: number): Sl
     gender: idx % 2 === 0 ? 'male' : 'female',
     origin,
     capturedCycle: campaign.cycle,
+    working: false,
+    health: 85,
+    workRate: 40,
+    rations: 'full',
     stats: {
       might: 4 + (seed % 4),
       agility: 4 + ((seed * 2) % 4),
@@ -1462,7 +1486,7 @@ export function conductSlaveRaid(
       };
     }
     const captives = [generateSlave(campaign, nation.name, 0), generateSlave(campaign, nation.name, 1)];
-    return advanceWarAgainstConventions({
+    return recordDeed(advanceWarAgainstConventions({
       ...campaign,
       slaves: [...campaign.slaves, ...captives],
       dominance: clamp(campaign.dominance + 2, 0, 100),
@@ -1476,7 +1500,7 @@ export function conductSlaveRaid(
         ethicalDebt: clamp(campaign.alignment.ethicalDebt + 3, 0, 30),
       },
       markusBriefing: `“You led the raid on ${nation.name} yourself — two captives bound for the Imperium (+2 Slaves, +2% Dominance).”`,
-    }, 6);
+    }, 6), 'slave_raid', `Led a slave raid on ${nation.name}.`);
   }
 
   // Delegated to the Manciparius.
@@ -1490,7 +1514,7 @@ export function conductSlaveRaid(
         }
       : a
   );
-  return advanceWarAgainstConventions({
+  return recordDeed(advanceWarAgainstConventions({
     ...campaign,
     slaves: [...campaign.slaves, captive],
     autonomousAgents: nextAgents,
@@ -1501,7 +1525,7 @@ export function conductSlaveRaid(
       ethicalDebt: clamp(campaign.alignment.ethicalDebt + 2, 0, 30),
     },
     markusBriefing: `“Manciparius-V has returned from ${nation.name} with a fresh captive (+1 Slave). Grant citizenship, or keep them in service.”`,
-  }, 4);
+  }, 4), 'slave_raid', `Ordered a slave raid on ${nation.name}.`);
 }
 
 /** Converts a slave into a free citizen (an autonomous agent). */
@@ -1832,6 +1856,7 @@ export function obeyImperialMandate(campaign: CampaignState, harsher: boolean): 
     state.ethicalScore = clamp(state.ethicalScore - 6, -100, 100);
     state.alignment = { ...state.alignment, tyranny: state.alignment.tyranny + 6, shadow: state.alignment.shadow + 4 };
     state.dominance = clamp(state.dominance + 1, 0, 100);
+    return recordDeed(state, 'harsh_punishment', `Punished ${mandate.childName} beyond the Imperator's sentence.`);
   }
   return state;
 }
@@ -2668,7 +2693,7 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
     withPlans.ethicalScore <= -40 || withPlans.alignment.tyranny >= 25
       ? accrueImperialSuspicion(withPlans, 10, '§4.2 Conduct contrary to the Imperator and the Imperium')
       : withPlans;
-  const withPolity = accrueEnergy(stepAutonomousPolity(withSuspicion));
+  const withPolity = stepImperialFinance(stepSlaveEconomy(accrueEnergy(stepAutonomousPolity(withSuspicion))));
   withPolity.oppositionPower = computeOppositionIndex(withPolity);
   withPolity.endingReached = evaluateEnding(withPolity);
   return withPolity;

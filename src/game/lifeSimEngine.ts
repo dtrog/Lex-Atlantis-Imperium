@@ -1,4 +1,5 @@
 import { appendCulturaeEvent } from './culturaeEngine';
+import { conversationSuccess } from './deedsEngine';
 import {
   BeastCompanion,
   BondStatus,
@@ -312,7 +313,7 @@ export function courtAgent(
   const progressBase =
     approach === 'gift'
       ? 18 + Math.floor(campaign.civicSkills.bartering / 2)
-      : 14 + Math.floor(strength * 20);
+      : Math.max(3, Math.round((14 + Math.floor(strength * 20)) * conversationSuccess(campaign, agent.ethicalScore)));
   const eloquence = input.trim().length >= 40 ? 4 : input.trim().length >= 12 ? 2 : 0;
   const affinityGain = approach === 'gift' ? 6 + Math.floor(strength * 4) : 4 + Math.floor(strength * 6) + eloquence;
 

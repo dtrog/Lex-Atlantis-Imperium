@@ -1,0 +1,115 @@
+/**
+ * Torture Dungeon — captured enemies are brought to the player, who may break
+ * them for intelligence or make examples of them as a deterrent. Techniques are
+ * gated by the Executioner, Interrogator and Torturer offices and each carries
+ * an ethical cost and a reputation (brand) price.
+ */
+import type { CampaignState, DoctrinalOfficeId, Prisoner } from './types';
+import { recordDeed } from './deedsEngine';
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+export interface TortureTechnique {
+  id: string;
+  name: string;
+  infoYield: number; // multiplier on prisoner.infoValue → DA
+  deterrence: number; // 0-100 deterrent effect
+  ethicalCost: number; // negative ethical score
+  requiresOffice?: DoctrinalOfficeId;
+  description: string;
+}
+
+export const TORTURE_TECHNIQUES: TortureTechnique[] = [
+  { id: 'cold_interrogation', name: 'Cold Interrogation', infoYield: 0.6, deterrence: 0, ethicalCost: 2, description: 'Verbal pressure alone. Clean enough to deny.' },
+  { id: 'truth_serum', name: 'Truth Serum', infoYield: 0.8, deterrence: 10, ethicalCost: 6, description: 'Pharmacological loosening of the tongue.' },
+  { id: 'aether_coil', name: 'Aether Coil', infoYield: 1.0, deterrence: 30, ethicalCost: 12, requiresOffice: 'executioner', description: 'Aether burns nerve and memory alike.' },
+  { id: 'iron_chair', name: 'The Iron Chair', infoYield: 1.1, deterrence: 50, ethicalCost: 18, requiresOffice: 'interrogator', description: 'Screams carry far through the dungeon stone.' },
+  { id: 'the_wheel', name: 'The Wheel', infoYield: 1.2, deterrence: 70, ethicalCost: 25, requiresOffice: 'interrogator', description: 'A public geometry of pain and obedience.' },
+  { id: 'mirror_soul', name: 'Mirror of the Soul', infoYield: 1.5, deterrence: 90, ethicalCost: 40, requiresOffice: 'torturer', description: 'The Speculum Mentis turned against the enemy mind itself.' },
+];
+
+const PRISONER_NAMES = ['Vandrel', 'Orsina', 'Kael', 'Sylva', 'Rhenn', 'Issa', 'Corvin', 'Marra', 'Tullio', 'Naev'];
+
+/** Capture an enemy and bring them to the dungeon. */
+export function capturePrisoner(
+  campaign: CampaignState,
+  nationId: string,
+  source: Prisoner['source']
+): CampaignState {
+  const nation = campaign.nations.find((n) => n.id === nationId);
+  if (!nation) return campaign;
+  const idx = (campaign.prisoners ?? []).length;
+  const prisoner: Prisoner = {
+    id: `prisoner_${campaign.cycle}_${idx}`,
+    name: `${PRISONER_NAMES[(campaign.cycle + idx) % PRISONER_NAMES.length]} ${campaign.cycle}-${idx + 1}`,
+    originNationId: nation.id,
+    originNationName: nation.name,
+    source,
+    capturedCycle: campaign.cycle,
+    infoValue: clamp(20 + nation.regulatoryGrip + idx * 3, 20, 100),
+    broken: false,
+  };
+  return {
+    ...campaign,
+    prisoners: [...(campaign.prisoners ?? []), prisoner],
+    markusBriefing: `${prisoner.name} of ${nation.name} has been dragged to your torture dungeon. Break them, or make an example.`,
+  };
+}
+
+/** Interrogate a prisoner for intelligence. */
+export function interrogatePrisoner(
+  campaign: CampaignState,
+  prisonerId: string,
+  techniqueId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const prisoner = (campaign.prisoners ?? []).find((p) => p.id === prisonerId);
+  if (!prisoner) return { state: campaign, ok: false, message: 'Prisoner not found.' };
+  if (prisoner.broken) return { state: campaign, ok: false, message: 'This prisoner has already been broken.' };
+  const technique = TORTURE_TECHNIQUES.find((t) => t.id === techniqueId);
+  if (!technique) return { state: campaign, ok: false, message: 'Unknown technique.' };
+  if (technique.requiresOffice && campaign.currentOfficeId !== technique.requiresOffice && campaign.currentOfficeId !== 'imperator') {
+    return { state: campaign, ok: false, message: `Requires the office of ${technique.requiresOffice.replace(/_/g, ' ')}.` };
+  }
+
+  const intel = Math.round(prisoner.infoValue * technique.infoYield);
+  const officeBonus = campaign.currentOfficeId === 'interrogator' || campaign.currentOfficeId === 'torturer' ? 1.5 : 1;
+  const reward = Math.round(intel * 2 * officeBonus);
+
+  let state: CampaignState = {
+    ...campaign,
+    dinarii: campaign.dinarii + reward,
+    prisoners: campaign.prisoners.map((p) => (p.id === prisonerId ? { ...p, broken: true } : p)),
+    ethicalScore: clamp(campaign.ethicalScore - technique.ethicalCost, -100, 100),
+    alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 2, shadow: campaign.alignment.shadow + 3 },
+    markusBriefing: `${prisoner.name} broke under ${technique.name} and yielded ${reward} DA in intelligence. The court notes the method.`,
+  };
+  state = recordDeed(state, 'torture', `Interrogated ${prisoner.name} with ${technique.name}.`);
+  return { state, ok: true, message: `Extracted ${reward} DA of intelligence from ${prisoner.name}.` };
+}
+
+/** Make an example of a prisoner as a deterrent. */
+export function makeExample(
+  campaign: CampaignState,
+  prisonerId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const prisoner = (campaign.prisoners ?? []).find((p) => p.id === prisonerId);
+  if (!prisoner) return { state: campaign, ok: false, message: 'Prisoner not found.' };
+
+  const technique = TORTURE_TECHNIQUES[TORTURE_TECHNIQUES.length - 1]; // fullest deterrent
+  const deterrent = technique.deterrence;
+
+  let state: CampaignState = {
+    ...campaign,
+    prisoners: campaign.prisoners.filter((p) => p.id !== prisonerId),
+    dominance: clamp(campaign.dominance + Math.round(deterrent / 20), 0, 100),
+    oppositionPower: clamp((campaign.oppositionPower ?? 50) - Math.round(deterrent / 20), 0, 100),
+    nations: campaign.nations.map((n) =>
+      n.id === prisoner.originNationId ? { ...n, stability: clamp(n.stability - Math.round(deterrent / 15), 0, 100) } : n
+    ),
+    ethicalScore: clamp(campaign.ethicalScore - technique.ethicalCost, -100, 100),
+    alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 4, shadow: campaign.alignment.shadow + 4 },
+    markusBriefing: `${prisoner.name} was made an example before the Imperium — ${prisoner.originNationName} will not soon forget the spectacle.`,
+  };
+  state = recordDeed(state, 'execution', `Made an example of ${prisoner.name}.`);
+  return { state, ok: true, message: `${prisoner.name} made an example (deterrence ${deterrent}).` };
+}

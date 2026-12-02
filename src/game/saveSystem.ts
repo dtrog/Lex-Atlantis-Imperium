@@ -104,12 +104,27 @@ export function normalizeCampaignState(
     energyStockpile: typeof cloned.energyStockpile === 'number' ? cloned.energyStockpile : 0,
     swarmLanguages: Array.isArray(cloned.swarmLanguages) ? cloned.swarmLanguages : [],
     linguaFrancaAdopted: Boolean(cloned.linguaFrancaAdopted),
+    deeds: Array.isArray(cloned.deeds) ? cloned.deeds : [],
+    notoriety: typeof cloned.notoriety === 'number' ? cloned.notoriety : 0,
+    foodStockpile: typeof cloned.foodStockpile === 'number' ? cloned.foodStockpile : 100,
+    personalDebt: typeof cloned.personalDebt === 'number' ? cloned.personalDebt : 0,
+    imperialTreasury: typeof cloned.imperialTreasury === 'number' ? cloned.imperialTreasury : 2000,
+    imperialDebt: typeof cloned.imperialDebt === 'number' ? cloned.imperialDebt : 0,
+    prisoners: Array.isArray(cloned.prisoners) ? cloned.prisoners : [],
     lineageLaws: Array.isArray(cloned.lineageLaws) ? cloned.lineageLaws : [],
     imperialDictates: Array.isArray(cloned.imperialDictates) ? cloned.imperialDictates : [],
     imperialSuspicion: typeof cloned.imperialSuspicion === 'number' ? cloned.imperialSuspicion : 0,
     interrogation: cloned.interrogation ?? null,
     accusations: Array.isArray(cloned.accusations) ? cloned.accusations : [],
-    slaves: Array.isArray(cloned.slaves) ? cloned.slaves : [],
+    slaves: Array.isArray(cloned.slaves)
+      ? cloned.slaves.map((s) => ({
+          ...s,
+          working: Boolean((s as { working?: boolean }).working),
+          health: (s as { health?: number }).health ?? 85,
+          workRate: (s as { workRate?: number }).workRate ?? 40,
+          rations: ((s as { rations?: 'full' | 'reduced' }).rations ?? 'full') as 'full' | 'reduced',
+        }))
+      : [],
     barbarianConventionsProgress: typeof cloned.barbarianConventionsProgress === 'number' ? cloned.barbarianConventionsProgress : 0,
     companionBond:
       cloned.companionBond && typeof cloned.companionBond === 'object'
