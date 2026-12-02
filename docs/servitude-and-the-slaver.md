@@ -60,14 +60,22 @@ This is the official story. The regime's own **Codex Morum** records the ethical
 ## Artwork
 
 ### Emblem
+
 `SlaverEmblem` (`src/components/FeatureEmblems.tsx`) — a manacle ring with a teal keyhole ("enlightenment") and a trailing chain link, rendered in the game's gothic gold/aether palette. It adorns the **Servitude** headers in the War Table and the Polity.
 
-### Raster art to commission
-1. `lore_manciparius.jpg` — Manciparius-V standing before the Slave Pens of the Amphitheater.
+### Raster art
+
+1. `lore_manciparius.jpg` — Manciparius-V standing before the Slave Pens of the Amphitheater. *(pending)*
 2. `lore_slave_raid.jpg` — a night raid dragging captives from a barbarian frontier settlement.
+
+   ![Imperial Frontier Slave Raid](../src/assets/images/lore_slave_raid.jpg)
+
 3. `lore_libertus.jpg` — the Imperator's seal breaking a manacle before the Forum of Echoes (citizenship).
-4. `lore_elevatio.jpg` — the propaganda relief: a shackled figure raised toward an Aquila by an open book.
-5. `lore_slave_schola.jpg` — captives reciting the Lingua Atlantea under the Schola Silentii's tutelage.
+
+   ![Libertus — Grant of Citizenship](../src/assets/images/lore_libertus.jpg)
+
+4. `lore_elevatio.jpg` — the propaganda relief: a shackled figure raised toward an Aquila by an open book. *(pending)*
+5. `lore_slave_schola.jpg` — captives reciting the Lingua Atlantea under the Schola Silentii's tutelage. *(pending)*
 
 ---
 
@@ -83,9 +91,10 @@ The in-game justification, in full voice, now lives as two Codex chronicles (sur
 - **Bellum Totale: The End of War Crimes** — Markus Vellus burns the Conventions before the Council and declares that the only mercy the Imperium recognizes is total victory.
 
 ### Emblem
+
 `BellumTotaleEmblem` — crossed swords over a shattered charter tablet, in the gothic gold/crimson palette. It adorns the **Bellum Totale** goal header in the War Table.
 
 ### Raster art to commission
-6. `lore_bellum_totale.jpg` — Markus Vellus burning the war-crimes charter before the Council.
-7. `lore_broken_charter.jpg` — the shattered Conventio Barbarorum beneath the crossed swords of the Legions.
 
+6. `lore_bellum_totale.jpg` — Markus Vellus burning the war-crimes charter before the Council.
+2. `lore_broken_charter.jpg` — the shattered Conventio Barbarorum beneath the crossed swords of the Legions.

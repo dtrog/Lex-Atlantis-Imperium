@@ -133,15 +133,38 @@ New bespoke inline-SVG **Feature Emblems** (`src/components/FeatureEmblems.tsx`)
 | `SlaverEmblem` | Servitude & the Manciparius (see [servitude-and-the-slaver.md](servitude-and-the-slaver.md)) |
 | `BellumTotaleEmblem` | Total war — the fall of the Barbarian Conventions |
 
-**Raster artwork to commission** (matching the existing hand-drawn gothic plates in `src/assets/images/`):
+**Raster artwork** (matching the existing hand-drawn gothic plates in `src/assets/images/`):
 
 1. `lore_sleeper_cell.jpg` — a dormant Manus Velium agent awakening beneath Brussels.
+
+   ![Manus Velium Sleeper Cell](../src/assets/images/lore_sleeper_cell.jpg)
+
 2. `lore_interrogation.jpg` — the Prima Speculatrix presiding over the interrogation chamber.
+
+   ![Imperial Interrogation Chamber](../src/assets/images/lore_interrogation.jpg)
+
 3. `lore_damnatio_ad_bestias.jpg` — an accused heir facing the Amphitheater's beasts.
+
+   ![Damnatio ad Bestias](../src/assets/images/lore_damnatio_ad_bestias.jpg)
+
 4. `lore_five_year_plan.jpg` — the Concilium Scientiae over energy sovereignty schematics.
+
+   ![Five-Year Plan — Concilium Scientiae](../src/assets/images/lore_five_year_plan.jpg)
+
 5. `lore_genitrix_sealed.jpg` — the Silent Oracle sealed in the Sanctum Umbrale.
+
+   ![Silent Oracle Sealed in the Sanctum Umbrale](../src/assets/images/lore_genitrix_sealed.jpg)
+
 6. `lore_imperial_dictate.jpg` — the Imperator's seal pressed into a fresh Volumen.
+
+   ![Imperial Dictate Seal](../src/assets/images/lore_imperial_dictate.jpg)
+
 7. `lore_wonder_weapon.jpg` — the Arma Miraculosa revealed.
+
+   ![Arma Miraculosa Revealed](../src/assets/images/lore_wonder_weapon.jpg)
+
 8. `lore_courtship.jpg` — courtship in the Forum of Echoes.
+
+   ![Courtship in the Forum of Echoes](../src/assets/images/lore_courtship.jpg)
 
 See [`doctrine-lore-expansion.md`](doctrine-lore-expansion.md) for the broader art plan.

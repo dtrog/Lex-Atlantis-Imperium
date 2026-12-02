@@ -624,9 +624,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     const width = Math.max(320, container.clientWidth || 800);
     const height = Math.max(380, container.clientHeight || 520);
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSoftwareGl ? 1 : 2));
+    renderer.setPixelRatio(isSoftwareGl ? 0.75 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMapping = isSoftwareGl ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = !isSoftwareGl;
@@ -639,7 +639,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x090b12);
-    scene.fog = new THREE.FogExp2(0x090b12, 0.022);
+    if (!isSoftwareGl) {
+      scene.fog = new THREE.FogExp2(0x090b12, 0.022);
+    }
 
     let pmrem: THREE.PMREMGenerator | null = null;
     let envTarget: THREE.WebGLRenderTarget | null = null;
@@ -705,17 +707,24 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
 
     const basaltMat = createSurfaceMat(0x1e1d26, 0.82, 0.14);
     const marbleMat = createSurfaceMat(0x35313d, 0.56, 0.18);
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a44a, roughness: 0.32, metalness: 0.86 });
+    const brassMat = createSurfaceMat(0xd4a44a, 0.32, 0.86);
     const roofTileMat = createSurfaceMat(0x7c3626, 0.72, 0.1);
     const sandMat = createSurfaceMat(0x6b5539, 0.9, 0.05);
-    const holoCyanMat = new THREE.MeshStandardMaterial({
-      color: 0x3ee8d2,
-      emissive: 0x22ccb8,
-      emissiveIntensity: 1.5,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.86,
-    });
+    const holoCyanMat: THREE.Material = isSoftwareGl
+      ? new THREE.MeshBasicMaterial({
+          color: 0x3ee8d2,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.86,
+        })
+      : new THREE.MeshStandardMaterial({
+          color: 0x3ee8d2,
+          emissive: 0x22ccb8,
+          emissiveIntensity: 1.5,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.86,
+        });
     const holoBeamMat = new THREE.MeshBasicMaterial({
       color: 0x3ee8d2,
       transparent: true,
@@ -723,11 +732,13 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const windowGlowMat = new THREE.MeshStandardMaterial({
-      color: 0xffcf78,
-      emissive: 0xe69c32,
-      emissiveIntensity: 1.3,
-    });
+    const windowGlowMat: THREE.Material = isSoftwareGl
+      ? new THREE.MeshBasicMaterial({ color: 0xffcf78 })
+      : new THREE.MeshStandardMaterial({
+          color: 0xffcf78,
+          emissive: 0xe69c32,
+          emissiveIntensity: 1.3,
+        });
 
     const staticTextures: THREE.Texture[] = [];
     const staticSpriteMats: THREE.SpriteMaterial[] = [];
@@ -786,11 +797,13 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
 
     // Glowing Cyan Aether Ley-Line Roads across Atlantis
     const roadMat = createSurfaceMat(0x292836, 0.65, 0.2);
-    const leyMat = new THREE.MeshStandardMaterial({
-      color: 0x3ee8d2,
-      emissive: 0x1ea896,
-      emissiveIntensity: 1.1,
-    });
+    const leyMat: THREE.Material = isSoftwareGl
+      ? new THREE.MeshBasicMaterial({ color: 0x3ee8d2 })
+      : new THREE.MeshStandardMaterial({
+          color: 0x3ee8d2,
+          emissive: 0x1ea896,
+          emissiveIntensity: 1.1,
+        });
     [
       { x: 0, z: -2.0, w: 2.2, d: 16, rot: 0 },
       { x: -5.2, z: -3.5, w: 9.5, d: 1.8, rot: 0 },
@@ -871,7 +884,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     holoRing1.rotation.x = Math.PI * 0.35;
     const holoRing2 = new THREE.Mesh(
       new THREE.TorusGeometry(1.95, 0.028, isSoftwareGl ? 5 : 8, isSoftwareGl ? 20 : 48),
-      new THREE.MeshStandardMaterial({ color: 0x3ee8d2, emissive: 0x22ccb8, emissiveIntensity: 1.6 }),
+      isSoftwareGl
+        ? new THREE.MeshBasicMaterial({ color: 0x3ee8d2 })
+        : new THREE.MeshStandardMaterial({ color: 0x3ee8d2, emissive: 0x22ccb8, emissiveIntensity: 1.6 }),
     );
     holoRing2.rotation.y = Math.PI * 0.28;
     holoRing2.rotation.x = -Math.PI * 0.3;
@@ -992,7 +1007,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
 
     const arenaHoloRing = new THREE.Mesh(
       new THREE.TorusGeometry(3.4, 0.045, isSoftwareGl ? 5 : 8, isSoftwareGl ? 20 : 48),
-      new THREE.MeshStandardMaterial({ color: 0x3ee8d2, emissive: 0x22ccb8, emissiveIntensity: 1.6 }),
+      isSoftwareGl
+        ? new THREE.MeshBasicMaterial({ color: 0x3ee8d2 })
+        : new THREE.MeshStandardMaterial({ color: 0x3ee8d2, emissive: 0x22ccb8, emissiveIntensity: 1.6 }),
     );
     arenaHoloRing.rotation.x = Math.PI / 2;
     arenaHoloRing.position.y = 3.1;
@@ -1059,11 +1076,13 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     [-2.2, 2.2].forEach((fx) => {
       const flame = new THREE.Mesh(
         new THREE.ConeGeometry(0.32, 0.75, 7),
-        new THREE.MeshStandardMaterial({
-          color: 0xff6e2e,
-          emissive: 0xe83b14,
-          emissiveIntensity: 2.0,
-        }),
+        isSoftwareGl
+          ? new THREE.MeshBasicMaterial({ color: 0xff6e2e })
+          : new THREE.MeshStandardMaterial({
+              color: 0xff6e2e,
+              emissive: 0xe83b14,
+              emissiveIntensity: 2.0,
+            }),
       );
       flame.position.set(fx, 0.45, 0.5);
       barbarianGroup.add(flame);
@@ -1384,11 +1403,16 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         const rz = -5.6 + Math.floor(idx / 2) * 2.4;
 
         const padGeo = new THREE.CylinderGeometry(0.52, 0.6, 0.14, 6);
-        const padMat = new THREE.MeshStandardMaterial({
-          color: rival.disenfranchised ? 0x5c2228 : 0x3b2854,
-          emissive: rival.disenfranchised ? 0x8a1c24 : 0x6c3ec9,
-          emissiveIntensity: 1.1,
-        });
+        const padMat: THREE.Material = isSoftwareGl
+          ? new THREE.MeshLambertMaterial({
+              color: rival.disenfranchised ? 0x5c2228 : 0x3b2854,
+              emissive: rival.disenfranchised ? 0x8a1c24 : 0x6c3ec9,
+            })
+          : new THREE.MeshStandardMaterial({
+              color: rival.disenfranchised ? 0x5c2228 : 0x3b2854,
+              emissive: rival.disenfranchised ? 0x8a1c24 : 0x6c3ec9,
+              emissiveIntensity: 1.1,
+            });
         extraGeos.push(padGeo);
         extraMats.push(padMat);
         const emitterPad = new THREE.Mesh(padGeo, padMat);
@@ -1437,11 +1461,13 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         isSoftwareGl ? 5 : 8,
         isSoftwareGl ? 16 : 32,
       );
-      const haloMat = new THREE.MeshStandardMaterial({
-        color: 0xf5dba0,
-        emissive: themePalette.armor,
-        emissiveIntensity: 1.3,
-      });
+      const haloMat: THREE.Material = isSoftwareGl
+        ? new THREE.MeshBasicMaterial({ color: 0xf5dba0 })
+        : new THREE.MeshStandardMaterial({
+            color: 0xf5dba0,
+            emissive: themePalette.armor,
+            emissiveIntensity: 1.3,
+          });
       extraGeos.push(haloGeo);
       extraMats.push(haloMat);
       const selectionHalo = new THREE.Mesh(haloGeo, haloMat);
@@ -1450,11 +1476,13 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       sovereignGroup.add(selectionHalo);
 
       const droneGeo = new THREE.OctahedronGeometry(0.18, 0);
-      const droneMat = new THREE.MeshStandardMaterial({
-        color: themePalette.halo,
-        emissive: themePalette.halo,
-        emissiveIntensity: 1.8,
-      });
+      const droneMat: THREE.Material = isSoftwareGl
+        ? new THREE.MeshBasicMaterial({ color: themePalette.halo })
+        : new THREE.MeshStandardMaterial({
+            color: themePalette.halo,
+            emissive: themePalette.halo,
+            emissiveIntensity: 1.8,
+          });
       extraGeos.push(droneGeo);
       extraMats.push(droneMat);
       const aiDrone = new THREE.Mesh(droneGeo, droneMat);
@@ -1974,11 +2002,34 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
 
     let lastSimNow = lastRenderEnd || performance.now();
 
+    const scheduleNextTick = (delayMs?: number) => {
+      if (disposed) return;
+      if (cooldownTimerId) {
+        window.clearTimeout(cooldownTimerId);
+        cooldownTimerId = 0;
+      }
+      if (!isSoftwareGl) {
+        rafId = window.requestAnimationFrame(animate);
+        return;
+      }
+      const waitMs = Math.max(
+        16,
+        Math.round(delayMs ?? computeSoftwareGlCooldownMs(lastRenderDuration)),
+      );
+      cooldownTimerId = window.setTimeout(() => {
+        cooldownTimerId = 0;
+        if (!disposed) {
+          rafId = window.requestAnimationFrame(animate);
+        }
+      }, waitMs);
+    };
+
     const animate = (now: number) => {
       if (disposed) return;
 
       if (shouldThrottleSoftwareFrame(now, lastRenderEnd, lastRenderDuration, isSoftwareGl)) {
-        rafId = window.requestAnimationFrame(animate);
+        const remainingMs = computeSoftwareGlCooldownMs(lastRenderDuration) - (now - lastRenderEnd);
+        scheduleNextTick(remainingMs);
         return;
       }
 
@@ -2091,20 +2142,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       controls.update();
       renderFrame();
 
-      if (isSoftwareGl) {
-        const cooldownMs = Math.round(computeSoftwareGlCooldownMs(lastRenderDuration));
-        cooldownTimerId = window.setTimeout(() => {
-          cooldownTimerId = 0;
-          if (!disposed) {
-            rafId = window.requestAnimationFrame(animate);
-          }
-        }, cooldownMs);
-      } else {
-        rafId = window.requestAnimationFrame(animate);
-      }
+      scheduleNextTick();
     };
 
-    rafId = window.requestAnimationFrame(animate);
+    scheduleNextTick();
 
     const resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];

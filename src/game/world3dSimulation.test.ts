@@ -415,16 +415,20 @@ test('shouldThrottleSoftwareFrame enforces post-render adaptive cooldown only un
   assert.equal(shouldThrottleSoftwareFrame(1000, 1000, 120, false), false);
   assert.equal(shouldThrottleSoftwareFrame(1010, 1000, 80, false), false);
 
-  // Software WebGL enforces at least 45ms cooldown for fast renders (e.g. 12ms -> max(45, 15) = 45ms)
+  // Software WebGL enforces at least 80ms cooldown for fast renders (e.g. 12ms -> max(80, 15) = 80ms)
   assert.equal(shouldThrottleSoftwareFrame(1000, 1000, 12, true), true);
-  assert.equal(shouldThrottleSoftwareFrame(1044.9, 1000, 12, true), true);
-  assert.equal(shouldThrottleSoftwareFrame(1045, 1000, 12, true), false);
+  assert.equal(shouldThrottleSoftwareFrame(1079.9, 1000, 12, true), true);
+  assert.equal(shouldThrottleSoftwareFrame(1080, 1000, 12, true), false);
 
-  // Software WebGL scales cooldown to 1.25x render duration on slow frames (e.g. 80ms -> 100ms cooldown)
-  assert.equal(shouldThrottleSoftwareFrame(1060, 1000, 80, true), true);
-  assert.equal(shouldThrottleSoftwareFrame(1099.9, 1000, 80, true), true);
-  assert.equal(shouldThrottleSoftwareFrame(1100, 1000, 80, true), false);
-  assert.equal(shouldThrottleSoftwareFrame(1120, 1000, 80, true), false);
+  // Software WebGL scales cooldown to 1.25x render duration on slow frames (e.g. 100ms -> 125ms cooldown)
+  assert.equal(shouldThrottleSoftwareFrame(1090, 1000, 100, true), true);
+  assert.equal(shouldThrottleSoftwareFrame(1124.9, 1000, 100, true), true);
+  assert.equal(shouldThrottleSoftwareFrame(1125, 1000, 100, true), false);
+  assert.equal(shouldThrottleSoftwareFrame(1140, 1000, 100, true), false);
+
+  // Caps cooldown at 220ms even after an initial shader-compilation spike (e.g. 1500ms)
+  assert.equal(shouldThrottleSoftwareFrame(1219.9, 1000, 1500, true), true);
+  assert.equal(shouldThrottleSoftwareFrame(1220, 1000, 1500, true), false);
 
   // Handles clock skew & non-finite values safely without freezing
   assert.equal(shouldThrottleSoftwareFrame(995, 1000, 20, true), true);
@@ -432,12 +436,14 @@ test('shouldThrottleSoftwareFrame enforces post-render adaptive cooldown only un
   assert.equal(shouldThrottleSoftwareFrame(1010, Number.NaN, 20, true), false);
 });
 
-test('computeSoftwareGlCooldownMs enforces minimum 45ms floor and 1.25x scaling for slow software renders', () => {
-  assert.equal(computeSoftwareGlCooldownMs(0), 45);
-  assert.equal(computeSoftwareGlCooldownMs(-10), 45);
-  assert.equal(computeSoftwareGlCooldownMs(Number.NaN), 45);
-  assert.equal(computeSoftwareGlCooldownMs(20), 45);
-  assert.equal(computeSoftwareGlCooldownMs(36), 45);
-  assert.equal(computeSoftwareGlCooldownMs(60), 75);
+test('computeSoftwareGlCooldownMs enforces minimum 80ms floor, 1.25x scaling, and 220ms cap', () => {
+  assert.equal(computeSoftwareGlCooldownMs(0), 80);
+  assert.equal(computeSoftwareGlCooldownMs(-10), 80);
+  assert.equal(computeSoftwareGlCooldownMs(Number.NaN), 80);
+  assert.equal(computeSoftwareGlCooldownMs(20), 80);
+  assert.equal(computeSoftwareGlCooldownMs(64), 80);
   assert.equal(computeSoftwareGlCooldownMs(80), 100);
+  assert.equal(computeSoftwareGlCooldownMs(100), 125);
+  assert.equal(computeSoftwareGlCooldownMs(160), 200);
+  assert.equal(computeSoftwareGlCooldownMs(1500), 220);
 });

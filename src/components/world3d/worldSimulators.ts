@@ -66,14 +66,15 @@ export function isSoftwareWebGLRendererName(renderer: string): boolean {
 
 /**
  * Computes post-render adaptive cooldown (ms) for software WebGL rasterizers.
- * Ensures at least 45ms idle gap (or 1.25x the previous render duration) so the
- * browser compositor and CDP IPC remain responsive.
+ * Ensures at least an 80ms idle gap (scaling at 1.25x render duration up to 220ms)
+ * so the browser compositor and CDP IPC remain responsive without stalling Frame 1
+ * after an initial shader-compilation spike.
  */
 export function computeSoftwareGlCooldownMs(lastRenderDuration: number): number {
   const safeDuration = Number.isFinite(lastRenderDuration)
     ? Math.max(0, lastRenderDuration)
     : 0;
-  return Math.max(45, safeDuration * 1.25);
+  return Math.min(220, Math.max(80, safeDuration * 1.25));
 }
 
 /**

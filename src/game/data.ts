@@ -34,6 +34,16 @@ export const ASSET_PATHS = {
   gladiatorDuel: '/src/assets/images/gladiator_duel_spectacle.jpg',
   rivalLeaders: '/src/assets/images/rival_leaders_cabal.jpg',
   barbariansFrontier: '/src/assets/images/barbarians_frontier_horde.jpg',
+  loreSleeperCell: '/src/assets/images/lore_sleeper_cell.jpg',
+  loreInterrogation: '/src/assets/images/lore_interrogation.jpg',
+  loreDamnatioAdBestias: '/src/assets/images/lore_damnatio_ad_bestias.jpg',
+  loreFiveYearPlan: '/src/assets/images/lore_five_year_plan.jpg',
+  loreGenitrixSealed: '/src/assets/images/lore_genitrix_sealed.jpg',
+  loreImperialDictate: '/src/assets/images/lore_imperial_dictate.jpg',
+  loreWonderWeapon: '/src/assets/images/lore_wonder_weapon.jpg',
+  loreCourtship: '/src/assets/images/lore_courtship.jpg',
+  loreSlaveRaid: '/src/assets/images/lore_slave_raid.jpg',
+  loreLibertus: '/src/assets/images/lore_libertus.jpg',
 } as const;
 
 export const RESOURCE_META: Record<ResourceId, { label: string; short: string; basePrice: number }> = {
