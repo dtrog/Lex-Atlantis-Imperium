@@ -114,6 +114,8 @@ export function normalizeCampaignState(
     propagandaCampaigns: Array.isArray(cloned.propagandaCampaigns) ? cloned.propagandaCampaigns : [],
     zersetzungRecords: Array.isArray(cloned.zersetzungRecords) ? cloned.zersetzungRecords : [],
     stateControl: typeof cloned.stateControl === 'number' ? cloned.stateControl : 10,
+    asylumInmates: Array.isArray(cloned.asylumInmates) ? cloned.asylumInmates : [],
+    deployedWonderWeapons: Array.isArray(cloned.deployedWonderWeapons) ? cloned.deployedWonderWeapons : [],
     lineageLaws: Array.isArray(cloned.lineageLaws) ? cloned.lineageLaws : [],
     imperialDictates: Array.isArray(cloned.imperialDictates) ? cloned.imperialDictates : [],
     imperialSuspicion: typeof cloned.imperialSuspicion === 'number' ? cloned.imperialSuspicion : 0,

@@ -156,6 +156,7 @@ import {
 } from './game/financeEngine';
 import { capturePrisoner, interrogatePrisoner, makeExample } from './game/tortureEngine';
 import { spreadPropaganda, applyZersetzung, adjustStateControl } from './game/propagandaEngine';
+import { enslaveInmate, tortureInmate, experimentOnInmate, developWonderWeapon, deployWonderWeapon } from './game/psychwarEngine';
 import {
   hasAnySavedGame,
   loadMostRecentSave,
@@ -1068,6 +1069,46 @@ export default function App() {
               audioEngine.playClick();
               setCampaign((prev) => {
                 const res = applyZersetzung(prev, targetId, targetKind, techniqueId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onEnslaveInmate={(inmateId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = enslaveInmate(prev, inmateId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onTortureInmate={(inmateId) => {
+              audioEngine.playAttack(true);
+              setCampaign((prev) => {
+                const res = tortureInmate(prev, inmateId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onExperimentOnInmate={(inmateId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = experimentOnInmate(prev, inmateId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onDevelopWonderWeapon={(weaponId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = developWonderWeapon(prev, weaponId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onDeployWonderWeapon={(weaponId, nationId) => {
+              audioEngine.playComboDetonation();
+              setCampaign((prev) => {
+                const res = deployWonderWeapon(prev, weaponId, nationId);
                 if (!res.ok) showToast(res.message);
                 return res.state;
               });

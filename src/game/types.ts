@@ -113,6 +113,21 @@ export interface ZersetzungRecord {
   summary: string;
 }
 
+/** A psychologically broken person, institutionalized in the Insane Asylum. */
+export interface AsylumInmate {
+  id: string;
+  name: string;
+  originKind: 'citizen' | 'heir' | 'rival' | 'citizenry';
+  originId: string;
+  psyche: number; // 0-100 (recovery progresses upward)
+  disorder: string;
+  criminalRecord: number; // 0-100 — crimes against the authorities
+  institutionalized: boolean;
+  enslaved: boolean;
+  tortured: boolean;
+  committedCycle: number;
+}
+
 /** A formal command in a swarm-forged Lingua Franca (ATH "Lingua Atlantea"). */
 export interface LinguaFrancaCommand {
   command: string;
@@ -288,6 +303,9 @@ export interface DynastyHeir {
   politicalStance: PoliticalStance;
   autonomyMood: 'Devoted' | 'Harmonious' | 'Restless' | 'Rebellious';
   willingToJoinMission: boolean;
+  /** Psychological stability 0-100 (0 = broken); and the developing disorder. */
+  psyche?: number;
+  disorder?: string | null;
 }
 
 export interface FamilyArgumentChoice {
@@ -404,6 +422,7 @@ export type DoctrinalOfficeId =
   | 'secret_agent'
   | 'archivist'
   | 'diplomat'
+  | 'psychiatrist'
   | 'imperator';
 
 export type AutonomousAgentRole =
@@ -707,6 +726,9 @@ export interface AutonomousAgent {
   relationship: CitizenRelationship;
   swarmId?: string | null;
   specialization?: AgentSpecialization;
+  /** Psychological stability 0-100 (0 = broken); and the developing disorder. */
+  psyche?: number;
+  disorder?: string | null;
 }
 
 export interface PolityChronicleEntry {
@@ -1191,6 +1213,8 @@ export interface CampaignState {
   propagandaCampaigns: PropagandaCampaign[];
   zersetzungRecords: ZersetzungRecord[];
   stateControl: number; // 0-100 surveillance/suppression over citizenry
+  asylumInmates: AsylumInmate[];
+  deployedWonderWeapons: string[];
   lineageLaws: string[];
   imperialDictates: string[];
   imperialSuspicion: number;

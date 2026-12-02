@@ -536,6 +536,30 @@ export const DOCTRINAL_OFFICES: DoctrinalOfficeDef[] = [
     passiveBonus: { tradeBonusPct: 15, schemeBonus: 6, lawDiscountPct: 5 },
   },
   {
+    id: 'psychiatrist',
+    rank: 5,
+    title: 'Psychiatrist',
+    latinTitle: 'Medicus Animi',
+    clauseRef: '§16.1 Speculum Mentis & Vol 9 De Poenis et Carcere',
+    councilBody: 'Insane Asylum',
+    summary:
+      'Physician of the mind. Experiment upon the institutionalized for research, and "rehabilitate" the broken into useful citizens, slaves, or specimens.',
+    privileges: [
+      'Experiment on asylum inmates for research',
+      'Rehabilitate the deranged by torture',
+      'Advance the Wunderwaffe research forges',
+    ],
+    requirements: {
+      requiresOfficeId: 'legifer',
+      minDominance: 40,
+      minLaws: 2,
+      minMissions: 2,
+      applicationFee: 155,
+      maxEthicalDebt: 20,
+    },
+    passiveBonus: { lawDiscountPct: 10, schemeBonus: 8, attackBonus: 4 },
+  },
+  {
     id: 'imperator',
     rank: 7,
     title: 'Imperator Atlantis',

@@ -29,6 +29,7 @@ import { AccusationEmblem, CourtingEmblem, InterrogationEmblem, LineageEmblem, S
 import { SLAVE_MARKET_PRICE, slaveValue } from '../game/slaveEconomyEngine';
 import { TORTURE_TECHNIQUES } from '../game/tortureEngine';
 import { ZERSETZUNG_TECHNIQUES } from '../game/propagandaEngine';
+import { WUNDERWAFFEN_CATALOG } from '../game/psychwarEngine';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
 
 interface PolityViewProps {
@@ -72,6 +73,11 @@ interface PolityViewProps {
   onInterrogatePrisoner: (prisonerId: string, techniqueId: string) => void;
   onMakeExample: (prisonerId: string) => void;
   onApplyZersetzung: (targetId: string, targetKind: 'agent' | 'heir' | 'slave', techniqueId: string) => void;
+  onEnslaveInmate: (inmateId: string) => void;
+  onTortureInmate: (inmateId: string) => void;
+  onExperimentOnInmate: (inmateId: string) => void;
+  onDevelopWonderWeapon: (weaponId: string) => void;
+  onDeployWonderWeapon: (weaponId: string, nationId: string) => void;
   onAscendAsHeir: (heirId: string) => { ok: boolean; message: string };
   onAdoptOrTameBeast: (beastId: string) => { ok: boolean; message: string };
   onRequestMissionAlly: (
@@ -153,6 +159,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onInterrogatePrisoner,
   onMakeExample,
   onApplyZersetzung,
+  onEnslaveInmate,
+  onTortureInmate,
+  onExperimentOnInmate,
+  onDevelopWonderWeapon,
+  onDeployWonderWeapon,
   onAscendAsHeir,
   onAdoptOrTameBeast,
   onRequestMissionAlly,
@@ -640,6 +651,74 @@ export const PolityView: React.FC<PolityViewProps> = ({
           </div>
         </section>
       )}
+
+      {/* Insane Asylum — the broken and the deranged */}
+      {(campaign.asylumInmates?.length ?? 0) > 0 && (
+        <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#6E487D]">
+          <h3 className="font-display text-sm uppercase tracking-wider text-[#E6C7F5] flex items-center gap-1.5">
+            <InterrogationEmblem className="w-4 h-4" /> Insane Asylum ({campaign.asylumInmates.length})
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            {campaign.asylumInmates.map((inmate) => (
+              <div key={inmate.id} className="bg-[#141019] border border-[#4A3E33] rounded p-3 space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-display font-bold text-[#F5DBA0]">{inmate.name}</span>
+                  <span className="font-mono-num text-[10px] text-[#A39887]">psyche {inmate.psyche}</span>
+                </div>
+                <div className="text-[11px] text-[#F08E8E]">{inmate.disorder}</div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button type="button" onClick={() => onEnslaveInmate(inmate.id)} disabled={inmate.enslaved} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] disabled:opacity-40">
+                    Enslave
+                  </button>
+                  <button type="button" onClick={() => onTortureInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                    Rehabilitate
+                  </button>
+                  <button type="button" onClick={() => onExperimentOnInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
+                    Experiment
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Wunderwaffen — develop and deploy wonder weapons */}
+      <section className="gothic-panel rounded-lg p-4 space-y-3">
+        <h3 className="font-display text-sm uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
+          <LineageEmblem className="w-4 h-4" /> Wunderwaffen — Wonder Weapons
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          {WUNDERWAFFEN_CATALOG.map((weapon) => {
+            const developed = campaign.wonderWeapons.includes(weapon.id);
+            const deployed = campaign.deployedWonderWeapons.includes(weapon.id);
+            const target = campaign.nations.find((n) => n.stance !== 'subjugated');
+            return (
+              <div key={weapon.id} className="bg-[#141019] border border-[#4A3E33] rounded p-3 space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-display font-bold text-[#F5DBA0]">{weapon.name}</span>
+                  <span className={`font-mono-num text-[10px] ${deployed ? 'text-[#7CE0C9]' : developed ? 'text-[#F5DBA0]' : 'text-[#A39887]'}`}>
+                    {deployed ? 'DEPLOYED' : developed ? 'READY' : '—'}
+                  </span>
+                </div>
+                <p className="text-[10px] text-[#A39887]">{weapon.description}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {!developed && (
+                    <button type="button" onClick={() => onDevelopWonderWeapon(weapon.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
+                      Develop ({weapon.costDinarii} DA)
+                    </button>
+                  )}
+                  {developed && !deployed && target && (
+                    <button type="button" onClick={() => onDeployWonderWeapon(weapon.id, target.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                      Deploy on {target.name}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Finance — your purse vs the Imperium's fiscus */}
       <section className="gothic-panel rounded-lg p-4 space-y-3">

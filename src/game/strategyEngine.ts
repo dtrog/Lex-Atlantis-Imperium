@@ -284,6 +284,8 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     propagandaCampaigns: [],
     zersetzungRecords: [],
     stateControl: 10,
+    asylumInmates: [],
+    deployedWonderWeapons: [],
     xp: 0,
     level: 1,
     skillPoints: 2,

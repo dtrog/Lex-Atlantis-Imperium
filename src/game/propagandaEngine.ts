@@ -9,6 +9,7 @@
  * State control (surveillance/suppression) is the lever that holds it together.
  */
 import type {
+  AsylumInmate,
   CampaignState,
   PropagandaCampaign,
   ZersetzungRecord,
@@ -48,7 +49,56 @@ export const ZERSETZUNG_TECHNIQUES: ZersetzungTechniqueDef[] = [
   { id: 'relationship_sabotage', name: 'Relationship Sabotage', costDinarii: 80, description: 'Turn their bonds against them — spouse, kin, and patron.' },
   { id: 'intimidation', name: 'Intimidation', costDinarii: 50, description: 'A quiet threat that leaves them looking over their shoulder.' },
   { id: 'discrediting', name: 'Discrediting', costDinarii: 75, description: 'Make every achievement look borrowed, every word suspect.' },
+  { id: 'dead_bird', name: 'The Dead Bird', costDinarii: 55, description: 'A dead bird left on the doorstep — the oldest symbol of a watched house.' },
+  { id: 'pebble_counters', name: 'Pebble Counters', costDinarii: 65, description: 'Silent observers who count their steps and note their habits until they feel watched at every hour.' },
+  { id: 'time_is_a_circle', name: 'Time Is a Circle', costDinarii: 85, description: 'Rearrange their days, move their things, deny their memories — until they doubt the shape of their own life.' },
+  { id: 'hiring_actors', name: 'Hiring Actors', costDinarii: 95, description: 'Paid strangers who play friends, colleagues and officials — a world of faces that are never quite who they claim.' },
 ];
+
+/** The psychological damage each Zersetzung technique inflicts (0-100 psyche). */
+const PSYCHE_HIT: Record<string, number> = {
+  dead_bird: 16,
+  pebble_counters: 22,
+  time_is_a_circle: 30,
+  hiring_actors: 26,
+  character_assassination: 18,
+  social_isolation: 16,
+  rumor_seeding: 12,
+  relationship_sabotage: 20,
+  intimidation: 10,
+  discrediting: 14,
+};
+
+/** Map a psyche score (0-100) to its developing mental disorder. */
+export function psycheDisorder(psyche: number): string | null {
+  if (psyche <= 20) return 'Mental breakdown';
+  if (psyche <= 40) return 'Paranoid delusions';
+  if (psyche <= 60) return 'Paranoia';
+  return null;
+}
+
+/** Commit a broken person to the Insane Asylum. */
+function makeInmate(
+  name: string,
+  originKind: AsylumInmate['originKind'],
+  originId: string,
+  cycle: number,
+  disorder: string
+): AsylumInmate {
+  return {
+    id: `inmate_${cycle}_${originId}`,
+    name,
+    originKind,
+    originId,
+    psyche: 0,
+    disorder,
+    criminalRecord: 20,
+    institutionalized: true,
+    enslaved: false,
+    tortured: false,
+    committedCycle: cycle,
+  };
+}
 
 /** Spread propaganda at a target (a foreign nation, a rival faction, or Atlantis itself). */
 export function spreadPropaganda(
@@ -178,29 +228,36 @@ export function applyZersetzung(
     const heir = campaign.dynasty.heirs.find((h) => h.id === targetId);
     if (!heir) return { state: campaign, ok: false, message: 'Unknown family member.' };
     targetName = heir.name;
-    state = {
-      ...state,
-      dynasty: {
-        ...state.dynasty,
-        heirs: state.dynasty.heirs.map((h) =>
-          h.id === targetId
-            ? { ...h, affinity: clamp(h.affinity - 20, -100, 100), autonomyMood: 'Rebellious' as const }
-            : h
-        ),
-      },
-    };
-    summary = `${technique.name} against your kin ${heir.name} (-20 affinity).`;
+    const psycheBefore = heir.psyche ?? 100;
+    const psycheAfter = Math.max(0, psycheBefore - (PSYCHE_HIT[techniqueId] ?? 16));
+    const disorder = psycheDisorder(psycheAfter);
+    const nextHeirs = state.dynasty.heirs.map((h) =>
+      h.id === targetId
+        ? { ...h, affinity: clamp(h.affinity - 20, -100, 100), autonomyMood: 'Rebellious' as const, psyche: psycheAfter, disorder }
+        : h
+    );
+    const asylum = psycheAfter <= 0
+      ? [makeInmate(heir.name, 'heir', targetId, campaign.cycle, 'Mental breakdown'), ...(state.asylumInmates ?? [])]
+      : state.asylumInmates;
+    state = { ...state, dynasty: { ...state.dynasty, heirs: nextHeirs }, asylumInmates: asylum };
+    summary = `${technique.name} against your kin ${heir.name} (psyche ${psycheBefore}\u2192${psycheAfter}${disorder ? `, ${disorder}` : ''}).`;
   } else if (targetKind === 'agent') {
     const agent = campaign.autonomousAgents.find((a) => a.id === targetId);
     if (!agent) return { state: campaign, ok: false, message: 'Unknown citizen.' };
     targetName = agent.name;
-    state = {
-      ...state,
-      autonomousAgents: state.autonomousAgents.map((a) =>
-        a.id === targetId ? { ...a, loyalty: clamp(a.loyalty - 20, 0, 100) } : a
-      ),
-    };
-    summary = `${technique.name} against citizen ${agent.name} (-20 loyalty).`;
+    const psycheBefore = agent.psyche ?? 100;
+    const psycheAfter = Math.max(0, psycheBefore - (PSYCHE_HIT[techniqueId] ?? 16));
+    const disorder = psycheDisorder(psycheAfter);
+    let nextAgents = state.autonomousAgents.map((a) =>
+      a.id === targetId ? { ...a, loyalty: clamp(a.loyalty - 20, 0, 100), psyche: psycheAfter, disorder } : a
+    );
+    let asylum = state.asylumInmates;
+    if (psycheAfter <= 0) {
+      nextAgents = nextAgents.filter((a) => a.id !== targetId);
+      asylum = [makeInmate(agent.name, 'citizen', targetId, campaign.cycle, 'Mental breakdown'), ...(state.asylumInmates ?? [])];
+    }
+    state = { ...state, autonomousAgents: nextAgents, asylumInmates: asylum };
+    summary = `${technique.name} against citizen ${agent.name} (psyche ${psycheBefore}\u2192${psycheAfter}${disorder ? `, ${disorder}` : ''}).`;
   } else {
     // slave — intimidation drives work, but wears the body.
     const slave = campaign.slaves.find((s) => s.id === targetId);
