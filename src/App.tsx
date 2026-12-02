@@ -151,7 +151,7 @@ import {
   transferToPersonal,
   transferToImperial,
 } from './game/financeEngine';
-import { capturePrisoner } from './game/tortureEngine';
+import { capturePrisoner, interrogatePrisoner, makeExample } from './game/tortureEngine';
 import {
   hasAnySavedGame,
   loadMostRecentSave,
@@ -982,6 +982,22 @@ export default function App() {
                   case 'embezzle': res = transferToPersonal(prev, amount); break;
                   case 'invest': res = transferToImperial(prev, amount); break;
                 }
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onInterrogatePrisoner={(prisonerId, techniqueId) => {
+              audioEngine.playAttack(true);
+              setCampaign((prev) => {
+                const res = interrogatePrisoner(prev, prisonerId, techniqueId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onMakeExample={(prisonerId) => {
+              audioEngine.playAttack(true);
+              setCampaign((prev) => {
+                const res = makeExample(prev, prisonerId);
                 if (!res.ok) showToast(res.message);
                 return res.state;
               });

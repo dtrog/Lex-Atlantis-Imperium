@@ -373,6 +373,11 @@ export type DoctrinalOfficeId =
   | 'executioner'
   | 'interrogator'
   | 'torturer'
+  | 'debt_collector'
+  | 'scientist'
+  | 'secret_agent'
+  | 'archivist'
+  | 'diplomat'
   | 'imperator';
 
 export type AutonomousAgentRole =
