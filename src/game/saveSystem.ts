@@ -99,6 +99,11 @@ export function normalizeCampaignState(
     sleeperCells: Array.isArray(cloned.sleeperCells) ? cloned.sleeperCells : [],
     fiveYearPlans: Array.isArray(cloned.fiveYearPlans) ? cloned.fiveYearPlans : [],
     wonderWeapons: Array.isArray(cloned.wonderWeapons) ? cloned.wonderWeapons : [],
+    powerPlants: Array.isArray(cloned.powerPlants) ? cloned.powerPlants : [],
+    researchedTechs: Array.isArray(cloned.researchedTechs) ? cloned.researchedTechs : [],
+    energyStockpile: typeof cloned.energyStockpile === 'number' ? cloned.energyStockpile : 0,
+    swarmLanguages: Array.isArray(cloned.swarmLanguages) ? cloned.swarmLanguages : [],
+    linguaFrancaAdopted: Boolean(cloned.linguaFrancaAdopted),
     lineageLaws: Array.isArray(cloned.lineageLaws) ? cloned.lineageLaws : [],
     imperialDictates: Array.isArray(cloned.imperialDictates) ? cloned.imperialDictates : [],
     imperialSuspicion: typeof cloned.imperialSuspicion === 'number' ? cloned.imperialSuspicion : 0,
@@ -106,6 +111,13 @@ export function normalizeCampaignState(
     accusations: Array.isArray(cloned.accusations) ? cloned.accusations : [],
     slaves: Array.isArray(cloned.slaves) ? cloned.slaves : [],
     barbarianConventionsProgress: typeof cloned.barbarianConventionsProgress === 'number' ? cloned.barbarianConventionsProgress : 0,
+    companionBond:
+      cloned.companionBond && typeof cloned.companionBond === 'object'
+        ? { affinity: Number(cloned.companionBond.affinity ?? 50) || 0, discontent: Number(cloned.companionBond.discontent ?? 0) || 0 }
+        : { affinity: 50, discontent: 0 },
+    companionEnded: Boolean(cloned.companionEnded),
+    childMisbehavior: cloned.childMisbehavior ?? null,
+    imperialMandate: cloned.imperialMandate ?? null,
     polityChronicle: Array.isArray(cloned.polityChronicle) ? cloned.polityChronicle : [],
     installedFeatures: Array.isArray(cloned.installedFeatures) ? cloned.installedFeatures : [],
     architectHistory: Array.isArray(cloned.architectHistory) ? cloned.architectHistory : [],

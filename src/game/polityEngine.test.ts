@@ -44,7 +44,7 @@ test('Mission 1 Vetting Trial promotes Civis Aspirans to Civis Atlantis and insc
   assert.equal(state.profile.gender, 'female');
   assert.ok(state.ethicalScore < 0, 'Ruthless & Shadow-Fingered traits start negative ethical score');
 
-  for (const inq of VETTING_INQUIRIES) {
+  for (const inq of (state.vetting.inquiries ?? VETTING_INQUIRIES)) {
     const alignedIdx = inq.options.findIndex((o) => o.isAligned);
     const res = answerVettingInquiry(state, inq.id, alignedIdx);
     assert.equal(res.accepted, true);
@@ -63,7 +63,7 @@ test('Mission 1 Vetting Trial promotes Civis Aspirans to Civis Atlantis and insc
 
 test('Doctrinal Office BFT Vote promotes vetted citizen up the career ladder', () => {
   let state = createInitialCampaign(FEMALE_PROFILE);
-  for (const inq of VETTING_INQUIRIES) {
+  for (const inq of (state.vetting.inquiries ?? VETTING_INQUIRIES)) {
     const alignedIdx = inq.options.findIndex((o) => o.isAligned);
     state = answerVettingInquiry(state, inq.id, alignedIdx).state;
   }
@@ -245,7 +245,7 @@ test('Live Geopolitical News events shift nation grip and resolve via countermea
 
 test('Pure-evil sovereign (max Ethical Debt) can still ascend to Imperator under Voluntas Imperatoris', () => {
   let state = createInitialCampaign(FEMALE_PROFILE);
-  for (const inq of VETTING_INQUIRIES) {
+  for (const inq of (state.vetting.inquiries ?? VETTING_INQUIRIES)) {
     state = answerVettingInquiry(state, inq.id, inq.options.findIndex((o) => o.isAligned)).state;
   }
   state = completeVettingDuel(state);

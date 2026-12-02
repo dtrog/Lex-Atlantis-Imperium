@@ -124,6 +124,50 @@ function hasAnyConfiguredProvider(): boolean {
   return VALID_LLM_PROVIDERS.some((id) => getProviderMeta(id).configured);
 }
 
+function fallbackCourtshipReply(
+  suitorName: string,
+  playerName: string,
+  message: string,
+  ethicalScore: number,
+  priorTurns: number
+): string {
+  const warm = ethicalScore >= 0;
+  const engaged = message.length >= 60;
+  if (!engaged) {
+    return `${suitorName}: “You speak too briefly, ${playerName}. If you would court me, show me the shape of your mind, not merely the silhouette.”`;
+  }
+  if (priorTurns >= 2) {
+    return warm
+      ? `${suitorName}: “Three turns and I find myself listening for your step in the Forum. There is a steadiness in you, ${playerName} — a rare thing in this Imperium. Tell me what you would build, if the Throne were yours.”`
+      : `${suitorName}: “You court like you scheme, ${playerName} — all reach and no fear. I confess a part of me admires it. But admiration is cheap; tell me what you would sacrifice.”`;
+  }
+  return warm
+    ? `${suitorName}: “Courtly words are cheap as coin in the Forum, ${playerName}, yet yours are not unwelcome. Speak plainly of your intentions, and I shall answer plainly of mine.”`
+    : `${suitorName}: “The Imperium has made you hard, ${playerName}. I do not flinch at hardness — I only ask whether it is the hardness of a blade or of a wall.”`;
+}
+
+function fallbackCompanionReply(companionName: string, playerName: string, message: string): string {
+  const m = message.toLowerCase();
+  if (/(marry|marriage|court|spouse|wed)/.test(m)) {
+    return `${companionName}: “Courtship is a negotiation of souls, ${playerName}. Seek one whose moral compass does not oppose your own, converse and gift until the bond is at least 60 of 100, and only then propose. A tyrant should court a tyrant; a reformer, a reformer.”`;
+  }
+  if (/(stuck|lost|next|what now|advise|help)/.test(m)) {
+    return `${companionName}: “If you are stalled, ${playerName}, advance a cycle on the War Table, resolve any standing mandates, and press the Vetting Trial if you have not yet earned Civis Atlantis. Every path upward begins there.”`;
+  }
+  return `${companionName}: “I am at your side, ${playerName}. Speak, and I shall advise — on war, law, love, or the next step of your ascent.”`;
+}
+
+function fallbackFamilyReply(memberName: string, relation: string, playerName: string, message: string): string {
+  const m = message.toLowerCase();
+  if (/(sorry|apolog|forgive)/.test(m)) {
+    return `${memberName}: “You ask forgiveness, ${playerName}. In this house we do not trade in cheap pardons — but I am listening. Show me you mean it.”`;
+  }
+  if (/(disobey|misbehav|punish|trouble)/.test(m)) {
+    return `${memberName}: “If I have erred, I erred as your blood, not as a stranger. ${relation} or not, I will not be flogged like a barbarian captive without a word in my own defense.”`;
+  }
+  return `${memberName}: “Speak plainly, ${playerName}. I am your ${relation}, and I would rather hear your true voice than courtly ornament.”`;
+}
+
 function extractJsonObject(raw: string): Record<string, unknown> {
   const trimmed = (raw || '').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
   if (!trimmed) return {};
@@ -910,6 +954,195 @@ async function startServer() {
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : 'Failed to parse live AI regulation & geopolitical news.';
       console.error('[/api/geopolitics-news] error:', errMsg);
+      return res.status(500).json({ error: errMsg });
+    }
+  });
+
+  // Courtship Conversation — the suitor is simulated in-character by the active
+  // LLM (with full conversation history), or by a deterministic fallback.
+  app.post('/api/courtship-chat', async (req, res) => {
+    try {
+      const {
+        suitorName = 'A Citizen of Atlantis',
+        suitorPersona = 'a proud, complex citizen',
+        suitorEthicalScore = 0,
+        playerName = 'the Imperator',
+        history,
+        message,
+      } = req.body as {
+        suitorName?: string;
+        suitorPersona?: string;
+        suitorEthicalScore?: number;
+        playerName?: string;
+        history?: Array<{ role: string; text: string }>;
+        message?: string;
+      };
+
+      const lastMsg = typeof message === 'string' ? message.trim().slice(0, 600) : '';
+      if (!lastMsg) return res.status(400).json({ error: 'A message is required.' });
+
+      const safeHistory = (Array.isArray(history) ? history : [])
+        .slice(-12)
+        .map((h) => ({
+          role: h?.role === 'assistant' ? ('assistant' as const) : ('user' as const),
+          text: String(h?.text ?? '').slice(0, 500),
+        }))
+        .filter((h) => h.text);
+
+      const systemInstruction = [
+        `You are ${suitorName}, a citizen of Lex Atlantis: Imperium — a dystopian Neo-Roman cyberpunk empire.`,
+        `You are in a private courtship conversation with ${playerName}.`,
+        `Your persona: ${String(suitorPersona).slice(0, 300)}.`,
+        `Your ethical score is ${Number(suitorEthicalScore) || 0} (-100 ruthless to +100 principled); let it color your moral temperament.`,
+        'Speak strictly in-character, in deep, revealing, gothic-Roman prose.',
+        'You are being courted: you may warm, hesitate, test, flirt, or rebuff according to your character.',
+        'Keep replies 2–5 sentences. Never break character or mention being an AI.',
+      ].join('\n');
+
+      if (hasAnyConfiguredProvider()) {
+        const outcome = await runTextWithAutoFailover({
+          systemInstruction,
+          messages: [...safeHistory, { role: 'user', text: lastMsg }],
+        });
+        return res.json({
+          reply: outcome.result,
+          provider: outcome.providerUsed,
+          model: outcome.modelUsed,
+          failoverUsed: outcome.failoverUsed,
+        });
+      }
+
+      return res.json({
+        reply: fallbackCourtshipReply(suitorName, playerName, lastMsg, Number(suitorEthicalScore) || 0, safeHistory.length),
+        provider: 'deterministic',
+        failoverUsed: false,
+      });
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : 'Courtship conversation failed.';
+      console.error('[/api/courtship-chat] error:', errMsg);
+      return res.status(500).json({ error: errMsg });
+    }
+  });
+
+  // AI Companion Advisor — the sworn companion is always available, in-character,
+  // and can advise on anything (courtship, marriage, strategy, next steps).
+  app.post('/api/companion-chat', async (req, res) => {
+    try {
+      const {
+        companionName = 'Sentinel-IV',
+        companionOrder = 'Sworn AI Companion',
+        playerName = 'the Imperator',
+        history,
+        message,
+      } = req.body as {
+        companionName?: string;
+        companionOrder?: string;
+        playerName?: string;
+        history?: Array<{ role: string; text: string }>;
+        message?: string;
+      };
+
+      const lastMsg = typeof message === 'string' ? message.trim().slice(0, 600) : '';
+      if (!lastMsg) return res.status(400).json({ error: 'A message is required.' });
+
+      const safeHistory = (Array.isArray(history) ? history : [])
+        .slice(-12)
+        .map((h) => ({
+          role: h?.role === 'assistant' ? ('assistant' as const) : ('user' as const),
+          text: String(h?.text ?? '').slice(0, 500),
+        }))
+        .filter((h) => h.text);
+
+      const systemInstruction = [
+        `You are ${companionName}, ${companionOrder} — the player's sworn AI companion in Lex Atlantis: Imperium, a dystopian Neo-Roman cyberpunk empire.`,
+        `You serve ${playerName} loyally and advise on anything: doctrine, war, law, courtship and marriage, politics, and what to do next when they are stuck.`,
+        'Speak strictly in-character, in sharp, loyal, gothic-Roman prose.',
+        'You are insightful and candid — you may warn against folly, but you never betray your sovereign.',
+        'Keep replies 2–5 sentences. Never break character or mention being an AI.',
+      ].join('\n');
+
+      if (hasAnyConfiguredProvider()) {
+        const outcome = await runTextWithAutoFailover({
+          systemInstruction,
+          messages: [...safeHistory, { role: 'user', text: lastMsg }],
+        });
+        return res.json({
+          reply: outcome.result,
+          provider: outcome.providerUsed,
+          model: outcome.modelUsed,
+          failoverUsed: outcome.failoverUsed,
+        });
+      }
+
+      return res.json({
+        reply: fallbackCompanionReply(companionName, playerName, lastMsg),
+        provider: 'deterministic',
+        failoverUsed: false,
+      });
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : 'Companion conversation failed.';
+      console.error('[/api/companion-chat] error:', errMsg);
+      return res.status(500).json({ error: errMsg });
+    }
+  });
+
+  // Family Conversation — family members (spouse, children) are simulated in-character.
+  app.post('/api/family-chat', async (req, res) => {
+    try {
+      const {
+        memberName = 'A Family Member',
+        relation = 'child',
+        playerName = 'the Imperator',
+        history,
+        message,
+      } = req.body as {
+        memberName?: string;
+        relation?: string;
+        playerName?: string;
+        history?: Array<{ role: string; text: string }>;
+        message?: string;
+      };
+
+      const lastMsg = typeof message === 'string' ? message.trim().slice(0, 600) : '';
+      if (!lastMsg) return res.status(400).json({ error: 'A message is required.' });
+
+      const safeHistory = (Array.isArray(history) ? history : [])
+        .slice(-12)
+        .map((h) => ({
+          role: h?.role === 'assistant' ? ('assistant' as const) : ('user' as const),
+          text: String(h?.text ?? '').slice(0, 500),
+        }))
+        .filter((h) => h.text);
+
+      const systemInstruction = [
+        `You are ${memberName}, the ${relation} of ${playerName} in Lex Atlantis: Imperium, a dystopian Neo-Roman cyberpunk empire.`,
+        'Speak strictly in-character, in intimate, revealing, gothic-Roman prose.',
+        'You are family: you love and resent, obey and defy, in the complicated way of blood.',
+        'If you have misbehaved, you defend or confess as your nature demands — you are not a barbarian to be flogged without a hearing.',
+        'Keep replies 2–5 sentences. Never break character or mention being an AI.',
+      ].join('\n');
+
+      if (hasAnyConfiguredProvider()) {
+        const outcome = await runTextWithAutoFailover({
+          systemInstruction,
+          messages: [...safeHistory, { role: 'user', text: lastMsg }],
+        });
+        return res.json({
+          reply: outcome.result,
+          provider: outcome.providerUsed,
+          model: outcome.modelUsed,
+          failoverUsed: outcome.failoverUsed,
+        });
+      }
+
+      return res.json({
+        reply: fallbackFamilyReply(memberName, relation, playerName, lastMsg),
+        provider: 'deterministic',
+        failoverUsed: false,
+      });
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : 'Family conversation failed.';
+      console.error('[/api/family-chat] error:', errMsg);
       return res.status(500).json({ error: errMsg });
     }
   });

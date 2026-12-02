@@ -50,9 +50,39 @@ export type SleeperTargetKind = 'nation' | 'faction';
 
 export type FiveYearPlanFocus = 'energy_independence' | 'wonder_weapons';
 
-/** A multi-cycle strategic plan (energy sovereignty or wonder-weapon research). */
-export interface FiveYearPlan {
+/** A formal command in a swarm-forged Lingua Franca (ATH "Lingua Atlantea"). */
+export interface LinguaFrancaCommand {
+  command: string;
+  meaning: string;
+  tokensSaved: number; // token cost saved vs natural-language equivalent
+}
+
+/** A language a swarm is forging as research — the ATH "Talking Heads" experiment. */
+export interface SwarmLanguage {
   id: string;
+  name: string;
+  latinName: string;
+  swarmId: string;
+  swarmName: string;
+  cycle: number;
+  progress: number; // 0-100
+  tokenEfficiency: number; // 0-100 (Maximus Sensus)
+  verifiability: number; // 0-100 (Solid Bridge vs Pontis Terryensis)
+  status: 'forging' | 'ratified' | 'sabotage';
+  lexicon: LinguaFrancaCommand[];
+}
+
+/** A power plant the Imperium has built or upgraded (energy output). */
+export interface PowerPlant {
+  id: string;
+  name: string;
+  tier: number; // 1-5
+  output: number; // energy units per cycle
+  builtCycle: number;
+}
+
+/** A multi-cycle strategic plan (energy sovereignty or wonder-weapon research). */
+export interface FiveYearPlan {  id: string;
   title: string;
   focus: FiveYearPlanFocus;
   startedCycle: number;
@@ -134,6 +164,12 @@ export type HeirDoctrineFocus = 'Martial' | 'Jurisprudence' | 'Intrigue' | 'Comm
 
 export type PoliticalStance = 'Iron Tyranny' | 'Shadow Intrigue' | 'AI Symbiosis' | 'Civic Reform';
 
+/** The player's bond with their sworn AI companion. */
+export interface CompanionBond {
+  affinity: number; // -100..100
+  discontent: number; // 0..100 (at 100 the companion denounces and the player is exiled)
+}
+
 /** Active doctrinal interrogation (Vol 9 De Poenis et Carcere) of the player. */
 export interface InterrogationState {
   id: string;
@@ -208,6 +244,25 @@ export interface FamilyArgument {
   choices: FamilyArgumentChoice[];
 }
 
+/** A child has misbehaved, inviting discipline, tutoring, or the Lex's punishment. */
+export interface ChildMisbehavior {
+  childId: string;
+  childName: string;
+  severity: 1 | 2 | 3; // 1 minor, 2 grave, 3 capital
+  offense: string;
+  clauseRef: string;
+}
+
+/** The Imperator's dictated punishment for a misbehaving child, awaiting response. */
+export interface ImperialMandate {
+  childId: string;
+  childName: string;
+  punishment: 'discipline' | 'tutor' | 'punish' | 'exile';
+  harshness: 1 | 2 | 3;
+  clauseRef: string;
+  description: string;
+}
+
 export interface BeastCompanion {
   id: string;
   name: string;
@@ -264,7 +319,8 @@ export type EndingId =
   | 'sovereign_leviathan'
   | 'shadow_syndicate'
   | 'perpetual_dynasty'
-  | 'codex_infamiae_exile';
+  | 'codex_infamiae_exile'
+  | 'companion_exile';
 
 export type DoctrinalOfficeId =
   | 'aspirans'
@@ -320,12 +376,26 @@ export interface DoctrinalOfficeDef {
   };
 }
 
+export interface VettingInquiryDef {
+  id: string;
+  pillar: 'Ethical Confrontation' | 'Doctrinal Understanding' | 'Loyalty Inquiry';
+  clauseRef: string;
+  question: string;
+  options: Array<{
+    label: string;
+    isAligned: boolean;
+    examinatorReply: string;
+  }>;
+}
+
 export interface VettingState {
   completed: boolean;
   passedInquiryIds: string[];
   duelWon: boolean;
   vettingAgentName: string;
   verdictNote: string | null;
+  /** The doctrinal inquiries generated for this campaign (dynamic each run). */
+  inquiries?: VettingInquiryDef[];
 }
 
 export interface CouncilVote {
@@ -646,6 +716,7 @@ export interface CombatUnit {
   id: string;
   name: string;
   faction: 'player' | 'enemy';
+  controller?: 'player' | 'npc';
   roleTag: string;
   archetype?: EnemyArchetype;
   x: number;
@@ -804,6 +875,11 @@ export interface NationState {
   primaryResource: ResourceId;
   tradeValue: number;
   loreSummary: string;
+  /** The nation's ruler — displayed as a Civilization-style leader dossier. */
+  leaderTitle?: string;
+  leaderProfile?: string;
+  /** Atlantis-doctrine saturation of the nation's AI institutions (0-100). */
+  doctrineSpread?: number;
 }
 
 export interface LeaderScandal {
@@ -1026,6 +1102,11 @@ export interface CampaignState {
   sleeperCells: SleeperCell[];
   fiveYearPlans: FiveYearPlan[];
   wonderWeapons: string[];
+  powerPlants: PowerPlant[];
+  researchedTechs: string[];
+  energyStockpile: number;
+  swarmLanguages: SwarmLanguage[];
+  linguaFrancaAdopted: boolean;
   lineageLaws: string[];
   imperialDictates: string[];
   imperialSuspicion: number;
@@ -1033,6 +1114,10 @@ export interface CampaignState {
   accusations: Accusation[];
   slaves: Slave[];
   barbarianConventionsProgress: number;
+  companionBond: CompanionBond;
+  companionEnded: boolean;
+  childMisbehavior: ChildMisbehavior | null;
+  imperialMandate: ImperialMandate | null;
   courtship?: CourtshipState;
   dynasty: DynastyState;
   pets: BeastCompanion[];

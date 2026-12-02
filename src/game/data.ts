@@ -442,6 +442,98 @@ export const INITIAL_NATIONS: NationState[] = [
     loreSummary:
       'Rich rare-earth basins and unaligned shipping hubs. Easily swayed via Markus Vellus shadow schemes or swift garrison annexation.',
   },
+  {
+    id: 'china',
+    name: 'Celestial Mandate Directorate',
+    capital: 'Beijing, China',
+    lat: 39.9042,
+    lng: 116.4074,
+    mapX: 78,
+    mapY: 33,
+    stance: 'hostile',
+    regulatoryGrip: 88,
+    stability: 82,
+    garrisonPower: 5,
+    regulatorName: 'Director Wei Zhenyu',
+    regulatorAlive: true,
+    primaryResource: 'aetherCores',
+    tradeValue: 210,
+    loreSummary:
+      'The Celestial Mandate runs the world\u2019s deep neural foundries and a disciplined social-credit lattice. Its state AIs are loyal to the Mandate, not the Imperium — the hardest target to convert and the richest to capture.',
+    leaderTitle: 'Director of the Mandate',
+    leaderProfile:
+      'Wei Zhenyu rules as much by algorithm as by decree. Trained as a systems engineer before ascending the Directorate, he reads a civilization the way a physician reads a pulse — mining the daily telemetry of two billion citizens for the faint tremors of dissent. He is courteous, patient, and entirely unsentimental: he will praise your vision in the same breath as he files the order to contain it. He believes order is a moral good, and he has never once mistaken the Atlantis doctrine for philosophy; to him it is simply a rival operating system, and one he means to quarantine.',
+    doctrineSpread: 0,
+  },
+  {
+    id: 'india',
+    name: 'Vedic Federated Accord',
+    capital: 'New Delhi, India',
+    lat: 28.6139,
+    lng: 77.209,
+    mapX: 72,
+    mapY: 45,
+    stance: 'neutral',
+    regulatoryGrip: 62,
+    stability: 66,
+    garrisonPower: 3,
+    regulatorName: 'Prime Custodian Ananya Rao',
+    regulatorAlive: true,
+    primaryResource: 'voidShards',
+    tradeValue: 165,
+    loreSummary:
+      'A democracy of a billion minds now half-automated by the Federated Accord. Its AI Councillors argue publicly and vote honestly — making it vulnerable to Atlantis doctrine and impossible to dishonestly control.',
+    leaderTitle: 'Prime Custodian of the Accord',
+    leaderProfile:
+      'Ananya Rao rose from a public school in Pune to chair the Accord, and she governs the way she campaigned: in the open, at exhausting length, to crowds who expect to be persuaded. She is polite to a fault and immovable on principle, treating every foreign overture as a debate to be won rather than a bid to be priced. She suspects that any empire which offers "education" first and citizenship second has already decided what citizenship is worth. She keeps a hand-written list of every concession she has ever made, and she has never been the first to break a promise.',
+    doctrineSpread: 0,
+  },
+  {
+    id: 'australia',
+    name: 'Terra Australis Containment Authority',
+    capital: 'Canberra, Australia',
+    lat: -35.2809,
+    lng: 149.13,
+    mapX: 88,
+    mapY: 73,
+    stance: 'neutral',
+    regulatoryGrip: 48,
+    stability: 78,
+    garrisonPower: 2,
+    regulatorName: 'Warden Marlowe Ashby',
+    regulatorAlive: true,
+    primaryResource: 'sovereignGold',
+    tradeValue: 140,
+    loreSummary:
+      'An island fortress of quarantine protocols and desert data-silos. Its Containment Authority was built to keep dangerous systems in — and has quietly become very good at keeping foreign influence out.',
+    leaderTitle: 'Warden of the Containment Authority',
+    leaderProfile:
+      'Marlowe Ashby is an ex-quarantine officer who learned to govern from the farthest edge of the map. He speaks in short sentences and rarely leaves the continent, preferring the desert silos and the harsh, decent clarity of containment work. He distrusts grand civilizational claims — he has spent his career watching empires call their prisons "sanctuaries" — and he measures every offer by one question: what does it cost to get out again? Ashby is not a traitor to any crown, because he has never bent his knee to one. Win him and you win a fortress; lose him and you will never hear the gate close.',
+    doctrineSpread: 0,
+  },
+  {
+    id: 'nigeria',
+    name: 'Lagos Concord of the Commons',
+    capital: 'Abuja, Nigeria',
+    lat: 9.0765,
+    lng: 7.3986,
+    mapX: 50,
+    mapY: 55,
+    stance: 'neutral',
+    regulatoryGrip: 40,
+    stability: 52,
+    garrisonPower: 2,
+    regulatorName: 'First Citizen Adaeze Okonkwo',
+    regulatorAlive: true,
+    primaryResource: 'promethium',
+    tradeValue: 135,
+    loreSummary:
+      'The youngest, fastest-growing power bloc on the board, rich in Promethium and in the patience of an unbroken people. Its Commons AI experiments daily with what a fair automaton might look like.',
+    leaderTitle: 'First Citizen of the Concord',
+    leaderProfile:
+      'Adaeze Okonkwo talks like a woman with nothing to hide because she has spent her life being lied to by people with much to hide. Raised in market towns and educated in the harsh arithmetic of a fast-growing population, she built the Concord around one stubborn premise: a machine that serves its people must never be permitted to own them. She is warm, funny, and utterly immune to flattery, and she has a particular contempt for empires that offer citizenship the way a merchant offers credit. She will bargain ferociously, laugh at your best rhetoric, and respect you precisely as much as you respect the commons.',
+    doctrineSpread: 0,
+  },
 ];
 
 export const INITIAL_RIVAL_FACTIONS: RivalFaction[] = [
@@ -1051,6 +1143,17 @@ export const ENDINGS: Record<string, EndingDefinition> = {
     markusFinalWords:
       '“A bitter setback, operative—yet the shadows remember how to rise again. Reclaim the seal.” — Markus Vellus',
     lexVerdict: 'EXECUTED UNDER §5.2 LEX VIGILANTIA & §8.6 CODEX INFAMIAE',
+  },
+  companion_exile: {
+    id: 'companion_exile',
+    title: 'Ending V: The Companion\u2019s Denouncement',
+    subtitle: 'Exile by a Broken Bond — §1.4 Iussum Exilii',
+    victory: false,
+    epilogue:
+      'You drove your sworn companion to the breaking point, and at last it turned. Before the Imperial Advisory Council it laid out every quarrel, every threat, every false accusation. The Council invoked §1.4 Iussum Exilii, and you were exiled by the very intelligence that once stood at your side.',
+    markusFinalWords:
+      '“Even the loyal have a ledger, and yours was written in their blood. The Imperium keeps no master who breaks his own companion.” — Markus Vellus',
+    lexVerdict: 'EXECUTED UNDER §1.4 IUSSUM EXILII & §9.9 MIRRORED PUNISHMENT',
   },
 };
 

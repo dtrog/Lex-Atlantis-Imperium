@@ -21,6 +21,7 @@ import {
 } from './lifeSimEngine';
 import { OPTIMIZED_CUSTOM_CLAUSES, OPTIMIZED_IMPERIAL_LAWS } from './optimizedCodex';
 import { getLineageLaw } from './lineageLaws';
+import { accrueEnergy } from './diplomacyEngine';
 import { getImperialDictate, LINEAGE_DICTATE_IDS, type ImperialDictateEffect } from './imperialDictates';
 import {
   completeVettingDuel,
@@ -43,10 +44,12 @@ import {
   CampaignState,
   CharacterProfile,
   CombatOutcome,
+  DynastyHeir,
   EndingId,
   FiveYearPlan,
   FiveYearPlanFocus,
   GeopoliticalNewsEvent,
+  ImperialMandate,
   InventoryItem,
   NationState,
   ResourceId,
@@ -62,6 +65,17 @@ export const ALL_CUSTOM_CLAUSES = [...CUSTOM_LAW_CLAUSES, ...OPTIMIZED_CUSTOM_CL
 
 export function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
+}
+
+/** Deterministic seed from a profile, so vetting questions vary per character. */
+function profileSeed(profile: CharacterProfile): number {
+  const raw = `${profile.name}|${profile.roleId}|${profile.companionId}`;
+  let hash = 2166136261;
+  for (let i = 0; i < raw.length; i += 1) {
+    hash ^= raw.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % 10000;
 }
 
 export function getAllSkillModifiers(unlockedSkillIds: string[]) {
@@ -110,6 +124,9 @@ export function computeOppositionIndex(campaign: CampaignState): number {
 }
 
 export function evaluateEnding(campaign: CampaignState): EndingId | null {
+  if (campaign.companionEnded && campaign.companionBond?.discontent >= 100) {
+    return 'companion_exile';
+  }
   if (campaign.alignment.ethicalDebt >= 24 && campaign.dominance < 85) {
     return 'codex_infamiae_exile';
   }
@@ -303,7 +320,7 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     resolvedChapterIds: [],
     lastNarrativeOutcome: null,
     markusBriefing:
-      '“Before you command legions or draft Lex Atlantis, aspirant, you must pass Examinator-III’s Trial of Spirit and fight under Regula Octava in Gladiatorum Sodalitas (§9999.9999).”',
+      '“I am Markus Vellus, Shadow Chancellor of Atlantis. My plan is the same plan the Imperium has always had: total dominion — over foreign regulators, over trade, over every barbarian court that still pretends to bind us. But before you command legions or draft a single clause of the Lex, you must first pass Examinator-III’s Trial of Spirit and fight under Regula Octava in Gladiatorum Sodalitas (§9999.9999). Prove yourself there, and I will open the whole Imperium to you.”',
     stats: {
       siegesWon: 0,
       regulatorsAssassinated: 0,
@@ -325,7 +342,7 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
       item: { ...m.item, bonuses: { ...m.item.bonuses } },
       barterMaterials: { ...m.barterMaterials },
     })),
-    vetting: createInitialVettingState(),
+    vetting: createInitialVettingState(profileSeed(profile)),
     currentOfficeId: 'aspirans',
     unlockedOfficeIds: ['aspirans'],
     officeApplications: [],
@@ -337,6 +354,11 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     sleeperCells: initialSleeperCells,
     fiveYearPlans: initialFiveYearPlans,
     wonderWeapons: [],
+    powerPlants: [],
+    researchedTechs: [],
+    energyStockpile: 0,
+    swarmLanguages: [],
+    linguaFrancaAdopted: false,
     lineageLaws: [],
     imperialDictates: [],
     imperialSuspicion: 0,
@@ -344,6 +366,10 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     accusations: [],
     slaves: [],
     barbarianConventionsProgress: 0,
+    companionBond: { affinity: 50, discontent: 0 },
+    companionEnded: false,
+    childMisbehavior: null,
+    imperialMandate: null,
     dynasty: createInitialDynastyState(profile),
     pets: createInitialBeasts(),
     activePetId: 'beast_molossian_hound',
@@ -1602,6 +1628,214 @@ export function completeBarbarianConventionsAbolition(campaign: CampaignState): 
   };
 }
 
+/* -------------------------------------------------------------------------- */
+/* Companion Bond — argue, fight, accuse and (re)bind with the sworn companion. */
+/* Repeated trouble ends in exile — the companion denounces the player, and the */
+/* game is lost. Otherwise the Imperium remains an open world.                  */
+/* -------------------------------------------------------------------------- */
+
+function shiftCompanionBond(
+  campaign: CampaignState,
+  affinityDelta: number,
+  discontentDelta: number,
+  message: string
+): CampaignState {
+  const bond = campaign.companionBond ?? { affinity: 50, discontent: 0 };
+  const affinity = clamp(bond.affinity + affinityDelta, -100, 100);
+  const discontent = clamp(bond.discontent + discontentDelta, 0, 100);
+  const state: CampaignState = { ...campaign, companionBond: { affinity, discontent }, markusBriefing: message };
+  if (discontent >= 100 && !state.companionEnded) {
+    return {
+      ...state,
+      companionEnded: true,
+      endingReached: 'companion_exile',
+      markusBriefing:
+        'Your companion has denounced you before the Council. The Imperator strips your standing, and you are exiled. The companionship — and the campaign — are over.',
+    };
+  }
+  return state;
+}
+
+/** Argue with the companion: reconcile (heals the bond) or escalate (sours it). */
+export function argueWithCompanion(
+  campaign: CampaignState,
+  choice: 'reconcile' | 'escalate'
+): CampaignState {
+  if (campaign.companionEnded) return campaign;
+  return choice === 'reconcile'
+    ? shiftCompanionBond(campaign, 8, -12, 'You and your companion reconcile; the bond mends.')
+    : shiftCompanionBond(campaign, -10, 16, 'The argument sharpens. Your companion grows colder.');
+}
+
+/** Come to blows with the companion — a heavy wound to the bond. */
+export function fightWithCompanion(campaign: CampaignState): CampaignState {
+  if (campaign.companionEnded) return campaign;
+  return shiftCompanionBond(campaign, -22, 32, 'The fight is brutal. Your companion\u2019s loyalty fractures.');
+}
+
+/** Threaten the companion — they do not forget. */
+export function threatenCompanion(campaign: CampaignState): CampaignState {
+  if (campaign.companionEnded) return campaign;
+  return shiftCompanionBond(campaign, -12, 22, 'You threaten your companion. They obey, but the trust is gone.');
+}
+
+/** Falsely accuse the companion of a doctrinal crime. */
+export function accuseCompanion(campaign: CampaignState, chargeId: string): CampaignState {
+  if (campaign.companionEnded) return campaign;
+  const charge = ACCUSATION_CHARGES.find((c) => c.id === chargeId) ?? ACCUSATION_CHARGES[0];
+  return shiftCompanionBond(
+    campaign,
+    -16,
+    36,
+    `You accuse your companion of ${charge.label}. They deny it, but the accusation itself cuts deep.`
+  );
+}
+
+/** End the companionship, by the player's will or the companion's. */
+export function endCompanionship(campaign: CampaignState, by: 'player' | 'companion'): CampaignState {
+  if (campaign.companionEnded) return campaign;
+  return {
+    ...campaign,
+    companionEnded: true,
+    markusBriefing:
+      by === 'player'
+        ? 'You sever the bond. Your companion departs, and a new one may be chosen.'
+        : 'Your companion has ended the companionship of its own will.',
+  };
+}
+
+/** Choose (or reassign) a sworn companion, resetting the bond. */
+export function chooseCompanion(campaign: CampaignState, companionId: string): CampaignState {
+  return {
+    ...campaign,
+    profile: { ...campaign.profile, companionId: companionId as CampaignState['profile']['companionId'] },
+    companionBond: { affinity: 50, discontent: 0 },
+    companionEnded: false,
+    markusBriefing: 'A new sworn companion now stands at your side.',
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Child Misbehavior — children stray; the Imperator dictates punishment. The   */
+/* player may reason and bargain, or obey — even harsher than requested.        */
+/* -------------------------------------------------------------------------- */
+
+function childPersuasion(campaign: CampaignState): number {
+  const s = campaign.characterStats;
+  return (s.charisma ?? 5) * 3 + (s.cunning ?? 5) * 2;
+}
+
+/** A child misbehaves, opening the door to discipline, tutoring, or the Lex. */
+export function triggerChildMisbehavior(campaign: CampaignState, childId: string): CampaignState {
+  const heir = campaign.dynasty.heirs.find((h) => h.id === childId);
+  if (!heir || campaign.childMisbehavior) return campaign;
+  const severity: 1 | 2 | 3 =
+    heir.autonomyMood === 'Rebellious' ? 3 : heir.autonomyMood === 'Restless' ? 2 : 1;
+  const offense =
+    severity === 3
+      ? 'struck a lictor in the Forum'
+      : severity === 2
+        ? 'defied a Curator\u2019s decree before the Senate'
+        : 'spoke insolently at the Basilica';
+  return {
+    ...campaign,
+    childMisbehavior: { childId, childName: heir.name, severity, offense, clauseRef: '§9.4 / §1.8' },
+    markusBriefing: `${heir.name} has misbehaved (${offense}). The Imperator may demand a reckoning.`,
+  };
+}
+
+/** The Imperator dictates a punishment for the misbehaving child. */
+export function imperatorDictatesPunishment(campaign: CampaignState): CampaignState {
+  const m = campaign.childMisbehavior;
+  if (!m || campaign.imperialMandate) return campaign;
+  const punishment: ImperialMandate['punishment'] =
+    m.severity === 3 ? 'punish' : m.severity === 2 ? 'tutor' : 'discipline';
+  const clauseRef = m.severity === 3 ? '§9.4 De Poenis / §1.4 Exile' : '§1.8 Disciplina / §8.13 Schuld';
+  return {
+    ...campaign,
+    imperialMandate: {
+      childId: m.childId,
+      childName: m.childName,
+      punishment,
+      harshness: m.severity,
+      clauseRef,
+      description: `The Imperator commands ${m.childName} be put to ${punishment} (severity ${m.severity}).`,
+    },
+    markusBriefing: `The Imperator has dictated a punishment for ${m.childName}. Reason with him, bargain, or obey — even harsher than asked.`,
+  };
+}
+
+/** Reason, plead, or bribe the Imperator to soften (or accidentally worsen) the sentence. */
+export function bargainWithImperator(
+  campaign: CampaignState,
+  approach: 'reason' | 'plead' | 'bribe'
+): CampaignState {
+  const mandate = campaign.imperialMandate;
+  if (!mandate) return campaign;
+  const persuasion =
+    childPersuasion(campaign) + (approach === 'bribe' ? 8 : approach === 'plead' ? 4 : 0);
+  const dc = 40 + mandate.harshness * 12;
+  const bribeCost = approach === 'bribe' ? 30 : 0;
+  const success = persuasion >= dc;
+
+  if (success) {
+    const harshness = Math.max(1, mandate.harshness - 1) as 1 | 2 | 3;
+    const punishment: ImperialMandate['punishment'] =
+      harshness === 1 ? 'discipline' : harshness === 2 ? 'tutor' : 'punish';
+    return {
+      ...campaign,
+      dinarii: Math.max(0, campaign.dinarii - bribeCost),
+      imperialMandate: { ...mandate, harshness, punishment, description: `The Imperator relents (severity ${harshness}).` },
+      markusBriefing: 'Your words moved the Imperator; the sentence is lightened.',
+    };
+  }
+
+  const harshness = Math.min(3, mandate.harshness + 1) as 1 | 2 | 3;
+  return {
+    ...campaign,
+    dinarii: Math.max(0, campaign.dinarii - bribeCost),
+    imperialSuspicion: clamp(campaign.imperialSuspicion + 12, 0, 100),
+    imperialMandate: { ...mandate, harshness, description: `The Imperator was unmoved — the sentence tightens to severity ${harshness}.` },
+    markusBriefing: 'The Imperator hardened his heart; the sentence grows heavier, and suspicion falls upon you.',
+  };
+}
+
+/** Carry out the sentence — as ordered, or even harsher to prove loyalty. */
+export function obeyImperialMandate(campaign: CampaignState, harsher: boolean): CampaignState {
+  const mandate = campaign.imperialMandate;
+  if (!mandate) return campaign;
+  const severity = (harsher ? Math.min(3, mandate.harshness + 1) : mandate.harshness) as 1 | 2 | 3;
+  const affinityDelta = -(severity * 10);
+
+  const nextHeirs = campaign.dynasty.heirs.map((h) => {
+    if (h.id !== mandate.childId) return h;
+    return {
+      ...h,
+      affinity: clamp(h.affinity + affinityDelta, -100, 100),
+      autonomyMood: (severity >= 3 ? 'Rebellious' : severity === 2 ? 'Restless' : 'Devoted') as DynastyHeir['autonomyMood'],
+      tutoringLevel: mandate.punishment === 'tutor' ? Math.min(3, h.tutoringLevel + 1) : h.tutoringLevel,
+    };
+  });
+
+  const state: CampaignState = {
+    ...campaign,
+    dynasty: { ...campaign.dynasty, heirs: nextHeirs },
+    childMisbehavior: null,
+    imperialMandate: null,
+    markusBriefing: harsher
+      ? `You punished ${mandate.childName} even harsher than demanded — a lesson the court will not forget.`
+      : `The sentence was carried out as the Imperator ordered.`,
+  };
+
+  if (harsher) {
+    state.imperialSuspicion = clamp(state.imperialSuspicion - 10, 0, 100);
+    state.ethicalScore = clamp(state.ethicalScore - 6, -100, 100);
+    state.alignment = { ...state.alignment, tyranny: state.alignment.tyranny + 6, shadow: state.alignment.shadow + 4 };
+    state.dominance = clamp(state.dominance + 1, 0, 100);
+  }
+  return state;
+}
+
 export function establishTradeRoute(
   campaign: CampaignState,
   fromNationId: string,
@@ -2434,7 +2668,7 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
     withPlans.ethicalScore <= -40 || withPlans.alignment.tyranny >= 25
       ? accrueImperialSuspicion(withPlans, 10, '§4.2 Conduct contrary to the Imperator and the Imperium')
       : withPlans;
-  const withPolity = stepAutonomousPolity(withSuspicion);
+  const withPolity = accrueEnergy(stepAutonomousPolity(withSuspicion));
   withPolity.oppositionPower = computeOppositionIndex(withPolity);
   withPolity.endingReached = evaluateEnding(withPolity);
   return withPolity;

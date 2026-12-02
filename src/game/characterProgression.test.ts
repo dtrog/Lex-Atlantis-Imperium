@@ -8,8 +8,10 @@ import {
   rollCharacterStats,
   welcomeHeir,
 } from './lifeSimEngine';
-import { accrueImperialSuspicion, accuseOfCrime, activateSleeperCell, advanceWarAgainstConventions, applyCombatOutcome, applyGeopoliticalNewsEvents, applyImperialDictate, autoProgressFiveYearPlans, conductSlaveRaid, createInitialCampaign, dictateLineageLaw, enactPunishment, executeSpyMission, grantCitizenship, instructSleeperCell, investInFiveYearPlan, marrySlave, plantSleeperCell, repealImperialDictate, repealLineageLaw, resolveInterrogation, triggerInterrogation } from './strategyEngine';
+import { accrueImperialSuspicion, accuseCompanion, accuseOfCrime, activateSleeperCell, advanceWarAgainstConventions, applyCombatOutcome, argueWithCompanion, bargainWithImperator, chooseCompanion, applyGeopoliticalNewsEvents, applyImperialDictate, autoProgressFiveYearPlans, conductSlaveRaid, createInitialCampaign, dictateLineageLaw, enactPunishment, executeSpyMission, grantCitizenship, instructSleeperCell, investInFiveYearPlan, marrySlave, plantSleeperCell, repealImperialDictate, repealLineageLaw, resolveInterrogation, triggerInterrogation } from './strategyEngine';
 import { CampaignState, CombatOutcome, MissionType } from './types';
+import { createCombatEncounter, executeNpcAlliesTurn } from './combatEngine';
+import { evaluateEnding, fightWithCompanion, imperatorDictatesPunishment, obeyImperialMandate, threatenCompanion, triggerChildMisbehavior } from './strategyEngine';
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -485,4 +487,83 @@ test('destroying the Barbarian Conventions is a total-war goal advanced by conqu
   assert.ok(state.dominance >= 12, 'destroying the conventions grants dominance');
   assert.ok(state.culturaeEntries.some((c) => c.title.includes('Fall of the Barbarian Conventions')), 'the fall is recorded');
   assert.match(state.markusBriefing, /no war crimes/i);
+});
+
+test('NPC allies decide their own actions in combat', () => {
+  const state = createInitialCampaign(PROFILE);
+  const nation = state.nations[0];
+  const encounter = createCombatEncounter(nation, 'siege', state);
+  const npc = encounter.units.find((u) => u.controller === 'npc' && u.faction === 'player');
+  assert.ok(npc, 'the AI companion / allies are marked npc');
+  const beforeLogs = encounter.logs.length;
+  const after = executeNpcAlliesTurn(encounter, state);
+  const acted = after.units.find((u) => u.id === npc!.id)!;
+  assert.ok(
+    acted.hasMoved || after.logs.length > beforeLogs,
+    'the npc acts autonomously (moves or attacks)'
+  );
+});
+
+test('companion bond sours into exile, or heals and rebinds', () => {
+  let state = createInitialCampaign(PROFILE);
+  assert.equal(state.companionBond.discontent, 0);
+
+  state = argueWithCompanion(state, 'reconcile');
+  assert.ok(state.companionBond.affinity > 50, 'reconciliation raises affinity');
+  assert.equal(state.companionBond.discontent, 0, 'discontent is clamped at 0');
+
+  state = fightWithCompanion(state);
+  assert.ok(state.companionBond.discontent > 0, 'a fight sours the bond');
+
+  // Drive the companion to the breaking point.
+  for (let i = 0; i < 6 && !state.companionEnded; i += 1) {
+    state = argueWithCompanion(state, 'escalate');
+    state = threatenCompanion(state);
+    state = accuseCompanion(state, 'treason');
+  }
+  assert.equal(state.companionEnded, true, 'repeated trouble breaks the bond');
+  assert.equal(state.endingReached, 'companion_exile', 'exile is the loss condition');
+  assert.equal(evaluateEnding(state), 'companion_exile');
+
+  // Choose a new companion and start fresh.
+  state = chooseCompanion(state, 'sentinel');
+  assert.equal(state.companionEnded, false);
+  assert.equal(state.companionBond.discontent, 0);
+  assert.equal(state.profile.companionId, 'sentinel');
+});
+
+test('child misbehavior invites an imperial mandate — reason, bargain, or obey (even harsher)', () => {
+  let state = createInitialCampaign(PROFILE);
+  state = { ...state, dynasty: { ...state.dynasty, spouseAgentId: 'agent_test', spouseName: 'Livia Test' } };
+  const welcomed = welcomeHeir(state, 'Marcus Minor', 'Martial');
+  assert.equal(welcomed.ok, true, 'an heir is welcomed');
+  state = welcomed.state;
+  const child = state.dynasty.heirs[0];
+
+  state = triggerChildMisbehavior(state, child.id);
+  assert.ok(state.childMisbehavior, 'the child misbehaves');
+  assert.equal(state.childMisbehavior!.childId, child.id);
+
+  state = imperatorDictatesPunishment(state);
+  assert.ok(state.imperialMandate, 'the Imperator dictates a punishment');
+  const originalHarshness = state.imperialMandate!.harshness;
+
+  // Bargaining may soften or harden the sentence (persuasion vs the mandate).
+  const bargained = bargainWithImperator(state, 'bribe');
+  assert.ok(bargained.imperialMandate, 'bargaining yields a (possibly changed) mandate');
+  assert.ok(bargained.dinarii <= state.dinarii, 'a bribe costs coin');
+
+  // Obeying clears the incident and punishes the child.
+  const obeyed = obeyImperialMandate(state, false);
+  assert.equal(obeyed.childMisbehavior, null);
+  assert.equal(obeyed.imperialMandate, null);
+  assert.ok(obeyed.dynasty.heirs.find((h) => h.id === child.id)!.affinity < child.affinity, 'the child resents the punishment');
+
+  // Harsher obedience curries favor but stains the soul.
+  state = triggerChildMisbehavior(state, child.id);
+  state = imperatorDictatesPunishment(state);
+  const harsh = obeyImperialMandate(state, true);
+  assert.ok(harsh.dominance >= state.dominance, 'harsh obedience proves loyalty');
+  assert.ok(harsh.ethicalScore < state.ethicalScore, 'but it stains the soul');
+  assert.ok(harsh.alignment.tyranny > state.alignment.tyranny, 'and feeds tyranny');
 });

@@ -475,7 +475,7 @@ export function diagnoseCampaignState(campaign: CampaignState): StateAnomaly[] {
   if (
     !campaign.vetting.completed &&
     campaign.vetting.duelWon &&
-    campaign.vetting.passedInquiryIds.length >= VETTING_INQUIRIES.length
+    campaign.vetting.passedInquiryIds.length >= (campaign.vetting.inquiries ?? VETTING_INQUIRIES).length
   ) {
     anomalies.push({
       id: 'anom_vetting_stuck',
@@ -581,7 +581,7 @@ export function repairCampaignAnomalies(campaign: CampaignState): {
   const vettingShouldComplete =
     !campaign.vetting.completed &&
     campaign.vetting.duelWon &&
-    campaign.vetting.passedInquiryIds.length >= VETTING_INQUIRIES.length;
+    campaign.vetting.passedInquiryIds.length >= (campaign.vetting.inquiries ?? VETTING_INQUIRIES).length;
 
   const validSpouse =
     campaign.dynasty.spouseAgentId &&

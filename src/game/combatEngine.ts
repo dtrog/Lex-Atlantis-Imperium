@@ -595,6 +595,7 @@ export function createCombatEncounter(
     id: 'companion',
     name: bonuses.companion.codeName,
     faction: 'player',
+    controller: 'npc',
     roleTag: bonuses.companion.councilOrder,
     x: 1,
     y: 3,
@@ -923,6 +924,7 @@ export function createCombatEncounter(
       id: `pet_${activeBeast.id}`,
       name: activeBeast.name,
       faction: 'player',
+    controller: 'npc',
       roleTag: `${activeBeast.origin} Companion`,
       x: 1,
       y: 1,
@@ -954,6 +956,7 @@ export function createCombatEncounter(
       id: `ally_${campaign.activeAllySupport.id}`,
       name: campaign.activeAllySupport.name,
       faction: 'player',
+    controller: 'npc',
       roleTag: `${campaign.activeAllySupport.source} Ally`,
       x: 0,
       y: 4,
@@ -1012,6 +1015,7 @@ export function createCombatEncounter(
         id: `swarm_${agent.id}`,
         name: agent.name,
         faction: 'player',
+    controller: 'npc',
         roleTag: `${deployedSwarm.codenameBadge} · ${agent.officeTitle}`,
         x: openSpot.x,
         y: openSpot.y,
@@ -1602,6 +1606,52 @@ export function executeAbility(
 
   nextState.advice = analyzeTacticalBoard(nextState, campaign.profile.companionId);
   return nextState;
+}
+
+/**
+ * Autonomous allied NPCs — the AI companion, spouse/child allies, tamed beasts
+ * and deployed swarm retinue decide their own actions: advance on the nearest
+ * enemy and strike when in range, using their highest-damage ability.
+ */
+export function executeNpcAlliesTurn(state: CombatState, campaign: CampaignState): CombatState {
+  if (state.phase !== 'player') return state;
+  const companionId = campaign.profile.companionId;
+  let next = state;
+  const npcIds = next.units
+    .filter((u) => u.faction === 'player' && u.controller === 'npc' && u.hp > 0 && u.ap > 0 && !u.hasMoved)
+    .map((u) => u.id);
+
+  for (const npcId of npcIds) {
+    const npc = next.units.find((u) => u.id === npcId);
+    if (!npc || npc.hp <= 0 || npc.ap <= 0) continue;
+    const enemies = next.units.filter((u) => u.faction === 'enemy' && u.hp > 0);
+    if (enemies.length === 0) break;
+
+    const target = enemies.reduce((a, b) =>
+      manhattan(npc.x, npc.y, a.x, a.y) <= manhattan(npc.x, npc.y, b.x, b.y) ? a : b
+    );
+
+    const ability = npc.abilityIds
+      .map((id) => COMBAT_ABILITIES[id])
+      .filter(Boolean)
+      .sort((a, b) => (b.baseDamage ?? 0) - (a.baseDamage ?? 0))[0];
+
+    const tile = getTileAt(next.tiles, npc.x, npc.y);
+    const range = ability ? ability.range + (tile?.terrain === 'high_ground' ? 1 : 0) : 1;
+
+    if (ability && manhattan(npc.x, npc.y, target.x, target.y) <= range && npc.ap >= ability.apCost) {
+      next = executeAbility(next, npc.id, ability.id, target.x, target.y, campaign);
+    } else {
+      const reachable = getReachableTiles(npc, next);
+      if (reachable.length > 0) {
+        const best = reachable.reduce((a, b) =>
+          manhattan(b.x, b.y, target.x, target.y) < manhattan(a.x, a.y, target.x, target.y) ? b : a
+        );
+        next = executeMove(next, npc.id, best.x, best.y, companionId);
+      }
+    }
+  }
+  return next;
 }
 
 export function executeEnemyTurn(

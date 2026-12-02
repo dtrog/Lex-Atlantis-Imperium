@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createInitialCampaign } from './strategyEngine';
+import {
+  counselOnThreat,
+  councilEnactsLaw,
+  proposeThreatMission,
+} from './strategicCounselEngine';
+import type { CampaignState, GeopoliticalNewsEvent } from './types';
+
+const PROFILE = {
+  name: 'Valerius Corvus',
+  gender: 'male' as const,
+  roleId: 'arbitrator' as const,
+  companionId: 'sentinel' as const,
+  sigilId: 'aquila' as const,
+  traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
+};
+
+const newsEvent = (over: Partial<GeopoliticalNewsEvent> = {}): GeopoliticalNewsEvent => ({
+  id: 'news_test',
+  headline: 'Foreign tribunal seizes Atlantis trade ledger',
+  category: 'AI Regulation',
+  targetNationId: 'europa',
+  summary: 'A foreign regulatory tribunal has seized the AMS trade ledger and threatens sanctions.',
+  regulatoryGripDelta: 8,
+  stabilityDelta: -4,
+  counterActionLabel: 'Deploy Legio Counter-Policy Ops',
+  counterActionDescription: 'Nullify the seizure under §0.6.',
+  counterDinariiCost: 120,
+  counterDominanceGain: 6,
+  counterGripReduction: 12,
+  sources: [],
+  resolved: false,
+  parsedAt: '2025-11-15',
+  ...over,
+});
+
+const withNews = (): CampaignState => {
+  const state = createInitialCampaign(PROFILE);
+  return { ...state, activeNewsEvents: [newsEvent()] };
+};
+
+test('Markus Vellus and the Imperator assess a threat and recommend laws + a mission', () => {
+  const state = withNews();
+  const counsel = counselOnThreat(state, 'news_test');
+  assert.ok(counsel, 'counsel produced');
+  assert.ok(counsel!.assessment.includes('Markus Vellus'), 'Markus speaks');
+  assert.ok(counsel!.recommendedLaws.length > 0, 'laws recommended');
+  assert.ok(counsel!.strategicPlan.length >= 3, 'a detailed strategic plan');
+  assert.ok(counsel!.missionTitle, 'a mission is proposed');
+});
+
+test('the councils enact laws under Markus Vellus guidance', () => {
+  let state = withNews();
+  const lawId = 'lex_ultima';
+  assert.equal(state.imperialDictates.includes(lawId), false);
+  state = councilEnactsLaw(state, lawId);
+  assert.equal(state.imperialDictates.includes(lawId), true, 'law enacted');
+  // idempotent
+  const again = councilEnactsLaw(state, lawId);
+  assert.equal(again.imperialDictates.filter((l) => l === lawId).length, 1);
+});
+
+test('proposing a threat mission resolves the news and creates a standing mission', () => {
+  let state = withNews();
+  const before = state.standingMissions.length;
+  state = proposeThreatMission(state, 'news_test', 'law');
+  assert.equal(state.standingMissions.length, before + 1, 'a standing mission is created');
+  const mission = state.standingMissions.find((m) => m.id === 'threat_news_test_law')!;
+  assert.ok(mission, 'the threat mission exists');
+  assert.equal(mission.source, 'markus');
+  const resolvedEvent = state.activeNewsEvents.find((e) => e.id === 'news_test')!;
+  assert.equal(resolvedEvent.resolved, true, 'the news threat is resolved');
+  assert.equal(resolvedEvent.linkedMission?.id, mission.id);
+});

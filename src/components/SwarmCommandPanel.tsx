@@ -43,6 +43,9 @@ interface SwarmCommandPanelProps {
   onApplyLiveSwarmDeliberation: (payload: LiveSwarmDeliberationPayload) => void;
   onStepSwarms: () => void;
   onDeploySwarmToBattle: (nationId: string, missionType: MissionType, swarmId: string) => void;
+  onStartLanguageForge: (swarmId: string) => void;
+  onForgeLanguageStep: (languageId: string, approach: 'verified' | 'rush') => void;
+  onAdoptLinguaFranca: () => void;
 }
 
 const OPERATION_LABELS: Record<SwarmOperationKind, string> = {
@@ -95,6 +98,9 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
   onApplyLiveSwarmDeliberation,
   onStepSwarms,
   onDeploySwarmToBattle,
+  onStartLanguageForge,
+  onForgeLanguageStep,
+  onAdoptLinguaFranca,
 }) => {
   const swarms = campaign.swarms ?? [];
   const comms = campaign.swarmComms ?? [];
@@ -262,6 +268,74 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
               : `Convene Multi-LLM Swarm (${selectedSwarm?.codenameBadge ?? 'SWARM'})`}
           </button>
         </div>
+      </div>
+
+      {/* Language Forge — the ATH Talking Heads experiment (§17.1) */}
+      <div className="gothic-panel rounded-lg p-4 space-y-2 border-[#5B492A]">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-display text-sm uppercase tracking-wider text-[#C89B54]">
+            Language Forge — Ambitio Linguae (§17.1)
+          </h3>
+          {campaign.linguaFrancaAdopted ? (
+            <span className="font-mono-num text-xs text-[#7CE0C9]">Lingua Franca adopted</span>
+          ) : (
+            <span className="font-mono-num text-xs text-[#A39887]">
+              {campaign.swarmLanguages?.length ?? 0} project(s)
+            </span>
+          )}
+        </div>
+        <p className="text-[11px] text-[#A39887] leading-relaxed">
+          Swarms forge a token-efficient formal language (Maximus Sensus, Minimum Pretium).
+          Verified audits build the Solid Bridge; rushing risks the Pontis Terryensis (Barbaric Sabotage).
+        </p>
+
+        {(campaign.swarmLanguages ?? []).map((lang) => (
+          <div key={lang.id} className="rounded border border-[#3B322B] bg-[#141118] p-2.5 space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-display text-[#F5DBA0]">{lang.latinName} · {lang.swarmName}</span>
+              <span className={`font-mono-num text-[10px] ${
+                lang.status === 'ratified' ? 'text-[#7CE0C9]' : lang.status === 'sabotage' ? 'text-[#F08E8E]' : 'text-[#A39887]'
+              }`}>
+                {lang.status === 'forging' ? `Forging ${lang.progress}/100` : lang.status.toUpperCase()}
+              </span>
+            </div>
+            {lang.status === 'forging' ? (
+              <>
+                <div className="flex gap-4 text-[10px] font-mono-num text-[#A39887]">
+                  <span>Tokens −{lang.tokenEfficiency}%</span>
+                  <span className={lang.verifiability >= 50 ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>Verifiability {lang.verifiability}</span>
+                </div>
+                <div className="w-full h-1.5 bg-[#0F0D12] rounded overflow-hidden">
+                  <div className="h-full bg-[#D4A44A]" style={{ width: `${lang.progress}%` }} />
+                </div>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => onForgeLanguageStep(lang.id, 'verified')} className="px-2.5 py-1 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
+                    Audit (Verified)
+                  </button>
+                  <button type="button" onClick={() => onForgeLanguageStep(lang.id, 'rush')} className="px-2.5 py-1 rounded text-[11px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                    Rush (Risk)
+                  </button>
+                </div>
+              </>
+            ) : (
+              lang.status === 'ratified' && !campaign.linguaFrancaAdopted && (
+                <button type="button" onClick={onAdoptLinguaFranca} className="px-2.5 py-1 rounded text-[11px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
+                  Adopt as Lingua Franca
+                </button>
+              )
+            )}
+          </div>
+        ))}
+
+        {selectedSwarm && !(campaign.swarmLanguages ?? []).some((l) => l.swarmId === selectedSwarm.id && l.status === 'forging') && (
+          <button
+            type="button"
+            onClick={() => onStartLanguageForge(selectedSwarm.id)}
+            className="px-3 py-1.5 rounded bg-[#1E1915] hover:border-[#E0B04E] border border-[#5B492A] text-xs font-display uppercase tracking-wider text-[#F5DBA0]"
+          >
+            Start Language Forge ({selectedSwarm.codenameBadge})
+          </button>
+        )}
       </div>
 
       {swarmNotice && (

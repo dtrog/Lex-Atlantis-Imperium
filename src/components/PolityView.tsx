@@ -68,6 +68,10 @@ interface PolityViewProps {
   onTriggerFamilyArgument: (topic?: 'Politics' | 'Money' | 'Morality' | 'Mission Risk') => { ok: boolean; message: string };
   onResolveFamilyArgument: (choiceId: string) => { ok: boolean; message: string };
   onResolveFamilyArgumentByChat: (text: string) => { ok: boolean; message: string };
+  onTriggerChildMisbehavior: (childId: string) => void;
+  onImperatorDictatesPunishment: () => void;
+  onBargainWithImperator: (approach: 'reason' | 'plead' | 'bribe') => void;
+  onObeyImperialMandate: (harsher: boolean) => void;
   onLaunchSwarmOperation: (
     swarmId: string,
     kind: SwarmOperationKind,
@@ -93,6 +97,9 @@ interface PolityViewProps {
   onDispatchSwarmDirective: (text: string, channel: SwarmCommsChannel) => void;
   onApplyLiveSwarmDeliberation: (payload: LiveSwarmDeliberationPayload) => void;
   onDeploySwarmToBattle: (nationId: string, missionType: MissionType, swarmId: string) => void;
+  onStartLanguageForge: (swarmId: string) => void;
+  onForgeLanguageStep: (languageId: string, approach: 'verified' | 'rush') => void;
+  onAdoptLinguaFranca: () => void;
   onExplore3DWorld?: () => void;
 }
 
@@ -131,6 +138,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onTriggerFamilyArgument,
   onResolveFamilyArgument,
   onResolveFamilyArgumentByChat,
+  onTriggerChildMisbehavior,
+  onImperatorDictatesPunishment,
+  onBargainWithImperator,
+  onObeyImperialMandate,
   onLaunchSwarmOperation,
   onSetSwarmMode,
   onCreateCustomSwarm,
@@ -139,6 +150,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onDispatchSwarmDirective,
   onApplyLiveSwarmDeliberation,
   onDeploySwarmToBattle,
+  onStartLanguageForge,
+  onForgeLanguageStep,
+  onAdoptLinguaFranca,
   onExplore3DWorld,
 }) => {
   const [subTab, setSubTab] = useState<PolitySubTab>(campaign.vetting.completed ? 'citizens' : 'offices');
@@ -152,7 +166,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const [selectedAgentId, setSelectedAgentId] = useState<string>(campaign.autonomousAgents[0]?.id ?? '');
   const [interactionNotice, setInteractionNotice] = useState<string | null>(null);
   const [courtshipChat, setCourtshipChat] = useState<string>('');
+  const [courtshipLog, setCourtshipLog] = useState<Array<{ role: 'player' | 'suitor'; text: string }>>([]);
+  const [courtshipSending, setCourtshipSending] = useState<boolean>(false);
   const [familyChat, setFamilyChat] = useState<string>('');
+  const [familyChatLog, setFamilyChatLog] = useState<Array<{ role: 'player' | 'member'; text: string }>>([]);
+  const [familyChatMemberId, setFamilyChatMemberId] = useState<string>('');
+  const [familySending, setFamilySending] = useState<boolean>(false);
   const [heirNameInput, setHeirNameInput] = useState<string>('');
   const [heirFocus, setHeirFocus] = useState<HeirDoctrineFocus>('Jurisprudence');
 
@@ -198,6 +217,68 @@ export const PolityView: React.FC<PolityViewProps> = ({
     campaign.autonomousAgents.find((a) => a.id === selectedAgentId) ?? campaign.autonomousAgents[0];
   const selectedCulturae =
     campaign.culturaeEntries.find((c) => c.id === selectedCulturaeId) ?? campaign.culturaeEntries[0];
+
+  const handleSendCourtship = async () => {
+    const text = courtshipChat.trim();
+    if (!text || courtshipSending) return;
+    setCourtshipLog((prev) => [...prev, { role: 'player', text }]);
+    setCourtshipChat('');
+    setCourtshipSending(true);
+    try {
+      const res = await fetch('/api/courtship-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          suitorName: selectedAgent.name,
+          suitorPersona: `${selectedAgent.officeTitle} · ${selectedAgent.clauseRef}`,
+          suitorEthicalScore: selectedAgent.ethicalScore,
+          playerName: campaign.profile.name,
+          history: courtshipLog.map((m) => ({ role: m.role === 'suitor' ? 'assistant' : 'user', text: m.text })),
+          message: text,
+        }),
+      });
+      const data = (await res.json()) as { reply?: string; error?: string };
+      const reply = data.reply || data.error || '…';
+      setCourtshipLog((prev) => [...prev, { role: 'suitor', text: reply }]);
+      onCourtAgent(selectedAgent.id, 'chat', text);
+    } catch {
+      setCourtshipLog((prev) => [...prev, { role: 'suitor', text: '…' }]);
+    } finally {
+      setCourtshipSending(false);
+    }
+  };
+
+  const handleSendFamilyChat = async () => {
+    const text = familyChat.trim();
+    if (!text || familySending) return;
+    const member = familyChatMemberId
+      ? campaign.dynasty.heirs.find((h) => h.id === familyChatMemberId)
+      : campaign.dynasty.heirs[0];
+    const memberName = member?.name ?? campaign.dynasty.spouseName ?? 'Your Family';
+    const relation = member ? 'child' : 'spouse';
+    setFamilyChatLog((prev) => [...prev, { role: 'player', text }]);
+    setFamilyChat('');
+    setFamilySending(true);
+    try {
+      const res = await fetch('/api/family-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          memberName,
+          relation,
+          playerName: campaign.profile.name,
+          history: familyChatLog.map((m) => ({ role: m.role === 'member' ? 'assistant' : 'user', text: m.text })),
+          message: text,
+        }),
+      });
+      const data = (await res.json()) as { reply?: string; error?: string };
+      setFamilyChatLog((prev) => [...prev, { role: 'member', text: data.reply || data.error || '…' }]);
+    } catch {
+      setFamilyChatLog((prev) => [...prev, { role: 'member', text: '…' }]);
+    } finally {
+      setFamilySending(false);
+    }
+  };
 
   const handleConveneGeminiCollab = async () => {
     setCollabLoading(true);
@@ -523,7 +604,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
           {showFullVetting && (
             <>
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-3">
-            {VETTING_INQUIRIES.map((inq) => {
+            {(campaign.vetting.inquiries ?? VETTING_INQUIRIES).map((inq) => {
               const passed = campaign.vetting.passedInquiryIds.includes(inq.id);
               return (
                 <div
@@ -802,6 +883,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
           onApplyLiveSwarmDeliberation={onApplyLiveSwarmDeliberation}
           onStepSwarms={onStepPolity}
           onDeploySwarmToBattle={onDeploySwarmToBattle}
+          onStartLanguageForge={onStartLanguageForge}
+          onForgeLanguageStep={onForgeLanguageStep}
+          onAdoptLinguaFranca={onAdoptLinguaFranca}
         />
       )}
 
@@ -1071,24 +1155,46 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             }}
                           />
                         </div>
+                        {courtshipLog.length > 0 && (
+                          <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                            {courtshipLog.map((msg, idx) => (
+                              <div
+                                key={idx}
+                                className={`text-[11px] leading-relaxed p-2 rounded ${
+                                  msg.role === 'player'
+                                    ? 'bg-[#132622] border border-[#2D5F54] text-[#C6BAA6] ml-6'
+                                    : 'bg-[#1F1524] border border-[#5B4933] text-[#E6C7F5] mr-6'
+                                }`}
+                              >
+                                <span className="font-display text-[10px] uppercase text-[#C89B54]">
+                                  {msg.role === 'player' ? campaign.profile.name : selectedAgent.name}:
+                                </span>{' '}
+                                {msg.text}
+                              </div>
+                            ))}
+                          </div>
+                        )}
                         <div className="flex items-center gap-2">
                           <input
                             type="text"
                             value={courtshipChat}
                             onChange={(e) => setCourtshipChat(e.target.value)}
-                            placeholder="Whisper an earnest courtship…"
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleSendCourtship();
+                              }
+                            }}
+                            placeholder="Speak your heart to the suitor…"
                             className="flex-1 min-w-0 px-2.5 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0] focus:outline-none focus:border-[#D4A44A]"
                           />
                           <button
                             type="button"
-                            onClick={() => {
-                              const res = onCourtAgent(selectedAgent.id, 'chat', courtshipChat);
-                              setInteractionNotice(res.message);
-                              setCourtshipChat('');
-                            }}
-                            className="px-2.5 py-1.5 bg-[#132622] text-[#7CE0C9] border border-[#3DA68F] font-display text-[11px] uppercase rounded hover:bg-[#1B3530] whitespace-nowrap shrink-0"
+                            onClick={handleSendCourtship}
+                            disabled={courtshipSending}
+                            className="px-2.5 py-1.5 bg-[#132622] text-[#7CE0C9] border border-[#3DA68F] font-display text-[11px] uppercase rounded hover:bg-[#1B3530] disabled:opacity-50 whitespace-nowrap shrink-0"
                           >
-                            Chat
+                            {courtshipSending ? '…' : 'Send'}
                           </button>
                           <button
                             type="button"
@@ -1834,6 +1940,16 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         <button
                           type="button"
                           onClick={() => {
+                            onTriggerChildMisbehavior(heir.id);
+                            setInteractionNotice(`${heir.name} has misbehaved — the Imperator may now dictate a reckoning.`);
+                          }}
+                          className="px-3 py-1.5 rounded border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] text-xs font-display uppercase tracking-wider hover:border-[#B778D6]"
+                        >
+                          Misbehave
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
                             onAccuse(heir.id, 'heir', 'treason');
                             setInteractionNotice(`${heir.name} has been accused of Treason (§9.2).`);
                           }}
@@ -1862,6 +1978,85 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 </div>
               )}
             </section>
+
+            {/* Child Misbehavior & the Imperator's Mandate */}
+            {campaign.childMisbehavior && (
+              <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#732B2B]">
+                <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
+                  <AccusationEmblem className="w-4 h-4" /> Child Misbehavior — {campaign.childMisbehavior.childName}
+                </h3>
+                <p className="text-[12px] text-[#C6BAA6] leading-relaxed">
+                  {campaign.childMisbehavior.childName} has {campaign.childMisbehavior.offense} (severity {campaign.childMisbehavior.severity} · {campaign.childMisbehavior.clauseRef}).
+                </p>
+                {!campaign.imperialMandate ? (
+                  <button
+                    type="button"
+                    onClick={onImperatorDictatesPunishment}
+                    className="px-3 py-1.5 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#E4B860]"
+                  >
+                    The Imperator Dictates Punishment
+                  </button>
+                ) : (
+                  <>
+                    <div className="rounded border border-[#8C3B3B] bg-[#1F1215] p-3">
+                      <div className="font-display text-xs text-[#F5DBA0] uppercase">Imperator's Mandate</div>
+                      <p className="text-[12px] text-[#F08E8E] mt-1">{campaign.imperialMandate.description}</p>
+                      <div className="text-[10px] font-mono-num text-[#A39887] mt-1">{campaign.imperialMandate.clauseRef}</div>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button type="button" onClick={() => onBargainWithImperator('reason')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Reason</button>
+                      <button type="button" onClick={() => onBargainWithImperator('plead')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Plead</button>
+                      <button type="button" onClick={() => onBargainWithImperator('bribe')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">Bribe (30 DA)</button>
+                      <button type="button" onClick={() => onObeyImperialMandate(false)} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#4A3E33] bg-[#121016] text-[#EAE1D0]">Obey As Ordered</button>
+                      <button type="button" onClick={() => onObeyImperialMandate(true)} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Obey Harsher</button>
+                    </div>
+                  </>
+                )}
+              </section>
+            )}
+
+            {/* Family Conversation — chat with spouse & children in character */}
+            {campaign.dynasty.heirs.length > 0 && (
+              <section className="gothic-panel rounded-lg p-4 space-y-2">
+                <h3 className="font-display text-sm uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
+                  <CourtingEmblem className="w-4 h-4" /> Speak with Your Family
+                </h3>
+                <select
+                  value={familyChatMemberId || campaign.dynasty.heirs[0].id}
+                  onChange={(e) => setFamilyChatMemberId(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0]"
+                >
+                  {campaign.dynasty.heirs.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.name} (Child · {h.autonomyMood})
+                    </option>
+                  ))}
+                  {campaign.dynasty.spouseName && <option value="">{campaign.dynasty.spouseName} (Spouse)</option>}
+                </select>
+                {familyChatLog.length > 0 && (
+                  <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                    {familyChatLog.map((msg, idx) => (
+                      <div key={idx} className={`text-[11px] leading-relaxed p-2 rounded ${msg.role === 'player' ? 'bg-[#132622] border border-[#2D5F54] text-[#C6BAA6] ml-6' : 'bg-[#1F1524] border border-[#5B4933] text-[#E6C7F5] mr-6'}`}>
+                        <span className="font-display text-[10px] uppercase text-[#C89B54]">{msg.role === 'player' ? campaign.profile.name : 'Family'}:</span> {msg.text}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={familyChat}
+                    onChange={(e) => setFamilyChat(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSendFamilyChat(); } }}
+                    placeholder="Speak with your family…"
+                    className="flex-1 min-w-0 px-2.5 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0] focus:outline-none focus:border-[#D4A44A]"
+                  />
+                  <button type="button" onClick={handleSendFamilyChat} disabled={familySending} className="px-2.5 py-1.5 bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase rounded hover:bg-[#E4B860] disabled:opacity-50">
+                    {familySending ? '…' : 'Send'}
+                  </button>
+                </div>
+              </section>
+            )}
 
             {/* Leges Familiae — Lineage Laws (dictated by the Imperator) */}
             <section className="gothic-panel rounded-lg p-4 space-y-3">

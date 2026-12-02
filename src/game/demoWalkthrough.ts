@@ -167,7 +167,7 @@ export const DEMO_WALKTHROUGH_STEPS: DemoStepSpec[] = [
     chapterTag: 'ACT II · STATECRAFT',
     durationMs: 4500,
     coveredFeatures: [
-      '6 Geopolitical Nations',
+      '10 Geopolitical Nations',
       '§A.7 AMS Trade Corridors & 5% Tax',
       'Live AI Regulation News Parsing',
       'Geopolitical Countermeasure Resolution',
@@ -458,8 +458,8 @@ export function executeDemoStep(
 
       const assertions: DemoAssertionResult[] = [
         {
-          label: '6 Geopolitical Nations Active',
-          passed: state.nations.length === 6,
+          label: '10 Geopolitical Nations Active',
+          passed: state.nations.length === 10,
           detail: `${state.nations.length} world theaters tracked`,
         },
         {
@@ -486,7 +486,7 @@ export function executeDemoStep(
 
     case 'vetting_polity': {
       let state = currentCampaign;
-      for (const inq of VETTING_INQUIRIES) {
+      for (const inq of (state.vetting.inquiries ?? VETTING_INQUIRIES)) {
         if (!state.vetting.passedInquiryIds.includes(inq.id)) {
           const alignedIdx = inq.options.findIndex((o) => o.isAligned);
           state = answerVettingInquiry(state, inq.id, alignedIdx >= 0 ? alignedIdx : 0).state;

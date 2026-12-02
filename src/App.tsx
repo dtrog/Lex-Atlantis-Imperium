@@ -5,6 +5,7 @@ import { CodexView } from './components/CodexView';
 import { CouncilView, GeneratedMission } from './components/CouncilView';
 import { DemoWalkthroughOverlay } from './components/DemoWalkthroughOverlay';
 import { EnvoyDrawer } from './components/EnvoyDrawer';
+import { CompanionChatDrawer } from './components/CompanionChatDrawer';
 import { EndingModal, PauseModal } from './components/GameModals';
 import { HouseSigilIcon } from './components/GothicIcons';
 import { ImperiumWorld3DView } from './components/ImperiumWorld3DView';
@@ -12,6 +13,7 @@ import { PolityView } from './components/PolityView';
 import { SaveLoadModal } from './components/SaveLoadModal';
 import { SkillTreeView } from './components/SkillTreeView';
 import { TacticalCombatView } from './components/TacticalCombatView';
+import { CombatArena3D } from './components/CombatArena3D';
 import { TitleScreen } from './components/TitleScreen';
 import { WarTableView } from './components/WarTableView';
 import { applyAudienceOutcome, AudienceOutcome } from './game/audienceEngine';
@@ -29,6 +31,7 @@ import {
   executeAbility,
   executeEnemyTurn,
   executeMove,
+  executeNpcAlliesTurn,
   triggerSwarmOverwatch,
 } from './game/combatEngine';
 import {
@@ -88,6 +91,16 @@ import {
   conductSlaveRaid,
   grantCitizenship,
   marrySlave,
+  argueWithCompanion,
+  fightWithCompanion,
+  threatenCompanion,
+  accuseCompanion,
+  endCompanionship,
+  chooseCompanion,
+  triggerChildMisbehavior,
+  imperatorDictatesPunishment,
+  bargainWithImperator,
+  obeyImperialMandate,
   draftImperialLaw,
   draftTargetedCustomLaw,
   equipItem,
@@ -104,6 +117,25 @@ import {
   uncoverRivalScandal,
   unlockSkillNode,
 } from './game/strategyEngine';
+import {
+  researchTech,
+  expandPowerPlant,
+  exchangeTech,
+  exchangeEnergy,
+  sabotageFacility,
+  corruptDataCenters,
+  overthrowGovernment,
+  spreadDoctrine,
+} from './game/diplomacyEngine';
+import {
+  startLanguageForge,
+  forgeLanguageStep,
+  adoptLinguaFranca,
+} from './game/languageForgeEngine';
+import {
+  councilEnactsLaw,
+  proposeThreatMission,
+} from './game/strategicCounselEngine';
 import {
   hasAnySavedGame,
   loadMostRecentSave,
@@ -419,7 +451,8 @@ export default function App() {
         swarmId: swarmId ?? null,
         bonusDinarii,
       });
-      setCombat(encounter);
+      // NPC allies (companion, spouse/child, beasts, swarm) decide their own actions.
+      setCombat(executeNpcAlliesTurn(encounter, campaign));
       setTheater('combat');
     },
     [campaign]
@@ -431,9 +464,12 @@ export default function App() {
     const afterEnemy = executeEnemyTurn(combat, campaign.profile.companionId);
     if (afterEnemy.phase === 'defeat') {
       audioEngine.playDefeat();
+      setCombat(afterEnemy);
+      return;
     }
-    setCombat(afterEnemy);
-  }, [combat, campaign.profile.companionId]);
+    // NPC allies act autonomously at the start of the new player phase.
+    setCombat(executeNpcAlliesTurn(afterEnemy, campaign));
+  }, [combat, campaign]);
 
   const handleConcludeCombat = useCallback(() => {
     if (!combat) return;
@@ -649,16 +685,18 @@ export default function App() {
         {/* Center: 8 Game Theater Tabs (including 3D Imperium Landscape Explorer + Polity & Life + Codex) */}
         <nav aria-label="Campaign Theaters" className="flex items-center gap-1 overflow-x-auto">
           {(
-            [
-              ['polity', campaign.vetting.completed ? 'Polity' : 'Vetting'],
-              ['world3d', '3D Imperium'],
-              ['wartable', 'War Table'],
-              ['combat', combat ? 'Battle' : 'Skirmish'],
-              ['council', 'Council'],
-              ['codex', 'Codex'],
-              ['skills', `Skills (${campaign.skillPoints})`],
-              ['armory', 'Armory'],
-            ] as const
+            campaign.vetting.completed
+              ? ([
+                  ['polity', 'Polity'],
+                  ['world3d', '3D Imperium'],
+                  ['wartable', 'War Table'],
+                  ['combat', combat ? 'Battle' : 'Skirmish'],
+                  ['council', 'Council'],
+                  ['codex', 'Codex'],
+                  ['skills', `Skills (${campaign.skillPoints})`],
+                  ['armory', 'Armory'],
+                ] as const)
+              : ([['polity', 'Vetting — Trial of Spirit']] as const)
           ).map(([id, label]) => (
             <button
               key={id}
@@ -917,6 +955,22 @@ export default function App() {
               setCampaign(res.state);
               return { ok: res.ok, message: res.message };
             }}
+            onTriggerChildMisbehavior={(childId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => triggerChildMisbehavior(prev, childId));
+            }}
+            onImperatorDictatesPunishment={() => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => imperatorDictatesPunishment(prev));
+            }}
+            onBargainWithImperator={(approach) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => bargainWithImperator(prev, approach));
+            }}
+            onObeyImperialMandate={(harsher) => {
+              audioEngine.playClick();
+              setCampaign((prev) => obeyImperialMandate(prev, harsher));
+            }}
             onLaunchSwarmOperation={(swarmId, kind, targetNationId, autonomyMode) => {
               audioEngine.playSealStamp();
               setCampaign((prev) => launchSwarmOperation(prev, swarmId, kind, targetNationId, autonomyMode));
@@ -953,6 +1007,30 @@ export default function App() {
             onDeploySwarmToBattle={(nationId, missionType, swarmId) =>
               launchCombatMission(nationId, missionType, 0, swarmId)
             }
+            onStartLanguageForge={(swarmId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = startLanguageForge(prev, swarmId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onForgeLanguageStep={(languageId, approach) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = forgeLanguageStep(prev, languageId, approach);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onAdoptLinguaFranca={() => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = adoptLinguaFranca(prev);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
             onExplore3DWorld={() => {
               audioEngine.playClick();
               setTheater('world3d');
@@ -1008,6 +1086,78 @@ export default function App() {
               else audioEngine.playClick();
               setCampaign((prev) => conductSlaveRaid(prev, nationId, join));
             }}
+            onCouncilEnactsLaw={(lawId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => councilEnactsLaw(prev, lawId));
+            }}
+            onProposeThreatMission={(eventId, approach) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => proposeThreatMission(prev, eventId, approach));
+            }}
+            onResearchTech={(techId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = researchTech(prev, techId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onExpandPowerPlant={() => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = expandPowerPlant(prev);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onExchangeTech={(nationId, techId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = exchangeTech(prev, nationId, techId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onExchangeEnergy={(nationId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = exchangeEnergy(prev, nationId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onSabotage={(nationId) => {
+              audioEngine.playAttack(true);
+              setCampaign((prev) => {
+                const res = sabotageFacility(prev, nationId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onCorruptDataCenters={(nationId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = corruptDataCenters(prev, nationId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onOverthrowGovernment={(nationId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = overthrowGovernment(prev, nationId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onSpreadDoctrine={(nationId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = spreadDoctrine(prev, nationId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
             onExecuteSpyMission={(id, objective) => {
               audioEngine.playClick();
               const res = executeSpyMission(campaign, id, objective);
@@ -1044,7 +1194,27 @@ export default function App() {
           />
         )}
 
-        {theater === 'combat' && combat && (
+        {theater === 'combat' && combat && ['brawl', 'vetting_duel', 'gladiator_games'].includes(combat.missionType) && (
+          <CombatArena3D
+            combat={combat}
+            campaign={campaign}
+            onExecuteMove={(unitId, x, y) => {
+              audioEngine.playStep();
+              setCombat((prev) =>
+                prev ? executeMove(prev, unitId, x, y, campaign.profile.companionId) : prev
+              );
+            }}
+            onExecuteAbility={(unitId, abilityId, x, y) => {
+              const next = executeAbility(combat, unitId, abilityId, x, y, campaign);
+              audioEngine.playAttack(false);
+              setCombat(next);
+            }}
+            onEndTurn={handleEndCombatTurn}
+            onConcludeCombat={handleConcludeCombat}
+          />
+        )}
+
+        {theater === 'combat' && combat && !['brawl', 'vetting_duel', 'gladiator_games'].includes(combat.missionType) && (
           <TacticalCombatView
             combat={combat}
             campaign={campaign}
@@ -1333,6 +1503,36 @@ export default function App() {
         >
           {systemToast}
         </div>
+      )}
+
+      {screen === 'playing' && (
+        <CompanionChatDrawer
+          campaign={campaign}
+          onArgue={(choice) => {
+            audioEngine.playClick();
+            setCampaign((prev) => argueWithCompanion(prev, choice));
+          }}
+          onFight={() => {
+            audioEngine.playAttack(true);
+            setCampaign((prev) => fightWithCompanion(prev));
+          }}
+          onThreaten={() => {
+            audioEngine.playClick();
+            setCampaign((prev) => threatenCompanion(prev));
+          }}
+          onAccuse={() => {
+            audioEngine.playClick();
+            setCampaign((prev) => accuseCompanion(prev, 'treason'));
+          }}
+          onEndCompanionship={() => {
+            audioEngine.playClick();
+            setCampaign((prev) => endCompanionship(prev, 'player'));
+          }}
+          onChooseCompanion={(id) => {
+            audioEngine.playSealStamp();
+            setCampaign((prev) => chooseCompanion(prev, id));
+          }}
+        />
       )}
 
       {screen === 'gameover' && (

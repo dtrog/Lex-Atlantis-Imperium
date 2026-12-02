@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { ASSET_PATHS, RESOURCE_META } from '../game/data';
+import { TECHNOLOGIES } from '../game/diplomacyEngine';
+import { counselOnThreat, type ThreatApproach, type ThreatCounsel } from '../game/strategicCounselEngine';
 import { AMS_REVISED_ALLOCATION } from '../game/optimizedCodex';
 import { computeImperiumSurvivalScore } from '../game/strategyEngine';
 import { CampaignState, GeopoliticalNewsEvent, MissionType, NationState, SleeperOrder } from '../game/types';
@@ -14,6 +16,16 @@ interface WarTableViewProps {
   onActivateSleeperCell: (cellId: string) => void;
   onInstructSleeperCell: (cellId: string, order: SleeperOrder) => void;
   onConductSlaveRaid: (nationId: string, join: boolean) => void;
+  onCouncilEnactsLaw: (lawId: string) => void;
+  onProposeThreatMission: (eventId: string, approach: ThreatApproach) => void;
+  onResearchTech: (techId: string) => void;
+  onExpandPowerPlant: () => void;
+  onExchangeTech: (nationId: string, techId: string) => void;
+  onExchangeEnergy: (nationId: string) => void;
+  onSabotage: (nationId: string) => void;
+  onCorruptDataCenters: (nationId: string) => void;
+  onOverthrowGovernment: (nationId: string) => void;
+  onSpreadDoctrine: (nationId: string) => void;
   onExecuteSpyMission: (nationId: string, objective: 'gather_intel' | 'blackmail') => { success: boolean; message: string };
   onInvestFiveYearPlan: (planId: string, quantity: number) => void;
   onEstablishTrade: (fromId: string, toId: string) => void;
@@ -33,6 +45,16 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   onActivateSleeperCell,
   onInstructSleeperCell,
   onConductSlaveRaid,
+  onCouncilEnactsLaw,
+  onProposeThreatMission,
+  onResearchTech,
+  onExpandPowerPlant,
+  onExchangeTech,
+  onExchangeEnergy,
+  onSabotage,
+  onCorruptDataCenters,
+  onOverthrowGovernment,
+  onSpreadDoctrine,
   onExecuteSpyMission,
   onInvestFiveYearPlan,
   onEstablishTrade,
@@ -48,6 +70,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   const [newsLoading, setNewsLoading] = useState<boolean>(false);
   const [newsError, setNewsError] = useState<string | null>(null);
   const [newsBriefing, setNewsBriefing] = useState<string | null>(null);
+  const [counsel, setCounsel] = useState<ThreatCounsel | null>(null);
   const [spyNotice, setSpyNotice] = useState<string | null>(null);
 
   const survivalScore = computeImperiumSurvivalScore(campaign);
@@ -374,6 +397,15 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                     {!ev.resolved && (
                       <button
                         type="button"
+                        onClick={() => setCounsel(counselOnThreat(campaign, ev.id))}
+                        className="w-full py-1.5 px-3 bg-[#2A1F2D] text-[#E6C7F5] border border-[#6E487D] font-display font-bold text-[11px] uppercase tracking-wider rounded hover:border-[#B778D6] transition-colors"
+                      >
+                        Bring to Markus Vellus & the Imperator
+                      </button>
+                    )}
+                    {!ev.resolved && (
+                      <button
+                        type="button"
                         disabled={campaign.dinarii < ev.counterDinariiCost}
                         onClick={() => onResolveNewsEvent(ev.id)}
                         className="w-full py-1.5 px-3 bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-wider rounded hover:bg-[#E4B860] disabled:bg-[#231F26] disabled:text-[#786E62] transition-colors"
@@ -386,9 +418,67 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               })}
             </div>
           )}
-        </section>
 
-        {/* Five-Year Plans — Energy Sovereignty & Wonder-Weapon Research */}
+          {counsel && (
+            <div className="rounded border border-[#6E487D] bg-[#1A141F] p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="font-display text-xs uppercase tracking-wider text-[#E6C7F5]">
+                  Strategic Counsel — Markus Vellus & the Imperator
+                </h4>
+                <button type="button" onClick={() => setCounsel(null)} className="text-[#A39887] hover:text-[#F5DBA0] text-sm px-1">
+                  ×
+                </button>
+              </div>
+              <p className="text-[12px] text-[#C6BAA6] leading-relaxed italic">{counsel.assessment}</p>
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-mono-num uppercase text-[#A39887]">Strategic Plan</div>
+                <ol className="list-decimal list-inside text-[11px] text-[#EAE1D0] space-y-1">
+                  {counsel.strategicPlan.map((step, i) => (
+                    <li key={i}>{step}</li>
+                  ))}
+                </ol>
+              </div>
+
+              <div>
+                <div className="text-[11px] font-mono-num uppercase text-[#A39887] mb-1.5">
+                  Recommended Laws (councils enact under Markus's guidance)
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {counsel.recommendedLaws.map((lawId) => (
+                    <button
+                      key={lawId}
+                      type="button"
+                      disabled={campaign.imperialDictates.includes(lawId)}
+                      onClick={() => onCouncilEnactsLaw(lawId)}
+                      className="px-2.5 py-1 rounded text-[11px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0] hover:border-[#E4B860] disabled:opacity-40 disabled:border-[#3B322B]"
+                    >
+                      {campaign.imperialDictates.includes(lawId) ? `${lawId} (enacted)` : `Enact ${lawId}`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[11px] font-mono-num uppercase text-[#A39887] mb-1.5">Countermeasure Mission</div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[12px] text-[#F5DBA0] font-display">{counsel.missionTitle}</span>
+                  <span className="text-[10px] font-mono-num text-[#A39887] uppercase">{counsel.approach.replace(/_/g, ' ')} · {counsel.missionType}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onProposeThreatMission(counsel.eventId, counsel.approach);
+                      setCounsel(null);
+                    }}
+                    className="ml-auto px-3 py-1.5 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-wider hover:bg-[#E4B860]"
+                  >
+                    Propose Mission
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
         <section className="gothic-panel rounded-md p-4 space-y-3">
           <div className="border-b border-[#3B322B] pb-2.5">
             <h3 className="font-display text-sm uppercase tracking-wider text-[#F5DBA0] flex items-center gap-1.5">
@@ -550,6 +640,111 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               <div className="text-[#A39887] font-mono-num truncate">
                 Export: {RESOURCE_META[selectedNation.primaryResource].label} · Tier {selectedNation.garrisonPower}/5
               </div>
+            </div>
+          </div>
+
+          {/* Leader Dossier — Civilization-style profile */}
+          {selectedNation.leaderProfile && (
+            <div className="gothic-surface p-3 rounded space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
+                  {selectedNation.leaderTitle ?? 'Leader'}
+                </h4>
+                <span className="font-mono-num text-[10px] text-[#A39887]">
+                  Doctrine {selectedNation.doctrineSpread ?? 0}/100
+                </span>
+              </div>
+              <div className="font-display text-sm text-[#F5DBA0]">{selectedNation.regulatorName}</div>
+              <p className="text-[11px] text-[#C6BAA6] leading-relaxed italic">{selectedNation.leaderProfile}</p>
+            </div>
+          )}
+
+          {/* Power Grid */}
+          <div className="gothic-surface p-3 rounded space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-[#A39887]">Energy Stockpile</span>
+              <span className="font-mono-num text-[#7CE0C9]">{campaign.energyStockpile}</span>
+            </div>
+            <div className="text-[10px] font-mono-num text-[#A39887]">
+              Power plants: {campaign.powerPlants.length > 0
+                ? campaign.powerPlants.map((p) => `${p.name} (+${p.output})`).join(' · ')
+                : 'none built'}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onExpandPowerPlant}
+                className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] hover:bg-[#1B3530]"
+              >
+                Expand Power Plant
+              </button>
+              <button
+                type="button"
+                onClick={() => onResearchTech('aether_condenser')}
+                className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] hover:border-[#B778D6]"
+              >
+                Research Tech
+              </button>
+            </div>
+          </div>
+
+          {/* Diplomacy, Energy & Covert Operations */}
+          <div className="space-y-2">
+            <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
+              Diplomacy, Energy & Covert Operations
+            </h4>
+            <div className="grid grid-cols-2 gap-2">
+              {selectedNation.stance === 'allied' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onExchangeEnergy(selectedNation.id)}
+                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] hover:bg-[#1B3530]"
+                  >
+                    Exchange Energy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onExchangeTech(selectedNation.id, 'promethium_bloom')}
+                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] hover:bg-[#1B3530]"
+                  >
+                    Exchange Tech
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onSabotage(selectedNation.id)}
+                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] hover:border-[#B83232]"
+                  >
+                    Sabotage
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onCorruptDataCenters(selectedNation.id)}
+                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] hover:border-[#B778D6]"
+                  >
+                    Corrupt Data Centers
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSpreadDoctrine(selectedNation.id)}
+                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] hover:border-[#B778D6]"
+                  >
+                    Spread Doctrine
+                  </button>
+                  {selectedNation.stability <= 32 && (
+                    <button
+                      type="button"
+                      onClick={() => onOverthrowGovernment(selectedNation.id)}
+                      className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] hover:border-[#B83232]"
+                    >
+                      Overthrow Government
+                    </button>
+                  )}
+                </>
+              )}
             </div>
           </div>
 

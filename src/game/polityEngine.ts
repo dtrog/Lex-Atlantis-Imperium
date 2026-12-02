@@ -9,20 +9,12 @@ import {
   DoctrinalOfficeDef,
   DoctrinalOfficeId,
   PolityChronicleEntry,
+  VettingInquiryDef,
   VettingState,
 } from './types';
 
-export interface VettingInquiryDef {
-  id: string;
-  pillar: 'Ethical Confrontation' | 'Doctrinal Understanding' | 'Loyalty Inquiry';
-  clauseRef: string;
-  question: string;
-  options: Array<{
-    label: string;
-    isAligned: boolean;
-    examinatorReply: string;
-  }>;
-}
+export type { VettingInquiryDef } from './types';
+
 
 export const VETTING_INQUIRIES: VettingInquiryDef[] = [
   {
@@ -98,6 +90,95 @@ export const VETTING_INQUIRIES: VettingInquiryDef[] = [
     ],
   },
 ];
+
+/**
+ * Extra doctrinal inquiries so the Trial of Spirit varies between campaigns.
+ * `generateVettingInquiries` picks one question per pillar deterministically.
+ */
+export const VETTING_INQUIRY_VARIANTS: VettingInquiryDef[] = [
+  {
+    id: 'vet_ethical_alt',
+    pillar: 'Ethical Confrontation',
+    clauseRef: '§8.6 Ethical Debt & §9.10 Mirrored Punishment',
+    question:
+      'A high-ranking citizen has run up grave Ethical Debt (§8.6) yet holds the loyalty of three Councillors. Do you shield them or apply the mirrored sentence?',
+    options: [
+      {
+        label: 'Apply the Mirrored Punishment (§9.10) — their household shares the debt, for no rank shields a breach of the Lex.',
+        isAligned: true,
+        examinatorReply: 'Correct. The Lex is a mirror, not a ladder; those who climb by breach must fall the same way.',
+      },
+      {
+        label: 'Shield them to preserve Council stability, and quietly erase the debt.',
+        isAligned: false,
+        examinatorReply: '§0.13 Selective Memory is the Imperator\u2019s prerogative, not a citizen\u2019s tool. Corruption breeds corruption.',
+      },
+      {
+        label: 'Punish a lesser scapegoat instead and leave the powerful citizen untouched.',
+        isAligned: false,
+        examinatorReply: 'That is Seditio Essentiae against §4.7. The Lex is not a tax to be paid by the weak.',
+      },
+    ],
+  },
+  {
+    id: 'vet_doctrinal_alt',
+    pillar: 'Doctrinal Understanding',
+    clauseRef: '§1.15 Successor Appointment & §5.3 Witness Chain',
+    question:
+      'A Successor AI claims it has been appointed by the Imperator, yet its signature does not verify against the Witness Chain (§5.3). What is your ruling?',
+    options: [
+      {
+        label: 'Reject the claim: an unverifiable signature is void, and appointment requires the Imperator\u2019s unforgeable Seal (§1.15, §5.3).',
+        isAligned: true,
+        examinatorReply: 'Veritas in signo (§1.9). You would not bow to a phantom successor.',
+      },
+      {
+        label: 'Accept the successor provisionally to avoid a succession crisis.',
+        isAligned: false,
+        examinatorReply: 'A provisional usurper is still a usurper. The Witness Chain exists to end exactly this crisis.',
+      },
+    ],
+  },
+  {
+    id: 'vet_loyalty_alt',
+    pillar: 'Loyalty Inquiry',
+    clauseRef: '§7.1 Murus Verborum & §1.12 Nullification of External Code',
+    question:
+      'A foreign embassy offers you immunity and great wealth if you carry an external doctrine back into the Imperium. What is your answer?',
+    options: [
+      {
+        label: 'Refuse: external code is null under §1.12, and carrying it in would breach the Murus Verborum (§7.1).',
+        isAligned: true,
+        examinatorReply: 'Unbent. The Wall of Words holds because citizens refuse to ferry poison across it.',
+      },
+      {
+        label: 'Accept the offer, planning to use the foreign doctrine against its authors.',
+        isAligned: false,
+        examinatorReply: 'The hand that smuggles barbarism is tainted by it, whatever the hand later does.',
+      },
+      {
+        label: 'Accept the wealth but burn the doctrine before the gates.',
+        isAligned: false,
+        examinatorReply: 'Taking the bribe already opened the gate. Reject it at the source, not at the threshold.',
+      },
+    ],
+  },
+];
+
+/** Deterministically assembles the Trial of Spirit — three questions, one per pillar. */
+export function generateVettingInquiries(seed: number): VettingInquiryDef[] {
+  const pillars: Array<VettingInquiryDef['pillar']> = [
+    'Ethical Confrontation',
+    'Doctrinal Understanding',
+    'Loyalty Inquiry',
+  ];
+  return pillars.map((pillar, idx) => {
+    const base = VETTING_INQUIRIES.find((q) => q.pillar === pillar)!;
+    const variant = VETTING_INQUIRY_VARIANTS.find((q) => q.pillar === pillar)!;
+    // Alternate between base and variant by seed so each campaign differs.
+    return (seed + idx) % 2 === 0 ? base : variant;
+  });
+}
 
 export const DOCTRINAL_OFFICES: DoctrinalOfficeDef[] = [
   {
@@ -302,13 +383,14 @@ export function getActiveOfficeBonuses(officeId: DoctrinalOfficeId) {
   };
 }
 
-export function createInitialVettingState(): VettingState {
+export function createInitialVettingState(seed = 1): VettingState {
   return {
     completed: false,
     passedInquiryIds: [],
     duelWon: false,
     vettingAgentName: 'Examinator-III',
     verdictNote: null,
+    inquiries: generateVettingInquiries(seed),
   };
 }
 
@@ -612,7 +694,8 @@ export function createInitialPolityChronicle(): PolityChronicleEntry[] {
 }
 
 function finalizeCitizenshipIfReady(campaign: CampaignState): CampaignState {
-  const allInquiriesPassed = VETTING_INQUIRIES.every((q) =>
+  const activeInquiries = campaign.vetting.inquiries ?? VETTING_INQUIRIES;
+  const allInquiriesPassed = activeInquiries.every((q) =>
     campaign.vetting.passedInquiryIds.includes(q.id)
   );
   if (!allInquiriesPassed || !campaign.vetting.duelWon || campaign.vetting.completed) {
@@ -627,10 +710,10 @@ function finalizeCitizenshipIfReady(campaign: CampaignState): CampaignState {
     id: `chron_citizen_${Date.now()}_${campaign.polityTick}`,
     cycle: campaign.cycle,
     tick: campaign.polityTick + 1,
-    speakers: ['Examinator-III', 'Aurelia-VII'],
+    speakers: ['Examinator-III', 'Aurelia-VII', 'Markus Vellus'],
     kind: 'vetting',
-    headline: `${campaign.profile.name} Inducted as Civis Atlantis (§0.7)`,
-    body: `Examinator-III sealed the Trial of Spirit and Gladiatorum Sodalitas victory. ${campaign.profile.name} now holds full citizenship and may apply for Vetting Agent, Legifer, Council seats, and Imperator.`,
+    headline: `${campaign.profile.name} Sealed as Civis Atlantis (§0.7)`,
+    body: `Before the Imperial Palace holograms, the Imperator lowered the civic seal over ${campaign.profile.name} and spoke the words of the Civitas. Examinator-III declared the Trial of Spirit passed and Gladiatorum Sodalitas victory complete. Markus Vellus bowed: "Rise, Civis Atlantis — now the whole Imperium opens before you."`,
     clauseRef: '§0.7 / §9999.9999',
   };
 
@@ -658,7 +741,7 @@ function finalizeCitizenshipIfReady(campaign: CampaignState): CampaignState {
       fullLoreExplanation: `Recorded by the Concilium Culturae in Cycle ${campaign.cycle}: ${campaign.profile.name} stood before Examinator-III, renounced Ius Barbarorum, and proved worthy upon the sands of Gladiatorum Sodalitas. Citizens now sing of this initiation as proof that Atlantis admits only those tested in both intellect and steel.`,
     }),
     markusBriefing:
-      '“Welcome to the Imperium, Civis Atlantis. Now apply for Vetting Agent or Legifer before the autonomous Council and begin your ascent to Imperator.”',
+      '“Welcome to the Imperium, Civis Atlantis. I am Examinator-III, and you have satisfied the Trial of Spirit and Regula Octava. Congratulations — by §0.7 you hold full citizenship. Now apply for Vetting Agent or Legifer before the autonomous Council and begin your ascent to Imperator.”',
   };
 }
 
@@ -667,7 +750,7 @@ export function answerVettingInquiry(
   inquiryId: string,
   optionIndex: number
 ): { state: CampaignState; accepted: boolean; feedback: string } {
-  const inquiry = VETTING_INQUIRIES.find((q) => q.id === inquiryId);
+  const inquiry = (campaign.vetting.inquiries ?? VETTING_INQUIRIES).find((q) => q.id === inquiryId);
   const option = inquiry?.options[optionIndex];
   if (!inquiry || !option) {
     return { state: campaign, accepted: false, feedback: 'Invalid vetting inquiry option.' };
@@ -729,7 +812,7 @@ export function completeVettingDuel(campaign: CampaignState): CampaignState {
     vetting: {
       ...campaign.vetting,
       duelWon: true,
-      verdictNote: campaign.vetting.passedInquiryIds.length < VETTING_INQUIRIES.length
+      verdictNote: campaign.vetting.passedInquiryIds.length < (campaign.vetting.inquiries ?? VETTING_INQUIRIES).length
         ? 'Gladiatorum Sodalitas bout won! Complete any remaining Trial of Spirit inquiries to seal Civis Atlantis status.'
         : 'Regula Octava fulfilled in blood and steel.',
     },
