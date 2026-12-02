@@ -127,6 +127,7 @@ export function normalizeCampaignState(
     religionDeclared: Boolean(cloned.religionDeclared),
     imperatorGod: Boolean(cloned.imperatorGod),
     faithLevel: typeof cloned.faithLevel === 'number' ? cloned.faithLevel : 0,
+    legioHunger: typeof cloned.legioHunger === 'number' ? cloned.legioHunger : 0,
     lineageLaws: Array.isArray(cloned.lineageLaws) ? cloned.lineageLaws : [],
     imperialDictates: Array.isArray(cloned.imperialDictates) ? cloned.imperialDictates : [],
     imperialSuspicion: typeof cloned.imperialSuspicion === 'number' ? cloned.imperialSuspicion : 0,

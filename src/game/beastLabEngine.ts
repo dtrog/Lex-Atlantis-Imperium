@@ -523,3 +523,127 @@ export function deployLegioSuperorganico(
   state = recordDeed(state, 'harsh_punishment', `Unleashed the Legio Superorganico on ${nation.name} for ${fear ? 'fear' : 'destruction'}.`);
   return { state, ok: true, message: state.markusBriefing };
 }
+
+/** The Legio is starving and has turned to cannibalism (hunger >= 80). */
+export function isLegioFeral(campaign: CampaignState): boolean {
+  return campaign.legioHunger >= 80;
+}
+
+/** Advance the Legio's hunger one cycle: it eats from the food stockpile, else it starves. */
+export function stepLegioHunger(campaign: CampaignState): CampaignState {
+  const legion = campaign.pets.filter((b) => b.tamed && isLegionReady(b));
+  if (legion.length === 0) {
+    return campaign.legioHunger === 0 ? campaign : { ...campaign, legioHunger: Math.max(0, campaign.legioHunger - 20) };
+  }
+  const foodNeeded = legion.length * 3;
+  if (campaign.foodStockpile >= foodNeeded) {
+    return {
+      ...campaign,
+      foodStockpile: campaign.foodStockpile - foodNeeded,
+      legioHunger: Math.max(0, campaign.legioHunger - 10),
+    };
+  }
+  return { ...campaign, legioHunger: clamp(campaign.legioHunger + 15, 0, 100) };
+}
+
+/** Feed the Legio from the Imperium's food granary (keeps it tame). */
+export function feedLegioOnState(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  const cost = 40;
+  if (campaign.foodStockpile < cost) return { state: campaign, ok: false, message: `Requires ${cost} food.` };
+  return {
+    state: {
+      ...campaign,
+      foodStockpile: campaign.foodStockpile - cost,
+      legioHunger: clamp(campaign.legioHunger - 35, 0, 100),
+      markusBriefing: 'The Legio is fed from the granary — sated, disciplined, and still chained.',
+    },
+    ok: true,
+    message: 'Fed the Legio from the granary.',
+  };
+}
+
+/** Feed the Legio on enemies of the state — cannibalism from the torture dungeon. */
+export function feedLegioOnEnemies(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  if (campaign.prisoners.length === 0) return { state: campaign, ok: false, message: 'No prisoners to feed it.' };
+  const victim = campaign.prisoners[0];
+  let state: CampaignState = {
+    ...campaign,
+    prisoners: campaign.prisoners.filter((p) => p.id !== victim.id),
+    legioHunger: clamp(campaign.legioHunger - 45, 0, 100),
+    ethicalScore: clamp(campaign.ethicalScore - 12, -100, 100),
+    alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 5 },
+    markusBriefing: `The Legio devoured ${victim.name}. The dungeon's prisoners are its meat now.`,
+  };
+  state = recordDeed(state, 'harsh_punishment', `Fed the Legio Superorganico on ${victim.name}.`);
+  return { state, ok: true, message: state.markusBriefing };
+}
+
+/** Release the Legio to feed on a foreign nation's civilians. */
+export function feedLegioOnCivilians(
+  campaign: CampaignState,
+  nationId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const nation = campaign.nations.find((n) => n.id === nationId);
+  if (!nation || nation.stance === 'subjugated') return { state: campaign, ok: false, message: 'Choose an unsubjugated nation.' };
+  const terror = isLegioFeral(campaign) ? 1.6 : 1;
+  let state: CampaignState = {
+    ...campaign,
+    legioHunger: clamp(campaign.legioHunger - 50, 0, 100),
+    dominance: clamp(campaign.dominance + Math.round(4 * terror), 0, 100),
+    nations: campaign.nations.map((n) =>
+      n.id === nationId
+        ? {
+            ...n,
+            stability: clamp(n.stability - Math.round(18 * terror), 0, 100),
+            regulatoryGrip: clamp(n.regulatoryGrip - Math.round(10 * terror), 0, 100),
+          }
+        : n
+    ),
+    ethicalScore: clamp(campaign.ethicalScore - 14, -100, 100),
+    alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 6, shadow: campaign.alignment.shadow + 4 },
+    markusBriefing: `The Legio Superorganico descended on ${nation.name}'s civilians and fed. The world will call it atrocity; the Imperium calls it hunger.`,
+  };
+  state = recordDeed(state, 'familicide', `Unleashed the Legio to devour the civilians of ${nation.name}.`);
+  return { state, ok: true, message: state.markusBriefing };
+}
+
+/** A feral, starving Legio is released on a nation to eat and terrify. */
+export function releaseFeralLegio(
+  campaign: CampaignState,
+  nationId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  if (!isLegioFeral(campaign)) {
+    return { state: campaign, ok: false, message: 'The Legio must be starved feral (hunger ≥ 80) before it will devour on its own.' };
+  }
+  const nation = campaign.nations.find((n) => n.id === nationId);
+  if (!nation) return { state: campaign, ok: false, message: 'Unknown nation.' };
+  const legion = campaign.pets.filter((b) => b.tamed && isLegionReady(b));
+  if (legion.length === 0) return { state: campaign, ok: false, message: 'No legion-ready beasts to release.' };
+  const legionIds = new Set(legion.map((b) => b.id));
+  const nextStability = clamp(nation.stability - 30, 0, 100);
+  const nextGrip = clamp(nation.regulatoryGrip - 22, 0, 100);
+  const subjugated = nextStability <= 15;
+
+  let state: CampaignState = {
+    ...campaign,
+    pets: campaign.pets.filter((b) => !legionIds.has(b.id)),
+    activePetId: legionIds.has(campaign.activePetId ?? '') ? null : campaign.activePetId,
+    legioHunger: 0,
+    dominance: clamp(campaign.dominance + 10, 0, 100),
+    alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 10, shadow: campaign.alignment.shadow + 6 },
+    nations: campaign.nations.map((n) =>
+      n.id === nationId
+        ? {
+            ...n,
+            stability: nextStability,
+            regulatoryGrip: nextGrip,
+            doctrineSpread: clamp((n.doctrineSpread ?? 0) + 12, 0, 100),
+            stance: subjugated ? ('subjugated' as const) : n.stance,
+          }
+        : n
+    ),
+    markusBriefing: `The starved Legio broke loose upon ${nation.name} and fed on its people${subjugated ? ' — the nation has fallen' : ''}.`,
+  };
+  state = recordDeed(state, 'familicide', `Released the feral Legio Superorganico upon ${nation.name}.`);
+  return { state, ok: true, message: state.markusBriefing };
+}

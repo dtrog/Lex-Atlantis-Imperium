@@ -175,6 +175,16 @@ Those bred (generation ≥ 1) or mutated beasts form the **Legio Superorganico**
 
 So the pipeline is: **breed / clone → mutate → commit to the Legio → unleash on a nation for fear or conquest.**
 
+### Starvation & cannibalism
+The Legio must be fed. Each cycle (`stepLegioHunger`) it consumes **3 food per beast** from the granary; if the granary cannot feed it, **hunger rises (+15)**, and if it cannot be fed the monsters turn feral.
+
+- **Feed (Granary)** — 40 food → hunger −35. Keeps the Legio tame.
+- **Feed on Prisoners** — devours a captive from the Torture Dungeon → hunger −45, a **cannibalism** deed, +Tyranny.
+- **Feed on Civilians** — releases the Legio on a foreign nation's populace → hunger −50, heavy −stability / −regulatory grip, +Dominance, a **familicide** deed. A feral Legio does **1.6×** the damage.
+- **Release Feral Legio** (hunger ≥ 80) — the starved legion breaks loose, devouring a nation's people: −30 stability, −22 grip, and **subjugates** it if it breaks (stability ≤ 15). The entire legion is spent in the feeding.
+
+A starving Legio is therefore both a threat to your own food supply and a weapon you can deliberately starve into a cannibal horde.
+
 ### Beasts in the torture dungeon
 The bred and mutated war-stock is not only for the battlefield. In the **Torture Dungeon**, a tamed beast may be **loosed upon a prisoner** (`beastInterrogation`): the beast's attack power, mutations and generation all raise the terror factor, so a bred/mutated monster breaks a captive far faster than any interrogator — extracting more Denarii in intelligence. The prisoner is always broken, the beast gains +6 loyalty from the savagery, and you are branded a **"Torturer"**.
 

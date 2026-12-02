@@ -1246,6 +1246,8 @@ export interface CampaignState {
   religionDeclared: boolean;
   imperatorGod: boolean;
   faithLevel: number; // 0-100
+  /** Starvation of the Legio Superorganico: 0 sated .. 100 feral/cannibal. */
+  legioHunger: number;
   lineageLaws: string[];
   imperialDictates: string[];
   imperialSuspicion: number;

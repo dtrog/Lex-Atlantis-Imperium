@@ -184,3 +184,49 @@ test('bred and mutated beasts can be cloned, and form the Legio Superorganico', 
   assert.ok(deployed.state.nations.find((n) => n.id === target.id)!.stability < target.stability);
   assert.ok(deployed.state.pets.filter((b) => mod.isLegionReady(b)).length < withMutant.pets.filter((b) => mod.isLegionReady(b)).length, 'the legion is consumed');
 });
+
+test('a starving Legio turns to cannibalism on enemies and civilians', async () => {
+  const mod = await import('./beastLabEngine');
+  const base = rich();
+  const hound = base.pets.find((b) => b.id === 'beast_molossian_hound')!;
+  const mutant = { ...hound, mutations: ['genetic_splice'], generation: 2 };
+  const legion = { ...base, pets: [mutant], legioHunger: 50 };
+
+  // Starves when there is no food.
+  const starved = mod.stepLegioHunger({ ...legion, foodStockpile: 0 });
+  assert.ok(starved.legioHunger > legion.legioHunger, 'hunger rises without food');
+  // Fed from a full granary, it stays in check.
+  const fed = mod.stepLegioHunger({ ...legion, foodStockpile: 500 });
+  assert.ok(fed.legioHunger <= legion.legioHunger, 'granary feeding holds hunger');
+
+  // Cannibalism on enemies of the state.
+  const prisoner = {
+    id: 'pr_cannibal',
+    name: 'Vex',
+    originNationId: 'europa',
+    originNationName: 'Europan Regulatory Directorate',
+    source: 'siege' as const,
+    capturedCycle: 0,
+    infoValue: 40,
+    broken: false,
+  };
+  const withPrisoner: CampaignState = { ...legion, prisoners: [prisoner] };
+  const eaten = mod.feedLegioOnEnemies(withPrisoner);
+  assert.equal(eaten.ok, true);
+  assert.equal(eaten.state.prisoners.some((p) => p.id === prisoner.id), false, 'the prisoner is devoured');
+  assert.ok(eaten.state.legioHunger < withPrisoner.legioHunger);
+
+  // Devouring a foreign nation's civilians.
+  const target = legion.nations.find((n) => n.stance !== 'subjugated')!;
+  const civ = mod.feedLegioOnCivilians(legion, target.id);
+  assert.equal(civ.ok, true);
+  assert.ok(civ.state.nations.find((n) => n.id === target.id)!.stability < target.stability);
+
+  // A feral legio can be released to eat a nation.
+  const feral: CampaignState = { ...legion, legioHunger: 90 };
+  assert.equal(mod.isLegioFeral(feral), true);
+  const released = mod.releaseFeralLegio(feral, target.id);
+  assert.equal(released.ok, true);
+  assert.equal(released.state.pets.length, 0, 'the released legion is spent');
+  assert.equal(released.state.legioHunger, 0);
+});

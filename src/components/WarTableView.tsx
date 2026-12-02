@@ -30,6 +30,9 @@ interface WarTableViewProps {
   onRewriteForeignLaws: (nationId: string) => void;
   onSwayPublicOpinion: (nationId: string) => void;
   onDeployLegio: (nationId: string, mode: 'fear' | 'destruction') => void;
+  onFeedLegio: (mode: 'state' | 'enemies') => void;
+  onFeedLegioCivilians: (nationId: string) => void;
+  onReleaseFeralLegio: (nationId: string) => void;
   onResearchTech: (techId: string) => void;
   onExpandPowerPlant: () => void;
   onExchangeTech: (nationId: string, techId: string) => void;
@@ -67,6 +70,9 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   onRewriteForeignLaws,
   onSwayPublicOpinion,
   onDeployLegio,
+  onFeedLegio,
+  onFeedLegioCivilians,
+  onReleaseFeralLegio,
   onResearchTech,
   onExpandPowerPlant,
   onExchangeTech,
@@ -862,6 +868,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
           {/* Legio Superorganico — unleash bred & mutated monsters on a nation */}
           {(() => {
             const legioStrength = computeLegioStrength(campaign);
+            const feral = campaign.legioHunger >= 80;
             return (
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -871,6 +878,23 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                 <p className="text-[10px] text-[#A39887]">
                   Bred, mutated and cloned war-stock. Unleashing it consumes the monsters to spread fear or destruction.
                 </p>
+                <div className="rounded border border-[#3B322B] bg-[#141118] p-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between text-[10px] font-mono-num text-[#A39887]">
+                    <span>Legio Hunger {feral ? '· FERAL' : ''}</span>
+                    <span className={feral ? 'text-[#F08E8E]' : 'text-[#F5DBA0]'}>{campaign.legioHunger}/100</span>
+                  </div>
+                  <div className="w-full h-1.5 bg-[#0F0D12] rounded overflow-hidden">
+                    <div className="h-full bg-[#B83232]" style={{ width: `${campaign.legioHunger}%` }} />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button type="button" onClick={() => onFeedLegio('state')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Feed (Granary)</button>
+                    <button type="button" onClick={() => onFeedLegio('enemies')} disabled={campaign.prisoners.length === 0} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] disabled:opacity-40">Feed on Prisoners</button>
+                    <button type="button" onClick={() => onFeedLegioCivilians(selectedNation.id)} disabled={selectedNation.stance === 'subjugated'} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] disabled:opacity-40">Feed on Civilians</button>
+                    {feral && (
+                      <button type="button" onClick={() => onReleaseFeralLegio(selectedNation.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#B83232] bg-[#2B1517] text-[#F08E8E]">Release Feral Legio</button>
+                    )}
+                  </div>
+                </div>
                 <div className="flex flex-wrap gap-1.5">
                   <button type="button" disabled={legioStrength <= 0} onClick={() => onDeployLegio(selectedNation.id, 'fear')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] disabled:opacity-40">
                     Unleash Fear

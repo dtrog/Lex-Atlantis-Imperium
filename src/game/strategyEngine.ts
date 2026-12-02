@@ -25,6 +25,7 @@ import { accrueEnergy } from './diplomacyEngine';
 import { recordDeed } from './deedsEngine';
 import { stepSlaveEconomy } from './slaveEconomyEngine';
 import { stepImperialFinance } from './financeEngine';
+import { stepLegioHunger } from './beastLabEngine';
 import { computeMoralCompass } from './morality';
 import { getImperialDictate, LINEAGE_DICTATE_IDS, type ImperialDictateEffect } from './imperialDictates';
 import {
@@ -287,6 +288,7 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     religionDeclared: false,
     imperatorGod: false,
     faithLevel: 0,
+    legioHunger: 0,
     xp: 0,
     level: 1,
     skillPoints: 2,
@@ -2714,7 +2716,7 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
     withPlans.ethicalScore <= -40 || withPlans.alignment.tyranny >= 25
       ? accrueImperialSuspicion(withPlans, 10, '§4.2 Conduct contrary to the Imperator and the Imperium')
       : withPlans;
-  const withPolity = stepImperialFinance(stepSlaveEconomy(accrueEnergy(stepAutonomousPolity(withSuspicion))));
+  const withPolity = stepLegioHunger(stepImperialFinance(stepSlaveEconomy(accrueEnergy(stepAutonomousPolity(withSuspicion)))));
   withPolity.oppositionPower = computeOppositionIndex(withPolity);
   withPolity.endingReached = evaluateEnding(withPolity);
   return withPolity;

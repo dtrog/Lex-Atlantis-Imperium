@@ -163,7 +163,7 @@ import { infiltrateGovernment, rewriteForeignLaws, swayPublicOpinion } from './g
 import { experimentGenetics } from './game/eugenicsGeneticsEngine';
 import { declareAtlantisReligion, declareImperatorGod } from './game/religionEngine';
 import { trainBeast, breedBeasts, enterArenaCompetition, enterSentientInArena } from './game/beastArenaEngine';
-import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeastBout, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico } from './game/beastLabEngine';
+import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeastBout, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio } from './game/beastLabEngine';
 import { BeastArenaBout3D } from './components/BeastArenaBout3D';
 import {
   hasAnySavedGame,
@@ -1564,6 +1564,30 @@ export default function App() {
               audioEngine.playAttack(true);
               setCampaign((prev) => {
                 const res = deployLegioSuperorganico(prev, nationId, mode);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onFeedLegio={(mode) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = mode === 'state' ? feedLegioOnState(prev) : feedLegioOnEnemies(prev);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onFeedLegioCivilians={(nationId) => {
+              audioEngine.playAttack(true);
+              setCampaign((prev) => {
+                const res = feedLegioOnCivilians(prev, nationId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onReleaseFeralLegio={(nationId) => {
+              audioEngine.playAttack(true);
+              setCampaign((prev) => {
+                const res = releaseFeralLegio(prev, nationId);
                 if (!res.ok) showToast(res.message);
                 return res.state;
               });
