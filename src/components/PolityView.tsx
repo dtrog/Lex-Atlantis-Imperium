@@ -107,6 +107,7 @@ interface PolityViewProps {
   onRunBeastBout: (beastId: string, wager: number) => void;
   onSpliceBeast: (beastId: string) => void;
   onHybridBreedSentient: (beastId: string, targetId: string, kind: 'slave' | 'heir' | 'spouse') => void;
+  onCloneBeast: (beastId: string) => void;
   onRequestMissionAlly: (
     target: { kind: 'citizen'; agentId: string } | { kind: 'child'; heirId: string }
   ) => { accepted: boolean; message: string };
@@ -216,6 +217,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onRunBeastBout,
   onSpliceBeast,
   onHybridBreedSentient,
+  onCloneBeast,
   onRequestMissionAlly,
   onTriggerFamilyArgument,
   onResolveFamilyArgument,
@@ -2831,6 +2833,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         })()}
                         <button type="button" onClick={() => onSpliceBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
                           Splice Genetics (180 DA)
+                        </button>
+                        <button type="button" onClick={() => onCloneBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
+                          Clone (200 DA + 60 E)
                         </button>
                         {campaign.ethicalScore <= -30 && (() => {
                           const slave = campaign.slaves[0];

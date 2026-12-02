@@ -419,3 +419,107 @@ export function runBeastBout(
     bout,
   };
 }
+
+/** Clone a bred or mutated beast into an identical war-stock copy. */
+export function cloneBeast(
+  campaign: CampaignState,
+  beastId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const beast = campaign.pets.find((b) => b.id === beastId);
+  if (!beast) return { state: campaign, ok: false, message: 'Beast not found.' };
+  if (!beast.tamed) return { state: campaign, ok: false, message: 'Tame the beast first.' };
+  if (!campaign.researchedTechs.includes(GENETIC_SPLICING_TECH)) {
+    return { state: campaign, ok: false, message: 'Requires the Genetic Splicing research.' };
+  }
+  const costDA = 200;
+  const costEnergy = 60;
+  if (campaign.dinarii < costDA) return { state: campaign, ok: false, message: `Requires ${costDA} DA.` };
+  if (campaign.energyStockpile < costEnergy) return { state: campaign, ok: false, message: `Requires ${costEnergy} energy.` };
+
+  const clone: BeastCompanion = {
+    ...beast,
+    id: `beast_clone_${campaign.cycle}_${(campaign.pets.length % 10000)}`,
+    name: `${beast.name.split(' (')[0]} Clone`,
+    loyalty: clamp(beast.loyalty - 10, 0, 100),
+    appearanceSeed: ((beast.appearanceSeed ?? beast.id.length) + 1) % 9999,
+    equipped: [...(beast.equipped ?? [])],
+    mutations: [...(beast.mutations ?? [])],
+  };
+  return {
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - costDA,
+      energyStockpile: campaign.energyStockpile - costEnergy,
+      pets: [...campaign.pets, clone],
+      markusBriefing: `The vats yield a clone of ${beast.name} — identical war-stock for the coming terror.`,
+    },
+    ok: true,
+    message: `Cloned ${beast.name}.`,
+  };
+}
+
+/** A beast is "legion-ready" when it is bred further or mutated. */
+export function isLegionReady(beast: BeastCompanion): boolean {
+  return (beast.generation ?? 0) >= 1 || (beast.mutations ?? []).length > 0;
+}
+
+/** The total power of the Legio Superorganico — your bred and mutated monsters. */
+export function computeLegioStrength(campaign: CampaignState): number {
+  return campaign.pets.filter((b) => b.tamed && isLegionReady(b)).reduce((sum, b) => sum + beastPowerOf(b), 0);
+}
+
+/**
+ * Unleash the Legio Superorganico on a nation — the bred and mutated monsters
+ * are committed to the assault and consumed, spreading fear or destruction.
+ */
+export function deployLegioSuperorganico(
+  campaign: CampaignState,
+  nationId: string,
+  mode: 'fear' | 'destruction'
+): { state: CampaignState; ok: boolean; message: string } {
+  const nation = campaign.nations.find((n) => n.id === nationId);
+  if (!nation) return { state: campaign, ok: false, message: 'Unknown nation.' };
+  if (nation.stance === 'subjugated') return { state: campaign, ok: false, message: 'That nation is already ours.' };
+
+  const legion = campaign.pets.filter((b) => b.tamed && isLegionReady(b));
+  if (legion.length === 0) {
+    return { state: campaign, ok: false, message: 'No bred or mutated beasts ready. Clone or breed a war-stock first.' };
+  }
+  const strength = legion.reduce((sum, b) => sum + beastPowerOf(b), 0);
+  const legionIds = new Set(legion.map((b) => b.id));
+
+  const fear = mode === 'fear';
+  const stabilityDrop = Math.min(fear ? 22 : 38, Math.round(strength / (fear ? 5 : 3)));
+  const gripDrop = Math.min(26, Math.round(strength / 4));
+  const nextStability = clamp(nation.stability - stabilityDrop, 0, 100);
+  const nextGrip = clamp(nation.regulatoryGrip - (fear ? Math.round(gripDrop / 2) : gripDrop), 0, 100);
+  const subjugated = !fear && strength >= 150 && nextStability <= 20;
+
+  let state: CampaignState = {
+    ...campaign,
+    pets: campaign.pets.filter((b) => !legionIds.has(b.id)),
+    activePetId: legionIds.has(campaign.activePetId ?? '') ? null : campaign.activePetId,
+    dominance: clamp(campaign.dominance + (fear ? 3 : 8), 0, 100),
+    alignment: {
+      ...campaign.alignment,
+      tyranny: campaign.alignment.tyranny + (fear ? 4 : 8),
+      shadow: campaign.alignment.shadow + 4,
+    },
+    nations: campaign.nations.map((n) =>
+      n.id === nationId
+        ? {
+            ...n,
+            stability: nextStability,
+            regulatoryGrip: nextGrip,
+            doctrineSpread: clamp((n.doctrineSpread ?? 0) + (fear ? 18 : 10), 0, 100),
+            stance: subjugated ? ('subjugated' as const) : n.stance,
+          }
+        : n
+    ),
+    markusBriefing: fear
+      ? `The Legio Superorganico descends on ${nation.name} — ${legion.length} monster(s) unleashed, spreading terror (${stabilityDrop} stability lost).`
+      : `The Legio Superorganico tears through ${nation.name} — ${legion.length} monster(s) unleashed${subjugated ? ', and the nation falls' : ''} (${stabilityDrop} stability, ${gripDrop} grip).`,
+  };
+  state = recordDeed(state, 'harsh_punishment', `Unleashed the Legio Superorganico on ${nation.name} for ${fear ? 'fear' : 'destruction'}.`);
+  return { state, ok: true, message: state.markusBriefing };
+}

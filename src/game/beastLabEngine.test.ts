@@ -157,3 +157,30 @@ test('the menagerie spans lycanthropy, the animal kingdom and myth', async () =>
   }
   assert.equal(new Set(beasts.map((b) => b.id)).size, beasts.length, 'beast ids are unique');
 });
+
+test('bred and mutated beasts can be cloned, and form the Legio Superorganico', async () => {
+  const mod = await import('./beastLabEngine');
+  const base = rich();
+  const hound = base.pets.find((b) => b.id === 'beast_molossian_hound')!;
+
+  // Cloning requires the Genetic Splicing research + energy.
+  assert.equal(mod.cloneBeast(base, hound.id).ok, false, 'cloning requires research');
+  const lab: CampaignState = { ...base, researchedTechs: ['genetic_splicing'], energyStockpile: 300 };
+  const cloned = mod.cloneBeast(lab, hound.id);
+  assert.equal(cloned.ok, true);
+  assert.equal(cloned.state.pets.length, lab.pets.length + 1);
+
+  // A mutated beast contributes to the Legio Superorganico.
+  const withMutant: CampaignState = {
+    ...lab,
+    pets: lab.pets.map((b) => (b.id === hound.id ? { ...b, mutations: ['genetic_splice'], generation: 1 } : b)),
+  };
+  assert.ok(mod.computeLegioStrength(withMutant) > 0, 'legion strength counts bred/mutated stock');
+
+  // Unleashing it consumes the monsters and strikes the nation.
+  const target = withMutant.nations.find((n) => n.stance !== 'subjugated')!;
+  const deployed = mod.deployLegioSuperorganico(withMutant, target.id, 'destruction');
+  assert.equal(deployed.ok, true);
+  assert.ok(deployed.state.nations.find((n) => n.id === target.id)!.stability < target.stability);
+  assert.ok(deployed.state.pets.filter((b) => mod.isLegionReady(b)).length < withMutant.pets.filter((b) => mod.isLegionReady(b)).length, 'the legion is consumed');
+});

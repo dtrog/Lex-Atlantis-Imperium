@@ -74,6 +74,8 @@ export function breedBeasts(
     costDinarii: 0,
     tamed: true,
     loyalty: 70,
+    generation: Math.max(a.generation ?? 0, b.generation ?? 0) + 1,
+    appearanceSeed: (campaign.cycle * 19 + a.id.length + b.id.length) % 9999,
     stats: {
       maxHp: clamp(Math.round((a.stats.maxHp + b.stats.maxHp) / 2) + 4, 0, BEAST_HP_CAP),
       attack: clamp(Math.round((a.stats.attack + b.stats.attack) / 2) + 2, 0, BEAST_ATTACK_CAP),
@@ -81,6 +83,7 @@ export function breedBeasts(
       moveRange: Math.max(a.stats.moveRange, b.stats.moveRange),
     },
     abilityId: a.abilityId,
+    mutations: Array.from(new Set([...(a.mutations ?? []), ...(b.mutations ?? [])])),
   };
   return {
     state: {

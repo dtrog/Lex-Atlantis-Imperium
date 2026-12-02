@@ -164,6 +164,17 @@ With **Genetic Splicing** researched and an **evil sovereign** (ethical score �
 
 Both modifications show up in the beast's **3D appearance** (the sentient-hybrid palette differs from a natural beast).
 
+### Cloning & the Legio Superorganico
+Bred and mutated war-stock can be **cloned** (`cloneBeast`: 200 DA + 60 energy, requires Genetic Splicing) into identical copies — an army of monsters.
+
+Those bred (generation ≥ 1) or mutated beasts form the **Legio Superorganico**. Its **strength** is the summed `beastPower` of every legion-ready beast (`computeLegioStrength`). From the **War Table**, you may **unleash** the Legio on any non-subjugated nation (`deployLegioSuperorganico`):
+
+- **Unleash Fear** — −stability, +doctrine spread, +Tyranny. The monsters are **consumed** in the terror.
+- **Unleash Destruction** — heavy −stability and −regulatory grip, +Dominance, +Tyranny. If the legion's strength ≥ 150 and the nation is broken (stability ≤ 20), **the nation is subjugated**.
+- Both count as a major deed ("Executioner") and cost the whole committed legion.
+
+So the pipeline is: **breed / clone → mutate → commit to the Legio → unleash on a nation for fear or conquest.**
+
 ---
 
 ## 8. Code Reference

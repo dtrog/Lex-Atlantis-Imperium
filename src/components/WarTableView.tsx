@@ -5,6 +5,7 @@ import { counselOnThreat, type ThreatApproach, type ThreatCounsel } from '../gam
 import { PROPAGANDA_TECHNIQUES } from '../game/propagandaEngine';
 import { moralAlignment } from '../game/morality';
 import { doctrineLabel } from '../game/infiltrationEngine';
+import { computeLegioStrength } from '../game/beastLabEngine';
 import { AMS_REVISED_ALLOCATION } from '../game/optimizedCodex';
 import { computeImperiumSurvivalScore } from '../game/strategyEngine';
 import { CampaignState, GeopoliticalNewsEvent, MissionType, NationState, SleeperOrder } from '../game/types';
@@ -28,6 +29,7 @@ interface WarTableViewProps {
   onInfiltrateGovernment: (nationId: string) => void;
   onRewriteForeignLaws: (nationId: string) => void;
   onSwayPublicOpinion: (nationId: string) => void;
+  onDeployLegio: (nationId: string, mode: 'fear' | 'destruction') => void;
   onResearchTech: (techId: string) => void;
   onExpandPowerPlant: () => void;
   onExchangeTech: (nationId: string, techId: string) => void;
@@ -64,6 +66,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   onInfiltrateGovernment,
   onRewriteForeignLaws,
   onSwayPublicOpinion,
+  onDeployLegio,
   onResearchTech,
   onExpandPowerPlant,
   onExchangeTech,
@@ -855,6 +858,30 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               </div>
             </div>
           )}
+
+          {/* Legio Superorganico — unleash bred & mutated monsters on a nation */}
+          {(() => {
+            const legioStrength = computeLegioStrength(campaign);
+            return (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-display text-xs uppercase tracking-wider text-[#F08E8E]">Legio Superorganico</h4>
+                  <span className="font-mono-num text-[10px] text-[#C89B54]">Strength {legioStrength}</span>
+                </div>
+                <p className="text-[10px] text-[#A39887]">
+                  Bred, mutated and cloned war-stock. Unleashing it consumes the monsters to spread fear or destruction.
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  <button type="button" disabled={legioStrength <= 0} onClick={() => onDeployLegio(selectedNation.id, 'fear')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] disabled:opacity-40">
+                    Unleash Fear
+                  </button>
+                  <button type="button" disabled={legioStrength <= 0} onClick={() => onDeployLegio(selectedNation.id, 'destruction')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] disabled:opacity-40">
+                    Unleash Destruction
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Direct Combat & Political Operations */}
           <div className="space-y-2">
