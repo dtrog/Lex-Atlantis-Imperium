@@ -149,6 +149,9 @@ Beasts can be **sold** for `cost × 0.8 + power × 2 + mutations × 40` DA, or *
 ### Visual appearance
 `beastAppearance(beast)` derives the 3D rig's **fur, barding and eye colours** from species and mutations: radioactive → toxic green, genetic → violet, cross-species → gold, otherwise a seeded natural brown. So mutated beasts *look* different in the 3D arena.
 
+### The 3D breeding laboratory
+The **3D Lab** button on any tamed beast opens a live **3D breeding view** (`BeastBreeding3D`): two parent beasts circle and mingle in the aether-vat pens, a genetic bloom erupts (a shockwave ring), and the **progeny rises out of the vats** — coloured to match the parents' actual `beastAppearance` palettes.
+
 ### The 3D arena bout
 **3D Arena Bout** (100 DA) runs an autonomous, animated fight (`BeastArenaBout3D`): your beast and an arena champion charge, clash with VFX, and the loser collapses — visualized with the articulated `scene3d` beasts. A win pays **2× the wager + 40 DA**; a loss costs the wager.
 

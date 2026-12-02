@@ -78,6 +78,8 @@ interface PolityViewProps {
   onExperimentGenetics: (slaveId: string) => void;
   onFinanceAction: (action: 'borrow_personal' | 'repay_personal' | 'borrow_imperial' | 'repay_imperial' | 'embezzle' | 'invest', amount: number) => void;
   onInterrogatePrisoner: (prisonerId: string, techniqueId: string) => void;
+  onViewInterrogation3D: (prisonerName: string, techniqueName: string) => void;
+  onViewBeastLab3D: (beastId: string) => void;
   onMakeExample: (prisonerId: string) => void;
   onBeastInterrogation: (prisonerId: string, beastId: string) => void;
   onApplyZersetzung: (targetId: string, targetKind: 'agent' | 'heir' | 'slave', techniqueId: string) => void;
@@ -191,6 +193,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onExperimentGenetics,
   onFinanceAction,
   onInterrogatePrisoner,
+  onViewInterrogation3D,
+  onViewBeastLab3D,
   onMakeExample,
   onBeastInterrogation,
   onApplyZersetzung,
@@ -702,6 +706,13 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         </button>
                       ) : null;
                     })()}
+                    <button
+                      type="button"
+                      onClick={() => onViewInterrogation3D(prisoner.name, TORTURE_TECHNIQUES[0].name)}
+                      className="w-full px-2.5 py-1.5 rounded border border-[#B83232] bg-[#2B1517] text-[#F08E8E] text-[10px] font-display uppercase hover:border-[#E55365]"
+                    >
+                      View 3D Interrogation
+                    </button>
                   </>
                 )}
               </div>
@@ -2902,6 +2913,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         </button>
                         <button type="button" onClick={() => onCloneBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
                           Clone (200 DA + 60 E)
+                        </button>
+                        <button type="button" onClick={() => onViewBeastLab3D(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#B778D6] bg-[#1D1624] text-[#E6C7F5]">
+                          3D Lab
                         </button>
                         {campaign.ethicalScore <= -30 && (() => {
                           const slave = campaign.slaves[0];

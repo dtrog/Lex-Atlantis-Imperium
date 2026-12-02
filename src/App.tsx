@@ -169,6 +169,8 @@ import { trainBeast, breedBeasts, enterArenaCompetition, enterSentientInArena } 
 import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeastBout, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio } from './game/beastLabEngine';
 import { BeastArenaBout3D } from './components/BeastArenaBout3D';
 import { TechTreeModal } from './components/TechTreeModal';
+import { Interrogation3D } from './components/Interrogation3D';
+import { BeastBreeding3D } from './components/BeastBreeding3D';
 import {
   hasAnySavedGame,
   loadMostRecentSave,
@@ -237,6 +239,16 @@ export default function App() {
     prize: number;
   } | null>(null);
   const [techTreeOpen, setTechTreeOpen] = useState<boolean>(false);
+  const [interrogation3D, setInterrogation3D] = useState<{ prisonerName: string; techniqueName: string } | null>(null);
+  const [beastLab3D, setBeastLab3D] = useState<{
+    parentAName: string;
+    parentAColors: { furColor: number; bardingColor: number; eyeColor: number };
+    parentBName: string;
+    parentBColors: { furColor: number; bardingColor: number; eyeColor: number };
+    progenyName: string;
+    progenyColors: { furColor: number; bardingColor: number; eyeColor: number };
+    mode: 'breed' | 'crossbreed';
+  } | null>(null);
   const [screen, setScreen] = useState<GameScreen>(autostart ? 'playing' : 'title');
   const [theater, setTheater] = useState<ActiveTheater>('polity');
   const [campaign, setCampaign] = useState<CampaignState>(() => createInitialCampaign(DEFAULT_PROFILE));
@@ -1101,6 +1113,27 @@ export default function App() {
                 const res = beastInterrogation(prev, prisonerId, beastId);
                 if (!res.ok) showToast(res.message);
                 return res.state;
+              });
+            }}
+            onViewInterrogation3D={(prisonerName, techniqueName) => {
+              audioEngine.playSealStamp();
+              setInterrogation3D({ prisonerName, techniqueName });
+            }}
+            onViewBeastLab3D={(beastId) => {
+              audioEngine.playSealStamp();
+              const beast = campaign.pets.find((b) => b.id === beastId);
+              if (!beast) return;
+              const partner = campaign.pets.find((b) => b.tamed && b.id !== beastId);
+              const colors = beastAppearance(beast);
+              const partnerColors = partner ? beastAppearance(partner) : colors;
+              setBeastLab3D({
+                parentAName: beast.name,
+                parentAColors: colors,
+                parentBName: partner?.name ?? 'Awaiting Partner',
+                parentBColors: partnerColors,
+                progenyName: `Progeny of ${beast.name.split(' ')[0]}`,
+                progenyColors: colors,
+                mode: 'breed',
               });
             }}
             onApplyZersetzung={(targetId, targetKind, techniqueId) => {
@@ -2048,6 +2081,17 @@ export default function App() {
           onDismiss={() => setBattleSummary(null)}
         />
       )}
+
+      {interrogation3D && (
+        <Interrogation3D
+          prisonerName={interrogation3D.prisonerName}
+          techniqueName={interrogation3D.techniqueName}
+          moralPath={campaign.ethicalScore <= -30 ? 'evil' : 'good'}
+          onClose={() => setInterrogation3D(null)}
+        />
+      )}
+
+      {beastLab3D && <BeastBreeding3D {...beastLab3D} onClose={() => setBeastLab3D(null)} />}
 
       {techTreeOpen && (
         <TechTreeModal

@@ -168,3 +168,13 @@ New bespoke inline-SVG **Feature Emblems** (`src/components/FeatureEmblems.tsx`)
    ![Courtship in the Forum of Echoes](../src/assets/images/lore_courtship.jpg)
 
 See [`doctrine-lore-expansion.md`](doctrine-lore-expansion.md) for the broader art plan.
+
+
+---
+
+## 3D Interrogation & Beast-Breeding Views
+
+Two new animated Three.js set pieces visualize the darkest systems:
+
+- **3D Interrogation** (`Interrogation3D`) — from the Torture Dungeon, a masked Examinator-III paces before a chained prisoner in a torch-lit stone chamber, pressing each technique home with dread/pain pulses until the confession breaks. Its tone follows the sovereign's moral path (harsh for evil, measured for good).
+- **3D Breeding Laboratory** (`BeastBreeding3D`) — from any tamed beast's **3D Lab** button, two parents mingle in glowing aether vats, a genetic bloom erupts, and the progeny rises to life, coloured from each beast's derived appearance palette.
