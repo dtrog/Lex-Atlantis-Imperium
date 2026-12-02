@@ -1085,10 +1085,18 @@ export interface TradeRoute {
   active: boolean;
 }
 
+export type SkillBranch =
+  | 'martial'
+  | 'shadow'
+  | 'imperial'
+  | 'statecraft'
+  | 'beastcraft'
+  | 'dominion';
+
 export interface SkillNode {
   id: string;
-  branch: 'martial' | 'shadow' | 'imperial';
-  tier: 1 | 2 | 3;
+  branch: SkillBranch;
+  tier: 1 | 2 | 3 | 4 | 5;
   name: string;
   description: string;
   costSp: number;

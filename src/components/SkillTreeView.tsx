@@ -27,6 +27,24 @@ const BRANCHES = [
     subtitle: 'AMS trade monopolies, neural combo multipliers, and Lex Atlantis edicts.',
     accent: 'text-[#7CE0C9] border-[#2E7868]',
   },
+  {
+    id: 'statecraft' as const,
+    title: 'Branch IV: Statecraft & the Collegium',
+    subtitle: 'Persuasion, BFT quorum mastery, and the doctrinal kernel that seeds foreign minds.',
+    accent: 'text-[#3EE8D2] border-[#1F6E63]',
+  },
+  {
+    id: 'beastcraft' as const,
+    title: 'Branch V: Beastcraft & the Legio',
+    subtitle: 'Beastmastery, Venatio instinct, and the spliced might of the Legio Superorganico.',
+    accent: 'text-[#D4A44A] border-[#6E5322]',
+  },
+  {
+    id: 'dominion' as const,
+    title: 'Branch VI: Dominion, Servitude & Eugenics',
+    subtitle: 'The collar and the ledger, phrenology mastery, and the apotheosis of the throne.',
+    accent: 'text-[#B83232] border-[#6E2424]',
+  },
 ];
 
 export const SkillTreeView: React.FC<SkillTreeViewProps> = ({ campaign, onUnlockSkill }) => {
@@ -48,7 +66,7 @@ export const SkillTreeView: React.FC<SkillTreeViewProps> = ({ campaign, onUnlock
         <div className="relative z-10 px-5 py-3.5 w-full flex flex-wrap items-end justify-between gap-3">
           <div>
             <div className="text-[10px] font-mono-num uppercase tracking-[0.2em] text-[#3EE8D2]">
-              DISCIPLINA IMPERII · MARTIAL, SHADOW &amp; SYMBIOSIS TREES
+              DISCIPLINA IMPERII · SIX DOCTRINAL TREES OF MASTERY
             </div>
             <h2 className="font-display text-lg font-bold text-[#F5DBA0] mt-0.5">
               Imperial Character Sheet &amp; Neural Doctrine Mastery
@@ -110,7 +128,39 @@ export const SkillTreeView: React.FC<SkillTreeViewProps> = ({ campaign, onUnlock
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      {/* What are Skills? — a plain-language explainer */}
+      <section className="gothic-panel rounded-md p-4 space-y-2 border-[#3EE8D2]/40">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display text-sm uppercase tracking-wider text-[#7CE0C9]">
+            How Masteries Work
+          </h3>
+          <span className="font-mono-num text-[10px] text-[#A39887]">6 branches · 5 tiers each · 30 nodes</span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[11.5px] leading-relaxed text-[#C6BAA6]">
+          <div className="rounded border border-[#2A3440] bg-[#11161C] p-2.5">
+            <div className="font-display text-[11px] uppercase text-[#F5DBA0] mb-1">Skill Points (SP)</div>
+            Earn SP by <strong className="text-[#F5DBA0]">levelling up</strong> — you gain 1 SP per level from combat XP,
+            plus bonuses on Gladiator victories and some narrative choices. Spend SP to permanently unlock a mastery node.
+          </div>
+          <div className="rounded border border-[#2A3440] bg-[#11161C] p-2.5">
+            <div className="font-display text-[11px] uppercase text-[#F5DBA0] mb-1">Branches &amp; Tiers</div>
+            Six doctrinal trees, each running <strong className="text-[#F5DBA0]">Tier 1 → Tier 5</strong>. A tier cannot be
+            bought until the one before it is mastered, so each branch is a commitment — plan the path you want to the top.
+          </div>
+          <div className="rounded border border-[#2A3440] bg-[#11161C] p-2.5">
+            <div className="font-display text-[11px] uppercase text-[#F5DBA0] mb-1">What a Node Gives</div>
+            Nodes grant <strong className="text-[#F5DBA0]">combat stats</strong> (Attack, Max HP, Armor, Combo%),
+            <strong className="text-[#F5DBA0]"> political potency</strong> (trade yield, scheme potency), and at key tiers a
+            <strong className="text-[#F5DBA0]"> new combat ability</strong>. Read each card: cost in SP, effect, and the tier it requires.
+          </div>
+        </div>
+        <p className="text-[10.5px] text-[#8B7B63] italic">
+          Tip — rush a branch to Tier 3–5 for its ability unlocks (Orbital Lance, Siege Mortar, Umbra Execution, Edict of Erasure),
+          or spread across branches for a stronger passive economy. Mastered nodes are permanent for this dynasty.
+        </p>
+      </section>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
         {BRANCHES.map((branch) => {
           const nodes = SKILL_TREE.filter((n) => n.branch === branch.id).sort((a, b) => a.tier - b.tier);
           return (

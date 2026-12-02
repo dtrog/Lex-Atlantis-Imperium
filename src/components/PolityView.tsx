@@ -36,6 +36,7 @@ import { ALL_TRAITS, TRAIT_LABELS } from '../game/eugenicsEngine';
 import { phrenologyGrade, isForeignSlave } from '../game/eugenicsGeneticsEngine';
 import { faithTier } from '../game/religionEngine';
 import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
+import { canUseOffice, hasTech } from '../game/access';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
 
 interface PolityViewProps {
@@ -638,9 +639,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     <button type="button" onClick={() => onDisciplineSlave(slave.id, 'eat_less')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">
                       Eat Less
                     </button>
-                    <button type="button" onClick={() => onExperimentGenetics(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
-                      Genetic Experiment
-                    </button>
+                    {canUseOffice(campaign, 'eugenicist') && (
+                      <button type="button" onClick={() => onExperimentGenetics(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
+                        Genetic Experiment
+                      </button>
+                    )}
                     <button type="button" onClick={() => onSellSlave(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
                       Sell
                     </button>
@@ -685,8 +688,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 ) : (
                   <>
                     <div className="flex flex-wrap gap-1.5">
-                      {TORTURE_TECHNIQUES.map((tech) => {
-                        const locked = tech.requiresOffice && campaign.currentOfficeId !== tech.requiresOffice && campaign.currentOfficeId !== 'imperator';
+                      {TORTURE_TECHNIQUES.filter((tech) => !tech.requiresOffice || canUseOffice(campaign, tech.requiresOffice)).map((tech) => {
+                        const locked = false;
                         return (
                           <button
                             key={tech.id}
@@ -794,9 +797,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   <button type="button" onClick={() => onTortureInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
                     Rehabilitate
                   </button>
-                  <button type="button" onClick={() => onExperimentOnInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
-                    Experiment
-                  </button>
+                  {canUseOffice(campaign, 'psychiatrist') && (
+                    <button type="button" onClick={() => onExperimentOnInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
+                      Experiment
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -856,22 +861,34 @@ export const PolityView: React.FC<PolityViewProps> = ({
           <div className="h-full bg-[#D4A44A]" style={{ width: `${campaign.faithLevel}%` }} />
         </div>
         <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            disabled={campaign.religionDeclared || campaign.dominance < 85}
-            onClick={onDeclareAtlantisReligion}
-            className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0] disabled:opacity-40"
-          >
-            {campaign.religionDeclared ? 'Religion Declared' : 'Declare Atlantis a Religion (85% Dom)'}
-          </button>
-          <button
-            type="button"
-            disabled={!campaign.religionDeclared || campaign.imperatorGod || campaign.currentOfficeId !== 'imperator'}
-            onClick={onDeclareImperatorGod}
-            className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#7CE0C9] bg-[#132622] text-[#7CE0C9] disabled:opacity-40"
-          >
-            {campaign.imperatorGod ? 'Imperator Deus' : 'Declare the Imperator a God'}
-          </button>
+          {!campaign.religionDeclared && campaign.dominance >= 85 && (
+            <button
+              type="button"
+              onClick={onDeclareAtlantisReligion}
+              className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
+            >
+              Declare Atlantis a Religion
+            </button>
+          )}
+          {campaign.religionDeclared && !campaign.imperatorGod && campaign.currentOfficeId === 'imperator' && (
+            <button
+              type="button"
+              onClick={onDeclareImperatorGod}
+              className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#7CE0C9] bg-[#132622] text-[#7CE0C9]"
+            >
+              Declare the Imperator a God
+            </button>
+          )}
+          {!campaign.religionDeclared && campaign.dominance < 85 && (
+            <span className="text-[10px] text-[#8B7B63] italic">
+              Reach 85% Imperial Dominance (now {campaign.dominance}%) to declare the faith.
+            </span>
+          )}
+          {campaign.religionDeclared && !campaign.imperatorGod && campaign.currentOfficeId !== 'imperator' && (
+            <span className="text-[10px] text-[#8B7B63] italic">
+              Only the Imperator may be deified.
+            </span>
+          )}
         </div>
         <p className="text-[10px] text-[#8B7B63]">
           The Imperium is open-ended: total dominance never ends the game — it only makes you a god.
@@ -2939,16 +2956,18 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             </>
                           ) : null;
                         })()}
-                        <button type="button" onClick={() => onSpliceBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
-                          Splice Genetics (180 DA)
-                        </button>
+                        {hasTech(campaign, 'genetic_splicing') && (
+                          <button type="button" onClick={() => onSpliceBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
+                            Splice Genetics (180 DA)
+                          </button>
+                        )}
                         <button type="button" onClick={() => onCloneBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
                           Clone (200 DA + 60 E)
                         </button>
                         <button type="button" onClick={() => onViewBeastLab3D(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#B778D6] bg-[#1D1624] text-[#E6C7F5]">
                           3D Lab
                         </button>
-                        {campaign.ethicalScore <= -30 && (() => {
+                        {campaign.ethicalScore <= -30 && hasTech(campaign, 'genetic_splicing') && (() => {
                           const slave = campaign.slaves[0];
                           const heir = campaign.dynasty.heirs[0];
                           if (slave) {

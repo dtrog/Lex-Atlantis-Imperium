@@ -890,21 +890,29 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <button type="button" onClick={() => onFeedLegio('state')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Feed (Granary)</button>
-                    <button type="button" onClick={() => onFeedLegio('enemies')} disabled={campaign.prisoners.length === 0} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] disabled:opacity-40">Feed on Prisoners</button>
+                    {campaign.prisoners.length > 0 && (
+                      <button type="button" onClick={() => onFeedLegio('enemies')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Feed on Prisoners</button>
+                    )}
                     <button type="button" onClick={() => onFeedLegioCivilians(selectedNation.id)} disabled={selectedNation.stance === 'subjugated'} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] disabled:opacity-40">Feed on Civilians</button>
                     {feral && (
                       <button type="button" onClick={() => onReleaseFeralLegio(selectedNation.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#B83232] bg-[#2B1517] text-[#F08E8E]">Release Feral Legio</button>
                     )}
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <button type="button" disabled={legioStrength <= 0} onClick={() => onDeployLegio(selectedNation.id, 'fear')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] disabled:opacity-40">
-                    Unleash Fear
-                  </button>
-                  <button type="button" disabled={legioStrength <= 0} onClick={() => onDeployLegio(selectedNation.id, 'destruction')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] disabled:opacity-40">
-                    Unleash Destruction
-                  </button>
-                </div>
+                {legioStrength > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    <button type="button" onClick={() => onDeployLegio(selectedNation.id, 'fear')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
+                      Unleash Fear
+                    </button>
+                    <button type="button" onClick={() => onDeployLegio(selectedNation.id, 'destruction')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                      Unleash Destruction
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-[10px] text-[#8B7B63] italic">
+                    Breed, mutate and clone war-stock in the Beast Laboratory to muster a Legio.
+                  </span>
+                )}
               </div>
             );
           })()}

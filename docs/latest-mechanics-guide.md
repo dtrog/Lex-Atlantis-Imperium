@@ -197,3 +197,34 @@ A shared **cinematic atmosphere layer** (`src/components/scene3d/atmosphere.ts` 
 - **Film overlay** — `CinematicOverlay` renders a soft radial **vignette**, procedural **film grain**, and faint scanlines over the canvas, so each scene reads as cinematic footage rather than a flat render.
 
 Applied to: the 3D Torture Dungeon, Beast Zoo, Slave Ranch, Zersetzung performance, Interrogation chamber, Beast Breeding laboratory, Beast Arena bout — and the vignette/film overlay to the main **Combat Arena** and **Citadel** scenes (which already used ACES tone-mapping and soft shadows).
+
+
+---
+
+## Skill Mastery — Six Doctrinal Trees
+
+The `Skills` theater now shows **six branches × five tiers = 30 mastery nodes** (up from 3 branches × 3 tiers), and explains itself in plain language on screen.
+
+| Branch | Identity | Exemplar effects |
+| :--- | :--- | :--- |
+| **I. Martial & Siege** | Artillery, bastion durability | ATT/HP/ARM; unlocks **Cathedral Lance** & **Siege Mortar** |
+| **II. Shadow & Assassination** | Markus Vellus subversion | ATT & scheme potency; unlocks **Umbra Execution** |
+| **III. Imperial Law & AI Synergy** | AMS trade & Lex edicts | Trade yield & combo; unlocks **Edict of Erasure** |
+| **IV. Statecraft & the Collegium** | Persuasion & BFT quorum | Scheme + trade potency |
+| **V. Beastcraft & the Legio** | Beastmastery & spliced might | ATT/ARM/HP + scheme |
+| **VI. Dominion, Servitude & Eugenics** | Collar, ledger, phrenology | Trade yield + scheme potency |
+
+**How it works (explained in the UI):** Skill Points (**SP**) are earned on **level-up** (1 SP per level from combat XP, plus Gladiator/narrative bonuses). Each branch runs **Tier 1 → 5**, and a tier requires the one before it, so a branch is a commitment. Nodes grant **combat stats** (Attack, Max HP, Armor, Combo%), **political potency** (trade yield, scheme potency), and at key tiers a **new combat ability**. Mastered nodes are permanent for the dynasty.
+
+## Hiding what you cannot use yet
+
+The UI no longer offers dead buttons for actions that need a role or progression you do not yet have — they are **hidden** and replaced with a short requirement line:
+
+- **Genetic Experiment** (slaves) — only shown while you hold the **Eugenicist** office (or are Imperator).
+- **Splice Genetics / Hybrid-Breed** (beasts) — only shown once the **Genetic Splicing** research is done (and, for hybrids, only when your ethical score is ≤ −30).
+- **Asylum Experiment** — only shown while you hold the **Psychiatrist** office.
+- **Declare Atlantis a Religion** — only shown at **85%+ Dominance**; if the religion is declared but you are not the Imperator, the deification option is hidden and a note explains why.
+- **Torture techniques** — techniques gated behind the Executioner/Interrogator/Torturer offices appear only once you hold that office.
+- **Legio Superorganico** — the “Unleash Fear / Destruction” buttons appear only once you have legion-ready war-stock (otherwise a hint points you to the Beast Laboratory).
+
+The helper module `src/game/access.ts` centralises these checks (`canUseOffice`, `hasTech`, `officeEligible`, `canBuySkill`, `skillPrereqMet`).

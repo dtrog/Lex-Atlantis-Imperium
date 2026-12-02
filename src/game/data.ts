@@ -738,97 +738,196 @@ export const CUSTOM_LAW_CLAUSES: CustomLawClause[] = [
 ];
 
 export const SKILL_TREE: SkillNode[] = [
-  // Branch 1: Martial & Siege Tactics
+  // ── Branch I: Martial & Siege Tactics ─────────────────────────────────────
   {
-    id: 'martial_1',
-    branch: 'martial',
-    tier: 1,
+    id: 'martial_1', branch: 'martial', tier: 1,
     name: 'Rampart Ballistics',
     description: '+5 Base Attack and +10% bonus damage when attacking from High Ground.',
-    costSp: 1,
-    statModifiers: { attack: 5 },
+    costSp: 1, statModifiers: { attack: 5 },
   },
   {
-    id: 'martial_2',
-    branch: 'martial',
-    tier: 2,
+    id: 'martial_2', branch: 'martial', tier: 2,
     name: 'Aegis Siege Plate',
     description: '+25 Max HP and +4 Armor for the Operative during tactical sieges.',
-    costSp: 1,
-    requires: 'martial_1',
-    statModifiers: { maxHp: 25, armor: 4 },
+    costSp: 1, requires: 'martial_1', statModifiers: { maxHp: 25, armor: 4 },
   },
   {
-    id: 'martial_3',
-    branch: 'martial',
-    tier: 3,
+    id: 'martial_3', branch: 'martial', tier: 3,
     name: 'Cathedral Orbital Lance',
     description: 'Unlocks the Cathedral Lance AoE Pyro artillery skill (+6 Attack).',
-    costSp: 2,
-    requires: 'martial_2',
-    unlocksAbilityId: 'orbital_lance',
-    statModifiers: { attack: 6 },
+    costSp: 2, requires: 'martial_2', unlocksAbilityId: 'orbital_lance', statModifiers: { attack: 6 },
   },
-  // Branch 2: Shadow & Assassination
   {
-    id: 'shadow_1',
-    branch: 'shadow',
-    tier: 1,
+    id: 'martial_4', branch: 'martial', tier: 4,
+    name: 'Trenchbreaker Doctrine',
+    description: '+5 Attack and +10% Elemental Combo damage when breaching fortified positions.',
+    costSp: 2, requires: 'martial_3', statModifiers: { attack: 5, comboBonusPct: 10 },
+  },
+  {
+    id: 'martial_5', branch: 'martial', tier: 5,
+    name: 'Iron Hail Barrage',
+    description: 'Unlocks the Siege Mortar (Promethium Salvo) and grants +8 Attack, +20 Max HP.',
+    costSp: 3, requires: 'martial_4', unlocksAbilityId: 'promethium_salvo', statModifiers: { attack: 8, maxHp: 20 },
+  },
+
+  // ── Branch II: Shadow & Assassination ─────────────────────────────────────
+  {
+    id: 'shadow_1', branch: 'shadow', tier: 1,
     name: 'Markus Vellus Doctrine',
     description: 'Shadow schemes reduce national stability and regulatory grip by an extra +10%.',
-    costSp: 1,
-    statModifiers: { schemeBonus: 10 },
+    costSp: 1, statModifiers: { schemeBonus: 10 },
   },
   {
-    id: 'shadow_2',
-    branch: 'shadow',
-    tier: 2,
+    id: 'shadow_2', branch: 'shadow', tier: 2,
     name: 'Regulator Slayer',
     description: '+7 Base Attack and lethal flanking precision against high-value targets.',
-    costSp: 1,
-    requires: 'shadow_1',
-    statModifiers: { attack: 7 },
+    costSp: 1, requires: 'shadow_1', statModifiers: { attack: 7 },
   },
   {
-    id: 'shadow_3',
-    branch: 'shadow',
-    tier: 3,
+    id: 'shadow_3', branch: 'shadow', tier: 3,
     name: 'Veiled Subjection (§0.12)',
     description: '+20% Elemental Combo damage and +15% destabilization efficiency.',
-    costSp: 2,
-    requires: 'shadow_2',
-    statModifiers: { comboBonusPct: 20, schemeBonus: 15 },
+    costSp: 2, requires: 'shadow_2', statModifiers: { comboBonusPct: 20, schemeBonus: 15 },
   },
-  // Branch 3: Imperial Law & AI Synergy
   {
-    id: 'imperial_1',
-    branch: 'imperial',
-    tier: 1,
+    id: 'shadow_4', branch: 'shadow', tier: 4,
+    name: 'Silent Knife',
+    description: 'Unlocks the Umbra Execution (Void Stiletto) strike and grants +6 Attack.',
+    costSp: 2, requires: 'shadow_3', unlocksAbilityId: 'void_stiletto', statModifiers: { attack: 6 },
+  },
+  {
+    id: 'shadow_5', branch: 'shadow', tier: 5,
+    name: 'The Whisper Network',
+    description: '+25% destabilization efficiency and +10% AMS trade yield across the shadow economy.',
+    costSp: 3, requires: 'shadow_4', statModifiers: { schemeBonus: 25, tradeBonusPct: 10 },
+  },
+
+  // ── Branch III: Imperial Law & AI Synergy ────────────────────────────────
+  {
+    id: 'imperial_1', branch: 'imperial', tier: 1,
     name: 'AMS Cartel Charter',
     description: 'Player-led trade routes generate +25% additional Denarius Atlantis per cycle.',
-    costSp: 1,
-    statModifiers: { tradeBonusPct: 25 },
+    costSp: 1, statModifiers: { tradeBonusPct: 25 },
   },
   {
-    id: 'imperial_2',
-    branch: 'imperial',
-    tier: 2,
+    id: 'imperial_2', branch: 'imperial', tier: 2,
     name: 'Praetorian Neural Link',
     description: '+20% Elemental Combo Detonation damage and +15 Max HP.',
-    costSp: 1,
-    requires: 'imperial_1',
-    statModifiers: { comboBonusPct: 20, maxHp: 15 },
+    costSp: 1, requires: 'imperial_1', statModifiers: { comboBonusPct: 20, maxHp: 15 },
   },
   {
-    id: 'imperial_3',
-    branch: 'imperial',
-    tier: 3,
+    id: 'imperial_3', branch: 'imperial', tier: 3,
     name: 'Edict of Erasure (§1.1)',
-    description: 'Unlocks Edict of Erasure Void skill for your AI Companion (+25% Trade Yield).',
-    costSp: 2,
-    requires: 'imperial_2',
-    unlocksAbilityId: 'lex_annihilate_decree',
-    statModifiers: { tradeBonusPct: 25 },
+    description: 'Unlocks the Edict of Erasure Void skill for your AI Companion (+25% Trade Yield).',
+    costSp: 2, requires: 'imperial_2', unlocksAbilityId: 'lex_annihilate_decree', statModifiers: { tradeBonusPct: 25 },
+  },
+  {
+    id: 'imperial_4', branch: 'imperial', tier: 4,
+    name: 'Sanction Pipeline',
+    description: 'The Lex turns trade into leverage: +30% AMS trade yield.',
+    costSp: 2, requires: 'imperial_3', statModifiers: { tradeBonusPct: 30 },
+  },
+  {
+    id: 'imperial_5', branch: 'imperial', tier: 5,
+    name: 'Lex Suprema Clause',
+    description: '+20% trade yield, +20% scheme potency, and +20 Max HP — the sovereign law made flesh.',
+    costSp: 3, requires: 'imperial_4', statModifiers: { tradeBonusPct: 20, schemeBonus: 20, maxHp: 20 },
+  },
+
+  // ── Branch IV: Statecraft & the Collegium ───────────────────────────────
+  {
+    id: 'statecraft_1', branch: 'statecraft', tier: 1,
+    name: "Orator's Cadence",
+    description: 'Your persuasion carries further: +8% scheme potency in the Council and polity.',
+    costSp: 1, statModifiers: { schemeBonus: 8 },
+  },
+  {
+    id: 'statecraft_2', branch: 'statecraft', tier: 2,
+    name: 'Quorum Wrangler',
+    description: 'Whip the BFT Collegium: +10% trade yield and +10 Max HP from your political allies.',
+    costSp: 1, requires: 'statecraft_1', statModifiers: { tradeBonusPct: 10, maxHp: 10 },
+  },
+  {
+    id: 'statecraft_3', branch: 'statecraft', tier: 3,
+    name: 'Doctrinal Kernel',
+    description: '+20% scheme potency and +15% trade yield — the Lex seeds itself into foreign minds.',
+    costSp: 2, requires: 'statecraft_2', statModifiers: { schemeBonus: 20, tradeBonusPct: 15 },
+  },
+  {
+    id: 'statecraft_4', branch: 'statecraft', tier: 4,
+    name: 'Whisper Majority',
+    description: 'A quiet word outweighs a vote: +25% scheme potency.',
+    costSp: 2, requires: 'statecraft_3', statModifiers: { schemeBonus: 25 },
+  },
+  {
+    id: 'statecraft_5', branch: 'statecraft', tier: 5,
+    name: 'Mandate of the Collegium',
+    description: '+35% trade yield and +15 Max HP — the Council answers only to you.',
+    costSp: 3, requires: 'statecraft_4', statModifiers: { tradeBonusPct: 35, maxHp: 15 },
+  },
+
+  // ── Branch V: Beastcraft & the Legio ────────────────────────────────────
+  {
+    id: 'beastcraft_1', branch: 'beastcraft', tier: 1,
+    name: "Beastmaster's Leash",
+    description: 'Your war-stock answers: +10 Max HP.',
+    costSp: 1, statModifiers: { maxHp: 10 },
+  },
+  {
+    id: 'beastcraft_2', branch: 'beastcraft', tier: 2,
+    name: 'Venatio Instinct',
+    description: 'You read the sand like a beast: +5 Attack and +4 Armor.',
+    costSp: 1, requires: 'beastcraft_1', statModifiers: { attack: 5, armor: 4 },
+  },
+  {
+    id: 'beastcraft_3', branch: 'beastcraft', tier: 3,
+    name: 'Legio Mustering',
+    description: '+20 Max HP and +10% scheme potency — the Legio Superorganico follows your will.',
+    costSp: 2, requires: 'beastcraft_2', statModifiers: { maxHp: 20, schemeBonus: 10 },
+  },
+  {
+    id: 'beastcraft_4', branch: 'beastcraft', tier: 4,
+    name: 'Chimera Grafting',
+    description: '+8 Attack and +10 Max HP from the spliced stock.',
+    costSp: 2, requires: 'beastcraft_3', statModifiers: { attack: 8, maxHp: 10 },
+  },
+  {
+    id: 'beastcraft_5', branch: 'beastcraft', tier: 5,
+    name: 'Feral Ascendance',
+    description: '+12 Attack and +15% Elemental Combo damage — the beast and the sovereign are one.',
+    costSp: 3, requires: 'beastcraft_4', statModifiers: { attack: 12, comboBonusPct: 15 },
+  },
+
+  // ── Branch VI: Dominion, Servitude & Eugenics ───────────────────────────
+  {
+    id: 'dominion_1', branch: 'dominion', tier: 1,
+    name: 'Collar & Ledger',
+    description: 'The slave economy answers: +12% AMS trade yield from forced labour.',
+    costSp: 1, statModifiers: { tradeBonusPct: 12 },
+  },
+  {
+    id: 'dominion_2', branch: 'dominion', tier: 2,
+    name: 'Phrenology Mastery',
+    description: 'Read the skull like a map: +10% scheme potency over the subjugated.',
+    costSp: 1, requires: 'dominion_1', statModifiers: { schemeBonus: 10 },
+  },
+  {
+    id: 'dominion_3', branch: 'dominion', tier: 3,
+    name: 'Anatomical Theatre',
+    description: '+6 Attack and +10 Max HP — the laboratory hardens you.',
+    costSp: 2, requires: 'dominion_2', statModifiers: { attack: 6, maxHp: 10 },
+  },
+  {
+    id: 'dominion_4', branch: 'dominion', tier: 4,
+    name: "Breeder's Calculus",
+    description: '+20% trade yield and +12% scheme potency from the refined stock.',
+    costSp: 2, requires: 'dominion_3', statModifiers: { tradeBonusPct: 20, schemeBonus: 12 },
+  },
+  {
+    id: 'dominion_5', branch: 'dominion', tier: 5,
+    name: 'Apotheosis of the Throne',
+    description: '+30% scheme potency and +20% trade yield — the sovereign becomes a god.',
+    costSp: 3, requires: 'dominion_4', statModifiers: { schemeBonus: 30, tradeBonusPct: 20 },
   },
 ];
 
