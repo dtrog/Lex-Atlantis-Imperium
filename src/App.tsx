@@ -172,6 +172,9 @@ import { TechTreeModal } from './components/TechTreeModal';
 import { Interrogation3D } from './components/Interrogation3D';
 import { BeastBreeding3D } from './components/BeastBreeding3D';
 import { Zersetzung3D } from './components/Zersetzung3D';
+import { TortureDungeon3D } from './components/TortureDungeon3D';
+import { BeastZoo3D } from './components/BeastZoo3D';
+import { SlaveRanch3D } from './components/SlaveRanch3D';
 import {
   hasAnySavedGame,
   loadMostRecentSave,
@@ -242,6 +245,9 @@ export default function App() {
   const [techTreeOpen, setTechTreeOpen] = useState<boolean>(false);
   const [interrogation3D, setInterrogation3D] = useState<{ prisonerName: string; techniqueName: string } | null>(null);
   const [zersetzung3D, setZersetzung3D] = useState<{ targetName: string; techniqueId: string; techniqueName: string } | null>(null);
+  const [tortureDungeon3D, setTortureDungeon3D] = useState<boolean>(false);
+  const [beastZoo3D, setBeastZoo3D] = useState<boolean>(false);
+  const [slaveRanch3D, setSlaveRanch3D] = useState<boolean>(false);
   const [beastLab3D, setBeastLab3D] = useState<{
     parentAName: string;
     parentAColors: { furColor: number; bardingColor: number; eyeColor: number };
@@ -1141,6 +1147,18 @@ export default function App() {
             onViewZersetzung3D={(targetName, techniqueId, techniqueName) => {
               audioEngine.playSealStamp();
               setZersetzung3D({ targetName, techniqueId, techniqueName });
+            }}
+            onViewTortureDungeon3D={() => {
+              audioEngine.playSealStamp();
+              setTortureDungeon3D(true);
+            }}
+            onViewBeastZoo3D={() => {
+              audioEngine.playSealStamp();
+              setBeastZoo3D(true);
+            }}
+            onViewSlaveRanch3D={() => {
+              audioEngine.playSealStamp();
+              setSlaveRanch3D(true);
             }}
             onApplyZersetzung={(targetId, targetKind, techniqueId) => {
               audioEngine.playClick();
@@ -2100,6 +2118,24 @@ export default function App() {
       {beastLab3D && <BeastBreeding3D {...beastLab3D} onClose={() => setBeastLab3D(null)} />}
 
       {zersetzung3D && <Zersetzung3D {...zersetzung3D} onClose={() => setZersetzung3D(null)} />}
+
+      {tortureDungeon3D && (
+        <TortureDungeon3D
+          prisonerNames={campaign.prisoners.map((p) => p.name)}
+          onClose={() => setTortureDungeon3D(false)}
+        />
+      )}
+
+      {beastZoo3D && (
+        <BeastZoo3D
+          beasts={campaign.pets.slice(0, 6).map((b) => ({ name: b.name, colors: beastAppearance(b) }))}
+          onClose={() => setBeastZoo3D(false)}
+        />
+      )}
+
+      {slaveRanch3D && (
+        <SlaveRanch3D slaveNames={campaign.slaves.map((sl) => sl.name)} onClose={() => setSlaveRanch3D(false)} />
+      )}
 
       {techTreeOpen && (
         <TechTreeModal

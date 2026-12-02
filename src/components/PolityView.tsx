@@ -84,6 +84,9 @@ interface PolityViewProps {
   onBeastInterrogation: (prisonerId: string, beastId: string) => void;
   onApplyZersetzung: (targetId: string, targetKind: 'agent' | 'heir' | 'slave', techniqueId: string) => void;
   onViewZersetzung3D: (targetName: string, techniqueId: string, techniqueName: string) => void;
+  onViewTortureDungeon3D: () => void;
+  onViewBeastZoo3D: () => void;
+  onViewSlaveRanch3D: () => void;
   onEnslaveInmate: (inmateId: string) => void;
   onTortureInmate: (inmateId: string) => void;
   onExperimentOnInmate: (inmateId: string) => void;
@@ -200,6 +203,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onBeastInterrogation,
   onApplyZersetzung,
   onViewZersetzung3D,
+  onViewTortureDungeon3D,
+  onViewBeastZoo3D,
+  onViewSlaveRanch3D,
   onEnslaveInmate,
   onTortureInmate,
   onExperimentOnInmate,
@@ -593,6 +599,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
               <button type="button" onClick={onBuySlave} className="px-2.5 py-1 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-xs font-display uppercase">
                 Buy Slave ({SLAVE_MARKET_PRICE} DA)
               </button>
+              <button type="button" onClick={onViewSlaveRanch3D} className="px-2.5 py-1 rounded border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] text-xs font-display uppercase">
+                3D Ranch
+              </button>
             </div>
           </div>
           {campaign.slaves.length === 0 ? (
@@ -652,9 +661,14 @@ export const PolityView: React.FC<PolityViewProps> = ({
       {/* Torture Dungeon — break captives or make examples */}
       {(campaign.prisoners?.length ?? 0) > 0 && (
         <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#732B2B]">
-          <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
-            <InterrogationEmblem className="w-4 h-4" /> Torture Dungeon ({campaign.prisoners.length})
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
+              <InterrogationEmblem className="w-4 h-4" /> Torture Dungeon ({campaign.prisoners.length})
+            </h3>
+            <button type="button" onClick={onViewTortureDungeon3D} className="px-2.5 py-1 rounded border border-[#8C3B3B] bg-[#2B1517] text-[#F08E8E] text-[10px] font-display uppercase hover:border-[#E55365]">
+              View 3D Dungeon
+            </button>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {campaign.prisoners.map((prisoner) => (
               <div key={prisoner.id} className="bg-[#141019] border border-[#4A3E33] rounded p-3 space-y-1.5">
@@ -2825,6 +2839,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 <h3 className="font-display text-base font-bold text-[#F5DBA0]">
                   Imperial Menagerie: Pets & Wild Beasts
                 </h3>
+                <button type="button" onClick={onViewBeastZoo3D} className="mt-1 px-2 py-0.5 rounded border border-[#B778D6] bg-[#1D1624] text-[#E6C7F5] text-[10px] font-display uppercase hover:border-[#D9A6F2]">
+                  3D Zoo
+                </button>
                 <p className="text-xs text-[#A39887]">
                   Adopt loyal Roman hounds and falcons or tame wild arena panthers and dire wolves. Your active beast deploys as a controllable combat ally on every battlefield!
                 </p>
