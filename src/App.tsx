@@ -162,6 +162,7 @@ import { abolishEugenics, emancipateSlaves, democratizeSociety, rehabilitateInma
 import { infiltrateGovernment, rewriteForeignLaws, swayPublicOpinion } from './game/infiltrationEngine';
 import { experimentGenetics } from './game/eugenicsGeneticsEngine';
 import { declareAtlantisReligion, declareImperatorGod } from './game/religionEngine';
+import { trainBeast, breedBeasts, enterArenaCompetition, enterSentientInArena } from './game/beastArenaEngine';
 import {
   hasAnySavedGame,
   loadMostRecentSave,
@@ -1201,6 +1202,38 @@ export default function App() {
               const res = adoptOrTameBeast(campaign, beastId);
               setCampaign(res.state);
               return { ok: res.ok, message: res.message };
+            }}
+            onTrainBeast={(beastId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = trainBeast(prev, beastId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onBreedBeasts={(a, b) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = breedBeasts(prev, a, b);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onEnterArenaCompetition={(beastId, wager) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = enterArenaCompetition(prev, beastId, wager);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onEnterSentientInArena={(targetId, kind, wager) => {
+              audioEngine.playAttack(true);
+              setCampaign((prev) => {
+                const res = enterSentientInArena(prev, targetId, kind, wager);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
             }}
             onRequestMissionAlly={(target) => {
               audioEngine.playClick();

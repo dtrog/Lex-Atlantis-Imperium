@@ -1,0 +1,121 @@
+# Pets, Beasts & the Venatio — Find, Tame, Train, Breed, Fight & Gamble
+
+> **In-game guide.** The Imperium's bestiary is both a battlefield asset and a blood-sport economy. This document covers the full loop: finding and taming beasts, training and breeding them, fighting with them, gambling on the sand — and, when the sovereign is dark enough, the forbidden extension that sends *people* into the arena instead.
+
+---
+
+## 1. Finding & Acquiring Beasts
+
+Beasts live in the **Imperial Menagerie** (Polity → Lineage tab → "Imperial Menagerie: Pets & Wild Beasts"). Four bloodlines exist:
+
+| Beast | Species | Origin | Cost | HP · ATK · ARM · MOV | Ability |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Brutus** | Molossian War Hound | Pet (pre-tamed) | 65 DA | 46 · 14 · 3 · 3 | *Beast Maul* |
+| **Nox** | Caspian Arena Panther | Wild Beast | 145 DA | 54 · 19 · 2 · 4 | *Beast Pounce* |
+| **Lupa** | Alpine Dire Wolf | Wild Beast | 120 DA | 62 · 16 · 4 · 3 | *Beast Maul* |
+| **Aquila** | Imperial Hunting Falcon | Pet | 95 DA | 38 · 15 · 1 · 4 | *Beast Swoop* |
+
+- **Pets** (hound, falcon) begin tamed or are adopted for their cost.
+- **Wild Beasts** (panther, wolf) must be **tamed** — pay the cost, gain +10 loyalty, and set it as your **active companion**.
+- The active beast deploys as a controllable ally on every battlefield (sieges, brawls, Gladiator Games) and is treated as an NPC ally once deployed.
+
+**Tame / Deploy:** `adoptOrTameBeast` — tames an untamed beast (costs its DA price) and activates it; re-clicking a tamed beast simply makes it active. `toggleActiveBeast(null)` stands it down.
+
+---
+
+## 2. Training
+
+A tamed beast can be driven through the Imperial Venatio drills (`trainBeast`):
+
+- **Cost:** 50 DA per session.
+- **Gain:** +1 ATK, +2 max HP, +6 loyalty.
+- **Caps:** ATK 32, max HP 130.
+- Higher loyalty makes the beast more reliable in combat and improves its gambling odds.
+
+Training is the cheapest way to turn a 65-DA hound into a battlefield veteran — but returns diminish as the caps approach.
+
+---
+
+## 3. Breeding
+
+Two **tamed** beasts may be bred (`breedBeasts`):
+
+- **Cost:** 250 DA.
+- **Result:** a new tamed **hybrid progeny** with:
+  - max HP = average of parents + 4 (cap 130)
+  - ATK = average of parents + 2 (cap 32)
+  - ARM = average of parents
+  - MOV = the faster parent's movement
+- The progeny inherits one parent's ability and starts at 70 loyalty.
+
+Breeding lets you stack the slow, tanky wolf with the fast, deadly panther into a single superior war-beast. The parents are not consumed.
+
+---
+
+## 4. Fighting
+
+Beasts participate on three fronts:
+
+1. **Battlefield deployment** — the active beast fights alongside the hero, AI companion, and allied NPCs in any combat encounter (sieges, assassinations, brawls).
+2. **Gladiator Games / the Amphitheatrum** — enter the arena alongside your beast against Murmillones, Retiarii, and wild Caspian lions. Each victory grants XP, income, Dominance, and +Brawling.
+3. **Arena competitions & gambling** — see §5.
+
+A beast's `beastPower` rating (used for odds) is: `ATK × 2 + maxHP ÷ 4 + ARM × 2 + loyalty ÷ 5`.
+
+---
+
+## 5. Gambling & Competitions
+
+You may enter a tamed beast in an **arena competition** and wager on the outcome (`enterArenaCompetition`):
+
+- **Wager:** 10–500 DA (clamped).
+- **Win chance:** `beastPower / 110`, clamped to 10–92%.
+- **Win:** you gain the wager, +5 loyalty, and +1 Gladiator win.
+- **Loss:** you lose the wager, and the beast loses 10 loyalty.
+
+The outcome is deterministic from the campaign cycle, the beast's power, and the stake — so a well-trained, high-loyalty beast is a genuine positive-expectation investment, while a raw wild beast is a coin-flip at best.
+
+---
+
+## 6. The Evil Extension — the Sentient Arena
+
+When the sovereign is **evil enough** (ethical score **≤ −30**), a slave, child, or spouse may be sent into the arena in a beast's place (`enterSentientInArena`):
+
+- **Wager:** 10–500 DA.
+- **Survival:** only a ~30% seeded chance of surviving the arena.
+- **If they survive:** they are a spectacle (+2 Dominance) and you gain your wager.
+- **If they die:** the crowd is sated, and the house takes **double** the wager (+4 Dominance).
+- **Always:** −20 ethics, +5 Tyranny, and a **Deeds Ledger brand** — *"Executioner"* (for a slave/spouse) or *"Child Killer"* (for an heir).
+
+The victim is **removed from your campaign** — a slave leaves the work force, an heir leaves the dynasty, a spouse leaves the household. This is a terminal, irreversible act; there is no recovery.
+
+> *"The beast that fights for you is an asset. The person who fights for you is coin."*
+
+---
+
+## 7. Branding & Consequence
+
+- Training and breeding are clean (no deed).
+- Gambling on beasts is clean.
+- Sending a **sentient** into the arena is a major unethical deed: **Executioner** (−15, slave/spouse) or **Child Killer** (−40, heir), feeding Notoriety → Opposition.
+
+---
+
+## 8. Code Reference
+
+| Concern | File |
+| :--- | :--- |
+| Beast data & taming | `src/game/lifeSimEngine.ts` (`createInitialBeasts`, `adoptOrTameBeast`, `toggleActiveBeast`) |
+| Training, breeding, gambling, sentient arena | `src/game/beastArenaEngine.ts` (`trainBeast`, `breedBeasts`, `enterArenaCompetition`, `enterSentientInArena`, `beastPower`) |
+| Beast combat deployment | `src/game/combatEngine.ts` (activeBeast as an allied unit) |
+| Menagerie UI | `src/components/PolityView.tsx` (Imperial Menagerie) |
+| Tests | `src/game/beastArenaEngine.test.ts` |
+
+---
+
+## 9. Artwork to commission
+
+1. `lore_beastmaster.jpg` — the Imperator beside a bred war-beast on the arena sand.
+2. `lore_menagerie.jpg` — the Imperial Menagerie pens, hounds and panthers behind iron.
+3. `lore_venatio.jpg` — a Venatio gambling board, coin and blood on the marble.
+4. `lore_sentient_arena.jpg` — the forbidden spectacle: a prisoner driven into the sand, seen only from behind.

@@ -95,6 +95,10 @@ interface PolityViewProps {
   onDeclareImperatorGod: () => void;
   onAscendAsHeir: (heirId: string) => { ok: boolean; message: string };
   onAdoptOrTameBeast: (beastId: string) => { ok: boolean; message: string };
+  onTrainBeast: (beastId: string) => void;
+  onBreedBeasts: (beastAId: string, beastBId: string) => void;
+  onEnterArenaCompetition: (beastId: string, wager: number) => void;
+  onEnterSentientInArena: (targetId: string, kind: 'slave' | 'heir' | 'spouse', wager: number) => void;
   onRequestMissionAlly: (
     target: { kind: 'citizen'; agentId: string } | { kind: 'child'; heirId: string }
   ) => { accepted: boolean; message: string };
@@ -192,6 +196,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onDeclareImperatorGod,
   onAscendAsHeir,
   onAdoptOrTameBeast,
+  onTrainBeast,
+  onBreedBeasts,
+  onEnterArenaCompetition,
+  onEnterSentientInArena,
   onRequestMissionAlly,
   onTriggerFamilyArgument,
   onResolveFamilyArgument,
@@ -2758,6 +2766,24 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           ? 'Deploy in Battle'
                           : `Adopt / Tame (${beast.costDinarii} DA)`}
                     </button>
+                    {beast.tamed && (
+                      <div className="flex flex-wrap gap-1.5">
+                        <button type="button" onClick={() => onTrainBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
+                          Train (50 DA)
+                        </button>
+                        <button type="button" onClick={() => onEnterArenaCompetition(beast.id, 100)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
+                          Gamble 100 DA
+                        </button>
+                        {(() => {
+                          const partner = campaign.pets.find((p) => p.tamed && p.id !== beast.id);
+                          return partner ? (
+                            <button type="button" onClick={() => onBreedBeasts(beast.id, partner.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
+                              Breed w/ {partner.name.split(' ')[0]} (250 DA)
+                            </button>
+                          ) : null;
+                        })()}
+                      </div>
+                    )}
                   </div>
                 );
               })}
