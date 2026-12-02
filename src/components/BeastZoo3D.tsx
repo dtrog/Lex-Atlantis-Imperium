@@ -2,10 +2,16 @@ import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import {
   ActorAnimController,
+  addDustMotes,
   buildArticulatedBeast,
   buildArticulatedHumanoid,
+  configureCinematicRenderer,
   createActorAnimController,
+  enableFloorShadows,
+  enableRigShadows,
+  shadowizeLight,
 } from './scene3d';
+import { CinematicOverlay } from './CinematicOverlay';
 
 export interface ZooBeast {
   name: string;
@@ -37,21 +43,22 @@ export const BeastZoo3D: React.FC<BeastZoo3DProps> = ({ beasts, onClose }) => {
     camera.lookAt(0, 1.2, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    configureCinematicRenderer(renderer, { exposure: 1.18 });
     container.appendChild(renderer.domElement);
 
     scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x3a2e1e, 1.1));
     const sun = new THREE.DirectionalLight(0xffe6b0, 2.0);
     sun.position.set(8, 16, 8);
+    shadowizeLight(sun, { size: 2048 });
     scene.add(sun);
+    const dust = addDustMotes(scene, { count: 320, color: 0xffe8c0, spread: 40, height: 10, size: 0.06 });
 
     const ground = new THREE.Mesh(
       new THREE.CircleGeometry(26, 64),
       new THREE.MeshStandardMaterial({ color: 0x3a4a30, roughness: 1 })
     );
     ground.rotation.x = -Math.PI / 2;
+    enableFloorShadows(ground);
     scene.add(ground);
 
     // Stone walkway.
@@ -100,6 +107,8 @@ export const BeastZoo3D: React.FC<BeastZoo3DProps> = ({ beasts, onClose }) => {
     scene.add(keeper.root);
     const keeperCtrl = createActorAnimController(keeper, { phaseOffset: 0.2 });
     keeperCtrl.setState('move');
+    for (const r of rigs) enableRigShadows(r.root);
+    enableRigShadows(keeper.root);
 
     let raf = 0;
     let last = performance.now();
@@ -128,6 +137,7 @@ export const BeastZoo3D: React.FC<BeastZoo3DProps> = ({ beasts, onClose }) => {
       keeper.root.rotation.y = -ka + Math.PI / 2;
       keeperCtrl.update(dt, elapsed, false);
 
+      dust.update(dt, elapsed);
       renderer.render(scene, camera);
     };
     raf = requestAnimationFrame(render);
@@ -152,6 +162,7 @@ export const BeastZoo3D: React.FC<BeastZoo3DProps> = ({ beasts, onClose }) => {
       observer.disconnect();
       for (const r of rigs) r.dispose();
       keeper.dispose();
+      dust.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
     };
@@ -167,6 +178,7 @@ export const BeastZoo3D: React.FC<BeastZoo3DProps> = ({ beasts, onClose }) => {
       </div>
       <div className="relative flex-1 min-h-[340px]">
         <div ref={containerRef} className="absolute inset-0" />
+        <CinematicOverlay intensity={0.55} />
         <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none">
           <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1 font-mono-num text-[11px] text-[#C6BAA6]">
             {beasts.slice(0, 4).map((b) => b.name.split(' (')[0]).join(' · ') || 'No beasts'}

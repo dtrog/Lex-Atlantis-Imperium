@@ -3,9 +3,15 @@ import * as THREE from 'three';
 import {
   ActorAnimController,
   CombatVfxManager,
+  addDustMotes,
   buildArticulatedHumanoid,
+  configureCinematicRenderer,
   createActorAnimController,
+  enableFloorShadows,
+  enableRigShadows,
+  shadowizeLight,
 } from './scene3d';
+import { CinematicOverlay } from './CinematicOverlay';
 
 export interface Interrogation3DProps {
   prisonerName: string;
@@ -43,9 +49,7 @@ export const Interrogation3D: React.FC<Interrogation3DProps> = ({
     camera.lookAt(0, 1.2, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    configureCinematicRenderer(renderer, { exposure: 1.02 });
     container.appendChild(renderer.domElement);
 
     // Ambient + a cold overhead + warm torch pools.
@@ -53,6 +57,8 @@ export const Interrogation3D: React.FC<Interrogation3DProps> = ({
     const overhead = new THREE.SpotLight(0xdfe8ff, 2.4, 20, Math.PI / 5, 0.5, 1.4);
     overhead.position.set(0, 8, 3);
     overhead.target.position.set(0, 0.8, 0);
+    overhead.castShadow = true;
+    shadowizeLight(overhead, { size: 1024 });
     scene.add(overhead);
     scene.add(overhead.target);
     const torchA = new THREE.PointLight(0xff7b32, 2.0, 12, 1.8);
@@ -61,6 +67,7 @@ export const Interrogation3D: React.FC<Interrogation3DProps> = ({
     const torchB = new THREE.PointLight(0xff5a2a, 1.6, 12, 1.8);
     torchB.position.set(4, 2.6, 1);
     scene.add(torchB);
+    const dust = addDustMotes(scene, { count: 340, color: 0xffc090, spread: 20, height: 6, size: 0.045 });
 
     // Dungeon stone floor + walls.
     const floor = new THREE.Mesh(
@@ -68,6 +75,7 @@ export const Interrogation3D: React.FC<Interrogation3DProps> = ({
       new THREE.MeshStandardMaterial({ color: 0x1b1720, roughness: 0.96 })
     );
     floor.rotation.x = -Math.PI / 2;
+    enableFloorShadows(floor);
     scene.add(floor);
 
     const stone = new THREE.MeshStandardMaterial({ color: 0x262129, roughness: 0.95 });
@@ -114,6 +122,8 @@ export const Interrogation3D: React.FC<Interrogation3DProps> = ({
     prisoner.root.rotation.y = -Math.PI / 2;
     scene.add(prisoner.root);
     const prisonerCtrl: ActorAnimController = createActorAnimController(prisoner, { phaseOffset: 0.7 });
+    enableRigShadows(examiner.root);
+    enableRigShadows(prisoner.root);
 
     const pulsePos = new THREE.Vector3(2.0, 1.2, 0.9);
 
@@ -157,6 +167,7 @@ export const Interrogation3D: React.FC<Interrogation3DProps> = ({
 
       examinerCtrl.update(dt, elapsed, false);
       prisonerCtrl.update(dt, elapsed, false);
+      dust.update(dt, elapsed);
       vfx.update(dt, false);
       renderer.render(scene, camera);
     };
@@ -182,6 +193,7 @@ export const Interrogation3D: React.FC<Interrogation3DProps> = ({
       observer.disconnect();
       examiner.dispose();
       prisoner.dispose();
+      dust.dispose();
       vfx.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
@@ -198,6 +210,7 @@ export const Interrogation3D: React.FC<Interrogation3DProps> = ({
       </div>
       <div className="relative flex-1 min-h-[340px]">
         <div ref={containerRef} className="absolute inset-0" />
+        <CinematicOverlay intensity={0.7} />
         <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none">
           <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1 font-mono-num text-[11px] text-[#C6BAA6]">
             Examinator-III <span className="text-[#C89B54]">vs</span> {prisonerName}

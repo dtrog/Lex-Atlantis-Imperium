@@ -3,9 +3,15 @@ import * as THREE from 'three';
 import {
   ActorAnimController,
   CombatVfxManager,
+  addDustMotes,
   buildArticulatedHumanoid,
+  configureCinematicRenderer,
   createActorAnimController,
+  enableFloorShadows,
+  enableRigShadows,
+  shadowizeLight,
 } from './scene3d';
+import { CinematicOverlay } from './CinematicOverlay';
 
 export interface Zersetzung3DProps {
   targetName: string;
@@ -55,16 +61,16 @@ export const Zersetzung3D: React.FC<Zersetzung3DProps> = ({
     camera.lookAt(0, 1.2, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    configureCinematicRenderer(renderer, { exposure: 1.0 });
     container.appendChild(renderer.domElement);
 
     // Cold, oppressive lighting.
     scene.add(new THREE.HemisphereLight(0x3a4658, 0x05050a, 0.35));
     const moon = new THREE.DirectionalLight(0x9fc0ff, 1.1);
     moon.position.set(-3, 8, 4);
+    shadowizeLight(moon, { size: 1024 });
     scene.add(moon);
+    const dust = addDustMotes(scene, { count: 300, color: 0x9fb8ff, spread: 20, height: 6, size: 0.04, opacity: 0.35 });
     const lamp = new THREE.PointLight(0xffb060, 0.9, 9, 1.6);
     lamp.position.set(2.4, 2.2, 1.2);
     scene.add(lamp);
@@ -74,6 +80,7 @@ export const Zersetzung3D: React.FC<Zersetzung3DProps> = ({
       new THREE.MeshStandardMaterial({ color: 0x15131b, roughness: 0.95 })
     );
     floor.rotation.x = -Math.PI / 2;
+    enableFloorShadows(floor);
     scene.add(floor);
 
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x201c26, roughness: 0.96 });
@@ -141,6 +148,8 @@ export const Zersetzung3D: React.FC<Zersetzung3DProps> = ({
       scene.add(rig.root);
       shadowRigs.push({ rig, angle, radius: 4.6 });
     }
+    enableRigShadows(target.root);
+    for (const s of shadowRigs) enableRigShadows(s.rig.root);
 
     // Technique-specific props.
     const movingProps: Array<{ obj: THREE.Object3D; kind: string }> = [];
@@ -275,6 +284,7 @@ export const Zersetzung3D: React.FC<Zersetzung3DProps> = ({
       }
 
       targetCtrl.update(dt, elapsed, false);
+      dust.update(dt, elapsed);
       vfx.update(dt, false);
       renderer.render(scene, camera);
     };
@@ -300,6 +310,7 @@ export const Zersetzung3D: React.FC<Zersetzung3DProps> = ({
       observer.disconnect();
       target.dispose();
       for (const s of shadowRigs) s.rig.dispose();
+      dust.dispose();
       vfx.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
@@ -318,6 +329,7 @@ export const Zersetzung3D: React.FC<Zersetzung3DProps> = ({
       </div>
       <div className="relative flex-1 min-h-[340px]">
         <div ref={containerRef} className="absolute inset-0" />
+        <CinematicOverlay intensity={0.72} />
         <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none max-w-[80%] text-center">
           <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1 font-mono-num text-[11px] text-[#C6BAA6]">
             Target: {targetName} · Technique: {techniqueName}

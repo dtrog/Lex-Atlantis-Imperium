@@ -182,3 +182,18 @@ Two new animated Three.js set pieces visualize the darkest systems:
 - **3D Torture Dungeon** (`TortureDungeon3D`) — a torch-lit stone corridor with barred cells, slumped prisoners, the **Iron Chair**, **the Wheel** and **the Rack**, while an executioner paces the hall.
 - **3D Beast Zoo** (`BeastZoo3D`) — the Imperial Menagerie as a ring of pens under a warm sky, with up to six beasts (coloured from their real `beastAppearance`) wandering their enclosures and a keeper patrolling the walkway.
 - **3D Slave Ranch** (`SlaveRanch3D`) — a dusty plantation: rows of captives toiling the fields under a whipping overseer, a **genetic mutation vat** where one is dragged to be changed, and another worked to death.
+
+
+---
+
+## Cinematic 3D Art Direction (realism & immersion pass)
+
+A shared **cinematic atmosphere layer** (`src/components/scene3d/atmosphere.ts` + `src/components/CinematicOverlay.tsx`) now upgrades every 3D set piece:
+
+- **Physically styled rendering** — `configureCinematicRenderer` applies ACES filmic tone mapping with tuned exposure, sRGB output, and **PCF soft shadow maps**.
+- **Real contact shadows** — `shadowizeLight` enables shadow-casting on key/spot lights with sane orthographic bounds, `enableFloorShadows` makes the ground receive them, and `enableRigShadows` flags every mesh on a humanoid/beast rig to cast and receive shadows.
+- **Atmospheric dust motes** — `addDustMotes` adds hundreds of slow-drifting, additive-blended particles that rise and sway, giving depth to every room and field.
+- **PBR material palette** — `ATMOSPHERE_MATERIALS` provides stone, wood, iron (roughness 0.38 / metalness 0.88) and ground presets for physically plausible surfaces.
+- **Film overlay** — `CinematicOverlay` renders a soft radial **vignette**, procedural **film grain**, and faint scanlines over the canvas, so each scene reads as cinematic footage rather than a flat render.
+
+Applied to: the 3D Torture Dungeon, Beast Zoo, Slave Ranch, Zersetzung performance, Interrogation chamber, Beast Breeding laboratory, Beast Arena bout — and the vignette/film overlay to the main **Combat Arena** and **Citadel** scenes (which already used ACES tone-mapping and soft shadows).

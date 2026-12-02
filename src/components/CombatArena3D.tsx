@@ -11,6 +11,7 @@ import {
 import { COMBAT_ABILITIES } from '../game/data';
 import { getReachableTiles, manhattan } from '../game/combatEngine';
 import type { CampaignState, CombatState } from '../game/types';
+import { CinematicOverlay } from './CinematicOverlay';
 
 /**
  * CombatArena3D — a turn-based 3D visualization of the existing tactical combat.
@@ -461,6 +462,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   return (
     <div className="relative w-full h-full min-h-[480px] bg-[#0B0A0C] select-none">
       <div ref={containerRef} className="absolute inset-0" />
+      <CinematicOverlay intensity={0.62} />
       {/* Arena banner */}
       <div className="absolute top-2 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
         <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1 font-display text-[11px] uppercase tracking-[0.25em] text-[#C89B54]">

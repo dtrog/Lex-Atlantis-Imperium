@@ -11,6 +11,7 @@ import {
   CombatVfxManager,
   prefersReducedMotion,
 } from './scene3d';
+import { CinematicOverlay } from './CinematicOverlay';
 import {
   applyActorDamage,
   CitadelSimulationState,
@@ -1394,6 +1395,7 @@ export const CitadelScene3D: React.FC<CitadelScene3DProps> = ({
           aria-label="Interactive 3D Atlantis Imperium Citadel Diorama"
           className="w-full h-full"
         />
+        <CinematicOverlay intensity={0.5} />
 
         <div
           data-testid="citadel-selected-hud"

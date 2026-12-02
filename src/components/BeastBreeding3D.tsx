@@ -3,9 +3,15 @@ import * as THREE from 'three';
 import {
   ActorAnimController,
   CombatVfxManager,
+  addDustMotes,
   buildArticulatedBeast,
+  configureCinematicRenderer,
   createActorAnimController,
+  enableFloorShadows,
+  enableRigShadows,
+  shadowizeLight,
 } from './scene3d';
+import { CinematicOverlay } from './CinematicOverlay';
 
 export interface BeastColors {
   furColor: number;
@@ -55,15 +61,15 @@ export const BeastBreeding3D: React.FC<BeastBreeding3DProps> = ({
     camera.lookAt(0, 1.2, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    configureCinematicRenderer(renderer, { exposure: 1.14 });
     container.appendChild(renderer.domElement);
 
     scene.add(new THREE.HemisphereLight(0x9fd0ff, 0x120c18, 0.7));
     const key = new THREE.DirectionalLight(0xdff0ff, 1.8);
     key.position.set(5, 12, 6);
+    shadowizeLight(key, { size: 2048 });
     scene.add(key);
+    const dust = addDustMotes(scene, { count: 340, color: 0xc8ffe8, spread: 26, height: 8, size: 0.05 });
     const labGlow = new THREE.PointLight(mode === 'crossbreed' ? 0xb44bff : 0x3ee8d2, 2.2, 18, 1.6);
     labGlow.position.set(0, 2.4, 0);
     scene.add(labGlow);
@@ -73,6 +79,7 @@ export const BeastBreeding3D: React.FC<BeastBreeding3DProps> = ({
       new THREE.MeshStandardMaterial({ color: 0x121019, roughness: 0.9 })
     );
     floor.rotation.x = -Math.PI / 2;
+    enableFloorShadows(floor);
     scene.add(floor);
 
     // Aether vats (glowing cylinders) around the pen.
@@ -114,6 +121,9 @@ export const BeastBreeding3D: React.FC<BeastBreeding3DProps> = ({
     rigProgeny.root.scale.setScalar(0.001);
     scene.add(rigProgeny.root);
     const ctrlProgeny: ActorAnimController = createActorAnimController(rigProgeny, { phaseOffset: 0.3 });
+    enableRigShadows(rigA.root);
+    enableRigShadows(rigB.root);
+    enableRigShadows(rigProgeny.root);
 
     let raf = 0;
     let last = performance.now();
@@ -159,6 +169,7 @@ export const BeastBreeding3D: React.FC<BeastBreeding3DProps> = ({
       ctrlA.update(dt, elapsed, false);
       ctrlB.update(dt, elapsed, false);
       ctrlProgeny.update(dt, elapsed, false);
+      dust.update(dt, elapsed);
       vfx.update(dt, false);
       renderer.render(scene, camera);
     };
@@ -185,6 +196,7 @@ export const BeastBreeding3D: React.FC<BeastBreeding3DProps> = ({
       rigA.dispose();
       rigB.dispose();
       rigProgeny.dispose();
+      dust.dispose();
       vfx.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
@@ -201,6 +213,7 @@ export const BeastBreeding3D: React.FC<BeastBreeding3DProps> = ({
       </div>
       <div className="relative flex-1 min-h-[340px]">
         <div ref={containerRef} className="absolute inset-0" />
+        <CinematicOverlay intensity={0.6} />
         <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none">
           <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1 font-mono-num text-[11px] text-[#C6BAA6]">
             {parentAName} <span className="text-[#B778D6]">×</span> {parentBName}

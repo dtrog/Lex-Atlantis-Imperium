@@ -3,9 +3,15 @@ import * as THREE from 'three';
 import {
   ActorAnimController,
   CombatVfxManager,
+  addDustMotes,
   buildArticulatedHumanoid,
+  configureCinematicRenderer,
   createActorAnimController,
+  enableFloorShadows,
+  enableRigShadows,
+  shadowizeLight,
 } from './scene3d';
+import { CinematicOverlay } from './CinematicOverlay';
 
 export interface SlaveRanch3DProps {
   slaveNames: string[];
@@ -33,21 +39,22 @@ export const SlaveRanch3D: React.FC<SlaveRanch3DProps> = ({ slaveNames, onClose 
     camera.lookAt(0, 1.0, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    configureCinematicRenderer(renderer, { exposure: 1.16 });
     container.appendChild(renderer.domElement);
 
     scene.add(new THREE.HemisphereLight(0xffd6a0, 0x2a1e14, 1.0));
     const sun = new THREE.DirectionalLight(0xffcf8a, 2.1);
     sun.position.set(-6, 14, 6);
+    shadowizeLight(sun, { size: 2048 });
     scene.add(sun);
+    const dust = addDustMotes(scene, { count: 420, color: 0xe8c890, spread: 34, height: 8, size: 0.055 });
 
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(40, 30),
       new THREE.MeshStandardMaterial({ color: 0x4a3a26, roughness: 1 })
     );
     ground.rotation.x = -Math.PI / 2;
+    enableFloorShadows(ground);
     scene.add(ground);
 
     // Barn.
@@ -126,6 +133,7 @@ export const SlaveRanch3D: React.FC<SlaveRanch3DProps> = ({ slaveNames, onClose 
     rigs.push(victim);
     const victimCtrl = createActorAnimController(victim, { phaseOffset: 0.2 });
     victimCtrl.setState('move');
+    for (const r of rigs) enableRigShadows(r.root);
 
     let raf = 0;
     let last = performance.now();
@@ -179,6 +187,7 @@ export const SlaveRanch3D: React.FC<SlaveRanch3DProps> = ({ slaveNames, onClose 
         first.root.position.y = 0.2;
       }
 
+      dust.update(dt, elapsed);
       vfx.update(dt, false);
       renderer.render(scene, camera);
     };
@@ -203,6 +212,7 @@ export const SlaveRanch3D: React.FC<SlaveRanch3DProps> = ({ slaveNames, onClose 
       cancelAnimationFrame(firstResize);
       observer.disconnect();
       for (const r of rigs) r.dispose();
+      dust.dispose();
       vfx.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
@@ -217,6 +227,7 @@ export const SlaveRanch3D: React.FC<SlaveRanch3DProps> = ({ slaveNames, onClose 
       </div>
       <div className="relative flex-1 min-h-[340px]">
         <div ref={containerRef} className="absolute inset-0" />
+        <CinematicOverlay intensity={0.6} />
         <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none">
           <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1 font-mono-num text-[11px] text-[#C6BAA6]">
             Fields · Work to Death · Genetic Mutation Vat

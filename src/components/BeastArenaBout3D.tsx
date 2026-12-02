@@ -4,9 +4,15 @@ import {
   ActorAnimController,
   ArticulatedActorRig,
   CombatVfxManager,
+  addDustMotes,
   buildArticulatedBeast,
+  configureCinematicRenderer,
   createActorAnimController,
+  enableFloorShadows,
+  enableRigShadows,
+  shadowizeLight,
 } from './scene3d';
+import { CinematicOverlay } from './CinematicOverlay';
 
 export interface BeastArenaBoutProps {
   playerBeastName: string;
@@ -46,16 +52,16 @@ export const BeastArenaBout3D: React.FC<BeastArenaBoutProps> = ({
     camera.lookAt(0, 1, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    configureCinematicRenderer(renderer, { exposure: 1.15 });
     container.appendChild(renderer.domElement);
 
     const hemi = new THREE.HemisphereLight(0xffffff, 0x1a1620, 1.1);
     scene.add(hemi);
     const key = new THREE.DirectionalLight(0xfff2d8, 2.2);
     key.position.set(6, 12, 8);
+    shadowizeLight(key, { size: 2048 });
     scene.add(key);
+    const dust = addDustMotes(scene, { count: 360, color: 0xffd8a0, spread: 24, height: 7, size: 0.05 });
     const rim = new THREE.DirectionalLight(0xb83232, 0.9);
     rim.position.set(-6, 4, -6);
     scene.add(rim);
@@ -65,6 +71,7 @@ export const BeastArenaBout3D: React.FC<BeastArenaBoutProps> = ({
       new THREE.MeshStandardMaterial({ color: 0x1a1216, roughness: 0.95 })
     );
     floor.rotation.x = -Math.PI / 2;
+    enableFloorShadows(floor);
     scene.add(floor);
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(10, 0.12, 8, 64),
@@ -87,6 +94,8 @@ export const BeastArenaBout3D: React.FC<BeastArenaBoutProps> = ({
     enemyRig.root.rotation.y = -Math.PI / 2;
     scene.add(enemyRig.root);
     const enemyCtrl: ActorAnimController = createActorAnimController(enemyRig, { phaseOffset: 0.5 });
+    enableRigShadows(playerRig.root);
+    enableRigShadows(enemyRig.root);
 
     let raf = 0;
     let last = performance.now();
@@ -135,6 +144,7 @@ export const BeastArenaBout3D: React.FC<BeastArenaBoutProps> = ({
 
       playerCtrl.update(dt, clock.e, false);
       enemyCtrl.update(dt, clock.e, false);
+      dust.update(dt, elapsed);
       vfx.update(dt, false);
       renderer.render(scene, camera);
     };
@@ -160,6 +170,7 @@ export const BeastArenaBout3D: React.FC<BeastArenaBoutProps> = ({
       observer.disconnect();
       playerRig.dispose();
       enemyRig.dispose();
+      dust.dispose();
       vfx.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
@@ -175,6 +186,7 @@ export const BeastArenaBout3D: React.FC<BeastArenaBoutProps> = ({
       </div>
       <div className="relative flex-1 min-h-[360px]">
         <div ref={containerRef} className="absolute inset-0" />
+        <CinematicOverlay intensity={0.6} />
         <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none">
           <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1 font-mono-num text-[11px] text-[#C6BAA6]">
             {playerBeastName} <span className="text-[#C89B54]">vs</span> {enemyName}

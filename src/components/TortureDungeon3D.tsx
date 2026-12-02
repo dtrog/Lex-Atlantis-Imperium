@@ -3,9 +3,15 @@ import * as THREE from 'three';
 import {
   ActorAnimController,
   CombatVfxManager,
+  addDustMotes,
   buildArticulatedHumanoid,
+  configureCinematicRenderer,
   createActorAnimController,
+  enableFloorShadows,
+  enableRigShadows,
+  shadowizeLight,
 } from './scene3d';
+import { CinematicOverlay } from './CinematicOverlay';
 
 export interface TortureDungeon3DProps {
   prisonerNames: string[];
@@ -34,9 +40,7 @@ export const TortureDungeon3D: React.FC<TortureDungeon3DProps> = ({ prisonerName
     camera.lookAt(0, 1.1, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    configureCinematicRenderer(renderer, { exposure: 1.02 });
     container.appendChild(renderer.domElement);
 
     scene.add(new THREE.HemisphereLight(0x4a3a30, 0x080608, 0.4));
@@ -47,10 +51,15 @@ export const TortureDungeon3D: React.FC<TortureDungeon3DProps> = ({ prisonerName
       scene.add(t);
       torches.push(t);
     }
+    const keyLight = new THREE.DirectionalLight(0xffd8b0, 1.0);
+    keyLight.position.set(3, 10, 6);
+    shadowizeLight(keyLight, { size: 1024 });
+    scene.add(keyLight);
 
     const stoneMat = new THREE.MeshStandardMaterial({ color: 0x241f27, roughness: 0.96 });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(26, 16), new THREE.MeshStandardMaterial({ color: 0x18141c, roughness: 0.98 }));
     floor.rotation.x = -Math.PI / 2;
+    enableFloorShadows(floor);
     scene.add(floor);
     const backWall = new THREE.Mesh(new THREE.BoxGeometry(18, 8, 0.5), stoneMat);
     backWall.position.set(0, 3.6, -5);
@@ -76,6 +85,7 @@ export const TortureDungeon3D: React.FC<TortureDungeon3DProps> = ({ prisonerName
     }
 
     const vfx = new CombatVfxManager(scene);
+    const dust = addDustMotes(scene, { count: 380, color: 0xffc080, spread: 24, height: 6 });
     const prisonerRigs: Array<{ ctrl: ActorAnimController; base: number }> = [];
     const rigs: Array<ReturnType<typeof buildArticulatedHumanoid>> = [];
 
@@ -120,6 +130,7 @@ export const TortureDungeon3D: React.FC<TortureDungeon3DProps> = ({ prisonerName
     scene.add(executioner.root);
     rigs.push(executioner);
     const execCtrl = createActorAnimController(executioner, { phaseOffset: 0.2 });
+    for (const r of rigs) enableRigShadows(r.root);
 
     let raf = 0;
     let last = performance.now();
@@ -154,6 +165,7 @@ export const TortureDungeon3D: React.FC<TortureDungeon3DProps> = ({ prisonerName
 
       for (const p of prisonerRigs) p.ctrl.update(dt, elapsed, false);
       execCtrl.update(dt, elapsed, false);
+      dust.update(dt, elapsed);
       vfx.update(dt, false);
       renderer.render(scene, camera);
 
@@ -183,6 +195,7 @@ export const TortureDungeon3D: React.FC<TortureDungeon3DProps> = ({ prisonerName
       cancelAnimationFrame(firstResize);
       observer.disconnect();
       for (const r of rigs) r.dispose();
+      dust.dispose();
       vfx.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
@@ -197,6 +210,7 @@ export const TortureDungeon3D: React.FC<TortureDungeon3DProps> = ({ prisonerName
       </div>
       <div className="relative flex-1 min-h-[340px]">
         <div ref={containerRef} className="absolute inset-0" />
+        <CinematicOverlay intensity={0.7} />
         <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none">
           <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1 font-mono-num text-[11px] text-[#C6BAA6]">
             The Corridor of the Lex · Iron Chair · The Wheel · The Rack

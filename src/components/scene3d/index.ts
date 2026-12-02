@@ -52,3 +52,17 @@ export type {
   FloatingCalloutOptions,
   VfxManagerStats,
 } from './combatVfx3d';
+
+export {
+  configureCinematicRenderer,
+  shadowizeLight,
+  enableRigShadows,
+  enableFloorShadows,
+  addDustMotes,
+  ATMOSPHERE_MATERIALS,
+} from './atmosphere';
+export type {
+  CinematicRendererOptions,
+  DustMotesOptions,
+  DustMotesHandle,
+} from './atmosphere';
