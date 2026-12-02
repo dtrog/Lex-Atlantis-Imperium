@@ -511,8 +511,8 @@ export function executeDemoStep(
       const assertions: DemoAssertionResult[] = [
         {
           label: 'Mission 1 Vetting Trial (§9999.9999) Completed',
-          passed: state.vetting.completed && state.vetting.passedInquiryIds.length === 3,
-          detail: 'All 3 Vetting Inquiries + Initiation Duel verified',
+          passed: state.vetting.completed && state.vetting.passedInquiryIds.length === 4,
+          detail: 'All 4 Vetting Inquiries + Initiation Duel verified',
         },
         {
           label: '5-Seat BFT Doctrinal Office Promotion',

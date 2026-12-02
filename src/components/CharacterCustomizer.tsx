@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AI_COMPANIONS, ASSET_PATHS, CITIZEN_ROLES } from '../game/data';
 import { CHARACTER_TRAITS, computeInitialStatsAndSkills, getMoralAlignmentInfo, rollCharacterStats } from '../game/lifeSimEngine';
+import { computeMoralCompass } from '../game/morality';
 import { AICompanionId, CharacterProfile, CitizenRoleId, HouseSigilId, TraitId } from '../game/types';
 import { HouseSigilIcon } from './GothicIcons';
 
@@ -42,7 +43,11 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
     () => rollCharacterStats(roleId, traitIds, statSeed),
     [roleId, traitIds, statSeed]
   );
-  const moralPreview = useMemo(() => getMoralAlignmentInfo(preview.ethicalScore), [preview.ethicalScore]);
+  const compass = useMemo(
+    () => computeMoralCompass(traitIds, sigilId, companionId, preview.stats),
+    [traitIds, sigilId, companionId, preview.stats]
+  );
+  const moralPreview = useMemo(() => getMoralAlignmentInfo(compass.score), [compass.score]);
 
   const toggleTrait = (tid: TraitId) => {
     setTraitIds((prev) => {
@@ -196,8 +201,34 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
               <div className="flex items-center justify-between text-xs border-b border-[#342C26] pb-2">
                 <span className="font-display uppercase tracking-wider text-[#D4A44A]">Starting Profile</span>
                 <span className="font-mono-num text-[#7CE0C9]">
-                  {moralPreview.title} ({preview.ethicalScore >= 0 ? `+${preview.ethicalScore}` : preview.ethicalScore})
+                  {moralPreview.title} ({compass.score >= 0 ? `+${compass.score}` : compass.score})
                 </span>
+              </div>
+              {/* Moral compass range — evil ↔ good */}
+              <div className="space-y-1">
+                <div className="flex justify-between text-[9px] font-mono-num uppercase text-[#A39887]">
+                  <span className="text-[#F08E8E]">Extreme Evil</span>
+                  <span>Pragmatic</span>
+                  <span className="text-[#7CE0C9]">Pure Good</span>
+                </div>
+                <div className="relative h-2 w-full rounded bg-[#0F0D12] overflow-hidden">
+                  <div className="absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-[#5A1420] to-[#8A7A5A]" />
+                  <div className="absolute inset-y-0 right-0 w-1/2 bg-gradient-to-r from-[#8A7A5A] to-[#1B5A4A]" />
+                  <div
+                    className="absolute top-1/2 -translate-y-1/2 h-4 w-1.5 rounded bg-[#F5DBA0] shadow-[0_0_6px_rgba(245,219,160,0.8)]"
+                    style={{ left: `${((compass.score + 100) / 200) * 100}%` }}
+                  />
+                </div>
+              </div>
+              <div className="space-y-0.5 pt-1">
+                {compass.parts.map((p) => (
+                  <div key={p.source} className="flex items-center justify-between text-[10px] font-mono-num">
+                    <span className="text-[#A39887]">{p.source} · {p.label}</span>
+                    <span className={p.delta >= 0 ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
+                      {p.delta >= 0 ? `+${p.delta}` : p.delta}
+                    </span>
+                  </div>
+                ))}
               </div>
               <div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono-num">
                 <span>MGT <strong className="text-[#F5DBA0]">{preview.stats.might}</strong></span>

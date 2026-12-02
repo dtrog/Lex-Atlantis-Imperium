@@ -89,6 +89,33 @@ export const VETTING_INQUIRIES: VettingInquiryDef[] = [
       },
     ],
   },
+  {
+    id: 'vet_morality',
+    pillar: 'Moral Character',
+    clauseRef: '§8.6 Ethical Debt & Codex Morum',
+    question:
+      'Examinator-III leans forward. “The Lex cares not whether you are saint or serpent, but it will know which. Before we seal your citizenship — a captive has stolen bread to feed a starving child. What is your ruling?”',
+    options: [
+      {
+        label: 'Feed them both from the Imperium\u2019s granary, and let the theft pass unrecorded.',
+        isAligned: true,
+        ethicalShift: 12,
+        examinatorReply: 'Recorded. A heart that forgives the hungry will be watched with warmth, not suspicion.',
+      },
+      {
+        label: 'Punish the theft by the letter of the Lex, but send the child to the commons kitchens.',
+        isAligned: true,
+        ethicalShift: 2,
+        examinatorReply: 'Recorded. Law and mercy balanced — a pragmatic conscience.',
+      },
+      {
+        label: 'Whip the thief publicly, and make the child watch. Hunger is no excuse for theft.',
+        isAligned: true,
+        ethicalShift: -14,
+        examinatorReply: 'Recorded. A ruler who wrings order from pity is one the court will not forget.',
+      },
+    ],
+  },
 ];
 
 /**
@@ -163,14 +190,42 @@ export const VETTING_INQUIRY_VARIANTS: VettingInquiryDef[] = [
       },
     ],
   },
+  {
+    id: 'vet_morality_alt',
+    pillar: 'Moral Character',
+    clauseRef: '§9.10 Mirrored Punishment & §8.13 Schuld',
+    question:
+      'Examinator-III asks without malice: “A rival Councillor has wronged you in open session and now grovels for forgiveness. What does your soul demand?”',
+    options: [
+      {
+        label: 'Forgive them openly — the Imperium is stronger when its Councillors reconcile.',
+        isAligned: true,
+        ethicalShift: 14,
+        examinatorReply: 'Recorded. Forgiveness is the rarer virtue; the court notes it.',
+      },
+      {
+        label: 'Forgive them, but require a public confession and a year of penance.',
+        isAligned: true,
+        ethicalShift: 3,
+        examinatorReply: 'Recorded. Justice tempered by mercy, and order preserved.',
+      },
+      {
+        label: 'Demand the Mirrored Punishment (§9.10) — let their household pay for the slight.',
+        isAligned: true,
+        ethicalShift: -16,
+        examinatorReply: 'Recorded. A soul that mirrors pain back upon a rival\u2019s kin will be feared, and feared deeply.',
+      },
+    ],
+  },
 ];
 
-/** Deterministically assembles the Trial of Spirit — three questions, one per pillar. */
+/** Deterministically assembles the Trial of Spirit — one question per pillar. */
 export function generateVettingInquiries(seed: number): VettingInquiryDef[] {
   const pillars: Array<VettingInquiryDef['pillar']> = [
     'Ethical Confrontation',
     'Doctrinal Understanding',
     'Loyalty Inquiry',
+    'Moral Character',
   ];
   return pillars.map((pillar, idx) => {
     const base = VETTING_INQUIRIES.find((q) => q.pillar === pillar)!;
@@ -1005,6 +1060,7 @@ export function answerVettingInquiry(
   const updated: CampaignState = {
     ...campaign,
     dinarii: campaign.dinarii + (alreadyPassed ? 0 : 25),
+    ethicalScore: Math.max(-100, Math.min(100, campaign.ethicalScore + (alreadyPassed ? 0 : option.ethicalShift ?? 0))),
     vetting: {
       ...campaign.vetting,
       passedInquiryIds: nextPassed,

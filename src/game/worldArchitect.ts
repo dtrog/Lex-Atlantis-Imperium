@@ -481,7 +481,7 @@ export function diagnoseCampaignState(campaign: CampaignState): StateAnomaly[] {
       id: 'anom_vetting_stuck',
       severity: 'critical',
       field: 'vetting.completed',
-      description: 'All 3 Vetting Inquiries and the Regula Octava Duel are complete, yet Civis Atlantis promotion did not finalize.',
+      description: 'All Vetting Inquiries (including the Moral Character interview) and the Regula Octava Duel are complete, yet Civis Atlantis promotion did not finalize.',
       fixSummary: 'Finalize Vetting Trial and grant Civis Atlantis office immediately.',
     });
   }

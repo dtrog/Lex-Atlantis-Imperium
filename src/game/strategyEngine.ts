@@ -25,6 +25,7 @@ import { accrueEnergy } from './diplomacyEngine';
 import { recordDeed } from './deedsEngine';
 import { stepSlaveEconomy } from './slaveEconomyEngine';
 import { stepImperialFinance } from './financeEngine';
+import { computeMoralCompass } from './morality';
 import { getImperialDictate, LINEAGE_DICTATE_IDS, type ImperialDictateEffect } from './imperialDictates';
 import {
   completeVettingDuel,
@@ -227,8 +228,11 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     typeof profile.statSeed === 'number'
       ? rollCharacterStats(profile.roleId, profile.traitIds ?? [], profile.statSeed)
       : null;
-  const { stats, skills, ethicalScore } =
+  const { stats, skills } =
     rolledStats ?? computeInitialStatsAndSkills(profile.roleId, profile.traitIds ?? []);
+  // The full moral compass: traits + stats + lineage (sigil) + AI companion.
+  const moralCompass = computeMoralCompass(profile.traitIds ?? [], profile.sigilId, profile.companionId, stats);
+  const initialEthicalScore = moralCompass.score;
 
   const initialNations = INITIAL_NATIONS.map((n) => ({ ...n }));
   const initialFactions = INITIAL_RIVAL_FACTIONS.map((f) => ({
@@ -349,7 +353,7 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
       theftsPulled: 0,
       manipulationsPulled: 0,
     },
-    ethicalScore,
+    ethicalScore: initialEthicalScore,
     characterStats: stats,
     civicSkills: skills,
     marketListings: INITIAL_MARKET_LISTINGS.map((m) => ({

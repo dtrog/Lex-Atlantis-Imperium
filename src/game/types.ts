@@ -482,13 +482,15 @@ export interface DoctrinalOfficeDef {
 
 export interface VettingInquiryDef {
   id: string;
-  pillar: 'Ethical Confrontation' | 'Doctrinal Understanding' | 'Loyalty Inquiry';
+  pillar: 'Ethical Confrontation' | 'Doctrinal Understanding' | 'Loyalty Inquiry' | 'Moral Character';
   clauseRef: string;
   question: string;
   options: Array<{
     label: string;
     isAligned: boolean;
     examinatorReply: string;
+    /** Shifts the player's moral alignment when chosen (morality questions). */
+    ethicalShift?: number;
   }>;
 }
 

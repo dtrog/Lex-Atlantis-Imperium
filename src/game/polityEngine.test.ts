@@ -50,7 +50,7 @@ test('Mission 1 Vetting Trial promotes Civis Aspirans to Civis Atlantis and insc
     assert.equal(res.accepted, true);
     state = res.state;
   }
-  assert.equal(state.vetting.passedInquiryIds.length, 3);
+  assert.equal(state.vetting.passedInquiryIds.length, 4);
 
   state = completeVettingDuel(state);
   assert.equal(state.vetting.completed, true);
