@@ -2,13 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import {
+  attemptAdultery,
+  bribeSpouse,
   consultChildren,
+  defySpouseDemand,
   disciplineSpouse,
   initialSpouseState,
   moodForGrievance,
   satisfySpouseDemand,
   stepSpouseDynamics,
 } from './spouseDynamics';
+import { evaluateEnding } from './strategyEngine';
 import type { CampaignState, DynastyHeir } from './types';
 
 const PROFILE = {
@@ -118,4 +122,64 @@ test('consultChildren reports abuse and may lie to protect a parent', () => {
   const report = consultChildren(abused);
   assert.ok(report, 'children can be consulted');
   assert.ok(report!.accuses === 'spouse' || report!.accuses === 'player', 'a report names a party');
+});
+
+test('defying a demand spares the children but enrages the spouse', () => {
+  const base = withSpouse(createInitialCampaign(PROFILE));
+  const state: CampaignState = {
+    ...base,
+    spouseState: {
+      ...initialSpouseState(),
+      grievance: 40,
+      mood: 'restless',
+      demand: { kind: 'eliminate_heirs', label: 'demands the removal of the heir(s)', amount: 1 },
+    },
+  };
+  const res = defySpouseDemand(state);
+  assert.ok(res.state.dynasty.heirs.length === 1, 'the heirs are spared');
+  assert.ok(res.state.spouseState!.grievance > 40, 'the spouse is enraged');
+});
+
+test('obeying an eliminate-heirs demand removes the heirs and brands infanticide', () => {
+  const base = withSpouse(createInitialCampaign(PROFILE));
+  const state: CampaignState = {
+    ...base,
+    spouseState: {
+      ...initialSpouseState(),
+      grievance: 40,
+      mood: 'restless',
+      demand: { kind: 'eliminate_heirs', label: 'demands the removal of the heir(s)', amount: 1 },
+    },
+  };
+  const res = satisfySpouseDemand(state);
+  assert.equal(res.ok, true);
+  assert.equal(res.state.dynasty.heirs.length, 0, 'the heir is removed');
+  assert.ok(res.state.deeds.some((d) => d.kind === 'infanticide'));
+});
+
+test('adultery produces a secret offspring or brands the Adulterer', () => {
+  const base = { ...withSpouse(createInitialCampaign(PROFILE)), slaves: [{
+    id: 'slave_test', name: 'Draven', gender: 'male' as const, origin: 'Raid', capturedCycle: 0,
+    stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+    working: false, health: 80, workRate: 40, rations: 'full' as const,
+  }] };
+  const res = attemptAdultery(base, 'slave_test');
+  assert.equal(res.ok, true);
+  const hadOffspring = res.state.dynasty.heirs.length > base.dynasty.heirs.length;
+  const branded = res.state.deeds.some((d) => d.kind === 'adultery');
+  assert.ok(hadOffspring || branded, 'either a secret child or an Adulterer brand');
+});
+
+test('bribery soothes the spouse at a cost', () => {
+  const base = { ...withSpouse(createInitialCampaign(PROFILE)), dinarii: 1000 };
+  const state: CampaignState = { ...base, spouseState: { ...initialSpouseState(), grievance: 50, mood: 'resentful' } };
+  const res = bribeSpouse(state);
+  assert.equal(res.ok, true);
+  assert.equal(res.state.dinarii, 900);
+  assert.ok(res.state.spouseState!.grievance < 50);
+});
+
+test('a murdered sovereign triggers the spouse_murder defeat', () => {
+  const base = { ...withSpouse(createInitialCampaign(PROFILE)), murderedBySpouse: true };
+  assert.equal(evaluateEnding(base), 'spouse_murder');
 });

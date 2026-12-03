@@ -68,7 +68,8 @@ export type DeedKind =
   | 'reform'
   | 'mercy'
   | 'education'
-  | 'charity';
+  | 'charity'
+  | 'adultery';
 
 export interface DeedEntry {
   id: string;
@@ -518,9 +519,9 @@ export interface DynastyState {
 export type SpouseMood = 'content' | 'restless' | 'resentful' | 'vengeful' | 'broken';
 
 export interface SpouseDemand {
-  kind: 'status' | 'money' | 'child' | 'slave';
+  kind: 'status' | 'money' | 'child' | 'slave' | 'eliminate_heirs';
   label: string;
-  /** DA owed (for 'money'); the target count for children/slaves. */
+  /** DA owed (for 'money'); the target count for children/slaves/heirs. */
   amount: number;
 }
 
@@ -559,7 +560,8 @@ export type EndingId =
   | 'shadow_syndicate'
   | 'perpetual_dynasty'
   | 'codex_infamiae_exile'
-  | 'companion_exile';
+  | 'companion_exile'
+  | 'spouse_murder';
 
 export type DoctrinalOfficeId =
   | 'aspirans'
@@ -1510,6 +1512,8 @@ export interface CampaignState {
   dynasty: DynastyState;
   /** The spouse's household temperament and grievances (when married). */
   spouseState?: SpouseState | null;
+  /** Set when the spouse has slain the sovereign — a terminal defeat. */
+  murderedBySpouse?: boolean;
   /** Cycles remaining of infrastructure fortification against enemy attacks. */
   infrastructureFortifiedCycles?: number;
   pets: BeastCompanion[];

@@ -69,7 +69,7 @@ import {
   tutorHeir,
   welcomeHeir,
 } from './game/lifeSimEngine';
-import { satisfySpouseDemand, disciplineSpouse } from './game/spouseDynamics';
+import { satisfySpouseDemand, disciplineSpouse, defySpouseDemand, bribeSpouse, attemptAdultery } from './game/spouseDynamics';
 import {
   answerVettingInquiry,
   applyForDoctrinalOffice,
@@ -1038,6 +1038,25 @@ export default function App() {
             onDisciplineSpouse={() => {
               audioEngine.playClick();
               const res = disciplineSpouse(campaign);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onDefySpouse={() => {
+              audioEngine.playClick();
+              const res = defySpouseDemand(campaign);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onBribeSpouse={() => {
+              audioEngine.playSealStamp();
+              const res = bribeSpouse(campaign);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onAdultery={() => {
+              audioEngine.playClick();
+              const slave = campaign.slaves.find((s) => s.health > 0);
+              const res = slave ? attemptAdultery(campaign, slave.id) : { state: campaign, ok: false, message: 'You have no slave.' };
               setCampaign(res.state);
               return { ok: res.ok, message: res.message };
             }}

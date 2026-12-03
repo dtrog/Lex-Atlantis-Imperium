@@ -26,6 +26,7 @@ export const DEED_DEFINITIONS: Record<DeedKind, { label: string; epithet: string
   mercy: { label: 'Showed mercy', epithet: 'Merciful', ethical: 20 },
   education: { label: 'Educated a citizen', epithet: 'Pedagogue', ethical: 15 },
   charity: { label: 'Gave to the commons', epithet: 'Benefactor', ethical: 12 },
+  adultery: { label: 'Committed adultery', epithet: 'Adulterer', ethical: -12 },
 };
 
 /** Record an ethical or unethical deed, updating the ledger and notoriety. */

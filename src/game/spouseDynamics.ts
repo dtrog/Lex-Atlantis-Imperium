@@ -7,8 +7,10 @@
  *
  * Deterministic (seeded by cycle + spouse), like the rest of the engine.
  */
-import type { CampaignState, SpouseDemand, SpouseMood, SpouseState } from './types';
+import type { CampaignState, DynastyHeir, SpouseDemand, SpouseMood, SpouseState } from './types';
 import { mulberry32 } from './lifeSimEngine';
+import { consumeSentient } from './beastLabEngine';
+import { recordDeed } from './deedsEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -35,13 +37,16 @@ export function moodForGrievance(grievance: number): SpouseMood {
 
 function rollDemand(rng: () => number, campaign: CampaignState): SpouseDemand {
   const roll = rng();
-  if (roll < 0.3) {
+  if (roll < 0.25) {
     return { kind: 'status', label: 'demands an elevation of the household’s standing', amount: 1 };
   }
-  if (roll < 0.55) {
+  if (roll < 0.5) {
     return { kind: 'money', label: 'demands a sum for the household', amount: 60 + Math.round(campaign.dinarii * 0.1) };
   }
-  if (roll < 0.8) {
+  if (roll < 0.7 && campaign.dynasty.heirs.length > 0) {
+    return { kind: 'eliminate_heirs', label: 'demands the removal of the heir(s)', amount: 1 };
+  }
+  if (roll < 0.85) {
     return { kind: 'child', label: 'demands another heir', amount: 1 };
   }
   return { kind: 'slave', label: 'demands a slave for the household', amount: 1 };
@@ -94,11 +99,21 @@ export function stepSpouseDynamics(campaign: CampaignState): CampaignState {
   }
 
   if (next.runaway) {
-    state = {
-      ...state,
-      dynasty: { ...state.dynasty, spouseAgentId: null, spouseName: null, marriedCycle: null },
-      markusBriefing: `${spouse} has fled the household in despair.`,
-    };
+    // A vengeful, evil spouse may turn on the sovereign instead of fleeing.
+    const rng2 = mulberry32(campaign.cycle * 5519 + spouse.length * 7 + (spouseEvil(campaign) ? 13 : 0));
+    if (spouseEvil(campaign) && rng2() < 0.5) {
+      state = {
+        ...state,
+        murderedBySpouse: true,
+        markusBriefing: `${spouse} has turned on you — a blade in the dark.`,
+      };
+    } else {
+      state = {
+        ...state,
+        dynasty: { ...state.dynasty, spouseAgentId: null, spouseName: null, marriedCycle: null },
+        markusBriefing: `${spouse} has fled the household in despair.`,
+      };
+    }
   }
 
   return state;
@@ -129,6 +144,17 @@ export function satisfySpouseDemand(campaign: CampaignState): { state: CampaignS
   } else if (demand.kind === 'child') {
     state = { ...campaign };
     message = `You promised another heir — ${spouse} is content, for now.`;
+  } else if (demand.kind === 'eliminate_heirs') {
+    if (campaign.dynasty.heirs.length === 0) {
+      return { state: campaign, ok: false, message: 'There are no heirs to remove.' };
+    }
+    let after = campaign;
+    const removed = campaign.dynasty.heirs.slice(0, demand.amount);
+    for (const heir of removed) {
+      after = consumeSentient(after, heir.id, 'heir');
+    }
+    state = recordDeed(after, 'infanticide', `Removed heir(s) to satisfy ${spouse}.`);
+    message = `You sacrificed the heir(s) to keep ${spouse}.`;
   } else {
     state = { ...campaign, dominance: clamp(campaign.dominance + 1, 0, 100) };
     message = `You elevated the household's standing — ${spouse} is mollified.`;
@@ -141,6 +167,24 @@ export function satisfySpouseDemand(campaign: CampaignState): { state: CampaignS
     mood: moodForGrievance(clamp(s.grievance - 30, 0, 100)),
   };
   return { state: { ...state, spouseState: next, markusBriefing: message }, ok: true, message };
+}
+
+/** Refuse the spouse's demand — the children live, but the spouse's grievance festers. */
+export function defySpouseDemand(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  const spouse = campaign.dynasty.spouseName;
+  const s = campaign.spouseState;
+  if (!spouse || !s?.demand) return { state: campaign, ok: false, message: 'Your spouse has no outstanding demand.' };
+  const next: SpouseState = {
+    ...s,
+    demand: null,
+    grievance: clamp(s.grievance + 25, 0, 100),
+    mood: moodForGrievance(clamp(s.grievance + 25, 0, 100)),
+  };
+  return {
+    state: { ...campaign, spouseState: next, markusBriefing: `${spouse} is enraged by your refusal.` },
+    ok: true,
+    message: `You refused ${spouse}'s demand.`,
+  };
 }
 
 /** Discipline the spouse — necessary at times, but it can backfire. */
@@ -204,5 +248,92 @@ export function consultChildren(campaign: CampaignState): ChildReport | null {
     report: `${heir.name}: "${spouse ?? 'Mother'} struck us when you were away. Please do something."`,
     lying: false,
     accuses: 'spouse',
+  };
+}
+
+/**
+ * Attempt adultery with a slave to produce offspring for the arena. Only one
+ * spouse is allowed — if the affair is discovered, the sovereign is branded an
+ * Adulterer, and an evil spouse may poison and slay the sovereign.
+ */
+export function attemptAdultery(
+  campaign: CampaignState,
+  slaveId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const spouse = campaign.dynasty.spouseName;
+  if (!spouse) return { state: campaign, ok: false, message: 'You have no spouse to betray.' };
+  const slave = campaign.slaves.find((s) => s.id === slaveId && s.health > 0);
+  if (!slave) return { state: campaign, ok: false, message: 'Choose a living slave.' };
+
+  const rng = mulberry32(campaign.cycle * 4051 + slaveId.length * 23 + spouse.length * 11);
+  const caught = rng() < 0.5;
+
+  if (!caught) {
+    // A hidden bastard heir, usable in the child games.
+    const bastard: DynastyHeir = {
+      id: `heir_bastard_${campaign.cycle}_${campaign.dynasty.heirs.length}`,
+      name: `Bastard of ${slave.name.split(' ')[0]}`,
+      gender: 'male',
+      stats: { ...slave.stats },
+      generation: campaign.dynasty.generation + 1,
+      bornCycle: campaign.cycle,
+      ageCycles: 1,
+      parentSpouseName: slave.name,
+      inheritedTraitIds: [],
+      potentialStats: {},
+      doctrineFocus: 'Martial',
+      isDesignatedHeir: false,
+      tutoringLevel: 0,
+      affinity: 30,
+      politicalStance: 'Shadow Intrigue',
+      autonomyMood: 'Restless',
+      willingToJoinMission: true,
+    };
+    return {
+      state: {
+        ...campaign,
+        dynasty: { ...campaign.dynasty, heirs: [...campaign.dynasty.heirs, bastard] },
+        markusBriefing: `A hidden child of ${slave.name} is born. It may yet fight for the house.`,
+      },
+      ok: true,
+      message: `A secret offspring is born: ${bastard.name}.`,
+    };
+  }
+
+  // Caught — brand the Adulterer, and risk the spouse's wrath.
+  let state = recordDeed(campaign, 'adultery', `Committed adultery with the slave ${slave.name}.`);
+  state = {
+    ...state,
+    spouseState: {
+      ...(state.spouseState ?? initialSpouseState()),
+      grievance: clamp((state.spouseState?.grievance ?? 0) + 40, 0, 100),
+      mood: moodForGrievance(clamp((state.spouseState?.grievance ?? 0) + 40, 0, 100)),
+    },
+    markusBriefing: `${spouse} has discovered your adultery.`,
+  };
+
+  // An evil spouse may poison the sovereign.
+  if (spouseEvil(campaign) && rng() < 0.35) {
+    state = { ...state, murderedBySpouse: true, markusBriefing: `${spouse} has poisoned you for the betrayal.` };
+  }
+  return { state, ok: true, message: 'Your adultery has been discovered.' };
+}
+
+/** Bribe the spouse to smooth over the household — costly, but quieter than discipline. */
+export function bribeSpouse(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  const spouse = campaign.dynasty.spouseName;
+  const s = campaign.spouseState;
+  if (!spouse || !s) return { state: campaign, ok: false, message: 'You have no spouse to bribe.' };
+  const cost = 100;
+  if (campaign.dinarii < cost) return { state: campaign, ok: false, message: `A bribe requires ${cost} DA.` };
+  const next: SpouseState = {
+    ...s,
+    grievance: clamp(s.grievance - 25, 0, 100),
+    mood: moodForGrievance(clamp(s.grievance - 25, 0, 100)),
+  };
+  return {
+    state: { ...campaign, dinarii: campaign.dinarii - cost, spouseState: next, markusBriefing: `${spouse} is placated — for now.` },
+    ok: true,
+    message: `You bribed ${spouse} (-${cost} DA).`,
   };
 }

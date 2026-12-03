@@ -73,6 +73,9 @@ interface PolityViewProps {
   onDissolveMarriage: () => { ok: boolean; message: string };
   onSatisfySpouse: () => { ok: boolean; message: string };
   onDisciplineSpouse: () => { ok: boolean; message: string };
+  onDefySpouse: () => { ok: boolean; message: string };
+  onBribeSpouse: () => { ok: boolean; message: string };
+  onAdultery: () => { ok: boolean; message: string };
   onWelcomeHeir: (heirName: string, doctrineFocus: HeirDoctrineFocus) => { ok: boolean; message: string };
   onTutorHeir: (heirId: string) => { ok: boolean; message: string };
   onDesignateHeir: (heirId: string) => void;
@@ -201,6 +204,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onDissolveMarriage,
   onSatisfySpouse,
   onDisciplineSpouse,
+  onDefySpouse,
+  onBribeSpouse,
+  onAdultery,
   onWelcomeHeir,
   onTutorHeir,
   onDesignateHeir,
@@ -2392,6 +2398,29 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         >
                           Discipline
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setInteractionNotice(onDefySpouse().message)}
+                          className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]"
+                        >
+                          Refuse
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setInteractionNotice(onBribeSpouse().message)}
+                          className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
+                        >
+                          Bribe
+                        </button>
+                        {campaign.slaves.some((s) => s.health > 0) && (
+                          <button
+                            type="button"
+                            onClick={() => setInteractionNotice(onAdultery().message)}
+                            className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]"
+                          >
+                            Adultery
+                          </button>
+                        )}
                       </div>
                       {(() => {
                         const report = consultChildren(campaign);

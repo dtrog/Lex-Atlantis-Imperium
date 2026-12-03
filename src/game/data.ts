@@ -1334,6 +1334,17 @@ export const ENDINGS: Record<string, EndingDefinition> = {
       '“Even the loyal have a ledger, and yours was written in their blood. The Imperium keeps no master who breaks his own companion.” — Markus Vellus',
     lexVerdict: 'EXECUTED UNDER §1.4 IUSSUM EXILII & §9.9 MIRRORED PUNISHMENT',
   },
+  spouse_murder: {
+    id: 'spouse_murder',
+    title: 'Ending VI: The Widow’s Blade',
+    subtitle: 'Slain by Your Own Consort — §0.7 Domus Imperii',
+    victory: false,
+    epilogue:
+      'The household you neglected finally turned. In the small hours your consort — wounded past restraint, or simply beyond caring — crossed the peristyle with a blade and ended your reign in the marriage bed. The Imperium notes the irony: the empire that could not be conquered fell to the one who knew it best.',
+    markusFinalWords:
+      '“You forgot the first law of the house, Sovereign: the loyal are only loyal while they are loved. The Imperium keeps no master who breaks his own consort.” — Markus Vellus',
+    lexVerdict: 'DECREED UNDER §0.7 DOMUS IMPERII & §9.9 MIRRORED PUNISHMENT',
+  },
 };
 
 export const POLITICAL_DESIGN_SECTIONS = [

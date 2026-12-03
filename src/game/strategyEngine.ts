@@ -151,6 +151,9 @@ export function evaluateEnding(campaign: CampaignState): EndingId | null {
   if (campaign.alignment.ethicalDebt >= 24 && campaign.dominance < 85) {
     return 'codex_infamiae_exile';
   }
+  if (campaign.murderedBySpouse) {
+    return 'spouse_murder';
+  }
   return null;
 }
 
