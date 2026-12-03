@@ -203,7 +203,7 @@ export const DEMO_WALKTHROUGH_STEPS: DemoStepSpec[] = [
     chapterTag: 'ACT II · STATECRAFT',
     durationMs: 4500,
     coveredFeatures: [
-      '10 Geopolitical Nations',
+      '6 Geopolitical Nations',
       '§A.7 AMS Trade Corridors & 5% Tax',
       'Live AI Regulation News Parsing',
       'Geopolitical Countermeasure Resolution',

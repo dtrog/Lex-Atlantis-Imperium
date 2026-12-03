@@ -26,6 +26,14 @@
 | **[`docs/swarms-and-agents.md`](docs/swarms-and-agents.md)** | **Swarms & Agents**: the purpose of Multi-Agent Task Forces, specialties, autonomy modes, operations, BFT consensus, handoffs, and how the AI Companion guides you through them in-game |
 | **[`docs/artwork-gallery.md`](docs/artwork-gallery.md)** | **The Imperium Artwork Gallery**: 20 bespoke SVG lore plates for eugenics, beasts, the Legio Superorganico, the Faith, the Operative Cadre, infiltration, Zersetzung & state control |
 | **[`docs/feature-overview-good-and-evil.md`](docs/feature-overview-good-and-evil.md)** | **Complete Feature Overview (Good & Evil)**: every feature listed by good/evil path, mapped to real-world psy-war/intelligence/interrogation doctrine (KUBARK, Mitrokhin, OSS Simple Sabotage, Stasi Zersetzung, Gudjonsson, Educing Information) with full bibliography + doctrine extensions |
+| **[`docs/religion-engine.md`](docs/religion-engine.md)** | **The Faith**: declaring Atlantis a state religion (≥85% dominance) and deifying the Imperator — the open-ended capstone |
+| **[`docs/energy-and-diplomacy.md`](docs/energy-and-diplomacy.md)** | **Energy, Technology & Covert Diplomacy**: power plants, tech research, sabotage, government overthrow, five-year plans & wonder weapons |
+| **[`docs/finance-engine.md`](docs/finance-engine.md)** | **The Fiscus**: personal & imperial treasuries, interest-bearing debt, transfers and embezzlement |
+| **[`docs/infiltration-engine.md`](docs/infiltration-engine.md)** | **Infiltration**: infiltrating governments, rewriting foreign laws, and swaying public opinion |
+| **[`docs/benevolence-engine.md`](docs/benevolence-engine.md)** | **Benevolence**: the good path — abolition, emancipation, democratization, healing and honest alliances |
+| **[`docs/skill-tree.md`](docs/skill-tree.md)** | **Skill Mastery**: the 30-node, six-branch doctrinal skill tree and its stat/ability bonuses |
+| **[`docs/language-forge-engine.md`](docs/language-forge-engine.md)** | **The Language Forge**: swarm command languages and the Lingua Franca |
+| **[`docs/music-engine.md`](docs/music-engine.md)** | **The Music Hall**: the four-track procedural cyber-Roman soundtrack |
 
 > **📖 Read everything in-game.** The **Codex → Documentation** tab now renders *this file, the README, and every `docs/*.md` guide* directly inside the game (served live from `/api/docs`), so no guide is stranded in the repository. The **feature-overview** guide is the complete, indexed feature reference; the topic guides below drill into each system.
 
@@ -38,19 +46,30 @@
 | `DOCUMENTATION.md` (master overview) | ✅ | ✅ |
 | `README.md` | ✅ | ✅ |
 | `docs/ai-architecture-multi-llm-and-testing.md` | ✅ | ✅ |
+| `docs/artwork-gallery.md` | ✅ | ✅ |
 | `docs/doctrine-lore-expansion.md` | ✅ | ✅ |
 | `docs/eugenics-doctrine.md` | ✅ | ✅ |
 | `docs/feature-overview-good-and-evil.md` | ✅ | ✅ |
 | `docs/gameplay-complete-guide.md` | ✅ | ✅ |
+| `docs/imperial-missions.md` | ✅ | ✅ |
 | `docs/latest-mechanics-guide.md` | ✅ | ✅ |
 | `docs/lore-doctrine-and-culture.md` | ✅ | ✅ |
 | `docs/pets-and-beasts.md` | ✅ | ✅ |
 | `docs/political-manipulation-design.md` | ✅ | ✅ |
 | `docs/servitude-and-the-slaver.md` | ✅ | ✅ |
 | `docs/slaver-economy-guide.md` | ✅ | ✅ |
+| `docs/swarms-and-agents.md` | ✅ | ✅ |
 | `docs/zersetzung-and-propaganda.md` | ✅ | ✅ |
+| `docs/religion-engine.md` | ✅ | ✅ |
+| `docs/energy-and-diplomacy.md` | ✅ | ✅ |
+| `docs/finance-engine.md` | ✅ | ✅ |
+| `docs/infiltration-engine.md` | ✅ | ✅ |
+| `docs/benevolence-engine.md` | ✅ | ✅ |
+| `docs/skill-tree.md` | ✅ | ✅ |
+| `docs/language-forge-engine.md` | ✅ | ✅ |
+| `docs/music-engine.md` | ✅ | ✅ |
 
-All 14 documents are present and readable in-game.
+All 25 documents are present and readable in-game.
 
 ---
 
