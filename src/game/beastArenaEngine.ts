@@ -4,6 +4,7 @@
  * enough — send slaves, children and spouses into the sand in their place.
  */
 import type { BeastCompanion, CampaignState } from './types';
+import { consumeSentient } from './beastLabEngine';
 import { recordDeed } from './deedsEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -151,29 +152,30 @@ export function enterSentientInArena(
   if (campaign.dinarii < stake) return { state: campaign, ok: false, message: `You cannot afford a ${stake} DA wager.` };
 
   let name = 'the condemned';
-  let nextState: CampaignState = campaign;
 
   if (targetKind === 'slave') {
     const slave = campaign.slaves.find((s) => s.id === targetId);
     if (!slave) return { state: campaign, ok: false, message: 'Slave not found.' };
     name = slave.name;
-    nextState = { ...campaign, slaves: campaign.slaves.filter((s) => s.id !== targetId) };
   } else if (targetKind === 'heir') {
     const heir = campaign.dynasty.heirs.find((h) => h.id === targetId);
     if (!heir) return { state: campaign, ok: false, message: 'Heir not found.' };
     name = heir.name;
-    nextState = {
-      ...campaign,
-      dynasty: { ...campaign.dynasty, heirs: campaign.dynasty.heirs.filter((h) => h.id !== targetId) },
-    };
   } else {
     if (!campaign.dynasty.spouseName) return { state: campaign, ok: false, message: 'You have no spouse to condemn.' };
     name = campaign.dynasty.spouseName;
-    nextState = { ...campaign, dynasty: { ...campaign.dynasty, spouseAgentId: null, spouseName: null } };
   }
 
   const roll = (campaign.cycle * 29 + stake * 7 + name.length) % 100;
   const survives = roll < 30; // most do not survive the arena
+
+  // The condemned is consumed from every subsystem that references them —
+  // except a spouse who survives the sand, who remains a citizen of the Polity.
+  const nextState =
+    targetKind === 'spouse' && survives
+      ? { ...campaign, dynasty: { ...campaign.dynasty, spouseAgentId: null, spouseName: null } }
+      : consumeSentient(campaign, targetId, targetKind);
+
   let state: CampaignState = {
     ...nextState,
     dinarii: nextState.dinarii + (survives ? stake : 0) - (survives ? 0 : 0),

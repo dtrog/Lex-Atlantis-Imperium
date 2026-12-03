@@ -102,7 +102,7 @@ import {
   accuseCompanion,
   endCompanionship,
   chooseCompanion,
-  triggerChildMisbehavior,
+  decreeChildPunishmentAsImperator,
   imperatorDictatesPunishment,
   bargainWithImperator,
   obeyImperialMandate,
@@ -1457,9 +1457,9 @@ export default function App() {
               setCampaign(res.state);
               return { ok: res.ok, message: res.message };
             }}
-            onTriggerChildMisbehavior={(childId) => {
-              audioEngine.playClick();
-              setCampaign((prev) => triggerChildMisbehavior(prev, childId));
+            onDecreeChildPunishment={(punishment) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => decreeChildPunishmentAsImperator(prev, punishment));
             }}
             onImperatorDictatesPunishment={() => {
               audioEngine.playSealStamp();

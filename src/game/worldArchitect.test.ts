@@ -110,3 +110,43 @@ test('Dynamic Bug-Fixing Auditor detects and repairs broken state anomalies clea
   assert.equal(repaired.state.dynasty.spouseAgentId, null);
   assert.equal(diagnoseCampaignState(repaired.state).length, 0);
 });
+
+test('the auditor dissolves orphaned battle allies and misbehavior incidents', () => {
+  const base = createInitialCampaign(PROFILE);
+  const broken = {
+    ...base,
+    activeAllySupport: {
+      id: 'heir_gone',
+      name: 'Ghost Heir',
+      roleTag: 'Heir',
+      source: 'Child' as const,
+      attack: 12,
+      maxHp: 40,
+    },
+    childMisbehavior: {
+      childId: 'heir_gone',
+      childName: 'Ghost Heir',
+      severity: 2 as const,
+      offense: 'vanished from the record',
+      clauseRef: '§9.4 / §1.8',
+    },
+    imperialMandate: {
+      childId: 'heir_gone',
+      childName: 'Ghost Heir',
+      punishment: 'tutor' as const,
+      harshness: 2 as const,
+      clauseRef: '§1.8 Disciplina',
+      description: 'A mandate against a child who no longer exists.',
+    },
+  };
+
+  const found = diagnoseCampaignState(broken);
+  assert.ok(found.some((a) => a.id === 'anom_ally_ref'), 'stale battle ally is detected');
+  assert.ok(found.some((a) => a.id === 'anom_misbehavior_ref'), 'orphaned misbehavior is detected');
+
+  const repaired = repairCampaignAnomalies(broken);
+  assert.equal(repaired.state.activeAllySupport, null, 'the stale ally pledge is cleared');
+  assert.equal(repaired.state.childMisbehavior, null, 'the orphaned incident dissolves');
+  assert.equal(repaired.state.imperialMandate, null, 'the orphaned mandate dissolves');
+  assert.equal(diagnoseCampaignState(repaired.state).length, 0);
+});

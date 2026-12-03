@@ -87,6 +87,7 @@ Open **Polity → House & Lineage** to build a multi-generational dynasty:
 - **Imperial Matrimonium:** Raise any citizen’s Affinity to **`45+`** via civic interactions, then propose marriage (or dissolve via *Divortium*).
 - **Heirs & Tutoring:** Welcome children into your house, tutor them across 4 doctrines (*Jurisprudence*, *Statecraft*, *Martial Arena*, *Aether Science*), designate your *Heres Designatus*, and **Ascend as Generation 2+** to inherit house prestige and continue the lineage!
 - **Free-Will Family & Real-Life Arguments:** Ask your spouse or adult child to accompany you into battle. Because they possess autonomous free will, high-affinity allies enthusiastically join your combat squad—while ideological or ethical clashes cause refusals and ignite **household debates** over *Politics*, *Money*, *Morality*, or *Mission Risk* that you must mediate through branching choices.
+- **Children Misbehave on Their Own:** Heirs act by character and upbringing — a rebellious, neglected child of a cruel house will stray, while devoted, well-tutored children of a principled sovereign rarely do. Misbehavior opens a **Child Misbehavior** incident: as **Imperator** you alone decree (forgive, discipline, tutor, or punish publicly); below the throne, the **Imperator dictates a sentence** you may reason against, bribe, or obey (even harsher than ordered).
 - **Pets & Wild Beasts:** Adopt or tame a **Molossian War Hound**, **Caspian Arena Panther**, **Alpine Dire Wolf**, or **Imperial Hunting Falcon** to deploy beside you on the tactical battlefield.
 
 ---

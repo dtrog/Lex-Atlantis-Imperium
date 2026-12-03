@@ -21,7 +21,7 @@ Every feature below resolves against one number: **the player's ethical score (�
 | Pure Good | ≥ +65 | *Lux Genitrix* |
 
 - **Source basis:** the score is derived at character creation from **traits + rolled stats + house lineage (sigil) + AI companion** (`src/game/morality.ts`, `computeMoralCompass`), and is further moved by every deed.
-- **Good/evil is not cosmetic**: it gates entire systems (the sentient arena, hybrid breeding, and the feral Legio require an *evil* sovereign; benevolence actions and moral-affinity alliances reward a *good* one) — and it decides how the *same* tool is justified in the fiction.
+- **Good/evil is not cosmetic**: it gates entire systems (the sentient arena requires an *evil* sovereign, while hybrid breeding is gated by the Genetic Splicing research alone; benevolence actions and moral-affinity alliances reward a *good* one) — and it decides how the *same* tool is justified in the fiction.
 
 ---
 
@@ -178,7 +178,7 @@ Legend for the source column (full citations in §3):
 | :--- | :--- | :--- | :--- |
 | **Courtship & marriage** | Marry for love. | Marry for alliance. | *(game fiction)* |
 | **Heirs & lineage laws** | Tutor and empower heirs. | Terminate/enslave unfit heirs. | *(game fiction)* |
-| **Family arguments & child misbehavior** | Mediate and guide. | Threaten, punish, exile. | *(game fiction — family dynamics)* |
+| **Family arguments & child misbehavior** *(automatic — children stray on their own by character & parenting; as Imperator the player decrees alone)* | Mediate, forgive, guide. | Threaten, punish harsher, exile. | *(game fiction — family dynamics)* |
 
 ![Courtship](../src/assets/images/lore_courtship.jpg)
 

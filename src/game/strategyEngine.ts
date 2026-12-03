@@ -1765,25 +1765,88 @@ function childPersuasion(campaign: CampaignState): number {
 export function triggerChildMisbehavior(campaign: CampaignState, childId: string): CampaignState {
   const heir = campaign.dynasty.heirs.find((h) => h.id === childId);
   if (!heir || campaign.childMisbehavior) return campaign;
-  const severity: 1 | 2 | 3 =
+  const baseSeverity: 1 | 2 | 3 =
     heir.autonomyMood === 'Rebellious' ? 3 : heir.autonomyMood === 'Restless' ? 2 : 1;
+  const severity: 1 | 2 | 3 = heir.disorder && baseSeverity < 2 ? 2 : baseSeverity;
   const offense =
     severity === 3
       ? 'struck a lictor in the Forum'
       : severity === 2
         ? 'defied a Curator\u2019s decree before the Senate'
         : 'spoke insolently at the Basilica';
+  const reckoning =
+    campaign.currentOfficeId === 'imperator'
+      ? 'As Imperator, the reckoning is yours alone to decree.'
+      : 'The Imperator may demand a reckoning.';
   return {
     ...campaign,
     childMisbehavior: { childId, childName: heir.name, severity, offense, clauseRef: '§9.4 / §1.8' },
-    markusBriefing: `${heir.name} has misbehaved (${offense}). The Imperator may demand a reckoning.`,
+    markusBriefing: `${heir.name} has misbehaved (${offense}). ${reckoning}`,
   };
+}
+
+function hashHeirId(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i += 1) {
+    h = (h * 31 + id.charCodeAt(i)) % 997;
+  }
+  return h;
+}
+
+/**
+ * Children act on their own character and the example set by their parents —
+ * no button, no prompting. Each cycle, the most troubled heir may misbehave:
+ * a rebellious mood, low affinity, neglect, a broken psyche or scheming traits
+ * raise the odds, while parental tyranny and cruelty strain the whole house.
+ * Devoted, well-tutored children of a principled sovereign rarely stray.
+ */
+export function stepChildMisbehavior(campaign: CampaignState): CampaignState {
+  if (campaign.childMisbehavior) return campaign;
+  const eligible = campaign.dynasty.heirs.filter((h) => h.ageCycles >= 3);
+  if (eligible.length === 0) return campaign;
+
+  // Parental behaviour colours every child in the house.
+  const parentBurden =
+    (campaign.alignment.tyranny >= 25 ? 10 : 0) +
+    (campaign.ethicalScore <= -40 ? 8 : 0) +
+    (campaign.ethicalScore >= 40 ? -5 : 0) +
+    (campaign.dynasty.spouseName ? 0 : 6);
+
+  let worst: { heir: DynastyHeir; score: number } | null = null;
+  for (const heir of eligible) {
+    let score = 10;
+    if (heir.autonomyMood === 'Rebellious') score += 25;
+    else if (heir.autonomyMood === 'Restless') score += 12;
+    else if (heir.autonomyMood === 'Devoted') score -= 8;
+    else score -= 3; // Harmonious
+    score += heir.affinity < 0 ? 15 : heir.affinity < 30 ? 8 : heir.affinity >= 70 ? -6 : 0;
+    score += Math.max(0, 3 - heir.tutoringLevel) * 6; // neglect breeds defiance
+    if (heir.disorder) score += 15;
+    if ((heir.psyche ?? 100) < 50) score += 10;
+    if (heir.politicalStance === 'Shadow Intrigue') score += 8;
+    else if (heir.politicalStance === 'Iron Tyranny') score += 6;
+    else if (heir.politicalStance === 'Civic Reform') score -= 4;
+    if (heir.inheritedTraitIds.includes('shadow_fingered')) score += 6;
+    if (heir.inheritedTraitIds.includes('ruthless_machiavellian')) score += 5;
+    if (heir.inheritedTraitIds.includes('iron_blooded')) score += 4;
+    if (heir.inheritedTraitIds.includes('benevolent_steward')) score -= 6;
+    score += parentBurden;
+
+    const finalScore = clamp(score, 2, 92);
+    if (!worst || finalScore > worst.score) worst = { heir, score: finalScore };
+  }
+  if (!worst) return campaign;
+
+  const roll = (campaign.cycle * 31 + hashHeirId(worst.heir.id)) % 100;
+  if (roll >= worst.score) return campaign;
+  return triggerChildMisbehavior(campaign, worst.heir.id);
 }
 
 /** The Imperator dictates a punishment for the misbehaving child. */
 export function imperatorDictatesPunishment(campaign: CampaignState): CampaignState {
   const m = campaign.childMisbehavior;
   if (!m || campaign.imperialMandate) return campaign;
+  if (campaign.currentOfficeId === 'imperator') return campaign; // no higher authority to dictate
   const punishment: ImperialMandate['punishment'] =
     m.severity === 3 ? 'punish' : m.severity === 2 ? 'tutor' : 'discipline';
   const clauseRef = m.severity === 3 ? '§9.4 De Poenis / §1.4 Exile' : '§1.8 Disciplina / §8.13 Schuld';
@@ -1840,6 +1903,15 @@ export function bargainWithImperator(
 export function obeyImperialMandate(campaign: CampaignState, harsher: boolean): CampaignState {
   const mandate = campaign.imperialMandate;
   if (!mandate) return campaign;
+  if (!campaign.dynasty.heirs.some((h) => h.id === mandate.childId)) {
+    // The child no longer exists within the Imperium — the mandate dissolves.
+    return {
+      ...campaign,
+      childMisbehavior: null,
+      imperialMandate: null,
+      markusBriefing: `The mandate against ${mandate.childName} dissolves — the child is no longer within the Imperium’s reach.`,
+    };
+  }
   const severity = (harsher ? Math.min(3, mandate.harshness + 1) : mandate.harshness) as 1 | 2 | 3;
   const affinityDelta = -(severity * 10);
 
@@ -1869,6 +1941,70 @@ export function obeyImperialMandate(campaign: CampaignState, harsher: boolean): 
     state.alignment = { ...state.alignment, tyranny: state.alignment.tyranny + 6, shadow: state.alignment.shadow + 4 };
     state.dominance = clamp(state.dominance + 1, 0, 100);
     return recordDeed(state, 'harsh_punishment', `Punished ${mandate.childName} beyond the Imperator's sentence.`);
+  }
+  return state;
+}
+
+/**
+ * When the player IS the Imperator, no higher authority exists to dictate or
+ * bargain with — the sentence is theirs alone. They may forgive, discipline,
+ * tutor, or punish publicly. Punishing harder than the offense demands stains
+ * the soul and feeds tyranny; mercy softens the court's opinion of the house.
+ */
+export function decreeChildPunishmentAsImperator(
+  campaign: CampaignState,
+  punishment: 'forgive' | 'discipline' | 'tutor' | 'punish'
+): CampaignState {
+  const m = campaign.childMisbehavior;
+  if (!m) return campaign;
+  const severity = punishment === 'forgive' ? 0 : punishment === 'discipline' ? 1 : punishment === 'tutor' ? 2 : 3;
+
+  if (severity === 0) {
+    return {
+      ...campaign,
+      childMisbehavior: null,
+      imperialMandate: null,
+      dynasty: {
+        ...campaign.dynasty,
+        heirs: campaign.dynasty.heirs.map((h) =>
+          h.id === m.childId
+            ? { ...h, affinity: clamp(h.affinity + 5, -100, 100), autonomyMood: 'Harmonious' as DynastyHeir['autonomyMood'] }
+            : h
+        ),
+      },
+      ethicalScore: clamp(campaign.ethicalScore + 4, -100, 100),
+      markusBriefing: `You forgave ${m.childName} as Imperator — mercy, the court whispers, becomes a sovereign.`,
+    };
+  }
+
+  const affinityDelta = -(severity * 10);
+  const nextHeirs = campaign.dynasty.heirs.map((h) => {
+    if (h.id !== m.childId) return h;
+    return {
+      ...h,
+      affinity: clamp(h.affinity + affinityDelta, -100, 100),
+      autonomyMood: (severity >= 3 ? 'Rebellious' : severity === 2 ? 'Restless' : 'Devoted') as DynastyHeir['autonomyMood'],
+      tutoringLevel: punishment === 'tutor' ? Math.min(3, h.tutoringLevel + 1) : h.tutoringLevel,
+    };
+  });
+
+  let state: CampaignState = {
+    ...campaign,
+    dynasty: { ...campaign.dynasty, heirs: nextHeirs },
+    childMisbehavior: null,
+    imperialMandate: null,
+    markusBriefing: `As Imperator, you yourself decreed ${m.childName}'s ${
+      punishment === 'tutor' ? 'tutelage' : punishment === 'punish' ? 'public punishment' : 'discipline'
+    }.`,
+  };
+
+  // Public punishment for less than a capital offense is harsher than the
+  // crime demands — the court notices, and the soul pays.
+  if (punishment === 'punish' && m.severity < 3) {
+    state.ethicalScore = clamp(state.ethicalScore - 6, -100, 100);
+    state.alignment = { ...state.alignment, tyranny: state.alignment.tyranny + 6, shadow: state.alignment.shadow + 4 };
+    state.dominance = clamp(state.dominance + 1, 0, 100);
+    return recordDeed(state, 'harsh_punishment', `Decreed ${m.childName}'s punishment beyond the offense.`);
   }
   return state;
 }
@@ -2714,7 +2850,8 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
     markusBriefing: `“Cycle ${campaign.cycle + 1} cleared. Your AMS routes yielded +${totalNet} DA (+${totalTax} DA routed to Treasury via §A.7), and your autonomous citizens advanced their missions.”`,
   };
 
-  const withPlans = autoProgressFiveYearPlans(afterCycle);
+  const withMisbehavior = stepChildMisbehavior(afterCycle);
+  const withPlans = autoProgressFiveYearPlans(withMisbehavior);
   // Anti-Imperial conduct accrues suspicion; the Imperator may summon an interrogation.
   const withSuspicion =
     withPlans.ethicalScore <= -40 || withPlans.alignment.tyranny >= 25

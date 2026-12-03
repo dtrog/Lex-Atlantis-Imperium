@@ -107,6 +107,8 @@ test('genetic splicing research unlocks reliable beast modification', async () =
 
 test('beasts can be hybrid-bred with slaves, children and spouses once the tech is researched', async () => {
   const mod = await import('./beastLabEngine');
+  const { welcomeHeir, proposeMarriage } = await import('./lifeSimEngine');
+  const { triggerChildMisbehavior } = await import('./strategyEngine');
   const base = rich();
   const hound = base.pets.find((b) => b.id === 'beast_molossian_hound')!;
   const slave = {
@@ -136,6 +138,111 @@ test('beasts can be hybrid-bred with slaves, children and spouses once the tech 
   );
   const goodRes = mod.hybridBreedSentient({ ...techState, ethicalScore: 40 }, hound.id, slave.id, 'slave');
   assert.equal(goodRes.ok, true, 'the tech alone unlocks sentient hybrid breeding');
+  assert.equal(goodRes.state.slaves.some((s) => s.id === slave.id), false, 'the good-aligned slave is consumed');
+  assert.equal(goodRes.state.ethicalScore, 22, 'the act always costs 18 ethics');
+  assert.equal(goodRes.state.alignment.tyranny, techState.alignment.tyranny + 5, 'the act always feeds tyranny');
+  assert.ok(goodRes.state.deeds.some((d) => d.kind === 'eugenics'), 'the deed is recorded');
+  assert.match(goodRes.state.markusBriefing, /gene-vats/, 'the hybrid announcement is the primary news');
+  assert.match(goodRes.message, /gene-vats/, 'the confirmation message announces the hybrid');
+
+  // A consumed heir leaves no stale references: ally pledges, live misbehavior
+  // incidents, pending accusations and the active family argument are scrubbed.
+  const spouse = techState.autonomousAgents[0];
+  const marriedTech = {
+    ...techState,
+    slaves: [],
+    dynasty: { ...techState.dynasty, spouseAgentId: spouse.id, spouseName: spouse.name, marriedCycle: techState.cycle },
+  };
+  const heirState = welcomeHeir(marriedTech, 'Titus Minor', 'Martial').state;
+  const heir = heirState.dynasty.heirs[0];
+  const heirArg = {
+    id: 'arg_child_1',
+    speakerName: heir.name,
+    speakerRelation: 'Child' as const,
+    topic: 'Money' as const,
+    headline: 'An allowance dispute.',
+    dialogue: 'The heir demands more coin.',
+    choices: [],
+  };
+  const heirReady: CampaignState = {
+    ...heirState,
+    activeAllySupport: { id: heir.id, name: heir.name, roleTag: 'Heir', source: 'Child', attack: 12, maxHp: 40 },
+    childMisbehavior: triggerChildMisbehavior(heirState, heir.id).childMisbehavior,
+    accusations: [
+      {
+        id: 'acc_heir_1',
+        targetId: heir.id,
+        targetName: heir.name,
+        targetKind: 'heir' as const,
+        chargeId: 'treason',
+        chargeLabel: 'Treason',
+        clauseRef: '§9.2',
+        status: 'pending' as const,
+        falseAccusation: false,
+      },
+    ],
+    dynasty: { ...heirState.dynasty, activeArgument: heirArg },
+  };
+  const heirRes = mod.hybridBreedSentient(heirReady, hound.id, heir.id, 'heir');
+  assert.equal(heirRes.ok, true);
+  assert.equal(heirRes.state.dynasty.heirs.some((h) => h.id === heir.id), false, 'the heir is consumed');
+  assert.equal(heirRes.state.activeAllySupport, null, 'the consumed heir is no longer pledged as an ally');
+  assert.equal(heirRes.state.childMisbehavior, null, 'a live misbehavior incident dissolves');
+  assert.equal(heirRes.state.imperialMandate, null, 'no mandate survives the child');
+  assert.equal(heirRes.state.accusations.length, 0, 'pending accusations against the child are dropped');
+  assert.equal(heirRes.state.dynasty.activeArgument, null, 'a family argument with the child ends');
+  assert.ok(heirRes.state.deeds.some((d) => d.kind === 'infanticide'), 'splicing a child is infanticide');
+
+  // A consumed spouse leaves the Polity entirely: no roster entry, no
+  // courtship, no battle pledge, no swarm seat — and cannot be re-married.
+  const courting: CampaignState = {
+    ...techState,
+    courtship: { agentId: spouse.id, progress: 80, giftsGiven: 2, chatRounds: 3 },
+    activeAllySupport: { id: spouse.id, name: spouse.name, roleTag: 'Consort', source: 'Spouse', attack: 16, maxHp: 60 },
+    accusations: [
+      {
+        id: 'acc_spouse_1',
+        targetId: spouse.id,
+        targetName: spouse.name,
+        targetKind: 'agent' as const,
+        chargeId: 'treason',
+        chargeLabel: 'Treason',
+        clauseRef: '§9.2',
+        status: 'pending' as const,
+        falseAccusation: false,
+      },
+    ],
+    dynasty: { ...techState.dynasty, spouseAgentId: spouse.id, spouseName: spouse.name, marriedCycle: techState.cycle },
+    swarms: [
+      {
+        ...techState.swarms![0],
+        leadAgentId: spouse.id,
+        memberAgentIds: [spouse.id, techState.autonomousAgents[1].id],
+      },
+    ],
+  };
+  const spouseRes = mod.hybridBreedSentient(courting, hound.id, spouse.id, 'spouse');
+  assert.equal(spouseRes.ok, true);
+  assert.equal(spouseRes.state.autonomousAgents.some((a) => a.id === spouse.id), false, 'the spouse leaves the Polity');
+  assert.equal(spouseRes.state.dynasty.spouseAgentId, null);
+  assert.equal(spouseRes.state.dynasty.spouseName, null);
+  assert.equal(spouseRes.state.dynasty.marriedCycle, null);
+  assert.equal(spouseRes.state.courtship, undefined, 'courtship with the consumed spouse is cleared');
+  assert.equal(spouseRes.state.activeAllySupport, null, 'the consumed spouse is no longer a battle ally');
+  assert.equal(spouseRes.state.accusations.length, 0, 'pending accusations against the spouse are dropped');
+  const swarm = spouseRes.state.swarms![0];
+  assert.equal(swarm.leadAgentId, '', 'the spouse is unseated as swarm lead');
+  assert.equal(swarm.memberAgentIds.includes(spouse.id), false, 'the spouse is scrubbed from swarm rosters');
+  const remarry = proposeMarriage(spouseRes.state, spouse.id);
+  assert.equal(remarry.ok, false, 'the consumed spouse cannot be wed again');
+
+  // Hybrid ids never collide — even when pets are removed between breedings.
+  const a = mod.hybridBreedSentient(techState, hound.id, slave.id, 'slave').state;
+  const trimmed = { ...a, pets: a.pets.filter((p) => p.id !== 'beast_alpine_wolf') };
+  const slaveB = { ...slave, id: 'slave_h2', name: 'Maren' };
+  const b = mod.hybridBreedSentient({ ...trimmed, slaves: [slaveB] }, hound.id, slaveB.id, 'slave').state;
+  const hybridIds = b.pets.filter((p) => p.id.startsWith('beast_hybrid_')).map((p) => p.id);
+  assert.equal(new Set(hybridIds).size, hybridIds.length, 'two same-cycle hybrids keep unique ids');
 
   const res = mod.hybridBreedSentient(techState, hound.id, slave.id, 'slave');
   assert.equal(res.ok, true);

@@ -11,7 +11,7 @@ import {
 import { accrueImperialSuspicion, accuseCompanion, accuseOfCrime, activateSleeperCell, advanceWarAgainstConventions, applyCombatOutcome, argueWithCompanion, bargainWithImperator, chooseCompanion, applyGeopoliticalNewsEvents, applyImperialDictate, autoProgressFiveYearPlans, conductSlaveRaid, createInitialCampaign, dictateLineageLaw, enactPunishment, executeSpyMission, grantCitizenship, instructSleeperCell, investInFiveYearPlan, marrySlave, plantSleeperCell, repealImperialDictate, repealLineageLaw, resolveInterrogation, triggerInterrogation } from './strategyEngine';
 import { CampaignState, CombatOutcome, MissionType } from './types';
 import { createCombatEncounter, executeNpcAlliesTurn } from './combatEngine';
-import { evaluateEnding, fightWithCompanion, imperatorDictatesPunishment, obeyImperialMandate, threatenCompanion, triggerChildMisbehavior } from './strategyEngine';
+import { evaluateEnding, fightWithCompanion, imperatorDictatesPunishment, obeyImperialMandate, threatenCompanion, triggerChildMisbehavior, decreeChildPunishmentAsImperator, stepChildMisbehavior } from './strategyEngine';
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -566,4 +566,142 @@ test('child misbehavior invites an imperial mandate — reason, bargain, or obey
   assert.ok(harsh.dominance >= state.dominance, 'harsh obedience proves loyalty');
   assert.ok(harsh.ethicalScore < state.ethicalScore, 'but it stains the soul');
   assert.ok(harsh.alignment.tyranny > state.alignment.tyranny, 'and feeds tyranny');
+});
+
+test('children misbehave on their own — character and parenting decide, not a button', () => {
+  const hashId = (id: string) => {
+    let h = 0;
+    for (let i = 0; i < id.length; i += 1) {
+      h = (h * 31 + id.charCodeAt(i)) % 997;
+    }
+    return h;
+  };
+  const rollFor = (cycle: number, id: string) => (cycle * 31 + hashId(id)) % 100;
+  const firstCycleWhere = (id: string, wantZero: boolean) => {
+    for (let cycle = 1; cycle <= 100; cycle += 1) {
+      const roll = rollFor(cycle, id);
+      if (wantZero ? roll === 0 : roll >= 2) return cycle;
+    }
+    throw new Error('no suitable cycle found');
+  };
+
+  const base = createInitialCampaign(PROFILE);
+  const wed = {
+    ...base,
+    dynasty: { ...base.dynasty, spouseAgentId: 'agent_test', spouseName: 'Livia Test' },
+  };
+
+  // A rebellious, neglected, scheming child of a cruel house: near-certain.
+  const troubled = welcomeHeir(wed, 'Corvinus Minor', 'Intrigue').state;
+  const troubledChild = troubled.dynasty.heirs[0];
+  const troubledHouse: CampaignState = {
+    ...troubled,
+    cycle: firstCycleWhere('heir_test_bad', true),
+    ethicalScore: -60,
+    alignment: { ...troubled.alignment, tyranny: 30 },
+    dynasty: {
+      ...troubled.dynasty,
+      spouseName: null, // a missing parent strains the house
+      heirs: [
+        {
+          ...troubledChild,
+          id: 'heir_test_bad',
+          ageCycles: 5,
+          autonomyMood: 'Rebellious',
+          affinity: -50,
+          tutoringLevel: 0,
+          politicalStance: 'Shadow Intrigue',
+          inheritedTraitIds: ['shadow_fingered'],
+          disorder: 'defiant_disorder',
+          psyche: 30,
+        },
+      ],
+    },
+  };
+  const strayed = stepChildMisbehavior(troubledHouse);
+  assert.ok(strayed.childMisbehavior, 'the troubled child misbehaves on their own');
+  assert.equal(strayed.childMisbehavior!.childId, 'heir_test_bad');
+  assert.match(strayed.markusBriefing, /misbehaved/);
+
+  // A devoted, well-tutored child of a principled house: almost never.
+  const calm = welcomeHeir(wed, 'Aurelia Minor', 'Jurisprudence').state;
+  const calmChild = calm.dynasty.heirs[0];
+  const calmHouse: CampaignState = {
+    ...calm,
+    cycle: firstCycleWhere('heir_test_good', false),
+    ethicalScore: 60,
+    alignment: { ...calm.alignment, tyranny: 0 },
+    dynasty: {
+      ...calm.dynasty,
+      heirs: [
+        {
+          ...calmChild,
+          id: 'heir_test_good',
+          ageCycles: 5,
+          autonomyMood: 'Devoted',
+          affinity: 90,
+          tutoringLevel: 3,
+          politicalStance: 'Civic Reform',
+          inheritedTraitIds: ['benevolent_steward'],
+          disorder: null,
+          psyche: 100,
+        },
+      ],
+    },
+  };
+  assert.equal(stepChildMisbehavior(calmHouse).childMisbehavior, null, 'the devoted child stays true');
+
+  // One live incident at a time — no new misbehavior while one is pending.
+  const pending = stepChildMisbehavior(troubledHouse);
+  assert.equal(stepChildMisbehavior(pending).childMisbehavior!.childId, 'heir_test_bad');
+});
+
+test('as Imperator, no one dictates — the player decrees, forgives, or punishes alone', () => {
+  let state = createInitialCampaign(PROFILE);
+  state = {
+    ...state,
+    currentOfficeId: 'imperator' as CampaignState['currentOfficeId'],
+    dynasty: { ...state.dynasty, spouseAgentId: 'agent_test', spouseName: 'Livia Test' },
+  };
+  const welcomed = welcomeHeir(state, 'Livia Minor', 'Martial').state;
+  const child = welcomed.dynasty.heirs[0];
+  const mis = triggerChildMisbehavior({ ...welcomed, dynasty: { ...welcomed.dynasty, heirs: [{ ...child, autonomyMood: 'Devoted' }] } }, child.id);
+  assert.ok(mis.childMisbehavior, 'the child misbehaves');
+  assert.equal(mis.childMisbehavior!.severity, 1, 'a devoted child commits a minor offense');
+
+  const dictated = imperatorDictatesPunishment(mis);
+  assert.equal(dictated.imperialMandate, null, 'no higher authority dictates to the Imperator');
+  assert.ok(dictated.childMisbehavior, 'the incident awaits the Imperator’s own decree');
+
+  const punished = decreeChildPunishmentAsImperator(mis, 'punish');
+  assert.equal(punished.childMisbehavior, null);
+  assert.equal(punished.imperialMandate, null);
+  assert.equal(punished.ethicalScore, mis.ethicalScore - 6, 'public punishment for a minor offense stains the soul');
+  assert.ok(punished.deeds.some((d) => d.kind === 'harsh_punishment'), 'over-punishment is recorded as a deed');
+  assert.equal(punished.dynasty.heirs[0].autonomyMood, 'Rebellious', 'harsh punishment breeds rebellion');
+  assert.equal(punished.dynasty.heirs[0].affinity, child.affinity - 30);
+
+  const tutored = decreeChildPunishmentAsImperator(mis, 'tutor');
+  assert.equal(tutored.ethicalScore, mis.ethicalScore, 'corrective tutoring is not a crime');
+  assert.equal(tutored.dynasty.heirs[0].tutoringLevel, child.tutoringLevel + 1, 'tutelage raises the child');
+
+  const forgiven = decreeChildPunishmentAsImperator(mis, 'forgive');
+  assert.equal(forgiven.childMisbehavior, null);
+  assert.equal(forgiven.ethicalScore, mis.ethicalScore + 4, 'mercy becomes the sovereign');
+  assert.equal(forgiven.dynasty.heirs[0].autonomyMood, 'Harmonious', 'forgiveness harmonizes the child');
+});
+
+test('a mandate dissolves when the condemned child no longer exists', () => {
+  let state = createInitialCampaign(PROFILE);
+  state = { ...state, dynasty: { ...state.dynasty, spouseAgentId: 'agent_test', spouseName: 'Livia Test' } };
+  const welcomed = welcomeHeir(state, 'Gaius Minor', 'Martial').state;
+  const child = welcomed.dynasty.heirs[0];
+  let mis = imperatorDictatesPunishment(triggerChildMisbehavior(welcomed, child.id));
+  assert.ok(mis.imperialMandate, 'the Imperator dictates');
+
+  const consumed = { ...mis, dynasty: { ...mis.dynasty, heirs: [] } };
+  const resolved = obeyImperialMandate(consumed, false);
+  assert.equal(resolved.childMisbehavior, null, 'the incident dissolves');
+  assert.equal(resolved.imperialMandate, null, 'the mandate dissolves');
+  assert.match(resolved.markusBriefing, /dissolves/);
 });

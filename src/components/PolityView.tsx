@@ -126,7 +126,7 @@ interface PolityViewProps {
   onTriggerFamilyArgument: (topic?: 'Politics' | 'Money' | 'Morality' | 'Mission Risk') => { ok: boolean; message: string };
   onResolveFamilyArgument: (choiceId: string) => { ok: boolean; message: string };
   onResolveFamilyArgumentByChat: (text: string) => { ok: boolean; message: string };
-  onTriggerChildMisbehavior: (childId: string) => void;
+  onDecreeChildPunishment: (punishment: 'forgive' | 'discipline' | 'tutor' | 'punish') => void;
   onImperatorDictatesPunishment: () => void;
   onBargainWithImperator: (approach: 'reason' | 'plead' | 'bribe') => void;
   onObeyImperialMandate: (harsher: boolean) => void;
@@ -245,7 +245,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onTriggerFamilyArgument,
   onResolveFamilyArgument,
   onResolveFamilyArgumentByChat,
-  onTriggerChildMisbehavior,
+  onDecreeChildPunishment,
   onImperatorDictatesPunishment,
   onBargainWithImperator,
   onObeyImperialMandate,
@@ -364,9 +364,21 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const handleSendFamilyChat = async () => {
     const text = familyChat.trim();
     if (!text || familySending) return;
-    const member = familyChatMemberId
+    const requested = familyChatMemberId
       ? campaign.dynasty.heirs.find((h) => h.id === familyChatMemberId)
-      : campaign.dynasty.heirs[0];
+      : undefined;
+    if (familyChatMemberId && !requested) {
+      // The selected child is no longer in the household — never silently
+      // switch to another family member's voice.
+      setFamilyChatMemberId('');
+      setInteractionNotice('That family member is no longer with the household.');
+      return;
+    }
+    const member = requested ?? campaign.dynasty.heirs[0];
+    if (!member && !campaign.dynasty.spouseName) {
+      setInteractionNotice('There is no family left to speak with.');
+      return;
+    }
     const memberName = member?.name ?? campaign.dynasty.spouseName ?? 'Your Family';
     const relation = member ? 'child' : 'spouse';
     setFamilyChatLog((prev) => [...prev, { role: 'player', text }]);
@@ -2454,16 +2466,6 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            onTriggerChildMisbehavior(heir.id);
-                            setInteractionNotice(`${heir.name} has misbehaved — the Imperator may now dictate a reckoning.`);
-                          }}
-                          className="px-3 py-1.5 rounded border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] text-xs font-display uppercase tracking-wider hover:border-[#B778D6]"
-                        >
-                          Misbehave
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
                             onAccuse(heir.id, 'heir', 'treason');
                             setInteractionNotice(`${heir.name} has been accused of Treason (§9.2).`);
                           }}
@@ -2502,7 +2504,19 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 <p className="text-[12px] text-[#C6BAA6] leading-relaxed">
                   {campaign.childMisbehavior.childName} has {campaign.childMisbehavior.offense} (severity {campaign.childMisbehavior.severity} · {campaign.childMisbehavior.clauseRef}).
                 </p>
-                {!campaign.imperialMandate ? (
+                {campaign.currentOfficeId === 'imperator' ? (
+                  <>
+                    <p className="text-[11px] font-mono-num text-[#A39887]">
+                      No higher authority may dictate — as Imperator, the sentence is yours alone to decree.
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button type="button" onClick={() => onDecreeChildPunishment('forgive')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Forgive</button>
+                      <button type="button" onClick={() => onDecreeChildPunishment('discipline')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#4A3E33] bg-[#121016] text-[#EAE1D0]">Discipline Privately</button>
+                      <button type="button" onClick={() => onDecreeChildPunishment('tutor')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Tutor &amp; Correct</button>
+                      <button type="button" onClick={() => onDecreeChildPunishment('punish')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Punish Publicly</button>
+                    </div>
+                  </>
+                ) : !campaign.imperialMandate ? (
                   <button
                     type="button"
                     onClick={onImperatorDictatesPunishment}
@@ -2541,7 +2555,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   )}
                 </h3>
                 <select
-                  value={familyChatMemberId || campaign.dynasty.heirs[0].id}
+                  value={
+                    familyChatMemberId && campaign.dynasty.heirs.some((h) => h.id === familyChatMemberId)
+                      ? familyChatMemberId
+                      : campaign.dynasty.heirs[0].id
+                  }
                   onChange={(e) => setFamilyChatMemberId(e.target.value)}
                   className="w-full px-2.5 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0]"
                 >

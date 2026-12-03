@@ -86,15 +86,97 @@ export function spliceBeastGenetics(
   };
 }
 
+export type SentientTargetKind = 'slave' | 'heir' | 'spouse';
+
+/**
+ * Remove a sentient from every subsystem that can still reference them:
+ * the dynasty, the Polity roster, courtship, battle-ally pledges, Swarm
+ * rosters, pending accusations, active family arguments, and any live
+ * child-misbehavior incident or imperial mandate naming them.
+ */
+export function consumeSentient(
+  campaign: CampaignState,
+  targetId: string,
+  targetKind: SentientTargetKind
+): CampaignState {
+  if (targetKind === 'slave') {
+    return { ...campaign, slaves: campaign.slaves.filter((s) => s.id !== targetId) };
+  }
+
+  if (targetKind === 'heir') {
+    const heirName = campaign.dynasty.heirs.find((h) => h.id === targetId)?.name;
+    const argumentStale =
+      campaign.dynasty.activeArgument?.speakerRelation === 'Child' &&
+      heirName !== undefined &&
+      campaign.dynasty.activeArgument.speakerName === heirName;
+    return {
+      ...campaign,
+      dynasty: {
+        ...campaign.dynasty,
+        heirs: campaign.dynasty.heirs.filter((h) => h.id !== targetId),
+        activeArgument: argumentStale ? null : campaign.dynasty.activeArgument,
+      },
+      childMisbehavior: campaign.childMisbehavior?.childId === targetId ? null : campaign.childMisbehavior,
+      imperialMandate: campaign.imperialMandate?.childId === targetId ? null : campaign.imperialMandate,
+      accusations: campaign.accusations.filter(
+        (a) => !(a.targetId === targetId && a.targetKind === 'heir' && a.status === 'pending')
+      ),
+      activeAllySupport: campaign.activeAllySupport?.id === targetId ? null : campaign.activeAllySupport,
+    };
+  }
+
+  // Spouse — a citizen of the Polity, referenced across rosters and ledgers.
+  const agentId = campaign.dynasty.spouseAgentId ?? targetId;
+  const spouseName = campaign.dynasty.spouseName;
+  const argumentStale =
+    campaign.dynasty.activeArgument?.speakerRelation === 'Spouse' &&
+    spouseName !== null &&
+    campaign.dynasty.activeArgument.speakerName === spouseName;
+  return {
+    ...campaign,
+    autonomousAgents: campaign.autonomousAgents.filter((a) => a.id !== agentId),
+    dynasty: {
+      ...campaign.dynasty,
+      spouseAgentId: null,
+      spouseName: null,
+      marriedCycle: null,
+      activeArgument: argumentStale ? null : campaign.dynasty.activeArgument,
+    },
+    courtship: campaign.courtship?.agentId === agentId ? undefined : campaign.courtship,
+    accusations: campaign.accusations.filter(
+      (a) => !(a.targetId === agentId && a.targetKind === 'agent' && a.status === 'pending')
+    ),
+    activeAllySupport: campaign.activeAllySupport?.id === agentId ? null : campaign.activeAllySupport,
+    swarms: (campaign.swarms ?? []).map((s) => ({
+      ...s,
+      leadAgentId: s.leadAgentId === agentId ? '' : s.leadAgentId,
+      memberAgentIds: s.memberAgentIds.filter((id) => id !== agentId),
+    })),
+  };
+}
+
+/** A collision-proof beast id: deterministic, but never equal to an existing pet id. */
+function nextUniqueBeastId(campaign: CampaignState, kind: 'hybrid' | 'cross' | 'clone'): string {
+  const ids = new Set(campaign.pets.map((p) => p.id));
+  let offset = 0;
+  let id: string;
+  do {
+    id = `beast_${kind}_${campaign.cycle}_${(campaign.pets.length + offset) % 1000}`;
+    offset += 1;
+  } while (ids.has(id));
+  return id;
+}
+
 /**
  * Cross a beast with a sentient — a slave, child or spouse — into a hybrid
- * monster. Requires the Genetic Splicing research and an evil sovereign.
+ * monster. Requires the Genetic Splicing research; the Sovereign may be of
+ * any alignment, but the act itself is always a grave deed.
  */
 export function hybridBreedSentient(
   campaign: CampaignState,
   beastId: string,
   targetId: string,
-  targetKind: 'slave' | 'heir' | 'spouse'
+  targetKind: SentientTargetKind
 ): { state: CampaignState; ok: boolean; message: string } {
   if (!campaign.researchedTechs.includes(GENETIC_SPLICING_TECH)) {
     return { state: campaign, ok: false, message: 'Requires the Genetic Splicing research.' };
@@ -105,30 +187,24 @@ export function hybridBreedSentient(
   if (campaign.dinarii < cost) return { state: campaign, ok: false, message: `Requires ${cost} DA.` };
 
   let name = 'the condemned';
-  let nextState: CampaignState = campaign;
-
   if (targetKind === 'slave') {
     const slave = campaign.slaves.find((s) => s.id === targetId);
     if (!slave) return { state: campaign, ok: false, message: 'Slave not found.' };
     name = slave.name;
-    nextState = { ...campaign, slaves: campaign.slaves.filter((s) => s.id !== targetId) };
   } else if (targetKind === 'heir') {
     const heir = campaign.dynasty.heirs.find((h) => h.id === targetId);
     if (!heir) return { state: campaign, ok: false, message: 'Heir not found.' };
     name = heir.name;
-    nextState = {
-      ...campaign,
-      dynasty: { ...campaign.dynasty, heirs: campaign.dynasty.heirs.filter((h) => h.id !== targetId) },
-    };
   } else {
     if (!campaign.dynasty.spouseName) return { state: campaign, ok: false, message: 'You have no spouse to splice.' };
     name = campaign.dynasty.spouseName;
-    nextState = { ...campaign, dynasty: { ...campaign.dynasty, spouseAgentId: null, spouseName: null } };
   }
+
+  const nextState = consumeSentient(campaign, targetId, targetKind);
 
   const roll = (campaign.cycle * 47 + beast.id.length + name.length) % 100;
   const hybrid: BeastCompanion = {
-    id: `beast_hybrid_${campaign.cycle}_${(campaign.pets.length % 1000)}`,
+    id: nextUniqueBeastId(campaign, 'hybrid'),
     name: `Sentient Hybrid (${beast.name.split(' ')[0]} × ${name.split(' ')[0]})`,
     species: `Sentient Hybrid (${beast.species} × ${targetKind})`,
     origin: 'Wild Beast',
@@ -154,9 +230,13 @@ export function hybridBreedSentient(
     ethicalScore: clamp(nextState.ethicalScore - 18, -100, 100),
     alignment: { ...nextState.alignment, tyranny: nextState.alignment.tyranny + 5 },
     pets: [...nextState.pets, hybrid],
-    markusBriefing: `The gene-vats deliver a sentient hybrid: ${hybrid.name}. ${name} is no more.`,
   };
   state = recordDeed(state, targetKind === 'heir' ? 'infanticide' : 'eugenics', `Spliced ${name} with beast flesh into a hybrid.`);
+  // The gene-vats announcement is the primary news — set it after the deed notice.
+  state = {
+    ...state,
+    markusBriefing: `The gene-vats deliver a sentient hybrid: ${hybrid.name}. ${name} is no more.`,
+  };
   return { state, ok: true, message: state.markusBriefing };
 }
 
@@ -283,7 +363,7 @@ export function crossBreedBeasts(
   const roll = (campaign.cycle * 53 + a.id.length + b.id.length) % 100;
   const bonus = roll < 50 ? 6 : 2; // a lucky hybrid is far stronger
   const progeny: BeastCompanion = {
-    id: `beast_cross_${campaign.cycle}_${(campaign.pets.length % 1000)}`,
+    id: nextUniqueBeastId(campaign, 'cross'),
     name: `Chimera ${a.name.split(' ')[0]}/${b.name.split(' ')[0]}`,
     species: `Cross-species (${a.species} × ${b.species})`,
     origin: 'Wild Beast',
@@ -435,7 +515,7 @@ export function cloneBeast(
 
   const clone: BeastCompanion = {
     ...beast,
-    id: `beast_clone_${campaign.cycle}_${(campaign.pets.length % 10000)}`,
+    id: nextUniqueBeastId(campaign, 'clone'),
     name: `${beast.name.split(' (')[0]} Clone`,
     loyalty: clamp(beast.loyalty - 10, 0, 100),
     appearanceSeed: ((beast.appearanceSeed ?? beast.id.length) + 1) % 9999,

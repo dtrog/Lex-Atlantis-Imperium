@@ -561,6 +561,33 @@ export function diagnoseCampaignState(campaign: CampaignState): StateAnomaly[] {
     });
   }
 
+  if (
+    campaign.activeAllySupport &&
+    !campaign.autonomousAgents.some((a) => a.id === campaign.activeAllySupport!.id) &&
+    !campaign.dynasty.heirs.some((h) => h.id === campaign.activeAllySupport!.id)
+  ) {
+    anomalies.push({
+      id: 'anom_ally_ref',
+      severity: 'warning',
+      field: 'activeAllySupport',
+      description: `Battle ally "${campaign.activeAllySupport.name}" references a person who is no longer in the Polity or the dynasty.`,
+      fixSummary: 'Clear the stale battlefield ally reference.',
+    });
+  }
+
+  if (
+    campaign.childMisbehavior &&
+    !campaign.dynasty.heirs.some((h) => h.id === campaign.childMisbehavior!.childId)
+  ) {
+    anomalies.push({
+      id: 'anom_misbehavior_ref',
+      severity: 'warning',
+      field: 'childMisbehavior',
+      description: `A live Child Misbehavior incident names "${campaign.childMisbehavior.childName}", who is no longer in the dynasty.`,
+      fixSummary: 'Dissolve the orphaned misbehavior incident and any imperial mandate against the missing child.',
+    });
+  }
+
   return anomalies;
 }
 
@@ -613,6 +640,17 @@ export function repairCampaignAnomalies(campaign: CampaignState): {
 
   const syncedAgents = enrichAgentsWithSpecializations(campaign.autonomousAgents, cleanedSwarms);
 
+  const allyValid =
+    campaign.activeAllySupport &&
+    campaign.activeAllySupport.name !== campaign.profile.name &&
+    (campaign.autonomousAgents.some((a) => a.id === campaign.activeAllySupport!.id) ||
+      campaign.dynasty.heirs.some((h) => h.id === campaign.activeAllySupport!.id));
+  const misbehaviorValid =
+    !campaign.childMisbehavior ||
+    campaign.dynasty.heirs.some((h) => h.id === campaign.childMisbehavior!.childId);
+  const mandateValid =
+    !campaign.imperialMandate ||
+    campaign.dynasty.heirs.some((h) => h.id === campaign.imperialMandate!.childId);
   const fixed: CampaignState = {
     ...campaign,
     dinarii: !Number.isFinite(campaign.dinarii) || campaign.dinarii < 0 ? 100 : Math.round(campaign.dinarii),
@@ -636,10 +674,9 @@ export function repairCampaignAnomalies(campaign: CampaignState): {
           spouseName: null,
         },
     activePetId: validActivePetId,
-    activeAllySupport:
-      campaign.activeAllySupport && campaign.activeAllySupport.name === campaign.profile.name
-        ? null
-        : campaign.activeAllySupport,
+    activeAllySupport: allyValid ? campaign.activeAllySupport : null,
+    childMisbehavior: misbehaviorValid ? campaign.childMisbehavior : null,
+    imperialMandate: mandateValid ? campaign.imperialMandate : null,
     autonomousAgents: syncedAgents,
     swarms: cleanedSwarms,
     nations: campaign.nations.map((n) => ({

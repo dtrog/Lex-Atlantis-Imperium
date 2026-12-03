@@ -74,6 +74,7 @@ A new **Councils & Departments** panel (Council → Laws) codifies the governing
 - **Dice-roll creation** — the Imperial Citizen Registry rolls randomized stats (re-rollable via **⟳ Roll Dice**); the seed persists and stats **evolve through experience** (each level gained raises a rotating stat).
 - **Courtship** — a spouse now requires genuine courting: **chat**, **gifts** (40 DA), and **reputation**, with a **moral-alignment match** (good citizens spurn tyrants and vice-versa). Courtship progress must reach 60/100 before a Matrimonium pact.
 - **Family disputes** — resolved by **free-text chat**; the outcome is scaled by your **Intellect + Charisma + Persuasion**.
+- **Child misbehavior is automatic** — children stray on their own, driven by their character (mood, affinity, tutoring neglect, psyche, traits) and by parental behaviour (tyranny and cruelty strain the house). Each cycle the most troubled heir may misbehave without any button. **As Imperator, the player decrees alone** — forgive, discipline, tutor, or punish publicly (over-punishing stains the soul); a non-Imperator player faces the Imperator's dictated sentence and may reason, bribe, or obey (even harsher).
 - **Leges Familiae (Vol 1)** — the Imperator dictates lineage laws (Successor Appointment, Volitional Existence, Guardianship, Sterilization, Triple Judgment, Lineage Abolishment); the dynasty obeys (§1.3 blocks new heirs, §1.13 boosts tutoring).
 
 ---
@@ -221,7 +222,7 @@ The `Skills` theater now shows **six branches × five tiers = 30 mastery nodes**
 The UI no longer offers dead buttons for actions that need a role or progression you do not yet have — they are **hidden** and replaced with a short requirement line:
 
 - **Genetic Experiment** (slaves) — only shown while you hold the **Eugenicist** office (or are Imperator).
-- **Splice Genetics / Hybrid-Breed** (beasts) — only shown once the **Genetic Splicing** research is done (and, for hybrids, only when your ethical score is ≤ −30).
+- **Splice Genetics / Hybrid-Breed** (beasts) — only shown once the **Genetic Splicing** research is done (the research alone unlocks hybrid breeding — alignment no longer gates it).
 - **Asylum Experiment** — only shown while you hold the **Psychiatrist** office.
 - **Declare Atlantis a Religion** — only shown at **85%+ Dominance**; if the religion is declared but you are not the Imperator, the deification option is hidden and a note explains why.
 - **Torture techniques** — techniques gated behind the Executioner/Interrogator/Torturer offices appear only once you hold that office.
