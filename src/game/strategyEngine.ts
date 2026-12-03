@@ -26,6 +26,8 @@ import {
 import { OPTIMIZED_CUSTOM_CLAUSES, OPTIMIZED_IMPERIAL_LAWS } from './optimizedCodex';
 import { getLineageLaw } from './lineageLaws';
 import { accrueEnergy } from './diplomacyEngine';
+import { WUNDERWAFFEN_CATALOG } from './psychwarEngine';
+import { stepInfrastructureThreats } from './infrastructureThreats';
 import { recordDeed } from './deedsEngine';
 import { stepSlaveEconomy } from './slaveEconomyEngine';
 import { stepImperialFinance } from './financeEngine';
@@ -935,12 +937,20 @@ export function completeFiveYearPlan(campaign: CampaignState, planId: string): C
     };
   }
 
+  // The wonder-weapons plan delivers the first undeveloped, tech-unblocked weapon.
+  const nextWeapon = WUNDERWAFFEN_CATALOG.find(
+    (w) => !campaign.wonderWeapons.includes(w.id) && (!w.requiresTech || campaign.researchedTechs.includes(w.requiresTech))
+  );
+  const gainedWeapon = nextWeapon ? nextWeapon.id : null;
+
   return {
     ...campaign,
     fiveYearPlans: plans,
     dominance: clamp(campaign.dominance + 8, 0, 100),
-    wonderWeapons: [...campaign.wonderWeapons, plan.title],
-    markusBriefing: `“${plan.title} is complete — a new wonder weapon joins the Imperial arsenal (+8% Dominance).”`,
+    wonderWeapons: gainedWeapon ? [...campaign.wonderWeapons, gainedWeapon] : campaign.wonderWeapons,
+    markusBriefing: gainedWeapon
+      ? `“${plan.title} is complete — the ${nextWeapon!.name} joins the Imperial arsenal (+8% Dominance).”`
+      : `“${plan.title} is complete (+8% Dominance). Every remaining wonder weapon is already developed or lacks its technology.”`,
   };
 }
 
@@ -2962,5 +2972,5 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   const withPolity = stepOperatives(stepLegioHunger(stepImperialFinance(stepSlaveEconomy(accrueEnergy(stepAutonomousPolity(withSuspicion))))));
   withPolity.oppositionPower = computeOppositionIndex(withPolity);
   applyEndingState(withPolity);
-  return stepImperialMissions(stepImperatorTemperament(stepSpouseDynamics(withPolity)));
+  return stepImperialMissions(stepImperatorTemperament(stepSpouseDynamics(stepInfrastructureThreats(withPolity))));
 }

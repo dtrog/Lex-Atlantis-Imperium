@@ -165,6 +165,8 @@ export interface PowerPlant {  id: string;
   tier: number; // 1-5
   output: number; // energy units per cycle
   builtCycle: number;
+  /** Sabotaged by an enemy attack — yields at half output until repaired. */
+  sabotaged?: boolean;
 }
 
 /** A multi-cycle strategic plan (energy sovereignty or wonder-weapon research). */
@@ -1508,6 +1510,8 @@ export interface CampaignState {
   dynasty: DynastyState;
   /** The spouse's household temperament and grievances (when married). */
   spouseState?: SpouseState | null;
+  /** Cycles remaining of infrastructure fortification against enemy attacks. */
+  infrastructureFortifiedCycles?: number;
   pets: BeastCompanion[];
   activePetId: string | null;
   activeAllySupport: {

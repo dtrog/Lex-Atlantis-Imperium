@@ -371,7 +371,10 @@ export function spreadDoctrine(
 
 /** Aggregate energy output per cycle from the power grid. */
 export function computeEnergyOutput(campaign: CampaignState): number {
-  return (campaign.powerPlants ?? []).reduce((sum, p) => sum + p.output, 0);
+  return (campaign.powerPlants ?? []).reduce(
+    (sum, p) => sum + (p.sabotaged ? Math.round(p.output / 2) : p.output),
+    0
+  );
 }
 
 /** Advance energy accrual one cycle. */

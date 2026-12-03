@@ -99,7 +99,10 @@ export function normalizeCampaignState(
     sleeperCells: Array.isArray(cloned.sleeperCells) ? cloned.sleeperCells : [],
     fiveYearPlans: Array.isArray(cloned.fiveYearPlans) ? cloned.fiveYearPlans : [],
     wonderWeapons: Array.isArray(cloned.wonderWeapons) ? cloned.wonderWeapons : [],
-    powerPlants: Array.isArray(cloned.powerPlants) ? cloned.powerPlants : [],
+    powerPlants: Array.isArray(cloned.powerPlants)
+      ? cloned.powerPlants.map((p) => ({ ...p, sabotaged: Boolean((p as { sabotaged?: boolean }).sabotaged) }))
+      : [],
+    infrastructureFortifiedCycles: typeof cloned.infrastructureFortifiedCycles === 'number' ? cloned.infrastructureFortifiedCycles : 0,
     researchedTechs: Array.isArray(cloned.researchedTechs) ? cloned.researchedTechs : [],
     energyStockpile: typeof cloned.energyStockpile === 'number' ? cloned.energyStockpile : 0,
     swarmLanguages: Array.isArray(cloned.swarmLanguages) ? cloned.swarmLanguages : [],
