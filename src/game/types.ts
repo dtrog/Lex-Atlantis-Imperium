@@ -1472,6 +1472,10 @@ export interface CampaignState {
   arenaRecord?: ArenaRecord;
   polityTick: number;
   endingReached: EndingId | null;
+  /** Milestone epilogues already achieved (never terminal). */
+  epiloguesReached?: EndingId[];
+  /** A newly-triggered milestone awaiting the player's "Continue Reign". */
+  pendingEpilogue?: EndingId | null;
   installedFeatures?: InstalledArchitectFeature[];
   architectHistory?: Array<{
     id: string;
@@ -1608,6 +1612,8 @@ export interface EndingDefinition {
   title: string;
   subtitle: string;
   victory: boolean;
+  /** Milestone epilogues are achievements, not terminal — play always continues. */
+  milestone?: boolean;
   epilogue: string;
   markusFinalWords: string;
   lexVerdict: string;

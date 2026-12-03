@@ -164,3 +164,68 @@ export const EndingModal: React.FC<EndingModalProps> = ({
     </div>
   );
 };
+
+interface EpilogueModalProps {
+  campaign: CampaignState;
+  onContinueSandbox: () => void;
+  onPlayAgain: () => void;
+}
+
+/** A milestone epilogue — an achievement, never a game-over. The reign continues. */
+export const EpilogueModal: React.FC<EpilogueModalProps> = ({
+  campaign,
+  onContinueSandbox,
+  onPlayAgain,
+}) => {
+  const ending =
+    ENDINGS[campaign.pendingEpilogue ?? 'sovereign_leviathan'] ?? ENDINGS.sovereign_leviathan;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="epilogue-modal-title"
+      className="fixed inset-0 z-50 bg-[#050406]/90 flex items-center justify-center p-4 overflow-y-auto"
+    >
+      <div className="gothic-panel w-full max-w-2xl rounded-md p-6 md:p-8 space-y-5">
+        <div className="text-center border-b border-[#3B322B] pb-4">
+          <p className="text-xs font-mono-num tracking-widest text-[#C89B54] uppercase">
+            {ending.lexVerdict}
+          </p>
+          <h2 id="epilogue-modal-title" className="font-display text-2xl md:text-3xl mt-2 text-[#F5DBA0]">
+            {ending.title}
+          </h2>
+          <p className="text-sm text-[#A39887] mt-1">{ending.subtitle}</p>
+        </div>
+
+        <p className="text-sm md:text-base text-[#EAE1D0] leading-relaxed">{ending.epilogue}</p>
+
+        <blockquote className="p-4 bg-[#110F14] border border-[#3B322B] rounded text-sm italic text-[#D4CBB8]">
+          {ending.markusFinalWords}
+        </blockquote>
+
+        <p className="text-center text-xs text-[#A39887] italic">
+          A milestone attained — but the Imperium is endless. Your reign continues.
+        </p>
+
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-3 border-t border-[#3B322B]">
+          <button
+            type="button"
+            onClick={onPlayAgain}
+            className="px-5 py-2.5 bg-[#1D1A21] text-[#EAE1D0] border border-[#4A3E33] font-display text-xs uppercase tracking-wider rounded hover:border-[#D4A44A] transition-colors whitespace-nowrap shrink-0"
+          >
+            Play Again
+          </button>
+          <button
+            type="button"
+            data-start="true"
+            onClick={onContinueSandbox}
+            className="px-6 py-2.5 bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider rounded hover:bg-[#E4B860] transition-colors whitespace-nowrap shrink-0"
+          >
+            Continue Reign
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

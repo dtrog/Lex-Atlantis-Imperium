@@ -6,7 +6,7 @@ import { CouncilView, GeneratedMission } from './components/CouncilView';
 import { DemoWalkthroughOverlay } from './components/DemoWalkthroughOverlay';
 import { EnvoyDrawer } from './components/EnvoyDrawer';
 import { CompanionChatDrawer } from './components/CompanionChatDrawer';
-import { EndingModal, PauseModal } from './components/GameModals';
+import { EndingModal, EpilogueModal, PauseModal } from './components/GameModals';
 import { HouseSigilIcon } from './components/GothicIcons';
 import { ImperiumWorld3DView } from './components/ImperiumWorld3DView';
 import { PolityView } from './components/PolityView';
@@ -392,17 +392,24 @@ export default function App() {
     [showToast]
   );
 
-  // Trigger Ending modal automatically if endingReached
+  // Trigger the terminal Ending modal automatically if a defeat ending is reached.
   useEffect(() => {
     if (campaign.endingReached && !sandboxContinued && screen === 'playing') {
-      if (campaign.endingReached === 'codex_infamiae_exile') {
-        audioEngine.playDefeat();
-      } else {
-        audioEngine.playVictory();
-      }
+      audioEngine.playDefeat();
       setScreen('gameover');
     }
   }, [campaign.endingReached, sandboxContinued, screen]);
+
+  // Continue the reign past a milestone epilogue (never terminal).
+  const continueFromEpilogue = useCallback(() => {
+    const id = campaign.pendingEpilogue;
+    if (!id) return;
+    setCampaign((prev) => ({
+      ...prev,
+      pendingEpilogue: null,
+      epiloguesReached: [...(prev.epiloguesReached ?? []), id],
+    }));
+  }, [campaign.pendingEpilogue]);
 
   const startNewCampaign = useCallback((profile: CharacterProfile) => {
     audioEngine.playSealStamp();
@@ -2326,6 +2333,14 @@ export default function App() {
             setSandboxContinued(true);
             setScreen('playing');
           }}
+        />
+      )}
+
+      {campaign.pendingEpilogue && screen === 'playing' && (
+        <EpilogueModal
+          campaign={campaign}
+          onPlayAgain={() => startNewCampaign(campaign.profile)}
+          onContinueSandbox={continueFromEpilogue}
         />
       )}
     </div>

@@ -1,6 +1,7 @@
 import { appendCulturaeEvent } from './culturaeEngine';
 import { VETTING_INQUIRIES } from './polityEngine';
 import { computeSwarmCohesion, deriveAgentSpecialization, enrichAgentsWithSpecializations } from './swarmEngine';
+import { ENDINGS } from './data';
 import {
   ArchitectFeatureEffect,
   ArchitectProposal,
@@ -588,6 +589,16 @@ export function diagnoseCampaignState(campaign: CampaignState): StateAnomaly[] {
     });
   }
 
+  if (campaign.pendingEpilogue && !ENDINGS[campaign.pendingEpilogue]) {
+    anomalies.push({
+      id: 'anom_pending_epilogue',
+      severity: 'warning',
+      field: 'pendingEpilogue',
+      description: `A pending epilogue references unknown ending id "${campaign.pendingEpilogue}".`,
+      fixSummary: 'Clear the invalid pending epilogue.',
+    });
+  }
+
   return anomalies;
 }
 
@@ -677,6 +688,9 @@ export function repairCampaignAnomalies(campaign: CampaignState): {
     activeAllySupport: allyValid ? campaign.activeAllySupport : null,
     childMisbehavior: misbehaviorValid ? campaign.childMisbehavior : null,
     imperialMandate: mandateValid ? campaign.imperialMandate : null,
+    pendingEpilogue:
+      campaign.pendingEpilogue && ENDINGS[campaign.pendingEpilogue] ? campaign.pendingEpilogue : null,
+    epiloguesReached: (campaign.epiloguesReached ?? []).filter((id) => Boolean(ENDINGS[id])),
     autonomousAgents: syncedAgents,
     swarms: cleanedSwarms,
     nations: campaign.nations.map((n) => ({

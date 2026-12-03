@@ -168,6 +168,8 @@ export function normalizeCampaignState(
     customImperialLaws: Array.isArray(cloned.customImperialLaws)
       ? cloned.customImperialLaws
       : deepClone(extraLawsFallback),
+    epiloguesReached: Array.isArray(cloned.epiloguesReached) ? cloned.epiloguesReached : [],
+    pendingEpilogue: cloned.pendingEpilogue ?? null,
   };
 }
 

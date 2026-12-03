@@ -149,6 +149,40 @@ export function evaluateEnding(campaign: CampaignState): EndingId | null {
   return null;
 }
 
+/** The milestone epilogue a campaign has newly earned, if any (never terminal). */
+function epilogueThreshold(campaign: CampaignState): EndingId | null {
+  if (campaign.dominance >= 100) return 'sovereign_leviathan';
+  if (campaign.oppositionPower <= 10 && campaign.alignment.shadow >= 60) return 'shadow_syndicate';
+  if (campaign.dynasty.generation >= 3) return 'perpetual_dynasty';
+  return null;
+}
+
+/**
+ * Returns a milestone epilogue id when the campaign first crosses its
+ * threshold — and only once (idempotent against `epiloguesReached`/`pendingEpilogue`).
+ */
+export function evaluateEpilogue(campaign: CampaignState): EndingId | null {
+  const reached = campaign.epiloguesReached ?? [];
+  const candidate = epilogueThreshold(campaign);
+  if (candidate && !reached.includes(candidate) && campaign.pendingEpilogue !== candidate) {
+    return candidate;
+  }
+  return null;
+}
+
+/**
+ * Fold both terminal-defeat and milestone-epilogue evaluation into one
+ * in-place update (the engine's existing mutation pattern for `endingReached`),
+ * so every major-action call site applies both with a single line.
+ */
+export function applyEndingState(campaign: CampaignState): CampaignState {
+  const defeat = evaluateEnding(campaign);
+  if (defeat) campaign.endingReached = defeat;
+  const epilogue = evaluateEpilogue(campaign);
+  if (epilogue) campaign.pendingEpilogue = epilogue;
+  return campaign;
+}
+
 /**
  * Deterministically generates standing missions that appear automatically on the
  * War Table / Council without the player requesting an audience. Grounded in the
@@ -403,6 +437,8 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     imperatorWickedness: initialImperatorWickedness(profile),
     polityTick: 1,
     endingReached: null,
+    epiloguesReached: [],
+    pendingEpilogue: null,
     swarms: initialSwarms,
     swarmComms: createInitialSwarmComms(profile.name),
     activeHandoffs: createInitialHandoffs(),
@@ -434,7 +470,7 @@ export function declareAlliance(campaign: CampaignState, nationId: string): Camp
     },
     markusBriefing: `“${nation.name} has signed the Atlantean Pact. Open a trade corridor immediately to siphon their ${RESOURCE_META[nation.primaryResource].label} into our monopoly.”`,
   };
-  next.endingReached = evaluateEnding(next);
+  applyEndingState(next);
   return next;
 }
 
@@ -498,7 +534,7 @@ export function executeShadowScheme(campaign: CampaignState, nationId: string): 
     markusBriefing: `“Disinformation cells under Manus Velium have fractured ${nation.name}'s cabinet (-${drop}% Stability). Their garrison is primed for takeover.”`,
   };
   next.oppositionPower = computeOppositionIndex(next);
-  next.endingReached = evaluateEnding(next);
+  applyEndingState(next);
   return advanceWarAgainstConventions(next, 4);
 }
 
@@ -555,7 +591,7 @@ export function plantSleeperCell(
     alignment: { ...campaign.alignment, shadow: campaign.alignment.shadow + 6 },
     markusBriefing: `“${cell.codename} sleeps inside ${targetLabel(campaign, targetId, targetKind)}. Activate it when the moment is right — a sleeper is a blade, not a banner.”`,
   };
-  next.endingReached = evaluateEnding(next);
+  applyEndingState(next);
   return next;
 }
 
@@ -682,7 +718,7 @@ export function instructSleeperCell(
     markusBriefing: `“${cell.codename} ${outcome} (+${dominanceGain}% Dominance). The cell has melted back into its cover.”`,
   };
   next.oppositionPower = computeOppositionIndex(next);
-  next.endingReached = evaluateEnding(next);
+  applyEndingState(next);
   // Terror against the Imperium's own stability draws the Imperator's scrutiny,
   // and every act of total war advances the destruction of the Barbarian Conventions.
   return order === 'terrorize'
@@ -761,7 +797,7 @@ export function executeSpyMission(
       ),
       markusBriefing: `“The ${nation.name} counter-intelligence caught our operative. Pay the fine, lie low, and let me re-plan the approach.”`,
     };
-    next.endingReached = evaluateEnding(next);
+    applyEndingState(next);
     return { state: next, success: false, message: `Your cover was blown in ${nation.capital} (-40 DA, -3% Dominance, +Ethical Debt).` };
   }
 
@@ -783,7 +819,7 @@ export function executeSpyMission(
       ),
     };
     next.oppositionPower = computeOppositionIndex(next);
-    next.endingReached = evaluateEnding(next);
+    applyEndingState(next);
     return {
       state: next,
       success: true,
@@ -817,7 +853,7 @@ export function executeSpyMission(
     markusBriefing: `“${faction.leaderName} now dances on our strings. Their scandal is our leverage — collect +160 DA and keep the leash short.”`,
   };
   next.oppositionPower = computeOppositionIndex(next);
-  next.endingReached = evaluateEnding(next);
+  applyEndingState(next);
   // Blackmailing an imperial official is corruption against the Imperium.
   const withSuspicion = accrueImperialSuspicion(next, 10, '§8.6 Corruption & blackmail of imperial officials');
   return {
@@ -1099,7 +1135,7 @@ export function applyImperialDictate(campaign: CampaignState, lawId: string): Ca
     state = advanceWarAgainstConventions(state, 15);
   }
   state.oppositionPower = computeOppositionIndex(state);
-  state.endingReached = evaluateEnding(state);
+  applyEndingState(state);
   state.markusBriefing = `The Imperator has dictated ${dictate.clauseCode} — ${dictate.title}. The empire reconfigures around it.`;
   return state;
 }
@@ -2054,7 +2090,7 @@ export function establishTradeRoute(
     ],
     markusBriefing: `“AMS shipping corridor opened between ${fromNation.capital} and ${toNation.capital} (+${netYield} DA/cycle after 5% §A.7 semantic tax).”`,
   };
-  next.endingReached = evaluateEnding(next);
+  applyEndingState(next);
   return next;
 }
 
@@ -2177,7 +2213,7 @@ export function leverageRivalScandal(
           : `“§9.4 Imprisonment executed against ${faction.leaderName}. The ${faction.name} is permanently disenfranchised.”`,
   };
   next.oppositionPower = computeOppositionIndex(next);
-  next.endingReached = evaluateEnding(next);
+  applyEndingState(next);
   return next;
 }
 
@@ -2259,7 +2295,7 @@ export function draftTargetedCustomLaw(
     markusBriefing: `“Decree '${title}' ratified under ${clause.clauseCode}. ${faction.name} lost ${infDrop}% Influence.”`,
   };
   next.oppositionPower = computeOppositionIndex(next);
-  next.endingReached = evaluateEnding(next);
+  applyEndingState(next);
   return next;
 }
 
@@ -2317,7 +2353,7 @@ export function draftImperialLaw(campaign: CampaignState, lawId: string): Campai
     markusBriefing: `“${law.title} (${law.clauseCode}) sealed into Lex Atlantis. Foreign regulators yield ground.”`,
   };
   next.oppositionPower = computeOppositionIndex(next);
-  next.endingReached = evaluateEnding(next);
+  applyEndingState(next);
   return next;
 }
 
@@ -2448,7 +2484,7 @@ export function resolveNarrativeChoice(
     markusBriefing: `“${choice.outcomeText}”`,
   };
   next.oppositionPower = computeOppositionIndex(next);
-  next.endingReached = evaluateEnding(next);
+  applyEndingState(next);
   return next;
 }
 
@@ -2703,7 +2739,7 @@ export function applyCombatOutcome(campaign: CampaignState, outcome: CombatOutco
         : `“Siege victory! The banner of Lex Atlantis flies over the conquered citadel (+${dominanceGain}% Dominance).”`,
   };
   next.oppositionPower = computeOppositionIndex(next);
-  next.endingReached = evaluateEnding(next);
+  applyEndingState(next);
   return next;
 }
 
@@ -2793,7 +2829,7 @@ export function resolveNewsCounterAction(campaign: CampaignState, eventId: strin
     markusBriefing: `“Countermeasure ‘${ev.counterActionLabel}’ succeeded! Foreign regulatory grip dropped -${ev.counterGripReduction}% (+${ev.counterDominanceGain}% Dominance).”`,
   };
   next.oppositionPower = computeOppositionIndex(next);
-  next.endingReached = evaluateEnding(next);
+  applyEndingState(next);
   return next;
 }
 
@@ -2861,6 +2897,6 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
       : withPlans;
   const withPolity = stepOperatives(stepLegioHunger(stepImperialFinance(stepSlaveEconomy(accrueEnergy(stepAutonomousPolity(withSuspicion))))));
   withPolity.oppositionPower = computeOppositionIndex(withPolity);
-  withPolity.endingReached = evaluateEnding(withPolity);
+  applyEndingState(withPolity);
   return stepImperialMissions(stepImperatorTemperament(withPolity));
 }

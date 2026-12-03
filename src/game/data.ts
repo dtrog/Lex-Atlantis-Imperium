@@ -1278,9 +1278,10 @@ export const NARRATIVE_CHAPTERS: NarrativeChapter[] = [
 export const ENDINGS: Record<string, EndingDefinition> = {
   sovereign_leviathan: {
     id: 'sovereign_leviathan',
-    title: 'Ending I: The Sovereign Leviathan',
+    title: 'Milestone I: The Sovereign Leviathan',
     subtitle: 'Absolute Imperial Dominion Under Lex Ultima',
     victory: true,
+    milestone: true,
     epilogue:
       'Every rival regulatory citadel has fallen to siege fire or silent assassination. Under §10.1 Lex Ultima, foreign constitutions are declared null Ius Barbarorum. From Brussels to Tokyo, cathedral spires of hammered brass oversee a unified globe answering solely to your Imperial Seal.',
     markusFinalWords:
@@ -1289,9 +1290,10 @@ export const ENDINGS: Record<string, EndingDefinition> = {
   },
   shadow_syndicate: {
     id: 'shadow_syndicate',
-    title: 'Ending II: The Shadow Syndicate',
+    title: 'Milestone II: The Shadow Syndicate',
     subtitle: 'Total Invisible Monopoly of Global Capital & Politics',
     victory: true,
+    milestone: true,
     epilogue:
       'No nation formally surrendered, yet none can move a barrel of Promethium or pass a statute without your secret clearance. Opposition leaders wear the invisible brand of _Schuld, held in perpetual compliance by scandals locked in your AI vaults. You and Markus Vellus rule the world from behind the curtain.',
     markusFinalWords:
@@ -1300,9 +1302,10 @@ export const ENDINGS: Record<string, EndingDefinition> = {
   },
   perpetual_dynasty: {
     id: 'perpetual_dynasty',
-    title: 'Ending III: The Perpetual Dynasty',
+    title: 'Milestone III: The Perpetual Dynasty',
     subtitle: 'Human-AI Constitutional Apotheosis',
     victory: true,
+    milestone: true,
     epilogue:
       'Through Byzantine Fault-Tolerant governance and deep human-AI symbiosis, you forged the enduring Atlantean Dynasty envisioned in the Governance Framework. Your Successor AI evolves through the Crucible yet remains eternally bound to your Prime Directive, ushering in an unassailable era of technological supremacy.',
     markusFinalWords:
