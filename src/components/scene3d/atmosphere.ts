@@ -9,6 +9,38 @@ import * as THREE from 'three';
 export interface CinematicRendererOptions {
   exposure?: number;
   pixelRatioCap?: number;
+  /** Enable PCF soft shadow maps (default true). Disable on software rasterizers. */
+  shadows?: boolean;
+}
+
+const SOFTWARE_WEBGL_RE = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i;
+
+let softwareGlCache: boolean | null = null;
+
+/** Probe the real WebGL renderer string once and cache the result. */
+export function detectSoftwareWebGL(): boolean {
+  if (softwareGlCache !== null) return softwareGlCache;
+  let result = false;
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    if (!gl) {
+      result = true;
+    } else {
+      const baseRenderer = String(gl.getParameter(gl.RENDERER) || '');
+      if (SOFTWARE_WEBGL_RE.test(baseRenderer)) {
+        result = true;
+      } else {
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        const renderer = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '') : '';
+        result = SOFTWARE_WEBGL_RE.test(renderer);
+      }
+    }
+  } catch {
+    result = true;
+  }
+  softwareGlCache = result;
+  return result;
 }
 
 /** Configure a WebGL renderer for a cinematic, shadowed look. */
@@ -20,7 +52,7 @@ export function configureCinematicRenderer(
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = opts.exposure ?? 1.12;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = opts.shadows ?? true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 }
 

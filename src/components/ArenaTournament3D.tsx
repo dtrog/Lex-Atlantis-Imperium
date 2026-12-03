@@ -5,15 +5,14 @@ import {
   ArticulatedActorRig,
   CombatVfxManager,
   HumanoidArchetype,
-  addDustMotes,
   buildArticulatedBeast,
   buildArticulatedHumanoid,
   configureCinematicRenderer,
   createActorAnimController,
-  enableFloorShadows,
+  detectSoftwareWebGL,
   enableRigShadows,
-  shadowizeLight,
 } from './scene3d';
+import { ARENA_BACKGROUND, ARENA_CAMERA, buildArenaStage, disposeArenaStage } from './arenaStage';
 import { CinematicOverlay } from './CinematicOverlay';
 import { simulateTournament } from '../game/arenaTournamentEngine';
 import { arenaCommentary } from '../game/imperatorTemperament';
@@ -35,6 +34,15 @@ const FIGHTER_ARCHETYPE: Record<Exclude<ArenaFighterKind, 'beast' | 'hybrid'>, H
   slave: 'barbarian_raider',
 };
 
+/** Arena scale per fighter kind — the sand favours visible, dramatic fighters. */
+const FIGHTER_SCALE: Record<ArenaFighterKind, number> = {
+  beast: 2.0,
+  hybrid: 2.0,
+  child: 0.95,
+  spouse: 1.12,
+  slave: 1.12,
+};
+
 function buildFighterRig(
   kind: ArenaFighterKind,
   isPlayer: boolean,
@@ -44,11 +52,12 @@ function buildFighterRig(
     const colors = isPlayer
       ? playerBeastColors ?? { furColor: 0x9a7040, bardingColor: 0xd4a44a, eyeColor: 0xff9442 }
       : { furColor: 0x6a3030, bardingColor: 0x3a2430, eyeColor: 0xff4438 };
-    return buildArticulatedBeast(colors);
+    return buildArticulatedBeast({ ...colors, scale: FIGHTER_SCALE[kind] });
   }
   const archetype = FIGHTER_ARCHETYPE[kind];
   return buildArticulatedHumanoid({
     archetype,
+    scale: FIGHTER_SCALE[kind],
     ...(isPlayer ? {} : { armorColor: 0xb05a4a, cloakColor: 0x3a2020 }),
   });
 }
@@ -97,88 +106,35 @@ const BoutScene: React.FC<BoutSceneProps> = ({
     if (!container) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b0a0c);
-    scene.fog = new THREE.Fog(0x0b0a0c, 16, 40);
+    scene.background = new THREE.Color(ARENA_BACKGROUND);
+    scene.fog = new THREE.Fog(ARENA_BACKGROUND, 9, 26);
 
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-    camera.position.set(0, 7, 11);
-    camera.lookAt(0, 1, 0);
+    const camera = new THREE.PerspectiveCamera(ARENA_CAMERA.fov, 1, 0.1, 100);
+    camera.position.copy(ARENA_CAMERA.position);
+    camera.lookAt(ARENA_CAMERA.lookAt);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    configureCinematicRenderer(renderer, { exposure: 1.15 });
+    const isSoftwareGl = detectSoftwareWebGL();
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !isSoftwareGl,
+      alpha: false,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: true,
+    });
+    configureCinematicRenderer(renderer, { exposure: 1.15, shadows: !isSoftwareGl, pixelRatioCap: isSoftwareGl ? 1 : 2 });
     container.appendChild(renderer.domElement);
 
-    const hemi = new THREE.HemisphereLight(0xffffff, 0x1a1620, 1.1);
-    scene.add(hemi);
-    const key = new THREE.DirectionalLight(0xfff2d8, 2.2);
-    key.position.set(6, 12, 8);
-    shadowizeLight(key, { size: 2048 });
-    scene.add(key);
-    const dust = addDustMotes(scene, { count: 360, color: 0xffd8a0, spread: 24, height: 7, size: 0.05 });
-    const rim = new THREE.DirectionalLight(0xb83232, 0.9);
-    rim.position.set(-6, 4, -6);
-    scene.add(rim);
-
-    const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(10, 48),
-      new THREE.MeshStandardMaterial({ color: 0x1a1216, roughness: 0.95 })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    enableFloorShadows(floor);
-    scene.add(floor);
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(10, 0.12, 8, 64),
-      new THREE.MeshBasicMaterial({ color: 0x5a1a22 })
-    );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.02;
-    scene.add(ring);
-
-    // The crowd and the Imperator's box.
-    const crowdGroup = new THREE.Group();
-    const platform = new THREE.Mesh(
-      new THREE.TorusGeometry(12.6, 0.7, 8, 72),
-      new THREE.MeshStandardMaterial({ color: 0x241a18, roughness: 0.95 })
-    );
-    platform.rotation.x = -Math.PI / 2;
-    platform.position.y = 0.45;
-    crowdGroup.add(platform);
-    const crowdGeo = new THREE.BoxGeometry(0.42, 0.9, 0.3);
-    const crowdMat = new THREE.MeshStandardMaterial({ color: 0x1c1722, roughness: 0.9 });
-    for (let i = 0; i < 56; i++) {
-      const theta = (i / 56) * Math.PI * 2;
-      const h = 0.55 + (((i * 37) % 100) / 100) * 0.75;
-      const member = new THREE.Mesh(crowdGeo, crowdMat);
-      member.position.set(Math.cos(theta) * 12.5, h / 2 + 0.55, Math.sin(theta) * 12.5);
-      member.lookAt(0, member.position.y, 0);
-      crowdGroup.add(member);
-    }
-    if (imperatorPresent) {
-      const box = new THREE.Mesh(
-        new THREE.BoxGeometry(1.9, 1.2, 1.2),
-        new THREE.MeshStandardMaterial({ color: 0x8a6a2a, roughness: 0.45, metalness: 0.6, emissive: 0x2a1c05, emissiveIntensity: 0.7 })
-      );
-      box.position.set(0, 1.9, -13.2);
-      crowdGroup.add(box);
-      const banner = new THREE.Mesh(
-        new THREE.BoxGeometry(0.12, 2.6, 0.12),
-        new THREE.MeshStandardMaterial({ color: 0xd4a44a, emissive: 0x5a3a10, emissiveIntensity: 0.8 })
-      );
-      banner.position.set(0, 3.0, -13.2);
-      crowdGroup.add(banner);
-    }
-    scene.add(crowdGroup);
+    const stage = buildArenaStage(scene, { imperatorPresent });
 
     const vfx = new CombatVfxManager(scene);
 
     const playerRig = buildFighterRig(playerKind, true, playerBeastColors);
-    playerRig.root.position.set(-4, 0, 0);
+    playerRig.root.position.set(-3, 0, 0);
     playerRig.root.rotation.y = Math.PI / 2;
     scene.add(playerRig.root);
     const playerCtrl: ActorAnimController = createActorAnimController(playerRig, { phaseOffset: 0.1 });
 
     const enemyRig = buildFighterRig(opponentKind, false, null);
-    enemyRig.root.position.set(4, 0, 0);
+    enemyRig.root.position.set(3, 0, 0);
     enemyRig.root.rotation.y = -Math.PI / 2;
     scene.add(enemyRig.root);
     const enemyCtrl: ActorAnimController = createActorAnimController(enemyRig, { phaseOffset: 0.5 });
@@ -203,14 +159,14 @@ const BoutScene: React.FC<BoutSceneProps> = ({
         enemyCtrl.setState('move');
       }
       if (clock.e > 1.2) {
-        playerRig.root.position.x = THREE.MathUtils.lerp(playerRig.root.position.x, -1.4, dt * 3);
-        enemyRig.root.position.x = THREE.MathUtils.lerp(enemyRig.root.position.x, 1.4, dt * 3);
+        playerRig.root.position.x = THREE.MathUtils.lerp(playerRig.root.position.x, -1.2, dt * 3);
+        enemyRig.root.position.x = THREE.MathUtils.lerp(enemyRig.root.position.x, 1.2, dt * 3);
         clashTimer += dt;
         if (clashTimer > 0.4) {
           clashTimer = 0;
           playerCtrl.setState('attack');
           enemyCtrl.setState('attack');
-          const mid = new THREE.Vector3(0, 1.2, 0);
+          const mid = new THREE.Vector3(0, 1.5, 0);
           vfx.spawnHitBurst({ position: mid.clone().add(new THREE.Vector3(-0.3, 0, 0)), color: 0xff7b32 });
           vfx.spawnHitBurst({ position: mid.clone().add(new THREE.Vector3(0.3, 0, 0)), color: 0xff4438 });
           setPhase('clash');
@@ -234,7 +190,7 @@ const BoutScene: React.FC<BoutSceneProps> = ({
 
       playerCtrl.update(dt, clock.e, false);
       enemyCtrl.update(dt, clock.e, false);
-      dust.update(dt, 0);
+      stage.dust.update(dt, clock.e);
       vfx.update(dt, false);
       renderer.render(scene, camera);
     };
@@ -260,15 +216,7 @@ const BoutScene: React.FC<BoutSceneProps> = ({
       observer.disconnect();
       playerRig.dispose();
       enemyRig.dispose();
-      crowdGroup.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        if (mesh.isMesh) {
-          mesh.geometry?.dispose();
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          mats.forEach((m) => m?.dispose());
-        }
-      });
-      dust.dispose();
+      disposeArenaStage(stage);
       vfx.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);

@@ -9,7 +9,7 @@ import {
   sleep,
   WORLD_CANVAS_SELECTOR,
 } from './app-driver.mjs';
-import { analyzePng, diffPng } from './png-diff.mjs';
+import { analyzePng, compareFrameSequence, diffPng } from './png-diff.mjs';
 
 export function registerTests(register) {
   register({
@@ -526,7 +526,31 @@ export function registerTests(register) {
       assert.ok(info.hasContext, 'tournament arena canvas must have a WebGL context');
       assert.equal(info.contextLost, false, 'tournament arena context must not be lost');
       assert.equal(info.glError, 0, 'tournament arena canvas reports a GL error');
-      // The bout label names both fighters and the Skip control is present.
+      // The bout must render and animate. Read the buffer back in-page via
+      // toDataURL (preserveDrawingBuffer keeps the last frame), because
+      // Page.captureScreenshot cannot capture this fixed-overlay canvas.
+      await sleep(600);
+      const frames = [];
+      for (let i = 0; i < 4; i++) {
+        const dataUrl = await driver.cdp.evaluate(() => {
+          const canvas = document.querySelector('[data-testid="arena-tournament-canvas"] canvas');
+          return canvas ? canvas.toDataURL('image/png') : null;
+        });
+        assert.ok(dataUrl, 'tournament canvas readback failed');
+        frames.push(Buffer.from(dataUrl.split(',')[1], 'base64'));
+        await sleep(300);
+      }
+      const seq = compareFrameSequence(frames, 8);
+      assert.equal(seq.anyBlank, false, 'tournament arena canvas rendered nothing');
+      assert.ok(
+        seq.minNonBackgroundRatio >= 0.05,
+        `insufficient scene coverage (${(seq.minNonBackgroundRatio * 100).toFixed(2)}%)`
+      );
+      assert.ok(
+        seq.maxChangedPixels >= 40,
+        `expected tournament bout animation (maxChangedPixels=${seq.maxChangedPixels})`
+      );
+      // The Skip control is present.
       await driver.waitFor(() => Boolean(document.querySelector('button')));
       assert.ok(await driver.hasButton(/Skip to End/i), 'Skip to End control should be present');
       await driver.clickButton(/Skip to End/i);
