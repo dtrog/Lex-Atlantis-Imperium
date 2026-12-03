@@ -130,6 +130,7 @@ export function normalizeCampaignState(
     legioHunger: typeof cloned.legioHunger === 'number' ? cloned.legioHunger : 0,
     operatives: Array.isArray(cloned.operatives) ? cloned.operatives : [],
     assignedMission: cloned.assignedMission ?? null,
+    activeAuthorityGrant: cloned.activeAuthorityGrant ?? null,
     lineageLaws: Array.isArray(cloned.lineageLaws) ? cloned.lineageLaws : [],
     imperialDictates: Array.isArray(cloned.imperialDictates) ? cloned.imperialDictates : [],
     imperialSuspicion: typeof cloned.imperialSuspicion === 'number' ? cloned.imperialSuspicion : 0,

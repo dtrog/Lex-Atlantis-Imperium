@@ -18,6 +18,7 @@ import type {
   MissionObjective,
   MissionObjectiveKind,
 } from './types';
+import { clearExpiredAuthority, grantMissionAuthority } from './actionGating';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -148,6 +149,7 @@ const TEMPLATES: MissionTemplate[] = [
         constraints: ['Work through the Concilium Umbrae (§2.10)', 'Do not compromise your post', 'Report under §9999.9999'],
         rewardDinarii: 700,
         penaltyOpposition: 6,
+        requiredAuthorityOffice: 'custos_umbrae',
       };
     },
   },
@@ -168,6 +170,7 @@ const TEMPLATES: MissionTemplate[] = [
       constraints: ['Operations must be recorded under the Lex', 'No appeals to barbarian law'],
       rewardDinarii: 900,
       penaltyOpposition: 8,
+      requiredAuthorityOffice: 'imperator',
     }),
   },
   {
@@ -291,11 +294,12 @@ export function issueImperialMission(campaign: CampaignState): CampaignState {
 export function acceptImperialMission(campaign: CampaignState): CampaignState {
   const m = campaign.assignedMission;
   if (!m || m.status !== 'offered') return campaign;
-  return {
+  const accepted: CampaignState = {
     ...campaign,
     assignedMission: { ...m, status: 'accepted' },
     markusBriefing: `“${m.issuerName} has your oath. ${m.designation} — you are now an agent of the Imperium.”`,
   };
+  return grantMissionAuthority(accepted, { ...m, status: 'accepted' });
 }
 
 export function declineImperialMission(campaign: CampaignState): CampaignState {
@@ -373,13 +377,14 @@ export function resolveImperialMission(campaign: CampaignState): CampaignState {
 /** Per-cycle hook: refresh/complete/fail an active mission, or issue a new one. */
 export function stepImperialMissions(campaign: CampaignState): CampaignState {
   const resolved = resolveImperialMission(campaign);
-  if (resolved.assignedMission && (resolved.assignedMission.status === 'completed' || resolved.assignedMission.status === 'failed')) {
-    return resolved;
+  const cleared = clearExpiredAuthority(resolved);
+  if (cleared.assignedMission && (cleared.assignedMission.status === 'completed' || cleared.assignedMission.status === 'failed')) {
+    return cleared;
   }
-  if (!resolved.assignedMission || resolved.assignedMission.status === 'declined') {
-    return issueImperialMission(resolved);
+  if (!cleared.assignedMission || cleared.assignedMission.status === 'declined') {
+    return issueImperialMission(cleared);
   }
-  return resolved;
+  return cleared;
 }
 
 /** Clear a resolved mission once the player has read the outcome. */

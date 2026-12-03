@@ -1,4 +1,5 @@
 import { appendCulturaeEvent } from './culturaeEngine';
+import { canPerformAction } from './actionGating';
 import {
   ActiveTheater,
   AgentSpecialization,
@@ -873,6 +874,8 @@ export function launchSwarmOperation(
   targetNationId: string,
   autonomyMode?: AgentSwarm['autonomyMode']
 ): CampaignState {
+  const gate = canPerformAction(campaign, 'swarm_command');
+  if (!gate.allowed) return { ...campaign, markusBriefing: gate.reason };
   const swarms = campaign.swarms ?? [];
   const swarm = swarms.find((s) => s.id === swarmId);
   const nation = campaign.nations.find((n) => n.id === targetNationId) ?? campaign.nations[0];
@@ -981,6 +984,8 @@ export function setSwarmAutonomyMode(
   swarmId: string,
   mode: AgentSwarm['autonomyMode']
 ): CampaignState {
+  const gate = canPerformAction(campaign, 'swarm_command');
+  if (!gate.allowed) return { ...campaign, markusBriefing: gate.reason };
   const swarms = (campaign.swarms ?? []).map((s) =>
     s.id === swarmId ? { ...s, autonomyMode: mode } : s
   );
@@ -1381,6 +1386,8 @@ export function dispatchPlayerSwarmDirective(
 ): CampaignState {
   const clean = rawInput.trim().slice(0, 320);
   if (!clean) return campaign;
+  const gate = canPerformAction(campaign, 'swarm_command');
+  if (!gate.allowed) return { ...campaign, markusBriefing: gate.reason };
 
   const swarms = campaign.swarms ?? [];
   const agents = enrichAgentsWithSpecializations(campaign.autonomousAgents, swarms);

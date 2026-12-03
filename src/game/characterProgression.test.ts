@@ -173,7 +173,7 @@ test('real-world news articles seed standing missions', () => {
 
 test('sleeper cells can be planted, activated, and commanded to sabotage/terrorize', () => {
   let state = createInitialCampaign({ ...PROFILE, dinarii: 1000 } as never);
-  state = { ...state, dinarii: 1000 };
+  state = { ...state, dinarii: 1000, currentOfficeId: 'custos_umbrae' };
 
   // Seeded dormant cells for hostile nations exist from campaign start.
   const seeded = state.sleeperCells.filter((c) => c.targetKind === 'nation' && c.status === 'dormant');
@@ -202,7 +202,7 @@ test('sleeper cells can be planted, activated, and commanded to sabotage/terrori
 
 test('plantSleeperCell embeds a new dormant asset in an enemy nation', () => {
   let state = createInitialCampaign(PROFILE);
-  state = { ...state, dinarii: 1000 };
+  state = { ...state, dinarii: 1000, currentOfficeId: 'custos_umbrae' };
   const target = state.nations.find((n) => n.stance === 'hostile')!;
   const before = state.sleeperCells.length;
 
@@ -222,6 +222,7 @@ test('spy missions gather intelligence then blackmail enemy politicians', () => 
     characterStats: { ...state.characterStats, cunning: 12, charisma: 12 },
     civicSkills: { ...state.civicSkills, stealthThievery: 10 },
     dinarii: 1000,
+    currentOfficeId: 'custos_umbrae',
   };
   const europa = state.nations.find((n) => n.id === 'europa')!;
   const faction = state.rivalFactions.find((f) => f.baseNationId === 'europa')!;
@@ -429,6 +430,7 @@ test('player can falsely accuse citizens and family, punishing them by exile or 
 
 test('slaver character raids for captives; slaves are freed by the Imperator or marriage', () => {
   let state = createInitialCampaign(PROFILE);
+  state = { ...state, currentOfficeId: 'custos_umbrae' };
   const slaver = state.autonomousAgents.find((a) => a.role === 'manciparius');
   assert.ok(slaver, 'Manciparius (slave-master) exists in the Polity');
 
@@ -467,6 +469,7 @@ test('slaver character raids for captives; slaves are freed by the Imperator or 
 
 test('destroying the Barbarian Conventions is a total-war goal advanced by conquest', () => {
   let state = createInitialCampaign(PROFILE);
+  state = { ...state, currentOfficeId: 'imperator' };
   assert.equal(state.barbarianConventionsProgress, 0);
 
   // Total-war acts advance the cause.

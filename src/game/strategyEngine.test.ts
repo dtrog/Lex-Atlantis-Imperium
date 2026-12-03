@@ -66,6 +66,7 @@ test('political manipulation: uncover scandal, leverage _Schuld, and draft targe
 
 test('skill tree prerequisites, crafting, alliances, schemes, and optimized laws work cleanly', () => {
   let state = createInitialCampaign(defaultProfile);
+  state = { ...state, currentOfficeId: 'imperator' };
   // Cannot unlock tier 2 without tier 1
   const blocked = unlockSkillNode(state, 'martial_2');
   assert.equal(blocked.unlockedSkillIds.length, 0);

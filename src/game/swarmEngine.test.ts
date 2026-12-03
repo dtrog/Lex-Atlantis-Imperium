@@ -80,6 +80,7 @@ test('Swarm simulation advances multi-stage operations, emits @mentions, and Def
 
 test('Custom Swarm charter, @mention directive parsing, and Multi-LLM deliberation normalization work cleanly', () => {
   let state = createInitialCampaign(TEST_PROFILE);
+  state = { ...state, currentOfficeId: 'imperator' };
   const pickedIds = state.autonomousAgents.slice(0, 4).map((a) => a.id);
 
   const chartered = createCustomSwarm(state, {

@@ -59,7 +59,7 @@ test('power plants generate energy and upgrade tiers', () => {
   let state = fresh();
   assert.equal(computeEnergyOutput(state), 0);
 
-  state = { ...state, dinarii: 10000 };
+  state = { ...state, dinarii: 10000, currentOfficeId: 'scientist' };
   const built = expandPowerPlant(state, 1);
   assert.equal(built.ok, true);
   assert.equal(built.state.powerPlants.length, 1);

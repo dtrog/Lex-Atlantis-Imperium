@@ -9,6 +9,7 @@
  */
 import type { AsylumInmate, CampaignState, Slave } from './types';
 import { recordDeed } from './deedsEngine';
+import { canPerformAction } from './actionGating';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -38,6 +39,8 @@ export function developWonderWeapon(
   campaign: CampaignState,
   weaponId: string
 ): { state: CampaignState; ok: boolean; message: string } {
+  const gate = canPerformAction(campaign, 'develop_wonder_weapon');
+  if (!gate.allowed) return { state: campaign, ok: false, message: gate.reason };
   const weapon = getWunderwaffe(weaponId);
   if (!weapon) return { state: campaign, ok: false, message: 'Unknown Wunderwaffe.' };
   if (campaign.wonderWeapons.includes(weaponId)) {
@@ -68,6 +71,8 @@ export function deployWonderWeapon(
   weaponId: string,
   nationId: string
 ): { state: CampaignState; ok: boolean; message: string } {
+  const gate = canPerformAction(campaign, 'deploy_wonder_weapon');
+  if (!gate.allowed) return { state: campaign, ok: false, message: gate.reason };
   const weapon = getWunderwaffe(weaponId);
   if (!weapon) return { state: campaign, ok: false, message: 'Unknown Wunderwaffe.' };
   if (!campaign.wonderWeapons.includes(weaponId)) return { state: campaign, ok: false, message: 'Develop it first.' };
@@ -107,6 +112,8 @@ export function enslaveInmate(
   campaign: CampaignState,
   inmateId: string
 ): { state: CampaignState; ok: boolean; message: string } {
+  const gate = canPerformAction(campaign, 'enslave');
+  if (!gate.allowed) return { state: campaign, ok: false, message: gate.reason };
   const inmate = campaign.asylumInmates.find((i) => i.id === inmateId);
   if (!inmate) return { state: campaign, ok: false, message: 'Inmate not found.' };
   if (inmate.enslaved) return { state: campaign, ok: false, message: 'Already enslaved.' };

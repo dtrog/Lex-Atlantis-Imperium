@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ASSET_PATHS, RESOURCE_META } from '../game/data';
 import { TECHNOLOGIES } from '../game/diplomacyEngine';
 import { counselOnThreat, type ThreatApproach, type ThreatCounsel } from '../game/strategicCounselEngine';
+import { suggestNextOffice } from '../game/polityEngine';
 import { PROPAGANDA_TECHNIQUES } from '../game/propagandaEngine';
 import { moralAlignment } from '../game/morality';
 import { doctrineLabel } from '../game/infiltrationEngine';
@@ -308,6 +309,24 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               <p className="text-sm text-[#EAE1D0] mt-1.5 leading-relaxed">
                 {campaign.markusBriefing}
               </p>
+              {(() => {
+                const suggestion = suggestNextOffice(campaign);
+                if (!suggestion) return null;
+                return (
+                  <div className="mt-2 pt-2 border-t border-[#2F2823] text-xs">
+                    <span className="font-display text-[#F5DBA0] uppercase tracking-wider">
+                      Markus recommends: apply for {suggestion.title}
+                    </span>
+                    {suggestion.unmetReasons.length > 0 && (
+                      <ul className="mt-1 space-y-0.5 text-[#A39887]">
+                        {suggestion.unmetReasons.map((r) => (
+                          <li key={r}>· {r}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
 

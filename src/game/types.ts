@@ -1359,6 +1359,16 @@ export interface AssignedMission {
   penaltyOpposition: number;
   status: 'offered' | 'accepted' | 'completed' | 'failed' | 'declined';
   resolution?: string;
+  /** The office the Imperator temporarily confers so the player can carry out this mission. */
+  requiredAuthorityOffice?: DoctrinalOfficeId;
+}
+
+/** A temporary office grant — the Imperator/Markus authorizes an action the player's office normally forbids. */
+export interface MissionAuthorityGrant {
+  officeId: DoctrinalOfficeId;
+  grantedBy: ImperialMissionIssuer;
+  missionId: string;
+  expiresCycle: number;
 }
 
 export interface CampaignState {
@@ -1503,6 +1513,8 @@ export interface CampaignState {
   swarms?: AgentSwarm[];
   /** The threat-driven mission currently assigned by the Imperator / Markus Vellus. */
   assignedMission?: AssignedMission | null;
+  /** Temporary office authority granted by an accepted imperial mission. */
+  activeAuthorityGrant?: MissionAuthorityGrant | null;
   swarmComms?: SwarmCommsMessage[];
   activeHandoffs?: SwarmHandoff[];
   bftConsensusLog?: BftConsensusSession[];

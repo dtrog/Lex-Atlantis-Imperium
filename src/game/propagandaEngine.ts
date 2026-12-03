@@ -15,6 +15,7 @@ import type {
   ZersetzungRecord,
 } from './types';
 import { recordDeed } from './deedsEngine';
+import { canPerformAction } from './actionGating';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -205,6 +206,8 @@ export function applyZersetzung(
   targetKind: ZersetzungRecord['targetKind'],
   techniqueId: string
 ): { state: CampaignState; ok: boolean; message: string } {
+  const gate = canPerformAction(campaign, 'zersetzung');
+  if (!gate.allowed) return { state: campaign, ok: false, message: gate.reason };
   const technique = ZERSETZUNG_TECHNIQUES.find((t) => t.id === techniqueId);
   if (!technique) return { state: campaign, ok: false, message: 'Unknown Zersetzung technique.' };
   if (campaign.dinarii < technique.costDinarii) {

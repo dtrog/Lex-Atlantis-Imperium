@@ -33,6 +33,7 @@ test('psyche maps to escalating mental disorders', () => {
 
 test('Zersetzung breaks a citizen and institutionalizes them', () => {
   let state = rich();
+  state = { ...state, currentOfficeId: 'custos_umbrae' };
   const agent = state.autonomousAgents[0];
   assert.equal(state.asylumInmates.length, 0);
 
@@ -48,12 +49,16 @@ test('Zersetzung breaks a citizen and institutionalizes them', () => {
 
 test('inmates can be enslaved, tortured, or experimented upon', () => {
   let state = rich();
+  state = { ...state, currentOfficeId: 'custos_umbrae' };
   const agent = state.autonomousAgents[0];
   state = applyZersetzung(state, agent.id, 'agent', 'time_is_a_circle').state;
   state = applyZersetzung(state, agent.id, 'agent', 'time_is_a_circle').state;
   state = applyZersetzung(state, agent.id, 'agent', 'time_is_a_circle').state;
   state = applyZersetzung(state, agent.id, 'agent', 'time_is_a_circle').state;
   const inmate = state.asylumInmates[0];
+
+  // Enslaving and torturing require the torturer's office.
+  state = { ...state, currentOfficeId: 'torturer' };
 
   const enslaved = enslaveInmate(state, inmate.id);
   assert.equal(enslaved.ok, true);
@@ -72,7 +77,8 @@ test('inmates can be enslaved, tortured, or experimented upon', () => {
 });
 
 test('Wunderwaffen can be developed and deployed', () => {
-  const state = rich();
+  let state = rich();
+  state = { ...state, currentOfficeId: 'imperator' };
   const weapon = WUNDERWAFFEN_CATALOG[0]; // sonnengewehr, no tech gate
   const dev = developWonderWeapon(state, weapon.id);
   assert.equal(dev.ok, true);

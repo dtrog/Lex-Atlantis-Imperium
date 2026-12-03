@@ -6,6 +6,7 @@
  * doctrine propagation). All deterministic, LLM-free, and save-safe.
  */
 import type { CampaignState, PowerPlant } from './types';
+import { canPerformAction } from './actionGating';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -136,6 +137,8 @@ export function expandPowerPlant(
   campaign: CampaignState,
   targetTier?: number
 ): { state: CampaignState; ok: boolean; message: string } {
+  const gate = canPerformAction(campaign, 'power_plant');
+  if (!gate.allowed) return { state: campaign, ok: false, message: gate.reason };
   const current = campaign.powerPlants ?? [];
   const maxTier = Math.max(0, ...current.map((p) => p.tier));
   const tier = targetTier ?? Math.min(5, maxTier + 1);

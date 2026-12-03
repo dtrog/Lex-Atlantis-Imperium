@@ -1,5 +1,6 @@
 import { appendCulturaeEvent } from './culturaeEngine';
 import { deriveAgentSpecialization, stepSwarmSimulation } from './swarmEngine';
+import { canPerformAction } from './actionGating';
 import {
   AutonomousAgent,
   AutonomousAgentMission,
@@ -1165,6 +1166,36 @@ export function checkOfficeEligibility(
   return { eligible: reasons.length === 0, unmetReasons: reasons };
 }
 
+export interface OfficeSuggestion {
+  officeId: DoctrinalOfficeId;
+  title: string;
+  eligible: boolean;
+  unmetReasons: string[];
+}
+
+/**
+ * Markus Vellus's proactive counsel: the next office up the doctrinal ladder
+ * the sovereign is not yet qualified for — the one they should apply for next,
+ * with the requirements still outstanding.
+ */
+export function suggestNextOffice(campaign: CampaignState): OfficeSuggestion | null {
+  const held = new Set(campaign.unlockedOfficeIds);
+  const candidates = DOCTRINAL_OFFICES.filter((o) => o.id !== 'aspirans' && !held.has(o.id)).sort(
+    (a, b) => a.rank - b.rank
+  );
+  if (candidates.length === 0) return null;
+
+  for (const def of candidates) {
+    const { eligible, unmetReasons } = checkOfficeEligibility(campaign, def.id);
+    if (eligible) {
+      return { officeId: def.id, title: def.title, eligible: true, unmetReasons: [] };
+    }
+  }
+  const next = candidates[0];
+  const { unmetReasons } = checkOfficeEligibility(campaign, next.id);
+  return { officeId: next.id, title: next.title, eligible: false, unmetReasons };
+}
+
 export function applyForDoctrinalOffice(
   campaign: CampaignState,
   officeId: DoctrinalOfficeId,
@@ -1630,6 +1661,8 @@ export function issuePolityDirective(
   kind: AutonomousMissionKind,
   targetNationId: string
 ): CampaignState {
+  const gate = canPerformAction(campaign, 'polity_directive');
+  if (!gate.allowed) return { ...campaign, markusBriefing: gate.reason };
   const agent = campaign.autonomousAgents.find((a) => a.id === agentId);
   const nation = campaign.nations.find((n) => n.id === targetNationId);
   if (!agent || !nation) return campaign;

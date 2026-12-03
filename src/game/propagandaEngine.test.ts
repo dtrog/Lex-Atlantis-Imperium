@@ -52,6 +52,7 @@ test('propaganda against a rival faction drains its influence', () => {
 
 test('Zersetzung decomposes family, citizens and slaves', () => {
   let state = rich();
+  state = { ...state, currentOfficeId: 'custos_umbrae' };
   state = { ...state, dynasty: { ...state.dynasty, heirs: [{ id: 'heir_t', name: 'Marcus Minor', gender: 'male' as const, stats: state.characterStats, generation: 2, bornCycle: 0, ageCycles: 5, parentSpouseName: 'Livia', inheritedTraitIds: [], potentialStats: {}, doctrineFocus: 'Martial' as const, isDesignatedHeir: true, tutoringLevel: 0, affinity: 50, politicalStance: 'Iron Tyranny' as const, autonomyMood: 'Harmonious' as const, willingToJoinMission: false }] } };
   state = { ...state, slaves: [{ id: 'slave_t', name: 'Draven', gender: 'male' as const, origin: 'Test', capturedCycle: 0, stats: state.characterStats, working: true, health: 80, workRate: 40, rations: 'full' as const }] };
 

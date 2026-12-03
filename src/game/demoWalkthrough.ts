@@ -1140,6 +1140,7 @@ export function executeDemoStep(
 
     case 'torture_psyops': {
       let state = currentCampaign;
+      state = { ...state, currentOfficeId: 'custos_umbrae' };
       const nationId = state.nations[0].id;
       const factionId = state.rivalFactions[0]?.id;
       state = capturePrisoner(state, nationId, 'siege');

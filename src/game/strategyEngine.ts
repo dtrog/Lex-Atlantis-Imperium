@@ -1,6 +1,7 @@
 import { appendCulturaeEvent, createInitialCulturaeEntries } from './culturaeEngine';
 import { initialImperatorWickedness, stepImperatorTemperament } from './imperatorTemperament';
 import { grantDeployedFighterXp } from './fighterProgression';
+import { canPerformAction } from './actionGating';
 import {
   CITIZEN_ROLES,
   CRAFTING_RECIPES,
@@ -449,6 +450,8 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
 }
 
 export function declareAlliance(campaign: CampaignState, nationId: string): CampaignState {
+  const gate = canPerformAction(campaign, 'declare_alliance');
+  if (!gate.allowed) return { ...campaign, markusBriefing: gate.reason };
   const nation = campaign.nations.find((n) => n.id === nationId);
   const cost = 150;
   if (!nation || nation.stance === 'allied' || nation.stance === 'subjugated' || campaign.dinarii < cost) {
@@ -476,6 +479,8 @@ export function declareAlliance(campaign: CampaignState, nationId: string): Camp
 }
 
 export function declareWar(campaign: CampaignState, nationId: string): CampaignState {
+  const gate = canPerformAction(campaign, 'declare_war');
+  if (!gate.allowed) return { ...campaign, markusBriefing: gate.reason };
   const nation = campaign.nations.find((n) => n.id === nationId);
   if (!nation || nation.stance === 'hostile' || nation.stance === 'subjugated') return campaign;
 
@@ -493,6 +498,8 @@ export function declareWar(campaign: CampaignState, nationId: string): CampaignS
 }
 
 export function executeShadowScheme(campaign: CampaignState, nationId: string): CampaignState {
+  const gate = canPerformAction(campaign, 'shadow_scheme');
+  if (!gate.allowed) return { ...campaign, markusBriefing: gate.reason };
   const nation = campaign.nations.find((n) => n.id === nationId);
   const cost = 85;
   if (!nation || nation.stance === 'subjugated' || campaign.dinarii < cost) return campaign;
@@ -566,6 +573,8 @@ export function plantSleeperCell(
   targetId: string,
   targetKind: SleeperTargetKind
 ): CampaignState {
+  const gate = canPerformAction(campaign, 'plant_sleeper_cell');
+  if (!gate.allowed) return { ...campaign, markusBriefing: gate.reason };
   const cost = 120;
   if (campaign.dinarii < cost) return campaign;
 
@@ -598,6 +607,8 @@ export function plantSleeperCell(
 
 /** Wakes a dormant sleeper cell so it can be commanded. */
 export function activateSleeperCell(campaign: CampaignState, cellId: string): CampaignState {
+  const gate = canPerformAction(campaign, 'activate_sleeper_cell');
+  if (!gate.allowed) return { ...campaign, markusBriefing: gate.reason };
   const cell = campaign.sleeperCells.find((c) => c.id === cellId);
   if (!cell || cell.status !== 'dormant') return campaign;
 
@@ -619,6 +630,8 @@ export function instructSleeperCell(
   cellId: string,
   order: SleeperOrder
 ): CampaignState {
+  const gate = canPerformAction(campaign, 'instruct_sleeper_cell');
+  if (!gate.allowed) return { ...campaign, markusBriefing: gate.reason };
   const cell = campaign.sleeperCells.find((c) => c.id === cellId);
   if (!cell || cell.status !== 'active') return campaign;
 
@@ -761,6 +774,8 @@ export function executeSpyMission(
   nationId: string,
   objective: 'gather_intel' | 'blackmail'
 ): { state: CampaignState; success: boolean; message: string } {
+  const gate = canPerformAction(campaign, 'spy_mission');
+  if (!gate.allowed) return { state: campaign, success: false, message: gate.reason };
   const nation = campaign.nations.find((n) => n.id === nationId);
   const faction = nationFaction(campaign, nationId);
   if (!nation || nation.stance === 'subjugated' || !faction) {
@@ -1517,6 +1532,8 @@ export function conductSlaveRaid(
   targetNationId: string,
   join = false
 ): CampaignState {
+  const gate = canPerformAction(campaign, 'slave_raid');
+  if (!gate.allowed) return { ...campaign, markusBriefing: gate.reason };
   const nation = campaign.nations.find((n) => n.id === targetNationId);
   if (!nation || nation.stance === 'subjugated') return campaign;
 

@@ -612,6 +612,23 @@ export function diagnoseCampaignState(campaign: CampaignState): StateAnomaly[] {
     });
   }
 
+  if (campaign.activeAuthorityGrant) {
+    const mission = campaign.assignedMission;
+    const stale =
+      !mission ||
+      mission.id !== campaign.activeAuthorityGrant.missionId ||
+      ['completed', 'failed', 'declined'].includes(mission.status);
+    if (stale) {
+      anomalies.push({
+        id: 'anom_stale_authority',
+        severity: 'warning',
+        field: 'activeAuthorityGrant',
+        description: 'A temporary office mandate references a mission that is no longer active.',
+        fixSummary: 'Revoke the stale imperial mandate.',
+      });
+    }
+  }
+
   return anomalies;
 }
 
@@ -709,6 +726,16 @@ export function repairCampaignAnomalies(campaign: CampaignState): {
     pendingEpilogue:
       campaign.pendingEpilogue && ENDINGS[campaign.pendingEpilogue] ? campaign.pendingEpilogue : null,
     epiloguesReached: (campaign.epiloguesReached ?? []).filter((id) => Boolean(ENDINGS[id])),
+    activeAuthorityGrant: (() => {
+      const grant = campaign.activeAuthorityGrant;
+      if (!grant) return null;
+      const mission = campaign.assignedMission;
+      const stale =
+        !mission ||
+        mission.id !== grant.missionId ||
+        ['completed', 'failed', 'declined'].includes(mission.status);
+      return stale ? null : grant;
+    })(),
     autonomousAgents: syncedAgents,
     swarms: cleanedSwarms,
     nations: campaign.nations.map((n) => ({
