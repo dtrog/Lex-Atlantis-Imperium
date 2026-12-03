@@ -3,6 +3,7 @@ import { ASSET_PATHS, RESOURCE_META } from '../game/data';
 import { TECHNOLOGIES } from '../game/diplomacyEngine';
 import { counselOnThreat, type ThreatApproach, type ThreatCounsel } from '../game/strategicCounselEngine';
 import { suggestNextOffice } from '../game/polityEngine';
+import { canPerformAction } from '../game/actionGating';
 import { PROPAGANDA_TECHNIQUES } from '../game/propagandaEngine';
 import { moralAlignment } from '../game/morality';
 import { doctrineLabel } from '../game/infiltrationEngine';
@@ -1151,18 +1152,25 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                   disabled={
                     selectedNation.stance === 'allied' ||
                     selectedNation.stance === 'subjugated' ||
-                    campaign.dinarii < 150
+                    campaign.dinarii < 150 ||
+                    !canPerformAction(campaign, 'declare_alliance').allowed
                   }
+                  title={canPerformAction(campaign, 'declare_alliance').reason || undefined}
                   onClick={() => onDeclareAlliance(selectedNation.id)}
-                  className="px-3 py-2 bg-[#142622] text-[#7CE0C9] border border-[#2F6E60] text-xs rounded hover:border-[#4DC4A8] disabled:opacity-40 transition-colors"
+                  className="px-3 py-2 bg-[#142622] text-[#7CE0C9] border border-[#2F6E60] text-xs rounded hover:border-[#4DC4A8] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 >
                   Forge Alliance (150)
                 </button>
                 <button
                   type="button"
-                  disabled={selectedNation.stance === 'hostile' || selectedNation.stance === 'subjugated'}
+                  disabled={
+                    selectedNation.stance === 'hostile' ||
+                    selectedNation.stance === 'subjugated' ||
+                    !canPerformAction(campaign, 'declare_war').allowed
+                  }
+                  title={canPerformAction(campaign, 'declare_war').reason || undefined}
                   onClick={() => onDeclareWar(selectedNation.id)}
-                  className="px-3 py-2 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] text-xs rounded hover:border-[#B83232] disabled:opacity-40 transition-colors"
+                  className="px-3 py-2 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] text-xs rounded hover:border-[#B83232] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 >
                   Declare War
                 </button>

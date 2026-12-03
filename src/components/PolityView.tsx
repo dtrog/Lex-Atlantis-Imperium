@@ -37,6 +37,7 @@ import { phrenologyGrade, isForeignSlave } from '../game/eugenicsGeneticsEngine'
 import { faithTier } from '../game/religionEngine';
 import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
+import { canPerformAction } from '../game/actionGating';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
 import {
   ARENA_CATEGORIES,
@@ -547,6 +548,25 @@ export const PolityView: React.FC<PolityViewProps> = ({
 
   return (
     <div className="space-y-4">
+      {/* Active Imperial Mandate — temporary office authority from an accepted mission */}
+      {campaign.activeAuthorityGrant && (
+        <section className="gothic-panel rounded-lg p-3 border border-[#3EE8D2]/50 bg-[#0D1B1C]">
+          <div className="flex items-center gap-2 text-xs">
+            <span className="h-7 w-7 rounded-full border border-[#3EE8D2] flex items-center justify-center bg-[#13272A] text-[#7CE0C9] font-display text-[10px] font-bold">
+              §
+            </span>
+            <div>
+              <span className="font-display text-[#7CE0C9] uppercase tracking-wider">
+                Imperial Mandate Active
+              </span>
+              <span className="text-[#A39887]">
+                {' '}— authority of the {campaign.activeAuthorityGrant.officeId} office granted until cycle {campaign.activeAuthorityGrant.expiresCycle}.
+              </span>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Imperial Briefing — a threat-driven mission assigned by the Imperator / Markus Vellus */}
       {campaign.assignedMission && (
         <section className={`gothic-panel rounded-lg p-3.5 border ${campaign.assignedMission.status === 'offered' ? 'border-[#D4A44A] bg-[#1A140C]' : campaign.assignedMission.status === 'failed' ? 'border-[#8C3B3B] bg-[#1F1215]' : 'border-[#3EE8D2]/50'}`}>
@@ -905,6 +925,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
             const developed = campaign.wonderWeapons.includes(weapon.id);
             const deployed = campaign.deployedWonderWeapons.includes(weapon.id);
             const target = campaign.nations.find((n) => n.stance !== 'subjugated');
+            const devGate = canPerformAction(campaign, 'develop_wonder_weapon');
+            const depGate = canPerformAction(campaign, 'deploy_wonder_weapon');
             return (
               <div key={weapon.id} className="bg-[#141019] border border-[#4A3E33] rounded p-3 space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
@@ -916,12 +938,24 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 <p className="text-[10px] text-[#A39887]">{weapon.description}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {!developed && (
-                    <button type="button" onClick={() => onDevelopWonderWeapon(weapon.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
+                    <button
+                      type="button"
+                      disabled={!devGate.allowed}
+                      title={devGate.allowed ? undefined : devGate.reason}
+                      onClick={() => onDevelopWonderWeapon(weapon.id)}
+                      className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
                       Develop ({weapon.costDinarii} DA)
                     </button>
                   )}
                   {developed && !deployed && target && (
-                    <button type="button" onClick={() => onDeployWonderWeapon(weapon.id, target.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                    <button
+                      type="button"
+                      disabled={!depGate.allowed}
+                      title={depGate.allowed ? undefined : depGate.reason}
+                      onClick={() => onDeployWonderWeapon(weapon.id, target.id)}
+                      className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
                       Deploy on {target.name}
                     </button>
                   )}
