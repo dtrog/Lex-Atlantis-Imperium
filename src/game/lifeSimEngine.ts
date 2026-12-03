@@ -1652,6 +1652,21 @@ export function toggleActiveBeast(campaign: CampaignState, beastId: string | nul
   return { ...campaign, activePetId: found.id };
 }
 
+/** Enlist a living slave to fight beside the player, or stand them down. */
+export function setActiveSlave(campaign: CampaignState, slaveId: string | null): CampaignState {
+  if (slaveId === null) {
+    return { ...campaign, activeSlaveId: null };
+  }
+  const found = campaign.slaves.find((s) => s.id === slaveId && s.health > 0);
+  if (!found) return campaign;
+  return { ...campaign, activeSlaveId: found.id };
+}
+
+/** Remove the enlisted spouse/heir/citizen ally from the battle retinue. */
+export function dismissAllySupport(campaign: CampaignState): CampaignState {
+  return { ...campaign, activeAllySupport: null };
+}
+
 export function buildFamilyArgument(
   campaign: CampaignState,
   forcedTopic?: FamilyArgument['topic'],

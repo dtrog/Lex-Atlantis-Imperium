@@ -142,6 +142,8 @@ export function normalizeCampaignState(
           health: (s as { health?: number }).health ?? 85,
           workRate: (s as { workRate?: number }).workRate ?? 40,
           rations: ((s as { rations?: 'full' | 'reduced' }).rations ?? 'full') as 'full' | 'reduced',
+          combatXp: (s as { combatXp?: number }).combatXp ?? 0,
+          combatLevel: (s as { combatLevel?: number }).combatLevel ?? 1,
         }))
       : [],
     barbarianConventionsProgress: typeof cloned.barbarianConventionsProgress === 'number' ? cloned.barbarianConventionsProgress : 0,
@@ -170,6 +172,27 @@ export function normalizeCampaignState(
       : deepClone(extraLawsFallback),
     epiloguesReached: Array.isArray(cloned.epiloguesReached) ? cloned.epiloguesReached : [],
     pendingEpilogue: cloned.pendingEpilogue ?? null,
+    gladiatorWins: typeof cloned.gladiatorWins === 'number' ? cloned.gladiatorWins : 0,
+    activePetId: cloned.activePetId ?? null,
+    activeAllySupport: cloned.activeAllySupport ?? null,
+    activeSlaveId: cloned.activeSlaveId ?? null,
+    arenaTournament: cloned.arenaTournament ?? null,
+    arenaRecord:
+      cloned.arenaRecord && typeof cloned.arenaRecord === 'object'
+        ? {
+            tournamentsHeld: Number(cloned.arenaRecord.tournamentsHeld ?? 0) || 0,
+            tournamentsWon: Number(cloned.arenaRecord.tournamentsWon ?? 0) || 0,
+            spectacleHigh: Number(cloned.arenaRecord.spectacleHigh ?? 0) || 0,
+            crowdFervor: Number(cloned.arenaRecord.crowdFervor ?? 0) || 0,
+          }
+        : { tournamentsHeld: 0, tournamentsWon: 0, spectacleHigh: 0, crowdFervor: 0 },
+    pets: Array.isArray(cloned.pets)
+      ? cloned.pets.map((p) => ({
+          ...p,
+          combatXp: (p as { combatXp?: number }).combatXp ?? 0,
+          combatLevel: (p as { combatLevel?: number }).combatLevel ?? 1,
+        }))
+      : [],
   };
 }
 

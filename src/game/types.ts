@@ -292,6 +292,9 @@ export interface Slave {
   health: number; // 0-100; 0 = perished
   workRate: number; // 0-100; income multiplier
   rations: 'full' | 'reduced';
+  /** Combat experience from arena bouts and battles. */
+  combatXp?: number;
+  combatLevel?: number;
 }
 
 export interface DynastyHeir {
@@ -317,6 +320,9 @@ export interface DynastyHeir {
   disorder?: string | null;
   /** Eugenics verdict: does this heir meet the Atlantean trait standard? */
   eugenicsStatus?: 'fit' | 'unfit';
+  /** Combat experience from arena bouts and battles. */
+  combatXp?: number;
+  combatLevel?: number;
 }
 
 export interface FamilyArgumentChoice {
@@ -382,6 +388,9 @@ export interface BeastCompanion {
   generation?: number;
   /** Deterministic seed for the beast's 3D colouring. */
   appearanceSeed?: number;
+  /** Combat experience from arena bouts and battles. */
+  combatXp?: number;
+  combatLevel?: number;
 }
 
 /** The tournaments of the Amphitheatrum — separate ludi for each kind of fighter. */
@@ -427,6 +436,8 @@ export interface ArenaFighter {
   kind: ArenaFighterKind;
   /** Combat power rating used by the deterministic bout math. */
   power: number;
+  /** Combat level from accumulated arena/battle experience. */
+  level: number;
   /** Spectacle tags: monstrous, inbred, child, comical, champion, underdog… */
   spectacleTags: string[];
 }
@@ -870,6 +881,9 @@ export interface AutonomousAgent {
   /** Psychological stability 0-100 (0 = broken); and the developing disorder. */
   psyche?: number;
   disorder?: string | null;
+  /** Combat experience from arena bouts and battles. */
+  combatXp?: number;
+  combatLevel?: number;
 }
 
 export interface PolityChronicleEntry {
@@ -1461,6 +1475,8 @@ export interface CampaignState {
     attack: number;
     maxHp: number;
   } | null;
+  /** The enslaved fighter currently enlisted to fight beside the player. */
+  activeSlaveId?: string | null;
   gladiatorWins: number;
   /** The live Amphitheatrum tournament, if one is in progress. */
   arenaTournament?: ArenaTournament | null;

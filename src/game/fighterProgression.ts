@@ -1,0 +1,147 @@
+/**
+ * Per-fighter combat progression — beasts, children, spouses, citizens and
+ * slaves all earn experience from the arena and from battles, raising their
+ * combat power over an endless campaign.
+ *
+ * Purely functional: `grantFighterXp` writes `combatXp`/`combatLevel` onto the
+ * underlying entity, and `getFighterCombatStats` derives live attack/HP used by
+ * both the arena power rating and tactical-combat deployment.
+ */
+import type { CampaignState, CharacterStats } from './types';
+
+export type FighterKind = 'beast' | 'hybrid' | 'child' | 'spouse' | 'slave';
+
+export const XP_PER_LEVEL = 100;
+export const POWER_PER_LEVEL = 3;
+export const ARENA_XP_PARTICIPATION = 20;
+export const ARENA_XP_WIN = 40;
+export const BATTLE_XP_WIN = 30;
+export const BATTLE_XP_LOSS = 10;
+
+/** Level from accumulated XP: 1 + floor(xp / 100). */
+export function fighterLevel(xp: number): number {
+  return 1 + Math.floor(Math.max(0, xp) / XP_PER_LEVEL);
+}
+
+/** Flat power added to attack and maxHp per level gained. */
+export function fighterPowerBonus(level: number): number {
+  return Math.round((Math.max(1, level) - 1) * POWER_PER_LEVEL);
+}
+
+/** Convert a character's core stats into a baseline attack / HP for combat. */
+export function characterCombatStats(stats: CharacterStats): { attack: number; maxHp: number } {
+  const might = stats.might ?? 5;
+  const agility = stats.agility ?? 5;
+  const resilience = stats.resilience ?? 5;
+  return {
+    attack: 8 + Math.round(might * 1.5 + agility * 0.5),
+    maxHp: 40 + resilience * 4,
+  };
+}
+
+interface Leveled {
+  combatXp?: number;
+  combatLevel?: number;
+}
+
+function withXp<T extends Leveled>(entity: T, xp: number): T {
+  const nextXp = (entity.combatXp ?? 0) + xp;
+  return { ...entity, combatXp: nextXp, combatLevel: fighterLevel(nextXp) };
+}
+
+/** Grant experience to a specific fighter, updating the owning roster. */
+export function grantFighterXp(
+  campaign: CampaignState,
+  kind: FighterKind,
+  id: string,
+  xp: number
+): CampaignState {
+  if (!id || xp <= 0) return campaign;
+
+  if (kind === 'beast' || kind === 'hybrid') {
+    return {
+      ...campaign,
+      pets: campaign.pets.map((p) => (p.id === id ? withXp(p, xp) : p)),
+    };
+  }
+  if (kind === 'child') {
+    return {
+      ...campaign,
+      dynasty: {
+        ...campaign.dynasty,
+        heirs: campaign.dynasty.heirs.map((h) => (h.id === id ? withXp(h, xp) : h)),
+      },
+    };
+  }
+  if (kind === 'spouse') {
+    // Spouse and citizen allies are autonomous agents keyed by their agent id.
+    return {
+      ...campaign,
+      autonomousAgents: campaign.autonomousAgents.map((a) => (a.id === id ? withXp(a, xp) : a)),
+    };
+  }
+  // slave
+  return {
+    ...campaign,
+    slaves: campaign.slaves.map((s) => (s.id === id ? withXp(s, xp) : s)),
+  };
+}
+
+export interface FighterCombatStats {
+  attack: number;
+  maxHp: number;
+}
+
+/** Grant battle experience to every fighter currently in the player's retinue. */
+export function grantDeployedFighterXp(campaign: CampaignState, won: boolean): CampaignState {
+  const xp = won ? BATTLE_XP_WIN : BATTLE_XP_LOSS;
+  let next = campaign;
+  if (next.activePetId) next = grantFighterXp(next, 'beast', next.activePetId, xp);
+  if (next.activeAllySupport) {
+    const kind: FighterKind = next.activeAllySupport.source === 'Child' ? 'child' : 'spouse';
+    next = grantFighterXp(next, kind, next.activeAllySupport.id, xp);
+  }
+  if (next.activeSlaveId) next = grantFighterXp(next, 'slave', next.activeSlaveId, xp);
+  return next;
+}
+
+/**
+ * Live combat stats for a fighter, folding its level bonus into a baseline.
+ * Returns null when the entity no longer exists (dangling reference).
+ */
+export function getFighterCombatStats(
+  campaign: CampaignState,
+  kind: FighterKind,
+  id: string
+): FighterCombatStats | null {
+  if (kind === 'beast' || kind === 'hybrid') {
+    const beast = campaign.pets.find((p) => p.id === id);
+    if (!beast) return null;
+    const bonus = fighterPowerBonus(beast.combatLevel ?? 1);
+    return { attack: beast.stats.attack + bonus, maxHp: beast.stats.maxHp + bonus };
+  }
+  if (kind === 'child') {
+    const heir = campaign.dynasty.heirs.find((h) => h.id === id);
+    if (!heir) return null;
+    const bonus = fighterPowerBonus(heir.combatLevel ?? 1);
+    return {
+      attack: 14 + heir.tutoringLevel * 3 + bonus,
+      maxHp: 52 + heir.tutoringLevel * 8 + bonus,
+    };
+  }
+  if (kind === 'spouse') {
+    const agent = campaign.autonomousAgents.find((a) => a.id === id);
+    if (!agent) return null;
+    const bonus = fighterPowerBonus(agent.combatLevel ?? 1);
+    return {
+      attack: 16 + Math.floor((agent.loyalty ?? 50) / 15) + bonus,
+      maxHp: 58 + Math.floor((agent.relationship?.affinity ?? 50) / 4) + bonus,
+    };
+  }
+  // slave
+  const slave = campaign.slaves.find((s) => s.id === id);
+  if (!slave) return null;
+  const bonus = fighterPowerBonus(slave.combatLevel ?? 1);
+  const base = characterCombatStats(slave.stats);
+  return { attack: base.attack + bonus, maxHp: base.maxHp + bonus };
+}

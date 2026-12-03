@@ -25,6 +25,7 @@ import type {
 } from './types';
 import { beastPower } from './beastArenaEngine';
 import { consumeSentient } from './beastLabEngine';
+import { ARENA_XP_PARTICIPATION, ARENA_XP_WIN, fighterPowerBonus, grantFighterXp } from './fighterProgression';
 import { recordDeed } from './deedsEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -171,32 +172,37 @@ export function snapshotFighter(
 ): ArenaFighter | null {
   let name = '';
   let power = 0;
+  let level = 1;
   let tags: string[] = [];
 
   if (kind === 'beast' || kind === 'hybrid') {
     const beast = campaign.pets.find((b) => b.id === id);
     if (!beast || !beast.tamed) return null;
     name = beast.name;
-    power = beastPower(beast);
+    level = beast.combatLevel ?? 1;
+    power = beastPower(beast) + fighterPowerBonus(level);
     tags = beastTags(beast, power);
   } else if (kind === 'child') {
     const heir = campaign.dynasty.heirs.find((h) => h.id === id);
     if (!heir) return null;
     name = heir.name;
-    power = heirPower(heir);
+    level = heir.combatLevel ?? 1;
+    power = heirPower(heir) + fighterPowerBonus(level);
     tags = charTags('child', power, heir.isDesignatedHeir ? ['designated'] : []);
   } else if (kind === 'spouse') {
     if (!campaign.dynasty.spouseName) return null;
     const agentId = campaign.dynasty.spouseAgentId ?? id;
     const agent = campaign.autonomousAgents.find((a) => a.id === agentId);
     name = campaign.dynasty.spouseName;
-    power = agent?.stats ? characterPower(agent.stats) : 45;
+    level = agent?.combatLevel ?? 1;
+    power = (agent?.stats ? characterPower(agent.stats) : 45) + fighterPowerBonus(level);
     tags = charTags('spouse', power);
   } else if (kind === 'slave') {
     const slave = campaign.slaves.find((s) => s.id === id);
     if (!slave || slave.health <= 0) return null;
     name = slave.name;
-    power = characterPower(slave.stats);
+    level = slave.combatLevel ?? 1;
+    power = characterPower(slave.stats) + fighterPowerBonus(level);
     tags = charTags('slave', power);
   }
 
@@ -211,7 +217,7 @@ export function snapshotFighter(
     else tags.push('armed');
   }
 
-  return { key, id, name, kind, power, spectacleTags: tags };
+  return { key, id, name, kind, power, level, spectacleTags: tags };
 }
 
 // ---------------------------------------------------------------------------
@@ -376,6 +382,7 @@ export function startTournament(
       name: opponentName(category, seed % 97),
       kind: category === 'cruelty_match' ? 'beast' : player.kind,
       power: cpuPower,
+      level: 1,
       spectacleTags: [],
     });
   }
@@ -591,6 +598,14 @@ function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament
   if (playerWon && state.ethicalScore > 30 && !tournament.lethal) {
     state = { ...state, ethicalScore: clamp(state.ethicalScore + 6, -100, 100) }; // heroism before a cheering crowd
   }
+
+  // The player's fighter earns experience from the sand — win or lose.
+  state = grantFighterXp(
+    state,
+    player.kind,
+    player.id,
+    ARENA_XP_PARTICIPATION + (playerWon ? ARENA_XP_WIN : 0)
+  );
 
   const hero = playerWon ? 'Victory' : 'Defeat';
   state = {

@@ -63,6 +63,7 @@ import {
   requestMissionAllySupport,
   resolveFamilyArgument,
   resolveFamilyArgumentByChat,
+  setActiveSlave,
   stealMarketItem,
   triggerFamilyArgument,
   tutorHeir,
@@ -1101,6 +1102,10 @@ export default function App() {
                 if (!res.ok) showToast(res.message);
                 return res.state;
               });
+            }}
+            onSetActiveSlave={(slaveId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => setActiveSlave(prev, slaveId));
             }}
             onBuySlave={() => {
               audioEngine.playSealStamp();

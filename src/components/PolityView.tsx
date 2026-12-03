@@ -83,6 +83,7 @@ interface PolityViewProps {
   onDisciplineSlave: (slaveId: string, mode: 'work_harder' | 'eat_less') => void;
   onKillSlave: (slaveId: string) => void;
   onSellSlave: (slaveId: string) => void;
+  onSetActiveSlave: (slaveId: string | null) => void;
   onBuySlave: () => void;
   onExperimentGenetics: (slaveId: string) => void;
   onFinanceAction: (action: 'borrow_personal' | 'repay_personal' | 'borrow_imperial' | 'repay_imperial' | 'embezzle' | 'invest', amount: number) => void;
@@ -208,6 +209,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onDisciplineSlave,
   onKillSlave,
   onSellSlave,
+  onSetActiveSlave,
   onBuySlave,
   onExperimentGenetics,
   onFinanceAction,
@@ -696,6 +698,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     <span>Work {slave.workRate}</span>
                     <span>{slave.rations === 'reduced' ? 'Reduced rations' : 'Full rations'}</span>
                     <span>{slave.working ? 'WORKING' : 'idle'}</span>
+                    <span className="text-[#7CE0C9]">Lv {slave.combatLevel ?? 1}</span>
                   </div>
                   <div className="text-[10px] font-mono-num text-[#C89B54]">
                     Phrenology: <strong className="text-[#F5DBA0]">{phrenologyGrade(slave).grade}</strong>
@@ -718,6 +721,17 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     )}
                     <button type="button" onClick={() => onSellSlave(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
                       Sell
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSetActiveSlave(campaign.activeSlaveId === slave.id ? null : slave.id)}
+                      className={`px-2 py-1 rounded text-[10px] font-display uppercase border ${
+                        campaign.activeSlaveId === slave.id
+                          ? 'border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]'
+                          : 'border-[#3DA68F] bg-[#132622] text-[#7CE0C9]'
+                      }`}
+                    >
+                      {campaign.activeSlaveId === slave.id ? 'Stand Down' : 'Join Battles'}
                     </button>
                     <button type="button" onClick={() => onKillSlave(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
                       Kill
@@ -3218,7 +3232,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             <span className="font-display text-sm font-bold text-[#F5DBA0]">{f.name}</span>
                             <span className="font-mono-num text-[10px] text-[#7CE0C9] uppercase">{f.kind}</span>
                           </div>
-                          <div className="text-[11px] font-mono-num text-[#D4CBB8] mt-1">Power {f.power}</div>
+                          <div className="text-[11px] font-mono-num text-[#D4CBB8] mt-1">Power {f.power} · Lv {f.level}</div>
                           <div className="flex flex-wrap gap-1 mt-1.5">
                             {f.spectacleTags.map((t) => (
                               <span key={t} className="px-1.5 py-0.5 rounded text-[9px] uppercase border border-[#3B322B] bg-[#121016] text-[#C89B54]">

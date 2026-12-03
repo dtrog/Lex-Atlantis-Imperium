@@ -7,6 +7,7 @@ import {
 } from './data';
 import { getActiveOfficeBonuses } from './polityEngine';
 import { deriveAgentSpecialization } from './swarmEngine';
+import { getFighterCombatStats, FighterKind } from './fighterProgression';
 import {
   BattlefieldTile,
   CampaignState,
@@ -954,6 +955,10 @@ export function createCombatEncounter(
       ? (matchedCitizen.specialization ?? deriveAgentSpecialization(matchedCitizen.role)).combatAbilityIds
       : (['ally_spear', 'ally_rally'] as [string, string]);
 
+    // Recompute stats live from the source entity so combat experience matters.
+    const allyKind: FighterKind = campaign.activeAllySupport.source === 'Child' ? 'child' : 'spouse';
+    const liveStats = getFighterCombatStats(campaign, allyKind, campaign.activeAllySupport.id);
+
     alliedUnits.push({
       id: `ally_${campaign.activeAllySupport.id}`,
       name: campaign.activeAllySupport.name,
@@ -962,12 +967,12 @@ export function createCombatEncounter(
       roleTag: `${campaign.activeAllySupport.source} Ally`,
       x: 0,
       y: 4,
-      hp: campaign.activeAllySupport.maxHp,
-      maxHp: campaign.activeAllySupport.maxHp,
+      hp: liveStats?.maxHp ?? campaign.activeAllySupport.maxHp,
+      maxHp: liveStats?.maxHp ?? campaign.activeAllySupport.maxHp,
       shield: 8,
       ap: 2,
       maxAp: 2,
-      attack: campaign.activeAllySupport.attack,
+      attack: liveStats?.attack ?? campaign.activeAllySupport.attack,
       armor: 4,
       moveRange: 3,
       hasMoved: false,
@@ -976,6 +981,36 @@ export function createCombatEncounter(
       abilityIds: [...specAbilities],
       facing: 'right',
     });
+  }
+
+  // An enslaved fighter enlisted to fight beside the player.
+  const activeSlave = campaign.slaves?.find((s) => s.id === campaign.activeSlaveId && s.health > 0);
+  if (activeSlave) {
+    const slaveStats = getFighterCombatStats(campaign, 'slave', activeSlave.id);
+    if (slaveStats) {
+      alliedUnits.push({
+        id: `slave_${activeSlave.id}`,
+        name: activeSlave.name,
+        faction: 'player',
+        controller: 'npc',
+        roleTag: 'Enslaved Fighter',
+        x: 2,
+        y: 1,
+        hp: slaveStats.maxHp,
+        maxHp: slaveStats.maxHp,
+        shield: 2,
+        ap: 2,
+        maxAp: 2,
+        attack: slaveStats.attack,
+        armor: 2,
+        moveRange: 3,
+        hasMoved: false,
+        prime: null,
+        stunned: false,
+        abilityIds: ['ally_spear', 'ally_rally'],
+        facing: 'right',
+      });
+    }
   }
 
   // Deploy Multi-Agent Swarm Strike Retinue if requested

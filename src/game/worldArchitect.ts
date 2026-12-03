@@ -577,6 +577,19 @@ export function diagnoseCampaignState(campaign: CampaignState): StateAnomaly[] {
   }
 
   if (
+    campaign.activeSlaveId &&
+    !campaign.slaves.some((s) => s.id === campaign.activeSlaveId && s.health > 0)
+  ) {
+    anomalies.push({
+      id: 'anom_slave_ref',
+      severity: 'warning',
+      field: 'activeSlaveId',
+      description: 'The enlisted enslaved fighter no longer exists or has perished.',
+      fixSummary: 'Clear the stale enslaved-fighter reference.',
+    });
+  }
+
+  if (
     campaign.childMisbehavior &&
     !campaign.dynasty.heirs.some((h) => h.id === campaign.childMisbehavior!.childId)
   ) {
@@ -686,6 +699,11 @@ export function repairCampaignAnomalies(campaign: CampaignState): {
         },
     activePetId: validActivePetId,
     activeAllySupport: allyValid ? campaign.activeAllySupport : null,
+    activeSlaveId:
+      campaign.activeSlaveId &&
+      campaign.slaves.some((s) => s.id === campaign.activeSlaveId && s.health > 0)
+        ? campaign.activeSlaveId
+        : null,
     childMisbehavior: misbehaviorValid ? campaign.childMisbehavior : null,
     imperialMandate: mandateValid ? campaign.imperialMandate : null,
     pendingEpilogue:

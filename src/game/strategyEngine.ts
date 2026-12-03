@@ -1,5 +1,6 @@
 import { appendCulturaeEvent, createInitialCulturaeEntries } from './culturaeEngine';
 import { initialImperatorWickedness, stepImperatorTemperament } from './imperatorTemperament';
+import { grantDeployedFighterXp } from './fighterProgression';
 import {
   CITIZEN_ROLES,
   CRAFTING_RECIPES,
@@ -2496,10 +2497,10 @@ export function applyCombatOutcome(campaign: CampaignState, outcome: CombatOutco
   );
   const baseCampaign: CampaignState = {
     ...campaign,
-    activeAllySupport: null,
     activeHandoffs: consumedHandoffs,
   };
-  campaign = baseCampaign;
+  // The battle retinue persists across battles and earns experience.
+  campaign = grantDeployedFighterXp(baseCampaign, outcome.victory);
   if (!outcome.victory) {
     if (outcome.missionType === 'vetting_duel') {
       return {
