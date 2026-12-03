@@ -34,6 +34,7 @@
 | **[`docs/skill-tree.md`](docs/skill-tree.md)** | **Skill Mastery**: the 30-node, six-branch doctrinal skill tree and its stat/ability bonuses |
 | **[`docs/language-forge-engine.md`](docs/language-forge-engine.md)** | **The Language Forge**: swarm command languages and the Lingua Franca |
 | **[`docs/music-engine.md`](docs/music-engine.md)** | **The Music Hall**: the four-track procedural cyber-Roman soundtrack |
+| **[`docs/arena-breeding-gambling.md`](docs/arena-breeding-gambling.md)** | **The Amphitheatre Economy**: tournaments, breeding & genetics, inbreeding, and gambling — historical grounding, effectiveness and tradeoffs |
 
 > **📖 Read everything in-game.** The **Codex → Documentation** tab now renders *this file, the README, and every `docs/*.md` guide* directly inside the game (served live from `/api/docs`), so no guide is stranded in the repository. The **feature-overview** guide is the complete, indexed feature reference; the topic guides below drill into each system.
 
@@ -68,8 +69,9 @@
 | `docs/skill-tree.md` | ✅ | ✅ |
 | `docs/language-forge-engine.md` | ✅ | ✅ |
 | `docs/music-engine.md` | ✅ | ✅ |
+| `docs/arena-breeding-gambling.md` | ✅ | ✅ |
 
-All 25 documents are present and readable in-game.
+All 26 documents are present and readable in-game.
 
 ---
 
