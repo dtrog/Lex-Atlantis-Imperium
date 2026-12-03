@@ -20,6 +20,7 @@ export interface BeastArenaBoutProps {
   enemyName: string;
   winner: 'player' | 'enemy';
   prize: number;
+  imperatorPresent?: boolean;
   onClose: () => void;
 }
 
@@ -34,6 +35,7 @@ export const BeastArenaBout3D: React.FC<BeastArenaBoutProps> = ({
   enemyName,
   winner,
   prize,
+  imperatorPresent = false,
   onClose,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -80,6 +82,42 @@ export const BeastArenaBout3D: React.FC<BeastArenaBoutProps> = ({
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.02;
     scene.add(ring);
+
+    // A cheering crowd ringed around the sand.
+    const crowdGroup = new THREE.Group();
+    const crowdPlatform = new THREE.Mesh(
+      new THREE.TorusGeometry(12.6, 0.7, 8, 72),
+      new THREE.MeshStandardMaterial({ color: 0x241a18, roughness: 0.95 })
+    );
+    crowdPlatform.rotation.x = -Math.PI / 2;
+    crowdPlatform.position.y = 0.45;
+    crowdGroup.add(crowdPlatform);
+    const crowdGeo = new THREE.BoxGeometry(0.42, 0.9, 0.3);
+    const crowdMat = new THREE.MeshStandardMaterial({ color: 0x1c1722, roughness: 0.9 });
+    for (let i = 0; i < 56; i++) {
+      const theta = (i / 56) * Math.PI * 2;
+      const h = 0.55 + (((i * 37) % 100) / 100) * 0.75;
+      const member = new THREE.Mesh(crowdGeo, crowdMat);
+      member.position.set(Math.cos(theta) * 12.5, h / 2 + 0.55, Math.sin(theta) * 12.5);
+      member.lookAt(0, member.position.y, 0);
+      crowdGroup.add(member);
+    }
+    // The Imperator's box, when the sovereign deigns to watch.
+    if (imperatorPresent) {
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(1.9, 1.2, 1.2),
+        new THREE.MeshStandardMaterial({ color: 0x8a6a2a, roughness: 0.45, metalness: 0.6, emissive: 0x2a1c05, emissiveIntensity: 0.7 })
+      );
+      box.position.set(0, 1.9, -13.2);
+      crowdGroup.add(box);
+      const banner = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 2.6, 0.12),
+        new THREE.MeshStandardMaterial({ color: 0xd4a44a, emissive: 0x5a3a10, emissiveIntensity: 0.8 })
+      );
+      banner.position.set(0, 3.0, -13.2);
+      crowdGroup.add(banner);
+    }
+    scene.add(crowdGroup);
 
     const vfx = new CombatVfxManager(scene);
 
@@ -170,19 +208,30 @@ export const BeastArenaBout3D: React.FC<BeastArenaBoutProps> = ({
       observer.disconnect();
       playerRig.dispose();
       enemyRig.dispose();
+      crowdGroup.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (mesh.isMesh) {
+          mesh.geometry?.dispose();
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          mats.forEach((m) => m?.dispose());
+        }
+      });
       dust.dispose();
       vfx.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
     };
-  }, [playerColors, winner]);
+  }, [playerColors, winner, imperatorPresent]);
 
   const playerWins = winner === 'player';
   return (
     <div className="fixed inset-0 z-[60] flex flex-col bg-[#050407]/95">
       <div className="flex items-center justify-between px-5 py-3 border-b border-[#3B322B]">
         <h2 className="font-display text-lg text-[#F5DBA0]">Amphitheatrum Beast Bout</h2>
-        <span className="font-mono-num text-xs text-[#C89B54]">{phase === 'result' ? 'LUDUS COMPLETE' : 'VENATIO'}</span>
+        <span className="font-mono-num text-xs text-[#C89B54]">
+          {phase === 'result' ? 'LUDUS COMPLETE' : 'VENATIO'}
+          {imperatorPresent ? ' · IMPERATOR PRESENT' : ''}
+        </span>
       </div>
       <div className="relative flex-1 min-h-[360px]">
         <div ref={containerRef} className="absolute inset-0" />

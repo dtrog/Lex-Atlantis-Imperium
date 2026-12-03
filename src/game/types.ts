@@ -384,6 +384,100 @@ export interface BeastCompanion {
   appearanceSeed?: number;
 }
 
+/** The tournaments of the Amphitheatrum — separate ludi for each kind of fighter. */
+export type ArenaCategory =
+  | 'beast_venatio'
+  | 'hybrid_spectacle'
+  | 'child_ludus'
+  | 'spouse_arena'
+  | 'slave_ludus'
+  | 'cruelty_match';
+
+/** The kind of entrant that may step onto the sand. */
+export type ArenaFighterKind = 'beast' | 'hybrid' | 'child' | 'spouse' | 'slave';
+
+/** An arena weapon, comical or martial, fitted to a fighter before a bout. */
+export type ArenaWeaponId =
+  | 'rubber_chicken'
+  | 'man_dress'
+  | 'gladius'
+  | 'trident_net'
+  | 'caestus'
+  | 'falx';
+
+export interface ArenaWeaponDef {
+  id: ArenaWeaponId;
+  name: string;
+  costDinarii: number;
+  /** Added to the fighter's combat power while equipped. */
+  attackBonus: number;
+  /** Added to spectacle when the fighter competes. */
+  spectacleBonus: number;
+  /** Comical arms amuse the crowd; martial arms win fights. */
+  comical: boolean;
+  description: string;
+}
+
+/** A snapshot of an eligible fighter, reduced to what the arena needs. */
+export interface ArenaFighter {
+  /** Stable key: `${kind}:${id}` (a spouse uses their agent id). */
+  key: string;
+  id: string;
+  name: string;
+  kind: ArenaFighterKind;
+  /** Combat power rating used by the deterministic bout math. */
+  power: number;
+  /** Spectacle tags: monstrous, inbred, child, comical, champion, underdog… */
+  spectacleTags: string[];
+}
+
+export interface ArenaRoundResult {
+  round: number;
+  playerName: string;
+  opponentName: string;
+  playerPower: number;
+  opponentPower: number;
+  playerWon: boolean;
+  /** The deterministic roll (0..1) that decided the bout. */
+  roll: number;
+  note: string;
+}
+
+export interface ArenaTournament {
+  id: string;
+  category: ArenaCategory;
+  title: string;
+  cycle: number;
+  entryFee: number;
+  /** Base prize before spectacle multiplier and wagering. */
+  purse: number;
+  /** The player's side-wager on their own fighter. */
+  wager: number;
+  bracketSize: number;
+  fighters: ArenaFighter[];
+  playerKey: string;
+  /** The player's own fighter, kept separate so it survives their elimination. */
+  playerFighter: ArenaFighter;
+  rounds: ArenaRoundResult[];
+  status: 'open' | 'running' | 'resolved';
+  winnerName: string;
+  /** 0..100 crowd spectacle earned over the tournament. */
+  spectacle: number;
+  /** DA actually paid out to the player (purses + wagers + amusement). */
+  prizePaid: number;
+  /** Whether the Imperator deigned to watch this particular ludi. */
+  imperatorPresent: boolean;
+  /** True for the lethal, evil child-vs-beast matches. */
+  lethal: boolean;
+}
+
+export interface ArenaRecord {
+  tournamentsHeld: number;
+  tournamentsWon: number;
+  spectacleHigh: number;
+  crowdFervor: number; // 0-100 — persistent popularity of your games
+}
+
 export interface DynastyAncestor {
   id: string;
   name: string;
@@ -1362,6 +1456,14 @@ export interface CampaignState {
     maxHp: number;
   } | null;
   gladiatorWins: number;
+  /** The live Amphitheatrum tournament, if one is in progress. */
+  arenaTournament?: ArenaTournament | null;
+  /** Arena weapons the player has purchased for their fighters. */
+  arenaArmory?: ArenaWeaponId[];
+  /** Fighter key → equipped arena weapon. */
+  arenaWeaponLoadouts?: Record<string, ArenaWeaponId>;
+  /** Lifetime arena performance and crowd popularity. */
+  arenaRecord?: ArenaRecord;
   polityTick: number;
   endingReached: EndingId | null;
   installedFeatures?: InstalledArchitectFeature[];

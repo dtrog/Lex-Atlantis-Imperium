@@ -450,6 +450,7 @@ export interface BeastBoutResult {
   winner: 'player' | 'enemy';
   prize: number;
   wager: number;
+  imperatorPresent: boolean;
 }
 
 /** Run an autonomous beast-vs-beast arena bout (for the 3D arena animation). */
@@ -469,6 +470,7 @@ export function runBeastBout(
   const winChance = clamp(playerPower / (playerPower + enemyPower), 0.1, 0.9);
   const roll = ((campaign.cycle * 61 + playerPower * 17 + stake) % 100) / 100;
   const playerWins = roll < winChance;
+  const imperatorPresent = ((campaign.cycle * 97 + playerPower * 11 + stake * 3) % 100) < 35;
 
   const prize = playerWins ? stake * 2 + 40 : 0;
   const nextPets = campaign.pets.map((b) =>
@@ -480,6 +482,7 @@ export function runBeastBout(
     winner: playerWins ? 'player' : 'enemy',
     prize,
     wager: stake,
+    imperatorPresent,
   };
   return {
     state: {

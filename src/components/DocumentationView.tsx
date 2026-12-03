@@ -86,10 +86,10 @@ const FEATURE_CARDS = [
   },
   {
     title: 'Roman Gladiator Games, Pets & Wild Beasts',
-    clause: 'Amphitheatrum Atlantidis · Venatio',
+    clause: 'Amphitheatrum Atlantidis · Venatio · Ludi & Tournaments',
     image: ASSET_PATHS.loreCulture,
     summary:
-      'Adopt Molossian War Hounds, Alpine Dire Wolves, Caspian Panthers, or Imperial Falcons who fight beside you on the 6×5 battlefield against Murmillo champions, Retiarius trident-masters, and Caspian Arena Lions.',
+      'Adopt Molossian War Hounds, Alpine Dire Wolves, Caspian Panthers, or Imperial Falcons who fight beside you on the 6×5 battlefield. Enter structured tournaments for beasts, bred hybrids, children and spouses — gamble on your fighter, arm them with rubber chickens or gladii, and get paid for victory, spectacle, cruelty and horror.',
   },
   {
     title: 'War Table, Live Geopolitics & Data Sanctuaries',

@@ -167,6 +167,7 @@ import { declareAtlantisReligion, declareImperatorGod } from './game/religionEng
 import { spawnOperative, dismissOperative } from './game/operativeEngine';
 import { trainBeast, breedBeasts, enterArenaCompetition, enterSentientInArena } from './game/beastArenaEngine';
 import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeastBout, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio } from './game/beastLabEngine';
+import { startTournament, resolveTournament, resolveTournamentRound, buyArenaWeapon, equipArenaWeapon } from './game/arenaTournamentEngine';
 import { BeastArenaBout3D } from './components/BeastArenaBout3D';
 import { TechTreeModal } from './components/TechTreeModal';
 import { CompanionGuideModal } from './components/CompanionGuideModal';
@@ -244,6 +245,7 @@ export default function App() {
     enemyName: string;
     winner: 'player' | 'enemy';
     prize: number;
+    imperatorPresent: boolean;
   } | null>(null);
   const [techTreeOpen, setTechTreeOpen] = useState<boolean>(false);
   const [companionGuideOpen, setCompanionGuideOpen] = useState<boolean>(false);
@@ -1405,6 +1407,7 @@ export default function App() {
                   enemyName: res.bout.enemyName,
                   winner: res.bout.winner,
                   prize: res.bout.prize,
+                  imperatorPresent: res.bout.imperatorPresent,
                 });
                 return res.state;
               });
@@ -1429,6 +1432,38 @@ export default function App() {
               audioEngine.playSealStamp();
               setCampaign((prev) => {
                 const res = cloneBeast(prev, beastId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onStartTournament={(category, fighterKey, wager) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = startTournament(prev, category, fighterKey, wager);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onResolveTournament={(allRounds) => {
+              audioEngine.playVictory();
+              setCampaign((prev) => {
+                const res = allRounds ? resolveTournament(prev) : resolveTournamentRound(prev);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onBuyArenaWeapon={(weaponId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = buyArenaWeapon(prev, weaponId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onEquipArenaWeapon={(fighterKey, weaponId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = equipArenaWeapon(prev, fighterKey, weaponId);
                 if (!res.ok) showToast(res.message);
                 return res.state;
               });
@@ -2209,6 +2244,7 @@ export default function App() {
           enemyName={beastBout.enemyName}
           winner={beastBout.winner}
           prize={beastBout.prize}
+          imperatorPresent={beastBout.imperatorPresent}
           onClose={() => setBeastBout(null)}
         />
       )}

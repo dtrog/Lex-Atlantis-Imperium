@@ -38,6 +38,14 @@ import { faithTier } from '../game/religionEngine';
 import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
+import {
+  ARENA_CATEGORIES,
+  ARENA_WEAPONS,
+  getArenaRecord,
+  listEligibleFighters,
+  ownsArenaWeapon,
+} from '../game/arenaTournamentEngine';
+import type { ArenaCategory, ArenaWeaponId } from '../game/types';
 
 interface PolityViewProps {
   campaign: CampaignState;
@@ -120,6 +128,10 @@ interface PolityViewProps {
   onSpliceBeast: (beastId: string) => void;
   onHybridBreedSentient: (beastId: string, targetId: string, kind: 'slave' | 'heir' | 'spouse') => void;
   onCloneBeast: (beastId: string) => void;
+  onStartTournament: (category: ArenaCategory, fighterKey: string, wager: number) => void;
+  onResolveTournament: (allRounds: boolean) => void;
+  onBuyArenaWeapon: (weaponId: ArenaWeaponId) => void;
+  onEquipArenaWeapon: (fighterKey: string, weaponId: ArenaWeaponId) => void;
   onRequestMissionAlly: (
     target: { kind: 'citizen'; agentId: string } | { kind: 'child'; heirId: string }
   ) => { accepted: boolean; message: string };
@@ -241,6 +253,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onSpliceBeast,
   onHybridBreedSentient,
   onCloneBeast,
+  onStartTournament,
+  onResolveTournament,
+  onBuyArenaWeapon,
+  onEquipArenaWeapon,
   onRequestMissionAlly,
   onTriggerFamilyArgument,
   onResolveFamilyArgument,
@@ -288,6 +304,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const [heirNameInput, setHeirNameInput] = useState<string>('');
   const [heirFocus, setHeirFocus] = useState<HeirDoctrineFocus>('Jurisprudence');
 
+  // Ludi & Tournaments state
+  const [arenaCategory, setArenaCategory] = useState<ArenaCategory>('beast_venatio');
+  const [arenaFighterKey, setArenaFighterKey] = useState<string>('');
+  const [arenaWager, setArenaWager] = useState<number>(100);
+
   // Vetting inquiry local feedback
   const [vetFeedback, setVetFeedback] = useState<string | null>(campaign.vetting.verdictNote);
 
@@ -326,6 +347,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
 
   const currentOffice = getOfficeDef(campaign.currentOfficeId);
   const moral = getMoralAlignmentInfo(campaign.ethicalScore);
+  const arenaRecord = getArenaRecord(campaign);
+  const arenaTournament = campaign.arenaTournament ?? null;
+  const arenaEligible = listEligibleFighters(campaign, arenaCategory);
   const selectedAgent =
     campaign.autonomousAgents.find((a) => a.id === selectedAgentId) ?? campaign.autonomousAgents[0];
   const selectedCulturae =
@@ -3042,6 +3066,245 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   </div>
                 );
               })}
+            </div>
+          </section>
+
+          {/* Tournaments, gambling & the arena armory */}
+          <section className="lg:col-span-12 gothic-panel rounded-lg p-5 space-y-4">
+            <div className="border-b border-[#3B322B] pb-3 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-mono-num uppercase tracking-wider text-[#C89B54]">
+                  Ludi & Tournaments
+                </div>
+                <h3 className="font-display text-lg font-bold text-[#F5DBA0] mt-0.5">
+                  Amphitheatrum Circuit — Gamble & Glory
+                </h3>
+                <p className="text-xs text-[#A39887] mt-1 max-w-2xl leading-relaxed">
+                  Breed monsters, drill children, marry into champions, enslave barbarians — then bet on them.
+                  The crowd pays for victory, amusement, cruelty and pure horror.
+                </p>
+              </div>
+              <div className="flex gap-2.5 font-mono-num text-xs">
+                <div className="gothic-surface px-3 py-2 rounded text-center">
+                  <div className="text-[#A39887]">Held</div>
+                  <div className="text-[#F5DBA0] font-bold">{arenaRecord.tournamentsHeld}</div>
+                </div>
+                <div className="gothic-surface px-3 py-2 rounded text-center">
+                  <div className="text-[#A39887]">Won</div>
+                  <div className="text-[#F5DBA0] font-bold">{arenaRecord.tournamentsWon}</div>
+                </div>
+                <div className="gothic-surface px-3 py-2 rounded text-center">
+                  <div className="text-[#A39887]">Crowd</div>
+                  <div className="text-[#7CE0C9] font-bold">{arenaRecord.crowdFervor}</div>
+                </div>
+                <div className="gothic-surface px-3 py-2 rounded text-center">
+                  <div className="text-[#A39887]">Best Spectacle</div>
+                  <div className="text-[#F5DBA0] font-bold">{arenaRecord.spectacleHigh}</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {(Object.keys(ARENA_CATEGORIES) as ArenaCategory[]).map((cat) => {
+                const def = ARENA_CATEGORIES[cat];
+                const active = arenaCategory === cat;
+                const locked = def.lethal && campaign.ethicalScore > -30;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      setArenaCategory(cat);
+                      setArenaFighterKey('');
+                    }}
+                    className={`px-3 py-2 rounded text-xs font-display uppercase tracking-wide border transition-colors ${
+                      active
+                        ? 'border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]'
+                        : 'border-[#342C26] bg-[#141118] text-[#C6BAA6]'
+                    } ${locked ? 'opacity-50' : ''}`}
+                  >
+                    {def.latinTitle}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-[#A39887]">{ARENA_CATEGORIES[arenaCategory].description}</p>
+
+            {arenaTournament?.status === 'resolved' && (
+              <div className="rounded border-2 border-[#D4A44A] bg-[#241E15] p-4 space-y-1">
+                <div className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54]">
+                  Tournament Complete
+                </div>
+                <div className="font-display text-base font-bold text-[#F5DBA0]">
+                  {arenaTournament.winnerName}
+                </div>
+                <div className="text-xs font-mono-num text-[#7CE0C9]">
+                  Prize +{arenaTournament.prizePaid} DA · Spectacle {arenaTournament.spectacle}/100
+                  {arenaTournament.imperatorPresent ? ' · the Imperator watched' : ''}
+                </div>
+              </div>
+            )}
+
+            {arenaTournament && arenaTournament.status !== 'resolved' ? (
+              <div className="gothic-surface p-4 rounded space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-display text-sm font-bold text-[#F5DBA0]">{arenaTournament.title}</span>
+                  <span className="font-mono-num text-[10px] uppercase text-[#C89B54]">
+                    {arenaTournament.status}
+                    {arenaTournament.imperatorPresent ? ' · Imperator present' : ''}
+                  </span>
+                </div>
+                <div className="text-xs text-[#A39887]">
+                  Round {arenaTournament.rounds.length + 1} — {arenaTournament.fighters.length} fighter(s) remain
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {arenaTournament.fighters.map((f) => (
+                    <span key={f.key} className="px-2 py-1 rounded border border-[#3B322B] bg-[#121016] text-[11px] text-[#F5DBA0]">
+                      {f.name} ({f.power})
+                    </span>
+                  ))}
+                </div>
+                {arenaTournament.rounds.map((r) => (
+                  <div key={r.round} className="text-xs text-[#C6BAA6] border-t border-[#2F2823] pt-2">
+                    <span className="text-[#C89B54] font-mono-num">R{r.round}: </span>
+                    {r.playerName} vs {r.opponentName} —{' '}
+                    <span className={r.playerWon ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
+                      {r.playerWon ? 'won' : 'lost'}
+                    </span>
+                  </div>
+                ))}
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onResolveTournament(false)}
+                    className="px-3 py-2 rounded text-xs font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]"
+                  >
+                    Resolve Round
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onResolveTournament(true)}
+                    className="px-3 py-2 rounded text-xs font-display uppercase font-bold bg-[#D4A44A] text-[#0D0B0E]"
+                  >
+                    Resolve All
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {arenaEligible.length === 0 ? (
+                    <div className="md:col-span-3 text-xs text-[#A39887]">
+                      No eligible fighters.{' '}
+                      {arenaCategory === 'hybrid_spectacle'
+                        ? 'Cross-breed or splice a beast first.'
+                        : arenaCategory === 'child_ludus'
+                          ? 'Welcome an heir first.'
+                          : arenaCategory === 'spouse_arena'
+                            ? 'Marry a citizen first.'
+                            : arenaCategory === 'cruelty_match'
+                              ? 'You need a child — and an evil sovereign.'
+                              : 'Tame a beast first.'}
+                    </div>
+                  ) : (
+                    arenaEligible.map((f) => {
+                      const selected = arenaFighterKey === f.key;
+                      return (
+                        <div
+                          key={f.key}
+                          className={`rounded border p-3 ${selected ? 'border-[#D4A44A] bg-[#241E15]' : 'border-[#342C26] bg-[#141118]'}`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-display text-sm font-bold text-[#F5DBA0]">{f.name}</span>
+                            <span className="font-mono-num text-[10px] text-[#7CE0C9] uppercase">{f.kind}</span>
+                          </div>
+                          <div className="text-[11px] font-mono-num text-[#D4CBB8] mt-1">Power {f.power}</div>
+                          <div className="flex flex-wrap gap-1 mt-1.5">
+                            {f.spectacleTags.map((t) => (
+                              <span key={t} className="px-1.5 py-0.5 rounded text-[9px] uppercase border border-[#3B322B] bg-[#121016] text-[#C89B54]">
+                                {t}
+                              </span>
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setArenaFighterKey(f.key)}
+                            className="mt-2 w-full py-1.5 rounded text-[10px] font-display uppercase border border-[#4A3E33] bg-[#1A1620] text-[#F5DBA0] hover:border-[#D4A44A]"
+                          >
+                            {selected ? 'Selected' : 'Select'}
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="text-xs text-[#A39887]">Wager</label>
+                  <input
+                    type="number"
+                    min={10}
+                    max={1000}
+                    value={arenaWager}
+                    onChange={(e) => setArenaWager(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
+                    className="w-24 bg-[#0B0A0C] border border-[#3B322B] rounded px-2 py-1.5 text-xs text-[#F5DBA0] font-mono-num"
+                  />
+                  <span className="text-[11px] font-mono-num text-[#C89B54]">
+                    Entry {ARENA_CATEGORIES[arenaCategory].entryFee} DA · Purse {ARENA_CATEGORIES[arenaCategory].purse} DA
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!arenaFighterKey}
+                    onClick={() => onStartTournament(arenaCategory, arenaFighterKey, arenaWager)}
+                    className="px-4 py-2 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase disabled:opacity-40"
+                  >
+                    Enter Tournament
+                  </button>
+                </div>
+              </>
+            )}
+
+            <div className="border-t border-[#3B322B] pt-4">
+              <div className="text-[11px] font-mono-num uppercase tracking-wider text-[#C89B54] mb-2">
+                Arena Armory — Comical & Martial Arms
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                {ARENA_WEAPONS.map((w) => {
+                  const owned = ownsArenaWeapon(campaign, w.id);
+                  return (
+                    <div key={w.id} className="rounded border border-[#342C26] bg-[#141118] p-2.5">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[11px] font-display font-bold text-[#F5DBA0]">{w.name}</span>
+                        <span className={`text-[9px] uppercase ${w.comical ? 'text-[#E6C7F5]' : 'text-[#7CE0C9]'}`}>
+                          {w.comical ? 'comical' : 'martial'}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-[#A39887]">
+                        +{w.attackBonus} power · +{w.spectacleBonus} spectacle
+                      </div>
+                      {owned ? (
+                        <button
+                          type="button"
+                          disabled={!arenaFighterKey}
+                          onClick={() => onEquipArenaWeapon(arenaFighterKey, w.id)}
+                          className="mt-1.5 w-full py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40"
+                        >
+                          Equip to Selected
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={campaign.dinarii < w.costDinarii}
+                          onClick={() => onBuyArenaWeapon(w.id)}
+                          className="mt-1.5 w-full py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0] disabled:opacity-40"
+                        >
+                          Buy {w.costDinarii} DA
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </section>
         </div>

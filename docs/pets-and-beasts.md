@@ -106,6 +106,39 @@ The victim is **removed from your campaign** — a slave leaves the work force, 
 
 ---
 
+## 6.5 Ludi & Tournaments — the Amphitheatrum Circuit
+
+Beyond one-off bouts, the Amphitheatrum runs **structured tournaments** (`arenaTournamentEngine.ts`), one for each kind of fighter:
+
+| Tournament | `ArenaCategory` | Eligible fighters | Entry | Purse |
+| --- | --- | --- | --- | --- |
+| **Venatio** | `beast_venatio` | tamed beasts (not hybrids) | 50 | 200 |
+| **Spectaculum Hybridum** | `hybrid_spectacle` | spliced / cross-bred hybrids | 80 | 400 |
+| **Ludi Pueriles** | `child_ludus` | heirs (children) | 60 | 300 |
+| **Arena Coniugalis** | `spouse_arena` | your spouse | 70 | 350 |
+| **Ludi Serviles** | `slave_ludus` | enslaved citizens & barbarians | 40 | 180 |
+| **Supplicium Cruentum** | `cruelty_match` | child vs a starved beast (lethal; evil only) | 100 | 500 |
+
+- **Brackets:** four fighters, single-elimination. CPU opponents are rolled around your fighter's power (0.72–1.32×), so a bred monster is a genuine favourite while an untrained slave is a coin-flip.
+- **Wagering:** 10–1000 DA side-wager. A win pays `purse + spectacle×4 + wager×2`; a loss still pays `spectacle×2` — the crowd buys amusement and horror even in defeat.
+- **Spectacle (0–100)** is scored from victories, monstrous/inbred fighters, comical arms, cruelty, child matches, the Imperium's love of balance (`|ethics| ≤ 20`), and the Imperator's presence — and it multiplies your prize.
+- **The Imperator attends** on a ~35% seeded chance and adds +10 spectacle.
+
+### Prizes for every sin
+Winning is not the only payout. Spectacle rewards **winning**, **amusement** (comical arms), **cruelty** (child-vs-beast), **sheer horror** (monstrously bred or inbred creatures), and **heroism** (a good sovereign winning before the crowd, +6 ethics).
+
+### Arena weapons (`ARENA_WEAPONS`)
+Buy once, equip to any fighter (`arenaArmory` / `arenaWeaponLoadouts`):
+- **Comical:** Ceremonial Rubber Chicken (40 DA), The Man-Dress (50 DA) — no combat power, big spectacle.
+- **Martial:** Arena Gladius (80), Weighted Caestus (90), Retiarius Trident & Net (110), Dacian Falx (130) — power for the sand.
+
+### Deeper breeding = better (or worse) fighters
+- Bred **hybrids** (cross-species or sentient-spliced) fight in their own Spectaculum.
+- Deep-bred lines (**generation ≥ 2**) are **inbred**; **generation ≥ 3** or spliced stock is **monstrous** — both tag the fighter and inflate spectacle (and horror).
+- The **Supplicium Cruentum** is terminal for a losing child: they are consumed from the dynasty and branded *Child Killer*.
+
+---
+
 ## 7. Branding & Consequence
 
 - Training and breeding are clean (no deed).

@@ -101,6 +101,17 @@ The player may **falsely accuse** any citizen or family member of Treason (§9.2
 
 ---
 
+## 8.5 Ludi & Tournaments — the Amphitheatrum Circuit
+
+The Arena tab now hosts a full **tournament circuit** (`arenaTournamentEngine.ts`): separate ludi for **beasts** (Venatio), **bred hybrids** (Spectaculum Hybridum), **children** (Ludi Pueriles), **spouses** (Arena Coniugalis), **slaves** (Ludi Serviles), and the lethal **child-vs-beast Supplicium Cruentum** (evil sovereigns only). Enter a four-fighter single-elimination bracket, wager 10–1000 DA on your own fighter, and get paid for **winning, amusement, cruelty and sheer horror**:
+
+- **Spectacle (0–100)** scales the prize — victories, monstrous/inbred fighters, comical arms, child matches, good/evil balance (`|ethics| ≤ 20`), and the Imperator's ~35%-chance attendance.
+- **Arena armory** (`arenaArmory`) — buy comical arms (Rubber Chicken, Man-Dress) for spectacle or martial arms (Gladius, Caestus, Trident & Net, Falx) for power; equip them to any fighter (`arenaWeaponLoadouts`).
+- **Deeper breeding feeds the circuit** — cross-bred/spliced beasts are hybrids; generation ≥ 2 is inbred, generation ≥ 3 is monstrous, each raising spectacle. Marriage, heirs, and slave raids all supply more fighters.
+- A losing child in the Supplicium Cruentum is **devoured and removed from the dynasty** (branded *Child Killer*).
+
+---
+
 ## 9. Brussels
 
 The Europan Regulatory Directorate's capital is now **Brussels** (the Geneva regulatory citadel is renamed throughout).
