@@ -132,6 +132,7 @@ export function normalizeCampaignState(
     assignedMission: cloned.assignedMission ?? null,
     activeAuthorityGrant: cloned.activeAuthorityGrant ?? null,
     newsAutoBriefing: cloned.newsAutoBriefing ?? null,
+    spouseState: cloned.spouseState ?? null,
     lineageLaws: Array.isArray(cloned.lineageLaws) ? cloned.lineageLaws : [],
     imperialDictates: Array.isArray(cloned.imperialDictates) ? cloned.imperialDictates : [],
     imperialSuspicion: typeof cloned.imperialSuspicion === 'number' ? cloned.imperialSuspicion : 0,

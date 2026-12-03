@@ -38,6 +38,7 @@ import { faithTier } from '../game/religionEngine';
 import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
 import { canPerformAction } from '../game/actionGating';
+import { consultChildren } from '../game/spouseDynamics';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
 import {
   ARENA_CATEGORIES,
@@ -70,6 +71,8 @@ interface PolityViewProps {
   onProposeMarriage: (agentId: string) => { ok: boolean; message: string };
   onCourtAgent: (agentId: string, approach: 'gift' | 'chat', input?: string) => { ok: boolean; message: string; affinityDelta: number };
   onDissolveMarriage: () => { ok: boolean; message: string };
+  onSatisfySpouse: () => { ok: boolean; message: string };
+  onDisciplineSpouse: () => { ok: boolean; message: string };
   onWelcomeHeir: (heirName: string, doctrineFocus: HeirDoctrineFocus) => { ok: boolean; message: string };
   onTutorHeir: (heirId: string) => { ok: boolean; message: string };
   onDesignateHeir: (heirId: string) => void;
@@ -196,6 +199,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onProposeMarriage,
   onCourtAgent,
   onDissolveMarriage,
+  onSatisfySpouse,
+  onDisciplineSpouse,
   onWelcomeHeir,
   onTutorHeir,
   onDesignateHeir,
@@ -2354,6 +2359,48 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       Divortium
                     </button>
                   </div>
+
+                  {campaign.spouseState && (
+                    <div className="space-y-2 text-xs border-t border-[#342C26] pt-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[#C89B54] uppercase tracking-wider">Temperament: {campaign.spouseState.mood}</span>
+                        <span className="font-mono-num text-[#F08E8E]">Grievance {campaign.spouseState.grievance}/100</span>
+                      </div>
+                      {campaign.spouseState.demand && (
+                        <p className="text-[#C6BAA6] italic">
+                          {campaign.dynasty.spouseName} {campaign.spouseState.demand.label}.
+                        </p>
+                      )}
+                      {campaign.spouseState.abuseHousehold && (
+                        <p className="text-[#F08E8E]">The household bears her wrath.</p>
+                      )}
+                      {campaign.spouseState.substanceAbuse && (
+                        <p className="text-[#E6C7F5]">She has turned to the narcotic philtres.</p>
+                      )}
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setInteractionNotice(onSatisfySpouse().message)}
+                          className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]"
+                        >
+                          Satisfy Demand
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setInteractionNotice(onDisciplineSpouse().message)}
+                          className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]"
+                        >
+                          Discipline
+                        </button>
+                      </div>
+                      {(() => {
+                        const report = consultChildren(campaign);
+                        return report ? (
+                          <p className="text-[#C6BAA6] leading-relaxed">{report.report}</p>
+                        ) : null;
+                      })()}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="rounded border border-[#342C26] bg-[#141118] p-3.5 space-y-2">

@@ -69,6 +69,7 @@ import {
   tutorHeir,
   welcomeHeir,
 } from './game/lifeSimEngine';
+import { satisfySpouseDemand, disciplineSpouse } from './game/spouseDynamics';
 import {
   answerVettingInquiry,
   applyForDoctrinalOffice,
@@ -1025,6 +1026,18 @@ export default function App() {
             onDissolveMarriage={() => {
               audioEngine.playClick();
               const res = dissolveMarriage(campaign);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onSatisfySpouse={() => {
+              audioEngine.playSealStamp();
+              const res = satisfySpouseDemand(campaign);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onDisciplineSpouse={() => {
+              audioEngine.playClick();
+              const res = disciplineSpouse(campaign);
               setCampaign(res.state);
               return { ok: res.ok, message: res.message };
             }}

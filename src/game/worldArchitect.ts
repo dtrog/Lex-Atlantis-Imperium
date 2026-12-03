@@ -629,6 +629,16 @@ export function diagnoseCampaignState(campaign: CampaignState): StateAnomaly[] {
     }
   }
 
+  if (campaign.spouseState && !campaign.dynasty.spouseName) {
+    anomalies.push({
+      id: 'anom_stale_spouse_state',
+      severity: 'warning',
+      field: 'spouseState',
+      description: 'A spouse household record exists but no spouse is present in the dynasty.',
+      fixSummary: 'Clear the orphaned spouse household record.',
+    });
+  }
+
   return anomalies;
 }
 
@@ -736,6 +746,7 @@ export function repairCampaignAnomalies(campaign: CampaignState): {
         ['completed', 'failed', 'declined'].includes(mission.status);
       return stale ? null : grant;
     })(),
+    spouseState: campaign.spouseState && campaign.dynasty.spouseName ? campaign.spouseState : null,
     autonomousAgents: syncedAgents,
     swarms: cleanedSwarms,
     nations: campaign.nations.map((n) => ({

@@ -512,6 +512,33 @@ export interface DynastyState {
   activeArgument: FamilyArgument | null;
 }
 
+/** The spouse's temperament and escalating household grievances. */
+export type SpouseMood = 'content' | 'restless' | 'resentful' | 'vengeful' | 'broken';
+
+export interface SpouseDemand {
+  kind: 'status' | 'money' | 'child' | 'slave';
+  label: string;
+  /** DA owed (for 'money'); the target count for children/slaves. */
+  amount: number;
+}
+
+export interface SpouseState {
+  mood: SpouseMood;
+  /** 0 = adoring .. 100 = murderous. Neglect raises it, satisfaction lowers it. */
+  grievance: number;
+  /** The spouse's current, unsatisfied demand. */
+  demand: SpouseDemand | null;
+  /** Lashing out at the children and slaves. */
+  abuseHousehold: boolean;
+  /** Turning to substance abuse under neglect. */
+  substanceAbuse: boolean;
+  /** Committed to the asylum for treatment. */
+  committedToAsylum: boolean;
+  /** Fled the household. */
+  runaway: boolean;
+  lastStepCycle: number;
+}
+
 export interface MarketListing {
   id: string;
   vendorName: string;
@@ -1479,6 +1506,8 @@ export interface CampaignState {
   imperialMandate: ImperialMandate | null;
   courtship?: CourtshipState;
   dynasty: DynastyState;
+  /** The spouse's household temperament and grievances (when married). */
+  spouseState?: SpouseState | null;
   pets: BeastCompanion[];
   activePetId: string | null;
   activeAllySupport: {

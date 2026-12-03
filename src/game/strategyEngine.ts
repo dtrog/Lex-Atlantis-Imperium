@@ -2,6 +2,7 @@ import { appendCulturaeEvent, createInitialCulturaeEntries } from './culturaeEng
 import { initialImperatorWickedness, stepImperatorTemperament } from './imperatorTemperament';
 import { grantDeployedFighterXp } from './fighterProgression';
 import { canPerformAction } from './actionGating';
+import { stepSpouseDynamics } from './spouseDynamics';
 import {
   CITIZEN_ROLES,
   CRAFTING_RECIPES,
@@ -2961,5 +2962,5 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   const withPolity = stepOperatives(stepLegioHunger(stepImperialFinance(stepSlaveEconomy(accrueEnergy(stepAutonomousPolity(withSuspicion))))));
   withPolity.oppositionPower = computeOppositionIndex(withPolity);
   applyEndingState(withPolity);
-  return stepImperialMissions(stepImperatorTemperament(withPolity));
+  return stepImperialMissions(stepImperatorTemperament(stepSpouseDynamics(withPolity)));
 }
