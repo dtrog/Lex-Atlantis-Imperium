@@ -78,6 +78,23 @@ export function assessImperialThreat(campaign: CampaignState): ImperialThreat {
     causes.push('Treasury nearly empty');
   }
 
+  // Unresolved world news and hostile regulatory pressure imperil the Imperium.
+  const unresolvedThreats = campaign.activeNewsEvents.filter(
+    (e) => !e.resolved && (e.polarity ?? 'threat') === 'threat'
+  ).length;
+  if (unresolvedThreats > 0) {
+    score += unresolvedThreats * 3;
+    causes.push(`${unresolvedThreats} unresolved world threat${unresolvedThreats === 1 ? '' : 's'}`);
+  }
+  const nations = campaign.nations.length || 1;
+  const avgGrip = Math.round(
+    campaign.nations.reduce((sum, n) => sum + (n.regulatoryGrip ?? 0), 0) / nations
+  );
+  if (avgGrip > 40) {
+    score += Math.round((avgGrip - 40) / 10);
+    causes.push(`Average foreign regulatory grip ${avgGrip}`);
+  }
+
   score = clamp(Math.round(score), 0, 100);
   return { score, level: threatLevelFromScore(score), causes };
 }

@@ -2767,8 +2767,14 @@ export function applyGeopoliticalNewsEvents(
 ): CampaignState {
   if (!events || events.length === 0) return campaign;
 
+  const stampedEvents: GeopoliticalNewsEvent[] = events.map((ev) => ({
+    ...ev,
+    polarity: ev.polarity ?? 'threat',
+    expiresCycle: ev.expiresCycle ?? campaign.cycle + 6,
+  }));
+
   let nextNations = campaign.nations.map((n) => ({ ...n }));
-  for (const ev of events) {
+  for (const ev of stampedEvents) {
     nextNations = nextNations.map((n) =>
       n.id === ev.targetNationId
         ? {
@@ -2780,13 +2786,17 @@ export function applyGeopoliticalNewsEvents(
     );
   }
 
-  const lead = events[0];
+  const lead = stampedEvents[0];
 
   // Real-world news articles also seed playable standing missions.
-  const newsMissions = events
+  const newsMissions = stampedEvents
     .map((ev) => ev.linkedMission)
     .filter((m): m is StandingMission => Boolean(m))
-    .map((m) => ({ ...m, generatedCycle: campaign.cycle }));
+    .map((m, i) => ({
+      ...m,
+      generatedCycle: campaign.cycle,
+      linkedNewsEventId: stampedEvents[i].id,
+    }));
   const nextStandingMissions = [
     ...newsMissions,
     ...(campaign.standingMissions ?? []).filter(
@@ -2797,18 +2807,25 @@ export function applyGeopoliticalNewsEvents(
   const next: CampaignState = {
     ...campaign,
     nations: nextNations,
-    activeNewsEvents: [...events, ...campaign.activeNewsEvents].slice(0, 8),
+    activeNewsEvents: [...stampedEvents, ...campaign.activeNewsEvents].slice(0, 8),
     standingMissions: nextStandingMissions,
+    newsAutoBriefing: {
+      headline: lead.headline,
+      eventIds: stampedEvents.map((e) => e.id),
+    },
     culturaeEntries: appendCulturaeEvent(campaign, {
       title: `World Pulse: ${lead.headline}`,
-      latinSubtitle: `${lead.category} · Geopolitical Intelligence`,
+      latinSubtitle: `${lead.category} · ${lead.polarity === 'opportunity' ? 'Opportunity' : 'Geopolitical Intelligence'}`,
       category: 'Doctrinal Lore',
       clauseRef: '§13.1 Corpus Externum',
       encounteredIn: 'Global War Table News Wire',
       summary: lead.summary,
-      fullLoreExplanation: `Parsed from live world developments in Cycle ${campaign.cycle}: ${lead.summary} The Imperium must counter this shift via "${lead.counterActionLabel}" to preserve Atlantean dominance and survival.`,
+      fullLoreExplanation: `Parsed from live world developments in Cycle ${campaign.cycle}: ${lead.summary} The Imperium must ${lead.polarity === 'opportunity' ? 'exploit' : 'counter'} this shift to preserve Atlantean dominance and survival.`,
     }),
-    markusBriefing: `“Live world intelligence parsed: ‘${lead.headline}’. Counter it from the Geopolitics News Feed before external regulations tighten!”`,
+    markusBriefing:
+      lead.polarity === 'opportunity'
+        ? `“Live world intelligence parsed: ‘${lead.headline}’. An opportunity, Sovereign — seize it from the Geopolitics News Feed.”`
+        : `“Live world intelligence parsed: ‘${lead.headline}’. Counter it from the Geopolitics News Feed before external regulations tighten!”`,
   };
   next.oppositionPower = computeOppositionIndex(next);
   return next;
@@ -2818,33 +2835,47 @@ export function resolveNewsCounterAction(campaign: CampaignState, eventId: strin
   const ev = campaign.activeNewsEvents.find((e) => e.id === eventId);
   if (!ev || ev.resolved || campaign.dinarii < ev.counterDinariiCost) return campaign;
 
+  const opportunity = ev.polarity === 'opportunity';
+  const reward = ev.opportunityReward ?? { dominance: ev.counterDominanceGain, dinarii: ev.counterDinariiCost * 2, energy: 0 };
+
   const nextNations = campaign.nations.map((n) =>
     n.id === ev.targetNationId
       ? {
           ...n,
-          regulatoryGrip: clamp(n.regulatoryGrip - ev.counterGripReduction, 0, 100),
+          regulatoryGrip: opportunity
+            ? clamp(n.regulatoryGrip - Math.round(ev.counterGripReduction / 2), 0, 100)
+            : clamp(n.regulatoryGrip - ev.counterGripReduction, 0, 100),
         }
       : n
   );
 
   const next: CampaignState = {
     ...campaign,
-    dinarii: campaign.dinarii - ev.counterDinariiCost,
-    dominance: clamp(campaign.dominance + ev.counterDominanceGain, 0, 100),
+    dinarii: opportunity ? campaign.dinarii + reward.dinarii : campaign.dinarii - ev.counterDinariiCost,
+    energyStockpile: clamp(campaign.energyStockpile + (opportunity ? reward.energy : 0), 0, 500),
+    dominance: clamp(campaign.dominance + (opportunity ? reward.dominance : ev.counterDominanceGain), 0, 100),
     nations: nextNations,
     activeNewsEvents: campaign.activeNewsEvents.map((e) =>
       e.id === eventId ? { ...e, resolved: true } : e
     ),
+    // A news-linked standing mission is spent once the event is resolved.
+    standingMissions: (campaign.standingMissions ?? []).filter((m) => m.linkedNewsEventId !== eventId),
     culturaeEntries: appendCulturaeEvent(campaign, {
-      title: `Counter-Stroke: ${ev.counterActionLabel}`,
-      latinSubtitle: 'Imperium Survival Maneuver · §12.6',
+      title: opportunity ? `Opportunity Seized: ${ev.counterActionLabel}` : `Counter-Stroke: ${ev.counterActionLabel}`,
+      latinSubtitle: opportunity ? 'Imperium Expansion · §12.6' : 'Imperium Survival Maneuver · §12.6',
       category: 'Player Deed',
       clauseRef: '§12.6 / §13.2',
       encounteredIn: 'Global War Table',
-      summary: `${campaign.profile.name} neutralized "${ev.headline}" (+${ev.counterDominanceGain}% Dominance, -${ev.counterGripReduction}% Regulatory Grip).`,
-      fullLoreExplanation: `In Cycle ${campaign.cycle}, when global forces moved through "${ev.headline}", ${campaign.profile.name} executed "${ev.counterActionLabel}" — protecting the survival and dominance of the Atlantis Imperium.`,
+      summary: opportunity
+        ? `${campaign.profile.name} exploited "${ev.headline}" (+${reward.dominance}% Dominance, +${reward.dinarii} DA).`
+        : `${campaign.profile.name} neutralized "${ev.headline}" (+${ev.counterDominanceGain}% Dominance, -${ev.counterGripReduction}% Regulatory Grip).`,
+      fullLoreExplanation: opportunity
+        ? `In Cycle ${campaign.cycle}, when global forces opened a window through "${ev.headline}", ${campaign.profile.name} seized "${ev.counterActionLabel}" — expanding Atlantean dominance.`
+        : `In Cycle ${campaign.cycle}, when global forces moved through "${ev.headline}", ${campaign.profile.name} executed "${ev.counterActionLabel}" — protecting the survival and dominance of the Atlantis Imperium.`,
     }),
-    markusBriefing: `“Countermeasure ‘${ev.counterActionLabel}’ succeeded! Foreign regulatory grip dropped -${ev.counterGripReduction}% (+${ev.counterDominanceGain}% Dominance).”`,
+    markusBriefing: opportunity
+      ? `“Opportunity ‘${ev.counterActionLabel}’ seized! (+${reward.dominance}% Dominance, +${reward.dinarii} DA).”`
+      : `“Countermeasure ‘${ev.counterActionLabel}’ succeeded! Foreign regulatory grip dropped -${ev.counterGripReduction}% (+${ev.counterDominanceGain}% Dominance).”`,
   };
   next.oppositionPower = computeOppositionIndex(next);
   applyEndingState(next);
@@ -2886,6 +2917,16 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
     return { ...f, influence: clamp(f.influence + 3, 0, 100) };
   });
 
+  // Preserve unresolved news-linked standing missions, then top up with fresh ones.
+  const preservedMissions = (campaign.standingMissions ?? []).filter(
+    (m) => m.linkedNewsEventId && campaign.activeNewsEvents.some((e) => e.id === m.linkedNewsEventId && !e.resolved)
+  );
+  const freshMissions = generateStandingMissions(
+    campaign.nations,
+    campaign.cycle + 1,
+    Math.max(0, 2 - preservedMissions.length)
+  );
+
   const afterCycle: CampaignState = {
     ...campaign,
     cycle: campaign.cycle + 1,
@@ -2895,7 +2936,11 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
     marketPrices: nextPrices,
     tradeRoutes: updatedRoutes,
     rivalFactions: nextFactions,
-    standingMissions: generateStandingMissions(campaign.nations, campaign.cycle + 1, 2),
+    standingMissions: [...preservedMissions, ...freshMissions].slice(0, 6),
+    // Unresolved world events silently lapse past their expiry.
+    activeNewsEvents: campaign.activeNewsEvents.filter(
+      (e) => e.resolved || e.expiresCycle == null || e.expiresCycle >= campaign.cycle + 1
+    ),
     dynasty: {
       ...campaign.dynasty,
       heirs: campaign.dynasty.heirs.map((h) => ({ ...h, ageCycles: h.ageCycles + 1 })),

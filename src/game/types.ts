@@ -199,6 +199,8 @@ export interface StandingMission {
   historicalPrecedent: string;
   source: 'markus' | 'iac' | 'war_table';
   generatedCycle: number;
+  /** The news event that spawned this mission, if any (preserved across cycles). */
+  linkedNewsEventId?: string;
 }
 
 export type TraitId =
@@ -1429,6 +1431,8 @@ export interface CampaignState {
   polityChronicle: PolityChronicleEntry[];
   culturaeEntries: CulturaeEntry[];
   activeNewsEvents: GeopoliticalNewsEvent[];
+  /** A just-ingested headline to surface as a briefing until acknowledged. */
+  newsAutoBriefing?: { headline: string; eventIds: string[] } | null;
   standingMissions: StandingMission[];
   sleeperCells: SleeperCell[];
   fiveYearPlans: FiveYearPlan[];
@@ -1610,14 +1614,20 @@ export interface GeopoliticalNewsEvent {
   summary: string;
   regulatoryGripDelta: number;
   stabilityDelta: number;
+  /** Threat vs opportunity. Threats hurt the Imperium; opportunities can be exploited. */
+  polarity?: 'threat' | 'opportunity';
   counterActionLabel: string;
   counterActionDescription: string;
   counterDinariiCost: number;
   counterDominanceGain: number;
   counterGripReduction: number;
+  /** Reward for exploiting an opportunity. */
+  opportunityReward?: { dominance: number; dinarii: number; energy: number };
   sources: GroundingSource[];
   resolved: boolean;
   parsedAt: string;
+  /** The cycle after which an unresolved event silently lapses. */
+  expiresCycle?: number;
   /** A playable mission derived from this real-world news article. */
   linkedMission?: StandingMission;
 }

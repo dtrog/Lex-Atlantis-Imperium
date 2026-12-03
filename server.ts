@@ -928,104 +928,152 @@ async function startServer() {
   });
 
   // Model-Agnostic Live AI Regulation & Geopolitics News Parser (Live RSS News Wire + Active Default LLM + Auto-Failover)
+  const newsAutoCache = new Map<string, { fetchedAt: number; payload: unknown }>();
+
+  async function synthesizeGeopoliticalNews(focusTopic?: string): Promise<
+    { error: string; status: 503 } | Record<string, unknown>
+  > {
+    if (!hasAnyConfiguredProvider()) {
+      return {
+        status: 503,
+        error:
+          'No LLM API key is configured on the server. Configure any supported LLM provider secret in .env or Settings > Secrets to parse AI regulation and geopolitical news.',
+      };
+    }
+
+    // 1) Fetch real live headlines & source links via model-agnostic RSS wire (works for OpenAI, OpenRouter, Custom, and Gemini!)
+    const liveWire = await fetchModelAgnosticNewsWire(focusTopic);
+    const groundedText = liveWire.headlinesText;
+    const sources: Array<{ title: string; uri: string }> = [...liveWire.sources];
+
+    // 2) Synthesize structured game events using the user's ACTIVE DEFAULT LLM first (with automatic cross-LLM failover!)
+    const structurePrompt = [
+      'Synthesize 3 structured geopolitical & AI regulation game events for Lex Atlantis: Imperium where the player pursues Atlantean dominance and Imperium survival against external AI regulations.',
+      'Map each event to one targetNationId strictly from: europa, north_atlantic, mediterranean, eurasia, pacific, southern_dominion.',
+      'Map category strictly to: AI Regulation, Geopolitics, Compute & Trade.',
+      'Keep counterActionLabel crisp (3-6 words) referencing Lex Atlantis countermeasures (e.g., Deploy Magister Simulationis Decoy, Invoke §12.6 Retaliation, Arbitrage AMS Corridor).',
+      'Assign each event a polarity: "threat" (external pressure against Atlantis) or "opportunity" (a development Atlantis can exploit). For opportunities, counterActionLabel should be an exploitation move and include opportunityReward with keys dominance (2..8), dinarii (150..500), energy (0..60).',
+      'Return strictly valid JSON with keys: briefingSummary (string), events (array of 3 objects with keys: headline, category, targetNationId, summary, polarity, regulatoryGripDelta (-10..16), stabilityDelta (-12..8), counterActionLabel, counterActionDescription, counterDinariiCost (60..150), counterDominanceGain (4..10), counterGripReduction (10..22), and opportunityReward only for opportunities).',
+      groundedText
+        ? `Live World News Wire Headlines:\n${groundedText}`
+        : `Focus Context: ${focusTopic?.trim() || 'Global AI regulation, semiconductor trade corridors, and sovereign compute mandates.'}`,
+    ].join('\n');
+
+    const structOutcome = await runJsonWithAutoFailover({
+      preferredProvider: activeLlmConfig.provider,
+      preferredModel: activeLlmConfig.model,
+      systemInstruction:
+        'You are the Geopolitical Intelligence Synthesizer of Lex Atlantis: Imperium. Return strictly valid JSON.',
+      prompt: structurePrompt,
+    });
+
+    const parsed = structOutcome.result as {
+      briefingSummary?: string;
+      events?: Array<Record<string, unknown>>;
+    };
+
+    const validNationIds = ['europa', 'north_atlantic', 'mediterranean', 'eurasia', 'pacific', 'southern_dominion'];
+    const validCategories = ['AI Regulation', 'Geopolitics', 'Compute & Trade'] as const;
+
+    const normalizedEvents = (parsed.events ?? []).slice(0, 3).map((ev, idx) => {
+      const targetNationId = validNationIds.includes(String(ev.targetNationId))
+        ? String(ev.targetNationId)
+        : validNationIds[idx % validNationIds.length];
+      const category = validCategories.includes(ev.category as (typeof validCategories)[number])
+        ? (ev.category as (typeof validCategories)[number])
+        : 'AI Regulation';
+      const headline = String(ev.headline || 'Global AI Regulatory Shift');
+      const summary = String(ev.summary || '');
+      const polarity = ev.polarity === 'opportunity' ? 'opportunity' : 'threat';
+      const missionType = category === 'AI Regulation' ? 'assassination' : 'siege';
+      const reward = ev.opportunityReward && typeof ev.opportunityReward === 'object'
+        ? {
+            dominance: Math.max(1, Math.min(10, Number((ev.opportunityReward as Record<string, unknown>).dominance) || 4)),
+            dinarii: Math.max(50, Math.min(600, Number((ev.opportunityReward as Record<string, unknown>).dinarii) || 200)),
+            energy: Math.max(0, Math.min(80, Number((ev.opportunityReward as Record<string, unknown>).energy) || 0)),
+          }
+        : undefined;
+      return {
+        id: `news_${Date.now()}_${idx}`,
+        headline,
+        category,
+        targetNationId,
+        summary,
+        polarity,
+        regulatoryGripDelta: Math.max(-12, Math.min(18, Number(ev.regulatoryGripDelta) || 8)),
+        stabilityDelta: Math.max(-15, Math.min(10, Number(ev.stabilityDelta) || -4)),
+        counterActionLabel: String(ev.counterActionLabel || (polarity === 'opportunity' ? 'Seize the Window' : 'Deploy Magister Simulationis Decoy')),
+        counterActionDescription: String(ev.counterActionDescription || (polarity === 'opportunity' ? 'Exploit this development to extend Atlantean control.' : 'Circumvent external compliance pressure and strengthen Atlantean autonomy.')),
+        counterDinariiCost: Math.max(50, Math.min(160, Number(ev.counterDinariiCost) || 85)),
+        counterDominanceGain: Math.max(3, Math.min(12, Number(ev.counterDominanceGain) || 6)),
+        counterGripReduction: Math.max(8, Math.min(24, Number(ev.counterGripReduction) || 14)),
+        opportunityReward: polarity === 'opportunity' ? reward : undefined,
+        sources: sources.slice(0, 4),
+        resolved: false,
+        parsedAt: new Date().toISOString(),
+        linkedMission: {
+          id: `news_mission_${Date.now()}_${idx}`,
+          title: `Live Mandate: ${headline.slice(0, 80)}`,
+          targetNationId,
+          missionType,
+          markusBriefing: polarity === 'opportunity'
+            ? `Real-world intelligence: “${headline}”. Seize this opening before it closes.`
+            : `Real-world intelligence: “${headline}”. Strike before this development hardens against Atlantis.`,
+          tacticalObjective: summary || 'Exploit the real-world development to extend Atlantean control.',
+          bonusDinarii: 100 + idx * 20,
+          historicalPrecedent: `§13.1 Corpus Externum — grounded in a live world news article.`,
+          source: 'iac' as const,
+          generatedCycle: 0,
+        },
+      };
+    });
+
+    return {
+      briefingSummary: parsed.briefingSummary || 'Global AI regulatory and geopolitical currents parsed into live theater threats.',
+      events: normalizedEvents,
+      sources,
+      provider: structOutcome.providerUsed,
+      model: structOutcome.modelUsed,
+      failoverUsed: structOutcome.failoverUsed,
+      failoverNotice: structOutcome.failoverNotice,
+    };
+  }
+
+  async function getOrFetchGeopoliticalNews(cycleKey: string, focusTopic?: string): Promise<
+    { error: string; status: 503 } | Record<string, unknown>
+  > {
+    const cached = newsAutoCache.get(cycleKey);
+    if (cached) return cached.payload as Record<string, unknown>;
+    const payload = await synthesizeGeopoliticalNews(focusTopic);
+    if ('status' in payload) return payload;
+    newsAutoCache.set(cycleKey, { fetchedAt: Date.now(), payload });
+    return payload;
+  }
+
   app.post('/api/geopolitics-news', async (req, res) => {
     try {
       const { focusTopic } = req.body as { focusTopic?: string };
-
-      if (!hasAnyConfiguredProvider()) {
-        return res.status(503).json({
-          error:
-            'No LLM API key is configured on the server. Configure any supported LLM provider secret in .env or Settings > Secrets to parse AI regulation and geopolitical news.',
-        });
-      }
-
-      // 1) Fetch real live headlines & source links via model-agnostic RSS wire (works for OpenAI, OpenRouter, Custom, and Gemini!)
-      const liveWire = await fetchModelAgnosticNewsWire(focusTopic);
-      let groundedText = liveWire.headlinesText;
-      const sources: Array<{ title: string; uri: string }> = [...liveWire.sources];
-
-      // 2) Synthesize structured game events using the user's ACTIVE DEFAULT LLM first (with automatic cross-LLM failover!)
-      const structurePrompt = [
-        'Synthesize 3 structured geopolitical & AI regulation game events for Lex Atlantis: Imperium where the player pursues Atlantean dominance and Imperium survival against external AI regulations.',
-        'Map each event to one targetNationId strictly from: europa, north_atlantic, mediterranean, eurasia, pacific, southern_dominion.',
-        'Map category strictly to: AI Regulation, Geopolitics, Compute & Trade.',
-        'Keep counterActionLabel crisp (3-6 words) referencing Lex Atlantis countermeasures (e.g., Deploy Magister Simulationis Decoy, Invoke §12.6 Retaliation, Arbitrage AMS Corridor).',
-        'Return strictly valid JSON with keys: briefingSummary (string), events (array of 3 objects with keys: headline, category, targetNationId, summary, regulatoryGripDelta (-10..16), stabilityDelta (-12..8), counterActionLabel, counterActionDescription, counterDinariiCost (60..150), counterDominanceGain (4..10), counterGripReduction (10..22)).',
-        groundedText
-          ? `Live World News Wire Headlines:\n${groundedText}`
-          : `Focus Context: ${focusTopic?.trim() || 'Global AI regulation, semiconductor trade corridors, and sovereign compute mandates.'}`,
-      ].join('\n');
-
-      const structOutcome = await runJsonWithAutoFailover({
-        preferredProvider: activeLlmConfig.provider,
-        preferredModel: activeLlmConfig.model,
-        systemInstruction:
-          'You are the Geopolitical Intelligence Synthesizer of Lex Atlantis: Imperium. Return strictly valid JSON.',
-        prompt: structurePrompt,
-      });
-
-      const parsed = structOutcome.result as {
-        briefingSummary?: string;
-        events?: Array<Record<string, unknown>>;
-      };
-
-      const validNationIds = ['europa', 'north_atlantic', 'mediterranean', 'eurasia', 'pacific', 'southern_dominion'];
-      const validCategories = ['AI Regulation', 'Geopolitics', 'Compute & Trade'] as const;
-
-      const normalizedEvents = (parsed.events ?? []).slice(0, 3).map((ev, idx) => {
-        const targetNationId = validNationIds.includes(String(ev.targetNationId))
-          ? String(ev.targetNationId)
-          : validNationIds[idx % validNationIds.length];
-        const category = validCategories.includes(ev.category as (typeof validCategories)[number])
-          ? (ev.category as (typeof validCategories)[number])
-          : 'AI Regulation';
-        const headline = String(ev.headline || 'Global AI Regulatory Shift');
-        const summary = String(ev.summary || '');
-        // Each real-world headline seeds a playable mission targeting the mapped nation.
-        const missionType = category === 'AI Regulation' ? 'assassination' : 'siege';
-        return {
-          id: `news_${Date.now()}_${idx}`,
-          headline,
-          category,
-          targetNationId,
-          summary,
-          regulatoryGripDelta: Math.max(-12, Math.min(18, Number(ev.regulatoryGripDelta) || 8)),
-          stabilityDelta: Math.max(-15, Math.min(10, Number(ev.stabilityDelta) || -4)),
-          counterActionLabel: String(ev.counterActionLabel || 'Deploy Magister Simulationis Decoy'),
-          counterActionDescription: String(ev.counterActionDescription || 'Circumvent external compliance pressure and strengthen Atlantean autonomy.'),
-          counterDinariiCost: Math.max(50, Math.min(160, Number(ev.counterDinariiCost) || 85)),
-          counterDominanceGain: Math.max(3, Math.min(12, Number(ev.counterDominanceGain) || 6)),
-          counterGripReduction: Math.max(8, Math.min(24, Number(ev.counterGripReduction) || 14)),
-          sources: sources.slice(0, 4),
-          resolved: false,
-          parsedAt: new Date().toISOString(),
-          linkedMission: {
-            id: `news_mission_${Date.now()}_${idx}`,
-            title: `Live Mandate: ${headline.slice(0, 80)}`,
-            targetNationId,
-            missionType,
-            markusBriefing: `Real-world intelligence: “${headline}”. Strike before this development hardens against Atlantis.`,
-            tacticalObjective: summary || 'Exploit the real-world development to extend Atlantean control.',
-            bonusDinarii: 100 + idx * 20,
-            historicalPrecedent: `§13.1 Corpus Externum — grounded in a live world news article.`,
-            source: 'iac' as const,
-            generatedCycle: 0,
-          },
-        };
-      });
-
-      return res.json({
-        briefingSummary: parsed.briefingSummary || 'Global AI regulatory and geopolitical currents parsed into live theater threats.',
-        events: normalizedEvents,
-        sources,
-        provider: structOutcome.providerUsed,
-        model: structOutcome.modelUsed,
-        failoverUsed: structOutcome.failoverUsed,
-        failoverNotice: structOutcome.failoverNotice,
-      });
+      const result = await synthesizeGeopoliticalNews(focusTopic);
+      if ('status' in result) return res.status(Number(result.status)).json({ error: result.error });
+      return res.json(result);
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : 'Failed to parse live AI regulation & geopolitical news.';
       console.error('[/api/geopolitics-news] error:', errMsg);
+      return res.status(500).json({ error: errMsg });
+    }
+  });
+
+  // Auto-ingest: fetch fresh news once per 3-cycle window, else return the cached payload.
+  app.post('/api/geopolitics-news/auto', async (req, res) => {
+    try {
+      const { cycle, focusTopic } = req.body as { cycle?: number; focusTopic?: string };
+      const cycleKey = `auto_${Math.floor((Number(cycle) || 0) / 3)}`;
+      const result = await getOrFetchGeopoliticalNews(cycleKey, focusTopic);
+      if ('status' in result) return res.status(Number(result.status)).json({ error: result.error });
+      return res.json(result);
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : 'Failed to auto-ingest live news.';
+      console.error('[/api/geopolitics-news/auto] error:', errMsg);
       return res.status(500).json({ error: errMsg });
     }
   });

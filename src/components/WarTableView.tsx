@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ASSET_PATHS, RESOURCE_META } from '../game/data';
 import { TECHNOLOGIES } from '../game/diplomacyEngine';
 import { counselOnThreat, type ThreatApproach, type ThreatCounsel } from '../game/strategicCounselEngine';
@@ -105,6 +105,29 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
 
   const survivalScore = computeImperiumSurvivalScore(campaign);
   const sanctuaryPowerPct = Math.min(100, (campaign.resources.aetherCores * 15 + campaign.resources.promethium * 8));
+
+  // Auto-ingest live news once per 3-cycle window, so the world keeps moving.
+  const lastAutoCycle = useRef<number>(0);
+  useEffect(() => {
+    const cycle = campaign.cycle;
+    if (cycle <= 0 || cycle % 3 !== 0 || lastAutoCycle.current === cycle) return;
+    lastAutoCycle.current = cycle;
+    (async () => {
+      try {
+        const res = await fetch('/api/geopolitics-news/auto', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cycle }),
+        });
+        const data = (await res.json()) as { events?: GeopoliticalNewsEvent[]; error?: string };
+        if (res.ok && Array.isArray(data.events) && data.events.length > 0) {
+          onIngestNewsEvents(data.events);
+        }
+      } catch {
+        // Auto-ingest is best-effort; the manual button remains.
+      }
+    })();
+  }, [campaign.cycle, onIngestNewsEvents]);
 
   const handleParseLiveNews = async () => {
     setNewsLoading(true);
@@ -420,9 +443,10 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                     <div className="flex items-center justify-between gap-2 text-[10px] font-mono-num">
                       <span className="text-[#C89B54] uppercase">
                         {ev.category} · {targetNation?.name ?? ev.targetNationId}
+                        {ev.polarity === 'opportunity' && <span className="text-[#7CE0C9]"> · OPPORTUNITY</span>}
                       </span>
-                      <span className={ev.resolved ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
-                        {ev.resolved ? 'Neutralized' : `Grip ${ev.regulatoryGripDelta >= 0 ? `+${ev.regulatoryGripDelta}` : ev.regulatoryGripDelta}%`}
+                      <span className={ev.resolved ? 'text-[#7CE0C9]' : ev.polarity === 'opportunity' ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
+                        {ev.resolved ? 'Resolved' : ev.polarity === 'opportunity' ? 'Exploitable' : `Grip ${ev.regulatoryGripDelta >= 0 ? `+${ev.regulatoryGripDelta}` : ev.regulatoryGripDelta}%`}
                       </span>
                     </div>
                     <div className="font-display text-xs font-bold text-[#F5DBA0]">{ev.headline}</div>
@@ -458,7 +482,9 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                         onClick={() => onResolveNewsEvent(ev.id)}
                         className="w-full py-1.5 px-3 bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-wider rounded hover:bg-[#E4B860] disabled:bg-[#231F26] disabled:text-[#786E62] transition-colors"
                       >
-                        {ev.counterActionLabel} ({ev.counterDinariiCost} DA · +{ev.counterDominanceGain}% Dom)
+                        {ev.polarity === 'opportunity'
+                          ? `Exploit · ${ev.counterActionLabel} (+${ev.opportunityReward?.dinarii ?? ev.counterDominanceGain * 20} DA)`
+                          : `${ev.counterActionLabel} (${ev.counterDinariiCost} DA · +${ev.counterDominanceGain}% Dom)`}
                       </button>
                     )}
                   </div>
