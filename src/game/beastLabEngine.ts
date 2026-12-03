@@ -167,6 +167,59 @@ function nextUniqueBeastId(campaign: CampaignState, kind: 'hybrid' | 'cross' | '
   return id;
 }
 
+/** Walk a beast's ancestry (parents, grandparents, …) into a set of ids. */
+function ancestorsOf(campaign: CampaignState, id: string): Set<string> {
+  const byId = new Map(campaign.pets.map((p) => [p.id, p]));
+  const seen = new Set<string>();
+  const stack = [id];
+  while (stack.length) {
+    const cur = stack.pop()!;
+    if (seen.has(cur)) continue;
+    seen.add(cur);
+    for (const p of byId.get(cur)?.parents ?? []) stack.push(p);
+  }
+  seen.delete(id);
+  return seen;
+}
+
+/**
+ * True when two beasts share blood — a common ancestor, or one is the other's
+ * ancestor. Breeding such a pair is inbreeding, which rarely ends well.
+ */
+export function areRelated(campaign: CampaignState, aId: string, bId: string): boolean {
+  const ancA = ancestorsOf(campaign, aId);
+  const ancB = ancestorsOf(campaign, bId);
+  if (ancA.has(bId) || ancB.has(aId)) return true;
+  for (const x of ancA) if (ancB.has(x)) return true;
+  return false;
+}
+
+/**
+ * Apply the inbreeding outcome to a progeny: usually a blighted, weakened
+ * creature, occasionally an unstable monster. Deterministic from the cycle.
+ */
+export function applyInbreeding(
+  progeny: BeastCompanion,
+  inbred: boolean,
+  cycle: number
+): BeastCompanion {
+  if (!inbred) return progeny;
+  const roll = (cycle * 53 + progeny.name.length * 7) % 100;
+  const monstrous = roll < 30; // 30% of inbred litters are unstable monsters
+  const mutations = Array.from(
+    new Set([...(progeny.mutations ?? []), 'inbred', ...(monstrous ? ['monstrous' as string] : [])])
+  );
+  return {
+    ...progeny,
+    mutations,
+    stats: {
+      ...progeny.stats,
+      maxHp: clamp(progeny.stats.maxHp + (monstrous ? 6 : -10), 1, 170),
+      attack: clamp(progeny.stats.attack + (monstrous ? 4 : -4), 1, 45),
+    },
+  };
+}
+
 /**
  * Cross a beast with a sentient — a slave, child or spouse — into a hybrid
  * monster. Requires the Genetic Splicing research; the Sovereign may be of
@@ -214,6 +267,7 @@ export function hybridBreedSentient(
     loyalty: 45,
     generation: (beast.generation ?? 0) + 1,
     appearanceSeed: roll * 11,
+    parents: [beast.id],
     stats: {
       maxHp: clamp(beast.stats.maxHp + 8, 0, 170),
       attack: clamp(beast.stats.attack + 3, 0, 45),
@@ -362,7 +416,8 @@ export function crossBreedBeasts(
   const inherited = Array.from(new Set([...(a.mutations ?? []), ...(b.mutations ?? []), 'cross_species']));
   const roll = (campaign.cycle * 53 + a.id.length + b.id.length) % 100;
   const bonus = roll < 50 ? 6 : 2; // a lucky hybrid is far stronger
-  const progeny: BeastCompanion = {
+  const inbred = areRelated(campaign, a.id, b.id);
+  let progeny: BeastCompanion = {
     id: nextUniqueBeastId(campaign, 'cross'),
     name: `Chimera ${a.name.split(' ')[0]}/${b.name.split(' ')[0]}`,
     species: `Cross-species (${a.species} × ${b.species})`,
@@ -373,6 +428,7 @@ export function crossBreedBeasts(
     loyalty: 60,
     generation: Math.max(a.generation ?? 0, b.generation ?? 0) + 1,
     appearanceSeed: roll * 7,
+    parents: [a.id, b.id],
     stats: {
       maxHp: clamp(Math.round((a.stats.maxHp + b.stats.maxHp) / 2) + bonus + 4, 0, 150),
       attack: clamp(Math.round((a.stats.attack + b.stats.attack) / 2) + Math.round(bonus / 2) + 2, 0, 40),
@@ -382,12 +438,16 @@ export function crossBreedBeasts(
     abilityId: a.abilityId,
     mutations: inherited,
   };
+  progeny = applyInbreeding(progeny, inbred, campaign.cycle);
+  const briefing = inbred
+    ? `An inbred cross-species chimera is born: ${progeny.name}.`
+    : `A cross-species chimera is born: ${progeny.name}.`;
   return {
     state: {
       ...campaign,
       dinarii: campaign.dinarii - cost,
       pets: [...campaign.pets, progeny],
-      markusBriefing: `A cross-species chimera is born: ${progeny.name}.`,
+      markusBriefing: briefing,
     },
     ok: true,
     message: `Bred ${progeny.name}.`,

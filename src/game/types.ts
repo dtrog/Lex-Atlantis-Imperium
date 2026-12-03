@@ -396,6 +396,8 @@ export interface BeastCompanion {
   /** Combat experience from arena bouts and battles. */
   combatXp?: number;
   combatLevel?: number;
+  /** Ids of the two parents, for inbreeding detection. */
+  parents?: string[];
 }
 
 /** The tournaments of the Amphitheatrum — separate ludi for each kind of fighter. */

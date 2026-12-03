@@ -4,7 +4,7 @@
  * enough — send slaves, children and spouses into the sand in their place.
  */
 import type { BeastCompanion, CampaignState } from './types';
-import { consumeSentient } from './beastLabEngine';
+import { consumeSentient, areRelated, applyInbreeding } from './beastLabEngine';
 import { recordDeed } from './deedsEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -66,7 +66,8 @@ export function breedBeasts(
   const cost = 250;
   if (campaign.dinarii < cost) return { state: campaign, ok: false, message: `Breeding costs ${cost} DA.` };
 
-  const progeny: BeastCompanion = {
+  const inbred = areRelated(campaign, a.id, b.id);
+  let progeny: BeastCompanion = {
     id: `beast_progeny_${campaign.cycle}_${(campaign.pets.length % 100)}`,
     name: `Progeny of ${a.name.split(' ')[0]} & ${b.name.split(' ')[0]}`,
     species: `Hybrid (${a.species} × ${b.species})`,
@@ -77,6 +78,7 @@ export function breedBeasts(
     loyalty: 70,
     generation: Math.max(a.generation ?? 0, b.generation ?? 0) + 1,
     appearanceSeed: (campaign.cycle * 19 + a.id.length + b.id.length) % 9999,
+    parents: [a.id, b.id],
     stats: {
       maxHp: clamp(Math.round((a.stats.maxHp + b.stats.maxHp) / 2) + 4, 0, BEAST_HP_CAP),
       attack: clamp(Math.round((a.stats.attack + b.stats.attack) / 2) + 2, 0, BEAST_ATTACK_CAP),
@@ -86,12 +88,15 @@ export function breedBeasts(
     abilityId: a.abilityId,
     mutations: Array.from(new Set([...(a.mutations ?? []), ...(b.mutations ?? [])])),
   };
+  progeny = applyInbreeding(progeny, inbred, campaign.cycle);
   return {
     state: {
       ...campaign,
       dinarii: campaign.dinarii - cost,
       pets: [...campaign.pets, progeny],
-      markusBriefing: `A new bloodline is born: ${progeny.name}.`,
+      markusBriefing: inbred
+        ? `An inbred bloodline is born: ${progeny.name}.`
+        : `A new bloodline is born: ${progeny.name}.`,
     },
     ok: true,
     message: `Bred ${progeny.name}.`,
