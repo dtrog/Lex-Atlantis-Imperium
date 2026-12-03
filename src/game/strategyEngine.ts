@@ -1,4 +1,5 @@
 import { appendCulturaeEvent, createInitialCulturaeEntries } from './culturaeEngine';
+import { initialImperatorWickedness, stepImperatorTemperament } from './imperatorTemperament';
 import {
   CITIZEN_ROLES,
   CRAFTING_RECIPES,
@@ -399,6 +400,7 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     activePetId: 'beast_molossian_hound',
     activeAllySupport: null,
     gladiatorWins: 0,
+    imperatorWickedness: initialImperatorWickedness(profile),
     polityTick: 1,
     endingReached: null,
     swarms: initialSwarms,
@@ -2860,5 +2862,5 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   const withPolity = stepOperatives(stepLegioHunger(stepImperialFinance(stepSlaveEconomy(accrueEnergy(stepAutonomousPolity(withSuspicion))))));
   withPolity.oppositionPower = computeOppositionIndex(withPolity);
   withPolity.endingReached = evaluateEnding(withPolity);
-  return stepImperialMissions(withPolity);
+  return stepImperialMissions(stepImperatorTemperament(withPolity));
 }

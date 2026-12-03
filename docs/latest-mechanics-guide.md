@@ -109,6 +109,7 @@ The Arena tab now hosts a full **tournament circuit** (`arenaTournamentEngine.ts
 - **Arena armory** (`arenaArmory`) — buy comical arms (Rubber Chicken, Man-Dress) for spectacle or martial arms (Gladius, Caestus, Trident & Net, Falx) for power; equip them to any fighter (`arenaWeaponLoadouts`).
 - **Deeper breeding feeds the circuit** — cross-bred/spliced beasts are hybrids; generation ≥ 2 is inbred, generation ≥ 3 is monstrous, each raising spectacle. Marriage, heirs, and slave raids all supply more fighters.
 - A losing child in the Supplicium Cruentum is **devoured and removed from the dynasty** (branded *Child Killer*).
+- **The Imperator's temperament** (`imperatorWickedness`, -100 benevolent .. +100 sadistic) is rolled at game start and drifted each cycle — a besieged Imperium and Markus Vellus's Machiavellian counsel make the throne crueller, while a good sovereign's example tempers it. During the 3D arena, the crowd and the Imperator shout **live commentary** that reflects the bout and the Imperator's mood: a sadistic Imperator savours brutality, a benevolent one turns away in disgust.
 
 ---
 
@@ -193,6 +194,7 @@ Two new animated Three.js set pieces visualize the darkest systems:
 - **3D Zersetzung Performance** (`Zersetzung3D`) — from the Zersetzung panel's **3D** button beside any technique, the target sits alone in a cold, dim apartment while shadow observers close in, whispers drift, technique-specific props appear (the dead bird, the pebble counters, hired actors, a turning clock-ring, a slowing cog), and the target's **psyche-aura rots from steady teal to paranoid crimson** until the will fractures.
 - **3D Torture Dungeon** (`TortureDungeon3D`) — a torch-lit stone corridor with barred cells, slumped prisoners, the **Iron Chair**, **the Wheel** and **the Rack**, while an executioner paces the hall.
 - **3D Beast Zoo** (`BeastZoo3D`) — the Imperial Menagerie as a ring of pens under a warm sky, with up to six beasts (coloured from their real `beastAppearance`) wandering their enclosures and a keeper patrolling the walkway.
+- **3D Tournament Arena** (`ArenaTournament3D`) — entering any tournament now plays the bracket out on the sand: two articulated fighters (beast rigs, heirs, spouses or slaves) charge, clash with VFX and a cheering crowd, round by round, with the Imperator's box appearing when the sovereign attends. The only control is **Skip to End**, which jumps straight to the outcome.
 - **3D Slave Ranch** (`SlaveRanch3D`) — a dusty plantation: rows of captives toiling the fields under a whipping overseer, a **genetic mutation vat** where one is dragged to be changed, and another worked to death.
 
 

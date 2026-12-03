@@ -507,4 +507,36 @@ export function registerTests(register) {
       await driver.clearErrorsAndAssertClean('T3-18');
     },
   });
+
+  register({
+    id: 'T3-19',
+    tier: 3,
+    feature: 'F6+F7+F12',
+    track: 'r3_tournament_arena',
+    name: 'Ludi & Tournaments: select fighter -> Enter Tournament -> 3D arena overlay -> Skip to End',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await driver.clickButton(/Gladiator Games & Beasts/i);
+      // Pick the (single) tamed beast in the Venatio bracket.
+      await driver.clickButton(/^Select$/i);
+      await driver.clickButton(/Enter Tournament/i);
+      const canvasSel = '[data-testid="arena-tournament-canvas"] canvas';
+      // The overlay must mount a live, sized WebGL canvas with a clean context.
+      const info = await driver.waitForCanvasReady(canvasSel, 240, 200);
+      assert.ok(info.hasContext, 'tournament arena canvas must have a WebGL context');
+      assert.equal(info.contextLost, false, 'tournament arena context must not be lost');
+      assert.equal(info.glError, 0, 'tournament arena canvas reports a GL error');
+      // The bout label names both fighters and the Skip control is present.
+      await driver.waitFor(() => Boolean(document.querySelector('button')));
+      assert.ok(await driver.hasButton(/Skip to End/i), 'Skip to End control should be present');
+      await driver.clickButton(/Skip to End/i);
+      await driver.waitFor(
+        () => [...document.querySelectorAll('button')].some((b) => /Return to the Arena/i.test(b.textContent || '')),
+        6000,
+        40,
+        'Return to the Arena button did not appear'
+      );
+      await driver.clearErrorsAndAssertClean('T3-19');
+    },
+  });
 }

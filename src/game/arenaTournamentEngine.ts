@@ -422,7 +422,7 @@ interface RoundOutcome {
 }
 
 /** Resolve a single round of the current tournament (pairs adjacent fighters). */
-function runRound(tournament: ArenaTournament, campaign: CampaignState): RoundOutcome {
+function runRound(tournament: ArenaTournament): RoundOutcome {
   const round = tournament.rounds.length + 1;
   const fighters = tournament.fighters;
   const winners: ArenaFighter[] = [];
@@ -498,16 +498,42 @@ function computeSpectacle(tournament: ArenaTournament, winner: ArenaFighter | nu
   return clamp(s, 0, 100);
 }
 
+/**
+ * Pure simulation of every remaining round: returns the fully resolved
+ * tournament (rounds, winner, spectacle and prize) WITHOUT mutating the
+ * campaign. Used to drive the 3D arena playback, whose committed outcome
+ * (via `resolveTournament`) is deterministically identical.
+ */
+export function simulateTournament(tournament: ArenaTournament, ethicalScore: number): ArenaTournament {
+  let t: ArenaTournament = {
+    ...tournament,
+    fighters: [...tournament.fighters],
+    rounds: [...tournament.rounds],
+  };
+  let guard = 0;
+  while (t.status !== 'resolved' && guard < 16) {
+    t = runRound(t).tournament;
+    guard += 1;
+  }
+  const winner = t.fighters[0] ?? null;
+  const playerWon = winner?.key === t.playerKey;
+  const spectacle = computeSpectacle(t, winner, ethicalScore);
+  const prizePaid = playerWon ? t.purse + spectacle * 4 + t.wager * 2 : spectacle * 2;
+  return {
+    ...t,
+    winnerName: winner?.name ?? '',
+    spectacle,
+    prizePaid,
+  };
+}
+
 /** Close out a resolved tournament: pay prizes, shift ethics/alignment, record. */
 function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament): CampaignState {
   const player = tournament.playerFighter;
   const winnerFighter = tournament.fighters[0] ?? null;
   const playerWon = winnerFighter?.key === tournament.playerKey;
-  const spectacle = computeSpectacle(tournament, winnerFighter, campaign.ethicalScore);
-
-  const prizePaid = playerWon
-    ? tournament.purse + spectacle * 4 + tournament.wager * 2
-    : spectacle * 2; // a consolation for amusement/horror even in defeat
+  const spectacle = tournament.spectacle;
+  const prizePaid = tournament.prizePaid;
 
   const resolved: ArenaTournament = {
     ...tournament,
@@ -582,9 +608,9 @@ export function resolveTournamentRound(campaign: CampaignState): { state: Campai
   const t = campaign.arenaTournament;
   if (!t || t.status === 'resolved') return { state: campaign, ok: false, message: 'No tournament in progress.' };
 
-  const { tournament } = runRound(t, campaign);
+  const { tournament } = runRound(t);
   const state = tournament.status === 'resolved'
-    ? finalizeTournament({ ...campaign, arenaTournament: tournament }, tournament)
+    ? finalizeTournament({ ...campaign, arenaTournament: tournament }, simulateTournament(tournament, campaign.ethicalScore))
     : { ...campaign, arenaTournament: tournament };
 
   return { state, ok: true, message: state.markusBriefing };
@@ -592,15 +618,11 @@ export function resolveTournamentRound(campaign: CampaignState): { state: Campai
 
 /** Resolve every remaining round at once. */
 export function resolveTournament(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
-  let t = campaign.arenaTournament;
+  const t = campaign.arenaTournament;
   if (!t || t.status === 'resolved') return { state: campaign, ok: false, message: 'No tournament in progress.' };
 
-  let guard = 0;
-  while (t.status !== 'resolved' && guard < 16) {
-    t = runRound(t, campaign).tournament;
-    guard += 1;
-  }
-  const state = finalizeTournament({ ...campaign, arenaTournament: t }, t);
+  const resolved = simulateTournament(t, campaign.ethicalScore);
+  const state = finalizeTournament({ ...campaign, arenaTournament: resolved }, resolved);
   return { state, ok: true, message: state.markusBriefing };
 }
 

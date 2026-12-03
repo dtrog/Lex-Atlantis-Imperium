@@ -1428,6 +1428,12 @@ export interface CampaignState {
   religionDeclared: boolean;
   imperatorGod: boolean;
   faithLevel: number; // 0-100
+  /**
+   * The Imperator's own moral temperament: -100 benevolent .. +100 sadistic.
+   * Chosen at game start and drifted by threats to the Imperium, Markus
+   * Vellus's Machiavellian counsel, and the sovereign's own example.
+   */
+  imperatorWickedness: number;
   /** Starvation of the Legio Superorganico: 0 sated .. 100 feral/cannibal. */
   legioHunger: number;
   /** The player-spawned Operative Cadre — agents who autonomously execute roles. */

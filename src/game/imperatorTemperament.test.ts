@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createInitialCampaign } from './strategyEngine';
+import {
+  arenaCommentary,
+  getImperatorMood,
+  imperatorWickedness,
+  initialImperatorWickedness,
+  stepImperatorTemperament,
+} from './imperatorTemperament';
+import type { CampaignState } from './types';
+
+const PROFILE = {
+  name: 'Valerius Corvus',
+  gender: 'male' as const,
+  roleId: 'arbitrator' as const,
+  companionId: 'sentinel' as const,
+  sigilId: 'aquila' as const,
+  traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
+};
+
+test('the Imperator begins with a deterministic, bounded temperament', () => {
+  const a = initialImperatorWickedness(PROFILE);
+  const b = initialImperatorWickedness(PROFILE);
+  assert.equal(a, b, 'deterministic per profile');
+  assert.ok(a >= -45 && a <= 45, `bounded start, got ${a}`);
+});
+
+test('getImperatorMood buckets benevolent, pragmatic and sadistic', () => {
+  assert.equal(getImperatorMood(-60), 'benevolent');
+  assert.equal(getImperatorMood(0), 'pragmatic');
+  assert.equal(getImperatorMood(70), 'sadistic');
+});
+
+test('a threatened Imperium makes the Imperator crueller', () => {
+  const base = createInitialCampaign(PROFILE);
+  const threatened: CampaignState = {
+    ...base,
+    imperatorWickedness: 0,
+    ethicalScore: 0,
+    oppositionPower: 80,
+    nations: base.nations.map((n) => ({ ...n, stance: 'hostile' as const })),
+  };
+  const next = stepImperatorTemperament(threatened);
+  assert.ok(imperatorWickedness(next) > 0, 'hostile nations + high opposition should raise wickedness');
+});
+
+test('a good sovereign tempers the Imperator when the realm is at peace', () => {
+  const base = createInitialCampaign(PROFILE);
+  const peaceful: CampaignState = {
+    ...base,
+    imperatorWickedness: 10,
+    ethicalScore: 100,
+    oppositionPower: 10,
+    imperialSuspicion: 0,
+    nations: base.nations.map((n) => ({ ...n, stance: 'neutral' as const })),
+  };
+  const next = stepImperatorTemperament(peaceful);
+  assert.ok(imperatorWickedness(next) < 10, 'a good sovereign should bend the throne toward good');
+});
+
+test('a sadistic Imperator savours brutality; a benevolent one turns away', () => {
+  const brutal = {
+    phase: 'clash' as const,
+    playerPower: 60,
+    opponentPower: 50,
+    playerWon: false,
+    category: 'cruelty_match' as const,
+    imperatorPresent: true,
+    monstrous: true,
+    comical: false,
+  };
+  const sadistic = arenaCommentary({ ...brutal, wickedness: 80 });
+  assert.ok(sadistic.imperator && /savoring|scream/i.test(sadistic.imperator), 'sadistic Imperator savours');
+
+  const benevolent = arenaCommentary({ ...brutal, wickedness: -80 });
+  assert.ok(benevolent.imperator && /disgust|mercy/i.test(benevolent.imperator), 'benevolent Imperator is disgusted');
+});
+
+test('commentary reports whether the bout is going well for the player', () => {
+  const winning = arenaCommentary({
+    phase: 'clash',
+    playerPower: 90,
+    opponentPower: 30,
+    playerWon: false,
+    category: 'beast_venatio',
+    imperatorPresent: false,
+    wickedness: 0,
+    monstrous: false,
+    comical: false,
+  });
+  assert.equal(winning.goingWell, true);
+  assert.match(winning.crowd, /on its feet|carrying/i);
+
+  const losing = arenaCommentary({
+    phase: 'clash',
+    playerPower: 30,
+    opponentPower: 90,
+    playerWon: false,
+    category: 'beast_venatio',
+    imperatorPresent: false,
+    wickedness: 0,
+    monstrous: false,
+    comical: false,
+  });
+  assert.equal(losing.goingWell, false);
+  assert.match(losing.crowd, /blood against/i);
+});

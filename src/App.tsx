@@ -169,6 +169,7 @@ import { trainBeast, breedBeasts, enterArenaCompetition, enterSentientInArena } 
 import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeastBout, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio } from './game/beastLabEngine';
 import { startTournament, resolveTournament, resolveTournamentRound, buyArenaWeapon, equipArenaWeapon } from './game/arenaTournamentEngine';
 import { BeastArenaBout3D } from './components/BeastArenaBout3D';
+import { ArenaTournament3D } from './components/ArenaTournament3D';
 import { TechTreeModal } from './components/TechTreeModal';
 import { CompanionGuideModal } from './components/CompanionGuideModal';
 import { ImperialBriefingModal } from './components/ImperialBriefingModal';
@@ -188,6 +189,7 @@ import {
 import {
   ActiveTheater,
   ArchitectProposal,
+  ArenaTournament,
   AutonomousMissionKind,
   CampaignState,
   CharacterProfile,
@@ -246,6 +248,12 @@ export default function App() {
     winner: 'player' | 'enemy';
     prize: number;
     imperatorPresent: boolean;
+  } | null>(null);
+  const [arenaTournament3D, setArenaTournament3D] = useState<{
+    tournament: ArenaTournament;
+    ethicalScore: number;
+    imperatorWickedness: number;
+    playerBeastColors: { furColor: number; bardingColor: number; eyeColor: number } | null;
   } | null>(null);
   const [techTreeOpen, setTechTreeOpen] = useState<boolean>(false);
   const [companionGuideOpen, setCompanionGuideOpen] = useState<boolean>(false);
@@ -1438,11 +1446,25 @@ export default function App() {
             }}
             onStartTournament={(category, fighterKey, wager) => {
               audioEngine.playSealStamp();
-              setCampaign((prev) => {
-                const res = startTournament(prev, category, fighterKey, wager);
-                if (!res.ok) showToast(res.message);
-                return res.state;
-              });
+              const res = startTournament(campaign, category, fighterKey, wager);
+              if (!res.ok) {
+                showToast(res.message);
+                return;
+              }
+              setCampaign(res.state);
+              if (res.tournament) {
+                const fighter = res.tournament.playerFighter;
+                const beast =
+                  fighter.kind === 'beast' || fighter.kind === 'hybrid'
+                    ? campaign.pets.find((b) => b.id === fighter.id)
+                    : null;
+                setArenaTournament3D({
+                  tournament: res.tournament,
+                  ethicalScore: campaign.ethicalScore,
+                  imperatorWickedness: campaign.imperatorWickedness ?? 0,
+                  playerBeastColors: beast ? beastAppearance(beast) : null,
+                });
+              }
             }}
             onResolveTournament={(allRounds) => {
               audioEngine.playVictory();
@@ -2246,6 +2268,23 @@ export default function App() {
           prize={beastBout.prize}
           imperatorPresent={beastBout.imperatorPresent}
           onClose={() => setBeastBout(null)}
+        />
+      )}
+
+      {arenaTournament3D && (
+        <ArenaTournament3D
+          tournament={arenaTournament3D.tournament}
+          ethicalScore={arenaTournament3D.ethicalScore}
+          imperatorWickedness={arenaTournament3D.imperatorWickedness}
+          playerBeastColors={arenaTournament3D.playerBeastColors}
+          onResolve={() => {
+            setCampaign((prev) => {
+              const res = resolveTournament(prev);
+              if (!res.ok) showToast(res.message);
+              return res.state;
+            });
+          }}
+          onClose={() => setArenaTournament3D(null)}
         />
       )}
 
