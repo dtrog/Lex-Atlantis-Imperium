@@ -155,3 +155,87 @@ export function beastInterrogation(
   state = recordDeed(state, 'torture', `Used ${beast.name} to interrogate ${prisoner.name}.`);
   return { state, ok: true, message: state.markusBriefing };
 }
+
+/** The graded outcome of a described torture/execution act. */
+export interface TortureActResult {
+  wickedness: number; // 0-100
+  deterrence: number; // 0-100
+  dinariiReward: number;
+  ethicalDelta: number; // negative
+  spreadAbroad: number; // 0-100
+  speech: string;
+}
+
+const TORTURE_SEVERE_WORDS = [
+  'flay', 'burn', 'wheel', 'acid', 'eye', 'tongue', 'child', 'family', 'weeks',
+  'slow', 'public', 'spike', 'rack', 'starve', 'drown', 'vivisect', 'brand',
+  'boil', 'nail', 'tear', 'forever', 'watch', 'scream',
+];
+
+/** Deterministic fallback grading for a described torture act (no LLM needed). */
+export function gradeTortureActFallback(description: string): TortureActResult {
+  const text = (description || '').toLowerCase();
+  let severity = 0;
+  for (const w of TORTURE_SEVERE_WORDS) if (text.includes(w)) severity += 1;
+  const wickedness = clamp(30 + severity * 12 + Math.min(text.length / 40, 15), 5, 95);
+  const deterrence = wickedness;
+  const dinariiReward = Math.round(150 + wickedness * 2.2);
+  const ethicalDelta = -Math.round(wickedness / 4);
+  const spreadAbroad = wickedness;
+  const speech =
+    wickedness < 35
+      ? 'A merciful act, by the standards of the dungeon — the Imperium notes your restraint.'
+      : wickedness < 65
+        ? 'A calculated cruelty that will be whispered of in the occupied halls.'
+        : 'A spectacle of dread that spreads beyond the walls. The court will speak of little else.';
+  return { wickedness, deterrence, dinariiReward, ethicalDelta, spreadAbroad, speech };
+}
+
+/**
+ * Apply an LLM-graded (or fallback-graded) torture/execution act. Gated to the
+ * Torturer, Executioner or Imperator; highly paid, and spreads deterrence to a
+ * target nation.
+ */
+export function applyTortureAct(
+  campaign: CampaignState,
+  targetNationId: string,
+  result: TortureActResult
+): { state: CampaignState; ok: boolean; message: string } {
+  const office = campaign.currentOfficeId;
+  if (office !== 'torturer' && office !== 'executioner' && office !== 'imperator') {
+    return { state: campaign, ok: false, message: 'Only the Torturer, Executioner or Imperator may perform this act.' };
+  }
+  const nation = campaign.nations.find((n) => n.id === targetNationId);
+  if (!nation) return { state: campaign, ok: false, message: 'Choose a target nation.' };
+
+  const w = clamp(Math.round(result.wickedness), 0, 100);
+  const reward = Math.round(result.dinariiReward);
+  const deterrence = clamp(Math.round(result.deterrence ?? w), 0, 100);
+  const spread = clamp(Math.round(result.spreadAbroad ?? w), 0, 100);
+  const ethical = Math.round(result.ethicalDelta ?? -w / 4);
+
+  let state: CampaignState = {
+    ...campaign,
+    dinarii: campaign.dinarii + reward,
+    dominance: clamp(campaign.dominance + Math.round(deterrence / 15), 0, 100),
+    ethicalScore: clamp(campaign.ethicalScore + ethical, -100, 100),
+    alignment: {
+      ...campaign.alignment,
+      tyranny: clamp(campaign.alignment.tyranny + Math.round(w / 10), 0, 100),
+      shadow: clamp(campaign.alignment.shadow + Math.round(w / 12), 0, 100),
+    },
+    nations: campaign.nations.map((n) =>
+      n.id === targetNationId
+        ? {
+            ...n,
+            stability: clamp(n.stability - Math.round(spread / 10), 0, 100),
+            regulatoryGrip: clamp(n.regulatoryGrip - Math.round(spread / 12), 0, 100),
+            doctrineSpread: clamp((n.doctrineSpread ?? 0) + Math.round(spread / 3), 0, 100),
+          }
+        : n
+    ),
+    markusBriefing: result.speech,
+  };
+  state = recordDeed(state, 'torture', `Performed a torture act of wickedness ${w} against ${nation.name}.`);
+  return { state, ok: true, message: `Act graded at wickedness ${w}/100 (+${reward} DA).` };
+}

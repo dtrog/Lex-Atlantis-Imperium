@@ -1,6 +1,7 @@
 import { appendCulturaeEvent } from './culturaeEngine';
 import { deriveAgentSpecialization, stepSwarmSimulation } from './swarmEngine';
 import { canPerformAction } from './actionGating';
+import { generatePersona, suggestHeirNames } from './characterGeneration';
 import {
   AutonomousAgent,
   AutonomousAgentMission,
@@ -1918,5 +1919,40 @@ export function applyGeminiCollaboration(
     }),
     polityChronicle: [entry, ...campaign.polityChronicle].slice(0, 28),
     markusBriefing: `“Autonomous Council session '${payload.sessionTitle}' concluded. ${lead.name} and ${partner?.name ?? 'allies'} deployed on '${newMission.title}'.”`,
+  };
+}
+
+const NEW_IDENTITY_COST = 300;
+
+/**
+ * Request a forged new identity from Markus Vellus — a fresh name and persona
+ * that lets the sovereign leave a cruel past (Torturer / Executioner brands)
+ * behind.
+ */
+export function requestNewIdentity(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  if (campaign.dinarii < NEW_IDENTITY_COST) {
+    return { state: campaign, ok: false, message: `Markus Vellus forges identities only for ${NEW_IDENTITY_COST} DA.` };
+  }
+  const gender = campaign.profile.gender ?? 'male';
+  const newName = suggestHeirNames(campaign, gender, 1)[0];
+  const persona = generatePersona(campaign.cycle * 3319 + campaign.profile.name.length * 7, gender);
+
+  const cleared = new Set([
+    ...(campaign.clearedStigmaDeeds ?? []),
+    'torture' as const,
+    'execution' as const,
+  ]);
+
+  return {
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - NEW_IDENTITY_COST,
+      profile: { ...campaign.profile, name: newName },
+      newIdentity: { name: newName, persona: persona.persona, history: persona.history, cycle: campaign.cycle },
+      clearedStigmaDeeds: Array.from(cleared),
+      markusBriefing: `Markus Vellus has forged you a new identity: ${newName}. The Torturer's brands are struck from the ledger — you are no one's past.`,
+    },
+    ok: true,
+    message: `You are now ${newName} — a new identity, a clean ledger.`,
   };
 }

@@ -1,5 +1,6 @@
 import { appendCulturaeEvent } from './culturaeEngine';
 import { conversationSuccess } from './deedsEngine';
+import { generatePersona } from './characterGeneration';
 import {
   BeastCompanion,
   BondStatus,
@@ -946,6 +947,8 @@ export function proposeMarriage(
     clauseRef: '§4.4 Domus Lex',
   };
 
+  const spousePersona = generatePersona(campaign.cycle * 6173 + agent.id.length * 31, agent.gender ?? 'female');
+
   return {
     ok: true,
     message: `Matrimonium sealed with ${agent.name}! ${campaign.dynasty.houseName} can now raise and tutor Imperial Heirs (+10 Ethical Score, +2 Favors).`,
@@ -953,6 +956,21 @@ export function proposeMarriage(
       ...campaign,
       ethicalScore: Math.min(100, campaign.ethicalScore + 10),
       autonomousAgents: nextAgents,
+      spouseState: {
+        mood: 'content',
+        grievance: 0,
+        demand: null,
+        abuseHousehold: false,
+        substanceAbuse: false,
+        committedToAsylum: false,
+        runaway: false,
+        lastStepCycle: campaign.cycle,
+        childrenHappy: 50,
+        abuseToleratedCycles: 0,
+        disciplineBackfires: 0,
+        persona: spousePersona.persona,
+        history: spousePersona.history,
+      },
       dynasty: {
         ...campaign.dynasty,
         spouseAgentId: agent.id,
@@ -1071,6 +1089,7 @@ export function welcomeHeir(
   };
 
   const isFirstHeir = campaign.dynasty.heirs.length === 0;
+  const persona = generatePersona(campaign.cycle * 7919 + campaign.dynasty.heirs.length * 131, heirGender);
   const newHeir: DynastyHeir = {
     id: `heir_${Date.now()}_${campaign.dynasty.heirs.length}`,
     name: cleanName,
@@ -1089,6 +1108,8 @@ export function welcomeHeir(
     politicalStance: stanceByFocus[doctrineFocus],
     autonomyMood: 'Harmonious',
     willingToJoinMission: true,
+    persona: persona.persona,
+    history: persona.history,
   };
 
   const chronEntry: PolityChronicleEntry = {

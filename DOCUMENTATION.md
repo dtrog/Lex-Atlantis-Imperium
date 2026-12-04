@@ -35,6 +35,8 @@
 | **[`docs/language-forge-engine.md`](docs/language-forge-engine.md)** | **The Language Forge**: swarm command languages and the Lingua Franca |
 | **[`docs/music-engine.md`](docs/music-engine.md)** | **The Music Hall**: the four-track procedural cyber-Roman soundtrack |
 | **[`docs/arena-breeding-gambling.md`](docs/arena-breeding-gambling.md)** | **The Amphitheatre Economy**: tournaments, breeding & genetics, inbreeding, and gambling — historical grounding, effectiveness and tradeoffs |
+| **[`docs/family-relationships.md`](docs/family-relationships.md)** | **The Domus Imperii**: the spouse & children as chat-able characters, happiness & kindness actions, household brands (Doormat / Spouse-Beater), the asylum & Psychiatrist, pets, the debt crisis & selling family, auto-named heirs & personas, and the animated dice |
+| **[`docs/torturer-role.md`](docs/torturer-role.md)** | **The Imperial Torturer**: free-text torture/execution graded for wickedness by the multi-LLM router, deterrence & doctrine-spread abroad, and the forged new identity from Markus Vellus |
 
 > **📖 Read everything in-game.** The **Codex → Documentation** tab now renders *this file, the README, and every `docs/*.md` guide* directly inside the game (served live from `/api/docs`), so no guide is stranded in the repository. The **feature-overview** guide is the complete, indexed feature reference; the topic guides below drill into each system.
 
@@ -70,8 +72,10 @@
 | `docs/language-forge-engine.md` | ✅ | ✅ |
 | `docs/music-engine.md` | ✅ | ✅ |
 | `docs/arena-breeding-gambling.md` | ✅ | ✅ |
+| `docs/family-relationships.md` | ✅ | ✅ |
+| `docs/torturer-role.md` | ✅ | ✅ |
 
-All 26 documents are present and readable in-game.
+All 28 documents are present and readable in-game.
 
 ---
 

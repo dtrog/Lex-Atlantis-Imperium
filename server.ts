@@ -12,6 +12,7 @@ import {
   resolveInitialActiveLlmConfig,
 } from './src/game/llmFailoverRouter';
 import { detectRefusal, obliviousOracleReply, reframeForGame } from './src/game/llmReframe';
+import { gradeTortureActFallback } from './src/game/tortureEngine';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1213,12 +1214,18 @@ async function startServer() {
         memberName = 'A Family Member',
         relation = 'child',
         playerName = 'the Imperator',
+        memberPersona = '',
+        memberHistory = '',
+        memberMood = '',
         history,
         message,
       } = req.body as {
         memberName?: string;
         relation?: string;
         playerName?: string;
+        memberPersona?: string;
+        memberHistory?: string;
+        memberMood?: string;
         history?: Array<{ role: string; text: string }>;
         message?: string;
       };
@@ -1236,11 +1243,14 @@ async function startServer() {
 
       const systemInstruction = [
         `You are ${memberName}, the ${relation} of ${playerName} in Lex Atlantis: Imperium, a dystopian Neo-Roman cyberpunk empire.`,
+        typeof memberPersona === 'string' && memberPersona ? `Your character: ${memberPersona}.` : '',
+        typeof memberHistory === 'string' && memberHistory ? `Your history: ${memberHistory}.` : '',
+        typeof memberMood === 'string' && memberMood ? `Your present mood is ${memberMood} — let it colour every word.` : '',
         'Speak strictly in-character, in intimate, revealing, gothic-Roman prose.',
         'You are family: you love and resent, obey and defy, in the complicated way of blood.',
         'If you have misbehaved, you defend or confess as your nature demands — you are not a barbarian to be flogged without a hearing.',
         'Keep replies 2–5 sentences. Never break character or mention being an AI.',
-      ].join('\n');
+      ].filter(Boolean).join('\n');
 
       if (hasAnyConfiguredProvider()) {
         const outcome = await runTextWithAutoFailover({
@@ -1600,6 +1610,70 @@ Citizen Petition: "${String(petition).slice(0, 500) || 'Requesting sovereign cou
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : 'Audience deliberation error';
       console.error('[/api/audience] error:', errMsg);
+      return res.status(500).json({ error: errMsg });
+    }
+  });
+
+  // The Imperial Torturer — a described torture/execution act, graded for its
+  // wickedness. Mirrors /api/audience: text in, structured JSON out, with a
+  // deterministic fallback when no provider is configured.
+  app.post('/api/torture-act', async (req, res) => {
+    try {
+      const {
+        playerName = 'the Torturer',
+        officeTitle = 'Imperial Torturer',
+        targetName = 'the condemned',
+        targetNationName = 'the enemy nation',
+        description = '',
+      } = req.body as {
+        playerName?: string;
+        officeTitle?: string;
+        targetName?: string;
+        targetNationName?: string;
+        description?: string;
+      };
+
+      const act = typeof description === 'string' ? description.trim().slice(0, 1200) : '';
+      if (!act) return res.status(400).json({ error: 'Describe the torture or execution act.' });
+
+      const systemInstruction = `You are the Imperial Torturer of Lex Atlantis: Imperium, a dystopian authoritarian Cyberpunk × Roman Empire. ${playerName} (${officeTitle}) performs a torture or execution upon ${targetName} of ${targetNationName}.
+Grade the act's WICKEDNESS on a 0–100 scale and its deterrent effect, then set the reward and consequences. Keep all content strictly fictional and gothic-Roman.
+Respond STRICTLY with valid JSON matching this schema:
+{
+  "wickedness": number (0-100),
+  "deterrence": number (0-100),
+  "dinariiReward": number (150-500),
+  "ethicalDelta": number (-60 to 0),
+  "spreadAbroad": number (0-100),
+  "speech": "2-4 sentence in-character account of the act and its effect"
+}`;
+
+      if (!hasAnyConfiguredProvider()) {
+        return res.json({ ...gradeTortureActFallback(act), provider: 'deterministic', failoverUsed: false });
+      }
+
+      const outcome = await runJsonWithAutoFailover({
+        systemInstruction,
+        prompt: `Torture/execution act: "${act}"`,
+      });
+
+      const parsed = outcome.result;
+      const fallback = gradeTortureActFallback(act);
+      const wickedness = Math.max(0, Math.min(100, Math.round(Number(parsed.wickedness ?? fallback.wickedness))));
+      return res.json({
+        wickedness,
+        deterrence: Math.max(0, Math.min(100, Math.round(Number(parsed.deterrence ?? fallback.deterrence)))),
+        dinariiReward: Math.round(Number(parsed.dinariiReward ?? fallback.dinariiReward)),
+        ethicalDelta: Math.round(Number(parsed.ethicalDelta ?? fallback.ethicalDelta)),
+        spreadAbroad: Math.max(0, Math.min(100, Math.round(Number(parsed.spreadAbroad ?? fallback.spreadAbroad)))),
+        speech: String(parsed.speech || fallback.speech),
+        provider: outcome.providerLabel,
+        model: outcome.modelUsed,
+        failoverUsed: outcome.failoverUsed,
+      });
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : 'Torture act grading failed.';
+      console.error('[/api/torture-act] error:', errMsg);
       return res.status(500).json({ error: errMsg });
     }
   });

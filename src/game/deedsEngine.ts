@@ -27,6 +27,9 @@ export const DEED_DEFINITIONS: Record<DeedKind, { label: string; epithet: string
   education: { label: 'Educated a citizen', epithet: 'Pedagogue', ethical: 15 },
   charity: { label: 'Gave to the commons', epithet: 'Benefactor', ethical: 12 },
   adultery: { label: 'Committed adultery', epithet: 'Adulterer', ethical: -12 },
+  weakling: { label: 'Tolerated household abuse', epithet: 'Doormat', ethical: -6 },
+  spouse_beater: { label: 'Beat your spouse', epithet: 'Spouse-Beater', ethical: -20 },
+  gambling_addict: { label: 'Addicted to gambling', epithet: 'Gambling Addict', ethical: -8 },
 };
 
 /** Record an ethical or unethical deed, updating the ledger and notoriety. */
@@ -60,12 +63,13 @@ export function computeNotorietyFromDeeds(deeds: DeedEntry[]): number {
   return clamp(Math.round(raw / 2), 0, 100);
 }
 
-/** The set of brands (epithets) earned from unethical deeds. */
+/** The set of brands (epithets) earned from unethical deeds, minus any officially cleared stigmas. */
 export function computeBrands(campaign: CampaignState): string[] {
+  const cleared = new Set(campaign.clearedStigmaDeeds ?? []);
   return Array.from(
     new Set(
       (campaign.deeds ?? [])
-        .filter((d) => d.ethical < 0)
+        .filter((d) => d.ethical < 0 && !cleared.has(d.kind))
         .map((d) => d.epithet)
     )
   );

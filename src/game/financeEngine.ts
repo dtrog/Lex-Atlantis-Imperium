@@ -4,11 +4,14 @@
  * (embezzlement / investment), and interest all run through here.
  */
 import type { CampaignState } from './types';
+import { recordDeed } from './deedsEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 export const PERSONAL_INTEREST = 0.05; // 5% per cycle on personal debt
 export const IMPERIAL_INTEREST = 0.03; // 3% per cycle on state debt
+export const DEBT_CRISIS_THRESHOLD = 400; // personal debt above this is a crisis
+export const DEBT_CRISIS_CYCLES = 2; // cycles above the threshold before the brand lands
 
 /** Personal net worth: purse minus debts. */
 export function personalNetWorth(c: CampaignState): number {
@@ -137,8 +140,17 @@ export function accrueInterest(c: CampaignState): CampaignState {
 export function stepImperialFinance(c: CampaignState): CampaignState {
   const tax = Math.round((c.amsTreasury ?? 0) * 0.1) + Math.round(c.dominance / 10);
   const withInterest = accrueInterest(c);
-  return {
+  const debt = withInterest.personalDebt ?? 0;
+  const debtCrisisCycles = debt > DEBT_CRISIS_THRESHOLD ? (c.debtCrisisCycles ?? 0) + 1 : 0;
+  const debtCrisis = debtCrisisCycles >= DEBT_CRISIS_CYCLES;
+  let state: CampaignState = {
     ...withInterest,
     imperialTreasury: clamp((withInterest.imperialTreasury ?? 0) + tax, 0, 1_000_000),
+    debtCrisisCycles,
+    debtCrisis,
   };
+  if (debtCrisis && !(state.deeds ?? []).some((d) => d.kind === 'gambling_addict')) {
+    state = recordDeed(state, 'gambling_addict', 'Amassed ruinous personal debt from gambling.');
+  }
+  return state;
 }

@@ -69,7 +69,10 @@ export type DeedKind =
   | 'mercy'
   | 'education'
   | 'charity'
-  | 'adultery';
+  | 'adultery'
+  | 'weakling'
+  | 'spouse_beater'
+  | 'gambling_addict';
 
 export interface DeedEntry {
   id: string;
@@ -328,6 +331,10 @@ export interface DynastyHeir {
   /** Combat experience from arena bouts and battles. */
   combatXp?: number;
   combatLevel?: number;
+  /** A generated character sketch (personality) for chat and the lineage UI. */
+  persona?: string;
+  /** A generated backstory for chat and the lineage UI. */
+  history?: string;
 }
 
 export interface FamilyArgumentChoice {
@@ -542,6 +549,16 @@ export interface SpouseState {
   /** Fled the household. */
   runaway: boolean;
   lastStepCycle: number;
+  /** The children's opinion of the sovereign, 0 = estranged .. 100 = devoted. */
+  childrenHappy?: number;
+  /** Consecutive cycles the spouse's household abuse has been tolerated. */
+  abuseToleratedCycles?: number;
+  /** How many times discipline has backfired (spousal abuse). */
+  disciplineBackfires?: number;
+  /** A generated character sketch (personality) for chat and the lineage UI. */
+  persona?: string;
+  /** A generated backstory for chat and the lineage UI. */
+  history?: string;
 }
 
 export interface MarketListing {
@@ -919,6 +936,10 @@ export interface AutonomousAgent {
   /** Combat experience from arena bouts and battles. */
   combatXp?: number;
   combatLevel?: number;
+  /** A generated character sketch (personality) for chat and the lineage UI. */
+  persona?: string;
+  /** A generated backstory for chat and the lineage UI. */
+  history?: string;
 }
 
 export interface PolityChronicleEntry {
@@ -1417,6 +1438,12 @@ export interface CampaignState {
   personalDebt: number; // Your personal debts (interest accrues)
   imperialTreasury: number; // The Imperium's own fiscus (state funds)
   imperialDebt: number; // The Imperium's state debts (interest accrues)
+  /** True once ruinous personal debt has persisted — unlocks selling family/slaves. */
+  debtCrisis?: boolean;
+  /** Consecutive cycles personal debt has exceeded the crisis threshold. */
+  debtCrisisCycles?: number;
+  /** A forged new identity granted by Markus Vellus to leave a cruel past behind. */
+  newIdentity?: { name: string; persona: string; history: string; cycle: number } | null;
   xp: number;
   level: number;
   skillPoints: number;
@@ -1516,6 +1543,8 @@ export interface CampaignState {
   spouseState?: SpouseState | null;
   /** Set when the spouse has slain the sovereign — a terminal defeat. */
   murderedBySpouse?: boolean;
+  /** Deed kinds whose brand has been officially cleared (e.g. by a psychiatrist). */
+  clearedStigmaDeeds?: DeedKind[];
   /** Cycles remaining of infrastructure fortification against enemy attacks. */
   infrastructureFortifiedCycles?: number;
   pets: BeastCompanion[];

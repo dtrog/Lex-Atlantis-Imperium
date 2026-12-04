@@ -35,10 +35,19 @@ export function assignSlaveToWork(campaign: CampaignState, slaveId: string): Cam
 }
 
 /** Discipline a slave: work harder (more income, overwork risk) or eat less (less food, starvation risk). */
+export type SlaveWorkMode = 'work_harder' | 'eat_less' | 'work_less' | 'eat_more';
+
+const SLAVE_MODE_BRIEFING: Record<SlaveWorkMode, string> = {
+  work_harder: 'The slave is driven harder — more output, but the body wears thin.',
+  eat_less: 'The slave is put on reduced rations — cheaper to keep, closer to the bone.',
+  work_less: 'The slave is given lighter work — output falls, but strength returns.',
+  eat_more: 'The slave is fed full rations — strength and morale return.',
+};
+
 export function disciplineSlave(
   campaign: CampaignState,
   slaveId: string,
-  mode: 'work_harder' | 'eat_less'
+  mode: SlaveWorkMode
 ): CampaignState {
   return {
     ...campaign,
@@ -47,12 +56,15 @@ export function disciplineSlave(
       if (mode === 'work_harder') {
         return { ...s, workRate: clamp(s.workRate + 20, 0, 100), health: clamp(s.health - 4, 1, 100) };
       }
-      return { ...s, rations: 'reduced' as const, health: clamp(s.health - 4, 1, 100) };
+      if (mode === 'eat_less') {
+        return { ...s, rations: 'reduced' as const, health: clamp(s.health - 4, 1, 100) };
+      }
+      if (mode === 'work_less') {
+        return { ...s, workRate: clamp(s.workRate - 20, 0, 100), health: clamp(s.health + 6, 1, 100) };
+      }
+      return { ...s, rations: 'full' as const, health: clamp(s.health + 6, 1, 100) };
     }),
-    markusBriefing:
-      mode === 'work_harder'
-        ? 'The slave is driven harder — more output, but the body wears thin.'
-        : 'The slave is put on reduced rations — cheaper to keep, closer to the bone.',
+    markusBriefing: SLAVE_MODE_BRIEFING[mode],
   };
 }
 

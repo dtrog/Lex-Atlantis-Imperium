@@ -24,6 +24,9 @@ export function initialSpouseState(): SpouseState {
     committedToAsylum: false,
     runaway: false,
     lastStepCycle: 0,
+    childrenHappy: 50,
+    abuseToleratedCycles: 0,
+    disciplineBackfires: 0,
   };
 }
 
@@ -33,6 +36,29 @@ export function moodForGrievance(grievance: number): SpouseMood {
   if (grievance < 75) return 'resentful';
   if (grievance < 95) return 'vengeful';
   return 'broken';
+}
+
+/** How the household's pets shift spouse grievance and the children's happiness. */
+export interface PetHappinessInfluence {
+  grievanceDelta: number; // negative = happier spouse
+  childrenHappyDelta: number;
+}
+
+export function petHappinessInfluence(campaign: CampaignState): PetHappinessInfluence {
+  const pets = campaign.pets ?? [];
+  let childrenHappyDelta = 0;
+  let grievanceDelta = 0;
+  for (const p of pets) {
+    if (!p.tamed) continue;
+    if (p.loyalty >= 50) {
+      childrenHappyDelta += 2;
+      grievanceDelta -= 1;
+    } else if (p.loyalty < 20) {
+      childrenHappyDelta -= 2;
+      grievanceDelta += 1;
+    }
+  }
+  return { grievanceDelta: clamp(grievanceDelta, -8, 8), childrenHappyDelta: clamp(childrenHappyDelta, -12, 12) };
 }
 
 function rollDemand(rng: () => number, campaign: CampaignState): SpouseDemand {
@@ -71,8 +97,11 @@ export function stepSpouseDynamics(campaign: CampaignState): CampaignState {
   const next: SpouseState = { ...prev, lastStepCycle: campaign.cycle };
 
   // Grievance grows with neglect; an evil spouse is harder to keep content.
-  next.grievance = clamp(next.grievance + (4 + (evil ? 4 : 0) + (next.demand ? 3 : 0)), 0, 100);
+  // The household's pets ease it (or, if neglected, sharpen it).
+  const petInf = petHappinessInfluence(campaign);
+  next.grievance = clamp(next.grievance + (4 + (evil ? 4 : 0) + (next.demand ? 3 : 0)) + petInf.grievanceDelta, 0, 100);
   next.mood = moodForGrievance(next.grievance);
+  next.childrenHappy = clamp((prev.childrenHappy ?? 50) + petInf.childrenHappyDelta, 0, 100);
 
   if (!next.demand && next.grievance >= 25 && rng() < 0.5) {
     next.demand = rollDemand(rng, campaign);
@@ -81,8 +110,14 @@ export function stepSpouseDynamics(campaign: CampaignState): CampaignState {
   if (next.grievance >= 60) next.abuseHousehold = true;
   if (next.grievance >= 80) next.substanceAbuse = true;
   if (next.grievance >= 100) next.runaway = true;
+  // Tolerating the spouse's abuse for long enough brands the sovereign a Doormat.
+  next.abuseToleratedCycles = next.abuseHousehold ? (prev.abuseToleratedCycles ?? 0) + 1 : 0;
 
   let state: CampaignState = { ...campaign, spouseState: next };
+
+  if ((next.abuseToleratedCycles ?? 0) >= 3) {
+    state = recordDeed(state, 'weakling', `Tolerated ${spouse}'s abuse of the household for three cycles.`);
+  }
 
   // A resentful spouse lashes out at the children and slaves.
   if (next.abuseHousehold && campaign.dynasty.heirs.length > 0) {
@@ -198,16 +233,26 @@ export function disciplineSpouse(campaign: CampaignState): { state: CampaignStat
   const backfires = rng() < backfireChance;
 
   const nextGrievance = clamp(s.grievance + (backfires ? 18 : -30), 0, 100);
+  const disciplineBackfires = (s.disciplineBackfires ?? 0) + (backfires ? 1 : 0);
   const next: SpouseState = {
     ...s,
     grievance: nextGrievance,
     mood: moodForGrievance(nextGrievance),
     demand: backfires ? s.demand : null,
+    // A successful disciplining eases the household and resets tolerated abuse.
+    abuseHousehold: backfires ? s.abuseHousehold : nextGrievance >= 60,
+    substanceAbuse: backfires ? s.substanceAbuse : nextGrievance >= 80,
+    abuseToleratedCycles: backfires ? s.abuseToleratedCycles : 0,
+    disciplineBackfires,
   };
   const message = backfires
     ? `Your discipline backfired — ${spouse} is now ${next.mood}.`
     : `The household is brought to heel — ${spouse}'s grievance eases.`;
-  return { state: { ...campaign, spouseState: next, markusBriefing: message }, ok: true, message };
+  let state: CampaignState = { ...campaign, spouseState: next, markusBriefing: message };
+  if (disciplineBackfires >= 3) {
+    state = recordDeed(state, 'spouse_beater', `Disciplined ${spouse} so harshly it backfired three times.`);
+  }
+  return { state, ok: true, message };
 }
 
 export interface ChildReport {
@@ -335,5 +380,61 @@ export function bribeSpouse(campaign: CampaignState): { state: CampaignState; ok
     state: { ...campaign, dinarii: campaign.dinarii - cost, spouseState: next, markusBriefing: `${spouse} is placated — for now.` },
     ok: true,
     message: `You bribed ${spouse} (-${cost} DA).`,
+  };
+}
+
+const CHAT_WARM_WORDS = [
+  'love', 'thank', 'proud', 'sorry', 'forgive', 'help', 'support', 'beautiful',
+  'dear', 'kind', 'wonderful', 'precious', 'faithful', 'cherish', 'apologize',
+  'gift', 'adore', 'bless', 'honour', 'honor', 'missed',
+];
+const CHAT_COLD_WORDS = [
+  'hate', 'divorce', 'punish', 'worthless', 'kill', 'useless', 'shut', 'leave',
+  'disown', 'ugly', 'failure', 'disappointment', 'beat', 'stupid', 'die',
+  'beast', 'arena', 'sell', 'terrible',
+];
+
+/** A deterministic warmth score (-15..+15) for a chat message. Positive = kind. */
+export function chatWarmth(message: string): number {
+  const m = message.toLowerCase();
+  let w = 0;
+  for (const k of CHAT_WARM_WORDS) if (m.includes(k)) w += 3;
+  for (const k of CHAT_COLD_WORDS) if (m.includes(k)) w -= 3;
+  return clamp(w, -15, 15);
+}
+
+/**
+ * Apply a family chat exchange to the relationship: kind words ease the
+ * spouse's grievance or raise a child's affinity; cruel words do the reverse.
+ * `memberId` is null for the spouse, otherwise a heir id.
+ */
+export function applyFamilyChatOutcome(
+  campaign: CampaignState,
+  memberId: string | null,
+  message: string
+): CampaignState {
+  const warmth = chatWarmth(message);
+  if (warmth === 0) return campaign;
+
+  if (memberId == null) {
+    const s = campaign.spouseState;
+    if (!s) return campaign;
+    const nextGrievance = clamp(s.grievance - warmth, 0, 100);
+    return {
+      ...campaign,
+      spouseState: { ...s, grievance: nextGrievance, mood: moodForGrievance(nextGrievance) },
+    };
+  }
+
+  const heir = campaign.dynasty.heirs.find((h) => h.id === memberId);
+  if (!heir) return campaign;
+  return {
+    ...campaign,
+    dynasty: {
+      ...campaign.dynasty,
+      heirs: campaign.dynasty.heirs.map((h) =>
+        h.id === memberId ? { ...h, affinity: clamp(h.affinity + warmth, -100, 100) } : h
+      ),
+    },
   };
 }

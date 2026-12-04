@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createInitialCampaign } from './strategyEngine';
+import { generatePersona, suggestHeirNames } from './characterGeneration';
+import { HEIR_NAMES } from './data';
+
+const PROFILE = {
+  name: 'Valerius Corvus',
+  gender: 'male' as const,
+  roleId: 'arbitrator' as const,
+  companionId: 'sentinel' as const,
+  sigilId: 'aquila' as const,
+  traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
+};
+
+test('generatePersona is deterministic and non-empty', () => {
+  const a = generatePersona(123, 'male');
+  const b = generatePersona(123, 'male');
+  const c = generatePersona(999, 'female');
+  assert.ok(a.persona.length > 0 && a.history.length > 0);
+  assert.equal(a.persona, b.persona, 'same seed yields the same persona');
+  assert.equal(a.history, b.history);
+  assert.notEqual(a.persona, c.persona, 'different seeds differ');
+});
+
+test('suggestHeirNames is deterministic and gender-aware', () => {
+  const base = createInitialCampaign(PROFILE);
+  const male = suggestHeirNames(base, 'male', 3);
+  const female = suggestHeirNames(base, 'female', 3);
+  assert.equal(male.length, 3);
+  assert.equal(female.length, 3);
+  assert.deepEqual(male, suggestHeirNames(base, 'male', 3), 'suggestions are deterministic per cycle');
+  assert.ok(male.every((n) => HEIR_NAMES.male.includes(n)));
+  assert.ok(female.every((n) => HEIR_NAMES.female.includes(n)));
+});

@@ -1,5 +1,6 @@
 import { appendCulturaeEvent, createInitialCulturaeEntries } from './culturaeEngine';
 import { initialImperatorWickedness, stepImperatorTemperament } from './imperatorTemperament';
+import { generatePersona } from './characterGeneration';
 import { grantDeployedFighterXp } from './fighterProgression';
 import { canPerformAction } from './actionGating';
 import { stepSpouseDynamics } from './spouseDynamics';
@@ -1675,11 +1676,27 @@ export function marrySlave(campaign: CampaignState, slaveId: string): CampaignSt
   if (!slave) return campaign;
 
   const citizen = slaveToCitizen(slave, campaign);
+  const persona = generatePersona(campaign.cycle * 6173 + slaveId.length * 31, slave.gender);
   return {
     ...campaign,
     slaves: campaign.slaves.filter((s) => s.id !== slaveId),
     autonomousAgents: [...campaign.autonomousAgents, citizen],
     ethicalScore: clamp(campaign.ethicalScore + 10, -100, 100),
+    spouseState: {
+      mood: 'content',
+      grievance: 0,
+      demand: null,
+      abuseHousehold: false,
+      substanceAbuse: false,
+      committedToAsylum: false,
+      runaway: false,
+      lastStepCycle: campaign.cycle,
+      childrenHappy: 50,
+      abuseToleratedCycles: 0,
+      disciplineBackfires: 0,
+      persona: persona.persona,
+      history: persona.history,
+    },
     dynasty: {
       ...campaign.dynasty,
       spouseAgentId: citizen.id,

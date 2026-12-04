@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ASSET_PATHS } from '../game/data';
+import { suggestHeirNames } from '../game/characterGeneration';
 import {
   CitizenInteractionKind,
   getMoralAlignmentInfo,
@@ -76,6 +77,17 @@ interface PolityViewProps {
   onDefySpouse: () => { ok: boolean; message: string };
   onBribeSpouse: () => { ok: boolean; message: string };
   onAdultery: () => { ok: boolean; message: string };
+  onGiveSpouseGift: () => { ok: boolean; message: string };
+  onComplimentSpouse: () => { ok: boolean; message: string };
+  onHelpSpouseCareer: () => { ok: boolean; message: string };
+  onZersetzSpouseRival: () => { ok: boolean; message: string };
+  onBribeSpouseSupervisor: () => { ok: boolean; message: string };
+  onCommitSpouseToAsylum: () => { ok: boolean; message: string };
+  onClearSpouseStigma: () => { ok: boolean; message: string };
+  onExilePet: (petId: string) => { ok: boolean; message: string };
+  onArenaPet: (petId: string) => { ok: boolean; message: string };
+  onTerminatePetInFrontOfFamily: (petId: string) => { ok: boolean; message: string };
+  onAskCompanionAboutSpouse: () => void;
   onWelcomeHeir: (heirName: string, doctrineFocus: HeirDoctrineFocus) => { ok: boolean; message: string };
   onTutorHeir: (heirId: string) => { ok: boolean; message: string };
   onDesignateHeir: (heirId: string) => void;
@@ -87,9 +99,10 @@ interface PolityViewProps {
   onGrantCitizenship: (slaveId: string) => void;
   onMarrySlave: (slaveId: string) => void;
   onAssignSlaveToWork: (slaveId: string) => void;
-  onDisciplineSlave: (slaveId: string, mode: 'work_harder' | 'eat_less') => void;
+  onDisciplineSlave: (slaveId: string, mode: 'work_harder' | 'eat_less' | 'work_less' | 'eat_more') => void;
   onKillSlave: (slaveId: string) => void;
   onSellSlave: (slaveId: string) => void;
+  onSellFamilyMember: (kind: 'heir' | 'spouse', id?: string) => { ok: boolean; message: string };
   onSetActiveSlave: (slaveId: string | null) => void;
   onBuySlave: () => void;
   onExperimentGenetics: (slaveId: string) => void;
@@ -102,6 +115,8 @@ interface PolityViewProps {
   onApplyZersetzung: (targetId: string, targetKind: 'agent' | 'heir' | 'slave', techniqueId: string) => void;
   onViewZersetzung3D: (targetName: string, techniqueId: string, techniqueName: string) => void;
   onViewTortureDungeon3D: () => void;
+  onPerformTortureAct: (description: string, targetNationId: string) => void;
+  onRequestNewIdentity: () => { ok: boolean; message: string };
   onViewBeastZoo3D: () => void;
   onViewSlaveRanch3D: () => void;
   onEnslaveInmate: (inmateId: string) => void;
@@ -146,6 +161,7 @@ interface PolityViewProps {
   onTriggerFamilyArgument: (topic?: 'Politics' | 'Money' | 'Morality' | 'Mission Risk') => { ok: boolean; message: string };
   onResolveFamilyArgument: (choiceId: string) => { ok: boolean; message: string };
   onResolveFamilyArgumentByChat: (text: string) => { ok: boolean; message: string };
+  onApplyFamilyChatOutcome: (memberId: string | null, message: string) => void;
   onDecreeChildPunishment: (punishment: 'forgive' | 'discipline' | 'tutor' | 'punish') => void;
   onImperatorDictatesPunishment: () => void;
   onBargainWithImperator: (approach: 'reason' | 'plead' | 'bribe') => void;
@@ -207,6 +223,17 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onDefySpouse,
   onBribeSpouse,
   onAdultery,
+  onGiveSpouseGift,
+  onComplimentSpouse,
+  onHelpSpouseCareer,
+  onZersetzSpouseRival,
+  onBribeSpouseSupervisor,
+  onCommitSpouseToAsylum,
+  onClearSpouseStigma,
+  onExilePet,
+  onArenaPet,
+  onTerminatePetInFrontOfFamily,
+  onAskCompanionAboutSpouse,
   onWelcomeHeir,
   onTutorHeir,
   onDesignateHeir,
@@ -221,6 +248,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onDisciplineSlave,
   onKillSlave,
   onSellSlave,
+  onSellFamilyMember,
   onSetActiveSlave,
   onBuySlave,
   onExperimentGenetics,
@@ -233,6 +261,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onApplyZersetzung,
   onViewZersetzung3D,
   onViewTortureDungeon3D,
+  onPerformTortureAct,
+  onRequestNewIdentity,
   onViewBeastZoo3D,
   onViewSlaveRanch3D,
   onEnslaveInmate,
@@ -275,6 +305,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onTriggerFamilyArgument,
   onResolveFamilyArgument,
   onResolveFamilyArgumentByChat,
+  onApplyFamilyChatOutcome,
   onDecreeChildPunishment,
   onImperatorDictatesPunishment,
   onBargainWithImperator,
@@ -317,6 +348,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const [familySending, setFamilySending] = useState<boolean>(false);
   const [heirNameInput, setHeirNameInput] = useState<string>('');
   const [heirFocus, setHeirFocus] = useState<HeirDoctrineFocus>('Jurisprudence');
+  const [tortureActText, setTortureActText] = useState<string>('');
+  const [tortureTargetNation, setTortureTargetNation] = useState<string>(campaign.nations[0]?.id ?? '');
 
   // Ludi & Tournaments state
   const [arenaCategory, setArenaCategory] = useState<ArenaCategory>('beast_venatio');
@@ -419,6 +452,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
     }
     const memberName = member?.name ?? campaign.dynasty.spouseName ?? 'Your Family';
     const relation = member ? 'child' : 'spouse';
+    const memberPersona = member ? member.persona : campaign.spouseState?.persona;
+    const memberHistory = member ? member.history : campaign.spouseState?.history;
+    const memberMood = member ? member.autonomyMood : (campaign.spouseState?.mood ?? '');
     setFamilyChatLog((prev) => [...prev, { role: 'player', text }]);
     setFamilyChat('');
     setFamilySending(true);
@@ -430,12 +466,16 @@ export const PolityView: React.FC<PolityViewProps> = ({
           memberName,
           relation,
           playerName: campaign.profile.name,
+          memberPersona,
+          memberHistory,
+          memberMood,
           history: familyChatLog.map((m) => ({ role: m.role === 'member' ? 'assistant' : 'user', text: m.text })),
           message: text,
         }),
       });
       const data = (await res.json()) as { reply?: string; error?: string };
       setFamilyChatLog((prev) => [...prev, { role: 'member', text: data.reply || data.error || '…' }]);
+      onApplyFamilyChatOutcome(member?.id ?? null, text);
     } catch {
       setFamilyChatLog((prev) => [...prev, { role: 'member', text: '…' }]);
     } finally {
@@ -745,6 +785,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     <button type="button" onClick={() => onDisciplineSlave(slave.id, 'eat_less')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">
                       Eat Less
                     </button>
+                    <button type="button" onClick={() => onDisciplineSlave(slave.id, 'work_less')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
+                      Work Less
+                    </button>
+                    <button type="button" onClick={() => onDisciplineSlave(slave.id, 'eat_more')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
+                      Eat More
+                    </button>
                     {canUseOffice(campaign, 'eugenicist') && (
                       <button type="button" onClick={() => onExperimentGenetics(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
                         Genetic Experiment
@@ -856,6 +902,56 @@ export const PolityView: React.FC<PolityViewProps> = ({
               </div>
             ))}
           </div>
+        </section>
+      )}
+
+      {/* Imperial Torturer — describe a torture/execution, graded for wickedness */}
+      {(campaign.currentOfficeId === 'torturer' || campaign.currentOfficeId === 'executioner' || campaign.currentOfficeId === 'imperator') && (
+        <section className="gothic-panel rounded-lg p-4 space-y-2 border-[#732B2B]">
+          <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
+            <InterrogationEmblem className="w-4 h-4" /> Imperial Torturer — Graded Act
+          </h3>
+          <p className="text-[11px] text-[#A39887] leading-relaxed">
+            Describe the torture or execution. The act is graded for its wickedness — the crueler, the higher the pay and the wider the dread.
+          </p>
+          <textarea
+            value={tortureActText}
+            onChange={(e) => setTortureActText(e.target.value)}
+            placeholder="e.g. The wheel, turned slowly before the occupied plaza, for three days and nights…"
+            rows={3}
+            className="w-full px-3 py-2 rounded bg-[#0F0D13] border border-[#3B322B] text-xs text-[#EAE1D0]"
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={tortureTargetNation}
+              onChange={(e) => setTortureTargetNation(e.target.value)}
+              className="px-2.5 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0]"
+            >
+              {campaign.nations.map((n) => (
+                <option key={n.id} value={n.id}>{n.name}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={!tortureActText.trim()}
+              onClick={() => { onPerformTortureAct(tortureActText.trim(), tortureTargetNation); setTortureActText(''); }}
+              className="px-3 py-1.5 rounded bg-[#8C3B3B] text-[#F5E9D8] font-display font-bold text-xs uppercase hover:bg-[#B83232] disabled:opacity-40"
+            >
+              Perform & Grade the Act
+            </button>
+            <button
+              type="button"
+              onClick={() => setInteractionNotice(onRequestNewIdentity().message)}
+              className="px-2.5 py-1.5 rounded border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0] text-[10px] font-display uppercase"
+            >
+              New Identity from Markus (300 DA)
+            </button>
+          </div>
+          {campaign.newIdentity && (
+            <div className="text-[11px] text-[#C6BAA6] italic leading-relaxed border-t border-[#342C26] pt-2">
+              <span className="text-[#F5DBA0] not-italic">Current identity:</span> {campaign.newIdentity.name} — {campaign.newIdentity.persona} {campaign.newIdentity.history}
+            </div>
+          )}
         </section>
       )}
 
@@ -1099,6 +1195,32 @@ export const PolityView: React.FC<PolityViewProps> = ({
           <button type="button" onClick={() => onFinanceAction('embezzle', 500)} className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Embezzle 500</button>
           <button type="button" onClick={() => onFinanceAction('invest', 500)} className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">Invest 500</button>
         </div>
+        {campaign.debtCrisis && (
+          <div className="space-y-1.5 pt-2 border-t border-[#8C3B3B]">
+            <p className="text-[11px] text-[#F08E8E] uppercase tracking-wider">Debt Crisis — sell your house to survive</p>
+            <div className="flex flex-wrap gap-1.5">
+              {campaign.dynasty.heirs.map((heir) => (
+                <button
+                  key={heir.id}
+                  type="button"
+                  onClick={() => setInteractionNotice(onSellFamilyMember('heir', heir.id).message)}
+                  className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]"
+                >
+                  Sell Heir {heir.name.split(' ')[0]}
+                </button>
+              ))}
+              {campaign.dynasty.spouseName && (
+                <button
+                  type="button"
+                  onClick={() => setInteractionNotice(onSellFamilyMember('spouse').message)}
+                  className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]"
+                >
+                  Sell Spouse
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Deeds Ledger — the brands the court remembers */}
@@ -2353,6 +2475,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       <div className="text-[11px] font-mono-num text-[#C6BAA6]">
                         Wed in Cycle {campaign.dynasty.marriedCycle}
                       </div>
+                      {(campaign.spouseState?.persona || campaign.spouseState?.history) && (
+                        <div className="text-[11px] text-[#C6BAA6] italic leading-relaxed mt-1">
+                          {campaign.spouseState?.persona && <span>{campaign.spouseState.persona} </span>}
+                          {campaign.spouseState?.history && <span className="not-italic text-[#A39887]">{campaign.spouseState.history}</span>}
+                        </div>
+                      )}
                     </div>
                     <button
                       type="button"
@@ -2372,6 +2500,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         <span className="text-[#C89B54] uppercase tracking-wider">Temperament: {campaign.spouseState.mood}</span>
                         <span className="font-mono-num text-[#F08E8E]">Grievance {campaign.spouseState.grievance}/100</span>
                       </div>
+                      {campaign.dynasty.heirs.length > 0 && (
+                        <div className="flex items-center justify-between gap-2 text-[10px] text-[#A39887]">
+                          <span>Children's devotion</span>
+                          <span className="font-mono-num text-[#7CE0C9]">{campaign.spouseState.childrenHappy ?? 50}/100</span>
+                        </div>
+                      )}
                       {campaign.spouseState.demand && (
                         <p className="text-[#C6BAA6] italic">
                           {campaign.dynasty.spouseName} {campaign.spouseState.demand.label}.
@@ -2421,7 +2555,69 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             Adultery
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => setInteractionNotice(onComplimentSpouse().message)}
+                          className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]"
+                        >
+                          Compliment
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setInteractionNotice(onGiveSpouseGift().message)}
+                          className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
+                        >
+                          Gift
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setInteractionNotice(onHelpSpouseCareer().message)}
+                          className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]"
+                        >
+                          Aid Career
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setInteractionNotice(onBribeSpouseSupervisor().message)}
+                          className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
+                        >
+                          Bribe Supervisor
+                        </button>
+                        {campaign.rivalFactions.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setInteractionNotice(onZersetzSpouseRival().message)}
+                            className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]"
+                          >
+                            Zersetz Rival
+                          </button>
+                        )}
                       </div>
+                      {(campaign.spouseState.substanceAbuse || campaign.spouseState.grievance >= 95) && !campaign.spouseState.committedToAsylum && (
+                        <button
+                          type="button"
+                          onClick={() => setInteractionNotice(onCommitSpouseToAsylum().message)}
+                          className="w-full px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]"
+                        >
+                          Commit to the Asylum
+                        </button>
+                      )}
+                      {campaign.spouseState.committedToAsylum && (
+                        <button
+                          type="button"
+                          onClick={() => setInteractionNotice(onClearSpouseStigma().message)}
+                          className="w-full px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]"
+                        >
+                          Psychiatrist Clears Your Name
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={onAskCompanionAboutSpouse}
+                        className="w-full px-2 py-1 rounded text-[10px] font-display uppercase border border-[#4A3E33] bg-[#121016] text-[#A4AEBF]"
+                      >
+                        Ask the Companion About {campaign.dynasty.spouseName}
+                      </button>
                       {(() => {
                         const report = consultChildren(campaign);
                         return report ? (
@@ -2505,6 +2701,20 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     <option value="Commerce">Focus: Commerce (+CHA/INT)</option>
                   </select>
                 </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] uppercase tracking-wider text-[#A39887]">Suggest:</span>
+                  {suggestHeirNames(campaign, campaign.dynasty.heirs.length % 2 === 0 ? 'female' : 'male', 3).map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setHeirNameInput(n)}
+                      disabled={!campaign.dynasty.spouseAgentId}
+                      className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3B322B] bg-[#121016] text-[#C6BAA6] hover:border-[#D4A44A] disabled:opacity-45"
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
                 <button
                   type="submit"
                   disabled={!campaign.dynasty.spouseAgentId || !heirNameInput.trim() || campaign.dinarii < 50}
@@ -2559,6 +2769,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           <div className="text-[10px] text-[#A39887] mt-0.5 font-mono-num">
                             {heir.gender === 'female' ? '♀ Female' : '♂ Male'} · MGT {heir.stats.might} · AGI {heir.stats.agility} · INT {heir.stats.intellect} · CHA {heir.stats.charisma} · CUN {heir.stats.cunning} · RES {heir.stats.resilience}
                           </div>
+                          {(heir.persona || heir.history) && (
+                            <div className="text-[11px] text-[#C6BAA6] italic leading-relaxed mt-1.5">
+                              {heir.persona && <span>{heir.persona} </span>}
+                              {heir.history && <span className="not-italic text-[#A39887]">{heir.history}</span>}
+                            </div>
+                          )}
                         </div>
                         <span className="font-mono-num text-xs text-[#D4A44A]">
                           Tutelage {heir.tutoringLevel}/3
@@ -2692,7 +2908,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
             )}
 
             {/* Family Conversation — chat with spouse & children in character */}
-            {campaign.dynasty.heirs.length > 0 && (
+            {(campaign.dynasty.spouseName || campaign.dynasty.heirs.length > 0) && (
               <section className="gothic-panel rounded-lg p-4 space-y-2">
                 <h3 className="font-display text-sm uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
                   <CourtingEmblem className="w-4 h-4" /> Speak with Your Family
@@ -2706,7 +2922,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   value={
                     familyChatMemberId && campaign.dynasty.heirs.some((h) => h.id === familyChatMemberId)
                       ? familyChatMemberId
-                      : campaign.dynasty.heirs[0].id
+                      : campaign.dynasty.heirs.length > 0
+                        ? campaign.dynasty.heirs[0].id
+                        : ''
                   }
                   onChange={(e) => setFamilyChatMemberId(e.target.value)}
                   className="w-full px-2.5 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0]"
@@ -3137,6 +3355,19 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         <button type="button" onClick={() => onSellBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
                           Sell
                         </button>
+                        {campaign.dynasty.spouseName && (
+                          <>
+                            <button type="button" onClick={() => setInteractionNotice(onExilePet(beast.id).message)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3B322B] bg-[#121016] text-[#EAE1D0]">
+                              Exile
+                            </button>
+                            <button type="button" onClick={() => setInteractionNotice(onArenaPet(beast.id).message)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                              Arena
+                            </button>
+                            <button type="button" onClick={() => setInteractionNotice(onTerminatePetInFrontOfFamily(beast.id).message)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                              Terminate Before Family
+                            </button>
+                          </>
+                        )}
                         {(() => {
                           const nation = campaign.nations.find((n) => n.stance !== 'subjugated');
                           return nation ? (

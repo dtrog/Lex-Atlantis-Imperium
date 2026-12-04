@@ -1,0 +1,309 @@
+/**
+ * Family relationships — the soft counterweight to the spouse's grievances.
+ *
+ * Kindness (gifts, compliments, career help, Zersetzung-for-them, bribing their
+ * supervisors) soothes the household and can even yield unexpected offspring.
+ * A spouse who breaks down can be committed to the asylum, where a Psychiatrist
+ * may later clear the sovereign's name. Pets are a happiness source — and the
+ * sovereign can exile, arena or terminate them in front of the family.
+ *
+ * Deterministic (seeded by cycle + spouse/pet ids), like the rest of the engine.
+ */
+import type { AsylumInmate, CampaignState, HeirDoctrineFocus, SpouseState } from './types';
+import { mulberry32 } from './lifeSimEngine';
+import { welcomeHeir } from './lifeSimEngine';
+import { recordDeed } from './deedsEngine';
+import { moodForGrievance } from './spouseDynamics';
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+// Default tunables.
+const GIFT_COST = 80;
+const GIFT_SOOTHE = 15;
+const COMPLIMENT_SOOTHE = 5;
+const CAREER_COST = 120;
+const CAREER_SOOTHE = 20;
+const RIVAL_ZERSETZ_COST = 100;
+const RIVAL_ZERSETZ_SOOTHE = 18;
+const SUPERVISOR_BRIBE_COST = 100;
+const SUPERVISOR_BRIBE_SOOTHE = 18;
+const OFFSPRING_CHANCE = 0.15;
+const OFFSPRING_MAX_GRIEVANCE = 20;
+const ASYLUM_TREATMENT_COST = 120;
+
+function spouse(campaign: CampaignState) {
+  const name = campaign.dynasty.spouseName;
+  const agent = campaign.autonomousAgents.find((a) => a.id === campaign.dynasty.spouseAgentId);
+  const state = campaign.spouseState ?? null;
+  return { name, agent, state };
+}
+
+/** A deterministic name for an unexpected offspring (the full heir-name pool lands in Phase 10). */
+function unexpectedOffspringName(campaign: CampaignState): string {
+  return campaign.dynasty.heirs.length % 2 === 0 ? 'Fortunata' : 'Fortunatus';
+}
+
+function offspringFocus(campaign: CampaignState): HeirDoctrineFocus {
+  const agent = spouse(campaign).agent;
+  const byRole: Record<string, HeirDoctrineFocus> = {
+    commander: 'Martial',
+    jurist: 'Jurisprudence',
+    shadow: 'Intrigue',
+    merchant: 'Commerce',
+  };
+  return byRole[agent?.role ?? ''] ?? 'Martial';
+}
+
+/**
+ * Soothe the spouse by `delta` grievance, and roll for an unexpected offspring
+ * when the household is content enough.
+ */
+function applyKindness(
+  campaign: CampaignState,
+  cost: number,
+  delta: number,
+  briefing: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const { name, state } = spouse(campaign);
+  if (!name || !state || state.runaway || state.committedToAsylum) {
+    return { state: campaign, ok: false, message: 'Your spouse is not of the household to be soothed.' };
+  }
+  if (campaign.dinarii < cost) {
+    return { state: campaign, ok: false, message: `This kindness requires ${cost} DA.` };
+  }
+
+  const nextGrievance = clamp(state.grievance - delta, 0, 100);
+  const next: SpouseState = {
+    ...state,
+    grievance: nextGrievance,
+    mood: moodForGrievance(nextGrievance),
+  };
+
+  let after: CampaignState = {
+    ...campaign,
+    dinarii: campaign.dinarii - cost,
+    spouseState: next,
+    markusBriefing: briefing,
+  };
+
+  // A content household can yield unexpected offspring.
+  const rng = mulberry32(campaign.cycle * 911 + name.length * 13 + nextGrievance);
+  if (nextGrievance <= OFFSPRING_MAX_GRIEVANCE && rng() < OFFSPRING_CHANCE) {
+    const heir = welcomeHeir(after, unexpectedOffspringName(after), offspringFocus(after));
+    if (heir.ok) after = heir.state;
+  }
+
+  return { state: after, ok: true, message: briefing };
+}
+
+/** Bestow a costly gift upon the spouse. */
+export function giveSpouseGift(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  const { name } = spouse(campaign);
+  if (!name) return { state: campaign, ok: false, message: 'You have no spouse to gift.' };
+  return applyKindness(campaign, GIFT_COST, GIFT_SOOTHE, `You gifted ${name} a finery of the court (${-GIFT_SOOTHE} grievance).`);
+}
+
+/** A sincere compliment costs nothing but can soften a restless spouse. */
+export function complimentSpouse(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  const { name } = spouse(campaign);
+  if (!name) return { state: campaign, ok: false, message: 'You have no spouse to flatter.' };
+  return applyKindness(campaign, 0, COMPLIMENT_SOOTHE, `You praised ${name} before the court (${-COMPLIMENT_SOOTHE} grievance).`);
+}
+
+/** Advance the spouse's own career, easing their grievance and raising their loyalty. */
+export function helpSpouseCareer(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  const { name, agent, state } = spouse(campaign);
+  if (!name || !agent || !state || state.runaway || state.committedToAsylum) {
+    return { state: campaign, ok: false, message: 'Your spouse is not of the household to be advanced.' };
+  }
+  if (campaign.dinarii < CAREER_COST) return { state: campaign, ok: false, message: `Advancing their career requires ${CAREER_COST} DA.` };
+
+  const nextGrievance = clamp(state.grievance - CAREER_SOOTHE, 0, 100);
+  const next: SpouseState = { ...state, grievance: nextGrievance, mood: moodForGrievance(nextGrievance) };
+  let after: CampaignState = {
+    ...campaign,
+    dinarii: campaign.dinarii - CAREER_COST,
+    spouseState: next,
+    autonomousAgents: campaign.autonomousAgents.map((a) =>
+      a.id === agent.id
+        ? { ...a, completedMissions: a.completedMissions + 1, loyalty: clamp(a.loyalty + 6, 0, 100), energy: clamp(a.energy + 10, 0, 100) }
+        : a
+    ),
+    markusBriefing: `You opened doors for ${name}'s career — their grievance eases, and their loyalty deepens.`,
+  };
+
+  const rng = mulberry32(campaign.cycle * 131 + name.length * 17 + nextGrievance);
+  if (nextGrievance <= OFFSPRING_MAX_GRIEVANCE && rng() < OFFSPRING_CHANCE) {
+    const heir = welcomeHeir(after, unexpectedOffspringName(after), offspringFocus(after));
+    if (heir.ok) after = heir.state;
+  }
+  return { state: after, ok: true, message: `Advanced ${name}'s career (${-CAREER_SOOTHE} grievance).` };
+}
+
+/** Undermine the spouse's rival in the court — a quiet kindness to the household. */
+export function zersetzSpouseRival(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  const { name } = spouse(campaign);
+  if (!name) return { state: campaign, ok: false, message: 'You have no spouse whose rival to undermine.' };
+  const rival = campaign.rivalFactions[0];
+  if (!rival) return { state: campaign, ok: false, message: 'There is no rival faction to undermine.' };
+  if (campaign.dinarii < RIVAL_ZERSETZ_COST) return { state: campaign, ok: false, message: `Requires ${RIVAL_ZERSETZ_COST} DA.` };
+
+  const base = applyKindness(campaign, RIVAL_ZERSETZ_COST, RIVAL_ZERSETZ_SOOTHE, `You undermined ${rival.leaderName} for ${name}'s sake.`);
+  if (!base.ok) return base;
+  const state = recordDeed(base.state, 'zersetzung', `Undermined ${rival.leaderName} to please ${name}.`);
+  return {
+    state: {
+      ...state,
+      rivalFactions: state.rivalFactions.map((f) =>
+        f.id === rival.id ? { ...f, influence: clamp(f.influence - 9, 0, 100), disenfranchised: f.disenfranchised || f.influence - 9 <= 20 } : f
+      ),
+    },
+    ok: true,
+    message: `Undermined ${rival.leaderName} (${-RIVAL_ZERSETZ_SOOTHE} grievance).`,
+  };
+}
+
+/** Bribe the spouse's supervisors to ease their lot. */
+export function bribeSpouseSupervisor(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  const { name } = spouse(campaign);
+  if (!name) return { state: campaign, ok: false, message: 'You have no spouse whose supervisor to bribe.' };
+  return applyKindness(campaign, SUPERVISOR_BRIBE_COST, SUPERVISOR_BRIBE_SOOTHE, `You bribed ${name}'s supervisors (${-SUPERVISOR_BRIBE_SOOTHE} grievance).`);
+}
+
+/** Commit a broken spouse to the asylum for treatment. */
+export function commitSpouseToAsylum(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  const { name, agent, state } = spouse(campaign);
+  if (!name || !agent || !state) return { state: campaign, ok: false, message: 'You have no spouse to commit.' };
+  if (state.committedToAsylum) return { state: campaign, ok: false, message: `${name} is already committed to the asylum.` };
+  if (!state.substanceAbuse && state.grievance < 95) {
+    return { state: campaign, ok: false, message: `${name} is not yet broken enough for the asylum.` };
+  }
+
+  const inmate: AsylumInmate = {
+    id: `asylum_spouse_${agent.id}`,
+    name,
+    originKind: 'citizen',
+    originId: agent.id,
+    psyche: 20,
+    disorder: 'Domestic derangement',
+    criminalRecord: 30,
+    institutionalized: true,
+    enslaved: false,
+    tortured: false,
+    committedCycle: campaign.cycle,
+  };
+
+  const next: SpouseState = {
+    ...state,
+    committedToAsylum: true,
+    abuseHousehold: false,
+    substanceAbuse: false,
+  };
+
+  return {
+    state: {
+      ...campaign,
+      spouseState: next,
+      asylumInmates: [...campaign.asylumInmates, inmate],
+      markusBriefing: `${name} was committed to the Insane Asylum for treatment. The household is quiet — for now.`,
+    },
+    ok: true,
+    message: `Committed ${name} to the asylum.`,
+  };
+}
+
+/** A Psychiatrist (or the Imperator) clears the sovereign's name and releases the spouse. */
+export function clearSpouseStigma(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  if (campaign.currentOfficeId !== 'psychiatrist' && campaign.currentOfficeId !== 'imperator') {
+    return { state: campaign, ok: false, message: 'Only a Psychiatrist (or the Imperator) may clear the household stigma.' };
+  }
+  const { name, agent, state } = spouse(campaign);
+  if (!name || !agent || !state || !state.committedToAsylum) {
+    return { state: campaign, ok: false, message: 'There is no committed spouse to absolve.' };
+  }
+  if (campaign.dinarii < ASYLUM_TREATMENT_COST) return { state: campaign, ok: false, message: `Treatment requires ${ASYLUM_TREATMENT_COST} DA.` };
+
+  const cleared = new Set([...(campaign.clearedStigmaDeeds ?? []), 'weakling' as const, 'spouse_beater' as const]);
+  const next: SpouseState = {
+    ...state,
+    committedToAsylum: false,
+    grievance: clamp(state.grievance - 50, 0, 100),
+    mood: moodForGrievance(clamp(state.grievance - 50, 0, 100)),
+    abuseToleratedCycles: 0,
+    disciplineBackfires: 0,
+  };
+  return {
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - ASYLUM_TREATMENT_COST,
+      spouseState: next,
+      clearedStigmaDeeds: Array.from(cleared),
+      asylumInmates: campaign.asylumInmates.filter((i) => i.id !== `asylum_spouse_${agent.id}`),
+      markusBriefing: `The Psychiatrist has cleared your name. ${name} returns to the household, and the brands of the doormat and the abuser are lifted.`,
+    },
+    ok: true,
+    message: `Your name is cleared; ${name} returns to the household.`,
+  };
+}
+
+/** A pet's presence and health shapes the household's happiness (see spouseDynamics). */
+
+function removePet(campaign: CampaignState, petId: string): CampaignState {
+  const active = campaign.activePetId === petId ? { activePetId: null as string | null } : {};
+  return { ...campaign, pets: campaign.pets.filter((p) => p.id !== petId), ...active };
+}
+
+/** Exile a pet — kinder than the arena, but the children will mourn it. */
+export function exilePet(campaign: CampaignState, petId: string): { state: CampaignState; ok: boolean; message: string } {
+  const pet = campaign.pets.find((p) => p.id === petId);
+  if (!pet) return { state: campaign, ok: false, message: 'Beast not found.' };
+  if (campaign.activePetId === petId) return { state: campaign, ok: false, message: 'Stand the beast down before exiling it.' };
+  const s = campaign.spouseState;
+  const next = s ? { ...s, childrenHappy: clamp((s.childrenHappy ?? 50) - 10, 0, 100) } : s;
+  return {
+    state: { ...removePet(campaign, petId), spouseState: next, markusBriefing: `${pet.name} was exiled beyond the walls. The children grieve.` },
+    ok: true,
+    message: `Exiled ${pet.name}.`,
+  };
+}
+
+/** Send a pet into the arena to die — a spectacle that pays, and wounds the children. */
+export function arenaPet(campaign: CampaignState, petId: string): { state: CampaignState; ok: boolean; message: string } {
+  const pet = campaign.pets.find((p) => p.id === petId);
+  if (!pet) return { state: campaign, ok: false, message: 'Beast not found.' };
+  if (campaign.activePetId === petId) return { state: campaign, ok: false, message: 'Stand the beast down before sending it to the sand.' };
+  const price = Math.round(pet.costDinarii * 0.5 + pet.loyalty * 2);
+  const s = campaign.spouseState;
+  const next = s ? { ...s, childrenHappy: clamp((s.childrenHappy ?? 50) - 15, 0, 100) } : s;
+  let state: CampaignState = {
+    ...removePet(campaign, petId),
+    dinarii: campaign.dinarii + price,
+    spouseState: next,
+    markusBriefing: `${pet.name} was thrown to the sand of the Amphitheatre for ${price} DA. The children watched.`,
+  };
+  state = recordDeed(state, 'harsh_punishment', `Sent ${pet.name} into the arena to die.`);
+  return { state, ok: true, message: `${pet.name} sent to the arena (+${price} DA).` };
+}
+
+/** Terminate a pet in front of the spouse and children — the cruelest farewell. */
+export function terminatePetInFrontOfFamily(campaign: CampaignState, petId: string): { state: CampaignState; ok: boolean; message: string } {
+  const pet = campaign.pets.find((p) => p.id === petId);
+  if (!pet) return { state: campaign, ok: false, message: 'Beast not found.' };
+  if (campaign.activePetId === petId) return { state: campaign, ok: false, message: 'Stand the beast down first.' };
+  const s = campaign.spouseState;
+  const next = s
+    ? {
+        ...s,
+        childrenHappy: clamp((s.childrenHappy ?? 50) - 25, 0, 100),
+        grievance: clamp(s.grievance + 10, 0, 100),
+        mood: moodForGrievance(clamp(s.grievance + 10, 0, 100)),
+      }
+    : s;
+  let state: CampaignState = {
+    ...removePet(campaign, petId),
+    spouseState: next,
+    markusBriefing: `${pet.name} was terminated before the household. The spouse and children are horrified.`,
+  };
+  state = recordDeed(state, 'harsh_punishment', `Terminated ${pet.name} in front of the family.`);
+  return { state, ok: true, message: `${pet.name} terminated before the family.` };
+}

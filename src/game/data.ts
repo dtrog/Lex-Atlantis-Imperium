@@ -74,6 +74,20 @@ export const RESOURCE_META: Record<ResourceId, { label: string; short: string; b
   voidShards: { label: 'Void Seals', short: 'VOD', basePrice: 95 },
 };
 
+/** Cyber-Roman given names, gender-aware, for auto-suggesting heirs. */
+export const HEIR_NAMES: { male: string[]; female: string[] } = {
+  male: [
+    'Augustus', 'Tiberius', 'Gaius', 'Lucius', 'Marcus', 'Quintus', 'Felix',
+    'Cassius', 'Severus', 'Aurelius', 'Maximus', 'Corvus', 'Decimus', 'Silvanus',
+    'Fabius', 'Vesper',
+  ],
+  female: [
+    'Livia', 'Aurelia', 'Octavia', 'Drusilla', 'Sabina', 'Julia', 'Agrippina',
+    'Valeria', 'Caecilia', 'Faustina', 'Cornelia', 'Flavia', 'Lucia', 'Marina',
+    'Serena', 'Veturia',
+  ],
+};
+
 export const CITIZEN_ROLES: CitizenRoleDef[] = [
   {
     id: 'arbitrator',

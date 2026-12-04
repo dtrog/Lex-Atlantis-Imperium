@@ -17,6 +17,9 @@ export interface CompanionChatDrawerProps {
   onAccuse: () => void;
   onEndCompanionship: () => void;
   onChooseCompanion: (companionId: string) => void;
+  /** When set (with a rising nonce), opens the drawer and seeds the question. */
+  seedQuestion?: string | null;
+  seedNonce?: number;
 }
 
 export const CompanionChatDrawer: React.FC<CompanionChatDrawerProps> = ({
@@ -27,6 +30,8 @@ export const CompanionChatDrawer: React.FC<CompanionChatDrawerProps> = ({
   onAccuse,
   onEndCompanionship,
   onChooseCompanion,
+  seedQuestion,
+  seedNonce,
 }) => {
   const [open, setOpen] = useState<boolean>(false);
   const [log, setLog] = useState<Array<{ role: 'player' | 'companion'; text: string }>>([]);
@@ -56,6 +61,14 @@ export const CompanionChatDrawer: React.FC<CompanionChatDrawerProps> = ({
       setOpen(true);
     }
   }, [campaign.vetting.completed]);
+
+  // A one-click "ask about the spouse" request seeds the question and opens the drawer.
+  useEffect(() => {
+    if (seedNonce && seedQuestion) {
+      setOpen(true);
+      setInput(seedQuestion);
+    }
+  }, [seedNonce]);
 
   const send = async () => {
     const text = input.trim();

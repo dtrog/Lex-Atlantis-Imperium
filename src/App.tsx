@@ -69,7 +69,19 @@ import {
   tutorHeir,
   welcomeHeir,
 } from './game/lifeSimEngine';
-import { satisfySpouseDemand, disciplineSpouse, defySpouseDemand, bribeSpouse, attemptAdultery } from './game/spouseDynamics';
+import { satisfySpouseDemand, disciplineSpouse, defySpouseDemand, bribeSpouse, attemptAdultery, applyFamilyChatOutcome } from './game/spouseDynamics';
+import {
+  giveSpouseGift,
+  complimentSpouse,
+  helpSpouseCareer,
+  zersetzSpouseRival,
+  bribeSpouseSupervisor,
+  commitSpouseToAsylum,
+  clearSpouseStigma,
+  exilePet,
+  arenaPet,
+  terminatePetInFrontOfFamily,
+} from './game/familyRelationships';
 import {
   answerVettingInquiry,
   applyForDoctrinalOffice,
@@ -79,6 +91,7 @@ import {
   issuePolityDirective,
   stepAutonomousPolity,
   vetNewAutonomousCitizen,
+  requestNewIdentity,
 } from './game/polityEngine';
 import {
   advanceGlobalCycle,
@@ -150,6 +163,7 @@ import {
   sellSlave,
   buySlave,
 } from './game/slaveEconomyEngine';
+import { sellFamilyMember } from './game/familySale';
 import {
   borrowPersonal,
   repayPersonalDebt,
@@ -158,7 +172,7 @@ import {
   transferToPersonal,
   transferToImperial,
 } from './game/financeEngine';
-import { capturePrisoner, interrogatePrisoner, makeExample, beastInterrogation } from './game/tortureEngine';
+import { capturePrisoner, interrogatePrisoner, makeExample, beastInterrogation, applyTortureAct } from './game/tortureEngine';
 import { spreadPropaganda, applyZersetzung, adjustStateControl } from './game/propagandaEngine';
 import { enslaveInmate, tortureInmate, experimentOnInmate, developWonderWeapon, deployWonderWeapon } from './game/psychwarEngine';
 import { chooseEugenicsTraits, terminateUnfitHeir, enslaveUnfitHeir, terminateUnfitLineage } from './game/eugenicsEngine';
@@ -172,6 +186,7 @@ import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeas
 import { startTournament, resolveTournament, resolveTournamentRound, buyArenaWeapon, equipArenaWeapon } from './game/arenaTournamentEngine';
 import { BeastArenaBout3D } from './components/BeastArenaBout3D';
 import { ArenaTournament3D } from './components/ArenaTournament3D';
+import { DiceRollOverlay } from './components/DiceRollOverlay';
 import { TechTreeModal } from './components/TechTreeModal';
 import { CompanionGuideModal } from './components/CompanionGuideModal';
 import { ImperialBriefingModal } from './components/ImperialBriefingModal';
@@ -260,6 +275,8 @@ export default function App() {
   const [techTreeOpen, setTechTreeOpen] = useState<boolean>(false);
   const [companionGuideOpen, setCompanionGuideOpen] = useState<boolean>(false);
   const [imperialBriefingOpen, setImperialBriefingOpen] = useState<boolean>(false);
+  const [companionSeed, setCompanionSeed] = useState<{ text: string; nonce: number } | null>(null);
+  const [diceRoll, setDiceRoll] = useState<{ title: string; result: number; sides: number } | null>(null);
   const lastOfferedMissionRef = useRef<string | null>(null);
   const [guidePolityTab, setGuidePolityTab] = useState<'citizens' | 'swarm' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle' | null>(null);
   const [interrogation3D, setInterrogation3D] = useState<{ prisonerName: string; techniqueName: string } | null>(null);
@@ -1060,6 +1077,72 @@ export default function App() {
               setCampaign(res.state);
               return { ok: res.ok, message: res.message };
             }}
+            onGiveSpouseGift={() => {
+              audioEngine.playSealStamp();
+              const res = giveSpouseGift(campaign);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onComplimentSpouse={() => {
+              audioEngine.playClick();
+              const res = complimentSpouse(campaign);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onHelpSpouseCareer={() => {
+              audioEngine.playSealStamp();
+              const res = helpSpouseCareer(campaign);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onZersetzSpouseRival={() => {
+              audioEngine.playClick();
+              const res = zersetzSpouseRival(campaign);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onBribeSpouseSupervisor={() => {
+              audioEngine.playSealStamp();
+              const res = bribeSpouseSupervisor(campaign);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onCommitSpouseToAsylum={() => {
+              audioEngine.playClick();
+              const res = commitSpouseToAsylum(campaign);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onClearSpouseStigma={() => {
+              audioEngine.playSealStamp();
+              const res = clearSpouseStigma(campaign);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onExilePet={(petId: string) => {
+              audioEngine.playClick();
+              const res = exilePet(campaign, petId);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onArenaPet={(petId: string) => {
+              audioEngine.playClick();
+              const res = arenaPet(campaign, petId);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onTerminatePetInFrontOfFamily={(petId: string) => {
+              audioEngine.playClick();
+              const res = terminatePetInFrontOfFamily(campaign, petId);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onAskCompanionAboutSpouse={() => {
+              audioEngine.playClick();
+              const spouseName = campaign.dynasty.spouseName;
+              if (!spouseName) return;
+              setCompanionSeed((prev) => ({ text: `How should I handle my spouse ${spouseName}, and what do you make of the household?`, nonce: (prev?.nonce ?? 0) + 1 }));
+            }}
             onWelcomeHeir={(heirName: string, doctrineFocus: HeirDoctrineFocus) => {
               audioEngine.playSealStamp();
               const res = welcomeHeir(campaign, heirName, doctrineFocus);
@@ -1134,6 +1217,12 @@ export default function App() {
                 if (!res.ok) showToast(res.message);
                 return res.state;
               });
+            }}
+            onSellFamilyMember={(kind, id) => {
+              audioEngine.playClick();
+              const res = sellFamilyMember(campaign, kind, id);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
             }}
             onSetActiveSlave={(slaveId) => {
               audioEngine.playClick();
@@ -1223,6 +1312,46 @@ export default function App() {
             onViewTortureDungeon3D={() => {
               audioEngine.playSealStamp();
               setTortureDungeon3D(true);
+            }}
+            onPerformTortureAct={async (description, targetNationId) => {
+              audioEngine.playAttack(true);
+              try {
+                const res = await fetch('/api/torture-act', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    playerName: campaign.profile.name,
+                    officeTitle: campaign.currentOfficeId === 'executioner' ? 'Imperial Executioner' : 'Imperial Torturer',
+                    targetName: campaign.nations.find((n) => n.id === targetNationId)?.name ?? 'the condemned',
+                    targetNationName: campaign.nations.find((n) => n.id === targetNationId)?.name ?? 'the enemy nation',
+                    description,
+                  }),
+                });
+                const graded = (await res.json()) as { wickedness?: number; dinariiReward?: number; speech?: string; error?: string };
+                if (graded.error) { showToast(graded.error); return; }
+                const result = {
+                  wickedness: graded.wickedness ?? 40,
+                  deterrence: graded.wickedness ?? 40,
+                  dinariiReward: graded.dinariiReward ?? 200,
+                  ethicalDelta: -Math.round((graded.wickedness ?? 40) / 4),
+                  spreadAbroad: graded.wickedness ?? 40,
+                  speech: graded.speech ?? '',
+                };
+                setCampaign((prev) => {
+                  const out = applyTortureAct(prev, targetNationId, result);
+                  if (!out.ok) showToast(out.message);
+                  return out.state;
+                });
+                showToast(graded.speech ?? 'The act is done.');
+              } catch {
+                showToast('The torture act could not be graded.');
+              }
+            }}
+            onRequestNewIdentity={() => {
+              audioEngine.playSealStamp();
+              const res = requestNewIdentity(campaign);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
             }}
             onViewBeastZoo3D={() => {
               audioEngine.playSealStamp();
@@ -1512,11 +1641,14 @@ export default function App() {
             }}
             onResolveTournament={(allRounds) => {
               audioEngine.playVictory();
-              setCampaign((prev) => {
-                const res = allRounds ? resolveTournament(prev) : resolveTournamentRound(prev);
-                if (!res.ok) showToast(res.message);
-                return res.state;
-              });
+              const res = allRounds ? resolveTournament(campaign) : resolveTournamentRound(campaign);
+              if (!res.ok) { showToast(res.message); return; }
+              const rounds = res.state.arenaTournament?.rounds ?? [];
+              const lastRound = rounds[rounds.length - 1];
+              if (lastRound) {
+                setDiceRoll({ title: `${lastRound.playerName} vs ${lastRound.opponentName}`, result: lastRound.roll, sides: 100 });
+              }
+              setCampaign(res.state);
             }}
             onBuyArenaWeapon={(weaponId) => {
               audioEngine.playClick();
@@ -1557,6 +1689,9 @@ export default function App() {
               const res = resolveFamilyArgumentByChat(campaign, text);
               setCampaign(res.state);
               return { ok: res.ok, message: res.message };
+            }}
+            onApplyFamilyChatOutcome={(memberId, message) => {
+              setCampaign((prev) => applyFamilyChatOutcome(prev, memberId, message));
             }}
             onDecreeChildPunishment={(punishment) => {
               audioEngine.playSealStamp();
@@ -2332,9 +2467,20 @@ export default function App() {
         />
       )}
 
+      {diceRoll && (
+        <DiceRollOverlay
+          title={diceRoll.title}
+          result={diceRoll.result}
+          sides={diceRoll.sides}
+          onClose={() => setDiceRoll(null)}
+        />
+      )}
+
       {screen === 'playing' && (
         <CompanionChatDrawer
           campaign={campaign}
+          seedQuestion={companionSeed?.text ?? null}
+          seedNonce={companionSeed?.nonce ?? 0}
           onArgue={(choice) => {
             audioEngine.playClick();
             setCampaign((prev) => argueWithCompanion(prev, choice));

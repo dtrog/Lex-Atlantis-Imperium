@@ -108,11 +108,14 @@ export function normalizeCampaignState(
     swarmLanguages: Array.isArray(cloned.swarmLanguages) ? cloned.swarmLanguages : [],
     linguaFrancaAdopted: Boolean(cloned.linguaFrancaAdopted),
     deeds: Array.isArray(cloned.deeds) ? cloned.deeds : [],
+    clearedStigmaDeeds: Array.isArray(cloned.clearedStigmaDeeds) ? cloned.clearedStigmaDeeds : [],
     notoriety: typeof cloned.notoriety === 'number' ? cloned.notoriety : 0,
     foodStockpile: typeof cloned.foodStockpile === 'number' ? cloned.foodStockpile : 100,
     personalDebt: typeof cloned.personalDebt === 'number' ? cloned.personalDebt : 0,
     imperialTreasury: typeof cloned.imperialTreasury === 'number' ? cloned.imperialTreasury : 2000,
     imperialDebt: typeof cloned.imperialDebt === 'number' ? cloned.imperialDebt : 0,
+    debtCrisis: Boolean(cloned.debtCrisis),
+    debtCrisisCycles: typeof cloned.debtCrisisCycles === 'number' ? cloned.debtCrisisCycles : 0,
     prisoners: Array.isArray(cloned.prisoners) ? cloned.prisoners : [],
     propagandaCampaigns: Array.isArray(cloned.propagandaCampaigns) ? cloned.propagandaCampaigns : [],
     zersetzungRecords: Array.isArray(cloned.zersetzungRecords) ? cloned.zersetzungRecords : [],
@@ -135,7 +138,15 @@ export function normalizeCampaignState(
     assignedMission: cloned.assignedMission ?? null,
     activeAuthorityGrant: cloned.activeAuthorityGrant ?? null,
     newsAutoBriefing: cloned.newsAutoBriefing ?? null,
-    spouseState: cloned.spouseState ?? null,
+    spouseState:
+      cloned.spouseState && typeof cloned.spouseState === 'object'
+        ? {
+            ...cloned.spouseState,
+            childrenHappy: typeof (cloned.spouseState as { childrenHappy?: number }).childrenHappy === 'number' ? (cloned.spouseState as { childrenHappy?: number }).childrenHappy : 50,
+            abuseToleratedCycles: typeof (cloned.spouseState as { abuseToleratedCycles?: number }).abuseToleratedCycles === 'number' ? (cloned.spouseState as { abuseToleratedCycles?: number }).abuseToleratedCycles : 0,
+            disciplineBackfires: typeof (cloned.spouseState as { disciplineBackfires?: number }).disciplineBackfires === 'number' ? (cloned.spouseState as { disciplineBackfires?: number }).disciplineBackfires : 0,
+          }
+        : null,
     lineageLaws: Array.isArray(cloned.lineageLaws) ? cloned.lineageLaws : [],
     imperialDictates: Array.isArray(cloned.imperialDictates) ? cloned.imperialDictates : [],
     imperialSuspicion: typeof cloned.imperialSuspicion === 'number' ? cloned.imperialSuspicion : 0,
