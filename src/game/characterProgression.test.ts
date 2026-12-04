@@ -34,7 +34,8 @@ test('rollCharacterStats is deterministic per seed and varies the baseline', () 
   );
   assert.ok(differs, 'different seeds produce different stat spreads');
   for (const k of Object.keys(a.stats) as Array<keyof typeof a.stats>) {
-    assert.ok(a.stats[k] >= 3 && a.stats[k] <= 12, `${k} stays in the 3-12 band`);
+    const value = a.stats[k] ?? 0; // luck is optional on CharacterStats; rolled stats always carry it
+    assert.ok(value >= 3 && value <= 12, `${k} stays in the 3-12 band`);
   }
 });
 
@@ -107,7 +108,7 @@ test('winning combat levels the character and grows a stat through experience', 
   state = applyCombatOutcome(state, outcome);
   assert.ok(state.level > 1, 'combat victory levels the character');
   const grown = (Object.keys(before) as Array<keyof typeof before>).filter(
-    (k) => (state.characterStats[k] ?? 0) > before[k]
+    (k) => (state.characterStats[k] ?? 0) > (before[k] ?? 0)
   );
   assert.ok(grown.length >= 1, 'at least one stat grows from experience');
   assert.ok(

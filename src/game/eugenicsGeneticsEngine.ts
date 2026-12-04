@@ -35,7 +35,7 @@ export function computeGeneticPurity(campaign: CampaignState): number {
   return Math.round((total / campaign.slaves.length / 72) * 100);
 }
 
-const STAT_KEYS: Array<keyof Slave['stats']> = ['might', 'agility', 'intellect', 'charisma', 'cunning', 'resilience'];
+const STAT_KEYS: Array<Exclude<keyof Slave['stats'], 'luck'>> = ['might', 'agility', 'intellect', 'charisma', 'cunning', 'resilience'];
 
 /** Experiment on a slave's genetics — refine the stock, with a mutation risk. */
 export function experimentGenetics(

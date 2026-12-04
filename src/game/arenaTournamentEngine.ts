@@ -27,6 +27,7 @@ import { beastPower } from './beastArenaEngine';
 import { consumeSentient } from './beastLabEngine';
 import { ARENA_XP_PARTICIPATION, ARENA_XP_WIN, fighterPowerBonus, grantFighterXp } from './fighterProgression';
 import { recordDeed } from './deedsEngine';
+import { favourRoll, luckBias, luckOf } from './attributes';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -400,6 +401,7 @@ export function startTournament(
     bracketSize: BRACKET_SIZE,
     fighters,
     playerKey: player.key,
+    playerLuck: luckOf(campaign.characterStats),
     playerFighter: player,
     rounds: [],
     status: 'running',
@@ -435,6 +437,7 @@ function runRound(tournament: ArenaTournament): RoundOutcome {
   const winners: ArenaFighter[] = [];
   const rounds = [...tournament.rounds];
   let playerEliminated = false;
+  const luckBiasValue = luckBias({ luck: tournament.playerLuck });
 
   for (let i = 0; i + 1 < fighters.length; i += 2) {
     const a = fighters[i];
@@ -445,7 +448,9 @@ function runRound(tournament: ArenaTournament): RoundOutcome {
 
     const seed = tournament.cycle * 1009 + tournament.id.length * 131 + round * 57 + a.key.length * 17 + b.key.length * 11;
     const aWinChance = clamp(a.power / (a.power + b.power), 0.08, 0.92);
-    const aWon = roll01(seed) < aWinChance;
+    // Luck tilts only the bouts the sovereign fights in: a win for side A needs a low roll.
+    const boutRoll = playerInPair ? favourRoll(roll01(seed), luckBiasValue, playerIsA) : roll01(seed);
+    const aWon = boutRoll < aWinChance;
     const winner = aWon ? a : b;
     winners.push(winner);
 
@@ -461,7 +466,7 @@ function runRound(tournament: ArenaTournament): RoundOutcome {
         playerPower,
         opponentPower: opponent.power,
         playerWon,
-        roll: roll01(seed),
+        roll: boutRoll,
         note: playerWon
           ? `${playerIsA ? a.name : b.name} overcomes ${opponent.name}.`
           : `${opponent.name} bests ${playerIsA ? a.name : b.name} on the sand.`,

@@ -1,4 +1,5 @@
 import { appendCulturaeEvent } from './culturaeEngine';
+import { LUCK_NEUTRAL, courtshipGate, friendshipGate } from './attributes';
 import { conversationSuccess } from './deedsEngine';
 import { generatePersona } from './characterGeneration';
 import {
@@ -190,19 +191,19 @@ export function computeInitialStatsAndSkills(
 ): { stats: CharacterStats; skills: CivicSkills; ethicalScore: number } {
   const roleBase: Record<CitizenRoleId, { stats: CharacterStats; skills: CivicSkills }> = {
     arbitrator: {
-      stats: { might: 6, agility: 5, intellect: 8, charisma: 7, cunning: 6, resilience: 6 },
+      stats: { might: 6, agility: 5, intellect: 8, charisma: 7, cunning: 6, resilience: 6, luck: LUCK_NEUTRAL },
       skills: { brawling: 3, stealthThievery: 2, persuasion: 5, bartering: 4, blacksmithing: 2, jurisprudence: 6 },
     },
     tactician: {
-      stats: { might: 8, agility: 6, intellect: 6, charisma: 5, cunning: 5, resilience: 8 },
+      stats: { might: 8, agility: 6, intellect: 6, charisma: 5, cunning: 5, resilience: 8, luck: LUCK_NEUTRAL },
       skills: { brawling: 6, stealthThievery: 2, persuasion: 3, bartering: 3, blacksmithing: 5, jurisprudence: 3 },
     },
     magnate: {
-      stats: { might: 5, agility: 6, intellect: 7, charisma: 8, cunning: 7, resilience: 5 },
+      stats: { might: 5, agility: 6, intellect: 7, charisma: 8, cunning: 7, resilience: 5, luck: LUCK_NEUTRAL },
       skills: { brawling: 2, stealthThievery: 4, persuasion: 6, bartering: 7, blacksmithing: 3, jurisprudence: 4 },
     },
     inquisitor: {
-      stats: { might: 6, agility: 8, intellect: 6, charisma: 5, cunning: 8, resilience: 5 },
+      stats: { might: 6, agility: 8, intellect: 6, charisma: 5, cunning: 8, resilience: 5, luck: LUCK_NEUTRAL },
       skills: { brawling: 4, stealthThievery: 6, persuasion: 4, bartering: 3, blacksmithing: 2, jurisprudence: 4 },
     },
   };
@@ -271,7 +272,7 @@ export function rollCharacterStats(
     const roll = 3 + Math.floor(rng() * 16); // 3..18 (3d6-flavoured)
     const delta = Math.max(-3, Math.min(3, Math.round((roll - 10) / 2)));
     diceRolls[key] = roll;
-    stats[key] = clampStat(base.stats[key] + delta);
+    stats[key] = clampStat((base.stats[key] ?? LUCK_NEUTRAL) + delta);
   });
   return { stats, skills: base.skills, ethicalScore: base.ethicalScore, diceRolls, seed };
 }
@@ -298,6 +299,9 @@ export function courtAgent(
 ): { state: CampaignState; ok: boolean; message: string; affinityDelta: number } {
   const agent = campaign.autonomousAgents.find((a) => a.id === agentId);
   if (!agent) return { state: campaign, ok: false, message: 'Citizen not found.', affinityDelta: 0 };
+
+  const statGate = courtshipGate(campaign.characterStats, agent.name, campaign.profile.name);
+  if (!statGate.allowed) return { state: campaign, ok: false, message: statGate.reason, affinityDelta: 0 };
 
   const alignmentGap = Math.abs(campaign.ethicalScore - agent.ethicalScore);
   if (alignmentGap > 50) {
@@ -435,6 +439,11 @@ export function interactWithCitizen(
   const agent = campaign.autonomousAgents.find((a) => a.id === agentId);
   if (!agent) {
     return { state: campaign, success: false, summary: 'Citizen not found.' };
+  }
+
+  if (action === 'converse' || action === 'swear_bond') {
+    const friendGate = friendshipGate(campaign.characterStats, agent.name);
+    if (!friendGate.allowed) return { state: campaign, success: false, summary: friendGate.reason };
   }
 
   let nextEthical = campaign.ethicalScore;

@@ -11,6 +11,7 @@ import type { CampaignState, DynastyHeir, SpouseDemand, SpouseMood, SpouseState 
 import { mulberry32 } from './lifeSimEngine';
 import { consumeSentient } from './beastLabEngine';
 import { recordDeed } from './deedsEngine';
+import { favourRoll, luckBias, statValue, weaknessExposure } from './attributes';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -83,6 +84,49 @@ function spouseEvil(campaign: CampaignState): boolean {
   return (agent?.ethicalScore ?? 0) < -20;
 }
 
+/**
+ * A weak sovereign (Might below the threshold) is more easily struck at home:
+ * an embittered spouse may strike them, and a rebellious child with low
+ * affinity may lash out too. Strength is the only deterrent, so the chance
+ * scales with the Might deficit and the household's hostility.
+ */
+function stepHouseholdViolence(campaign: CampaignState, spouseNext: SpouseState): CampaignState {
+  const exposure = weaknessExposure(campaign.characterStats);
+  if (exposure <= 0) return campaign;
+  const spouse = campaign.dynasty.spouseName ?? 'Your spouse';
+  const might = statValue(campaign.characterStats, 'might');
+  let state = campaign;
+
+  const spouseHostility = clamp((spouseNext.grievance - 40) / 60, 0, 1);
+  if (spouseHostility > 0) {
+    const rng = mulberry32(campaign.cycle * 6029 + Math.round(spouseNext.grievance) * 17 + might * 101 + spouse.length);
+    if (rng() < exposure * spouseHostility) {
+      state = {
+        ...state,
+        dominance: clamp(state.dominance - 3, 0, 100),
+        markusBriefing: `${spouse} struck you in the household. Weakness invites blows — and the court hears of it.`,
+      };
+    }
+  }
+
+  const rebel = campaign.dynasty.heirs.find((h) => h.affinity < 0 && h.autonomyMood === 'Rebellious');
+  if (rebel) {
+    const rng = mulberry32(campaign.cycle * 6053 + rebel.id.length * 37 + might * 53);
+    if (rng() < exposure * 0.5) {
+      state = {
+        ...state,
+        dominance: clamp(state.dominance - 1, 0, 100),
+        dynasty: {
+          ...state.dynasty,
+          heirs: state.dynasty.heirs.map((h) => (h.id === rebel.id ? { ...h, affinity: clamp(h.affinity - 3, -100, 100) } : h)),
+        },
+        markusBriefing: `${rebel.name} struck you — a child who sees the sovereign's weakness. The household is no longer safe.`,
+      };
+    }
+  }
+  return state;
+}
+
 /** Advance the spouse's temperament one cycle. */
 export function stepSpouseDynamics(campaign: CampaignState): CampaignState {
   const spouse = campaign.dynasty.spouseName;
@@ -132,6 +176,8 @@ export function stepSpouseDynamics(campaign: CampaignState): CampaignState {
       markusBriefing: `${spouse} is lashing out at the household — the children and slaves bear it.`,
     };
   }
+
+  state = stepHouseholdViolence(state, next);
 
   if (next.runaway) {
     // A vengeful, evil spouse may turn on the sovereign instead of fleeing.
@@ -230,7 +276,8 @@ export function disciplineSpouse(campaign: CampaignState): { state: CampaignStat
 
   const rng = mulberry32(campaign.cycle * 6173 + s.grievance * 31);
   const backfireChance = s.grievance >= 70 ? 0.5 : 0.2;
-  const backfires = rng() < backfireChance;
+  // Luck tilts the dice against a backfire: a lucky sovereign's discipline usually lands.
+  const backfires = favourRoll(rng(), luckBias(campaign.characterStats), false) < backfireChance;
 
   const nextGrievance = clamp(s.grievance + (backfires ? 18 : -30), 0, 100);
   const disciplineBackfires = (s.disciplineBackfires ?? 0) + (backfires ? 1 : 0);
@@ -311,7 +358,8 @@ export function attemptAdultery(
   if (!slave) return { state: campaign, ok: false, message: 'Choose a living slave.' };
 
   const rng = mulberry32(campaign.cycle * 4051 + slaveId.length * 23 + spouse.length * 11);
-  const caught = rng() < 0.5;
+  // Luck tilts the dice toward the affair going unnoticed.
+  const caught = favourRoll(rng(), luckBias(campaign.characterStats), false) < 0.5;
 
   if (!caught) {
     // A hidden bastard heir, usable in the child games.

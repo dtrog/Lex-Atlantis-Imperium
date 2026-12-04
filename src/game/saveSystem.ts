@@ -1,3 +1,4 @@
+import { luckOf } from './attributes';
 import { getOfficeDef } from './polityEngine';
 import {
   createInitialHandoffs,
@@ -94,6 +95,8 @@ export function normalizeCampaignState(
   const enrichedAgents = enrichAgentsWithSpecializations(cloned.autonomousAgents, swarms);
   return {
     ...cloned,
+    // Saves made before luck existed get the neutral baseline (see attributes.ts).
+    characterStats: { ...cloned.characterStats, luck: luckOf(cloned.characterStats) },
     activeNewsEvents: Array.isArray(cloned.activeNewsEvents) ? cloned.activeNewsEvents : [],
     standingMissions: Array.isArray(cloned.standingMissions) ? cloned.standingMissions : [],
     sleeperCells: Array.isArray(cloned.sleeperCells) ? cloned.sleeperCells : [],

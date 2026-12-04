@@ -234,6 +234,8 @@ export interface CharacterStats {
   charisma: number;
   cunning: number;
   resilience: number;
+  /** Fortune: tilts deterministic dice toward (or away from) the sovereign. Optional for older saves; backfilled on load. */
+  luck?: number;
 }
 
 export interface CivicSkills {
@@ -481,6 +483,8 @@ export interface ArenaTournament {
   bracketSize: number;
   fighters: ArenaFighter[];
   playerKey: string;
+  /** The sovereign's luck when the tournament opened — fixes the dice tilt for every bout in it. */
+  playerLuck?: number;
   /** The player's own fighter, kept separate so it survives their elimination. */
   playerFighter: ArenaFighter;
   rounds: ArenaRoundResult[];

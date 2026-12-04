@@ -1,4 +1,5 @@
 import { appendCulturaeEvent } from './culturaeEngine';
+import { officeAttributeShortfalls } from './attributes';
 import { deriveAgentSpecialization, stepSwarmSimulation } from './swarmEngine';
 import { canPerformAction } from './actionGating';
 import { generatePersona, suggestHeirNames } from './characterGeneration';
@@ -1159,6 +1160,8 @@ export function checkOfficeEligibility(
   if (missionsWon < def.requirements.minMissions) {
     reasons.push(`Requires ${def.requirements.minMissions} Sieges/Assassinations/Schemes (current: ${missionsWon}).`);
   }
+
+  reasons.push(...officeAttributeShortfalls(officeId, def.rank, campaign.characterStats));
 
   if (campaign.dinarii < def.requirements.applicationFee) {
     reasons.push(`Requires ${def.requirements.applicationFee} DA filing fee (current: ${campaign.dinarii} DA).`);
