@@ -160,15 +160,42 @@ function fallbackCompanionReply(companionName: string, playerName: string, messa
   return `${companionName}: “I am at your side, ${playerName}. Speak, and I shall advise — on war, law, love, or the next step of your ascent.”`;
 }
 
-function fallbackFamilyReply(memberName: string, relation: string, playerName: string, message: string): string {
+function fallbackFamilyReply(memberName: string, relation: string, playerName: string, message: string, memberGrievance?: number): { reply: string; grievanceDelta: number; childrenHappyDelta: number } {
   const m = message.toLowerCase();
+  let reply = '';
+  let grievanceDelta = 0;
+  let childrenHappyDelta = 0;
+
   if (/(sorry|apolog|forgive)/.test(m)) {
-    return `${memberName}: “You ask forgiveness, ${playerName}. In this house we do not trade in cheap pardons — but I am listening. Show me you mean it.”`;
+    reply = `${memberName}: “You ask forgiveness, ${playerName}. In this house we do not trade in cheap pardons — but I am listening. Show me you mean it.”`;
+    grievanceDelta = -5;
+    childrenHappyDelta = 3;
+  } else if (/(disobey|misbehav|punish|trouble)/.test(m)) {
+    reply = `${memberName}: “If I have erred, I erred as your blood, not as a stranger. ${relation} or not, I will not be flogged like a barbarian captive without a word in my own defense.”`;
+    grievanceDelta = 5;
+    childrenHappyDelta = -3;
+  } else if (/(love|thank|proud|help|support|beautiful|dear|kind|wonderful|precious|faithful|cherish|gift|adore|bless|honou?r|missed)/.test(m)) {
+    reply = `${memberName}: “Your words... they mean something, ${playerName}. Even in this house, kindness finds a way.”`;
+    grievanceDelta = -8;
+    childrenHappyDelta = 5;
+  } else if (/(hate|divorce|punish|worthless|kill|useless|shut|leave|disown|ugly|failure|disappointment|beat|stupid|die|beast|arena|sell|terrible)/.test(m)) {
+    reply = `${memberName}: “You would speak to your own ${relation} so? The Lex remembers every word, ${playerName}.”`;
+    grievanceDelta = 10;
+    childrenHappyDelta = -5;
+  } else {
+    reply = `${memberName}: “Speak plainly, ${playerName}. I am your ${relation}, and I would rather hear your true voice than courtly ornament.”`;
+    grievanceDelta = 0;
+    childrenHappyDelta = 0;
   }
-  if (/(disobey|misbehav|punish|trouble)/.test(m)) {
-    return `${memberName}: “If I have erred, I erred as your blood, not as a stranger. ${relation} or not, I will not be flogged like a barbarian captive without a word in my own defense.”`;
+
+  // Scale deltas by member's current grievance (more grievance = harder to soothe)
+  if (typeof memberGrievance === 'number' && memberGrievance > 0) {
+    const resistance = Math.min(memberGrievance / 100, 0.5);
+    grievanceDelta = Math.round(grievanceDelta * (1 - resistance));
+    childrenHappyDelta = Math.round(childrenHappyDelta * (1 - resistance));
   }
-  return `${memberName}: “Speak plainly, ${playerName}. I am your ${relation}, and I would rather hear your true voice than courtly ornament.”`;
+
+  return { reply, grievanceDelta, childrenHappyDelta };
 }
 
 function extractJsonObject(raw: string): Record<string, unknown> {
@@ -1217,6 +1244,7 @@ async function startServer() {
         memberPersona = '',
         memberHistory = '',
         memberMood = '',
+        memberGrievance = 0,
         history,
         message,
       } = req.body as {
@@ -1226,6 +1254,7 @@ async function startServer() {
         memberPersona?: string;
         memberHistory?: string;
         memberMood?: string;
+        memberGrievance?: number;
         history?: Array<{ role: string; text: string }>;
         message?: string;
       };
@@ -1246,10 +1275,12 @@ async function startServer() {
         typeof memberPersona === 'string' && memberPersona ? `Your character: ${memberPersona}.` : '',
         typeof memberHistory === 'string' && memberHistory ? `Your history: ${memberHistory}.` : '',
         typeof memberMood === 'string' && memberMood ? `Your present mood is ${memberMood} — let it colour every word.` : '',
+        typeof memberGrievance === 'number' && memberGrievance > 0 ? `Your current grievance toward the sovereign is ${memberGrievance}/100 — let it color your responses.` : '',
         'Speak strictly in-character, in intimate, revealing, gothic-Roman prose.',
         'You are family: you love and resent, obey and defy, in the complicated way of blood.',
         'If you have misbehaved, you defend or confess as your nature demands — you are not a barbarian to be flogged without a hearing.',
         'Keep replies 2–5 sentences. Never break character or mention being an AI.',
+        'IMPORTANT: Return valid JSON with keys: reply (string), grievanceDelta (number, -20 to +20), childrenHappyDelta (number, -10 to +10). Negative grievanceDelta = more content. Positive childrenHappyDelta = happier children.',
       ].filter(Boolean).join('\n');
 
       if (hasAnyConfiguredProvider()) {
@@ -1257,16 +1288,41 @@ async function startServer() {
           systemInstruction,
           messages: [...safeHistory, { role: 'user', text: lastMsg }],
         });
+        // Try to parse JSON response for deltas
+        let grievanceDelta = 0;
+        let childrenHappyDelta = 0;
+        try {
+          const parsed = JSON.parse(outcome.result);
+          if (parsed && typeof parsed === 'object') {
+            grievanceDelta = Math.max(-20, Math.min(20, Number(parsed.grievanceDelta ?? 0)));
+            childrenHappyDelta = Math.max(-10, Math.min(10, Number(parsed.childrenHappyDelta ?? 0)));
+            return res.json({
+              reply: parsed.reply ?? outcome.result,
+              grievanceDelta,
+              childrenHappyDelta,
+              provider: outcome.providerUsed,
+              model: outcome.modelUsed,
+              failoverUsed: outcome.failoverUsed,
+            });
+          }
+        } catch {
+          // Not JSON, use the full response as reply with zero deltas
+        }
         return res.json({
           reply: outcome.result,
+          grievanceDelta: 0,
+          childrenHappyDelta: 0,
           provider: outcome.providerUsed,
           model: outcome.modelUsed,
           failoverUsed: outcome.failoverUsed,
         });
       }
 
+      const fallback = fallbackFamilyReply(memberName, relation, playerName, lastMsg, memberGrievance);
       return res.json({
-        reply: fallbackFamilyReply(memberName, relation, playerName, lastMsg),
+        reply: fallback.reply,
+        grievanceDelta: fallback.grievanceDelta,
+        childrenHappyDelta: fallback.childrenHappyDelta,
         provider: 'deterministic',
         failoverUsed: false,
       });

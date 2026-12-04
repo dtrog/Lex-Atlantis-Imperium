@@ -69,7 +69,7 @@ import {
   tutorHeir,
   welcomeHeir,
 } from './game/lifeSimEngine';
-import { satisfySpouseDemand, disciplineSpouse, defySpouseDemand, bribeSpouse, attemptAdultery, applyFamilyChatOutcome } from './game/spouseDynamics';
+import { satisfySpouseDemand, disciplineSpouse, defySpouseDemand, bribeSpouse, attemptAdultery as attemptAdulteryCore, applyFamilyChatOutcome } from './game/spouseDynamics';
 import {
   giveSpouseGift,
   complimentSpouse,
@@ -1073,7 +1073,7 @@ export default function App() {
             onAdultery={() => {
               audioEngine.playClick();
               const slave = campaign.slaves.find((s) => s.health > 0);
-              const res = slave ? attemptAdultery(campaign, slave.id) : { state: campaign, ok: false, message: 'You have no slave.' };
+              const res = slave ? attemptAdulteryCore(campaign, slave.id) : { state: campaign, ok: false, message: 'You have no slave.' };
               setCampaign(res.state);
               return { ok: res.ok, message: res.message };
             }}
@@ -1690,8 +1690,8 @@ export default function App() {
               setCampaign(res.state);
               return { ok: res.ok, message: res.message };
             }}
-            onApplyFamilyChatOutcome={(memberId, message) => {
-              setCampaign((prev) => applyFamilyChatOutcome(prev, memberId, message));
+            onApplyFamilyChatOutcome={(memberId, message, grievanceDelta, childrenHappyDelta) => {
+              setCampaign((prev) => applyFamilyChatOutcome(prev, memberId, message, grievanceDelta, childrenHappyDelta));
             }}
             onDecreeChildPunishment={(punishment) => {
               audioEngine.playSealStamp();

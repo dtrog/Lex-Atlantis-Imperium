@@ -407,22 +407,29 @@ export function chatWarmth(message: string): number {
  * Apply a family chat exchange to the relationship: kind words ease the
  * spouse's grievance or raise a child's affinity; cruel words do the reverse.
  * `memberId` is null for the spouse, otherwise a heir id.
+ * Now accepts optional grievanceDelta/childrenHappyDelta from LLM response.
  */
 export function applyFamilyChatOutcome(
   campaign: CampaignState,
   memberId: string | null,
-  message: string
+  message: string,
+  grievanceDelta?: number,
+  childrenHappyDelta?: number
 ): CampaignState {
   const warmth = chatWarmth(message);
-  if (warmth === 0) return campaign;
+  // Use LLM deltas if provided, otherwise fall back to warmth-based calculation
+  const gDelta = typeof grievanceDelta === 'number' ? grievanceDelta : -warmth;
+  const cDelta = typeof childrenHappyDelta === 'number' ? childrenHappyDelta : warmth; // use warmth for children when no LLM delta
+  if (gDelta === 0 && cDelta === 0 && warmth === 0) return campaign;
 
   if (memberId == null) {
     const s = campaign.spouseState;
     if (!s) return campaign;
-    const nextGrievance = clamp(s.grievance - warmth, 0, 100);
+    const nextGrievance = clamp(s.grievance + gDelta, 0, 100);
+    const nextChildrenHappy = clamp((s.childrenHappy ?? 50) + cDelta, 0, 100);
     return {
       ...campaign,
-      spouseState: { ...s, grievance: nextGrievance, mood: moodForGrievance(nextGrievance) },
+      spouseState: { ...s, grievance: nextGrievance, childrenHappy: nextChildrenHappy, mood: moodForGrievance(nextGrievance) },
     };
   }
 
@@ -433,8 +440,14 @@ export function applyFamilyChatOutcome(
     dynasty: {
       ...campaign.dynasty,
       heirs: campaign.dynasty.heirs.map((h) =>
-        h.id === memberId ? { ...h, affinity: clamp(h.affinity + warmth, -100, 100) } : h
+        h.id === memberId ? { ...h, affinity: clamp(h.affinity + cDelta, -100, 100) } : h
       ),
     },
+    spouseState: campaign.spouseState
+      ? {
+          ...campaign.spouseState,
+          childrenHappy: clamp((campaign.spouseState.childrenHappy ?? 50) + cDelta, 0, 100),
+        }
+      : undefined,
   };
 }

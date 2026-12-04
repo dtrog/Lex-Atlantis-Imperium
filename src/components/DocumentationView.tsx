@@ -93,7 +93,7 @@ const FEATURE_CARDS = [
   },
   {
     title: 'War Table, Live Geopolitics & Data Sanctuaries',
-    clause: 'Google Search Grounding · Aether Compute Power',
+    clause: 'Live News & OpenStreetMap · Aether Compute Power',
     image: ASSET_PATHS.loreSanctuary,
     summary:
       'Parse live real-world AI regulation and geopolitical news into fictional theater crises, deploy counter-doctrine ops, build AMS trade routes, and secure Promethium & Aether Cores to power autonomous compute sanctuaries.',
@@ -700,9 +700,9 @@ export const DocumentationView: React.FC<DocumentationViewProps> = ({ onStartDem
             2. Tactical 6×5 Elemental Combos
           </h4>
           <ul className="text-xs text-[#C8D0DF] space-y-1.5 leading-relaxed">
-            <li><strong className="text-[#F5DBA0]">Promethium Overload (1.5× + AoE):</strong> Ignite a <em>Charged</em> enemy with Pyro or strike an <em>Oiled</em> enemy with Volt.</li>
-            <li><strong className="text-[#7CE0C9]">Thermal Shatter (1.6× Ignores Armor):</strong> Hit a <em>Frosted</em> enemy with Pyro, or freeze an <em>Oiled</em> enemy with Cryo.</li>
-            <li><strong className="text-[#C792E8]">Void Rupture (1.55× + Stun):</strong> Strike any primed target with Void energy to stun and shred defenses.</li>
+            <li><strong className="text-[#F5DBA0]">Overload Detonation (1.55× + AoE):</strong> Ignite a <em>Charged</em> enemy with Pyro or strike an <em>Oiled</em> enemy with Volt.</li>
+            <li><strong className="text-[#7CE0C9]">Thermal Shatter (1.8× Ignores Armor):</strong> Hit a <em>Frosted</em> enemy with Pyro, or freeze an <em>Oiled</em> enemy with Cryo.</li>
+            <li><strong className="text-[#C792E8]">Lex Annihilation (1.5× + Shield Break):</strong> Strike any primed target with Void energy to break shields and heal for 50% of damage dealt.</li>
             <li><strong className="text-[#E0B04E]">Allies & Beasts:</strong> Your active Pet/Wild Beast and enlisted Spouse/Child/Citizen deploy right beside you on the grid!</li>
           </ul>
         </section>

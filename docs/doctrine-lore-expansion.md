@@ -5,8 +5,14 @@ This document accompanies the new lore module
 what was extracted, which doctrine sections were previously under-covered, and the
 concrete art/graphics recommendations for turning the new lore into imagery.
 
-> No existing source files were modified. Only two new files were created:
-> `src/game/expandedDoctrineLore.ts` and this document.
+> **Authoring note (historical).** This section records the original expansion:
+> no existing source files were modified at authoring time — only two new files were
+> created, `src/game/expandedDoctrineLore.ts` and this document.
+>
+> **Since then**, the lore has been *integrated*, not left unconsumed: `culturaeEngine.ts`
+> imports `NEW_CODEX_STORIES` from `expandedDoctrineLore` and seeds them into the
+> in-game Culturae chronicle, so the expansion now feeds live play rather than merely
+> sitting beside the game.
 
 ---
 

@@ -6,7 +6,7 @@
 
 ## 1. Finding & Acquiring Beasts
 
-Beasts live in the **Imperial Menagerie** (Polity → Lineage tab → "Imperial Menagerie: Pets & Wild Beasts"). Four bloodlines exist:
+Beasts live in the **Imperial Menagerie** (Polity → Lineage tab → "Imperial Menagerie: Pets & Wild Beasts"). Four **starter / classic** beasts are available from the outset:
 
 | Beast | Species | Origin | Cost | HP · ATK · ARM · MOV | Ability |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -19,9 +19,9 @@ Beasts live in the **Imperial Menagerie** (Polity → Lineage tab → "Imperial 
 - **Wild Beasts** (panther, wolf) must be **tamed** — pay the cost, gain +10 loyalty, and set it as your **active companion**.
 - The active beast deploys as a controllable ally on every battlefield (sieges, brawls, Gladiator Games) and is treated as an NPC ally once deployed.
 
-### The full menagerie (25 bloodlines)
+### The full menagerie (25 beasts in all)
 
-The roster spans three bloodlines — **the animal kingdom**, **lycanthropy**, and **myth** — and each carries one of six abilities (Ferocious Maul, Shadow Pounce, Talon Swoop, Goring Charge, Venom Spit, Scorching Roar).
+Beyond the four classic starters, the roster spans three further bloodlines — **the animal kingdom**, **lycanthropy**, and **myth** — for **25 beasts total** (`lifeSimEngine.ts`), each carrying one of six abilities (Ferocious Maul, Shadow Pounce, Talon Swoop, Goring Charge, Venom Spit, Scorching Roar).
 
 | Bloodline | Beasts |
 | :--- | :--- |

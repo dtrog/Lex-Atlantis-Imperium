@@ -13,7 +13,7 @@ This manual covers every playable theater, economy mechanic, audience system, fa
 From the Title Screen, click **Customize Citizen** to forge your sovereign identity:
 
 - **Gender & Titles:** Choose **Male** (*Dominus / Imperator Atlantis*) or **Female** (*Domina / Imperatrix Atlantis*). Titles, council forms of address, and dynasty records dynamically match your choice.
-- **Archetype & House Sigil:** Select *Arbitrator*, *Inquisitor*, or *Praetorian* and claim a heraldic House Sigil (*Aquila*, *Eclipse*, *Scales*, or *Trident*).
+- **Archetype & House Sigil:** Select one of four archetypes — *Shadow Arbitrator*, *Imperial Tactician*, *Merchant Magnate*, or *Aether Inquisitor* — and claim a heraldic House Sigil (*Aquila*, *Eclipse*, *Scales*, or *Trident*).
 - **Sworn AI Companion:** Bind *Sentinel-IV* (tactical & security), *Justiciar-VII* (jurisprudence & ethics), or *Logician-XII* (macro-strategy & systems).
 - **2 Defining Traits:** Combine traits such as *Ascetic Jurist*, *Silver-Tongued*, *Shadow-Fingered*, *Ruthless Machiavellian*, or *Benevolent Steward*.
 - **6 Core Attributes:** `Might (MGT)`, `Agility (AGI)`, `Intellect (INT)`, `Charisma (CHA)`, `Cunning (CUN)`, `Resilience (RES)`.
@@ -27,7 +27,7 @@ From the Title Screen, click **Customize Citizen** to forge your sovereign ident
 
 ---
 
-## 2. Polity Theater: Mission 1 Vetting (`§9999.9999`) & 8-Rank Career Ladder
+## 2. Polity Theater: Mission 1 Vetting (`§9999.9999`) & the 8-Rank Ascent
 
 ![Basilica of Precedent — Doctrinal Offices](../src/assets/images/lore_doctrine_basilica_1796066279679.jpg)
 
@@ -37,10 +37,11 @@ Every campaign opens in the **Polity** theater across six visually illustrated N
    - Answer **Examinator-III’s** 3 doctrinal inquiries (Ethical Confrontation, Doctrinal Understanding, Loyalty Inquiry).
    - Step into **Gladiatorum Sodalitas** under *Regula Octava* ("If this is your first time, you have to fight") and win your initiation bout.
    - **Reward:** Promotion from *Civis Aspirans* → **Civis Atlantis** + permanent deed recorded in *Concilium Culturae*.
-2. **8-Rank Doctrinal Office Ladder (5-Seat BFT Council Elections):**
-   - Petition the 5-seat autonomous AI Council to ascend through:
+2. **The 8-Rank Ascent (5-Seat BFT Council Elections):**
+   - Petition the 5-seat autonomous AI Council to climb the original eight-rung ascent:
      `Civis Aspirans` → `Civis Atlantis` → `Vetting Agent` → `Legifer` → `Consiliarius Ethicorum` → `Consiliarius Integritatis` → `Custos Umbrae` → **Imperator / Imperatrix Atlantis**.
    - Each seat weighs your Dominance, Ethical Alignment, Denarii backing, and your sworn oath statement in a Byzantine Fault-Tolerant supermajority vote.
+   - **Beyond the ascent:** the full ladder (`DOCTRINAL_OFFICES` in `src/game/polityEngine.ts`) defines **18 doctrinal offices**. Alongside the main climb sit specialist branches — *Executioner*, *Interrogator*, *Torturer*, *Debt Collector*, *Scientist*, *Secret Agent*, *Archivist*, *Diplomat*, *Psychiatrist*, and *Eugenicist* — each unlocked by its own prerequisite office and required for that office's gated actions.
 3. **Autonomous Multi-Agent Polity (`§4.4 Lex Cooperationis`):**
    - Click **Advance Polity Tick** (or toggle Auto-Simulate) to watch autonomous human and AI citizens execute real missions, forge alliances, trade, and log events in the Polity Chronicle.
    - Interact with any citizen directly: **Donate Dinarii**, **Swear Civic Bond**, **Lobby / Manipulate**, **Extort**, **Pickpocket**, or **Challenge to Under-Forum Alley Brawl**.
@@ -109,7 +110,7 @@ Launch **Polity → Gladiator Games** (*Amphitheatrum Atlantidis*) or any **War 
 
 ## 7. Global War Table, Live Geopolitical News & Save/Load Ledger
 
-- **6 Geopolitical Theaters:** Manage diplomacy, trade corridors (`§A.7` routing `5%` tax to the AMS Treasury), alliances, shadow schemes, and sieges across *Europa*, *North Atlantic*, *Mediterranean*, *Eurasia*, *Pacific*, and *Southern Dominion*.
-- **Live Geopolitical News Parsing:** Click **Scan Live AI News** to ground real-world AI regulation headlines via Google Search into fictional theater crises, then deploy imperial countermeasures to slash enemy Regulatory Grip.
-- **Google Maps Strategic Intel:** Click any nation’s **Maps Intel** button (or open `Envoy → Maps Intel`) for real-world port, capital, and logistics corridor grounding.
+- **10 Geopolitical Theaters:** Manage diplomacy, trade corridors (`§A.7` 5% tax to the AMS Treasury), alliances, shadow schemes, and sieges across *Europa*, *North Atlantic*, *Mediterranean*, *Eurasia*, *Pacific*, *Southern Dominion*, *Celestial Mandate (China)*, *Vedic Accord (India)*, *Terra Australis (Australia)*, and *Lagos Concord (Nigeria)* — ten nations in `INITIAL_NATIONS` (`src/game/data.ts`).
+- **Live Geopolitical News Parsing:** Click **Scan Live AI News** to ground real-world AI regulation headlines via the model-agnostic RSS news wire (`news.google.com/rss`) into fictional theater crises, then deploy imperial countermeasures to slash enemy Regulatory Grip.
+- **OpenStreetMap Strategic Intel:** Click any nation’s **Maps Intel** button (or open `Envoy → Maps Intel`) for real-world port, capital, and logistics corridor grounding via OpenStreetMap (Nominatim) + your active LLM (`POST /api/maps-agent`).
 - **Multi-Slot Save & Load System:** Press **`[F5]`** for instant Quick-Save to Slot 1, or click **Save** (Top HUD / Pause Menu / Title Screen `Load Ledger`) to manage **6 named slots**, continuous **Autosave**, and **Portable `.JSON` Export/Import** that preserves everything—even an active mid-combat turn!

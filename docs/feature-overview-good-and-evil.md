@@ -290,4 +290,4 @@ The **Operative Cadre** (`src/game/operativeEngine.ts`) is the mechanical realiz
 2. **`src/game/propagandaEngine.ts`** — added `sourceRef` and **two** techniques: **Active Measures** (Mitrokhin) and **Memetic Warfare** (Digital Defiance); added **Simple Sabotage** to the Zersetzung catalog (OSS 1944) with its psy-hit; mapped all existing techniques to Stasi/Mitrokhin/OSS sources.
 3. **This document** — the full good-vs-evil overview, the bibliography, and the doctrine extensions above.
 
-All changes are deterministic, LLM-free, and covered by the existing 160-test suite (`npm test`).
+All changes are deterministic, LLM-free, and covered by the current unit-test suite (`npm test`; run it for the live count, which grows as engines are added).

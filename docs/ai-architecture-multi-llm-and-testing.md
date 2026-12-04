@@ -2,7 +2,7 @@
 
 ![Sworn AI Companion](../src/assets/images/portrait_ai_companion_1796062837037.jpg)
 
-This document explains how **Lex Atlantis: Imperium** combines **Google Gemini (standard default)** with optional **OpenAI-compatible Multi-LLM orchestration**, **Alignment-Adaptive AI Companionship**, the **Autonomous World Architect & 3-Seat Council of Judges**, **Media/Video/Music generation**, and the **11-Suite Interactive Demo Walkthrough & Automated Test Coverage engine**.
+This document explains how **Lex Atlantis: Imperium** combines **Google Gemini (standard default)** with optional **OpenAI-compatible Multi-LLM orchestration**, **Alignment-Adaptive AI Companionship**, the **Autonomous World Architect & 3-Seat Council of Judges**, **Media/Video/Music playback**, and the **16-Suite Interactive Demo Walkthrough & Automated Test Coverage engine**.
 
 ---
 
@@ -61,7 +61,7 @@ Located in **Codex → Architect & Judges** (`POST /api/architect-propose` + `sr
 
 - **Multi-LLM Collaboration:** When multiple LLMs are configured in server secrets, the Architect drafts proposals using the active provider and distributes the **3 Council of Judges seats** across all configured providers!
 - **Explicit Permission Gate:** No world rewrite or bug repair ever executes silently. The player inspects the full diff, reads each Judge’s `APPROVE / REVISE / VETO` score and QA test checklist, and clicks **Grant Permission & Apply Rewrite** (or **Reject**).
-- **Dynamic Bug-Fixing Auditor:** `diagnoseCampaignState()` continuously checks treasury, dominance, ethics, dynasty spouse pointers, pet bindings, Swarm roster integrity, vetting integrity, and all 6 nations—offering 1-click user-permitted auto-repair via `repairCampaignAnomalies()`.
+- **Dynamic Bug-Fixing Auditor:** `diagnoseCampaignState()` continuously checks treasury, dominance, ethics, dynasty spouse pointers, pet bindings, Swarm roster integrity, vetting integrity, and all 10 nations—offering 1-click user-permitted auto-repair via `repairCampaignAnomalies()`.
 
 ---
 
@@ -82,20 +82,20 @@ Located in **Polity → Swarm Board**, **Top HUD → Swarms**, **Global War Tabl
 Located in **Codex → Manual, Video & Music** (`src/components/DocumentationView.tsx`):
 
 - **6-Chapter Animated Imperial Video Chronicle:** Real-time 60fps HTML5 Canvas cinematic reel panning and crossfading across all 6 illustrated Cyberpunk × Roman plates with subtitles, chapter timeline scrubber, Play/Pause, and **6-second `.WebM` video clip export**.
-- **Built-In 4-Track Synth-Orchestral Soundtrack:** Web Audio API procedural player with live frequency visualizer and volume slider (*I. Basilica of Precedent*, *II. Amphitheatrum: Blood & Neon*, *III. Sanctuarium Aetheris*, *IV. Nocturne of Manus Velium*) alongside optional **Gemini Lyria** music composition (`POST /api/generate-music`).
+- **Built-In 4-Track Synth-Orchestral Soundtrack:** Web Audio API procedural player with live frequency visualizer and volume slider (*I. Basilica of Precedent*, *II. Amphitheatrum: Blood & Neon*, *III. Sanctuarium Aetheris*, *IV. Nocturne of Manus Velium*). The score is fully procedural and built in; there is no external music-generation endpoint.
 
 ---
 
-## 5. Interactive 11-Suite Demo Walkthrough & Automated Test Coverage
+## 5. Interactive 16-Suite Demo Walkthrough & Automated Test Coverage
 
 Launch **Watch Demo & Test** from the **Title Screen**, **Pause Menu**, or **Codex → Manual, Video & Music**!
 
-The Demo Walkthrough is both a **watchable narrated showcase** (with Play/Pause, Prev/Next, `1×`/`2×`/`Fast` speed, progress scrubber, and clean state restore on exit) AND a **real live test runner** executing 33+ concrete assertions across all 11 suites:
+The Demo Walkthrough is both a **watchable narrated showcase** (with Play/Pause, Prev/Next, `1×`/`2×`/`Fast` speed, progress scrubber, and clean state restore on exit) AND a **real live test runner** executing concrete assertions across all 16 suites:
 
 | Suite | Theater / View | Live Features Exercised & Asserted |
 | :---: | :--- | :--- |
 | **1** | Polity (`Citizens`) | Female/Male Sovereign profile, traits, 6 stats, 6 civic skills, autonomous citizen seeding |
-| **2** | Global War Table | 6 nations, `§A.7` AMS Trade Corridor & 5% tax, live AI regulation crisis injection & countermeasure |
+| **2** | Global War Table | 10 nations, `§A.7` AMS Trade Corridor & 5% tax, live AI regulation crisis injection & countermeasure |
 | **3** | Polity (`Offices`) | Mission 1 Vetting (`§9999.9999`), Civis promotion, 5-seat BFT Office election, autonomous polity ticks |
 | **4** | Council (`Audience Hall`) | Formal audiences with **The Imperator**, **Consilium Legis** (law draft), & **Manus Velium** (mission commission) |
 | **5** | Armory & Bazaar | Bazaar Buy & Barter transactions, Skill Tree node unlock, Lex Atlantis statute enactment |
@@ -105,6 +105,11 @@ The Demo Walkthrough is both a **watchable narrated showcase** (with Play/Pause,
 | **9** | Envoy (`LLM Engine`) | Live `HTTP 200` `/api/llm-config` check, Gemini standard default, OpenAI-compatible routing, zero client key UI |
 | **10** | Codex (`Architect & Judges`) | Synthetic bug injection & live auto-repair + user-permitted Architect rewrite (new AI agent + live playable feature execution) |
 | **11** | Codex (`Manual & Media`) | Multi-slot Save/Load persistence, portable `.json` export/import round-trip, Video Chronicle & Music Hall readiness |
+| **12** | Polity (`Servitude`) | Manciparius slave economy, phrenology grading & genetic purity |
+| **13** | Torture Dungeon | Interrogation, propaganda broadcast & Zersetzung decomposition |
+| **14** | Beast Laboratory | The Venatio, beast laboratory & Legio Superorganico muster |
+| **15** | Operative Cadre | Operative roles & infiltration of a foreign government |
+| **16** | Faith & Deeds | Faith of Atlantis, the good path & the Deeds Ledger |
 
 ### Running the Headless Automated Test Suite
 ```bash

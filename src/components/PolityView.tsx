@@ -161,7 +161,7 @@ interface PolityViewProps {
   onTriggerFamilyArgument: (topic?: 'Politics' | 'Money' | 'Morality' | 'Mission Risk') => { ok: boolean; message: string };
   onResolveFamilyArgument: (choiceId: string) => { ok: boolean; message: string };
   onResolveFamilyArgumentByChat: (text: string) => { ok: boolean; message: string };
-  onApplyFamilyChatOutcome: (memberId: string | null, message: string) => void;
+  onApplyFamilyChatOutcome: (memberId: string | null, message: string, grievanceDelta?: number, childrenHappyDelta?: number) => void;
   onDecreeChildPunishment: (punishment: 'forgive' | 'discipline' | 'tutor' | 'punish') => void;
   onImperatorDictatesPunishment: () => void;
   onBargainWithImperator: (approach: 'reason' | 'plead' | 'bribe') => void;
@@ -455,6 +455,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
     const memberPersona = member ? member.persona : campaign.spouseState?.persona;
     const memberHistory = member ? member.history : campaign.spouseState?.history;
     const memberMood = member ? member.autonomyMood : (campaign.spouseState?.mood ?? '');
+    const memberGrievance = member ? (100 - (member.affinity + 100) / 2) : (campaign.spouseState?.grievance ?? 0);
     setFamilyChatLog((prev) => [...prev, { role: 'player', text }]);
     setFamilyChat('');
     setFamilySending(true);
@@ -469,13 +470,19 @@ export const PolityView: React.FC<PolityViewProps> = ({
           memberPersona,
           memberHistory,
           memberMood,
+          memberGrievance: Math.round(memberGrievance),
           history: familyChatLog.map((m) => ({ role: m.role === 'member' ? 'assistant' : 'user', text: m.text })),
           message: text,
         }),
       });
-      const data = (await res.json()) as { reply?: string; error?: string };
+      const data = (await res.json()) as {
+        reply?: string;
+        error?: string;
+        grievanceDelta?: number;
+        childrenHappyDelta?: number;
+      };
       setFamilyChatLog((prev) => [...prev, { role: 'member', text: data.reply || data.error || '…' }]);
-      onApplyFamilyChatOutcome(member?.id ?? null, text);
+      onApplyFamilyChatOutcome(member?.id ?? null, text, data.grievanceDelta, data.childrenHappyDelta);
     } catch {
       setFamilyChatLog((prev) => [...prev, { role: 'member', text: '…' }]);
     } finally {

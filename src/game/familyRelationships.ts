@@ -14,6 +14,7 @@ import { mulberry32 } from './lifeSimEngine';
 import { welcomeHeir } from './lifeSimEngine';
 import { recordDeed } from './deedsEngine';
 import { moodForGrievance } from './spouseDynamics';
+import { attemptAdultery, bribeSpouse as bribeSpouseCore } from './spouseDynamics';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -306,4 +307,73 @@ export function terminatePetInFrontOfFamily(campaign: CampaignState, petId: stri
   };
   state = recordDeed(state, 'harsh_punishment', `Terminated ${pet.name} in front of the family.`);
   return { state, ok: true, message: `${pet.name} terminated before the family.` };
+}
+
+/** Attempt adultery with a slave — produces bastard heir or brands adulterer. */
+export function adultery(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  // Pick first available slave for simplicity (UI shows slaves when available)
+  const slave = campaign.slaves.find((s) => s.health > 0);
+  if (!slave) return { state: campaign, ok: false, message: 'No living slave available for adultery.' };
+  return attemptAdultery(campaign, slave.id);
+}
+
+/** Bribe the spouse directly — costs 100 DA, reduces grievance by 25. */
+export function bribeSpouse(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  return bribeSpouseCore(campaign);
+}
+
+// --- Wrapper functions matching PolityViewProps signatures (UI only) ---
+
+/** Compliment the spouse — costs nothing, small grievance reduction. (UI wrapper) */
+export function complimentSpouseUI(campaign: CampaignState): { ok: boolean; message: string } {
+  const res = complimentSpouse(campaign);
+  return { ok: res.ok, message: res.message };
+}
+
+/** Give a gift to the spouse — costs DA, reduces grievance. (UI wrapper) */
+export function giveSpouseGiftUI(campaign: CampaignState): { ok: boolean; message: string } {
+  const res = giveSpouseGift(campaign);
+  return { ok: res.ok, message: res.message };
+}
+
+/** Help the spouse's career — costs DA, reduces grievance, advances their mission. (UI wrapper) */
+export function helpSpouseCareerUI(campaign: CampaignState): { ok: boolean; message: string } {
+  const res = helpSpouseCareer(campaign);
+  return { ok: res.ok, message: res.message };
+}
+
+/** Bribe the spouse's supervisors — costs DA, reduces grievance. (UI wrapper) */
+export function bribeSpouseSupervisorUI(campaign: CampaignState): { ok: boolean; message: string } {
+  const res = bribeSpouseSupervisor(campaign);
+  return { ok: res.ok, message: res.message };
+}
+
+/** Zersetzung against the spouse's rival — costs DA, reduces grievance, records deed. (UI wrapper) */
+export function zersetzSpouseRivalUI(campaign: CampaignState): { ok: boolean; message: string } {
+  const res = zersetzSpouseRival(campaign);
+  return { ok: res.ok, message: res.message };
+}
+
+/** Commit the spouse to the asylum — requires broken spouse. (UI wrapper) */
+export function commitSpouseToAsylumUI(campaign: CampaignState): { ok: boolean; message: string } {
+  const res = commitSpouseToAsylum(campaign);
+  return { ok: res.ok, message: res.message };
+}
+
+/** Clear spouse stigma via psychiatrist — costs DA, clears weakling/spouse_beater brands. (UI wrapper) */
+export function clearSpouseStigmaUI(campaign: CampaignState): { ok: boolean; message: string } {
+  const res = clearSpouseStigma(campaign);
+  return { ok: res.ok, message: res.message };
+}
+
+/** Attempt adultery with a slave — produces bastard heir or brands adulterer. (UI wrapper) */
+export function adulteryUI(campaign: CampaignState): { ok: boolean; message: string } {
+  const res = adultery(campaign);
+  return { ok: res.ok, message: res.message };
+}
+
+/** Bribe the spouse directly — costs 100 DA, reduces grievance by 25. (UI wrapper) */
+export function bribeSpouseUI(campaign: CampaignState): { ok: boolean; message: string } {
+  const res = bribeSpouse(campaign);
+  return { ok: res.ok, message: res.message };
 }

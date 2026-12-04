@@ -39,9 +39,9 @@ Public execution deters by fear, but it creates martyrs. Zersetzung deters by **
 
 ---
 
-## 3. The Six Techniques of Zersetzung
+## 3. The Eleven Techniques of Zersetzung
 
-Each is a **speech-act of ruin** with a Denarius cost. All are enacted through the Polity, against a chosen target.
+Each is a **speech-act of ruin** with a Denarius cost. All are enacted through the Polity, against a chosen target. (`ZERSETZUNG_TECHNIQUES` in `src/game/propagandaEngine.ts` currently defines eleven.)
 
 | Technique | Cost | Doctrine frame | In-world effect |
 | :--- | :--- | :--- | :--- |
@@ -51,6 +51,11 @@ Each is a **speech-act of ruin** with a Denarius cost. All are enacted through t
 | **Relationship Sabotage** | 80 DA | *Vincula rumpenda* — the bonds to be broken | Turn spouse, kin and patron against them |
 | **Intimidation** | 50 DA | *Umbra super humerum* — the shadow on the shoulder | A quiet threat that leaves them looking over their shoulder |
 | **Discrediting** | 75 DA | *Laus aliena* — borrowed praise | Make every achievement look borrowed, every word suspect |
+| **The Dead Bird** | 55 DA | *Avis mortua* — the omen on the threshold | A dead bird left on the doorstep — the oldest sign of a watched house |
+| **Pebble Counters** | 65 DA | *Numerus vigilat* — the counting of steps | Silent watchers who note their habits until they feel observed at all hours |
+| **Time Is a Circle** | 85 DA | *Tempus in circulum* — the turning of the days | Rearrange their days and deny their memories until they doubt their own life |
+| **Hiring Actors** | 95 DA | *Personae conductae* — hired faces | Paid strangers play friends and officials — a world of faces never quite who they claim |
+| **Simple Sabotage** | 45 DA | *Sabotagium simplex* — the slow gear | Refer everything to committees, haggle over wording, and never quite finish |
 
 ---
 
@@ -71,7 +76,7 @@ Every strike adds **+3 Shadow** and records a **"Zersetzer"** brand (ethical −
 
 ## 5. Propaganda — the State's Loud Voice
 
-Where Zersetzung works on *one person*, **propaganda** works on *many*. Six techniques, each with a cost and a target:
+Where Zersetzung works on *one person*, **propaganda** works on *many*. Eight techniques, each with a cost and a target (`PROPAGANDA_TECHNIQUES` in `src/game/propagandaEngine.ts`):
 
 | Technique | Cost | Kind | Best target |
 | :--- | :--- | :--- | :--- |
@@ -81,6 +86,8 @@ Where Zersetzung works on *one person*, **propaganda** works on *many*. Six tech
 | **Deepfake Persona** | 160 DA | Magister Simulationis double | rival leaders |
 | **Rumor Campaign** | 80 DA | whispered lie | any |
 | **Cultural Subversion** | 140 DA | rewrite their stories | foreign AIs |
+| **Active Measures** | 150 DA | coordinated forgeries & influence ops | hostile powers |
+| **Memetic Warfare** | 170 DA | self-propagating weaponized ideas | a population's mind |
 
 Mechanics:
 - **Foreign nation** → +doctrine spread (22 subversion / 16 black·deepfake / 12 otherwise) and −stability (−10 black·deepfake / −6 otherwise).

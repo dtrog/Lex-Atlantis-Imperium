@@ -1241,13 +1241,13 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
           </div>
         </div>
 
-        {/* Real-Time Google Maps Reconnaissance Hook */}
+        {/* OpenStreetMap strategic reconnaissance hook */}
         <button
           type="button"
           onClick={() => onOpenMapsForNation(selectedNation)}
           className="w-full px-3.5 py-2.5 bg-[#121C22] text-[#8AC4E8] border border-[#30566E] text-xs font-display uppercase tracking-wider rounded hover:border-[#64A8D6] transition-colors text-center"
         >
-          Scout Real-Time Google Maps Intel ({selectedNation.capital.split(',')[0]})
+          Scout Strategic Map Intel ({selectedNation.capital.split(',')[0]})
         </button>
       </aside>
     </div>

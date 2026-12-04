@@ -272,7 +272,7 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
 
   return (
     <aside
-      aria-label="Imperial Envoy, Google Maps Intel, and Multi-LLM Engine"
+      aria-label="Imperial Envoy, Strategic Maps Intel, and Multi-LLM Engine"
       className={`fixed right-4 ${demoActive ? 'bottom-40 h-[500px] max-h-[68vh]' : 'bottom-4 h-[580px] max-h-[82vh]'} z-40 w-[calc(100vw-2rem)] max-w-[440px] gothic-panel rounded-md flex flex-col overflow-hidden shadow-[0_18px_48px_rgba(0,0,0,0.75)]`}
     >
       {/* Header */}
@@ -568,7 +568,7 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
                     {msg.role === 'user'
                       ? campaign.profile.name
                       : msg.mode === 'maps'
-                        ? 'Google Maps Intel Agent'
+                        ? 'Strategic Maps Intel Agent'
                         : 'Imperial Envoy'}
                   </span>
                   <span className="font-mono-num">{msg.timestamp}</span>
