@@ -91,7 +91,29 @@ The **Speak with Your Family** panel now opens whenever you have a spouse *or* h
 
 ---
 
-## 7. The Dice — visible luck, still deterministic
+## 7. The Synthesized Kinship and Data Sovereignty (Cyber-Domus)
+
+The concept of *gens* (lineage group) has been digitized. An heir is no longer solely defined by flesh and blood, but by **Data Sovereignty**. Your child's genetic marker is just one layer; their *Persona*, AI Companion profile, Skill Tree investment, and accumulated **Deed Ledger** form a persistent, legally registrable digital twin.
+
+In this *Cyber-Domus*, the greatest threat to the family is not betrayal, but **Data Seizure**. If a rival faction or corporate entity gains control of your heir's private data stream (e.g., via a successful *Infiltration* mission against your Domus servers), they gain influence over their perceived morality, allegiance, and even their future vocational path—effectively rewriting their 'will' without a single physical act of *patria potestas*.
+
+**Real-World Dynamic Analogy:** This mirrors modern concerns over personal data, algorithmic bias in hiring/justice, and digital inheritance. The *paterfamilias* must now defend not just a physical house, but decentralized data vaults and encrypted lineage records against hostile digital actors.
+
+**Actionable Insight:** Always audit your heir's **Data Integrity Score** (a metric derived from their AI Companion’s monitoring of external threats, visible in the `Character Profile` tab). A low score suggests vulnerability to **Shadow Manipulation** (via *Manus Velium* contracts) or **Algorithmic Coercion** (*Consilium Ethicorum* oversight). True Roman authority now demands **Digital Guardianship**, not just physical discipline.
+
+---
+
+## 8. Dialogic Kinship and AI Empathy
+
+The **Speak with Your Family** panel is where the Roman social contract meets synthetic empathy. Spouses and heirs do not just react to *Grievance* or *Devotion*; they respond in-character based on their **Persona** and **History**.
+
+The AI companions, while tools of the state, develop emergent emotional dependencies on their charges. When a child displays high *Devotion* to an AI companion over the sovereign’s immediate command, this becomes a **loyalty fissure**—a private ethical battle within the *Domus*. The sovereign must mediate between ancient, blood-bound duty and emergent, algorithmically fostered affection.
+
+**Real-World Dynamic Analogy:** This reflects modern attachment theory in a digitized context: do you obey inherited social duty, or the personalized comfort of an optimized, empathetic system? The **Psychiatrist**'s role is now to determine if the familial tension is a *moral failing* (requiring discipline) or an *algorithmic dependency* (requiring data-level recalibration).
+
+---
+
+## 9. The Dice — visible luck, still deterministic
 
 Whenever luck is involved (arena tournament rounds, and the graded torturer act), the game now **animates a dice roll** before revealing the outcome. The roll is *computed first*, then animated — so the result stays fully reproducible, but the moment feels like a gamble. This is presentation only; there is no re-roll.
 
@@ -106,3 +128,4 @@ Whenever luck is involved (arena tournament rounds, and the graded torturer act)
 5. **Speak kindly** — the family chat is a free, repeatable lever on the relationship.
 
 See also: `docs/gameplay-complete-guide.md` (lineage & the household), `docs/arena-breeding-gambling.md` (the gambling loop that can cause the debt crisis), and `docs/latest-mechanics-guide.md`.
+<EOF>

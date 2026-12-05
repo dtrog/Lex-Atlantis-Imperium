@@ -6,7 +6,7 @@
 
 ## 1. What is Zersetzung?
 
-**Zersetzung** — "decomposition," "corrosion," "the slow dissolution of a person from within" — is the Imperium's name for the systematic destruction of an enemy's *will, reputation, and relationships*, without necessarily touching their body. Where the Executioner cuts the neck, the **Zersetzer** cuts the person's standing in the world until there is nothing left to stand on.
+**Zersetzung** — "decomposition," "corrosion," "the slow dissolution of a person from within" — is the Imperium's name for the systematic destruction of an enemy's *will, reputation, and relationships*, without necessarily touching their body. Where the Executioner cuts the neck, the **Zersetzer** cuts the person's standing in the world until their digital and social existence—their *data sovereign self*—is dissolved, leaving nothing verifiable to stand on.
 
 Historically, Zersetzung targeted dissidents not by arrest but by a thousand small wounds: forged love letters, poisoned reputations, whispered rumors, arranged isolation, sabotaged careers, turned friends. The victim never knew *why* their life was falling apart — only that it was.
 
