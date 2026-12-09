@@ -45,6 +45,7 @@ import {
   createInitialCampaign,
   draftImperialLaw,
   establishTradeRoute,
+  LAW_PETITION_FEE,
   marrySlave,
   petitionLaw,
   resolveNewsCounterAction,
@@ -70,7 +71,20 @@ import { computeLegioStrength } from './beastLabEngine';
 import { trainBeast } from './beastArenaEngine';
 import { spawnOperative, stepOperatives } from './operativeEngine';
 import { infiltrateGovernment } from './infiltrationEngine';
-import { declareAtlantisReligion, declareImperatorGod } from './religionEngine';
+import { declareAtlantisReligion, declareImperatorGod, proclaimDivus } from './religionEngine';
+import { commitSpouseToAsylum } from './familyRelationships';
+import { healPsyche, rehabilitateInmate } from './benevolenceEngine';
+import { SPECULATOR_STATE_CONTROL_GAIN, stepStateSecurity } from './stateSecurityEngine';
+import {
+  enrollInMadchen,
+  hasMadchenPotential,
+  isGraduatedMadchen,
+  MADCHEN_MAX_COMBAT_LEVEL,
+  MADCHEN_TRAINING_CYCLES,
+  stepMadchenTraining,
+} from './madchenEngine';
+import { sendToFight, takeUpWarProfession } from './warProfessionEngine';
+import { canTendTheDead, disposeRemains, pendingRemains, recordRemains } from './undertakerEngine';
 
 export type DemoStepId =
   | 'identity_world'
@@ -88,7 +102,15 @@ export type DemoStepId =
   | 'torture_psyops'
   | 'beasts_legio'
   | 'operatives_infiltration'
-  | 'religion_benevolence_deeds';
+  | 'religion_benevolence_deeds'
+  | 'asylum_psychiatrist'
+  | 'office_application'
+  | 'state_security_speculator'
+  | 'law_petition'
+  | 'madchen_training'
+  | 'war_profession_gladiator'
+  | 'undertaker_libitinarius'
+  | 'apotheosis_divus';
 
 export interface DemoAssertionResult {
   label: string;
@@ -482,6 +504,134 @@ export const DEMO_WALKTHROUGH_STEPS: DemoStepSpec[] = [
     ],
     narration:
       'At total dominance, the throne declares Atlantis a religion — and, on the evil path, deifies the Imperator; on the good path, the faith becomes one of reform.',
+    ui: { theater: 'codex', codexSection: 'docs', envoyOpen: false, saveModalOpen: false },
+  },
+  {
+    id: 'asylum_psychiatrist',
+    stepNumber: 17,
+    title: 'The Insane Asylum & the Psychiatrist: Committing the Broken, Mending the Mind',
+    chapterTag: 'ACT VI · MIND & MADNESS',
+    durationMs: 4800,
+    coveredFeatures: [
+      'Insane Asylum Commitment (Family Relationships)',
+      'Psychiatrist Operative (Medicus Mentis)',
+      'healPsyche Restoration',
+      'rehabilitateInmate by Care Rather Than Cruelty',
+    ],
+    narration:
+      'Committing a broken consort to the Insane Asylum, unleashing the doctrine-grounded Psychiatrist operative on a shattered mind, and then mending both heir and inmate by care—rehabilitation, never the rack.',
+    ui: { theater: 'polity', politySubTab: 'offices', envoyOpen: false, saveModalOpen: false },
+  },
+  {
+    id: 'office_application',
+    stepNumber: 18,
+    title: 'Doctrinal Office Application: The Legifer BFT Investiture',
+    chapterTag: 'ACT III · POLITY & OFFICE',
+    durationMs: 4600,
+    coveredFeatures: [
+      'Office Eligibility & Attribute Gates',
+      '5-Seat Byzantine Fault-Tolerant Vote',
+      'Application Fee & Culturae Investiture',
+      'Direct Legislative Authority Unlocked',
+    ],
+    narration:
+      'Applying for the mid-rank Legifer seat, satisfying the doctrinal gates of precedent and stat, and winning a 5/5 Byzantine Fault-Tolerant vote whose investiture is inscribed in the Culturae archive.',
+    ui: { theater: 'polity', politySubTab: 'offices', envoyOpen: false, saveModalOpen: false },
+  },
+  {
+    id: 'state_security_speculator',
+    stepNumber: 19,
+    title: 'State Security Commission: Speculator Civitatis & Markus Vellus’s Takeover',
+    chapterTag: 'ACT IV · STATE SECURITY',
+    durationMs: 4800,
+    coveredFeatures: [
+      '§18.1 State Security Commission',
+      'Speculator Civitatis Investiture',
+      'Markus Vellus Companion Takeover',
+      'stepStateSecurity Raises State Control Each Cycle',
+    ],
+    narration:
+      'Joining the Commissio Securitatis as Speculator Civitatis — the most feared seat after Markus himself. The agents who master all he is become his equal, so he terminates the old companion and takes his place at the sovereign’s side, while State Control tightens.',
+    ui: { theater: 'polity', politySubTab: 'offices', envoyOpen: false, saveModalOpen: false },
+  },
+  {
+    id: 'law_petition',
+    stepNumber: 20,
+    title: 'Legislative Authority: Petitioning Markus vs. Direct Legifer Drafting',
+    chapterTag: 'ACT V · ECONOMY & LAW',
+    durationMs: 4400,
+    coveredFeatures: [
+      'Petition Law Fee & Markus Approval',
+      'Non-Legislative Office Refused Direct Draft',
+      'Legifer / Imperator Direct Enactment',
+      'Lex Atlantis Statute Recording',
+    ],
+    narration:
+      'Without a legislative seat, a sovereign may only petition Markus Vellus — paying the fee so he carries the statute to the Curia. Direct drafting is refused until the Legifer or Imperator seal is held, after which the Lex is written by the sovereign’s own hand.',
+    ui: { theater: 'council', councilTab: 'laws', envoyOpen: false, saveModalOpen: false },
+  },
+  {
+    id: 'madchen_training',
+    stepNumber: 21,
+    title: 'The Atlantis Mädchen: From Gifted Daughter to Elite Graduation',
+    chapterTag: 'ACT VI · HOUSE & LINEAGE',
+    durationMs: 4600,
+    coveredFeatures: [
+      'Mädchen Potential Grit Check (§2.10)',
+      'Atlantis Mädchen Training Camps Enrolment',
+      'Four-Cycle Combat Drilling',
+      'Elite Graduation & Combat Level',
+    ],
+    narration:
+      'A daughter of sufficient grit is enrolled in the Atlantis Mädchen training camps; four cycles of drilling forge her into an elite veteran before puberty, her innocence a shield of deception on the tournament circuits.',
+    ui: { theater: 'polity', politySubTab: 'lineage', envoyOpen: false, saveModalOpen: false },
+  },
+  {
+    id: 'war_profession_gladiator',
+    stepNumber: 22,
+    title: 'Professions of Blood: Gladiator Enlistment & the Bout',
+    chapterTag: 'ACT VII · GLADIATOR GAMES',
+    durationMs: 4600,
+    coveredFeatures: [
+      'Take Up a War Profession',
+      'Send a Professional to Fight',
+      'Bout Outcome & Pay Ledger',
+      'Professional Record & Bloodlust',
+    ],
+    narration:
+      'The graduated Mädchen is sent to the sand as a gladiator. She fights for pay, blood, and glory — and the ledger records whether she returns with the crowd chanting or does not rise at all.',
+    ui: { theater: 'polity', politySubTab: 'arena', envoyOpen: false, saveModalOpen: false },
+  },
+  {
+    id: 'undertaker_libitinarius',
+    stepNumber: 23,
+    title: 'The Undertaker (Libitinarius): Burn or Bury',
+    chapterTag: 'ACT V · THE DEAD',
+    durationMs: 4200,
+    coveredFeatures: [
+      'Remains Queue on the Marble',
+      'Libitinarius Office Gating',
+      'Burn or Bury Disposal Rite',
+      'State Control / Faith Gauge Shift',
+    ],
+    narration:
+      'A body lies on the marble. The Libitinarius hears the cause, judges nothing, and asks the only question that matters — burn or bury. The choice is the whole rite.',
+    ui: { theater: 'polity', politySubTab: 'offices', envoyOpen: false, saveModalOpen: false },
+  },
+  {
+    id: 'apotheosis_divus',
+    stepNumber: 24,
+    title: 'Apotheosis: The Imperator Proclaimed Divus Atlantis',
+    chapterTag: 'ACT VIII · ASCENSION',
+    durationMs: 5200,
+    coveredFeatures: [
+      'Religion Declared & Imperator Deified',
+      'World Subjugation Gate (Every Nation Allied or Subjugated)',
+      '3000 DA + 200 Aether Apotheosis Cost',
+      'Terminal apotheosis_divus Ending',
+    ],
+    narration:
+      'The creed is universal, the Imperator deified, the throne absolute, and every nation allied or subjugated. Atlantis pays its 3000 DA and 200 Aether, and the Imperator is proclaimed Divus — the world-enslavement victory.',
     ui: { theater: 'codex', codexSection: 'docs', envoyOpen: false, saveModalOpen: false },
   },
 ];
@@ -1321,6 +1471,541 @@ export function executeDemoStep(
         combat: null,
         assertions,
         summaryNote: `Faith of Atlantis declared on the ${moralPath} path.`,
+      };
+    }
+
+    case 'asylum_psychiatrist': {
+      let state: CampaignState = {
+        ...currentCampaign,
+        dinarii: Math.max(currentCampaign.dinarii, 800),
+      };
+      // Break the household deliberately so the asylum threshold is met.
+      if (state.spouseState) {
+        state = {
+          ...state,
+          spouseState: {
+            ...state.spouseState,
+            grievance: 100,
+            substanceAbuse: false,
+            committedToAsylum: false,
+            runaway: false,
+          },
+        };
+      }
+      const commitment = commitSpouseToAsylum(state);
+      state = commitment.state;
+
+      // A mind broken by the household: the Psychiatrist sees the heir first.
+      const heir = state.dynasty.heirs[0];
+      state = heir
+        ? {
+            ...state,
+            dynasty: {
+              ...state.dynasty,
+              heirs: state.dynasty.heirs.map((h) =>
+                h.id === heir.id ? { ...h, psyche: 25, disorder: 'Battle fatigue' } : h
+              ),
+            },
+          }
+        : state;
+
+      const spawned = spawnOperative(state, 'psychiatrist');
+      state = spawned.state;
+      state = stepOperatives(state);
+      const psychiatrist = state.operatives.find((o) => o.roleId === 'psychiatrist');
+      const heirAfterOperative = heir ? state.dynasty.heirs.find((h) => h.id === heir.id) : undefined;
+
+      if (heirAfterOperative) {
+        state = healPsyche(state, heirAfterOperative.id, 'heir');
+      }
+      const healedHeir = heirAfterOperative
+        ? state.dynasty.heirs.find((h) => h.id === heirAfterOperative.id)
+        : undefined;
+
+      const inmate = state.asylumInmates[0];
+      const inmatePsycheBefore = inmate?.psyche ?? 0;
+      const rehab = inmate
+        ? rehabilitateInmate(state, inmate.id)
+        : { state, ok: false, message: 'No inmate to rehabilitate.' };
+      state = rehab.state;
+      const inmateAfter = inmate ? state.asylumInmates.find((i) => i.id === inmate.id) : undefined;
+
+      const assertions: DemoAssertionResult[] = [
+        {
+          label: 'Broken Spouse Committed to the Insane Asylum',
+          passed:
+            commitment.ok &&
+            state.spouseState?.committedToAsylum === true &&
+            state.asylumInmates.some((i) => i.id === `asylum_spouse_${state.dynasty.spouseAgentId}`),
+          detail: commitment.message,
+        },
+        {
+          label: 'Psychiatrist Operative Treated a Shattered Mind',
+          passed:
+            spawned.ok &&
+            Boolean(psychiatrist) &&
+            (psychiatrist?.missionsRun ?? 0) >= 1 &&
+            Boolean(psychiatrist?.lastResult),
+          detail: psychiatrist?.lastResult ?? '',
+        },
+        {
+          label: 'healPsyche Restored the Broken Heir',
+          passed:
+            Boolean(healedHeir) &&
+            (healedHeir?.psyche ?? 0) > (heirAfterOperative?.psyche ?? 0) &&
+            healedHeir?.disorder === null,
+          detail: `Heir psyche ${heirAfterOperative?.psyche ?? 0} → ${healedHeir?.psyche ?? 0} (disorder cleared)`,
+        },
+        {
+          label: 'rehabilitateInmate Healed by Care, Not Cruelty',
+          passed: rehab.ok && Boolean(inmateAfter) && (inmateAfter?.psyche ?? 0) > inmatePsycheBefore,
+          detail: `${inmate?.name ?? 'Inmate'} psyche ${inmatePsycheBefore} → ${inmateAfter?.psyche ?? 0}`,
+        },
+      ];
+      return {
+        campaign: state,
+        combat: null,
+        assertions,
+        summaryNote: 'Asylum commitment, Psychiatrist operative, heir healing and inmate rehabilitation verified.',
+      };
+    }
+
+    case 'office_application': {
+      let state: CampaignState = {
+        ...currentCampaign,
+        dinarii: Math.max(currentCampaign.dinarii, 1200),
+        dominance: Math.max(currentCampaign.dominance, 60),
+        alignment: { ...currentCampaign.alignment, ethicalDebt: 0 },
+        stats: {
+          ...currentCampaign.stats,
+          lawsDrafted: Math.max(currentCampaign.stats.lawsDrafted, 2),
+          siegesWon: Math.max(currentCampaign.stats.siegesWon, 2),
+        },
+        unlockedOfficeIds: currentCampaign.unlockedOfficeIds.includes('civis')
+          ? currentCampaign.unlockedOfficeIds
+          : [...currentCampaign.unlockedOfficeIds, 'civis'],
+      };
+      const dinariiBefore = state.dinarii;
+      const application = applyForDoctrinalOffice(
+        state,
+        'legifer',
+        'I will draft the Lex with precision and defend the Codices of Atlantis.'
+      );
+      state = application.state;
+      const approvals = application.votes.filter((v) => v.vote === 'APPROVE').length;
+
+      const assertions: DemoAssertionResult[] = [
+        {
+          label: 'Legifer Application Approved by 5-Seat BFT Consensus',
+          passed: application.approved && application.votes.length === 5 && approvals >= 4,
+          detail: `${approvals}/5 Byzantine Fault-Tolerant approvals`,
+        },
+        {
+          label: 'Office Held & Investiture Inscribed in Culturae',
+          passed:
+            state.currentOfficeId === 'legifer' &&
+            state.unlockedOfficeIds.includes('legifer') &&
+            state.culturaeEntries.some((c) => c.title.includes('Investiture of Legifer')) &&
+            state.polityChronicle.some((c) => c.headline.includes('BFT Investiture Confirmed')),
+          detail: state.markusBriefing,
+        },
+        {
+          label: 'Office Application Fee Deducted',
+          passed: state.dinarii === dinariiBefore - 110,
+          detail: `Application fee 110 DA · Treasury ${dinariiBefore} → ${state.dinarii} D`,
+        },
+      ];
+      return {
+        campaign: state,
+        combat: null,
+        assertions,
+        summaryNote: 'Mid-rank Legifer office application carried by a 5-seat BFT vote and inscribed in the chronicle.',
+      };
+    }
+
+    case 'state_security_speculator': {
+      let state: CampaignState = {
+        ...currentCampaign,
+        dinarii: Math.max(currentCampaign.dinarii, 1200),
+        dominance: Math.max(currentCampaign.dominance, 60),
+        alignment: { ...currentCampaign.alignment, ethicalDebt: 0 },
+        stats: {
+          ...currentCampaign.stats,
+          lawsDrafted: Math.max(currentCampaign.stats.lawsDrafted, 2),
+          siegesWon: Math.max(currentCampaign.stats.siegesWon, 2),
+        },
+        unlockedOfficeIds: Array.from(
+          new Set([...currentCampaign.unlockedOfficeIds, 'civis' as const, 'legifer' as const])
+        ),
+        currentOfficeId: 'legifer',
+      };
+      const previousCompanion = state.profile.companionId;
+      const application = applyForDoctrinalOffice(
+        state,
+        'speculator',
+        'I will watch every citizen of Atlantis and answer only to the Imperator.'
+      );
+      state = application.state;
+      const approvals = application.votes.filter((v) => v.vote === 'APPROVE').length;
+
+      const controlBefore = state.stateControl;
+      state = stepStateSecurity(state);
+
+      const assertions: DemoAssertionResult[] = [
+        {
+          label: 'Invested as Speculator Civitatis (§18.1)',
+          passed:
+            application.approved &&
+            state.currentOfficeId === 'speculator' &&
+            state.unlockedOfficeIds.includes('speculator'),
+          detail: `${approvals}/5 BFT approvals · Commissio Securitatis`,
+        },
+        {
+          label: 'Markus Vellus Takes Over the Sovereign’s Side',
+          passed:
+            state.markusAttention?.takenOver === true &&
+            state.profile.companionId === 'markus' &&
+            state.markusTakeover?.previousCompanionId === previousCompanion,
+          detail: `Companion ${previousCompanion} → markus; the Commission admits no rival`,
+        },
+        {
+          label: 'State Security Commission Raises State Control',
+          passed:
+            state.stateControl === Math.min(100, controlBefore + SPECULATOR_STATE_CONTROL_GAIN) &&
+            state.stateControl > controlBefore,
+          detail: `State Control ${controlBefore}% → ${state.stateControl}% (+${SPECULATOR_STATE_CONTROL_GAIN})`,
+        },
+      ];
+      return {
+        campaign: state,
+        combat: null,
+        assertions,
+        summaryNote: 'Joining the State Security Commission triggered Markus’s takeover and tightened State Control.',
+      };
+    }
+
+    case 'law_petition': {
+      const base: CampaignState = {
+        ...currentCampaign,
+        dinarii: Math.max(currentCampaign.dinarii, 2500),
+        dominance: Math.max(currentCampaign.dominance, 50),
+        currentOfficeId: 'custos_umbrae',
+        enactedLawIds: currentCampaign.enactedLawIds.filter(
+          (id) => id !== 'law_schuld_blacklist' && id !== 'law_nullify_regulators'
+        ),
+      };
+      const dinariiBeforePetition = base.dinarii;
+      const petitioned = petitionLaw(base, 'law_schuld_blacklist');
+      const feeSpent = dinariiBeforePetition - petitioned.dinarii;
+
+      // A non-legislative office cannot draft directly — it can only petition.
+      const blocked = draftImperialLaw(
+        {
+          ...petitioned,
+          currentOfficeId: 'custos_umbrae',
+          enactedLawIds: petitioned.enactedLawIds.filter((id) => id !== 'law_nullify_regulators'),
+        },
+        'law_nullify_regulators'
+      );
+
+      // The Legifer may draft the Lex with the sovereign's own hand.
+      const direct = draftImperialLaw(
+        {
+          ...petitioned,
+          currentOfficeId: 'legifer',
+          dinarii: Math.max(petitioned.dinarii, 800),
+          enactedLawIds: petitioned.enactedLawIds.filter((id) => id !== 'law_nullify_regulators'),
+        },
+        'law_nullify_regulators'
+      );
+      const state = direct;
+
+      const assertions: DemoAssertionResult[] = [
+        {
+          label: 'Non-Legislative Office Petitions Markus to Enact the Law',
+          passed:
+            petitioned.enactedLawIds.includes('law_schuld_blacklist') &&
+            feeSpent >= LAW_PETITION_FEE,
+          detail: `Petition fee + statute cost ${feeSpent} DA; “Opposition Debt-Stigmatization Decree” enacted`,
+        },
+        {
+          label: 'Direct Draft Refused Without Legislative Authority',
+          passed:
+            !blocked.enactedLawIds.includes('law_nullify_regulators') &&
+            blocked.markusBriefing.includes('lack legislative authority'),
+          detail: blocked.markusBriefing,
+        },
+        {
+          label: 'Legifer Directly Enacts a Statute into Lex Atlantis',
+          passed:
+            direct.enactedLawIds.includes('law_nullify_regulators') &&
+            direct.stats.lawsDrafted === petitioned.stats.lawsDrafted + 1,
+          detail: `“Foreign Regulator Nullification Act” sealed · ${direct.enactedLawIds.length} statutes in force`,
+        },
+      ];
+      return {
+        campaign: state,
+        combat: null,
+        assertions,
+        summaryNote: 'Petition-only lawmaking for non-legislative offices and direct Legifer drafting verified.',
+      };
+    }
+
+    case 'madchen_training': {
+      let state = currentCampaign;
+      const target = state.dynasty.heirs[0];
+      const seededHeir = target
+        ? {
+            ...target,
+            gender: 'female' as const,
+            stats: {
+              ...target.stats,
+              might: Math.max(target.stats.might, 6),
+              agility: Math.max(target.stats.agility, 6),
+              resilience: Math.max(target.stats.resilience, 6),
+            },
+            madchen: undefined,
+            combatLevel: target.combatLevel ?? 0,
+            psyche: target.psyche ?? 100,
+            disorder: null,
+          }
+        : null;
+      if (seededHeir) {
+        state = {
+          ...state,
+          dynasty: {
+            ...state.dynasty,
+            heirs: state.dynasty.heirs.map((h) => (h.id === seededHeir.id ? seededHeir : h)),
+          },
+        };
+      }
+      const potential = seededHeir
+        ? hasMadchenPotential(seededHeir)
+        : { potential: false, reason: 'No heir of promise.' };
+      const enrolment = seededHeir
+        ? enrollInMadchen(state, seededHeir.id)
+        : { state, ok: false, message: 'No heir of promise.' };
+      state = enrolment.state;
+
+      const startLevel = seededHeir?.combatLevel ?? 0;
+      for (let i = 0; i < MADCHEN_TRAINING_CYCLES; i++) {
+        state = stepMadchenTraining(state);
+      }
+      const graduated = seededHeir
+        ? state.dynasty.heirs.find((h) => h.id === seededHeir.id)
+        : undefined;
+
+      const assertions: DemoAssertionResult[] = [
+        {
+          label: 'Gifted Daughter Meets the Mädchen Grit Standard',
+          passed: Boolean(seededHeir) && seededHeir?.gender === 'female' && potential.potential,
+          detail: potential.reason,
+        },
+        {
+          label: 'Enrolled in the Atlantis Mädchen Training Camps',
+          passed: enrolment.ok && graduated?.madchen?.enrolled === true,
+          detail: enrolment.message,
+        },
+        {
+          label: 'Graduated as an Elite Veteran Before Puberty',
+          passed:
+            isGraduatedMadchen(graduated) &&
+            (graduated?.combatLevel ?? 0) ===
+              Math.min(MADCHEN_MAX_COMBAT_LEVEL, startLevel + MADCHEN_TRAINING_CYCLES) &&
+            (graduated?.madchen?.trainingCycles ?? 0) >= MADCHEN_TRAINING_CYCLES,
+          detail: `${graduated?.name ?? 'Heir'} graduated · Combat Level ${graduated?.combatLevel ?? 0} after ${MADCHEN_TRAINING_CYCLES} cycles`,
+        },
+      ];
+      return {
+        campaign: state,
+        combat: null,
+        assertions,
+        summaryNote: 'Atlantis Mädchen potential, enrolment and elite graduation verified.',
+      };
+    }
+
+    case 'war_profession_gladiator': {
+      let state = currentCampaign;
+      const candidate =
+        state.dynasty.heirs.find((h) => isGraduatedMadchen(h)) ?? state.dynasty.heirs[0];
+      if (!candidate) {
+        return {
+          campaign: state,
+          combat: null,
+          assertions: [
+            {
+              label: 'Professional of Blood Enlisted',
+              passed: false,
+              detail: 'No heir available to send to the sand.',
+            },
+          ],
+          summaryNote: 'No heir available to send to the sand.',
+        };
+      }
+
+      const enlist = takeUpWarProfession(state, 'gladiator', 'heir', candidate.id);
+      state = enlist.state;
+      const professional = (state.warProfessionals ?? []).find(
+        (p) => p.targetKind === 'heir' && p.targetId === candidate.id
+      );
+      const dinariiBefore = state.dinarii;
+      const bout = professional
+        ? sendToFight(state, professional.id)
+        : { state, ok: false, report: null, message: 'No professional to send.' };
+      state = bout.state;
+      const record = (state.warProfessionals ?? []).find(
+        (p) => p.targetKind === 'heir' && p.targetId === candidate.id
+      );
+
+      const assertions: DemoAssertionResult[] = [
+        {
+          label: 'Heir Takes Up the Gladiator’s Trade',
+          passed: enlist.ok && professional?.profession === 'gladiator',
+          detail: enlist.message,
+        },
+        {
+          label: 'Bout Fought: Glory, Wound or Death',
+          passed:
+            bout.ok &&
+            bout.report !== null &&
+            ['glory', 'wound', 'death'].includes(bout.report.outcome) &&
+            (record?.fights ?? 0) === 1,
+          detail: bout.report?.text ?? bout.message,
+        },
+        {
+          label: 'Professional Record & Bloodlust Ledger Updated',
+          passed:
+            (record?.bloodlust ?? -1) === 0 &&
+            (record?.glory ?? 0) >= 0 &&
+            state.dinarii === dinariiBefore + (bout.report?.pay ?? 0),
+          detail: `Fights ${record?.fights ?? 0} · Wins ${record?.wins ?? 0} · Injuries ${record?.injuries ?? 0} · +${bout.report?.pay ?? 0} DA`,
+        },
+      ];
+      return {
+        campaign: state,
+        combat: null,
+        assertions,
+        summaryNote: 'Gladiator enlistment, bout resolution and the professional ledger verified.',
+      };
+    }
+
+    case 'undertaker_libitinarius': {
+      let state: CampaignState = {
+        ...currentCampaign,
+        currentOfficeId: 'libitinarius',
+        stateControl: Math.min(currentCampaign.stateControl ?? 0, 90),
+      };
+      const canTend = canTendTheDead(state);
+      const remainsBefore = pendingRemains(state).length;
+      state = recordRemains(state, {
+        name: 'Regulator Vex',
+        kind: 'prisoner',
+        cause: 'argued the Lex with an executioner',
+        location: 'the marble',
+      });
+      const recorded = pendingRemains(state);
+      const remains = recorded[recorded.length - 1];
+      const controlBefore = state.stateControl;
+      const method = controlBefore < 100 ? 'burn' : 'bury';
+      const disposal = disposeRemains(state, remains.id, method);
+      state = disposal.state;
+      const remainsAfter = pendingRemains(state).length;
+
+      const assertions: DemoAssertionResult[] = [
+        {
+          label: 'Libitinarius Queues a Body on the Marble',
+          passed: canTend && recorded.length === remainsBefore + 1 && remains.kind === 'prisoner',
+          detail: `${remains.name} — ${remains.cause}`,
+        },
+        {
+          label: 'Burn or Bury: the Rite Is the Whole Choice',
+          passed:
+            disposal.ok &&
+            !pendingRemains(state).some((r) => r.id === remains.id) &&
+            remainsAfter === remainsBefore,
+          detail: disposal.message,
+        },
+        {
+          label: 'Disposal Shifts the Gauge of the Realm',
+          passed:
+            method === 'burn'
+              ? state.stateControl === Math.min(100, controlBefore + 1) && state.stateControl > controlBefore
+              : state.faithLevel > 0,
+          detail:
+            method === 'burn'
+              ? `State Control ${controlBefore}% → ${state.stateControl}% (burn cleanses the marble)`
+              : `Faith ${state.faithLevel}% (buried with the creed’s rites)`,
+        },
+      ];
+      return {
+        campaign: state,
+        combat: null,
+        assertions,
+        summaryNote: 'The Undertaker’s remains queue and burn-or-bury rite verified.',
+      };
+    }
+
+    case 'apotheosis_divus': {
+      const seeded: CampaignState = {
+        ...currentCampaign,
+        religionDeclared: true,
+        imperatorGod: true,
+        currentOfficeId: 'imperator',
+        faithLevel: Math.max(currentCampaign.faithLevel, 80),
+        dominance: Math.max(currentCampaign.dominance, 100),
+        dinarii: Math.max(currentCampaign.dinarii, 3500),
+        resources: {
+          ...currentCampaign.resources,
+          aetherCores: Math.max(currentCampaign.resources.aetherCores ?? 0, 220),
+        },
+        nations: currentCampaign.nations.map((n) => ({
+          ...n,
+          stance: n.stance === 'subjugated' ? ('subjugated' as const) : ('allied' as const),
+        })),
+      };
+      const dinariiBefore = seeded.dinarii;
+      const aetherBefore = seeded.resources.aetherCores ?? 0;
+      const worldHeld = seeded.nations.every(
+        (n) => n.stance === 'allied' || n.stance === 'subjugated'
+      );
+      const divus = proclaimDivus(seeded);
+      const state = divus.state;
+
+      const assertions: DemoAssertionResult[] = [
+        {
+          label: 'Every Gate of Apotheosis Satisfied',
+          passed:
+            seeded.religionDeclared &&
+            seeded.imperatorGod &&
+            seeded.currentOfficeId === 'imperator' &&
+            seeded.faithLevel >= 80 &&
+            worldHeld,
+          detail: `${seeded.nations.length} nations held · Faith ${seeded.faithLevel} · Imperator deified`,
+        },
+        {
+          label: 'The Imperator Is Proclaimed Divus Atlantis',
+          passed:
+            divus.ok &&
+            state.apotheosis?.divusProclaimed === true &&
+            state.faithLevel === 100 &&
+            state.dominance === 100,
+          detail: divus.message,
+        },
+        {
+          label: 'Terminal apotheosis_divus Ending Reached',
+          passed:
+            state.endingReached === 'apotheosis_divus' &&
+            state.dinarii === dinariiBefore - 3000 &&
+            (state.resources.aetherCores ?? 0) === aetherBefore - 200 &&
+            state.culturaeEntries.some((c) => c.title.includes('Apotheosis')),
+          detail: `3000 DA + 200 Aether spent · ending ${state.endingReached}`,
+        },
+      ];
+      return {
+        campaign: state,
+        combat: null,
+        assertions,
+        summaryNote: 'The Imperator proclaimed Divus Atlantis — the terminal world-enslavement ending.',
       };
     }
   }
