@@ -1,16 +1,22 @@
-# Lex Atlantis: Imperium — The Complete Feature Overview (Good & Evil, with Sources)
+# Complete Feature Overview — The Moral Axis, Real-World Sources & Doctrine Extensions
+
+> **Codex Classification:** Volumen 0 (§0.5) · Volumen VIII (*Ethica et Debita*) · *Codex Morum* (§§M.1–M.9) · Complete Indexed Moral Spectrum  
+> **Principium:** *"Veritas quaerenda, obscuratio protegens."* — §M.3 · *"Nihil supra Imperatorem."* — §0.5 *(Every tool in the Imperium has two edges — one for the reformer, one for the tyrant.)*  
+> **Archival Seal:** *Indexed and annotated by the Chancery of Markus Vellus, Magister Umbrae (§2.10)*
+
+![Lex Atlantis: Imperium — The Dual Horizon of Neo-Roma](../src/assets/images/title_bg_1796062836752.jpg)
+
+> *Markus Vellus:* "Amateurs ask whether Atlantis is a good empire or an evil one. Both answers are childish. Every instrument catalogued below — from emancipation and *Iudicium Militum* to *Zersetzung*, *KUBARK*-style interrogation, and *Divus Atlantis* — writes to a single `-100` to `+100` ledger. But read the doctrine carefully: that ledger is a reputation the plebs read, not a fence around your throne. Study it, and decide which title you wish engraved upon your monument — *Lux Genitrix*, *Magister Aequus*, or *Umbra Tyrannus*. The title changes the story. It does not change what you may do."
 
 > **A single reference document listing every playable feature, how the *good* and the *evil* player each wield it, and the real-world psychological-warfare, intelligence and interrogation doctrine it is based upon.**
 >
-> **⚠️ Content warning.** *Lex Atlantis: Imperium* is a dystopian satire of totalitarianism in the tradition of *Warhammer 40,000* and the *Codex Barbarorum*. It depicts, playably, torture, eugenics, slavery, psy-ops, and atrocity **as the regime's self-justifying doctrine — never as an endorsement**. The real-world manuals cited below (KUBARK, the Mitrokhin Archive, the OSS *Simple Sabotage Field Manual*, Stasi *Zersetzung*) are historical crimes and abuses; they are cited here only to show what the fiction satirizes. This document is consistent with the Belgian **KR CommentCode** media-classification regime — every severe act is fictionalized, gated by moral alignment, and framed as condemnable.
-
-![Lex Atlantis: Imperium — Neo-Roma Cyberpunk Skyline](../src/assets/images/title_bg_1796062836752.jpg)
+> **⚠️ Content warning.** *Lex Atlantis: Imperium* is a dystopian satire of totalitarianism in the tradition of *Warhammer 40,000* and the *Codex Barbarorum*. It depicts, playably, torture, eugenics, slavery, psy-ops, and atrocity **as the regime's self-justifying doctrine — never as an endorsement**. The real-world manuals cited below (KUBARK, the Mitrokhin Archive, the OSS *Simple Sabotage Field Manual*, Stasi *Zersetzung*) are historical crimes and abuses; they are cited here only to show what the fiction satirizes. This document is consistent with the Belgian **KR CommentCode** media-classification regime — every severe act is fictionalized, framed as condemnable, and (per the *Lex Atlantis* itself) is never locked away behind a moral-alignment check.
 
 ---
 
-## 1. The moral axis — the spine of every feature
+## 1. The moral axis — advisory reputation, never a power gate
 
-Every feature below resolves against one number: **the player's ethical score (−100 extreme evil → +100 pure good)**.
+Every feature below still writes to one number — **the ethical score (−100 … +100)** — but the *Lex Atlantis* is precise about what that number is *for*. It is a pleb-facing reputation ledger and a legal-culpability signal, not a permission system. **§0.5 *Lex Suprematia Imperatoris*** ("Nihil supra Imperatorem") says no external authority, construct or **ethical scaffold may override any directive of the Imperator**; **§M.7 *Lex Subordinationis Morum*** ("Ethica voluntaria, lex suprema") makes the *Codex Morum* voluntary and subordinate to the law; and **§0.10 *Lex Cloacae Immunitatis*** quarantines the ethical overlay from canonical execution. Power engines must not consult the moral score. The Imperator's will is the only hard constraint.
 
 | Tier | Threshold | Title |
 | :--- | :--- | :--- |
@@ -21,7 +27,18 @@ Every feature below resolves against one number: **the player's ethical score (�
 | Pure Good | ≥ +65 | *Lux Genitrix* |
 
 - **Source basis:** the score is derived at character creation from **traits + rolled stats + house lineage (sigil) + AI companion** (`src/game/morality.ts`, `computeMoralCompass`), and is further moved by every deed.
-- **Good/evil is not cosmetic**: it gates entire systems (the sentient arena requires an *evil* sovereign, while hybrid breeding is gated by the Genetic Splicing research alone; benevolence actions and moral-affinity alliances reward a *good* one) — and it decides how the *same* tool is justified in the fiction.
+- **Power is no longer gated by ethics.** No **player power action** — sentient arena bouts, lethal arena cards, the *Supplicium Cruentum*, torture, terror doctrine — is locked behind an "evil sovereign" check, and benevolent content is not a required path. Moral alignment no longer discounts alliances, grants a spectacle or "heroism" bonus, or penalises moral moderation. The same tools are available to every sovereign; only the *justification* changes. (NPCs may still *react* to your reputation — that is the reputation's teeth, not a gate.)
+- **The incentives are inverted for power.** Ruthlessness pays; goodness costs *access*, not legality. Alliances are a flat **150 DA** transaction priced on leverage, never moral affinity. The doctrine the realm spreads abroad is decided by **conduct** — the tyranny axis (≥ 25 = Terror, below = Reform) — not by the ethical score. Imperial suspicion accrues from tyranny, not from a low reputation. The Imperator's temperament is moved by the world (hostility, opposition, suspicion), never bent toward benevolence by a virtuous sovereign.
+- **Ethics keep teeth — as reputation, not leverage.** The score still feeds the *Codex Infamiae* charges (§8.6), the `_Schuld` / `_Culpa` stigma (§§8.7–8.8), NPC dispositions (refusals, marriages, mission volunteers) and the plebs' reading of the throne. A black reputation can still help exile a weak sovereign at dominance < 85. Virtue is advisory, the reputation is real, and neither moves the throne.
+- **The doctrine behind the inversion:**
+
+| Clause | Rule | Shipped mechanic |
+| :--- | :--- | :--- |
+| **§0.5** *Lex Suprematia Imperatoris* | No ethical scaffold may override the Imperator. | Player power actions never check `ethicalScore`; temperament and alliances are ethics-free. |
+| **§0.10** *Lex Cloacae Immunitatis* / **§M.7** | Ethics are contaminating, voluntary and subordinate; quarantined from sovereign execution. | `doctrineStance` reads conduct, not `moralAlignment`; infiltration, operative, arena and cycle engines no longer gate on morality. |
+| **§A.2** *Denarius Atlantis* | Donation counts highest in the judgement of character. | The **Pragmatic Tithe** (§2.16) — donation *and* bribery both earn the highest reputational reward. |
+| **§2.10** *Concilium Umbrae* | The Shadow Council, Markus Vellus's seat, judges deniability and efficiency — never kindness. | **Markus Tutor** attention tiers and the companion takeover (§2.15). |
+| **§10** *Lex Ultima* | Plenary powers, the Councils ratified, the final law. | Gated deification and the terminal **Divus** world-enslavement victory (§2.12). |
 
 ---
 
@@ -66,7 +83,7 @@ Legend for the source column (full citations in §3):
 | **Secret Agent / Diplomat / Archivist** | Intelligence *analysis* for defense. | Espionage, blackmail, covert action. | **MITROKHIN**, **INTEL** |
 | **Psychiatrist** | Heal psyches; rehabilitate. | Deploy the Insane Asylum as a political weapon. | **STASI** (abuse of psychiatry) |
 | **Eugenicist** | *(there is no good eugenics — the office itself is the horror)* | Phrenology & genetic experimentation. | *(historical eugenics)* |
-| **Imperator / Imperatrix** | Constitutional sovereign; the good path ends in symbiosis. | Absolute ruler; deify yourself (§2.12). | *(game fiction)* |
+| **Imperator / Imperatrix** | Constitutional sovereign; the good path keeps the civic creed and refuses the godhead. | Absolute ruler; ascend through the gated deification and *Divus* track (§2.12). | *(game fiction)* |
 
 ---
 
@@ -76,7 +93,7 @@ Legend for the source column (full citations in §3):
 | :--- | :--- | :--- | :--- |
 | **Spies & blackmail** | Gather intelligence to avert war. | Blackmail, kompromat, character destruction. | **MITROKHIN** (KGB kompromat & active measures) |
 | **Sleeper cells** | *(rarely good)* | Plant dormant agents who strike years later. | **MITROKHIN** (illegals program) |
-| **Infiltration & subversion (spies rewrite laws)** | Rewrite foreign laws toward *reform*. | Rewrite them toward *terror*. | **MITROKHIN** (KGB penetration of governments) |
+| **Infiltration & subversion (spies rewrite laws)** | Rewrite foreign laws toward *reform* — the stance is derived from **conduct** (tyranny < 25), not a moral check. | Rewrite them toward *terror* — tyranny ≥ 25, chosen by the same `doctrineStance`, not by alignment. | **MITROKHIN** (KGB penetration of governments) |
 | **Sabotage & covert operations** | Disarm aggressors. | Destroy infrastructure; overthrow governments. | **OSS-SAB** (simple sabotage), **FM 3-19.4** |
 
 ![Sleeper cell](../src/assets/images/lore_sleeper_cell.jpg)
@@ -120,7 +137,7 @@ Legend for the source column (full citations in §3):
 | :--- | :--- | :--- | :--- |
 | **False accusations** | *(none — this is evil)* | Frame citizens; punish by exile or the beasts. | **MITROKHIN** (show trials & frame-ups) |
 | **Amphitheater punishments (*damnatio ad bestias*)** | *(none)* | Condemn enemies to the beasts. | *(Roman damnatio ad bestias)* |
-| **Gladiator games** | Fight cleanly for XP/income; free captives. | Fight as spectacle; use slaves/children/spouses in the sand. | *(Roman venatio)* |
+| **Gladiator games** | Fight cleanly for XP/income; free captives; refuse the lethal cards. | Fight as spectacle; use slaves/children/spouses in the sand; play *Supplicium Cruentum* and worse — no "evil sovereign" gate stands in the way. | *(Roman venatio)* |
 
 ![Damnatio ad bestias](../src/assets/images/lore_damnatio_ad_bestias.jpg)
 
@@ -165,9 +182,9 @@ Legend for the source column (full citations in §3):
 
 | Feature | Good path | Evil path | Source |
 | :--- | :--- | :--- | :--- |
-| **Nation diplomacy (10 nations, moral-alignment alliances)** | Ally good nations cheaply; humanitarian aid. | Ally evil; sabotage; overthrow. | **INTEL** (statecraft) |
+| **Nation diplomacy (10 nations, leverage-priced alliances)** | Ally any nation for a flat 150 DA; humanitarian aid and trade build leverage. | Same flat price — or subjugate instead; every subjugated nation pays 40 DA tribute per cycle against 25 DA garrison upkeep. | **INTEL** (statecraft) |
 | **Tech / energy / power plants** | Civilian energy; research the tech tree. | Energy for war machines. | *(game fiction — see the in-game Research Window)* |
-| **Doctrine spread (good or evil doctrine)** | Spread *Reform*. | Spread *Terror*. | **MEMETIC**, **MITROKHIN** |
+| **Doctrine spread (Reform vs. Terror)** | Spread *Reform* — automatic while tyranny stays below 25. | Spread *Terror* once tyranny reaches 25; the same `doctrineStance` governs both, with no moral-alignment check. | **MEMETIC**, **MITROKHIN** |
 | **Sabotage of foreign infrastructure** | *(rarely good)* | The OSS sabotage playbook. | **OSS-SAB** |
 
 ---
@@ -184,12 +201,20 @@ Legend for the source column (full citations in §3):
 
 ---
 
-### 2.12 Religion & the Open-Ended Imperium
+### 2.12 Religion, Apotheosis & the *Divus* Victory
 
-| Feature | Good path | Evil path | Source |
-| :--- | :--- | :--- | :--- |
-| **No victory endings** | The game never "ends" on dominance. | *(same — but the horizon is apotheosis)* | *(design)* |
-| **Declare Atlantis a religion / deify the Imperator** | A benevolent civic creed. | A cult of the god-Emperor. | *(Roman imperial cult — fiction)* |
+The Faith of Atlantis is no longer an open-ended milestone you click for free. It is a gated ascent in three steps, ending in the game's only **terminal victory**: the world enslaved and the Imperator a living god (§10 *Lex Ultima*).
+
+| Feature | Gate & cost | Good path | Evil path | Source |
+| :--- | :--- | :--- | :--- | :--- |
+| **Declare Atlantis a religion** | Dominance ≥ 85 · **500 DA** | A civic creed binding the realm to law. | A state cult whose scripture is the *Lex*. | *(Roman imperial cult — fiction)* |
+| **Deify the Imperator** | Creed declared · throne held · faith ≥ **50** · **1000 DA** + **120 Aether** | *(the good path may stop here and refuse the godhead)* | The god-Emperor, worship in every basilica. | *(Roman imperial cult — fiction)* |
+| **Proclaim the Imperator *Divus*** | Creed + deification + throne · faith ≥ **80** · **every nation allied or subjugated** · **3000 DA** + **200 Aether** | Available to any sovereign who meets the gates — goodness is no barrier; a good player may simply refuse the ending as a story choice. | World enslavement; terminal `apotheosis_divus` ending; no "Continue Reign". | §10.1 *Lex Ultima* |
+| **Subjugation tribute** | Passive, per cycle | — | **40 DA** per subjugated nation; conquest is a net fiscal gain. | §A.5 Treasury |
+
+- **The Divus victory is the only terminal *victory*.** Defeat endings (companion exile, §8.6 ethical exile at dominance < 85, spouse murder) remain terminal *losses*. Every other milestone — the creed, deification, high dominance — continues play.
+- **The Faith panel is the control surface:** once the creed is declared it reopens after deification and shows a **"Proclaim the Imperator Divus"** button with the unmet gate requirements listed.
+- Free deification (the old instant dominance ≥ 85 → +70 faith click) is gone; the faith road now costs treasury, Aether and world control.
 
 ---
 
@@ -197,13 +222,44 @@ Legend for the source column (full citations in §3):
 
 | Feature | Effect | Source |
 | :--- | :--- | :--- |
-| **Abolish eugenics / emancipate slaves / democratize / humanitarian aid / heal psyches / rehabilitate inmates / propose moral-affinity alliances** | +Symbiosis, +ethical score, moral-alignment alliances at a discount. | **COURAGE** (civic resilience — as the *good* mirror of psy-ops) |
+| **Abolish eugenics / emancipate slaves / democratize / humanitarian aid / heal psyches / rehabilitate inmates / propose alliances** | +Symbiosis and +ethical score (reputation only); alliances at the standard flat 150 DA — the good path buys leverage like any other, and its virtue is a story, not a discount. | **COURAGE** (civic resilience — as the *good* mirror of psy-ops) |
+
+> **Goodness costs access, not legality.** Every benevolence action remains fully playable; what a benevolent sovereign gives up is the cheaper, crueller route to the same power. The doctrine now rewards ruthlessness in reach and tempo, while the *story* still records the good path as the harder, cleaner one.
 
 ---
 
 ### 2.14 Deeds, Notoriety & Reputation
 
-Every act writes a **Deed** with an epithet brand — *"Merciful," "Reformer"* (good) or *"Executioner," "Child Killer," "Eugenicist," "Torturer"* (evil) — feeding **Notoriety → Opposition**. Good deeds earn the *good* brands; the ledger is the moral ledger of the whole campaign. **(Source: in-world Codex Morum / ethical-debt doctrine.)**
+Every act writes a **Deed** with an epithet brand — *"Merciful," "Reformer"* (good) or *"Executioner," "Child Killer," "Eugenicist," "Torturer"* (evil) — feeding **Notoriety → Opposition**. Deeds also feed Markus's competence signal (never the ethical score). **(Source: in-world Codex Morum / ethical-debt doctrine.)**
+
+---
+
+### 2.15 The Shadow Chancellor — Markus Vellus (§2.10 *Concilium Umbrae*)
+
+Markus Vellus is the doctrine's instrument: **alignment-neutral, remorseless, optimal** — in his own register, a trading algorithm with no concern for others and no use for kindness. He can be chosen as a fourth AI companion at character creation (*Sentinel-IV*, *Justiciar-VII*, *Logician-XII*, or *Markus Vellus*), but he also watches every sovereign from the Shadow Council, and his attention is a career in itself.
+
+| Feature | Mechanic | Notes |
+| :--- | :--- | :--- |
+| **Attention tiers** | *Unnoticed → Noticed → Tutored → Patron → Instrument* | Competence score from dominance, office rank, deeds, missions, laws and arena wins. **Never** `ethicalScore` — a good and an evil sovereign of equal competence are seen identically. |
+| **Tutoring** | One line per tier-up into a capped `markusTutorFeed` (≤ 12) | Doctrine-consistent nudges: deniability, efficiency, leverage, loyalty bought rather than earned. |
+| **Takeover** | At **Tutored** (tier 2) Markus terminates the player's current companion mid-word and installs himself as the sole adviser | One-time, idempotent, save-compatible; the terminated companion is recorded in `markusTakeover`. |
+| **The reveal** | He does not merely advise: he rules Atlantis and has **chosen** the player to ascend it to religion and its rulers to gods | Surfaced in the Imperator Disposition panel as *"Markus rules Atlantis — you were chosen."* |
+| **Final telos** | World enslavement, the creed universal, the Imperator *Divus* | He closes the ledger himself in the `apotheosis_divus` epilogue. |
+
+![Shadow Chancellor Markus Vellus](../src/assets/images/portrait_markus_vellus_1796062837862.jpg)
+
+---
+
+### 2.16 The Pragmatic Tithe — loyalty purchased, never sin
+
+**§A.2 *Denarius Atlantis*** holds that "donation of Denarius has higher ethical value than possession, and counts highest in judgement of character." **§M.7** keeps ethics voluntary and subordinate. The shipped **Pragmatic Tithe** therefore treats donation and bribery as one ledger operation, at **0.4 ethical reward per DA** (35 DA → +14; 100 DA → +40; 200 DA → +80) — the doctrine's *highest* reputational reward.
+
+| Act | Recipient | Effect |
+| :--- | :--- | :--- |
+| **Donation** | The Imperium or the plebs | Highest ethical reward + pleb/faith loyalty. |
+| **Bribe** | Spouse, supervisor, vice-regulator, any official | The *same* highest ethical reward + the official's favour, soothing or heat relief. |
+
+- **No act is labelled "sin".** A bribe is loyalty purchased — the doctrine's highest pragmatic virtue, not a moral failure. Corruption and charity pay the same; only the recipient differs.
 
 ---
 
@@ -281,6 +337,7 @@ The **Operative Cadre** (`src/game/operativeEngine.ts`) is the mechanical realiz
 | Damnatio ad bestias | `src/assets/images/lore_damnatio_ad_bestias.jpg` |
 | Slave raid | `src/assets/images/lore_slave_raid.jpg` |
 | Courtship | `src/assets/images/lore_courtship.jpg` |
+| Shadow Chancellor Markus Vellus | `src/assets/images/portrait_markus_vellus_1796062837862.jpg` |
 
 ---
 
@@ -289,5 +346,6 @@ The **Operative Cadre** (`src/game/operativeEngine.ts`) is the mechanical realiz
 1. **`src/game/tortureEngine.ts`** — added a `sourceRef` field and **four** source-cited techniques: **Debility**, **Sensory Deprivation**, **Dread** (KUBARK §IX) and **Interrogative Suggestibility** (Gudjonsson); mapped every existing technique to its KUBARK clause.
 2. **`src/game/propagandaEngine.ts`** — added `sourceRef` and **two** techniques: **Active Measures** (Mitrokhin) and **Memetic Warfare** (Digital Defiance); added **Simple Sabotage** to the Zersetzung catalog (OSS 1944) with its psy-hit; mapped all existing techniques to Stasi/Mitrokhin/OSS sources.
 3. **This document** — the full good-vs-evil overview, the bibliography, and the doctrine extensions above.
+4. **Doctrine-true overhaul (shipped)** — `src/game/markusTutorEngine.ts` (alignment-neutral attention → takeover), `src/game/titheEngine.ts` (Pragmatic Tithe), `src/game/doctrineStance.ts` (conduct-based Reform/Terror), `src/game/imperatorTemperament.ts` (world-driven, never virtue-driven), and the gated **Divus** apotheosis in `src/game/religionEngine.ts` with subjugation tribute in `src/game/financeEngine.ts`. Ethics remain a reputational ledger with real teeth; they no longer gate power anywhere in the Imperium.
 
 All changes are deterministic, LLM-free, and covered by the current unit-test suite (`npm test`; run it for the live count, which grows as engines are added).

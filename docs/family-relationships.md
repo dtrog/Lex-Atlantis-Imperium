@@ -1,8 +1,12 @@
-# The Domus Imperii — Family, Kindness, Brands & the Debt Crisis
+# The *Domus Imperii* — Family, Kindness, Brands & the Debt Crisis
 
-The household is the game's moral pressure gauge. The spouse and heirs are not static entries in the lineage ledger — they are chat-able characters with their own temperaments, who can be soothed, neglected, broken, and even sold. This guide explains the **relationship layer**, the **brands** the court remembers, the **asylum** redemption path, the **pets** that shape household happiness, and the **debt crisis** that can force a sovereign to sell their own family.
+> **Codex Classification:** Volumen I (*Leges Familiae*) · Volumen VIII (§8.7 `_Schuld`, §8.9 *Lex Debiti Monetarii*) · Dynastic Household & Free Will  
+> **Principium:** *"Pactum ruptum, fidem frangit."* — §1.11 · *"Debitum vinctum, pudor perpetuus."* — §8.9 *(A broken household pact fractures faith; unpaid debt reaches even the hearth.)*  
+> **Archival Seal:** *Observed and catalogued by the Chancery of Markus Vellus, Magister Umbrae (§2.10)*
 
-![Courtship](../src/assets/images/lore_courtship.jpg)
+![Imperial Courtship — Alliances & Loyalty Inside the Domus](../src/assets/images/lore_courtship.jpg)
+
+> *Markus Vellus:* "Citizens who govern ten nations effortlessly are often undone by one neglected spouse at the dinner table. Your consort and heirs are not passive multipliers; they remember every compliment, every slight, and every reckless wager. Keep grievance below twenty-five, watch what the children whisper, and never let personal debt force your house to the auction block."
 
 ---
 
@@ -17,7 +21,7 @@ The Domus Imperii parodies the real power of the Roman *familia*:
 
 > **Sources the game riffs on:** Suetonius, *The Twelve Caesars* (the Julio-Claudian household as a nest of murder and succession); the *ius vitae necisque* of the *paterfamilias*; Livy on debt-bondage; Varro on the household as an economic unit. The game's own **Lex Atlantis (Vol. 0–XV)** frames all of it as *discipline* rather than cruelty.
 
-![The Bloodline Ledger](../src/assets/images/lore_breeding_ledger.svg)
+![The Bloodline Ledger — Dynastic Lineages Recorded in Gold and Crimson](../src/assets/images/lore_breeding_ledger.jpg)
 
 ---
 
@@ -87,7 +91,7 @@ The persona and history feed both the **lineage UI** and the **LLM family chat**
 
 The **Speak with Your Family** panel now opens whenever you have a spouse *or* heirs. Each member is simulated in-character, reflecting their persona, history and present mood; **kind words ease the spouse's grievance (or raise a child's affinity), and cruel words do the reverse** (`applyFamilyChatOutcome`). The **AI companion** can also be asked for marriage advice directly from the spouse panel ("Ask the Companion about …").
 
-![The Venatio](../src/assets/images/lore_venatio.svg)
+![Venatio — When Household Pride Meets the Sand](../src/assets/images/lore_venatio.jpg)
 
 ---
 

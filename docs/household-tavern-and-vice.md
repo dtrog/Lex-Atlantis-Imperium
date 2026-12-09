@@ -1,96 +1,98 @@
 # The Living Household, Tavern & Vice Economy
 
-This guide covers the systems that make the Imperium feel inhabited: a household
-with recurring events and goals, vetting candidates with real dossiers, authority
-agents who act on their own ambitions and vices, the tavern, and the vice economy.
+> **Codex Classification:** Volumen I (*Leges Familiae*) · Volumen IV (*Civitas*) · Domestic Order, Authority Ambitions & Shadow Commerce  
+> **Principium:** *"Subiectio ex actu, non ex verbo."* — §0.12 *Lex Obscura Subiectio* *(Subjection is read from behavior, never from polite speeches.)*  
+> **Archival Seal:** *Observed and logged by the Chancery of Markus Vellus, Magister Umbrae (§2.10)*
 
-## 1. A living household
+![The Nocturne Tavern & Vice District of Neo-Roma](../src/assets/images/lore_tavern_vice_domus.jpg)
 
-The Domus is not a one-off argument generator. It tracks:
+> *Markus Vellus:* "The Basilica pretends that citizens are abstract votes on a ledger. Walk two blocks past the aqueduct after dusk and you will see the truth: spouses nurse private ambitions, magistrates brawl over debts, heirs drink when neglected, and three fictional compounds — **Soma**, **Nectar**, and **Dust** — lubricate every vault the Throne chooses not to inspect. Control the Domus and the tavern, or watch both turn into leverage in a rival’s hands."
 
-- **Family goals** — a spouse's career, an heir's first command, a private ambition.
-  Goals advance each cycle and pay DA + affinity on completion.
-- **Household events** — disputes, celebrations, confessions, behaviours and goal
-  events. Each event has 2–3 choices with real costs, affinity and ethical effects.
-- **Behaviours** — misery, neglect and vice can push a spouse or heir into
-  alcoholism or drug dependence; treatment is available through the tavern and
-  the Psychiatrist.
-- **Domus discipline** — strike a spouse, heir or slave from the household hub
-  (and from the 3D citadel card). These actions record deeds and damage affinity.
+---
 
-The **Household Feed** sits in the Domus tab and in the War Table's strategic
-counsel flow.
+## I. The Living *Domus Imperii* (`familyLifeEngine.ts`)
 
-## 2. Vetting candidates
+Your household is an active simulation that ticks alongside the Imperium every cycle:
 
-The Vetting Agent proposes **three full candidates**, not a blank name field:
+- **Family Goals:** Spouses and heirs pursue recurring personal ambitions (a spouse’s political career, an heir’s first command, a private enterprise). Advancing and completing goals awards **Denarius Atlantis (`DA`)** and **Affinity**.
+- **Household Events:** Recurring disputes, celebrations, confessions, behavioral incidents, and goal milestones surface in the **Household Feed** (inside the Domus tab and War Table strategic counsel). Every event presents `2–3` choices carrying concrete DA, Affinity, and Ethical Score consequences.
+- **Behavioral Drift & Dependence:** Sustained misery, neglect, or exposure to tavern liquor and vice compounds pushes spouses or heirs into **alcoholism** or **drug dependence**. Remediation requires clinical treatment through the Tavern (`100 DA`), the Vice rehab system (`150 DA`), or the **Psychiatrist** office.
+- **Domus Discipline:** Striking a spouse, heir, or slave directly from the Household Hub (or from the 3D Citadel character card) enforces immediate compliance while scarring Affinity and inscribing permanent cruelty deeds in the Ledger.
 
-- name and gender
-- a full six-stat block
-- role (Legifer / AMS Factor / Ordo Cogitans)
-- persona, history, ambition, vice and ethical leaning
+---
 
-The **New Candidates** button calls `POST /api/vetting-candidates`. With a
-configured LLM the server generates the dossiers; without one it returns a
-deterministic roster. A new campaign already seeds a much larger and more varied
-citizenry (24 citizens, including bartenders, chemists and morally varied
-officials).
+## II. Vetting Candidates — Full Archival Dossiers
 
-## 3. Authority figures are people
+When recruiting new citizens through the **Vetting Agent** (§9999.9999), the candidate registry proposes **three complete dossiers** rather than blank shells:
 
-Every official has a household, ambition and vices. Each cycle `stepAuthorityLife`
-lets a small number of them act:
-
-- start a conversation or bring a gift
-- brawl in the Forum or quarrel with a spouse
-- steal a slave from your rolls (wicked agents, low loyalty)
-- advance a private ambition or create a scandal
-
-Results appear in the **Authority Incidents** feed. Offices also carry an
-**alignmentRequirement** (`wicked`, `benevolent`, `any`): a wicked office
-expects a cruel holder, a benevolent office a merciful one. Conflicting holders
-draw suspicion and opposition.
-
-## 4. The tavern and alcohol
-
-The **Tavern** is both a business and a pressure valve:
-
-- **Bartender** office: restock, set prices, run tabs, buy rounds and cut off
-  patrons.
-- Any citizen can drink. Serving a spouse, heir or slave raises their
-  `alcoholism`; a miserable spouse drinks more.
-- Alcoholism lowers mood/affinity and can trigger household behaviour events.
-- Treatment (100 DA, or the Psychiatrist) reduces dependence.
-
-## 5. The vice economy
-
-Availability is a direct function of the Imperator's temperament:
-
-| Imperator | Dealers | Comfort district | Heat |
-| :--- | :--- | :--- | :--- |
-| **Sadistic** | Open (4+) | Open | Low |
-| **Pragmatic** | Gray market | Closed | Medium |
-| **Benevolent** | None | Cracked down | High |
-
-- Fictional substances: **Soma**, **Nectar**, **Dust**.
-- **Chemist** office: build a drug lab, assign slaves/heirs/spouse, refine and
-  sell. Labs poison their workers with addiction.
-- Trade routes and bribes modulate supply and heat.
-- Addiction and withdrawal affect slaves, heirs and spouses; overdose and
-  withdrawal damage health, loyalty and work rate. Treatment (150 DA) reduces
-  addiction.
-- The comfort district is modelled as an economy/mood lever only — no explicit
-  content.
-
-## 6. Code map
-
-| Concern | File |
+| Dossier Field | Contents |
 | :--- | :--- |
-| Household events, goals, brawls | `src/game/familyLifeEngine.ts` |
-| Authority-agent behaviours | `src/game/authorityLifeEngine.ts` |
-| Tavern, alcohol, treatment | `src/game/tavernEngine.ts` |
-| Vice, drugs, labs, addiction | `src/game/viceEngine.ts` |
-| Candidate generation | `src/game/characterGeneration.ts`, `src/game/polityEngine.ts` |
-| LLM vetting endpoints | `server.ts` (`/api/vetting-candidates`, `/api/vetting-questions`) |
-| Domus UI | `src/components/HouseholdHubPanel.tsx`, `src/components/PolityView.tsx` |
-| 3D citadel actions | `src/components/ImperiumWorld3DView.tsx` |
+| **Identity & Role** | Name, gender, and civic faction (*Legifer*, *AMS Factor*, or *Ordo Cogitans*) |
+| **Six-Stat Block** | Full `MGT`, `AGI`, `INT`, `CHA`, `CUN`, `RES` profile |
+| **Character Depth** | Personal history, persona cadence, private ambition, hidden vice, and ethical leaning |
+
+Pressing **New Candidates** invokes `POST /api/vetting-candidates` (LLM-authored when a provider is configured; seamless deterministic roster offline). Every fresh campaign starts with **24 diverse seeded citizens**, including bartenders, chemists, and morally varied magistrates.
+
+![Neo-Roman Citizens’ Houses Promenade at Dusk](../src/assets/images/citizens_houses_promenade.jpg)
+
+---
+
+## III. Authority Figures Have Private Lives (`authorityLifeEngine.ts`)
+
+Officials do not freeze between Council sessions. Every cycle, `stepAuthorityLife` selects active officials to pursue their own ambitions and vices, publishing reports to the **Authority Incidents** feed:
+
+- Initiate private conversations or deliver patronage gifts.
+- Ignite Forum brawls or domestic quarrels with their own spouses.
+- **Steal a slave** directly from your rolls (triggered by wicked agents with low loyalty).
+- Advance private career ambitions or detonate political scandals.
+
+**Office Alignment Requirements:** Doctrinal offices carry an explicit `alignmentRequirement` (`wicked`, `benevolent`, or `any`). Placing a merciful magistrate into a `wicked` post — or a butcher into a `benevolent` one — breeds institutional friction, suspicion, and rising Opposition.
+
+---
+
+## IV. The Imperial Tavern & Alcohol (`tavernEngine.ts`)
+
+The Tavern functions simultaneously as a cash-flow enterprise and a social pressure valve:
+
+- **Bartender Office (Rank 3):** Restock cellars, set drink prices, run house tabs, buy civic rounds to boost popularity, and cut off intoxicated patrons before brawls erupt.
+- **Domestic Impact:** Any citizen may drink. Serving liquor to a spouse, heir, or slave raises their `alcoholism`; a miserable spouse drinks heavier on their own, lowering mood/Affinity and triggering behavioral crises.
+- **Treatment:** Sobering treatment costs **`100 DA`** (or intervention by the **Psychiatrist** office), reducing dependence before it cripples household loyalty or racing stamina ([`docs/tournament-circuit-and-racing.md`](tournament-circuit-and-racing.md)).
+
+---
+
+## V. The Vice Economy — Soma, Nectar & Dust (`viceEngine.ts`)
+
+Illicit commerce is strictly gated by the **Imperator’s Temperament** (`imperatorTemperament.ts`):
+
+| Imperator Temperament | Street Dealers | Comfort District | Enforcement Heat |
+| :--- | :--- | :--- | :--- |
+| **Sadistic** | Open (`4+` active dealers) | Open | **Low** |
+| **Pragmatic** | Gray market | Closed | **Medium** |
+| **Benevolent** | None | Cracked down | **High** |
+
+- **Three Fictional Substances:** **Soma**, **Nectar**, and **Dust** — traded for profit, weaponized as race-track doping, or used to sabotage rivals.
+- **Chemist Office (Rank 4):** Construct covert laboratories, assign slaves, heirs, or spouses as labor, refine batches, and sell into trade routes. **Warning:** laboratory workers absorb chronic addiction over time.
+- **Addiction, Overdose & Withdrawal:** Dependence degrades health, loyalty, and labor output; untreated withdrawal causes severe late-race collapse, while hot doses risk lethal overdose. Clinical rehab costs **`150 DA`**.
+- **Comfort District Abstraction:** Modeled strictly as a macroeconomic and mood/sabotage lever — zero explicit content.
+
+---
+
+## VI. Strategic Counsel of the Shadow Chancellor
+
+- **Read the Imperator’s Temperament Before Building a Lab:** Investing in Chemist infrastructure under a **Benevolent** throne invites relentless Enforcement Heat; under a **Sadistic** throne, Soma and Dust become a self-funding war chest and a free doping supply for the *Ludi Cursus*.
+- **Keep Wicked Officials Loyal — or Replace Them:** An unmonitored wicked magistrate with low loyalty will eventually pilfer your slave rolls. Bribe them, bond them, or prosecute them under §8.7 `_Schuld` before they rob your own house.
+
+---
+
+## VII. Archival Provenance & Cross-References
+
+| Concern | Source File |
+| :--- | :--- |
+| Household events, family goals & domestic brawls | `src/game/familyLifeEngine.ts` |
+| Authority-agent autonomous incidents | `src/game/authorityLifeEngine.ts` |
+| Tavern operations, alcohol & treatment | `src/game/tavernEngine.ts` |
+| Vice economy, labs, addiction & comfort district | `src/game/viceEngine.ts` |
+| Candidate dossier generator & LLM endpoints | `src/game/characterGeneration.ts`, `server.ts` (`/api/vetting-candidates`) |
+| Domus & 3D Citadel UI | `src/components/HouseholdHubPanel.tsx`, `src/components/ImperiumWorld3DView.tsx` |
+
+- See also: [`docs/family-relationships.md`](family-relationships.md), [`docs/tournament-circuit-and-racing.md`](tournament-circuit-and-racing.md), [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md)

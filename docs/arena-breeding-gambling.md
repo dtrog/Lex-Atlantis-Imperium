@@ -1,8 +1,12 @@
 # The Amphitheatre Economy — Tournaments, Breeding & Gambling
 
-The arena is the Imperium's moneymaker and its morality. This guide explains the **tournament circuit**, the **breeding & genetics** that feed it, and the **gambling** that makes it profitable — a synthesis of real Roman institutions (*munera, venatio*) overlaid with **AI Governance, Data Sovereignty, and Synthetic Kinship**.
+> **Codex Classification:** Volumen 9999 (*Regulae Gladiatorum Sodalitas*) · Volumen XIV (*Anima Imperii*) · Spectacle, Genetics & Expected Value  
+> **Principium:** *"Atlantidem intrando, pugnare debes."* — §9999.9999 *(Coin, genetics, and spectacle are a single ledger on the sand.)*  
+> **Archival Seal:** *Audited by the Chancery of Markus Vellus, Magister Umbrae (§2.10), Patron of the Imperial Box*
 
-![Venatio](../src/assets/images/lore_venatio.svg)
+![Venatio — Coin and Blood Upon the Marble](../src/assets/images/lore_venatio.jpg)
+
+> *Markus Vellus:* "Amateurs wager on luck and end up selling their own children to clear a debt crisis (§8.9). Professionals calculate expected value before the gate lifts: train, splice, match the Imperator’s live demand, read `estimateTournament`, and let spectacle pay you even when the sand runs red."
 
 ---
 
@@ -61,7 +65,7 @@ Eight tournaments, one per kind of fighter (plus the freak show and the pram car
 - **Spliced slaves** — the Eugenicist's genetic experiments raise a slave's `geneticTier` (0–3). Tier 2+ slaves become eligible for the Ludi Monstrorum and carry the `spliced` / `monstrous` tags.
 - **Circuit records** — demand fulfilment/failure and humiliation counts persist in `arenaRecord`, so the crowd remembers what kind of showman you are.
 
-![The Bloodline Ledger](../src/assets/images/lore_breeding_ledger.svg)
+![The Bloodline Ledger — Phenotype & Inbreeding Registry](../src/assets/images/lore_breeding_ledger.jpg)
 
 ---
 
@@ -103,7 +107,7 @@ Both outcomes raise **spectacle** in the arena (the mob loves a freak), so inbre
 
 > **Effectiveness vs tradeoff:** spectacle is how you get *paid for being evil or absurd*. A comical rubber chicken wins you money even in defeat; a monstrous hybrid is a spectacle *asset* even if it loses. The deepest meta is to **maximise spectacle while maintaining Data Integrity** — i.e., a `monstrous` but stable fighter is strictly better than one whose power relies on volatile, unverified traits.
 
-![The Menagerie](../src/assets/images/lore_menagerie.svg)
+![The Imperial Menagerie — War-Stock Behind Iron](../src/assets/images/lore_menagerie.jpg)
 
 ---
 
@@ -125,7 +129,7 @@ The core gambling loop (`enterArenaCompetition` / `runBeastBout` / tournaments) 
 
 > **Debt trap:** the game punishes gambling losses. The player who bets the treasury and loses can be forced to **sell family members and slaves** to cover debt — and is branded a **Gambling Addict** (a Deeds Ledger stigma that raises Opposition).
 
-![The Manciparius](../src/assets/images/lore_manciparius.svg)
+![The Manciparius — Supplying the Ludi Serviles](../src/assets/images/lore_manciparius.jpg)
 
 ---
 

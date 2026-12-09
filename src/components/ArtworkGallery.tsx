@@ -30,10 +30,18 @@ const PLATES: ArtPlate[] = [
   { id: 'schola', title: 'The Schola Silentii', subtitle: 'Captives reciting the Lingua Atlantea under the Schola\u2019s tutelage', system: 'Servitude', src: ASSET_PATHS.loreSlaveSchola },
   { id: 'bellum', title: 'Bellum Totale', subtitle: 'Markus Vellus burns the war-crimes charter before the Council', system: 'Total War', src: ASSET_PATHS.loreBellumTotale },
   { id: 'brokencharter', title: 'The Broken Charter', subtitle: 'The shattered Conventio Barbarorum beneath the swords of the Legions', system: 'Total War', src: ASSET_PATHS.loreBrokenCharter },
+  { id: 'fiscus', title: 'The Imperial Fiscus', subtitle: 'Denarius Atlantis ledgers, standing upkeep, and the Tabula Debitorum (§A.2 / §8.9)', system: 'Finance', src: ASSET_PATHS.loreFiscusTreasury },
+  { id: 'benevolence', title: 'Purgatio & Clemency', subtitle: 'Broken chains upon the Basilica steps under Codex Morum (§M.1–M.9)', system: 'Benevolence', src: ASSET_PATHS.loreBenevolenceEmancipation },
+  { id: 'schola', title: 'Schola of Six Doctrines', subtitle: 'The neural astrolabe of thirty doctrinal nodes across six pillars', system: 'Skill Mastery', src: ASSET_PATHS.loreSkillTreeSchola },
+  { id: 'langforge', title: 'The Language Forge', subtitle: 'Lingua Atlantea forged in verifiable syntax upon the Solid Bridge (§17.1)', system: 'Language Forge', src: ASSET_PATHS.loreLanguageForge },
+  { id: 'musichall', title: 'Basilica Acoustics', subtitle: 'The cyber-Roman brass organ and nine-mood procedural score', system: 'Music Hall', src: ASSET_PATHS.loreMusicHallAcoustics },
+  { id: 'tavernvice', title: 'Nocturne Tavern & Vice', subtitle: 'Amber braziers, Soma stills, and patrician intrigue after dusk', system: 'Household & Vice', src: ASSET_PATHS.loreTavernViceDomus },
+  { id: 'ludicursus', title: 'The Ludi Cursus', subtitle: 'Five cyber-lit lanes of the Circus Maximus under the Imperator’s gaze', system: 'Racing & Arena', src: ASSET_PATHS.loreLudiCursusRacing },
+  { id: 'swarmbft', title: 'The BFT Collegium', subtitle: 'Multi-Agent Task Forces converging in Byzantine fault-tolerant consensus (§5.3)', system: 'Swarms & BFT', src: ASSET_PATHS.loreSwarmConsensus },
 ];
 
 /**
- * Artwork Gallery — the 20 hand-inked JPG lore plates for the Imperium's newest
+ * Artwork Gallery — the 28 hand-inked JPG lore plates for the Imperium's
  * systems, rendered readably in-game with a full-screen lightbox.
  */
 export const ArtworkGallery: React.FC = () => {

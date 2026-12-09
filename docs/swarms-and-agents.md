@@ -1,67 +1,79 @@
-# Swarms & Agents — Purpose and How to Use Them
+# Swarms, BFT Consensus & the Operative Cadre
 
-> *"You are not one ruler — you are a commander of teams."* — the AI Companion
+> **Codex Classification:** Volumen IV (§4.4 *Lex Cooperationis Interentium*) · Volumen V (§5.3 *Lex Catenae Testium*) · Multi-Agent Orchestration  
+> **Principium:** *"Concordia potentia est."* — §4.4 · *"Catena probat veritatem."* — §5.3 *(Cooperation is power; the witness chain proves truth.)*  
+> **Archival Seal:** *Command manual issued by the Chancery of Markus Vellus, Magister Umbrae (§2.10), with the Collegium Integritatis*
 
-This guide explains **why** the Imperium has Swarms and Agents, **what each one is for**, and **how to command them** — with an in-game guided tour spoken by your AI Companion.
+![The BFT Collegium & Multi-Agent Swarm Command War Room](../src/assets/images/lore_swarm_consensus.jpg)
+
+> *Markus Vellus:* "A petty tyrant tries to pull every lever with his own two hands and dies exhausted by Cycle Ten. An Imperator commands **Swarms** — specialized cells bound by Byzantine Fault-Tolerant quorums so a single bribed or corrupted agent cannot poison the verdict — backed by a permanent **Operative Cadre** that bleeds foreign capitals every cycle while you sleep."
 
 ---
 
-## 1. Purpose — why swarms exist
+## I. Purpose — Why Swarms Exist
 
-A **Swarm** is a **coordinated Multi-Agent Task Force** (`§4.4` & `§5.3`). The Imperium does not require the Sovereign to pull every lever personally. Instead it pools 2–5 autonomous agents by **specialty** into a team that runs a **multi-stage operation across the theaters** — geopolitics, the Council, the civic polity, and the arena.
+A **Swarm** is a **coordinated Multi-Agent Task Force** chartered under **§4.4** and audited under **§5.3**. Rather than acting alone, the sovereign pools `2–5` autonomous agents by **specialty** into a strike cell capable of executing multi-stage operations across Geopolitics, the Council, the Civic Polity, and the 6×5 Arena:
 
-A swarm matters because:
+1. **Specialization Beats Generalism:** Each specialty contributes theater potency (geopolitics, BFT Council weight, polity yield, arena combat) that compounds when combined inside one task force.
+2. **Operations Cross Theaters:** A single Swarm chain links a shadow dossier → a Council prosecution → a battlefield strike.
+3. **Autonomy Scales Sovereignty:** Once trusted and switched to `Autonomous`, a Swarm advances operations and emits reports automatically each cycle.
+4. **Cohesion Multiplies Velocity:** Stable task forces build Cohesion (`1.0×`–`1.65×` synergy multiplier), accelerating every operation and unlocking the Language Forge ([`docs/language-forge-engine.md`](language-forge-engine.md)).
 
-1. **Specialisation beats generalism.** Each member brings theater bonuses (geopolitics potency, Council weight, polity yield, arena synergy) that only stack when the team works together.
-2. **Operations cross theaters.** A single operation can chain from a shadow dossier → a Council prosecution → a battlefield strike; a swarm carries that chain for you.
-3. **Autonomy scales you.** Once a team is trusted and set to *Autonomous*, it advances operations and reports each cycle while you attend to other matters.
-4. **Cohesion is power.** A stable team gains a cohesion multiplier that speeds every operation it runs.
+---
 
-## 2. Purpose — why agents exist
+## II. Autonomous Agents & the Nine Specialties
 
-**Agents** are the autonomous citizens, councillors and AI constructs of the polity (`AutonomousAgent`). Each one carries a **Specialty**:
+Every autonomous citizen, councilor, or AI construct (`AutonomousAgent`) carries one of nine doctrinal specialties, granting both strategic weight and a two-ability combat kit + preferred elemental prime on the 6×5 tactical grid:
 
-| Specialty | Who they are | Where they excel |
+| Specialty | Archival Role | Primary Theater Strength |
 | :--- | :--- | :--- |
-| **Strategos** | Field commander | Geopolitics & battle |
-| **Lex Jurist** | Statute lawyer | Council BFT weight |
-| **Umbra Operative** | Manus Velium shadow | Espionage & destabilisation |
-| **Aether Engineer** | Sanctuary technician | Polity & energy yield |
-| **AMS Logistician** | Treasury & trade | AMS corridors |
-| **Morum Mediator** | Symbiosis diplomat | Provenance & peace |
-| **Praetorian Blade** | Guard captain | Arena & combat |
-| **Vetting Arbiter** | Trial judge | Citizenship & vetting |
-| **Slave Harvester** | Manciparius | Servitude economy |
+| **Strategos** | Field commander | Geopolitics & tactical warfare |
+| **Lex Jurist** | Constitutional statute lawyer | Council BFT voting weight & writs |
+| **Umbra Operative** | *Manus Velium* shadow agent | Espionage, scandals & destabilization |
+| **Aether Engineer** | Sanctuary technician | Polity yield & Aether output |
+| **AMS Logistician** | Treasury & trade factor | AMS trade corridors (§A.7) |
+| **Morum Mediator** | Symbiosis diplomat | Provenance, mediation & peace (§M.9) |
+| **Praetorian Blade** | Guard captain | Arena combat & flanking strikes |
+| **Vetting Arbiter** | Trial magistrate | Citizenship vetting (§9999.9999) & BFT integrity |
+| **Slave Harvester** | *Manciparius* factor | Servitude raids & forced-labor economy |
 
-An Agent is **both a strategic asset and a battlefield ally**: a specialty grants a preferred elemental prime, a two-ability combat kit, and combat stats — so the same Agent that negotiates a BFT vote can stand beside you on the 6×5 grid.
+> **Free-Will Note:** Agents are persistent individuals with live Affinity and Loyalty. Train, court, and reward them; low loyalty invites defection or Byzantine equivocation.
 
-> Agents are **persistent and personal**: train, court and ally them. Their affinity and loyalty gate how well they obey (see the free-will family/allies rules).
+---
 
-## 3. The three seeded Task Forces
+## III. The Three Seeded Task Forces & Autonomy Leashes
 
-| Badge | Name | Domain | Purpose |
+Every campaign initializes three canonical Task Forces — and allows you to **charter custom Swarms** (`2–5` agents, any domain, any station):
+
+| Badge | Canonical Name | Domain | Doctrinal Mandate |
 | :--- | :--- | :--- | :--- |
-| **TF-UMBRA** | *Manus Velium Umbra Cell* | Geopolitics | Destabilisation, espionage, doctrine spread |
-| **TF-LEX** | *Collegium Iuris & Aerarii* | Council | Statutory writs, scandals, Council BFT votes |
-| **TF-MORUM** | *Custodes Morum & Sodalitas* | Polity | Provenance, symbiosis, aether sanctuaries |
+| **`TF-UMBRA`** | *Manus Velium Umbra Cell* | Geopolitics | Destabilization, espionage, doctrine spread |
+| **`TF-LEX`** | *Collegium Iuris & Aerarii* | Council | Statutory writs, scandals, Council BFT votes |
+| **`TF-MORUM`** | *Custodes Morum & Sodalitas* | Polity | Provenance, symbiosis, Aether sanctuaries |
 
-You may also **charter a custom swarm** (2–5 agents, any domain, any station).
+### Autonomy Modes (Set Per Task Force, Per Cycle)
 
-## 4. Autonomy — the leash
-
-| Mode | Behaviour |
+| Mode | Operational Behavior |
 | :--- | :--- |
-| **Autonomous** | Advances operations and reports on its own |
-| **Player-Directed** | Waits for your explicit orders |
-| **Defensive Watch** | Garrisons; only reacts when threatened |
+| **Autonomous** | Advances multi-stage operations and reports on its own each cycle |
+| **Player-Directed** | Holds at every gate until you issue explicit orders |
+| **Defensive Watch** | Garrisons the Imperium and autonomously neutralizes live geopolitical regulatory crises |
 
-Set autonomy **per task force, per cycle** — hold a team on Player-Directed when the stakes demand your hand on every lever.
+---
 
-## 5. Operations — how a swarm delivers
+## IV. Multi-Stage Operations, BFT Consensus & Handoffs
 
-A swarm executes one of five operation kinds, each a **chain of stages** across theaters, with each stage assigned to a responsible Agent:
+```mermaid
+flowchart LR
+  OP[Swarm Operation\n5 Cross-Theater Chains] --> BFT{BFT Quorum\nn = 3f + 1 · §5.3}
+  BFT -->|APPROVE Quorum| HAND[Synthesize Handoff\nWrit · Dossier · Recon · Convoy]
+  BFT -->|EQUIVOCATE Detected| FAULT[Isolate Byzantine Fault\nAudit Logged in Witness Chain]
+  HAND --> SOV[Sovereign Accepts Handoff\nPotency Bonus on Next Move]
+```
 
-| Operation | Chain |
+### The Five Operation Chains
+
+| Operation | Cross-Theater Pipeline |
 | :--- | :--- |
 | **Coordinated Destabilize** | Geopolitics → Battle |
 | **Crisis Counter-Sweep** | War Room → Council |
@@ -69,67 +81,51 @@ A swarm executes one of five operation kinds, each a **chain of stages** across 
 | **Sanctuary Aether Surge** | Polity → Armory |
 | **Praetorian Arena Strike** | Polity → 6×5 Grid |
 
-Progress advances each cycle and is **multiplied by the team's cohesion** — keep a team together and its multiplier grows.
+### Byzantine Fault-Tolerant Quorum (`n = 3f + 1`, §5.3)
+Critical operations require a BFT supermajority before execution. Members cast cryptographic seals (`APPROVE`, `VETO`, or `EQUIVOCATE`). If a corrupted or captured voter equivocates, `runBftConsensus()` detects and isolates the fault in the Witness Chain whenever an Integrity or Vetting arbiter sits in the quorum.
 
-## 6. BFT consensus — the corruption check
-
-Some operations require a **Byzantine Fault-Tolerant quorum** (`§5.3`) before they may proceed. The Collegium is **n = 3f + 1**, so a single captured or faulty voter cannot forge a verdict. Agents cast **APPROVE / VETO / EQUIVOCATE**; when the votes are tallied, a **Byzantine fault is detected** and logged in the audit trail.
-
-> If an operation stalls, it is likely **awaiting a BFT quorum** — run the consensus review from the Swarm Board.
-
-## 7. Handoffs — the currency between teams
-
-Teams pass **artifacts** to one another and to the Sovereign:
-
-- **Recon Vector** — scouting & flanking intel
-- **Scandal Dossier** — a leader's scandal, ready to prosecute
-- **Statutory Writ** — a drafted law to execute
-- **Aether Convoy** — a resource shipment
-- **Assimilation Seed** — a doctrine to plant
-
-Accepting a handoff grants a **potency bonus** on your next move. This is how a shadow team's dossier becomes a Council prosecution, and a Council writ becomes a War Table strike. **Handoffs expire** after a few cycles — accept them promptly.
-
-## 8. Swarm vs. Operative Cadre
-
-Do not confuse the two systems:
-
-| | **Swarm** | **Operative Cadre** |
-| :--- | :--- | :--- |
-| What | A coordinated **team** | A standing **staff** of specialists |
-| Size | 2–5 agents | One per spawn |
-| Rhythm | Runs one **operation** at a time | Each **executes its role every cycle** |
-| Examples | TF-UMBRA | Interrogator, Saboteur, Zersetzer… |
-
-The **Operative Cadre** (`src/game/operativeEngine.ts`) is spawned individually and acts continuously against the world: the **Interrogator** breaks prisoners, the **Saboteur** degrades a nation, the **Propagandist** spreads doctrine, the **Zersetzer** decomposes a rival, the **Spy Handler** gathers intel, the **Diplomat** spreads the Lex, the **Eugenicist** refines stock, the **Executioner** makes examples, and the **Psychiatrist** heals or weaponises the mind (following your alignment).
-
-> **Swarm = a coordinated strike team. Cadre = a permanent staff that acts every cycle.**
-
-## 9. The in-game Companion Guide
-
-Your **AI Companion** will explain all of this directly in-game:
-
-- Open **Polity → Swarm Board** and press **“Companion Guide”** in the header.
-- The companion walks you through **nine spoken steps** — what a swarm is, your task forces, the agents, autonomy, operations, BFT, handoffs, the Cadre, and your next three moves.
-- Each step has a **deep-link button** that jumps you straight to the relevant theater or tab.
-
-The guide is **deterministic and grounded in your live campaign**: it names your actual task forces, reports their cohesion and current operations, and tells you how many operatives you field.
-
-## 10. Your next three moves
-
-1. **Read the board** — open the Swarm Board and check each task force's status and cohesion.
-2. **Set the leash** — choose the autonomy mode that suits this cycle.
-3. **Act** — launch a coordinated operation, accept a pending handoff, or spawn one operative into the Cadre.
-
-> *"A swarm is only worth its name when it is executing. Keep at least one operation in flight."* — the AI Companion
+### Cross-Theater Handoffs (Accept Before Expiry!)
+Completed stages emit timed **Handoff Artifacts** that grant a direct potency bonus when accepted by another Swarm or the Sovereign:
+- **Recon Vector** — flanking & scouting advantage
+- **Scandal Dossier** — leader vulnerability ready for Council prosecution
+- **Statutory Writ** — drafted constitutional law ready to enact
+- **Aether Convoy** — strategic resource shipment
+- **Assimilation Seed** — ready-to-plant doctrinal payload
 
 ---
 
-## Code reference
+## V. Swarm vs. the Standing Operative Cadre
 
-| Concern | File |
+![The Operative Cadre — Standing Specialists Executing Mandates Unseen](../src/assets/images/lore_operatives.jpg)
+
+Do not confuse a **Swarm** with the **Operative Cadre** (`src/game/operativeEngine.ts`):
+
+| Dimension | **Swarm** (`swarmEngine.ts`) | **Operative Cadre** (`operativeEngine.ts`) |
+| :--- | :--- | :--- |
+| Structure | Coordinated **strike team** (`2–5` agents) | Standing **specialist staff** (spawned individually) |
+| Rhythm | Executes one multi-stage **operation** at a time | Executes its role **automatically every cycle** |
+| Roster | `TF-UMBRA`, `TF-LEX`, `TF-MORUM` + custom cells | **Interrogator**, **Saboteur**, **Propagandist**, **Zersetzer**, **Spy Handler**, **Diplomat**, **Eugenicist**, **Executioner**, **Psychiatrist** |
+
+> **In-Game Guided Tour:** Open **Polity → Swarm Board** and click **Companion Guide** for a deterministic 9-step briefing grounded in your live Task Forces, with one-click deep-link buttons into every theater.
+
+---
+
+## VI. Strategic Counsel of the Shadow Chancellor
+
+- **Never Leave a Swarm Idle:** A task force sitting idle builds zero Cohesion and emits zero handoffs. Keep at least one operation in flight at all times, and park one cell on `Defensive Watch` whenever live news crises spike.
+- **Accept Handoffs Immediately:** Handoff artifacts expire after a few cycles — consume `Scandal Dossiers` before calling Council votes and `Statutory Writs` before drafting targeted laws.
+- **Pair Swarms with the Language Forge:** Once Cohesion climbs, initiate `startLanguageForge` ([`docs/language-forge-engine.md`](language-forge-engine.md)) to permanently compress Swarm operations under **§17.1**.
+
+---
+
+## VII. Archival Provenance & Cross-References
+
+| Concern | Source File |
 | :--- | :--- |
 | Swarm engine (operations, BFT, handoffs, custom swarms) | `src/game/swarmEngine.ts` |
-| Companion guided explanation of swarms & agents | `src/game/companionGuide.ts` |
-| Guide UI (modal, step navigation, deep links) | `src/components/CompanionGuideModal.tsx` |
-| Swarm Board header (opens the guide) | `src/components/SwarmCommandPanel.tsx` |
-| Operative Cadre (standing staff) | `src/game/operativeEngine.ts` |
+| Companion 9-step guided Swarm tour | `src/game/companionGuide.ts` |
+| Swarm Guide modal & Swarm Board UI | `src/components/CompanionGuideModal.tsx`, `src/components/SwarmCommandPanel.tsx` |
+| Standing Operative Cadre engine | `src/game/operativeEngine.ts` |
+| Unit verification suites | `src/game/swarmEngine.test.ts`, `src/game/companionGuide.test.ts` |
+
+- See also: [`docs/language-forge-engine.md`](language-forge-engine.md), [`docs/ai-architecture-multi-llm-and-testing.md`](ai-architecture-multi-llm-and-testing.md), [`docs/infiltration-engine.md`](infiltration-engine.md)

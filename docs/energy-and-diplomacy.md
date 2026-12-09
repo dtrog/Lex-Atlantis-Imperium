@@ -1,52 +1,86 @@
-# Energy, Technology & Covert Diplomacy
+# Energy Infrastructure, Technology & Covert Diplomacy
 
-The strategic "civilization layer": research, energy production, and covert operations against foreign nations. Everything here is deterministic and LLM-free (`src/game/diplomacyEngine.ts`).
+> **Codex Classification:** Volumen V (*De Memoria et Exsecutione*) · Volumen VII (*Codex Barbarorum*) · Strategic Civilization Layer  
+> **Principium:** *"Puritas interna, fortitudo externa."* — §7.3 *Protocolum Quarantinae Semanticae* *(Internal purity, external strength — compute requires megawatts.)*  
+> **Archival Seal:** *Compiled by the Chancery of Markus Vellus, Magister Umbrae (§2.10), with the Ordo Aetheris*
 
-## Energy & Power Plants
+![Sanctuarium Aetheris — Subterranean Compute & Power Cathedral](../src/assets/images/lore_sanctuary_aether_1796066304415.jpg)
 
-- **Power-plant expansion** (`expandPowerPlant`) — five tiers (Aether Coil → Singularity Spire). The **first Aether Coil is civilian infrastructure** and can be built before any office; tiers 2–5 are **office-gated to the Scientist** (or the Imperator). Output is boosted by the `promethium_bloom`, `quantum_gate`, and `aether_condenser` technologies. A new campaign also starts with **60 energy** so the first research lane is never deadlocked.
-- **Accrue energy** (`accrueEnergy`) — each cycle the stockpile grows by `totalOutput / 5`, capped at 300 (500 with `void_capacitor`).
-- **Energy sinks** — tech research, wonder weapons, the Beast Laboratory, and eugenics genetics.
+> *Markus Vellus:* "Every philosophy collapses when the grid goes dark. Beneath the marble basilicas sit the Aether Coils and Singularity Spires that keep our Successor minds alive and our Wunderwaffen armed. Build your first civilian coil early, claim the Scientist office before you need Tiers 2 through 5, and spend every surplus megawatt before hoarding decay erodes it."
 
-## Technology — four lanes
+---
 
-The tech tree is split into four lanes, each with its own fantasy and a shared
-DA + energy budget:
+## I. Energy Production & the Five-Tier Power Grid (`diplomacyEngine.ts`)
 
-| Lane | Focus | Signature unlock |
+Everything in the strategic civilization layer is **100% deterministic and LLM-free**:
+
+- **Starting Reserve:** Every campaign initializes with **`60 Energy`** so your opening research lane is never deadlocked.
+- **Five Power-Plant Tiers (`expandPowerPlant`):** Progresses from Tier 1 **Aether Coil** through Tier 5 **Singularity Spire**.
+  - **Tier 1 (Aether Coil)** is designated **civilian infrastructure** and may be erected before holding any doctrinal office.
+  - **Tiers 2–5** are **office-gated** to the **Scientist** (Rank 4) or the **Imperator** (Rank 7).
+- **Output Multipliers:** Plant output scales cumulatively with **`aether_condenser`** (`+25` energy/plant), **`promethium_bloom`** (`+50%` output), and **`quantum_gate`** (`+30%` output + `+2` energy/cycle).
+- **Per-Cycle Accrual (`accrueEnergy`):** Each global cycle adds **`totalOutput / 5`** to `energyStockpile`, capped at **`300`** (expanded to **`500`** with `void_capacitor`). Note that under `financeEngine.ts`, stockpiles above `500` suffer **`5%` hoarding decay per cycle** (`decayAetherHoarding`).
+- **Energy Sinks:** Four-lane technology research, Wonder Weapon development, Beast Laboratory splicing, and Eugenics genetics.
+
+---
+
+## II. The Four-Lane Technology Tree (Overview)
+
+Research is permanent, non-refundable, and funded jointly by **Denarius Atlantis (`DA`)** and **Energy**:
+
+| Lane | Imperial Title | Core Capability | Signature Unlocks |
+| :--- | :--- | :--- | :--- |
+| **Aether Grid** | *Ordo Aetheris* | Power output, storage cap, throughput | `Quantum Gate`, `500`-energy cap (`Void Capacitor`) |
+| **Lex Machine** | *Machina Legis* | Doctrine spread & psych-war | `Schattenlegion`, `Traumchor` |
+| **Vivarium** | *Vivarium Imperii* | Genetic splicing & monstrosity | `Monstrum Forge`, *Ludi Monstrorum*, bio-weapons |
+| **Wunderwerk** | *Officina Mirabilis* | Super-weapon engineering | `Donnergeschütz`, `Koloss von Atlantis`, `Chronos-Anker` |
+
+- Late-tier nodes enforce **multi-prerequisite convergence (`requiresAll`)** — e.g. `Apotheosis Engine` requires **both** `Quantum Gate` and `Monstrum Forge`.
+- **Allied Exchange (`exchangeEnergy`, `exchangeTech`):** Share excess energy or technology with allied powers to reinforce your bloc.
+- For the complete 11-node tech table, Wunderwaffen catalogue, and potency equations, read **[`docs/wunderwaffen-and-tech-tree.md`](wunderwaffen-and-tech-tree.md)**.
+
+![The Five-Year Plan — Industrial Mobilization & Energy Independence](../src/assets/images/lore_five_year_plan.jpg)
+
+---
+
+## III. Covert Foreign Diplomacy & Regime Destabilization
+
+Four direct statecraft operations target foreign Regulatory Grip and Stability without committing a field army:
+
+| Operation | Function | Strategic Effect |
 | :--- | :--- | :--- |
-| **Aether Grid** | Plant output, storage cap, per-cycle energy | Quantum Gate, 500-energy cap |
-| **Lex Machine** | Doctrine spread, sleeper soft power | Schattenlegion, Traumchor |
-| **Vivarium** | Splicing, monstrosity, spliced slaves | Monstrum Forge, Ludi Monstrorum |
-| **Wunderwerk** | Wonder-weapon engineering | Donnergeschütz, Koloss von Atlantis |
+| **Sabotage Facility** | `sabotageFacility` | Cripples foreign infrastructure and degrades national stability |
+| **Corrupt Data Centers** | `corruptDataCenters` | Shatters enemy compute governance and slashes Regulatory Grip (§7.2) |
+| **Overthrow Government** | `overthrowGovernment` | Topples a weakened foreign cabinet to install an Atlantean-compliant regime |
+| **Spread Doctrine** | `spreadDoctrine` | Exports *Lex Atlantis* abroad (boosted `+50%` by `Doctrinal Kernel`, `+25%` by `Semantic Quarantine`) |
 
-- **Research** (`researchTech`) costs DA + energy and unlocks techs. Nodes show
-  their prerequisites, effect, rationale and concrete unlocks in the Research
-  Window. Late nodes use `requiresAll` (for example Apotheosis Engine needs
-  Quantum Gate **and** Monstrum Forge).
-- **Energy gates everything.** Aether Condenser → Promethium Bloom → Void
-  Capacitor → Quantum Gate is the backbone; a stalled Wunderwerk is usually an
-  energy problem.
-- **Exchange** (`exchangeEnergy`, `exchangeTech`) trades energy/tech with allies.
+---
 
-See **[wunderwaffen-and-tech-tree.md](wunderwaffen-and-tech-tree.md)** for the
-full node table, the Wunderwaffe catalogue and the potency maths.
+## IV. Five-Year Plans & One-Use *Wunderwaffen*
 
-## Covert operations
+![Wunderwaffe — Imperial Super-Weapon Engineering](../src/assets/images/lore_wonder_weapon.jpg)
 
-- **Sabotage a facility** (`sabotageFacility`), **corrupt data centers** (`corruptDataCenters`), **overthrow a government** (`overthrowGovernment`), and **spread doctrine** (`spreadDoctrine`) — all destabilize foreign regulatory power.
+- **Five-Year Plans (`startFiveYearPlan` / `investInFiveYearPlan` / `completeFiveYearPlan`):** Commit state planning toward either **Energy Independence** or **Wonder Weapons**, culminating in milestone completions and automated grants inside `strategyEngine.ts`.
+- **Ten One-Use *Wunderwaffen* (`src/game/psychwarEngine.ts`):** From the starter *Sonnengewehr* to the catastrophic *Koloss von Atlantis* and *Chronos-Anker* — office-gated to the **Imperator** (or an explicit imperial mandate).
+  - **Potency Scaling:** `+10%` (*Wunderwaffe Ballistics*), `+15%` (*Aether Phase*), `+25%` (*Apotheosis Engine*).
+  - **Arena Coupling:** Bio-weapons (*Peststurm*, *Fleischgarten*, *Koloss*) surge **Arena Crowd Fervor**, tying strategic warfare directly back into the Amphitheatrum economy.
 
-## Five-Year Plans & Wonder Weapons
+---
 
-- **Five-year plans** (`startFiveYearPlan` / `investInFiveYearPlan` / `completeFiveYearPlan`) focus on **energy independence** or **wonder weapons**.
-- **Wonder weapons** (`src/game/psychwarEngine.ts`) — ten of them, from the
-  starter Sonnengewehr to the Koloss von Atlantis — are **office-gated to the
-  Imperator** (or a mission mandate) and are **deployed once**. Each has a tech
-  gate, a branch, a dominance/stability/grip/doctrine effect and a moral bill.
-  Bio weapons (Peststurm, Fleischgarten, Koloss) also raise **arena crowd
-  fervour**, linking the strategic and arena loops.
-- **Potency** scales with Wunderwerk research: +10% (Ballistics), +15% (Aether
-  Phase), +25% (Apotheosis Engine). Subjugating weapons remove the target from
-  the valid-target list permanently.
+## V. Strategic Counsel of the Shadow Chancellor
 
-See also: `docs/latest-mechanics-guide.md` (§4 Five-Year Plans).
+- **Never Stall on the Aether Grid:** A stalled Wunderwerk or Vivarium program is almost always an energy bottleneck. Build the civilian Aether Coil on Cycle 1 and unlock `Aether Condenser → Promethium Bloom → Void Capacitor → Quantum Gate` as your industrial spine.
+- **Coordinate Five-Year Plans with Scientist Office:** Claim the Scientist seat early so Tiers 2–5 power plants compound while your Five-Year Plan matures.
+
+---
+
+## VI. Archival Provenance & Cross-References
+
+| Concern | Source File |
+| :--- | :--- |
+| Power plants, 4-lane tech tree & covert diplomacy | `src/game/diplomacyEngine.ts` |
+| Wunderwaffen development & deployment | `src/game/psychwarEngine.ts` |
+| Five-year plan progression | `src/game/strategyEngine.ts` |
+| Unit verification suites | `src/game/diplomacyEngine.test.ts`, `src/game/energyInfrastructure.test.ts` |
+
+- See also: [`docs/wunderwaffen-and-tech-tree.md`](wunderwaffen-and-tech-tree.md), [`docs/latest-mechanics-guide.md`](latest-mechanics-guide.md), [`docs/infiltration-engine.md`](infiltration-engine.md), [`docs/finance-engine.md`](finance-engine.md)

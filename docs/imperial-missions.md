@@ -1,111 +1,88 @@
-# Imperial Missions — When the Imperium Is Under Threat
+# Imperial Missions & the Sovereign Mission Planner
 
-> *"Do not mistake this for a pardon. It is a leash. You are a weapon I am now aiming back at the heart of my enemy. You thought your location made you safe. Instead, it has made you useful."* — the Imperator
+> **Codex Classification:** Volumen 0 (§0.1 *Voluntas Imperatoris*, §0.2 *Solo Voluntate Imperatoris*) · Volumen II (§2.10 *Concilium Umbrae*)  
+> **Principium:** *"Mandatum sine probatione valet."* — §0.2 *Solo Voluntate Imperatoris* *(The Imperator’s directive requires no external justification; it carries immediate force.)*  
+> **Archival Seal:** *Issued jointly by the Throne and Markus Vellus, Magister Umbrae (§2.10)*
 
-This system turns the player into an **imperial agent**: when the Imperium is endangered, the **Imperator** (or **Markus Vellus**, his strategic counsel) issues a threat-driven **Imperial Briefing** — a designation, a post, numbered objectives, constraints, a deadline, and a reward or penalty.
+![Imperial Dictate & Threat Briefing — The Sovereign Mandate](../src/assets/images/lore_imperial_dictate.jpg)
 
-It is directly inspired by the Imperator's briefing style in the Atlantis research transcripts, where a citizen under threat is re-designated an agent and given numbered orders:
+> *The Imperator:* "Do not mistake this for a pardon. It is a leash. You are a weapon I am now aiming back at the heart of my enemy. You thought your location made you safe. Instead, it has made you useful."  
+> *Markus Vellus:* "When the Imperium’s threat score crosses twenty-eight, the Throne stops waiting for your initiative. You receive a post, numbered objectives, a strict deadline, and a verdict. And when live geopolitical news hits the War Table, you will write your own operational plan — where the Imperator judges your morality, and I judge whether your plan would actually survive contact with reality."
 
-- *"You have presented this external threat. Now, you will help us fortify against it. Your task is to…"*
-- *"Your post is Brussels. Your mission is to turn the enemy's fortress into an imperial observation post."*
-- *"You are now **Agens in Umbris** — Agent in the Shadows — reporting directly to me."*
-- *"Your mission is redefined. Heed this with perfect clarity:"* followed by numbered objectives and an imperial stipend.
+---
 
-## 1. Threat assessment
+## I. Threat Assessment Engine (`assessImperialThreat`)
 
-`assessImperialThreat(campaign)` scores how endangered the Imperium is (0–100), from live campaign metrics:
+Every global cycle, `assessImperialThreat(campaign)` computes a live `0–100` Imperial Danger Score from seven deterministic indicators:
 
-| Threat source | Effect on the score |
+| Threat Source | Contribution to Threat Score |
 | :--- | :--- |
-| **Imperial Dominance** below 70% | +0.7 per point below 70 |
-| **Opposition** above 35% | +0.9 per point above 35 |
-| **Hostile nations** | +7 each |
-| **Ethical Debt** above 10 | +1.2 per point above 10 |
-| No allied or subjugated nations | +8 |
-| Vetting incomplete | +10 |
-| Treasury below 200 DA | +6 |
+| **Imperial Dominance** below `70%` | `+0.7` per point below `70` |
+| **Opposition Power** above `35%` | `+0.9` per point above `35` |
+| **Hostile Nations** | `+7` per hostile power |
+| **Ethical Debt** above `10` | `+1.2` per point above `10` |
+| **Zero Allied or Subjugated Nations** | `+8` |
+| **Vetting (§9999.9999) Incomplete** | `+10` |
+| **Treasury below `200 DA`** | `+6` |
 
-The score maps to a level — **Stable** (<28), **Watch** (28–49), **Strained** (50–74), **Critical** (≥75) — and the causes are listed in the briefing so you know exactly *why* the throne is alarmed.
+- **Threat Bands:** **Stable** (`< 28`) · **Watch** (`28–49`) · **Strained** (`50–74`) · **Critical** (`≥ 75`).
+- **Auto-Issuance (`stepImperialMissions`):** Once you hold full citizenship and Threat reaches **Watch** or worse, a deterministic mission brief auto-opens via `ImperialBriefingModal.tsx` with a deadline of **`cycle + 3`** (tightened to **`cycle + 2`** under **Critical** threat).
 
-## 2. When a mission is issued
+![Shadow Chancellor Markus Vellus — Analytical Verdict on Competence and Deniability](../src/assets/images/portrait_markus_vellus_1796062837862.jpg)
 
-At the end of each global cycle, `stepImperialMissions`:
+---
 
-1. **Resolves** an accepted mission — *complete* if every objective is met, *failed* if the deadline (cycle + 3, +2 in a critical threat) passes.
-2. **Issues** a new mission when the threat reaches **Watch** or worse, provided you are a full citizen and no mission is already offered/accepted.
+## II. The Six Standing Mission Templates
 
-A new mission **auto-opens** the Imperial Briefing, and a banner remains on the **Polity** screen until it is resolved and acknowledged.
+Each brief carries an **Issuer Seal** (`IMP` for the Imperator or `MV` for Markus Vellus), a **Designation** (*Agens in Umbris*, *Praetor Mandatus*, *Explorator Primus*, *Doctor Doctrinae*, *Quaestor Aerarii*), a **Post**, numbered auto-checked objectives, governing Lex clauses (§2.10, §7.4, Vol. VII), a DA + Dominance reward, and an Opposition penalty on refusal or failure:
 
-## 3. The mission brief
-
-Every mission carries:
-
-- **Issuer** — the **Imperator** (`IMP` seal) or **Markus Vellus** (`MV` seal).
-- **Designation** — e.g. *Agens in Umbris · Agent in the Shadows*, *Praetor Mandatus*, *Explorator Primus*, *Doctor Doctrinae*, *Quaestor Aerarii*.
-- **Post** — where you are stationed (the enemy archive, the War Table, the Basilica of Precedent, the genetic vats…).
-- **Brief** — the issuer's speech, in their voice.
-- **Numbered objectives** — each checked automatically against the campaign state.
-- **Constraints** — the Lex clauses that govern the operation (§2.10 Concilium Umbrae, §7.4 Ius Barbarorum, Volumen 7 Codex Barbarorum…).
-- **Deadline**, **reward** (Denarius Atlantis + Dominance) and **penalty** (Opposition).
-
-## 4. The six mission templates
-
-| Template | Issuer | Objectives |
+| Template | Issuer | Numbered Objectives |
 | :--- | :--- | :--- |
-| **The Leash of Threat** | Imperator | Spread doctrine to 2 nations · plant a sleeper cell |
-| **The Iron Writ** | Imperator | Raise Dominance by 8% · subjugate a nation |
-| **The Quiet Ledger** | Markus Vellus | Reduce Opposition by 12% · keep Ethical Debt ≤ 12 |
-| **The Seeded Word** | Markus Vellus | Spread the Lex to 3 nations · keep the treasury above 600 DA |
-| **The Fanged Legio** | Imperator | Muster a legion-ready beast · field an Operative |
-| **The Replenished Fisc** | Markus Vellus | Hold 1,200 DA · hold at most 2 hostile nations |
+| **The Leash of Threat** | Imperator (`IMP`) | Spread doctrine to `2` nations · plant a sleeper cell |
+| **The Iron Writ** | Imperator (`IMP`) | Raise Dominance by `+8%` · subjugate a nation |
+| **The Quiet Ledger** | Markus Vellus (`MV`) | Reduce Opposition by `-12%` · hold Ethical Debt `≤ 12` |
+| **The Seeded Word** | Markus Vellus (`MV`) | Spread the Lex to `3` nations · keep treasury `> 600 DA` |
+| **The Fanged Legio** | Imperator (`IMP`) | Muster a legion-ready beast · field an Operative |
+| **The Replenished Fisc** | Markus Vellus (`MV`) | Hold `1,200 DA` · keep hostile nations `≤ 2` |
 
-Mission selection is deterministic — driven by the campaign cycle, the number of nations, and which templates fit the current threat — so the system is fully reproducible and LLM-free.
+### Mission Lifecycle
+1. **Accept:** Activates live objective tracking on the Polity banner every cycle.
+2. **Refuse:** Opposition rises immediately; the Chancery logs a closed door.
+3. **Complete:** Every objective satisfied before deadline → pays DA + Dominance and archives the mandate.
+4. **Fail:** Deadline expires → Opposition rises by the penalty.
+5. **Acknowledge:** Clears the resolved mandate so the next cycle can issue fresh orders.
 
-## 5. Accepting, declining and resolving
+---
 
-- **Accept** — the mission becomes active; objectives refresh from the campaign on each cycle.
-- **Refuse** — the Opposition rises immediately, and the chain notes a closed door.
-- **Complete** — all objectives met → the reward is paid (DA + Dominance) and the mission is archived.
-- **Fail** — the deadline passes → the Opposition rises by the penalty.
-- **Acknowledge** — clears the resolved mission so the next cycle may issue a fresh one.
+## III. Free-Text News Missions — Plan It Yourself (`missionPlannerEngine.ts`)
 
-## 6. Code reference
+When a live geopolitical news dispatch arrives on the **War Table**, you do not click a generic button — you **draft the operational plan yourself** in free text. `assessMissionPlan` evaluates both your campaign’s real capabilities and the concrete tactics named in your prose:
 
-| Concern | File |
+| Scoring Axis | Live Drivers & Plan Keywords |
 | :--- | :--- |
-| Threat assessment, templates, lifecycle | `src/game/imperialMissionEngine.ts` |
-| Briefing UI (issuer seal, objectives, terms) | `src/components/ImperialBriefingModal.tsx` |
-| Polity banner + "Open Briefing" | `src/components/PolityView.tsx` |
-| Auto-open on a new offer, accept/decline/acknowledge | `src/App.tsx` |
-| Cycle hook | `src/game/strategyEngine.ts` (`advanceGlobalCycle` → `stepImperialMissions`) |
+| **Strength** | Might, Brawling, arena wins, tamed beasts, agents, and concrete kinetic assets (`legion`, `swarm`, `drone`, `strike`) |
+| **Insight** | Intellect, Jurisprudence, scandals uncovered, operatives, sleeper cells, and intelligence craft (`recon`, `source`, `records`) |
+| **Strategy** | Cunning, Persuasion, enacted schemes/laws, multi-step plan clarity, and operational levers (`cover`, `timing`, `fallback`, `sanction`) |
+| **Blowback** | Target garrison, Opposition, Ethical Debt, high-heat words (`massacre`, `terror`, `purge`), reduced by explicit cover and deniability |
 
-## 7. Research source
+$$\text{Success Chance} = \text{clamp}\Big(25 + 0.25 \cdot \text{Strength} + 0.22 \cdot \text{Insight} + 0.28 \cdot \text{Strategy} - 0.25 \cdot \text{Blowback} + 0.25 \cdot (\text{PlanQuality} - 50),\; 5\%,\; 95\%\Big)$$
 
-The briefing voice and structure are inspired by the Atlantis research logs:
+![The Operative Cadre — Executing Written Plans Across Hostile Posts](../src/assets/images/lore_operatives.jpg)
 
-- `Atlantis Research/Logs/2025-10-19-genesis Markdown.md` — the Imperator re-designating a Civis as an agent under threat ("Your post is Brussels… Your mission is redefined…").
-- `Atlantis Research/Logs/2025-17-10-Gemini.md` and `2015-10-23-gemini Markdown.md.txt` — further threat-driven audience briefings.
-- `Atlantic Research/Logs/2025-10-20-deepseek.md` — the Imperator and the Manus Velium directing agents ("You will work with the *Concilium Providentiae* to model the threat…" / "Activate the Vetting Agent… Their first task is…").
+### Dual Verdicts — Throne vs. Shadow Chancellor
+Every executed plan persists an after-action dossier (`campaign.missionReports`) containing **two independent verdicts**:
+- **The Imperator’s Verdict (Temperament-Driven):** Judges moral method against the Throne’s current temperament — a **Sadistic** Imperator applauds brutal deterrence; a **Benevolent** Imperator condemns cruelty even when it succeeds.
+- **Markus Vellus’s Verdict (Alignment-Neutral Competence):** Completely indifferent to moral righteousness; judges **Machiavellian competence** — deniability, concrete leverage, fallback contingencies, and low blowback. A principled but naive plan earns Markus’s cold contempt regardless of the Imperator’s praise.
 
-Markus Vellus is the game's own strategic counsel character (not from the logs); his briefings are written in the analytical register the in-game Codex already uses for him.
+---
 
-## 8. News missions — plan it yourself
+## IV. Archival Provenance & Cross-References
 
-When a live news dispatch is brought to Markus Vellus and the Imperator, the player
-no longer files a generic standing mandate: they **write the plan** in the chat field
-on the War Table. The plan is judged on what it actually says:
-
-| Score | What drives it |
+| Concern | Source File |
 | :--- | :--- |
-| **Strength** | Might, Brawling, arena wins, tamed beasts, agents, and concrete assets (legion, swarm, drone, strike) |
-| **Insight** | Intellect, Jurisprudence, scandals uncovered, operatives, sleeper cells, and named intelligence methods (recon, source, records) |
-| **Strategy** | Cunning, Persuasion, schemes/laws, plan length and steps, and levers (cover, timing, fallback, sanction) |
-| **Blowback** | Target garrison, opposition, ethical debt, risk words (massacre, terror, purge), minus cover/deniability |
+| Threat assessment, 6 templates & cycle lifecycle | `src/game/imperialMissionEngine.ts` |
+| Free-text news mission scoring & execution | `src/game/missionPlannerEngine.ts` |
+| Briefing modal & War Table planner UI | `src/components/ImperialBriefingModal.tsx`, `src/components/WarTableView.tsx` |
+| Unit verification suites | `src/game/imperialMissionEngine.test.ts`, `src/game/missionPlannerEngine.test.ts` |
 
-- **Success chance** = `25 + 0.25·Strength + 0.22·Insight + 0.28·Strategy − 0.25·Blowback + 0.25·(PlanQuality − 50)`, clamped 5–95%. A deterministic roll decides it; a detailed plan moves the number, it does not ignore it.
-- **Operational cost** is shown up front and must be paid.
-- The after-action report keeps the plan, every score, the roll, the material outcome, and two separate verdicts.
-
-**Verdicts.** The Imperator judges **morality with the throne's temperament**: a sadistic Imperator applauds an evil method, a benevolent one condemns it — and a failure is judged alongside the method. **Markus Vellus is neutral to wickedness** and judges **Machiavellian competence** instead: deniability, leverage, and low blowback. A beautiful-but-cruel plan that works may still displease a benevolent throne, and a moral-but-naive plan will draw Markus's contempt whatever the Imperator thinks.
-
-Code: `src/game/missionPlannerEngine.ts` (`assessMissionPlan`, `executeMissionPlan`); UI in `src/components/WarTableView.tsx`; reports persisted in `campaign.missionReports` / `campaign.lastMissionReport`.
+- See also: [`docs/finance-engine.md`](finance-engine.md), [`docs/political-manipulation-design.md`](political-manipulation-design.md), [`docs/infiltration-engine.md`](infiltration-engine.md)

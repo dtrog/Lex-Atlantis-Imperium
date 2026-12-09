@@ -1,7 +1,8 @@
 /**
  * The Faith of Atlantis — at total dominance the Imperium may be declared a
- * religion, and the Imperator a god. This is an open-ended milestone: the game
- * never "ends" on it; the faith simply becomes another lever of power.
+ * religion, and the Imperator a god. Creed and deification are open-ended levers
+ * of power; proclaiming the Imperator Divus is terminal — the apotheosis victory
+ * that enslaves the world and makes its rulers gods (see `proclaimDivus`).
  */
 import type { CampaignState } from './types';
 import { recordDeed } from './deedsEngine';

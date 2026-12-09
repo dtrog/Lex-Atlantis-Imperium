@@ -1,15 +1,20 @@
 import React from 'react';
 
 /**
- * A compact, dependency-free Markdown → HTML renderer for the in-game
- * documentation browser. It handles the subset used by the repo's docs:
- * headings, bold/italic/inline-code, fenced code blocks, links, images,
- * blockquotes, horizontal rules, ordered/unordered lists, and simple tables.
+ * Dependency-free Markdown -> HTML renderer for the in-game Tabularium Imperii
+ * documentation browser. Handles headings (with anchor IDs), bold/italic/inline-code,
+ * §-clause highlights, fenced code blocks, visual Mermaid flowchart SVGs,
+ * internal cross-doc links, framed artwork figures with lightbox hooks,
+ * blockquotes, horizontal rules, ordered/unordered lists, and accessible tables.
  *
- * The source is HTML-escaped before any Markdown transformation, so the docs
- * are rendered safely. Image paths are normalised so `src/assets/...` and
- * `../src/assets/...` both resolve against the app root.
+ * The source is HTML-escaped before any Markdown transformation so docs render safely.
  */
+
+export interface DocHeading {
+  level: number;
+  text: string;
+  id: string;
+}
 
 function escapeHtml(s: string): string {
   return s
@@ -17,6 +22,14 @@ function escapeHtml(s: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function slugify(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/<[^>]+>/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'section';
 }
 
 function normalizeImageUrl(url: string): string {
@@ -28,17 +41,312 @@ function normalizeImageUrl(url: string): string {
   return p;
 }
 
+/** Resolve relative Markdown doc links (e.g. `docs/finance-engine.md`, `DOCUMENTATION.md`) to a doc ID. */
+function resolveInternalDocId(url: string): string | null {
+  const cleaned = url.trim().split('#')[0];
+  if (!cleaned || /^https?:\/\//i.test(cleaned) || cleaned.startsWith('mailto:')) return null;
+  if (!cleaned.toLowerCase().endsWith('.md')) return null;
+  const base = cleaned.replace(/^(\.\.\/)+/, '').replace(/^\.\//, '');
+  if (base === 'DOCUMENTATION.md') return 'DOCUMENTATION';
+  if (base === 'README.md') return 'README';
+  const match = base.match(/^(?:docs\/)?([a-z0-9-]+)\.md$/i);
+  return match ? match[1] : null;
+}
+
+/** Extract H2/H3 headings from raw Markdown for the in-doc Table of Contents. */
+export function extractDocHeadings(src: string): DocHeading[] {
+  const headings: DocHeading[] = [];
+  const seen = new Map<string, number>();
+  let inFence = false;
+  for (const rawLine of src.replace(/\r\n/g, '\n').split('\n')) {
+    const line = rawLine.trim();
+    if (line.startsWith('```')) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const m = line.match(/^(#{2,3})\s+(.*)$/);
+    if (!m) continue;
+    const level = m[1].length;
+    const cleanText = m[2]
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/\*([^*]+)\*/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .trim();
+    const baseId = slugify(cleanText);
+    const count = seen.get(baseId) ?? 0;
+    seen.set(baseId, count + 1);
+    const id = count === 0 ? baseId : `${baseId}-${count + 1}`;
+    headings.push({ level, text: cleanText, id });
+  }
+  return headings;
+}
+
+/**
+ * Lightweight Cyber-Roman SVG renderer for Mermaid flowchart/graph blocks
+ * (supporting `flowchart TD/LR`, `graph TD/LR`, `[Label]`, `{Decision}`,
+ * `(Round)`, `A --> B`, `A -->|Edge| B`, and `A & B --> C`).
+ */
+function renderMermaidSvg(escapedCode: string): string | null {
+  // Unescape minimal entities we need to parse syntax, then re-escape text into SVG.
+  const raw = escapedCode
+    .replace(/&gt;/g, '>')
+    .replace(/&lt;/g, '<')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .trim();
+
+  const lines = raw.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('%%'));
+  if (lines.length < 2) return null;
+  const dirMatch = lines[0].match(/^(?:flowchart|graph)\s+(TD|TB|LR|RL)\b/i);
+  if (!dirMatch) return null;
+  const horizontal = dirMatch[1].toUpperCase() === 'LR' || dirMatch[1].toUpperCase() === 'RL';
+
+  interface MNode {
+    id: string;
+    label: string;
+    shape: 'rect' | 'diamond' | 'round';
+  }
+  interface MEdge {
+    from: string;
+    to: string;
+    label?: string;
+  }
+
+  const nodes = new Map<string, MNode>();
+  const edges: MEdge[] = [];
+
+  const registerNode = (token: string): string => {
+    const t = token.trim();
+    const mDiamond = t.match(/^([A-Za-z0-9_]+)\s*\{([\s\S]+)\}$/);
+    if (mDiamond) {
+      const id = mDiamond[1];
+      nodes.set(id, { id, label: mDiamond[2].replace(/\\n/g, '\n').trim(), shape: 'diamond' });
+      return id;
+    }
+    const mRect = t.match(/^([A-Za-z0-9_]+)\s*\[([\s\S]+)\]$/);
+    if (mRect) {
+      const id = mRect[1];
+      nodes.set(id, { id, label: mRect[2].replace(/\\n/g, '\n').trim(), shape: 'rect' });
+      return id;
+    }
+    const mRound = t.match(/^([A-Za-z0-9_]+)\s*\(([\s\S]+)\)$/);
+    if (mRound) {
+      const id = mRound[1];
+      nodes.set(id, { id, label: mRound[2].replace(/\\n/g, '\n').trim(), shape: 'round' });
+      return id;
+    }
+    const id = t.replace(/[^A-Za-z0-9_]/g, '') || 'N';
+    if (!nodes.has(id)) nodes.set(id, { id, label: id, shape: 'rect' });
+    return id;
+  };
+
+  for (let i = 1; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (/^(subgraph|end|classDef|class|style|linkStyle)\b/i.test(line)) continue;
+    // Match `LHS -->|optLabel| RHS` or `LHS --> RHS`
+    const arrow = line.match(/^(.+?)\s*--(?:>|\.->|==>)\s*(?:\|([^|]+)\|)?\s*(.+)$/);
+    if (!arrow) continue;
+    const lhsParts = arrow[1].split('&').map((s) => s.trim()).filter(Boolean);
+    const edgeLabel = arrow[2]?.trim();
+    const rhsParts = arrow[3].split('&').map((s) => s.trim()).filter(Boolean);
+    const fromIds = lhsParts.map(registerNode);
+    const toIds = rhsParts.map(registerNode);
+    for (const f of fromIds) {
+      for (const t of toIds) {
+        edges.push({ from: f, to: t, label: edgeLabel });
+      }
+    }
+  }
+
+  if (nodes.size === 0 || edges.length === 0) return null;
+
+  // Assign topological layers via BFS from roots
+  const inDegree = new Map<string, number>();
+  const outAdj = new Map<string, string[]>();
+  for (const id of nodes.keys()) {
+    inDegree.set(id, 0);
+    outAdj.set(id, []);
+  }
+  for (const e of edges) {
+    outAdj.get(e.from)?.push(e.to);
+    inDegree.set(e.to, (inDegree.get(e.to) ?? 0) + 1);
+  }
+
+  const layer = new Map<string, number>();
+  const queue: string[] = [];
+  for (const [id, deg] of inDegree.entries()) {
+    if (deg === 0) {
+      layer.set(id, 0);
+      queue.push(id);
+    }
+  }
+  if (queue.length === 0) {
+    const first = nodes.keys().next().value as string;
+    layer.set(first, 0);
+    queue.push(first);
+  }
+
+  let guard = 0;
+  while (queue.length > 0 && guard < 200) {
+    guard += 1;
+    const cur = queue.shift()!;
+    const curL = layer.get(cur) ?? 0;
+    for (const nxt of outAdj.get(cur) ?? []) {
+      const prev = layer.get(nxt);
+      if (prev === undefined || (prev < curL + 1 && curL + 1 <= nodes.size)) {
+        layer.set(nxt, curL + 1);
+        queue.push(nxt);
+      }
+    }
+  }
+  for (const id of nodes.keys()) {
+    if (!layer.has(id)) layer.set(id, 0);
+  }
+
+  const byLayer = new Map<number, MNode[]>();
+  for (const node of nodes.values()) {
+    const l = layer.get(node.id) ?? 0;
+    const arr = byLayer.get(l) ?? [];
+    arr.push(node);
+    byLayer.set(l, arr);
+  }
+
+  const maxLayer = Math.max(...byLayer.keys());
+  const maxBreadth = Math.max(...Array.from(byLayer.values()).map((a) => a.length));
+
+  const nodeW = horizontal ? 185 : 210;
+  const nodeH = 62;
+  const gapX = horizontal ? 78 : 34;
+  const gapY = horizontal ? 30 : 54;
+  const pad = 28;
+
+  const svgW = horizontal
+    ? pad * 2 + (maxLayer + 1) * nodeW + maxLayer * gapX
+    : Math.max(540, pad * 2 + maxBreadth * nodeW + Math.max(0, maxBreadth - 1) * gapX);
+  const svgH = horizontal
+    ? Math.max(240, pad * 2 + maxBreadth * nodeH + Math.max(0, maxBreadth - 1) * gapY)
+    : pad * 2 + (maxLayer + 1) * nodeH + maxLayer * gapY;
+
+  const pos = new Map<string, { x: number; y: number }>();
+  for (let l = 0; l <= maxLayer; l += 1) {
+    const row = byLayer.get(l) ?? [];
+    if (horizontal) {
+      const colH = row.length * nodeH + Math.max(0, row.length - 1) * gapY;
+      const startY = (svgH - colH) / 2;
+      const x = pad + l * (nodeW + gapX);
+      row.forEach((n, idx) => {
+        pos.set(n.id, { x, y: startY + idx * (nodeH + gapY) });
+      });
+    } else {
+      const rowW = row.length * nodeW + Math.max(0, row.length - 1) * gapX;
+      const startX = (svgW - rowW) / 2;
+      const y = pad + l * (nodeH + gapY);
+      row.forEach((n, idx) => {
+        pos.set(n.id, { x: startX + idx * (nodeW + gapX), y });
+      });
+    }
+  }
+
+  const edgeSvg = edges
+    .map((e) => {
+      const a = pos.get(e.from);
+      const b = pos.get(e.to);
+      if (!a || !b) return '';
+      const x1 = horizontal ? a.x + nodeW : a.x + nodeW / 2;
+      const y1 = horizontal ? a.y + nodeH / 2 : a.y + nodeH;
+      const x2 = horizontal ? b.x : b.x + nodeW / 2;
+      const y2 = horizontal ? b.y + nodeH / 2 : b.y;
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2;
+      const d = horizontal
+        ? `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`
+        : `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}`;
+      const labelEl = e.label
+        ? `<rect x="${mx - Math.min(72, e.label.length * 3.6 + 10)}" y="${my - 10}" width="${Math.min(144, e.label.length * 7.2 + 20)}" height="18" rx="4" fill="#131017" stroke="#6B573C" stroke-width="1"/><text x="${mx}" y="${my + 3}" text-anchor="middle" fill="#F5DBA0" font-size="9.5" font-family="ui-monospace, monospace">${escapeHtml(e.label.slice(0, 26))}</text>`
+        : '';
+      return `<path d="${d}" fill="none" stroke="#3EE8D2" stroke-opacity="0.72" stroke-width="1.6" marker-end="url(#atl-arrow)"/>${labelEl}`;
+    })
+    .join('');
+
+  const nodeSvg = Array.from(nodes.values())
+    .map((n) => {
+      const p = pos.get(n.id);
+      if (!p) return '';
+      const rawLines = n.label.split('\n').flatMap((seg) => {
+        if (seg.length <= 28) return [seg];
+        const words = seg.split(/\s+/);
+        const wrapped: string[] = [];
+        let cur = '';
+        for (const w of words) {
+          if ((cur + ' ' + w).trim().length > 27 && cur) {
+            wrapped.push(cur);
+            cur = w;
+          } else {
+            cur = (cur + ' ' + w).trim();
+          }
+        }
+        if (cur) wrapped.push(cur);
+        return wrapped;
+      }).slice(0, 3);
+
+      const cx = p.x + nodeW / 2;
+      const cy = p.y + nodeH / 2;
+      const stroke = n.shape === 'diamond' ? '#E0B04E' : '#6B573C';
+      const fill = n.shape === 'diamond' ? '#231A12' : '#16131C';
+      const shapeEl =
+        n.shape === 'diamond'
+          ? `<polygon points="${cx},${p.y - 4} ${p.x + nodeW + 4},${cy} ${cx},${p.y + nodeH + 4} ${p.x - 4},${cy}" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>`
+          : `<rect x="${p.x}" y="${p.y}" width="${nodeW}" height="${nodeH}" rx="${n.shape === 'round' ? 16 : 6}" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/>`;
+
+      const startY = cy - ((rawLines.length - 1) * 13) / 2 + 4;
+      const textEl = rawLines
+        .map(
+          (ln, idx) =>
+            `<text x="${cx}" y="${startY + idx * 13}" text-anchor="middle" fill="${idx === 0 ? '#F5DBA0' : '#C6BAA6'}" font-size="${idx === 0 ? 11 : 9.5}" font-weight="${idx === 0 ? 700 : 400}" font-family="ui-sans-serif, system-ui, sans-serif">${escapeHtml(ln)}</text>`
+        )
+        .join('');
+
+      return `<g>${shapeEl}${textEl}</g>`;
+    })
+    .join('');
+
+  return `<figure class="doc-diagram" role="img" aria-label="Imperial Architectural Schematic">
+    <div class="doc-diagram-header">IMP · ARCHITECTURAL SCHEMATIC</div>
+    <div class="doc-diagram-scroll">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="100%" style="max-width:${svgW}px;height:auto;display:block;margin:0 auto;">
+        <defs>
+          <marker id="atl-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#3EE8D2" />
+          </marker>
+        </defs>
+        ${edgeSvg}
+        ${nodeSvg}
+      </svg>
+    </div>
+  </figure>`;
+}
+
 function inline(s: string): string {
   return s
     .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_m, alt, url) => {
-      return `<img alt="${alt}" src="${normalizeImageUrl(url)}" class="doc-img" />`;
+      const src = normalizeImageUrl(url);
+      return `<figure class="doc-figure"><img alt="${alt}" src="${src}" loading="lazy" class="doc-img" data-lightbox-src="${src}" data-lightbox-alt="${alt}" />${
+        alt ? `<figcaption class="doc-figcaption">${alt}</figcaption>` : ''
+      }</figure>`;
     })
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, text, url) => {
+      const docId = resolveInternalDocId(url);
+      if (docId) {
+        return `<a href="#doc:${docId}" data-doc-link="${docId}" class="doc-link doc-internal-link">${text}</a>`;
+      }
       return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="doc-link">${text}</a>`;
     })
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>')
-    .replace(/`([^`]+)`/g, '<code class="doc-inline-code">$1</code>');
+    .replace(/`([^`]+)`/g, '<code class="doc-inline-code">$1</code>')
+    .replace(/(§(?:[0-9]+(?:\.[0-9]+)?|[AM]\.[0-9]+))/g, '<span class="doc-clause">$1</span>');
 }
 
 export function renderMarkdownToHtml(src: string): string {
@@ -46,13 +354,22 @@ export function renderMarkdownToHtml(src: string): string {
   let text = escapeHtml(src).replace(/\r\n/g, '\n');
 
   // Extract fenced code blocks first so their contents are not parsed.
-  text = text.replace(/```([\s\S]*?)```/g, (_m, code: string) => {
-    codeBlocks.push(`<pre class="doc-code"><code>${code.replace(/^\n+|\n+$/g, '')}</code></pre>`);
+  text = text.replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_m, lang: string, code: string) => {
+    const trimmed = code.replace(/^\n+|\n+$/g, '');
+    if (lang.toLowerCase() === 'mermaid') {
+      const diagram = renderMermaidSvg(trimmed);
+      if (diagram) {
+        codeBlocks.push(diagram);
+        return `\n@@CODEBLOCK_${codeBlocks.length - 1}@@\n`;
+      }
+    }
+    codeBlocks.push(`<pre class="doc-code"><code>${trimmed}</code></pre>`);
     return `\n@@CODEBLOCK_${codeBlocks.length - 1}@@\n`;
   });
 
   const lines = text.split('\n');
   const out: string[] = [];
+  const seenHeadingIds = new Map<string, number>();
   let i = 0;
 
   const tableSep = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/;
@@ -84,8 +401,18 @@ export function renderMarkdownToHtml(src: string): string {
     const heading = line.match(/^(#{1,6})\s+(.*)$/);
     if (heading) {
       const level = heading[1].length;
+      const headingRaw = heading[2].trim();
+      const plain = headingRaw
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/\*([^*]+)\*/g, '$1')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+      const baseId = slugify(plain);
+      const count = seenHeadingIds.get(baseId) ?? 0;
+      seenHeadingIds.set(baseId, count + 1);
+      const id = count === 0 ? baseId : `${baseId}-${count + 1}`;
       const size = ['text-2xl', 'text-xl', 'text-lg', 'text-base', 'text-sm', 'text-xs'][level - 1];
-      out.push(`<h${level} class="doc-h${level} ${size}">${inline(heading[2].trim())}</h${level}>`);
+      out.push(`<h${level} id="${id}" class="doc-h${level} ${size}">${inline(headingRaw)}</h${level}>`);
       i += 1;
       continue;
     }
@@ -101,20 +428,24 @@ export function renderMarkdownToHtml(src: string): string {
         bodyRows.push(parseRow(lines[i]));
         i += 1;
       }
-      const head = header.map((h) => `<th>${inline(h)}</th>`).join('');
-      const body = bodyRows.map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`).join('');
-      out.push(`<div class="doc-table-wrap"><table class="doc-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`);
+      const head = header.map((h) => `<th scope="col">${inline(h)}</th>`).join('');
+      const body = bodyRows
+        .map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`)
+        .join('');
+      out.push(
+        `<div class="doc-table-wrap" tabindex="0" role="region" aria-label="Codex Reference Table"><table class="doc-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
+      );
       continue;
     }
 
-    // Blockquote
-    if (/^\s*>\s?/.test(line)) {
+    // Blockquote (preserve line breaks inside multi-line epigraphs / registry boxes)
+    if (/^\s*&gt;\s?/.test(line)) {
       const quote: string[] = [];
-      while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
-        quote.push(lines[i].replace(/^\s*>\s?/, ''));
+      while (i < lines.length && /^\s*&gt;\s?/.test(lines[i])) {
+        quote.push(lines[i].replace(/^\s*&gt;\s?/, ''));
         i += 1;
       }
-      out.push(`<blockquote class="doc-quote">${inline(quote.join(' '))}</blockquote>`);
+      out.push(`<blockquote class="doc-quote">${quote.map((q) => inline(q)).join('<br />')}</blockquote>`);
       continue;
     }
 
@@ -140,12 +471,19 @@ export function renderMarkdownToHtml(src: string): string {
       continue;
     }
 
+    // Standalone image line (avoid wrapping <figure> inside <p>)
+    if (/^!\[[^\]]*\]\([^)]+\)$/.test(line.trim())) {
+      out.push(inline(line.trim()));
+      i += 1;
+      continue;
+    }
+
     // Paragraph (consume until blank line or a block starter)
     const para: string[] = [];
     while (
       i < lines.length &&
       lines[i].trim() &&
-      !/^(#{1,6}\s|>\s?|\s*[-*+]\s+|\s*\d+\.\s+|---+|\|)/.test(lines[i].trim()) &&
+      !/^(#{1,6}\s|&gt;\s?|\s*[-*+]\s+|\s*\d+\.\s+|---+|\||!\[[^\]]*\]\([^)]+\)$)/.test(lines[i].trim()) &&
       !/^@@CODEBLOCK_\d+@@$/.test(lines[i].trim())
     ) {
       para.push(lines[i].trim());
@@ -158,10 +496,38 @@ export function renderMarkdownToHtml(src: string): string {
   return out.join('\n');
 }
 
-export const DocMarkdown: React.FC<{ source: string }> = ({ source }) => {
+export interface DocMarkdownProps {
+  source: string;
+  onNavigateDoc?: (docId: string) => void;
+  onInspectPlate?: (src: string, alt: string) => void;
+}
+
+export const DocMarkdown: React.FC<DocMarkdownProps> = ({ source, onNavigateDoc, onInspectPlate }) => {
   const html = React.useMemo(() => renderMarkdownToHtml(source), [source]);
+
+  const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (!target) return;
+
+    const img = target.closest<HTMLImageElement>('img[data-lightbox-src]');
+    if (img && onInspectPlate) {
+      const src = img.getAttribute('data-lightbox-src') ?? img.src;
+      const alt = img.getAttribute('data-lightbox-alt') ?? img.alt ?? 'Imperial Plate';
+      onInspectPlate(src, alt);
+      return;
+    }
+
+    const link = target.closest<HTMLAnchorElement>('a[data-doc-link]');
+    if (link && onNavigateDoc) {
+      e.preventDefault();
+      const docId = link.getAttribute('data-doc-link');
+      if (docId) onNavigateDoc(docId);
+    }
+  };
+
   return (
     <div
+      onClick={handleClick}
       className="doc-markdown text-[#C6BAA6] text-sm leading-relaxed space-y-1"
       dangerouslySetInnerHTML={{ __html: html }}
     />

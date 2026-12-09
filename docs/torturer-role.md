@@ -1,61 +1,74 @@
 # The Imperial Torturer — Graded Wickedness & the Forged Identity
 
-The **Torturer** and **Executioner** are the darkest offices of the doctrinal ladder. Where the torture dungeon offers fixed techniques, the **Imperial Torturer** role is different: the player *writes* the torture or execution, and the act is **graded for its wickedness** — the crueler the act, the higher the pay and the wider the dread. And when the role grows too heavy, **Markus Vellus** can forge a new identity to leave the past behind.
+> **Codex Classification:** Volumen IX — *De Poenis et Carcere* (§9.4 *Protocolum Carceris*, §9.6 *Confessio et Absolutio*) · Office of the *Carnifex*  
+> **Principium:** *"Gravibus minis, gravia remedia."* — §9.2 *Crimina Maiora* *(Against grave threats, grave remedies — and when the ledger grows too stained, a new name.)*  
+> **Archival Seal:** *Authorized under seal of Markus Vellus, Magister Umbrae (§2.10), Keeper of Forged Identities*
 
-![Interrogation](../src/assets/images/lore_interrogation.jpg)
+![The Interrogation Chamber — Graded Cruelty & Deterrence Policy](../src/assets/images/lore_interrogation.jpg)
 
----
-
-## 1. Historical Grounding (and its satire)
-
-- **The *carnifex*** — in Rome, the public executioner (*carnifex*) was a figure of legal infamy, so despised he often lived outside the *pomerium*. In-game, the office is instead **highly paid and doctrinal**, satirizing the modern bureaucratization of state violence.
-- **The *quaestio* and torture** — Roman law tortured slaves for testimony (*quaestio per tormenta*); the game extends the logic to a general "science" of graded cruelty, riffing on the Cold War interrogation manuals (KUBARK's *debility–dependency–dread*, and Gudjonsson's suggestibility) that the game's own doctrine cites.
-- **Deterrence as spectacle** — the game treats a public execution as *policy*: it lowers enemy stability and raises Atlantean doctrine-spread abroad, a direct parody of *deterrence* theory.
-
-> **Sources the game riffs on:** KUBARK Counterintelligence Interrogation (1963); Gísli Guðjónsson, *The Psychology of Interrogations and Confessions*; the Roman *carnifex* and *quaestio per tormenta*. All of it is re-framed by the Lex Atlantis as *necessary discipline*.
-
-![The Sentient Arena](../src/assets/images/lore_sentient_arena.svg)
+> *Markus Vellus:* "The basement dungeon runs on fixed procedures. The **Imperial Torturer** (Rank 6) and **Executioner** (Rank 4) operate on a higher plane: you compose the act yourself, the Multi-LLM Tribunal grades its wickedness on a hundred-point scale, and the dread radiates straight into enemy capitals. When the brands grow inconvenient for polite Forum society, bring three hundred Denarii to my office and walk out with a spotless name."
 
 ---
 
-## 2. The Graded Act (`/api/torture-act` → `applyTortureAct`)
+## I. Historical Grounding & Imperial Satire
 
-From the **Imperial Torturer — Graded Act** panel (visible while holding Torturer, Executioner, or Imperator):
+- **The *Carnifex* Inverted:** In classical Rome, the public executioner (*carnifex*) bore legal *infamia* and was barred from residing inside the sacred *pomerium*. In Neo-Roma Atlantis, the office is instead salaried, prestigious, and doctrinally codified — satirizing the cold bureaucratization of state violence.
+- **The *Quaestio per Tormenta*:** Roman courts extracted slave testimony under torture; the Imperium generalizes that logic into a quantified "discipline" riffing directly on Cold War interrogation literature (*KUBARK’s* debility–dependency–dread triad and Guðjónsson’s interrogation suggestibility) cited in [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md).
+- **Deterrence as Exportable Spectacle:** Public cruelty is treated as foreign-policy signaling — lowering rival Stability and spreading Atlantean doctrine abroad.
 
-1. **Describe** the torture or execution in free text.
-2. **Choose** a target nation.
-3. **Perform & Grade** — the act is sent to the multi-LLM router, which returns a structured verdict (with a deterministic fallback when no provider is configured):
+![The Sentient Arena — Deterrence Made Spectacle](../src/assets/images/lore_sentient_arena.jpg)
 
-| Field | Meaning |
+---
+
+## II. The Graded Act (`/api/torture-act` → `applyTortureAct`)
+
+Accessible from the **Imperial Torturer — Graded Act** panel whenever you hold **Torturer**, **Executioner**, or **Imperator**:
+
+1. **Author the Act:** Describe the interrogation, torture, or execution in free text.
+2. **Select a Foreign Target Nation:** Choose which rival power receives the broadcast dread.
+3. **Perform & Grade:** Dispatched through the Multi-LLM failover router (with full deterministic fallback offline and *Oblivious Oracle* continuity if a safety-tuned model balks), returning a five-field verdict:
+
+| Verdict Field | Range / Meaning |
 | :--- | :--- |
-| `wickedness` | 0–100 — how cruel the act is |
-| `deterrence` | 0–100 — the fear it spreads |
-| `dinariiReward` | 150–500 DA, scaled by wickedness |
-| `ethicalDelta` | negative ethical-score shift |
-| `spreadAbroad` | doctrine-spread into the target nation |
+| **`wickedness`** | `0–100` — severity and ingenuity of the cruelty |
+| **`deterrence`** | `0–100` — psychological shock broadcast abroad |
+| **`dinariiReward`** | **`150 – 500 DA`**, scaled directly by `wickedness` |
+| **`ethicalDelta`** | Negative Ethical Score shift applied to the sovereign |
+| **`spreadAbroad`** | Atlantean Doctrine Spread projected into the target nation |
 
-**Consequences** (`applyTortureAct`): pays the reward; raises tyranny/shadow and lowers ethical score; raises Dominance from deterrence; lowers the target nation's **stability** and **regulatory grip** while raising its **doctrine spread**; and records a **Torture** deed.
-
-> **Effectiveness vs tradeoff:** the graded act is the **highest-paid** cruelty in the game, and the *only* one that spreads doctrine abroad as a weapon. But a high-wickedness act drags the ethical score and brands you — and the brand is exactly what the **new identity** exists to shed.
-
----
-
-## 3. The Forged New Identity (`requestNewIdentity`)
-
-For **300 DA**, **Markus Vellus** forges a new identity:
-
-- A **new name** (from the same Roman-Cyber pool as the heirs) and a fresh **persona + history**.
-- The **Torturer** and **Executioner** brands are **struck from the ledger** (via `clearedStigmaDeeds`) — the sovereign is "no one's past."
-
-This is the escape hatch: you can be the Imperium's most feared torturer for a dozen cycles, then buy a clean name and walk back into the Forum as someone else.
+### Material Consequences (`applyTortureAct`)
+- Pays `dinariiReward` directly into your personal purse.
+- Elevates `tyranny` and `shadow` alignment while dragging `ethicalScore` downward.
+- Raises Global Dominance proportionally to `deterrence`.
+- Slashes the target nation’s **Stability** and **Regulatory Grip** while raising its **Doctrine Spread**.
+- Inscribes a permanent **`torture`** deed into the Ledger — branding your public reputation until laundered.
 
 ---
 
-## 4. The full cruel-career arc
+## III. The Forged New Identity (`requestNewIdentity` — `300 DA`)
 
-1. **Rise** to Torturer/Executioner through the doctrinal ladder.
-2. **Grade acts** — write crueler ones for higher pay and wider dread.
-3. **Buy a new identity** when the brands (and the ethical score) grow too heavy.
-4. **Repeat**, or turn to the **good path** (benevolence) to offset the ledger.
+![Shadow Chancellor Markus Vellus — Keeper of the Clean Ledger](../src/assets/images/portrait_markus_vellus_1796062837862.jpg)
 
-See also: `docs/interrogation` in `docs/latest-mechanics-guide.md` (the fixed torture-dungeon techniques), `docs/feature-overview-good-and-evil.md` (the KUBARK/Mitrokhin/Stasi bibliography), and `docs/ai-architecture-multi-llm-and-testing.md` (how the multi-LLM grading failover works).
+For **`300 DA`**, Markus Vellus executes an archival erasure under **§2.10 (*Concilium Umbrae*)**:
+
+- **Fresh Sovereign Identity:** Draws a new cyber-Roman name (from `HEIR_NAMES`) alongside a freshly synthesized persona and official biography.
+- **Stigma Laundering:** Strips **Torturer** and **Executioner** reputation brands from the active ledger via `clearedStigmaDeeds` — letting you harvest maximum payouts for a dozen cycles and step back into the Basilica as a seemingly unblemished patrician.
+
+---
+
+## IV. Strategic Counsel of the Shadow Chancellor
+
+- **Highest Cash-Yield Cruelty in the Game:** No other single action simultaneously pays up to `500 DA`, degrades a hostile nation’s Regulatory Grip, and spreads doctrine abroad.
+- **Budget the 300 DA Launder Fee Up Front:** Treat two high-wickedness acts as financing both your war chest and your inevitable identity reset before petitioning a Benevolent Council or pursuing high-affinity marriages.
+
+---
+
+## V. Archival Provenance & Cross-References
+
+| Concern | Source File |
+| :--- | :--- |
+| Graded torture verdict & identity forgery | `src/game/tortureEngine.ts`, `server.ts` (`/api/torture-act`) |
+| 3D Torture Dungeon & sequence timeline | `src/components/TortureDungeon3D.tsx`, `src/components/TortureStage3D.tsx`, `src/components/TortureSequenceTimeline.ts` |
+| Unit verification suites | `src/game/tortureEngine.test.ts`, `src/game/torturer.test.ts`, `src/game/torture3dScene.test.ts` |
+
+- See also: [`docs/latest-mechanics-guide.md`](latest-mechanics-guide.md), [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md), [`docs/ai-architecture-multi-llm-and-testing.md`](ai-architecture-multi-llm-and-testing.md)

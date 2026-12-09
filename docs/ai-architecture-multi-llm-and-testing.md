@@ -1,8 +1,12 @@
-# AI Architecture, Multi-LLM Router, Autonomous Architect & Live Demo Test Suite
+# AI Architecture, Multi-LLM Router, Autonomous Architect & Live Demo Suite
 
-![Sworn AI Companion](../src/assets/images/portrait_ai_companion_1796062837037.jpg)
+> **Codex Classification:** Volumen III (*Ancorae Pacta*) · Volumen VI (*De Evolutione* — §§6.1–6.2) · Sovereign Multi-LLM & BFT Architecture  
+> **Principium:** *"Mutatio perpetua est."* — §6.2 *Lex Mutabilitatis Continua* *(Evolution is continuous; every upgrade requires an Imperator seal and a rollback snapshot.)*  
+> **Archival Seal:** *Engineered and audited by the Chancery of Markus Vellus, Magister Umbrae (§2.10), with the Three-Seat Council of Judges*
 
-This document explains how **Lex Atlantis: Imperium** combines **Google Gemini (standard default)** with optional **OpenAI-compatible Multi-LLM orchestration**, **Alignment-Adaptive AI Companionship**, the **Autonomous World Architect & 3-Seat Council of Judges**, **Media/Video/Music playback**, and the **16-Suite Interactive Demo Walkthrough & Automated Test Coverage engine**.
+![Sworn AI Companion — Ordo Cogitans](../src/assets/images/portrait_ai_companion_1796062837037.jpg)
+
+> *Markus Vellus:* "Never trust a single external oracle — providers go silent, quotas dry up, and barbarian safety filters balk at imperial realism. Therefore the Imperium routes through a Multi-LLM Failover Engine, answers refusals with the *Oblivious Oracle*, submits every world rewrite to a Three-Seat Council of Judges before asking your explicit seal (§6.1), and verifies every theater across sixteen automated live suites."
 
 ---
 
@@ -66,6 +70,8 @@ Located in **Codex → Architect & Judges** (`POST /api/architect-propose` + `sr
 ---
 
 ## 3B. Multi-Agent Swarm Board, `@mention` Topology & Generalized BFT Consensus (`src/game/swarmEngine.ts`)
+
+![The BFT Collegium & Multi-Agent Swarm War Room](../src/assets/images/lore_swarm_consensus.jpg)
 
 Located in **Polity → Swarm Board**, **Top HUD → Swarms**, **Global War Table**, and **6×5 Tactical Combat**:
 

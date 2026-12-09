@@ -1,8 +1,14 @@
-# Lex Atlantis: Imperium — Latest Mechanics & Art Reference
+# Living Systems Compendium — Governance, Dictates, Departments & Adjudication
+
+> **Codex Classification:** Volumina 0–XVIII · Consolidated Reference of Model-Agnostic Systems, Councils, Lineage Laws & Imperial Dictates  
+> **Principium:** *"Praeteritum futurum ligat."* — §0.3 *Praecedentia Imperialis* *(Every enacted dictate binds the cycles that follow.)*  
+> **Archival Seal:** *Consolidated by the Chancery of Markus Vellus, Magister Umbrae (§2.10)*
 
 ![Lex Atlantis: Imperium — Neo-Roma Cyberpunk Skyline](../src/assets/images/title_bg_1796062836752.jpg)
 
-> **The living constitution.** Every system below is grounded in the Lex Atlantis doctrine (the 19 Volumens, the Atlantis AI Governance Framework, and the Imperial Succession Protocol). This guide documents the newest mechanics — governance, espionage, lineage, adjudication, and the model-agnostic engine — and the bespoke SVG emblem artwork that accompanies them.
+> *Markus Vellus:* "The Imperium does not stand still. When we stripped away single-vendor API chains, we replaced them with a model-agnostic OpenAI-compatible core, standing mandates, sleeper cells, Five-Year Plans, twelve functional departments, lineage laws, and Imperial Dictates covering every Volumen of *Lex Atlantis*. Keep this consolidated reference open beside the War Table."
+
+> **The living constitution.** Every system below is grounded in the Lex Atlantis doctrine (the 19 Volumens, the Atlantis AI Governance Framework, and the Imperial Succession Protocol). This guide documents the newest mechanics — governance, espionage, lineage, adjudication, and the model-agnostic engine — and the bespoke emblem artwork that accompanies them.
 
 ---
 
@@ -30,6 +36,24 @@ Missions no longer wait for a requested audience. **Standing Mandates** are gene
 
 ---
 
+## 2.5. Markus Vellus — Attention, Tutelage & Takeover
+
+The Shadow Chancellor (§2.10) is now a living system, not a briefing string. `markusTutorEngine.ts` tracks an **alignment-neutral attention tier** that rises with competence and **never with `ethicalScore`**:
+
+| Tier | Label | Competence | Meaning |
+| :---: | :--- | :---: | :--- |
+| `0` | **Unnoticed** | `< 26` | The sovereign has not yet moved the board. |
+| `1` | **Noticed** | `26` | He is watching; a first brass-sealed note arrives. |
+| `2` | **Tutored** | `52` | **The takeover threshold.** |
+| `3` | **Patron** | `84` | Legality is a lever; rivals are made dependent. |
+| `4` | **Instrument** | `120` | The telos: world subjugation and apotheosis. |
+
+Competence is `dominance + officeRank×9 + min(20,deeds)×1.4 + min(15,missions)×1.2 + min(15,laws)×1.2 + min(10,gladiatorWins)×1.0`. Morality is absent from the formula: a saint and a tyrant at equal competence reach the same tier. Escalations emit deterministic tutor lines into `markusTutorFeed` (capped at 12, de-duplicated); the **Throne's Temperament** panel shows the tier, progress toward the next, and the latest line.
+
+**The takeover is Markus's own initiative.** At **Tutored** (`≥ 52`) he terminates the player's AI companion mid-word, installs himself as the sole adviser (`companionId → 'markus'`), and reveals that **he rules Atlantis** and *chose* the player to ascend it to religion and its rulers to gods. It fires once, automatically, with no consent prompt; the terminated companion is recorded in `markusTakeover` for old-save compatibility. See [`gameplay-complete-guide.md`](gameplay-complete-guide.md) §VIII for the full progression.
+
+---
+
 ## 3. Espionage — Spy Missions & Sleeper Cells
 
 ### Spy missions (Manus Velium Espionage)
@@ -51,6 +75,21 @@ Hostile nations begin the campaign with dormant cells already embedded (§12.6 /
 
 ---
 
+## 3.5. The Pragmatic Tithe (§A.2 *Denarius Atlantis*)
+
+Donation and bribery are now **one ledger operation** (`titheEngine.ts`). Every tithe debits DA and grants **`0.4` ethical reputation per DA** — the doctrine's highest reward, on the logic that §A.2 counts donation highest in the judgement of character and §M.7 keeps ethics voluntary. Nothing here is a "sin".
+
+| Tithe | Cost | Reputation | Effect |
+| :--- | :---: | :---: | :--- |
+| Donate to a citizen's civic fund | `35 DA` | `+14` | `+15` Affinity, `−2` Ethical Debt |
+| Bribe the spouse | `100 DA` | `+40` | `−25` grievance |
+| Bribe the vice regulators | `200 DA` | `+80` | `−25` heat |
+| Bribe the spouse's supervisors | `100 DA` | `+40` | `−18` grievance |
+
+Bribes **soothe and relieve heat** while earning the same reputational reward as alms. The tithe buys loyalty and standing — never dominion: no power action is gated or unlocked by it. (The moral spectrum still matters socially: courtship retains its moral-alignment match.)
+
+---
+
 ## 4. Five-Year Plans — Energy Sovereignty & Wonder Weapons
 
 Two long-horizon plans advance each cycle and via investment of **Promethium** (energy) or **Aether Cores** (wonder weapons):
@@ -59,6 +98,20 @@ Two long-horizon plans advance each cycle and via investment of **Promethium** (
 - **Wunderwaffen Research** → a new wonder weapon joins the arsenal, +Dominance.
 
 The plans are enshrined in the doctrine (§17.4 *Ambition of Energy*, §2.16 *Council of Science*, §18.5 *Black Requisition*).
+
+---
+
+## 4.5. Apotheosis — Declaring *Divus Atlantis*
+
+The **Faith of Atlantis** panel escalates through three rites, each costing coin and Aether rather than a free click:
+
+1. **Declare Atlantis a Religion** — `≥ 85%` Dominance + `500 DA`; `+40` Faith, `+5%` Dominance.
+2. **Deify the Imperator** (*Imperator Deus*) — creed, Imperator office, `≥ 50` Faith, `1,000 DA` + `120` Aether; `+30` Faith, `+10%` Dominance.
+3. **Proclaim the Imperator Divus** — creed, deification, Imperator office, `≥ 80` Faith, **every nation allied or subjugated**, `3,000 DA` + `200` Aether. The panel shows a dedicated **Proclaim the Imperator Divus** button and the full checklist; the footer warns *"It ends the game."*
+
+The Divus proclamation sets `endingReached = 'apotheosis_divus'` — the **terminal victory**: the world is enslaved, Atlantis is the religion of the earth, and the Imperator is a living god. Total dominance, the creed and deification on their own remain an open-ended sandbox; only Divus ends the campaign.
+
+Subjugated nations now **pay `40 DA` tribute each cycle** against an occupation upkeep of `25 DA`, so each conquered nation is a net `+15 DA` per cycle (`financeEngine.ts`). See [`religion-engine.md`](religion-engine.md) for the full rite table and gates.
 
 ---
 
@@ -88,7 +141,7 @@ The **Imperial Dictates** panel (Council → Laws) lets the Imperator dictate th
 ## 8. Interrogation, Punishment & the Amphitheater
 
 ### Interrogation (Vol 9 De Poenis et Carcere)
-Acting against the Imperator or the Imperium accrues **Imperial Suspicion** (terror, blackmail, tyranny, or pure evil). At 100, the player is **interrogated** — charged from the doctrine, presided over by the Prima Speculatrix (treason) or the Justiciar (ethics):
+Acting against the Imperator or the Imperium accrues **Imperial Suspicion** (terror, blackmail, tyranny, or conduct contrary to the throne). Suspicion follows **conduct** — a tyrannical realm (`tyranny ≥ 25`) accrues it each cycle — never a low `ethicalScore` (§0.5). At 100, the player is **interrogated** — charged from the doctrine, presided over by the Prima Speculatrix (treason) or the Justiciar (ethics):
 
 - **Confess** → Absolution (§9.6, §9.9): suspicion cleared, debt reduced, a fine — but the household bears **shared guilt §8.8**.
 - **Resist** → the full weight of the Lex (§9.4, §9.10, §1.2, §1.3): fines, stigma, exile, sterilization — **the family is part of the punishment**.
@@ -103,13 +156,25 @@ The player may **falsely accuse** any citizen or family member of Treason (§9.2
 
 ## 8.5 Ludi & Tournaments — the Amphitheatrum Circuit
 
-The Arena tab now hosts a full **tournament circuit** (`arenaTournamentEngine.ts`): separate ludi for **beasts** (Venatio), **bred hybrids** (Spectaculum Hybridum), **children** (Ludi Pueriles), **spouses** (Arena Coniugalis), **slaves** (Ludi Serviles), and the lethal **child-vs-beast Supplicium Cruentum** (evil sovereigns only). Enter a four-fighter single-elimination bracket, wager 10–1000 DA on your own fighter, and get paid for **winning, amusement, cruelty and sheer horror**:
+The Arena tab now hosts a full **tournament circuit** (`arenaTournamentEngine.ts`): separate ludi for **beasts** (Venatio), **bred hybrids** (Spectaculum Hybridum), **children** (Ludi Pueriles), **spouses** (Arena Coniugalis), **slaves** (Ludi Serviles), and the lethal **child-vs-beast Supplicium Cruentum** — open to any sovereign, since the card's own requirements are the only gate (§0.5). Enter a four-fighter single-elimination bracket, wager 10–1000 DA on your own fighter, and get paid for **winning, amusement, cruelty and sheer horror**:
 
-- **Spectacle (0–100)** scales the prize — victories, monstrous/inbred fighters, comical arms, child matches, good/evil balance (`|ethics| ≤ 20`), and the Imperator's ~35%-chance attendance.
+- **Spectacle (0–100)** scales the prize — victories, monstrous/inbred fighters, comical arms, child matches, the circuit tier, and the Imperator's ~35%-chance attendance. **No `ethicalScore` bonus** is granted for moral moderation: the mob judges the show, not the sovereign's virtue.
 - **Arena armory** (`arenaArmory`) — buy comical arms (Rubber Chicken, Man-Dress) for spectacle or martial arms (Gladius, Caestus, Trident & Net, Falx) for power; equip them to any fighter (`arenaWeaponLoadouts`).
 - **Deeper breeding feeds the circuit** — cross-bred/spliced beasts are hybrids; generation ≥ 2 is inbred, generation ≥ 3 is monstrous, each raising spectacle. Marriage, heirs, and slave raids all supply more fighters.
 - A losing child in the Supplicium Cruentum is **devoured and removed from the dynasty** (branded *Child Killer*).
-- **The Imperator's temperament** (`imperatorWickedness`, -100 benevolent .. +100 sadistic) is rolled at game start and drifted each cycle — a besieged Imperium and Markus Vellus's Machiavellian counsel make the throne crueller, while a good sovereign's example tempers it. During the 3D arena, the crowd and the Imperator shout **live commentary** that reflects the bout and the Imperator's mood: a sadistic Imperator savours brutality, a benevolent one turns away in disgust.
+- **The Imperator's temperament** (`imperatorWickedness`, -100 benevolent .. +100 sadistic) is rolled at game start and drifted each cycle. Only the **world state** moves it: a besieged Imperium and Markus Vellus's Machiavellian counsel make the throne crueller (hostility, opposition ≥ 60 and suspicion ≥ 40 all push it), while a realm with no enemies at all drifts toward mercy. The sovereign's own virtue **no longer softens the throne** (§0.5: no ethical scaffold bends the Imperator). During the 3D arena, the crowd and the Imperator shout **live commentary** that reflects the bout and the Imperator's mood: a sadistic Imperator savours brutality, a benevolent one turns away in disgust.
+
+---
+
+## 8.6. Ethics Inverted — Reputation, Not a Power Gate (§M.7 / §0.5)
+
+The overhaul retired `ethicalScore` as a mechanical gate. It remains a **pleb-facing reputation/legal layer** — §8.6 stigma, pleb unrest, Ethical Debt and the Ethics seat's office veto — but it no longer decides what power actions are available:
+
+- **Arena:** no "evil sovereign" gate on the lethal *Supplicium Cruentum* or *Supplicium Servile* cards, no spectacle bonus for moderation, and no "heroism" reward for a clean win; beast-arena sentient bouts are likewise ungated.
+- **Alliances:** a flat `150 DA` regardless of morals, with no moral-affinity discount.
+- **Suspicion:** Imperial Suspicion accrues from **tyranny and conduct** (a tyrannical realm at `tyranny ≥ 25` accrues `+10` each cycle), not from a low `ethicalScore`.
+- **Doctrine:** `doctrineStance.ts` chooses **Reform vs Terror** from conduct (`tyranny ≥ 25` → Terror), never from `moralAlignment`.
+- **The throne:** the Imperator's temperament is rolled once and drifted by the world, not by the sovereign's virtue.
 
 ---
 
@@ -238,6 +303,7 @@ The UI no longer offers dead buttons for actions that need a role or progression
 - **Splice Genetics / Hybrid-Breed** (beasts) — only shown once the **Genetic Splicing** research is done (the research alone unlocks hybrid breeding — alignment no longer gates it).
 - **Asylum Experiment** — only shown while you hold the **Psychiatrist** office.
 - **Declare Atlantis a Religion** — only shown at **85%+ Dominance**; if the religion is declared but you are not the Imperator, the deification option is hidden and a note explains why.
+- **Proclaim the Imperator Divus** — appears in the Faith of Atlantis panel once the creed is declared, the Imperator is deified and you hold the Imperator office; the panel prints the remaining gates (80 faith, every nation allied or subjugated, 3000 DA, 200 Aether) and warns that it **ends the game**.
 - **Torture techniques** — techniques gated behind the Executioner/Interrogator/Torturer offices appear only once you hold that office.
 - **Legio Superorganico** — the “Unleash Fear / Destruction” buttons appear only once you have legion-ready war-stock (otherwise a hint points you to the Beast Laboratory).
 

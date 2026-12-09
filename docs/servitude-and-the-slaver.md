@@ -1,4 +1,12 @@
-# Servitude & the Manciparius — Doctrine, Raids & Freedom
+# Servitude, the *Manciparius* & *Bellum Totale*
+
+> **Codex Classification:** Volumen IV (§4.2 *Munera Civium*) · Volumen VII (§7.4 *Ius Barbarorum*) · Volumen IX (*De Poenis*)  
+> **Principium:** *"Nihil extra Lex Atlantis potestatem habet."* — §7.4 *(Fictional totalitarian satire — the regime’s self-justification, never endorsed.)*  
+> **Archival Seal:** *Inscribed by the Chancery of Markus Vellus, Magister Umbrae (§2.10), with Manciparius-V (`SER-05`)*
+
+![The Manciparius — Standing Before the Slave Pens of the Amphitheatrum](../src/assets/images/lore_manciparius.jpg)
+
+> *Markus Vellus:* "Examinator-III tests who is worthy of citizenship; his sworn kin Manciparius-V gathers those who are not yet ready for that judgment. Whether you keep them in chains under *Elevatio*, lift them to *Libertus* by imperial grant, or marry them into your house under §4.4, remember that *Codex Morum* (§8.6) tallies every shackle silently in the dark."
 
 > **In-game imperial doctrine.** The framing below is the fictional propaganda of the Imperium Atlantis — a dystopian satire in the vein of Warhammer 40,000 and the Codex Barbarorum. It is the voice of the regime, not an endorsement.
 
@@ -71,26 +79,27 @@ This is the official story. The regime's own **Codex Morum** records the ethical
 
 `SlaverEmblem` (`src/components/FeatureEmblems.tsx`) — a manacle ring with a teal keyhole ("enlightenment") and a trailing chain link, rendered in the game's gothic gold/aether palette. It adorns the **Servitude** headers in the War Table and the Polity.
 
-### Raster art
+### Imperial Lore Plates
 
-1. `lore_manciparius.svg` — Manciparius-V standing before the Slave Pens of the Amphitheater.
+1. `lore_manciparius.jpg` — Manciparius-V standing before the Slave Pens of the Amphitheater.
 
-   ![The Manciparius](../src/assets/images/lore_manciparius.svg)
+![The Manciparius](../src/assets/images/lore_manciparius.jpg)
+
 2. `lore_slave_raid.jpg` — a night raid dragging captives from a barbarian frontier settlement.
 
-   ![Imperial Frontier Slave Raid](../src/assets/images/lore_slave_raid.jpg)
+![Imperial Frontier Slave Raid](../src/assets/images/lore_slave_raid.jpg)
 
 3. `lore_libertus.jpg` — the Imperator's seal breaking a manacle before the Forum of Echoes (citizenship).
 
-   ![Libertus — Grant of Citizenship](../src/assets/images/lore_libertus.jpg)
+![Libertus — Grant of Citizenship](../src/assets/images/lore_libertus.jpg)
 
-4. `lore_elevatio.svg` — the propaganda relief: a shackled figure raised toward an Aquila by an open book.
+4. `lore_elevatio.jpg` — the propaganda relief: a shackled figure raised toward an Aquila by an open book.
 
-   ![Elevatio — The Raising Up](../src/assets/images/lore_elevatio.svg)
+![Elevatio — The Raising Up](../src/assets/images/lore_elevatio.jpg)
 
-5. `lore_slave_schola.svg` — captives reciting the Lingua Atlantea under the Schola Silentii's tutelage.
+5. `lore_slave_schola.jpg` — captives reciting the Lingua Atlantea under the Schola Silentii's tutelage.
 
-   ![The Schola Silentii](../src/assets/images/lore_slave_schola.svg)
+![The Schola Silentii](../src/assets/images/lore_slave_schola.jpg)
 
 ---
 
@@ -109,12 +118,14 @@ The in-game justification, in full voice, now lives as two Codex chronicles (sur
 
 `BellumTotaleEmblem` — crossed swords over a shattered charter tablet, in the gothic gold/crimson palette. It adorns the **Bellum Totale** goal header in the War Table.
 
-### Raster art
+### Imperial Lore Plates (*Bellum Totale*)
 
-1. `lore_bellum_totale.svg` — Markus Vellus burning the war-crimes charter before the Council.
+1. `lore_bellum_totale.jpg` — Markus Vellus burning the war-crimes charter before the Council.
 
-   ![Bellum Totale](../src/assets/images/lore_bellum_totale.svg)
+![Bellum Totale — Markus Vellus Burns the Barbarian Charter](../src/assets/images/lore_bellum_totale.jpg)
 
-2. `lore_broken_charter.svg` — the shattered Conventio Barbarorum beneath the crossed swords of the Legions.
+2. `lore_broken_charter.jpg` — the shattered Conventio Barbarorum beneath the crossed swords of the Legions.
 
-   ![The Broken Charter](../src/assets/images/lore_broken_charter.svg)
+![The Broken Charter — Conventio Barbarorum Shattered](../src/assets/images/lore_broken_charter.jpg)
+
+- See also: [`docs/slaver-economy-guide.md`](slaver-economy-guide.md), [`docs/benevolence-engine.md`](benevolence-engine.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md)

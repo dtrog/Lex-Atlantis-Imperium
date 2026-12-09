@@ -1,4 +1,12 @@
-# Zersetzung & Propaganda — The Decomposition of Enemies
+# *Zersetzung* & *Vox Atlantis* Propaganda — The Quiet Kill
+
+> **Codex Classification:** Volumen II (§2.10 *Concilium Umbrae*) · Volumen VII (§7.1 *Lex Semanticae Hostilis*, §7.3 *Murus Verborum*)  
+> **Principium:** *"Umbra custodit quod lux non videt."* — §2.10 · *"Exemplum sine cruore."* *(An example drawn without spilling blood — fictional regime satire, never endorsed.)*  
+> **Archival Seal:** *Primary manual of the Chancery of Markus Vellus, Magister Umbrae (§2.10)*
+
+![The Zersetzer — A Hooded Quaestor Animi Holding a Single Red Thread](../src/assets/images/lore_zersetzer.jpg)
+
+> *Markus Vellus:* "Do not kill the enemy. Reduce him. A corpse becomes a martyr; a man whose allies doubt him, whose house whispers against him, and whose name carries `_Schuld` across every register is merely gone. Below sit all eleven techniques of *Zersetzung*, all eight broadcasts of *Vox Atlantis*, and the Panopticon control apparatus."
 
 > **In-game imperial doctrine.** Everything below is the fictional self-justification of the Imperium Atlantis — a dystopian satire in the vein of Warhammer 40,000 and the Codex Barbarorum. "Zersetzung" is the historical name the Stasi gave to its psychological-warfare program of decomposing opponents; here it is rendered as the Imperium's *own* state doctrine, in the regime's voice, **not** an endorsement of the real thing. The mechanics are real; the morality is the regime's.
 
@@ -147,18 +155,20 @@ High State Control is the *enabler* of domestic propaganda and Zersetzung — th
 
 ---
 
-## 10. Artwork
+## 10. Imperial Artwork Plates
 
-Four bespoke SVG lore plates now accompany Zersetzung, propaganda and state control:
+Four hand-inked imperial lore plates accompany Zersetzung, propaganda, and state control:
 
-![The Zersetzer](../src/assets/images/lore_zersetzer.svg)
+![The Zersetzer](../src/assets/images/lore_zersetzer.jpg)
 *A hooded Quaestor Animi holding a single red thread.*
 
-![Vox Atlantis](../src/assets/images/lore_propaganda.svg)
+![Vox Atlantis](../src/assets/images/lore_propaganda.jpg)
 *The Imperial vox-casters broadcast a golden face over a conquered skyline.*
 
-![The Panopticon](../src/assets/images/lore_state_control.svg)
+![The Panopticon](../src/assets/images/lore_state_control.jpg)
 *A panopticon of surveillance eyes over the Forum of Echoes.*
 
-![Imperator Deus](../src/assets/images/lore_faith.svg)
+![Imperator Deus](../src/assets/images/lore_faith.jpg)
 *The deification of the sovereign — the Faith of Atlantis.*
+
+- See also: [`docs/infiltration-engine.md`](infiltration-engine.md), [`docs/political-manipulation-design.md`](political-manipulation-design.md), [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md)

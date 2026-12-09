@@ -1,6 +1,6 @@
 # Doctrine-True Atlantis — Consolidated Implementation Plan
 
-**Status:** draft for build (locked decisions below)
+**Status:** ✅ implemented — commits `c59b52c`…`6fa782a`; 527 unit tests green. See "Shipped" at the end.
 **Source of truth:** `public/assets/aistudio/system_prompt_default_0f45475a.txt` (Lex Atlantis, Vol. 0–9999 + AMS + Codex Morum)
 **Scope:** make gameplay, lore and Markus Vellus reflect the doctrine the game is actually built on — instead of the benevolence/neutral drift the game has taken.
 
@@ -125,3 +125,21 @@ WS2 and WS5 are largely disjoint and can be parallelized after WS1, once `types.
 - Rewriting the doctrine text itself — it is the source of truth, not a target.
 - Real-world operational uplift of any kind (rackets/laundering etc. stay institutional, no how-to).
 - Touching the five protected components (`App.tsx`, `PolityView.tsx`, `CouncilView.tsx`, `WarTableView.tsx`, `TechTreeModal.tsx`) unless unavoidable; prefer additive panels.
+
+---
+
+## 7. Shipped
+
+| Workstream | Commit | What landed |
+|---|---|---|
+| WS1 Markus Tutor | `c59b52c` | `markusTutorEngine` — alignment-neutral attention tiers, competence-driven, tutor lines |
+| WS3 Ethics (temperament/alliances) | `add879f` | Throne follows the world not virtue; flat 150 DA alliances |
+| WS3 Ethics (power gates) | `bc2d140` | No evil-gates on arena/beast; no moderation/heroism rewards; suspicion & doctrine follow conduct |
+| WS4 Pragmatic Tithe | `8740d12` | Donation + bribery unified; both earn the highest ethical reward |
+| WS5 Apotheosis | `03af6b4` | Gated deification; terminal Divus victory; subjugation tribute |
+| WS2a Markus companion | `fb85652` | Markus added as alignment-neutral companion |
+| WS2b Markus takeover | `26ec539` | At tier 2 Markus terminates the companion and rules himself — "chosen, not choosing" |
+| Divus UI | `6fa782a` | "Proclaim the Imperator Divus" wired into the Faith panel |
+
+**Still open:** plant-aware §0.10 cleanup (extract chargen `computeMoralCompass` out of `strategyEngine` so no power engine imports `morality`); WS5 BFT/Collegium consent on the Divus gate; player-facing docs refresh (in progress).
+

@@ -1,4 +1,12 @@
-# Pets, Beasts & the Venatio — Find, Tame, Train, Breed, Fight & Gamble
+# Pets, War-Beasts, *Venatio* & the *Legio Superorganico*
+
+> **Codex Classification:** Volumen 9999 (*Amphitheatrum Atlantidis*) · Volumen XIV (*Anima Imperii*) · Menagerie, Splicing & Arena Beasts  
+> **Principium:** *"Atlantidem intrando, pugnare debes."* — §9999.9999 *(Even the Menagerie fights, breeds, and pays tribute to the Throne.)*  
+> **Archival Seal:** *Catalogued by the Chancery of Markus Vellus, Magister Umbrae (§2.10), with the Imperial Beastmaster*
+
+![The Beastmaster — Standing Beside a Bred War-Beast on the Arena Sand](../src/assets/images/lore_beastmaster.jpg)
+
+> *Markus Vellus:* "Citizens adopt a Molossian hound for sentiment; sovereigns breed twenty-five bloodlines — from Caspian panthers to Colchian drakes — to win 6×5 sieges, harvest Venatio purses, and muster the *Legio Superorganico*. Keep them fed and loyal, or watch your household grieve before the mob even cheers."
 
 > **In-game guide.** The Imperium's bestiary is both a battlefield asset and a blood-sport economy. This document covers the full loop: finding and taming beasts, training and breeding them, fighting with them, gambling on the sand — and, when the sovereign is dark enough, the forbidden extension that sends *people* into the arena instead.
 
@@ -240,18 +248,23 @@ The bred and mutated war-stock is not only for the battlefield. In the **Torture
 
 ---
 
-## 9. Artwork
+## 9. Imperial Artwork Plates
 
-Four bespoke SVG lore plates now accompany the venatio and beast systems:
+Five hand-inked imperial lore plates accompany the venatio, beast laboratory, and *Legio Superorganico* systems:
 
-![The Beastmaster](../src/assets/images/lore_beastmaster.svg)
+![The Beastmaster](../src/assets/images/lore_beastmaster.jpg)
 *The Imperator beside a bred war-beast on the arena sand.*
 
-![The Imperial Menagerie](../src/assets/images/lore_menagerie.svg)
+![The Imperial Menagerie](../src/assets/images/lore_menagerie.jpg)
 *The Imperial Menagerie pens, hounds and panthers behind iron.*
 
-![Venatio](../src/assets/images/lore_venatio.svg)
+![Venatio](../src/assets/images/lore_venatio.jpg)
 *A Venatio board — coin and blood on the marble.*
 
-![The Sentient Arena](../src/assets/images/lore_sentient_arena.svg)
+![Legio Superorganico](../src/assets/images/lore_legio.jpg)
+*Bred, mutated, and cloned war-stock mustered for strategic warfare.*
+
+![The Sentient Arena](../src/assets/images/lore_sentient_arena.jpg)
 *The forbidden spectacle: a prisoner driven into the sand, seen only from behind.*
+
+- See also: [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/tournament-circuit-and-racing.md`](tournament-circuit-and-racing.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md)

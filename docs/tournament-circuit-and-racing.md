@@ -1,142 +1,104 @@
-# The Tournament Circuit & the Ludi Cursus
+# The Tournament Circuit & the *Ludi Cursus*
 
-This guide covers the two blood-sport mini-games of the Imperium and the economy
-of vice that surrounds them.
+> **Codex Classification:** Volumen 9999 (*Regulae Gladiatorum Sodalitas*) · Volumen XIV (*Anima Imperii*) · Blood-Sport Spectacle & Circuit Economy  
+> **Principium:** *"Atlantidem intrando, pugnare debes."* — §9999.9999 *Lex Ultima Initii* *(Entering Atlantis, you must fight — and the crowd will wager on the outcome.)*  
+> **Archival Seal:** *Compiled by the Chancery of Markus Vellus, Magister Umbrae (§2.10), Patron of the Imperial Box*
 
-## 1. The Fighting Circuit
+![The Ludi Cursus — Five Cyber-Lit Lanes of the Imperial Circus Maximus](../src/assets/images/lore_ludi_cursus_racing.jpg)
 
-The Amphitheatrum runs a 4-fighter bracket across the beast, hybrid, child,
-spouse, slave, monstrosity and lethal cards. Each card has an entry fee, a purse,
-a spectacle rating and an Imperator demand. The player can arm fighters with
-arena weapons, equip humiliation gear, and enter the ring alone or with a retinue.
+> *Markus Vellus:* "Bread keeps the plebs quiet; blood and shifting odds keep them devoted. The Amphitheatrum runs two distinct engines of spectacle: the four-fighter **Fighting Circuit** and the five-lane **Ludi Cursus**. Master the interplay of phenotype mutations, live odds, tactical dosing, and track hazards — and remember that a bored crowd slashes the purse faster than any tax collector."
 
-- **Tournament flow**: choose a card and fighter, pay the entry, then resolve the
-  rounds or skip to the end. Every round is deterministic and produces a combat
-  log, a prize and a crowd reaction.
-- **Spectacle and cruelty**: gear, mutations, humiliation and lethal outcomes feed
-  the spectacle score. The Imperator's mood (sadistic / benevolent / pragmatic)
-  changes which cards and behaviours are rewarded.
-- **Fighting bets**: the tournament screen exposes a wager on your fighter; and
-  while the bracket runs you can place **win** or **spectacle** side bets on any
-  fighter. Odds derive from bracket power; bets settle when the card closes.
-- **Crowd boredom and streaks**: safe, low-spectacle cards raise the mob's
-  boredom and cut the next purse; a win streak raises it. High spectacle resets
-  the mob's patience.
+---
 
-## 2. The Ludi Cursus (Beast & Household Race)
+## I. The Fighting Circuit (`arenaTournamentEngine.ts`, `arenaCircuitEngine.ts`)
 
-Five racers, five lanes, one finish. The player can enter any tamed beast,
-cross-bred hybrid, heir, spouse or slave.
+The Amphitheatrum stages deterministic **4-fighter elimination brackets** across beast, hybrid, child, spouse, slave, monstrosity, and lethal cards. Each card publishes an entry fee, base purse, spectacle rating, and live Imperator demand:
 
-### 2.1 Entrants and breeding
+- **Bracket Flow:** Select a card and entrant, arm them with arena weapons or humiliation gear, pay the entry fee, and resolve round-by-round in 3D (`ArenaTournament3D.tsx`) or fast-resolve to the purse ledger.
+- **Spectacle, Cruelty & Mood Alignment:** Weapons, genetic mutations, humiliation gear, and lethal finishes feed the **Spectacle Score**. The Imperator’s live temperament (`sadistic`, `pragmatic`, `benevolent`) governs which outcomes earn bonus favor and purse multipliers.
+- **Live Bracket Wagering:** Place a primary wager on your own entrant before the horn, plus in-bracket **win** and **spectacle** side bets on any fighter. Odds derive dynamically from bracket power ratings and settle automatically on card close.
+- **Crowd Boredom & Win Streaks:** Safe, low-spectacle cards inflate **Crowd Boredom** and cut future purses; sustained win streaks multiply payouts, while high-spectacle cards immediately reset the mob’s patience.
 
-Each entrant has **speed**, **stamina**, **comedy**, **humiliation**, **hunger**
-and **fatness**, derived from breeding, mutations, training, fear and condition.
+![Gladiator Duel Spectacle on the Sand of Amphitheatrum Atlantidis](../src/assets/images/gladiator_duel_spectacle.jpg)
 
-- **Mutations change both look and performance**: radioactive stock glows and is
-  faster but tires; genetic stock is larger and stronger; cross-bred and
-  sentient hybrids gain horns and a mane; inbred stock is smaller, unlucky and
-  funny; blights desaturate the coat and cost speed; monstrous generation grows
-  the rig and adds red eyes.
-- **Heirs** run on agility, tutoring and fear (a crying heir sprints early, then
-  fades). **Spouses** run on agility and grievance (a fearful consort runs faster
-  but has less stamina). **Slaves** run on agility and health, and their rations
-  matter: the starving sprint early then collapse, the overfed are slow — and
-  hilarious.
-- **Beasts** also trade armour for speed: barding slows them but extends their
-  stamina.
+---
 
-### 2.2 Gambling
+## II. The *Ludi Cursus* — Five-Lane Beast & Household Race (`raceEngine.ts`)
 
-- **Wager** on your own racer at the start; the purse and placement bonus pay out
-  on the official finish.
-- **Side bets** can be placed while the race runs: win, place, spectacle,
-  last place (most humiliated) and first blood (first racer dragged out).
-- **Odds** are derived from the field's speed, humiliation, comedy and active
-  hazards; live odds move as the player doses, sabotages or looses hazards.
-- **Purse and spectacle**: finishing place, crowd laughter, humiliation and the
-  carnage of hazards all add to the prize and the Imperator's score.
+Five racers, five cyan-etched lanes, one finish line (`RaceTrack3D.tsx`). Any tamed beast, spliced hybrid, heir, spouse, or slave may be entered onto the sand.
 
-### 2.3 Doping and alcohol
+### 1. Entrant Phenotypes, Breeding & Stats
+Every racer carries six live attributes — **Speed**, **Stamina**, **Comedy**, **Humiliation**, **Hunger**, and **Fatness** — shaped by lineage, rations, barding, fear, and genetics:
 
-- **Alcohol** (+speed, −stamina, +comedy, +humiliation) is bought from the tavern;
-  it raises the racer's alcoholism.
-- **Soma / Nectar / Dust** are drawn from the vice supply. They boost speed or
-  comedy but add addiction and a heavy stamina cost, and are gated by the vice
-  economy (labs, dealers, supply).
-- **Doses stack.** Repeated dosing raises overdose risk; a hot dose can make the
-  racer collapse frothing on the sand. A racer carrying withdrawal into the race
-  fades badly in the last segments unless dosed again.
-- **Treatment** and withdrawal are handled by the tavern and vice systems.
+| Stock / Entrant Type | Mechanical & 3D Visual Behavior |
+| :--- | :--- |
+| **Radioactive Stock** | Luminescent glow; burst speed bonus, faster stamina burn |
+| **Genetic Stock** | Scaled-up 3D rig; superior raw power and stride |
+| **Cross-Bred / Sentient Hybrids** | Manifest horns and lion mane; high spectacle value |
+| **Inbred Stock** | Smaller rig, unlucky rolls, elevated **Comedy** score |
+| **Blighted Stock** | Desaturated coat and speed penalty |
+| **Monstrous Generation** | Enlarged silhouette and crimson eyes; massive crowd fervor |
+| **Heirs** | Driven by Agility, tutoring, and fear (a crying heir sprints early, then fades) |
+| **Spouses** | Driven by Agility and grievance (fearful consorts sprint faster with lower stamina) |
+| **Slaves** | Driven by Agility, health, and rations (starving slaves sprint then collapse; overfed slaves crawl to thunderous crowd laughter) |
+| **Armored Beasts** | Barding trades raw speed for extended late-lap stamina |
 
-### 2.4 Sabotage
+### 2. Wagering & Live Shifting Odds
+- **Opening Wager:** Back your own entrant before the gates drop for placement + purse payout.
+- **Five Live Side-Bet Markets:** Place mid-race bets on **Win**, **Place**, **Spectacle**, **Last Place** (most humiliated), and **First Blood** (first entrant dragged from the track).
+- **Dynamic Odds:** Odds recalculate in real time from field speed, humiliation, comedy, and active hazards — allowing a calculating sovereign to manipulate the track *after* locking favorable odds.
 
-While the race is running, a rival can be sabotaged with:
+### 3. Doping, Alcohol & Overdose Risk
+- **Tavern Alcohol:** Boosts **Speed**, **Comedy**, and **Humiliation** while draining **Stamina** and raising `alcoholism`.
+- **Soma / Nectar / Dust:** Drawn from your vice inventory (`viceEngine.ts`); grants sharp speed or comedy spikes at the cost of heavy stamina drain and growing `addiction`.
+- **Stacking & Withdrawal:** Repeated doses compound **Overdose Risk** — a hot dose causes the entrant to collapse frothing on the sand. Entrants arriving in withdrawal fade drastically in the final stretch unless re-dosed or treated (`tavernEngine.ts` / `viceEngine.ts`).
 
-- **Chemicals** — large speed and stamina loss, high suspicion.
-- **Alcohol** — smaller loss, big comedy and humiliation.
-- **The comfort district** — distraction and public shame; only when the district
-  is open (comfortDistrict or dealers > 0).
+### 4. Rival Sabotage (Mid-Race)
+Target any rival lane (self-sabotage is blocked by the engine):
+- **Chemicals:** Steep Speed and Stamina loss; high suspicion.
+- **Alcohol:** Milder speed loss; massive Comedy and Humiliation spike.
+- **Comfort District Distraction:** Public shame and lane stall (available only while the district is open or dealers `> 0`).
 
-Sabotaging your own racer is rejected.
+### 5. Track Hazards (3D Actors Loose on the Sand)
+Six distinct hazards can be unleashed mid-race, each rendered as a bespoke 3D actor with live commentary, fear-speed bursts, ethical/suspicion cost, and Imperator score gain:
 
-### 2.5 Hazards
+| Hazard | 3D Actor | Track Behavior |
+| :--- | :--- | :--- |
+| **Starving Hellhound** | Gaunt war-hound | Harries and chews the slowest racer |
+| **Mauling Beast** | Maned arena lion | Requires fewer bites to drag an entrant off the sand |
+| **Breeding Beast** | Horned cross-breed | Catches the back-marker for massive Comedy & Humiliation |
+| **Angry Spouse** | Furious consort | Storms the track and targets your consort directly |
+| **Ravens** | Circling flock | Pecks the race leader (disruption over lethality) |
+| **Cannibals** | Pack of raiders | Pursues the trailing entrant; the slowest does not finish |
 
-Hazards are loosed from the race overlay. Each one chases the pack, adds fear
-speed and produces a comedy beat:
+### 6. Direct Sovereign Track Interventions
+Intervene personally against any lane from the race overlay:
+- **Aid / Nourish / Motivate:** Restores speed, stamina, and Ethical Score — pleases a **Benevolent** Imperator and bores a **Sadistic** one.
+- **Beat / Humiliate:** Injects fear-speed, comedy, and shame at an ethical cost.
+- **Enter Track:** The sovereign steps directly onto the sand for a dramatic speed surge.
+- **Decapitate / Familicide:** Eliminates a racer or entire line with permanent deeds, suspicion, massive spectacle, and a one-line post-race eulogy.
 
-- **Starving Hellhound** — chews the slowest.
-- **Mauling Beast** — fewer bites to drag a racer out.
-- **Breeding Beast** — catches the back-marker; huge comedy and humiliation.
-- **Angry Spouse** — storms the track and targets the consort.
-- **Ravens** — peck the leader; distraction more than danger.
-- **Cannibals** — chase the slowest; the slowest does not finish.
+![Venatio — Coin and Blood Upon the Marble](../src/assets/images/lore_venatio.jpg)
 
-Every hazard adds ethics/suspicion cost and feeds the Imperator's score.
-Each hazard has its own 3D actor: a gaunt hound, a maned lion, a horned
-cross-breed, a furious spouse, a raven flock and a pack of raiders. The live
-commentary names the hazard and the racer it is working on.
+---
 
-### 2.6 The player on the track
+## III. Imperator Scoring, Persistent Records & Design Guardrails
 
-The race overlay exposes interventions against any racer:
+- **Throne Reaction & Arena Favor:** Every race opens with the Imperator’s live mood locked in. At the finish, the final score blends placement, spectacle, cruelty, mercy, and hazards — permanently nudging the **Arena Favor** gauge in the Throne panel.
+- **Persistent Circuit Ledger:** Tracks total races held/won, spectacle record, crowd fervor, humiliations, familicides, win streak, and crowd boredom across saves.
+- **Satirical Guardrails:** All events are fictional satire using abstract 3D VFX rather than graphic gore; the comfort district is purely an economic/mood lever; races and tournaments launch strictly on player action and never execute on hidden timers.
 
-- **Aid, Nourish, Motivate** — speed/stamina and ethics; mercy pleases a
-  benevolent Imperator and bores a sadistic one.
-- **Beat, Humiliate** — fear-speed, comedy and shame at an ethics cost.
-- **Enter Track** — the sovereign steps onto the sand for a burst of speed.
-- **Decapitate / Familicide** — remove a racer or the whole line, with deeds,
-  suspicion and massive spectacle.
-- **Dose / Sabotage** — the vice-and-gambling layer above.
+---
 
-### 2.7 The Imperator and the crowd
+## IV. Archival Provenance & Cross-References
 
-The race begins with the Imperator's mood recorded. A live commentary line names
-the crowd's reaction and the throne's mood. At the finish the Imperator's score
-combines placement, spectacle, cruelty, mercy and hazards; the result overlay
-shows the official finish, prize, bets, and the Imperator's reaction. Racers
-removed by decapitation, familicide or overdose leave a one-line eulogy in the
-result overlay, and every race/tournament nudges the persistent **Arena favour**
-track shown in the Throne panel.
+| Concern | Source File |
+| :--- | :--- |
+| Racing engine, odds, dosing, sabotage & hazards | `src/game/raceEngine.ts` |
+| 3D Race Track stage & overlay | `src/components/raceStage.ts`, `src/components/RaceTrack3D.tsx` |
+| Fighting bracket & circuit engines | `src/game/arenaTournamentEngine.ts`, `src/game/arenaCircuitEngine.ts` |
+| 3D Fighting Arena views | `src/components/ArenaTournament3D.tsx`, `src/components/BeastArenaBout3D.tsx`, `src/components/arenaStage.ts` |
+| Phenotype mutations & 3D rigs | `src/game/beastLabEngine.ts`, `src/components/scene3d/rigFactory.ts` |
+| Unit verification suites | `src/game/arenaTournamentEngine.test.ts`, `src/game/arenaCircuitEngine.test.ts` |
 
-## 3. Circuit records and code map
-
-- Race record: races held/won, spectacle high, crowd fervour, humiliations,
-  familicides, win streak and crowd boredom persist on the campaign.
-- **Racing engine**: `src/game/raceEngine.ts`
-- **3D track**: `src/components/raceStage.ts`, `src/components/RaceTrack3D.tsx`
-- **Fighting engine**: `src/game/arenaTournamentEngine.ts`,
-  `src/game/arenaCircuitEngine.ts`
-- **Fighting 3D**: `src/components/ArenaTournament3D.tsx`,
-  `src/components/BeastArenaBout3D.tsx`, `src/components/arenaStage.ts`
-- **Vice/alcohol**: `src/game/viceEngine.ts`, `src/game/tavernEngine.ts`
-- **Phenotype**: `src/game/beastLabEngine.ts` (`beastAppearance`),
-  `src/components/scene3d/rigFactory.ts`
-
-## 4. Design rules
-
-- All content is fictional satire; hazards and violence are abstract VFX, not
-  gore. The comfort district is an economic/mood abstraction only.
-- Races and tournaments are one-shot launches from the Polity arena tab; they do
-  not run on a hidden schedule.
-- Every race and tournament function is deterministic and save-safe.
+- See also: [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/pets-and-beasts.md`](pets-and-beasts.md), [`docs/household-tavern-and-vice.md`](household-tavern-and-vice.md)

@@ -1,6 +1,16 @@
-# The Slaver's Codex — Raiding, Trading & Working Slaves
+# The Slaver’s Ledger — Raiding, Labor Yield, Rations & Auctions
+
+> **Codex Classification:** Volumen IV (§4.2 *Munera Civium*) · *AMS* (§A.2) · Deterministic Servitude Economy  
+> **Principium:** *"Pecunia servitium sequitur."* — §A.2 *Denarius Atlantis* *(Exact deterministic formulas for forced labor, rations, auctions, and discipline.)*  
+> **Archival Seal:** *Audited by the Chancery of Markus Vellus, Magister Umbrae (§2.10), from `src/game/slaveEconomyEngine.ts`*
+
+![Imperial Frontier Slave Raid — Supplying the Pens of Manciparius-V](../src/assets/images/lore_slave_raid.jpg)
+
+> *Markus Vellus:* "Propaganda belongs in [`docs/servitude-and-the-slaver.md`](servitude-and-the-slaver.md); arithmetic belongs here. Starve your workforce and they die before amortizing their raid cost; overwork them without rations and you burn capital. Read the exact equations below and keep the *Tabula Debitorum* solvent."
 
 > **Gameplay guide.** This document explains the *mechanics* of owning, working, trading and disposing of slaves in Lex Atlantis: Imperium. The in-world propaganda (the "elevatio" doctrine) lives in [`servitude-and-the-slaver.md`](servitude-and-the-slaver.md). All figures below are exact; the engine is deterministic and model-agnostic.
+
+![The Manciparius — Overseeing Labor Assignment and Auction Ledgers](../src/assets/images/lore_manciparius.jpg)
 
 Slaves are a renewable, no-rights workforce. They **generate Denarii while they work**, but they **consume Food** and can **perish** if you overwork or under-feed them. The loop is: **raid → work → trade/upgrade → (free, sell, or lose).**
 
