@@ -64,6 +64,9 @@ and **fatness**, derived from breeding, mutations, training, fear and condition.
 - **Soma / Nectar / Dust** are drawn from the vice supply. They boost speed or
   comedy but add addiction and a heavy stamina cost, and are gated by the vice
   economy (labs, dealers, supply).
+- **Doses stack.** Repeated dosing raises overdose risk; a hot dose can make the
+  racer collapse frothing on the sand. A racer carrying withdrawal into the race
+  fades badly in the last segments unless dosed again.
 - **Treatment** and withdrawal are handled by the tavern and vice systems.
 
 ### 2.4 Sabotage
@@ -111,7 +114,10 @@ The race overlay exposes interventions against any racer:
 The race begins with the Imperator's mood recorded. A live commentary line names
 the crowd's reaction and the throne's mood. At the finish the Imperator's score
 combines placement, spectacle, cruelty, mercy and hazards; the result overlay
-shows the official finish, prize, bets, and the Imperator's reaction.
+shows the official finish, prize, bets, and the Imperator's reaction. Racers
+removed by decapitation, familicide or overdose leave a one-line eulogy in the
+result overlay, and every race/tournament nudges the persistent **Arena favour**
+track shown in the Throne panel.
 
 ## 3. Circuit records and code map
 

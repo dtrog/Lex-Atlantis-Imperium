@@ -624,6 +624,14 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
                 <div className="rounded border border-[#3B322B] bg-[#15121A] px-2 py-1">Prize <span className="text-[#7CE0C9]">+{race.prizePaid} DA</span></div>
                 <div className="rounded border border-[#3B322B] bg-[#15121A] px-2 py-1">Wager <span className="text-[#F08E8E]">{race.wager} DA</span></div>
               </div>
+              {race.eulogies && race.eulogies.length > 0 && (
+                <div className="mt-2 rounded border border-[#3B322B] bg-[#100D12] px-2 py-1.5">
+                  <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#8B7B63]">The crowd remembers</div>
+                  {race.eulogies.slice(-4).map((line, index) => (
+                    <div key={index} className="text-[10px] text-[#C6BAA6] italic">{line}</div>
+                  ))}
+                </div>
+              )}
               <p className="mt-2 text-[11px] text-[#C6BAA6] leading-relaxed">{race.imperatorReaction}</p>
               <div className="mt-4 flex justify-center">
                 <button

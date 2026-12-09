@@ -275,6 +275,9 @@ const BoutScene: React.FC<BoutSceneProps> = ({
       vfx.update(dt, false);
       renderer.render(scene, camera);
     };
+    // Populate the drawing buffer immediately so a slow software renderer does
+    // not show an empty arena while the first RAF is still warming up.
+    renderer.render(scene, camera);
     raf = requestAnimationFrame(render);
 
     const resize = () => {

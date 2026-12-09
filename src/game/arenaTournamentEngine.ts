@@ -873,6 +873,11 @@ function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament
     ...campaign,
     dinarii: campaign.dinarii + totalPrize,
     arenaTournament: resolved,
+    imperatorArenaFavor: clamp(
+      (campaign.imperatorArenaFavor ?? 0) + Math.round((spectacle + (playerWon ? 40 : 0)) / 10),
+      -100,
+      200
+    ),
     arenaRecord,
     gladiatorWins: campaign.gladiatorWins + (playerWon ? 1 : 0),
     imperialSuspicion: clamp(

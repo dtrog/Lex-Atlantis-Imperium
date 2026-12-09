@@ -80,6 +80,20 @@ export const ImperatorDispositionPanel: React.FC<ImperatorDispositionPanelProps>
         </div>
         <div className="rounded border border-[#4A3E33] px-2 py-1 text-[#C6BAA6]">{meta.arena}</div>
       </div>
+      <div className="mt-2 rounded border border-[#3B322B] bg-[#121016] px-2 py-1.5">
+        <div className="flex items-center justify-between font-mono-num text-[10px]">
+          <span className="uppercase tracking-wider text-[#C89B54]">Arena favour</span>
+          <span className={((campaign.imperatorArenaFavor ?? 0) >= 0 ? 'text-[#7CE0C9]' : 'text-[#F08E8E]')}>
+            {(campaign.imperatorArenaFavor ?? 0) >= 0 ? '+' : ''}{campaign.imperatorArenaFavor ?? 0}
+          </span>
+        </div>
+        <div className="mt-1 h-1.5 rounded-full overflow-hidden border border-[#3B322B] bg-[#15121A]">
+          <span
+            className="block h-full bg-gradient-to-r from-[#8C3B3B] via-[#D4A44A] to-[#7CE0C9]"
+            style={{ width: Math.max(0, Math.min(100, ((campaign.imperatorArenaFavor ?? 0) + 100) / 3)) + '%' }}
+          />
+        </div>
+      </div>
       <p className="text-[10px] text-[#8B7B63] mt-1.5">
         Markus Vellus is neutral to wickedness — he cares whether a plan is deniable, efficient and low-blowback, not whether it is kind.
       </p>

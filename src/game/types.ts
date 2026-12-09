@@ -703,6 +703,10 @@ export interface RaceEntrant {
   entrantNote: string;
   /** False once the racer is decapitated, familicided or dragged down. */
   alive?: boolean;
+  /** Doses taken during this race (overdose risk rises with each). */
+  doses?: number;
+  /** Persistent withdrawal carried into the race (0-100). */
+  withdrawal?: number;
 }
 
 export type RaceInterventionKind =
@@ -802,6 +806,8 @@ export interface RaceEvent {
   bets?: RaceBet[];
   /** Beasts, spouses, ravens or cannibals loosed onto the track. */
   hazards?: RaceHazard[];
+  /** One-line obituaries for racers removed by cruelty or hazards. */
+  eulogies?: string[];
 }
 
 export interface RaceRecord {
@@ -1990,6 +1996,8 @@ export interface CampaignState {
    * Vellus's Machiavellian counsel, and the sovereign's own example.
    */
   imperatorWickedness: number;
+  /** Long-horizon arena favour the throne holds for the sovereign (-100..200). */
+  imperatorArenaFavor?: number;
   /** Starvation of the Legio Superorganico: 0 sated .. 100 feral/cannibal. */
   legioHunger: number;
   /** The player-spawned Operative Cadre — agents who autonomously execute roles. */

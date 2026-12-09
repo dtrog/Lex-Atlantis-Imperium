@@ -546,13 +546,33 @@ export function registerTests(register) {
       // The bout must render and animate. Read the buffer back in-page via
       // toDataURL (preserveDrawingBuffer keeps the last frame), because
       // Page.captureScreenshot cannot capture this fixed-overlay canvas.
-      await sleep(600);
+      // Software WebGL can take a couple of seconds to build the arena scene;
+      // wait for a populated frame instead of sampling the blank warm-up.
+      await driver.waitFor(
+        () => {
+          const canvas = document.querySelector('[data-testid="arena-tournament-canvas"] canvas');
+          if (!canvas) return false;
+          return canvas.toDataURL('image/png').length > 150000;
+        },
+        8000,
+        250,
+        'tournament arena canvas did not populate'
+      );
       const frames = [];
       for (let i = 0; i < 4; i++) {
-        const dataUrl = await driver.cdp.evaluate(() => {
+        let dataUrl = await driver.cdp.evaluate(() => {
           const canvas = document.querySelector('[data-testid="arena-tournament-canvas"] canvas');
           return canvas ? canvas.toDataURL('image/png') : null;
         });
+        // A toDataURL read can land between the renderer's clear and draw; retry
+        // the occasional blank capture instead of treating it as a dead scene.
+        for (let attempt = 0; attempt < 10 && dataUrl && dataUrl.length < 50000; attempt++) {
+          await sleep(150);
+          dataUrl = await driver.cdp.evaluate(() => {
+            const canvas = document.querySelector('[data-testid="arena-tournament-canvas"] canvas');
+            return canvas ? canvas.toDataURL('image/png') : null;
+          });
+        }
         assert.ok(dataUrl, 'tournament canvas readback failed');
         frames.push(Buffer.from(dataUrl.split(',')[1], 'base64'));
         await sleep(300);

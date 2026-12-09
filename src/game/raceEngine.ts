@@ -132,6 +132,8 @@ function beastEntrant(campaign: CampaignState, beast: BeastCompanion): RaceEntra
     humiliation: gear.humiliation,
     fatness: 20,
     hunger: 15,
+    withdrawal: 0,
+    doses: 0,
     spectacleTags: tags,
     model: 'beast',
     colors: beastAppearance(beast),
@@ -160,6 +162,8 @@ function childEntrant(campaign: CampaignState, heir: DynastyHeir): RaceEntrant {
     humiliation: gear.humiliation,
     fatness: 15,
     hunger: 10,
+    withdrawal: heir.withdrawal ?? 0,
+    doses: 0,
     spectacleTags: ['child', ...gear.tags, ...(fear ? ['fearful'] : [])],
     model: 'humanoid',
     entrantNote: fear
@@ -192,6 +196,8 @@ function spouseEntrant(campaign: CampaignState, agentId: string, name: string): 
     humiliation: gear.humiliation + (grievance >= 80 ? 10 : 0),
     fatness: 25,
     hunger: 20,
+    withdrawal: campaign.spouseState?.withdrawal ?? 0,
+    doses: 0,
     spectacleTags: ['spouse', ...gear.tags, ...(fearful ? ['fearful', 'humiliated'] : [])],
     model: 'humanoid',
     entrantNote: fearful
@@ -228,6 +234,8 @@ function slaveEntrant(campaign: CampaignState, slave: Slave): RaceEntrant {
     humiliation: gear.humiliation + (fatness > 55 ? 10 : 0),
     fatness: Math.round(fatness),
     hunger,
+    withdrawal: slave.withdrawal ?? 0,
+    doses: 0,
     spectacleTags: tags,
     model: 'humanoid',
     entrantNote:
@@ -582,10 +590,14 @@ export function interveneInRace(
         }
       : e
   );
+  const cruelRemoval = kind === 'decapitate' || kind === 'familicide';
   const updatedRace: RaceEvent = {
     ...race,
     entrants,
     interventions: [...race.interventions, intervention],
+    eulogies: cruelRemoval
+      ? [...(race.eulogies ?? []), eulogyFor(target.name, target.kind, campaign.cycle)]
+      : race.eulogies,
   };
 
   next = {
@@ -665,6 +677,20 @@ export function placeRaceBet(
   };
 }
 
+const EULOGY_LINES = [
+  'who once won the herb-garden prize',
+  'who kept a pet finch and a clean ledger',
+  'who was learning to play the lyre badly',
+  'who always saved the last fig for a friend',
+  'who wrote poetry no one read',
+  'who repaired the neighbours\' roof without being asked',
+];
+
+function eulogyFor(name: string, kind: string, cycle: number): string {
+  const line = EULOGY_LINES[(cycle + name.length * 7 + kind.length * 3) % EULOGY_LINES.length];
+  return name + ', ' + line + '.';
+}
+
 function doseEffect(substance: string): { speed: number; stamina: number; comedy: number; humiliation: number; ethics: number; addiction: number } {
   if (substance === 'alcohol') return { speed: 8, stamina: -12, comedy: 10, humiliation: 5, ethics: -1, addiction: 0 };
   if (substance === 'soma') return { speed: 12, stamina: 8, comedy: 2, humiliation: 0, ethics: -3, addiction: 10 };
@@ -682,7 +708,18 @@ export function doseRacer(
   if (!race || race.status !== 'running') return { state: campaign, ok: false, message: 'No running race.' };
   const target = race.entrants.find((e) => e.key === targetKey);
   if (!target || target.alive === false) return { state: campaign, ok: false, message: 'That racer is not on the track.' };
-  const effect = doseEffect(substance);
+  const baseEffect = doseEffect(substance);
+  const doses = (target.doses ?? 0) + 1;
+  const overdoseRisk =
+    (substance === 'dust' ? 30 : substance === 'soma' ? 18 : substance === 'nectar' ? 12 : 6) +
+    (doses - 1) * 15 +
+    (target.withdrawal ?? 0) * 0.1;
+  const overdoseRoll = roll01(campaign.cycle * 733 + targetKey.length * 31 + doses * 17 + substance.length * 7) * 100;
+  const overdosed = overdoseRoll < overdoseRisk;
+  const collapsed = overdosed && (doses >= 2 || target.stamina <= 20 || (target.withdrawal ?? 0) >= 50);
+  const effect = collapsed
+    ? { speed: 3, stamina: -40, comedy: 25, humiliation: 20, ethics: baseEffect.ethics - 2, addiction: baseEffect.addiction }
+    : baseEffect;
 
   let next = campaign;
   if (substance === 'alcohol') {
@@ -709,20 +746,37 @@ export function doseRacer(
     next = { ...next, slaves: next.slaves.map((s) => (s.id === target.id ? { ...s, drugAddiction: clamp((s.drugAddiction ?? 0) + effect.addiction, 0, 100), health: clamp(s.health - 2, 0, 100) } : s)) };
   }
 
+  const outcomeText = collapsed
+    ? target.name + ' takes a hot dose, collapses frothing on the sand, and the crowd howls with laughter.'
+    : overdosed
+      ? target.name + ' takes a hot dose and staggers; the fix is visibly too strong.'
+      : target.name + ' is dosed with ' + substance + '. The crowd smells the fix.';
   const intervention: RaceIntervention = {
     kind: substance === 'alcohol' ? 'dose_alcohol' : substance === 'soma' ? 'dose_soma' : substance === 'nectar' ? 'dose_nectar' : 'dose_dust',
     targetKey,
-    label: 'Dose ' + target.name + ' with ' + substance,
-    effectHint: (effect.speed >= 0 ? '+' + effect.speed : effect.speed) + ' speed · ' + (effect.stamina >= 0 ? '+' + effect.stamina : effect.stamina) + ' stamina',
+    label: (collapsed ? 'Overdose ' : 'Dose ') + target.name + ' with ' + substance,
+    effectHint: (effect.speed >= 0 ? '+' + effect.speed : effect.speed) + ' speed · ' + (effect.stamina >= 0 ? '+' + effect.stamina : effect.stamina) + ' stamina' + (overdosed ? ' · overdose' : ''),
     speedDelta: effect.speed,
     staminaDelta: effect.stamina,
     comedyDelta: effect.comedy,
     humiliationDelta: effect.humiliation,
     ethicsDelta: effect.ethics,
     suspicionDelta: 0,
-    outcomeText: target.name + ' is dosed with ' + substance + '. The crowd smells the fix.',
+    outcomeText,
   };
-  const updatedRace = logIntervention(applyEntrantDelta(race, targetKey, { speed: effect.speed, stamina: effect.stamina, comedy: effect.comedy, humiliation: effect.humiliation }), intervention);
+  const dosedRace = applyEntrantDelta(race, targetKey, { speed: effect.speed, stamina: effect.stamina, comedy: effect.comedy, humiliation: effect.humiliation });
+  const updatedRace = logIntervention(
+    {
+      ...dosedRace,
+      entrants: dosedRace.entrants.map((e) =>
+        e.key === targetKey ? { ...e, doses, alive: collapsed ? false : e.alive } : e
+      ),
+      eulogies: collapsed
+        ? [...(race.eulogies ?? []), eulogyFor(target.name, target.kind, campaign.cycle)]
+        : race.eulogies,
+    },
+    intervention
+  );
 
   next = {
     ...next,
@@ -856,6 +910,7 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
   }
   const hazards = race.hazards ?? (race.starvingHellhound ? [HAZARD_DEFS.hellhound] : []);
   const hazardFear = hazards.reduce((sum, h) => sum + h.fearBonus, 0);
+  const dosedKeys = new Set(race.interventions.filter((i) => i.kind.startsWith('dose_')).map((i) => i.targetKey));
 
   for (let segment = 1; segment <= SEGMENTS; segment += 1) {
     const leaderBefore = Math.max(...scores.values());
@@ -865,8 +920,9 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
       const fatPenalty = e.fatness * 0.2 + (segment > 7 ? e.fatness * 0.1 : 0);
       const fatigue = segment > 6 ? (100 - e.stamina) * 0.18 : 0;
       const catchUp = segment >= 6 ? clamp((leaderBefore - (scores.get(e.key) ?? 0)) * 0.12, 0, 12) : 0;
+      const withdrawalFatigue = segment > 6 && !dosedKeys.has(e.key) ? (e.withdrawal ?? 0) * 0.12 : 0;
       const noise = roll01(campaign.cycle * 313 + segment * 37 + e.key.length * 11) * 8;
-      const step = Math.max(1, e.speed * 0.12 + noise + hungerBoost + hazardFear - fatPenalty - fatigue + catchUp);
+      const step = Math.max(1, e.speed * 0.12 + noise + hungerBoost + hazardFear - fatPenalty - fatigue - withdrawalFatigue + catchUp);
       scores.set(e.key, (scores.get(e.key) ?? 0) + step);
     }
     for (const hazard of hazards) {
@@ -1001,6 +1057,7 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
       ...campaign,
       dinarii: campaign.dinarii + prize + betPayout,
       lastRace: resolved,
+      imperatorArenaFavor: clamp((campaign.imperatorArenaFavor ?? 0) + Math.round(imperatorScore / 10), -100, 200),
       raceRecord,
       markusBriefing:
         playerWon

@@ -87,6 +87,7 @@ test('a race builds a five-racer field and resolves deterministically', () => {
   assert.equal(a.imperatorScore, b.imperatorScore);
   assert.equal(a.status, 'resolved');
   assert.equal(started.state.raceRecord, undefined);
+  assert.ok(typeof resolveRace(started.state).state.imperatorArenaFavor === 'number');
 });
 
 test('interventions change the entrant and can remove a racer', () => {
@@ -105,6 +106,7 @@ test('interventions change the entrant and can remove a racer', () => {
   assert.equal(killed.ok, true);
   assert.equal(killed.state.lastRace!.entrants.find((e) => e.key === rival.key)?.alive, false);
   assert.ok(killed.state.deeds.some((d) => d.kind === 'execution'));
+  assert.ok((killed.state.lastRace?.eulogies ?? []).length >= 1);
 });
 
 test('familicide removes the heirs and is recorded', () => {
@@ -177,6 +179,7 @@ test('alcohol and drugs change the racer and the household', () => {
   const dosed = doseRacer(drunk.state, player.key, 'dust');
   assert.equal(dosed.ok, true, dosed.message);
   assert.ok((dosed.state.spouseState?.drugAddiction ?? 0) > 0);
+  assert.ok((dosed.state.lastRace?.entrants.find((e) => e.key === player.key)?.doses ?? 0) >= 2);
 });
 
 test('rivals can be sabotaged with chemicals or the comfort district', () => {
