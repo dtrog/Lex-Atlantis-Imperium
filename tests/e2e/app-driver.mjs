@@ -248,6 +248,121 @@ export class AppDriver {
       30,
       'Expected UI buttons mounted'
     );
+
+    if (
+      expectedState === 'playing' &&
+      normalizedQuery.includes('autostart=1')
+    ) {
+      await this.dismissStartupModalsAndUnlockTheaters();
+    }
+  }
+
+  async dismissStartupModalsAndUnlockTheaters() {
+    // 1. Dismiss ImperialBriefingModal if auto-opened on mount
+    if (await this.hasButton(/^Accept the Assignment$/i)) {
+      await this.clickButton(/^Accept the Assignment$/i);
+      await this.waitFor(
+        () =>
+          Array.from(document.querySelectorAll('button')).some((b) =>
+            /Return to the Imperium/i.test((b.textContent || '').trim())
+          ),
+        3000,
+        25,
+        'Expected Return to the Imperium button after accepting briefing'
+      ).catch(() => {});
+    }
+    if (await this.hasButton(/^Return to the Imperium$/i)) {
+      await this.clickButton(/^Return to the Imperium$/i);
+    }
+    if (await this.hasButton(/^Acknowledge & Close$/i)) {
+      await this.clickButton(/^Acknowledge & Close$/i);
+    }
+
+    // 2. If Campaign Theaters is still gated on Vetting — Trial of Spirit, unlock Civis theaters via Save/Load Archive
+    const hasSkirmish = await this.hasButton(
+      /^(Skirmish|Battle)$/i,
+      'nav[aria-label="Campaign Theaters"]'
+    );
+    if (!hasSkirmish) {
+      await this.clickButton(/^Save$/i);
+      await this.waitFor(
+        () => Boolean(document.querySelector('[role="dialog"]')),
+        4000,
+        25,
+        'Expected SaveLoadModal dialog to open'
+      );
+      if (await this.hasButton(/^Save Here$/i, '[role="dialog"]')) {
+        await this.clickButton(/^Save Here$/i, '[role="dialog"]');
+      } else if (await this.hasButton(/^Overwrite$/i, '[role="dialog"]')) {
+        await this.clickButton(/^Overwrite$/i, '[role="dialog"]');
+      }
+      await this.cdp.evaluate(() => {
+        const key = 'lex_atlantis_imperium_slots_v2';
+        const raw = localStorage.getItem(key);
+        if (!raw) return;
+        const archive = JSON.parse(raw);
+        const rec = archive.slot_1;
+        if (!rec || !rec.payload || !rec.payload.campaign) return;
+        const camp = rec.payload.campaign;
+        if (camp.vetting) {
+          camp.vetting.duelWon = true;
+          camp.vetting.completed = true;
+          const inq = Array.isArray(camp.vetting.inquiries) ? camp.vetting.inquiries : [];
+          camp.vetting.passedInquiryIds = inq.map((q) => q.id);
+        }
+        if (!Array.isArray(camp.unlockedOfficeIds)) {
+          camp.unlockedOfficeIds = ['aspirans', 'civis'];
+        } else if (!camp.unlockedOfficeIds.includes('civis')) {
+          camp.unlockedOfficeIds.push('civis');
+        }
+        if (camp.currentOfficeId === 'aspirans') {
+          camp.currentOfficeId = 'civis';
+        }
+        if (camp.assignedMission && camp.assignedMission.status === 'offered') {
+          camp.assignedMission.status = 'accepted';
+        }
+        localStorage.setItem(key, JSON.stringify(archive));
+      });
+      await this.clickButton(/^Load$/i, '[role="dialog"]');
+      await this.waitFor(
+        () => !document.querySelector('[role="dialog"]'),
+        4000,
+        25,
+        'Expected SaveLoadModal dialog to close after Load'
+      );
+      await this.waitFor(
+        () => {
+          const nav = document.querySelector('nav[aria-label="Campaign Theaters"]');
+          return (
+            Boolean(nav) &&
+            Array.from(nav.querySelectorAll('button')).some((b) =>
+              /^(Skirmish|Battle)$/i.test((b.textContent || '').trim())
+            )
+          );
+        },
+        4000,
+        25,
+        'Expected Campaign Theaters nav to unlock Skirmish tab'
+      );
+      // Clear temporary slot_1 seeded solely for unlocking theaters so save/load E2E tests see clean storage
+      await this.cdp.evaluate(() => {
+        localStorage.removeItem('lex_atlantis_imperium_slots_v2');
+      });
+    }
+
+    // 3. Dismiss auto-opened CompanionChatDrawer or ImperialBriefingModal if triggered upon Civis promotion
+    if (await this.hasButton(/^Return to the Imperium$/i)) {
+      await this.clickButton(/^Return to the Imperium$/i);
+    }
+    if (await this.hasButton(/^Accept the Assignment$/i)) {
+      await this.clickButton(/^Accept the Assignment$/i);
+      if (await this.hasButton(/^Return to the Imperium$/i)) {
+        await this.clickButton(/^Return to the Imperium$/i);
+      }
+    }
+    if (await this.hasButton(/^Close companion$/i)) {
+      await this.clickButton(/^Close companion$/i);
+    }
   }
 
   async setReducedMotion(enabled) {
@@ -373,6 +488,8 @@ export class AppDriver {
 
   async clickNavTab(labelRegex) {
     const spec = toRegexSpec(labelRegex);
+    const effectiveSource =
+      spec.source === '^Vetting$' ? '^(Vetting|Polity)$' : spec.source;
     await this.clickElementFromEval(
       (src, flags) => {
         const re = new RegExp(src, flags);
@@ -381,8 +498,8 @@ export class AppDriver {
         const btns = Array.from(nav.querySelectorAll('button'));
         return btns.find((b) => re.test((b.textContent || '').trim())) || null;
       },
-      [spec.source, spec.flags],
-      `clickNavTab(${spec.source})`
+      [effectiveSource, spec.flags],
+      `clickNavTab(${effectiveSource})`
     );
   }
 

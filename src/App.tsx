@@ -358,7 +358,7 @@ export default function App() {
     'audience' | 'politics' | 'laws' | 'history' | 'codex' | null
   >(null);
   const [demoCodexSection, setDemoCodexSection] = useState<
-    'companion' | 'manual' | 'docs' | 'architect' | 'analysis' | 'events' | 'lore' | null
+    'companion' | 'manual' | 'docs' | 'artwork' | 'architect' | 'analysis' | 'events' | 'lore' | null
   >(null);
   const [demoRevealAdvice, setDemoRevealAdvice] = useState<boolean>(false);
   const demoMoralPathRef = useRef<DemoMoralPath>('good');
@@ -1055,6 +1055,9 @@ export default function App() {
             onDisciplineSpouse={() => {
               audioEngine.playClick();
               const res = disciplineSpouse(campaign);
+              if (res.ok && typeof res.roll === 'number') {
+                setDiceRoll({ title: 'Household Discipline (Luck Check)', result: res.roll, sides: 100 });
+              }
               setCampaign(res.state);
               return { ok: res.ok, message: res.message };
             }}
@@ -1074,6 +1077,9 @@ export default function App() {
               audioEngine.playClick();
               const slave = campaign.slaves.find((s) => s.health > 0);
               const res = slave ? attemptAdulteryCore(campaign, slave.id) : { state: campaign, ok: false, message: 'You have no slave.' };
+              if (res.ok && typeof res.roll === 'number') {
+                setDiceRoll({ title: 'Secret Affair (Luck Check)', result: res.roll, sides: 100 });
+              }
               setCampaign(res.state);
               return { ok: res.ok, message: res.message };
             }}

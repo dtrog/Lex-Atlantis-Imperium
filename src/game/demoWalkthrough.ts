@@ -41,9 +41,11 @@ import {
 import {
   applyCombatOutcome,
   applyGeopoliticalNewsEvents,
+  conductSlaveRaid,
   createInitialCampaign,
   draftImperialLaw,
   establishTradeRoute,
+  marrySlave,
   resolveNewsCounterAction,
   unlockSkillNode,
 } from './strategyEngine';
@@ -97,7 +99,7 @@ export interface DemoUiDirective {
   theater: ActiveTheater;
   politySubTab?: 'citizens' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle';
   councilTab?: 'audience' | 'politics' | 'laws' | 'history' | 'codex';
-  codexSection?: 'companion' | 'manual' | 'docs' | 'architect' | 'analysis' | 'events' | 'lore';
+  codexSection?: 'companion' | 'manual' | 'docs' | 'artwork' | 'architect' | 'analysis' | 'events' | 'lore';
   envoyOpen?: boolean;
   envoyMode?: 'advisor' | 'maps' | 'llm';
   saveModalOpen?: boolean;
@@ -183,7 +185,7 @@ export const DEMO_WALKTHROUGH_STEPS: DemoStepSpec[] = [
     durationMs: 4200,
     coveredFeatures: [
       'Male / Female Sovereign Profile',
-      'Traits, 6 Stats & 6 Civic Skills',
+      'Traits, 7 Stats & 6 Civic Skills',
       'Moral Spectrum (-100 to +100)',
       'Autonomous AI Polity Seeding',
     ],
@@ -203,7 +205,7 @@ export const DEMO_WALKTHROUGH_STEPS: DemoStepSpec[] = [
     chapterTag: 'ACT II · STATECRAFT',
     durationMs: 4500,
     coveredFeatures: [
-      '6 Geopolitical Nations',
+      '10 Geopolitical Nations',
       '§A.7 AMS Trade Corridors & 5% Tax',
       'Live AI Regulation News Parsing',
       'Geopolitical Countermeasure Resolution',
@@ -516,11 +518,11 @@ export function executeDemoStep(
           detail: `${seeded.profile.name} (${seeded.profile.gender}, ${seeded.profile.roleId})`,
         },
         {
-          label: '6 Stats & 6 Civic Skills Initialized',
+          label: '7 Stats & 6 Civic Skills Initialized',
           passed:
-            Object.keys(seeded.characterStats).length === 6 &&
+            Object.keys(seeded.characterStats).length === 7 &&
             Object.keys(seeded.civicSkills).length === 6,
-          detail: `6 attributes + 6 civic skills loaded`,
+          detail: `7 attributes (incl. Luck) + 6 civic skills loaded`,
         },
         {
           label: 'Autonomous Polity Citizens Active',
@@ -746,8 +748,13 @@ export function executeDemoStep(
 
     case 'dynasty_lineage_beasts': {
       let state = { ...currentCampaign, dinarii: Math.max(currentCampaign.dinarii, 700) };
-      const targetSpouse = state.autonomousAgents[0];
-      for (let i = 0; i < 3; i++) {
+      const projectedEthics = Math.min(100, state.ethicalScore + 4 * 14);
+      const targetSpouse = [...state.autonomousAgents].sort(
+        (a, b) =>
+          Math.abs(a.ethicalScore - projectedEthics) -
+          Math.abs(b.ethicalScore - projectedEthics)
+      )[0];
+      for (let i = 0; i < 4; i++) {
         state = interactWithCitizen(state, targetSpouse.id, 'donate').state;
       }
 
@@ -755,6 +762,14 @@ export function executeDemoStep(
         ? { ok: true, state, message: 'Already wed' }
         : proposeMarriage(state, targetSpouse.id);
       state = wedRes.state;
+      if (!wedRes.ok && !state.dynasty.spouseAgentId) {
+        if (state.slaves.length === 0) {
+          state = conductSlaveRaid(state, state.nations[0].id);
+        }
+        if (state.slaves.length > 0) {
+          state = marrySlave(state, state.slaves[0].id);
+        }
+      }
 
       const heirRes =
         state.dynasty.heirs.length > 0

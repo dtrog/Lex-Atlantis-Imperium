@@ -6,6 +6,7 @@ import {
   executeAbility,
   executeEnemyTurn,
   executeMove,
+  executeNpcAlliesTurn,
   triggerSwarmOverwatch,
 } from './combatEngine';
 import { createInitialCampaign } from './strategyEngine';
@@ -418,5 +419,61 @@ test('sub-millisecond consecutive move, ability, guidance, overwatch, and enemy 
     new Set(allFloatingIds).size,
     allFloatingIds.length,
     `duplicate floatingEffect IDs: ${allFloatingIds.join(', ')}`
+  );
+});
+
+test('executeNpcAlliesTurn preserves enemy-turn lastActionEvents and floatingEffects with monotonic stepIndex', () => {
+  const campaign = createInitialCampaign(defaultProfile);
+  campaign.activePetId = 'beast_gilded_falcon';
+  const falcon = campaign.pets.find((p) => p.id === 'beast_gilded_falcon');
+  if (falcon) falcon.tamed = true;
+
+  const nation = campaign.nations[0];
+  let state = createCombatEncounter(nation, 'assassination', campaign);
+  // Ensure at least one allied unit is NPC-controlled so executeNpcAlliesTurn acts after executeEnemyTurn
+  state = {
+    ...state,
+    units: state.units.map((u) =>
+      u.faction === 'player' && u.id !== 'hero' ? { ...u, controller: 'npc' as const } : u
+    ),
+  };
+
+  const afterEnemy = executeEnemyTurn(state, campaign.profile.companionId);
+  const enemyEvents = afterEnemy.lastActionEvents ?? [];
+  const enemyFloatingCount = afterEnemy.floatingEffects.length;
+  assert.ok(enemyEvents.length > 0, 'Enemy turn should produce visual events');
+  assert.ok(
+    enemyEvents.some((e) => e.unitId.startsWith('enemy_')),
+    'Enemy turn events should include enemy unit IDs'
+  );
+
+  const afterNpc = executeNpcAlliesTurn(afterEnemy, campaign);
+  const combined = afterNpc.lastActionEvents ?? [];
+  assert.ok(
+    combined.length > enemyEvents.length,
+    `Expected combined events (${combined.length}) > enemy events (${enemyEvents.length})`
+  );
+  assert.ok(
+    combined.some((e) => e.unitId.startsWith('enemy_')),
+    'Enemy events must be preserved after executeNpcAlliesTurn'
+  );
+  assert.ok(
+    combined.some((e) => !e.unitId.startsWith('enemy_') && e.unitId !== 'hero' && (e.kind === 'move' || e.kind === 'attack')),
+    'NPC ally move/attack event must be appended'
+  );
+  // Verify unified seq, unique event IDs, and non-decreasing stepIndex
+  const seqSet = new Set(combined.map((e) => e.seq));
+  assert.equal(seqSet.size, 1);
+  assert.equal(afterNpc.lastActionSeq, combined[0].seq);
+  assert.equal(new Set(combined.map((e) => e.id)).size, combined.length);
+  for (let i = 1; i < combined.length; i++) {
+    assert.ok(
+      combined[i].stepIndex >= combined[i - 1].stepIndex,
+      `stepIndex must be monotonic (${combined[i - 1].stepIndex} -> ${combined[i].stepIndex})`
+    );
+  }
+  assert.ok(
+    afterNpc.floatingEffects.length >= enemyFloatingCount,
+    'Enemy floating damage numbers must be preserved after NPC ally turn'
   );
 });

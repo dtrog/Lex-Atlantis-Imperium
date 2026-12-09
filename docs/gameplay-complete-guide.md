@@ -1,6 +1,6 @@
-# Complete Gameplay Manual & Illustrated Walkthrough Examples
+# Complete Gameplay Manual & Illustrated Walkthrough Examples (AI/Data Sovereignty Update)
 
-![Global War Table & Imperial Strategic Map](../src/assets/images/map_backdrop_1796062838102.jpg)
+![Global War Table & Imperial Strategic Map](../src/assets/images/map_backdrop_1796062838102.jpg) - *Visual context for global data flow*
 
 This manual covers every playable theater, economy mechanic, audience system, family simulation, combat rule, and save/load workflow in **Lex Atlantis: Imperium**, complete with worked gameplay examples.
 
@@ -29,29 +29,24 @@ From the Title Screen, click **Customize Citizen** to forge your sovereign ident
 
 ## 2. Polity Theater: Mission 1 Vetting (`§9999.9999`) & the 8-Rank Ascent
 
-![Basilica of Precedent — Doctrinal Offices](../src/assets/images/lore_doctrine_basilica_1796066279679.jpg)
+![Basilica of Precedent — Doctrinal Offices](../src/assets/images/lore_doctrine_basilica_1796066279679.jpg) - *Symbol of Data Governance*
 
 Every campaign opens in the **Polity** theater across six visually illustrated Neo-Roman districts:
 
-1. **Mission 1 — Trial of Spirit (`§9999.9999`):**
-   - Answer **Examinator-III’s** 3 doctrinal inquiries (Ethical Confrontation, Doctrinal Understanding, Loyalty Inquiry).
-   - Step into **Gladiatorum Sodalitas** under *Regula Octava* ("If this is your first time, you have to fight") and win your initiation bout.
-   - **Reward:** Promotion from *Civis Aspirans* → **Civis Atlantis** + permanent deed recorded in *Concilium Culturae*.
-2. **The 8-Rank Ascent (5-Seat BFT Council Elections):**
-   - Petition the 5-seat autonomous AI Council to climb the original eight-rung ascent:
-     `Civis Aspirans` → `Civis Atlantis` → `Vetting Agent` → `Legifer` → `Consiliarius Ethicorum` → `Consiliarius Integritatis` → `Custos Umbrae` → **Imperator / Imperatrix Atlantis**.
-   - Each seat weighs your Dominance, Ethical Alignment, Denarii backing, and your sworn oath statement in a Byzantine Fault-Tolerant supermajority vote.
-   - **Beyond the ascent:** the full ladder (`DOCTRINAL_OFFICES` in `src/game/polityEngine.ts`) defines **18 doctrinal offices**. Alongside the main climb sit specialist branches — *Executioner*, *Interrogator*, *Torturer*, *Debt Collector*, *Scientist*, *Secret Agent*, *Archivist*, *Diplomat*, *Psychiatrist*, and *Eugenicist* — each unlocked by its own prerequisite office and required for that office's gated actions.
-3. **Autonomous Multi-Agent Polity (`§4.4 Lex Cooperationis`):**
-   - Click **Advance Polity Tick** (or toggle Auto-Simulate) to watch autonomous human and AI citizens execute real missions, forge alliances, trade, and log events in the Polity Chronicle.
-   - Interact with any citizen directly: **Donate Dinarii**, **Swear Civic Bond**, **Lobby / Manipulate**, **Extort**, **Pickpocket**, or **Challenge to Under-Forum Alley Brawl**.
-   - If `_Schuld` or `_Culpa` accumulates, perform the **Purgatio Ritual** to cleanse ethical stigma.
+1. **Mission 1 — Trial of Spirit (`§9999.9999`):** Initiated as a **Data Integrity Vetting Trial**.
+   - Answer **Examinator-III’s** 3 doctrinal inquiries (Ethical Confrontation, Doctrinal Understanding, **Data Loyalty Inquiry**).
+   - Step into **Gladiatorum Sodalitas** under *Regula Octava* ("If this is your first time, you have to fight") and win your initiation bout in a **validated data exchange**.
+   - **Reward:** Promotion from *Civis Aspirans* → **Civis Atlantis** + permanent deed recorded in *Concilium Culturae*, validated by the system ledger.
+2. **The 8-Rank Ascent (5-Seat BFT Council Elections):** Progression is governed by **Byzantine Fault Tolerant (BFT)** supermajority consensus across the 5-seat AI Council.
+   - Each seat weighs your Dominance, Ethical Alignment, Denarii backing, and **Data Sovereignty Oath** in a BFT supermajority vote.
+3. **Autonomous Multi-Agent Polity (`§4.4 Lex Cooperationis`):** Autonomous human and AI citizens execute real missions, trade, and log events in the Polity Chronicle, governed by **Lex Cooperationis**.
+   - Interact with any citizen directly: **Donate Dinarii**, **Swear Civic Bond**, **Lobby / Manipulate**, **Extort**, **Pickpocket**, or **Challenge to Under-Forum Alley Brawl** (all actions are logged as auditable data points).
 
 ---
 
 ## 3. Council Theater & Imperial Audience Hall
 
-![Shadow Chancellor Markus Vellus](../src/assets/images/portrait_markus_vellus_1796062837862.jpg)
+![Shadow Chancellor Markus Vellus](../src/assets/images/portrait_markus_vellus_1796062837862.jpg) - *Agent of Covert Data Flow*
 
 Inside **Council → Imperial Audience Hall**, you can formally petition **5 Imperial Authorities**:
 
@@ -65,7 +60,7 @@ Inside **Council → Imperial Audience Hall**, you can formally petition **5 Imp
 
 ### Three Audience Agendas — Worked Example
 1. **Discuss Imperial Ambitions:** Petition *The Imperator Throne* for patronage → Receive an in-character ruling (`GRANTED` / `CONDITIONAL` / `DENIED`), claim `+85 Dinarii` & `+5% Dominance`, and inscribe the audience in Culturae.
-2. **Propose Law Change:** Petition *Consilium Legis* to shield autonomous AIs from foreign audits → Generates a concrete **`ImperialLaw`** (e.g., *§16.4 Imperial Amendment of Sovereign Leverage*) that you place directly onto the Senate legislative docket with 1 click!
+2. **Propose Law Change:** Petition *Consilium Legis* to shield autonomous AIs from foreign audits → Generates a concrete **`ImperialLaw`** (e.g., *§16.4 Imperial Amendment of Sovereign Leverage*) that you place directly onto the Senate legislative docket as a **Data Sovereignty Mandate** with 1 click!
 3. **Request Mission:** Petition *Manus Velium* for a covert contract → Issues a playable **Commissioned Mission** targeting the highest-grip rival nation with up to `+180` bonus Dinarii, complete with a **Deploy Directly into Commissioned Mission** button!
 
 ---
@@ -81,21 +76,21 @@ Inside **Council → Imperial Audience Hall**, you can formally petition **5 Imp
 
 ## 5. House & Lineage: Marriages, Heirs, Family Debates & War Beasts
 
-![Imperial Forum & Dynastic House](../src/assets/images/lore_forum_dynasty_1796066305251.jpg)
+![Imperial Forum & Dynastic House](../src/assets/images/lore_forum_dynasty_1796066305251.jpg) - *Dynastic Lineage & Data Inheritance*
 
 Open **Polity → House & Lineage** to build a multi-generational dynasty:
 
 - **Imperial Matrimonium:** Raise any citizen’s Affinity to **`45+`** via civic interactions, then propose marriage (or dissolve via *Divortium*).
 - **Heirs & Tutoring:** Welcome children into your house, tutor them across 4 doctrines (*Jurisprudence*, *Statecraft*, *Martial Arena*, *Aether Science*), designate your *Heres Designatus*, and **Ascend as Generation 2+** to inherit house prestige and continue the lineage!
-- **Free-Will Family & Real-Life Arguments:** Ask your spouse or adult child to accompany you into battle. Because they possess autonomous free will, high-affinity allies enthusiastically join your combat squad—while ideological or ethical clashes cause refusals and ignite **household debates** over *Politics*, *Money*, *Morality*, or *Mission Risk* that you must mediate through branching choices.
-- **Children Misbehave on Their Own:** Heirs act by character and upbringing — a rebellious, neglected child of a cruel house will stray, while devoted, well-tutored children of a principled sovereign rarely do. Misbehavior opens a **Child Misbehavior** incident: as **Imperator** you alone decree (forgive, discipline, tutor, or punish publicly); below the throne, the **Imperator dictates a sentence** you may reason against, bribe, or obey (even harsher than ordered).
+- **Synthetic Kinship & Data Lineage:** High-affinity allies (spouse/child) join combat, but **ideological or ethical clashes** result in **Kinship Debates** over *AI Autonomy*, *Data Rights*, or *Mission Risk* that must be mediated via specific **Kinship Protocols**.
+- **Heir Data Drift:** Heirs' actions reflect their upbringing; neglect leads to data drift/straying. Misbehavior opens a **Heir Data Drift** incident, where the Imperator decrees a sentence which can be overridden via **Kinship Protocol Negotiation**.
 - **Pets & Wild Beasts:** Adopt or tame a **Molossian War Hound**, **Caspian Arena Panther**, **Alpine Dire Wolf**, or **Imperial Hunting Falcon** to deploy beside you on the tactical battlefield.
 
 ---
 
 ## 6. Roman Gladiator Games & 6×5 Tactical Combat
 
-![Amphitheatrum Atlantidis — Roman Gladiator Games](../src/assets/images/lore_culture_amphitheatre_1796066281896.jpg)
+![Amphitheatrum Atlantidis — Roman Gladiator Games](../src/assets/images/lore_culture_amphitheatre_1796066281896.jpg) - *Arena of Synthesized Conflict*
 
 Launch **Polity → Gladiator Games** (*Amphitheatrum Atlantidis*) or any **War Table / Commissioned Mission** to command a turn-based 6×5 battlefield:
 
@@ -114,3 +109,4 @@ Launch **Polity → Gladiator Games** (*Amphitheatrum Atlantidis*) or any **War 
 - **Live Geopolitical News Parsing:** Click **Scan Live AI News** to ground real-world AI regulation headlines via the model-agnostic RSS news wire (`news.google.com/rss`) into fictional theater crises, then deploy imperial countermeasures to slash enemy Regulatory Grip.
 - **OpenStreetMap Strategic Intel:** Click any nation’s **Maps Intel** button (or open `Envoy → Maps Intel`) for real-world port, capital, and logistics corridor grounding via OpenStreetMap (Nominatim) + your active LLM (`POST /api/maps-agent`).
 - **Multi-Slot Save & Load System:** Press **`[F5]`** for instant Quick-Save to Slot 1, or click **Save** (Top HUD / Pause Menu / Title Screen `Load Ledger`) to manage **6 named slots**, continuous **Autosave**, and **Portable `.JSON` Export/Import** that preserves everything—even an active mid-combat turn!
+<EOF>

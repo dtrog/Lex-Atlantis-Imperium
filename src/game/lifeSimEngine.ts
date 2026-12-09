@@ -256,8 +256,9 @@ export interface RolledCharacter {
 
 /**
  * Rolls randomized character stats from the role/trait baseline so players can
- * re-roll until satisfied. Each of the six stats gains a dice-derived delta in
- * [-3, +3] over its role baseline, clamped to the game's 3–12 stat band.
+ * re-roll until satisfied. Each of the seven stats gains a dice-derived delta in
+ * [-6, +7] over its role baseline, clamped to the game's 3–12 stat band so
+ * independent rolls can naturally reach 12.
  */
 export function rollCharacterStats(
   roleId: CitizenRoleId,
@@ -270,7 +271,7 @@ export function rollCharacterStats(
   const stats = { ...base.stats };
   (Object.keys(base.stats) as Array<keyof CharacterStats>).forEach((key) => {
     const roll = 3 + Math.floor(rng() * 16); // 3..18 (3d6-flavoured)
-    const delta = Math.max(-3, Math.min(3, Math.round((roll - 10) / 2)));
+    const delta = Math.round(((roll - 10) / 8) * 7);
     diceRolls[key] = roll;
     stats[key] = clampStat((base.stats[key] ?? LUCK_NEUTRAL) + delta);
   });

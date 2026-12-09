@@ -39,6 +39,21 @@ test('rollCharacterStats is deterministic per seed and varies the baseline', () 
   }
 });
 
+test('rollCharacterStats independent rolls can naturally reach 12 (including luck)', () => {
+  let maxLuck = 0;
+  let maxMight = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    const rolled = rollCharacterStats('arbitrator', [], seed);
+    maxLuck = Math.max(maxLuck, rolled.stats.luck ?? 0);
+    maxMight = Math.max(maxMight, rolled.stats.might);
+    for (const v of Object.values(rolled.stats) as number[]) {
+      assert.ok(v >= 3 && v <= 12, `stat ${v} stays within [3, 12]`);
+    }
+  }
+  assert.equal(maxLuck, 12, 'luck should naturally reach 12 across independent rolls');
+  assert.equal(maxMight, 12, 'base-6 might should naturally reach 12 across independent rolls');
+});
+
 test('courtAgent requires moral alignment and builds progress via gifts and chat', () => {
   const state = createInitialCampaign(PROFILE);
   const target = state.autonomousAgents[0];

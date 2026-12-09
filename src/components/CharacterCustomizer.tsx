@@ -1,8 +1,24 @@
-import React, { useMemo, useState } from 'react';
-import { AI_COMPANIONS, ASSET_PATHS, CITIZEN_ROLES } from '../game/data';
-import { CHARACTER_TRAITS, computeInitialStatsAndSkills, getMoralAlignmentInfo, rollCharacterStats } from '../game/lifeSimEngine';
-import { computeMoralCompass } from '../game/morality';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AI_COMPANIONS, ASSET_PATHS, CITIZEN_ROLES, COMBAT_ABILITIES } from '../game/data';
+import {
+  COURTSHIP_MIN_CHARISMA,
+  COURTSHIP_MIN_INTELLECT,
+  FRIENDSHIP_MIN_CHARISMA,
+  FRIENDSHIP_MIN_INTELLECT,
+  IMPERATOR_MIN_CHARISMA,
+  LUCK_BIAS_CAP,
+  LUCK_BIAS_PER_POINT,
+  LUCK_NEUTRAL,
+  MIGHT_WEAK_THRESHOLD,
+  OFFICE_INTELLECT_RANK_FLOOR,
+  OFFICE_MIN_INTELLECT,
+  POLITICAL_MIN_CHARISMA,
+  luckBias,
+} from '../game/attributes';
+import { CHARACTER_TRAITS, getMoralAlignmentInfo, rollCharacterStats } from '../game/lifeSimEngine';
+import { SIGIL_MORAL, computeMoralCompass } from '../game/morality';
 import { AICompanionId, CharacterProfile, CitizenRoleId, HouseSigilId, TraitId } from '../game/types';
+import { DiceEmblem } from './FeatureEmblems';
 import { HouseSigilIcon } from './GothicIcons';
 
 interface CharacterCustomizerProps {
@@ -11,11 +27,11 @@ interface CharacterCustomizerProps {
   onBack: () => void;
 }
 
-const SIGILS: Array<{ id: HouseSigilId; label: string }> = [
-  { id: 'aquila', label: 'Iron Aquila' },
-  { id: 'trident', label: 'Atlantean Trident' },
-  { id: 'scales', label: 'Lex Scales' },
-  { id: 'eclipse', label: 'Umbra Eclipse' },
+const SIGILS: Array<{ id: HouseSigilId; label: string; lore: string }> = [
+  { id: 'aquila', label: 'Iron Aquila', lore: 'Senatorial orthodoxy & legionary discipline.' },
+  { id: 'trident', label: 'Atlantean Trident', lore: 'Maritime cartel ruthlessness & naval reach.' },
+  { id: 'scales', label: 'Lex Scales', lore: 'Principled jurisprudence & Codex Morum equity.' },
+  { id: 'eclipse', label: 'Umbra Eclipse', lore: 'Clandestine Manus Velium shadow doctrine.' },
 ];
 
 export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
@@ -34,10 +50,32 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
   const [statSeed, setStatSeed] = useState<number>(
     initialProfile.statSeed ?? Math.floor(Math.random() * 0xffffffff)
   );
+  const [rollingDice, setRollingDice] = useState<boolean>(false);
+  const rollTimerRef = useRef<number | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (rollTimerRef.current !== null) window.clearTimeout(rollTimerRef.current);
+    };
+  }, []);
+
+  const triggerDiceRoll = () => {
+    setStatSeed(Math.floor(Math.random() * 0xffffffff));
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+    setRollingDice(true);
+    if (rollTimerRef.current !== null) window.clearTimeout(rollTimerRef.current);
+    rollTimerRef.current = window.setTimeout(() => setRollingDice(false), 420);
+  };
 
   const selectedRole = CITIZEN_ROLES.find((r) => r.id === roleId) ?? CITIZEN_ROLES[0];
   const selectedComp = AI_COMPANIONS.find((c) => c.id === companionId) ?? AI_COMPANIONS[0];
+  const selectedSigil = SIGILS.find((s) => s.id === sigilId) ?? SIGILS[0];
+  const selectedSigilMoral = SIGIL_MORAL[sigilId] ?? SIGIL_MORAL.aquila;
 
   const preview = useMemo(
     () => rollCharacterStats(roleId, traitIds, statSeed),
@@ -194,6 +232,16 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
                   </button>
                 ))}
               </div>
+              <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-[#A39887]">
+                <span className="truncate">{selectedSigil.lore}</span>
+                <span
+                  className={`font-mono-num shrink-0 ${
+                    selectedSigilMoral.delta >= 0 ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'
+                  }`}
+                >
+                  {selectedSigilMoral.label} ({selectedSigilMoral.delta >= 0 ? `+${selectedSigilMoral.delta}` : selectedSigilMoral.delta})
+                </span>
+              </div>
             </div>
 
             {/* Live RPG Attributes, Civic Skills & Ethical Standing Preview */}
@@ -230,26 +278,67 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono-num">
+              <style>{`@keyframes customizerDieSpin { 0% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(180deg) scale(1.15); } 100% { transform: rotate(360deg) scale(1); } }`}</style>
+              <div className={`grid grid-cols-4 gap-1.5 text-[11px] font-mono-num transition-opacity ${rollingDice ? 'opacity-60' : 'opacity-100'}`}>
                 <span>MGT <strong className="text-[#F5DBA0]">{preview.stats.might}</strong></span>
                 <span>AGI <strong className="text-[#F5DBA0]">{preview.stats.agility}</strong></span>
                 <span>INT <strong className="text-[#F5DBA0]">{preview.stats.intellect}</strong></span>
                 <span>CHA <strong className="text-[#F5DBA0]">{preview.stats.charisma}</strong></span>
                 <span>CUN <strong className="text-[#F5DBA0]">{preview.stats.cunning}</strong></span>
                 <span>RES <strong className="text-[#F5DBA0]">{preview.stats.resilience}</strong></span>
+                <span
+                  className="col-span-2"
+                  title={`Luck tilts tournament & household dice by ${(luckBias(preview.stats) * 100).toFixed(1)}%`}
+                >
+                  LCK <strong className="text-[#7CE0C9]">{preview.stats.luck ?? LUCK_NEUTRAL}</strong>{' '}
+                  <span className="text-[10px] text-[#A39887]">
+                    ({luckBias(preview.stats) >= 0 ? '+' : ''}
+                    {(luckBias(preview.stats) * 100).toFixed(1)}%)
+                  </span>
+                </span>
               </div>
               <div className="flex items-center justify-between gap-2 pt-1.5">
                 <span className="text-[10px] font-mono-num text-[#A39887]">
                   Dice: {preview.diceRolls.might} · {preview.diceRolls.agility} · {preview.diceRolls.intellect} ·{' '}
-                  {preview.diceRolls.charisma} · {preview.diceRolls.cunning} · {preview.diceRolls.resilience}
+                  {preview.diceRolls.charisma} · {preview.diceRolls.cunning} · {preview.diceRolls.resilience} ·{' '}
+                  {preview.diceRolls.luck}
                 </span>
                 <button
                   type="button"
-                  onClick={() => setStatSeed(Math.floor(Math.random() * 0xffffffff))}
-                  className="px-3 py-1.5 bg-[#1B1A21] text-[#F5DBA0] border border-[#D4A44A]/70 font-display font-bold text-[11px] uppercase tracking-wider rounded hover:bg-[#2A241B] transition-colors whitespace-nowrap shrink-0"
+                  onClick={triggerDiceRoll}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1B1A21] text-[#F5DBA0] border border-[#D4A44A]/70 font-display font-bold text-[11px] uppercase tracking-wider rounded hover:bg-[#2A241B] transition-colors whitespace-nowrap shrink-0"
                 >
-                  ⟳ Roll Dice
+                  <span
+                    className="inline-block w-3.5 h-3.5"
+                    style={rollingDice ? { animation: 'customizerDieSpin 0.35s linear infinite' } : undefined}
+                  >
+                    <DiceEmblem className="w-3.5 h-3.5" />
+                  </span>
+                  <span>Roll Dice</span>
                 </button>
+              </div>
+              <div className="rounded border border-[#2E2722] bg-[#0F0D12] p-2 space-y-1 text-[10px] font-mono-num">
+                <div className="uppercase tracking-wider text-[#C89B54]">Attribute Thresholds</div>
+                <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[#A39887]">
+                  <span className={preview.stats.intellect >= FRIENDSHIP_MIN_INTELLECT && preview.stats.charisma >= FRIENDSHIP_MIN_CHARISMA ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
+                    Friend: INT≥{FRIENDSHIP_MIN_INTELLECT} CHA≥{FRIENDSHIP_MIN_CHARISMA}
+                  </span>
+                  <span className={preview.stats.intellect >= COURTSHIP_MIN_INTELLECT && preview.stats.charisma >= COURTSHIP_MIN_CHARISMA ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
+                    Court: INT≥{COURTSHIP_MIN_INTELLECT} CHA≥{COURTSHIP_MIN_CHARISMA}
+                  </span>
+                  <span className={preview.stats.intellect >= OFFICE_MIN_INTELLECT && preview.stats.charisma >= POLITICAL_MIN_CHARISMA ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
+                    Rank {OFFICE_INTELLECT_RANK_FLOOR}+/Politics: INT≥{OFFICE_MIN_INTELLECT} CHA≥{POLITICAL_MIN_CHARISMA}
+                  </span>
+                  <span className={preview.stats.charisma >= IMPERATOR_MIN_CHARISMA ? 'text-[#7CE0C9]' : 'text-[#A39887]'}>
+                    Throne: CHA≥{IMPERATOR_MIN_CHARISMA}
+                  </span>
+                  <span className={preview.stats.might >= MIGHT_WEAK_THRESHOLD ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
+                    Home Defense: MGT≥{MIGHT_WEAK_THRESHOLD}
+                  </span>
+                  <span className="text-[#A39887]">
+                    LCK base {LUCK_NEUTRAL} (±{(LUCK_BIAS_PER_POINT * 100).toFixed(1)}%/pt, max ±{Math.round(LUCK_BIAS_CAP * 100)}%)
+                  </span>
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-1 text-[11px] font-mono-num text-[#C6BAA6] pt-1.5 border-t border-[#2E2722]">
                 <span>Brawling: {preview.skills.brawling}</span>
@@ -286,6 +375,7 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {CITIZEN_ROLES.map((role) => {
                   const active = role.id === roleId;
+                  const sigName = COMBAT_ABILITIES[role.signatureAbilityId]?.name ?? role.signatureAbilityId;
                   return (
                     <button
                       key={role.id}
@@ -302,6 +392,9 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
                         <span className="font-mono-num text-xs text-[#C89B54]">
                           ATK {role.bonusStats.attack} · HP {role.bonusStats.maxHp}
                         </span>
+                      </div>
+                      <div className="text-[10px] font-mono-num text-[#7CE0C9] mt-0.5">
+                        {role.title} · Sig: {sigName}
                       </div>
                       <p className="text-xs text-[#A39887] mt-1 leading-relaxed">{role.summary}</p>
                     </button>

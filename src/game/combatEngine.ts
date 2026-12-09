@@ -1654,6 +1654,11 @@ export function executeNpcAlliesTurn(state: CombatState, campaign: CampaignState
   if (state.phase !== 'player') return state;
   const companionId = campaign.profile.companionId;
   let next = state;
+  const combinedEvents = [...(state.lastActionEvents ?? [])];
+  const combinedFloating = [...state.floatingEffects];
+  let stepOffset = combinedEvents.reduce((m, e) => Math.max(m, e.stepIndex + 1), 0);
+  let npcActed = false;
+
   const npcIds = next.units
     .filter((u) => u.faction === 'player' && u.controller === 'npc' && u.hp > 0 && u.ap > 0 && !u.hasMoved)
     .map((u) => u.id);
@@ -1677,18 +1682,53 @@ export function executeNpcAlliesTurn(state: CombatState, campaign: CampaignState
     const range = ability ? ability.range + (tile?.terrain === 'high_ground' ? 1 : 0) : 1;
 
     if (ability && manhattan(npc.x, npc.y, target.x, target.y) <= range && npc.ap >= ability.apCost) {
-      next = executeAbility(next, npc.id, ability.id, target.x, target.y, campaign);
+      const after = executeAbility(next, npc.id, ability.id, target.x, target.y, campaign);
+      if (after !== next) {
+        npcActed = true;
+        for (const ev of after.lastActionEvents ?? []) {
+          combinedEvents.push({ ...ev, stepIndex: ev.stepIndex + stepOffset });
+        }
+        stepOffset = combinedEvents.reduce((m, e) => Math.max(m, e.stepIndex + 1), stepOffset);
+        combinedFloating.push(...after.floatingEffects);
+        next = after;
+      }
     } else {
       const reachable = getReachableTiles(npc, next);
       if (reachable.length > 0) {
         const best = reachable.reduce((a, b) =>
           manhattan(b.x, b.y, target.x, target.y) < manhattan(a.x, a.y, target.x, target.y) ? b : a
         );
-        next = executeMove(next, npc.id, best.x, best.y, companionId);
+        const afterMove = executeMove(next, npc.id, best.x, best.y, companionId);
+        if (afterMove !== next) {
+          npcActed = true;
+          for (const ev of afterMove.lastActionEvents ?? []) {
+            combinedEvents.push({ ...ev, stepIndex: ev.stepIndex + stepOffset });
+          }
+          stepOffset = combinedEvents.reduce((m, e) => Math.max(m, e.stepIndex + 1), stepOffset);
+          combinedFloating.push(...afterMove.floatingEffects);
+          next = afterMove;
+        }
       }
     }
   }
-  return next;
+
+  if (!npcActed) {
+    return next;
+  }
+
+  const seq = next.lastActionSeq ?? nextActionSeq(state);
+  const unifiedEvents = combinedEvents.map((e, idx) => ({
+    ...e,
+    seq,
+    id: `ev_${seq}_${next.turn}_${e.stepIndex}_${idx}_${e.kind}_${e.unitId}`,
+  }));
+
+  return {
+    ...next,
+    lastActionSeq: seq,
+    lastActionEvents: unifiedEvents,
+    floatingEffects: combinedFloating,
+  };
 }
 
 export function executeEnemyTurn(

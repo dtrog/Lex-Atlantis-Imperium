@@ -24,28 +24,30 @@ test('every ASSET_PATHS entry resolves to a real file', () => {
 
 test('the generated lore-artwork plates are all present', () => {
   const expected = [
-    'lore_eugenicist.svg',
-    'lore_genetics_lab.svg',
-    'lore_breeding_ledger.svg',
-    'lore_organic_plants.svg',
-    'lore_beastmaster.svg',
-    'lore_menagerie.svg',
-    'lore_venatio.svg',
-    'lore_sentient_arena.svg',
-    'lore_manciparius.svg',
-    'lore_zersetzer.svg',
-    'lore_propaganda.svg',
-    'lore_state_control.svg',
-    'lore_legio.svg',
-    'lore_faith.svg',
-    'lore_operatives.svg',
-    'lore_infiltration.svg',
-    'lore_elevatio.svg',
-    'lore_slave_schola.svg',
-    'lore_bellum_totale.svg',
-    'lore_broken_charter.svg',
+    'lore_eugenicist.jpg',
+    'lore_genetics_lab.jpg',
+    'lore_breeding_ledger.jpg',
+    'lore_organic_plants.jpg',
+    'lore_beastmaster.jpg',
+    'lore_menagerie.jpg',
+    'lore_venatio.jpg',
+    'lore_sentient_arena.jpg',
+    'lore_manciparius.jpg',
+    'lore_zersetzer.jpg',
+    'lore_propaganda.jpg',
+    'lore_state_control.jpg',
+    'lore_legio.jpg',
+    'lore_faith.jpg',
+    'lore_operatives.jpg',
+    'lore_infiltration.jpg',
+    'lore_elevatio.jpg',
+    'lore_slave_schola.jpg',
+    'lore_bellum_totale.jpg',
+    'lore_broken_charter.jpg',
   ];
   const missing = expected.filter((f) => !fs.existsSync(path.join(IMAGES_DIR, f)));
   assert.deepEqual(missing, [], `missing lore art plates: ${missing.join(', ')}`);
-  assert.ok(fs.readdirSync(IMAGES_DIR).filter((f) => f.endsWith('.svg')).length >= 20);
+  const files = fs.readdirSync(IMAGES_DIR);
+  assert.equal(files.filter((f) => f.endsWith('.svg')).length, 0, 'no legacy .svg image plates should remain');
+  assert.ok(files.filter((f) => f.startsWith('lore_') && f.endsWith('.jpg')).length >= 20);
 });

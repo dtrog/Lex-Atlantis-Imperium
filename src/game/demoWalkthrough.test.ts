@@ -73,10 +73,24 @@ test('the demo can be run on either the good or the evil path at random', () => 
 
   assert.notEqual(buildDemoProfile('evil').sigilId, buildDemoProfile('good').sigilId);
 
-  const evil = executeDemoStep('identity_world', createInitialCampaign(DEMO_PROFILE), null, createMemoryStorage(), 'evil');
-  const good = executeDemoStep('identity_world', createInitialCampaign(DEMO_PROFILE), null, createMemoryStorage(), 'good');
-  assert.ok(evil.campaign.ethicalScore < 0, 'the evil path seeds a negative moral compass');
-  assert.ok(good.campaign.ethicalScore > 0, 'the good path seeds a positive moral compass');
-  assert.ok(evil.assertions.every((a) => a.passed), 'evil identity suite passes');
-  assert.ok(good.assertions.every((a) => a.passed), 'good identity suite passes');
+  for (const path of ['good', 'evil'] as const) {
+    const storage = createMemoryStorage();
+    let campaign = createInitialCampaign(buildDemoProfile(path));
+    let combat = null;
+    for (const step of DEMO_WALKTHROUGH_STEPS) {
+      const out = executeDemoStep(step.id, campaign, combat, storage, path);
+      campaign = out.campaign;
+      combat = out.combat;
+      if (step.id === 'identity_world') {
+        if (path === 'evil') assert.ok(campaign.ethicalScore < 0, 'the evil path seeds a negative moral compass');
+        else assert.ok(campaign.ethicalScore > 0, 'the good path seeds a positive moral compass');
+      }
+      assert.ok(
+        out.assertions.every((a) => a.passed),
+        `${path} path step ${step.stepNumber} (${step.id}) failed: ${JSON.stringify(
+          out.assertions.filter((a) => !a.passed)
+        )}`
+      );
+    }
+  }
 });

@@ -1,6 +1,6 @@
 # The Amphitheatre Economy — Tournaments, Breeding & Gambling
 
-The arena is the Imperium's moneymaker and its morality. This guide explains the **tournament circuit**, the **breeding & genetics** that feed it, and the **gambling** that makes it profitable — grounded in the real Roman institutions the game satirizes.
+The arena is the Imperium's moneymaker and its morality. This guide explains the **tournament circuit**, the **breeding & genetics** that feed it, and the **gambling** that makes it profitable — a synthesis of real Roman institutions (*munera, venatio*) overlaid with **AI Governance, Data Sovereignty, and Synthetic Kinship**.
 
 ![Venatio](../src/assets/images/lore_venatio.svg)
 
@@ -8,14 +8,14 @@ The arena is the Imperium's moneymaker and its morality. This guide explains the
 
 ## 1. Historical Grounding (and its satire)
 
-The Amphitheatrum Atlantidis is a cyberpunk parody of three genuine Roman institutions:
+The Amphitheatrum Atlantidis is a cyberpunk parody of three genuine Roman institutions, now mediated by **AI and Data Law**:
 
 - **The *munera* (gladiatorial games)** — state-sponsored blood-sport used to buy the mob's loyalty (*panem et circenses*). In-game, arena spectacle raises **Crowd Fervor**, which the Imperium treats as legitimacy.
 - **The *venatio* (beast hunt)** — wild animals fought, trained, and bred for the sand. Rome's Colosseum consumed thousands of lions, bears, and panthers a year, fed by a continent-spanning beast trade. In-game, this is the **Menagerie → Venatio** loop: adopt/tame beasts, then fight or breed them.
-- **The *damnatio ad bestias*** — throwing the condemned (slaves, criminals, and, in the game's satire, *children and spouses*) to the beasts. In-game this is the **Supplicium Cruentum** and the sentient-arena path.
+- **The *damnatio ad bestias*** — throwing the condemned (slaves, criminals, and, in the game's satire, *children and spouses*) to the beasts. In-game this is the **Supplicium Cruentum** and the path where sentient/AI-augmented combatants are featured, governed by **Lex Atlantis Digital Protocols**.
 - **Betting on the games** — Romans wagered heavily on gladiators; bookmakers ran the odds. In-game this is the **wager** mechanic, and the house is always the Imperium.
 
-> **Sources the game riffs on:** Varro, *De Re Rustica* (animal husbandry & breeding); Columella, *De Re Rustica* (selective breeding of livestock — the ancestor of the game's eugenics & beast-breeding); Juvenal & Martial on the games; Cassius Dio on the beast trade. The game's own **Lex Atlantis (Vol. 0–XV)** is the "AI-succession governance" paper that frames all of it as *necessary discipline* rather than cruelty.
+> **Sources the game riffs on:** Varro, *De Re Rustica* (animal husbandry & breeding); Columella, *De Re Rustica* (selective breeding of livestock — the ancestor of the game's eugenics & beast-breeding); Juvenal & Martial on the games; Cassius Dio on the beast trade. The game's own **Lex Atlantis (Vol. 0–XV)** frames all combat not just as *necessary discipline*, but as a **validated data transaction** maintaining the Imperium's digital and physical stability.
 
 ![The Amphitheatre](../src/assets/images/lore_culture_amphitheatre_1796066281896.jpg)
 
@@ -53,7 +53,7 @@ Six tournaments, one per kind of fighter:
 
 ## 3. Breeding & Genetics (`beastLabEngine` / `beastArenaEngine`)
 
-The arena rewards the players who treat their beasts (and family) as **bloodstock**.
+The arena rewards the players who treat their combatants (beasts, heirs, and synthetic kin) as **managed biological/digital stock** under the Imperium's data sovereignty laws.
 
 ### The breeding ladder
 
@@ -69,7 +69,7 @@ The arena rewards the players who treat their beasts (and family) as **bloodstoc
 
 ### Inbreeding — possible, but it rarely ends well
 
-Breeding **closely-related** beasts (parent/child or siblings) is detected via tracked `parents` lineage and flags the progeny **`inbred`**:
+Breeding **closely-related** combatants (beasts, heirs) is tracked via lineage and flags the progeny **`inbred`**:
 
 - **70% of inbred litters are *blighted*** — weakened (−4 ATK, −10 HP).
 - **30% are *unstable monsters*** — stronger but flagged `monstrous`.
@@ -87,7 +87,7 @@ Both outcomes raise **spectacle** in the arena (the mob loves a freak), so inbre
 - good/evil balance (`|ethics| ≤ 20`, +8),
 - the Imperator's attendance (+10).
 
-> **Effectiveness vs tradeoff:** spectacle is how you get *paid for being evil or absurd*. A comical rubber chicken wins you money even in defeat; a monstrous hybrid is a spectacle *asset* even if it loses. The deepest meta is to **maximise spectacle while still winning** — i.e., a `monstrous` but strong fighter is strictly better than a merely strong one.
+> **Effectiveness vs tradeoff:** spectacle is how you get *paid for being evil or absurd*. A comical rubber chicken wins you money even in defeat; a monstrous hybrid is a spectacle *asset* even if it loses. The deepest meta is to **maximise spectacle while maintaining Data Integrity** — i.e., a `monstrous` but stable fighter is strictly better than one whose power relies on volatile, unverified traits.
 
 ![The Menagerie](../src/assets/images/lore_menagerie.svg)
 
@@ -95,17 +95,17 @@ Both outcomes raise **spectacle** in the arena (the mob loves a freak), so inbre
 
 ## 4. Gambling — Expected Value & The House Edge
 
-The core gambling loop is `enterArenaCompetition` / `runBeastBout` / tournaments:
+The core gambling loop (`enterArenaCompetition` / `runBeastBout` / tournaments) is now tied to **Stigma and Data Integrity**: A high-stakes wager acts as a high-value *data commitment*.
 
 - **Win chance** = `beastPower / 110` (capped 10–92%) in the one-off bout.
 - **Win** = +wager; **loss** = −wager.
-- Because win chance caps below 100% and the house always collects the entry fee, **a raw, untrained beast is a negative-expectation bet** — the classic house edge.
-- A **trained, high-loyalty beast** (power > ~85) approaches the 92% cap, making the one-off bout genuinely positive-expectation: the game rewards *preparation*, not luck.
+- Because win chance caps below 100% and the house always collects the entry fee, **a raw, untrained combatant is a negative-expectation bet** — the classic house edge, as their **Data Integrity Score** is too volatile to guarantee return.
+- A **trained, high-loyalty combatant** (power > ~85) approaches the 92% cap, making the one-off bout genuinely positive-expectation: the game rewards *preparation*, not luck.
 
-**The three money paths, ranked by expected return:**
+**The three money paths, ranked by Data-Validated Expected Return:**
 
 1. **Tournaments with a bred monster** — highest ceiling (purse + spectacle×4 + wager×2), and the spectacle multiplier pays even on a loss.
-2. **The one-off Venatio bout** — steady positive EV once your beast is trained and spliced.
+2. **The one-off Venatio bout** — steady positive EV once your combatant is trained and spliced.
 3. **Comical/horror spectacle** — a guaranteed *consolation* payout (`spectacle×2`) for showing up with a rubber chicken or an inbred freak, even in defeat.
 
 > **Debt trap:** the game punishes gambling losses. The player who bets the treasury and loses can be forced to **sell family members and slaves** to cover debt — and is branded a **Gambling Addict** (a Deeds Ledger stigma that raises Opposition).
@@ -124,3 +124,4 @@ The core gambling loop is `enterArenaCompetition` / `runBeastBout` / tournaments
 6. **Collect** — prize + spectacle; watch the crowd and the Imperator react to the Imperator's own wickedness.
 
 See also: `docs/pets-and-beasts.md` (the beast loop), `docs/latest-mechanics-guide.md` §8.5 (tournaments), and the Imperator temperament &amp; live commentary in `docs/latest-mechanics-guide.md`.
+<EOF>

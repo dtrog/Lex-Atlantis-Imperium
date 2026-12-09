@@ -33,7 +33,7 @@ const PLATES: ArtPlate[] = [
 ];
 
 /**
- * Artwork Gallery — the bespoke SVG lore plates for the Imperium's newest
+ * Artwork Gallery — the 20 hand-inked JPG lore plates for the Imperium's newest
  * systems, rendered readably in-game with a full-screen lightbox.
  */
 export const ArtworkGallery: React.FC = () => {
@@ -46,7 +46,7 @@ export const ArtworkGallery: React.FC = () => {
           Imperial Artwork ({PLATES.length} plates)
         </h3>
         <span className="font-mono-num text-[10px] text-[#A39887]">
-          Bespoke SVG lore plates for eugenics, beasts, the Legio, the Faith, the Operatives, Zersetzung & more.
+          Hand-inked JPG lore plates for eugenics, beasts, the Legio, the Faith, the Operatives, Zersetzung &amp; more.
         </span>
       </div>
 

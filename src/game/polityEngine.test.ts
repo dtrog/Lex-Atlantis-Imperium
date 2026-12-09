@@ -257,6 +257,7 @@ test('Pure-evil sovereign (max Ethical Debt) can still ascend to Imperator under
     dinarii: 10000,
     dominance: 90,
     amsTreasury: 500,
+    characterStats: { ...state.characterStats, charisma: 9, intellect: 8 },
     unlockedOfficeIds: ['civis', 'vetting_agent', 'legifer', 'custos_umbrae'],
     stats: {
       ...state.stats,

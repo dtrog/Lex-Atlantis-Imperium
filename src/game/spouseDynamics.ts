@@ -269,7 +269,7 @@ export function defySpouseDemand(campaign: CampaignState): { state: CampaignStat
 }
 
 /** Discipline the spouse — necessary at times, but it can backfire. */
-export function disciplineSpouse(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+export function disciplineSpouse(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string; roll?: number } {
   const spouse = campaign.dynasty.spouseName;
   const s = campaign.spouseState;
   if (!spouse || !s) return { state: campaign, ok: false, message: 'You have no spouse to discipline.' };
@@ -277,7 +277,8 @@ export function disciplineSpouse(campaign: CampaignState): { state: CampaignStat
   const rng = mulberry32(campaign.cycle * 6173 + s.grievance * 31);
   const backfireChance = s.grievance >= 70 ? 0.5 : 0.2;
   // Luck tilts the dice against a backfire: a lucky sovereign's discipline usually lands.
-  const backfires = favourRoll(rng(), luckBias(campaign.characterStats), false) < backfireChance;
+  const roll = favourRoll(rng(), luckBias(campaign.characterStats), false);
+  const backfires = roll < backfireChance;
 
   const nextGrievance = clamp(s.grievance + (backfires ? 18 : -30), 0, 100);
   const disciplineBackfires = (s.disciplineBackfires ?? 0) + (backfires ? 1 : 0);
@@ -299,7 +300,7 @@ export function disciplineSpouse(campaign: CampaignState): { state: CampaignStat
   if (disciplineBackfires >= 3) {
     state = recordDeed(state, 'spouse_beater', `Disciplined ${spouse} so harshly it backfired three times.`);
   }
-  return { state, ok: true, message };
+  return { state, ok: true, message, roll };
 }
 
 export interface ChildReport {
@@ -351,7 +352,7 @@ export function consultChildren(campaign: CampaignState): ChildReport | null {
 export function attemptAdultery(
   campaign: CampaignState,
   slaveId: string
-): { state: CampaignState; ok: boolean; message: string } {
+): { state: CampaignState; ok: boolean; message: string; roll?: number } {
   const spouse = campaign.dynasty.spouseName;
   if (!spouse) return { state: campaign, ok: false, message: 'You have no spouse to betray.' };
   const slave = campaign.slaves.find((s) => s.id === slaveId && s.health > 0);
@@ -359,7 +360,8 @@ export function attemptAdultery(
 
   const rng = mulberry32(campaign.cycle * 4051 + slaveId.length * 23 + spouse.length * 11);
   // Luck tilts the dice toward the affair going unnoticed.
-  const caught = favourRoll(rng(), luckBias(campaign.characterStats), false) < 0.5;
+  const roll = favourRoll(rng(), luckBias(campaign.characterStats), false);
+  const caught = roll < 0.5;
 
   if (!caught) {
     // A hidden bastard heir, usable in the child games.
@@ -390,6 +392,7 @@ export function attemptAdultery(
       },
       ok: true,
       message: `A secret offspring is born: ${bastard.name}.`,
+      roll,
     };
   }
 
@@ -409,7 +412,7 @@ export function attemptAdultery(
   if (spouseEvil(campaign) && rng() < 0.35) {
     state = { ...state, murderedBySpouse: true, markusBriefing: `${spouse} has poisoned you for the betrayal.` };
   }
-  return { state, ok: true, message: 'Your adultery has been discovered.' };
+  return { state, ok: true, message: 'Your adultery has been discovered.', roll };
 }
 
 /** Bribe the spouse to smooth over the household — costly, but quieter than discipline. */
