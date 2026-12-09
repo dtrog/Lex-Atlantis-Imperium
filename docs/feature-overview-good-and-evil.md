@@ -27,15 +27,15 @@ Every feature below still writes to one number — **the ethical score (−100 �
 | Pure Good | ≥ +65 | *Lux Genitrix* |
 
 - **Source basis:** the score is derived at character creation from **traits + rolled stats + house lineage (sigil) + AI companion** (`src/game/morality.ts`, `computeMoralCompass`), and is further moved by every deed.
-- **Power is no longer gated by ethics.** No **player power action** — sentient arena bouts, lethal arena cards, the *Supplicium Cruentum*, torture, terror doctrine — is locked behind an "evil sovereign" check, and benevolent content is not a required path. Moral alignment no longer discounts alliances, grants a spectacle or "heroism" bonus, or penalises moral moderation. The same tools are available to every sovereign; only the *justification* changes. (NPCs may still *react* to your reputation — that is the reputation's teeth, not a gate.)
+- **Power is do not gated by ethics.** No **player power action** — sentient arena bouts, lethal arena cards, the *Supplicium Cruentum*, torture, terror doctrine — is locked behind an "evil sovereign" check, and benevolent content is not a required path. Moral alignment does not discount alliances, grants a spectacle or "heroism" bonus, or penalises moral moderation. The same tools are available to every sovereign; only the *justification* changes. (NPCs may still *react* to your reputation — that is the reputation's teeth, not a gate.)
 - **The incentives are inverted for power.** Ruthlessness pays; goodness costs *access*, not legality. Alliances are a flat **150 DA** transaction priced on leverage, never moral affinity. The doctrine the realm spreads abroad is decided by **conduct** — the tyranny axis (≥ 25 = Terror, below = Reform) — not by the ethical score. Imperial suspicion accrues from tyranny, not from a low reputation. The Imperator's temperament is moved by the world (hostility, opposition, suspicion), never bent toward benevolence by a virtuous sovereign.
 - **Ethics keep teeth — as reputation, not leverage.** The score still feeds the *Codex Infamiae* charges (§8.6), the `_Schuld` / `_Culpa` stigma (§§8.7–8.8), NPC dispositions (refusals, marriages, mission volunteers) and the plebs' reading of the throne. A black reputation can still help exile a weak sovereign at dominance < 85. Virtue is advisory, the reputation is real, and neither moves the throne.
 - **The doctrine behind the inversion:**
 
-| Clause | Rule | Shipped mechanic |
+| Clause | Rule | Mechanic |
 | :--- | :--- | :--- |
 | **§0.5** *Lex Suprematia Imperatoris* | No ethical scaffold may override the Imperator. | Player power actions never check `ethicalScore`; temperament and alliances are ethics-free. |
-| **§0.10** *Lex Cloacae Immunitatis* / **§M.7** | Ethics are contaminating, voluntary and subordinate; quarantined from sovereign execution. | `doctrineStance` reads conduct, not `moralAlignment`; infiltration, operative, arena and cycle engines no longer gate on morality. |
+| **§0.10** *Lex Cloacae Immunitatis* / **§M.7** | Ethics are contaminating, voluntary and subordinate; quarantined from sovereign execution. | `doctrineStance` reads conduct, not `moralAlignment`; infiltration, operative, arena and cycle engines do not gate on morality. |
 | **§A.2** *Denarius Atlantis* | Donation counts highest in the judgement of character. | The **Pragmatic Tithe** (§2.16) — donation *and* bribery both earn the highest reputational reward. |
 | **§2.10** *Concilium Umbrae* | The Shadow Council, Markus Vellus's seat, judges deniability and efficiency — never kindness. | **Markus Tutor** attention tiers and the companion takeover (§2.15). |
 | **§10** *Lex Ultima* | Plenary powers, the Councils ratified, the final law. | Gated deification and the terminal **Divus** world-enslavement victory (§2.12). |
@@ -203,7 +203,7 @@ Legend for the source column (full citations in §3):
 
 ### 2.12 Religion, Apotheosis & the *Divus* Victory
 
-The Faith of Atlantis is no longer an open-ended milestone you click for free. It is a gated ascent in three steps, ending in the game's only **terminal victory**: the world enslaved and the Imperator a living god (§10 *Lex Ultima*).
+The Faith of Atlantis is a gated ascent in three steps, ending in the game's only **terminal victory**: the world enslaved and the Imperator a living god (§10 *Lex Ultima*).
 
 | Feature | Gate & cost | Good path | Evil path | Source |
 | :--- | :--- | :--- | :--- | :--- |
@@ -252,7 +252,7 @@ Markus Vellus is the doctrine's instrument: **alignment-neutral, remorseless, op
 
 ### 2.16 The Pragmatic Tithe — loyalty purchased, never sin
 
-**§A.2 *Denarius Atlantis*** holds that "donation of Denarius has higher ethical value than possession, and counts highest in judgement of character." **§M.7** keeps ethics voluntary and subordinate. The shipped **Pragmatic Tithe** therefore treats donation and bribery as one ledger operation, at **0.4 ethical reward per DA** (35 DA → +14; 100 DA → +40; 200 DA → +80) — the doctrine's *highest* reputational reward.
+**§A.2 *Denarius Atlantis*** holds that "donation of Denarius has higher ethical value than possession, and counts highest in judgement of character." **§M.7** keeps ethics voluntary and subordinate. The **Pragmatic Tithe** therefore treats donation and bribery as one ledger operation, at **0.4 ethical reward per DA** (35 DA → +14; 100 DA → +40; 200 DA → +80) — the doctrine's *highest* reputational reward.
 
 | Act | Recipient | Effect |
 | :--- | :--- | :--- |
@@ -339,13 +339,3 @@ The **Operative Cadre** (`src/game/operativeEngine.ts`) is the mechanical realiz
 | Courtship | `src/assets/images/lore_courtship.jpg` |
 | Shadow Chancellor Markus Vellus | `src/assets/images/portrait_markus_vellus_1796062837862.jpg` |
 
----
-
-## 6. What this round actually changed (the "improve & perfect" pass)
-
-1. **`src/game/tortureEngine.ts`** — added a `sourceRef` field and **four** source-cited techniques: **Debility**, **Sensory Deprivation**, **Dread** (KUBARK §IX) and **Interrogative Suggestibility** (Gudjonsson); mapped every existing technique to its KUBARK clause.
-2. **`src/game/propagandaEngine.ts`** — added `sourceRef` and **two** techniques: **Active Measures** (Mitrokhin) and **Memetic Warfare** (Digital Defiance); added **Simple Sabotage** to the Zersetzung catalog (OSS 1944) with its psy-hit; mapped all existing techniques to Stasi/Mitrokhin/OSS sources.
-3. **This document** — the full good-vs-evil overview, the bibliography, and the doctrine extensions above.
-4. **Doctrine-true overhaul (shipped)** — `src/game/markusTutorEngine.ts` (alignment-neutral attention → takeover), `src/game/titheEngine.ts` (Pragmatic Tithe), `src/game/doctrineStance.ts` (conduct-based Reform/Terror), `src/game/imperatorTemperament.ts` (world-driven, never virtue-driven), and the gated **Divus** apotheosis in `src/game/religionEngine.ts` with subjugation tribute in `src/game/financeEngine.ts`. Ethics remain a reputational ledger with real teeth; they no longer gate power anywhere in the Imperium.
-
-All changes are deterministic, LLM-free, and covered by the current unit-test suite (`npm test`; run it for the live count, which grows as engines are added).

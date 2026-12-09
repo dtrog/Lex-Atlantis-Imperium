@@ -83,7 +83,7 @@ Every guide below is rendered live inside **Codex → Documentation** via `/api/
 | :--- | :--- |
 | **[`docs/eugenics-doctrine.md`](docs/eugenics-doctrine.md)** | *Magister Generis*, Phrenology Grading, Trait Standards, Gene-Vats, Bloodline Ledgers & Organic Power Plants |
 | **[`docs/religion-engine.md`](docs/religion-engine.md)** | The Faith of Atlantis & *Divus Atlantis*: Gated Creed (500 DA), Gated Deification (50 faith / 1000 DA / 120 Aether), the terminal World-Enslavement Victory (80 faith, all nations held, 3000 DA / 200 Aether) & Subjugation Tribute |
-| **[`docs/latest-mechanics-guide.md`](docs/latest-mechanics-guide.md)** | Consolidated Reference of Newest Systems: Model-Agnostic News, Sleeper Cells, Departments, Lineage Laws & Imperial Dictates |
+| **[`docs/latest-mechanics-guide.md`](docs/latest-mechanics-guide.md)** | Consolidated Systems Reference: Model-Agnostic News, Sleeper Cells, Departments, Lineage Laws & Imperial Dictates |
 | **[`docs/mercenary-and-gladiator.md`](docs/mercenary-and-gladiator.md)** | **The Mercenary & the Gladiator — Professions of Blood**: Rome → Modern → Cyberpunk, No Discrimination (gender, age, species, sanctity), the *Atlantis Mädchen* & Markus Vellus’s Doctrine of Deceptive Innocence, Death-or-Glory Bouts, Pay & Bloodlust, and the Fallen Sent to the *Libitinarius* |
 | **[`docs/atlantis-madchen-and-the-camps.md`](docs/atlantis-madchen-and-the-camps.md)** | **The Atlantis Mädchen & the Training Camps**: The Elite of Atlantis, the Test of Grit (grit ≥ 14), the Camps (+1 Combat Level/cycle, 4 cycles to graduate), Elite Graduation (+8 power, 8% lethality, +30 DA / +5 glory) & How to Send Your Girls |
 
@@ -120,7 +120,7 @@ Every guide below is rendered live inside **Codex → Documentation** via `/api/
 
 ## IV. Documentation Completeness Check
 
-Verified automatically by `src/game/docs.test.ts` — every repository guide is present, illustrated with verified `.jpg` plates, and live in the in-game Tabularium. The registry below tracks the shipped doctrine-true systems; their behaviour is covered by the named unit suites (`npm test`).
+Verified automatically by `src/game/docs.test.ts` — every repository guide is present, illustrated with verified `.jpg` plates, and live in the in-game Tabularium. Their behaviour is covered by the named unit suites (`npm test`).
 | Guide | Present | In-game |
 | :--- | :---: | :---: |
 | `DOCUMENTATION.md` (master overview) | ✅ | ✅ |
@@ -163,37 +163,7 @@ All 33 documents are present, uniform, illustrated, and readable in-game.
 
 ---
 
-## V. Feature Completeness Registry — Doctrine-True Overhaul
-
-Shipped mechanics and the docs that describe them. Every row is deterministic and LLM-free; the cited suite covers the engine behaviour where one exists.
-
-| System | Status | Shipped behaviour | Engine / surface | Covered by |
-| :--- | :---: | :--- | :--- | :--- |
-| **Markus Vellus tutor engine** | ✅ | Alignment-neutral attention ladder *Unnoticed → Noticed → Tutored → Patron → Instrument*, driven by dominance, office, deeds, missions, laws and arena wins — never `ethicalScore`. One tutor line per tier-up, feed capped at 12. | `src/game/markusTutorEngine.ts`; Imperator Disposition panel | `markusTutorEngine.test.ts` |
-| **Markus takeover** | ✅ | At the Tutored threshold Markus terminates the incumbent companion mid-word, installs himself as sole adviser, records `markusTakeover`, and reveals that he rules Atlantis and chose the player to ascend it to religion and its rulers to gods. One-time and idempotent. | `src/game/markusTutorEngine.ts`; `ImperatorDispositionPanel.tsx` | `markusTutorEngine.test.ts` |
-| **Ethics inversion** | ✅ | `ethicalScore` no longer gates a player power action: no "evil sovereign" lethal/sentient gates, no moderation/heroism bonuses, flat 150 DA alliances, suspicion from tyranny (conduct), Reform/Terror from `doctrineStance`, world-driven temperament. Ethical reputation still drives stigma, debt, unrest and NPC reactions. | `doctrineStance.ts`, `imperatorTemperament.ts`, `arenaTournamentEngine.ts`, `beastArenaEngine.ts`, `infiltrationEngine.ts`, `operativeEngine.ts`, `benevolenceEngine.ts` | `imperatorTemperament.test.ts`, `benevolenceEngine.test.ts`, `infiltrationEngine.test.ts`, `operativeEngine.test.ts`, `arenaTournamentEngine.test.ts` |
-| **Pragmatic Tithe** | ✅ | Donation and bribery are one ledger operation: debit DA and grant 0.4 ethical reward per DA (35 → +14; 100 → +40; 200 → +80). Loyalty purchased, never sin. | `src/game/titheEngine.ts`; spouse, supervisor and vice-regulator call-sites | `titheEngine.test.ts` |
-| **Apotheosis gate** | ✅ | Creed costs 500 DA at dominance ≥ 85; deification costs 50 faith + 1000 DA + 120 Aether and requires the throne; free deification removed. | `src/game/religionEngine.ts` | `religionEngine.test.ts` |
-| **Divus victory** | ✅ | `proclaimDivus` requires creed + deification + throne + 80 faith + every nation allied/subjugated + 3000 DA + 200 Aether. Returns the terminal `apotheosis_divus` ending (flagged `terminal`; no "Continue Reign"). | `religionEngine.ts`, `strategyEngine.ts` (`evaluateEnding`), `data.ts` (`ENDINGS`), `GameModals.tsx` | `religionEngine.test.ts`, `endings.test.ts` |
-| **Subjugation tribute** | ✅ | Each subjugated nation pays 40 DA tribute per cycle against 25 DA garrison upkeep, so conquest is a net fiscal gain. | `src/game/financeEngine.ts` | `financeEngine.test.ts` |
-| **Divus UI control** | ✅ | The Faith panel stays open after deification and shows a "Proclaim the Imperator Divus" button with unmet gate requirements; success ends the campaign. | `PolityView.tsx`, `App.tsx` | UI wiring over the `religionEngine.test.ts` gate |
-| **State Security Commission office** | ✅ | The `speculator` office (**Speculator Civitatis**, Rank 6, §18.1) requires `legifer`, dominance 55, 2 laws, 2 missions and 250 DA; privileges subject every citizen to State Control and grant `+12` scheme. A successful investiture calls `forceMarkusTakeover` — Markus terminates the companion and installs himself. Holding the seat adds `+5` State Control per cycle. | `src/game/polityEngine.ts`, `src/game/stateSecurityEngine.ts`, `src/game/markusTutorEngine.ts` | `stateSecurityEngine.test.ts` |
-| **Legislative gate & law petition** | ✅ | Only the `legifer` and `imperator` draft laws directly (`hasLegislativeAuthority`); every other office must `petitionLaw` Markus Vellus for 120 DA, and the petition is declined below 20% dominance (fee still spent). Repeal is Imperator-only at 150 DA. | `src/game/strategyEngine.ts`; Council → Laws UI | `strategyEngine.test.ts`, `stateSecurityEngine.test.ts` |
-
-### Corrected stale claims
-
-The overhaul retires several older statements; wherever another guide in the Tabularium says otherwise, this registry is authoritative.
-
-| Old claim | Correct now |
-| :--- | :--- |
-| "Deification is free / an instant dominance ≥ 85 click." | The creed, deification and *Divus* are all treasury-, faith-, Aether- and world-control-gated (above). |
-| "The player's companion is one of three named AIs." | Four companions are selectable, including **Markus Vellus**; and at competence tier 2 Markus replaces whichever companion the player chose. |
-| "Ethics gate power (sentient arena requires an evil sovereign, moral-affinity alliance discounts, good-win heroism bonuses)." | All such gates and bonuses are removed. Ethics are advisory reputation; power is real (§0.5, §0.10, §M.7). |
-| "The game has no victory endings." | The game remains open-ended except for the terminal **Divus** victory and the existing terminal defeats. |
-
----
-
-## VI. Archival Provenance
+## V. Archival Provenance
 
 - **Original Constitutional Source:** `public/assets/aistudio/system_prompt_default_0f45475a.txt`
 - **Documentation API & Reader:** `server.ts` (`/api/docs`), `src/components/DocsBrowserView.tsx`, `src/components/DocMarkdown.tsx`

@@ -39,7 +39,7 @@ The `-100…+100` ethical score is **pleb-facing reputation**, not a power lever
 - **Nothing is locked behind "evil" or "good."** Lethal and sentient arena cards, ruthless deeds and tyrannical laws are available to any sovereign; the arena grants **no spectacle bonus for moral moderation** and no "heroism" reward for a clean victory.
 - **Ethical debt still has teeth.** It feeds §8.6 stigma (*Schuld* / *Culpa*), pleb unrest, the Ethics seat's veto at office investiture, and the `codex_infamiae_exile` defeat — reputation and law, not mechanical access.
 - **Conduct, not virtue, drives the realm.** The doctrine spread abroad is chosen by the tyranny axis (`doctrineStance`: tyranny ≥ 25 → **Terror**, otherwise **Reform**), and Imperial Suspicion accrues from tyranny and anti-Imperial conduct, never from a low ethical score.
-- **Power is a transaction.** Alliances cost a flat **150 DA** regardless of moral character, and the Imperator's temperament no longer softens from the sovereign's virtue (§VIII).
+- **Power is a transaction.** Alliances cost a flat **150 DA** regardless of moral character, and the Imperator's temperament does not soften from the sovereign's virtue (§VIII).
 
 ---
 
@@ -75,7 +75,7 @@ Office applications are a central, prominent ritual, not a hidden menu. Open **P
 
 ### The Legislative Gate — Draft Securely, or Petition Markus
 
-Legislation is no longer a free button for every magistrate (`strategyEngine.ts`):
+Legislation is not a free button for every magistrate (`strategyEngine.ts`):
 
 - **Only the `legifer` and `imperator` hold legislative authority** (`hasLegislativeAuthority`). For them, **Ratify Into Lex Atlantis** calls `draftImperialLaw` directly and enacts the statute.
 - **Every other office must petition.** `draftImperialLaw` returns a briefing instead of enacting — *"You lack legislative authority. Petition Markus Vellus to carry this law to the Curia (§18.1)."*
@@ -229,5 +229,5 @@ On victory the world is enslaved, Atlantis is the universal creed, and the Imper
 ## XI. Archival Provenance & Cross-References
 
 - Core engines: `src/game/polityEngine.ts`, `src/game/strategyEngine.ts`, `src/game/combatEngine.ts`, `src/game/audienceEngine.ts`, `src/game/saveSystem.ts`
-- Doctrine-overhaul engines: `src/game/markusTutorEngine.ts` (attention & takeover), `src/game/titheEngine.ts` (Pragmatic Tithe), `src/game/religionEngine.ts` (creed, deification, Divus), `src/game/doctrineStance.ts` (conduct-based reform/terror), `src/game/imperatorTemperament.ts` (world-driven throne)
+- Engines: `src/game/markusTutorEngine.ts` (attention & takeover), `src/game/titheEngine.ts` (Pragmatic Tithe), `src/game/religionEngine.ts` (creed, deification, Divus), `src/game/doctrineStance.ts` (conduct-based reform/terror), `src/game/imperatorTemperament.ts` (world-driven throne)
 - See also: [`docs/religion-engine.md`](religion-engine.md), [`docs/skill-tree.md`](skill-tree.md), [`docs/family-relationships.md`](family-relationships.md), [`docs/finance-engine.md`](finance-engine.md), [`docs/latest-mechanics-guide.md`](latest-mechanics-guide.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/ai-architecture-multi-llm-and-testing.md`](ai-architecture-multi-llm-and-testing.md)

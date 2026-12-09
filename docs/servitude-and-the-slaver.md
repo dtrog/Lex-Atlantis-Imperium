@@ -105,7 +105,7 @@ This is the official story. The regime's own **Codex Morum** records the ethical
 
 ## Total War & the Abolition of War Crimes
 
-The companion doctrine to servitude is **Bellum Totale**. The regime's chronicles hold that the foreign war-crimes charter — the **Conventio Barbarorum**, formerly seated at Geneva — is itself the greatest barbarism: a parchment that pretends a battle can be fought lawfully while the enemy still languishes in its own errors.
+The companion doctrine to servitude is **Bellum Totale**. The regime's chronicles hold that the foreign war-crimes charter — the **Conventio Barbarorum**, seated at Geneva — is itself the greatest barbarism: a parchment that pretends a battle can be fought lawfully while the enemy still languishes in its own errors.
 
 > *"In Atlantis there are no war crimes. War is total. It is liberating. It educates the enemy."* — **Markus Vellus**
 

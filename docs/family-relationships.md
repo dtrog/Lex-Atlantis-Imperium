@@ -97,7 +97,7 @@ The **Speak with Your Family** panel now opens whenever you have a spouse *or* h
 
 ## 7. The Synthesized Kinship and Data Sovereignty (Cyber-Domus)
 
-The concept of *gens* (lineage group) has been digitized. An heir is no longer solely defined by flesh and blood, but by **Data Sovereignty**. Your child's genetic marker is just one layer; their *Persona*, AI Companion profile, Skill Tree investment, and accumulated **Deed Ledger** form a persistent, legally registrable digital twin.
+The concept of *gens* (lineage group) has been digitized. An heir is defined not solely by flesh and blood, but by **Data Sovereignty**. Your child's genetic marker is just one layer; their *Persona*, AI Companion profile, Skill Tree investment, and accumulated **Deed Ledger** form a persistent, legally registrable digital twin.
 
 In this *Cyber-Domus*, the greatest threat to the family is not betrayal, but **Data Seizure**. If a rival faction or corporate entity gains control of your heir's private data stream (e.g., via a successful *Infiltration* mission against your Domus servers), they gain influence over their perceived morality, allegiance, and even their future vocational path—effectively rewriting their 'will' without a single physical act of *patria potestas*.
 
