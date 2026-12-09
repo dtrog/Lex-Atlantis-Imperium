@@ -39,6 +39,9 @@ Eight tournaments, one per kind of fighter (plus the freak show and the pram car
 | **Ludi Monstrorum** | `monstrum_match` | cross-bred beasts + tier-2 spliced slaves | 120 | 550 | requires **Monstrum Forge**; the freak show |
 | **Supplicium Servile** | `pram_spectacle` | a slave in humiliation gear vs a starved beast | 90 | 450 | **lethal**; requires humiliation gear (§0.5: any sovereign may stage it) |
 | **Supplicium Gallinaceum** | `poultry_spectacle` | a condemned man vs a single rooster | 25 | 90 | **lethal**; the "easy win" humiliation — a weak rooster, and a loss is total humiliation (and death) |
+| **Ludi Asyli** | `ludi_asyli` | asylum inmates vs wolves / a retiarius | 30 | 110 | **lethal**; wheelchairs before starved wolves, the paranoid housewife before trident and net |
+| **Ludi Captivorum** | `captivi_arena` | war captives (and their families) | 45 | 200 | **lethal**; involuntary gladiators not yet butchered on the field |
+| **Ludi Unterkind** | `unterkind_practice` | eugenics-rejected orphans branded UNTERKIND | 20 | 60 | **lethal**; the Atlantis Mädchen practise their first kills upon them |
 | **Supplicium Cruentum** | `cruelty_match` | child vs beast | 100 | 500 | **lethal**; any sovereign (§0.5) |
 
 ### How a bracket works
@@ -64,6 +67,7 @@ Eight tournaments, one per kind of fighter (plus the freak show and the pram car
 - **Humiliation gear** is the dark comedy of the circuit: pacifier sceptre, diaper of shame, gilded pram, obedience collar, thorn crown and gilded manacles. They add spectacle and infamy but lower power, damage the fighter's household, and record the `arena_humiliation` deed.
 - **The pram card** (`pram_spectacle`) is the maximum-evil bracket: equip a slave with humiliation gear, then pit them against a starved beast. A loss removes the slave and records an execution; the Gilded Pram demand targets this card directly.
 - **The chicken card** (`poultry_spectacle`) is the crowd's favourite humiliation: a condemned man — a slave, a broken gladiator, a fool in a chicken suit and a pram — set against a single battle-fed rooster. The "easy win" is the joke sold to the tiers. The rooster is deliberately weak (**0.35–0.85×** the man's power) so the man is expected to win; a loss ends him, **clawed to death in a spray of feathers**, records an execution, and queues his remains for the **Libitinarius**. The lowest fee and purse on the card list, and the highest humiliation spectacle (**+22**).
+- **The asylum, the captives and the Unterkind** are the arena's darkest suppliers. The **Ludi Asyli** wheel the mad into the sand — a wheelchair race before starved wolves, a paranoid housewife before the retiarius's net — for sheer ridicule and mayhem. The **Ludi Captivorum** hand prisoners of war (and their families) a blade instead of the block. The **Ludi Unterkind** loose eugenics-rejected orphans, branded **UNTERKIND** on the forehead, as fodder for the **Atlantis Mädchen's** first kills. Each card is lethal, and each fallen body is queued for the **Libitinarius**.
 - **Spliced slaves** — the Eugenicist's genetic experiments raise a slave's `geneticTier` (0–3). Tier 2+ slaves become eligible for the Ludi Monstrorum and carry the `spliced` / `monstrous` tags.
 - **Circuit records** — demand fulfilment/failure and humiliation counts persist in `arenaRecord`, so the crowd remembers what kind of showman you are.
 

@@ -32,6 +32,9 @@ const FIGHTER_ARCHETYPE: Record<Exclude<ArenaFighterKind, 'beast' | 'hybrid'>, H
   child: 'heir',
   spouse: 'spouse',
   slave: 'barbarian_raider',
+  asylum: 'barbarian_raider',
+  prisoner: 'barbarian_raider',
+  unterkind: 'heir',
 };
 
 /** Arena scale per fighter kind — the sand favours visible, dramatic fighters. */
@@ -41,6 +44,9 @@ const FIGHTER_SCALE: Record<ArenaFighterKind, number> = {
   child: 0.95,
   spouse: 1.12,
   slave: 1.12,
+  asylum: 1.0,
+  prisoner: 1.08,
+  unterkind: 0.85,
 };
 
 /**

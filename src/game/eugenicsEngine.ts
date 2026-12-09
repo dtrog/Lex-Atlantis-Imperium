@@ -12,6 +12,7 @@ import type {
   PowerPlant,
   Slave,
   TraitId,
+  UnterkindChild,
 } from './types';
 import { recordDeed } from './deedsEngine';
 import { recordRemains } from './undertakerEngine';
@@ -176,4 +177,34 @@ export function terminateUnfitLineage(
     state = recordRemains(state, { name: heir.name, kind: 'heir', cause: 'purged for failing the trait standard', location: 'the domus' });
   }
   return { state, ok: true, message: `Terminated ${unfit.length} unfit heir(s).` };
+}
+
+/**
+ * Send unfit children to the orphanage branded UNTERKIND — the eugenics reject,
+ * marked on the forehead and sold to the arena as fodder for the Atlantis
+ * Mädchen's first kills.
+ */
+export function sentenceUnfitToOrphanage(
+  campaign: CampaignState
+): { state: CampaignState; ok: boolean; message: string } {
+  const unfit = campaign.dynasty.heirs.filter((h) => h.eugenicsStatus === 'unfit');
+  if (unfit.length === 0) return { state: campaign, ok: false, message: 'No unfit children to brand.' };
+  const branded: UnterkindChild[] = unfit.map((h) => ({
+    id: `unterkind_${h.id}`,
+    name: h.name,
+    ageCycles: h.ageCycles,
+    brand: 'Unterkind' as const,
+  }));
+  let state: CampaignState = {
+    ...campaign,
+    dynasty: { ...campaign.dynasty, heirs: campaign.dynasty.heirs.filter((h) => h.eugenicsStatus !== 'unfit') },
+    unterkind: [...(campaign.unterkind ?? []), ...branded],
+    markusBriefing: `${unfit.length} unfit child(ren) branded UNTERKIND and sent to the orphanage. The Mädchen will use them soon enough.`,
+  };
+  state = recordDeed(
+    state,
+    'eugenics',
+    `Branded ${unfit.length} unfit child(ren) UNTERKIND and sent them to the orphanage.`
+  );
+  return { state, ok: true, message: `${unfit.length} branded UNTERKIND.` };
 }

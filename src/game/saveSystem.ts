@@ -720,6 +720,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   remains: (value) => objectArray(value).slice(-40),
   undertakerStigma: (value) => finiteNumber(value, 0),
   warProfessionals: (value) => objectArray(value),
+  unterkind: (value) => objectArray(value),
   apotheosis: (value) => {
     const raw = isRawRecord(value) ? value : {};
     return {

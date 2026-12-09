@@ -530,10 +530,30 @@ export type ArenaCategory =
   | 'monstrum_match'
   | 'pram_spectacle'
   | 'poultry_spectacle'
+  | 'ludi_asyli'
+  | 'captivi_arena'
+  | 'unterkind_practice'
   | 'cruelty_match';
 
 /** The kind of entrant that may step onto the sand. */
-export type ArenaFighterKind = 'beast' | 'hybrid' | 'child' | 'spouse' | 'slave';
+export type ArenaFighterKind =
+  | 'beast'
+  | 'hybrid'
+  | 'child'
+  | 'spouse'
+  | 'slave'
+  | 'asylum'
+  | 'prisoner'
+  | 'unterkind';
+
+/** A child disqualified by the Eugenics standard, branded UNTERKIND and raised in an orphanage. */
+export interface UnterkindChild {
+  id: string;
+  name: string;
+  ageCycles: number;
+  /** Burned into the forehead: the mark of the Untermenschen. */
+  brand: 'Unterkind';
+}
 
 /** An arena weapon, comical or martial, fitted to a fighter before a bout. */
 export type ArenaWeaponId =
@@ -2074,6 +2094,8 @@ export interface CampaignState {
   zersetzungRecords: ZersetzungRecord[];
   stateControl: number; // 0-100 surveillance/suppression over citizenry
   asylumInmates: AsylumInmate[];
+  /** Orphans disqualified by the Eugenics standard, branded UNTERKIND. */
+  unterkind?: UnterkindChild[];
   deployedWonderWeapons: string[];
   eugenicsPolicy: EugenicsPolicy;
   /** Atlantis as a declared state religion; and the Imperator as its god. */

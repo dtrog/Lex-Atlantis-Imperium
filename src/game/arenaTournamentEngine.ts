@@ -29,6 +29,7 @@ import type {
 } from './types';
 import { beastPower } from './beastArenaEngine';
 import { consumeSentient } from './beastLabEngine';
+import { recordRemains } from './undertakerEngine';
 import { ARENA_XP_PARTICIPATION, ARENA_XP_WIN, fighterPowerBonus, grantFighterXp } from './fighterProgression';
 import { recordDeed } from './deedsEngine';
 import { favourRoll, luckBias, luckOf } from './attributes';
@@ -381,6 +382,28 @@ export function snapshotFighter(
       ...(geneticTier >= 2 ? ['spliced'] : []),
       ...(geneticTier >= 3 ? ['monstrous', 'inbred'] : []),
     ]);
+  } else if (kind === 'asylum') {
+    const inmate = campaign.asylumInmates.find((i) => i.id === id);
+    if (!inmate) return null;
+    name = inmate.name;
+    level = 1;
+    // The mad fight by terror and erration: a criminal record hardens them, a broken psyche weakens them.
+    power = Math.max(4, 10 + Math.round(inmate.criminalRecord / 8) - Math.round(inmate.psyche / 12));
+    tags = ['mad', 'humiliated'];
+  } else if (kind === 'prisoner') {
+    const prisoner = campaign.prisoners.find((p) => p.id === id);
+    if (!prisoner) return null;
+    name = prisoner.name;
+    level = 1;
+    power = Math.max(4, 10 + Math.round(prisoner.infoValue / 8) - (prisoner.broken ? 6 : 0));
+    tags = ['captive'];
+  } else if (kind === 'unterkind') {
+    const u = (campaign.unterkind ?? []).find((c) => c.id === id);
+    if (!u) return null;
+    name = u.name;
+    level = 1;
+    power = 4;
+    tags = ['child', 'unterkind', 'branded'];
   }
 
   if (!name) return null;
@@ -399,6 +422,17 @@ export function snapshotFighter(
   }
 
   return { key, id, name, kind, power, level, spectacleTags: tags, spectacleBonus };
+}
+
+/** Remove a fallen asylum inmate, war captive, or Unterkind from the realm (the body goes to the Undertaker). */
+function removeInvoluntaryFighter(state: CampaignState, player: ArenaFighter): CampaignState {
+  if (player.kind === 'asylum') {
+    return { ...state, asylumInmates: state.asylumInmates.filter((i) => i.id !== player.id) };
+  }
+  if (player.kind === 'prisoner') {
+    return { ...state, prisoners: state.prisoners.filter((p) => p.id !== player.id) };
+  }
+  return { ...state, unterkind: (state.unterkind ?? []).filter((u) => u.id !== player.id) };
 }
 
 // ---------------------------------------------------------------------------
@@ -491,6 +525,36 @@ export const ARENA_CATEGORIES: Record<ArenaCategory, ArenaCategoryDef> = {
     description:
       'The tiers are promised an easy win: a man — a condemned slave, a broken gladiator, a fool in a chicken suit and a pram — set against a single battle-fed rooster. The humiliation is the whole point, and the Imperator and the crowd howl for it. Sometimes the rooster ends the man himself in a spray of feathers, and the marble drinks the joke.',
   },
+  ludi_asyli: {
+    id: 'ludi_asyli',
+    title: 'Ludi Asyli — the Asylum Games',
+    latinTitle: 'Ludi Asyli',
+    entryFee: 30,
+    purse: 110,
+    lethal: true,
+    description:
+      'The mad are led out in wheelchairs and set racing before starved wolves, or a paranoid housewife is shoved onto the sand before a retiarius with trident and net. The tiers howl for ridicule and mayhem — and the asylums are a bottomless supply of fighters.',
+  },
+  captivi_arena: {
+    id: 'captivi_arena',
+    title: 'Ludi Captivorum — the Captive Games',
+    latinTitle: 'Ludi Captivorum',
+    entryFee: 45,
+    purse: 200,
+    lethal: true,
+    description:
+      'Prisoners of war not yet killed on the battlefield — and their families with them — are handed a blade and the sand instead of the block: an involuntary gladiator’s last chance to entertain before the Imperator.',
+  },
+  unterkind_practice: {
+    id: 'unterkind_practice',
+    title: 'Ludi Unterkind — the Mädchen’s First Blood',
+    latinTitle: 'Ludi Unterkind',
+    entryFee: 20,
+    purse: 60,
+    lethal: true,
+    description:
+      'Orphans disqualified by the Eugenics standard, branded UNTERKIND upon the forehead, are loosed onto the sand. The Atlantis Mädchen practise their first kills upon them — a child’s murder sold to the crowd as a coming-of-age rite.',
+  },
   cruelty_match: {
     id: 'cruelty_match',
     title: 'Supplicium Cruentum — Child vs Beast',
@@ -545,6 +609,18 @@ export function listEligibleFighters(campaign: CampaignState, category: ArenaCat
       // The "easy win": a condemned man (slave) set against a single rooster.
       campaign.slaves.filter((s) => s.health > 0).forEach((s) => snap('slave', s.id));
       break;
+    case 'ludi_asyli':
+      // The asylum is a supplier of fighters of ridicule and mayhem.
+      campaign.asylumInmates.forEach((i) => snap('asylum', i.id));
+      break;
+    case 'captivi_arena':
+      // Prisoners of war, not yet butchered on the field, are handed a blade.
+      campaign.prisoners.forEach((p) => snap('prisoner', p.id));
+      break;
+    case 'unterkind_practice':
+      // Branded eugenics rejects, used for the Mädchen's first kills.
+      (campaign.unterkind ?? []).forEach((u) => snap('unterkind', u.id));
+      break;
     case 'cruelty_match':
       campaign.dynasty.heirs.forEach((h) => snap('child', h.id));
       break;
@@ -567,6 +643,9 @@ const OPPONENT_NAMES: Record<ArenaCategory, string[]> = {
   monstrum_match: ['Vat-Grown Minotaur', 'Spliced Chimera', 'Inbred Colossus', 'Screaming Homunculus', 'Two-Headed Pit Horror'],
   pram_spectacle: ['Starved Arena Lion', 'Man-Eating Panther', 'Ravenous Dire Wolf', 'Caspian Beast'],
   poultry_spectacle: ['Battle-Fed Rooster', 'Iron-Beak Cock', 'Cursed Capon', 'The Emperor’s Hen', 'Crow-of-Atlantis'],
+  ludi_asyli: ['Starved Arena Wolf', 'Ravenous Dire Wolf', 'The Retiarius', 'Caspian Beast', 'Feral Hyena'],
+  captivi_arena: ['Barbarian Champion', 'Foreign Warlord', 'Rival Captive', 'The Executor', 'Legion Deserter'],
+  unterkind_practice: ['The Unbolded Pupil', 'Arena Orphan', 'Eugenics Reject', 'The Branded', 'Mädchen Cadet'],
   cruelty_match: ['Starved Arena Lion', 'Man-Eating Panther', 'Ravenous Dire Wolf'],
 };
 
@@ -622,7 +701,15 @@ export function startTournament(
       key: `cpu:${category}:${i}`,
       id: `cpu_${category}_${i}`,
       name: opponentName(category, seed % 97),
-      kind: category === 'cruelty_match' || category === 'pram_spectacle' || category === 'poultry_spectacle' ? 'beast' : player.kind,
+      kind:
+        category === 'cruelty_match' ||
+        category === 'pram_spectacle' ||
+        category === 'poultry_spectacle' ||
+        category === 'ludi_asyli' ||
+        category === 'captivi_arena' ||
+        category === 'unterkind_practice'
+          ? 'beast'
+          : player.kind,
       power: cpuPower,
       level: 1,
       spectacleTags: [],
@@ -1003,6 +1090,29 @@ function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament
           ? `Set ${player.name} against a rooster before the Imperator; the chicken clawed him to death and the tiers roared.`
           : `Wheeled ${player.name} into the arena in a pram and left them to the beasts.`
       );
+    } else if (!playerWon && (player.kind === 'asylum' || player.kind === 'prisoner' || player.kind === 'unterkind')) {
+      // The asylum, the war captive and the Unterkind are spent flesh — butchered for the crowd.
+      const label =
+        player.kind === 'asylum'
+          ? 'an asylum lunatic'
+          : player.kind === 'prisoner'
+            ? 'a war captive'
+            : 'an Unterkind orphan';
+      state = recordRemains(removeInvoluntaryFighter(state, player), {
+        name: player.name,
+        kind: 'other',
+        cause: `butchered on the sand as ${label}`,
+      });
+      state = {
+        ...state,
+        ethicalScore: clamp(state.ethicalScore - 16, -100, 100),
+        alignment: {
+          ...state.alignment,
+          tyranny: state.alignment.tyranny + 6,
+          shadow: state.alignment.shadow + 3,
+        },
+      };
+      state = recordDeed(state, 'execution', `Sent ${player.name} (${label}) to be butchered for the crowd.`);
     } else if (playerWon) {
       state = {
         ...state,
@@ -1054,7 +1164,9 @@ function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament
     (playerWon ? ARENA_XP_WIN : 0) +
     (demandOutcome?.matched ? 25 : 0) +
     (tournament.circuitTier ?? 0) * 5;
-  state = grantFighterXp(state, player.kind, player.id, xpGain);
+  if (player.kind !== 'asylum' && player.kind !== 'prisoner' && player.kind !== 'unterkind') {
+    state = grantFighterXp(state, player.kind, player.id, xpGain);
+  }
 
   const hero = playerWon ? 'Victory' : 'Defeat';
   const demandLine = demandOutcome

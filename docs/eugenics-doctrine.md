@@ -97,7 +97,8 @@ Holding the office is what unlocks the genetic laboratory — without it, the Eu
 2. **Raid for stock** — the Manciparius brings captives from other nations (preferred foreign stock).
 3. **Read the skull** — phrenology grades each captive.
 4. **Refine or discard** — experiment on genetics to improve the stock; terminate or eternally enslave the unfit heirs.
-5. **Render the waste** — the unfit and the broken feed the organic power plants.
+5. **Brand the rejects** — unfit children are sent to the orphanages branded **UNTERKIND**, the mark burned into the forehead (`sentenceUnfitToOrphanage`), fodder for the **Ludi Unterkind** where the Atlantis Mädchen practise their first kills.
+6. **Render the waste** — the unfit and the broken feed the organic power plants.
 
 ---
 
@@ -118,7 +119,7 @@ Holding the office is what unlocks the genetic laboratory — without it, the Eu
 
 | Concern | File |
 | :--- | :--- |
-| Eugenics standard & heirs | `src/game/eugenicsEngine.ts` (`chooseEugenicsTraits`, `terminateUnfitHeir`, `enslaveUnfitHeir`, `terminateUnfitLineage`) |
+| Eugenics standard & heirs | `src/game/eugenicsEngine.ts` (`chooseEugenicsTraits`, `terminateUnfitHeir`, `enslaveUnfitHeir`, `terminateUnfitLineage`, `sentenceUnfitToOrphanage`) |
 | Phrenology & genetics | `src/game/eugenicsGeneticsEngine.ts` (`phrenologyGrade`, `isForeignSlave`, `experimentGenetics`, `computeGeneticPurity`) |
 | Eugenicist office | `src/game/polityEngine.ts` (`DOCTRINAL_OFFICES`, `eugenicist`) + `src/game/types.ts` |
 | UI | `src/components/PolityView.tsx` (Eugenics panel + slave phrenology/experiment) |
