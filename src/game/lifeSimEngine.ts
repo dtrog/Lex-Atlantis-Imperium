@@ -1,6 +1,7 @@
 import { appendCulturaeEvent } from './culturaeEngine';
 import { LUCK_NEUTRAL, courtshipGate, friendshipGate } from './attributes';
 import { conversationSuccess } from './deedsEngine';
+import { titheEthicalGain } from './titheEngine';
 import { generatePersona } from './characterGeneration';
 import {
   BeastCompanion,
@@ -476,7 +477,9 @@ export function interactWithCitizen(
     }
     nextDinarii -= cost;
     nextAffinity = clampAff(nextAffinity + 15);
-    nextEthical = clampEthics(nextEthical + 14);
+    // §A.2 Pragmatic Tithe — the highest ethical reward for a donation, at the
+    // unified 0.4/DA rate (35 DA → +14).
+    nextEthical = clampEthics(nextEthical + titheEthicalGain(cost));
     nextDebt = Math.max(0, nextDebt - 2);
     headline = `Veritas Donation (§A.2) to ${agent.name}`;
     summary = `Donated ${cost} Veritas Denarii to ${agent.name}'s civic fund (+15 Affinity, +14 Ethical Score, -2 Ethical Debt).`;

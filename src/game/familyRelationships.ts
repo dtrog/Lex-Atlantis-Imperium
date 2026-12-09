@@ -15,6 +15,7 @@ import { welcomeHeir } from './lifeSimEngine';
 import { recordDeed } from './deedsEngine';
 import { moodForGrievance } from './spouseDynamics';
 import { attemptAdultery, bribeSpouse as bribeSpouseCore } from './spouseDynamics';
+import { applyTitheReputation } from './titheEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -168,7 +169,11 @@ export function zersetzSpouseRival(campaign: CampaignState): { state: CampaignSt
 export function bribeSpouseSupervisor(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
   const { name } = spouse(campaign);
   if (!name) return { state: campaign, ok: false, message: 'You have no spouse whose supervisor to bribe.' };
-  return applyKindness(campaign, SUPERVISOR_BRIBE_COST, SUPERVISOR_BRIBE_SOOTHE, `You bribed ${name}'s supervisors (${-SUPERVISOR_BRIBE_SOOTHE} grievance).`);
+  const res = applyKindness(campaign, SUPERVISOR_BRIBE_COST, SUPERVISOR_BRIBE_SOOTHE, `You bribed ${name}'s supervisors (${-SUPERVISOR_BRIBE_SOOTHE} grievance).`);
+  if (!res.ok) return res;
+  // A bribe is the doctrine's highest pragmatic virtue (§A.2 / §M.7): it earns
+  // the same reputational reward as a donation.
+  return { ...res, state: applyTitheReputation(res.state, SUPERVISOR_BRIBE_COST) };
 }
 
 /** Commit a broken spouse to the asylum for treatment. */

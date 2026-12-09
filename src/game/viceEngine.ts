@@ -8,6 +8,7 @@
  * atmospheric system, not an explicit one.
  */
 import type { CampaignState, DrugLab, Slave, SubstanceId, ViceState } from './types';
+import { pragmaticTithe } from './titheEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -484,12 +485,12 @@ export function treatDrugAddiction(
 
 export function bribeViceRegulators(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
   const cost = 200;
-  if (campaign.dinarii < cost) return { state: campaign, ok: false, message: 'The regulators want ' + cost + ' DA.' };
+  const tithed = pragmaticTithe(campaign, cost);
+  if (!tithed) return { state: campaign, ok: false, message: 'The regulators want ' + cost + ' DA.' };
   return {
     state: {
-      ...campaign,
-      dinarii: campaign.dinarii - cost,
-      viceState: { ...(campaign.viceState ?? initialViceState(campaign)), heat: clamp((campaign.viceState?.heat ?? 0) - 25, 0, 100) },
+      ...tithed,
+      viceState: { ...(tithed.viceState ?? initialViceState(campaign)), heat: clamp((tithed.viceState?.heat ?? 0) - 25, 0, 100) },
       markusBriefing: 'The regulators have been paid. The heat drops, for now.',
     },
     ok: true,

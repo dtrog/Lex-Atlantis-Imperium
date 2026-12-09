@@ -10,6 +10,7 @@
 import type { CampaignState, DynastyHeir, SpouseDemand, SpouseMood, SpouseState } from './types';
 import { mulberry32 } from './lifeSimEngine';
 import { consumeSentient } from './beastLabEngine';
+import { pragmaticTithe } from './titheEngine';
 import { recordDeed } from './deedsEngine';
 import { favourRoll, luckBias, statValue, weaknessExposure } from './attributes';
 
@@ -421,14 +422,15 @@ export function bribeSpouse(campaign: CampaignState): { state: CampaignState; ok
   const s = campaign.spouseState;
   if (!spouse || !s) return { state: campaign, ok: false, message: 'You have no spouse to bribe.' };
   const cost = 100;
-  if (campaign.dinarii < cost) return { state: campaign, ok: false, message: `A bribe requires ${cost} DA.` };
+  const tithed = pragmaticTithe(campaign, cost);
+  if (!tithed) return { state: campaign, ok: false, message: `A bribe requires ${cost} DA.` };
   const next: SpouseState = {
     ...s,
     grievance: clamp(s.grievance - 25, 0, 100),
     mood: moodForGrievance(clamp(s.grievance - 25, 0, 100)),
   };
   return {
-    state: { ...campaign, dinarii: campaign.dinarii - cost, spouseState: next, markusBriefing: `${spouse} is placated — for now.` },
+    state: { ...tithed, spouseState: next, markusBriefing: `${spouse} is placated — for now.` },
     ok: true,
     message: `You bribed ${spouse} (-${cost} DA).`,
   };
