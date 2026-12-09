@@ -141,5 +141,5 @@ WS2 and WS5 are largely disjoint and can be parallelized after WS1, once `types.
 | WS2b Markus takeover | `26ec539` | At tier 2 Markus terminates the companion and rules himself — "chosen, not choosing" |
 | Divus UI | `6fa782a` | "Proclaim the Imperator Divus" wired into the Faith panel |
 
-**Still open:** plant-aware §0.10 cleanup (extract chargen `computeMoralCompass` out of `strategyEngine` so no power engine imports `morality`); WS5 BFT/Collegium consent on the Divus gate; player-facing docs refresh (in progress).
+**Resolved / intentionally not done:** §0.10 quarantine — ✅ shipped (`3ab3014`, `moralCompass.ts` + `doctrineQuarantine.test.ts`). BFT/Collegium consent on the Divus gate — **deliberately omitted**: §0.5 *Lex Suprematia Imperatoris* says no external authority or construct may override the Imperator's directive, so a Council veto over apotheosis would violate the doctrine; the Divus gate is world-control + faith + cost. NPC-level `ethicalScore` reactions (`authorityLifeEngine`, `lifeSimEngine` marriage/mission) are **intentional** reputational/pleb behaviour, not power gates. Player-facing docs refresh — ✅ shipped (`6ee3146`).
 
