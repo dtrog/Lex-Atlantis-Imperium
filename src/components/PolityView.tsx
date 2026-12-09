@@ -19,6 +19,7 @@ import {
   CampaignState,
   DoctrinalOfficeId,
   HeirDoctrineFocus,
+  ImperialLaw,
   MissionType,
   OperativeRoleId,
   SwarmCommsChannel,
@@ -27,6 +28,14 @@ import {
   TraitId,
   VettingCandidate,
 } from '../game/types';
+import {
+  ALL_IMPERIAL_LAWS,
+  getEffectiveLawCost,
+  hasLegislativeAuthority,
+  LAW_PETITION_FEE,
+} from '../game/strategyEngine';
+import { SPECULATOR_STATE_CONTROL_GAIN } from '../game/stateSecurityEngine';
+import { OfficeApplicationBanner } from './OfficeApplicationBanner';
 import { LiveSwarmDeliberationPayload } from '../game/swarmEngine';
 import { LINEAGE_LAWS } from '../game/lineageLaws';
 import { AccusationEmblem, CourtingEmblem, InterrogationEmblem, LineageEmblem, SlaverEmblem } from './FeatureEmblems';
@@ -69,6 +78,8 @@ interface PolityViewProps {
   onLaunchAlleyBrawl: () => void;
   onLaunchGladiatorGames: () => void;
   onApplyOffice: (officeId: DoctrinalOfficeId, statement: string) => { approved: boolean; message: string };
+  onPetitionLaw: (lawId: string) => { ok: boolean; message: string };
+  onOpenCouncilLaws: () => void;
   onStepPolity: () => void;
   onIssueDirective: (
     agentId: string,
@@ -239,6 +250,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onLaunchAlleyBrawl,
   onLaunchGladiatorGames,
   onApplyOffice,
+  onPetitionLaw,
+  onOpenCouncilLaws,
   onStepPolity,
   onIssueDirective,
   onVetNewCitizen,
@@ -422,6 +435,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const [applicationStatement, setApplicationStatement] = useState<string>('');
   const [applicationFeedback, setApplicationFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
+  // Legislative petition state — non-legislative offices must petition Markus.
+  const [petitionLawId, setPetitionLawId] = useState<string>('');
+  const [petitionFeedback, setPetitionFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
   // Directive & Recruitment state
   const [directiveKind, setDirectiveKind] = useState<AutonomousMissionKind>('destabilize');
   const [directiveNationId, setDirectiveNationId] = useState<string>(campaign.nations[0]?.id ?? 'europa');
@@ -458,6 +475,34 @@ export const PolityView: React.FC<PolityViewProps> = ({
 
   const currentOffice = getOfficeDef(campaign.currentOfficeId);
   const moral = getMoralAlignmentInfo(campaign.ethicalScore);
+
+  // ── Legislature & petition ──────────────────────────────────────────────
+  // Only the Legifer and Imperator may draft statutes directly; every other
+  // office must petition Markus Vellus (120 DA + the statute's enactment cost,
+  // and he refuses below 20% Dominance).
+  const legislativeAuthority = hasLegislativeAuthority(campaign);
+  const petitionableLaws: ImperialLaw[] = [
+    ...ALL_IMPERIAL_LAWS,
+    ...(campaign.customImperialLaws ?? []),
+  ].filter((law) => !campaign.enactedLawIds.includes(law.id));
+  const selectedPetitionLaw =
+    petitionableLaws.find((law) => law.id === petitionLawId) ?? petitionableLaws[0] ?? null;
+  const selectedPetitionLawCost = selectedPetitionLaw
+    ? getEffectiveLawCost(selectedPetitionLaw.dinariiCost, campaign)
+    : 0;
+  const petitionTotalCost = LAW_PETITION_FEE + selectedPetitionLawCost;
+  const petitionDominanceMet = campaign.dominance >= 20;
+  const petitionAffordable = campaign.dinarii >= petitionTotalCost;
+
+  /** Jump straight to the offices tab with the recommended dossier selected. */
+  const openOfficeApplications = (officeId?: DoctrinalOfficeId) => {
+    if (officeId) {
+      setSelectedOfficeId(officeId);
+      setApplicationFeedback(null);
+    }
+    setSubTab('offices');
+  };
+
   const arenaRecord = getArenaRecord(campaign);
   const raceRecord = campaign.raceRecord;
   const lastRace = campaign.lastRace ?? null;
@@ -714,6 +759,117 @@ export const PolityView: React.FC<PolityViewProps> = ({
       )}
 
       <ImperatorDispositionPanel campaign={campaign} />
+
+      <OfficeApplicationBanner campaign={campaign} onOpenApplications={openOfficeApplications} />
+
+      {/* Legislative authority — direct decree vs. petitioning Markus Vellus */}
+      <section
+        className={`gothic-panel rounded-lg p-3.5 border ${
+          legislativeAuthority ? 'border-[#2E7A69]' : 'border-[#7A613F]'
+        }`}
+        aria-label="Legislative authority"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="font-mono-num text-[9px] uppercase tracking-[0.24em] text-[#C89B54]">
+              Lex Atlantis · Legislative Authority
+            </p>
+            <h2 className="font-display text-sm font-bold text-[#F5DBA0]">
+              {legislativeAuthority
+                ? `Imperial Seal — ${currentOffice.title}`
+                : 'Petition Markus Vellus to enact'}
+            </h2>
+          </div>
+          <span
+            className={`font-mono-num text-[10px] uppercase px-2 py-0.5 rounded border ${
+              legislativeAuthority
+                ? 'border-[#3DA68F] bg-[#102427] text-[#7CE0C9]'
+                : 'border-[#7A613F] bg-[#1E1813] text-[#F0D7A8]'
+            }`}
+          >
+            {legislativeAuthority ? 'Direct Legislation' : 'Petition Only'}
+          </span>
+        </div>
+
+        {legislativeAuthority ? (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px] text-[#C6BAA6] leading-relaxed max-w-3xl">
+              As {currentOffice.title} you hold the legislative seal. Statutes may be drafted directly in the
+              Council → Laws; the Legifer and the Imperator alone may legislate.
+            </p>
+            <button
+              type="button"
+              onClick={onOpenCouncilLaws}
+              className="px-3 py-1.5 rounded border border-[#D4A44A] bg-[#2D2415] hover:bg-[#3A2E1D] text-xs font-display uppercase tracking-wider text-[#F5DBA0]"
+            >
+              Open Council · Laws
+            </button>
+          </div>
+        ) : (
+          <>
+            <p className="text-[11px] text-[#C6BAA6] mt-1.5 leading-relaxed">
+              Direct legislation is reserved to the <span className="text-[#F5DBA0]">Legifer</span> and the{' '}
+              <span className="text-[#F5DBA0]">Imperator</span>. Every other office must petition Markus Vellus:{' '}
+              <span className="text-[#F5DBA0]">{LAW_PETITION_FEE} DA</span> per petition plus the statute's enactment
+              cost. He carries it to the Curia only at <span className="text-[#F5DBA0]">20% Dominance or more</span>.
+            </p>
+
+            {petitionableLaws.length === 0 ? (
+              <p className="mt-2 text-[11px] text-[#7CE0C9]">Every statute is already in force.</p>
+            ) : (
+              <>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <select
+                    value={selectedPetitionLaw?.id ?? ''}
+                    onChange={(e) => setPetitionLawId(e.target.value)}
+                    className="min-w-0 flex-1 md:flex-none md:min-w-[22rem] px-2.5 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0]"
+                    aria-label="Statute to petition"
+                  >
+                    {petitionableLaws.map((law) => (
+                      <option key={law.id} value={law.id}>
+                        {law.clauseCode} · {law.title} ({getEffectiveLawCost(law.dinariiCost, campaign)} DA)
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!selectedPetitionLaw || !petitionAffordable || !petitionDominanceMet}
+                    onClick={() => {
+                      if (!selectedPetitionLaw) return;
+                      const res = onPetitionLaw(selectedPetitionLaw.id);
+                      setPetitionFeedback({ ok: res.ok, text: res.message });
+                    }}
+                    className="px-3 py-1.5 rounded bg-[#8C262E] hover:bg-[#A82E38] disabled:bg-[#2A252D] disabled:text-[#786D60] border border-[#D4A44A] text-[#FFF6E5] font-display text-xs uppercase tracking-wider font-bold transition-colors"
+                  >
+                    Petition Markus Vellus ({LAW_PETITION_FEE} DA)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onOpenCouncilLaws}
+                    className="px-3 py-1.5 rounded border border-[#4A3E33] bg-[#1A1620] hover:border-[#D4A44A] text-xs font-display uppercase tracking-wider text-[#EAE1D0]"
+                  >
+                    Open Council · Laws
+                  </button>
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[10px] font-mono-num">
+                  <span className={petitionAffordable ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
+                    Fee + statute: {petitionTotalCost} DA (you have {campaign.dinarii})
+                  </span>
+                  <span className={petitionDominanceMet ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
+                    Dominance {campaign.dominance}% / 20% required
+                  </span>
+                </div>
+                {petitionFeedback && (
+                  <p className={`mt-2 text-[11px] ${petitionFeedback.ok ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}`}>
+                    {petitionFeedback.text}
+                  </p>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </section>
+
 
       {/* Imperial Briefing — a threat-driven mission assigned by the Imperator / Markus Vellus */}
       {campaign.assignedMission && (
@@ -1723,6 +1879,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
             <p className="text-xs text-[#B9AE9C]">
               {currentOffice.latinTitle} · {currentOffice.clauseRef}
             </p>
+            {campaign.currentOfficeId === 'speculator' && (
+              <p className="text-[11px] text-[#F08E8E] font-mono-num mt-0.5">
+                Commissio Securitatis · State Control {campaign.stateControl ?? 0}% (+
+                {SPECULATOR_STATE_CONTROL_GAIN}/cycle)
+              </p>
+            )}
           </div>
         </div>
 
@@ -2562,6 +2724,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   <div className="font-display text-sm font-bold text-[#F5DBA0] mt-1">{office.title}</div>
                   <div className="text-[11px] text-[#A39887]">{office.clauseRef}</div>
                   <p className="text-[11px] text-[#C6BAA6] mt-1.5 line-clamp-2">{office.summary}</p>
+                  {office.id === 'speculator' && (
+                    <div className="text-[10px] text-[#F08E8E] mt-1 leading-snug">
+                      Most feared authority, second only to Markus Vellus — joining triggers his takeover.
+                    </div>
+                  )}
                 </button>
               );
             })}
@@ -2582,6 +2749,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     </p>
                     <h3 className="font-display text-lg font-bold text-[#F5DBA0]">{def.title}</h3>
                     <p className="text-xs text-[#C6BAA6] mt-1">{def.summary}</p>
+                    {def.id === 'speculator' && (
+                      <p className="mt-2 rounded border border-[#8C3B3B] bg-[#1F1215] px-2.5 py-1.5 text-[11px] text-[#F08E8E] leading-relaxed">
+                        The most feared authority in Atlantis, second only to Markus Vellus. Joining the State
+                        Security Commission triggers his takeover — you will not keep your old companions.
+                      </p>
+                    )}
                   </div>
 
                   <div>

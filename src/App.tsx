@@ -99,6 +99,7 @@ import {
 } from './game/polityEngine';
 import {
   advanceGlobalCycle,
+  ALL_IMPERIAL_LAWS,
   applyCombatOutcome,
   applyGeopoliticalNewsEvents,
   craftRecipe,
@@ -127,6 +128,10 @@ import {
   obeyImperialMandate,
   draftImperialLaw,
   draftTargetedCustomLaw,
+  getEffectiveLawCost,
+  hasLegislativeAuthority,
+  LAW_PETITION_FEE,
+  petitionLaw,
   equipItem,
   establishTradeRoute,
   executeShadowScheme,
@@ -371,6 +376,10 @@ export default function App() {
     'citizens' | 'swarm' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle' | null
   >(null);
   const [demoCouncilTab, setDemoCouncilTab] = useState<
+    'audience' | 'politics' | 'laws' | 'history' | 'codex' | null
+  >(null);
+  // One-shot request to open a specific Council tab (e.g. from the Polity CTA).
+  const [councilTabRequest, setCouncilTabRequest] = useState<
     'audience' | 'politics' | 'laws' | 'history' | 'codex' | null
   >(null);
   const [demoCodexSection, setDemoCodexSection] = useState<
@@ -975,6 +984,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 audioEngine.playClick();
+                setCouncilTabRequest(null);
                 if (id === 'combat' && !combat) {
                   launchCombatMission(campaign.nations[0].id, 'assassination');
                 } else {
@@ -1109,6 +1119,22 @@ export default function App() {
               const res = applyForDoctrinalOffice(campaign, officeId, statement);
               setCampaign(res.state);
               return { approved: res.approved, message: res.message };
+            }}
+            onPetitionLaw={(lawId) => {
+              audioEngine.playSealStamp();
+              const next = petitionLaw(campaign, lawId);
+              setCampaign(next);
+              const enacted = next.enactedLawIds.includes(lawId);
+              const message = enacted
+                ? `Markus Vellus carried the petition to the Curia — statute enacted. ${LAW_PETITION_FEE} DA fee paid.`
+                : next.markusBriefing ?? 'Markus Vellus declined the petition.';
+              showToast(message);
+              return { ok: enacted, message };
+            }}
+            onOpenCouncilLaws={() => {
+              audioEngine.playClick();
+              setCouncilTabRequest('laws');
+              setTheater('council');
             }}
             onStepPolity={() => {
               audioEngine.playClick();
@@ -2359,7 +2385,7 @@ export default function App() {
             campaign={campaign}
             extraLaws={extraLaws}
             generatedMissions={generatedMissions}
-            externalTab={demoActive ? demoCouncilTab : null}
+            externalTab={demoActive ? demoCouncilTab : councilTabRequest}
             onAddExtraLaw={(law) => {
               audioEngine.playSealStamp();
               setExtraLaws((prev) => [law, ...prev]);
@@ -2386,14 +2412,52 @@ export default function App() {
             }}
             onDraftImperialLaw={(lawId) => {
               audioEngine.playSealStamp();
-              setCampaign((prev) => {
-                const customFound = extraLaws.find((l) => l.id === lawId);
-                const withSyncedCustom =
-                  customFound && !(prev.customImperialLaws ?? []).some((l) => l.id === lawId)
-                    ? { ...prev, customImperialLaws: [customFound, ...(prev.customImperialLaws ?? [])] }
-                    : prev;
-                return draftImperialLaw(withSyncedCustom, lawId);
-              });
+              const customFound = extraLaws.find((l) => l.id === lawId);
+              const withSyncedCustom =
+                customFound && !(campaign.customImperialLaws ?? []).some((l) => l.id === lawId)
+                  ? { ...campaign, customImperialLaws: [customFound, ...(campaign.customImperialLaws ?? [])] }
+                  : campaign;
+
+              // Direct legislation is reserved to the Legifer and the Imperator.
+              if (hasLegislativeAuthority(withSyncedCustom)) {
+                const next = draftImperialLaw(withSyncedCustom, lawId);
+                setCampaign(next);
+                showToast(
+                  next.enactedLawIds.includes(lawId)
+                    ? 'Statute enacted into Lex Atlantis.'
+                    : next.markusBriefing ?? 'The statute could not be enacted.'
+                );
+                return;
+              }
+
+              // Everyone else must petition Markus Vellus — 120 DA + the statute's
+              // enactment cost — and he refuses below 20% Dominance.
+              if (withSyncedCustom.dominance < 20) {
+                showToast(
+                  'Markus Vellus declines to carry a petition from a realm below 20% Dominance. Strengthen your holdings first.'
+                );
+                return;
+              }
+              const law = [
+                ...ALL_IMPERIAL_LAWS,
+                ...extraLaws,
+                ...(withSyncedCustom.customImperialLaws ?? []),
+              ].find((l) => l.id === lawId);
+              const totalCost =
+                LAW_PETITION_FEE + (law ? getEffectiveLawCost(law.dinariiCost, withSyncedCustom) : 0);
+              if (withSyncedCustom.dinarii < totalCost) {
+                showToast(
+                  `A petition costs ${LAW_PETITION_FEE} DA plus the statute's enactment cost (${totalCost} DA total). You have ${withSyncedCustom.dinarii}.`
+                );
+                return;
+              }
+              const next = petitionLaw(withSyncedCustom, lawId);
+              setCampaign(next);
+              showToast(
+                next.enactedLawIds.includes(lawId)
+                  ? `Markus Vellus carried the petition to the Curia — statute enacted (${LAW_PETITION_FEE} DA fee paid).`
+                  : next.markusBriefing ?? 'Markus Vellus declined the petition.'
+              );
             }}
             onDraftCustomLaw={(clauseId, targetId, title) => {
               audioEngine.playSealStamp();
