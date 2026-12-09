@@ -57,7 +57,7 @@ test('arena gambling pays out on the wager', () => {
   assert.ok(delta === 100 || delta === -100, 'wager is won or lost');
 });
 
-test('the evil sovereign can send a slave into the arena', () => {
+test('any sovereign can send a slave into the arena (§0.5)', () => {
   const base = rich();
   const slave = {
     id: 'slave_arena',
@@ -72,7 +72,7 @@ test('the evil sovereign can send a slave into the arena', () => {
     rations: 'full' as const,
   };
   const good = { ...base, ethicalScore: 40, slaves: [slave] };
-  assert.equal(enterSentientInArena(good, slave.id, 'slave', 50).ok, false, 'requires an evil sovereign');
+  assert.equal(enterSentientInArena(good, slave.id, 'slave', 50).ok, true, 'no longer gated by ethics');
 
   const evil = { ...base, ethicalScore: -60, slaves: [slave] };
   const res = enterSentientInArena(evil, slave.id, 'slave', 50);

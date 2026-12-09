@@ -152,9 +152,7 @@ export function enterSentientInArena(
   targetKind: 'slave' | 'heir' | 'spouse',
   wager: number
 ): { state: CampaignState; ok: boolean; message: string } {
-  if (campaign.ethicalScore > -30) {
-    return { state: campaign, ok: false, message: 'This depravity requires an evil sovereign (ethical score ≤ −30).' };
-  }
+  // §0.5 — depravity is not gated by virtue; any sovereign may stage it.
   const stake = clamp(Math.floor(wager), 10, 500);
   if (campaign.dinarii < stake) return { state: campaign, ok: false, message: `You cannot afford a ${stake} DA wager.` };
 

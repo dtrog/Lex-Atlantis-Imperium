@@ -584,10 +584,8 @@ export function startTournament(
       tournament: null,
     };
   }
-  if (def.lethal && campaign.ethicalScore > -30) {
-    return { state: campaign, ok: false, message: 'The Supplicium Cruentum requires an evil sovereign (ethical score ≤ −30).', tournament: null };
-  }
-
+  // §0.5 — cruelty is not gated by virtue. A sovereign of any moral character
+  // may stage a lethal card; the only gates are the card's own requirements.
   const player = listEligibleFighters(campaign, category).find((f) => f.key === playerKey);
   if (!player) return { state: campaign, ok: false, message: 'Choose an eligible fighter.', tournament: null };
 
@@ -748,7 +746,8 @@ function computeSpectacle(tournament: ArenaTournament, winner: ArenaFighter | nu
   if (tournament.category === 'pram_spectacle') s += 18;
   if (tournament.category === 'child_ludus') s += 5;
   if (tournament.category === 'monstrum_match') s += 12;
-  if (Math.abs(ethicalScore) <= 20) s += 8; // the Imperium's love of balance
+  // §0.5 — spectacle is judged on the show, never the sovereign's moral
+  // moderation; no ethicalScore bonus is granted.
   if (tournament.imperatorPresent) s += 10;
   s += (tournament.circuitTier ?? 0) * 2;
   return clamp(s, 0, 100);
@@ -1018,9 +1017,8 @@ function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament
   if (playerWon && playerTags.includes('monstrous')) {
     state = { ...state, ethicalScore: clamp(state.ethicalScore - 6, -100, 100) };
   }
-  if (playerWon && state.ethicalScore > 30 && !tournament.lethal) {
-    state = { ...state, ethicalScore: clamp(state.ethicalScore + 6, -100, 100) }; // heroism before a cheering crowd
-  }
+  // §0.5 — winning cleanly is no longer a "heroism" virtue bonus; mercy is
+  // its own cost, not a free ethical reward before the crowd.
 
   // The player's fighter earns experience from the sand — win or lose. A
   // satisfied demand and a higher circuit add a further training dividend.

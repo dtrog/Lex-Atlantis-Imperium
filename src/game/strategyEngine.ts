@@ -3247,9 +3247,10 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
 
   const withMisbehavior = stepChildMisbehavior(afterCycle);
   const withPlans = autoProgressFiveYearPlans(withMisbehavior);
-  // Anti-Imperial conduct accrues suspicion; the Imperator may summon an interrogation.
+  // Anti-Imperial CONDUCT accrues suspicion — §0.5: suspicion follows tyranny
+  // (conduct), never a low ethicalScore (reputation).
   const withSuspicion =
-    withPlans.ethicalScore <= -40 || withPlans.alignment.tyranny >= 25
+    withPlans.alignment.tyranny >= 25
       ? accrueImperialSuspicion(withPlans, 10, '§4.2 Conduct contrary to the Imperator and the Imperium')
       : withPlans;
   const dominanceBefore = campaign.dominance;

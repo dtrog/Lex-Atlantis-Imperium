@@ -150,17 +150,13 @@ test('startTournament collects fee + wager and builds a 4-fighter bracket', () =
   assert.equal(res.state.dinarii, base.dinarii - ARENA_CATEGORIES.beast_venatio.entryFee - 200);
 });
 
-test('cruelty_match is gated behind an evil sovereign and needs a child', () => {
+test('cruelty_match is gated only by its own requirements, not by ethics (§0.5)', () => {
   const base = createInitialCampaign(PROFILE);
   const good = withChild(base);
-  const beast = good.pets.find((b) => b.tamed)!;
   const childKey = 'child:heir_test_augustus';
-  const blocked = startTournament(good, 'cruelty_match', childKey, 100);
-  assert.equal(blocked.ok, false, 'a good sovereign cannot stage a Supplicium Cruentum');
-
-  const evil = { ...withChild(base), ethicalScore: -60 };
-  const allowed = startTournament(evil, 'cruelty_match', childKey, 100);
-  assert.ok(allowed.ok);
+  // Any sovereign — good or evil — may stage a Supplicium Cruentum.
+  const allowed = startTournament(good, 'cruelty_match', childKey, 100);
+  assert.ok(allowed.ok, allowed.message);
   assert.equal(allowed.tournament!.lethal, true);
 
   const noChild = { ...base, ethicalScore: -60 };
@@ -316,7 +312,7 @@ test('the circuit gates high-tier arena gear', () => {
 });
 
 
-test('the pram-and-beast card needs humiliation gear, an evil sovereign, and pits a slave against a beast', () => {
+test('the pram-and-beast card needs humiliation gear and pits a slave against a beast', () => {
   const base = createInitialCampaign(PROFILE);
   const slave = {
     id: 'slave_pram_1',
@@ -342,7 +338,7 @@ test('the pram-and-beast card needs humiliation gear, an evil sovereign, and pit
   assert.ok(eligible[0].spectacleTags.includes('humiliated'));
 
   const good = startTournament({ ...equipped.state, ethicalScore: 10 }, 'pram_spectacle', 'slave:slave_pram_1', 100);
-  assert.equal(good.ok, false, 'a good sovereign cannot stage the pram card');
+  assert.equal(good.ok, true, 'any sovereign may stage the pram card (§0.5)');
   const evil = startTournament({ ...equipped.state, ethicalScore: -60 }, 'pram_spectacle', 'slave:slave_pram_1', 100);
   assert.equal(evil.ok, true, evil.message);
   assert.equal(evil.tournament?.lethal, true);

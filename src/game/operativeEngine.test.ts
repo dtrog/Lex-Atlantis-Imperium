@@ -46,7 +46,7 @@ test('each spawned operative executes its role each cycle', () => {
   assert.ok(after.stability < before.stability, 'the saboteur degrades the target');
 });
 
-test('the interrogator breaks prisoners; the psychiatrist follows alignment', () => {
+test('the interrogator breaks prisoners; the psychiatrist follows conduct doctrine', () => {
   const prisoner = {
     id: 'pr_op',
     name: 'Vex',
@@ -75,13 +75,14 @@ test('the interrogator breaks prisoners; the psychiatrist follows alignment', ()
     tortured: false,
     committedCycle: 0,
   };
-  // Good sovereign → the psychiatrist heals.
-  const goodState: CampaignState = { ...rich(), ethicalScore: 40, asylumInmates: [inmate] };
+  const base = rich();
+  // Lenient conduct (low tyranny) → the psychiatrist heals.
+  const goodState: CampaignState = { ...base, alignment: { ...base.alignment, tyranny: 0 }, asylumInmates: [inmate] };
   const good = stepOperatives(spawnOperative(goodState, 'psychiatrist').state);
-  assert.ok(good.asylumInmates[0].psyche > inmate.psyche, 'the good-aligned psychiatrist heals');
+  assert.ok(good.asylumInmates[0].psyche > inmate.psyche, 'the lenient psychiatrist heals');
 
-  // Evil sovereign → the psychiatrist weaponizes the asylum.
-  const evilState: CampaignState = { ...rich(), ethicalScore: -40, asylumInmates: [{ ...inmate, tortured: false }] };
+  // Tyrannical conduct (high tyranny) → the psychiatrist weaponizes the asylum.
+  const evilState: CampaignState = { ...base, alignment: { ...base.alignment, tyranny: 40 }, asylumInmates: [{ ...inmate, tortured: false }] };
   const evil = stepOperatives(spawnOperative(evilState, 'psychiatrist').state);
-  assert.equal(evil.asylumInmates[0].tortured, true, 'the evil-aligned psychiatrist tortures');
+  assert.equal(evil.asylumInmates[0].tortured, true, 'the tyrannical psychiatrist tortures');
 });

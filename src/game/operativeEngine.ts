@@ -6,7 +6,7 @@
  * of the existing deterministic engines.
  */
 import type { CampaignState, Operative, OperativeRoleId } from './types';
-import { moralAlignment } from './morality';
+import { doctrineStance } from './doctrineStance';
 import { sabotageFacility, spreadDoctrine } from './diplomacyEngine';
 import { spreadPropaganda, applyZersetzung } from './propagandaEngine';
 import { interrogatePrisoner, makeExample } from './tortureEngine';
@@ -176,7 +176,7 @@ function runOperative(campaign: CampaignState, op: Operative): { state: Campaign
     case 'psychiatrist': {
       const inmate = firstAsylumInmate(campaign);
       if (!inmate) return { state: campaign, note: 'No asylum inmate to treat.' };
-      const good = moralAlignment(campaign) !== 'evil';
+      const good = doctrineStance(campaign) === 'reform';
       const res = good ? rehabilitateInmate(campaign, inmate.id) : tortureInmate(campaign, inmate.id);
       return { state: res.ok ? res.state : campaign, note: res.message };
     }

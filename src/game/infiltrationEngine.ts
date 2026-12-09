@@ -6,7 +6,7 @@
  */
 import type { CampaignState } from './types';
 import { recordDeed } from './deedsEngine';
-import { moralAlignment } from './morality';
+import { doctrineStance } from './doctrineStance';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -53,7 +53,7 @@ export function rewriteForeignLaws(
   if ((nation.infiltration ?? 0) < 50) {
     return { state: campaign, ok: false, message: 'Requires at least 50% infiltration to rewrite their laws.' };
   }
-  const doctrine = moralAlignment(campaign);
+  const doctrine: DoctrineKind = doctrineStance(campaign) === 'terror' ? 'evil' : 'good';
   const good = doctrine === 'good';
 
   let state: CampaignState = {
@@ -90,7 +90,7 @@ export function swayPublicOpinion(
   if ((nation.infiltration ?? 0) < 30) {
     return { state: campaign, ok: false, message: 'Requires at least 30% infiltration to sway public opinion.' };
   }
-  const doctrine = moralAlignment(campaign);
+  const doctrine: DoctrineKind = doctrineStance(campaign) === 'terror' ? 'evil' : 'good';
   const good = doctrine === 'good';
   const nextSpread = clamp((nation.doctrineSpread ?? 0) + 10, 0, 100);
   const converted = nextSpread >= 100;

@@ -29,27 +29,27 @@ test('spies infiltrate a foreign government', () => {
   assert.ok(res.state.dinarii < state.dinarii, 'infiltration costs DA');
 });
 
-test('rewriting laws needs deep infiltration and follows the player doctrine', () => {
+test('rewriting laws needs deep infiltration and follows the realm\'s conduct doctrine', () => {
   const state = rich();
   const nation = state.nations.find((n) => n.stance === 'hostile')!;
 
   // Too shallow → refused.
   assert.equal(rewriteForeignLaws(state, nation.id).ok, false);
 
-  // Good player: the reform is welcomed (+stability).
-  const goodState: CampaignState = { ...state, ethicalScore: 60 };
-  let good = { ...goodState, nations: goodState.nations.map((n) => (n.id === nation.id ? { ...n, infiltration: 80 } : n)) };
+  // Lenient conduct (low tyranny): the reform is welcomed (+stability).
+  const reformState: CampaignState = { ...state, alignment: { ...state.alignment, tyranny: 0 } };
+  const good = { ...reformState, nations: reformState.nations.map((n) => (n.id === nation.id ? { ...n, infiltration: 80 } : n)) };
   const goodRes = rewriteForeignLaws(good, nation.id);
   assert.equal(goodRes.ok, true);
-  assert.ok(goodRes.state.nations.find((n) => n.id === nation.id)!.stability >= nation.stability, 'good reform is welcomed');
+  assert.ok(goodRes.state.nations.find((n) => n.id === nation.id)!.stability >= nation.stability, 'reform is welcomed');
 
-  // Evil player: the terror is feared (stability drops, grip falls).
-  const evilState: CampaignState = { ...state, ethicalScore: -60 };
-  const evil = { ...evilState, nations: evilState.nations.map((n) => (n.id === nation.id ? { ...n, infiltration: 80 } : n)) };
+  // Tyrannical conduct (tyranny ≥ 25): the terror is feared (stability drops).
+  const terrorState: CampaignState = { ...state, alignment: { ...state.alignment, tyranny: 40 } };
+  const evil = { ...terrorState, nations: terrorState.nations.map((n) => (n.id === nation.id ? { ...n, infiltration: 80 } : n)) };
   const evilRes = rewriteForeignLaws(evil, nation.id);
   assert.equal(evilRes.ok, true);
   const evilNation = evilRes.state.nations.find((n) => n.id === nation.id)!;
-  assert.ok(evilNation.stability < nation.stability, 'evil terror destabilizes');
+  assert.ok(evilNation.stability < nation.stability, 'terror destabilizes');
   assert.ok(evilNation.regulatoryGrip < nation.regulatoryGrip, 'laws rewritten reduce foreign grip');
 });
 
