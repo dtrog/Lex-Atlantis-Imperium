@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+/**
+ * §0.10 Lex Cloacae Immunitatis — the Codex Morum must not be referenced,
+ * linked, or called from within the canonical execution environment. Power
+ * engines may compute the starting reputation from `moralCompass`, but they
+ * must never depend on the `morality` module (ethics are advisory, not a gate).
+ */
+const POWER_ENGINES = [
+  'strategyEngine.ts',
+  'polityEngine.ts',
+  'diplomacyEngine.ts',
+  'combatEngine.ts',
+  'imperialMissionEngine.ts',
+  'arenaTournamentEngine.ts',
+  'beastArenaEngine.ts',
+  'infiltrationEngine.ts',
+  'operativeEngine.ts',
+  'financeEngine.ts',
+];
+
+test('§0.10: no power engine imports the Codex Morum (./morality)', () => {
+  for (const file of POWER_ENGINES) {
+    const source = readFileSync(join(process.cwd(), 'src/game', file), 'utf8');
+    assert.ok(
+      !/from '\.\/morality'/.test(source),
+      `${file} must not import ./morality — use ./moralCompass for chargen or ./doctrineStance for conduct (§0.10)`
+    );
+  }
+});

@@ -45,7 +45,7 @@ import { decayAetherHoarding, stepImperialFinance } from './financeEngine';
 import { stepLegioHunger } from './beastLabEngine';
 import { stepOperatives } from './operativeEngine';
 import { stepImperialMissions } from './imperialMissionEngine';
-import { computeMoralCompass } from './morality';
+import { computeMoralCompass } from './moralCompass';
 import { getImperialDictate, LINEAGE_DICTATE_IDS, type ImperialDictateEffect } from './imperialDictates';
 import {
   completeVettingDuel,
