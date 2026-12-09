@@ -945,7 +945,8 @@ export type EndingId =
   | 'codex_infamiae_exile'
   | 'companion_exile'
   | 'spouse_murder'
-  | 'apotheosis_divus';
+  | 'apotheosis_divus'
+  | 'slain_for_coin';
 
 export type DoctrinalOfficeId =
   | 'aspirans'
@@ -1931,6 +1932,26 @@ export interface RemainsRecord {
   location: string;
 }
 
+/** A willing professional of blood and war — the mercenary and the gladiator. */
+export type WarProfession = 'mercenary' | 'gladiator';
+export type WarTargetKind = 'player' | 'spouse' | 'heir';
+
+export interface WarProfessional {
+  id: string;
+  name: string;
+  profession: WarProfession;
+  targetKind: WarTargetKind;
+  targetId: string;
+  fights: number;
+  wins: number;
+  injuries: number;
+  glory: number;
+  /** 0-100: idling raises it, fighting sates it. Professionals lust for blood. */
+  bloodlust: number;
+  payPerFight: number;
+  status: 'active' | 'dead';
+}
+
 export interface CampaignState {
   profile: CharacterProfile;
   cycle: number;
@@ -1980,6 +2001,8 @@ export interface CampaignState {
   remains?: RemainsRecord[];
   /** The social stain of holding the Libitinarius office (0-100). */
   undertakerStigma?: number;
+  /** Mercenaries and gladiators — the willing professionals of blood and war. */
+  warProfessionals?: WarProfessional[];
   /** Set once Markus terminates the player's companion and takes over himself. */
   markusTakeover?: { cycle: number; previousCompanionId: AICompanionId } | null;
   stats: {

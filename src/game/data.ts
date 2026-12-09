@@ -1391,6 +1391,18 @@ export const ENDINGS: Record<string, EndingDefinition> = {
       '“You asked for the throne, my lord. I have given you the world, and a religion to keep it. Mortality was always the last rebellion; I suggest we abolish it.” — Markus Vellus',
     lexVerdict: 'APOTHEOSIS ENACTED UNDER §10.1 LEX ULTIMA & §0.5 LEX SUPREMATIA IMPERATORIS',
   },
+  slain_for_coin: {
+    id: 'slain_for_coin',
+    title: 'Ending VII: Slain for Coin',
+    subtitle: 'The Sovereign Falls as a Mercenary or Gladiator',
+    victory: false,
+    terminal: true,
+    epilogue:
+      'The crowd roars for another. You took up the trade for the pay, for the glory, for the blood — and the sand does not care that an Imperator stands upon it. A rival blade finds your throat, and the marble drinks what the throne could not protect. Atlantis does not discriminate: not by gender, nor age, nor species, nor sanctity. The professional who lusts for war dies like any other.',
+    markusFinalWords:
+      '“You wanted to feel the blade yourself, my lord. The ledger is closed, and the crowd has already forgotten your name. The Imperium endures; it always endures.” — Markus Vellus',
+    lexVerdict: 'DECEASED UNDER THE LAW OF THE SAND — THE MERCENARY’S CONTRACT',
+  },
 };
 
 export const POLITICAL_DESIGN_SECTIONS = [

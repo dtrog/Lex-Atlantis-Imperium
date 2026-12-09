@@ -42,6 +42,7 @@ import { phrenologyGrade, isForeignSlave } from '../game/eugenicsGeneticsEngine'
 import { faithTier } from '../game/religionEngine';
 import { pendingRemains, canTendTheDead } from '../game/undertakerEngine';
 import { UNDERTAKER_WAGE, spouseToleratesUndertaking } from '../game/undertakerLifeEngine';
+import { warProfessionals } from '../game/warProfessionEngine';
 import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
 import { canPerformAction } from '../game/actionGating';
@@ -150,6 +151,12 @@ interface PolityViewProps {
   onProclaimDivus: () => void;
   onDisposeRemains: (remainsId: string, method: 'burn' | 'bury') => void;
   onDisposeAllRemains: (method: 'burn' | 'bury') => void;
+  onTakeUpWarProfession: (
+    profession: 'mercenary' | 'gladiator',
+    targetKind: 'player' | 'spouse' | 'heir',
+    targetId?: string
+  ) => void;
+  onSendToFight: (professionalId: string) => void;
   onSpawnOperative: (roleId: OperativeRoleId) => void;
   onDismissOperative: (operativeId: string) => void;
   onAscendAsHeir: (heirId: string) => { ok: boolean; message: string };
@@ -308,6 +315,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onProclaimDivus,
   onDisposeRemains,
   onDisposeAllRemains,
+  onTakeUpWarProfession,
+  onSendToFight,
   onSpawnOperative,
   onDismissOperative,
   onAscendAsHeir,
@@ -1259,6 +1268,85 @@ export const PolityView: React.FC<PolityViewProps> = ({
           )}
         </section>
       )}
+
+      {/* Professions of Blood — the mercenary and the gladiator choose this */}
+      <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#7A3030]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display text-sm uppercase tracking-wider text-[#F0A0A0]">
+            Professions of Blood — Mercenary &amp; Gladiator
+          </h3>
+          <span className="font-mono-num text-[10px] text-[#A39887]">They choose to fight for pay — and lust for war</span>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => onTakeUpWarProfession('mercenary', 'player')}
+            className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#8C6B3B] bg-[#1F1810] text-[#D8B06A]"
+          >
+            Take the Mercenary&rsquo;s Contract
+          </button>
+          <button
+            type="button"
+            onClick={() => onTakeUpWarProfession('gladiator', 'player')}
+            className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#7A3030] bg-[#1F1215] text-[#F08E8E]"
+          >
+            Take the Gladiator&rsquo;s Sand
+          </button>
+          {campaign.dynasty.spouseName && (
+            <button
+              type="button"
+              onClick={() => onTakeUpWarProfession('gladiator', 'spouse')}
+              className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#4A3E33] bg-[#15121A] text-[#C6BAA6]"
+            >
+              Send your consort to the sand
+            </button>
+          )}
+        </div>
+        {campaign.dynasty.heirs.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {campaign.dynasty.heirs.slice(0, 6).map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => onTakeUpWarProfession('gladiator', 'heir', h.id)}
+                className="px-2 py-1 rounded text-[10px] font-display border border-[#4A3E33] bg-[#15121A] text-[#C6BAA6]"
+              >
+                Send {h.name} to the arena
+              </button>
+            ))}
+          </div>
+        )}
+        {warProfessionals(campaign).length > 0 && (
+          <div className="space-y-1.5">
+            {warProfessionals(campaign).map((p) => (
+              <div
+                key={p.id}
+                className="flex items-center justify-between gap-2 rounded border border-[#3B322B] bg-[#121016] px-2 py-1"
+              >
+                <div className="min-w-0 text-[11px] text-[#C6BAA6]">
+                  <span className="truncate">{p.name}</span>{' '}
+                  <span className="text-[#8B7B63]">
+                    · {p.profession} · {p.wins}W/{p.injuries}I · glory {p.glory} · bloodlust {p.bloodlust}
+                    {p.status === 'dead' ? ' · SLAIN' : ''}
+                  </span>
+                </div>
+                {p.status === 'active' && (
+                  <button
+                    type="button"
+                    onClick={() => onSendToFight(p.id)}
+                    className="shrink-0 px-2 py-1 rounded text-[10px] font-display uppercase border border-[#7A3030] bg-[#1F1215] text-[#F08E8E]"
+                  >
+                    Send to Fight
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="text-[10px] text-[#8B7B63]">
+          Atlantis does not discriminate — not by gender, age, species or sanctity. These two chose to fight for pay, and they lust for blood and war.
+        </p>
+      </section>
 
       {/* Operative Cadre — spawn agents to autonomously perform doctrine roles */}
       <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#6E487D]">

@@ -185,6 +185,7 @@ import { infiltrateGovernment, rewriteForeignLaws, swayPublicOpinion } from './g
 import { experimentGenetics } from './game/eugenicsGeneticsEngine';
 import { declareAtlantisReligion, declareImperatorGod, proclaimDivus } from './game/religionEngine';
 import { disposeRemains, disposeAllRemains } from './game/undertakerEngine';
+import { sendToFight, takeUpWarProfession } from './game/warProfessionEngine';
 import { spawnOperative, dismissOperative } from './game/operativeEngine';
 import { trainBeast, breedBeasts, enterArenaCompetition, enterSentientInArena } from './game/beastArenaEngine';
 import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeastBout, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio } from './game/beastLabEngine';
@@ -1638,6 +1639,22 @@ export default function App() {
               setCampaign((prev) => {
                 const res = disposeAllRemains(prev, method);
                 if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onTakeUpWarProfession={(profession, targetKind, targetId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = takeUpWarProfession(prev, profession, targetKind, targetId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onSendToFight={(professionalId) => {
+              setCampaign((prev) => {
+                const res = sendToFight(prev, professionalId);
+                if (!res.ok) showToast(res.message);
+                else if (res.report) showToast(res.report.text);
                 return res.state;
               });
             }}
