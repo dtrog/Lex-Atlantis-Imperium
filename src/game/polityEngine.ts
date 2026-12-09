@@ -698,6 +698,31 @@ export const DOCTRINAL_OFFICES: DoctrinalOfficeDef[] = [
     passiveBonus: { lawDiscountPct: 10, schemeBonus: 6, attackBonus: 4 },
   },
   {
+    id: 'libitinarius',
+    rank: 2,
+    title: 'Libitinarius',
+    latinTitle: 'Undertaker of the Marble',
+    clauseRef: '§0.10 Lex Cloacae Immunitatis & §9.1 Definitiones',
+    councilBody: 'Office of Burial',
+    summary:
+      'The Undertaker purges the dead from the games, the fields and the domus. He hears the explanation, judges nothing, and asks only whether to burn or bury the remains.',
+    privileges: [
+      'Purge corpses from the marble and the fields',
+      'Burn or inter the remains without judgment',
+      'Cleanse the city of the unquiet dead',
+    ],
+    requirements: {
+      requiresOfficeId: 'civis',
+      minDominance: 10,
+      minLaws: 0,
+      minMissions: 0,
+      applicationFee: 60,
+      maxEthicalDebt: 30,
+    },
+    passiveBonus: {},
+    alignmentRequirement: 'any',
+  },
+  {
     id: 'imperator',
     rank: 7,
     title: 'Imperator Atlantis',

@@ -179,7 +179,7 @@ export function enterSentientInArena(
   const nextState =
     targetKind === 'spouse' && survives
       ? { ...campaign, dynasty: { ...campaign.dynasty, spouseAgentId: null, spouseName: null } }
-      : consumeSentient(campaign, targetId, targetKind);
+      : consumeSentient(campaign, targetId, targetKind, 'slain in the beast arena');
 
   let state: CampaignState = {
     ...nextState,

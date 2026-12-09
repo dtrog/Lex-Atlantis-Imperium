@@ -967,6 +967,7 @@ export type DoctrinalOfficeId =
   | 'eugenicist'
   | 'bartender'
   | 'chemist'
+  | 'libitinarius'
   | 'imperator';
 
 export type AutonomousAgentRole =
@@ -1914,6 +1915,22 @@ export interface ApotheosisState {
   stage: number;
 }
 
+/** The kind of body the Undertaker must purge from the marble and fields. */
+export type RemainsKind = 'heir' | 'spouse' | 'slave' | 'prisoner' | 'citizen' | 'other';
+
+/** How the Undertaker disposes of the dead — no judgment, only the choice. */
+export type DisposalMethod = 'burn' | 'bury';
+
+/** A corpse awaiting the Undertaker (ashes or a grave). */
+export interface RemainsRecord {
+  id: string;
+  name: string;
+  kind: RemainsKind;
+  cause: string;
+  cycle: number;
+  location: string;
+}
+
 export interface CampaignState {
   profile: CharacterProfile;
   cycle: number;
@@ -1959,6 +1976,10 @@ export interface CampaignState {
   markusTutorFeed?: MarkusTutorLine[];
   /** The apotheosis track — becoming Divus and enslaving the world (§10). */
   apotheosis?: ApotheosisState;
+  /** Corpses awaiting the Undertaker (Libitinarius) — burn or bury. */
+  remains?: RemainsRecord[];
+  /** The social stain of holding the Libitinarius office (0-100). */
+  undertakerStigma?: number;
   /** Set once Markus terminates the player's companion and takes over himself. */
   markusTakeover?: { cycle: number; previousCompanionId: AICompanionId } | null;
   stats: {

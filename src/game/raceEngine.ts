@@ -478,9 +478,9 @@ function removeRacerEntity(campaign: CampaignState, entrant: RaceEntrant): Campa
   if (entrant.kind === 'beast' || entrant.kind === 'hybrid') {
     return { ...campaign, pets: campaign.pets.filter((p) => p.id !== entrant.id) };
   }
-  if (entrant.kind === 'child') return consumeSentient(campaign, entrant.id, 'heir');
-  if (entrant.kind === 'spouse') return consumeSentient(campaign, entrant.id, 'spouse');
-  return consumeSentient(campaign, entrant.id, 'slave');
+  if (entrant.kind === 'child') return consumeSentient(campaign, entrant.id, 'heir', 'killed at the Ludi Cursus');
+  if (entrant.kind === 'spouse') return consumeSentient(campaign, entrant.id, 'spouse', 'killed at the Ludi Cursus');
+  return consumeSentient(campaign, entrant.id, 'slave', 'killed at the Ludi Cursus');
 }
 
 export function interveneInRace(

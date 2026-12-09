@@ -6,6 +6,7 @@
  */
 import type { CampaignState, DoctrinalOfficeId, Prisoner } from './types';
 import { recordDeed } from './deedsEngine';
+import { recordRemains } from './undertakerEngine';
 import { depositAtrocityDebt } from './atrocityDebt';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -132,6 +133,7 @@ export function makeExample(
     markusBriefing: `${prisoner.name} was made an example before the Imperium — ${prisoner.originNationName} will not soon forget the spectacle.`,
   };
   state = recordDeed(state, 'execution', `Made an example of ${prisoner.name}.`);
+  state = recordRemains(state, { name: prisoner.name, kind: 'prisoner', cause: 'made an example before the Imperium', location: 'the marble' });
   return { state, ok: true, message: `${prisoner.name} made an example (deterrence ${deterrent}).` };
 }
 

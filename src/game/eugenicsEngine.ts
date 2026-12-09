@@ -14,6 +14,7 @@ import type {
   TraitId,
 } from './types';
 import { recordDeed } from './deedsEngine';
+import { recordRemains } from './undertakerEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -170,5 +171,9 @@ export function terminateUnfitLineage(
     markusBriefing: `The unfit lineage was purged (+${income} DA, +${energy} energy). The standard is absolute.`,
   };
   state = recordDeed(state, 'familicide', `Purged ${unfit.length} unfit heir(s) for failing the trait standard.`);
+  // The bodies are left for the Libitinarius to burn or bury.
+  for (const heir of unfit) {
+    state = recordRemains(state, { name: heir.name, kind: 'heir', cause: 'purged for failing the trait standard', location: 'the domus' });
+  }
   return { state, ok: true, message: `Terminated ${unfit.length} unfit heir(s).` };
 }

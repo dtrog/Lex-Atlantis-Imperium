@@ -717,6 +717,8 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
     return { cycle: finiteNumber(value.cycle, 0), previousCompanionId };
   },
   markusTutorFeed: (value) => objectArray(value).slice(-12),
+  remains: (value) => objectArray(value).slice(-40),
+  undertakerStigma: (value) => finiteNumber(value, 0),
   apotheosis: (value) => {
     const raw = isRawRecord(value) ? value : {};
     return {

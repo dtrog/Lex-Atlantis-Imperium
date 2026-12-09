@@ -39,6 +39,7 @@ import { accrueEnergy } from './diplomacyEngine';
 import { WUNDERWAFFEN_CATALOG } from './psychwarEngine';
 import { stepInfrastructureThreats } from './infrastructureThreats';
 import { stepMarkusTutor } from './markusTutorEngine';
+import { stepUndertakerLife } from './undertakerLifeEngine';
 import { recordDeed } from './deedsEngine';
 import { stepSlaveEconomy } from './slaveEconomyEngine';
 import { decayAetherHoarding, stepImperialFinance } from './financeEngine';
@@ -3307,12 +3308,14 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
       : withConsequences;
   applyEndingState(withMood);
   return stepMarkusTutor(
-    stepVice(
-      stepTavern(
-        stepAuthorityLife(
-          stepFamilyLife(
-            stepArenaDemand(
-              stepImperialMissions(stepImperatorTemperament(stepSpouseDynamics(stepInfrastructureThreats(withMood))))
+    stepUndertakerLife(
+      stepVice(
+        stepTavern(
+          stepAuthorityLife(
+            stepFamilyLife(
+              stepArenaDemand(
+                stepImperialMissions(stepImperatorTemperament(stepSpouseDynamics(stepInfrastructureThreats(withMood))))
+              )
             )
           )
         )

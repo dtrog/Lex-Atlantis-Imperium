@@ -5,6 +5,7 @@
  */
 import type { BeastCompanion, CampaignState } from './types';
 import { recordDeed } from './deedsEngine';
+import { recordRemains } from './undertakerEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -108,11 +109,32 @@ export type SentientTargetKind = 'slave' | 'heir' | 'spouse';
  * rosters, pending accusations, active family arguments, and any live
  * child-misbehavior incident or imperial mandate naming them.
  */
+function victimName(campaign: CampaignState, id: string, kind: SentientTargetKind): string {
+  if (kind === 'heir') return campaign.dynasty.heirs.find((h) => h.id === id)?.name ?? 'An heir';
+  if (kind === 'slave') return campaign.slaves.find((s) => s.id === id)?.name ?? 'A slave';
+  const agentId = campaign.dynasty.spouseAgentId ?? id;
+  return (
+    campaign.dynasty.spouseName ??
+    campaign.autonomousAgents.find((a) => a.id === agentId)?.name ??
+    'A consort'
+  );
+}
+
 export function consumeSentient(
   campaign: CampaignState,
   targetId: string,
-  targetKind: SentientTargetKind
+  targetKind: SentientTargetKind,
+  cause?: string
 ): CampaignState {
+  // Every kill leaves remains for the Undertaker. A sale (familySale) passes no
+  // cause and so leaves no corpse — the sentient is removed, not slain.
+  if (cause) {
+    campaign = recordRemains(campaign, {
+      name: victimName(campaign, targetId, targetKind),
+      kind: targetKind,
+      cause,
+    });
+  }
   if (targetKind === 'slave') {
     return { ...campaign, slaves: campaign.slaves.filter((s) => s.id !== targetId) };
   }

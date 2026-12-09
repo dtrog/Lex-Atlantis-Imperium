@@ -11,7 +11,7 @@ import { sabotageFacility, spreadDoctrine } from './diplomacyEngine';
 import { spreadPropaganda, applyZersetzung } from './propagandaEngine';
 import { interrogatePrisoner, makeExample } from './tortureEngine';
 import { experimentGenetics } from './eugenicsGeneticsEngine';
-import { rehabilitateInmate } from './benevolenceEngine';
+import { rehabilitateInmate, healPsyche } from './benevolenceEngine';
 import { tortureInmate } from './psychwarEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -174,6 +174,23 @@ function runOperative(campaign: CampaignState, op: Operative): { state: Campaign
       return { state: res.ok ? res.state : campaign, note: res.message };
     }
     case 'psychiatrist': {
+      // An heir broken by the household (e.g. the Undertaker's toll) is seen first.
+      const troubledHeir = campaign.dynasty.heirs.find((h) => h.disorder || (h.psyche ?? 100) < 40);
+      if (troubledHeir) {
+        if (doctrineStance(campaign) === 'reform') {
+          return {
+            state: healPsyche(campaign, troubledHeir.id, 'heir'),
+            note: `${troubledHeir.name} is treated by the psychiatrist.`,
+          };
+        }
+        const heirs = campaign.dynasty.heirs.map((h) =>
+          h.id === troubledHeir.id ? { ...h, psyche: clamp((h.psyche ?? 100) - 10, 0, 100) } : h
+        );
+        return {
+          state: { ...campaign, dynasty: { ...campaign.dynasty, heirs } },
+          note: `${troubledHeir.name} is broken further by the psychiatrist.`,
+        };
+      }
       const inmate = firstAsylumInmate(campaign);
       if (!inmate) return { state: campaign, note: 'No asylum inmate to treat.' };
       const good = doctrineStance(campaign) === 'reform';

@@ -42,6 +42,7 @@ const OFFICE_RANK: Record<DoctrinalOfficeId, number> = {
   interrogator: 5,
   psychiatrist: 5,
   eugenicist: 5,
+  libitinarius: 2,
   custos_umbrae: 6,
   torturer: 6,
   imperator: 7,

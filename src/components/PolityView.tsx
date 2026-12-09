@@ -40,6 +40,8 @@ import { Vetting3D } from './Vetting3D';
 import { ALL_TRAITS, TRAIT_LABELS } from '../game/eugenicsEngine';
 import { phrenologyGrade, isForeignSlave } from '../game/eugenicsGeneticsEngine';
 import { faithTier } from '../game/religionEngine';
+import { pendingRemains, canTendTheDead } from '../game/undertakerEngine';
+import { UNDERTAKER_WAGE, spouseToleratesUndertaking } from '../game/undertakerLifeEngine';
 import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
 import { canPerformAction } from '../game/actionGating';
@@ -146,6 +148,8 @@ interface PolityViewProps {
   onDeclareAtlantisReligion: () => void;
   onDeclareImperatorGod: () => void;
   onProclaimDivus: () => void;
+  onDisposeRemains: (remainsId: string, method: 'burn' | 'bury') => void;
+  onDisposeAllRemains: (method: 'burn' | 'bury') => void;
   onSpawnOperative: (roleId: OperativeRoleId) => void;
   onDismissOperative: (operativeId: string) => void;
   onAscendAsHeir: (heirId: string) => { ok: boolean; message: string };
@@ -302,6 +306,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onDeclareAtlantisReligion,
   onDeclareImperatorGod,
   onProclaimDivus,
+  onDisposeRemains,
+  onDisposeAllRemains,
   onSpawnOperative,
   onDismissOperative,
   onAscendAsHeir,
@@ -1177,6 +1183,81 @@ export const PolityView: React.FC<PolityViewProps> = ({
           Total dominance never ends the game — until you proclaim the Imperator Divus and enslave the world.
         </p>
       </section>
+      )}
+
+      {/* Remains of the Imperium — the Libitinarius purges the dead, no questions asked */}
+      {pendingRemains(campaign).length > 0 && (
+        <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#5A4B3A]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-sm uppercase tracking-wider text-[#D8C6A6]">
+              Remains of the Imperium ({pendingRemains(campaign).length})
+            </h3>
+            <span className="font-mono-num text-[10px] text-[#A39887]">The Libitinarius judges nothing — burn or bury</span>
+          </div>
+          {campaign.currentOfficeId === 'libitinarius' && (
+            <p className="text-[10px] text-[#A39887]">
+              Wage +{UNDERTAKER_WAGE} DA/cycle · stain {Math.round(campaign.undertakerStigma ?? 0)}/100 ·{' '}
+              {spouseToleratesUndertaking(campaign)
+                ? 'your consort bears the work'
+                : 'your household buckles under the work'}
+            </p>
+          )}
+          <div className="space-y-1.5">
+            {canTendTheDead(campaign) ? (
+              pendingRemains(campaign)
+                .slice(-8)
+                .map((r) => (
+                  <div
+                    key={r.id}
+                    className="flex items-center justify-between gap-2 rounded border border-[#3B322B] bg-[#121016] px-2 py-1"
+                  >
+                    <div className="min-w-0 text-[11px] text-[#C6BAA6]">
+                      <span className="truncate">{r.name}</span>{' '}
+                      <span className="text-[#8B7B63]">· {r.kind} · {r.cause}</span>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onDisposeRemains(r.id, 'burn')}
+                        className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]"
+                      >
+                        Burn
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDisposeRemains(r.id, 'bury')}
+                        className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#0F1E1B] text-[#7CE0C9]"
+                      >
+                        Bury
+                      </button>
+                    </div>
+                  </div>
+                ))
+            ) : (
+              <p className="text-[10px] text-[#8B7B63] italic">
+                The dead await a Libitinarius. Apply for the Office of Burial — or hold the throne — to purge them. He judges nothing; he asks only burn or bury.
+              </p>
+            )}
+          </div>
+          {canTendTheDead(campaign) && (
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => onDisposeAllRemains('burn')}
+                className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]"
+              >
+                Burn All
+              </button>
+              <button
+                type="button"
+                onClick={() => onDisposeAllRemains('bury')}
+                className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#0F1E1B] text-[#7CE0C9]"
+              >
+                Bury All
+              </button>
+            </div>
+          )}
+        </section>
       )}
 
       {/* Operative Cadre — spawn agents to autonomously perform doctrine roles */}

@@ -944,7 +944,7 @@ function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament
   if (tournament.lethal) {
     if (!playerWon && player.kind === 'child') {
       // The child was devoured.
-      state = consumeSentient(state, player.id, 'heir');
+      state = consumeSentient(state, player.id, 'heir', 'devoured in the Supplicium Cruentum');
       state = {
         ...state,
         ethicalScore: clamp(state.ethicalScore - 15, -100, 100),
@@ -961,7 +961,7 @@ function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament
       );
     } else if (!playerWon && player.kind === 'slave') {
       // The pram card's beast got its meal.
-      state = consumeSentient(state, player.id, 'slave');
+      state = consumeSentient(state, player.id, 'slave', 'the pram card’s beast got its meal');
       state = {
         ...state,
         ethicalScore: clamp(state.ethicalScore - 18, -100, 100),

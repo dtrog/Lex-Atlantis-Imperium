@@ -184,6 +184,7 @@ import { abolishEugenics, emancipateSlaves, democratizeSociety, rehabilitateInma
 import { infiltrateGovernment, rewriteForeignLaws, swayPublicOpinion } from './game/infiltrationEngine';
 import { experimentGenetics } from './game/eugenicsGeneticsEngine';
 import { declareAtlantisReligion, declareImperatorGod, proclaimDivus } from './game/religionEngine';
+import { disposeRemains, disposeAllRemains } from './game/undertakerEngine';
 import { spawnOperative, dismissOperative } from './game/operativeEngine';
 import { trainBeast, breedBeasts, enterArenaCompetition, enterSentientInArena } from './game/beastArenaEngine';
 import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeastBout, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio } from './game/beastLabEngine';
@@ -1620,6 +1621,22 @@ export default function App() {
               audioEngine.playSealStamp();
               setCampaign((prev) => {
                 const res = proclaimDivus(prev);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onDisposeRemains={(remainsId, method) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = disposeRemains(prev, remainsId, method);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onDisposeAllRemains={(method) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = disposeAllRemains(prev, method);
                 if (!res.ok) showToast(res.message);
                 return res.state;
               });
