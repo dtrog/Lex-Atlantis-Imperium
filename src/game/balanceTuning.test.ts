@@ -17,18 +17,30 @@ import {
   IDLE_DOMINANCE_FEAT_ONLY_THRESHOLD,
   IDLE_DOMINANCE_GAIN_CAP,
   DICTATE_REPEAL_COST,
+  SLAVE_RAID_BASE_COST,
+  SLAVE_RAID_FATIGUE_CAP,
+  SLAVE_RAID_FATIGUE_STEP,
   TRADE_ROUTE_COST,
   activateSleeperCell,
   advanceGlobalCycle,
   applyImperialDictate,
   computeRouteEconomics,
+  conductSlaveRaid,
   createInitialCampaign,
   establishTradeRoute,
   idleDominanceAllowance,
   instructSleeperCell,
   repealImperialDictate,
+  slaveRaidCost,
 } from './strategyEngine';
-import { imperialUpkeep, stepImperialFinance } from './financeEngine';
+import {
+  AETHER_HOARDING_DECAY_RATE,
+  AETHER_HOARDING_THRESHOLD,
+  aetherHoardingDecay,
+  decayAetherHoarding,
+  imperialUpkeep,
+  stepImperialFinance,
+} from './financeEngine';
 import type { CampaignState } from './types';
 
 const PROFILE = {
@@ -222,4 +234,105 @@ test('sleeper cells are finite assets: activation costs DA and every operation b
   const burned = activateSleeperCell(state, cellId);
   assert.equal(burned.sleeperCells.find((c) => c.id === cellId)?.status, 'dormant', 'a burned cell refuses recall');
   assert.match(burned.markusBriefing, /burned/i);
+});
+
+/* ---------------------------- Aether hoarding ----------------------------- */
+
+test('Aether above a 500 stockpile decays by 5% of the excess per cycle', () => {
+  assert.equal(AETHER_HOARDING_THRESHOLD, 500);
+  assert.equal(AETHER_HOARDING_DECAY_RATE, 0.05);
+
+  // At or below the threshold nothing decays; above it, exactly 5% of the excess.
+  assert.equal(aetherHoardingDecay(500), 0, 'at the cap nothing is lost');
+  assert.equal(aetherHoardingDecay(420), 0, 'below the cap nothing is lost');
+  assert.equal(aetherHoardingDecay(1000), 25, '5% of the 500 excess');
+  assert.equal(aetherHoardingDecay(600), 5, '5% of the 100 excess');
+
+  // NaN / Infinity / negative inputs are guarded.
+  assert.equal(aetherHoardingDecay(NaN), 0);
+  assert.equal(aetherHoardingDecay(Infinity), 0);
+  assert.equal(aetherHoardingDecay(-Infinity), 0);
+  assert.equal(aetherHoardingDecay(-250), 0);
+
+  const hoarded: CampaignState = { ...fresh(), energyStockpile: 1000 };
+  const bled = decayAetherHoarding(hoarded);
+  assert.equal(bled.energyStockpile, 975, 'only the existing energyStockpile field changes');
+  assert.equal(hoarded.energyStockpile, 1000, 'source state is not mutated');
+
+  const atCap: CampaignState = { ...fresh(), energyStockpile: 500 };
+  assert.equal(decayAetherHoarding(atCap).energyStockpile, 500, 'a legal full reserve is untouched');
+  const belowCap: CampaignState = { ...fresh(), energyStockpile: 320 };
+  assert.equal(decayAetherHoarding(belowCap).energyStockpile, 320);
+
+  const brokenNan: CampaignState = { ...fresh(), energyStockpile: NaN };
+  assert.equal(decayAetherHoarding(brokenNan).energyStockpile, 0, 'NaN is repaired, never propagated');
+  const brokenInf: CampaignState = { ...fresh(), energyStockpile: Infinity };
+  assert.equal(decayAetherHoarding(brokenInf).energyStockpile, 0, 'Infinity is repaired');
+  const negative: CampaignState = { ...fresh(), energyStockpile: -40 };
+  assert.equal(decayAetherHoarding(negative).energyStockpile, 0, 'negatives cannot deepen');
+
+  // End-to-end: the per-cycle step applies the decay to the live campaign field.
+  assert.equal(advanceGlobalCycle(hoarded).energyStockpile, 975, 'advanceGlobalCycle bleeds the hoard');
+  assert.equal(advanceGlobalCycle(atCap).energyStockpile, 500, 'a full but legal reserve is untouched');
+});
+
+/* ------------------------------ Raid fatigue ------------------------------ */
+
+const withPriorRaids = (priorRaids: number): CampaignState => ({
+  ...fresh(),
+  deeds: Array.from({ length: priorRaids }, (_, i) => ({
+    id: `deed_raid_${i}`,
+    kind: 'slave_raid' as const,
+    label: 'Led a slave raid',
+    epithet: 'Slaver',
+    ethical: -25,
+    cycle: 1,
+    note: 'raid-fatigue test',
+  })),
+});
+
+test('raid fatigue escalates the price of each raid but the escalation is capped', () => {
+  assert.equal(SLAVE_RAID_BASE_COST, 40);
+  assert.equal(SLAVE_RAID_FATIGUE_STEP, 20);
+  assert.equal(SLAVE_RAID_FATIGUE_CAP, 200);
+
+  assert.equal(slaveRaidCost(fresh()), SLAVE_RAID_BASE_COST, 'a fresh campaign pays the base price');
+
+  let previous = 0;
+  for (let prior = 0; prior < 50; prior += 1) {
+    const cost = slaveRaidCost(withPriorRaids(prior));
+    assert.ok(cost >= previous, `cost must not fall with fatigue (prior ${prior}: ${cost} < ${previous})`);
+    assert.ok(cost <= SLAVE_RAID_FATIGUE_CAP, `cost ${cost} must never exceed the ${SLAVE_RAID_FATIGUE_CAP} cap`);
+    previous = cost;
+  }
+  assert.equal(previous, SLAVE_RAID_FATIGUE_CAP, 'the escalation saturates at the cap');
+});
+
+test('conductSlaveRaid charges the escalating cost; a raid loop cannot run away', () => {
+  let state: CampaignState = { ...fresh(), dinarii: 10_000, imperatorWickedness: 0 };
+  const target = state.nations.find((n) => n.stance === 'hostile');
+  assert.ok(target, 'a hostile raid target exists');
+
+  const costs: number[] = [];
+  for (let i = 0; i < 15; i += 1) {
+    const cost = slaveRaidCost(state);
+    costs.push(cost);
+    const dinariiBefore = state.dinarii;
+    state = conductSlaveRaid(state, target!.id, false);
+    // A pragmatic Imperator applauds a clean raid with +15 DA.
+    assert.equal(
+      state.dinarii,
+      dinariiBefore - cost + 15,
+      `raid ${i + 1} must charge its escalated price (${cost} DA)`
+    );
+  }
+
+  assert.equal(costs[0], SLAVE_RAID_BASE_COST, 'first raid is cheapest');
+  assert.equal(costs[costs.length - 1], SLAVE_RAID_FATIGUE_CAP, 'the loop saturates at the cap');
+  assert.ok(costs.every((c) => c <= SLAVE_RAID_FATIGUE_CAP), 'no raid ever costs more than the cap');
+  assert.ok(
+    costs.every((c, i) => i === 0 || c >= costs[i - 1]),
+    'each raid costs at least as much as the one before'
+  );
+  assert.ok(state.slaves.length >= 15, 'raids still capture slaves — the cap bounds cost, not the action');
 });

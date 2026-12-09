@@ -45,6 +45,31 @@ export function imperialUpkeep(c: CampaignState, revenue = 0): number {
   );
 }
 
+/* -------------------------------------------------------------------------- */
+/* Aether hoarding. The Aether Grid's `energyStockpile` is the campaign's      */
+/* Aether reserve. Anything above 500 is idle hoard: 5% of the excess is lost  */
+/* each cycle, so a hoarded reserve cannot be carried forever.                 */
+/* -------------------------------------------------------------------------- */
+
+export const AETHER_HOARDING_THRESHOLD = 500;
+export const AETHER_HOARDING_DECAY_RATE = 0.05;
+
+/** Aether lost this cycle: 5% of the stock above 500; non-finite/negative → 0. */
+export function aetherHoardingDecay(aether: number): number {
+  if (!Number.isFinite(aether) || aether <= AETHER_HOARDING_THRESHOLD) return 0;
+  return AETHER_HOARDING_DECAY_RATE * (aether - AETHER_HOARDING_THRESHOLD);
+}
+
+/** Bleed hoarded Aether from the existing field (no new save field needed). */
+export function decayAetherHoarding(c: CampaignState): CampaignState {
+  const aether = c.energyStockpile;
+  // Broken saves (NaN/Infinity) or negative reserves are repaired to zero.
+  if (!Number.isFinite(aether) || aether < 0) return { ...c, energyStockpile: 0 };
+  const decay = aetherHoardingDecay(aether);
+  if (decay <= 0) return c;
+  return { ...c, energyStockpile: Math.max(0, aether - decay) };
+}
+
 /** Personal net worth: purse minus debts. */
 export function personalNetWorth(c: CampaignState): number {
   return c.dinarii - (c.personalDebt ?? 0);

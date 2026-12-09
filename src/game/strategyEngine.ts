@@ -40,7 +40,7 @@ import { WUNDERWAFFEN_CATALOG } from './psychwarEngine';
 import { stepInfrastructureThreats } from './infrastructureThreats';
 import { recordDeed } from './deedsEngine';
 import { stepSlaveEconomy } from './slaveEconomyEngine';
-import { stepImperialFinance } from './financeEngine';
+import { decayAetherHoarding, stepImperialFinance } from './financeEngine';
 import { stepLegioHunger } from './beastLabEngine';
 import { stepOperatives } from './operativeEngine';
 import { stepImperialMissions } from './imperialMissionEngine';
@@ -1692,6 +1692,18 @@ function applyRaidReaction(campaign: CampaignState, reaction: SlaveRaidReaction)
   };
 }
 
+/* Raid fatigue. Every slave raid already on the deeds ledger makes the next   */
+/* target dearer; the escalation is capped so a raid loop cannot run away.     */
+export const SLAVE_RAID_BASE_COST = 40;
+export const SLAVE_RAID_FATIGUE_STEP = 20;
+export const SLAVE_RAID_FATIGUE_CAP = 200;
+
+/** Price of the next slave raid: base + step per prior raid, hard-capped. */
+export function slaveRaidCost(campaign: CampaignState): number {
+  const priorRaids = (campaign.deeds ?? []).filter((d) => d.kind === 'slave_raid').length;
+  return Math.min(SLAVE_RAID_FATIGUE_CAP, SLAVE_RAID_BASE_COST + SLAVE_RAID_FATIGUE_STEP * priorRaids);
+}
+
 /** Orders a slave raid (delegated to the Manciparius) or joins it personally. */
 export function conductSlaveRaid(
   campaign: CampaignState,
@@ -1700,6 +1712,7 @@ export function conductSlaveRaid(
 ): CampaignState {
   const nation = campaign.nations.find((n) => n.id === targetNationId);
   if (!nation || nation.stance === 'subjugated') return campaign;
+  const raidCost = slaveRaidCost(campaign);
 
   if (join) {
     const power = (campaign.characterStats.might ?? 5) * 4 + (campaign.civicSkills.brawling ?? 0) * 6;
@@ -1721,6 +1734,7 @@ export function conductSlaveRaid(
     const captives = [generateSlave(campaign, nation.name, 0), generateSlave(campaign, nation.name, 1)];
     const raided = recordDeed(advanceWarAgainstConventions({
       ...campaign,
+      dinarii: Math.max(0, campaign.dinarii - raidCost),
       slaves: [...campaign.slaves, ...captives],
       dominance: clamp(campaign.dominance + 2, 0, 100),
       nations: campaign.nations.map((n) =>
@@ -1750,6 +1764,7 @@ export function conductSlaveRaid(
   );
   const raided = recordDeed(advanceWarAgainstConventions({
     ...campaign,
+    dinarii: Math.max(0, campaign.dinarii - raidCost),
     slaves: [...campaign.slaves, captive],
     autonomousAgents: nextAgents,
     alignment: {
@@ -3237,7 +3252,7 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
       ? accrueImperialSuspicion(withPlans, 10, '§4.2 Conduct contrary to the Imperator and the Imperium')
       : withPlans;
   const dominanceBefore = campaign.dominance;
-  const withPolity = stepOperatives(stepLegioHunger(stepImperialFinance(stepSlaveEconomy(accrueEnergy(stepAutonomousPolity(withSuspicion))))));
+  const withPolity = stepOperatives(stepLegioHunger(stepImperialFinance(stepSlaveEconomy(decayAetherHoarding(accrueEnergy(stepAutonomousPolity(withSuspicion)))))));
   // Dominance is earned by deeds, not by the calendar. The autonomous polity may
   // still advance the empire each cycle, but no idle cycle hands the throne more
   // than the tapered idle allowance — player actions (dictates, sieges,
