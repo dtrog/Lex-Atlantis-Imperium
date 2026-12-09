@@ -134,3 +134,20 @@ test('an old save without Markus fields normalizes to a safe default', () => {
   assert.equal(normalized.markusAttention?.tier, 0);
   assert.deepEqual(normalized.markusTutorFeed, []);
 });
+
+test('Markus takes over on his own initiative at the tutoring threshold', () => {
+  const before = { ...base(), dominance: 55 }; // tier 2
+  assert.notEqual(before.profile.companionId, 'markus', 'starts with the legacy companion');
+
+  const after = stepMarkusTutor(before);
+  assert.equal(after.profile.companionId, 'markus', 'Markus installs himself as the sole adviser');
+  assert.equal(after.markusAttention?.takenOver, true);
+  assert.equal(after.markusTakeover?.previousCompanionId, before.profile.companionId, 'the old companion is recorded');
+  assert.equal(after.markusTakeover?.cycle, before.cycle);
+  assert.ok(/chosen/i.test(after.markusBriefing), 'the player learns they were chosen, not choosing');
+
+  // The takeover is one-time: a second step does not fire again.
+  const again = stepMarkusTutor(after);
+  assert.equal(again.markusTakeover?.cycle, after.markusTakeover?.cycle);
+  assert.equal(again.profile.companionId, 'markus');
+});

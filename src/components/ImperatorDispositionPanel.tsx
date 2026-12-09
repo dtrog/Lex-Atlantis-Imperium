@@ -124,6 +124,11 @@ export const ImperatorDispositionPanel: React.FC<ImperatorDispositionPanelProps>
         {latestTutor && (
           <p className="mt-1 text-[10px] text-[#C6BAA6] italic leading-snug">{latestTutor.text}</p>
         )}
+        {campaign.markusTakeover && (
+          <p className="mt-1 font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54]">
+            Markus rules Atlantis — you were chosen, not choosing.
+          </p>
+        )}
       </div>
       <p className="text-[10px] text-[#8B7B63] mt-1.5">
         Markus Vellus is neutral to wickedness — he cares whether a plan is deniable, efficient and low-blowback, not whether it is kind.

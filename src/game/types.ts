@@ -1894,6 +1894,8 @@ export interface MarkusAttentionState {
   lastTutorCycle: number;
   /** Ids of tutor lines already shown, so they are not repeated. */
   seenLineIds: string[];
+  /** True once Markus has taken over as the sole adviser (terminating the old). */
+  takenOver?: boolean;
 }
 
 /** One of Markus Vellus's escalating tutor lines (Shadow Chancellor, §2.10). */
@@ -1957,6 +1959,8 @@ export interface CampaignState {
   markusTutorFeed?: MarkusTutorLine[];
   /** The apotheosis track — becoming Divus and enslaving the world (§10). */
   apotheosis?: ApotheosisState;
+  /** Set once Markus terminates the player's companion and takes over himself. */
+  markusTakeover?: { cycle: number; previousCompanionId: AICompanionId } | null;
   stats: {
     siegesWon: number;
     regulatorsAssassinated: number;

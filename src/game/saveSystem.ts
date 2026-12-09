@@ -706,7 +706,15 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
       noticeCount: finiteNumber(raw.noticeCount, 0),
       lastTutorCycle: finiteNumber(raw.lastTutorCycle, 0),
       seenLineIds: stringArray(raw.seenLineIds).slice(-32),
+      takenOver: booleanOr(raw.takenOver, false),
     };
+  },
+  markusTakeover: (value) => {
+    if (!isRawRecord(value)) return null;
+    const prev = value.previousCompanionId;
+    const previousCompanionId =
+      prev === 'justiciar' || prev === 'sentinel' || prev === 'logician' || prev === 'markus' ? prev : 'markus';
+    return { cycle: finiteNumber(value.cycle, 0), previousCompanionId };
   },
   markusTutorFeed: (value) => objectArray(value).slice(-12),
   apotheosis: (value) => {

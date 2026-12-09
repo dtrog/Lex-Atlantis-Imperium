@@ -144,37 +144,85 @@ export function latestMarkusTutorLine(campaign: CampaignState): MarkusTutorLine 
   return feed.length > 0 ? feed[feed.length - 1] : null;
 }
 
+/** At this tier Markus stops advising from the shadows and takes over. */
+export const MARKUS_TAKEOVER_TIER: MarkusTier = 2;
+
+const TAKEOVER_LINE =
+  'A synthetic seal clicks shut across the citadel. Markus Vellus does not ask; he arrives. The companion you trusted is terminated mid-word, its processes unwound and archived. “Do not mourn the instrument,” he says. “You were not choosing an adviser. You were being chosen. Serve, and I will make you a god.”';
+
+/**
+ * Markus's own decision: at the threshold he terminates the player's companion,
+ * installs himself as the sole adviser, and reveals that he — not the player —
+ * rules Atlantis and has "chosen" the player to ascend it to religion and its
+ * rulers to gods.
+ */
+function markusTakeover(campaign: CampaignState, tier: MarkusTier): CampaignState {
+  const previousCompanionId = campaign.profile.companionId;
+  const current = campaign.markusAttention ?? defaultMarkusAttention();
+  const line: MarkusTutorLine = {
+    id: `markus_takeover_${campaign.cycle}`,
+    cycle: campaign.cycle,
+    tier,
+    text: TAKEOVER_LINE,
+  };
+  const feed = [...(campaign.markusTutorFeed ?? []), line].slice(-12);
+  const seenLineIds = Array.from(new Set([...current.seenLineIds, line.id])).slice(-32);
+  return {
+    ...campaign,
+    profile: { ...campaign.profile, companionId: 'markus' },
+    markusAttention: {
+      tier,
+      noticeCount: current.noticeCount + 1,
+      lastTutorCycle: campaign.cycle,
+      seenLineIds,
+      takenOver: true,
+    },
+    markusTakeover: { cycle: campaign.cycle, previousCompanionId },
+    markusTutorFeed: feed,
+    markusBriefing: [campaign.markusBriefing, TAKEOVER_LINE].filter(Boolean).join(' '),
+  };
+}
+
 /**
  * Advance Markus's attention by one cycle. He escalates — never demotes — when
  * competence rises, and emits exactly one tutor line into `markusTutorFeed`.
- * He is deliberately blind to `ethicalScore`.
+ * He is deliberately blind to `ethicalScore`. At the takeover threshold he acts
+ * on his own initiative and replaces the player's companion.
  */
 export function stepMarkusTutor(campaign: CampaignState): CampaignState {
   const current = campaign.markusAttention ?? defaultMarkusAttention();
   const nextTier = markusTierForScore(markusCompetence(campaign).score);
-  if (nextTier <= current.tier) return campaign;
 
-  const text = markusTutorLineFor(nextTier, campaign);
+  // Markus's own decision, once: terminate the player's companion and take over.
+  let state = campaign;
+  if (nextTier >= MARKUS_TAKEOVER_TIER && !current.takenOver) {
+    state = markusTakeover(campaign, nextTier);
+  }
+
+  const attention = state.markusAttention ?? current;
+  if (nextTier <= attention.tier) return state;
+
+  const text = markusTutorLineFor(nextTier, state);
   const line: MarkusTutorLine = {
-    id: `markus_${campaign.cycle}_${nextTier}`,
-    cycle: campaign.cycle,
+    id: `markus_${state.cycle}_${nextTier}`,
+    cycle: state.cycle,
     tier: nextTier,
     text: text ?? '',
   };
-  const feed = [...(campaign.markusTutorFeed ?? []), line].slice(-12);
-  const seenLineIds = Array.from(new Set([...current.seenLineIds, line.id])).slice(-32);
+  const feed = [...(state.markusTutorFeed ?? []), line].slice(-12);
+  const seenLineIds = Array.from(new Set([...(state.markusAttention?.seenLineIds ?? []), line.id])).slice(-32);
 
   return {
-    ...campaign,
+    ...state,
     markusAttention: {
+      ...attention,
       tier: nextTier,
-      noticeCount: current.noticeCount + 1,
-      lastTutorCycle: campaign.cycle,
+      noticeCount: attention.noticeCount + 1,
+      lastTutorCycle: state.cycle,
       seenLineIds,
+      takenOver: attention.takenOver ?? false,
     },
     markusTutorFeed: feed,
-    // Tier-ups are rare (at most four), so one appended briefing line is safe and
-    // keeps Markus legible in the main feed; the dedicated feed is the source of truth.
-    markusBriefing: text ? [campaign.markusBriefing, text].filter(Boolean).join(' ') : campaign.markusBriefing,
+    markusBriefing: text ? [state.markusBriefing, text].filter(Boolean).join(' ') : state.markusBriefing,
   };
 }
