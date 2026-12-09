@@ -38,10 +38,18 @@ const PLATES: ArtPlate[] = [
   { id: 'tavernvice', title: 'Nocturne Tavern & Vice', subtitle: 'Amber braziers, Soma stills, and patrician intrigue after dusk', system: 'Household & Vice', src: ASSET_PATHS.loreTavernViceDomus },
   { id: 'ludicursus', title: 'The Ludi Cursus', subtitle: 'Five cyber-lit lanes of the Circus Maximus under the Imperator’s gaze', system: 'Racing & Arena', src: ASSET_PATHS.loreLudiCursusRacing },
   { id: 'swarmbft', title: 'The BFT Collegium', subtitle: 'Multi-Agent Task Forces converging in Byzantine fault-tolerant consensus (§5.3)', system: 'Swarms & BFT', src: ASSET_PATHS.loreSwarmConsensus },
+  { id: 'gladiatorsprofessions', title: 'The Gladiators of the Amphitheatrum', subtitle: 'Gladiatrix, murmillo, youth tournament-initiate, and cyber-armored war-hound upon the sand (§A.1)', system: 'Professions of Blood', src: ASSET_PATHS.loreGladiatorsProfessions },
+  { id: 'mercenariesmadchen', title: 'The Mercenaries & the Atlantis Mädchen', subtitle: 'A poised young operative of the Atlantis Mädchen flanked by veteran mercenaries above Neo-Roma (§2.10)', system: 'Professions of Blood', src: ASSET_PATHS.loreMercenariesAtlantisMadchen },
+  { id: 'ludicursushazards', title: 'The Ludi Cursus Track Hazards', subtitle: 'Five aether-cyan lanes under an eclipsed sky as chimeric war-beasts outrun ravens and hazards (§9999.9999)', system: 'Racing & Arena', src: ASSET_PATHS.loreLudiCursusHazards },
+  { id: 'libitinariusmortuary', title: 'The Libitinarius', subtitle: 'The Undertaker of the Marble scanning shrouded biers beside the cremation brazier and burial niches (§0.10)', system: 'Undertaker', src: ASSET_PATHS.loreLibitinariusMortuary },
+  { id: 'medicusanimiasylum', title: 'Medicus Animi & the Asylum', subtitle: 'The Imperial Psychiatrist calibrating a gilded aether-cyan neural mirror inside Speculum Mentis (§16.1)', system: 'Asylum & Psyche', src: ASSET_PATHS.loreMedicusAnimiAsylum },
+  { id: 'chemistvicevaults', title: 'The Chemist & Vice Vaults', subtitle: 'Subterranean distillation coils refining Soma, Nectar, and Dust beneath the Nocturne Vice District (§0.12)', system: 'Vice Economy', src: ASSET_PATHS.loreChemistViceVaults },
+  { id: 'atlantismadchenarena', title: 'The Atlantis Mädchen — Tournament Cadre', subtitle: 'Young tournament-trained gladiatrices and their golden cyber-hound standing on the arena sand', system: 'Atlantis Mädchen', src: ASSET_PATHS.loreAtlantisMadchenArena },
+  { id: 'atlantismadchenvanguard', title: 'The Atlantis Mädchen — Frontier Vanguard', subtitle: 'Pre-puberty front-line veterans in obsidian-and-gold dress coats overlooking rain-slicked Neo-Roma', system: 'Atlantis Mädchen', src: ASSET_PATHS.loreAtlantisMadchenVanguard },
 ];
 
 /**
- * Artwork Gallery — the 28 hand-inked JPG lore plates for the Imperium's
+ * Artwork Gallery — the 36 hand-inked JPG lore plates for the Imperium's
  * systems, rendered readably in-game with a full-screen lightbox.
  */
 export const ArtworkGallery: React.FC = () => {

@@ -1,6 +1,6 @@
 # The Imperial Plate Archive — *Pinacotheca Atlantidis*
 
-> **Codex Classification:** Volumen XIV — *Anima Imperii* · Curated Visual Canon (28 Hand-Inked Domain Plates + 6 Foundational Dioramas)  
+> **Codex Classification:** Volumen XIV — *Anima Imperii* · Curated Visual Canon (36 Hand-Inked Domain Plates + 6 Foundational Dioramas)  
 > **Principium:** *"Veritas in signo, fraus in falso."* — §1.9 *Falsum Signum* *(Truth resides in the verified seal; every image below is an authentic plate of the Imperium.)*  
 > **Archival Seal:** *Catalogued by the Chancery of Markus Vellus, Magister Umbrae (§2.10), for Codex → Artwork*
 
@@ -116,8 +116,36 @@
 
 ---
 
-## VII. Archival Provenance & Asset Registry
+## VII. Professions of Blood, The Marble & The Vice Vaults (Vol. XVIII)
 
-All 28 plates above (plus the 29 additional scenic, portrait, and expansion JPGs in `src/assets/images/`) are registered in `ASSET_PATHS` inside `src/game/data.ts` and displayed with full-screen inspection in `src/components/ArtworkGallery.tsx` (**Codex → Artwork**) and `src/components/DocsBrowserView.tsx` (**Codex → Documentation**). Legacy procedural SVG plate scaffolding also remains available via `node scripts/generate-lore-artwork.mjs`.
+![The Gladiators of the Amphitheatrum](../src/assets/images/lore_gladiators_professions.jpg)
+*Plate XXIX — **The Gladiators of the Amphitheatrum** (`lore_gladiators_professions.jpg`): A female gladiatrix with an aether-cyan trident, a scarred murmillo with gilded scutum and flame-edged gladius, a youth tournament-initiate, and a cyber-armored war-hound upon the sand (§A.1).*
+
+![The Mercenaries & the Atlantis Mädchen](../src/assets/images/lore_mercenaries_atlantis_madchen.jpg)
+*Plate XXX — **The Mercenaries & the Atlantis Mädchen** (`lore_mercenaries_atlantis_madchen.jpg`): A poised young operative of the Atlantis Mädchen flanked by a veteran commander with cyan optics, a frontier contractor, and a youth scout above rain-slicked Neo-Roma (§2.10).*
+
+![The Ludi Cursus — Five-Lane Racing Circuit](../src/assets/images/lore_ludi_cursus_hazards.jpg)
+*Plate XXXI — **The Ludi Cursus Track Hazards** (`lore_ludi_cursus_hazards.jpg`): Five aether-cyan lanes of the Circus Maximus under an eclipsed sky as chimeric war-beasts and racers outrun circling ravens and track hazards (§9999.9999).*
+
+![The Libitinarius — Undertaker of the Marble](../src/assets/images/lore_libitinarius_mortuary.jpg)
+*Plate XXXII — **The Libitinarius** (`lore_libitinarius_mortuary.jpg`): The Undertaker of the Marble scanning shrouded biers beside the cremation brazier of ash and lime and the carved burial niches (§0.10).*
+
+![Medicus Animi — The Insane Asylum](../src/assets/images/lore_medicus_animi_asylum.jpg)
+*Plate XXXIII — **Medicus Animi & the Asylum** (`lore_medicus_animi_asylum.jpg`): The Imperial Psychiatrist calibrating a gilded aether-cyan neural mirror inside the Sanatorium of Speculum Mentis (§16.1).*
+
+![The Vice District & Chemist Laboratory](../src/assets/images/lore_chemist_vice_vaults.jpg)
+*Plate XXXIV — **The Chemist & Vice Vaults** (`lore_chemist_vice_vaults.jpg`): Subterranean distillation coils refining Soma, Nectar, and Dust beneath the Nocturne Vice District (§0.12).*
+
+![The Atlantis Mädchen — Tournament Cadre](../src/assets/images/lore_atlantis_madchen_arena.jpg)
+*Plate XXXV — **The Atlantis Mädchen in the Amphitheatrum** (`lore_atlantis_madchen_arena.jpg`): Three young tournament-trained gladiatrices in dark Aquila armor with bloodied gladius, shield, cyan spear, and golden cyber-hound upon the arena sand (§2.10 / §A.1).*
+
+![The Atlantis Mädchen — Frontier Vanguard](../src/assets/images/lore_atlantis_madchen_vanguard.jpg)
+*Plate XXXVI — **The Atlantis Mädchen Vanguard** (`lore_atlantis_madchen_vanguard.jpg`): Three pre-puberty front-line operatives in obsidian-and-gold dress coats with crimson sashes, gilded daggers, holo-gauntlet, plasma carbine, and cyber-hound overlooking rain-slicked Neo-Roma (§2.10).*
+
+---
+
+## VIII. Archival Provenance & Asset Registry
+
+All 36 plates above (plus the 29 additional scenic, portrait, and expansion JPGs in `src/assets/images/`) are registered in `ASSET_PATHS` inside `src/game/data.ts` and displayed with full-screen inspection in `src/components/ArtworkGallery.tsx` (**Codex → Artwork**) and `src/components/DocsBrowserView.tsx` (**Codex → Documentation**). Legacy procedural SVG plate scaffolding also remains available via `node scripts/generate-lore-artwork.mjs`.
 
 - See also: [`DOCUMENTATION.md`](../DOCUMENTATION.md), [`docs/lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md), [`docs/doctrine-lore-expansion.md`](doctrine-lore-expansion.md)

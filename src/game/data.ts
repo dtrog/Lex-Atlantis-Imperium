@@ -65,7 +65,7 @@ export const ASSET_PATHS = {
   loreSlaveSchola: '/src/assets/images/lore_slave_schola.jpg',
   loreBellumTotale: '/src/assets/images/lore_bellum_totale.jpg',
   loreBrokenCharter: '/src/assets/images/lore_broken_charter.jpg',
-  // Extended Imperial Codex hand-inked plates (8 new domain plates)
+  // Extended Imperial Codex hand-inked plates (8 domain plates)
   loreFiscusTreasury: '/src/assets/images/lore_fiscus_treasury.jpg',
   loreBenevolenceEmancipation: '/src/assets/images/lore_benevolence_emancipation.jpg',
   loreSkillTreeSchola: '/src/assets/images/lore_skill_tree_schola.jpg',
@@ -74,6 +74,15 @@ export const ASSET_PATHS = {
   loreTavernViceDomus: '/src/assets/images/lore_tavern_vice_domus.jpg',
   loreLudiCursusRacing: '/src/assets/images/lore_ludi_cursus_racing.jpg',
   loreSwarmConsensus: '/src/assets/images/lore_swarm_consensus.jpg',
+  // Vol. XVIII — Professions of Blood, Atlantis Mädchen, The Marble & The Vice Vaults (8 plates)
+  loreGladiatorsProfessions: '/src/assets/images/lore_gladiators_professions.jpg',
+  loreMercenariesAtlantisMadchen: '/src/assets/images/lore_mercenaries_atlantis_madchen.jpg',
+  loreLudiCursusHazards: '/src/assets/images/lore_ludi_cursus_hazards.jpg',
+  loreLibitinariusMortuary: '/src/assets/images/lore_libitinarius_mortuary.jpg',
+  loreMedicusAnimiAsylum: '/src/assets/images/lore_medicus_animi_asylum.jpg',
+  loreChemistViceVaults: '/src/assets/images/lore_chemist_vice_vaults.jpg',
+  loreAtlantisMadchenArena: '/src/assets/images/lore_atlantis_madchen_arena.jpg',
+  loreAtlantisMadchenVanguard: '/src/assets/images/lore_atlantis_madchen_vanguard.jpg',
 } as const;
 
 export const RESOURCE_META: Record<ResourceId, { label: string; short: string; basePrice: number }> = {

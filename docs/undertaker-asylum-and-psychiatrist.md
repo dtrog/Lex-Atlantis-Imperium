@@ -4,7 +4,7 @@
 > **Principium:** *"Non omnia quae scimus, legamus."* — §0.10 · *"Cloaca mundat marmor."* *(Not everything we know belongs in the open ledger; the Undertaker cleans the marble and asks only one question.)*  
 > **Archival Seal:** *Inscribed by the Chancery of Markus Vellus, Magister Umbrae (§2.10), Keeper of Quiet Remedies*
 
-![The Sentient Arena & Marble Blood-Sites — Every Kill Leaves Remains for the Libitinarius](../src/assets/images/lore_sentient_arena.jpg)
+![The Libitinarius — Undertaker of the Marble Scanning Shrouded Biers Beside Brazier and Burial Niches](../src/assets/images/lore_libitinarius_mortuary.jpg)
 
 > *Markus Vellus:* "Every empire produces corpses — from the games, from domestic poisonings, from familicides, from the Eugenicist’s calipers, and from the executioner’s block. The plebs pretend the marble cleans itself before dawn. It does not. It is cleaned by the **Libitinarius** — richly paid, socially shunned, legally untouchable under §0.10, and trained never to ask *why* a body arrived at his cart, only whether to burn it or bury it. And when the smell of ash and lime finally breaks your own spouse or poisons your heirs’ sleep with *Corpse dread*, you will discover why the **Insane Asylum** and the **Psychiatrist** are the quietest foundations of domestic order and dissident containment."
 
@@ -78,7 +78,7 @@ Holding the `libitinarius` office personally turns your own **Domus** into a cle
 
 ## IV. The Insane Asylum & the Psychiatrist (*Medicus Animi*)
 
-![The Interrogation & Psychiatric Sanatorium — Care or Control Under Speculum Mentis](../src/assets/images/lore_interrogation.jpg)
+![Medicus Animi — The Imperial Psychiatrist Calibrating the Neural Mirror of Speculum Mentis](../src/assets/images/lore_medicus_animi_asylum.jpg)
 
 Where the *Libitinarius* disposes of the body, the **Insane Asylum** and the **Psychiatrist** (*Medicus Animi*, Rank 5, anchored in **§16.1 *Speculum Mentis*** and **Vol. IX**) dispose of broken minds — solving both **domestic crises** and **political dissidents** without leaving a corpse on the marble.
 

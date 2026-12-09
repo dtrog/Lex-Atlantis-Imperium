@@ -62,6 +62,8 @@ The Tavern functions simultaneously as a cash-flow enterprise and a social press
 
 ## V. The Vice Economy — Soma, Nectar & Dust (`viceEngine.ts`)
 
+![The Vice District & Chemist Laboratory — Subterranean Distillation of Soma, Nectar, and Dust](../src/assets/images/lore_chemist_vice_vaults.jpg)
+
 Illicit commerce is strictly gated by the **Imperator’s Temperament** (`imperatorTemperament.ts`):
 
 | Imperator Temperament | Street Dealers | Comfort District | Enforcement Heat |

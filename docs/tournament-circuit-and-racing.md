@@ -60,6 +60,9 @@ Target any rival lane (self-sabotage is blocked by the engine):
 - **Comfort District Distraction:** Public shame and lane stall (available only while the district is open or dealers `> 0`).
 
 ### 5. Track Hazards (3D Actors Loose on the Sand)
+
+![The Ludi Cursus Track Hazards — Chimeric War-Beasts, Cyber-Hounds and Circling Ravens Under an Eclipsed Sky](../src/assets/images/lore_ludi_cursus_hazards.jpg)
+
 Six distinct hazards can be unleashed mid-race, each rendered as a bespoke 3D actor with live commentary, fear-speed bursts, ethical/suspicion cost, and Imperator score gain:
 
 | Hazard | 3D Actor | Track Behavior |
