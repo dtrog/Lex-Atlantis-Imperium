@@ -160,6 +160,11 @@ export function computeOppositionIndex(campaign: CampaignState): number {
  * throne may instead declare Atlantis a religion and the Imperator a god.
  */
 export function evaluateEnding(campaign: CampaignState): EndingId | null {
+  // The apotheosis victory is terminal: the world is enslaved and the Imperator
+  // is a living god (§10 Lex Ultima).
+  if (campaign.apotheosis?.divusProclaimed) {
+    return 'apotheosis_divus';
+  }
   if (campaign.companionEnded && campaign.companionBond?.discontent >= 100) {
     return 'companion_exile';
   }

@@ -709,6 +709,13 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
     };
   },
   markusTutorFeed: (value) => objectArray(value).slice(-12),
+  apotheosis: (value) => {
+    const raw = isRawRecord(value) ? value : {};
+    return {
+      divusProclaimed: booleanOr(raw.divusProclaimed, false),
+      stage: finiteNumber(raw.stage, 0),
+    };
+  },
   raceRecord: (value) => {
     const record = isRawRecord(value) ? value : {};
     return {

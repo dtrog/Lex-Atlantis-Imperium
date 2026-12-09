@@ -142,7 +142,7 @@ export const EndingModal: React.FC<EndingModalProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-3 pt-3 border-t border-[#3B322B]">
-          {ending.victory && (
+          {ending.victory && !ending.terminal && (
             <button
               type="button"
               onClick={onContinueSandbox}

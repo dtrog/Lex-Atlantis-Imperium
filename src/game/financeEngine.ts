@@ -27,6 +27,8 @@ export const IMPERIAL_UPKEEP_PER_DOMINANCE = 0.2;
 export const IMPERIAL_UPKEEP_PER_OCCUPATION = 25;
 /** Each active AMS corridor draws escorts out of the fiscus. */
 export const IMPERIAL_UPKEEP_PER_ROUTE = 1;
+/** Each subjugated nation pays tribute, so conquest is not a pure fiscal loss. */
+export const IMPERIAL_TRIBUTE_PER_SUBJUGATION = 40;
 
 /**
  * The fiscus's per-cycle bill: a share of its own receipts plus the standing
@@ -196,6 +198,8 @@ export function accrueInterest(c: CampaignState): CampaignState {
 /** Grow the imperial fiscus from taxation and Dominance; accrue interest. Run each cycle. */
 export function stepImperialFinance(c: CampaignState): CampaignState {
   const tax = Math.round((c.amsTreasury ?? 0) * 0.1) + Math.round(c.dominance / 10);
+  const subjugated = (c.nations ?? []).filter((n) => n.stance === 'subjugated').length;
+  const tribute = subjugated * IMPERIAL_TRIBUTE_PER_SUBJUGATION;
   const upkeep = imperialUpkeep(c, tax);
   const withInterest = accrueInterest(c);
   const debt = withInterest.personalDebt ?? 0;
@@ -203,7 +207,7 @@ export function stepImperialFinance(c: CampaignState): CampaignState {
   const debtCrisis = debtCrisisCycles >= DEBT_CRISIS_CYCLES;
   let state: CampaignState = {
     ...withInterest,
-    imperialTreasury: clamp((withInterest.imperialTreasury ?? 0) + tax - upkeep, 0, 1_000_000),
+    imperialTreasury: clamp((withInterest.imperialTreasury ?? 0) + tax + tribute - upkeep, 0, 1_000_000),
     debtCrisisCycles,
     debtCrisis,
   };

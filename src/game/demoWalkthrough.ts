@@ -1270,7 +1270,18 @@ export function executeDemoStep(
     }
 
     case 'religion_benevolence_deeds': {
-      let state: CampaignState = { ...currentCampaign, dominance: Math.max(currentCampaign.dominance, 90) };
+      let state: CampaignState = {
+        ...currentCampaign,
+        dominance: Math.max(currentCampaign.dominance, 90),
+        // Fund the doctrine-gated creed (500 DA) and, on the evil path, the
+        // deification (50 faith + 1000 DA + 120 Aether).
+        dinarii: Math.max(currentCampaign.dinarii, 2500),
+        faithLevel: Math.max(currentCampaign.faithLevel, 60),
+        resources: {
+          ...currentCampaign.resources,
+          aetherCores: Math.max(currentCampaign.resources.aetherCores ?? 0, 200),
+        },
+      };
       const rel = declareAtlantisReligion(state);
       state = rel.state;
       let deified = false;

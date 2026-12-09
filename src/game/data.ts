@@ -1359,6 +1359,18 @@ export const ENDINGS: Record<string, EndingDefinition> = {
       '“You forgot the first law of the house, Sovereign: the loyal are only loyal while they are loved. The Imperium keeps no master who breaks his own consort.” — Markus Vellus',
     lexVerdict: 'DECREED UNDER §0.7 DOMUS IMPERII & §9.9 MIRRORED PUNISHMENT',
   },
+  apotheosis_divus: {
+    id: 'apotheosis_divus',
+    title: 'Victory: The Apotheosis of Atlantis',
+    subtitle: 'The Imperator Ascends; the World Is Enslaved — §10 Lex Ultima',
+    victory: true,
+    terminal: true,
+    epilogue:
+      'The last nation kneels. The Lex Atlantis is proclaimed the religion of the earth, and the Imperator its living god. From the smoking fora of the old powers to the orbital basilicas, every soul recites the creed of your making. Markus Vellus closes the ledger of the world and hands you the ring of keys: the age of Atlantis has begun, and it has no end but you.',
+    markusFinalWords:
+      '“You asked for the throne, my lord. I have given you the world, and a religion to keep it. Mortality was always the last rebellion; I suggest we abolish it.” — Markus Vellus',
+    lexVerdict: 'APOTHEOSIS ENACTED UNDER §10.1 LEX ULTIMA & §0.5 LEX SUPREMATIA IMPERATORIS',
+  },
 };
 
 export const POLITICAL_DESIGN_SECTIONS = [

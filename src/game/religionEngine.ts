@@ -9,6 +9,17 @@ import { appendCulturaeEvent } from './culturaeEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/** The creed is not free (§A.5 treasury): declaring a religion costs the fiscus. */
+export const CREED_COST_DA = 500;
+/** Deification gate — faith, coin and Aether, not a free click. */
+export const DEIFICATION_FAITH_FLOOR = 50;
+export const DEIFICATION_COST_DA = 1000;
+export const DEIFICATION_COST_AETHER = 120;
+/** Divus gate (§10 Lex Ultima): world control, faith, coin and Aether. */
+export const DIVUS_FAITH_FLOOR = 80;
+export const DIVUS_COST_DA = 3000;
+export const DIVUS_COST_AETHER = 200;
+
 export function faithTier(faithLevel: number): string {
   if (faithLevel >= 80) return 'Universal Faith';
   if (faithLevel >= 50) return 'Established Cult';
@@ -27,8 +38,12 @@ export function declareAtlantisReligion(
   if (campaign.dominance < 85) {
     return { state: campaign, ok: false, message: `Requires 85% Dominance to declare the faith (current ${campaign.dominance}%).` };
   }
+  if (campaign.dinarii < CREED_COST_DA) {
+    return { state: campaign, ok: false, message: `Declaring the creed costs ${CREED_COST_DA} DA (have ${campaign.dinarii}).` };
+  }
   let state: CampaignState = {
     ...campaign,
+    dinarii: campaign.dinarii - CREED_COST_DA,
     religionDeclared: true,
     faithLevel: clamp(campaign.faithLevel + 40, 0, 100),
     dominance: clamp(campaign.dominance + 5, 0, 100),
@@ -58,8 +73,19 @@ export function declareImperatorGod(
   if (campaign.currentOfficeId !== 'imperator') {
     return { state: campaign, ok: false, message: 'Only the Imperator may be declared a god.' };
   }
+  if (campaign.faithLevel < DEIFICATION_FAITH_FLOOR) {
+    return { state: campaign, ok: false, message: `Deification requires ${DEIFICATION_FAITH_FLOOR} faith (current ${campaign.faithLevel}).` };
+  }
+  if (campaign.dinarii < DEIFICATION_COST_DA) {
+    return { state: campaign, ok: false, message: `Deification costs ${DEIFICATION_COST_DA} DA (have ${campaign.dinarii}).` };
+  }
+  if ((campaign.resources.aetherCores ?? 0) < DEIFICATION_COST_AETHER) {
+    return { state: campaign, ok: false, message: `Deification requires ${DEIFICATION_COST_AETHER} Aether Cores (have ${campaign.resources.aetherCores ?? 0}).` };
+  }
   let state: CampaignState = {
     ...campaign,
+    dinarii: campaign.dinarii - DEIFICATION_COST_DA,
+    resources: { ...campaign.resources, aetherCores: (campaign.resources.aetherCores ?? 0) - DEIFICATION_COST_AETHER },
     imperatorGod: true,
     faithLevel: clamp(campaign.faithLevel + 30, 0, 100),
     dominance: clamp(campaign.dominance + 10, 0, 100),
@@ -115,4 +141,65 @@ export function spreadFaith(
   };
   state = recordDeed(state, 'propaganda', `Spread the Faith of Atlantis in ${nation.name}.`);
   return { state, ok: true, message: state.markusBriefing };
+}
+
+/**
+ * Proclaim the Imperator Divus — the terminal apotheosis. Requires the creed,
+ * deification, the throne, a faith floor, every nation allied or subjugated,
+ * and a treasury/Aether cost. This is the world-enslavement victory: Atlantis
+ * becomes the religion of the earth, and the Imperator its living god.
+ */
+export function proclaimDivus(
+  campaign: CampaignState
+): { state: CampaignState; ok: boolean; message: string } {
+  if (campaign.apotheosis?.divusProclaimed) {
+    return { state: campaign, ok: false, message: 'The Imperator already reigns as Divus.' };
+  }
+  if (!campaign.religionDeclared) {
+    return { state: campaign, ok: false, message: 'Declare Atlantis a religion first.' };
+  }
+  if (!campaign.imperatorGod) {
+    return { state: campaign, ok: false, message: 'Deify the Imperator before proclaiming Divus.' };
+  }
+  if (campaign.currentOfficeId !== 'imperator') {
+    return { state: campaign, ok: false, message: 'Only the Imperator may become Divus.' };
+  }
+  if (campaign.faithLevel < DIVUS_FAITH_FLOOR) {
+    return { state: campaign, ok: false, message: `Apotheosis requires ${DIVUS_FAITH_FLOOR} faith (current ${campaign.faithLevel}).` };
+  }
+  const worldHeld =
+    campaign.nations.length > 0 &&
+    campaign.nations.every((n) => n.stance === 'allied' || n.stance === 'subjugated');
+  if (!worldHeld) {
+    return { state: campaign, ok: false, message: 'Every nation must be allied or subjugated before apotheosis.' };
+  }
+  if (campaign.dinarii < DIVUS_COST_DA) {
+    return { state: campaign, ok: false, message: `Apotheosis costs ${DIVUS_COST_DA} DA (have ${campaign.dinarii}).` };
+  }
+  if ((campaign.resources.aetherCores ?? 0) < DIVUS_COST_AETHER) {
+    return { state: campaign, ok: false, message: `Apotheosis requires ${DIVUS_COST_AETHER} Aether Cores (have ${campaign.resources.aetherCores ?? 0}).` };
+  }
+
+  let state: CampaignState = {
+    ...campaign,
+    dinarii: campaign.dinarii - DIVUS_COST_DA,
+    resources: { ...campaign.resources, aetherCores: (campaign.resources.aetherCores ?? 0) - DIVUS_COST_AETHER },
+    faithLevel: 100,
+    dominance: 100,
+    imperatorGod: true,
+    apotheosis: { divusProclaimed: true, stage: 4 },
+    endingReached: 'apotheosis_divus',
+    markusBriefing:
+      'The world kneels. Atlantis is the religion of the earth, and the Imperator its living god. Markus Vellus closes the ledger and bows.',
+  };
+  state.culturaeEntries = appendCulturaeEvent(state, {
+    title: 'The Apotheosis of the Imperator',
+    latinSubtitle: 'Divus Atlantis',
+    category: 'Foundational Myth',
+    clauseRef: '§10.1 Lex Ultima / §0.5 Lex Suprematia Imperatoris',
+    encounteredIn: 'Sovereign Throne',
+    summary: 'The world is subjugated, the creed made universal, and the Imperator proclaimed a living god.',
+    fullLoreExplanation: `Recorded in Cycle ${campaign.cycle}: every nation had been brought to heel, the Faith of Atlantis had become universal, and ${campaign.profile.name} was proclaimed Divus — a god enthroned over a world that had no other law.`,
+  });
+  return { state, ok: true, message: 'Apotheosis achieved. The Imperator is Divus.' };
 }

@@ -944,7 +944,8 @@ export type EndingId =
   | 'perpetual_dynasty'
   | 'codex_infamiae_exile'
   | 'companion_exile'
-  | 'spouse_murder';
+  | 'spouse_murder'
+  | 'apotheosis_divus';
 
 export type DoctrinalOfficeId =
   | 'aspirans'
@@ -1903,6 +1904,14 @@ export interface MarkusTutorLine {
   text: string;
 }
 
+/** The apotheosis track — becoming Divus and enslaving the world (§10 Lex Ultima). */
+export interface ApotheosisState {
+  /** True once the Divus proclamation has fired (terminal victory). */
+  divusProclaimed: boolean;
+  /** Progress: 0 none → 1 creed → 2 deified → 3 world held → 4 Divus. */
+  stage: number;
+}
+
 export interface CampaignState {
   profile: CharacterProfile;
   cycle: number;
@@ -1946,6 +1955,8 @@ export interface CampaignState {
   markusAttention?: MarkusAttentionState;
   /** Markus's tutor escalations, newest last (capped to the last 12). */
   markusTutorFeed?: MarkusTutorLine[];
+  /** The apotheosis track — becoming Divus and enslaving the world (§10). */
+  apotheosis?: ApotheosisState;
   stats: {
     siegesWon: number;
     regulatorsAssassinated: number;
@@ -2229,6 +2240,8 @@ export interface EndingDefinition {
   victory: boolean;
   /** Milestone epilogues are achievements, not terminal — play always continues. */
   milestone?: boolean;
+  /** Terminal endings end the campaign (no "Continue Reign"). */
+  terminal?: boolean;
   epilogue: string;
   markusFinalWords: string;
   lexVerdict: string;
