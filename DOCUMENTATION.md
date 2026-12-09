@@ -84,6 +84,7 @@ Every guide below is rendered live inside **Codex → Documentation** via `/api/
 | **[`docs/eugenics-doctrine.md`](docs/eugenics-doctrine.md)** | *Magister Generis*, Phrenology Grading, Trait Standards, Gene-Vats, Bloodline Ledgers & Organic Power Plants |
 | **[`docs/religion-engine.md`](docs/religion-engine.md)** | The Faith of Atlantis & *Divus Atlantis*: Gated Creed (500 DA), Gated Deification (50 faith / 1000 DA / 120 Aether), the terminal World-Enslavement Victory (80 faith, all nations held, 3000 DA / 200 Aether) & Subjugation Tribute |
 | **[`docs/latest-mechanics-guide.md`](docs/latest-mechanics-guide.md)** | Consolidated Reference of Newest Systems: Model-Agnostic News, Sleeper Cells, Departments, Lineage Laws & Imperial Dictates |
+| **[`docs/mercenary-and-gladiator.md`](docs/mercenary-and-gladiator.md)** | **The Mercenary & the Gladiator — Professions of Blood**: Rome → Modern → Cyberpunk, No Discrimination (gender, age, species, sanctity), Death-or-Glory Bouts, Pay & Bloodlust, and the Fallen Sent to the *Libitinarius* |
 
 ### Vol. XVI–XVII — Swarms, AI Architecture, Acoustics & Plates
 
@@ -153,6 +154,7 @@ Verified automatically by `src/game/docs.test.ts` — every repository guide is 
 | `docs/torturer-role.md` | ✅ | ✅ |
 | `docs/household-tavern-and-vice.md` | ✅ | ✅ |
 | `docs/undertaker-asylum-and-psychiatrist.md` | ✅ | ✅ |
+| `docs/mercenary-and-gladiator.md` | ✅ | ✅ |
 | `docs/tournament-circuit-and-racing.md` | ✅ | ✅ |
 
 All 33 documents are present, uniform, illustrated, and readable in-game.
