@@ -131,5 +131,5 @@ Whenever luck is involved (arena tournament rounds, and the graded torturer act)
 4. **Never wager the treasury** — a debt crisis can cost you your family and brand you a Gambling Addict.
 5. **Speak kindly** — the family chat is a free, repeatable lever on the relationship.
 
-See also: `docs/gameplay-complete-guide.md` (lineage & the household), `docs/arena-breeding-gambling.md` (the gambling loop that can cause the debt crisis), and `docs/latest-mechanics-guide.md`.
+See also: [`docs/undertaker-asylum-and-psychiatrist.md`](undertaker-asylum-and-psychiatrist.md) (the *Libitinarius* office, hardened spouses, heir *Corpse dread*, and the full Insane Asylum / Psychiatrist guide), [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md), [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), and [`docs/latest-mechanics-guide.md`](latest-mechanics-guide.md).
 <EOF>

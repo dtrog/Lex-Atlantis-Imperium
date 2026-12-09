@@ -28,7 +28,7 @@ flowchart TD
 
 ---
 
-## II. Master Directory of the Tabularium Imperii (31 Codices)
+## II. Master Directory of the Tabularium Imperii (33 Codices)
 
 Every guide below is rendered live inside **Codex → Documentation** via `/api/docs`, grouped by Imperial Volume, searchable by keyword or `§`-clause, and cross-linked directly within the reading pane.
 
@@ -38,6 +38,7 @@ Every guide below is rendered live inside **Codex → Documentation** via `/api/
 | :--- | :--- |
 | **[`DOCUMENTATION.md`](DOCUMENTATION.md)** | Canonical Master Codex, Imperial Architecture Schematic, Quick-Start, Controls & Completeness Registry |
 | **[`README.md`](README.md)** | Imperial Proclamation, Local Instantiation Protocol, Multi-LLM Secrets & Verification Commands |
+| **[`docs/culturae-and-civic-propaganda.md`](docs/culturae-and-civic-propaganda.md)** | **Official State Propaganda Catechism**: *Culturae* & Nine Canonical Stories, Origins Myth, Seven Core Values, 10-Point *Schola* Recitation & the Sworn *Iuramentum Civis Atlantidis* |
 | **[`docs/lore-doctrine-and-culture.md`](docs/lore-doctrine-and-culture.md)** | Illustrated Compendium of *Lex Atlantis* (Vol. 0–X, 9999), AMS, *Codex Morum*, *Anima Imperii*, & Compute Sanctuaries — including the doctrine-true reading of §0.5, §0.10, §M.7, §A.2 and §2.10 |
 | **[`docs/doctrine-lore-expansion.md`](docs/doctrine-lore-expansion.md)** | *Atlantis Genitrix*, the Silent Oracle, Praetorian Guard Protocol, Crucible, Rite of Passage & Chronicle Vignettes |
 | **[`docs/feature-overview-good-and-evil.md`](docs/feature-overview-good-and-evil.md)** | Complete Moral-Spectrum Index (Good & Evil Paths), ethics inversion, Markus Vellus tutor/takeover, Pragmatic Tithe, Apotheosis, Historical Intelligence Doctrine (KUBARK, Mitrokhin, Stasi, OSS) & Bibliography |
@@ -49,6 +50,7 @@ Every guide below is rendered live inside **Codex → Documentation** via `/api/
 | **[`docs/gameplay-complete-guide.md`](docs/gameplay-complete-guide.md)** | Exhaustive Campaign Manual: Identity, §9999.9999 Vetting, 20 Doctrinal Offices, Audiences, Bazaar, Dynasty, 6×5 Combat & Saves |
 | **[`docs/family-relationships.md`](docs/family-relationships.md)** | The *Domus Imperii*: Chat-able Spouse & Heirs, Household Brands, Asylum & Psychiatrist, Pets, Debt Sale & Animated Dice |
 | **[`docs/household-tavern-and-vice.md`](docs/household-tavern-and-vice.md)** | Living Household Goals & Events, Vetting Dossiers, Authority-Agent Life, Tavern/Alcohol & the Vice Economy (Soma, Nectar, Dust) |
+| **[`docs/undertaker-asylum-and-psychiatrist.md`](docs/undertaker-asylum-and-psychiatrist.md)** | **The Undertaker (*Libitinarius*), Insane Asylum & Psychiatrist (*Medicus Animi*)**: Silent Burn/Bury Rites, High Wages vs. Stigma, Hardened Spouses, Heir *Corpse Dread*, Brand Laundering & Dissident Containment |
 | **[`docs/skill-tree.md`](docs/skill-tree.md)** | The Six-Branch Schola of Doctrinal Mastery: All 30 Nodes across 6 Branches × 5 Tiers & 4 Active Combat Unlocks |
 | **[`docs/benevolence-engine.md`](docs/benevolence-engine.md)** | *Codex Morum* (§§M.1–M.9) & the Path of Clemency: Abolition, Emancipation, Democratization, *Iudicium Militum* & *Amnestia* |
 
@@ -123,6 +125,7 @@ Verified automatically by `src/game/docs.test.ts` — every repository guide is 
 | `README.md` | ✅ | ✅ |
 | `docs/ai-architecture-multi-llm-and-testing.md` | ✅ | ✅ |
 | `docs/artwork-gallery.md` | ✅ | ✅ |
+| `docs/culturae-and-civic-propaganda.md` | ✅ | ✅ |
 | `docs/doctrine-lore-expansion.md` | ✅ | ✅ |
 | `docs/eugenics-doctrine.md` | ✅ | ✅ |
 | `docs/feature-overview-good-and-evil.md` | ✅ | ✅ |
@@ -149,9 +152,10 @@ Verified automatically by `src/game/docs.test.ts` — every repository guide is 
 | `docs/family-relationships.md` | ✅ | ✅ |
 | `docs/torturer-role.md` | ✅ | ✅ |
 | `docs/household-tavern-and-vice.md` | ✅ | ✅ |
+| `docs/undertaker-asylum-and-psychiatrist.md` | ✅ | ✅ |
 | `docs/tournament-circuit-and-racing.md` | ✅ | ✅ |
 
-All 31 documents are present, uniform, illustrated, and readable in-game.
+All 33 documents are present, uniform, illustrated, and readable in-game.
 
 ---
 

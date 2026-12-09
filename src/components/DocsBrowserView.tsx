@@ -33,6 +33,7 @@ const VOLUME_GROUPS: VolumeGroup[] = [
     docIds: [
       'DOCUMENTATION',
       'README',
+      'culturae-and-civic-propaganda',
       'lore-doctrine-and-culture',
       'doctrine-lore-expansion',
       'feature-overview-good-and-evil',
@@ -47,6 +48,7 @@ const VOLUME_GROUPS: VolumeGroup[] = [
       'gameplay-complete-guide',
       'family-relationships',
       'household-tavern-and-vice',
+      'undertaker-asylum-and-psychiatrist',
       'skill-tree',
       'benevolence-engine',
     ],

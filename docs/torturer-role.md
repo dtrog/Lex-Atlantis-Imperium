@@ -71,4 +71,4 @@ For **`300 DA`**, Markus Vellus executes an archival erasure under **§2.10 (*Co
 | 3D Torture Dungeon & sequence timeline | `src/components/TortureDungeon3D.tsx`, `src/components/TortureStage3D.tsx`, `src/components/TortureSequenceTimeline.ts` |
 | Unit verification suites | `src/game/tortureEngine.test.ts`, `src/game/torturer.test.ts`, `src/game/torture3dScene.test.ts` |
 
-- See also: [`docs/latest-mechanics-guide.md`](latest-mechanics-guide.md), [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md), [`docs/ai-architecture-multi-llm-and-testing.md`](ai-architecture-multi-llm-and-testing.md)
+- See also: [`docs/undertaker-asylum-and-psychiatrist.md`](undertaker-asylum-and-psychiatrist.md), [`docs/latest-mechanics-guide.md`](latest-mechanics-guide.md), [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md), [`docs/ai-architecture-multi-llm-and-testing.md`](ai-architecture-multi-llm-and-testing.md)

@@ -42,10 +42,10 @@ test('DOCUMENTATION.md references only existing guide files', () => {
 });
 
 /** Every codex document carries the uniform Imperial Codex header and Markus Vellus archival voice. */
-test('all 31 documentation files follow the uniform Lex Atlantis Codex format', () => {
+test('all 33 documentation files follow the uniform Lex Atlantis Codex format', () => {
   const root = process.cwd();
   const docPaths = getAllDocPaths(root);
-  assert.ok(docPaths.length >= 31, `expected at least 31 docs, found ${docPaths.length}`);
+  assert.ok(docPaths.length >= 33, `expected at least 33 docs, found ${docPaths.length}`);
 
   for (const fullPath of docPaths) {
     const body = readFileSync(fullPath, 'utf8');
