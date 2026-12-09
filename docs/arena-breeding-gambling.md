@@ -68,6 +68,42 @@ Eight tournaments, one per kind of fighter (plus the freak show and the pram car
 - **The pram card** (`pram_spectacle`) is the maximum-evil bracket: equip a slave with humiliation gear, then pit them against a starved beast. A loss removes the slave and records an execution; the Gilded Pram demand targets this card directly.
 - **The chicken card** (`poultry_spectacle`) is the crowd's favourite humiliation: a condemned man — a slave, a broken gladiator, a fool in a chicken suit and a pram — set against a single battle-fed rooster. The "easy win" is the joke sold to the tiers. The rooster is deliberately weak (**0.35–0.85×** the man's power) so the man is expected to win; a loss ends him, **clawed to death in a spray of feathers**, records an execution, and queues his remains for the **Libitinarius**. The lowest fee and purse on the card list, and the highest humiliation spectacle (**+22**).
 - **The asylum, the captives and the Unterkind** are the arena's darkest suppliers. The **Ludi Asyli** wheel the mad into the sand — a wheelchair race before starved wolves, a paranoid housewife before the retiarius's net — for sheer ridicule and mayhem. The **Ludi Captivorum** hand prisoners of war (and their families) a blade instead of the block. The **Ludi Unterkind** loose eugenics-rejected orphans, branded **UNTERKIND** on the forehead, as fodder for the **Atlantis Mädchen's** first kills. Each card is lethal, and each fallen body is queued for the **Libitinarius**.
+
+### The Amphitheatrum's Suppliers — Example Cards
+
+The sand is fed by the Imperium's own machinery of ruin. A few of the matchups the Procurator will buy, by supplier:
+
+#### The Insane Asylum (*Ludi Asyli*)
+- **The Wheelchair Gauntlet** — a row of inmates strapped into stolen wheelchairs and released down a corridor of starved wolves. The crowd bets on who rolls farthest before the pack closes.
+- **The Retiarius and the Housewife** — a paranoid woman dragged from her kitchen and thrown before a trident-and-net man who has done this a hundred times. She fights with a chair-leg and her screams.
+- **The Would-Be Imperator** — a megalomaniac who believes he already sits the throne, given a wooden crown and a toy spear, and set against a real lion.
+- **The Bird** — an inmate who believes he can fly, carried to a launch platform and told to prove it over a pit of hyenas.
+- **The Choir of Voices** — a woman who hears the gods; on the sand the crowd's shouts *are* the voices, and she charges whatever they name.
+- **The Counting Man** — forced to count the archers' arrows aloud until the first one finds him. He tries to be accurate.
+- **The Drowned Man** — a man terrified of water, lashed to a plank above the flooded hypogeum while the sluices open.
+
+#### The Orphanages (*Ludi Unterkind*)
+- **First Blood** — the Atlantis Mädchen's coming-of-age: a branded *Unterkind* orphan is given a dull blade, and the Mädchen is told to make her first kill. The crowd cheers the child who dies slowest.
+- **The Branding** — orphans are marched onto the sand to have **UNTERKIND** burned into their foreheads while the tiers watch, and a beast is loosed at the end "so the last one runs."
+- **The Carousel** — children lashed to a spinning wheel of blades until one is left standing, and the Mädchen are told to cheer.
+- **The Puppet Play** — orphans dressed as foreign enemies and "defeated" by a beast, sold to the crowd as a mime of conquest.
+- **The Cradle Race** — prams pushed across the sand before hounds, the bets taken on which infant clears the middle.
+
+#### The State Security Commission (*Commissio Securitatis*)
+- **The Confessors' Card** — dissidents broken by *Zersetzung* who "confess" on the sand and are then handed a blade, to die "for the Imperator" and prove the Commission's mercy.
+- **The Traitor's Gauntlet** — a captured spy runs the guard's line of spears before being given to the beasts, so the state is seen to be even-handed.
+- **The Double Agent** — a turned spy made to fight the handler who recruited them, and then the family who never knew.
+- **The Loyalty Proof** — a suspect who must survive the sand to "prove" their innocence; the Commission does not expect them to.
+- **The Legio's Practice** — prisoners of war used as live targets for the *Legio Organica*, the cohort's drill written in blood.
+
+#### The Spouse & the Heirs (the Player's Own Blood)
+- **The Pram Card** — a disgraced consort in a diaper and pram, left to a starved beast for the throne's amusement.
+- **The Shield-Bearer** — the consort set between the sovereign and a beast, and told to hold the line.
+- **The Hostage Heir** — a child forced to fight to redeem the family name; the house rests on a small blade.
+- **The Rival Lover** — the consort forced to duel their own lover before the throne, and to win.
+- **The Redemption Bout** — an heir who shamed the house must win or be disowned; the crowd buys tickets to the disgrace.
+- **The Mädchen Cadet** — a gifted daughter sent to the camps, then to her first kill on the *Unterkind* sand.
+- **The War Contract** — the consort or an heir takes up the mercenary's or gladiator's trade for coin, and the sovereign watches for death or glory.
 - **Spliced slaves** — the Eugenicist's genetic experiments raise a slave's `geneticTier` (0–3). Tier 2+ slaves become eligible for the Ludi Monstrorum and carry the `spliced` / `monstrous` tags.
 - **Circuit records** — demand fulfilment/failure and humiliation counts persist in `arenaRecord`, so the crowd remembers what kind of showman you are.
 

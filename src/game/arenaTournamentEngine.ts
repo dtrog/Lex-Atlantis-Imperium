@@ -643,9 +643,9 @@ const OPPONENT_NAMES: Record<ArenaCategory, string[]> = {
   monstrum_match: ['Vat-Grown Minotaur', 'Spliced Chimera', 'Inbred Colossus', 'Screaming Homunculus', 'Two-Headed Pit Horror'],
   pram_spectacle: ['Starved Arena Lion', 'Man-Eating Panther', 'Ravenous Dire Wolf', 'Caspian Beast'],
   poultry_spectacle: ['Battle-Fed Rooster', 'Iron-Beak Cock', 'Cursed Capon', 'The Emperor’s Hen', 'Crow-of-Atlantis'],
-  ludi_asyli: ['Starved Arena Wolf', 'Ravenous Dire Wolf', 'The Retiarius', 'Caspian Beast', 'Feral Hyena'],
-  captivi_arena: ['Barbarian Champion', 'Foreign Warlord', 'Rival Captive', 'The Executor', 'Legion Deserter'],
-  unterkind_practice: ['The Unbolded Pupil', 'Arena Orphan', 'Eugenics Reject', 'The Branded', 'Mädchen Cadet'],
+  ludi_asyli: ['Starved Arena Wolf', 'Ravenous Dire Wolf', 'The Retiarius', 'Caspian Beast', 'Feral Hyena', 'The Would-Be Imperator', 'The Bird', 'The Counting Man', 'The Choir of Voices', 'The Drowned Man'],
+  captivi_arena: ['Barbarian Champion', 'Foreign Warlord', 'Rival Captive', 'The Executor', 'Legion Deserter', 'The Confessor', 'The Traitor', 'The Double Agent'],
+  unterkind_practice: ['The Unbolded Pupil', 'Arena Orphan', 'Eugenics Reject', 'The Branded', 'Mädchen Cadet', 'First Blood', 'The Carousel Child', 'The Puppet'],
   cruelty_match: ['Starved Arena Lion', 'Man-Eating Panther', 'Ravenous Dire Wolf'],
 };
 
