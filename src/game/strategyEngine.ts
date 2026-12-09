@@ -41,6 +41,7 @@ import { stepInfrastructureThreats } from './infrastructureThreats';
 import { stepMarkusTutor } from './markusTutorEngine';
 import { stepUndertakerLife } from './undertakerLifeEngine';
 import { stepWarProfessions } from './warProfessionEngine';
+import { stepMadchenTraining } from './madchenEngine';
 import { recordDeed } from './deedsEngine';
 import { stepSlaveEconomy } from './slaveEconomyEngine';
 import { decayAetherHoarding, stepImperialFinance } from './financeEngine';
@@ -3310,13 +3311,15 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   applyEndingState(withMood);
   return stepMarkusTutor(
     stepUndertakerLife(
-      stepWarProfessions(
-        stepVice(
-          stepTavern(
-            stepAuthorityLife(
-              stepFamilyLife(
-                stepArenaDemand(
-                  stepImperialMissions(stepImperatorTemperament(stepSpouseDynamics(stepInfrastructureThreats(withMood))))
+      stepMadchenTraining(
+        stepWarProfessions(
+          stepVice(
+            stepTavern(
+              stepAuthorityLife(
+                stepFamilyLife(
+                  stepArenaDemand(
+                    stepImperialMissions(stepImperatorTemperament(stepSpouseDynamics(stepInfrastructureThreats(withMood))))
+                  )
                 )
               )
             )

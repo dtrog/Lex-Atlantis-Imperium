@@ -389,6 +389,8 @@ export interface DynastyHeir {
   /** Combat experience from arena bouts and battles. */
   combatXp?: number;
   combatLevel?: number;
+  /** The Atlantis Mädchen — elite training for girls of promise (§2.10). */
+  madchen?: { enrolled: boolean; trainingCycles: number; graduated: boolean };
   /** A generated character sketch (personality) for chat and the lineage UI. */
   persona?: string;
   /** A generated backstory for chat and the lineage UI. */

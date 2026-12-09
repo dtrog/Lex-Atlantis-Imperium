@@ -9,6 +9,7 @@
  */
 import type { CampaignState, WarProfession, WarProfessional, WarTargetKind } from './types';
 import { consumeSentient, hashString } from './beastLabEngine';
+import { isGraduatedMadchen } from './madchenEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -52,7 +53,13 @@ function fightingPower(campaign: CampaignState, prof: WarProfessional): number {
     return (agent?.stats?.might ?? 5) + (agent?.stats?.agility ?? 5);
   }
   const heir = campaign.dynasty.heirs.find((h) => h.id === prof.targetId);
-  return (heir?.stats.might ?? 5) + (heir?.stats.agility ?? 5) + (heir?.combatLevel ?? 0) * 3;
+  return (heir?.stats.might ?? 5) + (heir?.stats.agility ?? 5) + (heir?.combatLevel ?? 0) * 3 + (isGraduatedMadchen(heir) ? 8 : 0);
+}
+
+/** A graduated Atlantis Mädchen — the elite blade of the Imperium (§2.10). */
+function isEliteBlade(campaign: CampaignState, prof: WarProfessional): boolean {
+  if (prof.targetKind !== 'heir') return false;
+  return isGraduatedMadchen(campaign.dynasty.heirs.find((h) => h.id === prof.targetId));
 }
 
 /**
@@ -119,7 +126,8 @@ function resolveBout(campaign: CampaignState, prof: WarProfessional): 'glory' | 
   const winChance = clamp(power / (power + foe), 0.2, 0.85);
   if (roll < winChance) return 'glory';
   const deathRoll = ((hashString(prof.id + ':death') + campaign.cycle * 53 + prof.fights * 7) % 100) / 100;
-  const deathChance = prof.targetKind === 'player' ? 0.12 : 0.15;
+  // A graduated Mädchen fights with deceptive innocence — the elite survive.
+  const deathChance = prof.targetKind === 'player' ? 0.12 : isEliteBlade(campaign, prof) ? 0.08 : 0.15;
   return deathRoll < deathChance ? 'death' : 'wound';
 }
 
@@ -144,8 +152,9 @@ export function sendToFight(
     return { state: campaign, ok: false, report: null, message: 'That professional is not fighting.' };
   }
   const outcome = resolveBout(campaign, prof);
-  const glory = outcome === 'glory' ? 6 + prof.wins : 0;
-  const pay = outcome === 'glory' ? prof.payPerFight : 0;
+  const elite = isEliteBlade(campaign, prof);
+  const glory = outcome === 'glory' ? 6 + prof.wins + (elite ? 5 : 0) : 0;
+  const pay = outcome === 'glory' ? prof.payPerFight + (elite ? 30 : 0) : 0;
 
   let state: CampaignState = {
     ...campaign,

@@ -43,6 +43,7 @@ import { faithTier } from '../game/religionEngine';
 import { pendingRemains, canTendTheDead } from '../game/undertakerEngine';
 import { UNDERTAKER_WAGE, spouseToleratesUndertaking } from '../game/undertakerLifeEngine';
 import { warProfessionals } from '../game/warProfessionEngine';
+import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from '../game/madchenEngine';
 import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
 import { canPerformAction } from '../game/actionGating';
@@ -157,6 +158,7 @@ interface PolityViewProps {
     targetId?: string
   ) => void;
   onSendToFight: (professionalId: string) => void;
+  onEnrollMadchen: (heirId: string) => void;
   onSpawnOperative: (roleId: OperativeRoleId) => void;
   onDismissOperative: (operativeId: string) => void;
   onAscendAsHeir: (heirId: string) => { ok: boolean; message: string };
@@ -317,6 +319,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onDisposeAllRemains,
   onTakeUpWarProfession,
   onSendToFight,
+  onEnrollMadchen,
   onSpawnOperative,
   onDismissOperative,
   onAscendAsHeir,
@@ -1303,17 +1306,37 @@ export const PolityView: React.FC<PolityViewProps> = ({
           )}
         </div>
         {campaign.dynasty.heirs.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {campaign.dynasty.heirs.slice(0, 6).map((h) => (
-              <button
-                key={h.id}
-                type="button"
-                onClick={() => onTakeUpWarProfession('gladiator', 'heir', h.id)}
-                className="px-2 py-1 rounded text-[10px] font-display border border-[#4A3E33] bg-[#15121A] text-[#C6BAA6]"
-              >
-                Send {h.name} to the arena
-              </button>
-            ))}
+          <div className="space-y-1">
+            {campaign.dynasty.heirs.slice(0, 6).map((h) => {
+              const madchenReady = !h.madchen?.enrolled && hasMadchenPotential(h).potential;
+              return (
+                <div key={h.id} className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onTakeUpWarProfession('gladiator', 'heir', h.id)}
+                    className="px-2 py-1 rounded text-[10px] font-display border border-[#4A3E33] bg-[#15121A] text-[#C6BAA6]"
+                  >
+                    Send {h.name} to the arena
+                  </button>
+                  {madchenReady && (
+                    <button
+                      type="button"
+                      onClick={() => onEnrollMadchen(h.id)}
+                      className="px-2 py-1 rounded text-[10px] font-display border border-[#8C4B7A] bg-[#1E1420] text-[#E6C7F5]"
+                    >
+                      Send {h.name} to the Atlantis Mädchen
+                    </button>
+                  )}
+                  {h.madchen?.enrolled && (
+                    <span className="px-2 py-1 rounded text-[10px] font-mono-num border border-[#8C4B7A] bg-[#1E1420] text-[#E6C7F5]">
+                      {h.madchen.graduated
+                        ? 'Atlantis Mädchen · elite'
+                        : `Atlantis Mädchen camp ${h.madchen.trainingCycles}/${MADCHEN_TRAINING_CYCLES}`}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
         {warProfessionals(campaign).length > 0 && (
