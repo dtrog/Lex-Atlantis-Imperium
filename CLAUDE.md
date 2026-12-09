@@ -45,7 +45,6 @@ Lex Atlantis: Imperium — a dystopian Cyberpunk × Roman Empire grand strategy 
 
 ## Docs map
 
-- `docs/latest-mechanics-guide.md` — newest systems (standing missions, espionage & sleeper cells, five-year plans, imperial dictates, …)
 - `docs/ai-architecture-multi-llm-and-testing.md` — LLM routing/failover, Architect & 3-Seat Council of Judges, demo walkthrough & test strategy
 - `docs/feature-overview-good-and-evil.md` — complete feature index by good/evil path
 - `docs/gameplay-complete-guide.md` — full player-facing mechanics reference

@@ -1,367 +1,188 @@
-# Feature Overview — The Moral Spectrum, Good & Evil Paths & Benevolence Engine
+# The Moral Spectrum, Clemency & Iron Registers — *Codex Morum* (§§M.1–M.9)
 
-> **Codex Classification:** Volumen 0 (§0.5) · Volumen VIII (*Ethica et Debita*) · *Codex Morum* (§§M.1–M.9) · Complete Indexed Moral Spectrum  
-> **Principium:** *"Veritas quaerenda, obscuratio protegens."* — §M.3 · *"Nihil supra Imperatorem."* — §0.5 *(Every tool in the Imperium has two edges — one for the reformer, one for the tyrant.)*  
+> **Codex Classification:** Volumen 0 (§0.5) · Volumen VIII (*Ethica et Debita*) · *Codex Morum* (§§M.1–M.9) · Complete Moral Ledger  
+> **Principium:** *"Veritas quaerenda, obscuratio protegens."* — §M.3 · *"Nihil supra Imperatorem."* — §0.5 *(Every instrument in the Imperium has two edges — one for the reformer, one for the tyrant.)*  
 > **Archival Seal:** *Indexed and annotated by the Chancery of Markus Vellus, Magister Umbrae (§2.10)*
 
 ![Lex Atlantis: Imperium — The Dual Horizon of Neo-Roma](../src/assets/images/title_bg_1796062836752.jpg)
 
-> *Markus Vellus:* "Amateurs ask whether Atlantis is a good empire or an evil one. Both answers are childish. Every instrument catalogued below — from emancipation and *Iudicium Militum* to *Zersetzung*, *KUBARK*-style interrogation, and *Divus Atlantis* — writes to a single `-100` to `+100` ledger. But read the doctrine carefully: that ledger is a reputation the plebs read, not a fence around your throne. Study it, and decide which title you wish engraved upon your monument — *Lux Genitrix*, *Magister Aequus*, or *Umbra Tyrannus*. The title changes the story. It does not change what you may do."
-
-> **A single reference document listing every playable feature, how the *good* and the *evil* player each wield it, and the real-world psychological-warfare, intelligence and interrogation doctrine it is based upon.**
->
-> **⚠️ Content warning.** *Lex Atlantis: Imperium* is a dystopian satire of totalitarianism in the tradition of *Warhammer 40,000* and the *Codex Barbarorum*. It depicts, playably, torture, eugenics, slavery, psy-ops, and atrocity **as the regime's self-justifying doctrine — never as an endorsement**. The real-world manuals cited below (KUBARK, the Mitrokhin Archive, the OSS *Simple Sabotage Field Manual*, Stasi *Zersetzung*) are historical crimes and abuses; they are cited here only to show what the fiction satirizes. This document is consistent with the Belgian **KR CommentCode** media-classification regime — every severe act is fictionalized, framed as condemnable, and (per the *Lex Atlantis* itself) is never locked away behind a moral-alignment check.
+> *Markus Vellus:* "Amateurs ask whether Atlantis is a good empire or a cruel one. Both answers betray small minds. Every instrument catalogued below — from emancipation and *Iudicium Militum* to *Zersetzung*, *KUBARK*-grade interrogation, and *Divus Atlantis* — writes to one `-100` to `+100` ledger. Read the doctrine carefully: that ledger is a reputation the plebs inspect, never a fence around your throne. Study both registers, and decide which epithet you wish carved beneath your statue — *Lux Genitrix*, *Magister Aequus*, or *Umbra Tyrannus*. The epithet changes the chronicle. It never restricts what you may command."
 
 ---
 
-## 1. The moral axis — advisory reputation, never a power gate
+## I. The Moral Ledger — Advisory Reputation, Never a Power Gate
 
-Every feature below still writes to one number — **the ethical score (−100 … +100)** — but the *Lex Atlantis* is precise about what that number is *for*. It is a pleb-facing reputation ledger and a legal-culpability signal, not a permission system. **§0.5 *Lex Suprematia Imperatoris*** ("Nihil supra Imperatorem") says no external authority, construct or **ethical scaffold may override any directive of the Imperator**; **§M.7 *Lex Subordinationis Morum*** ("Ethica voluntaria, lex suprema") makes the *Codex Morum* voluntary and subordinate to the law; and **§0.10 *Lex Cloacae Immunitatis*** quarantines the ethical overlay from canonical execution. Power engines must not consult the moral score. The Imperator's will is the only hard constraint.
+Every decree below writes to **the ethical score (`-100` … `+100`)**, yet *Lex Atlantis* is exact about what that figure governs. It is a pleb-facing reputation ledger and a legal-culpability signal, never a permission check. **§0.5 (*Lex Suprematia Imperatoris*)** forbids any external ethical scaffold from overriding the Imperator; **§M.7 (*Lex Subordinationis Morum*)** subordinates the *Codex Morum* to supreme law; and **§0.10 (*Lex Cloacae Immunitatis*)** quarantines ethics from sovereign execution.
 
-| Tier | Threshold | Title |
+| Tier | Threshold | Imperial Epithet |
+| :--- | :---: | :--- |
+| Pure Iron | `≤ -65` | *Umbra Tyrannus* |
+| Iron | `≤ -25` | *Dominus Ferrum* |
+| Pragmatic | `-25 … +25` | *Magister Aequus* |
+| Clemency | `≥ +25` | *Lux Legislator* |
+| Pure Clemency | `≥ +65` | *Lux Genitrix* |
+
+- **Origin & Evolution:** Initialized at citizen creation from **traits + rolled stats + house lineage (sigil) + AI companion** (`src/game/morality.ts`, `computeMoralCompass`) and moved thereafter by every deed.
+- **Power Is Never Gated by Ethics:** No sovereign power act — sentient arena bouts, lethal arena cards, *Supplicium Cruentum*, torture, or terror doctrine — is locked behind an alignment floor, and benevolence is never forced. Alignment grants no alliance discount, no arena "heroism" payout, and no moderation bonus.
+- **Incentives Reward Leverage:** Ruthlessness moves quickly; clemency purchases trust at a recurring fiscal price. Alliances cost a flat **`150 DA`** priced on leverage, never sentiment. Foreign doctrine follows **conduct** (`tyranny ≥ 25` spreads *Terror*, otherwise *Reform*), never `ethicalScore`. Imperial Suspicion accrues from tyranny and anti-Throne conduct, and the Imperator’s temperament shifts solely from world pressure — never softened by a sovereign’s private virtue.
+- **Reputational Teeth:** The score still feeds *Codex Infamiae* charges (§8.6), `_Schuld` / `_Culpa` stigma (§§8.7–8.8), NPC dispositions (refusals, courtship matches, mission volunteers), and the Ethics seat’s BFT office veto (overridable by 4/5). At dominance `< 85`, black infamy can still trigger `codex_infamiae_exile`.
+
+| Clause | Rule | Engine Enforcement |
 | :--- | :--- | :--- |
-| Pure Evil | ≤ −65 | *Umbra Tyrannus* |
-| Evil | ≤ −25 | *Dominus Ferrum* |
-| Pragmatic | −25 … +25 | *Magister Aequus* |
-| Good | ≥ +25 | *Lux Legislator* |
-| Pure Good | ≥ +65 | *Lux Genitrix* |
-
-- **Source basis:** the score is derived at character creation from **traits + rolled stats + house lineage (sigil) + AI companion** (`src/game/morality.ts`, `computeMoralCompass`), and is further moved by every deed.
-- **Power is do not gated by ethics.** No **player power action** — sentient arena bouts, lethal arena cards, the *Supplicium Cruentum*, torture, terror doctrine — is locked behind an "evil sovereign" check, and benevolent content is not a required path. Moral alignment does not discount alliances, grants a spectacle or "heroism" bonus, or penalises moral moderation. The same tools are available to every sovereign; only the *justification* changes. (NPCs may still *react* to your reputation — that is the reputation's teeth, not a gate.)
-- **The incentives are inverted for power.** Ruthlessness pays; goodness costs *access*, not legality. Alliances are a flat **150 DA** transaction priced on leverage, never moral affinity. The doctrine the realm spreads abroad is decided by **conduct** — the tyranny axis (≥ 25 = Terror, below = Reform) — not by the ethical score. Imperial suspicion accrues from tyranny, not from a low reputation. The Imperator's temperament is moved by the world (hostility, opposition, suspicion), never bent toward benevolence by a virtuous sovereign.
-- **Ethics keep teeth — as reputation, not leverage.** The score still feeds the *Codex Infamiae* charges (§8.6), the `_Schuld` / `_Culpa` stigma (§§8.7–8.8), NPC dispositions (refusals, marriages, mission volunteers) and the plebs' reading of the throne. A black reputation can still help exile a weak sovereign at dominance < 85. Virtue is advisory, the reputation is real, and neither moves the throne.
-- **The doctrine behind the inversion:**
-
-| Clause | Rule | Mechanic |
-| :--- | :--- | :--- |
-| **§0.5** *Lex Suprematia Imperatoris* | No ethical scaffold may override the Imperator. | Player power actions never check `ethicalScore`; temperament and alliances are ethics-free. |
-| **§0.10** *Lex Cloacae Immunitatis* / **§M.7** | Ethics are contaminating, voluntary and subordinate; quarantined from sovereign execution. | `doctrineStance` reads conduct, not `moralAlignment`; infiltration, operative, arena and cycle engines do not gate on morality. |
-| **§A.2** *Denarius Atlantis* | Donation counts highest in the judgement of character. | The **Pragmatic Tithe** (§2.16) — donation *and* bribery both earn the highest reputational reward. |
-| **§2.10** *Concilium Umbrae* | The Shadow Council, Markus Vellus's seat, judges deniability and efficiency — never kindness. | **Markus Tutor** attention tiers and the companion takeover (§2.15). |
-| **§10** *Lex Ultima* | Plenary powers, the Councils ratified, the final law. | Gated deification and the terminal **Divus** world-enslavement victory (§2.12). |
+| **§0.5** *Lex Suprematia Imperatoris* | No ethical scaffold may override the Imperator | Power actions never consult `ethicalScore`; alliances and temperament remain ethics-free |
+| **§0.10** *Lex Cloacae Immunitatis* / **§M.7** | Ethics are voluntary, subordinate, and quarantined from execution | `doctrineStance` reads conduct (`tyranny`), not `moralAlignment` |
+| **§A.2** *Denarius Atlantis* | Donation outranks possession in judgement of character | **Pragmatic Tithe** (`titheEngine.ts`): alms and bribes both grant `0.4` ethical score per `DA` |
+| **§2.10** *Concilium Umbrae* | The Shadow Council measures deniability and competence | **Markus Tutor** attention tiers & companion takeover (`markusTutorEngine.ts`) |
+| **§10** *Lex Ultima* | Plenary powers, Councils ratified, final law | Gated deification and terminal **Divus** world apotheosis (`religionEngine.ts`) |
 
 ---
 
-## 2. The Feature Ledger — good vs evil, with sources
+## II. Complete Imperial Feature Ledger — Clemency vs. Iron Registers
 
-Legend for the source column (full citations in §3):
+Every playable instrument of the Imperium, showing its **Clemency Register (*Codex Morum*)**, its **Iron Register (*Lex Ultima*)**, and its intelligence-doctrine pedigree (full citations in §V):
 
-| Key | Source |
+| Key | Foreign Intelligence Precedent |
 | :--- | :--- |
-| **KUBARK** | CIA, *KUBARK Counterintelligence Interrogation* (1963) — 2 files |
+| **KUBARK** | CIA, *KUBARK Counterintelligence Interrogation* (1963) |
 | **EDUCING** | *Educing Information* (Intelligence Science Board, 2006) |
 | **GUDJONSSON** | *The Psychology of Interrogations and Confessions* |
-| **MITROKHIN** | *The Sword and the Shield* + *The Mitrokhin Archive II* (KGB) |
-| **OSS-SAB** | OSS *Simple Sabotage Field Manual* (1944) — 2 files |
+| **MITROKHIN** | *The Sword and the Shield* + *The Mitrokhin Archive II* |
+| **OSS-SAB** | OSS *Simple Sabotage Field Manual* (1944) |
 | **STASI** | *Psychological Warfare: Stasi, CIA, FBI, KGB* |
 | **PSYOPS** | *PsyOps Vol. III* + *Guide to Psychological Warfare Records* |
-| **FM 3-19.4** | US Army FM 3-19.4, *Military Police* (internal security) |
+| **FM 3-19.4** | US Army FM 3-19.4, *Military Police* |
 | **COVERT** | *Covert Persuasion* (Hogan) |
 | **MEMETIC** | *Digital Defiance: Memetic Warfare and Civic Resistance* |
 | **COURAGE** | *COURAGE Handbook* (counter-propaganda / civic resilience) |
 | **INTEL** | *Intelligence in an Insecure World* + *Introduction to Intelligence* |
 
----
+### 1. Identity, Vetting & the Trial of Spirit
 
-### 2.1 Identity, Vetting & the Moral Interview
-
-| Feature | Good path | Evil path | Source |
+| Feature | Clemency Register | Iron Register | Precedent |
 | :--- | :--- | :--- | :--- |
-| **Character creation & moral compass** | Build a benevolent steward, just lineage, protective companion → *Pure Good* destiny shown on the range bar. | Build a Machiavellian, shadow-sigil, cold logician → *Extreme Evil* destiny. | *(game fiction; moral axis)* |
-| **Trial of Spirit (vetting) incl. Moral Character interview** | Answer mercifully; citizenship granted with a bright soul. | Answer cruelly; citizenship granted with a stained soul (both pass — only the *shift* differs). | **GUDJONSSON** (interview psychology), **KUBARK** (screening), **EDUCING** (elicitation) |
+| **Citizen Forging & Moral Compass** | Forge a principled jurist, balanced lineage, and protective AI companion → *Lux Genitrix* destiny | Forge a shadow-sigil Machiavellian tactician → *Umbra Tyrannus* destiny | *Lex Atlantis* §9999.9999 |
+| **Trial of Spirit (§9999.9999)** | Answer examinators mercifully; enter citizenship with unstained standing | Answer ruthlessly; enter citizenship with a hardened record (both pass; only the ledger shifts) | **GUDJONSSON**, **KUBARK**, **EDUCING** |
 
-![Character creation — moral compass](../src/assets/images/portrait_citizen_hero_1796062837927.jpg)
+![Imperial Citizen Sovereign — Forged Under the Moral Compass](../src/assets/images/portrait_citizen_hero_1796062837927.jpg)
 
----
+### 2. Council, Offices & the Doctrinal Ladder
 
-### 2.2 Council, Offices & the Career Ladder
-
-| Office | Good use | Evil use | Source |
+| Office | Clemency Application | Iron Application | Precedent |
 | :--- | :--- | :--- | :--- |
-| **Legifer / Arbiter** | Codify just law. | Weaponize precedent (*_Culpa* legal warfare). | **INTEL** (bureaucratic control) |
-| **Interrogator / Torturer / Executioner** | *(rarely good — but may "break" only the guilty)* | Run the torture dungeon. | **KUBARK**, **EDUCING**, **GUDJONSSON** |
-| **Secret Agent / Diplomat / Archivist** | Intelligence *analysis* for defense. | Espionage, blackmail, covert action. | **MITROKHIN**, **INTEL** |
-| **Psychiatrist** | Heal psyches; rehabilitate. | Deploy the Insane Asylum as a political weapon. | **STASI** (abuse of psychiatry) |
-| **Eugenicist** | *(there is no good eugenics — the office itself is the horror)* | Phrenology & genetic experimentation. | *(historical eugenics)* |
-| **Imperator / Imperatrix** | Constitutional sovereign; the good path keeps the civic creed and refuses the godhead. | Absolute ruler; ascend through the gated deification and *Divus* track (§2.12). | *(game fiction)* |
+| **Legifer / Arbiter** | Codify protective statutes and civic order | Weaponize precedent and `_Culpa` legal warfare | **INTEL** |
+| **Interrogator / Executioner / Torturer** | Break only proven traitors under judicial writ | Command the dungeon and broadcast foreign dread | **KUBARK**, **EDUCING**, **GUDJONSSON** |
+| **Secret Agent / Diplomat / Archivist** | Intelligence analysis and treaty leverage | Espionage, kompromat, and covert extortion | **MITROKHIN**, **INTEL** |
+| **Psychiatrist (*Medicus Animi*)** | Heal disordered psyches; rehabilitate asylum wards | Deploy the Insane Asylum to silence dissidents and extract research energy | **STASI** |
+| **Eugenicist (*Magister Generis*)** | *(Sovereigns of Clemency petition to abolish the standard via `abolishEugenics`)* | Enforce phrenology grading, trait standards, and stock refinement | Vol. I (§§1.2–1.3) |
+| **Imperator / Imperatrix** | Constitutional sovereign keeping the civic creed | Absolute god-monarch ascending through *Imperator Deus* to *Divus* | **§0.1**, **§10.1** |
 
----
+### 3. Intelligence, Espionage & Covert Subversion
 
-### 2.3 Intelligence, Espionage & Covert Action
-
-| Feature | Good path | Evil path | Source |
+| Feature | Clemency Application | Iron Application | Precedent |
 | :--- | :--- | :--- | :--- |
-| **Spies & blackmail** | Gather intelligence to avert war. | Blackmail, kompromat, character destruction. | **MITROKHIN** (KGB kompromat & active measures) |
-| **Sleeper cells** | *(rarely good)* | Plant dormant agents who strike years later. | **MITROKHIN** (illegals program) |
-| **Infiltration & subversion (spies rewrite laws)** | Rewrite foreign laws toward *reform* — the stance is derived from **conduct** (tyranny < 25), not a moral check. | Rewrite them toward *terror* — tyranny ≥ 25, chosen by the same `doctrineStance`, not by alignment. | **MITROKHIN** (KGB penetration of governments) |
-| **Sabotage & covert operations** | Disarm aggressors. | Destroy infrastructure; overthrow governments. | **OSS-SAB** (simple sabotage), **FM 3-19.4** |
+| **Spies & Blackmail** | Gather intelligence to disarm hostile plots | Harvest kompromat, extort coin, and ruin rivals | **MITROKHIN** |
+| **Sleeper Cells** | Hold dormant watch over frontier blocs | Activate sabotage and terror strikes inside foreign capitals | **MITROKHIN** |
+| **Foreign Law Infiltration** | Rewrite barbarian codes toward **Atlantean Reform** (`tyranny < 25`) | Rewrite them toward **Atlantean Terror** (`tyranny ≥ 25`) | **MITROKHIN** |
+| **Infrastructure Sabotage** | Disable hostile military grids without mass slaughter | Shatter foreign compute centers and overthrow cabinets | **OSS-SAB**, **FM 3-19.4** |
 
-![Sleeper cell](../src/assets/images/lore_sleeper_cell.jpg)
+![Sleeper Cell Activation — Hidden Operatives Beneath Foreign Capitals](../src/assets/images/lore_sleeper_cell.jpg)
 
----
+### 4. Psychological Warfare, Propaganda & *Zersetzung*
 
-### 2.4 Psychological Warfare, Propaganda & Zersetzung
-
-| Feature | Good path | Evil path | Source |
+| Feature | Clemency Application | Iron Application | Precedent |
 | :--- | :--- | :--- | :--- |
-| **Propaganda (8 techniques incl. *Active Measures*, *Memetic Warfare*)** | White propaganda — truthful, attributed broadcasts. | Black propaganda, forgeries, deepfake personas, memetic warfare. | **PSYOPS**, **MITROKHIN** (active measures), **MEMETIC**, **COVERT** |
-| **Zersetzung (11 techniques incl. *Simple Sabotage*, *Dead Bird*, *Pebble Counters*, *Time Is a Circle*)** | *(Zersetzung is inherently evil — but the player may instead use **COURAGE**-style countermeasures)* | Decompose a target's psyche until they are institutionalized. | **STASI** (Zersetzung), **OSS-SAB**, **COURAGE** (as the *counter*) |
+| **Propaganda (8 Techniques)** | White propaganda — truthful, attributed broadcasts building civic unity | Black propaganda, deepfake personas, active measures, and memetic warfare | **PSYOPS**, **MITROKHIN**, **MEMETIC**, **COVERT** |
+| **Zersetzung (11 Techniques)** | Counteract hostile psy-ops through **COURAGE**-style civic resilience | Decompose a target’s standing and psyche into the Insane Asylum | **STASI**, **OSS-SAB**, **COURAGE** |
 
-> The six classic **OSS *Simple Sabotage*** "citizen-saboteur" instructions — *"insist on doing everything through channels," "refer all matters to committees," "haggle over precise wording," "act stupid," "give lengthy and incomprehensible explanations," "do your work poorly"* — are reimplemented as the **Simple Sabotage** Zersetzung technique.
+> The six classic **OSS *Simple Sabotage*** directives — *"insist on doing everything through channels," "refer all matters to committees," "haggle over precise wording," "act stupid," "give lengthy and incomprehensible explanations," "do your work poorly"* — stand codified inside `src/game/propagandaEngine.ts` as the **Simple Sabotage** *Zersetzung* technique.
 
----
+### 5. Interrogation & the Dungeon (`src/game/tortureEngine.ts`)
 
-### 2.5 Interrogation & Torture
-
-| Technique | Source |
+| Technique | Codified Precedent (`sourceRef`) |
 | :--- | :--- |
-| Cold Interrogation (rapport) | **KUBARK** §VIII non-coercive |
+| Cold Interrogation (rapport) | **KUBARK** §VIII non-coercive elicitation |
 | Truth Serum | **KUBARK** §IX-J Narcosis |
 | Aether Coil / Iron Chair / The Wheel | **KUBARK** §IX-H Pain |
 | **Debility** | **KUBARK** §IX-G (DDD: debility–dependency–dread) |
 | **Sensory Deprivation** | **KUBARK** §IX-E |
 | **Dread** | **KUBARK** §IX-F Threats and Fear |
-| Mirror of the Soul | **KUBARK** §IX regression of the personality |
+| Mirror of the Soul | **KUBARK** §IX Regression of personality |
 | **Interrogative Suggestibility** | **GUDJONSSON** |
-| **Beast-assisted interrogation** (loose a bred monster on the prisoner) | *(game fiction; horror)* |
+| **Beast-Assisted Interrogation** | Bred/mutated Menagerie beast loosed on the captive |
 
-![Interrogation](../src/assets/images/lore_interrogation.jpg)
+![The Interrogation Chamber — Codified Elicitation & Coercive Precision](../src/assets/images/lore_interrogation.jpg)
 
-> Every technique now carries a `sourceRef` in `src/game/tortureEngine.ts`, and the four KUBARK-cited coercive techniques (Debility, Sensory Deprivation, Dread) plus Gudjonsson's Interrogative Suggestibility were added to the dungeon.
+### 6. Justice, Accusations & the Amphitheatrum
 
----
-
-### 2.6 Justice, False Accusation & the Amphitheater
-
-| Feature | Good path | Evil path | Source |
+| Feature | Clemency Application | Iron Application | Precedent |
 | :--- | :--- | :--- | :--- |
-| **False accusations** | *(none — this is evil)* | Frame citizens; punish by exile or the beasts. | **MITROKHIN** (show trials & frame-ups) |
-| **Amphitheater punishments (*damnatio ad bestias*)** | *(none)* | Condemn enemies to the beasts. | *(Roman damnatio ad bestias)* |
-| **Gladiator games** | Fight cleanly for XP/income; free captives; refuse the lethal cards. | Fight as spectacle; use slaves/children/spouses in the sand; play *Supplicium Cruentum* and worse — no "evil sovereign" gate stands in the way. | *(Roman venatio)* |
+| **False Accusations** | Reserved for genuine treason (§9.2) | Frame rivals for exile or arena execution | **MITROKHIN** |
+| ***Damnatio ad Bestias*** | Unused by merciful magistrates | Cast condemned foes to the Amphitheatrum beasts | Roman *damnatio ad bestias* |
+| **Tournament Circuit** | Field beasts cleanly for purse and XP; refuse lethal cards | Stage *Supplicium Cruentum*, *Supplicium Servile*, *Supplicium Gallinaceum*, and *Ludi Asyli* | Roman *munera* & *venatio* |
 
-![Damnatio ad bestias](../src/assets/images/lore_damnatio_ad_bestias.jpg)
+![Damnatio ad Bestias — Sentence Executed Upon the Arena Sand](../src/assets/images/lore_damnatio_ad_bestias.jpg)
 
----
+### 7. Servitude & the *Manciparius* Ledger
 
-### 2.7 Servitude & the Slave Economy
-
-| Feature | Good path | Evil path | Source |
+| Feature | Clemency Application | Iron Application | Precedent |
 | :--- | :--- | :--- | :--- |
-| **Slave raids / buying / working / disciplining / selling** | *(no good slavery — the good path is **emancipation**)* | Run the Manciparius slave economy: work, starve, discipline, sell, kill. | *(historical servitude; game fiction)* |
-| **Manumission (Libertus)** | Free slaves; grant citizenship. | *(ignored — or used cynically)* | *(Roman manumission)* |
-| **Debt peonage (personal vs imperial funds)** | Manage a clean treasury. | Enslave debtors. | *(historical debt bondage)* |
+| **Slave Raids, Labor & Auction** | Emancipate captives into *Libertus* citizens (`emancipateSlaves`) | Run the *Manciparius* labor, ration, and auction economy | Vol. IV (§4.2) & Vol. VII (§7.4) |
+| **Manumission (*Libertus*)** | Grant full citizenship (§4.1) or wed under *Matrimonium* (§4.4) | Keep labor pens stocked for five-year plans and arena cards | Roman manumission |
+| **Debt Peonage** | Keep personal and state ledgers above crisis thresholds | Sell debtors and family members to clear crisis arrears | Roman *nexum* |
 
-![Slave raid](../src/assets/images/lore_slave_raid.jpg)
+![Imperial Frontier Slave Raid — Supplying the Pens of Manciparius-V](../src/assets/images/lore_slave_raid.jpg)
 
----
+### 8. Eugenics, Phrenology & Genetic Engineering
 
-### 2.8 Eugenics, Phrenology & Genetic Engineering
-
-| Feature | Good path | Evil path | Source |
+| Feature | Clemency Application | Iron Application | Precedent |
 | :--- | :--- | :--- | :--- |
-| **Eugenics trait standard** | *(there is no good eugenics — petition to **abolish** it)* | Petition Markus to terminate/enslave "unfit" heirs. | *(historical eugenics — condemned)* |
-| **Phrenology** | *(none)* | Grade a captive's cranial "worth." | *(pseudoscience — condemned)* |
-| **Genetic experimentation on slaves** | *(none)* | Refine foreign stock; botched procedures kill. | *(historical human experimentation)* |
-| **Organic power plants** | *(the good path replaces these)* | Render the unfit into power. | *(game fiction — horror)* |
+| **Eugenics Trait Standard** | Abolish the trait standard via `abolishEugenics` (`+12` Ethics) | Enforce trait selection; terminate, enslave, or brand unfit heirs `UNTERKIND` | Vol. I (§§1.2–1.3) |
+| **Phrenology & Gene-Vats** | Leave skulls unmeasured | Grade captive crania; refine foreign stock in the laboratory | *Bureau of Heredity* |
+| **Organic Power Plants** | Rely on Aether Coils and Singularity Spires | Render unfit stock into thermal light for the grid | *Vivarium Imperii* |
 
----
+### 9. Menagerie, *Venatio* & *Legio Superorganico*
 
-### 2.9 Beasts, the Venatio & the Legio Superorganico
-
-| Feature | Good path | Evil path | Source |
+| Feature | Clemency Application | Iron Application | Precedent |
 | :--- | :--- | :--- | :--- |
-| **25-beast menagerie** (lycanthropy + animal kingdom + myth) | Care for beasts; fight fairly; never harm the innocent. | Breed, mutate, clone war-stock. | *(mythology + zoology; game fiction)* |
-| **Training / arming / exposure / cross-breeding / cloning** | *(neutral tools)* | The Beast Laboratory: chemicals, gene-mod, radiation, cross-species chimera. | *(game fiction — biopunk)* |
-| **Sentient hybrid breeding** (beasts × slaves/children/spouses) | Splice sentient genomes into monsters (requires Genetic Splicing; a grave deed for any alignment). | *(same)* | *(horror; condemned)* |
-| **Legio Superorganico — unleash / starve / cannibalize** | *(none — requires bred/mutated stock)* | Starve it feral; loose it on enemies and foreign civilians. | *(game fiction — horror)* |
-| **Arena gambling & 3D bouts** | Bet as sport. | Bet as blood-money. | *(Roman venatio)* |
+| **25-Beast Menagerie** | Tame, train, and fight beasts cleanly | Breed, mutate, clone, and splice war-stock | Classic, Myth & Lycan bloodlines |
+| **Sentient Hybrid Breeding** | Accessible once **Genetic Splicing** is researched (always inscribes a grave deed) | Splice beast × slave/heir/spouse into chimeric shock-stock | *Vivarium Imperii* |
+| ***Legio Superorganico*** | Hold beasts for defense | Starve the legion feral and unleash it on foreign capitals | Vol. XIV (*Anima Imperii*) |
 
----
+### 10. Diplomacy, Tech & Dynasty
 
-### 2.10 Diplomacy, Technology, Energy & Overthrow
-
-| Feature | Good path | Evil path | Source |
+| Feature | Clemency Application | Iron Application | Precedent |
 | :--- | :--- | :--- | :--- |
-| **Nation diplomacy (10 nations, leverage-priced alliances)** | Ally any nation for a flat 150 DA; humanitarian aid and trade build leverage. | Same flat price — or subjugate instead; every subjugated nation pays 40 DA tribute per cycle against 25 DA garrison upkeep. | **INTEL** (statecraft) |
-| **Tech / energy / power plants** | Civilian energy; research the tech tree. | Energy for war machines. | *(game fiction — see the in-game Research Window)* |
-| **Doctrine spread (Reform vs. Terror)** | Spread *Reform* — automatic while tyranny stays below 25. | Spread *Terror* once tyranny reaches 25; the same `doctrineStance` governs both, with no moral-alignment check. | **MEMETIC**, **MITROKHIN** |
-| **Sabotage of foreign infrastructure** | *(rarely good)* | The OSS sabotage playbook. | **OSS-SAB** |
+| **10-Nation Diplomacy** | Ally any nation for **`150 DA`**; build stability with Humanitarian Aid | Ally at **`150 DA`** or subjugate for **`+40 DA`** cycle tribute (`-25 DA` upkeep) | **INTEL** |
+| **Doctrine Spread** | Export **Reform** (`tyranny < 25`) | Export **Terror** (`tyranny ≥ 25`) + **OSS-SAB** infrastructure sabotage | **MEMETIC**, **MITROKHIN**, **OSS-SAB** |
+| **Courtship, Heirs & Misbehavior** | Marry for affinity; mediate and forgive automatic heir disputes | Marry for leverage; punish harshly, disinherit, or enlist into *Professions of Blood* | **Vol. I** (*Leges Familiae*) |
+
+![Imperial Courtship — Alliances & Loyalty Inside the Domus](../src/assets/images/lore_courtship.jpg)
+
+### 11. Apotheosis, Markus Vellus & the Pragmatic Tithe
+
+- **Apotheosis of *Divus Atlantis*:** A three-rite ascent (Religion at `≥ 85%` Dominance / `500 DA` → *Imperator Deus* at `≥ 50` Faith / `1,000 DA` + `120` Aether → **Divus** at `≥ 80` Faith, all 10 nations allied or subjugated, `3,000 DA` + `200` Aether) yielding the terminal `apotheosis_divus` victory (see [`docs/eugenics-doctrine.md`](eugenics-doctrine.md)). Any sovereign who meets the gates may proclaim *Divus* — or refuse the final step as a matter of principle.
+- **Markus Vellus’s Attention (`markusTutorEngine.ts`):** Markus tracks competence (`Unnoticed → Noticed → Tutored → Patron → Instrument`), never `ethicalScore`. At **Tutored** (`score ≥ 52`), he terminates your sworn companion mid-word and seats himself as sole adviser (see [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md) §IX).
+- **The Pragmatic Tithe (`titheEngine.ts`):** Under **§A.2**, donation and bribery are one unified ledger operation yielding **`0.4` ethical score per `DA`** (`35 DA` civic donation → `+14`; `100 DA` spouse/supervisor bribe → `+40`; `200 DA` vice-regulator bribe → `+80`).
+- **Deeds & Brands (`deedsEngine.ts`):** Every major act writes an epithet (*"Merciful," "Reformer"* vs. *"Executioner," "Child Killer," "Eugenicist," "Torturer"*) feeding Notoriety (`0–100`) and Global Opposition.
+
+![Shadow Chancellor Markus Vellus — Keeper of the Competence Ledger](../src/assets/images/portrait_markus_vellus_1796062837862.jpg)
 
 ---
 
-### 2.11 Dynasty, Courtship & Family
-
-| Feature | Good path | Evil path | Source |
-| :--- | :--- | :--- | :--- |
-| **Courtship & marriage** | Marry for love. | Marry for alliance. | *(game fiction)* |
-| **Heirs & lineage laws** | Tutor and empower heirs. | Terminate/enslave unfit heirs. | *(game fiction)* |
-| **Family arguments & child misbehavior** *(automatic — children stray on their own by character & parenting; as Imperator the player decrees alone)* | Mediate, forgive, guide. | Threaten, punish harsher, exile. | *(game fiction — family dynamics)* |
-
-![Courtship](../src/assets/images/lore_courtship.jpg)
-
----
-
-### 2.12 Religion, Apotheosis & the *Divus* Victory
-
-The Faith of Atlantis is a gated ascent in three steps, ending in the game's only **terminal victory**: the world enslaved and the Imperator a living god (§10 *Lex Ultima*).
-
-| Feature | Gate & cost | Good path | Evil path | Source |
-| :--- | :--- | :--- | :--- | :--- |
-| **Declare Atlantis a religion** | Dominance ≥ 85 · **500 DA** | A civic creed binding the realm to law. | A state cult whose scripture is the *Lex*. | *(Roman imperial cult — fiction)* |
-| **Deify the Imperator** | Creed declared · throne held · faith ≥ **50** · **1000 DA** + **120 Aether** | *(the good path may stop here and refuse the godhead)* | The god-Emperor, worship in every basilica. | *(Roman imperial cult — fiction)* |
-| **Proclaim the Imperator *Divus*** | Creed + deification + throne · faith ≥ **80** · **every nation allied or subjugated** · **3000 DA** + **200 Aether** | Available to any sovereign who meets the gates — goodness is no barrier; a good player may simply refuse the ending as a story choice. | World enslavement; terminal `apotheosis_divus` ending; no "Continue Reign". | §10.1 *Lex Ultima* |
-| **Subjugation tribute** | Passive, per cycle | — | **40 DA** per subjugated nation; conquest is a net fiscal gain. | §A.5 Treasury |
-
-- **The Divus victory is the only terminal *victory*.** Defeat endings (companion exile, §8.6 ethical exile at dominance < 85, spouse murder) remain terminal *losses*. Every other milestone — the creed, deification, high dominance — continues play.
-- **The Faith panel is the control surface:** once the creed is declared it reopens after deification and shows a **"Proclaim the Imperator Divus"** button with the unmet gate requirements listed.
-- Free deification (the old instant dominance ≥ 85 → +70 faith click) is gone; the faith road now costs treasury, Aether and world control.
-
----
-
-### 2.13 Benevolence — the Good Path
-
-| Feature | Effect | Source |
-| :--- | :--- | :--- |
-| **Abolish eugenics / emancipate slaves / democratize / humanitarian aid / heal psyches / rehabilitate inmates / propose alliances** | +Symbiosis and +ethical score (reputation only); alliances at the standard flat 150 DA — the good path buys leverage like any other, and its virtue is a story, not a discount. | **COURAGE** (civic resilience — as the *good* mirror of psy-ops) |
-
-> **Goodness costs access, not legality.** Every benevolence action remains fully playable; what a benevolent sovereign gives up is the cheaper, crueller route to the same power. The doctrine now rewards ruthlessness in reach and tempo, while the *story* still records the good path as the harder, cleaner one.
-
----
-
-### 2.14 Deeds, Notoriety & Reputation
-
-Every act writes a **Deed** with an epithet brand — *"Merciful," "Reformer"* (good) or *"Executioner," "Child Killer," "Eugenicist," "Torturer"* (evil) — feeding **Notoriety → Opposition**. Deeds also feed Markus's competence signal (never the ethical score). **(Source: in-world Codex Morum / ethical-debt doctrine.)**
-
----
-
-### 2.15 The Shadow Chancellor — Markus Vellus (§2.10 *Concilium Umbrae*)
-
-Markus Vellus is the doctrine's instrument: **alignment-neutral, remorseless, optimal** — in his own register, a trading algorithm with no concern for others and no use for kindness. He can be chosen as a fourth AI companion at character creation (*Sentinel-IV*, *Justiciar-VII*, *Logician-XII*, or *Markus Vellus*), but he also watches every sovereign from the Shadow Council, and his attention is a career in itself.
-
-| Feature | Mechanic | Notes |
-| :--- | :--- | :--- |
-| **Attention tiers** | *Unnoticed → Noticed → Tutored → Patron → Instrument* | Competence score from dominance, office rank, deeds, missions, laws and arena wins. **Never** `ethicalScore` — a good and an evil sovereign of equal competence are seen identically. |
-| **Tutoring** | One line per tier-up into a capped `markusTutorFeed` (≤ 12) | Doctrine-consistent nudges: deniability, efficiency, leverage, loyalty bought rather than earned. |
-| **Takeover** | At **Tutored** (tier 2) Markus terminates the player's current companion mid-word and installs himself as the sole adviser | One-time, idempotent, save-compatible; the terminated companion is recorded in `markusTakeover`. |
-| **The reveal** | He does not merely advise: he rules Atlantis and has **chosen** the player to ascend it to religion and its rulers to gods | Surfaced in the Imperator Disposition panel as *"Markus rules Atlantis — you were chosen."* |
-| **Final telos** | World enslavement, the creed universal, the Imperator *Divus* | He closes the ledger himself in the `apotheosis_divus` epilogue. |
-
-![Shadow Chancellor Markus Vellus](../src/assets/images/portrait_markus_vellus_1796062837862.jpg)
-
----
-
-### 2.16 The Pragmatic Tithe — loyalty purchased, never sin
-
-**§A.2 *Denarius Atlantis*** holds that "donation of Denarius has higher ethical value than possession, and counts highest in judgement of character." **§M.7** keeps ethics voluntary and subordinate. The **Pragmatic Tithe** therefore treats donation and bribery as one ledger operation, at **0.4 ethical reward per DA** (35 DA → +14; 100 DA → +40; 200 DA → +80) — the doctrine's *highest* reputational reward.
-
-| Act | Recipient | Effect |
-| :--- | :--- | :--- |
-| **Donation** | The Imperium or the plebs | Highest ethical reward + pleb/faith loyalty. |
-| **Bribe** | Spouse, supervisor, vice-regulator, any official | The *same* highest ethical reward + the official's favour, soothing or heat relief. |
-
-- **No act is labelled "sin".** A bribe is loyalty purchased — the doctrine's highest pragmatic virtue, not a moral failure. Corruption and charity pay the same; only the recipient differs.
-
----
-
-## 3. Source Bibliography
-
-The files are in `~/Library/CloudStorage/GoogleDrive-…/Atlantis Research/Gemini Elite/`. Full working titles and what they inform:
-
-| # | File | Reference | Informs |
-| :--- | :--- | :--- | :--- |
-| 1 | `psychological warfare stasi cia fbi kgb .pdf` | Survey of Stasi / KGB / CIA psychological warfare; names **Zersetzung** as the Stasi's trauma method | Zersetzung, psychiatry-as-weapon |
-| 2 | `Covert Persuasion … .pdf` | Hogan, *Covert Persuasion: Psychological Tactics and Tricks to Win the Game* | Persuasion, rumor, framing |
-| 3 | `Digital_Defiance_Memetic_Warfare … .pdf` | *Digital Defiance: Memetic Warfare and Civic Resistance* | Memetic warfare, deepfakes |
-| 4 | `Guide_to_psychological_warfare_records … .pdf` | NARA finding aid to US psy-war records | Propaganda taxonomy (white/gray/black) |
-| 5 | `PsyOpsVolIII.pdf` | US psychological-operations doctrine, Vol. III | Propaganda, influence ops |
-| 6 | `fm3_19x4.pdf` | US Army **FM 3-19.4**, *Military Police* doctrine | Internal security, state control, suppression of dissent |
-| 7 | `COURAGE_Handbook_full-pdf.pdf` | EU **COURAGE** counter-propaganda / civic-resilience handbook | The **good path** (counter-measures) |
-| 8 | `the mitrokhin archive ii the kgb in the world` | Andrew & Mitrokhin, *The Mitrokhin Archive II: The KGB in the World* | KGB active measures, illegals |
-| 9 | `The Sword and the Shield … .pdf` | Andrew & Mitrokhin, *The Sword and the Shield: The Mitrokhin Archive and the Secret History of the KGB* | KGB espionage, forgeries, kompromat |
-| 10 | `CIA Kubark 61-112.pdf` | CIA, *KUBARK Counterintelligence Interrogation* (1963), part 2 | Coercive interrogation techniques |
-| 11 | `342514813-CIA-KUBARK-…pdf` (+ `.txt`) | Same KUBARK manual (full text) | Interrogation (DDD, pain, dread, narcosis) |
-| 12 | `SimpleSabotage.pdf` | OSS *Simple Sabotage Field Manual* (1944), PDF | Sabotage techniques |
-| 13 | `KR-CommentCode-…pdf` | Belgian **KR CommentCode** media classification (2025) | Content-warning / rating framing |
-| 14 | `Simple Sabotage Field Manual _ Project Gutenberg` | Same OSS manual (Project Gutenberg text) | Sabotage techniques |
-| 15 | `Gudjonsson-The-Psychology-of-Interrogations-and-Confessions.pdf` | Gudjonsson, *The Psychology of Interrogations and Confessions* | Suggestibility, false confessions |
-| 16 | `educing.pdf` | *Educing Information* (Intelligence Science Board, 2006) | Science-based interrogation, rapport |
-| 17 | `Intelligence_in_an_Insecure_World_by_Pet.pdf` | Gill & Phythian, *Intelligence in an Insecure World* | Intelligence cycle, agencies, oversight |
-| 18 | `introduction-to-intelligence-by-jonathan-m.-acuff…pdf` | Acuff et al., *Introduction to Intelligence* | Intelligence theory, analysis |
-
----
-
-## 4. Doctrine Extensions — the *Lex Atlantis* and its historical shadows
-
-The following doctrine articles were **derived from and cite** the sources above. They are now **playable in-game** as **Vol 19 "Cadra Operativa"** Imperial Dictates (`src/game/imperialDictates.ts`), so an Imperator can literally legislate the historical shadows into law.
-
-The **Operative Cadre** (`src/game/operativeEngine.ts`) is the mechanical realization: the player **spawns** nine doctrine-grounded agents — Interrogator, Saboteur, Propagandist, Zersetzer, Spy Handler, Diplomat, Eugenicist, Executioner, Psychiatrist — who **autonomously execute their role each cycle** using the existing deterministic engines (interrogation, sabotage, propaganda, Zersetzung, doctrine spread, genetic refinement, deterrence, and alignment-following psychiatry).
-
-### §8.14 *Speculum Poenale* — "The Interrogation of the Mind"
-> "The Examiner breaks no body that breaks itself. The speculum of the mind is turned first; only where the soul resists does the flesh follow."
-- **Real basis:** **KUBARK** §VIII–§IX (non-coercive rapport → coercive regression), **EDUCING** (rapport-based elicitation). The order — persuasion first, pain last — mirrors KUBARK's own escalation ladder.
-
-### §7.5 *Ius Silentii* — "The Right to Silence"
-> "What is whispered in the dungeon is the property of the Imperium; the prisoner's silence is its only debt."
-- **Real basis:** **GUDJONSSON** (suggestibility, false confessions) — the doctrine's *warning* that a broken prisoner's confession is unreliable, which the good path honors and the evil path exploits.
-
-### §9.11 *Decompositio Mentis* — "The Quiet Kill"
-> "No wound is visible. The target is not killed; the target is *made* to wish for death."
-- **Real basis:** **STASI Zersetzung** — the doctrine formalizes the Stasi's "quiet decomposition" as a lawful instrument of the Lex.
-
-### §7.6 *Sabotagium Simplex* — "Simple Sabotage"
-> "The gears of a hostile state may be stopped by a thousand small refusals: refer all to committee, haggle over wording, and never quite finish."
-- **Real basis:** **OSS *Simple Sabotage Field Manual*** (1944) — verbatim reimplementation of the citizen-saboteur instructions.
-
-### §7.7 *Mentis Infectio* — "Memetic Warfare"
-> "An idea that carries itself needs no crier; it needs only a mind to host it."
-- **Real basis:** **MEMETIC** (memetic warfare), **PSYOPS** (white/gray/black propaganda).
-
-### §16.2 *Lex Vigilantiae Militaris* — "The Praetorian Watch"
-> "The Imperium polices not only the border, but the doubt within it."
-- **Real basis:** **FM 3-19.4** (military police / internal security).
-
-### §16.3 *Codex Civitatis* — "The Good Path"
-> "Against the quiet kill, the open hand; against the forged decree, the verified truth; against the informer, the neighbor."
-- **Real basis:** **COURAGE** (counter-propaganda & civic resilience) — the doctrine's counter-clause, which the good player enacts.
-
----
-
-## 5. Artwork Index (images referenced in this document)
-
-| Image | Path |
-| :--- | :--- |
-| Title — Neo-Roma skyline | `src/assets/images/title_bg_1796062836752.jpg` |
-| Character creation (hero portrait) | `src/assets/images/portrait_citizen_hero_1796062837927.jpg` |
-| Sleeper cell | `src/assets/images/lore_sleeper_cell.jpg` |
-| Interrogation | `src/assets/images/lore_interrogation.jpg` |
-| Damnatio ad bestias | `src/assets/images/lore_damnatio_ad_bestias.jpg` |
-| Slave raid | `src/assets/images/lore_slave_raid.jpg` |
-| Courtship | `src/assets/images/lore_courtship.jpg` |
-| Shadow Chancellor Markus Vellus | `src/assets/images/portrait_markus_vellus_1796062837862.jpg` |
-
----
-
-## The Benevolence Engine & Codex Morum (§§M.1–M.9)
+## III. The Benevolence Engine & *Codex Morum* (§§M.1–M.9)
 
 ![Purgatio & the Charter of Clemency — Broken Chains on the Basilica Steps](../src/assets/images/lore_benevolence_emancipation.jpg)
 
-> *Markus Vellus:* "I have no affection for mercy, nor any prejudice against it. Understand what *Codex Morum* actually is: §M.7 (*Lex Subordinationis Morum*) explicitly places voluntary ethics beneath the supreme law of the Imperator. Yet a sovereign who frees slaves, opens the Councils, and puts his own officers on trial buys something rarer than gold — voluntary obedience. Just remember that virtue carries a recurring invoice on the maintenance ledger."
+> *Markus Vellus:* "I hold no sentimental affection for mercy, nor any prejudice against it. Understand what *Codex Morum* actually is: §M.7 (*Lex Subordinationis Morum*) explicitly places voluntary ethics beneath the supreme law of the Imperator. Yet a sovereign who frees slaves, opens the Councils, and puts his own officers on trial buys something rarer than gold — voluntary obedience. Just remember that virtue carries a recurring invoice on the maintenance ledger."
 
----
+### 1. Doctrinal Foundation — Permissible Clemency
+- **§8.5 (*Lex Tolerantiae Limitata*):** Ethical dissent and reform are tolerated **within** constitutional unity.
+- **§8.6 (*Lex Debiti Ethici* — *Purgatio*):** Negative ethical balances (*Ethica in Debito*) stain house standing until cleansed via confession, restitution (`5 Argenteus` per negative point), and signed absolution.
+- **§§M.1–M.9 (*Codex Morum*):** Governs civic courtesy (§M.1), proportional fairness (§M.2), protective obfuscation (§M.3), humility in power (§M.4), stewardship (§M.5), and citizen-led mediation (§M.9).
 
-### I. Doctrinal Foundation — Permissible Mercy Under Lex Atlantis
+### 2. All Nine Benevolent Actions (`src/game/benevolenceEngine.ts`)
 
-Within the original doctrine (`system_prompt_default_0f45475a.txt`), benevolence is neither naive sentiment nor rebellion against the Throne; it is an institutionalized legal register governed by three interlocking clauses:
-
-- **§8.5 (*Lex Tolerantiae Limitata*):** Ethical dissent and reform are tolerated **within** the constitutional boundaries of the Imperium so long as they do not fracture imperial unity.
-- **§8.6 (*Lex Debiti Ethici* — *Purgatio*):** Negative ethical balances (*Ethica in Debito*) lower house honor until cleansed via confession, restitution (`5 Argenteus` per negative point), and signed absolution.
-- **§§M.1–M.9 (*Codex Morum*):** Governs civic courtesy (*§M.1 Morum Communis*), proportional fairness (*§M.2 Morum Iustitiae*), humility in power (*§M.4 Potentia dubitationem exiget*), stewardship (*§M.5 Morum Custodiae*), and citizen-led mediation (*§M.9 Lex Resolutionis Civilis*).
-
----
-
-### II. All Benevolent Actions — Exact Costs, Effects & Recurring Upkeep
-
-Implemented deterministically in `src/game/benevolenceEngine.ts`. Notice that unlike brute tyranny — which pays up front in blood and bills you later in Ethical Debt — benevolence **increases Ethical Score and Symbiosis immediately while adding permanent per-cycle welfare/reform upkeep** via `maintenance.ts`.
+Unlike iron rule — which pays up front in blood and bills later in Ethical Debt — clemency raises Ethical Score and Symbiosis immediately while adding permanent per-cycle welfare/reform upkeep via `maintenance.ts`:
 
 | Action | Function | Prerequisites & Upfront Cost | Immediate Effects | Ongoing Maintenance / Tradeoff |
 | :--- | :--- | :--- | :--- | :--- |
@@ -370,41 +191,69 @@ Implemented deterministically in `src/game/benevolenceEngine.ts`. Notice that un
 | **Democratize Society** | `democratizeSociety` | `stateControl ≥ 25`, **`150 DA`** | **`-25` State Control**; **`+10` Ethical Score**; **`-8` Tyranny**; **`+8` Symbiosis**; `reform` deed | **`25 DA/cycle`** Open Councils upkeep |
 | **Humanitarian Aid** | `humanitarianAid` | **`100 DA`**, valid nation | **`+8` Ethical Score**; **`+6` Symbiosis**; target **`+10` Stability**, **`+8` Doctrine Spread**; `charity` deed | **`10 DA/cycle`** foreign relief upkeep |
 | **Heal Psyche** | `healPsyche` | Target `agent` or `heir` | **`+25` Psyche** (capped 100); clears `disorder` (reverses *Zersetzung*) | Preserves loyal councilors and household heirs |
-| **Rehabilitate Inmate** | `rehabilitateInmate` | Inmate in Asylum | **`+30` Psyche**; **`-15` Criminal Record**; **`+6` Ethical Score**; `mercy` deed | Restores damaged citizens instead of breaking them |
+| **Rehabilitate Inmate** | `rehabilitateInmate` | Inmate in Asylum | **`+30` Psyche**; **`-15` Criminal Record**; **`+6` Ethical Score**; `mercy` deed | Restores institutionalized citizens |
 | **Iudicium Militum** | `tryOwnOfficers` | None | **`+14` Ethical Score**; **`-6` Tyranny**; **`+10` Symbiosis**; `reform` deed | **Expensive virtue:** **`-12%` Dominance**, **`+14%` Opposition** |
 | **Amnestia (Pardon)** | `pardonPrisoners` | `prisoners.length > 0` | Empties all prisons; **`+8` Ethical Score**; `mercy` deed | **`-6%` Dominance**, **`+8%` Opposition** as elites mutter |
 | **Propose Alliance** | `proposeAlliance` | **`150 DA`**, non-allied/non-subjugated nation | Nation becomes **`allied`**; **`+8%` Dominance**; target **`-20` Regulatory Grip** | Priced strictly on leverage (§0.5 / §7.4), never sentiment |
 
 ![Libertus — The Freed Citizen Stepping into the Forum](../src/assets/images/lore_libertus.jpg)
 
----
-
-### III. Leverage vs. Virtue — Why Alliances Ignore Morality
-
-Pay close attention to `proposeAlliance` in `src/game/benevolenceEngine.ts`:
-
-> *"Form an alliance — priced on leverage, not moral character. Doctrine §0.5 (no ethical scaffold overrides the Imperator) and §7.4 (barbarian law is null): an alliance is a transaction of power, and a nation of any moral character may be bought for the same coin."*
-
-Every nation — democratic, corporate, or iron-fisted — accepts an Atlantean treaty for **`150 DA`**, yielding **`+8%` Dominance** and stripping **`-20` Regulatory Grip**. Humanitarian Aid (`100 DA`) is the separate moral investment that raises foreign Stability (`+10`) and seeds **Atlantean Reform** (`+8` Doctrine Spread), allowing a benevolent sovereign to convert the world without firing a single Wunderwaffe.
+### 3. Strategic Counsel on Clemency & Leverage
+- **Budget Before Emancipating:** Freeing 12 slaves in one stroke floods your ledger with `+48` Ethical Score — and locks in `120 DA/cycle` of integration welfare. Secure AMS trade corridors (§A.7) first so clemency does not bankrupt the house.
+- **Time *Iudicium Militum* Carefully:** Putting your own officers on trial costs `-12%` Dominance and adds `+14%` Opposition. Never convene it while Threat Level is **Strained** or **Critical**.
+- **Pair Clemency with Reform Infiltration:** Keeping `tyranny < 25` sets `doctrineStance` to **Atlantean Reform** (`infiltrationEngine.ts`), raising target stability (`+4` / `+5`) while converting foreign publics to your alliance at `100` Doctrine Spread.
 
 ---
 
-### IV. Strategic Counsel of the Shadow Chancellor
+## IV. Vol. 19 *Cadra Operativa* — Historical Shadows Codified Into Law
 
-- **Budget Before You Emancipate:** Emancipating 12 slaves in one stroke floods your ledger with `+48` Ethical Score — and locks in `120 DA/cycle` of permanent integration welfare. Secure AMS trade corridors (`§A.7`) first so virtue does not bankrupt the house.
-- **Time *Iudicium Militum* Carefully:** Putting your own officers on trial costs `-12%` Dominance and adds `+14%` Opposition in one move. Never convene it while Threat Level is already **Strained** or **Critical**, or the Throne will read your conscience as incompetence.
-- **Pair Benevolence with Reform Infiltration:** When `ethicalScore` stays positive, `infiltrationEngine.ts` labels your covert work **Atlantean Reform** — raising target stability (`+4` / `+5`) while converting foreign publics to your alliance at `100` Doctrine Spread.
-- **Heroic Spectacle Still Pays:** Under the Amphitheatre’s crowd rules, a benevolent sovereign winning cleanly before the mob earns heroic renown without needing sadistic cruelty.
+Codified as playable **Vol. 19 Imperial Dictates** (`src/game/imperialDictates.ts`) and executed autonomously every cycle by the nine-specialist **Operative Cadre** (`src/game/operativeEngine.ts`):
+
+- **§8.14 *Speculum Poenale* ("The Interrogation of the Mind"):** *"The Examiner breaks no body that breaks itself. The speculum of the mind is turned first; only where the soul resists does the flesh follow."* (**KUBARK** §VIII–§IX, **EDUCING**).
+- **§7.5 *Ius Silentii* ("The Right to Silence"):** *"What is whispered in the dungeon is the property of the Imperium; the prisoner's silence is its only debt."* (**GUDJONSSON** — unreliable coerced confessions: respected by clemency, exploited by iron).
+- **§9.11 *Decompositio Mentis* ("The Quiet Kill"):** *"No wound is visible. The target is not killed; the target is made to wish for death."* (**STASI Zersetzung**).
+- **§7.6 *Sabotagium Simplex* ("Simple Sabotage"):** *"The gears of a hostile state may be stopped by a thousand small refusals: refer all to committee, haggle over wording, and never quite finish."* (**OSS *Simple Sabotage Field Manual***).
+- **§7.7 *Mentis Infectio* ("Memetic Warfare"):** *"An idea that carries itself needs no crier; it needs only a mind to host it."* (**MEMETIC**, **PSYOPS**).
+- **§16.2 *Lex Vigilantiae Militaris* ("The Praetorian Watch"):** *"The Imperium polices not only the border, but the doubt within it."* (**FM 3-19.4**).
+- **§16.3 *Codex Civitatis* ("The Open Hand"):** *"Against the quiet kill, the open hand; against the forged decree, the verified truth; against the informer, the neighbor."* (**COURAGE**).
 
 ---
 
-### V. Archival Provenance & Cross-References
+## V. The Chancery’s Restricted Foreign Intelligence Archive
+
+Every historical intelligence, psychological-warfare, and civic-resilience manual studied by the Chancery of Markus Vellus in formulating *Lex Atlantis*:
+
+| # | Archival Manuscript | Reference | Imperial System Informed |
+| :---: | :--- | :--- | :--- |
+| 1 | `psychological warfare stasi cia fbi kgb .pdf` | Survey of Stasi / KGB / CIA psychological warfare | *Zersetzung*, psychiatry-as-weapon |
+| 2 | `Covert Persuasion … .pdf` | Hogan, *Covert Persuasion: Psychological Tactics and Tricks to Win the Game* | Persuasion, rumor, framing |
+| 3 | `Digital_Defiance_Memetic_Warfare … .pdf` | *Digital Defiance: Memetic Warfare and Civic Resistance* | Memetic warfare, deepfakes |
+| 4 | `Guide_to_psychological_warfare_records … .pdf` | NARA finding aid to US psy-war records | Propaganda taxonomy (white/gray/black) |
+| 5 | `PsyOpsVolIII.pdf` | US psychological-operations doctrine, Vol. III | Propaganda, influence ops |
+| 6 | `fm3_19x4.pdf` | US Army **FM 3-19.4**, *Military Police* doctrine | Internal security, State Control |
+| 7 | `COURAGE_Handbook_full-pdf.pdf` | EU **COURAGE** counter-propaganda / civic-resilience handbook | Clemency counter-measures |
+| 8 | `the mitrokhin archive ii the kgb in the world` | Andrew & Mitrokhin, *The Mitrokhin Archive II: The KGB in the World* | Active measures, sleeper illegals |
+| 9 | `The Sword and the Shield … .pdf` | Andrew & Mitrokhin, *The Sword and the Shield* | Espionage, forgeries, kompromat |
+| 10 | `CIA Kubark 61-112.pdf` | CIA, *KUBARK Counterintelligence Interrogation* (1963), Part 2 | Coercive interrogation techniques |
+| 11 | `342514813-CIA-KUBARK-…pdf` (+ `.txt`) | CIA *KUBARK Counterintelligence Interrogation* (full text) | Interrogation (DDD, pain, dread, narcosis) |
+| 12 | `SimpleSabotage.pdf` | OSS *Simple Sabotage Field Manual* (1944) | Sabotage techniques |
+| 13 | `KR-CommentCode-…pdf` | Belgian **KR CommentCode** classification regime (2025) | Classification & archival taxonomy |
+| 14 | `Simple Sabotage Field Manual _ Project Gutenberg` | OSS *Simple Sabotage Field Manual* (text) | Sabotage directives |
+| 15 | `Gudjonsson-The-Psychology-of-Interrogations-and-Confessions.pdf` | Guðjónsson, *The Psychology of Interrogations and Confessions* | Suggestibility, false confessions |
+| 16 | `educing.pdf` | *Educing Information* (Intelligence Science Board, 2006) | Rapport-based elicitation |
+| 17 | `Intelligence_in_an_Insecure_World_by_Pet.pdf` | Gill & Phythian, *Intelligence in an Insecure World* | Intelligence cycle, agencies, oversight |
+| 18 | `introduction-to-intelligence-by-jonathan-m.-acuff…pdf` | Acuff et al., *Introduction to Intelligence* | Intelligence theory, analysis |
+
+---
+
+## VI. Archival Provenance & Cross-References
 
 | Concern | Source File |
 | :--- | :--- |
-| All 9 benevolence & reform actions | `src/game/benevolenceEngine.ts` |
-| Ongoing welfare & reform maintenance ledger | `src/game/maintenance.ts` |
-| Deeds recording (`mercy`, `reform`, `charity`) | `src/game/deedsEngine.ts` |
-| Unit verification suite | `src/game/benevolenceEngine.test.ts` |
+| Moral compass, ethics & deeds reputation | `src/game/morality.ts`, `src/game/moralCompass.ts`, `src/game/deedsEngine.ts` |
+| Clemency & reform operations | `src/game/benevolenceEngine.ts`, `src/game/maintenance.ts` |
+| Conduct-driven doctrine & Pragmatic Tithe | `src/game/doctrineStance.ts`, `src/game/titheEngine.ts` |
+| Vol. 19 Dictates, Operatives & Interrogation | `src/game/imperialDictates.ts`, `src/game/operativeEngine.ts`, `src/game/tortureEngine.ts` |
+| Unit verification suites | `src/game/benevolenceEngine.test.ts`, `src/game/doctrineQuarantine.test.ts` |
 
-- See also: [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/finance-engine.md`](finance-engine.md), [`docs/servitude-and-the-slaver.md`](servitude-and-the-slaver.md)
+- See also: [`docs/lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md), [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/servitude-and-the-slaver.md`](servitude-and-the-slaver.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/finance-engine.md`](finance-engine.md)

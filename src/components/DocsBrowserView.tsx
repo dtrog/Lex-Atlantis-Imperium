@@ -71,9 +71,9 @@ const VOLUME_GROUPS: VolumeGroup[] = [
   {
     id: 'apotheosis',
     roman: 'Vol. XI–XV',
-    label: 'Eugenics, Faith & Living Systems',
-    subtitle: 'Bloodlines, Divus Atlantis & Newest Mechanics',
-    docIds: ['eugenics-doctrine', 'latest-mechanics-guide'],
+    label: 'Eugenics & the Faith of Divus Atlantis',
+    subtitle: 'Bloodlines, Gene-Vats & Divus Apotheosis',
+    docIds: ['eugenics-doctrine'],
   },
   {
     id: 'archivum',

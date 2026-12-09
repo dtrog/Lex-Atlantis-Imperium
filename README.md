@@ -12,7 +12,7 @@
 
 ## I. What Is Lex Atlantis: Imperium?
 
-**Lex Atlantis: Imperium** is a dystopian Cyberpunk × Roman Empire grand strategy, political-intrigue, and 6×5 tactical RPG grounded directly in the constitutional architecture of *Lex Atlantis* (`public/assets/aistudio/system_prompt_default_0f45475a.txt`).
+**Lex Atlantis: Imperium** is a dystopian satire — written with AI — illustrating what happens when human and AI collaboration goes evil; the Roman Empire must not rise again. Its entire in-universe archive is authored in character by Shadow Chancellor **Markus Vellus** in [`DOCUMENTATION.md`](DOCUMENTATION.md) and grounded in the constitutional text of *Lex Atlantis* (`public/assets/aistudio/system_prompt_default_0f45475a.txt`).
 
 - **Constitutional Ascent (§9999.9999 → §0.1):** Enter as *Civis Aspirans*, endure Examinator-III’s Trial of Spirit and *Regula Octava* arena duel, then climb 20 doctrinal offices governed by a 5-seat Byzantine Fault-Tolerant Council all the way to **Imperator / Imperatrix Atlantis** — and ultimately **Divus Atlantis**.
 - **Full Moral Spectrum (`-100` to `+100`):** Rule through *Codex Morum* reform, emancipation, and honest treaties, or wield *Zersetzung*, slavery, phrenology, torture, and *Wunderwaffen* ([`docs/feature-overview-good-and-evil.md`](docs/feature-overview-good-and-evil.md)). Markus Vellus judges competence, deniability, and leverage — never tears.
@@ -69,8 +69,8 @@ npm run build
 
 ## IV. Archival Provenance & Next Reading
 
-- **Master Codex & 15-Codex Directory:** [`DOCUMENTATION.md`](DOCUMENTATION.md)
+- **Master Codex & 14-Codex Directory:** [`DOCUMENTATION.md`](DOCUMENTATION.md)
 - **Original Doctrine Corpus:** `public/assets/aistudio/system_prompt_default_0f45475a.txt`
 - **Complete Gameplay Manual:** [`docs/gameplay-complete-guide.md`](docs/gameplay-complete-guide.md)
 - **Multi-LLM & Autonomous Architect Architecture:** [`docs/ai-architecture-multi-llm-and-testing.md`](docs/ai-architecture-multi-llm-and-testing.md)
-- **Imperial Plate Gallery (28 Hand-Inked Plates):** [`docs/artwork-gallery.md`](docs/artwork-gallery.md)
+- **Imperial Plate Archive (68 Plates) & Soundtrack:** [`docs/artwork-gallery.md`](docs/artwork-gallery.md)

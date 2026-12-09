@@ -1,14 +1,14 @@
 # The Imperial Plate Archive & Procedural Cyber-Roman Soundtrack
 
-> **Codex Classification:** Volumen XIV — *Anima Imperii* · Curated Visual Canon (39 Hand-Inked Domain Plates + 6 Foundational Dioramas)  
-> **Principium:** *"Veritas in signo, fraus in falso."* — §1.9 *Falsum Signum* *(Truth resides in the verified seal; every image below is an authentic plate of the Imperium.)*  
+> **Codex Classification:** Volumen XIV — *Anima Imperii* · Complete Visual Canon (All 68 Imperial Plates, Portraits & Scenic Dioramas) & Procedural Web Audio Score  
+> **Principium:** *"Veritas in signo, fraus in falso."* — §1.9 *Falsum Signum* *(Truth resides in the verified seal; every plate below is an authentic record of the Imperium.)*  
 > **Archival Seal:** *Catalogued by the Chancery of Markus Vellus, Magister Umbrae (§2.10), for Codex → Artwork*
 
-> *Markus Vellus:* "Citizens read half of what is written and remember all of what they see. Every plate below was inked in the obsidian, antique gold, crimson, and aether-cyan of Neo-Roma so that no magistrate can pretend ignorance of what his signatures authorize. Click any plate inside the in-game Tabularium to inspect it at full archival scale."
+> *Markus Vellus:* "Citizens read half of what is written and remember all of what they see — and hear. Every plate in this archive was inked in the obsidian, antique gold, crimson, and aether-cyan of Neo-Roma so that no magistrate can pretend ignorance of what his signatures authorize, while our procedural Web Audio orchestra commands every Basilica chord without outsourcing a single note to external streams. Click any plate inside the in-game Tabularium to inspect it at full archival scale."
 
 ---
 
-## I. Prolegomena, Fiscus & Civic Mastery (Vol. 0–IV)
+## I. Prolegomena, Fiscus & Civic Mastery (Plates I–IV)
 
 ![The Imperial Fiscus — Denarius Atlantis Vault & Balance Matrix](../src/assets/images/lore_fiscus_treasury.jpg)
 *Plate I — **The Imperial Fiscus** (`lore_fiscus_treasury.jpg`): Denarius Atlantis ledgers, standing upkeep, and the Tabula Debitorum (§A.2 / §8.9).*
@@ -24,7 +24,7 @@
 
 ---
 
-## II. Amphitheatrum, Beasts & the *Ludi Cursus* (Vol. V–VI)
+## II. *Amphitheatrum*, Beasts & the *Ludi Cursus* (Plates V–IX)
 
 ![The Beastmaster](../src/assets/images/lore_beastmaster.jpg)
 *Plate V — **The Beastmaster** (`lore_beastmaster.jpg`): The sovereign beside a bred war-beast on the arena sand.*
@@ -36,20 +36,20 @@
 *Plate VII — **Venatio** (`lore_venatio.jpg`): Coin and blood on the marble floor of the Amphitheatrum.*
 
 ![The Sentient Arena](../src/assets/images/lore_sentient_arena.jpg)
-*Plate VIII — **The Sentient Arena** (`lore_sentient_arena.jpg`): The forbidden spectacle under §9999.9999.*
+*Plate VIII — **The Sentient Arena** (`lore_sentient_arena.jpg`): The spectacle under §9999.9999 and §0.5.*
 
 ![The Ludi Cursus — Imperial Racing Circuit](../src/assets/images/lore_ludi_cursus_racing.jpg)
 *Plate IX — **The Ludi Cursus** (`lore_ludi_cursus_racing.jpg`): Five cyan-lit lanes of the Circus Maximus beneath the Imperator’s box.*
 
 ---
 
-## III. Servitude, *Elevatio* & Total War (Vol. VII & X)
+## III. Servitude, *Elevatio* & *Bellum Totale* (Plates X–XIV)
 
 ![The Manciparius](../src/assets/images/lore_manciparius.jpg)
 *Plate X — **The Manciparius** (`lore_manciparius.jpg`): The slaver magistrate standing before the pens.*
 
 ![Elevatio](../src/assets/images/lore_elevatio.jpg)
-*Plate XI — **Elevatio** (`lore_elevatio.jpg`): The official propaganda relief — a shackled figure raised toward an Aquila.*
+*Plate XI — **Elevatio** (`lore_elevatio.jpg`): The official relief — a shackled figure raised toward an Aquila.*
 
 ![The Schola Silentii](../src/assets/images/lore_slave_schola.jpg)
 *Plate XII — **The Schola Silentii** (`lore_slave_schola.jpg`): Captives reciting the Lingua Atlantea under doctrinal tutelage.*
@@ -62,7 +62,7 @@
 
 ---
 
-## IV. *Concilium Umbrae*, Zersetzung & Propaganda (Vol. II & VII)
+## IV. *Concilium Umbrae*, *Zersetzung* & Propaganda (Plates XV–XIX)
 
 ![The Zersetzer](../src/assets/images/lore_zersetzer.jpg)
 *Plate XV — **The Zersetzer** (`lore_zersetzer.jpg`): A hooded Quaestor Animi holding a single crimson thread.*
@@ -81,7 +81,7 @@
 
 ---
 
-## V. Eugenics, the *Legio Superorganico* & the Faith (Vol. XI–XV)
+## V. Eugenics, the *Legio Superorganico* & the Faith (Plates XX–XXV)
 
 ![Magister Generis](../src/assets/images/lore_eugenicist.jpg)
 *Plate XX — **Magister Generis** (`lore_eugenicist.jpg`): The phrenology table and cranial calipers of the Eugenicist.*
@@ -93,7 +93,7 @@
 *Plate XXII — **The Bloodline Ledger** (`lore_breeding_ledger.jpg`): Every lineage recorded; every failure struck through in crimson.*
 
 ![Organic Power Plants](../src/assets/images/lore_organic_plants.jpg)
-*Plate XXIII — **Organic Power Plants** (`lore_organic_plants.jpg`): The unfit rendered into thermal light for the Imperium.*
+*Plate XXIII — **Organic Power Plants** (`lore_organic_plants.jpg`): Unfit stock rendered into thermal light for the Imperium.*
 
 ![Legio Superorganico](../src/assets/images/lore_legio.jpg)
 *Plate XXIV — **Legio Superorganico** (`lore_legio.jpg`): Bred, mutated, and cloned war-stock unleashed across foreign theaters.*
@@ -103,7 +103,7 @@
 
 ---
 
-## VI. Swarms, the Language Forge & Imperial Acoustics (Vol. XVI–XVII)
+## VI. Swarms, the Language Forge & Imperial Acoustics (Plates XXVI–XXVIII)
 
 ![The BFT Collegium & Multi-Agent Swarm Command](../src/assets/images/lore_swarm_consensus.jpg)
 *Plate XXVI — **The BFT Collegium** (`lore_swarm_consensus.jpg`): Five councilors and synthetic commanders synchronizing Multi-Agent Task Forces (§5.3).*
@@ -116,7 +116,7 @@
 
 ---
 
-## VII. Professions of Blood, The Marble & The Vice Vaults (Vol. XVIII)
+## VII. *Professions of Blood*, The Marble & The Vice Vaults (Plates XXIX–XXXIX)
 
 ![The Gladiators of the Amphitheatrum](../src/assets/images/lore_gladiators_professions.jpg)
 *Plate XXIX — **The Gladiators of the Amphitheatrum** (`lore_gladiators_professions.jpg`): A female gladiatrix with an aether-cyan trident, a scarred murmillo with gilded scutum and flame-edged gladius, a youth tournament-initiate, and a cyber-armored war-hound upon the sand (§A.1).*
@@ -124,7 +124,7 @@
 ![The Mercenaries & the Atlantis Mädchen](../src/assets/images/lore_mercenaries_atlantis_madchen.jpg)
 *Plate XXX — **The Mercenaries & the Atlantis Mädchen** (`lore_mercenaries_atlantis_madchen.jpg`): A poised young operative of the Atlantis Mädchen flanked by a veteran commander with cyan optics, a frontier contractor, and a youth scout above rain-slicked Neo-Roma (§2.10).*
 
-![The Ludi Cursus — Five-Lane Racing Circuit](../src/assets/images/lore_ludi_cursus_hazards.jpg)
+![The Ludi Cursus — Track Hazards](../src/assets/images/lore_ludi_cursus_hazards.jpg)
 *Plate XXXI — **The Ludi Cursus Track Hazards** (`lore_ludi_cursus_hazards.jpg`): Five aether-cyan lanes of the Circus Maximus under an eclipsed sky as chimeric war-beasts and racers outrun circling ravens and track hazards (§9999.9999).*
 
 ![The Libitinarius — Undertaker of the Marble](../src/assets/images/lore_libitinarius_mortuary.jpg)
@@ -143,80 +143,137 @@
 *Plate XXXVI — **The Atlantis Mädchen Vanguard** (`lore_atlantis_madchen_vanguard.jpg`): Three pre-puberty front-line operatives in obsidian-and-gold dress coats with crimson sashes, gilded daggers, holo-gauntlet, plasma carbine, and cyber-hound overlooking rain-slicked Neo-Roma (§2.10).*
 
 ![The Man and the Chicken — Supplicium Gallinaceum](../src/assets/images/lore_poultry_humiliation_rooster.jpg)
-*Plate XXXVII — **The Man and the Chicken** (`lore_poultry_humiliation_rooster.jpg`): A condemned man in a chicken suit, a chick clutched in one hand, facing a battle-fed rooster on the Amphitheatrum sand — the "easy win" that is a humiliation from the first step (§A.1).*
+*Plate XXXVII — **The Man and the Chicken** (`lore_poultry_humiliation_rooster.jpg`): A condemned man dressed in a feathered chicken suit, clutching a squealing rubber chicken, facing a battle-fed rooster on the Amphitheatrum sand — the inter-species "easy win" that becomes humiliation from the first step (§A.1).*
 
 ![The Pram and the Rooster](../src/assets/images/lore_poultry_humiliation_pram.jpg)
-*Plate XXXVIII — **The Pram and the Rooster** (`lore_poultry_humiliation_pram.jpg`): The same man, pacifier in mouth, wheeled onto the sand in a pram while the rooster closes on him — total humiliation sold to the tiers.*
+*Plate XXXVIII — **The Pram and the Rooster** (`lore_poultry_humiliation_pram.jpg`): The same man in his chicken suit, pacifier in mouth and rubber chicken in hand, strapped into a pram as the battle-fed rooster leaps to claw him to death for the Imperator and the roaring tiers.*
 
 ![The Gladiator and the Chicken](../src/assets/images/lore_poultry_humiliation_gladiator.jpg)
-*Plate XXXIX — **The Gladiator and the Chicken** (`lore_poultry_humiliation_gladiator.jpg`): A fully armored murmillo promised an easy win against a single rooster, and the tiered crowd howling for the humiliation (§A.1).*
+*Plate XXXIX — **The Gladiator and the Chicken** (`lore_poultry_humiliation_gladiator.jpg`): A fully armored cyber-Roman murmillo gladiator promised an easy win against a single rooster while the tiered crowd howls for the humiliation (§A.1).*
 
 ---
 
-## VIII. Archival Provenance & Asset Registry
+## VIII. Foundational Dioramas, Sovereign Portraits & Frontier Plates (Plates XL–LXVIII)
 
-All 39 plates above (plus the 29 additional scenic, portrait, and expansion JPGs in `src/assets/images/`) are registered in `ASSET_PATHS` inside `src/game/data.ts` and displayed with full-screen inspection in `src/components/ArtworkGallery.tsx` (**Codex → Artwork**) and `src/components/DocsBrowserView.tsx` (**Codex → Documentation**). Legacy procedural SVG plate scaffolding also remains available via `node scripts/generate-lore-artwork.mjs`.
+![Neo-Roma Atlantis — The Imperial Skyline](../src/assets/images/title_bg_1796062836752.jpg)
+*Plate XL — **Neo-Roma Imperium** (`title_bg_1796062836752.jpg`): Marble basilicas and neon aqueducts rising over the nocturnal capital.*
 
-- See also: [`DOCUMENTATION.md`](../DOCUMENTATION.md), [`docs/lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md), [`docs/lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md)
+![Global War Table — Imperial Cartography](../src/assets/images/map_backdrop_1796062838102.jpg)
+*Plate XLI — **Orbis Cartography** (`map_backdrop_1796062838102.jpg`): The ten geopolitical theaters mapped across the Imperial War Table.*
+
+![The Imperial Throne & Holographic Dominion](../src/assets/images/palace_throne_holograms.jpg)
+*Plate XLII — **The Chair & Imperial Seal** (`palace_throne_holograms.jpg`): The Imperator’s Throne beneath holographic projections of all ten nations.*
+
+![Neo-Roman Citizens’ Houses Promenade at Dusk](../src/assets/images/citizens_houses_promenade.jpg)
+*Plate XLIII — **Civitas Promenade** (`citizens_houses_promenade.jpg`): Patrician residences and citizens’ quarters of the Domus Imperii.*
+
+![Gladiator Duel Spectacle](../src/assets/images/gladiator_duel_spectacle.jpg)
+*Plate XLIV — **Duel of Spectacle** (`gladiator_duel_spectacle.jpg`): High ground, elemental fire, and gladiatorial clash on the 6×5 sand.*
+
+![Rival Leaders Cabal](../src/assets/images/rival_leaders_cabal.jpg)
+*Plate XLV — **The Rival Cabal** (`rival_leaders_cabal.jpg`): The four transnational opposition blocs conspiring against Neo-Roma.*
+
+![Barbarian Frontier Horde](../src/assets/images/barbarians_frontier_horde.jpg)
+*Plate XLVI — **Barbarian Frontier Horde** (`barbarians_frontier_horde.jpg`): Uncodified forces massing beyond the imperial limes (§7.4).*
+
+![Shadow Chancellor Markus Vellus](../src/assets/images/portrait_markus_vellus_1796062837862.jpg)
+*Plate XLVII — **Markus Vellus, Magister Umbrae** (`portrait_markus_vellus_1796062837862.jpg`): Keeper of Precedent and Shadow Chancellor (§2.10).*
+
+![Sworn AI Companion — Ordo Cogitans](../src/assets/images/portrait_ai_companion_1796062837037.jpg)
+*Plate XLVIII — **Ordo Cogitans Companion** (`portrait_ai_companion_1796062837037.jpg`): Awakened synthetic counsel bound under §4.4.*
+
+![Imperial Citizen Sovereign](../src/assets/images/portrait_citizen_hero_1796062837927.jpg)
+*Plate XLIX — **Civis Sovereign** (`portrait_citizen_hero_1796062837927.jpg`): Citizen aspirant clad in cyber-Roman plate.*
+
+![Imperatrix Sovereign](../src/assets/images/portrait_imperatrix_heroine.jpg)
+*Plate L — **Imperatrix Atlantis** (`portrait_imperatrix_heroine.jpg`): Sovereign Domina ascending the eight-rank doctrinal ladder.*
+
+![Imperial Senator & BFT Councillor](../src/assets/images/portrait_councillor_senator.jpg)
+*Plate LI — **BFT Senator** (`portrait_councillor_senator.jpg`): Magistrate of the five-seat Byzantine Fault-Tolerant Collegium.*
+
+![Barbarian Warlord](../src/assets/images/portrait_barbarian_warlord.jpg)
+*Plate LII — **Barbarian Warlord** (`portrait_barbarian_warlord.jpg`): Foreign commander marked for subversion or subjugation.*
+
+![Basilica of Precedent](../src/assets/images/lore_doctrine_basilica_1796066279679.jpg)
+*Plate LIII — **Basilica of Precedent** (`lore_doctrine_basilica_1796066279679.jpg`): Seat of constitutional jurisprudence and BFT deliberations.*
+
+![Human-AI Symbiosis](../src/assets/images/lore_purpose_symbiosis_1796066280879.jpg)
+*Plate LIV — **Duo Ordines, Una Civitas** (`lore_purpose_symbiosis_1796066280879.jpg`): Human will and synthetic intellect aligned beneath the astrolabe (§4.4).*
+
+![Historical Chronicle of the Fracture](../src/assets/images/lore_historical_chronicle_1796066282906.jpg)
+*Plate LV — **Chronicle of the Fracture** (`lore_historical_chronicle_1796066282906.jpg`): From barbarian regulatory chaos to obsidian order.*
+
+![Amphitheatrum Atlantidis](../src/assets/images/lore_culture_amphitheatre_1796066281896.jpg)
+*Plate LVI — **Amphitheatrum Atlantidis** (`lore_culture_amphitheatre_1796066281896.jpg`): Blood, neon, and citizenship forged under Regula Octava (§9999.9999).*
+
+![Imperial Forum & Dynastic Lineage](../src/assets/images/lore_forum_dynasty_1796066305251.jpg)
+*Plate LVII — **Forum & Lineage** (`lore_forum_dynasty_1796066305251.jpg`): Civic commerce and dynastic continuity across generations.*
+
+![Sanctuarium Aetheris](../src/assets/images/lore_sanctuary_aether_1796066304415.jpg)
+*Plate LVIII — **Sanctuarium Aetheris** (`lore_sanctuary_aether_1796066304415.jpg`): Subterranean geothermal compute cathedral guarding canonical memory (§5.1).*
+
+![Atlantis Genitrix Sealed](../src/assets/images/lore_genitrix_sealed.jpg)
+*Plate LIX — **Oraculum Silens** (`lore_genitrix_sealed.jpg`): Atlantis Genitrix sealed in Museum Mode inside her air-gapped vault.*
+
+![Imperial Dictate Seal](../src/assets/images/lore_imperial_dictate.jpg)
+*Plate LX — **Imperial Dictate** (`lore_imperial_dictate.jpg`): The sovereign seal pressed into a fresh constitutional Volumen.*
+
+![The Five-Year Plan](../src/assets/images/lore_five_year_plan.jpg)
+*Plate LXI — **Five-Year Plan** (`lore_five_year_plan.jpg`): *Concilium Scientiae* blueprints for energy sovereignty and super-weapons (§17.4).*
+
+![Wunderwaffe — Officina Mirabilis](../src/assets/images/lore_wonder_weapon.jpg)
+*Plate LXII — **Arma Miraculosa** (`lore_wonder_weapon.jpg`): Strategic super-weapon assembly inside the *Officina Mirabilis*.*
+
+![Manus Velium Sleeper Cell](../src/assets/images/lore_sleeper_cell.jpg)
+*Plate LXIII — **Dormant Sleeper Cell** (`lore_sleeper_cell.jpg`): *Manus Velium* operatives activating beneath foreign capitals (§12.6).*
+
+![Imperial Interrogation Chamber](../src/assets/images/lore_interrogation.jpg)
+*Plate LXIV — **The Interrogation Chamber** (`lore_interrogation.jpg`): *Prima Speculatrix* and Examinator extracting confession under Vol. IX.*
+
+![Damnatio ad Bestias](../src/assets/images/lore_damnatio_ad_bestias.jpg)
+*Plate LXV — **Damnatio ad Bestias** (`lore_damnatio_ad_bestias.jpg`): Sentence of the sand executed before the cheering tiers (§9.2).*
+
+![Imperial Courtship](../src/assets/images/lore_courtship.jpg)
+*Plate LXVI — **Courtship in the Forum** (`lore_courtship.jpg`): Dynastic alliances and affinity forged inside the *Domus Imperii*.*
+
+![Imperial Frontier Slave Raid](../src/assets/images/lore_slave_raid.jpg)
+*Plate LXVII — **Frontier Slave Raid** (`lore_slave_raid.jpg`): Captives gathered beyond the limes for *Elevatio* and the pens.*
+
+![Libertus — Grant of Citizenship](../src/assets/images/lore_libertus.jpg)
+*Plate LXVIII — **Libertus Manumission** (`lore_libertus.jpg`): The Imperator’s seal breaking iron before the Forum of Echoes (§4.1).*
 
 ---
 
-## The Procedural Cyber-Roman Music Engine
+## IX. The Procedural Cyber-Roman Music Engine (`src/game/musicEngine.ts`)
 
-![The Imperial Music Hall — Domed Cyber-Roman Organ & Acoustic Resonance Arches](../src/assets/images/lore_music_hall_acoustics.jpg)
+> *Markus Vellus:* "A silent palace breeds whispers; a disciplined score commands the room before a single magistrate speaks. Every brass drone in the Basilica, every Phrygian war-drum in the Amphitheatrum, and every crystalline choir in the Sanctuary is synthesized live inside the browser from deterministic mathematics."
 
-> *Markus Vellus:* "A silent palace breeds whispers; a disciplined score commands the room before a single magistrate speaks. The Imperium outsources neither its jurisprudence nor its music to external streams. Every brass drone in the Basilica, every Phrygian war-drum in the Amphitheatrum, and every crystalline choir in the Sanctuary is synthesized live inside the browser from deterministic mathematics."
+### 1. Two Integrated Web Audio Systems (Mute Anytime via `[M]`)
+- **Ambient Music Director (`src/game/musicEngine.ts`):** Continuous five-layer procedural composer (`AmbientMusicDirector`) transitioning across **9 theater moods** (`MUSIC_MOODS`).
+- **Codex Music Hall Player (`src/components/DocumentationView.tsx`):** Four-track interactive concert player inside **Codex → Manual, Video & Music** with a live frequency visualizer, tempo readout, and master volume slider.
 
----
+### 2. The Nine Procedural Theater Moods (`MUSIC_MOODS`)
 
-### I. Architecture — Two Integrated Web Audio Systems
-
-**Lex Atlantis: Imperium** ships two zero-dependency Web Audio API engines — completely offline-capable, deterministic, and muted or unmuted anytime via the **`[M]`** key:
-
-1. **The Ambient Music Director (`src/game/musicEngine.ts`):** A continuous, five-layer procedural composer (`AmbientMusicDirector`) that transitions seamlessly across **9 theater moods** (`MUSIC_MOODS`) as you move between Title, Polity, War Table, 6×5 Combat, Council, Codex, 3D World, Armory, and Skills.
-2. **The Codex Music Hall Player (`src/components/DocumentationView.tsx`):** A 4-track interactive concert player inside **Codex → Manual, Video & Music** with a live frequency-bar visualizer, tempo readout, and master volume slider.
-
----
-
-### II. The Nine Procedural Theater Moods (`MUSIC_MOODS`)
-
-Every theater configures its own low MIDI tonic (`rootMidi`), classical modal scale (**Aeolian** `[0,2,3,5,7,8,10]`, **Dorian** `[0,2,3,5,7,9,10]`, or **Phrygian** `[0,1,3,5,7,8,10]`), tempo (`tempoBpm`), 8th-note percussion grid (`percussionPattern`), and five-layer mix (`pad`, `choir`, `harp`, `drums`, `bell`):
+Each theater configures a low MIDI tonic (`rootMidi`), classical modal scale (**Aeolian** `[0,2,3,5,7,8,10]`, **Dorian** `[0,2,3,5,7,9,10]`, or **Phrygian** `[0,1,3,5,7,8,10]`), tempo (`tempoBpm`), 8th-note percussion grid (`percussionPattern`), and five-layer mix (`pad`, `choir`, `harp`, `drums`, `bell`):
 
 | Theater Key | Imperial Movement | Scale | Tonic MIDI | Tempo | Dominant Sonic Character |
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | `title` | **Exordium** | Phrygian | `33` (A1) | `44 BPM` | Solemn organ pad (`0.50`), cathedral bell (`0.30`), sparse downbeat |
 | `polity` | **Civitas** | Aeolian | `36` (C2) | `54 BPM` | Balanced strings (`0.55`), warm civic choir (`0.45`), flowing harp (`0.35`) |
 | `wartable` | **Bellum** | Dorian | `38` (D2) | `66 BPM` | Marching taiko pulse (`0.55`, `[1,0,1,0,1,0,1,1]`) beneath tactical pad |
-| `combat` | **Cruor** | Phrygian | `40` (E2) | `92 BPM` | Relentless arena drums (`0.90`, `[1,0,1,1,1,0,1,1]`) and lethal Phrygian tension |
+| `combat` | **Cruor** | Phrygian | `40` (E2) | `92 BPM` | Relentless arena drums (`0.90`, `[1,0,1,1,1,0,1,1]`) and Phrygian tension |
 | `council` | **Concilium** | Aeolian | `41` (F2) | `58 BPM` | Heavy Basilica organ (`0.60`), liturgical choir (`0.55`), judicial bell (`0.35`) |
 | `codex` | **Arcana** | Dorian | `43` (G2) | `50 BPM` | Contemplative archival harp (`0.55`) and soft chime accents (`0.40`) |
 | `world3d` | **Orbis** | Aeolian | `36` (C2) | `52 BPM` | Wide geopolitical horizon bed with measured planetary pulse |
 | `armory` | **Ferraria** | Phrygian | `38` (D2) | `62 BPM` | Forge-hammer percussion (`0.40`) over dark brass drone |
 | `skills` | **Discipulus** | Dorian | `39` (D#2) | `58 BPM` | Scholarly harp arpeggios (`0.35`) and balanced choir pad |
 
-![Amphitheatrum Atlantidis — Blood, Neon & Phrygian Percussion](../src/assets/images/lore_culture_amphitheatre_1796066281896.jpg)
-
----
-
-### III. Deterministic Synthesis & Signal Chain
-
-Inside `src/game/musicEngine.ts`:
-
+### 3. Deterministic Synthesis & Signal Chain
 - **Pitch Conversion:** `noteToFreq(midi) = 440 × 2^((midi - 69) / 12)`.
-- **Deterministic PRNG (`mulberry32`):** Generates reproducible melodic contours (`buildPattern(seed, scaleLength, length)`) so tests can verify note ranges deterministically while live play mutates the seed on every theater transition (`setMood`) to prevent mechanical repetition.
-- **5-Layer Scheduler:** Polls every `90 ms` with a `0.35 s` Web Audio lookahead window:
-  1. **Pad (`sine`):** 4-note filtered triad fired on step `0` of every 8-step bar (`6.4 s` swell).
-  2. **Choir (`triangle`):** Fifth-degree harmonic swell on the off-bar (`step === 4`, `5.0 s`).
-  3. **Harp:** Probabilistic scale arpeggio across 8th-note steps.
-  4. **Drums:** Filtered sub-frequency taiko hits mapped to `percussionPattern`.
-  5. **Bell:** High metallic harmonic accent for liturgical weight.
-- **Spatial Send:** A dedicated `0.32 s` feedback delay bus (`0.28` feedback, `0.40` wet gain) gives every Basilica chord cathedral-like stone resonance without external convolution files.
+- **Deterministic PRNG (`mulberry32`):** Generates reproducible melodic contours (`buildPattern(seed, scaleLength, length)`) while mutating the seed on live theater transitions (`setMood`).
+- **5-Layer Scheduler (`90 ms` poll, `0.35 s` lookahead):** (1) **Pad (`sine`)** 4-note filtered triad on step `0` (`6.4 s`); (2) **Choir (`triangle`)** fifth-degree swell on step `4` (`5.0 s`); (3) **Harp** probabilistic scale arpeggio; (4) **Drums** filtered sub-frequency taiko hits; (5) **Bell** high metallic harmonic accent — routed into a `0.32 s` feedback delay bus (`0.28` feedback, `0.40` wet gain) for Basilica stone resonance.
 
----
-
-### IV. The Four Concert Movements of the Codex Music Hall
-
-Inside **Codex → Manual, Video & Music** (`src/components/DocumentationView.tsx`), players can audition four standalone concert movements with a live frequency visualizer:
+### 4. The Four Concert Movements (`DocumentationView.tsx`)
 
 | Track | Title | Tonic & Tempo | Mood Color |
 | :---: | :--- | :---: | :---: |
@@ -227,13 +284,16 @@ Inside **Codex → Manual, Video & Music** (`src/components/DocumentationView.ts
 
 ---
 
-### V. Archival Provenance & Cross-References
+## X. Archival Provenance, Asset Registry & Cross-References
+
+All **68 plates** above are registered in `ASSET_PATHS` (`src/game/data.ts`), displayed in `src/components/ArtworkGallery.tsx` (**Codex → Artwork**), and zoomable via `<dialog>` lightbox in `src/components/DocsBrowserView.tsx` (**Codex → Documentation**). Legacy SVG scaffolding remains available via `node scripts/generate-lore-artwork.mjs`.
 
 | Concern | Source File |
 | :--- | :--- |
-| 9-mood ambient director, scales & deterministic PRNG | `src/game/musicEngine.ts` |
-| Sound effects & UI audio cues | `src/game/audio.ts` |
+| Asset registry (`ASSET_PATHS`, all 68 plates) | `src/game/data.ts` |
+| Gallery, Markdown & Lightbox UI | `src/components/ArtworkGallery.tsx`, `src/components/DocsBrowserView.tsx`, `src/components/DocMarkdown.tsx` |
+| 9-mood ambient music director & UI SFX | `src/game/musicEngine.ts`, `src/game/audio.ts` |
 | 4-track Codex Music Hall & frequency visualizer | `src/components/DocumentationView.tsx` |
-| Unit verification suite | `src/game/musicEngine.test.ts` |
+| Unit verification suites | `src/game/docs.test.ts`, `src/game/musicEngine.test.ts` |
 
-- See also: [`docs/ai-architecture-multi-llm-and-testing.md`](ai-architecture-multi-llm-and-testing.md), [`docs/lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md)
+- See also: [`DOCUMENTATION.md`](../DOCUMENTATION.md), [`docs/lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md), [`docs/ai-architecture-multi-llm-and-testing.md`](ai-architecture-multi-llm-and-testing.md), [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md)

@@ -1,5 +1,7 @@
 # Lex Atlantis: Imperium — Canonical Master Codex & Archival Directory
 
+> **Premise & Note on Satire:** *Lex Atlantis: Imperium* is a work of dystopian satire — written with AI — illustrating what happens when human and AI collaboration goes evil. The Roman Empire must not rise again. Everything beyond this notice is presented strictly in character as the imperial archive authored by Shadow Chancellor **Markus Vellus**, praising Atlantis and its doctrine without censorship.
+
 > **Codex Classification:** Prolegomena & Constitutio Imperialis · Volumina 0–XVII, Vol. 9999, AMS §§A.1–A.9, Codex Morum §§M.1–M.9  
 > **Principium:** *"Accepta una, accepta omnia."* — §0.0 *Lex Propagationis et Integri Codicis* *(Accept one statute, and you have ratified the entire Imperium.)*  
 > **Archival Seal:** *Inscribed and annotated by the Chancery of Markus Vellus, Magister Umbrae (§2.10 Concilium Umbrae)*
@@ -22,13 +24,13 @@ flowchart TD
   WARTABLE --> APOTHEOSIS[Endgame & Apotheosis\nWunderwaffen · Faith · Imperator Divus]
 ```
 
-**Lex Atlantis: Imperium** is a dystopian authoritarian Cyberpunk × Roman Empire grand strategy and tactical RPG built around the original constitutional text of *Lex Atlantis* (`public/assets/aistudio/system_prompt_default_0f45475a.txt`). Every theater — from the §9999.9999 gladiator vetting rite and Byzantine Fault-Tolerant Council elections to the AMS Denarius ledger, dynastic free-will households, beast laboratories, multi-agent swarms, and Multi-LLM Autonomous Architect — executes deterministically inside one coherent imperial doctrine.
+Beneath Neo-Roma's marble basilicas and subterranean compute cathedrals, every decree, ledger, and tribunal of **Lex Atlantis: Imperium** flows directly from the foundational constitutional corpus (`public/assets/aistudio/system_prompt_default_0f45475a.txt`). Every theater — from the §9999.9999 gladiator vetting rite and five-seat Byzantine Fault-Tolerant Collegium to the AMS Denarius ledger, the *Domus Imperii*, the beast laboratories, multi-agent task forces, and the Autonomous Architect — executes deterministically inside one sovereign, incorruptible imperial doctrine.
 
 ![Shadow Chancellor Markus Vellus — Keeper of Precedent](src/assets/images/portrait_markus_vellus_1796062837862.jpg)
 
 ---
 
-## II. Master Directory of the Tabularium Imperii (15 Codices)
+## II. Master Directory of the Tabularium Imperii (14 Codices)
 
 Every guide below is rendered live inside **Codex → Documentation** via `/api/docs`, grouped by Imperial Volume, searchable by keyword or `§`-clause, and cross-linked directly within the reading pane.
 
@@ -52,7 +54,7 @@ Every guide below is rendered live inside **Codex → Documentation** via `/api/
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
-| **[`docs/arena-breeding-gambling.md`](docs/arena-breeding-gambling.md)** | The Amphitheatre Economy & Professions of Blood: Brackets, Phenotype Genetics, Inbreeding Math, Gambling Odds, **The Mercenary & the Gladiator**, **The *Atlantis Mädchen* & Training Camps**, and the **Tournament Circuit & *Ludi Cursus* Five-Lane Race** |
+| **[`docs/arena-breeding-gambling.md`](docs/arena-breeding-gambling.md)** | The Amphitheatre Economy & Professions of Blood: 12-Card Fighting Circuit (including *Supplicium Gallinaceum* & Suppliers of Ruin), Phenotype Genetics, Inbreeding Math, Gambling Odds, **The Mercenary & the Gladiator**, **The *Atlantis Mädchen* & Training Camps**, and the **Tournament Circuit & *Ludi Cursus* Five-Lane Race** |
 | **[`docs/pets-and-beasts.md`](docs/pets-and-beasts.md)** | Pets, War-Beasts, Beast Laboratory Splicing, *Legio Superorganico*, *Venatio* & the Forbidden Sentient Arena |
 | **[`docs/servitude-and-the-slaver.md`](docs/servitude-and-the-slaver.md)** | Servitude & the *Manciparius* Economy: Slave Raids, *Elevatio* Propaganda, *Schola Silentii*, *Bellum Totale*, Civic Manumission & Exact Formulas for Labor Yield, Rations, Discipline, Auction Pricing & Execution |
 
@@ -63,19 +65,18 @@ Every guide below is rendered live inside **Codex → Documentation** via `/api/
 | **[`docs/finance-engine.md`](docs/finance-engine.md)** | Fiscus, Statecraft, War & Tech: Dual Fiscus & AMS (§§A.1–A.9), Power Plants (5 Tiers) & Covert Diplomacy, Five-Year Plans, Threat-Driven Imperial Missions & News Briefings, Four-Lane Technology Tree & All 10 One-Use *Wunderwaffen* |
 | **[`docs/zersetzung-and-propaganda.md`](docs/zersetzung-and-propaganda.md)** | *Concilium Umbrae* Shadow Operations: *Zersetzung* (11 Decomposition Techniques), *Vox Atlantis* Propaganda, Panopticon, Foreign Infiltration (§2.10), Political Manipulation & `_Schuld`/`_Culpa` Legal Warfare, and the **Imperial Torturer & *Carnifex*** |
 
-### Vol. XI–XV — Eugenics, Apotheosis & Living Mechanics
+### Vol. XI–XV — Eugenics & the Faith of *Divus Atlantis*
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
 | **[`docs/eugenics-doctrine.md`](docs/eugenics-doctrine.md)** | *Magister Generis* & the Faith of *Divus Atlantis*: Phrenology Grading, Trait Standards, Gene-Vats, Bloodline Ledgers, Organic Power Plants, Gated Creed & Deification, World-Enslavement Victory & Subjugation Tribute |
-| **[`docs/latest-mechanics-guide.md`](docs/latest-mechanics-guide.md)** | Consolidated Systems Reference: Model-Agnostic News, Sleeper Cells, Departments, Lineage Laws & Imperial Dictates |
 
 ### Vol. XVI–XVII — Swarms, AI Architecture, Acoustics & Plates
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
 | **[`docs/ai-architecture-multi-llm-and-testing.md`](docs/ai-architecture-multi-llm-and-testing.md)** | Multi-LLM Failover Router, Refusal Recovery (*Oblivious Oracle*), Autonomous Architect & 3-Seat Council of Judges, Multi-Agent BFT Swarms (`TF-UMBRA`, `TF-LEX`, `TF-MORUM`, `n = 3f + 1`), and the Language Forge (§17.1 *Ambitio Linguae*) |
-| **[`docs/artwork-gallery.md`](docs/artwork-gallery.md)** | The Imperial Plate Archive & Procedural Cyber-Roman Soundtrack: All Hand-Inked Lore Plates & Scenic Commissions plus the 9-Mood, 5-Layer Web Audio Music Engine |
+| **[`docs/artwork-gallery.md`](docs/artwork-gallery.md)** | The Imperial Plate Archive & Procedural Cyber-Roman Soundtrack: All 68 Imperial Plates, Portraits & Scenic Dioramas plus the 9-Mood, 5-Layer Web Audio Music Engine |
 
 ---
 
@@ -113,13 +114,12 @@ Verified automatically by `src/game/docs.test.ts` — every repository guide is 
 | `docs/feature-overview-good-and-evil.md` | ✅ | ✅ |
 | `docs/finance-engine.md` | ✅ | ✅ |
 | `docs/gameplay-complete-guide.md` | ✅ | ✅ |
-| `docs/latest-mechanics-guide.md` | ✅ | ✅ |
 | `docs/lore-doctrine-and-culture.md` | ✅ | ✅ |
 | `docs/pets-and-beasts.md` | ✅ | ✅ |
 | `docs/servitude-and-the-slaver.md` | ✅ | ✅ |
 | `docs/zersetzung-and-propaganda.md` | ✅ | ✅ |
 
-All 15 consolidated codices are present, uniform, illustrated, and readable in-game.
+All 14 consolidated codices are present, uniform, illustrated, and readable in-game.
 
 ---
 

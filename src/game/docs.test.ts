@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 
 function getAllDocPaths(root: string): string[] {
@@ -45,7 +45,7 @@ test('DOCUMENTATION.md references only existing guide files', () => {
 test('all consolidated documentation files follow the uniform Lex Atlantis Codex format', () => {
   const root = process.cwd();
   const docPaths = getAllDocPaths(root);
-  assert.ok(docPaths.length >= 15, `expected at least 15 consolidated docs, found ${docPaths.length}`);
+  assert.ok(docPaths.length >= 14, `expected at least 14 consolidated docs, found ${docPaths.length}`);
 
   for (const fullPath of docPaths) {
     const body = readFileSync(fullPath, 'utf8');
@@ -64,8 +64,8 @@ test('all consolidated documentation files follow the uniform Lex Atlantis Codex
   }
 });
 
-/** Every codex document embeds at least 2 verified artwork plates and zero broken local image links. */
-test('every documentation file has verified artwork plates with zero broken local paths', () => {
+/** Every codex document embeds at least 2 unique verified artwork plates and zero broken local image links. */
+test('every documentation file has verified artwork plates with zero broken local paths or duplicates', () => {
   const root = process.cwd();
   const docPaths = getAllDocPaths(root);
   const imgRegex = /!\[[^\]]*\]\(([^)]+)\)/g;
@@ -78,6 +78,7 @@ test('every documentation file has verified artwork plates with zero broken loca
       matches.length >= 2,
       `${rel} has only ${matches.length} artwork plate(s); expected at least 2`
     );
+    const seenInDoc = new Set<string>();
     for (const m of matches) {
       const rawUrl = m[1].trim();
       if (/^https?:\/\//i.test(rawUrl) || rawUrl.startsWith('data:')) continue;
@@ -86,6 +87,60 @@ test('every documentation file has verified artwork plates with zero broken loca
         existsSync(resolved),
         `${rel} references missing image "${rawUrl}" (resolved: ${resolved})`
       );
+      assert.ok(
+        !seenInDoc.has(resolved),
+        `${rel} embeds duplicate artwork plate "${rawUrl}"`
+      );
+      seenInDoc.add(resolved);
+    }
+  }
+});
+
+/** Every image asset in src/assets/images/ is non-empty and catalogued in docs/artwork-gallery.md. */
+test('every artwork asset in src/assets/images/ is non-empty and embedded in docs/artwork-gallery.md', () => {
+  const root = process.cwd();
+  const imgDir = join(root, 'src/assets/images');
+  const gallery = readFileSync(join(root, 'docs/artwork-gallery.md'), 'utf8');
+  const assets = readdirSync(imgDir).filter((f) => /\.(jpe?g|png|webp)$/i.test(f));
+  assert.ok(assets.length > 0, 'expected image assets in src/assets/images/');
+
+  for (const file of assets) {
+    const fullPath = join(imgDir, file);
+    assert.ok(statSync(fullPath).size > 0, `artwork file ${file} is empty`);
+    assert.ok(
+      gallery.includes(`src/assets/images/${file}`),
+      `artwork asset src/assets/images/${file} is missing from docs/artwork-gallery.md`
+    );
+  }
+});
+
+/** Single upfront satire framing in DOCUMENTATION.md; zero repeated disclaimers or self-links inside docs/. */
+test('docs/ files stay in Markus Vellus voice with zero repeated disclaimers or self-links', () => {
+  const root = process.cwd();
+  const master = readFileSync(join(root, 'DOCUMENTATION.md'), 'utf8');
+  assert.ok(
+    /satire/i.test(master) && /human and ai/i.test(master),
+    'DOCUMENTATION.md must state the upfront satire & human/AI collaboration premise once'
+  );
+
+  const forbiddenBoilerplate = [
+    'In-game imperial doctrine.',
+    'Content warning.',
+    'OFFICIAL PROPAGANDA DESIGNATION (SATIRICAL',
+    'fictional regime satire',
+    'Fictional totalitarian satire',
+    'Fictional satirical regime doctrine',
+  ];
+
+  const guideFiles = readdirSync(join(root, 'docs')).filter((f) => f.endsWith('.md'));
+  for (const file of guideFiles) {
+    const body = readFileSync(join(root, 'docs', file), 'utf8');
+    for (const phrase of forbiddenBoilerplate) {
+      assert.ok(!body.includes(phrase), `docs/${file} still contains repeated disclaimer "${phrase}"`);
+    }
+    const seeAlsoLines = body.split('\n').filter((l) => /^-\s*See also:|^\s*See also:/i.test(l));
+    for (const line of seeAlsoLines) {
+      assert.ok(!line.includes(file), `docs/${file} has a self-link in See also: ${line}`);
     }
   }
 });
