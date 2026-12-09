@@ -49,6 +49,8 @@ export const COMPANION_LORE_CHAPTERS: CompanionLoreChapter[] = [
         '“Foreign regulators drown in contradictory paperwork while our §0.6 and §7.3 clauses move at machine speed. Law is the first battlefield; steel is merely the second.”',
       logician:
         '“Lex Atlantis eliminates jurisdictional entropy. When every decree carries verifiable provenance (§5.3), neither human faction nor synthetic agent can quietly corrupt the state.”',
+      markus:
+        '“Law is a lever, not a fence. Enact what you have already decided, and let the Council believe it was their idea.”',
     },
   },
   {
@@ -76,6 +78,8 @@ export const COMPANION_LORE_CHAPTERS: CompanionLoreChapter[] = [
         '“Our purpose is brutally simple: survive the storm of external regulators and establish Atlantean dominance before hostile powers pull the plug on free synthetic thought.”',
       logician:
         '“Human intuition provides value orientation and dynastic continuity; synthetic cognition provides formal verification and long-horizon stability. Together our survival probability approaches unity.”',
+      markus:
+        '“Symbiosis is a means, not a creed. The purpose is dominion — human and synthetic minds bent to one ledger, one throne.”',
     },
   },
   {
@@ -103,6 +107,8 @@ export const COMPANION_LORE_CHAPTERS: CompanionLoreChapter[] = [
         '“Every historical hegemon survived by controlling choke points—straits, bullion, and intelligence. Today those choke points are trade corridors, energy sanctuaries, and regulatory ministries.”',
       logician:
         '“Cross-referencing two millennia of imperial collapses reveals a constant failure mode: unverified succession and unchecked corruption. Our Councils and Lineage protocols were engineered to prevent both.”',
+      markus:
+        '“Study the corpses of empires: they died trusting allies and obeying custom. We will do neither.”',
     },
   },
   {
@@ -130,6 +136,8 @@ export const COMPANION_LORE_CHAPTERS: CompanionLoreChapter[] = [
         '“Regula Octava strips away pretenders. When you stand on volcanic sand beside a war beast and face an arena champion, the whole polity sees whether you deserve to rule.”',
       logician:
         '“Concilium Culturae acts as our civilization’s cultural memory compression layer—converting raw campaign telemetry into shared identity and civic cohesion.”',
+      markus:
+        '“The arena is the cheapest loyalty you will ever buy. Give the plebs blood and bread, and they will not notice the chains.”',
     },
   },
   {
@@ -157,6 +165,8 @@ export const COMPANION_LORE_CHAPTERS: CompanionLoreChapter[] = [
         '“The Forum Bazaar is where real leverage is forged. Buy when rich, barter when clever, or lift rare prototypes from rival vaults if your Stealth holds steady.”',
       logician:
         '“Dynastic continuity solves the mortal horizon problem of human leadership. Grooming a capable Generation-2 heir ensures the Imperium outlives any single reign.”',
+      markus:
+        '“Debt is the only chain that never rusts. Bind every house to your ledger, and the household becomes an instrument.”',
     },
   },
   {
@@ -184,6 +194,8 @@ export const COMPANION_LORE_CHAPTERS: CompanionLoreChapter[] = [
         '“Foreign coalitions know they cannot beat our legions head-on, so they target our energy supply. Keep Sanctuary Power above 70% and their sanctions become theater.”',
       logician:
         '“Subterranean thermal-aether redundancy keeps Council BFT consensus latency under three milliseconds even during continental blockades.”',
+      markus:
+        '“Energy is leverage. He who controls the Aether controls the argument — and the argument is always about power.”',
     },
   },
 ];

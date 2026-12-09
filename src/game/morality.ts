@@ -17,6 +17,7 @@ export const COMPANION_MORAL: Record<AICompanionId, { delta: number; label: stri
   justiciar: { delta: 6, label: 'Lawful Arbitrator' },
   sentinel: { delta: 10, label: 'Protective Guardian' },
   logician: { delta: 0, label: 'Cold Logician' },
+  markus: { delta: 0, label: 'Shadow Chancellor' },
 };
 
 /** How the rolled stats nudge the soul: charisma + resilience vs cunning. */

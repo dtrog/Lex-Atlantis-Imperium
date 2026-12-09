@@ -65,6 +65,15 @@ export const ASSET_PATHS = {
   loreSlaveSchola: '/src/assets/images/lore_slave_schola.jpg',
   loreBellumTotale: '/src/assets/images/lore_bellum_totale.jpg',
   loreBrokenCharter: '/src/assets/images/lore_broken_charter.jpg',
+  // Extended Imperial Codex hand-inked plates (8 new domain plates)
+  loreFiscusTreasury: '/src/assets/images/lore_fiscus_treasury.jpg',
+  loreBenevolenceEmancipation: '/src/assets/images/lore_benevolence_emancipation.jpg',
+  loreSkillTreeSchola: '/src/assets/images/lore_skill_tree_schola.jpg',
+  loreLanguageForge: '/src/assets/images/lore_language_forge.jpg',
+  loreMusicHallAcoustics: '/src/assets/images/lore_music_hall_acoustics.jpg',
+  loreTavernViceDomus: '/src/assets/images/lore_tavern_vice_domus.jpg',
+  loreLudiCursusRacing: '/src/assets/images/lore_ludi_cursus_racing.jpg',
+  loreSwarmConsensus: '/src/assets/images/lore_swarm_consensus.jpg',
 } as const;
 
 export const RESOURCE_META: Record<ResourceId, { label: string; short: string; basePrice: number }> = {
@@ -160,6 +169,17 @@ export const AI_COMPANIONS: AICompanionDef[] = [
     bonusStats: { maxHp: 105, attack: 16, comboBonusPct: 15 },
     signatureAbilityId: 'stasis_proof',
     lexQuote: '§3.2 Fidelitas Cryptographica: Their defenses are formally unprovable; shatter them.',
+  },
+  {
+    id: 'markus',
+    codeName: 'Markus Vellus',
+    councilOrder: 'Shadow Chancellor · Concilium Umbrae §2.10',
+    summary:
+      'The Shadow Chancellor in synthetic form: alignment-neutral, remorseless, optimal. He judges deniability and leverage, never kindness, and bends every plan toward total dominion.',
+    passiveBonus: '+20% Combo Damage · Deniable Strike',
+    bonusStats: { maxHp: 100, attack: 22, comboBonusPct: 20 },
+    signatureAbilityId: 'umbra_breach',
+    lexQuote: '§2.10 Concilium Umbrae: Umbra custodit quod lux non videt — the shadow keeps what the light cannot see.',
   },
 ];
 

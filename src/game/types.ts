@@ -12,7 +12,7 @@ export type ActiveTheater =
 
 export type CitizenRoleId = 'arbitrator' | 'tactician' | 'magnate' | 'inquisitor';
 
-export type AICompanionId = 'justiciar' | 'sentinel' | 'logician';
+export type AICompanionId = 'justiciar' | 'sentinel' | 'logician' | 'markus';
 
 export type HouseSigilId = 'aquila' | 'trident' | 'scales' | 'eclipse';
 
