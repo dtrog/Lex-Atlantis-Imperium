@@ -85,6 +85,7 @@ Every guide below is rendered live inside **Codex → Documentation** via `/api/
 | **[`docs/religion-engine.md`](docs/religion-engine.md)** | The Faith of Atlantis & *Divus Atlantis*: Gated Creed (500 DA), Gated Deification (50 faith / 1000 DA / 120 Aether), the terminal World-Enslavement Victory (80 faith, all nations held, 3000 DA / 200 Aether) & Subjugation Tribute |
 | **[`docs/latest-mechanics-guide.md`](docs/latest-mechanics-guide.md)** | Consolidated Reference of Newest Systems: Model-Agnostic News, Sleeper Cells, Departments, Lineage Laws & Imperial Dictates |
 | **[`docs/mercenary-and-gladiator.md`](docs/mercenary-and-gladiator.md)** | **The Mercenary & the Gladiator — Professions of Blood**: Rome → Modern → Cyberpunk, No Discrimination (gender, age, species, sanctity), the *Atlantis Mädchen* & Markus Vellus’s Doctrine of Deceptive Innocence, Death-or-Glory Bouts, Pay & Bloodlust, and the Fallen Sent to the *Libitinarius* |
+| **[`docs/atlantis-madchen-and-the-camps.md`](docs/atlantis-madchen-and-the-camps.md)** | **The Atlantis Mädchen & the Training Camps**: The Elite of Atlantis, the Test of Grit (grit ≥ 14), the Camps (+1 Combat Level/cycle, 4 cycles to graduate), Elite Graduation (+8 power, 8% lethality, +30 DA / +5 glory) & How to Send Your Girls |
 
 ### Vol. XVI–XVII — Swarms, AI Architecture, Acoustics & Plates
 
@@ -155,6 +156,7 @@ Verified automatically by `src/game/docs.test.ts` — every repository guide is 
 | `docs/household-tavern-and-vice.md` | ✅ | ✅ |
 | `docs/undertaker-asylum-and-psychiatrist.md` | ✅ | ✅ |
 | `docs/mercenary-and-gladiator.md` | ✅ | ✅ |
+| `docs/atlantis-madchen-and-the-camps.md` | ✅ | ✅ |
 | `docs/tournament-circuit-and-racing.md` | ✅ | ✅ |
 
 All 33 documents are present, uniform, illustrated, and readable in-game.

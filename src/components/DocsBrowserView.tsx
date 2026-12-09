@@ -50,6 +50,7 @@ const VOLUME_GROUPS: VolumeGroup[] = [
       'household-tavern-and-vice',
       'undertaker-asylum-and-psychiatrist',
       'mercenary-and-gladiator',
+      'atlantis-madchen-and-the-camps',
       'skill-tree',
       'benevolence-engine',
     ],

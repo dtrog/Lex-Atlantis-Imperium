@@ -67,6 +67,8 @@ The Atlantis Mädchen is not only lore; the sovereign may send a daughter to the
 - **Graduates are elite blades.** A graduated Mädchen fights as a professional with **+8 fighting power**, a **lower lethality (8% vs 15%)** — innocence as armor — and **+30 DA / +5 glory** on every victory in the Professions of Blood.
 - The **Professions of Blood** panel (Polity) shows “Send {name} to the Atlantis Mädchen” for any girl with potential, and the camp countdown for those already enlisted.
 
+> **Full chapter:** [`docs/atlantis-madchen-and-the-camps.md`](atlantis-madchen-and-the-camps.md) — the doctrine, the Test of Grit, the camps, and how to send your girls.
+
 ---
 
 ## IV. Assuming the Trade — Or Sending Your House to It
