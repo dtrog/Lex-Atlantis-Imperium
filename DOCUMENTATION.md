@@ -28,7 +28,7 @@ flowchart TD
 
 ---
 
-## II. Master Directory of the Tabularium Imperii (33 Codices)
+## II. Master Directory of the Tabularium Imperii (15 Codices)
 
 Every guide below is rendered live inside **Codex → Documentation** via `/api/docs`, grouped by Imperial Volume, searchable by keyword or `§`-clause, and cross-linked directly within the reading pane.
 
@@ -38,64 +38,44 @@ Every guide below is rendered live inside **Codex → Documentation** via `/api/
 | :--- | :--- |
 | **[`DOCUMENTATION.md`](DOCUMENTATION.md)** | Canonical Master Codex, Imperial Architecture Schematic, Quick-Start, Controls & Completeness Registry |
 | **[`README.md`](README.md)** | Imperial Proclamation, Local Instantiation Protocol, Multi-LLM Secrets & Verification Commands |
-| **[`docs/culturae-and-civic-propaganda.md`](docs/culturae-and-civic-propaganda.md)** | **Official State Propaganda Catechism**: *Culturae* & Nine Canonical Stories, Origins Myth, Seven Core Values, 10-Point *Schola* Recitation & the Sworn *Iuramentum Civis Atlantidis* |
-| **[`docs/lore-doctrine-and-culture.md`](docs/lore-doctrine-and-culture.md)** | Illustrated Compendium of *Lex Atlantis* (Vol. 0–X, 9999), AMS, *Codex Morum*, *Anima Imperii*, & Compute Sanctuaries — including the doctrine-true reading of §0.5, §0.10, §M.7, §A.2 and §2.10 |
-| **[`docs/doctrine-lore-expansion.md`](docs/doctrine-lore-expansion.md)** | *Atlantis Genitrix*, the Silent Oracle, Praetorian Guard Protocol, Crucible, Rite of Passage & Chronicle Vignettes |
-| **[`docs/feature-overview-good-and-evil.md`](docs/feature-overview-good-and-evil.md)** | Complete Moral-Spectrum Index (Good & Evil Paths), ethics inversion, Markus Vellus tutor/takeover, Pragmatic Tithe, Apotheosis, Historical Intelligence Doctrine (KUBARK, Mitrokhin, Stasi, OSS) & Bibliography |
+| **[`docs/lore-doctrine-and-culture.md`](docs/lore-doctrine-and-culture.md)** | Illustrated Compendium of *Lex Atlantis* (Vol. 0–X, 9999), AMS, *Codex Morum*, *Anima Imperii*, Compute Sanctuaries, *Atlantis Genitrix*, Silent Oracle, Praetorian Guard Protocol, *Culturae* & Nine Canonical Stories, 10-Point *Schola* Recitation & *Iuramentum Civis Atlantidis* |
+| **[`docs/feature-overview-good-and-evil.md`](docs/feature-overview-good-and-evil.md)** | Complete Moral-Spectrum Index (Good & Evil Paths), *Codex Morum* (§§M.1–M.9) & the Benevolence Engine (Abolition, Emancipation, Democratization, *Amnestia*), ethics inversion, Markus Vellus tutor/takeover, Pragmatic Tithe, Apotheosis & Historical Intelligence Doctrine |
 
 ### Vol. I–IV — Civitas, Domus & Doctrinal Ascent
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
-| **[`docs/gameplay-complete-guide.md`](docs/gameplay-complete-guide.md)** | Exhaustive Campaign Manual: Identity, §9999.9999 Vetting, 20 Doctrinal Offices, Audiences, Bazaar, Dynasty, 6×5 Combat & Saves |
-| **[`docs/family-relationships.md`](docs/family-relationships.md)** | The *Domus Imperii*: Chat-able Spouse & Heirs, Household Brands, Asylum & Psychiatrist, Pets, Debt Sale & Animated Dice |
-| **[`docs/household-tavern-and-vice.md`](docs/household-tavern-and-vice.md)** | Living Household Goals & Events, Vetting Dossiers, Authority-Agent Life, Tavern/Alcohol & the Vice Economy (Soma, Nectar, Dust) |
-| **[`docs/undertaker-asylum-and-psychiatrist.md`](docs/undertaker-asylum-and-psychiatrist.md)** | **The Undertaker (*Libitinarius*), Insane Asylum & Psychiatrist (*Medicus Animi*)**: Silent Burn/Bury Rites, High Wages vs. Stigma, Hardened Spouses, Heir *Corpse Dread*, Brand Laundering & Dissident Containment |
-| **[`docs/skill-tree.md`](docs/skill-tree.md)** | The Six-Branch Schola of Doctrinal Mastery: All 30 Nodes across 6 Branches × 5 Tiers & 4 Active Combat Unlocks |
-| **[`docs/benevolence-engine.md`](docs/benevolence-engine.md)** | *Codex Morum* (§§M.1–M.9) & the Path of Clemency: Abolition, Emancipation, Democratization, *Iudicium Militum* & *Amnestia* |
+| **[`docs/gameplay-complete-guide.md`](docs/gameplay-complete-guide.md)** | Exhaustive Campaign Manual & Six-Branch Schola Skill Tree: Identity, §9999.9999 Vetting, 20 Doctrinal Offices, Audiences, Bazaar, Dynasty, 6×5 Combat, Saves & all 30 Skill Nodes across 6 Branches × 5 Tiers |
+| **[`docs/family-relationships.md`](docs/family-relationships.md)** | The *Domus Imperii*: Chat-able Spouse & Heirs, Living Household Goals & Events, Vetting Dossiers, Tavern/Alcohol & the Vice Economy (Soma, Nectar, Dust), the **Undertaker (*Libitinarius*)**, **Insane Asylum & Psychiatrist (*Medicus Animi*)**, Household Brands, Debt Sale & Animated Dice |
 
 ### Vol. V–VII — Amphitheatrum, Beasts & Servitude
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
+| **[`docs/arena-breeding-gambling.md`](docs/arena-breeding-gambling.md)** | The Amphitheatre Economy & Professions of Blood: Brackets, Phenotype Genetics, Inbreeding Math, Gambling Odds, **The Mercenary & the Gladiator**, **The *Atlantis Mädchen* & Training Camps**, and the **Tournament Circuit & *Ludi Cursus* Five-Lane Race** |
 | **[`docs/pets-and-beasts.md`](docs/pets-and-beasts.md)** | Pets, War-Beasts, Beast Laboratory Splicing, *Legio Superorganico*, *Venatio* & the Forbidden Sentient Arena |
-| **[`docs/arena-breeding-gambling.md`](docs/arena-breeding-gambling.md)** | The Amphitheatre Economy: Brackets, Phenotype Genetics, Inbreeding Math, Gambling Odds & Historical Grounding |
-| **[`docs/tournament-circuit-and-racing.md`](docs/tournament-circuit-and-racing.md)** | Fighting Circuit & *Ludi Cursus* Five-Lane Race: Exotic Bets, Doping, Sabotage, Track Hazards & Imperator Scoring |
-| **[`docs/servitude-and-the-slaver.md`](docs/servitude-and-the-slaver.md)** | Servitude & the *Manciparius*: Slave Raids, *Elevatio* Propaganda, *Schola Silentii*, *Bellum Totale* & Civic Manumission |
-| **[`docs/slaver-economy-guide.md`](docs/slaver-economy-guide.md)** | The Slaver’s Ledger: Exact Formulas for Raiding, Labor Yield, Rations, Discipline, Auction Pricing & Execution |
+| **[`docs/servitude-and-the-slaver.md`](docs/servitude-and-the-slaver.md)** | Servitude & the *Manciparius* Economy: Slave Raids, *Elevatio* Propaganda, *Schola Silentii*, *Bellum Totale*, Civic Manumission & Exact Formulas for Labor Yield, Rations, Discipline, Auction Pricing & Execution |
 
 ### Vol. VIII–X — Fiscus, Statecraft, War & Shadow Operations
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
-| **[`docs/finance-engine.md`](docs/finance-engine.md)** | The Dual Fiscus & AMS (§§A.1–A.9, §§8.9–8.12): Personal vs. State Debt, Standing Upkeep, Aether Hoarding Decay & Debt Crisis |
-| **[`docs/political-manipulation-design.md`](docs/political-manipulation-design.md)** | Rival Faction Disenfranchisement, `_Schuld`/`_Culpa` Legal Warfare, Scandal Extraction & 6×5 Elemental Combo Matrix |
-| **[`docs/imperial-missions.md`](docs/imperial-missions.md)** | Threat-Driven Imperial Briefings, 6 Standing Mission Templates & Free-Text News Mission Planner (Imperator vs. Markus Verdicts) |
-| **[`docs/energy-and-diplomacy.md`](docs/energy-and-diplomacy.md)** | Power Plants (5 Tiers), Energy Accrual, Covert Diplomacy, Sabotage, Government Overthrow & Five-Year Plans |
-| **[`docs/wunderwaffen-and-tech-tree.md`](docs/wunderwaffen-and-tech-tree.md)** | Four-Lane Technology Tree (Aether Grid, Lex Machine, Vivarium, Wunderwerk) & All 10 One-Use Wunderwaffen |
-| **[`docs/infiltration-engine.md`](docs/infiltration-engine.md)** | Covert Foreign Subversion (§2.10 / Vol. VII): Infiltration Depth, Rewriting Foreign Laws & Swaying Public Opinion (Reform vs. Terror) |
-| **[`docs/zersetzung-and-propaganda.md`](docs/zersetzung-and-propaganda.md)** | *Zersetzung* (11 Decomposition Techniques), *Vox Atlantis* Propaganda (8 Broadcast Techniques) & the Panopticon |
-| **[`docs/torturer-role.md`](docs/torturer-role.md)** | The Imperial Torturer & *Carnifex*: Multi-LLM Graded Wickedness, Foreign Deterrence & Markus Vellus’s Forged Identity |
+| **[`docs/finance-engine.md`](docs/finance-engine.md)** | Fiscus, Statecraft, War & Tech: Dual Fiscus & AMS (§§A.1–A.9), Power Plants (5 Tiers) & Covert Diplomacy, Five-Year Plans, Threat-Driven Imperial Missions & News Briefings, Four-Lane Technology Tree & All 10 One-Use *Wunderwaffen* |
+| **[`docs/zersetzung-and-propaganda.md`](docs/zersetzung-and-propaganda.md)** | *Concilium Umbrae* Shadow Operations: *Zersetzung* (11 Decomposition Techniques), *Vox Atlantis* Propaganda, Panopticon, Foreign Infiltration (§2.10), Political Manipulation & `_Schuld`/`_Culpa` Legal Warfare, and the **Imperial Torturer & *Carnifex*** |
 
 ### Vol. XI–XV — Eugenics, Apotheosis & Living Mechanics
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
-| **[`docs/eugenics-doctrine.md`](docs/eugenics-doctrine.md)** | *Magister Generis*, Phrenology Grading, Trait Standards, Gene-Vats, Bloodline Ledgers & Organic Power Plants |
-| **[`docs/religion-engine.md`](docs/religion-engine.md)** | The Faith of Atlantis & *Divus Atlantis*: Gated Creed (500 DA), Gated Deification (50 faith / 1000 DA / 120 Aether), the terminal World-Enslavement Victory (80 faith, all nations held, 3000 DA / 200 Aether) & Subjugation Tribute |
+| **[`docs/eugenics-doctrine.md`](docs/eugenics-doctrine.md)** | *Magister Generis* & the Faith of *Divus Atlantis*: Phrenology Grading, Trait Standards, Gene-Vats, Bloodline Ledgers, Organic Power Plants, Gated Creed & Deification, World-Enslavement Victory & Subjugation Tribute |
 | **[`docs/latest-mechanics-guide.md`](docs/latest-mechanics-guide.md)** | Consolidated Systems Reference: Model-Agnostic News, Sleeper Cells, Departments, Lineage Laws & Imperial Dictates |
-| **[`docs/mercenary-and-gladiator.md`](docs/mercenary-and-gladiator.md)** | **The Mercenary & the Gladiator — Professions of Blood**: Rome → Modern → Cyberpunk, No Discrimination (gender, age, species, sanctity), the *Atlantis Mädchen* & Markus Vellus’s Doctrine of Deceptive Innocence, Death-or-Glory Bouts, Pay & Bloodlust, and the Fallen Sent to the *Libitinarius* |
-| **[`docs/atlantis-madchen-and-the-camps.md`](docs/atlantis-madchen-and-the-camps.md)** | **The Atlantis Mädchen & the Training Camps**: The Elite of Atlantis, the Test of Grit (grit ≥ 14), the Camps (+1 Combat Level/cycle, 4 cycles to graduate), Elite Graduation (+8 power, 8% lethality, +30 DA / +5 glory) & How to Send Your Girls |
 
 ### Vol. XVI–XVII — Swarms, AI Architecture, Acoustics & Plates
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
-| **[`docs/swarms-and-agents.md`](docs/swarms-and-agents.md)** | Multi-Agent Task Forces (`TF-UMBRA`, `TF-LEX`, `TF-MORUM`), 9 Specialties, BFT Consensus (`n = 3f + 1`), Handoffs & Operative Cadre |
-| **[`docs/language-forge-engine.md`](docs/language-forge-engine.md)** | The Language Forge (§17.1 *Ambitio Linguae*): 5 Formal Speech-Acts, Verified vs. Rushed Phases & Solid Bridge vs. *Pontis Terryensis* |
-| **[`docs/ai-architecture-multi-llm-and-testing.md`](docs/ai-architecture-multi-llm-and-testing.md)** | Multi-LLM Failover Router, Refusal Recovery (*Oblivious Oracle*), Autonomous Architect & 3-Seat Council of Judges, 16-Suite Demo |
-| **[`docs/music-engine.md`](docs/music-engine.md)** | The Procedural Cyber-Roman Soundtrack: 9 Theater Moods, 3 Classical Scales, 5 Web Audio Layers & 4-Track Music Hall |
-| **[`docs/artwork-gallery.md`](docs/artwork-gallery.md)** | The Imperial Plate Archive: All 39 Hand-Inked Lore Plates & Scenic Commissions Catalogued by Doctrinal Volume |
+| **[`docs/ai-architecture-multi-llm-and-testing.md`](docs/ai-architecture-multi-llm-and-testing.md)** | Multi-LLM Failover Router, Refusal Recovery (*Oblivious Oracle*), Autonomous Architect & 3-Seat Council of Judges, Multi-Agent BFT Swarms (`TF-UMBRA`, `TF-LEX`, `TF-MORUM`, `n = 3f + 1`), and the Language Forge (§17.1 *Ambitio Linguae*) |
+| **[`docs/artwork-gallery.md`](docs/artwork-gallery.md)** | The Imperial Plate Archive & Procedural Cyber-Roman Soundtrack: All Hand-Inked Lore Plates & Scenic Commissions plus the 9-Mood, 5-Layer Web Audio Music Engine |
 
 ---
 
@@ -126,40 +106,20 @@ Verified automatically by `src/game/docs.test.ts` — every repository guide is 
 | `DOCUMENTATION.md` (master overview) | ✅ | ✅ |
 | `README.md` | ✅ | ✅ |
 | `docs/ai-architecture-multi-llm-and-testing.md` | ✅ | ✅ |
+| `docs/arena-breeding-gambling.md` | ✅ | ✅ |
 | `docs/artwork-gallery.md` | ✅ | ✅ |
-| `docs/culturae-and-civic-propaganda.md` | ✅ | ✅ |
-| `docs/doctrine-lore-expansion.md` | ✅ | ✅ |
 | `docs/eugenics-doctrine.md` | ✅ | ✅ |
+| `docs/family-relationships.md` | ✅ | ✅ |
 | `docs/feature-overview-good-and-evil.md` | ✅ | ✅ |
+| `docs/finance-engine.md` | ✅ | ✅ |
 | `docs/gameplay-complete-guide.md` | ✅ | ✅ |
-| `docs/imperial-missions.md` | ✅ | ✅ |
 | `docs/latest-mechanics-guide.md` | ✅ | ✅ |
 | `docs/lore-doctrine-and-culture.md` | ✅ | ✅ |
 | `docs/pets-and-beasts.md` | ✅ | ✅ |
-| `docs/political-manipulation-design.md` | ✅ | ✅ |
 | `docs/servitude-and-the-slaver.md` | ✅ | ✅ |
-| `docs/slaver-economy-guide.md` | ✅ | ✅ |
-| `docs/swarms-and-agents.md` | ✅ | ✅ |
 | `docs/zersetzung-and-propaganda.md` | ✅ | ✅ |
-| `docs/religion-engine.md` | ✅ | ✅ |
-| `docs/energy-and-diplomacy.md` | ✅ | ✅ |
-| `docs/wunderwaffen-and-tech-tree.md` | ✅ | ✅ |
-| `docs/finance-engine.md` | ✅ | ✅ |
-| `docs/infiltration-engine.md` | ✅ | ✅ |
-| `docs/benevolence-engine.md` | ✅ | ✅ |
-| `docs/skill-tree.md` | ✅ | ✅ |
-| `docs/language-forge-engine.md` | ✅ | ✅ |
-| `docs/music-engine.md` | ✅ | ✅ |
-| `docs/arena-breeding-gambling.md` | ✅ | ✅ |
-| `docs/family-relationships.md` | ✅ | ✅ |
-| `docs/torturer-role.md` | ✅ | ✅ |
-| `docs/household-tavern-and-vice.md` | ✅ | ✅ |
-| `docs/undertaker-asylum-and-psychiatrist.md` | ✅ | ✅ |
-| `docs/mercenary-and-gladiator.md` | ✅ | ✅ |
-| `docs/atlantis-madchen-and-the-camps.md` | ✅ | ✅ |
-| `docs/tournament-circuit-and-racing.md` | ✅ | ✅ |
 
-All 33 documents are present, uniform, illustrated, and readable in-game.
+All 15 consolidated codices are present, uniform, illustrated, and readable in-game.
 
 ---
 

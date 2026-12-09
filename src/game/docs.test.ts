@@ -42,10 +42,10 @@ test('DOCUMENTATION.md references only existing guide files', () => {
 });
 
 /** Every codex document carries the uniform Imperial Codex header and Markus Vellus archival voice. */
-test('all 33 documentation files follow the uniform Lex Atlantis Codex format', () => {
+test('all consolidated documentation files follow the uniform Lex Atlantis Codex format', () => {
   const root = process.cwd();
   const docPaths = getAllDocPaths(root);
-  assert.ok(docPaths.length >= 33, `expected at least 33 docs, found ${docPaths.length}`);
+  assert.ok(docPaths.length >= 15, `expected at least 15 consolidated docs, found ${docPaths.length}`);
 
   for (const fullPath of docPaths) {
     const body = readFileSync(fullPath, 'utf8');
@@ -55,6 +55,12 @@ test('all 33 documentation files follow the uniform Lex Atlantis Codex format', 
     assert.ok(body.includes('**Principium:**'), `${rel} is missing **Principium:** epigraph`);
     assert.ok(body.includes('Markus Vellus'), `${rel} is missing Markus Vellus doctrinal annotation`);
     assert.ok(lines >= 60, `${rel} is too short (${lines} lines); expected extensive codex >= 60 lines`);
+
+    // Ensure no internal cross-link points to a removed/missing docs/*.md file
+    const docRefs = body.match(/docs\/[a-z0-9-]+\.md/g) ?? [];
+    for (const ref of docRefs) {
+      assert.ok(existsSync(join(root, ref)), `${rel} links to missing doc "${ref}"`);
+    }
   }
 });
 

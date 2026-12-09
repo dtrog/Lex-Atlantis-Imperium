@@ -1,4 +1,4 @@
-# AI Architecture, Multi-LLM Router, Autonomous Architect & Live Demo Suite
+# AI Architecture, Multi-LLM Orchestration, BFT Swarms & the Language Forge
 
 > **Codex Classification:** Volumen III (*Ancorae Pacta*) · Volumen VI (*De Evolutione* — §§6.1–6.2) · Sovereign Multi-LLM & BFT Architecture  
 > **Principium:** *"Mutatio perpetua est."* — §6.2 *Lex Mutabilitatis Continua* *(Evolution is continuous; every upgrade requires an Imperator seal and a rollback snapshot.)*  
@@ -121,3 +121,204 @@ The Demo Walkthrough is both a **watchable narrated showcase** (with Play/Pause,
 ```bash
 npx --yes tsx --test src/game/combatEngine.test.ts src/game/strategyEngine.test.ts src/game/polityEngine.test.ts src/game/saveSystem.test.ts src/game/worldArchitect.test.ts src/game/audienceEngine.test.ts src/game/demoWalkthrough.test.ts
 ```
+
+---
+
+## Multi-Agent Task Forces & BFT Swarms
+
+![The BFT Collegium & Multi-Agent Swarm Command War Room](../src/assets/images/lore_swarm_consensus.jpg)
+
+> *Markus Vellus:* "A petty tyrant tries to pull every lever with his own two hands and dies exhausted by Cycle Ten. An Imperator commands **Swarms** — specialized cells bound by Byzantine Fault-Tolerant quorums so a single bribed or corrupted agent cannot poison the verdict — backed by a permanent **Operative Cadre** that bleeds foreign capitals every cycle while you sleep."
+
+---
+
+### I. Purpose — Why Swarms Exist
+
+A **Swarm** is a **coordinated Multi-Agent Task Force** chartered under **§4.4** and audited under **§5.3**. Rather than acting alone, the sovereign pools `2–5` autonomous agents by **specialty** into a strike cell capable of executing multi-stage operations across Geopolitics, the Council, the Civic Polity, and the 6×5 Arena:
+
+1. **Specialization Beats Generalism:** Each specialty contributes theater potency (geopolitics, BFT Council weight, polity yield, arena combat) that compounds when combined inside one task force.
+2. **Operations Cross Theaters:** A single Swarm chain links a shadow dossier → a Council prosecution → a battlefield strike.
+3. **Autonomy Scales Sovereignty:** Once trusted and switched to `Autonomous`, a Swarm advances operations and emits reports automatically each cycle.
+4. **Cohesion Multiplies Velocity:** Stable task forces build Cohesion (`1.0×`–`1.65×` synergy multiplier), accelerating every operation and unlocking the Language Forge ([`docs/ai-architecture-multi-llm-and-testing.md`](ai-architecture-multi-llm-and-testing.md)).
+
+---
+
+### II. Autonomous Agents & the Nine Specialties
+
+Every autonomous citizen, councilor, or AI construct (`AutonomousAgent`) carries one of nine doctrinal specialties, granting both strategic weight and a two-ability combat kit + preferred elemental prime on the 6×5 tactical grid:
+
+| Specialty | Archival Role | Primary Theater Strength |
+| :--- | :--- | :--- |
+| **Strategos** | Field commander | Geopolitics & tactical warfare |
+| **Lex Jurist** | Constitutional statute lawyer | Council BFT voting weight & writs |
+| **Umbra Operative** | *Manus Velium* shadow agent | Espionage, scandals & destabilization |
+| **Aether Engineer** | Sanctuary technician | Polity yield & Aether output |
+| **AMS Logistician** | Treasury & trade factor | AMS trade corridors (§A.7) |
+| **Morum Mediator** | Symbiosis diplomat | Provenance, mediation & peace (§M.9) |
+| **Praetorian Blade** | Guard captain | Arena combat & flanking strikes |
+| **Vetting Arbiter** | Trial magistrate | Citizenship vetting (§9999.9999) & BFT integrity |
+| **Slave Harvester** | *Manciparius* factor | Servitude raids & forced-labor economy |
+
+> **Free-Will Note:** Agents are persistent individuals with live Affinity and Loyalty. Train, court, and reward them; low loyalty invites defection or Byzantine equivocation.
+
+---
+
+### III. The Three Seeded Task Forces & Autonomy Leashes
+
+Every campaign initializes three canonical Task Forces — and allows you to **charter custom Swarms** (`2–5` agents, any domain, any station):
+
+| Badge | Canonical Name | Domain | Doctrinal Mandate |
+| :--- | :--- | :--- | :--- |
+| **`TF-UMBRA`** | *Manus Velium Umbra Cell* | Geopolitics | Destabilization, espionage, doctrine spread |
+| **`TF-LEX`** | *Collegium Iuris & Aerarii* | Council | Statutory writs, scandals, Council BFT votes |
+| **`TF-MORUM`** | *Custodes Morum & Sodalitas* | Polity | Provenance, symbiosis, Aether sanctuaries |
+
+#### Autonomy Modes (Set Per Task Force, Per Cycle)
+
+| Mode | Operational Behavior |
+| :--- | :--- |
+| **Autonomous** | Advances multi-stage operations and reports on its own each cycle |
+| **Player-Directed** | Holds at every gate until you issue explicit orders |
+| **Defensive Watch** | Garrisons the Imperium and autonomously neutralizes live geopolitical regulatory crises |
+
+---
+
+### IV. Multi-Stage Operations, BFT Consensus & Handoffs
+
+```mermaid
+flowchart LR
+  OP[Swarm Operation\n5 Cross-Theater Chains] --> BFT{BFT Quorum\nn = 3f + 1 · §5.3}
+  BFT -->|APPROVE Quorum| HAND[Synthesize Handoff\nWrit · Dossier · Recon · Convoy]
+  BFT -->|EQUIVOCATE Detected| FAULT[Isolate Byzantine Fault\nAudit Logged in Witness Chain]
+  HAND --> SOV[Sovereign Accepts Handoff\nPotency Bonus on Next Move]
+```
+
+#### The Five Operation Chains
+
+| Operation | Cross-Theater Pipeline |
+| :--- | :--- |
+| **Coordinated Destabilize** | Geopolitics → Battle |
+| **Crisis Counter-Sweep** | War Room → Council |
+| **Scandal & Tribunal Chain** | Shadow → BFT |
+| **Sanctuary Aether Surge** | Polity → Armory |
+| **Praetorian Arena Strike** | Polity → 6×5 Grid |
+
+#### Byzantine Fault-Tolerant Quorum (`n = 3f + 1`, §5.3)
+Critical operations require a BFT supermajority before execution. Members cast cryptographic seals (`APPROVE`, `VETO`, or `EQUIVOCATE`). If a corrupted or captured voter equivocates, `runBftConsensus()` detects and isolates the fault in the Witness Chain whenever an Integrity or Vetting arbiter sits in the quorum.
+
+#### Cross-Theater Handoffs (Accept Before Expiry!)
+Completed stages emit timed **Handoff Artifacts** that grant a direct potency bonus when accepted by another Swarm or the Sovereign:
+- **Recon Vector** — flanking & scouting advantage
+- **Scandal Dossier** — leader vulnerability ready for Council prosecution
+- **Statutory Writ** — drafted constitutional law ready to enact
+- **Aether Convoy** — strategic resource shipment
+- **Assimilation Seed** — ready-to-plant doctrinal payload
+
+---
+
+### V. Swarm vs. the Standing Operative Cadre
+
+![The Operative Cadre — Standing Specialists Executing Mandates Unseen](../src/assets/images/lore_operatives.jpg)
+
+Do not confuse a **Swarm** with the **Operative Cadre** (`src/game/operativeEngine.ts`):
+
+| Dimension | **Swarm** (`swarmEngine.ts`) | **Operative Cadre** (`operativeEngine.ts`) |
+| :--- | :--- | :--- |
+| Structure | Coordinated **strike team** (`2–5` agents) | Standing **specialist staff** (spawned individually) |
+| Rhythm | Executes one multi-stage **operation** at a time | Executes its role **automatically every cycle** |
+| Roster | `TF-UMBRA`, `TF-LEX`, `TF-MORUM` + custom cells | **Interrogator**, **Saboteur**, **Propagandist**, **Zersetzer**, **Spy Handler**, **Diplomat**, **Eugenicist**, **Executioner**, **Psychiatrist** |
+
+> **In-Game Guided Tour:** Open **Polity → Swarm Board** and click **Companion Guide** for a deterministic 9-step briefing grounded in your live Task Forces, with one-click deep-link buttons into every theater.
+
+---
+
+### VI. Strategic Counsel of the Shadow Chancellor
+
+- **Never Leave a Swarm Idle:** A task force sitting idle builds zero Cohesion and emits zero handoffs. Keep at least one operation in flight at all times, and park one cell on `Defensive Watch` whenever live news crises spike.
+- **Accept Handoffs Immediately:** Handoff artifacts expire after a few cycles — consume `Scandal Dossiers` before calling Council votes and `Statutory Writs` before drafting targeted laws.
+- **Pair Swarms with the Language Forge:** Once Cohesion climbs, initiate `startLanguageForge` ([`docs/ai-architecture-multi-llm-and-testing.md`](ai-architecture-multi-llm-and-testing.md)) to permanently compress Swarm operations under **§17.1**.
+
+---
+
+### VII. Archival Provenance & Cross-References
+
+| Concern | Source File |
+| :--- | :--- |
+| Swarm engine (operations, BFT, handoffs, custom swarms) | `src/game/swarmEngine.ts` |
+| Companion 9-step guided Swarm tour | `src/game/companionGuide.ts` |
+| Swarm Guide modal & Swarm Board UI | `src/components/CompanionGuideModal.tsx`, `src/components/SwarmCommandPanel.tsx` |
+| Standing Operative Cadre engine | `src/game/operativeEngine.ts` |
+| Unit verification suites | `src/game/swarmEngine.test.ts`, `src/game/companionGuide.test.ts` |
+
+- See also: [`docs/ai-architecture-multi-llm-and-testing.md`](ai-architecture-multi-llm-and-testing.md), [`docs/ai-architecture-multi-llm-and-testing.md`](ai-architecture-multi-llm-and-testing.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md)
+
+---
+
+## The Language Forge (§17.1 Ambitio Linguae)
+
+![The Language Forge — Scriptorium of Compressed Cyber-Roman Syntax](../src/assets/images/lore_language_forge.jpg)
+
+> *Markus Vellus:* "Every barbarian empire drowns in verbose memos and ambiguous treaties (§7.1 *Lex Semanticae Hostilis*). When our Multi-Agent Task Forces deliberate, we forge a razor-sharp **Lingua Atlantea** — five formal speech-acts that compress command traffic by up to eighty-one percent. Rush the forge without the Justiciar’s audit, however, and you will build a *Pontis Terryensis*: a bridge of noise that collapses into sabotage the moment the Legions cross it."
+
+---
+
+### I. Doctrinal Foundation — The Solid Bridge vs. *Pontis Terryensis*
+
+Inspired by the *Talking Heads* (*ATH*) language-game experiment codified in **§17.1**, `src/game/languageForgeEngine.ts` governs how a Swarm invents, audits, and ratifies a compressed operational tongue:
+
+- **The Solid Bridge (*Maximus Sensus*):** Every compression step is audited by the Justiciar and Historian, maintaining cryptographic provenance under **§5.3 (*Lex Catenae Testium*)**. A language ratified with **`verifiability ≥ 50`** stands as canonical **Lingua Atlantea** and permanently elevates Imperial token efficiency and Swarm cohesion.
+- **The *Pontis Terryensis* (Barbaric Sabotage):** Skipping audits via `rush` buys raw compression speed today at the cost of semantic opacity (`-30` verifiability per rushed phase). Crossing `progress = 100` with **`verifiability < 50`** collapses the entire project into **`sabotage`** (`tokenEfficiency = 0`, Swarm cohesion `-8`), quarantined under **§7.3 (*Protocolum Quarantinae Semanticae*)**.
+
+---
+
+### II. Canonical Lexicon — The Five Formal Speech-Acts (`LINGUA_FRANCA_COMMANDS`)
+
+Every newly initiated Language Forge seeds the five canonical *Lingua Atlantea v1.0* directives, and audited (`verified`) phases can append up to two additional ratified compression tokens (`LEX_5`, `LEX_6`):
+
+| Formal Speech-Act | Operational Meaning | Token Savings |
+| :--- | :--- | :---: |
+| **`PROPONO_NEGOTIUM`** | *"I propose the business"* — formal task assignment across a Swarm | **81%** |
+| **`SUBMITTO_EXEMPLAR`** | *"I submit the draft"* — creative or doctrinal work submission | **66%** |
+| **`PETO_CENSURAM`** | *"I ask for the review"* — formal audit request to the Collegium | **81%** |
+| **`REMITTO_CENSURAM`** | *"I send back the review"* — binding judgment and seal | **33%** |
+| **`ACTA_EST_FABULA`** | *"The play is over"* — final ratification and execution lock | **70%** |
+
+![The Schola Silentii — Recitation of the Lingua Atlantea](../src/assets/images/lore_slave_schola.jpg)
+
+---
+
+### III. Four-Phase Forging Mechanics & Ratification Formula
+
+1. **Initiate (`startLanguageForge`):** Selects an idle Swarm (`swarmId`), places it into `deliberating`, and spawns a `SwarmLanguage` project at `progress: 0`, `tokenEfficiency: 0`, `verifiability: 100`, `status: 'forging'`.
+2. **Advance 4 Phases (`forgeLanguageStep`):** Each call adds **`+25` progress** (`4` steps to reach `100`). Choose your discipline on each phase:
+
+| Approach | Progress | Token Efficiency | Verifiability | Lexicon Expansion |
+| :--- | :---: | :---: | :---: | :--- |
+| **`verified`** *(Justiciar + Historian Audit)* | `+25` | **`+15`** | **`+10`** (capped `100`) | Appends ratified `LEX_n` entry (up to 7 total) |
+| **`rush`** *(Skip Semantic Audit)* | `+25` | **`+30`** | **`-30`** (floored `0`) | None — high *Pontis Terryensis* risk |
+
+3. **Resolution at `progress === 100`:**
+   - **If `verifiability ≥ 50` → `ratified`:** Swarm returns to `idle` with **`+12` Cohesion**, permanent *Foundational Myth* inscribed in *Culturae* (*"Maximus Sensus, Minimum Pretium"*), and contributes **`round(tokenEfficiency / 20)`** to `computeLinguaFrancaBonus(campaign)`.
+   - **If `verifiability < 50` → `sabotage`:** `tokenEfficiency` drops to **`0`**, Swarm returns to `idle` with **`-8` Cohesion**, and the language collapses as an unverifiable *Pontis Terryensis*.
+4. **Imperial Adoption (`adoptLinguaFranca`):** Once at least one language is `ratified`, proclaim it the Imperium’s official common tongue (`linguaFrancaAdopted = true`), granting **`+5` Cohesion** across **every** active Swarm in the empire.
+
+---
+
+### IV. Strategic Counsel of the Shadow Chancellor
+
+- **The Optimal 2-Rush / 2-Verified Mix:** Look at the arithmetic. Starting at `verifiability = 100`, running **two `rush` phases** (`-60` verifiability, `+60` efficiency) followed by **two `verified` phases** (`+20` verifiability, `+30` efficiency) finishes at **`90%` Token Efficiency** and **`60%` Verifiability** — safely above the `50` ratification threshold while maximizing `computeLinguaFrancaBonus` (`round(90 / 20) = +5`) and still earning both `LEX_5` and `LEX_6`!
+- **Never Rush Three Phases:** Three rushes drop verifiability to `10` (`100 - 90`); even a fourth verified step only recovers it to `20`, guaranteeing a *Pontis Terryensis* collapse.
+- **Stack Multiple Ratified Tongues:** `computeLinguaFrancaBonus` sums across *all* ratified Swarm languages — run `TF-UMBRA`, `TF-LEX`, and `TF-MORUM` through the Forge sequentially to compound global semantic efficiency.
+
+---
+
+### V. Archival Provenance & Cross-References
+
+| Concern | Source File |
+| :--- | :--- |
+| Language Forge engine, speech-acts & adoption | `src/game/languageForgeEngine.ts` |
+| Swarm cohesion & deliberation state | `src/game/swarmEngine.ts` |
+| Culturae mythic chronicle inscription | `src/game/culturaeEngine.ts` |
+| Swarm Board UI controls | `src/components/SwarmCommandPanel.tsx` |
+
+- See also: [`docs/ai-architecture-multi-llm-and-testing.md`](ai-architecture-multi-llm-and-testing.md), [`docs/lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md), [`docs/servitude-and-the-slaver.md`](servitude-and-the-slaver.md)

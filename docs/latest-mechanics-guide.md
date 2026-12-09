@@ -111,7 +111,7 @@ The **Faith of Atlantis** panel escalates through three rites, each costing coin
 
 The Divus proclamation sets `endingReached = 'apotheosis_divus'` — the **terminal victory**: the world is enslaved, Atlantis is the religion of the earth, and the Imperator is a living god. Total dominance, the creed and deification on their own remain an open-ended sandbox; only Divus ends the campaign.
 
-Subjugated nations **pay `40 DA` tribute each cycle** against an occupation upkeep of `25 DA`, so each conquered nation is a net `+15 DA` per cycle (`financeEngine.ts`). See [`religion-engine.md`](religion-engine.md) for the full rite table and gates.
+Subjugated nations **pay `40 DA` tribute each cycle** against an occupation upkeep of `25 DA`, so each conquered nation is a net `+15 DA` per cycle (`financeEngine.ts`). See [`eugenics-doctrine.md`](eugenics-doctrine.md) for the full rite table and gates.
 
 ---
 
@@ -274,7 +274,7 @@ New bespoke inline-SVG **Feature Emblems** (`src/components/FeatureEmblems.tsx`)
 
    ![Courtship in the Forum of Echoes](../src/assets/images/lore_courtship.jpg)
 
-See [`doctrine-lore-expansion.md`](doctrine-lore-expansion.md) for the broader art plan.
+See [`lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md) for the broader art plan.
 
 
 ---

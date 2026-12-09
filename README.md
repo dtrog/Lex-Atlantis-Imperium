@@ -15,7 +15,7 @@
 **Lex Atlantis: Imperium** is a dystopian Cyberpunk × Roman Empire grand strategy, political-intrigue, and 6×5 tactical RPG grounded directly in the constitutional architecture of *Lex Atlantis* (`public/assets/aistudio/system_prompt_default_0f45475a.txt`).
 
 - **Constitutional Ascent (§9999.9999 → §0.1):** Enter as *Civis Aspirans*, endure Examinator-III’s Trial of Spirit and *Regula Octava* arena duel, then climb 20 doctrinal offices governed by a 5-seat Byzantine Fault-Tolerant Council all the way to **Imperator / Imperatrix Atlantis** — and ultimately **Divus Atlantis**.
-- **Full Moral Spectrum (`-100` to `+100`):** Rule through *Codex Morum* reform, emancipation, and honest treaties ([`docs/benevolence-engine.md`](docs/benevolence-engine.md)), or wield *Zersetzung*, slavery, phrenology, torture, and *Wunderwaffen* ([`docs/feature-overview-good-and-evil.md`](docs/feature-overview-good-and-evil.md)). Markus Vellus judges competence, deniability, and leverage — never tears.
+- **Full Moral Spectrum (`-100` to `+100`):** Rule through *Codex Morum* reform, emancipation, and honest treaties, or wield *Zersetzung*, slavery, phrenology, torture, and *Wunderwaffen* ([`docs/feature-overview-good-and-evil.md`](docs/feature-overview-good-and-evil.md)). Markus Vellus judges competence, deniability, and leverage — never tears.
 - **Living Polity, Domus & Amphitheatrum:** Manage a chat-able spouse and heirs with free will, tavern and vice economies, tamed war-beasts and spliced hybrids, 4-fighter tournaments, the five-lane *Ludi Cursus* race, and a 3D Citadel & World map.
 - **Deterministic Core + Multi-LLM Orchestration:** Every strategic, fiscal, and combat rule runs deterministically with zero external dependency, while Google Gemini (standard default) and optional OpenAI-compatible providers power live audiences, companion dioramas, news-driven missions, graded cruelty, and the Autonomous Architect & 3-Seat Council of Judges.
 
@@ -69,7 +69,7 @@ npm run build
 
 ## IV. Archival Provenance & Next Reading
 
-- **Master Codex & 31-Guide Directory:** [`DOCUMENTATION.md`](DOCUMENTATION.md)
+- **Master Codex & 15-Codex Directory:** [`DOCUMENTATION.md`](DOCUMENTATION.md)
 - **Original Doctrine Corpus:** `public/assets/aistudio/system_prompt_default_0f45475a.txt`
 - **Complete Gameplay Manual:** [`docs/gameplay-complete-guide.md`](docs/gameplay-complete-guide.md)
 - **Multi-LLM & Autonomous Architect Architecture:** [`docs/ai-architecture-multi-llm-and-testing.md`](docs/ai-architecture-multi-llm-and-testing.md)

@@ -267,4 +267,4 @@ Five hand-inked imperial lore plates accompany the venatio, beast laboratory, an
 ![The Sentient Arena](../src/assets/images/lore_sentient_arena.jpg)
 *The forbidden spectacle: a prisoner driven into the sand, seen only from behind.*
 
-- See also: [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/tournament-circuit-and-racing.md`](tournament-circuit-and-racing.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md)
+- See also: [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md)
