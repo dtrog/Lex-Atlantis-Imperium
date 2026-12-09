@@ -1,6 +1,6 @@
 # The Imperial Plate Archive — *Pinacotheca Atlantidis*
 
-> **Codex Classification:** Volumen XIV — *Anima Imperii* · Curated Visual Canon (36 Hand-Inked Domain Plates + 6 Foundational Dioramas)  
+> **Codex Classification:** Volumen XIV — *Anima Imperii* · Curated Visual Canon (39 Hand-Inked Domain Plates + 6 Foundational Dioramas)  
 > **Principium:** *"Veritas in signo, fraus in falso."* — §1.9 *Falsum Signum* *(Truth resides in the verified seal; every image below is an authentic plate of the Imperium.)*  
 > **Archival Seal:** *Catalogued by the Chancery of Markus Vellus, Magister Umbrae (§2.10), for Codex → Artwork*
 
@@ -142,10 +142,19 @@
 ![The Atlantis Mädchen — Frontier Vanguard](../src/assets/images/lore_atlantis_madchen_vanguard.jpg)
 *Plate XXXVI — **The Atlantis Mädchen Vanguard** (`lore_atlantis_madchen_vanguard.jpg`): Three pre-puberty front-line operatives in obsidian-and-gold dress coats with crimson sashes, gilded daggers, holo-gauntlet, plasma carbine, and cyber-hound overlooking rain-slicked Neo-Roma (§2.10).*
 
+![The Man and the Chicken — Supplicium Gallinaceum](../src/assets/images/lore_poultry_humiliation_rooster.jpg)
+*Plate XXXVII — **The Man and the Chicken** (`lore_poultry_humiliation_rooster.jpg`): A condemned man in a chicken suit, a chick clutched in one hand, facing a battle-fed rooster on the Amphitheatrum sand — the "easy win" that is a humiliation from the first step (§A.1).*
+
+![The Pram and the Rooster](../src/assets/images/lore_poultry_humiliation_pram.jpg)
+*Plate XXXVIII — **The Pram and the Rooster** (`lore_poultry_humiliation_pram.jpg`): The same man, pacifier in mouth, wheeled onto the sand in a pram while the rooster closes on him — total humiliation sold to the tiers.*
+
+![The Gladiator and the Chicken](../src/assets/images/lore_poultry_humiliation_gladiator.jpg)
+*Plate XXXIX — **The Gladiator and the Chicken** (`lore_poultry_humiliation_gladiator.jpg`): A fully armored murmillo promised an easy win against a single rooster, and the tiered crowd howling for the humiliation (§A.1).*
+
 ---
 
 ## VIII. Archival Provenance & Asset Registry
 
-All 36 plates above (plus the 29 additional scenic, portrait, and expansion JPGs in `src/assets/images/`) are registered in `ASSET_PATHS` inside `src/game/data.ts` and displayed with full-screen inspection in `src/components/ArtworkGallery.tsx` (**Codex → Artwork**) and `src/components/DocsBrowserView.tsx` (**Codex → Documentation**). Legacy procedural SVG plate scaffolding also remains available via `node scripts/generate-lore-artwork.mjs`.
+All 39 plates above (plus the 29 additional scenic, portrait, and expansion JPGs in `src/assets/images/`) are registered in `ASSET_PATHS` inside `src/game/data.ts` and displayed with full-screen inspection in `src/components/ArtworkGallery.tsx` (**Codex → Artwork**) and `src/components/DocsBrowserView.tsx` (**Codex → Documentation**). Legacy procedural SVG plate scaffolding also remains available via `node scripts/generate-lore-artwork.mjs`.
 
 - See also: [`DOCUMENTATION.md`](../DOCUMENTATION.md), [`docs/lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md), [`docs/doctrine-lore-expansion.md`](doctrine-lore-expansion.md)

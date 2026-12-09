@@ -529,6 +529,7 @@ export type ArenaCategory =
   | 'slave_ludus'
   | 'monstrum_match'
   | 'pram_spectacle'
+  | 'poultry_spectacle'
   | 'cruelty_match';
 
 /** The kind of entrant that may step onto the sand. */

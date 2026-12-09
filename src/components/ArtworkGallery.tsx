@@ -46,6 +46,9 @@ const PLATES: ArtPlate[] = [
   { id: 'chemistvicevaults', title: 'The Chemist & Vice Vaults', subtitle: 'Subterranean distillation coils refining Soma, Nectar, and Dust beneath the Nocturne Vice District (§0.12)', system: 'Vice Economy', src: ASSET_PATHS.loreChemistViceVaults },
   { id: 'atlantismadchenarena', title: 'The Atlantis Mädchen — Tournament Cadre', subtitle: 'Young tournament-trained gladiatrices and their golden cyber-hound standing on the arena sand', system: 'Atlantis Mädchen', src: ASSET_PATHS.loreAtlantisMadchenArena },
   { id: 'atlantismadchenvanguard', title: 'The Atlantis Mädchen — Frontier Vanguard', subtitle: 'Pre-puberty front-line veterans in obsidian-and-gold dress coats overlooking rain-slicked Neo-Roma', system: 'Atlantis Mädchen', src: ASSET_PATHS.loreAtlantisMadchenVanguard },
+  { id: 'poultryhumiliationrooster', title: 'The Man and the Chicken', subtitle: 'A condemned man in a chicken suit, chick in hand, facing a battle-fed rooster in the Amphitheatrum (§A.1)', system: 'Humiliation Spectacle', src: ASSET_PATHS.lorePoultryHumiliationRooster },
+  { id: 'poultryhumiliationpram', title: 'The Pram and the Rooster', subtitle: 'The same man, pacifier in mouth, wheeled into the sand in a pram toward his humiliation', system: 'Humiliation Spectacle', src: ASSET_PATHS.lorePoultryHumiliationPram },
+  { id: 'poultryhumiliationgladiator', title: 'The Gladiator and the Chicken', subtitle: 'A fully armored murmillo promised an easy win against a single rooster — the joke the crowd came to see', system: 'Humiliation Spectacle', src: ASSET_PATHS.lorePoultryHumiliationGladiator },
 ];
 
 /**

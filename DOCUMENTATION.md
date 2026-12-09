@@ -95,7 +95,7 @@ Every guide below is rendered live inside **Codex → Documentation** via `/api/
 | **[`docs/language-forge-engine.md`](docs/language-forge-engine.md)** | The Language Forge (§17.1 *Ambitio Linguae*): 5 Formal Speech-Acts, Verified vs. Rushed Phases & Solid Bridge vs. *Pontis Terryensis* |
 | **[`docs/ai-architecture-multi-llm-and-testing.md`](docs/ai-architecture-multi-llm-and-testing.md)** | Multi-LLM Failover Router, Refusal Recovery (*Oblivious Oracle*), Autonomous Architect & 3-Seat Council of Judges, 16-Suite Demo |
 | **[`docs/music-engine.md`](docs/music-engine.md)** | The Procedural Cyber-Roman Soundtrack: 9 Theater Moods, 3 Classical Scales, 5 Web Audio Layers & 4-Track Music Hall |
-| **[`docs/artwork-gallery.md`](docs/artwork-gallery.md)** | The Imperial Plate Archive: All 36 Hand-Inked Lore Plates & Scenic Commissions Catalogued by Doctrinal Volume |
+| **[`docs/artwork-gallery.md`](docs/artwork-gallery.md)** | The Imperial Plate Archive: All 39 Hand-Inked Lore Plates & Scenic Commissions Catalogued by Doctrinal Volume |
 
 ---
 

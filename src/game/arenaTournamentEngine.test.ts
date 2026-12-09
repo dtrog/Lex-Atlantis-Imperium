@@ -378,3 +378,25 @@ test('tournament side bets settle against the final card', () => {
   assert.equal(resolved.state.arenaTournament?.bets?.length, 1);
   assert.equal(typeof resolved.state.arenaTournament?.bets?.[0].won, 'boolean');
 });
+
+test('the chicken card is an easy win that humiliates the man who loses it', () => {
+  const base = createInitialCampaign(PROFILE);
+  const slave = {
+    id: 'slave_hen',
+    name: 'Clucked Dren',
+    gender: 'male' as const,
+    origin: 'Market Auction',
+    capturedCycle: base.cycle,
+    stats: { might: 5, agility: 4, intellect: 4, charisma: 3, cunning: 4, resilience: 4 },
+    working: false,
+    health: 80,
+    workRate: 30,
+    rations: 'full' as const,
+  };
+  const campaign: CampaignState = { ...base, slaves: [slave], dinarii: 1000 };
+  const started = startTournament(campaign, 'poultry_spectacle', 'slave:slave_hen', 50);
+  assert.equal(started.ok, true, started.message);
+  assert.equal(started.tournament!.lethal, true);
+  assert.equal(started.tournament!.category, 'poultry_spectacle');
+  assert.equal(started.tournament!.fighters[1].kind, 'beast', 'the opponent is a rooster');
+});

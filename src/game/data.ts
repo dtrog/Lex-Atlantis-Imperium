@@ -83,6 +83,9 @@ export const ASSET_PATHS = {
   loreChemistViceVaults: '/src/assets/images/lore_chemist_vice_vaults.jpg',
   loreAtlantisMadchenArena: '/src/assets/images/lore_atlantis_madchen_arena.jpg',
   loreAtlantisMadchenVanguard: '/src/assets/images/lore_atlantis_madchen_vanguard.jpg',
+  lorePoultryHumiliationRooster: '/src/assets/images/lore_poultry_humiliation_rooster.jpg',
+  lorePoultryHumiliationPram: '/src/assets/images/lore_poultry_humiliation_pram.jpg',
+  lorePoultryHumiliationGladiator: '/src/assets/images/lore_poultry_humiliation_gladiator.jpg',
 } as const;
 
 export const RESOURCE_META: Record<ResourceId, { label: string; short: string; basePrice: number }> = {

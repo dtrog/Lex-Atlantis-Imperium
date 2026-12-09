@@ -37,8 +37,9 @@ Eight tournaments, one per kind of fighter (plus the freak show and the pram car
 | **Arena Coniugalis** | `spouse_arena` | your spouse | 70 | 350 | the consort, blooded |
 | **Ludi Serviles** | `slave_ludus` | enslaved fighters | 40 | 180 | cheap volume |
 | **Ludi Monstrorum** | `monstrum_match` | cross-bred beasts + tier-2 spliced slaves | 120 | 550 | requires **Monstrum Forge**; the freak show |
-| **Supplicium Servile** | `pram_spectacle` | a slave in humiliation gear vs a starved beast | 90 | 450 | **lethal**; requires humiliation gear and evil (≤ −30 ethics) |
-| **Supplicium Cruentum** | `cruelty_match` | child vs beast | 100 | 500 | **lethal**; evil (≤ −30 ethics) only |
+| **Supplicium Servile** | `pram_spectacle` | a slave in humiliation gear vs a starved beast | 90 | 450 | **lethal**; requires humiliation gear (§0.5: any sovereign may stage it) |
+| **Supplicium Gallinaceum** | `poultry_spectacle` | a condemned man vs a single rooster | 25 | 90 | **lethal**; the "easy win" humiliation — a weak rooster, and a loss is total humiliation (and death) |
+| **Supplicium Cruentum** | `cruelty_match` | child vs beast | 100 | 500 | **lethal**; any sovereign (§0.5) |
 
 ### How a bracket works
 
@@ -62,6 +63,7 @@ Eight tournaments, one per kind of fighter (plus the freak show and the pram car
 - **Demands** — each cycle the Imperator issues a demand. A **sadistic** throne asks for a `monstrous` horror in the Ludi Monstrorum, a `humiliated` fighter in a diaper/pram, or a blood card; a **benevolent** throne asks for clean, non-lethal glory. Satisfying it pays the Imperator's Purse and lowers suspicion; ignoring it raises suspicion and costs crowd fervour.
 - **Humiliation gear** is the dark comedy of the circuit: pacifier sceptre, diaper of shame, gilded pram, obedience collar, thorn crown and gilded manacles. They add spectacle and infamy but lower power, damage the fighter's household, and record the `arena_humiliation` deed.
 - **The pram card** (`pram_spectacle`) is the maximum-evil bracket: equip a slave with humiliation gear, then pit them against a starved beast. A loss removes the slave and records an execution; the Gilded Pram demand targets this card directly.
+- **The chicken card** (`poultry_spectacle`) is the crowd's favourite humiliation: a condemned man — a slave, a broken gladiator, a fool in a chicken suit and a pram — set against a single battle-fed rooster. The "easy win" is the joke sold to the tiers. The rooster is deliberately weak (**0.35–0.85×** the man's power) so the man is expected to win; a loss ends him, **clawed to death in a spray of feathers**, records an execution, and queues his remains for the **Libitinarius**. The lowest fee and purse on the card list, and the highest humiliation spectacle (**+22**).
 - **Spliced slaves** — the Eugenicist's genetic experiments raise a slave's `geneticTier` (0–3). Tier 2+ slaves become eligible for the Ludi Monstrorum and carry the `spliced` / `monstrous` tags.
 - **Circuit records** — demand fulfilment/failure and humiliation counts persist in `arenaRecord`, so the crowd remembers what kind of showman you are.
 

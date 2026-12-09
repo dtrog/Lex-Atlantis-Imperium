@@ -481,6 +481,16 @@ export const ARENA_CATEGORIES: Record<ArenaCategory, ArenaCategoryDef> = {
     description:
       'A slave in a diaper and pacifier, wheeled into the sand in a gilded pram and left to a starved beast. The Imperator\'s favourite maximum-evil card; the slave must wear humiliation gear to enter.',
   },
+  poultry_spectacle: {
+    id: 'poultry_spectacle',
+    title: 'Supplicium Gallinaceum — the Man and the Chicken',
+    latinTitle: 'Supplicium Gallinaceum',
+    entryFee: 25,
+    purse: 90,
+    lethal: true,
+    description:
+      'The tiers are promised an easy win: a man — a condemned slave, a broken gladiator, a fool in a chicken suit and a pram — set against a single battle-fed rooster. The humiliation is the whole point, and the Imperator and the crowd howl for it. Sometimes the rooster ends the man himself in a spray of feathers, and the marble drinks the joke.',
+  },
   cruelty_match: {
     id: 'cruelty_match',
     title: 'Supplicium Cruentum — Child vs Beast',
@@ -531,6 +541,10 @@ export function listEligibleFighters(campaign: CampaignState, category: ArenaCat
         if (fighter?.spectacleTags.includes('humiliated')) fighters.push(fighter);
       }
       break;
+    case 'poultry_spectacle':
+      // The "easy win": a condemned man (slave) set against a single rooster.
+      campaign.slaves.filter((s) => s.health > 0).forEach((s) => snap('slave', s.id));
+      break;
     case 'cruelty_match':
       campaign.dynasty.heirs.forEach((h) => snap('child', h.id));
       break;
@@ -552,6 +566,7 @@ const OPPONENT_NAMES: Record<ArenaCategory, string[]> = {
   slave_ludus: ['Barbarian Brawler', 'Bought Pit-Fighter', 'Runaway Gladiator', 'Debt-Slave Champion'],
   monstrum_match: ['Vat-Grown Minotaur', 'Spliced Chimera', 'Inbred Colossus', 'Screaming Homunculus', 'Two-Headed Pit Horror'],
   pram_spectacle: ['Starved Arena Lion', 'Man-Eating Panther', 'Ravenous Dire Wolf', 'Caspian Beast'],
+  poultry_spectacle: ['Battle-Fed Rooster', 'Iron-Beak Cock', 'Cursed Capon', 'The Emperor’s Hen', 'Crow-of-Atlantis'],
   cruelty_match: ['Starved Arena Lion', 'Man-Eating Panther', 'Ravenous Dire Wolf'],
 };
 
@@ -598,13 +613,16 @@ export function startTournament(
   const fighters: ArenaFighter[] = [player];
   for (let i = 1; i < BRACKET_SIZE; i++) {
     const seed = seedBase + i * 37;
-    const factor = 0.72 + roll01(seed) * 0.6; // 0.72 .. 1.32 of player power
+    // The "easy win" card fields a weak rooster: the man is expected to win, which
+    // is why losing to it is a total humiliation.
+    const factor =
+      category === 'poultry_spectacle' ? 0.35 + roll01(seed) * 0.5 : 0.72 + roll01(seed) * 0.6; // 0.72 .. 1.32
     const cpuPower = Math.max(8, Math.round(player.power * factor));
     fighters.push({
       key: `cpu:${category}:${i}`,
       id: `cpu_${category}_${i}`,
       name: opponentName(category, seed % 97),
-      kind: category === 'cruelty_match' || category === 'pram_spectacle' ? 'beast' : player.kind,
+      kind: category === 'cruelty_match' || category === 'pram_spectacle' || category === 'poultry_spectacle' ? 'beast' : player.kind,
       power: cpuPower,
       level: 1,
       spectacleTags: [],
@@ -744,6 +762,7 @@ function computeSpectacle(tournament: ArenaTournament, winner: ArenaFighter | nu
   s += tournament.playerFighter.spectacleBonus ?? 0;
   if (tournament.category === 'cruelty_match') s += 20;
   if (tournament.category === 'pram_spectacle') s += 18;
+  if (tournament.category === 'poultry_spectacle') s += 22; // the crowd's favourite humiliation
   if (tournament.category === 'child_ludus') s += 5;
   if (tournament.category === 'monstrum_match') s += 12;
   // §0.5 — spectacle is judged on the show, never the sovereign's moral
@@ -960,8 +979,14 @@ function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament
         `Sent ${player.name} to be devoured by a beast in the Supplicium Cruentum.`
       );
     } else if (!playerWon && player.kind === 'slave') {
-      // The pram card's beast got its meal.
-      state = consumeSentient(state, player.id, 'slave', 'the pram card’s beast got its meal');
+      // The card's beast — or the rooster — got its meal, and the crowd howled.
+      const poultry = tournament.category === 'poultry_spectacle';
+      state = consumeSentient(
+        state,
+        player.id,
+        'slave',
+        poultry ? 'clawed to death by a rooster before the crowd' : 'the pram card’s beast got its meal'
+      );
       state = {
         ...state,
         ethicalScore: clamp(state.ethicalScore - 18, -100, 100),
@@ -974,7 +999,9 @@ function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament
       state = recordDeed(
         state,
         'execution',
-        `Wheeled ${player.name} into the arena in a pram and left them to the beasts.`
+        poultry
+          ? `Set ${player.name} against a rooster before the Imperator; the chicken clawed him to death and the tiers roared.`
+          : `Wheeled ${player.name} into the arena in a pram and left them to the beasts.`
       );
     } else if (playerWon) {
       state = {
