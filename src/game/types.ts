@@ -971,6 +971,7 @@ export type DoctrinalOfficeId =
   | 'bartender'
   | 'chemist'
   | 'libitinarius'
+  | 'speculator'
   | 'imperator';
 
 export type AutonomousAgentRole =

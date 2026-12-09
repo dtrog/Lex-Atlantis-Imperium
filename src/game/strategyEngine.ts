@@ -42,6 +42,7 @@ import { stepMarkusTutor } from './markusTutorEngine';
 import { stepUndertakerLife } from './undertakerLifeEngine';
 import { stepWarProfessions } from './warProfessionEngine';
 import { stepMadchenTraining } from './madchenEngine';
+import { stepStateSecurity } from './stateSecurityEngine';
 import { recordDeed } from './deedsEngine';
 import { stepSlaveEconomy } from './slaveEconomyEngine';
 import { decayAetherHoarding, stepImperialFinance } from './financeEngine';
@@ -2563,7 +2564,7 @@ export function draftTargetedCustomLaw(
   return next;
 }
 
-export function draftImperialLaw(campaign: CampaignState, lawId: string): CampaignState {
+function enactImperialLaw(campaign: CampaignState, lawId: string): CampaignState {
   const combinedLaws = [...ALL_IMPERIAL_LAWS, ...(campaign.customImperialLaws ?? [])];
   const law = combinedLaws.find((l) => l.id === lawId);
   if (!law || campaign.enactedLawIds.includes(lawId)) {
@@ -2619,6 +2620,58 @@ export function draftImperialLaw(campaign: CampaignState, lawId: string): Campai
   next.oppositionPower = computeOppositionIndex(next);
   applyEndingState(next);
   return next;
+}
+
+/** Offices that may legislate directly; everyone else must petition Markus. */
+const LEGISLATIVE_OFFICES = new Set<string>(['legifer', 'imperator']);
+
+export function hasLegislativeAuthority(campaign: CampaignState): boolean {
+  return LEGISLATIVE_OFFICES.has(campaign.currentOfficeId);
+}
+
+/** The fee for petitioning the authorities to enact a law. */
+export const LAW_PETITION_FEE = 120;
+
+/**
+ * Draft a law directly — only for the Legifer and the Imperator. Everyone else
+ * must petition Markus Vellus to carry it to the Curia.
+ */
+export function draftImperialLaw(campaign: CampaignState, lawId: string): CampaignState {
+  if (!hasLegislativeAuthority(campaign)) {
+    return {
+      ...campaign,
+      markusBriefing:
+        'You lack legislative authority. Petition Markus Vellus to carry this law to the Curia (§18.1).',
+    };
+  }
+  return enactImperialLaw(campaign, lawId);
+}
+
+/**
+ * Petition Markus Vellus / the authorities to enact a law — the only road to
+ * legislation until the player holds a legislative office. Costs a fee; Markus
+ * approves only a realm of sufficient leverage.
+ */
+export function petitionLaw(campaign: CampaignState, lawId: string): CampaignState {
+  if (campaign.enactedLawIds.includes(lawId)) return campaign;
+  const combinedLaws = [...ALL_IMPERIAL_LAWS, ...(campaign.customImperialLaws ?? [])];
+  const law = combinedLaws.find((l) => l.id === lawId);
+  if (!law) return campaign;
+  if (campaign.dinarii < LAW_PETITION_FEE) {
+    return {
+      ...campaign,
+      markusBriefing: `A petition to enact ${law.title} costs ${LAW_PETITION_FEE} DA. You have ${campaign.dinarii}.`,
+    };
+  }
+  const tithed: CampaignState = { ...campaign, dinarii: campaign.dinarii - LAW_PETITION_FEE };
+  if (campaign.dominance < 20) {
+    return {
+      ...tithed,
+      markusBriefing:
+        'Markus Vellus declines the petition: “Bring me a realm worth legislating for, and I will carry it to the Curia.”',
+    };
+  }
+  return enactImperialLaw(tithed, lawId);
 }
 
 export const IMPERIAL_LAW_REPEAL_COST = 150;
@@ -3310,15 +3363,17 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
       : withConsequences;
   applyEndingState(withMood);
   return stepMarkusTutor(
-    stepUndertakerLife(
-      stepMadchenTraining(
-        stepWarProfessions(
-          stepVice(
-            stepTavern(
-              stepAuthorityLife(
-                stepFamilyLife(
-                  stepArenaDemand(
-                    stepImperialMissions(stepImperatorTemperament(stepSpouseDynamics(stepInfrastructureThreats(withMood))))
+    stepStateSecurity(
+      stepUndertakerLife(
+        stepMadchenTraining(
+          stepWarProfessions(
+            stepVice(
+              stepTavern(
+                stepAuthorityLife(
+                  stepFamilyLife(
+                    stepArenaDemand(
+                      stepImperialMissions(stepImperatorTemperament(stepSpouseDynamics(stepInfrastructureThreats(withMood))))
+                    )
                   )
                 )
               )

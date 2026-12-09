@@ -44,6 +44,7 @@ const OFFICE_RANK: Record<DoctrinalOfficeId, number> = {
   eugenicist: 5,
   libitinarius: 2,
   custos_umbrae: 6,
+  speculator: 6,
   torturer: 6,
   imperator: 7,
 };
@@ -226,4 +227,15 @@ export function stepMarkusTutor(campaign: CampaignState): CampaignState {
     markusTutorFeed: feed,
     markusBriefing: text ? [state.markusBriefing, text].filter(Boolean).join(' ') : state.markusBriefing,
   };
+}
+
+/**
+ * Force Markus's takeover at once. Used when the player joins the State Security
+ * Commission: the agents who master everything Markus is become his equal, and
+ * he will not allow an equal to keep a rival companion.
+ */
+export function forceMarkusTakeover(campaign: CampaignState): CampaignState {
+  if (campaign.markusAttention?.takenOver) return campaign;
+  const tier = Math.max(MARKUS_TAKEOVER_TIER, campaign.markusAttention?.tier ?? 0) as MarkusTier;
+  return markusTakeover(campaign, tier);
 }

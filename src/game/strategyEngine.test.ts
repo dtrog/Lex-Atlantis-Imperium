@@ -124,8 +124,10 @@ test('skill tree prerequisites, crafting, alliances, schemes, and optimized laws
   assert.equal(state.stats.itemsCrafted, 1);
 
   // Enact optimized law §14.3 Mimetic Incursion
-  state = { ...state, dinarii: 500 };
-  state = draftImperialLaw(state, 'law_mimetic_incursion');
+  // Enact optimized law §14.3 Mimetic Incursion (needs legislative authority)
+  const originalOffice = state.currentOfficeId;
+  state = draftImperialLaw({ ...state, dinarii: 500, currentOfficeId: 'legifer' }, 'law_mimetic_incursion');
+  state = { ...state, currentOfficeId: originalOffice };
   assert.ok(state.enactedLawIds.includes('law_mimetic_incursion'));
 
   // Alliance & shadow scheme

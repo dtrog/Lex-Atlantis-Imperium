@@ -46,6 +46,7 @@ import {
   draftImperialLaw,
   establishTradeRoute,
   marrySlave,
+  petitionLaw,
   resolveNewsCounterAction,
   unlockSkillNode,
 } from './strategyEngine';
@@ -719,7 +720,11 @@ export function executeDemoStep(
       state = unlockSkillNode({ ...state, skillPoints: Math.max(state.skillPoints, 2) }, 'martial_1');
 
       const prevLaws = state.enactedLawIds.length;
-      state = draftImperialLaw({ ...state, dinarii: Math.max(state.dinarii, 500) }, 'law_mimetic_incursion');
+      // Until the player can legislate directly, laws are enacted by petition.
+      state = petitionLaw(
+        { ...state, dinarii: Math.max(state.dinarii, 500), dominance: Math.max(state.dominance, 40) },
+        'law_mimetic_incursion'
+      );
 
       const assertions: DemoAssertionResult[] = [
         {

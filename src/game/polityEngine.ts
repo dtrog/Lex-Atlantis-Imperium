@@ -1,4 +1,5 @@
 import { appendCulturaeEvent } from './culturaeEngine';
+import { forceMarkusTakeover } from './markusTutorEngine';
 import { officeAttributeShortfalls } from './attributes';
 import { deriveAgentSpecialization, stepSwarmSimulation } from './swarmEngine';
 import { canPerformAction } from './actionGating';
@@ -720,6 +721,31 @@ export const DOCTRINAL_OFFICES: DoctrinalOfficeDef[] = [
       maxEthicalDebt: 30,
     },
     passiveBonus: {},
+    alignmentRequirement: 'any',
+  },
+  {
+    id: 'speculator',
+    rank: 6,
+    title: 'Speculator Civitatis',
+    latinTitle: 'Agent of the Commissio Securitatis',
+    clauseRef: '§18.1 State Security Commission',
+    councilBody: 'Commissio Securitatis Civitatis',
+    summary:
+      'Agent of the State Security Commission — espionage, counter-intelligence, Zersetzung and sabotage. The most feared authority in Atlantis, second only to Markus Vellus himself; every citizen lies under your watchers. Joining the Commission burns away the sovereign’s old companions: Markus will not suffer a rival at your side.',
+    privileges: [
+      'Subject every citizen to State Control and espionage',
+      '+12 Shadow Scheme potency; Zersetzung, sabotage & infiltration edge',
+      'Answer only to the Prime AI and the Imperator (§18.1)',
+    ],
+    requirements: {
+      requiresOfficeId: 'legifer',
+      minDominance: 55,
+      minLaws: 2,
+      minMissions: 2,
+      applicationFee: 250,
+      maxEthicalDebt: 30,
+    },
+    passiveBonus: { schemeBonus: 12, attackBonus: 3 },
     alignmentRequirement: 'any',
   },
   {
@@ -1543,11 +1569,17 @@ export function applyForDoctrinalOffice(
       : `“The Councillors withheld BFT quorum (${approvals}/5). Strengthen your record and reapply.”`,
   };
 
+  // §18.1 — joining the State Security Commission is an immediate trigger for
+  // Markus to take over and terminate the player's old companions.
+  const finalState = approved && officeId === 'speculator' ? forceMarkusTakeover(nextState) : nextState;
+
   return {
-    state: nextState,
+    state: finalState,
     approved,
     message: approved
-      ? `Invested as ${def.title} (${approvals}/5 BFT Consensus)!`
+      ? officeId === 'speculator'
+        ? `Invested as ${def.title} (${approvals}/5 BFT Consensus) — and Markus Vellus has taken his place at your side.`
+        : `Invested as ${def.title} (${approvals}/5 BFT Consensus)!`
       : `Application fell short of quorum (${approvals}/${threshold}).`,
     votes,
   };
