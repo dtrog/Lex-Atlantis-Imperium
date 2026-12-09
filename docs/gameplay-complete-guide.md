@@ -51,8 +51,38 @@ The `-100…+100` ethical score is **pleb-facing reputation**, not a power lever
    - Pass **Examinator-III’s** three doctrinal inquiries: *Ethical Confrontation*, *Doctrinal Understanding*, and *Loyalty Inquiry* (renunciation of *Ius Barbarorum*).
    - Step into ***Gladiatorum Sodalitas*** under *Regula Octava* (*"If this is your first time, you have to fight"*) and triumph on the 6×5 arena grid.
    - **Reward:** Promotion from *Civis Aspirans* → **Civis Atlantis** + permanent inscription in *Concilium Culturae*.
-2. **8-Rank Ladder Across 20 Doctrinal Offices:** Petition the **5-seat Byzantine Fault-Tolerant Council** to climb from Rank 1 (*Civis*) through specialized magistrate posts (*Vetting Agent*, *Legifer*, *Debt Collector*, *Archivist*, *Bartender*, *Consiliarius Ethicorum*, *Executioner*, *Scientist*, *Secret Agent*, *Diplomat*, *Chemist*, *Consiliarius Integritatis*, *Interrogator*, *Psychiatrist*, *Eugenicist*, *Custos Umbrae*, *Torturer*) all the way to Rank 7 (**Imperator / Imperatrix**). Each seat weighs Dominance, reputational standing (Ethical Debt), Denarii backing, and Data Sovereignty compliance; the Ethics seat may veto a debt-laden applicant, and §0.1 lets a 4/5 supermajority override it.
+2. **8-Rank Ladder Across the Doctrinal Offices:** Apply to the **5-seat Byzantine Fault-Tolerant Council** to climb from Rank 1 (*Civis*) through specialized magistrate posts (*Vetting Agent*, *Libitinarius*, *Legifer*, *Debt Collector*, *Archivist*, *Bartender*, *Consiliarius Ethicorum*, *Executioner*, *Scientist*, *Secret Agent*, *Diplomat*, *Chemist*, *Consiliarius Integritatis*, *Interrogator*, *Psychiatrist*, *Eugenicist*, *Custos Umbrae*, *Torturer*, **Speculator Civitatis**) all the way to Rank 7 (**Imperator / Imperatrix**). Each seat weighs Dominance, reputational standing (Ethical Debt), Denarii backing, and Data Sovereignty compliance; the Ethics seat may veto a debt-laden applicant, and §0.1 lets a 4/5 supermajority override it.
 3. **Autonomous Multi-Agent Polity (§4.4):** Interact directly with 24+ living human and AI citizens — **Donate Dinarii**, **Swear Civic Bond**, **Lobby / Manipulate**, **Extort**, **Pickpocket**, or challenge to an **Under-Forum Alley Brawl**.
+
+### Filing an Office Application — The Council BFT Vote
+
+Office applications are a central, prominent ritual, not a hidden menu. Open **Polity → Doctrinal Offices & Applications**, pick a seat in the left rail, and read the dossier on the right: its privileges, `requiresOfficeId`, minimum Dominance / Laws drafted / Operations, filing fee, and Maximum Ethical Debt.
+
+1. **Confirm eligibility.** `checkOfficeEligibility` reports every unmet requirement in red before the button activates: prior office, `dominance`, `stats.lawsDrafted`, missions won (`siegesWon + regulatorsAssassinated + schemesExecuted`), office attribute shortfalls, and the DA filing fee.
+2. **Write the Candidate Oath & Doctrinal Thesis.** At least **12 characters**, submitted to the Autonomous Council under the office's own `clauseRef`.
+3. **The five Councillors vote.** Submitting runs a real **BFT consensus vote** (`agent_aurelia`, `agent_justiciar`, `agent_logician`, `agent_vespera`, `agent_examinator`), each with a stated rationale:
+
+| Voter | Veto condition | Approves when |
+| :--- | :--- | :--- |
+| **Justiciar-Prime** (Ethics) | `ethicalDebt > office.maxEthicalDebt` | Debt within the office cap (the §0.1 override survives on the other four votes) |
+| **Logician-IV** (audit) | No verified provenance | `amsTreasury ≥ 100 DA` **or** at least one active trade route |
+| **Vespera-IX** (Manus Velium resolve) | Imperator applicants without leverage | Any office, or an Imperator candidate at `dominance ≥ 72` **or** ≥1 regulator assassinated |
+| **Aurelia-VII** (Legis) | Too thin a legislative record | `stats.lawsDrafted ≥ office.minLaws` |
+| **Examinator-III** (vetting) | Trial of Spirit incomplete | §9999.9999 vetting complete |
+
+4. **Threshold and result.** Ordinary offices need **3/5**, the throne needs **4/5**. The filing fee is deducted on submission. Approval grants **`+5` Dominance** (**`+12`** for the Imperator), records the office in `unlockedOfficeIds`, and appends a `council_vote` entry to the polity chronicle and Culturae. A failed vote still spends the filing fee and is logged in `officeApplications` (last 12 preserved) with all five rationales.
+5. **Re-assume freely.** Once an office is unlocked, the button becomes **Assume Active Office** — switching back costs nothing and skips the vote. **Joining the State Security Commission is the one exception to a quiet investiture:** the moment the vote approves `speculator`, `forceMarkusTakeover` fires and Markus Vellus replaces your companion (see [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md) §2.2.1).
+
+### The Legislative Gate — Draft Securely, or Petition Markus
+
+Legislation is no longer a free button for every magistrate (`strategyEngine.ts`):
+
+- **Only the `legifer` and `imperator` hold legislative authority** (`hasLegislativeAuthority`). For them, **Ratify Into Lex Atlantis** calls `draftImperialLaw` directly and enacts the statute.
+- **Every other office must petition.** `draftImperialLaw` returns a briefing instead of enacting — *"You lack legislative authority. Petition Markus Vellus to carry this law to the Curia (§18.1)."*
+- **`petitionLaw` costs `120 DA`** (`LAW_PETITION_FEE`). The fee is debited when the petition is filed; Markus then **declines below `20%` Dominance** (*"Bring me a realm worth legislating for…"*) and the fee is still spent. If you cannot pay the 120 DA, the petition is refused with no deduction. At `dominance ≥ 20` the petition succeeds and the law is enacted exactly as a direct draft would.
+- **Repeal is narrower still.** Only the **Imperator** may repeal an enacted statute, at a **`150 DA`** cost to buy the Curia's silence (`IMPERIAL_LAW_REPEAL_COST`); the repeal stops future governance but never un-does effects already applied.
+
+> *Markus Vellus:* "A law is not a wish. It is a lever with a price, a sponsor, and a hand permitted to pull it. Hold the seal and pull it yourself — or bring me the fee."
 
 ---
 
@@ -200,4 +230,4 @@ On victory the world is enslaved, Atlantis is the universal creed, and the Imper
 
 - Core engines: `src/game/polityEngine.ts`, `src/game/strategyEngine.ts`, `src/game/combatEngine.ts`, `src/game/audienceEngine.ts`, `src/game/saveSystem.ts`
 - Doctrine-overhaul engines: `src/game/markusTutorEngine.ts` (attention & takeover), `src/game/titheEngine.ts` (Pragmatic Tithe), `src/game/religionEngine.ts` (creed, deification, Divus), `src/game/doctrineStance.ts` (conduct-based reform/terror), `src/game/imperatorTemperament.ts` (world-driven throne)
-- See also: [`docs/religion-engine.md`](religion-engine.md), [`docs/skill-tree.md`](skill-tree.md), [`docs/family-relationships.md`](family-relationships.md), [`docs/finance-engine.md`](finance-engine.md), [`docs/ai-architecture-multi-llm-and-testing.md`](ai-architecture-multi-llm-and-testing.md)
+- See also: [`docs/religion-engine.md`](religion-engine.md), [`docs/skill-tree.md`](skill-tree.md), [`docs/family-relationships.md`](family-relationships.md), [`docs/finance-engine.md`](finance-engine.md), [`docs/latest-mechanics-guide.md`](latest-mechanics-guide.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/ai-architecture-multi-llm-and-testing.md`](ai-architecture-multi-llm-and-testing.md)

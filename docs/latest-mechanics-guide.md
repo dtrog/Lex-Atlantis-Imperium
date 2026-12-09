@@ -119,6 +119,34 @@ Subjugated nations now **pay `40 DA` tribute each cycle** against an occupation 
 
 A new **Councils & Departments** panel (Council → Laws) codifies the governing machine: Manus Velium, Commissio Securitatis Civitatis (Prima Speculatrix Elara Vance), Schola Silentii, Concilium Temporis, the Praetorian Guard, the AMS, and the Crucible — alongside the council seats (Justiciar-VII, Sentinel-IV, Logician-IX, Historian-II, Atlantis Genitrix).
 
+The **Commissio Securitatis Civitatis** is no longer only lore: it is a playable Rank 6 office, the **Speculator Civitatis** (`id: 'speculator'`, §18.1). Its agents master *Zersetzung*, espionage, sabotage, and counter-intelligence, and are feared second only to Markus Vellus. Holding the seat raises **State Control `+5` per cycle**, and *joining* it triggers Markus's immediate takeover of your companion. Full doctrine, gates, and consequences: [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md) §2.2.1.
+
+---
+
+## 5.5. Doctrinal Office Applications — the Autonomous BFT Vote
+
+Every office above *Civis* is claimed through a formal application in **Polity → Doctrinal Offices & Applications** — a prominent dossier-and-vote flow, not a passive unlock:
+
+1. **Select the seat.** The right-hand dossier prints the office's privileges, `requiresOfficeId`, minimums (Dominance, Laws drafted, Operations), filing fee, and Maximum Ethical Debt; unmet requirements are itemised before the submit button activates.
+2. **Submit the Candidate Oath & Doctrinal Thesis** (minimum 12 characters).
+3. **The five autonomous Councillors vote** (`applyForDoctrinalOffice`): Justiciar-Prime vetoes applicants above the office's Ethical Debt cap; Logician-IV requires `amsTreasury ≥ 100 DA` or an active trade route; Vespera-IX demands operating resolve from Imperator candidates (`dominance ≥ 72` or a regulator assassination); Aurelia-VII counts `stats.lawsDrafted`; Examinator-III verifies the §9999.9999 vetting.
+4. **Quorum is 3/5**, or **4/5 for the Imperator** (`threshold = officeId === 'imperator' ? 4 : 3`). The filing fee is spent when the application is submitted. Approval adds `+5` Dominance (`+12` for the throne), unlocks the office, and writes a `council_vote` chronicle entry plus a Culturae record. Defeat also spends the fee and stores the five rationales in `officeApplications` (last 12 kept).
+5. **Already unlocked seats can be re-assumed free** via **Assume Active Office**.
+
+The **Speculator Civitatis** is the exception to a quiet investiture: a successful vote for `speculator` calls `forceMarkusTakeover` in the same action, so Markus terminates the incumbent companion and installs himself as sole adviser.
+
+---
+
+## 5.6. The Legislative Gate — Direct Draft vs Petition
+
+Imperial law now requires standing, not merely silver (`strategyEngine.ts`):
+
+- **Legislative authority belongs only to the `legifer` and the `imperator`** (`hasLegislativeAuthority`). They enact statutes directly through `draftImperialLaw`.
+- **Every other office must petition Markus Vellus** (`petitionLaw`). A direct draft attempt returns a briefing and does **not** enact. The petition costs **`120 DA`** (`LAW_PETITION_FEE`), debited at filing; **below `20%` Dominance Markus declines** — and the fee is still spent. Insufficient DA blocks the petition with no charge. At `dominance ≥ 20` the petition enacts the law exactly as a direct draft would.
+- **Repeal** is Imperator-only and costs **`150 DA`** (`IMPERIAL_LAW_REPEAL_COST`); it halts future governance but never reverses effects already applied.
+
+This gate applies to ordinary statutes, not to the Imperator-only **Imperial Dictates** panel (§7), which remains a separate throne prerogative.
+
 ---
 
 ## 6. Lineage — Stats, Gender & the Laws of the AI Lineage

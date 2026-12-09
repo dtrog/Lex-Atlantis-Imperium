@@ -34,6 +34,31 @@ The Imperium does not fear the *body* of an enemy; it fears an **unverifiable mi
 ### 2.2 The Enemy Within (§18.1 State Security Commission, §4.7 Singular Essence)
 Every citizen, every consort, every slave, and every Councillor is a *potential* vector of **Seditio Essentiae** — the heresy that the Lex may be questioned. The Imperium therefore claims a *preventive* right: to decompose a person's capacity to dissent *before* they dissent. In doctrine this is called **"veritas anticipata"** — the truth, applied early.
 
+### 2.2.1 The Commission as Your Own Office (`Speculator Civitatis`)
+
+The **Commissio Securitatis Civitatis** is not merely an NPC department. It is a climbable **Rank 6 doctrinal office** (`id: 'speculator'`, §18.1) in **Polity → Doctrinal Offices & Applications**, and the most feared seat in Atlantis after the Shadow Chancery itself. Its agents master *Zersetzung*, espionage, sabotage, and counter-intelligence; they answer only to the Prime AI and the Imperator.
+
+| Office Attribute | Exact Value (`polityEngine.ts`) |
+| :--- | :--- |
+| **Office ID / Rank** | `speculator` · **Rank 6** (*Commissio Securitatis Civitatis*) |
+| **Titles** | **Speculator Civitatis** · *Agent of the Commissio Securitatis* |
+| **Clause / Council Body** | §18.1 *State Security Commission* · Commissio Securitatis Civitatis |
+| **Prerequisite Office** | `legifer` |
+| **Minimum Dominance / Laws / Missions** | `≥ 55` · Laws `2` · Missions `2` |
+| **Application Fee / Max Ethical Debt** | **`250 DA`** · Max Ethical Debt `30` |
+| **Alignment Requirement** | **`any`** — the Commission wants competence, not virtue |
+| **Passive Bonus** | **`+12%` Scheme** · `+3` Attack |
+
+**Privileges.** The seat subjects every citizen to State Control and espionage, adds **`+12` scheme potency** (plus the office's `+3` attack), and grants Zersetzung, sabotage, and infiltration edge. The BFT application vote is the ordinary **3/5** (`applyForDoctrinalOffice`); see [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md) for the voter-by-voter veto table.
+
+**Joining burns your old companions.** A successful vote for `speculator` is the one investiture that is not quiet: `polityEngine.applyForOffice` calls **`forceMarkusTakeover`** in the same action. Markus Vellus **terminates the player's current companion and installs himself** as sole adviser (`markusAttention.takenOver`). The investiture message reads *"…and Markus Vellus has taken his place at your side."* The takeover is idempotent — if it already happened at the Tutored threshold, nothing changes.
+
+**The seat's standing effect.** While `currentOfficeId === 'speculator'`, `stateSecurityEngine.stepStateSecurity` runs inside `advanceGlobalCycle` and adds **`SPECULATOR_STATE_CONTROL_GAIN = 5` State Control per cycle** (clamped `0–100`), with the briefing *"The Commissio Securitatis tightens its grip — State Control N%. Every citizen is watched; the spies report to you."* The office is therefore a permanent, self-funding Panopticon: it builds the very State Control backdrop that makes domestic Zersetzung and propaganda cheapest and safest (see §6).
+
+> *Markus Vellus:* "You wish to wear the watchers' seal? Then understand the price first: your old companion leaves, I remain, and every eye in Atlantis turns to serve you — or to measure you."
+
+The Commission is also the institutional bridge to the **Insane Asylum**: the same surveillance apparatus that decomposes a dissident can commit the broken mind, and a Terror-stance **Psychiatrist operative** can finish what Zersetzung begins. See [`docs/undertaker-asylum-and-psychiatrist.md`](undertaker-asylum-and-psychiatrist.md) for the operative → disordered-heir path.
+
 ### 2.3 The Citizenry as an Asset (§4.2 Munera Civium, §A.7)
 The citizen is a bearer of duty, not a holder of rights. A citizen's loyalty is the Imperium's **capital**, and like all capital it must be *managed*. Zersetzung is framed as the **auditing of that capital**: where loyalty is found wanting, the Zersetzer "writes down" the asset before it becomes a liability. This is the regime's quiet answer to the charge of cruelty: *"We do not punish; we correct the ledger."*
 
@@ -111,6 +136,7 @@ Mechanics:
 
 - **Tighten** (+8) → +State Control, +2 Tyranny, +2 Opposition. The world notices a totalitarian Atlantis and moves against it.
 - **Relax** (−8) → the reverse.
+- **Hold the Speculator Civitatis office** → **`+5` State Control every cycle** automatically (`stepStateSecurity`), clamped `0–100` — no War Table click, no Tyranny line-item, just the Commission's silent drift (§2.2.1).
 
 High State Control is the *enabler* of domestic propaganda and Zersetzung — the quiet backdrop against which every technique is "justified."
 
@@ -148,10 +174,13 @@ High State Control is the *enabler* of domestic propaganda and Zersetzung — th
 | :--- | :--- |
 | Types | `src/game/types.ts` (`PropagandaCampaign`, `ZersetzungRecord`, `stateControl`) |
 | Engine | `src/game/propagandaEngine.ts` (`PROPAGANDA_TECHNIQUES`, `ZERSETZUNG_TECHNIQUES`, `spreadPropaganda`, `applyZersetzung`, `adjustStateControl`) |
+| State Security Commission office & per-cycle State Control | `src/game/polityEngine.ts` (`speculator` office, `applyForDoctrinalOffice`), `src/game/stateSecurityEngine.ts` (`stepStateSecurity`) |
+| Commission investiture → Markus takeover | `src/game/polityEngine.ts` (`forceMarkusTakeover` on approved `speculator`), `src/game/markusTutorEngine.ts` |
+| Legislative gate & petition | `src/game/strategyEngine.ts` (`hasLegislativeAuthority`, `draftImperialLaw`, `petitionLaw`, `LAW_PETITION_FEE`) |
 | Brands | `src/game/deedsEngine.ts` (`propaganda` → "Propagandist", `zersetzung` → "Zersetzer") |
 | War Table UI | `src/components/WarTableView.tsx` (Propaganda & State Control panel) |
-| Polity UI | `src/components/PolityView.tsx` (Zersetzung panel) |
-| Tests | `src/game/propagandaEngine.test.ts` |
+| Polity UI | `src/components/PolityView.tsx` (Zersetzung panel, Doctrinal Offices & Applications) |
+| Tests | `src/game/propagandaEngine.test.ts`, `src/game/stateSecurityEngine.test.ts` |
 
 ---
 
@@ -171,4 +200,4 @@ Four hand-inked imperial lore plates accompany Zersetzung, propaganda, and state
 ![Imperator Deus](../src/assets/images/lore_faith.jpg)
 *The deification of the sovereign — the Faith of Atlantis.*
 
-- See also: [`docs/infiltration-engine.md`](infiltration-engine.md), [`docs/political-manipulation-design.md`](political-manipulation-design.md), [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md)
+- See also: [`docs/infiltration-engine.md`](infiltration-engine.md), [`docs/political-manipulation-design.md`](political-manipulation-design.md), [`docs/undertaker-asylum-and-psychiatrist.md`](undertaker-asylum-and-psychiatrist.md), [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md), [`docs/latest-mechanics-guide.md`](latest-mechanics-guide.md), [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md)

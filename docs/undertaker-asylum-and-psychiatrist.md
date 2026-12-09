@@ -109,6 +109,20 @@ Where the *Libitinarius* disposes of the body, the **Insane Asylum** and the **P
 | **Experiment on Inmate** | `experimentOnInmate` (`psychwarEngine.ts`) · **Psychiatrist or Imperator** | Any `asylumInmate` | Yields **`20 + criminalRecord / 4` Energy** toward the research & Wunderwaffen forges, `-10` inmate psyche, **`-12` Ethical Score**, `torture` deed |
 | **Enslave Inmate** | `enslaveInmate` (`psychwarEngine.ts`) | Any un-enslaved inmate | Converts the institutionalized dissident into a slave (`origin: 'Insane Asylum'`, `health: 60`, `workRate: 30`), **`-5` Ethical Score** |
 
+### 4. The Operative → Disordered-Heir Path (Reform vs. Terror)
+
+The **Psychiatrist Operative** (*Medicus Mentis*, `operativeEngine.ts`, spawned for **`220 DA`**) is the automated bridge between a broken heir and a functioning household — or between a frightened heir and a worse one. Each cycle, `runOperative` resolves exactly one target in this order:
+
+1. **The first troubled heir** — any heir carrying a `disorder` **or** `psyche < 40`. This deliberately catches the Undertaker's legacy: `stepUndertakerLife` strips **`-5` Psyche/cycle** from every heir, and below **`35`** inflicts the permanent **`Corpse dread`** disorder. The operative sees that heir before it ever reaches the `asylumInmates` pool.
+2. **Under Reform** (`doctrineStance === 'reform'`): `healPsyche(campaign, heir.id, 'heir')` restores **`+25` Psyche** (cap `100`) and **clears `disorder`** — curing `Corpse dread` and Zersetzung trauma in place, at no further fee beyond the operative's 220 DA retainer.
+3. **Under Terror** (`tyranny ≥ 25`): the same operative instead strips **`-10` Psyche** from the troubled heir every cycle, accelerating the collapse it was hired to prevent. Never leave a Psychiatrist operative deployed on a Terror-stance realm while holding the `libitinarius`.
+4. **No troubled heir** → fall back to the **first asylum inmate**: Reform runs `rehabilitateInmate` (**`+30` Psyche**, `-15` Criminal Record, ethical `mercy` deed); Terror runs `tortureInmate` (extracts `10 + criminalRecord` DA, `-8` Ethical Score, `torture` deed).
+5. **Heir hits `psyche = 0`** → the household or *Zersetzung* route commits them to the **Insane Asylum** as `asylumInmates` with `'Mental breakdown'`; only then can the Psychiatrist's darker actions (`experimentOnInmate`, `enslaveInmate`) reach them.
+
+The operative's priority is the whole point: it is the **cheapest cure for the Undertaker's home front**, and the **cheapest weapon against a dissident household** — the same 220 DA retainer, pointed by your doctrine stance.
+
+> **The State Security Commission connection.** The Commission's agents (§18.1) master the *Zersetzung* that drives heirs and dissidents to `psyche = 0`; the Psychiatrist operative then treats — or breaks — what the watchers deliver. See [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md) §2.2.1 for the **Speculator Civitatis** office, its **`+5` State Control/cycle**, and its forced Markus Vellus takeover on investiture.
+
 ![The Panopticon & Asylum Watch — Silencing Dissidents Without a Single Martyr](../src/assets/images/lore_state_control.jpg)
 
 ---
@@ -134,6 +148,7 @@ Where the *Libitinarius* disposes of the body, the **Insane Asylum** and the **P
 | Automated Psychiatrist Operative (`Medicus Mentis`) | `src/game/operativeEngine.ts` |
 | Dissident institutionalization via *Zersetzung* | `src/game/propagandaEngine.ts` |
 | Office definitions (`libitinarius`, `psychiatrist`) & Polity UI | `src/game/polityEngine.ts`, `src/components/PolityView.tsx` |
-| Unit verification suites | `src/game/undertakerEngine.test.ts`, `src/game/undertakerLifeEngine.test.ts`, `src/game/familyRelationship.test.ts` |
+| State Security Commission (`speculator`) & per-cycle State Control | `src/game/stateSecurityEngine.ts`, `src/game/polityEngine.ts` |
+| Unit verification suites | `src/game/undertakerEngine.test.ts`, `src/game/undertakerLifeEngine.test.ts`, `src/game/familyRelationship.test.ts`, `src/game/stateSecurityEngine.test.ts` |
 
-- See also: [`docs/family-relationships.md`](family-relationships.md), [`docs/household-tavern-and-vice.md`](household-tavern-and-vice.md), [`docs/torturer-role.md`](torturer-role.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/benevolence-engine.md`](benevolence-engine.md)
+- See also: [`docs/family-relationships.md`](family-relationships.md), [`docs/household-tavern-and-vice.md`](household-tavern-and-vice.md), [`docs/torturer-role.md`](torturer-role.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md), [`docs/latest-mechanics-guide.md`](latest-mechanics-guide.md), [`docs/benevolence-engine.md`](benevolence-engine.md)
