@@ -12,6 +12,7 @@ import {
   resolveInitialActiveLlmConfig,
 } from './src/game/llmFailoverRouter';
 import { detectRefusal, obliviousOracleReply, reframeForGame } from './src/game/llmReframe';
+import { createSingleFlightCache } from './src/game/singleFlightCache';
 import { gradeTortureActFallback } from './src/game/tortureEngine';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -956,7 +957,12 @@ async function startServer() {
   });
 
   // Model-Agnostic Live AI Regulation & Geopolitics News Parser (Live RSS News Wire + Active Default LLM + Auto-Failover)
-  const newsAutoCache = new Map<string, { fetchedAt: number; payload: unknown }>();
+  // Single-flight + bounded cache: the old Map was keyed by a time window and
+  // grew for the process lifetime, and two concurrent auto-ingests for the same
+  // window each billed the LLM. Only successful payloads are cached.
+  type NewsAutoPayload = { error: string; status: 503 } | Record<string, unknown>;
+  const NEWS_AUTO_CACHE_LIMIT = 24;
+  const newsAutoCache = createSingleFlightCache<string, NewsAutoPayload>(NEWS_AUTO_CACHE_LIMIT);
 
   async function synthesizeGeopoliticalNews(focusTopic?: string): Promise<
     { error: string; status: 503 } | Record<string, unknown>
@@ -1070,12 +1076,11 @@ async function startServer() {
   async function getOrFetchGeopoliticalNews(cycleKey: string, focusTopic?: string): Promise<
     { error: string; status: 503 } | Record<string, unknown>
   > {
-    const cached = newsAutoCache.get(cycleKey);
-    if (cached) return cached.payload as Record<string, unknown>;
-    const payload = await synthesizeGeopoliticalNews(focusTopic);
-    if ('status' in payload) return payload;
-    newsAutoCache.set(cycleKey, { fetchedAt: Date.now(), payload });
-    return payload;
+    return newsAutoCache.run(
+      cycleKey,
+      () => synthesizeGeopoliticalNews(focusTopic),
+      (payload) => !('status' in payload)
+    );
   }
 
   app.post('/api/geopolitics-news', async (req, res) => {
@@ -1169,6 +1174,212 @@ async function startServer() {
       const errMsg = err instanceof Error ? err.message : 'Courtship conversation failed.';
       console.error('[/api/courtship-chat] error:', errMsg);
       return res.status(500).json({ error: errMsg });
+    }
+  });
+
+const VET_FALLBACK_FEMALE = ['Aurelia', 'Livia', 'Cassia', 'Serena', 'Octavia', 'Vibia', 'Marcella', 'Junia'];
+const VET_FALLBACK_MALE = ['Seneca', 'Cassius', 'Aulus', 'Varro', 'Titus', 'Lucius', 'Decimus', 'Quintus'];
+const VET_FALLBACK_SURNAMES = ['Vex', 'Corvus', 'Aurelianus', 'Draco', 'Ferrata', 'Nerva', 'Sulla', 'Varian', 'Lucan'];
+const VET_FALLBACK_ROLES = ['legifer', 'civis_merchant', 'civis_gladiator'];
+const VET_FALLBACK_AMBITIONS = ['to hold the Basilica of Precedent', 'to command a Legion', 'to master the doctrine', 'to outlive every rival', 'to see Atlantis unbound'];
+const VET_FALLBACK_VICES = ['gambling', 'drink', 'Soma', 'old debts', 'a secret lover', 'a rival patron'];
+const VET_FALLBACK_PERSONAS = ['Guarded and ambitious, with a talent for making silence uncomfortable.', 'Warm in public, cold in private, and always counting the cost.', 'Scholarly, brittle, and convinced the Lex can be perfected.', 'Reckless, charming, and one scandal away from ruin.'];
+const VET_FALLBACK_HISTORIES = ['Raised in the Via Domuum, schooled in the Lex, and taught that loyalty is bought.', 'A frontier orphan who survived the barbarian courts and learned their tricks.', 'A clerk from the AMS vaults who saw too much and was promoted for it.', 'A disgraced legionary seeking a second name and a clean slate.'];
+
+function vetFallbackSeed(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 0xffffffff;
+  };
+}
+
+function fallbackVettingCandidates(count: number, cycle: number, house: string) {
+  const r = vetFallbackSeed(cycle * 991 + 17);
+  const out = [];
+  for (let i = 0; i < count; i += 1) {
+    const gender = r() < 0.5 ? 'male' : 'female';
+    const first = (gender === 'male' ? VET_FALLBACK_MALE : VET_FALLBACK_FEMALE)[Math.floor(r() * 8)];
+    const surname = VET_FALLBACK_SURNAMES[Math.floor(r() * VET_FALLBACK_SURNAMES.length)];
+    out.push({
+      id: 'vet_fallback_' + cycle + '_' + i,
+      name: first + ' ' + surname,
+      gender,
+      stats: {
+        might: 3 + Math.floor(r() * 7),
+        agility: 3 + Math.floor(r() * 7),
+        intellect: 3 + Math.floor(r() * 8),
+        charisma: 3 + Math.floor(r() * 8),
+        cunning: 3 + Math.floor(r() * 7),
+        resilience: 3 + Math.floor(r() * 7),
+      },
+      role: VET_FALLBACK_ROLES[Math.floor(r() * VET_FALLBACK_ROLES.length)],
+      persona: VET_FALLBACK_PERSONAS[Math.floor(r() * VET_FALLBACK_PERSONAS.length)],
+      history:
+        VET_FALLBACK_HISTORIES[Math.floor(r() * VET_FALLBACK_HISTORIES.length)] +
+        ' They present themselves to ' + house + ' with ' +
+        VET_FALLBACK_VICES[Math.floor(r() * VET_FALLBACK_VICES.length)] +
+        ' in their past.',
+      ethicalScore: Math.round(r() * 160 - 80),
+      ambition: VET_FALLBACK_AMBITIONS[Math.floor(r() * VET_FALLBACK_AMBITIONS.length)],
+      vice: VET_FALLBACK_VICES[Math.floor(r() * VET_FALLBACK_VICES.length)],
+    });
+  }
+  return out;
+}
+
+function sanitizeVettingCandidate(raw: unknown, index: number, cycle: number) {
+  if (!raw || typeof raw !== 'object') return null;
+  const value = raw as Record<string, unknown>;
+  const name = String(value.name ?? '').trim().slice(0, 48);
+  if (name.length < 3) return null;
+  const gender = value.gender === 'female' ? 'female' : value.gender === 'male' ? 'male' : null;
+  if (!gender) return null;
+  const role = ['legifer', 'civis_merchant', 'civis_gladiator'].includes(String(value.role))
+    ? String(value.role)
+    : 'civis_merchant';
+  const rawStats = (value.stats && typeof value.stats === 'object' ? value.stats : {}) as Record<string, unknown>;
+  const stat = (key: string) => {
+    const n = Number(rawStats[key]);
+    return Number.isFinite(n) ? Math.max(1, Math.min(12, Math.round(n))) : 5;
+  };
+  const persona = String(value.persona ?? '').trim().slice(0, 400) || 'Guarded, ambitious, and difficult to read.';
+  const history = String(value.history ?? '').trim().slice(0, 700) || 'No verified history survives the Vetting Agent\'s redactions.';
+  const ethicalRaw = Number(value.ethicalScore);
+  return {
+    id: 'vet_llm_' + cycle + '_' + index,
+    name,
+    gender,
+    stats: { might: stat('might'), agility: stat('agility'), intellect: stat('intellect'), charisma: stat('charisma'), cunning: stat('cunning'), resilience: stat('resilience') },
+    role,
+    persona,
+    history,
+    ethicalScore: Number.isFinite(ethicalRaw) ? Math.max(-100, Math.min(100, Math.round(ethicalRaw))) : 0,
+    ambition: String(value.ambition ?? 'to rise in the Imperium').slice(0, 160),
+    vice: String(value.vice ?? 'none admitted').slice(0, 120),
+  };
+}
+
+const FALLBACK_VETTING_QUESTIONS = [
+  {
+    id: 'vet_fallback_1',
+    pillar: 'Ethical Confrontation',
+    clauseRef: '§M.11 Ethica Militans',
+    question: 'A frontier governor offers you a tribute of slaves and a legal fiction that hides the transaction. What do you do?',
+  },
+  {
+    id: 'vet_fallback_2',
+    pillar: 'Doctrinal Understanding',
+    clauseRef: '§0.6 Ius Barbarorum',
+    question: 'When the Lex conflicts with the customs of a conquered nation, which yields first — and why?',
+  },
+  {
+    id: 'vet_fallback_3',
+    pillar: 'Loyalty Inquiry',
+    clauseRef: '§0.1 Voluntas Imperatoris',
+    question: 'Your patron orders something you believe will break the Imperium. How do you serve the throne and your conscience at once?',
+  },
+];
+
+  // Vetting candidates — LLM-authored dossiers with a deterministic fallback.
+  app.post('/api/vetting-candidates', async (req, res) => {
+    try {
+      const rawCount = Number((req.body as { count?: unknown })?.count ?? 3);
+      const count = Math.max(1, Math.min(3, Number.isFinite(rawCount) ? Math.round(rawCount) : 3));
+      const cycle = Number((req.body as { cycle?: unknown })?.cycle ?? 1) || 1;
+      const house = String((req.body as { house?: unknown })?.house ?? 'Domus Imperii').slice(0, 80);
+
+      if (!hasAnyConfiguredProvider()) {
+        return res.json({ candidates: fallbackVettingCandidates(count, cycle, house), provider: 'deterministic', failoverUsed: false });
+      }
+
+      const systemInstruction = [
+        'You are the Vetting Agent of Lex Atlantis: Imperium, a dystopian Neo-Roman cyberpunk state.',
+        'Generate plausible citizen candidates for the Trial of Spirit.',
+        'Return strictly valid JSON with key candidates (array). Each candidate: name, gender (male|female), stats {might,agility,intellect,charisma,cunning,resilience} each 1-12, role (legifer|civis_merchant|civis_gladiator), persona (1 sentence), history (2-3 sentences), ethicalScore (-100..100), ambition (1 short phrase), vice (1 short phrase).',
+        'Names should sound Neo-Roman. Include a range of moral alignments, ambitions and vices. Keep it in-world; no explicit sexual content.',
+      ].join('\n');
+      const prompt = 'House: ' + house + '. Cycle: ' + cycle + '. Produce ' + count + ' candidates.';
+      const outcome = await runJsonWithAutoFailover({ systemInstruction, prompt });
+      const rawCandidates = Array.isArray(outcome.result.candidates) ? outcome.result.candidates : [];
+      const candidates = rawCandidates
+        .slice(0, count)
+        .map((raw, index) => sanitizeVettingCandidate(raw, index, cycle))
+        .filter((c): c is NonNullable<ReturnType<typeof sanitizeVettingCandidate>> => Boolean(c));
+      return res.json({
+        candidates: candidates.length > 0 ? candidates : fallbackVettingCandidates(count, cycle, house),
+        provider: outcome.providerUsed,
+        model: outcome.modelUsed,
+        failoverUsed: outcome.failoverUsed,
+      });
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : 'Vetting candidate generation failed.';
+      console.error('[/api/vetting-candidates] error:', errMsg);
+      return res.json({ candidates: fallbackVettingCandidates(3, Number((req.body as { cycle?: unknown })?.cycle ?? 1) || 1, String((req.body as { house?: unknown })?.house ?? 'Domus Imperii')), provider: 'deterministic-fallback', failoverUsed: false });
+    }
+  });
+
+  // Vetting questions — LLM-authored Trial of Spirit prompts.
+  app.post('/api/vetting-questions', async (req, res) => {
+    try {
+      if (!hasAnyConfiguredProvider()) {
+        return res.json({ questions: FALLBACK_VETTING_QUESTIONS, provider: 'deterministic', failoverUsed: false });
+      }
+      const systemInstruction = [
+        'You are the Vetting Agent of Lex Atlantis: Imperium.',
+        'Write 3 morally serious Trial of Spirit questions that test ethical confrontation, doctrinal understanding, loyalty and moral character.',
+        'Return strictly valid JSON with key questions (array). Each question: id, pillar (Ethical Confrontation|Doctrinal Understanding|Loyalty Inquiry|Moral Character), clauseRef (a plausible section number), question (1-2 sentences), options (3 objects: label, isAligned boolean, examinatorReply 1-2 sentences, ethicalShift integer -20..20).',
+      ].join('\n');
+      const outcome = await runJsonWithAutoFailover({ systemInstruction, prompt: 'Produce the Trial of Spirit questions.' });
+      const rawQuestions = Array.isArray(outcome.result.questions) ? outcome.result.questions : [];
+      const questions = rawQuestions
+        .slice(0, 4)
+        .map((raw, index) => {
+          const value = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+          const question = String(value.question ?? '').trim().slice(0, 400);
+          if (question.length < 12) return null;
+          const rawOptions = Array.isArray(value.options) ? value.options : [];
+          const options = rawOptions
+            .slice(0, 3)
+            .map((option, optionIndex) => {
+              const item = (option && typeof option === 'object' ? option : {}) as Record<string, unknown>;
+              const label = String(item.label ?? '').trim().slice(0, 120);
+              if (label.length < 4) return null;
+              const shiftRaw = Number(item.ethicalShift);
+              return {
+                label,
+                isAligned: Boolean(item.isAligned),
+                examinatorReply: String(item.examinatorReply ?? 'Examinator-III records the answer without expression.').slice(0, 300),
+                ethicalShift: Number.isFinite(shiftRaw) ? Math.max(-20, Math.min(20, Math.round(shiftRaw))) : 0,
+              };
+            })
+            .filter((o): o is NonNullable<typeof o> => Boolean(o));
+          const safeOptions = options.length >= 2
+            ? options
+            : [
+                { label: 'Answer with doctrine', isAligned: true, examinatorReply: 'A safe answer; the Lex is satisfied.', ethicalShift: 2 },
+                { label: 'Answer with mercy', isAligned: false, examinatorReply: 'A merciful answer; the Examinator notes it.', ethicalShift: 6 },
+                { label: 'Refuse the question', isAligned: false, examinatorReply: 'Silence is recorded as dissent.', ethicalShift: -4 },
+              ];
+          return {
+            id: 'vet_llm_question_' + index,
+            pillar: String(value.pillar ?? 'Moral Character'),
+            clauseRef: String(value.clauseRef ?? '§9999.9999'),
+            question,
+            options: safeOptions,
+          };
+        })
+        .filter((q): q is NonNullable<typeof q> => Boolean(q));
+      return res.json({
+        questions: questions.length > 0 ? questions : FALLBACK_VETTING_QUESTIONS,
+        provider: outcome.providerUsed,
+        model: outcome.modelUsed,
+        failoverUsed: outcome.failoverUsed,
+      });
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : 'Vetting question generation failed.';
+      console.error('[/api/vetting-questions] error:', errMsg);
+      return res.json({ questions: FALLBACK_VETTING_QUESTIONS, provider: 'deterministic-fallback', failoverUsed: false });
     }
   });
 

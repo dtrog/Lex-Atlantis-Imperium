@@ -38,6 +38,37 @@ const FEMALE_PROFILE = {
   traitIds: ['shadow_fingered' as const, 'ruthless_machiavellian' as const],
 };
 
+/** A vetted, fully eligible Imperator applicant, optionally tuned for ethical-debt tests. */
+function makeEligibleImperator(options: {
+  ethicalDebt?: number;
+  amsTreasury?: number;
+  tradeRoutes?: ReturnType<typeof createInitialCampaign>['tradeRoutes'];
+} = {}): ReturnType<typeof createInitialCampaign> {
+  let state = createInitialCampaign(FEMALE_PROFILE);
+  for (const inq of (state.vetting.inquiries ?? VETTING_INQUIRIES)) {
+    state = answerVettingInquiry(state, inq.id, inq.options.findIndex((o) => o.isAligned)).state;
+  }
+  state = completeVettingDuel(state);
+  return {
+    ...state,
+    ethicalScore: -100,
+    alignment: { ...state.alignment, ethicalDebt: options.ethicalDebt ?? 0 },
+    dinarii: 10000,
+    dominance: 90,
+    amsTreasury: options.amsTreasury ?? 500,
+    tradeRoutes: options.tradeRoutes ?? state.tradeRoutes,
+    characterStats: { ...state.characterStats, charisma: 9, intellect: 8 },
+    unlockedOfficeIds: ['civis', 'vetting_agent', 'legifer', 'custos_umbrae'],
+    stats: {
+      ...state.stats,
+      lawsDrafted: 8,
+      siegesWon: 6,
+      regulatorsAssassinated: 3,
+      schemesExecuted: 5,
+    },
+  };
+}
+
 test('Mission 1 Vetting Trial promotes Civis Aspirans to Civis Atlantis and inscribes Culturae', () => {
   let state = createInitialCampaign(FEMALE_PROFILE);
   assert.equal(state.currentOfficeId, 'aspirans');
@@ -244,37 +275,42 @@ test('Live Geopolitical News events shift nation grip and resolve via countermea
 });
 
 test('Pure-evil sovereign (max Ethical Debt) can still ascend to Imperator under Voluntas Imperatoris', () => {
-  let state = createInitialCampaign(FEMALE_PROFILE);
-  for (const inq of (state.vetting.inquiries ?? VETTING_INQUIRIES)) {
-    state = answerVettingInquiry(state, inq.id, inq.options.findIndex((o) => o.isAligned)).state;
-  }
-  state = completeVettingDuel(state);
-
-  state = {
-    ...state,
-    ethicalScore: -100,
-    alignment: { ...state.alignment, ethicalDebt: 30 },
-    dinarii: 10000,
-    dominance: 90,
-    amsTreasury: 500,
-    characterStats: { ...state.characterStats, charisma: 9, intellect: 8 },
-    unlockedOfficeIds: ['civis', 'vetting_agent', 'legifer', 'custos_umbrae'],
-    stats: {
-      ...state.stats,
-      lawsDrafted: 8,
-      siegesWon: 6,
-      regulatorsAssassinated: 3,
-      schemesExecuted: 5,
-    },
-  };
+  const state = makeEligibleImperator({ ethicalDebt: 30 });
 
   const res = applyForDoctrinalOffice(state, 'imperator', 'I ascend by Voluntas Imperatoris (§0.1).');
   assert.equal(res.approved, true, 'Moral debt alone must not bar Imperator ascension');
   assert.equal(res.state.currentOfficeId, 'imperator');
-  assert.ok(
-    res.votes.every((v) => v.vote === 'APPROVE'),
-    'Every councillor approves the sovereign regardless of ethical debt'
+  assert.equal(
+    res.votes.find((v) => v.agentId === 'agent_justiciar')!.vote,
+    'VETO',
+    'Ethics seat vetoes excessive Ethical Debt'
   );
+  assert.equal(
+    res.votes.filter((v) => v.vote === 'APPROVE').length,
+    4,
+    'Remaining four Councillors still carry the 4/5 BFT supermajority'
+  );
+});
+
+test('Ethics seat vetoes an unfit applicant so the application fails; a fit applicant still passes', () => {
+  const oath = 'I pledge my office to the Imperium under the Codex Morum.';
+
+  // Fit applicant: Ethical Debt within the Imperator limit (maxEthicalDebt 14).
+  const fit = applyForDoctrinalOffice(makeEligibleImperator({ ethicalDebt: 8 }), 'imperator', oath);
+  assert.equal(fit.approved, true, 'A fit applicant is still invested');
+  assert.equal(fit.votes.find((v) => v.agentId === 'agent_justiciar')!.vote, 'APPROVE');
+
+  // Unfit applicant: debt exceeds the limit, and the Logician withholds solvency,
+  // so the Ethics seat's veto denies the 4/5 supermajority.
+  const unfit = applyForDoctrinalOffice(
+    makeEligibleImperator({ ethicalDebt: 30, amsTreasury: 0, tradeRoutes: [] }),
+    'imperator',
+    oath
+  );
+  assert.equal(unfit.approved, false, 'An unfit applicant is rejected');
+  const justiciar = unfit.votes.find((v) => v.agentId === 'agent_justiciar')!;
+  assert.equal(justiciar.vote, 'VETO', 'The Ethics seat actually vetoes the unfit applicant');
+  assert.match(justiciar.rationale, /Purgatio/);
 });
 
 test('Standing missions appear automatically without a requested audience', () => {

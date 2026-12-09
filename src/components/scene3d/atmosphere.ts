@@ -112,7 +112,7 @@ export interface DustMotesHandle {
 }
 
 /** Add slow-drifting dust motes for depth and atmosphere. */
-export function addDustMotes(scene: THREE.Scene, opts: DustMotesOptions = {}): DustMotesHandle {
+export function addDustMotes(scene: THREE.Object3D, opts: DustMotesOptions = {}): DustMotesHandle {
   const count = opts.count ?? 420;
   const spread = opts.spread ?? 18;
   const height = opts.height ?? 7;

@@ -4,7 +4,7 @@
  * RNG) so it can be imported by the engines without a module cycle.
  */
 import { HEIR_NAMES } from './data';
-import type { CampaignState } from './types';
+import type { CampaignState, CharacterStats, VettingCandidate } from './types';
 
 /** A minimal mulberry32 clone — kept local to avoid a lifeSimEngine import cycle. */
 function rng(seed: number): () => number {
@@ -75,4 +75,59 @@ export function suggestHeirNames(
     names.push(pool[(start + i * 3) % pool.length]);
   }
   return names;
+}
+
+const CANDIDATE_ROLES: VettingCandidate['role'][] = ['legifer', 'civis_merchant', 'civis_gladiator'];
+const CANDIDATE_VICES = [
+  'gambling', 'drink', 'Soma', 'Nectar', 'old debts', 'a secret lover', 'a rival patron', 'a dangerous ambition',
+];
+
+/**
+ * Deterministic roster of plausible new citizens for the Vetting Agent. Each
+ * candidate has a name, gender, full stat block, role, persona, backstory,
+ * moral leaning, ambition and a vice — so the player is choosing a person, not
+ * filling a form.
+ */
+export function suggestCitizenCandidates(
+  campaign: CampaignState,
+  count = 3,
+  seedOffset = 0
+): VettingCandidate[] {
+  const out: VettingCandidate[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const seed = campaign.cycle * 991 + campaign.autonomousAgents.length * 131 + i * 37 + seedOffset;
+    const r = rng(seed);
+    const gender: 'male' | 'female' = r() < 0.5 ? 'male' : 'female';
+    const pool = HEIR_NAMES[gender];
+    const first = pool[Math.floor(r() * pool.length) % pool.length];
+    const surname = pick(
+      ['Vex', 'Corvus', 'Aurelianus', 'Cassia', 'Draco', 'Ferrata', 'Nerva', 'Sulla', 'Varian', 'Lucan'],
+      r
+    );
+    const stats: CharacterStats = {
+      might: 3 + Math.floor(r() * 7),
+      agility: 3 + Math.floor(r() * 7),
+      intellect: 3 + Math.floor(r() * 8),
+      charisma: 3 + Math.floor(r() * 8),
+      cunning: 3 + Math.floor(r() * 7),
+      resilience: 3 + Math.floor(r() * 7),
+    };
+    const role = CANDIDATE_ROLES[Math.floor(r() * CANDIDATE_ROLES.length) % CANDIDATE_ROLES.length];
+    const persona = generatePersona(seed + 17, gender);
+    const ambition = pick(AMBITIONS, r);
+    const vice = pick(CANDIDATE_VICES, r);
+    out.push({
+      id: `vet_candidate_${campaign.cycle}_${i}`,
+      name: `${first} ${surname}`,
+      gender,
+      stats,
+      role,
+      persona: persona.persona,
+      history: persona.history + ` They arrive with ${vice} in their past and ${ambition} in their ambition.`,
+      ethicalScore: Math.round(r() * 160 - 80),
+      ambition,
+      vice,
+    });
+  }
+  return out;
 }

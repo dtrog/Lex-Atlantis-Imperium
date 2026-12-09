@@ -5,6 +5,7 @@ import {
   executeWithLlmFailover,
   LlmFailoverTracker,
   LlmProviderDescriptor,
+  redactLlmSecrets,
   resolveInitialActiveLlmConfig,
 } from './llmFailoverRouter';
 
@@ -208,4 +209,75 @@ test('Model-agnostic default selection & non-Gemini secondary model hop work acr
   assert.equal(res.providerUsed, 'openai');
   assert.equal(res.modelUsed, 'gpt-4o-mini');
   assert.deepEqual(hopCalls, ['openai:gpt-custom-preview', 'openai:gpt-4o-mini']);
+});
+
+test('Provider error messages are redacted so API-key material never reaches clients', () => {
+  const openAi = classifyLlmError(
+    new Error('OpenAI API HTTP 401: Incorrect API key provided: sk-proj-AbC123dEf456GhI789')
+  );
+  assert.equal(openAi.category, 'auth_error');
+  assert.ok(!openAi.message.includes('AbC123dEf456GhI789'), 'OpenAI key is scrubbed');
+  assert.match(openAi.message, /\[redacted-key\]/);
+
+  const gemini = classifyLlmError(
+    new Error('API_KEY_INVALID: AIzaSyA1234567890abcdefghijklmnop')
+  );
+  assert.equal(gemini.category, 'auth_error');
+  assert.ok(!gemini.message.includes('AIzaSyA1234567890'), 'Gemini key is scrubbed');
+
+  const proxied = redactLlmSecrets('HTTP 500 from https://proxy.test/v1?api_key=secretvalue123456&x=1');
+  assert.ok(!proxied.includes('secretvalue123456'), 'query-string keys are scrubbed');
+  assert.equal(redactLlmSecrets('HTTP 429: too many requests'), 'HTTP 429: too many requests');
+});
+
+test('A failed failover attempt stores only redacted error text', async () => {
+  const tracker = new LlmFailoverTracker();
+  const onlyOpenAi = TEST_PROVIDERS.map((p) => ({ ...p, configured: p.id === 'openai' }));
+  await assert.rejects(
+    executeWithLlmFailover({
+      providers: onlyOpenAi,
+      preferredProvider: 'openai',
+      preferredModel: 'gpt-4o-mini',
+      tracker,
+      invoke: async () => {
+        throw new Error('HTTP 401: Incorrect API key provided: sk-proj-ZzYyXx9876543210');
+      },
+    }),
+    (err: unknown) => {
+      const message = err instanceof Error ? err.message : String(err);
+      assert.ok(!message.includes('ZzYyXx9876543210'));
+      assert.match(message, /\[redacted-key\]/);
+      return true;
+    }
+  );
+  const snapshot = tracker.getSnapshot('openai');
+  assert.ok(!(snapshot.lastErrorMessage ?? '').includes('ZzYyXx9876543210'));
+});
+
+test('executeWithLlmFailover aborts a stalled provider via attemptTimeoutMs and fails over', async () => {
+  const tracker = new LlmFailoverTracker();
+  let hung = false;
+  let openaiCalls = 0;
+  const invoke = async (candidate: { provider: string }) => {
+    if (candidate.provider === 'gemini') {
+      hung = true;
+      await new Promise(() => {}); // stalled provider never resolves
+    }
+    openaiCalls++;
+    return { ok: true, value: candidate.provider };
+  };
+  const result = await executeWithLlmFailover({
+    providers: TEST_PROVIDERS,
+    preferredProvider: 'gemini',
+    preferredModel: 'gemini-4-hydrogen',
+    tracker,
+    attemptTimeoutMs: 50,
+    invoke,
+  });
+  assert.equal(hung, true, 'gemini attempt should have started');
+  assert.equal(result.providerUsed, 'openai', 'must fail over to openai after gemini times out');
+  assert.equal(openaiCalls, 1, 'openai invoked exactly once');
+  const failed = result.attempted.find((a) => a.provider === 'gemini' && !a.ok);
+  assert.ok(failed, 'timeout must be recorded as a failed gemini attempt');
+  assert.match(failed!.errorMessage ?? '', /timed out after 50ms/);
 });

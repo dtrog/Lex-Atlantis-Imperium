@@ -1345,9 +1345,12 @@ export function stepSwarmSimulation(campaign: CampaignState): CampaignState {
       }
     }
 
-    const aggregateProgress = Math.round(
-      stages.reduce((acc, st) => acc + (st.completed ? 100 : st.progress), 0) / stages.length
-    );
+    const aggregateProgress =
+      stages.length === 0
+        ? 0
+        : Math.round(
+            stages.reduce((acc, st) => acc + (st.completed ? 100 : st.progress), 0) / stages.length
+          );
 
     return {
       ...swarm,

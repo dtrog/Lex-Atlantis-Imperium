@@ -3,16 +3,24 @@ import test from 'node:test';
 import { createCombatEncounter } from './combatEngine';
 import {
   deleteSaveSlot,
+  detectSaveVersion,
   hasAnySavedGame,
+  LEGACY_AUTOSAVE_KEY,
   listSaveSlots,
   loadGameFromSlot,
   loadMostRecentSave,
+  migrateSave,
+  normalizeCampaign,
+  normalizeCampaignState,
   parseImportedSaveJson,
+  SAVE_ARCHIVE_KEY,
+  SAVE_SCHEMA_VERSION,
   saveGameToSlot,
   serializeSaveForExport,
   StorageLike,
 } from './saveSystem';
 import { createInitialCampaign } from './strategyEngine';
+import type { CampaignState } from './types';
 
 function createMemoryStorage(): StorageLike {
   const map = new Map<string, string>();
@@ -107,4 +115,676 @@ test('Portable JSON export and import round-trip validly and reject corrupt data
 
   const malformed = parseImportedSaveJson('{broken json');
   assert.equal(malformed.ok, false);
+});
+
+test('A legacy save missing newer stat counters is repaired instead of poisoning arithmetic', () => {
+  const campaign = createInitialCampaign(TEST_PROFILE);
+  const legacyStats: Partial<CampaignState['stats']> = {
+    ...campaign.stats,
+    siegesWon: 7,
+  };
+  delete legacyStats.theftsPulled;
+  delete legacyStats.manipulationsPulled;
+  delete legacyStats.brawlsWon;
+  delete legacyStats.autonomousMissionsCompleted;
+  const legacy = {
+    ...campaign,
+    stats: legacyStats as CampaignState['stats'],
+  };
+  delete (legacy as Partial<CampaignState>).imperatorWickedness;
+  // Simulate the other ways a persisted number can rot: null (what
+  // JSON.stringify(NaN) writes), a stray string, and a missing tick counter.
+  (legacy as unknown as Record<string, unknown>).dominance = null;
+  (legacy as unknown as Record<string, unknown>).dinarii = 'oops';
+  delete (legacy as Partial<CampaignState>).polityTick;
+
+  const repaired = normalizeCampaignState(legacy as CampaignState);
+  assert.equal(repaired.dominance, 0, 'null dominance is repaired');
+  assert.equal(repaired.dinarii, 0, 'non-numeric dinarii is repaired');
+  assert.equal(repaired.polityTick, 1, 'missing tick counter is repaired');
+  assert.equal(repaired.stats.theftsPulled, 0);
+  assert.equal(repaired.stats.manipulationsPulled, 0);
+  assert.equal(repaired.stats.brawlsWon, 0);
+  assert.equal(repaired.stats.autonomousMissionsCompleted, 0);
+  assert.equal(repaired.stats.siegesWon, 7, 'existing counters are preserved');
+  assert.equal(repaired.imperatorWickedness, 0, 'missing temperament defaults to pragmatic');
+  assert.equal(repaired.stats.theftsPulled + 1, 1, 'counter arithmetic stays numeric, not NaN');
+
+  // The same repair runs on the real save/load path.
+  const storage = createMemoryStorage();
+  const saved = saveGameToSlot('slot_1', legacy as CampaignState, null, 'polity', [], 'Legacy', storage);
+  assert.equal(saved.ok, true);
+  const loaded = loadGameFromSlot('slot_1', storage);
+  assert.ok(loaded);
+  assert.equal(loaded.campaign.stats.manipulationsPulled + 1, 1);
+});
+
+test('Autosave writes the archive once and retires the redundant legacy mirror', () => {
+  const map = new Map<string, string>();
+  const writes: string[] = [];
+  const storage: StorageLike = {
+    getItem: (k) => (map.has(k) ? map.get(k)! : null),
+    setItem: (k, v) => {
+      writes.push(k);
+      map.set(k, v);
+    },
+    removeItem: (k) => {
+      map.delete(k);
+    },
+  };
+  const campaign = createInitialCampaign(TEST_PROFILE);
+  map.set(LEGACY_AUTOSAVE_KEY, JSON.stringify(campaign));
+
+  const res = saveGameToSlot('autosave', campaign, null, 'polity', [], undefined, storage);
+  assert.equal(res.ok, true);
+  assert.deepEqual(writes, [SAVE_ARCHIVE_KEY], 'only the archive is written per autosave');
+  assert.equal(map.has(LEGACY_AUTOSAVE_KEY), false, 'the stale v1 mirror is removed after a successful archive write');
+  assert.ok(loadGameFromSlot('autosave', storage));
+});
+
+test('A legacy-only v1 autosave still migrates before the mirror is retired', () => {
+  const storage = createMemoryStorage();
+  const campaign = { ...createInitialCampaign(TEST_PROFILE), cycle: 4, dinarii: 321 };
+  storage.setItem(LEGACY_AUTOSAVE_KEY, JSON.stringify(campaign));
+
+  const slots = listSaveSlots(storage);
+  assert.equal(slots.length, 1);
+  assert.equal(slots[0].slotId, 'autosave');
+  assert.equal(slots[0].dinarii, 321);
+  assert.equal(loadGameFromSlot('autosave', storage)?.campaign.cycle, 4);
+});
+
+test('A corrupt archive with no valid slot falls back to the v1 autosave mirror', () => {
+  const storage = createMemoryStorage();
+  const campaign = { ...createInitialCampaign(TEST_PROFILE), cycle: 6 };
+  storage.setItem(SAVE_ARCHIVE_KEY, JSON.stringify({ autosave: { payload: { campaign: { nope: true } } } }));
+  storage.setItem(LEGACY_AUTOSAVE_KEY, JSON.stringify(campaign));
+
+  const slots = listSaveSlots(storage);
+  assert.equal(slots.length, 1, 'the legacy mirror rescues an unusable archive');
+  assert.equal(slots[0].slotId, 'autosave');
+  assert.equal(loadGameFromSlot('autosave', storage)?.campaign.cycle, 6);
+});
+
+test('A pre-feature save missing pets/culturaeEntries still loads and is repaired', () => {
+  const storage = createMemoryStorage();
+  const base = createInitialCampaign(TEST_PROFILE);
+  const older = { ...base } as Partial<CampaignState>;
+  delete older.pets;
+  delete older.culturaeEntries;
+  storage.setItem(LEGACY_AUTOSAVE_KEY, JSON.stringify(older));
+
+  const loaded = loadGameFromSlot('autosave', storage);
+  assert.ok(loaded, 'the missing optional collections do not reject the save');
+  assert.deepEqual(loaded.campaign.pets, []);
+  assert.deepEqual(loaded.campaign.culturaeEntries, []);
+
+  const imported = parseImportedSaveJson(JSON.stringify(older));
+  assert.equal(imported.ok, true);
+  assert.deepEqual(imported.payload?.campaign.pets, []);
+});
+
+/** Collect every non-finite number in a campaign tree (NaN/Infinity poison). */
+function collectNonFiniteNumbers(value: unknown, path = 'campaign', out: string[] = []): string[] {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) out.push(path);
+  } else if (Array.isArray(value)) {
+    value.forEach((item, index) => collectNonFiniteNumbers(item, `${path}[${index}]`, out));
+  } else if (value && typeof value === 'object') {
+    for (const [key, nested] of Object.entries(value)) {
+      collectNonFiniteNumbers(nested, `${path}.${key}`, out);
+    }
+  }
+  return out;
+}
+
+test('A save-schema migration chain upgrades v1 and v2 documents to the current schema', () => {
+  const campaign = createInitialCampaign(TEST_PROFILE);
+  assert.equal(detectSaveVersion(campaign), 1, 'a bare CampaignState is schema v1');
+
+  const v1 = migrateSave(campaign, 1);
+  assert.equal(v1.ok, true);
+  if (v1.ok) {
+    assert.equal(v1.payload.version, SAVE_SCHEMA_VERSION);
+    assert.equal(v1.payload.campaign.profile.name, TEST_PROFILE.name);
+    assert.equal(v1.payload.theater, 'polity');
+    assert.deepEqual(v1.payload.extraLaws, []);
+    assert.equal(v1.payload.combat, null);
+  }
+
+  const v2 = {
+    version: 2,
+    savedAt: new Date().toISOString(),
+    label: 'Legacy v2 envelope',
+    campaign,
+    combat: null,
+    theater: 'codex' as const,
+    extraLaws: [],
+  };
+  assert.equal(detectSaveVersion(v2), 2);
+  const upgraded = migrateSave(v2, 2);
+  assert.equal(upgraded.ok, true);
+  if (upgraded.ok) {
+    assert.equal(upgraded.payload.version, SAVE_SCHEMA_VERSION);
+    assert.equal(upgraded.payload.label, 'Legacy v2 envelope');
+    assert.equal(upgraded.payload.theater, 'codex');
+  }
+
+  // A document that already declares the current schema passes through.
+  assert.equal(migrateSave(v2, SAVE_SCHEMA_VERSION).ok, true);
+
+  // Versions with no migration path are rejected with an actionable error.
+  const ancient = migrateSave(campaign, 0);
+  assert.equal(ancient.ok, false);
+  if (!ancient.ok) assert.match(ancient.error, /Unsupported save schema version/);
+  const fractional = migrateSave(campaign, 1.5);
+  assert.equal(fractional.ok, false);
+});
+
+test('An old-shape save missing fields, with wrong types and null numbers, loads into a valid defaulted state', () => {
+  const storage = createMemoryStorage();
+  const base = createInitialCampaign(TEST_PROFILE);
+  const legacy = JSON.parse(JSON.stringify(base)) as Record<string, unknown>;
+
+  // Fields added after the save was written (the normalizer must backfill them).
+  for (const key of [
+    'resources',
+    'marketPrices',
+    'inventory',
+    'equipped',
+    'alignment',
+    'unlockedSkillIds',
+    'draftedCustomLaws',
+    'tradeRoutes',
+    'enactedLawIds',
+    'resolvedChapterIds',
+    'lastNarrativeOutcome',
+    'markusBriefing',
+    'marketListings',
+    'currentOfficeId',
+    'unlockedOfficeIds',
+    'officeApplications',
+    'missionReports',
+    'lastMissionReport',
+    'courtship',
+    'murderedBySpouse',
+    'arenaArmory',
+    'arenaWeaponLoadouts',
+    'imperatorArenaDemand',
+    'endingReached',
+    'visualTheme',
+    'newIdentity',
+    'stats',
+    'civicSkills',
+    'characterStats',
+    'rivalFactions',
+    'vetting',
+    'tavernState',
+    'viceState',
+    'pets',
+    'activeAuthorityGrant',
+  ]) {
+    delete legacy[key];
+  }
+
+  // Hand-edited / pre-repair rot in both required and optional fields.
+  legacy.cycle = null;
+  legacy.dominance = 'not-a-number';
+  legacy.dinarii = Number.NaN;
+  legacy.amsTreasury = null;
+  legacy.foodStockpile = null;
+  legacy.stateControl = 'high';
+  legacy.stats = { siegesWon: 'seven', theftsPulled: null };
+  legacy.characterStats = null;
+  legacy.civicSkills = { brawling: 'six' };
+  legacy.alignment = 'garbage';
+  legacy.resources = null;
+  legacy.marketPrices = { promethium: 'free' };
+  legacy.equipped = 'not-an-object';
+  legacy.powerPlants = [{ id: 'plant_1', level: 1, sabotaged: 'yes' }];
+  legacy.slaves = { not: 'an array' };
+  legacy.pets = { nope: 1 };
+  legacy.arenaRecord = { crowdFervor: Number.NaN, tournamentsHeld: 'many' };
+  legacy.spouseState = { childrenHappy: null, grievance: 'high' };
+  legacy.viceState = { heat: null, substances: { soma: { stock: 'many' } } };
+  legacy.tavernState = null;
+  legacy.eugenicsPolicy = { active: 'yes', approvedTraits: 'x' };
+  legacy.activeAuthorityGrant = {
+    officeId: 'imperator',
+    grantedBy: 'imperator',
+    missionId: 'm1',
+    expiresCycle: 'never',
+  };
+  legacy.dynasty = { ...(base.dynasty as object), generation: 'first', heirs: 'none' };
+  if (typeof legacy.dynasty === 'object' && legacy.dynasty) {
+    (legacy.dynasty as Record<string, unknown>).houseName = base.dynasty.houseName;
+  }
+
+  storage.setItem(LEGACY_AUTOSAVE_KEY, JSON.stringify(legacy));
+
+  // A throw here fails the test, proving migration/normalization never throws.
+  const loaded = loadGameFromSlot('autosave', storage);
+  assert.ok(loaded);
+  const campaign = loaded.campaign;
+
+  assert.equal(loaded.version, SAVE_SCHEMA_VERSION);
+
+  // Every CampaignState field is present (undefined would be a bricked save).
+  const canonicalKeys = Object.keys(normalizeCampaign(createInitialCampaign(TEST_PROFILE))).sort();
+  assert.deepEqual(Object.keys(campaign).sort(), canonicalKeys, 'all campaign fields are backfilled');
+  for (const [key, value] of Object.entries(campaign)) {
+    assert.notEqual(value, undefined, `campaign.${key} must be defined after normalization`);
+  }
+
+  // Arithmetic roots are finite even where the file carried null/strings/NaN.
+  for (const key of [
+    'cycle',
+    'act',
+    'dominance',
+    'oppositionPower',
+    'dinarii',
+    'amsTreasury',
+    'personalDebt',
+    'imperialTreasury',
+    'imperialDebt',
+    'xp',
+    'level',
+    'skillPoints',
+    'ethicalScore',
+    'polityTick',
+    'foodStockpile',
+    'stateControl',
+    'energyStockpile',
+    'notoriety',
+    'faithLevel',
+    'legioHunger',
+    'imperialSuspicion',
+    'barbarianConventionsProgress',
+    'gladiatorWins',
+    'infrastructureFortifiedCycles',
+  ]) {
+    assert.ok(
+      Number.isFinite(campaign[key as keyof typeof campaign] as number),
+      `${key} must be a finite number after normalization`
+    );
+  }
+  assert.equal(campaign.stats.siegesWon, 0);
+  assert.equal(campaign.stats.theftsPulled, 0);
+  for (const stat of Object.keys(campaign.stats) as Array<keyof typeof campaign.stats>) {
+    assert.ok(Number.isFinite(campaign.stats[stat]), `stats.${String(stat)} is finite`);
+  }
+  for (const stat of ['might', 'agility', 'intellect', 'charisma', 'cunning', 'resilience', 'luck'] as const) {
+    assert.ok(Number.isFinite(campaign.characterStats[stat]), `characterStats.${stat} is finite`);
+  }
+  for (const skill of [
+    'brawling',
+    'stealthThievery',
+    'persuasion',
+    'bartering',
+    'blacksmithing',
+    'jurisprudence',
+  ] as const) {
+    assert.ok(Number.isFinite(campaign.civicSkills[skill]), `civicSkills.${skill} is finite`);
+  }
+  for (const resource of ['promethium', 'aetherCores', 'sovereignGold', 'voidShards'] as const) {
+    assert.ok(Number.isFinite(campaign.resources[resource]), `resources.${resource} is finite`);
+    assert.ok(Number.isFinite(campaign.marketPrices[resource]), `marketPrices.${resource} is finite`);
+  }
+  for (const axis of ['tyranny', 'shadow', 'symbiosis', 'ethicalDebt'] as const) {
+    assert.ok(Number.isFinite(campaign.alignment[axis]), `alignment.${axis} is finite`);
+  }
+
+  // Collections are arrays again; malformed slots are repaired.
+  for (const key of [
+    'inventory',
+    'marketListings',
+    'pets',
+    'slaves',
+    'drugLabs',
+    'prisoners',
+    'standingMissions',
+    'propagandaCampaigns',
+    'researchedTechs',
+    'deeds',
+    'unlockedOfficeIds',
+  ] as const) {
+    assert.ok(Array.isArray(campaign[key]), `${key} is an array`);
+  }
+  assert.equal(campaign.equipped.weapon, null);
+  assert.equal(campaign.equipped.armor, null);
+  assert.equal(campaign.visualTheme, 'imperial_gold');
+  assert.ok(['aspirans', 'civis', 'legifer'].includes(campaign.currentOfficeId));
+  assert.equal(campaign.activeAuthorityGrant, null, 'an authority grant with no readable expiry is revoked');
+  assert.equal(campaign.dynasty.generation, 1);
+  assert.equal(typeof campaign.dynasty.houseName, 'string');
+  assert.equal(typeof campaign.tavernState?.stock, 'number');
+  assert.ok(Number.isFinite(campaign.tavernState?.pricePerDrink));
+  assert.ok(Number.isFinite(campaign.viceState?.heat));
+  assert.ok(Number.isFinite(campaign.viceState?.substances.soma.stock));
+  assert.equal(campaign.powerPlants[0].sabotaged, false);
+  assert.deepEqual(collectNonFiniteNumbers(campaign), []);
+  assert.equal(campaign.profile.name, TEST_PROFILE.name, 'identity survives the repair');
+  assert.ok(campaign.nations.length > 0, 'world state survives the repair');
+
+  // The same old-shape file is importable through the portable JSON path.
+  const imported = parseImportedSaveJson(JSON.stringify(legacy));
+  assert.equal(imported.ok, true);
+  assert.equal(imported.payload?.version, SAVE_SCHEMA_VERSION);
+});
+
+test('A save from a future schema is rejected with a clear message and ignored by the archive', () => {
+  const campaign = createInitialCampaign(TEST_PROFILE);
+  const futureVersion = SAVE_SCHEMA_VERSION + 1;
+  const futureSave = {
+    version: futureVersion,
+    savedAt: '2030-01-01T00:00:00.000Z',
+    label: 'From the future',
+    campaign,
+    combat: null,
+    theater: 'polity' as const,
+    extraLaws: [],
+  };
+
+  const rejected = parseImportedSaveJson(JSON.stringify(futureSave));
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.payload, null);
+  assert.match(rejected.error ?? '', /newer version/i);
+  assert.match(rejected.error ?? '', new RegExp(`v${futureVersion}`));
+  assert.doesNotMatch(rejected.error ?? '', /Unrecognized/, 'the message explains the version skew');
+
+  // A future slot in the archive is skipped, but older loadable slots survive.
+  const storage = createMemoryStorage();
+  storage.setItem(
+    SAVE_ARCHIVE_KEY,
+    JSON.stringify({
+      autosave: { payload: futureSave },
+      slot_1: {
+        payload: {
+          version: 2,
+          savedAt: '2024-01-01T00:00:00.000Z',
+          label: 'Older slot',
+          campaign,
+          combat: null,
+          theater: 'polity',
+          extraLaws: [],
+        },
+      },
+    })
+  );
+  const slots = listSaveSlots(storage);
+  assert.deepEqual(
+    slots.map((slot) => slot.slotId),
+    ['slot_1'],
+    'only the loadable slot is listed'
+  );
+  assert.ok(loadGameFromSlot('slot_1', storage));
+  assert.equal(loadGameFromSlot('autosave', storage), null);
+});
+
+test('Corrupt archives and corrupt payloads fall back safely without throwing', () => {
+  for (const garbage of [
+    '',
+    '{',
+    'null',
+    '[]',
+    '"just a string"',
+    '{"autosave":{"payload":null}}',
+    '{"autosave":{"payload":{"campaign":{"nope":true}}}}',
+    '{"autosave":null,"slot_1":"garbage"}',
+  ]) {
+    const storage = createMemoryStorage();
+    if (garbage.length > 0) storage.setItem(SAVE_ARCHIVE_KEY, garbage);
+    assert.doesNotThrow(() => listSaveSlots(storage));
+    assert.equal(hasAnySavedGame(storage), false, `garbage archive ${JSON.stringify(garbage)} yields no saves`);
+    assert.equal(loadMostRecentSave(storage), null);
+    assert.equal(loadGameFromSlot('autosave', storage), null);
+  }
+
+  // Truncated archive + valid legacy v1 mirror: rescued, not thrown.
+  const rescued = createMemoryStorage();
+  rescued.setItem(SAVE_ARCHIVE_KEY, '{"autosave": {"payload": {"campaign":');
+  rescued.setItem(
+    LEGACY_AUTOSAVE_KEY,
+    JSON.stringify({ ...createInitialCampaign(TEST_PROFILE), cycle: 2 })
+  );
+  assert.equal(loadGameFromSlot('autosave', rescued)?.campaign.cycle, 2);
+});
+
+test('v2 archives read through migration and are rewritten in the current schema without changing keys', () => {
+  const storage = createMemoryStorage();
+  const campaign = createInitialCampaign(TEST_PROFILE);
+  storage.setItem(
+    SAVE_ARCHIVE_KEY,
+    JSON.stringify({
+      slot_1: {
+        payload: {
+          version: 2,
+          savedAt: '2024-01-01T00:00:00.000Z',
+          label: 'Legacy v2',
+          campaign,
+          combat: null,
+          theater: 'polity',
+          extraLaws: [],
+        },
+      },
+    })
+  );
+
+  const loaded = loadGameFromSlot('slot_1', storage);
+  assert.equal(loaded?.version, SAVE_SCHEMA_VERSION);
+  assert.equal(loaded?.label, 'Legacy v2');
+
+  saveGameToSlot('slot_2', campaign, null, 'polity', [], 'New slot', storage);
+  const rawArchive = JSON.parse(storage.getItem(SAVE_ARCHIVE_KEY)!) as Record<string, any>;
+  assert.ok(rawArchive.slot_1 && rawArchive.slot_2);
+  assert.equal(rawArchive.slot_2.payload.version, SAVE_SCHEMA_VERSION);
+  assert.equal(rawArchive.slot_2.payload.campaign.profile.name, TEST_PROFILE.name);
+  assert.equal(rawArchive.slot_1.payload.version, SAVE_SCHEMA_VERSION, 'rewritten slots carry the current schema');
+  // Persisted key names are contractual — old clients and the v1 mirror rely on them.
+  assert.equal(SAVE_ARCHIVE_KEY, 'lex_atlantis_imperium_slots_v2');
+  assert.equal(LEGACY_AUTOSAVE_KEY, 'lex_atlantis_imperium_save_v2');
+});
+
+test('Normalized defaults are fresh per campaign, not shared mutable literals', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const first = normalizeCampaign(base);
+  const second = normalizeCampaign(base);
+  first.resources.promethium = 999;
+  first.unlockedSkillIds.push('injected_skill');
+  first.stats.siegesWon = 42;
+  first.powerPlants.push({} as never);
+  assert.equal(second.resources.promethium, base.resources.promethium);
+  assert.equal(second.unlockedSkillIds.length, 0);
+  assert.equal(second.stats.siegesWon, 0);
+  assert.equal(second.powerPlants.length, 0);
+});
+
+test('malformed nested collections are repaired (or rejected cleanly) and never throw', () => {
+  const campaign = createInitialCampaign(TEST_PROFILE);
+
+  // A truncated swarm/agent/tournament must not crash the normalizer.
+  const truncated = JSON.parse(JSON.stringify(campaign)) as Record<string, unknown>;
+  truncated.swarms = [{}];
+  truncated.autonomousAgents = [null, { id: 'agent_missing_name' }];
+  truncated.arenaTournament = {};
+  truncated.imperatorArenaDemand = { id: 'demand_broken' };
+
+  // A throw here would fail the test; migrateSave must never throw.
+  const migrated = migrateSave({ version: SAVE_SCHEMA_VERSION, campaign: truncated }, SAVE_SCHEMA_VERSION);
+  assert.equal(migrated.ok, true);
+  if (migrated.ok) {
+    const loaded = migrated.payload.campaign;
+    assert.ok(Array.isArray(loaded.swarms), 'swarms is always an array');
+    assert.ok(loaded.swarms!.every((swarm) => Array.isArray(swarm.memberAgentIds)));
+    assert.ok(loaded.autonomousAgents.every((agent) => typeof agent.id === 'string'));
+    assert.equal(loaded.arenaTournament, null, 'an unusable tournament reads as "none"');
+    assert.equal(loaded.imperatorArenaDemand, null, 'a demand without requiredTags reads as "none"');
+  }
+
+  // A campaign whose world state is unusable is refused, not loaded into a crash.
+  const brokenWorld = JSON.parse(JSON.stringify(campaign)) as Record<string, unknown>;
+  brokenWorld.nations = [null];
+  assert.doesNotThrow(() => parseImportedSaveJson(JSON.stringify({ version: SAVE_SCHEMA_VERSION, campaign: brokenWorld })));
+  const rejected = parseImportedSaveJson(JSON.stringify({ version: SAVE_SCHEMA_VERSION, campaign: brokenWorld }));
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.payload, null);
+});
+
+test('one unreadable slot does not hide or delete its valid siblings', () => {
+  const storage = createMemoryStorage();
+  const campaign = createInitialCampaign(TEST_PROFILE);
+  const v2Payload = {
+    version: 2,
+    savedAt: '2024-01-01T00:00:00.000Z',
+    label: 'Valid sibling',
+    campaign,
+    combat: null,
+    theater: 'polity',
+    extraLaws: [],
+  };
+  storage.setItem(
+    SAVE_ARCHIVE_KEY,
+    JSON.stringify({
+      autosave: { payload: v2Payload },
+      slot_1: { payload: { version: 2, campaign: { profile: { name: 'X' }, nations: [null], dynasty: {} } } },
+    })
+  );
+  const slots = listSaveSlots(storage);
+  assert.deepEqual(
+    slots.map((slot) => slot.slotId),
+    ['autosave'],
+    'the unreadable slot is skipped but the valid one is listed'
+  );
+  assert.ok(loadGameFromSlot('autosave', storage));
+
+  // Writing a new slot keeps the valid sibling (and drops only the unreadable one).
+  const saved = saveGameToSlot('slot_2', campaign, null, 'polity', [], 'new', storage);
+  assert.equal(saved.ok, true);
+  const raw = JSON.parse(storage.getItem(SAVE_ARCHIVE_KEY)!) as Record<string, unknown>;
+  assert.deepEqual(Object.keys(raw).sort(), ['autosave', 'slot_2']);
+});
+
+test('a future-schema slot is preserved verbatim when an unrelated slot is saved or deleted', () => {
+  const storage = createMemoryStorage();
+  const campaign = createInitialCampaign(TEST_PROFILE);
+  const futureVersion = SAVE_SCHEMA_VERSION + 1;
+  const futureRecord = {
+    payload: {
+      version: futureVersion,
+      savedAt: '2030-01-01T00:00:00.000Z',
+      label: 'From the future',
+      campaign,
+      combat: null,
+      theater: 'polity',
+      extraLaws: [],
+    },
+  };
+  const v2Record = {
+    payload: {
+      version: 2,
+      savedAt: '2024-01-01T00:00:00.000Z',
+      label: 'Valid sibling',
+      campaign,
+      combat: null,
+      theater: 'polity',
+      extraLaws: [],
+    },
+  };
+  storage.setItem(SAVE_ARCHIVE_KEY, JSON.stringify({ autosave: futureRecord, slot_1: v2Record }));
+
+  saveGameToSlot('slot_2', campaign, null, 'polity', [], 'new', storage);
+  let raw = JSON.parse(storage.getItem(SAVE_ARCHIVE_KEY)!) as Record<string, any>;
+  assert.ok(raw.autosave, 'the future slot survives an unrelated save');
+  assert.equal(raw.autosave.payload.version, futureVersion);
+  assert.ok(raw.slot_1 && raw.slot_2);
+
+  assert.equal(deleteSaveSlot('slot_2', storage), true);
+  raw = JSON.parse(storage.getItem(SAVE_ARCHIVE_KEY)!) as Record<string, any>;
+  assert.ok(raw.autosave, 'the future slot survives a delete');
+  assert.ok(raw.slot_1);
+  assert.equal(raw.slot_2, undefined);
+
+  // Overwriting the future slot is an explicit user action and must win.
+  saveGameToSlot('autosave', campaign, null, 'polity', [], 'overwrite', storage);
+  raw = JSON.parse(storage.getItem(SAVE_ARCHIVE_KEY)!) as Record<string, any>;
+  assert.equal(raw.autosave.payload.version, SAVE_SCHEMA_VERSION);
+});
+
+test('an unversioned v2 envelope is detected, migrated and loads', () => {
+  const campaign = createInitialCampaign(TEST_PROFILE);
+  const unversioned = {
+    savedAt: '2024-05-05T00:00:00.000Z',
+    label: 'Unversioned envelope',
+    campaign,
+    combat: null,
+    theater: 'codex',
+    extraLaws: [],
+  };
+  assert.equal(detectSaveVersion(unversioned), 2);
+  const imported = parseImportedSaveJson(JSON.stringify(unversioned));
+  assert.equal(imported.ok, true);
+  assert.equal(imported.payload?.version, SAVE_SCHEMA_VERSION);
+  assert.equal(imported.payload?.label, 'Unversioned envelope');
+
+  // The archive path detects it too.
+  const storage = createMemoryStorage();
+  storage.setItem(SAVE_ARCHIVE_KEY, JSON.stringify({ slot_1: { payload: unversioned } }));
+  assert.ok(loadGameFromSlot('slot_1', storage));
+});
+
+test('an unparseable savedAt sorts last instead of masquerading as the newest save', () => {
+  const storage = createMemoryStorage();
+  const campaign = createInitialCampaign(TEST_PROFILE);
+  const basePayload = {
+    version: 2,
+    label: 'dated',
+    campaign,
+    combat: null,
+    theater: 'polity',
+    extraLaws: [],
+  };
+  storage.setItem(
+    SAVE_ARCHIVE_KEY,
+    JSON.stringify({
+      autosave: { payload: { ...basePayload, label: 'undated', savedAt: 'unknown' } },
+      slot_1: { payload: { ...basePayload, label: 'dated 2020', savedAt: '2020-01-01T00:00:00.000Z' } },
+    })
+  );
+  assert.equal(loadMostRecentSave(storage)?.label, 'dated 2020');
+});
+
+test('slot extraLaws are adopted as customImperialLaws when the campaign has none', () => {
+  const campaign = createInitialCampaign(TEST_PROFILE);
+  const extraLaws = [{ id: 'law_extra_1', clauseCode: '§T.1' } as unknown as import('./types').ImperialLaw];
+  const storage = createMemoryStorage();
+  storage.setItem(
+    SAVE_ARCHIVE_KEY,
+    JSON.stringify({
+      slot_1: {
+        payload: {
+          version: 2,
+          savedAt: '2024-01-01T00:00:00.000Z',
+          label: 'with extra laws',
+          campaign: { ...campaign, customImperialLaws: 'not-an-array' },
+          combat: null,
+          theater: 'polity',
+          extraLaws,
+        },
+      },
+    })
+  );
+  const loaded = loadGameFromSlot('slot_1', storage);
+  assert.deepEqual(loaded?.campaign.customImperialLaws, extraLaws);
+});
+
+test('save → load round-trip preserves the fully normalized campaign', () => {
+  const storage = createMemoryStorage();
+  const campaign = createInitialCampaign(TEST_PROFILE);
+  const expected = normalizeCampaign(campaign);
+  saveGameToSlot('slot_1', campaign, null, 'polity', [], 'round trip', storage);
+  const loaded = loadGameFromSlot('slot_1', storage);
+  assert.ok(loaded);
+  // JSON persistence drops explicit `undefined` keys, so compare against the
+  // same serialization step the save itself went through.
+  assert.deepEqual(loaded!.campaign, JSON.parse(JSON.stringify(expected)));
 });

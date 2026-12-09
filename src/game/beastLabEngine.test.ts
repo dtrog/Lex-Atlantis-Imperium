@@ -7,11 +7,12 @@ import {
   beastAppearance,
   crossBreedBeasts,
   exposeBeast,
+  hashString,
   runBeastBout,
   sellBeast,
   tradeBeast,
 } from './beastLabEngine';
-import type { CampaignState } from './types';
+import type { BeastCompanion, CampaignState } from './types';
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -339,4 +340,47 @@ test('a starving Legio turns to cannibalism on enemies and civilians', async () 
   assert.equal(released.ok, true);
   assert.equal(released.state.pets.length, 0, 'the released legion is spent');
   assert.equal(released.state.legioHunger, 0);
+});
+
+test('hashString diverges for distinct same-length keys and is stable', () => {
+  const a = 'beast_key_alpha';
+  const b = 'beast_key_bravo';
+  assert.equal(a.length, b.length, 'keys share a length');
+  assert.notEqual(hashString(a), hashString(b), 'distinct same-length keys hash differently');
+  assert.equal(hashString(a), hashString(a), 'hashing is deterministic');
+});
+
+test('the autonomous bout outcome is independent of the wager', () => {
+  const base = rich();
+  const hound = base.pets.find((b) => b.id === 'beast_molossian_hound')!;
+  for (let cycle = 0; cycle <= 100; cycle += 1) {
+    const state: CampaignState = { ...base, cycle };
+    const low = runBeastBout(state, hound.id, 10);
+    const high = runBeastBout(state, hound.id, 500);
+    assert.equal(low.bout!.winner, high.bout!.winner, `winner must not depend on wager (cycle ${cycle})`);
+  }
+});
+
+test('exposure rolls hash the beast id, so same-length ids diverge', () => {
+  const idA = 'beast_lab_alpha'; // equal length…
+  const idB = 'beast_lab_bravo'; // …but distinct content
+  assert.equal(idA.length, idB.length, 'the two keys share a length');
+
+  const base = rich();
+  const template = base.pets.find((b) => b.id === 'beast_molossian_hound')!;
+  const beastA: BeastCompanion = { ...template, id: idA, name: idA, mutations: [] };
+  const beastB: BeastCompanion = { ...beastA, id: idB, name: idB };
+
+  const trace = (beast: BeastCompanion): boolean[] => {
+    const out: boolean[] = [];
+    for (let cycle = 0; cycle <= 120; cycle += 1) {
+      const state: CampaignState = { ...base, cycle, pets: [beast] };
+      const res = exposeBeast(state, beast.id, 'radioactive');
+      const mutated = res.state.pets.find((b) => b.id === beast.id)!;
+      out.push(mutated.mutations?.includes('radioactive') ?? false); // true === beneficial
+    }
+    return out;
+  };
+
+  assert.notDeepEqual(trace(beastA), trace(beastB), 'same-length ids must not share an exposure trace');
 });

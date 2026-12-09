@@ -6,12 +6,14 @@
  */
 import type { CampaignState } from './types';
 import { recordDeed } from './deedsEngine';
+import { addMaintenance } from './maintenance';
 import { moralAffinity, moralAlignment } from './morality';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** Abolish the eugenics standard — every heir stands equal under the Lex. */
 export function abolishEugenics(campaign: CampaignState): CampaignState {
+  if (!campaign.eugenicsPolicy.active) return campaign;
   return {
     ...campaign,
     eugenicsPolicy: { active: false, approvedTraits: [], rejectedTraits: [] },
@@ -37,13 +39,21 @@ export function emancipateSlaves(campaign: CampaignState): CampaignState {
     markusBriefing: `${count} slave(s) freed as Civis Atlantis. The Imperium grows more humane.`,
   };
   state = recordDeed(state, 'mercy', `Emancipated ${count} slave(s).`);
+  state = addMaintenance(state, {
+    id: `maint_integration_${campaign.cycle}_${count}`,
+    kind: 'welfare',
+    costPerCycle: 10 * count,
+    label: `Integration of ${count} freed slave(s)`,
+  });
   return state;
 }
 
 /** Democratize society — shrink surveillance and open the Councils. */
 export function democratizeSociety(campaign: CampaignState): CampaignState {
+  if (campaign.stateControl < 25 || campaign.dinarii < 150) return campaign;
   let state: CampaignState = {
     ...campaign,
+    dinarii: campaign.dinarii - 150,
     stateControl: clamp(campaign.stateControl - 25, 0, 100),
     ethicalScore: clamp(campaign.ethicalScore + 10, -100, 100),
     alignment: {
@@ -54,6 +64,12 @@ export function democratizeSociety(campaign: CampaignState): CampaignState {
     markusBriefing: 'The citizenry is granted a voice: the Councils are opened, and the shadow of surveillance recedes.',
   };
   state = recordDeed(state, 'reform', 'Democratized the Imperium.');
+  state = addMaintenance(state, {
+    id: `maint_reform_${campaign.cycle}`,
+    kind: 'reform',
+    costPerCycle: 25,
+    label: 'Open Councils upkeep',
+  });
   return state;
 }
 
@@ -83,6 +99,12 @@ export function humanitarianAid(
     markusBriefing: `${nation.name} received Atlantean aid (+10 stability). Their people will remember our mercy.`,
   };
   state = recordDeed(state, 'charity', `Aided ${nation.name}.`);
+  state = addMaintenance(state, {
+    id: `maint_aid_${nation.id}_${campaign.cycle}`,
+    kind: 'welfare',
+    costPerCycle: 10,
+    label: `Relief program for ${nation.name}`,
+  });
   return { state, ok: true, message: `Aided ${nation.name}.` };
 }
 
@@ -130,6 +152,54 @@ export function rehabilitateInmate(
   };
   state = recordDeed(state, 'mercy', `Rehabilitated ${inmate.name} by care.`);
   return { state, ok: true, message: `Rehabilitated ${inmate.name}.` };
+}
+
+/**
+ * Iudicium Militum — convene a war-crimes tribunal for your OWN officers.
+ * Expensive virtue: the legions seethe, but the Lex is finally believed in.
+ */
+export function tryOwnOfficers(
+  campaign: CampaignState
+): { state: CampaignState; ok: boolean; message: string } {
+  let state: CampaignState = {
+    ...campaign,
+    dominance: clamp(campaign.dominance - 12, 0, 100),
+    oppositionPower: clamp(campaign.oppositionPower + 14, 0, 100),
+    ethicalScore: clamp(campaign.ethicalScore + 14, -100, 100),
+    alignment: {
+      ...campaign.alignment,
+      tyranny: clamp(campaign.alignment.tyranny - 6, 0, 100),
+      symbiosis: campaign.alignment.symbiosis + 10,
+    },
+    markusBriefing:
+      'The Iudicium Militum tries your own officers for their cruelties. The legions seethe; the people, for once, believe in the Lex.',
+  };
+  state = recordDeed(state, 'reform', 'Convened a tribunal for your own officers.');
+  return { state, ok: true, message: 'The tribunal convenes against your own.' };
+}
+
+/**
+ * Amnestia — a general pardon of political prisoners. Mercy that the elite
+ * will not forget, and which folds the pardoned back into the body politic.
+ */
+export function pardonPrisoners(
+  campaign: CampaignState
+): { state: CampaignState; ok: boolean; message: string } {
+  const prisoners = campaign.prisoners ?? [];
+  if (prisoners.length === 0) {
+    return { state: campaign, ok: false, message: 'There are no prisoners to pardon.' };
+  }
+  let state: CampaignState = {
+    ...campaign,
+    prisoners: [],
+    dominance: clamp(campaign.dominance - 6, 0, 100),
+    oppositionPower: clamp(campaign.oppositionPower + 8, 0, 100),
+    ethicalScore: clamp(campaign.ethicalScore + 8, -100, 100),
+    markusBriefing:
+      'A general amnesty is proclaimed. The prisons empty; the pardoned walk free, and the elite mutter of weakness.',
+  };
+  state = recordDeed(state, 'mercy', `Pardoned ${prisoners.length} prisoner(s).`);
+  return { state, ok: true, message: `Pardoned ${prisoners.length} prisoner(s).` };
 }
 
 /** Form an alliance — naturally cheaper with nations of matching moral character. */

@@ -19,6 +19,10 @@ import { canPerformAction } from './actionGating';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/** Newest-first caps for the Codex histories so they cannot grow without bound. */
+export const PROPAGANDA_LOG_LIMIT = 40;
+export const ZERSETZUNG_LOG_LIMIT = 40;
+
 export interface PropagandaTechniqueDef {
   id: string;
   name: string;
@@ -192,7 +196,7 @@ export function spreadPropaganda(
   };
   state = {
     ...state,
-    propagandaCampaigns: [record, ...(campaign.propagandaCampaigns ?? [])],
+    propagandaCampaigns: [record, ...(campaign.propagandaCampaigns ?? [])].slice(0, PROPAGANDA_LOG_LIMIT),
     markusBriefing: summary,
   };
   state = recordDeed(state, 'propaganda', summary);
@@ -295,7 +299,7 @@ export function applyZersetzung(
   };
   state = {
     ...state,
-    zersetzungRecords: [record, ...(campaign.zersetzungRecords ?? [])],
+    zersetzungRecords: [record, ...(campaign.zersetzungRecords ?? [])].slice(0, ZERSETZUNG_LOG_LIMIT),
     markusBriefing: summary,
   };
   state = recordDeed(state, 'zersetzung', summary);

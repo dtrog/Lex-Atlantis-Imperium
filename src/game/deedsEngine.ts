@@ -30,6 +30,7 @@ export const DEED_DEFINITIONS: Record<DeedKind, { label: string; epithet: string
   weakling: { label: 'Tolerated household abuse', epithet: 'Doormat', ethical: -6 },
   spouse_beater: { label: 'Beat your spouse', epithet: 'Spouse-Beater', ethical: -20 },
   gambling_addict: { label: 'Addicted to gambling', epithet: 'Gambling Addict', ethical: -8 },
+  arena_humiliation: { label: 'Humiliated a fighter on the sand', epithet: 'Showman of Shame', ethical: -14 },
 };
 
 /** Record an ethical or unethical deed, updating the ledger and notoriety. */

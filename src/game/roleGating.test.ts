@@ -35,8 +35,10 @@ test('canPerformAction denies below the required office and grants at/above it',
   assert.equal(canPerformAction(imperator, 'swarm_command').allowed, true, 'imperator commands swarms');
 
   const custos = withOffice(base, 'custos_umbrae');
-  assert.equal(canPerformAction(custos, 'slave_raid').allowed, true, 'custos_umbrae raids');
+  assert.equal(canPerformAction(custos, 'spy_mission').allowed, true, 'custos_umbrae runs spy missions');
   assert.equal(canPerformAction(custos, 'declare_war').allowed, false, 'custos_umbrae cannot declare war');
+  // Slave raids are civilian/delegated work and are deliberately not office-gated.
+  assert.equal(canPerformAction(base, 'declare_war').allowed, false, 'slave raids need no office');
 });
 
 test('an imperial mandate temporarily grants the office and expires', () => {
@@ -85,11 +87,17 @@ test('wonder weapons and power plants are office-gated', () => {
   const allowed = developWonderWeapon(imperator, 'sonnengewehr');
   assert.equal(allowed.ok, true, 'imperator develops wonder weapons');
 
-  const plantBlocked = expandPowerPlant(base, 1);
-  assert.equal(plantBlocked.ok, false, 'aspirans cannot expand power plants');
+  // The first Aether Coil is civilian infrastructure so the energy lane cannot
+  // deadlock a new citizen; tiers 2-5 remain Scientist works.
+  const civicCoil = expandPowerPlant(base, 1);
+  assert.equal(civicCoil.ok, true, 'aspirans may build the first Aether Coil');
+  const plantBlocked = expandPowerPlant(civicCoil.state, 2);
+  assert.equal(plantBlocked.ok, false, 'aspirans cannot expand to tier 2');
   const scientist = withOffice({ ...base, dinarii: 5000, energyStockpile: 1000 }, 'scientist');
-  const plantAllowed = expandPowerPlant(scientist, 1);
-  assert.equal(plantAllowed.ok, true, 'scientist expands power plants');
+  const scientistCoil = expandPowerPlant(scientist, 1);
+  assert.equal(scientistCoil.ok, true, 'scientist builds the first Aether Coil');
+  const plantAllowed = expandPowerPlant(scientistCoil.state, 2);
+  assert.equal(plantAllowed.ok, true, 'scientist expands power plants beyond tier 1');
 });
 
 test('suggestNextOffice points up the ladder with unmet reasons', () => {
@@ -115,4 +123,55 @@ test('swarm commands are gated while autonomous simulation still advances', () =
   // Autonomous simulation is untouched by the office gate.
   const stepped = stepSwarmSimulation(base);
   assert.ok(stepped.swarms && stepped.swarms.length > 0, 'swarms still simulate');
+});
+
+test('an authority grant with a corrupt expiry expires instead of becoming permanent authority', () => {
+  const base = createInitialCampaign(PROFILE);
+  const mission: AssignedMission = {
+    id: 'm_corrupt',
+    issuer: 'imperator',
+    issuerName: 'The Imperator',
+    designation: 'Iron Writ',
+    title: 'The Iron Writ',
+    postLocation: 'War Table',
+    threat: { score: 40, level: 'strained', causes: [] },
+    brief: 'b',
+    objectives: [],
+    constraints: [],
+    deadlineCycle: base.cycle + 5,
+    assignedCycle: base.cycle,
+    rewardDinarii: 900,
+    penaltyOpposition: 8,
+    status: 'accepted',
+    requiredAuthorityOffice: 'imperator',
+  };
+
+  // A JSON round-trip of NaN becomes null; a hand-edited save can carry
+  // "never"/missing expiries. None of these may grant permanent authority.
+  const corruptGrant = {
+    ...base,
+    cycle: base.cycle + 50,
+    assignedMission: mission,
+    activeAuthorityGrant: {
+      officeId: 'imperator' as const,
+      grantedBy: 'imperator' as const,
+      missionId: 'm_corrupt',
+      expiresCycle: Number.NaN,
+    },
+  };
+  assert.equal(
+    clearExpiredAuthority(corruptGrant).activeAuthorityGrant,
+    null,
+    'a grant with an unreadable expiry must be cleared'
+  );
+  assert.equal(canPerformAction(corruptGrant, 'declare_war').allowed, false);
+
+  // Accepting a mission whose deadline is corrupt must not mint a grant with
+  // an unreadable expiry either: it is bounded to the current cycle.
+  const noDeadline = { ...base, assignedMission: { ...mission, deadlineCycle: Number.NaN } };
+  const granted = grantMissionAuthority(noDeadline, noDeadline.assignedMission!);
+  const grant = granted.activeAuthorityGrant;
+  assert.ok(grant, 'the mission still confers authority');
+  assert.ok(Number.isFinite(grant!.expiresCycle), 'the grant expiry is always a finite cycle');
+  assert.equal(grant!.expiresCycle, base.cycle, 'a missing deadline is bounded to the current cycle');
 });

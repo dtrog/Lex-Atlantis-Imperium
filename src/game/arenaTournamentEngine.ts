@@ -15,6 +15,8 @@ import type {
   ArenaCategory,
   ArenaFighter,
   ArenaFighterKind,
+  ArenaRecord,
+  ArenaRoundResult,
   ArenaTournament,
   ArenaWeaponDef,
   ArenaWeaponId,
@@ -28,6 +30,12 @@ import { consumeSentient } from './beastLabEngine';
 import { ARENA_XP_PARTICIPATION, ARENA_XP_WIN, fighterPowerBonus, grantFighterXp } from './fighterProgression';
 import { recordDeed } from './deedsEngine';
 import { favourRoll, luckBias, luckOf } from './attributes';
+import {
+  circuitPurseBonusForTier,
+  evaluateArenaDemand,
+  getArenaCircuitRank,
+  normalizeArenaRecord,
+} from './arenaCircuitEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -49,13 +57,167 @@ function roll01(seed: number): number {
 // Weapons
 // ---------------------------------------------------------------------------
 
+/**
+ * The arena armory. Martial kits raise power; comical and humiliation kits
+ * trade power for spectacle. Humiliation gear is the most profitable — and
+ * the most degrading — way to farm the mob, and it is flagged so the tournament
+ * engine can charge the moral and household price.
+ */
 export const ARENA_WEAPONS: ArenaWeaponDef[] = [
-  { id: 'rubber_chicken', name: 'Ceremonial Rubber Chicken', costDinarii: 40, attackBonus: 0, spectacleBonus: 18, comical: true, description: 'A garish squealing rubber chicken. The crowd howls; the opponent is merely confused.' },
-  { id: 'man_dress', name: 'The Man-Dress (Stola Virilis)', costDinarii: 50, attackBonus: 0, spectacleBonus: 16, comical: true, description: 'A frilled stola forced upon a grown fighter — humiliation as theatre, and theatre as profit.' },
-  { id: 'gladius', name: 'Arena Gladius', costDinarii: 80, attackBonus: 8, spectacleBonus: 2, comical: false, description: 'The short legionary sword — honest steel for the sand.' },
-  { id: 'trident_net', name: 'Retiarius Trident & Net', costDinarii: 110, attackBonus: 6, spectacleBonus: 6, comical: false, description: 'Net and trident, the crowd-favourite harrier kit.' },
-  { id: 'caestus', name: 'Weighted Caestus', costDinarii: 90, attackBonus: 7, spectacleBonus: 4, comical: false, description: 'Iron-studded boxing gauntlets for close, bloody work.' },
-  { id: 'falx', name: 'Dacian Falx', costDinarii: 130, attackBonus: 12, spectacleBonus: 5, comical: false, description: 'A curved two-handed blade that shears through shield and bone.' },
+  {
+    id: 'rubber_chicken',
+    name: 'Ceremonial Rubber Chicken',
+    costDinarii: 40,
+    attackBonus: 0,
+    spectacleBonus: 18,
+    comical: true,
+    description: 'A garish squealing rubber chicken. The crowd howls; the opponent is merely confused.',
+    lore: 'Pure farce. Cheap, reusable, and guaranteed to make the mob laugh before the first blow.',
+  },
+  {
+    id: 'man_dress',
+    name: 'The Man-Dress (Stola Virilis)',
+    costDinarii: 50,
+    attackBonus: 0,
+    spectacleBonus: 16,
+    comical: true,
+    description: 'A frilled stola forced upon a grown fighter — humiliation as theatre, and theatre as profit.',
+    lore: 'The crowd reads the stola as a promise: this fighter is here to be laughed at, not feared.',
+  },
+  {
+    id: 'gladius',
+    name: 'Arena Gladius',
+    costDinarii: 80,
+    attackBonus: 8,
+    spectacleBonus: 2,
+    comical: false,
+    description: 'The short legionary sword — honest steel for the sand.',
+    lore: 'The reliable choice when you actually intend to win.',
+  },
+  {
+    id: 'trident_net',
+    name: 'Retiarius Trident & Net',
+    costDinarii: 110,
+    attackBonus: 6,
+    spectacleBonus: 6,
+    comical: false,
+    description: 'Net and trident, the crowd-favourite harrier kit.',
+    lore: 'A showman\'s kit: low power, high drama, and a hundred ways to prolong a bout.',
+  },
+  {
+    id: 'caestus',
+    name: 'Weighted Caestus',
+    costDinarii: 90,
+    attackBonus: 7,
+    spectacleBonus: 4,
+    comical: false,
+    description: 'Iron-studded boxing gauntlets for close, bloody work.',
+    lore: 'The mob loves a fistfight that goes on one punch too long.',
+  },
+  {
+    id: 'falx',
+    name: 'Dacian Falx',
+    costDinarii: 130,
+    attackBonus: 12,
+    spectacleBonus: 5,
+    comical: false,
+    description: 'A curved two-handed blade that shears through shield and bone.',
+    lore: 'The professional\'s answer to a monstrous opponent.',
+  },
+  {
+    id: 'beast_goad',
+    name: 'Venatio Goad',
+    costDinarii: 90,
+    attackBonus: 5,
+    spectacleBonus: 8,
+    comical: false,
+    description: 'A barbed goad that keeps a beast turning toward the crowd instead of the gate.',
+    lore: 'A handler\'s tool. The crowd sees the blood; the beast sees the point.',
+  },
+  {
+    id: 'laurel_dominator',
+    name: 'Laurel of the Dominator',
+    costDinarii: 180,
+    attackBonus: 10,
+    spectacleBonus: 10,
+    comical: false,
+    requiresCircuitTier: 2,
+    description: 'A gilded laurel crown wired with a neural overclock; the champion fights as a living icon.',
+    lore: 'Reserved for the High Circuit. The Imperator\'s own laurel — and a target for every rival.',
+  },
+  {
+    id: 'pacifier_scepter',
+    name: 'Pacifier Scepter',
+    costDinarii: 60,
+    attackBonus: -2,
+    spectacleBonus: 22,
+    comical: true,
+    humiliation: true,
+    infamyBonus: 6,
+    description: 'A giant enamel pacifier mounted on a sceptre. The fighter is expected to suck it before the charge.',
+    lore: 'Infantilisation as state theatre. The mob laughs; the fighter\'s house loses face.',
+  },
+  {
+    id: 'diaper_of_shame',
+    name: 'Diaper of Imperial Shame',
+    costDinarii: 70,
+    attackBonus: -3,
+    spectacleBonus: 26,
+    comical: true,
+    humiliation: true,
+    infamyBonus: 8,
+    description: 'A gilt-edged, harnessed diaper worn over the fighting kit. It is not armour. It is a verdict.',
+    lore: 'The Imperator\'s favourite humiliation: a grown fighter reduced to a mewling spectacle before the beasts.',
+  },
+  {
+    id: 'pram_of_the_fallen',
+    name: 'Gilded Pram of the Fallen',
+    costDinarii: 140,
+    attackBonus: -4,
+    spectacleBonus: 30,
+    comical: true,
+    humiliation: true,
+    infamyBonus: 10,
+    requiresCircuitTier: 1,
+    description: 'A wheeled, gilded pram with an ivory pacifier and a soiled blanket. The fighter is wheeled to the sand and left.',
+    lore: 'Maximum infamy. The crowd will remember the pram long after it forgets the fighter\'s name.',
+  },
+  {
+    id: 'shock_collar',
+    name: 'Obedience Collar',
+    costDinarii: 100,
+    attackBonus: 3,
+    spectacleBonus: 12,
+    comical: false,
+    humiliation: true,
+    infamyBonus: 4,
+    description: 'A cybernetic collar that shocks the wearer into one more round. The crowd can hear the charge.',
+    lore: 'A slave\'s rig, occasionally fitted to a disgraced heir. Efficient. Indecent.',
+  },
+  {
+    id: 'thorn_crown',
+    name: 'Crown of Thorns',
+    costDinarii: 120,
+    attackBonus: 2,
+    spectacleBonus: 14,
+    comical: false,
+    humiliation: true,
+    infamyBonus: 4,
+    description: 'A rusted circlet of barbed wire pressed onto the fighter\'s brow — a martyr\'s crown for a slave.',
+    lore: 'The crowd projects its own sins onto the wearer. The Imperium calls it piety.',
+  },
+  {
+    id: 'gilded_manacles',
+    name: 'Gilded Manacles',
+    costDinarii: 110,
+    attackBonus: 1,
+    spectacleBonus: 16,
+    comical: false,
+    humiliation: true,
+    infamyBonus: 4,
+    description: 'Gold-plated shackles that chime with every step. Freedom as jewellery; the chain is still a chain.',
+    lore: 'A patrician\'s cruelty: prettier chains for a public humiliation.',
+  },
 ];
 
 export function getArenaWeapon(id: ArenaWeaponId): ArenaWeaponDef | undefined {
@@ -75,6 +237,13 @@ export function buyArenaWeapon(
   if (!weapon) return { state: campaign, ok: false, message: 'Unknown arena weapon.' };
   if (ownsArenaWeapon(campaign, weaponId)) {
     return { state: campaign, ok: false, message: `${weapon.name} is already in the armory.` };
+  }
+  if (weapon.requiresCircuitTier != null && getArenaCircuitRank(campaign.arenaRecord).tier < weapon.requiresCircuitTier) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `${weapon.name} is reserved for circuit tier ${weapon.requiresCircuitTier}+ (win more ludi first).`,
+    };
   }
   if (campaign.dinarii < weapon.costDinarii) {
     return { state: campaign, ok: false, message: `${weapon.name} costs ${weapon.costDinarii} DA.` };
@@ -183,6 +352,7 @@ export function snapshotFighter(
     level = beast.combatLevel ?? 1;
     power = beastPower(beast) + fighterPowerBonus(level);
     tags = beastTags(beast, power);
+    if (kind === 'hybrid') tags = tags.map((tag) => (tag === 'beast' ? 'hybrid' : tag));
   } else if (kind === 'child') {
     const heir = campaign.dynasty.heirs.find((h) => h.id === id);
     if (!heir) return null;
@@ -203,8 +373,12 @@ export function snapshotFighter(
     if (!slave || slave.health <= 0) return null;
     name = slave.name;
     level = slave.combatLevel ?? 1;
-    power = characterPower(slave.stats) + fighterPowerBonus(level);
-    tags = charTags('slave', power);
+    const geneticTier = slave.geneticTier ?? 0;
+    power = characterPower(slave.stats) + fighterPowerBonus(level) + geneticTier * 6;
+    tags = charTags('slave', power, [
+      ...(geneticTier >= 2 ? ['spliced'] : []),
+      ...(geneticTier >= 3 ? ['monstrous', 'inbred'] : []),
+    ]);
   }
 
   if (!name) return null;
@@ -212,13 +386,17 @@ export function snapshotFighter(
   const key = fighterKey(kind, id);
   const weaponId = campaign.arenaWeaponLoadouts?.[key];
   const weapon = weaponId ? getArenaWeapon(weaponId) : undefined;
+  let spectacleBonus = 0;
   if (weapon) {
     power += weapon.attackBonus;
+    spectacleBonus = weapon.spectacleBonus + (weapon.infamyBonus ?? 0);
+    if (weapon.humiliation) tags.push('humiliated');
     if (weapon.comical) tags.push('comical');
     else tags.push('armed');
+    if (weapon.humiliation) tags.push('infamous');
   }
 
-  return { key, id, name, kind, power, level, spectacleTags: tags };
+  return { key, id, name, kind, power, level, spectacleTags: tags, spectacleBonus };
 }
 
 // ---------------------------------------------------------------------------
@@ -281,6 +459,26 @@ export const ARENA_CATEGORIES: Record<ArenaCategory, ArenaCategoryDef> = {
     lethal: false,
     description: 'Enslaved citizens and captured barbarians, thrown onto the sand to earn their keep.',
   },
+  monstrum_match: {
+    id: 'monstrum_match',
+    title: 'Ludi Monstrorum — the Freak Show',
+    latinTitle: 'Ludi Monstrorum',
+    entryFee: 120,
+    purse: 550,
+    lethal: false,
+    description:
+      'Cross-bred monsters and genetically spliced slaves against the arena\'s own horrors. The highest purse outside the lethal card, and the clearest proof of what the laboratory has done.',
+  },
+  pram_spectacle: {
+    id: 'pram_spectacle',
+    title: 'Supplicium Servile — the Pram and the Beast',
+    latinTitle: 'Supplicium Servile',
+    entryFee: 90,
+    purse: 450,
+    lethal: true,
+    description:
+      'A slave in a diaper and pacifier, wheeled into the sand in a gilded pram and left to a starved beast. The Imperator\'s favourite maximum-evil card; the slave must wear humiliation gear to enter.',
+  },
   cruelty_match: {
     id: 'cruelty_match',
     title: 'Supplicium Cruentum — Child vs Beast',
@@ -316,6 +514,21 @@ export function listEligibleFighters(campaign: CampaignState, category: ArenaCat
     case 'slave_ludus':
       campaign.slaves.forEach((s) => snap('slave', s.id));
       break;
+    case 'monstrum_match':
+      if (!campaign.researchedTechs.includes('monstrum_forge')) break;
+      campaign.pets.filter((b) => b.tamed && isHybridBeast(b)).forEach((b) => snap('hybrid', b.id));
+      campaign.slaves
+        .filter((s) => s.health > 0 && (s.geneticTier ?? 0) >= 2)
+        .forEach((s) => snap('slave', s.id));
+      break;
+    case 'pram_spectacle':
+      // The pram card is defined by the humiliation gear, not just by the slave.
+      for (const slave of campaign.slaves) {
+        if (slave.health <= 0) continue;
+        const fighter = snapshotFighter(campaign, 'slave', slave.id);
+        if (fighter?.spectacleTags.includes('humiliated')) fighters.push(fighter);
+      }
+      break;
     case 'cruelty_match':
       campaign.dynasty.heirs.forEach((h) => snap('child', h.id));
       break;
@@ -335,6 +548,8 @@ const OPPONENT_NAMES: Record<ArenaCategory, string[]> = {
   child_ludus: ['Rival Prodigy', 'Senator’s Scion', 'Gladiator School Boy', 'Arena Orphan'],
   spouse_arena: ['Foreign Consort', 'Duelling Matriarch', 'Exiled Noble', 'Praetorian Widow'],
   slave_ludus: ['Barbarian Brawler', 'Bought Pit-Fighter', 'Runaway Gladiator', 'Debt-Slave Champion'],
+  monstrum_match: ['Vat-Grown Minotaur', 'Spliced Chimera', 'Inbred Colossus', 'Screaming Homunculus', 'Two-Headed Pit Horror'],
+  pram_spectacle: ['Starved Arena Lion', 'Man-Eating Panther', 'Ravenous Dire Wolf', 'Caspian Beast'],
   cruelty_match: ['Starved Arena Lion', 'Man-Eating Panther', 'Ravenous Dire Wolf'],
 };
 
@@ -359,6 +574,14 @@ export function startTournament(
   }
   const def = ARENA_CATEGORIES[category];
   if (!def) return { state: campaign, ok: false, message: 'Unknown tournament category.', tournament: null };
+  if (category === 'monstrum_match' && !campaign.researchedTechs.includes('monstrum_forge')) {
+    return {
+      state: campaign,
+      ok: false,
+      message: 'The Ludi Monstrorum requires the Monstrum Forge technology.',
+      tournament: null,
+    };
+  }
   if (def.lethal && campaign.ethicalScore > -30) {
     return { state: campaign, ok: false, message: 'The Supplicium Cruentum requires an evil sovereign (ethical score ≤ −30).', tournament: null };
   }
@@ -381,14 +604,16 @@ export function startTournament(
       key: `cpu:${category}:${i}`,
       id: `cpu_${category}_${i}`,
       name: opponentName(category, seed % 97),
-      kind: category === 'cruelty_match' ? 'beast' : player.kind,
+      kind: category === 'cruelty_match' || category === 'pram_spectacle' ? 'beast' : player.kind,
       power: cpuPower,
       level: 1,
       spectacleTags: [],
     });
   }
 
-  const imperatorPresent = roll01(seedBase + 991) < 0.35;
+  const circuit = getArenaCircuitRank(campaign.arenaRecord);
+  const demand = campaign.imperatorArenaDemand ?? null;
+  const imperatorPresent = Boolean(demand) || roll01(seedBase + 991) < 0.35;
 
   const tournament: ArenaTournament = {
     id: `tournament_${campaign.cycle}_${category}`,
@@ -410,14 +635,19 @@ export function startTournament(
     prizePaid: 0,
     imperatorPresent,
     lethal: def.lethal,
+    demandId: demand?.id,
+    demandTitle: demand?.title,
+    demandReward: demand?.rewardDinarii,
+    circuitTier: circuit.tier,
   };
 
+  const demandLine = demand ? ` The throne's demand hangs over the card: "${demand.title}".` : '';
   return {
     state: {
       ...campaign,
       dinarii: campaign.dinarii - def.entryFee - stake,
       arenaTournament: tournament,
-      markusBriefing: `${def.latinTitle} opens — ${player.name} steps onto the sand${imperatorPresent ? ', and the Imperator is watching' : ''}.`,
+      markusBriefing: `${def.latinTitle} opens — ${player.name} steps onto the sand${imperatorPresent ? ', and the Imperator is watching' : ''}.${demandLine}`,
     },
     ok: true,
     message: `Opened ${def.latinTitle} with ${player.name}.`,
@@ -493,20 +723,32 @@ function playerRoundsWon(tournament: ArenaTournament): number {
   return tournament.rounds.filter((r) => r.playerWon).length;
 }
 
-/** Compute spectacle from category, winning fighter's tags, and alignment. */
+/**
+ * Compute spectacle from category, both fighters' tags, fitted gear, the
+ * circuit tier and alignment. The player's own spectacle gear counts even in
+ * defeat — the mob came to see the freak, not necessarily the winner.
+ */
 function computeSpectacle(tournament: ArenaTournament, winner: ArenaFighter | null, ethicalScore: number): number {
   let s = 10;
   s += playerRoundsWon(tournament) * 5;
-  if (winner) {
-    if (winner.spectacleTags.includes('monstrous')) s += 15;
-    if (winner.spectacleTags.includes('inbred')) s += 12;
-    if (winner.spectacleTags.includes('comical')) s += 18;
-    if (winner.spectacleTags.includes('champion')) s += 6;
-  }
+  const tags = new Set<string>([
+    ...tournament.playerFighter.spectacleTags,
+    ...(winner?.spectacleTags ?? []),
+  ]);
+  if (tags.has('monstrous')) s += 15;
+  if (tags.has('inbred')) s += 12;
+  if (tags.has('spliced')) s += 8;
+  if (tags.has('comical')) s += 18;
+  if (tags.has('humiliated')) s += 20;
+  if (tags.has('champion')) s += 6;
+  s += tournament.playerFighter.spectacleBonus ?? 0;
   if (tournament.category === 'cruelty_match') s += 20;
+  if (tournament.category === 'pram_spectacle') s += 18;
   if (tournament.category === 'child_ludus') s += 5;
+  if (tournament.category === 'monstrum_match') s += 12;
   if (Math.abs(ethicalScore) <= 20) s += 8; // the Imperium's love of balance
   if (tournament.imperatorPresent) s += 10;
+  s += (tournament.circuitTier ?? 0) * 2;
   return clamp(s, 0, 100);
 }
 
@@ -530,13 +772,36 @@ export function simulateTournament(tournament: ArenaTournament, ethicalScore: nu
   const winner = t.fighters[0] ?? null;
   const playerWon = winner?.key === t.playerKey;
   const spectacle = computeSpectacle(t, winner, ethicalScore);
-  const prizePaid = playerWon ? t.purse + spectacle * 4 + t.wager * 2 : spectacle * 2;
+  const circuitBonus = circuitPurseBonusForTier(t.circuitTier, t.purse);
+  const prizePaid = computeTournamentPayout(t, spectacle, playerWon, circuitBonus);
   return {
     ...t,
     winnerName: winner?.name ?? '',
     spectacle,
     prizePaid,
+    circuitBonus,
   };
+}
+
+/**
+ * The full ledger for a finished card. Victory pays the purse, the spectacle
+ * multiplier and the wager; defeat still pays the mob's consolation. The
+ * circuit adds its purse bonus to either; humiliation gear adds a "farce fee"
+ * because the crowd pays to laugh as readily as to cheer.
+ */
+function computeTournamentPayout(
+  tournament: ArenaTournament,
+  spectacle: number,
+  playerWon: boolean,
+  circuitBonus: number
+): number {
+  const base = playerWon
+    ? tournament.purse + spectacle * 4 + tournament.wager * 2
+    : spectacle * 2;
+  const humiliationBonus = tournament.playerFighter.spectacleTags.includes('humiliated')
+    ? 25 + Math.round(spectacle * 0.5)
+    : 0;
+  return base + circuitBonus + humiliationBonus;
 }
 
 /** Close out a resolved tournament: pay prizes, shift ethics/alignment, record. */
@@ -545,40 +810,108 @@ function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament
   const winnerFighter = tournament.fighters[0] ?? null;
   const playerWon = winnerFighter?.key === tournament.playerKey;
   const spectacle = tournament.spectacle;
-  const prizePaid = tournament.prizePaid;
+  const playerTags = player.spectacleTags;
+  const humiliated = playerTags.includes('humiliated');
+  const record = normalizeArenaRecord(campaign.arenaRecord);
+
+  // The Imperator judges the card before the ledger is written.
+  const demandOutcome = evaluateArenaDemand(campaign, tournament, spectacle, playerTags);
+  const demandReward = demandOutcome?.matched ? demandOutcome.rewardDinarii : 0;
+  const totalPrize = tournament.prizePaid + demandReward;
+
+  const humiliationNote = humiliated
+    ? `${player.name} was paraded in humiliation gear before the mob ${playerWon ? 'and still took the laurel' : 'and was laughed out of the sand'}.`
+    : undefined;
 
   const resolved: ArenaTournament = {
     ...tournament,
     status: 'resolved',
     winnerName: winnerFighter?.name ?? '',
     spectacle,
-    prizePaid,
+    prizePaid: totalPrize,
+    demandMatched: demandOutcome?.matched,
+    humiliationNote,
   };
 
-  const record = campaign.arenaRecord ?? { tournamentsHeld: 0, tournamentsWon: 0, spectacleHigh: 0, crowdFervor: 0 };
-  const arenaRecord = {
+  const arenaRecord: ArenaRecord = {
+    ...record,
     tournamentsHeld: record.tournamentsHeld + 1,
     tournamentsWon: record.tournamentsWon + (playerWon ? 1 : 0),
     spectacleHigh: Math.max(record.spectacleHigh, spectacle),
-    crowdFervor: clamp(record.crowdFervor + Math.round(spectacle / 8), 0, 100),
+    crowdFervor: clamp(
+      record.crowdFervor + Math.round(spectacle / 8) + (demandOutcome?.fervorDelta ?? 0),
+      0,
+      100
+    ),
+    demandsFulfilled: (record.demandsFulfilled ?? 0) + (demandOutcome?.matched ? 1 : 0),
+    demandsFailed: (record.demandsFailed ?? 0) + (demandOutcome && !demandOutcome.matched ? 1 : 0),
+    humiliations: (record.humiliations ?? 0) + (humiliated ? 1 : 0),
   };
 
   let state: CampaignState = {
     ...campaign,
-    dinarii: campaign.dinarii + prizePaid,
+    dinarii: campaign.dinarii + totalPrize,
     arenaTournament: resolved,
     arenaRecord,
     gladiatorWins: campaign.gladiatorWins + (playerWon ? 1 : 0),
+    imperialSuspicion: clamp(
+      (campaign.imperialSuspicion ?? 0) + (demandOutcome?.suspicionDelta ?? 0),
+      0,
+      100
+    ),
+    imperatorArenaDemand: demandOutcome ? null : campaign.imperatorArenaDemand,
   };
 
-  // Beast loyalty reacts to the outcome.
+  // Beast loyalty reacts to the outcome and to being made a laughing stock.
   const playerBeastId = player && (player.kind === 'beast' || player.kind === 'hybrid') ? player.id : null;
   if (playerBeastId) {
     state = {
       ...state,
       pets: state.pets.map((b) =>
-        b.id === playerBeastId ? { ...b, loyalty: clamp(b.loyalty + (playerWon ? 5 : -10), 0, 100) } : b
+        b.id === playerBeastId
+          ? {
+              ...b,
+              loyalty: clamp(b.loyalty + (playerWon ? 5 : -10) - (humiliated ? 8 : 0), 0, 100),
+            }
+          : b
       ),
+    };
+  }
+
+  // Household morale reacts to humiliation, and the fighter may carry the shame.
+  if (humiliated && player.kind === 'child') {
+    state = {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        heirs: state.dynasty.heirs.map((h) =>
+          h.id === player.id
+            ? {
+                ...h,
+                affinity: clamp(h.affinity - (playerWon ? 6 : 12), -100, 100),
+                psyche: clamp((h.psyche ?? 60) - 8, 0, 100),
+              }
+            : h
+        ),
+      },
+    };
+  } else if (humiliated && player.kind === 'spouse') {
+    state = {
+      ...state,
+      autonomousAgents: state.autonomousAgents.map((a) =>
+        a.id === player.id
+          ? {
+              ...a,
+              relationship: { ...a.relationship, affinity: clamp((a.relationship?.affinity ?? 50) - 10, 0, 100) },
+              psyche: clamp((a.psyche ?? 60) - 6, 0, 100),
+            }
+          : a
+      ),
+    };
+  } else if (humiliated && player.kind === 'slave') {
+    state = {
+      ...state,
+      ethicalScore: clamp(state.ethicalScore - 2, -100, 100),
     };
   }
 
@@ -587,37 +920,103 @@ function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament
     if (!playerWon && player.kind === 'child') {
       // The child was devoured.
       state = consumeSentient(state, player.id, 'heir');
-      state = { ...state, ethicalScore: clamp(state.ethicalScore - 15, -100, 100), alignment: { ...state.alignment, tyranny: state.alignment.tyranny + 6, shadow: state.alignment.shadow + 3 } };
-      state = recordDeed(state, 'infanticide', `Sent ${player.name} to be devoured by a beast in the Supplicium Cruentum.`);
+      state = {
+        ...state,
+        ethicalScore: clamp(state.ethicalScore - 15, -100, 100),
+        alignment: {
+          ...state.alignment,
+          tyranny: state.alignment.tyranny + 6,
+          shadow: state.alignment.shadow + 3,
+        },
+      };
+      state = recordDeed(
+        state,
+        'infanticide',
+        `Sent ${player.name} to be devoured by a beast in the Supplicium Cruentum.`
+      );
+    } else if (!playerWon && player.kind === 'slave') {
+      // The pram card's beast got its meal.
+      state = consumeSentient(state, player.id, 'slave');
+      state = {
+        ...state,
+        ethicalScore: clamp(state.ethicalScore - 18, -100, 100),
+        alignment: {
+          ...state.alignment,
+          tyranny: state.alignment.tyranny + 7,
+          shadow: state.alignment.shadow + 3,
+        },
+      };
+      state = recordDeed(
+        state,
+        'execution',
+        `Wheeled ${player.name} into the arena in a pram and left them to the beasts.`
+      );
     } else if (playerWon) {
-      state = { ...state, ethicalScore: clamp(state.ethicalScore - 8, -100, 100), alignment: { ...state.alignment, tyranny: state.alignment.tyranny + 4 } };
-      state = recordDeed(state, 'harsh_punishment', `Pitted a child against a beast in the arena; the child survived.`);
+      state = {
+        ...state,
+        ethicalScore: clamp(state.ethicalScore - (player.kind === 'slave' ? 6 : 8), -100, 100),
+        alignment: { ...state.alignment, tyranny: state.alignment.tyranny + (player.kind === 'slave' ? 3 : 4) },
+      };
+      state = recordDeed(
+        state,
+        'harsh_punishment',
+        player.kind === 'slave'
+          ? `Sent ${player.name} into the pram card; the slave survived the beasts.`
+          : `Pitted a child against a beast in the arena; the child survived.`
+      );
     }
   } else if (tournament.category === 'child_ludus') {
     state = { ...state, ethicalScore: clamp(state.ethicalScore - 4, -100, 100) };
+  } else if (tournament.category === 'monstrum_match') {
+    state = {
+      ...state,
+      ethicalScore: clamp(state.ethicalScore - (playerWon ? 5 : 3), -100, 100),
+      alignment: { ...state.alignment, tyranny: state.alignment.tyranny + 2 },
+    };
   }
 
-  if (playerWon && winnerFighter?.spectacleTags.includes('monstrous')) {
+  // Humiliation is its own moral cost, separate from the bracket.
+  if (humiliated) {
+    state = {
+      ...state,
+      ethicalScore: clamp(state.ethicalScore - (player.kind === 'beast' ? 4 : 6), -100, 100),
+      alignment: { ...state.alignment, tyranny: state.alignment.tyranny + 3, shadow: state.alignment.shadow + 1 },
+    };
+    state = recordDeed(
+      state,
+      'arena_humiliation',
+      `Paraded ${player.name} in degrading gear for the mob${playerWon ? ' — and called it victory' : ''}.`
+    );
+  }
+
+  if (playerWon && playerTags.includes('monstrous')) {
     state = { ...state, ethicalScore: clamp(state.ethicalScore - 6, -100, 100) };
   }
   if (playerWon && state.ethicalScore > 30 && !tournament.lethal) {
     state = { ...state, ethicalScore: clamp(state.ethicalScore + 6, -100, 100) }; // heroism before a cheering crowd
   }
 
-  // The player's fighter earns experience from the sand — win or lose.
-  state = grantFighterXp(
-    state,
-    player.kind,
-    player.id,
-    ARENA_XP_PARTICIPATION + (playerWon ? ARENA_XP_WIN : 0)
-  );
+  // The player's fighter earns experience from the sand — win or lose. A
+  // satisfied demand and a higher circuit add a further training dividend.
+  const xpGain =
+    ARENA_XP_PARTICIPATION +
+    (playerWon ? ARENA_XP_WIN : 0) +
+    (demandOutcome?.matched ? 25 : 0) +
+    (tournament.circuitTier ?? 0) * 5;
+  state = grantFighterXp(state, player.kind, player.id, xpGain);
 
   const hero = playerWon ? 'Victory' : 'Defeat';
+  const demandLine = demandOutcome
+    ? demandOutcome.matched
+      ? ` The Imperator's demand — "${demandOutcome.demand.title}" — is satisfied (+${demandReward} DA).`
+      : ` The Imperator's demand — "${demandOutcome.demand.title}" — went unmet.`
+    : '';
+  const humiliationLine = humiliationNote ? ` ${humiliationNote}` : '';
   state = {
     ...state,
     markusBriefing: playerWon
-      ? `${hero} in the ${tournament.title}! ${winnerFighter?.name ?? 'Your champion'} takes the laurel (+${prizePaid} DA, spectacle ${spectacle}).`
-      : `${hero} in the ${tournament.title} — but the crowd paid for the spectacle (+${prizePaid} DA, spectacle ${spectacle}).`,
+      ? `${hero} in the ${tournament.title}! ${winnerFighter?.name ?? 'Your champion'} takes the laurel (+${totalPrize} DA, spectacle ${spectacle}).${demandLine}${humiliationLine}`
+      : `${hero} in the ${tournament.title} — but the crowd paid for the spectacle (+${totalPrize} DA, spectacle ${spectacle}).${demandLine}${humiliationLine}`,
   };
 
   return state;
@@ -644,6 +1043,118 @@ export function resolveTournament(campaign: CampaignState): { state: CampaignSta
   const resolved = simulateTournament(t, campaign.ethicalScore);
   const state = finalizeTournament({ ...campaign, arenaTournament: resolved }, resolved);
   return { state, ok: true, message: state.markusBriefing };
+}
+
+export interface TournamentEstimate {
+  playerPower: number;
+  fieldPower: number;
+  winChancePct: number;
+  entryFee: number;
+  wager: number;
+  estimatedSpectacleWin: number;
+  estimatedSpectacleLoss: number;
+  winPrize: number;
+  losePrize: number;
+  expectedReturn: number;
+  expectedNet: number;
+  circuitBonus: number;
+  demandReward: number;
+}
+
+/**
+ * A transparent, deterministic odds/EV preview for the arena UI. It uses the
+ * same fighter snapshots, bracket powers and payout formulas as the real bout,
+ * but it does not mutate the campaign and does not charge the entry fee.
+ */
+export function estimateTournament(
+  campaign: CampaignState,
+  category: ArenaCategory,
+  playerKey: string,
+  wager: number
+): TournamentEstimate | null {
+  const def = ARENA_CATEGORIES[category];
+  if (!def) return null;
+  const player = listEligibleFighters(campaign, category).find((f) => f.key === playerKey);
+  if (!player) return null;
+
+  const stake = clamp(Math.floor(wager), 10, 1000);
+  const seedBase = campaign.cycle * 101 + playerKey.length * 13 + category.length * 7;
+  let cpuTotal = 0;
+  for (let i = 1; i < BRACKET_SIZE; i++) {
+    const seed = seedBase + i * 37;
+    const factor = 0.72 + roll01(seed) * 0.6;
+    cpuTotal += Math.max(8, Math.round(player.power * factor));
+  }
+  const fieldPower = Math.round(cpuTotal / (BRACKET_SIZE - 1));
+  const boutChance = clamp(player.power / (player.power + fieldPower), 0.08, 0.92);
+  const rounds = Math.log2(BRACKET_SIZE);
+  const winChance = Math.pow(boutChance, rounds);
+
+  const circuitTier = getArenaCircuitRank(campaign.arenaRecord).tier;
+  const circuitBonus = circuitPurseBonusForTier(circuitTier, def.purse);
+  const demand = campaign.imperatorArenaDemand ?? null;
+  const imperatorPresent = Boolean(demand) || false;
+  const base: ArenaTournament = {
+    id: 'estimate',
+    category,
+    title: def.title,
+    cycle: campaign.cycle,
+    entryFee: def.entryFee,
+    purse: def.purse,
+    wager: stake,
+    bracketSize: BRACKET_SIZE,
+    fighters: [player],
+    playerKey: player.key,
+    playerFighter: player,
+    rounds: [],
+    status: 'running',
+    winnerName: '',
+    spectacle: 0,
+    prizePaid: 0,
+    imperatorPresent,
+    lethal: def.lethal,
+    circuitTier,
+  };
+  const winRounds: ArenaRoundResult[] = Array.from({ length: rounds }, (_, i) => ({
+    round: i + 1,
+    playerName: player.name,
+    opponentName: 'Field rival',
+    playerPower: player.power,
+    opponentPower: fieldPower,
+    playerWon: true,
+    roll: 0,
+    note: '',
+  }));
+  const spectacleWin = computeSpectacle({ ...base, rounds: winRounds }, player, campaign.ethicalScore);
+  const spectacleLoss = computeSpectacle(base, null, campaign.ethicalScore);
+
+  const demandMatches =
+    demand &&
+    (demand.category === 'any' || demand.category === category) &&
+    demand.requiredTags.every((tag) => player.spectacleTags.includes(tag)) &&
+    spectacleWin >= demand.minSpectacle;
+  const demandReward = demandMatches ? demand.rewardDinarii : 0;
+
+  const winPrize = computeTournamentPayout(base, spectacleWin, true, circuitBonus) + demandReward;
+  const losePrize = computeTournamentPayout(base, spectacleLoss, false, circuitBonus);
+  const expectedReturn = winChance * winPrize + (1 - winChance) * losePrize;
+  const expectedNet = expectedReturn - def.entryFee - stake;
+
+  return {
+    playerPower: player.power,
+    fieldPower,
+    winChancePct: Math.round(winChance * 100),
+    entryFee: def.entryFee,
+    wager: stake,
+    estimatedSpectacleWin: spectacleWin,
+    estimatedSpectacleLoss: spectacleLoss,
+    winPrize,
+    losePrize,
+    expectedReturn: Math.round(expectedReturn),
+    expectedNet: Math.round(expectedNet),
+    circuitBonus,
+    demandReward,
+  };
 }
 
 /** Default arena record for UI reads before any tournament has been held. */

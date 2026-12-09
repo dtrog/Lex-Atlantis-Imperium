@@ -12,6 +12,7 @@ import {
   shadowizeLight,
 } from './scene3d';
 import { CinematicOverlay } from './CinematicOverlay';
+import { disposeSceneResources } from './scene3d/disposeSceneResources';
 
 export interface BeastColors {
   furColor: number;
@@ -198,6 +199,7 @@ export const BeastBreeding3D: React.FC<BeastBreeding3DProps> = ({
       rigProgeny.dispose();
       dust.dispose();
       vfx.dispose();
+      disposeSceneResources(scene);
       renderer.dispose();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
     };

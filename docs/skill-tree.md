@@ -19,4 +19,4 @@
 - Effects are **stat/ability bonuses** folded into combat via `getHeroCombatBonuses` (`combatEngine.ts`) and into schemes/trade via `getAllSkillModifiers` (`strategyEngine.ts`).
 - Four nodes unlock **active combat abilities**: `orbital_lance` and `promethium_salvo` (Martial branch), `void_stiletto` (Shadow branch), and `lex_annihilate_decree` (Imperial branch) — matching the `unlocksAbilityId` fields in `SKILL_TREE` (`src/game/data.ts`).
 
-Skills **buff** the sovereign rather than gate actions — role-gating is handled by the doctrinal office ladder instead.
+Skills **buff** the sovereign rather than gate actions — role-gating is handled by the doctrinal office ladder instead. The **strategic technology tree** (Aether Grid / Lex Machine / Vivarium / Wunderwerk) is a separate system that gates power plants, splicing and Wunderwaffen; see [`wunderwaffen-and-tech-tree.md`](wunderwaffen-and-tech-tree.md).

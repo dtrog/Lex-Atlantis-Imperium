@@ -74,6 +74,10 @@ interface ImperiumWorld3DViewProps {
   onNavigateTheater: (theater: ActiveTheater) => void;
   onLaunchGladiatorGames: () => void;
   onLaunchFrontierBattle: (nationId: string, type: MissionType) => void;
+  onHouseholdAction?: (
+    action: 'strike_spouse' | 'strike_heir' | 'beat_slave' | 'kill_pet' | 'gift_spouse' | 'tavern_spouse',
+    targetId?: string
+  ) => void;
 }
 
 function detectSoftwareWebGL(): boolean {
@@ -336,6 +340,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   onNavigateTheater,
   onLaunchGladiatorGames,
   onLaunchFrontierBattle,
+  onHouseholdAction,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
@@ -2470,6 +2475,35 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                   >
                     {selectedEntity.actionLabel}
                   </button>
+                )}
+                {onHouseholdAction && selectedEntity.category === 'Spouse & Children' && (
+                  <div className="border-t border-[#3B322B] pt-2 space-y-1.5">
+                    <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#F08E8E]">Citadel Actions</div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {selectedEntity.id === 'entity_spouse' && campaign.dynasty.spouseName && (
+                        <>
+                          <button type="button" onClick={() => onHouseholdAction('gift_spouse')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Give Gift</button>
+                          <button type="button" onClick={() => onHouseholdAction('tavern_spouse')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">Share a Drink</button>
+                          <button type="button" onClick={() => onHouseholdAction('strike_spouse')} className="col-span-2 px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Strike Spouse</button>
+                        </>
+                      )}
+                      {selectedEntity.id.startsWith('entity_heir_') && (
+                        <>
+                          <button type="button" onClick={() => onHouseholdAction('strike_heir', selectedEntity.id.replace('entity_heir_', ''))} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Strike Heir</button>
+                          <button type="button" onClick={() => onNavigateTheater('polity')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#4A3E33] bg-[#1A1620] text-[#EAE1D0]">Tutor in Polity</button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {onHouseholdAction && selectedEntity.id === 'entity_domus_villa' && (
+                  <div className="border-t border-[#3B322B] pt-2 space-y-1.5">
+                    <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#F08E8E]">Citadel Actions</div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button type="button" disabled={campaign.slaves.length === 0} onClick={() => onHouseholdAction('beat_slave', campaign.slaves[0]?.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] disabled:opacity-40">Beat a Slave</button>
+                      <button type="button" disabled={!campaign.pets.some((p) => p.tamed)} onClick={() => onHouseholdAction('kill_pet', campaign.pets.find((p) => p.tamed)?.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] disabled:opacity-40">Kill a Pet</button>
+                    </div>
+                  </div>
                 )}
               </div>
             </div>

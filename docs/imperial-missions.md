@@ -88,3 +88,24 @@ The briefing voice and structure are inspired by the Atlantis research logs:
 - `Atlantic Research/Logs/2025-10-20-deepseek.md` — the Imperator and the Manus Velium directing agents ("You will work with the *Concilium Providentiae* to model the threat…" / "Activate the Vetting Agent… Their first task is…").
 
 Markus Vellus is the game's own strategic counsel character (not from the logs); his briefings are written in the analytical register the in-game Codex already uses for him.
+
+## 8. News missions — plan it yourself
+
+When a live news dispatch is brought to Markus Vellus and the Imperator, the player
+no longer files a generic standing mandate: they **write the plan** in the chat field
+on the War Table. The plan is judged on what it actually says:
+
+| Score | What drives it |
+| :--- | :--- |
+| **Strength** | Might, Brawling, arena wins, tamed beasts, agents, and concrete assets (legion, swarm, drone, strike) |
+| **Insight** | Intellect, Jurisprudence, scandals uncovered, operatives, sleeper cells, and named intelligence methods (recon, source, records) |
+| **Strategy** | Cunning, Persuasion, schemes/laws, plan length and steps, and levers (cover, timing, fallback, sanction) |
+| **Blowback** | Target garrison, opposition, ethical debt, risk words (massacre, terror, purge), minus cover/deniability |
+
+- **Success chance** = `25 + 0.25·Strength + 0.22·Insight + 0.28·Strategy − 0.25·Blowback + 0.25·(PlanQuality − 50)`, clamped 5–95%. A deterministic roll decides it; a detailed plan moves the number, it does not ignore it.
+- **Operational cost** is shown up front and must be paid.
+- The after-action report keeps the plan, every score, the roll, the material outcome, and two separate verdicts.
+
+**Verdicts.** The Imperator judges **morality with the throne's temperament**: a sadistic Imperator applauds an evil method, a benevolent one condemns it — and a failure is judged alongside the method. **Markus Vellus is neutral to wickedness** and judges **Machiavellian competence** instead: deniability, leverage, and low blowback. A beautiful-but-cruel plan that works may still displease a benevolent throne, and a moral-but-naive plan will draw Markus's contempt whatever the Imperator thinks.
+
+Code: `src/game/missionPlannerEngine.ts` (`assessMissionPlan`, `executeMissionPlan`); UI in `src/components/WarTableView.tsx`; reports persisted in `campaign.missionReports` / `campaign.lastMissionReport`.

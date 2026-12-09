@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   advanceGlobalCycle,
+  clamp,
+  conductSlaveRaid,
   craftRecipe,
   createInitialCampaign,
   declareAlliance,
@@ -9,6 +11,7 @@ import {
   draftTargetedCustomLaw,
   establishTradeRoute,
   evaluateEnding,
+  imperatorRaidReaction,
   executeShadowScheme,
   leverageRivalScandal,
   resolveNarrativeChoice,
@@ -22,6 +25,42 @@ const defaultProfile = {
   companionId: 'justiciar' as const,
   sigilId: 'trident' as const,
 };
+
+
+test('slave raids need no office and the Imperator reacts by temperament', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const nation = base.nations.find((n) => n.stance !== 'subjugated')!;
+  const aspirans = conductSlaveRaid(base, nation.id, false);
+  assert.equal(aspirans.slaves.length, base.slaves.length + 1, 'aspirans may raid');
+
+  const sad = { ...base, imperatorWickedness: 80, imperialSuspicion: 20, dinarii: 500 };
+  const raidedSad = conductSlaveRaid(sad, nation.id, false);
+  assert.ok(raidedSad.dinarii > 500, 'a sadistic Imperator rewards the raid');
+  assert.ok(raidedSad.imperialSuspicion < 20, 'applause cools suspicion');
+  assert.match(raidedSad.markusBriefing, /applauds/i);
+
+  const ben = { ...base, imperatorWickedness: -80, imperialSuspicion: 10, dinarii: 500 };
+  const raidedBen = conductSlaveRaid(ben, nation.id, false);
+  assert.ok(raidedBen.dinarii < 500, 'a benevolent Imperator fines the raid');
+  assert.ok(raidedBen.imperialSuspicion > 10, 'condemnation raises suspicion');
+  assert.match(raidedBen.markusBriefing, /condemns/i);
+});
+
+test('imperatorRaidReaction preview matches success and failure', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const sad = { ...base, imperatorWickedness: 90 };
+  assert.equal(imperatorRaidReaction(sad, true).approved, true);
+  assert.equal(imperatorRaidReaction(sad, true).dinariiDelta, 45);
+  assert.equal(imperatorRaidReaction(sad, false).dinariiDelta, 0);
+
+  const ben = { ...base, imperatorWickedness: -90 };
+  assert.equal(imperatorRaidReaction(ben, false).approved, false);
+  assert.equal(imperatorRaidReaction(ben, false).dinariiDelta, -60);
+  assert.equal(imperatorRaidReaction(ben, false).suspicionDelta, 12);
+
+  const prag = { ...base, imperatorWickedness: 0 };
+  assert.equal(imperatorRaidReaction(prag, true).dinariiDelta, 15);
+});
 
 test('trade routes generate net Dinarii and route 5% semantic tax (§A.7) to AMS Treasury', () => {
   let state = createInitialCampaign(defaultProfile);
@@ -137,4 +176,12 @@ test('the Imperium is open-ended: total dominance never ends the game', () => {
     }),
     'codex_infamiae_exile'
   );
+});
+
+test('clamp contains NaN / non-number inputs so one bad field cannot poison state', () => {
+  assert.equal(clamp(NaN, 12, 100), 12);
+  assert.equal(clamp(undefined as unknown as number, 12, 100), 12);
+  assert.equal(clamp(Infinity, 0, 100), 100);
+  assert.equal(clamp(-Infinity, 0, 100), 0);
+  assert.equal(clamp(42, 0, 100), 42, 'finite values keep their exact behaviour');
 });

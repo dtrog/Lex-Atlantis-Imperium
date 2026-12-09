@@ -1,5 +1,13 @@
 import { appendCulturaeEvent, createInitialCulturaeEntries } from './culturaeEngine';
-import { initialImperatorWickedness, stepImperatorTemperament } from './imperatorTemperament';
+import { getImperatorMood, initialImperatorWickedness, stepImperatorTemperament } from './imperatorTemperament';
+import { settleAtrocityDebt } from './atrocityDebt';
+import { applyMaintenance } from './maintenance';
+import { publicMoodLine } from './npcSentiment';
+import { stepArenaDemand } from './arenaCircuitEngine';
+import { stepFamilyLife } from './familyLifeEngine';
+import { stepAuthorityLife } from './authorityLifeEngine';
+import { initialTavernState, stepTavern } from './tavernEngine';
+import { initialViceState, stepVice } from './viceEngine';
 import { generatePersona } from './characterGeneration';
 import { grantDeployedFighterXp } from './fighterProgression';
 import { canPerformAction } from './actionGating';
@@ -78,6 +86,10 @@ export const ALL_IMPERIAL_LAWS = [...IMPERIAL_LAWS, ...OPTIMIZED_IMPERIAL_LAWS];
 export const ALL_CUSTOM_CLAUSES = [...CUSTOM_LAW_CLAUSES, ...OPTIMIZED_CUSTOM_CLAUSES];
 
 export function clamp(val: number, min: number, max: number): number {
+  // A single missing/NaN field must not turn every derived number into NaN and
+  // then be persisted by the autosave. Non-finite inputs collapse to the bound
+  // instead of propagating (Infinity still clamps to the nearest bound).
+  if (typeof val !== 'number' || Number.isNaN(val)) return min;
   return Math.max(min, Math.min(max, val));
 }
 
@@ -421,7 +433,9 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     wonderWeapons: [],
     powerPlants: [],
     researchedTechs: [],
-    energyStockpile: 0,
+    // A small starting charge lets the player open a first research lane
+    // before the Scientist office (or a power plant) is available.
+    energyStockpile: 60,
     swarmLanguages: [],
     linguaFrancaAdopted: false,
     deeds: [],
@@ -444,6 +458,8 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     activeAllySupport: null,
     gladiatorWins: 0,
     imperatorWickedness: initialImperatorWickedness(profile),
+    tavernState: initialTavernState(),
+    viceState: initialViceState({ imperatorWickedness: initialImperatorWickedness(profile) } as CampaignState),
     polityTick: 1,
     endingReached: null,
     epiloguesReached: [],
@@ -567,6 +583,15 @@ const SLEEPER_CODENAMES = [
   'Magister-Silens',
 ];
 
+/**
+ * A sleeper cell is a finite asset, not a free dominance faucet. Waking one
+ * costs handlers and safehouses; every operation burns cover, so a cell that
+ * has done its work must be replaced rather than re-cranked forever.
+ */
+const SLEEPER_ACTIVATION_COST = 40;
+const SLEEPER_ACTIVATION_LOYALTY = 30;
+const SLEEPER_BURN_LOYALTY = 25;
+
 function targetLabel(campaign: CampaignState, targetId: string, targetKind: SleeperTargetKind): string {
   if (targetKind === 'faction') {
     return campaign.rivalFactions.find((f) => f.id === targetId)?.name ?? targetId;
@@ -618,6 +643,19 @@ export function activateSleeperCell(campaign: CampaignState, cellId: string): Ca
   if (!gate.allowed) return { ...campaign, markusBriefing: gate.reason };
   const cell = campaign.sleeperCells.find((c) => c.id === cellId);
   if (!cell || cell.status !== 'dormant') return campaign;
+  // A cell that has burned too much cover will not answer the recall at all.
+  if (cell.loyalty < SLEEPER_ACTIVATION_LOYALTY) {
+    return {
+      ...campaign,
+      markusBriefing: `“${cell.codename} is burned (loyalty ${cell.loyalty}). Its surviving agents will not answer a recall — plant a new asset instead.”`,
+    };
+  }
+  if (campaign.dinarii < SLEEPER_ACTIVATION_COST) {
+    return {
+      ...campaign,
+      markusBriefing: `“Waking ${cell.codename} needs ${SLEEPER_ACTIVATION_COST} DA in safehouses and handler fees. You have ${campaign.dinarii}.”`,
+    };
+  }
 
   const nextCells = campaign.sleeperCells.map((c) =>
     c.id === cellId ? { ...c, status: 'active' as const } : c
@@ -625,8 +663,9 @@ export function activateSleeperCell(campaign: CampaignState, cellId: string): Ca
 
   const next: CampaignState = {
     ...campaign,
+    dinarii: campaign.dinarii - SLEEPER_ACTIVATION_COST,
     sleeperCells: nextCells,
-    markusBriefing: `“${cell.codename} is awake and awaiting your order inside ${targetLabel(campaign, cell.targetId, cell.targetKind)}.”`,
+    markusBriefing: `“-${SLEEPER_ACTIVATION_COST} DA to wake ${cell.codename}. It awaits your order inside ${targetLabel(campaign, cell.targetId, cell.targetKind)} — use it well; its cover is finite.”`,
   };
   return next;
 }
@@ -717,9 +756,12 @@ export function instructSleeperCell(
     }
   }
 
-  // The cell burns its cover and returns to dormancy, ready for reactivation.
+  // The cell burns its cover and returns to dormancy — a finite, not renewable,
+  // asset. Once loyalty falls below the recall threshold it must be replaced.
   const nextCells = campaign.sleeperCells.map((c) =>
-    c.id === cellId ? { ...c, status: 'dormant' as const, loyalty: Math.max(30, c.loyalty - 10) } : c
+    c.id === cellId
+      ? { ...c, status: 'dormant' as const, loyalty: Math.max(0, c.loyalty - SLEEPER_BURN_LOYALTY) }
+      : c
   );
 
   const next: CampaignState = {
@@ -943,7 +985,10 @@ export function completeFiveYearPlan(campaign: CampaignState, planId: string): C
 
   // The wonder-weapons plan delivers the first undeveloped, tech-unblocked weapon.
   const nextWeapon = WUNDERWAFFEN_CATALOG.find(
-    (w) => !campaign.wonderWeapons.includes(w.id) && (!w.requiresTech || campaign.researchedTechs.includes(w.requiresTech))
+    (w) =>
+      !campaign.wonderWeapons.includes(w.id) &&
+      (!w.requiresTech || campaign.researchedTechs.includes(w.requiresTech)) &&
+      (w.requiresTechs ?? []).every((id) => campaign.researchedTechs.includes(id))
   );
   const gainedWeapon = nextWeapon ? nextWeapon.id : null;
 
@@ -1171,15 +1216,43 @@ export function applyImperialDictate(campaign: CampaignState, lawId: string): Ca
   return state;
 }
 
+/**
+ * Repealing a Volumen costs the Curia's silence in silver and claws back the
+ * Dominance the dictate bought — otherwise dictate → repeal → re-dictate was a
+ * free +3 Dominance per click with no cost and no cooldown. The dictate's other
+ * effects are one-way: repealing a law never un-commits the deed it licensed.
+ */
+export const DICTATE_REPEAL_COST = 150;
+
+/** The Dominance a dictate actually hands out (positive amounts only). */
+function dictatedDominanceValue(lawId: string): number {
+  const dictate = getImperialDictate(lawId);
+  if (!dictate) return 0;
+  return dictate.effects.reduce(
+    (sum, effect) => (effect.kind === 'dominance' && effect.amount > 0 ? sum + effect.amount : sum),
+    0
+  );
+}
+
 /** Repeals a previously dictated Volumen law. Only the Imperator may repeal. */
 export function repealImperialDictate(campaign: CampaignState, lawId: string): CampaignState {
   if (campaign.currentOfficeId !== 'imperator') return campaign;
+  if (!campaign.imperialDictates.includes(lawId)) return campaign;
   const dictate = getImperialDictate(lawId);
+  if (campaign.dinarii < DICTATE_REPEAL_COST) {
+    return {
+      ...campaign,
+      markusBriefing: `“To unmake ${dictate?.clauseCode ?? lawId} you must buy the Curia's silence — ${DICTATE_REPEAL_COST} DA. You have ${campaign.dinarii}.”`,
+    };
+  }
+  const grantedDominance = dictatedDominanceValue(lawId);
   return {
     ...campaign,
+    dinarii: campaign.dinarii - DICTATE_REPEAL_COST,
+    dominance: clamp(campaign.dominance - grantedDominance, 0, 100),
     imperialDictates: campaign.imperialDictates.filter((id) => id !== lawId),
     lineageLaws: campaign.lineageLaws.filter((id) => id !== lawId),
-    markusBriefing: `The Imperator has repealed ${dictate?.clauseCode ?? lawId} — ${dictate?.title ?? ''}.`,
+    markusBriefing: `The Imperator has repealed ${dictate?.clauseCode ?? lawId} — ${dictate?.title ?? ''} (−${DICTATE_REPEAL_COST} DA, −${grantedDominance}% Dominance). The rest of its deeds stand.`,
   };
 }
 
@@ -1541,14 +1614,89 @@ function generateSlave(campaign: CampaignState, origin: string, idx: number): Sl
   };
 }
 
+export interface SlaveRaidReaction {
+  mood: 'benevolent' | 'pragmatic' | 'sadistic';
+  approved: boolean;
+  dinariiDelta: number;
+  suspicionDelta: number;
+  summary: string;
+  message: string;
+}
+
+/**
+ * The Imperator's verdict on a slave raid. A sadistic throne applauds the act
+ * (and rewards a clean raid); a benevolent throne condemns it and fines the
+ * sovereign; a pragmatic throne simply counts the result. The player sees the
+ * same verdict previewed on the War Table before ordering the raid.
+ */
+export function imperatorRaidReaction(campaign: CampaignState, success: boolean): SlaveRaidReaction {
+  const mood = getImperatorMood(campaign.imperatorWickedness ?? 0);
+  if (mood === 'sadistic') {
+    return success
+      ? {
+          mood,
+          approved: true,
+          dinariiDelta: 45,
+          suspicionDelta: -5,
+          summary: 'Imperator applauds: +45 DA, −5 suspicion',
+          message:
+            'The Imperator applauds from the throne. “At last, a sovereign who understands the value of a chain.” A purse of 45 DA follows the raid.',
+        }
+      : {
+          mood,
+          approved: true,
+          dinariiDelta: 0,
+          suspicionDelta: 4,
+          summary: 'Imperator applauds the cruelty, not the failure: +4 suspicion',
+          message:
+            'The Imperator enjoyed the attempt but not the rout. “Cruelty is cheap. Competence is the expensive part.” Suspicion rises.',
+        };
+  }
+  if (mood === 'benevolent') {
+    return {
+      mood,
+      approved: false,
+      dinariiDelta: -60,
+      suspicionDelta: 12,
+      summary: 'Imperator condemns: −60 DA, +12 suspicion',
+      message:
+        'The Imperator condemns the raid. “We do not build an Imperium out of kidnapped people.” A fine of 60 DA is levied and the throne remembers.',
+    };
+  }
+  return success
+    ? {
+        mood,
+        approved: true,
+        dinariiDelta: 15,
+        suspicionDelta: -2,
+        summary: 'Imperator counts the ledger: +15 DA, −2 suspicion',
+        message: 'The Imperator reads the ledger, not the screams. “Adequate. The captives will work.”',
+      }
+    : {
+        mood,
+        approved: false,
+        dinariiDelta: -20,
+        suspicionDelta: 4,
+        summary: 'Imperator is unmoved by failure: −20 DA, +4 suspicion',
+        message: 'The Imperator is unmoved by the failure. “Do not bring me excuses and empty chains.”',
+      };
+}
+
+function applyRaidReaction(campaign: CampaignState, reaction: SlaveRaidReaction): CampaignState {
+  return {
+    ...campaign,
+    dinarii: clamp(campaign.dinarii + reaction.dinariiDelta, 0, Number.MAX_SAFE_INTEGER),
+    imperialSuspicion: clamp((campaign.imperialSuspicion ?? 0) + reaction.suspicionDelta, 0, 100),
+    markusBriefing: campaign.markusBriefing + ' ' + reaction.message,
+  };
+}
+
 /** Orders a slave raid (delegated to the Manciparius) or joins it personally. */
 export function conductSlaveRaid(
   campaign: CampaignState,
   targetNationId: string,
   join = false
 ): CampaignState {
-  const gate = canPerformAction(campaign, 'slave_raid');
-  if (!gate.allowed) return { ...campaign, markusBriefing: gate.reason };
   const nation = campaign.nations.find((n) => n.id === targetNationId);
   if (!nation || nation.stance === 'subjugated') return campaign;
 
@@ -1556,7 +1704,7 @@ export function conductSlaveRaid(
     const power = (campaign.characterStats.might ?? 5) * 4 + (campaign.civicSkills.brawling ?? 0) * 6;
     const dc = 30 + nation.garrisonPower * 14;
     if (power < dc) {
-      return {
+      const failed: CampaignState = {
         ...campaign,
         dinarii: Math.max(0, campaign.dinarii - 30),
         dominance: clamp(campaign.dominance - 2, 0, 100),
@@ -1567,9 +1715,10 @@ export function conductSlaveRaid(
         },
         markusBriefing: `“The raid on ${nation.name} turned against you — the garrison routed our slavers (-30 DA).”`,
       };
+      return applyRaidReaction(failed, imperatorRaidReaction(campaign, false));
     }
     const captives = [generateSlave(campaign, nation.name, 0), generateSlave(campaign, nation.name, 1)];
-    return recordDeed(advanceWarAgainstConventions({
+    const raided = recordDeed(advanceWarAgainstConventions({
       ...campaign,
       slaves: [...campaign.slaves, ...captives],
       dominance: clamp(campaign.dominance + 2, 0, 100),
@@ -1584,6 +1733,7 @@ export function conductSlaveRaid(
       },
       markusBriefing: `“You led the raid on ${nation.name} yourself — two captives bound for the Imperium (+2 Slaves, +2% Dominance).”`,
     }, 6), 'slave_raid', `Led a slave raid on ${nation.name}.`);
+    return applyRaidReaction(raided, imperatorRaidReaction(campaign, true));
   }
 
   // Delegated to the Manciparius.
@@ -1597,7 +1747,7 @@ export function conductSlaveRaid(
         }
       : a
   );
-  return recordDeed(advanceWarAgainstConventions({
+  const raided = recordDeed(advanceWarAgainstConventions({
     ...campaign,
     slaves: [...campaign.slaves, captive],
     autonomousAgents: nextAgents,
@@ -1609,6 +1759,7 @@ export function conductSlaveRaid(
     },
     markusBriefing: `“Manciparius-V has returned from ${nation.name} with a fresh captive (+1 Slave). Grant citizenship, or keep them in service.”`,
   }, 4), 'slave_raid', `Ordered a slave raid on ${nation.name}.`);
+  return applyRaidReaction(raided, imperatorRaidReaction(campaign, true));
 }
 
 /** Converts a slave into a free citizen (an autonomous agent). */
@@ -2096,6 +2247,44 @@ export function decreeChildPunishmentAsImperator(
   return state;
 }
 
+/* -------------------------------------------------------------------------- */
+/* §A.7 AMS Trade Corridors — what a corridor actually clears after the Semantic */
+/* Tax, convoy upkeep, and the monopoly's own saturation. Without a sink, every  */
+/* new route was pure profit and the economy ran away from the player.          */
+/* -------------------------------------------------------------------------- */
+
+/** One-time cost to open a corridor (bribes, charters, berths). */
+export const TRADE_ROUTE_COST = 200;
+/** §A.7 AMS Semantic Tax paid on every corridor's gross yield. */
+export const TRADE_ROUTE_TAX_RATE = 0.05;
+/** Convoy crews, port exactions and garrison escorts: half the corridor's haul. */
+export const TRADE_ROUTE_UPKEEP_RATE = 0.5;
+/** Each additional corridor thins the monopoly's margin by 10% (congestion, arbitrage collapse). */
+export const TRADE_ROUTE_SATURATION = 0.1;
+
+/**
+ * The real economics of one AMS corridor at a given fleet size. `gross` is the
+ * corridor's raw haul; saturation shrinks it as lanes multiply, then upkeep and
+ * the semantic tax are deducted. Purely data-driven, so tuning the balance is a
+ * constant change rather than a rewrite of `advanceGlobalCycle`.
+ */
+export function computeRouteEconomics(
+  gross: number,
+  fleetSize: number
+): { gross: number; upkeep: number; semanticTax: number; net: number } {
+  const saturation = 1 / (1 + Math.max(0, fleetSize - 1) * TRADE_ROUTE_SATURATION);
+  const saturatedGross = Math.max(0, Math.round(gross * saturation));
+  const semanticTax = Math.max(1, Math.round(saturatedGross * TRADE_ROUTE_TAX_RATE));
+  const upkeep = Math.round(saturatedGross * TRADE_ROUTE_UPKEEP_RATE);
+  return {
+    gross: saturatedGross,
+    upkeep,
+    semanticTax,
+    // A badly run corridor can only ever be free, never a money pit to bankruptcy.
+    net: Math.max(0, saturatedGross - semanticTax - upkeep),
+  };
+}
+
 export function establishTradeRoute(
   campaign: CampaignState,
   fromNationId: string,
@@ -2104,7 +2293,7 @@ export function establishTradeRoute(
   if (fromNationId === toNationId) return campaign;
   const fromNation = campaign.nations.find((n) => n.id === fromNationId);
   const toNation = campaign.nations.find((n) => n.id === toNationId);
-  const cost = 110;
+  const cost = TRADE_ROUTE_COST;
 
   if (!fromNation || !toNation || campaign.dinarii < cost) return campaign;
 
@@ -2117,8 +2306,7 @@ export function establishTradeRoute(
 
   const mult = getTradeMultiplier(campaign);
   const grossYield = Math.round(((fromNation.tradeValue + toNation.tradeValue) / 2.2) * mult);
-  const semanticTax = Math.max(1, Math.round(grossYield * 0.05)); // §A.7 5% AMS Semantic Tax
-  const netYield = grossYield - semanticTax;
+  const economics = computeRouteEconomics(grossYield, campaign.tradeRoutes.length + 1);
 
   const next: CampaignState = {
     ...campaign,
@@ -2131,13 +2319,15 @@ export function establishTradeRoute(
         fromNationId,
         toNationId,
         resource: fromNation.primaryResource,
-        grossYield,
-        semanticTax,
-        netYield,
+        grossYield: economics.gross,
+        semanticTax: economics.semanticTax,
+        netYield: economics.net,
         active: true,
       },
     ],
-    markusBriefing: `“AMS shipping corridor opened between ${fromNation.capital} and ${toNation.capital} (+${netYield} DA/cycle after 5% §A.7 semantic tax).”`,
+    markusBriefing: `“AMS shipping corridor opened between ${fromNation.capital} and ${toNation.capital} (+${economics.net} DA/cycle after ${Math.round(
+      TRADE_ROUTE_UPKEEP_RATE * 100
+    )}% convoy upkeep and 5% §A.7 semantic tax).”`,
   };
   applyEndingState(next);
   return next;
@@ -2913,6 +3103,25 @@ export function resolveNewsCounterAction(campaign: CampaignState, eventId: strin
   return next;
 }
 
+/**
+ * The most Dominance an *idle* cycle can mint. Autonomous engines used to hand
+ * out +5–9 per tick with no player input, saturating the win meter by cycle 16.
+ * Idle drift is now tapered: full speed below 50, half speed below 75, and no
+ * idle gain at all above the feat-only line — past that, Dominance must be
+ * earned by player deeds (dictates, sieges, audiences, sleeper strikes).
+ * 18 → 100 by idling now takes ~40 cycles and stalls at 75 forever.
+ */
+export const IDLE_DOMINANCE_GAIN_CAP = 2;
+export const IDLE_DOMINANCE_TAPER_THRESHOLD = 50;
+export const IDLE_DOMINANCE_FEAT_ONLY_THRESHOLD = 75;
+
+/** How much Dominance a single idle cycle may add at a given level. */
+export function idleDominanceAllowance(dominance: number): number {
+  if (dominance >= IDLE_DOMINANCE_FEAT_ONLY_THRESHOLD) return 0;
+  if (dominance >= IDLE_DOMINANCE_TAPER_THRESHOLD) return Math.max(1, Math.floor(IDLE_DOMINANCE_GAIN_CAP / 2));
+  return IDLE_DOMINANCE_GAIN_CAP;
+}
+
 export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   const mult = getTradeMultiplier(campaign);
   let totalNet = 0;
@@ -2922,16 +3131,23 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   const updatedRoutes = campaign.tradeRoutes.map((route) => {
     const fromN = campaign.nations.find((n) => n.id === route.fromNationId);
     const toN = campaign.nations.find((n) => n.id === route.toNationId);
-    const isBlocked = fromN?.stance === 'hostile' && toN?.stance === 'hostile';
+    // A route is severed when EITHER endpoint is hostile — trade needs both sides
+    // willing. (Previously both had to be hostile, which made war nearly free.)
+    const isBlocked = fromN?.stance === 'hostile' || toN?.stance === 'hostile';
     if (isBlocked) return { ...route, active: false };
 
     const gross = Math.round((((fromN?.tradeValue ?? 100) + (toN?.tradeValue ?? 100)) / 2.2) * mult);
-    const tax = Math.max(1, Math.round(gross * 0.05));
-    const net = gross - tax;
-    totalNet += net;
-    totalTax += tax;
+    const economics = computeRouteEconomics(gross, campaign.tradeRoutes.length);
+    totalNet += economics.net;
+    totalTax += economics.semanticTax;
     nextResources[route.resource] = (nextResources[route.resource] ?? 0) + 1;
-    return { ...route, grossYield: gross, semanticTax: tax, netYield: net, active: true };
+    return {
+      ...route,
+      grossYield: economics.gross,
+      semanticTax: economics.semanticTax,
+      netYield: economics.net,
+      active: true,
+    };
   });
 
   const hostileCount = campaign.nations.filter((n) => n.stance === 'hostile').length;
@@ -2989,8 +3205,61 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
     withPlans.ethicalScore <= -40 || withPlans.alignment.tyranny >= 25
       ? accrueImperialSuspicion(withPlans, 10, '§4.2 Conduct contrary to the Imperator and the Imperium')
       : withPlans;
+  const dominanceBefore = campaign.dominance;
   const withPolity = stepOperatives(stepLegioHunger(stepImperialFinance(stepSlaveEconomy(accrueEnergy(stepAutonomousPolity(withSuspicion))))));
-  withPolity.oppositionPower = computeOppositionIndex(withPolity);
-  applyEndingState(withPolity);
-  return stepImperialMissions(stepImperatorTemperament(stepSpouseDynamics(stepInfrastructureThreats(withPolity))));
+  // Dominance is earned by deeds, not by the calendar. The autonomous polity may
+  // still advance the empire each cycle, but no idle cycle hands the throne more
+  // than the tapered idle allowance — player actions (dictates, sieges,
+  // audiences, sleeper strikes) bypass this cap and remain the real road to 100.
+  if (withPolity.dominance > dominanceBefore) {
+    withPolity.dominance = clamp(
+      Math.min(withPolity.dominance, dominanceBefore + idleDominanceAllowance(dominanceBefore)),
+      0,
+      100
+    );
+  }
+  // Opposition is persistent memory, not a pure recompute: ease it toward the
+  // current index so accumulated grievances (and atrocity debts) are not wiped
+  // every cycle.
+  const oppositionTarget = computeOppositionIndex(withPolity);
+  withPolity.oppositionPower = clamp(
+    Math.round(withPolity.oppositionPower + (oppositionTarget - withPolity.oppositionPower) * 0.25),
+    0,
+    100
+  );
+  // Debitum Cruentum: wicked debts come due as typed reprisals, and standing
+  // good works are charged from the treasury (unfunded ones decay into opposition).
+  const settled = settleAtrocityDebt(withPolity);
+  const maintained = applyMaintenance(settled.state);
+  const consequenceNotices = [...settled.reprisals, ...maintained.notices];
+  const withConsequences =
+    consequenceNotices.length > 0
+      ? {
+          ...maintained.state,
+          markusBriefing: [maintained.state.markusBriefing, ...consequenceNotices]
+            .filter(Boolean)
+            .join(' '),
+        }
+      : maintained.state;
+  // The realm reacts: public mood speaks back through the briefing.
+  const moodLine = publicMoodLine(withConsequences);
+  const withMood =
+    moodLine !== null
+      ? {
+          ...withConsequences,
+          markusBriefing: [withConsequences.markusBriefing, moodLine].filter(Boolean).join(' '),
+        }
+      : withConsequences;
+  applyEndingState(withMood);
+  return stepVice(
+    stepTavern(
+      stepAuthorityLife(
+        stepFamilyLife(
+          stepArenaDemand(
+            stepImperialMissions(stepImperatorTemperament(stepSpouseDynamics(stepInfrastructureThreats(withMood))))
+          )
+        )
+      )
+    )
+  );
 }

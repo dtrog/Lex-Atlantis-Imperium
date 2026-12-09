@@ -131,7 +131,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                         <p className="text-xs text-[#C6BAA6] mt-1">{item.description}</p>
                       </>
                     ) : (
-                      <div className="text-xs text-[#6E6458] mt-1 italic">Empty slot — buy, barter, steal, or forge</div>
+                      <div className="text-xs ink-meta mt-1 italic">Empty slot — buy, barter, steal, or forge</div>
                     )}
                   </div>
                 );

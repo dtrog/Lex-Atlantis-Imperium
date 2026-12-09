@@ -1280,7 +1280,8 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
             </div>
           </section>
 
-          {/* Imperial Dictates — dictate any Volumen of Lex Atlantis */}
+          {/* Imperial Dictates — only the Imperator has a usable action here. */}
+          {campaign.currentOfficeId === 'imperator' && (
           <section className="gothic-panel rounded-md p-5 space-y-3">
             <div className="border-b border-[#3B322B] pb-2.5 flex items-center justify-between gap-2">
               <div>
@@ -1349,6 +1350,7 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
               ));
             })()}
           </section>
+          )}
         </div>
       )}
 

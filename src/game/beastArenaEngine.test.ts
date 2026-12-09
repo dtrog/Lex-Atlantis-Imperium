@@ -8,7 +8,7 @@ import {
   enterSentientInArena,
   trainBeast,
 } from './beastArenaEngine';
-import type { CampaignState } from './types';
+import type { BeastCompanion, CampaignState } from './types';
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -79,4 +79,73 @@ test('the evil sovereign can send a slave into the arena', () => {
   assert.equal(res.ok, true);
   assert.equal(res.state.slaves.some((s) => s.id === slave.id), false, 'the victim is removed');
   assert.ok(res.state.ethicalScore < evil.ethicalScore, 'the act stains the soul');
+});
+
+// A single beast template with a fixed power so winChance is identical across
+// ids; only the id can change the roll trace.
+const arenaBeast = (id: string): BeastCompanion => ({
+  id,
+  name: id,
+  species: 'Test War Beast',
+  origin: 'Wild Beast',
+  summary: 'A test beast for the sand.',
+  costDinarii: 100,
+  tamed: true,
+  loyalty: 50,
+  stats: { maxHp: 60, attack: 15, armor: 3, moveRange: 3 },
+  abilityId: 'beast_maul',
+  mutations: [],
+});
+
+test('arena rolls hash the beast id, so same-length ids trace differently', () => {
+  const idA = 'beast_key_alpha'; // equal length…
+  const idB = 'beast_key_bravo'; // …but distinct content
+  assert.equal(idA.length, idB.length, 'the two keys share a length');
+
+  const base = rich();
+  const trace = (beast: BeastCompanion): boolean[] => {
+    const out: boolean[] = [];
+    for (let cycle = 0; cycle <= 120; cycle += 1) {
+      const state: CampaignState = { ...base, cycle, pets: [beast] };
+      const res = enterArenaCompetition(state, beast.id, 100);
+      out.push(res.state.dinarii > state.dinarii); // true === won
+    }
+    return out;
+  };
+
+  // Identical stats → identical winChance, so only the hashed id can differ.
+  assert.notDeepEqual(trace(arenaBeast(idA)), trace(arenaBeast(idB)), 'same-length ids must not share a roll trace');
+});
+
+test('the arena outcome is independent of the wager', () => {
+  const base = rich();
+  const hound = base.pets.find((b) => b.id === 'beast_molossian_hound')!;
+  for (let cycle = 0; cycle <= 100; cycle += 1) {
+    const state: CampaignState = { ...base, cycle };
+    const low = enterArenaCompetition(state, hound.id, 10);
+    const high = enterArenaCompetition(state, hound.id, 500);
+    assert.equal(low.state.gladiatorWins, high.state.gladiatorWins, `outcome must not depend on wager (cycle ${cycle})`);
+  }
+});
+
+test('the sentient arena outcome is independent of the wager', () => {
+  const slave = {
+    id: 'slave_arena_seed',
+    name: 'Draven',
+    gender: 'male' as const,
+    origin: 'Test',
+    capturedCycle: 0,
+    stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+    working: false,
+    health: 80,
+    workRate: 40,
+    rations: 'full' as const,
+  };
+  for (let cycle = 0; cycle <= 100; cycle += 1) {
+    const base = { ...rich(), cycle, ethicalScore: -60, slaves: [slave] };
+    const low = enterSentientInArena(base, slave.id, 'slave', 10);
+    const high = enterSentientInArena(base, slave.id, 'slave', 500);
+    // dominance (+2 survive / +4 die) reflects the roll, not the wager.
+    assert.equal(low.state.dominance, high.state.dominance, `survival must not depend on wager (cycle ${cycle})`);
+  }
 });

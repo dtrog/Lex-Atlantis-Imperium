@@ -1,17 +1,49 @@
-import { luckOf } from './attributes';
-import { getOfficeDef } from './polityEngine';
+import { LUCK_NEUTRAL, luckOf } from './attributes';
+import { RESOURCE_META } from './data';
+import { DOCTRINAL_OFFICES, getOfficeDef } from './polityEngine';
 import {
   createInitialHandoffs,
   createInitialSwarmComms,
   createInitialSwarms,
   enrichAgentsWithSpecializations,
 } from './swarmEngine';
-import { ActiveTheater, CampaignState, CombatState, ImperialLaw, TraitId } from './types';
+import {
+  ActiveTheater,
+  AgentSwarm,
+  AtrocityDebtEntry,
+  AutonomousAgent,
+  CampaignState,
+  CharacterStats,
+  CombatState,
+  DoctrinalOfficeId,
+  ImperialLaw,
+  MaintenanceObligation,
+  ResourceId,
+  SwarmCommsMessage,
+  TraitId,
+} from './types';
+import { initialTavernState } from './tavernEngine';
+import { initialViceState } from './viceEngine';
 
 export const SAVE_ARCHIVE_KEY = 'lex_atlantis_imperium_slots_v2';
 export const LEGACY_AUTOSAVE_KEY = 'lex_atlantis_imperium_save_v2';
 export const MANUAL_SLOT_IDS = ['slot_1', 'slot_2', 'slot_3', 'slot_4', 'slot_5', 'slot_6'] as const;
 export type SaveSlotId = 'autosave' | (typeof MANUAL_SLOT_IDS)[number];
+
+/**
+ * Current on-disk save schema version. Bump this whenever `CampaignState` gains
+ * a field that the loader cannot infer, and add a migration below.
+ *
+ * 1 — legacy single-slot autosave (`LEGACY_AUTOSAVE_KEY`): a bare
+ *     `CampaignState` with no envelope.
+ * 2 — `SaveGamePayload` envelope first written by the multi-slot archive.
+ * 3 — envelope + exhaustive per-field normalization (`normalizeCampaign`) and a
+ *     migration registry, so saves older than the current build are repaired
+ *     instead of rejected.
+ */
+export const SAVE_SCHEMA_VERSION = 3;
+/** The oldest schema this build knows how to migrate from. */
+export const MIN_SUPPORTED_SAVE_VERSION = 1;
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -20,7 +52,8 @@ export interface StorageLike {
 }
 
 export interface SaveGamePayload {
-  version: 2;
+  /** Schema version this payload was written with (see `SAVE_SCHEMA_VERSION`). */
+  version: number;
   savedAt: string;
   label: string;
   campaign: CampaignState;
@@ -83,155 +116,828 @@ export function isValidCombatState(value: unknown): value is CombatState {
   );
 }
 
-export function normalizeCampaignState(
+type RawRecord = Record<string, unknown>;
+
+function isRawRecord(value: unknown): value is RawRecord {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * A required number from a save. JSON turns NaN into `null`, and hand-edited or
+ * pre-repair files may carry `null`/strings/Infinity. Anything non-finite falls
+ * back so one bad field cannot poison later arithmetic.
+ */
+function finiteNumber(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+function booleanOr(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+function stringOr(value: unknown, fallback: string): string {
+  return typeof value === 'string' ? value : fallback;
+}
+
+function nullableString(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+function nullableRecord(value: unknown): Record<string, unknown> | null {
+  return isRawRecord(value) ? value : null;
+}
+
+/** Keep only the object entries of a collection; a non-array (null, object, string) becomes `[]`. */
+function objectArray<T>(value: unknown): T[] {
+  return Array.isArray(value) ? (value.filter(isRawRecord) as T[]) : [];
+}
+
+/** Keep only the string entries of a collection; a non-array becomes `[]`. */
+function stringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
+
+/** A record with a fixed numeric key set, backfilling missing/garbage keys from `fallback`. */
+function numberRecord<K extends string>(
+  value: unknown,
+  fallback: () => Record<K, number>
+): Record<K, number> {
+  const base = fallback();
+  if (!isRawRecord(value)) return base;
+  for (const key of Object.keys(base) as K[]) {
+    base[key] = finiteNumber(value[key], base[key]);
+  }
+  return base;
+}
+
+/** The neutral mid-value used for a missing character stat (see attributes.ts `statValue`). */
+const NEUTRAL_STAT = 6;
+
+const DEFAULT_RESOURCES: Record<ResourceId, number> = {
+  promethium: 0,
+  aetherCores: 0,
+  sovereignGold: 0,
+  voidShards: 0,
+};
+
+const DEFAULT_MARKET_PRICES: Record<ResourceId, number> = {
+  promethium: RESOURCE_META.promethium.basePrice,
+  aetherCores: RESOURCE_META.aetherCores.basePrice,
+  sovereignGold: RESOURCE_META.sovereignGold.basePrice,
+  voidShards: RESOURCE_META.voidShards.basePrice,
+};
+
+const DOCTRINAL_OFFICE_IDS = new Set<string>(DOCTRINAL_OFFICES.map((office) => office.id));
+
+/** A string from a save that must be a known doctrinal office, else the starting office. */
+function normalizeOfficeId(value: unknown): DoctrinalOfficeId {
+  return typeof value === 'string' && DOCTRINAL_OFFICE_IDS.has(value)
+    ? (value as DoctrinalOfficeId)
+    : 'aspirans';
+}
+
+const VALID_VISUAL_THEMES = new Set<string>([
+  'imperial_gold',
+  'cyber_cyan',
+  'crimson_siege',
+  'obsidian_eclipse',
+]);
+
+const VALID_SPOUSE_MOODS = new Set<string>(['content', 'restless', 'resentful', 'vengeful', 'broken']);
+
+const VALID_BOND_STATUSES = new Set<string>([
+  'Nemesis',
+  'Rival',
+  'Acquaintance',
+  'Friend',
+  'Confidant',
+  'Sworn Partner',
+]);
+
+/**
+ * One normalizer per `CampaignState` field.
+ *
+ * The mapped type makes the registry exhaustive: adding a field to
+ * `CampaignState` without adding its repair here is a compile error, which is
+ * the whole point — a future required field must never brick an old save.
+ * Normalizers receive the raw (untrusted) value plus the cloned campaign for
+ * cross-field defaults, and must always return a safe value.
+ */
+type CampaignFieldNormalizer = (value: unknown, raw: CampaignState) => unknown;
+
+const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNormalizer> = {
+  // --- Identity & progression ---------------------------------------------
+  // These core objects are validated by `isValidCampaignState` before the
+  // normalizer runs, so they are preserved as-is.
+  profile: (value) => value,
+  cycle: (value) => finiteNumber(value, 1),
+  act: (value) => finiteNumber(value, 1),
+  dominance: (value) => finiteNumber(value, 0),
+  oppositionPower: (value) => finiteNumber(value, 0),
+  dinarii: (value) => finiteNumber(value, 0),
+  amsTreasury: (value) => finiteNumber(value, 0),
+  personalDebt: (value) => finiteNumber(value, 0),
+  imperialTreasury: (value) => finiteNumber(value, 2000),
+  imperialDebt: (value) => finiteNumber(value, 0),
+  debtCrisis: (value) => booleanOr(value, false),
+  debtCrisisCycles: (value) => finiteNumber(value, 0),
+  newIdentity: (value) => nullableRecord(value),
+  xp: (value) => finiteNumber(value, 0),
+  level: (value) => finiteNumber(value, 1),
+  skillPoints: (value) => finiteNumber(value, 0),
+  unlockedSkillIds: (value) => stringArray(value),
+  resources: (value) => numberRecord<ResourceId>(value, () => ({ ...DEFAULT_RESOURCES })),
+  marketPrices: (value) => numberRecord<ResourceId>(value, () => ({ ...DEFAULT_MARKET_PRICES })),
+  nations: (value) =>
+    Array.isArray(value)
+      ? value.filter((nation) => isRawRecord(nation) && typeof nation.id === 'string')
+      : [],
+  rivalFactions: (value) => objectArray(value),
+  draftedCustomLaws: (value) => objectArray(value),
+  tradeRoutes: (value) => objectArray(value),
+  enactedLawIds: (value) => stringArray(value),
+  inventory: (value) => objectArray(value),
+  equipped: (value) => {
+    const equipped = isRawRecord(value) ? value : {};
+    const item = (slot: unknown) => nullableRecord(slot);
+    return {
+      weapon: item(equipped.weapon),
+      armor: item(equipped.armor),
+      relic: item(equipped.relic),
+      aiCore: item(equipped.aiCore),
+    };
+  },
+  alignment: (value) => {
+    const alignment = isRawRecord(value) ? value : {};
+    return {
+      ...alignment,
+      tyranny: finiteNumber(alignment.tyranny, 0),
+      shadow: finiteNumber(alignment.shadow, 0),
+      symbiosis: finiteNumber(alignment.symbiosis, 0),
+      ethicalDebt: finiteNumber(alignment.ethicalDebt, 0),
+    };
+  },
+  resolvedChapterIds: (value) => stringArray(value),
+  lastNarrativeOutcome: (value) => nullableString(value),
+  markusBriefing: (value) => stringOr(value, ''),
+  stats: (value) => {
+    const stats = isRawRecord(value) ? value : {};
+    // Preserve any counter a newer build may have added, then repair the known
+    // ones (a missing/NaN stat must not poison later arithmetic).
+    return {
+      ...stats,
+      siegesWon: finiteNumber(stats.siegesWon, 0),
+      regulatorsAssassinated: finiteNumber(stats.regulatorsAssassinated, 0),
+      combosDetonated: finiteNumber(stats.combosDetonated, 0),
+      schemesExecuted: finiteNumber(stats.schemesExecuted, 0),
+      itemsCrafted: finiteNumber(stats.itemsCrafted, 0),
+      lawsDrafted: finiteNumber(stats.lawsDrafted, 0),
+      scandalsUncovered: finiteNumber(stats.scandalsUncovered, 0),
+      autonomousMissionsCompleted: finiteNumber(stats.autonomousMissionsCompleted, 0),
+      brawlsWon: finiteNumber(stats.brawlsWon, 0),
+      theftsPulled: finiteNumber(stats.theftsPulled, 0),
+      manipulationsPulled: finiteNumber(stats.manipulationsPulled, 0),
+    };
+  },
+  ethicalScore: (value) => finiteNumber(value, 0),
+  characterStats: (value) => {
+    const stats = isRawRecord(value) ? (value as Partial<CharacterStats>) : {};
+    return {
+      ...stats,
+      might: finiteNumber(stats.might, NEUTRAL_STAT),
+      agility: finiteNumber(stats.agility, NEUTRAL_STAT),
+      intellect: finiteNumber(stats.intellect, NEUTRAL_STAT),
+      charisma: finiteNumber(stats.charisma, NEUTRAL_STAT),
+      cunning: finiteNumber(stats.cunning, NEUTRAL_STAT),
+      resilience: finiteNumber(stats.resilience, NEUTRAL_STAT),
+      // Saves made before luck existed get the neutral baseline (attributes.ts).
+      luck: luckOf(stats),
+    };
+  },
+  civicSkills: (value) => {
+    const skills = isRawRecord(value) ? value : {};
+    return {
+      ...skills,
+      brawling: finiteNumber(skills.brawling, 0),
+      stealthThievery: finiteNumber(skills.stealthThievery, 0),
+      persuasion: finiteNumber(skills.persuasion, 0),
+      bartering: finiteNumber(skills.bartering, 0),
+      blacksmithing: finiteNumber(skills.blacksmithing, 0),
+      jurisprudence: finiteNumber(skills.jurisprudence, 0),
+    };
+  },
+  marketListings: (value) =>
+    Array.isArray(value)
+      ? value
+          .filter(
+            (listing) =>
+              isRawRecord(listing) &&
+              typeof listing.id === 'string' &&
+              isRawRecord(listing.item) &&
+              typeof listing.item.id === 'string'
+          )
+          .map((listing) => {
+            const item = listing.item as RawRecord;
+            return {
+              ...listing,
+              item: { ...item, bonuses: isRawRecord(item.bonuses) ? item.bonuses : {} },
+              buyPrice: finiteNumber(listing.buyPrice, 50),
+              stealDifficulty: finiteNumber(listing.stealDifficulty, 50),
+              stock: finiteNumber(listing.stock, 0),
+              // lifeSimEngine iterates this with Object.entries.
+              barterMaterials: isRawRecord(listing.barterMaterials) ? listing.barterMaterials : {},
+            };
+          })
+      : [],
+  vetting: (value) => {
+    const vetting = isRawRecord(value) ? value : {};
+    return {
+      ...vetting,
+      completed: booleanOr(vetting.completed, false),
+      passedInquiryIds: stringArray(vetting.passedInquiryIds),
+      duelWon: booleanOr(vetting.duelWon, false),
+      vettingAgentName: stringOr(vetting.vettingAgentName, 'Examinator-III'),
+      verdictNote: nullableString(vetting.verdictNote),
+    };
+  },
+  currentOfficeId: (value) => normalizeOfficeId(value),
+  unlockedOfficeIds: (value) => {
+    const offices = stringArray(value).filter((id) => DOCTRINAL_OFFICE_IDS.has(id));
+    return offices.length > 0 ? (offices as DoctrinalOfficeId[]) : ['aspirans'];
+  },
+  officeApplications: (value) => objectArray(value),
+  autonomousAgents: (value) =>
+    objectArray<AutonomousAgent>(value)
+      // An agent without a stable id/name cannot be referenced by swarms or the
+      // household engines; drop it rather than crash on the first roster scan.
+      .filter((agent) => typeof agent?.id === 'string' && typeof agent.name === 'string')
+      .map((agent) => {
+        const relationship: RawRecord = isRawRecord(agent.relationship) ? agent.relationship : {};
+        return {
+          ...agent,
+          energy: finiteNumber(agent.energy, 50),
+          loyalty: finiteNumber(agent.loyalty, 50),
+          dinarii: finiteNumber(agent.dinarii, 0),
+          ethicalScore: finiteNumber(agent.ethicalScore, 0),
+          completedMissions: finiteNumber(agent.completedMissions, 0),
+          officeTitle: stringOr(agent.officeTitle, 'Official'),
+          currentActivity: stringOr(agent.currentActivity, ''),
+          location: stringOr(agent.location, 'Atlantis'),
+          relationship: {
+            affinity: finiteNumber(relationship.affinity, 0),
+            bondStatus: VALID_BOND_STATUSES.has(relationship.bondStatus as string)
+              ? relationship.bondStatus
+              : 'Acquaintance',
+            owedFavors: finiteNumber(relationship.owedFavors, 0),
+            lastInteraction: stringOr(relationship.lastInteraction, ''),
+          },
+        };
+      }),
+  polityChronicle: (value) => objectArray(value),
+  culturaeEntries: (value) => objectArray(value),
+  activeNewsEvents: (value) => objectArray(value),
+  newsAutoBriefing: (value) => nullableRecord(value),
+  standingMissions: (value) => objectArray(value),
+  missionReports: (value) => objectArray(value),
+  lastMissionReport: (value) => nullableRecord(value),
+  familyGoals: (value) => objectArray(value),
+  householdEvents: (value) => objectArray(value),
+  householdEventLog: (value) => objectArray(value),
+  agentIncidents: (value) => objectArray(value),
+  tavernState: (value) => {
+    const base = initialTavernState();
+    if (!isRawRecord(value)) return base;
+    return {
+      ...base,
+      ...value,
+      stock: finiteNumber(value.stock, base.stock),
+      pricePerDrink: finiteNumber(value.pricePerDrink, base.pricePerDrink),
+      regulars: finiteNumber(value.regulars, base.regulars),
+      revenue: finiteNumber(value.revenue, base.revenue),
+      lastStepCycle: finiteNumber(value.lastStepCycle, base.lastStepCycle),
+    };
+  },
+  viceState: (value, raw) => {
+    const base = initialViceState(raw);
+    if (!isRawRecord(value)) return base;
+    const substances = isRawRecord(value.substances) ? value.substances : {};
+    const normalizeSubstance = (key: 'soma' | 'nectar' | 'dust') => {
+      const fallback = base.substances[key];
+      const current = isRawRecord(substances[key]) ? (substances[key] as RawRecord) : {};
+      return {
+        ...fallback,
+        ...current,
+        stock: finiteNumber(current.stock, fallback.stock),
+        price: finiteNumber(current.price, fallback.price),
+        quality: finiteNumber(current.quality, fallback.quality),
+      };
+    };
+    return {
+      ...base,
+      ...value,
+      heat: finiteNumber(value.heat, base.heat),
+      dealers: finiteNumber(value.dealers, base.dealers),
+      comfortDistrict: booleanOr(value.comfortDistrict, base.comfortDistrict),
+      playerAddiction: finiteNumber(value.playerAddiction, 0),
+      lastStepCycle: finiteNumber(value.lastStepCycle, base.lastStepCycle),
+      substances: {
+        soma: normalizeSubstance('soma'),
+        nectar: normalizeSubstance('nectar'),
+        dust: normalizeSubstance('dust'),
+      },
+    };
+  },
+  drugLabs: (value) =>
+    Array.isArray(value)
+      ? value
+          .filter((lab) => isRawRecord(lab) && typeof lab.id === 'string')
+          .map((lab) => ({
+            ...lab,
+            level: finiteNumber(lab.level, 1),
+            capacity: finiteNumber(lab.capacity, 20),
+            assignedSlaveIds: stringArray(lab.assignedSlaveIds),
+            assignedHeirIds: stringArray(lab.assignedHeirIds),
+            assignedSpouseIds: stringArray(lab.assignedSpouseIds),
+            produces: ['soma', 'nectar', 'dust'].includes(lab.produces as string)
+              ? lab.produces
+              : 'soma',
+            purity: finiteNumber(lab.purity, 55),
+          }))
+      : [],
+  vettingCandidates: (value) => objectArray(value),
+  sleeperCells: (value) => objectArray(value),
+  fiveYearPlans: (value) => objectArray(value),
+  wonderWeapons: (value) => stringArray(value),
+  powerPlants: (value) =>
+    Array.isArray(value)
+      ? value.filter(isRawRecord).map((plant) => ({
+          ...plant,
+          sabotaged: booleanOr(plant.sabotaged, false),
+        }))
+      : [],
+  researchedTechs: (value) => stringArray(value),
+  energyStockpile: (value) => finiteNumber(value, 0),
+  swarmLanguages: (value) => objectArray(value),
+  linguaFrancaAdopted: (value) => booleanOr(value, false),
+  deeds: (value) => objectArray(value),
+  clearedStigmaDeeds: (value) => stringArray(value),
+  notoriety: (value) => finiteNumber(value, 0),
+  foodStockpile: (value) => finiteNumber(value, 100),
+  prisoners: (value) => objectArray(value),
+  propagandaCampaigns: (value) => objectArray(value),
+  zersetzungRecords: (value) => objectArray(value),
+  stateControl: (value) => finiteNumber(value, 10),
+  asylumInmates: (value) => objectArray(value),
+  deployedWonderWeapons: (value) => stringArray(value),
+  eugenicsPolicy: (value) => {
+    const policy = isRawRecord(value) ? value : {};
+    return {
+      ...policy,
+      active: booleanOr(policy.active, false),
+      approvedTraits: stringArray(policy.approvedTraits) as TraitId[],
+      rejectedTraits: stringArray(policy.rejectedTraits) as TraitId[],
+    };
+  },
+  religionDeclared: (value) => booleanOr(value, false),
+  imperatorGod: (value) => booleanOr(value, false),
+  faithLevel: (value) => finiteNumber(value, 0),
+  // Added with the Temperament system; zero is the neutral "pragmatic" value.
+  imperatorWickedness: (value) => finiteNumber(value, 0),
+  legioHunger: (value) => finiteNumber(value, 0),
+  operatives: (value) => objectArray(value),
+  lineageLaws: (value) => stringArray(value),
+  imperialDictates: (value) => stringArray(value),
+  imperialSuspicion: (value) => finiteNumber(value, 0),
+  // Debitum Cruentum — due-dated reprisals; empty for old saves.
+  atrocityDebts: (value) =>
+    Array.isArray(value)
+      ? value
+          .filter((entry) => isRawRecord(entry) && typeof entry.id === 'string')
+          .map((entry) => ({
+            id: entry.id as string,
+            kind: (entry.kind as AtrocityDebtEntry['kind']) ?? 'torture',
+            severity: finiteNumber(entry.severity, 20),
+            dueCycle: finiteNumber(entry.dueCycle, 0),
+            label: typeof entry.label === 'string' ? entry.label : 'A past cruelty',
+          }))
+      : [],
+  // Standing good-works ledger; empty for old saves.
+  maintenanceObligations: (value) =>
+    Array.isArray(value)
+      ? value
+          .filter((entry) => isRawRecord(entry) && typeof entry.id === 'string')
+          .map((entry) => ({
+            id: entry.id as string,
+            kind: (entry.kind as MaintenanceObligation['kind']) ?? 'civic',
+            costPerCycle: finiteNumber(entry.costPerCycle, 10),
+            label: typeof entry.label === 'string' ? entry.label : 'Good works',
+            missedCycles: finiteNumber(entry.missedCycles, 0),
+          }))
+      : [],
+  interrogation: (value) => nullableRecord(value),
+  accusations: (value) => objectArray(value),
+  slaves: (value) =>
+    Array.isArray(value)
+      ? value
+          .filter((slave) => isRawRecord(slave) && typeof slave.id === 'string')
+          .map((slave) => ({
+          ...slave,
+          working: booleanOr(slave.working, false),
+          health: finiteNumber(slave.health, 85),
+          workRate: finiteNumber(slave.workRate, 40),
+          rations: slave.rations === 'reduced' ? 'reduced' : 'full',
+          combatXp: finiteNumber(slave.combatXp, 0),
+          combatLevel: finiteNumber(slave.combatLevel, 1),
+          geneticTier: finiteNumber(slave.geneticTier, 0),
+        }))
+      : [],
+  barbarianConventionsProgress: (value) => finiteNumber(value, 0),
+  companionBond: (value) => {
+    const bond = isRawRecord(value) ? value : {};
+    return {
+      affinity: finiteNumber(bond.affinity, 50),
+      discontent: finiteNumber(bond.discontent, 0),
+    };
+  },
+  companionEnded: (value) => booleanOr(value, false),
+  childMisbehavior: (value) => nullableRecord(value),
+  imperialMandate: (value) => nullableRecord(value),
+  courtship: (value) => nullableRecord(value),
+  dynasty: (value, raw) => {
+    const dynasty = isRawRecord(value) ? value : {};
+    const profile: RawRecord = isRawRecord(raw.profile) ? raw.profile : {};
+    const profileName = typeof profile['name'] === 'string' ? profile['name'] : '';
+    const sovereignName = profileName.trim().length > 0 ? profileName.trim() : 'Sovereign';
+    return {
+      ...dynasty,
+      houseName: stringOr(dynasty.houseName, `House ${sovereignName.split(/\s+/)[0]}`),
+      generation: finiteNumber(dynasty.generation, 1),
+      spouseAgentId: nullableString(dynasty.spouseAgentId),
+      spouseName: nullableString(dynasty.spouseName),
+      marriedCycle:
+        typeof dynasty.marriedCycle === 'number' && Number.isFinite(dynasty.marriedCycle)
+          ? dynasty.marriedCycle
+          : null,
+      heirs: objectArray(dynasty.heirs),
+      ancestors: objectArray(dynasty.ancestors),
+      activeArgument: nullableRecord(dynasty.activeArgument),
+    };
+  },
+  spouseState: (value) => {
+    if (!isRawRecord(value)) return null;
+    return {
+      ...value,
+      mood: VALID_SPOUSE_MOODS.has(value.mood as string) ? value.mood : 'content',
+      grievance: finiteNumber(value.grievance, 0),
+      demand: nullableRecord(value.demand),
+      abuseHousehold: booleanOr(value.abuseHousehold, false),
+      substanceAbuse: booleanOr(value.substanceAbuse, false),
+      committedToAsylum: booleanOr(value.committedToAsylum, false),
+      runaway: booleanOr(value.runaway, false),
+      lastStepCycle: finiteNumber(value.lastStepCycle, 0),
+      childrenHappy: finiteNumber(value.childrenHappy, 50),
+      abuseToleratedCycles: finiteNumber(value.abuseToleratedCycles, 0),
+      disciplineBackfires: finiteNumber(value.disciplineBackfires, 0),
+      alcoholism: finiteNumber(value.alcoholism, 0),
+      drugAddiction: finiteNumber(value.drugAddiction, 0),
+      withdrawal: finiteNumber(value.withdrawal, 0),
+    };
+  },
+  murderedBySpouse: (value) => booleanOr(value, false),
+  infrastructureFortifiedCycles: (value) => finiteNumber(value, 0),
+  pets: (value) =>
+    Array.isArray(value)
+      ? value
+          .filter((pet) => isRawRecord(pet) && typeof pet.id === 'string')
+          .map((pet) => ({
+            ...pet,
+            combatXp: finiteNumber(pet.combatXp, 0),
+            combatLevel: finiteNumber(pet.combatLevel, 1),
+            loyalty: finiteNumber(pet.loyalty, 50),
+          }))
+      : [],
+  activePetId: (value) => nullableString(value),
+  activeAllySupport: (value) => nullableRecord(value),
+  activeSlaveId: (value) => nullableString(value),
+  gladiatorWins: (value) => finiteNumber(value, 0),
+  arenaTournament: (value) => {
+    // The arena engine iterates `tournament.fighters`; a truncated object must
+    // read as "no tournament" rather than crash the round resolver.
+    if (!isRawRecord(value)) return null;
+    if (typeof value.id !== 'string' || typeof value.status !== 'string') return null;
+    if (!Array.isArray(value.fighters) || !Array.isArray(value.rounds)) return null;
+    if (!isRawRecord(value.playerFighter)) return null;
+    return value;
+  },
+  arenaArmory: (value) => stringArray(value),
+  arenaWeaponLoadouts: (value) => (isRawRecord(value) ? value : {}),
+  arenaRecord: (value) => {
+    const record = isRawRecord(value) ? value : {};
+    return {
+      ...record,
+      tournamentsHeld: finiteNumber(record.tournamentsHeld, 0),
+      tournamentsWon: finiteNumber(record.tournamentsWon, 0),
+      spectacleHigh: finiteNumber(record.spectacleHigh, 0),
+      crowdFervor: finiteNumber(record.crowdFervor, 0),
+      demandsFulfilled: finiteNumber(record.demandsFulfilled, 0),
+      demandsFailed: finiteNumber(record.demandsFailed, 0),
+      humiliations: finiteNumber(record.humiliations, 0),
+    };
+  },
+  imperatorArenaDemand: (value) => {
+    // The circuit engine reads `demand.requiredTags`; validate the shape used.
+    if (!isRawRecord(value)) return null;
+    if (typeof value.id !== 'string' || !Array.isArray(value.requiredTags)) return null;
+    return { ...value, requiredTags: stringArray(value.requiredTags) };
+  },
+  polityTick: (value) => finiteNumber(value, 1),
+  endingReached: (value) => nullableString(value),
+  epiloguesReached: (value) => stringArray(value),
+  pendingEpilogue: (value) => nullableString(value),
+  installedFeatures: (value) => objectArray(value),
+  architectHistory: (value) => objectArray(value),
+  visualTheme: (value) =>
+    typeof value === 'string' && VALID_VISUAL_THEMES.has(value) ? value : 'imperial_gold',
+  swarms: (value, raw) => {
+    // `enrichAgentsWithSpecializations` calls `memberAgentIds.includes(...)`:
+    // a swarm record without that array (corrupt/truncated save) must be
+    // dropped instead of throwing and bricking the whole load.
+    const existing = objectArray<AgentSwarm>(value)
+      .filter((swarm) => Array.isArray(swarm.memberAgentIds))
+      .map((swarm) => ({ ...swarm, memberAgentIds: stringArray(swarm.memberAgentIds) }));
+    if (existing.length > 0) return existing;
+    const agents = objectArray<AutonomousAgent>(raw.autonomousAgents).filter(
+      (agent) => typeof agent?.id === 'string' && typeof agent.name === 'string'
+    );
+    return createInitialSwarms(agents);
+  },
+  assignedMission: (value) => nullableRecord(value),
+  activeAuthorityGrant: (value) => {
+    if (!isRawRecord(value)) return null;
+    const expiresCycle = finiteNumber(value.expiresCycle, Number.NaN);
+    // A grant with no readable expiry must never become permanent authority.
+    if (!Number.isFinite(expiresCycle)) return null;
+    return {
+      officeId: normalizeOfficeId(value.officeId),
+      grantedBy: value.grantedBy === 'markus' ? 'markus' : 'imperator',
+      missionId: stringOr(value.missionId, ''),
+      expiresCycle,
+    };
+  },
+  swarmComms: (value, raw) => {
+    const existing = objectArray<SwarmCommsMessage>(value);
+    if (existing.length > 0) return existing;
+    const profile: RawRecord = isRawRecord(raw.profile) ? raw.profile : {};
+    const sovereignName = typeof profile['name'] === 'string' ? profile['name'] : 'Sovereign';
+    return createInitialSwarmComms(sovereignName);
+  },
+  activeHandoffs: (value) =>
+    Array.isArray(value) ? objectArray(value) : createInitialHandoffs(),
+  bftConsensusLog: (value) => objectArray(value),
+  // Context-dependent: the archive's `extraLaws` array is the fallback when an
+  // old slot has no custom laws of its own. Handled after the registry pass.
+  customImperialLaws: (value) => (Array.isArray(value) ? value : undefined),
+};
+
+/**
+ * Repair a deserialized campaign into a valid `CampaignState`: every field is
+ * passed through its registry normalizer, so arrays/objects/nulls/garbage from
+ * an old or edited save become safe defaults instead of `undefined`/`NaN`.
+ */
+export function normalizeCampaign(
   raw: CampaignState,
   extraLawsFallback: ImperialLaw[] = []
 ): CampaignState {
-  const cloned = deepClone(raw);
-  const swarms =
-    Array.isArray(cloned.swarms) && cloned.swarms.length > 0
-      ? cloned.swarms
-      : createInitialSwarms(cloned.autonomousAgents);
-  const enrichedAgents = enrichAgentsWithSpecializations(cloned.autonomousAgents, swarms);
+  const source = isRawRecord(raw) ? (raw as unknown as RawRecord) : {};
+  const cloned = deepClone(source) as unknown as CampaignState;
+  const normalized = {} as RawRecord;
+  for (const key of Object.keys(CAMPAIGN_FIELD_NORMALIZERS) as (keyof CampaignState)[]) {
+    normalized[key as string] = CAMPAIGN_FIELD_NORMALIZERS[key](cloned[key], cloned);
+  }
+
+  const campaign = normalized as unknown as CampaignState;
+  // Cross-field repairs: swarm rosters must agree with the agent list.
+  campaign.autonomousAgents = enrichAgentsWithSpecializations(
+    Array.isArray(campaign.autonomousAgents) ? campaign.autonomousAgents : [],
+    Array.isArray(campaign.swarms) ? campaign.swarms : []
+  );
+  if (!Array.isArray(campaign.customImperialLaws)) {
+    campaign.customImperialLaws = deepClone(Array.isArray(extraLawsFallback) ? extraLawsFallback : []);
+  }
+  return campaign;
+}
+
+/** Backwards-compatible alias for the pre-versioning name. */
+export const normalizeCampaignState = normalizeCampaign;
+
+/**
+ * Structural gate for "this object is a campaign we can repair".
+ *
+ * Deliberately minimal: only the identity the whole UI/save ledger depends on
+ * (`profile.name`, `nations`, `dynasty`) is required. Everything else —
+ * including collections and stats added after a save was written — is
+ * backfilled by `normalizeCampaign`, so requiring later fields here would brick
+ * otherwise-loadable saves (exactly the failure mode the migration system exists
+ * to prevent). A `{}` / `{ not: 'a save' }` object still fails.
+ */
+export function isValidCampaignState(value: unknown): value is CampaignState {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const parsed = value as Partial<CampaignState>;
+  const nations = parsed.nations;
+  return Boolean(
+    parsed.profile &&
+      typeof parsed.profile === 'object' &&
+      typeof parsed.profile.name === 'string' &&
+      Array.isArray(nations) &&
+      nations.length > 0 &&
+      // The world state drives every campaign screen (and `nations[0]`); a
+      // truncated list would load and then crash the first engine that maps it.
+      nations.every((nation) => isRawRecord(nation) && typeof nation.id === 'string') &&
+      parsed.dynasty &&
+      typeof parsed.dynasty === 'object'
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Save schema migrations
+// ---------------------------------------------------------------------------
+
+type RawSaveDocument = Record<string, unknown>;
+
+/** A single step in the save-schema chain. */
+interface SaveMigration {
+  from: number;
+  to: number;
+  migrate: (raw: RawSaveDocument) => RawSaveDocument;
+}
+
+/**
+ * Ordered migration chain. Each entry upgrades one schema version to the next;
+ * `migrateSave` walks the chain until the document reaches
+ * `SAVE_SCHEMA_VERSION`. Add a step here (and bump `SAVE_SCHEMA_VERSION`) for
+ * every change that cannot be inferred by `normalizeCampaign`.
+ */
+const SAVE_MIGRATIONS: SaveMigration[] = [
+  {
+    // v1 was a bare `CampaignState` written to the single autosave key. Wrap it
+    // in the v2 envelope so the rest of the pipeline has one shape to read.
+    from: 1,
+    to: 2,
+    migrate: (raw) => {
+      const campaign = isRawRecord(raw.campaign) ? raw.campaign : raw;
+      const profile = isRawRecord(campaign.profile) ? campaign.profile : {};
+      const name = typeof profile.name === 'string' ? profile.name : 'Sovereign';
+      return {
+        version: 2,
+        savedAt: new Date(0).toISOString(),
+        label: `Autosave · ${name}`,
+        campaign,
+        combat: null,
+        theater: 'polity',
+        extraLaws: [],
+      };
+    },
+  },
+  {
+    // v2 is the shape still present in every shipped archive: an envelope whose
+    // campaign was only partially normalized. v3 adds the exhaustive registry,
+    // so the step itself only stamps the version; `coerceSavePayload` repairs.
+    from: 2,
+    to: 3,
+    migrate: (raw) => ({ ...raw, version: 3 }),
+  },
+];
+
+export type MigrateSaveResult =
+  | { ok: true; payload: SaveGamePayload }
+  | { ok: false; payload: null; error: string };
+
+/** Read the declared schema version from an imported file or archived slot. */
+export function detectSaveVersion(raw: unknown): number | null {
+  if (!isRawRecord(raw)) return null;
+  if (typeof raw.version === 'number' && Number.isFinite(raw.version)) {
+    return Math.trunc(raw.version);
+  }
+  // A `SaveGamePayload` from a build before version stamping: assume v2.
+  if ('campaign' in raw) return 2;
+  // A bare `CampaignState` (v1 legacy autosave / raw import).
+  if (isValidCampaignState(raw)) return 1;
+  return null;
+}
+
+const VALID_THEATERS: ActiveTheater[] = [
+  'polity',
+  'world3d',
+  'wartable',
+  'combat',
+  'council',
+  'codex',
+  'skills',
+  'armory',
+];
+
+/** Validate + normalize a migrated/imported document into a typed payload. */
+function coerceSavePayload(document: RawSaveDocument): MigrateSaveResult {
+  const campaignRaw = 'campaign' in document ? document.campaign : document;
+  if (!isValidCampaignState(campaignRaw)) {
+    return {
+      ok: false,
+      payload: null,
+      error: 'Unrecognized or incompatible Lex Atlantis save format.',
+    };
+  }
+  const extraLaws = Array.isArray(document.extraLaws)
+    ? (document.extraLaws as ImperialLaw[])
+    : [];
+  const combat = isValidCombatState(document.combat) ? deepClone(document.combat) : null;
+  const requestedTheater = document.theater;
+  const theater: ActiveTheater = VALID_THEATERS.includes(requestedTheater as ActiveTheater)
+    ? (requestedTheater as ActiveTheater)
+    : 'polity';
+  const savedAt =
+    typeof document.savedAt === 'string' && Number.isFinite(Date.parse(document.savedAt))
+      ? document.savedAt
+      : // An unreadable timestamp sorts last instead of masquerading as "now".
+        new Date(0).toISOString();
+  const campaign = normalizeCampaign(campaignRaw, extraLaws);
+  const rawLabel = typeof document.label === 'string' ? document.label.trim() : '';
   return {
-    ...cloned,
-    // Saves made before luck existed get the neutral baseline (see attributes.ts).
-    characterStats: { ...cloned.characterStats, luck: luckOf(cloned.characterStats) },
-    activeNewsEvents: Array.isArray(cloned.activeNewsEvents) ? cloned.activeNewsEvents : [],
-    standingMissions: Array.isArray(cloned.standingMissions) ? cloned.standingMissions : [],
-    sleeperCells: Array.isArray(cloned.sleeperCells) ? cloned.sleeperCells : [],
-    fiveYearPlans: Array.isArray(cloned.fiveYearPlans) ? cloned.fiveYearPlans : [],
-    wonderWeapons: Array.isArray(cloned.wonderWeapons) ? cloned.wonderWeapons : [],
-    powerPlants: Array.isArray(cloned.powerPlants)
-      ? cloned.powerPlants.map((p) => ({ ...p, sabotaged: Boolean((p as { sabotaged?: boolean }).sabotaged) }))
-      : [],
-    infrastructureFortifiedCycles: typeof cloned.infrastructureFortifiedCycles === 'number' ? cloned.infrastructureFortifiedCycles : 0,
-    researchedTechs: Array.isArray(cloned.researchedTechs) ? cloned.researchedTechs : [],
-    energyStockpile: typeof cloned.energyStockpile === 'number' ? cloned.energyStockpile : 0,
-    swarmLanguages: Array.isArray(cloned.swarmLanguages) ? cloned.swarmLanguages : [],
-    linguaFrancaAdopted: Boolean(cloned.linguaFrancaAdopted),
-    deeds: Array.isArray(cloned.deeds) ? cloned.deeds : [],
-    clearedStigmaDeeds: Array.isArray(cloned.clearedStigmaDeeds) ? cloned.clearedStigmaDeeds : [],
-    notoriety: typeof cloned.notoriety === 'number' ? cloned.notoriety : 0,
-    foodStockpile: typeof cloned.foodStockpile === 'number' ? cloned.foodStockpile : 100,
-    personalDebt: typeof cloned.personalDebt === 'number' ? cloned.personalDebt : 0,
-    imperialTreasury: typeof cloned.imperialTreasury === 'number' ? cloned.imperialTreasury : 2000,
-    imperialDebt: typeof cloned.imperialDebt === 'number' ? cloned.imperialDebt : 0,
-    debtCrisis: Boolean(cloned.debtCrisis),
-    debtCrisisCycles: typeof cloned.debtCrisisCycles === 'number' ? cloned.debtCrisisCycles : 0,
-    prisoners: Array.isArray(cloned.prisoners) ? cloned.prisoners : [],
-    propagandaCampaigns: Array.isArray(cloned.propagandaCampaigns) ? cloned.propagandaCampaigns : [],
-    zersetzungRecords: Array.isArray(cloned.zersetzungRecords) ? cloned.zersetzungRecords : [],
-    stateControl: typeof cloned.stateControl === 'number' ? cloned.stateControl : 10,
-    asylumInmates: Array.isArray(cloned.asylumInmates) ? cloned.asylumInmates : [],
-    deployedWonderWeapons: Array.isArray(cloned.deployedWonderWeapons) ? cloned.deployedWonderWeapons : [],
-    eugenicsPolicy:
-      cloned.eugenicsPolicy && typeof cloned.eugenicsPolicy === 'object'
-        ? {
-            active: Boolean((cloned.eugenicsPolicy as { active?: boolean }).active),
-            approvedTraits: Array.isArray((cloned.eugenicsPolicy as { approvedTraits?: unknown[] }).approvedTraits) ? (cloned.eugenicsPolicy as { approvedTraits: TraitId[] }).approvedTraits : [],
-            rejectedTraits: Array.isArray((cloned.eugenicsPolicy as { rejectedTraits?: unknown[] }).rejectedTraits) ? (cloned.eugenicsPolicy as { rejectedTraits: TraitId[] }).rejectedTraits : [],
-          }
-        : { active: false, approvedTraits: [], rejectedTraits: [] },
-    religionDeclared: Boolean(cloned.religionDeclared),
-    imperatorGod: Boolean(cloned.imperatorGod),
-    faithLevel: typeof cloned.faithLevel === 'number' ? cloned.faithLevel : 0,
-    legioHunger: typeof cloned.legioHunger === 'number' ? cloned.legioHunger : 0,
-    operatives: Array.isArray(cloned.operatives) ? cloned.operatives : [],
-    assignedMission: cloned.assignedMission ?? null,
-    activeAuthorityGrant: cloned.activeAuthorityGrant ?? null,
-    newsAutoBriefing: cloned.newsAutoBriefing ?? null,
-    spouseState:
-      cloned.spouseState && typeof cloned.spouseState === 'object'
-        ? {
-            ...cloned.spouseState,
-            childrenHappy: typeof (cloned.spouseState as { childrenHappy?: number }).childrenHappy === 'number' ? (cloned.spouseState as { childrenHappy?: number }).childrenHappy : 50,
-            abuseToleratedCycles: typeof (cloned.spouseState as { abuseToleratedCycles?: number }).abuseToleratedCycles === 'number' ? (cloned.spouseState as { abuseToleratedCycles?: number }).abuseToleratedCycles : 0,
-            disciplineBackfires: typeof (cloned.spouseState as { disciplineBackfires?: number }).disciplineBackfires === 'number' ? (cloned.spouseState as { disciplineBackfires?: number }).disciplineBackfires : 0,
-          }
-        : null,
-    lineageLaws: Array.isArray(cloned.lineageLaws) ? cloned.lineageLaws : [],
-    imperialDictates: Array.isArray(cloned.imperialDictates) ? cloned.imperialDictates : [],
-    imperialSuspicion: typeof cloned.imperialSuspicion === 'number' ? cloned.imperialSuspicion : 0,
-    interrogation: cloned.interrogation ?? null,
-    accusations: Array.isArray(cloned.accusations) ? cloned.accusations : [],
-    slaves: Array.isArray(cloned.slaves)
-      ? cloned.slaves.map((s) => ({
-          ...s,
-          working: Boolean((s as { working?: boolean }).working),
-          health: (s as { health?: number }).health ?? 85,
-          workRate: (s as { workRate?: number }).workRate ?? 40,
-          rations: ((s as { rations?: 'full' | 'reduced' }).rations ?? 'full') as 'full' | 'reduced',
-          combatXp: (s as { combatXp?: number }).combatXp ?? 0,
-          combatLevel: (s as { combatLevel?: number }).combatLevel ?? 1,
-        }))
-      : [],
-    barbarianConventionsProgress: typeof cloned.barbarianConventionsProgress === 'number' ? cloned.barbarianConventionsProgress : 0,
-    companionBond:
-      cloned.companionBond && typeof cloned.companionBond === 'object'
-        ? { affinity: Number(cloned.companionBond.affinity ?? 50) || 0, discontent: Number(cloned.companionBond.discontent ?? 0) || 0 }
-        : { affinity: 50, discontent: 0 },
-    companionEnded: Boolean(cloned.companionEnded),
-    childMisbehavior: cloned.childMisbehavior ?? null,
-    imperialMandate: cloned.imperialMandate ?? null,
-    polityChronicle: Array.isArray(cloned.polityChronicle) ? cloned.polityChronicle : [],
-    installedFeatures: Array.isArray(cloned.installedFeatures) ? cloned.installedFeatures : [],
-    architectHistory: Array.isArray(cloned.architectHistory) ? cloned.architectHistory : [],
-    autonomousAgents: enrichedAgents,
-    swarms,
-    swarmComms:
-      Array.isArray(cloned.swarmComms) && cloned.swarmComms.length > 0
-        ? cloned.swarmComms
-        : createInitialSwarmComms(cloned.profile.name),
-    activeHandoffs: Array.isArray(cloned.activeHandoffs)
-      ? cloned.activeHandoffs
-      : createInitialHandoffs(),
-    bftConsensusLog: Array.isArray(cloned.bftConsensusLog) ? cloned.bftConsensusLog : [],
-    customImperialLaws: Array.isArray(cloned.customImperialLaws)
-      ? cloned.customImperialLaws
-      : deepClone(extraLawsFallback),
-    epiloguesReached: Array.isArray(cloned.epiloguesReached) ? cloned.epiloguesReached : [],
-    pendingEpilogue: cloned.pendingEpilogue ?? null,
-    gladiatorWins: typeof cloned.gladiatorWins === 'number' ? cloned.gladiatorWins : 0,
-    activePetId: cloned.activePetId ?? null,
-    activeAllySupport: cloned.activeAllySupport ?? null,
-    activeSlaveId: cloned.activeSlaveId ?? null,
-    arenaTournament: cloned.arenaTournament ?? null,
-    arenaRecord:
-      cloned.arenaRecord && typeof cloned.arenaRecord === 'object'
-        ? {
-            tournamentsHeld: Number(cloned.arenaRecord.tournamentsHeld ?? 0) || 0,
-            tournamentsWon: Number(cloned.arenaRecord.tournamentsWon ?? 0) || 0,
-            spectacleHigh: Number(cloned.arenaRecord.spectacleHigh ?? 0) || 0,
-            crowdFervor: Number(cloned.arenaRecord.crowdFervor ?? 0) || 0,
-          }
-        : { tournamentsHeld: 0, tournamentsWon: 0, spectacleHigh: 0, crowdFervor: 0 },
-    pets: Array.isArray(cloned.pets)
-      ? cloned.pets.map((p) => ({
-          ...p,
-          combatXp: (p as { combatXp?: number }).combatXp ?? 0,
-          combatLevel: (p as { combatLevel?: number }).combatLevel ?? 1,
-        }))
-      : [],
+    ok: true,
+    payload: {
+      version: SAVE_SCHEMA_VERSION,
+      savedAt,
+      label:
+        rawLabel.length > 0
+          ? rawLabel.slice(0, 72)
+          : buildSaveLabel(campaign, Boolean(combat)),
+      campaign,
+      combat,
+      // A combat theater without a valid combat state is impossible to render;
+      // fall back to the polity screen instead of a black battle canvas.
+      theater: combat ? theater : theater === 'combat' ? 'polity' : theater,
+      extraLaws: deepClone(extraLaws),
+    },
   };
 }
 
-export function isValidCampaignState(value: unknown): value is CampaignState {
-  if (!value || typeof value !== 'object') return false;
-  const parsed = value as Partial<CampaignState>;
-  return Boolean(
-    parsed.profile &&
-      typeof parsed.profile.name === 'string' &&
-      Array.isArray(parsed.nations) &&
-      Array.isArray(parsed.rivalFactions) &&
-      parsed.vetting &&
-      Array.isArray(parsed.autonomousAgents) &&
-      Array.isArray(parsed.culturaeEntries) &&
-      parsed.characterStats &&
-      parsed.civicSkills &&
-      parsed.dynasty &&
-      Array.isArray(parsed.pets)
-  );
+/**
+ * Run the migration chain from `fromVersion` up to `SAVE_SCHEMA_VERSION`, then
+ * validate + normalize the result. Never throws: corrupt or future-version
+ * documents return `{ ok: false, error }` with a player-readable reason.
+ */
+export function migrateSave(raw: unknown, fromVersion: number): MigrateSaveResult {
+  if (!isRawRecord(raw)) {
+    return { ok: false, payload: null, error: 'Unrecognized or incompatible Lex Atlantis save format.' };
+  }
+  if (!Number.isInteger(fromVersion) || fromVersion < MIN_SUPPORTED_SAVE_VERSION) {
+    return {
+      ok: false,
+      payload: null,
+      error: `Unsupported save schema version (${String(fromVersion)}).`,
+    };
+  }
+  if (fromVersion > SAVE_SCHEMA_VERSION) {
+    return {
+      ok: false,
+      payload: null,
+      error: `This save was created by a newer version of Lex Atlantis (schema v${fromVersion}); this build supports up to v${SAVE_SCHEMA_VERSION}. Update the game before importing it.`,
+    };
+  }
+
+  let document: RawSaveDocument = raw;
+  let version = fromVersion;
+  try {
+    while (version < SAVE_SCHEMA_VERSION) {
+      const migration = SAVE_MIGRATIONS.find((step) => step.from === version);
+      if (!migration) {
+        return {
+          ok: false,
+          payload: null,
+          error: `No migration path from save schema v${version} to v${SAVE_SCHEMA_VERSION}.`,
+        };
+      }
+      document = migration.migrate(document);
+      version = migration.to;
+    }
+  } catch {
+    return {
+      ok: false,
+      payload: null,
+      error: `Save schema migration from v${fromVersion} failed; the file may be corrupt.`,
+    };
+  }
+
+  // Normalization is defensive, but a malformed document must still never
+  // escape as a thrown exception (import UI has no try/catch around us).
+  try {
+    return coerceSavePayload(document);
+  } catch {
+    return {
+      ok: false,
+      payload: null,
+      error: 'Save schema migration failed; the file may be corrupt.',
+    };
+  }
 }
 
 export function buildSaveLabel(campaign: CampaignState, inCombat: boolean): string {
@@ -254,10 +960,10 @@ export function createSavePayload(
   const safeCombat = isValidCombatState(combat) ? deepClone(combat) : null;
   const safeLaws = Array.isArray(extraLaws) ? deepClone(extraLaws) : [];
   return {
-    version: 2,
+    version: SAVE_SCHEMA_VERSION,
     savedAt: new Date().toISOString(),
     label: trimmed && trimmed.length > 0 ? trimmed.slice(0, 72) : buildSaveLabel(campaign, Boolean(safeCombat)),
-    campaign: normalizeCampaignState(campaign, safeLaws),
+    campaign: normalizeCampaign(campaign, safeLaws),
     combat: safeCombat,
     theater,
     extraLaws: safeLaws,
@@ -289,32 +995,41 @@ function buildRecordFromPayload(slotId: SaveSlotId, payload: SaveGamePayload): S
   };
 }
 
+/** Read one archived slot through the migration chain, or `null` if unusable. */
+function readArchivedRecord(slotId: SaveSlotId, value: unknown): SaveSlotRecord | null {
+  if (!isRawRecord(value)) return null;
+  const rawPayload = value.payload;
+  if (!isRawRecord(rawPayload)) return null;
+  const fromVersion = detectSaveVersion(rawPayload);
+  if (fromVersion === null) return null;
+  const migrated = migrateSave(rawPayload, fromVersion);
+  if (!migrated.ok) return null;
+  // Rebuild the summary from the migrated payload: a stale/missing record
+  // header (label, cycle, dinarii, ...) must never disagree with the save.
+  return buildRecordFromPayload(slotId, migrated.payload);
+}
+
 function readArchive(storage: StorageLike | null): SaveArchiveMap {
   if (!storage) return {};
   try {
     const raw = storage.getItem(SAVE_ARCHIVE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as SaveArchiveMap;
-      if (parsed && typeof parsed === 'object') {
+      const parsed: unknown = JSON.parse(raw);
+      if (isRawRecord(parsed)) {
         const cleaned: SaveArchiveMap = {};
         for (const key of ['autosave', ...MANUAL_SLOT_IDS] as SaveSlotId[]) {
-          const rec = parsed[key];
-          if (rec && rec.payload && isValidCampaignState(rec.payload.campaign)) {
-            const safeLaws = Array.isArray(rec.payload.extraLaws) ? rec.payload.extraLaws : [];
-            const safeCombat = isValidCombatState(rec.payload.combat) ? rec.payload.combat : null;
-            cleaned[key] = {
-              ...rec,
-              inCombat: Boolean(safeCombat),
-              payload: {
-                ...rec.payload,
-                campaign: normalizeCampaignState(rec.payload.campaign, safeLaws),
-                combat: safeCombat,
-                extraLaws: safeLaws,
-              },
-            };
+          // Isolate slots: one unrepairable slot must not hide its siblings.
+          try {
+            const record = readArchivedRecord(key, parsed[key]);
+            if (record) cleaned[key] = record;
+          } catch {
+            // Skip only this slot.
           }
         }
-        return cleaned;
+        // If every slot in the archive failed validation or migration (corrupt,
+        // future schema, incompatible build), fall through to the v1 mirror
+        // instead of pretending the player has no saves at all.
+        if (Object.keys(cleaned).length > 0) return cleaned;
       }
     }
   } catch {
@@ -325,10 +1040,13 @@ function readArchive(storage: StorageLike | null): SaveArchiveMap {
   try {
     const legacy = storage.getItem(LEGACY_AUTOSAVE_KEY);
     if (legacy) {
-      const parsed = JSON.parse(legacy);
-      if (isValidCampaignState(parsed)) {
-        const payload = createSavePayload(parsed, null, 'polity', [], `Autosave · ${parsed.profile.name}`);
-        return { autosave: buildRecordFromPayload('autosave', payload) };
+      const parsed: unknown = JSON.parse(legacy);
+      const fromVersion = detectSaveVersion(parsed);
+      if (fromVersion !== null) {
+        const migrated = migrateSave(parsed, fromVersion);
+        if (migrated.ok) {
+          return { autosave: buildRecordFromPayload('autosave', migrated.payload) };
+        }
       }
     }
   } catch {
@@ -338,7 +1056,42 @@ function readArchive(storage: StorageLike | null): SaveArchiveMap {
   return {};
 }
 
-function writeArchive(archive: SaveArchiveMap, storage: StorageLike | null): boolean {
+/** Raw records this build cannot read (a newer schema). Preserved verbatim on
+ * write so an unrelated save/delete never silently destroys a future save. */
+function readUnsupportedSlots(storage: StorageLike | null): Record<string, unknown> {
+  if (!storage) return {};
+  try {
+    const raw = storage.getItem(SAVE_ARCHIVE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRawRecord(parsed)) return {};
+    const preserved: Record<string, unknown> = {};
+    for (const key of ['autosave', ...MANUAL_SLOT_IDS] as SaveSlotId[]) {
+      const record = parsed[key];
+      if (!isRawRecord(record) || !isRawRecord(record.payload)) continue;
+      const fromVersion = detectSaveVersion(record.payload);
+      if (fromVersion !== null && fromVersion > SAVE_SCHEMA_VERSION) {
+        preserved[key] = record;
+      }
+    }
+    return preserved;
+  } catch {
+    return {};
+  }
+}
+
+/** Merge the migrated/rewritten slots with any preserved future-schema slots. */
+function mergeArchive(
+  archive: SaveArchiveMap,
+  storage: StorageLike | null,
+  overwrittenSlot?: SaveSlotId
+): Record<string, unknown> {
+  const preserved = readUnsupportedSlots(storage);
+  if (overwrittenSlot) delete preserved[overwrittenSlot];
+  return { ...preserved, ...archive };
+}
+
+function writeArchive(archive: Record<string, unknown>, storage: StorageLike | null): boolean {
   if (!storage) return false;
   try {
     storage.setItem(SAVE_ARCHIVE_KEY, JSON.stringify(archive));
@@ -384,13 +1137,17 @@ export function saveGameToSlot(
   const record = buildRecordFromPayload(slotId, payload);
   const archive = readArchive(storage);
   archive[slotId] = record;
-  const saved = writeArchive(archive, storage);
+  const saved = writeArchive(mergeArchive(archive, storage, slotId), storage);
   if (!saved) {
     return { ok: false, record: null, error: 'Browser storage unavailable or quota exceeded.' };
   }
   if (slotId === 'autosave' && storage) {
     try {
-      storage.setItem(LEGACY_AUTOSAVE_KEY, JSON.stringify(campaign));
+      // The v1 single-slot mirror is only read once, during migration, and the
+      // archive above now holds the same campaign. Keeping the mirror in sync
+      // doubled every autosave's write (and storage footprint), so retire it
+      // after the archive write has succeeded.
+      storage.removeItem(LEGACY_AUTOSAVE_KEY);
     } catch {
       // Non-fatal
     }
@@ -402,12 +1159,8 @@ export function loadGameFromSlot(
   slotId: SaveSlotId,
   storage: StorageLike | null = getBrowserStorage()
 ): SaveGamePayload | null {
-  const archive = readArchive(storage);
-  const record = archive[slotId];
-  if (!record || !isValidCampaignState(record.payload.campaign)) {
-    return null;
-  }
-  return record.payload;
+  // `readArchive` already migrated, validated and normalized every slot.
+  return readArchive(storage)[slotId]?.payload ?? null;
 }
 
 export function loadMostRecentSave(
@@ -416,7 +1169,13 @@ export function loadMostRecentSave(
   const archive = readArchive(storage);
   const records = Object.values(archive).filter((r): r is SaveSlotRecord => Boolean(r));
   if (records.length === 0) return null;
-  records.sort((a, b) => new Date(b.savedAt).getTime() - new Date(a.savedAt).getTime());
+  // An imported/hand-edited `savedAt` may be unparseable; such a slot must not
+  // scramble the ordering (NaN comparators are implementation-defined).
+  records.sort((a, b) => {
+    const aTime = Number.isFinite(Date.parse(a.savedAt)) ? Date.parse(a.savedAt) : 0;
+    const bTime = Number.isFinite(Date.parse(b.savedAt)) ? Date.parse(b.savedAt) : 0;
+    return bTime - aTime;
+  });
   return records[0].payload;
 }
 
@@ -434,7 +1193,7 @@ export function deleteSaveSlot(
       // Ignore
     }
   }
-  return writeArchive(archive, storage);
+  return writeArchive(mergeArchive(archive, storage, slotId), storage);
 }
 
 export function serializeSaveForExport(
@@ -453,56 +1212,36 @@ export function parseImportedSaveJson(rawJson: string): {
   payload: SaveGamePayload | null;
   error?: string;
 } {
+  let parsed: unknown;
   try {
-    const parsed = JSON.parse(rawJson);
-    if (!parsed || typeof parsed !== 'object') {
-      return { ok: false, payload: null, error: 'Save file does not contain a valid JSON object.' };
-    }
+    parsed = JSON.parse(rawJson);
+  } catch {
+    return { ok: false, payload: null, error: 'Could not parse save file JSON.' };
+  }
+  if (!isRawRecord(parsed)) {
+    return { ok: false, payload: null, error: 'Save file does not contain a valid JSON object.' };
+  }
 
-    // Full v2 SaveGamePayload
-    if (parsed.campaign && isValidCampaignState(parsed.campaign)) {
-      const validTheaters: ActiveTheater[] = [
-        'polity',
-        'world3d',
-        'wartable',
-        'combat',
-        'council',
-        'codex',
-        'skills',
-        'armory',
-      ];
-      const theater: ActiveTheater = validTheaters.includes(parsed.theater)
-        ? parsed.theater
-        : 'polity';
-      const safeLaws = Array.isArray(parsed.extraLaws) ? parsed.extraLaws : [];
-      const safeCombat = isValidCombatState(parsed.combat) ? deepClone(parsed.combat) : null;
-      const payload: SaveGamePayload = {
-        version: 2,
-        savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : new Date().toISOString(),
-        label:
-          typeof parsed.label === 'string' && parsed.label.trim().length > 0
-            ? parsed.label.trim().slice(0, 72)
-            : buildSaveLabel(parsed.campaign, Boolean(safeCombat)),
-        campaign: normalizeCampaignState(parsed.campaign, safeLaws),
-        combat: safeCombat,
-        theater: safeCombat ? theater : theater === 'combat' ? 'polity' : theater,
-        extraLaws: deepClone(safeLaws),
-      };
-      return { ok: true, payload };
-    }
-
-    // Raw CampaignState fallback
-    if (isValidCampaignState(parsed)) {
-      const payload = createSavePayload(parsed, null, 'polity', []);
-      return { ok: true, payload };
-    }
-
+  const fromVersion = detectSaveVersion(parsed);
+  if (fromVersion === null) {
     return {
       ok: false,
       payload: null,
       error: 'Unrecognized or incompatible Lex Atlantis save format.',
     };
-  } catch {
-    return { ok: false, payload: null, error: 'Could not parse save file JSON.' };
   }
+  if (fromVersion > SAVE_SCHEMA_VERSION) {
+    return {
+      ok: false,
+      payload: null,
+      error: `This save was created by a newer version of Lex Atlantis (schema v${fromVersion}); this build supports up to v${SAVE_SCHEMA_VERSION}. Update the game before importing it.`,
+    };
+  }
+
+  // `migrateSave` handles v1 (bare CampaignState), v2 (unversioned/older
+  // envelope) and the current schema, and always normalizes the campaign.
+  const migrated = migrateSave(parsed, fromVersion);
+  return migrated.ok
+    ? { ok: true, payload: migrated.payload }
+    : { ok: false, payload: null, error: migrated.error };
 }

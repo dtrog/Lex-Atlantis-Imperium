@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
-import { generatePersona, suggestHeirNames } from './characterGeneration';
+import { generatePersona, suggestCitizenCandidates, suggestHeirNames } from './characterGeneration';
 import { HEIR_NAMES } from './data';
 
 const PROFILE = {
@@ -32,4 +32,21 @@ test('suggestHeirNames is deterministic and gender-aware', () => {
   assert.deepEqual(male, suggestHeirNames(base, 'male', 3), 'suggestions are deterministic per cycle');
   assert.ok(male.every((n) => HEIR_NAMES.male.includes(n)));
   assert.ok(female.every((n) => HEIR_NAMES.female.includes(n)));
+});
+test('vetting candidates carry name, gender, stats and a backstory', () => {
+  const base = createInitialCampaign(PROFILE);
+  const candidates = suggestCitizenCandidates(base, 3);
+  assert.equal(candidates.length, 3);
+  for (const candidate of candidates) {
+    assert.ok(candidate.name.length >= 3);
+    assert.ok(candidate.gender === 'male' || candidate.gender === 'female');
+    assert.ok(candidate.persona.length > 10);
+    assert.ok(candidate.history.length > 20);
+    assert.ok(candidate.ambition.length > 0);
+    assert.ok(candidate.vice.length > 0);
+    for (const value of Object.values(candidate.stats)) {
+      assert.ok(value >= 1 && value <= 12);
+    }
+  }
+  assert.deepEqual(candidates, suggestCitizenCandidates(base, 3), 'deterministic per campaign');
 });

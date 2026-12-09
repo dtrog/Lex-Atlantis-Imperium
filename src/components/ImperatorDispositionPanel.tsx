@@ -1,0 +1,88 @@
+import React from 'react';
+import type { CampaignState } from '../game/types';
+import { getImperatorMood, imperatorWickedness } from '../game/imperatorTemperament';
+
+interface ImperatorDispositionPanelProps {
+  campaign: CampaignState;
+}
+
+const MOOD_META = {
+  benevolent: {
+    label: 'Benevolent Reformer',
+    color: 'text-[#7CE0C9]',
+    border: 'border-[#3DA68F]',
+    bg: 'bg-[#0F1E1B]',
+    blurb:
+      'The Imperator believes the Imperium should be loved as well as feared. Slave raids are condemned and fined; cruelty in the arena turns the throne away.',
+    raid: 'Slave raids: CONDEMNED — a fine and rising suspicion.',
+    arena: 'Arena: tolerates clean, non-lethal glory; recoils from monstrosity and humiliation.',
+  },
+  pragmatic: {
+    label: 'Pragmatic Autocrat',
+    color: 'text-[#F5DBA0]',
+    border: 'border-[#D4A44A]',
+    bg: 'bg-[#1A1610]',
+    blurb:
+      'The Imperator reads the ledger before the law. Results matter more than methods; atrocity is acceptable if it is efficient, and weakness is not.',
+    raid: 'Slave raids: TOLERATED — a small cut of the proceeds if the raid succeeds.',
+    arena: 'Arena: wants a profitable show; a stable monster is better than a dead martyr.',
+  },
+  sadistic: {
+    label: 'Sadistic Tyrant',
+    color: 'text-[#F08E8E]',
+    border: 'border-[#8C3B3B]',
+    bg: 'bg-[#1F1215]',
+    blurb:
+      'The Imperator savours cruelty and calls it statecraft. Slave raids are applauded, monstrous arena cards are demanded, and mercy is read as weakness.',
+    raid: 'Slave raids: APPLAUDED — a purse of 45 DA and cooling suspicion.',
+    arena: 'Arena: craves monstrosity, humiliation and blood; clean victories bore the throne.',
+  },
+} as const;
+
+/**
+ * The visible face of the hidden needle. The player should never have to guess
+ * whether the throne will applaud a slave raid or fine them for it.
+ */
+export const ImperatorDispositionPanel: React.FC<ImperatorDispositionPanelProps> = ({ campaign }) => {
+  const wickedness = imperatorWickedness(campaign);
+  const mood = getImperatorMood(wickedness);
+  const meta = MOOD_META[mood];
+  const marker = Math.max(0, Math.min(100, (wickedness + 100) / 2));
+
+  return (
+    <section className={'gothic-panel rounded-lg p-3.5 border ' + meta.border + ' ' + meta.bg} aria-label="Imperator disposition">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="font-mono-num text-[9px] uppercase tracking-[0.24em] text-[#C89B54]">The Throne's Temperament</span>
+          <span className={'font-display text-sm font-bold ' + meta.color}>{meta.label}</span>
+        </div>
+        <span className="font-mono-num text-[10px] text-[#A39887]">
+          {wickedness >= 0 ? '+' : ''}{wickedness} / 100 · Suspicion {campaign.imperialSuspicion ?? 0}
+        </span>
+      </div>
+
+      <div className="mt-2 h-2 rounded-full overflow-hidden border border-[#3B322B] bg-gradient-to-r from-[#1E6E63] via-[#7A5E2A] to-[#7A2028] relative">
+        <span
+          className="absolute top-[-3px] h-3.5 w-1 -translate-x-1/2 rounded bg-[#F5DBA0] shadow-[0_0_8px_rgba(245,219,160,0.9)]"
+          style={{ left: marker + '%' }}
+        />
+      </div>
+      <div className="flex justify-between font-mono-num text-[9px] ink-meta mt-0.5">
+        <span>−100 Benevolent</span>
+        <span>0 Pragmatic</span>
+        <span>+100 Sadistic</span>
+      </div>
+
+      <p className="text-[11px] text-[#C6BAA6] leading-snug mt-2">{meta.blurb}</p>
+      <div className="mt-1.5 grid grid-cols-1 md:grid-cols-2 gap-1.5 text-[10px]">
+        <div className={'rounded border px-2 py-1 ' + (mood === 'sadistic' ? 'border-[#8C3B3B] text-[#F08E8E]' : mood === 'benevolent' ? 'border-[#3DA68F] text-[#7CE0C9]' : 'border-[#4A3E33] text-[#C6BAA6]')}>
+          {meta.raid}
+        </div>
+        <div className="rounded border border-[#4A3E33] px-2 py-1 text-[#C6BAA6]">{meta.arena}</div>
+      </div>
+      <p className="text-[10px] text-[#8B7B63] mt-1.5">
+        Markus Vellus is neutral to wickedness — he cares whether a plan is deniable, efficient and low-blowback, not whether it is kind.
+      </p>
+    </section>
+  );
+};

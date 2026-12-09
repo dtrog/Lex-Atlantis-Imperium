@@ -12,6 +12,7 @@ import {
   shadowizeLight,
 } from './scene3d';
 import { CinematicOverlay } from './CinematicOverlay';
+import { disposeSceneResources } from './scene3d/disposeSceneResources';
 
 export interface TortureDungeon3DProps {
   prisonerNames: string[];
@@ -197,6 +198,7 @@ export const TortureDungeon3D: React.FC<TortureDungeon3DProps> = ({ prisonerName
       for (const r of rigs) r.dispose();
       dust.dispose();
       vfx.dispose();
+      disposeSceneResources(scene);
       renderer.dispose();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
     };

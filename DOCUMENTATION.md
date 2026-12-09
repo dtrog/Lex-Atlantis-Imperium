@@ -28,6 +28,7 @@
 | **[`docs/feature-overview-good-and-evil.md`](docs/feature-overview-good-and-evil.md)** | **Complete Feature Overview (Good & Evil)**: every feature listed by good/evil path, mapped to real-world psy-war/intelligence/interrogation doctrine (KUBARK, Mitrokhin, OSS Simple Sabotage, Stasi Zersetzung, Gudjonsson, Educing Information) with full bibliography + doctrine extensions |
 | **[`docs/religion-engine.md`](docs/religion-engine.md)** | **The Faith**: declaring Atlantis a state religion (≥85% dominance) and deifying the Imperator — the open-ended capstone |
 | **[`docs/energy-and-diplomacy.md`](docs/energy-and-diplomacy.md)** | **Energy, Technology & Covert Diplomacy**: power plants, tech research, sabotage, government overthrow, five-year plans & wonder weapons |
+| **[`docs/wunderwaffen-and-tech-tree.md`](docs/wunderwaffen-and-tech-tree.md)** | **Wunderwaffen & the Four-Lane Tech Tree**: the Aether Grid / Lex Machine / Vivarium / Wunderwerk lanes, convergence prerequisites, the full wonder-weapon catalogue, potency maths and the moral bill |
 | **[`docs/finance-engine.md`](docs/finance-engine.md)** | **The Fiscus**: personal & imperial treasuries, interest-bearing debt, transfers and embezzlement |
 | **[`docs/infiltration-engine.md`](docs/infiltration-engine.md)** | **Infiltration**: infiltrating governments, rewriting foreign laws, and swaying public opinion |
 | **[`docs/benevolence-engine.md`](docs/benevolence-engine.md)** | **Benevolence**: the good path — abolition, emancipation, democratization, healing and honest alliances |
@@ -37,6 +38,7 @@
 | **[`docs/arena-breeding-gambling.md`](docs/arena-breeding-gambling.md)** | **The Amphitheatre Economy**: tournaments, breeding & genetics, inbreeding, and gambling — historical grounding, effectiveness and tradeoffs |
 | **[`docs/family-relationships.md`](docs/family-relationships.md)** | **The Domus Imperii**: the spouse & children as chat-able characters, happiness & kindness actions, household brands (Doormat / Spouse-Beater), the asylum & Psychiatrist, pets, the debt crisis & selling family, auto-named heirs & personas, and the animated dice |
 | **[`docs/torturer-role.md`](docs/torturer-role.md)** | **The Imperial Torturer**: free-text torture/execution graded for wickedness by the multi-LLM router, deterrence & doctrine-spread abroad, and the forged new identity from Markus Vellus |
+| **[`docs/household-tavern-and-vice.md`](docs/household-tavern-and-vice.md)** | **The Living Household, Tavern & Vice Economy**: family goals/events/behaviours, candidate dossiers, authority-agent ambitions, alcohol, drugs, labs, addiction and the comfort district |
 
 > **📖 Read everything in-game.** The **Codex → Documentation** tab now renders *this file, the README, and every `docs/*.md` guide* directly inside the game (served live from `/api/docs`), so no guide is stranded in the repository. The **feature-overview** guide is the complete, indexed feature reference; the topic guides below drill into each system.
 
@@ -65,6 +67,7 @@
 | `docs/zersetzung-and-propaganda.md` | ✅ | ✅ |
 | `docs/religion-engine.md` | ✅ | ✅ |
 | `docs/energy-and-diplomacy.md` | ✅ | ✅ |
+| `docs/wunderwaffen-and-tech-tree.md` | ✅ | ✅ |
 | `docs/finance-engine.md` | ✅ | ✅ |
 | `docs/infiltration-engine.md` | ✅ | ✅ |
 | `docs/benevolence-engine.md` | ✅ | ✅ |
@@ -74,8 +77,9 @@
 | `docs/arena-breeding-gambling.md` | ✅ | ✅ |
 | `docs/family-relationships.md` | ✅ | ✅ |
 | `docs/torturer-role.md` | ✅ | ✅ |
+| `docs/household-tavern-and-vice.md` | ✅ | ✅ |
 
-All 28 documents are present and readable in-game.
+All 30 documents are present and readable in-game.
 
 ---
 
@@ -122,6 +126,15 @@ flowchart LR
 11. **Multi-Agent Swarm Board, `@mention` Topology & Generalized BFT Collegium (`§4.4` & `§5.3`)** — Command 3 seeded Multi-Agent Task Forces (`TF-UMBRA`, `TF-LEX`, `TF-MORUM`) or charter custom 2–5 agent Swarms with role specializations, live interactive SVG `@mention` graphs, multi-stage cross-theater handoffs, Byzantine Fault-Tolerant (`n = 3f + 1`) quorum audits, parallel Multi-LLM ensemble deliberation (`POST /api/swarm-deliberate`), War Table Swarm Strike deployment, and `0 AP` Tactical Combat Swarm Overwatch.
 12. **Multi-Slot Save & Load System** — 6 named archive slots, continuous autosave, `[F5]` quick-save, and portable `.json` export/import preserving full campaign, dynasty, Multi-Agent Swarms, installed features, and active mid-combat state.
 13. **Playable Video Chronicle, Built-In 4-Track Music & Interactive 16-Suite Demo Walkthrough** — Watch the animated 6-chapter Video Chronicle (`.webm` export), play the 4-track Cyberpunk-Roman soundtrack, and launch **Watch Demo & Test** from the Title Screen, Pause Menu, or Codex Manual to visually test all 16 feature suites live.
+14. **Four-Lane Technology Tree & Wunderwaffen** — Aether Grid, Lex Machine, Vivarium and Wunderwerk lanes with convergence prerequisites, an 11-node research window that explains every effect, unlock and tradeoff, and a 10-weapon Wunderwaffe catalogue with tech gates, scaled potency, one-use deployment, and bio-weapons that feed arena fervour.
+15. **The Arena Circuit, Imperator's Demands & Humiliation Gear** — Circuit ranks with purse bonuses, a deterministic Imperator demand each cycle (monstrosity, humiliation, blood or clean glory), a new Ludi Monstrorum bracket for cross-bred/spliced fighters, the lethal **Supplicium Servile pram card** for a humiliated slave against a beast, spliced-slave tiers from the Vivarium, a transparent odds/EV preview, and an expanded armory of martial, comical and humiliation gear (pacifier, diaper, pram, collar, thorn crown, manacles).
+16. **Imperial Agenda & Field Manual** — A state-aware next-objective strip on every screen and a built-in Field Manual explaining the loop, moral prices, tech lanes, arena EV, Wunderwaffen and 3D controls, so new players are guided without a wall of modal text.
+17. **Visible Throne Temperament & Ungated Slave Raids** — The Imperator's wickedness/benevolence is shown in the HUD and a Polity panel; slave raids need no office and are applauded (sadistic), fined (benevolent) or counted (pragmatic) by the throne.
+18. **News-Mission Planner** — Live-news missions open a free-text plan field with a live Strength / Insight / Strategy / Blowback / success-chance preview, a deterministic roll, and separate Imperator (morality × temperament) and Markus Vellus (Machiavellian competence) verdicts.
+19. **Role-Aware UI Hiding** — Wunderwaffen, Zersetzung, Imperial Dictates, Lineage Laws and dead Faith panels are hidden until the player actually holds the office or mandate to act.
+20. **Living Household & Candidate Dossiers** — Family goals, recurring celebrations/disputes/behaviours, a Household Feed, and Vetting candidates with auto-generated names, genders, stats, personas, histories, ambitions and vices (deterministic or LLM-drafted).
+21. **Authority Agents with Inner Lives** — Officials have families, ambitions and vices; they gossip, brawl, quarrel, poach slaves, bring gifts and create scandals. Offices carry a wicked/benevolent alignment requirement.
+22. **Tavern, Alcohol & the Vice Economy** — A bartender office and tavern economy, alcoholism and treatment, Soma/Nectar/Dust, dealers and the comfort district gated by Imperator temperament, chemist-run drug labs, slave/family labour, addiction and withdrawal.
 
 ---
 

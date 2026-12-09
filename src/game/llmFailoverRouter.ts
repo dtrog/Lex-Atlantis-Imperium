@@ -45,6 +45,21 @@ export interface LlmFailoverResult<T> {
   attempted: LlmAttemptRecord[];
 }
 
+/**
+ * Remove credential material from an upstream error message before it is
+ * stored in the health tracker or surfaced to the client. Provider errors
+ * routinely echo the offending key (OpenAI: "Incorrect API key provided:
+ * sk-...", Gemini: AIza..., proxies: ?api_key=...); the client must never
+ * receive it, even in a failure notice.
+ */
+export function redactLlmSecrets(input: string): string {
+  return input
+    .replace(/\b(?:sk|rk|pk)-[A-Za-z0-9_-]{6,}/g, '[redacted-key]')
+    .replace(/\bAIza[0-9A-Za-z_-]{10,}/g, '[redacted-key]')
+    .replace(/\b(Bearer\s+)[A-Za-z0-9._~+/=-]{6,}/gi, '$1[redacted]')
+    .replace(/((?:api[_-]?key|access[_-]?token|secret)["'\s:=]+)[A-Za-z0-9._~+/=-]{6,}/gi, '$1[redacted]');
+}
+
 export function classifyLlmError(err: unknown): {
   category: LlmFailureCategory;
   message: string;
@@ -57,6 +72,7 @@ export function classifyLlmError(err: unknown): {
         : err.message
       : String(err ?? 'Unknown LLM error');
 
+  const message = redactLlmSecrets(rawMessage);
   const lower = rawMessage.toLowerCase();
 
   if (
@@ -73,7 +89,7 @@ export function classifyLlmError(err: unknown): {
   ) {
     return {
       category: 'no_credits',
-      message: rawMessage,
+      message,
       cooldownMs: 5 * 60_000, // 5 minutes
     };
   }
@@ -97,7 +113,7 @@ export function classifyLlmError(err: unknown): {
   ) {
     return {
       category: 'connection_failure',
-      message: rawMessage,
+      message,
       cooldownMs: 45_000, // 45 seconds
     };
   }
@@ -113,7 +129,7 @@ export function classifyLlmError(err: unknown): {
   ) {
     return {
       category: 'auth_error',
-      message: rawMessage,
+      message,
       cooldownMs: 5 * 60_000, // 5 minutes
     };
   }
@@ -128,14 +144,14 @@ export function classifyLlmError(err: unknown): {
   ) {
     return {
       category: 'rate_limit',
-      message: rawMessage,
+      message,
       cooldownMs: 45_000, // 45 seconds
     };
   }
 
   return {
     category: 'server_or_model_error',
-    message: rawMessage,
+    message,
     cooldownMs: 30_000, // 30 seconds
   };
 }
@@ -264,6 +280,8 @@ export interface ExecuteWithFailoverParams<T> {
     providerLabel: string;
     model: string;
   }) => Promise<T>;
+  /** Per-attempt timeout in ms (default 120000). Prevents indefinite hangs on stalled providers. */
+  attemptTimeoutMs?: number;
 }
 
 export async function executeWithLlmFailover<T>(
@@ -271,6 +289,7 @@ export async function executeWithLlmFailover<T>(
 ): Promise<LlmFailoverResult<T>> {
   const { providers, preferredProvider, preferredModel, tracker, invoke } = params;
   const now = params.now ?? Date.now();
+  const attemptTimeoutMs = params.attemptTimeoutMs ?? 120_000;
 
   const configured = providers.filter((p) => p.configured);
   if (configured.length === 0) {
@@ -334,7 +353,16 @@ export async function executeWithLlmFailover<T>(
     }
 
     try {
-      const result = await invoke(candidate);
+      // Per-attempt timeout: a stalled provider must not block the whole queue.
+      // AbortSignal.timeout is supported in Node 18+ / modern browsers; fall back to Promise.race.
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        setTimeout(() => {
+          const err = new Error(`LLM attempt timed out after ${attemptTimeoutMs}ms`);
+          err.name = 'TimeoutError';
+          reject(err);
+        }, attemptTimeoutMs);
+      });
+      const result = await Promise.race([invoke(candidate), timeoutPromise]);
       tracker.recordSuccess(candidate.provider, Date.now());
       attempted.push({
         provider: candidate.provider,

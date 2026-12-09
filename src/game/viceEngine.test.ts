@@ -1,0 +1,174 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createInitialCampaign } from './strategyEngine';
+import { initialSpouseState } from './spouseDynamics';
+import { normalizeCampaign } from './saveSystem';
+import {
+  assignLabWorker, bribeViceRegulators, buildDrugLab, buySubstance, consumeSubstance,
+  initialViceState, sellSubstance, stepVice, treatDrugAddiction,
+} from './viceEngine';
+import type { AutonomousAgent, CampaignState } from './types';
+
+const PROFILE = {
+  name: 'Nero Vex', gender: 'male' as const, roleId: 'magnate' as const,
+  companionId: 'logician' as const, sigilId: 'eclipse' as const,
+  traitIds: ['ruthless_machiavellian' as const, 'shadow_fingered' as const],
+};
+
+function withHousehold(base: CampaignState): CampaignState {
+  const spouse: AutonomousAgent = {
+    id: 'agent_spouse_vice', name: 'Drusilla Vex', gender: 'female',
+    stats: { might: 4, agility: 5, intellect: 5, charisma: 5, cunning: 4, resilience: 4 },
+    designation: 'CON-V', role: 'consiliarius_ethicorum', officeTitle: 'Consort',
+    clauseRef: '§4.4', status: 'Living Civic Life', location: 'Domus',
+    energy: 60, loyalty: 60, dinarii: 40, ethicalScore: 0,
+    currentActivity: 'Unhappy.', activeMission: { id: 'am_v', title: 'Duty', kind: 'audit', targetNationId: 'europa', progress: 10, rewardDinarii: 30, summary: 'Audit.' },
+    completedMissions: 0, relationship: { affinity: 35, bondStatus: 'Acquaintance', owedFavors: 0, lastInteraction: 'Silence.' },
+  };
+  return {
+    ...base,
+    currentOfficeId: 'chemist',
+    dinarii: 3000,
+    resources: { ...base.resources, promethium: 9, aetherCores: 9 },
+    autonomousAgents: [spouse, ...base.autonomousAgents],
+    dynasty: { ...base.dynasty, spouseAgentId: spouse.id, spouseName: spouse.name },
+    spouseState: initialSpouseState(),
+    slaves: [{
+      id: 'slave_vice_1', name: 'Dren', gender: 'male', origin: 'Market Auction',
+      capturedCycle: 1, stats: { might: 5, agility: 4, intellect: 3, charisma: 3, cunning: 4, resilience: 5 },
+      working: false, health: 90, workRate: 40, rations: 'full',
+    }],
+    viceState: initialViceState(base),
+  };
+}
+
+test('vice availability follows the Imperator temperament', () => {
+  const base = createInitialCampaign(PROFILE);
+  const sadistic = initialViceState({ ...base, imperatorWickedness: 80 });
+  const benevolent = initialViceState({ ...base, imperatorWickedness: -80 });
+  assert.equal(sadistic.comfortDistrict, true);
+  assert.ok(sadistic.dealers > benevolent.dealers);
+  assert.equal(benevolent.comfortDistrict, false);
+  assert.equal(benevolent.dealers, 0);
+});
+
+test('a chemist can build a lab, assign labour, produce and sell', () => {
+  let campaign = withHousehold(createInitialCampaign(PROFILE));
+  const built = buildDrugLab(campaign);
+  assert.equal(built.ok, true, built.message);
+  campaign = built.state;
+  assert.equal(campaign.drugLabs?.length, 1);
+
+  const assigned = assignLabWorker(campaign, campaign.drugLabs![0].id, 'slave', 'slave_vice_1');
+  assert.equal(assigned.ok, true);
+  campaign = assigned.state;
+
+  const beforeStock = campaign.viceState!.substances.soma.stock;
+  const stepped = stepVice({ ...campaign, cycle: 2 });
+  assert.ok(stepped.viceState!.substances.soma.stock > beforeStock);
+  assert.ok((stepped.slaves[0].drugAddiction ?? 0) > 0);
+
+  const bought = buySubstance(stepped, 'soma', 3);
+  assert.equal(bought.ok, true);
+  const sold = sellSubstance(bought.state, 'soma', 2);
+  assert.equal(sold.ok, true);
+  assert.ok(sold.state.viceState!.heat > stepped.viceState!.heat);
+});
+
+test('family can be dosed, addicted and treated; regulators can be bribed', () => {
+  let campaign = withHousehold(createInitialCampaign(PROFILE));
+  const topUp = buySubstance(campaign, 'nectar', 3);
+  assert.equal(topUp.ok, true);
+  campaign = topUp.state;
+
+  const dosed = consumeSubstance(campaign, 'nectar', 'spouse');
+  assert.equal(dosed.ok, true);
+  assert.ok((dosed.state.spouseState?.drugAddiction ?? 0) > 0);
+
+  const treated = treatDrugAddiction(dosed.state, 'spouse');
+  assert.equal(treated.ok, true);
+  assert.ok((treated.state.spouseState?.drugAddiction ?? 0) < (dosed.state.spouseState?.drugAddiction ?? 0));
+
+  const heat = campaign.viceState!.heat;
+  const bribed = bribeViceRegulators(campaign);
+  assert.equal(bribed.ok, true);
+  assert.ok(bribed.state.viceState!.heat < heat);
+});
+
+test('dosing/treating a spouse with no spouse state is refused, not redirected to a slave', () => {
+  const household = withHousehold(createInitialCampaign(PROFILE));
+  const noSpouse: CampaignState = {
+    ...household,
+    dynasty: { ...household.dynasty, spouseAgentId: null, spouseName: null },
+    spouseState: null,
+    viceState: { ...household.viceState!, substances: { ...household.viceState!.substances, nectar: { stock: 5, price: 35, quality: 65 } } },
+    slaves: household.slaves.map((s) => ({ ...s, drugAddiction: 10 })),
+  };
+
+  const dosed = consumeSubstance(noSpouse, 'nectar', 'spouse');
+  assert.equal(dosed.ok, false, 'there is no spouse to dose');
+  assert.equal(dosed.state.slaves[0].drugAddiction, 10, 'a slave is not dosed in their place');
+
+  const treated = treatDrugAddiction(noSpouse, 'spouse');
+  assert.equal(treated.ok, false, 'there is no spouse to treat');
+  assert.equal(treated.state.dinarii, noSpouse.dinarii, 'no treatment fee is charged');
+  assert.equal(treated.state.slaves[0].drugAddiction, 10, 'a slave is not treated in their place');
+});
+
+test('non-finite quantities cannot poison the vice economy with NaN', () => {
+  const household = withHousehold(createInitialCampaign(PROFILE));
+  const bought = buySubstance(household, 'soma', Number.NaN);
+  assert.equal(bought.ok, false, 'a NaN purchase is refused');
+  assert.equal(bought.state.dinarii, household.dinarii);
+  assert.ok(Number.isFinite(bought.state.dinarii));
+
+  const sold = sellSubstance(household, 'soma', Number.NaN);
+  assert.equal(sold.ok, false, 'a NaN sale is refused');
+  assert.equal(sold.state.dinarii, household.dinarii);
+  assert.ok(Number.isFinite(sold.state.dinarii));
+  assert.equal(sold.state.viceState!.substances.soma.stock, household.viceState!.substances.soma.stock);
+});
+
+test('corrupt drug labs and market listings are repaired into engine-safe shapes', () => {
+  const base = withHousehold(createInitialCampaign(PROFILE));
+  const corrupt = {
+    ...base,
+    marketListings: [{}, null, { id: 'listing_ok', item: { id: 'item_ok', name: 'Blade' }, stock: 2 }],
+    drugLabs: [{}, { id: 'lab_broken', assignedSlaveIds: 'nope', produces: 'meth' }],
+  } as unknown as CampaignState;
+
+  const normalized = normalizeCampaign(corrupt);
+  assert.equal(normalized.marketListings.length, 1, 'unusable listings are dropped');
+  assert.deepEqual(normalized.marketListings[0].barterMaterials, {}, 'barterMaterials is iterable');
+  assert.equal(normalized.drugLabs!.length, 1);
+  assert.deepEqual(normalized.drugLabs![0].assignedSlaveIds, []);
+  assert.deepEqual(normalized.drugLabs![0].assignedHeirIds, []);
+  assert.equal(normalized.drugLabs![0].produces, 'soma');
+  assert.doesNotThrow(() => stepVice(normalized), 'stepVice must survive repaired labs');
+});
+
+test('the vice money printer is closed: a buy -> sell round trip is a loss', () => {
+  const household = withHousehold(createInitialCampaign(PROFILE));
+  const start = household.dinarii;
+  const bought = buySubstance(household, 'soma', 5);
+  assert.equal(bought.ok, true, bought.message);
+  const sold = sellSubstance(bought.state, 'soma', 5);
+  assert.equal(sold.ok, true, sold.message);
+  assert.ok(sold.state.dinarii < start, 'selling back cannot exceed the purchase price');
+});
+
+test('street price moves with supply: buying lifts it, selling crashes it', () => {
+  const household = withHousehold(createInitialCampaign(PROFILE));
+  const basePrice = household.viceState!.substances.soma.price;
+  const bought = buySubstance(household, 'soma', 5);
+  assert.ok(
+    bought.state.viceState!.substances.soma.price > basePrice,
+    'buying tightens supply and lifts the price'
+  );
+  const boughtPrice = bought.state.viceState!.substances.soma.price;
+  const sold = sellSubstance(bought.state, 'soma', 5);
+  assert.ok(
+    sold.state.viceState!.substances.soma.price < boughtPrice,
+    'flooding the market crashes the price'
+  );
+});

@@ -300,7 +300,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                         {formatTimestamp(summary.savedAt)}
                       </span>
                     ) : (
-                      <span className="text-[10px] font-mono-num text-[#687185]">EMPTY</span>
+                      <span className="text-[10px] font-mono-num ink-meta">EMPTY</span>
                     )}
                   </div>
 
@@ -321,7 +321,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                       </div>
                     </>
                   ) : (
-                    <p className="text-xs text-[#6E778B] mt-2">
+                    <p className="text-xs ink-meta mt-2">
                       Available imperial archive slot. Save your full dynasty, laws, and battle state here.
                     </p>
                   )}

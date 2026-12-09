@@ -16,6 +16,59 @@
     --ink-frost: #5C9CE6;
     --ink-vellum: #ECE5D8;
     --ink-muted: #9EA4B3;
+
+    /* ── Structure tokens ─────────────────────────────────────────────
+       Surfaces and hairlines that the panel/surface classes use. */
+    --ink-surface-sunk: #161924; /* .gothic-surface field */
+    --ink-border-dim: #2E3342; /* .gothic-surface border */
+    --ink-umber: #4A3E33; /* input-field border */
+    --ink-umber-deep: #3B322B; /* hairline rules, scrollbar thumb */
+    --ink-umber-light: #6B573C; /* scrollbar thumb hover */
+
+    /* ── Palette bridge: legacy hex → semantic token ──────────────────
+       Components still carry raw literals (700+ distinct hex values in
+       src/components as of 2026-12-09). These aliases are exact matches
+       of the highest-frequency values, so markup can consume
+       `var(--ink-*)` without shifting the established look. The counts
+       are occurrences in src/components at the time of writing.
+       Canonical tokens above are duplicated too: --ink-aether is written
+       raw as #3EE8D2 202× and --ink-gold as #E0B04E 122×. */
+    --ink-gold-bright: #F5DBA0; /* 418× — headline / hero gold */
+    --ink-gold-deep: #D4A44A; /* 256× — CTA fill */
+    --ink-gold-dim: #C89B54; /* 138× — eyebrow / rule gold */
+    --ink-gold-hover: #E4B860; /* 40× — CTA hover */
+    --ink-aether-bright: #7CE0C9; /* 228× — aether highlight text */
+    --ink-aether-deep: #3DA68F; /* 90× — aether border / success edge */
+    --ink-crimson-bright: #F08E8E; /* 195× — danger text */
+    --ink-crimson-deep: #8C3B3B; /* 56× — danger border */
+    --ink-vellum-warm: #A39887; /* 316× — secondary body text */
+    --ink-vellum-dim: #C6BAA6; /* 132× — tertiary body text */
+    --ink-vellum-soft: #EAE1D0; /* 138× — input text */
+    --ink-surface-deep: #0F0D12; /* 38× — inset wells / input bg */
+    --ink-psion: #B778D6; /* 35× — psionic accent */
+    --ink-psion-bright: #E6C7F5; /* 57× — psionic highlight */
+
+    /* Keyboard-focus ring: 12.7:1 against --ink-obsidian. */
+    --ink-focus-ring: #7CE0C9;
+
+    /* ── Extended palette bridge: remaining top-frequency raw hex values
+       from src/components (occurrence counts from recon 2026-12-09) ── */
+    --ink-gold-cta: #E4B860;      /* 41× — CTA hover fill */
+    --ink-gold-strong: #D4A44A;   /* 257× — CTA fill / borders */
+    --ink-gold-soft: #C89B54;    /* 139× — eyebrow / rule gold */
+    --ink-vellum-warmest: #A39887; /* 317× — secondary body text */
+    --ink-vellum-mid: #C6BAA6;  /* 133× — tertiary body text */
+    --ink-vellum-input: #EAE1D0; /* 139× — input text */
+    --ink-umber-warm: #3B322B;  /* 171× — inset well borders */
+    --ink-umber-light-warm: #6B573C; /* 25× — scrollbar thumb hover */
+    --ink-danger-strong: #B83232; /* 44× — danger fill / edge */
+    --ink-danger-bright: #F08E8E; /* 196× — danger text */
+    --ink-psion-warm: #B778D6; /* 36× — psionic accent */
+    --ink-psion-warmest: #E6C7F5; /* 58× — psionic highlight */
+    --ink-surface-dark: #0F0D12; /* 39× — inset wells / input bg */
+    --ink-surface-sunk2: #132622; /* 59× — panel inset background */
+
+    color-scheme: dark;
   }
 
   body {
@@ -40,9 +93,60 @@
   }
 }
 
+/* Keyboard focus is a base-layer guarantee: every native control and every
+   role-based widget gets one visible ring. The 454 <button>s, 47 inputs and
+   textareas in src/components previously relied on the UA default ring (or on
+   a 1px border-colour change in ~14 `focus:outline-none` fields), which is
+   invisible on the near-black surfaces. `:where()` keeps specificity at zero
+   so any component utility (e.g. TacticalCombatView's `focus-visible:outline-
+   [#F5DBA0]`) still wins when a component opts into its own colour. */
+@layer base {
+  :where(
+    a[href],
+    area[href],
+    button,
+    summary,
+    [role='button'],
+    [role='link'],
+    [role='tab'],
+    [role='option'],
+    [role='menuitem'],
+    [role='menuitemradio'],
+    [role='switch'],
+    [role='checkbox'],
+    [role='radio'],
+    [role='treeitem'],
+    [tabindex]:not([tabindex='-1']),
+    [contenteditable='true']
+  ):focus-visible {
+    outline: 2px solid var(--ink-focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* Fields opt out of the UA outline with `focus:outline-none` and lean on a
+     subtle border-colour shift. A box-shadow ring survives that utility, and
+     the dark inner stop keeps the ring legible over gold-filled controls. */
+  :where(input, select, textarea):focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 2px var(--ink-obsidian),
+      0 0 0 4px var(--ink-focus-ring);
+  }
+}
+
+/* Secondary/meta copy. Raw values #7A7062, #786E62, #7D7265, #6E6458, #687185
+   and #6E778B measured 3.03–4.29:1 on the surfaces they sit on (below the
+   WCAG AA 4.5:1 body-text floor); the warm token below measures 5.6–6.8:1 on
+   the same backgrounds without changing the palette's temperature. */
+@layer components {
+  .ink-meta {
+    color: var(--ink-vellum-warm);
+  }
+}
+
 /* Neo-Roman x Cyberpunk Imperial Panel: basalt relief + subtle holo-scanline + gilded top hairline */
 .gothic-panel {
-  background-color: #11131C;
+  background-color: var(--ink-panel);
   background-image:
     linear-gradient(135deg, rgba(62, 232, 210, 0.045) 0%, transparent 42%, rgba(224, 176, 78, 0.04) 100%),
     repeating-linear-gradient(
@@ -52,7 +156,7 @@
       transparent 1px,
       transparent 4px
     );
-  border: 1px solid #3A343B;
+  border: 1px solid var(--ink-border);
   border-top: 1px solid rgba(224, 176, 78, 0.45);
   box-shadow:
     inset 0 0 0 1px rgba(62, 232, 210, 0.06),
@@ -60,9 +164,9 @@
 }
 
 .gothic-surface {
-  background-color: #161924;
+  background-color: var(--ink-surface-sunk);
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.015), transparent);
-  border: 1px solid #2E3342;
+  border: 1px solid var(--ink-border-dim);
 }
 
 .ink-hatch-tile {
@@ -242,20 +346,36 @@
   .animate-vfx-ring {
     animation: none !important;
   }
+
+  /* Belt-and-braces for everything not covered above: Tailwind's built-in
+     animate-* utilities, the inline keyframes in DiceRollOverlay, and the
+     long transition-[all] hover/turn choreography. */
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
-/* Custom subtle gothic scrollbar */
+/* Custom subtle gothic scrollbar (WebKit + Firefox) */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-umber-deep) var(--ink-obsidian);
+}
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #100E12;
+  background: var(--ink-obsidian);
 }
 ::-webkit-scrollbar-thumb {
-  background: #3B322B;
+  background: var(--ink-umber-deep);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #6B573C;
+  background: var(--ink-umber-light);
 }

@@ -10,10 +10,14 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 
 export type PhrenologyGrade = 'Feeble' | 'Common' | 'Promising' | 'Superior' | 'Exemplar';
 
-/** Phrenology: read the cranial "worth" of a subject from their raw potential. */
+/** Phrenology: read the cranial "worth" of a subject from their raw potential.
+ *  Corrupted/partial save stats (undefined/NaN) fall back to the neutral 6 so a
+ *  single missing field cannot poison the sum with NaN. */
 export function phrenologyGrade(slave: Slave): { grade: PhrenologyGrade; score: number } {
-  const s = slave.stats;
-  const score = s.might + s.agility + s.intellect + s.charisma + s.cunning + s.resilience;
+  const s = (slave.stats as unknown) as Partial<Record<string, number>>;
+  const safe = (v: unknown): number =>
+    typeof v === 'number' && Number.isFinite(v) ? v : 6;
+  const score = safe(s.might) + safe(s.agility) + safe(s.intellect) + safe(s.charisma) + safe(s.cunning) + safe(s.resilience);
   if (score >= 60) return { grade: 'Exemplar', score };
   if (score >= 50) return { grade: 'Superior', score };
   if (score >= 40) return { grade: 'Promising', score };
@@ -59,10 +63,13 @@ export function experimentGenetics(
   const mutate = slave.health < 45 ? roll < 55 : roll < 20;
 
   const targetKey = STAT_KEYS[(campaign.cycle + slave.id.length) % STAT_KEYS.length];
-  const nextStats = { ...slave.stats, [targetKey]: clamp(slave.stats[targetKey] + bonus, 1, 12) };
+  const currentStat = slave.stats[targetKey];
+  const safeCurrent = typeof currentStat === 'number' && Number.isFinite(currentStat) ? currentStat : 6;
+  const nextStats = { ...slave.stats, [targetKey]: clamp(safeCurrent + bonus, 1, 12) };
 
   const nextHealth = mutate ? clamp(slave.health - 15, 0, 100) : clamp(slave.health + (foreign ? 8 : 5), 1, 100);
   const perished = nextHealth <= 0;
+  const nextTier = clamp((slave.geneticTier ?? 0) + 1, 0, 3);
 
   let state: CampaignState = {
     ...campaign,
@@ -72,12 +79,18 @@ export function experimentGenetics(
       ? campaign.slaves.filter((s) => s.id !== slaveId)
       : campaign.slaves.map((s) =>
           s.id === slaveId
-            ? { ...s, stats: nextStats, workRate: clamp(s.workRate + 10 + (foreign ? 5 : 0), 0, 100), health: nextHealth }
+            ? {
+                ...s,
+                stats: nextStats,
+                workRate: clamp(s.workRate + 10 + (foreign ? 5 : 0), 0, 100),
+                health: nextHealth,
+                geneticTier: nextTier,
+              }
             : s
         ),
     markusBriefing: perished
       ? `The genetic experiment on ${slave.name} went catastrophically wrong — the subject perished.`
-      : `${slave.name}\u2019s genome was refined${foreign ? ' (foreign stock — preferred)' : ''}: ${targetKey} +${bonus}, workRate +${10 + (foreign ? 5 : 0)}.`,
+      : `${slave.name}\u2019s genome was refined${foreign ? ' (foreign stock — preferred)' : ''}: ${targetKey} +${bonus}, workRate +${10 + (foreign ? 5 : 0)}, splice tier ${nextTier}/3${nextTier >= 2 ? ' — eligible for the Ludi Monstrorum' : ''}.`,
   };
   state = recordDeed(state, 'eugenics', `Experimented on the genetics of ${slave.name}.`);
   return { state, ok: true, message: state.markusBriefing };

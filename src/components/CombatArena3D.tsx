@@ -145,9 +145,23 @@ function disposeObject3D(obj: THREE.Object3D): void {
     const mesh = child as THREE.Mesh;
     if (mesh.geometry) mesh.geometry.dispose();
     const mat = (mesh as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-    if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
-    else if (mat) mat.dispose();
+    if (Array.isArray(mat)) mat.forEach(disposeMaterial);
+    else if (mat) disposeMaterial(mat);
   });
+}
+
+/**
+ * Materials own GPU-side textures: `Material.dispose()` does not release a
+ * `map`/`emissiveMap`/`alphaMap`. The ENEMY marker above is a per-actor
+ * CanvasTexture, so unmounting combat used to drop the material but leak the
+ * texture. Dispose the maps first, then the material.
+ */
+function disposeMaterial(mat: THREE.Material): void {
+  const textured = mat as THREE.MeshStandardMaterial;
+  textured.map?.dispose();
+  textured.emissiveMap?.dispose();
+  textured.alphaMap?.dispose();
+  mat.dispose();
 }
 
 export const CombatArena3D: React.FC<CombatArena3DProps> = ({

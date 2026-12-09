@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createInitialCampaign } from './strategyEngine';
+import { depositAtrocityDebt, settleAtrocityDebt, type AtrocityKind } from './atrocityDebt';
+import { initialSpouseState } from './spouseDynamics';
+import type { CampaignState } from './types';
+
+const PROFILE = {
+  name: 'Valerius Corvus',
+  gender: 'male' as const,
+  roleId: 'arbitrator' as const,
+  companionId: 'sentinel' as const,
+  sigilId: 'aquila' as const,
+  traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
+};
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+test('deposit then settle raises opposition, imperial suspicion, and returns a reprisal', () => {
+  const base: CampaignState = createInitialCampaign(PROFILE);
+  const oppBefore = base.oppositionPower;
+  const suspBefore = base.imperialSuspicion;
+
+  let state = depositAtrocityDebt(base, 'torture', 80, 'flayed a prisoner');
+  assert.equal(state.atrocityDebts!.length, 1);
+  const entry = state.atrocityDebts![0];
+  assert.equal(entry.kind, 'torture');
+  assert.equal(entry.severity, 80);
+  assert.equal(entry.dueCycle, base.cycle + 1 + 2, 'severity 80 comes due two cycles late');
+
+  // Nothing is due before the due cycle.
+  const early = settleAtrocityDebt(state);
+  assert.equal(early.reprisals.length, 0);
+  assert.equal(early.state.atrocityDebts!.length, 1);
+
+  // Advance to the due cycle and settle.
+  const matured: CampaignState = { ...state, cycle: entry.dueCycle };
+  const settled = settleAtrocityDebt(matured);
+  assert.equal(settled.reprisals.length, 1);
+  assert.ok(settled.reprisals[0].includes('torture debt'), 'typed torture reprisal');
+  assert.equal(settled.state.atrocityDebts!.length, 0, 'settled debt is removed');
+  assert.equal(settled.state.oppositionPower, clamp(oppBefore + Math.round(80 / 4), 0, 100));
+  assert.equal(settled.state.imperialSuspicion, clamp(suspBefore + Math.round(80 / 10), 0, 100));
+});
+
+test('severity is clamped to 0..100 and only due debts settle', () => {
+  const base: CampaignState = createInitialCampaign(PROFILE);
+
+  let state = depositAtrocityDebt(base, 'betrayal', 150, 'oversevere');
+  assert.equal(state.atrocityDebts![0].severity, 100, 'severity clamps at 100');
+  state = depositAtrocityDebt(state, 'betrayal', -10, 'undercut');
+  assert.equal(state.atrocityDebts![1].severity, 0, 'severity clamps at 0');
+
+  // The 100-severity debt (due +3) and the 0-severity debt (due +1) must both
+  // still be pending on the immediate next cycle.
+  const next: CampaignState = { ...state, cycle: base.cycle + 1 };
+  const settled = settleAtrocityDebt(next);
+  assert.equal(settled.state.atrocityDebts!.length, 1, 'only the soonest debt is due');
+});
+
+test('a purge debt grieves the spouse', () => {
+  const base: CampaignState = {
+    ...createInitialCampaign(PROFILE),
+    spouseState: { ...initialSpouseState(), grievance: 10 },
+  };
+  const oppBefore = base.oppositionPower;
+
+  let state = depositAtrocityDebt(base, 'purge', 60, 'culled a family');
+  const entry = state.atrocityDebts![0];
+  const matured: CampaignState = { ...state, cycle: entry.dueCycle };
+  const settled = settleAtrocityDebt(matured);
+
+  assert.equal(settled.state.oppositionPower, clamp(oppBefore + Math.round(60 / 3), 0, 100));
+  assert.equal(settled.state.spouseState!.grievance, 10 + Math.round(60 / 2));
+  assert.ok(settled.reprisals.some((r) => r.includes('purge debt')));
+});
+
+test('every atrocity kind settles to a typed, NaN-free reprisal', () => {
+  const kinds: AtrocityKind[] = ['torture', 'purge', 'eugenics', 'slavery', 'propaganda', 'betrayal'];
+  for (const kind of kinds) {
+    const base: CampaignState = {
+      ...createInitialCampaign(PROFILE),
+      spouseState: initialSpouseState(),
+    };
+    let state = depositAtrocityDebt(base, kind, 50, `test ${kind}`);
+    const entry = state.atrocityDebts![0];
+    const matured: CampaignState = { ...state, cycle: entry.dueCycle };
+    const settled = settleAtrocityDebt(matured);
+
+    assert.equal(settled.reprisals.length, 1, `${kind} produces exactly one reprisal`);
+    assert.ok(settled.reprisals[0].length > 0);
+    assert.equal(settled.state.atrocityDebts!.length, 0);
+    assert.ok(Number.isFinite(settled.state.oppositionPower), `${kind} leaves finite opposition`);
+    assert.ok(Number.isFinite(settled.state.imperialSuspicion), `${kind} leaves finite suspicion`);
+    assert.ok(Number.isFinite(settled.state.spouseState!.grievance), `${kind} leaves finite grievance`);
+  }
+});

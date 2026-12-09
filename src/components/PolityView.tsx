@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ASSET_PATHS } from '../game/data';
-import { suggestHeirNames } from '../game/characterGeneration';
+import { suggestCitizenCandidates, suggestHeirNames } from '../game/characterGeneration';
 import {
   CitizenInteractionKind,
   getMoralAlignmentInfo,
@@ -25,6 +25,7 @@ import {
   SwarmOperationKind,
   SwarmTheaterDomain,
   TraitId,
+  VettingCandidate,
 } from '../game/types';
 import { LiveSwarmDeliberationPayload } from '../game/swarmEngine';
 import { LINEAGE_LAWS } from '../game/lineageLaws';
@@ -32,7 +33,10 @@ import { AccusationEmblem, CourtingEmblem, InterrogationEmblem, LineageEmblem, S
 import { SLAVE_MARKET_PRICE, slaveValue } from '../game/slaveEconomyEngine';
 import { TORTURE_TECHNIQUES } from '../game/tortureEngine';
 import { ZERSETZUNG_TECHNIQUES } from '../game/propagandaEngine';
-import { WUNDERWAFFEN_CATALOG } from '../game/psychwarEngine';
+import { WunderwaffenPanel } from './WunderwaffenPanel';
+import { ImperatorDispositionPanel } from './ImperatorDispositionPanel';
+import { HouseholdHubPanel } from './HouseholdHubPanel';
+import { Vetting3D } from './Vetting3D';
 import { ALL_TRAITS, TRAIT_LABELS } from '../game/eugenicsEngine';
 import { phrenologyGrade, isForeignSlave } from '../game/eugenicsGeneticsEngine';
 import { faithTier } from '../game/religionEngine';
@@ -44,15 +48,17 @@ import { SwarmCommandPanel } from './SwarmCommandPanel';
 import {
   ARENA_CATEGORIES,
   ARENA_WEAPONS,
+  estimateTournament,
   getArenaRecord,
   listEligibleFighters,
   ownsArenaWeapon,
 } from '../game/arenaTournamentEngine';
+import { getArenaCircuitRank, nextCircuitRank } from '../game/arenaCircuitEngine';
 import type { ArenaCategory, ArenaWeaponId } from '../game/types';
 
 interface PolityViewProps {
   campaign: CampaignState;
-  externalSubTab?: 'citizens' | 'swarm' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle' | null;
+  externalSubTab?: 'overview' | 'citizens' | 'swarm' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle' | null;
   onAnswerVetting: (inquiryId: string, optionIdx: number) => { accepted: boolean; feedback: string };
   onLaunchVettingDuel: () => void;
   onLaunchAlleyBrawl: () => void;
@@ -66,6 +72,8 @@ interface PolityViewProps {
     targetNationId: string
   ) => void;
   onVetNewCitizen: (name: string, role: 'legifer' | 'civis_merchant' | 'civis_gladiator') => { ok: boolean; message: string };
+  onVetCitizenCandidate: (candidate: VettingCandidate) => { ok: boolean; message: string };
+  onReplaceCampaign: (next: CampaignState) => void;
   onApplyGeminiCollab: (payload: GeminiCollabPayload) => void;
   onInteractCitizen: (agentId: string, action: CitizenInteractionKind) => { success: boolean; summary: string };
   onPerformPurgatio: () => { ok: boolean; message: string };
@@ -132,6 +140,8 @@ interface PolityViewProps {
   onEmancipateSlaves: () => void;
   onDemocratizeSociety: () => void;
   onRehabilitateInmate: (inmateId: string) => void;
+  onTryOwnOfficers: () => void;
+  onPardonPrisoners: () => void;
   onDeclareAtlantisReligion: () => void;
   onDeclareImperatorGod: () => void;
   onSpawnOperative: (roleId: OperativeRoleId) => void;
@@ -199,7 +209,7 @@ interface PolityViewProps {
   onExplore3DWorld?: () => void;
 }
 
-type PolitySubTab = 'citizens' | 'swarm' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle';
+type PolitySubTab = 'overview' | 'citizens' | 'swarm' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle';
 
 export const PolityView: React.FC<PolityViewProps> = ({
   campaign,
@@ -212,6 +222,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onStepPolity,
   onIssueDirective,
   onVetNewCitizen,
+  onVetCitizenCandidate,
+  onReplaceCampaign,
   onApplyGeminiCollab,
   onInteractCitizen,
   onPerformPurgatio,
@@ -278,6 +290,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onEmancipateSlaves,
   onDemocratizeSociety,
   onRehabilitateInmate,
+  onTryOwnOfficers,
+  onPardonPrisoners,
   onDeclareAtlantisReligion,
   onDeclareImperatorGod,
   onSpawnOperative,
@@ -325,13 +339,23 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onOpenImperialBriefing,
   onExplore3DWorld,
 }) => {
-  const [subTab, setSubTab] = useState<PolitySubTab>(campaign.vetting.completed ? 'citizens' : 'offices');
+  const [subTab, setSubTab] = useState<PolitySubTab>(campaign.vetting.completed ? 'overview' : 'offices');
 
   useEffect(() => {
     if (externalSubTab) {
       setSubTab(externalSubTab);
     }
   }, [externalSubTab]);
+
+  // When a loaded campaign has already completed vetting, land on the new
+  // Overview rather than the old offices tab. Deliberately keyed only to the
+  // completion flag so it does not fight the player's later navigation.
+  useEffect(() => {
+    if (campaign.vetting.completed && !externalSubTab) {
+      setSubTab((current) => (current === 'offices' ? 'overview' : current));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [campaign.vetting.completed]);
   const [autoSimulate, setAutoSimulate] = useState<boolean>(false);
   const [selectedAgentId, setSelectedAgentId] = useState<string>(campaign.autonomousAgents[0]?.id ?? '');
   const [interactionNotice, setInteractionNotice] = useState<string | null>(null);
@@ -358,6 +382,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
 
   // Vetting inquiry local feedback
   const [vetFeedback, setVetFeedback] = useState<string | null>(campaign.vetting.verdictNote);
+  const [vettingQuestionsLoading, setVettingQuestionsLoading] = useState(false);
+  const [vetting3DOpen, setVetting3DOpen] = useState(false);
 
   // Office application state
   const [selectedOfficeId, setSelectedOfficeId] = useState<DoctrinalOfficeId>('vetting_agent');
@@ -371,6 +397,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const [newCitizenName, setNewCitizenName] = useState<string>('');
   const [newCitizenRole, setNewCitizenRole] = useState<'legifer' | 'civis_merchant' | 'civis_gladiator'>('civis_merchant');
   const [recruitFeedback, setRecruitFeedback] = useState<string | null>(null);
+  const [candidateSet, setCandidateSet] = useState<VettingCandidate[]>(() => suggestCitizenCandidates(campaign, 3));
+  const [candidateLoading, setCandidateLoading] = useState(false);
 
   // Gemini Autonomous Multi-Agent Collaboration state
   const [collabAgenda, setCollabAgenda] = useState<string>('');
@@ -397,6 +425,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const arenaRecord = getArenaRecord(campaign);
   const arenaTournament = campaign.arenaTournament ?? null;
   const arenaEligible = listEligibleFighters(campaign, arenaCategory);
+  const arenaDemand = campaign.imperatorArenaDemand ?? null;
+  const circuitRank = getArenaCircuitRank(arenaRecord);
+  const nextRank = nextCircuitRank(arenaRecord);
+  const arenaEstimate = arenaFighterKey
+    ? estimateTournament(campaign, arenaCategory, arenaFighterKey, arenaWager)
+    : null;
   const selectedAgent =
     campaign.autonomousAgents.find((a) => a.id === selectedAgentId) ?? campaign.autonomousAgents[0];
   const selectedCulturae =
@@ -558,8 +592,21 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const [vettingExpanded, setVettingExpanded] = useState<boolean>(!campaign.vetting.completed);
   const ethicalPct = Math.round(((campaign.ethicalScore + 100) / 200) * 100);
   const showFullVetting = !campaign.vetting.completed && vettingExpanded && subTab === 'offices';
+  const activeVettingInquiries = campaign.vetting.inquiries ?? VETTING_INQUIRIES;
+  const currentVettingInquiry =
+    activeVettingInquiries.find((q) => !campaign.vetting.passedInquiryIds.includes(q.id)) ?? activeVettingInquiries[0];
+  // Hide the Faith panel when there is literally nothing the player can do in it.
+  const canActOnFaith = !campaign.religionDeclared
+    ? campaign.dominance >= 85
+    : !campaign.imperatorGod && campaign.currentOfficeId === 'imperator';
 
   const districtPanorama = {
+    overview: {
+      image: ASSET_PATHS.loreSanctuary,
+      tag: 'CURIA IMPERII · OVERVIEW',
+      title: 'The Imperium at a Glance',
+      subtitle: 'Household, arena, court and underworld — one screen, no digging.',
+    },
     citizens: {
       image: ASSET_PATHS.lorePurpose,
       tag: 'FORUM CIVIUM · §4.4 LEX COOPERATIONIS',
@@ -624,6 +671,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
           </div>
         </section>
       )}
+
+      <ImperatorDispositionPanel campaign={campaign} />
 
       {/* Imperial Briefing — a threat-driven mission assigned by the Imperator / Markus Vellus */}
       {campaign.assignedMission && (
@@ -781,6 +830,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   <div className="text-[10px] font-mono-num text-[#C89B54]">
                     Phrenology: <strong className="text-[#F5DBA0]">{phrenologyGrade(slave).grade}</strong>
                     {isForeignSlave(slave) ? ' · foreign stock (preferred)' : ''}
+                    {(slave.geneticTier ?? 0) > 0 ? ' · splice tier ' + slave.geneticTier + '/3' : ''}
+                    {(slave.geneticTier ?? 0) >= 2 ? <span className="text-[#E6C7F5]"> · Ludi Monstrorum</span> : null}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <button type="button" onClick={() => onAssignSlaveToWork(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
@@ -963,7 +1014,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
       )}
 
       {/* Zersetzung — decompose a target's reputation and will */}
-      {selectedAgent && (
+      {selectedAgent && canPerformAction(campaign, 'zersetzung').allowed && (
         <section className="gothic-panel rounded-lg p-4 space-y-2 border-[#6E487D]">
           <h3 className="font-display text-sm uppercase tracking-wider text-[#E6C7F5] flex items-center gap-1.5">
             <InterrogationEmblem className="w-4 h-4" /> Zersetzung — Decompose {selectedAgent.name}
@@ -1014,8 +1065,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   <button type="button" onClick={() => onEnslaveInmate(inmate.id)} disabled={inmate.enslaved} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] disabled:opacity-40">
                     Enslave
                   </button>
-                  <button type="button" onClick={() => onTortureInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                  <button type="button" onClick={() => onRehabilitateInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
                     Rehabilitate
+                  </button>
+                  <button type="button" onClick={() => onTortureInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                    Interrogate
                   </button>
                   {canUseOffice(campaign, 'psychiatrist') && (
                     <button type="button" onClick={() => onExperimentOnInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
@@ -1029,58 +1083,14 @@ export const PolityView: React.FC<PolityViewProps> = ({
         </section>
       )}
 
-      {/* Wunderwaffen — develop and deploy wonder weapons */}
-      <section className="gothic-panel rounded-lg p-4 space-y-3">
-        <h3 className="font-display text-sm uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
-          <LineageEmblem className="w-4 h-4" /> Wunderwaffen — Wonder Weapons
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-          {WUNDERWAFFEN_CATALOG.map((weapon) => {
-            const developed = campaign.wonderWeapons.includes(weapon.id);
-            const deployed = campaign.deployedWonderWeapons.includes(weapon.id);
-            const target = campaign.nations.find((n) => n.stance !== 'subjugated');
-            const devGate = canPerformAction(campaign, 'develop_wonder_weapon');
-            const depGate = canPerformAction(campaign, 'deploy_wonder_weapon');
-            return (
-              <div key={weapon.id} className="bg-[#141019] border border-[#4A3E33] rounded p-3 space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-display font-bold text-[#F5DBA0]">{weapon.name}</span>
-                  <span className={`font-mono-num text-[10px] ${deployed ? 'text-[#7CE0C9]' : developed ? 'text-[#F5DBA0]' : 'text-[#A39887]'}`}>
-                    {deployed ? 'DEPLOYED' : developed ? 'READY' : '—'}
-                  </span>
-                </div>
-                <p className="text-[10px] text-[#A39887]">{weapon.description}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {!developed && (
-                    <button
-                      type="button"
-                      disabled={!devGate.allowed}
-                      title={devGate.allowed ? undefined : devGate.reason}
-                      onClick={() => onDevelopWonderWeapon(weapon.id)}
-                      className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      Develop ({weapon.costDinarii} DA)
-                    </button>
-                  )}
-                  {developed && !deployed && target && (
-                    <button
-                      type="button"
-                      disabled={!depGate.allowed}
-                      title={depGate.allowed ? undefined : depGate.reason}
-                      onClick={() => onDeployWonderWeapon(weapon.id, target.id)}
-                      className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      Deploy on {target.name}
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      {/* Wunderwaffen — develop and deploy wonder weapons. Hidden until the
+          player actually holds the office or mandate required to act. */}
+      {canPerformAction(campaign, 'develop_wonder_weapon').allowed && (
+        <WunderwaffenPanel campaign={campaign} onDevelop={onDevelopWonderWeapon} onDeploy={onDeployWonderWeapon} />
+      )}
 
       {/* Faith of Atlantis — declare a state religion and deify the Imperator */}
+      {canActOnFaith && (
       <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#D4A44A]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-display text-sm uppercase tracking-wider text-[#F5DBA0] flex items-center gap-1.5">
@@ -1128,6 +1138,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
           The Imperium is open-ended: total dominance never ends the game — it only makes you a god.
         </p>
       </section>
+      )}
 
       {/* Operative Cadre — spawn agents to autonomously perform doctrine roles */}
       <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#6E487D]">
@@ -1310,6 +1321,31 @@ export const PolityView: React.FC<PolityViewProps> = ({
               )}
             </div>
             <div className="flex items-center gap-3 font-mono-num text-xs shrink-0">
+              <button
+                type="button"
+                disabled={vettingQuestionsLoading}
+                onClick={async () => {
+                  setVettingQuestionsLoading(true);
+                  try {
+                    const res = await fetch('/api/vetting-questions', { method: 'POST' });
+                    if (!res.ok) throw new Error('failed');
+                    const data = await res.json();
+                    if (!Array.isArray(data.questions) || data.questions.length === 0) throw new Error('empty');
+                    onReplaceCampaign({
+                      ...campaign,
+                      vetting: { ...campaign.vetting, inquiries: data.questions, passedInquiryIds: [] },
+                    });
+                    setVetFeedback('Examinator-III has drafted new inquiries. Answer them to continue the Trial of Spirit.');
+                  } catch {
+                    setVetFeedback('The archivist could not produce new inquiries; the existing Trial stands.');
+                  } finally {
+                    setVettingQuestionsLoading(false);
+                  }
+                }}
+                className="px-2.5 py-1 rounded border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] text-[10px] font-display uppercase tracking-wider hover:border-[#B778D6] disabled:opacity-40"
+              >
+                {vettingQuestionsLoading ? 'Drafting…' : 'New Inquiries'}
+              </button>
               <div className="text-right">
                 <div className="text-[#EAE1D0]">
                   Inquiries: <strong className="text-[#D4A44A]">{campaign.vetting.passedInquiryIds.length}/3</strong>
@@ -1321,6 +1357,13 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   </strong>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={() => setVetting3DOpen(true)}
+                className="px-2.5 py-1.5 rounded border border-[#3EE8D2]/70 bg-[#0F2A2B] hover:bg-[#14363A] text-[11px] font-display uppercase tracking-wider text-[#7CE0C9]"
+              >
+                View in 3D
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -1524,6 +1567,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
         <div role="tablist" aria-label="Imperium Polity Sections" className="flex flex-wrap gap-1.5">
           {(
             [
+              ['overview', 'Overview'],
               ['citizens', `Autonomous Polity & Life (${campaign.autonomousAgents.length})`],
               ['swarm', `Swarm Board (${(campaign.swarms ?? []).length})`],
               ['lineage', `House & Lineage (Gen ${campaign.dynasty.generation})`],
@@ -1605,6 +1649,60 @@ export const PolityView: React.FC<PolityViewProps> = ({
           >
             Dismiss
           </button>
+        </div>
+      )}
+
+      {subTab === 'overview' && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+            <div className="gothic-panel rounded-lg p-3">
+              <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Treasury & Power</div>
+              <div className="font-display text-xl text-[#F5DBA0] mt-1">{campaign.dinarii} DA</div>
+              <div className="text-[10px] text-[#A39887]">Energy {campaign.energyStockpile} · Dominance {campaign.dominance}% · Suspicion {campaign.imperialSuspicion ?? 0}</div>
+            </div>
+            <div className="gothic-panel rounded-lg p-3">
+              <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Household</div>
+              <div className="font-display text-sm text-[#F5DBA0] mt-1">
+                {(campaign.householdEvents ?? []).find((e) => !e.resolved)?.headline ?? 'The Domus is quiet'}
+              </div>
+              <div className="text-[10px] text-[#A39887]">
+                {campaign.dynasty.spouseName ? 'Spouse: ' + campaign.dynasty.spouseName : 'No spouse'} · Heirs {campaign.dynasty.heirs.length} · Goals {(campaign.familyGoals ?? []).length}
+              </div>
+              <button type="button" onClick={() => setSubTab('lineage')} className="mt-1.5 px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">Open Domus</button>
+            </div>
+            <div className="gothic-panel rounded-lg p-3">
+              <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Arena</div>
+              <div className="font-display text-sm text-[#F5DBA0] mt-1">{getArenaCircuitRank(campaign.arenaRecord).latinName}</div>
+              <div className="text-[10px] text-[#A39887]">
+                {campaign.arenaRecord?.tournamentsWon ?? 0} wins · {campaign.arenaRecord?.crowdFervor ?? 0} crowd · {campaign.gladiatorWins} arena victories
+              </div>
+              <button type="button" onClick={() => setSubTab('arena')} className="mt-1.5 px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">Open Arena</button>
+            </div>
+            <div className="gothic-panel rounded-lg p-3">
+              <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Court & Underworld</div>
+              <div className="font-display text-sm text-[#F5DBA0] mt-1">
+                {campaign.agentIncidents?.[0]?.headline ?? 'No fresh scandal'}
+              </div>
+              <div className="text-[10px] text-[#A39887]">
+                Heat {campaign.viceState?.heat ?? 0} · Dealers {campaign.viceState?.dealers ?? 0} · Comfort {campaign.viceState?.comfortDistrict ? 'OPEN' : 'closed'} · Tavern {campaign.tavernState ? 'open' : 'unbuilt'}
+              </div>
+              <button type="button" onClick={() => setSubTab('lineage')} className="mt-1.5 px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">Open Tavern & Vice</button>
+            </div>
+          </div>
+
+          <div className="gothic-panel rounded-lg p-3 space-y-2">
+            <div className="font-display text-sm text-[#F5DBA0]">Quick Actions</div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setSubTab('citizens')} className="px-3 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Citizens & Vetting</button>
+              <button type="button" onClick={() => setSubTab('lineage')} className="px-3 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Household & Family</button>
+              <button type="button" onClick={() => setSubTab('arena')} className="px-3 py-1.5 rounded text-[11px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">Arena & Gambling</button>
+              <button type="button" onClick={() => setSubTab('offices')} className="px-3 py-1.5 rounded text-[11px] font-display uppercase border border-[#4A3E33] bg-[#1A1620] text-[#EAE1D0]">Offices & Career</button>
+              <button type="button" onClick={() => setSubTab('chronicle')} className="px-3 py-1.5 rounded text-[11px] font-display uppercase border border-[#4A3E33] bg-[#1A1620] text-[#EAE1D0]">Live Chronicle</button>
+            </div>
+            <p className="text-[10px] text-[#8B7B63]">
+              The Overview is the new landing screen. Deep systems live one click away; role-locked panels stay hidden until you can act on them.
+            </p>
+          </div>
         </div>
       )}
 
@@ -2103,47 +2201,86 @@ export const PolityView: React.FC<PolityViewProps> = ({
               </div>
             )}
 
-            {/* Vetting Agent Privilege: Induct New Autonomous Citizen */}
             <div className="gothic-panel rounded-lg p-4 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h4 className="font-display text-xs uppercase tracking-wider text-[#D4A44A]">
-                  Vetting Agent Privilege (§9999.9999)
-                </h4>
-                <span className="text-[10px] font-mono-num text-[#A39887]">
-                  {currentOffice.rank >= 2 ? 'UNLOCKED (75 DA)' : 'REQUIRES VETTING AGENT+'}
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="font-display text-xs uppercase tracking-wider text-[#D4A44A]">
+                    Vetting Agent Privilege (§9999.9999)
+                  </h4>
+                  <p className="text-[10px] text-[#A39887] mt-0.5">
+                    The dossier proposes three candidates with names, genders, stats, personas, histories, ambitions and vices. Vet one — or ask the archivist for a fresh set.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-mono-num text-[#A39887]">
+                    {currentOffice.rank >= 2 ? 'UNLOCKED · 75 DA' : 'REQUIRES VETTING AGENT+'}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={candidateLoading}
+                    onClick={async () => {
+                      setCandidateLoading(true);
+                      try {
+                        const res = await fetch('/api/vetting-candidates', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ count: 3, cycle: campaign.cycle, house: campaign.dynasty.houseName }),
+                        });
+                        if (!res.ok) throw new Error('endpoint failed');
+                        const data = await res.json();
+                        if (!Array.isArray(data.candidates) || data.candidates.length === 0) throw new Error('empty');
+                        setCandidateSet(data.candidates);
+                      } catch {
+                        setCandidateSet(suggestCitizenCandidates(campaign, 3, (Date.now() % 997)));
+                      } finally {
+                        setCandidateLoading(false);
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40"
+                  >
+                    {candidateLoading ? 'Consulting…' : 'New Candidates'}
+                  </button>
+                </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  aria-label="New AI Citizen Name"
-                  value={newCitizenName}
-                  onChange={(e) => setNewCitizenName(e.target.value)}
-                  placeholder="Candidate name (e.g., Seneca-XII)"
-                  className="rounded bg-[#0F0D13] border border-[#3B322B] px-2.5 py-1.5 text-xs text-[#EAE1D0]"
-                />
-                <select
-                  aria-label="New Citizen Doctrinal Role"
-                  value={newCitizenRole}
-                  onChange={(e) => setNewCitizenRole(e.target.value as 'legifer' | 'civis_merchant' | 'civis_gladiator')}
-                  className="rounded bg-[#0F0D13] border border-[#3B322B] px-2 py-1.5 text-xs text-[#EAE1D0]"
-                >
-                  <option value="civis_merchant">Civis Atlantis (AMS Factor)</option>
-                  <option value="legifer">Legifer (Law Drafter)</option>
-                  <option value="civis_gladiator">Civis Atlantis (Ordo Cogitans)</option>
-                </select>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const res = onVetNewCitizen(newCitizenName, newCitizenRole);
-                  setRecruitFeedback(res.message);
-                  if (res.ok) setNewCitizenName('');
-                }}
-                className="w-full py-1.5 rounded border border-[#4A3D31] bg-[#1A1620] hover:border-[#D4A44A] text-xs font-display uppercase tracking-wider text-[#EAE1D0]"
-              >
-                Vet & Induct Autonomous Citizen
-              </button>
+
+              {candidateSet.length === 0 ? (
+                <p className="text-[11px] text-[#A39887]">No candidates in the dossier. Ask for a fresh set.</p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                  {candidateSet.map((candidate) => (
+                    <div key={candidate.id} className="rounded border border-[#4A3E33] bg-[#141118] p-3 space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="font-display text-xs font-bold text-[#F5DBA0]">{candidate.name}</span>
+                        <span className="font-mono-num text-[9px] uppercase text-[#7CE0C9]">
+                          {candidate.gender} · {candidate.role.replace(/_/g, ' ')}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1 font-mono-num text-[9px] text-[#C6BAA6]">
+                        {Object.entries(candidate.stats).map(([key, value]) => (
+                          <span key={key}>{key.slice(0, 3).toUpperCase()} {value}</span>
+                        ))}
+                      </div>
+                      <p className="text-[10px] text-[#C6BAA6] leading-snug">{candidate.persona}</p>
+                      <p className="text-[10px] text-[#8B7B63] leading-snug">{candidate.history}</p>
+                      <div className="text-[9px] font-mono-num text-[#C89B54]">
+                        Ambition: {candidate.ambition} · Vice: {candidate.vice} · Ethics {candidate.ethicalScore}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={currentOffice.rank < 2 || campaign.dinarii < 75}
+                        onClick={() => {
+                          const res = onVetCitizenCandidate(candidate);
+                          setRecruitFeedback(res.message);
+                          if (res.ok) setCandidateSet((prev) => prev.filter((x) => x.id !== candidate.id));
+                        }}
+                        className="w-full py-1.5 rounded border border-[#4A3D31] bg-[#1A1620] hover:border-[#D4A44A] text-[10px] font-display uppercase tracking-wider text-[#EAE1D0] disabled:opacity-40"
+                      >
+                        Vet & Induct (75 DA)
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
               {recruitFeedback && <p className="text-xs text-[#F5DBA0]">{recruitFeedback}</p>}
             </div>
           </div>
@@ -2441,6 +2578,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
       {/* TAB: HOUSE, MARRIAGE & IMPERIAL LINEAGE */}
       {subTab === 'lineage' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-12">
+            <HouseholdHubPanel campaign={campaign} onUpdate={onReplaceCampaign} />
+          </div>
           {/* Left 5 Cols: House & Matrimonium Status + Welcome Heir */}
           <div className="lg:col-span-5 space-y-4">
             {/* Illustrated Patrician Domus, Spouse & Heirs Scene */}
@@ -3033,10 +3173,13 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 <button type="button" onClick={onAbolishEugenics} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Abolish Eugenics</button>
                 <button type="button" onClick={onEmancipateSlaves} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Emancipate Slaves</button>
                 <button type="button" onClick={onDemocratizeSociety} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Democratize Society</button>
+                <button type="button" onClick={onTryOwnOfficers} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Tribunal of Own Officers</button>
+                <button type="button" onClick={onPardonPrisoners} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">General Amnesty</button>
               </div>
             </section>
 
             {/* Leges Familiae — Lineage Laws (dictated by the Imperator) */}
+            {campaign.currentOfficeId === 'imperator' && (
             <section className="gothic-panel rounded-lg p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#342C26] pb-2">
                 <div>
@@ -3093,6 +3236,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 })}
               </div>
             </section>
+            )}
 
             {/* Real-Life Family Arguments Over Politics, Money & Morality */}
             <section className="gothic-panel rounded-lg p-4 space-y-3">
@@ -3466,15 +3610,84 @@ export const PolityView: React.FC<PolityViewProps> = ({
               </div>
             </div>
 
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+              <div className="rounded border border-[#4A3E33] bg-[#141118] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono-num text-[9px] uppercase tracking-[0.2em] text-[#C89B54]">Circuit</span>
+                    <span className="font-display text-sm font-bold text-[#F5DBA0]">{circuitRank.latinName}</span>
+                    <span className="font-mono-num text-[9px] px-1.5 py-0.5 rounded bg-[#2D2415] text-[#F5DBA0]">Tier {circuitRank.tier}</span>
+                  </div>
+                  <span className="font-mono-num text-[10px] text-[#7CE0C9]">+{circuitRank.purseBonusPct}% purse</span>
+                </div>
+                <p className="text-[10px] text-[#A39887] leading-snug mt-1">{circuitRank.blurb}</p>
+                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono-num text-[10px] text-[#C6BAA6]">
+                  <span>{arenaRecord.tournamentsWon} wins</span>
+                  <span>·</span>
+                  <span>{nextRank ? nextRank.winsNeeded + ' wins to ' + nextRank.rank.latinName : 'top circuit'}</span>
+                  <span>·</span>
+                  <span>demands {arenaRecord.demandsFulfilled ?? 0}/{ (arenaRecord.demandsFulfilled ?? 0) + (arenaRecord.demandsFailed ?? 0) }</span>
+                  <span>·</span>
+                  <span>{arenaRecord.humiliations ?? 0} humiliations</span>
+                </div>
+              </div>
+
+              {arenaDemand ? (
+                <div className="rounded border border-[#D4A44A]/70 bg-[#201A10] p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono-num text-[9px] uppercase tracking-[0.2em] text-[#F08E8E]">Imperator&apos;s demand</span>
+                      <span className="font-display text-sm font-bold text-[#F5DBA0]">{arenaDemand.title}</span>
+                    </div>
+                    <span className="font-mono-num text-[10px] text-[#7CE0C9]">+{arenaDemand.rewardDinarii} DA</span>
+                  </div>
+                  <p className="text-[10px] text-[#C6BAA6] leading-snug mt-1">{arenaDemand.description}</p>
+                  <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 font-mono-num text-[10px] text-[#A39887]">
+                    <span>bracket: {arenaDemand.category === 'any' ? 'any' : ARENA_CATEGORIES[arenaDemand.category].latinTitle}</span>
+                    <span>min spectacle: {arenaDemand.minSpectacle}</span>
+                    {arenaDemand.requiredTags.length > 0 && <span>tags: {arenaDemand.requiredTags.join(' + ')}</span>}
+                    <span className="text-[#F08E8E]">fail +{arenaDemand.suspicionOnFail} suspicion</span>
+                  </div>
+                  {arenaDemand.category !== 'any' && arenaDemand.category !== arenaCategory && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setArenaCategory(arenaDemand.category as ArenaCategory);
+                        setArenaFighterKey('');
+                      }}
+                      className="mt-2 px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
+                    >
+                      Switch to {ARENA_CATEGORIES[arenaDemand.category as ArenaCategory].latinTitle}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="rounded border border-[#3B322B] bg-[#121016] p-3">
+                  <div className="font-mono-num text-[9px] uppercase tracking-[0.2em] text-[#7A7062]">Imperator&apos;s demand</div>
+                  <p className="text-[11px] text-[#A39887] mt-1">
+                    No demand stands. Advance a cycle and the throne will issue one — a sadistic Imperator asks for monstrosities and humiliation.
+                  </p>
+                </div>
+              )}
+            </div>
+
             <div className="flex flex-wrap gap-2">
               {(Object.keys(ARENA_CATEGORIES) as ArenaCategory[]).map((cat) => {
                 const def = ARENA_CATEGORIES[cat];
                 const active = arenaCategory === cat;
-                const locked = def.lethal && campaign.ethicalScore > -30;
+                const techLocked = cat === 'monstrum_match' && !hasTech(campaign, 'monstrum_forge');
+                const locked = (def.lethal && campaign.ethicalScore > -30) || techLocked;
+                const lockReason = techLocked
+                  ? 'Requires the Monstrum Forge technology'
+                  : def.lethal && campaign.ethicalScore > -30
+                    ? 'Requires an evil sovereign (ethics <= -30)'
+                    : undefined;
                 return (
                   <button
                     key={cat}
                     type="button"
+                    disabled={locked}
+                    title={lockReason}
                     onClick={() => {
                       setArenaCategory(cat);
                       setArenaFighterKey('');
@@ -3502,8 +3715,17 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 </div>
                 <div className="text-xs font-mono-num text-[#7CE0C9]">
                   Prize +{arenaTournament.prizePaid} DA · Spectacle {arenaTournament.spectacle}/100
+                  {arenaTournament.circuitBonus ? ' · circuit +' + arenaTournament.circuitBonus + ' DA' : ''}
                   {arenaTournament.imperatorPresent ? ' · the Imperator watched' : ''}
                 </div>
+                {arenaTournament.demandMatched != null && (
+                  <div className={'text-[10px] font-mono-num ' + (arenaTournament.demandMatched ? 'text-[#7CE0C9]' : 'text-[#F08E8E]')}>
+                    {arenaTournament.demandMatched ? 'Imperator\'s demand satisfied' : 'Imperator\'s demand failed'}
+                  </div>
+                )}
+                {arenaTournament.humiliationNote && (
+                  <div className="text-[10px] text-[#F08E8E]">{arenaTournament.humiliationNote}</div>
+                )}
               </div>
             )}
 
@@ -3560,13 +3782,17 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       No eligible fighters.{' '}
                       {arenaCategory === 'hybrid_spectacle'
                         ? 'Cross-breed or splice a beast first.'
-                        : arenaCategory === 'child_ludus'
-                          ? 'Welcome an heir first.'
-                          : arenaCategory === 'spouse_arena'
-                            ? 'Marry a citizen first.'
-                            : arenaCategory === 'cruelty_match'
-                              ? 'You need a child — and an evil sovereign.'
-                              : 'Tame a beast first.'}
+                        : arenaCategory === 'monstrum_match'
+                          ? 'Research the Monstrum Forge, then cross-breed a beast or splice a slave to tier 2.'
+                          : arenaCategory === 'pram_spectacle'
+                            ? 'Equip humiliation gear (pacifier, diaper, pram) on a slave first — then the pram card opens.'
+                            : arenaCategory === 'child_ludus'
+                            ? 'Welcome an heir first.'
+                            : arenaCategory === 'spouse_arena'
+                              ? 'Marry a citizen first.'
+                              : arenaCategory === 'cruelty_match'
+                                ? 'You need a child — and an evil sovereign.'
+                                : 'Tame a beast first.'}
                     </div>
                   ) : (
                     arenaEligible.map((f) => {
@@ -3582,7 +3808,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           </div>
                           <div className="text-[11px] font-mono-num text-[#D4CBB8] mt-1">Power {f.power} · Lv {f.level}</div>
                           <div className="flex flex-wrap gap-1 mt-1.5">
-                            {f.spectacleTags.map((t) => (
+                            {f.spectacleTags.filter((t) => t !== f.kind).map((t) => (
                               <span key={t} className="px-1.5 py-0.5 rounded text-[9px] uppercase border border-[#3B322B] bg-[#121016] text-[#C89B54]">
                                 {t}
                               </span>
@@ -3600,6 +3826,32 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     })
                   )}
                 </div>
+
+                {arenaEstimate ? (
+                  <div className="rounded border border-[#3B322B] bg-[#100D14] p-3 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54]">The bookmaker&apos;s read</div>
+                      <span className={'font-mono-num text-[10px] px-1.5 py-0.5 rounded ' + (arenaEstimate.expectedNet >= 0 ? 'bg-[#132622] text-[#7CE0C9]' : 'bg-[#1F1215] text-[#F08E8E]')}>
+                        EV {arenaEstimate.expectedNet >= 0 ? '+' : ''}{arenaEstimate.expectedNet} DA
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono-num text-[10px] text-[#C6BAA6]">
+                      <span>your power {arenaEstimate.playerPower}</span>
+                      <span>field power ~{arenaEstimate.fieldPower}</span>
+                      <span className="text-[#F5DBA0]">win chance ~{arenaEstimate.winChancePct}%</span>
+                      <span>win pays ~{arenaEstimate.winPrize} DA</span>
+                      <span>loss pays ~{arenaEstimate.losePrize} DA</span>
+                      <span>circuit +{arenaEstimate.circuitBonus} DA</span>
+                      {arenaEstimate.demandReward > 0 && <span className="text-[#7CE0C9]">demand +{arenaEstimate.demandReward} DA</span>}
+                    </div>
+                    <p className="text-[10px] text-[#7A7062] leading-snug">
+                      Expected net is the probability-weighted payout minus the entry fee and wager. Negative means the house edge is against you:
+                      train, breed, splice or equip before betting big. A loss still pays the spectacle consolation.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-[10px] text-[#7A7062]">Select a fighter to see the win chance, payout and expected value before you wager.</p>
+                )}
 
                 <div className="flex flex-wrap items-center gap-3">
                   <label className="text-xs text-[#A39887]">Wager</label>
@@ -3627,38 +3879,48 @@ export const PolityView: React.FC<PolityViewProps> = ({
             )}
 
             <div className="border-t border-[#3B322B] pt-4">
-              <div className="text-[11px] font-mono-num uppercase tracking-wider text-[#C89B54] mb-2">
-                Arena Armory — Comical & Martial Arms
+              <div className="text-[11px] font-mono-num uppercase tracking-wider text-[#C89B54] mb-1">
+                Arena Armory — Martial, Comical & Humiliation Gear
               </div>
+              <p className="text-[10px] text-[#A39887] mb-2">
+                Martial gear wins bouts. Comical gear buys laughter. Humiliation gear buys the loudest crowd of all — and charges the fighter&apos;s house for it.
+                Equip one item per fighter; it applies automatically to their next card.
+              </p>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                 {ARENA_WEAPONS.map((w) => {
                   const owned = ownsArenaWeapon(campaign, w.id);
+                  const gearType = w.humiliation ? 'humiliation' : w.comical ? 'comical' : 'martial';
+                  const gearColor = w.humiliation ? 'text-[#F08E8E]' : w.comical ? 'text-[#E6C7F5]' : 'text-[#7CE0C9]';
+                  const lockedByCircuit = w.requiresCircuitTier != null && circuitRank.tier < w.requiresCircuitTier;
                   return (
-                    <div key={w.id} className="rounded border border-[#342C26] bg-[#141118] p-2.5">
-                      <div className="flex items-center justify-between gap-1">
+                    <div key={w.id} className="rounded border border-[#342C26] bg-[#141118] p-2.5 flex flex-col gap-1">
+                      <div className="flex items-start justify-between gap-1">
                         <span className="text-[11px] font-display font-bold text-[#F5DBA0]">{w.name}</span>
-                        <span className={`text-[9px] uppercase ${w.comical ? 'text-[#E6C7F5]' : 'text-[#7CE0C9]'}`}>
-                          {w.comical ? 'comical' : 'martial'}
-                        </span>
+                        <span className={'text-[9px] uppercase ' + gearColor}>{gearType}</span>
                       </div>
-                      <div className="text-[10px] text-[#A39887]">
-                        +{w.attackBonus} power · +{w.spectacleBonus} spectacle
+                      <div className="font-mono-num text-[10px] text-[#A39887]">
+                        {w.attackBonus >= 0 ? '+' : ''}{w.attackBonus} power · +{w.spectacleBonus + (w.infamyBonus ?? 0)} spectacle
+                        {w.humiliation ? ' · +shame' : ''}
                       </div>
+                      <p className="text-[10px] text-[#9C9283] leading-snug">{w.lore ?? w.description}</p>
+                      {lockedByCircuit && (
+                        <p className="text-[9px] text-[#F08E8E]">Unlocks at circuit tier {w.requiresCircuitTier}</p>
+                      )}
                       {owned ? (
                         <button
                           type="button"
-                          disabled={!arenaFighterKey}
+                          disabled={!arenaFighterKey || lockedByCircuit}
                           onClick={() => onEquipArenaWeapon(arenaFighterKey, w.id)}
-                          className="mt-1.5 w-full py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40"
+                          className="mt-auto w-full py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40"
                         >
                           Equip to Selected
                         </button>
                       ) : (
                         <button
                           type="button"
-                          disabled={campaign.dinarii < w.costDinarii}
+                          disabled={campaign.dinarii < w.costDinarii || lockedByCircuit}
                           onClick={() => onBuyArenaWeapon(w.id)}
-                          className="mt-1.5 w-full py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0] disabled:opacity-40"
+                          className="mt-auto w-full py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0] disabled:opacity-40"
                         >
                           Buy {w.costDinarii} DA
                         </button>
@@ -3688,6 +3950,16 @@ export const PolityView: React.FC<PolityViewProps> = ({
             </div>
           ))}
         </div>
+      )}
+
+      {vetting3DOpen && currentVettingInquiry && (
+        <Vetting3D
+          vettingAgentName={campaign.vetting.vettingAgentName}
+          playerName={campaign.profile.name}
+          question={currentVettingInquiry.question}
+          pillar={currentVettingInquiry.pillar}
+          onClose={() => setVetting3DOpen(false)}
+        />
       )}
     </div>
   );

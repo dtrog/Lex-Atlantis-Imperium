@@ -26,7 +26,15 @@ From the **War Table**, against any non-subjugated nation, the player may:
 - **Order a Slave Raid** — the Manciparius rides out and returns with a captive (+1 Slave). It is the *delegated* hand of the state.
 - **Join the Raid** — the sovereign leads the foray personally. A contested Might + Brawling check against the enemy garrison decides the outcome: victory takes **two captives** and wounds the enemy's stability; failure routes the slavers (−30 DA).
 
-Each raid accrues Shadow, Tyranny, and Ethical Debt — the price the Codex Morum exacts for expanding the Imperium through servitude.
+**No office is required to raid.** Servitude is civilian work delegated to the Manciparius, so the war table never locks it behind the Custos Umbrae.
+
+Each raid accrues Shadow, Tyranny, and Ethical Debt — the price the Codex Morum exacts for expanding the Imperium through servitude — and the throne's temperament now passes a visible verdict:
+
+- A **sadistic** Imperator **applauds** the raid (+45 DA, −5 suspicion on a clean raid; the cruelty is applauded even in failure, but weakness still raises suspicion).
+- A **benevolent** Imperator **condemns** it (−60 DA, +12 suspicion).
+- A **pragmatic** Imperator counts the ledger (+15 DA, −2 suspicion on success; −20 DA, +4 suspicion on failure).
+
+See `docs/latest-mechanics-guide.md` for the visible throne temperament.
 
 ---
 

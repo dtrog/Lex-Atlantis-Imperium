@@ -86,3 +86,44 @@ test('propaganda techniques are all distinct and defined', () => {
   assert.equal(new Set(PROPAGANDA_TECHNIQUES.map((t) => t.id)).size, PROPAGANDA_TECHNIQUES.length);
   assert.equal(new Set(ZERSETZUNG_TECHNIQUES.map((t) => t.id)).size, ZERSETZUNG_TECHNIQUES.length);
 });
+
+test('Propaganda and Zersetzung histories stay bounded at 40 newest records', () => {
+  const seedPropaganda = Array.from({ length: 60 }, (_, i) => ({
+    id: `prop_seed_${i}`,
+    techniqueId: 'white_propaganda',
+    techniqueName: 'White Propaganda',
+    targetKind: 'atlantis' as const,
+    targetId: 'atlantis',
+    targetName: 'Atlantis',
+    cycle: i,
+    summary: `seed ${i}`,
+  }));
+  const withHistory = { ...rich(), propagandaCampaigns: seedPropaganda };
+  const spread = spreadPropaganda(withHistory, 'atlantis', 'atlantis', 'white_propaganda');
+  assert.equal(spread.ok, true);
+  assert.equal(spread.state.propagandaCampaigns.length, 40);
+  assert.ok(spread.state.propagandaCampaigns[0].id.startsWith('prop_'), 'newest record first');
+  assert.equal(spread.state.propagandaCampaigns[39].id, 'prop_seed_38', 'oldest records are trimmed');
+
+  const seedZersetzung = Array.from({ length: 60 }, (_, i) => ({
+    id: `zers_seed_${i}`,
+    techniqueId: 'character_assassination',
+    techniqueName: 'Character Assassination',
+    targetId: 'faction',
+    targetKind: 'rival_faction' as const,
+    targetName: 'Rival',
+    cycle: i,
+    summary: `seed ${i}`,
+  }));
+  const state = {
+    ...rich(),
+    currentOfficeId: 'custos_umbrae' as const,
+    zersetzungRecords: seedZersetzung,
+  };
+  const faction = state.rivalFactions[0];
+  const decomposed = applyZersetzung(state, faction.id, 'rival_faction', 'character_assassination');
+  assert.equal(decomposed.ok, true);
+  assert.equal(decomposed.state.zersetzungRecords.length, 40);
+  assert.ok(decomposed.state.zersetzungRecords[0].id.startsWith('zers_'), 'newest record first');
+  assert.equal(decomposed.state.zersetzungRecords[39].id, 'zers_seed_38', 'oldest records are trimmed');
+});

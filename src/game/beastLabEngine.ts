@@ -8,6 +8,20 @@ import { recordDeed } from './deedsEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/**
+ * Stable 32-bit FNV-1a hash of a key string. Seeding a roll from a key's
+ * LENGTH is degenerate — every distinct key of the same length collides — so
+ * we hash the characters: reproducible, while same-length keys diverge.
+ */
+export function hashString(key: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < key.length; i += 1) {
+    hash ^= key.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
 export interface BeastArmDef {
   id: string;
   name: string;
@@ -204,7 +218,7 @@ export function applyInbreeding(
   cycle: number
 ): BeastCompanion {
   if (!inbred) return progeny;
-  const roll = (cycle * 53 + progeny.name.length * 7) % 100;
+  const roll = (hashString(progeny.name) + cycle * 53) % 100;
   const monstrous = roll < 30; // 30% of inbred litters are unstable monsters
   const mutations = Array.from(
     new Set([...(progeny.mutations ?? []), 'inbred', ...(monstrous ? ['monstrous' as string] : [])])
@@ -255,7 +269,7 @@ export function hybridBreedSentient(
 
   const nextState = consumeSentient(campaign, targetId, targetKind);
 
-  const roll = (campaign.cycle * 47 + beast.id.length + name.length) % 100;
+  const roll = (hashString(`${beast.id}|${name}`) + campaign.cycle * 47) % 100;
   const hybrid: BeastCompanion = {
     id: nextUniqueBeastId(campaign, 'hybrid'),
     name: `Sentient Hybrid (${beast.name.split(' ')[0]} × ${name.split(' ')[0]})`,
@@ -294,6 +308,9 @@ export function hybridBreedSentient(
   return { state, ok: true, message: state.markusBriefing };
 }
 
+/** Warm, natural fur tones for unmutated stock; mutations override with neon. */
+const NATURAL_FUR_PALETTE = [0x8a6a44, 0x9a7040, 0x7a5a38, 0xa88454, 0x6e4f32, 0x8f6b4a, 0xb08a5a, 0x5e4630];
+
 /** A deterministic colour palette derived from species and mutations, for the 3D rig. */
 export function beastAppearance(beast: BeastCompanion): { furColor: number; bardingColor: number; eyeColor: number } {
   const seed = beast.appearanceSeed ?? beast.id.length * 977;
@@ -307,7 +324,7 @@ export function beastAppearance(beast: BeastCompanion): { furColor: number; bard
       ? 0x8a3ab0
       : cross
         ? 0xd4a44a
-        : 0x9a7040 + (seed % 0x303030);
+        : NATURAL_FUR_PALETTE[seed % NATURAL_FUR_PALETTE.length];
   return {
     furColor,
     bardingColor: beast.equipped?.length ? 0xc9a24a : 0xd4a44a,
@@ -369,7 +386,7 @@ export function exposeBeast(
   if (!beast.tamed) return { state: campaign, ok: false, message: 'Tame the beast first.' };
   if (campaign.dinarii < exposure.costDinarii) return { state: campaign, ok: false, message: `Requires ${exposure.costDinarii} DA.` };
 
-  const roll = (campaign.cycle * 41 + beast.id.length * 23 + (beast.mutations?.length ?? 0) * 7) % 100;
+  const roll = (hashString(beast.id) + campaign.cycle * 41 + (beast.mutations?.length ?? 0) * 7) % 100;
   const powerful = roll < 60; // 60% chance of a beneficial mutation
 
   const mutation = powerful ? exposureId : `${exposureId}_blight`;
@@ -414,7 +431,7 @@ export function crossBreedBeasts(
   if (campaign.dinarii < cost) return { state: campaign, ok: false, message: `Cross-breeding costs ${cost} DA.` };
 
   const inherited = Array.from(new Set([...(a.mutations ?? []), ...(b.mutations ?? []), 'cross_species']));
-  const roll = (campaign.cycle * 53 + a.id.length + b.id.length) % 100;
+  const roll = (hashString(`${a.id}|${b.id}`) + campaign.cycle * 53) % 100;
   const bonus = roll < 50 ? 6 : 2; // a lucky hybrid is far stronger
   const inbred = areRelated(campaign, a.id, b.id);
   let progeny: BeastCompanion = {
@@ -528,9 +545,12 @@ export function runBeastBout(
   const playerPower = beastPowerOf(beast);
   const enemyPower = 40 + (campaign.cycle * 7) % 60;
   const winChance = clamp(playerPower / (playerPower + enemyPower), 0.1, 0.9);
-  const roll = ((campaign.cycle * 61 + playerPower * 17 + stake) % 100) / 100;
+  // The random outcome is seeded by the beast's id + cycle only. The wager
+  // (and the player-mutable power, which already shapes winChance) never
+  // enter the seed, so a player cannot brute-force a win by retrying stakes.
+  const roll = ((hashString(beast.id) + campaign.cycle * 61) % 100) / 100;
   const playerWins = roll < winChance;
-  const imperatorPresent = ((campaign.cycle * 97 + playerPower * 11 + stake * 3) % 100) < 35;
+  const imperatorPresent = ((hashString(beast.id) + campaign.cycle * 97 + 31) % 100) < 35;
 
   const prize = playerWins ? stake * 2 + 40 : 0;
   const nextPets = campaign.pets.map((b) =>

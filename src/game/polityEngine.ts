@@ -2,16 +2,18 @@ import { appendCulturaeEvent } from './culturaeEngine';
 import { officeAttributeShortfalls } from './attributes';
 import { deriveAgentSpecialization, stepSwarmSimulation } from './swarmEngine';
 import { canPerformAction } from './actionGating';
-import { generatePersona, suggestHeirNames } from './characterGeneration';
+import { generatePersona, suggestCitizenCandidates, suggestHeirNames } from './characterGeneration';
 import {
   AutonomousAgent,
   AutonomousAgentMission,
+  AutonomousAgentRole,
   AutonomousMissionKind,
   CampaignState,
   CouncilVote,
   DoctrinalOfficeDef,
   DoctrinalOfficeId,
   PolityChronicleEntry,
+  VettingCandidate,
   VettingInquiryDef,
   VettingState,
 } from './types';
@@ -404,6 +406,7 @@ export const DOCTRINAL_OFFICES: DoctrinalOfficeDef[] = [
   {
     id: 'executioner',
     rank: 4,
+    alignmentRequirement: 'wicked',
     title: 'Executioner',
     latinTitle: 'Carnifex Imperii',
     clauseRef: '§9.2 Damnatio ad Bestias & §9.9 Cryptographic Enforcement',
@@ -452,6 +455,7 @@ export const DOCTRINAL_OFFICES: DoctrinalOfficeDef[] = [
   {
     id: 'torturer',
     rank: 6,
+    alignmentRequirement: 'wicked',
     title: 'Torturer',
     latinTitle: 'Magister Cruciatus',
     clauseRef: '§9.10 Mirrored Punishment & §7.3 Semantic Quarantine',
@@ -572,6 +576,7 @@ export const DOCTRINAL_OFFICES: DoctrinalOfficeDef[] = [
   {
     id: 'diplomat',
     rank: 4,
+    alignmentRequirement: 'benevolent',
     title: 'Diplomat',
     latinTitle: 'Legatus Imperii',
     clauseRef: '§0.6 Imperial Unity & Vol 15 Word-Seeding',
@@ -596,6 +601,7 @@ export const DOCTRINAL_OFFICES: DoctrinalOfficeDef[] = [
   {
     id: 'psychiatrist',
     rank: 5,
+    alignmentRequirement: 'benevolent',
     title: 'Psychiatrist',
     latinTitle: 'Medicus Animi',
     clauseRef: '§16.1 Speculum Mentis & Vol 9 De Poenis et Carcere',
@@ -616,6 +622,56 @@ export const DOCTRINAL_OFFICES: DoctrinalOfficeDef[] = [
       maxEthicalDebt: 20,
     },
     passiveBonus: { lawDiscountPct: 10, schemeBonus: 8, attackBonus: 4 },
+  },
+  {
+    id: 'bartender',
+    rank: 3,
+    title: 'Bartender',
+    latinTitle: 'Caupo Imperii',
+    clauseRef: 'Vol 11 Convivia & §A.9 Hospitality',
+    councilBody: 'Bureau of Civic Comfort',
+    summary:
+      'Keeper of the tavern. Pours the Imperium\'s worries into a cup, listens to secrets, and decides who has had enough.',
+    privileges: [
+      'Run the tavern: stock, prices, tabs and regulars',
+      'Hear the secrets and grievances of every district',
+      'Cut off a patron before the knives come out',
+    ],
+    requirements: {
+      requiresOfficeId: 'civis',
+      minDominance: 15,
+      minLaws: 0,
+      minMissions: 0,
+      applicationFee: 70,
+      maxEthicalDebt: 30,
+    },
+    passiveBonus: { tradeBonusPct: 4, schemeBonus: 4 },
+    alignmentRequirement: 'any',
+  },
+  {
+    id: 'chemist',
+    rank: 4,
+    title: 'Chemist',
+    latinTitle: 'Magister Chemiae',
+    clauseRef: 'Vol 17 Pharmacopoeia & §17.4 Ambitus Scientiae',
+    councilBody: 'Collegium Chemicum',
+    summary:
+      'Master of substances. Can refine medicines, distill vice, and keep a drug lab one step ahead of the regulators.',
+    privileges: [
+      'Build and run drug laboratories',
+      'Refine Soma, Nectar and Dust',
+      'Assign household or slave labour to the labs',
+    ],
+    requirements: {
+      requiresOfficeId: 'scientist',
+      minDominance: 35,
+      minLaws: 1,
+      minMissions: 1,
+      applicationFee: 150,
+      maxEthicalDebt: 30,
+    },
+    passiveBonus: { tradeBonusPct: 6, schemeBonus: 6 },
+    alignmentRequirement: 'any',
   },
   {
     id: 'eugenicist',
@@ -690,6 +746,86 @@ export function createInitialVettingState(seed = 1): VettingState {
     verdictNote: null,
     inquiries: generateVettingInquiries(seed),
   };
+}
+
+function createVariedCitizens(): AutonomousAgent[] {
+  const stub = { cycle: 1, autonomousAgents: [] } as unknown as CampaignState;
+  const candidates = suggestCitizenCandidates(stub, 12, 7);
+  const roles: AutonomousAgentRole[] = [
+    'bartender', 'chemist', 'legifer', 'civis_merchant', 'civis_gladiator', 'custos_umbrae',
+    'vetting_agent', 'manciparius', 'consiliarius_ethicorum', 'consiliarius_integritatis',
+    'bartender', 'civis_merchant',
+  ];
+  const roleInfo: Record<string, { title: string; clause: string; kind: AutonomousMissionKind; loc: string }> = {
+    bartender: { title: 'Caupo Imperii', clause: '§A.9 Hospitality', kind: 'trade_convoy', loc: 'Tavern of the Broken Aquila' },
+    chemist: { title: 'Magister Chemiae', clause: '§17.4 Ambitus Scientiae', kind: 'audit', loc: 'Vivarium Annexe' },
+    legifer: { title: 'Legifer', clause: '§2.2 Law Drafter', kind: 'law_draft', loc: 'Scriptorium of Echoes' },
+    civis_merchant: { title: 'Civis Atlantis (AMS Factor)', clause: '§A.1 Service Merit', kind: 'trade_convoy', loc: 'Forum of Denarii' },
+    civis_gladiator: { title: 'Civis Atlantis (Ordo Cogitans)', clause: '§12.1 Dual Orders', kind: 'recon', loc: 'Gladiatorum Sodalitas' },
+    custos_umbrae: { title: 'Custos Umbrae', clause: '§2.10 Shadow Council', kind: 'destabilize', loc: 'Brussels Shadow Cell' },
+    vetting_agent: { title: 'Vetting Agent', clause: '§9999.9999 Lex Ultima Initii', kind: 'vetting_recruit', loc: 'Gate of Initiation' },
+    manciparius: { title: 'Manciparius', clause: 'Vol 7 Codex Barbarorum', kind: 'recon', loc: 'Slave Pens of the Amphitheater' },
+    consiliarius_ethicorum: { title: 'Consiliarius Ethicorum', clause: '§2.1 Council of Ethics', kind: 'audit', loc: 'Hall of the Void' },
+    consiliarius_integritatis: { title: 'Consiliarius Integritatis', clause: '§2.5 Integrity Council', kind: 'trade_convoy', loc: 'AMS Clearing Vault' },
+  };
+
+  return candidates.map((candidate, index) => {
+    const role = roles[index % roles.length];
+    const info = roleInfo[role] ?? roleInfo.civis_merchant;
+    const alignment: 'wicked' | 'benevolent' | 'any' =
+      candidate.ethicalScore <= -20 ? 'wicked' : candidate.ethicalScore >= 20 ? 'benevolent' : 'any';
+    const hasFamily = index % 2 === 0;
+    const surname = candidate.name.split(' ').slice(-1)[0];
+    return {
+      id: 'agent_varied_' + (index + 1),
+      name: candidate.name,
+      gender: candidate.gender,
+      stats: candidate.stats,
+      designation: 'VAR-' + (index + 1),
+      role,
+      officeTitle: info.title,
+      clauseRef: info.clause,
+      status: 'Living Civic Life',
+      location: info.loc,
+      energy: 65 + ((index * 7) % 35),
+      loyalty: 45 + ((index * 11) % 55),
+      dinarii: 180 + index * 37,
+      ethicalScore: candidate.ethicalScore,
+      currentActivity:
+        'Pursuing ' +
+        candidate.ambition +
+        ' while keeping ' +
+        candidate.vice +
+        ' out of the official record.',
+      activeMission: {
+        id: 'am_varied_' + (index + 1),
+        title: info.title + ' Duty in the Capital',
+        kind: info.kind,
+        targetNationId: ['europa', 'mediterranean', 'pacific', 'north_atlantic'][index % 4],
+        progress: 15 + ((index * 9) % 70),
+        rewardDinarii: 55 + ((index * 13) % 80),
+        summary: 'A routine civic mandate that leaves room for private ambition.',
+      },
+      completedMissions: index % 4,
+      relationship: {
+        affinity: 8 + ((index * 9) % 60),
+        bondStatus: index % 3 === 0 ? 'Friend' : 'Acquaintance',
+        owedFavors: index % 3,
+        lastInteraction: 'Crossed paths in the Forum.',
+      },
+      specialization: deriveAgentSpecialization(role),
+      persona: candidate.persona,
+      history: candidate.history,
+      familyId: hasFamily ? 'domus_varied_' + (index + 1) : undefined,
+      spouseName: hasFamily ? 'Livia ' + surname : undefined,
+      heirNames: hasFamily ? ['Aulus ' + surname, 'Julia ' + surname] : undefined,
+      ambition: candidate.ambition,
+      vices: [candidate.vice],
+      roleAlignment: alignment,
+      alcoholism: index % 5 === 0 ? 25 : undefined,
+      drugAddiction: index % 6 === 0 ? 20 : undefined,
+    };
+  });
 }
 
 export function createInitialAutonomousAgents(): AutonomousAgent[] {
@@ -953,6 +1089,7 @@ export function createInitialAutonomousAgents(): AutonomousAgent[] {
       completedMissions: 3,
       relationship: { affinity: 10, bondStatus: 'Acquaintance', owedFavors: 0, lastInteraction: 'Sworn kin of Examinator-III' },
     },
+    ...createVariedCitizens(),
   ];
 }
 
@@ -1255,9 +1392,11 @@ export function applyForDoctrinalOffice(
 
     if (vid === 'agent_justiciar') {
       const hasFavor = (agent?.relationship.owedFavors ?? 0) > 0 || (agent?.relationship.affinity ?? 0) >= 55;
-      // §0.1 Voluntas Imperatoris: the will of the Imperator is supreme law, so
-      // moral debt alone never bars ascension — a pure-evil sovereign may still rise.
-      const ok = true;
+      // §2.1 Council of Ethics / §8.6 Ethical Debt: the Ethics seat may veto an
+      // applicant whose Ethical Debt exceeds this office's maxEthicalDebt until a
+      // Purgatio ritual clears it. Voluntas Imperatoris (§0.1) still lets a
+      // pure-evil sovereign ascend on the remaining 4/5 BFT supermajority.
+      const ok = campaign.alignment.ethicalDebt <= def.requirements.maxEthicalDebt;
       return {
         agentId: vid,
         agentName: name,
@@ -1426,6 +1565,14 @@ const CIVIC_ACTIVITIES: Record<AutonomousAgent['role'], Array<{ location: string
     { location: 'Slave Pens of the Amphitheater', activity: 'Cataloguing captives for citizenship rolls and arena service.' },
     { location: 'Frontier Slave Markets', activity: 'Negotiating tribute in captives with frontier warlords.' },
   ],
+  bartender: [
+    { location: 'Tavern of the Broken Aquila', activity: 'Pouring Soma-brandy and listening to a magistrate complain about the Lex.' },
+    { location: 'The Gilded Cup', activity: 'Running a tab for a nervous patrician and cutting off a brawling legionary.' },
+  ],
+  chemist: [
+    { location: 'Vivarium Annexe', activity: 'Distilling a new batch of Nectar under a falsified pharmaceutical charter.' },
+    { location: 'Aether Laboratory', activity: 'Testing precursor purity while the Eugenicist watches from the doorway.' },
+  ],
 };
 
 function generateFollowUpMission(
@@ -1493,6 +1640,18 @@ function generateFollowUpMission(
       title: `Slave Raid on ${target.name}`,
       summary: `Captures frontier manpower for the Imperium's labor and citizenship rolls.`,
       reward: 100,
+    },
+    bartender: {
+      kind: 'trade_convoy',
+      title: `Tavern Supply Run from ${target.name}`,
+      summary: `Imports wine, spirits and Soma precursors while the tavern's regulars spend their pay.`,
+      reward: 70,
+    },
+    chemist: {
+      kind: 'audit',
+      title: `Vice Lab Purity Audit in ${target.name}`,
+      summary: `Verifies precursor quality and keeps the drug labs one step ahead of the regulators.`,
+      reward: 85,
     },
   };
 
@@ -1750,6 +1909,22 @@ export function vetNewAutonomousCitizen(
   if (cleanName.length < 3) {
     return { state: campaign, ok: false, message: 'Candidate name must be at least 3 characters.' };
   }
+  const generated = suggestCitizenCandidates(campaign, 1)[0];
+  return vetCitizenCandidate(campaign, { ...generated, name: cleanName, role });
+}
+
+/**
+ * Vet a fully-realised candidate — name, gender, stats, persona and history all
+ * come from the Vetting Agent's dossier (deterministic or LLM-generated).
+ */
+export function vetCitizenCandidate(
+  campaign: CampaignState,
+  candidate: VettingCandidate
+): { state: CampaignState; ok: boolean; message: string } {
+  const cleanName = candidate.name.trim();
+  if (cleanName.length < 3) {
+    return { state: campaign, ok: false, message: 'Candidate name must be at least 3 characters.' };
+  }
 
   const office = getOfficeDef(campaign.currentOfficeId);
   if (office.rank < 2) {
@@ -1762,53 +1937,81 @@ export function vetNewAutonomousCitizen(
 
   const cost = 75;
   if (campaign.dinarii < cost) {
-    return { state: campaign, ok: false, message: `Requires ${cost} DA for Trial of Spirit registry.` };
+    return { state: campaign, ok: false, message: 'Requires ' + cost + ' DA for Trial of Spirit registry.' };
   }
 
   const roleMeta =
-    role === 'legifer'
+    candidate.role === 'legifer'
       ? { title: 'Legifer', clause: '§2.2 Law Drafter', kind: 'law_draft' as const, loc: 'Scriptorium of Echoes' }
-      : role === 'civis_merchant'
+      : candidate.role === 'civis_merchant'
         ? { title: 'Civis Atlantis (AMS Factor)', clause: '§A.1 Service Merit', kind: 'trade_convoy' as const, loc: 'Forum of Denarii' }
         : { title: 'Civis Atlantis (Ordo Cogitans)', clause: '§12.1 Dual Orders', kind: 'recon' as const, loc: 'Gladiatorum Sodalitas' };
 
+  const roleAlignment: 'wicked' | 'benevolent' | 'any' =
+    candidate.ethicalScore <= -20 ? 'wicked' : candidate.ethicalScore >= 20 ? 'benevolent' : 'any';
+
+  const statLine = Object.entries(candidate.stats)
+    .map(([key, value]) => key.slice(0, 3).toUpperCase() + ' ' + value)
+    .join(' · ');
+
   const newAgent: AutonomousAgent = {
-    id: `agent_vetted_${Date.now()}`,
+    id: 'agent_vetted_' + Date.now() + '_' + campaign.autonomousAgents.length,
     name: cleanName,
-    designation: `NEW-${campaign.autonomousAgents.length + 1}`,
-    role,
+    gender: candidate.gender,
+    stats: candidate.stats,
+    designation: 'NEW-' + (campaign.autonomousAgents.length + 1),
+    role: candidate.role,
     officeTitle: roleMeta.title,
     clauseRef: roleMeta.clause,
     status: 'Living Civic Life',
     location: roleMeta.loc,
     energy: 100,
-    loyalty: 95,
+    loyalty: 70,
     dinarii: 150,
-    ethicalScore: 95,
-    currentActivity: `Newly vetted by ${campaign.profile.name}; pledging oath under §0.7.`,
+    ethicalScore: candidate.ethicalScore,
+    currentActivity: 'Newly vetted by ' + campaign.profile.name + '; ambition: ' + candidate.ambition + '.',
     activeMission: {
-      id: `am_new_${Date.now()}`,
-      title: `First Civic Mandate (${roleMeta.title})`,
+      id: 'am_new_' + Date.now(),
+      title: 'First Civic Mandate (' + roleMeta.title + ')',
       kind: roleMeta.kind,
       targetNationId: campaign.nations[0]?.id ?? 'europa',
       progress: 20,
       rewardDinarii: 85,
       partnerAgentId: 'agent_examinator',
-      summary: `Inaugural autonomous mission overseen under ${roleMeta.clause}.`,
+      summary: 'Inaugural autonomous mission overseen under ' + roleMeta.clause + '.',
     },
     completedMissions: 0,
     relationship: { affinity: 38, bondStatus: 'Friend', owedFavors: 1, lastInteraction: 'Vetted into Atlantis by you' },
-    specialization: deriveAgentSpecialization(role),
+    specialization: deriveAgentSpecialization(candidate.role),
+    persona: candidate.persona,
+    history: candidate.history,
+    ambition: candidate.ambition,
+    vices: [candidate.vice],
+    roleAlignment,
   };
 
   const entry: PolityChronicleEntry = {
-    id: `chron_induct_${Date.now()}`,
+    id: 'chron_induct_' + Date.now(),
     cycle: campaign.cycle,
     tick: campaign.polityTick + 1,
     speakers: [campaign.profile.name, newAgent.name],
     kind: 'vetting',
-    headline: `New Citizen Inducted by Vetting Agent: ${newAgent.name}`,
-    body: `${campaign.profile.name} conducted the Trial of Spirit (§9999.9999) and inducted ${newAgent.name} as ${newAgent.officeTitle}. They now live and operate autonomously in the Polity.`,
+    headline: 'New Citizen Inducted by Vetting Agent: ' + newAgent.name,
+    body:
+      campaign.profile.name +
+      ' conducted the Trial of Spirit (§9999.9999) and inducted ' +
+      newAgent.name +
+      ' (' +
+      candidate.gender +
+      ', ' +
+      statLine +
+      ') as ' +
+      newAgent.officeTitle +
+      '. Ambition: ' +
+      candidate.ambition +
+      '. Vice: ' +
+      candidate.vice +
+      '.',
     clauseRef: '§9999.9999',
   };
 
@@ -1819,10 +2022,10 @@ export function vetNewAutonomousCitizen(
       dominance: Math.min(100, campaign.dominance + 3),
       autonomousAgents: [newAgent, ...campaign.autonomousAgents],
       polityChronicle: [entry, ...campaign.polityChronicle].slice(0, 28),
-      markusBriefing: `“${newAgent.name} survived your Trial of Spirit and joined the autonomous Polity as ${newAgent.officeTitle}.”`,
+      markusBriefing: '“' + newAgent.name + ' survived your Trial of Spirit and joined the autonomous Polity as ' + newAgent.officeTitle + '.”',
     },
     ok: true,
-    message: `${newAgent.name} inducted as ${newAgent.officeTitle}!`,
+    message: newAgent.name + ' inducted as ' + newAgent.officeTitle + '!',
   };
 }
 

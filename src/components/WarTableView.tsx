@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ASSET_PATHS, RESOURCE_META } from '../game/data';
 import { TECHNOLOGIES } from '../game/diplomacyEngine';
 import { counselOnThreat, type ThreatApproach, type ThreatCounsel } from '../game/strategicCounselEngine';
+import { assessMissionPlan } from '../game/missionPlannerEngine';
 import { suggestNextOffice } from '../game/polityEngine';
 import { canPerformAction } from '../game/actionGating';
 import { PROPAGANDA_TECHNIQUES } from '../game/propagandaEngine';
@@ -9,7 +10,7 @@ import { moralAlignment } from '../game/morality';
 import { doctrineLabel } from '../game/infiltrationEngine';
 import { computeLegioStrength } from '../game/beastLabEngine';
 import { AMS_REVISED_ALLOCATION } from '../game/optimizedCodex';
-import { computeImperiumSurvivalScore } from '../game/strategyEngine';
+import { computeImperiumSurvivalScore, imperatorRaidReaction } from '../game/strategyEngine';
 import { CampaignState, GeopoliticalNewsEvent, MissionType, NationState, SleeperOrder } from '../game/types';
 import { BellumTotaleEmblem, EnergyEmblem, EspionageEmblem, SleeperCellEmblem, SlaverEmblem, WonderWeaponEmblem } from './FeatureEmblems';
 
@@ -24,6 +25,7 @@ interface WarTableViewProps {
   onConductSlaveRaid: (nationId: string, join: boolean) => void;
   onCouncilEnactsLaw: (lawId: string) => void;
   onProposeThreatMission: (eventId: string, approach: ThreatApproach) => void;
+  onExecuteMissionPlan: (eventId: string, approach: ThreatApproach, planText: string) => void;
   onSpreadPropaganda: (targetKind: 'atlantis' | 'nation', targetId: string, techniqueId: string) => void;
   onAdjustStateControl: (delta: number) => void;
   onHumanitarianAid: (nationId: string) => void;
@@ -65,6 +67,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   onConductSlaveRaid,
   onCouncilEnactsLaw,
   onProposeThreatMission,
+  onExecuteMissionPlan,
   onSpreadPropaganda,
   onAdjustStateControl,
   onHumanitarianAid,
@@ -101,6 +104,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   const [newsError, setNewsError] = useState<string | null>(null);
   const [newsBriefing, setNewsBriefing] = useState<string | null>(null);
   const [counsel, setCounsel] = useState<ThreatCounsel | null>(null);
+  const [missionPlan, setMissionPlan] = useState<string>('');
   const [spyNotice, setSpyNotice] = useState<string | null>(null);
 
   const survivalScore = computeImperiumSurvivalScore(campaign);
@@ -469,7 +473,10 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                     {!ev.resolved && (
                       <button
                         type="button"
-                        onClick={() => setCounsel(counselOnThreat(campaign, ev.id))}
+                        onClick={() => {
+                          setCounsel(counselOnThreat(campaign, ev.id));
+                          setMissionPlan('');
+                        }}
                         className="w-full py-1.5 px-3 bg-[#2A1F2D] text-[#E6C7F5] border border-[#6E487D] font-display font-bold text-[11px] uppercase tracking-wider rounded hover:border-[#B778D6] transition-colors"
                       >
                         Bring to Markus Vellus & the Imperator
@@ -534,23 +541,100 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               </div>
 
               <div>
-                <div className="text-[11px] font-mono-num uppercase text-[#A39887] mb-1.5">Countermeasure Mission</div>
-                <div className="flex items-center gap-2">
+                <div className="text-[11px] font-mono-num uppercase text-[#A39887] mb-1.5">
+                  Detail the mission exactly — assets, steps, cover, contingencies
+                </div>
+                <textarea
+                  value={missionPlan}
+                  onChange={(e) => setMissionPlan(e.target.value)}
+                  rows={5}
+                  placeholder={'Write the plan. E.g. "Run a cut-out backchannel, leak forged regulator records, then release deniable follow-up evidence once the target scrambles."'}
+                  className="w-full px-3 py-2 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0] resize-none leading-relaxed"
+                />
+                {(() => {
+                  const ev = campaign.activeNewsEvents.find((e) => e.id === counsel.eventId);
+                  const preview = assessMissionPlan(campaign, ev, counsel.approach, missionPlan);
+                  const report = campaign.lastMissionReport && campaign.lastMissionReport.eventId === counsel.eventId
+                    ? campaign.lastMissionReport
+                    : null;
+                  const verdict = (v: 'approve' | 'disapprove' | 'neutral') =>
+                    v === 'approve' ? 'approves' : v === 'disapprove' ? 'condemns' : 'is unmoved';
+                  return (
+                    <div>
+                      {preview && missionPlan.trim().length >= 12 ? (
+                        <div className="mt-2 space-y-1.5">
+                          <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5 font-mono-num text-[10px]">
+                            <span className="rounded border border-[#3B322B] px-2 py-1 text-[#7CE0C9]">Strength {preview.strength}</span>
+                            <span className="rounded border border-[#3B322B] px-2 py-1 text-[#8CF5E7]">Insight {preview.insight}</span>
+                            <span className="rounded border border-[#3B322B] px-2 py-1 text-[#E6C7F5]">Strategy {preview.strategy}</span>
+                            <span className="rounded border border-[#3B322B] px-2 py-1 text-[#F08E8E]">Blowback {preview.blowback}</span>
+                            <span className="rounded border border-[#3B322B] px-2 py-1 text-[#F5DBA0]">Chance {preview.successChance}%</span>
+                            <span className="rounded border border-[#3B322B] px-2 py-1 text-[#C6BAA6]">Cost {preview.operationalCost} DA</span>
+                          </div>
+                          <div className="text-[10px] text-[#C6BAA6]">
+                            <span className="text-[#F5DBA0]">Imperator ({preview.imperatorMood}):</span> {verdict(preview.imperatorApproval)} the method.
+                            <span className="text-[#A39887]"> · </span>
+                            <span className="text-[#E6C7F5]">Markus Vellus:</span> {verdict(preview.markusApproval)} the plan ({preview.machiavellian}/100 Machiavellian).
+                          </div>
+                          {preview.hints.length > 0 && (
+                            <div className="text-[10px] text-[#8B7B63]">
+                              {preview.hints.slice(0, 3).map((hint, i) => (
+                                <div key={i}>• {hint}</div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="text-[10px] text-[#7A7062] mt-1.5">
+                          Write at least a sentence to preview the strength, insight, strategy, blowback and success chance.
+                        </p>
+                      )}
+
+                      {report && (
+                        <div className={'mt-2 rounded border p-2.5 space-y-1 ' + (report.success ? 'border-[#3DA68F] bg-[#0F1E1B]' : 'border-[#8C3B3B] bg-[#1F1215]')}>
+                          <div className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54]">
+                            After-Action · {report.success ? 'Success' : 'Failure'} · roll {report.roll} vs chance {report.successChance}%
+                          </div>
+                          <p className="text-[11px] text-[#C6BAA6]">{report.outcomeSummary}</p>
+                          <p className="text-[10px] text-[#F5DBA0]">{report.imperatorReaction}</p>
+                          <p className="text-[10px] text-[#E6C7F5]">{report.markusReaction}</p>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                <div className="flex flex-wrap items-center gap-2 mt-2">
                   <span className="text-[12px] text-[#F5DBA0] font-display">{counsel.missionTitle}</span>
                   <span className="text-[10px] font-mono-num text-[#A39887] uppercase">{counsel.approach.replace(/_/g, ' ')} · {counsel.missionType}</span>
+                  <button
+                    type="button"
+                    disabled={
+                      missionPlan.trim().length < 12 ||
+                      (() => {
+                        const ev = campaign.activeNewsEvents.find((e) => e.id === counsel.eventId);
+                        const p = assessMissionPlan(campaign, ev, counsel.approach, missionPlan);
+                        return Boolean(p && campaign.dinarii < p.operationalCost);
+                      })()
+                    }
+                    onClick={() => onExecuteMissionPlan(counsel.eventId, counsel.approach, missionPlan)}
+                    className="ml-auto px-3 py-1.5 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-wider hover:bg-[#E4B860] disabled:opacity-40"
+                  >
+                    Commit Plan & Execute
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
                       onProposeThreatMission(counsel.eventId, counsel.approach);
                       setCounsel(null);
+                      setMissionPlan('');
                     }}
-                    className="ml-auto px-3 py-1.5 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-wider hover:bg-[#E4B860]"
+                    className="px-3 py-1.5 rounded border border-[#4A3E33] bg-[#141118] text-[#C6BAA6] font-display text-[11px] uppercase tracking-wider hover:border-[#6B573C]"
                   >
-                    Propose Mission
+                    File as Standing Mandate
                   </button>
                 </div>
-              </div>
-            </div>
+              </div>            </div>
           )}
         </section>
         <section className="gothic-panel rounded-md p-4 space-y-3">
@@ -1110,6 +1194,23 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                   <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
                     <SlaverEmblem className="w-4 h-4" /> Servitude (Manciparius-V)
                   </h4>
+                  {(() => {
+                    const successReaction = imperatorRaidReaction(campaign, true);
+                    const failureReaction = imperatorRaidReaction(campaign, false);
+                    const tone =
+                      successReaction.mood === 'sadistic'
+                        ? 'border-[#8C3B3B] text-[#F08E8E]'
+                        : successReaction.mood === 'benevolent'
+                          ? 'border-[#3DA68F] text-[#7CE0C9]'
+                          : 'border-[#4A3E33] text-[#F5DBA0]';
+                    return (
+                      <div className={'rounded border px-2 py-1 text-[10px] leading-snug ' + tone}>
+                        <strong className="font-display uppercase tracking-wider">Imperator verdict:</strong>{' '}
+                        {successReaction.summary.toLowerCase()}
+                        <span className="text-[#A39887]"> · if it fails: {failureReaction.summary.toLowerCase()}</span>
+                      </div>
+                    );
+                  })()}
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"

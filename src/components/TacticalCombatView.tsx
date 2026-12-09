@@ -1092,14 +1092,16 @@ export const TacticalCombatView: React.FC<TacticalCombatViewProps> = ({
                       title={`(${tile.x},${tile.y}) ${TERRAIN_LABEL[tile.terrain]}${unit ? ` — ${unit.name}` : ''}`}
                       aria-label={`Tile ${tile.x},${tile.y} ${tile.terrain}${
                         unit ? ` occupied by ${unit.name} HP ${unit.hp} of ${unit.maxHp}` : ''
-                      }`}
+                      }${isSelected ? ' selected' : ''}${isReachable ? ' reachable' : ''}${
+                        isAttackable ? ' attackable' : ''
+                      }${isAdviceMove || isAdviceTarget ? ' advised' : ''}`}
                       className={`relative min-h-[90px] md:min-h-[104px] rounded border p-1.5 flex flex-col justify-between text-left transition-colors duration-150 ink-hatch-tile focus-visible:outline-2 focus-visible:outline-[#F5DBA0] ${terrainBg} ${borderStyle} ${
                         isReachable || isAttackable || unit ? 'cursor-pointer hover:brightness-115' : 'cursor-default'
                       }`}
                     >
                       {/* Top Row: Coords & Terrain Icon */}
                       <div className="flex items-center justify-between w-full">
-                        <span className="font-mono-num text-[9px] text-[#786E62]">
+                        <span className="font-mono-num text-[9px] ink-meta">
                           {tile.x},{tile.y}
                         </span>
                         <div className="flex items-center gap-1">
@@ -1124,7 +1126,7 @@ export const TacticalCombatView: React.FC<TacticalCombatViewProps> = ({
                           reducedMotion={reducedMotion}
                         />
                       ) : (
-                        <div className="text-[9px] text-[#7D7265] truncate">
+                        <div className="text-[9px] ink-meta truncate">
                           {tile.terrain === 'high_ground'
                             ? 'High Grd'
                             : tile.terrain === 'oil_trench'
@@ -1377,7 +1379,13 @@ export const TacticalCombatView: React.FC<TacticalCombatViewProps> = ({
             <h3 className="font-display text-xs uppercase tracking-wider text-[#C89B54] mb-2">
               Battlefield Chronicle
             </h3>
-            <div className="space-y-1.5 overflow-y-auto max-h-[210px] pr-1 text-xs">
+            <div
+              role="log"
+              aria-live="polite"
+              aria-relevant="additions"
+              aria-label="Battlefield chronicle — combat log"
+              className="space-y-1.5 overflow-y-auto max-h-[210px] pr-1 text-xs"
+            >
               {combat.logs.map((entry) => (
                 <div
                   key={entry.id}
@@ -1391,7 +1399,7 @@ export const TacticalCombatView: React.FC<TacticalCombatViewProps> = ({
                           : 'text-[#C6BAA6]'
                   }`}
                 >
-                  <span className="font-mono-num text-[10px] text-[#7D7265] mr-1.5">T{entry.turn}</span>
+                  <span className="font-mono-num text-[10px] ink-meta mr-1.5">T{entry.turn}</span>
                   {entry.text}
                 </div>
               ))}

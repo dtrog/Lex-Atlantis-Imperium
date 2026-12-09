@@ -43,6 +43,7 @@ test('a threatened Imperium makes the Imperator crueller', () => {
   };
   const next = stepImperatorTemperament(threatened);
   assert.ok(imperatorWickedness(next) > 0, 'hostile nations + high opposition should raise wickedness');
+  assert.ok(imperatorWickedness(next) < 100, 'a homeostat steps toward the target, not to 100 in one cycle');
 });
 
 test('a good sovereign tempers the Imperator when the realm is at peace', () => {
@@ -57,6 +58,56 @@ test('a good sovereign tempers the Imperator when the realm is at peace', () => 
   };
   const next = stepImperatorTemperament(peaceful);
   assert.ok(imperatorWickedness(next) < 10, 'a good sovereign should bend the throne toward good');
+});
+
+test('the homeostat moves by a bounded step, both up and down', () => {
+  const base = createInitialCampaign(PROFILE);
+
+  const hostile: CampaignState = {
+    ...base,
+    imperatorWickedness: 0,
+    ethicalScore: 0,
+    oppositionPower: 100,
+    imperialSuspicion: 100,
+    nations: base.nations.map((n) => ({ ...n, stance: 'hostile' as const })),
+  };
+  assert.equal(imperatorWickedness(stepImperatorTemperament(hostile)), 4, 'a hostile world steps +4, not to the target at once');
+
+  const peaceful: CampaignState = {
+    ...base,
+    imperatorWickedness: 0,
+    ethicalScore: 100,
+    oppositionPower: 0,
+    imperialSuspicion: 0,
+    nations: base.nations.map((n) => ({ ...n, stance: 'neutral' as const })),
+  };
+  assert.equal(imperatorWickedness(stepImperatorTemperament(peaceful)), -4, 'peace + virtue steps -4, not to the target at once');
+});
+
+test('wickedness stays clamped to -100..100 across extreme worlds', () => {
+  const base = createInitialCampaign(PROFILE);
+
+  const hostile: CampaignState = {
+    ...base,
+    imperatorWickedness: 100,
+    ethicalScore: -100,
+    oppositionPower: 100,
+    imperialSuspicion: 100,
+    nations: base.nations.map((n) => ({ ...n, stance: 'hostile' as const })),
+  };
+  const next = imperatorWickedness(stepImperatorTemperament(hostile));
+  assert.ok(next >= -100 && next <= 100, `upper clamp holds, got ${next}`);
+
+  const peaceful: CampaignState = {
+    ...base,
+    imperatorWickedness: -100,
+    ethicalScore: 100,
+    oppositionPower: 0,
+    imperialSuspicion: 0,
+    nations: base.nations.map((n) => ({ ...n, stance: 'neutral' as const })),
+  };
+  const next2 = imperatorWickedness(stepImperatorTemperament(peaceful));
+  assert.ok(next2 >= -100 && next2 <= 100, `lower clamp holds, got ${next2}`);
 });
 
 test('a sadistic Imperator savours brutality; a benevolent one turns away', () => {

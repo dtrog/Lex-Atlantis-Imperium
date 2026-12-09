@@ -23,7 +23,7 @@ The Amphitheatrum Atlantidis is a cyberpunk parody of three genuine Roman instit
 
 ## 2. The Tournament Circuit (`arenaTournamentEngine`)
 
-Six tournaments, one per kind of fighter:
+Eight tournaments, one per kind of fighter (plus the freak show and the pram card):
 
 | Tournament | Category | Entrants | Entry | Purse | Notes |
 | :--- | :--- | :--- | :---: | :---: | :--- |
@@ -32,6 +32,8 @@ Six tournaments, one per kind of fighter:
 | **Ludi Pueriles** | `child_ludus` | heirs (children) | 60 | 300 | brutal, non-lethal |
 | **Arena Coniugalis** | `spouse_arena` | your spouse | 70 | 350 | the consort, blooded |
 | **Ludi Serviles** | `slave_ludus` | enslaved fighters | 40 | 180 | cheap volume |
+| **Ludi Monstrorum** | `monstrum_match` | cross-bred beasts + tier-2 spliced slaves | 120 | 550 | requires **Monstrum Forge**; the freak show |
+| **Supplicium Servile** | `pram_spectacle` | a slave in humiliation gear vs a starved beast | 90 | 450 | **lethal**; requires humiliation gear and evil (≤ −30 ethics) |
 | **Supplicium Cruentum** | `cruelty_match` | child vs beast | 100 | 500 | **lethal**; evil (≤ −30 ethics) only |
 
 ### How a bracket works
@@ -44,8 +46,20 @@ Six tournaments, one per kind of fighter:
 - Side-wager **10–1000 DA** on your own fighter.
 - **Win** pays `purse + spectacle×4 + wager×2`.
 - **Loss** still pays `spectacle×2` — the mob pays for amusement and horror even when you lose.
+- **Circuit bonus** adds a percentage of the base purse at every circuit tier.
+- **Humiliation gear** adds a farce fee (`25 + spectacle/2`) even in defeat, because the crowd pays to laugh.
+- **The Imperator's Purse** is added on top when the active demand is satisfied.
 
-> **The tradeoff:** a high wager multiplies a win but is a dead loss on defeat; the entry fee + wager are collected up front. The mathematically sensible play is to wager heavily only when your fighter's power clearly exceeds the field — i.e., **breed first, bet second**.
+> **The tradeoff:** a high wager multiplies a win but is a dead loss on defeat; the entry fee + wager are collected up front. The UI now shows a transparent odds/EV preview (`estimateTournament`) before you commit: win chance, field power, win/loss payouts, circuit and demand bonuses, and expected net. The mathematically sensible play is still **breed first, bet second**.
+
+### The circuit & the Imperator's demands
+
+- **Circuit ranks** — *Ludi Infima → Media → Summa → Imperiales* — are earned by tournament wins. Each rank adds a purse bonus (0/10/20/35%) and gates the best arena gear.
+- **Demands** — each cycle the Imperator issues a demand. A **sadistic** throne asks for a `monstrous` horror in the Ludi Monstrorum, a `humiliated` fighter in a diaper/pram, or a blood card; a **benevolent** throne asks for clean, non-lethal glory. Satisfying it pays the Imperator's Purse and lowers suspicion; ignoring it raises suspicion and costs crowd fervour.
+- **Humiliation gear** is the dark comedy of the circuit: pacifier sceptre, diaper of shame, gilded pram, obedience collar, thorn crown and gilded manacles. They add spectacle and infamy but lower power, damage the fighter's household, and record the `arena_humiliation` deed.
+- **The pram card** (`pram_spectacle`) is the maximum-evil bracket: equip a slave with humiliation gear, then pit them against a starved beast. A loss removes the slave and records an execution; the Gilded Pram demand targets this card directly.
+- **Spliced slaves** — the Eugenicist's genetic experiments raise a slave's `geneticTier` (0–3). Tier 2+ slaves become eligible for the Ludi Monstrorum and carry the `spliced` / `monstrous` tags.
+- **Circuit records** — demand fulfilment/failure and humiliation counts persist in `arenaRecord`, so the crowd remembers what kind of showman you are.
 
 ![The Bloodline Ledger](../src/assets/images/lore_breeding_ledger.svg)
 
@@ -81,11 +95,11 @@ Both outcomes raise **spectacle** in the arena (the mob loves a freak), so inbre
 **Spectacle (0–100)** multiplies your prize and is scored from:
 
 - victories (+5 each),
-- `monstrous` / `inbred` fighters (+15 / +12),
-- comical weapons (+18),
-- cruelty (child-vs-beast, +20) and child matches (+5),
+- `monstrous` / `inbred` / `spliced` fighters (+15 / +12 / +8),
+- comical weapons (+18), humiliation gear (+20), and fitted-gear spectacle bonuses,
+- cruelty (child-vs-beast, +20), child matches (+5) and Ludi Monstrorum (+12),
 - good/evil balance (`|ethics| ≤ 20`, +8),
-- the Imperator's attendance (+10).
+- the Imperator's attendance (+10) and the circuit tier (+2 per tier).
 
 > **Effectiveness vs tradeoff:** spectacle is how you get *paid for being evil or absurd*. A comical rubber chicken wins you money even in defeat; a monstrous hybrid is a spectacle *asset* even if it loses. The deepest meta is to **maximise spectacle while maintaining Data Integrity** — i.e., a `monstrous` but stable fighter is strictly better than one whose power relies on volatile, unverified traits.
 
@@ -97,10 +111,11 @@ Both outcomes raise **spectacle** in the arena (the mob loves a freak), so inbre
 
 The core gambling loop (`enterArenaCompetition` / `runBeastBout` / tournaments) is now tied to **Stigma and Data Integrity**: A high-stakes wager acts as a high-value *data commitment*.
 
-- **Win chance** = `beastPower / 110` (capped 10–92%) in the one-off bout.
-- **Win** = +wager; **loss** = −wager.
-- Because win chance caps below 100% and the house always collects the entry fee, **a raw, untrained combatant is a negative-expectation bet** — the classic house edge, as their **Data Integrity Score** is too volatile to guarantee return.
-- A **trained, high-loyalty combatant** (power > ~85) approaches the 92% cap, making the one-off bout genuinely positive-expectation: the game rewards *preparation*, not luck.
+- **Tournament bout chance** = `playerPower / (playerPower + opponentPower)`, clamped to 8–92%. A 4-fighter bracket means roughly the square of that per-bout chance to take the whole card.
+- **Win** pays purse + spectacle×4 + wager×2 + circuit + demand; **loss** pays spectacle×2 + circuit (+ farce fee for humiliation gear).
+- Because win chance caps below 100% and the house always collects the entry fee, **a raw, untrained combatant is a negative-expectation bet** — the classic house edge.
+- The arena UI computes `estimateTournament` live: **win chance, field power, win/loss payouts, expected return and expected net**. Positive EV means the odds and purse favour you; negative EV means the house edge is against you.
+- A **trained, bred, spliced and equipped** fighter moves toward the 92% cap, making the card genuinely positive-expectation: the game rewards *preparation*, not luck.
 
 **The three money paths, ranked by Data-Validated Expected Return:**
 
@@ -117,11 +132,12 @@ The core gambling loop (`enterArenaCompetition` / `runBeastBout` / tournaments) 
 ## 5. The Full Arena Flow (cheat-sheet)
 
 1. **Acquire fighters** — adopt/tame beasts (Menagerie), marry for a spouse, welcome heirs, raid/buy slaves.
-2. **Improve them** — train, breed, cross-breed, splice, clone, mutate.
-3. **Arm them** — comical (Rubber Chicken, Man-Dress) for spectacle, or martial (Gladius, Caestus, Trident & Net, Falx) for power.
-4. **Enter the right tournament** — match the fighter to its category; keep inbred/monstrous stock for the *Spectaculum Hybridum*.
-5. **Wager** what you can afford to lose; **skip-to-end** if the 3D bout drags.
-6. **Collect** — prize + spectacle; watch the crowd and the Imperator react to the Imperator's own wickedness.
+2. **Improve them** — train, breed, cross-breed, splice, clone, mutate. Send slaves to the Eugenicist to raise their `geneticTier`.
+3. **Research the lane** — Genetic Splicing + Monstrum Forge for the freak show; Wunderwaffe Ballistics for the strategic endgame.
+4. **Arm them** — martial (Gladius, Caestus, Trident & Net, Falx, Venatio Goad, Laurel) for power; comical (Rubber Chicken, Man-Dress) or humiliation (Pacifier, Diaper, Pram, Collar, Thorn Crown, Manacles) for spectacle.
+5. **Read the demand** — the Imperator's current demand tells you which bracket and tags pay the extra purse. The UI shows a Switch button if you are in the wrong bracket.
+6. **Check the odds** — select a fighter to see win chance, field power, payouts and expected net. Wager only when the EV is on your side.
+7. **Enter the right tournament** — match the fighter to its category; keep inbred/monstrous/spliced stock for the *Spectaculum Hybridum* and *Ludi Monstrorum*.
+8. **Collect** — prize + spectacle + circuit + demand; watch the crowd and the Imperator react to the Imperator's own wickedness.
 
-See also: `docs/pets-and-beasts.md` (the beast loop), `docs/latest-mechanics-guide.md` §8.5 (tournaments), and the Imperator temperament &amp; live commentary in `docs/latest-mechanics-guide.md`.
-<EOF>
+See also: `docs/pets-and-beasts.md` (the beast loop), `docs/wunderwaffen-and-tech-tree.md` (the tech gates), `docs/latest-mechanics-guide.md` §8.5 (tournaments), and the Imperator temperament &amp; live commentary in `docs/latest-mechanics-guide.md`.

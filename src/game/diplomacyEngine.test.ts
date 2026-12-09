@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import {
+  TECH_BRANCHES,
   TECHNOLOGIES,
   accrueEnergy,
   computeEnergyOutput,
@@ -78,6 +79,18 @@ test('power plants generate energy and upgrade tiers', () => {
   const accrued = accrueEnergy(tier3ok.state);
   assert.ok(accrued.energyStockpile > 0, 'power grid accrues energy');
 });
+
+test('the first Aether Coil is buildable before the Scientist office', () => {
+  const state = fresh();
+  assert.equal(state.currentOfficeId, 'aspirans');
+  const built = expandPowerPlant(state, 1);
+  assert.equal(built.ok, true, built.message);
+  assert.equal(built.state.powerPlants.length, 1);
+  const tier2 = expandPowerPlant(built.state, 2);
+  assert.equal(tier2.ok, false, 'higher tiers still need the Scientist office');
+  assert.match(tier2.message, /scientist/i);
+});
+
 
 test('exchange energy and tech only with allies', () => {
   const state = fresh();
@@ -159,4 +172,31 @@ test('the tech tree has visible prerequisites and genetic splicing is directly r
   // Every technology node is defined in the tree.
   assert.ok(TECHNOLOGIES.some((t) => t.id === 'genetic_splicing'));
   assert.ok(TECHNOLOGIES.length >= 6);
+});
+
+test('every technology is a well-formed branch node with valid prerequisites', () => {
+  const ids = new Set(TECHNOLOGIES.map((t) => t.id));
+  assert.ok(TECHNOLOGIES.length >= 10);
+  for (const tech of TECHNOLOGIES) {
+    assert.ok(TECH_BRANCHES[tech.branch], 'branch metadata exists for ' + tech.id);
+    assert.ok(tech.unlocks.length > 0, 'every node unlocks something: ' + tech.id);
+    assert.ok(tech.rationale.length > 10, 'every node explains why: ' + tech.id);
+    if (tech.requires) assert.ok(ids.has(tech.requires), 'missing prerequisite for ' + tech.id);
+    for (const req of tech.requiresAll ?? []) {
+      assert.ok(ids.has(req), 'missing multi-prerequisite for ' + tech.id);
+    }
+    assert.ok(tech.tier >= 1 && tech.tier <= 5);
+  }
+});
+
+test('a convergence node needs every lane researched', () => {
+  const state: CampaignState = { ...fresh(), dinarii: 5000, energyStockpile: 500 };
+  const oneLane: CampaignState = { ...state, researchedTechs: ['quantum_gate'] };
+  const blocked = researchTech(oneLane, 'apotheosis_engine');
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.message, /Monstrum Forge/i);
+
+  const bothLanes: CampaignState = { ...state, researchedTechs: ['quantum_gate', 'monstrum_forge'] };
+  const allowed = researchTech(bothLanes, 'apotheosis_engine');
+  assert.equal(allowed.ok, true, allowed.message);
 });

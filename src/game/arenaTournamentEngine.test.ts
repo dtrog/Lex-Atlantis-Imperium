@@ -7,6 +7,7 @@ import {
   buyArenaWeapon,
   characterPower,
   equipArenaWeapon,
+  estimateTournament,
   getArenaRecord,
   isHybridBeast,
   listEligibleFighters,
@@ -232,6 +233,131 @@ test('enslaved citizens and barbarians are fighters in the Ludi Serviles', () =>
   assert.equal(eligible[0].kind, 'slave');
   assert.equal(eligible[0].name, 'Draven the Pit-Fighter');
   assert.ok(eligible[0].power > 0);
+});
+
+
+test('Monstrum Forge gates the Ludi Monstrorum and spliced slaves can enter', () => {
+  const base = createInitialCampaign(PROFILE);
+  const slave = {
+    id: 'slave_spliced_1',
+    name: 'Vat-Born Cassius',
+    gender: 'male' as const,
+    origin: 'Barbarian Raid',
+    capturedCycle: base.cycle,
+    stats: { might: 7, agility: 6, intellect: 4, charisma: 3, cunning: 5, resilience: 8 },
+    working: false,
+    health: 80,
+    workRate: 40,
+    rations: 'full' as const,
+    geneticTier: 2,
+  };
+  const withSlave: CampaignState = { ...base, slaves: [slave] };
+  assert.equal(listEligibleFighters(withSlave, 'monstrum_match').length, 0, 'no forge, no monsters');
+  assert.equal(startTournament(withSlave, 'monstrum_match', 'slave:slave_spliced_1', 100).ok, false);
+
+  const forged: CampaignState = { ...withSlave, researchedTechs: ['monstrum_forge'] };
+  const eligible = listEligibleFighters(forged, 'monstrum_match');
+  assert.equal(eligible.length, 1);
+  assert.ok(eligible[0].spectacleTags.includes('spliced'));
+  assert.ok(eligible[0].power > characterPower(slave.stats), 'splicing adds power');
+  const started = startTournament(forged, 'monstrum_match', 'slave:slave_spliced_1', 100);
+  assert.equal(started.ok, true, started.message);
+  assert.equal(started.tournament?.category, 'monstrum_match');
+});
+
+test('humiliation gear trades power for spectacle and is recorded by the house', () => {
+  const base = createInitialCampaign(PROFILE);
+  const slave = {
+    id: 'slave_humiliated_1',
+    name: 'Mewling Dren',
+    gender: 'male' as const,
+    origin: 'Market Auction',
+    capturedCycle: base.cycle,
+    stats: { might: 5, agility: 5, intellect: 3, charisma: 2, cunning: 4, resilience: 5 },
+    working: false,
+    health: 80,
+    workRate: 40,
+    rations: 'full' as const,
+  };
+  const campaign: CampaignState = { ...base, slaves: [slave] };
+  const key = 'slave:slave_humiliated_1';
+  const before = snapshotFighter(campaign, 'slave', slave.id)!;
+  const bought = buyArenaWeapon(campaign, 'diaper_of_shame');
+  assert.equal(bought.ok, true, bought.message);
+  const equipped = equipArenaWeapon(bought.state, key, 'diaper_of_shame');
+  assert.equal(equipped.ok, true);
+  const after = snapshotFighter(equipped.state, 'slave', slave.id)!;
+  assert.ok(after.spectacleTags.includes('humiliated'));
+  assert.ok(after.spectacleTags.includes('comical'));
+  assert.ok(after.spectacleTags.includes('infamous'));
+  assert.ok(after.spectacleBonus! > 0);
+  assert.ok(after.power < before.power, 'humiliation gear lowers combat power');
+
+  const started = startTournament(equipped.state, 'slave_ludus', key, 100);
+  assert.equal(started.ok, true);
+  const resolved = resolveTournament(started.state);
+  assert.equal(resolved.state.arenaRecord?.humiliations, 1);
+  assert.ok((resolved.state.arenaTournament?.humiliationNote ?? '').length > 0);
+  assert.ok(resolved.state.deeds.some((d) => d.kind === 'arena_humiliation'));
+  assert.ok((resolved.state.arenaTournament?.prizePaid ?? 0) > 0);
+});
+
+test('the circuit gates high-tier arena gear', () => {
+  const base = createInitialCampaign(PROFILE);
+  const denied = buyArenaWeapon(base, 'laurel_dominator');
+  assert.equal(denied.ok, false, 'laurel is reserved for the high circuit');
+  const highCircuit: CampaignState = {
+    ...base,
+    arenaRecord: { tournamentsHeld: 9, tournamentsWon: 8, spectacleHigh: 70, crowdFervor: 60 },
+  };
+  const bought = buyArenaWeapon(highCircuit, 'laurel_dominator');
+  assert.equal(bought.ok, true, bought.message);
+});
+
+
+test('the pram-and-beast card needs humiliation gear, an evil sovereign, and pits a slave against a beast', () => {
+  const base = createInitialCampaign(PROFILE);
+  const slave = {
+    id: 'slave_pram_1',
+    name: 'Wailing Dren',
+    gender: 'male' as const,
+    origin: 'Market Auction',
+    capturedCycle: base.cycle,
+    stats: { might: 4, agility: 4, intellect: 3, charisma: 2, cunning: 3, resilience: 4 },
+    working: false,
+    health: 80,
+    workRate: 40,
+    rations: 'full' as const,
+  };
+  const campaign: CampaignState = { ...base, slaves: [slave], ethicalScore: -60 };
+  assert.equal(listEligibleFighters(campaign, 'pram_spectacle').length, 0, 'no gear, no pram card');
+
+  const bought = buyArenaWeapon(campaign, 'diaper_of_shame');
+  assert.equal(bought.ok, true, bought.message);
+  const equipped = equipArenaWeapon(bought.state, 'slave:slave_pram_1', 'diaper_of_shame');
+  assert.equal(equipped.ok, true);
+  const eligible = listEligibleFighters(equipped.state, 'pram_spectacle');
+  assert.equal(eligible.length, 1);
+  assert.ok(eligible[0].spectacleTags.includes('humiliated'));
+
+  const good = startTournament({ ...equipped.state, ethicalScore: 10 }, 'pram_spectacle', 'slave:slave_pram_1', 100);
+  assert.equal(good.ok, false, 'a good sovereign cannot stage the pram card');
+  const evil = startTournament({ ...equipped.state, ethicalScore: -60 }, 'pram_spectacle', 'slave:slave_pram_1', 100);
+  assert.equal(evil.ok, true, evil.message);
+  assert.equal(evil.tournament?.lethal, true);
+  assert.equal(evil.tournament?.fighters[1].kind, 'beast', 'the opponent is a beast');
+});
+
+test('estimateTournament exposes win chance, payouts and expected net', () => {
+  const base = createInitialCampaign(PROFILE);
+  const beast = base.pets.find((b) => b.tamed)!;
+  const estimate = estimateTournament(base, 'beast_venatio', 'beast:' + beast.id, 100);
+  assert.ok(estimate);
+  assert.ok(estimate!.winChancePct >= 8 && estimate!.winChancePct <= 92);
+  assert.ok(estimate!.winPrize > estimate!.losePrize);
+  assert.ok(estimate!.expectedReturn > 0);
+  assert.equal(estimate!.entryFee, ARENA_CATEGORIES.beast_venatio.entryFee);
+  assert.equal(estimate!.wager, 100);
 });
 
 test('arena weapons expose a full comical + martial range', () => {

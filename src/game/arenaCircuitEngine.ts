@@ -1,0 +1,385 @@
+/**
+ * The Arena Circuit — progression, the Imperator's demands, and the house edge.
+ *
+ * This module is deliberately free of tournament simulation: it owns the
+ * long-horizon meta around the sand. Crowd fervour and victories raise the
+ * circuit rank; the Imperator issues a demand each cycle (monstrosities and
+ * humiliation for a sadistic throne, clean glory for a benevolent one); and
+ * fulfilling a demand pays an Imperator's Purse while quieting suspicion.
+ *
+ * Everything is deterministic and save-safe: every field is optional and
+ * derived from the campaign when absent.
+ */
+import type {
+  ArenaCategory,
+  ArenaFighter,
+  ArenaRecord,
+  ArenaTournament,
+  CampaignState,
+  ImperatorArenaDemand,
+} from './types';
+import { getImperatorMood } from './imperatorTemperament';
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+function hashInt(n: number): number {
+  let x = n | 0;
+  x = ((x >> 16) ^ x) * 0x45d9f3b;
+  x = ((x >> 16) ^ x) * 0x45d9f3b;
+  x = (x >> 16) ^ x;
+  return x >>> 0;
+}
+
+function roll01(seed: number): number {
+  return (hashInt(seed) % 10000) / 10000;
+}
+
+// ---------------------------------------------------------------------------
+// Circuit ranks
+// ---------------------------------------------------------------------------
+
+export interface ArenaCircuitRank {
+  tier: number;
+  id: 'infima' | 'media' | 'summa' | 'imperialis';
+  latinName: string;
+  name: string;
+  minWins: number;
+  /** Percentage added to the base purse and the losing consolation. */
+  purseBonusPct: number;
+  blurb: string;
+}
+
+export const ARENA_CIRCUIT_RANKS: ArenaCircuitRank[] = [
+  {
+    tier: 0,
+    id: 'infima',
+    latinName: 'Ludi Infima',
+    name: 'The Lower Sand',
+    minWins: 0,
+    purseBonusPct: 0,
+    blurb: 'Provincial brackets, cheap sand and cheaper lives. Win here to be noticed.',
+  },
+  {
+    tier: 1,
+    id: 'media',
+    latinName: 'Ludi Media',
+    name: 'The Middle Circuit',
+    minWins: 3,
+    purseBonusPct: 10,
+    blurb: 'The city turns out. Purses rise, the Imperator begins to watch, and the crowd expects a freak.',
+  },
+  {
+    tier: 2,
+    id: 'summa',
+    latinName: 'Ludi Summa',
+    name: 'The High Circuit',
+    minWins: 8,
+    purseBonusPct: 20,
+    blurb: 'Patrician money and provincial delegations. Only monstrous stock or immaculate technique survives.',
+  },
+  {
+    tier: 3,
+    id: 'imperialis',
+    latinName: 'Ludi Imperiales',
+    name: 'The Imperial Circuit',
+    minWins: 15,
+    purseBonusPct: 35,
+    blurb: "The Imperator's own games. Every bout is a state occasion and every defeat a political act.",
+  },
+];
+
+export function getArenaCircuitRank(record?: ArenaRecord | null): ArenaCircuitRank {
+  const wins = record?.tournamentsWon ?? 0;
+  let current = ARENA_CIRCUIT_RANKS[0];
+  for (const rank of ARENA_CIRCUIT_RANKS) {
+    if (wins >= rank.minWins) current = rank;
+  }
+  return current;
+}
+
+export function circuitPurseBonus(record: ArenaRecord | null | undefined, basePurse: number): number {
+  return circuitPurseBonusForTier(getArenaCircuitRank(record).tier, basePurse);
+}
+
+/** Circuit purse bonus for an explicit tier (used by tournament previews). */
+export function circuitPurseBonusForTier(tier: number | undefined, basePurse: number): number {
+  const rank = ARENA_CIRCUIT_RANKS[tier ?? 0] ?? ARENA_CIRCUIT_RANKS[0];
+  return Math.round(basePurse * (rank.purseBonusPct / 100));
+}
+
+/** The next circuit rank and how many more wins are needed (null at the top). */
+export function nextCircuitRank(record?: ArenaRecord | null): { rank: ArenaCircuitRank; winsNeeded: number } | null {
+  const current = getArenaCircuitRank(record);
+  const next = ARENA_CIRCUIT_RANKS.find((r) => r.tier === current.tier + 1);
+  if (!next) return null;
+  return { rank: next, winsNeeded: Math.max(0, next.minWins - (record?.tournamentsWon ?? 0)) };
+}
+
+// ---------------------------------------------------------------------------
+// Imperator demands
+// ---------------------------------------------------------------------------
+
+interface DemandTemplate {
+  key: string;
+  tone: ImperatorArenaDemand['tone'];
+  title: string;
+  description: string;
+  category: ArenaCategory | 'any';
+  requiredTags: string[];
+  baseSpectacle: number;
+  baseReward: number;
+  rewardFervor: number;
+  suspicionOnFail: number;
+}
+
+const SADISTIC_DEMANDS: DemandTemplate[] = [
+  {
+    key: 'monstrum',
+    tone: 'monstrous',
+    title: 'The Monstrum Edict',
+    description:
+      'The Imperator wants a thing that should not exist on the sand: a cross-bred, inbred or spliced horror, dragged into the light while the mob decides whether to cheer or vomit.',
+    category: 'monstrum_match',
+    requiredTags: ['monstrous'],
+    baseSpectacle: 52,
+    baseReward: 320,
+    rewardFervor: 12,
+    suspicionOnFail: 10,
+  },
+  {
+    key: 'pram',
+    tone: 'humiliation',
+    title: 'The Gilded Pram',
+    description:
+      'A slave in a diaper and pacifier, wheeled into the arena in a gilded pram and left to the beasts. The Imperator does not want a fight. He wants the sound the crowd makes.',
+    category: 'pram_spectacle',
+    requiredTags: ['humiliated'],
+    baseSpectacle: 58,
+    baseReward: 300,
+    rewardFervor: 14,
+    suspicionOnFail: 12,
+  },
+  {
+    key: 'blood',
+    tone: 'blood',
+    title: 'The Red Sand Mandate',
+    description:
+      'No clean kills, no merciful pauses. The Imperator demands a card that ends in blood and a child or a monster at the centre of it. The mob must leave disturbed and satisfied.',
+    category: 'cruelty_match',
+    requiredTags: [],
+    baseSpectacle: 62,
+    baseReward: 380,
+    rewardFervor: 16,
+    suspicionOnFail: 15,
+  },
+  {
+    key: 'colossus',
+    tone: 'monstrous',
+    title: 'The Colossus Trial',
+    description:
+      'The throne is bored of trained beasts. It wants a champion bred until the bloodline screams — inbred, enormous, and barely controllable. Win, and the Imperator will call it art.',
+    category: 'hybrid_spectacle',
+    requiredTags: ['monstrous'],
+    baseSpectacle: 48,
+    baseReward: 260,
+    rewardFervor: 10,
+    suspicionOnFail: 8,
+  },
+];
+
+const PRAGMATIC_DEMANDS: DemandTemplate[] = [
+  {
+    key: 'glory',
+    tone: 'glory',
+    title: 'A Clean Laurel',
+    description:
+      'The Imperator wants a victory that needs no excuse: a disciplined fighter, a cheering crowd, and a purse well spent. No freak show, no martyrs.',
+    category: 'any',
+    requiredTags: [],
+    baseSpectacle: 38,
+    baseReward: 180,
+    rewardFervor: 8,
+    suspicionOnFail: 5,
+  },
+  {
+    key: 'hybrid',
+    tone: 'monstrous',
+    title: 'A Useful Monster',
+    description:
+      "A monstrous but *stable* cross-breed would impress the throne — proof that the laboratory can be trusted with the Imperium's violence.",
+    category: 'hybrid_spectacle',
+    requiredTags: ['monstrous'],
+    baseSpectacle: 44,
+    baseReward: 240,
+    rewardFervor: 9,
+    suspicionOnFail: 7,
+  },
+];
+
+const BENEVOLENT_DEMANDS: DemandTemplate[] = [
+  {
+    key: 'mercy',
+    tone: 'glory',
+    title: 'A Games the People Can Bear',
+    description:
+      'The Imperator will attend only a clean, non-lethal card. Win with skill, spare the fallen, and let the crowd cheer something other than a scream.',
+    category: 'any',
+    requiredTags: [],
+    baseSpectacle: 30,
+    baseReward: 150,
+    rewardFervor: 6,
+    suspicionOnFail: 4,
+  },
+];
+
+function pickTemplate(mood: 'benevolent' | 'pragmatic' | 'sadistic', roll: number): DemandTemplate {
+  if (mood === 'benevolent') return BENEVOLENT_DEMANDS[0];
+  if (mood === 'pragmatic') return PRAGMATIC_DEMANDS[roll < 0.6 ? 0 : 1];
+  // Sadistic: favour monstrosity and humiliation, but keep the blood card in rotation.
+  if (roll < 0.34) return SADISTIC_DEMANDS[0];
+  if (roll < 0.62) return SADISTIC_DEMANDS[1];
+  if (roll < 0.82) return SADISTIC_DEMANDS[2];
+  return SADISTIC_DEMANDS[3];
+}
+
+/** The demand the Imperator would issue right now (pure, no state mutation). */
+export function generateArenaDemand(campaign: CampaignState): ImperatorArenaDemand | null {
+  const record = campaign.arenaRecord;
+  const mood = getImperatorMood(campaign.imperatorWickedness ?? 0);
+  const rank = getArenaCircuitRank(record);
+  const seed = campaign.cycle * 733 + (campaign.imperatorWickedness ?? 0) * 31 + (record?.tournamentsHeld ?? 0) * 17;
+  const roll = roll01(seed);
+  // Benevolent thrones only occasionally impose a demand; sadistic ones never stop.
+  if (mood === 'benevolent' && roll > 0.45) return null;
+  if (mood === 'pragmatic' && roll > 0.72) return null;
+  const template = pickTemplate(mood, roll);
+  const cycleScale = 1 + rank.tier * 0.15;
+  return {
+    id: `demand_${campaign.cycle}_${template.key}`,
+    cycle: campaign.cycle,
+    title: template.title,
+    description: template.description,
+    category: template.category,
+    requiredTags: [...template.requiredTags],
+    minSpectacle: clamp(Math.round(template.baseSpectacle * cycleScale), 0, 100),
+    rewardDinarii: Math.round(template.baseReward * cycleScale),
+    rewardFervor: template.rewardFervor + rank.tier * 2,
+    suspicionOnFail: template.suspicionOnFail,
+    tone: template.tone,
+  };
+}
+
+/** Make sure the record object exists with the new counters (old saves). */
+export function normalizeArenaRecord(record?: ArenaRecord | null): ArenaRecord {
+  return {
+    tournamentsHeld: record?.tournamentsHeld ?? 0,
+    tournamentsWon: record?.tournamentsWon ?? 0,
+    spectacleHigh: record?.spectacleHigh ?? 0,
+    crowdFervor: record?.crowdFervor ?? 0,
+    demandsFulfilled: record?.demandsFulfilled ?? 0,
+    demandsFailed: record?.demandsFailed ?? 0,
+    humiliations: record?.humiliations ?? 0,
+  };
+}
+
+/**
+ * Advance the demand clock one cycle: expire a stale demand (with a
+ * consequence) and consider issuing a new one. Called from advanceGlobalCycle.
+ */
+export function stepArenaDemand(campaign: CampaignState): CampaignState {
+  const record = normalizeArenaRecord(campaign.arenaRecord);
+  const existing = campaign.imperatorArenaDemand ?? null;
+
+  if (existing && campaign.cycle <= existing.cycle + 1) {
+    return campaign;
+  }
+
+  let next: CampaignState = campaign;
+  if (existing) {
+    next = {
+      ...campaign,
+      arenaRecord: {
+        ...record,
+        demandsFailed: record.demandsFailed! + 1,
+        crowdFervor: clamp(record.crowdFervor - 4, 0, 100),
+      },
+      imperialSuspicion: clamp((campaign.imperialSuspicion ?? 0) + existing.suspicionOnFail, 0, 100),
+      imperatorArenaDemand: null,
+      markusBriefing: `The Imperator's demand — "${existing.title}" — went unanswered. The throne remembers.`,
+    };
+    return next;
+  }
+
+  const fresh = generateArenaDemand(campaign);
+  if (!fresh) return campaign;
+  return {
+    ...campaign,
+    imperatorArenaDemand: fresh,
+    arenaRecord: { ...record },
+    markusBriefing: `The Imperator issues a demand for the arena: "${fresh.title}". Fulfil it and the Imperator's Purse is yours; ignore it and suspicion grows.`,
+  };
+}
+
+export interface ArenaDemandOutcome {
+  demand: ImperatorArenaDemand;
+  matched: boolean;
+  rewardDinarii: number;
+  fervorDelta: number;
+  suspicionDelta: number;
+  message: string;
+}
+
+/** Judge a finished tournament against the active demand. Pure. */
+export function evaluateArenaDemand(
+  campaign: CampaignState,
+  tournament: ArenaTournament,
+  spectacle: number,
+  playerTags: string[]
+): ArenaDemandOutcome | null {
+  const demand = campaign.imperatorArenaDemand;
+  if (!demand) return null;
+  const categoryOk = demand.category === 'any' || demand.category === tournament.category;
+  const tagsOk = demand.requiredTags.every((tag) => playerTags.includes(tag));
+  const spectacleOk = spectacle >= demand.minSpectacle;
+  const matched = categoryOk && tagsOk && spectacleOk;
+
+  if (matched) {
+    return {
+      demand,
+      matched: true,
+      rewardDinarii: demand.rewardDinarii,
+      fervorDelta: demand.rewardFervor,
+      suspicionDelta: -Math.round(demand.suspicionOnFail / 2),
+      message: `The Imperator is pleased: "${demand.title}" is satisfied. The Imperator's Purse adds ${demand.rewardDinarii} DA.`,
+    };
+  }
+  return {
+    demand,
+    matched: false,
+    rewardDinarii: 0,
+    fervorDelta: -3,
+    suspicionDelta: demand.suspicionOnFail,
+    message: `The Imperator's demand "${demand.title}" is unmet — no purse, and the throne takes note.`,
+  };
+}
+
+/** Human-readable reason a card failed a demand, for the recap UI. */
+export function demandFailureReason(
+  demand: ImperatorArenaDemand,
+  tournament: ArenaTournament,
+  spectacle: number,
+  playerTags: string[]
+): string {
+  if (demand.category !== 'any' && demand.category !== tournament.category) {
+    return `wrong bracket (wanted ${demand.category.replace(/_/g, ' ')})`;
+  }
+  const missing = demand.requiredTags.filter((tag) => !playerTags.includes(tag));
+  if (missing.length > 0) return `missing ${missing.join(' + ')}`;
+  if (spectacle < demand.minSpectacle) return `only ${spectacle}/${demand.minSpectacle} spectacle`;
+  return 'unfulfilled';
+}
+
+/** Convenience for UI: the fighter's tags + gear tags, ready for demand checks. */
+export function fighterDemandTags(fighter: ArenaFighter): string[] {
+  return [...fighter.spectacleTags];
+}

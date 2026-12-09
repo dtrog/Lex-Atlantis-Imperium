@@ -63,6 +63,50 @@ test('making an example deters enemies and brands the player an Executioner', ()
   assert.ok(computeBrands(res.state).includes('Executioner'), 'branded an Executioner');
 });
 
+test('makeExample picks the maximum-deterrence technique', () => {
+  const base: CampaignState = createInitialCampaign(PROFILE);
+  const nation = base.nations.find((n) => n.stance === 'hostile')!;
+  const state = capturePrisoner(base, nation.id, 'siege');
+  const prisoner = state.prisoners[0];
+  const maxDeterrence = Math.max(...TORTURE_TECHNIQUES.map((t) => t.deterrence));
+  const lastTechniqueDeterrence = TORTURE_TECHNIQUES[TORTURE_TECHNIQUES.length - 1].deterrence;
+  assert.ok(maxDeterrence > lastTechniqueDeterrence, 'the last technique is not the deterrent');
+
+  const res = makeExample(state, prisoner.id);
+  assert.equal(res.ok, true);
+  assert.ok(
+    res.message.includes(`deterrence ${maxDeterrence}`),
+    `makeExample reports the max deterrence (${maxDeterrence}), not the last technique's (${lastTechniqueDeterrence})`
+  );
+});
+
+test('a coercive interrogation deposits an atrocity debt and yields reduced, unreliable intel', () => {
+  const base: CampaignState = createInitialCampaign(PROFILE);
+  const nation = base.nations.find((n) => n.stance === 'hostile')!;
+  const captured = capturePrisoner(base, nation.id, 'siege');
+  const prisoner = captured.prisoners[0];
+  const coercive = TORTURE_TECHNIQUES.find((t) => t.coercive)!;
+  assert.ok(coercive, 'a coercive technique exists');
+  const state: CampaignState = { ...captured, currentOfficeId: 'imperator' };
+  const purseBefore = state.dinarii;
+
+  const res = interrogatePrisoner(state, prisoner.id, coercive.id);
+  assert.equal(res.ok, true);
+  const reward = res.state.dinarii - purseBefore;
+
+  // The intel is unreliable: worth half the unpenalized reward.
+  const intel = Math.round(prisoner.infoValue * coercive.infoYield);
+  const officeBonus = 1; // imperator
+  assert.equal(reward, Math.round(intel * 2 * officeBonus * 0.5));
+  assert.ok(reward < Math.round(intel * 2 * officeBonus), 'coercive intel is reduced');
+
+  // A torture debt is queued, sized by the prisoner's intel value.
+  assert.equal(res.state.atrocityDebts!.length, 1);
+  assert.equal(res.state.atrocityDebts![0].kind, 'torture');
+  assert.equal(res.state.atrocityDebts![0].severity, prisoner.infoValue);
+  assert.ok(res.message.includes('unreliable'), 'message notes the intel is unreliable');
+});
+
 test('the bred war-stock can be loosed on prisoners for interrogation', async () => {
   const { beastInterrogation } = await import('./tortureEngine');
   const base: CampaignState = createInitialCampaign(PROFILE);

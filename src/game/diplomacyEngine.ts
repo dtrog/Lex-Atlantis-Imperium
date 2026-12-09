@@ -10,76 +10,198 @@ import { canPerformAction } from './actionGating';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+export type TechBranch = 'energy' | 'doctrine' | 'genetics' | 'wunderwaffe';
+
 export interface TechDef {
   id: string;
   name: string;
+  branch: TechBranch;
   tier: number;
   costDinarii: number;
   costEnergy: number;
   description: string;
   effect: string;
-  /** The technology that must be researched first (a tech-tree prerequisite). */
+  /** Single prerequisite (kept for save-compat and simple trees). */
   requires?: string;
+  /** Multiple prerequisites, all required (for the late-game convergence nodes). */
+  requiresAll?: string[];
+  /** What the research concretely unlocks in play. */
+  unlocks: string[];
+  /** Why the player should care — the strategic tradeoff. */
+  rationale: string;
 }
+
+/** The four research lanes. Each lane has its own colour and fantasy. */
+export const TECH_BRANCHES: Record<
+  TechBranch,
+  { name: string; latin: string; color: string; blurb: string }
+> = {
+  energy: {
+    name: 'Aether Grid',
+    latin: 'Ordo Aetheris',
+    color: '#3EE8D2',
+    blurb: 'Power plants, storage and throughput. Everything else runs on this lane.',
+  },
+  doctrine: {
+    name: 'Lex Machine',
+    latin: 'Machina Legis',
+    color: '#E0B04E',
+    blurb: 'Doctrine propagation, sleeper networks and semantic control over foreign AIs.',
+  },
+  genetics: {
+    name: 'Vivarium',
+    latin: 'Vivarium Imperii',
+    color: '#C792E8',
+    blurb: 'Splicing, monstrous breeding and the biological stock that feeds the arena.',
+  },
+  wunderwaffe: {
+    name: 'Wunderwerk',
+    latin: 'Officina Mirabilis',
+    color: '#F08E8E',
+    blurb: 'Wonder-weapon engineering. The end of the tree is a nation-breaking weapon.',
+  },
+};
 
 export const TECHNOLOGIES: TechDef[] = [
   {
     id: 'aether_condenser',
     name: 'Aether Condenser',
+    branch: 'energy',
     tier: 1,
     costDinarii: 120,
     costEnergy: 20,
     description: 'Compact condensers harvest ambient aether with far less loss.',
     effect: '+25 energy when building a power plant.',
+    unlocks: ['Aether Coil power plant', 'the energy economy'],
+    rationale: 'The cheapest first research. Energy gates every later tech and Wunderwaffe, so this pays for itself.',
+  },
+  {
+    id: 'doctrinal_kernel',
+    name: 'Doctrinal Kernel',
+    branch: 'doctrine',
+    tier: 1,
+    costDinarii: 260,
+    costEnergy: 40,
+    description: 'A doctrine kernel lets the Imperium seed its Lex into foreign AIs.',
+    effect: 'Doctrine propagation is 50% more effective.',
+    unlocks: ['Schattenlegion Wunderwaffe', 'faster foreign conversions'],
+    rationale: 'The soft-power lane. Converts nations without a battle, and unlocks the deepfake legion.',
+  },
+  {
+    id: 'genetic_splicing',
+    name: 'Genetic Splicing',
+    branch: 'genetics',
+    tier: 1,
+    costDinarii: 340,
+    costEnergy: 90,
+    description: 'Splices beast and sentient genomes in the laboratory.',
+    effect: 'Unlocks reliable genetic modification and sentient-hybrid breeding.',
+    unlocks: ['Beast Laboratory splicing', 'sentient hybrids'],
+    rationale: 'The arena economy\'s engine. Better monsters mean bigger purses and higher spectacle.',
   },
   {
     id: 'promethium_bloom',
     name: 'Promethium Bloom',
+    branch: 'energy',
     tier: 2,
     costDinarii: 220,
     costEnergy: 60,
     description: 'Catalytic promethium blooms raise reactor output by a full order.',
     effect: 'Power-plant output +50%.',
     requires: 'aether_condenser',
+    unlocks: ['Void Furnace', 'Wunderwaffe Ballistics'],
+    rationale: 'The first real power spike. Without it, the Wunderwerk lane cannot begin.',
+  },
+  {
+    id: 'monstrum_forge',
+    name: 'Monstrum Forge',
+    branch: 'genetics',
+    tier: 2,
+    costDinarii: 380,
+    costEnergy: 110,
+    description: 'A vat-forge that stabilises monstrous crosses long enough to sell tickets.',
+    effect: 'Unlocks the Ludi Monstrorum bracket and the Peststurm / Fleischgarten Wunderwaffen.',
+    requires: 'genetic_splicing',
+    unlocks: ['Ludi Monstrorum', 'spliced-slave arena entrants', 'bio Wunderwaffen'],
+    rationale: 'Turns the laboratory into a business. The freak show pays better than the clean games.',
+  },
+  {
+    id: 'wunderwaffe_ballistics',
+    name: 'Wunderwaffe Ballistics',
+    branch: 'wunderwaffe',
+    tier: 2,
+    costDinarii: 300,
+    costEnergy: 80,
+    description: 'Rail-bombardment math, finally safe enough to build.',
+    effect: 'Unlocks the Donnergeschütz; +10% Wunderwaffe dominance.',
+    requires: 'promethium_bloom',
+    unlocks: ['Donnergeschütz', '+10% Wunderwaffe potency'],
+    rationale: 'The first true wonder weapon. Expensive, but it can end a nation in one deployment.',
   },
   {
     id: 'void_capacitor',
     name: 'Void Capacitor',
+    branch: 'energy',
     tier: 3,
     costDinarii: 380,
     costEnergy: 120,
     description: 'Void capacitors store harvested energy across cycles.',
     effect: 'Energy stockpile cap raised to 500.',
     requires: 'promethium_bloom',
+    unlocks: ['500-energy cap', 'Quantum Gate'],
+    rationale: 'Removes the hard cap that blocks late-game Wunderwaffen. A boring but essential purchase.',
+  },
+  {
+    id: 'semantic_quarantine',
+    name: 'Semantic Quarantine',
+    branch: 'doctrine',
+    tier: 3,
+    costDinarii: 320,
+    costEnergy: 80,
+    description: 'A quarantine layer that lets the Lex rewrite a foreign AI\'s priors without detection.',
+    effect: 'Doctrine propagation +25% (stacks with the Doctrinal Kernel).',
+    requires: 'doctrinal_kernel',
+    unlocks: ['Traumchor Wunderwaffe', 'faster doctrine conversion'],
+    rationale: 'Compounding soft power. The longer the game runs, the more this saves in wars.',
   },
   {
     id: 'quantum_gate',
     name: 'Quantum Gate',
+    branch: 'energy',
     tier: 4,
     costDinarii: 620,
     costEnergy: 240,
     description: 'A quantum gate draws power from otherwise-inaccessible strata.',
     effect: 'Power-plant output +30% and +2 energy per cycle.',
     requires: 'void_capacitor',
+    unlocks: ['Quantum Cradle', 'Singularity Spire', 'Wolkengrab'],
+    rationale: 'The energy endgame. Every remaining Wunderwaffe is gated behind it.',
   },
   {
-    id: 'doctrinal_kernel',
-    name: 'Doctrinal Kernel',
-    tier: 2,
-    costDinarii: 260,
-    costEnergy: 40,
-    description: 'A doctrine kernel lets the Imperium seed its Lex into foreign AIs.',
-    effect: 'Doctrine propagation is 50% more effective.',
-    requires: 'aether_condenser',
+    id: 'aether_phase',
+    name: 'Aether Phase',
+    branch: 'wunderwaffe',
+    tier: 4,
+    costDinarii: 620,
+    costEnergy: 240,
+    description: 'Phase-shift the aetheric lattice to make a weapon that is partly elsewhere.',
+    effect: '+15% Wunderwaffe dominance; unlocks the Aetherspitze and Chronos-Anker.',
+    requiresAll: ['quantum_gate', 'wunderwaffe_ballistics'],
+    unlocks: ['Aetherspitze', 'Chronos-Anker'],
+    rationale: 'The convergent wonder-weapon node. It needs both the energy and ballistics lanes.',
   },
   {
-    id: 'genetic_splicing',
-    name: 'Genetic Splicing',
-    tier: 3,
-    costDinarii: 340,
-    costEnergy: 90,
-    description: 'Splices beast and sentient genomes in the laboratory.',
-    effect: 'Unlocks reliable genetic modification and sentient-hybrid breeding.',
+    id: 'apotheosis_engine',
+    name: 'Apotheosis Engine',
+    branch: 'wunderwaffe',
+    tier: 5,
+    costDinarii: 900,
+    costEnergy: 360,
+    description: 'A throne-engine that turns a living colossus into a national-scale weapon.',
+    effect: '+25% Wunderwaffe dominance; unlocks the Koloss von Atlantis.',
+    requiresAll: ['quantum_gate', 'monstrum_forge'],
+    unlocks: ['Koloss von Atlantis', 'maximum Wunderwaffe potency'],
+    rationale: 'The capstone. It fuses the reactor and the vivarium into one monstrous weapon.',
   },
 ];
 
@@ -113,6 +235,13 @@ export function researchTech(
     const req = getTechDef(tech.requires);
     return { state: campaign, ok: false, message: `Requires ${req?.name ?? tech.requires} to be researched first.` };
   }
+  if (tech.requiresAll) {
+    const missing = tech.requiresAll.filter((id) => !hasTech(campaign, id));
+    if (missing.length > 0) {
+      const names = missing.map((id) => getTechDef(id)?.name ?? id).join(' + ');
+      return { state: campaign, ok: false, message: `Requires ${names} to be researched first.` };
+    }
+  }
   if (campaign.dinarii < tech.costDinarii) {
     return { state: campaign, ok: false, message: `Requires ${tech.costDinarii} DA (have ${campaign.dinarii}).` };
   }
@@ -138,10 +267,13 @@ export function expandPowerPlant(
   targetTier?: number
 ): { state: CampaignState; ok: boolean; message: string } {
   const gate = canPerformAction(campaign, 'power_plant');
-  if (!gate.allowed) return { state: campaign, ok: false, message: gate.reason };
   const current = campaign.powerPlants ?? [];
   const maxTier = Math.max(0, ...current.map((p) => p.tier));
   const tier = targetTier ?? Math.min(5, maxTier + 1);
+  // The first Aether Coil is civilian infrastructure; the higher tiers are
+  // Scientist (or Imperator) works. This keeps the energy lane from deadlocking
+  // a new citizen who has not yet reached a doctrinal office.
+  if (tier > 1 && !gate.allowed) return { state: campaign, ok: false, message: gate.reason };
   const def = POWER_PLANT_TIERS.find((p) => p.tier === tier);
   if (!def) return { state: campaign, ok: false, message: 'No such power-plant tier.' };
   if (tier < maxTier) return { state: campaign, ok: false, message: 'You already operate a higher-tier plant.' };
@@ -345,7 +477,9 @@ export function spreadDoctrine(
   }
   const cost = 110;
   if (campaign.dinarii < cost) return { state: campaign, ok: false, message: `Requires ${cost} DA.` };
-  const bonus = hasTech(campaign, 'doctrinal_kernel') ? 1.5 : 1;
+  const kernel = hasTech(campaign, 'doctrinal_kernel') ? 1.5 : 1;
+  const quarantine = hasTech(campaign, 'semantic_quarantine') ? 1.25 : 1;
+  const bonus = kernel * quarantine;
   const spread = Math.round(18 * bonus);
   const nextSpread = clamp((nation.doctrineSpread ?? 0) + spread, 0, 100);
   const converted = nextSpread >= 100;

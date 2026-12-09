@@ -12,6 +12,7 @@ import {
   shadowizeLight,
 } from './scene3d';
 import { CinematicOverlay } from './CinematicOverlay';
+import { disposeSceneResources } from './scene3d/disposeSceneResources';
 
 export interface SlaveRanch3DProps {
   slaveNames: string[];
@@ -214,6 +215,7 @@ export const SlaveRanch3D: React.FC<SlaveRanch3DProps> = ({ slaveNames, onClose 
       for (const r of rigs) r.dispose();
       dust.dispose();
       vfx.dispose();
+      disposeSceneResources(scene);
       renderer.dispose();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
     };

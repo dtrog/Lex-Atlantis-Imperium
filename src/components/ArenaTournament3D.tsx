@@ -43,6 +43,61 @@ const FIGHTER_SCALE: Record<ArenaFighterKind, number> = {
   slave: 1.12,
 };
 
+/**
+ * Humiliation props for the humanoid rigs: a diaper, an oversized pacifier,
+ * and — for the pram card — a gilded pram. They are deliberately absurd
+ * low-poly props so the satire reads at a glance from the arena camera.
+ */
+function addHumiliationProps(rig: ArticulatedActorRig, pram: boolean): void {
+  if (rig.kind !== 'humanoid') return;
+  const s = rig.scale;
+  const cloth = new THREE.MeshStandardMaterial({ color: 0xf3efe2, roughness: 0.9 });
+  const gilt = new THREE.MeshStandardMaterial({ color: 0xd4a44a, roughness: 0.35, metalness: 0.8, emissive: 0x2a1c05, emissiveIntensity: 0.45 });
+
+  const diaper = new THREE.Mesh(new THREE.BoxGeometry(0.26 * s, 0.18 * s, 0.22 * s), cloth);
+  diaper.position.set(0, -0.04 * s, 0.09 * s);
+  rig.parts.pelvis.add(diaper);
+
+  const pacifier = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.06 * s, 0.014 * s, 6, 16), gilt);
+  const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * s, 0.055 * s, 0.018 * s, 12), cloth);
+  shield.rotation.x = Math.PI / 2;
+  const teat = new THREE.Mesh(new THREE.CylinderGeometry(0.018 * s, 0.025 * s, 0.055 * s, 8), cloth);
+  teat.rotation.x = Math.PI / 2;
+  teat.position.z = -0.04 * s;
+  pacifier.add(ring, shield, teat);
+  pacifier.position.set(0.15 * s, 0.06 * s, 0.24 * s);
+  pacifier.rotation.y = -0.35;
+  rig.parts.head.add(pacifier);
+
+  if (!pram) return;
+  const pramGroup = new THREE.Group();
+  pramGroup.name = 'gilded_pram';
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.15 * s, 0.3 * s, 0.68 * s), gilt);
+  body.position.set(0, 0.35 * s, 0.04 * s);
+  const blanket = new THREE.Mesh(new THREE.BoxGeometry(0.95 * s, 0.08 * s, 0.5 * s), cloth);
+  blanket.position.set(0, 0.52 * s, 0.04 * s);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.5 * s, 0.025 * s, 6, 24), gilt);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.set(0, 0.55 * s, 0.04 * s);
+  pramGroup.add(body, blanket, rim);
+
+  const wheelGeo = new THREE.TorusGeometry(0.16 * s, 0.028 * s, 6, 14);
+  for (const x of [-0.46, 0.46]) {
+    for (const z of [-0.24, 0.24]) {
+      const wheel = new THREE.Mesh(wheelGeo, gilt);
+      wheel.position.set(x * s, 0.17 * s, z * s);
+      wheel.rotation.y = Math.PI / 2;
+      pramGroup.add(wheel);
+    }
+  }
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018 * s, 0.018 * s, 0.75 * s, 6), gilt);
+  handle.position.set(0, 0.78 * s, -0.34 * s);
+  handle.rotation.x = -0.35;
+  pramGroup.add(handle);
+  rig.root.add(pramGroup);
+}
+
 function buildFighterRig(
   kind: ArenaFighterKind,
   isPlayer: boolean,
@@ -74,6 +129,8 @@ interface BoutSceneProps {
   wickedness: number;
   monstrous: boolean;
   comical: boolean;
+  humiliated: boolean;
+  pram: boolean;
   playerBeastColors: { furColor: number; bardingColor: number; eyeColor: number } | null;
   winner: 'player' | 'enemy';
   imperatorPresent: boolean;
@@ -92,6 +149,8 @@ const BoutScene: React.FC<BoutSceneProps> = ({
   wickedness,
   monstrous,
   comical,
+  humiliated,
+  pram,
   playerBeastColors,
   winner,
   imperatorPresent,
@@ -120,7 +179,7 @@ const BoutScene: React.FC<BoutSceneProps> = ({
       powerPreference: 'high-performance',
       preserveDrawingBuffer: true,
     });
-    configureCinematicRenderer(renderer, { exposure: 1.15, shadows: !isSoftwareGl, pixelRatioCap: isSoftwareGl ? 1 : 2 });
+    configureCinematicRenderer(renderer, { exposure: 1.22, shadows: !isSoftwareGl, pixelRatioCap: isSoftwareGl ? 1 : 2 });
     container.appendChild(renderer.domElement);
 
     const stage = buildArenaStage(scene, { imperatorPresent });
@@ -140,12 +199,15 @@ const BoutScene: React.FC<BoutSceneProps> = ({
     const enemyCtrl: ActorAnimController = createActorAnimController(enemyRig, { phaseOffset: 0.5 });
     enableRigShadows(playerRig.root);
     enableRigShadows(enemyRig.root);
+    if (humiliated) addHumiliationProps(playerRig, pram);
 
     let raf = 0;
     let last = performance.now();
     let started = false;
     let clashTimer = 0;
+    let resultFx = false;
     const clock = { e: 0 };
+    const cameraBase = ARENA_CAMERA.position.clone();
 
     const render = (now: number) => {
       raf = requestAnimationFrame(render);
@@ -182,6 +244,19 @@ const BoutScene: React.FC<BoutSceneProps> = ({
         loserCtrl.setState('defeat');
         loserRig.root.rotation.z = THREE.MathUtils.lerp(loserRig.root.rotation.z, Math.PI / 2.4, dt * 2);
         setPhase('result');
+        if (!resultFx) {
+          resultFx = true;
+          vfx.spawnShockwaveRing({ position: new THREE.Vector3(0, 0.08, 0), color: 0xd4a44a, maxRadius: 5.2, duration: 0.9 });
+          vfx.spawnHitBurst({ position: new THREE.Vector3(0, 1.8, 0), color: 0xffd27a });
+          vfx.spawnFloatingCallout({
+            position: new THREE.Vector3(0, 2.6, 0),
+            text: (winner === 'player' ? playerName : opponentName) + ' WINS',
+            color: winner === 'player' ? '#F5DBA0' : '#F08E8E',
+            duration: 1.4,
+            riseDistance: 0.5,
+            scale: 1.4,
+          });
+        }
       }
       if (clock.e > 5.0 && !doneRef.current) {
         doneRef.current = true;
@@ -190,7 +265,13 @@ const BoutScene: React.FC<BoutSceneProps> = ({
 
       playerCtrl.update(dt, clock.e, false);
       enemyCtrl.update(dt, clock.e, false);
-      stage.dust.update(dt, clock.e);
+      stage.update(dt, clock.e);
+      // Slow cinematic drift, with a tiny impact shake during the clash.
+      const shake = clock.e > 1.2 && clock.e < 3.6 ? Math.sin(clock.e * 47) * 0.018 : 0;
+      camera.position.x = cameraBase.x + Math.sin(clock.e * 0.32) * 0.45 + shake;
+      camera.position.y = cameraBase.y + Math.sin(clock.e * 0.5) * 0.12;
+      camera.position.z = cameraBase.z + Math.cos(clock.e * 0.28) * 0.18;
+      camera.lookAt(0, 1.15, 0);
       vfx.update(dt, false);
       renderer.render(scene, camera);
     };
@@ -221,7 +302,7 @@ const BoutScene: React.FC<BoutSceneProps> = ({
       renderer.dispose();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
     };
-  }, [playerKind, opponentKind, winner, imperatorPresent, playerBeastColors, onDone]);
+  }, [playerKind, opponentKind, winner, imperatorPresent, playerBeastColors, humiliated, pram, onDone]);
 
   const playerWins = winner === 'player';
   const commentary = arenaCommentary({
@@ -311,6 +392,7 @@ export const ArenaTournament3D: React.FC<ArenaTournament3DProps> = ({
           <h2 className="font-display text-lg text-[#F5DBA0]">{tournament.title}</h2>
           <div className="font-mono-num text-[10px] uppercase text-[#C89B54]">
             Amphitheatrum Atlantidis{tournament.imperatorPresent ? ' · Imperator present' : ''}
+            {tournament.demandTitle ? ' · Demand: ' + tournament.demandTitle : ''}
           </div>
         </div>
         {phase === 'fighting' && (
@@ -338,6 +420,8 @@ export const ArenaTournament3D: React.FC<ArenaTournament3DProps> = ({
           wickedness={imperatorWickedness}
           monstrous={playerTags.includes('monstrous')}
           comical={playerTags.includes('comical')}
+          humiliated={playerTags.includes('humiliated')}
+          pram={tournament.category === 'pram_spectacle'}
           playerBeastColors={playerBeastColors}
           winner={current.playerWon ? 'player' : 'enemy'}
           imperatorPresent={tournament.imperatorPresent}
@@ -355,6 +439,12 @@ export const ArenaTournament3D: React.FC<ArenaTournament3DProps> = ({
             <div className="font-display text-2xl font-bold text-[#F5DBA0] mt-2">{simulated.winnerName}</div>
             <div className="font-mono-num text-sm text-[#7CE0C9] mt-1">Prize +{simulated.prizePaid} DA</div>
             <div className="font-mono-num text-xs text-[#C6BAA6] mt-1">Spectacle {simulated.spectacle}/100</div>
+            {tournament.demandTitle && (
+              <div className="font-mono-num text-[10px] mt-1 text-[#C89B54]">
+                Demand: {tournament.demandTitle}
+                {tournament.demandReward ? ' · Imperator\'s Purse ' + tournament.demandReward + ' DA' : ''}
+              </div>
+            )}
             {tournament.imperatorPresent && (
               <div className="font-mono-num text-[10px] uppercase text-[#C89B54] mt-2">The Imperator watched</div>
             )}

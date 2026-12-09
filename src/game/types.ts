@@ -72,7 +72,8 @@ export type DeedKind =
   | 'adultery'
   | 'weakling'
   | 'spouse_beater'
-  | 'gambling_addict';
+  | 'gambling_addict'
+  | 'arena_humiliation';
 
 export interface DeedEntry {
   id: string;
@@ -209,6 +210,49 @@ export interface StandingMission {
   linkedNewsEventId?: string;
 }
 
+export type MissionMoralTone = 'good' | 'pragmatic' | 'evil';
+export type ApprovalVerdict = 'approve' | 'disapprove' | 'neutral';
+
+/**
+ * The after-action report for a free-text mission plan against a live news
+ * event. It keeps the exact plan, every assessment score, the roll, the
+ * material outcome and the two political reactions.
+ */
+export interface MissionReport {
+  id: string;
+  eventId: string;
+  headline: string;
+  approach: string;
+  cycle: number;
+  planText: string;
+  success: boolean;
+  roll: number;
+  successChance: number;
+  strength: number;
+  insight: number;
+  strategy: number;
+  blowback: number;
+  planQuality: number;
+  machiavellian: number;
+  moralScore: number;
+  moralTone: MissionMoralTone;
+  operationalCost: number;
+  imperatorMood: 'benevolent' | 'pragmatic' | 'sadistic';
+  imperatorApproval: ApprovalVerdict;
+  imperatorReaction: string;
+  markusApproval: ApprovalVerdict;
+  markusReaction: string;
+  outcomeSummary: string;
+  rewards: {
+    dinarii: number;
+    dominance: number;
+    suspicion: number;
+    grip: number;
+    stability: number;
+    doctrine: number;
+  };
+}
+
 export type TraitId =
   | 'silver_tongued'
   | 'iron_blooded'
@@ -305,6 +349,18 @@ export interface Slave {
   /** Combat experience from arena bouts and battles. */
   combatXp?: number;
   combatLevel?: number;
+  /**
+   * Eugenics laboratory tier (0 = untouched, 1–3 = spliced). Tier 2+ fighters
+   * are eligible for the Ludi Monstrorum and carry the `spliced` arena tag.
+   */
+  geneticTier?: number;
+  /** 0-100 dependence on the bar or a vice den. */
+  alcoholism?: number;
+  drugAddiction?: number;
+  /** Withdrawal severity while unserved (0-100). */
+  withdrawal?: number;
+  /** Drug lab this slave is assigned to, if any. */
+  assignedLabId?: string;
 }
 
 export interface DynastyHeir {
@@ -337,6 +393,10 @@ export interface DynastyHeir {
   persona?: string;
   /** A generated backstory for chat and the lineage UI. */
   history?: string;
+  /** Habits picked up from a miserable household or the taverns. */
+  alcoholism?: number;
+  drugAddiction?: number;
+  withdrawal?: number;
 }
 
 export interface FamilyArgumentChoice {
@@ -357,6 +417,55 @@ export interface FamilyArgument {
   headline: string;
   dialogue: string;
   choices: FamilyArgumentChoice[];
+}
+
+export type HouseholdEventKind = 'dispute' | 'celebration' | 'goal' | 'behavior' | 'confession' | 'emergency';
+export type FamilyGoalKind = 'career' | 'military' | 'court' | 'commerce' | 'vice' | 'reconciliation' | 'legacy';
+
+export interface FamilyGoal {
+  id: string;
+  ownerKind: 'spouse' | 'heir';
+  ownerId: string;
+  ownerName: string;
+  kind: FamilyGoalKind;
+  title: string;
+  description: string;
+  progress: number;
+  target: number;
+  rewardDinarii: number;
+  rewardAffinity: number;
+  status: 'active' | 'completed' | 'failed';
+  startedCycle: number;
+}
+
+/** A recurring, choice-driven household beat: dispute, celebration, goal, behavior. */
+export interface HouseholdEvent {
+  id: string;
+  kind: HouseholdEventKind;
+  cycle: number;
+  speakerName: string;
+  speakerRelation: 'Spouse' | 'Child' | 'Household';
+  headline: string;
+  dialogue: string;
+  choices: FamilyArgumentChoice[];
+  /** Optional goal this event advances or creates. */
+  goalId?: string;
+  /** The event is spent once resolved (kept in the log). */
+  resolved?: boolean;
+}
+
+/** A thing an authority agent did between cycles, surfaced in the chronicle. */
+export interface AgentIncident {
+  id: string;
+  cycle: number;
+  agentId: string;
+  agentName: string;
+  kind: 'conversation' | 'brawl' | 'spouse_dispute' | 'slave_theft' | 'gift' | 'ambition' | 'scandal';
+  headline: string;
+  detail: string;
+  /** Effects already applied to the campaign when the incident was generated. */
+  ethicalDelta: number;
+  affinityDelta: number;
 }
 
 /** A child has misbehaved, inviting discipline, tutoring, or the Lex's punishment. */
@@ -416,6 +525,8 @@ export type ArenaCategory =
   | 'child_ludus'
   | 'spouse_arena'
   | 'slave_ludus'
+  | 'monstrum_match'
+  | 'pram_spectacle'
   | 'cruelty_match';
 
 /** The kind of entrant that may step onto the sand. */
@@ -428,7 +539,23 @@ export type ArenaWeaponId =
   | 'gladius'
   | 'trident_net'
   | 'caestus'
-  | 'falx';
+  | 'falx'
+  | 'beast_goad'
+  | 'laurel_dominator'
+  | 'pacifier_scepter'
+  | 'diaper_of_shame'
+  | 'pram_of_the_fallen'
+  | 'shock_collar'
+  | 'thorn_crown'
+  | 'gilded_manacles';
+
+export type ArenaHumiliationGearId =
+  | 'pacifier_scepter'
+  | 'diaper_of_shame'
+  | 'pram_of_the_fallen'
+  | 'shock_collar'
+  | 'thorn_crown'
+  | 'gilded_manacles';
 
 export interface ArenaWeaponDef {
   id: ArenaWeaponId;
@@ -440,7 +567,15 @@ export interface ArenaWeaponDef {
   spectacleBonus: number;
   /** Comical arms amuse the crowd; martial arms win fights. */
   comical: boolean;
+  /** Infantilising or degrading gear: maximum spectacle, minimum dignity. */
+  humiliation?: boolean;
+  /** Extra spectacle when the fighter competes (stacks with the base bonus). */
+  infamyBonus?: number;
+  /** Minimum arena circuit tier required to buy it (0 = always available). */
+  requiresCircuitTier?: number;
   description: string;
+  /** Why the crowd reacts, and what the choice costs the house. */
+  lore?: string;
 }
 
 /** A snapshot of an eligible fighter, reduced to what the arena needs. */
@@ -456,6 +591,8 @@ export interface ArenaFighter {
   level: number;
   /** Spectacle tags: monstrous, inbred, child, comical, champion, underdog… */
   spectacleTags: string[];
+  /** Extra spectacle from fitted gear (comical/humiliation arms). */
+  spectacleBonus?: number;
 }
 
 export interface ArenaRoundResult {
@@ -498,6 +635,20 @@ export interface ArenaTournament {
   imperatorPresent: boolean;
   /** True for the lethal, evil child-vs-beast matches. */
   lethal: boolean;
+  /** The Imperator's demand this card answers, if any. */
+  demandId?: string;
+  /** The demand's title, for recap and 3D overlays. */
+  demandTitle?: string;
+  /** The Imperator's Purse offered by that demand, for previews. */
+  demandReward?: number;
+  /** Whether the demand was satisfied by this card. */
+  demandMatched?: boolean;
+  /** The arena circuit tier the card was fought under. */
+  circuitTier?: number;
+  /** The circuit + demand purse bonus actually paid. */
+  circuitBonus?: number;
+  /** A short post-bout humiliation note for the recap. */
+  humiliationNote?: string;
 }
 
 export interface ArenaRecord {
@@ -505,6 +656,33 @@ export interface ArenaRecord {
   tournamentsWon: number;
   spectacleHigh: number;
   crowdFervor: number; // 0-100 — persistent popularity of your games
+  /** Imperator's demands satisfied and failed (new circuits). */
+  demandsFulfilled?: number;
+  demandsFailed?: number;
+  /** Bouts fought in degrading gear. */
+  humiliations?: number;
+}
+
+/**
+ * A demand issued by the Imperator for the arena circuit. A sadistic Imperator
+ * demands monstrosities, humiliation and blood; a benevolent one wants clean
+ * glory. Satisfying a demand pays an Imperator's Purse and quiets suspicion.
+ */
+export interface ImperatorArenaDemand {
+  id: string;
+  cycle: number;
+  title: string;
+  description: string;
+  /** The bracket that satisfies the demand, or any card. */
+  category: ArenaCategory | 'any';
+  /** Spectacle tags the player's fighter/performance must carry. */
+  requiredTags: string[];
+  /** Minimum spectacle the card must reach. */
+  minSpectacle: number;
+  rewardDinarii: number;
+  rewardFervor: number;
+  suspicionOnFail: number;
+  tone: 'glory' | 'monstrous' | 'humiliation' | 'blood';
 }
 
 export interface DynastyAncestor {
@@ -563,6 +741,12 @@ export interface SpouseState {
   persona?: string;
   /** A generated backstory for chat and the lineage UI. */
   history?: string;
+  /** 0-100 dependence on alcohol; rises with tavern access and neglect. */
+  alcoholism?: number;
+  /** 0-100 dependence on a vice substance. */
+  drugAddiction?: number;
+  /** Withdrawal severity while unserved (0-100). */
+  withdrawal?: number;
 }
 
 export interface MarketListing {
@@ -604,6 +788,8 @@ export type DoctrinalOfficeId =
   | 'diplomat'
   | 'psychiatrist'
   | 'eugenicist'
+  | 'bartender'
+  | 'chemist'
   | 'imperator';
 
 export type AutonomousAgentRole =
@@ -615,7 +801,9 @@ export type AutonomousAgentRole =
   | 'legifer'
   | 'civis_merchant'
   | 'civis_gladiator'
-  | 'manciparius';
+  | 'manciparius'
+  | 'bartender'
+  | 'chemist';
 
 /** The roles an Operative Cadre agent can be spawned to perform. */
 export type OperativeRoleId =
@@ -667,6 +855,8 @@ export interface DoctrinalOfficeDef {
     applicationFee: number;
     maxEthicalDebt: number;
   };
+  /** The role's public morality: a wicked office wants a cruel holder, a benevolent one a kind holder. */
+  alignmentRequirement?: 'wicked' | 'benevolent' | 'any';
   passiveBonus: {
     lawDiscountPct?: number;
     tradeBonusPct?: number;
@@ -944,6 +1134,16 @@ export interface AutonomousAgent {
   persona?: string;
   /** A generated backstory for chat and the lineage UI. */
   history?: string;
+  /** The agent's household, ambitions and vices (authority figures are full people). */
+  familyId?: string;
+  spouseName?: string;
+  heirNames?: string[];
+  ambition?: string;
+  vices?: string[];
+  roleAlignment?: 'wicked' | 'benevolent' | 'any';
+  alcoholism?: number;
+  drugAddiction?: number;
+  withdrawal?: number;
 }
 
 export interface PolityChronicleEntry {
@@ -1431,6 +1631,79 @@ export interface MissionAuthorityGrant {
   expiresCycle: number;
 }
 
+export type SubstanceId = 'soma' | 'nectar' | 'dust';
+
+export interface SubstanceState {
+  stock: number;
+  price: number;
+  quality: number;
+}
+
+export interface TavernState {
+  stock: number;
+  pricePerDrink: number;
+  regulars: number;
+  revenue: number;
+  lastStepCycle: number;
+}
+
+export interface ViceState {
+  heat: number;
+  dealers: number;
+  comfortDistrict: boolean;
+  substances: Record<SubstanceId, SubstanceState>;
+  playerAddiction?: number;
+  lastStepCycle: number;
+}
+
+export interface DrugLab {
+  id: string;
+  name: string;
+  level: number;
+  capacity: number;
+  assignedSlaveIds: string[];
+  assignedHeirIds: string[];
+  assignedSpouseIds?: string[];
+  produces: SubstanceId;
+  purity: number;
+  sabotaged?: boolean;
+}
+
+export interface VettingCandidate {
+  id: string;
+  name: string;
+  gender: 'male' | 'female';
+  stats: CharacterStats;
+  role: 'legifer' | 'civis_merchant' | 'civis_gladiator';
+  persona: string;
+  history: string;
+  ethicalScore: number;
+  ambition: string;
+  vice: string;
+}
+
+/** A due-dated consequence of a wicked act — cashes in a cycle or two later. */
+export interface AtrocityDebtEntry {
+  id: string;
+  kind: 'torture' | 'purge' | 'eugenics' | 'slavery' | 'propaganda' | 'betrayal';
+  /** Severity 0-100; drives the magnitude of the reprisal. */
+  severity: number;
+  /** The cycle at which this debt comes due. */
+  dueCycle: number;
+  label: string;
+}
+
+/** A standing good-works obligation that must be funded every cycle or it decays. */
+export interface MaintenanceObligation {
+  id: string;
+  kind: 'civic' | 'welfare' | 'reform' | 'aesthetic';
+  /** Denarii charged from the imperial treasury each cycle. */
+  costPerCycle: number;
+  label: string;
+  /** Consecutive cycles this obligation has gone unfunded. */
+  missedCycles?: number;
+}
+
 export interface CampaignState {
   profile: CharacterProfile;
   cycle: number;
@@ -1498,6 +1771,24 @@ export interface CampaignState {
   /** A just-ingested headline to surface as a briefing until acknowledged. */
   newsAutoBriefing?: { headline: string; eventIds: string[] } | null;
   standingMissions: StandingMission[];
+  /** After-action reports for free-text news missions (newest last). */
+  missionReports?: MissionReport[];
+  /** The most recent news-mission report, for the War Table recap. */
+  lastMissionReport?: MissionReport | null;
+  /** Living household: goals, active events and a resolved-event log. */
+  familyGoals?: FamilyGoal[];
+  householdEvents?: HouseholdEvent[];
+  householdEventLog?: HouseholdEvent[];
+  /** Authority-agent behaviours surfaced between cycles. */
+  agentIncidents?: AgentIncident[];
+  /** The bar / tavern economy. */
+  tavernState?: TavernState;
+  /** The vice economy: dealers, comfort district, substances. */
+  viceState?: ViceState;
+  /** Player-built drug laboratories. */
+  drugLabs?: DrugLab[];
+  /** Last LLM/deterministic vetting candidates offered to the player. */
+  vettingCandidates?: VettingCandidate[];
   sleeperCells: SleeperCell[];
   fiveYearPlans: FiveYearPlan[];
   wonderWeapons: string[];
@@ -1533,6 +1824,10 @@ export interface CampaignState {
   lineageLaws: string[];
   imperialDictates: string[];
   imperialSuspicion: number;
+  /** Wicked acts that will come due as reprisals on later cycles (Debitum Cruentum). */
+  atrocityDebts?: AtrocityDebtEntry[];
+  /** Standing good-works ledger charged from the treasury every cycle. */
+  maintenanceObligations?: MaintenanceObligation[];
   interrogation: InterrogationState | null;
   accusations: Accusation[];
   slaves: Slave[];
@@ -1572,6 +1867,8 @@ export interface CampaignState {
   arenaWeaponLoadouts?: Record<string, ArenaWeaponId>;
   /** Lifetime arena performance and crowd popularity. */
   arenaRecord?: ArenaRecord;
+  /** The Imperator's current demand for the arena circuit (new circuits). */
+  imperatorArenaDemand?: ImperatorArenaDemand | null;
   polityTick: number;
   endingReached: EndingId | null;
   /** Milestone epilogues already achieved (never terminal). */

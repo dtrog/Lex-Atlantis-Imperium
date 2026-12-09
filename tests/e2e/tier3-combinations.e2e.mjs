@@ -516,10 +516,27 @@ export function registerTests(register) {
     name: 'Ludi & Tournaments: select fighter -> Enter Tournament -> 3D arena overlay -> Skip to End',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
-      await driver.clickButton(/Gladiator Games & Beasts/i);
-      // Pick the (single) tamed beast in the Venatio bracket.
-      await driver.clickButton(/^Select$/i);
-      await driver.clickButton(/Enter Tournament/i);
+      await driver.cdp.evaluate(() => {
+        const tab = [...document.querySelectorAll('button[role="tab"]')].find((b) =>
+          /Gladiator Games & Beasts/i.test(b.textContent || '')
+        );
+        tab?.click();
+      });
+      // The Polity tab re-renders through the Overview; wait for the arena card.
+      await driver.waitFor(
+        () => [...document.querySelectorAll('button')].some((b) => /^Select$/i.test((b.textContent || '').trim())),
+        6000,
+        40,
+        'Arena fighter Select button did not appear'
+      );
+      // Pick the (single) tamed beast in the Venatio bracket. Direct DOM
+      // clicks avoid coordinate drift from the fixed companion drawer.
+      await driver.cdp.evaluate(() => {
+        [...document.querySelectorAll('button')].find((b) => /^Select$/i.test((b.textContent || '').trim()))?.click();
+      });
+      await driver.cdp.evaluate(() => {
+        [...document.querySelectorAll('button')].find((b) => /Enter Tournament/i.test(b.textContent || ''))?.click();
+      });
       const canvasSel = '[data-testid="arena-tournament-canvas"] canvas';
       // The overlay must mount a live, sized WebGL canvas with a clean context.
       const info = await driver.waitForCanvasReady(canvasSel, 240, 200);

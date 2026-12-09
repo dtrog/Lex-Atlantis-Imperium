@@ -13,6 +13,38 @@ export const IMPERIAL_INTEREST = 0.03; // 3% per cycle on state debt
 export const DEBT_CRISIS_THRESHOLD = 400; // personal debt above this is a crisis
 export const DEBT_CRISIS_CYCLES = 2; // cycles above the threshold before the brand lands
 
+/* -------------------------------------------------------------------------- */
+/* Standing upkeep. The fiscus used to be a pure double-integrator: taxes in,  */
+/* nothing out, so the treasury grew without bound while the dearest sink in    */
+/* the game cost 1,400 DA. These four constants make power cost money.         */
+/* -------------------------------------------------------------------------- */
+
+/** The court, the curia and the administrative offices eat half of every receipt. */
+export const IMPERIAL_UPKEEP_REVENUE_SHARE = 0.5;
+/** Every point of Dominance is a legion cohort or an office that must be paid. */
+export const IMPERIAL_UPKEEP_PER_DOMINANCE = 0.2;
+/** Each occupied nation needs a garrison that the fiscus maintains. */
+export const IMPERIAL_UPKEEP_PER_OCCUPATION = 25;
+/** Each active AMS corridor draws escorts out of the fiscus. */
+export const IMPERIAL_UPKEEP_PER_ROUTE = 1;
+
+/**
+ * The fiscus's per-cycle bill: a share of its own receipts plus the standing
+ * cost of every source of power it has accumulated. Deterministic and exported
+ * so UI, tests and future tuning all read the same number.
+ */
+export function imperialUpkeep(c: CampaignState, revenue = 0): number {
+  const dominance = clamp(c.dominance ?? 0, 0, 100);
+  const routes = (c.tradeRoutes ?? []).filter((r) => r.active !== false).length;
+  const subjugated = (c.nations ?? []).filter((n) => n.stance === 'subjugated').length;
+  return Math.round(
+    Math.max(0, revenue) * IMPERIAL_UPKEEP_REVENUE_SHARE +
+      dominance * IMPERIAL_UPKEEP_PER_DOMINANCE +
+      subjugated * IMPERIAL_UPKEEP_PER_OCCUPATION +
+      routes * IMPERIAL_UPKEEP_PER_ROUTE
+  );
+}
+
 /** Personal net worth: purse minus debts. */
 export function personalNetWorth(c: CampaignState): number {
   return c.dinarii - (c.personalDebt ?? 0);
@@ -139,13 +171,14 @@ export function accrueInterest(c: CampaignState): CampaignState {
 /** Grow the imperial fiscus from taxation and Dominance; accrue interest. Run each cycle. */
 export function stepImperialFinance(c: CampaignState): CampaignState {
   const tax = Math.round((c.amsTreasury ?? 0) * 0.1) + Math.round(c.dominance / 10);
+  const upkeep = imperialUpkeep(c, tax);
   const withInterest = accrueInterest(c);
   const debt = withInterest.personalDebt ?? 0;
   const debtCrisisCycles = debt > DEBT_CRISIS_THRESHOLD ? (c.debtCrisisCycles ?? 0) + 1 : 0;
   const debtCrisis = debtCrisisCycles >= DEBT_CRISIS_CYCLES;
   let state: CampaignState = {
     ...withInterest,
-    imperialTreasury: clamp((withInterest.imperialTreasury ?? 0) + tax, 0, 1_000_000),
+    imperialTreasury: clamp((withInterest.imperialTreasury ?? 0) + tax - upkeep, 0, 1_000_000),
     debtCrisisCycles,
     debtCrisis,
   };

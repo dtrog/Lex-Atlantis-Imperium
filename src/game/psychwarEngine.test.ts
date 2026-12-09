@@ -95,3 +95,60 @@ test('Wunderwaffen can be developed and deployed', () => {
   const denied = developWonderWeapon(state, gated.id);
   assert.equal(denied.ok, false, 'requires technology');
 });
+
+test('the Wunderwaffen catalogue is a complete, branch-tagged tech pay-off', () => {
+  assert.ok(WUNDERWAFFEN_CATALOG.length >= 10);
+  const branches = new Set(WUNDERWAFFEN_CATALOG.map((w) => w.branch));
+  for (const branch of ['solar', 'ballistic', 'bio', 'psych', 'void', 'chronal']) {
+    assert.ok(branches.has(branch as never), 'missing branch ' + branch);
+  }
+  for (const weapon of WUNDERWAFFEN_CATALOG) {
+    assert.ok(weapon.epithet.length > 0, weapon.id + ' needs an epithet');
+    assert.ok(weapon.lore.length > 20, weapon.id + ' needs lore');
+    assert.ok(weapon.effectLine.length > 10, weapon.id + ' needs an effect line');
+    assert.ok(weapon.dominance > 0 && weapon.stability > 0);
+    if (weapon.requiresTech) {
+      assert.ok(WUNDERWAFFEN_CATALOG.some((w) => w.id === weapon.id));
+    }
+  }
+});
+
+test('late Wunderwaffen require converging tech lanes', () => {
+  const base = createInitialCampaign(PROFILE);
+  const rich: CampaignState = {
+    ...base,
+    currentOfficeId: 'imperator',
+    dinarii: 99999,
+    energyStockpile: 9999,
+    researchedTechs: ['monstrum_forge'],
+  };
+  const denied = developWonderWeapon(rich, 'koloss_von_atlantis');
+  assert.equal(denied.ok, false);
+  assert.match(denied.message, /Apotheosis Engine/i);
+
+  const converged: CampaignState = {
+    ...rich,
+    researchedTechs: ['monstrum_forge', 'apotheosis_engine'],
+  };
+  const allowed = developWonderWeapon(converged, 'koloss_von_atlantis');
+  assert.equal(allowed.ok, true, allowed.message);
+});
+
+test('a bio Wunderwaffe can feed the arena crowd', () => {
+  const base = createInitialCampaign(PROFILE);
+  const rich: CampaignState = {
+    ...base,
+    currentOfficeId: 'imperator',
+    dinarii: 99999,
+    energyStockpile: 9999,
+    researchedTechs: ['monstrum_forge'],
+    arenaRecord: { tournamentsHeld: 2, tournamentsWon: 1, spectacleHigh: 40, crowdFervor: 30 },
+  };
+  const developed = developWonderWeapon(rich, 'fleisch_garten');
+  assert.equal(developed.ok, true, developed.message);
+  const target = developed.state.nations.find((n) => n.stance !== 'subjugated')!;
+  const deployed = deployWonderWeapon(developed.state, 'fleisch_garten', target.id);
+  assert.equal(deployed.ok, true, deployed.message);
+  assert.ok((deployed.state.arenaRecord?.crowdFervor ?? 0) > 30, 'flesh garden raises arena fervour');
+  assert.notEqual(deployed.state.nations.find((n) => n.id === target.id)!.stance, 'subjugated');
+});

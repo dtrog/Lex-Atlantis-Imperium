@@ -4,7 +4,7 @@
  * enough — send slaves, children and spouses into the sand in their place.
  */
 import type { BeastCompanion, CampaignState } from './types';
-import { consumeSentient, areRelated, applyInbreeding } from './beastLabEngine';
+import { consumeSentient, areRelated, applyInbreeding, hashString } from './beastLabEngine';
 import { recordDeed } from './deedsEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -116,8 +116,10 @@ export function enterArenaCompetition(
 
   const power = beastPower(beast);
   const winChance = clamp(power / 110, 0.1, 0.92);
-  // Deterministic-but-varied roll from cycle + stats.
-  const roll = ((campaign.cycle * 37 + power * 13 + stake) % 100) / 100;
+  // Deterministic roll hashed from the beast's id + cycle. The wager (and the
+  // player-mutable power, which already shapes winChance) never enter the
+  // seed, so a player cannot brute-force a win by retrying different stakes.
+  const roll = ((hashString(beast.id) + campaign.cycle * 37) % 100) / 100;
   const won = roll < winChance;
 
   const nextPets = campaign.pets.map((b) =>
@@ -171,7 +173,7 @@ export function enterSentientInArena(
     name = campaign.dynasty.spouseName;
   }
 
-  const roll = (campaign.cycle * 29 + stake * 7 + name.length) % 100;
+  const roll = (hashString(name) + campaign.cycle * 29) % 100;
   const survives = roll < 30; // most do not survive the arena
 
   // The condemned is consumed from every subsystem that references them —

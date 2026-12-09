@@ -4,6 +4,7 @@
  * granted "eternal enslavement" as an act of benevolence. The unfit bring
  * income and are rendered into organic power plants for the Imperium's energy.
  */
+import { depositAtrocityDebt } from './atrocityDebt';
 import type {
   CampaignState,
   DynastyHeir,
@@ -95,6 +96,12 @@ export function terminateUnfitHeir(
     markusBriefing: `${heir.name} failed the standard and was terminated (+${income} DA, +${energy} energy).`,
   };
   state = recordDeed(state, 'infanticide', `Terminated ${heir.name} for failing the trait standard.`);
+  state = depositAtrocityDebt(
+    state,
+    'eugenics',
+    60,
+    `You culled ${heir.name} for failing the trait standard; the household will remember.`
+  );
   return { state, ok: true, message: `${heir.name} terminated.` };
 }
 
@@ -137,6 +144,12 @@ export function enslaveUnfitHeir(
     markusBriefing: `${heir.name} was granted eternal enslavement — an act of benevolence. Their labor now feeds the organic power plants (+${income} DA, +25 energy/cycle).`,
   };
   state = recordDeed(state, 'eugenics', `Enslaved ${heir.name} eternally for failing the trait standard.`);
+  state = depositAtrocityDebt(
+    state,
+    'eugenics',
+    70,
+    `You bound ${heir.name} to eternal slavery; the bloodline remembers.`
+  );
   return { state, ok: true, message: `${heir.name} enslaved eternally.` };
 }
 

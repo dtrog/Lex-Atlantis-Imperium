@@ -31,6 +31,8 @@ The **Join** check is: `(Might × 4) + (Brawling × 6)` vs `DC 30 + garrisonPowe
 
 Every raid (win or order) accrues **Shadow, Tyranny, and Ethical Debt** — and records a **"Slaver"** brand on your Deeds Ledger (see §8).
 
+**No office is required** to raid — servitude is delegated civilian work, not a Custos Umbrae privilege. The throne then passes a visible verdict: a **sadistic** Imperator applauds (+45 DA, −5 suspicion on a clean raid), a **benevolent** one condemns (−60 DA, +12 suspicion), and a **pragmatic** one counts the ledger (+15 DA, −2 suspicion).
+
 ### 2.2 The market (Polity → Servitude)
 - **Buy Slave** — a fresh captive for **60 DA** (starts at 80 health, 40 workRate, full rations).
 - **Sell / Trade** — see §6.

@@ -58,7 +58,7 @@ export const BeastArenaBout3D: React.FC<BeastArenaBoutProps> = ({
       powerPreference: 'high-performance',
       preserveDrawingBuffer: true,
     });
-    configureCinematicRenderer(renderer, { exposure: 1.15, shadows: !isSoftwareGl, pixelRatioCap: isSoftwareGl ? 1 : 2 });
+    configureCinematicRenderer(renderer, { exposure: 1.22, shadows: !isSoftwareGl, pixelRatioCap: isSoftwareGl ? 1 : 2 });
     container.appendChild(renderer.domElement);
 
     const stage = buildArenaStage(scene, { imperatorPresent });
@@ -83,7 +83,9 @@ export const BeastArenaBout3D: React.FC<BeastArenaBoutProps> = ({
     let last = performance.now();
     let started = false;
     let clashTimer = 0;
+    let resultFx = false;
     const clock = { e: 0 };
+    const cameraBase = ARENA_CAMERA.position.clone();
 
     const render = (now: number) => {
       raf = requestAnimationFrame(render);
@@ -121,11 +123,29 @@ export const BeastArenaBout3D: React.FC<BeastArenaBoutProps> = ({
         loserCtrl.setState('defeat');
         loserRig.root.rotation.z = THREE.MathUtils.lerp(loserRig.root.rotation.z, Math.PI / 2.4, dt * 2);
         setPhase('result');
+        if (!resultFx) {
+          resultFx = true;
+          vfx.spawnShockwaveRing({ position: new THREE.Vector3(0, 0.08, 0), color: 0xd4a44a, maxRadius: 5.2, duration: 0.9 });
+          vfx.spawnHitBurst({ position: new THREE.Vector3(0, 1.8, 0), color: 0xffd27a });
+          vfx.spawnFloatingCallout({
+            position: new THREE.Vector3(0, 2.6, 0),
+            text: winner === 'player' ? 'VENATIO WON' : 'VENATIO LOST',
+            color: winner === 'player' ? '#F5DBA0' : '#F08E8E',
+            duration: 1.4,
+            riseDistance: 0.5,
+            scale: 1.3,
+          });
+        }
       }
 
       playerCtrl.update(dt, clock.e, false);
       enemyCtrl.update(dt, clock.e, false);
-      stage.dust.update(dt, clock.e);
+      stage.update(dt, clock.e);
+      const shake = clock.e > 1.2 && clock.e < 3.6 ? Math.sin(clock.e * 47) * 0.018 : 0;
+      camera.position.x = cameraBase.x + Math.sin(clock.e * 0.32) * 0.45 + shake;
+      camera.position.y = cameraBase.y + Math.sin(clock.e * 0.5) * 0.12;
+      camera.position.z = cameraBase.z + Math.cos(clock.e * 0.28) * 0.18;
+      camera.lookAt(0, 1.15, 0);
       vfx.update(dt, false);
       renderer.render(scene, camera);
     };

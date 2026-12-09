@@ -18,6 +18,8 @@ import { TitleScreen } from './components/TitleScreen';
 import { WarTableView } from './components/WarTableView';
 import { applyAudienceOutcome, AudienceOutcome } from './game/audienceEngine';
 import { audioEngine } from './game/audio';
+import { getImperatorMood } from './game/imperatorTemperament';
+import { executeMissionPlan } from './game/missionPlannerEngine';
 import { musicEngine } from './game/musicEngine';
 import { PunishmentCeremony } from './components/PunishmentCeremony';
 import { BattleSummary } from './components/BattleSummary';
@@ -91,6 +93,7 @@ import {
   issuePolityDirective,
   stepAutonomousPolity,
   vetNewAutonomousCitizen,
+  vetCitizenCandidate,
   requestNewIdentity,
 } from './game/polityEngine';
 import {
@@ -176,7 +179,7 @@ import { capturePrisoner, interrogatePrisoner, makeExample, beastInterrogation, 
 import { spreadPropaganda, applyZersetzung, adjustStateControl } from './game/propagandaEngine';
 import { enslaveInmate, tortureInmate, experimentOnInmate, developWonderWeapon, deployWonderWeapon } from './game/psychwarEngine';
 import { chooseEugenicsTraits, terminateUnfitHeir, enslaveUnfitHeir, terminateUnfitLineage } from './game/eugenicsEngine';
-import { abolishEugenics, emancipateSlaves, democratizeSociety, rehabilitateInmate, humanitarianAid, proposeAlliance } from './game/benevolenceEngine';
+import { abolishEugenics, emancipateSlaves, democratizeSociety, rehabilitateInmate, humanitarianAid, proposeAlliance, tryOwnOfficers, pardonPrisoners } from './game/benevolenceEngine';
 import { infiltrateGovernment, rewriteForeignLaws, swayPublicOpinion } from './game/infiltrationEngine';
 import { experimentGenetics } from './game/eugenicsGeneticsEngine';
 import { declareAtlantisReligion, declareImperatorGod } from './game/religionEngine';
@@ -189,6 +192,9 @@ import { ArenaTournament3D } from './components/ArenaTournament3D';
 import { DiceRollOverlay } from './components/DiceRollOverlay';
 import { TechTreeModal } from './components/TechTreeModal';
 import { CompanionGuideModal } from './components/CompanionGuideModal';
+import { CampaignObjectivesPanel } from './components/CampaignObjectivesPanel';
+import { FieldManualModal } from './components/FieldManualModal';
+import type { CampaignObjective } from './game/progressionGuide';
 import { ImperialBriefingModal } from './components/ImperialBriefingModal';
 import { acceptImperialMission, acknowledgeMissionResult, declineImperialMission } from './game/imperialMissionEngine';
 import { Interrogation3D } from './components/Interrogation3D';
@@ -274,6 +280,7 @@ export default function App() {
   } | null>(null);
   const [techTreeOpen, setTechTreeOpen] = useState<boolean>(false);
   const [companionGuideOpen, setCompanionGuideOpen] = useState<boolean>(false);
+  const [fieldManualOpen, setFieldManualOpen] = useState<boolean>(false);
   const [imperialBriefingOpen, setImperialBriefingOpen] = useState<boolean>(false);
   const [companionSeed, setCompanionSeed] = useState<{ text: string; nonce: number } | null>(null);
   const [diceRoll, setDiceRoll] = useState<{ title: string; result: number; sides: number } | null>(null);
@@ -381,19 +388,57 @@ export default function App() {
     document.body.dataset.state = mapped;
   }, [screen]);
 
-  // Persist autosave cleanly through saveSystem
-  useEffect(() => {
-    if (screen === 'playing') {
-      const res = saveGameToSlot('autosave', campaign, combat, theater, extraLaws);
-      if (res.ok) setSavedExists(true);
-    }
-  }, [campaign, combat, theater, extraLaws, screen]);
-
   const showToast = useCallback((msg: string) => {
     setSystemToast(msg);
     window.setTimeout(() => {
       setSystemToast((prev) => (prev === msg ? null : prev));
     }, 4200);
+  }, []);
+
+  // Latest autosave flush, refreshed on every state change so a pagehide handler
+  // can persist without re-subscribing.
+  const autosaveFlushRef = useRef<(() => void) | null>(null);
+  const autosaveTimerRef = useRef<number | null>(null);
+
+  // Persist autosave, debounced: a synchronous localStorage write on every
+  // campaign/combat change janks the UI, and quota failures previously vanished.
+  useEffect(() => {
+    if (screen !== 'playing') {
+      autosaveFlushRef.current = null;
+      return;
+    }
+    autosaveFlushRef.current = () => {
+      const res = saveGameToSlot('autosave', campaign, combat, theater, extraLaws);
+      if (res.ok) setSavedExists(true);
+      else showToast(res.error ?? 'Autosave failed: browser storage is unavailable.');
+    };
+    if (autosaveTimerRef.current !== null) window.clearTimeout(autosaveTimerRef.current);
+    autosaveTimerRef.current = window.setTimeout(() => {
+      autosaveTimerRef.current = null;
+      autosaveFlushRef.current?.();
+    }, 700);
+    return () => {
+      if (autosaveTimerRef.current !== null) {
+        window.clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
+      }
+    };
+  }, [campaign, combat, theater, extraLaws, screen, showToast]);
+
+  // Flush the pending autosave when the tab is hidden or closed so the last
+  // state change is not lost inside the debounce window.
+  useEffect(() => {
+    const flush = () => autosaveFlushRef.current?.();
+    const onPageHide = () => flush();
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', onPageHide);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
   const applyLoadedPayload = useCallback(
@@ -429,6 +474,24 @@ export default function App() {
       epiloguesReached: [...(prev.epiloguesReached ?? []), id],
     }));
   }, [campaign.pendingEpilogue]);
+
+  const handleSelectObjective = useCallback((objective: CampaignObjective) => {
+    audioEngine.playClick();
+    setFieldManualOpen(false);
+    if (objective.opensTechTree) {
+      setGuidePolityTab(null);
+      setTheater('wartable');
+      setTechTreeOpen(true);
+      return;
+    }
+    if (objective.theater === 'polity') {
+      setGuidePolityTab(objective.politySubTab ?? null);
+      setTheater('polity');
+      return;
+    }
+    setGuidePolityTab(null);
+    setTheater(objective.theater);
+  }, []);
 
   const startNewCampaign = useCallback((profile: CharacterProfile) => {
     audioEngine.playSealStamp();
@@ -796,6 +859,17 @@ export default function App() {
       ? 'Imperatrix Atlantis'
       : office.title;
 
+  const imperatorWickedness = campaign.imperatorWickedness ?? 0;
+  const imperatorMood = getImperatorMood(imperatorWickedness);
+  const imperatorMoodLabel =
+    imperatorMood === 'benevolent' ? 'Benevolent' : imperatorMood === 'sadistic' ? 'Sadistic' : 'Pragmatic';
+  const imperatorMoodClass =
+    imperatorMood === 'benevolent'
+      ? 'text-[#7CE0C9] border-[#3DA68F]/60 bg-[#0F1E1B]'
+      : imperatorMood === 'sadistic'
+        ? 'text-[#F08E8E] border-[#8C3B3B]/70 bg-[#1F1215]'
+        : 'text-[#F5DBA0] border-[#D4A44A]/50 bg-[#1A1610]';
+
   const themeBorderClass =
     campaign.visualTheme === 'cyber_cyan'
       ? 'border-b-[#3EE8D2]/70 shadow-[0_2px_20px_rgba(62,232,210,0.14)]'
@@ -849,6 +923,21 @@ export default function App() {
               </strong>
             </span>
             <span aria-hidden="true" className="text-[#3C4154]">·</span>
+            <span
+              title={
+                'Imperator wickedness ' +
+                (imperatorWickedness >= 0 ? '+' : '') +
+                imperatorWickedness +
+                ' / 100 — ' +
+                imperatorMoodLabel +
+                '. Slave raids and arena cruelty are judged by this needle.'
+              }
+              className={'px-1.5 py-0.5 rounded border font-mono-num text-[9px] uppercase tracking-wider ' + imperatorMoodClass}
+            >
+              <span className="opacity-70 mr-1">Throne</span>
+              <strong>{imperatorMoodLabel}</strong>
+            </span>
+            <span aria-hidden="true" className="text-[#3C4154]">·</span>
             <span title="Campaign Cycle">
               <span className="text-[#8E98AD] mr-0.5">CYC</span>
               <strong className="text-[#EAE1D0]">{campaign.cycle}</strong>
@@ -896,6 +985,18 @@ export default function App() {
 
         {/* Right: Save/Load + Envoy/Maps Toggle + Utility Controls (Mute [M], Pause [P]) */}
         <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.playClick();
+              setFieldManualOpen((v) => !v);
+            }}
+            title="Open the Field Manual — how to rule, fight and gamble"
+            className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border border-[#2C4B4F] bg-[#102427] text-[#7CE0C9] hover:border-[#3EE8D2] transition-colors whitespace-nowrap shrink-0"
+          >
+            Manual
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -972,6 +1073,13 @@ export default function App() {
 
       {/* Main Playfield Container */}
       <main className={`flex-1 w-full max-w-[1440px] mx-auto p-4 md:p-5 ${demoActive ? 'pb-44' : ''}`}>
+        {!demoActive && (
+          <CampaignObjectivesPanel
+            campaign={campaign}
+            onSelectObjective={handleSelectObjective}
+            onOpenManual={() => setFieldManualOpen(true)}
+          />
+        )}
         {theater === 'polity' && (
           <PolityView
             campaign={campaign}
@@ -1012,6 +1120,13 @@ export default function App() {
               setCampaign(res.state);
               return { ok: res.ok, message: res.message };
             }}
+            onVetCitizenCandidate={(candidate) => {
+              audioEngine.playSealStamp();
+              const res = vetCitizenCandidate(campaign, candidate);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onReplaceCampaign={(next) => setCampaign(next)}
             onApplyGeminiCollab={(payload: GeminiCollabPayload) => {
               audioEngine.playSealStamp();
               setCampaign((prev) => applyGeminiCollaboration(prev, payload));
@@ -1463,6 +1578,22 @@ export default function App() {
                 return res.state;
               });
             }}
+            onTryOwnOfficers={() => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = tryOwnOfficers(prev);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onPardonPrisoners={() => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = pardonPrisoners(prev);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
             onDeclareAtlantisReligion={() => {
               audioEngine.playSealStamp();
               setCampaign((prev) => {
@@ -1848,6 +1979,17 @@ export default function App() {
             onProposeThreatMission={(eventId, approach) => {
               audioEngine.playSealStamp();
               setCampaign((prev) => proposeThreatMission(prev, eventId, approach));
+            }}
+            onExecuteMissionPlan={(eventId, approach, planText) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = executeMissionPlan(prev, eventId, approach, planText);
+                if (!res.ok) showToast(res.message);
+                else if (res.report) {
+                  showToast(res.report.success ? 'Mission succeeded — the Imperator will notice.' : 'Mission failed — the Imperium has lost face.');
+                }
+                return res.state;
+              });
             }}
             onSpreadPropaganda={(targetKind, targetId, techniqueId) => {
               audioEngine.playSealStamp();
@@ -2408,6 +2550,14 @@ export default function App() {
             setImperialBriefingOpen(false);
           }}
           onClose={() => setImperialBriefingOpen(false)}
+        />
+      )}
+
+      {fieldManualOpen && (
+        <FieldManualModal
+          campaign={campaign}
+          onClose={() => setFieldManualOpen(false)}
+          onSelectObjective={handleSelectObjective}
         />
       )}
 

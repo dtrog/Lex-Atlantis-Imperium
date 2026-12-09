@@ -41,21 +41,25 @@ export function imperatorWickedness(campaign: CampaignState): number {
 /** Advance the Imperator's temperament one cycle toward whatever the world demands. */
 export function stepImperatorTemperament(campaign: CampaignState): CampaignState {
   const wickedness = imperatorWickedness(campaign);
-  let drift = 0;
+
+  // Compute the target wickedness the current world pulls the Imperator toward.
+  const hostileCount = campaign.nations.filter((n) => n.stance === 'hostile').length;
+  let target = 0;
 
   // A besieged Imperium hardens its ruler into cruelty.
-  const hostileCount = campaign.nations.filter((n) => n.stance === 'hostile').length;
-  drift += hostileCount * 1.5;
-  if (campaign.oppositionPower >= 60) drift += 2;
-  if (campaign.imperialSuspicion >= 40) drift += 1;
+  target += Math.min(hostileCount * 1.5, 45);
+  if (campaign.oppositionPower >= 60) target += 15;
+  if (campaign.imperialSuspicion >= 40) target += 5;
 
-  // Markus Vellus is Machiavellian: he pulls the throne toward cold pragmatism.
-  drift += 0.5;
+  // The sovereign's own virtue bends the throne back toward benevolence (up to -30).
+  target -= 30 * (clamp(campaign.ethicalScore, 0, 100) / 100);
 
-  // The sovereign's own example bends the Imperator after them.
-  drift += clamp(campaign.ethicalScore / 20, -2, 2) * -1; // a good sovereign tempers, an evil one incites
+  // A realm with no enemies at all drifts toward mercy.
+  if (hostileCount === 0) target -= 15;
 
-  const next = clamp(Math.round(wickedness + drift), -100, 100);
+  // Move toward the target by a bounded step, clamped to the full range.
+  const step = clamp(target - wickedness, -4, 4);
+  const next = clamp(Math.round(wickedness + step), -100, 100);
   if (next === wickedness) return campaign;
   return { ...campaign, imperatorWickedness: next };
 }
@@ -109,7 +113,11 @@ export function arenaCommentary(opts: {
   } else {
     crowd = playerWon
       ? 'The crowd erupts in a storm of approval.'
-      : 'A groan rolls through the stands — but the mob got its spectacle.';
+      : comical
+        ? 'The stands howl with laughter — the farce was the point, and the fighter is the punchline.'
+        : monstrous
+          ? 'A ripple of horror, then applause — the mob got the monster it came for.'
+          : 'A groan rolls through the stands — but the mob got its spectacle.';
   }
 
   let imperator: string | null = null;

@@ -5,6 +5,7 @@
  * they perish.
  */
 import type { CampaignState, Slave } from './types';
+import { depositAtrocityDebt } from './atrocityDebt';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -72,13 +73,18 @@ export function disciplineSlave(
 export function killSlave(campaign: CampaignState, slaveId: string): CampaignState {
   const slave = campaign.slaves.find((s) => s.id === slaveId);
   if (!slave) return campaign;
-  return {
-    ...campaign,
-    slaves: campaign.slaves.filter((s) => s.id !== slaveId),
-    ethicalScore: clamp(campaign.ethicalScore - 6, -100, 100),
-    alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 3, shadow: campaign.alignment.shadow + 2 },
-    markusBriefing: `${slave.name} was killed. A slave has no rights under the Lex — only a price.`,
-  };
+  return depositAtrocityDebt(
+    {
+      ...campaign,
+      slaves: campaign.slaves.filter((s) => s.id !== slaveId),
+      ethicalScore: clamp(campaign.ethicalScore - 6, -100, 100),
+      alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 3, shadow: campaign.alignment.shadow + 2 },
+      markusBriefing: `${slave.name} was killed. A slave has no rights under the Lex — only a price.`,
+    },
+    'slavery',
+    35,
+    `You killed ${slave.name}; the chained take note.`
+  );
 }
 
 /** Sell a slave on the open market. */

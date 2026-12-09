@@ -8,6 +8,7 @@ import {
   acceptSwarmHandoff,
   applyLiveSwarmDeliberation,
   buildSwarmMentionGraph,
+  computeSwarmCohesion,
   createCustomSwarm,
   dispatchPlayerSwarmDirective,
   runBftConsensus,
@@ -210,4 +211,10 @@ test('Tactical Combat deploys Swarm Strike Retinue, executes Swarm Overwatch, an
   assert.ok(diags.some((d) => d.id === 'anom_swarm_roster'));
   const repaired = repairCampaignAnomalies(corrupted);
   assert.equal(repaired.state.swarms![0].leadAgentId, 'agent_vespera');
+});
+
+test('computeSwarmCohesion with no matching members returns neutral, not NaN', () => {
+  const result = computeSwarmCohesion(['ghost_agent_1'], []);
+  assert.equal(result.cohesion, 50);
+  assert.equal(result.multiplier, 1.0);
 });

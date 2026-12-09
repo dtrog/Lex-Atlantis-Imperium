@@ -12,6 +12,7 @@ import {
   shadowizeLight,
 } from './scene3d';
 import { CinematicOverlay } from './CinematicOverlay';
+import { disposeSceneResources } from './scene3d/disposeSceneResources';
 
 export interface ZooBeast {
   name: string;
@@ -163,6 +164,7 @@ export const BeastZoo3D: React.FC<BeastZoo3DProps> = ({ beasts, onClose }) => {
       for (const r of rigs) r.dispose();
       keeper.dispose();
       dust.dispose();
+      disposeSceneResources(scene);
       renderer.dispose();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
     };

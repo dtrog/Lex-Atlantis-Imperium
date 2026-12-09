@@ -17,7 +17,6 @@ export type GatedActionId =
   | 'activate_sleeper_cell'
   | 'instruct_sleeper_cell'
   | 'spy_mission'
-  | 'slave_raid'
   | 'enslave'
   | 'torture'
   | 'imperial_dictate'
@@ -36,7 +35,6 @@ export const ACTION_OFFICE_REQUIREMENTS: Record<GatedActionId, DoctrinalOfficeId
   activate_sleeper_cell: 'custos_umbrae',
   instruct_sleeper_cell: 'custos_umbrae',
   spy_mission: 'custos_umbrae',
-  slave_raid: 'custos_umbrae',
   enslave: 'torturer',
   torture: 'torturer',
   imperial_dictate: 'imperator',
@@ -62,7 +60,14 @@ export function canPerformAction(campaign: CampaignState, action: GatedActionId)
     return { allowed: true, officeId, reason: '' };
   }
   const grant = campaign.activeAuthorityGrant;
-  if (grant && grant.officeId === officeId && grant.expiresCycle >= campaign.cycle) {
+  // A grant whose expiry is not a finite cycle (legacy save, JSON nulled NaN,
+  // hand-edited "never") must never authorize anything.
+  if (
+    grant &&
+    Number.isFinite(grant.expiresCycle) &&
+    grant.officeId === officeId &&
+    grant.expiresCycle >= campaign.cycle
+  ) {
     return { allowed: true, officeId, reason: '' };
   }
   return {
@@ -82,7 +87,10 @@ export function grantMissionAuthority(campaign: CampaignState, mission: Assigned
       officeId,
       grantedBy: mission.issuer,
       missionId: mission.id,
-      expiresCycle: mission.deadlineCycle,
+      // A mission with a corrupt/missing deadline (hand-edited save or an LLM
+      // mission that failed validation) must not mint unbounded authority; the
+      // grant is bounded to the current cycle instead.
+      expiresCycle: Number.isFinite(mission.deadlineCycle) ? mission.deadlineCycle : campaign.cycle,
     },
   };
 }
@@ -91,6 +99,10 @@ export function grantMissionAuthority(campaign: CampaignState, mission: Assigned
 export function clearExpiredAuthority(campaign: CampaignState): CampaignState {
   const grant = campaign.activeAuthorityGrant;
   if (!grant) return campaign;
+  // An unreadable expiry can never be trusted to expire on its own.
+  if (!Number.isFinite(grant.expiresCycle)) {
+    return { ...campaign, activeAuthorityGrant: null };
+  }
   const mission = campaign.assignedMission;
   const missionDone =
     !mission || mission.id !== grant.missionId || ['completed', 'failed', 'declined'].includes(mission.status);
