@@ -20,6 +20,7 @@ import { applyAudienceOutcome, AudienceOutcome } from './game/audienceEngine';
 import { audioEngine } from './game/audio';
 import { getImperatorMood } from './game/imperatorTemperament';
 import { executeMissionPlan } from './game/missionPlannerEngine';
+import { doseRacer, interveneInRace, placeRaceBet, resolveRace, sabotageRacer, startRace, unleashHazard } from './game/raceEngine';
 import { musicEngine } from './game/musicEngine';
 import { PunishmentCeremony } from './components/PunishmentCeremony';
 import { BattleSummary } from './components/BattleSummary';
@@ -175,7 +176,7 @@ import {
   transferToPersonal,
   transferToImperial,
 } from './game/financeEngine';
-import { capturePrisoner, interrogatePrisoner, makeExample, beastInterrogation, applyTortureAct } from './game/tortureEngine';
+import { capturePrisoner, interrogatePrisoner, makeExample, beastInterrogation, applyTortureAct, TORTURE_TECHNIQUES } from './game/tortureEngine';
 import { spreadPropaganda, applyZersetzung, adjustStateControl } from './game/propagandaEngine';
 import { enslaveInmate, tortureInmate, experimentOnInmate, developWonderWeapon, deployWonderWeapon } from './game/psychwarEngine';
 import { chooseEugenicsTraits, terminateUnfitHeir, enslaveUnfitHeir, terminateUnfitLineage } from './game/eugenicsEngine';
@@ -186,9 +187,10 @@ import { declareAtlantisReligion, declareImperatorGod } from './game/religionEng
 import { spawnOperative, dismissOperative } from './game/operativeEngine';
 import { trainBeast, breedBeasts, enterArenaCompetition, enterSentientInArena } from './game/beastArenaEngine';
 import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeastBout, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio } from './game/beastLabEngine';
-import { startTournament, resolveTournament, resolveTournamentRound, buyArenaWeapon, equipArenaWeapon } from './game/arenaTournamentEngine';
+import { startTournament, resolveTournament, resolveTournamentRound, buyArenaWeapon, equipArenaWeapon, placeTournamentBet } from './game/arenaTournamentEngine';
 import { BeastArenaBout3D } from './components/BeastArenaBout3D';
 import { ArenaTournament3D } from './components/ArenaTournament3D';
+import { RaceTrack3D } from './components/RaceTrack3D';
 import { DiceRollOverlay } from './components/DiceRollOverlay';
 import { TechTreeModal } from './components/TechTreeModal';
 import { CompanionGuideModal } from './components/CompanionGuideModal';
@@ -225,6 +227,9 @@ import {
   MissionType,
   NationState,
   Prisoner,
+  RaceBetKind,
+  RaceHazardKind,
+  RaceInterventionKind,
 } from './game/types';
 import {
   applyArchitectProposal,
@@ -278,6 +283,7 @@ export default function App() {
     imperatorWickedness: number;
     playerBeastColors: { furColor: number; bardingColor: number; eyeColor: number } | null;
   } | null>(null);
+  const [race3DOpen, setRace3DOpen] = useState<boolean>(false);
   const [techTreeOpen, setTechTreeOpen] = useState<boolean>(false);
   const [companionGuideOpen, setCompanionGuideOpen] = useState<boolean>(false);
   const [fieldManualOpen, setFieldManualOpen] = useState<boolean>(false);
@@ -286,9 +292,9 @@ export default function App() {
   const [diceRoll, setDiceRoll] = useState<{ title: string; result: number; sides: number } | null>(null);
   const lastOfferedMissionRef = useRef<string | null>(null);
   const [guidePolityTab, setGuidePolityTab] = useState<'citizens' | 'swarm' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle' | null>(null);
-  const [interrogation3D, setInterrogation3D] = useState<{ prisonerName: string; techniqueName: string } | null>(null);
+  const [interrogation3D, setInterrogation3D] = useState<{ prisonerName: string; techniqueId: string } | null>(null);
   const [zersetzung3D, setZersetzung3D] = useState<{ targetName: string; techniqueId: string; techniqueName: string } | null>(null);
-  const [tortureDungeon3D, setTortureDungeon3D] = useState<boolean>(false);
+  const [tortureDungeon3D, setTortureDungeon3D] = useState<{ techniqueId?: string } | null>(null);
   const [beastZoo3D, setBeastZoo3D] = useState<boolean>(false);
   const [slaveRanch3D, setSlaveRanch3D] = useState<boolean>(false);
   const [beastLab3D, setBeastLab3D] = useState<{
@@ -1405,9 +1411,9 @@ export default function App() {
                 return res.state;
               });
             }}
-            onViewInterrogation3D={(prisonerName, techniqueName) => {
+            onViewInterrogation3D={(prisonerName, techniqueId) => {
               audioEngine.playSealStamp();
-              setInterrogation3D({ prisonerName, techniqueName });
+              setInterrogation3D({ prisonerName, techniqueId });
             }}
             onViewBeastLab3D={(beastId) => {
               audioEngine.playSealStamp();
@@ -1430,9 +1436,9 @@ export default function App() {
               audioEngine.playSealStamp();
               setZersetzung3D({ targetName, techniqueId, techniqueName });
             }}
-            onViewTortureDungeon3D={() => {
+            onViewTortureDungeon3D={(techniqueId) => {
               audioEngine.playSealStamp();
-              setTortureDungeon3D(true);
+              setTortureDungeon3D({ techniqueId });
             }}
             onPerformTortureAct={async (description, targetNationId) => {
               audioEngine.playAttack(true);
@@ -1786,6 +1792,50 @@ export default function App() {
                 setDiceRoll({ title: `${lastRound.playerName} vs ${lastRound.opponentName}`, result: lastRound.roll, sides: 100 });
               }
               setCampaign(res.state);
+            }}
+            onStartRace={(playerKey, wager, unleashHellhound) => {
+              const res = startRace(campaign, playerKey, wager, unleashHellhound);
+              if (!res.ok) {
+                showToast(res.message);
+                return { ok: false, message: res.message };
+              }
+              audioEngine.playSealStamp();
+              setCampaign(res.state);
+              setRace3DOpen(true);
+              showToast('The Ludi Cursus is open. Five racers. One finish.');
+              return { ok: true, message: res.message };
+            }}
+            onResolveRace={() => {
+              const res = resolveRace(campaign);
+              if (!res.ok) {
+                showToast(res.message);
+                return { ok: false, message: res.message };
+              }
+              audioEngine.playVictory();
+              setCampaign(res.state);
+              showToast(res.message);
+              return { ok: true, message: res.message };
+            }}
+            onInterveneRace={(kind, targetKey) => {
+              const res = interveneInRace(campaign, kind as RaceInterventionKind, targetKey);
+              if (!res.ok) {
+                showToast(res.message);
+                return { ok: false, message: res.message };
+              }
+              setCampaign(res.state);
+              showToast(res.message);
+              return { ok: true, message: res.message };
+            }}
+            onOpenRace3D={() => setRace3DOpen(true)}
+            onPlaceTournamentBet={(fighterKey, amount, kind) => {
+              const res = placeTournamentBet(campaign, fighterKey, amount, kind);
+              if (!res.ok) {
+                showToast(res.message);
+                return { ok: false, message: res.message };
+              }
+              setCampaign(res.state);
+              showToast(res.message);
+              return { ok: true, message: res.message };
             }}
             onBuyArenaWeapon={(weaponId) => {
               audioEngine.playClick();
@@ -2511,7 +2561,7 @@ export default function App() {
       {interrogation3D && (
         <Interrogation3D
           prisonerName={interrogation3D.prisonerName}
-          techniqueName={interrogation3D.techniqueName}
+          techniqueId={interrogation3D.techniqueId}
           moralPath={campaign.ethicalScore <= -30 ? 'evil' : 'good'}
           onClose={() => setInterrogation3D(null)}
         />
@@ -2524,7 +2574,13 @@ export default function App() {
       {tortureDungeon3D && (
         <TortureDungeon3D
           prisonerNames={campaign.prisoners.map((p) => p.name)}
-          onClose={() => setTortureDungeon3D(false)}
+          techniques={TORTURE_TECHNIQUES.map((t) => ({
+            id: t.id,
+            name: t.name,
+            available: !t.requiresOffice || campaign.currentOfficeId === t.requiresOffice || campaign.currentOfficeId === 'imperator',
+          }))}
+          initialTechniqueId={tortureDungeon3D.techniqueId}
+          onClose={() => setTortureDungeon3D(null)}
         />
       )}
 
@@ -2620,6 +2676,66 @@ export default function App() {
             });
           }}
           onClose={() => setArenaTournament3D(null)}
+        />
+      )}
+
+      {race3DOpen && campaign.lastRace && (
+        <RaceTrack3D
+          race={campaign.lastRace}
+          onResolve={() => {
+            const res = resolveRace(campaign);
+            if (!res.ok) {
+              showToast(res.message);
+              return;
+            }
+            audioEngine.playVictory();
+            setCampaign(res.state);
+          }}
+          onIntervene={(kind, targetKey) => {
+            const res = interveneInRace(campaign, kind, targetKey);
+            if (!res.ok) {
+              showToast(res.message);
+              return;
+            }
+            setCampaign(res.state);
+          }}
+          onUnleashHazard={(kind: RaceHazardKind) => {
+            const res = unleashHazard(campaign, kind);
+            if (!res.ok) {
+              showToast(res.message);
+              return;
+            }
+            setCampaign(res.state);
+            showToast(res.message);
+          }}
+          onDose={(substance, targetKey) => {
+            const res = doseRacer(campaign, targetKey, substance);
+            if (!res.ok) {
+              showToast(res.message);
+              return;
+            }
+            setCampaign(res.state);
+            showToast(res.message);
+          }}
+          onSabotage={(method, targetKey) => {
+            const res = sabotageRacer(campaign, targetKey, method);
+            if (!res.ok) {
+              showToast(res.message);
+              return;
+            }
+            setCampaign(res.state);
+            showToast(res.message);
+          }}
+          onBet={(entrantKey: string, amount: number, kind: RaceBetKind) => {
+            const res = placeRaceBet(campaign, entrantKey, amount, kind);
+            if (!res.ok) {
+              showToast(res.message);
+              return;
+            }
+            setCampaign(res.state);
+            showToast(res.message);
+          }}
+          onClose={() => setRace3DOpen(false)}
         />
       )}
 

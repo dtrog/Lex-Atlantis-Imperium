@@ -607,6 +607,18 @@ export interface ArenaRoundResult {
   note: string;
 }
 
+export type ArenaBetKind = 'win' | 'spectacle';
+
+export interface ArenaBet {
+  id: string;
+  fighterKey: string;
+  amount: number;
+  odds: number;
+  kind: ArenaBetKind;
+  won?: boolean;
+  payout: number;
+}
+
 export interface ArenaTournament {
   id: string;
   category: ArenaCategory;
@@ -649,6 +661,160 @@ export interface ArenaTournament {
   circuitBonus?: number;
   /** A short post-bout humiliation note for the recap. */
   humiliationNote?: string;
+  /** Side bets on the bracket, settled when the card closes. */
+  bets?: ArenaBet[];
+}
+
+
+/** A racer in the Ludi Cursus: beasts, family, slaves or spliced stock. */
+export type RaceEntrantKind = 'beast' | 'hybrid' | 'child' | 'spouse' | 'slave';
+
+export interface RaceEntrant {
+  /** Stable key: kind:id (a spouse uses their agent id). */
+  key: string;
+  id: string;
+  name: string;
+  kind: RaceEntrantKind;
+  /** Base racing pace 0-100 (folds breeding, mutations, stats, training). */
+  speed: number;
+  /** Endurance 0-100 — how well the pace holds late in the race. */
+  stamina: number;
+  /** Comedy value 0-100 — how much the crowd laughs. */
+  comedy: number;
+  /** Humiliation value 0-100 — shame sold as spectacle. */
+  humiliation: number;
+  /** 0 = starved, 100 = overfed. Affects speed and comedic worth. */
+  fatness: number;
+  /** 0 = well-fed, 100 = starving. A starving racer sprints then collapses. */
+  hunger: number;
+  spectacleTags: string[];
+  /** 'beast' renders a quadruped, 'humanoid' a two-legged runner. */
+  model: 'beast' | 'humanoid';
+  colors?: {
+    furColor: number;
+    bardingColor: number;
+    eyeColor: number;
+    scale?: number;
+    hasMane?: boolean;
+    hasHorns?: boolean;
+    emissiveColor?: number;
+    emissiveIntensity?: number;
+  };
+  entrantNote: string;
+  /** False once the racer is decapitated, familicided or dragged down. */
+  alive?: boolean;
+}
+
+export type RaceInterventionKind =
+  | 'aid'
+  | 'beat'
+  | 'humiliate'
+  | 'nourish'
+  | 'motivate'
+  | 'decapitate'
+  | 'familicide'
+  | 'unleash_beast'
+  | 'enter_track'
+  | 'dose_alcohol'
+  | 'dose_soma'
+  | 'dose_nectar'
+  | 'dose_dust'
+  | 'sabotage_chemical'
+  | 'sabotage_alcohol'
+  | 'sabotage_comfort';
+
+export type RaceBetKind = 'win' | 'place' | 'spectacle' | 'last_place' | 'first_casualty';
+
+export type RaceHazardKind =
+  | 'hellhound'
+  | 'mauling_beast'
+  | 'breeding_beast'
+  | 'angry_spouse'
+  | 'ravens'
+  | 'cannibals';
+
+export interface RaceHazard {
+  kind: RaceHazardKind;
+  name: string;
+  description: string;
+  /** Flat pace boost every racer gets from being chased. */
+  fearBonus: number;
+  /** Points stripped from the targeted racer each segment. */
+  penalty: number;
+  /** Comedy/humiliation added to the targeted racer each segment. */
+  comedy: number;
+  humiliation: number;
+  ethics: number;
+  suspicion: number;
+  /** Chews/mauls/harassments before the racer is dragged out. */
+  killsAt: number;
+  /** Who the hazard goes for. */
+  target: 'slowest' | 'leader' | 'spouse' | 'player';
+}
+
+export interface RaceBet {
+  id: string;
+  entrantKey: string;
+  amount: number;
+  odds: number;
+  kind: RaceBetKind;
+  won?: boolean;
+  payout: number;
+}
+
+export interface RaceIntervention {
+  kind: RaceInterventionKind;
+  targetKey: string;
+  label: string;
+  effectHint: string;
+  speedDelta: number;
+  staminaDelta: number;
+  comedyDelta: number;
+  humiliationDelta: number;
+  ethicsDelta: number;
+  suspicionDelta: number;
+  outcomeText: string;
+}
+
+export interface RaceEvent {
+  id: string;
+  cycle: number;
+  title: string;
+  wager: number;
+  purse: number;
+  imperatorPresent: boolean;
+  imperatorMood?: 'sadistic' | 'benevolent' | 'pragmatic';
+  status: 'open' | 'running' | 'resolved';
+  entrants: RaceEntrant[];
+  playerKey: string;
+  /** 0-100 race completion. */
+  progress: number;
+  interventions: RaceIntervention[];
+  /** Finishing order, first to last (entrant keys). */
+  finish: string[];
+  spectacle: number;
+  prizePaid: number;
+  imperatorScore: number;
+  imperatorReaction: string;
+  /** A starving hellhound is loose on the track, harrying the slow. */
+  starvingHellhound: boolean;
+  /** Side bets placed while the race is running. */
+  bets?: RaceBet[];
+  /** Beasts, spouses, ravens or cannibals loosed onto the track. */
+  hazards?: RaceHazard[];
+}
+
+export interface RaceRecord {
+  racesHeld: number;
+  racesWon: number;
+  spectacleHigh: number;
+  crowdFervor: number;
+  humiliations: number;
+  familicides: number;
+  /** Consecutive wins; a hot streak raises the purse but raises the mob's expectations. */
+  streak?: number;
+  /** 0-100: how bored the mob is of safe, low-spectacle races. */
+  crowdBoredom?: number;
 }
 
 export interface ArenaRecord {
@@ -661,6 +827,10 @@ export interface ArenaRecord {
   demandsFailed?: number;
   /** Bouts fought in degrading gear. */
   humiliations?: number;
+  /** Consecutive wins; the mob backs a favourite until it tires of them. */
+  streak?: number;
+  /** 0-100: how tired the mob is of safe, low-spectacle cards. */
+  crowdBoredom?: number;
 }
 
 /**
@@ -1789,6 +1959,9 @@ export interface CampaignState {
   drugLabs?: DrugLab[];
   /** Last LLM/deterministic vetting candidates offered to the player. */
   vettingCandidates?: VettingCandidate[];
+  /** The racing circuit: cumulative record and the active/last race. */
+  raceRecord?: RaceRecord;
+  lastRace?: RaceEvent | null;
   sleeperCells: SleeperCell[];
   fiveYearPlans: FiveYearPlan[];
   wonderWeapons: string[];

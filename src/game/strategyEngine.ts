@@ -3,6 +3,7 @@ import { getImperatorMood, initialImperatorWickedness, stepImperatorTemperament 
 import { settleAtrocityDebt } from './atrocityDebt';
 import { applyMaintenance } from './maintenance';
 import { publicMoodLine } from './npcSentiment';
+import { dispositionLine } from './npcDisposition';
 import { stepArenaDemand } from './arenaCircuitEngine';
 import { stepFamilyLife } from './familyLifeEngine';
 import { stepAuthorityLife } from './authorityLifeEngine';
@@ -2596,6 +2597,36 @@ export function draftImperialLaw(campaign: CampaignState, lawId: string): Campai
   return next;
 }
 
+export const IMPERIAL_LAW_REPEAL_COST = 150;
+
+/**
+ * Repeals an enacted general statute. Only the Imperator may repeal, and the
+ * Curia must be bought off — otherwise the constitution binds no one. The
+ * statute's enacted effects are one-way; repealing never un-does what it already
+ * licensed, it only stops the law from governing the future.
+ */
+export function repealImperialLaw(campaign: CampaignState, lawId: string): CampaignState {
+  if (campaign.currentOfficeId !== 'imperator') return campaign;
+  if (!campaign.enactedLawIds.includes(lawId)) return campaign;
+  const combinedLaws = [...ALL_IMPERIAL_LAWS, ...(campaign.customImperialLaws ?? [])];
+  const law = combinedLaws.find((l) => l.id === lawId);
+  if (campaign.dinarii < IMPERIAL_LAW_REPEAL_COST) {
+    return {
+      ...campaign,
+      markusBriefing: `To unmake ${law?.clauseCode ?? lawId} you must buy the Curia's silence — ${IMPERIAL_LAW_REPEAL_COST} DA. You have ${campaign.dinarii}.`,
+    };
+  }
+  let state: CampaignState = {
+    ...campaign,
+    dinarii: campaign.dinarii - IMPERIAL_LAW_REPEAL_COST,
+    enactedLawIds: campaign.enactedLawIds.filter((id) => id !== lawId),
+    oppositionPower: clamp(campaign.oppositionPower + 10, 0, 100),
+    markusBriefing: `${law?.clauseCode ?? lawId} has been repealed. The Curia pockets its silver; the statute's effects linger where they already touched the world.`,
+  };
+  state = recordDeed(state, 'reform', `Repealed ${law?.title ?? lawId}.`);
+  return state;
+}
+
 export function unlockSkillNode(campaign: CampaignState, skillId: string): CampaignState {
   const node = SKILL_TREE.find((s) => s.id === skillId);
   if (!node) return campaign;
@@ -3241,13 +3272,15 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
             .join(' '),
         }
       : maintained.state;
-  // The realm reacts: public mood speaks back through the briefing.
-  const moodLine = publicMoodLine(withConsequences);
+  // The realm reacts: public mood and NPC disposition speak back through the briefing.
+  const voiceLines = [publicMoodLine(withConsequences), dispositionLine(withConsequences)].filter(
+    (line): line is string => line !== null
+  );
   const withMood =
-    moodLine !== null
+    voiceLines.length > 0
       ? {
           ...withConsequences,
-          markusBriefing: [withConsequences.markusBriefing, moodLine].filter(Boolean).join(' '),
+          markusBriefing: [withConsequences.markusBriefing, ...voiceLines].filter(Boolean).join(' '),
         }
       : withConsequences;
   applyEndingState(withMood);

@@ -474,7 +474,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const missionTitle = MISSION_TITLES[combat.missionType] ?? 'Tactical Engagement';
 
   return (
-    <div className="relative w-full h-full min-h-[480px] bg-[#0B0A0C] select-none">
+    <div data-testid="combat-arena-3d" className="relative w-full h-full min-h-[480px] bg-[#0B0A0C] select-none">
       <div ref={containerRef} className="absolute inset-0" />
       <CinematicOverlay intensity={0.62} />
       {/* Arena banner */}

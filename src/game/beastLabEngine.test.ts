@@ -89,6 +89,19 @@ test('beast appearance is derived from species and mutations', () => {
   const mutated = beastAppearance({ ...hound, mutations: ['radioactive'] });
   assert.notEqual(plain.furColor, mutated.furColor, 'radioactive mutation changes the fur colour');
 });
+test('generation and blights change the visible phenotype', () => {
+  const state = rich();
+  const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
+  const normal = beastAppearance(hound);
+  const monstrous = beastAppearance({ ...hound, generation: 3, mutations: ['cross_species'] });
+  const blighted = beastAppearance({ ...hound, generation: 2, mutations: ['chemical_blight'] });
+  const radioactive = beastAppearance({ ...hound, mutations: ['radioactive'] });
+  assert.ok(monstrous.scale > 1, 'monstrous generation grows the rig');
+  assert.equal(monstrous.hasHorns, true);
+  assert.ok(blighted.furColor !== normal.furColor, 'blight desaturates the fur');
+  assert.ok(radioactive.emissiveColor !== undefined, 'radioactive stock glows');
+});
+
 
 test('genetic splicing research unlocks reliable beast modification', async () => {
   const mod = await import('./beastLabEngine');

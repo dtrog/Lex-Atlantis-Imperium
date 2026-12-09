@@ -311,24 +311,60 @@ export function hybridBreedSentient(
 /** Warm, natural fur tones for unmutated stock; mutations override with neon. */
 const NATURAL_FUR_PALETTE = [0x8a6a44, 0x9a7040, 0x7a5a38, 0xa88454, 0x6e4f32, 0x8f6b4a, 0xb08a5a, 0x5e4630];
 
-/** A deterministic colour palette derived from species and mutations, for the 3D rig. */
-export function beastAppearance(beast: BeastCompanion): { furColor: number; bardingColor: number; eyeColor: number } {
+export interface BeastAppearance {
+  furColor: number;
+  bardingColor: number;
+  eyeColor: number;
+  /** Body-scale multiplier from generation/inbreeding/monstrousness. */
+  scale: number;
+  hasMane: boolean;
+  hasHorns: boolean;
+  emissiveColor?: number;
+  emissiveIntensity?: number;
+}
+
+function desaturate(hex: number, amount: number): number {
+  const r = (hex >> 16) & 0xff;
+  const g = (hex >> 8) & 0xff;
+  const b = hex & 0xff;
+  const gray = Math.round((r + g + b) / 3);
+  const mix = (channel: number) => Math.round(channel * (1 - amount) + gray * amount);
+  return (mix(r) << 16) | (mix(g) << 8) | mix(b);
+}
+
+/** A deterministic phenotype (colour, scale, horns, glow) derived from species, mutations and generation. */
+export function beastAppearance(beast: BeastCompanion): BeastAppearance {
   const seed = beast.appearanceSeed ?? beast.id.length * 977;
   const muts = beast.mutations ?? [];
+  const generation = beast.generation ?? 0;
   const radioactive = muts.includes('radioactive');
-  const genetic = muts.includes('genetic');
-  const cross = muts.includes('cross_species');
-  const furColor = radioactive
+  const genetic = muts.includes('genetic') || muts.includes('genetic_splice');
+  const chemical = muts.includes('chemical');
+  const cross = muts.includes('cross_species') || muts.includes('sentient_hybrid');
+  const blight = muts.some((m) => m.endsWith('_blight'));
+  const monstrous = generation >= 3 || muts.includes('monstrous');
+  const inbred = generation >= 2;
+
+  let furColor = radioactive
     ? 0x4fae3a
     : genetic
       ? 0x8a3ab0
-      : cross
-        ? 0xd4a44a
-        : NATURAL_FUR_PALETTE[seed % NATURAL_FUR_PALETTE.length];
+      : chemical
+        ? 0x9ad44a
+        : cross
+          ? 0xd4a44a
+          : NATURAL_FUR_PALETTE[seed % NATURAL_FUR_PALETTE.length];
+  if (blight) furColor = desaturate(furColor, 0.45);
+
   return {
     furColor,
-    bardingColor: beast.equipped?.length ? 0xc9a24a : 0xd4a44a,
-    eyeColor: radioactive ? 0x7cff4a : genetic ? 0xe05cff : 0xff9442,
+    bardingColor: beast.equipped?.length ? 0xc9a24a : monstrous ? 0x8c2f36 : 0xd4a44a,
+    eyeColor: radioactive ? 0x7cff4a : genetic ? 0xe05cff : inbred ? 0x7a1f3a : 0xff9442,
+    scale: Math.min(1.7, Math.max(0.8, 1 + generation * 0.06 + (monstrous ? 0.2 : 0) - (inbred ? 0.05 : 0))),
+    hasMane: cross || monstrous || inbred,
+    hasHorns: cross || monstrous,
+    emissiveColor: radioactive ? 0x2e8f20 : genetic ? 0x4a1a6e : chemical ? 0x3a6a12 : undefined,
+    emissiveIntensity: radioactive ? 0.9 : genetic ? 0.75 : chemical ? 0.5 : undefined,
   };
 }
 

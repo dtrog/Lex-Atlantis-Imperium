@@ -55,3 +55,21 @@ test('Formal Audiences with Imperator and Councils resolve ambitions, law change
   assert.ok(missionAud.commissionedMission, 'Mission audience grants a playable commission');
   assert.equal(missionAud.commissionedMission?.missionType, 'assassination');
 });
+
+test('the audience fallback reflects the Imperator temperament back at the player', () => {
+  const benevolent = buildFallbackAudienceOutcome(
+    { ...createInitialCampaign(PROFILE), imperatorWickedness: -80 },
+    'council_ethics',
+    'ambitions',
+    'Petition the Ethics council.'
+  );
+  const monstrous = buildFallbackAudienceOutcome(
+    { ...createInitialCampaign(PROFILE), imperatorWickedness: 80 },
+    'council_ethics',
+    'ambitions',
+    'Petition the Ethics council.'
+  );
+  assert.ok(benevolent.speech.includes('trust as a healer'), 'a benevolent throne is trusted');
+  assert.ok(monstrous.speech.includes('fears as a monster'), 'a monstrous throne is feared');
+  assert.notEqual(benevolent.speech, monstrous.speech, 'the throne voice depends on temperament');
+});

@@ -696,6 +696,20 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   bftConsensusLog: (value) => objectArray(value),
   // Context-dependent: the archive's `extraLaws` array is the fallback when an
   // old slot has no custom laws of its own. Handled after the registry pass.
+  raceRecord: (value) => {
+    const record = isRawRecord(value) ? value : {};
+    return {
+      racesHeld: finiteNumber(record.racesHeld, 0),
+      racesWon: finiteNumber(record.racesWon, 0),
+      spectacleHigh: finiteNumber(record.spectacleHigh, 0),
+      crowdFervor: finiteNumber(record.crowdFervor, 0),
+      humiliations: finiteNumber(record.humiliations, 0),
+      familicides: finiteNumber(record.familicides, 0),
+      streak: finiteNumber(record.streak, 0),
+      crowdBoredom: finiteNumber(record.crowdBoredom, 0),
+    };
+  },
+  lastRace: (value) => (isRawRecord(value) && Array.isArray(value.entrants) ? value : null),
   customImperialLaws: (value) => (Array.isArray(value) ? value : undefined),
 };
 

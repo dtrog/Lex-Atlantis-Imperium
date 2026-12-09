@@ -1405,9 +1405,10 @@ export function registerTests(register) {
       await driver.navigateToWorld3D();
       await driver.clickButton(/Gladiator Arena Fight/i);
       await driver.clickButton(/Enter Gladiator Fight Now/i, 'aside');
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')), 20000, 50, 'Tactical grid did not mount');
+      // Gladiator games now launch the 3D CombatArena (not the tactical grid).
+      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="combat-arena-3d"]')), 20000, 50, 'Combat arena did not mount');
       const text = await driver.cdp.evaluate(() => document.body.innerText || '');
-      assert.match(text, /Roman Gladiator Games/i);
+      assert.match(text, /Amphitheatrum Atlantidis|Roman Gladiator/i);
       await driver.clearErrorsAndAssertClean('T1-F12-04');
     },
   });

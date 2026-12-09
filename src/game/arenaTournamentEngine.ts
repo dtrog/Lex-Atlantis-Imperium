@@ -12,6 +12,8 @@
  * so every bout is reproducible and unit-testable.
  */
 import type {
+  ArenaBet,
+  ArenaBetKind,
   ArenaCategory,
   ArenaFighter,
   ArenaFighterKind,
@@ -817,7 +819,23 @@ function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament
   // The Imperator judges the card before the ledger is written.
   const demandOutcome = evaluateArenaDemand(campaign, tournament, spectacle, playerTags);
   const demandReward = demandOutcome?.matched ? demandOutcome.rewardDinarii : 0;
-  const totalPrize = tournament.prizePaid + demandReward;
+  const bets = (tournament.bets ?? []).map((bet) => {
+    const won =
+      bet.kind === 'win'
+        ? winnerFighter?.key === bet.fighterKey
+        : spectacle >= 55 || winnerFighter?.key === bet.fighterKey;
+    return { ...bet, won, payout: won ? Math.round(bet.amount * bet.odds) : 0 };
+  });
+  const betPayout = bets.reduce((sum, b) => sum + b.payout, 0);
+  const boredom = record.crowdBoredom ?? 0;
+  const streak = record.streak ?? 0;
+  const boredomPenalty = 1 - Math.min(0.3, boredom * 0.05);
+  const streakBonus = playerWon ? Math.min(0.25, streak * 0.05) : 0;
+  const totalPrize = Math.round(
+    (tournament.prizePaid + demandReward + betPayout) * boredomPenalty * (1 + streakBonus)
+  );
+  const nextBoredom = spectacle < 40 ? Math.min(100, boredom + 1) : spectacle >= 70 ? 0 : boredom;
+  const nextStreak = playerWon ? streak + 1 : 0;
 
   const humiliationNote = humiliated
     ? `${player.name} was paraded in humiliation gear before the mob ${playerWon ? 'and still took the laurel' : 'and was laughed out of the sand'}.`
@@ -831,6 +849,7 @@ function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament
     prizePaid: totalPrize,
     demandMatched: demandOutcome?.matched,
     humiliationNote,
+    bets,
   };
 
   const arenaRecord: ArenaRecord = {
@@ -846,6 +865,8 @@ function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament
     demandsFulfilled: (record.demandsFulfilled ?? 0) + (demandOutcome?.matched ? 1 : 0),
     demandsFailed: (record.demandsFailed ?? 0) + (demandOutcome && !demandOutcome.matched ? 1 : 0),
     humiliations: (record.humiliations ?? 0) + (humiliated ? 1 : 0),
+    streak: nextStreak,
+    crowdBoredom: nextBoredom,
   };
 
   let state: CampaignState = {
@@ -1012,11 +1033,13 @@ function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament
       : ` The Imperator's demand — "${demandOutcome.demand.title}" — went unmet.`
     : '';
   const humiliationLine = humiliationNote ? ` ${humiliationNote}` : '';
+  const betLine = betPayout > 0 ? ` Bets paid ${betPayout} DA.` : '';
+  const boredomLine = nextBoredom >= 5 ? ' The mob is growing bored of safe cards; give them a worse nightmare.' : '';
   state = {
     ...state,
     markusBriefing: playerWon
-      ? `${hero} in the ${tournament.title}! ${winnerFighter?.name ?? 'Your champion'} takes the laurel (+${totalPrize} DA, spectacle ${spectacle}).${demandLine}${humiliationLine}`
-      : `${hero} in the ${tournament.title} — but the crowd paid for the spectacle (+${totalPrize} DA, spectacle ${spectacle}).${demandLine}${humiliationLine}`,
+      ? `${hero} in the ${tournament.title}! ${winnerFighter?.name ?? 'Your champion'} takes the laurel (+${totalPrize} DA, spectacle ${spectacle}).${betLine}${boredomLine}${demandLine}${humiliationLine}`
+      : `${hero} in the ${tournament.title} — but the crowd paid for the spectacle (+${totalPrize} DA, spectacle ${spectacle}).${betLine}${boredomLine}${demandLine}${humiliationLine}`,
   };
 
   return state;
@@ -1043,6 +1066,44 @@ export function resolveTournament(campaign: CampaignState): { state: CampaignSta
   const resolved = simulateTournament(t, campaign.ethicalScore);
   const state = finalizeTournament({ ...campaign, arenaTournament: resolved }, resolved);
   return { state, ok: true, message: state.markusBriefing };
+}
+
+/** Place a side bet on any fighter in the running bracket. */
+export function placeTournamentBet(
+  campaign: CampaignState,
+  fighterKey: string,
+  amount: number,
+  kind: ArenaBetKind
+): { state: CampaignState; ok: boolean; message: string } {
+  const t = campaign.arenaTournament;
+  if (!t || t.status === 'resolved') return { state: campaign, ok: false, message: 'No tournament is running.' };
+  const fighter = t.fighters.find((f) => f.key === fighterKey);
+  if (!fighter) return { state: campaign, ok: false, message: 'That fighter is not in the bracket.' };
+  const stake = clamp(Math.floor(amount), 10, 500);
+  if (campaign.dinarii < stake) return { state: campaign, ok: false, message: 'Not enough DA for that bet.' };
+  const avgPower = t.fighters.reduce((sum, f) => sum + f.power, 0) / t.fighters.length;
+  const baseOdds = 2.4 - (fighter.power - avgPower) / 45;
+  const odds = kind === 'win'
+    ? clamp(baseOdds, 1.15, 5)
+    : clamp(1.8 + t.playerFighter.spectacleTags.length * 0.2, 1.2, 4);
+  const bet: ArenaBet = {
+    id: 'abet_' + campaign.cycle + '_' + Date.now() + '_' + fighterKey,
+    fighterKey,
+    amount: stake,
+    odds: Math.round(odds * 100) / 100,
+    kind,
+    payout: Math.round(stake * odds),
+  };
+  return {
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - stake,
+      arenaTournament: { ...t, bets: [...(t.bets ?? []), bet] },
+      markusBriefing: 'Side bet on ' + fighter.name + ' (' + kind + ' at ' + bet.odds + ':1, pays ' + bet.payout + ' DA).',
+    },
+    ok: true,
+    message: 'Bet placed on ' + fighter.name + '.',
+  };
 }
 
 export interface TournamentEstimate {

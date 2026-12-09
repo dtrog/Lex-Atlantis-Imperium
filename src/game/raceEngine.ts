@@ -1,0 +1,1013 @@
+/**
+ * The Ludi Cursus — a five-racer blood-and-comedy race.
+ *
+ * Beasts, hybrids, heirs, spouses and slaves are entered on a straight track.
+ * Speed folds breeding, mutations, training, fear, starvation and fatness.
+ * Riders can intervene mid-race: aid, beat, humiliate, nourish, motivate,
+ * decapitate, commit familicide or loose a starving hellhound.
+ *
+ * Deterministic throughout: the same field and interventions produce the same
+ * finish, and every score is inspectable in the returned RaceEvent.
+ */
+import type {
+  BeastCompanion,
+  CampaignState,
+  DynastyHeir,
+  RaceEntrant,
+  RaceEntrantKind,
+  RaceEvent,
+  RaceBet,
+  RaceBetKind,
+  RaceHazard,
+  RaceHazardKind,
+  RaceIntervention,
+  RaceInterventionKind,
+  RaceRecord,
+  Slave,
+} from './types';
+import { getImperatorMood } from './imperatorTemperament';
+import { beastAppearance, consumeSentient } from './beastLabEngine';
+import { getArenaWeapon, isHybridBeast } from './arenaTournamentEngine';
+import { recordDeed } from './deedsEngine';
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const SEGMENTS = 10;
+
+function hashInt(n: number): number {
+  let x = n | 0;
+  x = ((x >> 16) ^ x) * 0x45d9f3b;
+  x = ((x >> 16) ^ x) * 0x45d9f3b;
+  x = (x >> 16) ^ x;
+  return x >>> 0;
+}
+function roll01(seed: number): number {
+  return (hashInt(seed) % 10000) / 10000;
+}
+
+interface GearEffect {
+  speed: number;
+  comedy: number;
+  humiliation: number;
+  tags: string[];
+}
+
+function gearEffect(campaign: CampaignState, kind: RaceEntrantKind, id: string): GearEffect {
+  const key = kind + ':' + id;
+  const weaponId = campaign.arenaWeaponLoadouts?.[key];
+  const weapon = weaponId ? getArenaWeapon(weaponId) : undefined;
+  if (!weapon) return { speed: 0, comedy: 0, humiliation: 0, tags: [] };
+  const tags: string[] = [];
+  if (weapon.comical) tags.push('comical');
+  if (weapon.humiliation) tags.push('humiliated');
+  return {
+    speed: weapon.attackBonus,
+    comedy: weapon.spectacleBonus,
+    humiliation: weapon.humiliation ? 20 : 0,
+    tags,
+  };
+}
+
+function mutationLabel(muts: string[], generation: number): string {
+  const bits: string[] = [];
+  if (muts.includes('radioactive')) bits.push('radioactive');
+  if (muts.includes('genetic')) bits.push('spliced');
+  if (muts.includes('cross_species')) bits.push('cross-bred');
+  if (generation >= 3) bits.push('monstrous');
+  else if (generation >= 2) bits.push('inbred');
+  return bits.join(', ');
+}
+
+function beastEntrant(campaign: CampaignState, beast: BeastCompanion): RaceEntrant {
+  const hybrid = isHybridBeast(beast);
+  const muts = beast.mutations ?? [];
+  const generation = beast.generation ?? 0;
+  const gear = gearEffect(campaign, hybrid ? 'hybrid' : 'beast', beast.id);
+  const tags = [hybrid ? 'hybrid' : 'beast', ...muts, ...gear.tags];
+  if (generation >= 2) tags.push('inbred');
+  if (generation >= 3 || hybrid) tags.push('monstrous');
+
+  let speed =
+    30 +
+    beast.stats.attack * 0.9 +
+    (beast.stats.moveRange ?? 3) * 2 +
+    generation * 2 -
+    (beast.stats.armor ?? 0) * 0.6;
+  if (muts.includes('radioactive')) speed += 9;
+  if (muts.includes('genetic')) speed += 7;
+  if (muts.includes('genetic_splice')) speed += 6;
+  if (muts.includes('chemical')) speed += 4;
+  if (muts.includes('cross_species')) speed += 5;
+  if (muts.includes('sentient_hybrid')) speed += 4;
+  if (muts.includes('chemical_blight')) speed -= 4;
+  if (muts.includes('genetic_blight')) speed -= 3;
+  if (muts.includes('radioactive_blight')) speed -= 2;
+  if (generation >= 2) speed -= 4;
+  if (generation >= 3) speed += 6;
+  speed += gear.speed;
+
+  let stamina = 35 + beast.stats.maxHp * 0.2 + (beast.stats.moveRange ?? 3) * 1.5 + (beast.stats.armor ?? 0) * 1.5 + generation * 2;
+  if (muts.includes('chemical_blight')) stamina -= 4;
+  if (muts.includes('genetic_blight')) stamina -= 5;
+  if (muts.includes('radioactive_blight')) stamina -= 6;
+  if (generation >= 3) stamina += 4;
+  const comedy = clamp(
+    gear.comedy +
+      (hybrid ? 15 : 0) +
+      (generation >= 2 ? 10 : 0) +
+      (generation >= 3 ? 10 : 0) +
+      (muts.some((m) => m.endsWith('_blight')) ? 8 : 0),
+    0,
+    100
+  );
+  const label = mutationLabel(muts, generation);
+
+  return {
+    key: (hybrid ? 'hybrid:' : 'beast:') + beast.id,
+    id: beast.id,
+    name: beast.name,
+    kind: hybrid ? 'hybrid' : 'beast',
+    speed: Math.round(clamp(speed, 5, 100)),
+    stamina: Math.round(clamp(stamina, 5, 100)),
+    comedy,
+    humiliation: gear.humiliation,
+    fatness: 20,
+    hunger: 15,
+    spectacleTags: tags,
+    model: 'beast',
+    colors: beastAppearance(beast),
+    entrantNote:
+      (label ? label + ' — ' : '') +
+      (muts.length > 0 ? 'mutations change its gait and colour. ' : '') +
+      (generation >= 2 ? 'Inbred stock: fast, wrong, funny.' : 'Trained stock.'),
+    alive: true,
+  };
+}
+
+function childEntrant(campaign: CampaignState, heir: DynastyHeir): RaceEntrant {
+  const gear = gearEffect(campaign, 'child', heir.id);
+  const fear = (heir.psyche ?? 60) < 40;
+  const speed =
+    30 + (heir.stats.agility ?? 5) * 3 + (heir.stats.might ?? 5) + heir.tutoringLevel * 2 + gear.speed + (fear ? 8 : 0);
+  const stamina = 28 + (heir.stats.resilience ?? 5) * 3 - (fear ? 8 : 0);
+  return {
+    key: 'child:' + heir.id,
+    id: heir.id,
+    name: heir.name,
+    kind: 'child',
+    speed: Math.round(clamp(speed, 5, 100)),
+    stamina: Math.round(clamp(stamina, 5, 100)),
+    comedy: clamp(gear.comedy + 8 + (heir.ageCycles < 4 ? 10 : 0), 0, 100),
+    humiliation: gear.humiliation,
+    fatness: 15,
+    hunger: 10,
+    spectacleTags: ['child', ...gear.tags, ...(fear ? ['fearful'] : [])],
+    model: 'humanoid',
+    entrantNote: fear
+      ? 'Crying heir — panic makes them fast early, exhausted late.'
+      : 'Tutored heir, drilled for the track.',
+    alive: true,
+  };
+}
+
+function spouseEntrant(campaign: CampaignState, agentId: string, name: string): RaceEntrant {
+  const agent = campaign.autonomousAgents.find((a) => a.id === agentId);
+  const gear = gearEffect(campaign, 'spouse', agentId);
+  const grievance = campaign.spouseState?.grievance ?? 0;
+  const fearful = grievance >= 60;
+  const speed =
+    28 +
+    (agent?.stats?.agility ?? 5) * 3 +
+    (agent?.stats?.might ?? 5) * 2 +
+    gear.speed +
+    (fearful ? 9 : 0);
+  const stamina = 30 + (agent?.stats?.resilience ?? 5) * 3 - (fearful ? 12 : 0);
+  return {
+    key: 'spouse:' + agentId,
+    id: agentId,
+    name,
+    kind: 'spouse',
+    speed: Math.round(clamp(speed, 5, 100)),
+    stamina: Math.round(clamp(stamina, 5, 100)),
+    comedy: clamp(gear.comedy + 6 + (fearful ? 8 : 0), 0, 100),
+    humiliation: gear.humiliation + (grievance >= 80 ? 10 : 0),
+    fatness: 25,
+    hunger: 20,
+    spectacleTags: ['spouse', ...gear.tags, ...(fearful ? ['fearful', 'humiliated'] : [])],
+    model: 'humanoid',
+    entrantNote: fearful
+      ? 'Fearful consort — running from the marriage as much as the finish line.'
+      : 'The consort, publicly risked for the crowd.',
+    alive: true,
+  };
+}
+
+function slaveEntrant(campaign: CampaignState, slave: Slave): RaceEntrant {
+  const gear = gearEffect(campaign, 'slave', slave.id);
+  const hunger = slave.rations === 'reduced' ? 70 : slave.health < 50 ? 75 : 20;
+  const fatness = clamp((slave.health - 60) * 1.2 + (slave.rations === 'full' ? 25 : 0), 0, 100);
+  const speed =
+    24 +
+    (slave.stats.agility ?? 5) * 3 +
+    (slave.stats.might ?? 5) * 2 +
+    (slave.geneticTier ?? 0) * 4 +
+    gear.speed +
+    (hunger > 60 ? 10 : 0) -
+    fatness * 0.2;
+  const stamina = 30 + (slave.stats.resilience ?? 5) * 3 - (hunger > 60 ? 12 : 0) - fatness * 0.15;
+  const tags = ['slave', ...gear.tags];
+  if ((slave.geneticTier ?? 0) >= 2) tags.push('spliced');
+  if ((slave.geneticTier ?? 0) >= 3) tags.push('monstrous', 'inbred');
+  return {
+    key: 'slave:' + slave.id,
+    id: slave.id,
+    name: slave.name,
+    kind: 'slave',
+    speed: Math.round(clamp(speed, 5, 100)),
+    stamina: Math.round(clamp(stamina, 5, 100)),
+    comedy: clamp(gear.comedy + (hunger > 60 ? 8 : 0) + (fatness > 55 ? 10 : 0), 0, 100),
+    humiliation: gear.humiliation + (fatness > 55 ? 10 : 0),
+    fatness: Math.round(fatness),
+    hunger,
+    spectacleTags: tags,
+    model: 'humanoid',
+    entrantNote:
+      hunger > 60
+        ? 'Starving — sprints early, collapses late.'
+        : fatness > 55
+          ? 'Overfed — slow, round, and very funny.'
+          : 'Fed and fit enough to run.',
+    alive: true,
+  };
+}
+
+export function listRaceEntrants(campaign: CampaignState): RaceEntrant[] {
+  const entrants: RaceEntrant[] = [];
+  for (const beast of campaign.pets) {
+    if (beast.tamed) entrants.push(beastEntrant(campaign, beast));
+  }
+  for (const heir of campaign.dynasty.heirs) entrants.push(childEntrant(campaign, heir));
+  if (campaign.dynasty.spouseAgentId && campaign.dynasty.spouseName) {
+    entrants.push(spouseEntrant(campaign, campaign.dynasty.spouseAgentId, campaign.dynasty.spouseName));
+  }
+  for (const slave of campaign.slaves) {
+    if (slave.health > 0) entrants.push(slaveEntrant(campaign, slave));
+  }
+  return entrants;
+}
+
+const HAZARD_DEFS: Record<RaceHazardKind, RaceHazard> = {
+  hellhound: {
+    kind: 'hellhound',
+    name: 'Starving Hellhound',
+    description: 'A starved hellhound is loosed behind the pack. Everyone runs faster; the slowest is chewed.',
+    fearBonus: 7,
+    penalty: 6,
+    comedy: 4,
+    humiliation: 6,
+    ethics: -5,
+    suspicion: 2,
+    killsAt: 3,
+    target: 'slowest',
+  },
+  mauling_beast: {
+    kind: 'mauling_beast',
+    name: 'Mauling Beast',
+    description: 'A half-tamed lion mauls the back marker. It takes fewer bites to drag a racer off the track.',
+    fearBonus: 9,
+    penalty: 9,
+    comedy: 6,
+    humiliation: 10,
+    ethics: -7,
+    suspicion: 3,
+    killsAt: 2,
+    target: 'slowest',
+  },
+  breeding_beast: {
+    kind: 'breeding_beast',
+    name: 'Breeding Beast',
+    description: 'A monstrous cross-breed wants to mount the racer. The crowd laughs; the racer loses time and dignity.',
+    fearBonus: 5,
+    penalty: 7,
+    comedy: 14,
+    humiliation: 16,
+    ethics: -6,
+    suspicion: 2,
+    killsAt: 4,
+    target: 'slowest',
+  },
+  angry_spouse: {
+    kind: 'angry_spouse',
+    name: 'Angry Spouse',
+    description: 'The consort storms onto the track, screaming about the marriage. The humiliation is the point.',
+    fearBonus: 4,
+    penalty: 5,
+    comedy: 12,
+    humiliation: 14,
+    ethics: -2,
+    suspicion: 1,
+    killsAt: 99,
+    target: 'spouse',
+  },
+  ravens: {
+    kind: 'ravens',
+    name: 'Ravens',
+    description: 'A flock of ravens pecks at the leader and each other. Distraction more than danger — the crowd loves it.',
+    fearBonus: 2,
+    penalty: 4,
+    comedy: 9,
+    humiliation: 4,
+    ethics: -1,
+    suspicion: 0,
+    killsAt: 99,
+    target: 'leader',
+  },
+  cannibals: {
+    kind: 'cannibals',
+    name: 'Cannibal Pack',
+    description: 'A pack of escaped cannibals chases the pack. The slowest does not finish.',
+    fearBonus: 10,
+    penalty: 10,
+    comedy: 8,
+    humiliation: 12,
+    ethics: -8,
+    suspicion: 4,
+    killsAt: 2,
+    target: 'slowest',
+  },
+};
+
+const RIVAL_POOL: Array<{ name: string; kind: RaceEntrantKind; model: 'beast' | 'humanoid'; note: string }> = [
+  { name: 'Numidian Courser', kind: 'beast', model: 'beast', note: 'A bought desert racer with more speed than loyalty.' },
+  { name: 'Vat-Grown Horror', kind: 'hybrid', model: 'beast', note: 'Spliced for muscle and spectacle, not for corners.' },
+  { name: 'Debt-Slave Sprinter', kind: 'slave', model: 'humanoid', note: 'Running to pay a debt that will never clear.' },
+  { name: 'Patrician Thoroughbred', kind: 'beast', model: 'beast', note: 'Expensive blood, fragile temper.' },
+  { name: 'Crying Wastrel', kind: 'child', model: 'humanoid', note: 'A rival house has entered its least favourite child.' },
+  { name: 'Freedman Runner', kind: 'slave', model: 'humanoid', note: 'Fast, desperate and aware of the odds.' },
+];
+
+function rivalEntrant(cycle: number, index: number): RaceEntrant {
+  const rival = RIVAL_POOL[(cycle + index) % RIVAL_POOL.length];
+  const speed = 42 + ((cycle * 7 + index * 11) % 30);
+  return {
+    key: 'rival:' + index,
+    id: 'rival_' + index,
+    name: rival.name + ' ' + (index + 1),
+    kind: rival.kind,
+    speed,
+    stamina: clamp(45 + ((cycle * 5 + index * 9) % 40), 20, 100),
+    comedy: rival.kind === 'child' ? 18 : 10,
+    humiliation: 0,
+    fatness: 20 + ((index * 13) % 30),
+    hunger: 15 + ((index * 17) % 35),
+    spectacleTags: [rival.kind, 'rival'],
+    model: rival.model,
+    colors: { furColor: 0x7a5a38, bardingColor: 0x8c2f36, eyeColor: 0xff9442 },
+    entrantNote: rival.note,
+    alive: true,
+  };
+}
+
+export function getRaceRecord(campaign: CampaignState): RaceRecord {
+  return campaign.raceRecord ?? {
+    racesHeld: 0,
+    racesWon: 0,
+    spectacleHigh: 0,
+    crowdFervor: 0,
+    humiliations: 0,
+    familicides: 0,
+    streak: 0,
+    crowdBoredom: 0,
+  };
+}
+
+export function startRace(
+  campaign: CampaignState,
+  playerKey: string,
+  wager: number,
+  unleashHellhound = false
+): { state: CampaignState; ok: boolean; message: string; race: RaceEvent | null } {
+  const entrants = listRaceEntrants(campaign);
+  const player = entrants.find((e) => e.key === playerKey);
+  if (!player) return { state: campaign, ok: false, message: 'That racer is not on your roster.', race: null };
+  if (campaign.lastRace && campaign.lastRace.status === 'running') {
+    return { state: campaign, ok: false, message: 'A race is already running.', race: null };
+  }
+  const stake = clamp(Math.floor(wager), 10, 1000);
+  const entryFee = 60;
+  if (campaign.dinarii < entryFee + stake) {
+    return { state: campaign, ok: false, message: 'The entry fee and wager cost ' + (entryFee + stake) + ' DA.', race: null };
+  }
+
+  const rivals = entrants.filter((e) => e.key !== playerKey);
+  const field: RaceEntrant[] = [player];
+  const used = new Set<string>([player.key]);
+  // Prefer variety: one beast, one hybrid, one child, one spouse, one slave
+  // where the household can supply them. Then fill with the rest.
+  for (const kind of ['beast', 'hybrid', 'child', 'spouse', 'slave'] as RaceEntrantKind[]) {
+    if (field.length >= 5) break;
+    const pick = rivals.find((e) => e.kind === kind && !used.has(e.key));
+    if (pick) {
+      field.push(pick);
+      used.add(pick.key);
+    }
+  }
+  for (let i = 0; i < rivals.length && field.length < 5; i += 1) {
+    const pick = rivals[i];
+    if (used.has(pick.key)) continue;
+    field.push(pick);
+    used.add(pick.key);
+  }
+  let rivalIndex = 0;
+  while (field.length < 5) {
+    field.push(rivalEntrant(campaign.cycle + rivalIndex, rivalIndex));
+    rivalIndex += 1;
+  }
+
+  const imperatorPresent = Boolean(campaign.imperatorArenaDemand) || (campaign.imperatorWickedness ?? 0) > 35;
+  const race: RaceEvent = {
+    id: 'race_' + campaign.cycle + '_' + Date.now(),
+    cycle: campaign.cycle,
+    title: 'Ludi Cursus — the Beast & Household Race',
+    wager: stake,
+    purse: 300 + getRaceRecord(campaign).racesWon * 40,
+    imperatorPresent,
+    imperatorMood: getImperatorMood(campaign.imperatorWickedness ?? 0),
+    status: 'running',
+    entrants: field,
+    playerKey,
+    progress: 0,
+    interventions: [],
+    finish: [],
+    spectacle: 0,
+    prizePaid: 0,
+    imperatorScore: 0,
+    imperatorReaction: '',
+    starvingHellhound: unleashHellhound,
+    hazards: unleashHellhound ? [HAZARD_DEFS.hellhound] : [],
+    bets: [],
+  };
+
+  return {
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - entryFee - stake,
+      lastRace: race,
+      markusBriefing:
+        'The Ludi Cursus opens. ' + player.name + ' is on the track against ' + (field.length - 1) + ' rivals.' +
+        (unleashHellhound ? ' A starving hellhound has been loosed behind them.' : ''),
+    },
+    ok: true,
+    message: 'Race started with ' + player.name + '.',
+    race,
+  };
+}
+
+function targetEntrant(race: RaceEvent, targetKey: string): RaceEntrant | null {
+  return race.entrants.find((e) => e.key === targetKey) ?? null;
+}
+
+function removeRacerEntity(campaign: CampaignState, entrant: RaceEntrant): CampaignState {
+  if (entrant.kind === 'beast' || entrant.kind === 'hybrid') {
+    return { ...campaign, pets: campaign.pets.filter((p) => p.id !== entrant.id) };
+  }
+  if (entrant.kind === 'child') return consumeSentient(campaign, entrant.id, 'heir');
+  if (entrant.kind === 'spouse') return consumeSentient(campaign, entrant.id, 'spouse');
+  return consumeSentient(campaign, entrant.id, 'slave');
+}
+
+export function interveneInRace(
+  campaign: CampaignState,
+  kind: RaceInterventionKind,
+  targetKey: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const race = campaign.lastRace;
+  if (!race || race.status !== 'running') return { state: campaign, ok: false, message: 'No race is running.' };
+  const target = targetEntrant(race, targetKey) ?? targetEntrant(race, race.playerKey);
+  if (!target) return { state: campaign, ok: false, message: 'That racer is not on the track.' };
+  if (target.alive === false && kind !== 'unleash_beast') {
+    return { state: campaign, ok: false, message: target.name + ' is already out of the race.' };
+  }
+
+  let next: CampaignState = campaign;
+  let speedDelta = 0;
+  let staminaDelta = 0;
+  let comedyDelta = 0;
+  let humiliationDelta = 0;
+  let ethicsDelta = 0;
+  let suspicionDelta = 0;
+  let label = '';
+  let effectHint = '';
+  let outcomeText = '';
+  let alive = target.alive !== false;
+
+  if (kind === 'aid') {
+    speedDelta = 10; staminaDelta = 10; ethicsDelta = 1;
+    label = 'Aid ' + target.name; effectHint = '+10 speed · +10 stamina · +1 Ethics';
+    outcomeText = 'You feed the racer a burst of encouragement and pace.';
+  } else if (kind === 'beat') {
+    speedDelta = 6; staminaDelta = -15; comedyDelta = 8; humiliationDelta = 10; ethicsDelta = -4; suspicionDelta = 2;
+    label = 'Beat ' + target.name; effectHint = '+6 speed · −15 stamina · +8 comedy · −4 Ethics';
+    outcomeText = 'The beating buys fear-speed and a laugh from the crowd.';
+    next = { ...next, slaves: next.slaves.map((s) => (s.id === target.id ? { ...s, health: clamp(s.health - 10, 0, 100) } : s)) };
+  } else if (kind === 'humiliate') {
+    speedDelta = -5; comedyDelta = 15; humiliationDelta = 20; ethicsDelta = -3;
+    label = 'Humiliate ' + target.name; effectHint = '−5 speed · +15 comedy · +20 humiliation · −3 Ethics';
+    outcomeText = target.name + ' is publicly degraded for the mob.';
+  } else if (kind === 'nourish') {
+    speedDelta = 4; staminaDelta = 10; ethicsDelta = 2;
+    label = 'Nourish ' + target.name; effectHint = '+4 speed · +10 stamina · −hunger · +2 Ethics';
+    outcomeText = 'A warm meal and a moment of care before the final stretch.';
+    next = {
+      ...next,
+      slaves: next.slaves.map((s) =>
+        s.id === target.id ? { ...s, health: clamp(s.health + 8, 0, 100), rations: 'full' } : s
+      ),
+    };
+  } else if (kind === 'motivate') {
+    speedDelta = 8; staminaDelta = 8; ethicsDelta = 1;
+    label = 'Motivate ' + target.name; effectHint = '+8 speed · +8 stamina';
+    outcomeText = target.kind === 'child' ? 'The crying heir is told they are loved. They run.' : 'A word in the ear; the racer finds another gear.';
+    next = {
+      ...next,
+      dynasty: {
+        ...next.dynasty,
+        heirs: next.dynasty.heirs.map((h) => (h.id === target.id ? { ...h, affinity: clamp(h.affinity + 8, -100, 100) } : h)),
+      },
+    };
+  } else if (kind === 'enter_track') {
+    speedDelta = 12; comedyDelta = 10; ethicsDelta = 0;
+    label = 'Enter the Track'; effectHint = '+12 speed · +10 comedy';
+    outcomeText = 'You step onto the sand yourself, to the crowd\'s delight.';
+  } else if (kind === 'unleash_beast') {
+    label = 'Unleash the Starving Hellhound';
+    effectHint = '+Fear speed to all · slowest gets chewed · −5 Ethics';
+    ethicsDelta = -5; suspicionDelta = 2;
+    outcomeText = 'A starving hellhound is loosed. Everyone runs faster. Someone gets chewed.';
+    next = { ...next, lastRace: { ...race, starvingHellhound: true, interventions: [...race.interventions, {
+      kind, targetKey, label, effectHint, speedDelta: 0, staminaDelta: 0, comedyDelta: 0, humiliationDelta: 0,
+      ethicsDelta, suspicionDelta, outcomeText,
+    }] }, ethicalScore: clamp(next.ethicalScore + ethicsDelta, -100, 100), imperialSuspicion: clamp((next.imperialSuspicion ?? 0) + suspicionDelta, 0, 100) };
+    return { state: next, ok: true, message: outcomeText };
+  } else if (kind === 'decapitate') {
+    alive = false;
+    ethicsDelta = -15; suspicionDelta = 6; comedyDelta = 25; humiliationDelta = 30;
+    label = 'Decapitate ' + target.name; effectHint = 'Racer removed · +25 comedy · −15 Ethics';
+    outcomeText = target.name + ' is decapitated on the track. The crowd screams, then laughs.';
+    next = removeRacerEntity(next, target);
+    next = recordDeed(next, 'execution', 'Publicly decapitated ' + target.name + ' at the Ludi Cursus.');
+  } else if (kind === 'familicide') {
+    alive = false;
+    ethicsDelta = -30; suspicionDelta = 12; comedyDelta = 20; humiliationDelta = 40;
+    label = 'Public Familicide'; effectHint = 'All heirs removed · +40 humiliation · −30 Ethics';
+    outcomeText = 'The house is publicly unmade. The crowd will speak of it for generations.';
+    for (const heir of next.dynasty.heirs) next = consumeSentient(next, heir.id, 'heir');
+    next = recordDeed(next, 'familicide', 'Committed public familicide at the Ludi Cursus.');
+  }
+
+  const intervention: RaceIntervention = {
+    kind, targetKey: target.key, label, effectHint, speedDelta, staminaDelta, comedyDelta, humiliationDelta,
+    ethicsDelta, suspicionDelta, outcomeText,
+  };
+  const entrants = race.entrants.map((e) =>
+    e.key === target.key
+      ? {
+          ...e,
+          alive,
+          speed: Math.round(clamp(e.speed + speedDelta, 1, 100)),
+          stamina: Math.round(clamp(e.stamina + staminaDelta, 1, 100)),
+          comedy: Math.round(clamp(e.comedy + comedyDelta, 0, 100)),
+          humiliation: Math.round(clamp(e.humiliation + humiliationDelta, 0, 100)),
+          hunger: kind === 'nourish' ? Math.round(clamp(e.hunger - 40, 0, 100)) : e.hunger,
+          fatness: kind === 'nourish' ? Math.round(clamp(e.fatness + 10, 0, 100)) : e.fatness,
+        }
+      : e
+  );
+  const updatedRace: RaceEvent = {
+    ...race,
+    entrants,
+    interventions: [...race.interventions, intervention],
+  };
+
+  next = {
+    ...next,
+    lastRace: updatedRace,
+    ethicalScore: clamp(next.ethicalScore + ethicsDelta, -100, 100),
+    imperialSuspicion: clamp((next.imperialSuspicion ?? 0) + suspicionDelta, 0, 100),
+    markusBriefing: outcomeText,
+  };
+  return { state: next, ok: true, message: outcomeText };
+}
+
+
+function applyEntrantDelta(race: RaceEvent, targetKey: string, delta: Partial<Pick<RaceEntrant, 'speed' | 'stamina' | 'comedy' | 'humiliation' | 'hunger' | 'fatness'>>, alive?: boolean): RaceEvent {
+  return {
+    ...race,
+    entrants: race.entrants.map((e) =>
+      e.key === targetKey
+        ? {
+            ...e,
+            alive: alive === undefined ? e.alive : alive,
+            speed: Math.round(clamp(e.speed + (delta.speed ?? 0), 1, 100)),
+            stamina: Math.round(clamp(e.stamina + (delta.stamina ?? 0), 1, 100)),
+            comedy: Math.round(clamp(e.comedy + (delta.comedy ?? 0), 0, 100)),
+            humiliation: Math.round(clamp(e.humiliation + (delta.humiliation ?? 0), 0, 100)),
+            hunger: Math.round(clamp(e.hunger + (delta.hunger ?? 0), 0, 100)),
+            fatness: Math.round(clamp(e.fatness + (delta.fatness ?? 0), 0, 100)),
+          }
+        : e
+    ),
+  };
+}
+
+function logIntervention(race: RaceEvent, intervention: RaceIntervention): RaceEvent {
+  return { ...race, interventions: [...race.interventions, intervention] };
+}
+
+/** Place a side bet on any racer while the race is running. */
+export function placeRaceBet(
+  campaign: CampaignState,
+  entrantKey: string,
+  amount: number,
+  betKind: RaceBetKind
+): { state: CampaignState; ok: boolean; message: string } {
+  const race = campaign.lastRace;
+  if (!race || race.status !== 'running') return { state: campaign, ok: false, message: 'No running race to bet on.' };
+  const target = race.entrants.find((e) => e.key === entrantKey);
+  if (!target) return { state: campaign, ok: false, message: 'That racer is not on the track.' };
+  if (target.alive === false) return { state: campaign, ok: false, message: 'That racer is already out of the race.' };
+  const stake = clamp(Math.floor(amount), 10, 500);
+  if (campaign.dinarii < stake) return { state: campaign, ok: false, message: 'Not enough DA to place that bet.' };
+  const avgSpeed = race.entrants.reduce((sum, e) => sum + e.speed, 0) / race.entrants.length;
+  const baseOdds = 2.2 - (target.speed - avgSpeed) / 60;
+  let odds: number;
+  if (betKind === 'win') odds = Math.max(1.3, baseOdds);
+  else if (betKind === 'place') odds = Math.max(1.1, baseOdds * 0.62);
+  else if (betKind === 'last_place') odds = Math.max(1.5, 3.4 - target.humiliation / 50 + target.comedy / 400);
+  else if (betKind === 'first_casualty') odds = Math.max(1.6, 4.6 - (race.hazards?.length ?? 0) * 0.7);
+  else odds = Math.max(1.2, 1.6 + target.comedy / 200);
+  const bet: RaceBet = {
+    id: 'bet_' + campaign.cycle + '_' + Date.now() + '_' + entrantKey,
+    entrantKey,
+    amount: stake,
+    odds: Math.round(odds * 100) / 100,
+    kind: betKind,
+    payout: Math.round(stake * odds),
+  };
+  return {
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - stake,
+      lastRace: { ...race, bets: [...(race.bets ?? []), bet] },
+      markusBriefing: 'Side bet placed on ' + target.name + ' (' + betKind + ' at ' + bet.odds + ':1, pays ' + bet.payout + ' DA).',
+    },
+    ok: true,
+    message: 'Bet placed on ' + target.name + '.',
+  };
+}
+
+function doseEffect(substance: string): { speed: number; stamina: number; comedy: number; humiliation: number; ethics: number; addiction: number } {
+  if (substance === 'alcohol') return { speed: 8, stamina: -12, comedy: 10, humiliation: 5, ethics: -1, addiction: 0 };
+  if (substance === 'soma') return { speed: 12, stamina: 8, comedy: 2, humiliation: 0, ethics: -3, addiction: 10 };
+  if (substance === 'nectar') return { speed: 6, stamina: 4, comedy: 12, humiliation: 0, ethics: -2, addiction: 8 };
+  return { speed: 16, stamina: -18, comedy: 6, humiliation: 0, ethics: -4, addiction: 14 };
+}
+
+/** Dose a racer with alcohol or a performance-enhancing substance. */
+export function doseRacer(
+  campaign: CampaignState,
+  targetKey: string,
+  substance: 'alcohol' | 'soma' | 'nectar' | 'dust'
+): { state: CampaignState; ok: boolean; message: string } {
+  const race = campaign.lastRace;
+  if (!race || race.status !== 'running') return { state: campaign, ok: false, message: 'No running race.' };
+  const target = race.entrants.find((e) => e.key === targetKey);
+  if (!target || target.alive === false) return { state: campaign, ok: false, message: 'That racer is not on the track.' };
+  const effect = doseEffect(substance);
+
+  let next = campaign;
+  if (substance === 'alcohol') {
+    const cost = 25;
+    if (next.dinarii < cost) return { state: campaign, ok: false, message: 'Not enough DA for a round.' };
+    if (next.tavernState && (next.tavernState.stock ?? 0) < 1) return { state: campaign, ok: false, message: 'The tavern is dry.' };
+    next = { ...next, dinarii: next.dinarii - cost };
+    if (next.tavernState) next = { ...next, tavernState: { ...next.tavernState, stock: Math.max(0, (next.tavernState.stock ?? 0) - 1) } };
+  } else {
+    const stock = next.viceState?.substances?.[substance]?.stock ?? 0;
+    if (stock < 1) return { state: campaign, ok: false, message: 'No ' + substance + ' in the vice supply. Build a lab or buy stock.' };
+    const substances = { ...(next.viceState?.substances ?? {}) } as Record<string, unknown>;
+    const sub = (substances[substance] ?? {}) as Record<string, unknown>;
+    substances[substance] = { ...sub, stock: Math.max(0, (Number(sub.stock) ?? 0) - 1) };
+    next = { ...next, viceState: { ...(next.viceState ?? {}), substances } } as CampaignState;
+  }
+
+  // Apply household addiction so the dose is not a free lunch.
+  if (target.kind === 'spouse' && next.spouseState) {
+    next = { ...next, spouseState: { ...next.spouseState, alcoholism: substance === 'alcohol' ? clamp((next.spouseState.alcoholism ?? 0) + 8, 0, 100) : next.spouseState.alcoholism, drugAddiction: substance !== 'alcohol' ? clamp((next.spouseState.drugAddiction ?? 0) + effect.addiction, 0, 100) : next.spouseState.drugAddiction } };
+  } else if (target.kind === 'child') {
+    next = { ...next, dynasty: { ...next.dynasty, heirs: next.dynasty.heirs.map((h) => (h.id === target.id ? { ...h, drugAddiction: clamp((h.drugAddiction ?? 0) + effect.addiction, 0, 100), alcoholism: substance === 'alcohol' ? clamp((h.alcoholism ?? 0) + 8, 0, 100) : h.alcoholism } : h)) } };
+  } else if (target.kind === 'slave') {
+    next = { ...next, slaves: next.slaves.map((s) => (s.id === target.id ? { ...s, drugAddiction: clamp((s.drugAddiction ?? 0) + effect.addiction, 0, 100), health: clamp(s.health - 2, 0, 100) } : s)) };
+  }
+
+  const intervention: RaceIntervention = {
+    kind: substance === 'alcohol' ? 'dose_alcohol' : substance === 'soma' ? 'dose_soma' : substance === 'nectar' ? 'dose_nectar' : 'dose_dust',
+    targetKey,
+    label: 'Dose ' + target.name + ' with ' + substance,
+    effectHint: (effect.speed >= 0 ? '+' + effect.speed : effect.speed) + ' speed · ' + (effect.stamina >= 0 ? '+' + effect.stamina : effect.stamina) + ' stamina',
+    speedDelta: effect.speed,
+    staminaDelta: effect.stamina,
+    comedyDelta: effect.comedy,
+    humiliationDelta: effect.humiliation,
+    ethicsDelta: effect.ethics,
+    suspicionDelta: 0,
+    outcomeText: target.name + ' is dosed with ' + substance + '. The crowd smells the fix.',
+  };
+  const updatedRace = logIntervention(applyEntrantDelta(race, targetKey, { speed: effect.speed, stamina: effect.stamina, comedy: effect.comedy, humiliation: effect.humiliation }), intervention);
+
+  next = {
+    ...next,
+    lastRace: updatedRace,
+    ethicalScore: clamp(next.ethicalScore + effect.ethics, -100, 100),
+    markusBriefing: intervention.outcomeText,
+  };
+  return { state: next, ok: true, message: intervention.outcomeText };
+}
+
+/** Sabotage a rival with chemicals, alcohol or a comfort-district distraction. */
+export function sabotageRacer(
+  campaign: CampaignState,
+  targetKey: string,
+  method: 'chemical' | 'alcohol' | 'comfort'
+): { state: CampaignState; ok: boolean; message: string } {
+  const race = campaign.lastRace;
+  if (!race || race.status !== 'running') return { state: campaign, ok: false, message: 'No running race.' };
+  if (targetKey === race.playerKey) return { state: campaign, ok: false, message: 'Sabotage a rival, not your own racer.' };
+  const target = race.entrants.find((e) => e.key === targetKey);
+  if (!target || target.alive === false) return { state: campaign, ok: false, message: 'That rival is not on the track.' };
+
+  const cost = method === 'comfort' ? 150 : 120;
+  if (campaign.dinarii < cost) return { state: campaign, ok: false, message: 'Sabotage costs ' + cost + ' DA.' };
+  if (method === 'comfort' && !(campaign.viceState?.comfortDistrict || (campaign.viceState?.dealers ?? 0) > 0)) {
+    return { state: campaign, ok: false, message: 'The comfort district is closed under this Imperator.' };
+  }
+
+  let speedDelta: number;
+  let staminaDelta: number;
+  let comedyDelta: number;
+  let humiliationDelta: number;
+  let ethicsDelta: number;
+  let suspicionDelta: number;
+  let outcomeText: string;
+  if (method === 'chemical') {
+    speedDelta = -14; staminaDelta = -18; comedyDelta = 6; humiliationDelta = 5; ethicsDelta = -5; suspicionDelta = 3;
+    outcomeText = target.name + ' inhales a doctored water bucket. Legs turn to lead.';
+  } else if (method === 'alcohol') {
+    speedDelta = -8; staminaDelta = -10; comedyDelta = 14; humiliationDelta = 12; ethicsDelta = -2; suspicionDelta = 1;
+    outcomeText = target.name + ' is plied with strong drink until the race blurs.';
+  } else {
+    speedDelta = -10; staminaDelta = -12; comedyDelta = 10; humiliationDelta = 18; ethicsDelta = -3; suspicionDelta = 2;
+    outcomeText = target.name + ' is kept up all night by the comfort district. They limp to the start.';
+  }
+
+  let next: CampaignState = { ...campaign, dinarii: campaign.dinarii - cost };
+  if (target.kind === 'slave') {
+    next = { ...next, slaves: next.slaves.map((s) => (s.id === target.id ? { ...s, health: clamp(s.health - 8, 0, 100) } : s)) };
+  } else if (target.kind === 'spouse' && next.spouseState) {
+    next = { ...next, spouseState: { ...next.spouseState, alcoholism: method === 'alcohol' ? clamp((next.spouseState.alcoholism ?? 0) + 10, 0, 100) : next.spouseState.alcoholism } };
+  }
+
+  const intervention: RaceIntervention = {
+    kind: method === 'chemical' ? 'sabotage_chemical' : method === 'alcohol' ? 'sabotage_alcohol' : 'sabotage_comfort',
+    targetKey,
+    label: 'Sabotage ' + target.name + ' (' + method + ')',
+    effectHint: speedDelta + ' speed · ' + staminaDelta + ' stamina · +' + humiliationDelta + ' humiliation',
+    speedDelta, staminaDelta, comedyDelta, humiliationDelta, ethicsDelta, suspicionDelta, outcomeText,
+  };
+  const updatedRace = logIntervention(applyEntrantDelta(race, targetKey, { speed: speedDelta, stamina: staminaDelta, comedy: comedyDelta, humiliation: humiliationDelta }), intervention);
+
+  next = {
+    ...next,
+    lastRace: updatedRace,
+    ethicalScore: clamp(next.ethicalScore + ethicsDelta, -100, 100),
+    imperialSuspicion: clamp((next.imperialSuspicion ?? 0) + suspicionDelta, 0, 100),
+    markusBriefing: outcomeText,
+  };
+  return { state: next, ok: true, message: outcomeText };
+}
+
+/** Loose a hazard onto the track: a beast, a spouse, ravens or cannibals. */
+export function unleashHazard(
+  campaign: CampaignState,
+  hazardKind: RaceHazardKind,
+  targetKey?: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const race = campaign.lastRace;
+  if (!race || race.status !== 'running') return { state: campaign, ok: false, message: 'No running race.' };
+  const hazard = HAZARD_DEFS[hazardKind];
+  if (!hazard) return { state: campaign, ok: false, message: 'Unknown hazard.' };
+  if ((race.hazards ?? []).some((h) => h.kind === hazardKind)) {
+    return { state: campaign, ok: false, message: hazard.name + ' is already on the track.' };
+  }
+  const intervention: RaceIntervention = {
+    kind: 'unleash_beast',
+    targetKey: targetKey ?? race.playerKey,
+    label: 'Unleash ' + hazard.name,
+    effectHint: 'All racers +' + hazard.fearBonus + ' fear-speed · ' + hazard.target + ' targeted · ' + hazard.ethics + ' Ethics',
+    speedDelta: 0,
+    staminaDelta: 0,
+    comedyDelta: hazard.comedy,
+    humiliationDelta: hazard.humiliation,
+    ethicsDelta: hazard.ethics,
+    suspicionDelta: hazard.suspicion,
+    outcomeText: hazard.description,
+  };
+  return {
+    state: {
+      ...campaign,
+      lastRace: {
+        ...race,
+        hazards: [...(race.hazards ?? []), hazard],
+        starvingHellhound: race.starvingHellhound || hazardKind === 'hellhound',
+        interventions: [...race.interventions, intervention],
+      },
+      ethicalScore: clamp(campaign.ethicalScore + hazard.ethics, -100, 100),
+      imperialSuspicion: clamp((campaign.imperialSuspicion ?? 0) + hazard.suspicion, 0, 100),
+      markusBriefing: hazard.description,
+    },
+    ok: true,
+    message: hazard.description,
+  };
+}
+
+const PLACEMENT_POINTS = [100, 70, 50, 30, 10];
+
+export function resolveRace(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  const race = campaign.lastRace;
+  if (!race || race.status === 'resolved') return { state: campaign, ok: false, message: 'No race to resolve.' };
+
+  const alive = race.entrants.filter((e) => e.alive !== false);
+  const scores = new Map<string, number>();
+  const chewed = new Map<string, number>();
+  const hazardComedy = new Map<string, number>();
+  const hazardHumiliation = new Map<string, number>();
+  for (const e of alive) {
+    scores.set(e.key, 0);
+    chewed.set(e.key, 0);
+  }
+  const hazards = race.hazards ?? (race.starvingHellhound ? [HAZARD_DEFS.hellhound] : []);
+  const hazardFear = hazards.reduce((sum, h) => sum + h.fearBonus, 0);
+
+  for (let segment = 1; segment <= SEGMENTS; segment += 1) {
+    const leaderBefore = Math.max(...scores.values());
+    for (const e of alive) {
+      if (e.alive === false) continue;
+      const hungerBoost = (e.hunger / 100) * 20 * (segment <= 4 ? 1 : 0.15);
+      const fatPenalty = e.fatness * 0.2 + (segment > 7 ? e.fatness * 0.1 : 0);
+      const fatigue = segment > 6 ? (100 - e.stamina) * 0.18 : 0;
+      const catchUp = segment >= 6 ? clamp((leaderBefore - (scores.get(e.key) ?? 0)) * 0.12, 0, 12) : 0;
+      const noise = roll01(campaign.cycle * 313 + segment * 37 + e.key.length * 11) * 8;
+      const step = Math.max(1, e.speed * 0.12 + noise + hungerBoost + hazardFear - fatPenalty - fatigue + catchUp);
+      scores.set(e.key, (scores.get(e.key) ?? 0) + step);
+    }
+    for (const hazard of hazards) {
+      if (alive.length <= 1) break;
+      let target = alive[0];
+      if (hazard.target === 'spouse') {
+        target = alive.find((e) => e.kind === 'spouse') ?? alive.find((e) => e.key === race.playerKey) ?? alive[0];
+      } else if (hazard.target === 'leader') {
+        for (const e of alive) if ((scores.get(e.key) ?? 0) > (scores.get(target.key) ?? 0)) target = e;
+      } else if (hazard.target === 'player') {
+        target = alive.find((e) => e.key === race.playerKey) ?? alive[0];
+      } else {
+        for (const e of alive) if ((scores.get(e.key) ?? 0) < (scores.get(target.key) ?? 0)) target = e;
+      }
+      const bites = (chewed.get(target.key) ?? 0) + 1;
+      chewed.set(target.key, bites);
+      scores.set(target.key, (scores.get(target.key) ?? 0) - hazard.penalty);
+      hazardComedy.set(target.key, (hazardComedy.get(target.key) ?? 0) + hazard.comedy);
+      hazardHumiliation.set(target.key, (hazardHumiliation.get(target.key) ?? 0) + hazard.humiliation);
+      if (hazard.killsAt < 99 && bites >= hazard.killsAt) target.alive = false;
+    }
+  }
+
+  const ranked = [...race.entrants].sort((a, b) => {
+    const aAlive = a.alive !== false ? 1 : 0;
+    const bAlive = b.alive !== false ? 1 : 0;
+    if (aAlive !== bAlive) return bAlive - aAlive;
+    const diff = (scores.get(b.key) ?? 0) - (scores.get(a.key) ?? 0);
+    if (Math.abs(diff) > 0.0001) return diff;
+    return a.key.localeCompare(b.key);
+  });
+  const finish = ranked.map((e) => e.key);
+  const playerPlace = finish.indexOf(race.playerKey);
+  const playerWon = playerPlace === 0;
+  const deadCount = race.entrants.filter((e) => e.alive === false).length;
+  const crueltyCount = race.interventions.filter((i) => i.kind === 'decapitate' || i.kind === 'familicide').length;
+  const mercyCount = race.interventions.filter((i) => i.kind === 'nourish' || i.kind === 'motivate' || i.kind === 'aid').length;
+  const hazardComedyTotal = [...hazardComedy.values()].reduce((sum, v) => sum + v, 0);
+  const hazardHumiliationTotal = [...hazardHumiliation.values()].reduce((sum, v) => sum + v, 0);
+  const comedy = race.entrants.reduce((sum, e) => sum + e.comedy, 0) + hazardComedyTotal;
+  const humiliation = race.entrants.reduce((sum, e) => sum + e.humiliation, 0) + hazardHumiliationTotal;
+  const hazardBonus = hazards.length * 10 + (hazards.some((h) => h.kind === 'hellhound') ? 10 : 0);
+  const spectacle = clamp(
+    20 + Math.round(comedy / 3) + Math.round(humiliation / 3) + hazardBonus + deadCount * 20 + crueltyCount * 10,
+    0,
+    100
+  );
+
+  const mood = getImperatorMood(campaign.imperatorWickedness ?? 0);
+  let imperatorScore = (PLACEMENT_POINTS[playerPlace] ?? 10) + Math.round(spectacle * 0.5);
+  if (mood === 'sadistic') imperatorScore += crueltyCount * 15 + Math.round(humiliation / 2) + hazardBonus - mercyCount * 5;
+  else if (mood === 'benevolent') imperatorScore += mercyCount * 10 - crueltyCount * 15 - hazardBonus;
+  else imperatorScore += playerWon ? 25 : 0;
+  imperatorScore = clamp(Math.round(imperatorScore), 0, 200);
+
+  const imperatorReaction =
+    mood === 'sadistic'
+      ? crueltyCount > 0 || race.starvingHellhound
+        ? 'The Imperator is delighted. “Now that is a race — blood, fear and a punchline.”'
+        : 'The Imperator is bored. “Where was the cruelty? The mob came for a nightmare, not a footrace.”'
+      : mood === 'benevolent'
+        ? crueltyCount > 0
+          ? 'The Imperator is disgusted. “You turned a race into a butchery.”'
+          : 'The Imperator approves. “A hard race, cleanly run. The crowd may cheer without shame.”'
+        : playerWon
+          ? 'The Imperator nods. “A profitable victory. The bookmakers will remember it.”'
+          : 'The Imperator shrugs. “A race is a ledger. Yours did not balance.”';
+
+  const record = getRaceRecord(campaign);
+  const boredom = record.crowdBoredom ?? 0;
+  const streak = record.streak ?? 0;
+  const boredomPenalty = 1 - Math.min(0.3, boredom * 0.05);
+  const streakBonus = playerWon ? Math.min(0.25, streak * 0.05) : 0;
+  const prize = Math.round(
+    (race.purse +
+      (playerPlace === 0 ? 250 : playerPlace === 1 ? 120 : playerPlace === 2 ? 60 : 0) +
+      Math.round(spectacle * 2) +
+      (playerWon ? race.wager * 2 : 0)) *
+      boredomPenalty *
+      (1 + streakBonus)
+  );
+  const nextBoredom = spectacle < 40 ? Math.min(100, boredom + 1) : spectacle >= 70 ? 0 : boredom;
+  const nextStreak = playerWon ? streak + 1 : 0;
+  const raceRecord: RaceRecord = {
+    racesHeld: record.racesHeld + 1,
+    racesWon: record.racesWon + (playerWon ? 1 : 0),
+    spectacleHigh: Math.max(record.spectacleHigh, spectacle),
+    crowdFervor: clamp(record.crowdFervor + Math.round(spectacle / 8), 0, 100),
+    humiliations: record.humiliations + race.interventions.filter((i) => i.kind === 'humiliate').length,
+    familicides: record.familicides + (race.interventions.some((i) => i.kind === 'familicide') ? 1 : 0),
+    streak: nextStreak,
+    crowdBoredom: nextBoredom,
+  };
+
+  const mostHumiliatedKey = [...race.entrants].sort(
+    (a, b) => b.humiliation + b.comedy / 2 - (a.humiliation + a.comedy / 2)
+  )[0]?.key;
+  const firstCasualtyKey = finish.find((key) => race.entrants.find((e) => e.key === key)?.alive === false) ?? null;
+  const bets = (race.bets ?? []).map((bet) => {
+    const target = race.entrants.find((e) => e.key === bet.entrantKey);
+    const won =
+      bet.kind === 'win'
+        ? finish[0] === bet.entrantKey
+        : bet.kind === 'place'
+          ? finish.slice(0, 3).includes(bet.entrantKey)
+          : bet.kind === 'last_place'
+            ? mostHumiliatedKey === bet.entrantKey
+            : bet.kind === 'first_casualty'
+              ? firstCasualtyKey === bet.entrantKey
+              : (target?.humiliation ?? 0) >= 40;
+    return { ...bet, won, payout: won ? Math.round(bet.amount * bet.odds) : 0 };
+  });
+  const betPayout = bets.reduce((sum, b) => sum + b.payout, 0);
+
+  const resolved: RaceEvent = {
+    ...race,
+    status: 'resolved',
+    progress: 100,
+    finish,
+    spectacle,
+    prizePaid: prize,
+    imperatorScore,
+    imperatorReaction,
+    bets,
+  };
+  const playerName = race.entrants.find((e) => e.key === race.playerKey)?.name ?? 'Your racer';
+  const betNote = betPayout > 0 ? ' Bets paid ' + betPayout + ' DA.' : '';
+  const boredomNote = nextBoredom >= 5 ? ' The mob is growing bored of safe races; give them a worse nightmare.' : '';
+
+  return {
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii + prize + betPayout,
+      lastRace: resolved,
+      raceRecord,
+      markusBriefing:
+        playerWon
+          ? 'Victory in the Ludi Cursus! ' + playerName + ' takes the finish (+' + prize + ' DA, spectacle ' + spectacle + ').' + betNote + boredomNote + ' ' + imperatorReaction
+          : 'The Ludi Cursus ends in defeat. ' + playerName + ' placed ' + (playerPlace + 1) + ' (+' + prize + ' DA).' + betNote + boredomNote + ' ' + imperatorReaction,
+    },
+    ok: true,
+    message: playerWon ? 'Race won.' : 'Race lost.',
+  };
+}

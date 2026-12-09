@@ -9,6 +9,7 @@ import {
   declareAlliance,
   draftImperialLaw,
   draftTargetedCustomLaw,
+  repealImperialLaw,
   establishTradeRoute,
   evaluateEnding,
   imperatorRaidReaction,
@@ -18,6 +19,7 @@ import {
   uncoverRivalScandal,
   unlockSkillNode,
 } from './strategyEngine';
+import type { CampaignState } from './types';
 
 const defaultProfile = {
   name: 'Valerius Corvus',
@@ -184,4 +186,22 @@ test('clamp contains NaN / non-number inputs so one bad field cannot poison stat
   assert.equal(clamp(Infinity, 0, 100), 100);
   assert.equal(clamp(-Infinity, 0, 100), 0);
   assert.equal(clamp(42, 0, 100), 42, 'finite values keep their exact behaviour');
+});
+
+test('an enacted statute can be repealed, at a cost, and only by the Imperator', () => {
+  let state: CampaignState = { ...createInitialCampaign(defaultProfile), currentOfficeId: 'imperator', dinarii: 500 };
+  state = draftImperialLaw(state, 'law_mimetic_incursion');
+  assert.ok(state.enactedLawIds.includes('law_mimetic_incursion'), 'statute enacted');
+
+  const dinariiAfter = state.dinarii;
+  state = repealImperialLaw(state, 'law_mimetic_incursion');
+  assert.ok(!state.enactedLawIds.includes('law_mimetic_incursion'), 'statute repealed');
+  assert.ok(state.dinarii < dinariiAfter, 'repeal costs silver');
+  assert.ok(state.oppositionPower > 0, 'repeal angers the Curia');
+
+  const aspirant: CampaignState = { ...createInitialCampaign(defaultProfile), currentOfficeId: 'aspirans', dinarii: 500, enactedLawIds: ['law_mimetic_incursion'] };
+  assert.ok(
+    repealImperialLaw(aspirant, 'law_mimetic_incursion').enactedLawIds.includes('law_mimetic_incursion'),
+    'a non-Imperator cannot repeal'
+  );
 });

@@ -279,6 +279,8 @@ export function normalizeArenaRecord(record?: ArenaRecord | null): ArenaRecord {
     demandsFulfilled: record?.demandsFulfilled ?? 0,
     demandsFailed: record?.demandsFailed ?? 0,
     humiliations: record?.humiliations ?? 0,
+    streak: record?.streak ?? 0,
+    crowdBoredom: record?.crowdBoredom ?? 0,
   };
 }
 

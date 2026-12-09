@@ -39,6 +39,7 @@
 | **[`docs/family-relationships.md`](docs/family-relationships.md)** | **The Domus Imperii**: the spouse & children as chat-able characters, happiness & kindness actions, household brands (Doormat / Spouse-Beater), the asylum & Psychiatrist, pets, the debt crisis & selling family, auto-named heirs & personas, and the animated dice |
 | **[`docs/torturer-role.md`](docs/torturer-role.md)** | **The Imperial Torturer**: free-text torture/execution graded for wickedness by the multi-LLM router, deterrence & doctrine-spread abroad, and the forged new identity from Markus Vellus |
 | **[`docs/household-tavern-and-vice.md`](docs/household-tavern-and-vice.md)** | **The Living Household, Tavern & Vice Economy**: family goals/events/behaviours, candidate dossiers, authority-agent ambitions, alcohol, drugs, labs, addiction and the comfort district |
+| **[`docs/tournament-circuit-and-racing.md`](docs/tournament-circuit-and-racing.md)** | **The Tournament Circuit & the Ludi Cursus**: the fighting bracket, five-racer household race, gambling and exotic bets, doping, sabotage, hazards, mutation phenotypes and Imperator scoring |
 
 > **📖 Read everything in-game.** The **Codex → Documentation** tab now renders *this file, the README, and every `docs/*.md` guide* directly inside the game (served live from `/api/docs`), so no guide is stranded in the repository. The **feature-overview** guide is the complete, indexed feature reference; the topic guides below drill into each system.
 
@@ -78,8 +79,9 @@
 | `docs/family-relationships.md` | ✅ | ✅ |
 | `docs/torturer-role.md` | ✅ | ✅ |
 | `docs/household-tavern-and-vice.md` | ✅ | ✅ |
+| `docs/tournament-circuit-and-racing.md` | ✅ | ✅ |
 
-All 30 documents are present and readable in-game.
+All 31 documents are present and readable in-game.
 
 ---
 
@@ -135,6 +137,7 @@ flowchart LR
 20. **Living Household & Candidate Dossiers** — Family goals, recurring celebrations/disputes/behaviours, a Household Feed, and Vetting candidates with auto-generated names, genders, stats, personas, histories, ambitions and vices (deterministic or LLM-drafted).
 21. **Authority Agents with Inner Lives** — Officials have families, ambitions and vices; they gossip, brawl, quarrel, poach slaves, bring gifts and create scandals. Offices carry a wicked/benevolent alignment requirement.
 22. **Tavern, Alcohol & the Vice Economy** — A bartender office and tavern economy, alcoholism and treatment, Soma/Nectar/Dust, dealers and the comfort district gated by Imperator temperament, chemist-run drug labs, slave/family labour, addiction and withdrawal.
+23. **The Tournament Circuit & Ludi Cursus** — A five-racer household race with live betting (win/place/spectacle/last-place/first-blood), doping, alcohol, chemical and comfort-district sabotage, six visible hazards, mutation-driven phenotypes and performance, and live Imperator scoring. The fighting bracket gains the same gambling and mood-driven spectacle language.
 
 ---
 

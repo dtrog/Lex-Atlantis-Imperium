@@ -64,6 +64,19 @@ export function stepImperatorTemperament(campaign: CampaignState): CampaignState
   return { ...campaign, imperatorWickedness: next };
 }
 
+/**
+ * How the court reads the throne's temperament — used to colour NPC speech so
+ * the Imperator's reputation is reflected back at the player.
+ */
+export function throneRegister(wickedness: number): string {
+  const w = Number.isFinite(wickedness) ? wickedness : 0;
+  if (w >= 60) return 'a sovereign the court fears as a monster';
+  if (w >= 20) return 'a sovereign whose cruelty is already a rumour';
+  if (w <= -60) return 'a sovereign the people trust as a healer';
+  if (w <= -20) return 'a sovereign whose mercy is carefully watched';
+  return 'a cold pragmatist the court cannot yet read';
+}
+
 // ---------------------------------------------------------------------------
 // Arena commentary
 // ---------------------------------------------------------------------------

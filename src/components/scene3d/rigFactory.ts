@@ -74,6 +74,14 @@ export interface BeastRigOptions {
   isHologram?: boolean;
   castShadow?: boolean;
   receiveShadow?: boolean;
+  /** Per-mutation glow for radioactive/spliced stock. */
+  emissiveColor?: number;
+  emissiveIntensity?: number;
+  /** Monstrous/cross-bred horns. */
+  hasHorns?: boolean;
+  hornColor?: number;
+  /** Distinct mane colour (defaults to barding). */
+  maneColor?: number;
 }
 
 export interface ArticulatedRigParts {
@@ -1018,6 +1026,11 @@ export function buildArticulatedBeast(
   const isHologram = options.isHologram ?? false;
   const castShadow = Boolean(options.castShadow);
   const receiveShadow = Boolean(options.receiveShadow);
+  const emissiveColor = options.emissiveColor;
+  const emissiveIntensity = options.emissiveIntensity ?? 0.6;
+  const hasHorns = options.hasHorns ?? false;
+  const hornColor = options.hornColor ?? 0xd8d4cc;
+  const maneColor = options.maneColor;
 
   const furMat = isHologram
     ? new THREE.MeshStandardMaterial({
@@ -1034,6 +1047,10 @@ export function buildArticulatedBeast(
         roughness: 0.68,
         metalness: 0.15,
       });
+  if (!isHologram && emissiveColor !== undefined) {
+    furMat.emissive = new THREE.Color(emissiveColor);
+    furMat.emissiveIntensity = emissiveIntensity;
+  }
 
   const bardingMat = isHologram
     ? furMat
@@ -1086,9 +1103,12 @@ export function buildArticulatedBeast(
   }
 
   if (hasMane) {
+    const maneMat = maneColor !== undefined
+      ? new THREE.MeshStandardMaterial({ color: maneColor, roughness: 0.5, metalness: 0.4 })
+      : bardingMat;
     const mane = new THREE.Mesh(
       new THREE.TorusGeometry(0.18 * s, 0.065 * s, 6, 12),
-      bardingMat,
+      maneMat,
     );
     mane.name = 'mane';
     mane.position.set(0, 0.11 * s, 0.31 * s);
@@ -1112,6 +1132,16 @@ export function buildArticulatedBeast(
   );
   snout.position.set(0, -0.01 * s, 0.2 * s);
   head.add(cranium, snout);
+
+  if (hasHorns) {
+    const hornMat = new THREE.MeshStandardMaterial({ color: hornColor, roughness: 0.35, metalness: 0.55 });
+    for (const side of [-1, 1]) {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.04 * s, 0.22 * s, 5), hornMat);
+      horn.position.set(side * 0.09 * s, 0.2 * s, 0.04 * s);
+      horn.rotation.z = side * -0.45;
+      head.add(horn);
+    }
+  }
 
   for (const side of [-1, 1]) {
     const ear = new THREE.Mesh(

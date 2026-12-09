@@ -54,7 +54,8 @@ import {
   ownsArenaWeapon,
 } from '../game/arenaTournamentEngine';
 import { getArenaCircuitRank, nextCircuitRank } from '../game/arenaCircuitEngine';
-import type { ArenaCategory, ArenaWeaponId } from '../game/types';
+import type { ArenaCategory, ArenaWeaponId, RaceInterventionKind } from '../game/types';
+import { listRaceEntrants } from '../game/raceEngine';
 
 interface PolityViewProps {
   campaign: CampaignState;
@@ -116,13 +117,13 @@ interface PolityViewProps {
   onExperimentGenetics: (slaveId: string) => void;
   onFinanceAction: (action: 'borrow_personal' | 'repay_personal' | 'borrow_imperial' | 'repay_imperial' | 'embezzle' | 'invest', amount: number) => void;
   onInterrogatePrisoner: (prisonerId: string, techniqueId: string) => void;
-  onViewInterrogation3D: (prisonerName: string, techniqueName: string) => void;
+  onViewInterrogation3D: (prisonerName: string, techniqueId: string) => void;
   onViewBeastLab3D: (beastId: string) => void;
   onMakeExample: (prisonerId: string) => void;
   onBeastInterrogation: (prisonerId: string, beastId: string) => void;
   onApplyZersetzung: (targetId: string, targetKind: 'agent' | 'heir' | 'slave', techniqueId: string) => void;
   onViewZersetzung3D: (targetName: string, techniqueId: string, techniqueName: string) => void;
-  onViewTortureDungeon3D: () => void;
+  onViewTortureDungeon3D: (techniqueId?: string) => void;
   onPerformTortureAct: (description: string, targetNationId: string) => void;
   onRequestNewIdentity: () => { ok: boolean; message: string };
   onViewBeastZoo3D: () => void;
@@ -163,6 +164,7 @@ interface PolityViewProps {
   onCloneBeast: (beastId: string) => void;
   onStartTournament: (category: ArenaCategory, fighterKey: string, wager: number) => void;
   onResolveTournament: (allRounds: boolean) => void;
+  onPlaceTournamentBet: (fighterKey: string, amount: number, kind: 'win' | 'spectacle') => { ok: boolean; message: string };
   onBuyArenaWeapon: (weaponId: ArenaWeaponId) => void;
   onEquipArenaWeapon: (fighterKey: string, weaponId: ArenaWeaponId) => void;
   onRequestMissionAlly: (
@@ -206,6 +208,10 @@ interface PolityViewProps {
   onAdoptLinguaFranca: () => void;
   onOpenCompanionGuide: () => void;
   onOpenImperialBriefing: () => void;
+  onStartRace: (playerKey: string, wager: number, unleashHellhound: boolean) => { ok: boolean; message: string };
+  onResolveRace: () => { ok: boolean; message: string };
+  onInterveneRace: (kind: RaceInterventionKind, targetKey: string) => { ok: boolean; message: string };
+  onOpenRace3D: () => void;
   onExplore3DWorld?: () => void;
 }
 
@@ -313,6 +319,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onCloneBeast,
   onStartTournament,
   onResolveTournament,
+  onPlaceTournamentBet,
+  onStartRace,
+  onResolveRace,
+  onInterveneRace,
+  onOpenRace3D,
   onBuyArenaWeapon,
   onEquipArenaWeapon,
   onRequestMissionAlly,
@@ -379,6 +390,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const [arenaCategory, setArenaCategory] = useState<ArenaCategory>('beast_venatio');
   const [arenaFighterKey, setArenaFighterKey] = useState<string>('');
   const [arenaWager, setArenaWager] = useState<number>(100);
+  const [tournamentBetKey, setTournamentBetKey] = useState<string>('');
 
   // Vetting inquiry local feedback
   const [vetFeedback, setVetFeedback] = useState<string | null>(campaign.vetting.verdictNote);
@@ -398,6 +410,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const [newCitizenRole, setNewCitizenRole] = useState<'legifer' | 'civis_merchant' | 'civis_gladiator'>('civis_merchant');
   const [recruitFeedback, setRecruitFeedback] = useState<string | null>(null);
   const [candidateSet, setCandidateSet] = useState<VettingCandidate[]>(() => suggestCitizenCandidates(campaign, 3));
+  const raceEntrants = listRaceEntrants(campaign);
+  const [raceEntrantKey, setRaceEntrantKey] = useState<string>(() => raceEntrants[0]?.key ?? '');
+  const [raceWager, setRaceWager] = useState<number>(100);
+  const [raceHellhound, setRaceHellhound] = useState<boolean>(false);
   const [candidateLoading, setCandidateLoading] = useState(false);
 
   // Gemini Autonomous Multi-Agent Collaboration state
@@ -423,6 +439,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const currentOffice = getOfficeDef(campaign.currentOfficeId);
   const moral = getMoralAlignmentInfo(campaign.ethicalScore);
   const arenaRecord = getArenaRecord(campaign);
+  const raceRecord = campaign.raceRecord;
+  const lastRace = campaign.lastRace ?? null;
+  const selectedRaceEntrant = raceEntrants.find((e) => e.key === raceEntrantKey) ?? raceEntrants[0] ?? null;
   const arenaTournament = campaign.arenaTournament ?? null;
   const arenaEligible = listEligibleFighters(campaign, arenaCategory);
   const arenaDemand = campaign.imperatorArenaDemand ?? null;
@@ -891,7 +910,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
             <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
               <InterrogationEmblem className="w-4 h-4" /> Torture Dungeon ({campaign.prisoners.length})
             </h3>
-            <button type="button" onClick={onViewTortureDungeon3D} className="px-2.5 py-1 rounded border border-[#8C3B3B] bg-[#2B1517] text-[#F08E8E] text-[10px] font-display uppercase hover:border-[#E55365]">
+            <button type="button" onClick={() => onViewTortureDungeon3D()} className="px-2.5 py-1 rounded border border-[#8C3B3B] bg-[#2B1517] text-[#F08E8E] text-[10px] font-display uppercase hover:border-[#E55365]">
               View 3D Dungeon
             </button>
           </div>
@@ -909,25 +928,27 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 ) : (
                   <>
                     <div className="flex flex-wrap gap-1.5">
-                      {TORTURE_TECHNIQUES.filter((tech) => !tech.requiresOffice || canUseOffice(campaign, tech.requiresOffice)).map((tech) => {
-                        const locked = false;
-                        return (
+                      {TORTURE_TECHNIQUES.filter((tech) => !tech.requiresOffice || canUseOffice(campaign, tech.requiresOffice)).map((tech) => (
+                        <span key={tech.id} className="inline-flex overflow-hidden rounded border border-[#6E487D]">
                           <button
-                            key={tech.id}
                             type="button"
-                            disabled={locked}
-                            title={tech.description}
+                            title={`${tech.description} — apply now`}
                             onClick={() => onInterrogatePrisoner(prisoner.id, tech.id)}
-                            className={`px-2 py-1 rounded text-[10px] font-display uppercase border ${
-                              locked
-                                ? 'border-[#3B322B] bg-[#121016] text-[#786E62] opacity-50'
-                                : 'border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] hover:border-[#B778D6]'
-                            }`}
+                            className="px-2 py-1 text-[10px] font-display uppercase border-r border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] hover:bg-[#2A1D33]"
                           >
                             {tech.name}
                           </button>
-                        );
-                      })}
+                          <button
+                            type="button"
+                            title={`Watch ${tech.name} in the 3D dungeon`}
+                            aria-label={`Watch ${tech.name} in the 3D dungeon`}
+                            onClick={() => onViewTortureDungeon3D(tech.id)}
+                            className="px-1.5 py-1 text-[10px] font-display uppercase bg-[#2B1517] text-[#F08E8E] hover:bg-[#3B1D20]"
+                          >
+                            ▶
+                          </button>
+                        </span>
+                      ))}
                     </div>
                     <button
                       type="button"
@@ -950,7 +971,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     })()}
                     <button
                       type="button"
-                      onClick={() => onViewInterrogation3D(prisoner.name, TORTURE_TECHNIQUES[0].name)}
+                      onClick={() => onViewInterrogation3D(prisoner.name, TORTURE_TECHNIQUES[0].id)}
                       className="w-full px-2.5 py-1.5 rounded border border-[#B83232] bg-[#2B1517] text-[#F08E8E] text-[10px] font-display uppercase hover:border-[#E55365]"
                     >
                       View 3D Interrogation
@@ -3368,6 +3389,158 @@ export const PolityView: React.FC<PolityViewProps> = ({
       {/* TAB: ROMAN GLADIATOR GAMES, PETS & WILD ANIMALS MENAGERIE */}
       {subTab === 'arena' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <section className="lg:col-span-12 gothic-panel rounded-lg p-4 space-y-3 border-[#6E5327]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#3B322B] pb-2">
+              <div>
+                <div className="font-mono-num text-[10px] uppercase tracking-[0.22em] text-[#C89B54]">Ludi Cursus · The Beast &amp; Household Race</div>
+                <h3 className="font-display text-base font-bold text-[#F5DBA0] mt-0.5">Five lanes. One finish. Everyone you own is eligible.</h3>
+              </div>
+              <div className="flex flex-wrap gap-2 font-mono-num text-[10px] text-[#A39887]">
+                <span className="rounded border border-[#3B322B] bg-[#121016] px-2 py-1">Held <strong className="text-[#F5DBA0]">{raceRecord?.racesHeld ?? 0}</strong></span>
+                <span className="rounded border border-[#3B322B] bg-[#121016] px-2 py-1">Won <strong className="text-[#7CE0C9]">{raceRecord?.racesWon ?? 0}</strong></span>
+                <span className="rounded border border-[#3B322B] bg-[#121016] px-2 py-1">Crowd <strong className="text-[#D4A44A]">{raceRecord?.crowdFervor ?? 0}</strong></span>
+                <span className="rounded border border-[#3B322B] bg-[#121016] px-2 py-1">High spectacle <strong className="text-[#E6C7F5]">{raceRecord?.spectacleHigh ?? 0}</strong></span>
+                <span className="rounded border border-[#3B322B] bg-[#121016] px-2 py-1">Streak <strong className="text-[#7CE0C9]">{raceRecord?.streak ?? 0}</strong></span>
+                <span className="rounded border border-[#3B322B] bg-[#121016] px-2 py-1">Mob patience <strong className={(raceRecord?.crowdBoredom ?? 0) >= 5 ? 'text-[#F08E8E]' : 'text-[#D4A44A]'}>{100 - (raceRecord?.crowdBoredom ?? 0)}</strong></span>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-[#C6BAA6] leading-relaxed">
+              Beasts, cross-breeds, heirs, spouses and slaves run five lanes. Mutations change the rig and the gait; starved racers sprint early and collapse late; overfed racers are slow and hilarious. Loose a starving hellhound and the pack runs faster — the slowest gets chewed.
+            </p>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              <div className="rounded border border-[#3B322B] bg-[#121016] p-3 space-y-2">
+                <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Your Racer</div>
+                {raceEntrants.length === 0 ? (
+                  <p className="text-xs text-[#F08E8E]">No eligible racers. Tame a beast, take a spouse, breed an heir or keep a slave alive.</p>
+                ) : (
+                  <>
+                    <select
+                      value={selectedRaceEntrant?.key ?? ''}
+                      onChange={(e) => setRaceEntrantKey(e.target.value)}
+                      className="w-full rounded border border-[#4A3E33] bg-[#0D0B10] px-2 py-1.5 text-xs text-[#EAE1D0]"
+                    >
+                      {raceEntrants.map((e) => (
+                        <option key={e.key} value={e.key}>
+                          {e.name} · {e.kind} · speed {e.speed}
+                        </option>
+                      ))}
+                    </select>
+                    {selectedRaceEntrant && (
+                      <div className="space-y-1.5">
+                        <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono-num text-[10px] text-[#A39887]">
+                          <span>Speed <strong className="text-[#F5DBA0]">{selectedRaceEntrant.speed}</strong></span>
+                          <span>Stamina <strong className="text-[#F5DBA0]">{selectedRaceEntrant.stamina}</strong></span>
+                          <span>Comedy <strong className="text-[#E6C7F5]">{selectedRaceEntrant.comedy}</strong></span>
+                          <span>Humiliation <strong className="text-[#F08E8E]">{selectedRaceEntrant.humiliation}</strong></span>
+                          <span>Hunger <strong className="text-[#F08E8E]">{selectedRaceEntrant.hunger}</strong></span>
+                          <span>Fatness <strong className="text-[#D4A44A]">{selectedRaceEntrant.fatness}</strong></span>
+                        </div>
+                        <p className="text-[10px] text-[#C6BAA6] leading-snug">{selectedRaceEntrant.entrantNote}</p>
+                        <div className="flex flex-wrap gap-1">
+                          {selectedRaceEntrant.spectacleTags.slice(0, 8).map((tag) => (
+                            <span key={tag} className="rounded border border-[#3B322B] px-1.5 py-0.5 font-mono-num text-[9px] text-[#8AC4B8]">{tag}</span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+
+              <div className="rounded border border-[#3B322B] bg-[#121016] p-3 space-y-2">
+                <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Stake &amp; Cruelty</div>
+                <label className="block text-[10px] text-[#A39887]">
+                  Wager (DA)
+                  <input
+                    type="number"
+                    min={10}
+                    max={1000}
+                    step={10}
+                    value={raceWager}
+                    onChange={(e) => setRaceWager(Math.max(10, Math.min(1000, Number(e.target.value) || 10)))}
+                    className="mt-1 w-full rounded border border-[#4A3E33] bg-[#0D0B10] px-2 py-1.5 text-xs text-[#EAE1D0]"
+                  />
+                </label>
+                <label className="flex items-start gap-2 text-[10px] text-[#C6BAA6]">
+                  <input
+                    type="checkbox"
+                    checked={raceHellhound}
+                    onChange={(e) => setRaceHellhound(e.target.checked)}
+                    className="mt-0.5"
+                  />
+                  <span>Loose a starving hellhound behind the pack. All racers run faster; the slowest gets chewed. <span className="text-[#F08E8E]">−5 Ethics, +suspicion</span></span>
+                </label>
+                <div className="font-mono-num text-[10px] text-[#8B7B63]">
+                  Entry 60 DA · Purse {300 + (raceRecord?.racesWon ?? 0) * 40} DA · wager refunded x2 on a win
+                </div>
+                <button
+                  type="button"
+                  disabled={!selectedRaceEntrant || campaign.dinarii < 60 + raceWager}
+                  onClick={() => {
+                    if (!selectedRaceEntrant) return;
+                    const res = onStartRace(selectedRaceEntrant.key, raceWager, raceHellhound);
+                    if (!res.ok) return;
+                  }}
+                  className="w-full py-2.5 rounded bg-[#D4A44A] hover:bg-[#E5B85C] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-[0.18em] disabled:opacity-40"
+                >
+                  Open the Ludi Cursus
+                </button>
+                {lastRace?.status === 'running' && (
+                  <button
+                    type="button"
+                    onClick={onOpenRace3D}
+                    className="w-full py-2 rounded border border-[#3EE8D2] bg-[#0F2A2B] text-[#7CE0C9] font-display text-[11px] uppercase tracking-wider"
+                  >
+                    Resume the Running Race
+                  </button>
+                )}
+              </div>
+
+              <div className="rounded border border-[#3B322B] bg-[#121016] p-3 space-y-2">
+                <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Last Race</div>
+                {!lastRace ? (
+                  <p className="text-[11px] text-[#A39887]">No race run yet. The crowd is waiting.</p>
+                ) : (
+                  <>
+                    <div className="font-display text-sm text-[#F5DBA0]">
+                      {lastRace.status === 'resolved' ? (lastRace.finish[0] === lastRace.playerKey ? 'Victory' : 'Defeat') : 'In progress'}
+                    </div>
+                    {lastRace.status === 'resolved' ? (
+                      <>
+                        <div className="space-y-0.5">
+                          {lastRace.finish.slice(0, 5).map((key, rank) => {
+                            const e = lastRace.entrants.find((x) => x.key === key);
+                            return (
+                              <div key={key} className="flex justify-between font-mono-num text-[10px] text-[#C6BAA6]">
+                                <span>{rank + 1}. {e?.name ?? key}{e?.alive === false ? ' (dead)' : ''}</span>
+                                <span className="text-[#D4A44A]">{e?.kind ?? ''}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <div className="font-mono-num text-[10px] text-[#A39887]">
+                          Spectacle {lastRace.spectacle} · Imperator {lastRace.imperatorScore} · Prize +{lastRace.prizePaid} DA
+                        </div>
+                        <p className="text-[10px] text-[#C6BAA6] leading-snug">{lastRace.imperatorReaction}</p>
+                        <button
+                          type="button"
+                          onClick={onOpenRace3D}
+                          className="w-full py-1.5 rounded border border-[#6E5327] bg-[#241B14] text-[#F5DBA0] font-display text-[10px] uppercase tracking-wider"
+                        >
+                          Replay the Finish in 3D
+                        </button>
+                      </>
+                    ) : (
+                      <p className="text-[11px] text-[#C6BAA6]">The race is on the sand. Open the track to intervene.</p>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          </section>
+
           {/* Left 5 Cols: Amphitheatrum Atlantidis (Roman Gladiator Games) */}
           <section className="lg:col-span-5 gothic-panel rounded-lg p-5 space-y-4">
             <div className="border-b border-[#3B322B] pb-3">
@@ -3747,6 +3920,35 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       {f.name} ({f.power})
                     </span>
                   ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 border-t border-[#2F2823] pt-2">
+                  <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54]">Fight bet:</span>
+                  <select
+                    value={tournamentBetKey || arenaTournament.fighters[0]?.key || ''}
+                    onChange={(e) => setTournamentBetKey(e.target.value)}
+                    className="rounded border border-[#4A3E33] bg-[#0D0B10] px-2 py-1 text-[11px] text-[#EAE1D0]"
+                  >
+                    {arenaTournament.fighters.map((f) => (
+                      <option key={f.key} value={f.key}>{f.name} ({f.power})</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => onPlaceTournamentBet(tournamentBetKey || arenaTournament.fighters[0]?.key || '', 50, 'win')}
+                    className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#241B14] text-[#F5DBA0]"
+                  >
+                    Win 50
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onPlaceTournamentBet(tournamentBetKey || arenaTournament.fighters[0]?.key || '', 50, 'spectacle')}
+                    className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]"
+                  >
+                    Spectacle 50
+                  </button>
+                  <span className="font-mono-num text-[9px] text-[#8B7B63]">
+                    {arenaTournament.bets?.length ?? 0} side bet(s)
+                  </span>
                 </div>
                 {arenaTournament.rounds.map((r) => (
                   <div key={r.round} className="text-xs text-[#C6BAA6] border-t border-[#2F2823] pt-2">

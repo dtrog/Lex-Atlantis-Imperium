@@ -12,6 +12,7 @@ import {
   isHybridBeast,
   listEligibleFighters,
   ownsArenaWeapon,
+  placeTournamentBet,
   resolveTournament,
   snapshotFighter,
   startTournament,
@@ -366,4 +367,18 @@ test('arena weapons expose a full comical + martial range', () => {
   assert.ok(ids.includes('gladius') && ids.includes('falx'));
   const comical = ARENA_WEAPONS.filter((w) => w.comical);
   assert.ok(comical.length >= 2);
+});
+test('tournament side bets settle against the final card', () => {
+  const campaign = createInitialCampaign(PROFILE);
+  const player = listEligibleFighters(campaign, 'beast_venatio')[0];
+  assert.ok(player);
+  const started = startTournament(campaign, 'beast_venatio', player.key, 50);
+  assert.equal(started.ok, true, started.message);
+  const bet = placeTournamentBet(started.state, player.key, 50, 'win');
+  assert.equal(bet.ok, true, bet.message);
+  assert.equal(bet.state.arenaTournament?.bets?.length, 1);
+  const resolved = resolveTournament(bet.state);
+  assert.equal(resolved.ok, true);
+  assert.equal(resolved.state.arenaTournament?.bets?.length, 1);
+  assert.equal(typeof resolved.state.arenaTournament?.bets?.[0].won, 'boolean');
 });

@@ -1,6 +1,7 @@
 import { appendCulturaeEvent } from './culturaeEngine';
 import { getMoralAlignmentInfo } from './lifeSimEngine';
 import { getOfficeDef } from './polityEngine';
+import { throneRegister } from './imperatorTemperament';
 import { CampaignState, ImperialLaw, MissionType } from './types';
 
 export type AudienceAuthorityId =
@@ -148,6 +149,7 @@ export function buildFallbackAudienceOutcome(
   const authority = getAuthorityDef(authorityId);
   const office = getOfficeDef(campaign.currentOfficeId);
   const moral = getMoralAlignmentInfo(campaign.ethicalScore);
+  const throne = throneRegister(campaign.imperatorWickedness);
   const honorific = campaign.profile.gender === 'female' ? 'Domina' : 'Dominus';
   const cleanPetition = petition.trim() || authority.quickPrompts[agenda];
 
@@ -199,7 +201,7 @@ export function buildFallbackAudienceOutcome(
       verdict,
       speakerName: authority.speakerName,
       speakerTitle: authority.latinTitle,
-      speech: `“${honorific} ${campaign.profile.name} (${office.title}), ${authority.name} has weighed your proposed amendment under ${authority.clauseRef}. Given your standing as ${moral.title}, we authorize '${law.title}' (${law.clauseCode}) for immediate placement on the Senate legislative docket.”`,
+      speech: `“${honorific} ${campaign.profile.name} (${office.title}), ${authority.name} has weighed your proposed amendment under ${authority.clauseRef}. Given your standing as ${moral.title} and a reputation as ${throne}, we authorize '${law.title}' (${law.clauseCode}) for immediate placement on the Senate legislative docket.”`,
       decreeSummary: `Proposed statute "${law.title}" (${law.clauseCode}) cleared for ratification (+3 Dominance).`,
       dominanceDelta: 3,
       dinariiDelta: 0,
@@ -241,7 +243,7 @@ export function buildFallbackAudienceOutcome(
       verdict,
       speakerName: authority.speakerName,
       speakerTitle: authority.latinTitle,
-      speech: `“Your zeal serves Atlantis, ${honorific} ${campaign.profile.name}. ${authority.name} issues you an official writ: '${mission.title}' against ${targetNation.name}. Complete this operation to claim +${mission.bonusDinarii} bonus Dinarii and advance your standing.”`,
+      speech: `“Your zeal serves Atlantis, ${honorific} ${campaign.profile.name}. ${authority.name} issues you an official writ: '${mission.title}' against ${targetNation.name}. Complete this operation to claim +${mission.bonusDinarii} bonus Dinarii and advance your standing — though the court already knows you as ${throne}.”`,
       decreeSummary: `Commissioned mission "${mission.title}" (+${mission.bonusDinarii} D bounty) ready for deployment.`,
       dominanceDelta: 2,
       dinariiDelta: 25,
@@ -265,7 +267,7 @@ export function buildFallbackAudienceOutcome(
     verdict,
     speakerName: authority.speakerName,
     speakerTitle: authority.latinTitle,
-    speech: `“${honorific} ${campaign.profile.name}, ${authority.name} acknowledges your imperial ambitions under ${authority.clauseRef}. Whether you rule through luminous consensus or ruthless leverage, Atlantis rewards decisive initiative. Take this stipend of ${dinariiGrant} Dinarii and prove your mandate across the theaters.”`,
+    speech: `“${honorific} ${campaign.profile.name}, ${authority.name} acknowledges your imperial ambitions under ${authority.clauseRef}. Whether you rule through luminous consensus or ruthless leverage, Atlantis rewards decisive initiative — and the court knows you as ${throne}. Take this stipend of ${dinariiGrant} Dinarii and prove your mandate across the theaters.”`,
     decreeSummary: `${authority.name} endorsed your ambitions (+${dominanceGrant}% Dominance, +${dinariiGrant} Dinarii).`,
     dominanceDelta: dominanceGrant,
     dinariiDelta: dinariiGrant,
