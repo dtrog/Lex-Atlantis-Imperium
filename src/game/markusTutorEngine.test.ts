@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createInitialCampaign } from './strategyEngine';
+import { normalizeCampaignState } from './saveSystem';
+import {
+  MARKUS_TIER_LABELS,
+  MARKUS_TIER_THRESHOLDS,
+  defaultMarkusAttention,
+  latestMarkusTutorLine,
+  markusCompetence,
+  markusTierForScore,
+  markusTutorLineFor,
+  stepMarkusTutor,
+} from './markusTutorEngine';
+import type { CampaignState } from './types';
+
+const PROFILE = {
+  name: 'Rufus Vex',
+  gender: 'male' as const,
+  roleId: 'tactician' as const,
+  companionId: 'sentinel' as const,
+  sigilId: 'trident' as const,
+  traitIds: ['silver_tongued' as const, 'iron_blooded' as const],
+};
+
+const base = (): CampaignState => createInitialCampaign(PROFILE);
+
+test('a fresh campaign starts with Markus Unnoticed and no escalation', () => {
+  const campaign = base();
+  assert.equal(defaultMarkusAttention().tier, 0);
+  assert.equal(campaign.markusAttention?.tier ?? 0, 0);
+  // Baseline competence sits below the first threshold => step is a no-op.
+  assert.equal(stepMarkusTutor(campaign), campaign);
+});
+
+test('Markus is alignment-neutral — equal competence, opposite ethics, same tier', () => {
+  const good = { ...base(), ethicalScore: 90, dominance: 55 };
+  const evil = { ...base(), ethicalScore: -90, dominance: 55 };
+  assert.equal(markusCompetence(good).score, markusCompetence(evil).score);
+  assert.equal(
+    markusTierForScore(markusCompetence(good).score),
+    markusTierForScore(markusCompetence(evil).score)
+  );
+  assert.equal(
+    stepMarkusTutor(good).markusAttention?.tier,
+    stepMarkusTutor(evil).markusAttention?.tier
+  );
+});
+
+test('competence rises with dominance, office, deeds, laws and arena wins', () => {
+  const baseline = markusCompetence(base()).score;
+  const risen = markusCompetence({
+    ...base(),
+    dominance: 80,
+    currentOfficeId: 'imperator',
+    deeds: [
+      {
+        id: 'd1',
+        kind: 'execution',
+        label: 'Executed an enemy',
+        epithet: 'Executioner',
+        ethical: -18,
+        cycle: 3,
+        note: 'x',
+      },
+    ],
+    imperialDictates: ['lex_ultima'],
+    enactedLawIds: ['total_defense'],
+    gladiatorWins: 6,
+  }).score;
+  assert.ok(risen > baseline, `${risen} should exceed ${baseline}`);
+});
+
+test('tier thresholds map correctly and clamp non-finite input', () => {
+  assert.equal(markusTierForScore(-50), 0);
+  assert.equal(markusTierForScore(MARKUS_TIER_THRESHOLDS[1]), 1);
+  assert.equal(markusTierForScore(MARKUS_TIER_THRESHOLDS[2]), 2);
+  assert.equal(markusTierForScore(MARKUS_TIER_THRESHOLDS[3]), 3);
+  assert.equal(markusTierForScore(MARKUS_TIER_THRESHOLDS[4]), 4);
+  // Non-finite scores degrade safely rather than over-rewarding a corrupt save.
+  assert.equal(markusTierForScore(Number.POSITIVE_INFINITY), 0);
+  assert.equal(markusTierForScore(Number.NaN), 0);
+  assert.equal(MARKUS_TIER_LABELS[0], 'Unnoticed');
+  assert.equal(MARKUS_TIER_LABELS[4], 'Instrument');
+  assert.equal(markusTutorLineFor(0, base()), null);
+});
+
+test('Markus escalates on competence and never demotes', () => {
+  const modest = stepMarkusTutor({ ...base(), dominance: 30 });
+  assert.equal(modest.markusAttention?.tier, 1);
+  assert.equal(modest.markusTutorFeed?.length, 1);
+  assert.equal(modest.markusAttention?.noticeCount, 1);
+  assert.equal(modest.markusAttention?.lastTutorCycle, modest.cycle);
+
+  // Same competence: no second escalation, same reference.
+  assert.equal(stepMarkusTutor(modest), modest);
+
+  // A leap: escalates to the top tier and appends exactly one new line.
+  const ascended = stepMarkusTutor({ ...modest, dominance: 100, currentOfficeId: 'imperator' });
+  assert.equal(ascended.markusAttention?.tier, 4);
+  assert.equal(ascended.markusTutorFeed?.length, 2);
+  assert.equal(ascended.markusAttention?.noticeCount, 2);
+
+  // Falling back down does not demote and adds no line.
+  const fallen = stepMarkusTutor({ ...ascended, dominance: 0, currentOfficeId: 'aspirans' });
+  assert.equal(fallen.markusAttention?.tier, 4);
+  assert.equal(fallen.markusTutorFeed?.length, 2);
+});
+
+test('the tutor feed is capped and the latest line is retrievable', () => {
+  const seeded: CampaignState = {
+    ...base(),
+    dominance: 30,
+    markusTutorFeed: Array.from({ length: 12 }, (_, i) => ({
+      id: `old_${i}`,
+      cycle: i,
+      tier: 1 as const,
+      text: `old line ${i}`,
+    })),
+  };
+  const stepped = stepMarkusTutor(seeded);
+  assert.equal(stepped.markusTutorFeed?.length, 12);
+  const newest = stepped.markusTutorFeed![stepped.markusTutorFeed!.length - 1];
+  assert.equal(newest.id, `markus_${seeded.cycle}_1`);
+  assert.equal(latestMarkusTutorLine(stepped)?.id, newest.id);
+  assert.equal(latestMarkusTutorLine(base()), null);
+});
+
+test('an old save without Markus fields normalizes to a safe default', () => {
+  const legacy = { ...base() } as CampaignState;
+  delete legacy.markusAttention;
+  delete legacy.markusTutorFeed;
+  const normalized = normalizeCampaignState(legacy);
+  assert.equal(normalized.markusAttention?.tier, 0);
+  assert.deepEqual(normalized.markusTutorFeed, []);
+});

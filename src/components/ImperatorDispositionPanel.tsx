@@ -1,6 +1,7 @@
 import React from 'react';
 import type { CampaignState } from '../game/types';
 import { getImperatorMood, imperatorWickedness } from '../game/imperatorTemperament';
+import { markusCompetence, MARKUS_TIER_LABELS, MARKUS_TIER_THRESHOLDS } from '../game/markusTutorEngine';
 
 interface ImperatorDispositionPanelProps {
   campaign: CampaignState;
@@ -48,6 +49,19 @@ export const ImperatorDispositionPanel: React.FC<ImperatorDispositionPanelProps>
   const mood = getImperatorMood(wickedness);
   const meta = MOOD_META[mood];
   const marker = Math.max(0, Math.min(100, (wickedness + 100) / 2));
+  const attentionTier = campaign.markusAttention?.tier ?? 0;
+  const competence = markusCompetence(campaign);
+  const latestTutor =
+    campaign.markusTutorFeed && campaign.markusTutorFeed.length > 0
+      ? campaign.markusTutorFeed[campaign.markusTutorFeed.length - 1]
+      : null;
+  const tierLabel = MARKUS_TIER_LABELS[attentionTier];
+  const prevThreshold = MARKUS_TIER_THRESHOLDS[attentionTier] ?? 0;
+  const nextThreshold = MARKUS_TIER_THRESHOLDS[attentionTier + 1] ?? 108;
+  const attentionProgress = Math.max(
+    0,
+    Math.min(100, ((competence.score - prevThreshold) / Math.max(1, nextThreshold - prevThreshold)) * 100)
+  );
 
   return (
     <section className={'gothic-panel rounded-lg p-3.5 border ' + meta.border + ' ' + meta.bg} aria-label="Imperator disposition">
@@ -93,6 +107,23 @@ export const ImperatorDispositionPanel: React.FC<ImperatorDispositionPanelProps>
             style={{ width: Math.max(0, Math.min(100, ((campaign.imperatorArenaFavor ?? 0) + 100) / 3)) + '%' }}
           />
         </div>
+      </div>
+      <div className="mt-2 rounded border border-[#3B322B] bg-[#121016] px-2 py-1.5">
+        <div className="flex items-center justify-between font-mono-num text-[10px]">
+          <span className="uppercase tracking-wider text-[#C89B54]">Markus Vellus · Attention</span>
+          <span className="text-[#F5DBA0]">
+            {tierLabel} <span className="text-[#8B7B63]">({Math.round(competence.score)})</span>
+          </span>
+        </div>
+        <div className="mt-1 h-1.5 rounded-full overflow-hidden border border-[#3B322B] bg-[#15121A]">
+          <span
+            className="block h-full bg-gradient-to-r from-[#7A5E2A] to-[#D4A44A]"
+            style={{ width: attentionProgress + '%' }}
+          />
+        </div>
+        {latestTutor && (
+          <p className="mt-1 text-[10px] text-[#C6BAA6] italic leading-snug">{latestTutor.text}</p>
+        )}
       </div>
       <p className="text-[10px] text-[#8B7B63] mt-1.5">
         Markus Vellus is neutral to wickedness — he cares whether a plan is deniable, efficient and low-blowback, not whether it is kind.

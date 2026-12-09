@@ -1880,6 +1880,29 @@ export interface MaintenanceObligation {
   missedCycles?: number;
 }
 
+/** How closely Markus Vellus is watching and steering the player (alignment-neutral). */
+export type MarkusTier = 0 | 1 | 2 | 3 | 4;
+
+/** Markus's escalating attention state. He never demotes once a tier is earned. */
+export interface MarkusAttentionState {
+  /** 0 Unnoticed → 1 Noticed → 2 Tutored → 3 Patron → 4 Instrument. */
+  tier: MarkusTier;
+  /** How many times Markus has escalated his attention. */
+  noticeCount: number;
+  /** Cycle of the most recent tutor escalation. */
+  lastTutorCycle: number;
+  /** Ids of tutor lines already shown, so they are not repeated. */
+  seenLineIds: string[];
+}
+
+/** One of Markus Vellus's escalating tutor lines (Shadow Chancellor, §2.10). */
+export interface MarkusTutorLine {
+  id: string;
+  cycle: number;
+  tier: MarkusTier;
+  text: string;
+}
+
 export interface CampaignState {
   profile: CharacterProfile;
   cycle: number;
@@ -1919,6 +1942,10 @@ export interface CampaignState {
   resolvedChapterIds: string[];
   lastNarrativeOutcome: string | null;
   markusBriefing: string;
+  /** Markus Vellus's escalating, alignment-neutral attention toward the player. */
+  markusAttention?: MarkusAttentionState;
+  /** Markus's tutor escalations, newest last (capped to the last 12). */
+  markusTutorFeed?: MarkusTutorLine[];
   stats: {
     siegesWon: number;
     regulatorsAssassinated: number;

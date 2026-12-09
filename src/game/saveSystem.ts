@@ -697,6 +697,18 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   // Context-dependent: the archive's `extraLaws` array is the fallback when an
   // old slot has no custom laws of its own. Handled after the registry pass.
   imperatorArenaFavor: (value) => finiteNumber(value, 0),
+  markusAttention: (value) => {
+    const raw = isRawRecord(value) ? value : {};
+    const tierValue = finiteNumber(raw.tier, 0);
+    const tier = tierValue >= 4 ? 4 : tierValue >= 3 ? 3 : tierValue >= 2 ? 2 : tierValue >= 1 ? 1 : 0;
+    return {
+      tier,
+      noticeCount: finiteNumber(raw.noticeCount, 0),
+      lastTutorCycle: finiteNumber(raw.lastTutorCycle, 0),
+      seenLineIds: stringArray(raw.seenLineIds).slice(-32),
+    };
+  },
+  markusTutorFeed: (value) => objectArray(value).slice(-12),
   raceRecord: (value) => {
     const record = isRawRecord(value) ? value : {};
     return {
