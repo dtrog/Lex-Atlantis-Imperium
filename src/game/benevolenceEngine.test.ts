@@ -74,20 +74,22 @@ test('humanitarian aid, healing, and rehabilitation are the gentle hand', () => 
   assert.ok(rehab.state.asylumInmates[0].criminalRecord < 60);
 });
 
-test('alliances are natural with nations of matching moral character', () => {
+test('alliances are priced on leverage, not moral character (§0.5)', () => {
   const goodState: CampaignState = { ...createInitialCampaign(PROFILE), dinarii: 500, ethicalScore: 60 };
-  const goodNation = goodState.nations.find((n) => n.moralStance === 'good' && n.stance !== 'allied')!;
-  const res = proposeAlliance(goodState, goodNation.id);
-  assert.equal(res.ok, true);
-  assert.ok(res.state.dinarii > goodState.dinarii - 100, 'matching alliance is discounted');
-
   const evilState: CampaignState = { ...createInitialCampaign(PROFILE), dinarii: 500, ethicalScore: -60 };
-  const evilNation = evilState.nations.find((n) => n.moralStance === 'evil')!;
-  assert.equal(proposeAlliance(evilState, evilNation.id).ok, true, 'evil allies with evil');
+  const target = goodState.nations.find((n) => n.stance !== 'allied' && n.stance !== 'subjugated')!;
 
-  // Good cannot cheaply ally evil.
-  const goodVsEvil = proposeAlliance({ ...goodState, dinarii: 100 }, goodState.nations.find((n) => n.moralStance === 'evil')!.id);
-  assert.equal(goodVsEvil.ok, false, 'good vs evil alliance is too costly at low funds');
+  const goodRes = proposeAlliance(goodState, target.id);
+  const evilRes = proposeAlliance(evilState, target.id);
+  assert.equal(goodRes.ok, true);
+  assert.equal(evilRes.ok, true);
+  // Same cost and same purse regardless of moral character.
+  assert.equal(goodState.dinarii - goodRes.state.dinarii, 150);
+  assert.equal(evilState.dinarii - evilRes.state.dinarii, 150);
+  assert.equal(goodRes.state.dinarii, evilRes.state.dinarii);
+
+  // Insufficient funds still blocks, for any moral character.
+  assert.equal(proposeAlliance({ ...goodState, dinarii: 100 }, target.id).ok, false);
 });
 
 test('abolishEugenics is idempotent — no repeat ethical-score farm', () => {

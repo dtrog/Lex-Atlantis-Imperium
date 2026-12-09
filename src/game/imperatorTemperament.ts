@@ -3,10 +3,11 @@
  * Imperium, and above all the Amphitheatrum.
  *
  * `imperatorWickedness` runs -100 (benevolent reformer) to +100 (sadistic
- * tyrant). It is rolled once at game start and then drifted each cycle:
- * a besieged Imperium makes its ruler cruel; Markus Vellus's Machiavellian
- * counsel pulls toward cold pragmatism; and the sovereign's own good or evil
- * example bends the throne after them.
+ * tyrant). It is rolled once at game start and then drifted each cycle by the
+ * world alone: a besieged Imperium makes its ruler cruel, and a realm with no
+ * enemies drifts toward mercy. Doctrine (§0.5 Lex Suprematia Imperatoris) says
+ * no ethical scaffold — including the sovereign's own ethical score — bends the
+ * throne, so a good player's virtue no longer softens the Imperator.
  *
  * The arena reads it directly: a sadistic Imperator savours brutality and
  * monstrous bouts, a benevolent one turns away in disgust, and the crowd's
@@ -51,10 +52,12 @@ export function stepImperatorTemperament(campaign: CampaignState): CampaignState
   if (campaign.oppositionPower >= 60) target += 15;
   if (campaign.imperialSuspicion >= 40) target += 5;
 
-  // The sovereign's own virtue bends the throne back toward benevolence (up to -30).
-  target -= 30 * (clamp(campaign.ethicalScore, 0, 100) / 100);
+  // §0.5 — virtue is advisory, not a lever on the throne. The sovereign's
+  // ethical score no longer bends the Imperator toward benevolence; only the
+  // world (hostility, opposition, suspicion) and the starting disposition do.
 
-  // A realm with no enemies at all drifts toward mercy.
+  // A realm with no enemies at all drifts toward mercy (a world state, not a
+  // moral one).
   if (hostileCount === 0) target -= 15;
 
   // Move toward the target by a bounded step, clamped to the full range.

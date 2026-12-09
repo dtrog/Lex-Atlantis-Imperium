@@ -46,18 +46,20 @@ test('a threatened Imperium makes the Imperator crueller', () => {
   assert.ok(imperatorWickedness(next) < 100, 'a homeostat steps toward the target, not to 100 in one cycle');
 });
 
-test('a good sovereign tempers the Imperator when the realm is at peace', () => {
+test('the sovereign\'s virtue no longer bends the throne (§0.5)', () => {
   const base = createInitialCampaign(PROFILE);
-  const peaceful: CampaignState = {
-    ...base,
-    imperatorWickedness: 10,
-    ethicalScore: 100,
-    oppositionPower: 10,
+  const world = {
+    oppositionPower: 20,
     imperialSuspicion: 0,
-    nations: base.nations.map((n) => ({ ...n, stance: 'neutral' as const })),
+    nations: base.nations.map((n) => ({ ...n, stance: 'hostile' as const })),
   };
-  const next = stepImperatorTemperament(peaceful);
-  assert.ok(imperatorWickedness(next) < 10, 'a good sovereign should bend the throne toward good');
+  const good: CampaignState = { ...base, imperatorWickedness: 0, ethicalScore: 100, ...world };
+  const evil: CampaignState = { ...base, imperatorWickedness: 0, ethicalScore: -100, ...world };
+  // Same world, opposite ethics → identical temperament. Virtue is advisory.
+  assert.equal(
+    imperatorWickedness(stepImperatorTemperament(good)),
+    imperatorWickedness(stepImperatorTemperament(evil))
+  );
 });
 
 test('the homeostat moves by a bounded step, both up and down', () => {
@@ -81,7 +83,7 @@ test('the homeostat moves by a bounded step, both up and down', () => {
     imperialSuspicion: 0,
     nations: base.nations.map((n) => ({ ...n, stance: 'neutral' as const })),
   };
-  assert.equal(imperatorWickedness(stepImperatorTemperament(peaceful)), -4, 'peace + virtue steps -4, not to the target at once');
+  assert.equal(imperatorWickedness(stepImperatorTemperament(peaceful)), -4, 'peace steps -4, not to the target at once');
 });
 
 test('wickedness stays clamped to -100..100 across extreme worlds', () => {

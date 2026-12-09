@@ -7,7 +7,6 @@
 import type { CampaignState } from './types';
 import { recordDeed } from './deedsEngine';
 import { addMaintenance } from './maintenance';
-import { moralAffinity, moralAlignment } from './morality';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -202,7 +201,12 @@ export function pardonPrisoners(
   return { state, ok: true, message: `Pardoned ${prisoners.length} prisoner(s).` };
 }
 
-/** Form an alliance — naturally cheaper with nations of matching moral character. */
+/**
+ * Form an alliance — priced on leverage, not moral character. Doctrine §0.5
+ * (no ethical scaffold overrides the Imperator) and §7.4 (barbarian law is
+ * null): an alliance is a transaction of power, and a nation of any moral
+ * character may be bought for the same coin.
+ */
 export function proposeAlliance(
   campaign: CampaignState,
   nationId: string
@@ -211,27 +215,17 @@ export function proposeAlliance(
   if (!nation || nation.stance === 'allied' || nation.stance === 'subjugated') {
     return { state: campaign, ok: false, message: 'Cannot ally that nation.' };
   }
-  const playerMoral = moralAlignment(campaign);
-  const nationMoral = nation.moralStance ?? 'neutral';
-  const affinity = moralAffinity(playerMoral, nationMoral);
-  const cost = Math.round(150 * (1 - affinity * 0.4)); // matching 90 · adjacent 120 · opposite 150
+  const cost = 150;
   if (campaign.dinarii < cost) return { state: campaign, ok: false, message: `Requires ${cost} DA (have ${campaign.dinarii}).` };
 
-  const natural = affinity >= 1;
-  const goodPlayer = playerMoral === 'good';
   const state: CampaignState = {
     ...campaign,
     dinarii: campaign.dinarii - cost,
-    dominance: clamp(campaign.dominance + (natural ? 6 : 8), 0, 100),
+    dominance: clamp(campaign.dominance + 8, 0, 100),
     nations: campaign.nations.map((n) =>
       n.id === nationId ? { ...n, stance: 'allied' as const, regulatoryGrip: clamp(n.regulatoryGrip - 20, 0, 100) } : n
     ),
-    alignment: goodPlayer
-      ? { ...campaign.alignment, symbiosis: campaign.alignment.symbiosis + 8 }
-      : { ...campaign.alignment, shadow: campaign.alignment.shadow + 6 },
-    markusBriefing: natural
-      ? `${nation.name} and Atlantis share the same moral star — the alliance is natural and strong.`
-      : `${nation.name} has signed an uneasy pact with Atlantis (${cost} DA).`,
+    markusBriefing: `${nation.name} has signed a pact with Atlantis for ${cost} DA — leverage, not sentiment.`,
   };
   return { state, ok: true, message: `Allied ${nation.name} (${cost} DA).` };
 }
