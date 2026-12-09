@@ -145,6 +145,7 @@ interface PolityViewProps {
   onPardonPrisoners: () => void;
   onDeclareAtlantisReligion: () => void;
   onDeclareImperatorGod: () => void;
+  onProclaimDivus: () => void;
   onSpawnOperative: (roleId: OperativeRoleId) => void;
   onDismissOperative: (operativeId: string) => void;
   onAscendAsHeir: (heirId: string) => { ok: boolean; message: string };
@@ -300,6 +301,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onPardonPrisoners,
   onDeclareAtlantisReligion,
   onDeclareImperatorGod,
+  onProclaimDivus,
   onSpawnOperative,
   onDismissOperative,
   onAscendAsHeir,
@@ -617,7 +619,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
   // Hide the Faith panel when there is literally nothing the player can do in it.
   const canActOnFaith = !campaign.religionDeclared
     ? campaign.dominance >= 85
-    : !campaign.imperatorGod && campaign.currentOfficeId === 'imperator';
+    : campaign.imperatorGod
+      ? !campaign.apotheosis?.divusProclaimed
+      : campaign.currentOfficeId === 'imperator';
 
   const districtPanorama = {
     overview: {
@@ -1144,6 +1148,20 @@ export const PolityView: React.FC<PolityViewProps> = ({
               Declare the Imperator a God
             </button>
           )}
+          {campaign.religionDeclared && campaign.imperatorGod && campaign.currentOfficeId === 'imperator' && !campaign.apotheosis?.divusProclaimed && (
+            <button
+              type="button"
+              onClick={onProclaimDivus}
+              className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#E4B860] bg-[#2D2415] text-[#F5DBA0] shadow-[0_0_8px_rgba(228,184,96,0.5)]"
+            >
+              Proclaim the Imperator Divus
+            </button>
+          )}
+          {campaign.religionDeclared && campaign.imperatorGod && !campaign.apotheosis?.divusProclaimed && (
+            <span className="text-[10px] text-[#8B7B63] italic">
+              Apotheosis: 80 faith · every nation allied or subjugated · 3000 DA · 200 Aether. It ends the game.
+            </span>
+          )}
           {!campaign.religionDeclared && campaign.dominance < 85 && (
             <span className="text-[10px] text-[#8B7B63] italic">
               Reach 85% Imperial Dominance (now {campaign.dominance}%) to declare the faith.
@@ -1156,7 +1174,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
           )}
         </div>
         <p className="text-[10px] text-[#8B7B63]">
-          The Imperium is open-ended: total dominance never ends the game — it only makes you a god.
+          Total dominance never ends the game — until you proclaim the Imperator Divus and enslave the world.
         </p>
       </section>
       )}

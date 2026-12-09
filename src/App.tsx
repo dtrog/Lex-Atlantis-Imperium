@@ -183,7 +183,7 @@ import { chooseEugenicsTraits, terminateUnfitHeir, enslaveUnfitHeir, terminateUn
 import { abolishEugenics, emancipateSlaves, democratizeSociety, rehabilitateInmate, humanitarianAid, proposeAlliance, tryOwnOfficers, pardonPrisoners } from './game/benevolenceEngine';
 import { infiltrateGovernment, rewriteForeignLaws, swayPublicOpinion } from './game/infiltrationEngine';
 import { experimentGenetics } from './game/eugenicsGeneticsEngine';
-import { declareAtlantisReligion, declareImperatorGod } from './game/religionEngine';
+import { declareAtlantisReligion, declareImperatorGod, proclaimDivus } from './game/religionEngine';
 import { spawnOperative, dismissOperative } from './game/operativeEngine';
 import { trainBeast, breedBeasts, enterArenaCompetition, enterSentientInArena } from './game/beastArenaEngine';
 import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeastBout, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio } from './game/beastLabEngine';
@@ -1612,6 +1612,14 @@ export default function App() {
               audioEngine.playSealStamp();
               setCampaign((prev) => {
                 const res = declareImperatorGod(prev);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onProclaimDivus={() => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = proclaimDivus(prev);
                 if (!res.ok) showToast(res.message);
                 return res.state;
               });
