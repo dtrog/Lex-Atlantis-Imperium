@@ -246,40 +246,22 @@ test('ArenaDuelSimulator cycles through idle, move, attack, hit, defeat, and rec
   assert.equal(sim.retiarius.state, 'hit');
 });
 
-test('BarbarianFrontierSimulator patrols bounded terrain and completes interactive skirmish defeat/rally cycle', () => {
+test('BarbarianFrontierSimulator patrols bounded terrain without combat states', () => {
   const sim = new BarbarianFrontierSimulator();
   const ambientSeen = new Set<string>();
 
-  for (let i = 0; i < 80; i++) {
-    sim.step(0.05);
+  for (let i = 0; i < 160; i++) {
+    const cues = sim.step(0.05);
+    assert.equal(cues.length, 0, 'the frontier emits no combat VFX');
     for (const actor of sim.getActors()) {
       ambientSeen.add(actor.state);
       assert.ok(actor.x >= -2.65 && actor.x <= 2.65);
       assert.ok(actor.z >= -2.65 && actor.z <= 0.65);
+      assert.ok(actor.state === 'move' || actor.state === 'idle');
     }
   }
-  assert.ok(ambientSeen.has('move') || ambientSeen.has('idle'));
-  assert.ok(ambientSeen.has('attack'));
-
-  const initCues = sim.triggerSkirmish();
-  assert.ok(initCues.length >= 2);
-  assert.equal(sim.getPhase(), 'skirmish_charge');
-  assert.equal(sim.warlord.state, 'attack');
-
-  const skirmishStates = new Set<string>();
-  const skirmishPhases = new Set<string>();
-  for (let i = 0; i < 90; i++) {
-    sim.step(0.05);
-    skirmishPhases.add(sim.getPhase());
-    skirmishStates.add(sim.warlord.state);
-  }
-  assert.ok(skirmishPhases.has('skirmish_impact'));
-  assert.ok(skirmishPhases.has('skirmish_rout'));
-  assert.ok(skirmishPhases.has('skirmish_rally'));
-  assert.ok(skirmishPhases.has('ambient_patrol'));
-  assert.ok(skirmishStates.has('hit'));
-  assert.ok(skirmishStates.has('defeat'));
-  assert.ok(skirmishStates.has('move'));
+  assert.ok(ambientSeen.has('move'));
+  assert.ok(ambientSeen.has('idle'));
 });
 
 test('NpcCrowdController & patrol helpers keep Curia citizens, heirs, and household hound bounded and animated', () => {

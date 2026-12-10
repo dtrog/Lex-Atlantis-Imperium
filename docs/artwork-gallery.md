@@ -1,7 +1,7 @@
 # The Imperial Plate Archive & Procedural Cyber-Roman Soundtrack
 
-> **Codex Classification:** Volumen XIV — *Anima Imperii* · Complete Visual Canon (All 68 Imperial Plates, Portraits & Scenic Dioramas) & Procedural Web Audio Score  
-> **Principium:** *"Veritas in signo, fraus in falso."* — §1.9 *Falsum Signum* *(Truth resides in the verified seal; every plate below is an authentic record of the Imperium.)*  
+> **Codex Classification:** Volumen XIV — *Anima Imperii* · Complete Visual Canon (All 91 Imperial Plates, Character Portraits, System Diagrams & Scenic Dioramas) & Procedural Web Audio Score
+> **Principium:** *"Veritas in signo, fraus in falso."* — §1.9 *Falsum Signum* *(Truth resides in the verified seal; every plate below is an authentic record of the Imperium.)*
 > **Archival Seal:** *Catalogued by the Chancery of Markus Vellus, Magister Umbrae (§2.10), for Codex → Artwork*
 
 > *Markus Vellus:* "Citizens read half of what is written and remember all of what they see — and hear. Every plate in this archive was inked in the obsidian, antique gold, crimson, and aether-cyan of Neo-Roma so that no magistrate can pretend ignorance of what his signatures authorize, while our procedural Web Audio orchestra commands every Basilica chord without outsourcing a single note to external streams. Click any plate inside the in-game Tabularium to inspect it at full archival scale."
@@ -168,7 +168,7 @@
 *Plate XLIII — **Civitas Promenade** (`citizens_houses_promenade.jpg`): Patrician residences and citizens’ quarters of the Domus Imperii.*
 
 ![Gladiator Duel Spectacle](../src/assets/images/gladiator_duel_spectacle.jpg)
-*Plate XLIV — **Duel of Spectacle** (`gladiator_duel_spectacle.jpg`): High ground, elemental fire, and gladiatorial clash on the 6×5 sand.*
+*Plate XLIV — **Duel of Spectacle** (`gladiator_duel_spectacle.jpg`): High ground, elemental fire, and gladiatorial clash on the 3D AP arena sand.*
 
 ![Rival Leaders Cabal](../src/assets/images/rival_leaders_cabal.jpg)
 *Plate XLV — **The Rival Cabal** (`rival_leaders_cabal.jpg`): The four transnational opposition blocs conspiring against Neo-Roma.*
@@ -244,6 +244,79 @@
 
 ---
 
+## VIII-B. Character Roster Portraits & System Architecture Diagrams (Plates LXIX–XCI)
+
+![Patrician Consort (Female)](../src/assets/images/portrait_spouse_female.jpg)
+*Plate LXIX — **Patrician Consort (Domina)** (`portrait_spouse_female.jpg`): Aristocratic consort of the Domus Imperii in crimson-gold stola and holographic diadem.*
+
+![Patrician Consort (Male)](../src/assets/images/portrait_spouse_male.jpg)
+*Plate LXX — **Patrician Consort (Dominus)** (`portrait_spouse_male.jpg`): Imperial patrician consort in dark crimson toga and brass circlet.*
+
+![Imperial Heir — Patrician Son](../src/assets/images/portrait_heir_son.jpg)
+*Plate LXXI — **Domus Heir (Son)** (`portrait_heir_son.jpg`): Young scion bearing the schola data-tablet and practice gladius.*
+
+![Imperial Heir — Patrician Daughter & Atlantis Mädchen](../src/assets/images/portrait_heir_daughter.jpg)
+*Plate LXXII — **Domus Heir (Daughter / Mädchen)** (`portrait_heir_daughter.jpg`): Young patrician initiate wearing the crimson-gold sash and reading a cyber-scroll (§2.10).*
+
+![Martial Heir — Praetorian Scion](../src/assets/images/portrait_heir_martial.jpg)
+*Plate LXXIII — **Martial Heir** (`portrait_heir_martial.jpg`): Heir groomed in the Martial doctrine with plumed officer helm and solar-amber gladius.*
+
+![Scholar Heir — Jurisprudence & Commerce](../src/assets/images/portrait_heir_scholar.jpg)
+*Plate LXXIV — **Scholar Heir** (`portrait_heir_scholar.jpg`): Heir groomed in Jurisprudence and Commerce with holographic codex optics and laurel circlet.*
+
+![Examinator-III — Praetorian Vetting Inquisitor](../src/assets/images/portrait_examinator.jpg)
+*Plate LXXV — **Examinator-III** (`portrait_examinator.jpg`): Masked Praetorian arbiter presiding over the Trial of Spirit and Regula Octava.*
+
+![Imperator Aurelian Prime — The Public Sovereign Throne](../src/assets/images/portrait_imperator_throne.jpg)
+*Plate LXXVI — **Imperator Aurelian Prime & the Shadow Behind** (`portrait_imperator_throne.jpg`): The visible golden Sovereign Throne beneath Markus Vellus’s watchful shadow (§2.10).*
+
+![Sentinel-IV — Provisional Chancery Construct](../src/assets/images/portrait_sentinel.jpg)
+*Plate LXXVII — **Sentinel-IV** (`portrait_sentinel.jpg`): Martial AI construct dispatched by the Chancery in obsidian-crimson centurion plate.*
+
+![Justiciar-VII — Provisional Chancery Construct](../src/assets/images/portrait_justiciar.jpg)
+*Plate LXXVIII — **Justiciar-VII** (`portrait_justiciar.jpg`): Juridical AI construct crowned by the cyan scales of precedent.*
+
+![Logician-XII — Provisional Chancery Construct](../src/assets/images/portrait_logician.jpg)
+*Plate LXXIX — **Logician-XII** (`portrait_logician.jpg`): Strategic AI construct calibrated with a holographic astrolabe halo.*
+
+![Magistrate Citizen of Neo-Roma](../src/assets/images/portrait_citizen_magistrate.jpg)
+*Plate LXXX — **Magistrate Citizen** (`portrait_citizen_magistrate.jpg`): Senior civic magistrate carrying a sealed statutory writ through the Basilica.*
+
+![Shadow Chancery Operative Citizen](../src/assets/images/portrait_citizen_agent.jpg)
+*Plate LXXXI — **Chancery Shadow Operative** (`portrait_citizen_agent.jpg`): Hooded *Custos Umbrae* and *Manus Velium* field operative.*
+
+![Imperial Arena Lion](../src/assets/images/portrait_beast_lion.jpg)
+*Plate LXXXII — **Arena Lion** (`portrait_beast_lion.jpg`): Gilded cyber-barded lion of the Amphitheatrum and Domus guard.*
+
+![Household Molossian War Hound](../src/assets/images/portrait_beast_hound.jpg)
+*Plate LXXXIII — **Molossian War Hound** (`portrait_beast_hound.jpg`): Cyber-ocular household hound wearing a gilded bronze collar.*
+
+![Shadow Panther of the Menagerie](../src/assets/images/portrait_beast_panther.jpg)
+*Plate LXXXIV — **Shadow Panther** (`portrait_beast_panther.jpg`): Obsidian stealth beast fitted with amethyst cyber-barding.*
+
+![Frontier Dire Wolf](../src/assets/images/portrait_beast_wolf.jpg)
+*Plate LXXXV — **Dire Wolf** (`portrait_beast_wolf.jpg`): Scarred northern war-wolf clad in crimson-iron barding plates.*
+
+![Arena Gladiator Opponent](../src/assets/images/portrait_enemy_gladiator.jpg)
+*Plate LXXXVI — **Arena Gladiator** (`portrait_enemy_gladiator.jpg`): Crested murmillo-retiarius challenger wielding an aether trident.*
+
+![Europan Regulator Enforcer](../src/assets/images/portrait_enemy_regulator.jpg)
+*Plate LXXXVII — **Europan Regulator** (`portrait_enemy_regulator.jpg`): Foreign enforcer armored in gunmetal-cobalt riot plate.*
+
+![Concilium Umbrae — Shadow Governance Architecture](../src/assets/images/diagram_shadow_rule.jpg)
+*Plate LXXXVIII — **Concilium Umbrae (§2.10) Architecture** (`diagram_shadow_rule.jpg`): Markus Vellus’s Shadow Chancery governing above the Public Throne and BFT Collegium.*
+
+![Lex Atlantis — 5-Stage Guided Campaign Flow](../src/assets/images/diagram_progression_flow.jpg)
+*Plate LXXXIX — **5-Stage Guided Campaign Flow** (`diagram_progression_flow.jpg`): Contextual UI gating from Vetting through Citizen, Magistrate, Domus, and Hegemon.*
+
+![Bellum Tacticum — 3D Turn-Based AP Combat](../src/assets/images/diagram_combat_ap_3d.jpg)
+*Plate XC — **3D Turn-Based AP Combat (6×5 Arena)** (`diagram_combat_ap_3d.jpg`): Tactical terrain, Action Point loop, and the four elemental detonation combos.*
+
+![Domus Imperii — Characters, Dynasty & 2D+3D Stage](../src/assets/images/diagram_domus_dynasty.jpg)
+*Plate XCI — **Domus Imperii & 2D+3D Character Stage** (`diagram_domus_dynasty.jpg`): Single-WebGL-to-2D-canvas blit pipeline uniting 2D portraits and live 3D rigs across Sovereign, Spouse, Heirs, and Beasts.*
+
+---
+
 ## IX. The Procedural Cyber-Roman Music Engine (`src/game/musicEngine.ts`)
 
 > *Markus Vellus:* "A silent palace breeds whispers; a disciplined score commands the room before a single magistrate speaks. Every brass drone in the Basilica, every Phrygian war-drum in the Amphitheatrum, and every crystalline choir in the Sanctuary is synthesized live inside the browser from deterministic mathematics."
@@ -279,11 +352,11 @@ The score starts after the first user gesture, follows theater changes automatic
 
 ## X. Archival Provenance, Asset Registry & Cross-References
 
-All **68 plates** above are registered in `ASSET_PATHS` (`src/game/data.ts`) and displayed through `DocsBrowserView` in **Codex → Guide & Reference**, with zoomable artwork in the shared `<dialog>` lightbox. Legacy SVG scaffolding remains available via `node scripts/generate-lore-artwork.mjs`.
+All **91 plates** above are registered in `ASSET_PATHS` (`src/game/data.ts`) and displayed through `DocsBrowserView` in **Codex → Guide & Reference**, with zoomable artwork in the shared `<dialog>` lightbox. All plates on disk are non-empty `.jpg` files (zero `.svg` assets are permitted in `src/assets/images/` per `src/game/artwork.test.ts`), with the 23 character portrait & diagram plates generated via `node scripts/generate-character-and-diagram-assets.mjs`.
 
 | Concern | Source File |
 | :--- | :--- |
-| Asset registry (`ASSET_PATHS`, all 68 plates) | `src/game/data.ts` |
+| Asset registry (`ASSET_PATHS`, all 91 plates) | `src/game/data.ts` |
 | Gallery, Markdown & Lightbox UI | `src/components/DocsBrowserView.tsx`, `src/components/DocMarkdown.tsx` |
 | 9-mood ambient music director & UI SFX | `src/game/musicEngine.ts`, `src/game/audio.ts` |
 | Unit verification suites | `src/game/docs.test.ts`, `src/game/musicEngine.test.ts` |

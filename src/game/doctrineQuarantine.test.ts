@@ -15,7 +15,6 @@ const POWER_ENGINES = [
   'diplomacyEngine.ts',
   'combatEngine.ts',
   'imperialMissionEngine.ts',
-  'arenaTournamentEngine.ts',
   'beastArenaEngine.ts',
   'infiltrationEngine.ts',
   'operativeEngine.ts',

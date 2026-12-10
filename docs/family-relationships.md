@@ -23,7 +23,35 @@ In classical Rome, the *paterfamilias* wielded *patria potestas* — including *
 
 ---
 
-## II. The Domestic Ledger — Grievance, Devotion, Pets & Personas
+## II. The Domestic Ledger, 2D+3D Gallery & Succession (`domus` Stage)
+
+```mermaid
+flowchart LR
+  COURT[Courtship >= 60\nAffinity >= 45] --> WED[Seal Matrimonium\nUnlocks Domus & Lineage]
+  WED --> CARDS[2D + 3D Character Cards\nSpouse & Every Heir]
+  CARDS --> HEIR[Tutor Heirs · 4 Doctrines\nMartial · Law · Intrigue · Trade]
+  HEIR --> SUCC[Designate Heir & Ascend\nGeneration 2+ Continuity]
+```
+
+![Domus Imperii — Characters, Dynasty & 2D+3D Stage](../src/assets/images/diagram_domus_dynasty.jpg)
+
+### 0. Unlocking `domus` & Unified 2D + 3D Spouse & Heir Galleries (`CharacterStage3D`)
+The **House & Lineage** workspace unlocks cleanly at Stage 4 (`domus`: active Courtship, Marriage, Heirs, Rank ≥ 3, or Dominance ≥ 28%). Contextually invalid buttons — such as `Welcome Heir` before marriage, or `Dose`/`Serve`/`Strike` actions for absent family members or missing Drug Labs — are hidden from the DOM until their preconditions exist.
+
+Every member of the *Domus Imperii* renders **both** a bespoke 2D portrait (`getCharacterPortrait`) and a live 3D rig (`<CharacterStage3D />` powered by one shared offscreen `WebGLRenderer`-to-2D-canvas blit in `characterSnapshotRenderer.ts`):
+
+| Member | 2D Illustration (`ASSET_PATHS`) | 3D Rig Differentiation (`rigFactory.ts`) |
+| :--- | :--- | :--- |
+| **Patrician Consort (Female / Male)** | `portrait_spouse_female.jpg` · `portrait_spouse_male.jpg` | Gender-accurate diadem + crimson-gold stola vs. patrician toga + laurel, plus mood rim lighting (`content` gold → `vengeful` crimson) |
+| **Imperial Heirs (Son / Daughter / Doctrine)** | `portrait_heir_son.jpg` · `portrait_heir_daughter.jpg` · `portrait_heir_martial.jpg` · `portrait_heir_scholar.jpg` | Differentiated by `gender`, `doctrineFocus` (*Martial* sword+plume, *Jurisprudence* scroll+laurel, *Intrigue* staff+void halo, *Commerce* gold trim), and *Atlantis Mädchen* crimson-gold sash |
+
+![Patrician Consort (Female) — Domina of the Domus Imperii](../src/assets/images/portrait_spouse_female.jpg)
+
+![Patrician Consort (Male) — Dominus of the Domus Imperii](../src/assets/images/portrait_spouse_male.jpg)
+
+![Imperial Heir — Patrician Son](../src/assets/images/portrait_heir_son.jpg)
+
+![Imperial Heir — Patrician Daughter & Atlantis Mädchen](../src/assets/images/portrait_heir_daughter.jpg)
 
 ### 1. The Happiness Economy (`familyRelationships.ts` / `spouseDynamics`)
 Your spouse tracks **grievance** (`0` = adoring … `100` = murderous), and your children track **devotion** (`childrenHappy`, `0–100`). Neglect raises grievance each cycle; measured kindness lowers it:
@@ -55,7 +83,7 @@ The **Speak with Your Family** panel opens whenever you hold a spouse or heirs. 
 ### 4. Six-Stat Registry, Courtship, Automatic Misbehavior & *Leges Familiae*
 - **Six-Stat & Gender Registry:** Every citizen, councillor, spouse, and heir displays `MGT/AGI/INT/CHA/CUN/RES` and `♀/♂`. Starting stats roll via **⟳ Roll Dice** and evolve on level-up.
 - **Courtship (`60/100` Threshold) & Disputes:** Genuine courtship requires **chat**, **gifts (`40 DA`)**, and **moral-alignment compatibility** before signing a *Matrimonium* pact. Free-text family disputes adjudicate via chat scaled by **Intellect + Charisma + Persuasion**.
-- **Automatic Child Misbehavior:** Driven organically by character (mood, affinity, tutoring neglect, psyche, traits) and parental tyranny/cruelty. Each cycle the most troubled heir may stray automatically: **as Imperator, you decree alone** (forgive, discipline, tutor, or punish publicly); below the Throne, you answer the Imperator’s sentence via persuasion, bribery, or compliance.
+- **Automatic Child Misbehavior:** Driven organically by character (mood, affinity, tutoring neglect, psyche, traits) and parental tyranny/cruelty. Each cycle the most troubled heir may stray automatically: **as public Imperator, you decree the household sentence** directly without petitioning Aurelian Prime (while Markus Vellus's Shadow Chancery watches the ledger under §2.10); below the Throne, you answer the Throne's sentence via persuasion, bribery, or compliance.
 - ***Leges Familiae* (Vol. I Dictates):** Enacting **§1.3** halts new heirs while **§1.13** accelerates tutoring across the dynasty.
 
 ---
@@ -116,7 +144,7 @@ Selling family is a one-way liquidity valve and is always optional. Repayment ca
 
 - **Digital Lineage & Data Integrity:** In Neo-Roma, *gens* (lineage) is anchored in **Data Sovereignty**. An heir’s genetic profile pairs with their *Persona*, AI Companion telemetry, Skill Tree investment, and **Deed Ledger** to form a legally registered digital twin. If rival infiltration compromises your Domus servers, hostile actors gain leverage over an heir’s vocational path and loyalty. Always monitor your heir’s **Data Integrity Score** inside `Character Profile`.
 - **Dialogic Kinship & Synthetic Attachment:** When a child displays greater *Devotion* toward an AI companion than toward the sovereign’s decree, a **loyalty fissure** opens inside the *Domus*. The **Psychiatrist** adjudicates whether the rupture stems from household neglect or algorithmic dependency requiring neural recalibration.
-- **Deterministic Dice Presentation:** Whenever chance enters tournament rounds or graded Torturer verdicts, the UI animates a dice roll **after** the deterministic engine computes the result — preserving full reproducibility while visualizing the stakes.
+- **Deterministic Dice Presentation:** Whenever chance enters graded Torturer verdicts or household checks, the UI animates a dice roll **after** the deterministic engine computes the result — preserving full reproducibility while visualizing the stakes.
 
 ---
 
@@ -227,7 +255,7 @@ Where the *Libitinarius* disposes of the body, the **Insane Asylum** and **Psych
 1. **Broken Spouses (`commitSpouseToAsylum`):** Spouses with `substanceAbuse` or **`grievance ≥ 95`** are committed (`psyche: 20`, disorder: `'Domestic derangement'`, `criminalRecord: 30`), halting domestic abuse immediately.
 2. **Broken Heirs (`propagandaEngine.ts`):** Driving an heir to `psyche = 0` via *Zersetzung* institutionalizes them with `'Mental breakdown'`. (Heirs with **`Corpse dread`** remain in the Domus and can be healed before full collapse.)
 3. **Political Dissidents (`propagandaEngine.ts`):** Applying *Zersetzung* against vocal citizens (`autonomousAgents`) until **`psyche ≤ 0`** locks them inside `asylumInmates` cleanly without martyrdom.
-4. **Arena Fodder (*Ludi Asyli*):** The asylums supply entrants for **`ludi_asyli`** (`arenaTournamentEngine.ts`) — wheelchair gauntlets before wolves and paranoid housewives before a retiarius’s net. Fallen inmates queue directly for the *Libitinarius* ([`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md)).
+4. **Arena Fodder (*Ludi Asyli*):** Under *Leges Familiae* and Vol. IX, institutionalized dissidents can be condemned to the Amphitheatrum tiers as *Ludi Asyli* spectacle (`CombatArena3D`). Fallen inmates queue directly for the *Libitinarius* ([`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md)).
 
 ### 3. Psychiatric & Asylum Operations (Healing vs. Exploitation)
 
@@ -274,7 +302,7 @@ Each cycle, the **Psychiatrist Operative** (`220 DA` retainer) resolves one targ
 | Tavern, alcohol & Vice economy (Soma, Nectar, Dust) | `src/game/tavernEngine.ts`, `src/game/viceEngine.ts` |
 | Undertaker corpse ledger, wage, stigma & `Corpse dread` | `src/game/undertakerEngine.ts`, `src/game/undertakerLifeEngine.ts` |
 | Dark asylum operations, care healing & Psychiatrist Operative | `src/game/psychwarEngine.ts`, `src/game/benevolenceEngine.ts`, `src/game/operativeEngine.ts` |
-| Domus, Polity & 3D Citadel UI | `src/components/HouseholdHubPanel.tsx`, `src/components/PolityView.tsx`, `src/components/ImperiumWorld3DView.tsx` |
+| Domus, Polity & 2D+3D Character Stage UI | `src/components/HouseholdHubPanel.tsx`, `src/components/PolityView.tsx`, `src/components/CharacterStage3D.tsx`, `src/components/ImperiumWorld3DView.tsx` |
 | Unit verification suites | `src/game/familyRelationship.test.ts`, `src/game/undertakerEngine.test.ts`, `src/game/undertakerLifeEngine.test.ts`, `src/game/stateSecurityEngine.test.ts` |
 
 - See also: [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md), [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md)

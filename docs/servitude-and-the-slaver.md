@@ -12,7 +12,7 @@
 
 ## I. Manciparius-V & the Doctrine of *Elevatio*
 
-**Manciparius-V** (`SER-05`, *Manciparius* / Slave-Master) presides over the **Slave Pens of the Amphitheater** (`War Table → Servitude` and `Polity → Slave Economy`). Sworn kin of **Examinator-III**, he forms the second gate of Neo-Roma: Examinator-III admits citizens; Manciparius-V instructs those still languishing under foreign error.
+**Manciparius-V** (`SER-05`, *Manciparius* / Slave-Master) presides over the **Slave Pens of the Amphitheater** (`War Table → Servitude` and `Polity → Slave Economy`, both unlocked at `hegemon`). Sworn kin of **Examinator-III**, he forms the second gate of Neo-Roma: Examinator-III admits citizens; Manciparius-V instructs those still languishing under foreign error.
 
 | Field | Value |
 | :--- | :--- |
@@ -37,7 +37,7 @@
 ## II. Acquiring Captives — Frontier Raids & the Market
 
 ### 1. Slave Raids (`War Table` → Non-Subjugated Nations)
-**No office is required to raid** — servitude is delegated civilian enterprise executed by Manciparius-V (ordering raids through him grants `+8` affinity and counts toward his missions):
+**No office is required to raid** — though the slave economy unlocks only at `hegemon`. Servitude is delegated civilian enterprise executed by Manciparius-V (ordering raids through him grants `+8` affinity and counts toward his missions):
 
 | Action | Outcome | Contested Check / Risk |
 | :--- | :--- | :--- |

@@ -22,8 +22,6 @@ import {
   resetCitadelSimulation,
   stepCitadelSimulation,
   syncCitadelSimulationWithCampaign,
-  toggleSkirmish,
-  triggerSovereignStrike,
 } from './citadel3d/citadelSimulation';
 
 interface CitadelScene3DProps {
@@ -45,7 +43,6 @@ interface HudDisplayState {
   metricText: string;
   stateBadge: string;
   faction: 'player' | 'allied' | 'hostile' | 'pylon';
-  skirmishActive: boolean;
 }
 
 interface CitadelSceneRuntime {
@@ -306,7 +303,6 @@ export const CitadelScene3D: React.FC<CitadelScene3DProps> = ({
     metricText: '150/150 HP',
     stateBadge: 'IDLE',
     faction: 'player',
-    skirmishActive: true,
   }));
 
   const runtimeRef = useRef<CitadelSceneRuntime | null>(null);
@@ -703,7 +699,7 @@ export const CitadelScene3D: React.FC<CitadelScene3DProps> = ({
     selectionRing.position.y = 0.03;
     scene.add(selectionRing);
 
-    const sim = createCitadelSimulation(initialCampaign, true);
+    const sim = createCitadelSimulation(initialCampaign);
     const vfxManager = new CombatVfxManager(scene, { maxActive: 48 });
     const actorRuntimes = new Map<string, ActorRuntime>();
 
@@ -734,7 +730,6 @@ export const CitadelScene3D: React.FC<CitadelScene3DProps> = ({
           metricText: `${actorMatch.hp}/${actorMatch.maxHp} HP`,
           stateBadge: actorMatch.animState.toUpperCase(),
           faction: actorMatch.faction,
-          skirmishActive: sim.skirmishActive,
         };
       } else {
         const pylonMatch = sim.pylons.find((p) => p.id === selId);
@@ -746,7 +741,6 @@ export const CitadelScene3D: React.FC<CitadelScene3DProps> = ({
             metricText: `Grip ${pylonMatch.regulatoryGrip}%`,
             stateBadge: pylonMatch.stance.toUpperCase(),
             faction: 'pylon',
-            skirmishActive: sim.skirmishActive,
           };
         } else {
           nextHud = {
@@ -756,12 +750,11 @@ export const CitadelScene3D: React.FC<CitadelScene3DProps> = ({
             metricText: '150/150 HP',
             stateBadge: 'IDLE',
             faction: 'player',
-            skirmishActive: sim.skirmishActive,
           };
         }
       }
 
-      const sig = `${nextHud.selectedId}|${nextHud.name}|${nextHud.metricText}|${nextHud.stateBadge}|${nextHud.skirmishActive}`;
+      const sig = `${nextHud.selectedId}|${nextHud.name}|${nextHud.metricText}|${nextHud.stateBadge}`;
       if (force || sig !== lastHudSig) {
         lastHudSig = sig;
         setHud(nextHud);
@@ -1293,20 +1286,6 @@ export const CitadelScene3D: React.FC<CitadelScene3DProps> = ({
     runtime.renderFrame();
   };
 
-  const handleSovereignStrike = () => {
-    const runtime = runtimeRef.current;
-    if (!runtime || runtime.disposed) return;
-    triggerSovereignStrike(runtime.sim);
-    runtime.flushNow();
-  };
-
-  const handleToggleSkirmish = () => {
-    const runtime = runtimeRef.current;
-    if (!runtime || runtime.disposed) return;
-    toggleSkirmish(runtime.sim);
-    runtime.refreshHud(true);
-  };
-
   const handleReset = () => {
     const runtime = runtimeRef.current;
     if (!runtime || runtime.disposed) return;
@@ -1430,33 +1409,16 @@ export const CitadelScene3D: React.FC<CitadelScene3DProps> = ({
 
       <div className="px-4 py-2 bg-[#14111A] border-t border-[#3B322B] flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            data-testid="citadel-action-strike"
-            onClick={handleSovereignStrike}
-            className="px-2.5 py-1 rounded text-[11px] font-display uppercase tracking-wider border border-[#D4A44A] bg-[#2D2216] text-[#F5DBA0] hover:bg-[#3B2C1B] transition-colors"
-          >
-            Sovereign Strike
-          </button>
-          <button
-            type="button"
-            data-testid="citadel-action-skirmish"
-            onClick={handleToggleSkirmish}
-            className={`px-2.5 py-1 rounded text-[11px] font-display uppercase tracking-wider border transition-colors ${
-              hud.skirmishActive
-                ? 'border-[#45C4A8] bg-[#142926] text-[#7CE0C9] hover:bg-[#193531]'
-                : 'border-[#4A3E33] bg-[#18151F] text-[#A39887] hover:border-[#6B573C]'
-            }`}
-          >
-            Defense Skirmish: {hud.skirmishActive ? 'On' : 'Paused'}
-          </button>
+          <span className="px-2.5 py-1 rounded text-[10px] font-mono-num uppercase tracking-wider border border-[#2E4652] bg-[#0E1820] text-[#7CE0C9]">
+            Citadel Inspection · Combat via 3D AP Arena
+          </span>
           <button
             type="button"
             data-testid="citadel-action-reset"
             onClick={handleReset}
             className="px-2 py-1 rounded text-[11px] font-display uppercase tracking-wider border border-[#3B322B] bg-[#15131A] text-[#A39887] hover:border-[#6B573C] hover:text-[#EAE1D0] transition-colors"
           >
-            Reset
+            Reset View
           </button>
         </div>
 

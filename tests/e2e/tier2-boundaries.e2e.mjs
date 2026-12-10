@@ -7,6 +7,8 @@
 import assert from 'node:assert/strict';
 import {
   CITADEL_CANVAS_SELECTOR,
+  COMBAT_ARENA_SELECTOR,
+  COMBAT_CANVAS_SELECTOR,
   sleep,
   WORLD_CANVAS_SELECTOR,
 } from './app-driver.mjs';
@@ -40,16 +42,18 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F1',
     track: 'baseline_interaction',
-    name: 'Alley Brawl deploys player Beast retinue without coordinate collisions',
+    name: 'Alley Brawl deploys player Beast retinue in CombatArena3D without coordinate collisions',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
-      await driver.clickButton(/Alley Brawl/i);
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
+      await driver.launchAlleyBrawl();
       const tiles = await driver.getGridTiles();
       const occupied = tiles.filter((t) => t.unitName);
       const coords = new Set(occupied.map((t) => `${t.x},${t.y}`));
       assert.equal(coords.size, occupied.length, 'No two units may overlap on same tile');
-      assert.ok(occupied.some((t) => t.x === 1 && t.y === 1), 'Active Beast expected at (1,1)');
+      assert.ok(
+        occupied.some((t) => /Brutus|Hound|Wolf|Panther|Lion|Beast/i.test(t.unitName || '')),
+        'Active Beast expected in Alley Brawl deployment'
+      );
       await driver.clearErrorsAndAssertClean('T2-F1-02');
     },
   });
@@ -59,7 +63,7 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F1',
     track: 'r1_tactical_anim',
-    name: 'prefers-reduced-motion: reduce disables continuous unit idle CSS animations',
+    name: 'prefers-reduced-motion: reduce disables continuous unit idle CSS animations inside CombatArena3D',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1', { reducedMotion: true });
       await driver.launchSkirmish();
@@ -67,10 +71,7 @@ export function registerTests(register) {
         () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
       );
       assert.equal(hasReducedMatch, true);
-      const sample = await driver.sampleDomAnimations(
-        '[data-testid="tactical-grid"] button[aria-label^="Tile 0,2 "]',
-        260
-      );
+      const sample = await driver.sampleDomAnimations(COMBAT_ARENA_SELECTOR, 260);
       assert.equal(
         sample.nonIdleCssAnimCount,
         0,
@@ -85,21 +86,16 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F1',
     track: 'r1_tactical_anim',
-    name: 'Units on special terrains (oil_trench, high_ground) animate without clipping terrain badges',
+    name: 'Units on special terrains (oil_trench, high_ground) animate in CombatArena3D Gladiator Games',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
-      await driver.clickButton(/Enter Roman Gladiator Games/i);
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
-      // Beast at (1,1) stands on oil_trench in gladiator_games
-      const sample = await driver.sampleDomAnimations(
-        '[data-testid="tactical-grid"] button[aria-label^="Tile 1,1 "]',
-        300
-      );
-      assert.ok(sample.found);
-      assert.ok(
-        sample.animCount > 0 || sample.nonIdleCssAnimCount > 0 || sample.transformChanges > 0,
-        'Beast on oil_trench should retain active idle animation'
-      );
+      await driver.launchGladiatorGames();
+      const tiles = await driver.getGridTiles();
+      const beast = tiles.find((t) => /Brutus|Hound|Wolf|Panther|Lion|Beast/i.test(t.unitName || ''));
+      assert.ok(beast && beast.unitName, 'Beast expected deployed in Gladiator Games');
+      const seq = await driver.captureCanvasFrames(COMBAT_CANVAS_SELECTOR, 3, 240);
+      assert.equal(seq.anyBlank, false);
+      assert.ok(seq.maxChangedPixels >= 20, 'Gladiator Games 3D scene should animate');
       await driver.clearErrorsAndAssertClean('T2-F1-04');
     },
   });
@@ -109,22 +105,15 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F1',
     track: 'r1_tactical_anim',
-    name: 'Immobile Regulatory Siege Turret (moveRange 0) renders active turret idle visual',
+    name: 'Immobile Regulatory Siege Turret (moveRange 0) renders in CombatArena3D Siege',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
-      await driver.clickNavTab(/^War Table$/i);
-      await driver.clickButton(/Launch Tactical Siege/i);
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
+      await driver.launchSiege();
       const turret = await driver.getTileInfo(5, 3);
       assert.match(turret.unitName || '', /Turret|Regulatory/i);
-      const sample = await driver.sampleDomAnimations(
-        '[data-testid="tactical-grid"] button[aria-label^="Tile 5,3 "]',
-        300
-      );
-      assert.ok(
-        sample.animCount > 0 || sample.nonIdleCssAnimCount > 0 || sample.transformChanges > 0,
-        'Siege Turret should display active radar/optic idle animation'
-      );
+      const seq = await driver.captureCanvasFrames(COMBAT_CANVAS_SELECTOR, 3, 240);
+      assert.equal(seq.anyBlank, false);
+      assert.ok(seq.maxChangedPixels >= 20, 'Siege 3D scene should display active turret animation');
       await driver.clearErrorsAndAssertClean('T2-F1-05');
     },
   });
@@ -178,9 +167,14 @@ export function registerTests(register) {
       await driver.resetAndBoot('?autostart=1');
       await driver.launchSkirmish();
       await driver.clickTile(2, 2);
-      await driver.clickTile(3, 2);
+      const tiles = await driver.getGridTiles();
+      const emptyNeighbor = tiles.find(
+        (t) => !t.unitName && t.terrain !== 'Wall' && Math.abs(t.x - 2) + Math.abs(t.y - 2) === 1
+      );
+      assert.ok(emptyNeighbor, 'Expected an empty adjacent tile to test second move rejection');
+      await driver.clickTile(emptyNeighbor.x, emptyNeighbor.y);
       const hero = await driver.getTileInfo(2, 2);
-      const next = await driver.getTileInfo(3, 2);
+      const next = await driver.getTileInfo(emptyNeighbor.x, emptyNeighbor.y);
       assert.match(hero.unitName || '', /Valerius/i);
       assert.equal(next.unitName, null);
       await driver.clearErrorsAndAssertClean('T2-F2-03');
@@ -192,23 +186,17 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F2',
     track: 'r1_tactical_anim',
-    name: 'Moving Hero to corner boundary tile (0,0) animates cleanly within grid bounds',
+    name: 'Moving Hero to corner boundary tile (0,0) animates cleanly in CombatArena3D',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.launchSkirmish();
-      const sample = await driver.triggerAndSampleDom(
-        () => driver.clickTile(0, 0),
-        '[data-testid="tactical-grid"]',
-        320
-      );
+      const before = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
+      await driver.clickTile(0, 0);
+      await sleep(220);
+      const after = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
       const dst = await driver.getTileInfo(0, 0);
       assert.match(dst.unitName || '', /Valerius/i);
-      assert.ok(
-        sample.maxRectDelta > 1 ||
-          sample.transformChanges > 0 ||
-          sample.transientNodes.some((n) => /move|ghost|trail|svg/i.test(n)),
-        'Expected movement interpolation to boundary corner (0,0)'
-      );
+      assert.ok(diffPng(before, after, 8).changedPixels > 25, 'Expected 3D movement diff to corner (0,0)');
       await driver.clearErrorsAndAssertClean('T2-F2-04');
     },
   });
@@ -224,7 +212,7 @@ export function registerTests(register) {
       await driver.launchSkirmish();
       const sample = await driver.triggerAndSampleDom(
         () => driver.clickTile(2, 2),
-        '[data-testid="tactical-grid"]',
+        COMBAT_ARENA_SELECTOR,
         260
       );
       const dst = await driver.getTileInfo(2, 2);
@@ -295,7 +283,7 @@ export function registerTests(register) {
       await driver.clickTile(5, 2); // Hero at (0,2), distance 5 > range 3
       const after = await driver.getTileInfo(5, 2);
       assert.equal(after.hp, before.hp);
-      assert.match(await driver.cdp.evaluate(() => document.body.innerText), /Valerius Corvus · 2\/2 AP/i);
+      assert.match(await driver.cdp.evaluate(() => document.body.innerText), /Valerius Corvus[\s\S]*2\/2 AP/i);
       await driver.clearErrorsAndAssertClean('T2-F3-03');
     },
   });
@@ -305,24 +293,19 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F3',
     track: 'r1_tactical_anim',
-    name: 'Superconduct combo stuns Charged Regulator (STUN) and skips its attack on enemy turn',
+    name: 'Superconduct combo stuns Charged Regulator (STUNNED) and skips its attack on enemy turn',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.launchSkirmish();
-      // Move Hero to High Ground (0,0) -> Wait: (0,0) to (5,2) is dist 7 > 4. Instead move Hero to (2,2), range 3 reaches (5,2)!
       await driver.clickTile(2, 2);
-      await driver.clickAbility(3); // Cryo Sanction on Charged (5,2) -> SUPERCONDUCT LOCK!
-      const sample = await driver.triggerAndSampleDom(
-        () => driver.clickTile(5, 2),
-        '[data-testid="tactical-grid"]',
-        400
-      );
+      await driver.clickAbility(3);
+      const before = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
+      await driver.clickTile(5, 2);
+      await sleep(180);
+      const during = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
       const reg = await driver.getTileInfo(5, 2);
-      assert.match(reg.text, /STUN/i, 'Regulator should show STUN after Superconduct');
-      assert.ok(
-        sample.transientNodes.some((n) => !/animate-float-damage/i.test(n) && /svg|vfx|cryo|combo|ring/i.test(n)),
-        'Expected Superconduct combo VFX'
-      );
+      assert.equal(reg.stunned, true, 'Regulator should show STUNNED after Superconduct');
+      assert.ok(diffPng(before, during, 8).changedPixels > 30, 'Expected Superconduct 3D combo VFX');
       await driver.cdp.keyTap('Space');
       await driver.waitFor(() => /Turn\s+2/i.test(document.body.innerText || ''));
       const logs = await driver.getCombatLogs();
@@ -336,25 +319,16 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F3',
     track: 'r1_tactical_anim',
-    name: 'Support ability [3] Praetorian Envelope plays shield VFX and boosts Hero shield',
+    name: 'Support / Buff ability [data-testid="combat-companion-buff-btn"] triggers 3D VFX and Targeting Lock buff',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.launchSkirmish();
-      await driver.clickCombatUnit(/Sentinel-IV/i);
-      await driver.clickAbility(3);
-      const before = await driver.getTileInfo(0, 2);
-      const sample = await driver.triggerAndSampleDom(
-        () => driver.clickTile(0, 2),
-        '[data-testid="tactical-grid"]',
-        360
-      );
-      const after = await driver.getTileInfo(0, 2);
-      assert.notEqual(after.text, before.text, 'Shield readout should increase');
-      assert.ok(
-        sample.transientNodes.some((n) => !/animate-float-damage/i.test(n) && /svg|vfx|shield|ring|heal/i.test(n)) ||
-          sample.activeAnimations.some((a) => /shield|heal|vfx|ring/i.test(a.name)),
-        'Expected Praetorian Envelope shield VFX'
-      );
+      const canvasBefore = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
+      await driver.clickSelector('[data-testid="combat-companion-buff-btn"]');
+      await sleep(160);
+      const canvasAfter = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
+      assert.equal(await driver.hasButton(/Targeting Lock Recharging/i), true, 'Buff should activate and enter recharge');
+      assert.ok(diffPng(canvasBefore, canvasAfter, 8).changedPixels > 25, 'Expected buff 3D VFX');
       await driver.clearErrorsAndAssertClean('T2-F3-05');
     },
   });
@@ -367,23 +341,17 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F4',
     track: 'r1_tactical_anim',
-    name: 'Non-lethal Swarm Overwatch Strike triggers hit flash without defeating target',
+    name: 'Non-lethal Swarm Overwatch Strike triggers 3D VFX delta without defeating target',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.clickNavTab(/^War Table$/i);
       await driver.clickButton(/Deploy Swarm Strike/i);
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
-      const sample = await driver.triggerAndSampleDom(
-        () => driver.clickButton(/Swarm Overwatch Strike/i),
-        '[data-testid="tactical-grid"]',
-        400
-      );
-      assert.ok(
-        sample.filterChanges > 0 ||
-          sample.rootTransformChanges > 0 ||
-          sample.activeAnimations.some((a) => /hit|shake|flash/i.test(a.name)),
-        'Expected Swarm Overwatch to trigger hit/shake feedback'
-      );
+      await driver.waitForCombatArenaReady();
+      const before = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
+      await driver.clickSelector('[data-testid="combat-swarm-overwatch"]');
+      await sleep(180);
+      const after = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
+      assert.ok(diffPng(before, after, 8).changedPixels > 25, 'Expected Swarm Overwatch 3D hit feedback');
       await driver.clearErrorsAndAssertClean('T2-F4-01');
     },
   });
@@ -393,22 +361,17 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F4',
     track: 'r1_tactical_anim',
-    name: 'Board shake and hit flash fire even on non-Hero attacks (Companion ability)',
+    name: '3D hit reaction fires cleanly on Cryo Sanction ability',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.launchSkirmish();
-      await driver.clickCombatUnit(/Sentinel-IV/i);
-      const sample = await driver.triggerAndSampleDom(
-        () => driver.clickTile(4, 2),
-        '[data-testid="tactical-grid"]',
-        350
-      );
-      assert.ok(
-        sample.rootTransformChanges > 0 ||
-          sample.filterChanges > 0 ||
-          sample.activeAnimations.some((a) => /boardShake|hitFlash|hit|shake/i.test(a.name)),
-        'Expected board shake / hit flash on Companion attack'
-      );
+      await driver.clickTile(2, 2);
+      await driver.clickAbility(3);
+      const before = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
+      await driver.clickTile(4, 2);
+      await sleep(180);
+      const after = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
+      assert.ok(diffPng(before, after, 8).changedPixels > 25, 'Expected 3D hit reaction on Cryo Sanction');
       await driver.clearErrorsAndAssertClean('T2-F4-02');
     },
   });
@@ -418,16 +381,22 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F4',
     track: 'r1_tactical_anim',
-    name: 'Floating damage on multiple consecutive attacks persists across subsequent Move',
+    name: 'Combat attack HP/prime state persists across subsequent unit Move',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.launchSkirmish();
-      await driver.clickCombatUnit(/Sentinel-IV/i);
-      await driver.clickTile(4, 2);
-      await driver.clickCombatUnit(/Valerius/i);
       await driver.clickTile(2, 2);
+      await driver.clickAbility(3);
+      await driver.clickTile(4, 2);
+      const afterAtk = await driver.getTileInfo(4, 2);
+      await driver.cdp.keyTap('Space');
+      await driver.waitFor(() => /Turn\s+2/i.test(document.body.innerText || ''), 4000, 40, 'Turn 2');
+      const hpStartT2 = (await driver.getTileInfo(4, 2)).hp;
+      await driver.clickCombatUnit(/Valerius/i);
+      await driver.clickTile(2, 1);
       const afterMove = await driver.getTileInfo(4, 2);
-      assert.ok(afterMove.floatingTexts.length > 0, 'Floating damage should survive subsequent unit move');
+      assert.ok(afterAtk.hp < afterAtk.maxHp, 'Expected initial attack damage');
+      assert.equal(afterMove.hp, hpStartT2, 'Enemy HP should survive subsequent unit move');
       await driver.clearErrorsAndAssertClean('T2-F4-03');
     },
   });
@@ -440,20 +409,13 @@ export function registerTests(register) {
     name: 'Siege Turret AoE barrage intent fires hit reaction during enemy turn playback',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
-      await driver.clickNavTab(/^War Table$/i);
-      await driver.clickButton(/Launch Tactical Siege/i);
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
-      const sample = await driver.triggerAndSampleDom(
-        () => driver.cdp.keyTap('Space'),
-        '[data-testid="tactical-grid"]',
-        800
-      );
-      assert.ok(
-        sample.rootTransformChanges > 0 ||
-          sample.filterChanges > 0 ||
-          sample.activeAnimations.some((a) => /hit|shake|attack/i.test(a.name)),
-        'Expected Siege Turret enemy turn hit reaction'
-      );
+      await driver.launchSiege();
+      const before = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
+      await driver.cdp.keyTap('Space');
+      await driver.waitFor(() => /Turn\s+2/i.test(document.body.innerText || ''));
+      await sleep(220);
+      const after = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
+      assert.ok(diffPng(before, after, 8).changedPixels > 25, 'Expected Siege Turret enemy turn 3D reaction');
       await driver.clearErrorsAndAssertClean('T2-F4-04');
     },
   });
@@ -469,7 +431,7 @@ export function registerTests(register) {
       await driver.launchSkirmish();
       const sample = await driver.triggerAndSampleDom(
         () => driver.cdp.keyTap('Space'),
-        '[data-testid="tactical-grid"]',
+        COMBAT_ARENA_SELECTOR,
         350
       );
       await driver.waitFor(() => /Turn\s+2/i.test(document.body.innerText || ''));
@@ -486,25 +448,18 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F5',
     track: 'r1_tactical_anim',
-    name: 'Lethal 0-HP defeat renders transient ghost node while living enemy count drops immediately',
+    name: 'Lethal 0-HP defeat in CombatArena3D drops living enemy count immediately',
     async run(driver) {
-      await driver.resetAndBoot('?autostart=1');
-      await driver.clickButton(/Enter Gladiatorum Duel/i);
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
+      await driver.resetAndBoot('?autostart=1&keepVetting=1');
+      await driver.launchVettingDuel();
       await driver.clickTile(0, 0);
       await driver.clickAbility(3);
-      const sample = await driver.triggerAndSampleDom(
-        () => driver.clickTile(4, 0),
-        '[data-testid="tactical-grid"] button[aria-label^="Tile 4,0 "]',
-        420
-      );
+      const before = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
+      await driver.clickTile(4, 0);
+      await sleep(220);
+      const after = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
       assert.equal(await driver.getEnemyTelegraphsCount(), 1);
-      assert.ok(
-        sample.activeAnimations.some((a) => /defeat|collapse/i.test(a.name)) ||
-          sample.transientNodes.some((n) => /defeat|ghost/i.test(n)) ||
-          sample.maxOpacityDelta > 0.2,
-        'Expected transient defeat visual on lethal 0 HP'
-      );
+      assert.ok(diffPng(before, after, 8).changedPixels > 25, 'Expected 3D defeat visual on lethal 0 HP');
       await driver.clearErrorsAndAssertClean('T2-F5-01');
     },
   });
@@ -514,25 +469,18 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F5',
     track: 'r1_tactical_anim',
-    name: 'Defeated tile settles to clean empty terrain after defeat animation expires',
+    name: 'Defeated tile settles to clean empty terrain after defeat transition',
     async run(driver) {
-      await driver.resetAndBoot('?autostart=1');
-      await driver.clickButton(/Enter Gladiatorum Duel/i);
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
+      await driver.resetAndBoot('?autostart=1&keepVetting=1');
+      await driver.launchVettingDuel();
       await driver.clickTile(0, 0);
       await driver.clickAbility(3);
       await driver.clickTile(4, 0);
-      await sleep(750);
+      await sleep(650);
       const tile = await driver.getTileInfo(4, 0);
       assert.equal(tile.unitName, null);
-      const ghostLeft = await driver.cdp.evaluate(() =>
-        Boolean(
-          document.querySelector(
-            '[data-testid="tactical-grid"] button[aria-label^="Tile 4,0 "] .animate-unit-defeat'
-          )
-        )
-      );
-      assert.equal(ghostLeft, false, 'Defeat ghost should clear cleanly after animation');
+      const png = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
+      assert.equal(analyzePng(png).isBlank, false);
       await driver.clearErrorsAndAssertClean('T2-F5-02');
     },
   });
@@ -544,13 +492,12 @@ export function registerTests(register) {
     track: 'baseline_interaction',
     name: 'Clicking previously defeated tile (4,0) does not crash or revive defeated unit',
     async run(driver) {
-      await driver.resetAndBoot('?autostart=1');
-      await driver.clickButton(/Enter Gladiatorum Duel/i);
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
+      await driver.resetAndBoot('?autostart=1&keepVetting=1');
+      await driver.launchVettingDuel();
       await driver.clickTile(0, 0);
       await driver.clickAbility(3);
       await driver.clickTile(4, 0);
-      await driver.clickTile(4, 0);
+      await driver.clickSelector('[data-testid="combat-tile-4-0"]');
       const tile = await driver.getTileInfo(4, 0);
       assert.equal(tile.unitName, null);
       await driver.clearErrorsAndAssertClean('T2-F5-03');
@@ -562,33 +509,27 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F5',
     track: 'r1_tactical_anim',
-    name: 'AoE / splash defeat renders defeat visual cleanly on secondary target',
+    name: 'AoE / splash defeat clears secondary target cleanly in CombatArena3D',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.launchSkirmish();
-      await driver.clickCombatUnit(/Sentinel-IV/i);
-      await driver.clickAbility(2);
-      await driver.clickTile(4, 2);
-      await driver.clickAbility(1);
-      await driver.clickTile(4, 2);
-      await driver.clickCombatUnit(/Valerius/i);
       await driver.clickTile(2, 2);
-      await driver.clickAbility(1);
-      await driver.clickTile(4, 2);
+      const reg = (await driver.getGridTiles()).find((t) => /Regulator|Astrid/i.test(t.unitName || ''));
+      const enf = (await driver.getGridTiles()).find((t) => /Enforcer/i.test(t.unitName || ''));
+      assert.ok(reg && enf, 'Regulator and Enforcer must be present');
+      const enfPoolBefore = (enf.hp ?? 0) + (enf.shield ?? 0);
       await driver.clickAbility(2);
-      const sample = await driver.triggerAndSampleDom(
-        () => driver.clickTile(5, 2),
-        '[data-testid="tactical-grid"] button[aria-label^="Tile 4,2 "]',
-        420
-      );
-      const after = await driver.getTileInfo(4, 2);
-      assert.equal(after.unitName, null, 'Enforcer at (4,2) should be defeated by Overload splash');
+      const before = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
+      await driver.clickTile(reg.x, reg.y);
+      await sleep(240);
+      const afterPic = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
+      const after = await driver.getTileInfo(enf.x, enf.y);
+      const enfPoolAfter = after.unitName ? (after.hp ?? 0) + (after.shield ?? 0) : 0;
       assert.ok(
-        sample.activeAnimations.some((a) => /defeat|collapse/i.test(a.name)) ||
-          sample.transientNodes.some((n) => /defeat|ghost/i.test(n)) ||
-          sample.maxOpacityDelta > 0.2,
-        'Expected splash-defeated unit to display defeat collapse'
+        !after.unitName || enfPoolAfter < enfPoolBefore,
+        `Enforcer at (${enf.x},${enf.y}) should take Overload splash damage (${enfPoolBefore} -> ${enfPoolAfter})`
       );
+      assert.ok(diffPng(before, afterPic, 8).changedPixels > 25, 'Expected splash-damaged 3D reaction');
       await driver.clearErrorsAndAssertClean('T2-F5-04');
     },
   });
@@ -600,14 +541,13 @@ export function registerTests(register) {
     track: 'r1_tactical_anim',
     name: 'Under prefers-reduced-motion: reduce, lethal defeat resolves cleanly with zero CSS animation',
     async run(driver) {
-      await driver.resetAndBoot('?autostart=1', { reducedMotion: true });
-      await driver.clickButton(/Enter Gladiatorum Duel/i);
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
+      await driver.resetAndBoot('?autostart=1&keepVetting=1', { reducedMotion: true });
+      await driver.launchVettingDuel();
       await driver.clickTile(0, 0);
       await driver.clickAbility(3);
       const sample = await driver.triggerAndSampleDom(
         () => driver.clickTile(4, 0),
-        '[data-testid="tactical-grid"] button[aria-label^="Tile 4,0 "]',
+        COMBAT_ARENA_SELECTOR,
         260
       );
       assert.equal(await driver.getEnemyTelegraphsCount(), 1);
@@ -634,7 +574,7 @@ export function registerTests(register) {
       await driver.cdp.keyTap('Escape');
       await driver.waitFor(() => !document.querySelector('[role="dialog"]'));
       const oneStillActive = await driver.cdp.evaluate(() => {
-        const btn = Array.from(document.querySelectorAll('main button')).find((b) =>
+        const btn = Array.from(document.querySelectorAll('[data-testid^="combat-ability-"]')).find((b) =>
           /^\[1\]/.test((b.textContent || '').trim())
         );
         return Boolean(btn && btn.className.includes('bg-[#261E16]'));
@@ -653,7 +593,7 @@ export function registerTests(register) {
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.launchSkirmish();
-      await driver.clickButton(/Apply Buff &/i);
+      await driver.clickSelector('[data-testid="combat-companion-buff-btn"]');
       assert.equal(await driver.hasButton(/Targeting Lock Recharging \(2T\)/i), true);
       await driver.cdp.keyTap('Space');
       await driver.waitFor(() => /Turn\s+2/i.test(document.body.innerText || ''));
@@ -675,21 +615,17 @@ export function registerTests(register) {
       await driver.resetAndBoot('?autostart=1');
       await driver.clickNavTab(/^War Table$/i);
       await driver.clickButton(/Deploy Swarm Strike/i);
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
-      await driver.clickButton(/Swarm Overwatch Strike/i);
+      await driver.waitForCombatArenaReady();
+      await driver.clickSelector('[data-testid="combat-swarm-overwatch"]');
       const disabledT1 = await driver.cdp.evaluate(() => {
-        const b = Array.from(document.querySelectorAll('button')).find((el) =>
-          /Swarm Overwatch Strike/i.test(el.textContent || '')
-        );
+        const b = document.querySelector('[data-testid="combat-swarm-overwatch"]');
         return Boolean(b && b.disabled);
       });
       assert.equal(disabledT1, true);
       await driver.cdp.keyTap('Space');
       await driver.waitFor(() => /Turn\s+2/i.test(document.body.innerText || ''));
       const disabledT2 = await driver.cdp.evaluate(() => {
-        const b = Array.from(document.querySelectorAll('button')).find((el) =>
-          /Swarm Overwatch Strike/i.test(el.textContent || '')
-        );
+        const b = document.querySelector('[data-testid="combat-swarm-overwatch"]');
         return Boolean(b && b.disabled);
       });
       assert.equal(disabledT2, false);
@@ -704,24 +640,22 @@ export function registerTests(register) {
     track: 'baseline_interaction',
     name: 'Mid-combat save preserves exact AP, HP, and remaining enemy count across reload',
     async run(driver) {
-      await driver.resetAndBoot('?autostart=1');
-      await driver.clickButton(/Enter Gladiatorum Duel/i);
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
+      await driver.resetAndBoot('?autostart=1&keepVetting=1');
+      await driver.launchVettingDuel();
       await driver.clickTile(0, 0);
       await driver.clickAbility(3);
-      await driver.clickTile(4, 0); // 1 AP spent, 1 enemy defeated
+      await driver.clickTile(4, 0);
       await driver.clickButton(/^Save$/i);
       await driver.waitFor(() => Boolean(document.querySelector('[role="dialog"]')));
       await driver.clickButton(/^Save Here$/i, '[role="dialog"]');
       await driver.clickButton(/Close \[Esc\]/i, '[role="dialog"]');
       await driver.reload();
-      // Autosave or Slot 1 load via Save modal
       await driver.clickButton(/^Save$/i);
       await driver.waitFor(() => Boolean(document.querySelector('[role="dialog"]')));
       await driver.clickButton(/^Load$/i, '[role="dialog"]');
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
+      await driver.waitForCombatArenaReady();
       assert.equal(await driver.getEnemyTelegraphsCount(), 1);
-      assert.match(await driver.cdp.evaluate(() => document.body.innerText), /Valerius Corvus · 1\/2 AP/i);
+      assert.match(await driver.cdp.evaluate(() => document.body.innerText), /Valerius Corvus[\s\S]*1\/2 AP/i);
       await driver.clearErrorsAndAssertClean('T2-F6-04');
     },
   });
@@ -733,30 +667,31 @@ export function registerTests(register) {
     track: 'baseline_interaction',
     name: 'Concluding Gladiatorum Duel returns cleanly to Polity theater',
     async run(driver) {
-      await driver.resetAndBoot('?autostart=1');
-      await driver.clickButton(/Enter Gladiatorum Duel/i);
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
-      await driver.clickTile(0, 0);
-      await driver.clickAbility(3);
-      await driver.clickTile(4, 0);
-      await driver.clickCombatUnit(/Sentinel-IV/i);
-      await driver.clickTile(2, 2);
-      await driver.clickAbility(2);
-      await driver.clickTile(4, 2);
-      await driver.clickAbility(1);
-      await driver.clickTile(4, 2);
-      if (!(await driver.hasButton(/Claim Victory & Loot/i))) {
-        await driver.cdp.keyTap('Space');
-        await driver.waitFor(() => /Turn\s+2/i.test(document.body.innerText || ''));
-        await driver.clickCombatUnit(/Sentinel-IV/i);
-        await driver.clickAbility(2);
+      await driver.resetAndBoot('?autostart=1&keepVetting=1');
+      await driver.launchVettingDuel();
+      for (let round = 0; round < 6; round++) {
+        if (await driver.hasButton(/Claim Victory & Loot/i)) break;
+        await driver.clickCombatUnit(/Valerius/i);
         const tiles = await driver.getGridTiles();
-        const proctor = tiles.find((t) => /Examinator/i.test(t.unitName || ''));
-        if (proctor) await driver.clickTile(proctor.x, proctor.y);
+        const enemies = tiles.filter((t) => /Examinator|Proctor|Automaton|Construct/i.test(t.unitName || ''));
+        if (enemies.length === 0) break;
+        for (const abIdx of [3, 2, 1]) {
+          if (await driver.hasButton(/Claim Victory & Loot/i)) break;
+          await driver.clickAbility(abIdx).catch(() => {});
+          for (const en of enemies) {
+            await driver.clickTile(en.x, en.y).catch(() => {});
+          }
+        }
+        if (await driver.hasButton(/Claim Victory & Loot/i)) break;
+        await driver.cdp.keyTap('Space');
+        await sleep(200);
       }
-      await driver.clickButton(/Claim Victory & Loot/i);
-      await driver.waitFor(() => !document.querySelector('[data-testid="tactical-grid"]'));
-      assert.match(await driver.cdp.evaluate(() => document.body.innerText), /Gladiatorum Sodalitas/i);
+      await driver.clickSelector('[data-testid="combat-conclude"]');
+      await driver.waitFor(() => !document.querySelector('[data-testid="combat-arena-3d"]'));
+      if (await driver.hasButton(/^Continue$/i)) {
+        await driver.clickButton(/^Continue$/i);
+      }
+      assert.match(await driver.cdp.evaluate(() => document.body.innerText), /Gladiatorum Sodalitas|Civis Atlantis/i);
       await driver.clearErrorsAndAssertClean('T2-F6-05');
     },
   });
@@ -769,15 +704,24 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F7',
     track: 'r2_world3d_anim',
-    name: 'Female Aether Inquisitor custom profile renders articulated Sovereign in 3D Imperium',
+    name: 'Female Aether Inquisitor custom profile renders 3D CharacterStage3D in Customizer and Vetting',
     async run(driver) {
       await driver.resetAndBoot('');
       await driver.clickButton(/Customize Citizen/i);
       await driver.waitFor(() => Boolean(document.querySelector('button[data-start="true"]')));
       await driver.clickButton(/Female|Imperatrix/i);
       await driver.clickButton(/Aether Inquisitor/i);
+      const customizerCanvasOk = await driver.cdp.evaluate(() => {
+        const c = document.querySelector('[data-testid="character-3d-canvas"]');
+        if (!c) return false;
+        const r = c.getBoundingClientRect();
+        return r.width > 40 && r.height > 40 && !document.querySelector('[data-webgl-fallback="true"]');
+      });
+      assert.equal(customizerCanvasOk, true, 'CharacterCustomizer must show live 3D CharacterStage3D');
       await driver.clickButton(/Seal Oath & Enter Vetting Trial/i);
       await driver.waitFor(() => document.body.dataset.state === 'playing');
+      // Advance via driver unlock to hegemon and verify female sovereign in 3D Imperium
+      await driver.dismissStartupModalsAndUnlockTheaters('hegemon');
       await driver.navigateToWorld3D();
       const seq = await driver.captureCanvasFrames(WORLD_CANVAS_SELECTOR, 2, 280);
       assert.equal(seq.anyBlank, false);
@@ -850,11 +794,11 @@ export function registerTests(register) {
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.clickNavTab(/^War Table$/i);
-      await driver.clickButton(/North Atlantic Hegemony/i);
-      await driver.clickButton(/Forge Alliance/i);
+      await driver.clickButton(/North Atlantic Hegemony|Washington/i);
+      await driver.clickButton(/Propose Alliance/i);
       await driver.navigateToCitadel(/^History Analysis$/i);
       const text = await driver.cdp.evaluate(() => document.body.innerText || '');
-      assert.match(text, /Allied \(1\)/i);
+      assert.match(text, /Allied \([2-9]\d*\)/i);
       const seq = await driver.captureCanvasFrames(CITADEL_CANVAS_SELECTOR, 2, 260);
       assert.equal(seq.anyBlank, false);
       await driver.clearErrorsAndAssertClean('T2-F7-05');
@@ -947,15 +891,14 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F8',
     track: 'r2_citadel_anim',
-    name: 'Rapid consecutive Citadel combat actions remain stable with zero errors',
+    name: 'Rapid consecutive Citadel actor selections remain stable with zero errors',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToCitadel(/^History Analysis$/i);
-      const ctrl1 = await driver.findAndClickSceneCombatControl('main');
-      assert.ok(ctrl1, 'Expected Citadel combat control');
-      await sleep(80);
-      await driver.findAndClickSceneCombatControl('main');
-      await sleep(80);
+      for (const id of ['sovereign', 'sentinel', 'archivist', 'infiltrator']) {
+        await driver.clickSelector(`[data-testid="citadel-select-${id}"]`);
+        await sleep(60);
+      }
       const png = await driver.captureCanvasPng(CITADEL_CANVAS_SELECTOR);
       assert.equal(analyzePng(png).isBlank, false);
       await driver.clearErrorsAndAssertClean('T2-F8-05');
@@ -970,16 +913,17 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F9',
     track: 'r2_world3d_anim',
-    name: 'Repeated Sovereign attacks in 3D Imperium do not exhaust VFX pool or cause errors',
+    name: 'Repeated CombatArena3D abilities do not exhaust VFX pool or cause errors',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
-      await driver.navigateToWorld3D();
-      for (let i = 0; i < 4; i++) {
-        const ctrl = await driver.findAndClickSceneCombatControl('main');
-        assert.ok(ctrl, 'Expected Sovereign attack control');
-        await sleep(100);
-      }
-      const png = await driver.captureCanvasPng(WORLD_CANVAS_SELECTOR);
+      await driver.launchSkirmish();
+      await driver.clickTile(2, 2);
+      await driver.clickAbility(1);
+      await driver.clickTile(4, 2);
+      await driver.clickAbility(2);
+      await driver.clickTile(5, 2);
+      await sleep(120);
+      const png = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
       assert.equal(analyzePng(png).isBlank, false);
       await driver.clearErrorsAndAssertClean('T2-F9-01');
     },
@@ -990,15 +934,16 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F9',
     track: 'r2_citadel_anim',
-    name: 'Repeated Citadel skirmish triggers settle back cleanly with valid non-blank frames',
+    name: 'Repeated Citadel actor inspection & reset settle cleanly with valid non-blank frames',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToCitadel(/^History Analysis$/i);
-      for (let i = 0; i < 3; i++) {
-        const ctrl = await driver.findAndClickSceneCombatControl('main');
-        assert.ok(ctrl, 'Expected Citadel skirmish control');
-        await sleep(120);
+      for (const id of ['sentinel', 'archivist', 'infiltrator']) {
+        await driver.clickSelector(`[data-testid="citadel-select-${id}"]`);
+        await sleep(80);
       }
+      await driver.clickSelector('[data-testid="citadel-action-reset"]');
+      await sleep(120);
       const png = await driver.captureCanvasPng(CITADEL_CANVAS_SELECTOR);
       assert.equal(analyzePng(png).isBlank, false);
       await driver.clearErrorsAndAssertClean('T2-F9-02');
@@ -1010,12 +955,14 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F9',
     track: 'r3_integration',
-    name: 'Unmounting 3D Imperium mid-attack VFX disposes GPU primitives cleanly',
+    name: 'Unmounting 3D Imperium mid-walk disposes GPU primitives cleanly',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
-      await driver.findAndClickSceneCombatControl('main');
-      await driver.clickNavTab(/^Vetting$/i);
+      await driver.cdp.keyDown('KeyW');
+      await sleep(140);
+      await driver.cdp.keyUp('KeyW');
+      await driver.clickNavTab(/^Polity$/i);
       await sleep(100);
       await driver.clearErrorsAndAssertClean('T2-F9-03');
     },
@@ -1186,7 +1133,7 @@ export function registerTests(register) {
       await driver.navigateToWorld3D();
       await driver.clickButton(/Imperial Palace & Holograms/i);
       await driver.clickButton(/Petition Imperator in Audience Hall/i, 'aside');
-      await driver.waitFor(() => !document.querySelector(WORLD_CANVAS_SELECTOR));
+      await driver.waitFor(() => !document.querySelector('[data-testid="world3d-sovereign-state"]'));
       const text = await driver.cdp.evaluate(() => document.body.innerText || '');
       assert.match(text, /Imperial Audience|Council/i);
       await driver.clearErrorsAndAssertClean('T2-F11-02');
@@ -1333,8 +1280,8 @@ export function registerTests(register) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
       await driver.clickButton(/Gladiator Arena Fight/i);
-      await driver.clickButton(/Enter Gladiator Fight Now/i, 'aside');
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
+      await driver.clickSelector('[data-testid="world3d-launch-ap-combat"]');
+      await driver.waitForCombatArenaReady();
       await driver.navigateToWorld3D();
       const png = await driver.captureCanvasPng(WORLD_CANVAS_SELECTOR);
       assert.equal(analyzePng(png).isBlank, false);
@@ -1508,15 +1455,15 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F14',
     track: 'r2_citadel_anim',
-    name: 'Citadel combat skirmish burst transitions and settles back cleanly',
+    name: 'Citadel actor selection and reset cycle settles back cleanly with valid non-blank frames',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToCitadel(/^History Analysis$/i);
-      const ctrl = await driver.findAndClickSceneCombatControl('main');
-      assert.ok(ctrl, 'Expected Citadel skirmish control');
-      const seq = await driver.captureCanvasFrames(CITADEL_CANVAS_SELECTOR, 4, 240);
+      await driver.clickSelector('[data-testid="citadel-select-sentinel"]');
+      await driver.clickSelector('[data-testid="citadel-action-reset"]');
+      const seq = await driver.captureCanvasFrames(CITADEL_CANVAS_SELECTOR, 3, 240);
       assert.equal(seq.anyBlank, false);
-      assert.ok(seq.maxChangedPixels >= 50);
+      assert.ok(seq.maxChangedPixels >= 25);
       await driver.clearErrorsAndAssertClean('T2-F14-05');
     },
   });

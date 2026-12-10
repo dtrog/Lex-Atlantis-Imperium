@@ -17,7 +17,6 @@ import {
   saveGameToSlot,
   StorageLike,
 } from './saveSystem';
-import { resolveUnitVisualKind } from '../components/combat/UnitSprite';
 import { CombatState } from './types';
 
 function createMemoryStorage(): StorageLike {
@@ -189,7 +188,18 @@ test('activateCompanionGuidance and triggerSwarmOverwatch emit deterministic JSO
 
 test('saveSystem accepts both new CombatState with visual events and legacy CombatState without them', () => {
   const storage = createMemoryStorage();
-  const campaign = createInitialCampaign(defaultProfile);
+  const base = createInitialCampaign(defaultProfile);
+  const campaign = {
+    ...base,
+    currentOfficeId: 'legifer' as const,
+    unlockedOfficeIds: ['aspirans', 'civis', 'vetting_agent', 'legifer'] as typeof base.unlockedOfficeIds,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: true,
+      passedInquiryIds: (base.vetting.inquiries ?? []).map((i) => i.id),
+    },
+  };
   const nation = campaign.nations[0];
   let combat = createCombatEncounter(nation, 'gladiator_games', campaign);
   combat = executeMove(combat, 'hero', 0, 1, campaign.profile.companionId);
@@ -212,44 +222,6 @@ test('saveSystem accepts both new CombatState with visual events and legacy Comb
   const imported = parseImportedSaveJson(JSON.stringify(legacyPayload));
   assert.equal(imported.ok, true);
   assert.equal(imported.payload?.combat?.lastActionSeq, undefined);
-});
-
-test('UnitSprite resolveUnitVisualKind distinguishes all player and enemy archetypes', () => {
-  const campaign = createInitialCampaign(defaultProfile);
-  campaign.activePetId = 'beast_gilded_falcon';
-  const falcon = campaign.pets.find((p) => p.id === 'beast_gilded_falcon');
-  if (falcon) falcon.tamed = true;
-  campaign.activeAllySupport = {
-    id: campaign.autonomousAgents[0].id,
-    name: campaign.autonomousAgents[0].name,
-    roleTag: 'Citizen Ally',
-    source: 'Citizen',
-    maxHp: 75,
-    attack: 16,
-  };
-
-  const gladState = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign, {
-    swarmId: campaign.swarms?.[0]?.id,
-  });
-  const assnState = createCombatEncounter(campaign.nations[0], 'assassination', campaign);
-  const siegeState = createCombatEncounter(campaign.nations[0], 'siege', campaign);
-
-  const kinds = new Set(
-    [...gladState.units, ...assnState.units, ...siegeState.units].map((u) => resolveUnitVisualKind(u))
-  );
-
-  assert.ok(kinds.has('hero_arbitrator'));
-  assert.ok(kinds.has('companion_sentinel'));
-  assert.ok(kinds.has('beast_falcon'));
-  assert.ok(kinds.has('ally_praetorian'));
-  assert.ok(kinds.has('swarm_operative'));
-  assert.ok(kinds.has('enemy_murmillo'));
-  assert.ok(kinds.has('enemy_retiarius'));
-  assert.ok(kinds.has('enemy_arena_lion'));
-  assert.ok(kinds.has('enemy_regulator'));
-  assert.ok(kinds.has('enemy_sniper'));
-  assert.ok(kinds.has('enemy_enforcer'));
-  assert.ok(kinds.has('enemy_turret'));
 });
 
 test('Overload AoE splash KO does not double-count enemiesDefeated or emit duplicate defeat events', () => {

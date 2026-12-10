@@ -29,7 +29,7 @@ const VOLUME_GROUPS: VolumeGroup[] = [
     id: 'constitutio',
     roman: 'Vol. 0',
     label: 'Prolegomena & Constitutio',
-    subtitle: 'Master Codex, Doctrine, Culturae & Moral Axis',
+    subtitle: 'Master Codex, Shadow Rule (§2.10), Doctrine & Moral Axis',
     docIds: [
       'DOCUMENTATION',
       'README',
@@ -40,8 +40,8 @@ const VOLUME_GROUPS: VolumeGroup[] = [
   {
     id: 'civitas',
     roman: 'Vol. I–IV',
-    label: 'Civitas, Domus & Ascent',
-    subtitle: 'Gameplay, Skill Tree, Family, Tavern, Undertaker & Asylum',
+    label: 'Civitas, Domus & Guided Ascent',
+    subtitle: '5-Stage Guided Loop, 2D+3D Spouse & Heirs, Skill Tree, Tavern & Asylum',
     docIds: [
       'gameplay-complete-guide',
       'family-relationships',
@@ -51,7 +51,7 @@ const VOLUME_GROUPS: VolumeGroup[] = [
     id: 'amphitheatrum',
     roman: 'Vol. V–VII',
     label: 'Amphitheatrum, Beasts & Servitude',
-    subtitle: 'Arena, Professions of Blood, Ludi Cursus, Beasts & Slaver',
+    subtitle: 'AP-Only 3D Combat, Professions of Blood, Ludi Cursus, Beasts & Slaver',
     docIds: [
       'arena-breeding-gambling',
       'pets-and-beasts',
@@ -62,7 +62,7 @@ const VOLUME_GROUPS: VolumeGroup[] = [
     id: 'imperium',
     roman: 'Vol. VIII–X',
     label: 'Fiscus, Statecraft & Shadow Ops',
-    subtitle: 'Treasury, Energy, Missions, Tech, Zersetzung & Torture',
+    subtitle: 'Treasury (§A.5/§A.10), Energy, Missions, Tech, Zersetzung & Torture',
     docIds: [
       'finance-engine',
       'zersetzung-and-propaganda',
@@ -72,14 +72,14 @@ const VOLUME_GROUPS: VolumeGroup[] = [
     id: 'apotheosis',
     roman: 'Vol. XI–XV',
     label: 'Eugenics & the Faith of Divus Atlantis',
-    subtitle: 'Bloodlines, Gene-Vats & Divus Apotheosis',
+    subtitle: 'Bloodlines, Gene-Vats & Divus Apotheosis Under Markus Vellus',
     docIds: ['eugenics-doctrine'],
   },
   {
     id: 'archivum',
-    roman: 'Vol. XVI–XVII',
-    label: 'Swarms, AI Engine & Plates',
-    subtitle: 'Multi-LLM, BFT Swarms, Language Forge, Music & Art',
+    roman: 'Vol. XVI–XIX',
+    label: 'Swarms, AI Engine & 91 Plates',
+    subtitle: 'Multi-LLM, BFT Swarms, Language Forge, Music & 91-Plate Character/Diagram Canon',
     docIds: [
       'ai-architecture-multi-llm-and-testing',
       'artwork-gallery',

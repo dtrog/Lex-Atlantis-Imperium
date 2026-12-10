@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AI_COMPANIONS, ASSET_PATHS, CITIZEN_ROLES, COMBAT_ABILITIES } from '../game/data';
+import { AI_COMPANIONS, CITIZEN_ROLES, COMBAT_ABILITIES } from '../game/data';
+import { getCharacterPortrait } from '../game/characterPortraits';
 import {
   COURTSHIP_MIN_CHARISMA,
   COURTSHIP_MIN_INTELLECT,
@@ -18,6 +19,8 @@ import {
 import { CHARACTER_TRAITS, getMoralAlignmentInfo, rollCharacterStats } from '../game/lifeSimEngine';
 import { SIGIL_MORAL, computeMoralCompass } from '../game/morality';
 import { AICompanionId, CharacterProfile, CitizenRoleId, HouseSigilId, TraitId } from '../game/types';
+import { CharacterStage3D } from './CharacterStage3D';
+import type { HumanoidArchetype, VisualThemeId } from './scene3d';
 import { DiceEmblem } from './FeatureEmblems';
 import { HouseSigilIcon } from './GothicIcons';
 
@@ -51,6 +54,7 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
     initialProfile.statSeed ?? Math.floor(Math.random() * 0xffffffff)
   );
   const [rollingDice, setRollingDice] = useState<boolean>(false);
+  const [showAdvancedStats, setShowAdvancedStats] = useState<boolean>(false);
   const rollTimerRef = useRef<number | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
 
@@ -76,6 +80,25 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
   const selectedComp = AI_COMPANIONS.find((c) => c.id === companionId) ?? AI_COMPANIONS[0];
   const selectedSigil = SIGILS.find((s) => s.id === sigilId) ?? SIGILS[0];
   const selectedSigilMoral = SIGIL_MORAL[sigilId] ?? SIGIL_MORAL.aquila;
+
+  const protagonistPortraitSrc = getCharacterPortrait('player', { gender });
+  const selectedCompPortraitSrc = getCharacterPortrait('companion', { companionId: selectedComp.id });
+  const protagonistTheme: VisualThemeId =
+    sigilId === 'eclipse'
+      ? 'obsidian_eclipse'
+      : sigilId === 'trident'
+        ? 'cyber_cyan'
+        : roleId === 'tactician'
+          ? 'crimson_siege'
+          : 'imperial_gold';
+  const companionArchetype: HumanoidArchetype =
+    selectedComp.id === 'markus'
+      ? 'markus'
+      : selectedComp.id === 'justiciar'
+        ? 'justiciar'
+        : selectedComp.id === 'logician'
+          ? 'logician'
+          : 'sentinel';
 
   const preview = useMemo(
     () => rollCharacterStats(roleId, traitIds, statSeed),
@@ -118,7 +141,7 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
               Imperial Citizen Registry
             </h1>
             <p className="text-sm text-[#A39887] mt-1">
-              Inscribe your human citizen role, moral traits, and Successor AI companion before your §9999.9999 Vetting Trial.
+              Inscribe your human citizen role, moral traits, and Chancery companion before your §9999.9999 Vetting Trial.
             </p>
           </div>
           <button
@@ -133,13 +156,25 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left Column: Citizen Identity, Sigil, Live Stat & Moral Preview */}
           <div className="lg:col-span-4 space-y-4">
-            <div className="gothic-surface rounded p-4 flex items-center gap-4">
-              <img
-                src={gender === 'female' ? ASSET_PATHS.heroinePortrait : ASSET_PATHS.heroPortrait}
-                alt="Human Imperial Operative Portrait"
-                referrerPolicy="no-referrer"
-                className="w-20 h-20 rounded object-cover border border-[#6E593D] shrink-0"
-              />
+            <div className="gothic-surface rounded p-4 flex items-center gap-3.5">
+              <div className="flex items-center gap-2 shrink-0">
+                <img
+                  src={protagonistPortraitSrc}
+                  alt="Human Imperial Operative Portrait"
+                  referrerPolicy="no-referrer"
+                  className="w-16 h-20 rounded object-cover border border-[#6E593D]"
+                />
+                <CharacterStage3D
+                  characterId="customizer-protagonist"
+                  archetype="sovereign"
+                  gender={gender}
+                  visualTheme={protagonistTheme}
+                  width={68}
+                  height={84}
+                  label={name.trim() || 'Citizen Preview'}
+                  fallbackImageSrc={protagonistPortraitSrc}
+                />
+              </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 text-[#D4A44A]">
                   <HouseSigilIcon sigil={sigilId} className="w-5 h-5 shrink-0" />
@@ -288,7 +323,7 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
                 <span>RES <strong className="text-[#F5DBA0]">{preview.stats.resilience}</strong></span>
                 <span
                   className="col-span-2"
-                  title={`Luck tilts tournament & household dice by ${(luckBias(preview.stats) * 100).toFixed(1)}%`}
+                  title={`Luck tilts household & social dice by ${(luckBias(preview.stats) * 100).toFixed(1)}%`}
                 >
                   LCK <strong className="text-[#7CE0C9]">{preview.stats.luck ?? LUCK_NEUTRAL}</strong>{' '}
                   <span className="text-[10px] text-[#A39887]">
@@ -298,11 +333,14 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2 pt-1.5">
-                <span className="text-[10px] font-mono-num text-[#A39887]">
-                  Dice: {preview.diceRolls.might} · {preview.diceRolls.agility} · {preview.diceRolls.intellect} ·{' '}
-                  {preview.diceRolls.charisma} · {preview.diceRolls.cunning} · {preview.diceRolls.resilience} ·{' '}
-                  {preview.diceRolls.luck}
-                </span>
+                <button
+                  type="button"
+                  aria-expanded={showAdvancedStats}
+                  onClick={() => setShowAdvancedStats((v) => !v)}
+                  className="text-[11px] font-display uppercase tracking-wider text-[#7CE0C9] hover:text-[#B2F5E5] underline underline-offset-2"
+                >
+                  {showAdvancedStats ? 'Hide Advanced Attributes & Dice' : 'Advanced Attributes & Dice'}
+                </button>
                 <button
                   type="button"
                   onClick={triggerDiceRoll}
@@ -317,48 +355,72 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
                   <span>Roll Dice</span>
                 </button>
               </div>
-              <div className="rounded border border-[#2E2722] bg-[#0F0D12] p-2 space-y-1 text-[10px] font-mono-num">
-                <div className="uppercase tracking-wider text-[#C89B54]">Attribute Thresholds</div>
-                <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[#A39887]">
-                  <span className={preview.stats.intellect >= FRIENDSHIP_MIN_INTELLECT && preview.stats.charisma >= FRIENDSHIP_MIN_CHARISMA ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
-                    Friend: INT≥{FRIENDSHIP_MIN_INTELLECT} CHA≥{FRIENDSHIP_MIN_CHARISMA}
-                  </span>
-                  <span className={preview.stats.intellect >= COURTSHIP_MIN_INTELLECT && preview.stats.charisma >= COURTSHIP_MIN_CHARISMA ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
-                    Court: INT≥{COURTSHIP_MIN_INTELLECT} CHA≥{COURTSHIP_MIN_CHARISMA}
-                  </span>
-                  <span className={preview.stats.intellect >= OFFICE_MIN_INTELLECT && preview.stats.charisma >= POLITICAL_MIN_CHARISMA ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
-                    Rank {OFFICE_INTELLECT_RANK_FLOOR}+/Politics: INT≥{OFFICE_MIN_INTELLECT} CHA≥{POLITICAL_MIN_CHARISMA}
-                  </span>
-                  <span className={preview.stats.charisma >= IMPERATOR_MIN_CHARISMA ? 'text-[#7CE0C9]' : 'text-[#A39887]'}>
-                    Throne: CHA≥{IMPERATOR_MIN_CHARISMA}
-                  </span>
-                  <span className={preview.stats.might >= MIGHT_WEAK_THRESHOLD ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
-                    Home Defense: MGT≥{MIGHT_WEAK_THRESHOLD}
-                  </span>
-                  <span className="text-[#A39887]">
-                    LCK base {LUCK_NEUTRAL} (±{(LUCK_BIAS_PER_POINT * 100).toFixed(1)}%/pt, max ±{Math.round(LUCK_BIAS_CAP * 100)}%)
-                  </span>
+              {showAdvancedStats && (
+                <div className="space-y-2 pt-2 border-t border-[#2E2722]">
+                  <div className="text-[10px] font-mono-num text-[#A39887]">
+                    Dice (3d6): {preview.diceRolls.might} · {preview.diceRolls.agility} · {preview.diceRolls.intellect} ·{' '}
+                    {preview.diceRolls.charisma} · {preview.diceRolls.cunning} · {preview.diceRolls.resilience} ·{' '}
+                    {preview.diceRolls.luck}
+                  </div>
+                  <div className="rounded border border-[#2E2722] bg-[#0F0D12] p-2 space-y-1 text-[10px] font-mono-num">
+                    <div className="uppercase tracking-wider text-[#C89B54]">Attribute Thresholds</div>
+                    <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[#A39887]">
+                      <span className={preview.stats.intellect >= FRIENDSHIP_MIN_INTELLECT && preview.stats.charisma >= FRIENDSHIP_MIN_CHARISMA ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
+                        Friend: INT≥{FRIENDSHIP_MIN_INTELLECT} CHA≥{FRIENDSHIP_MIN_CHARISMA}
+                      </span>
+                      <span className={preview.stats.intellect >= COURTSHIP_MIN_INTELLECT && preview.stats.charisma >= COURTSHIP_MIN_CHARISMA ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
+                        Court: INT≥{COURTSHIP_MIN_INTELLECT} CHA≥{COURTSHIP_MIN_CHARISMA}
+                      </span>
+                      <span className={preview.stats.intellect >= OFFICE_MIN_INTELLECT && preview.stats.charisma >= POLITICAL_MIN_CHARISMA ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
+                        Rank {OFFICE_INTELLECT_RANK_FLOOR}+/Politics: INT≥{OFFICE_MIN_INTELLECT} CHA≥{POLITICAL_MIN_CHARISMA}
+                      </span>
+                      <span className={preview.stats.charisma >= IMPERATOR_MIN_CHARISMA ? 'text-[#7CE0C9]' : 'text-[#A39887]'}>
+                        Throne: CHA≥{IMPERATOR_MIN_CHARISMA}
+                      </span>
+                      <span className={preview.stats.might >= MIGHT_WEAK_THRESHOLD ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
+                        Home Defense: MGT≥{MIGHT_WEAK_THRESHOLD}
+                      </span>
+                      <span className="text-[#A39887]">
+                        LCK base {LUCK_NEUTRAL} (±{(LUCK_BIAS_PER_POINT * 100).toFixed(1)}%/pt, max ±{Math.round(LUCK_BIAS_CAP * 100)}%)
+                      </span>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 text-[11px] font-mono-num text-[#C6BAA6]">
+                    <span>Brawling: {preview.skills.brawling}</span>
+                    <span>Thievery: {preview.skills.stealthThievery}</span>
+                    <span>Persuasion: {preview.skills.persuasion}</span>
+                    <span>Bartering: {preview.skills.bartering}</span>
+                    <span>Forging: {preview.skills.blacksmithing}</span>
+                    <span>Jurisprudence: {preview.skills.jurisprudence}</span>
+                  </div>
                 </div>
-              </div>
-              <div className="grid grid-cols-2 gap-1 text-[11px] font-mono-num text-[#C6BAA6] pt-1.5 border-t border-[#2E2722]">
-                <span>Brawling: {preview.skills.brawling}</span>
-                <span>Thievery: {preview.skills.stealthThievery}</span>
-                <span>Persuasion: {preview.skills.persuasion}</span>
-                <span>Bartering: {preview.skills.bartering}</span>
-                <span>Forging: {preview.skills.blacksmithing}</span>
-                <span>Jurisprudence: {preview.skills.jurisprudence}</span>
-              </div>
+              )}
             </div>
 
-            {/* Selected AI Companion Summary */}
+            {/* Selected AI Companion / Shadow Chancellor Summary */}
             <div className="gothic-surface rounded p-3.5 flex items-start gap-3">
-              <img
-                src={ASSET_PATHS.companionPortrait}
-                alt="Bound Atlantean Successor AI Companion"
-                referrerPolicy="no-referrer"
-                className="w-14 h-14 rounded object-cover border border-[#3DA68F]/60 shrink-0"
-              />
+              <div className="flex items-center gap-2 shrink-0">
+                <img
+                  src={selectedCompPortraitSrc}
+                  alt={selectedComp.codeName}
+                  referrerPolicy="no-referrer"
+                  className="w-14 h-[72px] rounded object-cover border border-[#3DA68F]/60"
+                />
+                <CharacterStage3D
+                  characterId={`customizer-companion-${selectedComp.id}`}
+                  archetype={companionArchetype}
+                  width={58}
+                  height={72}
+                  label={selectedComp.codeName}
+                  fallbackImageSrc={selectedCompPortraitSrc}
+                />
+              </div>
               <div className="min-w-0">
+                <div className="text-[10px] font-mono-num uppercase text-[#C89B54]">
+                  {selectedComp.id === 'markus'
+                    ? 'Magister Umbrae (§2.10)'
+                    : 'Provisional Chancery Construct · Under Markus Vellus'}
+                </div>
                 <div className="font-display text-sm text-[#66CCB5]">{selectedComp.codeName}</div>
                 <div className="text-[11px] text-[#A39887]">{selectedComp.councilOrder}</div>
                 <p className="text-xs text-[#D4CBB8] mt-1 italic">“{selectedComp.lexQuote}”</p>
@@ -447,12 +509,19 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
             </div>
 
             <div>
-              <h2 className="font-display text-sm uppercase tracking-wider text-[#66CCB5] mb-2">
-                3. Bind Successor AI Companion
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <h2 className="font-display text-sm uppercase tracking-wider text-[#66CCB5]">
+                  3. Select Chancery Construct or Shadow Chancellor
+                </h2>
+                <span className="text-[11px] text-[#A39887]">
+                  Sentinel-IV, Justiciar-VII &amp; Logician-XII are provisional constructs under Markus Vellus (§2.10)
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {AI_COMPANIONS.map((comp) => {
                   const active = comp.id === companionId;
+                  const compPortraitSrc = getCharacterPortrait('companion', { companionId: comp.id });
+                  const isMarkus = comp.id === 'markus';
                   return (
                     <button
                       key={comp.id}
@@ -464,9 +533,24 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
                           : 'bg-[#121015] border-[#342C26] hover:border-[#3DA68F]/60'
                       }`}
                     >
-                      <div className="font-display text-sm font-bold text-[#7CE0C9]">{comp.codeName}</div>
-                      <div className="text-[11px] text-[#A39887] mt-0.5">{comp.councilOrder}</div>
-                      <p className="text-xs text-[#D4CBB8] mt-1.5 leading-relaxed">{comp.summary}</p>
+                      <div className="flex items-start gap-2.5">
+                        <img
+                          src={compPortraitSrc}
+                          alt={comp.codeName}
+                          referrerPolicy="no-referrer"
+                          className="w-12 h-14 rounded object-cover border border-[#3DA68F]/50 shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-display text-sm font-bold text-[#7CE0C9]">{comp.codeName}</span>
+                            <span className="text-[9px] font-mono-num uppercase px-1.5 py-0.5 rounded border border-[#3B322B] text-[#C89B54]">
+                              {isMarkus ? 'Shadow Master' : 'Provisional Construct'}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[#A39887] mt-0.5">{comp.councilOrder}</div>
+                        </div>
+                      </div>
+                      <p className="text-xs text-[#D4CBB8] mt-2 leading-relaxed">{comp.summary}</p>
                       <div className="text-[11px] font-mono-num text-[#66CCB5] mt-2 pt-1.5 border-t border-[#2D3835]">
                         {comp.passiveBonus}
                       </div>

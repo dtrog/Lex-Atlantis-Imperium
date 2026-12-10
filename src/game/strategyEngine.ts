@@ -11,7 +11,7 @@ import { initialTavernState, stepTavern } from './tavernEngine';
 import { initialViceState, stepVice } from './viceEngine';
 import { generatePersona } from './characterGeneration';
 import { grantDeployedFighterXp } from './fighterProgression';
-import { canPerformAction } from './actionGating';
+import { canPerformAction, canUseStageGatedFeature } from './actionGating';
 import { stepSpouseDynamics } from './spouseDynamics';
 import {
   CITIZEN_ROLES,
@@ -40,7 +40,7 @@ import { WUNDERWAFFEN_CATALOG } from './psychwarEngine';
 import { stepInfrastructureThreats } from './infrastructureThreats';
 import { stepMarkusTutor } from './markusTutorEngine';
 import { stepUndertakerLife } from './undertakerLifeEngine';
-import { stepWarProfessions } from './warProfessionEngine';
+import { settleWarProfessionContracts, stepWarProfessions } from './warProfessionEngine';
 import { stepMadchenTraining } from './madchenEngine';
 import { stepStateSecurity } from './stateSecurityEngine';
 import { recordDeed } from './deedsEngine';
@@ -1937,11 +1937,13 @@ function shiftCompanionBond(
   discontentDelta: number,
   message: string
 ): CampaignState {
+  const takenOver = Boolean(campaign.markusAttention?.takenOver || campaign.markusTakeover);
   const bond = campaign.companionBond ?? { affinity: 50, discontent: 0 };
   const affinity = clamp(bond.affinity + affinityDelta, -100, 100);
-  const discontent = clamp(bond.discontent + discontentDelta, 0, 100);
+  const rawDiscontent = clamp(bond.discontent + discontentDelta, 0, 100);
+  const discontent = takenOver ? Math.min(99, rawDiscontent) : rawDiscontent;
   const state: CampaignState = { ...campaign, companionBond: { affinity, discontent }, markusBriefing: message };
-  if (discontent >= 100 && !state.companionEnded) {
+  if (discontent >= 100 && !state.companionEnded && !takenOver) {
     return {
       ...state,
       companionEnded: true,
@@ -1990,6 +1992,15 @@ export function accuseCompanion(campaign: CampaignState, chargeId: string): Camp
 
 /** End the companionship, by the player's will or the companion's. */
 export function endCompanionship(campaign: CampaignState, by: 'player' | 'companion'): CampaignState {
+  if (campaign.markusAttention?.takenOver || campaign.markusTakeover) {
+    return {
+      ...campaign,
+      profile: { ...campaign.profile, companionId: 'markus' },
+      companionEnded: false,
+      markusBriefing:
+        'Markus Vellus does not yield his seat: no citizen dismisses the Shadow Chancellor.',
+    };
+  }
   if (campaign.companionEnded) return campaign;
   return {
     ...campaign,
@@ -2003,6 +2014,15 @@ export function endCompanionship(campaign: CampaignState, by: 'player' | 'compan
 
 /** Choose (or reassign) a sworn companion, resetting the bond. */
 export function chooseCompanion(campaign: CampaignState, companionId: string): CampaignState {
+  if (campaign.markusAttention?.takenOver || campaign.markusTakeover) {
+    return {
+      ...campaign,
+      profile: { ...campaign.profile, companionId: 'markus' },
+      companionEnded: false,
+      markusBriefing:
+        'Markus Vellus does not yield his seat: “You were not choosing an adviser. You were being chosen.”',
+    };
+  }
   return {
     ...campaign,
     profile: { ...campaign.profile, companionId: companionId as CampaignState['profile']['companionId'] },
@@ -2037,8 +2057,8 @@ export function triggerChildMisbehavior(campaign: CampaignState, childId: string
         : 'spoke insolently at the Basilica';
   const reckoning =
     campaign.currentOfficeId === 'imperator'
-      ? 'As Imperator, the reckoning is yours alone to decree.'
-      : 'The Imperator may demand a reckoning.';
+      ? 'As visible Imperator, the public household sentence is yours to decree without petitioning Aurelian Prime.'
+      : 'The Imperator Throne may demand a reckoning.';
   return {
     ...campaign,
     childMisbehavior: { childId, childName: heir.name, severity, offense, clauseRef: '§9.4 / §1.8' },
@@ -2207,9 +2227,10 @@ export function obeyImperialMandate(campaign: CampaignState, harsher: boolean): 
 }
 
 /**
- * When the player IS the Imperator, no higher authority exists to dictate or
- * bargain with — the sentence is theirs alone. They may forgive, discipline,
- * tutor, or punish publicly. Punishing harder than the offense demands stains
+ * When the player holds the visible Imperator Throne, Aurelian Prime no longer
+ * dictates household sentences — the public decree is theirs to issue. They
+ * may forgive, discipline, tutor, or punish publicly under the eye of the
+ * Shadow Chancery (§2.10). Punishing harder than the offense demands stains
  * the soul and feeds tyranny; mercy softens the court's opinion of the house.
  */
 export function decreeChildPunishmentAsImperator(
@@ -2313,6 +2334,7 @@ export function establishTradeRoute(
   fromNationId: string,
   toNationId: string
 ): CampaignState {
+  if (!canUseStageGatedFeature(campaign).allowed) return campaign;
   if (fromNationId === toNationId) return campaign;
   const fromNation = campaign.nations.find((n) => n.id === fromNationId);
   const toNation = campaign.nations.find((n) => n.id === toNationId);
@@ -2831,7 +2853,16 @@ export function resolveNarrativeChoice(
   return next;
 }
 
+/**
+ * Apply battle rewards, then settle enlistment contracts that were deployed
+ * into this 3D AP encounter. Kept as a wrapper so every mission branch above
+ * (including early returns) still settles exactly once.
+ */
 export function applyCombatOutcome(campaign: CampaignState, outcome: CombatOutcome): CampaignState {
+  return settleWarProfessionContracts(applyCombatOutcomeBase(campaign, outcome), outcome);
+}
+
+function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome): CampaignState {
   const consumedHandoffs = (campaign.activeHandoffs ?? []).map((h) =>
     h.status === 'accepted' && h.artifactKind === 'recon_vector' && h.targetId === outcome.nationId
       ? { ...h, status: 'executed' as const }

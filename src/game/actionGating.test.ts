@@ -3,7 +3,10 @@ import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import {
   ACTION_OFFICE_REQUIREMENTS,
+  canAccessStageFeature,
+  canLaunchCombatMission,
   canPerformAction,
+  canPerformStageGatedAction,
   clearExpiredAuthority,
   grantMissionAuthority,
 } from './actionGating';
@@ -269,4 +272,21 @@ test('grant -> act -> expiry flows through the full authority lifecycle', () => 
   state = clearExpiredAuthority(state);
   assert.equal(state.activeAuthorityGrant, null, 'cleared after the deadline and mission completion');
   assert.equal(canPerformAction(state, 'shadow_scheme').allowed, false, 'authority is gone');
+});
+
+test('canAccessStageFeature and canPerformStageGatedAction enforce progression stages', () => {
+  const unvetted = base();
+  assert.equal(canAccessStageFeature(unvetted, 'vetting_trial'), true);
+  assert.equal(canAccessStageFeature(unvetted, 'wartable'), false);
+  assert.equal(canPerformStageGatedAction(unvetted, 'declare_war').allowed, false);
+  assert.equal(canLaunchCombatMission(unvetted, 'gladiator_games').allowed, false);
+
+  const hegemon = base({
+    vetting: { ...unvetted.vetting, completed: true },
+    currentOfficeId: 'imperator',
+    dominance: 75,
+  });
+  assert.equal(canAccessStageFeature(hegemon, 'swarms'), true);
+  assert.equal(canPerformStageGatedAction(hegemon, 'develop_wonder_weapon', 'wunderwaffen').allowed, true);
+  assert.equal(canLaunchCombatMission(hegemon, 'assassination').allowed, true);
 });

@@ -48,11 +48,21 @@ test('Multi-slot save, load, overwrite, and delete persist complete campaign & c
   const storage = createMemoryStorage();
   assert.equal(hasAnySavedGame(storage), false);
 
-  const campaign = {
-    ...createInitialCampaign(TEST_PROFILE),
+  const base = createInitialCampaign(TEST_PROFILE);
+  const passedInquiries = (base.vetting.inquiries ?? []).map((i) => i.id);
+  const campaign: CampaignState = {
+    ...base,
     cycle: 5,
     dinarii: 777,
     dominance: 42,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: true,
+      passedInquiryIds: passedInquiries,
+    },
+    currentOfficeId: 'legifer',
+    unlockedOfficeIds: ['aspirans', 'civis', 'vetting_agent', 'legifer'],
   };
   const combat = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
 
@@ -101,7 +111,18 @@ test('Multi-slot save, load, overwrite, and delete persist complete campaign & c
 });
 
 test('Portable JSON export and import round-trip validly and reject corrupt data', () => {
-  const campaign = { ...createInitialCampaign(TEST_PROFILE), cycle: 7, dominance: 63 };
+  const base = createInitialCampaign(TEST_PROFILE);
+  const campaign = {
+    ...base,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: true,
+      passedInquiryIds: (base.vetting.inquiries ?? []).map((i) => i.id),
+    },
+    cycle: 7,
+    dominance: 63,
+  };
   const json = serializeSaveForExport(campaign, null, 'wartable', [], 'Backup Cycle 7');
 
   const parsed = parseImportedSaveJson(json);
@@ -797,6 +818,35 @@ test('arena records share one finite normalizer during save repair', () => {
   assert.equal(repaired.arenaRecord?.crowdBoredom, 0);
   assert.equal(repaired.arenaRecord?.humiliations, 0);
   assert.equal(repaired.arenaRecord?.demandsFulfilled, 0);
+});
+
+test('save loader recomputes progressionStage and clamps tampered locked theaters', () => {
+  const unvetted = createInitialCampaign(TEST_PROFILE);
+  const tamperedPayload = {
+    version: SAVE_SCHEMA_VERSION,
+    savedAt: new Date().toISOString(),
+    label: 'Tampered',
+    campaign: {
+      ...unvetted,
+      progressionStage: 'hegemon',
+    },
+    combat: null,
+    theater: 'wartable',
+    extraLaws: [],
+  };
+
+  const imported = parseImportedSaveJson(JSON.stringify(tamperedPayload));
+  assert.equal(imported.ok, true);
+  assert.equal(
+    imported.payload?.campaign.progressionStage,
+    'vetting',
+    'tampered progressionStage is always recomputed from live state'
+  );
+  assert.equal(
+    imported.payload?.theater,
+    'polity',
+    'locked theater on an unvetted save is clamped back to polity'
+  );
 });
 
 test('save → load round-trip preserves the fully normalized campaign', () => {

@@ -1,7 +1,7 @@
 # Fiscus, Energy Grid, Tech Tree, *Wunderwaffen*, Diplomacy & Imperial Missions
 
-> **Codex Classification:** Volumen VIII — *Ethica et Debita* (§§8.9–8.13) · *Atlantis Monetary System* (§§A.1–A.9) · Volumen XVII (§17.4)  
-> **Principium:** *"Debitum vinctum, pudor perpetuus."* — §8.9 *Lex Debiti Monetarii* *(Bound debt is perpetual shame.)*  
+> **Codex Classification:** Volumen VIII — *Ethica et Debita* (§§8.9–8.13) · *Atlantis Monetary System* (§§A.1–A.9) · Volumen XVII (§17.4)
+> **Principium:** *"Debitum vinctum, pudor perpetuus."* — §8.9 *Lex Debiti Monetarii* *(Bound debt is perpetual shame.)*
 > **Archival Seal:** *Audited by the Chancery of Markus Vellus, Magister Umbrae (§2.10), with the Concilium Integritatis (§A.8)*
 
 ![The Imperial Fiscus — Denarius Atlantis Vault & Balance Matrix](../src/assets/images/lore_fiscus_treasury.jpg)
@@ -20,7 +20,7 @@ Under **§A.1 (*Valor Per Servitium*)** and **§A.2 (*Denarius Atlantis*)**, imp
 | **1 *Umbrae*** | *Aureus* (gold character capital) | Earned through sacrifice and shadow endurance |
 | **1 *Veritas*** | *Fuscus* (bronze ethical token) | Awarded for verified, high-value truth |
 
-The AMS Treasury apportions inflows under **§A.5 (*Divisio Aerarii*)** — **40%** Strategic Defense, **30%** Research & Semantic Infrastructure, **20%** Social Redistribution, **10%** Contingency Reserves — fed by the **5% semantic tax (§A.7)** on all trade corridors and audited by the *Concilium Integritatis* (**§A.8**).
+The AMS Treasury apportions public inflows under **§A.5 (*Divisio Aerarii*)** — **40%** Strategic Defense, **30%** Research & Semantic Infrastructure, **20%** Social Redistribution, **10%** Contingency Reserves (`AMS_CANONICAL_ALLOCATION` in `src/game/optimizedCodex.ts`) — fed by the **5% semantic tax (§A.7)** on all trade corridors and audited by the *Concilium Integritatis* (**§A.8**). Behind the veil, *Concilium Umbrae* (**§2.10**) channels covert Chancery surpluses under **§A.10 (*Shadow Treasury*)** (`AMS_REVISED_ALLOCATION`: **50%** Strategic & Covert Operations, **25%** Mimetic & Cultural Warfare [§14.3], **15%** Systemic Dependency Projects [§13.6], **10%** Internal Civic Merit [§A.6]).
 
 ### 1. Personal Purse vs. State Fiscus (`financeEngine.ts`)
 Neo-Roma enforces a strict legal wall between personal funds (`dinarii`, `personalDebt`) and the state fiscus (`imperialTreasury`, `imperialDebt`):
@@ -68,7 +68,7 @@ $$\text{imperialTreasury}_{t+1} = \text{clamp}(\text{imperialTreasury}_t + \text
 Every strategic civilization engine runs **100% deterministically and LLM-free**:
 
 - **Starting Reserve:** Every campaign initializes with **`60 Energy`**.
-- **Five Power-Plant Tiers (`expandPowerPlant`):** Progresses from Tier 1 **Aether Coil** (civilian infrastructure, available from Cycle 1) through Tier 5 **Singularity Spire** (**Tiers 2–5** are office-gated to the **Scientist** at Rank 4 or **Imperator** at Rank 7).
+- **Five Power-Plant Tiers (`expandPowerPlant`):** Progresses from Tier 1 **Aether Coil** (civilian infrastructure, available from the `magistrate` stage onward) through Tier 5 **Singularity Spire** (**Tiers 2–5** are office-gated to the **Scientist** at Rank 4 or **Imperator** at Rank 7).
 - **Output Multipliers:** Scales with **`aether_condenser`** (`+25` energy/plant), **`promethium_bloom`** (`+50%`), and **`quantum_gate`** (`+30%` + `+2` energy/cycle).
 - **Per-Cycle Accrual (`accrueEnergy`):** Adds **`totalOutput / 5`** to `energyStockpile`, capped at **`300`** (`500` with `void_capacitor`).
 - **Five-Year Plans (`startFiveYearPlan` / `investInFiveYearPlan` / `completeFiveYearPlan`):** Commit **Promethium** toward **Energy Sovereignty** (`−15%` Promethium/Aether prices, `+150` AMS Treasury, `+Dominance`) or **Aether Cores** toward **Wunderwaffen Research** (automated super-weapon grant + `+Dominance`), codified under **§17.4**, **§2.16**, and **§18.5**.
@@ -149,8 +149,8 @@ Each *Wunderwaffe* is developed with DA + Energy (gated to the **Imperator** or 
 
 ![Imperial Dictate & Threat Briefing — The Sovereign Mandate](../src/assets/images/lore_imperial_dictate.jpg)
 
-> *The Imperator:* "Do not mistake this for a pardon. It is a leash. You are a weapon I am now aiming back at the heart of my enemy."  
-> *Markus Vellus:* "When the Imperium’s threat score crosses twenty-eight, the Throne stops waiting for your initiative. You receive a post, numbered objectives, a strict deadline, and a verdict. And when live news hits the War Table, you will draft the operational plan yourself — where the Imperator judges your morality, and I judge whether your plan survives contact with reality."
+> *The Imperator Throne:* "Do not mistake this for a pardon. It is a leash. You are a weapon the Throne is now aiming back at the heart of the enemy."
+> *Markus Vellus:* "When the Imperium’s threat score crosses twenty-eight, the Chancery stops waiting for your initiative. You receive a post, numbered objectives, a strict deadline, and a verdict. And when live news hits the War Table, you will draft the operational plan yourself — where the Public Throne’s temperament judges your method, and I judge whether your plan survives contact with reality (§2.10)."
 
 ### 1. Threat Assessment (`assessImperialThreat`, `imperialMissionEngine.ts`)
 

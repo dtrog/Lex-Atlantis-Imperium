@@ -4,6 +4,7 @@
  * (embezzlement / investment), and interest all run through here.
  */
 import type { CampaignState } from './types';
+import { canUseStageGatedFeature } from './actionGating';
 import { recordDeed } from './deedsEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -87,6 +88,8 @@ export function borrowPersonal(
   c: CampaignState,
   amount: number
 ): { state: CampaignState; ok: boolean; message: string } {
+  const gate = canUseStageGatedFeature(c);
+  if (!gate.allowed) return { state: c, ok: false, message: gate.reason };
   const amt = Math.max(0, Math.floor(amount));
   if (amt <= 0) return { state: c, ok: false, message: 'Enter a positive amount.' };
   return {

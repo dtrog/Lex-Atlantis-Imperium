@@ -754,13 +754,6 @@ export const FRONTIER_CENTER_WORLD: readonly [number, number, number] = [
   0, 0, -15.6,
 ];
 
-export type FrontierSkirmishPhase =
-  | 'ambient_patrol'
-  | 'skirmish_charge'
-  | 'skirmish_impact'
-  | 'skirmish_rout'
-  | 'skirmish_rally';
-
 const RAIDER_HOME_POSITIONS: ReadonlyArray<readonly [number, number]> = [
   [-1.8, -1.1],
   [1.8, -1.1],
@@ -768,11 +761,9 @@ const RAIDER_HOME_POSITIONS: ReadonlyArray<readonly [number, number]> = [
   [1.1, -2.0],
 ];
 
+/** Ambient frontier diorama. All tactical combat belongs to CombatArena3D. */
 export class BarbarianFrontierSimulator {
-  private phase: FrontierSkirmishPhase = 'ambient_patrol';
-  private phaseTime = 0;
   private elapsed = 0;
-  private sparCooldown = 1.6;
   private revision = 1;
   private cuesScratch: WorldVfxCue[] = [];
 
@@ -800,243 +791,37 @@ export class BarbarianFrontierSimulator {
     }),
   );
 
-  getPhase(): FrontierSkirmishPhase {
-    return this.phase;
-  }
-
   getActors(): readonly SimulatedActorPose[] {
     return [this.warlord, ...this.raiders];
   }
 
-  private worldCoords(
-    pose: SimulatedActorPose,
-    yOffset = 0.95,
-  ): [number, number, number] {
-    return [
-      FRONTIER_CENTER_WORLD[0] + pose.x,
-      FRONTIER_CENTER_WORLD[1] + pose.y + yOffset,
-      FRONTIER_CENTER_WORLD[2] + pose.z,
-    ];
-  }
-
-  private setActorState(
-    actor: SimulatedActorPose,
-    state: ActorAnimState,
-    variant?: AttackVariant,
-    hitColor?: number,
-    forceBump = false,
-  ): void {
-    const changed =
-      forceBump ||
-      actor.state !== state ||
-      (variant !== undefined && actor.attackVariant !== variant);
+  private setActorState(actor: SimulatedActorPose, state: ActorAnimState): void {
+    if (actor.state === state) return;
     actor.state = state;
-    if (variant !== undefined) actor.attackVariant = variant;
-    actor.hitColor = hitColor;
-    if (changed) {
-      this.revision += 1;
-      actor.stateRevision = this.revision;
-    }
-  }
-
-  triggerSkirmish(): WorldVfxCue[] {
-    this.cuesScratch.length = 0;
-    this.enterSkirmishPhase('skirmish_charge');
-    return this.cuesScratch;
-  }
-
-  private enterSkirmishPhase(next: FrontierSkirmishPhase): void {
-    this.phase = next;
-    this.phaseTime = 0;
-
-    if (next === 'skirmish_charge') {
-      this.setActorState(this.warlord, 'attack', 'slam', undefined, true);
-      this.raiders.forEach((r, idx) => {
-        this.setActorState(
-          r,
-          idx < 2 ? 'attack' : 'move',
-          'slash',
-          undefined,
-          true,
-        );
-      });
-      this.cuesScratch.push(
-        {
-          kind: 'slashArc',
-          actorId: 'warlord',
-          origin: this.worldCoords(this.warlord, 1.05),
-          directionYaw: this.warlord.yaw,
-          element: 'pyro',
-          scale: 1.25,
-        },
-        {
-          kind: 'shockwaveRing',
-          actorId: 'warlord',
-          position: this.worldCoords(this.warlord, 0.08),
-          element: 'pyro',
-          maxRadius: 2.4,
-        },
-      );
-    } else if (next === 'skirmish_impact') {
-      this.setActorState(this.warlord, 'hit', undefined, 0x3ee8d2, true);
-      this.raiders.forEach((r) => {
-        this.setActorState(r, 'hit', undefined, 0x62e6cb, true);
-      });
-      this.cuesScratch.push(
-        {
-          kind: 'hitBurst',
-          actorId: 'warlord',
-          position: this.worldCoords(this.warlord, 1.0),
-          element: 'aether',
-          count: 22,
-        },
-        {
-          kind: 'callout',
-          actorId: 'warlord',
-          position: this.worldCoords(this.warlord, 2.05),
-          text: '-42 LEX STRIKE',
-          color: '#3EE8D2',
-        },
-      );
-    } else if (next === 'skirmish_rout') {
-      this.setActorState(this.warlord, 'defeat', undefined, undefined, true);
-      this.raiders.forEach((r, idx) => {
-        if (idx < 2) {
-          this.setActorState(r, 'defeat', undefined, undefined, true);
-        } else {
-          this.setActorState(r, 'hit', undefined, 0xff6e2e, true);
-        }
-      });
-      this.cuesScratch.push(
-        {
-          kind: 'shockwaveRing',
-          actorId: 'warlord',
-          position: this.worldCoords(this.warlord, 0.08),
-          element: 'imperial',
-          maxRadius: 2.6,
-        },
-        {
-          kind: 'callout',
-          actorId: 'warlord',
-          position: this.worldCoords(this.warlord, 1.9),
-          text: 'HORDE ROUTED!',
-          color: '#F5DBA0',
-        },
-      );
-    } else if (next === 'skirmish_rally') {
-      this.setActorState(this.warlord, 'move', undefined, undefined, true);
-      this.raiders.forEach((r) => {
-        this.setActorState(r, 'move', undefined, undefined, true);
-      });
-      this.cuesScratch.push({
-        kind: 'callout',
-        actorId: 'warlord',
-        position: this.worldCoords(this.warlord, 1.95),
-        text: 'RALLYING',
-        color: '#F08E8E',
-      });
-    } else {
-      this.setActorState(this.warlord, 'idle');
-      this.raiders.forEach((r) => this.setActorState(r, 'idle'));
-    }
+    this.revision += 1;
+    actor.stateRevision = this.revision;
   }
 
   step(dt: number): readonly WorldVfxCue[] {
     const safeDt = clampDt(dt);
     this.cuesScratch.length = 0;
     this.elapsed += safeDt;
-    this.phaseTime += safeDt;
 
-    if (this.phase === 'ambient_patrol') {
-      // Warlord paces slowly near watchfires; raiders alternate patrol & sparring
-      const wCycle = Math.sin(this.elapsed * 0.9);
-      const warlordMoving = Math.abs(Math.cos(this.elapsed * 0.9)) > 0.35;
-      this.warlord.x = clampFinite(wCycle * 0.75, -2.5, 2.5);
-      this.warlord.z = -0.2 + Math.cos(this.elapsed * 0.45) * 0.28;
-      this.warlord.yaw = Math.cos(this.elapsed * 0.9) >= 0 ? 0.25 : -0.25;
+    const wCycle = Math.sin(this.elapsed * 0.9);
+    const warlordMoving = Math.abs(Math.cos(this.elapsed * 0.9)) > 0.35;
+    this.warlord.x = clampFinite(wCycle * 0.75, -2.5, 2.5);
+    this.warlord.z = -0.2 + Math.cos(this.elapsed * 0.45) * 0.28;
+    this.warlord.yaw = Math.cos(this.elapsed * 0.9) >= 0 ? 0.25 : -0.25;
+    this.setActorState(this.warlord, warlordMoving ? 'move' : 'idle');
 
-      this.sparCooldown -= safeDt;
-      if (this.sparCooldown <= 0) {
-        this.sparCooldown = 2.8;
-        this.setActorState(this.warlord, 'attack', 'slam', undefined, true);
-        this.setActorState(this.raiders[0], 'attack', 'slash', undefined, true);
-        this.setActorState(this.raiders[1], 'hit', undefined, 0xff6e2e, true);
-        this.cuesScratch.push(
-          {
-            kind: 'slashArc',
-            actorId: 'raider_0',
-            origin: this.worldCoords(this.raiders[0], 0.9),
-            directionYaw: this.raiders[0].yaw,
-            element: 'pyro',
-            scale: 0.85,
-          },
-          {
-            kind: 'hitBurst',
-            actorId: 'raider_1',
-            position: this.worldCoords(this.raiders[1], 0.9),
-            element: 'pyro',
-            count: 10,
-          },
-        );
-      } else {
-        if (this.phaseTime > 0.65) {
-          this.setActorState(this.warlord, warlordMoving ? 'move' : 'idle');
-        }
-        this.raiders.forEach((r, idx) => {
-          const [hx, hz] = RAIDER_HOME_POSITIONS[idx];
-          const phase = this.elapsed * (0.85 + idx * 0.14) + idx * 1.4;
-          const dx = Math.sin(phase) * 0.45;
-          const dz = Math.cos(phase * 0.7) * 0.35;
-          r.x = clampFinite(hx + dx, -2.6, 2.6);
-          r.z = clampFinite(hz + dz, -2.6, 0.6);
-          r.yaw = Math.atan2(Math.cos(phase), -Math.sin(phase * 0.7));
-          const isMoving = Math.abs(Math.cos(phase)) > 0.3;
-          if (this.phaseTime > 0.65) {
-            this.setActorState(r, isMoving ? 'move' : 'idle');
-          }
-        });
-      }
-      return this.cuesScratch;
-    }
-
-    const skirmishDurations: Record<
-      Exclude<FrontierSkirmishPhase, 'ambient_patrol'>,
-      number
-    > = {
-      skirmish_charge: 0.55,
-      skirmish_impact: 0.55,
-      skirmish_rout: 1.4,
-      skirmish_rally: 0.75,
-    };
-
-    if (this.phase === 'skirmish_charge') {
-      this.warlord.z = lerp(this.warlord.z, 0.35, safeDt * 4);
-      this.raiders.forEach((r, idx) => {
-        const [, hz] = RAIDER_HOME_POSITIONS[idx];
-        r.z = lerp(r.z, hz + 0.55, safeDt * 4);
-      });
-    } else if (this.phase === 'skirmish_rally') {
-      this.warlord.x = lerp(this.warlord.x, 0, safeDt * 5);
-      this.warlord.z = lerp(this.warlord.z, -0.2, safeDt * 5);
-      this.raiders.forEach((r, idx) => {
-        const [hx, hz] = RAIDER_HOME_POSITIONS[idx];
-        r.x = lerp(r.x, hx, safeDt * 5);
-        r.z = lerp(r.z, hz, safeDt * 5);
-      });
-    }
-
-    const dur = skirmishDurations[this.phase];
-    if (this.phaseTime >= dur) {
-      if (this.phase === 'skirmish_charge') {
-        this.enterSkirmishPhase('skirmish_impact');
-      } else if (this.phase === 'skirmish_impact') {
-        this.enterSkirmishPhase('skirmish_rout');
-      } else if (this.phase === 'skirmish_rout') {
-        this.enterSkirmishPhase('skirmish_rally');
-      } else {
-        this.enterSkirmishPhase('ambient_patrol');
-      }
-    }
+    this.raiders.forEach((raider, idx) => {
+      const [hx, hz] = RAIDER_HOME_POSITIONS[idx];
+      const phase = this.elapsed * (0.85 + idx * 0.14) + idx * 1.4;
+      raider.x = clampFinite(hx + Math.sin(phase) * 0.45, -2.6, 2.6);
+      raider.z = clampFinite(hz + Math.cos(phase * 0.7) * 0.35, -2.6, 0.6);
+      raider.yaw = Math.atan2(Math.cos(phase), -Math.sin(phase * 0.7));
+      this.setActorState(raider, Math.abs(Math.cos(phase)) > 0.3 ? 'move' : 'idle');
+    });
 
     return this.cuesScratch;
   }

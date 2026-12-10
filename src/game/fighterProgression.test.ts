@@ -9,7 +9,6 @@ import {
   grantDeployedFighterXp,
   grantFighterXp,
 } from './fighterProgression';
-import { snapshotFighter, startTournament, resolveTournament } from './arenaTournamentEngine';
 import { createCombatEncounter } from './combatEngine';
 import type { CampaignState, DynastyHeir } from './types';
 
@@ -124,15 +123,6 @@ test('grantDeployedFighterXp grants to the full battle retinue', () => {
   assert.equal(out.slaves[0].combatXp, BATTLE_XP_WIN);
 });
 
-test('snapshotFighter power includes combat level bonus', () => {
-  const base = withSlave(createInitialCampaign(PROFILE));
-  const slaveId = 'slave_test_draven';
-  const before = snapshotFighter(base, 'slave', slaveId)!.power;
-  const leveled = grantFighterXp(base, 'slave', slaveId, 100);
-  const after = snapshotFighter(leveled, 'slave', slaveId)!.power;
-  assert.equal(after, before + 3);
-});
-
 test('createCombatEncounter deploys an enslaved fighter as an npc unit', () => {
   const base = { ...withSlave(createInitialCampaign(PROFILE)), activeSlaveId: 'slave_test_draven' };
   const nation = base.nations.find((n) => n.stance === 'hostile')!;
@@ -141,14 +131,4 @@ test('createCombatEncounter deploys an enslaved fighter as an npc unit', () => {
   assert.ok(slaveUnit, 'slave unit deployed');
   assert.equal(slaveUnit!.controller, 'npc');
   assert.equal(slaveUnit!.faction, 'player');
-});
-
-test('arena tournament resolution grants experience to the player fighter', () => {
-  const base = createInitialCampaign(PROFILE);
-  const beast = base.pets.find((p) => p.tamed)!;
-  const started = startTournament(base, 'beast_venatio', `beast:${beast.id}`, 100);
-  assert.ok(started.ok);
-  const resolved = resolveTournament(started.state);
-  const fighter = resolved.state.pets.find((p) => p.id === beast.id)!;
-  assert.ok((fighter.combatXp ?? 0) > 0, 'tournament fighter earned XP');
 });

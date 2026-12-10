@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import {
-  arenaCommentary,
   getImperatorMood,
   imperatorWickedness,
   initialImperatorWickedness,
@@ -110,52 +109,4 @@ test('wickedness stays clamped to -100..100 across extreme worlds', () => {
   };
   const next2 = imperatorWickedness(stepImperatorTemperament(peaceful));
   assert.ok(next2 >= -100 && next2 <= 100, `lower clamp holds, got ${next2}`);
-});
-
-test('a sadistic Imperator savours brutality; a benevolent one turns away', () => {
-  const brutal = {
-    phase: 'clash' as const,
-    playerPower: 60,
-    opponentPower: 50,
-    playerWon: false,
-    category: 'cruelty_match' as const,
-    imperatorPresent: true,
-    monstrous: true,
-    comical: false,
-  };
-  const sadistic = arenaCommentary({ ...brutal, wickedness: 80 });
-  assert.ok(sadistic.imperator && /savoring|scream/i.test(sadistic.imperator), 'sadistic Imperator savours');
-
-  const benevolent = arenaCommentary({ ...brutal, wickedness: -80 });
-  assert.ok(benevolent.imperator && /disgust|mercy/i.test(benevolent.imperator), 'benevolent Imperator is disgusted');
-});
-
-test('commentary reports whether the bout is going well for the player', () => {
-  const winning = arenaCommentary({
-    phase: 'clash',
-    playerPower: 90,
-    opponentPower: 30,
-    playerWon: false,
-    category: 'beast_venatio',
-    imperatorPresent: false,
-    wickedness: 0,
-    monstrous: false,
-    comical: false,
-  });
-  assert.equal(winning.goingWell, true);
-  assert.match(winning.crowd, /on its feet|carrying/i);
-
-  const losing = arenaCommentary({
-    phase: 'clash',
-    playerPower: 30,
-    opponentPower: 90,
-    playerWon: false,
-    category: 'beast_venatio',
-    imperatorPresent: false,
-    wickedness: 0,
-    monstrous: false,
-    comical: false,
-  });
-  assert.equal(losing.goingWell, false);
-  assert.match(losing.crowd, /blood against/i);
 });

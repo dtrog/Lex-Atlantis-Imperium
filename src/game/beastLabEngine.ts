@@ -1,7 +1,7 @@
 /**
  * The Beast Laboratory — arm beasts for the arena, expose them to chemicals,
- * genetic modification and radiation, cross-breed species, sell or trade them,
- * and send them into autonomous 3D bouts for prizes and wagers.
+ * genetic modification and radiation, cross-breed species, and sell or trade them.
+ * Tactical fighting is resolved in CombatArena3D, never here.
  */
 import type { BeastCompanion, CampaignState } from './types';
 import { recordDeed } from './deedsEngine';
@@ -582,64 +582,6 @@ function beastPowerOf(beast: BeastCompanion): number {
   return Math.round(beast.stats.attack * 2 + beast.stats.maxHp / 4 + beast.stats.armor * 2 + beast.loyalty / 5);
 }
 
-export interface BeastBoutResult {
-  playerBeastName: string;
-  enemyName: string;
-  winner: 'player' | 'enemy';
-  prize: number;
-  wager: number;
-  imperatorPresent: boolean;
-}
-
-/** Run an autonomous beast-vs-beast arena bout (for the 3D arena animation). */
-export function runBeastBout(
-  campaign: CampaignState,
-  beastId: string,
-  wager: number
-): { state: CampaignState; ok: boolean; message: string; bout: BeastBoutResult | null } {
-  const beast = campaign.pets.find((b) => b.id === beastId);
-  if (!beast || !beast.tamed) return { state: campaign, ok: false, message: 'Tame a beast first.', bout: null };
-  const stake = clamp(Math.floor(wager), 10, 500);
-  if (campaign.dinarii < stake) return { state: campaign, ok: false, message: `You cannot afford a ${stake} DA wager.`, bout: null };
-
-  const enemyName = ['Arena Lion', 'Proctor\u2019s Wolf', 'Venatio Panther', 'Barbarian Hound'][campaign.cycle % 4];
-  const playerPower = beastPowerOf(beast);
-  const enemyPower = 40 + (campaign.cycle * 7) % 60;
-  const winChance = clamp(playerPower / (playerPower + enemyPower), 0.1, 0.9);
-  // The random outcome is seeded by the beast's id + cycle only. The wager
-  // (and the player-mutable power, which already shapes winChance) never
-  // enter the seed, so a player cannot brute-force a win by retrying stakes.
-  const roll = ((hashString(beast.id) + campaign.cycle * 61) % 100) / 100;
-  const playerWins = roll < winChance;
-  const imperatorPresent = ((hashString(beast.id) + campaign.cycle * 97 + 31) % 100) < 35;
-
-  const prize = playerWins ? stake * 2 + 40 : 0;
-  const nextPets = campaign.pets.map((b) =>
-    b.id === beastId ? { ...b, loyalty: clamp(b.loyalty + (playerWins ? 5 : -8), 0, 100) } : b
-  );
-  const bout: BeastBoutResult = {
-    playerBeastName: beast.name,
-    enemyName,
-    winner: playerWins ? 'player' : 'enemy',
-    prize,
-    wager: stake,
-    imperatorPresent,
-  };
-  return {
-    state: {
-      ...campaign,
-      dinarii: campaign.dinarii + prize - (playerWins ? 0 : stake),
-      pets: nextPets,
-      gladiatorWins: campaign.gladiatorWins + (playerWins ? 1 : 0),
-      markusBriefing: playerWins
-        ? `${beast.name} defeats the ${enemyName} in the arena! Prize ${prize} DA.`
-        : `${beast.name} is bested by the ${enemyName}. You lose ${stake} DA.`,
-    },
-    ok: true,
-    message: playerWins ? `${beast.name} won ${prize} DA.` : `${beast.name} lost you ${stake} DA.`,
-    bout,
-  };
-}
 
 /** Clone a bred or mutated beast into an identical war-stock copy. */
 export function cloneBeast(

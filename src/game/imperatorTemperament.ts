@@ -8,12 +8,8 @@
  * enemies drifts toward mercy. Doctrine (§0.5 Lex Suprematia Imperatoris) says
  * no ethical scaffold — including the sovereign's own ethical score — bends the
  * throne, so a good player's virtue no longer softens the Imperator.
- *
- * The arena reads it directly: a sadistic Imperator savours brutality and
- * monstrous bouts, a benevolent one turns away in disgust, and the crowd's
- * roar is filtered through whichever sits upon the throne.
  */
-import type { ArenaCategory, CampaignState, CharacterProfile } from './types';
+import type { CampaignState, CharacterProfile } from './types';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -78,87 +74,4 @@ export function throneRegister(wickedness: number): string {
   if (w <= -60) return 'a sovereign the people trust as a healer';
   if (w <= -20) return 'a sovereign whose mercy is carefully watched';
   return 'a cold pragmatist the court cannot yet read';
-}
-
-// ---------------------------------------------------------------------------
-// Arena commentary
-// ---------------------------------------------------------------------------
-
-export type ArenaPhase = 'charge' | 'clash' | 'result';
-
-export interface ArenaCommentary {
-  crowd: string;
-  imperator: string | null;
-  /** Whether the player's fighter is carrying the bout. */
-  goingWell: boolean;
-}
-
-/**
- * What the crowd and (if present) the Imperator are shouting at the sand,
- * derived from the bout's phase, the two fighters' power, the tournament
- * category, and the Imperator's temperament.
- */
-export function arenaCommentary(opts: {
-  phase: ArenaPhase;
-  playerPower: number;
-  opponentPower: number;
-  playerWon: boolean;
-  category: ArenaCategory;
-  imperatorPresent: boolean;
-  wickedness: number;
-  monstrous: boolean;
-  comical: boolean;
-}): ArenaCommentary {
-  const { phase, playerPower, opponentPower, playerWon, category, imperatorPresent, wickedness, monstrous, comical } = opts;
-  const goingWell = phase === 'result' ? playerWon : playerPower >= opponentPower;
-  const mood = getImperatorMood(wickedness);
-
-  let crowd = '';
-  if (phase === 'charge') {
-    crowd = comical
-      ? 'The mob howls with laughter — this is farce, and they love it.'
-      : monstrous
-        ? 'A hush, then a roar of terrified delight — they have never seen such a thing.'
-        : category === 'cruelty_match'
-          ? 'The crowd bays for the child’s blood.'
-          : 'The crowd roars for blood and the sand waits.';
-  } else if (phase === 'clash') {
-    crowd = goingWell
-      ? 'The crowd is on its feet — your fighter is carrying the bout.'
-      : 'The crowd senses blood against you and howls all the louder.';
-  } else {
-    crowd = playerWon
-      ? 'The crowd erupts in a storm of approval.'
-      : comical
-        ? 'The stands howl with laughter — the farce was the point, and the fighter is the punchline.'
-        : monstrous
-          ? 'A ripple of horror, then applause — the mob got the monster it came for.'
-          : 'A groan rolls through the stands — but the mob got its spectacle.';
-  }
-
-  let imperator: string | null = null;
-  if (imperatorPresent) {
-    const brutal = category === 'cruelty_match' || monstrous;
-    if (mood === 'sadistic') {
-      imperator = brutal
-        ? 'The Imperator leans forward, savoring every scream.'
-        : playerWon
-          ? 'The Imperator sneers: "Harder. Make the sand remember."'
-          : 'The Imperator watches the blood with thin, pleased lips.';
-    } else if (mood === 'benevolent') {
-      imperator = brutal
-        ? 'The Imperator turns away in disgust at this barbarity.'
-        : playerWon
-          ? 'The Imperator nods in quiet approval.'
-          : 'The Imperator watches grimly, hoping for mercy.';
-    } else {
-      imperator = brutal
-        ? 'The Imperator watches, counting coin against conscience.'
-        : playerWon
-          ? 'The Imperator observes: "Victory is a ledger entry."'
-          : 'The Imperator observes, unreadable as ever.';
-    }
-  }
-
-  return { crowd, imperator, goingWell };
 }

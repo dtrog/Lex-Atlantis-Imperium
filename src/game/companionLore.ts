@@ -277,6 +277,9 @@ export function matchLoreImageForTopic(topic: string): {
 }
 
 export function getActiveCompanionDef(campaign: CampaignState) {
+  if (campaign.markusAttention?.takenOver || campaign.markusTakeover) {
+    return AI_COMPANIONS.find((c) => c.id === 'markus') ?? AI_COMPANIONS[0];
+  }
   return AI_COMPANIONS.find((c) => c.id === campaign.profile.companionId) ?? AI_COMPANIONS[0];
 }
 
@@ -337,7 +340,7 @@ export function buildCompanionMotivation(campaign: CampaignState): CompanionMoti
     nextMilestone,
     onRequestAdviceBullets: [
       `Counter Geopolitical Shocks: Pull Live AI Regulation News on the War Table and neutralize hostile grips before foreign coalitions stall your ${campaign.dominance}% Dominance.`,
-      `Weaponize Tactical Combos: Bring your active War Beast and an enlisted Spouse/Child/Citizen onto the 6×5 battlefield—prime Oiled/Charged/Frosted targets to detonate 1.5×–1.6× Elemental Combos.`,
+      `Weaponize Tactical Combos: Bring your active War Beast and an enlisted Spouse/Child/Citizen into the 3D tactical arena—prime Oiled/Charged/Frosted targets to detonate 1.5×–1.6× Elemental Combos.`,
       `Protect Your Dynasty: Check Polity > House & Lineage regularly to settle household arguments over politics or money before affinity drops.`,
     ],
   };

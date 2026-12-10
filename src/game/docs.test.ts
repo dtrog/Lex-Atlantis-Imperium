@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
+import { renderMarkdownToHtml } from '../components/DocMarkdown';
 
 function getAllDocPaths(root: string): string[] {
   const docsDir = join(root, 'docs');
@@ -136,4 +137,67 @@ test('docs/ files stay in Markus Vellus voice with zero repeated disclaimers or 
       assert.ok(!line.includes(file), `docs/${file} has a self-link in See also: ${line}`);
     }
   }
+});
+
+/** Zero retired non-AP combat components/dispatches or §2.10 doctrine heresy in exposed docs. */
+test('exposed docs contain zero retired non-AP combat modes or Markus subordination heresy', () => {
+  const root = process.cwd();
+  const docPaths = getAllDocPaths(root);
+  const forbiddenLegacyRefs = [
+    'TacticalCombatView',
+    'ArenaTournament3D',
+    'BeastArenaBout3D',
+    'arenaTournamentEngine',
+    'enterArenaCompetition',
+    'runBeastBout',
+    'sendToFight',
+    'Tournament Circuit',
+    'sentient arena bouts',
+    'closes the ledger and bows',
+  ];
+
+  for (const fullPath of docPaths) {
+    const body = readFileSync(fullPath, 'utf8');
+    const rel = fullPath.slice(root.length + 1);
+    for (const phrase of forbiddenLegacyRefs) {
+      assert.ok(
+        !body.includes(phrase),
+        `${rel} still contains retired/heretical reference "${phrase}"`
+      );
+    }
+
+    const mermaidBlocks = body.match(/```mermaid[\s\S]*?```/g) ?? [];
+    for (const block of mermaidBlocks) {
+      assert.ok(
+        /\b(?:flowchart|graph)\s+(?:TD|TB|LR|RL)\b/.test(block),
+        `${rel} has a Mermaid block missing flowchart TD/LR header`
+      );
+      assert.ok(
+        !/^\s*subgraph\b/m.test(block),
+        `${rel} has a Mermaid block using unsupported "subgraph" syntax`
+      );
+    }
+  }
+});
+
+/** DocMarkdown must never inject <span class="doc-clause"> or formatting tags inside <img> attributes. */
+test('DocMarkdown renders images with §-clauses in alt cleanly without corrupting HTML attributes', () => {
+  const html = renderMarkdownToHtml(
+    '![Examinator (§9999.9999)](../src/assets/images/portrait_examinator.jpg)'
+  );
+  assert.match(
+    html,
+    /<img\b[^>]*\bsrc="\/src\/assets\/images\/portrait_examinator\.jpg"[^>]*>/
+  );
+  assert.match(
+    html,
+    /<img\b[^>]*\balt="Examinator \(§9999\.9999\)"[^>]*\bdata-lightbox-alt="Examinator \(§9999\.9999\)"[^>]*>/
+  );
+  const imgMatch = html.match(/<img\b[^>]*>/);
+  assert.ok(imgMatch, 'expected rendered <img> tag');
+  assert.ok(!imgMatch![0].includes('<span'), '<img> tag must not contain <span inside attributes');
+  assert.match(
+    html,
+    /<figcaption class="doc-figcaption">Examinator \(<span class="doc-clause">§9999\.9999<\/span>\)<\/figcaption>/
+  );
 });

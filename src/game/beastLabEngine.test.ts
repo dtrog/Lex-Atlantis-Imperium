@@ -8,7 +8,6 @@ import {
   crossBreedBeasts,
   exposeBeast,
   hashString,
-  runBeastBout,
   sellBeast,
   tradeBeast,
 } from './beastLabEngine';
@@ -70,16 +69,6 @@ test('beasts can be sold or traded for coin', () => {
   const traded = tradeBeast(state, panther.id, nation.id);
   assert.equal(traded.ok, true);
   assert.ok(traded.state.dinarii > state.dinarii);
-});
-
-test('an autonomous 3D bout returns a result and prize', () => {
-  const state = rich();
-  const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
-  const res = runBeastBout(state, hound.id, 100);
-  assert.equal(res.ok, true);
-  assert.ok(res.bout);
-  assert.ok(['player', 'enemy'].includes(res.bout!.winner));
-  assert.equal(res.bout!.enemyName.length > 0, true);
 });
 
 test('beast appearance is derived from species and mutations', () => {
@@ -361,17 +350,6 @@ test('hashString diverges for distinct same-length keys and is stable', () => {
   assert.equal(a.length, b.length, 'keys share a length');
   assert.notEqual(hashString(a), hashString(b), 'distinct same-length keys hash differently');
   assert.equal(hashString(a), hashString(a), 'hashing is deterministic');
-});
-
-test('the autonomous bout outcome is independent of the wager', () => {
-  const base = rich();
-  const hound = base.pets.find((b) => b.id === 'beast_molossian_hound')!;
-  for (let cycle = 0; cycle <= 100; cycle += 1) {
-    const state: CampaignState = { ...base, cycle };
-    const low = runBeastBout(state, hound.id, 10);
-    const high = runBeastBout(state, hound.id, 500);
-    assert.equal(low.bout!.winner, high.bout!.winner, `winner must not depend on wager (cycle ${cycle})`);
-  }
 });
 
 test('exposure rolls hash the beast id, so same-length ids diverge', () => {

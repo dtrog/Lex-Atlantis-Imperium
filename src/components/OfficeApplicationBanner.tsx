@@ -48,7 +48,7 @@ export const OfficeApplicationBanner: React.FC<OfficeApplicationBannerProps> = (
             Currently serving as <span className="text-[#EAE1D0]">{current.title}</span> (Rank {current.rank}/7).
             {suggestion
               ? ' Investiture is ratified by a Byzantine-fault-tolerant vote of the autonomous Council.'
-              : ' The ladder is complete — the Throne itself is yours.'}
+              : ' The Cursus Honorum is complete — you hold the Public Throne under Markus Vellus’s Shadow Chancery (§2.10).'}
           </p>
         </div>
         <button

@@ -67,3 +67,6 @@ export type {
   DustMotesOptions,
   DustMotesHandle,
 } from './atmosphere';
+
+export { characterSnapshotRenderer } from './characterSnapshotRenderer';
+export type { CharacterStageSlotConfig } from './characterSnapshotRenderer';

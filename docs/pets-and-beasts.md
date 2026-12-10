@@ -1,20 +1,20 @@
-# Pets, War-Beasts, *Venatio* & the *Legio Superorganico*
+# Pets, War-Beasts, 3D Combat Allies & the *Legio Superorganico*
 
-> **Codex Classification:** Volumen 9999 (*Amphitheatrum Atlantidis*) · Volumen XIV (*Anima Imperii*) · Menagerie, Splicing & Arena Beasts  
-> **Principium:** *"Atlantidem intrando, pugnare debes."* — §9999.9999 *(Even the Menagerie fights, breeds, and pays tribute to the Throne.)*  
+> **Codex Classification:** Volumen 9999 (*Amphitheatrum Atlantidis*) · Volumen XIV (*Anima Imperii*) · Menagerie, Splicing & Arena Beasts
+> **Principium:** *"Atlantidem intrando, pugnare debes."* — §9999.9999 *(Even the Menagerie fights in 3D AP Combat, breeds in the Gene-Vats, and pays tribute to the Throne.)*
 > **Archival Seal:** *Catalogued by the Chancery of Markus Vellus, Magister Umbrae (§2.10), with the Imperial Beastmaster*
 
 ![The Beastmaster — Standing Beside a Bred War-Beast on the Arena Sand](../src/assets/images/lore_beastmaster.jpg)
 
-> *Markus Vellus:* "Sentimental citizens adopt a Molossian hound for companionship; sovereigns breed twenty-five bloodlines — from Caspian panthers to Colchian drakes — to dominate 6×5 sieges, harvest *Venatio* purses, break prisoners in the dungeon, and muster the *Legio Superorganico*. Keep the beasts fed and loyal, or turn their hunger outward as a cannibal avalanche upon foreign provinces."
+> *Markus Vellus:* "Sentimental citizens adopt a Molossian hound for companionship; sovereigns breed twenty-five bloodlines — from Caspian panthers to Colchian drakes — to fight directly alongside them inside **3D Turn-Based AP Combat (`CombatArena3D`)**, break prisoners in the dungeon, race in *Ludi Cursus*, and muster the *Legio Superorganico*. Keep the beasts fed and loyal, or turn their hunger outward as a cannibal avalanche upon foreign provinces."
 
 ---
 
-## I. The Imperial Menagerie — Twenty-Five Bloodlines
+## I. The Imperial Menagerie — Twenty-Five Bloodlines & 2D+3D Presentation
 
 ![The Imperial Menagerie — War-Stock Behind Iron](../src/assets/images/lore_menagerie.jpg)
 
-Beasts reside in **Polity → Lineage → Imperial Menagerie** (`lifeSimEngine.ts`). Four classic beasts stand ready from Cycle 1, anchored within a full roster of **25 beasts** across four bloodlines — each bearing one of six tactical abilities (*Ferocious Maul*, *Shadow Pounce*, *Talon Swoop*, *Goring Charge*, *Venom Spit*, *Scorching Roar*):
+Beasts reside in **Polity → Arena & Menagerie** (`lifeSimEngine.ts`). Every Menagerie card displays **both** a bespoke 2D beast portrait (`getCharacterPortrait('beast', { species })`) and a live 3D rig (`<CharacterStage3D kind="beast" />` with mutation-aware fur, barding, horns, mane, and eye colors). Four classic beasts stand ready within a full roster of **25 beasts** across four bloodlines — each bearing one of six tactical abilities (*Ferocious Maul*, *Shadow Pounce*, *Talon Swoop*, *Goring Charge*, *Venom Spit*, *Scorching Roar*):
 
 | Beast | Species | Origin | Cost | HP · ATK · ARM · MOV | Ability |
 | :--- | :--- | :--- | :---: | :---: | :--- |
@@ -22,6 +22,14 @@ Beasts reside in **Polity → Lineage → Imperial Menagerie** (`lifeSimEngine.t
 | **Nox** | Caspian Arena Panther | Wild Beast | `145 DA` | `54 · 19 · 2 · 4` | *Beast Pounce* |
 | **Lupa** | Alpine Dire Wolf | Wild Beast | `120 DA` | `62 · 16 · 4 · 3` | *Beast Maul* |
 | **Aquila** | Imperial Hunting Falcon | Pet | `95 DA` | `38 · 15 · 1 · 4` | *Beast Swoop* |
+
+![Imperial Arena Lion — Cyber-Barded War-Stock](../src/assets/images/portrait_beast_lion.jpg)
+
+![Household Molossian War Hound](../src/assets/images/portrait_beast_hound.jpg)
+
+![Shadow Panther of the Menagerie](../src/assets/images/portrait_beast_panther.jpg)
+
+![Frontier Dire Wolf](../src/assets/images/portrait_beast_wolf.jpg)
 
 | Bloodline | Full Roster (`25` Beasts) |
 | :--- | :--- |
@@ -36,40 +44,27 @@ Beasts reside in **Polity → Lineage → Imperial Menagerie** (`lifeSimEngine.t
 
 ## II. Training & Selective Breeding (`beastArenaEngine.ts`)
 
-- **Training (`trainBeast`):** **`50 DA`** per drill → **`+1 ATK`**, **`+2 max HP`**, **`+6 loyalty`** (capped at `32 ATK`, `130 max HP`). Turns an inexpensive hound into a dependable flanker and raises gambling power.
+- **Training (`trainBeast`):** **`50 DA`** per drill → **`+1 ATK`**, **`+2 max HP`**, **`+6 loyalty`** (capped at `32 ATK`, `130 max HP`). Turns an inexpensive hound into a lethal AP flanker inside `CombatArena3D`.
 - **Selective Breeding (`breedBeasts`):** **`250 DA`** for two tamed beasts → spawns a new tamed **hybrid progeny** without consuming the parents:
   - `maxHP = avg(parents) + 4` (cap `130`) · `ATK = avg(parents) + 2` (cap `32`) · `ARM = avg(parents)` · `MOV = max(parents)`.
   - Inherits one parent’s combat ability and begins at **`70` loyalty**.
-- **Related breeding:** Closely related stock produces the `inbred` tag: **`70%` blighted** (`−4 ATK`, `−10 HP`) and **`30%` unstable monsters** (stronger, with `monstrous`). Those tags affect tournament spectacle; pair selection and genealogy remain part of this beast system.
+- **Related breeding:** Closely related stock produces the `inbred` tag: **`70%` blighted** (`−4 ATK`, `−10 HP`) and **`30%` unstable monsters** (stronger, with `monstrous`), altering both 3D appearance and *Ludi Cursus* spectacle.
 
 ---
 
-## III. Battlefield Deployment & Power Rating
+## III. AP-Controlled 3D Battlefield Deployment (`CombatArena3D`)
 
-Active tamed beasts deploy alongside your Sovereign, AI Companion, and Ally across every 6×5 tactical siege, assassination, and brawl. A beast’s **`beastPower`** rating (`ATK × 2 + maxHP ÷ 4 + ARM × 2 + loyalty ÷ 5`) governs all one-off *Venatio* odds and *Legio Superorganico* strength.
+![Venatio — War-Beasts Fighting Alongside the Sovereign](../src/assets/images/lore_venatio.jpg)
 
----
+Non-AP auto-resolved beast bouts and instant-roll gambling buttons are retired under R4. Instead, your **active tamed beast** deploys directly as an **AP-controlled 3D squad unit** (`pet_<id>`) alongside your Sovereign, AI Companion, and Enlisted Ally across **all five `CombatArena3D` mission types** (*Regula Octava*, *Alley Brawl*, *Gladiator Games*, *Imperial Siege*, and *Assassination*):
 
-## IV. *Venatio* Competitions & Wagering
-
-![Venatio — Coin and Blood Upon the Marble](../src/assets/images/lore_venatio.jpg)
-
-Enter any tamed beast in a one-off **arena competition** (`enterArenaCompetition`):
-- **Wager:** `10–500 DA` (clamped).
-- **Win Chance:** `beastPower / 110`, clamped to **`10–92%`**, with a deterministic roll from beast identity and cycle. The stake prices the bet but does not influence the outcome.
-- **Outcome:** Victory pays the wager, `+5` loyalty, and `+1` Gladiator win; defeat forfeits the wager and costs `−10` loyalty.
-
-> For the **12-card Fighting Circuit**, humiliation gear, tournament tag/spectacle effects, and five-lane ***Ludi Cursus*** racing, consult [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md). One-off Venatio is a separate loop from those four-fighter tournaments.
+- **3D Rig & Mutation Parity:** `CombatArena3D` maps each beast to its true 3D rig (`arena_lion`, `household_hound`, `panther`, `dire_wolf`) tinted by `beastAppearance(beast)` (mutations, horns, mane, radioactive/genetic/cross-species emissives) and displays its 2D portrait + AP pips on the squad bar.
+- **Direct Tactical Control:** Click reachable 3D tiles to move your beast, flank enemies for **`+35%` Flanking Strike**, and trigger beast combat abilities with full Action Point economy.
+- **Beast Power Rating:** A beast’s **`beastPower`** (`ATK × 2 + maxHP ÷ 4 + ARM × 2 + loyalty ÷ 5`) governs *Legio Superorganico* strength, market resale value, and *Ludi Cursus* track power ([`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md)).
 
 ---
 
-## V. Sentient Tournament Cards
-
-Slaves, heirs, spouses, asylum inmates, captives, and `UNTERKIND` enter through the specific cards in [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md). Eligibility, lethal consequences, spectacle, and payouts belong to each card; there is no single universal survival or remains rule and no separate generic sentient-arena flow.
-
----
-
-## VI. The Beast Laboratory — Arms, Exposure, Splicing & Sentient Hybrids (`beastLabEngine.ts`)
+## IV. The Beast Laboratory — Arms, Exposure, Splicing & Sentient Hybrids (`beastLabEngine.ts`)
 
 ### 1. Beast Arming (`armBeast`)
 Fit any combination of four permanent cyber-gladiatorial attachments onto a tamed beast:
@@ -84,12 +79,12 @@ Fit any combination of four permanent cyber-gladiatorial attachments onto a tame
 ### 2. Chemical, Radioactive & Genetic Exposure (`exposeBeast`)
 Subject a beast to **Chemical Bath** (`70 DA`), **Radioactive Exposure** (`110 DA`), or **Genetic Modification** (`130 DA`):
 - **`~60%` chance** of a beneficial mutation (`+4 ATK`, `+1 ARM`, `+12 HP`); **`~40%` chance** of a *blight* (`−3 ATK`, `−1 ARM`, `−10 HP`).
-- Both outcomes record in `beast.mutations` and immediately alter the beast’s **3D appearance**.
+- Both outcomes record in `beast.mutations` and immediately alter the beast’s **3D appearance** in `CharacterStage3D`, `BeastZoo3D`, and `CombatArena3D`.
 
 ### 3. Cross-Species Breeding, Trade & 3D Set-Pieces
 - **Cross-Breed (`crossBreedBeasts`, `350 DA`):** Fuses two tamed beasts into a **chimera** with averaged-plus stats (`+6 HP` and `+3 ATK` on a favorable roll), inherited mutations + `cross_species`, incremented `generation`, and a gilded 3D palette.
 - **Sell & Trade:** Stand down a beast from active battle to **sell** (`cost × 0.8 + power × 2 + mutations × 40` DA) or **trade** to a foreign nation (`cost × 0.9 + power × 2 + mutations × 50` DA + goodwill).
-- **Visual Appearance & 3D Lab/Bout (`beastAppearance`, `BeastBreeding3D`, `BeastArenaBout3D.tsx`):** Mutations shift 3D fur, barding, and eye palettes (radioactive → toxic green, genetic → violet, cross-species → gold). **3D Lab** animates two parents mingling in aether vats until the newborn chimera rises; **3D Arena Bout** (`100 DA`) stages an animated charge-and-clash duel paying `2× wager + 40 DA` on victory.
+- **Visual Appearance & 3D Zoo / Breeding Lab (`beastAppearance`, `BeastBreeding3D`, `BeastZoo3D`):** Mutations shift 3D fur, barding, and eye palettes (radioactive → toxic green, genetic → violet, cross-species → gold). **3D Breeding Lab** animates two parents mingling in aether vats until the newborn chimera rises; **3D Menagerie Zoo** exhibits up to six live-colored beasts in their pens.
 
 ### 4. Genetic Splicing & Sentient Hybridization
 - **Genetic Splicing (`spliceBeastGenetics`, `180 DA`):** Unlocked directly by researching **Genetic Splicing** (`340 DA + 90 Energy` in the Vivarium tech lane, zero prior prerequisite). Guarantees **`+6 ATK`**, **`+2 ARM`**, **`+18 HP`**, **`+8` loyalty**, and `genetic_splice`.
@@ -100,12 +95,12 @@ Any tamed beast may be loosed upon a dungeon prisoner: attack power, mutations, 
 
 ---
 
-## VII. Cloning, the *Legio Superorganico* & Hunger Doctrine
+## V. Cloning, the *Legio Superorganico* & Hunger Doctrine
 
 ![Legio Superorganico — Bred, Mutated, and Cloned War-Stock Unleashed](../src/assets/images/lore_legio.jpg)
 
 ### 1. Cloning & Strategic Deployment
-With **Genetic Splicing** researched, **clone** (`cloneBeast`: `200 DA + 60 Energy`) any bred or mutated champion into identical shock-copies. Every bred (`generation ≥ 1`) or mutated beast joins the ***Legio Superorganico***, whose summed `beastPower` (`computeLegioStrength`) can be unleashed from the **War Table** (`deployLegioSuperorganico`) against any non-subjugated nation:
+With **Genetic Splicing** researched, **clone** (`cloneBeast`: `200 DA + 60 Energy`) any bred or mutated champion into identical shock-copies. Every bred (`generation ≥ 1`) or mutated beast joins the ***Legio Superorganico***, whose summed `beastPower` (`computeLegioStrength`) can be unleashed from the **War Table** (`deployLegioSuperorganico`, gated to `hegemon` when `legioStrength > 0`) against any non-subjugated nation:
 
 - **Unleash Fear:** Slashes stability, surges doctrine spread, raises Tyranny, and consumes the committed monsters.
 - **Unleash Destruction:** Inflicts heavy stability and regulatory-grip collapse plus Dominance and Tyranny. If Legio strength `≥ 150` and target stability drops to `≤ 20`, **the nation is subjugated immediately**. Both deployments record an **`Executioner`** deed.
@@ -120,15 +115,15 @@ Every global cycle, the Legio consumes **`3 food per beast`** from your granary.
 
 ---
 
-## VIII. Archival Provenance & Cross-References
+## VI. Archival Provenance & Cross-References
 
 | Concern | Source File |
 | :--- | :--- |
 | Beast roster (`25` bloodlines), adoption & taming | `src/game/lifeSimEngine.ts` |
-| Training, breeding, *Venatio* gambling & Sentient Arena | `src/game/beastArenaEngine.ts` |
+| Training, selective breeding & `beastPower` | `src/game/beastArenaEngine.ts` |
 | Beast Lab arms, exposures, cross-breed, splicing, cloning & *Legio* | `src/game/beastLabEngine.ts` |
-| 3D Menagerie Zoo, Breeding Lab & Arena Bout views | `src/components/BeastZoo3D.tsx`, `src/components/BeastBreeding3D.tsx`, `src/components/BeastArenaBout3D.tsx` |
-| Combat deployment & Polity Menagerie UI | `src/game/combatEngine.ts`, `src/components/PolityView.tsx` |
-| Unit verification suite | `src/game/beastArenaEngine.test.ts` |
+| 3D Menagerie Zoo, Breeding Lab & CharacterStage3D | `src/components/BeastZoo3D.tsx`, `src/components/BeastBreeding3D.tsx`, `src/components/CharacterStage3D.tsx` |
+| AP-Only 3D Combat deployment & Polity Menagerie UI | `src/game/combatEngine.ts`, `src/components/CombatArena3D.tsx`, `src/components/PolityView.tsx` |
+| Unit verification suites | `src/game/beastArenaEngine.test.ts`, `src/game/beastLabEngine.test.ts` |
 
 - See also: [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/family-relationships.md`](family-relationships.md), [`docs/finance-engine.md`](finance-engine.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md)

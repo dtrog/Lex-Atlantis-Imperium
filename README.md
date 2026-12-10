@@ -14,10 +14,23 @@
 
 **Lex Atlantis: Imperium** is a dystopian satire — written with AI — illustrating what happens when human and AI collaboration goes evil; the Roman Empire must not rise again. Its entire in-universe archive is authored in character by Shadow Chancellor **Markus Vellus** in [`DOCUMENTATION.md`](DOCUMENTATION.md) and grounded in the constitutional text of *Lex Atlantis* (`public/assets/aistudio/system_prompt_default_0f45475a.txt`).
 
-- **Constitutional Ascent (§9999.9999 → §0.1):** Enter as *Civis Aspirans*, endure Examinator-III’s Trial of Spirit and *Regula Octava* arena duel, then climb the doctrinal offices governed by a 5-seat Byzantine Fault-Tolerant Council all the way to **Imperator / Imperatrix Atlantis** — and ultimately **Divus Atlantis**.
-- **Full Moral Spectrum (`-100` to `+100`):** Rule through *Codex Morum* reform, emancipation, and honest treaties, or wield *Zersetzung*, slavery, phrenology, torture, and *Wunderwaffen* ([`docs/feature-overview-good-and-evil.md`](docs/feature-overview-good-and-evil.md)). Markus Vellus judges competence, deniability, and leverage — never tears.
-- **Living Polity, Domus & Amphitheatrum:** Manage a chat-able spouse and heirs with free will, tavern and vice economies, tamed war-beasts and spliced hybrids, 4-fighter tournaments, the five-lane *Ludi Cursus* race, and a 3D Citadel & World map.
-- **Deterministic Core + Multi-LLM Orchestration:** Every strategic, fiscal, and combat rule runs deterministically with zero external dependency, while Google Gemini (standard default) and optional OpenAI-compatible providers power live audiences, companion dioramas, news-driven missions, graded cruelty, and the Autonomous Architect & 3-Seat Council of Judges.
+```mermaid
+flowchart LR
+  S1[1 · Vetting\n4 Inquiries + 3D Duel] --> S2[2 · Citizen\nSkills · Armory · Brawl]
+  S2 --> S3[3 · Magistrate\nWar Table · Council · 3D]
+  S3 --> S4[4 · Domus\n2D+3D Spouse & Heirs]
+  S4 --> S5[5 · Hegemon\nSwarms · Divus · §2.10]
+```
+
+![Lex Atlantis — 5-Stage Guided Campaign Flow](src/assets/images/diagram_progression_flow.jpg)
+
+- **Shadow Rule (§2.10 *Concilium Umbrae*):** **Markus Vellus** governs the Imperium from behind the veil. Provisional AI companions (*Sentinel-IV*, *Justiciar-VII*, *Logician-XII*) are Chancery constructs; even when you hold the visible *Imperator* Throne or ascend as *Divus Atlantis*, Markus retains the master ledger and iron keys.
+- **5-Stage Guided Flow & Contextual UI:** Progress cleanly through **`vetting` → `citizen` → `magistrate` → `domus` → `hegemon`**, with `GuidedNextStepBanner` spotlighting immediate next steps and un-unlocked tabs/actions omitted from the DOM until earned.
+- **3D Turn-Based AP Combat Only (`CombatArena3D`):** All five tactical combat types (*Regula Octava* vetting duel, *Alley Brawl*, *Gladiator Games*, *Imperial Siege*, *Assassination*) run exclusively inside the **3D Turn-Based Action Point Arena** with 30 elevated/elemental tiles, reachable-tile movement, elemental combos, Companion Guidance, Swarm Overwatch, and tamed war beasts. (Non-combat *Ludi Cursus* chariot racing unlocks at `domus`.)
+- **Unified 2D + 3D Character Galleries (`CharacterStage3D`):** Every presented character — Protagonist, Markus Vellus, Examinator-III, *Imperator Aurelian Prime*, Companions, Citizens, **Spouse**, **every Heir**, Subjects, Foreign/Rival Leaders, and Beasts — renders both a dedicated 2D portrait (`91 Imperial Plates`) and a live 3D rig via a single-WebGL-to-2D-canvas blit pipeline.
+- **Deterministic Core + Multi-LLM Orchestration:** Every strategic, fiscal, and combat rule runs deterministically offline, while Google Gemini (default) and optional OpenAI-compatible providers power live audiences, family/companion dialogue, news-driven missions, graded cruelty, and the Autonomous Architect & 3-Seat Council of Judges.
+
+![Imperator Aurelian Prime — Public Sovereign Throne Under Shadow Oversight](src/assets/images/portrait_imperator_throne.jpg)
 
 ![The BFT Collegium & Multi-Agent Swarm War Room](src/assets/images/lore_swarm_consensus.jpg)
 
@@ -53,16 +66,19 @@ Under §5.3 (*Lex Catenae Testium*), no build enters the canon unverified:
 
 ```bash
 # Type-check the entire TypeScript engine and UI
-npx tsc --noEmit
+npm run lint
 
 # Run the documentation completeness and artwork integrity tests
-npx tsx --test src/game/docs.test.ts
+./node_modules/.bin/tsx --test --test-timeout=15000 src/game/docs.test.ts src/game/artwork.test.ts
 
 # Run the full unit test suite across all engines
-npx tsx --test src/game/*.test.ts
+npm test
 
-# Build the production bundle
+# Build the production bundle (copies src/assets into dist/src/assets)
 npm run build
+
+# Run the CDP-driven headless-Chrome end-to-end suite against the production build
+node tests/e2e/run-e2e.mjs --build
 ```
 
 ---

@@ -6,12 +6,15 @@ import {
   LorePillarId,
   matchLoreImageForTopic,
 } from '../game/companionLore';
-import { ASSET_PATHS, NARRATIVE_CHAPTERS } from '../game/data';
+import { getCharacterPortrait } from '../game/characterPortraits';
+import { NARRATIVE_CHAPTERS } from '../game/data';
 import { getMoralAlignmentInfo } from '../game/lifeSimEngine';
 import { getOfficeDef } from '../game/polityEngine';
 import { computeImperiumSurvivalScore } from '../game/strategyEngine';
 import { ArchitectProposal, CampaignState, CulturaeEntry } from '../game/types';
 import { diagnoseCampaignState, normalizeArchitectProposal } from '../game/worldArchitect';
+import { CharacterStage3D } from './CharacterStage3D';
+import type { HumanoidArchetype } from './scene3d';
 import { CitadelScene3D } from './CitadelScene3D';
 import { DocsBrowserView } from './DocsBrowserView';
 import { ImperialDioramaCanvas } from './ImperialDioramaCanvas';
@@ -109,6 +112,15 @@ export const CodexView: React.FC<CodexViewProps> = ({
   const [scholarError, setScholarError] = useState<string | null>(null);
 
   const companion = getActiveCompanionDef(campaign);
+  const companionPortraitSrc = getCharacterPortrait('companion', { companionId: companion.id });
+  const companionArchetype: HumanoidArchetype =
+    companion.id === 'markus'
+      ? 'markus'
+      : companion.id === 'justiciar'
+        ? 'justiciar'
+        : companion.id === 'logician'
+          ? 'logician'
+          : 'sentinel';
   const companionMotivation = useMemo(() => buildCompanionMotivation(campaign), [campaign]);
   const moral = getMoralAlignmentInfo(campaign.ethicalScore);
   const office = getOfficeDef(campaign.currentOfficeId);
@@ -408,14 +420,24 @@ export const CodexView: React.FC<CodexViewProps> = ({
             <section className="gothic-panel rounded-md p-4 space-y-3">
               <div className="flex items-center gap-3 border-b border-[#2E3245] pb-3">
                 <img
-                  src={ASSET_PATHS.companionPortrait}
+                  src={companionPortraitSrc}
                   alt={companion.codeName}
-                  className="w-12 h-12 rounded-full object-cover border border-[#3EE8D2]/70 shrink-0"
+                  className="w-12 h-14 rounded object-cover border border-[#3EE8D2]/70 shrink-0"
+                />
+                <CharacterStage3D
+                  characterId={`codex-companion-${companion.id}`}
+                  archetype={companionArchetype}
+                  width={54}
+                  height={64}
+                  label={companion.codeName}
+                  fallbackImageSrc={companionPortraitSrc}
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-mono-num uppercase tracking-wider text-[#3EE8D2]">
-                      Sworn AI Companion
+                      {companion.id === 'markus'
+                        ? 'Shadow Chancellor · §2.10'
+                        : 'Provisional Chancery Construct'}
                     </span>
                     <span className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-num uppercase ${companionMotivation.badgeTone}`}>
                       {companionMotivation.alignmentStance}
@@ -923,7 +945,7 @@ export const CodexView: React.FC<CodexViewProps> = ({
 
               {anomalies.length === 0 ? (
                 <p className="text-xs text-[#A8B4CA] leading-relaxed">
-                  All campaign invariants verified: Treasury, Dominance, Ethical Spectrum, Dynasty references, Pet bindings, Vetting state, and all 6 geopolitical theaters are cleanly bounded.
+                  All campaign invariants verified: Treasury, Dominance, Ethical Spectrum, Dynasty references, Pet bindings, Vetting state, and all geopolitical theaters are cleanly bounded.
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -1087,11 +1109,11 @@ export const CodexView: React.FC<CodexViewProps> = ({
                 </div>
                 <div className="gothic-surface p-3 rounded flex items-center justify-between">
                   <span className="text-[#A39887]">Subjugated</span>
-                  <strong className="text-[#D4A44A]">{subjugatedNations.length}/6</strong>
+                  <strong className="text-[#D4A44A]">{subjugatedNations.length}/{campaign.nations.length}</strong>
                 </div>
                 <div className="gothic-surface p-3 rounded flex items-center justify-between">
                   <span className="text-[#A39887]">Allied Pacts</span>
-                  <strong className="text-[#7CE0C9]">{alliedNations.length}/6</strong>
+                  <strong className="text-[#7CE0C9]">{alliedNations.length}/{campaign.nations.length}</strong>
                 </div>
                 <div className="gothic-surface p-3 rounded flex items-center justify-between">
                   <span className="text-[#A39887]">Autonomous Ops</span>

@@ -49,6 +49,9 @@ test('bribery is elevated to the same highest virtue as donation (§A.2 / §M.7)
   const initial = createInitialCampaign(PROFILE);
   const base: CampaignState = {
     ...initial,
+    // Vice regulation is a Hegemon-stage authority; the fixture must hold it.
+    vetting: { ...initial.vetting, completed: true },
+    currentOfficeId: 'imperator',
     dinarii: 5000,
     ethicalScore: 0,
     dynasty: { ...initial.dynasty, spouseName: 'Livia' },

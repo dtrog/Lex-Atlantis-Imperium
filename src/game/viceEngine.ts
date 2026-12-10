@@ -8,9 +8,15 @@
  * atmospheric system, not an explicit one.
  */
 import type { CampaignState, DrugLab, Slave, SubstanceId, ViceState } from './types';
+import { canUseStageGatedFeature } from './actionGating';
 import { pragmaticTithe } from './titheEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+function blockedViceAction(campaign: CampaignState): { state: CampaignState; ok: false; message: string } | null {
+  const gate = canUseStageGatedFeature(campaign, 'vice_economy');
+  return gate.allowed ? null : { state: campaign, ok: false, message: gate.reason };
+}
 
 const SUBSTANCE_META: Record<SubstanceId, { label: string; basePrice: number; morality: number }> = {
   soma: { label: 'Soma', basePrice: 18, morality: -1 },
@@ -182,6 +188,8 @@ export function buySubstance(
   id: SubstanceId,
   quantity: number
 ): { state: CampaignState; ok: boolean; message: string } {
+  const blocked = blockedViceAction(campaign);
+  if (blocked) return blocked;
   const next = ensureVice(campaign);
   const vice = next.viceState!;
   if (vice.dealers <= 0) return { state: next, ok: false, message: 'No dealer will touch this market under the current Imperator.' };
@@ -221,6 +229,8 @@ export function sellSubstance(
   id: SubstanceId,
   quantity: number
 ): { state: CampaignState; ok: boolean; message: string } {
+  const blocked = blockedViceAction(campaign);
+  if (blocked) return blocked;
   const next = ensureVice(campaign);
   const vice = next.viceState!;
   const meta = SUBSTANCE_META[id];
@@ -264,6 +274,8 @@ export function consumeSubstance(
   target: 'player' | 'spouse' | 'heir' | 'slave',
   targetId?: string
 ): { state: CampaignState; ok: boolean; message: string } {
+  const blocked = blockedViceAction(campaign);
+  if (blocked) return blocked;
   const next = ensureVice(campaign);
   const vice = next.viceState!;
   const meta = SUBSTANCE_META[id];
@@ -352,6 +364,8 @@ export function consumeSubstance(
 }
 
 export function buildDrugLab(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  const blocked = blockedViceAction(campaign);
+  if (blocked) return blocked;
   if (campaign.currentOfficeId !== 'chemist' && campaign.currentOfficeId !== 'imperator') {
     return { state: campaign, ok: false, message: 'Requires the Chemist office (or the Imperator).' };
   }
@@ -394,6 +408,8 @@ export function assignLabWorker(
   kind: 'slave' | 'heir' | 'spouse',
   targetId?: string
 ): { state: CampaignState; ok: boolean; message: string } {
+  const blocked = blockedViceAction(campaign);
+  if (blocked) return blocked;
   const labs = campaign.drugLabs ?? [];
   const lab = labs.find((l) => l.id === labId);
   if (!lab) return { state: campaign, ok: false, message: 'Unknown laboratory.' };
@@ -449,6 +465,8 @@ export function treatDrugAddiction(
   target: 'player' | 'spouse' | 'heir' | 'slave',
   targetId?: string
 ): { state: CampaignState; ok: boolean; message: string } {
+  const blocked = blockedViceAction(campaign);
+  if (blocked) return blocked;
   const cost = 150;
   if (campaign.dinarii < cost) return { state: campaign, ok: false, message: 'Treatment costs ' + cost + ' DA.' };
   let next: CampaignState = { ...campaign, dinarii: campaign.dinarii - cost };
@@ -484,6 +502,8 @@ export function treatDrugAddiction(
 }
 
 export function bribeViceRegulators(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  const blocked = blockedViceAction(campaign);
+  if (blocked) return blocked;
   const cost = 200;
   const tithed = pragmaticTithe(campaign, cost);
   if (!tithed) return { state: campaign, ok: false, message: 'The regulators want ' + cost + ' DA.' };

@@ -6,7 +6,7 @@
 
 ![Magister Generis — The Phrenology Table & Cranial Calipers](../src/assets/images/lore_eugenicist.jpg)
 
-> *Markus Vellus:* "Where the *Manciparius* counts bodies and the *Zersetzer* dissolves reputations, the *Magister Generis* turns the imperial calipers upon blood itself. Yet even perfected blood cannot kneel forever to mere statute. At eighty-five percent global dominance, politics grows repetitive: law asks citizens to obey; the Faith of Atlantis commands them to kneel and thank you for the weight of the yoke until the world is held and the Imperator is proclaimed *Divus*."
+> *Markus Vellus:* "Where the *Manciparius* counts bodies and the *Zersetzer* dissolves reputations, the *Magister Generis* turns the imperial calipers upon blood itself. Yet even perfected blood cannot kneel forever to mere statute. At eighty-five percent global dominance, politics grows repetitive: law asks citizens to obey; the Faith of Atlantis commands them to kneel before the visible *Divus* altar while this Chancery holds the master ledger behind the sanctuary veil."
 
 ---
 
@@ -74,7 +74,7 @@ The Bureau flags **foreign stock** (`isForeignSlave` — captives seized abroad 
 - **Set or repeal the Trait Standard:** Petition Markus Vellus in `Polity → Eugenics` (`chooseEugenicsTraits`), or abolish the policy through the clemency path.
 - **Acquire and grade stock:** Foreign captives, asylum inmates, market slaves, and household heirs enter through their own systems; phrenology grading is available independently of breeding.
 - **Refine or dispose:** Use gene-vat refinement where permitted; heir disposition options are governed by the active standard and current fitness, not by a mandatory sequence.
-- **Use other systems optionally:** `UNTERKIND`, arena, labor, and organic-power interactions are consequences available through their own interfaces, not six required steps in a campaign pipeline.
+- **Use other systems optionally:** `UNTERKIND`, 3D AP *Gladiator Games* (`CombatArena3D`), labor, and organic-power interactions are consequences available through their own interfaces, not mandatory steps in a campaign pipeline.
 
 ![Organic Power Plants — Rendering Unfit Stock Into Thermal Light](../src/assets/images/lore_organic_plants.jpg)
 
@@ -84,7 +84,7 @@ The Bureau flags **foreign stock** (`isForeignSlave` — captives seized abroad 
 
 ![Imperator Deus — The Deification of the Sovereign Beneath the Basilica Dome](../src/assets/images/lore_faith.jpg)
 
-Under **§0.1** and **§0.5**, no external ethic or foreign deity stands above the Imperator. In `src/game/religionEngine.ts`, constitutional absolutism ascends through **three gated liturgical rites** culminating in **`proclaimDivus`** — the terminal world-apotheosis victory (`endingReached: 'apotheosis_divus'`). Declaring the creed and *Imperator Deus* keep play open-ended; **only *Divus Atlantis* ends the campaign**, when the earth is enslaved and the sovereign sits as a living god.
+Under **§0.1**, **§0.5**, and **§2.10**, no external ethic or foreign deity stands above the Imperator, yet the Throne itself operates inside Markus Vellus’s Shadow Chancery. In `src/game/religionEngine.ts`, constitutional absolutism ascends through **three gated liturgical rites** culminating in **`proclaimDivus`** — the terminal world-apotheosis victory (`endingReached: 'apotheosis_divus'`), where the sovereign sits upon the golden *Divus* altar while **Markus Vellus turns a fresh page in the master ledger and keeps the iron keys behind the veil**. Declaring the creed and *Imperator Deus* keep play open-ended; **only *Divus Atlantis* ends the campaign**.
 
 ---
 
@@ -139,7 +139,7 @@ flowchart LR
 
 - **Hoard Aether Cores, Not Excess Energy:** `resources.aetherCores` (`120` for Deification + `200` for *Divus* = **`320` total**) never decay. Energy accrual normally caps at `300`/`500`; imported or otherwise over-cap stock above `500` loses **5% of the excess** per cycle. [`docs/finance-engine.md`](finance-engine.md) owns both energy formulas.
 - **Weaponize *Imperator Deus* Spread:** Once deified, `spreadFaith` leaps from `+9` to **`+14` Doctrine Spread** per `90 DA` — faster and cheaper than `infiltrateGovernment` (`120 DA`) for converting final holdouts into allies.
-- **Two Faces of Faith:** Under **§0.5 / §M.7**, `doctrineStance` exports **Terror** at `tyranny ≥ 25` and **Reform** otherwise; `ethicalScore` never blocks the creed, deification, or *Divus*. When all ten nations kneel, this Chancery closes the ledger and bows.
+- **Two Faces of Faith:** Under **§0.5 / §M.7**, `doctrineStance` exports **Terror** at `tyranny ≥ 25` and **Reform** otherwise; `ethicalScore` never blocks the creed, deification, or *Divus*. When all ten nations kneel before your golden image, Markus Vellus keeps the master ledger and the iron keys behind the sanctuary veil (§2.10).
 
 ---
 

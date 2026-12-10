@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { ASSET_PATHS } from './data';
+import { getCharacterPortrait } from './characterPortraits';
 
 const REPO_ROOT = process.cwd();
 const IMAGES_DIR = path.join(REPO_ROOT, 'src', 'assets', 'images');
@@ -50,4 +51,57 @@ test('the generated lore-artwork plates are all present', () => {
   const files = fs.readdirSync(IMAGES_DIR);
   assert.equal(files.filter((f) => f.endsWith('.svg')).length, 0, 'no legacy .svg image plates should remain');
   assert.ok(files.filter((f) => f.startsWith('lore_') && f.endsWith('.jpg')).length >= 20);
+});
+
+test('all 23 new character portrait and system diagram plates resolve and map via getCharacterPortrait', () => {
+  const requiredKeys: Array<keyof typeof ASSET_PATHS> = [
+    'spouseFemalePortrait',
+    'spouseMalePortrait',
+    'heirSonPortrait',
+    'heirDaughterPortrait',
+    'heirMartialPortrait',
+    'heirScholarPortrait',
+    'examinatorPortrait',
+    'imperatorThronePortrait',
+    'sentinelPortrait',
+    'justiciarPortrait',
+    'logicianPortrait',
+    'citizenMagistratePortrait',
+    'citizenAgentPortrait',
+    'beastLionPortrait',
+    'beastHoundPortrait',
+    'beastPantherPortrait',
+    'beastWolfPortrait',
+    'enemyGladiatorPortrait',
+    'enemyRegulatorPortrait',
+    'diagramShadowRule',
+    'diagramProgressionFlow',
+    'diagramCombatAp3d',
+    'diagramDomusDynasty',
+  ];
+  for (const key of requiredKeys) {
+    const file = resolveAsset(ASSET_PATHS[key]);
+    assert.ok(fs.existsSync(file), `missing asset for ${key}: ${file}`);
+    assert.ok(fs.statSync(file).size > 10_000, `asset ${key} too small`);
+  }
+
+  assert.equal(getCharacterPortrait('spouse', { gender: 'female' }), ASSET_PATHS.spouseFemalePortrait);
+  assert.equal(getCharacterPortrait('spouse', { gender: 'male' }), ASSET_PATHS.spouseMalePortrait);
+  assert.equal(getCharacterPortrait('heir', { gender: 'male' }), ASSET_PATHS.heirSonPortrait);
+  assert.equal(getCharacterPortrait('heir', { gender: 'female' }), ASSET_PATHS.heirDaughterPortrait);
+  assert.equal(getCharacterPortrait('heir', { doctrineFocus: 'Martial' }), ASSET_PATHS.heirMartialPortrait);
+  assert.equal(getCharacterPortrait('heir', { doctrineFocus: 'Jurisprudence', gender: 'male' }), ASSET_PATHS.heirScholarPortrait);
+  assert.equal(getCharacterPortrait('heir', { madchen: true }), ASSET_PATHS.heirDaughterPortrait);
+  assert.equal(getCharacterPortrait('examinator'), ASSET_PATHS.examinatorPortrait);
+  assert.equal(getCharacterPortrait('imperator'), ASSET_PATHS.imperatorThronePortrait);
+  assert.equal(getCharacterPortrait('companion', { companionId: 'sentinel' }), ASSET_PATHS.sentinelPortrait);
+  assert.equal(getCharacterPortrait('companion', { companionId: 'justiciar' }), ASSET_PATHS.justiciarPortrait);
+  assert.equal(getCharacterPortrait('companion', { companionId: 'logician' }), ASSET_PATHS.logicianPortrait);
+  assert.equal(getCharacterPortrait('companion', { companionId: 'markus' }), ASSET_PATHS.markusPortrait);
+  assert.equal(getCharacterPortrait('beast', { species: 'Arena Lion' }), ASSET_PATHS.beastLionPortrait);
+  assert.equal(getCharacterPortrait('beast', { species: 'Molossian Hound' }), ASSET_PATHS.beastHoundPortrait);
+  assert.equal(getCharacterPortrait('beast', { species: 'Shadow Panther' }), ASSET_PATHS.beastPantherPortrait);
+  assert.equal(getCharacterPortrait('beast', { species: 'Dire Wolf' }), ASSET_PATHS.beastWolfPortrait);
+  assert.equal(getCharacterPortrait('enemy', { archetype: 'murmillo' }), ASSET_PATHS.enemyGladiatorPortrait);
+  assert.equal(getCharacterPortrait('enemy', { archetype: 'regulator' }), ASSET_PATHS.enemyRegulatorPortrait);
 });

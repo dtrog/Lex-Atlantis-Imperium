@@ -1,7 +1,9 @@
+import { canLaunchCombatMission } from './actionGating';
 import { LUCK_NEUTRAL, luckOf } from './attributes';
 import { normalizeArenaRecord } from './arenaCircuitEngine';
 import { RESOURCE_META } from './data';
 import { DOCTRINAL_OFFICES, getOfficeDef } from './polityEngine';
+import { deriveProgressionStage, getAllowedTheatersForStage } from './progressionGuide';
 import {
   createInitialHandoffs,
   createInitialSwarmComms,
@@ -232,6 +234,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   // These core objects are validated by `isValidCampaignState` before the
   // normalizer runs, so they are preserved as-is.
   profile: (value) => value,
+  progressionStage: (_value, raw) => deriveProgressionStage(raw),
   cycle: (value) => finiteNumber(value, 1),
   act: (value) => finiteNumber(value, 1),
   dominance: (value) => finiteNumber(value, 0),
@@ -760,6 +763,36 @@ export function normalizeCampaign(
   if (!Array.isArray(campaign.customImperialLaws)) {
     campaign.customImperialLaws = deepClone(Array.isArray(extraLawsFallback) ? extraLawsFallback : []);
   }
+  // Trial of Spirit completion is a legal fact, not a checkbox: it requires the
+  // Regula Octava duel and every inquiry. A save that claims completion without
+  // them is reset to vetting rather than granted citizenship and its office.
+  const vettingInquiryCount = Array.isArray(campaign.vetting.inquiries)
+    ? campaign.vetting.inquiries.length
+    : 0;
+  const vettingPassedCount = Array.isArray(campaign.vetting.passedInquiryIds)
+    ? campaign.vetting.passedInquiryIds.length
+    : 0;
+  const vettingLegitimate =
+    Boolean(campaign.vetting.duelWon) &&
+    (vettingInquiryCount === 0 || vettingPassedCount >= vettingInquiryCount);
+  if (campaign.vetting.completed && !vettingLegitimate) {
+    campaign.vetting = { ...campaign.vetting, completed: false };
+  }
+  // Always recompute progressionStage from the normalized campaign state — never
+  // trust a raw/tampered JSON `progressionStage` field.
+  // Before Trial of Spirit completes, enforce starting office state so tampered
+  // JSON cannot grant elevated offices or unlocked office switches early.
+  if (!campaign.vetting.completed) {
+    campaign.currentOfficeId = 'aspirans';
+    campaign.unlockedOfficeIds = ['aspirans'];
+    campaign.activeAuthorityGrant = null;
+  } else {
+    const unlocked = new Set<DoctrinalOfficeId>(campaign.unlockedOfficeIds);
+    unlocked.add('civis');
+    if (!unlocked.has(campaign.currentOfficeId)) campaign.currentOfficeId = 'civis';
+    campaign.unlockedOfficeIds = Array.from(unlocked);
+  }
+  campaign.progressionStage = deriveProgressionStage(campaign);
   return campaign;
 }
 
@@ -885,7 +918,7 @@ function coerceSavePayload(document: RawSaveDocument): MigrateSaveResult {
   const extraLaws = Array.isArray(document.extraLaws)
     ? (document.extraLaws as ImperialLaw[])
     : [];
-  const combat = isValidCombatState(document.combat) ? deepClone(document.combat) : null;
+  const rawCombat = isValidCombatState(document.combat) ? deepClone(document.combat) : null;
   const requestedTheater = document.theater;
   const theater: ActiveTheater = VALID_THEATERS.includes(requestedTheater as ActiveTheater)
     ? (requestedTheater as ActiveTheater)
@@ -896,6 +929,20 @@ function coerceSavePayload(document: RawSaveDocument): MigrateSaveResult {
       : // An unreadable timestamp sorts last instead of masquerading as "now".
         new Date(0).toISOString();
   const campaign = normalizeCampaign(campaignRaw, extraLaws);
+  const combat =
+    rawCombat &&
+    (!rawCombat.missionType || !canLaunchCombatMission(campaign, rawCombat.missionType).allowed)
+      ? null
+      : rawCombat;
+  const stage = campaign.progressionStage ?? deriveProgressionStage(campaign);
+  const allowedTheaters = getAllowedTheatersForStage(stage, Boolean(combat));
+  const safeTheater: ActiveTheater = combat
+    ? allowedTheaters.includes(theater)
+      ? theater
+      : 'combat'
+    : theater !== 'combat' && allowedTheaters.includes(theater)
+      ? theater
+      : 'polity';
   const rawLabel = typeof document.label === 'string' ? document.label.trim() : '';
   return {
     ok: true,
@@ -908,9 +955,9 @@ function coerceSavePayload(document: RawSaveDocument): MigrateSaveResult {
           : buildSaveLabel(campaign, Boolean(combat)),
       campaign,
       combat,
-      // A combat theater without a valid combat state is impossible to render;
-      // fall back to the polity screen instead of a black battle canvas.
-      theater: combat ? theater : theater === 'combat' ? 'polity' : theater,
+      // A combat theater without a valid combat state is impossible to render,
+      // and pre-vetting/locked theaters cannot be bypassed by editing saved JSON.
+      theater: safeTheater,
       extraLaws: deepClone(extraLaws),
     },
   };

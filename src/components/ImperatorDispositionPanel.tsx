@@ -1,7 +1,9 @@
 import React from 'react';
 import type { CampaignState } from '../game/types';
+import { getCharacterPortrait } from '../game/characterPortraits';
 import { getImperatorMood, imperatorWickedness } from '../game/imperatorTemperament';
 import { markusCompetence, MARKUS_TIER_LABELS, MARKUS_TIER_THRESHOLDS } from '../game/markusTutorEngine';
+import { CharacterStage3D } from './CharacterStage3D';
 
 interface ImperatorDispositionPanelProps {
   campaign: CampaignState;
@@ -62,13 +64,55 @@ export const ImperatorDispositionPanel: React.FC<ImperatorDispositionPanelProps>
     0,
     Math.min(100, ((competence.score - prevThreshold) / Math.max(1, nextThreshold - prevThreshold)) * 100)
   );
+  const takenOver = Boolean(campaign.markusAttention?.takenOver || campaign.markusTakeover);
+  const imperatorPortrait = getCharacterPortrait('imperator');
+  const markusPortrait = getCharacterPortrait('markus');
 
   return (
     <section className={'gothic-panel rounded-lg p-3.5 border ' + meta.border + ' ' + meta.bg} aria-label="Imperator disposition">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="font-mono-num text-[9px] uppercase tracking-[0.24em] text-[#C89B54]">The Throne's Temperament</span>
-          <span className={'font-display text-sm font-bold ' + meta.color}>{meta.label}</span>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <img
+            src={imperatorPortrait}
+            alt="Imperator Aurelian Prime"
+            className="w-11 h-14 rounded object-cover border border-[#D4A44A]/60 shrink-0"
+          />
+          <CharacterStage3D
+            characterId="imperator-disposition"
+            archetype="imperator"
+            width={48}
+            height={58}
+            fallbackImageSrc={imperatorPortrait}
+            label="Imperator 3D"
+            className="shrink-0"
+          />
+          {takenOver && (
+            <>
+              <img
+                src={markusPortrait}
+                alt="Markus Vellus"
+                className="w-11 h-14 rounded object-cover border border-[#8C3B3B]/80 shrink-0"
+              />
+              <CharacterStage3D
+                characterId="markus-shadow-chancery"
+                archetype="markus"
+                width={48}
+                height={58}
+                fallbackImageSrc={markusPortrait}
+                label="Markus Vellus 3D"
+                className="shrink-0"
+              />
+            </>
+          )}
+          <div className="min-w-0">
+            <div className="font-mono-num text-[9px] uppercase tracking-[0.24em] text-[#C89B54]">
+              Public Throne&apos;s Temperament (§2.10)
+            </div>
+            <div className={'font-display text-sm font-bold ' + meta.color}>
+              {meta.label}
+              {takenOver ? ' · Shadow Chancery Active' : ''}
+            </div>
+          </div>
         </div>
         <span className="font-mono-num text-[10px] text-[#A39887]">
           {wickedness >= 0 ? '+' : ''}{wickedness} / 100 · Suspicion {campaign.imperialSuspicion ?? 0}

@@ -25,6 +25,10 @@ export const COURTSHIP_MIN_CHARISMA = 5;
 export const FRIENDSHIP_MIN_INTELLECT = 3;
 export const FRIENDSHIP_MIN_CHARISMA = 4;
 
+// --- Starting playable floors (prevents permanent marriage / Rank 3+ soft-locks)
+export const PLAYABLE_INTELLECT_FLOOR = 5;
+export const PLAYABLE_CHARISMA_FLOOR = 5;
+
 // --- Offices ----------------------------------------------------------------
 /** Offices of rank 3 and above demand a working mind. */
 export const OFFICE_INTELLECT_RANK_FLOOR = 3;

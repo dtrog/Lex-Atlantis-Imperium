@@ -8,6 +8,7 @@ import {
 import { getActiveOfficeBonuses } from './polityEngine';
 import { deriveAgentSpecialization } from './swarmEngine';
 import { getFighterCombatStats, FighterKind } from './fighterProgression';
+import { beastAppearance } from './beastLabEngine';
 import {
   BattlefieldTile,
   CampaignState,
@@ -577,6 +578,8 @@ export function createCombatEncounter(
     name: campaign.profile.name,
     faction: 'player',
     roleTag: bonuses.role.name,
+    visualArchetype: 'sovereign',
+    gender: campaign.profile.gender,
     x: 0,
     y: 2,
     hp: bonuses.maxHp,
@@ -600,6 +603,7 @@ export function createCombatEncounter(
     faction: 'player',
     controller: 'npc',
     roleTag: bonuses.companion.councilOrder,
+    visualArchetype: bonuses.companion.id,
     x: 1,
     y: 3,
     hp: bonuses.companion.bonusStats.maxHp,
@@ -626,6 +630,7 @@ export function createCombatEncounter(
             faction: 'enemy',
             roleTag: 'Gladiatorum Sodalitas Arbiter',
             archetype: 'enforcer',
+            visualArchetype: 'examinator',
             x: 4,
             y: 2,
             hp: 58,
@@ -648,6 +653,7 @@ export function createCombatEncounter(
             faction: 'enemy',
             roleTag: 'Regula Octava Trial Construct',
             archetype: 'sniper',
+            visualArchetype: 'infiltrator',
             x: 4,
             y: 0,
             hp: 36,
@@ -673,6 +679,7 @@ export function createCombatEncounter(
               faction: 'enemy',
               roleTag: 'Under-Forum Brawler',
               archetype: 'enforcer',
+              visualArchetype: 'barbarian_warlord',
               x: 3,
               y: 2,
               hp: 52,
@@ -695,6 +702,7 @@ export function createCombatEncounter(
               faction: 'enemy',
               roleTag: 'Street Fighter',
               archetype: 'enforcer',
+              visualArchetype: 'barbarian_raider',
               x: 4,
               y: 3,
               hp: 40,
@@ -720,6 +728,7 @@ export function createCombatEncounter(
                 faction: 'enemy',
                 roleTag: 'Roman Heavy Gladiator',
                 archetype: 'enforcer',
+                visualArchetype: 'murmillo',
                 x: 4,
                 y: 2,
                 hp: 68 + campaign.gladiatorWins * 8,
@@ -742,6 +751,7 @@ export function createCombatEncounter(
                 faction: 'enemy',
                 roleTag: 'Net & Trident Gladiator',
                 archetype: 'sniper',
+                visualArchetype: 'retiarius',
                 x: 5,
                 y: 0,
                 hp: 46 + campaign.gladiatorWins * 6,
@@ -764,6 +774,7 @@ export function createCombatEncounter(
                 faction: 'enemy',
                 roleTag: 'Venatio Wild Beast',
                 archetype: 'enforcer',
+                beastArchetype: 'arena_lion',
                 x: 4,
                 y: 4,
                 hp: 56 + campaign.gladiatorWins * 6,
@@ -789,6 +800,7 @@ export function createCombatEncounter(
                 faction: 'enemy',
                 roleTag: 'Chief Regulator',
                 archetype: 'regulator',
+                visualArchetype: 'rival_hologram',
                 x: 5,
                 y: 2,
                 hp: 68 + powerScale * 10,
@@ -811,6 +823,7 @@ export function createCombatEncounter(
                 faction: 'enemy',
                 roleTag: 'Shielded Frontline',
                 archetype: 'enforcer',
+                visualArchetype: 'praetorian',
                 x: 4,
                 y: 2,
                 hp: 48 + powerScale * 6,
@@ -833,6 +846,7 @@ export function createCombatEncounter(
                 faction: 'enemy',
                 roleTag: 'High-Ground Kiter',
                 archetype: 'sniper',
+                visualArchetype: 'infiltrator',
                 x: 4,
                 y: 0,
                 hp: 38 + powerScale * 5,
@@ -857,6 +871,7 @@ export function createCombatEncounter(
             faction: 'enemy',
             roleTag: 'Shielded Vanguard',
             archetype: 'enforcer',
+            visualArchetype: 'praetorian',
             x: 3,
             y: 1,
             hp: 52 + powerScale * 7,
@@ -879,6 +894,7 @@ export function createCombatEncounter(
             faction: 'enemy',
             roleTag: 'Area-Denial Automaton',
             archetype: 'turret',
+            visualArchetype: 'turret',
             x: 5,
             y: 3,
             hp: 56 + powerScale * 7,
@@ -901,6 +917,7 @@ export function createCombatEncounter(
             faction: 'enemy',
             roleTag: 'Ranged Suppressor',
             archetype: 'sniper',
+            visualArchetype: 'infiltrator',
             x: 4,
             y: 0,
             hp: 40 + powerScale * 5,
@@ -923,12 +940,22 @@ export function createCombatEncounter(
 
   const activeBeast = campaign.pets?.find((p) => p.id === campaign.activePetId && p.tamed);
   if (activeBeast) {
+    const beastSpeciesHint = `${activeBeast.species} ${activeBeast.name} ${activeBeast.id}`.toLowerCase();
+    const resolvedBeastArchetype = beastSpeciesHint.includes('panther')
+      ? 'panther'
+      : beastSpeciesHint.includes('wolf')
+        ? 'dire_wolf'
+        : beastSpeciesHint.includes('lion')
+          ? 'arena_lion'
+          : 'household_hound';
     alliedUnits.push({
       id: `pet_${activeBeast.id}`,
       name: activeBeast.name,
       faction: 'player',
-    controller: 'npc',
+      controller: 'npc',
       roleTag: `${activeBeast.origin} Companion`,
+      beastArchetype: resolvedBeastArchetype,
+      beastColors: beastAppearance(activeBeast),
       x: 1,
       y: 1,
       hp: activeBeast.stats.maxHp,
@@ -959,12 +986,32 @@ export function createCombatEncounter(
     const allyKind: FighterKind = campaign.activeAllySupport.source === 'Child' ? 'child' : 'spouse';
     const liveStats = getFighterCombatStats(campaign, allyKind, campaign.activeAllySupport.id);
 
+    const matchedHeir = campaign.dynasty?.heirs?.find((h) => h.id === campaign.activeAllySupport?.id);
+    const allyGender =
+      campaign.activeAllySupport.source === 'Child'
+        ? matchedHeir?.gender
+        : campaign.activeAllySupport.source === 'Spouse'
+          ? (campaign.autonomousAgents?.find((a) => a.id === campaign.dynasty?.spouseAgentId)?.gender ?? 'female')
+          : matchedCitizen?.gender;
+    const allyVisualArchetype =
+      campaign.activeAllySupport.source === 'Spouse'
+        ? 'spouse'
+        : campaign.activeAllySupport.source === 'Child'
+          ? 'heir'
+          : matchedCitizen?.role === 'custos_umbrae'
+            ? 'shadow_agent'
+            : matchedCitizen?.role.startsWith('consiliarius') || matchedCitizen?.role === 'legifer'
+              ? 'councillor'
+              : 'praetorian';
+
     alliedUnits.push({
       id: `ally_${campaign.activeAllySupport.id}`,
       name: campaign.activeAllySupport.name,
       faction: 'player',
-    controller: 'npc',
+      controller: 'npc',
       roleTag: `${campaign.activeAllySupport.source} Ally`,
+      visualArchetype: allyVisualArchetype,
+      gender: allyGender,
       x: 0,
       y: 4,
       hp: liveStats?.maxHp ?? campaign.activeAllySupport.maxHp,
@@ -994,6 +1041,8 @@ export function createCombatEncounter(
         faction: 'player',
         controller: 'npc',
         roleTag: 'Enslaved Fighter',
+        visualArchetype: 'barbarian_raider',
+        gender: activeSlave.gender,
         x: 2,
         y: 1,
         hp: slaveStats.maxHp,
@@ -1048,12 +1097,22 @@ export function createCombatEncounter(
       });
       if (!openSpot) continue;
       const spec = agent.specialization ?? deriveAgentSpecialization(agent.role);
+      const swarmVisualArchetype =
+        agent.role === 'custos_umbrae'
+          ? 'shadow_agent'
+          : agent.role.startsWith('consiliarius') || agent.role === 'legifer'
+            ? 'councillor'
+            : agent.role === 'civis_gladiator'
+              ? 'murmillo'
+              : 'praetorian';
       alliedUnits.push({
         id: `swarm_${agent.id}`,
         name: agent.name,
         faction: 'player',
-    controller: 'npc',
+        controller: 'npc',
         roleTag: `${deployedSwarm.codenameBadge} · ${agent.officeTitle}`,
+        visualArchetype: swarmVisualArchetype,
+        gender: agent.gender,
         x: openSpot.x,
         y: openSpot.y,
         hp: spec.combatStats.maxHp,
@@ -1088,7 +1147,7 @@ export function createCombatEncounter(
         senderRole: lead.officeTitle,
         mentions: ['player'],
         intent: 'combat_callout',
-        body: `@${campaign.profile.name} — [${deployedSwarm.codenameBadge}] deployed onto the 6×5 tactical grid with 2 Overwatch charges ready!`,
+        body: `@${campaign.profile.name} — [${deployedSwarm.codenameBadge}] deployed into the 3D tactical arena with 2 Overwatch charges ready!`,
         clauseRef: '§4.4 & §12.1',
         providerUsed: 'deterministic',
       });

@@ -25,7 +25,6 @@ export type {
   ArenaPhase,
   CitizenPatrolInput,
   CitizenRigArchetype,
-  FrontierSkirmishPhase,
   PatrolPose,
   SimulatedActorPose,
   SovereignStepInput,

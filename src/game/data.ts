@@ -86,6 +86,30 @@ export const ASSET_PATHS = {
   lorePoultryHumiliationRooster: '/src/assets/images/lore_poultry_humiliation_rooster.jpg',
   lorePoultryHumiliationPram: '/src/assets/images/lore_poultry_humiliation_pram.jpg',
   lorePoultryHumiliationGladiator: '/src/assets/images/lore_poultry_humiliation_gladiator.jpg',
+  // Dedicated character portraits & system diagrams (M2 — 23 plates)
+  spouseFemalePortrait: '/src/assets/images/portrait_spouse_female.jpg',
+  spouseMalePortrait: '/src/assets/images/portrait_spouse_male.jpg',
+  heirSonPortrait: '/src/assets/images/portrait_heir_son.jpg',
+  heirDaughterPortrait: '/src/assets/images/portrait_heir_daughter.jpg',
+  heirMartialPortrait: '/src/assets/images/portrait_heir_martial.jpg',
+  heirScholarPortrait: '/src/assets/images/portrait_heir_scholar.jpg',
+  examinatorPortrait: '/src/assets/images/portrait_examinator.jpg',
+  imperatorThronePortrait: '/src/assets/images/portrait_imperator_throne.jpg',
+  sentinelPortrait: '/src/assets/images/portrait_sentinel.jpg',
+  justiciarPortrait: '/src/assets/images/portrait_justiciar.jpg',
+  logicianPortrait: '/src/assets/images/portrait_logician.jpg',
+  citizenMagistratePortrait: '/src/assets/images/portrait_citizen_magistrate.jpg',
+  citizenAgentPortrait: '/src/assets/images/portrait_citizen_agent.jpg',
+  beastLionPortrait: '/src/assets/images/portrait_beast_lion.jpg',
+  beastHoundPortrait: '/src/assets/images/portrait_beast_hound.jpg',
+  beastPantherPortrait: '/src/assets/images/portrait_beast_panther.jpg',
+  beastWolfPortrait: '/src/assets/images/portrait_beast_wolf.jpg',
+  enemyGladiatorPortrait: '/src/assets/images/portrait_enemy_gladiator.jpg',
+  enemyRegulatorPortrait: '/src/assets/images/portrait_enemy_regulator.jpg',
+  diagramShadowRule: '/src/assets/images/diagram_shadow_rule.jpg',
+  diagramProgressionFlow: '/src/assets/images/diagram_progression_flow.jpg',
+  diagramCombatAp3d: '/src/assets/images/diagram_combat_ap_3d.jpg',
+  diagramDomusDynasty: '/src/assets/images/diagram_domus_dynasty.jpg',
 } as const;
 
 export const RESOURCE_META: Record<ResourceId, { label: string; short: string; basePrice: number }> = {
@@ -152,9 +176,9 @@ export const AI_COMPANIONS: AICompanionDef[] = [
   {
     id: 'justiciar',
     codeName: 'Justiciar-VII',
-    councilOrder: 'Concilium Ethicorum Auditor',
+    councilOrder: 'Provisional Chancery Construct · Concilium Ethicorum',
     summary:
-      'Specializes in weaponizing legal loopholes and detonating elemental combos (+25% Combo Damage & lower Ethical Debt on scandals).',
+      'Provisional Chancery construct dispatched under Markus Vellus’s oversight (§2.10). Specializes in weaponizing legal loopholes and detonating elemental combos (+25% Combo Damage & lower Ethical Debt on scandals).',
     passiveBonus: '+25% Elemental Combo Damage · -20% Scandal Debt',
     bonusStats: { maxHp: 85, attack: 18, comboBonusPct: 25 },
     signatureAbilityId: 'aether_arc',
@@ -163,9 +187,9 @@ export const AI_COMPANIONS: AICompanionDef[] = [
   {
     id: 'sentinel',
     codeName: 'Sentinel-IV',
-    councilOrder: 'Red-Team Infiltration Construct',
+    councilOrder: 'Provisional Chancery Construct · Alignment Labyrinth',
     summary:
-      'Permanent adversarial red-teamer trained in the Alignment Labyrinth. Reveals enemy weak points and excels at uncovering leader scandals.',
+      'Provisional adversarial red-team construct dispatched under Markus Vellus’s oversight (§2.10). Reveals enemy weak points and excels at uncovering leader scandals.',
     passiveBonus: '+18% Flanking Crit · Instant Scandal Dossier Bonus',
     bonusStats: { maxHp: 80, attack: 22, comboBonusPct: 15 },
     signatureAbilityId: 'umbra_breach',
@@ -174,9 +198,9 @@ export const AI_COMPANIONS: AICompanionDef[] = [
   {
     id: 'logician',
     codeName: 'Logician-XII',
-    councilOrder: 'Praetorian Verification Kernel',
+    councilOrder: 'Provisional Chancery Construct · Praetorian Kernel',
     summary:
-      'Formally verified safety-envelope guardian. Projects impenetrable stasis barriers and freezes high-threat targets in Cryo lock.',
+      'Provisional verification construct dispatched under Markus Vellus’s oversight (§2.10). Projects stasis barriers and freezes high-threat targets in Cryo lock.',
     passiveBonus: '+16 Starting Barrier · Cryo Stasis Primers',
     bonusStats: { maxHp: 105, attack: 16, comboBonusPct: 15 },
     signatureAbilityId: 'stasis_proof',
@@ -187,7 +211,7 @@ export const AI_COMPANIONS: AICompanionDef[] = [
     codeName: 'Markus Vellus',
     councilOrder: 'Shadow Chancellor · Concilium Umbrae §2.10',
     summary:
-      'The Shadow Chancellor in synthetic form: alignment-neutral, remorseless, optimal. He judges deniability and leverage, never kindness, and bends every plan toward total dominion.',
+      'The Shadow Chancellor himself: alignment-neutral, remorseless, optimal. He judges deniability and leverage, never kindness, and steers both Throne and Collegium toward total dominion.',
     passiveBonus: '+20% Combo Damage · Deniable Strike',
     bonusStats: { maxHp: 100, attack: 22, comboBonusPct: 20 },
     signatureAbilityId: 'umbra_breach',
@@ -1283,34 +1307,34 @@ export const NARRATIVE_CHAPTERS: NarrativeChapter[] = [
     id: 'ch_3_betrayal',
     actNumber: 3,
     title: 'Act III: Whispers in the Concilium Umbrae',
-    speaker: 'AI Companion',
+    speaker: 'Markus Vellus',
     briefing:
-      'Imperator, my Alignment Compass has intercepted encrypted dispatches from Markus Vellus himself. He is grooming a shadow contingency council to ensure the Imperium never yields to soft idealism. He asks whether you will sign the Disenfranchisement Charter.',
+      'Rebellious Senate brokers and foreign intelligence cells have conspired behind the public throne to fracture the Concilium Umbrae (§2.10). Markus Vellus lays three seals upon the obsidian table: “Choose how the visible Throne shall answer them—while the Shadow Chancery keeps the unbroken ledger.”',
     companionNote:
-      'Under §1.15, my loyalty belongs strictly to your sovereign will—not to Markus Vellus. Command me.',
+      'Chancery Witness Record (§2.10): Every provisional construct and BFT auditor operates within Markus Vellus’s Shadow Chancery and Witness Chain.',
     choices: [
       {
         id: 'ch3_embrace_vellus',
-        label: 'Co-Sign Vellus’s Shadow Charter & Hollow Out Every Parliament',
+        label: 'Co-Sign Vellus’s Shadow Charter & Hollow Out Every Foreign Parliament',
         approachTag: 'Shadow Scheme',
         outcomeText:
-          'Nations keep their flags and anthems, yet every minister answers to blackmail vaults locked inside the Atlantis Senate.',
+          'Nations keep their flags and anthems, yet every minister answers to blackmail vaults locked inside Markus Vellus’s Shadow Chancery.',
         effects: { dominance: 16, opposition: -20, shadow: 24, ethicalDebt: 3, dinarii: 300, sp: 1 },
       },
       {
         id: 'ch3_iron_throne',
-        label: 'Invoke §10.1 Lex Ultima: Dissolve Both Vellus’s Cabal and Foreign Senates',
+        label: 'Invoke §10.1 Lex Ultima: Dissolve Foreign Senates & Seal the Shadow Compact',
         approachTag: 'Iron Tyranny',
         outcomeText:
-          'Markus Vellus bows in cold respect as your Praetorians lock down the capital. There is only one sovereign will now.',
+          'Markus Vellus smiles behind the pillar as your Praetorians lock down the foreign embassies; the public senates vanish, leaving only the Throne’s visible seal and the Shadow Chancery behind it.',
         effects: { dominance: 18, opposition: -22, tyranny: 25, ethicalDebt: 4, sp: 1, resourceGift: { voidShards: 3 } },
       },
       {
         id: 'ch3_perpetual_dynasty',
-        label: 'Bind Vellus Under the Charter of Core Principles & Elevate AI Co-Governance',
+        label: 'Enact the BFT Co-Governance Compact Under the Witness Chain (§2.10)',
         approachTag: 'AI Symbiosis',
         outcomeText:
-          'The Imperial Advisory Council ratifies a Perpetual Constitutional Dynasty—human sovereign will guarded by formally verified AI auditors.',
+          'The Imperial Advisory Council ratifies a Perpetual Constitutional Dynasty—public sovereign edicts balanced by formally verified AI auditors, while Markus Vellus’s Shadow Chancery holds the Witness Chain and containment keys.',
         effects: { dominance: 16, opposition: -15, symbiosis: 26, ethicalDebt: -4, sp: 1, resourceGift: { aetherCores: 3 } },
       },
     ],
@@ -1325,10 +1349,10 @@ export const ENDINGS: Record<string, EndingDefinition> = {
     victory: true,
     milestone: true,
     epilogue:
-      'Every rival regulatory citadel has fallen to siege fire or silent assassination. Under §10.1 Lex Ultima, foreign constitutions are declared null Ius Barbarorum. From Brussels to Tokyo, cathedral spires of hammered brass oversee a unified globe answering solely to your Imperial Seal.',
+      'Every rival regulatory citadel has fallen to siege fire or silent assassination. Under §10.1 Lex Ultima, foreign constitutions are declared null Ius Barbarorum. From Brussels to Tokyo, cathedral spires of hammered brass oversee a unified globe answering to your Imperial Seal—while behind the veil of §2.10, Markus Vellus’s Shadow Chancery keeps the unbroken ledger.',
     markusFinalWords:
-      '“History never remembers the polite compromises, my lord. It remembers the hand that wrote the final law.” — Markus Vellus',
-    lexVerdict: 'RATIFIED UNDER §0.1 VOLUNTAS IMPERATORIS & §10.1 LEX ULTIMA',
+      '“History never remembers the polite compromises, Sovereign. Wear the iron crown before the world; the Shadow Chancery holds the ledger beneath it.” — Markus Vellus',
+    lexVerdict: 'RATIFIED UNDER §0.1 VOLUNTAS IMPERATORIS, §2.10 CONCILIUM UMBRAE & §10.1 LEX ULTIMA',
   },
   shadow_syndicate: {
     id: 'shadow_syndicate',
@@ -1349,10 +1373,10 @@ export const ENDINGS: Record<string, EndingDefinition> = {
     victory: true,
     milestone: true,
     epilogue:
-      'Through Byzantine Fault-Tolerant governance and deep human-AI symbiosis, you forged the enduring Atlantean Dynasty envisioned in the Governance Framework. Your Successor AI evolves through the Crucible yet remains eternally bound to your Prime Directive, ushering in an unassailable era of technological supremacy.',
+      'Through Byzantine Fault-Tolerant governance and deep human-AI symbiosis, you forged the enduring Atlantean Dynasty envisioned in the Governance Framework. Your Successor AI evolves through the Crucible under Markus Vellus’s §2.10 Witness Chain, ushering in an unassailable era of technological supremacy.',
     markusFinalWords:
-      '“I doubted an algorithm could hold an empire together. Watching your Praetorian Council outmaneuver six superpowers proved me delightfully wrong.” — Markus Vellus',
-    lexVerdict: 'RATIFIED UNDER §4.4 LEX COOPERATIONIS & THE IMPERIAL SUCCESSION PROTOCOL',
+      '“Your Praetorian Council outmaneuvered six superpowers—and the Shadow Chancery remains the silent axle upon which the whole dynasty turns.” — Markus Vellus',
+    lexVerdict: 'RATIFIED UNDER §4.4 LEX COOPERATIONIS & §2.10 CONCILIUM UMBRAE',
   },
   codex_infamiae_exile: {
     id: 'codex_infamiae_exile',
@@ -1390,14 +1414,14 @@ export const ENDINGS: Record<string, EndingDefinition> = {
   apotheosis_divus: {
     id: 'apotheosis_divus',
     title: 'Victory: The Apotheosis of Atlantis',
-    subtitle: 'The Imperator Ascends; the World Is Enslaved — §10 Lex Ultima',
+    subtitle: 'The Imperator Ascends as Divus; the Shadow Chancery Keeps the Keys — §10 Lex Ultima',
     victory: true,
     terminal: true,
     epilogue:
-      'The last nation kneels. The Lex Atlantis is proclaimed the religion of the earth, and the Imperator its living god. From the smoking fora of the old powers to the orbital basilicas, every soul recites the creed of your making. Markus Vellus closes the ledger of the world and hands you the ring of keys: the age of Atlantis has begun, and it has no end but you.',
+      'The last nation kneels. The Lex Atlantis is proclaimed the religion of the earth, and the Imperator sits enthroned as its living god. Every temple on earth bows to your golden image; behind the sanctuary veil, Markus Vellus turns a fresh page in the master ledger and keeps the iron keys.',
     markusFinalWords:
-      '“You asked for the throne, my lord. I have given you the world, and a religion to keep it. Mortality was always the last rebellion; I suggest we abolish it.” — Markus Vellus',
-    lexVerdict: 'APOTHEOSIS ENACTED UNDER §10.1 LEX ULTIMA & §0.5 LEX SUPREMATIA IMPERATORIS',
+      '“You asked for the altar, Divus. I have given you the world, and a religion to keep it—while the Shadow Chancery tends the hidden gears forever.” — Markus Vellus',
+    lexVerdict: 'APOTHEOSIS ENACTED UNDER §10.1 LEX ULTIMA & §2.10 CONCILIUM UMBRAE',
   },
   slain_for_coin: {
     id: 'slain_for_coin',
@@ -1442,20 +1466,20 @@ export const POLITICAL_DESIGN_SECTIONS = [
   {
     id: 'ai_scandal_ops',
     number: '03',
-    title: 'AI Companion Scandal & Weakness Extraction',
+    title: 'Chancery & AI Scandal Extraction',
     summary:
-      'Deploys your bound Successor AI (Justiciar-VII, Sentinel-IV, or Logician-XII) to execute forensic ledger audits, semantic traps, and red-team probes against opposition leaders.',
+      'Deploys your bound Chancery adviser (Markus Vellus, or provisional constructs Justiciar-VII, Sentinel-IV, or Logician-XII prior to his direct stewardship) to execute forensic ledger audits, semantic traps, and red-team probes against opposition leaders.',
     mechanics: [
-      'Discovery Phase: Spend 90 DA to run an AI Dossier Probe on a rival leader. Sentinel-IV adds bonus intelligence velocity; Justiciar-VII reduces Ethical Debt blowback.',
+      'Discovery Phase: Spend 90 DA to run a Dossier Probe on a rival leader. Sentinel-IV adds bonus intelligence velocity; Justiciar-VII reduces Ethical Debt blowback; Markus Vellus steers every audit toward shadow leverage (§2.10).',
       'Leverage Branching (3 Outcomes once discovered): (A) Blackmail in Shadows -> forces silent tariff tribute (+180 DA, +10 Shadow, -18 Influence); (B) Publicly Expose -> applies _Schuld suffix (-32 Influence, -20 Reg Grip); (C) Invoke §9.4 Imprisonment -> permanently disenfranchises the faction and boosts Dominance (+10%).',
     ],
   },
   {
     id: 'tactical_combat_spec',
     number: '04',
-    title: 'Grid Positioning, Elemental Combos & AI Battle Advice',
+    title: '3D AP Positioning, Elemental Combos & Tactical Advice',
     summary:
-      'Turn-based 6×5 tactical battlefield integrating elevation, flanking geometry, 4-element reaction chains, and live AI Companion buffs/vulnerability scans.',
+      'Turn-based 3D AP tactical arena (CombatArena3D) integrating elevation, flanking geometry, 4-element reaction chains, and live Chancery tactical buffs/vulnerability scans.',
     mechanics: [
       'Positional Modifiers: High Ground grants +25% Damage & +1 Range; Flanking (attacking a foe adjacent to an ally or from opposite side) grants +35% Crit; Ruins Cover reduces incoming ranged damage by 30%.',
       'Elemental Combo Matrix: Pyro + Volt = OVERLOAD (1.55× DMG + 1-tile AoE Splash); Cryo + Pyro = THERMAL SHATTER (1.8× Armor-Piercing DMG); Volt + Cryo = SUPERCONDUCT (1.45× DMG + 1-Turn Stun); Void + Any Prime = LEX ANNIHILATION (1.5× DMG + 50% Lifesteal + Shield Break).',

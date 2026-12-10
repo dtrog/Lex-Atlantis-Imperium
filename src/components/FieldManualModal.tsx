@@ -10,11 +10,11 @@ interface FieldManualModalProps {
 }
 
 const LOOP = [
-  ['1', 'Vet', 'Pass the Trial of Spirit. It unlocks every other theater.'],
-  ['2', 'Rule', 'Use Polity, Council and War Table to build power, law and alliances.'],
-  ['3', 'Prepare', 'Develop only the characters, beasts, technology, or operations you intend to use.'],
-  ['4', 'Choose', 'Enter a tournament, profession, race, negotiation, or campaign objective.'],
-  ['5', 'Review', 'Read the committed result, then choose the next agenda item.'],
+  ['1', 'Vetting', 'Answer Examinator-III (4 inquiries) & win Regula Octava in the 3D Turn-Based AP Arena.'],
+  ['2', 'Citizen', 'Equip Armory gear, spend Skill Points, fight an Alley Brawl & claim Vetting Agent.'],
+  ['3', 'Magistrate', 'Open War Table trade & power, Council audiences & laws, and 3D AP missions.'],
+  ['4', 'Domus', 'Court & marry a citizen (2D + 3D Spouse), raise Heirs, train War Beasts & Ludi Cursus.'],
+  ['5', 'Hegemon', 'Master Swarms, Shadow Ops & Divus Apotheosis under Markus Vellus (§2.10).'],
 ];
 
 /** Dynamic orientation only; canonical mechanics live in the Markdown library. */
@@ -50,7 +50,7 @@ export const FieldManualModal: React.FC<FieldManualModalProps> = ({
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           <section className="rounded border border-[#2F2823] bg-[#141118] p-3">
-            <h3 className="font-display text-sm text-[#F5DBA0] mb-2">The loop in one line</h3>
+            <h3 className="font-display text-sm text-[#F5DBA0] mb-2">The 5-Stage Guided Campaign Loop</h3>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
               {LOOP.map(([num, title, detail]) => (
                 <div key={num} className="rounded border border-[#3B322B] bg-[#100D14] p-2">
@@ -107,7 +107,7 @@ export const FieldManualModal: React.FC<FieldManualModalProps> = ({
           <section className="rounded border border-[#2F2823] bg-[#141118] p-3">
             <h3 className="font-display text-sm text-[#F5DBA0] mb-2">Controls</h3>
             <p className="text-[10px] text-[#A39887] leading-relaxed">
-              In 3D: WASD / arrows to walk, drag to orbit, click to inspect, double-click to walk. Arena cinematics offer Skip to End. Esc pauses, F5 quicksaves, and M toggles sound.
+              In 3D Imperium: WASD / arrows to walk, drag to orbit, click to inspect, double-click to walk. In the 3D Turn-Based AP Arena: click a highlighted tile to move, press 1–4 for elemental abilities, and press Space to end your turn. Esc pauses, F5 quicksaves, and M toggles sound.
             </p>
           </section>
         </div>

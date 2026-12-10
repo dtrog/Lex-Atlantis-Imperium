@@ -35,8 +35,8 @@ const ALL_WEAPONS: RigWeaponKind[] = [
 ];
 const ALL_ATTACK_VARIANTS: AttackVariant[] = ['slash', 'thrust', 'slam', 'cast'];
 
-test('rigFactory builds all 16 humanoid and 4 beast archetypes grounded at y=0 with exact joint hierarchy', () => {
-  assert.equal(ALL_HUMANOID_ARCHETYPES.length, 16);
+test('rigFactory builds all 22 humanoid and 4 beast archetypes grounded at y=0 with exact joint hierarchy', () => {
+  assert.equal(ALL_HUMANOID_ARCHETYPES.length, 22);
   assert.equal(ALL_BEAST_ARCHETYPES.length, 4);
 
   for (const archetype of ALL_HUMANOID_ARCHETYPES) {
@@ -661,7 +661,34 @@ test('rigFactory, ActorAnimController, and CombatVfxManager guard NaN/Infinity n
   vfx.dispose();
 });
 
-test('completed defeat pose across all 20 archetypes stays visibly collapsed and grounded', () => {
+test('rigFactory differentiates spouse gender/mood and heir focus/madchen rigs', () => {
+  const spouseF = buildArticulatedHumanoid({ archetype: 'spouse', gender: 'female', mood: 'content' });
+  const spouseM = buildArticulatedHumanoid({ archetype: 'spouse', gender: 'male', mood: 'vengeful' });
+  assert.ok(spouseF.parts.halo);
+  assert.ok(spouseM.parts.halo);
+  const fCloak = (spouseF.parts.cloak?.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
+  const mCloak = (spouseM.parts.cloak?.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
+  assert.notEqual(fCloak.color.getHex(), mCloak.color.getHex());
+  assert.ok(Math.abs(new THREE.Box3().setFromObject(spouseF.root).min.y) < 1e-4);
+  assert.ok(Math.abs(new THREE.Box3().setFromObject(spouseM.root).min.y) < 1e-4);
+  spouseF.dispose();
+  spouseM.dispose();
+
+  for (const focus of ['Martial', 'Jurisprudence', 'Intrigue', 'Commerce'] as const) {
+    const heir = buildArticulatedHumanoid({ archetype: 'heir', gender: 'male', doctrineFocus: focus });
+    assert.ok(heir.parts.weapon, `heir ${focus} should carry weapon`);
+    assert.ok(Math.abs(new THREE.Box3().setFromObject(heir.root).min.y) < 1e-4);
+    heir.dispose();
+  }
+
+  const madchen = buildArticulatedHumanoid({ archetype: 'heir', madchenEnrolled: true });
+  assert.ok(madchen.parts.weapon, 'Madchen heir should carry halberd');
+  assert.ok(madchen.parts.halo, 'Madchen heir should have halo');
+  assert.ok(Math.abs(new THREE.Box3().setFromObject(madchen.root).min.y) < 1e-4);
+  madchen.dispose();
+});
+
+test('completed defeat pose across all 26 archetypes stays visibly collapsed and grounded', () => {
   for (const archetype of ALL_HUMANOID_ARCHETYPES) {
     const rig = buildArticulatedHumanoid({ archetype });
     const ctrl = new ActorAnimController(rig);

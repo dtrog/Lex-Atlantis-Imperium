@@ -1,5 +1,12 @@
 export type GameScreen = 'title' | 'customize' | 'playing' | 'paused' | 'gameover';
 
+export type ProgressionStage =
+  | 'vetting'
+  | 'citizen'
+  | 'magistrate'
+  | 'domus'
+  | 'hegemon';
+
 export type ActiveTheater =
   | 'polity'
   | 'world3d'
@@ -1432,6 +1439,19 @@ export interface CombatUnit {
   controller?: 'player' | 'npc';
   roleTag: string;
   archetype?: EnemyArchetype;
+  visualArchetype?: string;
+  gender?: 'male' | 'female';
+  beastArchetype?: string;
+  beastColors?: {
+    furColor: number;
+    bardingColor: number;
+    eyeColor: number;
+    scale?: number;
+    hasMane?: boolean;
+    hasHorns?: boolean;
+    emissiveColor?: number;
+    emissiveIntensity?: number;
+  };
   x: number;
   y: number;
   hp: number;
@@ -1976,6 +1996,7 @@ export interface WarProfessional {
 
 export interface CampaignState {
   profile: CharacterProfile;
+  progressionStage?: ProgressionStage;
   cycle: number;
   act: number;
   dominance: number; // 0-100%

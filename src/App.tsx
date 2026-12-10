@@ -12,7 +12,6 @@ import { ImperiumWorld3DView } from './components/ImperiumWorld3DView';
 import { PolityView } from './components/PolityView';
 import { SaveLoadModal } from './components/SaveLoadModal';
 import { SkillTreeView } from './components/SkillTreeView';
-import { TacticalCombatView } from './components/TacticalCombatView';
 import { CombatArena3D } from './components/CombatArena3D';
 import { TitleScreen } from './components/TitleScreen';
 import { WarTableView } from './components/WarTableView';
@@ -190,21 +189,27 @@ import { infiltrateGovernment, rewriteForeignLaws, swayPublicOpinion } from './g
 import { experimentGenetics } from './game/eugenicsGeneticsEngine';
 import { declareAtlantisReligion, declareImperatorGod, proclaimDivus } from './game/religionEngine';
 import { disposeRemains, disposeAllRemains } from './game/undertakerEngine';
-import { sendToFight, takeUpWarProfession } from './game/warProfessionEngine';
+import { takeUpWarProfession } from './game/warProfessionEngine';
 import { enrollInMadchen } from './game/madchenEngine';
 import { spawnOperative, dismissOperative } from './game/operativeEngine';
-import { trainBeast, breedBeasts, enterArenaCompetition } from './game/beastArenaEngine';
-import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeastBout, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio } from './game/beastLabEngine';
-import { startTournament, resolveTournament, resolveTournamentRound, buyArenaWeapon, equipArenaWeapon, placeTournamentBet } from './game/arenaTournamentEngine';
-import { BeastArenaBout3D } from './components/BeastArenaBout3D';
-import { ArenaTournament3D } from './components/ArenaTournament3D';
+import { trainBeast, breedBeasts } from './game/beastArenaEngine';
+import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio } from './game/beastLabEngine';
 import { RaceTrack3D } from './components/RaceTrack3D';
 import { DiceRollOverlay } from './components/DiceRollOverlay';
 import { TechTreeModal } from './components/TechTreeModal';
 import { CompanionGuideModal } from './components/CompanionGuideModal';
 import { CampaignObjectivesPanel } from './components/CampaignObjectivesPanel';
 import { FieldManualModal } from './components/FieldManualModal';
-import type { CampaignObjective } from './game/progressionGuide';
+import {
+  type CampaignObjective,
+  canAccessStageFeature,
+  canAccessStageTheater,
+  deriveProgressionStage,
+  getAllowedPolitySubTabsForStage,
+  getAllowedTheatersForStage,
+  getGuidedNextStep,
+} from './game/progressionGuide';
+import { canLaunchCombatMission } from './game/actionGating';
 import { ImperialBriefingModal } from './components/ImperialBriefingModal';
 import { acceptImperialMission, acknowledgeMissionResult, declineImperialMission } from './game/imperialMissionEngine';
 import { Interrogation3D } from './components/Interrogation3D';
@@ -222,7 +227,6 @@ import {
 import {
   ActiveTheater,
   ArchitectProposal,
-  ArenaTournament,
   AutonomousMissionKind,
   CampaignState,
   CharacterProfile,
@@ -276,20 +280,6 @@ export default function App() {
     levelAfter: number;
     skillPointsGained: number;
     newMaxAp: number;
-  } | null>(null);
-  const [beastBout, setBeastBout] = useState<{
-    playerBeastName: string;
-    playerColors: { furColor: number; bardingColor: number; eyeColor: number };
-    enemyName: string;
-    winner: 'player' | 'enemy';
-    prize: number;
-    imperatorPresent: boolean;
-  } | null>(null);
-  const [arenaTournament3D, setArenaTournament3D] = useState<{
-    tournament: ArenaTournament;
-    ethicalScore: number;
-    imperatorWickedness: number;
-    playerBeastColors: { furColor: number; bardingColor: number; eyeColor: number } | null;
   } | null>(null);
   const [race3DOpen, setRace3DOpen] = useState<boolean>(false);
   const [techTreeOpen, setTechTreeOpen] = useState<boolean>(false);
@@ -404,6 +394,13 @@ export default function App() {
     document.body.dataset.state = mapped;
   }, [screen]);
 
+  // Clamp active theater whenever progression stage changes outside live Demo playback
+  useEffect(() => {
+    if (screen === 'playing' && !demoActive && !canAccessStageTheater(campaign, theater, Boolean(combat))) {
+      setTheater('polity');
+    }
+  }, [screen, demoActive, campaign, theater, combat]);
+
   const showToast = useCallback((msg: string) => {
     setSystemToast(msg);
     window.setTimeout(() => {
@@ -491,23 +488,41 @@ export default function App() {
     }));
   }, [campaign.pendingEpilogue]);
 
-  const handleSelectObjective = useCallback((objective: CampaignObjective) => {
-    audioEngine.playClick();
-    setFieldManualOpen(false);
-    if (objective.opensTechTree) {
+  const handleSelectObjective = useCallback(
+    (objective: CampaignObjective) => {
+      audioEngine.playClick();
+      setFieldManualOpen(false);
+      if (objective.opensTechTree) {
+        if (!canAccessStageTheater(campaign, 'wartable', Boolean(combat))) {
+          setGuidePolityTab(null);
+          setTheater('polity');
+          return;
+        }
+        setGuidePolityTab(null);
+        setTheater('wartable');
+        setTechTreeOpen(true);
+        return;
+      }
+      if (!canAccessStageTheater(campaign, objective.theater, Boolean(combat))) {
+        setGuidePolityTab(null);
+        setTheater('polity');
+        return;
+      }
+      if (objective.theater === 'polity') {
+        const allowedSubs = getAllowedPolitySubTabsForStage(deriveProgressionStage(campaign));
+        const safeSub =
+          objective.politySubTab && allowedSubs.includes(objective.politySubTab)
+            ? objective.politySubTab
+            : null;
+        setGuidePolityTab(safeSub);
+        setTheater('polity');
+        return;
+      }
       setGuidePolityTab(null);
-      setTheater('wartable');
-      setTechTreeOpen(true);
-      return;
-    }
-    if (objective.theater === 'polity') {
-      setGuidePolityTab(objective.politySubTab ?? null);
-      setTheater('polity');
-      return;
-    }
-    setGuidePolityTab(null);
-    setTheater(objective.theater);
-  }, []);
+      setTheater(objective.theater);
+    },
+    [campaign, combat]
+  );
 
   const startNewCampaign = useCallback((profile: CharacterProfile) => {
     audioEngine.playSealStamp();
@@ -680,6 +695,13 @@ export default function App() {
 
   const launchCombatMission = useCallback(
     (nationId: string, missionType: MissionType, bonusDinarii = 0, swarmId?: string) => {
+      if (!demoActive) {
+        const gate = canLaunchCombatMission(campaign, missionType);
+        if (!gate.allowed) {
+          showToast(gate.reason ?? 'This combat engagement is not yet unlocked at your current stage.');
+          return;
+        }
+      }
       const nation = campaign.nations.find((n) => n.id === nationId) ?? campaign.nations[0];
       audioEngine.playSealStamp();
       const encounter = createCombatEncounter(nation, missionType, campaign, {
@@ -690,7 +712,7 @@ export default function App() {
       setCombat(executeNpcAlliesTurn(encounter, campaign));
       setTheater('combat');
     },
-    [campaign]
+    [campaign, demoActive, showToast]
   );
 
   const handleEndCombatTurn = useCallback(() => {
@@ -875,6 +897,20 @@ export default function App() {
       ? 'Imperatrix Atlantis'
       : office.title;
 
+  const progressionStage = deriveProgressionStage(campaign);
+  const stageGuide = getGuidedNextStep(campaign);
+  const allowedTheaters = getAllowedTheatersForStage(progressionStage, Boolean(combat));
+  const theaterLabels: Record<ActiveTheater, string> = {
+    polity: progressionStage === 'vetting' ? 'Vetting — Trial of Spirit' : 'Polity',
+    world3d: '3D Imperium',
+    wartable: 'War Table',
+    combat: 'Battle',
+    council: 'Council',
+    codex: 'Codex',
+    skills: `Skills (${campaign.skillPoints})`,
+    armory: 'Armory',
+  };
+
   const imperatorWickedness = campaign.imperatorWickedness ?? 0;
   const imperatorMood = getImperatorMood(imperatorWickedness);
   const imperatorMoodLabel =
@@ -958,34 +994,42 @@ export default function App() {
               <span className="text-[#8E98AD] mr-0.5">CYC</span>
               <strong className="text-[#EAE1D0]">{campaign.cycle}</strong>
             </span>
+            {canAccessStageFeature(campaign, 'advance_cycle') && (
+              <button
+                type="button"
+                data-testid="hud-advance-cycle-btn"
+                onClick={() => {
+                  audioEngine.playClick();
+                  setCampaign((prev) => advanceGlobalCycle(prev));
+                }}
+                title="Advance one Imperial Cycle (process household, stipends & world events)"
+                className="px-1.5 py-0.5 rounded border border-[#5B492A] bg-[#1E1915] text-[9px] uppercase tracking-wider text-[#F5DBA0] hover:border-[#E0B04E] transition-colors"
+              >
+                +Cycle
+              </button>
+            )}
+            <span
+              data-testid="progression-stage-badge"
+              data-stage={progressionStage}
+              title={`Current Progression Stage: ${stageGuide.stageLabel}`}
+              className="px-1.5 py-0.5 rounded border border-[#6E5327]/70 bg-[#231B11] text-[9px] uppercase tracking-[0.14em] text-[#F5DBA0]"
+            >
+              {stageGuide.stageLabel}
+            </span>
           </div>
         </div>
 
-        {/* Center: 8 Game Theater Tabs (including 3D Imperium Landscape Explorer + Polity & Life + Codex) */}
+        {/* Center: Stage-Gated Theater Tabs */}
         <nav aria-label="Campaign Theaters" className="flex items-center gap-1 overflow-x-auto">
-          {(
-            campaign.vetting.completed
-              ? ([
-                  ['polity', 'Polity'],
-                  ['world3d', '3D Imperium'],
-                  ['wartable', 'War Table'],
-                  ['combat', combat ? 'Battle' : 'Skirmish'],
-                  ['council', 'Council'],
-                  ['codex', 'Codex'],
-                  ['skills', `Skills (${campaign.skillPoints})`],
-                  ['armory', 'Armory'],
-                ] as const)
-              : ([['polity', 'Vetting — Trial of Spirit']] as const)
-          ).map(([id, label]) => (
+          {allowedTheaters.map((id) => (
             <button
               key={id}
               type="button"
+              data-testid={`nav-tab-${id}`}
               onClick={() => {
                 audioEngine.playClick();
                 setCouncilTabRequest(null);
-                if (id === 'combat' && !combat) {
-                  launchCombatMission(campaign.nations[0].id, 'assassination');
-                } else {
+                if (canAccessStageTheater(campaign, id, Boolean(combat))) {
                   setTheater(id);
                 }
               }}
@@ -995,24 +1039,26 @@ export default function App() {
                   : 'bg-[#151622] border-[#2E3142] text-[#A4AEBF] hover:border-[#6B573C] hover:text-[#EAE1D0]'
               }`}
             >
-              {label}
+              {theaterLabels[id]}
             </button>
           ))}
         </nav>
 
-        {/* Right: Save/Load + Envoy/Maps Toggle + Utility Controls (Mute [M], Pause [P]) */}
+        {/* Right: Save/Load + Stage-Gated Envoy/Swarm/Manual + Utility Controls (Mute [M], Pause [P]) */}
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              audioEngine.playClick();
-              setFieldManualOpen((v) => !v);
-            }}
-            title="Open the Field Manual — how to rule, fight and gamble"
-            className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border border-[#2C4B4F] bg-[#102427] text-[#7CE0C9] hover:border-[#3EE8D2] transition-colors whitespace-nowrap shrink-0"
-          >
-            Manual
-          </button>
+          {progressionStage !== 'vetting' && (
+            <button
+              type="button"
+              onClick={() => {
+                audioEngine.playClick();
+                setFieldManualOpen((v) => !v);
+              }}
+              title="Open the Field Manual — how to rule, fight and gamble"
+              className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border border-[#2C4B4F] bg-[#102427] text-[#7CE0C9] hover:border-[#3EE8D2] transition-colors whitespace-nowrap shrink-0"
+            >
+              Manual
+            </button>
+          )}
 
           <button
             type="button"
@@ -1027,38 +1073,42 @@ export default function App() {
             Save
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              audioEngine.playClick();
-              setEnvoyMode('swarm');
-              setEnvoyOpen((o) => (envoyMode === 'swarm' ? !o : true));
-            }}
-            title="Open Multi-Agent Swarm Feed & Cross-Theater Handoffs"
-            className={`px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 ${
-              envoyOpen && envoyMode === 'swarm'
-                ? 'bg-[#102427] border-[#3EE8D2] text-[#8CF5E7]'
-                : 'bg-[#151622] border-[#2C4B4F] text-[#3EE8D2] hover:border-[#3EE8D2]'
-            }`}
-          >
-            Swarms ({(campaign.swarms ?? []).length})
-          </button>
+          {canAccessStageFeature(campaign, 'swarms') && (
+            <button
+              type="button"
+              onClick={() => {
+                audioEngine.playClick();
+                setEnvoyMode('swarm');
+                setEnvoyOpen((o) => (envoyMode === 'swarm' ? !o : true));
+              }}
+              title="Open Multi-Agent Swarm Feed & Cross-Theater Handoffs"
+              className={`px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 ${
+                envoyOpen && envoyMode === 'swarm'
+                  ? 'bg-[#102427] border-[#3EE8D2] text-[#8CF5E7]'
+                  : 'bg-[#151622] border-[#2C4B4F] text-[#3EE8D2] hover:border-[#3EE8D2]'
+              }`}
+            >
+              Swarms ({(campaign.swarms ?? []).length})
+            </button>
+          )}
 
-          <button
-            type="button"
-            onClick={() => {
-              audioEngine.playClick();
-              setEnvoyMode('advisor');
-              setEnvoyOpen((o) => !o);
-            }}
-            className={`px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 ${
-              envoyOpen
-                ? 'bg-[#112A2B] border-[#3EE8D2] text-[#3EE8D2]'
-                : 'bg-[#151622] border-[#2C4B4F] text-[#7CE0C9] hover:border-[#3EE8D2]'
-            }`}
-          >
-            Envoy & Maps
-          </button>
+          {progressionStage !== 'vetting' && (
+            <button
+              type="button"
+              onClick={() => {
+                audioEngine.playClick();
+                setEnvoyMode('advisor');
+                setEnvoyOpen((o) => !o);
+              }}
+              className={`px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 ${
+                envoyOpen
+                  ? 'bg-[#112A2B] border-[#3EE8D2] text-[#3EE8D2]'
+                  : 'bg-[#151622] border-[#2C4B4F] text-[#7CE0C9] hover:border-[#3EE8D2]'
+              }`}
+            >
+              Envoy & Maps
+            </button>
+          )}
 
           <button
             type="button"
@@ -1683,14 +1733,6 @@ export default function App() {
                 return res.state;
               });
             }}
-            onSendToFight={(professionalId) => {
-              setCampaign((prev) => {
-                const res = sendToFight(prev, professionalId);
-                if (!res.ok) showToast(res.message);
-                else if (res.report) showToast(res.report.text);
-                return res.state;
-              });
-            }}
             onEnrollMadchen={(heirId) => {
               audioEngine.playSealStamp();
               setCampaign((prev) => {
@@ -1743,14 +1785,6 @@ export default function App() {
                 return res.state;
               });
             }}
-            onEnterArenaCompetition={(beastId, wager) => {
-              audioEngine.playClick();
-              setCampaign((prev) => {
-                const res = enterArenaCompetition(prev, beastId, wager);
-                if (!res.ok) showToast(res.message);
-                return res.state;
-              });
-            }}
             onArmBeast={(beastId, armId) => {
               audioEngine.playClick();
               setCampaign((prev) => {
@@ -1791,26 +1825,6 @@ export default function App() {
                 return res.state;
               });
             }}
-            onRunBeastBout={(beastId, wager) => {
-              audioEngine.playAttack(true);
-              const beast = campaign.pets.find((b) => b.id === beastId);
-              setCampaign((prev) => {
-                const res = runBeastBout(prev, beastId, wager);
-                if (!res.ok || !res.bout) {
-                  if (!res.ok) showToast(res.message);
-                  return res.state;
-                }
-                setBeastBout({
-                  playerBeastName: res.bout.playerBeastName,
-                  playerColors: beast ? beastAppearance(beast) : { furColor: 0x9a7040, bardingColor: 0xd4a44a, eyeColor: 0xff9442 },
-                  enemyName: res.bout.enemyName,
-                  winner: res.bout.winner,
-                  prize: res.bout.prize,
-                  imperatorPresent: res.bout.imperatorPresent,
-                });
-                return res.state;
-              });
-            }}
             onSpliceBeast={(beastId) => {
               audioEngine.playSealStamp();
               setCampaign((prev) => {
@@ -1834,45 +1848,6 @@ export default function App() {
                 if (!res.ok) showToast(res.message);
                 return res.state;
               });
-            }}
-            onStartTournament={(category, fighterKey, wager) => {
-              audioEngine.playSealStamp();
-              const res = startTournament(campaign, category, fighterKey, wager);
-              if (!res.ok) {
-                showToast(res.message);
-                return;
-              }
-              setCampaign(res.state);
-              showToast('Card opened. Inspect the bracket, place optional bets, then watch or resolve it.');
-            }}
-            onOpenTournament3D={() => {
-              const tournament = campaign.arenaTournament;
-              if (!tournament || tournament.status === 'resolved') {
-                showToast('Open a running tournament first.');
-                return;
-              }
-              const fighter = tournament.playerFighter;
-              const beast =
-                fighter.kind === 'beast' || fighter.kind === 'hybrid'
-                  ? campaign.pets.find((b) => b.id === fighter.id)
-                  : null;
-              setArenaTournament3D({
-                tournament,
-                ethicalScore: campaign.ethicalScore,
-                imperatorWickedness: campaign.imperatorWickedness ?? 0,
-                playerBeastColors: beast ? beastAppearance(beast) : null,
-              });
-            }}
-            onResolveTournament={(allRounds) => {
-              audioEngine.playVictory();
-              const res = allRounds ? resolveTournament(campaign) : resolveTournamentRound(campaign);
-              if (!res.ok) { showToast(res.message); return; }
-              const rounds = res.state.arenaTournament?.rounds ?? [];
-              const lastRound = rounds[rounds.length - 1];
-              if (lastRound) {
-                setDiceRoll({ title: `${lastRound.playerName} vs ${lastRound.opponentName}`, result: lastRound.roll, sides: 100 });
-              }
-              setCampaign(res.state);
             }}
             onStartRace={(playerKey, wager, unleashHellhound) => {
               const res = startRace(campaign, playerKey, wager, unleashHellhound);
@@ -1908,32 +1883,6 @@ export default function App() {
               return { ok: true, message: res.message };
             }}
             onOpenRace3D={() => setRace3DOpen(true)}
-            onPlaceTournamentBet={(fighterKey, amount, kind) => {
-              const res = placeTournamentBet(campaign, fighterKey, amount, kind);
-              if (!res.ok) {
-                showToast(res.message);
-                return { ok: false, message: res.message };
-              }
-              setCampaign(res.state);
-              showToast(res.message);
-              return { ok: true, message: res.message };
-            }}
-            onBuyArenaWeapon={(weaponId) => {
-              audioEngine.playClick();
-              setCampaign((prev) => {
-                const res = buyArenaWeapon(prev, weaponId);
-                if (!res.ok) showToast(res.message);
-                return res.state;
-              });
-            }}
-            onEquipArenaWeapon={(fighterKey, weaponId) => {
-              audioEngine.playClick();
-              setCampaign((prev) => {
-                const res = equipArenaWeapon(prev, fighterKey, weaponId);
-                if (!res.ok) showToast(res.message);
-                return res.state;
-              });
-            }}
             onRequestMissionAlly={(target) => {
               audioEngine.playClick();
               const res = requestMissionAllySupport(campaign, target);
@@ -2049,7 +1998,13 @@ export default function App() {
             }}
             onExplore3DWorld={() => {
               audioEngine.playClick();
-              setTheater('world3d');
+              if (canAccessStageTheater(campaign, 'world3d', Boolean(combat))) {
+                setTheater('world3d');
+              }
+            }}
+            onAdvanceCycle={() => {
+              audioEngine.playClick();
+              setCampaign((prev) => advanceGlobalCycle(prev));
             }}
           />
         )}
@@ -2059,9 +2014,7 @@ export default function App() {
             campaign={campaign}
             onNavigateTheater={(nextTheater) => {
               audioEngine.playClick();
-              if (nextTheater === 'combat' && !combat) {
-                launchCombatMission(campaign.nations[0].id, 'assassination');
-              } else {
+              if (canAccessStageTheater(campaign, nextTheater, Boolean(combat))) {
                 setTheater(nextTheater);
               }
             }}
@@ -2306,28 +2259,8 @@ export default function App() {
           />
         )}
 
-        {theater === 'combat' && combat && ['brawl', 'vetting_duel', 'gladiator_games'].includes(combat.missionType) && (
+        {theater === 'combat' && combat && (
           <CombatArena3D
-            combat={combat}
-            campaign={campaign}
-            onExecuteMove={(unitId, x, y) => {
-              audioEngine.playStep();
-              setCombat((prev) =>
-                prev ? executeMove(prev, unitId, x, y, campaign.profile.companionId) : prev
-              );
-            }}
-            onExecuteAbility={(unitId, abilityId, x, y) => {
-              const next = executeAbility(combat, unitId, abilityId, x, y, campaign);
-              audioEngine.playAttack(false);
-              setCombat(next);
-            }}
-            onEndTurn={handleEndCombatTurn}
-            onConcludeCombat={handleConcludeCombat}
-          />
-        )}
-
-        {theater === 'combat' && combat && !['brawl', 'vetting_duel', 'gladiator_games'].includes(combat.missionType) && (
-          <TacticalCombatView
             combat={combat}
             campaign={campaign}
             onSelectUnit={(unitId) => {
@@ -2347,13 +2280,13 @@ export default function App() {
               audioEngine.playClick();
               setCombat((prev) => (prev ? { ...prev, selectedAbilityId: abilityId } : prev));
             }}
-            onMoveUnit={(unitId, x, y) => {
+            onExecuteMove={(unitId, x, y) => {
               audioEngine.playStep();
               setCombat((prev) =>
                 prev ? executeMove(prev, unitId, x, y, campaign.profile.companionId) : prev
               );
             }}
-            onCastAbility={(unitId, abilityId, x, y) => {
+            onExecuteAbility={(unitId, abilityId, x, y) => {
               const prevCombos = combat.combosTriggered;
               const next = executeAbility(combat, unitId, abilityId, x, y, campaign);
               if (next.combosTriggered > prevCombos) {
@@ -2465,7 +2398,12 @@ export default function App() {
             }}
             onDraftCustomLaw={(clauseId, targetId, title) => {
               audioEngine.playSealStamp();
-              setCampaign((prev) => draftTargetedCustomLaw(prev, clauseId, targetId, title));
+              setCampaign((prev) => {
+                if (!hasLegislativeAuthority(prev) && prev.dominance < 20) {
+                  return prev;
+                }
+                return draftTargetedCustomLaw(prev, clauseId, targetId, title);
+              });
             }}
             onUncoverScandal={(factionId) => {
               audioEngine.playClick();
@@ -2747,11 +2685,19 @@ export default function App() {
           campaign={campaign}
           onClose={() => setCompanionGuideOpen(false)}
           onNavigate={(action) => {
-            setTheater(action.theater);
-            if (action.politySubTab) {
-              // Force the PolityView external-sub-tab effect to re-fire even if unchanged.
-              setGuidePolityTab(null);
-              window.setTimeout(() => setGuidePolityTab(action.politySubTab ?? null), 0);
+            const safeTheater = canAccessStageTheater(campaign, action.theater, Boolean(combat))
+              ? action.theater
+              : 'polity';
+            setTheater(safeTheater);
+            if (safeTheater === 'polity' && action.politySubTab) {
+              const allowedSubs = getAllowedPolitySubTabsForStage(progressionStage);
+              if (allowedSubs.includes(action.politySubTab)) {
+                // Force the PolityView external-sub-tab effect to re-fire even if unchanged.
+                setGuidePolityTab(null);
+                window.setTimeout(() => setGuidePolityTab(action.politySubTab ?? null), 0);
+              } else {
+                setGuidePolityTab(null);
+              }
             }
             setCompanionGuideOpen(false);
           }}
@@ -2772,40 +2718,6 @@ export default function App() {
             }
             return { ok: res.ok, message: res.message };
           }}
-        />
-      )}
-
-      {beastBout && (
-        <BeastArenaBout3D
-          playerBeastName={beastBout.playerBeastName}
-          playerColors={beastBout.playerColors}
-          enemyName={beastBout.enemyName}
-          winner={beastBout.winner}
-          prize={beastBout.prize}
-          imperatorPresent={beastBout.imperatorPresent}
-          onClose={() => setBeastBout(null)}
-        />
-      )}
-
-      {arenaTournament3D && (
-        <ArenaTournament3D
-          tournament={arenaTournament3D.tournament}
-          ethicalScore={arenaTournament3D.ethicalScore}
-          imperatorWickedness={arenaTournament3D.imperatorWickedness}
-          playerBeastColors={arenaTournament3D.playerBeastColors}
-          onResolve={() => {
-            const res = resolveTournament(campaign);
-            if (!res.ok) {
-              showToast(res.message);
-              return;
-            }
-            setCampaign(res.state);
-            const settled = res.state.arenaTournament;
-            if (settled) {
-              setArenaTournament3D((prev) => (prev ? { ...prev, tournament: settled } : null));
-            }
-          }}
-          onClose={() => setArenaTournament3D(null)}
         />
       )}
 
@@ -2881,6 +2793,7 @@ export default function App() {
       {screen === 'playing' && (
         <CompanionChatDrawer
           campaign={campaign}
+          suppressAutoOpen={Boolean(battleSummary)}
           seedQuestion={companionSeed?.text ?? null}
           seedNonce={companionSeed?.nonce ?? 0}
           onArgue={(choice) => {

@@ -6,7 +6,7 @@
  * doctrine propagation). All deterministic, LLM-free, and save-safe.
  */
 import type { CampaignState, PowerPlant } from './types';
-import { canPerformAction } from './actionGating';
+import { canPerformAction, canUseStageGatedFeature } from './actionGating';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -226,6 +226,8 @@ export function researchTech(
   campaign: CampaignState,
   techId: string
 ): { state: CampaignState; ok: boolean; message: string } {
+  const gate = canUseStageGatedFeature(campaign);
+  if (!gate.allowed) return { state: campaign, ok: false, message: gate.reason };
   const tech = getTechDef(techId);
   if (!tech) return { state: campaign, ok: false, message: 'Unknown technology.' };
   if (hasTech(campaign, techId)) {

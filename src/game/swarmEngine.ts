@@ -274,7 +274,7 @@ export function buildOperationStages(
         },
         {
           stageIndex: 1,
-          label: `Synchronize 6×5 Arena Elemental Prime Grid`,
+          label: `Synchronize 3D Arena Elemental Prime Field`,
           theater: 'combat',
           responsibleAgentId: pick(1),
           progress: 0,

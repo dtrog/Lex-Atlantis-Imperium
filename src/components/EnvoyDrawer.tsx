@@ -1,5 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { getActiveCompanionDef } from '../game/companionLore';
+import { getCharacterPortrait } from '../game/characterPortraits';
+import { deriveProgressionStage } from '../game/progressionGuide';
 import { AgentChatMessage, CampaignState, CombatState, NationState } from '../game/types';
+import { CharacterStage3D } from './CharacterStage3D';
+import type { HumanoidArchetype } from './scene3d';
 
 interface LlmProviderInfo {
   id: 'gemini' | 'openai' | 'openrouter' | 'custom_openai';
@@ -67,14 +72,33 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
+  const stage = deriveProgressionStage(campaign);
+  const showSwarmTab =
+    Boolean(campaign.vetting?.completed) &&
+    (stage === 'hegemon' || Boolean(activeCombat?.deployedSwarmId));
+  const effectiveMode = !showSwarmTab && mode === 'swarm' ? 'advisor' : mode;
+
+  const activeCompanion = getActiveCompanionDef(campaign);
+  const activeCompanionPortraitSrc = getCharacterPortrait('companion', {
+    companionId: activeCompanion.id,
+  });
+  const activeCompanionArchetype: HumanoidArchetype =
+    activeCompanion.id === 'markus'
+      ? 'markus'
+      : activeCompanion.id === 'justiciar'
+        ? 'justiciar'
+        : activeCompanion.id === 'logician'
+          ? 'logician'
+          : 'sentinel';
+
   useEffect(() => {
-    setMode(initialMode);
+    setMode(!showSwarmTab && initialMode === 'swarm' ? 'advisor' : initialMode);
     if (initialMode === 'maps' && focusedNation) {
       setInput(
         `Find major strategic ports, diplomatic landmarks, and highway logistics routes around ${focusedNation.capital}`
       );
     }
-  }, [initialMode, focusedNation]);
+  }, [initialMode, focusedNation, showSwarmTab]);
 
   useEffect(() => {
     if (!open) return;
@@ -139,12 +163,12 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
   const sendPrompt = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = input.trim();
-    if (!trimmed || loading || mode === 'llm' || mode === 'swarm') return;
+    if (!trimmed || loading || effectiveMode === 'llm' || effectiveMode === 'swarm') return;
 
     const userMsg: AgentChatMessage = {
       id: `u_${Date.now()}`,
       role: 'user',
-      mode,
+      mode: effectiveMode,
       text: trimmed,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
@@ -155,7 +179,7 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
     setLoading(true);
 
     try {
-      if (mode === 'advisor') {
+      if (effectiveMode === 'advisor') {
         const historyPayload = nextMessages
           .filter((m) => m.mode === 'advisor' && !m.error && m.id !== 'welcome_envoy')
           .slice(0, -1)
@@ -257,7 +281,7 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
         {
           id: `err_${Date.now()}`,
           role: 'assistant',
-          mode,
+          mode: effectiveMode,
           error: true,
           text: err instanceof Error ? err.message : 'Unable to reach Imperial Envoy endpoint.',
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -276,14 +300,29 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
       className={`fixed right-4 ${demoActive ? 'bottom-40 h-[500px] max-h-[68vh]' : 'bottom-4 h-[580px] max-h-[82vh]'} z-40 w-[calc(100vw-2rem)] max-w-[440px] gothic-panel rounded-md flex flex-col overflow-hidden shadow-[0_18px_48px_rgba(0,0,0,0.75)]`}
     >
       {/* Header */}
-      <div className="px-4 py-3 border-b border-[#3B322B] bg-[#121016] flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="font-display text-sm font-bold text-[#F5DBA0] truncate">
-            Imperial Envoy & Maps Agent
-          </h2>
-          <p className="text-[10px] font-mono-num text-[#7CE0C9] truncate">
-            Active LLM: {activeProvider.toUpperCase()} · {activeModel}
-          </p>
+      <div className="px-4 py-3 border-b border-[#3B322B] bg-[#121016] flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <img
+            src={activeCompanionPortraitSrc}
+            alt={activeCompanion.codeName}
+            className="w-10 h-12 rounded object-cover border border-[#3EE8D2]/50 shrink-0"
+          />
+          <CharacterStage3D
+            characterId={`envoy-${activeCompanion.id}`}
+            archetype={activeCompanionArchetype}
+            width={44}
+            height={52}
+            label={activeCompanion.codeName}
+            fallbackImageSrc={activeCompanionPortraitSrc}
+          />
+          <div className="min-w-0">
+            <h2 className="font-display text-sm font-bold text-[#F5DBA0] truncate">
+              Imperial Envoy & Maps Agent
+            </h2>
+            <p className="text-[10px] font-mono-num text-[#7CE0C9] truncate">
+              {activeCompanion.codeName} · {activeProvider.toUpperCase()} ({activeModel})
+            </p>
+          </div>
         </div>
         <button
           type="button"
@@ -296,34 +335,36 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
       </div>
 
       {/* Mode Switcher */}
-      <div className="grid grid-cols-4 border-b border-[#342C26] bg-[#16131A]">
+      <div className={`grid ${showSwarmTab ? 'grid-cols-4' : 'grid-cols-3'} border-b border-[#342C26] bg-[#16131A]`}>
         <button
           type="button"
           onClick={() => setMode('advisor')}
           className={`py-2 text-[10px] font-display uppercase tracking-wider transition-colors ${
-            mode === 'advisor'
+            effectiveMode === 'advisor'
               ? 'bg-[#261E16] text-[#F5DBA0] border-b-2 border-[#D4A44A]'
               : 'text-[#A39887] hover:text-[#EAE1D0]'
           }`}
         >
           Envoy
         </button>
-        <button
-          type="button"
-          onClick={() => setMode('swarm')}
-          className={`py-2 text-[10px] font-display uppercase tracking-wider transition-colors ${
-            mode === 'swarm'
-              ? 'bg-[#102427] text-[#3EE8D2] border-b-2 border-[#3EE8D2]'
-              : 'text-[#A39887] hover:text-[#EAE1D0]'
-          }`}
-        >
-          Swarm ({(campaign.swarms ?? []).length})
-        </button>
+        {showSwarmTab && (
+          <button
+            type="button"
+            onClick={() => setMode('swarm')}
+            className={`py-2 text-[10px] font-display uppercase tracking-wider transition-colors ${
+              effectiveMode === 'swarm'
+                ? 'bg-[#102427] text-[#3EE8D2] border-b-2 border-[#3EE8D2]'
+                : 'text-[#A39887] hover:text-[#EAE1D0]'
+            }`}
+          >
+            Swarm ({(campaign.swarms ?? []).length})
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setMode('maps')}
           className={`py-2 text-[10px] font-display uppercase tracking-wider transition-colors ${
-            mode === 'maps'
+            effectiveMode === 'maps'
               ? 'bg-[#122026] text-[#8AC4E8] border-b-2 border-[#64A8D6]'
               : 'text-[#A39887] hover:text-[#EAE1D0]'
           }`}
@@ -334,7 +375,7 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
           type="button"
           onClick={() => setMode('llm')}
           className={`py-2 text-[10px] font-display uppercase tracking-wider transition-colors ${
-            mode === 'llm'
+            effectiveMode === 'llm'
               ? 'bg-[#122423] text-[#3EE8D2] border-b-2 border-[#3EE8D2]'
               : 'text-[#A39887] hover:text-[#EAE1D0]'
           }`}
@@ -343,7 +384,7 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
         </button>
       </div>
 
-      {mode === 'swarm' ? (
+      {effectiveMode === 'swarm' ? (
         <div className="flex-1 overflow-y-auto p-4 space-y-3 text-xs">
           <div className="rounded border border-[#2C4B4F] bg-[#101C21] p-3 space-y-1">
             <div className="font-display text-xs font-bold text-[#3EE8D2] uppercase tracking-wider">
@@ -412,7 +453,7 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
             ))}
           </div>
         </div>
-      ) : mode === 'llm' ? (
+      ) : effectiveMode === 'llm' ? (
         <div className="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs">
           <div className="rounded border border-[#2C4B4F] bg-[#101C21] p-3 space-y-1">
             <div className="font-display text-xs font-bold text-[#3EE8D2] uppercase tracking-wider">
@@ -600,7 +641,7 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
             ))}
             {loading && (
               <div className="text-xs text-[#C89B54] italic px-2">
-                {mode === 'maps'
+                {effectiveMode === 'maps'
                   ? `Querying strategic map coordinates via ${activeProvider.toUpperCase()} (${activeModel})...`
                   : `Consulting ${activeProvider.toUpperCase()} (${activeModel})...`}
               </div>
@@ -610,7 +651,7 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
           {/* Quick Prompts + Input Form */}
           <form onSubmit={sendPrompt} className="p-3 border-t border-[#3B322B] bg-[#121016] space-y-2">
             <div className="flex flex-wrap gap-1.5">
-              {mode === 'advisor' ? (
+              {effectiveMode === 'advisor' ? (
                 <>
                   <button
                     type="button"
@@ -657,7 +698,7 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={
-                  mode === 'maps'
+                  effectiveMode === 'maps'
                     ? 'Ask for real-world places, routes, or directions...'
                     : 'Ask strategy, doctrine, lore, or follow-ups...'
                 }

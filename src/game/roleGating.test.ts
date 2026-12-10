@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import {
+  canLaunchCombatMission,
   canPerformAction,
+  canPerformStageGatedAction,
   clearExpiredAuthority,
   grantMissionAuthority,
 } from './actionGating';
@@ -174,4 +176,32 @@ test('an authority grant with a corrupt expiry expires instead of becoming perma
   assert.ok(grant, 'the mission still confers authority');
   assert.ok(Number.isFinite(grant!.expiresCycle), 'the grant expiry is always a finite cycle');
   assert.equal(grant!.expiresCycle, base.cycle, 'a missing deadline is bounded to the current cycle');
+});
+
+test('stage-gated combat and imperial actions reject pre-vetting bypasses', () => {
+  const base = createInitialCampaign(PROFILE);
+  assert.equal(canLaunchCombatMission(base, 'vetting_duel').allowed, true);
+  assert.equal(canLaunchCombatMission(base, 'assassination').allowed, false);
+  assert.equal(canLaunchCombatMission(base, 'brawl').allowed, false);
+
+  const tamperedImperator = withOffice(base, 'imperator');
+  assert.equal(
+    canPerformStageGatedAction(tamperedImperator, 'declare_war').allowed,
+    false,
+    'unvetted save cannot execute stage-gated imperial actions'
+  );
+
+  const vettedCitizen: CampaignState = {
+    ...base,
+    vetting: { ...base.vetting, completed: true },
+    currentOfficeId: 'civis',
+    dominance: 20,
+    cycle: 1,
+  };
+  assert.equal(canLaunchCombatMission(vettedCitizen, 'brawl').allowed, true);
+  assert.equal(canLaunchCombatMission(vettedCitizen, 'siege').allowed, false);
+
+  const magistrate: CampaignState = { ...vettedCitizen, currentOfficeId: 'vetting_agent' };
+  assert.equal(canLaunchCombatMission(magistrate, 'siege').allowed, true);
+  assert.equal(canLaunchCombatMission(magistrate, 'gladiator_games').allowed, true);
 });

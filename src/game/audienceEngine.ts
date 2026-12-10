@@ -57,10 +57,11 @@ export const AUDIENCE_AUTHORITIES: AudienceAuthorityDef[] = [
   {
     id: 'imperator',
     name: 'The Imperator Throne',
-    latinTitle: 'Imperator Augustus · §0.1',
+    latinTitle: 'Public Sovereign Mantle · §0.1',
     speakerName: 'Imperator Aurelian Prime',
     clauseRef: '§0.1 Sovereign Mandate',
-    specialty: 'Grand imperial ambitions, dynastic elevation, supreme edicts, and sovereign commissions.',
+    specialty:
+      'Visible Sovereign Throne (Aurelian Prime’s public mandate seat, steered behind the veil by Markus Vellus’s §2.10 Concilium Umbrae). Grand ambitions, dynastic elevation, and public commissions.',
     quickPrompts: {
       ambitions:
         'I seek the Throne’s blessing to expand our autonomous compute dominance across the Mediterranean and elevate my house.',
@@ -120,11 +121,12 @@ export const AUDIENCE_AUTHORITIES: AudienceAuthorityDef[] = [
   },
   {
     id: 'manus_velium',
-    name: 'Manus Velium (Shadow Chancery)',
-    latinTitle: 'Cancellaria Umbrae · §13.6',
+    name: 'Manus Velium (Supreme Shadow Chancery)',
+    latinTitle: 'Magister Umbrae · §2.10 & §13.6',
     speakerName: 'Shadow Chancellor Markus Vellus',
-    clauseRef: '§13.6 / §13.9 Art of Suggestion',
-    specialty: 'Covert leverage, ruthless manipulation, assassination writs, and Gradus Primus deception.',
+    clauseRef: '§2.10 / §13.6 Concilium Umbrae',
+    specialty:
+      'The permanent shadow authority steering both the Public Sovereign Throne and the BFT Collegium. Covert leverage, assassination writs, and Gradus Primus deception.',
     quickPrompts: {
       ambitions:
         'Discuss seizing shadow hegemony over rival houses and foreign cabinets without triggering open war.',
@@ -150,6 +152,11 @@ export function buildFallbackAudienceOutcome(
   const office = getOfficeDef(campaign.currentOfficeId);
   const moral = getMoralAlignmentInfo(campaign.ethicalScore);
   const throne = throneRegister(campaign.imperatorWickedness);
+  const isPlayerImperator = campaign.currentOfficeId === 'imperator';
+  const effectiveSpeakerName =
+    authorityId === 'imperator' && isPlayerImperator
+      ? 'Throne Chancery & Crown Secretariat'
+      : authority.speakerName;
   const honorific = campaign.profile.gender === 'female' ? 'Domina' : 'Dominus';
   const cleanPetition = petition.trim() || authority.quickPrompts[agenda];
 
@@ -199,9 +206,12 @@ export function buildFallbackAudienceOutcome(
       agenda,
       petition: cleanPetition,
       verdict,
-      speakerName: authority.speakerName,
+      speakerName: effectiveSpeakerName,
       speakerTitle: authority.latinTitle,
-      speech: `“${honorific} ${campaign.profile.name} (${office.title}), ${authority.name} has weighed your proposed amendment under ${authority.clauseRef}. Given your standing as ${moral.title} and a reputation as ${throne}, we authorize '${law.title}' (${law.clauseCode}) for immediate placement on the Senate legislative docket.”`,
+      speech:
+        authorityId === 'manus_velium'
+          ? `“${honorific} ${campaign.profile.name} (${office.title}), the Public Throne and BFT Collegium read the decrees, yet Manus Velium (§2.10) writes the ledger beneath them. Your standing as ${moral.title} and ${throne} suffices: '${law.title}' (${law.clauseCode}) enters the Senate docket on my seal.”`
+          : `“${honorific} ${campaign.profile.name} (${office.title}), ${authority.name} has weighed your proposed amendment under ${authority.clauseRef}. Given your standing as ${moral.title} and a reputation as ${throne}, we authorize '${law.title}' (${law.clauseCode}) for immediate placement on the Senate legislative docket.”`,
       decreeSummary: `Proposed statute "${law.title}" (${law.clauseCode}) cleared for ratification (+3 Dominance).`,
       dominanceDelta: 3,
       dinariiDelta: 0,
@@ -241,9 +251,12 @@ export function buildFallbackAudienceOutcome(
       agenda,
       petition: cleanPetition,
       verdict,
-      speakerName: authority.speakerName,
+      speakerName: effectiveSpeakerName,
       speakerTitle: authority.latinTitle,
-      speech: `“Your zeal serves Atlantis, ${honorific} ${campaign.profile.name}. ${authority.name} issues you an official writ: '${mission.title}' against ${targetNation.name}. Complete this operation to claim +${mission.bonusDinarii} bonus Dinarii and advance your standing — though the court already knows you as ${throne}.”`,
+      speech:
+        authorityId === 'manus_velium'
+          ? `“Ambition is useful only when it serves the ledger, ${honorific} ${campaign.profile.name}. Manus Velium (§2.10) opens '${mission.title}' against ${targetNation.name}. Execute cleanly for +${mission.bonusDinarii} bonus Dinarii — the court already calls you ${throne}.”`
+          : `“Your zeal serves Atlantis, ${honorific} ${campaign.profile.name}. ${authority.name} issues you an official writ: '${mission.title}' against ${targetNation.name}. Complete this operation to claim +${mission.bonusDinarii} bonus Dinarii and advance your standing — though the court already knows you as ${throne}.”`,
       decreeSummary: `Commissioned mission "${mission.title}" (+${mission.bonusDinarii} D bounty) ready for deployment.`,
       dominanceDelta: 2,
       dinariiDelta: 25,
@@ -265,9 +278,12 @@ export function buildFallbackAudienceOutcome(
     agenda,
     petition: cleanPetition,
     verdict,
-    speakerName: authority.speakerName,
+    speakerName: effectiveSpeakerName,
     speakerTitle: authority.latinTitle,
-    speech: `“${honorific} ${campaign.profile.name}, ${authority.name} acknowledges your imperial ambitions under ${authority.clauseRef}. Whether you rule through luminous consensus or ruthless leverage, Atlantis rewards decisive initiative — and the court knows you as ${throne}. Take this stipend of ${dinariiGrant} Dinarii and prove your mandate across the theaters.”`,
+    speech:
+      authorityId === 'manus_velium'
+        ? `“${honorific} ${campaign.profile.name}, you wear the public honours while Manus Velium (§2.10) keeps the real keys beneath the Throne and the BFT Collegium. The court knows you as ${throne}. Take this Shadow Chancery stipend of ${dinariiGrant} Dinarii and prove yourself worthy of the veil.”`
+        : `“${honorific} ${campaign.profile.name}, ${authority.name} acknowledges your imperial ambitions under ${authority.clauseRef}. Whether you rule through luminous consensus or ruthless leverage, Atlantis rewards decisive initiative — and the court knows you as ${throne}. Take this stipend of ${dinariiGrant} Dinarii and prove your mandate across the theaters.”`,
     decreeSummary: `${authority.name} endorsed your ambitions (+${dominanceGrant}% Dominance, +${dinariiGrant} Dinarii).`,
     dominanceDelta: dominanceGrant,
     dinariiDelta: dinariiGrant,

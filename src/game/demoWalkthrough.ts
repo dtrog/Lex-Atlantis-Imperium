@@ -83,7 +83,7 @@ import {
   MADCHEN_TRAINING_CYCLES,
   stepMadchenTraining,
 } from './madchenEngine';
-import { sendToFight, takeUpWarProfession } from './warProfessionEngine';
+import { takeUpWarProfession } from './warProfessionEngine';
 import { canTendTheDead, disposeRemains, pendingRemains, recordRemains } from './undertakerEngine';
 
 export type DemoStepId =
@@ -327,13 +327,13 @@ export const DEMO_WALKTHROUGH_STEPS: DemoStepSpec[] = [
   {
     id: 'gladiator_tactical_combat',
     stepNumber: 7,
-    title: 'Amphitheatrum Atlantidis: 6×5 Roman Gladiator Tactical Combat',
+    title: 'Amphitheatrum Atlantidis: 3D Turn-Based AP Gladiator Combat',
     chapterTag: 'ACT VII · GLADIATOR GAMES',
     durationMs: 5200,
     coveredFeatures: [
       'Roman Gladiator Games Arena Launch',
       'Hero + AI Companion + Tamed Beast + Ally Squad',
-      '6×5 Grid Movement & Elemental Ability Cast',
+      '3D AP Movement & Elemental Ability Cast',
       'AI Companion Tactical Guidance Buff',
     ],
     narration:
@@ -589,18 +589,18 @@ export const DEMO_WALKTHROUGH_STEPS: DemoStepSpec[] = [
   {
     id: 'war_profession_gladiator',
     stepNumber: 22,
-    title: 'Professions of Blood: Gladiator Enlistment & the Bout',
+    title: 'Professions of Blood: Gladiator Enlistment & 3D AP Combat',
     chapterTag: 'ACT VII · GLADIATOR GAMES',
     durationMs: 4600,
     coveredFeatures: [
       'Take Up a War Profession',
-      'Send a Professional to Fight',
-      'Bout Outcome & Pay Ledger',
-      'Professional Record & Bloodlust',
+      'Enlist Graduated Champion in 3D AP Gladiator Combat',
+      'Turn-Based AP Strike & Arena Victory',
+      'Professional Record & Arena Triumphs Ledger',
     ],
     narration:
-      'The graduated Mädchen is sent to the sand as a gladiator. She fights for pay, blood, and glory — and the ledger records whether she returns with the crowd chanting or does not rise at all.',
-    ui: { theater: 'polity', politySubTab: 'arena', envoyOpen: false, saveModalOpen: false },
+      'The graduated Mädchen takes up the gladiator’s trade and steps onto the 3D Amphitheatrum sand alongside you in turn-based AP combat.',
+    ui: { theater: 'combat', envoyOpen: false, saveModalOpen: false },
   },
   {
     id: 'undertaker_libitinarius',
@@ -1022,12 +1022,12 @@ export function executeDemoStep(
           detail: `${playerUnits.length} allied units vs ${enemyUnits.length} arena foes (incl. Caspian Arena Lion)`,
         },
         {
-          label: 'AI Companion Guidance & 6×5 Grid Movement',
+          label: 'AI Companion Guidance & 3D Arena Movement',
           passed: encounter.companionBuffActive && updatedHero.x >= hero.x,
           detail: `Guidance buff active · Hero at (${updatedHero.x}, ${updatedHero.y})`,
         },
         {
-          label: 'Live Tactical Ability Executed on Arena Grid',
+          label: 'Live Tactical Ability Executed in 3D Arena',
           passed: encounter.logs.length >= 2 && enemyAfter.hp <= prevEnemyHp,
           detail: `Target HP ${prevEnemyHp} → ${enemyAfter.hp} (${encounter.logs.length} combat events)`,
         },
@@ -1036,7 +1036,7 @@ export function executeDemoStep(
         campaign: currentCampaign,
         combat: encounter,
         assertions,
-        summaryNote: 'Roman Gladiator Games 6×5 tactical arena live with full squad, movement, and ability strike.',
+        summaryNote: 'Roman Gladiator Games 3D AP tactical arena live with full squad, movement, and ability strike.',
       };
     }
 
@@ -1848,14 +1848,54 @@ export function executeDemoStep(
       const professional = (state.warProfessionals ?? []).find(
         (p) => p.targetKind === 'heir' && p.targetId === candidate.id
       );
-      const dinariiBefore = state.dinarii;
-      const bout = professional
-        ? sendToFight(state, professional.id)
-        : { state, ok: false, report: null, message: 'No professional to send.' };
-      state = bout.state;
-      const record = (state.warProfessionals ?? []).find(
-        (p) => p.targetKind === 'heir' && p.targetId === candidate.id
+
+      // Enlist the champion into a live 3D AP Gladiator Games encounter (no non-AP instant bout).
+      const enlistedState: CampaignState = {
+        ...state,
+        activeAllySupport: {
+          id: candidate.id,
+          name: candidate.name,
+          roleTag: 'Gladiator Champion',
+          source: 'Child',
+          attack: 12 + (candidate.combatLevel ?? 1) * 2,
+          maxHp: 60 + (candidate.combatLevel ?? 1) * 8,
+        },
+      };
+      let encounter = createCombatEncounter(
+        enlistedState.nations[0],
+        'gladiator_games',
+        enlistedState
       );
+      const hero = encounter.units.find((u) => u.id === 'hero')!;
+      const targetEnemy = encounter.units.find((u) => u.faction === 'enemy')!;
+      encounter = executeMove(
+        encounter,
+        hero.id,
+        Math.min(5, hero.x + 1),
+        hero.y,
+        enlistedState.profile.companionId
+      );
+      const movedHero = encounter.units.find((u) => u.id === 'hero')!;
+      encounter = executeAbility(
+        encounter,
+        movedHero.id,
+        movedHero.abilityIds[0],
+        targetEnemy.x,
+        targetEnemy.y,
+        enlistedState
+      );
+      const allyPresent = encounter.units.some((u) => u.id === `ally_${candidate.id}`);
+      const wonCombat: CombatState = {
+        ...encounter,
+        phase: 'victory',
+        enemiesDefeated: encounter.units.filter((u) => u.faction === 'enemy').length,
+        units: encounter.units.map((u) => (u.faction === 'enemy' ? { ...u, hp: 0 } : u)),
+      };
+      const outcome = buildCombatOutcome(wonCombat, enlistedState);
+      const winsBefore = enlistedState.gladiatorWins;
+      const dinariiBefore = enlistedState.dinarii;
+      const afterWin = applyCombatOutcome(enlistedState, outcome);
+      state = afterWin;
 
       const assertions: DemoAssertionResult[] = [
         {
@@ -1864,28 +1904,24 @@ export function executeDemoStep(
           detail: enlist.message,
         },
         {
-          label: 'Bout Fought: Glory, Wound or Death',
-          passed:
-            bout.ok &&
-            bout.report !== null &&
-            ['glory', 'wound', 'death'].includes(bout.report.outcome) &&
-            (record?.fights ?? 0) === 1,
-          detail: bout.report?.text ?? bout.message,
+          label: '3D AP Gladiator Combat Encounter Deployed Champion Ally',
+          passed: encounter.missionType === 'gladiator_games' && allyPresent && encounter.lastActionSeq! > 0,
+          detail: `${candidate.name} deployed alongside sovereign in 3D AP CombatArena3D`,
         },
         {
-          label: 'Professional Record & Bloodlust Ledger Updated',
+          label: '3D AP Victory Recorded in Gladiator Ledger',
           passed:
-            (record?.bloodlust ?? -1) === 0 &&
-            (record?.glory ?? 0) >= 0 &&
-            state.dinarii === dinariiBefore + (bout.report?.pay ?? 0),
-          detail: `Fights ${record?.fights ?? 0} · Wins ${record?.wins ?? 0} · Injuries ${record?.injuries ?? 0} · +${bout.report?.pay ?? 0} DA`,
+            outcome.victory &&
+            afterWin.gladiatorWins === winsBefore + 1 &&
+            afterWin.dinarii > dinariiBefore,
+          detail: `Gladiator Wins ${winsBefore} → ${afterWin.gladiatorWins} · +${afterWin.dinarii - dinariiBefore} DA`,
         },
       ];
       return {
         campaign: state,
-        combat: null,
+        combat: encounter,
         assertions,
-        summaryNote: 'Gladiator enlistment, bout resolution and the professional ledger verified.',
+        summaryNote: 'Gladiator enlistment and 3D AP Amphitheatrum combat verified.',
       };
     }
 

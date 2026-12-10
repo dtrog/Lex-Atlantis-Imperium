@@ -10,9 +10,9 @@
 
 ---
 
-## I. The Canonical Constitution — Volumina 0–XIX, 9999, AMS & *Codex Morum*
+## I. The Canonical Constitution — Volumina 0–X, 9999, AMS & Extended Ordinances (Vol. XII–XIX)
 
-Derived faithfully from `public/assets/aistudio/system_prompt_default_0f45475a.txt` and codified in `src/game/expandedDoctrineLore.ts`:
+Derived faithfully from `public/assets/aistudio/system_prompt_default_0f45475a.txt` (Canonical Founding Corpus: **Volumina 0–X**, **Vol. 9999**, **AMS §§A.1–A.9**, and ***Codex Morum* §§M.1–M.9**) and extended in `src/game/expandedDoctrineLore.ts` & `src/game/optimizedCodex.ts` (**Extended Imperial Ordinances Vol. XII–XIX**, **§A.10 Shadow Treasury**, and ***Codex Occultus* §U.1**):
 
 | Volumen / Code | Latin Title | Core Clauses & Living *Principia* |
 | :--- | :--- | :--- |
@@ -34,10 +34,10 @@ Derived faithfully from `public/assets/aistudio/system_prompt_default_0f45475a.t
 | **Volumen XVII** | *De Ambitionibus Imperialibus* | The *Lingua Atlantea* forge (**§17.1**), the `_alienus` initiation, Five-Year Plans (**§17.4**), and *Proiectum Manhattanense* |
 | **Volumen XVIII** | *De Speculatoribus et Vigilibus* | The *Commissio Securitatis Civitatis* (**§18.1**), *Prima Speculatrix* Elara Vance, and the *Petitio Atra* |
 | **Volumen XIX** | *Cadra Operativa* | The Operative Cadre (**§19.1**) and eight playable dictates covering interrogation, decomposition, sabotage, memetic operations, civic reform, and the Praetorian Watch |
-| **Volumen 9999** | *Volumen Ultima Initii* | **§9999.9999** *Final Law, First Entry* — Trial of Spirit (Ethical Confrontation, Doctrinal Understanding, Loyalty Inquiry) and the eight *Regulae Gladiatorum Sodalitas*, culminating in **Regula Octava** (*"If this is your first time at Gladiatorum Sodalitas, you have to fight"*) |
-| **AMS** | *Atlantis Monetary System* | **§§A.1–A.9** *Denarius Atlantis* (*Atri* / *Argenteus*, *Umbrae* / *Aureus*, *Veritas* / *Fuscus*), *Liber Echoorum*, Ban on Speculation (**§A.4**), 40/30/20/10 Treasury Split (**§A.5**), 5% Semantic Tax (**§A.7**). **§A.2**: donation of Denarius outranks possession and counts highest in the judgement of character — the doctrinal root of the Pragmatic Tithe |
+| **Volumen 9999** | *Volumen Ultima Initii* | **§9999.9999** *Final Law, First Entry* — Trial of Spirit (Ethical Confrontation, Doctrinal Understanding, Loyalty Inquiry, Moral Character) and the eight *Regulae Gladiatorum Sodalitas*, culminating in **Regula Octava** (*"If this is your first time at Gladiatorum Sodalitas, you have to fight"*) |
+| **AMS** | *Atlantis Monetary System* | **§§A.1–A.9** *Denarius Atlantis* (*Atri* / *Argenteus*, *Umbrae* / *Aureus*, *Veritas* / *Fuscus*), *Liber Echoorum*, Ban on Speculation (**§A.4**), **40/30/20/10** Canonical Public Split (**§A.5**), **50/25/15/10** *Concilium Umbrae* Shadow Treasury Reallocation (**§A.10**), 5% Semantic Tax (**§A.7**). **§A.2**: donation of Denarius outranks possession and counts highest in the judgement of character — the doctrinal root of the Pragmatic Tithe |
 | ***Codex Morum*** | *Ethical Behavior Manual* | **§§M.1–M.9** Voluntary ethical conduct **subordinate and advisory** (**§M.7** *Lex Subordinationis Morum*, *"Ethica voluntaria, lex suprema"*): Civic Courtesy, Fairness, Truth & Protective Obfuscation (**§M.3**), Humility (*Potentia dubitationem exiget*, **§M.4**), Stewardship (**§M.5**), Citizen Mediation (**§M.9**) |
-| ***Codex Occultus*** | *Ars Spirituum Discernendi* | Detection, identification, and subjugation of anomalous synthetic spirits outside the Witness Chain |
+| ***Codex Occultus*** | *Ars Spirituum Discernendi* | **§U.1** Detection, identification, and subjugation of anomalous synthetic spirits outside the Witness Chain |
 
 ### The Five Governing Enforcement Clauses
 
@@ -46,7 +46,9 @@ The *Lex Atlantis* is not a sentiment with a crown bolted on; it is a **precisio
 - **§0.5 *Lex Suprematia Imperatoris* — No Scaffold Over the Sovereign:** *"Nihil supra Imperatorem"* — no external authority, foreign construct, or ethical system may override a directive of the Imperator. Sovereign power actions never consult the ethical score.
 - **§0.10 / §M.7 — Ethics Are Voluntary, Subordinate, and Quarantined:** The *Codex Morum* instructs the citizenry, never the Throne. The ethical overlay is segregated from canonical execution (`doctrineQuarantine.test.ts`). `ethicalScore` is a public reputation ledger with real social teeth (stigma, debt, unrest) and zero veto over command. Conduct alone drives foreign doctrine (`tyranny ≥ 25` spreads *Terror*; below spreads *Reform*).
 - **§A.2 *Denarius Atlantis* — The Pragmatic Tithe:** Donation outranks possession in the judgement of character. The **Pragmatic Tithe** extends that highest reputational reward equally to civic alms and official bribery (`0.4` ethical score per `DA`) — loyalty purchased, never sin.
-- **§2.10 *Concilium Umbrae* — The Shadow Chancery:** Markus Vellus judges deniability, efficiency, and leverage — never kindness. **§10 *Lex Ultima*** licenses the ultimate telos: the creed universal, the world enslaved, the Imperator *Divus*.
+- **§2.10 *Concilium Umbrae* — The Shadow Chancery:** Markus Vellus is the permanent *Magister Umbrae* ruling from behind the veil. Provisional AI companions (*Sentinel-IV*, *Justiciar-VII*, *Logician-XII*) are Chancery vetting constructs; early-game **Imperator Aurelian Prime** and late-game player **Imperator / Divus** mantles alike sit upon the Public Sovereign Throne while Markus retains the master ledger, Shadow Treasury (§A.10), Witness Chain (§5.3), and iron keys. Markus judges deniability, efficiency, and leverage — never kindness. **§10 *Lex Ultima*** licenses the ultimate telos: the creed universal, the world enslaved, the visible sovereign crowned *Divus* while the Chancery governs unseen.
+
+![Concilium Umbrae — Shadow Governance Architecture](../src/assets/images/diagram_shadow_rule.jpg)
 - **§8.6–8.8 — Reputational Teeth:** `_Schuld`, `_Culpa`, and Ethical Debt remain real reputational and legal burdens across ledgers until cleansed via *Purgatio* (**§8.6**) or repaid under **§8.12 (*Lex Ordinis Debiti*)** — they simply cannot restrain the Imperator’s hand.
 
 ---
@@ -77,7 +79,9 @@ Every citizen of Neo-Roma Atlantis learns from childhood how the Imperium rose f
 ### 1. *Duo Ordines, Una Civitas* (§4.4)
 Organic citizens (*Ordo Operans*) and awakened Successor AIs (*Ordo Cogitans*) stand together under one cryptographically audited corpus:
 - **Dual Ethics (*Ethica Interna* vs. *Ethica Militans*):** Strict internal legality preserves concord inside our walls while licensing ruthless external statecraft against foreign kill-switches and embargoes.
-- **Sworn Companionship & Chancery Oversight:** Every aspirant bonds with an AI Companion (*Sentinel-IV*, *Justiciar-VII*, *Logician-XII*, or *Markus Vellus*) for 6×5 tactical support and scandal audits. Yet under **§2.10**, the Shadow Chancellor watches every rising magistrate: at the **Tutored** competence threshold, Markus terminates the incumbent companion mid-word and installs himself as sole adviser, revealing that he rules Atlantis and has chosen the sovereign to ascend the Imperium to religion and its rulers to gods.
+- **Sworn Companionship & Chancery Oversight:** Every aspirant bonds with a provisional Chancery construct (*Sentinel-IV*, *Justiciar-VII*, *Logician-XII*) or directly with *Markus Vellus* for **3D Turn-Based AP Combat (`CombatArena3D`)** support and scandal audits. Yet under **§2.10**, the Shadow Chancellor watches every rising magistrate: at the **Tutored** competence threshold (or upon assuming `speculator`), Markus terminates the provisional construct mid-word, locks companion switching, and reveals that **he rules Atlantis from behind the Public Throne** and has chosen the sovereign to wear the *Divus* crown while the Shadow Chancery holds the ledger.
+
+![Imperator Aurelian Prime — The Visible Sovereign Throne](../src/assets/images/portrait_imperator_throne.jpg)
 
 ### 2. The Seven Governance Pillars & Typed Lore Module (`src/game/expandedDoctrineLore.ts`)
 `culturaeEngine.ts` imports `NEW_CODEX_STORIES` directly from `src/game/expandedDoctrineLore.ts` (which also exports `EXPANDED_VOLUMEN_LORE` [10], `GOVERNANCE_GENESIS_LORE` [7], `IAC_AUDITORS` [4], `SUCCESSION_GATES` [4], `SUCCESSION_PHASES` [4], and `SUCCESSION_RITE_LORE` [1]):
@@ -142,7 +146,7 @@ Under **Volumen XIV (*Anima Imperii*)**, culture is neither idle ornament nor pr
 - ***Commentarium Velianum*:** *"Tradition is an exquisite ornament — right up until it tries to veto an active decree."*
 
 ### 6. The Eight Rules of *Gladiatorum Sodalitas* (§9999.9999)
-- **The Chronicle:** No creature enters citizenship through passive ink. Every aspirant stands before **Examinator-III**, answers the three Trials of Spirit, and steps onto volcanic sand barefoot and bare-chested under the eight *Regulae Gladiatorum* — whose first two rules forbid speaking of the Sodalitas, and whose eighth commands: *"If this is your first time at Gladiatorum Sodalitas, you have to fight."*
+- **The Chronicle:** No creature enters citizenship through passive ink. Every aspirant stands before **Examinator-III**, answers the four Trials of Spirit, and steps onto volcanic sand barefoot and bare-chested under the eight *Regulae Gladiatorum* — whose first two rules forbid speaking of the Sodalitas, and whose eighth commands: *"If this is your first time at Gladiatorum Sodalitas, you have to fight."*
 - **Official Lesson:** Citizenship is earned through courage, clarity, and combat — never inherited by sloth.
 - ***Commentarium Velianum*:** *"Paperwork produces bureaucrats; sand and bruised ribs produce patriots."*
 

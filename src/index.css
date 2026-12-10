@@ -98,7 +98,7 @@
    textareas in src/components previously relied on the UA default ring (or on
    a 1px border-colour change in ~14 `focus:outline-none` fields), which is
    invisible on the near-black surfaces. `:where()` keeps specificity at zero
-   so any component utility (e.g. TacticalCombatView's `focus-visible:outline-
+   so any component utility (e.g. WarTableView's `focus-visible:outline-
    [#F5DBA0]`) still wins when a component opts into its own colour. */
 @layer base {
   :where(

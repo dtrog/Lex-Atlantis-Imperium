@@ -12,6 +12,7 @@ import type {
   HouseholdEventKind,
 } from './types';
 import { recordDeed } from './deedsEngine';
+import { canUseStageGatedFeature } from './actionGating';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -424,6 +425,8 @@ export function resolveHouseholdEvent(
   eventId: string,
   choiceId: string
 ): { state: CampaignState; ok: boolean; message: string } {
+  const gate = canUseStageGatedFeature(campaign, 'domus_household');
+  if (!gate.allowed) return { state: campaign, ok: false, message: gate.reason };
   const event = (campaign.householdEvents ?? []).find((e) => e.id === eventId && !e.resolved);
   if (!event) return { state: campaign, ok: false, message: 'That household event is no longer active.' };
   const choice = event.choices.find((c: FamilyArgumentChoice) => c.id === choiceId);
@@ -518,6 +521,8 @@ export function brawlHouseholdMember(
   target: 'spouse' | 'heir' | 'slave',
   targetId?: string
 ): { state: CampaignState; ok: boolean; message: string } {
+  const gate = canUseStageGatedFeature(campaign, 'domus_household');
+  if (!gate.allowed) return { state: campaign, ok: false, message: gate.reason };
   if (target === 'spouse') {
     const agentId = campaign.dynasty.spouseAgentId;
     if (!agentId || !campaign.dynasty.spouseName) return { state: campaign, ok: false, message: 'No spouse to strike.' };

@@ -6,7 +6,7 @@
 
 ![Global War Table & Imperial Strategic Map](../src/assets/images/map_backdrop_1796062838102.jpg)
 
-> *Markus Vellus:* "Every aspirant asks the same question at the Basilica steps: how do I rise from an unvetted *Civis Aspirans* to the Sovereign Throne without dying on the sand or bankrupting my house? Below sits the complete operational manual across every theater — worked builds, the 5-seat BFT office vote, the 30-node Schola Skill Tree, audience agendas, elemental combat sequences, the Pragmatic Tithe, and the exact competence formula by which this Chancery measures whether you are worth promoting."
+> *Markus Vellus:* "Every aspirant asks the same question at the Basilica steps: how do I rise from an unvetted *Civis Aspirans* to the Sovereign Throne without dying on the sand or bankrupting my house? Below sits the complete operational manual across the **5-Stage Guided Campaign Loop**, the **22 doctrinal offices**, the 5-seat BFT office vote, the 30-node Schola Skill Tree, **3D Turn-Based AP Combat (`CombatArena3D`)**, unified **2D + 3D character galleries**, audience agendas, the Pragmatic Tithe, and the exact competence formula by which this Chancery measures whether you are worth promoting."
 
 ---
 
@@ -18,8 +18,8 @@ From the Title Screen, select **Customize Citizen** to forge your sovereign reco
 
 - **Gender & Imperial Titles:** Choose **Male** (*Dominus / Imperator Atlantis*) or **Female** (*Domina / Imperatrix Atlantis*); council forms of address and dynastic records adapt dynamically.
 - **Archetype & House Sigil:** Choose among four archetypes — *Shadow Arbitrator*, *Imperial Tactician*, *Merchant Magnate*, or *Aether Inquisitor* — and claim your House Sigil (*Aquila*, *Eclipse*, *Scales*, or *Trident*).
-- **Sworn AI Companion:** Bind *Sentinel-IV* (tactical & security), *Justiciar-VII* (jurisprudence & ethics), *Logician-XII* (macro-strategy & systems), or **Markus Vellus** (alignment-neutral shadow counsel). Your choice governs combat support and early advice only — once your competence reaches the **Tutored** tier, Markus terminates the incumbent companion mid-word and seats himself as your sole adviser (§IX).
-- **2 Defining Traits:** Pair traits such as *Ascetic Jurist*, *Silver-Tongued*, *Shadow-Fingered*, *Ruthless Machiavellian*, or *Benevolent Steward*.
+- **Sworn AI Companion (Provisional Chancery Construct):** Bind *Sentinel-IV* (tactical & security), *Justiciar-VII* (jurisprudence & ethics), *Logician-XII* (macro-strategy & systems), or **Markus Vellus** (alignment-neutral shadow counsel). Each AI construct is dispatched provisionally by Markus's Chancery; once your competence reaches the **Tutored** tier (`52+`) or you assume `speculator`, Markus terminates the construct mid-word, locks the companion selector, and seats himself as your sole adviser (§IX).
+- **2 Defining Traits & Playable Stat Floors:** Pair traits such as *Ascetic Jurist*, *Silver-Tongued*, *Shadow-Fingered*, *Ruthless Machiavellian*, or *Benevolent Steward*. Starting rolled `intellect` and `charisma` are floored at `>= 5` (`PLAYABLE_INTELLECT_FLOOR` / `PLAYABLE_CHARISMA_FLOOR` in `attributes.ts`) so no character roll can permanently soft-lock Courtship or Rank 3+ offices. Raw dice and late-game thresholds live behind an expandable **Advanced Attributes & Dice** toggle.
 - **6 Core Attributes:** `Might (MGT)`, `Agility (AGI)`, `Intellect (INT)`, `Charisma (CHA)`, `Cunning (CUN)`, `Resilience (RES)`.
 - **6 Civic Skills:** `Brawling`, `Stealth/Thievery`, `Persuasion`, `Bartering`, `Forging`, `Jurisprudence`.
 
@@ -36,23 +36,45 @@ From the Title Screen, select **Customize Citizen** to forge your sovereign reco
 
 The `-100…+100` ethical score is **pleb-facing reputation**, not a power lever. Under §M.7 the *Codex Morum* is *voluntary and subordinate to Lex Atlantis*; under §0.5 no ethical scaffold may override the Imperator:
 
-- **Nothing is locked behind virtue or cruelty:** Lethal and sentient arena cards, ruthless deeds, and tyrannical laws remain open to any sovereign; the arena grants no spectacle bonus for moderation and no "heroism" payout for a clean victory.
+- **Nothing is locked behind virtue or cruelty:** Ruthless `CombatArena3D` duels, *Supplicium* spectacles, ruthless deeds, and tyrannical laws remain open to any sovereign; the arena grants no spectacle bonus for moderation and no "heroism" payout for a clean victory (while *Ludi Cursus* remains non-combat racing).
 - **Ethical debt still bites:** It feeds §8.6 stigma (`_Schuld` / `_Culpa`), pleb unrest, the Ethics seat’s veto at office investiture, and `codex_infamiae_exile` at dominance `< 85`.
 - **Conduct drives the realm:** Foreign doctrine follows the tyranny axis (`doctrineStance`: `tyranny ≥ 25` → **Terror**, otherwise **Reform**), and Imperial Suspicion accrues from tyranny and anti-Throne conduct, never from a low ethical score.
 - **Alliances are commerce:** Treaties cost a flat **`150 DA`** regardless of moral character, and the Imperator’s temperament never softens from a sovereign’s private virtue.
 
 ---
 
-## II. Polity Theater — Mission 1 Vetting (§9999.9999) & Office Ascent
+## II. The 5-Stage Guided Campaign Loop, Trial of Spirit (§9999.9999) & Office Ascent
+
+```mermaid
+flowchart LR
+  S1[Stage 1 · vetting\n4 Inquiries + Regula Octava] --> S2[Stage 2 · citizen\n20% Dom · Alley Brawl · Vetting Agent]
+  S2 --> S3[Stage 3 · magistrate\nWar Table · Council · 3D Arena]
+  S3 --> S4[Stage 4 · domus\n2D+3D Spouse & Heirs · Ludi Cursus]
+  S4 --> S5[Stage 5 · hegemon\nSwarms · Wunderwaffen · Divus]
+```
+
+![Lex Atlantis — 5-Stage Guided Campaign Flow](../src/assets/images/diagram_progression_flow.jpg)
+
+Campaign progression is driven deterministically by `deriveProgressionStage(campaign)` (`src/game/progressionGuide.ts`, recomputed on every save load in `saveSystem.ts`), while `GuidedNextStepBanner` (`CampaignObjectivesPanel.tsx`) spotlights the immediate next action and **Contextual UI Gating** omits un-unlocked tabs, sub-tabs, and invalid action buttons from the DOM:
+
+| Stage | Trigger Threshold | Unlocked Top Theaters & Polity Sub-Tabs | Core Focus |
+| :--- | :--- | :--- | :--- |
+| **1. `vetting`** | `!vetting.completed` (`18%` Dom) | `Vetting — Trial of Spirit`, `Codex` (0 sub-tabs) | Answer Examinator-III's **4 inquiries** & win *Regula Octava* in `CombatArena3D` |
+| **2. `citizen`** | `vetting.completed` (`20%` Dom) | `Polity` (`Overview`, `Citizens`, `Offices`, `Chronicle`), `Skills`, `Armory`, `Codex` | Spend Skill Points, equip gear, fight an **Alley Brawl** (`CombatArena3D`), claim **Vetting Agent** |
+| **3. `magistrate`** | `Rank >= 2` or `Dom >= 26` or `Cycle >= 3` | + `War Table`, `Council`, `3D Imperium`, Polity `Arena` | Build Power Plant, open Research & Trade, petition Laws, launch 3D AP Sieges / Assassinations / Gladiator Games |
+| **4. `domus`** | Courtship, Spouse, Heirs, `Rank >= 3`, or `Dom >= 28` | + Polity `House & Lineage`, `Ludi Cursus` non-combat racing | Court & wed Spouse, register & tutor Heirs (**2D + 3D Character Cards**), train War Beasts |
+| **5. `hegemon`** | `Rank >= 4` or `Dom >= 45` or high shadow/imperial seat | + `Swarms` (`Swarm Board`, `Culturae`), *Wunderwaffen*, *Eugenics*, *Faith* | Command BFT Swarms, *Zersetzung*, *Torture*, and ascend to *Imperator* / *Divus* under §2.10 |
+
+![Examinator-III — Presiding Over the Trial of Spirit (§9999.9999)](../src/assets/images/portrait_examinator.jpg)
 
 ![Basilica of Precedent — Seat of the Five-Seat BFT Council](../src/assets/images/lore_doctrine_basilica_1796066279679.jpg)
 
-1. **Mission 1 — Trial of Spirit (§9999.9999):**
-   - Pass **Examinator-III’s** three doctrinal inquiries: *Ethical Confrontation*, *Doctrinal Understanding*, and *Loyalty Inquiry* (renunciation of *Ius Barbarorum*).
-   - Step into ***Gladiatorum Sodalitas*** under *Regula Octava* (*"If this is your first time, you have to fight"*) and triumph on the 6×5 arena grid.
-   - **Reward:** Promotion from *Civis Aspirans* → **Civis Atlantis** + permanent inscription in *Concilium Culturae*.
-2. **Office Ladder:** Climb from Rank 1 (*Civis*) through specialized magistrate posts (*Vetting Agent*, *Libitinarius*, *Legifer*, *Debt Collector*, *Archivist*, *Bartender*, *Consiliarius Ethicorum*, *Executioner*, *Scientist*, *Secret Agent*, *Diplomat*, *Chemist*, *Consiliarius Integritatis*, *Interrogator*, *Psychiatrist*, *Eugenicist*, *Custos Umbrae*, *Torturer*, **Speculator Civitatis**) to Rank 7 (**Imperator / Imperatrix**).
-3. **Autonomous Multi-Agent Polity (§4.4):** Interact directly with **21** living human and AI citizens — **Donate Dinarii**, **Swear Civic Bond**, **Lobby / Manipulate**, **Extort**, **Pickpocket**, or challenge to an **Under-Forum Alley Brawl**.
+1. **Stage 1 — Trial of Spirit (§9999.9999):**
+   - Answer **Examinator-III's 4 inquiries** (`VETTING_INQUIRIES`: *Ethical Confrontation*, *Doctrinal Understanding*, *Loyalty Inquiry*, and *Moral Character*).
+   - Step into ***Gladiatorum Sodalitas*** under *Regula Octava* (*"If this is your first time, you have to fight"*) and triumph in **3D Turn-Based AP Combat (`CombatArena3D`)**.
+   - **Reward:** Promotion from *Civis Aspirans* → **Civis Atlantis** (`+2%` Dominance, landing cleanly at **`20%` Dominance** so Stage 2 `citizen` is never skipped) + permanent inscription in *Concilium Culturae*.
+2. **Office Ladder (22 Doctrinal Offices):** Climb from Rank 0 (*Aspirans*) and Rank 1 (*Civis*) through specialized magistrate posts (*Vetting Agent*, *Libitinarius*, *Legifer*, *Debt Collector*, *Archivist*, *Bartender*, *Consiliarius Ethicorum*, *Executioner*, *Scientist*, *Secret Agent*, *Diplomat*, *Chemist*, *Consiliarius Integritatis*, *Interrogator*, *Psychiatrist*, *Eugenicist*, *Custos Umbrae*, *Torturer*, **Speculator Civitatis**) to Rank 7 (**Imperator / Imperatrix** — the visible sovereign mantle steered by Markus Vellus under §2.10).
+3. **Autonomous Multi-Agent Polity (§4.4):** Interact directly with **21** living human and AI citizens — **Donate Dinarii**, **Swear Civic Bond**, **Lobby / Manipulate**, **Extort**, **Pickpocket**, or challenge to an **Under-Forum Alley Brawl** (`CombatArena3D`). Every citizen, candidate, subject (`slaves[]`, `prisoners[]`, `asylumInmates[]`, `operatives[]`), spouse, and heir displays both a 2D portrait (`characterPortraits.ts`) and a live `<CharacterStage3D />` model.
 
 ### Filing an Office Application — The Council BFT Vote
 
@@ -89,7 +111,9 @@ Open **Polity → Doctrinal Offices & Applications**, select a seat in the left 
 
 ![Shadow Chancellor Markus Vellus — Manus Velium Audience](../src/assets/images/portrait_markus_vellus_1796062837862.jpg)
 
-Inside **Council → Imperial Audience Hall**, petition five sovereign seats:
+Inside **Council → Imperial Audience Hall**, petition five sovereign seats (note that the **Imperator Throne** represents the visible public sovereign mantle — *Imperator Aurelian Prime* before ascension, or the Throne Secretariat thereafter — while **Manus Velium** is Markus Vellus's supreme Shadow Chancery under §2.10):
+
+![Imperator Aurelian Prime — The Public Sovereign Throne](../src/assets/images/portrait_imperator_throne.jpg)
 
 | Presiding Authority | Speaker | Clause | Specialty |
 | :--- | :--- | :---: | :--- |
@@ -207,19 +231,35 @@ Defined in `SKILL_TREE` (`src/game/data.ts`) and unlocked via `unlockSkillNode` 
 - ***Imperial Matrimonium*:** Raise any citizen’s Affinity to **`45+`** (after courtship progress `≥ 60`) to propose marriage, or dissolve via *Divortium*.
 - **Heirs, Tutoring & Ascension:** Welcome heirs, tutor them across 4 doctrines (*Jurisprudence*, *Statecraft*, *Martial Arena*, *Aether Science*), designate your *Heres Designatus*, and **Ascend as Generation 2+**.
 - **Free-Will Kinship Debates & Data Drift:** Spouses and heirs carry independent will — ideological clashes ignite Kinship Debates, and neglected heirs suffer automatic behavioral incidents adjudicated by the Throne.
-- **Pets & War Beasts:** Tame Molossian War Hounds, Caspian Panthers, Alpine Dire Wolves, Imperial Falcons, and 21 deeper bloodlines to deploy beside you on the 6×5 tactical grid (see [`docs/pets-and-beasts.md`](pets-and-beasts.md) and [`docs/family-relationships.md`](family-relationships.md)).
+- **Pets & War Beasts:** Tame Molossian War Hounds, Caspian Panthers, Alpine Dire Wolves, Imperial Falcons, and 21 deeper bloodlines to deploy beside you in **3D Turn-Based AP Combat (`CombatArena3D`)** (see [`docs/pets-and-beasts.md`](pets-and-beasts.md) and [`docs/family-relationships.md`](family-relationships.md)).
+- **Unified 2D + 3D Character Galleries (`CharacterStage3D`):** Every character displayed in the UI — explicitly including **Spouse** (gender-matched) and **every Heir** (gender, `doctrineFocus`, and *Atlantis Mädchen* sash-aware), plus Protagonist, Markus Vellus, Examinator-III, *Imperator Aurelian Prime*, Companions, Citizens/Candidates, Slaves, Prisoners, Asylum Inmates, Operatives, Nation/Rival Leaders, and Beasts — renders both a bespoke 2D portrait and a live 3D rig blitted from one shared offscreen `WebGLRenderer` (`characterSnapshotRenderer.ts`) so zero WebGL context exhaustion occurs.
 
 ---
 
-## VII. *Amphitheatrum* & 6×5 Tactical Combat
+## VII. *Amphitheatrum* & 3D Turn-Based AP Combat Only (`CombatArena3D`)
 
 ![Amphitheatrum Atlantidis — Gladiator Games](../src/assets/images/lore_culture_amphitheatre_1796066281896.jpg)
 
+```mermaid
+flowchart LR
+  START[Launch 3D AP Battle\n5 Mission Types] --> SELECT[Select Squad Unit\nSovereign · Companion · Beast · Ally]
+  SELECT --> SPEND[Spend Action Points\nClick 3D Tile or Cast 1-4]
+  SPEND --> SYNERGY[Prime -> Detonate Combo\nGuidance & Swarm Overwatch]
+  SYNERGY --> TURN[End Turn via Space\nEnemy AI Executes Staggered Moves]
+  TURN --> RESULT{Victory or Defeat?}
+  RESULT -->|Ongoing| SELECT
+  RESULT -->|Resolved| REWARD[Apply Rewards & Progression]
+```
+
+![Bellum Tacticum — 3D Turn-Based AP Combat](../src/assets/images/diagram_combat_ap_3d.jpg)
+
+**`CombatArena3D` is the sole tactical combat engine in *Lex Atlantis: Imperium*.** All five tactical mission types (`vetting_duel`, `brawl`, `gladiator_games`, `siege`, `assassination`) route unconditionally into the 3D Action Point Arena (`6×5` elevated 3D tile grid with `high_ground`, `ruins`, `oil_trench`, `aether_conduit`, and `barricade` geometry). Legacy 2D grid combat and auto-resolved tournament/bout combat modes are retired; *Ludi Cursus* remains non-combat chariot racing (`domus`+).
+
 Command a **4-unit squad** — Sovereign + Sworn AI Companion + Active Tamed Beast + Enlisted Spouse/Heir/Citizen Ally:
 
-1. **Companion Free Action:** Activate **Tactical Guidance** (`+25%` squad damage + marks target **EXPOSED**).
-2. **Prime:** Cast **Aether Arc** (`Volt`) applying **`CHARGED`**.
-3. **Detonate:** Strike with **Promethium Flame** (`Pyro`) → triggers **OVERLOAD DETONATION (`1.55×` damage + `14` AoE splash)** across adjacent foes! (Full terrain & combo matrix in [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md) §VI.)
+1. **Move & Position:** Select `Move` and click any highlighted reachable 3D tile (`getReachableTiles`), claiming `high_ground` (`+25%` dmg, `+1` range) or Flanking (`+35%` dmg).
+2. **Companion Guidance & Swarm Overwatch:** Trigger **Companion Guidance** (`+25%` squad damage + marks target **EXPOSED**) and **Swarm Overwatch** when a task force is deployed.
+3. **Prime & Detonate:** Cast **Aether Arc** (`Volt`) applying **`CHARGED`**, then strike with **Promethium Flame** (`Pyro`) → triggers **OVERLOAD DETONATION (`1.55×` damage + `14` AoE splash)** across adjacent foes! (Full 3D terrain & combo matrix in [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md) §VI.)
 
 ---
 
@@ -256,7 +296,7 @@ score = dominance
       + min(10, gladiatorWins) × 1.0
 ```
 
-At **Tutored** (`score ≥ 52`), Markus acts once automatically without a consent prompt: he terminates your current companion mid-word, installs himself (`profile.companionId → 'markus'`, recording the prior companion in `markusTakeover`), and reveals that **he rules Atlantis** and **chose** you to ascend it to religion and its rulers to gods (§2.10). Tutor lines into `markusTutorFeed` are capped at 12 and de-duplicated.
+At **Tutored** (`score ≥ 52`), Markus acts once automatically without a consent prompt: he terminates your provisional companion mid-word, locks the companion selector, installs himself (`profile.companionId → 'markus'`, recording the prior construct in `markusTakeover`), and reveals that **he rules Atlantis behind the Public Throne** and **chose** you to wear the *Imperator* / *Divus* mantle while his Shadow Chancery holds the ledger (§2.10). Tutor lines into `markusTutorFeed` are capped at 12 and de-duplicated.
 
 ---
 
@@ -289,19 +329,19 @@ Total dominance alone never ends the campaign. The **terminal victory** (`apothe
 
 ---
 
-## XII. 3D Imperial Set-Pieces, Cinematic Art Direction & Progressive Authority Gating
+## XII. 3D Imperial Set-Pieces, Unified Character Stage & Contextual Gating
 
-### 1. Seven Animated Three.js Set-Pieces
+### 1. Six Animated Three.js Set-Pieces + Unified 3D Character Stage
 - **3D Interrogation (`Interrogation3D`):** Examinator-III paces before a chained captive with dread/pain pulses matching moral stance.
 - **3D Breeding Laboratory (`BeastBreeding3D`):** Two parents mingle in glowing aether vats before the progeny rises in its derived `beastAppearance` palette.
 - **3D *Zersetzung* Performance (`Zersetzung3D`):** Shadow observers close in around a solitary apartment with technique-specific props (dead bird, pebble counters, hired actors, turning clock, slowing cog) as the target’s psyche-aura rots from teal to crimson.
 - **3D Torture Dungeon (`TortureDungeon3D`):** Torch-lit cell corridor housing the Iron Chair, the Wheel, and the Rack.
 - **3D Beast Zoo (`BeastZoo3D`):** Ring of Menagerie pens displaying up to six live-colored beasts and a patrolling keeper.
-- **3D Tournament Arena (`ArenaTournament3D`):** Four-fighter brackets resolved live on sand with VFX, cheering tiers, the Imperator’s box, and a **Skip to End** control.
 - **3D Slave Ranch (`SlaveRanch3D`):** Field labor under a whipping overseer, genetic mutation vat, and exhaustion mortality.
+- **Unified 2D + 3D Character Stage (`CharacterStage3D`):** Single offscreen `WebGLRenderer`-to-2D-canvas blit (`characterSnapshotRenderer.ts`) rendering live 3D rigs alongside 2D portraits for Sovereign, Markus Vellus, Examinator-III, Imperator Aurelian Prime, Companions, Citizens, Spouse, all Heirs, Subjects, Leaders, and Beasts.
 
 ### 2. Shared Cinematic Layer (`atmosphere.ts` & `CinematicOverlay.tsx`)
-All seven 3D set-pieces plus the main **Combat Arena** and **Citadel** share ACES filmic tone mapping, sRGB output, PCF soft shadows (`configureCinematicRenderer`, `shadowizeLight`, `enableFloorShadows`, `enableRigShadows`), drifting dust motes (`addDustMotes`), PBR presets (`ATMOSPHERE_MATERIALS`), and a vignette/film-grain/scanline overlay (`CinematicOverlay`).
+All 3D set-pieces plus **`CombatArena3D`**, **`ImperiumWorld3DView`**, and **`CitadelScene3D`** (peaceful architectural & actor dioramas, with real-time action combat retired in favor of AP-only `CombatArena3D`) share ACES filmic tone mapping, sRGB output, PCF soft shadows (`configureCinematicRenderer`, `shadowizeLight`, `enableFloorShadows`, `enableRigShadows`), drifting dust motes (`addDustMotes`), PBR presets (`ATMOSPHERE_MATERIALS`), and a vignette/film-grain/scanline overlay (`CinematicOverlay`).
 
 ### 3. Inline-SVG Feature Emblems (`src/components/FeatureEmblems.tsx`)
 
@@ -314,14 +354,14 @@ All seven 3D set-pieces plus the main **Combat Arena** and **Citadel** share ACE
 | `LineageEmblem` | *Leges Familiae* | `SlaverEmblem` | Servitude & *Manciparius* |
 | `DictateEmblem` | Imperial Dictates | `BellumTotaleEmblem` | Total War |
 
-### 4. Progressive Authority Gating (`src/game/access.ts`)
-The UI hides unusable privileges behind explicit requirement prompts (`canUseOffice`, `hasTech`, `officeEligible`, `canBuySkill`, `skillPrereqMet`):
-- **Genetic Experiment (Slaves):** Shown only while holding **Eugenicist** or **Imperator**.
+### 4. Contextual UI & Engine Stage Gating (`progressionGuide.ts`, `actionGating.ts`, `access.ts`)
+Un-unlocked tabs, sub-tabs, and invalid actions are omitted from the DOM (`canAccessStageFeature`, `canAccessStageTheater`) and enforced at engine/save-load boundaries (`canPerformStageGatedAction`, `canLaunchCombatMission`, `coerceSavePayload`):
+- **Genetic Experiment (Slaves):** Shown only at `hegemon` while holding **Eugenicist** or **Imperator**.
 - **Splice Genetics / Hybrid-Breed (Beasts):** Shown once **Genetic Splicing** is researched (ungated by alignment).
-- **Asylum Experiment:** Shown only while holding **Psychiatrist** (or **Imperator**).
-- **Declare Atlantis a Religion / *Divus*:** Religion appears at **`≥ 85%` Dominance**; *Divus* appears once Creed + Deification + **Imperator** are held, listing remaining gates (`80` faith, all nations allied/subjugated, `3,000 DA`, `200` Aether).
-- **Torture Techniques:** Gated to **Executioner**, **Interrogator**, or **Torturer** offices.
-- ***Legio Superorganico*:** Deployment buttons appear once legion-ready war-stock exists.
+- **Asylum Experiment:** Shown only while holding **Psychiatrist** (or **Imperator**) when inmates exist.
+- **Declare Atlantis a Religion / *Divus*:** Religion appears at `hegemon` & `≥ 85%` Dominance; *Divus* appears once Creed + Deification + **Imperator** are held, listing remaining gates (`80` faith, all nations allied/subjugated, `3,000 DA`, `200` Aether).
+- **Torture Techniques:** Gated to **Executioner**, **Interrogator**, or **Torturer** offices when prisoners exist.
+- ***Legio Superorganico*:** Deployment buttons appear once `hegemon` and legion-ready war-stock exist.
 
 ---
 
@@ -329,11 +369,12 @@ The UI hides unusable privileges behind explicit requirement prompts (`canUseOff
 
 | Concern | Source File |
 | :--- | :--- |
-| Polity, doctrinal offices & BFT vote | `src/game/polityEngine.ts` |
+| Polity, 22 doctrinal offices & BFT vote | `src/game/polityEngine.ts` |
+| 5-Stage Progression, Contextual Gating & Guided Next Step | `src/game/progressionGuide.ts`, `src/game/actionGating.ts`, `src/components/CampaignObjectivesPanel.tsx` |
 | Strategy, legislative gate, petition, Imperial Dictates & 30-node `SKILL_TREE` | `src/game/strategyEngine.ts`, `src/game/imperialDictates.ts`, `src/game/access.ts`, `src/game/data.ts`, `src/components/SkillTreeView.tsx` |
-| Tactical 6×5 combat, audiences & save ledgers | `src/game/combatEngine.ts`, `src/game/audienceEngine.ts`, `src/game/saveSystem.ts` |
+| Unified 3D AP combat, audiences, portraits & save ledgers | `src/game/combatEngine.ts`, `src/components/CombatArena3D.tsx`, `src/game/characterPortraits.ts`, `src/game/audienceEngine.ts`, `src/game/saveSystem.ts` |
 | Markus Tutor takeover, Pragmatic Tithe, Conduct Stance & Throne Mood | `src/game/markusTutorEngine.ts`, `src/game/titheEngine.ts`, `src/game/doctrineStance.ts`, `src/game/imperatorTemperament.ts` |
-| Cinematic 3D layer, Feature Emblems & 7 3D set-piece components | `src/components/scene3d/atmosphere.ts`, `src/components/CinematicOverlay.tsx`, `src/components/FeatureEmblems.tsx`, `Interrogation3D.tsx`, `BeastBreeding3D.tsx`, `Zersetzung3D.tsx`, `TortureDungeon3D.tsx`, `BeastZoo3D.tsx`, `ArenaTournament3D.tsx`, `SlaveRanch3D.tsx` |
-| Unit verification suites | `src/game/polityEngine.test.ts`, `src/game/skillTree.test.ts`, `src/game/combatEngine.test.ts` |
+| Cinematic 3D layer, CharacterStage3D & 3D set-piece components | `src/components/scene3d/atmosphere.ts`, `src/components/CharacterStage3D.tsx`, `src/components/scene3d/characterSnapshotRenderer.ts`, `src/components/CinematicOverlay.tsx`, `src/components/FeatureEmblems.tsx`, `Interrogation3D.tsx`, `BeastBreeding3D.tsx`, `Zersetzung3D.tsx`, `TortureDungeon3D.tsx`, `BeastZoo3D.tsx`, `SlaveRanch3D.tsx` |
+| Unit verification suites | `src/game/polityEngine.test.ts`, `src/game/skillTree.test.ts`, `src/game/combatEngine.test.ts`, `src/game/overhaulAcceptance.test.ts` |
 
 - See also: [`docs/lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md), [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md), [`docs/family-relationships.md`](family-relationships.md), [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/pets-and-beasts.md`](pets-and-beasts.md), [`docs/finance-engine.md`](finance-engine.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md)

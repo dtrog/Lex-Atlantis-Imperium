@@ -145,7 +145,7 @@ export function buildSwarmAgentGuide(campaign: CampaignState): CompanionGuide {
         body:
           companionLead +
           `Every autonomous citizen is an Agent with a Specialty: ${specialties || 'Strategos, Lex Jurists, Umbra Operatives, Aether Engineers, AMS Logisticians, Morum Mediators, Praetorian Blades, Vetting Arbiters, Slave Harvesters'}. ` +
-          `A specialty grants theater bonuses (geopolitics potency, council weight, polity yield, arena synergy), a preferred elemental prime, and a dedicated combat kit — so the same Agent that negotiates in the Council can stand beside you on the 6×5 grid.`,
+          `A specialty grants theater bonuses (geopolitics potency, council weight, polity yield, arena synergy), a preferred elemental prime, and a dedicated combat kit — so the same Agent that negotiates in the Council can stand beside you in the 3D tactical arena.`,
         tip: 'Agents are persistent: train, court and ally them — their affinity and loyalty gate how well they obey.',
         action: { label: 'Meet your Agents', theater: 'polity', politySubTab: 'citizens' },
       },

@@ -28,9 +28,15 @@ By default, every AI endpoint runs on **Google Gemini (`gemini-4-hydrogen`)**. S
 
 ---
 
-## II. The Sworn AI Companion — Illustrated Lore & On-Request Counsel
+## II. Provisional AI Companions & Markus Vellus — Illustrated Lore & On-Request Counsel
 
-Inside **Codex → Companion Guide**, your Sworn AI Companion (*Sentinel-IV*, *Justiciar-VII*, *Logician-XII*, or *Markus Vellus*) delivers three integrated services:
+Inside **Codex → Companion Guide**, **Companion Drawer**, and **Customize Citizen**, each provisional Chancery construct (*Sentinel-IV*, *Justiciar-VII*, *Logician-XII*) and **Markus Vellus** carries both a dedicated 2D portrait (`portrait_sentinel.jpg`, `portrait_justiciar.jpg`, `portrait_logician.jpg`, `portrait_markus_vellus_1796062837862.jpg`) and a live `<CharacterStage3D />` rig. At the **Tutored** competence tier (`52+`) or `speculator` investiture, Markus terminates the provisional construct and locks the companion selector under **§2.10**:
+
+![Sentinel-IV — Provisional Chancery Construct](../src/assets/images/portrait_sentinel.jpg)
+
+![Justiciar-VII — Provisional Chancery Construct](../src/assets/images/portrait_justiciar.jpg)
+
+![Logician-XII — Provisional Chancery Construct](../src/assets/images/portrait_logician.jpg)
 
 1. **Illustrated Explanations (`POST /api/companion-lore`):** Answer any inquiry on *Lex Atlantis* doctrine, purpose, or history, pairing the relevant plate inside **`ImperialDioramaCanvas`** (60fps Astrolabe, Aether Rain, Embers, Holo-Scan overlays + `.png` export).
 2. **Alignment-Adaptive Motivation:** Tracks your live moral standing (`-100` to `+100`) without breaking character: **Iron (`≤ -25`)** urges shadow leverage and consolidation; **Pragmatic (`-24 … +24`)** urges calculated realpolitik; **Clemency (`≥ +25`)** urges constitutional legitimacy and consensual unity.
@@ -66,9 +72,9 @@ Located in **Codex → Architect & Judges** (`POST /api/architect-propose` + `sr
 
 > *Markus Vellus:* "A petty magistrate pulls every lever by hand and collapses by Cycle Ten. An Imperator commands **Swarms** — specialized cells bound by Byzantine Fault-Tolerant quorums so no bribed agent can poison a verdict — backed by a standing **Operative Cadre** bleeding rival capitals every cycle."
 
-Chartered under **§4.4** and audited under **§5.3**, Swarms pool `2–5` autonomous agents (`AutonomousAgent`) across **Polity → Swarm Board**, **Top HUD → Swarms**, **Global War Table**, and **6×5 Tactical Combat**:
+Chartered under **§4.4** and audited under **§5.3**, Swarms unlock at Stage 5 (`hegemon`) and pool `2–5` autonomous agents (`AutonomousAgent`) across **Polity → Swarm Board**, **Top HUD → Swarms**, **Global War Table**, and **3D Turn-Based AP Combat (`CombatArena3D`)**:
 
-- **Interactive SVG `@mention` Graph & Multi-LLM Deliberation (`POST /api/swarm-deliberate`):** Routes directives such as `@TF-UMBRA destabilize #europa` or `@Aurelia-VII` across Polity, War Room, Council BFT, Arena Link, and Shadow Cell channels, distributing agent turns across configured LLMs in parallel (with deterministic offline parity) and deploying Swarm Strike operatives + `0 AP` Swarm Overwatch onto the 6×5 grid.
+- **Interactive SVG `@mention` Graph & Multi-LLM Deliberation (`POST /api/swarm-deliberate`):** Routes directives such as `@TF-UMBRA destabilize #europa` or `@Aurelia-VII` across Polity, War Room, Council BFT, Arena Link, and Shadow Cell channels, distributing agent turns across configured LLMs in parallel (with deterministic offline parity) and deploying Swarm Strike operatives + `0 AP` **Swarm Overwatch** inside `CombatArena3D`.
 
 ### 1. The Nine Doctrinal Specialties
 Every autonomous agent carries one of nine specialties, granting strategic potency plus a two-ability combat kit and preferred elemental prime:
@@ -108,7 +114,7 @@ flowchart LR
   HAND --> SOV[Sovereign Accepts Handoff\nPotency Bonus on Next Move]
 ```
 
-- **Five Cross-Theater Chains:** **Coordinated Destabilize** (Geopolitics → Battle) · **Crisis Counter-Sweep** (War Room → Council) · **Scandal & Tribunal Chain** (Shadow → BFT) · **Sanctuary Aether Surge** (Polity → Armory) · **Praetorian Arena Strike** (Polity → 6×5 Grid).
+- **Five Cross-Theater Chains:** **Coordinated Destabilize** (Geopolitics → Battle) · **Crisis Counter-Sweep** (War Room → Council) · **Scandal & Tribunal Chain** (Shadow → BFT) · **Sanctuary Aether Surge** (Polity → Armory) · **Praetorian Arena Strike** (Polity → `CombatArena3D`).
 - **Byzantine Fault Isolation (§5.3):** Members seal `APPROVE`, `VETO`, or `EQUIVOCATE`; `runBftConsensus()` isolates equivocation in the Witness Chain whenever an Integrity or Vetting arbiter sits in the quorum.
 - **Timed Handoff Artifacts:** **Recon Vector** (flanking advantage), **Scandal Dossier** (Council prosecution), **Statutory Writ** (ready-to-enact law), **Aether Convoy** (resource shipment), **Assimilation Seed** (doctrinal payload).
 
@@ -171,31 +177,38 @@ Verified phases can append up to two additional ratified compression tokens (`LE
 
 ---
 
-## VII. Interactive 16-Suite Demo Walkthrough & Headless Verification
+## VII. Interactive Demo Walkthrough, Verification Suites & E2E Playthroughs
 
-Launch **Watch Demo & Test** from the **Title Screen**, **Pause Menu**, or **Codex → Guide & Reference** — both a narrated showcase (`1×`/`2×`/`Fast` speed, clean state restore on exit) and a live 16-suite assertion runner:
+Launch **Watch Demo & Test** from the **Pause Menu**, **Title Screen Footer**, or **Codex → Guide & Reference** — both a narrated showcase (`1×`/`2×`/`Fast` speed, clean state restore on exit) and a live assertion runner exercising the 5-Stage Guided Loop, **AP-Only 3D Combat (`CombatArena3D`)**, and **2D + 3D Character Galleries**:
 
 | Suite | Theater / View | Live Features Exercised & Asserted |
 | :---: | :--- | :--- |
-| **1** | Polity (`Citizens`) | Sovereign profile, traits, 6 stats, 6 civic skills, autonomous citizen seeding |
+| **1** | Polity (`Citizens`) | Sovereign profile, traits, playable stat floors (`INT/CHA ≥ 5`), 6 civic skills, autonomous citizen seeding |
 | **2** | Global War Table | 10 nations, `§A.7` AMS Trade Corridor & 5% tax, live AI regulation crisis & countermeasure |
-| **3** | Polity (`Offices`) | Mission 1 Vetting (`§9999.9999`), Civis promotion, 5-seat BFT Office election, polity ticks |
-| **4** | Council (`Audience Hall`) | Formal audiences with **The Imperator**, **Consilium Legis**, & **Manus Velium** |
+| **3** | Polity (`Offices`) | Stage 1 Vetting (`§9999.9999`, 4 inquiries + 3D AP duel), Civis promotion (`20%` Dom), 5-seat BFT Office election |
+| **4** | Council (`Audience Hall`) | Formal audiences with **The Imperator Throne**, **Consilium Legis**, & **Manus Velium (§2.10)** |
 | **5** | Armory & Bazaar | Bazaar Buy & Barter transactions, Skill Tree node unlock, *Lex Atlantis* statute enactment |
-| **6** | Polity (`House & Lineage`) | Civic bonding, Marriage, Heir birth & tutoring, Family Debate, War Beast taming, Ally |
-| **7** | 6×5 Combat Arena | Gladiator Games 4-unit squad deployment, Tactical Guidance, grid movement & combo strike |
+| **6** | Polity (`House & Lineage`) | Civic bonding, Marriage, Heir birth & tutoring, **2D + 3D Spouse & Heir cards**, Family Debate, War Beast taming |
+| **7** | `CombatArena3D` (AP-Only) | Gladiator Games 4-unit squad deployment, Companion Guidance, Swarm Overwatch, 3D tile movement & combo strike |
 | **8** | Codex (`Companion Guide`) | Arena victory, 6 illustrated chapters, animated diorama, alignment motivation & on-request advice |
 | **9** | Envoy (`LLM Engine`) | Live `HTTP 200` `/api/llm-config`, Gemini standard default, OpenAI-compatible routing, zero client key UI |
 | **10** | Codex (`Architect & Judges`) | Synthetic bug injection & auto-repair + user-permitted Architect rewrite |
-| **11** | Codex (`Guide & Reference`) | Multi-slot Save/Load, portable `.json` export/import round-trip, unified searchable guide |
+| **11** | Codex (`Guide & Reference`) | Multi-slot Save/Load, portable `.json` export/import round-trip, unified searchable guide (`91` plates) |
 | **12** | Polity (`Servitude`) | *Manciparius* slave economy, phrenology grading & genetic purity |
 | **13** | Torture Dungeon | Interrogation, propaganda broadcast & *Zersetzung* decomposition |
-| **14** | Beast Laboratory | *Venatio*, beast laboratory & *Legio Superorganico* muster |
+| **14** | Beast Laboratory | Beast laboratory, splicing, cross-breeding & *Legio Superorganico* muster |
 | **15** | Operative Cadre | Operative roles & foreign government infiltration |
-| **16** | Faith & Deeds | Faith of Atlantis, clemency path & Deeds Ledger |
+| **16** | Faith & Deeds | Faith of Atlantis, *Divus* under §2.10, clemency path & Deeds Ledger |
 
 ```bash
-npx --yes tsx --test src/game/combatEngine.test.ts src/game/strategyEngine.test.ts src/game/polityEngine.test.ts src/game/saveSystem.test.ts src/game/worldArchitect.test.ts src/game/audienceEngine.test.ts src/game/demoWalkthrough.test.ts
+# Type-check & production build
+npm run lint && npm run build
+
+# Overhaul acceptance, doctrine fidelity, documentation & artwork tests
+./node_modules/.bin/tsx --test --test-timeout=15000 src/game/docs.test.ts src/game/artwork.test.ts src/game/doctrineFidelity.test.ts src/game/overhaulAcceptance.test.ts
+
+# Full CDP-driven headless-Chrome E2E suite (native headless Chrome on macOS, or --swiftshader)
+node tests/e2e/run-e2e.mjs --build
 ```
 
 ---
@@ -216,7 +229,7 @@ npx --yes tsx --test src/game/combatEngine.test.ts src/game/strategyEngine.test.
 | Autonomous Architect, Council of Judges & bug auditor | `src/game/worldArchitect.ts` |
 | Swarm engine, BFT quorum, handoffs & Companion tour | `src/game/swarmEngine.ts`, `src/game/companionGuide.ts`, `src/components/SwarmCommandPanel.tsx` |
 | Language Forge (§17.1) & Operative Cadre | `src/game/languageForgeEngine.ts`, `src/game/operativeEngine.ts` |
-| Live 16-suite Demo Walkthrough & documentation tests | `src/game/demoWalkthrough.test.ts`, `src/game/docs.test.ts` |
+| Live 16-suite Demo Walkthrough, doctrine & acceptance tests | `src/game/demoWalkthrough.test.ts`, `src/game/docs.test.ts`, `src/game/doctrineFidelity.test.ts`, `src/game/overhaulAcceptance.test.ts`, `src/game/redTeamOverhaul.test.ts` |
 | Unit verification suites | `src/game/swarmEngine.test.ts`, `src/game/companionGuide.test.ts`, `src/game/worldArchitect.test.ts` |
 
 - See also: [`docs/artwork-gallery.md`](artwork-gallery.md), [`docs/lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md)

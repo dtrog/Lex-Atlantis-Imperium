@@ -5,6 +5,7 @@
  * they perish.
  */
 import type { CampaignState, Slave } from './types';
+import { canUseStageGatedFeature } from './actionGating';
 import { depositAtrocityDebt } from './atrocityDebt';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -111,6 +112,8 @@ export function sellSlave(
 export function buySlave(
   campaign: CampaignState
 ): { state: CampaignState; ok: boolean; message: string } {
+  const gate = canUseStageGatedFeature(campaign);
+  if (!gate.allowed) return { state: campaign, ok: false, message: gate.reason };
   if (campaign.dinarii < SLAVE_MARKET_PRICE) {
     return { state: campaign, ok: false, message: `A slave costs ${SLAVE_MARKET_PRICE} DA (have ${campaign.dinarii}).` };
   }

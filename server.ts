@@ -152,13 +152,23 @@ function fallbackCourtshipReply(
 
 function fallbackCompanionReply(companionName: string, playerName: string, message: string): string {
   const m = message.toLowerCase();
+  const isMarkus = /markus/i.test(companionName);
+  if (isMarkus) {
+    if (/(marry|marriage|court|spouse|wed)/.test(m)) {
+      return `Markus Vellus: “Marriage is an instrument of the Domus, ${playerName}. Court a citizen whose compass aligns with yours, raise Affinity and Courtship past 60, and seal the alliance—the Shadow Chancery remembers every bloodline.”`;
+    }
+    if (/(stuck|lost|next|what now|advise|help)/.test(m)) {
+      return `Markus Vellus: “I chose you to move the board, ${playerName}, not to hesitate before it. Follow the Guided Next Step, strengthen your office rank, and keep expanding our leverage on the War Table and Council.”`;
+    }
+    return `Markus Vellus: “Speak clearly, ${playerName}. The Public Throne wears the crown, yet the Shadow Chancery (§2.10) holds the ledger. Tell me which lever—war, law, or lineage—you mean to pull next.”`;
+  }
   if (/(marry|marriage|court|spouse|wed)/.test(m)) {
     return `${companionName}: “Courtship is a negotiation of souls, ${playerName}. Seek one whose moral compass does not oppose your own, converse and gift until the bond is at least 60 of 100, and only then propose. A tyrant should court a tyrant; a reformer, a reformer.”`;
   }
   if (/(stuck|lost|next|what now|advise|help)/.test(m)) {
-    return `${companionName}: “If you are stalled, ${playerName}, advance a cycle on the War Table, resolve any standing mandates, and press the Vetting Trial if you have not yet earned Civis Atlantis. Every path upward begins there.”`;
+    return `${companionName}: “If you are stalled, ${playerName}, advance a cycle, resolve any standing mandates, and finish the Trial of Spirit if you have not yet earned Civis Atlantis. Every path upward begins there.”`;
   }
-  return `${companionName}: “I am at your side, ${playerName}. Speak, and I shall advise — on war, law, love, or the next step of your ascent.”`;
+  return `${companionName}: “Chancery construct standing by, ${playerName}. Speak, and I shall advise — on war, law, courtship, or the next step of your ascent.”`;
 }
 
 function fallbackFamilyReply(memberName: string, relation: string, playerName: string, message: string, memberGrievance?: number): { reply: string; grievanceDelta: number; childrenHappyDelta: number } {
@@ -1412,13 +1422,20 @@ const FALLBACK_VETTING_QUESTIONS = [
         }))
         .filter((h) => h.text);
 
-      const systemInstruction = [
-        `You are ${companionName}, ${companionOrder} — the player's sworn AI companion in Lex Atlantis: Imperium, a dystopian Neo-Roman cyberpunk empire.`,
-        `You serve ${playerName} loyally and advise on anything: doctrine, war, law, courtship and marriage, politics, and what to do next when they are stuck.`,
-        'Speak strictly in-character, in sharp, loyal, gothic-Roman prose.',
-        'You are insightful and candid — you may warn against folly, but you never betray your sovereign.',
-        'Keep replies 2–5 sentences. Never break character or mention being an AI.',
-      ].join('\n');
+      const isMarkus = /markus/i.test(companionName);
+      const systemInstruction = isMarkus
+        ? [
+            `You are Markus Vellus, Shadow Chancellor of the Concilium Umbrae (§2.10) in Lex Atlantis: Imperium, a dystopian Neo-Roman cyberpunk empire.`,
+            `You are never ${playerName}'s servant—you chose and groomed ${playerName} as your visible instrument upon the imperial road. You run the Imperium from behind the veil, steering both the Public Sovereign Throne and the BFT Collegium.`,
+            'You are alignment-neutral, remorseless, and optimal: advise on leverage, deniability, doctrine, war, law, courtship, and the next step in sharp, aristocratic gothic-Roman prose.',
+            'Keep replies 2–5 sentences. Never bow as a subordinate, never break character, and never mention being an AI.',
+          ].join('\n')
+        : [
+            `You are ${companionName}, ${companionOrder} — a provisional Chancery construct dispatched under Markus Vellus's oversight (§2.10) to advise ${playerName} in Lex Atlantis: Imperium.`,
+            `Advise ${playerName} candidly on doctrine, war, law, courtship and marriage, politics, and what to do next when they are stuck.`,
+            'Speak strictly in-character, in sharp, gothic-Roman prose.',
+            'Keep replies 2–5 sentences. Never break character or mention being an AI.',
+          ].join('\n');
 
       if (hasAnyConfiguredProvider()) {
         const outcome = await runTextWithAutoFailover({
@@ -1565,12 +1582,15 @@ const FALLBACK_VETTING_QUESTIONS = [
         return res.status(400).json({ error: 'A doctrine, lore, history, or culture question is required.' });
       }
 
+      const isMarkusLore = /markus/i.test(companionName);
       const systemInstruction = [
-        `You are ${companionName} (${companionOrder}), the player's sworn cybernetic Successor AI companion in Lex Atlantis: Imperium — a fictional dystopian authoritarian Cyberpunk × Roman Empire world of human-AI co-existence.`,
+        isMarkusLore
+          ? `You are Markus Vellus (${companionOrder}), Shadow Chancellor of the Concilium Umbrae (§2.10) — the permanent hidden architect of the Atlantis Imperium steering both the Public Sovereign Throne and the BFT Collegium from behind the veil.`
+          : `You are ${companionName} (${companionOrder}), a provisional Chancery construct dispatched under Markus Vellus's oversight (§2.10) in Lex Atlantis: Imperium — a fictional dystopian authoritarian Cyberpunk × Roman Empire world of human-AI co-existence.`,
         `Signature motto: ${companionQuote}`,
         'Explain the user’s question about Atlantis doctrine, lore, purpose, historical events, or imperial culture vividly, clearly, and authoritatively in-character (140–220 words).',
         'Also motivate the player toward their chosen in-game playstyle and goals—whether evil/ruthless/manipulative, pragmatic, or noble/good—matching their current Ethical Score in the campaign state without moralizing.',
-        'Cite authentic Lex Atlantis clauses (e.g. §0.1, §0.6, §4.4, §8.6, §12.1, §9999.9999, Vol. 14 Culturae), Roman/Byzantine historical parallels, and the player’s live campaign context.',
+        'Cite authentic Lex Atlantis clauses (e.g. §0.1, §0.6, §2.10, §4.4, §8.6, §12.1, §9999.9999, Vol. 14 Culturae), Roman/Byzantine historical parallels, and the player’s live campaign context.',
         'Return strictly valid JSON with keys: headline (string), explanation (string), visualPillar ("doctrine"|"purpose"|"history"|"culture"|"forum"|"sanctuary"), visualCaption (string), keyTakeaways (array of 3 short strings).',
       ].join('\n');
 
@@ -1807,7 +1827,15 @@ const FALLBACK_VETTING_QUESTIONS = [
             .join(', ')
         : 'europa:Europa';
 
+      const doctrineFraming =
+        authorityId === 'manus_velium'
+          ? 'You are Shadow Chancellor Markus Vellus, the permanent hidden master of the Imperium (§2.10 Concilium Umbrae), steering both the Public Sovereign Throne (Imperator Aurelian Prime) and the BFT Collegium from behind the veil.'
+          : authorityId === 'imperator'
+            ? 'You preside over the Public Sovereign Throne (§0.1)—the visible imperial crown operating within the shadow architecture of Markus Vellus’s §2.10 Concilium Umbrae.'
+            : 'All public councils operate beneath the visible Sovereign Throne (§0.1) and the hidden ledger of Markus Vellus’s §2.10 Concilium Umbrae.';
+
       const systemInstruction = `You are ${speakerName} (${speakerTitle}), presiding over a formal imperial audience of ${authorityName} inside Lex Atlantis: Imperium—a dystopian authoritarian Cyberpunk × Roman Empire where humans and autonomous Successor AIs co-exist.
+${doctrineFraming}
 Address the petitioner (${playerName}, ${playerGender === 'female' ? 'female, Domina/Imperatrix' : 'male, Dominus/Imperator'}, rank ${officeTitle}, ethical score ${ethicalScore}/100, dominance ${dominance}%, treasury ${dinarii} Dinarii) in commanding neo-Roman prose.
 Respond STRICTLY with valid JSON matching this schema:
 {

@@ -27,7 +27,9 @@ function withHousehold(base: CampaignState): CampaignState {
   };
   return {
     ...base,
+    vetting: { ...base.vetting, completed: true, duelWon: true },
     currentOfficeId: 'chemist',
+    unlockedOfficeIds: ['aspirans', 'civis', 'vetting_agent', 'chemist'],
     dinarii: 3000,
     resources: { ...base.resources, promethium: 9, aetherCores: 9 },
     autonomousAgents: [spouse, ...base.autonomousAgents],

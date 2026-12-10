@@ -12,6 +12,7 @@ import { registerTests as registerTier1 } from './tier1-features.e2e.mjs';
 import { registerTests as registerTier2 } from './tier2-boundaries.e2e.mjs';
 import { registerTests as registerTier3 } from './tier3-combinations.e2e.mjs';
 import { registerTests as registerTier4 } from './tier4-scenarios.e2e.mjs';
+import { registerTests as registerOverhaulPlaythrough } from './overhaul-playthrough.e2e.mjs';
 
 function parseArgs(argv) {
   const opts = {
@@ -70,6 +71,7 @@ async function main() {
   registerTier2(register);
   registerTier3(register);
   registerTier4(register);
+  registerOverhaulPlaythrough(register);
 
   const selected = allTests.filter((tc) => {
     if (!opts.tiers.has(tc.tier)) return false;

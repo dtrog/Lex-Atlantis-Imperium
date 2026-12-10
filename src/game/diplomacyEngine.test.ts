@@ -26,7 +26,15 @@ const PROFILE = {
   traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
 };
 
-const fresh = (): CampaignState => createInitialCampaign(PROFILE);
+const fresh = (): CampaignState => {
+  const base = createInitialCampaign(PROFILE);
+  return {
+    ...base,
+    vetting: { ...base.vetting, completed: true, duelWon: true },
+    currentOfficeId: 'civis',
+    unlockedOfficeIds: ['aspirans', 'civis'],
+  };
+};
 
 test('new nations with leader dossiers are seeded', () => {
   const state = fresh();
@@ -82,7 +90,7 @@ test('power plants generate energy and upgrade tiers', () => {
 
 test('the first Aether Coil is buildable before the Scientist office', () => {
   const state = fresh();
-  assert.equal(state.currentOfficeId, 'aspirans');
+  assert.equal(state.currentOfficeId, 'civis');
   const built = expandPowerPlant(state, 1);
   assert.equal(built.ok, true, built.message);
   assert.equal(built.state.powerPlants.length, 1);

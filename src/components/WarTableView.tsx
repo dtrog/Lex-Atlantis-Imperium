@@ -5,6 +5,8 @@ import { counselOnThreat, type ThreatApproach, type ThreatCounsel } from '../gam
 import { assessMissionPlan } from '../game/missionPlannerEngine';
 import { suggestNextOffice } from '../game/polityEngine';
 import { canPerformAction } from '../game/actionGating';
+import { canAccessStageFeature, deriveProgressionStage } from '../game/progressionGuide';
+import { getCharacterPortrait } from '../game/characterPortraits';
 import { PROPAGANDA_TECHNIQUES } from '../game/propagandaEngine';
 import { moralAlignment } from '../game/morality';
 import { doctrineLabel } from '../game/infiltrationEngine';
@@ -12,6 +14,8 @@ import { computeLegioStrength } from '../game/beastLabEngine';
 import { AMS_REVISED_ALLOCATION } from '../game/optimizedCodex';
 import { computeImperiumSurvivalScore, imperatorRaidReaction } from '../game/strategyEngine';
 import { CampaignState, GeopoliticalNewsEvent, MissionType, NationState, SleeperOrder } from '../game/types';
+import { CharacterStage3D } from './CharacterStage3D';
+import type { HumanoidArchetype } from './scene3d';
 import { BellumTotaleEmblem, EnergyEmblem, EspionageEmblem, SleeperCellEmblem, SlaverEmblem, WonderWeaponEmblem } from './FeatureEmblems';
 
 interface WarTableViewProps {
@@ -204,6 +208,39 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
     .filter((r) => r.active)
     .reduce((acc, r) => acc + r.netYield, 0);
 
+  const stage = deriveProgressionStage(campaign);
+  const isHegemon = stage === 'hegemon';
+  const showNewsWire = canAccessStageFeature(campaign, 'news_wire');
+  const showFiveYearPlans = isHegemon;
+  const showBellumTotale = isHegemon;
+  const showPropaganda = isHegemon;
+  const showInfiltration = isHegemon;
+  const legioStrength = computeLegioStrength(campaign);
+  const showLegio = isHegemon && legioStrength > 0;
+  const showSwarmStrike = isHegemon && (campaign.swarms ?? []).length > 0;
+  const showShadowScheme = isHegemon && canPerformAction(campaign, 'shadow_scheme').allowed;
+  const showSleeperCells = isHegemon && canPerformAction(campaign, 'plant_sleeper_cell').allowed;
+  const showSlaveRaids =
+    canAccessStageFeature(campaign, 'slave_economy') &&
+    (isHegemon || canPerformAction(campaign, 'enslave').allowed);
+  const showEspionage = isHegemon && canPerformAction(campaign, 'spy_mission').allowed;
+  const canDeclareAlliance = canPerformAction(campaign, 'declare_alliance').allowed;
+  const canDeclareWar = canPerformAction(campaign, 'declare_war').allowed;
+  const showAllianceBtn =
+    canDeclareAlliance && selectedNation.stance !== 'allied' && selectedNation.stance !== 'subjugated';
+  const showWarBtn =
+    canDeclareWar && selectedNation.stance !== 'hostile' && selectedNation.stance !== 'subjugated';
+  const showCovertOps = isHegemon;
+
+  const markusPortraitSrc = getCharacterPortrait('markus');
+  const nationLeaderPortraitSrc = getCharacterPortrait('nationLeader', { id: selectedNation.id });
+  const nationLeaderArchetype: HumanoidArchetype =
+    selectedNation.stance === 'hostile'
+      ? 'barbarian_warlord'
+      : selectedNation.stance === 'allied'
+        ? 'councillor'
+        : 'infiltrator';
+
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 h-full">
       {/* Left 8 Columns: Interactive Hand-Drawn World War Map & AMS Market Strip */}
@@ -322,12 +359,22 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
         {/* Markus Vellus Contextual Dispatch & Active Trade Routes */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
           <div className="md:col-span-7 gothic-panel rounded-md p-4 flex items-start gap-3.5">
-            <img
-              src={ASSET_PATHS.markusPortrait}
-              alt="Shadow Chancellor Markus Vellus"
-              referrerPolicy="no-referrer"
-              className="w-16 h-16 rounded object-cover border border-[#7A613F] shrink-0"
-            />
+            <div className="flex items-center gap-2 shrink-0">
+              <img
+                src={markusPortraitSrc}
+                alt="Shadow Chancellor Markus Vellus"
+                referrerPolicy="no-referrer"
+                className="w-16 h-20 rounded object-cover border border-[#7A613F]"
+              />
+              <CharacterStage3D
+                characterId="wartable-markus"
+                archetype="markus"
+                width={64}
+                height={80}
+                label="Shadow Chancellor Markus Vellus"
+                fallbackImageSrc={markusPortraitSrc}
+              />
+            </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-xs text-[#C89B54]">
                 <span className="font-display font-bold">Markus Vellus</span>
@@ -386,7 +433,8 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
           </div>
         </div>
 
-        {/* Live AI Regulation & Geopolitics News Wire (Fictional Legio Counter-Policy Operations) */}
+        {/* Live AI Regulation & Geopolitics News Wire (Hegemon / Stage 5) */}
+        {showNewsWire && (
         <section className="gothic-panel rounded-md p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#3B322B] pb-3">
             <div>
@@ -637,6 +685,8 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               </div>            </div>
           )}
         </section>
+        )}
+        {showFiveYearPlans && (
         <section className="gothic-panel rounded-md p-4 space-y-3">
           <div className="border-b border-[#3B322B] pb-2.5">
             <h3 className="font-display text-sm uppercase tracking-wider text-[#F5DBA0] flex items-center gap-1.5">
@@ -690,8 +740,10 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
             </div>
           )}
         </section>
+        )}
 
         {/* Total War — Destroy the Barbarian Conventions (no war crimes in Atlantis) */}
+        {showBellumTotale && (
         <section className="gothic-panel rounded-md p-4 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
@@ -711,6 +763,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
             />
           </div>
         </section>
+        )}
       </div>
 
       {/* Right 4 Columns: Selected Nation Dossier & Strategic Operations */}
@@ -778,15 +831,21 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
           </div>
 
           <div className="gothic-surface p-3 rounded text-xs flex items-center gap-3">
-            <img
-              src={
-                selectedNation.stance === 'hostile'
-                  ? ASSET_PATHS.barbarianPortrait
-                  : ASSET_PATHS.councillorPortrait
-              }
-              alt={selectedNation.regulatorName}
-              className="w-12 h-12 rounded object-cover border border-[#4A3E33] shrink-0"
-            />
+            <div className="flex items-center gap-2 shrink-0">
+              <img
+                src={nationLeaderPortraitSrc}
+                alt={selectedNation.regulatorName}
+                className="w-14 h-[72px] rounded object-cover border border-[#4A3E33]"
+              />
+              <CharacterStage3D
+                characterId={`wartable-leader-${selectedNation.id}`}
+                archetype={nationLeaderArchetype}
+                width={58}
+                height={72}
+                label={selectedNation.regulatorName}
+                fallbackImageSrc={nationLeaderPortraitSrc}
+              />
+            </div>
             <div className="min-w-0 flex-1 space-y-0.5">
               <div className="flex items-center justify-between">
                 <span className="text-[#A39887]">Chief Regulator / Warlord</span>
@@ -847,9 +906,10 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
           </div>
 
           {/* Diplomacy, Energy & Covert Operations */}
+          {(selectedNation.stance === 'allied' || showCovertOps) && (
           <div className="space-y-2">
             <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
-              Diplomacy, Energy & Covert Operations
+              {selectedNation.stance === 'allied' ? 'Allied Energy & Tech Exchange' : 'Covert Operations'}
             </h4>
             <div className="grid grid-cols-2 gap-2">
               {selectedNation.stance === 'allied' ? (
@@ -905,8 +965,10 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               )}
             </div>
           </div>
+          )}
 
           {/* Propaganda & State Control */}
+          {showPropaganda && (
           <div className="space-y-2">
             <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
               Propaganda & State Control
@@ -947,8 +1009,10 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               </button>
             </div>
           </div>
+          )}
 
           {/* Infiltration & Subversion — spies, saboteurs, rewritten laws, swayed opinion */}
+          {showInfiltration && (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
@@ -970,15 +1034,20 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                 <button type="button" onClick={() => onInfiltrateGovernment(selectedNation.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
                   Send Spies & Saboteurs (120 DA)
                 </button>
-                <button type="button" disabled={(selectedNation.infiltration ?? 0) < 50} onClick={() => onRewriteForeignLaws(selectedNation.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0] disabled:opacity-40">
-                  Rewrite Laws
-                </button>
-                <button type="button" disabled={(selectedNation.infiltration ?? 0) < 30} onClick={() => onSwayPublicOpinion(selectedNation.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40">
-                  Sway Opinion
-                </button>
+                {(selectedNation.infiltration ?? 0) >= 50 && (
+                  <button type="button" onClick={() => onRewriteForeignLaws(selectedNation.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
+                    Rewrite Laws
+                  </button>
+                )}
+                {(selectedNation.infiltration ?? 0) >= 30 && (
+                  <button type="button" onClick={() => onSwayPublicOpinion(selectedNation.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
+                    Sway Opinion
+                  </button>
+                )}
               </div>
             </div>
           </div>
+          )}
 
           {/* Benevolent Diplomacy — the gentle path */}
           {selectedNation.stance !== 'allied' && selectedNation.stance !== 'subjugated' && (
@@ -998,8 +1067,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
           )}
 
           {/* Legio Superorganico — unleash bred & mutated monsters on a nation */}
-          {(() => {
-            const legioStrength = computeLegioStrength(campaign);
+          {showLegio && (() => {
             const feral = campaign.legioHunger >= 80;
             return (
               <div className="space-y-2">
@@ -1023,26 +1091,22 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                     {campaign.prisoners.length > 0 && (
                       <button type="button" onClick={() => onFeedLegio('enemies')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Feed on Prisoners</button>
                     )}
-                    <button type="button" onClick={() => onFeedLegioCivilians(selectedNation.id)} disabled={selectedNation.stance === 'subjugated'} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] disabled:opacity-40">Feed on Civilians</button>
+                    {selectedNation.stance !== 'subjugated' && (
+                      <button type="button" onClick={() => onFeedLegioCivilians(selectedNation.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Feed on Civilians</button>
+                    )}
                     {feral && (
                       <button type="button" onClick={() => onReleaseFeralLegio(selectedNation.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#B83232] bg-[#2B1517] text-[#F08E8E]">Release Feral Legio</button>
                     )}
                   </div>
                 </div>
-                {legioStrength > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    <button type="button" onClick={() => onDeployLegio(selectedNation.id, 'fear')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
-                      Unleash Fear
-                    </button>
-                    <button type="button" onClick={() => onDeployLegio(selectedNation.id, 'destruction')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
-                      Unleash Destruction
-                    </button>
-                  </div>
-                ) : (
-                  <span className="text-[10px] text-[#8B7B63] italic">
-                    Breed, mutate and clone war-stock in the Beast Laboratory to muster a Legio.
-                  </span>
-                )}
+                <div className="flex flex-wrap gap-1.5">
+                  <button type="button" onClick={() => onDeployLegio(selectedNation.id, 'fear')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
+                    Unleash Fear
+                  </button>
+                  <button type="button" onClick={() => onDeployLegio(selectedNation.id, 'destruction')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                    Unleash Destruction
+                  </button>
+                </div>
               </div>
             );
           })()}
@@ -1050,7 +1114,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
           {/* Direct Combat & Political Operations */}
           <div className="space-y-2">
             <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
-              Imperial Directives
+              Imperial Directives (3D AP Combat)
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-2">
@@ -1060,7 +1124,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                   onClick={() => onLaunchMission(selectedNation.id, 'siege')}
                   className="w-full px-3.5 py-2.5 bg-[#8E2525] text-[#FAF2E4] font-display font-bold text-xs uppercase tracking-wider rounded hover:bg-[#A82E2E] transition-colors text-left flex items-center justify-between"
                 >
-                  <span>Launch Tactical Siege</span>
+                  <span>Launch 3D AP Tactical Siege</span>
                   <span className="font-mono-num text-[11px] opacity-90">+18% Dom</span>
                 </button>
               )}
@@ -1071,12 +1135,12 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                   onClick={() => onLaunchMission(selectedNation.id, 'assassination')}
                   className="w-full px-3.5 py-2.5 bg-[#2A1F2D] text-[#E6C7F5] border border-[#6E487D] font-display font-bold text-xs uppercase tracking-wider rounded hover:border-[#B778D6] transition-colors text-left flex items-center justify-between"
                 >
-                  <span>Assassinate Chief Regulator</span>
+                  <span>Assassinate Chief Regulator (3D AP)</span>
                   <span className="font-mono-num text-[11px]">Rare Drop</span>
                 </button>
               )}
 
-              {selectedNation.stance !== 'subjugated' && (campaign.swarms ?? []).length > 0 && (
+              {selectedNation.stance !== 'subjugated' && showSwarmStrike && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1101,7 +1165,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                 </button>
               )}
 
-              {selectedNation.stance !== 'subjugated' && (
+              {selectedNation.stance !== 'subjugated' && showShadowScheme && (
                 <button
                   type="button"
                   disabled={campaign.dinarii < 85}
@@ -1114,7 +1178,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               )}
 
               {/* Manus Velium Sleeper Cells — activate & command sabotage / terror */}
-              {selectedNation.stance !== 'subjugated' && (
+              {selectedNation.stance !== 'subjugated' && showSleeperCells && (
                 <div className="space-y-1.5 pt-2 border-t border-[#3B322B]">
                   <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
                     <SleeperCellEmblem className="w-4 h-4" /> Manus Velium Sleeper Cells
@@ -1189,7 +1253,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               )}
 
               {/* Servitude — order or join slave raids (Manciparius-V, kin of Examinator-III) */}
-              {selectedNation.stance !== 'subjugated' && (
+              {selectedNation.stance !== 'subjugated' && showSlaveRaids && (
                 <div className="space-y-1.5 pt-2 border-t border-[#3B322B]">
                   <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
                     <SlaverEmblem className="w-4 h-4" /> Servitude (Manciparius-V)
@@ -1233,7 +1297,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               )}
 
               {/* Espionage — gather intelligence or blackmail enemy politicians */}
-              {selectedNation.stance !== 'subjugated' && (
+              {selectedNation.stance !== 'subjugated' && showEspionage && (
                 <div className="space-y-1.5 pt-2 border-t border-[#3B322B]">
                   <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
                     <EspionageEmblem className="w-4 h-4" /> Manus Velium Espionage
@@ -1273,35 +1337,29 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  disabled={
-                    selectedNation.stance === 'allied' ||
-                    selectedNation.stance === 'subjugated' ||
-                    campaign.dinarii < 150 ||
-                    !canPerformAction(campaign, 'declare_alliance').allowed
-                  }
-                  title={canPerformAction(campaign, 'declare_alliance').reason || undefined}
-                  onClick={() => onDeclareAlliance(selectedNation.id)}
-                  className="px-3 py-2 bg-[#142622] text-[#7CE0C9] border border-[#2F6E60] text-xs rounded hover:border-[#4DC4A8] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                >
-                  Forge Alliance (150)
-                </button>
-                <button
-                  type="button"
-                  disabled={
-                    selectedNation.stance === 'hostile' ||
-                    selectedNation.stance === 'subjugated' ||
-                    !canPerformAction(campaign, 'declare_war').allowed
-                  }
-                  title={canPerformAction(campaign, 'declare_war').reason || undefined}
-                  onClick={() => onDeclareWar(selectedNation.id)}
-                  className="px-3 py-2 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] text-xs rounded hover:border-[#B83232] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                >
-                  Declare War
-                </button>
-              </div>
+              {(showAllianceBtn || showWarBtn) && (
+                <div className="grid grid-cols-2 gap-2">
+                  {showAllianceBtn && (
+                    <button
+                      type="button"
+                      disabled={campaign.dinarii < 150}
+                      onClick={() => onDeclareAlliance(selectedNation.id)}
+                      className="px-3 py-2 bg-[#142622] text-[#7CE0C9] border border-[#2F6E60] text-xs rounded hover:border-[#4DC4A8] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    >
+                      Forge Alliance (150)
+                    </button>
+                  )}
+                  {showWarBtn && (
+                    <button
+                      type="button"
+                      onClick={() => onDeclareWar(selectedNation.id)}
+                      className="px-3 py-2 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] text-xs rounded hover:border-[#B83232] transition-colors"
+                    >
+                      Declare War
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

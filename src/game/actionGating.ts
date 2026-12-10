@@ -7,7 +7,24 @@
  * Engines call `canPerformAction` as their first guard; the UI reads the same
  * function to hide or disable buttons.
  */
-import type { AssignedMission, CampaignState, DoctrinalOfficeId } from './types';
+import type { AssignedMission, CampaignState, DoctrinalOfficeId, MissionType } from './types';
+import {
+  canAccessStageFeature,
+  canAccessStageTheater,
+  deriveProgressionStage,
+  getAllowedPolitySubTabsForStage,
+  getAllowedTheatersForStage,
+  type StageFeatureId,
+} from './progressionGuide';
+
+export {
+  canAccessStageFeature,
+  canAccessStageTheater,
+  deriveProgressionStage,
+  getAllowedPolitySubTabsForStage,
+  getAllowedTheatersForStage,
+  type StageFeatureId,
+};
 
 export type GatedActionId =
   | 'declare_war'
@@ -75,6 +92,77 @@ export function canPerformAction(campaign: CampaignState, action: GatedActionId)
     officeId,
     reason: `Requires the ${officeId} office (or an Imperial mandate).`,
   };
+}
+
+/** Vetting + optional feature-stage gate shared by non-office engine actions. */
+export function canUseStageGatedFeature(
+  campaign: CampaignState,
+  requiredFeature?: StageFeatureId
+): { allowed: boolean; reason: string } {
+  if (!campaign.vetting?.completed) {
+    return {
+      allowed: false,
+      reason: 'Complete the Trial of Spirit (Vetting) before exercising imperial authority.',
+    };
+  }
+  if (requiredFeature && !canAccessStageFeature(campaign, requiredFeature)) {
+    return {
+      allowed: false,
+      reason: `Feature "${requiredFeature}" is not unlocked at stage "${deriveProgressionStage(campaign)}".`,
+    };
+  }
+  return { allowed: true, reason: '' };
+}
+
+/** Combined stage + office gating for UI/dispatch entrypoints that must respect Trial of Spirit. */
+export function canPerformStageGatedAction(
+  campaign: CampaignState,
+  action: GatedActionId,
+  requiredFeature?: StageFeatureId
+): GatingResult {
+  const officeId = ACTION_OFFICE_REQUIREMENTS[action];
+  const stageGate = canUseStageGatedFeature(campaign, requiredFeature);
+  if (!stageGate.allowed) {
+    return { allowed: false, officeId, reason: stageGate.reason };
+  }
+  return canPerformAction(campaign, action);
+}
+
+/** Gate 3D AP combat mission launches by current ProgressionStage. */
+export function canLaunchCombatMission(
+  campaign: CampaignState,
+  missionType: MissionType
+): { allowed: boolean; reason: string } {
+  const knownMissions: readonly MissionType[] = [
+    'vetting_duel',
+    'brawl',
+    'gladiator_games',
+    'siege',
+    'assassination',
+  ];
+  if (!knownMissions.includes(missionType)) {
+    return { allowed: false, reason: `Unknown combat mission "${String(missionType)}".` };
+  }
+  const stage = deriveProgressionStage(campaign);
+  if (missionType === 'vetting_duel') {
+    return { allowed: true, reason: '' };
+  }
+  if (stage === 'vetting') {
+    return {
+      allowed: false,
+      reason: 'Complete the Trial of Spirit (Regula Octava) before entering other combat encounters.',
+    };
+  }
+  if (missionType === 'brawl') {
+    return { allowed: true, reason: '' };
+  }
+  if (stage === 'citizen') {
+    return {
+      allowed: false,
+      reason: 'Claim your first Magistrate office (Rank 2+) or reach 26% Dominance to unlock Arena & War Table combat.',
+    };
+  }
+  return { allowed: true, reason: '' };
 }
 
 /** Convey temporary office authority when an imperial mission is accepted. */

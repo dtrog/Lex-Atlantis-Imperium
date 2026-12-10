@@ -26,6 +26,9 @@ const withSlave = (): CampaignState => {
   const state = createInitialCampaign(PROFILE);
   return {
     ...state,
+    vetting: { ...state.vetting, completed: true, duelWon: true },
+    currentOfficeId: 'civis',
+    unlockedOfficeIds: ['aspirans', 'civis'],
     slaves: [
       {
         id: 'slave_test',

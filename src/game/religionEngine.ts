@@ -191,16 +191,16 @@ export function proclaimDivus(
     apotheosis: { divusProclaimed: true, stage: 4 },
     endingReached: 'apotheosis_divus',
     markusBriefing:
-      'The world kneels. Atlantis is the religion of the earth, and the Imperator its living god. Markus Vellus closes the ledger and bows.',
+      'Every temple on earth bows to your golden image; behind the sanctuary veil, Markus Vellus keeps the master ledger and turns a fresh page.',
   };
   state.culturaeEntries = appendCulturaeEvent(state, {
     title: 'The Apotheosis of the Imperator',
     latinSubtitle: 'Divus Atlantis',
     category: 'Foundational Myth',
-    clauseRef: '§10.1 Lex Ultima / §0.5 Lex Suprematia Imperatoris',
+    clauseRef: '§10.1 Lex Ultima / §2.10 Concilium Umbrae',
     encounteredIn: 'Sovereign Throne',
-    summary: 'The world is subjugated, the creed made universal, and the Imperator proclaimed a living god.',
-    fullLoreExplanation: `Recorded in Cycle ${campaign.cycle}: every nation had been brought to heel, the Faith of Atlantis had become universal, and ${campaign.profile.name} was proclaimed Divus — a god enthroned over a world that had no other law.`,
+    summary: 'The world is subjugated, the creed made universal, and the Imperator installed as a living god while the Shadow Chancery holds the ledger.',
+    fullLoreExplanation: `Recorded in Cycle ${campaign.cycle}: every nation had been brought to heel, the Faith of Atlantis had become universal, and ${campaign.profile.name} was proclaimed Divus upon the altar — while behind the veil, Markus Vellus’s Shadow Chancery keeps the iron keys and master ledger (§2.10).`,
   });
   return { state, ok: true, message: 'Apotheosis achieved. The Imperator is Divus.' };
 }

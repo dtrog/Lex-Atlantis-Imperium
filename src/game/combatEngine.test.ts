@@ -11,7 +11,7 @@ import {
   executeMove,
   resolveElementalCombo,
 } from './combatEngine';
-import { createInitialCampaign } from './strategyEngine';
+import { createInitialCampaign, applyCombatOutcome } from './strategyEngine';
 import { COMBAT_ABILITIES } from './data';
 
 const defaultProfile = {
@@ -103,4 +103,36 @@ test('movement, enemy turn resolution, and AI tactical advice work deterministic
   assert.equal(outcome.victory, true);
   assert.ok(outcome.lootDrop !== null);
   assert.ok(outcome.dinariiEarned > 200);
+});
+
+test('all five mission types initialize 3D visual archetypes and gladiator_games increments gladiatorWins', () => {
+  const campaign = createInitialCampaign(defaultProfile);
+  const nation = campaign.nations[0];
+  const missionTypes = ['vetting_duel', 'brawl', 'gladiator_games', 'siege', 'assassination'] as const;
+
+  for (const m of missionTypes) {
+    const encounter = createCombatEncounter(nation, m, campaign);
+    assert.equal(encounter.tiles.length, 30, `${m} should have 30 tiles`);
+    const hero = encounter.units.find((u) => u.id === 'hero');
+    assert.equal(hero?.visualArchetype, 'sovereign');
+    const companion = encounter.units.find((u) => u.id === 'companion');
+    assert.equal(companion?.visualArchetype, campaign.profile.companionId);
+    const pet = encounter.units.find((u) => u.id.startsWith('pet_'));
+    assert.ok(pet?.beastArchetype, `${m} active pet should have beastArchetype`);
+    assert.ok(pet?.beastColors, `${m} active pet should have beastColors`);
+    const enemies = encounter.units.filter((u) => u.faction === 'enemy');
+    assert.ok(enemies.length >= 2, `${m} should spawn enemies`);
+    for (const enemy of enemies) {
+      assert.ok(
+        enemy.visualArchetype || enemy.beastArchetype,
+        `${m} enemy ${enemy.id} should have visual or beast archetype`
+      );
+    }
+  }
+
+  const glad = createCombatEncounter(nation, 'gladiator_games', campaign);
+  const gladWon = { ...glad, phase: 'victory' as const, enemiesDefeated: 3 };
+  const gladOutcome = buildCombatOutcome(gladWon, campaign);
+  const nextCampaign = applyCombatOutcome(campaign, gladOutcome);
+  assert.equal(nextCampaign.gladiatorWins, campaign.gladiatorWins + 1);
 });

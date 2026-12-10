@@ -4,13 +4,16 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { audioEngine } from '../game/audio';
 import { AI_COMPANIONS, ASSET_PATHS } from '../game/data';
+import { getCharacterPortrait } from '../game/characterPortraits';
 import { getOfficeDef } from '../game/polityEngine';
 import { ActiveTheater, CampaignState, MissionType } from '../game/types';
+import { CharacterStage3D, type CharacterStage3DProps } from './CharacterStage3D';
 import {
   ActorAnimController,
   ActorAnimState,
   ArticulatedActorRig,
   CombatVfxManager,
+  type HumanoidArchetype,
   THEME_RIG_PALETTES,
   buildArticulatedBeast,
   buildArticulatedHumanoid,
@@ -24,7 +27,6 @@ import {
   HEIR_ATTACK_DURATION,
   NpcCrowdController,
   SOVEREIGN_BOUNDS,
-  WorldVfxCue,
   computeSoftwareGlCooldownMs,
   computeSovereignStep,
   computeStructuralSceneKey,
@@ -281,7 +283,7 @@ const GALLERY_PLATES = [
     title: 'Sworn AI Companion Construct',
     clause: '§3.2 Fidelitas Cryptographica',
     image: ASSET_PATHS.companionPortrait,
-    caption: 'Your bound Successor AI companion advising in statecraft and 6×5 tactical combat.',
+    caption: 'Your bound Successor AI companion advising in statecraft and 3D AP tactical combat.',
   },
   {
     id: 'markus',
@@ -335,6 +337,96 @@ interface SceneRuntimeState {
   sovereignDefeatTimer: number;
 }
 
+function resolveDossierCharacterStageProps(
+  entityId: string,
+  campaign: CampaignState,
+  resolveAgentArchetype: (role: string) => HumanoidArchetype,
+): Omit<CharacterStage3DProps, 'width' | 'height' | 'fallbackImageSrc' | 'className'> | null {
+  if (entityId === 'entity_palace_holo') {
+    return {
+      characterId: 'world3d-dossier-imperator',
+      archetype: 'imperator',
+      gender: 'male',
+      label: 'Imperator Aurelian Prime 3D',
+    };
+  }
+  if (entityId === 'entity_sovereign') {
+    return {
+      characterId: 'world3d-dossier-sovereign',
+      archetype: 'sovereign',
+      gender: campaign.profile.gender,
+      visualTheme: campaign.visualTheme ?? 'imperial_gold',
+      hasHoloHalo: true,
+      weaponKind: 'sword',
+    };
+  }
+  if (entityId === 'entity_markus') {
+    return {
+      characterId: 'world3d-dossier-markus',
+      archetype: 'markus',
+    };
+  }
+  if (entityId === 'entity_spouse') {
+    const spouseAgent = campaign.dynasty.spouseAgentId
+      ? campaign.autonomousAgents.find((a) => a.id === campaign.dynasty.spouseAgentId)
+      : undefined;
+    const spouseGender = spouseAgent?.gender ?? 'female';
+    return {
+      characterId: 'world3d-dossier-spouse',
+      archetype: 'spouse',
+      gender: spouseGender,
+      mood: campaign.spouseState?.mood,
+      hasHoloHalo: Boolean(campaign.dynasty.spouseName),
+    };
+  }
+  if (entityId.startsWith('entity_heir_')) {
+    const heirId = entityId.slice('entity_heir_'.length);
+    const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
+    return {
+      characterId: `world3d-dossier-heir-${heirId}`,
+      archetype: 'heir',
+      gender: heir?.gender ?? 'male',
+      doctrineFocus: heir?.doctrineFocus,
+      madchenEnrolled: Boolean(heir?.madchen?.enrolled),
+    };
+  }
+  if (entityId === 'entity_ward_demo') {
+    return {
+      characterId: 'world3d-dossier-ward-demo',
+      archetype: 'heir',
+      gender: 'male',
+      doctrineFocus: 'Jurisprudence',
+    };
+  }
+  if (entityId.startsWith('entity_agent_')) {
+    const agentId = entityId.slice('entity_agent_'.length);
+    const agent = campaign.autonomousAgents.find((a) => a.id === agentId);
+    return {
+      characterId: `world3d-dossier-agent-${agentId}`,
+      archetype: agent ? resolveAgentArchetype(agent.role) : 'citizen',
+      gender: agent?.gender,
+    };
+  }
+  if (entityId.startsWith('entity_rival_')) {
+    const rivalId = entityId.slice('entity_rival_'.length);
+    const rival = campaign.rivalFactions.find((r) => r.id === rivalId);
+    return {
+      characterId: `world3d-dossier-rival-${rivalId}`,
+      archetype: 'rival_hologram',
+      isHologram: true,
+      cloakColor: rival?.disenfranchised ? 0xc9424e : 0x8b68f0,
+      armorColor: 0x8b68f0,
+    };
+  }
+  if (entityId === 'entity_barbarians') {
+    return {
+      characterId: 'world3d-dossier-barbarians',
+      archetype: 'barbarian_warlord',
+    };
+  }
+  return null;
+}
+
 export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   campaign,
   onNavigateTheater,
@@ -349,13 +441,11 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   const [galleryFilter, setGalleryFilter] = useState<string>('All');
   const [lightboxPlate, setLightboxPlate] = useState<(typeof GALLERY_PLATES)[number] | null>(null);
   const [sovereignHudState, setSovereignHudState] = useState<ActorAnimState>('idle');
-  const [arenaHudState, setArenaHudState] = useState<string>('IDLE_STANCE');
 
   const companionDef =
     AI_COMPANIONS.find((c) => c.id === campaign.profile.companionId) ?? AI_COMPANIONS[0];
   const officeDef = getOfficeDef(campaign.currentOfficeId);
-  const heroPortrait =
-    campaign.profile.gender === 'female' ? ASSET_PATHS.heroinePortrait : ASSET_PATHS.heroPortrait;
+  const heroPortrait = getCharacterPortrait('player', { gender: campaign.profile.gender });
 
   const structuralSceneKey = useMemo(
     () => computeStructuralSceneKey(campaign, officeDef.title),
@@ -372,7 +462,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       name: campaign.profile.name,
       subtitle: `${officeDef.title} · House ${campaign.dynasty.houseName}`,
       category: 'Sovereign',
-      description: `Move freely across the 3D Imperium using WASD / Arrow Keys or double-clicking the terrain. Press Space/F for Blade Strike or Q for Aether Pulse with sworn AI construct ${companionDef.codeName}.`,
+      description: `Move freely across the 3D Imperium using WASD / Arrow Keys or double-clicking the terrain. Click the Amphitheatrum or Barbarian Frontier to launch turn-based 3D AP Combat, or click any citizen or landmark to inspect.`,
       imagePath: heroPortrait,
       statsLine: `Dom ${campaign.dominance}% · ${campaign.dinarii} DA · Ethics ${campaign.ethicalScore}`,
       position: [0, 0.02, 1.8],
@@ -401,7 +491,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       subtitle: 'Manus Velium Spymaster · Palace Steps',
       category: 'Palace & Holograms',
       description: campaign.markusBriefing,
-      imagePath: ASSET_PATHS.markusPortrait,
+      imagePath: getCharacterPortrait('markus'),
       statsLine: `Schemes Executed: ${campaign.stats.schemesExecuted} · Scandals: ${campaign.stats.scandalsUncovered}`,
       position: [2.2, 0, -2.0],
       actionLabel: 'Open Global War Table',
@@ -419,10 +509,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         subtitle: `${agent.officeTitle} · ${agent.clauseRef}`,
         category: 'Council & AI',
         description: `${agent.currentActivity} Active Mission: "${agent.activeMission.title}" (${agent.activeMission.progress}%).`,
-        imagePath:
-          agent.role.startsWith('consiliarius') || agent.role === 'legifer'
-            ? ASSET_PATHS.councillorPortrait
-            : ASSET_PATHS.lorePurpose,
+        imagePath: getCharacterPortrait('citizen', { role: agent.role, gender: agent.gender }),
         statsLine: `Loyalty ${agent.loyalty}% · Affinity ${agent.relationship.affinity} (${agent.relationship.bondStatus})`,
         position: [cx, 0, cz],
         actionLabel: 'Command in Polity / Swarm Board',
@@ -445,6 +532,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       actionTarget: { kind: 'theater', theater: 'polity' },
     });
 
+    const spouseAgent = campaign.dynasty.spouseAgentId
+      ? campaign.autonomousAgents.find((a) => a.id === campaign.dynasty.spouseAgentId)
+      : undefined;
+    const spouseGender = spouseAgent?.gender ?? 'female';
     const spouseName = campaign.dynasty.spouseName || 'Lady Valeria (Patrician Confidant)';
     list.push({
       id: 'entity_spouse',
@@ -456,7 +547,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       description: campaign.dynasty.spouseName
         ? `Presides over Domus ${campaign.dynasty.houseName} since Cycle ${campaign.dynasty.marriedCycle ?? 1}, advising on household politics and ready to deploy as a free-will battlefield ally.`
         : 'Build 45+ Affinity with any citizen in the Polity to celebrate a Roman-Cyberpunk marriage and establish your dynastic line.',
-      imagePath: ASSET_PATHS.loreForum,
+      imagePath: getCharacterPortrait('spouse', { gender: spouseGender }),
       statsLine: campaign.dynasty.spouseName ? 'Bond: Sworn Partner · Free-Will Ally' : 'Status: Courtship Open',
       position: [-7.6, 0, 6.4],
       actionLabel: 'Manage Marriage & Family',
@@ -471,7 +562,11 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           subtitle: `${heir.isDesignatedHeir ? 'Designated Heir' : 'Dynastic Child'} · Focus: ${heir.doctrineFocus}`,
           category: 'Spouse & Children',
           description: `Generation ${heir.generation} scion (Age ${heir.ageCycles} cycles, Mood: ${heir.autonomyMood}, Stance: ${heir.politicalStance}). Practicing ${heir.doctrineFocus} drills in the villa courtyard.`,
-          imagePath: ASSET_PATHS.loreForum,
+          imagePath: getCharacterPortrait('heir', {
+            gender: heir.gender,
+            doctrineFocus: heir.doctrineFocus,
+            madchen: heir.madchen?.enrolled,
+          }),
           statsLine: `Tutoring Lv.${heir.tutoringLevel}/3 · Affinity ${heir.affinity}`,
           position: [-8.4 + idx * 1.15, 0, 8.5],
           actionLabel: 'Tutor or Designate Heir',
@@ -486,7 +581,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         category: 'Spouse & Children',
         description:
           'Young patrician scholars training with holographic scrolls in the villa garden. Marry and welcome heirs in House & Lineage to raise your own children here!',
-        imagePath: ASSET_PATHS.loreForum,
+        imagePath: getCharacterPortrait('heir', {
+          gender: 'male',
+          doctrineFocus: 'Jurisprudence',
+        }),
         statsLine: 'Dynasty Generation 1 · Welcome Heirs in Polity',
         position: [-8.4, 0, 8.5],
         actionLabel: 'Welcome Heirs in Polity',
@@ -523,7 +621,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
             ? `Exposed Scandal: "${rival.scandal.title}" (${rival.scandal.lexViolation}).`
             : 'Holographic foreign legation projecting regulatory sanctions against Atlantis.'
         }`,
-        imagePath: ASSET_PATHS.rivalLeaders,
+        imagePath: getCharacterPortrait('rivalLeader', { id: rival.id }),
         statsLine: `Influence ${rival.influence}%${rival.disenfranchised ? ' · DISENFRANCHISED' : ''}`,
         position: [rx, 0, rz],
         actionLabel: 'Target Rival in Council',
@@ -588,22 +686,6 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
 
   const runtimeRef = useRef<SceneRuntimeState | null>(null);
   const rebuildDynamicRef = useRef<((camp: CampaignState, officeTitle: string) => void) | null>(null);
-
-  const actionsRef = useRef<{
-    sovereignAttack: () => void;
-    sovereignCast: () => void;
-    sovereignHit: () => void;
-    sovereignDefeat: () => void;
-    arenaClash: () => void;
-    frontierSkirmish: () => void;
-  }>({
-    sovereignAttack: () => {},
-    sovereignCast: () => {},
-    sovereignHit: () => {},
-    sovereignDefeat: () => {},
-    arenaClash: () => {},
-    frontierSkirmish: () => {},
-  });
 
   // Mount WebGLRenderer, Scene, Static Architecture, Arena/Frontier Actors & Animation Loop ONCE
   useEffect(() => {
@@ -1149,11 +1231,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     };
     runtimeRef.current = runtime;
 
-    // Pre-allocated scratch vectors (zero per-frame allocations)
+    // Pre-allocated scratch vector (zero per-frame allocations)
     const scratchFollowTarget = new THREE.Vector3();
-    const scratchVecA = new THREE.Vector3();
-    const scratchVecB = new THREE.Vector3();
-    const scratchVecC = new THREE.Vector3();
     let simElapsed = 0;
 
     const applyNpcCrowdPoses = (dyn: DynamicSceneState) => {
@@ -1291,6 +1370,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         const arch = resolveCitizenArchetype(agent.role);
         const rig = buildArticulatedHumanoid({
           archetype: arch,
+          gender: agent.gender,
           castShadow,
           receiveShadow,
         });
@@ -1327,8 +1407,14 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       dynamicRoot.add(arenaLabelAnchor);
 
       // Spouse
+      const spouseAgent = camp.dynasty.spouseAgentId
+        ? camp.autonomousAgents.find((a) => a.id === camp.dynasty.spouseAgentId)
+        : undefined;
+      const spouseGender = spouseAgent?.gender ?? 'female';
       const spouseRig = buildArticulatedHumanoid({
         archetype: 'spouse',
+        gender: spouseGender,
+        mood: camp.spouseState?.mood,
         hasHoloHalo: Boolean(camp.dynasty.spouseName),
         castShadow,
         receiveShadow,
@@ -1355,7 +1441,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           const rig = buildArticulatedHumanoid({
             archetype: 'heir',
             scale: 0.68,
-            weaponKind: isMartial ? 'sword' : 'scroll',
+            gender: heir.gender,
+            doctrineFocus: heir.doctrineFocus,
+            madchenEnrolled: Boolean(heir.madchen?.enrolled),
             castShadow,
             receiveShadow,
           });
@@ -1373,7 +1461,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           const rig = buildArticulatedHumanoid({
             archetype: 'heir',
             scale: 0.66,
-            weaponKind: isMartial ? 'sword' : 'scroll',
+            gender: idx === 0 ? 'male' : 'female',
+            doctrineFocus: idx === 0 ? 'Martial' : 'Jurisprudence',
             castShadow,
             receiveShadow,
           });
@@ -1533,331 +1622,36 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     rebuildDynamicRef.current = rebuildDynamicActors;
     rebuildDynamicActors(campaignRef.current, officeTitleRef.current);
 
-    // Helper: spawn VFX cues using exact scene world positions via getWorldPosition(scratch)
-    const spawnCueInWorld = (cue: WorldVfxCue) => {
-      const targetRig = actorRigById.get(cue.actorId);
-      if (targetRig) {
-        targetRig.root.getWorldPosition(scratchVecA);
-      } else {
-        const fallback =
-          cue.kind === 'slashArc'
-            ? cue.origin
-            : cue.kind === 'projectile'
-              ? cue.from
-              : cue.position;
-        scratchVecA.set(fallback[0], 0, fallback[2]);
-      }
-
-      if (cue.kind === 'slashArc') {
-        scratchVecA.y += 0.95;
-        vfxManager.spawnSlashArc({
-          origin: scratchVecA,
-          directionYaw: cue.directionYaw,
-          element: cue.element,
-          scale: cue.scale,
-          duration: cue.duration,
-        });
-      } else if (cue.kind === 'projectile') {
-        scratchVecA.y += 1.0;
-        const destRig = actorRigById.get(cue.toActorId);
-        if (destRig) {
-          destRig.root.getWorldPosition(scratchVecB);
-          scratchVecB.y += 0.95;
-        } else {
-          scratchVecB.set(cue.to[0], cue.to[1], cue.to[2]);
-        }
-        vfxManager.spawnProjectile({
-          from: scratchVecA,
-          to: scratchVecB,
-          element: cue.element,
-          speed: cue.speed,
-          arcHeight: cue.arcHeight,
-          spawnHitBurstOnImpact: true,
-        });
-      } else if (cue.kind === 'hitBurst') {
-        scratchVecA.y += 0.92;
-        vfxManager.spawnHitBurst({
-          position: scratchVecA,
-          element: cue.element,
-          count: cue.count,
-          speed: cue.speed,
-        });
-      } else if (cue.kind === 'shockwaveRing') {
-        scratchVecA.y += 0.06;
-        vfxManager.spawnShockwaveRing({
-          position: scratchVecA,
-          element: cue.element,
-          maxRadius: cue.maxRadius,
-        });
-      } else if (cue.kind === 'callout') {
-        scratchVecA.y += 1.8;
-        vfxManager.spawnFloatingCallout({
-          position: scratchVecA,
-          text: cue.text,
-          color: cue.color,
-          duration: cue.duration,
-        });
-      }
-    };
-
-    // Track state revisions so we only call setState on actual phase transitions
-    let lastArenaMurmilloRev = 0;
-    let lastArenaRetiariusRev = 0;
-    let lastArenaLionRev = 0;
-    let lastWarlordRev = 0;
-    const lastRaiderRevs = [0, 0, 0, 0];
     let lastHudSovState: ActorAnimState = 'idle';
-    let lastHudArenaPhase = '';
 
-    const syncSimulatorPosesAndStates = (cues: readonly WorldVfxCue[]) => {
-      // Sync Arena combatants
+    const syncSimulatorPosesAndStates = () => {
       const m = arenaDuelSim.murmillo;
       murmilloRig.root.position.set(m.x, m.y, m.z);
       murmilloRig.root.rotation.y = m.yaw;
-      if (m.stateRevision !== lastArenaMurmilloRev) {
-        lastArenaMurmilloRev = m.stateRevision;
-        murmilloCtrl.setState(m.state, {
-          variant: m.attackVariant,
-          hitColor: m.hitColor,
-          forceRestart: m.state === 'attack' || m.state === 'hit',
-        });
-      }
+      murmilloCtrl.setState('idle');
 
       const ret = arenaDuelSim.retiarius;
       retiariusRig.root.position.set(ret.x, ret.y, ret.z);
       retiariusRig.root.rotation.y = ret.yaw;
-      if (ret.stateRevision !== lastArenaRetiariusRev) {
-        lastArenaRetiariusRev = ret.stateRevision;
-        retiariusCtrl.setState(ret.state, {
-          variant: ret.attackVariant,
-          hitColor: ret.hitColor,
-          forceRestart: ret.state === 'attack' || ret.state === 'hit',
-        });
-      }
+      retiariusCtrl.setState('idle');
 
       const lion = arenaDuelSim.arenaLion;
       arenaLionRig.root.position.set(lion.x, lion.y, lion.z);
       arenaLionRig.root.rotation.y = lion.yaw;
-      if (lion.stateRevision !== lastArenaLionRev) {
-        lastArenaLionRev = lion.stateRevision;
-        arenaLionCtrl.setState(lion.state, {
-          variant: lion.attackVariant,
-          hitColor: lion.hitColor,
-          forceRestart: lion.state === 'attack' || lion.state === 'hit',
-        });
-      }
+      arenaLionCtrl.setState('idle');
 
-      // Sync Frontier Warlord & Raiders
       const wl = frontierSim.warlord;
       warlordRig.root.position.set(wl.x, wl.y, wl.z);
       warlordRig.root.rotation.y = wl.yaw;
-      if (wl.stateRevision !== lastWarlordRev) {
-        lastWarlordRev = wl.stateRevision;
-        warlordCtrl.setState(wl.state, {
-          variant: wl.attackVariant,
-          hitColor: wl.hitColor,
-          forceRestart: wl.state === 'attack' || wl.state === 'hit',
-        });
-      }
+      warlordCtrl.setState('idle');
 
       frontierSim.raiders.forEach((rd, idx) => {
         const rRig = raiderRigs[idx];
         const rCtrl = raiderCtrls[idx];
         rRig.root.position.set(rd.x, rd.y, rd.z);
         rRig.root.rotation.y = rd.yaw;
-        if (rd.stateRevision !== lastRaiderRevs[idx]) {
-          lastRaiderRevs[idx] = rd.stateRevision;
-          rCtrl.setState(rd.state, {
-            variant: rd.attackVariant,
-            hitColor: rd.hitColor,
-            forceRestart: rd.state === 'attack' || rd.state === 'hit',
-          });
-        }
+        rCtrl.setState('idle');
       });
-
-      // Ensure world matrices reflect updated actor transforms before spawning VFX
-      if (cues.length > 0) {
-        scene.updateMatrixWorld(true);
-        for (let i = 0; i < cues.length; i++) {
-          spawnCueInWorld(cues[i]);
-        }
-      }
-    };
-
-    const isSovereignMovingNow = () =>
-      pressedKeysRef.current.size > 0 ||
-      (heroPosRef.current.targetX !== null && heroPosRef.current.targetZ !== null);
-
-    // Wire user-initiated HUD & keybind actions
-    actionsRef.current = {
-      sovereignAttack: () => {
-        const dyn = runtime.dynamic;
-        if (!dyn) return;
-        runtime.sovereignDefeatTimer = 0;
-        const moving = isSovereignMovingNow();
-        dyn.sovereignCtrl.setState('attack', {
-          variant: 'slash',
-          forceRestart: true,
-          returnTo: moving ? 'move' : 'idle',
-        });
-        lastHudSovState = 'attack';
-        setSovereignHudState('attack');
-        scene.updateMatrixWorld(true);
-        dyn.sovereignRig.root.getWorldPosition(scratchVecA);
-        scratchVecB.set(scratchVecA.x, scratchVecA.y + 0.95, scratchVecA.z);
-        vfxManager.spawnSlashArc({
-          origin: scratchVecB,
-          directionYaw: dyn.sovereignRig.root.rotation.y,
-          element: 'imperial',
-          scale: 1.15,
-        });
-        scratchVecC.set(scratchVecA.x, scratchVecA.y + 1.85, scratchVecA.z);
-        vfxManager.spawnFloatingCallout({
-          position: scratchVecC,
-          text: 'LEX STRIKE',
-          color: '#F5DBA0',
-        });
-        audioEngine.playAttack(false);
-
-        // Proximity clash against Frontier Horde when Sovereign strikes near northern border
-        if (Math.hypot(heroPosRef.current.x, heroPosRef.current.z + 15.6) < 5.2) {
-          const cues = frontierSim.triggerSkirmish();
-          syncSimulatorPosesAndStates(cues);
-        }
-      },
-      sovereignCast: () => {
-        const dyn = runtime.dynamic;
-        if (!dyn) return;
-        runtime.sovereignDefeatTimer = 0;
-        const moving = isSovereignMovingNow();
-        dyn.sovereignCtrl.setState('attack', {
-          variant: 'cast',
-          forceRestart: true,
-          returnTo: moving ? 'move' : 'idle',
-        });
-        lastHudSovState = 'attack';
-        setSovereignHudState('attack');
-        scene.updateMatrixWorld(true);
-        dyn.aiDrone.getWorldPosition(scratchVecA);
-        dyn.sovereignRig.root.getWorldPosition(scratchVecB);
-        const yaw = dyn.sovereignRig.root.rotation.y;
-        scratchVecC.set(
-          scratchVecB.x + Math.sin(yaw) * 4.0,
-          scratchVecB.y + 0.95,
-          scratchVecB.z + Math.cos(yaw) * 4.0,
-        );
-        vfxManager.spawnProjectile({
-          from: scratchVecA,
-          to: scratchVecC,
-          element: 'aether',
-          speed: 15,
-          arcHeight: 0.35,
-          spawnHitBurstOnImpact: true,
-        });
-        scratchVecC.set(scratchVecB.x, scratchVecB.y + 0.06, scratchVecB.z);
-        vfxManager.spawnShockwaveRing({
-          position: scratchVecC,
-          element: 'aether',
-          maxRadius: 2.2,
-        });
-        scratchVecC.set(scratchVecB.x, scratchVecB.y + 1.9, scratchVecB.z);
-        vfxManager.spawnFloatingCallout({
-          position: scratchVecC,
-          text: 'AETHER PULSE',
-          color: '#3EE8D2',
-        });
-        audioEngine.playClick();
-      },
-      sovereignHit: () => {
-        const dyn = runtime.dynamic;
-        if (!dyn) return;
-        runtime.sovereignDefeatTimer = 0;
-        const moving = isSovereignMovingNow();
-        dyn.sovereignCtrl.setState('hit', {
-          hitColor: 0xff4438,
-          forceRestart: true,
-          returnTo: moving ? 'move' : 'idle',
-        });
-        lastHudSovState = 'hit';
-        setSovereignHudState('hit');
-        scene.updateMatrixWorld(true);
-        dyn.sovereignRig.root.getWorldPosition(scratchVecA);
-        scratchVecB.set(scratchVecA.x, scratchVecA.y + 0.95, scratchVecA.z);
-        vfxManager.spawnHitBurst({
-          position: scratchVecB,
-          element: 'pyro',
-          count: 16,
-        });
-        scratchVecC.set(scratchVecA.x, scratchVecA.y + 1.85, scratchVecA.z);
-        vfxManager.spawnFloatingCallout({
-          position: scratchVecC,
-          text: '-18 IMPACT',
-          color: '#FF6E2E',
-        });
-      },
-      sovereignDefeat: () => {
-        const dyn = runtime.dynamic;
-        if (!dyn) return;
-        scene.updateMatrixWorld(true);
-        dyn.sovereignRig.root.getWorldPosition(scratchVecA);
-        if (dyn.sovereignCtrl.getState() === 'defeat') {
-          dyn.sovereignCtrl.setState('idle', { forceRestart: true });
-          runtime.sovereignDefeatTimer = 0;
-          lastHudSovState = 'idle';
-          setSovereignHudState('idle');
-          scratchVecC.set(scratchVecA.x, scratchVecA.y + 1.85, scratchVecA.z);
-          vfxManager.spawnFloatingCallout({
-            position: scratchVecC,
-            text: 'RECOVERED',
-            color: '#7CE0C9',
-          });
-          return;
-        }
-        dyn.sovereignCtrl.setState('defeat', { forceRestart: true });
-        runtime.sovereignDefeatTimer = 1.85;
-        lastHudSovState = 'defeat';
-        setSovereignHudState('defeat');
-        scratchVecB.set(scratchVecA.x, scratchVecA.y + 0.06, scratchVecA.z);
-        vfxManager.spawnShockwaveRing({
-          position: scratchVecB,
-          element: 'void',
-          maxRadius: 2.0,
-        });
-        scratchVecC.set(scratchVecA.x, scratchVecA.y + 1.85, scratchVecA.z);
-        vfxManager.spawnFloatingCallout({
-          position: scratchVecC,
-          text: 'FALLEN',
-          color: '#F08E8E',
-        });
-      },
-      arenaClash: () => {
-        const cues = arenaDuelSim.triggerClash();
-        syncSimulatorPosesAndStates(cues);
-        const phaseLabel = arenaDuelSim.getPhase().toUpperCase();
-        lastHudArenaPhase = phaseLabel;
-        setArenaHudState(phaseLabel);
-        audioEngine.playAttack(true);
-      },
-      frontierSkirmish: () => {
-        const cues = frontierSim.triggerSkirmish();
-        syncSimulatorPosesAndStates(cues);
-        const dyn = runtime.dynamic;
-        if (dyn) {
-          scene.updateMatrixWorld(true);
-          dyn.aiDrone.getWorldPosition(scratchVecA);
-          warlordRig.root.getWorldPosition(scratchVecB);
-          scratchVecB.y += 1.0;
-          vfxManager.spawnProjectile({
-            from: scratchVecA,
-            to: scratchVecB,
-            element: 'volt',
-            speed: 18,
-            arcHeight: 0.6,
-            spawnHitBurstOnImpact: true,
-          });
-        }
-        audioEngine.playAttack(true);
-      },
     };
 
     // ==================== RAYCASTING & DRAG-VS-CLICK GUARD (< 5px) ====================
@@ -1938,18 +1732,6 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         pressedKeysRef.current.add(k);
         heroPosRef.current.targetX = null;
         heroPosRef.current.targetZ = null;
-        return;
-      }
-
-      if ((e.key === ' ' && tag !== 'BUTTON' && tag !== 'A') || k === 'f') {
-        e.preventDefault();
-        if (!e.repeat) actionsRef.current.sovereignAttack();
-        return;
-      }
-
-      if (k === 'q') {
-        e.preventDefault();
-        if (!e.repeat) actionsRef.current.sovereignCast();
       }
     };
 
@@ -1999,10 +1781,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     };
     renderOnceRef.current = renderFrame;
 
-    // Seed initial poses cleanly for frame 0
-    const initCues = arenaDuelSim.step(0.016);
-    const initFrontierCues = frontierSim.step(0.016);
-    syncSimulatorPosesAndStates([...initCues, ...initFrontierCues]);
+    // Seed initial peaceful poses cleanly for frame 0
+    syncSimulatorPosesAndStates();
     renderFrame();
 
     let lastSimNow = lastRenderEnd || performance.now();
@@ -2051,29 +1831,13 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       bftCore.position.y = 1.65 + Math.sin(simElapsed * 2.2) * 0.1 * holoRate;
       arenaHoloRing.rotation.z += dt * 0.4 * holoRate;
 
-      // 2) Arena Duel & Barbarian Frontier Simulators + VFX
-      const arenaCues = arenaDuelSim.step(dt);
-      const frontierCues = frontierSim.step(dt);
-      syncSimulatorPosesAndStates(arenaCues);
-      if (frontierCues.length > 0) {
-        scene.updateMatrixWorld(true);
-        for (let i = 0; i < frontierCues.length; i++) {
-          spawnCueInWorld(frontierCues[i]);
-        }
-      }
-
+      // 2) Peaceful Arena & Barbarian Frontier idle poses (no real-time combat)
       murmilloCtrl.update(dt, simElapsed, reducedMotion);
       retiariusCtrl.update(dt, simElapsed, reducedMotion);
       arenaLionCtrl.update(dt, simElapsed, reducedMotion);
       warlordCtrl.update(dt, simElapsed, reducedMotion);
       for (let i = 0; i < raiderCtrls.length; i++) {
         raiderCtrls[i].update(dt, simElapsed, reducedMotion);
-      }
-
-      const arenaPhaseLabel = arenaDuelSim.getPhase().toUpperCase();
-      if (arenaPhaseLabel !== lastHudArenaPhase) {
-        lastHudArenaPhase = arenaPhaseLabel;
-        setArenaHudState(arenaPhaseLabel);
       }
 
       // 3) Sovereign WASD / Double-click Locomotion + Dynamic NPC Crowd & Hound
@@ -2287,19 +2051,11 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
               3D Atlantis Imperium Landscape & Living Citizens Explorer
             </h2>
             <p className="text-xs text-[#A39887]">
-              Roam freely with{' '}
+              Roam peacefully with{' '}
               <kbd className="px-1.5 py-0.5 rounded bg-[#181520] border border-[#3B322B] font-mono-num text-[10px] text-[#F5DBA0]">
                 WASD
               </kbd>{' '}
-              / Arrow keys, double-click ground to walk,{' '}
-              <kbd className="px-1.5 py-0.5 rounded bg-[#181520] border border-[#3B322B] font-mono-num text-[10px] text-[#F5DBA0]">
-                F
-              </kbd>{' '}
-              / Space to strike,{' '}
-              <kbd className="px-1.5 py-0.5 rounded bg-[#181520] border border-[#3B322B] font-mono-num text-[10px] text-[#F5DBA0]">
-                Q
-              </kbd>{' '}
-              for Aether Pulse, or click any character or landmark!
+              / Arrow keys, double-click ground to walk, or click any character, the Arena, or the Frontier to inspect &amp; launch 3D AP Combat!
             </p>
           </div>
           <button
@@ -2349,7 +2105,44 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
             <div ref={containerRef} className="w-full h-[500px] cursor-grab active:cursor-grabbing" />
           )}
 
-          {/* Interactive Sovereign & Arena / Frontier Animation Controls */}
+          {/* Guided AP 3D Combat Prompt when Arena or Barbarian Frontier is clicked */}
+          {selectedEntity &&
+            (selectedEntity.id === 'entity_gladiator_arena' ||
+              selectedEntity.id === 'entity_barbarians') && (
+              <div
+                data-testid="world3d-ap-combat-prompt"
+                className="absolute top-3 left-3 right-3 sm:right-auto sm:max-w-md z-10 rounded-md border border-[#D4A44A] bg-[#100E15]/94 p-3 shadow-xl flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <div className="font-display text-xs font-bold uppercase tracking-wider text-[#F5DBA0]">
+                    {selectedEntity.id === 'entity_gladiator_arena'
+                      ? 'Amphitheatrum · 3D AP Combat Ready'
+                      : 'Limes Barbarorum · 3D AP Siege Ready'}
+                  </div>
+                  <p className="text-[11px] text-[#C6BAA6] mt-0.5">
+                    {selectedEntity.id === 'entity_gladiator_arena'
+                      ? 'All combat runs in turn-based 3D AP CombatArena3D. Step onto the sand?'
+                      : 'Launch a turn-based 3D AP siege encounter against the frontier raiders?'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="world3d-launch-ap-combat"
+                  onClick={() => {
+                    if (selectedEntity.id === 'entity_gladiator_arena') {
+                      onLaunchGladiatorGames();
+                    } else if (selectedEntity.actionTarget?.kind === 'frontier_battle') {
+                      onLaunchFrontierBattle(selectedEntity.actionTarget.nationId, 'siege');
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded bg-[#D4A44A] hover:bg-[#E4B860] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-wider shrink-0"
+                >
+                  Enter 3D AP Combat
+                </button>
+              </div>
+            )}
+
+          {/* Peaceful Exploration & Guided AP Combat Bar */}
           <div className="px-3.5 py-2 bg-[#13141E]/95 border-t border-[#2E3244] flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <span
@@ -2358,62 +2151,27 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
               >
                 Sovereign: {sovereignHudState.toUpperCase()}
               </span>
-              <button
-                type="button"
-                data-testid="world3d-sovereign-attack"
-                onClick={() => actionsRef.current.sovereignAttack()}
-                className="px-2.5 py-1 rounded bg-[#2A1D12] hover:bg-[#3A2818] border border-[#D4A44A]/70 text-[11px] font-display text-[#F5DBA0] transition-colors"
-              >
-                Blade Strike [F]
-              </button>
-              <button
-                type="button"
-                data-testid="world3d-sovereign-cast"
-                onClick={() => actionsRef.current.sovereignCast()}
-                className="px-2.5 py-1 rounded bg-[#102427] hover:bg-[#17363B] border border-[#3EE8D2]/70 text-[11px] font-display text-[#8CF5E7] transition-colors"
-              >
-                Aether Pulse [Q]
-              </button>
-              <button
-                type="button"
-                data-testid="world3d-sovereign-hit"
-                onClick={() => actionsRef.current.sovereignHit()}
-                className="px-2.5 py-1 rounded bg-[#281519] hover:bg-[#3A1E24] border border-[#B84A3E]/70 text-[11px] font-mono-num text-[#F0A89E] transition-colors"
-              >
-                Brace Hit
-              </button>
-              <button
-                type="button"
-                data-testid="world3d-sovereign-defeat"
-                onClick={() => actionsRef.current.sovereignDefeat()}
-                className="px-2.5 py-1 rounded bg-[#1F1624] hover:bg-[#2E2036] border border-[#8B68F0]/60 text-[11px] font-mono-num text-[#D2B8F8] transition-colors"
-              >
-                {sovereignHudState === 'defeat' ? 'Recover' : 'Simulate Fall'}
-              </button>
+              <span className="text-[11px] text-[#A39887]">
+                Peaceful Imperium Inspection · All combat uses turn-based AP in 3D CombatArena3D
+              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <span
-                data-testid="world3d-arena-state"
-                className="px-2 py-1 rounded bg-[#1B1316] border border-[#4D2E30] text-[10px] font-mono-num uppercase text-[#F08E8E]"
-              >
-                Arena: {arenaHudState}
-              </span>
               <button
                 type="button"
-                data-testid="world3d-arena-clash"
-                onClick={() => actionsRef.current.arenaClash()}
-                className="px-2.5 py-1 rounded bg-[#2B1818] hover:bg-[#3D2222] border border-[#E07050]/70 text-[11px] font-display text-[#F5C2A0] transition-colors"
+                data-testid="world3d-open-gladiator-ap"
+                onClick={() => onLaunchGladiatorGames()}
+                className="px-2.5 py-1 rounded bg-[#251E18] hover:bg-[#342A20] border border-[#D4A44A]/70 text-[11px] font-display text-[#F5DBA0] transition-colors"
               >
-                Trigger Arena Clash
+                Arena AP Combat
               </button>
               <button
                 type="button"
-                data-testid="world3d-frontier-skirmish"
-                onClick={() => actionsRef.current.frontierSkirmish()}
-                className="px-2.5 py-1 rounded bg-[#26161C] hover:bg-[#382029] border border-[#C9424E]/70 text-[11px] font-display text-[#F08E8E] transition-colors"
+                data-testid="world3d-open-wartable"
+                onClick={() => onNavigateTheater('wartable')}
+                className="px-2.5 py-1 rounded bg-[#102427] hover:bg-[#17363B] border border-[#3EE8D2]/70 text-[11px] font-display text-[#8CF5E7] transition-colors"
               >
-                Frontier Skirmish
+                War Table
               </button>
             </div>
           </div>
@@ -2428,7 +2186,13 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
 
         {/* Right 4 Columns: Illustrated Selected Entity Dossier + Quick Directory */}
         <aside className="xl:col-span-4 flex flex-col gap-3.5">
-          {selectedEntity && (
+          {selectedEntity && (() => {
+            const dossierStageProps = resolveDossierCharacterStageProps(
+              selectedEntity.id,
+              campaign,
+              resolveCitizenArchetype,
+            );
+            return (
             <div className="gothic-panel rounded-lg overflow-hidden flex flex-col">
               <div className="relative h-48 bg-[#0D0B10] overflow-hidden border-b border-[#3B322B]">
                 <img
@@ -2440,6 +2204,18 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                 <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#102427]/90 border border-[#3EE8D2]/70 text-[10px] font-mono-num uppercase text-[#8CF5E7]">
                   {selectedEntity.category}
                 </span>
+                {dossierStageProps && (
+                  <div className="absolute bottom-2.5 right-2.5 z-10 shadow-xl">
+                    <CharacterStage3D
+                      label={`${selectedEntity.name} 3D`}
+                      {...dossierStageProps}
+                      width={76}
+                      height={94}
+                      fallbackImageSrc={selectedEntity.imagePath}
+                      className="border-[#D4A44A]/80 bg-[#0b090e]/95"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="p-4 space-y-2.5">
@@ -2507,7 +2283,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                 )}
               </div>
             </div>
-          )}
+            );
+          })()}
 
           {/* Quick Interactive Character & Landmark Roster */}
           <div className="gothic-panel rounded-lg p-3.5 space-y-2 max-h-[235px] overflow-y-auto">

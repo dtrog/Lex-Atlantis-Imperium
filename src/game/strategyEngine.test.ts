@@ -65,7 +65,13 @@ test('imperatorRaidReaction preview matches success and failure', () => {
 });
 
 test('trade routes generate net Dinarii and route 5% semantic tax (§A.7) to AMS Treasury', () => {
-  let state = createInitialCampaign(defaultProfile);
+  const base = createInitialCampaign(defaultProfile);
+  let state: CampaignState = {
+    ...base,
+    vetting: { ...base.vetting, completed: true, duelWon: true },
+    currentOfficeId: 'civis',
+    unlockedOfficeIds: ['aspirans', 'civis'],
+  };
   const initialRoutes = state.tradeRoutes.length;
   state = establishTradeRoute(state, 'mediterranean', 'north_atlantic');
   assert.equal(state.tradeRoutes.length, initialRoutes + 1);
@@ -206,4 +212,16 @@ test('an enacted statute can be repealed, at a cost, and only by the Imperator',
     repealImperialLaw(aspirant, 'law_mimetic_incursion').enactedLawIds.includes('law_mimetic_incursion'),
     'a non-Imperator cannot repeal'
   );
+});
+
+test('starting rolled intellect and charisma stay >= 5 to prevent permanent soft-locks', async () => {
+  const { rollCharacterStats } = await import('./lifeSimEngine');
+  const { courtshipGate, officeAttributeShortfalls } = await import('./attributes');
+  for (let seed = 1; seed <= 200; seed++) {
+    const rolled = rollCharacterStats('tactician', [], seed);
+    assert.ok(rolled.stats.intellect >= 5, `seed ${seed} intellect ${rolled.stats.intellect} >= 5`);
+    assert.ok(rolled.stats.charisma >= 5, `seed ${seed} charisma ${rolled.stats.charisma} >= 5`);
+    assert.equal(courtshipGate(rolled.stats, 'Aurelia-VII', 'Tester').allowed, true);
+    assert.deepEqual(officeAttributeShortfalls('legifer', 3, rolled.stats), []);
+  }
 });

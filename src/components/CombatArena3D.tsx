@@ -1,42 +1,54 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   ActorAnimController,
   ArticulatedActorRig,
+  BeastArchetype,
   CombatVfxManager,
+  HumanoidArchetype,
+  VFX_ELEMENT_COLORS,
+  VfxElementTheme,
   buildArticulatedBeast,
   buildArticulatedHumanoid,
   createActorAnimController,
+  detectSoftwareWebGL,
+  prefersReducedMotion,
 } from './scene3d';
-import { COMBAT_ABILITIES } from '../game/data';
-import { getReachableTiles, manhattan } from '../game/combatEngine';
-import type { CampaignState, CombatState } from '../game/types';
+import { AI_COMPANIONS, COMBAT_ABILITIES } from '../game/data';
+import { getCharacterPortrait } from '../game/characterPortraits';
+import { beastAppearance } from '../game/beastLabEngine';
+import {
+  computeAttackPreview,
+  getHeroCombatBonuses,
+  getReachableTiles,
+  getTileAt,
+  getUnitAt,
+  manhattan,
+} from '../game/combatEngine';
+import type {
+  CampaignState,
+  CombatState,
+  CombatUnit,
+  CombatVisualEvent,
+  ElementType,
+  TerrainType,
+} from '../game/types';
 import { CinematicOverlay } from './CinematicOverlay';
+import { ElementIcon, TerrainBadgeIcon } from './GothicIcons';
 
-/**
- * CombatArena3D — a turn-based 3D visualization of the existing tactical combat.
- * It reuses the scene3d articulated rigs + actor animator + combat VFX. The
- * combat itself is unchanged: the same action points, the same step-by-step
- * turns, the same enemy AI. This component only replaces the flat grid with a
- * 3D arena, while keeping selectable actions and an End-Turn control.
- */
-
-interface CombatArena3DProps {
+export interface CombatArena3DProps {
   combat: CombatState;
   campaign: CampaignState;
+  onSelectUnit?: (unitId: string) => void;
+  onSelectAbility?: (abilityId: string) => void;
   onExecuteMove: (unitId: string, x: number, y: number) => void;
   onExecuteAbility: (unitId: string, abilityId: string, x: number, y: number) => void;
+  onActivateCompanionBuff?: () => void;
+  onTriggerSwarmOverwatch?: () => void;
+  onToggleAdviceHighlight?: () => void;
   onEndTurn: () => void;
   onConcludeCombat: () => void;
-}
-
-interface SceneCtx {
-  scene: THREE.Scene;
-  vfx: CombatVfxManager;
-  actors: Map<string, ArenaActor>;
-  camera: THREE.PerspectiveCamera;
-  renderer: THREE.WebGLRenderer;
-  container: HTMLDivElement;
 }
 
 interface ArenaActor {
@@ -44,118 +56,341 @@ interface ArenaActor {
   ctrl: ActorAnimController;
   current: THREE.Vector3;
   target: THREE.Vector3;
+  targetYaw: number;
   isBeast: boolean;
   markers: THREE.Object3D[];
+  selectionRing?: THREE.Mesh;
+  defeatedAt?: number;
 }
 
-const gridToWorld = (x: number, y: number): THREE.Vector3 =>
-  new THREE.Vector3((x - 2) * 2.4, 0, (y - 2) * 2.4);
+interface SceneCtx {
+  scene: THREE.Scene;
+  vfx: CombatVfxManager;
+  actors: Map<string, ArenaActor>;
+  tilesGroup: THREE.Group;
+  tileOverlays: Map<string, THREE.Mesh>;
+  tilePickables: THREE.Object3D[];
+  camera: THREE.PerspectiveCamera;
+  controls: OrbitControls;
+  renderer: THREE.WebGLRenderer;
+  container: HTMLDivElement;
+  isSoftwareGl: boolean;
+  desiredCamPos: THREE.Vector3;
+  desiredTarget: THREE.Vector3;
+  cameraAnimating: boolean;
+  builtTilesSig: string;
+}
 
-const isBeastUnit = (unitId: string, roleTag: string, name: string): boolean =>
-  unitId.startsWith('pet_') || /lion|beast|hound|panther|wolf|venatio/i.test(`${roleTag} ${name}`);
+const TILE_PITCH = 2.4;
+const TILE_SIZE = 2.16;
 
-const PLAYER_ARMOR = 0xf2c45a;
-const PLAYER_CLOAK = 0x2c4a4a;
-const ENEMY_ARMOR = 0xa8202c;
-const ENEMY_CLOAK = 0x20141a;
+const getTerrainElevation = (terrain?: TerrainType): number =>
+  terrain === 'high_ground' ? 0.28 : 0;
+
+const gridToWorld = (x: number, y: number, terrain?: TerrainType): THREE.Vector3 =>
+  new THREE.Vector3((x - 2.5) * TILE_PITCH, getTerrainElevation(terrain), (y - 2) * TILE_PITCH);
 
 const MISSION_TITLES: Record<string, string> = {
   gladiator_games: 'Amphitheatrum Atlantidis',
-  vetting_duel: 'Gladiatorum Sodalitas',
-  brawl: 'Under-Forum Brawl',
-  siege: 'Tactical Siege',
-  assassination: 'Covert Strike',
+  vetting_duel: 'Gladiatorum Sodalitas · Regula Octava',
+  brawl: 'Under-Forum Alley Brawl',
+  siege: 'Imperial Tactical Siege',
+  assassination: 'Covert Regulator Strike',
 };
 
-/** A camera-facing "ENEMY" billboard plus a red base disc to mark hostiles. */
-function buildEnemyMarkers(): THREE.Object3D[] {
+const PRIME_BADGE_STYLE: Record<string, string> = {
+  oiled: 'text-[#E06D44] border-[#E06D44]/60 bg-[#2A1712]',
+  frosted: 'text-[#74A5E6] border-[#74A5E6]/60 bg-[#121D2E]',
+  charged: 'text-[#3EE8D2] border-[#3EE8D2]/60 bg-[#0F2426]',
+  corrupted: 'text-[#B778D6] border-[#B778D6]/60 bg-[#22142B]',
+};
+
+const TERRAIN_SHORT_LABEL: Record<TerrainType, string> = {
+  stone: 'Stone',
+  high_ground: 'High',
+  ruins: 'Cover',
+  oil_trench: 'Oil',
+  aether_conduit: 'Aether',
+  barricade: 'Wall',
+};
+
+function hashPhaseOffset(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) {
+    h = (h * 31 + id.charCodeAt(i)) % 997;
+  }
+  return (h / 997) * 0.65;
+}
+
+function toVfxElement(el?: ElementType): VfxElementTheme {
+  switch (el) {
+    case 'pyro':
+    case 'cryo':
+    case 'volt':
+    case 'void':
+    case 'physical':
+      return el;
+    default:
+      return 'imperial';
+  }
+}
+
+const VALID_HUMANOID_ARCHETYPES = new Set<HumanoidArchetype>([
+  'sovereign',
+  'imperator',
+  'praetorian',
+  'citadel_sentinel',
+  'councillor',
+  'citizen',
+  'shadow_agent',
+  'markus',
+  'spouse',
+  'heir',
+  'murmillo',
+  'retiarius',
+  'rival_hologram',
+  'infiltrator',
+  'barbarian_warlord',
+  'barbarian_raider',
+  'justiciar',
+  'sentinel',
+  'logician',
+  'examinator',
+  'speculatrix',
+  'genitrix',
+]);
+
+function resolveBeastArchetype(unit: CombatUnit): BeastArchetype {
+  const hint = `${unit.beastArchetype ?? ''} ${unit.id} ${unit.name} ${unit.roleTag}`.toLowerCase();
+  if (hint.includes('panther')) return 'panther';
+  if (hint.includes('wolf')) return 'dire_wolf';
+  if (hint.includes('lion')) return 'arena_lion';
+  return 'household_hound';
+}
+
+function isBeastCombatUnit(unit: CombatUnit): boolean {
+  return (
+    Boolean(unit.beastArchetype) ||
+    unit.id.startsWith('pet_') ||
+    unit.id === 'enemy_arena_lion' ||
+    /lion|beast|hound|panther|wolf|venatio/i.test(`${unit.roleTag} ${unit.name}`)
+  );
+}
+
+function resolveHumanoidArchetype(unit: CombatUnit, campaign: CampaignState): HumanoidArchetype {
+  if (
+    unit.visualArchetype &&
+    VALID_HUMANOID_ARCHETYPES.has(unit.visualArchetype as HumanoidArchetype)
+  ) {
+    return unit.visualArchetype as HumanoidArchetype;
+  }
+  if (unit.id === 'hero') return 'sovereign';
+  if (unit.id === 'companion') {
+    const cid = campaign.profile.companionId;
+    if (VALID_HUMANOID_ARCHETYPES.has(cid as HumanoidArchetype)) {
+      return cid as HumanoidArchetype;
+    }
+    return 'sentinel';
+  }
+  if (unit.id.startsWith('ally_')) {
+    if (unit.roleTag.toLowerCase().includes('spouse')) return 'spouse';
+    if (unit.roleTag.toLowerCase().includes('child')) return 'heir';
+    return 'praetorian';
+  }
+  if (unit.id.startsWith('swarm_')) return 'shadow_agent';
+  if (unit.id.startsWith('slave_')) return 'barbarian_raider';
+  if (unit.id === 'enemy_proctor') return 'examinator';
+  if (unit.id === 'enemy_aspirant') return 'infiltrator';
+  if (unit.id === 'enemy_murmillo') return 'murmillo';
+  if (unit.id === 'enemy_retiarius') return 'retiarius';
+  if (unit.id === 'enemy_brawler_1') return 'barbarian_warlord';
+  if (unit.id === 'enemy_brawler_2') return 'barbarian_raider';
+  if (unit.id === 'enemy_regulator' || unit.archetype === 'regulator') return 'rival_hologram';
+  if (unit.archetype === 'sniper') return 'infiltrator';
+  return 'praetorian';
+}
+
+function buildCombatUnitRig(
+  unit: CombatUnit,
+  campaign: CampaignState,
+  isSoftwareGl: boolean,
+): { rig: ArticulatedActorRig; isBeast: boolean } {
+  const castShadow = !isSoftwareGl;
+  const receiveShadow = !isSoftwareGl;
+
+  if (isBeastCombatUnit(unit)) {
+    const archetype = resolveBeastArchetype(unit);
+    let colors = unit.beastColors;
+    if (!colors && unit.id.startsWith('pet_')) {
+      const pet = campaign.pets.find((p) => `pet_${p.id}` === unit.id);
+      if (pet) colors = beastAppearance(pet);
+    }
+    const rig = buildArticulatedBeast({
+      archetype,
+      furColor: colors?.furColor,
+      bardingColor: colors?.bardingColor,
+      eyeColor: colors?.eyeColor,
+      scale: colors?.scale ?? 1.0,
+      hasMane: colors?.hasMane,
+      hasHorns: colors?.hasHorns,
+      emissiveColor: colors?.emissiveColor,
+      emissiveIntensity: colors?.emissiveIntensity,
+      castShadow,
+      receiveShadow,
+    });
+    return { rig, isBeast: true };
+  }
+
+  const isTurret =
+    unit.visualArchetype === 'turret' ||
+    unit.archetype === 'turret' ||
+    unit.id === 'enemy_turret';
+
+  if (isTurret) {
+    const rig = buildArticulatedHumanoid({
+      archetype: 'praetorian',
+      armorColor: 0x3b3238,
+      cloakColor: 0x261d22,
+      weaponKind: 'halberd',
+      hasShield: true,
+      crestStyle: 'none',
+      scale: 1.08,
+      castShadow,
+      receiveShadow,
+    });
+    // Augment torso with dual siege mortar barrels so turret reads unmistakably as artillery
+    const barrelMat = new THREE.MeshStandardMaterial({
+      color: 0x4b3d2b,
+      emissive: 0xe06d44,
+      emissiveIntensity: 0.5,
+      metalness: 0.78,
+      roughness: 0.3,
+    });
+    const barrelGeo = new THREE.CylinderGeometry(0.06, 0.08, 0.62, 8);
+    [-0.14, 0.14].forEach((bx) => {
+      const barrel = new THREE.Mesh(barrelGeo, barrelMat);
+      barrel.position.set(bx, 0.28, 0.25);
+      barrel.rotation.x = Math.PI * 0.34;
+      rig.parts.torso.add(barrel);
+    });
+    rig.materials.push(barrelMat);
+    return { rig, isBeast: false };
+  }
+
+  const archetype = resolveHumanoidArchetype(unit, campaign);
+  const heirMatch =
+    archetype === 'heir'
+      ? campaign.dynasty.heirs.find((h) => `ally_${h.id}` === unit.id)
+      : undefined;
+  const spouseGender =
+    archetype === 'spouse'
+      ? (unit.gender ??
+        campaign.autonomousAgents.find((a) => a.id === campaign.dynasty.spouseAgentId)?.gender ??
+        'female')
+      : undefined;
+
+  const rig = buildArticulatedHumanoid({
+    archetype,
+    gender:
+      archetype === 'sovereign'
+        ? (unit.gender ?? campaign.profile.gender)
+        : archetype === 'spouse'
+          ? spouseGender
+          : archetype === 'heir'
+            ? (unit.gender ?? heirMatch?.gender)
+            : unit.gender,
+    visualTheme: archetype === 'sovereign' ? (campaign.visualTheme ?? 'imperial_gold') : undefined,
+    doctrineFocus: heirMatch?.doctrineFocus,
+    madchenEnrolled: heirMatch?.madchen?.enrolled,
+    mood: archetype === 'spouse' ? campaign.spouseState?.mood : undefined,
+    hasHoloHalo: unit.faction === 'player' ? true : undefined,
+    castShadow,
+    receiveShadow,
+  });
+
+  return { rig, isBeast: false };
+}
+
+function buildEnemyMarkers(unitName: string): THREE.Object3D[] {
   const markers: THREE.Object3D[] = [];
 
-  // Filled red disc under the enemy's feet (unmissable).
   const disc = new THREE.Mesh(
-    new THREE.CircleGeometry(1.0, 40),
-    new THREE.MeshBasicMaterial({ color: 0xff4438, transparent: true, opacity: 0.65, depthWrite: false })
+    new THREE.CircleGeometry(0.92, 32),
+    new THREE.MeshBasicMaterial({ color: 0xff4438, transparent: true, opacity: 0.55, depthWrite: false }),
   );
   disc.rotation.x = -Math.PI / 2;
-  disc.position.y = 0.05;
+  disc.position.y = 0.03;
   disc.renderOrder = 2;
   markers.push(disc);
 
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(1.05, 0.08, 8, 40),
-    new THREE.MeshBasicMaterial({ color: 0xff6b5e })
+    new THREE.TorusGeometry(0.98, 0.06, 8, 32),
+    new THREE.MeshBasicMaterial({ color: 0xff6b5e }),
   );
   ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.07;
+  ring.position.y = 0.05;
   ring.renderOrder = 2;
   markers.push(ring);
 
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
+  canvas.width = 280;
   canvas.height = 64;
-  const g = canvas.getContext('2d')!;
-  g.fillStyle = 'rgba(12,8,10,0.9)';
-  g.fillRect(0, 0, 256, 64);
-  g.strokeStyle = '#ff4438';
-  g.lineWidth = 5;
-  g.strokeRect(3, 3, 250, 58);
-  g.font = 'bold 34px Cinzel, Georgia, serif';
-  g.fillStyle = '#ff6b5e';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText('ENEMY', 128, 34);
+  const g = canvas.getContext('2d');
+  if (g) {
+    g.fillStyle = 'rgba(12,8,10,0.88)';
+    g.fillRect(0, 0, 280, 64);
+    g.strokeStyle = '#ff4438';
+    g.lineWidth = 4;
+    g.strokeRect(3, 3, 274, 58);
+    g.font = 'bold 24px Cinzel, Georgia, serif';
+    g.fillStyle = '#ff7b6e';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const shortName = unitName.split('(')[0].trim().slice(0, 18);
+    g.fillText(`ENEMY · ${shortName}`.slice(0, 20), 140, 33);
+  }
   const tex = new THREE.CanvasTexture(canvas);
   tex.minFilter = THREE.LinearFilter;
   const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })
+    new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }),
   );
-  sprite.scale.set(2.6, 0.65, 1);
-  sprite.position.y = 2.6;
-  sprite.renderOrder = 3;
+  sprite.scale.set(2.5, 0.58, 1);
+  sprite.position.y = 2.45;
+  sprite.renderOrder = 5;
   markers.push(sprite);
 
   return markers;
 }
 
-/** A gold base disc to mark the player-controlled sovereign. */
-function buildHeroMarker(): THREE.Object3D[] {
+function buildPlayerMarkers(isControllable: boolean): {
+  markers: THREE.Object3D[];
+  selectionRing: THREE.Mesh;
+} {
   const markers: THREE.Object3D[] = [];
+  const baseColor = isControllable ? 0xd4a44a : 0x45c4a8;
+  const ringColor = isControllable ? 0xf5dba0 : 0x7ce0c9;
+
   const disc = new THREE.Mesh(
-    new THREE.CircleGeometry(0.95, 40),
-    new THREE.MeshBasicMaterial({ color: 0xd4a44a, transparent: true, opacity: 0.5, depthWrite: false })
+    new THREE.CircleGeometry(0.88, 32),
+    new THREE.MeshBasicMaterial({ color: baseColor, transparent: true, opacity: 0.42, depthWrite: false }),
   );
   disc.rotation.x = -Math.PI / 2;
-  disc.position.y = 0.05;
+  disc.position.y = 0.03;
   disc.renderOrder = 2;
   markers.push(disc);
 
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(1.0, 0.07, 8, 40),
-    new THREE.MeshBasicMaterial({ color: 0xf5dba0 })
+  const selectionRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.96, 0.065, 8, 32),
+    new THREE.MeshBasicMaterial({ color: ringColor }),
   );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.07;
-  ring.renderOrder = 2;
-  markers.push(ring);
-  return markers;
+  selectionRing.rotation.x = -Math.PI / 2;
+  selectionRing.position.y = 0.05;
+  selectionRing.renderOrder = 2;
+  markers.push(selectionRing);
+
+  return { markers, selectionRing };
 }
 
-function disposeObject3D(obj: THREE.Object3D): void {
-  obj.traverse((child) => {
-    const mesh = child as THREE.Mesh;
-    if (mesh.geometry) mesh.geometry.dispose();
-    const mat = (mesh as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-    if (Array.isArray(mat)) mat.forEach(disposeMaterial);
-    else if (mat) disposeMaterial(mat);
-  });
-}
-
-/**
- * Materials own GPU-side textures: `Material.dispose()` does not release a
- * `map`/`emissiveMap`/`alphaMap`. The ENEMY marker above is a per-actor
- * CanvasTexture, so unmounting combat used to drop the material but leak the
- * texture. Dispose the maps first, then the material.
- */
 function disposeMaterial(mat: THREE.Material): void {
   const textured = mat as THREE.MeshStandardMaterial;
   textured.map?.dispose();
@@ -164,145 +399,570 @@ function disposeMaterial(mat: THREE.Material): void {
   mat.dispose();
 }
 
+function disposeObject3D(obj: THREE.Object3D): void {
+  obj.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (mesh.geometry) mesh.geometry.dispose();
+    const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
+    if (Array.isArray(mat)) mat.forEach(disposeMaterial);
+    else if (mat) disposeMaterial(mat);
+  });
+}
+
+function rebuildTiles(ctx: SceneCtx, combat: CombatState): void {
+  while (ctx.tilesGroup.children.length > 0) {
+    const child = ctx.tilesGroup.children[0];
+    ctx.tilesGroup.remove(child);
+    disposeObject3D(child);
+  }
+  ctx.tileOverlays.clear();
+  ctx.tilePickables.length = 0;
+
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x1b1822, roughness: 0.85, metalness: 0.14 });
+  const highMat = new THREE.MeshStandardMaterial({ color: 0x3b352d, roughness: 0.6, metalness: 0.22 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xd4a44a, roughness: 0.35, metalness: 0.82 });
+  const ruinsMat = new THREE.MeshStandardMaterial({ color: 0x453f4d, roughness: 0.72, metalness: 0.12 });
+  const oilMat = new THREE.MeshStandardMaterial({
+    color: 0x2b1610,
+    emissive: 0xb83214,
+    emissiveIntensity: 0.72,
+    roughness: 0.25,
+    metalness: 0.3,
+  });
+  const aetherMat = new THREE.MeshStandardMaterial({
+    color: 0x10282c,
+    emissive: 0x3ee8d2,
+    emissiveIntensity: 0.85,
+    roughness: 0.2,
+    metalness: 0.25,
+  });
+  const barricadeMat = new THREE.MeshStandardMaterial({
+    color: 0x18151d,
+    emissive: 0x451a22,
+    emissiveIntensity: 0.22,
+    roughness: 0.7,
+    metalness: 0.35,
+  });
+
+  for (const tile of combat.tiles) {
+    const world = gridToWorld(tile.x, tile.y, tile.terrain);
+    const tileGroup = new THREE.Group();
+    tileGroup.position.set(world.x, 0, world.z);
+    const tileTag = {
+      tile: { x: tile.x, y: tile.y },
+      tileX: tile.x,
+      tileY: tile.y,
+      terrain: tile.terrain,
+    };
+    tileGroup.userData = tileTag;
+
+    const isHigh = tile.terrain === 'high_ground';
+    const slabHeight = isHigh ? 0.36 : 0.08;
+    const slabCenterY = isHigh ? 0.10 : -0.04;
+    const topY = isHigh ? 0.28 : 0.0;
+
+    const baseSlab = new THREE.Mesh(
+      new THREE.BoxGeometry(TILE_SIZE, slabHeight, TILE_SIZE),
+      isHigh ? highMat.clone() : stoneMat.clone(),
+    );
+    baseSlab.position.y = slabCenterY;
+    baseSlab.receiveShadow = !ctx.isSoftwareGl;
+    baseSlab.castShadow = isHigh && !ctx.isSoftwareGl;
+    baseSlab.userData = tileTag;
+    tileGroup.add(baseSlab);
+    ctx.tilePickables.push(baseSlab);
+
+    if (isHigh) {
+      const trim = new THREE.Mesh(
+        new THREE.BoxGeometry(TILE_SIZE + 0.06, 0.05, TILE_SIZE + 0.06),
+        trimMat.clone(),
+      );
+      trim.position.y = 0.255;
+      tileGroup.add(trim);
+    } else if (tile.terrain === 'ruins') {
+      const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.56, 8), ruinsMat.clone());
+      p1.position.set(-0.74, 0.28, -0.74);
+      const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.34, 0.38), ruinsMat.clone());
+      p2.position.set(0.74, 0.17, 0.74);
+      p2.rotation.y = 0.35;
+      tileGroup.add(p1, p2);
+    } else if (tile.terrain === 'oil_trench') {
+      const pool = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.88, 0.03, 18), oilMat.clone());
+      pool.position.y = 0.015;
+      tileGroup.add(pool);
+    } else if (tile.terrain === 'aether_conduit') {
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.82, 0.03, 16), aetherMat.clone());
+      pad.position.y = 0.015;
+      const runeRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.68, 0.035, 6, 24),
+        new THREE.MeshBasicMaterial({ color: 0x7ce0c9 }),
+      );
+      runeRing.rotation.x = Math.PI / 2;
+      runeRing.position.y = 0.035;
+      tileGroup.add(pad, runeRing);
+    } else if (tile.terrain === 'barricade') {
+      const block = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.92, 1.48), barricadeMat.clone());
+      block.position.y = 0.46;
+      block.castShadow = !ctx.isSoftwareGl;
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.08, 1.54), trimMat.clone());
+      cap.position.y = 0.92;
+      tileGroup.add(block, cap);
+    }
+
+    // Dynamic highlight overlay plane (always raycastable)
+    const overlayMat = new THREE.MeshBasicMaterial({
+      color: 0x3ee8d2,
+      transparent: true,
+      opacity: 0.0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const overlay = new THREE.Mesh(new THREE.PlaneGeometry(TILE_SIZE - 0.1, TILE_SIZE - 0.1), overlayMat);
+    overlay.rotation.x = -Math.PI / 2;
+    overlay.position.y = topY + 0.024;
+    overlay.renderOrder = 1;
+    overlay.userData = tileTag;
+    tileGroup.add(overlay);
+    ctx.tileOverlays.set(`${tile.x},${tile.y}`, overlay);
+    ctx.tilePickables.push(overlay);
+
+    ctx.tilesGroup.add(tileGroup);
+  }
+
+  // Dispose temporary prototype materials
+  stoneMat.dispose();
+  highMat.dispose();
+  trimMat.dispose();
+  ruinsMat.dispose();
+  oilMat.dispose();
+  aetherMat.dispose();
+  barricadeMat.dispose();
+}
+
+function resolvePortraitForUnit(unit: CombatUnit, campaign: CampaignState): string {
+  if (unit.id === 'hero') {
+    return getCharacterPortrait('player', { gender: unit.gender ?? campaign.profile.gender });
+  }
+  if (unit.id === 'companion') {
+    return getCharacterPortrait('companion', { companionId: campaign.profile.companionId });
+  }
+  if (unit.id.startsWith('pet_')) {
+    const pet = campaign.pets.find((p) => `pet_${p.id}` === unit.id);
+    return getCharacterPortrait('beast', { species: pet?.species ?? unit.beastArchetype, beastId: unit.id });
+  }
+  if (unit.id.startsWith('ally_')) {
+    if (unit.roleTag.toLowerCase().includes('spouse')) {
+      return getCharacterPortrait('spouse', { gender: unit.gender });
+    }
+    if (unit.roleTag.toLowerCase().includes('child')) {
+      const heir = campaign.dynasty.heirs.find((h) => `ally_${h.id}` === unit.id);
+      return getCharacterPortrait('heir', {
+        gender: heir?.gender ?? unit.gender,
+        doctrineFocus: heir?.doctrineFocus,
+        madchen: heir?.madchen?.enrolled,
+      });
+    }
+    return getCharacterPortrait('citizen', { role: unit.visualArchetype });
+  }
+  if (unit.id.startsWith('swarm_')) {
+    return getCharacterPortrait('operative');
+  }
+  if (unit.id.startsWith('slave_')) {
+    return getCharacterPortrait('slave');
+  }
+  if (unit.id === 'enemy_arena_lion') {
+    return getCharacterPortrait('beast', { species: 'lion', beastId: unit.id });
+  }
+  return getCharacterPortrait('enemy', {
+    archetype: unit.visualArchetype ?? unit.archetype,
+    id: unit.id,
+  });
+}
+
 export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   combat,
   campaign,
+  onSelectUnit,
+  onSelectAbility,
   onExecuteMove,
   onExecuteAbility,
+  onActivateCompanionBuff,
+  onTriggerSwarmOverwatch,
+  onToggleAdviceHighlight,
   onEndTurn,
   onConcludeCombat,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<SceneCtx | null>(null);
-  const lastSeqRef = useRef<number>(-1);
-  const clickEnemyRef = useRef<(id: string) => void>(() => {});
+  const lastSeqRef = useRef<number>(combat.lastActionSeq ?? 0);
+  const encounterSigRef = useRef<string>('');
+  const staggerTimersRef = useRef<number[]>([]);
+  const pointerHandlersRef = useRef<{
+    clickEnemy: (id: string) => void;
+    clickTile: (x: number, y: number) => void;
+  }>({
+    clickEnemy: () => {},
+    clickTile: () => {},
+  });
 
-  const [selectedUnitId, setSelectedUnitId] = useState<string>('hero');
-  const [selectedAbilityId, setSelectedAbilityId] = useState<string | null>(null);
+  const [localSelectedUnitId, setLocalSelectedUnitId] = useState<string>('hero');
+  const [localSelectedAbilityId, setLocalSelectedAbilityId] = useState<string | null>(
+    combat.selectedAbilityId ?? null,
+  );
   const [moveMode, setMoveMode] = useState<boolean>(false);
+  const [hoveredEnemyId, setHoveredEnemyId] = useState<string | null>(null);
+  const [logExpanded, setLogExpanded] = useState<boolean>(false);
+  const [cameraPreset, setCameraPreset] = useState<'tactical' | 'close' | 'overhead'>('tactical');
+  const [webglError, setWebglError] = useState<string | null>(null);
 
   const playerUnits = combat.units.filter((u) => u.faction === 'player' && u.hp > 0);
   const enemyUnits = combat.units.filter((u) => u.faction === 'enemy' && u.hp > 0);
-  // Only the sovereign is player-controlled; allied NPCs fight autonomously.
   const npcUnits = playerUnits.filter((u) => u.controller === 'npc');
   const controllableUnits = playerUnits.filter((u) => u.controller !== 'npc');
-  const selectedUnit = controllableUnits.find((u) => u.id === selectedUnitId) ?? controllableUnits[0];
 
-  // --- Three.js scene lifecycle -------------------------------------------------
+  const activeUnitId = combat.selectedUnitId ?? localSelectedUnitId;
+  const selectedUnit =
+    controllableUnits.find((u) => u.id === activeUnitId) ?? controllableUnits[0];
+
+  const activeAbilityId = combat.selectedAbilityId ?? localSelectedAbilityId;
+  const selectedAbility =
+    activeAbilityId && selectedUnit?.abilityIds.includes(activeAbilityId)
+      ? COMBAT_ABILITIES[activeAbilityId]
+      : undefined;
+
+  const bonuses = useMemo(() => getHeroCombatBonuses(campaign), [campaign]);
+  const companionDef =
+    AI_COMPANIONS.find((c) => c.id === campaign.profile.companionId) ?? AI_COMPANIONS[0];
+
+  const reachableTiles = useMemo(
+    () => (selectedUnit && combat.phase === 'player' ? getReachableTiles(selectedUnit, combat) : []),
+    [selectedUnit, combat],
+  );
+
+  const selectedUnitTile = selectedUnit
+    ? getTileAt(combat.tiles, selectedUnit.x, selectedUnit.y)
+    : undefined;
+  const effectiveRange =
+    selectedAbility && selectedUnit
+      ? selectedAbility.range + (selectedUnitTile?.terrain === 'high_ground' ? 1 : 0)
+      : 0;
+
+  const hoveredEnemy = hoveredEnemyId
+    ? enemyUnits.find((u) => u.id === hoveredEnemyId)
+    : undefined;
+  const previewTarget = hoveredEnemy ?? (enemyUnits.length === 1 ? enemyUnits[0] : undefined);
+  const previewAbility =
+    selectedAbility ??
+    (selectedUnit?.abilityIds[0] ? COMBAT_ABILITIES[selectedUnit.abilityIds[0]] : undefined);
+  const attackPreview =
+    selectedUnit && previewAbility && previewTarget && previewAbility.baseDamage > 0
+      ? computeAttackPreview(
+          selectedUnit,
+          previewTarget,
+          previewAbility,
+          combat,
+          bonuses.comboBonusPct,
+        )
+      : null;
+
+  // Sync local selection when engine resets combat.selectedAbilityId via keyboard 1-4
+  useEffect(() => {
+    if (combat.selectedAbilityId) {
+      setLocalSelectedAbilityId(combat.selectedAbilityId);
+    }
+  }, [combat.selectedAbilityId]);
+
+  const setAbility = useCallback(
+    (abilityId: string | null) => {
+      setLocalSelectedAbilityId(abilityId);
+      setMoveMode(false);
+      if (abilityId && onSelectAbility) {
+        onSelectAbility(abilityId);
+      }
+    },
+    [onSelectAbility],
+  );
+
+  const selectUnit = useCallback(
+    (unitId: string) => {
+      setLocalSelectedUnitId(unitId);
+      setMoveMode(false);
+      if (onSelectUnit) {
+        onSelectUnit(unitId);
+      }
+    },
+    [onSelectUnit],
+  );
+
+  // --- Three.js Scene Lifecycle ------------------------------------------------
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
+    const isSoftwareGl = detectSoftwareWebGL();
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: !isSoftwareGl,
+        powerPreference: 'high-performance',
+        alpha: false,
+      });
+    } catch {
+      setWebglError('WebGL rendering is unavailable in this browser context.');
+      return;
+    }
+
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b0a0c);
-    scene.fog = new THREE.Fog(0x0b0a0c, 18, 46);
+    if (!isSoftwareGl) {
+      scene.fog = new THREE.Fog(0x0b0a0c, 18, 48);
+    }
 
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 120);
-    camera.position.set(6, 9, 10);
-    camera.lookAt(0, 0, 0);
+    const w0 = Math.max(320, container.clientWidth || 640);
+    const h0 = Math.max(320, container.clientHeight || 480);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const camera = new THREE.PerspectiveCamera(44, w0 / h0, 0.1, 120);
+    camera.position.set(0, 10.2, 11.4);
+
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w0, h0, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
-    renderer.shadowMap.enabled = true;
+    renderer.toneMappingExposure = 1.12;
+    renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.display = 'block';
+    container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    // Lights
-    const hemi = new THREE.HemisphereLight(0xffffff, 0x1a1620, 0.9);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0.4, 0);
+    controls.enableDamping = !isSoftwareGl;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 6.5;
+    controls.maxDistance = 24;
+    controls.maxPolarAngle = Math.PI * 0.46;
+    controls.update();
+
+    // Lighting
+    const hemi = new THREE.HemisphereLight(0xd9e8f5, 0x1a1620, isSoftwareGl ? 1.4 : 0.95);
     scene.add(hemi);
-    const key = new THREE.DirectionalLight(0xfff2d8, 2.4);
-    key.position.set(8, 14, 6);
-    key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
+    const key = new THREE.DirectionalLight(0xfff2d8, isSoftwareGl ? 2.4 : 2.2);
+    key.position.set(8, 14, 7);
+    if (!isSoftwareGl) {
+      key.castShadow = true;
+      key.shadow.mapSize.set(1024, 1024);
+      key.shadow.camera.left = -10;
+      key.shadow.camera.right = 10;
+      key.shadow.camera.top = 10;
+      key.shadow.camera.bottom = -10;
+    }
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0x3ee8d2, 0.7);
-    rim.position.set(-6, 4, -8);
+    const rim = new THREE.DirectionalLight(0x3ee8d2, 0.85);
+    rim.position.set(-8, 6, -9);
     scene.add(rim);
 
-    // Arena floor
+    // Arena Base Floor & Plinth Rim
     const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(26, 26),
-      new THREE.MeshStandardMaterial({ color: 0x15111a, roughness: 0.95 })
+      new THREE.PlaneGeometry(34, 28),
+      new THREE.MeshStandardMaterial({ color: 0x110e16, roughness: 0.94 }),
     );
     floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
+    floor.position.y = -0.09;
+    floor.receiveShadow = !isSoftwareGl;
     scene.add(floor);
 
-    const grid = new THREE.GridHelper(26, 12, 0x3a343b, 0x241f26);
-    (grid.material as THREE.Material).transparent = true;
-    (grid.material as THREE.Material).opacity = 0.35;
-    grid.position.y = 0.01;
-    scene.add(grid);
+    const arenaBorder = new THREE.Mesh(
+      new THREE.BoxGeometry(6 * TILE_PITCH + 0.6, 0.14, 5 * TILE_PITCH + 0.6),
+      new THREE.MeshStandardMaterial({ color: 0x26201a, roughness: 0.72, metalness: 0.42 }),
+    );
+    arenaBorder.position.y = -0.15;
+    scene.add(arenaBorder);
 
-    const vfx = new CombatVfxManager(scene);
+    const tilesGroup = new THREE.Group();
+    tilesGroup.name = 'tactical_tiles';
+    scene.add(tilesGroup);
+
+    const vfx = new CombatVfxManager(scene, { maxActive: 64 });
     const actors = new Map<string, ArenaActor>();
-    sceneRef.current = { scene, vfx, actors, camera, renderer, container } as SceneCtx;
+
+    const ctx: SceneCtx = {
+      scene,
+      vfx,
+      actors,
+      tilesGroup,
+      tileOverlays: new Map(),
+      tilePickables: [],
+      camera,
+      controls,
+      renderer,
+      container,
+      isSoftwareGl,
+      desiredCamPos: new THREE.Vector3(0, 10.2, 11.4),
+      desiredTarget: new THREE.Vector3(0, 0.4, 0),
+      cameraAnimating: false,
+      builtTilesSig: '',
+    };
+    sceneRef.current = ctx;
 
     let raf = 0;
     let last = performance.now();
+    let lastRenderEnd = 0;
+    let lastRenderDuration = 0;
     const clock = { elapsed: 0 };
 
-    const render = (now: number) => {
-      raf = requestAnimationFrame(render);
-      const dt = Math.min(0.05, (now - last) / 1000);
+    const renderFrame = () => {
+      const t0 = performance.now();
+      renderer.render(scene, camera);
+      const t1 = performance.now();
+      lastRenderEnd = t1;
+      lastRenderDuration = t1 - t0;
+    };
+
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      if (isSoftwareGl && now - lastRenderEnd < Math.max(48, lastRenderDuration * 1.15)) {
+        return;
+      }
+
+      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
       clock.elapsed += dt;
+      const reduced = prefersReducedMotion();
 
-      for (const actor of actors.values()) {
-        actor.rig.root.position.lerp(actor.target, Math.min(1, dt * 8));
-        actor.ctrl.update(dt, clock.elapsed, false);
+      if (ctx.cameraAnimating) {
+        const alpha = reduced ? 1 : Math.min(1, dt * 5.5);
+        camera.position.lerp(ctx.desiredCamPos, alpha);
+        controls.target.lerp(ctx.desiredTarget, alpha);
+        if (
+          camera.position.distanceToSquared(ctx.desiredCamPos) < 0.01 &&
+          controls.target.distanceToSquared(ctx.desiredTarget) < 0.01
+        ) {
+          ctx.cameraAnimating = false;
+        }
       }
-      vfx.update(dt, false);
-      renderer.render(scene, camera);
+
+      for (const [id, actor] of actors.entries()) {
+        actor.rig.root.position.lerp(actor.target, reduced ? 1 : Math.min(1, dt * 9));
+        // Smoothly orient yaw toward facing direction
+        const dy = actor.targetYaw - actor.rig.root.rotation.y;
+        actor.rig.root.rotation.y += dy * (reduced ? 1 : Math.min(1, dt * 10));
+        actor.ctrl.update(dt, clock.elapsed, reduced);
+
+        // Clean up defeated actor after collapse animation finishes
+        if (actor.defeatedAt && now - actor.defeatedAt > 680) {
+          actor.markers.forEach((m) => {
+            if (m.parent) m.parent.remove(m);
+            disposeObject3D(m);
+          });
+          if (actor.rig.root.parent) actor.rig.root.parent.remove(actor.rig.root);
+          actor.rig.dispose();
+          actors.delete(id);
+        }
+      }
+
+      vfx.update(dt, reduced);
+      controls.update();
+      renderFrame();
     };
-    raf = requestAnimationFrame(render);
+    renderFrame();
+    raf = requestAnimationFrame(loop);
 
     const resize = () => {
-      const w = container.clientWidth || 1;
-      const h = container.clientHeight || 1;
+      const w = Math.max(280, container.clientWidth || 640);
+      const h = Math.max(280, container.clientHeight || 480);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
-      renderer.domElement.style.width = '100%';
-      renderer.domElement.style.height = '100%';
-      renderer.domElement.style.display = 'block';
     };
-    // Defer the first sizing until after layout, then observe the container.
     const firstResize = requestAnimationFrame(resize);
     const observer = new ResizeObserver(() => resize());
     observer.observe(container);
     window.addEventListener('resize', resize);
 
-    // Point-and-click: clicking an enemy actor targets it (attack or move).
+    // Raycasted 3D Pointer Interaction (actors AND terrain tiles, with drag guard)
     const raycaster = new THREE.Raycaster();
     const ndc = new THREE.Vector2();
+    let downX = 0;
+    let downY = 0;
+    let pointerDown = false;
+
     const onPointerDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      downX = e.clientX;
+      downY = e.clientY;
+      pointerDown = true;
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      if (e.button !== 0 || !pointerDown) return;
+      pointerDown = false;
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) >= 6) return;
+
       const rect = renderer.domElement.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
       ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(ndc, camera);
-      const enemyRoots = Array.from(actors.values())
-        .filter((a) => a.rig.root.userData?.faction === 'enemy')
+
+      // 1. Check living actor roots first
+      const actorRoots = Array.from(actors.values())
+        .filter((a) => !a.defeatedAt)
         .map((a) => a.rig.root);
-      const hits = raycaster.intersectObjects(enemyRoots, true);
-      if (hits.length > 0) {
-        let obj: THREE.Object3D | null = hits[0].object;
+      const actorHits = raycaster.intersectObjects(actorRoots, true);
+      if (actorHits.length > 0) {
+        let obj: THREE.Object3D | null = actorHits[0].object;
         while (obj && !obj.userData?.unitId) obj = obj.parent;
         const unitId = obj?.userData?.unitId as string | undefined;
-        if (unitId) clickEnemyRef.current(unitId);
+        const faction = obj?.userData?.faction as string | undefined;
+        if (unitId) {
+          if (faction === 'enemy') {
+            pointerHandlersRef.current.clickEnemy(unitId);
+            return;
+          }
+          const tileX = obj?.userData?.tileX as number | undefined;
+          const tileY = obj?.userData?.tileY as number | undefined;
+          if (typeof tileX === 'number' && typeof tileY === 'number') {
+            pointerHandlersRef.current.clickTile(tileX, tileY);
+            return;
+          }
+        }
+      }
+
+      // 2. Check 3D terrain tiles
+      const tileHits = raycaster.intersectObjects(ctx.tilePickables, false);
+      if (tileHits.length > 0) {
+        let obj: THREE.Object3D | null = tileHits[0].object;
+        while (obj && typeof obj.userData?.tileX !== 'number') obj = obj.parent;
+        const tx = obj?.userData?.tileX as number | undefined;
+        const ty = obj?.userData?.tileY as number | undefined;
+        if (typeof tx === 'number' && typeof ty === 'number') {
+          pointerHandlersRef.current.clickTile(tx, ty);
+        }
       }
     };
+
+    const onControlStart = () => {
+      ctx.cameraAnimating = false;
+    };
+
+    controls.addEventListener('start', onControlStart);
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    renderer.domElement.addEventListener('pointerup', onPointerUp);
 
     return () => {
       cancelAnimationFrame(firstResize);
       cancelAnimationFrame(raf);
+      for (const t of staggerTimersRef.current) window.clearTimeout(t);
+      staggerTimersRef.current = [];
+      controls.removeEventListener('start', onControlStart);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('pointerup', onPointerUp);
       observer.disconnect();
       window.removeEventListener('resize', resize);
+      controls.dispose();
       for (const actor of actors.values()) {
         actor.markers.forEach((m) => {
           if (m.parent) m.parent.remove(m);
@@ -310,160 +970,478 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         });
         actor.rig.dispose();
       }
+      actors.clear();
+      while (tilesGroup.children.length > 0) {
+        const ch = tilesGroup.children[0];
+        tilesGroup.remove(ch);
+        disposeObject3D(ch);
+      }
       vfx.dispose();
+      disposeObject3D(floor);
+      disposeObject3D(arenaBorder);
       renderer.dispose();
-      if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
+      if (renderer.domElement.parentElement === container) {
+        container.removeChild(renderer.domElement);
+      }
+      sceneRef.current = null;
     };
   }, []);
 
-  // --- Actor sync + action-event animation --------------------------------------
+  // --- Sync 3D Tiles, Actors, Highlights & Visual Events ----------------------
   useEffect(() => {
     const ctx = sceneRef.current;
     if (!ctx) return;
     const { actors, vfx } = ctx;
 
-    // Remove actors for dead/missing units.
+    // 1. Rebuild 30 terrain tiles only if layout changes
+    const tilesSig = combat.tiles.map((t) => `${t.x},${t.y}:${t.terrain}`).join('|');
+    if (ctx.builtTilesSig !== tilesSig) {
+      ctx.builtTilesSig = tilesSig;
+      rebuildTiles(ctx, combat);
+    }
+
+    // 2. Reset encounter tracking on new combat
+    const encounterSig = `${combat.missionType}|${combat.nationId}|${combat.turn === 1 && (combat.lastActionSeq ?? 0) <= 1 ? 'init' : ''}`;
+    if (
+      encounterSigRef.current === '' ||
+      (combat.missionType !== encounterSigRef.current.split('|')[0] ||
+        combat.nationId !== encounterSigRef.current.split('|')[1])
+    ) {
+      encounterSigRef.current = encounterSig;
+      lastSeqRef.current = combat.lastActionSeq ?? 0;
+      for (const t of staggerTimersRef.current) window.clearTimeout(t);
+      staggerTimersRef.current = [];
+    }
+
+    // 3. Mark newly dead actors for defeat animation or remove missing ones
     for (const [id, actor] of actors.entries()) {
-      if (!combat.units.some((u) => u.id === id && u.hp > 0)) {
+      const unit = combat.units.find((u) => u.id === id);
+      if (!unit) {
         actor.markers.forEach((m) => {
           if (m.parent) m.parent.remove(m);
           disposeObject3D(m);
         });
+        if (actor.rig.root.parent) actor.rig.root.parent.remove(actor.rig.root);
         actor.rig.dispose();
         actors.delete(id);
+      } else if (unit.hp <= 0 && !actor.defeatedAt) {
+        actor.defeatedAt = performance.now();
+        actor.ctrl.setState('defeat');
       }
     }
 
-    // Ensure one actor per living unit; update target positions.
+    // 4. Create or update living actors
     for (const unit of combat.units) {
       if (unit.hp <= 0) continue;
+      const tile = getTileAt(combat.tiles, unit.x, unit.y);
+      const worldPos = gridToWorld(unit.x, unit.y, tile?.terrain);
+      const yaw = unit.facing === 'left' ? -Math.PI / 2 : Math.PI / 2;
+
       let actor = actors.get(unit.id);
       if (!actor) {
         try {
-          const beast = isBeastUnit(unit.id, unit.roleTag, unit.name);
-          const rig = beast
-            ? buildArticulatedBeast({ archetype: 'arena_lion', scale: 1.0 })
-            : buildArticulatedHumanoid({
-                armorColor: unit.faction === 'player' ? PLAYER_ARMOR : ENEMY_ARMOR,
-                cloakColor: unit.faction === 'player' ? PLAYER_CLOAK : ENEMY_CLOAK,
-                hasHoloHalo: unit.faction === 'player',
-              });
-          rig.root.position.copy(gridToWorld(unit.x, unit.y));
-          rig.root.castShadow = true;
-          rig.root.userData = { unitId: unit.id, faction: unit.faction };
-          const ctrl = createActorAnimController(rig, { phaseOffset: (Math.random() * 0.6) });
+          const { rig, isBeast } = buildCombatUnitRig(unit, campaign, ctx.isSoftwareGl);
+          rig.root.position.copy(worldPos);
+          rig.root.rotation.y = yaw;
+          rig.root.castShadow = !ctx.isSoftwareGl;
+          rig.root.userData = {
+            unitId: unit.id,
+            faction: unit.faction,
+            tileX: unit.x,
+            tileY: unit.y,
+          };
+          const ctrl = createActorAnimController(rig, {
+            phaseOffset: hashPhaseOffset(unit.id),
+          });
           const markers: THREE.Object3D[] = [];
+          let selectionRing: THREE.Mesh | undefined;
           if (unit.faction === 'enemy') {
-            const enemyMarkers = buildEnemyMarkers();
+            const enemyMarkers = buildEnemyMarkers(unit.name);
             enemyMarkers.forEach((m) => rig.root.add(m));
             markers.push(...enemyMarkers);
-          } else if (unit.faction === 'player' && unit.controller !== 'npc') {
-            const heroMarkers = buildHeroMarker();
-            heroMarkers.forEach((m) => rig.root.add(m));
-            markers.push(...heroMarkers);
+          } else {
+            const pm = buildPlayerMarkers(unit.controller !== 'npc');
+            pm.markers.forEach((m) => rig.root.add(m));
+            markers.push(...pm.markers);
+            selectionRing = pm.selectionRing;
           }
           actor = {
             rig,
             ctrl,
-            current: gridToWorld(unit.x, unit.y),
-            target: gridToWorld(unit.x, unit.y),
-            isBeast: beast,
+            current: worldPos.clone(),
+            target: worldPos.clone(),
+            targetYaw: yaw,
+            isBeast,
             markers,
+            selectionRing,
           };
-          sceneRef.current!.scene.add(rig.root);
+          ctx.scene.add(rig.root);
           actors.set(unit.id, actor);
         } catch (err) {
-          // A single malformed rig must not hide the whole arena.
           console.warn(`[CombatArena3D] failed to build actor ${unit.id}`, err);
           continue;
         }
       }
-      actor.target.copy(gridToWorld(unit.x, unit.y));
+
+      actor.rig.root.userData = {
+        unitId: unit.id,
+        faction: unit.faction,
+        tileX: unit.x,
+        tileY: unit.y,
+      };
+      actor.target.copy(worldPos);
+      actor.targetYaw = yaw;
+      if (actor.selectionRing) {
+        const isSel = selectedUnit?.id === unit.id;
+        (actor.selectionRing.material as THREE.MeshBasicMaterial).color.setHex(
+          isSel ? 0xf5dba0 : unit.controller !== 'npc' ? 0xd4a44a : 0x45c4a8,
+        );
+        actor.selectionRing.scale.setScalar(isSel ? 1.15 : 0.95);
+      }
     }
 
-    // Frame the camera to fit all living units.
-    const alive = combat.units.filter((u) => u.hp > 0).map((u) => gridToWorld(u.x, u.y));
-    if (alive.length > 0 && ctx.camera) {
-      const cx = alive.reduce((s, p) => s + p.x, 0) / alive.length;
-      const cz = alive.reduce((s, p) => s + p.z, 0) / alive.length;
-      const spread = Math.max(4, ...alive.map((p) => Math.hypot(p.x - cx, p.z - cz)));
-      const dist = spread * 1.9 + 7;
-      ctx.camera.position.set(cx + dist * 0.45, dist * 0.8, cz + dist * 0.55);
-      ctx.camera.lookAt(cx, 0, cz);
-      ctx.camera.updateProjectionMatrix();
+    // 5. Update 3D tile highlight overlays
+    for (const tile of combat.tiles) {
+      const overlay = ctx.tileOverlays.get(`${tile.x},${tile.y}`);
+      if (!overlay) continue;
+      const mat = overlay.material as THREE.MeshBasicMaterial;
+      const unitOnTile = getUnitAt(combat.units, tile.x, tile.y);
+      const isSelectedTile = selectedUnit && selectedUnit.x === tile.x && selectedUnit.y === tile.y;
+      const isReachable = moveMode && reachableTiles.some((r) => r.x === tile.x && r.y === tile.y);
+      const isAdviceMove =
+        combat.showAdviceHighlight &&
+        combat.advice?.highlightMove?.x === tile.x &&
+        combat.advice?.highlightMove?.y === tile.y;
+      const isAdviceTarget =
+        combat.showAdviceHighlight &&
+        combat.advice?.highlightTarget?.x === tile.x &&
+        combat.advice?.highlightTarget?.y === tile.y;
+      const isAttackable =
+        combat.phase === 'player' &&
+        !moveMode &&
+        selectedUnit &&
+        selectedAbility &&
+        selectedUnit.ap >= selectedAbility.apCost &&
+        selectedAbility.baseDamage > 0 &&
+        unitOnTile?.faction === 'enemy' &&
+        manhattan(selectedUnit.x, selectedUnit.y, tile.x, tile.y) <= effectiveRange;
+      const isSupportable =
+        combat.phase === 'player' &&
+        !moveMode &&
+        selectedUnit &&
+        selectedAbility &&
+        selectedUnit.ap >= selectedAbility.apCost &&
+        Boolean(selectedAbility.healsTarget || selectedAbility.grantsShield) &&
+        unitOnTile?.faction === 'player' &&
+        manhattan(selectedUnit.x, selectedUnit.y, tile.x, tile.y) <= effectiveRange;
+
+      if (isSelectedTile) {
+        mat.color.setHex(0xf5dba0);
+        mat.opacity = 0.42;
+      } else if (isAdviceMove || isAdviceTarget) {
+        mat.color.setHex(isAdviceTarget ? 0x3ee8d2 : 0x4dc4a8);
+        mat.opacity = 0.58;
+      } else if (isAttackable) {
+        mat.color.setHex(0xd94a4a);
+        mat.opacity = 0.52;
+      } else if (isSupportable) {
+        mat.color.setHex(0x3da68f);
+        mat.opacity = 0.48;
+      } else if (isReachable) {
+        mat.color.setHex(0x3ee8d2);
+        mat.opacity = 0.52;
+      } else {
+        mat.opacity = 0.0;
+      }
     }
 
-    // Apply new action events.
-    if (combat.lastActionSeq !== lastSeqRef.current) {
-      lastSeqRef.current = combat.lastActionSeq ?? -1;
-      for (const ev of combat.lastActionEvents ?? []) {
+    // 6. Play new visual events (staggered by stepIndex for enemy/ally turns)
+    const seq = combat.lastActionSeq ?? 0;
+    if (seq > lastSeqRef.current) {
+      lastSeqRef.current = seq;
+      const events = combat.lastActionEvents ?? [];
+      const playEvent = (ev: CombatVisualEvent) => {
         const actor = actors.get(ev.unitId);
         const targetActor = ev.targetUnitId ? actors.get(ev.targetUnitId) : undefined;
+        const elem = toVfxElement(ev.element);
+        const elemHex = VFX_ELEMENT_COLORS[elem];
+        const tilePos = gridToWorld(
+          ev.toX,
+          ev.toY,
+          getTileAt(combat.tiles, ev.toX, ev.toY)?.terrain,
+        );
+        const fromTilePos =
+          ev.fromX !== undefined && ev.fromY !== undefined
+            ? gridToWorld(
+                ev.fromX,
+                ev.fromY,
+                getTileAt(combat.tiles, ev.fromX, ev.fromY)?.terrain,
+              )
+            : actor?.rig.root.position.clone() ?? tilePos;
+
         switch (ev.kind) {
           case 'move':
             actor?.ctrl.setState('move');
             break;
           case 'attack': {
-            actor?.ctrl.setState('attack', { variant: 'slash' });
-            if (actor && targetActor) {
-              const from = actor.rig.root.position.clone().add(new THREE.Vector3(0, 1.4, 0));
-              const to = targetActor.rig.root.position.clone().add(new THREE.Vector3(0, 1.2, 0));
-              vfx.spawnProjectile({ from, to, color: 0xff9442, arcHeight: 1.2, spawnHitBurstOnImpact: true });
-            } else if (actor) {
-              vfx.spawnSlashArc({ origin: actor.rig.root.position.clone().add(new THREE.Vector3(0, 1.3, 0)), color: 0xff9442, scale: 1.2 });
+            const ability = ev.abilityId ? COMBAT_ABILITIES[ev.abilityId] : undefined;
+            const isMelee =
+              ev.abilityId === 'beast_maul' ||
+              ev.abilityId === 'beast_pounce' ||
+              ev.abilityId === 'void_stiletto' ||
+              (ev.fromX !== undefined &&
+                ev.fromY !== undefined &&
+                manhattan(ev.fromX, ev.fromY, ev.toX, ev.toY) <= 1 &&
+                ev.abilityId !== 'bolter_shot');
+            actor?.ctrl.setState('attack', {
+              variant: ability?.healsTarget || ability?.grantsShield ? 'cast' : isMelee ? 'slash' : 'thrust',
+              forceRestart: true,
+            });
+            const origin = fromTilePos.clone().add(new THREE.Vector3(0, 1.3, 0));
+            const dest = (targetActor ? targetActor.target.clone() : tilePos.clone()).add(
+              new THREE.Vector3(0, 1.15, 0),
+            );
+            if (isMelee) {
+              vfx.spawnSlashArc({ origin: dest, element: elem, scale: 1.25 });
+            } else {
+              vfx.spawnProjectile({
+                from: origin,
+                to: dest,
+                element: elem,
+                arcHeight: ev.isAoE ? 1.5 : 0.75,
+                spawnHitBurstOnImpact: true,
+              });
+            }
+            if (ev.isAoE) {
+              vfx.spawnShockwaveRing({
+                position: tilePos.clone().add(new THREE.Vector3(0, 0.08, 0)),
+                element: elem,
+                maxRadius: 2.8,
+              });
             }
             break;
           }
           case 'hit':
-            actor?.ctrl.setState('hit');
-            if (actor) {
-              vfx.spawnHitBurst({ position: actor.rig.root.position.clone().add(new THREE.Vector3(0, 1.2, 0)), color: 0xff4438 });
+            actor?.ctrl.setState('hit', { hitColor: elemHex, forceRestart: true });
+            vfx.spawnHitBurst({
+              position: (actor?.rig.root.position.clone() ?? tilePos.clone()).add(
+                new THREE.Vector3(0, 1.15, 0),
+              ),
+              element: elem,
+            });
+            if (ev.damage !== undefined) {
+              vfx.spawnFloatingCallout({
+                position: tilePos.clone().add(new THREE.Vector3(0, 2.0, 0)),
+                text: `-${ev.damage}${ev.isFlank ? ' FLANK' : ''}`,
+                color: ev.isFlank ? '#7CE0C9' : '#F08E8E',
+              });
             }
             break;
-          case 'defeat':
-            actor?.ctrl.setState('defeat');
+          case 'heal':
+            vfx.spawnShockwaveRing({
+              position: tilePos.clone().add(new THREE.Vector3(0, 0.08, 0)),
+              element: 'aether',
+              maxRadius: 1.7,
+            });
+            vfx.spawnFloatingCallout({
+              position: tilePos.clone().add(new THREE.Vector3(0, 1.9, 0)),
+              text: `+${ev.healAmount ?? 12} HP`,
+              color: '#66CCB5',
+            });
             break;
-          default:
+          case 'shield':
+            vfx.spawnShockwaveRing({
+              position: tilePos.clone().add(new THREE.Vector3(0, 0.08, 0)),
+              element: 'volt',
+              maxRadius: 1.7,
+            });
+            vfx.spawnFloatingCallout({
+              position: tilePos.clone().add(new THREE.Vector3(0, 1.9, 0)),
+              text: `+${ev.shieldAmount ?? 10} SHD`,
+              color: '#3EE8D2',
+            });
+            break;
+          case 'combo':
+            vfx.spawnShockwaveRing({
+              position: tilePos.clone().add(new THREE.Vector3(0, 0.1, 0)),
+              element: elem,
+              maxRadius: 3.1,
+            });
+            vfx.spawnFloatingCallout({
+              position: tilePos.clone().add(new THREE.Vector3(0, 2.35, 0)),
+              text: ev.label ?? 'COMBO!',
+              color: '#F5DBA0',
+              scale: 1.25,
+            });
+            break;
+          case 'buff':
+            actor?.ctrl.setState('attack', { variant: 'cast', forceRestart: true });
+            vfx.spawnShockwaveRing({
+              position: tilePos.clone().add(new THREE.Vector3(0, 0.08, 0)),
+              element: 'volt',
+              maxRadius: 2.0,
+            });
+            vfx.spawnFloatingCallout({
+              position: tilePos.clone().add(new THREE.Vector3(0, 2.1, 0)),
+              text: ev.label ?? 'TARGET LOCK',
+              color: '#7CE0C9',
+            });
+            break;
+          case 'expose':
+            vfx.spawnShockwaveRing({
+              position: tilePos.clone().add(new THREE.Vector3(0, 0.08, 0)),
+              element: 'imperial',
+              maxRadius: 1.8,
+            });
+            vfx.spawnFloatingCallout({
+              position: tilePos.clone().add(new THREE.Vector3(0, 2.2, 0)),
+              text: ev.label ?? 'EXPOSED +25%',
+              color: '#F5DBA0',
+            });
+            break;
+          case 'overwatch':
+            vfx.spawnShockwaveRing({
+              position: tilePos.clone().add(new THREE.Vector3(0, 0.08, 0)),
+              element: elem,
+              maxRadius: 2.4,
+            });
+            vfx.spawnFloatingCallout({
+              position: tilePos.clone().add(new THREE.Vector3(0, 2.2, 0)),
+              text: 'SWARM OVERWATCH',
+              color: '#3EE8D2',
+              scale: 1.15,
+            });
+            break;
+          case 'stun_recover':
+            vfx.spawnShockwaveRing({
+              position: tilePos.clone().add(new THREE.Vector3(0, 0.08, 0)),
+              element: 'volt',
+              maxRadius: 1.5,
+            });
+            vfx.spawnFloatingCallout({
+              position: tilePos.clone().add(new THREE.Vector3(0, 2.0, 0)),
+              text: 'STUN RECOVERED',
+              color: '#7CE0C9',
+            });
+            break;
+          case 'defeat':
+            if (actor) {
+              actor.defeatedAt = performance.now();
+              actor.ctrl.setState('defeat');
+            }
+            vfx.spawnShockwaveRing({
+              position: tilePos.clone().add(new THREE.Vector3(0, 0.08, 0)),
+              element: 'void',
+              maxRadius: 1.9,
+            });
             break;
         }
+      };
+
+      const grouped = new Map<number, CombatVisualEvent[]>();
+      for (const ev of events) {
+        const list = grouped.get(ev.stepIndex) ?? [];
+        list.push(ev);
+        grouped.set(ev.stepIndex, list);
+      }
+      const steps = Array.from(grouped.entries())
+        .sort((a, b) => a[0] - b[0])
+        .map(([, list]) => list);
+
+      if (steps.length <= 1 || prefersReducedMotion()) {
+        for (const ev of events) playEvent(ev);
+      } else {
+        steps.forEach((stepList, idx) => {
+          if (idx === 0) {
+            for (const ev of stepList) playEvent(ev);
+          } else {
+            const tid = window.setTimeout(() => {
+              staggerTimersRef.current = staggerTimersRef.current.filter((id) => id !== tid);
+              for (const ev of stepList) playEvent(ev);
+            }, idx * 250);
+            staggerTimersRef.current.push(tid);
+          }
+        });
       }
     }
-  }, [combat]);
+  }, [combat, campaign, selectedUnit, selectedAbility, moveMode, reachableTiles, effectiveRange]);
 
-  // --- Action handlers -----------------------------------------------------------
-  const chooseAbility = (abilityId: string) => {
-    setSelectedAbilityId(abilityId);
-    setMoveMode(false);
+  // --- Action Handlers ---------------------------------------------------------
+  const applyCameraPreset = (preset: 'tactical' | 'close' | 'overhead') => {
+    setCameraPreset(preset);
+    const ctx = sceneRef.current;
+    if (!ctx) return;
+    if (preset === 'tactical') {
+      ctx.desiredCamPos.set(0, 10.2, 11.4);
+      ctx.desiredTarget.set(0, 0.4, 0);
+    } else if (preset === 'close') {
+      const center = selectedUnit ? gridToWorld(selectedUnit.x, selectedUnit.y) : new THREE.Vector3(0, 0, 0);
+      ctx.desiredCamPos.set(center.x + 2.8, 5.4, center.z + 7.2);
+      ctx.desiredTarget.set(center.x, 0.6, center.z);
+    } else {
+      ctx.desiredCamPos.set(0, 15.2, 3.2);
+      ctx.desiredTarget.set(0, 0.2, 0);
+    }
+    ctx.cameraAnimating = true;
   };
-  const chooseMove = () => {
-    setMoveMode(true);
-    setSelectedAbilityId(null);
-  };
+
   const clickEnemy = (enemyId: string) => {
     const enemy = enemyUnits.find((u) => u.id === enemyId);
-    if (!enemy || !selectedUnit) return;
+    if (!enemy || !selectedUnit || combat.phase !== 'player') return;
     if (moveMode) {
-      const reachable = getReachableTiles(selectedUnit, combat);
-      if (reachable.length > 0) {
-        const best = reachable.reduce((a, b) =>
-          manhattan(b.x, b.y, enemy.x, enemy.y) < manhattan(a.x, a.y, enemy.x, enemy.y) ? b : a
+      if (reachableTiles.length > 0) {
+        const best = reachableTiles.reduce((a, b) =>
+          manhattan(b.x, b.y, enemy.x, enemy.y) < manhattan(a.x, a.y, enemy.x, enemy.y) ? b : a,
         );
         onExecuteMove(selectedUnit.id, best.x, best.y);
       }
       setMoveMode(false);
       return;
     }
-    // Point-and-click attack: use the chosen ability, or default to the first.
     const abilityId =
-      selectedAbilityId && selectedUnit.abilityIds.includes(selectedAbilityId)
-        ? selectedAbilityId
+      activeAbilityId && selectedUnit.abilityIds.includes(activeAbilityId)
+        ? activeAbilityId
         : selectedUnit.abilityIds[0];
     if (abilityId) {
       onExecuteAbility(selectedUnit.id, abilityId, enemy.x, enemy.y);
-      setSelectedAbilityId(null);
     }
   };
-  clickEnemyRef.current = clickEnemy;
+
+  const clickTile = (x: number, y: number) => {
+    if (combat.phase !== 'player') return;
+    const unitOnTile = getUnitAt(combat.units, x, y);
+
+    if (unitOnTile && unitOnTile.faction === 'player') {
+      if (
+        selectedUnit &&
+        selectedAbility &&
+        (selectedAbility.healsTarget || selectedAbility.grantsShield) &&
+        selectedUnit.ap >= selectedAbility.apCost &&
+        manhattan(selectedUnit.x, selectedUnit.y, x, y) <= effectiveRange
+      ) {
+        onExecuteAbility(selectedUnit.id, selectedAbility.id, x, y);
+        return;
+      }
+      if (unitOnTile.controller !== 'npc') {
+        selectUnit(unitOnTile.id);
+      }
+      return;
+    }
+
+    if (unitOnTile && unitOnTile.faction === 'enemy' && selectedUnit) {
+      clickEnemy(unitOnTile.id);
+      return;
+    }
+
+    if (!unitOnTile && selectedUnit && reachableTiles.some((r) => r.x === x && r.y === y)) {
+      if (moveMode) {
+        onExecuteMove(selectedUnit.id, x, y);
+        setMoveMode(false);
+      }
+    }
+  };
+
+  pointerHandlersRef.current = { clickEnemy, clickTile };
 
   const selectedAbilities = selectedUnit
     ? selectedUnit.abilityIds.map((id) => COMBAT_ABILITIES[id]).filter(Boolean)
@@ -474,154 +1452,632 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const missionTitle = MISSION_TITLES[combat.missionType] ?? 'Tactical Engagement';
 
   return (
-    <div data-testid="combat-arena-3d" className="relative w-full h-full min-h-[480px] bg-[#0B0A0C] select-none">
-      <div ref={containerRef} className="absolute inset-0" />
-      <CinematicOverlay intensity={0.62} />
-      {/* Arena banner */}
-      <div className="absolute top-2 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
-        <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1 font-display text-[11px] uppercase tracking-[0.25em] text-[#C89B54]">
-          {missionTitle}
-        </div>
-      </div>
-
-      {/* HUD */}
-      <div className="absolute top-2 left-2 right-2 flex flex-wrap items-start gap-2 z-10 pointer-events-none">
-        <div className="pointer-events-auto bg-[#0B0A0C]/92 border border-[#3B322B] rounded px-2 py-1.5 text-[11px] font-mono-num text-[#C6BAA6]">
-          {combat.phase === 'victory'
-            ? 'Victory — all enemies defeated'
-            : combat.phase === 'defeat'
-              ? 'Defeat — the hero has fallen'
-              : combat.phase === 'player'
-                ? `Your Turn · Cycle ${combat.turn}`
-                : 'Enemy Turn…'}
-        </div>
-        {combat.phase === 'player' && (
-          <div className="pointer-events-auto bg-[#2B1517]/92 border border-[#732B2B] rounded px-2 py-1.5 text-[11px] font-mono-num text-[#F08E8E]">
-            Enemies remaining: <strong>{enemyUnits.length}</strong> · Click a red <strong>ENEMY</strong> to attack{moveMode ? ' · Move mode: click to advance' : ''}
-          </div>
-        )}
-        <div className="pointer-events-auto ml-auto bg-[#0B0A0C]/92 border border-[#3B322B] rounded px-2.5 py-1.5 text-right">
-          <div className="text-[11px] font-mono-num text-[#C6BAA6]">
-            Level <strong className="text-[#F5DBA0]">{campaign.level}</strong>
-            {campaign.skillPoints > 0 && <span className="ml-2 text-[#7CE0C9]">+{campaign.skillPoints} SP</span>}
-          </div>
-          <div className="w-28 h-1.5 bg-[#0F0D12] rounded overflow-hidden mt-1">
-            <div className="h-full bg-[#D4A44A]" style={{ width: `${xpPct}%` }} />
-          </div>
-          <div className="text-[9px] font-mono-num text-[#8B7B63] mt-0.5">{campaign.xp} XP</div>
-        </div>
-      </div>
-
-      <div className="absolute bottom-2 left-2 right-2 z-10 space-y-2">
-        {/* Battle resolution */}
-        {combat.phase !== 'player' && (
-          <button
-            type="button"
-            onClick={onConcludeCombat}
-            className={`w-full px-4 py-3 rounded text-sm font-display font-bold uppercase tracking-wider ${
-              combat.phase === 'victory'
-                ? 'bg-[#D4A44A] text-[#0D0B0E] hover:bg-[#E4B860]'
-                : 'bg-[#732B2B] text-[#F5DBA0] hover:bg-[#8C3B3B]'
-            }`}
-          >
-            {combat.phase === 'victory' ? 'Victory — Claim Loot & Continue' : 'Defeat — Retreat to War Table'}
-          </button>
-        )}
-
-        {/* Unit tabs — the sovereign is controllable; allies fight autonomously */}
-        {combat.phase === 'player' && (
-          <div className="flex flex-wrap gap-1.5 items-center">
-            {controllableUnits.map((u) => (
-              <button
-                key={u.id}
-                type="button"
-                onClick={() => {
-                  setSelectedUnitId(u.id);
-                  setSelectedAbilityId(null);
-                  setMoveMode(false);
-                }}
-                className={`px-2.5 py-1.5 rounded text-[11px] font-display uppercase border ${
-                  selectedUnit?.id === u.id
-                  ? 'bg-[#251E18] border-[#E0B04E] text-[#F5DBA0]'
-                  : 'bg-[#121016] border-[#2E3142] text-[#A4AEBF]'
-              }`}
-              >
-                {u.name} · AP {u.ap}/{u.maxAp} · HP {u.hp}/{u.maxHp}
-              </button>
-            ))}
-            {npcUnits.map((u) => (
-              <div
-                key={u.id}
-                title="Allied NPC — fights autonomously"
-                className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#2E3142]/60 bg-[#0F1116] text-[#8B95A8]"
-              >
-                {u.name} · AUTO · HP {u.hp}/{u.maxHp}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Actions */}
-        {combat.phase === 'player' && (
-          <>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {selectedAbilities.map((ability) => {
-            const inRange = selectedUnit && enemyUnits.some((e) => manhattan(selectedUnit.x, selectedUnit.y, e.x, e.y) <= ability.range);
-            return (
-              <button
-                key={ability.id}
-                type="button"
-                disabled={selectedUnit && (selectedUnit.ap < ability.apCost)}
-                onClick={() => chooseAbility(ability.id)}
-                className={`px-2.5 py-1.5 rounded text-[11px] font-display uppercase border ${
-                  selectedAbilityId === ability.id
-                    ? 'bg-[#2B1517] border-[#B83232] text-[#F08E8E]'
-                    : 'bg-[#121016] border-[#342C26] text-[#EAE1D0]'
-                } disabled:opacity-40`}
-              >
-                {ability.name} ({ability.apCost} AP{!inRange && selectedUnit ? ' · out of range' : ''})
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={chooseMove}
-            className={`px-2.5 py-1.5 rounded text-[11px] font-display uppercase border ${
-              moveMode ? 'bg-[#142622] border-[#3DA68F] text-[#7CE0C9]' : 'bg-[#121016] border-[#342C26] text-[#EAE1D0]'
-            }`}
-          >
-            Move
-          </button>
-          <button
-            type="button"
-            onClick={onEndTurn}
-            disabled={combat.phase !== 'player'}
-            className="ml-auto px-3 py-1.5 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-wider hover:bg-[#E4B860] disabled:opacity-40"
-          >
-            End Turn
-          </button>
-        </div>
-
-        {/* Targets */}
-        {(moveMode || selectedAbilityId) && (
-          <div className="flex flex-wrap gap-1.5">
-            <span className="text-[10px] font-mono-num uppercase text-[#A39887] py-1">
-              {moveMode ? 'Choose a target to advance toward:' : 'Choose a target:'}
+    <div
+      data-testid="combat-arena-3d"
+      data-mission-type={combat.missionType}
+      data-combat-phase={combat.phase}
+      data-combat-turn={combat.turn}
+      data-grid-tiles={combat.tiles.length}
+      className="space-y-3 select-none"
+    >
+      {/* Top Battlefield Bar */}
+      <div className="gothic-panel rounded-md px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#E0B04E]">
+            <span data-testid="combat-mission-title" className="font-display font-bold uppercase tracking-wider">
+              {missionTitle}
             </span>
-            {enemyUnits.map((e) => (
+            <span aria-hidden="true">·</span>
+            <span className="text-[#F5EFE2]">{combat.nationName}</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono-num text-[#3EE8D2]">Turn {combat.turn}</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono-num text-[#C6BAA6]">
+              {combat.phase === 'victory'
+                ? 'Victory — All Hostiles Neutralized'
+                : combat.phase === 'defeat'
+                  ? 'Defeat — Sovereign Fallen'
+                  : combat.phase === 'player'
+                    ? 'Your Turn (AP Combat)'
+                    : 'Enemy Turn…'}
+            </span>
+          </div>
+          <p className="text-[11px] text-[#A39887] mt-0.5">
+            Click <strong>Move</strong> then click any cyan 3D tile to reposition, select an ability (<strong>1–4</strong>), and click an enemy to strike &amp; detonate Elemental Combos.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Camera Presets */}
+          <div className="flex items-center gap-1">
+            {(
+              [
+                ['tactical', 'Tactical'],
+                ['close', 'Close'],
+                ['overhead', 'Top'],
+              ] as const
+            ).map(([id, label]) => (
               <button
-                key={e.id}
+                key={id}
                 type="button"
-                onClick={() => clickEnemy(e.id)}
-                className="px-2.5 py-1 rounded text-[11px] font-display uppercase border border-[#732B2B] bg-[#2B1517] text-[#F08E8E] hover:border-[#B83232]"
+                onClick={() => applyCameraPreset(id)}
+                className={`px-2 py-1 rounded text-[10px] font-mono-num uppercase border ${
+                  cameraPreset === id
+                    ? 'bg-[#261E16] border-[#D4A44A] text-[#F5DBA0]'
+                    : 'bg-[#121016] border-[#342C26] text-[#A39887] hover:border-[#6B573C]'
+                }`}
               >
-                {e.name} · HP {e.hp}
+                {label}
               </button>
             ))}
           </div>
-        )}
-          </>
-        )}
+
+          {/* XP / Level Readout */}
+          <div className="bg-[#0B0A0C]/90 border border-[#3B322B] rounded px-2.5 py-1 text-right">
+            <div className="text-[10px] font-mono-num text-[#C6BAA6]">
+              Lv <strong className="text-[#F5DBA0]">{campaign.level}</strong>
+              {campaign.skillPoints > 0 && (
+                <span className="ml-1.5 text-[#7CE0C9]">+{campaign.skillPoints} SP</span>
+              )}
+            </div>
+            <div className="w-20 h-1 bg-[#17141C] rounded overflow-hidden mt-0.5">
+              <div className="h-full bg-[#D4A44A]" style={{ width: `${xpPct}%` }} />
+            </div>
+          </div>
+
+          {combat.phase === 'player' ? (
+            <button
+              type="button"
+              data-testid="combat-end-turn"
+              onClick={onEndTurn}
+              className="px-4 py-2 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#E4B860] transition-colors"
+            >
+              End Turn [Space]
+            </button>
+          ) : (
+            <button
+              type="button"
+              data-testid="combat-conclude"
+              onClick={onConcludeCombat}
+              className={`px-5 py-2 rounded font-display font-bold text-xs uppercase tracking-wider transition-colors ${
+                combat.phase === 'victory'
+                  ? 'bg-[#D4A44A] text-[#0D0B0E] hover:bg-[#E4B860]'
+                  : 'bg-[#732B2B] text-[#F5DBA0] hover:bg-[#8C3B3B]'
+              }`}
+            >
+              {combat.phase === 'victory' ? 'Claim Victory & Loot' : 'Retreat & Regroup'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Elemental Combo Detonation Banner */}
+      {combat.lastComboBanner && (
+        <div
+          role="status"
+          data-testid="combat-combo-banner"
+          className="px-4 py-2 bg-[#2A1812] border border-[#E06D44] rounded text-center font-display text-xs md:text-sm font-bold tracking-widest text-[#F5DBA0] uppercase"
+        >
+          Elemental Combo Detonated — {combat.lastComboBanner}
+        </div>
+      )}
+
+      {/* Main Layout: 8-Col 3D Battlefield + Action Dock | 4-Col Advisor, Radar, Enemy Intent & Chronicle */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <div className="xl:col-span-8 flex flex-col gap-3 min-w-0">
+          {/* 3D WebGL Arena Viewport */}
+          <div className="relative w-full h-[420px] md:h-[490px] rounded-md overflow-hidden border border-[#3B322B] bg-[#0B0A0C]">
+            {webglError ? (
+              <div className="w-full h-full flex items-center justify-center p-6 text-center text-xs text-[#C6BAA6]">
+                {webglError} — Use the 6×5 Tactical Coordinate Grid on the right to command your squad.
+              </div>
+            ) : (
+              <div ref={containerRef} className="absolute inset-0 cursor-grab active:cursor-grabbing" />
+            )}
+            <CinematicOverlay intensity={0.45} />
+
+            {/* Top-left Mode & Attack Preview Pill */}
+            <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 z-10">
+              <div className="bg-[#0B0A0C]/88 border border-[#3B322B] rounded px-2.5 py-1 text-[11px] font-mono-num text-[#EAE1D0]">
+                {moveMode
+                  ? `Move Mode: Click any highlighted tile (${reachableTiles.length} reachable)`
+                  : selectedAbility
+                    ? `Armed: ${selectedAbility.name} (${selectedAbility.apCost} AP, Range ${effectiveRange}) — Click an ENEMY`
+                    : 'Select Move or an Ability [1–4]'}
+              </div>
+              {combat.companionBuffActive && (
+                <div className="bg-[#0C2124]/90 border border-[#3EE8D2]/50 rounded px-2.5 py-1 text-[11px] font-mono-num text-[#66CCB5] font-semibold">
+                  Targeting Lock +25% DMG
+                </div>
+              )}
+            </div>
+
+            {/* Bottom Attack Preview Strip */}
+            {attackPreview && previewTarget && (
+              <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 z-10 flex justify-center">
+                <div className="bg-[#0B0A0C]/90 border border-[#5B4830] rounded px-3 py-1.5 flex flex-wrap items-center gap-2 text-xs text-[#EAE1D0]">
+                  <span className="font-display text-[#F5DBA0]">Target: {previewTarget.name}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-num text-[#E06D44] font-semibold">
+                    Est. {attackPreview.damage} DMG
+                  </span>
+                  {attackPreview.combo && (
+                    <span className="font-display font-bold text-[#7CE0C9]">
+                      COMBO: {attackPreview.combo.name}
+                    </span>
+                  )}
+                  {attackPreview.highGround && <span className="text-[11px] text-[#F5DBA0]">High Ground +25%</span>}
+                  {attackPreview.flanking && <span className="text-[11px] text-[#7CE0C9]">Flank +35%</span>}
+                  {attackPreview.exposed && <span className="text-[11px] text-[#F5DBA0]">Exposed +25%</span>}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Squad Unit Cards (Portraits, AP Pips, HP/Shield, Primes) + Ability Dock */}
+          <div className="gothic-panel rounded-md p-3.5 space-y-3">
+            {/* Allied Squad Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {playerUnits.map((u) => {
+                const isSelected = selectedUnit?.id === u.id;
+                const isControllable = u.controller !== 'npc';
+                const portrait = resolvePortraitForUnit(u, campaign);
+                const hpPct = Math.max(0, Math.min(100, Math.round((u.hp / Math.max(1, u.maxHp)) * 100)));
+                return (
+                  <button
+                    key={u.id}
+                    type="button"
+                    data-testid={`combat-unit-${u.id}`}
+                    data-unit-name={u.name}
+                    data-unit-faction="player"
+                    disabled={!isControllable}
+                    onClick={() => isControllable && selectUnit(u.id)}
+                    className={`flex items-center gap-2.5 p-2 rounded border text-left transition-colors ${
+                      isSelected
+                        ? 'bg-[#251E18] border-[#E0B04E] text-[#F5DBA0]'
+                        : isControllable
+                          ? 'bg-[#121016] border-[#342C26] text-[#EAE1D0] hover:border-[#6B573C]'
+                          : 'bg-[#0F1116] border-[#2E3142]/70 text-[#A4AEBF] cursor-default'
+                    }`}
+                  >
+                    <img
+                      src={portrait}
+                      alt={u.name}
+                      referrerPolicy="no-referrer"
+                      className="w-10 h-10 rounded object-cover border border-[#3B322B] shrink-0"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-display text-xs font-bold truncate">{u.name}</span>
+                        {u.prime && (
+                          <span
+                            className={`font-mono-num text-[9px] uppercase px-1 rounded border ${
+                              PRIME_BADGE_STYLE[u.prime] ?? ''
+                            }`}
+                          >
+                            {u.prime.toUpperCase()}
+                          </span>
+                        )}
+                        {u.stunned && (
+                          <span className="font-mono-num text-[9px] uppercase px-1 rounded border border-[#3EE8D2] bg-[#0F2426] text-[#8CF5E7]">
+                            STUNNED
+                          </span>
+                        )}
+                      </div>
+
+                      {/* HP + Shield Bar */}
+                      <div className="flex items-center gap-1">
+                        <div className="flex-1 h-1.5 bg-[#09080C] rounded overflow-hidden">
+                          <div className="h-full bg-[#3DA68F]" style={{ width: `${hpPct}%` }} />
+                        </div>
+                        {u.shield > 0 && (
+                          <div
+                            className="h-1.5 bg-[#3EE8D2] rounded"
+                            style={{
+                              width: `${Math.min(35, Math.max(10, Math.round((u.shield / Math.max(12, u.maxHp * 0.4)) * 30)))}%`,
+                            }}
+                          />
+                        )}
+                      </div>
+
+                      <div
+                        data-testid={`combat-unit-status-${u.id}`}
+                        data-hp={u.hp}
+                        data-max-hp={u.maxHp}
+                        data-shield={u.shield}
+                        data-prime={u.prime ?? ''}
+                        data-ap={u.ap}
+                        data-max-ap={u.maxAp}
+                        className="flex items-center justify-between text-[10px] font-mono-num text-[#C6BAA6]"
+                      >
+                        <span>
+                          HP {u.hp}/{u.maxHp}
+                          {u.shield > 0 ? ` +${u.shield} SHD` : ''}
+                        </span>
+                        {isControllable ? (
+                          <span className="flex items-center gap-0.5 text-[#D4A44A]">
+                            {Array.from({ length: u.maxAp }).map((_, idx) => (
+                              <span
+                                key={idx}
+                                className={`inline-block w-2 h-2 rounded-full border border-[#D4A44A] ${
+                                  idx < u.ap ? 'bg-[#D4A44A]' : 'bg-transparent opacity-35'
+                                }`}
+                              />
+                            ))}
+                            <span className="ml-1">
+                              {u.ap}/{u.maxAp} AP
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-[#7CE0C9]">AUTO</span>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Action Bar: Abilities (1-4) + Move */}
+            {combat.phase === 'player' && selectedUnit && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono-num text-[#A39887]">
+                    Active: <strong className="text-[#F5DBA0]">{selectedUnit.name}</strong> at ({selectedUnit.x},{' '}
+                    {selectedUnit.y}) · Move:{' '}
+                    {selectedUnit.hasMoved ? 'Used' : `${selectedUnit.moveRange} Tiles`}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="combat-move-btn"
+                    disabled={selectedUnit.hasMoved || selectedUnit.stunned}
+                    onClick={() => {
+                      setMoveMode((m) => !m);
+                      setLocalSelectedAbilityId(null);
+                    }}
+                    className={`px-3 py-1.5 rounded text-xs font-display uppercase tracking-wider border transition-colors ${
+                      moveMode
+                        ? 'bg-[#142622] border-[#3EE8D2] text-[#8CF5E7]'
+                        : 'bg-[#131117] border-[#342C26] text-[#EAE1D0] hover:border-[#3DA68F]'
+                    } disabled:opacity-40`}
+                  >
+                    {moveMode
+                      ? 'Cancel Move'
+                      : selectedUnit.hasMoved
+                        ? 'Move Used'
+                        : `Move (${selectedUnit.moveRange} Tiles)`}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                  {selectedAbilities.map((ab, idx) => {
+                    const isSelected = !moveMode && selectedAbility?.id === ab.id;
+                    const canAfford = selectedUnit.ap >= ab.apCost && !selectedUnit.stunned;
+                    const rangeWithHg = ab.range + (selectedUnitTile?.terrain === 'high_ground' ? 1 : 0);
+                    const inRange =
+                      ab.healsTarget || ab.grantsShield
+                        ? playerUnits.some((p) => manhattan(selectedUnit.x, selectedUnit.y, p.x, p.y) <= rangeWithHg)
+                        : enemyUnits.some((e) => manhattan(selectedUnit.x, selectedUnit.y, e.x, e.y) <= rangeWithHg);
+                    return (
+                      <button
+                        key={ab.id}
+                        type="button"
+                        data-testid={`combat-ability-${ab.id}`}
+                        data-selected={isSelected}
+                        disabled={!canAfford}
+                        onClick={() => setAbility(ab.id)}
+                        className={`p-2.5 rounded border text-left transition-colors ${
+                          isSelected
+                            ? 'bg-[#261E16] border-[#D4A44A]'
+                            : 'bg-[#131117] border-[#342C26] hover:border-[#6B573C]'
+                        } disabled:opacity-45`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <ElementIcon element={ab.element} className="w-4 h-4 shrink-0" />
+                            <span className="font-display text-xs font-bold text-[#F5DBA0] truncate">
+                              [{idx + 1}] {ab.name}
+                            </span>
+                          </div>
+                          <span className="font-mono-num text-[10px] text-[#C89B54] shrink-0">
+                            {ab.apCost} AP
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-[#A39887] mt-1 line-clamp-2 leading-snug">
+                          {ab.description}
+                          {!inRange ? ' (Out of range — move closer)' : ''}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right 4 Columns: Companion Guidance + Swarm Overwatch + Tactical Coordinate Radar + Enemy Intent + Log */}
+        <aside className="xl:col-span-4 flex flex-col gap-3">
+          {/* Companion Guidance & Swarm Overwatch Panel */}
+          <div
+            data-testid="combat-companion-guidance"
+            className="gothic-panel rounded-md p-3.5 space-y-2.5"
+          >
+            <div className="flex items-start gap-2.5">
+              <img
+                src={getCharacterPortrait('companion', { companionId: campaign.profile.companionId })}
+                alt={companionDef.codeName}
+                referrerPolicy="no-referrer"
+                className="w-12 h-12 rounded object-cover border border-[#3DA68F]/70 shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="font-display text-xs font-bold text-[#7CE0C9]">
+                  {companionDef.codeName} Tactical Link
+                </div>
+                <div className="text-[10px] text-[#A39887]">{companionDef.councilOrder}</div>
+              </div>
+            </div>
+
+            {combat.advice && (
+              <div data-testid="combat-guidance-advice" className="gothic-surface p-2.5 rounded space-y-1">
+                <div className="font-display text-xs font-bold text-[#F5DBA0]">
+                  {combat.advice.headline}
+                </div>
+                <p className="text-[11px] text-[#D4CBB8] leading-snug">{combat.advice.reasoning}</p>
+                <p className="text-[10px] italic text-[#8BA8A0] pt-1 border-t border-[#2E2B33]">
+                  {combat.advice.lexClause}
+                </p>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              {onActivateCompanionBuff && (
+                <button
+                  type="button"
+                  data-testid="combat-companion-buff-btn"
+                  disabled={combat.phase !== 'player' || combat.companionBuffCooldown > 0}
+                  onClick={onActivateCompanionBuff}
+                  className="w-full px-3 py-2 bg-[#132925] text-[#7CE0C9] border border-[#3DA68F] font-display font-bold text-[11px] uppercase tracking-wider rounded hover:bg-[#1A3832] disabled:opacity-45 transition-colors"
+                >
+                  {combat.companionBuffCooldown > 0
+                    ? `Targeting Lock Recharging (${combat.companionBuffCooldown}T)`
+                    : `Apply Buff & ${combat.advice?.suggestedBuffLabel ?? 'Expose Target'}`}
+                </button>
+              )}
+
+              {onTriggerSwarmOverwatch && (
+                <button
+                  type="button"
+                  data-testid="combat-swarm-overwatch"
+                  data-overwatch-charges={combat.swarmOverwatchCharges ?? 0}
+                  disabled={
+                    (combat.swarmOverwatchCharges ?? 0) <= 0 ||
+                    combat.phase !== 'player' ||
+                    combat.swarmOverwatchUsedTurn === combat.turn
+                  }
+                  onClick={onTriggerSwarmOverwatch}
+                  className="w-full px-3 py-2 bg-[#102427] text-[#8CF5E7] border border-[#3EE8D2] font-display font-bold text-[11px] uppercase tracking-wider rounded hover:bg-[#16353A] disabled:opacity-45 transition-colors"
+                >
+                  {(combat.swarmOverwatchCharges ?? 0) > 0
+                    ? `Swarm Overwatch Strike · 0 AP (${combat.swarmOverwatchCharges} Left)`
+                    : 'Swarm Overwatch — No Swarm Attached'}
+                </button>
+              )}
+
+              {onToggleAdviceHighlight && (
+                <button
+                  type="button"
+                  data-testid="combat-advice-toggle"
+                  onClick={onToggleAdviceHighlight}
+                  className={`w-full px-3 py-1.5 text-[11px] font-display uppercase tracking-wider rounded border transition-colors ${
+                    combat.showAdviceHighlight
+                      ? 'bg-[#261E16] border-[#D4A44A] text-[#F5DBA0]'
+                      : 'bg-[#151318] border-[#3B322B] text-[#C6BAA6] hover:border-[#6B573C]'
+                  }`}
+                >
+                  {combat.showAdviceHighlight ? 'Hide Recommended Tiles' : 'Highlight Recommended Move'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Interactive 6x5 Tactical Coordinate Radar (Synced with 3D Tiles) */}
+          <div className="gothic-panel rounded-md p-3 space-y-2">
+            <div className="flex items-center justify-between text-[10px] font-display uppercase tracking-wider text-[#C89B54]">
+              <span>3D Tactical Radar (Click Tile)</span>
+              <span className="font-mono-num text-[#8E98AD]">6×5</span>
+            </div>
+            <div className="grid grid-cols-6 gap-1">
+              {combat.tiles.map((tile) => {
+                const unit = getUnitAt(combat.units, tile.x, tile.y);
+                const isReach = moveMode && reachableTiles.some((r) => r.x === tile.x && r.y === tile.y);
+                const isAdv =
+                  combat.showAdviceHighlight &&
+                  ((combat.advice?.highlightMove?.x === tile.x && combat.advice?.highlightMove?.y === tile.y) ||
+                    (combat.advice?.highlightTarget?.x === tile.x &&
+                      combat.advice?.highlightTarget?.y === tile.y));
+                const isSelected = unit && selectedUnit?.id === unit.id;
+                const isAttackable =
+                  combat.phase === 'player' &&
+                  !moveMode &&
+                  selectedUnit &&
+                  selectedAbility &&
+                  selectedUnit.ap >= selectedAbility.apCost &&
+                  selectedAbility.baseDamage > 0 &&
+                  unit?.faction === 'enemy' &&
+                  manhattan(selectedUnit.x, selectedUnit.y, tile.x, tile.y) <= effectiveRange;
+
+                return (
+                  <button
+                    key={`${tile.x}-${tile.y}`}
+                    type="button"
+                    data-testid={`combat-tile-${tile.x}-${tile.y}`}
+                    data-tile-x={tile.x}
+                    data-tile-y={tile.y}
+                    title={`(${tile.x},${tile.y}) ${TERRAIN_SHORT_LABEL[tile.terrain]}${unit ? ` — ${unit.name}` : ''}`}
+                    onClick={() => clickTile(tile.x, tile.y)}
+                    onMouseEnter={() => unit?.faction === 'enemy' && setHoveredEnemyId(unit.id)}
+                    onMouseLeave={() => setHoveredEnemyId(null)}
+                    className={`h-9 rounded border text-[9px] font-mono-num flex flex-col items-center justify-center leading-tight transition-colors ${
+                      isSelected
+                        ? 'bg-[#2A2218] border-[#F5DBA0] text-[#F5DBA0]'
+                        : isAdv
+                          ? 'bg-[#142622] border-[#4DC4A8] text-[#7CE0C9]'
+                          : isAttackable
+                            ? 'bg-[#2B1517] border-[#D94A4A] text-[#F08E8E]'
+                            : isReach
+                              ? 'bg-[#102427] border-[#3EE8D2] text-[#8CF5E7]'
+                              : tile.terrain === 'barricade'
+                                ? 'bg-[#1D1920] border-[#342C26] text-[#6E655A]'
+                                : 'bg-[#121016] border-[#2A252B] text-[#8E8476] hover:border-[#5B4830]'
+                    }`}
+                  >
+                    {unit ? (
+                      <span
+                        className={`font-bold ${
+                          unit.faction === 'player' ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'
+                        }`}
+                      >
+                        {unit.name.slice(0, 3).toUpperCase()}
+                      </span>
+                    ) : (
+                      <TerrainBadgeIcon terrain={tile.terrain} />
+                    )}
+                    <span className="text-[7px] opacity-75">
+                      {tile.x},{tile.y}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Hostile Intent Telegraphs */}
+          <div className="gothic-panel rounded-md p-3.5 space-y-2">
+            <h3 className="font-display text-xs uppercase tracking-wider text-[#F08E8E]">
+              Hostile Intent Telegraphs ({enemyUnits.length})
+            </h3>
+            {enemyUnits.length === 0 ? (
+              <p className="text-xs text-[#66CCB5]">All hostile units neutralized.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {enemyUnits.map((e) => {
+                  const isExposed = combat.exposedEnemyIds.includes(e.id);
+                  const hpPct = Math.max(0, Math.min(100, Math.round((e.hp / Math.max(1, e.maxHp)) * 100)));
+                  return (
+                    <button
+                      key={e.id}
+                      type="button"
+                      data-testid={`combat-enemy-${e.id}`}
+                      data-unit-name={e.name}
+                      data-unit-faction="enemy"
+                      onClick={() => clickEnemy(e.id)}
+                      onMouseEnter={() => setHoveredEnemyId(e.id)}
+                      onMouseLeave={() => setHoveredEnemyId(null)}
+                      className="w-full text-left gothic-surface p-2 rounded border border-[#3B2628] hover:border-[#B83232] transition-colors flex items-center gap-2.5"
+                    >
+                      <img
+                        src={resolvePortraitForUnit(e, campaign)}
+                        alt={e.name}
+                        referrerPolicy="no-referrer"
+                        className="w-9 h-9 rounded object-cover border border-[#732B2B] shrink-0"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center justify-between gap-1 text-xs">
+                          <span className="font-display font-semibold text-[#EAE1D0] truncate">
+                            {e.name}
+                          </span>
+                          <span className="font-mono-num text-[#F08E8E] shrink-0">
+                            {e.hp}/{e.maxHp}
+                            {e.shield > 0 ? `+${e.shield}` : ''}
+                          </span>
+                        </div>
+                        <div className="w-full h-1 bg-[#09080C] rounded overflow-hidden">
+                          <div className="h-full bg-[#B83232]" style={{ width: `${hpPct}%` }} />
+                        </div>
+                        <div
+                          data-testid={`combat-enemy-status-${e.id}`}
+                          data-hp={e.hp}
+                          data-max-hp={e.maxHp}
+                          data-shield={e.shield}
+                          data-prime={e.prime ?? ''}
+                          data-stunned={e.stunned}
+                          className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-[#A39887]"
+                        >
+                          <span>
+                            {e.stunned
+                              ? 'STUNNED'
+                              : `${e.intent?.label ?? 'Hostile'} (⚔${e.intent?.expectedDamage ?? e.attack})`}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            {isExposed && (
+                              <span className="px-1 rounded border border-[#F5DBA0]/60 bg-[#261E16] text-[#F5DBA0] font-mono-num text-[9px]">
+                                EXPOSED
+                              </span>
+                            )}
+                            {e.prime && (
+                              <span
+                                className={`px-1 rounded border font-mono-num text-[9px] uppercase ${
+                                  PRIME_BADGE_STYLE[e.prime] ?? ''
+                                }`}
+                              >
+                                {e.prime.toUpperCase()}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Collapsible Battlefield Chronicle */}
+          <div className="gothic-panel rounded-md p-3.5">
+            <button
+              type="button"
+              data-testid="combat-log-toggle"
+              onClick={() => setLogExpanded((v) => !v)}
+              className="w-full flex items-center justify-between text-xs font-display uppercase tracking-wider text-[#C89B54]"
+            >
+              <span>Battlefield Chronicle ({combat.logs.length})</span>
+              <span className="font-mono-num text-[10px] text-[#A39887]">
+                {logExpanded ? 'Collapse ▲' : 'Expand ▼'}
+              </span>
+            </button>
+            {logExpanded && (
+              <div
+                data-testid="combat-battle-log"
+                data-log-count={combat.logs.length}
+                role="log"
+                aria-live="polite"
+                aria-relevant="additions"
+                className="mt-2 space-y-1.5 overflow-y-auto max-h-[180px] pr-1 text-[11px]"
+              >
+                {combat.logs.map((entry) => (
+                  <div
+                    key={entry.id}
+                    data-testid="combat-log-entry"
+                    className={`leading-snug pb-1 border-b border-[#252028] ${
+                      entry.tone === 'combo'
+                        ? 'text-[#F5DBA0]'
+                        : entry.tone === 'warning'
+                          ? 'text-[#F08E8E]'
+                          : entry.tone === 'victory'
+                            ? 'text-[#7CE0C9]'
+                            : 'text-[#C6BAA6]'
+                    }`}
+                  >
+                    <span className="font-mono-num text-[9px] text-[#8E8476] mr-1.5">T{entry.turn}</span>
+                    {entry.text}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </aside>
       </div>
     </div>
   );

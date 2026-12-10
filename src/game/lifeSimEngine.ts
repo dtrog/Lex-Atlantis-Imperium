@@ -1,6 +1,13 @@
 import { appendCulturaeEvent } from './culturaeEngine';
-import { LUCK_NEUTRAL, courtshipGate, friendshipGate } from './attributes';
+import {
+  LUCK_NEUTRAL,
+  PLAYABLE_CHARISMA_FLOOR,
+  PLAYABLE_INTELLECT_FLOOR,
+  courtshipGate,
+  friendshipGate,
+} from './attributes';
 import { conversationSuccess } from './deedsEngine';
+import { canUseStageGatedFeature } from './actionGating';
 import { titheEthicalGain } from './titheEngine';
 import { generatePersona } from './characterGeneration';
 import {
@@ -226,6 +233,9 @@ export function computeInitialStatsAndSkills(
     }
   }
 
+  stats.intellect = Math.max(PLAYABLE_INTELLECT_FLOOR, stats.intellect);
+  stats.charisma = Math.max(PLAYABLE_CHARISMA_FLOOR, stats.charisma);
+
   return {
     stats,
     skills,
@@ -274,7 +284,13 @@ export function rollCharacterStats(
     const roll = 3 + Math.floor(rng() * 16); // 3..18 (3d6-flavoured)
     const delta = Math.round(((roll - 10) / 8) * 7);
     diceRolls[key] = roll;
-    stats[key] = clampStat((base.stats[key] ?? LUCK_NEUTRAL) + delta);
+    const minFloor =
+      key === 'intellect'
+        ? PLAYABLE_INTELLECT_FLOOR
+        : key === 'charisma'
+          ? PLAYABLE_CHARISMA_FLOOR
+          : 3;
+    stats[key] = Math.max(minFloor, clampStat((base.stats[key] ?? LUCK_NEUTRAL) + delta));
   });
   return { stats, skills: base.skills, ethicalScore: base.ethicalScore, diceRolls, seed };
 }
@@ -299,6 +315,8 @@ export function courtAgent(
   approach: 'gift' | 'chat',
   input = ''
 ): { state: CampaignState; ok: boolean; message: string; affinityDelta: number } {
+  const gate = canUseStageGatedFeature(campaign, 'courtship');
+  if (!gate.allowed) return { state: campaign, ok: false, message: gate.reason, affinityDelta: 0 };
   const agent = campaign.autonomousAgents.find((a) => a.id === agentId);
   if (!agent) return { state: campaign, ok: false, message: 'Citizen not found.', affinityDelta: 0 };
 

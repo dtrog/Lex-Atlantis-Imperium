@@ -150,14 +150,11 @@ export type CitadelVfxEvent =
 export interface CitadelSimulationState {
   actors: CitadelSimActor[];
   pylons: CitadelPylonObstacle[];
-  skirmishActive: boolean;
   visualTheme: VisualThemeId;
   gender: HeroGender;
   companionId: AICompanionId;
   selectedEntityId: string;
   pendingVfx: CitadelVfxEvent[];
-  strikeCount: number;
-  skirmishExchangeTimer: number;
 }
 
 const DEFAULT_ATTACK_DURATION = 0.52;
@@ -646,21 +643,17 @@ export function buildCitadelActors(campaign: CampaignState): CitadelSimActor[] {
 
 export function createCitadelSimulation(
   campaign: CampaignState,
-  skirmishActive = true,
 ): CitadelSimulationState {
   const pylons = computePylonPositions(campaign.nations);
   const actors = buildCitadelActors(campaign);
   return {
     actors,
     pylons,
-    skirmishActive,
     visualTheme: campaign.visualTheme ?? 'imperial_gold',
     gender: campaign.profile.gender ?? 'male',
     companionId: campaign.profile.companionId,
     selectedEntityId: 'citadel_sovereign',
     pendingVfx: [],
-    strikeCount: 0,
-    skirmishExchangeTimer: 0,
   };
 }
 
@@ -952,430 +945,35 @@ export function stepCitadelSimulation(
   const safeDt = Math.min(0.05, Math.max(0, Number.isFinite(dt) ? dt : 0));
   if (safeDt <= 0) return;
 
-  const sovElement = themeToVfxElement(sim.visualTheme);
-
   for (let i = 0; i < sim.actors.length; i++) {
     const actor = sim.actors[i];
 
-    // 1. Defeat & Respawn recovery lifecycle
-    if (actor.animState === 'defeat') {
-      actor.stateTimer = Math.min(actor.stateDuration, actor.stateTimer + safeDt);
-      actor.respawnTimer -= safeDt;
-      if (actor.respawnTimer <= 0) {
-        actor.x = actor.homeX;
-        actor.y = actor.homeY;
-        actor.z = actor.homeZ;
-        actor.facingYaw = actor.homeYaw;
-        actor.hp = actor.maxHp;
-        actor.attackCooldown = 1.1;
-        setActorAnim(actor, 'idle', 1.0, undefined, true);
-        sim.pendingVfx.push({
-          kind: 'shockwave',
-          x: actor.x,
-          y: actor.y + 0.04,
-          z: actor.z,
-          element: actor.faction === 'hostile' ? 'void' : 'aether',
-          maxRadius: 1.15,
-          duration: 0.45,
-        });
-      }
-      continue;
-    }
-
-    // 2. Advance timed one-shot animations (attack / hit -> idle)
-    if (actor.animState === 'attack' || actor.animState === 'hit') {
-      actor.stateTimer += safeDt;
-      if (actor.stateTimer >= actor.stateDuration) {
-        setActorAnim(actor, 'idle', 1.0);
-      }
-      continue;
-    }
-
-    if (actor.attackCooldown > 0) {
-      actor.attackCooldown = Math.max(0, actor.attackCooldown - safeDt);
-    }
-
-    // 3. Autonomous Council Archivist & Citizen pylon inspection patrol
+    // The Citadel is a non-combat diorama: patrol, select, and inspect only.
     if (actor.behavior === 'pylon_patrol') {
       stepPylonPatrolActor(actor, sim, safeDt);
       continue;
     }
-
-    // 4. Upper Plinth Praetorian Sentinels (cardinal podiums)
     if (actor.behavior === 'podium_guard') {
-      if (sim.skirmishActive && actor.attackCooldown <= 0) {
-        const hostile = findNearestLivingEnemy(sim, actor, true);
-        if (hostile) {
-          actor.facingYaw = yawBetween(actor.x, actor.z, hostile.x, hostile.z);
-          setActorAnim(actor, 'attack', DEFAULT_ATTACK_DURATION, 'cast', true);
-          actor.attackCooldown = 4.6;
-          sim.pendingVfx.push({
-            kind: 'shockwave',
-            x: actor.x,
-            y: actor.y + 0.05,
-            z: actor.z,
-            element: 'aether',
-            maxRadius: 0.85,
-            duration: 0.48,
-          });
-          sim.pendingVfx.push({
-            kind: 'projectile',
-            fromX: actor.x,
-            fromY: actor.y + 1.05,
-            fromZ: actor.z,
-            toX: hostile.x,
-            toY: hostile.y + 0.85,
-            toZ: hostile.z,
-            element: 'aether',
-            arcHeight: 0.75,
-            duration: 0.44,
-            spawnHitBurstOnImpact: true,
-            attackerId: actor.id,
-            targetActorId: hostile.id,
-            damage: 16,
-            calloutText: '-16 WARD',
-          });
-        }
-      } else if (actor.animState !== 'idle') {
-        setActorAnim(actor, 'idle', 1.0);
-      }
+      if (actor.animState !== 'idle') setActorAnim(actor, 'idle', 1.0);
       continue;
     }
 
-    // 5. Courtyard Duelists (Sovereign, Vanguard Sentinel, Hostile Infiltrators)
-    if (!sim.skirmishActive) {
-      const atHome = moveActorToward(
-        actor,
-        actor.homeX,
-        actor.homeZ,
-        0.08,
-        COURTYARD_SPEED,
-        safeDt,
-        sim.pylons,
-      );
-      if (atHome) {
-        actor.facingYaw = actor.homeYaw;
-        if (actor.animState !== 'idle') {
-          setActorAnim(actor, 'idle', 1.0);
-        }
-      }
-      continue;
-    }
-
-    if (actor.id === 'citadel_infiltrator_1') {
-      // Secondary raider patrols outer courtyard near 2nd hostile pylon & fires volt/pyro bolts
-      actor.patrolAngle =
-        (actor.patrolAngle + actor.patrolDirection * 0.25 * safeDt + Math.PI * 2) %
-        (Math.PI * 2);
-      const targetX = actor.homeX + Math.cos(actor.patrolAngle * 3) * 0.55;
-      const targetZ = actor.homeZ + Math.sin(actor.patrolAngle * 3) * 0.55;
-      const clamped = clampCourtyardPosition(targetX, targetZ, sim.pylons, scratchClampOut);
-      const moved = moveActorToward(
-        actor,
-        clamped.x,
-        clamped.z,
-        0.08,
-        COURTYARD_SPEED * 0.65,
-        safeDt,
-        sim.pylons,
-      );
-      if (moved && actor.attackCooldown <= 0) {
-        const vanguard = findActorById(sim, 'citadel_sentinel_vanguard');
-        if (vanguard && vanguard.animState !== 'defeat') {
-          actor.facingYaw = yawBetween(actor.x, actor.z, vanguard.x, vanguard.z);
-          setActorAnim(actor, 'attack', DEFAULT_ATTACK_DURATION, 'slam', true);
-          actor.attackCooldown = 3.8;
-          sim.pendingVfx.push({
-            kind: 'slash',
-            x: actor.x,
-            y: actor.y + 0.9,
-            z: actor.z,
-            directionYaw: actor.facingYaw,
-            element: 'pyro',
-            scale: 0.9,
-            duration: 0.35,
-          });
-        }
-      }
-      continue;
-    }
-
-    if (actor.id === 'citadel_sovereign') {
-      const target = findNearestLivingEnemy(sim, actor, true);
-      if (!target) {
-        const atHome = moveActorToward(
-          actor,
-          actor.homeX,
-          actor.homeZ,
-          0.08,
-          COURTYARD_SPEED,
-          safeDt,
-          sim.pylons,
-        );
-        if (atHome && actor.animState !== 'idle') {
-          setActorAnim(actor, 'idle', 1.0);
-        }
-        continue;
-      }
-      // Sovereign holds vanguard command range around (4.15, 3.65) and engages with blade/aether
-      const cmdPos = clampCourtyardPosition(4.18, 3.68, sim.pylons, scratchClampOut);
-      const distToTarget = Math.hypot(target.x - actor.x, target.z - actor.z);
-      if (distToTarget > 2.2) {
-        moveActorToward(
-          actor,
-          cmdPos.x,
-          cmdPos.z,
-          0.12,
-          COURTYARD_SPEED * 0.9,
-          safeDt,
-          sim.pylons,
-        );
-      } else {
-        actor.facingYaw = yawBetween(actor.x, actor.z, target.x, target.z);
-        if (actor.animState !== 'idle') {
-          setActorAnim(actor, 'idle', 1.0);
-        }
-      }
-      if (actor.attackCooldown <= 0) {
-        actor.facingYaw = yawBetween(actor.x, actor.z, target.x, target.z);
-        const variant: AttackVariant = distToTarget <= 1.85 ? 'slash' : 'cast';
-        setActorAnim(actor, 'attack', DEFAULT_ATTACK_DURATION, variant, true);
-        actor.attackCooldown = 2.7;
-        sim.pendingVfx.push({
-          kind: 'slash',
-          x: actor.x,
-          y: actor.y + 0.92,
-          z: actor.z,
-          directionYaw: actor.facingYaw,
-          element: sovElement,
-          scale: 1.12,
-          duration: 0.36,
-        });
-        if (distToTarget <= 1.95) {
-          applyActorDamage(sim, actor.id, target.id, 30, sovElement);
-        } else {
-          sim.pendingVfx.push({
-            kind: 'projectile',
-            fromX: actor.x,
-            fromY: actor.y + 1.02,
-            fromZ: actor.z,
-            toX: target.x,
-            toY: target.y + 0.85,
-            toZ: target.z,
-            element: sovElement,
-            arcHeight: 0.38,
-            duration: 0.34,
-            spawnHitBurstOnImpact: true,
-            attackerId: actor.id,
-            targetActorId: target.id,
-            damage: 28,
-          });
-        }
-      }
-      continue;
-    }
-
-    if (actor.id === 'citadel_sentinel_vanguard') {
-      const target = findNearestLivingEnemy(sim, actor, true);
-      if (!target) {
-        const atHome = moveActorToward(
-          actor,
-          actor.homeX,
-          actor.homeZ,
-          0.08,
-          COURTYARD_SPEED,
-          safeDt,
-          sim.pylons,
-        );
-        if (atHome && actor.animState !== 'idle') {
-          setActorAnim(actor, 'idle', 1.0);
-        }
-        continue;
-      }
-      const inRange = moveActorToward(
-        actor,
-        target.x,
-        target.z,
-        1.25,
-        COURTYARD_SPEED,
-        safeDt,
-        sim.pylons,
-      );
-      if (inRange) {
-        if (actor.animState !== 'idle') {
-          setActorAnim(actor, 'idle', 1.0);
-        }
-        if (actor.attackCooldown <= 0) {
-          actor.facingYaw = yawBetween(actor.x, actor.z, target.x, target.z);
-          setActorAnim(actor, 'attack', DEFAULT_ATTACK_DURATION, 'thrust', true);
-          actor.attackCooldown = 1.95;
-          sim.pendingVfx.push({
-            kind: 'slash',
-            x: actor.x,
-            y: actor.y + 0.88,
-            z: actor.z,
-            directionYaw: actor.facingYaw,
-            element: 'aether',
-            scale: 0.96,
-            duration: 0.34,
-          });
-          applyActorDamage(sim, actor.id, target.id, 24, 'aether');
-        }
-      }
-      continue;
-    }
-
-    if (actor.id === 'citadel_infiltrator_0') {
-      const target =
-        findActorById(sim, 'citadel_sentinel_vanguard') ??
-        findActorById(sim, 'citadel_sovereign');
-      const liveTarget =
-        target && target.animState !== 'defeat'
-          ? target
-          : findNearestLivingEnemy(sim, actor, false);
-      if (!liveTarget) {
-        if (actor.animState !== 'idle') setActorAnim(actor, 'idle', 1.0);
-        continue;
-      }
-      // Advance into foreground clash zone around (4.72, 2.78) toward Vanguard
-      const inRange = moveActorToward(
-        actor,
-        liveTarget.x,
-        liveTarget.z,
-        1.25,
-        COURTYARD_SPEED * 0.95,
-        safeDt,
-        sim.pylons,
-      );
-      if (inRange) {
-        if (actor.animState !== 'idle') {
-          setActorAnim(actor, 'idle', 1.0);
-        }
-        if (actor.attackCooldown <= 0) {
-          actor.facingYaw = yawBetween(actor.x, actor.z, liveTarget.x, liveTarget.z);
-          setActorAnim(actor, 'attack', DEFAULT_ATTACK_DURATION, 'slash', true);
-          actor.attackCooldown = 2.25;
-          sim.pendingVfx.push({
-            kind: 'slash',
-            x: actor.x,
-            y: actor.y + 0.88,
-            z: actor.z,
-            directionYaw: actor.facingYaw,
-            element: 'pyro',
-            scale: 0.95,
-            duration: 0.34,
-          });
-          applyActorDamage(sim, actor.id, liveTarget.id, 22, 'pyro');
-        }
-      }
+    const atHome = moveActorToward(
+      actor,
+      actor.homeX,
+      actor.homeZ,
+      0.08,
+      COURTYARD_SPEED,
+      safeDt,
+      sim.pylons,
+    );
+    if (atHome) {
+      actor.facingYaw = actor.homeYaw;
+      if (actor.animState !== 'idle') setActorAnim(actor, 'idle', 1.0);
+    } else if (actor.animState !== 'move') {
+      setActorAnim(actor, 'move', 1.0);
     }
   }
-}
-
-export function triggerSovereignStrike(
-  sim: CitadelSimulationState,
-): CitadelSimActor | null {
-  const sovereign = findActorById(sim, 'citadel_sovereign');
-  if (!sovereign) return null;
-
-  // Revive Sovereign if defeated
-  if (sovereign.animState === 'defeat') {
-    sovereign.x = sovereign.homeX;
-    sovereign.y = sovereign.homeY;
-    sovereign.z = sovereign.homeZ;
-    sovereign.hp = sovereign.maxHp;
-    sovereign.respawnTimer = 0;
-  }
-
-  // Pick selected hostile if alive, else nearest living hostile, else revive infiltrator_0
-  let target: CitadelSimActor | null = null;
-  const selected = findActorById(sim, sim.selectedEntityId);
-  if (selected && selected.faction === 'hostile' && selected.animState !== 'defeat') {
-    target = selected;
-  } else {
-    target = findNearestLivingEnemy(sim, sovereign, true);
-  }
-
-  if (!target) {
-    const fallbackHostile = findActorById(sim, 'citadel_infiltrator_0');
-    if (fallbackHostile) {
-      fallbackHostile.x = fallbackHostile.homeX;
-      fallbackHostile.y = fallbackHostile.homeY;
-      fallbackHostile.z = fallbackHostile.homeZ;
-      fallbackHostile.hp = fallbackHostile.maxHp;
-      fallbackHostile.respawnTimer = 0;
-      setActorAnim(fallbackHostile, 'idle', 1.0, undefined, true);
-      target = fallbackHostile;
-    }
-  }
-
-  if (!target) return null;
-
-  sim.strikeCount += 1;
-  const element = themeToVfxElement(sim.visualTheme);
-  const calloutHex = themeToCalloutHex(sim.visualTheme);
-
-  sovereign.facingYaw = yawBetween(sovereign.x, sovereign.z, target.x, target.z);
-  sovereign.attackCooldown = 1.6;
-  setActorAnim(sovereign, 'attack', DEFAULT_ATTACK_DURATION, 'cast', true);
-
-  sim.pendingVfx.push({
-    kind: 'slash',
-    x: sovereign.x,
-    y: sovereign.y + 0.96,
-    z: sovereign.z,
-    directionYaw: sovereign.facingYaw,
-    element,
-    scale: 1.35,
-    duration: 0.42,
-  });
-
-  sim.pendingVfx.push({
-    kind: 'shockwave',
-    x: sovereign.x,
-    y: sovereign.y + 0.04,
-    z: sovereign.z,
-    element,
-    maxRadius: 1.45,
-    duration: 0.48,
-  });
-
-  sim.pendingVfx.push({
-    kind: 'callout',
-    x: sovereign.x,
-    y: sovereign.y + 1.55,
-    z: sovereign.z,
-    text: 'LEX STRIKE!',
-    color: calloutHex,
-    duration: 0.85,
-    riseDistance: 0.72,
-    scale: 1.02,
-  });
-
-  sim.pendingVfx.push({
-    kind: 'projectile',
-    fromX: sovereign.x,
-    fromY: sovereign.y + 1.05,
-    fromZ: sovereign.z,
-    toX: target.x,
-    toY: target.y + 0.88,
-    toZ: target.z,
-    element,
-    arcHeight: 0.45,
-    duration: 0.24,
-    spawnHitBurstOnImpact: true,
-    attackerId: sovereign.id,
-  });
-
-  // Apply immediate primary strike damage so E2E/HUD sees immediate reaction (<160ms)
-  applyActorDamage(sim, sovereign.id, target.id, 60, element, '-60 LEX');
-
-  return target;
-}
-
-export function toggleSkirmish(sim: CitadelSimulationState): boolean {
-  sim.skirmishActive = !sim.skirmishActive;
-  return sim.skirmishActive;
 }
 
 export function resetCitadelSimulation(sim: CitadelSimulationState): void {

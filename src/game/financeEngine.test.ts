@@ -24,6 +24,16 @@ const PROFILE = {
   traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
 };
 
+const vettedCampaign = (): CampaignState => {
+  const base = createInitialCampaign(PROFILE);
+  return {
+    ...base,
+    vetting: { ...base.vetting, completed: true, duelWon: true },
+    currentOfficeId: 'civis',
+    unlockedOfficeIds: ['aspirans', 'civis'],
+  };
+};
+
 test('personal and imperial funds are distinct and net-worth tracked', () => {
   const state: CampaignState = createInitialCampaign(PROFILE);
   assert.equal(state.personalDebt, 0);
@@ -34,7 +44,7 @@ test('personal and imperial funds are distinct and net-worth tracked', () => {
 });
 
 test('borrow and repay personal debt against your own purse', () => {
-  let state: CampaignState = createInitialCampaign(PROFILE);
+  let state: CampaignState = vettedCampaign();
   const purseBefore = state.dinarii;
 
   state = borrowPersonal(state, 500).state;
@@ -48,7 +58,7 @@ test('borrow and repay personal debt against your own purse', () => {
 });
 
 test('the imperium borrows, repays, and can be embezzled from or invested into', () => {
-  let state: CampaignState = createInitialCampaign(PROFILE);
+  let state: CampaignState = vettedCampaign();
   const fiscus = state.imperialTreasury;
 
   state = borrowImperial(state, 1000).state;
@@ -75,7 +85,7 @@ test('the imperium borrows, repays, and can be embezzled from or invested into',
 });
 
 test('interest accrues on debts and the fiscus grows each cycle', () => {
-  let state: CampaignState = createInitialCampaign(PROFILE);
+  let state: CampaignState = vettedCampaign();
   state = borrowPersonal(state, 1000).state;
   state = borrowImperial(state, 1000).state;
 

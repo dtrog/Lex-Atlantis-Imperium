@@ -23,7 +23,7 @@ The game keeps two distinct moral records. **Ethical Score (`-100` … `+100`)**
 | Pure Clemency | `≥ +65` | *Lux Genitrix* |
 
 - **Origin & Evolution:** Initialized at citizen creation from **traits + rolled stats + house lineage (sigil) + AI companion** (`src/game/morality.ts`, `computeMoralCompass`) and changed thereafter by explicit action effects. Deed weight separately accumulates as Notoriety.
-- **Power Is Never Gated by Ethics:** No sovereign power act — sentient arena bouts, lethal arena cards, *Supplicium Cruentum*, torture, or terror doctrine — is locked behind an alignment floor, and benevolence is never forced. Alignment grants no alliance discount, no arena "heroism" payout, and no moderation bonus.
+- **Power Is Never Gated by Ethics:** No sovereign power act — AP-based 3D arena duels, *Supplicium Cruentum* executions, tamed war-beasts deployed into `CombatArena3D`, torture, or terror doctrine — is locked behind an alignment floor, and benevolence is never forced. Alignment grants no alliance discount, no arena "heroism" payout, and no moderation bonus.
 - **Incentives Reward Leverage:** Ruthlessness moves quickly; clemency purchases trust at a recurring fiscal price. Alliances cost a flat **`150 DA`** priced on leverage, never sentiment. Foreign doctrine follows **conduct** (`tyranny ≥ 25` spreads *Terror*, otherwise *Reform*), never `ethicalScore`. Imperial Suspicion accrues from tyranny and anti-Throne conduct, and the Imperator’s temperament shifts solely from world pressure — never softened by a sovereign’s private virtue.
 - **Reputational Teeth:** The score still feeds *Codex Infamiae* charges (§8.6), `_Schuld` / `_Culpa` stigma (§§8.7–8.8), NPC dispositions (refusals, courtship matches, mission volunteers), and the Ethics seat’s BFT office veto (overridable by 4/5). At dominance `< 85`, black infamy can still trigger `codex_infamiae_exile`.
 
@@ -74,7 +74,7 @@ Every playable instrument of the Imperium, showing its **Clemency Register (*Cod
 | **Secret Agent / Diplomat / Archivist** | Intelligence analysis and treaty leverage | Espionage, kompromat, and covert extortion | **MITROKHIN**, **INTEL** |
 | **Psychiatrist (*Medicus Animi*)** | Heal disordered psyches; rehabilitate asylum wards | Deploy the Insane Asylum to silence dissidents and extract research energy | **STASI** |
 | **Eugenicist (*Magister Generis*)** | *(Sovereigns of Clemency petition to abolish the standard via `abolishEugenics`)* | Enforce phrenology grading, trait standards, and stock refinement | Vol. I (§§1.2–1.3) |
-| **Imperator / Imperatrix** | Constitutional sovereign keeping the civic creed | Absolute god-monarch ascending through *Imperator Deus* to *Divus* | **§0.1**, **§10.1** |
+| **Imperator / Imperatrix** | Constitutional sovereign keeping the civic creed (steered behind the veil by **Markus Vellus**, `§2.10 Concilium Umbrae`) | Public god-monarch ascending through *Imperator Deus* to *Divus* — while the *Imperator* / *Divus* mantle itself remains steered behind the veil by **Markus Vellus (`§2.10 Concilium Umbrae`)** | **§0.1**, **§2.10**, **§10.1** |
 
 ### 3. Intelligence, Espionage & Covert Subversion
 
@@ -118,7 +118,7 @@ Every playable instrument of the Imperium, showing its **Clemency Register (*Cod
 | :--- | :--- | :--- | :--- |
 | **False Accusations** | Reserved for genuine treason (§9.2) | Frame rivals for exile or arena execution | **MITROKHIN** |
 | ***Damnatio ad Bestias*** | Unused by merciful magistrates | Cast condemned foes to the Amphitheatrum beasts | Roman *damnatio ad bestias* |
-| **Tournament Circuit** | Field beasts cleanly for purse and XP; refuse lethal cards | Stage *Supplicium Cruentum*, *Supplicium Servile*, *Supplicium Gallinaceum*, and *Ludi Asyli* | Roman *munera* & *venatio* |
+| **3D AP Arena & *Supplicium* (`CombatArena3D`)** | Fight honorable AP-based gladiator & beast duels in `CombatArena3D` (plus non-combat *Ludi Cursus* chariot racing; auto-resolved tournaments are retired) | Stage *Supplicium Cruentum*, *Supplicium Servile*, *Supplicium Gallinaceum*, and *Ludi Asyli* inside `CombatArena3D` (with *Ludi Cursus* remaining non-combat chariot racing; auto-resolved tournaments are retired) | Roman *munera* & *venatio* |
 
 ![Damnatio ad Bestias — Sentence Executed Upon the Arena Sand](../src/assets/images/lore_damnatio_ad_bestias.jpg)
 
@@ -127,7 +127,7 @@ Every playable instrument of the Imperium, showing its **Clemency Register (*Cod
 | Feature | Clemency Application | Iron Application | Precedent |
 | :--- | :--- | :--- | :--- |
 | **Slave Raids, Labor & Auction** | Emancipate captives into *Libertus* citizens (`emancipateSlaves`) | Run the *Manciparius* labor, ration, and auction economy | Vol. IV (§4.2) & Vol. VII (§7.4) |
-| **Manumission (*Libertus*)** | Grant full citizenship (§4.1) or wed under *Matrimonium* (§4.4) | Keep labor pens stocked for five-year plans and arena cards | Roman manumission |
+| **Manumission (*Libertus*)** | Grant full citizenship (§4.1) or wed under *Matrimonium* (§4.4) | Keep labor pens stocked for five-year plans and *Supplicium* arena spectacles | Roman manumission |
 | **Debt Peonage** | Keep personal and state ledgers above crisis thresholds | Sell debtors and family members to clear crisis arrears | Roman *nexum* |
 
 ![Imperial Frontier Slave Raid — Supplying the Pens of Manciparius-V](../src/assets/images/lore_slave_raid.jpg)

@@ -53,6 +53,9 @@ function withFamily(base: CampaignState): CampaignState {
   };
   return {
     ...base,
+    vetting: { ...base.vetting, completed: true, duelWon: true },
+    currentOfficeId: 'vetting_agent',
+    unlockedOfficeIds: ['aspirans', 'civis', 'vetting_agent'],
     autonomousAgents: [spouse, ...base.autonomousAgents],
     dynasty: { ...base.dynasty, spouseAgentId: spouse.id, spouseName: spouse.name, heirs: [heir] },
     spouseState: initialSpouseState(),

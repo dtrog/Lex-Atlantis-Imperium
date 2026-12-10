@@ -112,6 +112,7 @@ function renderMermaidSvg(escapedCode: string): string | null {
     from: string;
     to: string;
     label?: string;
+    style: 'solid' | 'dashed' | 'thick';
   }
 
   const nodes = new Map<string, MNode>();
@@ -122,19 +123,19 @@ function renderMermaidSvg(escapedCode: string): string | null {
     const mDiamond = t.match(/^([A-Za-z0-9_]+)\s*\{([\s\S]+)\}$/);
     if (mDiamond) {
       const id = mDiamond[1];
-      nodes.set(id, { id, label: mDiamond[2].replace(/\\n/g, '\n').trim(), shape: 'diamond' });
+      nodes.set(id, { id, label: mDiamond[2].replace(/\\n|<br\s*\/?>/gi, '\n').trim(), shape: 'diamond' });
       return id;
     }
     const mRect = t.match(/^([A-Za-z0-9_]+)\s*\[([\s\S]+)\]$/);
     if (mRect) {
       const id = mRect[1];
-      nodes.set(id, { id, label: mRect[2].replace(/\\n/g, '\n').trim(), shape: 'rect' });
+      nodes.set(id, { id, label: mRect[2].replace(/\\n|<br\s*\/?>/gi, '\n').trim(), shape: 'rect' });
       return id;
     }
     const mRound = t.match(/^([A-Za-z0-9_]+)\s*\(([\s\S]+)\)$/);
     if (mRound) {
       const id = mRound[1];
-      nodes.set(id, { id, label: mRound[2].replace(/\\n/g, '\n').trim(), shape: 'round' });
+      nodes.set(id, { id, label: mRound[2].replace(/\\n|<br\s*\/?>/gi, '\n').trim(), shape: 'round' });
       return id;
     }
     const id = t.replace(/[^A-Za-z0-9_]/g, '') || 'N';
@@ -145,17 +146,20 @@ function renderMermaidSvg(escapedCode: string): string | null {
   for (let i = 1; i < lines.length; i += 1) {
     const line = lines[i];
     if (/^(subgraph|end|classDef|class|style|linkStyle)\b/i.test(line)) continue;
-    // Match `LHS -->|optLabel| RHS` or `LHS --> RHS`
-    const arrow = line.match(/^(.+?)\s*--(?:>|\.->|==>)\s*(?:\|([^|]+)\|)?\s*(.+)$/);
+    // Match `LHS -->|optLabel| RHS`, `LHS -.->|optLabel| RHS`, or `LHS ==>|optLabel| RHS`
+    const arrow = line.match(/^(.+?)\s*(-->|-\.->|==>)\s*(?:\|([^|]+)\|)?\s*(.+)$/);
     if (!arrow) continue;
     const lhsParts = arrow[1].split('&').map((s) => s.trim()).filter(Boolean);
-    const edgeLabel = arrow[2]?.trim();
-    const rhsParts = arrow[3].split('&').map((s) => s.trim()).filter(Boolean);
+    const arrowToken = arrow[2];
+    const edgeStyle: 'solid' | 'dashed' | 'thick' =
+      arrowToken === '-.->' ? 'dashed' : arrowToken === '==>' ? 'thick' : 'solid';
+    const edgeLabel = arrow[3]?.trim();
+    const rhsParts = arrow[4].split('&').map((s) => s.trim()).filter(Boolean);
     const fromIds = lhsParts.map(registerNode);
     const toIds = rhsParts.map(registerNode);
     for (const f of fromIds) {
       for (const t of toIds) {
-        edges.push({ from: f, to: t, label: edgeLabel });
+        edges.push({ from: f, to: t, label: edgeLabel, style: edgeStyle });
       }
     }
   }
@@ -266,7 +270,10 @@ function renderMermaidSvg(escapedCode: string): string | null {
       const labelEl = e.label
         ? `<rect x="${mx - Math.min(72, e.label.length * 3.6 + 10)}" y="${my - 10}" width="${Math.min(144, e.label.length * 7.2 + 20)}" height="18" rx="4" fill="#131017" stroke="#6B573C" stroke-width="1"/><text x="${mx}" y="${my + 3}" text-anchor="middle" fill="#F5DBA0" font-size="9.5" font-family="ui-monospace, monospace">${escapeHtml(e.label.slice(0, 26))}</text>`
         : '';
-      return `<path d="${d}" fill="none" stroke="#3EE8D2" stroke-opacity="0.72" stroke-width="1.6" marker-end="url(#atl-arrow)"/>${labelEl}`;
+      const strokeColor = e.style === 'dashed' ? '#E0B04E' : '#3EE8D2';
+      const dashAttr = e.style === 'dashed' ? ' stroke-dasharray="5 4"' : '';
+      const strokeWidth = e.style === 'thick' ? '2.4' : '1.6';
+      return `<path d="${d}" fill="none" stroke="${strokeColor}" stroke-opacity="${e.style === 'dashed' ? '0.82' : '0.72'}" stroke-width="${strokeWidth}"${dashAttr} marker-end="url(#atl-arrow)"/>${labelEl}`;
     })
     .join('');
 
@@ -329,24 +336,47 @@ function renderMermaidSvg(escapedCode: string): string | null {
 }
 
 function inline(s: string): string {
-  return s
-    .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_m, alt, url) => {
-      const src = normalizeImageUrl(url);
-      return `<figure class="doc-figure"><img alt="${alt}" src="${src}" loading="lazy" class="doc-img" data-lightbox-src="${src}" data-lightbox-alt="${alt}" />${
-        alt ? `<figcaption class="doc-figcaption">${alt}</figcaption>` : ''
-      }</figure>`;
-    })
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, text, url) => {
-      const docId = resolveInternalDocId(url);
-      if (docId) {
-        return `<a href="#doc:${docId}" data-doc-link="${docId}" class="doc-link doc-internal-link">${text}</a>`;
-      }
-      return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="doc-link">${text}</a>`;
-    })
+  const tokens: string[] = [];
+  const hold = (html: string): string => {
+    tokens.push(html);
+    return `@@DOC_TAG_${tokens.length - 1}@@`;
+  };
+
+  // 1. Replace images first and hold <img ... /> so alt/src/data-lightbox-* attributes are never mutated.
+  let out = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_m, alt: string, url: string) => {
+    const src = normalizeImageUrl(url);
+    const imgTag = hold(
+      `<img alt="${alt}" src="${src}" loading="lazy" class="doc-img" data-lightbox-src="${src}" data-lightbox-alt="${alt}" />`
+    );
+    return `${hold('<figure class="doc-figure">')}${imgTag}${
+      alt ? `${hold('<figcaption class="doc-figcaption">')}${alt}${hold('</figcaption>')}` : ''
+    }${hold('</figure>')}`;
+  });
+
+  // 2. Replace links and hold <a> / </a> tags so href/data-doc-link attributes are never mutated.
+  out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, text: string, url: string) => {
+    const docId = resolveInternalDocId(url);
+    const openTag = docId
+      ? `<a href="#doc:${docId}" data-doc-link="${docId}" class="doc-link doc-internal-link">`
+      : `<a href="${url}" target="_blank" rel="noopener noreferrer" class="doc-link">`;
+    return `${hold(openTag)}${text}${hold('</a>')}`;
+  });
+
+  // 3. Protect inline code spans before bold/italic/§-clause transforms.
+  out = out.replace(/`([^`]+)`/g, (_m, code: string) =>
+    hold(`<code class="doc-inline-code">${code}</code>`)
+  );
+
+  // 4. Apply bold, italic, and §-clause badge formatting only to unprotected text segments.
+  out = out
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>')
-    .replace(/`([^`]+)`/g, '<code class="doc-inline-code">$1</code>')
-    .replace(/(§(?:[0-9]+(?:\.[0-9]+)?|[AM]\.[0-9]+))/g, '<span class="doc-clause">$1</span>');
+    .replace(
+      /(§§?(?:[0-9]+(?:\.[0-9]+)*|[AMU]\.[0-9]+)(?:\s*[–-]\s*§?[0-9A-Z.]+)?)/g,
+      '<span class="doc-clause">$1</span>'
+    );
+
+  return out.replace(/@@DOC_TAG_(\d+)@@/g, (_m, idx) => tokens[Number(idx)] ?? '');
 }
 
 export function renderMarkdownToHtml(src: string): string {

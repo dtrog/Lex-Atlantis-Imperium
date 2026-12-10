@@ -140,8 +140,15 @@ test('trade corridors saturate and pay upkeep: a maxed network cannot print 6,00
   // Payback moved from 0.82 cycles to a genuine multi-cycle investment.
   assert.ok(TRADE_ROUTE_COST / firstLane.net >= 3, `payback ${TRADE_ROUTE_COST / firstLane.net} cycles`);
 
-  // Open every lane of a full network and run one cycle.
-  let maxed: CampaignState = { ...fresh(), dinarii: 50_000 };
+  // Open every lane of a full network and run one cycle. Trade corridors are
+  // stage-gated behind citizenship, so the fixture must be a legitimate citizen.
+  const citizen = fresh();
+  let maxed: CampaignState = {
+    ...citizen,
+    vetting: { ...citizen.vetting, completed: true },
+    currentOfficeId: 'civis',
+    dinarii: 50_000,
+  };
   const nationIds = maxed.nations.map((n) => n.id);
   for (let i = 0; i < nationIds.length; i += 1) {
     for (let j = i + 1; j < nationIds.length; j += 1) {

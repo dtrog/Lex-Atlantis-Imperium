@@ -1,10 +1,9 @@
 /**
- * Beasts, the Arena & the Venatio — find, tame, train, breed and fight your
- * pets and beasts, gamble on competitions, and — when the Imperium is dark
- * enough — send slaves, children and spouses into the sand in their place.
+ * Beast ownership, training and breeding. All tactical fighting resolves in
+ * CombatArena3D; this module no longer provides instant arena outcomes.
  */
 import type { BeastCompanion, CampaignState } from './types';
-import { areRelated, applyInbreeding, hashString } from './beastLabEngine';
+import { areRelated, applyInbreeding } from './beastLabEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -99,44 +98,5 @@ export function breedBeasts(
     },
     ok: true,
     message: `Bred ${progeny.name}.`,
-  };
-}
-
-/** Enter a beast in an arena competition and gamble on the outcome. */
-export function enterArenaCompetition(
-  campaign: CampaignState,
-  beastId: string,
-  wager: number
-): { state: CampaignState; ok: boolean; message: string } {
-  const beast = campaign.pets.find((b) => b.id === beastId);
-  if (!beast || !beast.tamed) return { state: campaign, ok: false, message: 'Tame a beast first.' };
-  const stake = clamp(Math.floor(wager), 10, 500);
-  if (campaign.dinarii < stake) return { state: campaign, ok: false, message: `You cannot afford a ${stake} DA wager.` };
-
-  const power = beastPower(beast);
-  const winChance = clamp(power / 110, 0.1, 0.92);
-  // Deterministic roll hashed from the beast's id + cycle. The wager (and the
-  // player-mutable power, which already shapes winChance) never enter the
-  // seed, so a player cannot brute-force a win by retrying different stakes.
-  const roll = ((hashString(beast.id) + campaign.cycle * 37) % 100) / 100;
-  const won = roll < winChance;
-
-  const nextPets = campaign.pets.map((b) =>
-    b.id === beastId
-      ? { ...b, loyalty: clamp(b.loyalty + (won ? 5 : -10), 0, 100) }
-      : b
-  );
-  return {
-    state: {
-      ...campaign,
-      dinarii: campaign.dinarii + (won ? stake : -stake),
-      pets: nextPets,
-      gladiatorWins: campaign.gladiatorWins + (won ? 1 : 0),
-      markusBriefing: won
-        ? `${beast.name} wins the Venatio! The crowd roars (+${stake} DA).`
-        : `${beast.name} is bested on the sand (-${stake} DA).`,
-    },
-    ok: true,
-    message: won ? `${beast.name} won you ${stake} DA.` : `${beast.name} lost you ${stake} DA.`,
   };
 }

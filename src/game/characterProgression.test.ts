@@ -55,7 +55,14 @@ test('rollCharacterStats independent rolls can naturally reach 12 (including luc
 });
 
 test('courtAgent requires moral alignment and builds progress via gifts and chat', () => {
-  const state = createInitialCampaign(PROFILE);
+  const initial = createInitialCampaign(PROFILE);
+  // Courtship unlocks at the Magistrate stage; the fixture must clear vetting
+  // and hold a Rank 2 office rather than bypassing the gate.
+  const state: CampaignState = {
+    ...initial,
+    vetting: { ...initial.vetting, completed: true },
+    currentOfficeId: 'vetting_agent',
+  };
   const target = state.autonomousAgents[0];
 
   // Give a good character a good suitor and a matching moral compass.

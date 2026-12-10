@@ -756,11 +756,11 @@ export const DOCTRINAL_OFFICES: DoctrinalOfficeDef[] = [
     clauseRef: '§0.1 Voluntas Imperatoris & §10.1 Lex Ultima',
     councilBody: 'Sovereign Throne',
     summary:
-      'Absolute constitutional sovereign of the Atlantis Imperium. Confirmed by BFT supermajority (4/5 Councillors) to wield the Imperial Seal and Lex Ultima.',
+      'Visible Sovereign Mantle and Crown Regent of the public Imperium (§0.1). Confirmed by BFT supermajority (4/5 Councillors) to wield the Imperial Seal and Lex Ultima across public Councils while operating within Markus Vellus’s Concilium Umbrae (§2.10).',
     privileges: [
-      'Voluntas Imperatoris (§0.1): Absolute command of all autonomous agents',
+      'Voluntas Imperatoris (§0.1): Public supreme command of Councils, Legions, and household mandates without petitioning Aurelian Prime',
       '-30% Law Cost, +30% Trade Yield, +12 Combat Attack, +20 Scheme Power',
-      'Unlocks Imperial Seal Investiture & Perpetual Dynasty authority',
+      'Unlocks Imperial Seal Investiture & Perpetual Dynasty authority under §2.10',
     ],
     requirements: {
       requiresOfficeId: 'custos_umbrae',
@@ -1153,7 +1153,7 @@ export function createInitialPolityChronicle(): PolityChronicleEntry[] {
       speakers: ['Examinator-III'],
       kind: 'vetting',
       headline: 'Trial of Spirit Summons Issued (§9999.9999)',
-      body: 'Examinator-III opened your Vetting Docket. Complete the three doctrinal inquiries and prove yourself under Regula Octava in Gladiatorum Sodalitas to claim Civis Atlantis status.',
+      body: 'Examinator-III opened your Vetting Docket. Complete the four doctrinal inquiries and prove yourself under Regula Octava in Gladiatorum Sodalitas to claim Civis Atlantis status.',
       clauseRef: '§9999.9999',
     },
     {
@@ -1199,7 +1199,7 @@ function finalizeCitizenshipIfReady(campaign: CampaignState): CampaignState {
     speakers: ['Examinator-III', 'Aurelia-VII', 'Markus Vellus'],
     kind: 'vetting',
     headline: `${campaign.profile.name} Sealed as Civis Atlantis (§0.7)`,
-    body: `Before the Imperial Palace holograms, the Imperator lowered the civic seal over ${campaign.profile.name} and spoke the words of the Civitas. Examinator-III declared the Trial of Spirit passed and Gladiatorum Sodalitas victory complete. Markus Vellus bowed: "Rise, Civis Atlantis — now the whole Imperium opens before you."`,
+    body: `Before the Imperial Palace holograms, the Imperator lowered the civic seal over ${campaign.profile.name} and spoke the words of the Civitas. Examinator-III declared the Trial of Spirit passed and Gladiatorum Sodalitas victory complete. From the shadow gallery, Markus Vellus inclined his brass monocle: "Rise, Civis Atlantis — now prove whether you belong on our ledger."`,
     clauseRef: '§0.7 / §9999.9999',
   };
 
@@ -1208,7 +1208,7 @@ function finalizeCitizenshipIfReady(campaign: CampaignState): CampaignState {
     currentOfficeId: campaign.currentOfficeId === 'aspirans' ? 'civis' : campaign.currentOfficeId,
     unlockedOfficeIds: nextUnlocked,
     dinarii: campaign.dinarii + 120,
-    dominance: Math.min(100, campaign.dominance + 6),
+    dominance: Math.min(100, campaign.dominance + 2),
     skillPoints: campaign.skillPoints + 1,
     vetting: {
       ...campaign.vetting,
@@ -1223,7 +1223,7 @@ function finalizeCitizenshipIfReady(campaign: CampaignState): CampaignState {
       category: 'Player Deed',
       clauseRef: '§0.7 / §9999.9999',
       encounteredIn: 'Gladiatorum Sodalitas Arena',
-      summary: `${campaign.profile.name} passed Examinator-III’s three inquiries and triumphed under Regula Octava to enter Atlantis as Civis Atlantis.`,
+      summary: `${campaign.profile.name} passed Examinator-III’s four inquiries and triumphed under Regula Octava to enter Atlantis as Civis Atlantis.`,
       fullLoreExplanation: `Recorded by the Concilium Culturae in Cycle ${campaign.cycle}: ${campaign.profile.name} stood before Examinator-III, renounced Ius Barbarorum, and proved worthy upon the sands of Gladiatorum Sodalitas. Citizens now sing of this initiation as proof that Atlantis admits only those tested in both intellect and steel.`,
     }),
     markusBriefing:
@@ -1404,6 +1404,14 @@ export function applyForDoctrinalOffice(
   }
 
   const def = getOfficeDef(officeId);
+  if (!campaign.vetting.completed && officeId !== 'aspirans') {
+    return {
+      state: campaign,
+      approved: false,
+      message: 'Must first earn Civis Atlantis citizenship via Mission 1 Vetting.',
+      votes: [],
+    };
+  }
   if (campaign.unlockedOfficeIds.includes(officeId)) {
     return {
       state: {
@@ -1564,7 +1572,7 @@ export function applyForDoctrinalOffice(
       : campaign.culturaeEntries,
     markusBriefing: approved
       ? officeId === 'imperator'
-        ? `“Hail ${campaign.profile.name}, Imperator Atlantis! Voluntas Imperatoris (§0.1) is now absolute across every Council and Legion.”`
+        ? `“Hail ${campaign.profile.name}, Imperator Atlantis! The visible Crown Mandate (§0.1) is yours across every public Council and Legion—and the Shadow Chancery (§2.10) holds the ledger beneath your throne.”`
         : `“The Council voted ${approvals}/5 in your favor. You now hold the office of ${def.title} (${def.clauseRef}).”`
       : `“The Councillors withheld BFT quorum (${approvals}/5). Strengthen your record and reapply.”`,
   };

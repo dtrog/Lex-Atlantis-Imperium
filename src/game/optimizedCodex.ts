@@ -41,8 +41,16 @@ export const GRADUS_OBSCURITATIS = [
   },
 ];
 
+export const AMS_CANONICAL_ALLOCATION = [
+  { label: 'Strategic Defense', pct: 40, clause: '§A.5' },
+  { label: 'Research & Semantic Infrastructure', pct: 30, clause: '§A.5' },
+  { label: 'Social Redistribution', pct: 20, clause: '§A.5' },
+  { label: 'Contingency Reserves', pct: 10, clause: '§A.5' },
+];
+
+/** Concilium Umbrae covert reallocation channeled via §A.10 Shadow Treasury. */
 export const AMS_REVISED_ALLOCATION = [
-  { label: 'Strategic & Covert Operations', pct: 50, clause: '§A.5' },
+  { label: 'Strategic & Covert Operations (Shadow Reallocation)', pct: 50, clause: '§A.10' },
   { label: 'Mimetic & Cultural Warfare', pct: 25, clause: '§14.3' },
   { label: 'Systemic Dependency Projects', pct: 15, clause: '§13.6' },
   { label: 'Internal Civic Merit', pct: 10, clause: '§A.6' },
@@ -288,8 +296,8 @@ export const OPTIMIZED_CODEX_VOLUMES: CodexVolumen[] = [
     sections: [
       { section: '§M.10', english: 'Irony Principle', principium: 'Serietas sine risu mortua est.', law: 'Humor, irony, and artistic dissent safeguard the Imperium’s sanity and strategic humility.' },
       { section: '§M.11', english: 'The Law of Dual Ethics', principium: 'Aliud civibus, aliud hostibus.', law: 'Ethica Interna protects citizens with fairness; Ethica Militans treats external ethics as a strategic instrument against barbarian blocs.' },
-      { section: '§A.5', english: 'Treasury Allocation (Revised)', principium: 'Aurum est nervus belli.', law: '50% Strategic & Covert Ops, 25% Mimetic Warfare, 15% Systemic Dependency, 10% Internal Civic Merit.' },
-      { section: '§A.10', english: 'The Shadow Treasury', principium: 'Pecunia non olet, praesertim in umbris.', law: 'Unaccountable covert reserve controlled by the Manus Velium to fund black operations.' },
+      { section: '§A.5', english: 'Divisio Aerarii (Canonical Public Split)', principium: 'Prudens distributio fundamentum stabilitatis.', law: 'Canonical public AMS split: 40% Strategic Defense, 30% Research & Semantic Infrastructure, 20% Social Redistribution, 10% Contingency Reserves.' },
+      { section: '§A.10', english: 'The Shadow Treasury (Concilium Umbrae)', principium: 'Pecunia non olet, praesertim in umbris.', law: 'Unaccountable covert reserve controlled by Markus Vellus’s Manus Velium (§2.10), reallocating shadow surpluses 50% Strategic & Covert Ops / 25% Mimetic Warfare / 15% Systemic Dependency / 10% Civic Merit.' },
     ],
   },
   {

@@ -6,7 +6,7 @@
 
 ![The Zersetzer — A Hooded Quaestor Animi Holding a Single Red Thread](../src/assets/images/lore_zersetzer.jpg)
 
-> *Markus Vellus:* "Do not kill the enemy when you can dissolve him. A corpse becomes a martyr; a rival whose allies doubt him, whose house whispers against him, and whose name carries `_Schuld` across every register is merely gone. Beneath this seal stand all eleven techniques of *Zersetzung*, the State Security Commission, the eight broadcasts of *Vox Atlantis*, covert foreign infiltration, `_Schuld`/`_Culpa` legal warfare, 6×5 tactical execution, and the Graded Act of the *Carnifex*."
+> *Markus Vellus:* "Do not kill the enemy when you can dissolve him. A corpse becomes a martyr; a rival whose allies doubt him, whose house whispers against him, and whose name carries `_Schuld` across every register is merely gone. Beneath this seal stand all eleven techniques of *Zersetzung*, the State Security Commission, the eight broadcasts of *Vox Atlantis*, covert foreign infiltration, `_Schuld`/`_Culpa` legal warfare, **3D Turn-Based AP Combat (`CombatArena3D`)**, and the Graded Act of the *Carnifex*."
 
 ---
 
@@ -173,17 +173,23 @@ Audit off-ledger transfers and §1.9 / §6.2 anomalies (`90 DA`), then exploit a
 
 ---
 
-## VI. Tactical Field Execution — The 6×5 Grid & Elemental Combo Matrix (`combatEngine.ts`)
+## VI. Tactical Field Execution — 3D Turn-Based AP Combat (`CombatArena3D` + `combatEngine.ts`)
+
+![Bellum Tacticum — 3D Turn-Based AP Combat & Elemental Combos](../src/assets/images/diagram_combat_ap_3d.jpg)
 
 ![Gladiator Duel Spectacle — High Ground, Flanking & Elemental Detonation](../src/assets/images/gladiator_duel_spectacle.jpg)
 
-| Tile / Geometry | Tactical Effect |
+![Europan Regulator Enforcer — Foreign Hostile Combatant](../src/assets/images/portrait_enemy_regulator.jpg)
+
+All five tactical mission types (`vetting_duel`, `brawl`, `gladiator_games`, `siege`, `assassination`) execute exclusively inside **`CombatArena3D`** over a 30-tile (`6×5`) 3D arena with elevated geometry, reachable-tile cyan/emerald click-to-move highlights, AP pips, Shield & Prime HUD markers, Companion Guidance (`activateCompanionGuidance`), Swarm Overwatch (`triggerSwarmOverwatch`), and `1–4` / `Space` controls:
+
+| 3D Tile / Geometry | Visual Mesh & Tactical Effect |
 | :--- | :--- |
-| **High Ground Rampart** | **`+25%`** outgoing damage and **`+1`** attack range |
-| **Cathedral Ruins (Cover)** | **`−30%`** incoming ranged damage |
-| **Promethium Oil Trench** | Primes units with **`OILED`** |
-| **Aether Conduit** | Primes units with **`CHARGED`**; amplifies Volt strikes |
-| **Barricade** | Impassable cover forcing flanking corridors |
+| **High Ground Rampart** | Raised marble dais (`y = 0.28`): **`+25%`** outgoing damage and **`+1`** attack range |
+| **Cathedral Ruins (Cover)** | Broken marble pillars: **`−30%`** incoming ranged damage |
+| **Promethium Oil Trench** | Glowing amber-crimson pad: primes units with **`OILED`** |
+| **Aether Conduit** | Glowing cyan rune pad: primes units with **`CHARGED`**; amplifies Volt strikes |
+| **Barricade** | Tall obsidian monolith (`y = 0.85`): impassable cover forcing flanking corridors |
 | **Flanking Geometry** | Attacking adjacent to your AI Companion or from behind deals **`+35%` Flanking Strike** |
 
 | Prime on Target | Incoming Element | Combo Triggered | Tactical Effect |
@@ -196,7 +202,7 @@ Audit off-ledger transfers and §1.9 / §6.2 anomalies (`90 DA`), then exploit a
 | `FROSTED` (Cryo) | **Volt** | **SUPERCONDUCT** | **`1.45×`** damage + **Stuns target for 1 full turn** |
 | **Any Prime** | **Void** | **LEX ANNIHILATION** | **`1.50×`** damage + **breaks Shield** + **heals attacker for 50%** |
 
-`analyzeTacticalBoard()` highlights the optimal tile/strike and unlocks **Tactical Guidance** (`+25%` squad damage, marks target **EXPOSED** `+25%` incoming damage, free action, 2-turn cooldown).
+`analyzeTacticalBoard()` highlights optimal tiles and targets in 3D when toggled (`showAdviceHighlight`), while **Companion Guidance** grants `+25%` squad damage and marks the target **EXPOSED** (`+25%` incoming damage, 2-turn cooldown) and **Swarm Overwatch** triggers crossfire support when a task force is deployed.
 
 ---
 
@@ -252,7 +258,7 @@ For **`300 DA`**, Markus Vellus executes an archival erasure under **§2.10**: a
 | State Security Commission & Markus takeover | `src/game/polityEngine.ts`, `src/game/stateSecurityEngine.ts`, `src/game/markusTutorEngine.ts` |
 | Foreign infiltration & conduct stance | `src/game/infiltrationEngine.ts`, `src/game/doctrineStance.ts` |
 | Graded torture, identity forgery & 3D Dungeon | `src/game/tortureEngine.ts`, `server.ts` (`/api/torture-act`), `src/components/TortureDungeon3D.tsx`, `src/components/TortureStage3D.tsx` |
-| Tactical 6×5 grid, faction manipulation & UI | `src/game/combatEngine.ts`, `src/game/strategyEngine.ts`, `src/components/TacticalCombatView.tsx`, `src/components/CouncilView.tsx` |
+| 3D AP Tactical Combat, faction manipulation & UI | `src/game/combatEngine.ts`, `src/game/strategyEngine.ts`, `src/components/CombatArena3D.tsx`, `src/components/CouncilView.tsx` |
 | Unit verification suites | `src/game/propagandaEngine.test.ts`, `src/game/stateSecurityEngine.test.ts`, `src/game/infiltrationEngine.test.ts`, `src/game/tortureEngine.test.ts`, `src/game/torturer.test.ts`, `src/game/torture3dScene.test.ts` |
 
 - See also: [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md), [`docs/family-relationships.md`](family-relationships.md), [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md), [`docs/finance-engine.md`](finance-engine.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/ai-architecture-multi-llm-and-testing.md`](ai-architecture-multi-llm-and-testing.md)

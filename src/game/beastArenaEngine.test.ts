@@ -4,10 +4,9 @@ import { createInitialCampaign } from './strategyEngine';
 import {
   beastPower,
   breedBeasts,
-  enterArenaCompetition,
   trainBeast,
 } from './beastArenaEngine';
-import type { BeastCompanion, CampaignState } from './types';
+import type { CampaignState } from './types';
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -45,60 +44,4 @@ test('two tamed beasts breed a superior progeny', () => {
   const progeny = res.state.pets[res.state.pets.length - 1];
   assert.equal(progeny.tamed, true);
   assert.ok(beastPower(progeny) > 0);
-});
-
-test('arena gambling pays out on the wager', () => {
-  const state = rich();
-  const beast = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
-  const res = enterArenaCompetition(state, beast.id, 100);
-  assert.equal(res.ok, true);
-  const delta = res.state.dinarii - state.dinarii;
-  assert.ok(delta === 100 || delta === -100, 'wager is won or lost');
-});
-
-// A single beast template with a fixed power so winChance is identical across
-// ids; only the id can change the roll trace.
-const arenaBeast = (id: string): BeastCompanion => ({
-  id,
-  name: id,
-  species: 'Test War Beast',
-  origin: 'Wild Beast',
-  summary: 'A test beast for the sand.',
-  costDinarii: 100,
-  tamed: true,
-  loyalty: 50,
-  stats: { maxHp: 60, attack: 15, armor: 3, moveRange: 3 },
-  abilityId: 'beast_maul',
-  mutations: [],
-});
-
-test('arena rolls hash the beast id, so same-length ids trace differently', () => {
-  const idA = 'beast_key_alpha'; // equal length…
-  const idB = 'beast_key_bravo'; // …but distinct content
-  assert.equal(idA.length, idB.length, 'the two keys share a length');
-
-  const base = rich();
-  const trace = (beast: BeastCompanion): boolean[] => {
-    const out: boolean[] = [];
-    for (let cycle = 0; cycle <= 120; cycle += 1) {
-      const state: CampaignState = { ...base, cycle, pets: [beast] };
-      const res = enterArenaCompetition(state, beast.id, 100);
-      out.push(res.state.dinarii > state.dinarii); // true === won
-    }
-    return out;
-  };
-
-  // Identical stats → identical winChance, so only the hashed id can differ.
-  assert.notDeepEqual(trace(arenaBeast(idA)), trace(arenaBeast(idB)), 'same-length ids must not share a roll trace');
-});
-
-test('the arena outcome is independent of the wager', () => {
-  const base = rich();
-  const hound = base.pets.find((b) => b.id === 'beast_molossian_hound')!;
-  for (let cycle = 0; cycle <= 100; cycle += 1) {
-    const state: CampaignState = { ...base, cycle };
-    const low = enterArenaCompetition(state, hound.id, 10);
-    const high = enterArenaCompetition(state, hound.id, 500);
-    assert.equal(low.state.gladiatorWins, high.state.gladiatorWins, `outcome must not depend on wager (cycle ${cycle})`);
-  }
 });

@@ -10,17 +10,24 @@ import {
 import {
   ASSET_PATHS,
   NARRATIVE_CHAPTERS,
-  POLITICAL_DESIGN_SECTIONS,
 } from '../game/data';
 import {
   GRADUS_OBSCURITATIS,
-  OPTIMIZED_CODEX_VOLUMES,
 } from '../game/optimizedCodex';
 import { getOfficeDef } from '../game/polityEngine';
-import { ALL_CUSTOM_CLAUSES, ALL_IMPERIAL_LAWS } from '../game/strategyEngine';
+import {
+  ALL_CUSTOM_CLAUSES,
+  ALL_IMPERIAL_LAWS,
+  getEffectiveLawCost,
+  hasLegislativeAuthority,
+  LAW_PETITION_FEE,
+} from '../game/strategyEngine';
+import { getCharacterPortrait } from '../game/characterPortraits';
 import { COUNCIL_CHARACTERS, IMPERIAL_DEPARTMENTS } from '../game/departments';
 import { IMPERIAL_DICTATES } from '../game/imperialDictates';
 import { CampaignState, ImperialLaw, MissionType } from '../game/types';
+import { CharacterStage3D } from './CharacterStage3D';
+import type { HumanoidArchetype } from './scene3d';
 import { CouncilEmblem, DictateEmblem } from './FeatureEmblems';
 
 export interface GeneratedMission {
@@ -52,7 +59,87 @@ interface CouncilViewProps {
   onRepealDictate: (lawId: string) => void;
 }
 
-type CouncilTab = 'audience' | 'politics' | 'laws' | 'history' | 'codex';
+type CouncilTab = 'audience' | 'politics' | 'laws';
+
+function resolveAuthorityVisual(id: AudienceAuthorityId): {
+  portraitSrc: string;
+  archetype: HumanoidArchetype;
+  gender: 'male' | 'female';
+} {
+  switch (id) {
+    case 'imperator':
+      return {
+        portraitSrc: getCharacterPortrait('imperator'),
+        archetype: 'imperator',
+        gender: 'male',
+      };
+    case 'manus_velium':
+      return {
+        portraitSrc: getCharacterPortrait('markus'),
+        archetype: 'markus',
+        gender: 'male',
+      };
+    case 'council_ethics':
+      return {
+        portraitSrc: getCharacterPortrait('citizen', { role: 'consiliarius_ethicorum', gender: 'female' }),
+        archetype: 'councillor',
+        gender: 'female',
+      };
+    case 'council_integrity':
+      return {
+        portraitSrc: getCharacterPortrait('citizen', { role: 'consiliarius_integritatis' }),
+        archetype: 'logician',
+        gender: 'male',
+      };
+    case 'council_law':
+    default:
+      return {
+        portraitSrc: getCharacterPortrait('citizen', { role: 'legifer' }),
+        archetype: 'councillor',
+        gender: 'male',
+      };
+  }
+}
+
+function resolveCouncilMemberVisual(id: string): {
+  portraitSrc: string;
+  archetype: HumanoidArchetype;
+  gender: 'male' | 'female';
+} {
+  switch (id) {
+    case 'justiciar':
+      return {
+        portraitSrc: getCharacterPortrait('citizen', { role: 'consiliarius_ethicorum' }),
+        archetype: 'justiciar',
+        gender: 'male',
+      };
+    case 'sentinel':
+      return {
+        portraitSrc: getCharacterPortrait('citizen', { role: 'custos_umbrae' }),
+        archetype: 'sentinel',
+        gender: 'male',
+      };
+    case 'logician':
+      return {
+        portraitSrc: getCharacterPortrait('citizen', { role: 'consiliarius_integritatis' }),
+        archetype: 'logician',
+        gender: 'male',
+      };
+    case 'genitrix':
+      return {
+        portraitSrc: getCharacterPortrait('citizen', { role: 'consiliarius_ethicorum', gender: 'female' }),
+        archetype: 'genitrix',
+        gender: 'female',
+      };
+    case 'historian':
+    default:
+      return {
+        portraitSrc: getCharacterPortrait('citizen', { role: 'consiliarius_legalis' }),
+        archetype: 'councillor',
+        gender: 'male',
+      };
+  }
+}
 
 export const CouncilView: React.FC<CouncilViewProps> = ({
   campaign,
@@ -73,6 +160,7 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<CouncilTab>('audience');
   const [gradusLevel, setGradusLevel] = useState<1 | 2 | 3>(2);
+  const [showDepartments, setShowDepartments] = useState<boolean>(false);
 
   // Imperial Audience Chamber state
   const [selectedAuthorityId, setSelectedAuthorityId] = useState<AudienceAuthorityId>('imperator');
@@ -84,8 +172,10 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
   const [audienceHistory, setAudienceHistory] = useState<AudienceOutcome[]>([]);
 
   useEffect(() => {
-    if (externalTab) {
+    if (externalTab === 'audience' || externalTab === 'politics' || externalTab === 'laws') {
       setActiveTab(externalTab);
+    } else if (externalTab === 'history' || externalTab === 'codex') {
+      setActiveTab('audience');
     }
   }, [externalTab]);
 
@@ -100,27 +190,10 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
   const [genLoading, setGenLoading] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
 
-  // Historical Empires Search Grounding state
-  const [historyQuery, setHistoryQuery] = useState(
-    'Roman Empire provincial taxation, senatorial manipulation, and modern geopolitical parallels'
-  );
-  const [historyDomain, setHistoryDomain] = useState<'laws' | 'culture' | 'warfare' | 'diplomacy'>('laws');
-  const [historyLoading, setHistoryLoading] = useState(false);
-  const [historyError, setHistoryError] = useState<string | null>(null);
-  const [historyResult, setHistoryResult] = useState<{
-    text: string;
-    sources: Array<{ title: string; uri: string }>;
-  } | null>(null);
-
-  // Codex Browser state
-  const [selectedVolumeId, setSelectedVolumeId] = useState(OPTIMIZED_CODEX_VOLUMES[0].id);
-
   const nextChapter = NARRATIVE_CHAPTERS.find((c) => !campaign.resolvedChapterIds.includes(c.id));
   const combinedLaws = [...extraLaws, ...ALL_IMPERIAL_LAWS];
   const activeClause = ALL_CUSTOM_CLAUSES.find((c) => c.id === selectedClauseId) ?? ALL_CUSTOM_CLAUSES[0];
   const activeGradus = GRADUS_OBSCURITATIS.find((g) => g.level === gradusLevel) ?? GRADUS_OBSCURITATIS[1];
-  const selectedVolume =
-    OPTIMIZED_CODEX_VOLUMES.find((v) => v.id === selectedVolumeId) ?? OPTIMIZED_CODEX_VOLUMES[0];
 
   const handleGenerateExpansion = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -190,36 +263,10 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
     }
   };
 
-  const handleHistoricalSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!historyQuery.trim()) return;
-    setHistoryLoading(true);
-    setHistoryError(null);
-    try {
-      const res = await fetch('/api/historical-search', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          query: historyQuery.trim(),
-          focusDomain: historyDomain,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || 'Historical archive search failed.');
-      }
-      setHistoryResult({
-        text: json.text,
-        sources: Array.isArray(json.sources) ? json.sources : [],
-      });
-    } catch (err: unknown) {
-      setHistoryError(err instanceof Error ? err.message : 'Failed to search historical sources.');
-    } finally {
-      setHistoryLoading(false);
-    }
-  };
-
   const selectedAuthority = getAuthorityDef(selectedAuthorityId);
+  const selectedAuthorityVisual = resolveAuthorityVisual(selectedAuthority.id);
+  const markusPortraitSrc = getCharacterPortrait('markus');
+  const canDirectLegislate = hasLegislativeAuthority(campaign);
 
   const handleRequestAudience = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -377,8 +424,6 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
               ['audience', 'Imperial Audience Hall'],
               ['politics', 'Shadow Politics & Scandals'],
               ['laws', 'Law Drafting & AI Doctrine'],
-              ['history', 'Historical Empires Search'],
-              ['codex', 'Optimized Codex & Blueprint'],
             ] as const
           ).map(([tabId, label]) => (
             <button
@@ -441,13 +486,32 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                   Request Formal Audience — {selectedAuthority.name}
                 </h2>
                 <p className="text-xs text-[#D5CFC2] mt-1 leading-relaxed">
-                  Petition the Imperator or any of the four Imperial Councils directly to advance your
-                  imperial ambitions, propose amendments to Lex Atlantis, or request commissioned missions.
+                  {selectedAuthority.id === 'imperator'
+                    ? 'Address the Public Sovereign Throne (§0.1) — the outward crown mantle steered behind the veil by Markus Vellus’s Shadow Chancery (§2.10).'
+                    : selectedAuthority.id === 'manus_velium'
+                      ? 'Confer directly with Shadow Chancellor Markus Vellus (§2.10 Concilium Umbrae), permanent architect behind both the Public Throne and BFT Collegium.'
+                      : 'Petition the Imperial Councils directly to advance your standing, propose Lex Atlantis amendments, or request commissioned missions.'}
                 </p>
               </div>
-              <div className="text-right font-mono-num text-xs bg-[#0A0D16]/85 border border-[#4A3B28] rounded px-3.5 py-2">
-                <div className="text-[#E0B04E] font-semibold">{selectedAuthority.speakerName}</div>
-                <div className="text-[#9CA3B3] text-[11px]">{selectedAuthority.latinTitle}</div>
+              <div className="flex items-center gap-3 bg-[#0A0D16]/90 border border-[#4A3B28] rounded px-3 py-2">
+                <img
+                  src={selectedAuthorityVisual.portraitSrc}
+                  alt={selectedAuthority.speakerName}
+                  className="w-12 h-14 rounded object-cover border border-[#D4A44A]/60 shrink-0"
+                />
+                <CharacterStage3D
+                  characterId={`audience-${selectedAuthority.id}`}
+                  archetype={selectedAuthorityVisual.archetype}
+                  gender={selectedAuthorityVisual.gender}
+                  width={56}
+                  height={68}
+                  label={selectedAuthority.speakerName}
+                  fallbackImageSrc={selectedAuthorityVisual.portraitSrc}
+                />
+                <div className="text-right font-mono-num text-xs">
+                  <div className="text-[#E0B04E] font-semibold">{selectedAuthority.speakerName}</div>
+                  <div className="text-[#9CA3B3] text-[11px]">{selectedAuthority.latinTitle}</div>
+                </div>
               </div>
             </div>
           </div>
@@ -462,6 +526,7 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                 <div className="space-y-2">
                   {AUDIENCE_AUTHORITIES.map((auth) => {
                     const active = auth.id === selectedAuthorityId;
+                    const authVis = resolveAuthorityVisual(auth.id);
                     return (
                       <button
                         key={auth.id}
@@ -471,23 +536,75 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                           setAudienceOutcome(null);
                           setAudienceApplied(false);
                         }}
-                        className={`w-full text-left p-3 rounded border transition-colors ${
+                        className={`w-full text-left p-3 rounded border transition-colors flex items-start gap-3 ${
                           active
                             ? 'bg-[#1D1B24] border-[#E0B04E] text-[#F6EFE2]'
                             : 'bg-[#111016] border-[#2E2924] text-[#B8B0A0] hover:border-[#63513A]'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-display text-sm font-semibold text-[#F5DBA0]">
-                            {auth.name}
-                          </span>
-                          <span className="text-[10px] font-mono-num text-[#3EE8D2]">
-                            {auth.clauseRef}
-                          </span>
+                        <img
+                          src={authVis.portraitSrc}
+                          alt={auth.speakerName}
+                          className="w-11 h-14 rounded object-cover border border-[#4A3E33] shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-display text-sm font-semibold text-[#F5DBA0] truncate">
+                              {auth.name}
+                            </span>
+                            <span className="text-[10px] font-mono-num text-[#3EE8D2] shrink-0">
+                              {auth.clauseRef}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[#9EA4B3] mt-0.5">{auth.speakerName}</div>
+                          <p className="text-xs text-[#C7C0B2] mt-1">{auth.specialty}</p>
                         </div>
-                        <div className="text-[11px] text-[#9EA4B3] mt-0.5">{auth.speakerName}</div>
-                        <p className="text-xs text-[#C7C0B2] mt-1">{auth.specialty}</p>
                       </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Council Chamber 2D + 3D Roster */}
+              <div className="gothic-panel rounded-md p-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
+                    Council Chamber Seats (2D + 3D)
+                  </h3>
+                  <span className="text-[10px] font-mono-num text-[#7CE0C9]">
+                    {COUNCIL_CHARACTERS.length} Presiding Seats
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {COUNCIL_CHARACTERS.map((ch) => {
+                    const vis = resolveCouncilMemberVisual(ch.id);
+                    return (
+                      <div
+                        key={ch.id}
+                        className="gothic-surface rounded p-2.5 flex items-center gap-2.5"
+                      >
+                        <img
+                          src={vis.portraitSrc}
+                          alt={ch.name}
+                          className="w-10 h-12 rounded object-cover border border-[#4A3E33] shrink-0"
+                        />
+                        <CharacterStage3D
+                          characterId={`council-chamber-${ch.id}`}
+                          archetype={vis.archetype}
+                          gender={vis.gender}
+                          width={46}
+                          height={56}
+                          label={ch.name}
+                          fallbackImageSrc={vis.portraitSrc}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="font-display text-xs font-bold text-[#F5DBA0] truncate">
+                            {ch.name}
+                          </div>
+                          <div className="text-[10px] text-[#7CE0C9] truncate">{ch.seat}</div>
+                          <div className="text-[10px] text-[#9E978B] truncate">{ch.clauseRef}</div>
+                        </div>
+                      </div>
                     );
                   })}
                 </div>
@@ -733,15 +850,25 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
           <div className="xl:col-span-5 space-y-4">
             <div className="gothic-panel rounded-md p-5 space-y-4">
               <div className="flex items-start gap-3.5 border-b border-[#3B322B] pb-3.5">
-                <img
-                  src={ASSET_PATHS.markusPortrait}
-                  alt="Markus Vellus"
-                  referrerPolicy="no-referrer"
-                  className="w-16 h-16 rounded object-cover border border-[#7A613F] shrink-0"
-                />
+                <div className="flex items-center gap-2 shrink-0">
+                  <img
+                    src={markusPortraitSrc}
+                    alt="Markus Vellus"
+                    referrerPolicy="no-referrer"
+                    className="w-16 h-20 rounded object-cover border border-[#7A613F]"
+                  />
+                  <CharacterStage3D
+                    characterId="council-politics-markus"
+                    archetype="markus"
+                    width={64}
+                    height={80}
+                    label="Shadow Chancellor Markus Vellus"
+                    fallbackImageSrc={markusPortraitSrc}
+                  />
+                </div>
                 <div>
                   <div className="text-xs font-mono-num text-[#C89B54] uppercase">
-                    Act {campaign.act} Narrative Council
+                    Act {campaign.act} Shadow Chancery (§2.10)
                   </div>
                   <h2 className="font-display text-lg text-[#F5DBA0] mt-0.5">
                     {nextChapter ? nextChapter.title : 'All Council Chapters Sealed'}
@@ -850,27 +977,45 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {campaign.rivalFactions.map((faction) => (
+              {campaign.rivalFactions.map((faction) => {
+                const rivalPortraitSrc = getCharacterPortrait('rivalLeader', { id: faction.id });
+                return (
                 <div
                   key={faction.id}
                   className="gothic-surface p-4 rounded flex flex-col justify-between gap-3"
                 >
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="font-display text-sm font-bold text-[#F5DBA0]">
-                          {faction.name}
-                        </h3>
-                        <p className="text-xs text-[#C6BAA6]">
-                          {faction.leaderName}
-                          {faction.stigmatizedSuffix && (
-                            <span className="font-mono-num text-[#F08E8E] font-bold">
-                              {faction.stigmatizedSuffix}
-                            </span>
-                          )}
-                        </p>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <img
+                          src={rivalPortraitSrc}
+                          alt={faction.leaderName}
+                          className="w-10 h-12 rounded object-cover border border-[#6E487D] shrink-0"
+                        />
+                        <CharacterStage3D
+                          characterId={`council-rival-${faction.id}`}
+                          archetype="rival_hologram"
+                          isHologram
+                          width={48}
+                          height={60}
+                          label={faction.leaderName}
+                          fallbackImageSrc={rivalPortraitSrc}
+                        />
+                        <div className="min-w-0">
+                          <h3 className="font-display text-sm font-bold text-[#F5DBA0] truncate">
+                            {faction.name}
+                          </h3>
+                          <p className="text-xs text-[#C6BAA6] truncate">
+                            {faction.leaderName}
+                            {faction.stigmatizedSuffix && (
+                              <span className="font-mono-num text-[#F08E8E] font-bold">
+                                {faction.stigmatizedSuffix}
+                              </span>
+                            )}
+                          </p>
+                        </div>
                       </div>
-                      <span className="font-mono-num text-xs text-[#A39887]">
+                      <span className="font-mono-num text-xs text-[#A39887] shrink-0">
                         {faction.disenfranchised ? 'Disenfranchised' : 'Active'}
                       </span>
                     </div>
@@ -951,7 +1096,8 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -986,7 +1132,7 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                   >
                     {ALL_CUSTOM_CLAUSES.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.clauseCode} — {c.label} ({c.dinariiCost} DA)
+                        {c.clauseCode} — {c.label} ({getEffectiveLawCost(c.dinariiCost, campaign)} DA)
                       </option>
                     ))}
                   </select>
@@ -1028,17 +1174,31 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                   {activeClause.effectSummary}
                 </p>
 
-                <button
-                  type="button"
-                  disabled={campaign.dinarii < activeClause.dinariiCost}
-                  onClick={() => {
-                    onDraftCustomLaw(selectedClauseId, targetFactionId, customLawTitle);
-                    setCustomLawTitle('');
-                  }}
-                  className="w-full py-2.5 bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider rounded hover:bg-[#E4B860] disabled:opacity-40 transition-colors"
-                >
-                  Seal Targeted Decree ({activeClause.dinariiCost} DA)
-                </button>
+                {(() => {
+                  const effectiveClauseCost = getEffectiveLawCost(activeClause.dinariiCost, campaign);
+                  if (!canDirectLegislate && campaign.dominance < 20) {
+                    return (
+                      <div className="w-full py-2.5 px-3 rounded border border-[#3B322B] bg-[#121016] text-[11px] font-mono-num text-[#C89B54] text-center">
+                        Requires 20% Dominance (or Legifer / Imperator) to Petition Targeted Decree
+                      </div>
+                    );
+                  }
+                  return (
+                    <button
+                      type="button"
+                      disabled={campaign.dinarii < effectiveClauseCost}
+                      onClick={() => {
+                        onDraftCustomLaw(selectedClauseId, targetFactionId, customLawTitle);
+                        setCustomLawTitle('');
+                      }}
+                      className="w-full py-2.5 bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider rounded hover:bg-[#E4B860] disabled:opacity-40 transition-colors"
+                    >
+                      {canDirectLegislate
+                        ? `Seal Targeted Decree (${effectiveClauseCost} DA)`
+                        : `Petition Targeted Decree (${effectiveClauseCost} DA)`}
+                    </button>
+                  );
+                })()}
               </div>
             </div>
 
@@ -1204,7 +1364,11 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[600px] overflow-y-auto pr-1">
               {combinedLaws.map((law) => {
                 const enacted = campaign.enactedLawIds.includes(law.id);
-                const canAfford = campaign.dinarii >= law.dinariiCost;
+                const effectiveLawCost = getEffectiveLawCost(law.dinariiCost, campaign);
+                const petitionTotalCost = LAW_PETITION_FEE + effectiveLawCost;
+                const actionCost = canDirectLegislate ? effectiveLawCost : petitionTotalCost;
+                const canAfford = campaign.dinarii >= actionCost;
+                const dominanceTooLow = !canDirectLegislate && campaign.dominance < 20;
                 return (
                   <div
                     key={law.id}
@@ -1217,7 +1381,13 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                     <div className="space-y-1">
                       <div className="flex items-center justify-between gap-2 text-[11px] font-mono-num">
                         <span className="text-[#C89B54]">{law.clauseCode}</span>
-                        <span className="text-[#EAE1D0]">{enacted ? 'RATIFIED' : `${law.dinariiCost} DA`}</span>
+                        <span className="text-[#EAE1D0]">
+                          {enacted
+                            ? 'RATIFIED'
+                            : canDirectLegislate
+                              ? `${effectiveLawCost} DA`
+                              : `${petitionTotalCost} DA (incl. ${LAW_PETITION_FEE} DA petition)`}
+                        </span>
                       </div>
                       <h3 className="font-display text-sm font-bold text-[#F5DBA0]">{law.title}</h3>
                       <p className="text-[11px] italic text-[#9E9382]">“{law.latinPrinciple}”</p>
@@ -1228,14 +1398,22 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                     </div>
 
                     {!enacted && (
-                      <button
-                        type="button"
-                        disabled={!canAfford}
-                        onClick={() => onDraftImperialLaw(law.id)}
-                        className="w-full py-2 bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider rounded hover:bg-[#E4B860] disabled:bg-[#231F26] disabled:text-[#786E62] transition-colors"
-                      >
-                        Ratify Into Lex Atlantis
-                      </button>
+                      dominanceTooLow ? (
+                        <div className="w-full py-2 px-3 rounded border border-[#3B322B] bg-[#121016] text-[11px] font-mono-num text-[#C89B54] text-center">
+                          Requires 20% Dominance to Petition Markus Vellus
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!canAfford}
+                          onClick={() => onDraftImperialLaw(law.id)}
+                          className="w-full py-2 bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider rounded hover:bg-[#E4B860] disabled:bg-[#231F26] disabled:text-[#786E62] transition-colors"
+                        >
+                          {canDirectLegislate
+                            ? 'Ratify Into Lex Atlantis'
+                            : `Petition Markus Vellus (${petitionTotalCost} DA)`}
+                        </button>
+                      )
                     )}
                   </div>
                 );
@@ -1243,41 +1421,76 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
             </div>
           </div>
 
-          {/* Councils & Departments of the Imperium */}
-          <section className="gothic-panel rounded-md p-5 space-y-3">
-            <div className="border-b border-[#3B322B] pb-2.5">
-              <h2 className="font-display text-base text-[#F5DBA0] flex items-center gap-2"><CouncilEmblem className="w-5 h-5" /> Councils & Departments of the Imperium</h2>
-              <p className="text-xs text-[#A39887] mt-0.5">
-                The governing machine of Lex Atlantis — from the Shadow Chancery to the sealed Council of Time.
-              </p>
+          {/* Councils & Departments of the Imperium (collapsible reference) */}
+          <section className="xl:col-span-12 gothic-panel rounded-md p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-sm text-[#F5DBA0] flex items-center gap-2">
+                  <CouncilEmblem className="w-4 h-4" /> Councils & Departments of the Imperium
+                </h2>
+                <p className="text-[11px] text-[#A39887]">
+                  Full historical & Codex reference lives in the top-level Codex theater.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-expanded={showDepartments}
+                onClick={() => setShowDepartments((v) => !v)}
+                className="px-3 py-1.5 rounded border border-[#4A3E33] bg-[#141118] text-[11px] font-display uppercase tracking-wider text-[#F5DBA0] hover:border-[#D4A44A]"
+              >
+                {showDepartments ? 'Hide Council Directory' : `Inspect ${IMPERIAL_DEPARTMENTS.length} Departments & ${COUNCIL_CHARACTERS.length} Seats`}
+              </button>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {IMPERIAL_DEPARTMENTS.map((dept) => (
-                <div key={dept.id} className="bg-[#121016] border border-[#2F2823] rounded p-3 space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-display font-bold text-[#F5DBA0]">{dept.name}</span>
-                    <span className="font-mono-num text-[10px] text-[#A39887]">{dept.clauseRef}</span>
-                  </div>
-                  <div className="text-[11px] italic text-[#C89B54]">{dept.latinName}</div>
-                  <p className="text-[11px] text-[#C6BAA6] leading-relaxed">{dept.mandate}</p>
-                  <div className="text-[10px] text-[#8B7B63]">
-                    Presided by {dept.headCharacter} — {dept.headTitle}
+            {showDepartments && (
+              <div className="space-y-4 pt-2 border-t border-[#3B322B]">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {IMPERIAL_DEPARTMENTS.map((dept) => (
+                    <div key={dept.id} className="bg-[#121016] border border-[#2F2823] rounded p-3 space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-display font-bold text-[#F5DBA0]">{dept.name}</span>
+                        <span className="font-mono-num text-[10px] text-[#A39887]">{dept.clauseRef}</span>
+                      </div>
+                      <div className="text-[11px] italic text-[#C89B54]">{dept.latinName}</div>
+                      <p className="text-[11px] text-[#C6BAA6] leading-relaxed">{dept.mandate}</p>
+                      <div className="text-[10px] text-[#8B7B63]">
+                        Presided by {dept.headCharacter} — {dept.headTitle}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="border-t border-[#3B322B] pt-3">
+                  <h3 className="font-display text-sm text-[#C89B54] mb-2">Council Seats & Characters</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {COUNCIL_CHARACTERS.map((ch) => {
+                      const vis = resolveCouncilMemberVisual(ch.id);
+                      return (
+                        <div key={ch.id} className="bg-[#121016] border border-[#2F2823] rounded p-2.5 flex items-start gap-2.5">
+                          <img
+                            src={vis.portraitSrc}
+                            alt={ch.name}
+                            className="w-10 h-12 rounded object-cover border border-[#4A3E33] shrink-0"
+                          />
+                          <CharacterStage3D
+                            characterId={`council-laws-seat-${ch.id}`}
+                            archetype={vis.archetype}
+                            gender={vis.gender}
+                            width={46}
+                            height={56}
+                            label={ch.name}
+                            fallbackImageSrc={vis.portraitSrc}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="font-display text-xs font-bold text-[#EAE1D0]">{ch.name}</div>
+                            <div className="text-[10px] text-[#C89B54]">{ch.title} · {ch.seat}</div>
+                            <p className="text-[10px] text-[#8B7B63] mt-1 leading-relaxed">{ch.temperament}</p>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
-              ))}
-            </div>
-            <div className="border-t border-[#3B322B] pt-3">
-              <h3 className="font-display text-sm text-[#C89B54] mb-2">Council Seats & Characters</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {COUNCIL_CHARACTERS.map((ch) => (
-                  <div key={ch.id} className="bg-[#121016] border border-[#2F2823] rounded p-2.5">
-                    <div className="font-display text-xs font-bold text-[#EAE1D0]">{ch.name}</div>
-                    <div className="text-[10px] text-[#C89B54]">{ch.title} · {ch.seat}</div>
-                    <p className="text-[10px] text-[#8B7B63] mt-1 leading-relaxed">{ch.temperament}</p>
-                  </div>
-                ))}
               </div>
-            </div>
+            )}
           </section>
 
           {/* Imperial Dictates — only the Imperator has a usable action here. */}
@@ -1351,198 +1564,6 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
             })()}
           </section>
           )}
-        </div>
-      )}
-
-      {/* TAB 3: HISTORICAL EMPIRES RESEARCH ARCHIVE (GOOGLE SEARCH GROUNDING) */}
-      {activeTab === 'history' && (
-        <div className="gothic-panel rounded-md p-5 space-y-5">
-          <div className="border-b border-[#3B322B] pb-3">
-            <h2 className="font-display text-lg text-[#F5DBA0]">
-              Historical Empires Archive — Roman & Global Statecraft to Modern Sources
-            </h2>
-            <p className="text-xs text-[#A39887] mt-0.5">
-              Powered by live historical reference grounding and your active Multi-LLM engine (with automatic cross-LLM failover). Research Roman, Byzantine, Venetian, Ottoman, Han, and modern empires across Laws, Culture, Warfare, and Diplomacy—then adapt findings into new Lex Atlantis doctrines.
-            </p>
-          </div>
-
-          <form onSubmit={handleHistoricalSearch} className="space-y-3">
-            <div className="flex flex-wrap gap-2">
-              {(
-                [
-                  ['laws', 'Imperial Laws'],
-                  ['culture', 'Culture & Mythos'],
-                  ['warfare', 'Siege & Warfare'],
-                  ['diplomacy', 'Diplomacy & Hegemony'],
-                ] as const
-              ).map(([dom, lbl]) => (
-                <button
-                  key={dom}
-                  type="button"
-                  onClick={() => setHistoryDomain(dom)}
-                  className={`px-3 py-1.5 rounded text-xs font-display uppercase border ${
-                    historyDomain === dom
-                      ? 'bg-[#2A2218] border-[#D4A44A] text-[#F5DBA0]'
-                      : 'bg-[#121015] border-[#342C26] text-[#A39887]'
-                  }`}
-                >
-                  {lbl}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <label htmlFor="historical-search-input" className="sr-only">
-                Search Roman and historical empires
-              </label>
-              <input
-                id="historical-search-input"
-                type="text"
-                value={historyQuery}
-                onChange={(e) => setHistoryQuery(e.target.value)}
-                placeholder="Search Roman lex, Byzantine diplomacy, Venetian trade monopolies, or modern parallels..."
-                className="flex-1 px-3.5 py-2.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-sm text-[#EAE1D0]"
-              />
-              <button
-                type="submit"
-                disabled={historyLoading}
-                className="px-6 py-2.5 bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider rounded hover:bg-[#E4B860] disabled:opacity-50 whitespace-nowrap shrink-0"
-              >
-                {historyLoading ? 'Searching Archives...' : 'Search Sources'}
-              </button>
-            </div>
-          </form>
-
-          {historyError && (
-            <div role="alert" className="p-3.5 rounded bg-[#281316] border border-[#732B2B] text-xs text-[#F08E8E]">
-              {historyError}
-            </div>
-          )}
-
-          {historyResult && (
-            <div className="gothic-surface p-5 rounded space-y-4">
-              <div className="text-sm text-[#EAE1D0] whitespace-pre-line leading-relaxed">
-                {historyResult.text}
-              </div>
-
-              {historyResult.sources.length > 0 && (
-                <div className="pt-3 border-t border-[#342C26] space-y-1.5">
-                  <div className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
-                    Verified Web & Historical Sources
-                  </div>
-                  <ul className="space-y-1 text-xs">
-                    {historyResult.sources.map((src, i) => (
-                      <li key={`${src.uri}_${i}`}>
-                        <a
-                          href={src.uri}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[#7CE0C9] hover:text-[#B2F5E5] underline underline-offset-2"
-                        >
-                          {src.title}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGenKind('doctrine');
-                    setGenPrompt(`Adapt this historical research into a Lex Atlantis decree: ${historyQuery}`);
-                    setActiveTab('laws');
-                  }}
-                  className="px-4 py-2 bg-[#142622] text-[#7CE0C9] border border-[#3DA68F] font-display text-xs uppercase tracking-wider rounded hover:bg-[#1B352F]"
-                >
-                  Adapt Research Into New Lex Atlantis Law
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB 4: OPTIMIZED CODEX ARCHIVE & POLITICAL/COMBAT DESIGN DOCUMENT */}
-      {activeTab === 'codex' && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-          {/* Left 7 Columns: Optimized Lex Atlantis Codex Browser */}
-          <div className="xl:col-span-7 gothic-panel rounded-md p-5 space-y-4">
-            <div className="border-b border-[#3B322B] pb-3">
-              <h2 className="font-display text-lg text-[#F5DBA0]">
-                Optimized Lex Atlantis & Codex Occultus Archive
-              </h2>
-              <p className="text-xs text-[#A39887] mt-0.5">
-                Complete integrated statutes including Volumens 0–15, Codex Morum §M.11 Dual Ethics, Revised AMS §A.5/§A.10, and Codex Occultus.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {OPTIMIZED_CODEX_VOLUMES.map((vol) => (
-                <button
-                  key={vol.id}
-                  type="button"
-                  onClick={() => setSelectedVolumeId(vol.id)}
-                  className={`px-3 py-1.5 rounded text-xs font-display border transition-colors ${
-                    selectedVolumeId === vol.id
-                      ? 'bg-[#2A2218] border-[#D4A44A] text-[#F5DBA0]'
-                      : 'bg-[#121015] border-[#342C26] text-[#A39887] hover:border-[#6B573C]'
-                  }`}
-                >
-                  {vol.nr}: {vol.title}
-                </button>
-              ))}
-            </div>
-
-            <div className="space-y-3 pt-1">
-              <div className="text-xs font-mono-num text-[#C89B54]">
-                {selectedVolume.category} · {selectedVolume.english}
-              </div>
-              {selectedVolume.sections.map((sec) => (
-                <div key={sec.section} className="gothic-surface p-3.5 rounded space-y-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-display text-sm font-bold text-[#F5DBA0]">
-                      {sec.section} — {sec.english}
-                    </span>
-                    <span className="text-[11px] italic text-[#C89B54]">“{sec.principium}”</span>
-                  </div>
-                  <p className="text-xs text-[#D4CBB8] leading-relaxed">{sec.law}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Right 5 Columns: Formal Political Manipulation & Tactical Combat Design Document */}
-          <aside className="xl:col-span-5 gothic-panel rounded-md p-5 space-y-4">
-            <div className="border-b border-[#3B322B] pb-3">
-              <h2 className="font-display text-lg text-[#7CE0C9]">
-                System Design Document: Political Manipulation & Tactical Combat
-              </h2>
-              <p className="text-xs text-[#A39887] mt-0.5">
-                Architectural rules governing law drafting, faction influence tracking, AI scandal extraction, grid positioning, and elemental combos.
-              </p>
-            </div>
-
-            <div className="space-y-3.5 max-h-[560px] overflow-y-auto pr-1">
-              {POLITICAL_DESIGN_SECTIONS.map((sec) => (
-                <div key={sec.id} className="gothic-surface p-4 rounded space-y-2">
-                  <div className="font-display text-sm font-bold text-[#F5DBA0]">
-                    {sec.number}. {sec.title}
-                  </div>
-                  <p className="text-xs text-[#C6BAA6]">{sec.summary}</p>
-                  <ul className="space-y-1.5 text-xs text-[#D4CBB8] list-disc pl-4">
-                    {sec.mechanics.map((m, idx) => (
-                      <li key={idx} className="leading-relaxed">
-                        {m}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </aside>
         </div>
       )}
     </div>

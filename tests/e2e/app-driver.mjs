@@ -19,6 +19,8 @@ export const REPO_ROOT = path.resolve(__dirname, '..', '..');
 export const WORLD_CANVAS_SELECTOR = 'main canvas';
 export const CITADEL_CANVAS_SELECTOR =
   '[aria-label="Interactive 3D Atlantis Imperium Citadel Diorama"] canvas';
+export const COMBAT_ARENA_SELECTOR = '[data-testid="combat-arena-3d"]';
+export const COMBAT_CANVAS_SELECTOR = '[data-testid="combat-arena-3d"] canvas';
 
 export function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -180,7 +182,7 @@ export class AppDriver {
 
   async resetAndBoot(
     urlQuery = '?autostart=1',
-    { clearStorage = true, reducedMotion = false } = {}
+    { clearStorage = true, reducedMotion = false, unlockStage = null } = {}
   ) {
     await this.cdp.setReducedMotion(reducedMotion);
     const normalizedQuery =
@@ -232,6 +234,23 @@ export class AppDriver {
       } else {
         await this.cdp.navigate(targetUrl);
       }
+      if (clearStorage) {
+        // App.tsx flushes autosave on pagehide when navigating away from 'playing';
+        // clear again once on the fresh page so TitleScreen sees clean storage.
+        const flushedOnUnload = await this.cdp
+          .evaluate(() => {
+            const any = localStorage.length > 0 || sessionStorage.length > 0;
+            if (any) {
+              localStorage.clear();
+              sessionStorage.clear();
+            }
+            return any;
+          })
+          .catch(() => false);
+        if (flushedOnUnload) {
+          await this.reload();
+        }
+      }
     }
 
     const expectedState = normalizedQuery.includes('autostart=1') ? 'playing' : 'title';
@@ -249,16 +268,19 @@ export class AppDriver {
       'Expected UI buttons mounted'
     );
 
+    const targetStage =
+      unlockStage ?? (normalizedQuery.includes('keepVetting=1') ? 'vetting' : 'hegemon');
+
     if (
       expectedState === 'playing' &&
       normalizedQuery.includes('autostart=1')
     ) {
-      await this.dismissStartupModalsAndUnlockTheaters();
+      await this.dismissStartupModalsAndUnlockTheaters(targetStage);
     }
   }
 
-  async dismissStartupModalsAndUnlockTheaters() {
-    // 1. Dismiss ImperialBriefingModal if auto-opened on mount
+  async dismissStartupModalsAndUnlockTheaters(targetStage = 'hegemon') {
+    // 1. Dismiss ImperialBriefingModal / BattleSummary / CompanionChatDrawer if auto-opened on mount
     if (await this.hasButton(/^Accept the Assignment$/i)) {
       await this.clickButton(/^Accept the Assignment$/i);
       await this.waitFor(
@@ -278,12 +300,24 @@ export class AppDriver {
       await this.clickButton(/^Acknowledge & Close$/i);
     }
 
-    // 2. If Campaign Theaters is still gated on Vetting — Trial of Spirit, unlock Civis theaters via Save/Load Archive
-    const hasSkirmish = await this.hasButton(
-      /^(Skirmish|Battle)$/i,
-      'nav[aria-label="Campaign Theaters"]'
+    if (targetStage === 'vetting') {
+      if (await this.hasButton(/^Close companion$/i)) {
+        await this.clickButton(/^Close companion$/i);
+      }
+      return;
+    }
+
+    // 2. Advance campaign cleanly to targetStage via Save/Load Archive (honoring saveSystem.ts deriveProgressionStage)
+    const desiredNavRegex =
+      targetStage === 'citizen' ? /^Skills/i : /^War Table$/i;
+    const stageOrder = ['vetting', 'citizen', 'magistrate', 'domus', 'hegemon'];
+    const currentStage = await this.cdp.evaluate(
+      () => document.querySelector('[data-testid="progression-stage-badge"]')?.getAttribute('data-stage') || 'vetting'
     );
-    if (!hasSkirmish) {
+    const alreadyUnlocked =
+      stageOrder.indexOf(currentStage) >= stageOrder.indexOf(targetStage) &&
+      (await this.hasButton(desiredNavRegex, 'nav[aria-label="Campaign Theaters"]'));
+    if (!alreadyUnlocked) {
       await this.clickButton(/^Save$/i);
       await this.waitFor(
         () => Boolean(document.querySelector('[role="dialog"]')),
@@ -296,7 +330,7 @@ export class AppDriver {
       } else if (await this.hasButton(/^Overwrite$/i, '[role="dialog"]')) {
         await this.clickButton(/^Overwrite$/i, '[role="dialog"]');
       }
-      await this.cdp.evaluate(() => {
+      await this.cdp.evaluate((stage) => {
         const key = 'lex_atlantis_imperium_slots_v2';
         const raw = localStorage.getItem(key);
         if (!raw) return;
@@ -310,19 +344,36 @@ export class AppDriver {
           const inq = Array.isArray(camp.vetting.inquiries) ? camp.vetting.inquiries : [];
           camp.vetting.passedInquiryIds = inq.map((q) => q.id);
         }
-        if (!Array.isArray(camp.unlockedOfficeIds)) {
+        if (stage === 'citizen') {
           camp.unlockedOfficeIds = ['aspirans', 'civis'];
-        } else if (!camp.unlockedOfficeIds.includes('civis')) {
-          camp.unlockedOfficeIds.push('civis');
-        }
-        if (camp.currentOfficeId === 'aspirans') {
           camp.currentOfficeId = 'civis';
+          camp.dominance = Math.max(20, Math.min(25, camp.dominance || 20));
+        } else if (stage === 'magistrate') {
+          camp.unlockedOfficeIds = ['aspirans', 'civis', 'vetting_agent'];
+          camp.currentOfficeId = 'vetting_agent';
+          camp.dominance = Math.max(26, camp.dominance || 26);
+        } else if (stage === 'domus') {
+          camp.unlockedOfficeIds = ['aspirans', 'civis', 'vetting_agent', 'legifer'];
+          camp.currentOfficeId = 'legifer';
+          camp.dominance = Math.max(32, camp.dominance || 32);
+        } else {
+          // 'hegemon' unlocks all theaters, Polity sub-tabs, and Swarms without replacing companion with Imperator rules
+          camp.unlockedOfficeIds = [
+            'aspirans',
+            'civis',
+            'vetting_agent',
+            'legifer',
+            'consiliarius_ethicorum',
+          ];
+          camp.currentOfficeId = 'consiliarius_ethicorum';
+          camp.dominance = Math.max(52, camp.dominance || 52);
+          camp.dinarii = Math.max(600, camp.dinarii || 600);
         }
         if (camp.assignedMission && camp.assignedMission.status === 'offered') {
           camp.assignedMission.status = 'accepted';
         }
         localStorage.setItem(key, JSON.stringify(archive));
-      });
+      }, targetStage);
       await this.clickButton(/^Load$/i, '[role="dialog"]');
       await this.waitFor(
         () => !document.querySelector('[role="dialog"]'),
@@ -331,18 +382,20 @@ export class AppDriver {
         'Expected SaveLoadModal dialog to close after Load'
       );
       await this.waitFor(
-        () => {
+        (src, flags) => {
+          const re = new RegExp(src, flags);
           const nav = document.querySelector('nav[aria-label="Campaign Theaters"]');
           return (
             Boolean(nav) &&
             Array.from(nav.querySelectorAll('button')).some((b) =>
-              /^(Skirmish|Battle)$/i.test((b.textContent || '').trim())
+              re.test((b.textContent || '').trim())
             )
           );
         },
         4000,
         25,
-        'Expected Campaign Theaters nav to unlock Skirmish tab'
+        `Expected Campaign Theaters nav to unlock ${targetStage} tabs`,
+        [desiredNavRegex.source, desiredNavRegex.flags]
       );
       // Clear temporary slot_1 seeded solely for unlocking theaters so save/load E2E tests see clean storage
       await this.cdp.evaluate(() => {
@@ -350,7 +403,7 @@ export class AppDriver {
       });
     }
 
-    // 3. Dismiss auto-opened CompanionChatDrawer or ImperialBriefingModal if triggered upon Civis promotion
+    // 3. Dismiss auto-opened CompanionChatDrawer or ImperialBriefingModal if triggered upon promotion
     if (await this.hasButton(/^Return to the Imperium$/i)) {
       await this.clickButton(/^Return to the Imperium$/i);
     }
@@ -489,7 +542,7 @@ export class AppDriver {
   async clickNavTab(labelRegex) {
     const spec = toRegexSpec(labelRegex);
     const effectiveSource =
-      spec.source === '^Vetting$' ? '^(Vetting|Polity)$' : spec.source;
+      spec.source === '^Vetting$' ? '^(Vetting.*|Polity)$' : spec.source;
     await this.clickElementFromEval(
       (src, flags) => {
         const re = new RegExp(src, flags);
@@ -560,38 +613,103 @@ export class AppDriver {
     return pos;
   }
 
-  // ---- Tactical Combat Helpers ----
+  // ---- 3D AP Tactical Combat Helpers (CombatArena3D) ----
+
+  async waitForCombatArenaReady() {
+    await this.waitFor(
+      () => Boolean(document.querySelector('[data-testid="combat-arena-3d"]')),
+      8000,
+      30,
+      'CombatArena3D did not mount'
+    );
+    await this.waitForCanvasReady(COMBAT_CANVAS_SELECTOR, 240, 200);
+  }
 
   async launchSkirmish() {
-    await this.clickNavTab(/^Skirmish$/i);
-    await this.waitFor(
-      () => Boolean(document.querySelector('[data-testid="tactical-grid"]')),
-      5000,
-      30,
-      'Tactical grid did not mount after clicking Skirmish'
-    );
+    await this.clickNavTab(/^War Table$/i);
+    await this.clickButton(/Assassinate Chief Regulator/i);
+    await this.waitForCombatArenaReady();
+  }
+
+  async launchGladiatorGames() {
+    await this.clickNavTab(/^(Polity|Vetting.*)$/i);
+    await this.clickSelector('[data-testid="polity-subtab-arena"]');
+    await this.clickSelector('[data-testid="arena-gladiator-games-btn"]');
+    await this.waitForCombatArenaReady();
+  }
+
+  async launchSiege() {
+    await this.clickNavTab(/^War Table$/i);
+    await this.clickButton(/Launch 3D AP Tactical Siege/i);
+    await this.waitForCombatArenaReady();
+  }
+
+  async launchAlleyBrawl() {
+    await this.clickNavTab(/^(Polity|Vetting.*)$/i);
+    await this.clickSelector('[data-testid="polity-alley-brawl-btn"]');
+    await this.waitForCombatArenaReady();
+  }
+
+  async launchVettingDuel() {
+    await this.clickSelector('[data-testid="vetting-duel-cta"]');
+    await this.waitForCombatArenaReady();
   }
 
   async getGridTiles() {
     return await this.cdp.evaluate(() => {
-      const grid = document.querySelector('[data-testid="tactical-grid"]');
-      if (!grid) return [];
-      return Array.from(grid.querySelectorAll('button')).map((btn) => {
-        const aria = btn.getAttribute('aria-label') || '';
-        const m = aria.match(/^Tile\s+(\d+),(\d+)\s+(\S+)(?:\s+occupied by\s+(.+?)\s+HP\s+(\d+)\s+of\s+(\d+))?/i);
-        const floatSpans = Array.from(btn.querySelectorAll('.animate-float-damage')).map((s) =>
-          (s.textContent || '').trim()
+      const arena = document.querySelector('[data-testid="combat-arena-3d"]');
+      if (!arena) return [];
+
+      // Collect unit card summaries from Allied Squad and Hostile Intent Telegraphs
+      const unitInfoByName = new Map();
+      const cards = Array.from(arena.querySelectorAll('button')).filter((b) => {
+        const tid = b.getAttribute('data-testid') || '';
+        return !tid.startsWith('combat-tile-') && !tid.startsWith('combat-ability-');
+      });
+      for (const card of cards) {
+        const txt = (card.textContent || '').trim();
+        const img = card.querySelector('img');
+        const altName = img?.getAttribute('alt')?.trim() || '';
+        if (!altName) continue;
+        const hpMatch = txt.match(/(?:HP\s+)?(\d+)\s*\/\s*(\d+)/i);
+        const shdMatch = txt.match(/\+(\d+)\s*(?:SHD)?/i);
+        const primes = ['OILED', 'FROSTED', 'CHARGED', 'CORRUPTED'].filter((p) =>
+          new RegExp(`\\b${p}\\b`, 'i').test(txt)
         );
+        const stunned = /STUNNED\b/i.test(txt);
+        unitInfoByName.set(altName, {
+          hp: hpMatch ? Number(hpMatch[1]) : null,
+          maxHp: hpMatch ? Number(hpMatch[2]) : null,
+          shield: shdMatch ? Number(shdMatch[1]) : 0,
+          prime: primes[0] || null,
+          stunned,
+          cardText: txt,
+        });
+      }
+
+      const tiles = Array.from(arena.querySelectorAll('button[data-testid^="combat-tile-"]'));
+      return tiles.map((btn) => {
+        const x = Number(btn.getAttribute('data-tile-x') ?? -1);
+        const y = Number(btn.getAttribute('data-tile-y') ?? -1);
+        const title = btn.getAttribute('title') || '';
+        // Format: "(x,y) Terrain — UnitName" or "(x,y) Terrain"
+        const m = title.match(/^\(\d+,\d+\)\s+([^—]+?)(?:\s+—\s+(.+))?$/);
+        const terrain = m ? m[1].trim() : '';
+        const unitName = m?.[2] ? m[2].trim() : null;
+        const uInfo = unitName ? unitInfoByName.get(unitName) : null;
         return {
-          x: m ? Number(m[1]) : -1,
-          y: m ? Number(m[2]) : -1,
-          terrain: m ? m[3] : '',
-          unitName: m?.[4] || null,
-          hp: m?.[5] ? Number(m[5]) : null,
-          maxHp: m?.[6] ? Number(m[6]) : null,
-          ariaLabel: aria,
-          text: (btn.textContent || '').trim(),
-          floatingTexts: floatSpans,
+          x,
+          y,
+          terrain,
+          unitName,
+          hp: uInfo?.hp ?? null,
+          maxHp: uInfo?.maxHp ?? null,
+          shield: uInfo?.shield ?? 0,
+          prime: uInfo?.prime ?? null,
+          stunned: uInfo?.stunned ?? false,
+          ariaLabel: title,
+          text: uInfo ? `${unitName} ${uInfo.cardText}` : (btn.textContent || '').trim(),
+          floatingTexts: [],
           className: btn.className,
         };
       });
@@ -599,48 +717,39 @@ export class AppDriver {
   }
 
   async getTileInfo(x, y) {
-    return await this.cdp.evaluate((tx, ty) => {
-      const btn = document.querySelector(
-        `[data-testid="tactical-grid"] button[aria-label^="Tile ${tx},${ty} "]`
-      );
-      if (!btn) return null;
-      const aria = btn.getAttribute('aria-label') || '';
-      const m = aria.match(/^Tile\s+(\d+),(\d+)\s+(\S+)(?:\s+occupied by\s+(.+?)\s+HP\s+(\d+)\s+of\s+(\d+))?/i);
-      const floatSpans = Array.from(btn.querySelectorAll('.animate-float-damage')).map((s) =>
-        (s.textContent || '').trim()
-      );
-      return {
-        x: tx,
-        y: ty,
-        terrain: m ? m[3] : '',
-        unitName: m?.[4] || null,
-        hp: m?.[5] ? Number(m[5]) : null,
-        maxHp: m?.[6] ? Number(m[6]) : null,
-        ariaLabel: aria,
-        text: (btn.textContent || '').trim(),
-        floatingTexts: floatSpans,
-      };
-    }, x, y);
+    const tiles = await this.getGridTiles();
+    return tiles.find((t) => t.x === x && t.y === y) || null;
   }
 
   async clickTile(x, y) {
-    return await this.clickSelector(
-      `[data-testid="tactical-grid"] button[aria-label^="Tile ${x},${y} "]`
-    );
+    const info = await this.getTileInfo(x, y);
+    if (!info?.unitName) {
+      // Empty destination tile: activate Move Mode in CombatArena3D if enabled and not already active
+      const moveState = await this.cdp.evaluate(() => {
+        const btn = document.querySelector('[data-testid="combat-move-btn"]');
+        if (!btn) return { exists: false };
+        return {
+          exists: true,
+          disabled: Boolean(btn.disabled),
+          active: /Cancel Move/i.test(btn.textContent || ''),
+        };
+      });
+      if (moveState.exists && !moveState.disabled && !moveState.active) {
+        await this.clickSelector('[data-testid="combat-move-btn"]');
+      }
+    }
+    return await this.clickSelector(`[data-testid="combat-tile-${x}-${y}"]`);
   }
 
   async hoverTile(x, y) {
-    return await this.hoverSelector(
-      `[data-testid="tactical-grid"] button[aria-label^="Tile ${x},${y} "]`
-    );
+    return await this.hoverSelector(`[data-testid="combat-tile-${x}-${y}"]`);
   }
 
   async clickAbility(index1BasedOrRegex) {
     if (typeof index1BasedOrRegex === 'number') {
-      const prefix = `[${index1BasedOrRegex}]`;
-      return await this.clickButton(new RegExp(`^\\[${index1BasedOrRegex}\\]`));
+      return await this.clickButton(new RegExp(`^\\[${index1BasedOrRegex}\\]`), '[data-testid="combat-arena-3d"]');
     }
-    return await this.clickButton(index1BasedOrRegex);
+    return await this.clickButton(index1BasedOrRegex, '[data-testid="combat-arena-3d"]');
   }
 
   async clickCombatUnit(nameRegex) {
@@ -650,11 +759,13 @@ export class AppDriver {
     return await this.clickElementFromEval(
       (src, flags) => {
         const re = new RegExp(src, flags);
-        const grid = document.querySelector('[data-testid="tactical-grid"]');
-        const btns = Array.from(document.querySelectorAll('main button'));
+        const arena = document.querySelector('[data-testid="combat-arena-3d"]') || document.querySelector('main');
+        if (!arena) return null;
+        const btns = Array.from(arena.querySelectorAll('button'));
         return (
           btns.find((b) => {
-            if (grid && grid.contains(b)) return false;
+            const tid = b.getAttribute('data-testid') || '';
+            if (tid.startsWith('combat-tile-') || tid.startsWith('combat-ability-')) return false;
             const r = b.getBoundingClientRect();
             if (r.width <= 0 || r.height <= 0) return false;
             const txt = (b.textContent || '').trim();
@@ -684,6 +795,8 @@ export class AppDriver {
 
   async getComboBanner() {
     return await this.cdp.evaluate(() => {
+      const explicit = document.querySelector('[data-testid="combat-combo-banner"]');
+      if (explicit) return (explicit.textContent || '').trim();
       const banners = Array.from(document.querySelectorAll('[role="status"]'));
       const hit = banners.find((b) => /Elemental Combo Detonated/i.test(b.textContent || ''));
       return hit ? (hit.textContent || '').trim() : null;
@@ -691,7 +804,21 @@ export class AppDriver {
   }
 
   async getCombatLogs() {
+    const needsExpand = await this.cdp.evaluate(() => {
+      const arena = document.querySelector('[data-testid="combat-arena-3d"]');
+      if (!arena) return false;
+      return !arena.querySelector('[role="log"]');
+    });
+    if (needsExpand) {
+      await this.clickButton(/Battlefield Chronicle \(/i, '[data-testid="combat-arena-3d"]').catch(() => {});
+    }
     return await this.cdp.evaluate(() => {
+      const log = document.querySelector('[data-testid="combat-arena-3d"] [role="log"]');
+      if (log) {
+        return Array.from(log.children)
+          .map((d) => (d.textContent || '').trim())
+          .filter(Boolean);
+      }
       const headings = Array.from(document.querySelectorAll('h3'));
       const h = headings.find((el) => /Battlefield Chronicle/i.test(el.textContent || ''));
       if (!h || !h.parentElement) return [];
@@ -1016,6 +1143,8 @@ export class AppDriver {
         height: rect.height,
         x: rect.x,
         y: rect.y,
+        pageX: rect.x + window.scrollX,
+        pageY: rect.y + window.scrollY,
         cx: rect.x + rect.width / 2,
         cy: rect.y + rect.height / 2,
         hasContext: Boolean(gl),
@@ -1054,8 +1183,8 @@ export class AppDriver {
     assert.equal(info.glError, 0, `WebGL error ${info.glError} on ${canvasSelector}`);
     assert.equal(info.hasFallbackText, false, `WebGL fallback error text shown`);
     return await this.cdp.captureScreenshot({
-      x: info.x,
-      y: info.y,
+      x: info.pageX ?? info.x,
+      y: info.pageY ?? info.y,
       width: info.width,
       height: info.height,
     });
@@ -1134,23 +1263,24 @@ export class AppDriver {
   }
 
   async completeVettingInquiries() {
-    for (let i = 0; i < 3; i++) {
-      const answered = await this.cdp.evaluate(() => {
-        const sec = document.querySelector('section[aria-label="Mission 1 Trial of Spirit Vetting"]');
+    for (let round = 0; round < 6; round++) {
+      const clicked = await this.cdp.evaluate(() => {
+        const sec =
+          document.querySelector('[data-testid="vetting-trial-panel"]') ||
+          document.querySelector('section[aria-label="Mission 1 Trial of Spirit Vetting"]');
         if (!sec) return false;
-        const cards = Array.from(sec.querySelectorAll('div.rounded.border'));
+        const cards = Array.from(sec.querySelectorAll('[data-testid^="vetting-inquiry-"]'));
         for (const card of cards) {
           const btns = Array.from(card.querySelectorAll('button'));
-          if (btns.length > 0 && !/Enter Gladiatorum Duel/i.test(btns[0].textContent || '')) {
-            // Try options until accepted (or click option 0/1)
+          if (btns.length > 0) {
             btns[0].click();
             return true;
           }
         }
         return false;
       });
-      if (!answered) break;
-      await sleep(30);
+      if (!clicked) break;
+      await sleep(40);
     }
   }
 }

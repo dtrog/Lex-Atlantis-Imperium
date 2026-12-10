@@ -27,7 +27,7 @@ import type {
 } from './types';
 import { getImperatorMood } from './imperatorTemperament';
 import { beastAppearance, consumeSentient } from './beastLabEngine';
-import { getArenaWeapon, isHybridBeast } from './arenaTournamentEngine';
+import { getArenaWeapon, isHybridBeast } from './arenaGear';
 import { recordDeed } from './deedsEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));

@@ -51,13 +51,13 @@ export const DemoWalkthroughOverlay: React.FC<DemoWalkthroughOverlayProps> = ({
       aria-label="Live Demo Walkthrough and Feature Test Coverage Deck"
       className="fixed bottom-3 inset-x-3 z-50 pointer-events-none flex flex-col items-center gap-2"
     >
-      {/* Expandable Full 10-Suite Feature Test Coverage Matrix */}
+      {/* Expandable Full Feature Test Coverage Matrix */}
       {(matrixExpanded || completed) && (
         <div className="pointer-events-auto w-full max-w-5xl rounded-lg border border-[#3EE8D2]/55 bg-[#090B12]/96 backdrop-blur-md shadow-[0_18px_50px_rgba(0,0,0,0.85)] overflow-hidden">
           <div className="px-4 py-2.5 border-b border-[#2A2D3C] bg-[#0F1320] flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="text-[11px] font-mono-num uppercase tracking-widest text-[#3EE8D2]">
-                Feature Test Coverage Matrix
+                Feature Test Coverage Matrix · 5-Stage Guided Loop &amp; 3D AP Arena
               </span>
               <span
                 className={`px-2 py-0.5 rounded text-[10px] font-mono-num font-bold uppercase ${

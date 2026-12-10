@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   buildSaveLabel,
   deleteSaveSlot,
@@ -55,6 +55,12 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
   const [saveName, setSaveName] = useState<string>(() => buildSaveLabel(campaign, Boolean(combat)));
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setSlots(listSaveSlots());
+    }
+  }, [open]);
 
   if (!open) return null;
 

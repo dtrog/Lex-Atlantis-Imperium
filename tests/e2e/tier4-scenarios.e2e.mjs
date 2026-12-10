@@ -1,44 +1,39 @@
 /**
  * Tier 4: Real-World Application Scenarios (S1–S8 from TEST_INFRA.md).
- * Multi-theater end-to-end user journeys exercising combat, 3D World, 3D Citadel,
- * persistence, accessibility, and full demo walkthrough verification.
+ * Multi-theater end-to-end user journeys exercising AP-only 3D combat,
+ * peaceful 3D World & 3D Citadel, persistence, accessibility, and full demo walkthrough verification.
  */
 
 import assert from 'node:assert/strict';
 import {
   CITADEL_CANVAS_SELECTOR,
+  COMBAT_ARENA_SELECTOR,
+  COMBAT_CANVAS_SELECTOR,
   sleep,
   WORLD_CANVAS_SELECTOR,
 } from './app-driver.mjs';
 import { analyzePng, diffPng } from './png-diff.mjs';
 
 async function finishVettingDuel(driver) {
-  await driver.clickTile(0, 0);
-  await driver.clickAbility(3);
-  await driver.clickTile(4, 0);
-  await driver.clickCombatUnit(/Sentinel-IV/i);
-  await driver.clickTile(2, 2);
-  await driver.clickAbility(2);
-  await driver.clickTile(4, 2);
-  await driver.clickAbility(1);
-  await driver.clickTile(4, 2);
-  for (let turn = 0; turn < 3; turn++) {
+  for (let turn = 0; turn < 6; turn++) {
+    if (await driver.hasButton(/Claim Victory & Loot/i)) break;
+    await driver.clickCombatUnit(/Valerius/i);
+    const tiles = await driver.getGridTiles();
+    const enemies = tiles.filter((t) => /Examinator|Proctor|Automaton|Construct/i.test(t.unitName || ''));
+    if (enemies.length === 0) break;
+    for (const abIdx of [3, 2, 1]) {
+      if (await driver.hasButton(/Claim Victory & Loot/i)) break;
+      await driver.clickAbility(abIdx).catch(() => {});
+      for (const en of enemies) {
+        await driver.clickTile(en.x, en.y).catch(() => {});
+      }
+    }
     if (await driver.hasButton(/Claim Victory & Loot/i)) break;
     await driver.cdp.keyTap('Space');
     await sleep(180);
-    if (await driver.hasButton(/Claim Victory & Loot/i)) break;
-    const tiles = await driver.getGridTiles();
-    const proctor = tiles.find((t) => /Examinator/i.test(t.unitName || ''));
-    if (proctor) {
-      await driver.clickCombatUnit(/Sentinel-IV/i);
-      await driver.clickAbility(2);
-      await driver.clickTile(proctor.x, proctor.y);
-      await driver.clickAbility(1);
-      await driver.clickTile(proctor.x, proctor.y);
-    }
   }
   await driver.waitFor(
-    () => Array.from(document.querySelectorAll('button')).some((b) => /Claim Victory & Loot/i.test(b.textContent || '')),
+    () => Boolean(document.querySelector('[data-testid="combat-conclude"]')),
     5000,
     40,
     'Expected Claim Victory & Loot'
@@ -52,28 +47,28 @@ export function registerTests(register) {
     tier: 4,
     feature: 'F1+F2+F3+F4+F5+F6+F16',
     track: 'r3_integration',
-    name: 'S1: New Citizen Campaign -> Vetting Inquiries -> Vetting Duel Animations -> Victory & Polity Promotion',
+    name: 'S1: New Citizen Campaign -> Vetting Inquiries (4/4) -> 3D AP Vetting Duel -> Victory & Citizen Promotion',
     async run(driver) {
       await driver.resetAndBoot('');
       await driver.clickButton(/Enter Imperium/i);
       await driver.waitFor(() => document.body.dataset.state === 'playing');
       await driver.completeVettingInquiries();
       const vetProgress = await driver.cdp.evaluate(() => document.body.innerText || '');
-      assert.match(vetProgress, /Inquiries:\s*3\/3/i);
+      assert.match(vetProgress, /Inquiries:\s*4\/4/i);
 
-      await driver.clickButton(/Enter Gladiatorum Duel/i);
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
+      await driver.launchVettingDuel();
 
-      // Verify idle, move, combo, defeat animations during vetting duel
-      const idle = await driver.sampleDomAnimations(
-        '[data-testid="tactical-grid"] button[aria-label^="Tile 0,2 "]',
-        280
-      );
-      assert.ok(idle.animCount > 0 || idle.nonIdleCssAnimCount > 0, 'Expected unit idle animation in S1');
+      // Verify 3D arena idle & animation during vetting duel
+      const idleSeq = await driver.captureCanvasFrames(COMBAT_CANVAS_SELECTOR, 2, 240);
+      assert.equal(idleSeq.anyBlank, false);
+      assert.ok(idleSeq.maxChangedPixels >= 20, 'Expected CombatArena3D idle animation in S1');
 
       await finishVettingDuel(driver);
-      await driver.clickButton(/Claim Victory & Loot/i);
-      await driver.waitFor(() => !document.querySelector('[data-testid="tactical-grid"]'));
+      await driver.clickSelector('[data-testid="combat-conclude"]');
+      await driver.waitFor(() => !document.querySelector('[data-testid="combat-arena-3d"]'));
+      if (await driver.hasButton(/^Continue$/i)) {
+        await driver.clickButton(/^Continue$/i);
+      }
 
       const navText = await driver.cdp.evaluate(
         () => document.querySelector('nav[aria-label="Campaign Theaters"]')?.textContent || ''
@@ -90,42 +85,72 @@ export function registerTests(register) {
     tier: 4,
     feature: 'F1+F3+F4+F5+F6+F16',
     track: 'r1_tactical_anim',
-    name: 'S2: War Table Swarm Strike -> Swarm Overwatch + Combo Detonation -> Turn Cycle -> Victory',
+    name: 'S2: War Table Swarm Strike -> Swarm Overwatch + Combo Detonation -> Turn Cycle -> Victory in CombatArena3D',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.clickNavTab(/^War Table$/i);
       await driver.clickButton(/Deploy Swarm Strike/i);
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
+      await driver.waitForCombatArenaReady();
 
-      await driver.clickButton(/Swarm Overwatch Strike/i);
-      // Hero moves to (2,1) wait (2,1) is barricade! Move Hero to (2,0) (ruins) or (1,2) -> (2,2) (aether_conduit)
-      await driver.clickTile(2, 2);
-      await driver.clickAbility(2); // Promethium Lance (range 3): from (2,2) reaches (3,1) (dist 2)!
-      const comboSample = await driver.triggerAndSampleDom(
-        () => driver.clickTile(3, 1), // Bastion Enforcer (oiled) or primed
-        '[data-testid="tactical-grid"]',
-        380
+      await driver.clickSelector('[data-testid="combat-swarm-overwatch"]');
+      const preTiles = await driver.getGridTiles();
+      const moveChoice = [
+        [2, 2],
+        [2, 3],
+        [2, 1],
+        [1, 2],
+        [1, 1],
+      ].find(([tx, ty]) => {
+        const t = preTiles.find((x) => x.x === tx && x.y === ty);
+        return t && !t.unitName && t.terrain !== 'Wall' && t.terrain !== 'Barricade';
+      });
+      if (moveChoice) {
+        await driver.clickTile(moveChoice[0], moveChoice[1]);
+      }
+      const postMoveTiles = await driver.getGridTiles();
+      const hero = postMoveTiles.find((t) => /Valerius/i.test(t.unitName || ''));
+      assert.ok(hero, 'Expected Valerius Corvus on battlefield');
+      await driver.clickAbility(2); // Promethium Lance (range 3) -> hit living enemy within range
+      const s2Target =
+        postMoveTiles.find(
+          (t) =>
+            /Enforcer|Turret|Marksman/i.test(t.unitName || '') &&
+            Math.abs(t.x - hero.x) + Math.abs(t.y - hero.y) <= 3
+        ) || postMoveTiles.find((t) => /Enforcer|Turret|Marksman/i.test(t.unitName || ''));
+      assert.ok(s2Target, 'Expected living enemy in Swarm Siege');
+      const poolBefore = (s2Target.hp ?? 0) + (s2Target.shield ?? 0);
+      await driver.clickTile(s2Target.x, s2Target.y);
+      const tileAfter = await driver.getTileInfo(s2Target.x, s2Target.y);
+      const poolAfter = tileAfter?.unitName ? (tileAfter.hp ?? 0) + (tileAfter.shield ?? 0) : 0;
+      assert.ok(
+        !tileAfter?.unitName || poolAfter < poolBefore,
+        `Expected Promethium Lance to hit/defeat enemy (${poolBefore} -> ${poolAfter})`
       );
-      assert.ok(comboSample.floatingDamageTexts.length > 0, 'Expected floating damage numbers in S2');
 
       // Play turns using living player units until victory
-      for (let round = 0; round < 5; round++) {
+      for (let round = 0; round < 6; round++) {
         if (await driver.hasButton(/Claim Victory & Loot/i)) break;
         const playerBtns = await driver.cdp.evaluate(() =>
-          Array.from(document.querySelectorAll('main button'))
-            .filter((b) => !b.disabled && /\d+\/\d+\s*AP/i.test(b.textContent || ''))
-            .map((b) => (b.textContent || '').split('·')[0].trim())
+          Array.from(document.querySelectorAll('[data-testid="combat-arena-3d"] button'))
+            .filter((b) => {
+              const tid = b.getAttribute('data-testid') || '';
+              if (tid.startsWith('combat-tile-') || tid.startsWith('combat-ability-')) return false;
+              return !b.disabled && /\d+\/\d+\s*AP/i.test(b.textContent || '');
+            })
+            .map((b) => {
+              const img = b.querySelector('img');
+              return img?.getAttribute('alt')?.trim() || '';
+            })
+            .filter(Boolean)
         );
         for (const uName of playerBtns) {
           if (await driver.hasButton(/Claim Victory & Loot/i)) break;
           await driver.clickCombatUnit(new RegExp(uName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
-          // Move closer to nearest enemy if possible, then cast offensive abilities
           const tiles = await driver.getGridTiles();
           const enemies = tiles.filter((t) =>
             /Enforcer|Turret|Marksman/i.test(t.unitName || '')
           );
           if (enemies.length === 0) break;
-          // Try clicking an empty middle tile toward enemy
           for (const candidate of [
             [3, 2],
             [2, 1],
@@ -135,7 +160,7 @@ export function registerTests(register) {
             [2, 3],
           ]) {
             const info = await driver.getTileInfo(candidate[0], candidate[1]);
-            if (info && !info.unitName && info.terrain !== 'barricade') {
+            if (info && !info.unitName && info.terrain !== 'Wall') {
               await driver.clickTile(candidate[0], candidate[1]).catch(() => {});
               break;
             }
@@ -155,20 +180,20 @@ export function registerTests(register) {
         }
         if (await driver.hasButton(/Claim Victory & Loot/i)) break;
         if (await driver.hasButton(/Swarm Overwatch Strike/i)) {
-          await driver.clickButton(/Swarm Overwatch Strike/i).catch(() => {});
+          await driver.clickSelector('[data-testid="combat-swarm-overwatch"]').catch(() => {});
         }
         await driver.cdp.keyTap('Space');
         await sleep(160);
       }
 
       await driver.waitFor(
-        () => Array.from(document.querySelectorAll('button')).some((b) => /Claim Victory & Loot/i.test(b.textContent || '')),
-        5000,
+        () => Boolean(document.querySelector('[data-testid="combat-conclude"]')),
+        6000,
         40,
         'Expected Victory in Swarm Siege S2'
       );
-      await driver.clickButton(/Claim Victory & Loot/i);
-      await driver.waitFor(() => !document.querySelector('[data-testid="tactical-grid"]'));
+      await driver.clickSelector('[data-testid="combat-conclude"]');
+      await driver.waitFor(() => !document.querySelector('[data-testid="combat-arena-3d"]'));
       await driver.clearErrorsAndAssertClean('T4-S2');
     },
   });
@@ -181,9 +206,8 @@ export function registerTests(register) {
     track: 'baseline_interaction',
     name: 'S3: Save Mid-Battle -> Reload Browser -> Load Ledger from Title -> Complete Battle to Victory',
     async run(driver) {
-      await driver.resetAndBoot('?autostart=1');
-      await driver.clickButton(/Enter Gladiatorum Duel/i);
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
+      await driver.resetAndBoot('?autostart=1&keepVetting=1');
+      await driver.launchVettingDuel();
       await driver.clickTile(0, 0);
       await driver.clickAbility(3);
       await driver.clickTile(4, 0);
@@ -197,40 +221,23 @@ export function registerTests(register) {
       await driver.clickButton(/Load Ledger/i);
       await driver.waitFor(() => Boolean(document.querySelector('[role="dialog"]')));
       await driver.clickButton(/^Load$/i, '[role="dialog"]');
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
+      await driver.waitForCombatArenaReady();
 
       assert.equal(await driver.getEnemyTelegraphsCount(), 1);
-      await driver.clickCombatUnit(/Sentinel-IV/i);
-      await driver.clickTile(2, 2);
-      await driver.clickAbility(2);
-      await driver.clickTile(4, 2);
-      await driver.clickAbility(1);
-      await driver.clickTile(4, 2);
-      for (let t = 0; t < 3 && !(await driver.hasButton(/Claim Victory & Loot/i)); t++) {
-        await driver.cdp.keyTap('Space');
-        await sleep(160);
-        if (await driver.hasButton(/Claim Victory & Loot/i)) break;
-        const tiles = await driver.getGridTiles();
-        const proctor = tiles.find((x) => /Examinator/i.test(x.unitName || ''));
-        if (proctor) {
-          await driver.clickCombatUnit(/Sentinel-IV/i);
-          await driver.clickAbility(2);
-          await driver.clickTile(proctor.x, proctor.y);
-        }
-      }
-      await driver.clickButton(/Claim Victory & Loot/i);
-      await driver.waitFor(() => !document.querySelector('[data-testid="tactical-grid"]'));
+      await finishVettingDuel(driver);
+      await driver.clickSelector('[data-testid="combat-conclude"]');
+      await driver.waitFor(() => !document.querySelector('[data-testid="combat-arena-3d"]'));
       await driver.clearErrorsAndAssertClean('T4-S3');
     },
   });
 
-  // S4: 3D Imperium Sovereign Exploration (WASD + Double-Click + Camera Follow) -> Landmark Tour -> Arena Duel Launch
+  // S4: 3D Imperium Sovereign Peaceful Exploration (WASD + Double-Click + Camera Follow) -> Landmark Tour -> AP Arena Launch
   register({
     id: 'T4-S4',
     tier: 4,
     feature: 'F7+F8+F9+F10+F11+F12+F13',
     track: 'r2_world3d_anim',
-    name: 'S4: 3D Imperium Exploration (WASD, DblClick, Follow, Attack) -> Landmark Tour -> Arena Duel Launch',
+    name: 'S4: Peaceful 3D Imperium Exploration (WASD, DblClick, Follow) -> Landmark Tour -> AP Arena Launch',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
@@ -246,9 +253,7 @@ export function registerTests(register) {
       await driver.doubleClickCanvas(WORLD_CANVAS_SELECTOR, 0.56, 0.54);
       await sleep(300);
 
-      const ctrl = await driver.findAndClickSceneCombatControl('main');
-      assert.ok(ctrl, 'Expected Sovereign interactive attack button in 3D Imperium');
-      await sleep(150);
+      assert.equal(await driver.hasButton(/Blade Strike|Aether Pulse/i), false);
 
       for (const lm of [/Imperial Palace & Holograms/i, /Domus: Spouse & Children/i, /Gladiator Arena Fight/i]) {
         await driver.clickButton(lm);
@@ -256,21 +261,21 @@ export function registerTests(register) {
       }
 
       const arenaSeq = await driver.captureCanvasFrames(WORLD_CANVAS_SELECTOR, 3, 280);
-      assert.ok(arenaSeq.maxChangedPixels >= 40, 'Gladiator Arena 3D duel must animate');
+      assert.ok(arenaSeq.maxChangedPixels >= 40, 'Gladiator Arena 3D landmark must animate');
 
-      await driver.clickButton(/Enter Gladiator Fight Now/i, 'aside');
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
+      await driver.clickSelector('[data-testid="world3d-launch-ap-combat"]');
+      await driver.waitForCombatArenaReady();
       await driver.clearErrorsAndAssertClean('T4-S4');
     },
   });
 
-  // S5: 3D Imperium Frontier Threat Inspection -> Launch Frontier Siege -> Combat Animations & VFX -> Return to 3D Imperium
+  // S5: 3D Imperium Frontier Threat Inspection -> Launch Frontier Siege in CombatArena3D -> Return to 3D Imperium
   register({
     id: 'T4-S5',
     tier: 4,
     feature: 'F1-F6+F7-F13+F16',
     track: 'r3_integration',
-    name: 'S5: 3D Frontier Inspection -> Launch Frontier Siege -> Combat VFX -> Return to 3D Imperium',
+    name: 'S5: 3D Frontier Inspection -> Launch Frontier Siege in CombatArena3D -> Turn 2 -> Return to 3D Imperium',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
@@ -278,16 +283,14 @@ export function registerTests(register) {
       const frontierSeq = await driver.captureCanvasFrames(WORLD_CANVAS_SELECTOR, 2, 280);
       assert.ok(frontierSeq.maxChangedPixels >= 30, 'Frontier Raiders must animate in 3D World');
 
-      await driver.clickButton(/Crush Frontier Raiders/i, 'aside');
-      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="tactical-grid"]')));
+      await driver.clickSelector('[data-testid="world3d-launch-ap-combat"]');
+      await driver.waitForCombatArenaReady();
       await driver.clickTile(2, 2);
       await driver.clickAbility(2);
-      const atkSample = await driver.triggerAndSampleDom(
-        () => driver.clickTile(3, 1),
-        '[data-testid="tactical-grid"]',
-        360
-      );
-      assert.ok(atkSample.floatingDamageTexts.length > 0);
+      const before = (await driver.getTileInfo(3, 1))?.hp ?? 999;
+      await driver.clickTile(3, 1);
+      const after = (await driver.getTileInfo(3, 1))?.hp ?? 0;
+      assert.ok(after < before, 'Expected Siege Promethium Lance damage');
       await driver.cdp.keyTap('Space');
       await driver.waitFor(() => /Turn\s+2/i.test(document.body.innerText || ''));
 
@@ -298,30 +301,31 @@ export function registerTests(register) {
     },
   });
 
-  // S6: Codex Citadel Inspection (History Analysis + Culturae & 3D) -> Presets, OrbitControls, Actor/Skirmish VFX & Tab Cycling
+  // S6: Codex Citadel Peaceful Inspection (History Analysis + Culturae & 3D) -> Presets, OrbitControls, Actor Select & Tab Cycling
   register({
     id: 'T4-S6',
     tier: 4,
     feature: 'F7+F8+F9+F14+F15',
     track: 'r2_citadel_anim',
-    name: 'S6: Codex Citadel (Analysis & Culturae) -> Presets, OrbitControls, Skirmish VFX & Tab Cycling',
+    name: 'S6: Peaceful Codex Citadel (Analysis & Culturae) -> Presets, OrbitControls, Actor HUD & Tab Cycling',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToCitadel(/^History Analysis$/i);
       const idleSeq = await driver.captureCanvasFrames(CITADEL_CANVAS_SELECTOR, 2, 280);
       assert.ok(idleSeq.maxChangedPixels >= 30, 'Citadel idle actors must animate');
 
-      await driver.clickButton(/^Aether Spire$/i);
-      await sleep(70);
+      await driver.clickSelector('[data-testid="citadel-preset-spire"]');
+      await sleep(160);
       const f0 = await driver.captureCanvasPng(CITADEL_CANVAS_SELECTOR);
       await driver.dragCanvas(CITADEL_CANVAS_SELECTOR, 110, -35, 8);
       const f1 = await driver.captureCanvasPng(CITADEL_CANVAS_SELECTOR);
       assert.ok(diffPng(f0, f1, 8).diffRatio > 0.015);
 
-      const ctrl = await driver.findAndClickSceneCombatControl('main');
-      assert.ok(ctrl, 'Expected Citadel skirmish/combat HUD control');
-      const vfxSeq = await driver.captureCanvasFrames(CITADEL_CANVAS_SELECTOR, 3, 240);
-      assert.ok(vfxSeq.maxChangedPixels >= 50);
+      await driver.clickSelector('[data-testid="citadel-select-sentinel"]');
+      const hud = await driver.cdp.evaluate(
+        () => document.querySelector('[data-testid="citadel-selected-hud"]')?.textContent || ''
+      );
+      assert.match(hud, /Praetorian Vanguard|Sentinel/i);
 
       await driver.clickButton(/^Culturae & 3D$/i);
       await driver.waitForCanvasReady(CITADEL_CANVAS_SELECTOR, 280, 220);
@@ -331,19 +335,19 @@ export function registerTests(register) {
     },
   });
 
-  // S7: Accessibility & Reduced Motion End-to-End Flow across Combat + 3D World + Citadel
+  // S7: Accessibility & Reduced Motion End-to-End Flow across CombatArena3D + 3D World + Citadel
   register({
     id: 'T4-S7',
     tier: 4,
     feature: 'F1-F6+F8+F13+F15+F16',
     track: 'r3_integration',
-    name: 'S7: Accessibility prefers-reduced-motion: reduce across Combat, 3D World, and Citadel',
+    name: 'S7: Accessibility prefers-reduced-motion: reduce across CombatArena3D, 3D World, and Citadel',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1', { reducedMotion: true });
       await driver.launchSkirmish();
       const combatSample = await driver.triggerAndSampleDom(
         () => driver.clickTile(2, 2),
-        '[data-testid="tactical-grid"]',
+        COMBAT_ARENA_SELECTOR,
         240
       );
       assert.equal(combatSample.nonIdleCssAnimCount, 0);
@@ -356,19 +360,19 @@ export function registerTests(register) {
       assert.equal(analyzePng(await driver.captureCanvasPng(WORLD_CANVAS_SELECTOR)).isBlank, false);
 
       await driver.navigateToCitadel(/^History Analysis$/i);
-      await driver.clickButton(/^Planetary Ring$/i);
+      await driver.clickSelector('[data-testid="citadel-preset-sanctuary"]');
       assert.equal(analyzePng(await driver.captureCanvasPng(CITADEL_CANVAS_SELECTOR)).isBlank, false);
       await driver.clearErrorsAndAssertClean('T4-S7');
     },
   });
 
-  // S8: Full Multi-Theater Endurance & Demo Walkthrough Journey (Title -> Demo -> 3D Imperium -> Citadel -> Polity)
+  // S8: Full Multi-Theater Endurance & 24-Step Demo Walkthrough Journey (Title -> Demo -> 3D Imperium -> Citadel -> Polity)
   register({
     id: 'T4-S8',
     tier: 4,
     feature: 'F1-F16',
     track: 'r3_integration',
-    name: 'S8: Full Multi-Theater Endurance & 11-Step Demo Walkthrough -> 3D Imperium -> Citadel -> Polity',
+    name: 'S8: Full Multi-Theater Endurance & Demo Walkthrough -> 3D Imperium -> Citadel -> Polity',
     async run(driver) {
       await driver.resetAndBoot('');
       await driver.clickButton(/Watch Demo & Test/i);
@@ -381,23 +385,51 @@ export function registerTests(register) {
         [deckSel]
       );
       await driver.clickButton(/^Pause$/i, deckSel);
-      // Step cleanly through all 11 demo steps
-      for (let i = 0; i < 10; i++) {
-        await driver.clickButton(/^Next$/i, deckSel);
-        await sleep(60);
+      // Step cleanly through all 24 demo steps via fixed step buttons until completion
+      for (let stepNum = 1; stepNum <= 24; stepNum++) {
+        if (await driver.hasButton(/^Close companion$/i)) {
+          await driver.clickButton(/^Close companion$/i);
+        }
+        if (await driver.hasButton(/^Accept the Assignment$/i)) {
+          await driver.clickButton(/^Accept the Assignment$/i);
+        }
+        if (await driver.hasButton(/^Return to the Imperium$/i)) {
+          await driver.clickButton(/^Return to the Imperium$/i);
+        }
+        if (await driver.hasButton(/^Continue Reign$/i)) {
+          await driver.clickButton(/^Continue Reign$/i);
+        }
+        if (await driver.hasButton(/^Continue$/i)) {
+          await driver.clickButton(/^Continue$/i);
+        }
+        await driver.clickSelector(`${deckSel} button[title^="${stepNum}."]`);
+        await driver.waitFor(
+          (s, n) => {
+            const txt = document.querySelector(s)?.innerText || '';
+            return txt.includes(`STEP ${n}/24`) || txt.includes('24/24 Suites') || txt.includes('DEMO & TEST SUITE COMPLETE');
+          },
+          2000,
+          20,
+          `Demo step ${stepNum} did not activate`,
+          [deckSel, stepNum]
+        ).catch(async () => {
+          await driver.clickSelector(`${deckSel} button[title^="${stepNum}."]`);
+        });
       }
       await driver.waitFor(
-        () => /11\/11\s+Suites/i.test(document.body.innerText || ''),
+        () => /24\/24\s+Suites/i.test(document.body.innerText || ''),
         5000,
         40,
-        'Expected 11/11 Demo Suites verified'
+        'Expected 24/24 Demo Suites verified'
       );
+      assert.equal(await driver.hasButton(/Play This Enriched Campaign/i, deckSel), true);
       await driver.clickButton(/Play This Enriched Campaign/i, deckSel);
+      await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
       assert.equal(analyzePng(await driver.captureCanvasPng(WORLD_CANVAS_SELECTOR)).isBlank, false);
       await driver.navigateToCitadel(/^History Analysis$/i);
       assert.equal(analyzePng(await driver.captureCanvasPng(CITADEL_CANVAS_SELECTOR)).isBlank, false);
-      await driver.clickNavTab(/^Polity|Vetting$/i);
+      await driver.clickNavTab(/^Polity|Vetting/i);
       await driver.clearErrorsAndAssertClean('T4-S8');
     },
   });

@@ -35,7 +35,13 @@ export type HumanoidArchetype =
   | 'rival_hologram'
   | 'infiltrator'
   | 'barbarian_warlord'
-  | 'barbarian_raider';
+  | 'barbarian_raider'
+  | 'justiciar'
+  | 'sentinel'
+  | 'logician'
+  | 'examinator'
+  | 'speculatrix'
+  | 'genitrix';
 
 export type BeastArchetype =
   | 'arena_lion'
@@ -59,6 +65,9 @@ export interface HumanoidRigOptions {
   weaponKind?: RigWeaponKind;
   hasShield?: boolean;
   crestStyle?: CrestStyle;
+  doctrineFocus?: 'Martial' | 'Jurisprudence' | 'Intrigue' | 'Commerce' | string;
+  madchenEnrolled?: boolean;
+  mood?: string;
   castShadow?: boolean;
   receiveShadow?: boolean;
 }
@@ -156,6 +165,7 @@ export interface HumanoidPresetConfig {
   cloakColor: number;
   armorColor: number;
   skinColor?: number;
+  haloColor?: number;
   scale: number;
   hasHoloHalo: boolean;
   isHologram: boolean;
@@ -329,6 +339,75 @@ export const HUMANOID_ARCHETYPE_PRESETS: Record<
     weaponKind: 'axe',
     hasShield: false,
     crestStyle: 'horns',
+  },
+  justiciar: {
+    cloakColor: 0x164a46,
+    armorColor: 0xe6b854,
+    haloColor: 0x3ee8d2,
+    scale: 1.0,
+    hasHoloHalo: true,
+    isHologram: false,
+    weaponKind: 'scroll',
+    hasShield: false,
+    crestStyle: 'laurel',
+  },
+  sentinel: {
+    cloakColor: 0x6e1820,
+    armorColor: 0xc89b54,
+    haloColor: 0xff6e42,
+    scale: 1.04,
+    hasHoloHalo: true,
+    isHologram: false,
+    weaponKind: 'sword',
+    hasShield: true,
+    crestStyle: 'plume',
+  },
+  logician: {
+    cloakColor: 0x182b4d,
+    armorColor: 0x9bb2e8,
+    haloColor: 0x74a5e6,
+    scale: 1.0,
+    hasHoloHalo: true,
+    isHologram: false,
+    weaponKind: 'staff',
+    hasShield: false,
+    crestStyle: 'laurel',
+  },
+  examinator: {
+    cloakColor: 0x4d141c,
+    armorColor: 0xd4a44a,
+    skinColor: 0x2a2630,
+    haloColor: 0x3ee8d2,
+    scale: 1.06,
+    hasHoloHalo: false,
+    isHologram: false,
+    weaponKind: 'halberd',
+    hasShield: true,
+    crestStyle: 'plume',
+  },
+  speculatrix: {
+    cloakColor: 0x261436,
+    armorColor: 0xc792e8,
+    haloColor: 0xb778d6,
+    scale: 0.98,
+    hasHoloHalo: true,
+    isHologram: false,
+    weaponKind: 'staff',
+    hasShield: false,
+    crestStyle: 'diadem',
+    defaultGender: 'female',
+  },
+  genitrix: {
+    cloakColor: 0x7a1c30,
+    armorColor: 0xf2c45a,
+    haloColor: 0x3ee8d2,
+    scale: 1.0,
+    hasHoloHalo: true,
+    isHologram: false,
+    weaponKind: 'scroll',
+    hasShield: false,
+    crestStyle: 'diadem',
+    defaultGender: 'female',
   },
 };
 
@@ -631,37 +710,123 @@ export function buildArticulatedHumanoid(
     (!options.archetype || options.archetype === 'sovereign');
 
   const gender: HeroGender =
-    options.gender ?? preset?.defaultGender ?? 'male';
+    options.gender ??
+    (options.archetype === 'heir' && options.madchenEnrolled ? 'female' : undefined) ??
+    preset?.defaultGender ??
+    'male';
   const rawScale =
     typeof options.scale === 'number' && Number.isFinite(options.scale)
       ? options.scale
       : (preset?.scale ?? 1.0);
   const s = Math.min(4.0, Math.max(0.25, rawScale));
   const isHologram = options.isHologram ?? preset?.isHologram ?? false;
-  const hasHoloHalo = options.hasHoloHalo ?? preset?.hasHoloHalo ?? false;
-  const weaponKind: RigWeaponKind =
-    options.weaponKind ?? preset?.weaponKind ?? 'none';
-  const hasShield = options.hasShield ?? preset?.hasShield ?? false;
 
-  let defaultCrest: CrestStyle = preset?.crestStyle ?? 'none';
-  if (options.archetype === 'sovereign' && !options.crestStyle) {
-    defaultCrest = gender === 'female' ? 'diadem' : 'laurel';
+  // Archetype-specific contextual overrides (spouse gender/mood, heir focus/Mädchen)
+  let derivedHolo = preset?.hasHoloHalo ?? false;
+  let derivedWeapon: RigWeaponKind = preset?.weaponKind ?? 'none';
+  let derivedCrest: CrestStyle = preset?.crestStyle ?? 'none';
+  let derivedCloak: number | undefined;
+  let derivedArmor: number | undefined;
+  let derivedHaloColor: number | undefined = preset?.haloColor;
+
+  if (options.archetype === 'sovereign') {
+    derivedCrest = gender === 'female' ? 'diadem' : 'laurel';
+  } else if (options.archetype === 'spouse') {
+    if (gender === 'male') {
+      derivedCrest = 'laurel';
+      derivedCloak = 0x3a1c28;
+      derivedArmor = 0xe0b04e;
+    } else {
+      derivedCrest = 'diadem';
+      derivedCloak = 0x8f2938;
+      derivedArmor = 0xf0c469;
+    }
+    const mood = (options.mood || '').toLowerCase();
+    if (mood === 'vengeful' || mood === 'resentful') {
+      derivedHolo = true;
+      derivedHaloColor = 0xe8483c;
+      derivedCloak = gender === 'male' ? 0x4c1218 : 0x741422;
+    } else if (mood === 'restless') {
+      derivedHolo = true;
+      derivedHaloColor = 0xff9442;
+    } else if (mood === 'broken') {
+      derivedCloak = 0x443c4a;
+      derivedArmor = 0x8e8068;
+      derivedHolo = false;
+    } else if (mood === 'content') {
+      derivedHolo = true;
+      derivedHaloColor = 0xf2c45a;
+    }
+  } else if (options.archetype === 'heir') {
+    if (options.madchenEnrolled) {
+      derivedWeapon = 'halberd';
+      derivedCrest = 'diadem';
+      derivedCloak = 0xa8202c;
+      derivedArmor = 0xf2c45a;
+      derivedHaloColor = 0xff9442;
+      derivedHolo = true;
+    } else {
+      switch (options.doctrineFocus) {
+        case 'Martial':
+          derivedWeapon = 'sword';
+          derivedCrest = 'plume';
+          derivedCloak = 0x8f1e26;
+          derivedArmor = 0xe8b84e;
+          break;
+        case 'Jurisprudence':
+          derivedWeapon = 'scroll';
+          derivedCrest = 'laurel';
+          derivedCloak = 0x16444a;
+          derivedArmor = 0x5be3d0;
+          derivedHaloColor = 0x3ee8d2;
+          derivedHolo = true;
+          break;
+        case 'Intrigue':
+          derivedWeapon = 'staff';
+          derivedCrest = gender === 'female' ? 'diadem' : 'none';
+          derivedCloak = 0x241432;
+          derivedArmor = 0xc792e8;
+          derivedHaloColor = 0xb778d6;
+          derivedHolo = true;
+          break;
+        case 'Commerce':
+          derivedWeapon = 'scroll';
+          derivedCrest = 'laurel';
+          derivedCloak = 0x543618;
+          derivedArmor = 0xf2c45a;
+          derivedHaloColor = 0xf2c45a;
+          break;
+        default:
+          derivedCrest = gender === 'female' ? 'diadem' : 'none';
+          derivedWeapon = 'scroll';
+          break;
+      }
+    }
   }
-  const crestStyle: CrestStyle = options.crestStyle ?? defaultCrest;
+
+  const hasHoloHalo = options.hasHoloHalo ?? derivedHolo;
+  const weaponKind: RigWeaponKind = options.weaponKind ?? derivedWeapon;
+  const hasShield = options.hasShield ?? preset?.hasShield ?? false;
+  const crestStyle: CrestStyle = options.crestStyle ?? derivedCrest;
 
   const cloakColor =
     options.cloakColor ??
     (useThemeForBaseColors ? themePalette?.cloak : undefined) ??
+    derivedCloak ??
     preset?.cloakColor ??
     0xa8202c;
   const armorColor =
     options.armorColor ??
     (useThemeForBaseColors ? themePalette?.armor : undefined) ??
+    derivedArmor ??
     preset?.armorColor ??
     0xf2c45a;
   const skinColor = options.skinColor ?? preset?.skinColor ?? 0xd8b89a;
   const haloColor =
-    options.haloColor ?? themePalette?.halo ?? 0x3ee8d2;
+    options.haloColor ??
+    themePalette?.halo ??
+    derivedHaloColor ??
+    0x3ee8d2;
 
   const castShadow = Boolean(options.castShadow);
   const receiveShadow = Boolean(options.receiveShadow);

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ASSET_PATHS } from '../game/data';
+import { getCharacterPortrait } from '../game/characterPortraits';
 import { suggestCitizenCandidates, suggestHeirNames } from '../game/characterGeneration';
 import {
   CitizenInteractionKind,
@@ -10,6 +11,7 @@ import {
   DOCTRINAL_OFFICES,
   GeminiCollabPayload,
   getOfficeDef,
+  suggestNextOffice,
   VETTING_INQUIRIES,
 } from '../game/polityEngine';
 import {
@@ -46,6 +48,8 @@ import { WunderwaffenPanel } from './WunderwaffenPanel';
 import { ImperatorDispositionPanel } from './ImperatorDispositionPanel';
 import { HouseholdHubPanel } from './HouseholdHubPanel';
 import { Vetting3D } from './Vetting3D';
+import { CharacterStage3D } from './CharacterStage3D';
+import type { BeastArchetype, HumanoidArchetype } from './scene3d';
 import { ALL_TRAITS, TRAIT_LABELS, listUnfitHeirs } from '../game/eugenicsEngine';
 import { phrenologyGrade, isForeignSlave } from '../game/eugenicsGeneticsEngine';
 import { faithTier } from '../game/religionEngine';
@@ -55,21 +59,45 @@ import { warProfessionals } from '../game/warProfessionEngine';
 import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from '../game/madchenEngine';
 import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
-import { canPerformAction } from '../game/actionGating';
+import { canPerformAction, canPerformStageGatedAction } from '../game/actionGating';
+import {
+  canAccessStageFeature,
+  canAccessStageTheater,
+  deriveProgressionStage,
+  getAllowedPolitySubTabsForStage,
+} from '../game/progressionGuide';
 import { consultChildren } from '../game/spouseDynamics';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
-import {
-  ARENA_CATEGORIES,
-  ARENA_WEAPONS,
-  arenaCategoryLockReason,
-  estimateTournament,
-  getArenaRecord,
-  listEligibleFighters,
-  ownsArenaWeapon,
-} from '../game/arenaTournamentEngine';
-import { getArenaCircuitRank, nextCircuitRank } from '../game/arenaCircuitEngine';
-import type { ArenaCategory, ArenaWeaponId, RaceInterventionKind } from '../game/types';
+import { beastAppearance } from '../game/beastLabEngine';
+import type { RaceInterventionKind } from '../game/types';
 import { listRaceEntrants } from '../game/raceEngine';
+
+function resolveCitizenArchetype(role?: string): HumanoidArchetype {
+  switch (role) {
+    case 'consiliarius_legalis':
+    case 'consiliarius_ethicorum':
+    case 'consiliarius_integritatis':
+      return 'councillor';
+    case 'custos_umbrae':
+      return 'shadow_agent';
+    case 'vetting_agent':
+      return 'examinator';
+    case 'civis_gladiator':
+      return 'murmillo';
+    case 'legifer':
+      return 'councillor';
+    default:
+      return 'citizen';
+  }
+}
+
+function resolveBeastArchetype(species?: string, id?: string): BeastArchetype {
+  const hint = `${species ?? ''} ${id ?? ''}`.toLowerCase();
+  if (hint.includes('panther')) return 'panther';
+  if (hint.includes('wolf')) return 'dire_wolf';
+  if (hint.includes('hound') || hint.includes('molossian')) return 'household_hound';
+  return 'arena_lion';
+}
 
 interface PolityViewProps {
   campaign: CampaignState;
@@ -170,7 +198,6 @@ interface PolityViewProps {
     targetKind: 'player' | 'spouse' | 'heir',
     targetId?: string
   ) => void;
-  onSendToFight: (professionalId: string) => void;
   onEnrollMadchen: (heirId: string) => void;
   onSpawnOperative: (roleId: OperativeRoleId) => void;
   onDismissOperative: (operativeId: string) => void;
@@ -178,22 +205,14 @@ interface PolityViewProps {
   onAdoptOrTameBeast: (beastId: string) => { ok: boolean; message: string };
   onTrainBeast: (beastId: string) => void;
   onBreedBeasts: (beastAId: string, beastBId: string) => void;
-  onEnterArenaCompetition: (beastId: string, wager: number) => void;
   onArmBeast: (beastId: string, armId: string) => void;
   onExposeBeast: (beastId: string, exposureId: 'chemical' | 'genetic' | 'radioactive') => void;
   onCrossBreedBeasts: (beastAId: string, beastBId: string) => void;
   onSellBeast: (beastId: string) => void;
   onTradeBeast: (beastId: string, nationId: string) => void;
-  onRunBeastBout: (beastId: string, wager: number) => void;
   onSpliceBeast: (beastId: string) => void;
   onHybridBreedSentient: (beastId: string, targetId: string, kind: 'slave' | 'heir' | 'spouse') => void;
   onCloneBeast: (beastId: string) => void;
-  onStartTournament: (category: ArenaCategory, fighterKey: string, wager: number) => void;
-  onOpenTournament3D: () => void;
-  onResolveTournament: (allRounds: boolean) => void;
-  onPlaceTournamentBet: (fighterKey: string, amount: number, kind: 'win' | 'spectacle') => { ok: boolean; message: string };
-  onBuyArenaWeapon: (weaponId: ArenaWeaponId) => void;
-  onEquipArenaWeapon: (fighterKey: string, weaponId: ArenaWeaponId) => void;
   onRequestMissionAlly: (
     target: { kind: 'citizen'; agentId: string } | { kind: 'child'; heirId: string }
   ) => { accepted: boolean; message: string };
@@ -240,6 +259,7 @@ interface PolityViewProps {
   onInterveneRace: (kind: RaceInterventionKind, targetKey: string) => { ok: boolean; message: string };
   onOpenRace3D: () => void;
   onExplore3DWorld?: () => void;
+  onAdvanceCycle?: () => void;
 }
 
 type PolitySubTab = 'overview' | 'citizens' | 'swarm' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle';
@@ -334,7 +354,6 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onDisposeRemains,
   onDisposeAllRemains,
   onTakeUpWarProfession,
-  onSendToFight,
   onEnrollMadchen,
   onSpawnOperative,
   onDismissOperative,
@@ -342,26 +361,16 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onAdoptOrTameBeast,
   onTrainBeast,
   onBreedBeasts,
-  onEnterArenaCompetition,
   onArmBeast,
   onExposeBeast,
   onCrossBreedBeasts,
   onSellBeast,
   onTradeBeast,
-  onRunBeastBout,
   onSpliceBeast,
   onHybridBreedSentient,
   onCloneBeast,
-  onStartTournament,
-  onOpenTournament3D,
-  onResolveTournament,
-  onPlaceTournamentBet,
   onStartRace,
-  onResolveRace,
-  onInterveneRace,
   onOpenRace3D,
-  onBuyArenaWeapon,
-  onEquipArenaWeapon,
   onRequestMissionAlly,
   onTriggerFamilyArgument,
   onResolveFamilyArgument,
@@ -385,18 +394,26 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onOpenCompanionGuide,
   onOpenImperialBriefing,
   onExplore3DWorld,
+  onAdvanceCycle,
 }) => {
-  const [subTab, setSubTab] = useState<PolitySubTab>(campaign.vetting.completed ? 'overview' : 'offices');
+  const stage = deriveProgressionStage(campaign);
+  const allowedSubTabs = getAllowedPolitySubTabsForStage(stage);
+  const [subTab, setSubTab] = useState<PolitySubTab>('overview');
+  const [showAllOffices, setShowAllOffices] = useState<boolean>(false);
 
   useEffect(() => {
-    if (externalSubTab) {
+    if (externalSubTab && allowedSubTabs.includes(externalSubTab)) {
       setSubTab(externalSubTab);
     }
-  }, [externalSubTab]);
+  }, [externalSubTab, allowedSubTabs]);
 
-  // When a loaded campaign has already completed vetting, land on the new
-  // Overview rather than the old offices tab. Deliberately keyed only to the
-  // completion flag so it does not fight the player's later navigation.
+  useEffect(() => {
+    if (stage !== 'vetting' && !allowedSubTabs.includes(subTab)) {
+      setSubTab('overview');
+    }
+  }, [stage, allowedSubTabs, subTab]);
+
+  // When a loaded campaign has already completed vetting, land on Overview.
   useEffect(() => {
     if (campaign.vetting.completed && !externalSubTab) {
       setSubTab((current) => (current === 'offices' ? 'overview' : current));
@@ -422,15 +439,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const [tortureActText, setTortureActText] = useState<string>('');
   const [tortureTargetNation, setTortureTargetNation] = useState<string>(campaign.nations[0]?.id ?? '');
 
-  // Ludi & Tournaments state
-  const [arenaCategory, setArenaCategory] = useState<ArenaCategory>('beast_venatio');
-  const [arenaFighterKey, setArenaFighterKey] = useState<string>('');
-  const [arenaWager, setArenaWager] = useState<number>(100);
-  const [tournamentBetKey, setTournamentBetKey] = useState<string>('');
-
   // Vetting inquiry local feedback
   const [vetFeedback, setVetFeedback] = useState<string | null>(campaign.vetting.verdictNote);
-  const [vettingQuestionsLoading, setVettingQuestionsLoading] = useState(false);
   const [vetting3DOpen, setVetting3DOpen] = useState(false);
 
   // Office application state
@@ -506,23 +516,21 @@ export const PolityView: React.FC<PolityViewProps> = ({
     setSubTab('offices');
   };
 
-  const arenaRecord = getArenaRecord(campaign);
   const raceRecord = campaign.raceRecord;
   const lastRace = campaign.lastRace ?? null;
   const selectedRaceEntrant = raceEntrants.find((e) => e.key === raceEntrantKey) ?? raceEntrants[0] ?? null;
-  const arenaTournament = campaign.arenaTournament ?? null;
-  const arenaEligible = listEligibleFighters(campaign, arenaCategory);
-  const arenaDemand = campaign.imperatorArenaDemand ?? null;
-  const circuitRank = getArenaCircuitRank(arenaRecord);
-  const nextRank = nextCircuitRank(arenaRecord);
-  const arenaEstimate = arenaFighterKey
-    ? estimateTournament(campaign, arenaCategory, arenaFighterKey, arenaWager)
-    : null;
   const unfitHeirs = listUnfitHeirs(campaign);
   const selectedAgent =
     campaign.autonomousAgents.find((a) => a.id === selectedAgentId) ?? campaign.autonomousAgents[0];
   const selectedCulturae =
     campaign.culturaeEntries.find((c) => c.id === selectedCulturaeId) ?? campaign.culturaeEntries[0];
+  const nextOfficeSuggestion = suggestNextOffice(campaign);
+  const canSeeServitude = canAccessStageFeature(campaign, 'slave_economy') || campaign.slaves.length > 0 || campaign.currentOfficeId === 'imperator';
+  const canSeeCourtship = canAccessStageFeature(campaign, 'courtship');
+  const canSeeZersetzung = Boolean(selectedAgent && canPerformStageGatedAction(campaign, 'zersetzung', 'zersetzung').allowed);
+  const canSeeEugenics = stage === 'hegemon' || (stage === 'domus' && campaign.dynasty.heirs.length > 0) || canUseOffice(campaign, 'eugenicist');
+  const canSeeVettingPrivilege = campaign.currentOfficeId === 'vetting_agent' || campaign.currentOfficeId === 'imperator';
+  const showDomusOverviewCard = stage === 'domus' || stage === 'hegemon';
 
   const handleSendCourtship = async () => {
     const text = courtshipChat.trim();
@@ -677,9 +685,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
     }
   };
 
-  const [vettingExpanded, setVettingExpanded] = useState<boolean>(!campaign.vetting.completed);
   const ethicalPct = Math.round(((campaign.ethicalScore + 100) / 200) * 100);
-  const showFullVetting = !campaign.vetting.completed && vettingExpanded && subTab === 'offices';
   const activeVettingInquiries = campaign.vetting.inquiries ?? VETTING_INQUIRIES;
   const currentVettingInquiry =
     activeVettingInquiries.find((q) => !campaign.vetting.passedInquiryIds.includes(q.id)) ?? activeVettingInquiries[0];
@@ -695,7 +701,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
       image: ASSET_PATHS.loreSanctuary,
       tag: 'CURIA IMPERII · OVERVIEW',
       title: 'The Imperium at a Glance',
-      subtitle: 'Household, arena, court and underworld — one screen, no digging.',
+      subtitle: 'Standing, treasury, career, and active decrees — streamlined for your current stage.',
     },
     citizens: {
       image: ASSET_PATHS.lorePurpose,
@@ -712,20 +718,20 @@ export const PolityView: React.FC<PolityViewProps> = ({
     lineage: {
       image: ASSET_PATHS.loreForum,
       tag: 'DOMUS IMPERIALIS · MATRIMONIUM & HEIRS',
-      title: 'Dynastic House, Marriages, Heirs & Household Debates',
-      subtitle: 'Forge dynastic unions, tutor your lineage, mediate real-life household arguments, and raise imperial war beasts.',
+      title: 'Dynastic House, Marriages, Heirs & Household Affairs',
+      subtitle: 'Forge dynastic unions, tutor your lineage with 2D & 3D dossiers, and mediate household debates.',
     },
     arena: {
       image: ASSET_PATHS.loreCulture,
       tag: 'AMPHITHEATRUM ATLANTIDIS · VENATIO',
-      title: 'Roman Gladiator Games & Beastmaster Arena',
-      subtitle: 'Deploy alongside your AI Companion, tamed wild beasts, and allied citizens onto the neon-lit arena sand.',
+      title: '3D AP Gladiator Games & Beastmaster Menagerie',
+      subtitle: 'Deploy alongside your AI Companion, tamed wild beasts, and allied citizens into 3D Turn-Based AP combat.',
     },
     offices: {
       image: ASSET_PATHS.loreDoctrine,
       tag: 'CURIA DOCTRINALIS · 8-RANK LADDER',
       title: 'Basilica of Precedent & Doctrinal Office Elections',
-      subtitle: 'Pass §9999.9999 Vetting and petition the 5-seat BFT Collegium on your ascent to Imperator / Imperatrix.',
+      subtitle: 'Petition the 5-seat BFT Collegium as you climb toward the Public Throne under Markus Vellus (§2.10).',
     },
     culturae: {
       image: ASSET_PATHS.loreHistory,
@@ -741,1005 +747,69 @@ export const PolityView: React.FC<PolityViewProps> = ({
     },
   }[subTab];
 
-  return (
-    <div className="space-y-4">
-      {/* Active Imperial Mandate — temporary office authority from an accepted mission */}
-      {campaign.activeAuthorityGrant && (
-        <section className="gothic-panel rounded-lg p-3 border border-[#3EE8D2]/50 bg-[#0D1B1C]">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="h-7 w-7 rounded-full border border-[#3EE8D2] flex items-center justify-center bg-[#13272A] text-[#7CE0C9] font-display text-[10px] font-bold">
-              §
-            </span>
-            <div>
-              <span className="font-display text-[#7CE0C9] uppercase tracking-wider">
-                Imperial Mandate Active
-              </span>
-              <span className="text-[#A39887]">
-                {' '}— authority of the {campaign.activeAuthorityGrant.officeId} office granted until cycle {campaign.activeAuthorityGrant.expiresCycle}.
-              </span>
-            </div>
-          </div>
-        </section>
-      )}
-
-      <ImperatorDispositionPanel campaign={campaign} />
-
-      <OfficeApplicationBanner campaign={campaign} onOpenApplications={openOfficeApplications} />
-
-      {/* Legislative authority — direct decree vs. petitioning Markus Vellus */}
-      <section
-        className={`gothic-panel rounded-lg p-3.5 border ${
-          legislativeAuthority ? 'border-[#2E7A69]' : 'border-[#7A613F]'
-        }`}
-        aria-label="Legislative authority"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="font-mono-num text-[9px] uppercase tracking-[0.24em] text-[#C89B54]">
-              Lex Atlantis · Legislative Authority
-            </p>
-            <h2 className="font-display text-sm font-bold text-[#F5DBA0]">
-              {legislativeAuthority
-                ? `Imperial Seal — ${currentOffice.title}`
-                : 'Petition Markus Vellus to enact'}
-            </h2>
-          </div>
-          <span
-            className={`font-mono-num text-[10px] uppercase px-2 py-0.5 rounded border ${
-              legislativeAuthority
-                ? 'border-[#3DA68F] bg-[#102427] text-[#7CE0C9]'
-                : 'border-[#7A613F] bg-[#1E1813] text-[#F0D7A8]'
-            }`}
-          >
-            {legislativeAuthority ? 'Direct Legislation' : 'Petition Only'}
-          </span>
-        </div>
-
-        {legislativeAuthority ? (
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] text-[#C6BAA6] leading-relaxed max-w-3xl">
-              As {currentOffice.title} you hold the legislative seal. Statutes may be drafted directly in the
-              Council → Laws; the Legifer and the Imperator alone may legislate.
-            </p>
-            <button
-              type="button"
-              onClick={onOpenCouncilLaws}
-              className="px-3 py-1.5 rounded border border-[#D4A44A] bg-[#2D2415] hover:bg-[#3A2E1D] text-xs font-display uppercase tracking-wider text-[#F5DBA0]"
-            >
-              Open Council · Laws
-            </button>
-          </div>
-        ) : (
-          <>
-            <p className="text-[11px] text-[#C6BAA6] mt-1.5 leading-relaxed">
-              Direct legislation is reserved to the <span className="text-[#F5DBA0]">Legifer</span> and the{' '}
-              <span className="text-[#F5DBA0]">Imperator</span>. Every other office must petition Markus Vellus:{' '}
-              <span className="text-[#F5DBA0]">{LAW_PETITION_FEE} DA</span> per petition plus the statute's enactment
-              cost. He carries it to the Curia only at <span className="text-[#F5DBA0]">20% Dominance or more</span>.
-            </p>
-
-            {petitionableLaws.length === 0 ? (
-              <p className="mt-2 text-[11px] text-[#7CE0C9]">Every statute is already in force.</p>
-            ) : (
-              <>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <select
-                    value={selectedPetitionLaw?.id ?? ''}
-                    onChange={(e) => setPetitionLawId(e.target.value)}
-                    className="min-w-0 flex-1 md:flex-none md:min-w-[22rem] px-2.5 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0]"
-                    aria-label="Statute to petition"
-                  >
-                    {petitionableLaws.map((law) => (
-                      <option key={law.id} value={law.id}>
-                        {law.clauseCode} · {law.title} ({getEffectiveLawCost(law.dinariiCost, campaign)} DA)
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    disabled={!selectedPetitionLaw || !petitionAffordable || !petitionDominanceMet}
-                    onClick={() => {
-                      if (!selectedPetitionLaw) return;
-                      const res = onPetitionLaw(selectedPetitionLaw.id);
-                      setPetitionFeedback({ ok: res.ok, text: res.message });
-                    }}
-                    className="px-3 py-1.5 rounded bg-[#8C262E] hover:bg-[#A82E38] disabled:bg-[#2A252D] disabled:text-[#786D60] border border-[#D4A44A] text-[#FFF6E5] font-display text-xs uppercase tracking-wider font-bold transition-colors"
-                  >
-                    Petition Markus Vellus ({LAW_PETITION_FEE} DA)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onOpenCouncilLaws}
-                    className="px-3 py-1.5 rounded border border-[#4A3E33] bg-[#1A1620] hover:border-[#D4A44A] text-xs font-display uppercase tracking-wider text-[#EAE1D0]"
-                  >
-                    Open Council · Laws
-                  </button>
-                </div>
-                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[10px] font-mono-num">
-                  <span className={petitionAffordable ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
-                    Fee + statute: {petitionTotalCost} DA (you have {campaign.dinarii})
-                  </span>
-                  <span className={petitionDominanceMet ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
-                    Dominance {campaign.dominance}% / 20% required
-                  </span>
-                </div>
-                {petitionFeedback && (
-                  <p className={`mt-2 text-[11px] ${petitionFeedback.ok ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}`}>
-                    {petitionFeedback.text}
-                  </p>
-                )}
-              </>
-            )}
-          </>
-        )}
-      </section>
-
-
-      {/* Imperial Briefing — a threat-driven mission assigned by the Imperator / Markus Vellus */}
-      {campaign.assignedMission && (
-        <section className={`gothic-panel rounded-lg p-3.5 border ${campaign.assignedMission.status === 'offered' ? 'border-[#D4A44A] bg-[#1A140C]' : campaign.assignedMission.status === 'failed' ? 'border-[#8C3B3B] bg-[#1F1215]' : 'border-[#3EE8D2]/50'}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="h-8 w-8 rounded-full border border-[#D4A44A] flex items-center justify-center bg-[#20180D] text-[#F5DBA0] font-display text-[10px] font-bold">
-                {campaign.assignedMission.issuer === 'imperator' ? 'IMP' : 'MV'}
-              </span>
-              <div>
-                <div className="font-display text-sm text-[#F5DBA0]">
-                  Imperial Briefing — {campaign.assignedMission.title}
-                </div>
-                <div className="font-mono-num text-[10px] text-[#A39887]">
-                  {campaign.assignedMission.issuerName} · {campaign.assignedMission.designation} · {campaign.assignedMission.postLocation}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="font-mono-num text-[10px] px-2 py-0.5 rounded border border-[#3B322B] bg-[#141118] text-[#C89B54] uppercase">
-                {campaign.assignedMission.status}
-              </span>
-              <button
-                type="button"
-                onClick={onOpenImperialBriefing}
-                className="px-3 py-1.5 rounded bg-[#D4A44A] text-[#0D0B0E] text-[11px] font-display font-bold uppercase hover:bg-[#E4B860]"
-              >
-                Open Briefing
-              </button>
-            </div>
-          </div>
-          <p className="mt-2 text-[11px] text-[#C6BAA6] line-clamp-2 italic">{campaign.assignedMission.brief}</p>
-        </section>
-      )}
-
-      {/* Imperial Interrogation (Vol 9 De Poenis et Carcere) */}
-      {campaign.interrogation && !campaign.interrogation.resolved && (
-        <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#8C3B3B] bg-[#1F1215]">
-          <div className="flex items-center justify-between gap-2 border-b border-[#342C26] pb-2">
-            <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E]">
-              <InterrogationEmblem className="w-4 h-4" /> Imperial Interrogation — {campaign.interrogation.interrogator}
-            </h3>
-            <span className="font-mono-num text-[11px] text-[#D4A44A]">
-              Suspicion {campaign.imperialSuspicion}/100
-            </span>
-          </div>
-          <p className="text-xs text-[#C6BAA6] leading-relaxed">
-            Acting against the Imperator and the Imperium has invoked the Laws of Punishment. You stand charged:
-          </p>
-          <ul className="space-y-1 text-[11px] text-[#F08E8E]">
-            {campaign.interrogation.charges.map((charge) => (
-              <li key={charge}>⚖ {charge}</li>
-            ))}
-          </ul>
-          <p className="text-[11px] text-[#8B7B63]">
-            §9.4 Imprisonment · §9.5 Communication Restrictions · §9.6 Confession & Absolution · §9.10 Mirrored Punishment — your family may share the sentence.
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => onResolveInterrogation('confess')}
-              className="px-3 py-2 bg-[#132622] text-[#7CE0C9] border border-[#3DA68F] font-display text-xs uppercase rounded hover:bg-[#1B3530]"
-            >
-              Confess (Absolution)
-            </button>
-            <button
-              type="button"
-              onClick={() => onResolveInterrogation('resist')}
-              className="px-3 py-2 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] font-display text-xs uppercase rounded hover:bg-[#4A2023]"
-            >
-              Resist (Full Punishment)
-            </button>
-          </div>
-        </section>
-      )}
-
-      {/* Accusations — false charges levelled by the player, punishable by exile or the beasts */}
-      {campaign.accusations.some((a) => a.status === 'pending') && (
-        <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#8C3B3B]">
-          <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
-            <AccusationEmblem className="w-4 h-4" /> Pending Accusations
-          </h3>
-          <div className="space-y-2">
-            {campaign.accusations
-              .filter((a) => a.status === 'pending')
-              .map((acc) => (
-                <div key={acc.id} className="bg-[#141019] border border-[#4A3E33] rounded p-3 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-display font-bold text-[#F5DBA0]">
-                      {acc.targetName} ({acc.targetKind === 'agent' ? 'Citizen' : 'Heir'})
-                    </span>
-                    <span className="font-mono-num text-[10px] text-[#F08E8E]">{acc.chargeLabel}</span>
-                  </div>
-                  {acc.falseAccusation && (
-                    <div className="text-[10px] italic text-[#8B7B63]">A false charge.</div>
-                  )}
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onEnactPunishment(acc.id, 'exile')}
-                      className="py-1.5 bg-[#1D1A21] text-[#EAE1D0] border border-[#4A3E33] text-xs rounded hover:border-[#D4A44A]"
-                    >
-                      Exile (§1.4)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onEnactPunishment(acc.id, 'beasts')}
-                      className="py-1.5 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] text-xs rounded hover:border-[#B83232]"
-                    >
-                      Amphitheater (Beasts)
-                    </button>
-                  </div>
-                </div>
-              ))}
-          </div>
-        </section>
-      )}
-
-      {/* Servitude — the slave economy: work, discipline, sell, or kill */}
-      {(campaign.slaves.length > 0 || campaign.currentOfficeId === 'imperator') && (
-        <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#6E487D]">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-display text-sm uppercase tracking-wider text-[#E6C7F5] flex items-center gap-1.5">
-              <SlaverEmblem className="w-4 h-4" /> Servitude — Slave Economy
-            </h3>
-            <div className="flex items-center gap-2 text-[11px] font-mono-num text-[#A39887]">
-              <span>Food {campaign.foodStockpile}</span>
-              <button type="button" onClick={onBuySlave} className="px-2.5 py-1 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-xs font-display uppercase">
-                Buy Slave ({SLAVE_MARKET_PRICE} DA)
-              </button>
-              <button type="button" onClick={onViewSlaveRanch3D} className="px-2.5 py-1 rounded border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] text-xs font-display uppercase">
-                3D Ranch
-              </button>
-            </div>
-          </div>
-          {campaign.slaves.length === 0 ? (
-            <p className="text-[11px] text-[#A39887]">No captives. Buy a slave, or order a raid from the War Table.</p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-              {campaign.slaves.map((slave) => (
-                <div key={slave.id} className="bg-[#141019] border border-[#4A3E33] rounded p-3 space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-display font-bold text-[#F5DBA0]">{slave.name}</span>
-                    <span className="font-mono-num text-[10px] text-[#A39887]">
-                      {slave.gender === 'female' ? '♀' : '♂'} · {slave.origin} · Value {slaveValue(slave)} DA
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-3 text-[10px] font-mono-num text-[#A39887]">
-                    <span className={slave.health < 30 ? 'text-[#F08E8E]' : 'text-[#7CE0C9]'}>HP {slave.health}</span>
-                    <span>Work {slave.workRate}</span>
-                    <span>{slave.rations === 'reduced' ? 'Reduced rations' : 'Full rations'}</span>
-                    <span>{slave.working ? 'WORKING' : 'idle'}</span>
-                    <span className="text-[#7CE0C9]">Lv {slave.combatLevel ?? 1}</span>
-                  </div>
-                  <div className="text-[10px] font-mono-num text-[#C89B54]">
-                    Phrenology: <strong className="text-[#F5DBA0]">{phrenologyGrade(slave).grade}</strong>
-                    {isForeignSlave(slave) ? ' · foreign stock (preferred)' : ''}
-                    {(slave.geneticTier ?? 0) > 0 ? ' · splice tier ' + slave.geneticTier + '/3' : ''}
-                    {(slave.geneticTier ?? 0) >= 2 ? <span className="text-[#E6C7F5]"> · Ludi Monstrorum</span> : null}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button type="button" onClick={() => onAssignSlaveToWork(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
-                      {slave.working ? 'Working' : 'Put to Work'}
-                    </button>
-                    <button type="button" onClick={() => onDisciplineSlave(slave.id, 'work_harder')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">
-                      Work Harder
-                    </button>
-                    <button type="button" onClick={() => onDisciplineSlave(slave.id, 'eat_less')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">
-                      Eat Less
-                    </button>
-                    <button type="button" onClick={() => onDisciplineSlave(slave.id, 'work_less')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
-                      Work Less
-                    </button>
-                    <button type="button" onClick={() => onDisciplineSlave(slave.id, 'eat_more')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
-                      Eat More
-                    </button>
-                    {canUseOffice(campaign, 'eugenicist') && (
-                      <button type="button" onClick={() => onExperimentGenetics(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
-                        Genetic Experiment
-                      </button>
-                    )}
-                    <button type="button" onClick={() => onSellSlave(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
-                      Sell
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onSetActiveSlave(campaign.activeSlaveId === slave.id ? null : slave.id)}
-                      className={`px-2 py-1 rounded text-[10px] font-display uppercase border ${
-                        campaign.activeSlaveId === slave.id
-                          ? 'border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]'
-                          : 'border-[#3DA68F] bg-[#132622] text-[#7CE0C9]'
-                      }`}
-                    >
-                      {campaign.activeSlaveId === slave.id ? 'Stand Down' : 'Join Battles'}
-                    </button>
-                    <button type="button" onClick={() => onKillSlave(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
-                      Kill
-                    </button>
-                    {campaign.currentOfficeId === 'imperator' && (
-                      <button type="button" onClick={() => onGrantCitizenship(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
-                        Free
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Torture Dungeon — break captives or make examples */}
-      {(campaign.prisoners?.length ?? 0) > 0 && (
-        <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#732B2B]">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
-              <InterrogationEmblem className="w-4 h-4" /> Torture Dungeon ({campaign.prisoners.length})
-            </h3>
-            <button type="button" onClick={() => onViewTortureDungeon3D()} className="px-2.5 py-1 rounded border border-[#8C3B3B] bg-[#2B1517] text-[#F08E8E] text-[10px] font-display uppercase hover:border-[#E55365]">
-              View 3D Dungeon
-            </button>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {campaign.prisoners.map((prisoner) => (
-              <div key={prisoner.id} className="bg-[#141019] border border-[#4A3E33] rounded p-3 space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-display font-bold text-[#F5DBA0]">{prisoner.name}</span>
-                  <span className="font-mono-num text-[10px] text-[#A39887]">
-                    of {prisoner.originNationName} · intel {prisoner.infoValue}
-                  </span>
-                </div>
-                {prisoner.broken ? (
-                  <div className="text-[11px] text-[#A39887] italic">Broken — this captive has nothing left to give.</div>
-                ) : (
-                  <>
-                    <div className="flex flex-wrap gap-1.5">
-                      {TORTURE_TECHNIQUES.filter((tech) => !tech.requiresOffice || canUseOffice(campaign, tech.requiresOffice)).map((tech) => (
-                        <span key={tech.id} className="inline-flex overflow-hidden rounded border border-[#6E487D]">
-                          <button
-                            type="button"
-                            title={`${tech.description} — apply now`}
-                            onClick={() => onInterrogatePrisoner(prisoner.id, tech.id)}
-                            className="px-2 py-1 text-[10px] font-display uppercase border-r border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] hover:bg-[#2A1D33]"
-                          >
-                            {tech.name}
-                          </button>
-                          <button
-                            type="button"
-                            title={`Watch ${tech.name} in the 3D dungeon`}
-                            aria-label={`Watch ${tech.name} in the 3D dungeon`}
-                            onClick={() => onViewTortureDungeon3D(tech.id)}
-                            className="px-1.5 py-1 text-[10px] font-display uppercase bg-[#2B1517] text-[#F08E8E] hover:bg-[#3B1D20]"
-                          >
-                            ▶
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onMakeExample(prisoner.id)}
-                      className="w-full px-2.5 py-1.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] text-[10px] font-display uppercase hover:border-[#B83232]"
-                    >
-                      Make an Example (Deterrent)
-                    </button>
-                    {(() => {
-                      const beast = campaign.pets.find((b) => b.tamed);
-                      return beast ? (
-                        <button
-                          type="button"
-                          onClick={() => onBeastInterrogation(prisoner.id, beast.id)}
-                          className="w-full px-2.5 py-1.5 rounded border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] text-[10px] font-display uppercase hover:border-[#B778D6]"
-                        >
-                          Loose the Beast: {beast.name.split(' (')[0]}
-                        </button>
-                      ) : null;
-                    })()}
-                    <button
-                      type="button"
-                      onClick={() => onViewInterrogation3D(prisoner.name, TORTURE_TECHNIQUES[0].id)}
-                      className="w-full px-2.5 py-1.5 rounded border border-[#B83232] bg-[#2B1517] text-[#F08E8E] text-[10px] font-display uppercase hover:border-[#E55365]"
-                    >
-                      View 3D Interrogation
-                    </button>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Imperial Torturer — describe a torture/execution, graded for wickedness */}
-      {(campaign.currentOfficeId === 'torturer' || campaign.currentOfficeId === 'executioner' || campaign.currentOfficeId === 'imperator') && (
-        <section className="gothic-panel rounded-lg p-4 space-y-2 border-[#732B2B]">
-          <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
-            <InterrogationEmblem className="w-4 h-4" /> Imperial Torturer — Graded Act
-          </h3>
-          <p className="text-[11px] text-[#A39887] leading-relaxed">
-            Describe the torture or execution. The act is graded for its wickedness — the crueler, the higher the pay and the wider the dread.
-          </p>
-          <textarea
-            value={tortureActText}
-            onChange={(e) => setTortureActText(e.target.value)}
-            placeholder="e.g. The wheel, turned slowly before the occupied plaza, for three days and nights…"
-            rows={3}
-            className="w-full px-3 py-2 rounded bg-[#0F0D13] border border-[#3B322B] text-xs text-[#EAE1D0]"
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={tortureTargetNation}
-              onChange={(e) => setTortureTargetNation(e.target.value)}
-              className="px-2.5 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0]"
-            >
-              {campaign.nations.map((n) => (
-                <option key={n.id} value={n.id}>{n.name}</option>
-              ))}
-            </select>
-            <button
-              type="button"
-              disabled={!tortureActText.trim()}
-              onClick={() => { onPerformTortureAct(tortureActText.trim(), tortureTargetNation); setTortureActText(''); }}
-              className="px-3 py-1.5 rounded bg-[#8C3B3B] text-[#F5E9D8] font-display font-bold text-xs uppercase hover:bg-[#B83232] disabled:opacity-40"
-            >
-              Perform & Grade the Act
-            </button>
-            <button
-              type="button"
-              onClick={() => setInteractionNotice(onRequestNewIdentity().message)}
-              className="px-2.5 py-1.5 rounded border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0] text-[10px] font-display uppercase"
-            >
-              New Identity from Markus (300 DA)
-            </button>
-          </div>
-          {campaign.newIdentity && (
-            <div className="text-[11px] text-[#C6BAA6] italic leading-relaxed border-t border-[#342C26] pt-2">
-              <span className="text-[#F5DBA0] not-italic">Current identity:</span> {campaign.newIdentity.name} — {campaign.newIdentity.persona} {campaign.newIdentity.history}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Zersetzung — decompose a target's reputation and will */}
-      {selectedAgent && canPerformAction(campaign, 'zersetzung').allowed && (
-        <section className="gothic-panel rounded-lg p-4 space-y-2 border-[#6E487D]">
-          <h3 className="font-display text-sm uppercase tracking-wider text-[#E6C7F5] flex items-center gap-1.5">
-            <InterrogationEmblem className="w-4 h-4" /> Zersetzung — Decompose {selectedAgent.name}
-          </h3>
-          <p className="text-[11px] text-[#A39887] leading-relaxed">
-            Character assassination, isolation, rumor and sabotage against a citizen, a family member, or a slave.
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {ZERSETZUNG_TECHNIQUES.map((tech) => (
-              <span key={tech.id} className="inline-flex rounded overflow-hidden border border-[#6E487D]">
-                <button
-                  type="button"
-                  title={tech.description}
-                  onClick={() => onApplyZersetzung(selectedAgent.id, 'agent', tech.id)}
-                  className="px-2 py-1 text-[10px] font-display uppercase bg-[#1D1624] text-[#E6C7F5] hover:bg-[#2A1F35]"
-                >
-                  {tech.name}
-                </button>
-                <button
-                  type="button"
-                  title={`Watch ${tech.name} performed in 3D`}
-                  onClick={() => onViewZersetzung3D(selectedAgent.name, tech.id, tech.name)}
-                  className="px-1.5 py-1 text-[9px] font-mono-num uppercase bg-[#2B1537] text-[#D9A6F2] hover:bg-[#3B1D4A] border-l border-[#4A2E5A]"
-                >
-                  3D
-                </button>
-              </span>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Insane Asylum — the broken and the deranged */}
-      {(campaign.asylumInmates?.length ?? 0) > 0 && (
-        <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#6E487D]">
-          <h3 className="font-display text-sm uppercase tracking-wider text-[#E6C7F5] flex items-center gap-1.5">
-            <InterrogationEmblem className="w-4 h-4" /> Insane Asylum ({campaign.asylumInmates.length})
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {campaign.asylumInmates.map((inmate) => (
-              <div key={inmate.id} className="bg-[#141019] border border-[#4A3E33] rounded p-3 space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-display font-bold text-[#F5DBA0]">{inmate.name}</span>
-                  <span className="font-mono-num text-[10px] text-[#A39887]">psyche {inmate.psyche}</span>
-                </div>
-                <div className="text-[11px] text-[#F08E8E]">{inmate.disorder}</div>
-                <div className="flex flex-wrap gap-1.5">
-                  <button type="button" onClick={() => onEnslaveInmate(inmate.id)} disabled={inmate.enslaved} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] disabled:opacity-40">
-                    Enslave
-                  </button>
-                  <button type="button" onClick={() => onRehabilitateInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
-                    Rehabilitate
-                  </button>
-                  <button type="button" onClick={() => onTortureInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
-                    Interrogate
-                  </button>
-                  {canUseOffice(campaign, 'psychiatrist') && (
-                    <button type="button" onClick={() => onExperimentOnInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
-                      Experiment
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Wunderwaffen — develop and deploy wonder weapons. Hidden until the
-          player actually holds the office or mandate required to act. */}
-      {canPerformAction(campaign, 'develop_wonder_weapon').allowed && (
-        <WunderwaffenPanel campaign={campaign} onDevelop={onDevelopWonderWeapon} onDeploy={onDeployWonderWeapon} />
-      )}
-
-      {/* Faith of Atlantis — declare a state religion and deify the Imperator */}
-      {canActOnFaith && (
-      <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#D4A44A]">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-display text-sm uppercase tracking-wider text-[#F5DBA0] flex items-center gap-1.5">
-            <LineageEmblem className="w-4 h-4" /> Faith of Atlantis
-          </h3>
-          <span className="font-mono-num text-[11px] text-[#C89B54]">
-            {faithTier(campaign.faithLevel)} · {campaign.faithLevel}/100
-            {campaign.imperatorGod && <span className="text-[#7CE0C9]"> · Imperator Deus</span>}
-          </span>
-        </div>
-        <div className="w-full h-2 bg-[#0F0D12] rounded overflow-hidden">
-          <div className="h-full bg-[#D4A44A]" style={{ width: `${campaign.faithLevel}%` }} />
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {!campaign.religionDeclared && campaign.dominance >= 85 && (
-            <button
-              type="button"
-              onClick={onDeclareAtlantisReligion}
-              className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
-            >
-              Declare Atlantis a Religion
-            </button>
-          )}
-          {campaign.religionDeclared && !campaign.imperatorGod && campaign.currentOfficeId === 'imperator' && (
-            <button
-              type="button"
-              onClick={onDeclareImperatorGod}
-              className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#7CE0C9] bg-[#132622] text-[#7CE0C9]"
-            >
-              Declare the Imperator a God
-            </button>
-          )}
-          {campaign.religionDeclared && campaign.imperatorGod && campaign.currentOfficeId === 'imperator' && !campaign.apotheosis?.divusProclaimed && (
-            <button
-              type="button"
-              onClick={onProclaimDivus}
-              className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#E4B860] bg-[#2D2415] text-[#F5DBA0] shadow-[0_0_8px_rgba(228,184,96,0.5)]"
-            >
-              Proclaim the Imperator Divus
-            </button>
-          )}
-          {campaign.religionDeclared && campaign.imperatorGod && !campaign.apotheosis?.divusProclaimed && (
-            <span className="text-[10px] text-[#8B7B63] italic">
-              Apotheosis: 80 faith · every nation allied or subjugated · 3000 DA · 200 Aether. It ends the game.
-            </span>
-          )}
-          {!campaign.religionDeclared && campaign.dominance < 85 && (
-            <span className="text-[10px] text-[#8B7B63] italic">
-              Reach 85% Imperial Dominance (now {campaign.dominance}%) to declare the faith.
-            </span>
-          )}
-          {campaign.religionDeclared && !campaign.imperatorGod && campaign.currentOfficeId !== 'imperator' && (
-            <span className="text-[10px] text-[#8B7B63] italic">
-              Only the Imperator may be deified.
-            </span>
-          )}
-        </div>
-        <p className="text-[10px] text-[#8B7B63]">
-          Total dominance never ends the game — until you proclaim the Imperator Divus and enslave the world.
-        </p>
-      </section>
-      )}
-
-      {/* Remains of the Imperium — the Libitinarius purges the dead, no questions asked */}
-      {pendingRemains(campaign).length > 0 && (
-        <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#5A4B3A]">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-display text-sm uppercase tracking-wider text-[#D8C6A6]">
-              Remains of the Imperium ({pendingRemains(campaign).length})
-            </h3>
-            <span className="font-mono-num text-[10px] text-[#A39887]">The Libitinarius judges nothing — burn or bury</span>
-          </div>
-          {campaign.currentOfficeId === 'libitinarius' && (
-            <p className="text-[10px] text-[#A39887]">
-              Wage +{UNDERTAKER_WAGE} DA/cycle · stain {Math.round(campaign.undertakerStigma ?? 0)}/100 ·{' '}
-              {spouseToleratesUndertaking(campaign)
-                ? 'your consort bears the work'
-                : 'your household buckles under the work'}
-            </p>
-          )}
-          <div className="space-y-1.5">
-            {canTendTheDead(campaign) ? (
-              pendingRemains(campaign)
-                .slice(-8)
-                .map((r) => (
-                  <div
-                    key={r.id}
-                    className="flex items-center justify-between gap-2 rounded border border-[#3B322B] bg-[#121016] px-2 py-1"
-                  >
-                    <div className="min-w-0 text-[11px] text-[#C6BAA6]">
-                      <span className="truncate">{r.name}</span>{' '}
-                      <span className="text-[#8B7B63]">· {r.kind} · {r.cause}</span>
-                    </div>
-                    <div className="flex shrink-0 gap-1">
-                      <button
-                        type="button"
-                        onClick={() => onDisposeRemains(r.id, 'burn')}
-                        className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]"
-                      >
-                        Burn
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDisposeRemains(r.id, 'bury')}
-                        className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#0F1E1B] text-[#7CE0C9]"
-                      >
-                        Bury
-                      </button>
-                    </div>
-                  </div>
-                ))
-            ) : (
-              <p className="text-[10px] text-[#8B7B63] italic">
-                The dead await a Libitinarius. Apply for the Office of Burial — or hold the throne — to purge them. He judges nothing; he asks only burn or bury.
-              </p>
-            )}
-          </div>
-          {canTendTheDead(campaign) && (
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => onDisposeAllRemains('burn')}
-                className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]"
-              >
-                Burn All
-              </button>
-              <button
-                type="button"
-                onClick={() => onDisposeAllRemains('bury')}
-                className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#0F1E1B] text-[#7CE0C9]"
-              >
-                Bury All
-              </button>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Professions of Blood — the mercenary and the gladiator choose this */}
-      <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#7A3030]">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-display text-sm uppercase tracking-wider text-[#F0A0A0]">
-            Professions of Blood — Mercenary &amp; Gladiator
-          </h3>
-          <span className="font-mono-num text-[10px] text-[#A39887]">They choose to fight for pay — and lust for war</span>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => onTakeUpWarProfession('mercenary', 'player')}
-            className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#8C6B3B] bg-[#1F1810] text-[#D8B06A]"
-          >
-            Take the Mercenary&rsquo;s Contract
-          </button>
-          <button
-            type="button"
-            onClick={() => onTakeUpWarProfession('gladiator', 'player')}
-            className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#7A3030] bg-[#1F1215] text-[#F08E8E]"
-          >
-            Take the Gladiator&rsquo;s Sand
-          </button>
-          {campaign.dynasty.spouseName && (
-            <button
-              type="button"
-              onClick={() => onTakeUpWarProfession('gladiator', 'spouse')}
-              className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#4A3E33] bg-[#15121A] text-[#C6BAA6]"
-            >
-              Send your consort to the sand
-            </button>
-          )}
-        </div>
-        {campaign.dynasty.heirs.length > 0 && (
-          <div className="space-y-1">
-            {campaign.dynasty.heirs.slice(0, 6).map((h) => {
-              const madchenReady = !h.madchen?.enrolled && hasMadchenPotential(h).potential;
-              return (
-                <div key={h.id} className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onTakeUpWarProfession('gladiator', 'heir', h.id)}
-                    className="px-2 py-1 rounded text-[10px] font-display border border-[#4A3E33] bg-[#15121A] text-[#C6BAA6]"
-                  >
-                    Send {h.name} to the arena
-                  </button>
-                  {madchenReady && (
-                    <button
-                      type="button"
-                      onClick={() => onEnrollMadchen(h.id)}
-                      className="px-2 py-1 rounded text-[10px] font-display border border-[#8C4B7A] bg-[#1E1420] text-[#E6C7F5]"
-                    >
-                      Send {h.name} to the Atlantis Mädchen
-                    </button>
-                  )}
-                  {h.madchen?.enrolled && (
-                    <span className="px-2 py-1 rounded text-[10px] font-mono-num border border-[#8C4B7A] bg-[#1E1420] text-[#E6C7F5]">
-                      {h.madchen.graduated
-                        ? 'Atlantis Mädchen · elite'
-                        : `Atlantis Mädchen camp ${h.madchen.trainingCycles}/${MADCHEN_TRAINING_CYCLES}`}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-        {warProfessionals(campaign).length > 0 && (
-          <div className="space-y-1.5">
-            {warProfessionals(campaign).map((p) => (
-              <div
-                key={p.id}
-                className="flex items-center justify-between gap-2 rounded border border-[#3B322B] bg-[#121016] px-2 py-1"
-              >
-                <div className="min-w-0 text-[11px] text-[#C6BAA6]">
-                  <span className="truncate">{p.name}</span>{' '}
-                  <span className="text-[#8B7B63]">
-                    · {p.profession} · {p.wins}W/{p.injuries}I · glory {p.glory} · bloodlust {p.bloodlust}
-                    {p.status === 'dead' ? ' · SLAIN' : ''}
-                  </span>
-                </div>
-                {p.status === 'active' && (
-                  <button
-                    type="button"
-                    onClick={() => onSendToFight(p.id)}
-                    className="shrink-0 px-2 py-1 rounded text-[10px] font-display uppercase border border-[#7A3030] bg-[#1F1215] text-[#F08E8E]"
-                  >
-                    Send to Fight
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-        <p className="text-[10px] text-[#8B7B63]">
-          Atlantis does not discriminate — not by gender, age, species or sanctity. These two chose to fight for pay, and they lust for blood and war.
-        </p>
-      </section>
-
-      {/* Operative Cadre — spawn agents to autonomously perform doctrine roles */}
-      <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#6E487D]">
-        <div className="flex items-center justify-between">
-          <h3 className="font-display text-sm uppercase tracking-wider text-[#E6C7F5] flex items-center gap-1.5">
-            Operative Cadre ({campaign.operatives.length})
-          </h3>
-          <span className="font-mono-num text-[10px] text-[#A39887]">Autonomous role agents · doctrine-grounded</span>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {OPERATIVE_ARCHETYPES.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              disabled={campaign.dinarii < a.costDinarii}
-              onClick={() => onSpawnOperative(a.id)}
-              className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#4A3E33] bg-[#1A1620] text-[#F5DBA0] disabled:opacity-40 hover:border-[#B778D6]"
-              title={`${a.description} — ${a.sourceRef}`}
-            >
-              {a.name} ({a.costDinarii} DA)
-            </button>
-          ))}
-        </div>
-        {campaign.operatives.length > 0 && (
-          <div className="space-y-1.5">
-            {campaign.operatives.map((op) => (
-              <div key={op.id} className="flex items-start justify-between gap-2 rounded border border-[#2F2823] bg-[#131017] p-2">
-                <div className="min-w-0">
-                  <div className="text-[11px] font-display text-[#F5DBA0]">{op.name}</div>
-                  <div className="text-[10px] text-[#A39887] font-mono-num">
-                    {op.sourceRef} · Loyalty {op.loyalty} · Skill {op.effectiveness} · Missions {op.missionsRun}
-                  </div>
-                  <div className="text-[10px] text-[#C6BAA6] italic">“{op.lastResult}”</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onDismissOperative(op.id)}
-                  className="px-1.5 py-0.5 rounded text-[9px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] shrink-0"
-                >
-                  Dismiss
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Finance — your purse vs the Imperium's fiscus */}
-      <section className="gothic-panel rounded-lg p-4 space-y-3">
-        <h3 className="font-display text-sm uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
-          <LineageEmblem className="w-4 h-4" /> Finance — Personal vs Imperial
-        </h3>
-        <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="bg-[#141019] border border-[#4A3E33] rounded p-2.5 space-y-1">
-            <div className="text-[#A39887]">Personal Purse</div>
-            <div className="font-mono-num text-base text-[#F5DBA0]">{campaign.dinarii} DA</div>
-            <div className="text-[#A39887]">Personal Debt</div>
-            <div className={`font-mono-num text-sm ${campaign.personalDebt > 0 ? 'text-[#F08E8E]' : 'text-[#7CE0C9]'}`}>{campaign.personalDebt} DA</div>
-          </div>
-          <div className="bg-[#141019] border border-[#4A3E33] rounded p-2.5 space-y-1">
-            <div className="text-[#A39887]">Imperial Fiscus</div>
-            <div className="font-mono-num text-base text-[#F5DBA0]">{campaign.imperialTreasury} DA</div>
-            <div className="text-[#A39887]">Imperial Debt</div>
-            <div className={`font-mono-num text-sm ${campaign.imperialDebt > 0 ? 'text-[#F08E8E]' : 'text-[#7CE0C9]'}`}>{campaign.imperialDebt} DA</div>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          <button type="button" onClick={() => onFinanceAction('borrow_personal', 500)} className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Borrow 500</button>
-          <button type="button" onClick={() => onFinanceAction('repay_personal', 500)} className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Repay 500</button>
-          <button type="button" onClick={() => onFinanceAction('borrow_imperial', 1000)} className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">Imperial Loan 1000</button>
-          <button type="button" onClick={() => onFinanceAction('repay_imperial', 1000)} className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">Repay Imperial 1000</button>
-          <button type="button" onClick={() => onFinanceAction('embezzle', 500)} className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Embezzle 500</button>
-          <button type="button" onClick={() => onFinanceAction('invest', 500)} className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">Invest 500</button>
-        </div>
-        {campaign.debtCrisis && (
-          <div className="space-y-1.5 pt-2 border-t border-[#8C3B3B]">
-            <p className="text-[11px] text-[#F08E8E] uppercase tracking-wider">Debt Crisis — sell your house to survive</p>
-            <div className="flex flex-wrap gap-1.5">
-              {campaign.dynasty.heirs.map((heir) => (
-                <button
-                  key={heir.id}
-                  type="button"
-                  onClick={() => setInteractionNotice(onSellFamilyMember('heir', heir.id).message)}
-                  className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]"
-                >
-                  Sell Heir {heir.name.split(' ')[0]}
-                </button>
-              ))}
-              {campaign.dynasty.spouseName && (
-                <button
-                  type="button"
-                  onClick={() => setInteractionNotice(onSellFamilyMember('spouse').message)}
-                  className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]"
-                >
-                  Sell Spouse
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* Deeds Ledger — the brands the court remembers */}
-      {(campaign.deeds?.length ?? 0) > 0 && (
-        <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#732B2B]">
-          <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
-            <AccusationEmblem className="w-4 h-4" /> Deeds Ledger — Notoriety {campaign.notoriety ?? 0}/100
-          </h3>
-          {(() => {
-            const brands = Array.from(new Set(campaign.deeds.filter((d) => d.ethical < 0).map((d) => d.epithet)));
-            return brands.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5">
-                {brands.map((b) => (
-                  <span key={b} className="px-2 py-0.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[10px] font-mono-num uppercase text-[#F08E8E]">
-                    {b}
-                  </span>
-                ))}
-              </div>
-            ) : null;
-          })()}
-          <div className="space-y-1 max-h-32 overflow-y-auto">
-            {campaign.deeds.slice(-6).map((d) => (
-              <div key={d.id} className="text-[11px] text-[#C6BAA6]">
-                <span className={d.ethical < 0 ? 'text-[#F08E8E]' : 'text-[#7CE0C9]'}>{d.ethical < 0 ? '✗' : '✓'} {d.label}</span>
-                <span className="text-[#A39887]"> — {d.note}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Visually Rich Neo-Roman Cyberpunk District Panorama */}
-      <div className="relative rounded-lg overflow-hidden border border-[#473A2B] min-h-[112px] flex items-end">
-        <img
-          src={districtPanorama.image}
-          alt={districtPanorama.title}
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-70"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#080A12]/96 via-[#0C0F1A]/75 to-[#090B12]/40" />
-        <div className="relative z-10 px-5 py-3.5 w-full flex flex-wrap items-end justify-between gap-3">
-          <div className="max-w-2xl">
-            <div className="text-[10px] font-mono-num uppercase tracking-[0.2em] text-[#3EE8D2]">
-              {districtPanorama.tag}
-            </div>
-            <h2 className="font-display text-lg font-bold text-[#F5DBA0] leading-tight mt-0.5">
-              {districtPanorama.title}
-            </h2>
-            <p className="text-xs text-[#D2CCB9] mt-0.5">{districtPanorama.subtitle}</p>
-          </div>
-          <div className="text-right font-mono-num text-[11px] bg-[#090B13]/85 border border-[#3C352C] rounded px-3 py-1.5">
-            <div className="text-[#E0B04E] font-semibold">
-              {campaign.profile.name} · {getOfficeDef(campaign.currentOfficeId).title}
-            </div>
-            <div className="text-[#9BA3B4]">
-              Polity Tick #{campaign.polityTick} · {campaign.autonomousAgents.length} Active Citizens
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Mission 1: Vetting Trial Banner (Visible until Civis Atlantis is earned; collapses cleanly on other tabs) */}
-      {!campaign.vetting.completed && (
+  // Stage 1: Civis Aspirans — render ONLY the streamlined Trial of Spirit
+  if (stage === 'vetting') {
+    const examinatorImg = getCharacterPortrait('examinator');
+    const heroImg = getCharacterPortrait('player', { gender: campaign.profile.gender });
+    return (
+      <div className="space-y-4" data-testid="vetting-stage-root">
         <section
           aria-label="Mission 1 Trial of Spirit Vetting"
-          className="gothic-panel rounded-lg p-3.5 border-[#9C7634] bg-[#1A1412]"
+          data-testid="vetting-trial-panel"
+          className="gothic-panel rounded-lg p-5 border-[#9C7634] bg-[#161214] space-y-4"
         >
-          <div className={`flex flex-wrap items-center justify-between gap-3 ${showFullVetting ? 'border-b border-[#3D2F20] pb-3 mb-3' : ''}`}>
-            <div className="min-w-0">
-              <p className="text-[10px] font-mono-num uppercase tracking-[0.18em] text-[#D4A44A]">
-                Mission 1 · §9999.9999 Lex Ultima Initii · {campaign.vetting.vettingAgentName}
-              </p>
-              <h2 className="font-display text-base font-bold text-[#F5DBA0] mt-0.5">
-                Trial of Spirit & Gladiatorum Sodalitas — Earn Civis Atlantis
-              </h2>
-              {showFullVetting && (
-                <p className="text-xs text-[#C6BAA6] mt-1 max-w-3xl">
-                  Pass Examinator-III’s three doctrinal inquiries and fight your inaugural bout under Regula Octava before applying for higher offices.
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#3D2F20] pb-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src={examinatorImg}
+                alt="Examinator-III"
+                className="w-16 h-20 rounded object-cover border border-[#D4A44A]/80 shrink-0"
+              />
+              <CharacterStage3D
+                characterId="examinator"
+                archetype="examinator"
+                width={72}
+                height={88}
+                fallbackImageSrc={examinatorImg}
+                label="Examinator-III 3D"
+                className="shrink-0"
+              />
+              <div className="min-w-0">
+                <p className="text-[10px] font-mono-num uppercase tracking-[0.18em] text-[#D4A44A]">
+                  Stage 1 of 5 · §9999.9999 Lex Ultima Initii · {campaign.vetting.vettingAgentName}
                 </p>
-              )}
+                <h2 className="font-display text-lg font-bold text-[#F5DBA0] mt-0.5">
+                  Trial of Spirit &amp; Gladiatorum Sodalitas — Earn Civis Atlantis
+                </h2>
+                <p className="text-xs text-[#C6BAA6] mt-1 max-w-2xl">
+                  Answer Examinator-III&rsquo;s {activeVettingInquiries.length} doctrinal &amp; character inquiries, then defeat the Proctor in 3D Turn-Based AP combat under Regula Octava.
+                </p>
+              </div>
             </div>
             <div className="flex items-center gap-3 font-mono-num text-xs shrink-0">
-              <button
-                type="button"
-                disabled={vettingQuestionsLoading}
-                onClick={async () => {
-                  setVettingQuestionsLoading(true);
-                  try {
-                    const res = await fetch('/api/vetting-questions', { method: 'POST' });
-                    if (!res.ok) throw new Error('failed');
-                    const data = await res.json();
-                    if (!Array.isArray(data.questions) || data.questions.length === 0) throw new Error('empty');
-                    onReplaceCampaign({
-                      ...campaign,
-                      vetting: { ...campaign.vetting, inquiries: data.questions, passedInquiryIds: [] },
-                    });
-                    setVetFeedback('Examinator-III has drafted new inquiries. Answer them to continue the Trial of Spirit.');
-                  } catch {
-                    setVetFeedback('The archivist could not produce new inquiries; the existing Trial stands.');
-                  } finally {
-                    setVettingQuestionsLoading(false);
-                  }
-                }}
-                className="px-2.5 py-1 rounded border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] text-[10px] font-display uppercase tracking-wider hover:border-[#B778D6] disabled:opacity-40"
-              >
-                {vettingQuestionsLoading ? 'Drafting…' : 'New Inquiries'}
-              </button>
+              <div className="hidden sm:flex items-center gap-2 pr-2 border-r border-[#3D2F20]">
+                <img
+                  src={heroImg}
+                  alt={campaign.profile.name}
+                  className="w-10 h-12 rounded object-cover border border-[#3EE8D2]/50"
+                />
+                <CharacterStage3D
+                  characterId="vetting_aspirant"
+                  archetype="sovereign"
+                  gender={campaign.profile.gender}
+                  visualTheme={campaign.visualTheme}
+                  width={44}
+                  height={52}
+                  fallbackImageSrc={heroImg}
+                  label={`${campaign.profile.name} 3D`}
+                />
+              </div>
               <div className="text-right">
-                <div className="text-[#EAE1D0]">
-                  Inquiries: <strong className="text-[#D4A44A]">{campaign.vetting.passedInquiryIds.length}/3</strong>
+                <div className="text-[#EAE1D0]" data-testid="vetting-inquiry-counter">
+                  Inquiries:{' '}
+                  <strong className="text-[#D4A44A]">
+                    {campaign.vetting.passedInquiryIds.length}/{activeVettingInquiries.length}
+                  </strong>
                 </div>
                 <div className="text-[#EAE1D0]">
                   Duel:{' '}
@@ -1751,35 +821,20 @@ export const PolityView: React.FC<PolityViewProps> = ({
               <button
                 type="button"
                 onClick={() => setVetting3DOpen(true)}
-                className="px-2.5 py-1.5 rounded border border-[#3EE8D2]/70 bg-[#0F2A2B] hover:bg-[#14363A] text-[11px] font-display uppercase tracking-wider text-[#7CE0C9]"
+                className="px-3 py-1.5 rounded border border-[#3EE8D2]/70 bg-[#0F2A2B] hover:bg-[#14363A] text-[11px] font-display uppercase tracking-wider text-[#7CE0C9]"
               >
                 View in 3D
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (subTab !== 'offices') {
-                    setSubTab('offices');
-                    setVettingExpanded(true);
-                  } else {
-                    setVettingExpanded((v) => !v);
-                  }
-                }}
-                className="px-2.5 py-1.5 rounded border border-[#6E5327] bg-[#241B14] hover:border-[#E0B04E] text-[11px] font-display uppercase tracking-wider text-[#F5DBA0]"
-              >
-                {showFullVetting ? 'Minimize Trial' : 'Open Vetting Trial'}
               </button>
             </div>
           </div>
 
-          {showFullVetting && (
-            <>
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-3">
-            {(campaign.vetting.inquiries ?? VETTING_INQUIRIES).map((inq) => {
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-3">
+            {activeVettingInquiries.map((inq) => {
               const passed = campaign.vetting.passedInquiryIds.includes(inq.id);
               return (
                 <div
                   key={inq.id}
+                  data-testid={`vetting-inquiry-${inq.id}`}
                   className={`rounded border p-3 ${
                     passed
                       ? 'bg-[#12221E] border-[#2E7A69]'
@@ -1816,7 +871,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
               );
             })}
 
-            {/* Gate 4: Regula Octava Gladiatorum Sodalitas Combat Duel */}
+            {/* Regula Octava 3D AP Combat Duel */}
             <div
               className={`rounded border p-3 flex flex-col justify-between ${
                 campaign.vetting.duelWon
@@ -1830,8 +885,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   <span className="font-mono-num text-[10px] text-[#F08E8E]">Regula Octava</span>
                 </div>
                 <p className="text-[11px] text-[#C6BAA6] leading-relaxed mb-2">
-                  “If this is your first time at Gladiatorum Sodalitas, you have to fight.” Face Examinator-III and an Arena
-                  Automaton on the 6×5 tactical grid.
+                  &ldquo;If this is your first time at Gladiatorum Sodalitas, you have to fight.&rdquo; Face Examinator-III and an Arena Automaton in the 3D Tactical Arena (AP combat).
                 </p>
               </div>
               {campaign.vetting.duelWon ? (
@@ -1839,48 +893,80 @@ export const PolityView: React.FC<PolityViewProps> = ({
               ) : (
                 <button
                   type="button"
+                  data-testid="vetting-duel-cta"
                   onClick={onLaunchVettingDuel}
-                  className="w-full py-2 px-3 rounded bg-[#8C262E] hover:bg-[#A62E38] border border-[#D4A44A] text-[#FFF6E5] font-display text-xs uppercase tracking-wider font-bold transition-colors"
+                  className="w-full py-2.5 px-3 rounded bg-[#8C262E] hover:bg-[#A62E38] border border-[#D4A44A] text-[#FFF6E5] font-display text-xs uppercase tracking-wider font-bold transition-colors"
                 >
-                  Enter Gladiatorum Duel
+                  Enter Gladiatorum Duel (3D AP)
                 </button>
               )}
             </div>
           </div>
 
           {vetFeedback && (
-            <p className="mt-3 text-xs text-[#F5DBA0] border-l-2 border-[#D4A44A] pl-3">
+            <p className="mt-2 text-xs text-[#F5DBA0] border-l-2 border-[#D4A44A] pl-3">
               <strong>Examinator-III:</strong> {vetFeedback}
             </p>
           )}
-            </>
-          )}
         </section>
-      )}
 
-      {/* Top Imperium Standing & Moral Spectrum Strip */}
-      <section className="gothic-panel rounded-lg p-4 grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
+        {vetting3DOpen && currentVettingInquiry && (
+          <Vetting3D
+            vettingAgentName={campaign.vetting.vettingAgentName}
+            playerName={campaign.profile.name}
+            question={currentVettingInquiry.question}
+            pillar={currentVettingInquiry.pillar}
+            onClose={() => setVetting3DOpen(false)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  const playerPortrait = getCharacterPortrait('player', { gender: campaign.profile.gender });
+  const subTabLabels: Record<PolitySubTab, string> = {
+    overview: 'Overview',
+    citizens: `Citizens (${campaign.autonomousAgents.length})`,
+    swarm: `Swarm Board (${(campaign.swarms ?? []).length})`,
+    lineage: `Domus & Lineage (Gen ${campaign.dynasty.generation})`,
+    arena: `Arena & Beasts (${campaign.gladiatorWins})`,
+    offices: 'Offices',
+    culturae: `Culturae (${campaign.culturaeEntries.length})`,
+    chronicle: `Chronicle (${campaign.polityChronicle.length})`,
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Top Imperium Standing & Moral Spectrum Strip (with Protagonist 2D + 3D) */}
+      <section className="gothic-panel rounded-lg p-3.5 grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
         <div className="flex items-center gap-3">
           <img
-            src={
-              campaign.profile.gender === 'female'
-                ? ASSET_PATHS.heroinePortrait
-                : ASSET_PATHS.heroPortrait
-            }
+            src={playerPortrait}
             alt={campaign.profile.name}
-            className="w-14 h-14 rounded object-cover border border-[#D4A44A]/70 shrink-0"
+            className="w-14 h-16 rounded object-cover border border-[#D4A44A]/70 shrink-0"
           />
-          <div>
+          <CharacterStage3D
+            characterId="protagonist"
+            archetype="sovereign"
+            gender={campaign.profile.gender}
+            visualTheme={campaign.visualTheme}
+            width={60}
+            height={72}
+            fallbackImageSrc={playerPortrait}
+            label={`${campaign.profile.name} 3D`}
+            className="shrink-0"
+          />
+          <div className="min-w-0">
             <p className="text-[11px] font-mono-num uppercase tracking-wider text-[#A39887]">
               Current Doctrinal Office · Rank {currentOffice.rank}/7
             </p>
-            <h2 className="font-display text-lg font-bold text-[#F5DBA0]">
+            <h2 className="font-display text-lg font-bold text-[#F5DBA0] truncate">
               {currentOffice.title}
               {moral.stigmaTag && (
                 <span className="text-[#F08E8E] font-mono-num text-sm ml-1">{moral.stigmaTag}</span>
               )}
             </h2>
-            <p className="text-xs text-[#B9AE9C]">
+            <p className="text-xs text-[#B9AE9C] truncate">
               {currentOffice.latinTitle} · {currentOffice.clauseRef}
             </p>
             {campaign.currentOfficeId === 'speculator' && (
@@ -1959,25 +1045,15 @@ export const PolityView: React.FC<PolityViewProps> = ({
         </div>
       </section>
 
-      {/* Sub-Navigation for Polity, Offices, Culturae, Chronicle */}
+      {/* Sub-Navigation for Polity (Stage-Gated, Always Above the Fold) */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label="Imperium Polity Sections" className="flex flex-wrap gap-1.5">
-          {(
-            [
-              ['overview', 'Overview'],
-              ['citizens', `Autonomous Polity & Life (${campaign.autonomousAgents.length})`],
-              ['swarm', `Swarm Board (${(campaign.swarms ?? []).length})`],
-              ['lineage', `House & Lineage (Gen ${campaign.dynasty.generation})`],
-              ['arena', `Gladiator Games & Beasts (${campaign.gladiatorWins})`],
-              ['offices', 'Doctrinal Offices & Applications'],
-              ['culturae', `Culturae & Lore (${campaign.culturaeEntries.length})`],
-              ['chronicle', `Live Chronicle (${campaign.polityChronicle.length})`],
-            ] as const
-          ).map(([id, label]) => (
+          {allowedSubTabs.map((id) => (
             <button
               key={id}
               type="button"
               role="tab"
+              data-testid={`polity-subtab-${id}`}
               aria-selected={subTab === id}
               onClick={() => setSubTab(id)}
               className={`px-3.5 py-2 rounded text-xs font-display uppercase tracking-wider border transition-colors ${
@@ -1986,13 +1062,13 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   : 'bg-[#15121A] border-[#342C26] text-[#A39887] hover:text-[#EAE1D0]'
               }`}
             >
-              {label}
+              {subTabLabels[id]}
             </button>
           ))}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {onExplore3DWorld && (
+          {onExplore3DWorld && canAccessStageTheater(campaign, 'world3d') && (
             <button
               type="button"
               onClick={onExplore3DWorld}
@@ -2001,38 +1077,87 @@ export const PolityView: React.FC<PolityViewProps> = ({
               Explore 3D Imperium
             </button>
           )}
-          <button
-            type="button"
-            onClick={onLaunchGladiatorGames}
-            className="px-3 py-1.5 rounded border border-[#D4A44A] bg-[#2D1F14] hover:bg-[#3D2B1B] text-xs font-display uppercase tracking-wider text-[#F5DBA0]"
-          >
-            Enter Roman Gladiator Games
-          </button>
-          <button
-            type="button"
-            onClick={onLaunchAlleyBrawl}
-            className="px-3 py-1.5 rounded border border-[#7A353B] bg-[#241317] hover:bg-[#331920] text-xs font-display uppercase tracking-wider text-[#F4B4B8]"
-          >
-            Alley Brawl
-          </button>
-          <button
-            type="button"
-            onClick={onStepPolity}
-            className="px-3 py-1.5 rounded border border-[#D4A44A] bg-[#2B2216] hover:bg-[#3A2E1D] text-xs font-display uppercase tracking-wider text-[#F5DBA0]"
-          >
-            Step Autonomous Cycle (Tick {campaign.polityTick})
-          </button>
-          <button
-            type="button"
-            onClick={() => setAutoSimulate((v) => !v)}
-            className={`px-3 py-1.5 rounded border text-xs font-mono-num uppercase tracking-wider ${
-              autoSimulate
-                ? 'bg-[#132925] border-[#3DA68F] text-[#7CE0C9]'
-                : 'bg-[#17141C] border-[#3B322B] text-[#A39887]'
-            }`}
-          >
-            {autoSimulate ? 'Live Auto-Tick: ON' : 'Live Auto-Tick: OFF'}
-          </button>
+          {canAccessStageFeature(campaign, 'polity_arena') && (
+            <button
+              type="button"
+              onClick={onLaunchGladiatorGames}
+              className="px-3 py-1.5 rounded border border-[#D4A44A] bg-[#2D1F14] hover:bg-[#3D2B1B] text-xs font-display uppercase tracking-wider text-[#F5DBA0]"
+            >
+              Gladiator Games (3D AP)
+            </button>
+          )}
+          {canAccessStageFeature(campaign, 'alley_brawl') && (
+            <button
+              type="button"
+              data-testid="polity-alley-brawl-btn"
+              onClick={onLaunchAlleyBrawl}
+              className="px-3 py-1.5 rounded border border-[#7A353B] bg-[#241317] hover:bg-[#331920] text-xs font-display uppercase tracking-wider text-[#F4B4B8]"
+            >
+              Alley Brawl (3D AP)
+            </button>
+          )}
+          {onAdvanceCycle && canAccessStageFeature(campaign, 'advance_cycle') && (
+            <button
+              type="button"
+              data-testid="polity-advance-cycle-btn"
+              onClick={onAdvanceCycle}
+              className="px-3 py-1.5 rounded border border-[#3DA68F] bg-[#102420] hover:bg-[#16342D] text-xs font-display uppercase tracking-wider text-[#7CE0C9]"
+            >
+              Advance Cycle ({campaign.cycle})
+            </button>
+          )}
+          {stage !== 'citizen' && (
+            <button
+              type="button"
+              onClick={onStepPolity}
+              className="px-3 py-1.5 rounded border border-[#D4A44A] bg-[#2B2216] hover:bg-[#3A2E1D] text-xs font-display uppercase tracking-wider text-[#F5DBA0]"
+            >
+              Step Citizens (Tick {campaign.polityTick})
+            </button>
+          )}
+          {stage === 'hegemon' && (
+            <button
+              type="button"
+              onClick={() => setAutoSimulate((v) => !v)}
+              className={`px-3 py-1.5 rounded border text-xs font-mono-num uppercase tracking-wider ${
+                autoSimulate
+                  ? 'bg-[#132925] border-[#3DA68F] text-[#7CE0C9]'
+                  : 'bg-[#17141C] border-[#3B322B] text-[#A39887]'
+              }`}
+            >
+              {autoSimulate ? 'Auto-Tick: ON' : 'Auto-Tick: OFF'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Slim District Panorama */}
+      <div className="relative rounded-lg overflow-hidden border border-[#473A2B] min-h-[88px] flex items-end">
+        <img
+          src={districtPanorama.image}
+          alt={districtPanorama.title}
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-65"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#080A12]/96 via-[#0C0F1A]/75 to-[#090B12]/40" />
+        <div className="relative z-10 px-4 py-2.5 w-full flex flex-wrap items-end justify-between gap-3">
+          <div className="max-w-2xl">
+            <div className="text-[10px] font-mono-num uppercase tracking-[0.2em] text-[#3EE8D2]">
+              {districtPanorama.tag}
+            </div>
+            <h2 className="font-display text-base font-bold text-[#F5DBA0] leading-tight mt-0.5">
+              {districtPanorama.title}
+            </h2>
+            <p className="text-[11px] text-[#D2CCB9] mt-0.5">{districtPanorama.subtitle}</p>
+          </div>
+          <div className="text-right font-mono-num text-[10px] bg-[#090B13]/85 border border-[#3C352C] rounded px-2.5 py-1">
+            <div className="text-[#E0B04E] font-semibold">
+              {campaign.profile.name} · {currentOffice.title}
+            </div>
+            <div className="text-[#9BA3B4]">
+              Cycle {campaign.cycle} · Tick #{campaign.polityTick} · {campaign.autonomousAgents.length} Citizens
+            </div>
+          </div>
         </div>
       </div>
 
@@ -2050,56 +1175,355 @@ export const PolityView: React.FC<PolityViewProps> = ({
       )}
 
       {subTab === 'overview' && (
-        <div className="space-y-3">
+        <div className="space-y-4">
+          {/* Active Imperial Mandate */}
+          {campaign.activeAuthorityGrant && (
+            <section className="gothic-panel rounded-lg p-3 border border-[#3EE8D2]/50 bg-[#0D1B1C]">
+              <div className="flex items-center gap-2 text-xs">
+                <span className="h-7 w-7 rounded-full border border-[#3EE8D2] flex items-center justify-center bg-[#13272A] text-[#7CE0C9] font-display text-[10px] font-bold">
+                  §
+                </span>
+                <div>
+                  <span className="font-display text-[#7CE0C9] uppercase tracking-wider">
+                    Imperial Mandate Active
+                  </span>
+                  <span className="text-[#A39887]">
+                    {' '}— authority of the {campaign.activeAuthorityGrant.officeId} office granted until cycle {campaign.activeAuthorityGrant.expiresCycle}.
+                  </span>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* Imperial Briefing */}
+          {campaign.assignedMission && (
+            <section className={`gothic-panel rounded-lg p-3.5 border ${campaign.assignedMission.status === 'offered' ? 'border-[#D4A44A] bg-[#1A140C]' : campaign.assignedMission.status === 'failed' ? 'border-[#8C3B3B] bg-[#1F1215]' : 'border-[#3EE8D2]/50'}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="h-8 w-8 rounded-full border border-[#D4A44A] flex items-center justify-center bg-[#20180D] text-[#F5DBA0] font-display text-[10px] font-bold">
+                    {campaign.assignedMission.issuer === 'imperator' ? 'IMP' : 'MV'}
+                  </span>
+                  <div>
+                    <div className="font-display text-sm text-[#F5DBA0]">
+                      Imperial Briefing — {campaign.assignedMission.title}
+                    </div>
+                    <div className="font-mono-num text-[10px] text-[#A39887]">
+                      {campaign.assignedMission.issuerName} · {campaign.assignedMission.designation} · {campaign.assignedMission.postLocation}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono-num text-[10px] px-2 py-0.5 rounded border border-[#3B322B] bg-[#141118] text-[#C89B54] uppercase">
+                    {campaign.assignedMission.status}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onOpenImperialBriefing}
+                    className="px-3 py-1.5 rounded bg-[#D4A44A] text-[#0D0B0E] text-[11px] font-display font-bold uppercase hover:bg-[#E4B860]"
+                  >
+                    Open Briefing
+                  </button>
+                </div>
+              </div>
+              <p className="mt-2 text-[11px] text-[#C6BAA6] line-clamp-2 italic">{campaign.assignedMission.brief}</p>
+            </section>
+          )}
+
+          {/* Imperial Interrogation (only when active) */}
+          {campaign.interrogation && !campaign.interrogation.resolved && (
+            <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#8C3B3B] bg-[#1F1215]">
+              <div className="flex items-center justify-between gap-2 border-b border-[#342C26] pb-2">
+                <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E]">
+                  <InterrogationEmblem className="w-4 h-4" /> Imperial Interrogation — {campaign.interrogation.interrogator}
+                </h3>
+                <span className="font-mono-num text-[11px] text-[#D4A44A]">
+                  Suspicion {campaign.imperialSuspicion}/100
+                </span>
+              </div>
+              <p className="text-xs text-[#C6BAA6] leading-relaxed">
+                Acting against the Public Throne and the Imperium has invoked the Laws of Punishment. You stand charged:
+              </p>
+              <ul className="space-y-1 text-[11px] text-[#F08E8E]">
+                {campaign.interrogation.charges.map((charge) => (
+                  <li key={charge}>⚖ {charge}</li>
+                ))}
+              </ul>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onResolveInterrogation('confess')}
+                  className="px-3 py-2 bg-[#132622] text-[#7CE0C9] border border-[#3DA68F] font-display text-xs uppercase rounded hover:bg-[#1B3530]"
+                >
+                  Confess (Absolution)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onResolveInterrogation('resist')}
+                  className="px-3 py-2 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] font-display text-xs uppercase rounded hover:bg-[#4A2023]"
+                >
+                  Resist (Full Punishment)
+                </button>
+              </div>
+            </section>
+          )}
+
+          {/* Pending Accusations */}
+          {campaign.accusations.some((a) => a.status === 'pending') && (
+            <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#8C3B3B]">
+              <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
+                <AccusationEmblem className="w-4 h-4" /> Pending Accusations
+              </h3>
+              <div className="space-y-2">
+                {campaign.accusations
+                  .filter((a) => a.status === 'pending')
+                  .map((acc) => (
+                    <div key={acc.id} className="bg-[#141019] border border-[#4A3E33] rounded p-3 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-display font-bold text-[#F5DBA0]">
+                          {acc.targetName} ({acc.targetKind === 'agent' ? 'Citizen' : 'Heir'})
+                        </span>
+                        <span className="font-mono-num text-[10px] text-[#F08E8E]">{acc.chargeLabel}</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onEnactPunishment(acc.id, 'exile')}
+                          className="py-1.5 bg-[#1D1A21] text-[#EAE1D0] border border-[#4A3E33] text-xs rounded hover:border-[#D4A44A]"
+                        >
+                          Exile (§1.4)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onEnactPunishment(acc.id, 'beasts')}
+                          className="py-1.5 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] text-xs rounded hover:border-[#B83232]"
+                        >
+                          Amphitheater (3D AP)
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </section>
+          )}
+
+          {/* Core Summary Cards (Stage-Gated) */}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
             <div className="gothic-panel rounded-lg p-3">
-              <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Treasury & Power</div>
+              <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Treasury &amp; Power</div>
               <div className="font-display text-xl text-[#F5DBA0] mt-1">{campaign.dinarii} DA</div>
-              <div className="text-[10px] text-[#A39887]">Energy {campaign.energyStockpile} · Dominance {campaign.dominance}% · Suspicion {campaign.imperialSuspicion ?? 0}</div>
+              <div className="text-[10px] text-[#A39887]">
+                Dominance {campaign.dominance}% · Energy {campaign.energyStockpile} · Suspicion {campaign.imperialSuspicion ?? 0}
+              </div>
+              {onAdvanceCycle && (
+                <button
+                  type="button"
+                  onClick={onAdvanceCycle}
+                  className="mt-1.5 px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#102420] text-[#7CE0C9]"
+                >
+                  Advance Cycle
+                </button>
+              )}
             </div>
+
             <div className="gothic-panel rounded-lg p-3">
-              <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Household</div>
+              <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Cursus Honorum</div>
               <div className="font-display text-sm text-[#F5DBA0] mt-1">
-                {(campaign.householdEvents ?? []).find((e) => !e.resolved)?.headline ?? 'The Domus is quiet'}
+                {nextOfficeSuggestion ? `Next: ${nextOfficeSuggestion.title}` : currentOffice.title}
               </div>
               <div className="text-[10px] text-[#A39887]">
-                {campaign.dynasty.spouseName ? 'Spouse: ' + campaign.dynasty.spouseName : 'No spouse'} · Heirs {campaign.dynasty.heirs.length} · Goals {(campaign.familyGoals ?? []).length}
+                Rank {currentOffice.rank}/7 · {nextOfficeSuggestion?.eligible ? 'Eligible now' : 'Check requirements'}
               </div>
-              <button type="button" onClick={() => setSubTab('lineage')} className="mt-1.5 px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">Open Domus</button>
+              <button
+                type="button"
+                onClick={() => openOfficeApplications(nextOfficeSuggestion?.officeId)}
+                className="mt-1.5 px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
+              >
+                Open Offices
+              </button>
             </div>
-            <div className="gothic-panel rounded-lg p-3">
-              <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Arena</div>
-              <div className="font-display text-sm text-[#F5DBA0] mt-1">{getArenaCircuitRank(campaign.arenaRecord).latinName}</div>
-              <div className="text-[10px] text-[#A39887]">
-                {campaign.arenaRecord?.tournamentsWon ?? 0} wins · {campaign.arenaRecord?.crowdFervor ?? 0} crowd · {campaign.gladiatorWins} arena victories
+
+            {canAccessStageFeature(campaign, 'polity_arena') && (
+              <div className="gothic-panel rounded-lg p-3">
+                <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">3D Arena &amp; Stock</div>
+                <div className="text-[10px] text-[#A39887] mt-1">
+                  {campaign.gladiatorWins} AP victories · {(campaign.pets ?? []).filter((p) => p.tamed).length} tamed beasts
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSubTab('arena')}
+                  className="mt-1.5 px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
+                >
+                  Open Arena
+                </button>
               </div>
-              <button type="button" onClick={() => setSubTab('arena')} className="mt-1.5 px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">Open Arena</button>
-            </div>
-            <div className="gothic-panel rounded-lg p-3">
-              <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Court & Underworld</div>
-              <div className="font-display text-sm text-[#F5DBA0] mt-1">
-                {campaign.agentIncidents?.[0]?.headline ?? 'No fresh scandal'}
+            )}
+
+            {showDomusOverviewCard && (
+              <div className="gothic-panel rounded-lg p-3">
+                <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Domus Imperii</div>
+                <div className="font-display text-sm text-[#F5DBA0] mt-1">
+                  {(campaign.householdEvents ?? []).find((e) => !e.resolved)?.headline ?? 'The Domus is quiet'}
+                </div>
+                <div className="text-[10px] text-[#A39887]">
+                  {campaign.dynasty.spouseName ? 'Spouse: ' + campaign.dynasty.spouseName : 'Unwed'} · Heirs {campaign.dynasty.heirs.length}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSubTab('lineage')}
+                  className="mt-1.5 px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
+                >
+                  Open Domus
+                </button>
               </div>
-              <div className="text-[10px] text-[#A39887]">
-                Heat {campaign.viceState?.heat ?? 0} · Dealers {campaign.viceState?.dealers ?? 0} · Comfort {campaign.viceState?.comfortDistrict ? 'OPEN' : 'closed'} · Tavern {campaign.tavernState ? 'open' : 'unbuilt'}
-              </div>
-              <button type="button" onClick={() => setSubTab('lineage')} className="mt-1.5 px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">Open Tavern & Vice</button>
-            </div>
+            )}
           </div>
 
-          <div className="gothic-panel rounded-lg p-3 space-y-2">
-            <div className="font-display text-sm text-[#F5DBA0]">Quick Actions</div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => setSubTab('citizens')} className="px-3 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Citizens & Vetting</button>
-              <button type="button" onClick={() => setSubTab('lineage')} className="px-3 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Household & Family</button>
-              <button type="button" onClick={() => setSubTab('arena')} className="px-3 py-1.5 rounded text-[11px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">Arena & Gambling</button>
-              <button type="button" onClick={() => setSubTab('offices')} className="px-3 py-1.5 rounded text-[11px] font-display uppercase border border-[#4A3E33] bg-[#1A1620] text-[#EAE1D0]">Offices & Career</button>
-              <button type="button" onClick={() => setSubTab('chronicle')} className="px-3 py-1.5 rounded text-[11px] font-display uppercase border border-[#4A3E33] bg-[#1A1620] text-[#EAE1D0]">Live Chronicle</button>
-            </div>
-            <p className="text-[10px] text-[#8B7B63]">
-              The Overview is the new landing screen. Deep systems live one click away; role-locked panels stay hidden until you can act on them.
-            </p>
-          </div>
+          {/* Office Application Spotlight */}
+          <OfficeApplicationBanner campaign={campaign} onOpenApplications={openOfficeApplications} />
+
+          {/* Public Throne & Markus Vellus Attention (Magistrate+) */}
+          {stage !== 'citizen' && <ImperatorDispositionPanel campaign={campaign} />}
+
+          {/* Finance — Personal vs Imperial (Magistrate+) */}
+          {stage !== 'citizen' && (
+            <section className="gothic-panel rounded-lg p-4 space-y-3">
+              <h3 className="font-display text-sm uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
+                <LineageEmblem className="w-4 h-4" /> Finance — Personal vs Imperial
+              </h3>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="bg-[#141019] border border-[#4A3E33] rounded p-2.5 space-y-1">
+                  <div className="text-[#A39887]">Personal Purse</div>
+                  <div className="font-mono-num text-base text-[#F5DBA0]">{campaign.dinarii} DA</div>
+                  <div className="text-[#A39887]">Personal Debt</div>
+                  <div className={`font-mono-num text-sm ${campaign.personalDebt > 0 ? 'text-[#F08E8E]' : 'text-[#7CE0C9]'}`}>{campaign.personalDebt} DA</div>
+                </div>
+                <div className="bg-[#141019] border border-[#4A3E33] rounded p-2.5 space-y-1">
+                  <div className="text-[#A39887]">Imperial Fiscus</div>
+                  <div className="font-mono-num text-base text-[#F5DBA0]">{campaign.imperialTreasury} DA</div>
+                  <div className="text-[#A39887]">Imperial Debt</div>
+                  <div className={`font-mono-num text-sm ${campaign.imperialDebt > 0 ? 'text-[#F08E8E]' : 'text-[#7CE0C9]'}`}>{campaign.imperialDebt} DA</div>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" onClick={() => onFinanceAction('borrow_personal', 500)} className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Borrow 500</button>
+                {campaign.personalDebt > 0 && (
+                  <button type="button" onClick={() => onFinanceAction('repay_personal', 500)} className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Repay 500</button>
+                )}
+                <button type="button" onClick={() => onFinanceAction('borrow_imperial', 1000)} className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">Imperial Loan 1000</button>
+                {campaign.imperialDebt > 0 && (
+                  <button type="button" onClick={() => onFinanceAction('repay_imperial', 1000)} className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">Repay Imperial 1000</button>
+                )}
+                <button type="button" onClick={() => onFinanceAction('embezzle', 500)} className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Embezzle 500</button>
+                <button type="button" onClick={() => onFinanceAction('invest', 500)} className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">Invest 500</button>
+              </div>
+              {campaign.debtCrisis && (
+                <div className="space-y-1.5 pt-2 border-t border-[#8C3B3B]">
+                  <p className="text-[11px] text-[#F08E8E] uppercase tracking-wider">Debt Crisis — sell your house to survive</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {campaign.dynasty.heirs.map((heir) => (
+                      <button
+                        key={heir.id}
+                        type="button"
+                        onClick={() => setInteractionNotice(onSellFamilyMember('heir', heir.id).message)}
+                        className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]"
+                      >
+                        Sell Heir {heir.name.split(' ')[0]}
+                      </button>
+                    ))}
+                    {campaign.dynasty.spouseName && (
+                      <button
+                        type="button"
+                        onClick={() => setInteractionNotice(onSellFamilyMember('spouse').message)}
+                        className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]"
+                      >
+                        Sell Spouse
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Remains of the Imperium (only when pending remains exist) */}
+          {pendingRemains(campaign).length > 0 && (
+            <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#5A4B3A]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-display text-sm uppercase tracking-wider text-[#D8C6A6]">
+                  Remains of the Imperium ({pendingRemains(campaign).length})
+                </h3>
+                <span className="font-mono-num text-[10px] text-[#A39887]">The Libitinarius judges nothing — burn or bury</span>
+              </div>
+              {campaign.currentOfficeId === 'libitinarius' && (
+                <p className="text-[10px] text-[#A39887]">
+                  Wage +{UNDERTAKER_WAGE} DA/cycle · stain {Math.round(campaign.undertakerStigma ?? 0)}/100 ·{' '}
+                  {spouseToleratesUndertaking(campaign)
+                    ? 'your consort bears the work'
+                    : 'your household buckles under the work'}
+                </p>
+              )}
+              <div className="space-y-1.5">
+                {canTendTheDead(campaign) ? (
+                  pendingRemains(campaign)
+                    .slice(-8)
+                    .map((r) => (
+                      <div
+                        key={r.id}
+                        className="flex items-center justify-between gap-2 rounded border border-[#3B322B] bg-[#121016] px-2 py-1"
+                      >
+                        <div className="min-w-0 text-[11px] text-[#C6BAA6]">
+                          <span className="truncate">{r.name}</span>{' '}
+                          <span className="text-[#8B7B63]">· {r.kind} · {r.cause}</span>
+                        </div>
+                        <div className="flex shrink-0 gap-1">
+                          <button type="button" onClick={() => onDisposeRemains(r.id, 'burn')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Burn</button>
+                          <button type="button" onClick={() => onDisposeRemains(r.id, 'bury')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#0F1E1B] text-[#7CE0C9]">Bury</button>
+                        </div>
+                      </div>
+                    ))
+                ) : (
+                  <p className="text-[10px] text-[#8B7B63] italic">
+                    The dead await a Libitinarius. Apply for the Office of Burial — or hold the Public Throne — to purge them.
+                  </p>
+                )}
+              </div>
+              {canTendTheDead(campaign) && (
+                <div className="flex flex-wrap gap-1.5">
+                  <button type="button" onClick={() => onDisposeAllRemains('burn')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Burn All</button>
+                  <button type="button" onClick={() => onDisposeAllRemains('bury')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#0F1E1B] text-[#7CE0C9]">Bury All</button>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Deeds Ledger */}
+          {(campaign.deeds?.length ?? 0) > 0 && (
+            <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#732B2B]">
+              <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
+                <AccusationEmblem className="w-4 h-4" /> Deeds Ledger — Notoriety {campaign.notoriety ?? 0}/100
+              </h3>
+              {(() => {
+                const brands = Array.from(new Set(campaign.deeds.filter((d) => d.ethical < 0).map((d) => d.epithet)));
+                return brands.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {brands.map((b) => (
+                      <span key={b} className="px-2 py-0.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[10px] font-mono-num uppercase text-[#F08E8E]">
+                        {b}
+                      </span>
+                    ))}
+                  </div>
+                ) : null;
+              })()}
+              <div className="space-y-1 max-h-32 overflow-y-auto">
+                {campaign.deeds.slice(-6).map((d) => (
+                  <div key={d.id} className="text-[11px] text-[#C6BAA6]">
+                    <span className={d.ethical < 0 ? 'text-[#F08E8E]' : 'text-[#7CE0C9]'}>{d.ethical < 0 ? '✗' : '✓'} {d.label}</span>
+                    <span className="text-[#A39887]"> — {d.note}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
 
@@ -2127,38 +1551,40 @@ export const PolityView: React.FC<PolityViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left 7 Cols: Living Roster of Autonomous Citizens & Councillors */}
           <div className="lg:col-span-7 space-y-3">
-            {/* Gemini Live Multi-Agent Collaboration Bar */}
-            <div className="gothic-panel rounded-lg p-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <div>
-                  <h3 className="font-display text-sm font-bold text-[#F5DBA0]">
-                    Live Multi-Agent Collaboration (§4.4)
-                  </h3>
-                  <p className="text-[11px] text-[#A39887]">
-                    Have your autonomous Citizens & Councillors debate in-character and launch a new joint mission.
-                  </p>
+            {/* Gemini Live Multi-Agent Collaboration Bar (Magistrate+) */}
+            {stage !== 'citizen' && (
+              <div className="gothic-panel rounded-lg p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <div>
+                    <h3 className="font-display text-sm font-bold text-[#F5DBA0]">
+                      Live Multi-Agent Collaboration (§4.4)
+                    </h3>
+                    <p className="text-[11px] text-[#A39887]">
+                      Have your autonomous Citizens &amp; Councillors debate in-character and launch a new joint mission.
+                    </p>
+                  </div>
                 </div>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    aria-label="Optional Council Agenda"
+                    value={collabAgenda}
+                    onChange={(e) => setCollabAgenda(e.target.value)}
+                    placeholder="Optional agenda (e.g., Counter EU AI regulations, Expand AMS Promethium trade)..."
+                    className="flex-1 min-w-[200px] px-3 py-1.5 rounded bg-[#0F0D13] border border-[#3B322B] text-xs text-[#EAE1D0] placeholder-[#7B7062]"
+                  />
+                  <button
+                    type="button"
+                    disabled={collabLoading}
+                    onClick={handleConveneGeminiCollab}
+                    className="px-3.5 py-1.5 rounded bg-[#183832] hover:bg-[#1E4740] border border-[#3DA68F] text-[#A8F2E2] font-display text-xs uppercase tracking-wider disabled:opacity-50"
+                  >
+                    {collabLoading ? 'Deliberating...' : 'Convene AI Collaboration'}
+                  </button>
+                </div>
+                {collabError && <p className="text-xs text-[#F08E8E] mt-2">{collabError}</p>}
               </div>
-              <div className="flex flex-wrap gap-2">
-                <input
-                  type="text"
-                  aria-label="Optional Council Agenda"
-                  value={collabAgenda}
-                  onChange={(e) => setCollabAgenda(e.target.value)}
-                  placeholder="Optional agenda (e.g., Counter EU AI regulations, Expand AMS Promethium trade)..."
-                  className="flex-1 min-w-[200px] px-3 py-1.5 rounded bg-[#0F0D13] border border-[#3B322B] text-xs text-[#EAE1D0] placeholder-[#7B7062]"
-                />
-                <button
-                  type="button"
-                  disabled={collabLoading}
-                  onClick={handleConveneGeminiCollab}
-                  className="px-3.5 py-1.5 rounded bg-[#183832] hover:bg-[#1E4740] border border-[#3DA68F] text-[#A8F2E2] font-display text-xs uppercase tracking-wider disabled:opacity-50"
-                >
-                  {collabLoading ? 'Deliberating...' : 'Convene AI Collaboration'}
-                </button>
-              </div>
-              {collabError && <p className="text-xs text-[#F08E8E] mt-2">{collabError}</p>}
-            </div>
+            )}
 
             {/* Autonomous Agent Cards Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -2167,6 +1593,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 const partner = agent.activeMission.partnerAgentId
                   ? campaign.autonomousAgents.find((a) => a.id === agent.activeMission.partnerAgentId)
                   : null;
+                const agentPortrait =
+                  campaign.dynasty.spouseAgentId === agent.id
+                    ? getCharacterPortrait('spouse', { gender: agent.gender })
+                    : getCharacterPortrait('citizen', { role: agent.role, gender: agent.gender });
                 return (
                   <button
                     key={agent.id}
@@ -2178,16 +1608,25 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         : 'bg-[#141118] border-[#322A25] hover:border-[#6B573C]'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="font-display text-sm font-bold text-[#F5DBA0]">{agent.name}</div>
-                        <div className="text-[11px] text-[#C6BAA6]">
-                          {agent.officeTitle} · <span className="font-mono-num text-[#A39887]">{agent.clauseRef}</span>
+                    <div className="flex items-start gap-2.5">
+                      <img
+                        src={agentPortrait}
+                        alt={agent.name}
+                        className="w-10 h-12 rounded object-cover border border-[#6E5631]/80 shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="font-display text-sm font-bold text-[#F5DBA0] truncate">{agent.name}</div>
+                            <div className="text-[11px] text-[#C6BAA6] truncate">
+                              {agent.officeTitle} · <span className="font-mono-num text-[#A39887]">{agent.clauseRef}</span>
+                            </div>
+                          </div>
+                          <span className="text-[10px] font-mono-num uppercase text-[#7CE0C9] shrink-0">
+                            {agent.status}
+                          </span>
                         </div>
                       </div>
-                      <span className="text-[10px] font-mono-num uppercase text-[#7CE0C9] shrink-0">
-                        {agent.status}
-                      </span>
                     </div>
 
                     <p className="text-[11px] text-[#B9AE9C] mt-2 line-clamp-2">{agent.currentActivity}</p>
@@ -2215,20 +1654,312 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 );
               })}
             </div>
+
+            {/* Vetting Agent Privilege — visible ONLY when holding Vetting Agent or Imperator */}
+            {canSeeVettingPrivilege && (
+              <div className="gothic-panel rounded-lg p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="font-display text-xs uppercase tracking-wider text-[#D4A44A]">
+                      Vetting Agent Privilege (§9999.9999)
+                    </h4>
+                    <p className="text-[10px] text-[#A39887] mt-0.5">
+                      Review candidate dossiers with 2D &amp; 3D inspection and induct new citizens (75 DA).
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={candidateLoading}
+                    onClick={async () => {
+                      setCandidateLoading(true);
+                      try {
+                        const res = await fetch('/api/vetting-candidates', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ count: 3, cycle: campaign.cycle, house: campaign.dynasty.houseName }),
+                        });
+                        if (!res.ok) throw new Error('endpoint failed');
+                        const data = await res.json();
+                        if (!Array.isArray(data.candidates) || data.candidates.length === 0) throw new Error('empty');
+                        setCandidateSet(data.candidates);
+                      } catch {
+                        setCandidateSet(suggestCitizenCandidates(campaign, 3, Date.now() % 997));
+                      } finally {
+                        setCandidateLoading(false);
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40"
+                  >
+                    {candidateLoading ? 'Consulting…' : 'New Candidates'}
+                  </button>
+                </div>
+
+                {candidateSet.length === 0 ? (
+                  <p className="text-[11px] text-[#A39887]">No candidates in the dossier. Ask for a fresh set.</p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                    {candidateSet.map((candidate) => {
+                      const candImg = getCharacterPortrait('vettingCandidate', {
+                        role: candidate.role,
+                        gender: candidate.gender,
+                      });
+                      return (
+                        <div key={candidate.id} className="rounded border border-[#4A3E33] bg-[#141118] p-3 space-y-2">
+                          <div className="flex items-center gap-2">
+                            <img
+                              src={candImg}
+                              alt={candidate.name}
+                              className="w-10 h-12 rounded object-cover border border-[#6E5631]/70 shrink-0"
+                            />
+                            <CharacterStage3D
+                              characterId={candidate.id}
+                              archetype={resolveCitizenArchetype(candidate.role)}
+                              gender={candidate.gender}
+                              width={44}
+                              height={54}
+                              fallbackImageSrc={candImg}
+                              label={`${candidate.name} 3D`}
+                              className="shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-display text-xs font-bold text-[#F5DBA0] truncate">{candidate.name}</div>
+                              <div className="font-mono-num text-[9px] uppercase text-[#7CE0C9] truncate">
+                                {candidate.gender} · {candidate.role.replace(/_/g, ' ')}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-3 gap-1 font-mono-num text-[9px] text-[#C6BAA6]">
+                            {Object.entries(candidate.stats).map(([key, value]) => (
+                              <span key={key}>{key.slice(0, 3).toUpperCase()} {value}</span>
+                            ))}
+                          </div>
+                          <p className="text-[10px] text-[#C6BAA6] leading-snug">{candidate.persona}</p>
+                          <button
+                            type="button"
+                            disabled={campaign.dinarii < 75}
+                            onClick={() => {
+                              const res = onVetCitizenCandidate(candidate);
+                              setRecruitFeedback(res.message);
+                              if (res.ok) setCandidateSet((prev) => prev.filter((x) => x.id !== candidate.id));
+                            }}
+                            className="w-full py-1.5 rounded border border-[#4A3D31] bg-[#1A1620] hover:border-[#D4A44A] text-[10px] font-display uppercase tracking-wider text-[#EAE1D0] disabled:opacity-40"
+                          >
+                            Vet &amp; Induct (75 DA)
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                {recruitFeedback && <p className="text-xs text-[#F5DBA0]">{recruitFeedback}</p>}
+              </div>
+            )}
+
+            {/* Operative Cadre (Hegemon or when operatives exist) */}
+            {(stage === 'hegemon' || campaign.operatives.length > 0) && (
+              <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#6E487D]">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-display text-sm uppercase tracking-wider text-[#E6C7F5]">
+                    Operative Cadre ({campaign.operatives.length})
+                  </h3>
+                  <span className="font-mono-num text-[10px] text-[#A39887]">Autonomous role agents</span>
+                </div>
+                {stage === 'hegemon' && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {OPERATIVE_ARCHETYPES.map((a) => (
+                      <button
+                        key={a.id}
+                        type="button"
+                        disabled={campaign.dinarii < a.costDinarii}
+                        onClick={() => onSpawnOperative(a.id)}
+                        className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#4A3E33] bg-[#1A1620] text-[#F5DBA0] disabled:opacity-40 hover:border-[#B778D6]"
+                        title={`${a.description} — ${a.sourceRef}`}
+                      >
+                        {a.name} ({a.costDinarii} DA)
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {campaign.operatives.length > 0 && (
+                  <div className="space-y-1.5">
+                    {campaign.operatives.map((op) => {
+                      const opImg = getCharacterPortrait('operative', { role: op.roleId });
+                      return (
+                        <div key={op.id} className="flex items-start justify-between gap-2 rounded border border-[#2F2823] bg-[#131017] p-2">
+                          <div className="flex items-start gap-2 min-w-0">
+                            <img src={opImg} alt={op.name} className="w-10 h-12 rounded object-cover border border-[#6E487D]/70 shrink-0" />
+                            <CharacterStage3D
+                              characterId={op.id}
+                              archetype="shadow_agent"
+                              width={44}
+                              height={54}
+                              fallbackImageSrc={opImg}
+                              label={`${op.name} 3D`}
+                              className="shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-display text-[#F5DBA0]">{op.name}</div>
+                              <div className="text-[10px] text-[#A39887] font-mono-num">
+                                {op.sourceRef} · Loyalty {op.loyalty} · Skill {op.effectiveness} · Missions {op.missionsRun}
+                              </div>
+                              <div className="text-[10px] text-[#C6BAA6] italic">&ldquo;{op.lastResult}&rdquo;</div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onDismissOperative(op.id)}
+                            className="px-1.5 py-0.5 rounded text-[9px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] shrink-0"
+                          >
+                            Dismiss
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* Torture Dungeon (Hegemon/Mandate when prisoners exist) */}
+            {canAccessStageFeature(campaign, 'torture') && (campaign.prisoners?.length ?? 0) > 0 && (
+              <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#732B2B]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
+                    <InterrogationEmblem className="w-4 h-4" /> Torture Dungeon ({campaign.prisoners.length})
+                  </h3>
+                  <button type="button" onClick={() => onViewTortureDungeon3D()} className="px-2.5 py-1 rounded border border-[#8C3B3B] bg-[#2B1517] text-[#F08E8E] text-[10px] font-display uppercase hover:border-[#E55365]">
+                    View 3D Dungeon
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {campaign.prisoners.map((prisoner) => {
+                    const pImg = getCharacterPortrait('prisoner');
+                    return (
+                      <div key={prisoner.id} className="bg-[#141019] border border-[#4A3E33] rounded p-3 space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <img src={pImg} alt={prisoner.name} className="w-10 h-12 rounded object-cover border border-[#8C3B3B]/70 shrink-0" />
+                          <CharacterStage3D
+                            characterId={prisoner.id}
+                            archetype="barbarian_warlord"
+                            width={44}
+                            height={54}
+                            fallbackImageSrc={pImg}
+                            label={`${prisoner.name} 3D`}
+                            className="shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-display font-bold text-xs text-[#F5DBA0] truncate">{prisoner.name}</div>
+                            <div className="font-mono-num text-[10px] text-[#A39887]">
+                              of {prisoner.originNationName} · intel {prisoner.infoValue}
+                            </div>
+                          </div>
+                        </div>
+                        {prisoner.broken ? (
+                          <div className="text-[11px] text-[#A39887] italic">Broken — this captive has nothing left to give.</div>
+                        ) : (
+                          <>
+                            <div className="flex flex-wrap gap-1.5">
+                              {TORTURE_TECHNIQUES.filter((tech) => !tech.requiresOffice || canUseOffice(campaign, tech.requiresOffice)).map((tech) => (
+                                <span key={tech.id} className="inline-flex overflow-hidden rounded border border-[#6E487D]">
+                                  <button type="button" title={`${tech.description} — apply now`} onClick={() => onInterrogatePrisoner(prisoner.id, tech.id)} className="px-2 py-1 text-[10px] font-display uppercase border-r border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] hover:bg-[#2A1D33]">
+                                    {tech.name}
+                                  </button>
+                                  <button type="button" aria-label={`Watch ${tech.name} in the 3D dungeon`} onClick={() => onViewTortureDungeon3D(tech.id)} className="px-1.5 py-1 text-[10px] font-display uppercase bg-[#2B1517] text-[#F08E8E] hover:bg-[#3B1D20]">
+                                    ▶
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                            <button type="button" onClick={() => onMakeExample(prisoner.id)} className="w-full px-2.5 py-1.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] text-[10px] font-display uppercase hover:border-[#B83232]">
+                              Make an Example (Deterrent)
+                            </button>
+                            {(() => {
+                              const beast = campaign.pets.find((b) => b.tamed);
+                              return beast ? (
+                                <button type="button" onClick={() => onBeastInterrogation(prisoner.id, beast.id)} className="w-full px-2.5 py-1.5 rounded border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] text-[10px] font-display uppercase hover:border-[#B778D6]">
+                                  Loose the Beast: {beast.name.split(' (')[0]}
+                                </button>
+                              ) : null;
+                            })()}
+                            <button type="button" onClick={() => onViewInterrogation3D(prisoner.name, TORTURE_TECHNIQUES[0].id)} className="w-full px-2.5 py-1.5 rounded border border-[#B83232] bg-[#2B1517] text-[#F08E8E] text-[10px] font-display uppercase hover:border-[#E55365]">
+                              View 3D Interrogation
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* Insane Asylum (when inmates exist & hegemon) */}
+            {canAccessStageFeature(campaign, 'asylum') && (campaign.asylumInmates?.length ?? 0) > 0 && (
+              <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#6E487D]">
+                <h3 className="font-display text-sm uppercase tracking-wider text-[#E6C7F5] flex items-center gap-1.5">
+                  <InterrogationEmblem className="w-4 h-4" /> Insane Asylum ({campaign.asylumInmates.length})
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {campaign.asylumInmates.map((inmate) => {
+                    const inmateImg = getCharacterPortrait('asylumInmate');
+                    return (
+                      <div key={inmate.id} className="bg-[#141019] border border-[#4A3E33] rounded p-3 space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <img src={inmateImg} alt={inmate.name} className="w-10 h-12 rounded object-cover border border-[#6E487D]/70 shrink-0" />
+                          <CharacterStage3D
+                            characterId={inmate.id}
+                            archetype="citizen"
+                            mood="broken"
+                            width={44}
+                            height={54}
+                            fallbackImageSrc={inmateImg}
+                            label={`${inmate.name} 3D`}
+                            className="shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-display font-bold text-xs text-[#F5DBA0] truncate">{inmate.name}</div>
+                            <div className="font-mono-num text-[10px] text-[#A39887]">psyche {inmate.psyche}</div>
+                            <div className="text-[10px] text-[#F08E8E] truncate">{inmate.disorder}</div>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {!inmate.enslaved && canPerformAction(campaign, 'enslave').allowed && (
+                            <button type="button" onClick={() => onEnslaveInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">
+                              Enslave
+                            </button>
+                          )}
+                          <button type="button" onClick={() => onRehabilitateInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
+                            Rehabilitate
+                          </button>
+                          <button type="button" onClick={() => onTortureInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                            Interrogate
+                          </button>
+                          {canUseOffice(campaign, 'psychiatrist') && (
+                            <button type="button" onClick={() => onExperimentOnInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
+                              Experiment
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
           </div>
 
-          {/* Right 5 Cols: Selected Citizen Relationships, Daily Life Actions, Directives & Vetting Recruitment */}
+          {/* Right 5 Cols: Selected Citizen Relationships, Daily Life Actions & Directives */}
           <div className="lg:col-span-5 space-y-3">
             {/* Illustrated Atlantis Houses & Civic Promenade Card */}
             <div className="gothic-panel rounded-lg overflow-hidden">
               <img
                 src={ASSET_PATHS.citizensHouses}
                 alt="Via Domuum: Atlantis Houses & Civic Bazaar"
-                className="w-full h-36 object-cover border-b border-[#342C26]"
+                className="w-full h-32 object-cover border-b border-[#342C26]"
               />
               <div className="px-3.5 py-2 text-[11px] text-[#C6BAA6] flex items-center justify-between gap-2">
-                <span>Via Domuum: Patrician Houses & Civic Promenade</span>
-                {onExplore3DWorld && (
+                <span>Via Domuum: Patrician Houses &amp; Civic Promenade</span>
+                {onExplore3DWorld && canAccessStageTheater(campaign, 'world3d') && (
                   <button
                     type="button"
                     onClick={onExplore3DWorld}
@@ -2240,18 +1971,33 @@ export const PolityView: React.FC<PolityViewProps> = ({
               </div>
             </div>
 
-            {selectedAgent && (
-              <div className="gothic-panel rounded-lg p-4 space-y-3">
+            {selectedAgent && (() => {
+              const selectedPortrait =
+                campaign.dynasty.spouseAgentId === selectedAgent.id
+                  ? getCharacterPortrait('spouse', { gender: selectedAgent.gender })
+                  : getCharacterPortrait('citizen', { role: selectedAgent.role, gender: selectedAgent.gender });
+              return (
+              <div className="gothic-panel rounded-lg p-4 space-y-3" data-testid="selected-citizen-dossier">
                 <div className="border-b border-[#342C26] pb-3">
                   <div className="flex items-center gap-3">
                     <img
-                      src={
-                        campaign.dynasty.spouseAgentId === selectedAgent.id
-                          ? ASSET_PATHS.heroinePortrait
-                          : ASSET_PATHS.councillorPortrait
-                      }
+                      src={selectedPortrait}
                       alt={selectedAgent.name}
-                      className="w-12 h-12 rounded object-cover border border-[#6E5631] shrink-0"
+                      className="w-14 h-16 rounded object-cover border border-[#6E5631] shrink-0"
+                    />
+                    <CharacterStage3D
+                      characterId={selectedAgent.id}
+                      archetype={
+                        campaign.dynasty.spouseAgentId === selectedAgent.id
+                          ? 'spouse'
+                          : resolveCitizenArchetype(selectedAgent.role)
+                      }
+                      gender={selectedAgent.gender}
+                      width={60}
+                      height={74}
+                      fallbackImageSrc={selectedPortrait}
+                      label={`${selectedAgent.name} 3D`}
+                      className="shrink-0"
                     />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
@@ -2265,7 +2011,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         {selectedAgent.gender === 'female' ? '♀ Female' : selectedAgent.gender === 'male' ? '♂ Male' : 'Unknown'} ·{' '}
                         {selectedAgent.stats ? (
                           <span className="font-mono-num">
-                            MGT {selectedAgent.stats.might} · AGI {selectedAgent.stats.agility} · INT {selectedAgent.stats.intellect} · CHA {selectedAgent.stats.charisma} · CUN {selectedAgent.stats.cunning} · RES {selectedAgent.stats.resilience}
+                            MGT {selectedAgent.stats.might} · AGI {selectedAgent.stats.agility} · INT {selectedAgent.stats.intellect} · CHA {selectedAgent.stats.charisma}
                           </span>
                         ) : (
                           'No combat stats on record'
@@ -2292,10 +2038,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   </div>
                 </div>
 
-                {/* Daily Civic Life & Relationship Interactions (Good vs Evil) */}
+                {/* Daily Civic Life & Relationship Interactions */}
                 <div>
                   <h4 className="font-display text-xs uppercase tracking-wider text-[#D4A44A] mb-2">
-                    Civic Life, Relationships & Schemes (Shifts Ethical Score)
+                    Civic Life, Relationships &amp; Schemes
                   </h4>
                   <div className="grid grid-cols-2 gap-2">
                     <button
@@ -2342,120 +2088,104 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       <div className="font-semibold text-[#F5DBA0]">Swear Deep Bond</div>
                       <div className="text-[10px] text-[#A39887]">Req 50+ Aff · +1 Favor · Culturae</div>
                     </button>
-                    <button
-                      type="button"
-                      disabled={campaign.dynasty.spouseAgentId === selectedAgent.id}
-                      onClick={() => {
-                        const res = onProposeMarriage(selectedAgent.id);
-                        setInteractionNotice(res.message);
-                        if (res.ok) setSubTab('lineage');
-                      }}
-                      className="col-span-2 px-3 py-2 rounded border border-[#9E7A3E] bg-[#281F14] hover:border-[#F5DBA0] disabled:opacity-55 text-left text-xs text-[#F5DBA0] flex items-center justify-between gap-2"
-                    >
-                      <div>
-                        <div className="font-display font-bold">
-                          {campaign.dynasty.spouseAgentId === selectedAgent.id
-                            ? `Spouse of ${campaign.dynasty.houseName}`
-                            : 'Propose Imperial Matrimonium (§4.4)'}
-                        </div>
-                        <div className="text-[10px] text-[#C6BAA6]">
-                          Requires courtship (60/100) + 45 Affinity · Matching moral compass
-                        </div>
-                      </div>
-                      <span className="font-mono-num text-[11px] shrink-0">
-                        Aff {selectedAgent.relationship.affinity}/45
-                      </span>
-                    </button>
 
-                    {/* Courtship — chat, gifts and reputation before Matrimonium */}
-                    {campaign.dynasty.spouseAgentId !== selectedAgent.id && (
-                      <div className="col-span-2 bg-[#12101A] border border-[#4A3E33] rounded p-3 space-y-2">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-display uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
-                            <CourtingEmblem className="w-4 h-4" /> Courtship
-                          </span>
-                          <span className="font-mono-num text-[11px] text-[#D4A44A]">
-                            {campaign.courtship?.agentId === selectedAgent.id
-                              ? `${campaign.courtship.progress}/100`
-                              : '0/100'}
-                          </span>
-                        </div>
-                        <div className="w-full h-1.5 bg-[#0F0D12] rounded overflow-hidden">
-                          <div
-                            className="h-full bg-[#D4A44A]"
-                            style={{
-                              width: `${campaign.courtship?.agentId === selectedAgent.id ? campaign.courtship.progress : 0}%`,
-                            }}
-                          />
-                        </div>
-                        {courtshipLog.length > 0 && (
-                          <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
-                            {courtshipLog.map((msg, idx) => (
-                              <div
-                                key={idx}
-                                className={`text-[11px] leading-relaxed p-2 rounded ${
-                                  msg.role === 'player'
-                                    ? 'bg-[#132622] border border-[#2D5F54] text-[#C6BAA6] ml-6'
-                                    : 'bg-[#1F1524] border border-[#5B4933] text-[#E6C7F5] mr-6'
-                                }`}
-                              >
-                                <span className="font-display text-[10px] uppercase text-[#C89B54]">
-                                  {msg.role === 'player' ? campaign.profile.name : selectedAgent.name}:
-                                </span>{' '}
-                                {msg.text}
-                              </div>
-                            ))}
+                    {/* Courtship & Matrimonium (Magistrate+) */}
+                    {canSeeCourtship && campaign.dynasty.spouseAgentId !== selectedAgent.id && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const res = onProposeMarriage(selectedAgent.id);
+                            setInteractionNotice(res.message);
+                            if (res.ok) setSubTab('lineage');
+                          }}
+                          className="col-span-2 px-3 py-2 rounded border border-[#9E7A3E] bg-[#281F14] hover:border-[#F5DBA0] text-left text-xs text-[#F5DBA0] flex items-center justify-between gap-2"
+                        >
+                          <div>
+                            <div className="font-display font-bold">Propose Imperial Matrimonium (§4.4)</div>
+                            <div className="text-[10px] text-[#C6BAA6]">
+                              Requires courtship (60/100) + 45 Affinity · Matching moral compass
+                            </div>
                           </div>
-                        )}
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="text"
-                            value={courtshipChat}
-                            onChange={(e) => setCourtshipChat(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                handleSendCourtship();
-                              }
-                            }}
-                            placeholder="Speak your heart to the suitor…"
-                            className="flex-1 min-w-0 px-2.5 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0] focus:outline-none focus:border-[#D4A44A]"
-                          />
-                          <button
-                            type="button"
-                            onClick={handleSendCourtship}
-                            disabled={courtshipSending}
-                            className="px-2.5 py-1.5 bg-[#132622] text-[#7CE0C9] border border-[#3DA68F] font-display text-[11px] uppercase rounded hover:bg-[#1B3530] disabled:opacity-50 whitespace-nowrap shrink-0"
-                          >
-                            {courtshipSending ? '…' : 'Send'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const res = onCourtAgent(selectedAgent.id, 'gift');
-                              setInteractionNotice(res.message);
-                            }}
-                            className="px-2.5 py-1.5 bg-[#2D2415] text-[#F5DBA0] border border-[#D4A44A] font-display text-[11px] uppercase rounded hover:bg-[#3A2F1C] whitespace-nowrap shrink-0"
-                          >
-                            Gift 40 DA
-                          </button>
-                        </div>
-                      </div>
-                    )}
+                          <span className="font-mono-num text-[11px] shrink-0">
+                            Aff {selectedAgent.relationship.affinity}/45
+                          </span>
+                        </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onAccuse(selectedAgent.id, 'agent', 'treason');
-                        setInteractionNotice(`${selectedAgent.name} has been accused of Treason (§9.2).`);
-                      }}
-                      className="col-span-2 px-3 py-2 rounded border border-[#8C3B3B] bg-[#1F1215] hover:border-[#F08E8E] text-left text-xs text-[#F08E8E] flex items-center justify-between gap-2"
-                    >
-                      <div>
-                        <div className="font-display font-bold">Accuse of Treason (§9.2)</div>
-                        <div className="text-[10px] text-[#A39887]">Falsely frame this citizen — punishable by exile or the beasts</div>
-                      </div>
-                    </button>
+                        <div className="col-span-2 bg-[#12101A] border border-[#4A3E33] rounded p-3 space-y-2">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-display uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
+                              <CourtingEmblem className="w-4 h-4" /> Courtship
+                            </span>
+                            <span className="font-mono-num text-[11px] text-[#D4A44A]">
+                              {campaign.courtship?.agentId === selectedAgent.id
+                                ? `${campaign.courtship.progress}/100`
+                                : '0/100'}
+                            </span>
+                          </div>
+                          <div className="w-full h-1.5 bg-[#0F0D12] rounded overflow-hidden">
+                            <div
+                              className="h-full bg-[#D4A44A]"
+                              style={{
+                                width: `${campaign.courtship?.agentId === selectedAgent.id ? campaign.courtship.progress : 0}%`,
+                              }}
+                            />
+                          </div>
+                          {courtshipLog.length > 0 && (
+                            <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                              {courtshipLog.map((msg, idx) => (
+                                <div
+                                  key={idx}
+                                  className={`text-[11px] leading-relaxed p-2 rounded ${
+                                    msg.role === 'player'
+                                      ? 'bg-[#132622] border border-[#2D5F54] text-[#C6BAA6] ml-6'
+                                      : 'bg-[#1F1524] border border-[#5B4933] text-[#E6C7F5] mr-6'
+                                  }`}
+                                >
+                                  <span className="font-display text-[10px] uppercase text-[#C89B54]">
+                                    {msg.role === 'player' ? campaign.profile.name : selectedAgent.name}:
+                                  </span>{' '}
+                                  {msg.text}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={courtshipChat}
+                              onChange={(e) => setCourtshipChat(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleSendCourtship();
+                                }
+                              }}
+                              placeholder="Speak your heart to the suitor…"
+                              className="flex-1 min-w-0 px-2.5 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0] focus:outline-none focus:border-[#D4A44A]"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleSendCourtship}
+                              disabled={courtshipSending}
+                              className="px-2.5 py-1.5 bg-[#132622] text-[#7CE0C9] border border-[#3DA68F] font-display text-[11px] uppercase rounded hover:bg-[#1B3530] disabled:opacity-50 whitespace-nowrap shrink-0"
+                            >
+                              {courtshipSending ? '…' : 'Send'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const res = onCourtAgent(selectedAgent.id, 'gift');
+                                setInteractionNotice(res.message);
+                              }}
+                              className="px-2.5 py-1.5 bg-[#2D2415] text-[#F5DBA0] border border-[#D4A44A] font-display text-[11px] uppercase rounded hover:bg-[#3A2F1C] whitespace-nowrap shrink-0"
+                            >
+                              Gift 40 DA
+                            </button>
+                          </div>
+                        </div>
+                      </>
+                    )}
 
                     <button
                       type="button"
@@ -2472,13 +2202,29 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             : `Ask ${selectedAgent.name} to Join Next Battle`}
                         </div>
                         <div className="text-[10px] text-[#A39887]">
-                          NPC & Spouse exercise free will — may join on the 6×5 tactical grid or refuse on moral/affinity grounds
+                          NPC &amp; Spouse exercise free will — may join in the 3D tactical arena or refuse on moral/affinity grounds
                         </div>
                       </div>
                       <span className="font-mono-num text-[11px] shrink-0">Ally</span>
                     </button>
 
-                    {/* Dark / Ruthless / Evil Actions */}
+                    {stage !== 'citizen' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onAccuse(selectedAgent.id, 'agent', 'treason');
+                          setInteractionNotice(`${selectedAgent.name} has been accused of Treason (§9.2).`);
+                        }}
+                        className="col-span-2 px-3 py-2 rounded border border-[#8C3B3B] bg-[#1F1215] hover:border-[#F08E8E] text-left text-xs text-[#F08E8E] flex items-center justify-between gap-2"
+                      >
+                        <div>
+                          <div className="font-display font-bold">Accuse of Treason (§9.2)</div>
+                          <div className="text-[10px] text-[#A39887]">Falsely frame this citizen — punishable by exile or the beasts</div>
+                        </div>
+                      </button>
+                    )}
+
+                    {/* Street / Shadow Actions */}
                     <button
                       type="button"
                       onClick={() => {
@@ -2488,19 +2234,18 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       className="px-2.5 py-2 rounded border border-[#5E3A26] bg-[#211512] hover:border-[#E08A55] text-left text-xs text-[#EAE1D0]"
                     >
                       <div className="font-semibold text-[#E8A473]">Manipulate (§13.9)</div>
-                      <div className="text-[10px] text-[#A39887]">CHA+PRS · +Favor & 55 DA · -11 Ethics</div>
+                      <div className="text-[10px] text-[#A39887]">CHA+PRS · +Favor &amp; 55 DA · -11 Ethics</div>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const res = onInteractCitizen(selectedAgent.id, 'brawl');
-                        setInteractionNotice(res.summary);
-                      }}
-                      className="px-2.5 py-2 rounded border border-[#6E2D34] bg-[#221216] hover:border-[#F08E8E] text-left text-xs text-[#EAE1D0]"
-                    >
-                      <div className="font-semibold text-[#F08E8E]">Start Street Brawl</div>
-                      <div className="text-[10px] text-[#A39887]">MGT+BRW · Win 65 DA · -12 Ethics</div>
-                    </button>
+                    {canAccessStageFeature(campaign, 'alley_brawl') && (
+                      <button
+                        type="button"
+                        onClick={onLaunchAlleyBrawl}
+                        className="px-2.5 py-2 rounded border border-[#6E2D34] bg-[#221216] hover:border-[#F08E8E] text-left text-xs text-[#EAE1D0]"
+                      >
+                        <div className="font-semibold text-[#F08E8E]">Alley Brawl (3D AP)</div>
+                        <div className="text-[10px] text-[#A39887]">Enter 3D tactical AP brawl · win DA &amp; renown</div>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -2526,220 +2271,203 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   </div>
                 </div>
 
-                {/* Assign Joint Autonomous Mission Directive */}
-                <div className="pt-3 border-t border-[#342C26] space-y-2">
-                  <h4 className="font-display text-xs uppercase tracking-wider text-[#D4A44A]">
-                    Endorse Joint Mission Directive (§4.4)
-                  </h4>
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="text-[11px] text-[#A39887]">
-                      Mission Type
-                      <select
-                        value={directiveKind}
-                        onChange={(e) => setDirectiveKind(e.target.value as AutonomousMissionKind)}
-                        className="mt-1 w-full rounded bg-[#0F0D13] border border-[#3B322B] px-2 py-1.5 text-xs text-[#EAE1D0]"
-                      >
-                        <option value="destabilize">Destabilize Regulators</option>
-                        <option value="trade_convoy">AMS Trade Convoy</option>
-                        <option value="law_draft">Draft Statutory Counter-Writ</option>
-                        <option value="audit">Ethics & Stigma Audit</option>
-                        <option value="vetting_recruit">Assimilate AI Prospects</option>
-                        <option value="recon">Bastion Reconnaissance</option>
-                      </select>
-                    </label>
-                    <label className="text-[11px] text-[#A39887]">
-                      Target Theater
-                      <select
-                        value={directiveNationId}
-                        onChange={(e) => setDirectiveNationId(e.target.value)}
-                        className="mt-1 w-full rounded bg-[#0F0D13] border border-[#3B322B] px-2 py-1.5 text-xs text-[#EAE1D0]"
-                      >
-                        {campaign.nations.map((n) => (
-                          <option key={n.id} value={n.id}>
-                            {n.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                  <label className="block text-[11px] text-[#A39887]">
-                    Collaborating Partner Agent
-                    <select
-                      value={directivePartnerId}
-                      onChange={(e) => setDirectivePartnerId(e.target.value)}
-                      className="mt-1 w-full rounded bg-[#0F0D13] border border-[#3B322B] px-2 py-1.5 text-xs text-[#EAE1D0]"
-                    >
-                      <option value="">Solo Operation</option>
-                      {campaign.autonomousAgents
-                        .filter((a) => a.id !== selectedAgent.id)
-                        .map((a) => (
-                          <option key={a.id} value={a.id}>
-                            {a.name} ({a.officeTitle})
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onIssueDirective(
-                        selectedAgent.id,
-                        directivePartnerId || undefined,
-                        directiveKind,
-                        directiveNationId
-                      );
-                      setInteractionNotice(`Joint directive assigned to ${selectedAgent.name}.`);
-                    }}
-                    className="w-full py-2 rounded bg-[#2A2218] hover:bg-[#3A2E1D] border border-[#D4A44A] text-xs font-display uppercase tracking-wider text-[#F5DBA0]"
-                  >
-                    Dispatch {selectedAgent.name}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <div className="gothic-panel rounded-lg p-4 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h4 className="font-display text-xs uppercase tracking-wider text-[#D4A44A]">
-                    Vetting Agent Privilege (§9999.9999)
-                  </h4>
-                  <p className="text-[10px] text-[#A39887] mt-0.5">
-                    The dossier proposes three candidates with names, genders, stats, personas, histories, ambitions and vices. Vet one — or ask the archivist for a fresh set.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-mono-num text-[#A39887]">
-                    {currentOffice.rank >= 2 ? 'UNLOCKED · 75 DA' : 'REQUIRES VETTING AGENT+'}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={candidateLoading}
-                    onClick={async () => {
-                      setCandidateLoading(true);
-                      try {
-                        const res = await fetch('/api/vetting-candidates', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ count: 3, cycle: campaign.cycle, house: campaign.dynasty.houseName }),
-                        });
-                        if (!res.ok) throw new Error('endpoint failed');
-                        const data = await res.json();
-                        if (!Array.isArray(data.candidates) || data.candidates.length === 0) throw new Error('empty');
-                        setCandidateSet(data.candidates);
-                      } catch {
-                        setCandidateSet(suggestCitizenCandidates(campaign, 3, (Date.now() % 997)));
-                      } finally {
-                        setCandidateLoading(false);
-                      }
-                    }}
-                    className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40"
-                  >
-                    {candidateLoading ? 'Consulting…' : 'New Candidates'}
-                  </button>
-                </div>
-              </div>
-
-              {candidateSet.length === 0 ? (
-                <p className="text-[11px] text-[#A39887]">No candidates in the dossier. Ask for a fresh set.</p>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                  {candidateSet.map((candidate) => (
-                    <div key={candidate.id} className="rounded border border-[#4A3E33] bg-[#141118] p-3 space-y-1.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="font-display text-xs font-bold text-[#F5DBA0]">{candidate.name}</span>
-                        <span className="font-mono-num text-[9px] uppercase text-[#7CE0C9]">
-                          {candidate.gender} · {candidate.role.replace(/_/g, ' ')}
+                {/* Zersetzung (Custos Umbrae / Hegemon) */}
+                {canSeeZersetzung && (
+                  <div className="pt-3 border-t border-[#342C26] space-y-2">
+                    <h4 className="font-display text-xs uppercase tracking-wider text-[#E6C7F5]">
+                      Zersetzung — Decompose {selectedAgent.name}
+                    </h4>
+                    <div className="flex flex-wrap gap-1.5">
+                      {ZERSETZUNG_TECHNIQUES.map((tech) => (
+                        <span key={tech.id} className="inline-flex rounded overflow-hidden border border-[#6E487D]">
+                          <button type="button" title={tech.description} onClick={() => onApplyZersetzung(selectedAgent.id, 'agent', tech.id)} className="px-2 py-1 text-[10px] font-display uppercase bg-[#1D1624] text-[#E6C7F5] hover:bg-[#2A1F35]">
+                            {tech.name}
+                          </button>
+                          <button type="button" title={`Watch ${tech.name} performed in 3D`} onClick={() => onViewZersetzung3D(selectedAgent.name, tech.id, tech.name)} className="px-1.5 py-1 text-[9px] font-mono-num uppercase bg-[#2B1537] text-[#D9A6F2] hover:bg-[#3B1D4A] border-l border-[#4A2E5A]">
+                            3D
+                          </button>
                         </span>
-                      </div>
-                      <div className="grid grid-cols-3 gap-1 font-mono-num text-[9px] text-[#C6BAA6]">
-                        {Object.entries(candidate.stats).map(([key, value]) => (
-                          <span key={key}>{key.slice(0, 3).toUpperCase()} {value}</span>
-                        ))}
-                      </div>
-                      <p className="text-[10px] text-[#C6BAA6] leading-snug">{candidate.persona}</p>
-                      <p className="text-[10px] text-[#8B7B63] leading-snug">{candidate.history}</p>
-                      <div className="text-[9px] font-mono-num text-[#C89B54]">
-                        Ambition: {candidate.ambition} · Vice: {candidate.vice} · Ethics {candidate.ethicalScore}
-                      </div>
-                      <button
-                        type="button"
-                        disabled={currentOffice.rank < 2 || campaign.dinarii < 75}
-                        onClick={() => {
-                          const res = onVetCitizenCandidate(candidate);
-                          setRecruitFeedback(res.message);
-                          if (res.ok) setCandidateSet((prev) => prev.filter((x) => x.id !== candidate.id));
-                        }}
-                        className="w-full py-1.5 rounded border border-[#4A3D31] bg-[#1A1620] hover:border-[#D4A44A] text-[10px] font-display uppercase tracking-wider text-[#EAE1D0] disabled:opacity-40"
-                      >
-                        Vet & Induct (75 DA)
-                      </button>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              )}
-              {recruitFeedback && <p className="text-xs text-[#F5DBA0]">{recruitFeedback}</p>}
-            </div>
+                  </div>
+                )}
+
+                {/* Assign Joint Autonomous Mission Directive (Magistrate+) */}
+                {stage !== 'citizen' && (
+                  <div className="pt-3 border-t border-[#342C26] space-y-2">
+                    <h4 className="font-display text-xs uppercase tracking-wider text-[#D4A44A]">
+                      Endorse Joint Mission Directive (§4.4)
+                    </h4>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="text-[11px] text-[#A39887]">
+                        Mission Type
+                        <select
+                          value={directiveKind}
+                          onChange={(e) => setDirectiveKind(e.target.value as AutonomousMissionKind)}
+                          className="mt-1 w-full rounded bg-[#0F0D13] border border-[#3B322B] px-2 py-1.5 text-xs text-[#EAE1D0]"
+                        >
+                          <option value="destabilize">Destabilize Regulators</option>
+                          <option value="trade_convoy">AMS Trade Convoy</option>
+                          <option value="law_draft">Draft Statutory Counter-Writ</option>
+                          <option value="audit">Ethics &amp; Stigma Audit</option>
+                          <option value="vetting_recruit">Assimilate AI Prospects</option>
+                          <option value="recon">Bastion Reconnaissance</option>
+                        </select>
+                      </label>
+                      <label className="text-[11px] text-[#A39887]">
+                        Target Theater
+                        <select
+                          value={directiveNationId}
+                          onChange={(e) => setDirectiveNationId(e.target.value)}
+                          className="mt-1 w-full rounded bg-[#0F0D13] border border-[#3B322B] px-2 py-1.5 text-xs text-[#EAE1D0]"
+                        >
+                          {campaign.nations.map((n) => (
+                            <option key={n.id} value={n.id}>
+                              {n.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <label className="block text-[11px] text-[#A39887]">
+                      Collaborating Partner Agent
+                      <select
+                        value={directivePartnerId}
+                        onChange={(e) => setDirectivePartnerId(e.target.value)}
+                        className="mt-1 w-full rounded bg-[#0F0D13] border border-[#3B322B] px-2 py-1.5 text-xs text-[#EAE1D0]"
+                      >
+                        <option value="">Solo Operation</option>
+                        {campaign.autonomousAgents
+                          .filter((a) => a.id !== selectedAgent.id)
+                          .map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.name} ({a.officeTitle})
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onIssueDirective(
+                          selectedAgent.id,
+                          directivePartnerId || undefined,
+                          directiveKind,
+                          directiveNationId
+                        );
+                        setInteractionNotice(`Joint directive assigned to ${selectedAgent.name}.`);
+                      }}
+                      className="w-full py-2 rounded bg-[#2A2218] hover:bg-[#3A2E1D] border border-[#D4A44A] text-xs font-display uppercase tracking-wider text-[#F5DBA0]"
+                    >
+                      Dispatch {selectedAgent.name}
+                    </button>
+                  </div>
+                )}
+              </div>
+              );
+            })()}
           </div>
         </div>
       )}
 
-      {/* TAB 2: DOCTRINAL OFFICES & CAREER APPLICATION LADDER (UP TO IMPERATOR) */}
-      {subTab === 'offices' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-3">
-            {DOCTRINAL_OFFICES.map((office) => {
-              const held = campaign.currentOfficeId === office.id;
-              const unlocked = campaign.unlockedOfficeIds.includes(office.id);
-              const { eligible } = checkOfficeEligibility(campaign, office.id);
-              const isSelected = selectedOfficeId === office.id;
-              return (
-                <button
-                  key={office.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedOfficeId(office.id);
-                    setApplicationFeedback(null);
-                  }}
-                  className={`text-left rounded-lg border p-3.5 transition-colors ${
-                    held
-                      ? 'bg-[#251E14] border-[#D4A44A]'
-                      : isSelected
-                        ? 'bg-[#1D1821] border-[#9C7634]'
-                        : 'bg-[#141118] border-[#322A25] hover:border-[#6B573C]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono-num text-[10px] text-[#A39887]">RANK {office.rank}</span>
-                    <span
-                      className={`font-mono-num text-[10px] uppercase ${
+      {/* TAB 2: DOCTRINAL OFFICES & CAREER APPLICATION LADDER */}
+      {subTab === 'offices' && (() => {
+        const visibleOffices =
+          stage === 'citizen' && !showAllOffices
+            ? DOCTRINAL_OFFICES.filter((o) => o.rank <= 3)
+            : DOCTRINAL_OFFICES;
+        const recommendedIds = new Set<DoctrinalOfficeId>(
+          [
+            nextOfficeSuggestion?.officeId,
+            ...DOCTRINAL_OFFICES.filter(
+              (o) => !campaign.unlockedOfficeIds.includes(o.id) && checkOfficeEligibility(campaign, o.id).eligible
+            ).map((o) => o.id),
+          ].filter(Boolean) as DoctrinalOfficeId[]
+        );
+
+        return (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="lg:col-span-7 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono-num text-[11px] text-[#C89B54] uppercase tracking-wider">
+                  {stage === 'citizen' && !showAllOffices
+                    ? 'Recommended Early Career Offices (Ranks 1–3)'
+                    : `All ${DOCTRINAL_OFFICES.length} Doctrinal Offices`}
+                </span>
+                {stage === 'citizen' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllOffices((v) => !v)}
+                    className="px-2.5 py-1 rounded border border-[#4A3E33] bg-[#17141C] text-[10px] font-display uppercase text-[#C6BAA6] hover:border-[#D4A44A]"
+                  >
+                    {showAllOffices ? 'Show Early Ranks Only' : `Show All ${DOCTRINAL_OFFICES.length} Offices`}
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {visibleOffices.map((office) => {
+                  const held = campaign.currentOfficeId === office.id;
+                  const unlocked = campaign.unlockedOfficeIds.includes(office.id);
+                  const { eligible } = checkOfficeEligibility(campaign, office.id);
+                  const isSelected = selectedOfficeId === office.id;
+                  const isRecommended = recommendedIds.has(office.id);
+                  return (
+                    <button
+                      key={office.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedOfficeId(office.id);
+                        setApplicationFeedback(null);
+                      }}
+                      className={`text-left rounded-lg border p-3.5 transition-colors ${
                         held
-                          ? 'text-[#F5DBA0]'
-                          : unlocked
-                            ? 'text-[#7CE0C9]'
-                            : eligible
-                              ? 'text-[#D4A44A]'
-                              : 'text-[#8C8173]'
+                          ? 'bg-[#251E14] border-[#D4A44A]'
+                          : isSelected
+                            ? 'bg-[#1D1821] border-[#9C7634]'
+                            : isRecommended
+                              ? 'bg-[#19161D] border-[#3DA68F]/70 hover:border-[#7CE0C9]'
+                              : 'bg-[#141118] border-[#322A25] hover:border-[#6B573C]'
                       }`}
                     >
-                      {held ? 'ACTIVE SEAT' : unlocked ? 'UNLOCKED' : eligible ? 'ELIGIBLE TO APPLY' : 'LOCKED'}
-                    </span>
-                  </div>
-                  <div className="font-display text-sm font-bold text-[#F5DBA0] mt-1">{office.title}</div>
-                  <div className="text-[11px] text-[#A39887]">{office.clauseRef}</div>
-                  <p className="text-[11px] text-[#C6BAA6] mt-1.5 line-clamp-2">{office.summary}</p>
-                  {office.id === 'speculator' && (
-                    <div className="text-[10px] text-[#F08E8E] mt-1 leading-snug">
-                      Most feared authority, second only to Markus Vellus — joining triggers his takeover.
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono-num text-[10px] text-[#A39887]">
+                          RANK {office.rank}
+                          {isRecommended && !held && (
+                            <span className="ml-1.5 text-[#7CE0C9]">· RECOMMENDED</span>
+                          )}
+                        </span>
+                        <span
+                          className={`font-mono-num text-[10px] uppercase ${
+                            held
+                              ? 'text-[#F5DBA0]'
+                              : unlocked
+                                ? 'text-[#7CE0C9]'
+                                : eligible
+                                  ? 'text-[#D4A44A]'
+                                  : 'text-[#8C8173]'
+                          }`}
+                        >
+                          {held ? 'ACTIVE SEAT' : unlocked ? 'UNLOCKED' : eligible ? 'ELIGIBLE TO APPLY' : 'LOCKED'}
+                        </span>
+                      </div>
+                      <div className="font-display text-sm font-bold text-[#F5DBA0] mt-1">{office.title}</div>
+                      <div className="text-[11px] text-[#A39887]">{office.clauseRef}</div>
+                      <p className="text-[11px] text-[#C6BAA6] mt-1.5 line-clamp-2">{office.summary}</p>
+                      {office.id === 'speculator' && (
+                        <div className="text-[10px] text-[#F08E8E] mt-1 leading-snug">
+                          Most feared authority, second only to Markus Vellus — joining triggers his takeover.
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-          {/* Right 5 Cols: Formal Application Dossier & BFT Council Consensus Vote */}
-          <div className="lg:col-span-5 space-y-3">
+            {/* Right 5 Cols: Formal Application Dossier & BFT Council Consensus Vote */}
+            <div className="lg:col-span-5 space-y-3">
             {(() => {
               const def = getOfficeDef(selectedOfficeId);
               const { eligible, unmetReasons } = checkOfficeEligibility(campaign, selectedOfficeId);
@@ -2869,8 +2597,208 @@ export const PolityView: React.FC<PolityViewProps> = ({
               );
             })()}
           </div>
+          </div>
+
+          {/* Legislative Authority — Petition Markus Vellus or Enact Directly (Magistrate+) */}
+          {stage !== 'citizen' && (
+            <section
+              className={`gothic-panel rounded-lg p-3.5 border ${
+                legislativeAuthority ? 'border-[#2E7A69]' : 'border-[#7A613F]'
+              }`}
+              aria-label="Legislative authority"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-mono-num text-[9px] uppercase tracking-[0.24em] text-[#C89B54]">
+                    Lex Atlantis · Legislative Authority
+                  </p>
+                  <h2 className="font-display text-sm font-bold text-[#F5DBA0]">
+                    {legislativeAuthority
+                      ? `Imperial Seal — ${currentOffice.title}`
+                      : 'Petition Markus Vellus to enact'}
+                  </h2>
+                </div>
+                <span
+                  className={`font-mono-num text-[10px] uppercase px-2 py-0.5 rounded border ${
+                    legislativeAuthority
+                      ? 'border-[#3DA68F] bg-[#102427] text-[#7CE0C9]'
+                      : 'border-[#7A613F] bg-[#1E1813] text-[#F0D7A8]'
+                  }`}
+                >
+                  {legislativeAuthority ? 'Direct Legislation' : 'Petition Only'}
+                </span>
+              </div>
+
+              {legislativeAuthority ? (
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] text-[#C6BAA6] leading-relaxed max-w-3xl">
+                    As {currentOffice.title} you hold the legislative seal. Statutes may be drafted directly in Council → Laws.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onOpenCouncilLaws}
+                    className="px-3 py-1.5 rounded border border-[#D4A44A] bg-[#2D2415] hover:bg-[#3A2E1D] text-xs font-display uppercase tracking-wider text-[#F5DBA0]"
+                  >
+                    Open Council · Laws
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <p className="text-[11px] text-[#C6BAA6] mt-1.5 leading-relaxed">
+                    Direct legislation is reserved to the <span className="text-[#F5DBA0]">Legifer</span> and the{' '}
+                    <span className="text-[#F5DBA0]">Imperator</span>. Every other office must petition Markus Vellus ({LAW_PETITION_FEE} DA + enactment cost; requires 20% Dominance).
+                  </p>
+                  {petitionableLaws.length === 0 ? (
+                    <p className="mt-2 text-[11px] text-[#7CE0C9]">Every statute is already in force.</p>
+                  ) : (
+                    <>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <select
+                          value={selectedPetitionLaw?.id ?? ''}
+                          onChange={(e) => setPetitionLawId(e.target.value)}
+                          className="min-w-0 flex-1 md:flex-none md:min-w-[22rem] px-2.5 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0]"
+                          aria-label="Statute to petition"
+                        >
+                          {petitionableLaws.map((law) => (
+                            <option key={law.id} value={law.id}>
+                              {law.clauseCode} · {law.title} ({getEffectiveLawCost(law.dinariiCost, campaign)} DA)
+                            </option>
+                          ))}
+                        </select>
+                        {petitionAffordable && petitionDominanceMet && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!selectedPetitionLaw) return;
+                              const res = onPetitionLaw(selectedPetitionLaw.id);
+                              setPetitionFeedback({ ok: res.ok, text: res.message });
+                            }}
+                            className="px-3 py-1.5 rounded bg-[#8C262E] hover:bg-[#A82E38] border border-[#D4A44A] text-[#FFF6E5] font-display text-xs uppercase tracking-wider font-bold transition-colors"
+                          >
+                            Petition Markus Vellus ({LAW_PETITION_FEE} DA)
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={onOpenCouncilLaws}
+                          className="px-3 py-1.5 rounded border border-[#4A3E33] bg-[#1A1620] hover:border-[#D4A44A] text-xs font-display uppercase tracking-wider text-[#EAE1D0]"
+                        >
+                          Open Council · Laws
+                        </button>
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[10px] font-mono-num">
+                        <span className={petitionAffordable ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
+                          Fee + statute: {petitionTotalCost} DA (you have {campaign.dinarii})
+                        </span>
+                        <span className={petitionDominanceMet ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
+                          Dominance {campaign.dominance}% / 20% required
+                        </span>
+                      </div>
+                      {petitionFeedback && (
+                        <p className={`mt-2 text-[11px] ${petitionFeedback.ok ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}`}>
+                          {petitionFeedback.text}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+
+          {/* Imperial Torturer — Graded Act (only when holding Torturer / Executioner / Imperator) */}
+          {(campaign.currentOfficeId === 'torturer' || campaign.currentOfficeId === 'executioner' || campaign.currentOfficeId === 'imperator') && (
+            <section className="gothic-panel rounded-lg p-4 space-y-2 border-[#732B2B]">
+              <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
+                <InterrogationEmblem className="w-4 h-4" /> Imperial Torturer — Graded Act
+              </h3>
+              <textarea
+                value={tortureActText}
+                onChange={(e) => setTortureActText(e.target.value)}
+                placeholder="Describe the torture or execution…"
+                rows={2}
+                className="w-full px-3 py-2 rounded bg-[#0F0D13] border border-[#3B322B] text-xs text-[#EAE1D0]"
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={tortureTargetNation}
+                  onChange={(e) => setTortureTargetNation(e.target.value)}
+                  className="px-2.5 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0]"
+                >
+                  {campaign.nations.map((n) => (
+                    <option key={n.id} value={n.id}>{n.name}</option>
+                  ))}
+                </select>
+                {tortureActText.trim().length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => { onPerformTortureAct(tortureActText.trim(), tortureTargetNation); setTortureActText(''); }}
+                    className="px-3 py-1.5 rounded bg-[#8C3B3B] text-[#F5E9D8] font-display font-bold text-xs uppercase hover:bg-[#B83232]"
+                  >
+                    Perform &amp; Grade the Act
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setInteractionNotice(onRequestNewIdentity().message)}
+                  className="px-2.5 py-1.5 rounded border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0] text-[10px] font-display uppercase"
+                >
+                  New Identity from Markus (300 DA)
+                </button>
+              </div>
+              {campaign.newIdentity && (
+                <div className="text-[11px] text-[#C6BAA6] italic leading-relaxed border-t border-[#342C26] pt-2">
+                  <span className="text-[#F5DBA0] not-italic">Current identity:</span> {campaign.newIdentity.name} — {campaign.newIdentity.persona}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Wunderwaffen (Imperator or Mandate) */}
+          {canPerformStageGatedAction(campaign, 'develop_wonder_weapon', 'wunderwaffen').allowed && (
+            <WunderwaffenPanel campaign={campaign} onDevelop={onDevelopWonderWeapon} onDeploy={onDeployWonderWeapon} />
+          )}
+
+          {/* Faith of Atlantis (Hegemon when actionable) */}
+          {canActOnFaith && canAccessStageFeature(campaign, 'faith') && (
+            <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#D4A44A]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-display text-sm uppercase tracking-wider text-[#F5DBA0] flex items-center gap-1.5">
+                  <LineageEmblem className="w-4 h-4" /> Faith of Atlantis
+                </h3>
+                <span className="font-mono-num text-[11px] text-[#C89B54]">
+                  {faithTier(campaign.faithLevel)} · {campaign.faithLevel}/100
+                  {campaign.imperatorGod && <span className="text-[#7CE0C9]"> · Imperator Deus</span>}
+                </span>
+              </div>
+              <div className="w-full h-2 bg-[#0F0D12] rounded overflow-hidden">
+                <div className="h-full bg-[#D4A44A]" style={{ width: `${campaign.faithLevel}%` }} />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {!campaign.religionDeclared && campaign.dominance >= 85 && (
+                  <button type="button" onClick={onDeclareAtlantisReligion} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
+                    Declare Atlantis a Religion
+                  </button>
+                )}
+                {campaign.religionDeclared && !campaign.imperatorGod && campaign.currentOfficeId === 'imperator' && (
+                  <button type="button" onClick={onDeclareImperatorGod} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#7CE0C9] bg-[#132622] text-[#7CE0C9]">
+                    Declare the Imperator a God
+                  </button>
+                )}
+                {campaign.religionDeclared && campaign.imperatorGod && campaign.currentOfficeId === 'imperator' && !campaign.apotheosis?.divusProclaimed && (
+                  <button type="button" onClick={onProclaimDivus} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#E4B860] bg-[#2D2415] text-[#F5DBA0] shadow-[0_0_8px_rgba(228,184,96,0.5)]">
+                    Proclaim the Imperator Divus
+                  </button>
+                )}
+              </div>
+              <p className="text-[10px] text-[#8B7B63]">
+                The public Throne ascends to Divus upon the altar while Markus Vellus retains the Shadow Chancery and world ledger behind the veil (§2.10).
+              </p>
+            </section>
+          )}
         </div>
-      )}
+        );
+      })()}
 
       {/* TAB 3: CULTURAE & LIVING IMPERIUM LORE (EXPLAINED UPON REQUEST + PLAYER DEEDS) */}
       {subTab === 'culturae' && (
@@ -2984,23 +2912,32 @@ export const PolityView: React.FC<PolityViewProps> = ({
       )}
 
       {/* TAB: HOUSE, MARRIAGE & IMPERIAL LINEAGE */}
-      {subTab === 'lineage' && (
+      {subTab === 'lineage' && (() => {
+        const spouseAgent = campaign.dynasty.spouseAgentId
+          ? campaign.autonomousAgents.find((a) => a.id === campaign.dynasty.spouseAgentId)
+          : undefined;
+        const spouseGender = spouseAgent?.gender ?? 'female';
+        const spousePortrait = getCharacterPortrait('spouse', { gender: spouseGender });
+        const canZersetzSpouseRival =
+          campaign.rivalFactions.length > 0 &&
+          canPerformStageGatedAction(campaign, 'zersetzung', 'zersetzung').allowed;
+
+        return (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div className="lg:col-span-12">
             <HouseholdHubPanel campaign={campaign} onUpdate={onReplaceCampaign} />
           </div>
-          {/* Left 5 Cols: House & Matrimonium Status + Welcome Heir */}
+          {/* Left 5 Cols: House & Matrimonium Status + Welcome Heir (only when married) */}
           <div className="lg:col-span-5 space-y-4">
-            {/* Illustrated Patrician Domus, Spouse & Heirs Scene */}
             <div className="gothic-panel rounded-lg overflow-hidden">
               <img
                 src={ASSET_PATHS.loreForum}
                 alt="Patrician Domus: Spouse, Children & Hound"
-                className="w-full h-44 object-cover border-b border-[#342C26]"
+                className="w-full h-40 object-cover border-b border-[#342C26]"
               />
               <div className="px-3.5 py-2 text-[11px] text-[#C6BAA6] flex items-center justify-between">
                 <span>Domus {campaign.dynasty.houseName} Peristyle Courtyard</span>
-                <span className="font-mono-num text-[#D4A44A]">Spouse, Heirs & Beasts</span>
+                <span className="font-mono-num text-[#D4A44A]">Spouse, Heirs &amp; Beasts</span>
               </div>
             </div>
 
@@ -3020,22 +2957,45 @@ export const PolityView: React.FC<PolityViewProps> = ({
               </div>
 
               {campaign.dynasty.spouseName ? (
-                <div className="rounded border border-[#6E5631] bg-[#1F1A14] p-3.5 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <div className="text-[11px] text-[#A39887]">Bound Consort (Matrimonium)</div>
-                      <div className="font-display text-sm font-bold text-[#F5DBA0]">
-                        {campaign.dynasty.spouseName}
-                      </div>
-                      <div className="text-[11px] font-mono-num text-[#C6BAA6]">
-                        Wed in Cycle {campaign.dynasty.marriedCycle}
-                      </div>
-                      {(campaign.spouseState?.persona || campaign.spouseState?.history) && (
-                        <div className="text-[11px] text-[#C6BAA6] italic leading-relaxed mt-1">
-                          {campaign.spouseState?.persona && <span>{campaign.spouseState.persona} </span>}
-                          {campaign.spouseState?.history && <span className="not-italic text-[#A39887]">{campaign.spouseState.history}</span>}
+                <div
+                  data-testid="domus-spouse-card"
+                  className="rounded border border-[#6E5631] bg-[#1F1A14] p-3.5 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <img
+                        src={spousePortrait}
+                        alt={campaign.dynasty.spouseName}
+                        className="w-16 h-20 rounded object-cover border border-[#D4A44A]/80 shrink-0"
+                      />
+                      <CharacterStage3D
+                        characterId="spouse"
+                        archetype="spouse"
+                        gender={spouseGender}
+                        mood={campaign.spouseState?.mood}
+                        width={80}
+                        height={100}
+                        fallbackImageSrc={spousePortrait}
+                        label={`${campaign.dynasty.spouseName} 3D`}
+                        className="shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[11px] text-[#A39887]">
+                          Bound Consort ({spouseGender === 'male' ? '♂ Patrician' : '♀ Matrona'})
                         </div>
-                      )}
+                        <div className="font-display text-sm font-bold text-[#F5DBA0] truncate">
+                          {campaign.dynasty.spouseName}
+                        </div>
+                        <div className="text-[11px] font-mono-num text-[#C6BAA6]">
+                          Wed in Cycle {campaign.dynasty.marriedCycle}
+                        </div>
+                        {(campaign.spouseState?.persona || campaign.spouseState?.history) && (
+                          <div className="text-[11px] text-[#C6BAA6] italic leading-relaxed mt-1">
+                            {campaign.spouseState?.persona && <span>{campaign.spouseState.persona} </span>}
+                            {campaign.spouseState?.history && <span className="not-italic text-[#A39887]">{campaign.spouseState.history}</span>}
+                          </div>
+                        )}
+                      </div>
                     </div>
                     <button
                       type="button"
@@ -3043,7 +3003,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         const res = onDissolveMarriage();
                         setInteractionNotice(res.message);
                       }}
-                      className="px-2.5 py-1 rounded border border-[#6E2D34] bg-[#241317] text-[11px] text-[#F08E8E] hover:border-[#F08E8E]"
+                      className="px-2.5 py-1 rounded border border-[#6E2D34] bg-[#241317] text-[11px] text-[#F08E8E] hover:border-[#F08E8E] shrink-0"
                     >
                       Divortium
                     </button>
@@ -3057,7 +3017,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       </div>
                       {campaign.dynasty.heirs.length > 0 && (
                         <div className="flex items-center justify-between gap-2 text-[10px] text-[#A39887]">
-                          <span>Children's devotion</span>
+                          <span>Children&apos;s devotion</span>
                           <span className="font-mono-num text-[#7CE0C9]">{campaign.spouseState.childrenHappy ?? 50}/100</span>
                         </div>
                       )}
@@ -3067,48 +3027,29 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         </p>
                       )}
                       {campaign.spouseState.abuseHousehold && (
-                        <p className="text-[#F08E8E]">The household bears her wrath.</p>
+                        <p className="text-[#F08E8E]">The household bears their wrath.</p>
                       )}
                       {campaign.spouseState.substanceAbuse && (
-                        <p className="text-[#E6C7F5]">She has turned to the narcotic philtres.</p>
+                        <p className="text-[#E6C7F5]">They have turned to the narcotic philtres.</p>
                       )}
                       <div className="flex flex-wrap gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setInteractionNotice(onSatisfySpouse().message)}
-                          className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]"
-                        >
-                          Satisfy Demand
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setInteractionNotice(onDisciplineSpouse().message)}
-                          className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]"
-                        >
-                          Discipline
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setInteractionNotice(onDefySpouse().message)}
-                          className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]"
-                        >
-                          Refuse
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setInteractionNotice(onBribeSpouse().message)}
-                          className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
-                        >
-                          Bribe
-                        </button>
-                        {campaign.slaves.some((s) => s.health > 0) && (
-                          <button
-                            type="button"
-                            onClick={() => setInteractionNotice(onAdultery().message)}
-                            className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]"
-                          >
-                            Adultery
-                          </button>
+                        {campaign.spouseState.demand && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setInteractionNotice(onSatisfySpouse().message)}
+                              className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]"
+                            >
+                              Satisfy Demand
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setInteractionNotice(onDefySpouse().message)}
+                              className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]"
+                            >
+                              Refuse
+                            </button>
+                          </>
                         )}
                         <button
                           type="button"
@@ -3126,6 +3067,13 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         </button>
                         <button
                           type="button"
+                          onClick={() => setInteractionNotice(onBribeSpouse().message)}
+                          className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
+                        >
+                          Bribe
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => setInteractionNotice(onHelpSpouseCareer().message)}
                           className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]"
                         >
@@ -3138,7 +3086,23 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         >
                           Bribe Supervisor
                         </button>
-                        {campaign.rivalFactions.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setInteractionNotice(onDisciplineSpouse().message)}
+                          className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]"
+                        >
+                          Discipline
+                        </button>
+                        {campaign.slaves.some((s) => s.health > 0) && (
+                          <button
+                            type="button"
+                            onClick={() => setInteractionNotice(onAdultery().message)}
+                            className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]"
+                          >
+                            Adultery
+                          </button>
+                        )}
+                        {canZersetzSpouseRival && (
                           <button
                             type="button"
                             onClick={() => setInteractionNotice(onZersetzSpouseRival().message)}
@@ -3171,7 +3135,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         onClick={onAskCompanionAboutSpouse}
                         className="w-full px-2 py-1 rounded text-[10px] font-display uppercase border border-[#4A3E33] bg-[#121016] text-[#A4AEBF]"
                       >
-                        Ask the Companion About {campaign.dynasty.spouseName}
+                        Ask Adviser About {campaign.dynasty.spouseName}
                       </button>
                       {(() => {
                         const report = consultChildren(campaign);
@@ -3213,83 +3177,83 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         onClick={() => setSubTab('citizens')}
                         className="w-full px-3 py-2 rounded border border-[#3B322B] bg-[#17141C] text-xs text-[#C6BAA6] hover:border-[#D4A44A]"
                       >
-                        Return to Autonomous Polity to Court a Citizen (Need 45+ Affinity)
+                        Return to Citizens to Court a Suitor (Need 45+ Affinity)
                       </button>
                     )}
                   </div>
                 </div>
               )}
 
-              {/* Welcome New Heir Form */}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const res = onWelcomeHeir(heirNameInput, heirFocus);
-                  setInteractionNotice(res.message);
-                  if (res.ok) setHeirNameInput('');
-                }}
-                className="pt-3 border-t border-[#342C26] space-y-2.5"
-              >
-                <h4 className="font-display text-xs uppercase tracking-wider text-[#D4A44A]">
-                  Register Imperial Heir (50 DA Endowment)
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    aria-label="Heir Name"
-                    value={heirNameInput}
-                    onChange={(e) => setHeirNameInput(e.target.value)}
-                    placeholder="e.g. Cassia Corvus"
-                    disabled={!campaign.dynasty.spouseAgentId}
-                    className="px-3 py-2 rounded bg-[#0F0D13] border border-[#3B322B] text-xs text-[#EAE1D0] disabled:opacity-45"
-                  />
-                  <select
-                    aria-label="Heir Doctrinal Focus"
-                    value={heirFocus}
-                    onChange={(e) => setHeirFocus(e.target.value as HeirDoctrineFocus)}
-                    disabled={!campaign.dynasty.spouseAgentId}
-                    className="px-2.5 py-2 rounded bg-[#0F0D13] border border-[#3B322B] text-xs text-[#EAE1D0] disabled:opacity-45"
-                  >
-                    <option value="Jurisprudence">Focus: Jurisprudence (+INT/CHA)</option>
-                    <option value="Martial">Focus: Martial (+MGT/RES)</option>
-                    <option value="Intrigue">Focus: Intrigue (+CUN/AGI)</option>
-                    <option value="Commerce">Focus: Commerce (+CHA/INT)</option>
-                  </select>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] uppercase tracking-wider text-[#A39887]">Suggest:</span>
-                  {suggestHeirNames(campaign, campaign.dynasty.heirs.length % 2 === 0 ? 'female' : 'male', 3).map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => setHeirNameInput(n)}
-                      disabled={!campaign.dynasty.spouseAgentId}
-                      className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3B322B] bg-[#121016] text-[#C6BAA6] hover:border-[#D4A44A] disabled:opacity-45"
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="submit"
-                  disabled={!campaign.dynasty.spouseAgentId || !heirNameInput.trim() || campaign.dinarii < 50}
-                  className="w-full py-2 px-3 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#E4B860] disabled:bg-[#231F26] disabled:text-[#786E62] transition-colors"
+              {/* Welcome New Heir Form — strictly hidden until married */}
+              {Boolean(campaign.dynasty.spouseAgentId) && (
+                <form
+                  data-testid="welcome-heir-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const res = onWelcomeHeir(heirNameInput, heirFocus);
+                    setInteractionNotice(res.message);
+                    if (res.ok) setHeirNameInput('');
+                  }}
+                  className="pt-3 border-t border-[#342C26] space-y-2.5"
                 >
-                  Welcome Heir Into {campaign.dynasty.houseName}
-                </button>
-              </form>
+                  <h4 className="font-display text-xs uppercase tracking-wider text-[#D4A44A]">
+                    Register Imperial Heir (50 DA Endowment)
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      aria-label="Heir Name"
+                      value={heirNameInput}
+                      onChange={(e) => setHeirNameInput(e.target.value)}
+                      placeholder="e.g. Cassia Corvus"
+                      className="px-3 py-2 rounded bg-[#0F0D13] border border-[#3B322B] text-xs text-[#EAE1D0]"
+                    />
+                    <select
+                      aria-label="Heir Doctrinal Focus"
+                      value={heirFocus}
+                      onChange={(e) => setHeirFocus(e.target.value as HeirDoctrineFocus)}
+                      className="px-2.5 py-2 rounded bg-[#0F0D13] border border-[#3B322B] text-xs text-[#EAE1D0]"
+                    >
+                      <option value="Jurisprudence">Focus: Jurisprudence (+INT/CHA)</option>
+                      <option value="Martial">Focus: Martial (+MGT/RES)</option>
+                      <option value="Intrigue">Focus: Intrigue (+CUN/AGI)</option>
+                      <option value="Commerce">Focus: Commerce (+CHA/INT)</option>
+                    </select>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] uppercase tracking-wider text-[#A39887]">Suggest:</span>
+                    {suggestHeirNames(campaign, campaign.dynasty.heirs.length % 2 === 0 ? 'female' : 'male', 3).map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setHeirNameInput(n)}
+                        className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3B322B] bg-[#121016] text-[#C6BAA6] hover:border-[#D4A44A]"
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={!heirNameInput.trim() || campaign.dinarii < 50}
+                    className="w-full py-2 px-3 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#E4B860] disabled:bg-[#231F26] disabled:text-[#786E62] transition-colors"
+                  >
+                    Welcome Heir Into {campaign.dynasty.houseName}
+                  </button>
+                </form>
+              )}
             </section>
           </div>
 
-          {/* Right 7 Cols: Living Heirs & Ancestral Hall */}
+          {/* Right 7 Cols: Living Heirs (2D + 3D), Servitude & Ancestral Hall */}
           <div className="lg:col-span-7 space-y-4">
             <section className="gothic-panel rounded-lg p-4 space-y-3">
               <div className="border-b border-[#342C26] pb-2 flex items-center justify-between">
                 <h3 className="font-display text-sm uppercase tracking-wider text-[#F5DBA0]">
-                  Living Heirs & Generational Succession
+                  Living Heirs &amp; Generational Succession
                 </h3>
                 <span className="font-mono-num text-xs text-[#A39887]">
-                  Heirs inherit traits, stats & imperial holdings
+                  Heirs inherit traits, stats &amp; imperial holdings
                 </span>
               </div>
 
@@ -3299,39 +3263,65 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 </p>
               ) : (
                 <div className="space-y-3">
-                  {campaign.dynasty.heirs.map((heir) => (
+                  {campaign.dynasty.heirs.map((heir) => {
+                    const heirPortrait = getCharacterPortrait('heir', {
+                      gender: heir.gender,
+                      doctrineFocus: heir.doctrineFocus,
+                      madchen: heir.madchen?.enrolled,
+                    });
+                    return (
                     <div
                       key={heir.id}
+                      data-testid="domus-heir-card"
                       className={`rounded border p-3.5 space-y-2.5 ${
                         heir.isDesignatedHeir
                           ? 'border-[#D4A44A] bg-[#211B13]'
                           : 'border-[#342C26] bg-[#141118]'
                       }`}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <div className="font-display text-sm font-bold text-[#F5DBA0]">
-                            {heir.name}{' '}
-                            {heir.isDesignatedHeir && (
-                              <span className="font-mono-num text-[11px] text-[#7CE0C9] ml-1.5">
-                                [Heres Designatus]
-                              </span>
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                          <img
+                            src={heirPortrait}
+                            alt={heir.name}
+                            className="w-16 h-20 rounded object-cover border border-[#D4A44A]/70 shrink-0"
+                          />
+                          <CharacterStage3D
+                            characterId={heir.id}
+                            archetype="heir"
+                            gender={heir.gender}
+                            doctrineFocus={heir.doctrineFocus}
+                            madchenEnrolled={heir.madchen?.enrolled}
+                            width={80}
+                            height={100}
+                            fallbackImageSrc={heirPortrait}
+                            label={`${heir.name} 3D`}
+                            className="shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-display text-sm font-bold text-[#F5DBA0]">
+                              {heir.name}{' '}
+                              {heir.isDesignatedHeir && (
+                                <span className="font-mono-num text-[11px] text-[#7CE0C9] ml-1.5">
+                                  [Heres Designatus]
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-[#A39887]">
+                              Generation {heir.generation} · Focus: {heir.doctrineFocus} · Child of {heir.parentSpouseName} · Age {heir.ageCycles} cycles
+                            </div>
+                            <div className="text-[10px] text-[#A39887] mt-0.5 font-mono-num">
+                              {heir.gender === 'female' ? '♀ Female' : '♂ Male'} · MGT {heir.stats.might} · AGI {heir.stats.agility} · INT {heir.stats.intellect} · CHA {heir.stats.charisma} · CUN {heir.stats.cunning} · RES {heir.stats.resilience}
+                            </div>
+                            {(heir.persona || heir.history) && (
+                              <div className="text-[11px] text-[#C6BAA6] italic leading-relaxed mt-1.5">
+                                {heir.persona && <span>{heir.persona} </span>}
+                                {heir.history && <span className="not-italic text-[#A39887]">{heir.history}</span>}
+                              </div>
                             )}
                           </div>
-                          <div className="text-[11px] text-[#A39887]">
-                            Generation {heir.generation} · Focus: {heir.doctrineFocus} · Child of {heir.parentSpouseName} · Age {heir.ageCycles} cycles
-                          </div>
-                          <div className="text-[10px] text-[#A39887] mt-0.5 font-mono-num">
-                            {heir.gender === 'female' ? '♀ Female' : '♂ Male'} · MGT {heir.stats.might} · AGI {heir.stats.agility} · INT {heir.stats.intellect} · CHA {heir.stats.charisma} · CUN {heir.stats.cunning} · RES {heir.stats.resilience}
-                          </div>
-                          {(heir.persona || heir.history) && (
-                            <div className="text-[11px] text-[#C6BAA6] italic leading-relaxed mt-1.5">
-                              {heir.persona && <span>{heir.persona} </span>}
-                              {heir.history && <span className="not-italic text-[#A39887]">{heir.history}</span>}
-                            </div>
-                          )}
                         </div>
-                        <span className="font-mono-num text-xs text-[#D4A44A]">
+                        <span className="font-mono-num text-xs text-[#D4A44A] shrink-0">
                           Tutelage {heir.tutoringLevel}/3
                         </span>
                       </div>
@@ -3349,17 +3339,19 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <button
-                          type="button"
-                          disabled={heir.tutoringLevel >= 3 || campaign.dinarii < 75}
-                          onClick={() => {
-                            const res = onTutorHeir(heir.id);
-                            setInteractionNotice(res.message);
-                          }}
-                          className="px-3 py-1.5 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-xs font-display uppercase tracking-wider hover:bg-[#1B3530] disabled:opacity-45"
-                        >
-                          Tutor Heir (75 DA)
-                        </button>
+                        {heir.tutoringLevel < 3 && (
+                          <button
+                            type="button"
+                            disabled={campaign.dinarii < 75}
+                            onClick={() => {
+                              const res = onTutorHeir(heir.id);
+                              setInteractionNotice(res.message);
+                            }}
+                            className="px-3 py-1.5 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-xs font-display uppercase tracking-wider hover:bg-[#1B3530] disabled:opacity-45"
+                          >
+                            Tutor Heir (75 DA)
+                          </button>
+                        )}
                         {!heir.isDesignatedHeir && (
                           <button
                             type="button"
@@ -3382,6 +3374,22 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         >
                           {campaign.activeAllySupport?.id === heir.id ? 'Joined Next Battle' : 'Ask to Join Battle'}
                         </button>
+                        {!heir.madchen?.enrolled && hasMadchenPotential(heir).potential && (
+                          <button
+                            type="button"
+                            onClick={() => onEnrollMadchen(heir.id)}
+                            className="px-3 py-1.5 rounded border border-[#8C4B7A] bg-[#1E1420] text-[#E6C7F5] text-xs font-display uppercase tracking-wider"
+                          >
+                            Atlantis Mädchen
+                          </button>
+                        )}
+                        {heir.madchen?.enrolled && (
+                          <span className="px-2 py-1 rounded text-[10px] font-mono-num border border-[#8C4B7A] bg-[#1E1420] text-[#E6C7F5]">
+                            {heir.madchen.graduated
+                              ? 'Atlantis Mädchen · elite'
+                              : `Mädchen camp ${heir.madchen.trainingCycles}/${MADCHEN_TRAINING_CYCLES}`}
+                          </span>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -3400,7 +3408,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           }}
                           className="px-3 py-1.5 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#E4B860] ml-auto"
                         >
-                          Pass Mantle & Ascend (Gen {heir.generation})
+                          Pass Mantle &amp; Ascend (Gen {heir.generation})
                         </button>
                       </div>
                       <div className="text-[11px] font-mono-num text-[#A39887] pt-1 border-t border-[#2E2722]">
@@ -3409,7 +3417,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         <strong className="text-[#7CE0C9]">{heir.affinity}</strong>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -3426,7 +3435,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 {campaign.currentOfficeId === 'imperator' ? (
                   <>
                     <p className="text-[11px] font-mono-num text-[#A39887]">
-                      No higher authority may dictate — as Imperator, the sentence is yours alone to decree.
+                      You hold the Public Throne of Imperator — the household sentence is yours to issue within Markus Vellus’s Shadow Chancery (§2.10).
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       <button type="button" onClick={() => onDecreeChildPunishment('forgive')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Forgive</button>
@@ -3446,7 +3455,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 ) : (
                   <>
                     <div className="rounded border border-[#8C3B3B] bg-[#1F1215] p-3">
-                      <div className="font-display text-xs text-[#F5DBA0] uppercase">Imperator's Mandate</div>
+                      <div className="font-display text-xs text-[#F5DBA0] uppercase">Imperator&apos;s Mandate</div>
                       <p className="text-[12px] text-[#F08E8E] mt-1">{campaign.imperialMandate.description}</p>
                       <div className="text-[10px] font-mono-num text-[#A39887] mt-1">{campaign.imperialMandate.clauseRef}</div>
                     </div>
@@ -3516,78 +3525,188 @@ export const PolityView: React.FC<PolityViewProps> = ({
               </section>
             )}
 
-            {/* Eugenics — the Atlantean trait standard */}
-            <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#732B2B]">
-              <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
-                <LineageEmblem className="w-4 h-4" /> Eugenics — the Trait Standard
-              </h3>
-              <p className="text-[11px] text-[#A39887] leading-relaxed">
-                Petition Markus Vellus to set the trait standard. Fitness updates directly from current inherited traits; dispositions are terminate, enslave, or brand all unfit heirs for the orphanage.
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {ALL_TRAITS.map((trait) => {
-                  const isApproved = eugenicsDraft.approved.includes(trait);
-                  const isRejected = eugenicsDraft.rejected.includes(trait);
-                  const toggle = () => {
-                    if (isApproved) setEugenicsDraft({ approved: eugenicsDraft.approved.filter((t) => t !== trait), rejected: [...eugenicsDraft.rejected, trait] });
-                    else if (isRejected) setEugenicsDraft({ approved: eugenicsDraft.approved, rejected: eugenicsDraft.rejected.filter((t) => t !== trait) });
-                    else setEugenicsDraft({ approved: [...eugenicsDraft.approved, trait], rejected: eugenicsDraft.rejected });
-                  };
-                  return (
-                    <button
-                      key={trait}
-                      type="button"
-                      onClick={toggle}
-                      className={`px-2 py-1 rounded text-[10px] font-display uppercase border ${
-                        isApproved ? 'border-[#3DA68F] bg-[#132622] text-[#7CE0C9]' : isRejected ? 'border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]' : 'border-[#3B322B] bg-[#121016] text-[#A4AEBF]'
-                      }`}
-                    >
-                      {TRAIT_LABELS[trait]} · {isApproved ? 'approved' : isRejected ? 'rejected' : 'neutral'}
+            {/* Servitude — Slave Economy (2D + 3D per slave; Hegemon or when slaves exist) */}
+            {canSeeServitude && (
+              <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#6E487D]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-display text-sm uppercase tracking-wider text-[#E6C7F5] flex items-center gap-1.5">
+                    <SlaverEmblem className="w-4 h-4" /> Servitude — Slave Economy
+                  </h3>
+                  <div className="flex items-center gap-2 text-[11px] font-mono-num text-[#A39887]">
+                    <span>Food {campaign.foodStockpile}</span>
+                    <button type="button" onClick={onBuySlave} className="px-2.5 py-1 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-xs font-display uppercase">
+                      Buy Slave ({SLAVE_MARKET_PRICE} DA)
                     </button>
-                  );
-                })}
-              </div>
-              <button
-                type="button"
-                onClick={() => onChooseEugenicsTraits(eugenicsDraft.approved, eugenicsDraft.rejected)}
-                className="px-3 py-1.5 rounded bg-[#8E2525] text-[#FAF2E4] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#A82E2E]"
-              >
-                Petition Markus Vellus (Set Standard)
-              </button>
-
-              {unfitHeirs.length > 0 && (
-                <div className="space-y-1.5 pt-2 border-t border-[#3B322B]">
-                  <div className="text-[11px] font-mono-num uppercase text-[#F08E8E]">Unfit Heirs</div>
-                  {unfitHeirs.map((h) => (
-                    <div key={h.id} className="flex items-center justify-between gap-2 rounded border border-[#8C3B3B] bg-[#1F1215] p-2">
-                      <span className="text-xs text-[#F5DBA0]">{h.name} · {h.inheritedTraitIds.map((t) => TRAIT_LABELS[t] ?? t).join(', ')}</span>
-                      <div className="flex gap-1.5">
-                        <button type="button" onClick={() => onTerminateUnfitHeir(h.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Terminate</button>
-                        <button type="button" onClick={() => onEnslaveUnfitHeir(h.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">Enslave</button>
-                      </div>
-                    </div>
-                  ))}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
-                    <button type="button" onClick={onTerminateUnfitLineage} className="w-full px-3 py-1.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] font-display text-[11px] uppercase">Purge Unfit Lineage</button>
-                    <button type="button" onClick={onSentenceUnfitToOrphanage} className="w-full px-3 py-1.5 rounded border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] font-display text-[11px] uppercase">Brand &amp; Send to Orphanage</button>
+                    <button type="button" onClick={onViewSlaveRanch3D} className="px-2.5 py-1 rounded border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] text-xs font-display uppercase">
+                      3D Ranch
+                    </button>
                   </div>
                 </div>
-              )}
-            </section>
+                {campaign.slaves.length === 0 ? (
+                  <p className="text-[11px] text-[#A39887]">No captives in the household.</p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {campaign.slaves.map((slave) => {
+                      const slaveImg = getCharacterPortrait('slave', { gender: slave.gender });
+                      return (
+                        <div key={slave.id} className="bg-[#141019] border border-[#4A3E33] rounded p-3 space-y-1.5">
+                          <div className="flex items-center gap-2">
+                            <img src={slaveImg} alt={slave.name} className="w-10 h-12 rounded object-cover border border-[#6E487D]/70 shrink-0" />
+                            <CharacterStage3D
+                              characterId={slave.id}
+                              archetype="barbarian_raider"
+                              gender={slave.gender}
+                              width={44}
+                              height={54}
+                              fallbackImageSrc={slaveImg}
+                              label={`${slave.name} 3D`}
+                              className="shrink-0"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="font-display font-bold text-xs text-[#F5DBA0] truncate">{slave.name}</div>
+                              <div className="font-mono-num text-[10px] text-[#A39887]">
+                                {slave.gender === 'female' ? '♀' : '♂'} · {slave.origin} · Value {slaveValue(slave)} DA
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3 text-[10px] font-mono-num text-[#A39887]">
+                            <span className={slave.health < 30 ? 'text-[#F08E8E]' : 'text-[#7CE0C9]'}>HP {slave.health}</span>
+                            <span>Work {slave.workRate}</span>
+                            <span>{slave.working ? 'WORKING' : 'idle'}</span>
+                            <span className="text-[#7CE0C9]">Lv {slave.combatLevel ?? 1}</span>
+                          </div>
+                          <div className="text-[10px] font-mono-num text-[#C89B54]">
+                            Phrenology: <strong className="text-[#F5DBA0]">{phrenologyGrade(slave).grade}</strong>
+                            {isForeignSlave(slave) ? ' · foreign stock' : ''}
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            <button type="button" onClick={() => onAssignSlaveToWork(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
+                              {slave.working ? 'Working' : 'Put to Work'}
+                            </button>
+                            <button type="button" onClick={() => onDisciplineSlave(slave.id, 'work_harder')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">
+                              Work Harder
+                            </button>
+                            <button type="button" onClick={() => onDisciplineSlave(slave.id, 'eat_less')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">
+                              Eat Less
+                            </button>
+                            <button type="button" onClick={() => onDisciplineSlave(slave.id, 'work_less')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
+                              Work Less
+                            </button>
+                            <button type="button" onClick={() => onDisciplineSlave(slave.id, 'eat_more')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
+                              Eat More
+                            </button>
+                            {canUseOffice(campaign, 'eugenicist') && (
+                              <button type="button" onClick={() => onExperimentGenetics(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
+                                Genetic Experiment
+                              </button>
+                            )}
+                            <button type="button" onClick={() => onSellSlave(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
+                              Sell
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onSetActiveSlave(campaign.activeSlaveId === slave.id ? null : slave.id)}
+                              className={`px-2 py-1 rounded text-[10px] font-display uppercase border ${
+                                campaign.activeSlaveId === slave.id
+                                  ? 'border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]'
+                                  : 'border-[#3DA68F] bg-[#132622] text-[#7CE0C9]'
+                              }`}
+                            >
+                              {campaign.activeSlaveId === slave.id ? 'Stand Down' : 'Join Battles'}
+                            </button>
+                            <button type="button" onClick={() => onKillSlave(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                              Kill
+                            </button>
+                            {campaign.currentOfficeId === 'imperator' && (
+                              <button type="button" onClick={() => onGrantCitizenship(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
+                                Free
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
 
-            {/* Benevolence — the gentle hand for good players */}
-            <section className="gothic-panel rounded-lg p-4 space-y-2 border-[#3DA68F]">
-              <h3 className="font-display text-sm uppercase tracking-wider text-[#7CE0C9] flex items-center gap-1.5">
-                <CourtingEmblem className="w-4 h-4" /> Benevolence — the Gentle Hand
-              </h3>
-              <div className="flex flex-wrap gap-1.5">
-                <button type="button" onClick={onAbolishEugenics} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Abolish Eugenics</button>
-                <button type="button" onClick={onEmancipateSlaves} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Emancipate Slaves</button>
-                <button type="button" onClick={onDemocratizeSociety} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Democratize Society</button>
-                <button type="button" onClick={onTryOwnOfficers} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Tribunal of Own Officers</button>
-                <button type="button" onClick={onPardonPrisoners} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">General Amnesty</button>
-              </div>
-            </section>
+            {/* Eugenics — the Atlantean trait standard (Hegemon or Domus with heirs) */}
+            {canSeeEugenics && (
+              <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#732B2B]">
+                <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
+                  <LineageEmblem className="w-4 h-4" /> Eugenics — the Trait Standard
+                </h3>
+                <p className="text-[11px] text-[#A39887] leading-relaxed">
+                  Petition Markus Vellus to set the trait standard. Dispositions apply strictly to unfit heirs.
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {ALL_TRAITS.map((trait) => {
+                    const isApproved = eugenicsDraft.approved.includes(trait);
+                    const isRejected = eugenicsDraft.rejected.includes(trait);
+                    const toggle = () => {
+                      if (isApproved) setEugenicsDraft({ approved: eugenicsDraft.approved.filter((t) => t !== trait), rejected: [...eugenicsDraft.rejected, trait] });
+                      else if (isRejected) setEugenicsDraft({ approved: eugenicsDraft.approved, rejected: eugenicsDraft.rejected.filter((t) => t !== trait) });
+                      else setEugenicsDraft({ approved: [...eugenicsDraft.approved, trait], rejected: eugenicsDraft.rejected });
+                    };
+                    return (
+                      <button
+                        key={trait}
+                        type="button"
+                        onClick={toggle}
+                        className={`px-2 py-1 rounded text-[10px] font-display uppercase border ${
+                          isApproved ? 'border-[#3DA68F] bg-[#132622] text-[#7CE0C9]' : isRejected ? 'border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]' : 'border-[#3B322B] bg-[#121016] text-[#A4AEBF]'
+                        }`}
+                      >
+                        {TRAIT_LABELS[trait]} · {isApproved ? 'approved' : isRejected ? 'rejected' : 'neutral'}
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onChooseEugenicsTraits(eugenicsDraft.approved, eugenicsDraft.rejected)}
+                  className="px-3 py-1.5 rounded bg-[#8E2525] text-[#FAF2E4] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#A82E2E]"
+                >
+                  Petition Markus Vellus (Set Standard)
+                </button>
+
+                {unfitHeirs.length > 0 && (
+                  <div className="space-y-1.5 pt-2 border-t border-[#3B322B]">
+                    <div className="text-[11px] font-mono-num uppercase text-[#F08E8E]">Unfit Heirs</div>
+                    {unfitHeirs.map((h) => (
+                      <div key={h.id} className="flex items-center justify-between gap-2 rounded border border-[#8C3B3B] bg-[#1F1215] p-2">
+                        <span className="text-xs text-[#F5DBA0]">{h.name} · {h.inheritedTraitIds.map((t) => TRAIT_LABELS[t] ?? t).join(', ')}</span>
+                        <div className="flex gap-1.5">
+                          <button type="button" onClick={() => onTerminateUnfitHeir(h.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Terminate</button>
+                          <button type="button" onClick={() => onEnslaveUnfitHeir(h.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">Enslave</button>
+                        </div>
+                      </div>
+                    ))}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                      <button type="button" onClick={onTerminateUnfitLineage} className="w-full px-3 py-1.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] font-display text-[11px] uppercase">Purge Unfit Lineage</button>
+                      <button type="button" onClick={onSentenceUnfitToOrphanage} className="w-full px-3 py-1.5 rounded border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] font-display text-[11px] uppercase">Brand &amp; Send to Orphanage</button>
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* Benevolence — the gentle hand (Hegemon or Domus with heirs) */}
+            {canSeeEugenics && (
+              <section className="gothic-panel rounded-lg p-4 space-y-2 border-[#3DA68F]">
+                <h3 className="font-display text-sm uppercase tracking-wider text-[#7CE0C9] flex items-center gap-1.5">
+                  <CourtingEmblem className="w-4 h-4" /> Benevolence — the Gentle Hand
+                </h3>
+                <div className="flex flex-wrap gap-1.5">
+                  <button type="button" onClick={onAbolishEugenics} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Abolish Eugenics</button>
+                  <button type="button" onClick={onEmancipateSlaves} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Emancipate Slaves</button>
+                  <button type="button" onClick={onDemocratizeSociety} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Democratize Society</button>
+                  <button type="button" onClick={onTryOwnOfficers} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Tribunal of Own Officers</button>
+                  <button type="button" onClick={onPardonPrisoners} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">General Amnesty</button>
+                </div>
+              </section>
+            )}
 
             {/* Leges Familiae — Lineage Laws (dictated by the Imperator) */}
             {campaign.currentOfficeId === 'imperator' && (
@@ -3774,36 +3893,33 @@ export const PolityView: React.FC<PolityViewProps> = ({
             </section>
           </div>
         </div>
-      )}
+        );
+      })()}
 
-      {/* TAB: ROMAN GLADIATOR GAMES, PETS & WILD ANIMALS MENAGERIE */}
+      {/* TAB: 3D AP GLADIATOR GAMES, MENAGERIE WAR BEASTS & NON-COMBAT LUDI CURSUS */}
       {subTab === 'arena' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          {/* Ludi Cursus — strictly non-combat chariot/household racing (Domus / Hegemon) */}
+          {canAccessStageFeature(campaign, 'ludi_cursus') && (
           <section className="lg:col-span-12 gothic-panel rounded-lg p-4 space-y-3 border-[#6E5327]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#3B322B] pb-2">
               <div>
-                <div className="font-mono-num text-[10px] uppercase tracking-[0.22em] text-[#C89B54]">Ludi Cursus · The Beast &amp; Household Race</div>
-                <h3 className="font-display text-base font-bold text-[#F5DBA0] mt-0.5">Five lanes. One finish. Everyone you own is eligible.</h3>
+                <div className="font-mono-num text-[10px] uppercase tracking-[0.22em] text-[#C89B54]">Ludi Cursus · Non-Combat Track Race</div>
+                <h3 className="font-display text-base font-bold text-[#F5DBA0] mt-0.5">Five lanes. One finish. Beasts &amp; household racers.</h3>
               </div>
               <div className="flex flex-wrap gap-2 font-mono-num text-[10px] text-[#A39887]">
                 <span className="rounded border border-[#3B322B] bg-[#121016] px-2 py-1">Held <strong className="text-[#F5DBA0]">{raceRecord?.racesHeld ?? 0}</strong></span>
                 <span className="rounded border border-[#3B322B] bg-[#121016] px-2 py-1">Won <strong className="text-[#7CE0C9]">{raceRecord?.racesWon ?? 0}</strong></span>
                 <span className="rounded border border-[#3B322B] bg-[#121016] px-2 py-1">Crowd <strong className="text-[#D4A44A]">{raceRecord?.crowdFervor ?? 0}</strong></span>
                 <span className="rounded border border-[#3B322B] bg-[#121016] px-2 py-1">High spectacle <strong className="text-[#E6C7F5]">{raceRecord?.spectacleHigh ?? 0}</strong></span>
-                <span className="rounded border border-[#3B322B] bg-[#121016] px-2 py-1">Streak <strong className="text-[#7CE0C9]">{raceRecord?.streak ?? 0}</strong></span>
-                <span className="rounded border border-[#3B322B] bg-[#121016] px-2 py-1">Mob patience <strong className={(raceRecord?.crowdBoredom ?? 0) >= 5 ? 'text-[#F08E8E]' : 'text-[#D4A44A]'}>{100 - (raceRecord?.crowdBoredom ?? 0)}</strong></span>
               </div>
             </div>
-
-            <p className="text-[11px] text-[#C6BAA6] leading-relaxed">
-              Beasts, cross-breeds, heirs, spouses and slaves run five lanes. Mutations change the rig and the gait; starved racers sprint early and fade late; overfed racers are slow and hilarious. Loose a starving hellhound and the pack runs faster — the slowest gets chewed.
-            </p>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
               <div className="rounded border border-[#3B322B] bg-[#121016] p-3 space-y-2">
                 <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Your Racer</div>
                 {raceEntrants.length === 0 ? (
-                  <p className="text-xs text-[#F08E8E]">No eligible racers. Tame a beast, take a spouse, breed an heir or keep a slave alive.</p>
+                  <p className="text-xs text-[#F08E8E]">No eligible racers. Tame a beast, take a spouse, or welcome an heir.</p>
                 ) : (
                   <>
                     <select
@@ -3824,15 +3940,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           <span>Stamina <strong className="text-[#F5DBA0]">{selectedRaceEntrant.stamina}</strong></span>
                           <span>Comedy <strong className="text-[#E6C7F5]">{selectedRaceEntrant.comedy}</strong></span>
                           <span>Humiliation <strong className="text-[#F08E8E]">{selectedRaceEntrant.humiliation}</strong></span>
-                          <span>Hunger <strong className="text-[#F08E8E]">{selectedRaceEntrant.hunger}</strong></span>
-                          <span>Fatness <strong className="text-[#D4A44A]">{selectedRaceEntrant.fatness}</strong></span>
                         </div>
                         <p className="text-[10px] text-[#C6BAA6] leading-snug">{selectedRaceEntrant.entrantNote}</p>
-                        <div className="flex flex-wrap gap-1">
-                          {selectedRaceEntrant.spectacleTags.slice(0, 8).map((tag) => (
-                            <span key={tag} className="rounded border border-[#3B322B] px-1.5 py-0.5 font-mono-num text-[9px] text-[#8AC4B8]">{tag}</span>
-                          ))}
-                        </div>
                       </div>
                     )}
                   </>
@@ -3840,7 +3949,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
               </div>
 
               <div className="rounded border border-[#3B322B] bg-[#121016] p-3 space-y-2">
-                <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Stake &amp; Cruelty</div>
+                <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Stake &amp; Track Rules</div>
                 <label className="block text-[10px] text-[#A39887]">
                   Wager (DA)
                   <input
@@ -3860,18 +3969,17 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     onChange={(e) => setRaceHellhound(e.target.checked)}
                     className="mt-0.5"
                   />
-                  <span>Loose a starving hellhound behind the pack. All racers run faster; the slowest gets chewed. <span className="text-[#F08E8E]">−5 Ethics, +suspicion</span></span>
+                  <span>Loose a starving hellhound behind the pack. <span className="text-[#F08E8E]">−5 Ethics, +suspicion</span></span>
                 </label>
                 <div className="font-mono-num text-[10px] text-[#8B7B63]">
-                  Entry 60 DA · Purse {300 + (raceRecord?.racesWon ?? 0) * 40} DA · wager refunded x2 on a win
+                  Entry 60 DA · Purse {300 + (raceRecord?.racesWon ?? 0) * 40} DA
                 </div>
                 <button
                   type="button"
                   disabled={!selectedRaceEntrant || campaign.dinarii < 60 + raceWager}
                   onClick={() => {
                     if (!selectedRaceEntrant) return;
-                    const res = onStartRace(selectedRaceEntrant.key, raceWager, raceHellhound);
-                    if (!res.ok) return;
+                    onStartRace(selectedRaceEntrant.key, raceWager, raceHellhound);
                   }}
                   className="w-full py-2.5 rounded bg-[#D4A44A] hover:bg-[#E5B85C] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-[0.18em] disabled:opacity-40"
                 >
@@ -3910,10 +4018,6 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             );
                           })}
                         </div>
-                        <div className="font-mono-num text-[10px] text-[#A39887]">
-                          Spectacle {lastRace.spectacle} · Imperator {lastRace.imperatorScore} · Prize +{lastRace.prizePaid} DA
-                        </div>
-                        <p className="text-[10px] text-[#C6BAA6] leading-snug">{lastRace.imperatorReaction}</p>
                         <button
                           type="button"
                           onClick={onOpenRace3D}
@@ -3930,18 +4034,19 @@ export const PolityView: React.FC<PolityViewProps> = ({
               </div>
             </div>
           </section>
+          )}
 
-          {/* Left 5 Cols: Amphitheatrum Atlantidis (Roman Gladiator Games) */}
+          {/* Left 5 Cols: 3D Turn-Based AP Gladiator Games */}
           <section className="lg:col-span-5 gothic-panel rounded-lg p-5 space-y-4">
             <div className="border-b border-[#3B322B] pb-3">
               <div className="text-[11px] font-mono-num uppercase tracking-wider text-[#C89B54]">
-                Amphitheatrum Atlantidis · Ludi Gladiatorii
+                Amphitheatrum Atlantidis · 3D Turn-Based AP Combat
               </div>
               <h3 className="font-display text-lg font-bold text-[#F5DBA0] mt-0.5">
                 Roman Empire Gladiator Games
               </h3>
               <p className="text-xs text-[#A39887] mt-1 leading-relaxed">
-                Step onto the crimson sands with your AI companion, active pet/wild beast, and enlisted NPC/family ally to battle Roman Murmillones, Retiarii, and Wild Caspian Arena Lions.
+                Step onto the crimson sands with your AI companion, active war beast, and enlisted ally for turn-based AP combat against Murmillones, Retiarii, and Arena Lions.
               </p>
             </div>
 
@@ -3955,7 +4060,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
 
             <div className="grid grid-cols-2 gap-2.5 text-xs font-mono-num">
               <div className="gothic-surface p-3 rounded">
-                <div className="text-[#A39887]">Arena Victories</div>
+                <div className="text-[#A39887]">AP Arena Victories</div>
                 <div className="text-lg font-bold text-[#F5DBA0]">{campaign.gladiatorWins}</div>
               </div>
               <div className="gothic-surface p-3 rounded">
@@ -3968,9 +4073,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
             </div>
 
             <div className="gothic-surface p-3.5 rounded space-y-1.5 text-xs text-[#C6BAA6]">
-              <div className="font-display text-[#F5DBA0]">Arena Opponents & Rewards</div>
+              <div className="font-display text-[#F5DBA0]">Arena Opponents &amp; Rewards</div>
               <p>• Murmillo Arena Champion (Shielded Heavy Gladiator)</p>
-              <p>• Retiarius Trident-Master (Net & Ranged Harrier)</p>
+              <p>• Retiarius Trident-Master (Net &amp; Ranged Harrier)</p>
               <p>• Wild Caspian Arena Lion (Ferocious Venatio Beast)</p>
               <p className="text-[#7CE0C9] font-mono-num pt-1">
                 Victory Purse: +140+ DA · +5% Dominance · +2 Brawling · Culturae Legend
@@ -3979,52 +4084,123 @@ export const PolityView: React.FC<PolityViewProps> = ({
 
             <button
               type="button"
+              data-testid="arena-gladiator-games-btn"
               onClick={onLaunchGladiatorGames}
               className="w-full py-3 px-4 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#E4B860] transition-colors"
             >
-              Enter the Amphitheatrum Sands (Fight Now)
+              Enter the Amphitheatrum Sands (3D AP Combat)
             </button>
+
+            {/* Professions of Blood (contract buffs without retired instant-resolve combat) */}
+            <div className="pt-3 border-t border-[#3B322B] space-y-2">
+              <div className="font-display text-xs uppercase tracking-wider text-[#F0A0A0]">
+                Professions of Blood — Arena Contracts
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onTakeUpWarProfession('mercenary', 'player')}
+                  className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#8C6B3B] bg-[#1F1810] text-[#D8B06A]"
+                >
+                  Mercenary Contract
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onTakeUpWarProfession('gladiator', 'player')}
+                  className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#7A3030] bg-[#1F1215] text-[#F08E8E]"
+                >
+                  Gladiator Sand Oath
+                </button>
+                {campaign.dynasty.spouseName && (
+                  <button
+                    type="button"
+                    onClick={() => onTakeUpWarProfession('gladiator', 'spouse')}
+                    className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#4A3E33] bg-[#15121A] text-[#C6BAA6]"
+                  >
+                    Enlist Consort
+                  </button>
+                )}
+              </div>
+              {warProfessionals(campaign).length > 0 && (
+                <div className="space-y-1">
+                  {warProfessionals(campaign).map((p) => (
+                    <div key={p.id} className="text-[10px] text-[#C6BAA6] font-mono-num">
+                      {p.name} · {p.profession} · glory {p.glory} · {p.status}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </section>
 
-          {/* Right 7 Cols: Pets & Wild Animals Companion Menagerie */}
+          {/* Right 7 Cols: Imperial Menagerie (2D + 3D War Beasts) */}
           <section className="lg:col-span-7 gothic-panel rounded-lg p-5 space-y-3">
             <div className="border-b border-[#3B322B] pb-3 flex items-center justify-between gap-2">
               <div>
                 <h3 className="font-display text-base font-bold text-[#F5DBA0]">
-                  Imperial Menagerie: Pets & Wild Beasts
+                  Imperial Menagerie: Pets &amp; Wild Beasts
                 </h3>
-                <button type="button" onClick={onViewBeastZoo3D} className="mt-1 px-2 py-0.5 rounded border border-[#B778D6] bg-[#1D1624] text-[#E6C7F5] text-[10px] font-display uppercase hover:border-[#D9A6F2]">
-                  3D Zoo
-                </button>
                 <p className="text-xs text-[#A39887]">
-                  Adopt loyal Roman hounds and falcons or tame wild arena panthers and dire wolves. Your active beast deploys as a controllable combat ally on every battlefield!
+                  Adopt hounds or tame wild arena lions, panthers, and dire wolves. Your active beast deploys directly inside 3D AP combat!
                 </p>
               </div>
+              <button type="button" onClick={onViewBeastZoo3D} className="shrink-0 px-2.5 py-1 rounded border border-[#B778D6] bg-[#1D1624] text-[#E6C7F5] text-[10px] font-display uppercase hover:border-[#D9A6F2]">
+                3D Zoo
+              </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {campaign.pets.map((beast) => {
                 const isActive = campaign.activePetId === beast.id;
+                const beastImg = getCharacterPortrait('beast', { species: beast.species, beastId: beast.id });
+                const appearance = beastAppearance(beast);
+                const beastArch = resolveBeastArchetype(beast.species, beast.id);
                 return (
                   <div
                     key={beast.id}
+                    data-testid="menagerie-beast-card"
                     className={`rounded border p-3.5 flex flex-col justify-between gap-2.5 ${
                       isActive
                         ? 'border-[#D4A44A] bg-[#241E15]'
                         : 'border-[#342C26] bg-[#141118]'
                     }`}
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-display text-sm font-bold text-[#F5DBA0]">{beast.name}</span>
-                        <span className="font-mono-num text-[10px] text-[#7CE0C9] uppercase">
-                          {beast.origin}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-[#C89B54]">{beast.species}</div>
-                      <p className="text-xs text-[#A39887] mt-1.5 leading-relaxed">{beast.summary}</p>
-                      <div className="text-[11px] font-mono-num text-[#D4CBB8] mt-2">
-                        HP {beast.stats.maxHp} · ATK {beast.stats.attack} · ARM {beast.stats.armor} · MOV {beast.stats.moveRange}
+                    <div className="flex items-start gap-2.5">
+                      <img
+                        src={beastImg}
+                        alt={beast.name}
+                        className="w-14 h-16 rounded object-cover border border-[#D4A44A]/70 shrink-0"
+                      />
+                      <CharacterStage3D
+                        characterId={beast.id}
+                        kind="beast"
+                        beastArchetype={beastArch}
+                        furColor={appearance.furColor}
+                        bardingColor={appearance.bardingColor}
+                        eyeColor={appearance.eyeColor}
+                        hasHorns={appearance.hasHorns}
+                        hasMane={appearance.hasMane}
+                        emissiveColor={appearance.emissiveColor}
+                        emissiveIntensity={appearance.emissiveIntensity}
+                        scale={appearance.scale}
+                        width={72}
+                        height={84}
+                        fallbackImageSrc={beastImg}
+                        label={`${beast.name} 3D`}
+                        className="shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-display text-sm font-bold text-[#F5DBA0] truncate">{beast.name}</span>
+                          <span className="font-mono-num text-[9px] text-[#7CE0C9] uppercase shrink-0">
+                            {beast.origin}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#C89B54]">{beast.species}</div>
+                        <p className="text-[11px] text-[#A39887] mt-1 leading-snug">{beast.summary}</p>
+                        <div className="text-[10px] font-mono-num text-[#D4CBB8] mt-1.5">
+                          HP {beast.stats.maxHp} · ATK {beast.stats.attack} · ARM {beast.stats.armor} · MOV {beast.stats.moveRange}
+                        </div>
                       </div>
                     </div>
 
@@ -4038,9 +4214,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       className="w-full py-1.5 px-3 rounded text-xs font-display uppercase tracking-wider border border-[#4A3E33] bg-[#1A1620] text-[#F5DBA0] hover:border-[#D4A44A] disabled:opacity-50 transition-colors"
                     >
                       {isActive
-                        ? 'Active Combat Companion'
+                        ? 'Active 3D Combat Companion'
                         : beast.tamed
-                          ? 'Deploy in Battle'
+                          ? 'Deploy in 3D Battle'
                           : `Adopt / Tame (${beast.costDinarii} DA)`}
                     </button>
                     {beast.tamed && (
@@ -4048,27 +4224,33 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         <button type="button" onClick={() => onTrainBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
                           Train (50 DA)
                         </button>
-                        <button type="button" onClick={() => onRunBeastBout(beast.id, 100)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
-                          3D Arena Bout (100 DA)
-                        </button>
-                        <button type="button" onClick={() => onEnterArenaCompetition(beast.id, 100)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
-                          Gamble 100 DA
-                        </button>
                         <button type="button" onClick={() => onArmBeast(beast.id, 'iron_fang')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3B322B] bg-[#121016] text-[#EAE1D0]">
                           Arm: Iron Fang (60 DA)
                         </button>
-                        <button type="button" onClick={() => onExposeBeast(beast.id, 'chemical')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
-                          Chemical Bath (70 DA)
+                        <button type="button" onClick={() => onViewBeastLab3D(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#B778D6] bg-[#1D1624] text-[#E6C7F5]">
+                          3D Lab
                         </button>
-                        <button type="button" onClick={() => onExposeBeast(beast.id, 'genetic')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
-                          Gene-Mod (130 DA)
-                        </button>
-                        <button type="button" onClick={() => onExposeBeast(beast.id, 'radioactive')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">
-                          Radiation (110 DA)
-                        </button>
-                        <button type="button" onClick={() => onSellBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
-                          Sell
-                        </button>
+                        {stage === 'hegemon' && (
+                          <>
+                            <button type="button" onClick={() => onExposeBeast(beast.id, 'chemical')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
+                              Chemical Bath (70 DA)
+                            </button>
+                            <button type="button" onClick={() => onExposeBeast(beast.id, 'genetic')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
+                              Gene-Mod (130 DA)
+                            </button>
+                            <button type="button" onClick={() => onExposeBeast(beast.id, 'radioactive')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">
+                              Radiation (110 DA)
+                            </button>
+                            <button type="button" onClick={() => onCloneBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
+                              Clone (200 DA + 60 E)
+                            </button>
+                          </>
+                        )}
+                        {!isActive && (
+                          <button type="button" onClick={() => onSellBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
+                            Sell
+                          </button>
+                        )}
                         {campaign.dynasty.spouseName && (
                           <>
                             <button type="button" onClick={() => setInteractionNotice(onExilePet(beast.id).message)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3B322B] bg-[#121016] text-[#EAE1D0]">
@@ -4084,7 +4266,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         )}
                         {(() => {
                           const nation = campaign.nations.find((n) => n.stance !== 'subjugated');
-                          return nation ? (
+                          return nation && !isActive ? (
                             <button type="button" onClick={() => onTradeBeast(beast.id, nation.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3B322B] bg-[#121016] text-[#EAE1D0]">
                               Trade to {nation.name.split(' ')[0]}
                             </button>
@@ -4108,13 +4290,6 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             Splice Genetics (180 DA)
                           </button>
                         )}
-                        <button type="button" onClick={() => onCloneBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
-                          Clone (200 DA + 60 E)
-                        </button>
-                        <button type="button" onClick={() => onViewBeastLab3D(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#B778D6] bg-[#1D1624] text-[#E6C7F5]">
-                          3D Lab
-                        </button>
-                        {/* Sentient hybrid breeding — available once Genetic Splicing is researched. */}
                         {hasTech(campaign, 'genetic_splicing') && campaign.slaves.length > 0 && (
                           <button type="button" onClick={() => onHybridBreedSentient(beast.id, campaign.slaves[0].id, 'slave')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
                             Hybrid w/ Slave: {campaign.slaves[0].name.split(' ')[0]} (300 DA)
@@ -4135,395 +4310,6 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   </div>
                 );
               })}
-            </div>
-          </section>
-
-          {/* Tournaments, gambling & the arena armory */}
-          <section className="lg:col-span-12 gothic-panel rounded-lg p-5 space-y-4">
-            <div className="border-b border-[#3B322B] pb-3 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="text-[11px] font-mono-num uppercase tracking-wider text-[#C89B54]">
-                  Ludi & Tournaments
-                </div>
-                <h3 className="font-display text-lg font-bold text-[#F5DBA0] mt-0.5">
-                  Amphitheatrum Circuit — Gamble & Glory
-                </h3>
-                <p className="text-xs text-[#A39887] mt-1 max-w-2xl leading-relaxed">
-                  Breed monsters, drill children, marry into champions, enslave barbarians — then bet on them.
-                  The crowd pays for victory, amusement, cruelty and pure horror.
-                </p>
-              </div>
-              <div className="flex gap-2.5 font-mono-num text-xs">
-                <div className="gothic-surface px-3 py-2 rounded text-center">
-                  <div className="text-[#A39887]">Held</div>
-                  <div className="text-[#F5DBA0] font-bold">{arenaRecord.tournamentsHeld}</div>
-                </div>
-                <div className="gothic-surface px-3 py-2 rounded text-center">
-                  <div className="text-[#A39887]">Won</div>
-                  <div className="text-[#F5DBA0] font-bold">{arenaRecord.tournamentsWon}</div>
-                </div>
-                <div className="gothic-surface px-3 py-2 rounded text-center">
-                  <div className="text-[#A39887]">Crowd</div>
-                  <div className="text-[#7CE0C9] font-bold">{arenaRecord.crowdFervor}</div>
-                </div>
-                <div className="gothic-surface px-3 py-2 rounded text-center">
-                  <div className="text-[#A39887]">Best Spectacle</div>
-                  <div className="text-[#F5DBA0] font-bold">{arenaRecord.spectacleHigh}</div>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-              <div className="rounded border border-[#4A3E33] bg-[#141118] p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono-num text-[9px] uppercase tracking-[0.2em] text-[#C89B54]">Circuit</span>
-                    <span className="font-display text-sm font-bold text-[#F5DBA0]">{circuitRank.latinName}</span>
-                    <span className="font-mono-num text-[9px] px-1.5 py-0.5 rounded bg-[#2D2415] text-[#F5DBA0]">Tier {circuitRank.tier}</span>
-                  </div>
-                  <span className="font-mono-num text-[10px] text-[#7CE0C9]">+{circuitRank.purseBonusPct}% purse</span>
-                </div>
-                <p className="text-[10px] text-[#A39887] leading-snug mt-1">{circuitRank.blurb}</p>
-                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono-num text-[10px] text-[#C6BAA6]">
-                  <span>{arenaRecord.tournamentsWon} wins</span>
-                  <span>·</span>
-                  <span>{nextRank ? nextRank.winsNeeded + ' wins to ' + nextRank.rank.latinName : 'top circuit'}</span>
-                  <span>·</span>
-                  <span>demands {arenaRecord.demandsFulfilled ?? 0}/{ (arenaRecord.demandsFulfilled ?? 0) + (arenaRecord.demandsFailed ?? 0) }</span>
-                  <span>·</span>
-                  <span>{arenaRecord.humiliations ?? 0} humiliations</span>
-                </div>
-              </div>
-
-              {arenaDemand ? (
-                <div className="rounded border border-[#D4A44A]/70 bg-[#201A10] p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono-num text-[9px] uppercase tracking-[0.2em] text-[#F08E8E]">Imperator&apos;s demand</span>
-                      <span className="font-display text-sm font-bold text-[#F5DBA0]">{arenaDemand.title}</span>
-                    </div>
-                    <span className="font-mono-num text-[10px] text-[#7CE0C9]">+{arenaDemand.rewardDinarii} DA</span>
-                  </div>
-                  <p className="text-[10px] text-[#C6BAA6] leading-snug mt-1">{arenaDemand.description}</p>
-                  <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 font-mono-num text-[10px] text-[#A39887]">
-                    <span>bracket: {arenaDemand.category === 'any' ? 'any' : ARENA_CATEGORIES[arenaDemand.category].latinTitle}</span>
-                    <span>min spectacle: {arenaDemand.minSpectacle}</span>
-                    {arenaDemand.requiredTags.length > 0 && <span>tags: {arenaDemand.requiredTags.join(' + ')}</span>}
-                    <span className="text-[#F08E8E]">fail +{arenaDemand.suspicionOnFail} suspicion</span>
-                  </div>
-                  {arenaDemand.category !== 'any' && arenaDemand.category !== arenaCategory && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setArenaCategory(arenaDemand.category as ArenaCategory);
-                        setArenaFighterKey('');
-                      }}
-                      className="mt-2 px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
-                    >
-                      Switch to {ARENA_CATEGORIES[arenaDemand.category as ArenaCategory].latinTitle}
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <div className="rounded border border-[#3B322B] bg-[#121016] p-3">
-                  <div className="font-mono-num text-[9px] uppercase tracking-[0.2em] text-[#7A7062]">Imperator&apos;s demand</div>
-                  <p className="text-[11px] text-[#A39887] mt-1">
-                    No demand stands. Advance a cycle and the throne will issue one — a sadistic Imperator asks for monstrosities and humiliation.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {(Object.keys(ARENA_CATEGORIES) as ArenaCategory[]).map((cat) => {
-                const def = ARENA_CATEGORIES[cat];
-                const active = arenaCategory === cat;
-                const lockReason = arenaCategoryLockReason(campaign, cat);
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    disabled={Boolean(lockReason)}
-                    title={lockReason ?? undefined}
-                    onClick={() => {
-                      setArenaCategory(cat);
-                      setArenaFighterKey('');
-                    }}
-                    className={`px-3 py-2 rounded text-xs font-display uppercase tracking-wide border transition-colors ${
-                      active
-                        ? 'border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]'
-                        : 'border-[#342C26] bg-[#141118] text-[#C6BAA6]'
-                    } ${lockReason ? 'opacity-50' : ''}`}
-                  >
-                    {def.latinTitle}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="text-xs text-[#A39887]">{ARENA_CATEGORIES[arenaCategory].description}</p>
-
-            {arenaTournament?.status === 'resolved' && (
-              <div className="rounded border-2 border-[#D4A44A] bg-[#241E15] p-4 space-y-1">
-                <div className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54]">
-                  Tournament Complete
-                </div>
-                <div className="font-display text-base font-bold text-[#F5DBA0]">
-                  {arenaTournament.winnerName}
-                </div>
-                <div className="text-xs font-mono-num text-[#7CE0C9]">
-                  Prize +{arenaTournament.prizePaid} DA · Spectacle {arenaTournament.spectacle}/100
-                  {arenaTournament.circuitBonus ? ' · circuit +' + arenaTournament.circuitBonus + ' DA' : ''}
-                  {arenaTournament.imperatorPresent ? ' · the Imperator watched' : ''}
-                </div>
-                {arenaTournament.demandMatched != null && (
-                  <div className={'text-[10px] font-mono-num ' + (arenaTournament.demandMatched ? 'text-[#7CE0C9]' : 'text-[#F08E8E]')}>
-                    {arenaTournament.demandMatched ? 'Imperator\'s demand satisfied' : 'Imperator\'s demand failed'}
-                  </div>
-                )}
-                {arenaTournament.humiliationNote && (
-                  <div className="text-[10px] text-[#F08E8E]">{arenaTournament.humiliationNote}</div>
-                )}
-              </div>
-            )}
-
-            {arenaTournament && arenaTournament.status !== 'resolved' ? (
-              <div className="gothic-surface p-4 rounded space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-sm font-bold text-[#F5DBA0]">{arenaTournament.title}</span>
-                  <span className="font-mono-num text-[10px] uppercase text-[#C89B54]">
-                    {arenaTournament.status}
-                    {arenaTournament.imperatorPresent ? ' · Imperator present' : ''}
-                  </span>
-                </div>
-                <div className="text-xs text-[#A39887]">
-                  Round {arenaTournament.rounds.length + 1} — {arenaTournament.fighters.length} fighter(s) remain
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {arenaTournament.fighters.map((f) => (
-                    <span key={f.key} className="px-2 py-1 rounded border border-[#3B322B] bg-[#121016] text-[11px] text-[#F5DBA0]">
-                      {f.name} ({f.power})
-                    </span>
-                  ))}
-                </div>
-                <div className="flex flex-wrap items-center gap-2 border-t border-[#2F2823] pt-2">
-                  <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54]">Fight bet:</span>
-                  <select
-                    value={tournamentBetKey || arenaTournament.fighters[0]?.key || ''}
-                    onChange={(e) => setTournamentBetKey(e.target.value)}
-                    className="rounded border border-[#4A3E33] bg-[#0D0B10] px-2 py-1 text-[11px] text-[#EAE1D0]"
-                  >
-                    {arenaTournament.fighters.map((f) => (
-                      <option key={f.key} value={f.key}>{f.name} ({f.power})</option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => onPlaceTournamentBet(tournamentBetKey || arenaTournament.fighters[0]?.key || '', 50, 'win')}
-                    className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#241B14] text-[#F5DBA0]"
-                  >
-                    Win 50
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onPlaceTournamentBet(tournamentBetKey || arenaTournament.fighters[0]?.key || '', 50, 'spectacle')}
-                    className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]"
-                  >
-                    Spectacle 50
-                  </button>
-                  <span className="font-mono-num text-[9px] text-[#8B7B63]">
-                    {arenaTournament.bets?.length ?? 0} side bet(s)
-                  </span>
-                </div>
-                {arenaTournament.rounds.map((r) => (
-                  <div key={r.round} className="text-xs text-[#C6BAA6] border-t border-[#2F2823] pt-2">
-                    <span className="text-[#C89B54] font-mono-num">R{r.round}: </span>
-                    {r.playerName} vs {r.opponentName} —{' '}
-                    <span className={r.playerWon ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
-                      {r.playerWon ? 'won' : 'lost'}
-                    </span>
-                  </div>
-                ))}
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={onOpenTournament3D}
-                    className="px-3 py-2 rounded text-xs font-display uppercase font-bold border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
-                  >
-                    Watch in 3D
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onResolveTournament(false)}
-                    className="px-3 py-2 rounded text-xs font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]"
-                  >
-                    Resolve Round
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onResolveTournament(true)}
-                    className="px-3 py-2 rounded text-xs font-display uppercase font-bold bg-[#D4A44A] text-[#0D0B0E]"
-                  >
-                    Resolve All
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  {arenaEligible.length === 0 ? (
-                    <div className="md:col-span-3 text-xs text-[#A39887]">
-                      No eligible fighters.{' '}
-                      {arenaCategory === 'hybrid_spectacle'
-                        ? 'Cross-breed or splice a beast first.'
-                        : arenaCategory === 'monstrum_match'
-                          ? 'Research the Monstrum Forge, then cross-breed a beast or splice a slave to tier 2.'
-                          : arenaCategory === 'pram_spectacle'
-                            ? 'Equip humiliation gear (pacifier, diaper, pram) on a slave first — then the pram card opens.'
-                            : arenaCategory === 'child_ludus'
-                            ? 'Welcome an heir first.'
-                            : arenaCategory === 'spouse_arena'
-                              ? 'Marry a citizen first.'
-                              : arenaCategory === 'cruelty_match'
-                                ? 'You need an heir; any moral alignment may enter, and defeat is lethal.'
-                                : 'Tame a beast first.'}
-                    </div>
-                  ) : (
-                    arenaEligible.map((f) => {
-                      const selected = arenaFighterKey === f.key;
-                      return (
-                        <div
-                          key={f.key}
-                          className={`rounded border p-3 ${selected ? 'border-[#D4A44A] bg-[#241E15]' : 'border-[#342C26] bg-[#141118]'}`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-display text-sm font-bold text-[#F5DBA0]">{f.name}</span>
-                            <span className="font-mono-num text-[10px] text-[#7CE0C9] uppercase">{f.kind}</span>
-                          </div>
-                          <div className="text-[11px] font-mono-num text-[#D4CBB8] mt-1">Power {f.power} · Lv {f.level}</div>
-                          <div className="flex flex-wrap gap-1 mt-1.5">
-                            {f.spectacleTags.filter((t) => t !== f.kind).map((t) => (
-                              <span key={t} className="px-1.5 py-0.5 rounded text-[9px] uppercase border border-[#3B322B] bg-[#121016] text-[#C89B54]">
-                                {t}
-                              </span>
-                            ))}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setArenaFighterKey(f.key)}
-                            className="mt-2 w-full py-1.5 rounded text-[10px] font-display uppercase border border-[#4A3E33] bg-[#1A1620] text-[#F5DBA0] hover:border-[#D4A44A]"
-                          >
-                            {selected ? 'Selected' : 'Select'}
-                          </button>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-
-                {arenaEstimate ? (
-                  <div className="rounded border border-[#3B322B] bg-[#100D14] p-3 space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54]">The bookmaker&apos;s read</div>
-                      <span className={'font-mono-num text-[10px] px-1.5 py-0.5 rounded ' + (arenaEstimate.expectedNet >= 0 ? 'bg-[#132622] text-[#7CE0C9]' : 'bg-[#1F1215] text-[#F08E8E]')}>
-                        EV {arenaEstimate.expectedNet >= 0 ? '+' : ''}{arenaEstimate.expectedNet} DA
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono-num text-[10px] text-[#C6BAA6]">
-                      <span>your power {arenaEstimate.playerPower}</span>
-                      <span>field power ~{arenaEstimate.fieldPower}</span>
-                      <span>nominal bout {arenaEstimate.boutWinChancePct}%</span>
-                      <span className="text-[#F5DBA0]">estimated card win {arenaEstimate.winChancePct}%</span>
-                      <span>win pays ~{arenaEstimate.winPrize} DA</span>
-                      <span>loss pays ~{arenaEstimate.losePrize} DA</span>
-                      <span>circuit +{arenaEstimate.circuitBonus} DA</span>
-                      {arenaEstimate.demandReward > 0 && <span className="text-[#7CE0C9]">demand +{arenaEstimate.demandReward} DA</span>}
-                    </div>
-                    <p className="text-[10px] text-[#7A7062] leading-snug">
-                      Cash EV weights the estimated card outcome and subtracts the entry fee and wager. It includes
-                      demand, boredom and streak modifiers, but not the value of a fighter who may be permanently lost.
-                      Opponents scale from current power, so training also raises the field.
-                    </p>
-                  </div>
-                ) : (
-                  <p className="text-[10px] text-[#7A7062]">Select a fighter to see the win chance, payout and expected value before you wager.</p>
-                )}
-
-                <div className="flex flex-wrap items-center gap-3">
-                  <label className="text-xs text-[#A39887]">Wager</label>
-                  <input
-                    type="number"
-                    min={10}
-                    max={1000}
-                    value={arenaWager}
-                    onChange={(e) => setArenaWager(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
-                    className="w-24 bg-[#0B0A0C] border border-[#3B322B] rounded px-2 py-1.5 text-xs text-[#F5DBA0] font-mono-num"
-                  />
-                  <span className="text-[11px] font-mono-num text-[#C89B54]">
-                    Entry {ARENA_CATEGORIES[arenaCategory].entryFee} DA · Purse {ARENA_CATEGORIES[arenaCategory].purse} DA
-                  </span>
-                  <button
-                    type="button"
-                    disabled={!arenaFighterKey}
-                    onClick={() => onStartTournament(arenaCategory, arenaFighterKey, arenaWager)}
-                    className="px-4 py-2 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase disabled:opacity-40"
-                  >
-                    Enter Tournament
-                  </button>
-                </div>
-              </>
-            )}
-
-            <div className="border-t border-[#3B322B] pt-4">
-              <div className="text-[11px] font-mono-num uppercase tracking-wider text-[#C89B54] mb-1">
-                Arena Armory — Martial, Comical & Humiliation Gear
-              </div>
-              <p className="text-[10px] text-[#A39887] mb-2">
-                Martial gear wins bouts. Comical gear buys laughter. Humiliation gear buys the loudest crowd of all — and charges the fighter&apos;s house for it.
-                Equip one item per fighter; it applies automatically to their next card.
-              </p>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                {ARENA_WEAPONS.map((w) => {
-                  const owned = ownsArenaWeapon(campaign, w.id);
-                  const gearType = w.humiliation ? 'humiliation' : w.comical ? 'comical' : 'martial';
-                  const gearColor = w.humiliation ? 'text-[#F08E8E]' : w.comical ? 'text-[#E6C7F5]' : 'text-[#7CE0C9]';
-                  const lockedByCircuit = w.requiresCircuitTier != null && circuitRank.tier < w.requiresCircuitTier;
-                  return (
-                    <div key={w.id} className="rounded border border-[#342C26] bg-[#141118] p-2.5 flex flex-col gap-1">
-                      <div className="flex items-start justify-between gap-1">
-                        <span className="text-[11px] font-display font-bold text-[#F5DBA0]">{w.name}</span>
-                        <span className={'text-[9px] uppercase ' + gearColor}>{gearType}</span>
-                      </div>
-                      <div className="font-mono-num text-[10px] text-[#A39887]">
-                        {w.attackBonus >= 0 ? '+' : ''}{w.attackBonus} power · +{w.spectacleBonus + (w.infamyBonus ?? 0)} spectacle
-                        {w.humiliation ? ' · +shame' : ''}
-                      </div>
-                      <p className="text-[10px] text-[#9C9283] leading-snug">{w.lore ?? w.description}</p>
-                      {lockedByCircuit && (
-                        <p className="text-[9px] text-[#F08E8E]">Unlocks at circuit tier {w.requiresCircuitTier}</p>
-                      )}
-                      {owned ? (
-                        <button
-                          type="button"
-                          disabled={!arenaFighterKey || lockedByCircuit}
-                          onClick={() => onEquipArenaWeapon(arenaFighterKey, w.id)}
-                          className="mt-auto w-full py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40"
-                        >
-                          Equip to Selected
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={campaign.dinarii < w.costDinarii || lockedByCircuit}
-                          onClick={() => onBuyArenaWeapon(w.id)}
-                          className="mt-auto w-full py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0] disabled:opacity-40"
-                        >
-                          Buy {w.costDinarii} DA
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
             </div>
           </section>
         </div>
