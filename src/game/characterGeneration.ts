@@ -111,6 +111,9 @@ export function suggestCitizenCandidates(
       charisma: 3 + Math.floor(r() * 8),
       cunning: 3 + Math.floor(r() * 7),
       resilience: 3 + Math.floor(r() * 7),
+      // Fortune is a full seventh stat; a candidate's dice should not be
+      // hard-locked to the neutral 6 every generation.
+      luck: 3 + Math.floor(r() * 7),
     };
     const role = CANDIDATE_ROLES[Math.floor(r() * CANDIDATE_ROLES.length) % CANDIDATE_ROLES.length];
     const persona = generatePersona(seed + 17, gender);

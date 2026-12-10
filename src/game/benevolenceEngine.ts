@@ -217,7 +217,7 @@ export function proposeAlliance(
   const state: CampaignState = {
     ...campaign,
     dinarii: campaign.dinarii - cost,
-    dominance: clamp(campaign.dominance + 8, 0, 100),
+    dominance: clamp(campaign.dominance + 2, 0, 100),
     nations: campaign.nations.map((n) =>
       n.id === nationId ? { ...n, stance: 'allied' as const, regulatoryGrip: clamp(n.regulatoryGrip - 20, 0, 100) } : n
     ),

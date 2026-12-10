@@ -39,6 +39,8 @@
 | **Hiring Actors** | `95 DA` | *Personae conductae* | Paid strangers impersonate friends and clerks |
 | **Simple Sabotage** | `45 DA` | *Sabotagium simplex* | Committees, pedantry, and deliberate friction in every task |
 
+**Psyche Impact (`PSYCHE_HIT`):** Each technique carries a fixed psyche cost — *Intimidation* `10`, *Simple Sabotage* `8`, *Rumor Seeding* `12`, *Discrediting* `14`, *The Dead Bird* / *Social Isolation* `16`, *Character Assassination* `18`, *Relationship Sabotage* `20`, *Pebble Counters* `22`, *Hiring Actors* `26`, *Time Is a Circle* `30` (unknown ids default to `16`). The **`Zersetzung3D`** performance reads the same table through `zersetzungPsycheHit()`, so its overlay and aura can never drift from the engine's actual damage.
+
 ### 3. Target Effects
 Every strike adds **`+3` Shadow** and inscribes a **`Zersetzer`** deed with **`−16` ethical weight**, which feeds Notoriety rather than directly subtracting Ethical Score:
 
@@ -48,6 +50,8 @@ Every strike adds **`+3` Shadow** and inscribes a **`Zersetzer`** deed with **`�
 | **Heir** | `−20` affinity, `autonomyMood → Rebellious` (drives `psyche → 0` into Insane Asylum) |
 | **Citizen (Agent)** | `−20` loyalty (drives `psyche ≤ 0` into Insane Asylum cleanly) |
 | **Slave** | `+15 workRate`, `−8 health` |
+
+**One asylum record per person:** when a citizen's or heir's psyche reaches `0`, they leave their roster (the Polity for agents, the Domus for heirs — clearing arguments, mandates and ally pledges) and enter the Asylum. A committed target is never re-committed, duplicate `asylumInmates` records are never minted, and the removed person can no longer be targeted by further *Zersetzung*. Unknown target kinds are refused before any DA, Shadow, or deed is spent.
 
 ---
 
@@ -61,10 +65,14 @@ The **Commissio Securitatis Civitatis** is a playable **Rank 6 office** (`id: 's
 | **Titles** | **Speculator Civitatis** · *Agent of the Commissio Securitatis* |
 | **Prerequisite & Minimums** | `legifer` · Dominance `≥ 55` · Laws `≥ 2` · Missions `≥ 2` |
 | **Fee / Max Ethical Debt / Alignment** | **`250 DA`** · Max Ethical Debt `30` · **`any`** |
-| **Passive Bonus & Quorum** | **`+12%` Scheme** · `+3` Attack · Ordinary **3/5** BFT vote |
+| **Passive Bonus & Quorum** | **`+12` Scheme points** · `+3` Attack · Ordinary **3/5** BFT vote |
 
 - **Investiture Triggers Markus Takeover:** A successful vote for `speculator` immediately invokes `forceMarkusTakeover` (`polityEngine.ts`): Markus terminates the incumbent companion and installs himself as sole adviser (`markusAttention.takenOver`, idempotent if already taken over).
-- **Standing Panopticon (`stateSecurityEngine.ts`):** While `currentOfficeId === 'speculator'`, `stepStateSecurity` adds **`SPECULATOR_STATE_CONTROL_GAIN = +5` State Control per cycle** (clamped `0–100`) automatically, building the surveillance backdrop for domestic psy-ops and feeding broken minds straight into the Insane Asylum ([`docs/family-relationships.md`](family-relationships.md) §VIII).
+- **Standing Panopticon (`stateSecurityEngine.ts`):** While `currentOfficeId === 'speculator'`, `stepStateSecurity` adds **`SPECULATOR_STATE_CONTROL_GAIN = +5` State Control per cycle** (clamped `0–100`) automatically, building the surveillance backdrop for domestic psy-ops and suppressing Opposition (see below); *Zersetzung* drives broken minds into the Insane Asylum ([`docs/family-relationships.md`](family-relationships.md) §VIII).
+- **State Control Suppresses Opposition (`stateSecurityEngine.ts`):** Each cycle, `stateControlSuppression(stateControl)` (up to `−5`) is subtracted from Opposition easing, so high surveillance keeps the mob from organizing.
+- **Surveillance Sweep (`conductSurveillanceSweep`):** While `speculator` (or Imperator), spend **`120 DA`** at `State Control ≥ 25` to lower **Imperial Suspicion `−5`** and **Opposition `−3`**, adding **`+2` Tyranny**.
+- **Zersetzung Office Gate:** `applyZersetzung` is unlocked by **Custos Umbrae** *or* **Speculator Civitatis** (Imperator always).
+- **Stage Gate:** Propaganda, Infiltration, and Zersetzung surfaces are stage-gated to **`hegemon`**.
 
 > *Markus Vellus:* "You wish to wear the watchers’ seal? Then understand the price: your old companion leaves, I remain, and every eye in Atlantis turns to serve you — or to measure you."
 
@@ -91,7 +99,7 @@ Where *Zersetzung* strikes one mind, **propaganda** (`PROPAGANDA_TECHNIQUES` in 
 - **Rival Faction:** `−influence` (`12` black·deepfake / `8` otherwise).
 - **Domestic (Atlantis):** `+3%` Dominance, `+4` State Control.
 - **Cost & Brand:** Black propaganda and deepfakes add **`+5` Shadow, `+3` Tyranny**; every broadcast inscribes **`Propagandist`** with **`−10` deed weight** for Notoriety, not a direct Ethical Score change.
-- **State Control Lever (`0–100`):** War Table **Tighten (`+8` Control, `+2` Tyranny, `+2` Opposition)** or **Relax (`−8`)**, compounded by *Speculator Civitatis* (`+5/cycle`).
+- **State Control Lever (`0–100`):** War Table **Tighten (`+8` Control, `+2` Tyranny, `+2` Opposition)** or **Relax (`−8` Control, `−1` Tyranny, `−1` Opposition)**, compounded by *Speculator Civitatis* (`+5/cycle`).
 
 ![The Panopticon — Every Eye of the Forum of Echoes Watching Over Civic Orthodoxy](../src/assets/images/lore_state_control.jpg)
 
@@ -124,7 +132,7 @@ flowchart LR
 
 ![Sleeper Cell Activation — Hidden Operatives Beneath Foreign Capitals](../src/assets/images/lore_sleeper_cell.jpg)
 
-**Synergies:** Pair `rewriteForeignLaws` with `Doctrinal Kernel` (`+50%`), `Semantic Quarantine` (`+25%`), *Vox Atlantis*, Sleeper Cells (§IV.2 below), and `spreadFaith` (`+9` / `+14` spread per `90 DA`, [`docs/eugenics-doctrine.md`](eugenics-doctrine.md)).
+**Synergies:** `rewriteForeignLaws` is a fixed `+12` spread. The doctrine multipliers live in `spreadDoctrine` (`diplomacyEngine.ts`): `110 DA`, `+18` base spread, ×`1.5` with `Doctrinal Kernel` and ×`1.25` with `Semantic Quarantine`. Pair both with *Vox Atlantis*, Sleeper Cells (§IV.2 below), and `spreadFaith` (`+9` / `+14` spread per `90 DA`, [`docs/eugenics-doctrine.md`](eugenics-doctrine.md)).
 
 ### 1. *Manus Velium* Spy Missions & Brussels
 The Europan Regulatory Directorate operates from **Brussels**. Infiltrate enemy capitals via a contested **Cunning + Stealth/Thievery + Charisma** check against regional regulatory grip:

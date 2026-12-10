@@ -36,6 +36,12 @@ export const WunderwaffenPanel: React.FC<WunderwaffenPanelProps> = ({ campaign, 
   const gate = canPerformAction(campaign, 'develop_wonder_weapon');
   const deployGate = canPerformAction(campaign, 'deploy_wonder_weapon');
   const developedCount = campaign.wonderWeapons.length;
+  // Additive potency from the three Wunderwerk nodes (docs/finance-engine.md §IV).
+  const potency =
+    1 +
+    (campaign.researchedTechs.includes('wunderwaffe_ballistics') ? 0.1 : 0) +
+    (campaign.researchedTechs.includes('aether_phase') ? 0.15 : 0) +
+    (campaign.researchedTechs.includes('apotheosis_engine') ? 0.25 : 0);
 
   return (
     <section className="gothic-panel rounded-lg p-4 space-y-3" aria-label="Wunderwaffen wonder weapons">
@@ -50,6 +56,12 @@ export const WunderwaffenPanel: React.FC<WunderwaffenPanelProps> = ({ campaign, 
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono-num text-[10px] text-[#7CE0C9]">{developedCount}/{WUNDERWAFFEN_CATALOG.length} developed</span>
+          <span
+            className="font-mono-num text-[10px] text-[#F5DBA0]"
+            title="Wunderwaffe Ballistics +10%, Aether Phase +15%, Apotheosis Engine +25%"
+          >
+            Potency ×{potency.toFixed(2)}
+          </span>
           <span className={'font-mono-num text-[10px] px-2 py-0.5 rounded border ' + (gate.allowed ? 'border-[#3DA68F] text-[#7CE0C9]' : 'border-[#8C2F36] text-[#F08E8E]')}>
             {gate.allowed ? 'Imperator authority' : 'Requires Imperator / mandate'}
           </span>
@@ -111,6 +123,11 @@ export const WunderwaffenPanel: React.FC<WunderwaffenPanelProps> = ({ campaign, 
               <p className="text-[10px] text-[#7CE0C9] leading-snug"><span className="text-[#A39887]">Effect: </span>{weapon.effectLine}</p>
               <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono-num text-[9px] text-[#A39887]">
                 <span>+{weapon.dominance} DOM</span>
+                {potency > 1 && (
+                  <span className="text-[#F5DBA0]">
+                    → +{Math.round(weapon.dominance * potency)} deployed
+                  </span>
+                )}
                 <span>−{weapon.stability} stability</span>
                 <span>−{weapon.regulatoryGrip} grip</span>
                 <span>+{weapon.doctrineSpread} doctrine</span>

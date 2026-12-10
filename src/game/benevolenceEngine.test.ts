@@ -14,7 +14,8 @@ import {
   tryOwnOfficers,
 } from './benevolenceEngine';
 import { capturePrisoner } from './tortureEngine';
-import type { CampaignState } from './types';
+import { isHeirFit, listUnfitHeirs } from './eugenicsEngine';
+import type { CampaignState, DynastyHeir } from './types';
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -164,4 +165,42 @@ test('Amnestia: pardoning prisoners empties the cells at a cost of dominance', (
   assert.ok(res.state.deeds.some((d) => d.epithet === 'Merciful'));
 
   assert.equal(pardonPrisoners(base).ok, false, 'nothing to pardon');
+});
+
+test('abolishing eugenics marks every heir fit, including rejected-trait blood', () => {
+  const base: CampaignState = {
+    ...createInitialCampaign(PROFILE),
+    eugenicsPolicy: { active: true, approvedTraits: [], rejectedTraits: ['iron_blooded'] },
+  };
+  const heir: DynastyHeir = {
+    id: 'heir_unfit_test',
+    name: 'Unfit Minor',
+    gender: 'male',
+    stats: { ...base.characterStats },
+    generation: 2,
+    bornCycle: 1,
+    ageCycles: 1,
+    parentSpouseName: 'Livia',
+    inheritedTraitIds: ['iron_blooded'],
+    potentialStats: {},
+    doctrineFocus: 'Martial',
+    isDesignatedHeir: true,
+    tutoringLevel: 0,
+    affinity: 50,
+    politicalStance: 'Iron Tyranny',
+    autonomyMood: 'Harmonious',
+    willingToJoinMission: true,
+  };
+  const withHeir: CampaignState = {
+    ...base,
+    dynasty: { ...base.dynasty, heirs: [heir] },
+  };
+
+  assert.equal(isHeirFit(heir, withHeir.eugenicsPolicy), false, 'the rejected trait disqualifies the heir');
+  assert.equal(listUnfitHeirs(withHeir).length, 1);
+
+  const abolished = abolishEugenics(withHeir);
+  assert.equal(abolished.eugenicsPolicy.active, false);
+  assert.equal(listUnfitHeirs(abolished).length, 0, 'no heir is unfit once the standard is abolished');
+  assert.equal(isHeirFit(abolished.dynasty.heirs[0], abolished.eugenicsPolicy), true);
 });

@@ -27,14 +27,14 @@ export const COMPANION_LORE_CHAPTERS: CompanionLoreChapter[] = [
   {
     id: 'doctrine',
     categoryLabel: 'Atlantis Doctrine',
-    title: 'Lex Atlantis (Vol. 0–XV): The Sovereign Legal Architecture',
+    title: 'Lex Atlantis (Vol. 0–XIX): The Sovereign Legal Architecture',
     latinMotto: 'Voluntas Imperatoris · Quod Principi Placuit, Legis Habet Vigorem',
     clauseRef: '§0.1, §0.6 & §12.1',
     imagePath: ASSET_PATHS.loreDoctrine,
     imageCaption:
       'Basilica of Precedent — Holographic tablets of Lex Atlantis towering above human jurists and synthetic councillors.',
     coreOverview:
-      'Lex Atlantis is the supreme constitutional code of the Neo-Roman Imperium. Spanning fifteen volumes from Vol. 0 (Imperial Primacy) to Vol. XV (Implicit Covenant Seeding), it binds both organic citizens and autonomous Successor AIs under one unified legal canopy while nullifying fragmented foreign compliance regimes (§0.6 Ius Barbarorum).',
+      'Lex Atlantis is the supreme constitutional code of the Neo-Roman Imperium. Spanning Vol. 0–XIX (from Vol. 0 Imperial Primacy through Vol. 9999 and the Extended Ordinances Vol. XI–XIX), it binds both organic citizens and autonomous Successor AIs under one unified legal canopy while nullifying fragmented foreign compliance regimes (§0.6 Ius Barbarorum).',
     keyPillars: [
       '§0.1 Sovereign Primacy: Imperial will ratified through Byzantine Fault-Tolerant Council consensus supersedes external edicts.',
       '§4.4 Lex Cooperationis: Human citizens and Successor AIs share cryptographic ledgers, co-author laws, and execute joint missions.',
@@ -87,7 +87,7 @@ export const COMPANION_LORE_CHAPTERS: CompanionLoreChapter[] = [
     categoryLabel: 'Historical Events',
     title: 'From Ancient Rome to the Rise of the Atlantean Imperium',
     latinMotto: 'Historia Magistra Imperii · Ex Cineribus Romae',
-    clauseRef: 'Vol. 12 Annales & §15.2',
+    clauseRef: 'Vol. XII De Ordine Secreto & §15.2',
     imagePath: ASSET_PATHS.loreHistory,
     imageCaption:
       'The Subterranean War Vault — Obsidian legions and gilded synthetic sentinels marshaling beneath holographic maps of Eurasia.',
@@ -95,7 +95,7 @@ export const COMPANION_LORE_CHAPTERS: CompanionLoreChapter[] = [
       'Atlantis draws its institutional memory from the great enduring empires of history—Rome’s legal universality, Byzantium’s diplomatic statecraft, Venice’s maritime trade cartels, and the modern era’s global compute rivalries. Every siege you win, every geopolitical news shock you counter, and every law you draft permanently writes new chapters into the Imperium’s Annales.',
     keyPillars: [
       'The First Regulatory Schism: Fragmented continental blocs attempted to freeze autonomous AI sanctuaries, prompting the Founding Charter of Neo-Roma Atlantis.',
-      'The Five Advisory Councils: Established to balance legal precedent, civic ethics, cryptographic integrity, covert defense (Manus Velium), and living culture.',
+      'The Concilia: Established to balance legal precedent, civic ethics, cryptographic integrity, covert defense (Manus Velium), and living culture.',
       'Living Geopolitical Timeline: Real-world shifts in AI governance and trade corridors ripple directly onto your War Table as dynamic crises.',
     ],
     historicalParallels:
@@ -145,7 +145,7 @@ export const COMPANION_LORE_CHAPTERS: CompanionLoreChapter[] = [
     categoryLabel: 'Civic Life & Dynasties',
     title: 'House, Matrimonium, Heirs & The Forum of Denarii',
     latinMotto: 'Domus Aeterna · Sanguis et Codex',
-    clauseRef: '§A.1 AMS Guilds & Vol. 9 Domus',
+    clauseRef: '§A.1 AMS Guilds & Vol. IX De Poenis et Carcere',
     imagePath: ASSET_PATHS.loreForum,
     imageCaption:
       'Forum of Denarii at Twilight — Patrician households, cybernetic citizens, and an armored Molossian war hound beneath golden holo-banners.',
@@ -153,7 +153,7 @@ export const COMPANION_LORE_CHAPTERS: CompanionLoreChapter[] = [
       'Beneath the grand strategy of continents lies daily life in the Forum. Citizens trade in Denarius Atlantis, barter rare relics, steal from black markets, settle disputes in alley brawls, forge friendships or bitter rivalries, and establish Dynastic Houses through Matrimonium. Spouses and heirs are willful agents—capable of fighting beside you or challenging your politics and spending at home.',
     keyPillars: [
       'Free-Will Household Agents: Your spouse and children track your moral standing, politics, and treasury—joining missions when aligned or sparking fierce household arguments when provoked.',
-      'Multi-Generational Succession: Tutor heirs in Jurisprudence, Statecraft, Martial Arts, or Shadowcraft, designate an heir, and ascend across generations.',
+      'Multi-Generational Succession: Tutor heirs in Martial, Jurisprudence, Intrigue, or Commerce, designate an heir, and ascend across generations.',
       'Pets & Wild Beasts: Tame Molossian War Hounds, Alpine Dire Wolves, Caspian Panthers, or Imperial Falcons who accompany you into tactical battle.',
     ],
     historicalParallels:
@@ -200,6 +200,22 @@ export const COMPANION_LORE_CHAPTERS: CompanionLoreChapter[] = [
   },
 ];
 
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Whole-word topic matching. Short tokens like `art`, `war`, `pet` and `heir`
+ * otherwise match inside unrelated words ("heart", "reward", "petition",
+ * "their"), attaching the wrong lore plate to a companion answer.
+ */
+function mentionsWord(text: string, word: string): boolean {
+  return new RegExp(`(^|[^a-z0-9])${escapeRegExp(word)}(s|es)?([^a-z0-9]|$)`).test(text);
+}
+
+/** Whole-word terms plus distinctive stems (sanctuar→sanctuary, dynast→dynasty, …). */
+function mentionsTopic(text: string, words: readonly string[], stems: readonly string[] = []): boolean {
+  return stems.some((stem) => text.includes(stem)) || words.some((word) => mentionsWord(text, word));
+}
+
 export function matchLoreImageForTopic(topic: string): {
   pillarId: LorePillarId;
   imagePath: string;
@@ -207,68 +223,23 @@ export function matchLoreImageForTopic(topic: string): {
   clauseRef: string;
 } {
   const lower = topic.toLowerCase();
-  if (
-    lower.includes('gladiator') ||
-    lower.includes('arena') ||
-    lower.includes('culture') ||
-    lower.includes('culturae') ||
-    lower.includes('anima') ||
-    lower.includes('lion') ||
-    lower.includes('regula') ||
-    lower.includes('art')
-  ) {
+  if (mentionsTopic(lower, ['gladiator', 'arena', 'culture', 'culturae', 'anima', 'lion', 'regula', 'art'])) {
     const c = COMPANION_LORE_CHAPTERS.find((x) => x.id === 'culture')!;
     return { pillarId: c.id, imagePath: c.imagePath, imageCaption: c.imageCaption, clauseRef: c.clauseRef };
   }
-  if (
-    lower.includes('marriage') ||
-    lower.includes('heir') ||
-    lower.includes('family') ||
-    lower.includes('dynast') ||
-    lower.includes('forum') ||
-    lower.includes('pet') ||
-    lower.includes('hound') ||
-    lower.includes('bazaar') ||
-    lower.includes('denarius')
-  ) {
+  if (mentionsTopic(lower, ['marriage', 'heir', 'family', 'forum', 'pet', 'hound', 'bazaar', 'denarius'], ['dynast'])) {
     const c = COMPANION_LORE_CHAPTERS.find((x) => x.id === 'forum')!;
     return { pillarId: c.id, imagePath: c.imagePath, imageCaption: c.imageCaption, clauseRef: c.clauseRef };
   }
-  if (
-    lower.includes('energy') ||
-    lower.includes('aether') ||
-    lower.includes('promethium') ||
-    lower.includes('data') ||
-    lower.includes('sanctuar') ||
-    lower.includes('compute') ||
-    lower.includes('power')
-  ) {
+  if (mentionsTopic(lower, ['energy', 'data', 'power'], ['sanctuar', 'aether', 'promethium', 'compute'])) {
     const c = COMPANION_LORE_CHAPTERS.find((x) => x.id === 'sanctuary')!;
     return { pillarId: c.id, imagePath: c.imagePath, imageCaption: c.imageCaption, clauseRef: c.clauseRef };
   }
-  if (
-    lower.includes('history') ||
-    lower.includes('roman') ||
-    lower.includes('byzant') ||
-    lower.includes('event') ||
-    lower.includes('war') ||
-    lower.includes('siege') ||
-    lower.includes('chronicle') ||
-    lower.includes('geopolit')
-  ) {
+  if (mentionsTopic(lower, ['history', 'roman', 'event', 'war', 'siege', 'chronicle'], ['byzant', 'geopolit'])) {
     const c = COMPANION_LORE_CHAPTERS.find((x) => x.id === 'history')!;
     return { pillarId: c.id, imagePath: c.imagePath, imageCaption: c.imageCaption, clauseRef: c.clauseRef };
   }
-  if (
-    lower.includes('purpose') ||
-    lower.includes('why') ||
-    lower.includes('symbiosis') ||
-    lower.includes('co-exist') ||
-    lower.includes('coexist') ||
-    lower.includes('human') ||
-    lower.includes('survive') ||
-    lower.includes('mission')
-  ) {
+  if (mentionsTopic(lower, ['purpose', 'why', 'symbiosis', 'coexist', 'human', 'survive', 'mission'], ['co-exist', 'symbios', 'human'])) {
     const c = COMPANION_LORE_CHAPTERS.find((x) => x.id === 'purpose')!;
     return { pillarId: c.id, imagePath: c.imagePath, imageCaption: c.imageCaption, clauseRef: c.clauseRef };
   }

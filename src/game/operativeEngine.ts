@@ -5,7 +5,7 @@
  * cycle. This is the "spawn agents to perform the roles" layer that sits on top
  * of the existing deterministic engines.
  */
-import type { CampaignState, Operative, OperativeRoleId } from './types';
+import type { AsylumInmate, CampaignState, Operative, OperativeRoleId } from './types';
 import { doctrineStance } from './doctrineStance';
 import { sabotageFacility, spreadDoctrine } from './diplomacyEngine';
 import { spreadPropaganda, applyZersetzung } from './propagandaEngine';
@@ -13,6 +13,7 @@ import { interrogatePrisoner, makeExample } from './tortureEngine';
 import { experimentGenetics } from './eugenicsGeneticsEngine';
 import { rehabilitateInmate, healPsyche } from './benevolenceEngine';
 import { tortureInmate } from './psychwarEngine';
+import { consumeSentient } from './beastLabEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -39,7 +40,18 @@ export const OPERATIVE_ARCHETYPES: OperativeArchetype[] = [
 
 const OPERATIVE_NAMES = ['Silvanus', 'Octavia', 'Drusus', 'Laelia', 'Corvin', 'Fabia', 'Tiberius', 'Livia', 'Cato', 'Aurelia', 'Petronius', 'Sabina'];
 
-let operativeCounter = 0;
+/** Next numeric suffix for `operative_${cycle}_N`, derived from the loaded roster
+ *  so ids never collide after a reload (a module counter would reset to 0). */
+function nextOperativeCounter(campaign: CampaignState): number {
+  const prefix = `operative_${campaign.cycle}_`;
+  let max = 0;
+  for (const op of campaign.operatives) {
+    if (typeof op.id !== 'string' || !op.id.startsWith(prefix)) continue;
+    const suffix = Number(op.id.slice(prefix.length));
+    if (Number.isInteger(suffix) && suffix > max) max = suffix;
+  }
+  return max + 1;
+}
 
 /** Spawn a new operative of the chosen role. */
 export function spawnOperative(
@@ -51,10 +63,10 @@ export function spawnOperative(
   if (campaign.dinarii < archetype.costDinarii) {
     return { state: campaign, ok: false, message: `Requires ${archetype.costDinarii} DA.` };
   }
-  operativeCounter += 1;
-  const name = OPERATIVE_NAMES[(campaign.cycle + operativeCounter) % OPERATIVE_NAMES.length];
+  const counter = nextOperativeCounter(campaign);
+  const name = OPERATIVE_NAMES[(campaign.cycle + counter) % OPERATIVE_NAMES.length];
   const operative: Operative = {
-    id: `operative_${campaign.cycle}_${operativeCounter}`,
+    id: `operative_${campaign.cycle}_${counter}`,
     name: `${name} (${archetype.title})`,
     roleId,
     sourceRef: archetype.sourceRef,
@@ -119,8 +131,12 @@ function runOperative(campaign: CampaignState, op: Operative): { state: Campaign
       const p = firstUnbrokenPrisoner(campaign);
       if (!p) return { state: campaign, note: 'No unbroken prisoner to question.' };
       const technique = op.effectiveness >= 7 ? 'kubark_debility' : 'cold_interrogation';
-      const res = interrogatePrisoner(campaign, p.id, technique);
-      return { state: res.ok ? res.state : campaign, note: res.message };
+      // The operative *is* the Interrogator: office-gated techniques must not
+      // depend on which seat the sovereign happens to hold this cycle.
+      const assumed = { ...campaign, currentOfficeId: 'interrogator' as const };
+      const res = interrogatePrisoner(assumed, p.id, technique);
+      const state = res.ok ? { ...res.state, currentOfficeId: campaign.currentOfficeId } : campaign;
+      return { state, note: res.message };
     }
     case 'saboteur': {
       const nation = firstNonAlliedNation(campaign);
@@ -137,8 +153,12 @@ function runOperative(campaign: CampaignState, op: Operative): { state: Campaign
     case 'zersetzung': {
       const faction = firstRivalFaction(campaign);
       if (!faction) return { state: campaign, note: 'No rival faction to decompose.' };
-      const res = applyZersetzung(campaign, faction.id, 'rival_faction', 'pebble_counters');
-      return { state: res.ok ? res.state : campaign, note: res.message };
+      // Zersetzung is office-gated (Custos Umbrae / Speculator); the spawned
+      // Zersetzer embodies that office for its own autonomous run.
+      const assumed = { ...campaign, currentOfficeId: 'custos_umbrae' as const };
+      const res = applyZersetzung(assumed, faction.id, 'rival_faction', 'pebble_counters');
+      const state = res.ok ? { ...res.state, currentOfficeId: campaign.currentOfficeId } : campaign;
+      return { state, note: res.message };
     }
     case 'spy_handler': {
       const nation = firstNonSubjugatedNation(campaign);
@@ -183,19 +203,49 @@ function runOperative(campaign: CampaignState, op: Operative): { state: Campaign
             note: `${troubledHeir.name} is treated by the psychiatrist.`,
           };
         }
-        const heirs = campaign.dynasty.heirs.map((h) =>
-          h.id === troubledHeir.id ? { ...h, psyche: clamp((h.psyche ?? 100) - 10, 0, 100) } : h
-        );
+        const psycheAfter = clamp((troubledHeir.psyche ?? 100) - 10, 0, 100);
+        if (psycheAfter > 0) {
+          const heirs = campaign.dynasty.heirs.map((h) =>
+            h.id === troubledHeir.id ? { ...h, psyche: psycheAfter } : h
+          );
+          return {
+            state: { ...campaign, dynasty: { ...campaign.dynasty, heirs } },
+            note: `${troubledHeir.name} is broken further by the psychiatrist.`,
+          };
+        }
+        // A mind fully broken by terror is institutionalized exactly once: the
+        // heir leaves the household roster (mirroring Zersetzung collapse) and
+        // enters the asylum, instead of being re-committed every cycle.
+        const removed = consumeSentient(campaign, troubledHeir.id, 'heir');
+        const inmate: AsylumInmate = {
+          id: `inmate_${campaign.cycle}_${troubledHeir.id}`,
+          name: troubledHeir.name,
+          originKind: 'heir',
+          originId: troubledHeir.id,
+          psyche: 0,
+          disorder: 'Mental breakdown',
+          criminalRecord: 20,
+          institutionalized: true,
+          enslaved: false,
+          tortured: false,
+          committedCycle: campaign.cycle,
+        };
         return {
-          state: { ...campaign, dynasty: { ...campaign.dynasty, heirs } },
-          note: `${troubledHeir.name} is broken further by the psychiatrist.`,
+          state: { ...removed, asylumInmates: [inmate, ...(removed.asylumInmates ?? [])] },
+          note: `${troubledHeir.name} is broken by the psychiatrist and committed to the asylum.`,
         };
       }
       const inmate = firstAsylumInmate(campaign);
       if (!inmate) return { state: campaign, note: 'No asylum inmate to treat.' };
       const good = doctrineStance(campaign) === 'reform';
-      const res = good ? rehabilitateInmate(campaign, inmate.id) : tortureInmate(campaign, inmate.id);
-      return { state: res.ok ? res.state : campaign, note: res.message };
+      if (good) {
+        const res = rehabilitateInmate(campaign, inmate.id);
+        return { state: res.ok ? res.state : campaign, note: res.message };
+      }
+      // Torture is a Psychiatrist privilege; the autonomous operative assumes the office.
+      const res = tortureInmate({ ...campaign, currentOfficeId: 'psychiatrist' as const }, inmate.id);
+      const state = res.ok ? { ...res.state, currentOfficeId: campaign.currentOfficeId } : campaign;
+      return { state, note: res.message };
     }
     default:
       return { state: campaign, note: 'Idle.' };

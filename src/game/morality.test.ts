@@ -94,6 +94,22 @@ test('traitMoralShift sums at most two traits and tolerates empty/unknown ids', 
   assert.equal(traitMoralShift(['iron_blooded', 'shadow_fingered']), -20);
 });
 
+test('NaN stats and malformed trait lists cannot poison the compass', () => {
+  assert.equal(statMoralLean(stats({ charisma: Number.NaN, resilience: Number.NaN, cunning: Number.NaN })), 0);
+  assert.equal(statMoralLean(stats({ charisma: Number.NEGATIVE_INFINITY, resilience: 0, cunning: 0 })), -8, 'negative Infinity clamps');
+  assert.equal(statMoralLean(undefined as unknown as CharacterStats), 0, 'a missing stat block is neutral');
+  assert.equal(traitMoralShift('not-an-array' as unknown as TraitId[]), 0, 'a malformed trait list is safe');
+
+  const compass = computeMoralCompass(
+    ['benevolent_steward'],
+    'aquila',
+    'logician',
+    stats({ charisma: Number.NaN, resilience: Number.NaN, cunning: Number.NaN })
+  );
+  assert.ok(Number.isFinite(compass.score), 'the total score stays finite');
+  assert.ok(compass.parts.every((part) => Number.isFinite(part.delta)), 'no NaN part leaks into the UI');
+});
+
 test('computeMoralCompass falls back for unknown sigils and companions', () => {
   const known = computeMoralCompass([], 'aquila', 'logician', STATS);
   const unknown = computeMoralCompass(

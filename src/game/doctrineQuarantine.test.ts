@@ -19,6 +19,15 @@ const POWER_ENGINES = [
   'infiltrationEngine.ts',
   'operativeEngine.ts',
   'financeEngine.ts',
+  // Doctrine, propaganda & state-security engines: reputation may be recorded
+  // by their actions, but none of them may consult the Codex Morum as a gate.
+  'stateSecurityEngine.ts',
+  'propagandaEngine.ts',
+  'psychwarEngine.ts',
+  'religionEngine.ts',
+  'markusTutorEngine.ts',
+  'strategicCounselEngine.ts',
+  'worldArchitect.ts',
 ];
 
 test('§0.10: no power engine imports the Codex Morum (./morality)', () => {

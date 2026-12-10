@@ -13,9 +13,10 @@ import type { AsylumInmate, CampaignState, HeirDoctrineFocus, SpouseState } from
 import { mulberry32 } from './lifeSimEngine';
 import { welcomeHeir } from './lifeSimEngine';
 import { recordDeed } from './deedsEngine';
-import { moodForGrievance } from './spouseDynamics';
+import { initialSpouseState, moodForGrievance } from './spouseDynamics';
 import { attemptAdultery, bribeSpouse as bribeSpouseCore } from './spouseDynamics';
 import { applyTitheReputation } from './titheEngine';
+import { suggestHeirNames } from './characterGeneration';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -36,13 +37,37 @@ const ASYLUM_TREATMENT_COST = 120;
 function spouse(campaign: CampaignState) {
   const name = campaign.dynasty.spouseName;
   const agent = campaign.autonomousAgents.find((a) => a.id === campaign.dynasty.spouseAgentId);
-  const state = campaign.spouseState ?? null;
+  // A save written before the spouse engine existed (or one repaired through a
+  // partial migration) can hold a marriage with no SpouseState. Repair it in
+  // memory so kindness is never locked out by legacy data; the first action
+  // that writes the household persists the repaired state.
+  const state = campaign.spouseState ?? (name ? initialSpouseState() : null);
   return { name, agent, state };
 }
 
-/** A deterministic name for an unexpected offspring (the full heir-name pool lands in Phase 10). */
-function unexpectedOffspringName(campaign: CampaignState): string {
-  return campaign.dynasty.heirs.length % 2 === 0 ? 'Fortunata' : 'Fortunatus';
+/** A deterministic, unused name for an unexpected offspring, drawn from the heir pool. */
+function unexpectedOffspringName(campaign: CampaignState, gender: 'male' | 'female'): string {
+  const taken = new Set(campaign.dynasty.heirs.map((h) => h.name));
+  const suggestion = suggestHeirNames(campaign, gender, 12).find((name) => !taken.has(name));
+  return suggestion ?? (gender === 'female' ? 'Fortunata' : 'Fortunatus');
+}
+
+/**
+ * Roll the 15% unexpected-offspring chance for a kindness action. Only a
+ * content household (grievance ≤ 20) conceives, and at most one unexpected
+ * heir is born per cycle — a free, repeatable compliment must not be able to
+ * farm an unbounded nursery out of a single lucky cycle.
+ */
+function maybeUnexpectedOffspring(campaign: CampaignState, nextGrievance: number, seedSalt: number): CampaignState {
+  if (nextGrievance > OFFSPRING_MAX_GRIEVANCE) return campaign;
+  if (campaign.dynasty.heirs.some((h) => h.bornCycle === campaign.cycle)) return campaign;
+  const rng = mulberry32(
+    campaign.cycle * 911 + seedSalt + campaign.dynasty.heirs.length * 131 + nextGrievance
+  );
+  if (rng() >= OFFSPRING_CHANCE) return campaign;
+  const gender: 'male' | 'female' = campaign.dynasty.heirs.length % 2 === 0 ? 'female' : 'male';
+  const heir = welcomeHeir(campaign, unexpectedOffspringName(campaign, gender), offspringFocus(campaign));
+  return heir.ok ? heir.state : campaign;
 }
 
 function offspringFocus(campaign: CampaignState): HeirDoctrineFocus {
@@ -89,11 +114,7 @@ function applyKindness(
   };
 
   // A content household can yield unexpected offspring.
-  const rng = mulberry32(campaign.cycle * 911 + name.length * 13 + nextGrievance);
-  if (nextGrievance <= OFFSPRING_MAX_GRIEVANCE && rng() < OFFSPRING_CHANCE) {
-    const heir = welcomeHeir(after, unexpectedOffspringName(after), offspringFocus(after));
-    if (heir.ok) after = heir.state;
-  }
+  after = maybeUnexpectedOffspring(after, nextGrievance, name.length * 13);
 
   return { state: after, ok: true, message: briefing };
 }
@@ -134,11 +155,7 @@ export function helpSpouseCareer(campaign: CampaignState): { state: CampaignStat
     markusBriefing: `You opened doors for ${name}'s career — their grievance eases, and their loyalty deepens.`,
   };
 
-  const rng = mulberry32(campaign.cycle * 131 + name.length * 17 + nextGrievance);
-  if (nextGrievance <= OFFSPRING_MAX_GRIEVANCE && rng() < OFFSPRING_CHANCE) {
-    const heir = welcomeHeir(after, unexpectedOffspringName(after), offspringFocus(after));
-    if (heir.ok) after = heir.state;
-  }
+  after = maybeUnexpectedOffspring(after, nextGrievance, 137 + name.length * 17);
   return { state: after, ok: true, message: `Advanced ${name}'s career (${-CAREER_SOOTHE} grievance).` };
 }
 
@@ -185,10 +202,10 @@ export function commitSpouseToAsylum(campaign: CampaignState): { state: Campaign
     return { state: campaign, ok: false, message: `${name} is not yet broken enough for the asylum.` };
   }
 
-  const inmate: AsylumInmate = {
+  const inmate = {
     id: `asylum_spouse_${agent.id}`,
     name,
-    originKind: 'citizen',
+    originKind: 'spouse',
     originId: agent.id,
     psyche: 20,
     disorder: 'Domestic derangement',
@@ -197,13 +214,15 @@ export function commitSpouseToAsylum(campaign: CampaignState): { state: Campaign
     enslaved: false,
     tortured: false,
     committedCycle: campaign.cycle,
-  };
+  } as unknown as AsylumInmate;
 
   const next: SpouseState = {
     ...state,
     committedToAsylum: true,
     abuseHousehold: false,
     substanceAbuse: false,
+    // An inmate makes no household demands; drop any outstanding one.
+    demand: null,
   };
 
   return {
@@ -230,11 +249,13 @@ export function clearSpouseStigma(campaign: CampaignState): { state: CampaignSta
   if (campaign.dinarii < ASYLUM_TREATMENT_COST) return { state: campaign, ok: false, message: `Treatment requires ${ASYLUM_TREATMENT_COST} DA.` };
 
   const cleared = new Set([...(campaign.clearedStigmaDeeds ?? []), 'weakling' as const, 'spouse_beater' as const]);
+  const released = clamp(state.grievance - 50, 0, 100);
   const next: SpouseState = {
     ...state,
     committedToAsylum: false,
-    grievance: clamp(state.grievance - 50, 0, 100),
-    mood: moodForGrievance(clamp(state.grievance - 50, 0, 100)),
+    grievance: released,
+    mood: moodForGrievance(released),
+    demand: null,
     abuseToleratedCycles: 0,
     disciplineBackfires: 0,
   };

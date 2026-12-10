@@ -104,6 +104,7 @@ export const SlaveRanch3D: React.FC<SlaveRanch3DProps> = ({ slaveNames, onClose 
     vatLight.position.set(8, 2.0, -2);
     scene.add(vatLight);
 
+    const hasCaptives = slaveNames.length > 0;
     const rigs: Array<ReturnType<typeof buildArticulatedHumanoid>> = [];
     const slaves: Array<{ ctrl: ActorAnimController; x: number; z: number; phase: number }> = [];
     slaveNames.slice(0, 6).forEach((_n, i) => {
@@ -127,13 +128,20 @@ export const SlaveRanch3D: React.FC<SlaveRanch3DProps> = ({ slaveNames, onClose 
     const overseerCtrl = createActorAnimController(overseer, { phaseOffset: 0.3 });
     overseerCtrl.setState('move');
 
-    // The victim dragged toward the vat.
-    const victim = buildArticulatedHumanoid({ archetype: 'barbarian_raider', scale: 0.92 });
-    victim.root.position.set(4.6, 0, -1.4);
-    scene.add(victim.root);
-    rigs.push(victim);
-    const victimCtrl = createActorAnimController(victim, { phaseOffset: 0.2 });
-    victimCtrl.setState('move');
+    // The victim dragged toward the vat — only when there is a captive to drag.
+    // An empty pen must not stage a phantom labourer (or let the mortality
+    // animation knock down the overseer at rigs[0]).
+    const victim = hasCaptives
+      ? buildArticulatedHumanoid({ archetype: 'barbarian_raider', scale: 0.92 })
+      : null;
+    let victimCtrl: ActorAnimController | null = null;
+    if (victim) {
+      victim.root.position.set(4.6, 0, -1.4);
+      scene.add(victim.root);
+      rigs.push(victim);
+      victimCtrl = createActorAnimController(victim, { phaseOffset: 0.2 });
+      victimCtrl.setState('move');
+    }
     for (const r of rigs) enableRigShadows(r.root);
 
     let raf = 0;
@@ -170,18 +178,20 @@ export const SlaveRanch3D: React.FC<SlaveRanch3DProps> = ({ slaveNames, onClose 
       }
 
       // Victim is dragged to the vat, then mutated.
-      victim.root.position.x = THREE.MathUtils.lerp(victim.root.position.x, 7.4, dt * 0.4);
-      victimCtrl.setState('move');
-      victimCtrl.update(dt, elapsed, false);
-      if (!mutated && victim.root.position.x > 7.0) {
-        mutated = true;
-        vfx.spawnShockwaveRing({ position: new THREE.Vector3(8, 1.4, -2), color: 0x3affa0, maxRadius: 3.4 });
-        vfx.spawnHitBurst({ position: new THREE.Vector3(8, 1.6, -2), color: 0x7cffb0, count: 20, speed: 2.2 });
+      if (victim && victimCtrl) {
+        victim.root.position.x = THREE.MathUtils.lerp(victim.root.position.x, 7.4, dt * 0.4);
+        victimCtrl.setState('move');
+        victimCtrl.update(dt, elapsed, false);
+        if (!mutated && victim.root.position.x > 7.0) {
+          mutated = true;
+          vfx.spawnShockwaveRing({ position: new THREE.Vector3(8, 1.4, -2), color: 0x3affa0, maxRadius: 3.4 });
+          vfx.spawnHitBurst({ position: new THREE.Vector3(8, 1.6, -2), color: 0x7cffb0, count: 20, speed: 2.2 });
+        }
       }
       vat.scale.y = 1 + Math.sin(elapsed * 3) * 0.03;
 
-      // One labourer worked to death.
-      if (!died && elapsed > 7) {
+      // One labourer worked to death (never the overseer, and never in an empty pen).
+      if (!died && hasCaptives && elapsed > 7) {
         died = true;
         const first = rigs[0];
         first.root.rotation.z = 0.6;
@@ -232,7 +242,9 @@ export const SlaveRanch3D: React.FC<SlaveRanch3DProps> = ({ slaveNames, onClose 
         <CinematicOverlay intensity={0.6} />
         <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none">
           <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1 font-mono-num text-[11px] text-[#C6BAA6]">
-            Fields · Work to Death · Genetic Mutation Vat
+            {slaveNames.length > 0
+              ? 'Fields · Work to Death · Genetic Mutation Vat'
+              : 'The pens stand empty — no captives to labour.'}
           </div>
         </div>
       </div>

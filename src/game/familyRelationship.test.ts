@@ -15,6 +15,7 @@ import {
 } from './familyRelationships';
 import { petHappinessInfluence, initialSpouseState, stepSpouseDynamics } from './spouseDynamics';
 import { computeBrands, recordDeed } from './deedsEngine';
+import { HEIR_NAMES } from './data';
 import type { CampaignState, DynastyHeir } from './types';
 
 const PROFILE = {
@@ -131,16 +132,58 @@ test('a content household can yield unexpected offspring', () => {
   assert.ok(anyOffspring, 'kindness eventually yields an unexpected offspring');
 });
 
-test('commitSpouseToAsylum institutionalizes a broken spouse', () => {
+test('a content cycle yields at most one unexpected heir — free compliments cannot farm', () => {
+  const base = withSpouse(createInitialCampaign(PROFILE));
+  // Cycle 3 is a deterministic offspring cycle for this fixture. Start with an
+  // empty nursery so the roll is live, then spam the free kindness action.
+  const state: CampaignState = {
+    ...base,
+    cycle: 3,
+    dinarii: 5000,
+    dynasty: { ...base.dynasty, heirs: [] },
+    spouseState: { ...initialSpouseState(), grievance: 5, mood: 'content' },
+  };
+  let next = state;
+  for (let i = 0; i < 8; i += 1) {
+    const res = complimentSpouse(next);
+    assert.equal(res.ok, true);
+    next = res.state;
+  }
+  assert.equal(next.dynasty.heirs.length, 1, 'only one unexpected heir is born per cycle');
+  assert.ok(
+    HEIR_NAMES.female.includes(next.dynasty.heirs[0].name),
+    'the offspring is auto-named from the gender-aware HEIR_NAMES pool'
+  );
+});
+
+test('a marriage saved without a SpouseState is repaired by the first kindness', () => {
+  const base = withSpouse(createInitialCampaign(PROFILE));
+  const legacy: CampaignState = { ...base, dinarii: 1000, spouseState: null };
+  const res = giveSpouseGift(legacy);
+  assert.equal(res.ok, true, 'legacy saves are not locked out of household kindness');
+  assert.ok(res.state.spouseState, 'the repaired SpouseState is persisted by the action');
+  assert.equal(res.state.dinarii, 920);
+});
+
+test('commitSpouseToAsylum institutionalizes a broken spouse and drops their demand', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const broken: CampaignState = {
     ...base,
-    spouseState: { ...initialSpouseState(), grievance: 95, mood: 'broken', substanceAbuse: true },
+    spouseState: {
+      ...initialSpouseState(),
+      grievance: 95,
+      mood: 'broken',
+      substanceAbuse: true,
+      demand: { kind: 'money', label: 'demands a sum', amount: 100 },
+    },
   };
   const res = commitSpouseToAsylum(broken);
   assert.equal(res.ok, true);
   assert.equal(res.state.spouseState!.committedToAsylum, true);
-  assert.ok(res.state.asylumInmates.some((i) => i.id === 'asylum_spouse_agent_livia'));
+  assert.equal(res.state.spouseState!.demand, null, 'an inmate makes no household demands');
+  const spouseInmate = res.state.asylumInmates.find((i) => i.id === 'asylum_spouse_agent_livia');
+  assert.ok(spouseInmate);
+  assert.equal((spouseInmate as { originKind?: string }).originKind, 'spouse');
 });
 
 test('a Psychiatrist clears the household stigma and releases the spouse', () => {

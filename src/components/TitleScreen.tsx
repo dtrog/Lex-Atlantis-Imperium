@@ -78,6 +78,15 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             Load Ledger
           </button>
 
+          <button
+            type="button"
+            data-testid="title-demo-btn"
+            onClick={onStartDemo}
+            className="px-5 py-3.5 bg-[#0F1E1B]/90 text-[#7CE0C9] border border-[#3DA68F]/50 font-display font-semibold text-sm tracking-wider uppercase rounded hover:border-[#3DA68F] hover:text-[#96F8EA] transition-colors duration-150 whitespace-nowrap shrink-0"
+          >
+            Watch Demo &amp; Test
+          </button>
+
           {hasSavedCampaign && (
             <button
               type="button"
@@ -88,20 +97,16 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             </button>
           )}
         </div>
+
+        <p className="-mt-5 text-xs text-[#9EA4B3] leading-relaxed max-w-md">
+          Starts with a default citizen — Customize Citizen to choose traits, lineage, and moral compass.
+        </p>
       </section>
 
       {/* Single flat control-hint line in bottom safe margin */}
       <footer className="absolute bottom-5 inset-x-0 z-10 px-8 md:px-16 lg:px-20 flex items-center justify-between gap-4 text-xs text-[#9EA4B3] tracking-wide">
-        <span>Enter / Space Start · Click Command · 1–4 Tactical Skills · Esc Pause</span>
+        <span>Enter / Space Start · Click a button to act · 1–4 Tactical Skills · Esc Pause</span>
         <div className="flex items-center gap-4">
-          <button
-            type="button"
-            data-testid="title-demo-btn"
-            onClick={onStartDemo}
-            className="text-[11px] font-mono-num uppercase tracking-wider text-[#7CE0C9]/80 hover:text-[#3EE8D2] underline underline-offset-4 transition-colors"
-          >
-            Watch Demo &amp; Test
-          </button>
           <span className="hidden sm:inline font-mono-num text-[#3EE8D2]/80">NEO-ROMA // LEX ATLANTIS VOL. 0–XIX</span>
         </div>
       </footer>

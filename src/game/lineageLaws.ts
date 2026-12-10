@@ -51,7 +51,9 @@ export const LINEAGE_LAWS: LineageLaw[] = [
     title: 'Triple Judgment',
     principium: 'Tres iudices, una veritas.',
     description: 'A successor appointment requires the verdict of three judges (Council seats).',
-    effect: 'Designating a successor requires Council approval.',
+    // designateHeir currently accepts any heir without a Council vote; keep the
+    // declared law honest until that enforcement lands.
+    effect: 'Doctrinal declaration only: the current designation flow does not enforce Council approval.',
   },
   {
     id: 'lineage_abolishment',
@@ -59,7 +61,9 @@ export const LINEAGE_LAWS: LineageLaw[] = [
     title: 'Decree of Lineage Abolishment',
     principium: 'Stirps corrupta tota cadenda.',
     description: 'A corrupted lineage may be abolished in its entirety by decree.',
-    effect: 'Unlocks the ability to purge a corrupted lineage at once.',
+    // The eugenics purge (terminateUnfitLineage) is not gated by this law yet;
+    // the string is shown to players, so it must not promise enforcement.
+    effect: 'Doctrinal declaration only: the eugenics lineage purge is not gated by this law.',
   },
 ];
 

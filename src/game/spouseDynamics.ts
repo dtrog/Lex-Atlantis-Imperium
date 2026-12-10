@@ -419,8 +419,10 @@ export function attemptAdultery(
 /** Bribe the spouse to smooth over the household — costly, but quieter than discipline. */
 export function bribeSpouse(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
   const spouse = campaign.dynasty.spouseName;
-  const s = campaign.spouseState;
-  if (!spouse || !s) return { state: campaign, ok: false, message: 'You have no spouse to bribe.' };
+  // Legacy saves may have a marriage with no spouseState — repair on first action
+  // rather than rejecting every bribe (matches familyRelationships.spouse()).
+  const s = campaign.spouseState ?? initialSpouseState();
+  if (!spouse) return { state: campaign, ok: false, message: 'You have no spouse to bribe.' };
   const cost = 100;
   const tithed = pragmaticTithe(campaign, cost);
   if (!tithed) return { state: campaign, ok: false, message: `A bribe requires ${cost} DA.` };

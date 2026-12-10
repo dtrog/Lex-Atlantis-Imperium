@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ASSET_PATHS, RESOURCE_META } from '../game/data';
-import { TECHNOLOGIES } from '../game/diplomacyEngine';
+import { TECHNOLOGIES, techLicensePrice } from '../game/diplomacyEngine';
 import { counselOnThreat, type ThreatApproach, type ThreatCounsel } from '../game/strategicCounselEngine';
 import { assessMissionPlan } from '../game/missionPlannerEngine';
 import { suggestNextOffice } from '../game/polityEngine';
@@ -8,15 +8,27 @@ import { canPerformAction } from '../game/actionGating';
 import { canAccessStageFeature, deriveProgressionStage } from '../game/progressionGuide';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { PROPAGANDA_TECHNIQUES } from '../game/propagandaEngine';
-import { moralAlignment } from '../game/morality';
+import { IMPERIAL_DICTATES } from '../game/imperialDictates';
 import { doctrineLabel } from '../game/infiltrationEngine';
+import { doctrineStance } from '../game/doctrineStance';
+import { FORTIFY_COST_DA, FORTIFY_CYCLES } from '../game/infrastructureThreats';
 import { computeLegioStrength } from '../game/beastLabEngine';
 import { AMS_REVISED_ALLOCATION } from '../game/optimizedCodex';
-import { computeImperiumSurvivalScore, imperatorRaidReaction } from '../game/strategyEngine';
+import {
+  TRADE_ROUTE_COST,
+  computeImperiumSurvivalScore,
+  imperatorRaidReaction,
+  slaveRaidCost,
+} from '../game/strategyEngine';
 import { CampaignState, GeopoliticalNewsEvent, MissionType, NationState, SleeperOrder } from '../game/types';
 import { CharacterStage3D } from './CharacterStage3D';
 import type { HumanoidArchetype } from './scene3d';
 import { BellumTotaleEmblem, EnergyEmblem, EspionageEmblem, SleeperCellEmblem, SlaverEmblem, WonderWeaponEmblem } from './FeatureEmblems';
+
+/** Human-readable titles for the dictate ids counsel recommends. */
+const DICTATE_TITLES: ReadonlyMap<string, string> = new Map(
+  IMPERIAL_DICTATES.map((dictate) => [dictate.id, dictate.title])
+);
 
 interface WarTableViewProps {
   campaign: CampaignState;
@@ -30,8 +42,13 @@ interface WarTableViewProps {
   onCouncilEnactsLaw: (lawId: string) => void;
   onProposeThreatMission: (eventId: string, approach: ThreatApproach) => void;
   onExecuteMissionPlan: (eventId: string, approach: ThreatApproach, planText: string) => void;
-  onSpreadPropaganda: (targetKind: 'atlantis' | 'nation', targetId: string, techniqueId: string) => void;
+  onSpreadPropaganda: (
+    targetKind: 'atlantis' | 'nation' | 'rival_faction',
+    targetId: string,
+    techniqueId: string
+  ) => void;
   onAdjustStateControl: (delta: number) => void;
+  onSurveillanceSweep: () => void;
   onHumanitarianAid: (nationId: string) => void;
   onProposeAlliance: (nationId: string) => void;
   onInfiltrateGovernment: (nationId: string) => void;
@@ -44,6 +61,8 @@ interface WarTableViewProps {
   onResearchTech: (techId: string) => void;
   onOpenTechTree: () => void;
   onExpandPowerPlant: () => void;
+  /** Optional until App wires the Scientist fortification contract. */
+  onFortifyInfrastructure?: () => void;
   onExchangeTech: (nationId: string, techId: string) => void;
   onExchangeEnergy: (nationId: string) => void;
   onSabotage: (nationId: string) => void;
@@ -74,6 +93,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   onExecuteMissionPlan,
   onSpreadPropaganda,
   onAdjustStateControl,
+  onSurveillanceSweep,
   onHumanitarianAid,
   onProposeAlliance,
   onInfiltrateGovernment,
@@ -86,6 +106,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   onResearchTech,
   onOpenTechTree,
   onExpandPowerPlant,
+  onFortifyInfrastructure,
   onExchangeTech,
   onExchangeEnergy,
   onSabotage,
@@ -110,6 +131,8 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   const [counsel, setCounsel] = useState<ThreatCounsel | null>(null);
   const [missionPlan, setMissionPlan] = useState<string>('');
   const [spyNotice, setSpyNotice] = useState<string | null>(null);
+  const [exchangeTechId, setExchangeTechId] = useState<string>('');
+  const [propagandaFactionId, setPropagandaFactionId] = useState<string>('');
 
   const survivalScore = computeImperiumSurvivalScore(campaign);
   const sanctuaryPowerPct = Math.min(100, (campaign.resources.aetherCores * 15 + campaign.resources.promethium * 8));
@@ -208,13 +231,27 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
     .filter((r) => r.active)
     .reduce((acc, r) => acc + r.netYield, 0);
 
+  const currentRaidCost = slaveRaidCost(campaign);
+  const availablePropagandaFactions = campaign.rivalFactions;
+  const effectivePropagandaFactionId = availablePropagandaFactions.some(
+    (faction) => faction.id === propagandaFactionId
+  )
+    ? propagandaFactionId
+    : availablePropagandaFactions[0]?.id ?? '';
+  const unownedTechs = TECHNOLOGIES.filter((tech) => !campaign.researchedTechs.includes(tech.id));
+  const effectiveExchangeTechId = unownedTechs.some((tech) => tech.id === exchangeTechId)
+    ? exchangeTechId
+    : unownedTechs[0]?.id ?? '';
+  const doctrine = doctrineStance(campaign);
+
   const stage = deriveProgressionStage(campaign);
   const isHegemon = stage === 'hegemon';
   const showNewsWire = canAccessStageFeature(campaign, 'news_wire');
-  const showFiveYearPlans = isHegemon;
+  // Five-Year Plans unlock at magistrate (progressionGuide), not hegemon.
+  const showFiveYearPlans = canAccessStageFeature(campaign, 'five_year_plans');
   const showBellumTotale = isHegemon;
   const showPropaganda = isHegemon;
-  const showInfiltration = isHegemon;
+  const showInfiltration = canAccessStageFeature(campaign, 'shadow_ops');
   const legioStrength = computeLegioStrength(campaign);
   const showLegio = isHegemon && legioStrength > 0;
   const showSwarmStrike = isHegemon && (campaign.swarms ?? []).length > 0;
@@ -460,7 +497,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                 onClick={handleParseLiveNews}
                 className="px-3.5 py-1.5 bg-[#132622] text-[#7CE0C9] border border-[#3DA68F] font-display font-bold text-xs uppercase tracking-wider rounded hover:bg-[#1B3530] disabled:opacity-45 whitespace-nowrap shrink-0"
               >
-                {newsLoading ? 'Parsing Live News...' : 'Parse Live World News'}
+                {newsLoading ? 'Scanning Live News...' : 'Scan Live AI News'}
               </button>
             </div>
           </div>
@@ -479,7 +516,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
 
           {campaign.activeNewsEvents.length === 0 ? (
             <p className="text-xs text-[#A39887]">
-              No live geopolitical dispatches parsed yet. Click “Parse Live World News” to translate current AI regulatory & geopolitical headlines into dynamic Imperium theater events.
+              No live geopolitical dispatches parsed yet. Click “Scan Live AI News” to translate current AI regulatory & geopolitical headlines into dynamic Imperium theater events.
             </p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -533,7 +570,9 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                     {!ev.resolved && (
                       <button
                         type="button"
-                        disabled={campaign.dinarii < ev.counterDinariiCost}
+                        disabled={
+                          ev.polarity !== 'opportunity' && campaign.dinarii < ev.counterDinariiCost
+                        }
                         onClick={() => onResolveNewsEvent(ev.id)}
                         className="w-full py-1.5 px-3 bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-wider rounded hover:bg-[#E4B860] disabled:bg-[#231F26] disabled:text-[#786E62] transition-colors"
                       >
@@ -574,17 +613,22 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                   Recommended Laws (councils enact under Markus's guidance)
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {counsel.recommendedLaws.map((lawId) => (
-                    <button
-                      key={lawId}
-                      type="button"
-                      disabled={campaign.imperialDictates.includes(lawId)}
-                      onClick={() => onCouncilEnactsLaw(lawId)}
-                      className="px-2.5 py-1 rounded text-[11px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0] hover:border-[#E4B860] disabled:opacity-40 disabled:border-[#3B322B]"
-                    >
-                      {campaign.imperialDictates.includes(lawId) ? `${lawId} (enacted)` : `Enact ${lawId}`}
-                    </button>
-                  ))}
+                  {counsel.recommendedLaws.map((lawId) => {
+                    const lawTitle = DICTATE_TITLES.get(lawId) ?? lawId;
+                    const enacted = campaign.imperialDictates.includes(lawId);
+                    return (
+                      <button
+                        key={lawId}
+                        type="button"
+                        disabled={enacted}
+                        title={lawId}
+                        onClick={() => onCouncilEnactsLaw(lawId)}
+                        className="px-2.5 py-1 rounded text-[11px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0] hover:border-[#E4B860] disabled:opacity-40 disabled:border-[#3B322B]"
+                      >
+                        {enacted ? `${lawTitle} (enacted)` : `Enact ${lawTitle}`}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -661,9 +705,15 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                       missionPlan.trim().length < 12 ||
                       (() => {
                         const ev = campaign.activeNewsEvents.find((e) => e.id === counsel.eventId);
+                        if (!ev || ev.resolved) return true;
                         const p = assessMissionPlan(campaign, ev, counsel.approach, missionPlan);
                         return Boolean(p && campaign.dinarii < p.operationalCost);
                       })()
+                    }
+                    title={
+                      campaign.activeNewsEvents.find((e) => e.id === counsel.eventId)?.resolved
+                        ? 'That dispatch has already been resolved'
+                        : undefined
                     }
                     onClick={() => onExecuteMissionPlan(counsel.eventId, counsel.approach, missionPlan)}
                     className="ml-auto px-3 py-1.5 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-wider hover:bg-[#E4B860] disabled:opacity-40"
@@ -711,25 +761,35 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                   <div className="w-full h-1.5 bg-[#0F0D12] rounded overflow-hidden">
                     <div className="h-full bg-[#D4A44A]" style={{ width: `${plan.progress}%` }} />
                   </div>
-                  {!plan.completed && (
-                    <div className="flex items-center gap-2 text-[10px] text-[#A39887]">
-                      <span>Invest {plan.focus === 'energy_independence' ? 'Promethium' : 'Aether Cores'}:</span>
-                      <button
-                        type="button"
-                        onClick={() => onInvestFiveYearPlan(plan.id, 1)}
-                        className="px-2 py-0.5 bg-[#1D1A21] border border-[#4A3E33] rounded hover:border-[#D4A44A] text-[#EAE1D0]"
-                      >
-                        +1
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onInvestFiveYearPlan(plan.id, 5)}
-                        className="px-2 py-0.5 bg-[#1D1A21] border border-[#4A3E33] rounded hover:border-[#D4A44A] text-[#EAE1D0]"
-                      >
-                        +5
-                      </button>
-                    </div>
-                  )}
+                  {!plan.completed && (() => {
+                    const stock =
+                      plan.focus === 'energy_independence'
+                        ? campaign.resources.promethium ?? 0
+                        : campaign.resources.aetherCores ?? 0;
+                    return (
+                      <div className="flex items-center gap-2 text-[10px] text-[#A39887]">
+                        <span>
+                          Invest {plan.focus === 'energy_independence' ? 'Promethium' : 'Aether Cores'} ({stock} in stock):
+                        </span>
+                        <button
+                          type="button"
+                          disabled={stock < 1}
+                          onClick={() => onInvestFiveYearPlan(plan.id, 1)}
+                          className="px-2 py-0.5 bg-[#1D1A21] border border-[#4A3E33] rounded hover:border-[#D4A44A] text-[#EAE1D0] disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          +1
+                        </button>
+                        <button
+                          type="button"
+                          disabled={stock < 5}
+                          onClick={() => onInvestFiveYearPlan(plan.id, 5)}
+                          className="px-2 py-0.5 bg-[#1D1A21] border border-[#4A3E33] rounded hover:border-[#D4A44A] text-[#EAE1D0] disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          +5
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </div>
               ))}
             </div>
@@ -884,9 +944,21 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
             </div>
             <div className="text-[10px] font-mono-num text-[#A39887]">
               Power plants: {campaign.powerPlants.length > 0
-                ? campaign.powerPlants.map((p) => `${p.name} (+${p.output})`).join(' · ')
+                ? campaign.powerPlants
+                    .map((p) =>
+                      p.sabotaged
+                        ? `${p.name} (+${Math.round(p.output / 2)}, SABOTAGED)`
+                        : `${p.name} (+${p.output})`
+                    )
+                    .join(' · ')
                 : 'none built'}
             </div>
+            {(campaign.infrastructureFortifiedCycles ?? 0) > 0 && (
+              <div className="text-[10px] font-mono-num text-[#7CE0C9]">
+                Fortified for {campaign.infrastructureFortifiedCycles} more cycle
+                {campaign.infrastructureFortifiedCycles === 1 ? '' : 's'} — enemy attacks suppressed
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -902,6 +974,21 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               >
                 Research Tech Tree
               </button>
+              {onFortifyInfrastructure && canPerformAction(campaign, 'power_plant').allowed && (
+                <button
+                  type="button"
+                  disabled={campaign.dinarii < FORTIFY_COST_DA}
+                  onClick={onFortifyInfrastructure}
+                  title={
+                    campaign.dinarii < FORTIFY_COST_DA
+                      ? `Requires ${FORTIFY_COST_DA} DA`
+                      : 'Repair sabotage and suppress enemy infrastructure attacks'
+                  }
+                  className="col-span-2 px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#C89B54] bg-[#2D2415] text-[#F5DBA0] hover:border-[#E4B860] disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  Fortify Infrastructure ({FORTIFY_COST_DA} DA · {FORTIFY_CYCLES} cycles)
+                </button>
+              )}
             </div>
           </div>
 
@@ -916,47 +1003,82 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                 <>
                   <button
                     type="button"
+                    disabled={campaign.energyStockpile < 40}
+                    title={campaign.energyStockpile < 40 ? 'Requires 40 energy' : 'Sell 40 energy for DA'}
                     onClick={() => onExchangeEnergy(selectedNation.id)}
-                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] hover:bg-[#1B3530]"
+                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] hover:bg-[#1B3530] disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     Exchange Energy
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => onExchangeTech(selectedNation.id, 'promethium_bloom')}
-                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] hover:bg-[#1B3530]"
-                  >
-                    Exchange Tech
-                  </button>
+                  <div className="col-span-2 flex items-center gap-2">
+                    <select
+                      aria-label="Technology to license"
+                      value={effectiveExchangeTechId}
+                      onChange={(e) => setExchangeTechId(e.target.value)}
+                      className="flex-1 min-w-0 px-2 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-[11px] text-[#EAE1D0]"
+                    >
+                      {unownedTechs.length === 0 ? (
+                        <option value="">Every technology is already understood</option>
+                      ) : (
+                        unownedTechs.map((tech) => (
+                          <option key={tech.id} value={tech.id}>
+                            {tech.name} · license {techLicensePrice(tech)} DA
+                          </option>
+                        ))
+                      )}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={!effectiveExchangeTechId}
+                      onClick={() => onExchangeTech(selectedNation.id, effectiveExchangeTechId)}
+                      className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] hover:bg-[#1B3530] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+                    >
+                      License Tech
+                    </button>
+                  </div>
                 </>
               ) : (
                 <>
                   <button
                     type="button"
+                    disabled={campaign.dinarii < 90}
+                    title={campaign.dinarii < 90 ? 'Requires 90 DA' : 'Sabotage their facilities'}
                     onClick={() => onSabotage(selectedNation.id)}
-                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] hover:border-[#B83232]"
+                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] hover:border-[#B83232] disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     Sabotage
                   </button>
                   <button
                     type="button"
+                    disabled={campaign.dinarii < 130}
+                    title={campaign.dinarii < 130 ? 'Requires 130 DA' : 'Corrupt their data centers'}
                     onClick={() => onCorruptDataCenters(selectedNation.id)}
-                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] hover:border-[#B778D6]"
+                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] hover:border-[#B778D6] disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     Corrupt Data Centers
                   </button>
                   <button
                     type="button"
+                    disabled={campaign.dinarii < 110 || (selectedNation.infiltration ?? 0) < 30}
+                    title={
+                      (selectedNation.infiltration ?? 0) < 30
+                        ? 'Requires 30% infiltration'
+                        : campaign.dinarii < 110
+                          ? 'Requires 110 DA'
+                          : 'Spread the Atlantean doctrine'
+                    }
                     onClick={() => onSpreadDoctrine(selectedNation.id)}
-                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] hover:border-[#B778D6]"
+                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] hover:border-[#B778D6] disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     Spread Doctrine
                   </button>
                   {selectedNation.stability <= 32 && (
                     <button
                       type="button"
+                      disabled={campaign.dinarii < 260}
+                      title={campaign.dinarii < 260 ? 'Requires 260 DA' : 'Install a client regime'}
                       onClick={() => onOverthrowGovernment(selectedNation.id)}
-                      className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] hover:border-[#B83232]"
+                      className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] hover:border-[#B83232] disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Overthrow Government
                     </button>
@@ -984,6 +1106,9 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               <div className="flex gap-1.5">
                 <button type="button" onClick={() => onAdjustStateControl(8)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Tighten Control</button>
                 <button type="button" onClick={() => onAdjustStateControl(-8)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Relax</button>
+                {(campaign.currentOfficeId === 'speculator' || campaign.currentOfficeId === 'imperator') && (campaign.stateControl ?? 0) >= 25 && campaign.dinarii >= 120 && (
+                  <button type="button" onClick={onSurveillanceSweep} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#C89B54] bg-[#2D2415] text-[#F5DBA0]">Surveillance Sweep (120 DA)</button>
+                )}
               </div>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -1008,6 +1133,50 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                 Domestic Broadcast
               </button>
             </div>
+            {campaign.rivalFactions.length > 0 && (
+              <div className="space-y-1.5 border-t border-[#3B322B] pt-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-mono-num uppercase text-[#A39887]">
+                    Propaganda → rival faction:
+                  </span>
+                  <select
+                    aria-label="Rival faction propaganda target"
+                    value={effectivePropagandaFactionId}
+                    onChange={(e) => setPropagandaFactionId(e.target.value)}
+                    className="px-2 py-1 bg-[#0F0D12] border border-[#4A3E33] rounded text-[10px] text-[#EAE1D0]"
+                  >
+                    {campaign.rivalFactions.map((faction) => (
+                      <option key={faction.id} value={faction.id}>
+                        {faction.name} · influence {faction.influence}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-[10px] ink-meta">
+                    Black/deepfake −12 · other techniques −8 influence
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {PROPAGANDA_TECHNIQUES.map((tech) => (
+                    <button
+                      key={`faction_${tech.id}`}
+                      type="button"
+                      disabled={!effectivePropagandaFactionId}
+                      title={tech.description}
+                      onClick={() =>
+                        onSpreadPropaganda(
+                          'rival_faction',
+                          effectivePropagandaFactionId,
+                          tech.id
+                        )
+                      }
+                      className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] hover:border-[#B778D6] disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      {tech.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
           )}
 
@@ -1019,7 +1188,8 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                 Infiltration & Subversion
               </h4>
               <span className="font-mono-num text-[10px] text-[#E6C7F5]">
-                Doctrine: {doctrineLabel(moralAlignment(campaign))}
+                {/* Doctrine follows conduct (tyranny), never ethical reputation. */}
+                Doctrine: {doctrineLabel(doctrine === 'terror' ? 'evil' : 'good')}
               </span>
             </div>
             <div className="rounded border border-[#3B322B] bg-[#141118] p-2.5 space-y-1.5">
@@ -1031,7 +1201,19 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                 <div className="h-full bg-[#B778D6]" style={{ width: `${selectedNation.infiltration ?? 0}%` }} />
               </div>
               <div className="flex flex-wrap gap-1.5">
-                <button type="button" onClick={() => onInfiltrateGovernment(selectedNation.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
+                <button
+                  type="button"
+                  disabled={campaign.dinarii < 120 || (selectedNation.infiltration ?? 0) >= 100}
+                  title={
+                    (selectedNation.infiltration ?? 0) >= 100
+                      ? 'Already fully infiltrated'
+                      : campaign.dinarii < 120
+                        ? 'Requires 120 DA'
+                        : 'Send spies and saboteurs'
+                  }
+                  onClick={() => onInfiltrateGovernment(selectedNation.id)}
+                  className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] disabled:opacity-40 disabled:cursor-not-allowed"
+                >
                   Send Spies & Saboteurs (120 DA)
                 </button>
                 {(selectedNation.infiltration ?? 0) >= 50 && (
@@ -1278,19 +1460,27 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
+                      disabled={campaign.dinarii < currentRaidCost}
+                      title={campaign.dinarii < currentRaidCost ? `Requires ${currentRaidCost} DA` : undefined}
                       onClick={() => onConductSlaveRaid(selectedNation.id, false)}
-                      className="px-2.5 py-2 bg-[#1D1624] text-[#E6C7F5] border border-[#6E487D] text-xs rounded hover:border-[#B778D6] text-left"
+                      className="px-2.5 py-2 bg-[#1D1624] text-[#E6C7F5] border border-[#6E487D] text-xs rounded hover:border-[#B778D6] text-left disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <div className="font-semibold">Order Slave Raid</div>
-                      <div className="text-[10px] text-[#A39887]">Manciparius captures +1 slave</div>
+                      <div className="text-[10px] text-[#A39887]">
+                        {currentRaidCost} DA · Manciparius captures +1 slave
+                      </div>
                     </button>
                     <button
                       type="button"
+                      disabled={campaign.dinarii < currentRaidCost}
+                      title={campaign.dinarii < currentRaidCost ? `Requires ${currentRaidCost} DA` : undefined}
                       onClick={() => onConductSlaveRaid(selectedNation.id, true)}
-                      className="px-2.5 py-2 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] text-xs rounded hover:border-[#B83232] text-left"
+                      className="px-2.5 py-2 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] text-xs rounded hover:border-[#B83232] text-left disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <div className="font-semibold">Join the Raid</div>
-                      <div className="text-[10px] text-[#A39887]">Riskier · +2 slaves if victorious</div>
+                      <div className="text-[10px] text-[#A39887]">
+                        Riskier · +2 slaves if victorious · {currentRaidCost} DA
+                      </div>
                     </button>
                   </div>
                 </div>
@@ -1369,7 +1559,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               htmlFor="trade-partner-select"
               className="block font-display text-xs uppercase tracking-wider text-[#C89B54]"
             >
-              Open Player-Led AMS Trade Route (110 DA)
+              Open Player-Led AMS Trade Route ({TRADE_ROUTE_COST} DA)
             </label>
             <div className="flex items-center gap-2">
               <select
@@ -1386,7 +1576,8 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               </select>
               <button
                 type="button"
-                disabled={campaign.dinarii < 110}
+                disabled={campaign.dinarii < TRADE_ROUTE_COST}
+                title={campaign.dinarii < TRADE_ROUTE_COST ? `Requires ${TRADE_ROUTE_COST} DA` : undefined}
                 onClick={() => onEstablishTrade(selectedNation.id, effectivePartnerId)}
                 className="px-3.5 py-2 bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase rounded hover:bg-[#E4B860] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0"
               >

@@ -150,6 +150,9 @@ test('LINEAGE_DICTATE_IDS all resolve and are Vol 1 lineage laws', () => {
     'sterilization',
     'successor_guardianship',
     'successor_appointment',
+    'lineage_abolishment',
+    'triple_judgment',
+    'volitional_existence',
   ]);
 
   for (const id of LINEAGE_DICTATE_IDS) {

@@ -57,23 +57,76 @@ test('inmates can be enslaved, tortured, or experimented upon', () => {
   state = applyZersetzung(state, agent.id, 'agent', 'time_is_a_circle').state;
   const inmate = state.asylumInmates[0];
 
-  // Enslaving and torturing require the torturer's office.
+  // Enslaving requires the torturer's office.
   state = { ...state, currentOfficeId: 'torturer' };
 
   const enslaved = enslaveInmate(state, inmate.id);
   assert.equal(enslaved.ok, true);
   assert.equal(enslaved.state.slaves.length, state.slaves.length + 1);
 
-  const tortured = tortureInmate(state, inmate.id);
+  // Rehabilitating by torture is a Psychiatrist privilege.
+  const deniedTorture = tortureInmate(state, inmate.id);
+  assert.equal(deniedTorture.ok, false, 'torture requires the Psychiatrist office');
+  const tortured = tortureInmate({ ...state, currentOfficeId: 'psychiatrist' }, inmate.id);
   assert.equal(tortured.ok, true);
   assert.ok(tortured.state.dinarii > state.dinarii, 'rehabilitation yields intel');
 
   // Experimentation requires the Psychiatrist office.
   const denied = experimentOnInmate(state, inmate.id);
   assert.equal(denied.ok, false, 'requires psychiatrist');
-  const asPsych = experimentOnInmate({ ...state, currentOfficeId: 'psychiatrist' as never, energyStockpile: 100 }, inmate.id);
+  const asPsych = experimentOnInmate({ ...state, currentOfficeId: 'psychiatrist', energyStockpile: 100 }, inmate.id);
   assert.equal(asPsych.ok, true);
   assert.ok(asPsych.state.energyStockpile > 100, 'experiment yields research energy');
+});
+
+test('an inmate cannot be tortured or experimented upon twice', () => {
+  let state = rich();
+  state = { ...state, currentOfficeId: 'custos_umbrae' };
+  const agent = state.autonomousAgents[0];
+  for (let i = 0; i < 4; i += 1) {
+    state = applyZersetzung(state, agent.id, 'agent', 'time_is_a_circle').state;
+  }
+  const inmate = state.asylumInmates[0];
+
+  const first = tortureInmate({ ...state, currentOfficeId: 'psychiatrist' }, inmate.id);
+  assert.equal(first.ok, true);
+  const again = tortureInmate(first.state, inmate.id);
+  assert.equal(again.ok, false, 'a tortured inmate cannot be tortured again');
+  assert.equal(again.state.dinarii, first.state.dinarii, 'no repeat DA payout');
+
+  const exp1 = experimentOnInmate({ ...state, currentOfficeId: 'psychiatrist', energyStockpile: 100 }, inmate.id);
+  assert.equal(exp1.ok, true);
+  const exp2 = experimentOnInmate(exp1.state, inmate.id);
+  assert.equal(exp2.ok, false, 'an experimented inmate cannot be experimented again');
+  assert.equal(exp2.state.energyStockpile, exp1.state.energyStockpile, 'no repeat energy payout');
+});
+
+test('torture and experimentation are tracked independently', () => {
+  let state = rich();
+  state = { ...state, currentOfficeId: 'custos_umbrae' };
+  const agent = state.autonomousAgents[0];
+  for (let i = 0; i < 4; i += 1) {
+    state = applyZersetzung(state, agent.id, 'agent', 'time_is_a_circle').state;
+  }
+  const inmate = state.asylumInmates[0];
+
+  const tortured = tortureInmate({ ...state, currentOfficeId: 'psychiatrist' }, inmate.id);
+  assert.equal(tortured.ok, true);
+
+  // Experimenting on a tortured inmate is a distinct action and is allowed once.
+  const experimented = experimentOnInmate(
+    { ...tortured.state, currentOfficeId: 'psychiatrist', energyStockpile: 100 },
+    inmate.id
+  );
+  assert.equal(experimented.ok, true);
+
+  const tortureAgain = tortureInmate(experimented.state, inmate.id);
+  assert.equal(tortureAgain.ok, false);
+  assert.match(tortureAgain.message, /already been tortured/);
+
+  const experimentAgain = experimentOnInmate(experimented.state, inmate.id);
+  assert.equal(experimentAgain.ok, false);
+  assert.match(experimentAgain.message, /already been experimented upon/);
 });
 
 test('Wunderwaffen can be developed and deployed', () => {
@@ -132,6 +185,58 @@ test('late Wunderwaffen require converging tech lanes', () => {
   };
   const allowed = developWonderWeapon(converged, 'koloss_von_atlantis');
   assert.equal(allowed.ok, true, allowed.message);
+});
+
+test('corrupted inmate records never mint NaN coin or research energy', () => {
+  const base = createInitialCampaign(PROFILE);
+  const corruptInmate = {
+    id: 'inmate_corrupt',
+    name: 'Broken Record',
+    originKind: 'citizen' as const,
+    originId: 'agent_corrupt',
+    psyche: Number.NaN,
+    disorder: 'Mental breakdown',
+    criminalRecord: Number.NaN,
+    institutionalized: true,
+    enslaved: false,
+    tortured: false,
+    committedCycle: 1,
+  };
+  const state: CampaignState = {
+    ...base,
+    currentOfficeId: 'psychiatrist',
+    dinarii: 500,
+    energyStockpile: 100,
+    asylumInmates: [corruptInmate],
+  };
+
+  const tortured = tortureInmate(state, corruptInmate.id);
+  assert.equal(tortured.ok, true);
+  assert.ok(Number.isFinite(tortured.state.dinarii), 'intel payout is finite');
+  assert.ok(Number.isFinite(tortured.state.asylumInmates[0].psyche));
+  assert.ok(Number.isFinite(tortured.state.asylumInmates[0].criminalRecord));
+
+  const experimentState: CampaignState = {
+    ...state,
+    asylumInmates: [{ ...corruptInmate, experimented: false }],
+  };
+  const experimented = experimentOnInmate(experimentState, corruptInmate.id);
+  assert.equal(experimented.ok, true);
+  assert.ok(Number.isFinite(experimented.state.energyStockpile), 'research energy is finite');
+  assert.ok(experimented.state.energyStockpile > 100);
+});
+
+test('unknown Wunderwaffen cannot be developed or deployed', () => {
+  const base = createInitialCampaign(PROFILE);
+  const rich: CampaignState = { ...base, currentOfficeId: 'imperator', dinarii: 5000, energyStockpile: 1000 };
+
+  const dev = developWonderWeapon(rich, 'not_a_weapon');
+  assert.equal(dev.ok, false);
+  assert.match(dev.message, /Unknown Wunderwaffe/);
+
+  const deployed = deployWonderWeapon(rich, 'not_a_weapon', rich.nations[0].id);
+  assert.equal(deployed.ok, false);
+  assert.match(deployed.message, /Unknown Wunderwaffe/);
 });
 
 test('a bio Wunderwaffe can feed the arena crowd', () => {

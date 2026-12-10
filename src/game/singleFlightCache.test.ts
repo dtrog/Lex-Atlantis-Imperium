@@ -53,6 +53,19 @@ test('the cache is bounded and evicts the oldest successful entry first', async 
   assert.equal(cache.get('key_4'), 4);
 });
 
+test('a cached undefined value is still a cache hit', async () => {
+  const cache = createSingleFlightCache<string, string | undefined>(8);
+  let loads = 0;
+  const load = async () => {
+    loads += 1;
+    return undefined;
+  };
+  assert.equal(await cache.run('auto_9', load), undefined);
+  assert.equal(await cache.run('auto_9', load), undefined);
+  assert.equal(loads, 1, 'the cached undefined was served without a second load');
+  assert.equal(cache.size, 1);
+});
+
 test('a shouldCache veto leaves the value uncached and retryable', async () => {
   const cache = createSingleFlightCache<string, { error?: string }>(8);
   let loads = 0;

@@ -3,10 +3,11 @@ import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import {
   computeBrands,
+  computeNotorietyFromDeeds,
   conversationSuccess,
   recordDeed,
 } from './deedsEngine';
-import type { CampaignState } from './types';
+import type { CampaignState, DeedEntry } from './types';
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -48,4 +49,28 @@ test('conversation success depends on charisma and moral alignment', () => {
     conversationSuccess(evil, -80) > conversationSuccess(evil, 80),
     'evil matches evil better than good'
   );
+});
+
+test('notoriety ignores non-finite deed weights from imported or forged ledgers', () => {
+  const deed = (over: Partial<DeedEntry>): DeedEntry => ({
+    id: 'deed_test',
+    kind: 'torture',
+    label: 'Tortured an enemy',
+    epithet: 'Torturer',
+    ethical: -20,
+    cycle: 1,
+    note: '',
+    ...over,
+  });
+
+  const ledger = [
+    deed({ id: 'deed_nan', ethical: Number.NaN }),
+    deed({ id: 'deed_inf', ethical: Number.POSITIVE_INFINITY }),
+    deed({ id: 'deed_valid', ethical: -20 }),
+    deed({ id: 'deed_positive', ethical: 20 }),
+  ];
+
+  const notoriety = computeNotorietyFromDeeds(ledger);
+  assert.ok(Number.isFinite(notoriety), 'notoriety stays finite');
+  assert.equal(notoriety, 10, 'only the −20 weight counts (20 / 2)');
 });

@@ -6,6 +6,7 @@ import {
   canPerformAction,
   canPerformStageGatedAction,
   clearExpiredAuthority,
+  deriveProgressionStage,
   grantMissionAuthority,
 } from './actionGating';
 import { suggestNextOffice } from './polityEngine';
@@ -176,6 +177,30 @@ test('an authority grant with a corrupt expiry expires instead of becoming perma
   assert.ok(grant, 'the mission still confers authority');
   assert.ok(Number.isFinite(grant!.expiresCycle), 'the grant expiry is always a finite cycle');
   assert.equal(grant!.expiresCycle, base.cycle, 'a missing deadline is bounded to the current cycle');
+});
+
+test('a Rank 3 office already held keeps the Domus stage after stepping down a seat', () => {
+  const base = createInitialCampaign(PROFILE);
+  const heldRank3: CampaignState = {
+    ...base,
+    vetting: { ...base.vetting, completed: true },
+    currentOfficeId: 'legifer', // rank 3
+    unlockedOfficeIds: ['aspirans', 'civis', 'vetting_agent', 'legifer'],
+    dominance: 0,
+    cycle: 1,
+    courtship: undefined,
+    dynasty: { ...base.dynasty, spouseAgentId: null, spouseName: null, heirs: [] },
+  };
+  assert.equal(deriveProgressionStage(heldRank3), 'domus', 'a Rank 3 seat unlocks Domus');
+
+  // Switching from Legifer to the Rank 2 Vetting Agent must not demote an
+  // already-earned stage ("offices already held stay earned").
+  const steppedDown: CampaignState = { ...heldRank3, currentOfficeId: 'vetting_agent' };
+  assert.equal(
+    deriveProgressionStage(steppedDown),
+    'domus',
+    'the highest held rank, not the current seat, gates Domus'
+  );
 });
 
 test('stage-gated combat and imperial actions reject pre-vetting bypasses', () => {

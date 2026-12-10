@@ -7,6 +7,17 @@ import type { CampaignState } from './types';
 import { consumeSentient } from './beastLabEngine';
 import { recordDeed } from './deedsEngine';
 
+/**
+ * A sold family member leaves the Imperium entirely — any asylum record for
+ * them must not linger as an orphaned inmate once the household roster is gone.
+ */
+function dropAsylumRecords(campaign: CampaignState, originId: string): CampaignState {
+  return {
+    ...campaign,
+    asylumInmates: (campaign.asylumInmates ?? []).filter((inmate) => inmate.originId !== originId),
+  };
+}
+
 export function sellFamilyMember(
   campaign: CampaignState,
   kind: 'heir' | 'spouse',
@@ -16,7 +27,7 @@ export function sellFamilyMember(
     const heir = campaign.dynasty.heirs.find((h) => h.id === id);
     if (!heir) return { state: campaign, ok: false, message: 'Heir not found.' };
     const price = 150 + Math.round((heir.stats.might + heir.stats.intellect) * 4) + (heir.tutoringLevel ?? 0) * 40;
-    const removed = consumeSentient(campaign, heir.id, 'heir');
+    const removed = dropAsylumRecords(consumeSentient(campaign, heir.id, 'heir'), heir.id);
     const state = recordDeed(
       { ...removed, dinarii: removed.dinarii + price },
       'fratricide',
@@ -30,7 +41,7 @@ export function sellFamilyMember(
   const spouseAgentId = campaign.dynasty.spouseAgentId;
   if (!spouseName || !spouseAgentId) return { state: campaign, ok: false, message: 'You have no spouse to sell.' };
   const price = 300;
-  const removed = consumeSentient(campaign, spouseAgentId, 'spouse');
+  const removed = dropAsylumRecords(consumeSentient(campaign, spouseAgentId, 'spouse'), spouseAgentId);
   const state = recordDeed(
     { ...removed, dinarii: removed.dinarii + price, spouseState: null },
     'fratricide',

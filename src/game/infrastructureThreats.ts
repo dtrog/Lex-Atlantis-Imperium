@@ -33,15 +33,21 @@ export function stepInfrastructureThreats(campaign: CampaignState): CampaignStat
   if (rng() >= 0.4) return campaign; // ~40% chance per threatened cycle
 
   if (rng() < 0.5) {
-    // Sabotage a power plant.
+    // Sabotage a power plant — but never one already dark. If every plant is
+    // sabotaged, the raiders move on the data sanctuaries instead of staging a
+    // no-op strike.
     const plants = campaign.powerPlants;
-    const idx = Math.floor(rng() * plants.length);
-    const plant = plants[idx];
-    return {
-      ...campaign,
-      powerPlants: plants.map((p, i) => (i === idx ? { ...p, sabotaged: true } : p)),
-      markusBriefing: `Enemy saboteurs struck the ${plant.name}! Its output is halved until repaired.`,
-    };
+    const targets = plants
+      .map((plant, index) => ({ plant, index }))
+      .filter(({ plant }) => !plant.sabotaged);
+    if (targets.length > 0) {
+      const { plant, index } = targets[Math.floor(rng() * targets.length)];
+      return {
+        ...campaign,
+        powerPlants: plants.map((p, i) => (i === index ? { ...p, sabotaged: true } : p)),
+        markusBriefing: `Enemy saboteurs struck the ${plant.name}! Its output is halved until repaired.`,
+      };
+    }
   }
 
   // Breach a data sanctuary.

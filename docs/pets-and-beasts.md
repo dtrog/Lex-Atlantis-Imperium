@@ -10,7 +10,7 @@
 
 ---
 
-## I. The Imperial Menagerie — Twenty-Five Bloodlines & 2D+3D Presentation
+## I. The Imperial Menagerie — 25 War-Beasts (4 bloodlines) & 2D+3D Presentation
 
 ![The Imperial Menagerie — War-Stock Behind Iron](../src/assets/images/lore_menagerie.jpg)
 
@@ -38,13 +38,13 @@ Beasts reside in **Polity → Arena & Menagerie** (`lifeSimEngine.ts`). Every Me
 | **Lycanthropy** | The Half-Turned (Lycan Thrall), Fenrir (Werewolf Alpha), Berserk (Werebear), The Pale Ghoul (Lycan Ghoul) |
 | **Myth & Legend** | Gryphon (Griffin), Vermithrax (Wyvern), Cockatrice (Basilisk), Chimera, Lernaean (Hydra), Ignis (Phoenix), Colchis (Colchian Drake) |
 
-- **Pricing & Taming (`adoptOrTameBeast`):** Costs scale from `130 DA` (mamba/ghoul) to `450 DA` (Colchian Drake). Wild, mythic, and lycanthrope stock hit hardest while starting at lower loyalty. Paying the DA cost tames/adopts the beast (`+10` loyalty on wild taming) and deploys it as your **active battle companion** (`toggleActiveBeast(null)` stands it down).
+- **Pricing & Taming (`adoptOrTameBeast`):** Classic pets cost `65–145 DA` (Molossian Hound → Caspian Panther), while wild, mythic, and lycanthrope stock scales from `130 DA` (mamba/ghoul) to `450 DA` (Colchian Drake). Wild, mythic, and lycanthrope stock hit hardest while starting at lower loyalty. Paying the DA cost tames/adopts the beast (`+10` loyalty on wild taming) and deploys it as your **active battle companion** (`toggleActiveBeast(null)` stands it down).
 
 ---
 
 ## II. Training & Selective Breeding (`beastArenaEngine.ts`)
 
-- **Training (`trainBeast`):** **`50 DA`** per drill → **`+1 ATK`**, **`+2 max HP`**, **`+6 loyalty`** (capped at `32 ATK`, `130 max HP`). Turns an inexpensive hound into a lethal AP flanker inside `CombatArena3D`.
+- **Training (`trainBeast`):** **`50 DA`** per drill → **`+1 ATK`**, **`+2 max HP`**, **`+6 loyalty`** (capped at `32 ATK`, `130 max HP`). Training only caps the *gain*: a spliced or exposed beast already above those caps keeps its hard-won stats. Turns an inexpensive hound into a lethal AP flanker inside `CombatArena3D`.
 - **Selective Breeding (`breedBeasts`):** **`250 DA`** for two tamed beasts → spawns a new tamed **hybrid progeny** without consuming the parents:
   - `maxHP = avg(parents) + 4` (cap `130`) · `ATK = avg(parents) + 2` (cap `32`) · `ARM = avg(parents)` · `MOV = max(parents)`.
   - Inherits one parent’s combat ability and begins at **`70` loyalty**.
@@ -76,19 +76,21 @@ Fit any combination of four permanent cyber-gladiatorial attachments onto a tame
 | **Promethium Claws** | `120 DA` | `+5 ATK` |
 | **Aether Harness** | `140 DA` | `+2 ATK`, `+2 ARM`, `+10 HP` |
 
+Fittings are permanent and never reduce a beast's existing stats; a spliced beast above the arming caps simply keeps its superior numbers.
+
 ### 2. Chemical, Radioactive & Genetic Exposure (`exposeBeast`)
 Subject a beast to **Chemical Bath** (`70 DA`), **Radioactive Exposure** (`110 DA`), or **Genetic Modification** (`130 DA`):
 - **`~60%` chance** of a beneficial mutation (`+4 ATK`, `+1 ARM`, `+12 HP`); **`~40%` chance** of a *blight* (`−3 ATK`, `−1 ARM`, `−10 HP`).
-- Both outcomes record in `beast.mutations` and immediately alter the beast’s **3D appearance** in `CharacterStage3D`, `BeastZoo3D`, and `CombatArena3D`.
+- Both outcomes record in `beast.mutations` and immediately alter the beast’s **3D appearance** in `CharacterStage3D`, `BeastZoo3D`, and `CombatArena3D`. Bonuses never claw back stats already above the exposure caps; blights still apply their full penalty.
 
 ### 3. Cross-Species Breeding, Trade & 3D Set-Pieces
-- **Cross-Breed (`crossBreedBeasts`, `350 DA`):** Fuses two tamed beasts into a **chimera** with averaged-plus stats (`+6 HP` and `+3 ATK` on a favorable roll), inherited mutations + `cross_species`, incremented `generation`, and a gilded 3D palette.
+- **Cross-Breed (`crossBreedBeasts`, `350 DA`):** Fuses two tamed beasts into a **chimera** with averaged-plus stats (`+6 HP` and `+3 ATK`, or `+10 HP` and `+5 ATK` on a favorable roll), inherited mutations + `cross_species`, incremented `generation`, and a gilded 3D palette.
 - **Sell & Trade:** Stand down a beast from active battle to **sell** (`cost × 0.8 + power × 2 + mutations × 40` DA) or **trade** to a foreign nation (`cost × 0.9 + power × 2 + mutations × 50` DA + goodwill).
 - **Visual Appearance & 3D Zoo / Breeding Lab (`beastAppearance`, `BeastBreeding3D`, `BeastZoo3D`):** Mutations shift 3D fur, barding, and eye palettes (radioactive → toxic green, genetic → violet, cross-species → gold). **3D Breeding Lab** animates two parents mingling in aether vats until the newborn chimera rises; **3D Menagerie Zoo** exhibits up to six live-colored beasts in their pens.
 
 ### 4. Genetic Splicing & Sentient Hybridization
-- **Genetic Splicing (`spliceBeastGenetics`, `180 DA`):** Unlocked directly by researching **Genetic Splicing** (`340 DA + 90 Energy` in the Vivarium tech lane, zero prior prerequisite). Guarantees **`+6 ATK`**, **`+2 ARM`**, **`+18 HP`**, **`+8` loyalty**, and `genetic_splice`.
-- **Sentient Hybrid Breeding (`hybridBreedSentient`, `300 DA`):** Once **Genetic Splicing** is researched, any sovereign may splice a tamed beast with a **slave, heir, or spouse**. The sentient is **permanently consumed**; the progeny emerges as a **Sentient Hybrid** (`+8 HP`, `+3 ATK`, `+1 ARM`, `sentient_hybrid` + `cross_species`, incremented generation, unique 3D palette), while branding the sovereign **`Eugenicist`** (or **`Child Killer`**) at `−18` Ethics and `+5` Tyranny.
+- **Genetic Splicing (`spliceBeastGenetics`, `180 DA`):** Unlocked directly by researching **Genetic Splicing** (`340 DA + 90 Energy` in the Vivarium tech lane, zero prior prerequisite). Guarantees **`+6 ATK`**, **`+2 ARM`**, **`+18 HP`**, **`+8` loyalty**, and `genetic_splice`; bonuses never reduce stats a beast already has above the splice caps.
+- **Sentient Hybrid Breeding (`hybridBreedSentient`, `300 DA`):** Once **Genetic Splicing** is researched, any sovereign may splice a tamed beast with a **slave, heir, or spouse**. The sentient is **permanently consumed**; the progeny emerges as a **Sentient Hybrid** (`+8 HP`, `+3 ATK`, `+1 ARM`, `sentient_hybrid` + `cross_species`, incremented generation, gilded hybrid palette), while branding the sovereign **`Eugenicist`** (or **`Child Killer`**) at `−18` Ethics and `+5` Tyranny.
 
 ### 5. Beasts in the Torture Dungeon (`beastInterrogation`)
 Any tamed beast may be loosed upon a dungeon prisoner: attack power, mutations, and generation scale the terror factor, breaking captives far faster than human interrogators for richer Denarii intelligence, `+6` beast loyalty, and a **`Torturer`** brand.
@@ -100,7 +102,7 @@ Any tamed beast may be loosed upon a dungeon prisoner: attack power, mutations, 
 ![Legio Superorganico — Bred, Mutated, and Cloned War-Stock Unleashed](../src/assets/images/lore_legio.jpg)
 
 ### 1. Cloning & Strategic Deployment
-With **Genetic Splicing** researched, **clone** (`cloneBeast`: `200 DA + 60 Energy`) any bred or mutated champion into identical shock-copies. Every bred (`generation ≥ 1`) or mutated beast joins the ***Legio Superorganico***, whose summed `beastPower` (`computeLegioStrength`) can be unleashed from the **War Table** (`deployLegioSuperorganico`, gated to `hegemon` when `legioStrength > 0`) against any non-subjugated nation:
+With **Genetic Splicing** researched, **clone** (`cloneBeast`: `200 DA + 60 Energy`) any **bred** (`generation ≥ 1`) or **mutated** champion into a shock-copy; plain wild stock cannot be cloned. The copy is identical in stats, arms and mutations but begins at **`−10` loyalty**. Every bred (`generation ≥ 1`) or mutated beast joins the ***Legio Superorganico***, whose summed `beastPower` (`computeLegioStrength`) can be unleashed from the **War Table** (`deployLegioSuperorganico`, gated to `hegemon` when `legioStrength > 0`) against any non-subjugated nation:
 
 - **Unleash Fear:** Slashes stability, surges doctrine spread, raises Tyranny, and consumes the committed monsters.
 - **Unleash Destruction:** Inflicts heavy stability and regulatory-grip collapse plus Dominance and Tyranny. If Legio strength `≥ 150` and target stability drops to `≤ 20`, **the nation is subjugated immediately**. Both deployments record an **`Executioner`** deed.
@@ -109,7 +111,7 @@ With **Genetic Splicing** researched, **clone** (`cloneBeast`: `200 DA + 60 Ener
 Every global cycle, the Legio consumes **`3 food per beast`** from your granary. Shortfalls raise **hunger (`+15`)**, pushing the swarm toward a feral state:
 
 - **Feed (Granary):** `40 food` → `−35` hunger.
-- **Feed on Prisoners:** Devours a dungeon captive → `−45` hunger, **`cannibalism`** deed, `+Tyranny`.
+- **Feed on Prisoners:** Devours a dungeon captive → `−45` hunger, cannibalism (recorded as a **`harsh_punishment`** deed, **`Executioner`** brand), `+Tyranny`.
 - **Feed on Civilians:** Releases the Legio onto a foreign populace → `−50` hunger, severe stability/grip damage, `+Dominance`, **`familicide`** deed (**`1.6×`** devastation when feral).
 - **Release Feral Legio (`hunger ≥ 80`):** The starved monsters break loose across a foreign capital (`−30` stability, `−22` grip, **subjugates** if stability hits `≤ 15`), spending the entire legion in the feeding.
 

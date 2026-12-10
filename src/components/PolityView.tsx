@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ASSET_PATHS } from '../game/data';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { suggestCitizenCandidates, suggestHeirNames } from '../game/characterGeneration';
@@ -11,8 +11,9 @@ import {
   DOCTRINAL_OFFICES,
   GeminiCollabPayload,
   getOfficeDef,
+  OFFICE_SWITCH_FEE,
+  resolveVettingInquiries,
   suggestNextOffice,
-  VETTING_INQUIRIES,
 } from '../game/polityEngine';
 import {
   AgentSwarm,
@@ -52,11 +53,18 @@ import { CharacterStage3D } from './CharacterStage3D';
 import type { BeastArchetype, HumanoidArchetype } from './scene3d';
 import { ALL_TRAITS, TRAIT_LABELS, listUnfitHeirs } from '../game/eugenicsEngine';
 import { phrenologyGrade, isForeignSlave } from '../game/eugenicsGeneticsEngine';
-import { faithTier } from '../game/religionEngine';
+import {
+  faithTier,
+  DIVUS_COST_AETHER,
+  DIVUS_COST_DA,
+  DIVUS_FAITH_FLOOR,
+} from '../game/religionEngine';
 import { pendingRemains, canTendTheDead } from '../game/undertakerEngine';
 import { UNDERTAKER_WAGE, spouseToleratesUndertaking } from '../game/undertakerLifeEngine';
 import { warProfessionals } from '../game/warProfessionEngine';
 import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from '../game/madchenEngine';
+import { ARENA_WEAPONS } from '../game/arenaGear';
+import { getArenaCircuitRank, nextCircuitRank } from '../game/arenaCircuitEngine';
 import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
 import { canPerformAction, canPerformStageGatedAction } from '../game/actionGating';
@@ -68,7 +76,7 @@ import {
 } from '../game/progressionGuide';
 import { consultChildren } from '../game/spouseDynamics';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
-import { beastAppearance } from '../game/beastLabEngine';
+import { beastAppearance, isLegionReady } from '../game/beastLabEngine';
 import type { RaceInterventionKind } from '../game/types';
 import { listRaceEntrants } from '../game/raceEngine';
 
@@ -102,10 +110,19 @@ function resolveBeastArchetype(species?: string, id?: string): BeastArchetype {
 interface PolityViewProps {
   campaign: CampaignState;
   externalSubTab?: 'overview' | 'citizens' | 'swarm' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle' | null;
+  /**
+   * Called after the externally-requested sub-tab has been applied (or rejected
+   * as unavailable), letting the owner clear its request. Without this, a stale
+   * guided tab re-applies on every stage change and overrides manual clicks.
+   */
+  onExternalSubTabConsumed?: () => void;
   onAnswerVetting: (inquiryId: string, optionIdx: number) => { accepted: boolean; feedback: string };
   onLaunchVettingDuel: () => void;
   onLaunchAlleyBrawl: () => void;
   onLaunchGladiatorGames: () => void;
+  onLaunchSpectatorArena: () => void;
+  onLaunchSpectatorBout: (category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle') => void;
+  onLaunchOwnFighterBout: (category: 'beast_venatio' | 'child_ludus' | 'spouse_arena' | 'slave_ludus', fighterId?: string) => void;
   onApplyOffice: (officeId: DoctrinalOfficeId, statement: string) => { approved: boolean; message: string };
   onPetitionLaw: (lawId: string) => { ok: boolean; message: string };
   onOpenCouncilLaws: () => void;
@@ -155,6 +172,7 @@ interface PolityViewProps {
   onDisciplineSlave: (slaveId: string, mode: 'work_harder' | 'eat_less' | 'work_less' | 'eat_more') => void;
   onKillSlave: (slaveId: string) => void;
   onSellSlave: (slaveId: string) => void;
+  onTradeSlave: (slaveId: string, nationId: string) => { ok: boolean; message: string };
   onSellFamilyMember: (kind: 'heir' | 'spouse', id?: string) => { ok: boolean; message: string };
   onSetActiveSlave: (slaveId: string | null) => void;
   onBuySlave: () => void;
@@ -165,7 +183,11 @@ interface PolityViewProps {
   onViewBeastLab3D: (beastId: string) => void;
   onMakeExample: (prisonerId: string) => void;
   onBeastInterrogation: (prisonerId: string, beastId: string) => void;
-  onApplyZersetzung: (targetId: string, targetKind: 'agent' | 'heir' | 'slave', techniqueId: string) => void;
+  onApplyZersetzung: (
+    targetId: string,
+    targetKind: 'agent' | 'heir' | 'slave' | 'rival_faction',
+    techniqueId: string
+  ) => void;
   onViewZersetzung3D: (targetName: string, techniqueId: string, techniqueName: string) => void;
   onViewTortureDungeon3D: (techniqueId?: string) => void;
   onPerformTortureAct: (description: string, targetNationId: string) => void;
@@ -198,6 +220,8 @@ interface PolityViewProps {
     targetKind: 'player' | 'spouse' | 'heir',
     targetId?: string
   ) => void;
+  onBuyArenaWeapon: (weaponId: string) => void;
+  onEquipArenaWeapon: (loadoutKey: string, weaponId: string) => void;
   onEnrollMadchen: (heirId: string) => void;
   onSpawnOperative: (roleId: OperativeRoleId) => void;
   onDismissOperative: (operativeId: string) => void;
@@ -267,10 +291,14 @@ type PolitySubTab = 'overview' | 'citizens' | 'swarm' | 'lineage' | 'arena' | 'o
 export const PolityView: React.FC<PolityViewProps> = ({
   campaign,
   externalSubTab,
+  onExternalSubTabConsumed,
   onAnswerVetting,
   onLaunchVettingDuel,
   onLaunchAlleyBrawl,
   onLaunchGladiatorGames,
+  onLaunchSpectatorArena,
+  onLaunchSpectatorBout,
+  onLaunchOwnFighterBout,
   onApplyOffice,
   onPetitionLaw,
   onOpenCouncilLaws,
@@ -315,6 +343,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onDisciplineSlave,
   onKillSlave,
   onSellSlave,
+  onTradeSlave,
   onSellFamilyMember,
   onSetActiveSlave,
   onBuySlave,
@@ -354,6 +383,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onDisposeRemains,
   onDisposeAllRemains,
   onTakeUpWarProfession,
+  onBuyArenaWeapon,
+  onEquipArenaWeapon,
   onEnrollMadchen,
   onSpawnOperative,
   onDismissOperative,
@@ -397,15 +428,25 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onAdvanceCycle,
 }) => {
   const stage = deriveProgressionStage(campaign);
-  const allowedSubTabs = getAllowedPolitySubTabsForStage(stage);
+  // Stable per stage: getAllowedPolitySubTabsForStage returns a fresh array each
+  // call, and an unstable dependency here made the external-tab effect re-apply
+  // a stale guided tab on every render, locking manual sub-tab clicks out.
+  const allowedSubTabs = useMemo(() => getAllowedPolitySubTabsForStage(stage), [stage]);
   const [subTab, setSubTab] = useState<PolitySubTab>('overview');
   const [showAllOffices, setShowAllOffices] = useState<boolean>(false);
+  // Arena loadout target per weapon, and trade destination per slave.
+  const [arenaEquipTargets, setArenaEquipTargets] = useState<Record<string, string>>({});
+  const [slaveTradeNations, setSlaveTradeNations] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    if (externalSubTab && allowedSubTabs.includes(externalSubTab)) {
+    if (!externalSubTab) return;
+    if (allowedSubTabs.includes(externalSubTab)) {
       setSubTab(externalSubTab);
     }
-  }, [externalSubTab, allowedSubTabs]);
+    // One-shot: tell the owner the request has been handled so it cannot linger
+    // and re-apply on a later stage change or remount, overriding manual tabs.
+    onExternalSubTabConsumed?.();
+  }, [externalSubTab, allowedSubTabs, onExternalSubTabConsumed]);
 
   useEffect(() => {
     if (stage !== 'vetting' && !allowedSubTabs.includes(subTab)) {
@@ -527,7 +568,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const nextOfficeSuggestion = suggestNextOffice(campaign);
   const canSeeServitude = canAccessStageFeature(campaign, 'slave_economy') || campaign.slaves.length > 0 || campaign.currentOfficeId === 'imperator';
   const canSeeCourtship = canAccessStageFeature(campaign, 'courtship');
-  const canSeeZersetzung = Boolean(selectedAgent && canPerformStageGatedAction(campaign, 'zersetzung', 'zersetzung').allowed);
+  const canApplyZersetzung = canPerformStageGatedAction(campaign, 'zersetzung', 'zersetzung').allowed;
+  const canSeeZersetzung = Boolean(selectedAgent && canApplyZersetzung);
   const canSeeEugenics = stage === 'hegemon' || (stage === 'domus' && campaign.dynasty.heirs.length > 0) || canUseOffice(campaign, 'eugenicist');
   const canSeeVettingPrivilege = campaign.currentOfficeId === 'vetting_agent' || campaign.currentOfficeId === 'imperator';
   const showDomusOverviewCard = stage === 'domus' || stage === 'hegemon';
@@ -686,7 +728,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   };
 
   const ethicalPct = Math.round(((campaign.ethicalScore + 100) / 200) * 100);
-  const activeVettingInquiries = campaign.vetting.inquiries ?? VETTING_INQUIRIES;
+  const activeVettingInquiries = resolveVettingInquiries(campaign);
   const currentVettingInquiry =
     activeVettingInquiries.find((q) => !campaign.vetting.passedInquiryIds.includes(q.id)) ?? activeVettingInquiries[0];
   // Hide the Faith panel when there is literally nothing the player can do in it.
@@ -1590,8 +1632,15 @@ export const PolityView: React.FC<PolityViewProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {campaign.autonomousAgents.map((agent) => {
                 const isSelected = selectedAgent?.id === agent.id;
-                const partner = agent.activeMission.partnerAgentId
-                  ? campaign.autonomousAgents.find((a) => a.id === agent.activeMission.partnerAgentId)
+                // Imported/legacy saves can lack a mission record; render a
+                // stable placeholder instead of crashing on `undefined.title`.
+                const mission = agent.activeMission;
+                const missionTitle = mission?.title ?? 'No active assignment';
+                const missionProgress = Number.isFinite(mission?.progress)
+                  ? Math.max(0, Math.min(100, mission!.progress))
+                  : 0;
+                const partner = mission?.partnerAgentId
+                  ? campaign.autonomousAgents.find((a) => a.id === mission.partnerAgentId)
                   : null;
                 const agentPortrait =
                   campaign.dynasty.spouseAgentId === agent.id
@@ -1634,13 +1683,13 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     {/* Active Autonomous Mission Progress */}
                     <div className="mt-2.5 pt-2 border-t border-[#2A2320]">
                       <div className="flex items-center justify-between text-[10px] font-mono-num text-[#D4A44A]">
-                        <span className="truncate pr-2">{agent.activeMission.title}</span>
-                        <span>{agent.activeMission.progress}%</span>
+                        <span className="truncate pr-2">{missionTitle}</span>
+                        <span>{missionProgress}%</span>
                       </div>
                       <div className="h-1.5 w-full bg-[#0C0A10] rounded mt-1 overflow-hidden">
                         <div
                           className="h-full bg-[#D4A44A] transition-all"
-                          style={{ width: `${agent.activeMission.progress}%` }}
+                          style={{ width: `${missionProgress}%` }}
                         />
                       </div>
                       <div className="flex items-center justify-between mt-1.5 text-[10px] font-mono-num text-[#A39887]">
@@ -1931,9 +1980,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           <button type="button" onClick={() => onRehabilitateInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
                             Rehabilitate
                           </button>
-                          <button type="button" onClick={() => onTortureInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
-                            Interrogate
-                          </button>
+                          {canUseOffice(campaign, 'psychiatrist') && (
+                            <button type="button" onClick={() => onTortureInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
+                              Rehabilitate by Torture
+                            </button>
+                          )}
                           {canUseOffice(campaign, 'psychiatrist') && (
                             <button type="button" onClick={() => onExperimentOnInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
                               Experiment
@@ -2472,6 +2523,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
               const def = getOfficeDef(selectedOfficeId);
               const { eligible, unmetReasons } = checkOfficeEligibility(campaign, selectedOfficeId);
               const alreadyUnlocked = campaign.unlockedOfficeIds.includes(selectedOfficeId);
+              const isHeld = campaign.currentOfficeId === selectedOfficeId;
+              const canAffordSwitch = campaign.dinarii >= OFFICE_SWITCH_FEE;
 
               return (
                 <div className="gothic-panel rounded-lg p-4 space-y-3">
@@ -2511,6 +2564,18 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       <div className="text-[#C6BAA6]">
                         Filing Fee: {def.requirements.applicationFee} DA · Max Ethical Debt: {def.requirements.maxEthicalDebt}
                       </div>
+                      <div className="text-[#C6BAA6]">
+                        Alignment: {def.alignmentRequirement === 'wicked'
+                          ? 'Wicked (ethical score ≤ −15)'
+                          : def.alignmentRequirement === 'benevolent'
+                            ? 'Benevolent (ethical score ≥ 15)'
+                            : 'Any (no alignment gate)'}
+                      </div>
+                      {alreadyUnlocked && !isHeld && (
+                        <div className="text-[#F5DBA0] pt-1">
+                          Resuming a held seat costs a {OFFICE_SWITCH_FEE} DA administrative fee (no re-vote).
+                        </div>
+                      )}
                       {unmetReasons.length > 0 && !alreadyUnlocked && (
                         <div className="text-[#F08E8E] pt-1 font-sans">
                           {unmetReasons.map((r, i) => (
@@ -2543,13 +2608,23 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       </label>
                       <button
                         type="submit"
-                        disabled={!eligible && !alreadyUnlocked}
+                        disabled={
+                          (!eligible && !alreadyUnlocked) ||
+                          (alreadyUnlocked && (isHeld || !canAffordSwitch))
+                        }
                         className="w-full py-2 rounded bg-[#8C262E] hover:bg-[#A82E38] disabled:bg-[#2A252D] disabled:text-[#786D60] border border-[#D4A44A] text-[#FFF6E5] font-display text-xs uppercase tracking-wider font-bold transition-colors"
                       >
-                        {alreadyUnlocked
-                          ? `Assume Active Office: ${def.title}`
-                          : `Submit Application for ${def.title} (${def.requirements.applicationFee} DA)`}
+                        {isHeld
+                          ? `Now Serving as ${def.title}`
+                          : alreadyUnlocked
+                            ? `Assume Active Office: ${def.title} (${OFFICE_SWITCH_FEE} DA)`
+                            : `Submit Application for ${def.title} (${def.requirements.applicationFee} DA)`}
                       </button>
+                      {alreadyUnlocked && !isHeld && !canAffordSwitch && (
+                        <p className="text-xs text-[#F08E8E]">
+                          The administrative fee requires {OFFICE_SWITCH_FEE} DA (have {campaign.dinarii} DA).
+                        </p>
+                      )}
                       {applicationFeedback && (
                         <p className={`text-xs ${applicationFeedback.ok ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}`}>
                           {applicationFeedback.text}
@@ -2791,6 +2866,42 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   </button>
                 )}
               </div>
+              {(() => {
+                if (!campaign.religionDeclared || !campaign.imperatorGod || campaign.apotheosis?.divusProclaimed) {
+                  return null;
+                }
+                const heldNations = campaign.nations.filter(
+                  (n) => n.stance === 'allied' || n.stance === 'subjugated'
+                ).length;
+                const aether = campaign.resources.aetherCores ?? 0;
+                const gates = [
+                  {
+                    label: 'Imperator office held',
+                    met: campaign.currentOfficeId === 'imperator',
+                  },
+                  { label: `Faith ${campaign.faithLevel}/${DIVUS_FAITH_FLOOR}`, met: campaign.faithLevel >= DIVUS_FAITH_FLOOR },
+                  {
+                    label: `Nations ${heldNations}/${campaign.nations.length} allied or subjugated`,
+                    met: heldNations === campaign.nations.length,
+                  },
+                  { label: `${DIVUS_COST_DA} DA (have ${campaign.dinarii})`, met: campaign.dinarii >= DIVUS_COST_DA },
+                  { label: `${DIVUS_COST_AETHER} Aether (have ${aether})`, met: aether >= DIVUS_COST_AETHER },
+                ];
+                return (
+                  <div className="rounded border border-[#3B322B] bg-[#110E15] p-2.5">
+                    <div className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54] mb-1">
+                      Divus Apotheosis — Gates
+                    </div>
+                    <ul className="space-y-0.5 text-[10px] font-mono-num">
+                      {gates.map((gate) => (
+                        <li key={gate.label} className={gate.met ? 'text-[#7CE0C9]' : 'text-[#F0D7A8]'}>
+                          {gate.met ? 'Sealed' : 'Open'} — {gate.label}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })()}
               <p className="text-[10px] text-[#8B7B63]">
                 The public Throne ascends to Divus upon the altar while Markus Vellus retains the Shadow Chancery and world ledger behind the veil (§2.10).
               </p>
@@ -3121,7 +3232,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           Commit to the Asylum
                         </button>
                       )}
-                      {campaign.spouseState.committedToAsylum && (
+                      {campaign.spouseState.committedToAsylum && canUseOffice(campaign, 'psychiatrist') && (
                         <button
                           type="button"
                           onClick={() => setInteractionNotice(onClearSpouseStigma().message)}
@@ -3411,6 +3522,26 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           Pass Mantle &amp; Ascend (Gen {heir.generation})
                         </button>
                       </div>
+                      {canApplyZersetzung && (
+                        <details className="pt-1">
+                          <summary className="cursor-pointer text-[10px] font-display uppercase tracking-wider text-[#E6C7F5]">
+                            Zersetzung — Decompose {heir.name}
+                          </summary>
+                          <div className="flex flex-wrap gap-1.5 mt-1.5">
+                            {ZERSETZUNG_TECHNIQUES.map((tech) => (
+                              <button
+                                key={tech.id}
+                                type="button"
+                                title={`${tech.description} (${tech.costDinarii} DA)`}
+                                onClick={() => onApplyZersetzung(heir.id, 'heir', tech.id)}
+                                className="px-2 py-1 text-[10px] font-display uppercase bg-[#1D1624] text-[#E6C7F5] hover:bg-[#2A1F35]"
+                              >
+                                {tech.name}
+                              </button>
+                            ))}
+                          </div>
+                        </details>
+                      )}
                       <div className="text-[11px] font-mono-num text-[#A39887] pt-1 border-t border-[#2E2722]">
                         Free Will Mood: <strong className="text-[#EAE1D0]">{heir.autonomyMood}</strong> · Stance:{' '}
                         <strong className="text-[#C89B54]">{heir.politicalStance}</strong> · Affinity:{' '}
@@ -3534,9 +3665,15 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   </h3>
                   <div className="flex items-center gap-2 text-[11px] font-mono-num text-[#A39887]">
                     <span>Food {campaign.foodStockpile}</span>
-                    <button type="button" onClick={onBuySlave} className="px-2.5 py-1 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-xs font-display uppercase">
-                      Buy Slave ({SLAVE_MARKET_PRICE} DA)
-                    </button>
+                    {canAccessStageFeature(campaign, 'slave_economy') ? (
+                      <button type="button" onClick={onBuySlave} className="px-2.5 py-1 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-xs font-display uppercase">
+                        Buy Slave ({SLAVE_MARKET_PRICE} DA)
+                      </button>
+                    ) : (
+                      <span className="px-2.5 py-1 rounded border border-[#4A3E33] bg-[#17141C] text-[10px] font-display uppercase text-[#8B7B63]">
+                        Market opens at Hegemon
+                      </span>
+                    )}
                     <button type="button" onClick={onViewSlaveRanch3D} className="px-2.5 py-1 rounded border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] text-xs font-display uppercase">
                       3D Ranch
                     </button>
@@ -3623,6 +3760,58 @@ export const PolityView: React.FC<PolityViewProps> = ({
                               </button>
                             )}
                           </div>
+                          {campaign.nations.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#2E2722]">
+                              <span className="text-[9px] font-mono-num uppercase tracking-wider text-[#A39887]">
+                                Trade abroad
+                              </span>
+                              <select
+                                value={slaveTradeNations[slave.id] ?? campaign.nations[0].id}
+                                onChange={(e) =>
+                                  setSlaveTradeNations((prev) => ({ ...prev, [slave.id]: e.target.value }))
+                                }
+                                aria-label={`Trade destination for ${slave.name}`}
+                                className="max-w-[150px] rounded border border-[#4A3E33] bg-[#0D0B10] px-1 py-1 text-[9px] text-[#C6BAA6]"
+                              >
+                                {campaign.nations.map((nation) => (
+                                  <option key={nation.id} value={nation.id}>
+                                    {nation.name}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const target = slaveTradeNations[slave.id] ?? campaign.nations[0].id;
+                                  const res = onTradeSlave(slave.id, target);
+                                  setInteractionNotice(res.message);
+                                }}
+                                className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
+                              >
+                                Trade
+                              </button>
+                            </div>
+                          )}
+                          {canApplyZersetzung && (
+                            <details className="pt-1">
+                              <summary className="cursor-pointer text-[10px] font-display uppercase tracking-wider text-[#E6C7F5]">
+                                Zersetzung — Decompose {slave.name}
+                              </summary>
+                              <div className="flex flex-wrap gap-1.5 mt-1.5">
+                                {ZERSETZUNG_TECHNIQUES.map((tech) => (
+                                  <button
+                                    key={tech.id}
+                                    type="button"
+                                    title={`${tech.description} (${tech.costDinarii} DA)`}
+                                    onClick={() => onApplyZersetzung(slave.id, 'slave', tech.id)}
+                                    className="px-2 py-1 text-[10px] font-display uppercase bg-[#1D1624] text-[#E6C7F5] hover:bg-[#2A1F35]"
+                                  >
+                                    {tech.name}
+                                  </button>
+                                ))}
+                              </div>
+                            </details>
+                          )}
                         </div>
                       );
                     })}
@@ -3699,11 +3888,66 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   <CourtingEmblem className="w-4 h-4" /> Benevolence — the Gentle Hand
                 </h3>
                 <div className="flex flex-wrap gap-1.5">
-                  <button type="button" onClick={onAbolishEugenics} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Abolish Eugenics</button>
-                  <button type="button" onClick={onEmancipateSlaves} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Emancipate Slaves</button>
-                  <button type="button" onClick={onDemocratizeSociety} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Democratize Society</button>
-                  <button type="button" onClick={onTryOwnOfficers} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Tribunal of Own Officers</button>
-                  <button type="button" onClick={onPardonPrisoners} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">General Amnesty</button>
+                  <button
+                    type="button"
+                    disabled={!campaign.eugenicsPolicy.active}
+                    title={
+                      campaign.eugenicsPolicy.active
+                        ? 'Deactivate the trait standard; every heir stands fit (+12 Ethical Score).'
+                        : 'The eugenics standard is already abolished.'
+                    }
+                    onClick={onAbolishEugenics}
+                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Abolish Eugenics
+                  </button>
+                  <button
+                    type="button"
+                    disabled={(campaign.slaves?.length ?? 0) === 0}
+                    title={
+                      (campaign.slaves?.length ?? 0) > 0
+                        ? `Free all ${campaign.slaves.length} slave(s) (+4 Ethical per head, +2% Dominance, 10 DA/cycle welfare).`
+                        : 'There are no slaves to emancipate.'
+                    }
+                    onClick={onEmancipateSlaves}
+                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Emancipate Slaves
+                  </button>
+                  <button
+                    type="button"
+                    disabled={campaign.stateControl < 25 || campaign.dinarii < 150}
+                    title={
+                      campaign.stateControl >= 25 && campaign.dinarii >= 150
+                        ? 'Shrink State Control by 25 and open the Councils (150 DA, +25 DA/cycle upkeep).'
+                        : `Requires State Control ≥ 25 (have ${campaign.stateControl}) and 150 DA (have ${campaign.dinarii}).`
+                    }
+                    onClick={onDemocratizeSociety}
+                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Democratize Society
+                  </button>
+                  <button
+                    type="button"
+                    title="Convene a war-crimes tribunal for your own officers (+14 Ethical, −12% Dominance, +14% Opposition)."
+                    onClick={onTryOwnOfficers}
+                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]"
+                  >
+                    Tribunal of Own Officers
+                  </button>
+                  <button
+                    type="button"
+                    disabled={(campaign.prisoners?.length ?? 0) === 0}
+                    title={
+                      (campaign.prisoners?.length ?? 0) > 0
+                        ? `Pardon all ${campaign.prisoners.length} prisoner(s) (+8 Ethical, −6% Dominance, +8% Opposition).`
+                        : 'There are no prisoners to pardon.'
+                    }
+                    onClick={onPardonPrisoners}
+                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    General Amnesty
+                  </button>
                 </div>
               </section>
             )}
@@ -4069,8 +4313,61 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   {campaign.pets.find((p) => p.id === campaign.activePetId)?.name.split(' ')[0] ?? 'No Beast'}
                   {campaign.activeAllySupport ? ` + ${campaign.activeAllySupport.name}` : ''}
                 </div>
+                {warProfessionals(campaign).some((p) => p.targetKind !== 'player' && p.status === 'active') && (
+                  <div className="text-xs text-[#C6BAA6] mt-0.5 truncate">
+                    Contracts:{' '}
+                    {warProfessionals(campaign)
+                      .filter((p) => p.targetKind !== 'player' && p.status === 'active')
+                      .map((p) => `${p.name} (${p.profession})`)
+                      .join(', ')}
+                  </div>
+                )}
               </div>
             </div>
+
+            {/* Arena Circuit & the Imperator's Demand */}
+            {(() => {
+              const demand = campaign.imperatorArenaDemand;
+              const rank = getArenaCircuitRank(campaign.arenaRecord);
+              const next = nextCircuitRank(campaign.arenaRecord);
+              return (
+                <div className="space-y-2 text-xs font-mono-num">
+                  <div className="gothic-surface p-3 rounded space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[#A39887]">Arena Circuit</span>
+                      <span className="text-[#F5DBA0]">
+                        {rank.latinName} · Tier {rank.tier}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-[#C6BAA6]">
+                      {next
+                        ? `${next.winsNeeded} more victory(ies) to reach ${next.rank.latinName}.`
+                        : 'The summit of the circuit is held; only the Imperator can raise the bar.'}
+                    </div>
+                  </div>
+                  {demand ? (
+                    <div className="gothic-surface p-3 rounded space-y-1 border-[#6E5327]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-display text-[#F5DBA0]">Imperator&rsquo;s Demand — {demand.title}</span>
+                        <span className="text-[10px] text-[#7CE0C9] shrink-0">
+                          {demand.rewardDinarii} DA · Fervor +{demand.rewardFervor}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-[#C6BAA6]">
+                        Bracket: {demand.category === 'any' ? 'any card' : demand.category.replace(/_/g, ' ')} · Min spectacle{' '}
+                        {demand.minSpectacle}
+                        {demand.requiredTags.length > 0 ? ` · Tags: ${demand.requiredTags.join(', ')}` : ''}
+                      </div>
+                      <p className="text-[10px] text-[#A39887] leading-snug">{demand.description}</p>
+                    </div>
+                  ) : (
+                    <div className="gothic-surface p-3 rounded text-[10px] text-[#A39887]">
+                      No demand stands. Advance a cycle and the throne will issue one.
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             <div className="gothic-surface p-3.5 rounded space-y-1.5 text-xs text-[#C6BAA6]">
               <div className="font-display text-[#F5DBA0]">Arena Opponents &amp; Rewards</div>
@@ -4090,6 +4387,258 @@ export const PolityView: React.FC<PolityViewProps> = ({
             >
               Enter the Amphitheatrum Sands (3D AP Combat)
             </button>
+            {(() => {
+              const spectatorFighters =
+                warProfessionals(campaign).some((p) => p.status === 'active' && p.targetKind !== 'player') ||
+                Boolean(campaign.activeAllySupport) ||
+                Boolean(campaign.slaves.some((s) => s.id === campaign.activeSlaveId && s.health > 0)) ||
+                Boolean(campaign.pets.find((p) => p.id === campaign.activePetId && p.tamed));
+              return (
+                <>
+                <button
+                  type="button"
+                  data-testid="arena-spectator-btn"
+                  disabled={!spectatorFighters}
+                  onClick={onLaunchSpectatorArena}
+                  title={
+                    spectatorFighters
+                      ? 'Your beast, slave, battle ally and enlisted professionals fight while you watch from the stands.'
+                      : 'Enlist a fighter, ask an ally to join, tame a beast, or arm a slave first.'
+                  }
+                  className="w-full py-3 px-4 rounded bg-[#132622] text-[#7CE0C9] border border-[#3DA68F] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#1B3530] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                >
+                  Watch the Sands — Retinue Fights Without You (Spectator)
+                </button>
+                {(() => {
+                  const inmate = campaign.asylumInmates[0];
+                  const captive = campaign.prisoners[0];
+                  const unterkind = (campaign.unterkind ?? [])[0];
+                  const madchen =
+                    campaign.dynasty.heirs.find((h) => h.madchen?.graduated) ??
+                    campaign.dynasty.heirs.find((h) => h.madchen?.enrolled);
+                  const poultryName = inmate?.name ?? captive?.name ?? unterkind?.name;
+                  return (
+                    <div className="space-y-1.5 pt-2 border-t border-[#2B241E]">
+                      <div className="font-display text-[10px] uppercase tracking-wider text-[#F0A0A0]">
+                        Ridicule Bouts — Send Someone Else to the Sand
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="arena-bout-asyli"
+                        disabled={!inmate}
+                        onClick={() => onLaunchSpectatorBout('ludi_asyli')}
+                        title={
+                          inmate
+                            ? 'Ludi Asyli: the mad are led out in wheelchairs and set racing before starved wolves. Lethal.'
+                            : 'No asylum inmates are institutionalized. Condemn dissidents to the asylum first.'
+                        }
+                        className="w-full text-left rounded border border-[#8C6B3B] bg-[#1F1810] p-2.5 space-y-1 hover:bg-[#2A2015] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-display text-[11px] font-bold text-[#D8B06A]">
+                            Ludi Asyli — the Asylum Games
+                          </span>
+                          <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 110 DA · LETHAL</span>
+                        </div>
+                        <p className="text-[10px] leading-snug text-[#C6BAA6]">
+                          The mad are led out in wheelchairs and set racing before starved wolves, or shoved
+                          onto the sand before a retiarius. The tiers howl for ridicule.
+                        </p>
+                        <div className="font-mono-num text-[10px] text-[#F5DBA0]">
+                          {inmate ? `Fighter: ${inmate.name}` : 'Fighter: none — condemn a dissident to the asylum'}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="arena-bout-captivi"
+                        disabled={!captive}
+                        onClick={() => onLaunchSpectatorBout('captivi_arena')}
+                        title={
+                          captive
+                            ? 'Ludi Captivorum: prisoners of war — and their families — are handed a blade instead of the block. Lethal.'
+                            : 'No war captives await judgement. Take prisoners of war first.'
+                        }
+                        className="w-full text-left rounded border border-[#7A3030] bg-[#1F1215] p-2.5 space-y-1 hover:bg-[#2A181B] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-display text-[11px] font-bold text-[#F08E8E]">
+                            Ludi Captivorum — the Captive Games
+                          </span>
+                          <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 200 DA · LETHAL</span>
+                        </div>
+                        <p className="text-[10px] leading-snug text-[#C6BAA6]">
+                          Prisoners of war not yet killed on the battlefield — and their families with them —
+                          are handed a blade and the sand instead of the block.
+                        </p>
+                        <div className="font-mono-num text-[10px] text-[#F5DBA0]">
+                          {captive ? `Fighter: ${captive.name}` : 'Fighter: none — take prisoners of war'}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="arena-bout-unterkind"
+                        disabled={!unterkind}
+                        onClick={() => onLaunchSpectatorBout('unterkind_practice')}
+                        title={
+                          madchen && unterkind
+                            ? `Ludi Unterkind: your Mädchen ${madchen.name} takes her first kill against ${unterkind.name}. Lethal for the child.`
+                            : unterkind
+                              ? `Ludi Unterkind: ${unterkind.name} faces a Mädchen cadet's first kills. Lethal.`
+                              : 'No Unterkind children are branded. Sentence unfit heirs to the orphanage first.'
+                        }
+                        className="w-full text-left rounded border border-[#8C4B7A] bg-[#1E1420] p-2.5 space-y-1 hover:bg-[#291C2D] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-display text-[11px] font-bold text-[#E6C7F5]">
+                            Ludi Unterkind — the Mädchen's First Blood
+                          </span>
+                          <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 60 DA · LETHAL</span>
+                        </div>
+                        <p className="text-[10px] leading-snug text-[#C6BAA6]">
+                          Orphans disqualified by the Eugenics standard, branded UNTERKIND, are loosed onto the
+                          sand. The Atlantis Mädchen practise their first kills upon them.
+                        </p>
+                        <div className="font-mono-num text-[10px] text-[#F5DBA0]">
+                          {madchen && unterkind
+                            ? `Your Mädchen ${madchen.name} vs ${unterkind.name}`
+                            : unterkind
+                              ? `Fighter: ${unterkind.name} (cadet takes the blade)`
+                              : 'Fighter: none — sentence an unfit heir to the orphanage'}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="arena-bout-poultry"
+                        disabled={!poultryName}
+                        onClick={() => onLaunchSpectatorBout('poultry_spectacle')}
+                        title={
+                          poultryName
+                            ? `Supplicium Gallinaceum: ${poultryName} is bound and set before starved cockerels for the crowd's farce. Lethal.`
+                            : 'No inmate, captive, or Unterkind is available for the roosters.'
+                        }
+                        className="w-full text-left rounded border border-[#8C6B3B] bg-[#1F1810] p-2.5 space-y-1 hover:bg-[#2A2015] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-display text-[11px] font-bold text-[#D8B06A]">
+                            Supplicium Gallinaceum — the Rooster Farce
+                          </span>
+                          <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 120 DA · LETHAL</span>
+                        </div>
+                        <p className="text-[10px] leading-snug text-[#C6BAA6]">
+                          A condemned body is staked out among starved cockerels and the tiers wager on how
+                          long the farce lasts. The oldest humiliation on the sand.
+                        </p>
+                        <div className="font-mono-num text-[10px] text-[#F5DBA0]">
+                          {poultryName
+                            ? `Fighter: ${poultryName}`
+                            : 'Fighter: none — condemn an inmate, take a captive, or brand an Unterkind'}
+                        </div>
+                      </button>
+                    </div>
+                  );
+                })()}
+                {(() => {
+                  const activeBeast = campaign.pets.find((p) => p.id === campaign.activePetId && p.tamed);
+                  const spouseName = campaign.dynasty.spouseName;
+                  const heirs = campaign.dynasty.heirs;
+                  const slaves = campaign.slaves;
+                  const hasOwn = Boolean(activeBeast || spouseName || heirs.length > 0 || slaves.length > 0);
+                  const ownBtn =
+                    'w-full text-left rounded border border-[#3DA68F] bg-[#132622] p-2.5 space-y-1 hover:bg-[#1B3530] transition-colors';
+                  return (
+                    <div className="space-y-1.5 pt-2 border-t border-[#2B241E]">
+                      <div className="font-display text-[10px] uppercase tracking-wider text-[#7CE0C9]">
+                        Spectacle Fights — Send Your Own to the Sand
+                      </div>
+                      <p className="text-[10px] leading-snug text-[#C6BAA6]">
+                        Your own fighters take the sand in a cinematic spectacle — win for the purse and the
+                        crowd's favor; a loss humiliates the house but is not fatal.
+                      </p>
+                      {activeBeast && (
+                        <button
+                          type="button"
+                          data-testid="arena-own-bout-beast"
+                          onClick={() => onLaunchOwnFighterBout('beast_venatio')}
+                          className={ownBtn}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-display text-[11px] font-bold text-[#7CE0C9]">
+                              Send {activeBeast.name} to the Beast Hunt
+                            </span>
+                            <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 140 DA · NON-LETHAL</span>
+                          </div>
+                          <div className="font-mono-num text-[10px] text-[#F5DBA0]">
+                            Fighter: {activeBeast.name} vs 2 wild beasts
+                          </div>
+                        </button>
+                      )}
+                      {spouseName && (
+                        <button
+                          type="button"
+                          data-testid="arena-own-bout-spouse"
+                          onClick={() => onLaunchOwnFighterBout('spouse_arena')}
+                          className={ownBtn}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-display text-[11px] font-bold text-[#7CE0C9]">
+                              Send {spouseName} to the Consort's Duel
+                            </span>
+                            <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 160 DA · NON-LETHAL</span>
+                          </div>
+                          <div className="font-mono-num text-[10px] text-[#F5DBA0]">
+                            Fighter: {spouseName} vs the Retiarius
+                          </div>
+                        </button>
+                      )}
+                      {heirs.map((heir) => (
+                        <button
+                          key={heir.id}
+                          type="button"
+                          data-testid={`arena-own-bout-child-${heir.id}`}
+                          onClick={() => onLaunchOwnFighterBout('child_ludus', heir.id)}
+                          className={ownBtn}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-display text-[11px] font-bold text-[#7CE0C9]">
+                              Send {heir.name} to the Child's Trial
+                            </span>
+                            <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 90 DA · NON-LETHAL</span>
+                          </div>
+                          <div className="font-mono-num text-[10px] text-[#F5DBA0]">
+                            Fighter: {heir.name} vs the arena lion
+                          </div>
+                        </button>
+                      ))}
+                      {slaves.map((slave) => (
+                        <button
+                          key={slave.id}
+                          type="button"
+                          data-testid={`arena-own-bout-slave-${slave.id}`}
+                          onClick={() => onLaunchOwnFighterBout('slave_ludus', slave.id)}
+                          className={ownBtn}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-display text-[11px] font-bold text-[#7CE0C9]">
+                              Send {slave.name} to the Slave Games
+                            </span>
+                            <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 80 DA · NON-LETHAL</span>
+                          </div>
+                          <div className="font-mono-num text-[10px] text-[#F5DBA0]">
+                            Fighter: {slave.name} vs the Murmillo Champion
+                          </div>
+                        </button>
+                      ))}
+                      {!hasOwn && (
+                        <div className="font-mono-num text-[10px] text-[#A39887]">
+                          No tamed beast, spouse, heir, or slave available to take the sand.
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+                </>
+              );
+            })()}
 
             {/* Professions of Blood (contract buffs without retired instant-resolve combat) */}
             <div className="pt-3 border-t border-[#3B322B] space-y-2">
@@ -4120,16 +4669,105 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     Enlist Consort
                   </button>
                 )}
+                {(() => {
+                  const heir =
+                    campaign.dynasty.heirs.find((h) => h.isDesignatedHeir) ?? campaign.dynasty.heirs[0];
+                  return heir ? (
+                    <button
+                      type="button"
+                      onClick={() => onTakeUpWarProfession('gladiator', 'heir', heir.id)}
+                      className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#4A3E33] bg-[#15121A] text-[#C6BAA6]"
+                    >
+                      Send {heir.name} to the Sand
+                    </button>
+                  ) : null;
+                })()}
               </div>
               {warProfessionals(campaign).length > 0 && (
                 <div className="space-y-1">
                   {warProfessionals(campaign).map((p) => (
                     <div key={p.id} className="text-[10px] text-[#C6BAA6] font-mono-num">
                       {p.name} · {p.profession} · glory {p.glory} · {p.status}
+                      {p.targetKind !== 'player' && p.status === 'active' && (
+                        <span className="text-[#7CE0C9]"> · fights beside you in 3D arena &amp; war missions</span>
+                      )}
                     </div>
                   ))}
                 </div>
               )}
+            </div>
+
+            {/* Arena Armory — spectacle & humiliation gear */}
+            <div className="pt-3 border-t border-[#3B322B] space-y-2">
+              <div className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
+                Arena Armory — Spectacle &amp; Humiliation Gear
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(() => {
+                  const beastName = campaign.pets.find((p) => p.id === campaign.activePetId)?.name;
+                  const equipOptions = [
+                    ...(campaign.activePetId
+                      ? [{ key: `beast:${campaign.activePetId}`, label: `Beast: ${beastName ?? campaign.activePetId}` }]
+                      : []),
+                    ...(campaign.dynasty.spouseAgentId && campaign.dynasty.spouseName
+                      ? [
+                          {
+                            key: `spouse:${campaign.dynasty.spouseAgentId}`,
+                            label: `Consort: ${campaign.dynasty.spouseName}`,
+                          },
+                        ]
+                      : []),
+                    ...campaign.dynasty.heirs.map((h) => ({ key: `child:${h.id}`, label: `Heir: ${h.name}` })),
+                    ...campaign.slaves.map((s) => ({ key: `slave:${s.id}`, label: `Slave: ${s.name}` })),
+                  ];
+                  return ARENA_WEAPONS.map((w) => {
+                    const owned = (campaign.arenaArmory ?? []).includes(w.id);
+                    const target = arenaEquipTargets[w.id] ?? equipOptions[0]?.key ?? '';
+                    return (
+                      <div key={w.id} className="flex flex-wrap items-center gap-1">
+                        <button
+                          type="button"
+                          title={w.description}
+                          disabled={owned}
+                          onClick={() => onBuyArenaWeapon(w.id)}
+                          className={`px-2 py-1 rounded text-[10px] font-display uppercase border ${
+                            owned
+                              ? 'border-[#3DA68F] bg-[#132622] text-[#7CE0C9]'
+                              : 'border-[#8C6B3B] bg-[#1F1810] text-[#D8B06A]'
+                          }`}
+                        >
+                          {owned ? `${w.name} ✓` : `${w.name} (${w.costDinarii} DA)`}
+                        </button>
+                        {owned && equipOptions.length > 0 && (
+                          <>
+                            <select
+                              value={target}
+                              onChange={(e) =>
+                                setArenaEquipTargets((prev) => ({ ...prev, [w.id]: e.target.value }))
+                              }
+                              aria-label={`Fighter to equip with ${w.name}`}
+                              className="max-w-[150px] rounded border border-[#4A3E33] bg-[#0D0B10] px-1 py-1 text-[9px] text-[#C6BAA6]"
+                            >
+                              {equipOptions.map((option) => (
+                                <option key={option.key} value={option.key}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => onEquipArenaWeapon(target, w.id)}
+                              className="px-1.5 py-1 rounded text-[9px] font-display uppercase border border-[#4A3E33] bg-[#15121A] text-[#C6BAA6]"
+                            >
+                              Equip
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
             </div>
           </section>
 
@@ -4241,7 +4879,17 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             <button type="button" onClick={() => onExposeBeast(beast.id, 'radioactive')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">
                               Radiation (110 DA)
                             </button>
-                            <button type="button" onClick={() => onCloneBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
+                            <button
+                              type="button"
+                              disabled={!isLegionReady(beast)}
+                              title={
+                                isLegionReady(beast)
+                                  ? 'Clone this bred or mutated war-stock.'
+                                  : 'Only bred (generation ≥ 1) or mutated stock can be cloned. Breed or expose the beast first.'
+                              }
+                              onClick={() => onCloneBeast(beast.id)}
+                              className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
                               Clone (200 DA + 60 E)
                             </button>
                           </>

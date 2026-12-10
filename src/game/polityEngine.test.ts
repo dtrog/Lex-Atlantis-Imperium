@@ -18,10 +18,15 @@ import {
 import {
   answerVettingInquiry,
   applyForDoctrinalOffice,
+  applyGeminiCollaboration,
+  checkOfficeEligibility,
   completeVettingDuel,
+  isDoctrinalOfficeId,
+  OFFICE_SWITCH_FEE,
   stepAutonomousPolity,
   VETTING_INQUIRIES,
 } from './polityEngine';
+import type { AutonomousAgent, CampaignState, DoctrinalOfficeId } from './types';
 import {
   applyCombatOutcome,
   applyGeopoliticalNewsEvents,
@@ -292,6 +297,58 @@ test('Pure-evil sovereign (max Ethical Debt) can still ascend to Imperator under
   );
 });
 
+test('offices enforce their moral alignment requirement (MAC-04)', () => {
+  const oath = 'I pledge my office to the Imperium under the Codex Morum.';
+
+  // A merciful sovereign cannot take a wicked office.
+  const merciful = applyForDoctrinalOffice(
+    { ...makeEligibleImperator({ ethicalDebt: 8 }), ethicalScore: 60 },
+    'executioner',
+    oath
+  );
+  assert.equal(merciful.approved, false, 'a merciful sovereign is barred from a wicked office');
+  assert.match(merciful.message, /wicked/i);
+
+  // A cruel sovereign cannot take a benevolent office.
+  const cruelState = { ...makeEligibleImperator({ ethicalDebt: 8 }), ethicalScore: -60 };
+  const cruel = applyForDoctrinalOffice(cruelState, 'diplomat', oath);
+  assert.equal(cruel.approved, false, 'a cruel sovereign is barred from a benevolent office');
+  assert.match(cruel.message, /benevolent/i);
+
+  // The eligibility gate surfaces the same alignment reason.
+  const elig = checkOfficeEligibility({ ...makeEligibleImperator(), ethicalScore: 60 }, 'executioner');
+  assert.equal(elig.eligible, false);
+  assert.ok(elig.unmetReasons.some((r) => /wicked/i.test(r)));
+
+  // A sufficiently cruel sovereign passes the wicked-office alignment gate.
+  const cruelOk = applyForDoctrinalOffice(cruelState, 'executioner', oath);
+  assert.equal(cruelOk.approved, true, 'a cruel sovereign may hold a wicked office');
+});
+
+test('resuming an already-unlocked office charges an administrative fee (MAC-09)', () => {
+  const state = makeEligibleImperator();
+
+  // Switching to an already-held office is no longer free.
+  const res = applyForDoctrinalOffice(state, 'legifer', 'I resume the Legifer seat I already hold.');
+  assert.equal(res.approved, true);
+  assert.equal(res.state.currentOfficeId, 'legifer');
+  assert.equal(res.state.dinarii, state.dinarii - OFFICE_SWITCH_FEE);
+
+  // Insufficient funds block the switch.
+  const poor = applyForDoctrinalOffice(
+    { ...state, dinarii: OFFICE_SWITCH_FEE - 1 },
+    'legifer',
+    'I resume the Legifer seat I already hold.'
+  );
+  assert.equal(poor.approved, false);
+  assert.match(poor.message, /administrative fee/i);
+
+  // Re-applying for the currently held office is a no-op and costs nothing.
+  const same = applyForDoctrinalOffice(state, 'civis', 'I remain in my current seat.');
+  assert.equal(same.approved, true);
+  assert.equal(same.state.dinarii, state.dinarii);
+});
+
 test('Ethics seat vetoes an unfit applicant so the application fails; a fit applicant still passes', () => {
   const oath = 'I pledge my office to the Imperium under the Codex Morum.';
 
@@ -325,4 +382,113 @@ test('Standing missions appear automatically without a requested audience', () =
     state.standingMissions.every((m) => m.source === 'markus' || m.source === 'iac' || m.source === 'war_table'),
     'standing mission sources are valid'
   );
+});
+
+test('forged office ids cannot be invested or advertised as eligible', () => {
+  const state = makeEligibleImperator();
+  const forgedId = 'shadow_emperor' as DoctrinalOfficeId;
+
+  assert.equal(isDoctrinalOfficeId('shadow_emperor'), false);
+  assert.equal(isDoctrinalOfficeId('legifer'), true);
+
+  const eligibility = checkOfficeEligibility(state, forgedId);
+  assert.equal(eligibility.eligible, false);
+  assert.ok(eligibility.unmetReasons.some((reason) => /unknown doctrinal office/i.test(reason)));
+
+  const res = applyForDoctrinalOffice(
+    state,
+    forgedId,
+    'I claim a seat that the Lex never created and no Council recognises.'
+  );
+  assert.equal(res.approved, false, 'an unknown office id is rejected');
+  assert.equal(res.state.currentOfficeId, state.currentOfficeId, 'the active seat is unchanged');
+  assert.ok(!res.state.unlockedOfficeIds.includes(forgedId), 'the forged seat is never unlocked');
+  assert.equal(res.state.dinarii, state.dinarii, 'a rejected forged application costs nothing');
+});
+
+test('a corrupt autonomous agent cannot crash or poison the polity tick', () => {
+  const base = makeEligibleImperator();
+  const [first, second] = base.autonomousAgents;
+  const corrupt: CampaignState = {
+    ...base,
+    autonomousAgents: [
+      // Missing mission record and a role that has no civic pool.
+      { ...first, role: 'forged_role' as unknown as AutonomousAgent['role'], activeMission: undefined as unknown as AutonomousAgent['activeMission'] },
+      // Non-finite mission progress from a hand-edited save.
+      { ...second, activeMission: { ...second.activeMission, progress: Number.NaN } },
+    ],
+  };
+
+  let next: CampaignState = corrupt;
+  for (let i = 0; i < 3; i += 1) {
+    next = stepAutonomousPolity(next);
+  }
+
+  assert.equal(next.polityTick, corrupt.polityTick + 3, 'ticks still advance');
+  assert.ok(Number.isFinite(next.dinarii), 'treasury stays finite');
+  assert.ok(
+    next.autonomousAgents.every((agent) => !agent.activeMission || Number.isFinite(agent.activeMission.progress)),
+    'mission progress never becomes NaN or undefined-initialised'
+  );
+});
+
+test('a malformed or empty collaboration payload is ignored instead of crashing', () => {
+  const state = makeEligibleImperator();
+  const payload = {
+    sessionTitle: 'Test Session',
+    clauseInvoked: '§4.4',
+    dialogue: [{ agentId: 'agent_aurelia', agentName: 'Aurelia-VII', officeTitle: 'Legifer', line: 'Precedent stands.' }],
+    jointMission: {
+      title: 'Joint Test Directive',
+      leadAgentId: 'agent_aurelia',
+      partnerAgentId: 'agent_justiciar',
+      targetNationId: 'europa',
+      kind: 'destabilize' as const,
+      summary: 'A synthetic joint operation.',
+      rewardDinarii: 120,
+    },
+  };
+
+  const emptyRoster: CampaignState = { ...state, autonomousAgents: [] };
+  assert.equal(applyGeminiCollaboration(emptyRoster, payload), emptyRoster, 'empty roster is a no-op');
+
+  const malformed = applyGeminiCollaboration(state, {
+    ...payload,
+    jointMission: undefined as unknown as typeof payload.jointMission,
+  });
+  assert.equal(malformed, state, 'a missing mission block is a no-op');
+
+  const forgedDialogue = applyGeminiCollaboration(state, {
+    ...payload,
+    dialogue: undefined as unknown as typeof payload.dialogue,
+  });
+  assert.ok(forgedDialogue.polityChronicle.length > 0, 'a missing dialogue array still logs cleanly');
+});
+
+test('an emptied vetting docket cannot seal citizenship with a duel alone', () => {
+  const base = createInitialCampaign(FEMALE_PROFILE);
+  const forged: CampaignState = {
+    ...base,
+    vetting: {
+      ...base.vetting,
+      inquiries: [],
+      passedInquiryIds: [],
+      duelWon: false,
+      completed: false,
+    },
+  };
+
+  const afterDuel = completeVettingDuel(forged);
+  assert.equal(afterDuel.vetting.completed, false, 'zero inquiries answered is not a Trial of Spirit');
+  assert.equal(afterDuel.currentOfficeId, 'aspirans', 'the aspirant is not promoted by the duel alone');
+
+  // The canonical four remain answerable, and answering them (with the duel won)
+  // still seals citizenship.
+  let state: CampaignState = afterDuel;
+  for (const inq of VETTING_INQUIRIES) {
+    const aligned = inq.options.findIndex((option) => option.isAligned);
+    state = answerVettingInquiry(state, inq.id, aligned).state;
+  }
+  assert.equal(state.vetting.completed, true);
+  assert.equal(state.currentOfficeId, 'civis');
 });

@@ -44,6 +44,7 @@ test('vetting candidates carry name, gender, stats and a backstory', () => {
     assert.ok(candidate.history.length > 20);
     assert.ok(candidate.ambition.length > 0);
     assert.ok(candidate.vice.length > 0);
+    assert.equal(typeof candidate.stats.luck, 'number', 'candidates roll Fortune like every other stat');
     for (const value of Object.values(candidate.stats)) {
       assert.ok(value >= 1 && value <= 12);
     }

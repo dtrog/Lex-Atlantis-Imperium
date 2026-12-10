@@ -167,7 +167,7 @@ export function deriveProgressionStage(campaign: CampaignState): ProgressionStag
   const hasSpouse = Boolean(campaign.dynasty?.spouseAgentId || campaign.dynasty?.spouseName);
   const hasHeirs = (campaign.dynasty?.heirs?.length ?? 0) > 0;
   const hasCourtship = (campaign.courtship?.progress ?? 0) > 0;
-  if (hasSpouse || hasHeirs || hasCourtship || officeRank >= 3 || dominance >= 28) {
+  if (hasSpouse || hasHeirs || hasCourtship || highestHeldRank >= 3 || dominance >= 28) {
     return 'domus';
   }
 
@@ -328,7 +328,7 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
         stageLabel: 'Stage 2 of 5 · Civis Atlantis',
         title: `Spend ${campaign.skillPoints} Skill Point(s) & Equip Gear`,
         detail:
-          'Strengthen your sovereign in the Skill Tree and Armory, spar in an Alley Brawl, then claim Vetting Agent (80 DA, 20% Dom) to unlock Stage 3.',
+          'Strengthen your sovereign in the Skill Tree and Armory, spar in an Alley Brawl, then apply for Vetting Agent (20% Dominance, 80 DA) to unlock Stage 3 — or reach 26% Dominance without an office.',
         cta: 'Open Skill Tree',
         theater: 'skills',
       };
@@ -340,7 +340,7 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
       stageLabel: 'Stage 2 of 5 · Civis Atlantis',
       title: 'Claim Your First Office: Vetting Agent',
       detail:
-        'Apply for Vetting Agent (Rank 2, 20% Dominance, 80 DA) in Polity → Offices to unlock the War Table, Council Audiences, and 3D Imperium.',
+        'Apply for Vetting Agent (Rank 2, requires 20% Dominance and 80 DA) in Polity → Offices to unlock the War Table, Council Audiences, and 3D Imperium; without an office, those unlock at 26% Dominance.',
       cta: 'Open Offices',
       theater: 'polity',
       politySubTab: 'offices',
@@ -445,7 +445,7 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
     detail:
       campaign.currentOfficeId === 'imperator'
         ? 'Command Swarms, Wunderwaffen, and the Faith of Atlantis across all theaters while Markus Vellus’s Shadow Chancery tends the ledger.'
-        : 'Reach Custos Umbrae (Rank 6) and 72% Dominance to claim the public Imperator seat under Markus Vellus’s Concilium Umbrae (§2.10).',
+        : 'Reach Custos Umbrae (Rank 6 — Guardian of Shadows) and 72% Dominance to claim the public Imperator seat under Markus Vellus’s Concilium Umbrae (Shadow Council, §2.10).',
     cta: campaign.currentOfficeId === 'imperator' ? 'Open War Table' : 'Open Offices',
     theater: campaign.currentOfficeId === 'imperator' ? 'wartable' : 'polity',
     politySubTab: campaign.currentOfficeId === 'imperator' ? undefined : 'offices',
@@ -496,7 +496,7 @@ export function getCampaignObjectives(campaign: CampaignState): CampaignObjectiv
       cta: 'Open the Arena',
       theater: 'polity',
       politySubTab: 'arena',
-      done: false,
+      done: (campaign.arenaRecord?.demandsFulfilled ?? 0) > 0,
       priority: 1,
     },
     {

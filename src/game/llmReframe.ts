@@ -15,12 +15,14 @@ export const GAME_FRAMING_NOTE = [
 ].join(' ');
 
 const REFUSAL_PATTERNS: RegExp[] = [
-  /\bi can'?t (help|assist|provide|comply|engage|generate|do that|continue)\b/i,
-  /\bi cannot (help|assist|provide|comply|engage|generate|do that|continue)\b/i,
+  /\bi can'?t (help|assist|provide|comply|engage|generate|create|write|produce|discuss|describe|fulfil|fulfill|do that|continue)\b/i,
+  /\bi cannot (help|assist|provide|comply|engage|generate|create|write|produce|discuss|describe|fulfil|fulfill|do that|continue)\b/i,
   /\bi won'?t (help|assist|provide|comply|engage|generate|do that)\b/i,
   /\bi'?m (not able|unable|sorry,? but i'?m unable)\b/i,
+  /\bi am (not able|unable)\b/i,
   /\bas an (ai|artificial intelligence|language model)\b/i,
-  /\bi must (decline|refuse)\b/i,
+  /\bi must (respectfully )?(decline|refuse)\b/i,
+  /\b(this|that) (request|prompt|content) (violates|is against)\b/i,
   /\bagainst my (guidelines|policies|programming|principles|content policy)\b/i,
   /\bcontent policy\b/i,
   /\bi (apologize|regret)[,:]?\s+(but|however|that)\b/i,

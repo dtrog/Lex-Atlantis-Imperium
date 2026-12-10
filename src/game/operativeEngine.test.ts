@@ -7,7 +7,7 @@ import {
   spawnOperative,
   stepOperatives,
 } from './operativeEngine';
-import type { CampaignState } from './types';
+import type { CampaignState, DynastyHeir, Operative } from './types';
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -33,6 +33,26 @@ test('the player can spawn and dismiss doctrine operatives', () => {
   const dismissed = dismissOperative(res.state, res.state.operatives[0].id);
   assert.equal(dismissed.ok, true);
   assert.equal(dismissed.state.operatives.length, 0);
+});
+
+test('operative ids continue after the highest existing id (no reload collision)', () => {
+  const base = rich();
+  const cycle = base.cycle;
+  const existing: Operative = {
+    id: `operative_${cycle}_5`,
+    name: 'Existing',
+    roleId: 'saboteur',
+    sourceRef: '',
+    loyalty: 60,
+    effectiveness: 5,
+    missionsRun: 0,
+    lastResult: '',
+  };
+  const state: CampaignState = { ...base, operatives: [existing] };
+  const res = spawnOperative(state, 'interrogator');
+  assert.equal(res.ok, true);
+  assert.equal(res.state.operatives.length, 2);
+  assert.equal(res.state.operatives[1].id, `operative_${cycle}_6`, 'ids derive from the roster, not a reset counter');
 });
 
 test('each spawned operative executes its role each cycle', () => {
@@ -85,4 +105,84 @@ test('the interrogator breaks prisoners; the psychiatrist follows conduct doctri
   const evilState: CampaignState = { ...base, alignment: { ...base.alignment, tyranny: 40 }, asylumInmates: [{ ...inmate, tortured: false }] };
   const evil = stepOperatives(spawnOperative(evilState, 'psychiatrist').state);
   assert.equal(evil.asylumInmates[0].tortured, true, 'the tyrannical psychiatrist tortures');
+});
+
+test('a terror psychiatrist institutionalizes a broken heir exactly once', () => {
+  const base = rich();
+  const heir: DynastyHeir = {
+    id: 'heir_terror',
+    name: 'Brutus Minor',
+    gender: 'male',
+    stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+    generation: 2,
+    bornCycle: 0,
+    ageCycles: 3,
+    parentSpouseName: 'Livia',
+    inheritedTraitIds: [],
+    potentialStats: { might: 1 },
+    doctrineFocus: 'Martial',
+    isDesignatedHeir: true,
+    tutoringLevel: 1,
+    affinity: 10,
+    politicalStance: 'Iron Tyranny',
+    autonomyMood: 'Harmonious',
+    willingToJoinMission: true,
+    psyche: 10,
+  };
+  let state: CampaignState = {
+    ...base,
+    alignment: { ...base.alignment, tyranny: 40 },
+    dynasty: { ...base.dynasty, heirs: [heir] },
+  };
+  state = spawnOperative(state, 'psychiatrist').state;
+  const stepped = stepOperatives(state);
+
+  // A fully broken mind leaves the Domus and enters the asylum (mirroring
+  // Zersetzung collapse) — it must not remain in the household at psyche 0.
+  assert.equal(stepped.dynasty.heirs.length, 0, 'the broken heir is institutionalized');
+  assert.equal(stepped.asylumInmates.length, 1);
+  const inmate = stepped.asylumInmates[0];
+  assert.equal(inmate.name, 'Brutus Minor');
+  assert.equal(inmate.originKind, 'heir');
+  assert.equal(inmate.originId, 'heir_terror');
+  assert.equal(inmate.disorder, 'Mental breakdown');
+
+  // The next cycle has no heir left to re-break; no duplicate inmate appears.
+  const nextCycle = stepOperatives(stepped);
+  assert.equal(nextCycle.asylumInmates.length, 1, 'the same heir is never committed twice');
+});
+
+test('the interrogator operative embodies its office for gated techniques', () => {
+  const prisoner = {
+    id: 'pr_office',
+    name: 'Vex',
+    originNationId: 'europa',
+    originNationName: 'Europan Regulatory Directorate',
+    source: 'siege' as const,
+    capturedCycle: 0,
+    infoValue: 50,
+    broken: false,
+  };
+  // effectiveness = 4 + cycle % 7; cycle 3 reaches 7, selecting an
+  // office-gated KUBARK technique the sovereign does not hold.
+  let state: CampaignState = { ...rich(), cycle: 3, prisoners: [prisoner] };
+  state = spawnOperative(state, 'interrogator').state;
+  assert.ok(state.operatives[0].effectiveness >= 7, 'the operative is skilled enough for gated techniques');
+  const stepped = stepOperatives(state);
+  assert.equal(stepped.prisoners[0].broken, true, 'the office-gated technique actually runs');
+  assert.doesNotMatch(stepped.operatives[0].lastResult, /Requires the office/);
+});
+
+test('the Zersetzer operative embodies the Custos Umbrae office', () => {
+  let state = rich();
+  const faction = state.rivalFactions.find((f) => !f.disenfranchised) ?? state.rivalFactions[0];
+  const influenceBefore = faction.influence;
+  state = spawnOperative(state, 'zersetzung').state;
+  const stepped = stepOperatives(state);
+  assert.ok(stepped.zersetzungRecords.length > 0, 'the Zersetzer performs a Zersetzung operation');
+  assert.ok(
+    (stepped.rivalFactions.find((f) => f.id === faction.id)?.influence ?? 100) < influenceBefore,
+    'the rival faction is decomposed without the sovereign holding the office'
+  );
+  assert.doesNotMatch(stepped.operatives[0].lastResult, /Requires the custos_umbrae office/);
 });

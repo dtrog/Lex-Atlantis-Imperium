@@ -7,13 +7,16 @@
  * Research, in turn, unlocks Wunderwaffen: wonder weapons that can be developed
  * and then deployed or demonstrated against enemy nations.
  */
-import type { AsylumInmate, CampaignState, Slave } from './types';
+import type { CampaignState, Slave } from './types';
 import { recordDeed } from './deedsEngine';
 import { canPerformAction } from './actionGating';
 import { getTechDef } from './diplomacyEngine';
 import { normalizeArenaRecord } from './arenaCircuitEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+/** Corrupt/legacy inmate records must never mint NaN coin or energy. */
+const finite = (value: number | undefined, fallback = 0): number =>
+  typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 
 export type WunderwaffeBranch = 'solar' | 'ballistic' | 'bio' | 'psych' | 'void' | 'chronal';
 
@@ -395,20 +398,33 @@ export function tortureInmate(
   campaign: CampaignState,
   inmateId: string
 ): { state: CampaignState; ok: boolean; message: string } {
+  if (campaign.currentOfficeId !== 'psychiatrist' && campaign.currentOfficeId !== 'imperator') {
+    return { state: campaign, ok: false, message: 'Requires the office of Psychiatrist.' };
+  }
   const inmate = campaign.asylumInmates.find((i) => i.id === inmateId);
   if (!inmate) return { state: campaign, ok: false, message: 'Inmate not found.' };
-  const intel = clamp(10 + inmate.criminalRecord, 10, 100);
+  if (inmate.tortured) return { state: campaign, ok: false, message: 'This inmate has already been tortured.' };
+  const intel = clamp(10 + finite(inmate.criminalRecord, 20), 10, 100);
+  const briefing = `${inmate.name} was "rehabilitated" in the asylum — the delusion broken, ${intel} DA in intelligence wrung from the fit.`;
   let state: CampaignState = {
     ...campaign,
-    dinarii: campaign.dinarii + intel,
+    dinarii: finite(campaign.dinarii) + intel,
     asylumInmates: campaign.asylumInmates.map((i) =>
-      i.id === inmateId ? { ...i, tortured: true, psyche: clamp(i.psyche + 10, 0, 100), criminalRecord: clamp(i.criminalRecord + 10, 0, 100) } : i
+      i.id === inmateId
+        ? {
+            ...i,
+            tortured: true,
+            psyche: clamp(finite(i.psyche) + 10, 0, 100),
+            criminalRecord: clamp(finite(i.criminalRecord, 20) + 10, 0, 100),
+          }
+        : i
     ),
     ethicalScore: clamp(campaign.ethicalScore - 8, -100, 100),
     alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 3 },
-    markusBriefing: `${inmate.name} was "rehabilitated" in the asylum — the delusion broken, ${intel} DA in intelligence wrung from the fit.`,
+    markusBriefing: briefing,
   };
   state = recordDeed(state, 'torture', `Rehabilitated ${inmate.name} by torture.`);
+  state = { ...state, markusBriefing: [briefing, state.markusBriefing].filter(Boolean).join(' ') };
   return { state, ok: true, message: `Rehabilitated ${inmate.name} (+${intel} DA).` };
 }
 
@@ -422,18 +438,22 @@ export function experimentOnInmate(
   }
   const inmate = campaign.asylumInmates.find((i) => i.id === inmateId);
   if (!inmate) return { state: campaign, ok: false, message: 'Inmate not found.' };
-  const energy = 20 + inmate.criminalRecord / 4;
-  const nextWonder = campaign.wonderWeapons.length > 0 ? campaign.wonderWeapons : [];
-  const researchNote = `Experimented on ${inmate.name} (+${Math.round(energy)} energy)`;
+  if (inmate.experimented) {
+    return { state: campaign, ok: false, message: 'This inmate has already been experimented upon.' };
+  }
+  const energy = Math.round(20 + finite(inmate.criminalRecord, 20) / 4);
+  const researchNote = `Experimented on ${inmate.name} (+${energy} energy)`;
+  const briefing = `As Psychiatrist, you experimented upon ${inmate.name} (+${energy} energy toward the research forges).`;
   let state: CampaignState = {
     ...campaign,
-    energyStockpile: clamp(campaign.energyStockpile + Math.round(energy), 0, 500),
+    energyStockpile: clamp(finite(campaign.energyStockpile) + energy, 0, 500),
     asylumInmates: campaign.asylumInmates.map((i) =>
-      i.id === inmateId ? { ...i, tortured: true, psyche: clamp(i.psyche - 10, 0, 100) } : i
+      i.id === inmateId ? { ...i, experimented: true, psyche: clamp(finite(i.psyche) - 10, 0, 100) } : i
     ),
     ethicalScore: clamp(campaign.ethicalScore - 12, -100, 100),
-    markusBriefing: `As Psychiatrist, you experimented upon ${inmate.name} (+${Math.round(energy)} energy toward the research forges).`,
+    markusBriefing: briefing,
   };
   state = recordDeed(state, 'torture', researchNote);
+  state = { ...state, markusBriefing: [briefing, state.markusBriefing].filter(Boolean).join(' ') };
   return { state, ok: true, message: researchNote };
 }

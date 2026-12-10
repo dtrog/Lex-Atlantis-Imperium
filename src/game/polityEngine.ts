@@ -1,4 +1,5 @@
 import { appendCulturaeEvent } from './culturaeEngine';
+import { officeAlignmentWarning } from './authorityLifeEngine';
 import { forceMarkusTakeover } from './markusTutorEngine';
 import { officeAttributeShortfalls } from './attributes';
 import { deriveAgentSpecialization, stepSwarmSimulation } from './swarmEngine';
@@ -239,6 +240,16 @@ export function generateVettingInquiries(seed: number): VettingInquiryDef[] {
     // Alternate between base and variant by seed so each campaign differs.
     return (seed + idx) % 2 === 0 ? base : variant;
   });
+}
+
+/**
+ * The docket in force. A missing *or emptied* inquiry array — a truncated save
+ * or a forged JSON docket — must fall back to the canonical four, otherwise
+ * `every()` over an empty list would let a duel alone seal citizenship.
+ */
+export function resolveVettingInquiries(campaign: CampaignState): VettingInquiryDef[] {
+  const list = campaign.vetting?.inquiries;
+  return Array.isArray(list) && list.length > 0 ? list : VETTING_INQUIRIES;
 }
 
 export const DOCTRINAL_OFFICES: DoctrinalOfficeDef[] = [
@@ -507,7 +518,7 @@ export const DOCTRINAL_OFFICES: DoctrinalOfficeDef[] = [
     rank: 4,
     title: 'Scientist',
     latinTitle: 'Magister Scientiae',
-    clauseRef: '§2.16 Concilium Scientiae & §17.4 Ambition of Energy',
+    clauseRef: '§2.16 Concilium Scientiae & §17.4 Five-Year Plans',
     councilBody: 'Council of Science',
     summary:
       'Master of the research forges. Accelerates power-plant technology, wonder-weapon research, and the Ambitio Linguae.',
@@ -580,7 +591,7 @@ export const DOCTRINAL_OFFICES: DoctrinalOfficeDef[] = [
     alignmentRequirement: 'benevolent',
     title: 'Diplomat',
     latinTitle: 'Legatus Imperii',
-    clauseRef: '§0.6 Imperial Unity & Vol 15 Word-Seeding',
+    clauseRef: '§0.6 Lex Unitas Imperii & Vol 15 Word-Seeding',
     councilBody: 'Foreign Chancery',
     summary:
       'Envoy to foreign courts. Negotiates alliances, trade, doctrine propagation, and the quiet turning of barbarian regulators.',
@@ -629,7 +640,7 @@ export const DOCTRINAL_OFFICES: DoctrinalOfficeDef[] = [
     rank: 3,
     title: 'Bartender',
     latinTitle: 'Caupo Imperii',
-    clauseRef: 'Vol 11 Convivia & §A.9 Hospitality',
+    clauseRef: 'Vol. XI De Corps Militari & §A.9 Hospitality',
     councilBody: 'Bureau of Civic Comfort',
     summary:
       'Keeper of the tavern. Pours the Imperium\'s worries into a cup, listens to secrets, and decides who has had enough.',
@@ -654,7 +665,7 @@ export const DOCTRINAL_OFFICES: DoctrinalOfficeDef[] = [
     rank: 4,
     title: 'Chemist',
     latinTitle: 'Magister Chemiae',
-    clauseRef: 'Vol 17 Pharmacopoeia & §17.4 Ambitus Scientiae',
+    clauseRef: 'Vol. XVII De Ambitionibus Imperialibus & §17.4 Five-Year Plans',
     councilBody: 'Collegium Chemicum',
     summary:
       'Master of substances. Can refine medicines, distill vice, and keep a drug lab one step ahead of the regulators.',
@@ -774,6 +785,16 @@ export const DOCTRINAL_OFFICES: DoctrinalOfficeDef[] = [
   },
 ];
 
+/**
+ * Runtime guard for office ids. `getOfficeDef` deliberately falls back to the
+ * aspirant dossier so read-only callers never crash on a legacy save, but any
+ * *mutating* path (application, eligibility) must reject an id the type system
+ * cannot see — otherwise a forged JSON/LLM payload could mint an unknown seat.
+ */
+export function isDoctrinalOfficeId(value: unknown): value is DoctrinalOfficeId {
+  return typeof value === 'string' && DOCTRINAL_OFFICES.some((office) => office.id === value);
+}
+
 export function getOfficeDef(officeId: DoctrinalOfficeId): DoctrinalOfficeDef {
   return DOCTRINAL_OFFICES.find((o) => o.id === officeId) ?? DOCTRINAL_OFFICES[0];
 }
@@ -809,7 +830,7 @@ function createVariedCitizens(): AutonomousAgent[] {
   ];
   const roleInfo: Record<string, { title: string; clause: string; kind: AutonomousMissionKind; loc: string }> = {
     bartender: { title: 'Caupo Imperii', clause: '§A.9 Hospitality', kind: 'trade_convoy', loc: 'Tavern of the Broken Aquila' },
-    chemist: { title: 'Magister Chemiae', clause: '§17.4 Ambitus Scientiae', kind: 'audit', loc: 'Vivarium Annexe' },
+    chemist: { title: 'Magister Chemiae', clause: '§17.4 Five-Year Plans', kind: 'audit', loc: 'Vivarium Annexe' },
     legifer: { title: 'Legifer', clause: '§2.2 Law Drafter', kind: 'law_draft', loc: 'Scriptorium of Echoes' },
     civis_merchant: { title: 'Civis Atlantis (AMS Factor)', clause: '§A.1 Service Merit', kind: 'trade_convoy', loc: 'Forum of Denarii' },
     civis_gladiator: { title: 'Civis Atlantis (Ordo Cogitans)', clause: '§12.1 Dual Orders', kind: 'recon', loc: 'Gladiatorum Sodalitas' },
@@ -1180,7 +1201,7 @@ export function createInitialPolityChronicle(): PolityChronicleEntry[] {
 }
 
 function finalizeCitizenshipIfReady(campaign: CampaignState): CampaignState {
-  const activeInquiries = campaign.vetting.inquiries ?? VETTING_INQUIRIES;
+  const activeInquiries = resolveVettingInquiries(campaign);
   const allInquiriesPassed = activeInquiries.every((q) =>
     campaign.vetting.passedInquiryIds.includes(q.id)
   );
@@ -1236,7 +1257,7 @@ export function answerVettingInquiry(
   inquiryId: string,
   optionIndex: number
 ): { state: CampaignState; accepted: boolean; feedback: string } {
-  const inquiry = (campaign.vetting.inquiries ?? VETTING_INQUIRIES).find((q) => q.id === inquiryId);
+  const inquiry = resolveVettingInquiries(campaign).find((q) => q.id === inquiryId);
   const option = inquiry?.options[optionIndex];
   if (!inquiry || !option) {
     return { state: campaign, accepted: false, feedback: 'Invalid vetting inquiry option.' };
@@ -1299,7 +1320,7 @@ export function completeVettingDuel(campaign: CampaignState): CampaignState {
     vetting: {
       ...campaign.vetting,
       duelWon: true,
-      verdictNote: campaign.vetting.passedInquiryIds.length < (campaign.vetting.inquiries ?? VETTING_INQUIRIES).length
+      verdictNote: campaign.vetting.passedInquiryIds.length < resolveVettingInquiries(campaign).length
         ? 'Gladiatorum Sodalitas bout won! Complete any remaining Trial of Spirit inquiries to seal Civis Atlantis status.'
         : 'Regula Octava fulfilled in blood and steel.',
     },
@@ -1311,6 +1332,9 @@ export function checkOfficeEligibility(
   campaign: CampaignState,
   officeId: DoctrinalOfficeId
 ): { eligible: boolean; unmetReasons: string[] } {
+  if (!isDoctrinalOfficeId(officeId)) {
+    return { eligible: false, unmetReasons: ['Unknown doctrinal office.'] };
+  }
   const def = getOfficeDef(officeId);
   const reasons: string[] = [];
 
@@ -1320,6 +1344,9 @@ export function checkOfficeEligibility(
     }
     return { eligible: reasons.length === 0, unmetReasons: reasons };
   }
+
+  const alignmentWarning = officeAlignmentWarning(campaign, def.alignmentRequirement);
+  if (alignmentWarning) reasons.push(alignmentWarning);
 
   if (!campaign.vetting.completed) {
     reasons.push('Must first earn Civis Atlantis citizenship via Mission 1 Vetting.');
@@ -1388,6 +1415,9 @@ export function suggestNextOffice(campaign: CampaignState): OfficeSuggestion | n
   return { officeId: next.id, title: next.title, eligible: false, unmetReasons };
 }
 
+/** Administrative fee for resuming/switching to an already-held office (MAC-09). */
+export const OFFICE_SWITCH_FEE = 50;
+
 export function applyForDoctrinalOffice(
   campaign: CampaignState,
   officeId: DoctrinalOfficeId,
@@ -1403,6 +1433,10 @@ export function applyForDoctrinalOffice(
     };
   }
 
+  if (!isDoctrinalOfficeId(officeId)) {
+    return { state: campaign, approved: false, message: 'Unknown doctrinal office.', votes: [] };
+  }
+
   const def = getOfficeDef(officeId);
   if (!campaign.vetting.completed && officeId !== 'aspirans') {
     return {
@@ -1412,15 +1446,38 @@ export function applyForDoctrinalOffice(
       votes: [],
     };
   }
+
+  const alignmentWarning = officeAlignmentWarning(campaign, def.alignmentRequirement);
+  if (alignmentWarning) {
+    return { state: campaign, approved: false, message: alignmentWarning, votes: [] };
+  }
+
   if (campaign.unlockedOfficeIds.includes(officeId)) {
+    if (campaign.currentOfficeId === officeId) {
+      return {
+        state: campaign,
+        approved: true,
+        message: `Already serving as ${def.title}.`,
+        votes: [],
+      };
+    }
+    if (campaign.dinarii < OFFICE_SWITCH_FEE) {
+      return {
+        state: campaign,
+        approved: false,
+        message: `Resuming ${def.title} requires a ${OFFICE_SWITCH_FEE} DA administrative fee (current: ${campaign.dinarii} DA).`,
+        votes: [],
+      };
+    }
     return {
       state: {
         ...campaign,
+        dinarii: campaign.dinarii - OFFICE_SWITCH_FEE,
         currentOfficeId: officeId,
-        markusBriefing: `“You have resumed active seat as ${def.title} (${def.clauseRef}).”`,
+        markusBriefing: `“You have resumed active seat as ${def.title} (${def.clauseRef}) for a ${OFFICE_SWITCH_FEE} DA administrative fee.”`,
       },
       approved: true,
-      message: `Switched active office to ${def.title}.`,
+      message: `Switched active office to ${def.title} (${OFFICE_SWITCH_FEE} DA administrative fee).`,
       votes: [],
     };
   }
@@ -1720,7 +1777,8 @@ function generateFollowUpMission(
     },
   };
 
-  const template = roleMissionMap[agent.role];
+  // Unknown role strings (legacy/forged save) fall back to the merchant duty.
+  const template = roleMissionMap[agent.role] ?? roleMissionMap.civis_merchant;
   return {
     id: `am_${agent.id}_${tick}`,
     title: template.title,
@@ -1745,20 +1803,27 @@ export function stepAutonomousPolity(campaign: CampaignState): CampaignState {
   let nextFactions = campaign.rivalFactions.map((f) => ({ ...f }));
 
   const updatedAgents: AutonomousAgent[] = campaign.autonomousAgents.map((agent, idx) => {
-    const partner = agent.activeMission.partnerAgentId
-      ? campaign.autonomousAgents.find((a) => a.id === agent.activeMission.partnerAgentId)
+    // A truncated/imported save can carry an agent without a mission record or
+    // with a non-finite progress. Skip it rather than poison every yield with
+    // NaN or throw on `undefined.partnerAgentId`.
+    const mission = agent.activeMission;
+    if (!mission) return agent;
+    const missionProgress = Number.isFinite(mission.progress) ? mission.progress : 0;
+
+    const partner = mission.partnerAgentId
+      ? campaign.autonomousAgents.find((a) => a.id === mission.partnerAgentId)
       : undefined;
 
     const collabBoost = partner ? 14 : 0;
     const baseStep = 24 + ((nextTick + idx * 7) % 15);
-    const nextProgress = Math.min(100, agent.activeMission.progress + baseStep + collabBoost);
+    const nextProgress = Math.min(100, missionProgress + baseStep + collabBoost);
 
-    const civicPool = CIVIC_ACTIVITIES[agent.role];
+    // Legacy/forged role strings have no civic pool; fall back to merchant life.
+    const civicPool = CIVIC_ACTIVITIES[agent.role] ?? CIVIC_ACTIVITIES.civis_merchant;
     const civicChoice = civicPool[(nextTick + idx) % civicPool.length];
 
     if (nextProgress >= 100) {
       completedCount += 1;
-      const mission = agent.activeMission;
       const tax = Math.max(3, Math.round(mission.rewardDinarii * 0.05));
       const netReward = mission.rewardDinarii - tax;
       dinariiGain += Math.round(netReward * 0.45);
@@ -1858,7 +1923,7 @@ export function stepAutonomousPolity(campaign: CampaignState): CampaignState {
       speakers: [a1.name, a2.name],
       kind: 'collaboration',
       headline: `${a1.officeTitle} & ${a2.officeTitle} Autonomous Exchange`,
-      body: `${a1.name} (${a1.location}) synchronized provenance with ${a2.name}: “Advancing '${a1.activeMission.title}' (${a1.activeMission.progress}%) while safeguarding ${a2.clauseRef}.”`,
+      body: `${a1.name} (${a1.location}) synchronized provenance with ${a2.name}: “Advancing '${a1.activeMission?.title ?? 'No active assignment'}' (${Number.isFinite(a1.activeMission?.progress) ? a1.activeMission!.progress : 0}%) while safeguarding ${a2.clauseRef}.”`,
       clauseRef: '§4.4',
     });
   }
@@ -2113,6 +2178,16 @@ export function applyGeminiCollaboration(
   campaign: CampaignState,
   payload: GeminiCollabPayload
 ): CampaignState {
+  // An LLM-backed payload is untrusted input: a missing mission block, an empty
+  // agent roster or an empty nation list must never crash the Polity screen.
+  if (
+    !payload?.jointMission ||
+    campaign.autonomousAgents.length === 0 ||
+    campaign.nations.length === 0
+  ) {
+    return campaign;
+  }
+  const dialogue = Array.isArray(payload.dialogue) ? payload.dialogue : [];
   const validKinds: AutonomousMissionKind[] = [
     'destabilize',
     'trade_convoy',
@@ -2136,7 +2211,7 @@ export function applyGeminiCollaboration(
       (a) => a.id === payload.jointMission.partnerAgentId && a.id !== lead.id
     ) ?? campaign.autonomousAgents[1];
 
-  const transcript = payload.dialogue
+  const transcript = dialogue
     .map((d) => `${d.agentName} (${d.officeTitle}): “${d.line}”`)
     .join('  •  ');
 
@@ -2144,7 +2219,7 @@ export function applyGeminiCollaboration(
     id: `chron_gemini_${Date.now()}`,
     cycle: campaign.cycle,
     tick: campaign.polityTick + 1,
-    speakers: payload.dialogue.map((d) => d.agentName),
+    speakers: dialogue.map((d) => d.agentName),
     kind: 'collaboration',
     headline: `${payload.sessionTitle} (${payload.clauseInvoked})`,
     body: `${transcript}  → Joint Mission Launched: ${payload.jointMission.title}`,

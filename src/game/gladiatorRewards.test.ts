@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyCombatOutcome, createInitialCampaign } from './strategyEngine';
-import { createCombatEncounter } from './combatEngine';
+import { buildCombatOutcome, createCombatEncounter } from './combatEngine';
 import type { CampaignState, CombatOutcome, MissionType } from './types';
 
 const PROFILE = {
@@ -64,4 +64,17 @@ test('leveling up grants the sovereign more Action Points (capped at 6)', () => 
 
   const lvl20 = createCombatEncounter(nation, 'gladiator_games', { ...base, level: 20 });
   assert.equal(lvl20.units.find((u) => u.id === 'hero')!.maxAp, 6, 'AP capped at 6');
+});
+
+test('a gladiator victory yields arena promethium rather than a foreign resource', () => {
+  const base: CampaignState = createInitialCampaign(PROFILE);
+  const nation = base.nations[0];
+  const state = createCombatEncounter(nation, 'gladiator_games', base);
+  const won = { ...state, phase: 'victory' as const, enemiesDefeated: 3 };
+
+  const outcome = buildCombatOutcome(won, base);
+  assert.equal(outcome.materialsEarned.promethium, 2, 'the Munera always feeds the arena stockpile');
+
+  const next = applyCombatOutcome(base, outcome);
+  assert.equal(next.resources.promethium, (base.resources.promethium ?? 0) + 2);
 });

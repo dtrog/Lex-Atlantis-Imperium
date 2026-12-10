@@ -14,7 +14,7 @@
 
 The Imperium holds that a civilization endures only as long as the bloodline sustaining it. The **Eugenicist** (*Magister Generis*) operates across three interlocking disciplines:
 
-1. **Selection:** The trait standard agreed with Markus Vellus, marking heirs `fit` or `unfit`.
+1. **Selection:** The trait standard agreed with Markus Vellus, marking heirs `fit` or `unfit`. A rejected trait always disqualifies; when approved traits are listed, the heir must carry at least one of them; when no approved traits are listed, any heir without a rejected trait fits (`isHeirFit`).
 2. **Phrenology:** Deterministic cranial grading of a subject’s biological worth.
 3. **Genetic Experimentation:** Laboratory refinement of foreign stock inside the gene-vats.
 
@@ -73,7 +73,7 @@ The Bureau flags **foreign stock** (`isForeignSlave` — captives seized abroad 
 ### 2. Independent Bloodline Operations
 - **Set or repeal the Trait Standard:** Petition Markus Vellus in `Polity → Eugenics` (`chooseEugenicsTraits`), or abolish the policy through the clemency path.
 - **Acquire and grade stock:** Foreign captives, asylum inmates, market slaves, and household heirs enter through their own systems; phrenology grading is available independently of breeding.
-- **Refine or dispose:** Use gene-vat refinement where permitted; heir disposition options are governed by the active standard and current fitness, not by a mandatory sequence.
+- **Refine or dispose:** Use gene-vat refinement where permitted; heir disposition options are governed by the active standard and current fitness, not by a mandatory sequence. A single termination queues the body for the Libitinarius (`recordRemains`), and a lineage purge records every body, so the Undertaker’s ledger matches the cull.
 - **Use other systems optionally:** `UNTERKIND`, 3D AP *Gladiator Games* (`CombatArena3D`), labor, and organic-power interactions are consequences available through their own interfaces, not mandatory steps in a campaign pipeline.
 
 ![Organic Power Plants — Rendering Unfit Stock Into Thermal Light](../src/assets/images/lore_organic_plants.jpg)

@@ -63,3 +63,41 @@ test('rushing the Language Forge collapses into Barbaric Sabotage', () => {
   assert.equal(lang.tokenEfficiency, 0, 'a sabotaged language is worthless');
   assert.equal(computeLinguaFrancaBonus(state), 0, 'no bonus from a Pontis Terryensis');
 });
+
+test('a corrupt language record cannot poison the bonus or crash the forge', () => {
+  const fresh = createInitialCampaign(PROFILE);
+  const swarm = (fresh.swarms ?? [])[0];
+  const started = startLanguageForge(fresh, swarm.id);
+  const langId = started.state.swarmLanguages[0].id;
+
+  // Hand-edited/imported records: NaN efficiency and a missing lexicon.
+  const forged = {
+    ...started.state,
+    swarmLanguages: started.state.swarmLanguages.map((lang) =>
+      lang.id === langId
+        ? { ...lang, tokenEfficiency: Number.NaN, progress: Number.NaN, lexicon: undefined as unknown as typeof lang.lexicon }
+        : lang
+    ),
+  };
+
+  assert.ok(Number.isFinite(computeLinguaFrancaBonus(forged)), 'bonus math stays finite');
+
+  // A *ratified* record with a forged NaN efficiency must not poison the bonus.
+  const brokenRatified = {
+    ...forged,
+    swarmLanguages: [
+      { ...forged.swarmLanguages.find((l) => l.id === langId)!, status: 'ratified' as const, tokenEfficiency: Number.NaN },
+    ],
+  };
+  const bonus = computeLinguaFrancaBonus(brokenRatified);
+  assert.ok(Number.isFinite(bonus), 'a forged ratified efficiency yields a finite bonus');
+  assert.equal(bonus, 0, 'the corrupt efficiency contributes nothing');
+
+  let state = forged;
+  for (let i = 0; i < 4; i += 1) {
+    state = forgeLanguageStep(state, langId, 'verified').state;
+  }
+  const lang = state.swarmLanguages.find((l) => l.id === langId)!;
+  assert.equal(lang.status, 'ratified', 'a finite forge still ratifies after four audited phases');
+  assert.ok(lang.lexicon.length >= LINGUA_FRANCA_COMMANDS.length, 'the canonical speech-acts are restored');
+});

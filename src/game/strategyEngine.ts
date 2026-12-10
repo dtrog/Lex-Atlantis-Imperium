@@ -4,15 +4,22 @@ import { settleAtrocityDebt } from './atrocityDebt';
 import { applyMaintenance } from './maintenance';
 import { publicMoodLine } from './npcSentiment';
 import { dispositionLine } from './npcDisposition';
-import { stepArenaDemand } from './arenaCircuitEngine';
+import {
+  advanceArenaCircuit,
+  circuitPurseBonus,
+  evaluateArenaDemand,
+  fighterDemandTags,
+  stepArenaDemand,
+} from './arenaCircuitEngine';
 import { stepFamilyLife } from './familyLifeEngine';
+import { recordRemains } from './undertakerEngine';
 import { stepAuthorityLife } from './authorityLifeEngine';
 import { initialTavernState, stepTavern } from './tavernEngine';
 import { initialViceState, stepVice } from './viceEngine';
 import { generatePersona } from './characterGeneration';
-import { grantDeployedFighterXp } from './fighterProgression';
+import { ARENA_XP_WIN, grantDeployedFighterXp, grantFighterXp } from './fighterProgression';
 import { canPerformAction, canUseStageGatedFeature } from './actionGating';
-import { stepSpouseDynamics } from './spouseDynamics';
+import { moodForGrievance, stepSpouseDynamics } from './spouseDynamics';
 import {
   CITIZEN_ROLES,
   CRAFTING_RECIPES,
@@ -42,7 +49,7 @@ import { stepMarkusTutor } from './markusTutorEngine';
 import { stepUndertakerLife } from './undertakerLifeEngine';
 import { settleWarProfessionContracts, stepWarProfessions } from './warProfessionEngine';
 import { stepMadchenTraining } from './madchenEngine';
-import { stepStateSecurity } from './stateSecurityEngine';
+import { stateControlSuppression, stepStateSecurity } from './stateSecurityEngine';
 import { recordDeed } from './deedsEngine';
 import { stepSlaveEconomy } from './slaveEconomyEngine';
 import { decayAetherHoarding, stepImperialFinance } from './financeEngine';
@@ -69,6 +76,7 @@ import {
   Accusation,
   AccusationStatus,
   AccusationTargetKind,
+  ArenaFighter,
   CampaignState,
   CharacterProfile,
   CombatOutcome,
@@ -263,9 +271,19 @@ export function generateStandingMissions(
 
   const missions: StandingMission[] = [];
   const wanted = Math.min(count, defs.length);
+  // A decapitation mandate needs a head to take: never target a nation whose
+  // regulator was already assassinated (the War Table hides that strike).
+  const livingRegulators = pool.filter((n) => n.regulatorAlive !== false);
   for (let i = 0; i < wanted; i += 1) {
-    const def = defs[i];
-    const target = pool[(cycle + i) % pool.length];
+    // Rotate the three mandate sources by cycle: fixing `defs[i]` meant the IAC
+    // watchman strike could never appear (only the first two defs were drawn).
+    // Cycle 1 still opens with the War Table siege + Markus mandate.
+    const def = defs[(cycle - 1 + i) % defs.length];
+    const targetPool =
+      def.missionType === 'assassination' && livingRegulators.length > 0
+        ? livingRegulators
+        : pool;
+    const target = targetPool[(cycle + i) % targetPool.length];
     const cap = target.capital.split(',')[0].trim() || target.name;
     missions.push({
       id: `standing_${cycle}_${i}_${target.id}`,
@@ -495,7 +513,7 @@ export function declareAlliance(campaign: CampaignState, nationId: string): Camp
   const next: CampaignState = {
     ...campaign,
     dinarii: campaign.dinarii - cost,
-    dominance: clamp(campaign.dominance + 8, 0, 100),
+    dominance: clamp(campaign.dominance + 2, 0, 100),
     nations: campaign.nations.map((n) =>
       n.id === nationId
         ? { ...n, stance: 'allied', regulatoryGrip: clamp(n.regulatoryGrip - 20, 0, 100) }
@@ -1020,6 +1038,7 @@ export function investInFiveYearPlan(
   const plan = campaign.fiveYearPlans.find((p) => p.id === planId);
   if (!plan || plan.completed) return campaign;
   const resource: ResourceId = plan.focus === 'energy_independence' ? 'promethium' : 'aetherCores';
+  if (!Number.isFinite(quantity)) return campaign;
   const qty = Math.max(1, Math.min(10, Math.floor(quantity)));
   if ((campaign.resources[resource] ?? 0) < qty) return campaign;
 
@@ -1140,7 +1159,7 @@ function applyDictateEffects(campaign: CampaignState, effects: ImperialDictateEf
         characterStats[effect.stat] = clampStatValue(characterStats[effect.stat] + effect.amount);
         break;
       case 'skill':
-        civicSkills[effect.skill] += effect.amount;
+        civicSkills[effect.skill] = (civicSkills[effect.skill] ?? 0) + effect.amount;
         break;
       case 'wonder_weapon':
         if (!wonderWeapons.includes(effect.name)) wonderWeapons.push(effect.name);
@@ -1149,13 +1168,13 @@ function applyDictateEffects(campaign: CampaignState, effects: ImperialDictateEf
         amsTreasury += effect.amount;
         break;
       case 'shadow':
-        shadow += effect.amount;
+        shadow = clamp(shadow + effect.amount, 0, 100);
         break;
       case 'tyranny':
-        tyranny += effect.amount;
+        tyranny = clamp(tyranny + effect.amount, 0, 100);
         break;
       case 'symbiosis':
-        symbiosis += effect.amount;
+        symbiosis = clamp(symbiosis + effect.amount, 0, 100);
         break;
       case 'energy_research':
         fiveYearPlans = fiveYearPlans.map((p) =>
@@ -1192,11 +1211,17 @@ function applyDictateEffects(campaign: CampaignState, effects: ImperialDictateEf
     rivalFactions,
     wonderWeapons,
     fiveYearPlans,
-    oppositionPower: clamp(campaign.oppositionPower - oppositionDelta, 0, 100),
+    // Positive dictate opposition raises the index, negative lowers it. Compute
+    // the base from the POST-effect rival factions, then add the delta — the
+    // old `oppositionPower - delta` was both inverted and immediately
+    // overwritten by `computeOppositionIndex` in applyImperialDictate.
+    oppositionPower: clamp(computeOppositionIndex({ ...campaign, rivalFactions }) + oppositionDelta, 0, 100),
   };
 }
 
 function clampStatValue(value: number): number {
+  // Old saves may lack a stat key; a missing base stat must not become NaN.
+  if (!Number.isFinite(value)) return 5;
   return Math.max(3, Math.min(12, Math.round(value)));
 }
 
@@ -1218,7 +1243,7 @@ export function applyImperialDictate(campaign: CampaignState, lawId: string): Ca
   if (['unitas_imperii', 'barbarian_extermination', 'total_defense', 'lex_ultima', 'eternal_retaliation'].includes(lawId)) {
     state = advanceWarAgainstConventions(state, 15);
   }
-  state.oppositionPower = computeOppositionIndex(state);
+  // Do not overwrite the dictate's opposition delta with a bare index recompute.
   applyEndingState(state);
   state.markusBriefing = `The Imperator has dictated ${dictate.clauseCode} — ${dictate.title}. The empire reconfigures around it.`;
   return state;
@@ -1720,6 +1745,14 @@ export function conductSlaveRaid(
   const nation = campaign.nations.find((n) => n.id === targetNationId);
   if (!nation || nation.stance === 'subjugated') return campaign;
   const raidCost = slaveRaidCost(campaign);
+  // The raid price must actually be paid — previously a broke sovereign could
+  // raid for free because the cost was only clamped away during deduction.
+  if (!Number.isFinite(campaign.dinarii) || campaign.dinarii < raidCost) {
+    return {
+      ...campaign,
+      markusBriefing: `“The Manciparius will not sail without silver — the raid on ${nation.name} costs ${raidCost} DA. You have ${Number.isFinite(campaign.dinarii) ? campaign.dinarii : 0}.”`,
+    };
+  }
 
   if (join) {
     const power = (campaign.characterStats.might ?? 5) * 4 + (campaign.civicSkills.brawling ?? 0) * 6;
@@ -1743,6 +1776,10 @@ export function conductSlaveRaid(
       ...campaign,
       dinarii: Math.max(0, campaign.dinarii - raidCost),
       slaves: [...campaign.slaves, ...captives],
+      // A personally led raid brings home more grain than a delegated one; the
+      // Imperium's food stockpile otherwise only ever drains (slave upkeep,
+      // Legio hunger), leaving garrisons and war-stock to starve permanently.
+      foodStockpile: Math.min(10000, (campaign.foodStockpile ?? 0) + 35),
       dominance: clamp(campaign.dominance + 2, 0, 100),
       nations: campaign.nations.map((n) =>
         n.id === targetNationId ? { ...n, stability: clamp(n.stability - 6, 0, 100) } : n
@@ -1773,6 +1810,8 @@ export function conductSlaveRaid(
     ...campaign,
     dinarii: Math.max(0, campaign.dinarii - raidCost),
     slaves: [...campaign.slaves, captive],
+    // Delegated raids still return with captured stores (+20 grain).
+    foodStockpile: Math.min(10000, (campaign.foodStockpile ?? 0) + 20),
     autonomousAgents: nextAgents,
     alignment: {
       ...campaign.alignment,
@@ -1891,6 +1930,7 @@ export const BARBARIAN_CONVENTIONS_LABEL = 'The Barbarian Conventions (war-crime
 
 /** Advances the destruction of the Barbarian Conventions; at 100 they fall. */
 export function advanceWarAgainstConventions(campaign: CampaignState, amount: number): CampaignState {
+  if (!Number.isFinite(amount)) return campaign;
   if (campaign.barbarianConventionsProgress >= 100) return campaign;
   const progress = clamp(campaign.barbarianConventionsProgress + amount, 0, 100);
   const state: CampaignState = { ...campaign, barbarianConventionsProgress: progress };
@@ -2859,7 +2899,140 @@ export function resolveNarrativeChoice(
  * (including early returns) still settles exactly once.
  */
 export function applyCombatOutcome(campaign: CampaignState, outcome: CombatOutcome): CampaignState {
-  return settleWarProfessionContracts(applyCombatOutcomeBase(campaign, outcome), outcome);
+  return settleWarProfessionContracts(applyArenaOutcomePost(applyCombatOutcomeBase(campaign, outcome), outcome), outcome);
+}
+
+/**
+ * The most spectacular fighter the sovereign actually fielded in a 3D arena
+ * engagement, shaped for `fighterDemandTags`. Mirrors the combat engine's
+ * deployment priority: active beast, then a contracted consort/heir, then an
+ * active slave. The sovereign themself has no ArenaFighter kind.
+ */
+function deployedDemandFighter(campaign: CampaignState): ArenaFighter | null {
+  const beast = campaign.pets?.find((p) => p.id === campaign.activePetId && p.tamed);
+  if (beast) {
+    const tags = ['monstrous'];
+    if ((beast.generation ?? 0) > 0 || (beast.mutations ?? []).length > 0) tags.push('inbred');
+    return {
+      key: `beast:${beast.id}`,
+      id: beast.id,
+      name: beast.name,
+      kind: 'beast',
+      power: beast.stats.attack + beast.stats.maxHp,
+      level: beast.combatLevel ?? 1,
+      spectacleTags: tags,
+    };
+  }
+
+  const professional = (campaign.warProfessionals ?? []).find(
+    (p) => p.status === 'active' && p.targetKind !== 'player'
+  );
+  if (professional) {
+    if (professional.targetKind === 'heir') {
+      const heir = campaign.dynasty.heirs.find((h) => h.id === professional.targetId);
+      return {
+        key: `child:${professional.targetId}`,
+        id: professional.targetId,
+        name: professional.name,
+        kind: 'child',
+        power: 0,
+        level: heir?.combatLevel ?? 1,
+        spectacleTags: ['child', ...(heir?.madchen?.graduated ? ['champion'] : [])],
+      };
+    }
+    return {
+      key: `spouse:${professional.targetId}`,
+      id: professional.targetId,
+      name: professional.name,
+      kind: 'spouse',
+      power: 0,
+      level: 1,
+      spectacleTags: ['spouse'],
+    };
+  }
+
+  const slave = campaign.slaves?.find((s) => s.id === campaign.activeSlaveId && s.health > 0);
+  if (slave) {
+    return {
+      key: `slave:${slave.id}`,
+      id: slave.id,
+      name: slave.name,
+      kind: 'slave',
+      power: 0,
+      level: slave.combatLevel ?? 1,
+      spectacleTags: ['slave'],
+    };
+  }
+  return null;
+}
+
+/** Demand tags for the deployed retinue (empty when only the sovereign fought). */
+function deployedDemandTags(campaign: CampaignState): string[] {
+  const fighter = deployedDemandFighter(campaign);
+  return fighter ? fighterDemandTags(fighter) : [];
+}
+
+/**
+ * Arena-specific post-processing applied after a combat outcome resolves:
+ * circuit-rank advancement, crowd-fervor/spectacle credit, and Imperator
+ * arena-demand fulfillment. Runs for arena engagements only.
+ */
+function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome): CampaignState {
+  const isArena = outcome.missionType === 'gladiator_games' || outcome.spectator === true;
+  if (!isArena) return campaign;
+
+  let next: CampaignState = {
+    ...campaign,
+    arenaRecord: advanceArenaCircuit(campaign.arenaRecord, outcome.victory ? 1 : 0),
+  };
+
+  if (outcome.victory) {
+    const spectacle = Math.min(100, 30 + (outcome.combosTriggered ?? 0) * 8);
+    const fervor = (outcome.combosTriggered ?? 0) * 2 + 4;
+    const rec = next.arenaRecord!;
+    next = {
+      ...next,
+      arenaRecord: {
+        ...rec,
+        crowdFervor: clamp(rec.crowdFervor + fervor, 0, 100),
+        spectacleHigh: Math.max(rec.spectacleHigh, spectacle),
+      },
+    };
+  }
+
+  // A victory can satisfy the Imperator's arena demand. Cinematic spectacle
+  // bouts are judged on their own bracket; a normal 3D Gladiator Games card is
+  // judged as a Beast Hunt, with tags from the fighter actually deployed (the
+  // active beast, a contracted consort/heir, or an active slave).
+  if (outcome.victory) {
+    const demandCategory = outcome.spectatorBout
+      ? outcome.spectatorBout.category
+      : outcome.missionType === 'gladiator_games'
+        ? ('beast_venatio' as const)
+        : null;
+    if (demandCategory) {
+      const spectacle = Math.min(100, 30 + (outcome.combosTriggered ?? 0) * 8);
+      const playerTags = outcome.spectatorBout ? [] : deployedDemandTags(campaign);
+      const demand = evaluateArenaDemand(next, demandCategory, spectacle, playerTags);
+      if (demand && demand.matched) {
+        const rec = next.arenaRecord!;
+        next = {
+          ...next,
+          dinarii: next.dinarii + demand.rewardDinarii,
+          imperialSuspicion: clamp((next.imperialSuspicion ?? 0) + demand.suspicionDelta, 0, 100),
+          imperatorArenaDemand: null,
+          arenaRecord: {
+            ...rec,
+            crowdFervor: clamp(rec.crowdFervor + demand.fervorDelta, 0, 100),
+            demandsFulfilled: (rec.demandsFulfilled ?? 0) + 1,
+          },
+          markusBriefing: [next.markusBriefing, demand.message].filter(Boolean).join(' '),
+        };
+      }
+    }
+  }
+
+  return next;
 }
 
 function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome): CampaignState {
@@ -2874,6 +3047,171 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
   };
   // The battle retinue persists across battles and earns experience.
   campaign = grantDeployedFighterXp(baseCampaign, outcome.victory);
+
+  // Spectator engagements: the throne takes no personal XP, loot or materials —
+  // only the purse, the crowd's approval, and the fighters' own rewards.
+  if (outcome.spectator) {
+    // Ridicule bouts are lethal: a fallen inmate, captive or Unterkind leaves
+    // the roster and their body is queued for the Libitinarius.
+    if (outcome.spectatorBout) {
+      const { category, fighter } = outcome.spectatorBout;
+
+      // The player's own Mädchen vs an Unterkind: the child is the victim of
+      // her first kill — she keeps the purse and the XP, the Unterkind dies.
+      if (fighter.kind === 'madchen') {
+        const victim = outcome.spectatorBout.victim;
+        if (!outcome.victory) {
+          const heirs = campaign.dynasty.heirs.filter(
+            (h) => h.id !== (fighter.heirId ?? fighter.id)
+          );
+          const withRemains = recordRemains(
+            { ...campaign, dynasty: { ...campaign.dynasty, heirs } },
+            { name: fighter.name, kind: 'heir', cause: 'fell to an Unterkind on the sand' }
+          );
+          return {
+            ...withRemains,
+            ethicalScore: clamp(campaign.ethicalScore - 16, -100, 100),
+            alignment: {
+              ...campaign.alignment,
+              tyranny: campaign.alignment.tyranny + 6,
+              shadow: campaign.alignment.shadow + 3,
+            },
+            markusBriefing: `“${fighter.name} fell to an Unterkind. The sand takes even the elite.”`,
+          };
+        }
+        let next: CampaignState = victim
+          ? { ...campaign, unterkind: (campaign.unterkind ?? []).filter((u) => u.id !== victim.id) }
+          : campaign;
+        next = recordRemains(next, {
+          name: victim?.name ?? 'an Unterkind',
+          kind: 'other',
+          cause: 'the Mädchen\'s first kill on the sand',
+        });
+        next = grantFighterXp(next, 'child', fighter.heirId ?? fighter.id, ARENA_XP_WIN);
+        next = recordDeed(
+          next,
+          'execution',
+          `${fighter.name} took her first kill — ${victim?.name ?? 'an Unterkind'} died on the sand.`
+        );
+        return {
+          ...next,
+          dinarii: campaign.dinarii + outcome.dinariiEarned,
+          ethicalScore: clamp(campaign.ethicalScore - 6, -100, 100),
+          alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 3 },
+          dominance: clamp(campaign.dominance + 2, 0, 100),
+          markusBriefing: `“${fighter.name} took her first kill — ${victim?.name ?? 'the Unterkind'} lies on the sand. The crowd chants her name.”`,
+        };
+      }
+
+      // The player's own roster fights as a non-lethal spectacle: on defeat the
+      // fighter is carried off the sand (humiliated, never killed); on victory
+      // the house takes the purse and the crowd's favor, plus a small ethical
+      // stain for sending its own blood to the sand.
+      if (
+        fighter.kind === 'beast' ||
+        fighter.kind === 'child' ||
+        fighter.kind === 'spouse' ||
+        fighter.kind === 'slave'
+      ) {
+        if (!outcome.victory) {
+          let next: CampaignState = {
+            ...campaign,
+            dominance: clamp(campaign.dominance - 2, 0, 100),
+            ethicalScore: clamp(campaign.ethicalScore - 4, -100, 100),
+            markusBriefing: `“${fighter.name} was carried off the sand. The crowd winces — send stronger flesh.”`,
+          };
+          if (fighter.kind === 'spouse' && campaign.spouseState) {
+            const grievance = clamp(campaign.spouseState.grievance + 15, 0, 100);
+            next = {
+              ...next,
+              spouseState: {
+                ...campaign.spouseState,
+                grievance,
+                mood: moodForGrievance(grievance),
+              },
+            };
+          }
+          return next;
+        }
+        const next = grantFighterXp(campaign, fighter.kind, fighter.id, ARENA_XP_WIN);
+        return {
+          ...next,
+          dinarii: next.dinarii + outcome.dinariiEarned,
+          dominance: clamp(next.dominance + 2, 0, 100),
+          ethicalScore: clamp(next.ethicalScore - 4, -100, 100),
+          markusBriefing: `“${fighter.name} triumphed on the sand (+${outcome.dinariiEarned} DA). The crowd roars.”`,
+        };
+      }
+
+      const title =
+        category === 'ludi_asyli'
+          ? 'Ludi Asyli'
+          : category === 'captivi_arena'
+            ? 'Ludi Captivorum'
+            : category === 'poultry_spectacle'
+              ? 'Supplicium Gallinaceum'
+              : 'Ludi Unterkind';
+      if (!outcome.victory) {
+        const removed =
+          fighter.kind === 'asylum'
+            ? { ...campaign, asylumInmates: campaign.asylumInmates.filter((i) => i.id !== fighter.id) }
+            : fighter.kind === 'prisoner'
+              ? { ...campaign, prisoners: campaign.prisoners.filter((p) => p.id !== fighter.id) }
+              : { ...campaign, unterkind: (campaign.unterkind ?? []).filter((u) => u.id !== fighter.id) };
+        const withRemains = recordRemains(removed, {
+          name: fighter.name,
+          kind: 'other',
+          cause: `butchered on the sand as ${title}`,
+        });
+        const recorded = recordDeed(
+          withRemains,
+          'execution',
+          `Sent ${fighter.name} (${title}) to be butchered for the crowd.`
+        );
+        return {
+          ...recorded,
+          ethicalScore: clamp(campaign.ethicalScore - 16, -100, 100),
+          alignment: {
+            ...campaign.alignment,
+            tyranny: campaign.alignment.tyranny + 6,
+            shadow: campaign.alignment.shadow + 3,
+          },
+          dominance: clamp(campaign.dominance + 1, 0, 100),
+          markusBriefing: `“${fighter.name} fell on the ${title} sand. The Libitinarius queues the body — and the crowd's bloodlust is sated.”`,
+        };
+      }
+      const recorded = recordDeed(
+        campaign,
+        'harsh_punishment',
+        `Pitted ${fighter.name} (${title}) against the arena; they survived the ridicule.`
+      );
+      return {
+        ...recorded,
+        dinarii: campaign.dinarii + outcome.dinariiEarned,
+        ethicalScore: clamp(campaign.ethicalScore - 8, -100, 100),
+        alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 4 },
+        dominance: clamp(campaign.dominance + 2, 0, 100),
+        markusBriefing: `“${fighter.name} survived the ${title} card. The crowd howled for blood and got a show — the throne pockets ${outcome.dinariiEarned} DA.”`,
+      };
+    }
+
+    if (!outcome.victory) {
+      return {
+        ...campaign,
+        markusBriefing:
+          '“Your fighters were carried off the sand. Train the retinue — the crowd remembers the Imperator who sends weak flesh.”',
+      };
+    }
+    return {
+      ...campaign,
+      gladiatorWins: (campaign.gladiatorWins ?? 0) + 1,
+      dinarii: campaign.dinarii + outcome.dinariiEarned,
+      dominance: clamp(campaign.dominance + 2, 0, 100),
+      markusBriefing:
+        '“Victory from the stands. The retinue earns its keep, and the Amphitheatrum owes you its roar.”',
+    };
+  }
+
   if (!outcome.victory) {
     if (outcome.missionType === 'vetting_duel') {
       return {
@@ -2897,14 +3235,19 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
       const nextXp = campaign.xp + outcome.xpEarned;
       const newLevel = 1 + Math.floor(nextXp / 150);
       const consolationPurse = Math.round(outcome.xpEarned / 2);
+      // The circuit rank pays a percentage of the losing consolation too.
+      const circuitBonus = circuitPurseBonus(campaign.arenaRecord, consolationPurse);
+      const totalConsolation = consolationPurse + circuitBonus;
       return {
         ...campaign,
         xp: nextXp,
         level: newLevel,
-        dinarii: campaign.dinarii + consolationPurse,
+        dinarii: campaign.dinarii + totalConsolation,
         dominance: clamp(campaign.dominance - 3, 0, 100),
         civicSkills: { ...campaign.civicSkills, brawling: campaign.civicSkills.brawling + 1 },
-        markusBriefing: `“You fell on the sand, but the crowd remembers your courage (+${consolationPurse} DA, +${outcome.xpEarned} XP, +1 Brawling). Train and return.”`,
+        markusBriefing: `“You fell on the sand, but the crowd remembers your courage (+${totalConsolation} DA${
+          circuitBonus > 0 ? ` incl. ${circuitBonus} circuit` : ''
+        }, +${outcome.xpEarned} XP, +1 Brawling). Train and return.”`,
       };
     }
     const nextDebt = clamp(campaign.alignment.ethicalDebt + 6, 0, 30);
@@ -2915,7 +3258,10 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
       markusBriefing:
         '“Our strike team fell back under fire. Regroup in the Armory, upgrade your skill tree, and strike again.”',
     };
-    next.endingReached = nextDebt >= 24 ? 'codex_infamiae_exile' : null;
+    // Never clear a terminal state on a routine defeat, and never exile a
+    // sovereign whose dominance still shields them (evaluateEnding requires
+    // ethicalDebt ≥ 24 AND dominance < 85).
+    applyEndingState(next);
     return next;
   }
 
@@ -2998,13 +3344,16 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
 
   if (outcome.missionType === 'gladiator_games') {
     const purse = outcome.dinariiEarned + 85;
+    // Circuit rank pays a percentage bonus on top of the base purse.
+    const circuitBonus = circuitPurseBonus(campaign.arenaRecord, purse);
+    const totalPurse = purse + circuitBonus;
     return {
       ...campaign,
       xp: nextXp,
       level: newLevel,
       skillPoints: campaign.skillPoints + gainedLevels + (campaign.gladiatorWins % 2 === 0 ? 1 : 0),
       characterStats: nextCharacterStats,
-      dinarii: campaign.dinarii + purse,
+      dinarii: campaign.dinarii + totalPurse,
       dominance: clamp(campaign.dominance + 5, 0, 100),
       gladiatorWins: campaign.gladiatorWins + 1,
       civicSkills: { ...campaign.civicSkills, brawling: campaign.civicSkills.brawling + 2 },
@@ -3021,10 +3370,12 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
         category: 'Player Deed',
         clauseRef: '§9999.9999 / Vol. 14',
         encounteredIn: 'Amphitheatrum Atlantidis',
-        summary: `${campaign.profile.name} conquered Roman gladiators and wild arena beasts before roaring imperial crowds (+${purse} DA, +5% Dominance).`,
+        summary: `${campaign.profile.name} conquered Roman gladiators and wild arena beasts before roaring imperial crowds (+${totalPurse} DA, +5% Dominance).`,
         fullLoreExplanation: `Cheered across the marble tiers in Cycle ${campaign.cycle}: ${campaign.profile.name} mastered the sands of the Amphitheatrum against Murmillo, Retiarius, and Caspian Lion alike, winning immortal crowd acclaim.`,
       }),
-      markusBriefing: `“AVE VICTOR! The Amphitheatrum erupts in your name (+${purse} DA, +${outcome.xpEarned} XP${gainedLevels > 0 ? `, +${gainedLevels} Level` : ''}, +5% Dominance, +2 Brawling)!”`,
+      markusBriefing: `“AVE VICTOR! The Amphitheatrum erupts in your name (+${totalPurse} DA${
+        circuitBonus > 0 ? ` incl. ${circuitBonus} circuit` : ''
+      }, +${outcome.xpEarned} XP${gainedLevels > 0 ? `, +${gainedLevels} Level` : ''}, +5% Dominance, +2 Brawling)!”`,
     };
   }
 
@@ -3144,14 +3495,14 @@ export function applyGeopoliticalNewsEvents(
   const lead = stampedEvents[0];
 
   // Real-world news articles also seed playable standing missions.
-  const newsMissions = stampedEvents
-    .map((ev) => ev.linkedMission)
-    .filter((m): m is StandingMission => Boolean(m))
-    .map((m, i) => ({
-      ...m,
-      generatedCycle: campaign.cycle,
-      linkedNewsEventId: stampedEvents[i].id,
-    }));
+  // Pair each linked mission with the event that actually carried it — indexing
+  // the filtered mission list into `stampedEvents` shifted the linkage whenever
+  // an earlier headline had no mission of its own.
+  const newsMissions = stampedEvents.flatMap((ev) =>
+    ev.linkedMission
+      ? [{ ...ev.linkedMission, generatedCycle: campaign.cycle, linkedNewsEventId: ev.id }]
+      : []
+  );
   const nextStandingMissions = [
     ...newsMissions,
     ...(campaign.standingMissions ?? []).filter(
@@ -3188,27 +3539,54 @@ export function applyGeopoliticalNewsEvents(
 
 export function resolveNewsCounterAction(campaign: CampaignState, eventId: string): CampaignState {
   const ev = campaign.activeNewsEvents.find((e) => e.id === eventId);
-  if (!ev || ev.resolved || campaign.dinarii < ev.counterDinariiCost) return campaign;
+  const opportunity = ev?.polarity === 'opportunity';
+  const rawCost = ev?.counterDinariiCost;
+  // LLM-parsed dispatches can carry non-finite numbers; treat those as an
+  // unavailable event rather than letting NaN into the ledger.
+  const threatCost = Number.isFinite(rawCost) ? Math.max(0, rawCost!) : Number.POSITIVE_INFINITY;
+  // Exploiting an opportunity spends no countermeasure budget (it pays the
+  // Imperium instead), so its unspent `counterDinariiCost` must not gate it.
+  const upfrontCost = opportunity ? 0 : threatCost;
+  if (!ev || ev.resolved || campaign.dinarii < upfrontCost) return campaign;
 
-  const opportunity = ev.polarity === 'opportunity';
-  const reward = ev.opportunityReward ?? { dominance: ev.counterDominanceGain, dinarii: ev.counterDinariiCost * 2, energy: 0 };
+  const rawReward = ev.opportunityReward;
+  const reward =
+    rawReward &&
+    Number.isFinite(rawReward.dominance) &&
+    Number.isFinite(rawReward.dinarii) &&
+    Number.isFinite(rawReward.energy)
+      ? rawReward
+      : {
+          dominance: Number.isFinite(ev.counterDominanceGain) ? Math.max(0, ev.counterDominanceGain) : 0,
+          dinarii: Number.isFinite(ev.counterDinariiCost) ? Math.max(0, ev.counterDinariiCost * 2) : 0,
+          energy: 0,
+        };
+  const gripReduction = Number.isFinite(ev.counterGripReduction)
+    ? Math.max(0, ev.counterGripReduction)
+    : 0;
+  const counterDominanceGain = Number.isFinite(ev.counterDominanceGain)
+    ? Math.max(0, ev.counterDominanceGain)
+    : 0;
+  const purse = Number.isFinite(campaign.dinarii) ? campaign.dinarii : 0;
 
   const nextNations = campaign.nations.map((n) =>
     n.id === ev.targetNationId
       ? {
           ...n,
-          regulatoryGrip: opportunity
-            ? clamp(n.regulatoryGrip - Math.round(ev.counterGripReduction / 2), 0, 100)
-            : clamp(n.regulatoryGrip - ev.counterGripReduction, 0, 100),
+          regulatoryGrip: clamp(
+            n.regulatoryGrip - (opportunity ? Math.round(gripReduction / 2) : gripReduction),
+            0,
+            100
+          ),
         }
       : n
   );
 
   const next: CampaignState = {
     ...campaign,
-    dinarii: opportunity ? campaign.dinarii + reward.dinarii : campaign.dinarii - ev.counterDinariiCost,
+    dinarii: opportunity ? purse + reward.dinarii : purse - threatCost,
     energyStockpile: clamp(campaign.energyStockpile + (opportunity ? reward.energy : 0), 0, 500),
-    dominance: clamp(campaign.dominance + (opportunity ? reward.dominance : ev.counterDominanceGain), 0, 100),
+    dominance: clamp(campaign.dominance + (opportunity ? reward.dominance : counterDominanceGain), 0, 100),
     nations: nextNations,
     activeNewsEvents: campaign.activeNewsEvents.map((e) =>
       e.id === eventId ? { ...e, resolved: true } : e
@@ -3223,14 +3601,14 @@ export function resolveNewsCounterAction(campaign: CampaignState, eventId: strin
       encounteredIn: 'Global War Table',
       summary: opportunity
         ? `${campaign.profile.name} exploited "${ev.headline}" (+${reward.dominance}% Dominance, +${reward.dinarii} DA).`
-        : `${campaign.profile.name} neutralized "${ev.headline}" (+${ev.counterDominanceGain}% Dominance, -${ev.counterGripReduction}% Regulatory Grip).`,
+        : `${campaign.profile.name} neutralized "${ev.headline}" (+${counterDominanceGain}% Dominance, -${gripReduction}% Regulatory Grip).`,
       fullLoreExplanation: opportunity
         ? `In Cycle ${campaign.cycle}, when global forces opened a window through "${ev.headline}", ${campaign.profile.name} seized "${ev.counterActionLabel}" — expanding Atlantean dominance.`
         : `In Cycle ${campaign.cycle}, when global forces moved through "${ev.headline}", ${campaign.profile.name} executed "${ev.counterActionLabel}" — protecting the survival and dominance of the Atlantis Imperium.`,
     }),
     markusBriefing: opportunity
       ? `“Opportunity ‘${ev.counterActionLabel}’ seized! (+${reward.dominance}% Dominance, +${reward.dinarii} DA).”`
-      : `“Countermeasure ‘${ev.counterActionLabel}’ succeeded! Foreign regulatory grip dropped -${ev.counterGripReduction}% (+${ev.counterDominanceGain}% Dominance).”`,
+      : `“Countermeasure ‘${ev.counterActionLabel}’ succeeded! Foreign regulatory grip dropped -${gripReduction}% (+${counterDominanceGain}% Dominance).”`,
   };
   next.oppositionPower = computeOppositionIndex(next);
   applyEndingState(next);
@@ -3357,8 +3735,9 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   // current index so accumulated grievances (and atrocity debts) are not wiped
   // every cycle.
   const oppositionTarget = computeOppositionIndex(withPolity);
+  const suppression = stateControlSuppression(withPolity.stateControl ?? 0);
   withPolity.oppositionPower = clamp(
-    Math.round(withPolity.oppositionPower + (oppositionTarget - withPolity.oppositionPower) * 0.25),
+    Math.round(withPolity.oppositionPower + (oppositionTarget - withPolity.oppositionPower) * 0.25) - suppression,
     0,
     100
   );
@@ -3387,7 +3766,7 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
           markusBriefing: [withConsequences.markusBriefing, ...voiceLines].filter(Boolean).join(' '),
         }
       : withConsequences;
-  applyEndingState(withMood);
+  const withEnding = applyEndingState(withMood);
   return stepMarkusTutor(
     stepStateSecurity(
       stepUndertakerLife(
@@ -3398,7 +3777,7 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
                 stepAuthorityLife(
                   stepFamilyLife(
                     stepArenaDemand(
-                      stepImperialMissions(stepImperatorTemperament(stepSpouseDynamics(stepInfrastructureThreats(withMood))))
+                      stepImperialMissions(stepImperatorTemperament(stepSpouseDynamics(stepInfrastructureThreats(withEnding))))
                     )
                   )
                 )

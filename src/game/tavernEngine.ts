@@ -7,8 +7,24 @@ import type { CampaignState, Slave, TavernState } from './types';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/** Tavern fields are user-editable via imported JSON; never trust a raw number. */
+const num = (v: unknown, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+
+export const MIN_DRINK_PRICE = 1;
+export const MAX_DRINK_PRICE = 40;
+export const INITIAL_DRINK_PRICE = 8;
+export const INITIAL_TAVERN_STOCK = 120;
+export const TAVERN_STOCK_CAP = 2000;
+
 export function initialTavernState(): TavernState {
-  return { stock: 120, pricePerDrink: 8, regulars: 35, revenue: 0, lastStepCycle: 0 };
+  return {
+    stock: INITIAL_TAVERN_STOCK,
+    pricePerDrink: INITIAL_DRINK_PRICE,
+    regulars: 35,
+    revenue: 0,
+    lastStepCycle: 0,
+  };
 }
 
 export function ensureTavern(campaign: CampaignState): CampaignState {
@@ -19,17 +35,22 @@ export function ensureTavern(campaign: CampaignState): CampaignState {
 export function stepTavern(campaign: CampaignState): CampaignState {
   let next = ensureTavern(campaign);
   const tavern = next.tavernState!;
-  if (tavern.lastStepCycle === next.cycle) return next;
+  if (num(tavern.lastStepCycle, -1) === next.cycle) return next;
 
-  const crowd = next.arenaRecord?.crowdFervor ?? 20;
+  const stock = clamp(num(tavern.stock, 0), 0, TAVERN_STOCK_CAP);
+  const price = clamp(num(tavern.pricePerDrink, INITIAL_DRINK_PRICE), MIN_DRINK_PRICE, MAX_DRINK_PRICE);
+  const regulars = clamp(num(tavern.regulars, 0), 0, 200);
+  const priorRevenue = num(tavern.revenue, 0);
+  const crowd = clamp(num(next.arenaRecord?.crowdFervor, 20), 0, 100);
   const moodDrink = (next.imperatorWickedness ?? 0) > 40 ? 1.15 : (next.imperatorWickedness ?? 0) < -40 ? 0.9 : 1;
-  const sold = Math.min(tavern.stock, Math.max(0, Math.round(tavern.regulars * (0.45 + crowd / 250) * moodDrink)));
-  const revenue = sold * tavern.pricePerDrink;
+  const sold = Math.min(stock, Math.max(0, Math.round(regulars * (0.45 + crowd / 250) * moodDrink)));
+  const revenue = sold * price;
   const nextTavern: TavernState = {
     ...tavern,
-    stock: clamp(tavern.stock - sold, 0, 2000),
-    revenue: tavern.revenue + revenue,
-    regulars: clamp(tavern.regulars + (revenue > 0 ? 1 : -2), 0, 200),
+    stock: clamp(stock - sold, 0, TAVERN_STOCK_CAP),
+    pricePerDrink: price,
+    revenue: priorRevenue + revenue,
+    regulars: clamp(regulars + (revenue > 0 ? 1 : -2), 0, 200),
     lastStepCycle: next.cycle,
   };
 
@@ -88,11 +109,46 @@ export function buyTavernStock(
     state: {
       ...next,
       dinarii: next.dinarii - cost,
-      tavernState: { ...next.tavernState!, stock: clamp(next.tavernState!.stock + qty, 0, 2000) },
+      tavernState: {
+        ...next.tavernState!,
+        stock: clamp(num(next.tavernState!.stock, 0) + qty, 0, TAVERN_STOCK_CAP),
+      },
       markusBriefing: 'The cellar is restocked: +' + qty + ' drinks for ' + cost + ' DA.',
     },
     ok: true,
     message: 'Restocked ' + qty + ' drinks.',
+  };
+}
+
+/**
+ * Set the tap-room price (the Bartender's documented lever). Every drink sale
+ * and every poured cup earns this price, so the sovereign trades crowd volume
+ * for margin. Bounded to a sane 1–40 DA so a forged JSON value cannot mint coin.
+ */
+export function setDrinkPrice(
+  campaign: CampaignState,
+  price: number
+): { state: CampaignState; ok: boolean; message: string } {
+  const next = ensureTavern(campaign);
+  if (!Number.isFinite(price)) {
+    return { state: next, ok: false, message: 'That is not a valid drink price.' };
+  }
+  const rounded = Math.round(price);
+  if (rounded < MIN_DRINK_PRICE || rounded > MAX_DRINK_PRICE) {
+    return {
+      state: next,
+      ok: false,
+      message: `Drink prices must be between ${MIN_DRINK_PRICE} and ${MAX_DRINK_PRICE} DA.`,
+    };
+  }
+  return {
+    state: {
+      ...next,
+      tavernState: { ...next.tavernState!, pricePerDrink: rounded },
+      markusBriefing: `The tap-room board now reads ${rounded} DA a cup.`,
+    },
+    ok: true,
+    message: `Drink price set to ${rounded} DA.`,
   };
 }
 
@@ -103,7 +159,8 @@ export function serveDrink(
 ): { state: CampaignState; ok: boolean; message: string } {
   let next = ensureTavern(campaign);
   const tavern = next.tavernState!;
-  if (tavern.stock <= 0) return { state: next, ok: false, message: 'The cellar is empty.' };
+  const stock = clamp(num(tavern.stock, 0), 0, TAVERN_STOCK_CAP);
+  if (stock <= 0) return { state: next, ok: false, message: 'The cellar is empty.' };
 
   // Resolve and validate the target *before* taking payment or pouring stock:
   // a failed pour must not still credit the till.
@@ -124,12 +181,17 @@ export function serveDrink(
     return { state: next, ok: false, message: 'Unknown drinking companion.' };
   }
 
-  const price = tavern.pricePerDrink;
+  const price = clamp(num(tavern.pricePerDrink, INITIAL_DRINK_PRICE), MIN_DRINK_PRICE, MAX_DRINK_PRICE);
   let message = 'You pour a drink and take ' + price + ' DA from the till.';
   next = {
     ...next,
     dinarii: next.dinarii + price,
-    tavernState: { ...tavern, stock: tavern.stock - 1, regulars: clamp(tavern.regulars + 1, 0, 200) },
+    tavernState: {
+      ...tavern,
+      pricePerDrink: price,
+      stock: stock - 1,
+      regulars: clamp(num(tavern.regulars, 0) + 1, 0, 200),
+    },
   };
 
   if (target === 'player') {
@@ -185,7 +247,10 @@ export function buyRound(campaign: CampaignState): { state: CampaignState; ok: b
   next = {
     ...next,
     dinarii: next.dinarii - cost,
-    tavernState: { ...next.tavernState!, regulars: clamp(next.tavernState!.regulars + 8, 0, 200) },
+    tavernState: {
+      ...next.tavernState!,
+      regulars: clamp(num(next.tavernState!.regulars, 0) + 8, 0, 200),
+    },
     markusBriefing: 'A round for the house. The regulars will remember the gesture — and the tab.',
   };
   return { state: next, ok: true, message: 'You buy the house a round.' };

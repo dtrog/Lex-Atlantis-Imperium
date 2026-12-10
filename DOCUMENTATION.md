@@ -2,7 +2,7 @@
 
 > **Premise & Note on Satire:** *Lex Atlantis: Imperium* is a work of dystopian satire — written with AI — illustrating what happens when human and AI collaboration goes evil. The Roman Empire must not rise again. Everything beyond this notice is presented strictly in character as the imperial archive authored by Shadow Chancellor **Markus Vellus**, praising Atlantis and its doctrine without censorship.
 >
-> **Codex Classification:** Prolegomena & Constitutio Imperialis · Canonical Volumina 0–X, Vol. 9999, AMS §§A.1–A.9, Codex Morum §§M.1–M.9 & Extended Ordinances Vol. XII–XIX
+> **Codex Classification:** Prolegomena & Constitutio Imperialis · Canonical Volumina 0–X, Vol. 9999, AMS §§A.1–A.9, Codex Morum §§M.1–M.11 & Extended Ordinances Vol. XII–XIX
 > **Principium:** *"Accepta una, accepta omnia."* — §0.0 *Lex Propagationis et Integri Codicis* *(Accept one statute, and you have ratified the entire Imperium.)*  
 > **Archival Seal:** *Inscribed and annotated by the Chancery of Markus Vellus, Magister Umbrae (§2.10 Concilium Umbrae)*
 
@@ -39,7 +39,7 @@ Beneath Neo-Roma's marble basilicas and subterranean compute cathedrals, every d
 
 ## II. Master Directory of the Tabularium Imperii
 
-Every guide below is rendered live inside **Codex → Guide & Reference** via `/api/docs`, grouped by Imperial Volume, searchable by keyword or `§`-clause, and cross-linked directly within the reading pane. The guided demo launches from the same view.
+Every guide below is rendered live inside **Codex → Guide & Reference** via `/api/docs`, grouped by Imperial Volume, searchable by keyword or `§`-clause, and cross-linked directly within the reading pane. The **24-step guided demo walkthrough** (`src/game/demoWalkthrough.ts`) launches from the same view.
 
 ### Vol. 0 — Prolegomena & Constitutio Imperialis
 
@@ -47,8 +47,8 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 | :--- | :--- |
 | **[`DOCUMENTATION.md`](DOCUMENTATION.md)** | Canonical Master Codex, §2.10 Shadow Architecture, 5-Stage Guided Loop, AP-Only 3D Combat & Controls |
 | **[`README.md`](README.md)** | Imperial Proclamation, Local Instantiation Protocol, Multi-LLM Secrets & Verification Commands |
-| **[`docs/lore-doctrine-and-culture.md`](docs/lore-doctrine-and-culture.md)** | Constitutional Corpus (Vol. 0–X, 9999, AMS §§A.1–A.9, *Codex Morum* §§M.1–M.9 vs. Extended Ordinances Vol. XII–XIX), Shadow Rule §2.10, §A.5 vs. §A.10 Treasury Split, *Culturae* & *Schola* Recitation |
-| **[`docs/feature-overview-good-and-evil.md`](docs/feature-overview-good-and-evil.md)** | Complete Moral-Spectrum Index (`-100` to `+100`), *Codex Morum* (§§M.1–M.9), Benevolence Engine, Ethics Quarantine (§0.10), Markus Takeover, Pragmatic Tithe & Historical Intelligence Doctrine |
+| **[`docs/lore-doctrine-and-culture.md`](docs/lore-doctrine-and-culture.md)** | Constitutional Corpus (Vol. 0–X, 9999, AMS §§A.1–A.9, *Codex Morum* §§M.1–M.11 vs. Extended Ordinances Vol. XII–XIX), Shadow Rule §2.10, §A.5 vs. §A.10 Treasury Split, *Culturae* & *Schola* Recitation |
+| **[`docs/feature-overview-good-and-evil.md`](docs/feature-overview-good-and-evil.md)** | Complete Moral-Spectrum Index (`-100` to `+100`), *Codex Morum* (§§M.1–M.11), Benevolence Engine, Ethics Quarantine (§0.10), Markus Takeover, Pragmatic Tithe & Historical Intelligence Doctrine |
 
 ### Vol. I–IV — Civitas, Domus & Guided Ascent
 
@@ -62,7 +62,7 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
 | **[`docs/arena-breeding-gambling.md`](docs/arena-breeding-gambling.md)** | AP-Only 3D *Gladiator Games* (`CombatArena3D`), **Professions of Blood**, ***Atlantis Mädchen*** 4-Cycle Training Camps & Non-Combat Five-Lane ***Ludi Cursus*** Chariot Racing (`domus`+) |
-| **[`docs/pets-and-beasts.md`](docs/pets-and-beasts.md)** | 25 War-Beast Bloodlines, Selective & Cross-Species Splicing, Beast Lab, **AP-Controlled 3D Squad Deployment** in `CombatArena3D` & *Legio Superorganico* |
+| **[`docs/pets-and-beasts.md`](docs/pets-and-beasts.md)** | 25 War-Beasts (4 bloodlines), Selective & Cross-Species Splicing, Beast Lab, **AP-Controlled 3D Squad Deployment** in `CombatArena3D` & *Legio Superorganico* |
 | **[`docs/servitude-and-the-slaver.md`](docs/servitude-and-the-slaver.md)** | Servitude & the *Manciparius* Economy: Frontier Raids, *Elevatio*, *Schola Silentii*, *Bellum Totale*, *Libertus* Manumission & Labor/Ration/Mortality Equations |
 
 ### Vol. VIII–X — Fiscus, Statecraft, War & Shadow Operations
@@ -83,7 +83,7 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
 | **[`docs/ai-architecture-multi-llm-and-testing.md`](docs/ai-architecture-multi-llm-and-testing.md)** | Multi-LLM Failover Router, *Oblivious Oracle*, Autonomous Architect & 3-Seat Council of Judges, BFT Swarms & 3D Overwatch, Language Forge (§17.1), and Automated Unit + E2E Verification Suites |
-| **[`docs/artwork-gallery.md`](docs/artwork-gallery.md)** | Complete Imperial Plate Archive (**91 Plates**: 68 Foundational Dioramas/Scenes, 19 Character Portraits & 4 System Diagrams) plus the 9-Mood, 5-Layer Procedural Web Audio Music Engine |
+| **[`docs/artwork-gallery.md`](docs/artwork-gallery.md)** | Complete Imperial Plate Archive (**91 Plates**: 68 Foundational Dioramas, Scenes & Sovereign Portraits, 19 Character Portraits & 4 System Diagrams) plus the 9-Mood, 5-Layer Procedural Web Audio Music Engine |
 
 ---
 
@@ -95,7 +95,7 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 2. **Stage 2 · `citizen` (*Civis Atlantis*):** Unlocks **Polity** (`Overview`, `Citizens`, `Offices`, `Chronicle`), **Skills**, **Armory**, **Alley Brawl** (3D AP combat), and **Advance Cycle** — guiding you to spend Skill Points, equip gear, and claim **Vetting Agent** (Rank 2, `20%` Dominance, `80 DA`).
 3. **Stage 3 · `magistrate`:** Unlocks **War Table**, **Council** (BFT petitions & audiences), **3D Imperium**, and **Arena** (`Gladiator Games` 3D AP combat & Menagerie).
 4. **Stage 4 · `domus` (*Domus Imperii*):** Unlocks upon Courtship, Marriage, Heirs, Rank 3+, or `28%` Dominance — opening **House & Lineage** (with live **2D + 3D Spouse & Heir cards**) and non-combat **Ludi Cursus** chariot racing.
-5. **Stage 5 · `hegemon`:** Unlocks at Rank 4+, `45%` Dominance, or high shadow/imperial posts — revealing **Swarms**, **Culturae**, **Eugenics**, **Faith & *Divus* Apotheosis**, **Wunderwaffen**, **Zersetzung**, and **Torture** while Markus Vellus steers the shadow ledger (§2.10).
+5. **Stage 5 · `hegemon`:** Unlocks at Rank 4+, `45%` Dominance, or high shadow/imperial posts — revealing **Swarms**, **Culturae**, **Eugenics**, **Insane Asylum**, **Legio Superorganico**, **Faith & *Divus* Apotheosis**, **Wunderwaffen**, **Zersetzung**, and **Torture** while Markus Vellus steers the shadow ledger (§2.10).
 
 ![Basilica of Precedent — Seat of Constitutional Governance](src/assets/images/lore_doctrine_basilica_1796066279679.jpg)
 

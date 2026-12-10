@@ -24,15 +24,25 @@ export const COMPANION_MORAL: Record<AICompanionId, { delta: number; label: stri
   markus: { delta: 0, label: 'Shadow Chancellor' },
 };
 
+/**
+ * A NaN stat (corrupt save, LLM-rolled citizen) must not poison the compass.
+ * ±Infinity is left intact so the final clamp still sends it to ±8.
+ */
+const safeStat = (value: number | undefined): number =>
+  typeof value === 'number' && !Number.isNaN(value) ? value : 0;
+
 /** How the rolled stats nudge the soul: charisma + resilience vs cunning. */
 export function statMoralLean(stats: CharacterStats): number {
-  const raw = Math.round((stats.charisma + stats.resilience - stats.cunning) / 3);
+  const raw = Math.round(
+    (safeStat(stats?.charisma) + safeStat(stats?.resilience) - safeStat(stats?.cunning)) / 3
+  );
   return Math.max(-8, Math.min(8, raw));
 }
 
 /** The summed moral weight of the chosen traits. */
 export function traitMoralShift(traitIds: TraitId[]): number {
-  return (traitIds ?? []).slice(0, 2).reduce((sum, id) => {
+  const chosen = Array.isArray(traitIds) ? traitIds.slice(0, 2) : [];
+  return chosen.reduce((sum, id) => {
     const def = CHARACTER_TRAITS.find((t) => t.id === id);
     return sum + (def?.ethicalShift ?? 0);
   }, 0);

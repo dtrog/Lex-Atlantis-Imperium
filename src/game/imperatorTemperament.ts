@@ -32,7 +32,8 @@ export function initialImperatorWickedness(profile: CharacterProfile): number {
 
 /** A campaign whose Imperator temperament is missing defaults safely (old saves). */
 export function imperatorWickedness(campaign: CampaignState): number {
-  return campaign.imperatorWickedness ?? 0;
+  const value = campaign.imperatorWickedness;
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
 /** Advance the Imperator's temperament one cycle toward whatever the world demands. */

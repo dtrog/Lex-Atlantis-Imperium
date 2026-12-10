@@ -254,6 +254,39 @@ test('A failed failover attempt stores only redacted error text', async () => {
   assert.ok(!(snapshot.lastErrorMessage ?? '').includes('ZzYyXx9876543210'));
 });
 
+test('a cooling-down preferred provider is demoted behind a healthy sibling', async () => {
+  const tracker = new LlmFailoverTracker();
+  // Put the preferred provider on a long cooldown.
+  tracker.recordFailure('gemini', new Error('HTTP 402: insufficient_quota'));
+  const calls: string[] = [];
+  const res = await executeWithLlmFailover({
+    providers: TEST_PROVIDERS,
+    preferredProvider: 'gemini',
+    preferredModel: 'gemini-4-hydrogen',
+    tracker,
+    invoke: async (candidate) => {
+      calls.push(candidate.provider);
+      return candidate.provider;
+    },
+  });
+  assert.equal(res.providerUsed, 'openai', 'a healthy sibling answers before the cooling primary');
+  assert.equal(calls[calls.length - 1], 'openai');
+  assert.equal(calls.includes('gemini'), false, 'the cooling provider is not tried while a healthy one succeeds');
+});
+
+test('executeWithLlmFailover rejects clearly when no provider key is configured', async () => {
+  const none = TEST_PROVIDERS.map((p) => ({ ...p, configured: false }));
+  await assert.rejects(
+    executeWithLlmFailover({
+      providers: none,
+      preferredProvider: 'gemini',
+      tracker: new LlmFailoverTracker(),
+      invoke: async () => 'never called',
+    }),
+    /No LLM provider key is configured/
+  );
+});
+
 test('executeWithLlmFailover aborts a stalled provider via attemptTimeoutMs and fails over', async () => {
   const tracker = new LlmFailoverTracker();
   let hung = false;

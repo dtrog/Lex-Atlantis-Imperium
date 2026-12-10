@@ -149,6 +149,11 @@ export function assessMissionPlan(
 
   const stats = campaign.characterStats;
   const skills = campaign.civicSkills;
+  // LLM-parsed dispatches can carry corrupt numbers; a non-finite cost or
+  // reward would otherwise flow straight into the treasury.
+  const counterCost = Number.isFinite(event.counterDinariiCost)
+    ? Math.max(0, event.counterDinariiCost)
+    : 0;
   const target = campaign.nations.find((n) => n.id === event.targetNationId);
   const tamed = campaign.pets.filter((p) => p.tamed).length;
   const agents = campaign.autonomousAgents.length;
@@ -279,7 +284,7 @@ export function assessMissionPlan(
     blowback,
     planQuality,
     successChance,
-    operationalCost: Math.round(30 + Math.min(80, event.counterDinariiCost * 0.3) * meta.costFactor),
+    operationalCost: Math.round(30 + Math.min(80, counterCost * 0.3) * meta.costFactor),
     machiavellian,
     moralScore,
     moralTone,
@@ -393,16 +398,25 @@ export function executeMissionPlan(
   const opCost = assessment.operationalCost;
   const imperatorBonus = assessment.imperatorApproval === 'approve' ? 30 : assessment.imperatorApproval === 'disapprove' ? -25 : 0;
   const favorSuspicion = assessment.imperatorApproval === 'approve' ? -5 : assessment.imperatorApproval === 'disapprove' ? 8 : 0;
-  const stabilityHit = Math.max(4, Math.round(Math.abs(event.stabilityDelta) / 2));
-  const gripHit = Math.max(4, Math.round(event.counterGripReduction / 2));
+  const counterCost = Number.isFinite(event.counterDinariiCost)
+    ? Math.max(0, event.counterDinariiCost)
+    : 0;
+  const stabilityDelta = Number.isFinite(event.stabilityDelta) ? event.stabilityDelta : 0;
+  const gripReduction = Number.isFinite(event.counterGripReduction) ? event.counterGripReduction : 0;
+  const stabilityHit = Math.max(4, Math.round(Math.abs(stabilityDelta) / 2));
+  const gripHit = Math.max(4, Math.round(gripReduction / 2));
 
   let next: CampaignState = campaign;
   let rewards = { dinarii: 0, dominance: 0, suspicion: 0, grip: 0, stability: 0, doctrine: 0 };
 
   if (success) {
-    const successPay = event.polarity === 'opportunity'
-      ? event.opportunityReward?.dinarii ?? 90
-      : 50 + Math.round(event.counterDinariiCost * 0.35);
+    const opportunityPay = event.opportunityReward?.dinarii;
+    const successPay =
+      event.polarity === 'opportunity'
+        ? Number.isFinite(opportunityPay)
+          ? Math.max(0, opportunityPay!)
+          : 90
+        : 50 + Math.round(counterCost * 0.35);
     rewards = {
       dinarii: successPay - opCost + imperatorBonus,
       dominance: 6 + Math.round((assessment.successChance - 50) / 10) + (approach === 'strategic_plan' ? 3 : 0),

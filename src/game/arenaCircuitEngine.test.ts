@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import {
   ARENA_CIRCUIT_RANKS,
+  advanceArenaCircuit,
   circuitPurseBonusForTier,
   evaluateArenaDemand,
   generateArenaDemand,
@@ -24,6 +25,21 @@ const PROFILE = {
 
 function withRecord(wins: number): ArenaRecord {
   return { tournamentsHeld: wins, tournamentsWon: wins, spectacleHigh: 50, crowdFervor: 40 };
+}
+
+/** The Arena unlocks at Stage 3; demand tests must start there. */
+function arenaReady(base: CampaignState): CampaignState {
+  return {
+    ...base,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: true,
+      passedInquiryIds: (base.vetting.inquiries ?? []).map((i) => i.id),
+    },
+    currentOfficeId: 'vetting_agent',
+    unlockedOfficeIds: Array.from(new Set([...base.unlockedOfficeIds, 'vetting_agent' as const])),
+  };
 }
 
 function makeTournament(): ArenaTournament {
@@ -79,8 +95,28 @@ test('normalizeArenaRecord fills new counters for old saves', () => {
   assert.equal(record.humiliations, 0);
 });
 
+test('advanceArenaCircuit records wins and holds on a normalized record', () => {
+  const won = advanceArenaCircuit(withRecord(2), 1);
+  assert.equal(won.tournamentsWon, 3);
+  assert.equal(won.tournamentsHeld, 3);
+  assert.equal(won.streak, 1, 'a win starts a streak');
+
+  const wonAgain = advanceArenaCircuit(won, 1);
+  assert.equal(wonAgain.streak, 2, 'consecutive wins extend the streak');
+
+  const lost = advanceArenaCircuit(wonAgain, 0);
+  assert.equal(lost.tournamentsWon, 4, 'a loss adds no wins');
+  assert.equal(lost.tournamentsHeld, 5, 'but still counts as a held tournament');
+  assert.equal(lost.streak, 0, 'a loss breaks the streak');
+
+  const fresh = advanceArenaCircuit(undefined, 1);
+  assert.equal(fresh.tournamentsWon, 1);
+  assert.equal(fresh.tournamentsHeld, 1);
+  assert.equal(fresh.crowdFervor, 0, 'missing record is normalized');
+});
+
 test('a sadistic Imperator issues monstrous or humiliating demands', () => {
-  const base = createInitialCampaign(PROFILE);
+  const base = arenaReady(createInitialCampaign(PROFILE));
   const sadistic: CampaignState = {
     ...base,
     cycle: 6,
@@ -97,8 +133,16 @@ test('a sadistic Imperator issues monstrous or humiliating demands', () => {
   assert.ok(stepped.imperatorArenaDemand, 'stepArenaDemand should install a fresh demand');
 });
 
-test('an unanswered demand expires and raises suspicion', () => {
+test('no arena demand is issued before the Arena unlocks at Stage 3', () => {
   const base = createInitialCampaign(PROFILE);
+  const early: CampaignState = { ...base, cycle: 9, imperatorWickedness: 95 };
+  const stepped = stepArenaDemand(early);
+  assert.equal(stepped.imperatorArenaDemand ?? null, null, 'the throne waits for the sand to open');
+  assert.equal(stepped, early, 'the pre-arena state is untouched');
+});
+
+test('an unanswered demand expires and raises suspicion', () => {
+  const base = arenaReady(createInitialCampaign(PROFILE));
   const demand: ImperatorArenaDemand = {
     id: 'demand_old',
     cycle: 1,
@@ -123,6 +167,42 @@ test('an unanswered demand expires and raises suspicion', () => {
   assert.equal(next.imperatorArenaDemand, null);
   assert.equal(next.imperialSuspicion, 19);
   assert.equal(next.arenaRecord?.demandsFailed, 1);
+});
+
+test('generated demands always target a playable spectacle bracket and are reachable', () => {
+  const base = createInitialCampaign(PROFILE);
+  const playable = new Set([
+    'ludi_asyli',
+    'captivi_arena',
+    'unterkind_practice',
+    'beast_venatio',
+    'child_ludus',
+    'spouse_arena',
+    'slave_ludus',
+  ]);
+  let seen = 0;
+  for (let cycle = 1; cycle <= 40; cycle += 1) {
+    const campaign: CampaignState = {
+      ...base,
+      cycle,
+      imperatorWickedness: 95,
+      arenaRecord: withRecord(cycle % 18),
+    };
+    const demand = generateArenaDemand(campaign);
+    if (!demand) continue;
+    seen += 1;
+    assert.ok(
+      demand.category === 'any' || playable.has(demand.category),
+      `demand ${demand.id} targets unplayable bracket ${demand.category}`
+    );
+    assert.deepEqual(demand.requiredTags, [], 'cinematic settlement supplies no fighter tags');
+    assert.ok(demand.minSpectacle <= 30, `demand ${demand.id} needs ${demand.minSpectacle} spectacle`);
+
+    const bracket = demand.category === 'any' ? 'beast_venatio' : demand.category;
+    const outcome = evaluateArenaDemand({ ...campaign, imperatorArenaDemand: demand }, bracket, 30, []);
+    assert.equal(outcome?.matched, true, `demand ${demand.id} is unreachable at the settlement ceiling`);
+  }
+  assert.ok(seen > 0, 'expected the sadistic throne to issue demands');
 });
 
 test('demand evaluation checks bracket, tags and spectacle', () => {
@@ -154,4 +234,29 @@ test('demand evaluation checks bracket, tags and spectacle', () => {
 
   const missingTag = evaluateArenaDemand(campaign, tournament.category, 55, ['champion']);
   assert.equal(missingTag!.matched, false);
+});
+
+test('demand evaluation rejects a wrong bracket and accepts any-category demands', () => {
+  const base = createInitialCampaign(PROFILE);
+  const demand: ImperatorArenaDemand = {
+    id: 'demand_test',
+    cycle: 3,
+    title: 'The Monstrum Edict',
+    description: 'Bring a horror.',
+    category: 'beast_venatio',
+    requiredTags: [],
+    minSpectacle: 30,
+    rewardDinarii: 200,
+    rewardFervor: 10,
+    suspicionOnFail: 8,
+    tone: 'monstrous',
+  };
+  const wrongBracket = evaluateArenaDemand({ ...base, imperatorArenaDemand: demand }, 'child_ludus', 60, []);
+  assert.equal(wrongBracket!.matched, false, 'wrong bracket must not satisfy a fixed-category demand');
+
+  const anyDemand: ImperatorArenaDemand = { ...demand, category: 'any' };
+  const anyMatch = evaluateArenaDemand({ ...base, imperatorArenaDemand: anyDemand }, 'child_ludus', 60, []);
+  assert.equal(anyMatch!.matched, true);
+  assert.equal(anyMatch!.rewardDinarii, anyDemand.rewardDinarii);
+  assert.equal(anyMatch!.suspicionDelta, -Math.round(anyDemand.suspicionOnFail / 2));
 });

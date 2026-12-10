@@ -6,6 +6,7 @@ import {
   hasMadchenPotential,
   isGraduatedMadchen,
   MADCHEN_TRAINING_CYCLES,
+  madchenGraduateCombatBonus,
   stepMadchenTraining,
 } from './madchenEngine';
 import type { CampaignState, DynastyHeir } from './types';
@@ -76,4 +77,47 @@ test('boys and the ungifted are refused the Mädchen', () => {
   assert.equal(enrollInMadchen(withHeir(heir({ gender: 'male' })), 'heir_m').ok, false);
   const weak = heir({ stats: { might: 2, agility: 2, intellect: 5, charisma: 5, cunning: 4, resilience: 2 } });
   assert.equal(enrollInMadchen(withHeir(weak), 'heir_m').ok, false);
+});
+
+test('graduation pays +30 DA and +5 arena glory (crowd favour)', () => {
+  let state = enrollInMadchen(withHeir(heir()), 'heir_m').state;
+  state = {
+    ...state,
+    arenaRecord: { tournamentsHeld: 2, tournamentsWon: 1, spectacleHigh: 40, crowdFervor: 30 },
+  };
+  const dinariiBefore = state.dinarii;
+  for (let i = 0; i < MADCHEN_TRAINING_CYCLES; i += 1) state = stepMadchenTraining(state);
+  const h = state.dynasty.heirs[0];
+  assert.equal(h.madchen?.graduated, true);
+  assert.equal(state.dinarii, dinariiBefore + 30, '+30 DA on the graduating cycle');
+  assert.equal(state.arenaRecord?.crowdFervor, 35, '+5 arena favour');
+  assert.equal(state.arenaRecord?.tournamentsHeld, 2, 'existing record counters preserved');
+});
+
+test('every graduate earns the full purse and glory when several finish together', () => {
+  const base = withHeir(heir());
+  const second = heir({ id: 'heir_m2', name: 'Claudia Vex' });
+  let state: CampaignState = {
+    ...base,
+    dinarii: 1000,
+    dynasty: { ...base.dynasty, heirs: [base.dynasty.heirs[0], second] },
+    arenaRecord: { tournamentsHeld: 0, tournamentsWon: 0, spectacleHigh: 0, crowdFervor: 30 },
+  };
+  state = enrollInMadchen(state, 'heir_m').state;
+  state = enrollInMadchen(state, 'heir_m2').state;
+  for (let i = 0; i < MADCHEN_TRAINING_CYCLES; i += 1) state = stepMadchenTraining(state);
+
+  assert.equal(state.dynasty.heirs.filter((h) => h.madchen?.graduated).length, 2);
+  assert.equal(state.dinarii, 1060, '+30 DA per graduate, not once per cycle');
+  assert.equal(state.arenaRecord?.crowdFervor, 40, '+5 glory per graduate');
+  assert.match(state.markusBriefing, /Julia Vex and Claudia Vex graduate/);
+});
+
+test('a graduated Mädchen adds +8 combat power, otherwise none', () => {
+  assert.equal(madchenGraduateCombatBonus(heir()), 0);
+  assert.equal(madchenGraduateCombatBonus(undefined), 0);
+  const graduated = heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: true } });
+  assert.equal(madchenGraduateCombatBonus(graduated), 8);
+  const stillTraining = heir({ madchen: { enrolled: true, trainingCycles: 2, graduated: false } });
+  assert.equal(madchenGraduateCombatBonus(stillTraining), 0);
 });

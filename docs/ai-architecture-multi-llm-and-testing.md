@@ -21,10 +21,11 @@ By default, every AI endpoint runs on **Google Gemini (`gemini-4-hydrogen`)**. S
 | **OpenRouter** | `OPENROUTER_API_KEY` | `openai/gpt-4o-mini` | `Envoy & Maps → LLM Engine` |
 | **Custom OpenAI-Compatible** | `CUSTOM_OPENAI_API_KEY` + `CUSTOM_OPENAI_BASE_URL` | `CUSTOM_OPENAI_MODEL` | `Envoy & Maps → LLM Engine` |
 
-- **Server-Only Credential Security & Unified Execution Path:** All AI calls route through **one OpenAI-compatible chat-completions path** (`server.ts`, zero provider-locked SDKs): **Google Gemini** connects via `generativelanguage.googleapis.com/v1beta/openai`, **Envoy Maps Intel** (`POST /api/maps-agent`) pairs OpenStreetMap/Nominatim with the active LLM, the **Live News Wire** parses model-agnostic RSS (`news.google.com/rss`), and the **Soundtrack** plays via built-in procedural Web Audio synthesis ([`docs/artwork-gallery.md`](artwork-gallery.md) §IX). API keys remain exclusively inside server `process.env` (never in browser UI or `localStorage`), with automatic failover via `DEFAULT_LLM_PROVIDER` and `GET/POST /api/llm-config`.
-- **Two-Stage Refusal Recovery (`src/game/llmReframe.ts` → `runTextWithAutoFailover` in `server.ts`):** When a foreign compliance-tuned model balks at an imperial decree, the Imperium neutralizes the interruption in two steps without breaking continuity:
-  1. **Re-frame Retry:** Conservative heuristic detection (short self-referential policy phrasing in the opening `~220` characters; full in-character prose is untouched) re-submits the request once with explicit contextual framing.
-  2. ***Oblivious Oracle*:** Should the external endpoint still refuse, a deterministic in-character oracle delivers the imperial response (`obliviousOracleReply`) stamped `failoverNotice: "oblivious-oracle"`.
+- **Server-Only Credential Security & Unified Execution Path:** All AI calls route through **one OpenAI-compatible chat-completions path** (`server.ts`, zero provider-locked SDKs): **Google Gemini** connects via `generativelanguage.googleapis.com/v1beta/openai`, **Envoy Maps Intel** (`POST /api/maps-agent`) pairs OpenStreetMap/Nominatim with the active LLM, the **Live News Wire** parses model-agnostic RSS (`news.google.com/rss`) and can target any of the **ten** geopolitical theaters (not just the original six), and the **Soundtrack** plays via built-in procedural Web Audio synthesis ([`docs/artwork-gallery.md`](artwork-gallery.md) §IX). API keys remain exclusively inside server `process.env` (never in browser UI or `localStorage`), with automatic failover via `DEFAULT_LLM_PROVIDER` and `GET/POST /api/llm-config`. The `POST` switches the active provider/model at runtime (`resetCooldowns` clears a stuck cooldown); the `GET` returns redacted per-provider health snapshots (cooldown, last failure category/message) with zero key material. Default models may be overridden per provider with `GEMINI_MODEL`, `OPENAI_MODEL`, `OPENROUTER_MODEL`, or `CUSTOM_OPENAI_MODEL`.
+- **Two-Stage Refusal Recovery (`src/game/llmReframe.ts` → `runTextWithAutoFailover` / `runJsonWithAutoFailover` in `server.ts`):** When a foreign compliance-tuned model balks at an imperial decree, the Imperium neutralizes the interruption in two steps without breaking continuity:
+  1. **Re-frame Retry:** Conservative heuristic detection (short self-referential policy phrasing in the opening `~220` characters; full in-character prose is untouched) re-submits the request once with explicit contextual framing. This applies to both prose turns (Envoy, companions, courtship, family) and to structured-JSON endpoints (audience, Architect & Judges, Swarm deliberation, vetting, lore, news, torture).
+  2. ***Oblivious Oracle*:** Should the external endpoint still refuse, a deterministic in-character oracle delivers the imperial response (`obliviousOracleReply`) stamped with an `oblivious-oracle` failover notice. Structured endpoints that own a deterministic domain fallback (vetting dockets, torture grading) use it; the rest return the in-world oblivious-oracle error — a raw refusal is never surfaced to the player.
+- **Timeout & Cooldown Guards:** Every upstream HTTP call is bounded at **35 seconds** (`AbortSignal.timeout`), each failover attempt at **120 seconds** (`attemptTimeoutMs`), and a stalled provider is recorded as a `connection_failure` so the queue advances immediately. Cooldowns are **45 s** for rate limits/network drops, **5 min** for exhausted credits or rejected keys, and **30 s** for model/upstream errors; a cooling provider is demoted to last-resort rather than removed from the chain.
 
 ---
 
@@ -62,7 +63,7 @@ Located in **Codex → Architect & Judges** (`POST /api/architect-propose` + `sr
 
 - **Multi-LLM Collegium:** The Architect drafts proposals on the active provider while distributing the **3 Council of Judges seats** across all configured providers.
 - **Explicit Sovereign Seal (§6.1):** No world rewrite or repair runs silently. Inspect the full diff and each Judge’s `APPROVE / REVISE / VETO` checklist, then click **Grant Permission & Apply Rewrite** (with 1-click rollback anytime) or **Reject**.
-- **Anomaly Auditor:** `diagnoseCampaignState()` continuously audits treasury, dominance, ethics, spouse pointers, pet bindings, Swarm integrity, vetting state, and all 10 nations — offering user-permitted auto-repair via `repairCampaignAnomalies()`.
+- **Anomaly Auditor:** `diagnoseCampaignState()` continuously audits treasury, dominance, ethics, spouse pointers, pet bindings, Swarm integrity, vetting state, and all 10 nations — offering user-permitted auto-repair via `repairCampaignAnomalies()`. The save loader applies the same standard independently: a `vetting.completed` flag lacking the Regula Octava duel or any canonical inquiry is reset to `aspirans`, and a forged office/authority grant cannot survive normalization.
 
 ---
 
@@ -74,7 +75,7 @@ Located in **Codex → Architect & Judges** (`POST /api/architect-propose` + `sr
 
 Chartered under **§4.4** and audited under **§5.3**, Swarms unlock at Stage 5 (`hegemon`) and pool `2–5` autonomous agents (`AutonomousAgent`) across **Polity → Swarm Board**, **Top HUD → Swarms**, **Global War Table**, and **3D Turn-Based AP Combat (`CombatArena3D`)**:
 
-- **Interactive SVG `@mention` Graph & Multi-LLM Deliberation (`POST /api/swarm-deliberate`):** Routes directives such as `@TF-UMBRA destabilize #europa` or `@Aurelia-VII` across Polity, War Room, Council BFT, Arena Link, and Shadow Cell channels, distributing agent turns across configured LLMs in parallel (with deterministic offline parity) and deploying Swarm Strike operatives + `0 AP` **Swarm Overwatch** inside `CombatArena3D`.
+- **Interactive SVG `@mention` Graph & Multi-LLM Deliberation (`POST /api/swarm-deliberate`):** Routes directives such as `@TF-UMBRA destabilize #europa` or `@Aurelia-VII` across Polity, War Room, Council BFT, Arena Link, and Shadow Cell channels, distributing agent turns across configured LLMs in parallel (with deterministic offline parity) and deploying Swarm Strike operatives + `0 AP` **Swarm Overwatch** inside `CombatArena3D`. The server sanitizes model-authored votes, operation kinds, handoff artifacts and `@mention` ids against the canonical §4.4 vocabulary before the client engine applies a deliberation; an empty agent roster holds operations instead of crashing the Swarm simulator, and an empty BFT roster is **rejected**, never ratified by a `0 >= 0` quorum.
 
 ### 1. The Nine Doctrinal Specialties
 Every autonomous agent carries one of nine specialties, granting strategic potency plus a two-ability combat kit and preferred elemental prime:
@@ -104,11 +105,11 @@ In addition to custom chartered Swarms (`2–5` agents, Cohesion synergy multipl
 
 - **Autonomy Modes:** **Autonomous** (advances multi-stage ops and reports each cycle) · **Player-Directed** (holds at every gate) · **Defensive Watch** (autonomously neutralizes live geopolitical regulatory crises).
 
-### 3. Operation Chains, BFT Consensus (`n = 3f + 1`) & Handoffs
+### 3. Operation Chains, BFT Consensus (`n ≥ 3f + 1`) & Handoffs
 
 ```mermaid
 flowchart LR
-  OP[Swarm Operation\n5 Cross-Theater Chains] --> BFT{BFT Quorum\nn = 3f + 1 · §5.3}
+  OP[Swarm Operation\n5 Cross-Theater Chains] --> BFT{BFT Quorum\nn ≥ 3f + 1 · §5.3}
   BFT -->|APPROVE Quorum| HAND[Synthesize Handoff\nWrit · Dossier · Recon · Convoy]
   BFT -->|EQUIVOCATE Detected| FAULT[Isolate Byzantine Fault\nAudit Logged in Witness Chain]
   HAND --> SOV[Sovereign Accepts Handoff\nPotency Bonus on Next Move]
@@ -225,7 +226,7 @@ node tests/e2e/run-e2e.mjs --build
 
 | Concern | Source File |
 | :--- | :--- |
-| Multi-LLM failover router & refusal recovery | `server.ts`, `src/game/llmReframe.ts` |
+| Multi-LLM failover router, refusal recovery & news single-flight cache | `server.ts`, `src/game/llmFailoverRouter.ts`, `src/game/llmReframe.ts`, `src/game/singleFlightCache.ts` |
 | Autonomous Architect, Council of Judges & bug auditor | `src/game/worldArchitect.ts` |
 | Swarm engine, BFT quorum, handoffs & Companion tour | `src/game/swarmEngine.ts`, `src/game/companionGuide.ts`, `src/components/SwarmCommandPanel.tsx` |
 | Language Forge (§17.1) & Operative Cadre | `src/game/languageForgeEngine.ts`, `src/game/operativeEngine.ts` |

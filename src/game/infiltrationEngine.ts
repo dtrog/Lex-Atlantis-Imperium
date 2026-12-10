@@ -26,8 +26,13 @@ export function infiltrateGovernment(
   const nation = campaign.nations.find((n) => n.id === nationId);
   if (!nation) return { state: campaign, ok: false, message: 'Unknown nation.' };
   if (nation.stance === 'subjugated') return { state: campaign, ok: false, message: 'That nation is already ours.' };
+  if ((nation.infiltration ?? 0) >= 100) {
+    return { state: campaign, ok: false, message: `${nation.name}'s government is already fully infiltrated.` };
+  }
   const cost = 120;
-  if (campaign.dinarii < cost) return { state: campaign, ok: false, message: `Requires ${cost} DA.` };
+  if (!Number.isFinite(campaign.dinarii) || campaign.dinarii < cost) {
+    return { state: campaign, ok: false, message: `Requires ${cost} DA.` };
+  }
 
   const depth = clamp((nation.infiltration ?? 0) + 18, 0, 100);
   return {

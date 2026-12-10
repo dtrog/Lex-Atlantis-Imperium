@@ -112,6 +112,22 @@ test('sabotage marks exactly one plant, preserves the others, and does not mutat
   assert.equal(state.powerPlants[1], originalSecondPlant);
 });
 
+test('a sabotage roll never strikes an already-sabotaged plant twice', () => {
+  const state = mkCampaign({
+    cycle: 7,
+    energyStockpile: 60,
+    dominance: 50,
+    powerPlants: [
+      { ...plant('plant_a', 'Helios Array'), sabotaged: true },
+      { ...plant('plant_b', 'Aurora Core'), sabotaged: true },
+    ],
+  });
+  const next = stepInfrastructureThreats(state);
+  assert.equal(next.energyStockpile, 40, 'the raiders hit a data sanctuary instead');
+  assert.equal(next.dominance, 48);
+  assert.match(next.markusBriefing, /sanctuary/i);
+});
+
 test('a breached sanctuary drains at most 20 energy and lowers dominance by 2', () => {
   const state = mkCampaign({ cycle: 3, energyStockpile: 60, dominance: 50 });
   const next = stepInfrastructureThreats(state);

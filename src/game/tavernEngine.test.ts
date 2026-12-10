@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import { initialSpouseState } from './spouseDynamics';
-import { buyTavernStock, ensureTavern, serveDrink, stepTavern, treatAlcoholism } from './tavernEngine';
+import { buyTavernStock, ensureTavern, initialTavernState, serveDrink, setDrinkPrice, stepTavern, treatAlcoholism } from './tavernEngine';
 import type { AutonomousAgent, CampaignState, Slave } from './types';
 
 const PROFILE = {
@@ -82,4 +82,38 @@ test('restocking with a non-finite quantity cannot poison the treasury with NaN'
   assert.ok(Number.isFinite(restocked.state.dinarii), 'dinarii stays finite');
   assert.equal(restocked.state.dinarii, campaign.dinarii);
   assert.equal(restocked.state.tavernState!.stock, campaign.tavernState!.stock);
+});
+
+test('the bartender can set the drink price, bounded and finite', () => {
+  const campaign = ensureTavern({ ...createInitialCampaign(PROFILE), dinarii: 1000 });
+
+  const priced = setDrinkPrice(campaign, 20);
+  assert.equal(priced.ok, true);
+  assert.equal(priced.state.tavernState!.pricePerDrink, 20);
+
+  // Sales and pours both use the board price.
+  const poured = serveDrink(priced.state, 'player');
+  assert.equal(poured.ok, true);
+  assert.equal(poured.state.dinarii, campaign.dinarii + 20);
+  assert.equal(poured.state.tavernState!.pricePerDrink, 20);
+
+  for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, 0, -5, 999]) {
+    const rejected = setDrinkPrice(campaign, bad);
+    assert.equal(rejected.ok, false, `price ${bad} is rejected`);
+    assert.equal(rejected.state.tavernState!.pricePerDrink, campaign.tavernState!.pricePerDrink);
+  }
+});
+
+test('a forged non-finite tavern price cannot poison the treasury', () => {
+  const base = ensureTavern({ ...createInitialCampaign(PROFILE), dinarii: 1000, cycle: 2 });
+  const forged = {
+    ...base,
+    tavernState: { ...initialTavernState(), pricePerDrink: Number.NaN, stock: Number.NaN, regulars: Number.NaN, lastStepCycle: 0 },
+  };
+
+  const stepped = stepTavern(forged);
+  assert.ok(Number.isFinite(stepped.dinarii), 'dinarii stays finite after a corrupt step');
+  assert.ok(Number.isFinite(stepped.tavernState!.revenue), 'revenue stays finite');
+  assert.ok(Number.isFinite(stepped.tavernState!.stock), 'stock stays finite');
+  assert.equal(stepped.tavernState!.pricePerDrink, 8, 'a corrupt price falls back to the house default');
 });

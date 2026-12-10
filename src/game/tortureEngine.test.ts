@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import {
+  applyTortureAct,
   capturePrisoner,
+  gradeTortureActFallback,
   interrogatePrisoner,
   makeExample,
   TORTURE_TECHNIQUES,
+  type TortureActResult,
 } from './tortureEngine';
 import { computeBrands } from './deedsEngine';
 import type { CampaignState } from './types';
@@ -136,4 +139,42 @@ test('the bred war-stock can be loosed on prisoners for interrogation', async ()
   const bredReward = bred.state.dinarii - state.dinarii;
   assert.ok(bredReward > plainReward, 'a bred beast extracts more intelligence');
   assert.ok(computeBrands(plain.state).includes('Torturer'));
+});
+
+test('corrupt prisoner or beast numbers cannot mint NaN Denarii', async () => {
+  const { beastInterrogation } = await import('./tortureEngine');
+  const base: CampaignState = createInitialCampaign(PROFILE);
+  const nation = base.nations.find((n) => n.stance === 'hostile')!;
+  const captured = capturePrisoner(base, nation.id, 'siege');
+  const prisoner = { ...captured.prisoners[0], infoValue: Number.NaN };
+  const state: CampaignState = { ...captured, currentOfficeId: 'imperator', prisoners: [prisoner] };
+
+  const interrogated = interrogatePrisoner(state, prisoner.id, 'aether_coil');
+  assert.equal(interrogated.ok, true, interrogated.message);
+  assert.ok(Number.isFinite(interrogated.state.dinarii), 'the reward stays finite');
+  assert.ok(
+    interrogated.state.atrocityDebts!.some((d) => d.kind === 'torture' && Number.isFinite(d.severity)),
+    'the atrocity severity stays finite'
+  );
+
+  const beast = { ...state.pets[0], stats: { ...state.pets[0].stats, attack: Number.NaN }, generation: Number.NaN };
+  const beastState: CampaignState = { ...state, pets: [beast], prisoners: [captured.prisoners[0]] };
+  const res = beastInterrogation(beastState, captured.prisoners[0].id, beast.id);
+  assert.equal(res.ok, true, res.message);
+  assert.ok(Number.isFinite(res.state.dinarii), 'beast interrogation stays finite');
+});
+
+test('applyTortureAct is once per cycle — no free-money loop', () => {
+  const base = createInitialCampaign(PROFILE);
+  const state: CampaignState = { ...base, currentOfficeId: 'torturer', dinarii: 1000 };
+  const nation = state.nations[0];
+  const result: TortureActResult = gradeTortureActFallback('flay, burn and wheel the prisoner publicly');
+
+  const first = applyTortureAct(state, nation.id, result);
+  assert.equal(first.ok, true);
+  assert.ok(first.state.dinarii > 1000);
+
+  const second = applyTortureAct(first.state, nation.id, result);
+  assert.equal(second.ok, false, 'a second act in the same cycle is refused');
+  assert.equal(second.state.dinarii, first.state.dinarii, 'no repeat payout');
 });

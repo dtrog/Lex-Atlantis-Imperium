@@ -471,7 +471,10 @@ export function interactWithCitizen(
   let nextDebt = campaign.alignment.ethicalDebt;
   let nextAffinity = agent.relationship.affinity;
   let nextFavors = agent.relationship.owedFavors;
-  let nextMissionProgress = agent.activeMission.progress;
+  // A truncated save may omit the mission record or carry a non-finite
+  // progress; keep the ledger finite instead of propagating NaN.
+  const agentMission = agent.activeMission;
+  let nextMissionProgress = Number.isFinite(agentMission?.progress) ? agentMission!.progress : 0;
   const nextSkills: CivicSkills = { ...campaign.civicSkills };
   const nextStats = { ...campaign.stats };
   let summary = '';
@@ -502,11 +505,14 @@ export function interactWithCitizen(
     headline = `Veritas Donation (§A.2) to ${agent.name}`;
     summary = `Donated ${cost} Veritas Denarii to ${agent.name}'s civic fund (+15 Affinity, +14 Ethical Score, -2 Ethical Debt).`;
   } else if (action === 'aid_mission') {
+    if (!agentMission) {
+      return { state: campaign, success: false, summary: `${agent.name} has no active mission to aid.` };
+    }
     nextAffinity = clampAff(nextAffinity + 14);
     nextEthical = clampEthics(nextEthical + 7);
     nextMissionProgress = Math.min(99, nextMissionProgress + 25);
     headline = `Civic Aid Rendered to ${agent.name}`;
-    summary = `You assisted ${agent.name} with "${agent.activeMission.title}" (+25% Mission Progress, +14 Affinity, +7 Ethical Score).`;
+    summary = `You assisted ${agent.name} with "${agentMission.title}" (+25% Mission Progress, +14 Affinity, +7 Ethical Score).`;
   } else if (action === 'swear_bond') {
     if (agent.relationship.affinity < 50) {
       return {
@@ -651,7 +657,9 @@ export function interactWithCitizen(
         a.id === agentId
           ? {
               ...a,
-              activeMission: { ...a.activeMission, progress: nextMissionProgress },
+              activeMission: agentMission
+                ? { ...agentMission, progress: nextMissionProgress }
+                : a.activeMission,
               relationship: {
                 affinity: nextAffinity,
                 bondStatus: computeBondStatus(nextAffinity),
@@ -1109,6 +1117,10 @@ export function welcomeHeir(
     charisma: clampStat(Math.round(4 + focusStats[doctrineFocus].charisma + playerStats.charisma / 3)),
     cunning: clampStat(Math.round(4 + focusStats[doctrineFocus].cunning + playerStats.cunning / 3)),
     resilience: clampStat(Math.round(4 + focusStats[doctrineFocus].resilience + playerStats.resilience / 3)),
+    // Fortune is inherited from both bloodlines (missing legacy values default to 6).
+    luck: clampStat(
+      Math.round(((playerStats.luck ?? 6) + (spouse?.stats?.luck ?? 6)) / 2)
+    ),
   };
   const heirGender: 'male' | 'female' = campaign.dynasty.heirs.length % 2 === 0 ? 'female' : 'male';
 
@@ -1257,6 +1269,19 @@ export function ascendAsHeir(
 ): { state: CampaignState; ok: boolean; message: string } {
   const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
   if (!heir) return { state: campaign, ok: false, message: 'Heir not found in lineage.' };
+
+  // Designation is a real gate, not a badge. Legacy saves written before the
+  // flag was meaningful may have no designated heir at all; those still ascend
+  // freely so they are never bricked. Once a Heres Designatus exists, only that
+  // heir may receive the mantle.
+  const hasDesignatedHeir = campaign.dynasty.heirs.some((h) => h.isDesignatedHeir === true);
+  if (hasDesignatedHeir && !heir.isDesignatedHeir) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `${heir.name} is not the Heres Designatus. Designate this heir before passing the mantle.`,
+    };
+  }
 
   const ancestorRecord = {
     id: `anc_${Date.now()}`,

@@ -74,6 +74,64 @@ test('selling an heir credits DA and removes them from the dynasty', () => {
   assert.ok(res.state.deeds.some((d) => d.kind === 'fratricide'));
 });
 
+test('selling a family member clears their asylum record with them', () => {
+  const base = withSpouse(createInitialCampaign(PROFILE));
+  const heirId = 'heir_sale_augustus';
+  const spouseAgentId = 'agent_livia';
+  const withRecords: CampaignState = {
+    ...base,
+    asylumInmates: [
+      {
+        id: 'asylum_heir_1',
+        name: 'Augustus Minor',
+        originKind: 'heir',
+        originId: heirId,
+        psyche: 0,
+        disorder: 'Mental breakdown',
+        criminalRecord: 20,
+        institutionalized: true,
+        enslaved: false,
+        tortured: false,
+        committedCycle: 0,
+      },
+      {
+        id: 'asylum_spouse_1',
+        name: 'Livia',
+        originKind: 'spouse',
+        originId: spouseAgentId,
+        psyche: 20,
+        disorder: 'Domestic derangement',
+        criminalRecord: 30,
+        institutionalized: true,
+        enslaved: false,
+        tortured: false,
+        committedCycle: 0,
+      },
+    ],
+  };
+
+  const soldHeir = sellFamilyMember(withRecords, 'heir', heirId);
+  assert.equal(soldHeir.ok, true);
+  assert.equal(
+    soldHeir.state.asylumInmates.some((inmate) => inmate.originId === heirId),
+    false,
+    'the sold heir no longer lingers as an asylum inmate'
+  );
+
+  const soldSpouse = sellFamilyMember(withRecords, 'spouse');
+  assert.equal(soldSpouse.ok, true);
+  assert.equal(
+    soldSpouse.state.asylumInmates.some((inmate) => inmate.originId === spouseAgentId),
+    false,
+    'the sold spouse no longer lingers as an asylum inmate'
+  );
+  assert.equal(
+    soldSpouse.state.asylumInmates.some((inmate) => inmate.originId === heirId),
+    true,
+    'other inmates are untouched'
+  );
+});
+
 test('selling the spouse credits DA and clears the matrimonium', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const res = sellFamilyMember(base, 'spouse');

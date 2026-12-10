@@ -1,7 +1,7 @@
 import { appendCulturaeEvent } from './culturaeEngine';
-import { VETTING_INQUIRIES } from './polityEngine';
+import { resolveVettingInquiries, VETTING_INQUIRIES } from './polityEngine';
 import { computeSwarmCohesion, deriveAgentSpecialization, enrichAgentsWithSpecializations } from './swarmEngine';
-import { ENDINGS } from './data';
+import { ENDINGS, INITIAL_NATIONS } from './data';
 import {
   ArchitectFeatureEffect,
   ArchitectProposal,
@@ -33,14 +33,9 @@ const VALID_EFFECTS: ArchitectFeatureEffect[] = [
   'shadow_network',
 ];
 
-const VALID_NATIONS = [
-  'europa',
-  'north_atlantic',
-  'mediterranean',
-  'eurasia',
-  'pacific',
-  'southern_dominion',
-];
+// Single-sourced from the campaign map so newly added theaters are never
+// silently reset to Europa by the Architect sanitizer.
+const VALID_NATIONS = INITIAL_NATIONS.map((nation) => nation.id);
 
 const VALID_SLOTS: ItemSlot[] = ['weapon', 'armor', 'relic', 'aiCore'];
 const VALID_RARITIES: ItemRarity[] = ['Common', 'Rare', 'Epic', 'Imperial Relic'];
@@ -163,6 +158,15 @@ export function applyArchitectProposal(
   campaign: CampaignState,
   proposal: ArchitectProposal
 ): { state: CampaignState; summary: string } {
+  // A double-click, retry, or replayed proposal must not mint a second agent,
+  // relic, or lore entry from the same ratification.
+  const prior = (campaign.architectHistory ?? []).find((entry) => entry.id === proposal.id);
+  if (prior) {
+    return {
+      state: campaign,
+      summary: `"${proposal.proposalTitle}" was already ratified in Cycle ${prior.appliedCycle}; no second rewrite was applied.`,
+    };
+  }
   let nextAgents = [...campaign.autonomousAgents];
   const appliedParts: string[] = [];
 
@@ -327,46 +331,53 @@ export function triggerInstalledFeature(
   if (!feat || !feat.enabled) {
     return { state: campaign, ok: false, message: 'Installed feature is unavailable or disabled.' };
   }
-  if (feat.lastUsedCycle === campaign.cycle) {
+  if (feat.lastUsedCycle >= campaign.cycle) {
     return {
       state: campaign,
       ok: false,
       message: `"${feat.title}" already invoked this cycle. Advance to the next Global Cycle to reuse.`,
     };
   }
-  if (campaign.dinarii < feat.dinariiCost) {
+  // A corrupt/hand-edited feature record must not inject NaN into the treasury.
+  const magnitude = Number.isFinite(feat.magnitude) ? Math.max(0, feat.magnitude) : 0;
+  const cost = Number.isFinite(feat.dinariiCost) ? Math.max(0, feat.dinariiCost) : 0;
+  if (!Number.isFinite(campaign.dinarii) || campaign.dinarii < cost) {
     return {
       state: campaign,
       ok: false,
-      message: `Need ${feat.dinariiCost} DA to invoke "${feat.title}".`,
+      message: `Need ${cost} DA to invoke "${feat.title}".`,
     };
   }
 
   let next = {
     ...campaign,
-    dinarii: campaign.dinarii - feat.dinariiCost,
+    dinarii: campaign.dinarii - cost,
   };
   let effectNote = '';
 
   switch (feat.effectType) {
     case 'treasury_dividend': {
-      const gain = feat.magnitude * 20;
-      next = { ...next, dinarii: next.dinarii + gain, amsTreasury: next.amsTreasury + Math.round(gain * 0.25) };
+      const gain = magnitude * 20;
+      next = {
+        ...next,
+        dinarii: next.dinarii + gain,
+        amsTreasury: (next.amsTreasury ?? 0) + Math.round(gain * 0.25),
+      };
       effectNote = `+${gain} DA treasury dividend harvested.`;
       break;
     }
     case 'dominance_surge': {
-      const gain = clamp(Math.round(feat.magnitude * 0.7), 3, 10);
+      const gain = clamp(Math.round(magnitude * 0.7), 3, 10);
       next = {
         ...next,
         dominance: clamp(next.dominance + gain, 0, 100),
-        oppositionPower: clamp(next.oppositionPower - Math.round(gain * 0.7), 0, 100),
+        oppositionPower: clamp((next.oppositionPower ?? 50) - Math.round(gain * 0.7), 0, 100),
       };
       effectNote = `+${gain}% Imperial Dominance & reduced global opposition.`;
       break;
     }
     case 'sanctuary_overclock': {
-      const cores = clamp(Math.ceil(feat.magnitude / 4), 1, 4);
+      const cores = clamp(Math.ceil(magnitude / 4), 1, 4);
       next = {
         ...next,
         resources: {
@@ -379,23 +390,23 @@ export function triggerInstalledFeature(
       break;
     }
     case 'ethics_shield': {
-      const boost = clamp(feat.magnitude, 4, 16);
+      const boost = clamp(magnitude, 4, 16);
       next = {
         ...next,
         ethicalScore: clamp(next.ethicalScore + boost, -100, 100),
         alignment: {
           ...next.alignment,
-          ethicalDebt: Math.max(0, next.alignment.ethicalDebt - 3),
+          ethicalDebt: Math.max(0, (next.alignment.ethicalDebt ?? 0) - 3),
         },
       };
       effectNote = `+${boost} Ethical Standing & -3 Ethical Debt under Codex Morum.`;
       break;
     }
     case 'arena_glory': {
-      const xpGain = feat.magnitude * 15;
+      const xpGain = magnitude * 15;
       next = {
         ...next,
-        xp: next.xp + xpGain,
+        xp: (next.xp ?? 0) + xpGain,
         dominance: clamp(next.dominance + 3, 0, 100),
       };
       effectNote = `+${xpGain} XP & +3% Dominance from Amphitheatrum spectacle.`;
@@ -406,12 +417,17 @@ export function triggerInstalledFeature(
         ...next,
         nations: next.nations.map((n) => ({
           ...n,
-          regulatoryGrip: clamp(n.regulatoryGrip - clamp(Math.round(feat.magnitude * 0.8), 4, 14), 0, 100),
+          regulatoryGrip: clamp(n.regulatoryGrip - clamp(Math.round(magnitude * 0.8), 4, 14), 0, 100),
         })),
       };
       effectNote = `Weakened foreign regulatory grip across all global theaters.`;
       break;
     }
+  }
+
+  if (!effectNote) {
+    // Unknown/corrupt effect ids must not silently consume DA.
+    return { state: campaign, ok: false, message: 'Unknown installed-feature effect.' };
   }
 
   next = {
@@ -433,6 +449,25 @@ export function uninstallInstalledFeature(
     ...campaign,
     installedFeatures: (campaign.installedFeatures ?? []).filter((f) => f.id !== featureId),
   };
+}
+
+/**
+ * §9999.9999 — a won duel alone never seals citizenship. The live docket must
+ * resolve to one inquiry per canonical pillar (polityEngine's fallback repairs
+ * empty/truncated dockets) and every inquiry on it must be passed. This closes
+ * the `0 >= 0` empty-docket bypass that let a fabricated save promote itself.
+ */
+function vettingDocketReady(campaign: CampaignState): boolean {
+  if (campaign.vetting.completed || !campaign.vetting.duelWon) return false;
+  const docket = resolveVettingInquiries(campaign);
+  const canonicalPillars = new Set(VETTING_INQUIRIES.map((q) => q.pillar));
+  const docketPillars = new Set(docket.map((q) => q.pillar));
+  if (canonicalPillars.size === 0 || docketPillars.size !== canonicalPillars.size) return false;
+  for (const pillar of canonicalPillars) {
+    if (!docketPillars.has(pillar)) return false;
+  }
+  const passed = new Set(campaign.vetting.passedInquiryIds);
+  return docket.every((inquiry) => passed.has(inquiry.id));
 }
 
 /**
@@ -474,10 +509,105 @@ export function diagnoseCampaignState(campaign: CampaignState): StateAnomaly[] {
   }
 
   if (
-    !campaign.vetting.completed &&
-    campaign.vetting.duelWon &&
-    campaign.vetting.passedInquiryIds.length >= (campaign.vetting.inquiries ?? VETTING_INQUIRIES).length
+    !Number.isFinite(campaign.stateControl) ||
+    campaign.stateControl < 0 ||
+    campaign.stateControl > 100
   ) {
+    anomalies.push({
+      id: 'anom_state_control',
+      severity: 'warning',
+      field: 'stateControl',
+      description: `State Control (${campaign.stateControl}) is corrupted or outside 0–100.`,
+      fixSummary: 'Clamp the surveillance/State Control meter to [0, 100].',
+    });
+  }
+
+  if (!Number.isFinite(campaign.faithLevel) || campaign.faithLevel < 0 || campaign.faithLevel > 100) {
+    anomalies.push({
+      id: 'anom_faith_level',
+      severity: 'warning',
+      field: 'faithLevel',
+      description: `Faith of Atlantis (${campaign.faithLevel}) is corrupted or outside 0–100.`,
+      fixSummary: 'Clamp the liturgical faith meter to [0, 100].',
+    });
+  }
+
+  if (campaign.imperatorGod && !campaign.religionDeclared) {
+    anomalies.push({
+      id: 'anom_faith_coherence',
+      severity: 'warning',
+      field: 'religionDeclared',
+      description: 'The Imperator is deified while Atlantis is not a declared religion.',
+      fixSummary: 'Restore the creed flag and deification faith floor (§0.1 / §10.1).',
+    });
+  }
+
+  if (
+    campaign.apotheosis?.divusProclaimed &&
+    (!campaign.religionDeclared ||
+      !campaign.imperatorGod ||
+      campaign.endingReached !== 'apotheosis_divus')
+  ) {
+    anomalies.push({
+      id: 'anom_apotheosis_coherence',
+      severity: 'critical',
+      field: 'apotheosis',
+      description: 'A proclaimed Divus campaign is missing its creed, deification, or terminal ending flag.',
+      fixSummary: 'Restore the liturgical flags and the terminal apotheosis_divus ending.',
+    });
+  }
+
+  if (
+    (campaign.markusAttention?.takenOver || campaign.markusTakeover) &&
+    campaign.profile.companionId !== 'markus'
+  ) {
+    anomalies.push({
+      id: 'anom_markus_companion',
+      severity: 'warning',
+      field: 'profile.companionId',
+      description: 'Markus Vellus has taken over, yet the sovereign still carries a rival companion.',
+      fixSummary: 'Lock the companion seat to Markus Vellus (§2.10).',
+    });
+  }
+
+  const badFeature = (campaign.installedFeatures ?? []).find(
+    (f) =>
+      !Number.isFinite(f.magnitude) ||
+      f.magnitude < 0 ||
+      !Number.isFinite(f.dinariiCost) ||
+      f.dinariiCost < 0 ||
+      !Number.isFinite(f.lastUsedCycle)
+  );
+  if (badFeature) {
+    anomalies.push({
+      id: 'anom_feature_numbers',
+      severity: 'warning',
+      field: `installedFeatures.${badFeature.id}`,
+      description: `Installed feature "${badFeature.title}" carries corrupted magnitude, cost, or cooldown values.`,
+      fixSummary: 'Clamp installed-feature numbers to safe finite values.',
+    });
+  }
+
+  const badInmate = (campaign.asylumInmates ?? []).find(
+    (i) =>
+      !Number.isFinite(i.psyche) ||
+      i.psyche < 0 ||
+      i.psyche > 100 ||
+      !Number.isFinite(i.criminalRecord) ||
+      i.criminalRecord < 0 ||
+      i.criminalRecord > 100
+  );
+  if (badInmate) {
+    anomalies.push({
+      id: 'anom_asylum_numbers',
+      severity: 'warning',
+      field: `asylumInmates.${badInmate.id}`,
+      description: `Asylum inmate "${badInmate.name}" carries corrupted psyche or criminal-record numbers.`,
+      fixSummary: 'Clamp asylum psyche and criminal records to [0, 100].',
+    });
+  }
+
+  if (vettingDocketReady(campaign)) {
     anomalies.push({
       id: 'anom_vetting_stuck',
       severity: 'critical',
@@ -656,10 +786,7 @@ export function repairCampaignAnomalies(campaign: CampaignState): {
     };
   }
 
-  const vettingShouldComplete =
-    !campaign.vetting.completed &&
-    campaign.vetting.duelWon &&
-    campaign.vetting.passedInquiryIds.length >= (campaign.vetting.inquiries ?? VETTING_INQUIRIES).length;
+  const vettingShouldComplete = vettingDocketReady(campaign);
 
   const validSpouse =
     campaign.dynasty.spouseAgentId &&
@@ -702,12 +829,43 @@ export function repairCampaignAnomalies(campaign: CampaignState): {
   const mandateValid =
     !campaign.imperialMandate ||
     campaign.dynasty.heirs.some((h) => h.id === campaign.imperialMandate!.childId);
+
+  // ── Doctrine / State Security integrity repairs ─────────────────────────
+  const divusProclaimed = Boolean(campaign.apotheosis?.divusProclaimed);
+  const imperatorGod = campaign.imperatorGod || divusProclaimed;
+  const religionDeclared = campaign.religionDeclared || imperatorGod;
+  let faithLevel = clamp(campaign.faithLevel, 0, 100);
+  if (divusProclaimed) faithLevel = Math.max(faithLevel, 80);
+  else if (imperatorGod) faithLevel = Math.max(faithLevel, 50);
+  const markusTookOver = Boolean(campaign.markusAttention?.takenOver || campaign.markusTakeover);
+  const sanitizedFeatures = (campaign.installedFeatures ?? []).map((f) => ({
+    ...f,
+    magnitude: clamp(f.magnitude, 0, 100),
+    dinariiCost: clamp(f.dinariiCost, 0, 1000),
+    lastUsedCycle: Number.isFinite(f.lastUsedCycle) ? f.lastUsedCycle : 0,
+  }));
+  const sanitizedInmates = (campaign.asylumInmates ?? []).map((i) => ({
+    ...i,
+    psyche: clamp(i.psyche, 0, 100),
+    criminalRecord: clamp(i.criminalRecord, 0, 100),
+  }));
+
   const fixed: CampaignState = {
     ...campaign,
     dinarii: !Number.isFinite(campaign.dinarii) || campaign.dinarii < 0 ? 100 : Math.round(campaign.dinarii),
     dominance: clamp(campaign.dominance, 0, 100),
     oppositionPower: clamp(campaign.oppositionPower, 0, 100),
     ethicalScore: clamp(campaign.ethicalScore, -100, 100),
+    stateControl: clamp(campaign.stateControl, 0, 100),
+    faithLevel,
+    religionDeclared,
+    imperatorGod,
+    endingReached: divusProclaimed ? 'apotheosis_divus' : campaign.endingReached,
+    profile: markusTookOver
+      ? { ...campaign.profile, companionId: 'markus' as const }
+      : campaign.profile,
+    installedFeatures: sanitizedFeatures,
+    asylumInmates: sanitizedInmates,
     vetting: vettingShouldComplete ? { ...campaign.vetting, completed: true } : campaign.vetting,
     currentOfficeId:
       vettingShouldComplete && campaign.currentOfficeId === 'aspirans'

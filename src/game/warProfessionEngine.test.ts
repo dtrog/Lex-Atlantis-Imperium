@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyCombatOutcome, createInitialCampaign } from './strategyEngine';
-import { stepWarProfessions, takeUpWarProfession, warProfessionals } from './warProfessionEngine';
+import { createCombatEncounter } from './combatEngine';
+import {
+  GLADIATOR_PAY,
+  MADCHEN_CONTRACT_BONUS_DA,
+  MADCHEN_CONTRACT_GLORY_BONUS,
+  stepWarProfessions,
+  takeUpWarProfession,
+  warProfessionals,
+} from './warProfessionEngine';
 import type { CampaignState, CombatOutcome, DynastyHeir } from './types';
 
 const PROFILE = {
@@ -109,4 +117,179 @@ test('a completed 3D arena contract credits fights, pay, glory and bloodlust', (
   assert.equal(lostFighter.wins, before.wins, 'a loss does not count as a win');
   assert.equal(lostFighter.injuries, before.injuries + 1);
   assert.equal(lostFighter.glory, before.glory + 1);
+
+  const heirEnlisted = takeUpWarProfession(withHeir(), 'gladiator', 'heir', 'heir_war').state;
+  const heirSettled = applyCombatOutcome(heirEnlisted, outcome);
+  assert.equal(
+    warProfessionals(heirSettled)[0].fights,
+    1,
+    'an enlisted heir of any gender also settles the contract'
+  );
+});
+
+test('spectator retinue engagements credit only the professionals who actually deployed', () => {
+  // The sovereign is in the stands; only the enlisted heir takes the sand.
+  let state = takeUpWarProfession(withHeir(), 'gladiator', 'player').state;
+  state = takeUpWarProfession(state, 'gladiator', 'heir', 'heir_war').state;
+  const outcome: CombatOutcome = {
+    victory: true,
+    nationId: '',
+    missionType: 'gladiator_games',
+    turnsTaken: 4,
+    combosTriggered: 0,
+    enemiesDefeated: 1,
+    regulatorsAssassinated: 0,
+    xpEarned: 0,
+    dinariiEarned: 0,
+    lootDrop: null,
+    materialsEarned: {},
+    spectator: true,
+  };
+
+  const after = applyCombatOutcome(state, outcome);
+  const control = applyCombatOutcome({ ...state, warProfessionals: [] }, outcome);
+  const sovereign = warProfessionals(after).find((p) => p.targetKind === 'player')!;
+  const heirPro = warProfessionals(after).find((p) => p.targetKind === 'heir')!;
+  assert.equal(sovereign.fights, 0, 'a sovereign watching from the stands does not settle a contract');
+  assert.equal(heirPro.fights, 1, 'the deployed heir settles her contract');
+  assert.equal(after.dinarii - control.dinarii, GLADIATOR_PAY, 'only the deployed contract is paid');
+
+  // A cinematic spectacle bout deploys no contract retinue at all.
+  const bout: CombatOutcome = {
+    ...outcome,
+    spectatorBout: {
+      category: 'child_ludus',
+      fighter: { kind: 'child', id: 'heir_war', name: 'Aulus Vex', heirId: 'heir_war' },
+    },
+  };
+  const boutAfter = applyCombatOutcome(state, bout);
+  assert.equal(
+    warProfessionals(boutAfter).find((p) => p.targetKind === 'heir')!.fights,
+    0,
+    'spectacle bouts are not enlistment contracts'
+  );
+});
+
+test('a graduated Mädchen earns the elite +30 DA / +5 Glory contract bonus', () => {
+  const enlisted = takeUpWarProfession(withHeir(), 'gladiator', 'heir', 'heir_war').state;
+  const graduated: CampaignState = {
+    ...enlisted,
+    dynasty: {
+      ...enlisted.dynasty,
+      heirs: enlisted.dynasty.heirs.map((h) =>
+        h.id === 'heir_war' ? { ...h, madchen: { enrolled: true, trainingCycles: 4, graduated: true } } : h
+      ),
+    },
+  };
+  const outcome: CombatOutcome = {
+    victory: true,
+    nationId: '',
+    missionType: 'gladiator_games',
+    turnsTaken: 3,
+    combosTriggered: 0,
+    enemiesDefeated: 1,
+    regulatorsAssassinated: 0,
+    xpEarned: 0,
+    dinariiEarned: 0,
+    lootDrop: null,
+    materialsEarned: {},
+  };
+
+  const after = applyCombatOutcome(graduated, outcome);
+  const control = applyCombatOutcome({ ...graduated, warProfessionals: [] }, outcome);
+  const fighter = warProfessionals(after)[0];
+  assert.equal(
+    after.dinarii - control.dinarii,
+    GLADIATOR_PAY + MADCHEN_CONTRACT_BONUS_DA,
+    'the elite Mädchen rates are paid on top of the standard contract'
+  );
+  assert.equal(fighter.glory, 3 + MADCHEN_CONTRACT_GLORY_BONUS);
+
+  const lost = applyCombatOutcome(graduated, { ...outcome, victory: false });
+  assert.equal(
+    warProfessionals(lost)[0].glory,
+    1 + MADCHEN_CONTRACT_GLORY_BONUS,
+    'the glory bonus is part of the contract, not a win-only reward'
+  );
+});
+
+test('a contract whose fighter has left the roster closes as dead', () => {
+  const enlisted = takeUpWarProfession(withHeir(), 'gladiator', 'heir', 'heir_war').state;
+  const orphaned: CampaignState = {
+    ...enlisted,
+    dynasty: { ...enlisted.dynasty, heirs: [] },
+  };
+  const stepped = stepWarProfessions(orphaned);
+  assert.equal(warProfessionals(stepped)[0].status, 'dead');
+});
+
+test('a legacy consort name without an agent id cannot be enlisted', () => {
+  const legacy: CampaignState = {
+    ...withHeir(),
+    dynasty: { ...withHeir().dynasty, spouseName: 'Livia Vex', spouseAgentId: null },
+  };
+  const res = takeUpWarProfession(legacy, 'gladiator', 'spouse');
+  assert.equal(res.ok, false);
+  assert.match(res.message, /no consort/i);
+});
+
+test('an enlisted heir deploys into 3D arena battles but not street brawls', () => {
+  const enlisted = takeUpWarProfession(withHeir(), 'gladiator', 'heir', 'heir_war').state;
+  const nation = enlisted.nations[0];
+
+  const arena = createCombatEncounter(nation, 'gladiator_games', enlisted);
+  const fighter = arena.units.find((u) => u.id === 'ally_heir_war');
+  assert.ok(fighter, 'the enlisted daughter must deploy into the arena');
+  assert.equal(fighter.faction, 'player');
+  assert.equal(fighter.controller, 'npc');
+  assert.equal(fighter.visualArchetype, 'heir');
+  assert.ok(fighter.maxHp > 0 && fighter.attack > 0, 'she must fight with live roster stats');
+
+  const siege = createCombatEncounter(nation, 'siege', enlisted);
+  assert.ok(siege.units.some((u) => u.id === 'ally_heir_war'), 'contracts cover sieges too');
+
+  const brawl = createCombatEncounter(nation, 'brawl', enlisted);
+  assert.equal(
+    brawl.units.some((u) => u.id === 'ally_heir_war'),
+    false,
+    'street brawls are not enlistment contracts'
+  );
+
+  // A graduated Mädchen carries her combat level into the deployed stats.
+  const madchen: CampaignState = {
+    ...enlisted,
+    dynasty: {
+      ...enlisted.dynasty,
+      heirs: enlisted.dynasty.heirs.map((h) =>
+        h.id === 'heir_war'
+          ? { ...h, combatLevel: 3, madchen: { enrolled: true, trainingCycles: 4, graduated: true } }
+          : h
+      ),
+    },
+  };
+  const arenaMadchen = createCombatEncounter(nation, 'gladiator_games', madchen);
+  const madchenFighter = arenaMadchen.units.find((u) => u.id === 'ally_heir_war');
+  assert.ok(
+    (madchenFighter?.attack ?? 0) > (fighter.attack ?? 0),
+    'a graduated Mädchen deploys with stronger stats'
+  );
+
+  // No double deployment when she is also the active battle ally.
+  const doubled: CampaignState = {
+    ...madchen,
+    activeAllySupport: {
+      id: 'heir_war',
+      name: 'Aulus Vex',
+      roleTag: 'Child',
+      source: 'Child' as const,
+      attack: 10,
+      maxHp: 50,
+    },
+  };
+  const arenaDoubled = createCombatEncounter(nation, 'gladiator_games', doubled);
+  assert.equal(
+    arenaDoubled.units.filter((u) => u.id === 'ally_heir_war').length,
+    1,
+    'the same fighter must not deploy twice'
+  );
 });

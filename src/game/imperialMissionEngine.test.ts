@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import {
   acceptImperialMission,
+  acknowledgeMissionResult,
   assessImperialThreat,
   buildImperialMission,
   declineImperialMission,
@@ -114,4 +115,46 @@ test('declining a mission raises the Opposition', () => {
 test('the cycle step issues a mission when the Imperium is under threat', () => {
   const stepped = stepImperialMissions(threatened());
   assert.ok(stepped.assignedMission, 'a mission is pending after the step');
+});
+
+test('the Leash of Threat names the same doctrine target it requires', () => {
+  const mission = buildImperialMission(threatened(), 'agens_in_umbris');
+  const doctrine = mission.objectives.find((o) => o.kind === 'doctrine_spread_at_least')!;
+  assert.equal(doctrine.target, 2);
+  assert.match(doctrine.label, /2 foreign nations/);
+});
+
+test('acknowledging a mission revokes the temporary office authority', () => {
+  const state = threatened();
+  const accepted = acceptImperialMission({ ...state, assignedMission: buildImperialMission(state, 'agens_in_umbris') });
+  assert.ok(accepted.assignedMission, 'mission accepted');
+  assert.equal(accepted.activeAuthorityGrant?.officeId, 'custos_umbrae');
+
+  const completed: CampaignState = {
+    ...accepted,
+    assignedMission: { ...accepted.assignedMission!, status: 'completed' },
+  };
+  const acknowledged = acknowledgeMissionResult(completed);
+  assert.equal(acknowledged.assignedMission, null);
+  assert.equal(acknowledged.activeAuthorityGrant, null, 'the leash ends with the assignment');
+});
+
+test('an unreadable mission is struck from the ledger instead of crashing or paying out', () => {
+  const corrupt = {
+    ...threatened(),
+    assignedMission: {
+      id: 'mission_corrupt',
+      status: 'accepted',
+      objectives: null,
+      deadlineCycle: Number.NaN,
+      assignedCycle: 1,
+    },
+  } as unknown as CampaignState;
+
+  const resolved = resolveImperialMission(corrupt);
+  assert.equal(resolved.assignedMission, null, 'no completion payout for a mission with no objectives');
+  assert.equal(resolved.dinarii, corrupt.dinarii);
+
+  const stepped = stepImperialMissions(corrupt);
+  assert.equal(stepped.assignedMission?.status, 'offered', 'the Chancery issues a fresh, readable mandate');
 });

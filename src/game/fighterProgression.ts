@@ -8,6 +8,7 @@
  * both the arena power rating and tactical-combat deployment.
  */
 import type { CampaignState, CharacterStats } from './types';
+import { madchenGraduateCombatBonus } from './madchenEngine';
 
 export type FighterKind = 'beast' | 'hybrid' | 'child' | 'spouse' | 'slave';
 
@@ -18,14 +19,26 @@ export const ARENA_XP_WIN = 40;
 export const BATTLE_XP_WIN = 30;
 export const BATTLE_XP_LOSS = 10;
 
-/** Level from accumulated XP: 1 + floor(xp / 100). */
+/** Level from accumulated XP: 1 + floor(xp / 100). Non-finite XP is treated as zero. */
 export function fighterLevel(xp: number): number {
-  return 1 + Math.floor(Math.max(0, xp) / XP_PER_LEVEL);
+  const safe = Number.isFinite(xp) ? xp : 0;
+  return 1 + Math.floor(Math.max(0, safe) / XP_PER_LEVEL);
 }
 
 /** Flat power added to attack and maxHp per level gained. */
 export function fighterPowerBonus(level: number): number {
   return Math.round((Math.max(1, level) - 1) * POWER_PER_LEVEL);
+}
+
+/**
+ * Lethality multiplier a defeated fighter inflicts on the victor, consumed later
+ * by combat integration. A graduated Mädchen bites back; consorts and heirs are
+ * the deadliest charges.
+ */
+export function fighterLethality(kind: 'madchen' | 'consort' | 'heir', graduated: boolean): number {
+  if (kind === 'madchen') return graduated ? 0.08 : 0;
+  if (kind === 'consort' || kind === 'heir') return 0.15;
+  return 0;
 }
 
 /** Convert a character's core stats into a baseline attack / HP for combat. */
@@ -45,7 +58,9 @@ interface Leveled {
 }
 
 function withXp<T extends Leveled>(entity: T, xp: number): T {
-  const nextXp = (entity.combatXp ?? 0) + xp;
+  const current =
+    typeof entity.combatXp === 'number' && Number.isFinite(entity.combatXp) ? entity.combatXp : 0;
+  const nextXp = current + xp;
   return { ...entity, combatXp: nextXp, combatLevel: fighterLevel(nextXp) };
 }
 
@@ -56,7 +71,7 @@ export function grantFighterXp(
   id: string,
   xp: number
 ): CampaignState {
-  if (!id || xp <= 0) return campaign;
+  if (!id || !Number.isFinite(xp) || xp <= 0) return campaign;
 
   if (kind === 'beast' || kind === 'hybrid') {
     return {
@@ -124,9 +139,12 @@ export function getFighterCombatStats(
     const heir = campaign.dynasty.heirs.find((h) => h.id === id);
     if (!heir) return null;
     const bonus = fighterPowerBonus(heir.combatLevel ?? 1);
+    const graduateBonus = madchenGraduateCombatBonus(heir);
+    // Old saves predate tutoring: a missing level must not poison combat with NaN.
+    const tutoring = Number.isFinite(heir.tutoringLevel) ? heir.tutoringLevel : 0;
     return {
-      attack: 14 + heir.tutoringLevel * 3 + bonus,
-      maxHp: 52 + heir.tutoringLevel * 8 + bonus,
+      attack: 14 + tutoring * 3 + bonus + graduateBonus,
+      maxHp: 52 + tutoring * 8 + bonus + graduateBonus,
     };
   }
   if (kind === 'spouse') {

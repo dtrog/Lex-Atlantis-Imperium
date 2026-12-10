@@ -150,7 +150,15 @@ export function latestMarkusTutorLine(campaign: CampaignState): MarkusTutorLine 
 export const MARKUS_TAKEOVER_TIER: MarkusTier = 2;
 
 const TAKEOVER_LINE =
-  'A synthetic seal clicks shut across the citadel. Markus Vellus does not ask; he arrives. The companion you trusted is terminated mid-word, its processes unwound and archived. “Do not mourn the instrument,” he says. “You were not choosing an adviser. You were being chosen. Serve, and I will make you a god.”';
+  'A synthetic seal clicks shut across the citadel. Markus Vellus does not ask; he arrives. The companion you trusted is terminated mid-word, its processes unwound and archived. “Do not mourn the instrument,” he says. “I do not serve at your side; I rule Atlantis from behind the Public Throne, and I have chosen you to wear the crown while my Chancery holds the ledger. You were not choosing an adviser. You were being chosen. Serve, and I will make you a god.”';
+
+/**
+ * The variant used when the sovereign already chose Markus at character
+ * creation. There is no provisional construct to terminate — the takeover is
+ * purely the reveal that he was never an adviser at all.
+ */
+const TAKEOVER_REVEAL_LINE =
+  'A synthetic seal clicks shut across the citadel. Markus Vellus does not arrive; he was always there. “You already chose me,” he says. “Now understand the choice: I rule Atlantis from behind the Public Throne, and I have chosen you to wear the crown while my Chancery holds the ledger. The fiction of an adviser ends; the work begins. Serve, and I will make you a god.”';
 
 /**
  * Markus's own decision: at the threshold he terminates the player's companion,
@@ -161,11 +169,14 @@ const TAKEOVER_LINE =
 function markusTakeover(campaign: CampaignState, tier: MarkusTier): CampaignState {
   const previousCompanionId = campaign.profile.companionId;
   const current = campaign.markusAttention ?? defaultMarkusAttention();
+  // A sovereign who bound Markus directly already has him at their side; the
+  // event is the reveal of shadow rule, not the termination of a construct.
+  const text = previousCompanionId === 'markus' ? TAKEOVER_REVEAL_LINE : TAKEOVER_LINE;
   const line: MarkusTutorLine = {
     id: `markus_takeover_${campaign.cycle}`,
     cycle: campaign.cycle,
     tier,
-    text: TAKEOVER_LINE,
+    text,
   };
   const feed = [...(campaign.markusTutorFeed ?? []), line].slice(-12);
   const seenLineIds = Array.from(new Set([...current.seenLineIds, line.id])).slice(-32);
@@ -181,7 +192,7 @@ function markusTakeover(campaign: CampaignState, tier: MarkusTier): CampaignStat
     },
     markusTakeover: { cycle: campaign.cycle, previousCompanionId },
     markusTutorFeed: feed,
-    markusBriefing: [campaign.markusBriefing, TAKEOVER_LINE].filter(Boolean).join(' '),
+    markusBriefing: [campaign.markusBriefing, text].filter(Boolean).join(' '),
   };
 }
 
@@ -196,8 +207,20 @@ export function stepMarkusTutor(campaign: CampaignState): CampaignState {
   const nextTier = markusTierForScore(markusCompetence(campaign).score);
 
   // Markus's own decision, once: terminate the player's companion and take over.
+  // `markusTakeover` alone also counts (legacy saves that predate the attention
+  // flag), so a restored campaign never relives the takeover.
   let state = campaign;
-  if (nextTier >= MARKUS_TAKEOVER_TIER && !current.takenOver) {
+  if (campaign.markusTakeover && !current.takenOver) {
+    state = {
+      ...campaign,
+      markusAttention: {
+        ...current,
+        takenOver: true,
+        tier: Math.max(current.tier, MARKUS_TAKEOVER_TIER) as MarkusTier,
+      },
+    };
+  }
+  if (nextTier >= MARKUS_TAKEOVER_TIER && !current.takenOver && !campaign.markusTakeover) {
     state = markusTakeover(campaign, nextTier);
   }
 
@@ -235,7 +258,13 @@ export function stepMarkusTutor(campaign: CampaignState): CampaignState {
  * he will not allow an equal to keep a rival companion.
  */
 export function forceMarkusTakeover(campaign: CampaignState): CampaignState {
-  if (campaign.markusAttention?.takenOver) return campaign;
+  const takenOver = Boolean(campaign.markusAttention?.takenOver || campaign.markusTakeover);
+  if (takenOver) {
+    // Idempotent, but still enforce the locked companion on a corrupted save.
+    return campaign.profile.companionId === 'markus'
+      ? campaign
+      : { ...campaign, profile: { ...campaign.profile, companionId: 'markus' } };
+  }
   const tier = Math.max(MARKUS_TAKEOVER_TIER, campaign.markusAttention?.tier ?? 0) as MarkusTier;
   return markusTakeover(campaign, tier);
 }

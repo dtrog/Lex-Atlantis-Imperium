@@ -35,8 +35,9 @@ export function createSingleFlightCache<K, V>(limit = 32): SingleFlightCache<K, 
       return values.size;
     },
     run(key, load, shouldCache) {
-      const cached = values.get(key);
-      if (cached !== undefined) return Promise.resolve(cached);
+      // `has` (not a value comparison) so a legitimately cached `undefined`
+      // value is still a hit rather than re-billing the upstream call.
+      if (values.has(key)) return Promise.resolve(values.get(key) as V);
 
       const pending = inFlight.get(key);
       if (pending) return pending;

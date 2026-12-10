@@ -36,6 +36,8 @@ import type {
 } from '../game/types';
 import { CinematicOverlay } from './CinematicOverlay';
 import { ElementIcon, TerrainBadgeIcon } from './GothicIcons';
+import { BOUT_PURSES, BOUT_TITLES } from '../game/combatEngine';
+import { getImperatorMood } from '../game/imperatorTemperament';
 
 export interface CombatArena3DProps {
   combat: CombatState;
@@ -49,6 +51,8 @@ export interface CombatArena3DProps {
   onToggleAdviceHighlight?: () => void;
   onEndTurn: () => void;
   onConcludeCombat: () => void;
+  onSpectacleDose: (substance: 'alcohol' | 'soma' | 'nectar' | 'dust') => void;
+  onSpectacleSabotage: (method: 'chemical' | 'alcohol' | 'comfort') => void;
 }
 
 interface ArenaActor {
@@ -61,6 +65,12 @@ interface ArenaActor {
   markers: THREE.Object3D[];
   selectionRing?: THREE.Mesh;
   defeatedAt?: number;
+}
+
+interface ArenaStadium {
+  update: (dt: number, elapsed: number) => void;
+  dispose: () => void;
+  setImperatorPresent: (present: boolean) => void;
 }
 
 interface SceneCtx {
@@ -79,6 +89,8 @@ interface SceneCtx {
   desiredTarget: THREE.Vector3;
   cameraAnimating: boolean;
   builtTilesSig: string;
+  spectacle: boolean;
+  stadium?: ArenaStadium;
 }
 
 const TILE_PITCH = 2.4;
@@ -546,21 +558,35 @@ function resolvePortraitForUnit(unit: CombatUnit, campaign: CampaignState): stri
   if (unit.id === 'companion') {
     return getCharacterPortrait('companion', { companionId: campaign.profile.companionId });
   }
-  if (unit.id.startsWith('pet_')) {
-    const pet = campaign.pets.find((p) => `pet_${p.id}` === unit.id);
-    return getCharacterPortrait('beast', { species: pet?.species ?? unit.beastArchetype, beastId: unit.id });
+  // Every beast rig gets its beast portrait — including the spectacular card's
+  // wolves, lions and the player's own Venatio companion.
+  if (isBeastCombatUnit(unit)) {
+    const pet = unit.id.startsWith('pet_')
+      ? campaign.pets.find((p) => `pet_${p.id}` === unit.id)
+      : undefined;
+    return getCharacterPortrait('beast', {
+      species: pet?.species ?? unit.beastArchetype ?? unit.name,
+      beastId: unit.id,
+    });
   }
   if (unit.id.startsWith('ally_')) {
-    if (unit.roleTag.toLowerCase().includes('spouse')) {
+    // Resolve by roster id first: spectacle card roleTags ("Atlantis Heir",
+    // "Consort", "Atlantis Mädchen") do not spell "child"/"spouse".
+    const heir = campaign.dynasty.heirs.find((h) => `ally_${h.id}` === unit.id);
+    if (heir) {
+      return getCharacterPortrait('heir', {
+        gender: heir.gender,
+        doctrineFocus: heir.doctrineFocus,
+        madchen: heir.madchen?.enrolled,
+      });
+    }
+    const agentId = unit.id.slice('ally_'.length);
+    const roleTag = unit.roleTag.toLowerCase();
+    if (campaign.dynasty.spouseAgentId === agentId || roleTag.includes('spouse') || roleTag.includes('consort')) {
       return getCharacterPortrait('spouse', { gender: unit.gender });
     }
-    if (unit.roleTag.toLowerCase().includes('child')) {
-      const heir = campaign.dynasty.heirs.find((h) => `ally_${h.id}` === unit.id);
-      return getCharacterPortrait('heir', {
-        gender: heir?.gender ?? unit.gender,
-        doctrineFocus: heir?.doctrineFocus,
-        madchen: heir?.madchen?.enrolled,
-      });
+    if (roleTag.includes('child') || roleTag.includes('heir') || roleTag.includes('mädchen')) {
+      return getCharacterPortrait('heir', { gender: unit.gender });
     }
     return getCharacterPortrait('citizen', { role: unit.visualArchetype });
   }
@@ -570,13 +596,192 @@ function resolvePortraitForUnit(unit: CombatUnit, campaign: CampaignState): stri
   if (unit.id.startsWith('slave_')) {
     return getCharacterPortrait('slave');
   }
-  if (unit.id === 'enemy_arena_lion') {
-    return getCharacterPortrait('beast', { species: 'lion', beastId: unit.id });
-  }
   return getCharacterPortrait('enemy', {
     archetype: unit.visualArchetype ?? unit.archetype,
     id: unit.id,
   });
+}
+
+/**
+ * The Amphitheatrum bowl for cinematic spectacle bouts: tiered grandstands, an
+ * instanced, bobbing crowd, torch pools, and the Imperator's box overlooking the
+ * sand. Self-contained so it can be added to the combat scene without touching
+ * the tactical grid.
+ */
+function buildArenaStadium(
+  scene: THREE.Scene,
+  opts: { imperatorPresent?: boolean } = {}
+): ArenaStadium {
+  const root = new THREE.Group();
+  root.name = 'arena_stadium';
+  scene.add(root);
+
+  const standMat = new THREE.MeshStandardMaterial({ color: 0x241c20, roughness: 0.9, metalness: 0.08 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4a44a, metalness: 0.7, roughness: 0.35 });
+
+  const halfW = 9.4;
+  const halfD = 7.8;
+  const rows = 4;
+
+  // Tiered grandstands ringing the sand.
+  for (let row = 0; row < rows; row += 1) {
+    const out = row * 1.08;
+    const y = 0.44 + row * 0.84;
+    const far = new THREE.Mesh(new THREE.BoxGeometry(2 * halfW + 2.4, 0.8, 1.7), standMat);
+    far.position.set(0, y, -(halfD + out));
+    const near = far.clone();
+    near.position.set(0, y, halfD + out);
+    const left = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.8, 2 * halfD + 2.4), standMat);
+    left.position.set(-(halfW + out), y, 0);
+    const right = left.clone();
+    right.position.set(halfW + out, y, 0);
+    root.add(far, near, left, right);
+  }
+
+  // Instanced crowd: cheap, bobbed and coloured, seated on every grandstand.
+  const crowdSpots: Array<{ x: number; y: number; z: number; ry: number }> = [];
+  for (let row = 0; row < rows; row += 1) {
+    const out = 0.5 + row * 1.08;
+    const y = 0.98 + row * 0.84;
+    const spanW = 2 * halfW - 1.6;
+    const spanD = 2 * halfD - 1.6;
+    const per = 12;
+    for (let i = 0; i < per; i += 1) {
+      const t = (i / (per - 1)) * 2 - 1;
+      crowdSpots.push({ x: t * (spanW / 2), y, z: -(halfD + out), ry: Math.PI });
+      crowdSpots.push({ x: t * (spanW / 2), y, z: halfD + out, ry: 0 });
+      crowdSpots.push({ x: -(halfW + out), y, z: t * (spanD / 2), ry: Math.PI / 2 });
+      crowdSpots.push({ x: halfW + out, y, z: t * (spanD / 2), ry: -Math.PI / 2 });
+    }
+  }
+
+  const bodyGeo = new THREE.CylinderGeometry(0.16, 0.22, 0.62, 6);
+  const headGeo = new THREE.SphereGeometry(0.15, 6, 5);
+  const bodyMat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xc9a07a, roughness: 0.9 });
+  const colours = [0x8c2f36, 0x2a4d6b, 0x6b4a2c, 0x4a2a5a, 0x2f5a4a, 0xa08040];
+  const count = crowdSpots.length;
+  const crowd = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
+  const crowdHeads = new THREE.InstancedMesh(headGeo, headMat, count);
+  const dummy = new THREE.Object3D();
+  const bases: Array<{ x: number; y: number; z: number; phase: number }> = [];
+  for (let i = 0; i < count; i += 1) {
+    const s = crowdSpots[i];
+    dummy.position.set(s.x, s.y, s.z);
+    dummy.rotation.set(0, s.ry, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    crowd.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(s.x, s.y + 0.48, s.z);
+    dummy.updateMatrix();
+    crowdHeads.setMatrixAt(i, dummy.matrix);
+    crowd.setColorAt(i, new THREE.Color(colours[i % colours.length]));
+    bases.push({ x: s.x, y: s.y, z: s.z, phase: (i * 0.73) % (Math.PI * 2) });
+  }
+  crowd.instanceMatrix.needsUpdate = true;
+  crowdHeads.instanceMatrix.needsUpdate = true;
+  if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
+  root.add(crowd, crowdHeads);
+
+  // The Imperator's box on the far side of the bowl.
+  const imperial = new THREE.Group();
+  const platform = new THREE.Mesh(new THREE.BoxGeometry(9, 1.1, 4.2), goldMat);
+  platform.position.set(0, 3.2, -(halfD + 4.4));
+  imperial.add(platform);
+  const canopy = new THREE.Mesh(
+    new THREE.BoxGeometry(9.2, 0.18, 4.4),
+    new THREE.MeshStandardMaterial({ color: 0x3a1a24, metalness: 0.3, roughness: 0.6 })
+  );
+  canopy.position.set(0, 6.5, -(halfD + 4.4));
+  imperial.add(canopy);
+  const postGeo = new THREE.CylinderGeometry(0.18, 0.22, 5.2, 8);
+  for (const x of [-4.2, 4.2]) {
+    for (const z of [-(halfD + 6.2), -(halfD + 2.6)]) {
+      const post = new THREE.Mesh(postGeo, goldMat);
+      post.position.set(x, 5, z);
+      imperial.add(post);
+    }
+  }
+  const throne = new THREE.Mesh(
+    new THREE.BoxGeometry(1.7, 0.22, 1.7),
+    new THREE.MeshStandardMaterial({ color: 0x6b4a1c, metalness: 0.7, roughness: 0.3 })
+  );
+  throne.position.set(0, 4.05, -(halfD + 4.4));
+  imperial.add(throne);
+  const throneBack = new THREE.Mesh(
+    new THREE.BoxGeometry(1.7, 2.2, 0.16),
+    new THREE.MeshStandardMaterial({ color: 0x6b4a1c, metalness: 0.7, roughness: 0.3 })
+  );
+  throneBack.position.set(0, 5.1, -(halfD + 5.2));
+  imperial.add(throneBack);
+  const holo = new THREE.Mesh(
+    new THREE.TorusGeometry(1.0, 0.03, 6, 48),
+    new THREE.MeshBasicMaterial({ color: 0x3ee8d2, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending })
+  );
+  holo.position.set(0, 7.2, -(halfD + 4.4));
+  holo.rotation.x = Math.PI / 2;
+  imperial.add(holo);
+  const boxSpot = new THREE.SpotLight(0xffd9a0, opts.imperatorPresent ? 26 : 7, 20, Math.PI / 7, 0.5, 1.4);
+  boxSpot.position.set(0, 7.6, -(halfD + 2.8));
+  boxSpot.target.position.set(0, 3.7, -(halfD + 4.4));
+  imperial.add(boxSpot, boxSpot.target);
+  root.add(imperial);
+
+  // Torch pools around the stands.
+  const torchLights: THREE.PointLight[] = [];
+  for (const side of [-1, 1]) {
+    for (const t of [-0.7, 0, 0.7]) {
+      const torch = new THREE.PointLight(0xff7b32, 6.5, 12, 1.8);
+      torch.position.set(t * halfW, 3.2, side * halfD);
+      root.add(torch);
+      torchLights.push(torch);
+    }
+  }
+
+  const update = (dt: number, elapsed: number) => {
+    for (let i = 0; i < bases.length; i += 1) {
+      const b = bases[i];
+      const bob = Math.sin(elapsed * 2.4 + b.phase) * 0.055;
+      dummy.position.set(b.x, b.y + bob, b.z);
+      dummy.rotation.set(0, crowdSpots[i].ry + Math.sin(elapsed * 1.7 + b.phase) * 0.18, 0);
+      dummy.updateMatrix();
+      crowd.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(b.x, b.y + 0.48 + bob * 1.15, b.z);
+      dummy.updateMatrix();
+      crowdHeads.setMatrixAt(i, dummy.matrix);
+    }
+    crowd.instanceMatrix.needsUpdate = true;
+    crowdHeads.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < torchLights.length; i += 1) {
+      torchLights[i].intensity = 6.5 + Math.sin(elapsed * 10 + i * 1.7) * 1.5;
+    }
+    holo.rotation.z += dt * 0.9;
+  };
+
+  const dispose = () => {
+    const seen = new Set<THREE.Material>();
+    root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.geometry?.dispose();
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const mat of mats) {
+        if (!mat || seen.has(mat)) continue;
+        seen.add(mat);
+        mat.dispose();
+      }
+    });
+    const parent = root.parent;
+    if (parent) parent.remove(root);
+  };
+
+  return {
+    update,
+    dispose,
+    setImperatorPresent: (present: boolean) => {
+      boxSpot.intensity = present ? 26 : 7;
+    },
+  };
 }
 
 export const CombatArena3D: React.FC<CombatArena3DProps> = ({
@@ -591,6 +796,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   onToggleAdviceHighlight,
   onEndTurn,
   onConcludeCombat,
+  onSpectacleDose,
+  onSpectacleSabotage,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<SceneCtx | null>(null);
@@ -671,6 +878,21 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       setLocalSelectedAbilityId(combat.selectedAbilityId);
     }
   }, [combat.selectedAbilityId]);
+
+  // Spectator engagements resolve themselves: after a short beat on each turn,
+  // the engine runs the enemy phase and the retinue's own actions. Spectacles
+  // hold each turn a beat longer so the crowd can watch — and the sovereign can
+  // still dose a fighter or sabotage the opponent before the next exchange.
+  useEffect(() => {
+    if (!combat.spectator || combat.phase !== 'player') return;
+    const timer = window.setTimeout(
+      () => {
+        onEndTurn();
+      },
+      combat.spectacle ? 1700 : 1900
+    );
+    return () => window.clearTimeout(timer);
+  }, [combat.spectator, combat.phase, combat.turn, combat.spectacle, onEndTurn]);
 
   const setAbility = useCallback(
     (abilityId: string | null) => {
@@ -788,6 +1010,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     const vfx = new CombatVfxManager(scene, { maxActive: 64 });
     const actors = new Map<string, ArenaActor>();
 
+    // Cinematic spectacle bouts run inside the Amphitheatrum bowl: tiered
+    // grandstands, a roaring crowd, and the Imperator's box overlooking the sand.
+    const stadium = combat.spectacle
+      ? buildArenaStadium(scene, {
+          imperatorPresent: Boolean(campaign.imperatorArenaDemand) || (campaign.imperatorWickedness ?? 0) > 35,
+        })
+      : undefined;
+
     const ctx: SceneCtx = {
       scene,
       vfx,
@@ -804,6 +1034,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       desiredTarget: new THREE.Vector3(0, 0.4, 0),
       cameraAnimating: false,
       builtTilesSig: '',
+      spectacle: Boolean(combat.spectacle),
+      stadium,
     };
     sceneRef.current = ctx;
 
@@ -851,8 +1083,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         actor.rig.root.rotation.y += dy * (reduced ? 1 : Math.min(1, dt * 10));
         actor.ctrl.update(dt, clock.elapsed, reduced);
 
-        // Clean up defeated actor after collapse animation finishes
-        if (actor.defeatedAt && now - actor.defeatedAt > 680) {
+        // Clean up defeated actor after collapse animation finishes. Spectacle
+        // bouts keep the fallen body on the sand so the corpse is the show.
+        if (actor.defeatedAt && now - actor.defeatedAt > 680 && !ctx.spectacle) {
           actor.markers.forEach((m) => {
             if (m.parent) m.parent.remove(m);
             disposeObject3D(m);
@@ -863,6 +1096,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         }
       }
 
+      stadium?.update(dt, clock.elapsed);
       vfx.update(dt, reduced);
       controls.update();
       renderFrame();
@@ -977,6 +1211,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         disposeObject3D(ch);
       }
       vfx.dispose();
+      stadium?.dispose();
       disposeObject3D(floor);
       disposeObject3D(arenaBorder);
       renderer.dispose();
@@ -993,11 +1228,20 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     if (!ctx) return;
     const { actors, vfx } = ctx;
 
-    // 1. Rebuild 30 terrain tiles only if layout changes
-    const tilesSig = combat.tiles.map((t) => `${t.x},${t.y}:${t.terrain}`).join('|');
+    // 1. Rebuild 30 terrain tiles only if layout changes. Spectacles skip the
+    // tactical grid entirely — the sand stays a plain stage, like the race track.
+    const tilesSig = combat.spectacle
+      ? 'spectacle'
+      : combat.tiles.map((t) => `${t.x},${t.y}:${t.terrain}`).join('|');
     if (ctx.builtTilesSig !== tilesSig) {
       ctx.builtTilesSig = tilesSig;
-      rebuildTiles(ctx, combat);
+      if (combat.spectacle) {
+        ctx.tilesGroup.clear();
+        ctx.tileOverlays.clear();
+        ctx.tilePickables.length = 0;
+      } else {
+        rebuildTiles(ctx, combat);
+      }
     }
 
     // 2. Reset encounter tracking on new combat
@@ -1451,6 +1695,96 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const xpPct = Math.round((xpIntoLevel / 150) * 100);
   const missionTitle = MISSION_TITLES[combat.missionType] ?? 'Tactical Engagement';
 
+  // --- Spectacle presentation: a full-screen show, like the race ---
+  const SPECTACLE_TITLES: Record<string, { title: string; crowd: string }> = {
+    ludi_asyli: {
+      title: 'Ludi Asyli — the Asylum Games',
+      crowd: 'The tiers howl for ridicule as the mad are led onto the sand.',
+    },
+    captivi_arena: {
+      title: 'Ludi Captivorum — the Captive Games',
+      crowd: 'A blade instead of the block — the mob roars for its last entertainment.',
+    },
+    unterkind_practice: {
+      title: "Ludi Unterkind — the Mädchen's First Blood",
+      crowd: 'Ten thousand citizens hold their breath — first blood is the whole point.',
+    },
+    poultry_spectacle: {
+      title: 'Supplicium Gallinaceum — the Rooster Farce',
+      crowd: 'Starved cockerels and a condemned fool in feathers — the oldest humiliation on the sand.',
+    },
+    beast_venatio: {
+      title: 'The Beast Hunt — Venatio',
+      crowd: 'The mob bays for blood as the beast is loosed against the wild stock.',
+    },
+    child_ludus: {
+      title: "The Child's Trial — Ludi Pueriles",
+      crowd: 'The tiers hush — a child of the house against the lion\u2019s hunger.',
+    },
+    spouse_arena: {
+      title: "The Consort's Duel",
+      crowd: 'The house holds its breath — the consort takes the blade on the sand.',
+    },
+    slave_ludus: {
+      title: 'The Slave Games — Ludi Servorum',
+      crowd: "The mob roars for the slave's steel against the murmillo's shield.",
+    },
+  };
+  const spectacleCard = combat.spectatorBout
+    ? {
+        // Engine titles are the source of truth; the local map supplies the
+        // crowd's line (and a fallback title for any legacy category).
+        title:
+          BOUT_TITLES[combat.spectatorBout.category] ??
+          SPECTACLE_TITLES[combat.spectatorBout.category]?.title ??
+          combat.spectatorBout.category,
+        crowd: SPECTACLE_TITLES[combat.spectatorBout.category]?.crowd ?? '',
+      }
+    : undefined;
+  const showSpectacleHeader = Boolean(combat.spectacle && spectacleCard);
+  const ownFighterKinds = ['beast', 'child', 'spouse', 'slave'] as const;
+  const isOwnSpectacle = combat.spectatorBout
+    ? (ownFighterKinds as readonly string[]).includes(combat.spectatorBout.fighter.kind)
+    : false;
+  // Match the Ludi Cursus presence rule so both arenas agree on the throne's mood.
+  const spectacleImperatorPresent =
+    Boolean(campaign.imperatorArenaDemand) || (campaign.imperatorWickedness ?? 0) > 35;
+  const spectacleMood = getImperatorMood(campaign.imperatorWickedness);
+  const spectacleImperatorLine =
+    spectacleMood === 'sadistic'
+      ? 'The Imperator leans forward, savoring every scream.'
+      : spectacleMood === 'benevolent'
+        ? 'The Imperator watches grimly, hoping it ends quickly.'
+        : 'The Imperator counts the coin against the conscience.';
+  const spectacleFighterLine = combat.spectatorBout
+    ? combat.spectatorBout.victim
+      ? `${combat.spectatorBout.fighter.name} vs ${combat.spectatorBout.victim.name}`
+      : combat.spectatorBout.fighter.name
+    : '';
+  // The engine sabotages the first *living* opponent; the label must name the
+  // same target or the player cannot tell who was poisoned.
+  const spectacleSabotageTargetName =
+    combat.units.find((u) => u.faction === 'enemy' && u.hp > 0)?.name ??
+    combat.units.find((u) => u.faction === 'enemy')?.name ??
+    'the opponent';
+  const spectacleResultLine =
+    combat.phase === 'victory'
+      ? isOwnSpectacle
+        ? 'The crowd roars the house name — the Imperator nods, and the purse is yours.'
+        : 'The crowd roars — blood has been paid, and the Imperator is satisfied.'
+      : combat.phase === 'defeat'
+        ? isOwnSpectacle
+          ? 'The crowd winces as your fighter is carried off — the Imperator looks away.'
+          : 'The sand drinks deep — the Imperator does not flinch.'
+        : undefined;
+  const [spectacleIntro, setSpectacleIntro] = useState<boolean>(Boolean(combat.spectacle));
+  useEffect(() => {
+    if (!combat.spectacle) return;
+    setSpectacleIntro(true);
+    const timer = window.setTimeout(() => setSpectacleIntro(false), 2200);
+    return () => window.clearTimeout(timer);
+  }, [combat.spectacle]);
+
   return (
     <div
       data-testid="combat-arena-3d"
@@ -1458,9 +1792,39 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       data-combat-phase={combat.phase}
       data-combat-turn={combat.turn}
       data-grid-tiles={combat.tiles.length}
-      className="space-y-3 select-none"
+      role={combat.spectacle ? 'dialog' : undefined}
+      aria-modal={combat.spectacle ? true : undefined}
+      className={
+        combat.spectacle
+          ? 'fixed inset-0 z-[70] flex flex-col bg-[#05060a]/96 select-none'
+          : 'space-y-3 select-none'
+      }
     >
-      {/* Top Battlefield Bar */}
+      {showSpectacleHeader && spectacleCard && (
+        /* --- Spectacle header: a show bill, not a battlefield bar --- */
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 border-b border-[#3B322B]">
+          <div>
+            <h2 className="font-display text-lg text-[#F5DBA0]">{spectacleCard.title}</h2>
+            <p className="font-mono-num text-[10px] uppercase tracking-wider text-[#3EE8D2]">
+              {spectacleImperatorPresent ? 'IMPERATOR PRESENT' : 'IMPERATOR ABSENT'} · PURSE{' '}
+              {BOUT_PURSES[combat.spectatorBout!.category] ?? 0} DA ·{' '}
+              {isOwnSpectacle ? 'NON-LETHAL CARD' : 'LETHAL CARD'}
+            </p>
+          </div>
+          <span className="font-mono-num text-[11px] text-[#C89B54]">
+            {combat.phase === 'victory' || combat.phase === 'defeat'
+              ? combat.phase === 'victory'
+                ? 'OFFICIAL RESULT — THE CROWD ROARS'
+                : 'OFFICIAL RESULT — THE SAND IS SILENT'
+              : 'SPECTACLE · '}
+            {combat.phase !== 'victory' && combat.phase !== 'defeat' && (
+              <span className="motion-safe:animate-pulse text-[#F08E8E]">LIVE</span>
+            )}
+          </span>
+        </div>
+      )}
+      {!showSpectacleHeader && (
+      /* Top Battlefield Bar */
       <div className="gothic-panel rounded-md px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#E0B04E]">
@@ -1476,14 +1840,40 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               {combat.phase === 'victory'
                 ? 'Victory — All Hostiles Neutralized'
                 : combat.phase === 'defeat'
-                  ? 'Defeat — Sovereign Fallen'
+                  ? combat.spectatorBout
+                    ? `Defeat — ${combat.spectatorBout.fighter.name} Fell`
+                    : combat.spectator
+                      ? 'Defeat — Your Fighters Fell'
+                      : 'Defeat — Sovereign Fallen'
                   : combat.phase === 'player'
-                    ? 'Your Turn (AP Combat)'
+                    ? combat.spectatorBout
+                      ? `Spectator Sands — ${combat.spectatorBout.fighter.name} Fights for the Crowd`
+                      : combat.spectator
+                        ? 'Spectator Sands — The Retinue Fights'
+                        : 'Your Turn (AP Combat)'
                     : 'Enemy Turn…'}
             </span>
           </div>
           <p className="text-[11px] text-[#A39887] mt-0.5">
-            Click <strong>Move</strong> then click any cyan 3D tile to reposition, select an ability (<strong>1–4</strong>), and click an enemy to strike &amp; detonate Elemental Combos.
+            {combat.spectator ? (
+              combat.spectatorBout ? (
+                <>
+                  The Imperator watches from the stands. {combat.spectatorBout.fighter.name} fights
+                  alone for the crowd's ridicule — a lethal card.
+                </>
+              ) : (
+                <>
+                  The Imperator watches from the stands. Your beast, slave, battle ally and enlisted
+                  professionals resolve each turn themselves.
+                </>
+              )
+            ) : (
+              <>
+                Click <strong>Move</strong> then click any cyan 3D tile to reposition, select an
+                ability (<strong>1–4</strong>), and click an enemy to strike &amp; detonate
+                Elemental Combos.
+              </>
+            )}
           </p>
         </div>
 
@@ -1525,7 +1915,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             </div>
           </div>
 
-          {combat.phase === 'player' ? (
+          {combat.phase === 'player' && !combat.spectator ? (
             <button
               type="button"
               data-testid="combat-end-turn"
@@ -1545,14 +1935,21 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                   : 'bg-[#732B2B] text-[#F5DBA0] hover:bg-[#8C3B3B]'
               }`}
             >
-              {combat.phase === 'victory' ? 'Claim Victory & Loot' : 'Retreat & Regroup'}
+              {combat.spectacle
+                ? combat.phase === 'victory'
+                  ? 'The Crowd Roars — Return to the Arena'
+                  : 'The Sand Is Silent — Return to the Arena'
+                : combat.phase === 'victory'
+                  ? 'Claim Victory & Loot'
+                  : 'Retreat & Regroup'}
             </button>
           )}
         </div>
       </div>
+      )}
 
       {/* Elemental Combo Detonation Banner */}
-      {combat.lastComboBanner && (
+      {!combat.spectacle && combat.lastComboBanner && (
         <div
           role="status"
           data-testid="combat-combo-banner"
@@ -1563,10 +1960,16 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       )}
 
       {/* Main Layout: 8-Col 3D Battlefield + Action Dock | 4-Col Advisor, Radar, Enemy Intent & Chronicle */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        <div className="xl:col-span-8 flex flex-col gap-3 min-w-0">
+      <div className={combat.spectacle ? 'flex-1 flex flex-col min-h-0' : 'grid grid-cols-1 xl:grid-cols-12 gap-4'}>
+        <div className={`${combat.spectacle ? 'flex-1' : 'xl:col-span-8'} flex flex-col gap-3 min-w-0`}>
           {/* 3D WebGL Arena Viewport */}
-          <div className="relative w-full h-[420px] md:h-[490px] rounded-md overflow-hidden border border-[#3B322B] bg-[#0B0A0C]">
+          <div
+            className={
+              combat.spectacle
+                ? 'relative flex-1 min-h-[360px] overflow-hidden'
+                : 'relative w-full h-[420px] md:h-[490px] rounded-md overflow-hidden border border-[#3B322B] bg-[#0B0A0C]'
+            }
+          >
             {webglError ? (
               <div className="w-full h-full flex items-center justify-center p-6 text-center text-xs text-[#C6BAA6]">
                 {webglError} — Use the 6×5 Tactical Coordinate Grid on the right to command your squad.
@@ -1575,6 +1978,60 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               <div ref={containerRef} className="absolute inset-0 cursor-grab active:cursor-grabbing" />
             )}
             <CinematicOverlay intensity={0.45} />
+
+            {/* Spectacle bill: the card, the crowd, and the Imperator's mood */}
+            {combat.spectacle && (
+              <>
+                <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none w-full max-w-3xl px-4 space-y-1 z-10">
+                  <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1.5 font-mono-num text-[11px] text-[#C6BAA6] text-center">
+                    {spectacleCard?.title} · {spectacleFighterLine}
+                  </div>
+                  <div className="bg-[#0B0A0C]/80 border border-[#473A2B] rounded px-3 py-1 text-center">
+                    <div className="font-mono-num text-[10px] text-[#E6C7F5]">{spectacleCard?.crowd}</div>
+                    <div className="font-mono-num text-[10px] text-[#D4A44A] mt-0.5">
+                      {spectacleImperatorLine}
+                    </div>
+                  </div>
+                </div>
+                {spectacleIntro && (
+                  <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#05060a]/75 px-6 text-center">
+                    <div className="font-display text-2xl md:text-4xl text-[#F5DBA0] tracking-widest uppercase">
+                      {spectacleCard?.title}
+                    </div>
+                    <div className="font-mono-num text-[11px] md:text-xs text-[#3EE8D2] mt-3 uppercase tracking-[0.3em]">
+                      {spectacleFighterLine}
+                    </div>
+                    <div className="font-mono-num text-[10px] text-[#A39887] mt-2">
+                      {isOwnSpectacle ? 'Your own blood on the sand — a spectacle card' : 'A lethal card — the sand decides'}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* Spectacle live feed: the recent exchanges, so the crowd can follow */}
+            {combat.spectacle && combat.logs.length > 0 && (
+              <div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-xl space-y-1">
+                {combat.logs.slice(0, 5).map((entry) => (
+                  <div
+                    key={entry.id}
+                    data-testid="spectacle-log-entry"
+                    className={`bg-[#0B0A0C]/82 border border-[#2B241E] rounded px-2 py-0.5 font-mono-num text-[10px] leading-snug ${
+                      entry.tone === 'combo'
+                        ? 'text-[#F5DBA0]'
+                        : entry.tone === 'warning'
+                          ? 'text-[#F08E8E]'
+                          : entry.tone === 'victory'
+                            ? 'text-[#7CE0C9]'
+                            : 'text-[#C6BAA6]'
+                    }`}
+                  >
+                    <span className="text-[#8E8476] mr-1.5">T{entry.turn}</span>
+                    {entry.text}
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Top-left Mode & Attack Preview Pill */}
             <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 z-10">
@@ -1614,7 +2071,70 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             )}
           </div>
 
+          {/* Spectacle interventions: dose your fighter or sabotage the opponent */}
+          {combat.spectacle && combat.phase === 'player' && (
+            <div className="px-5 pb-4 space-y-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#7CE0C9] mr-1">
+                  Dose {combat.spectatorBout?.fighter.name}:
+                </span>
+                {(['alcohol', 'soma', 'nectar', 'dust'] as const).map((substance) => (
+                  <button
+                    key={substance}
+                    type="button"
+                    data-testid={`spectacle-dose-${substance}`}
+                    onClick={() => onSpectacleDose(substance)}
+                    className="px-2.5 py-1 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-[10px] font-display uppercase hover:bg-[#1B3530] transition-colors"
+                  >
+                    {substance}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#F08E8E] mr-1">
+                  Sabotage {spectacleSabotageTargetName}:
+                </span>
+                {(['chemical', 'alcohol', 'comfort'] as const).map((method) => (
+                  <button
+                    key={method}
+                    type="button"
+                    data-testid={`spectacle-sabotage-${method}`}
+                    onClick={() => onSpectacleSabotage(method)}
+                    className="px-2.5 py-1 rounded border border-[#7A3030] bg-[#1F1215] text-[#F08E8E] text-[10px] font-display uppercase hover:bg-[#2A181B] transition-colors"
+                  >
+                    {method}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Spectacle outcome: one action, the sand's verdict */}
+          {combat.spectacle && (combat.phase === 'victory' || combat.phase === 'defeat') && (
+            <div className="px-5 pb-5 flex flex-col items-center gap-2">
+              {spectacleResultLine && (
+                <div className="max-w-2xl text-center">
+                  <div className="font-mono-num text-[11px] text-[#F5DBA0]">{spectacleResultLine}</div>
+                  <div className="font-mono-num text-[10px] text-[#D4A44A] mt-1">{spectacleImperatorLine}</div>
+                </div>
+              )}
+              <button
+                type="button"
+                data-testid="combat-conclude"
+                onClick={onConcludeCombat}
+                className={`px-6 py-2.5 rounded font-display font-bold text-xs uppercase tracking-wider transition-colors ${
+                  combat.phase === 'victory'
+                    ? 'bg-[#D4A44A] text-[#0D0B0E] hover:bg-[#E4B860]'
+                    : 'bg-[#732B2B] text-[#F5DBA0] hover:bg-[#8C3B3B]'
+                }`}
+              >
+                {combat.phase === 'victory' ? 'The Crowd Roars — Return to the Arena' : 'The Sand Is Silent — Return to the Arena'}
+              </button>
+            </div>
+          )}
+
           {/* Squad Unit Cards (Portraits, AP Pips, HP/Shield, Primes) + Ability Dock */}
+          {!combat.spectacle && (
           <div className="gothic-panel rounded-md p-3.5 space-y-3">
             {/* Allied Squad Strip */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -1794,9 +2314,11 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               </div>
             )}
           </div>
+          )}
         </div>
 
         {/* Right 4 Columns: Companion Guidance + Swarm Overwatch + Tactical Coordinate Radar + Enemy Intent + Log */}
+        {!combat.spectacle && (
         <aside className="xl:col-span-4 flex flex-col gap-3">
           {/* Companion Guidance & Swarm Overwatch Panel */}
           <div
@@ -1831,7 +2353,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             )}
 
             <div className="space-y-1.5">
-              {onActivateCompanionBuff && (
+              {!combat.spectator && onActivateCompanionBuff && (
                 <button
                   type="button"
                   data-testid="combat-companion-buff-btn"
@@ -2078,6 +2600,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             )}
           </div>
         </aside>
+        )}
       </div>
     </div>
   );

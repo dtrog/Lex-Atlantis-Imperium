@@ -1,5 +1,6 @@
-import type { ArenaWeaponDef, ArenaWeaponId, BeastCompanion } from './types';
+import type { ArenaWeaponDef, ArenaWeaponId, BeastCompanion, CampaignState } from './types';
 import { HYBRID_MUTATIONS } from './beastLabEngine';
+import { getArenaCircuitRank } from './arenaCircuitEngine';
 
 export const ARENA_WEAPONS: ArenaWeaponDef[] = [
   {
@@ -162,6 +163,27 @@ export function getArenaWeapon(id: ArenaWeaponId): ArenaWeaponDef | undefined {
   return ARENA_WEAPONS.find((w) => w.id === id);
 }
 
+/**
+ * The arena weapon fitted to a fighter. Beast and hybrid loadouts share one
+ * underlying beast id, so a `beast:<id>` fitting must also apply when the same
+ * beast races as a `hybrid:<id>` (and vice versa). The exact key wins.
+ */
+export function arenaWeaponForFighter(
+  campaign: CampaignState,
+  kind: string,
+  id: string
+): ArenaWeaponDef | undefined {
+  if (!id) return undefined;
+  const loadouts = campaign.arenaWeaponLoadouts ?? {};
+  const direct = loadouts[`${kind}:${id}`];
+  if (direct) return getArenaWeapon(direct);
+  if (kind === 'beast' || kind === 'hybrid') {
+    const alternate = loadouts[`${kind === 'beast' ? 'hybrid' : 'beast'}:${id}`];
+    if (alternate) return getArenaWeapon(alternate);
+  }
+  return undefined;
+}
+
 /** A bred beast is a "hybrid" when spliced, cross-bred, or of a hybrid line. */
 export function isHybridBeast(beast: BeastCompanion): boolean {
   const species = beast.species.toLowerCase();
@@ -172,5 +194,78 @@ export function isHybridBeast(beast: BeastCompanion): boolean {
     species.includes('chimera') ||
     HYBRID_MUTATIONS.some((mutation) => muts.includes(mutation))
   );
+}
+
+interface ArenaArmoryResult {
+  state: CampaignState;
+  ok: boolean;
+  message: string;
+}
+
+/**
+ * Buy an arena weapon: pay its cost, record ownership in `arenaArmory` (the
+ * existing "purchased weapons" array), and gate high-circuit gear by rank.
+ */
+export function buyArenaWeapon(campaign: CampaignState, weaponId: ArenaWeaponId): ArenaArmoryResult {
+  const weapon = getArenaWeapon(weaponId);
+  if (!weapon) return { state: campaign, ok: false, message: 'No such arena weapon.' };
+
+  const owned = campaign.arenaArmory ?? [];
+  if (owned.includes(weaponId)) {
+    return { state: campaign, ok: false, message: `${weapon.name} is already in your armory.` };
+  }
+
+  if (weapon.requiresCircuitTier !== undefined) {
+    const tier = getArenaCircuitRank(campaign.arenaRecord).tier;
+    if (tier < weapon.requiresCircuitTier) {
+      return {
+        state: campaign,
+        ok: false,
+        message: `${weapon.name} requires circuit tier ${weapon.requiresCircuitTier} (you are at tier ${tier}).`,
+      };
+    }
+  }
+
+  if (campaign.dinarii < weapon.costDinarii) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `${weapon.name} costs ${weapon.costDinarii} DA (have ${campaign.dinarii}).`,
+    };
+  }
+
+  return {
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - weapon.costDinarii,
+      arenaArmory: [...owned, weaponId],
+    },
+    ok: true,
+    message: `Purchased ${weapon.name} for ${weapon.costDinarii} DA.`,
+  };
+}
+
+/** Fit an owned arena weapon to a fighter loadout. */
+export function equipArenaWeapon(
+  campaign: CampaignState,
+  loadoutKey: string,
+  weaponId: ArenaWeaponId
+): ArenaArmoryResult {
+  if (!loadoutKey) return { state: campaign, ok: false, message: 'No fighter loadout specified.' };
+
+  const owned = campaign.arenaArmory ?? [];
+  if (!owned.includes(weaponId)) {
+    return { state: campaign, ok: false, message: 'You must own a weapon before fitting it.' };
+  }
+
+  const weapon = getArenaWeapon(weaponId);
+  return {
+    state: {
+      ...campaign,
+      arenaWeaponLoadouts: { ...(campaign.arenaWeaponLoadouts ?? {}), [loadoutKey]: weaponId },
+    },
+    ok: true,
+    message: `Fitted ${weapon?.name ?? weaponId} to ${loadoutKey}.`,
+  };
 }
 

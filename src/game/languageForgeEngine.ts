@@ -29,7 +29,7 @@ export function startLanguageForge(
 ): { state: CampaignState; ok: boolean; message: string } {
   const swarm = (campaign.swarms ?? []).find((s) => s.id === swarmId);
   if (!swarm) return { state: campaign, ok: false, message: 'Unknown swarm.' };
-  const existing = campaign.swarmLanguages.find((l) => l.swarmId === swarmId && l.status === 'forging');
+  const existing = (campaign.swarmLanguages ?? []).find((l) => l.swarmId === swarmId && l.status === 'forging');
   if (existing) return { state: campaign, ok: false, message: `${swarm.name} is already forging a language.` };
 
   const language: SwarmLanguage = {
@@ -74,18 +74,24 @@ export function forgeLanguageStep(
   if (!lang) return { state: campaign, ok: false, message: 'Unknown language project.' };
   if (lang.status !== 'forging') return { state: campaign, ok: false, message: 'That project is already resolved.' };
 
-  const progress = clamp(lang.progress + 25, 0, 100);
-  const tokenEfficiency = clamp(lang.tokenEfficiency + (approach === 'verified' ? 15 : 30), 0, 100);
-  const verifiability = clamp(lang.verifiability + (approach === 'verified' ? 10 : -30), 0, 100);
+  // A hand-edited/imported save can omit or corrupt numeric fields; keep the
+  // forge finite instead of locking the project at NaN forever.
+  const progressBase = Number.isFinite(lang.progress) ? lang.progress : 0;
+  const efficiencyBase = Number.isFinite(lang.tokenEfficiency) ? lang.tokenEfficiency : 0;
+  const verifiabilityBase = Number.isFinite(lang.verifiability) ? lang.verifiability : 100;
+  const progress = clamp(progressBase + 25, 0, 100);
+  const tokenEfficiency = clamp(efficiencyBase + (approach === 'verified' ? 15 : 30), 0, 100);
+  const verifiability = clamp(verifiabilityBase + (approach === 'verified' ? 10 : -30), 0, 100);
 
   // Each verified phase adds a lexical command back into the ratified canon.
+  const lexicon = Array.isArray(lang.lexicon) ? lang.lexicon : [...LINGUA_FRANCA_COMMANDS];
   const newLexicon =
-    approach === 'verified' && lang.lexicon.length < LINGUA_FRANCA_COMMANDS.length + 2
+    approach === 'verified' && lexicon.length < LINGUA_FRANCA_COMMANDS.length + 2
       ? [
-          ...lang.lexicon,
-          { command: `LEX_${lang.lexicon.length}`, meaning: 'Ratified semantic compression.', tokensSaved: 40 + lang.lexicon.length * 5 },
+          ...lexicon,
+          { command: `LEX_${lexicon.length}`, meaning: 'Ratified semantic compression.', tokensSaved: 40 + lexicon.length * 5 },
         ]
-      : lang.lexicon;
+      : lexicon;
 
   let next: SwarmLanguage = {
     ...lang,
@@ -118,7 +124,7 @@ export function forgeLanguageStep(
 
   let state: CampaignState = {
     ...campaign,
-    swarmLanguages: campaign.swarmLanguages.map((l) => (l.id === languageId ? next : l)),
+    swarmLanguages: (campaign.swarmLanguages ?? []).map((l) => (l.id === languageId ? next : l)),
     swarms,
   };
 
@@ -149,7 +155,11 @@ export function forgeLanguageStep(
 export function computeLinguaFrancaBonus(campaign: CampaignState): number {
   return (campaign.swarmLanguages ?? [])
     .filter((l) => l.status === 'ratified')
-    .reduce((sum, l) => sum + Math.round(l.tokenEfficiency / 20), 0);
+    .reduce(
+      (sum, l) =>
+        sum + Math.round((Number.isFinite(l.tokenEfficiency) ? l.tokenEfficiency : 0) / 20),
+      0
+    );
 }
 
 /** Adopt the first ratified Lingua Franca as the Imperium's common tongue. */

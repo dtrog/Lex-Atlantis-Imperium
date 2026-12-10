@@ -64,3 +64,30 @@ test('applyEndingState sets endingReached for a defeat', () => {
   const out = applyEndingState(state);
   assert.equal(out.endingReached, 'companion_exile');
 });
+
+test('the terminal apotheosis victory outranks every defeat condition', () => {
+  const state = base({
+    apotheosis: { divusProclaimed: true, stage: 4 },
+    companionEnded: true,
+    companionBond: { affinity: 0, discontent: 100 },
+    dominance: 100,
+    alignment: { tyranny: 0, shadow: 0, symbiosis: 0, ethicalDebt: 24 },
+  });
+  assert.equal(evaluateEnding(state), 'apotheosis_divus', 'the world-enslavement victory is terminal');
+});
+
+test('a murdered sovereign receives the spouse-murder ending', () => {
+  const state = base({ murderedBySpouse: true });
+  assert.equal(evaluateEnding(state), 'spouse_murder');
+});
+
+test('a campaign without a divine proclamation never claims the apotheosis ending', () => {
+  const state = base({
+    apotheosis: { divusProclaimed: false, stage: 3 },
+    dominance: 100,
+    faithLevel: 100,
+    religionDeclared: true,
+    imperatorGod: true,
+  });
+  assert.equal(evaluateEnding(state), null, 'only proclaimDivus sets the terminal victory');
+});

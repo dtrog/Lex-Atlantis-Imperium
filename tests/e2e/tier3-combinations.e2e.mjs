@@ -521,6 +521,85 @@ export function registerTests(register) {
       assert.equal(seq.anyBlank, false, 'Ludi Cursus 3D race track rendered blank');
       await driver.clickButton(/^Close$/i, '[role="dialog"]');
       await driver.waitFor(() => !document.querySelector('[data-testid="race-track-canvas"]'));
+
+      // Spectator sands: the retinue (active war hound) fights without the sovereign
+      await driver.clickSelector('[data-testid="arena-spectator-btn"]');
+      await driver.waitForCombatArenaReady();
+      const spectatorAudit = await driver.cdp.evaluate(() => {
+        const arena = document.querySelector('[data-testid="combat-arena-3d"]');
+        return {
+          missionType: arena?.getAttribute('data-mission-type'),
+          hasHero: Boolean(arena?.querySelector('[data-testid="combat-unit-hero"]')),
+          hasCompanion: Boolean(arena?.querySelector('[data-testid="combat-unit-companion"]')),
+          hasEndTurn: Boolean(arena?.querySelector('[data-testid="combat-end-turn"]')),
+          hasPet: Boolean(
+            Array.from(arena?.querySelectorAll('[data-testid^="combat-unit-"]') ?? []).some((el) =>
+              (el.getAttribute('data-testid') ?? '').startsWith('combat-unit-pet_')
+            )
+          ),
+        };
+      });
+      assert.equal(spectatorAudit.missionType, 'gladiator_games');
+      assert.equal(spectatorAudit.hasHero, false, 'the sovereign must not take the spectator sands');
+      assert.equal(spectatorAudit.hasCompanion, false, 'the companion stays in the stands too');
+      assert.equal(spectatorAudit.hasEndTurn, false, 'spectator battles hide the End Turn control');
+      assert.equal(spectatorAudit.hasPet, true, 'the retinue beast deploys onto the sands');
+
+      // Fast-forward rounds via the Space hotkey until the battle concludes.
+      for (let i = 0; i < 60; i += 1) {
+        const concluded = await driver.cdp.evaluate(() =>
+          Boolean(document.querySelector('[data-testid="combat-conclude"]'))
+        );
+        if (concluded) break;
+        await driver.cdp.keyTap(' ');
+        await sleep(140);
+      }
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="combat-conclude"]')),
+        8000,
+        30,
+        'Spectator battle must auto-resolve to victory or defeat'
+      );
+      await driver.clickSelector('[data-testid="combat-conclude"]');
+      await driver.waitFor(() => !document.querySelector('[data-testid="combat-arena-3d"]'));
+      if (await driver.hasButton(/^Continue$/i)) {
+        await driver.clickButton(/^Continue$/i);
+      }
+      if (await driver.hasButton(/^Return to the Imperium$/i)) {
+        await driver.clickButton(/^Return to the Imperium$/i);
+      }
+
+      // The manual's ridicule cards render with purse + lethality meta; empty
+      // rosters show as disabled cards instead of missing buttons.
+      await driver.clickNavTab(/^Polity$/i);
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      const boutCards = await driver.cdp.evaluate(() => {
+        const read = (id) => {
+          const el = document.querySelector(`[data-testid="${id}"]`);
+          return el
+            ? {
+                exists: true,
+                disabled: Boolean(el.disabled),
+                text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
+              }
+            : { exists: false };
+        };
+        return {
+          asyli: read('arena-bout-asyli'),
+          captivi: read('arena-bout-captivi'),
+          unterkind: read('arena-bout-unterkind'),
+        };
+      });
+      for (const [key, card] of Object.entries(boutCards)) {
+        assert.equal(card.exists, true, `${key} card must render`);
+        assert.match(card.text, /LETHAL/, `${key} card must state its lethality`);
+        assert.match(card.text, /PURSE \d+ DA/, `${key} card must list its purse`);
+      }
+      assert.equal(
+        boutCards.asyli.disabled,
+        true,
+        'the asylum card is disabled while the roster is empty'
+      );
       await driver.clearErrorsAndAssertClean('T3-19');
     },
   });

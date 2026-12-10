@@ -114,9 +114,47 @@ test('exchange energy and tech only with allies', () => {
 
   const tech = { ...state, dinarii: 5000 };
   assert.equal(exchangeTech(tech, hostile.id, 'promethium_bloom').ok, false);
-  const techOk = exchangeTech(tech, allied.id, 'promethium_bloom');
+  const gated = exchangeTech(tech, allied.id, 'promethium_bloom');
+  assert.equal(gated.ok, false, 'licensing cannot bypass the Aether Condenser prerequisite');
+  assert.match(gated.message, /Aether Condenser/i);
+
+  const prepared: CampaignState = { ...tech, researchedTechs: ['aether_condenser'] };
+  const techOk = exchangeTech(prepared, allied.id, 'promethium_bloom');
   assert.equal(techOk.ok, true);
   assert.ok(techOk.state.researchedTechs.includes('promethium_bloom'));
+
+  const convergence = exchangeTech(
+    { ...prepared, dinarii: 5000 },
+    allied.id,
+    'apotheosis_engine'
+  );
+  assert.equal(convergence.ok, false, 'late convergence nodes still need both research lanes');
+});
+
+test('Quantum Gate adds a flat +2 energy per cycle, not +2 per plant', () => {
+  const base: CampaignState = {
+    ...fresh(),
+    energyStockpile: 100,
+    powerPlants: [
+      { id: 'p1', name: 'Promethium Reactor', tier: 2, output: 100, builtCycle: 0 },
+      { id: 'p2', name: 'Promethium Reactor', tier: 2, output: 100, builtCycle: 0 },
+    ],
+  };
+  assert.equal(accrueEnergy(base).energyStockpile, 140, '2 plants × 100 output / 5');
+  const gated: CampaignState = { ...base, researchedTechs: ['quantum_gate'] };
+  assert.equal(accrueEnergy(gated).energyStockpile, 142, 'the trickle is flat across the grid');
+});
+
+test('a corrupt power-plant output contributes zero instead of poisoning the stockpile', () => {
+  const base = fresh();
+  const corrupt: CampaignState = {
+    ...base,
+    energyStockpile: 60,
+    powerPlants: [{ id: 'bad', name: 'Broken Coil', tier: 1, output: Number.NaN, builtCycle: 0 }],
+  };
+  assert.equal(computeEnergyOutput(corrupt), 0);
+  const accrued = accrueEnergy(corrupt);
+  assert.equal(accrued.energyStockpile, 60, 'the stockpile is preserved');
 });
 
 test('covert operations destabilize, corrupt and overthrow nations', () => {
@@ -148,7 +186,17 @@ test('Atlantis doctrine can be spread to foreign AI institutions', () => {
   const state = { ...fresh(), dinarii: 5000 };
   const neutral = state.nations.find((n) => n.stance === 'neutral')!;
 
-  let current = state;
+  // Gate: doctrine cannot be spread without first infiltrating the government.
+  const gated = spreadDoctrine(state, neutral.id);
+  assert.equal(gated.ok, false, 'spreading doctrine without infiltration is blocked');
+  assert.match(gated.message, /infiltration/i);
+
+  let current: CampaignState = {
+    ...state,
+    nations: state.nations.map((n) =>
+      n.id === neutral.id ? { ...n, infiltration: 35 } : n
+    ),
+  };
   let converted = false;
   for (let i = 0; i < 12; i += 1) {
     const res = spreadDoctrine(current, neutral.id);
@@ -158,7 +206,7 @@ test('Atlantis doctrine can be spread to foreign AI institutions', () => {
       break;
     }
   }
-  assert.equal(converted, true, 'sustained doctrine spreads convert a nation');
+  assert.equal(converted, true, 'sustained doctrine spreads convert an infiltrated nation');
 });
 
 test('the tech tree has visible prerequisites and genetic splicing is directly researchable', () => {

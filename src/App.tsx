@@ -41,6 +41,7 @@ import {
   executeNpcAlliesTurn,
   triggerSwarmOverwatch,
 } from './game/combatEngine';
+import { spectacleDose, spectacleSabotage } from './game/spectacleInterventions';
 import {
   acceptSwarmHandoff,
   applyLiveSwarmDeliberation,
@@ -155,6 +156,7 @@ import {
   overthrowGovernment,
   spreadDoctrine,
 } from './game/diplomacyEngine';
+import { fortifyInfrastructure } from './game/infrastructureThreats';
 import {
   startLanguageForge,
   forgeLanguageStep,
@@ -170,6 +172,7 @@ import {
   killSlave,
   sellSlave,
   buySlave,
+  tradeSlave,
 } from './game/slaveEconomyEngine';
 import { sellFamilyMember } from './game/familySale';
 import {
@@ -182,6 +185,7 @@ import {
 } from './game/financeEngine';
 import { capturePrisoner, interrogatePrisoner, makeExample, beastInterrogation, applyTortureAct, TORTURE_TECHNIQUES } from './game/tortureEngine';
 import { spreadPropaganda, applyZersetzung, adjustStateControl } from './game/propagandaEngine';
+import { conductSurveillanceSweep } from './game/stateSecurityEngine';
 import { enslaveInmate, tortureInmate, experimentOnInmate, developWonderWeapon, deployWonderWeapon } from './game/psychwarEngine';
 import { chooseEugenicsTraits, terminateUnfitHeir, enslaveUnfitHeir, terminateUnfitLineage, sentenceUnfitToOrphanage } from './game/eugenicsEngine';
 import { abolishEugenics, emancipateSlaves, democratizeSociety, rehabilitateInmate, humanitarianAid, proposeAlliance, tryOwnOfficers, pardonPrisoners } from './game/benevolenceEngine';
@@ -190,6 +194,7 @@ import { experimentGenetics } from './game/eugenicsGeneticsEngine';
 import { declareAtlantisReligion, declareImperatorGod, proclaimDivus } from './game/religionEngine';
 import { disposeRemains, disposeAllRemains } from './game/undertakerEngine';
 import { takeUpWarProfession } from './game/warProfessionEngine';
+import { buyArenaWeapon, equipArenaWeapon } from './game/arenaGear';
 import { enrollInMadchen } from './game/madchenEngine';
 import { spawnOperative, dismissOperative } from './game/operativeEngine';
 import { trainBeast, breedBeasts } from './game/beastArenaEngine';
@@ -227,6 +232,7 @@ import {
 import {
   ActiveTheater,
   ArchitectProposal,
+  ArenaWeaponId,
   AutonomousMissionKind,
   CampaignState,
   CharacterProfile,
@@ -259,6 +265,27 @@ const DEFAULT_PROFILE: CharacterProfile = {
   traitIds: ['ascetic_jurist', 'silver_tongued'],
 };
 
+/**
+ * Scroll to and briefly highlight the Stage 1 Trial of Spirit panel when a
+ * guided CTA routes the player to Polity during vetting (no sub-tab exists yet,
+ * so the CTA would otherwise land with no visible target).
+ */
+function spotlightVettingTrial() {
+  window.setTimeout(() => {
+    const panel = document.querySelector<HTMLElement>('[data-testid="vetting-trial-panel"]');
+    if (!panel) return;
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const originalOutline = panel.style.outline;
+    const originalOffset = panel.style.outlineOffset;
+    panel.style.outline = '2px solid #D4A44A';
+    panel.style.outlineOffset = '4px';
+    window.setTimeout(() => {
+      panel.style.outline = originalOutline;
+      panel.style.outlineOffset = originalOffset;
+    }, 1600);
+  }, 60);
+}
+
 export default function App() {
   const autostart =
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('autostart') === '1';
@@ -290,6 +317,9 @@ export default function App() {
   const [diceRoll, setDiceRoll] = useState<{ title: string; result: number; sides: number } | null>(null);
   const lastOfferedMissionRef = useRef<string | null>(null);
   const [guidePolityTab, setGuidePolityTab] = useState<'citizens' | 'swarm' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle' | null>(null);
+  // PolityView reports back once it has applied a guided sub-tab, so the request
+  // is one-shot and cannot re-apply over the player's later manual choices.
+  const consumeGuidePolityTab = useCallback(() => setGuidePolityTab(null), []);
   const [interrogation3D, setInterrogation3D] = useState<{ prisonerName: string; techniqueId: string } | null>(null);
   const [zersetzung3D, setZersetzung3D] = useState<{ targetName: string; techniqueId: string; techniqueName: string } | null>(null);
   const [tortureDungeon3D, setTortureDungeon3D] = useState<{ techniqueId?: string } | null>(null);
@@ -514,8 +544,19 @@ export default function App() {
           objective.politySubTab && allowedSubs.includes(objective.politySubTab)
             ? objective.politySubTab
             : null;
-        setGuidePolityTab(safeSub);
+        // Clear first, then set on the next tick: a repeated click on the same
+        // objective must still drive the tab, and a lingering value must not
+        // keep overriding the player's own sub-tab choices.
+        setGuidePolityTab(null);
+        if (safeSub) {
+          window.setTimeout(() => setGuidePolityTab(safeSub), 0);
+        }
         setTheater('polity');
+        // The vetting objective targets the Trial of Spirit panel, which has no
+        // sub-tab yet — scroll to and flash it so the CTA visibly lands.
+        if (!safeSub && deriveProgressionStage(campaign) === 'vetting') {
+          spotlightVettingTrial();
+        }
         return;
       }
       setGuidePolityTab(null);
@@ -523,6 +564,16 @@ export default function App() {
     },
     [campaign, combat]
   );
+
+  // Advance one Imperial Cycle and surface a single in-fiction telegraph when a
+  // deferred atrocity debt (Debitum Cruentum) comes due this cycle, so +Cycle
+  // has a visible consequence instead of silently resolving the debt.
+  const advanceCycle = useCallback(() => {
+    const next = advanceGlobalCycle(campaign);
+    setCampaign(next);
+    const debtDue = (campaign.atrocityDebts ?? []).some((d) => (d.dueCycle ?? 0) <= campaign.cycle + 1);
+    if (debtDue) showToast('A debt came due: the wronged remember.');
+  }, [campaign, showToast]);
 
   const startNewCampaign = useCallback((profile: CharacterProfile) => {
     audioEngine.playSealStamp();
@@ -715,6 +766,140 @@ export default function App() {
     [campaign, demoActive, showToast]
   );
 
+  const launchSpectatorArena = useCallback(() => {
+    if (!demoActive) {
+      const gate = canLaunchCombatMission(campaign, 'gladiator_games');
+      if (!gate.allowed) {
+        showToast(gate.reason ?? 'This combat engagement is not yet unlocked at your current stage.');
+        return;
+      }
+    }
+    const nation = campaign.nations[0];
+    audioEngine.playSealStamp();
+    const encounter = createCombatEncounter(nation, 'gladiator_games', campaign, {
+      spectator: true,
+    });
+    // The retinue fights without the sovereign; allies act on their own from the start.
+    setCombat(executeNpcAlliesTurn(encounter, campaign));
+    setTheater('combat');
+  }, [campaign, demoActive, showToast]);
+
+  const launchSpectatorBout = useCallback(
+    (category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle') => {
+      if (!demoActive) {
+        const gate = canLaunchCombatMission(campaign, 'gladiator_games');
+        if (!gate.allowed) {
+          showToast(gate.reason ?? 'This combat engagement is not yet unlocked at your current stage.');
+          return;
+        }
+      }
+      // Ludi Unterkind prefers the player's own Mädchen for her first kill;
+      // the Unterkind is the victim, not the fighter.
+      const madchen =
+        category === 'unterkind_practice'
+          ? campaign.dynasty.heirs.find((h) => h.madchen?.graduated) ??
+            campaign.dynasty.heirs.find((h) => h.madchen?.enrolled)
+          : undefined;
+      const unterkind = category === 'unterkind_practice' ? (campaign.unterkind ?? [])[0] : undefined;
+      // Supplicium Gallinaceum: the condemned are thrown to the roosters. Any
+      // institutionalized or captive body will do for the crowd's farce.
+      const poultryFighter =
+        category === 'poultry_spectacle'
+          ? campaign.asylumInmates[0]
+            ? { kind: 'asylum' as const, id: campaign.asylumInmates[0].id, name: campaign.asylumInmates[0].name }
+            : campaign.prisoners[0]
+              ? { kind: 'prisoner' as const, id: campaign.prisoners[0].id, name: campaign.prisoners[0].name }
+              : (campaign.unterkind ?? [])[0]
+                ? {
+                    kind: 'unterkind' as const,
+                    id: (campaign.unterkind ?? [])[0].id,
+                    name: (campaign.unterkind ?? [])[0].name,
+                  }
+                : null
+          : null;
+      const fighter =
+        madchen && unterkind
+          ? {
+              kind: 'madchen' as const,
+              id: madchen.id,
+              name: madchen.name,
+              heirId: madchen.id,
+            }
+          : category === 'ludi_asyli' && campaign.asylumInmates[0]
+            ? { kind: 'asylum' as const, id: campaign.asylumInmates[0].id, name: campaign.asylumInmates[0].name }
+            : category === 'captivi_arena' && campaign.prisoners[0]
+              ? { kind: 'prisoner' as const, id: campaign.prisoners[0].id, name: campaign.prisoners[0].name }
+              : category === 'poultry_spectacle'
+                ? poultryFighter
+                : unterkind
+                  ? { kind: 'unterkind' as const, id: unterkind.id, name: unterkind.name }
+                  : null;
+      if (!fighter) {
+        showToast('No one from that roster is available for the sand.');
+        return;
+      }
+      const victim =
+        fighter.kind === 'madchen' && unterkind
+          ? { kind: 'unterkind' as const, id: unterkind.id, name: unterkind.name }
+          : undefined;
+      const nation = campaign.nations[0];
+      audioEngine.playSealStamp();
+      const encounter = createCombatEncounter(nation, 'gladiator_games', campaign, {
+        spectator: true,
+        spectatorBout: { category, fighter, victim },
+      });
+      setCombat(executeNpcAlliesTurn(encounter, campaign));
+      setTheater('combat');
+    },
+    [campaign, demoActive, showToast]
+  );
+
+  const launchOwnFighterBout = useCallback(
+    (category: 'beast_venatio' | 'child_ludus' | 'spouse_arena' | 'slave_ludus', fighterId?: string) => {
+      if (!demoActive) {
+        const gate = canLaunchCombatMission(campaign, 'gladiator_games');
+        if (!gate.allowed) {
+          showToast(gate.reason ?? 'This combat engagement is not yet unlocked at your current stage.');
+          return;
+        }
+      }
+      const fighter =
+        category === 'beast_venatio'
+          ? (() => {
+              const pet = campaign.pets.find((p) => p.id === campaign.activePetId && p.tamed);
+              return pet ? { kind: 'beast' as const, id: pet.id, name: pet.name } : null;
+            })()
+          : category === 'child_ludus'
+            ? (() => {
+                const heir = campaign.dynasty.heirs.find((h) => h.id === fighterId) ?? campaign.dynasty.heirs[0];
+                return heir ? { kind: 'child' as const, id: heir.id, name: heir.name, heirId: heir.id } : null;
+              })()
+            : category === 'spouse_arena'
+              ? (() => {
+                  const agentId = campaign.dynasty.spouseAgentId;
+                  const name = campaign.dynasty.spouseName;
+                  return agentId && name ? { kind: 'spouse' as const, id: agentId, name } : null;
+                })()
+              : (() => {
+                  const slave = campaign.slaves.find((s) => s.id === fighterId) ?? campaign.slaves[0];
+                  return slave ? { kind: 'slave' as const, id: slave.id, name: slave.name } : null;
+                })();
+      if (!fighter) {
+        showToast('No one from your roster is available for the sand.');
+        return;
+      }
+      const nation = campaign.nations[0];
+      audioEngine.playSealStamp();
+      const encounter = createCombatEncounter(nation, 'gladiator_games', campaign, {
+        spectator: true,
+        spectatorBout: { category, fighter },
+      });
+      setCombat(executeNpcAlliesTurn(encounter, campaign));
+      setTheater('combat');
+    },
+    [campaign, demoActive, showToast]
+  );
+
   const handleEndCombatTurn = useCallback(() => {
     if (!combat || combat.phase !== 'player') return;
     audioEngine.playClick();
@@ -765,6 +950,38 @@ export default function App() {
     setCombat(null);
     setTheater(returnTheater);
   }, [combat, campaign]);
+
+  const handleSpectacleDose = useCallback(
+    (substance: 'alcohol' | 'soma' | 'nectar' | 'dust') => {
+      if (!combat) return;
+      const res = spectacleDose(campaign, combat, substance);
+      if (!res.ok) {
+        showToast(res.message);
+        return;
+      }
+      audioEngine.playSealStamp();
+      setCampaign(res.campaign);
+      setCombat(res.combat);
+      showToast(res.message);
+    },
+    [combat, campaign, showToast]
+  );
+
+  const handleSpectacleSabotage = useCallback(
+    (method: 'chemical' | 'alcohol' | 'comfort') => {
+      if (!combat) return;
+      const res = spectacleSabotage(campaign, combat, method);
+      if (!res.ok) {
+        showToast(res.message);
+        return;
+      }
+      audioEngine.playSealStamp();
+      setCampaign(res.campaign);
+      setCombat(res.combat);
+      showToast(res.message);
+    },
+    [combat, campaign, showToast]
+  );
 
   // Global keyboard bindings: Enter/Space on Title, Esc/P Pause, M Mute, 1-4 & Space in Combat
   useEffect(() => {
@@ -1000,7 +1217,7 @@ export default function App() {
                 data-testid="hud-advance-cycle-btn"
                 onClick={() => {
                   audioEngine.playClick();
-                  setCampaign((prev) => advanceGlobalCycle(prev));
+                  advanceCycle();
                 }}
                 title="Advance one Imperial Cycle (process household, stipends & world events)"
                 className="px-1.5 py-0.5 rounded border border-[#5B492A] bg-[#1E1915] text-[9px] uppercase tracking-wider text-[#F5DBA0] hover:border-[#E0B04E] transition-colors"
@@ -1153,6 +1370,7 @@ export default function App() {
             onOpenCompanionGuide={() => setCompanionGuideOpen(true)}
             onOpenImperialBriefing={() => setImperialBriefingOpen(true)}
             externalSubTab={demoActive ? demoPolityTab : guidePolityTab}
+            onExternalSubTabConsumed={demoActive ? undefined : consumeGuidePolityTab}
             onAnswerVetting={(inquiryId, optionIdx) => {
               audioEngine.playClick();
               const res = answerVettingInquiry(campaign, inquiryId, optionIdx);
@@ -1162,6 +1380,9 @@ export default function App() {
             onLaunchVettingDuel={() => launchCombatMission(campaign.nations[0].id, 'vetting_duel')}
             onLaunchAlleyBrawl={() => launchCombatMission(campaign.nations[0].id, 'brawl')}
             onLaunchGladiatorGames={() => launchCombatMission(campaign.nations[0].id, 'gladiator_games')}
+            onLaunchSpectatorArena={launchSpectatorArena}
+            onLaunchSpectatorBout={launchSpectatorBout}
+            onLaunchOwnFighterBout={launchOwnFighterBout}
             onApplyOffice={(officeId: DoctrinalOfficeId, statement: string) => {
               audioEngine.playSealStamp();
               const res = applyForDoctrinalOffice(campaign, officeId, statement);
@@ -1422,6 +1643,13 @@ export default function App() {
                 return res.state;
               });
             }}
+            onTradeSlave={(slaveId, nationId) => {
+              audioEngine.playCoins();
+              const res = tradeSlave(campaign, slaveId, nationId);
+              setCampaign(res.state);
+              showToast(res.message);
+              return { ok: res.ok, message: res.message };
+            }}
             onSellFamilyMember={(kind, id) => {
               audioEngine.playClick();
               const res = sellFamilyMember(campaign, kind, id);
@@ -1651,15 +1879,27 @@ export default function App() {
             }}
             onAbolishEugenics={() => {
               audioEngine.playSealStamp();
-              setCampaign((prev) => abolishEugenics(prev));
+              setCampaign((prev) => {
+                const next = abolishEugenics(prev);
+                if (next !== prev) showToast('The gene-vats fall silent.');
+                return next;
+              });
             }}
             onEmancipateSlaves={() => {
               audioEngine.playSealStamp();
-              setCampaign((prev) => emancipateSlaves(prev));
+              setCampaign((prev) => {
+                const next = emancipateSlaves(prev);
+                if (next !== prev) showToast('The chains are struck.');
+                return next;
+              });
             }}
             onDemocratizeSociety={() => {
               audioEngine.playSealStamp();
-              setCampaign((prev) => democratizeSociety(prev));
+              setCampaign((prev) => {
+                const next = democratizeSociety(prev);
+                if (next !== prev) showToast('The Councils are opened; the shadow recedes.');
+                return next;
+              });
             }}
             onRehabilitateInmate={(inmateId) => {
               audioEngine.playClick();
@@ -1729,6 +1969,22 @@ export default function App() {
               audioEngine.playSealStamp();
               setCampaign((prev) => {
                 const res = takeUpWarProfession(prev, profession, targetKind, targetId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onBuyArenaWeapon={(weaponId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = buyArenaWeapon(prev, weaponId as ArenaWeaponId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onEquipArenaWeapon={(loadoutKey, weaponId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = equipArenaWeapon(prev, loadoutKey, weaponId as ArenaWeaponId);
                 if (!res.ok) showToast(res.message);
                 return res.state;
               });
@@ -2004,7 +2260,7 @@ export default function App() {
             }}
             onAdvanceCycle={() => {
               audioEngine.playClick();
-              setCampaign((prev) => advanceGlobalCycle(prev));
+              advanceCycle();
             }}
           />
         )}
@@ -2086,6 +2342,14 @@ export default function App() {
             onAdjustStateControl={(delta) => {
               audioEngine.playClick();
               setCampaign((prev) => adjustStateControl(prev, delta));
+            }}
+            onSurveillanceSweep={() => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = conductSurveillanceSweep(prev);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
             }}
             onHumanitarianAid={(nationId) => {
               audioEngine.playSealStamp();
@@ -2175,6 +2439,14 @@ export default function App() {
                 return res.state;
               });
             }}
+            onFortifyInfrastructure={() => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = fortifyInfrastructure(prev);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
             onExchangeTech={(nationId, techId) => {
               audioEngine.playSealStamp();
               setCampaign((prev) => {
@@ -2240,7 +2512,7 @@ export default function App() {
             onLaunchMission={(id, type, swarmId) => launchCombatMission(id, type, 0, swarmId)}
             onAdvanceCycle={() => {
               audioEngine.playCoins();
-              setCampaign((prev) => advanceGlobalCycle(prev));
+              advanceCycle();
             }}
             onOpenMapsForNation={(nation) => {
               audioEngine.playClick();
@@ -2314,6 +2586,8 @@ export default function App() {
             }}
             onEndTurn={handleEndCombatTurn}
             onConcludeCombat={handleConcludeCombat}
+            onSpectacleDose={handleSpectacleDose}
+            onSpectacleSabotage={handleSpectacleSabotage}
           />
         )}
 
@@ -2420,6 +2694,13 @@ export default function App() {
             onRepealDictate={(lawId) => {
               audioEngine.playClick();
               setCampaign((prev) => repealImperialDictate(prev, lawId));
+            }}
+            onApplyZersetzung={(targetId, targetKind, techniqueId) => {
+              audioEngine.playClick();
+              const res = applyZersetzung(campaign, targetId, targetKind, techniqueId);
+              setCampaign(res.state);
+              if (!res.ok) showToast(res.message);
+              return { ok: res.ok, message: res.message };
             }}
           />
         )}

@@ -9,6 +9,8 @@ import { getActiveOfficeBonuses } from './polityEngine';
 import { deriveAgentSpecialization } from './swarmEngine';
 import { getFighterCombatStats, FighterKind } from './fighterProgression';
 import { beastAppearance } from './beastLabEngine';
+import { arenaWeaponForFighter } from './arenaGear';
+import { circuitPurseBonus } from './arenaCircuitEngine';
 import {
   BattlefieldTile,
   CampaignState,
@@ -24,6 +26,7 @@ import {
   FloatingEffect,
   MissionType,
   NationState,
+  SpectatorBout,
   SwarmCommsMessage,
   TacticalAdvice,
   TerrainType,
@@ -546,8 +549,14 @@ export function createCombatEncounter(
   nation: NationState,
   missionType: MissionType,
   campaign: CampaignState,
-  options?: { swarmId?: string | null; bonusDinarii?: number }
+  options?: {
+    swarmId?: string | null;
+    bonusDinarii?: number;
+    spectator?: boolean;
+    spectatorBout?: SpectatorBout;
+  }
 ): CombatState {
+  const isSpectator = options?.spectator ?? false;
   const bonuses = getHeroCombatBonuses(campaign);
   const tiles = buildTerrainMap(missionType);
 
@@ -936,9 +945,644 @@ export function createCombatEncounter(
           },
         ];
 
-  const alliedUnits: CombatUnit[] = [heroUnit, companionUnit];
+  // Ridicule bouts field their own opponent cards: wolves and a retiarius for
+  // the asylum, hardened captors for the captives, and a Mädchen cadet for the
+  // Unterkind's "first blood". When the player's own Mädchen takes the sand,
+  // the Unterkind victim faces her alone.
+  if (isSpectator && options?.spectatorBout) {
+    const bout = options.spectatorBout;
+    if (bout.fighter.kind === 'madchen' && bout.victim) {
+      enemies.splice(0, enemies.length, {
+        id: 'enemy_bout_unterkind',
+        name: bout.victim.name,
+        faction: 'enemy',
+        roleTag: 'Unterkind Branded Child',
+        archetype: 'enforcer',
+        visualArchetype: 'heir',
+        gender: 'male',
+        x: 4,
+        y: 2,
+        hp: 26,
+        maxHp: 26,
+        shield: 0,
+        ap: 2,
+        maxAp: 2,
+        attack: 7,
+        armor: 0,
+        moveRange: 2,
+        hasMoved: false,
+        prime: null,
+        stunned: false,
+        abilityIds: [],
+        facing: 'left',
+      });
+    } else {
+      const boutOpponents: Record<SpectatorBout['category'], CombatUnit[]> = {
+      ludi_asyli: [
+        {
+          id: 'enemy_bout_wolf_1',
+          name: 'Starved Arena Wolf',
+          faction: 'enemy',
+          roleTag: 'Asylum Spectacle Beast',
+          archetype: 'enforcer',
+          beastArchetype: 'dire_wolf',
+          x: 4,
+          y: 2,
+          hp: 30,
+          maxHp: 30,
+          shield: 0,
+          ap: 2,
+          maxAp: 2,
+          attack: 13,
+          armor: 1,
+          moveRange: 3,
+          hasMoved: false,
+          prime: null,
+          stunned: false,
+          abilityIds: [],
+          facing: 'left',
+        },
+        {
+          id: 'enemy_bout_wolf_2',
+          name: 'Ravenous Dire Wolf',
+          faction: 'enemy',
+          roleTag: 'Asylum Spectacle Beast',
+          archetype: 'enforcer',
+          beastArchetype: 'dire_wolf',
+          x: 5,
+          y: 1,
+          hp: 30,
+          maxHp: 30,
+          shield: 0,
+          ap: 2,
+          maxAp: 2,
+          attack: 13,
+          armor: 1,
+          moveRange: 3,
+          hasMoved: false,
+          prime: null,
+          stunned: false,
+          abilityIds: [],
+          facing: 'left',
+        },
+        {
+          id: 'enemy_bout_retiarius',
+          name: 'The Retiarius',
+          faction: 'enemy',
+          roleTag: 'Net & Trident Gladiator',
+          archetype: 'sniper',
+          visualArchetype: 'retiarius',
+          x: 5,
+          y: 4,
+          hp: 44,
+          maxHp: 44,
+          shield: 0,
+          ap: 2,
+          maxAp: 2,
+          attack: 13,
+          armor: 2,
+          moveRange: 3,
+          hasMoved: false,
+          prime: 'oiled',
+          stunned: false,
+          abilityIds: [],
+          facing: 'left',
+        },
+      ],
+      captivi_arena: [
+        {
+          id: 'enemy_bout_champion',
+          name: 'Barbarian Champion',
+          faction: 'enemy',
+          roleTag: 'Captive Games Warlord',
+          archetype: 'enforcer',
+          visualArchetype: 'barbarian_warlord',
+          x: 4,
+          y: 2,
+          hp: 56,
+          maxHp: 56,
+          shield: 6,
+          ap: 2,
+          maxAp: 2,
+          attack: 15,
+          armor: 4,
+          moveRange: 2,
+          hasMoved: false,
+          prime: 'charged',
+          stunned: false,
+          abilityIds: [],
+          facing: 'left',
+        },
+        {
+          id: 'enemy_bout_rival',
+          name: 'Rival Captive',
+          faction: 'enemy',
+          roleTag: 'Involuntary Gladiator',
+          archetype: 'enforcer',
+          visualArchetype: 'barbarian_raider',
+          x: 5,
+          y: 0,
+          hp: 44,
+          maxHp: 44,
+          shield: 0,
+          ap: 2,
+          maxAp: 2,
+          attack: 13,
+          armor: 2,
+          moveRange: 3,
+          hasMoved: false,
+          prime: null,
+          stunned: false,
+          abilityIds: [],
+          facing: 'left',
+        },
+        {
+          id: 'enemy_bout_executor',
+          name: 'The Executor',
+          faction: 'enemy',
+          roleTag: 'Arena Executioner',
+          archetype: 'enforcer',
+          visualArchetype: 'murmillo',
+          x: 4,
+          y: 4,
+          hp: 58,
+          maxHp: 58,
+          shield: 10,
+          ap: 2,
+          maxAp: 2,
+          attack: 16,
+          armor: 5,
+          moveRange: 2,
+          hasMoved: false,
+          prime: null,
+          stunned: false,
+          abilityIds: [],
+          facing: 'left',
+        },
+      ],
+      unterkind_practice: [
+        {
+          id: 'enemy_bout_madchen',
+          name: 'Mädchen Cadet',
+          faction: 'enemy',
+          roleTag: 'Atlantis Mädchen Elite Cadet',
+          archetype: 'enforcer',
+          visualArchetype: 'heir',
+          gender: 'female',
+          x: 4,
+          y: 2,
+          hp: 40,
+          maxHp: 40,
+          shield: 6,
+          ap: 2,
+          maxAp: 2,
+          attack: 14,
+          armor: 3,
+          moveRange: 3,
+          hasMoved: false,
+          prime: 'frosted',
+          stunned: false,
+          abilityIds: [],
+          facing: 'left',
+        },
+        {
+          id: 'enemy_bout_retiarius',
+          name: 'Retiarius Trident-Master',
+          faction: 'enemy',
+          roleTag: 'Net & Trident Gladiator',
+          archetype: 'sniper',
+          visualArchetype: 'retiarius',
+          x: 5,
+          y: 0,
+          hp: 44,
+          maxHp: 44,
+          shield: 0,
+          ap: 2,
+          maxAp: 2,
+          attack: 13,
+          armor: 2,
+          moveRange: 3,
+          hasMoved: false,
+          prime: 'oiled',
+          stunned: false,
+          abilityIds: [],
+          facing: 'left',
+        },
+      ],
+      poultry_spectacle: [
+        {
+          id: 'enemy_bout_cockerel_1',
+          name: 'Starved Cockerel',
+          faction: 'enemy',
+          roleTag: 'Gallinaceous Spectacle Fowl',
+          archetype: 'enforcer',
+          beastArchetype: 'household_hound',
+          beastColors: { furColor: 0xb23a2a, bardingColor: 0xd4a44a, eyeColor: 0xffd24a, scale: 0.42 },
+          x: 4,
+          y: 2,
+          hp: 16,
+          maxHp: 16,
+          shield: 0,
+          ap: 2,
+          maxAp: 2,
+          attack: 7,
+          armor: 0,
+          moveRange: 3,
+          hasMoved: false,
+          prime: null,
+          stunned: false,
+          abilityIds: [],
+          facing: 'left',
+        },
+        {
+          id: 'enemy_bout_cockerel_2',
+          name: 'Starved Cockerel',
+          faction: 'enemy',
+          roleTag: 'Gallinaceous Spectacle Fowl',
+          archetype: 'enforcer',
+          beastArchetype: 'household_hound',
+          beastColors: { furColor: 0xb23a2a, bardingColor: 0xd4a44a, eyeColor: 0xffd24a, scale: 0.42 },
+          x: 5,
+          y: 1,
+          hp: 16,
+          maxHp: 16,
+          shield: 0,
+          ap: 2,
+          maxAp: 2,
+          attack: 7,
+          armor: 0,
+          moveRange: 3,
+          hasMoved: false,
+          prime: null,
+          stunned: false,
+          abilityIds: [],
+          facing: 'left',
+        },
+        {
+          id: 'enemy_bout_rooster',
+          name: 'Battle-Fed Rooster',
+          faction: 'enemy',
+          roleTag: 'Gallinaceous Spectacle Fowl',
+          archetype: 'enforcer',
+          beastArchetype: 'household_hound',
+          beastColors: { furColor: 0xc4452e, bardingColor: 0xd4a44a, eyeColor: 0xffe08a, scale: 0.58 },
+          x: 4,
+          y: 4,
+          hp: 30,
+          maxHp: 30,
+          shield: 0,
+          ap: 2,
+          maxAp: 2,
+          attack: 10,
+          armor: 1,
+          moveRange: 3,
+          hasMoved: false,
+          prime: 'oiled',
+          stunned: false,
+          abilityIds: [],
+          facing: 'left',
+        },
+      ],
+      beast_venatio: [
+        {
+          id: 'enemy_bout_wolf',
+          name: 'Starved Arena Wolf',
+          faction: 'enemy',
+          roleTag: 'Venatio Spectacle Beast',
+          archetype: 'enforcer',
+          beastArchetype: 'dire_wolf',
+          x: 4,
+          y: 2,
+          hp: 30,
+          maxHp: 30,
+          shield: 0,
+          ap: 2,
+          maxAp: 2,
+          attack: 12,
+          armor: 1,
+          moveRange: 3,
+          hasMoved: false,
+          prime: null,
+          stunned: false,
+          abilityIds: [],
+          facing: 'left',
+        },
+        {
+          id: 'enemy_bout_lion',
+          name: 'Wild Caspian Lion',
+          faction: 'enemy',
+          roleTag: 'Venatio Spectacle Beast',
+          archetype: 'enforcer',
+          beastArchetype: 'arena_lion',
+          x: 5,
+          y: 0,
+          hp: 40,
+          maxHp: 40,
+          shield: 0,
+          ap: 2,
+          maxAp: 2,
+          attack: 15,
+          armor: 2,
+          moveRange: 3,
+          hasMoved: false,
+          prime: null,
+          stunned: false,
+          abilityIds: [],
+          facing: 'left',
+        },
+      ],
+      child_ludus: [
+        {
+          id: 'enemy_bout_lion',
+          name: 'Wild Caspian Lion',
+          faction: 'enemy',
+          roleTag: 'Venatio Spectacle Beast',
+          archetype: 'enforcer',
+          beastArchetype: 'arena_lion',
+          x: 4,
+          y: 2,
+          hp: 40,
+          maxHp: 40,
+          shield: 0,
+          ap: 2,
+          maxAp: 2,
+          attack: 15,
+          armor: 2,
+          moveRange: 3,
+          hasMoved: false,
+          prime: null,
+          stunned: false,
+          abilityIds: [],
+          facing: 'left',
+        },
+      ],
+      spouse_arena: [
+        {
+          id: 'enemy_bout_retiarius',
+          name: 'The Retiarius',
+          faction: 'enemy',
+          roleTag: 'Net & Trident Gladiator',
+          archetype: 'sniper',
+          visualArchetype: 'retiarius',
+          x: 4,
+          y: 2,
+          hp: 46,
+          maxHp: 46,
+          shield: 0,
+          ap: 2,
+          maxAp: 2,
+          attack: 13,
+          armor: 2,
+          moveRange: 3,
+          hasMoved: false,
+          prime: 'oiled',
+          stunned: false,
+          abilityIds: [],
+          facing: 'left',
+        },
+      ],
+      slave_ludus: [
+        {
+          id: 'enemy_bout_murmillo',
+          name: 'Murmillo Champion',
+          faction: 'enemy',
+          roleTag: 'Arena Shield Champion',
+          archetype: 'enforcer',
+          visualArchetype: 'murmillo',
+          x: 4,
+          y: 2,
+          hp: 48,
+          maxHp: 48,
+          shield: 8,
+          ap: 2,
+          maxAp: 2,
+          attack: 14,
+          armor: 4,
+          moveRange: 2,
+          hasMoved: false,
+          prime: null,
+          stunned: false,
+          abilityIds: [],
+          facing: 'left',
+        },
+      ],
+      };
+      enemies.splice(0, enemies.length, ...boutOpponents[bout.category]);
+    }
+  }
 
-  const activeBeast = campaign.pets?.find((p) => p.id === campaign.activePetId && p.tamed);
+  // Spectator engagements leave the sovereign in the stands: only the retinue
+  // (beast, slave, battle ally, enlisted professionals) takes the field.
+  // A ridicule bout instead puts a single involuntary fighter on the sand —
+  // no retinue support at all.
+  const alliedUnits: CombatUnit[] = isSpectator ? [] : [heroUnit, companionUnit];
+
+  if (isSpectator && options?.spectatorBout) {
+    const bout = options.spectatorBout;
+    if (bout.fighter.kind === 'madchen') {
+      // The player's own Mädchen takes the sand for her first kill.
+      const heir = campaign.dynasty.heirs.find((h) => h.id === (bout.fighter.heirId ?? bout.fighter.id));
+      if (heir) {
+        const live = getFighterCombatStats(campaign, 'child', heir.id);
+        const gear = arenaWeaponForFighter(campaign, 'child', heir.id);
+        alliedUnits.push({
+          id: `ally_${heir.id}`,
+          name: bout.fighter.name,
+          faction: 'player',
+          controller: 'npc',
+          roleTag: 'Atlantis Mädchen',
+          visualArchetype: 'heir',
+          gender: heir.gender,
+          x: 0,
+          y: 2,
+          hp: live?.maxHp ?? 52,
+          maxHp: live?.maxHp ?? 52,
+          shield: 8,
+          ap: 2,
+          maxAp: 2,
+          attack: Math.max(1, (live?.attack ?? 14) + (gear?.attackBonus ?? 0)),
+          armor: 4,
+          moveRange: 3,
+          hasMoved: false,
+          prime: null,
+          stunned: false,
+          abilityIds: ['ally_spear', 'ally_rally'],
+          facing: 'right',
+        });
+      }
+    } else if (
+      bout.fighter.kind === 'beast' ||
+      bout.fighter.kind === 'child' ||
+      bout.fighter.kind === 'spouse' ||
+      bout.fighter.kind === 'slave'
+    ) {
+      // The player's own roster takes the sand: a cinematic spectacle fought
+      // with each fighter's live combat stats. A loss carries them off — it
+      // never kills them.
+      const fighter = bout.fighter;
+      const kind: FighterKind = bout.fighter.kind;
+      const live = getFighterCombatStats(campaign, kind, fighter.id);
+      // Fitted arena gear raises (or humiliating gear lowers) combat power.
+      const gearAttack = arenaWeaponForFighter(campaign, fighter.kind, fighter.id)?.attackBonus ?? 0;
+      const ownAttack = (fallback: number) => Math.max(1, (live?.attack ?? fallback) + gearAttack);
+      if (fighter.kind === 'beast') {
+        const beast = campaign.pets?.find((p) => p.id === fighter.id);
+        const hint = `${beast?.species ?? ''} ${beast?.name ?? ''} ${fighter.id}`.toLowerCase();
+        const resolved = hint.includes('panther')
+          ? 'panther'
+          : hint.includes('wolf')
+            ? 'dire_wolf'
+            : hint.includes('lion')
+              ? 'arena_lion'
+              : 'household_hound';
+        alliedUnits.push({
+          id: `pet_${fighter.id}`,
+          name: fighter.name,
+          faction: 'player',
+          controller: 'npc',
+          roleTag: 'Venatio Companion',
+          visualArchetype: resolved,
+          beastArchetype: resolved,
+          beastColors: beast ? beastAppearance(beast) : undefined,
+          x: 0,
+          y: 2,
+          hp: live?.maxHp ?? 40,
+          maxHp: live?.maxHp ?? 40,
+          shield: 4,
+          ap: 2,
+          maxAp: 2,
+          attack: ownAttack(12),
+          armor: 2,
+          moveRange: 3,
+          hasMoved: false,
+          prime: null,
+          stunned: false,
+          abilityIds: ['ally_spear'],
+          facing: 'right',
+        });
+      } else if (fighter.kind === 'child') {
+        const heir = campaign.dynasty.heirs.find((h) => h.id === (fighter.heirId ?? fighter.id));
+        alliedUnits.push({
+          id: `ally_${fighter.id}`,
+          name: fighter.name,
+          faction: 'player',
+          controller: 'npc',
+          roleTag: 'Atlantis Heir',
+          visualArchetype: 'heir',
+          gender: heir?.gender,
+          x: 0,
+          y: 2,
+          hp: live?.maxHp ?? 52,
+          maxHp: live?.maxHp ?? 52,
+          shield: 6,
+          ap: 2,
+          maxAp: 2,
+          attack: ownAttack(14),
+          armor: 3,
+          moveRange: 3,
+          hasMoved: false,
+          prime: null,
+          stunned: false,
+          abilityIds: ['ally_spear', 'ally_rally'],
+          facing: 'right',
+        });
+      } else if (fighter.kind === 'spouse') {
+        alliedUnits.push({
+          id: `ally_${fighter.id}`,
+          name: fighter.name,
+          faction: 'player',
+          controller: 'npc',
+          roleTag: 'Consort',
+          visualArchetype: 'spouse',
+          x: 0,
+          y: 2,
+          hp: live?.maxHp ?? 58,
+          maxHp: live?.maxHp ?? 58,
+          shield: 6,
+          ap: 2,
+          maxAp: 2,
+          attack: ownAttack(16),
+          armor: 3,
+          moveRange: 3,
+          hasMoved: false,
+          prime: null,
+          stunned: false,
+          abilityIds: ['ally_spear', 'ally_rally'],
+          facing: 'right',
+        });
+      } else {
+        alliedUnits.push({
+          id: `slave_${fighter.id}`,
+          name: fighter.name,
+          faction: 'player',
+          controller: 'npc',
+          roleTag: 'Enslaved Fighter',
+          visualArchetype: 'barbarian_raider',
+          x: 0,
+          y: 2,
+          hp: live?.maxHp ?? 44,
+          maxHp: live?.maxHp ?? 44,
+          shield: 4,
+          ap: 2,
+          maxAp: 2,
+          attack: ownAttack(11),
+          armor: 2,
+          moveRange: 3,
+          hasMoved: false,
+          prime: null,
+          stunned: false,
+          abilityIds: ['ally_spear'],
+          facing: 'right',
+        });
+      }
+    } else {
+      const boutStats: Record<SpectatorBout['category'], { hp: number; attack: number; visualArchetype: CombatUnit['visualArchetype']; gender?: 'male' | 'female'; abilityIds: string[] }> = {
+        ludi_asyli: { hp: 34, attack: 9, visualArchetype: 'barbarian_raider', abilityIds: ['ally_spear'] },
+        captivi_arena: { hp: 44, attack: 12, visualArchetype: 'barbarian_warlord', abilityIds: ['ally_spear'] },
+        unterkind_practice: { hp: 24, attack: 7, visualArchetype: 'heir', gender: 'female', abilityIds: ['ally_spear'] },
+        poultry_spectacle: { hp: 30, attack: 8, visualArchetype: 'barbarian_raider', abilityIds: ['ally_spear'] },
+        beast_venatio: { hp: 40, attack: 12, visualArchetype: 'barbarian_raider', abilityIds: ['ally_spear'] },
+        child_ludus: { hp: 52, attack: 14, visualArchetype: 'heir', gender: 'female', abilityIds: ['ally_spear'] },
+        spouse_arena: { hp: 58, attack: 16, visualArchetype: 'citizen', abilityIds: ['ally_spear'] },
+        slave_ludus: { hp: 44, attack: 11, visualArchetype: 'citizen', abilityIds: ['ally_spear'] },
+      };
+      const stats = boutStats[bout.category];
+      const roleTag =
+        bout.fighter.kind === 'asylum'
+          ? 'Asylum Inmate'
+          : bout.fighter.kind === 'prisoner'
+            ? 'War Captive'
+            : 'Unterkind Branded Child';
+      alliedUnits.push({
+        id: `ally_bout_${bout.fighter.id}`,
+        name: bout.fighter.name,
+        faction: 'player',
+        controller: 'npc',
+        roleTag,
+        visualArchetype: stats.visualArchetype,
+        gender: stats.gender,
+        x: 0,
+        y: 2,
+        hp: stats.hp,
+        maxHp: stats.hp,
+        shield: 0,
+        ap: 2,
+        maxAp: 2,
+        attack: stats.attack,
+        armor: 1,
+        moveRange: 2,
+        hasMoved: false,
+        prime: null,
+        stunned: false,
+        abilityIds: stats.abilityIds,
+        facing: 'right',
+      });
+    }
+  }
+
+  const activeBeast = !options?.spectatorBout
+    ? campaign.pets?.find((p) => p.id === campaign.activePetId && p.tamed)
+    : undefined;
   if (activeBeast) {
     const beastSpeciesHint = `${activeBeast.species} ${activeBeast.name} ${activeBeast.id}`.toLowerCase();
     const resolvedBeastArchetype = beastSpeciesHint.includes('panther')
@@ -963,7 +1607,10 @@ export function createCombatEncounter(
       shield: 4,
       ap: 2,
       maxAp: 2,
-      attack: activeBeast.stats.attack,
+      attack: Math.max(
+        1,
+        activeBeast.stats.attack + (arenaWeaponForFighter(campaign, 'beast', activeBeast.id)?.attackBonus ?? 0)
+      ),
       armor: activeBeast.stats.armor,
       moveRange: activeBeast.stats.moveRange,
       hasMoved: false,
@@ -974,7 +1621,7 @@ export function createCombatEncounter(
     });
   }
 
-  if (campaign.activeAllySupport) {
+  if (campaign.activeAllySupport && !options?.spectatorBout) {
     const matchedCitizen = campaign.autonomousAgents?.find(
       (a) => a.id === campaign.activeAllySupport?.id
     );
@@ -1031,7 +1678,9 @@ export function createCombatEncounter(
   }
 
   // An enslaved fighter enlisted to fight beside the player.
-  const activeSlave = campaign.slaves?.find((s) => s.id === campaign.activeSlaveId && s.health > 0);
+  const activeSlave = !options?.spectatorBout
+    ? campaign.slaves?.find((s) => s.id === campaign.activeSlaveId && s.health > 0)
+    : undefined;
   if (activeSlave) {
     const slaveStats = getFighterCombatStats(campaign, 'slave', activeSlave.id);
     if (slaveStats) {
@@ -1062,16 +1711,88 @@ export function createCombatEncounter(
     }
   }
 
-  // Deploy Multi-Agent Swarm Strike Retinue if requested
+  // Enlisted war professionals (Professions of Blood) deploy for real arena and
+  // contract missions. The player target is the sovereign themself; consorts
+  // and heirs fight as NPC allies with live stats (Mädchen training included).
+  if (
+    !options?.spectatorBout &&
+    (missionType === 'gladiator_games' || missionType === 'siege' || missionType === 'assassination')
+  ) {
+    const deployedProfessionals = (campaign.warProfessionals ?? []).filter(
+      (p) => p.status === 'active' && p.targetKind !== 'player'
+    );
+    const proSpawnTiles = [
+      { x: 0, y: 0 },
+      { x: 0, y: 1 },
+      { x: 1, y: 0 },
+      { x: 1, y: 1 },
+      { x: 2, y: 0 },
+      { x: 2, y: 1 },
+      { x: 0, y: 4 },
+      { x: 1, y: 4 },
+    ];
+    for (const prof of deployedProfessionals) {
+      const unitId = `ally_${prof.targetId}`;
+      if (!prof.targetId || alliedUnits.some((u) => u.id === unitId)) continue;
+      const isHeir = prof.targetKind === 'heir';
+      const liveStats = getFighterCombatStats(campaign, isHeir ? 'child' : 'spouse', prof.targetId);
+      if (!liveStats) continue; // the fighter no longer exists in the roster
+      const matchedHeir = isHeir
+        ? campaign.dynasty.heirs.find((h) => h.id === prof.targetId)
+        : undefined;
+      const gender = isHeir
+        ? matchedHeir?.gender
+        : campaign.autonomousAgents.find((a) => a.id === prof.targetId)?.gender ?? 'female';
+      const openSpot = proSpawnTiles.find((pt) => {
+        const tile = getTileAt(tiles, pt.x, pt.y);
+        if (!tile || tile.terrain === 'barricade') return false;
+        return (
+          !alliedUnits.some((u) => u.x === pt.x && u.y === pt.y) &&
+          !enemies.some((e) => e.x === pt.x && e.y === pt.y)
+        );
+      });
+      if (!openSpot) continue;
+      alliedUnits.push({
+        id: unitId,
+        name: prof.name,
+        faction: 'player',
+        controller: 'npc',
+        roleTag: isHeir ? `Heir · ${prof.profession} Contract` : `Consort · ${prof.profession} Contract`,
+        visualArchetype: isHeir ? 'heir' : 'spouse',
+        gender,
+        x: openSpot.x,
+        y: openSpot.y,
+        hp: liveStats.maxHp,
+        maxHp: liveStats.maxHp,
+        shield: 8,
+        ap: 2,
+        maxAp: 2,
+        attack: liveStats.attack,
+        armor: 4,
+        moveRange: 3,
+        hasMoved: false,
+        prime: null,
+        stunned: false,
+        abilityIds: ['ally_spear', 'ally_rally'],
+        facing: 'right',
+      });
+    }
+  }
+
+  // Deploy Multi-Agent Swarm Strike Retinue if requested. A cinematic spectacle
+  // card fields exactly one fighter — no retinue, swarm or recon support.
+  const boutSpectacle = Boolean(options?.spectatorBout);
   const swarms = campaign.swarms ?? [];
-  const deployedSwarm = options?.swarmId
-    ? swarms.find((s) => s.id === options.swarmId)
+  const deployedSwarm =
+    options?.swarmId && !boutSpectacle
+      ? swarms.find((s) => s.id === options.swarmId)
+      : undefined;
+  const stationedSwarm = !boutSpectacle
+    ? deployedSwarm ??
+      (missionType !== 'vetting_duel' && missionType !== 'brawl'
+        ? swarms.find((s) => s.stationedNationId === nation.id)
+        : undefined)
     : undefined;
-  const stationedSwarm =
-    deployedSwarm ??
-    (missionType !== 'vetting_duel' && missionType !== 'brawl'
-      ? swarms.find((s) => s.stationedNationId === nation.id)
-      : undefined);
 
   const combatCommsFeed: SwarmCommsMessage[] = [];
   if (deployedSwarm) {
@@ -1158,7 +1879,7 @@ export function createCombatEncounter(
     (h) => h.status === 'accepted' && h.artifactKind === 'recon_vector' && h.targetId === nation.id
   );
   const initialExposedIds: string[] = [];
-  if (hasReconHandoff || deployedSwarm) {
+  if (!boutSpectacle && (hasReconHandoff || deployedSwarm)) {
     const priorityTarget = enemies.find((e) => e.archetype === 'regulator') ?? enemies[0];
     if (priorityTarget) {
       initialExposedIds.push(priorityTarget.id);
@@ -1181,8 +1902,8 @@ export function createCombatEncounter(
     missionType,
     tiles,
     units: allUnits,
-    selectedUnitId: 'hero',
-    selectedAbilityId: heroAbilityIds[0],
+    selectedUnitId: isSpectator ? null : 'hero',
+    selectedAbilityId: isSpectator ? null : heroAbilityIds[0],
     combosTriggered: 0,
     enemiesDefeated: 0,
     regulatorsAssassinated: 0,
@@ -1192,7 +1913,7 @@ export function createCombatEncounter(
         turn: 1,
         text:
           missionType === 'gladiator_games'
-            ? `AMPHITHEATRUM GAMES: Ten thousand citizens roar as Roman Gladiators and a Wild Caspian Lion charge the sands!${activeBeast ? ` ${activeBeast.name} prowls beside you.` : ''}${campaign.activeAllySupport ? ` ${campaign.activeAllySupport.name} fights at your flank!` : ''}`
+            ? `AMPHITHEATRUM GAMES: Ten thousand citizens roar as Roman Gladiators and a Wild Caspian Lion charge the sands!${activeBeast ? ` ${activeBeast.name} prowls beside you.` : ''}${campaign.activeAllySupport ? ` ${campaign.activeAllySupport.name} fights at your flank!` : ''}${options?.spectatorBout ? (options.spectatorBout.fighter.kind === 'madchen' ? ` The crowd falls silent: ${options.spectatorBout.fighter.name} takes the sand for her first kill (${BOUT_TITLES[options.spectatorBout.category]}).` : (options.spectatorBout.fighter.kind === 'beast' || options.spectatorBout.fighter.kind === 'child' || options.spectatorBout.fighter.kind === 'spouse' || options.spectatorBout.fighter.kind === 'slave') ? ` The crowd rises: ${options.spectatorBout.fighter.name} enters the sand (${BOUT_TITLES[options.spectatorBout.category]}).` : ` The crowd bays for blood: ${options.spectatorBout.fighter.name} is thrown to the sand (${BOUT_TITLES[options.spectatorBout.category]}).`) : isSpectator ? ' The Imperator watches from the stands — the retinue fights alone.' : ''}`
             : missionType === 'vetting_duel'
               ? `VETTING DUEL (§9999.9999): Examinator-III awaits under Regula Octava. Defeat both trial combatants to win full Atlantis citizenship.`
               : missionType === 'brawl'
@@ -1217,6 +1938,9 @@ export function createCombatEncounter(
     commissionedBonusDinarii: options?.bonusDinarii ?? 0,
     lastActionSeq: 0,
     lastActionEvents: [],
+    spectator: isSpectator,
+    spectatorBout: options?.spectatorBout,
+    spectacle: Boolean(options?.spectatorBout),
   };
 
   state.advice = analyzeTacticalBoard(state, campaign.profile.companionId);
@@ -1966,9 +2690,11 @@ export function executeEnemyTurn(
     });
   }
 
-  // Check defeat (if hero falls, defeat)
+  // Check defeat: the hero falling ends a sovereign engagement; a spectator
+  // engagement ends when the entire retinue is down.
   const heroAlive = nextUnits.some((u) => u.id === 'hero' && u.hp > 0);
-  const nextPhase = heroAlive ? 'player' : 'defeat';
+  const retinueAlive = nextUnits.some((u) => u.faction === 'player' && u.hp > 0);
+  const nextPhase = (state.spectator ? retinueAlive : heroAlive) ? 'player' : 'defeat';
 
   // Refresh player AP & movement for next turn
   nextUnits = nextUnits.map((u) =>
@@ -2159,10 +2885,38 @@ export function triggerSwarmOverwatch(
   return nextState;
 }
 
+export const BOUT_PURSES: Record<SpectatorBout['category'], number> = {
+  ludi_asyli: 110,
+  captivi_arena: 200,
+  unterkind_practice: 60,
+  poultry_spectacle: 120,
+  beast_venatio: 140,
+  child_ludus: 90,
+  spouse_arena: 160,
+  slave_ludus: 80,
+};
+
+export const BOUT_TITLES: Record<SpectatorBout['category'], string> = {
+  ludi_asyli: 'Ludi Asyli — the Asylum Games',
+  captivi_arena: 'Ludi Captivorum — the Captive Games',
+  unterkind_practice: "Ludi Unterkind — the Mädchen's First Blood",
+  poultry_spectacle: 'Supplicium Gallinaceum — the Rooster Farce',
+  beast_venatio: 'The Beast Hunt — Venatio',
+  child_ludus: "The Child's Trial — Ludi Pueriles",
+  spouse_arena: "The Consort's Duel",
+  slave_ludus: 'The Slave Games — Ludi Servorum',
+};
+
 export function buildCombatOutcome(state: CombatState, campaign: CampaignState): CombatOutcome {
   const victory = state.phase === 'victory';
   const nation = campaign.nations.find((n) => n.id === state.nationId);
-  const baseDinarii = victory ? (state.missionType === 'assassination' ? 190 : 230) : 0;
+  const baseDinarii = victory
+    ? state.spectatorBout
+      ? BOUT_PURSES[state.spectatorBout.category] ?? 0
+      : state.missionType === 'assassination'
+        ? 190
+        : 230
+    : 0;
   const comboBonus = state.combosTriggered * 35;
 
   // Deterministic rare loot drop on victory
@@ -2176,12 +2930,33 @@ export function buildCombatOutcome(state: CombatState, campaign: CampaignState):
     }
   }
 
-  const materialsEarned = victory
-    ? {
-        [nation?.primaryResource ?? 'promethium']: 2,
-        voidShards: state.regulatorsAssassinated > 0 ? 1 : 0,
-      }
+  const materialsEarned: CombatOutcome['materialsEarned'] = victory
+    ? state.missionType === 'gladiator_games'
+      ? {
+          // The Munera is fought on the Amphitheatrum sand, not a foreign front:
+          // gladiator victories always yield arena crafting stock.
+          promethium: 2,
+          voidShards: state.regulatorsAssassinated > 0 ? 1 : 0,
+        }
+      : {
+          [nation?.primaryResource ?? 'promethium']: 2,
+          voidShards: state.regulatorsAssassinated > 0 ? 1 : 0,
+        }
     : {};
+
+  const xpEarned = state.spectator ? 0 : victory ? 120 + state.combosTriggered * 30 : 25;
+  const dinariiEarned = baseDinarii + comboBonus + (victory ? state.commissionedBonusDinarii ?? 0 : 0);
+  // StrategyEngine pays the circuit bonus on sovereign gladiator cards (purse
+  // on victory, consolation on defeat). Mirror that exact base so the reported
+  // figure matches what settlement pays; spectator/spectacle cards are fixed
+  // purses and receive no circuit bonus.
+  const circuitBonus =
+    !state.spectator && state.missionType === 'gladiator_games'
+      ? circuitPurseBonus(
+          campaign.arenaRecord,
+          victory ? dinariiEarned + 85 : Math.round(xpEarned / 2)
+        )
+      : 0;
 
   return {
     victory,
@@ -2191,9 +2966,13 @@ export function buildCombatOutcome(state: CombatState, campaign: CampaignState):
     combosTriggered: state.combosTriggered,
     enemiesDefeated: state.enemiesDefeated,
     regulatorsAssassinated: state.regulatorsAssassinated,
-    xpEarned: victory ? 120 + state.combosTriggered * 30 : 25,
-    dinariiEarned: baseDinarii + comboBonus + (victory ? state.commissionedBonusDinarii ?? 0 : 0),
-    lootDrop,
-    materialsEarned,
+    // The sovereign earns no personal experience from the stands.
+    xpEarned,
+    dinariiEarned,
+    circuitBonus,
+    lootDrop: state.spectator ? null : lootDrop,
+    materialsEarned: state.spectator ? {} : materialsEarned,
+    spectator: state.spectator ?? false,
+    spectatorBout: state.spectatorBout,
   };
 }

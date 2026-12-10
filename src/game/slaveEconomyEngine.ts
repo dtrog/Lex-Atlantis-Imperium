@@ -10,16 +10,35 @@ import { depositAtrocityDebt } from './atrocityDebt';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/** Treat undefined/NaN/Infinity as a safe fallback so corrupt saves cannot poison a sum. */
+const num = (v: unknown, fallback = 0): number =>
+  typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+
 export const SLAVE_MARKET_PRICE = 60;
 
-/** A slave's market value in DA. */
+/** Auction stock can never be resold for more than this — see `slaveValue`. */
+export const SLAVE_MARKET_RESALE_CAP = SLAVE_MARKET_PRICE - 1;
+
+/**
+ * A slave's market value in DA. Captives taken by raid/transfer fetch the full
+ * appraisal (`60 + workRate/5 + health/5`). Stock bought at auction is capped
+ * at 59 DA because the auction house takes its margin: without the cap, buying
+ * at 60 and selling the same body back would mint money every cycle.
+ */
 export function slaveValue(slave: Slave): number {
-  return Math.round(SLAVE_MARKET_PRICE + slave.workRate / 5 + slave.health / 5);
+  const appraisal = Math.round(
+    SLAVE_MARKET_PRICE + num(slave.workRate) / 5 + num(slave.health) / 5
+  );
+  if (slave.origin === 'Market Auction') {
+    return Math.min(appraisal, SLAVE_MARKET_RESALE_CAP);
+  }
+  return appraisal;
 }
 
 /** Income a working slave generates per cycle. */
 export function slaveIncome(slave: Slave): number {
-  return slave.working ? 2 + Math.floor(slave.workRate / 20) : 0;
+  const workRate = clamp(num(slave.workRate), 0, 100);
+  return slave.working ? 2 + Math.floor(workRate / 20) : 0;
 }
 
 /** Food a slave consumes per cycle. */
@@ -54,17 +73,19 @@ export function disciplineSlave(
   return {
     ...campaign,
     slaves: campaign.slaves.map((s) => {
-      if (s.id !== slaveId || s.health <= 0) return s;
+      const health = num(s.health);
+      if (s.id !== slaveId || health <= 0) return s;
+      const workRate = clamp(num(s.workRate), 0, 100);
       if (mode === 'work_harder') {
-        return { ...s, workRate: clamp(s.workRate + 20, 0, 100), health: clamp(s.health - 4, 1, 100) };
+        return { ...s, workRate: clamp(workRate + 20, 0, 100), health: clamp(health - 4, 1, 100) };
       }
       if (mode === 'eat_less') {
-        return { ...s, rations: 'reduced' as const, health: clamp(s.health - 4, 1, 100) };
+        return { ...s, rations: 'reduced' as const, health: clamp(health - 4, 1, 100) };
       }
       if (mode === 'work_less') {
-        return { ...s, workRate: clamp(s.workRate - 20, 0, 100), health: clamp(s.health + 6, 1, 100) };
+        return { ...s, workRate: clamp(workRate - 20, 0, 100), health: clamp(health + 6, 1, 100) };
       }
-      return { ...s, rations: 'full' as const, health: clamp(s.health + 6, 1, 100) };
+      return { ...s, rations: 'full' as const, health: clamp(health + 6, 1, 100) };
     }),
     markusBriefing: SLAVE_MODE_BRIEFING[mode],
   };
@@ -80,7 +101,7 @@ export function killSlave(campaign: CampaignState, slaveId: string): CampaignSta
       slaves: campaign.slaves.filter((s) => s.id !== slaveId),
       ethicalScore: clamp(campaign.ethicalScore - 6, -100, 100),
       alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 3, shadow: campaign.alignment.shadow + 2 },
-      markusBriefing: `${slave.name} was killed. A slave has no rights under the Lex — only a price.`,
+      markusBriefing: `${slave.name} was killed. A slave has no rights under the Lex — only a price. The chained take note.`,
     },
     'slavery',
     35,
@@ -100,7 +121,7 @@ export function sellSlave(
     state: {
       ...campaign,
       slaves: campaign.slaves.filter((s) => s.id !== slaveId),
-      dinarii: campaign.dinarii + price,
+      dinarii: num(campaign.dinarii) + price,
       markusBriefing: `${slave.name} was sold on the market for ${price} DA.`,
     },
     ok: true,
@@ -112,16 +133,27 @@ export function sellSlave(
 export function buySlave(
   campaign: CampaignState
 ): { state: CampaignState; ok: boolean; message: string } {
-  const gate = canUseStageGatedFeature(campaign);
+  // The market pens unlock with the rest of the slave economy (Hegemon).
+  const gate = canUseStageGatedFeature(campaign, 'slave_economy');
   if (!gate.allowed) return { state: campaign, ok: false, message: gate.reason };
-  if (campaign.dinarii < SLAVE_MARKET_PRICE) {
-    return { state: campaign, ok: false, message: `A slave costs ${SLAVE_MARKET_PRICE} DA (have ${campaign.dinarii}).` };
+  const purse = num(campaign.dinarii);
+  if (purse < SLAVE_MARKET_PRICE) {
+    return { state: campaign, ok: false, message: `A slave costs ${SLAVE_MARKET_PRICE} DA (have ${purse}).` };
   }
-  const idx = campaign.slaves.length;
+  // Selling a captive shortens the roster, so a naive `slaves.length` index can
+  // collide with an existing purchased id after a sale + repurchase. Scan for
+  // the first free index instead of trusting the roster length.
+  const usedIds = new Set(campaign.slaves.map((s) => s.id));
+  let idx = campaign.slaves.length;
+  let id = `slave_bought_${campaign.cycle}_${idx}`;
+  while (usedIds.has(id)) {
+    idx += 1;
+    id = `slave_bought_${campaign.cycle}_${idx}`;
+  }
   const seed = campaign.cycle + idx;
   const names = ['Draven', 'Livia', 'Corvus', 'Sabina', 'Ferox', 'Aelia', 'Marius', 'Tacita'];
   const slave: Slave = {
-    id: `slave_bought_${campaign.cycle}_${idx}`,
+    id,
     name: `${names[seed % names.length]} ${campaign.cycle}-${idx + 1}`,
     gender: idx % 2 === 0 ? 'male' : 'female',
     origin: 'Market Auction',
@@ -140,7 +172,7 @@ export function buySlave(
     rations: 'full',
   };
   return {
-    state: { ...campaign, dinarii: campaign.dinarii - SLAVE_MARKET_PRICE, slaves: [...campaign.slaves, slave] },
+    state: { ...campaign, dinarii: purse - SLAVE_MARKET_PRICE, slaves: [...campaign.slaves, slave] },
     ok: true,
     message: `Purchased ${slave.name} for ${SLAVE_MARKET_PRICE} DA.`,
   };
@@ -156,14 +188,20 @@ export function tradeSlave(
   const nation = campaign.nations.find((n) => n.id === nationId);
   if (!slave) return { state: campaign, ok: false, message: 'Slave not found.' };
   if (!nation) return { state: campaign, ok: false, message: 'Unknown nation.' };
-  const price = slaveValue(slave) + Math.round(nation.tradeValue * 0.2);
+  // Auction stock is capped even when the foreign premium is added, so trading
+  // a market purchase back to any nation cannot close the buy -> sell loop.
+  const basePrice = slaveValue(slave);
+  const premium = Math.round(num(nation.tradeValue) * 0.2);
+  const price = slave.origin === 'Market Auction'
+    ? Math.min(basePrice + premium, SLAVE_MARKET_RESALE_CAP)
+    : basePrice + premium;
   return {
     state: {
       ...campaign,
       slaves: campaign.slaves.filter((s) => s.id !== slaveId),
-      dinarii: campaign.dinarii + price,
+      dinarii: num(campaign.dinarii) + price,
       nations: campaign.nations.map((n) =>
-        n.id === nationId ? { ...n, stability: clamp(n.stability + 2, 0, 100) } : n
+        n.id === nationId ? { ...n, stability: clamp(num(n.stability) + 2, 0, 100) } : n
       ),
       markusBriefing: `${slave.name} was traded to ${nation.name} for ${price} DA.`,
     },
@@ -180,12 +218,12 @@ export function stepSlaveEconomy(campaign: CampaignState): CampaignState {
   let income = 0;
   let foodCost = 0;
   for (const s of slaves) {
-    if (s.health <= 0) continue;
+    if (num(s.health) <= 0) continue;
     income += slaveIncome(s);
     foodCost += slaveFoodCost(s);
   }
 
-  let food = campaign.foodStockpile;
+  let food = num(campaign.foodStockpile);
   let starvation = 0;
   if (food >= foodCost) {
     food -= foodCost;
@@ -196,11 +234,12 @@ export function stepSlaveEconomy(campaign: CampaignState): CampaignState {
 
   const nextSlaves: Slave[] = [];
   for (const s of slaves) {
-    if (s.health <= 0) continue;
-    let health = s.health;
+    let health = num(s.health);
+    if (health <= 0) continue;
     // Overwork.
-    if (s.working && s.workRate > 60) {
-      health -= Math.round((s.workRate - 60) / 10);
+    const workRate = clamp(num(s.workRate), 0, 100);
+    if (s.working && workRate > 60) {
+      health -= Math.round((workRate - 60) / 10);
     }
     // Starvation (proportional to shortage).
     if (starvation > 0) {
@@ -213,7 +252,7 @@ export function stepSlaveEconomy(campaign: CampaignState): CampaignState {
   const perished = slaves.length - nextSlaves.length;
   return {
     ...campaign,
-    dinarii: campaign.dinarii + income,
+    dinarii: num(campaign.dinarii) + income,
     foodStockpile: clamp(food, 0, 10000),
     slaves: nextSlaves,
     markusBriefing: perished > 0

@@ -34,9 +34,10 @@ export function isForeignSlave(slave: Slave): boolean {
 
 /** Average genetic potential of the slave population (0-100) for display. */
 export function computeGeneticPurity(campaign: CampaignState): number {
-  if (campaign.slaves.length === 0) return 0;
-  const total = campaign.slaves.reduce((sum, s) => sum + phrenologyGrade(s).score, 0);
-  return Math.round((total / campaign.slaves.length / 72) * 100);
+  const slaves = campaign.slaves ?? [];
+  if (slaves.length === 0) return 0;
+  const total = slaves.reduce((sum, s) => sum + phrenologyGrade(s).score, 0);
+  return Math.round((total / slaves.length / 72) * 100);
 }
 
 const STAT_KEYS: Array<Exclude<keyof Slave['stats'], 'luck'>> = ['might', 'agility', 'intellect', 'charisma', 'cunning', 'resilience'];
@@ -51,30 +52,37 @@ export function experimentGenetics(
   }
   const slave = campaign.slaves.find((s) => s.id === slaveId);
   if (!slave) return { state: campaign, ok: false, message: 'Slave not found.' };
+  const health = typeof slave.health === 'number' && Number.isFinite(slave.health) ? slave.health : 0;
+  if (health <= 0) return { state: campaign, ok: false, message: 'The subject is already dead.' };
+  const purse = typeof campaign.dinarii === 'number' && Number.isFinite(campaign.dinarii) ? campaign.dinarii : 0;
+  const energy = typeof campaign.energyStockpile === 'number' && Number.isFinite(campaign.energyStockpile) ? campaign.energyStockpile : 0;
   const costDA = 80;
   const costEnergy = 20;
-  if (campaign.dinarii < costDA) return { state: campaign, ok: false, message: `Requires ${costDA} DA.` };
-  if (campaign.energyStockpile < costEnergy) return { state: campaign, ok: false, message: `Requires ${costEnergy} energy.` };
+  if (purse < costDA) return { state: campaign, ok: false, message: `Requires ${costDA} DA.` };
+  if (energy < costEnergy) return { state: campaign, ok: false, message: `Requires ${costEnergy} energy.` };
 
+  const cycle = typeof campaign.cycle === 'number' && Number.isFinite(campaign.cycle) ? campaign.cycle : 0;
   const foreign = isForeignSlave(slave);
   const bonus = foreign ? 2 : 1;
   // Seeded mutation check: frail subjects are at greater risk.
-  const roll = (campaign.cycle * 31 + slave.id.length * 17 + slave.health) % 100;
-  const mutate = slave.health < 45 ? roll < 55 : roll < 20;
+  const roll = (cycle * 31 + slave.id.length * 17 + health) % 100;
+  const mutate = health < 45 ? roll < 55 : roll < 20;
 
-  const targetKey = STAT_KEYS[(campaign.cycle + slave.id.length) % STAT_KEYS.length];
-  const currentStat = slave.stats[targetKey];
+  const targetKey = STAT_KEYS[(cycle + slave.id.length) % STAT_KEYS.length];
+  const rawStats = slave.stats && typeof slave.stats === 'object' ? slave.stats : ({} as Slave['stats']);
+  const currentStat = rawStats[targetKey];
   const safeCurrent = typeof currentStat === 'number' && Number.isFinite(currentStat) ? currentStat : 6;
-  const nextStats = { ...slave.stats, [targetKey]: clamp(safeCurrent + bonus, 1, 12) };
+  const nextStats = { ...rawStats, [targetKey]: clamp(safeCurrent + bonus, 1, 12) };
 
-  const nextHealth = mutate ? clamp(slave.health - 15, 0, 100) : clamp(slave.health + (foreign ? 8 : 5), 1, 100);
+  const nextHealth = mutate ? clamp(health - 15, 0, 100) : clamp(health + (foreign ? 8 : 5), 1, 100);
   const perished = nextHealth <= 0;
-  const nextTier = clamp((slave.geneticTier ?? 0) + 1, 0, 3);
+  const tier = typeof slave.geneticTier === 'number' && Number.isFinite(slave.geneticTier) ? slave.geneticTier : 0;
+  const nextTier = clamp(tier + 1, 0, 3);
 
   let state: CampaignState = {
     ...campaign,
-    dinarii: campaign.dinarii - costDA,
-    energyStockpile: campaign.energyStockpile - costEnergy,
+    dinarii: purse - costDA,
+    energyStockpile: energy - costEnergy,
     slaves: perished
       ? campaign.slaves.filter((s) => s.id !== slaveId)
       : campaign.slaves.map((s) =>
@@ -82,7 +90,11 @@ export function experimentGenetics(
             ? {
                 ...s,
                 stats: nextStats,
-                workRate: clamp(s.workRate + 10 + (foreign ? 5 : 0), 0, 100),
+                workRate: clamp(
+                  (typeof s.workRate === 'number' && Number.isFinite(s.workRate) ? s.workRate : 0) + 10 + (foreign ? 5 : 0),
+                  0,
+                  100
+                ),
                 health: nextHealth,
                 geneticTier: nextTier,
               }

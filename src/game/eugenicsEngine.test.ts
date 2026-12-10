@@ -78,6 +78,10 @@ test('unfit heirs are terminated, enslaved, or purged', () => {
   assert.equal(terminated.state.dynasty.heirs.some((h) => h.id === 'heir_unfit'), false);
   assert.ok(terminated.state.dinarii > state.dinarii, 'termination yields income');
   assert.ok(computeBrands(terminated.state).includes('Child Killer'), 'branded a Child Killer');
+  assert.ok(
+    (terminated.state.remains ?? []).some((r) => r.name === 'heir_unfit' && r.kind === 'heir'),
+    'the terminated heir queues for the Libitinarius'
+  );
 
   // Enslavement: convert to a slave + an organic power plant.
   let state2 = chooseEugenicsTraits(withHeirs(), ['iron_blooded'], ['benevolent_steward']);

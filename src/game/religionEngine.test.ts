@@ -3,11 +3,13 @@ import { test } from 'node:test';
 import { createInitialCampaign, evaluateEnding } from './strategyEngine';
 import { stepImperialFinance } from './financeEngine';
 import {
+  apotheosisStageOf,
   declareAtlantisReligion,
   declareImperatorGod,
   faithTier,
   proclaimDivus,
   spreadFaith,
+  worldHeldForApotheosis,
 } from './religionEngine';
 import type { CampaignState } from './types';
 
@@ -103,6 +105,71 @@ test('Divus requires world control, faith and a treasury — then ends in apothe
   assert.equal(res.state.dinarii, 2000, 'apotheosis costs 3000 DA');
   assert.equal(res.state.resources.aetherCores, 100, 'apotheosis costs 200 Aether');
   assert.equal(evaluateEnding(res.state), 'apotheosis_divus', 'the victory is terminal');
+});
+
+test('the apotheosis ladder records its stage at each liturgical rite', () => {
+  const base = createInitialCampaign(PROFILE);
+  const creed = declareAtlantisReligion({ ...base, dominance: 90, dinarii: 9000 });
+  assert.equal(creed.ok, true);
+  assert.equal(creed.state.apotheosis?.stage, 1, 'creed = stage 1');
+  assert.equal(apotheosisStageOf(creed.state), 1);
+
+  const deified = declareImperatorGod({
+    ...creed.state,
+    currentOfficeId: 'imperator',
+    faithLevel: 60,
+    dinarii: 9000,
+    resources: { ...creed.state.resources, aetherCores: 300 },
+  });
+  assert.equal(deified.ok, true);
+  assert.equal(deified.state.apotheosis?.stage, 2, 'deification = stage 2');
+  assert.equal(worldHeldForApotheosis(deified.state), false);
+
+  const world: CampaignState = {
+    ...deified.state,
+    faithLevel: 90,
+    nations: deified.state.nations.map((n) => ({ ...n, stance: 'allied' as const })),
+  };
+  assert.equal(worldHeldForApotheosis(world), true);
+  const spread = spreadFaith(world, world.nations[0].id);
+  assert.equal(spread.ok, true);
+  assert.equal(spread.state.apotheosis?.stage, 3, 'world held = stage 3');
+
+  const divus = proclaimDivus({
+    ...spread.state,
+    currentOfficeId: 'imperator',
+    dinarii: 9000,
+    resources: { ...spread.state.resources, aetherCores: 300 },
+  });
+  assert.equal(divus.ok, true, divus.message);
+  assert.equal(divus.state.apotheosis?.stage, 4, 'Divus = terminal stage 4');
+  assert.equal(divus.state.apotheosis?.divusProclaimed, true);
+});
+
+test('a campaign already marked as the terminal apotheosis cannot proclaim Divus twice', () => {
+  const base = createInitialCampaign(PROFILE);
+  const terminal: CampaignState = {
+    ...base,
+    religionDeclared: true,
+    imperatorGod: true,
+    currentOfficeId: 'imperator',
+    faithLevel: 90,
+    dinarii: 9000,
+    resources: { ...base.resources, aetherCores: 300 },
+    nations: base.nations.map((n) => ({ ...n, stance: 'subjugated' as const })),
+    endingReached: 'apotheosis_divus',
+  };
+  const res = proclaimDivus(terminal);
+  assert.equal(res.ok, false);
+  assert.match(res.message, /already reigns as Divus/i);
+  assert.equal(res.state.dinarii, 9000, 'a refused victory spends nothing');
+});
+
+test('the faith cannot be spread before the creed is declared', () => {
+  const base = createInitialCampaign(PROFILE);
+  const res = spreadFaith({ ...base, dinarii: 5000 }, base.nations[0].id);
+  assert.equal(res.ok, false);
+  assert.match(res.message, /Declare Atlantis a religion first/);
 });
 
 test('subjugation pays tribute each cycle, so conquest is not a fiscal loss', () => {

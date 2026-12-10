@@ -13,6 +13,7 @@ import {
 } from './scene3d';
 import { CinematicOverlay } from './CinematicOverlay';
 import { disposeSceneResources } from './scene3d/disposeSceneResources';
+import { ZERSETZUNG_TECHNIQUES, zersetzungPsycheHit } from '../game/propagandaEngine';
 
 export interface Zersetzung3DProps {
   targetName: string;
@@ -21,19 +22,8 @@ export interface Zersetzung3DProps {
   onClose: () => void;
 }
 
-const TECHNIQUE_HINT: Record<string, string> = {
-  dead_bird: 'A dead bird is left on the doorstep — the oldest sign of a watched house.',
-  pebble_counters: 'Silent observers count every step until the target feels eyes at all hours.',
-  hiring_actors: 'Paid strangers play friends and officials — a world of faces that are never who they claim.',
-  time_is_a_circle: 'Their days are rearranged, their things moved, their memories denied.',
-  social_isolation: 'Every ally is severed until they stand alone and uncertain.',
-  character_assassination: 'Their name is ruined so thoroughly that no one trusts a word they say.',
-  relationship_sabotage: 'Their bonds are turned against them — spouse, kin, and patron.',
-  intimidation: 'A quiet threat leaves them looking over their shoulder.',
-  discrediting: 'Every achievement looks borrowed, every word suspect.',
-  rumor_seeding: 'A plausible lie is planted among their own circle.',
-  simple_sabotage: 'The gears of their life are slowed, referred to committees, never quite finished.',
-};
+/** Techniques inflicting at least this much psyche damage read as a fracture. */
+const FRACTURE_THRESHOLD = 22;
 
 /**
  * A 3D animated Zersetzung performance: the target sits alone in a cold, dim
@@ -50,6 +40,8 @@ export const Zersetzung3D: React.FC<Zersetzung3DProps> = ({
   const [phase, setPhase] = useState<'opening' | 'decomposing' | 'broken'>('opening');
 
   useEffect(() => {
+    // A new technique restarts the performance from the opening beat.
+    setPhase('opening');
     const container = containerRef.current;
     if (!container) return;
 
@@ -209,6 +201,9 @@ export const Zersetzung3D: React.FC<Zersetzung3DProps> = ({
     const cTeal = new THREE.Color(0x3ee8d2);
     const cAmber = new THREE.Color(0xe0b04e);
     const cRed = new THREE.Color(0xff3a24);
+    // Lighter techniques only stain the aura amber; deep decomposition reaches
+    // crimson. Floor the factor so even an 8-point strike visibly changes hue.
+    const strain = Math.min(1, Math.max(0.45, zersetzungPsycheHit(techniqueId) / 30));
 
     let raf = 0;
     let last = performance.now();
@@ -230,8 +225,11 @@ export const Zersetzung3D: React.FC<Zersetzung3DProps> = ({
 
       const progress = THREE.MathUtils.clamp((elapsed - 1) / 5.2, 0, 1);
 
-      // Psyche aura degrades.
-      const auraColor = progress < 0.5 ? cTeal.clone().lerp(cAmber, progress * 2) : cAmber.clone().lerp(cRed, (progress - 0.5) * 2);
+      // Psyche aura degrades; the final hue scales with the actual psyche hit.
+      const auraColor =
+        progress < 0.5
+          ? cTeal.clone().lerp(cAmber, progress * 2)
+          : cAmber.clone().lerp(cRed, (progress - 0.5) * 2 * strain);
       auraMat.color.copy(auraColor);
       auraMat.emissive.copy(auraColor);
       auraLight.color.copy(auraColor);
@@ -319,14 +317,19 @@ export const Zersetzung3D: React.FC<Zersetzung3DProps> = ({
     };
   }, [techniqueId]);
 
-  const hint = TECHNIQUE_HINT[techniqueId] ?? 'The decomposition proceeds without a sound.';
+  // Render directly from the engine catalogue so the 3D dialogue can never
+  // drift from the technique text or the psyche damage the engine applies.
+  const technique = ZERSETZUNG_TECHNIQUES.find((t) => t.id === techniqueId);
+  const hint = technique?.description ?? 'The decomposition proceeds without a sound.';
+  const psycheHit = zersetzungPsycheHit(techniqueId);
+  const severe = psycheHit >= FRACTURE_THRESHOLD;
 
   return (
     <div className="fixed inset-0 z-[70] flex flex-col bg-[#050407]/95">
       <div className="flex items-center justify-between px-5 py-3 border-b border-[#3B322B]">
         <h2 className="font-display text-lg text-[#E6C7F5]">Zersetzung — Decomposition in Progress</h2>
         <span className="font-mono-num text-xs text-[#B778D6]">
-          {phase === 'broken' ? 'PSYCHE DECOMPOSED' : 'DECOMPOSING'} · {techniqueName}
+          {phase === 'broken' ? (severe ? 'WILL FRACTURED' : 'WILL STRAINED') : 'DECOMPOSING'} · {techniqueName} · PSYCHE −{psycheHit}
         </span>
       </div>
       <div className="relative flex-1 min-h-[340px]">
@@ -345,9 +348,15 @@ export const Zersetzung3D: React.FC<Zersetzung3DProps> = ({
         {phase === 'broken' && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <div className="bg-[#0B0A0C]/92 border-2 border-[#6E487D] rounded-lg px-8 py-5 text-center shadow-[0_0_60px_rgba(183,120,214,0.45)]">
-              <div className="font-mono-num text-[11px] uppercase tracking-[0.3em] text-[#B778D6]">Decomposed</div>
+              <div className="font-mono-num text-[11px] uppercase tracking-[0.3em] text-[#B778D6]">
+                {severe ? 'Decomposed' : 'Strained'}
+              </div>
               <div className="font-display text-2xl font-bold text-[#F5DBA0] mt-1">{targetName}</div>
-              <div className="font-mono-num text-sm text-[#F08E8E] mt-1">the will fractures under {techniqueName}</div>
+              <div className="font-mono-num text-sm text-[#F08E8E] mt-1">
+                {severe
+                  ? `the will fractures under ${techniqueName} (−${psycheHit} psyche)`
+                  : `the will bends under ${techniqueName} (−${psycheHit} psyche)`}
+              </div>
             </div>
           </div>
         )}

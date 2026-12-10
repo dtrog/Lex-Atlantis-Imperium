@@ -72,6 +72,28 @@ test('the Imperator judges morality by temperament; Markus judges deniable compe
   assert.ok(sadistic.machiavellian >= 60);
 });
 
+test('corrupt event numbers cannot poison the plan cost, reward or treasury', () => {
+  const campaign = preparedCampaign();
+  const event: GeopoliticalNewsEvent = {
+    ...campaign.activeNewsEvents[0],
+    id: 'news_corrupt',
+    counterDinariiCost: Number.NaN,
+    stabilityDelta: Number.NaN,
+    counterGripReduction: Number.NaN,
+    opportunityReward: { dominance: Number.NaN, dinarii: Number.NaN, energy: Number.NaN },
+  };
+  const state: CampaignState = { ...campaign, activeNewsEvents: [event] };
+
+  const assessment = assessMissionPlan(state, event, 'sabotage', STRONG_PLAN)!;
+  assert.ok(Number.isFinite(assessment.operationalCost));
+  assert.ok(assessment.operationalCost >= 30);
+
+  const result = executeMissionPlan(state, event.id, 'sabotage', STRONG_PLAN);
+  assert.equal(result.ok, true);
+  assert.ok(Number.isFinite(result.state.dinarii), 'the treasury stays finite');
+  assert.ok(Number.isFinite(result.report!.rewards.dinarii));
+});
+
 test('executeMissionPlan validates, resolves on success and reports both verdicts', () => {
   const campaign = preparedCampaign();
   const event = campaign.activeNewsEvents[0];

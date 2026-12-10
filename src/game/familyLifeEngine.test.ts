@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
-import { initialSpouseState } from './spouseDynamics';
+import { initialSpouseState, moodForGrievance } from './spouseDynamics';
+import { ensureTavern } from './tavernEngine';
 import {
   brawlHouseholdMember,
   generateHouseholdEvent,
@@ -187,6 +188,139 @@ test('simultaneously completed household goals reward each owner their own affin
   assert.equal(spouseAfter, spouseBefore + spouseGoal.rewardAffinity, 'the spouse gets their own 12 affinity');
   assert.equal(heirAfter, heirBefore + heirGoal.rewardAffinity, 'the heir gets their own 10 affinity, not 12+10');
   assert.ok(stepped.dinarii >= 1000 + spouseGoal.rewardDinarii + heirGoal.rewardDinarii);
+});
+
+function behaviorEvent(choiceId: string): HouseholdEvent {
+  const deltas =
+    choiceId === 'behavior_treat'
+      ? { dinariiDelta: -50, affinityDelta: 12, ethicalDelta: 6 }
+      : choiceId === 'behavior_discipline'
+        ? { dinariiDelta: 0, affinityDelta: -14, ethicalDelta: -8 }
+        : { dinariiDelta: -30, affinityDelta: 4, ethicalDelta: -10 };
+  return {
+    id: 'household_behavior_test',
+    cycle: 1,
+    kind: 'behavior',
+    headline: 'A Household Behaviour Turns Ugly',
+    dialogue: 'The household is in a spiral.',
+    speakerName: 'Livia Vex',
+    speakerRelation: 'Spouse',
+    resolved: false,
+    choices: [{ id: choiceId, label: choiceId, effectHint: '', outcomeText: 'It ended.', ...deltas }],
+  };
+}
+
+test('behavioural discipline and treatment reduce addiction; indulgence deepens it', () => {
+  const campaign = withFamily(createInitialCampaign(PROFILE));
+  const dependent = (choiceId: string): CampaignState => ({
+    ...campaign,
+    dinarii: 1000,
+    spouseState: {
+      ...initialSpouseState(),
+      grievance: 60,
+      mood: 'resentful',
+      alcoholism: 40,
+      drugAddiction: 30,
+    },
+    householdEvents: [behaviorEvent(choiceId)],
+  });
+
+  const disciplined = resolveHouseholdEvent(dependent('behavior_discipline'), 'household_behavior_test', 'behavior_discipline');
+  assert.equal(disciplined.ok, true);
+  assert.equal(disciplined.state.spouseState!.alcoholism, 35, 'discipline breaks the habit (−5)');
+  assert.equal(disciplined.state.spouseState!.drugAddiction, 25);
+  assert.equal(
+    disciplined.state.spouseState!.mood,
+    moodForGrievance(disciplined.state.spouseState!.grievance),
+    'the mood tracks the new grievance'
+  );
+
+  const treated = resolveHouseholdEvent(dependent('behavior_treat'), 'household_behavior_test', 'behavior_treat');
+  assert.equal(treated.state.spouseState!.alcoholism, 34);
+  assert.equal(treated.state.spouseState!.drugAddiction, 24);
+
+  const indulged = resolveHouseholdEvent(dependent('behavior_indulge'), 'household_behavior_test', 'behavior_indulge');
+  assert.equal(indulged.state.spouseState!.alcoholism, 44, 'joining the vice deepens the habit');
+  assert.equal(indulged.state.spouseState!.drugAddiction, 35);
+
+  // An heir-speaker's incident applies the same addiction shifts.
+  const withHeirSpeaker: CampaignState = {
+    ...dependent('behavior_discipline'),
+    householdEvents: [behaviorEvent('behavior_discipline')].map((event) => ({
+      ...event,
+      speakerName: campaign.dynasty.heirs[0].name,
+      speakerRelation: 'Child' as const,
+    })),
+    dynasty: {
+      ...campaign.dynasty,
+      heirs: campaign.dynasty.heirs.map((h) => ({ ...h, alcoholism: 30, drugAddiction: 20 })),
+    },
+  };
+  const heirDisciplined = resolveHouseholdEvent(
+    withHeirSpeaker,
+    'household_behavior_test',
+    'behavior_discipline'
+  );
+  assert.equal(heirDisciplined.state.dynasty.heirs[0].alcoholism, 25);
+  assert.equal(heirDisciplined.state.dynasty.heirs[0].drugAddiction, 15);
+});
+
+test('striking the spouse recalculates mood with grievance', () => {
+  const campaign = withFamily(createInitialCampaign(PROFILE));
+  const tense: CampaignState = {
+    ...campaign,
+    spouseState: { ...initialSpouseState(), grievance: 72, mood: 'resentful' },
+  };
+  const res = brawlHouseholdMember(tense, 'spouse');
+  assert.equal(res.ok, true);
+  assert.equal(res.state.spouseState!.grievance, 86);
+  assert.equal(res.state.spouseState!.mood, 'vengeful', 'mood follows the new grievance band');
+});
+
+test('a content spouse yields the documented periodic DA and Dominance', () => {
+  const campaign = withFamily(createInitialCampaign(PROFILE));
+  const content: CampaignState = {
+    ...campaign,
+    cycle: 3,
+    dinarii: 500,
+    dominance: 20,
+    spouseState: { ...initialSpouseState(), grievance: 10, mood: 'content' },
+  };
+  const stepped = stepFamilyLife(content);
+  assert.equal(stepped.dinarii, 520, '+20 DA on a content cycle');
+  assert.equal(stepped.dominance, 21, '+1 Dominance on a content cycle');
+
+  const estranged: CampaignState = {
+    ...content,
+    spouseState: { ...initialSpouseState(), grievance: 40, mood: 'restless' },
+  };
+  const estrangedStep = stepFamilyLife(estranged);
+  assert.equal(estrangedStep.dinarii, 500, 'a restless spouse yields nothing');
+  assert.equal(estrangedStep.dominance, 20);
+});
+
+test('neglect and taverns push heirs toward drink; a loved heir is untouched', () => {
+  const campaign = ensureTavern(withFamily(createInitialCampaign(PROFILE)));
+  const neglected: CampaignState = {
+    ...campaign,
+    cycle: 1,
+    spouseState: { ...initialSpouseState(), grievance: 10, mood: 'content' },
+    dynasty: {
+      ...campaign.dynasty,
+      heirs: campaign.dynasty.heirs.map((h) => ({ ...h, affinity: 10 })),
+    },
+  };
+  const stepped = stepFamilyLife(neglected);
+  assert.equal(stepped.dynasty.heirs[0].alcoholism, 1, 'a neglected heir with tavern access starts drinking');
+
+  const loved: CampaignState = {
+    ...neglected,
+    dynasty: {
+      ...neglected.dynasty,
+      heirs: neglected.dynasty.heirs.map((h) => ({ ...h, affinity: 80 })),
+    },
+  };
+  assert.equal(stepFamilyLife(loved).dynasty.heirs[0].alcoholism ?? 0, 0, 'a loved heir does not drift');
 });
 
 test('striking a spouse can push relationship affinity below zero', () => {

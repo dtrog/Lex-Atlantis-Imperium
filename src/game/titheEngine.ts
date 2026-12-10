@@ -29,7 +29,8 @@ export function titheEthicalGain(amount: number): number {
 export function applyTitheReputation(campaign: CampaignState, amount: number): CampaignState {
   const gain = titheEthicalGain(amount);
   if (gain <= 0) return campaign;
-  return { ...campaign, ethicalScore: clamp((campaign.ethicalScore ?? 0) + gain, -100, 100) };
+  const current = Number.isFinite(campaign.ethicalScore) ? campaign.ethicalScore : 0;
+  return { ...campaign, ethicalScore: clamp(current + gain, -100, 100) };
 }
 
 /**
@@ -40,6 +41,7 @@ export function applyTitheReputation(campaign: CampaignState, amount: number): C
  */
 export function pragmaticTithe(campaign: CampaignState, amount: number): CampaignState | null {
   if (!Number.isFinite(amount) || amount <= 0) return null;
-  if ((campaign.dinarii ?? 0) < amount) return null;
-  return applyTitheReputation({ ...campaign, dinarii: campaign.dinarii - amount }, amount);
+  const purse = Number.isFinite(campaign.dinarii) ? campaign.dinarii : 0;
+  if (purse < amount) return null;
+  return applyTitheReputation({ ...campaign, dinarii: purse - amount }, amount);
 }

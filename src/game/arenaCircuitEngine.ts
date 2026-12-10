@@ -19,6 +19,7 @@ import type {
   ImperatorArenaDemand,
 } from './types';
 import { getImperatorMood } from './imperatorTemperament';
+import { deriveProgressionStage } from './progressionGuide';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -132,6 +133,13 @@ interface DemandTemplate {
   suspicionOnFail: number;
 }
 
+// Demands target brackets that the cinematic Amphitheatrum can actually field.
+// Direct-AP gladiator_games cards have no fighter-category tags at settlement,
+// so a demand must be satisfiable by the playable spectator cards:
+// Ludi Asyli, Ludi Captivorum, Ludi Unterkind, the Beast Hunt, the Child's
+// Trial, the Consort's Duel and the Slave Games. `requiredTags` is left empty
+// for generated demands because cinematic settlement passes no tag list;
+// legacy/custom demands may still carry tags and are evaluated normally.
 const SADISTIC_DEMANDS: DemandTemplate[] = [
   {
     key: 'monstrum',
@@ -139,8 +147,8 @@ const SADISTIC_DEMANDS: DemandTemplate[] = [
     title: 'The Monstrum Edict',
     description:
       'The Imperator wants a thing that should not exist on the sand: a cross-bred, inbred or spliced horror, dragged into the light while the mob decides whether to cheer or vomit.',
-    category: 'monstrum_match',
-    requiredTags: ['monstrous'],
+    category: 'beast_venatio',
+    requiredTags: [],
     baseSpectacle: 52,
     baseReward: 320,
     rewardFervor: 12,
@@ -151,9 +159,9 @@ const SADISTIC_DEMANDS: DemandTemplate[] = [
     tone: 'humiliation',
     title: 'The Gilded Pram',
     description:
-      'A slave in a diaper and pacifier, wheeled into the arena in a gilded pram and left to the beasts. The Imperator does not want a fight. He wants the sound the crowd makes.',
-    category: 'pram_spectacle',
-    requiredTags: ['humiliated'],
+      'A slave in a diaper and pacifier, wheeled into the arena in a gilded pram and made to fight for the mob. The Imperator does not want a duel. He wants the sound the crowd makes.',
+    category: 'slave_ludus',
+    requiredTags: [],
     baseSpectacle: 58,
     baseReward: 300,
     rewardFervor: 14,
@@ -164,8 +172,8 @@ const SADISTIC_DEMANDS: DemandTemplate[] = [
     tone: 'blood',
     title: 'The Red Sand Mandate',
     description:
-      'No clean kills, no merciful pauses. The Imperator demands a card that ends in blood and a child or a monster at the centre of it. The mob must leave disturbed and satisfied.',
-    category: 'cruelty_match',
+      'No clean kills, no merciful pauses. The Imperator demands a card that ends in blood, with a captive or a monster at its centre. The mob must leave disturbed and satisfied.',
+    category: 'captivi_arena',
     requiredTags: [],
     baseSpectacle: 62,
     baseReward: 380,
@@ -178,8 +186,8 @@ const SADISTIC_DEMANDS: DemandTemplate[] = [
     title: 'The Colossus Trial',
     description:
       'The throne is bored of trained beasts. It wants a champion bred until the bloodline screams — inbred, enormous, and barely controllable. Win, and the Imperator will call it art.',
-    category: 'hybrid_spectacle',
-    requiredTags: ['monstrous'],
+    category: 'beast_venatio',
+    requiredTags: [],
     baseSpectacle: 48,
     baseReward: 260,
     rewardFervor: 10,
@@ -207,8 +215,8 @@ const PRAGMATIC_DEMANDS: DemandTemplate[] = [
     title: 'A Useful Monster',
     description:
       "A monstrous but *stable* cross-breed would impress the throne — proof that the laboratory can be trusted with the Imperium's violence.",
-    category: 'hybrid_spectacle',
-    requiredTags: ['monstrous'],
+    category: 'beast_venatio',
+    requiredTags: [],
     baseSpectacle: 44,
     baseReward: 240,
     rewardFervor: 9,
@@ -254,6 +262,9 @@ export function generateArenaDemand(campaign: CampaignState): ImperatorArenaDema
   if (mood === 'pragmatic' && roll > 0.72) return null;
   const template = pickTemplate(mood, roll);
   const cycleScale = 1 + rank.tier * 0.15;
+  // Cinematic spectacle settlement credits a base of 30 spectacle (plus combo
+  // bonuses), so a generated demand above 30 could never be met on the sand.
+  const demandSpectacle = Math.min(30, clamp(Math.round(template.baseSpectacle * cycleScale), 0, 100));
   return {
     id: `demand_${campaign.cycle}_${template.key}`,
     cycle: campaign.cycle,
@@ -261,7 +272,7 @@ export function generateArenaDemand(campaign: CampaignState): ImperatorArenaDema
     description: template.description,
     category: template.category,
     requiredTags: [...template.requiredTags],
-    minSpectacle: clamp(Math.round(template.baseSpectacle * cycleScale), 0, 100),
+    minSpectacle: demandSpectacle,
     rewardDinarii: Math.round(template.baseReward * cycleScale),
     rewardFervor: template.rewardFervor + rank.tier * 2,
     suspicionOnFail: template.suspicionOnFail,
@@ -287,10 +298,33 @@ export function normalizeArenaRecord(record?: ArenaRecord | null): Required<Aren
 }
 
 /**
+ * Record a finished arena bout: `wins` counts victories added (0 for a loss),
+ * and every call represents one more tournament held. Returns a new, normalized
+ * record so the integrator can wire gladiator wins/losses here without touching
+ * strategyEngine.
+ */
+export function advanceArenaCircuit(record: ArenaRecord | null | undefined, wins: number): ArenaRecord {
+  const base = normalizeArenaRecord(record);
+  const addedWins = Math.max(0, Math.floor(wins));
+  return {
+    ...base,
+    tournamentsWon: base.tournamentsWon + addedWins,
+    tournamentsHeld: base.tournamentsHeld + 1,
+    // The mob backs a favourite until it tires of them; a loss breaks the run.
+    streak: addedWins > 0 ? base.streak + 1 : 0,
+  };
+}
+
+/**
  * Advance the demand clock one cycle: expire a stale demand (with a
  * consequence) and consider issuing a new one. Called from advanceGlobalCycle.
  */
 export function stepArenaDemand(campaign: CampaignState): CampaignState {
+  // The Arena itself is Stage 3 (`magistrate`) content. Issuing a demand before
+  // then would only manufacture suspicion for a card the sovereign cannot enter.
+  const stage = deriveProgressionStage(campaign);
+  if (stage === 'vetting' || stage === 'citizen') return campaign;
+
   const record = normalizeArenaRecord(campaign.arenaRecord);
   const existing = campaign.imperatorArenaDemand ?? null;
 
@@ -343,7 +377,8 @@ export function evaluateArenaDemand(
   const demand = campaign.imperatorArenaDemand;
   if (!demand) return null;
   const categoryOk = demand.category === 'any' || demand.category === category;
-  const tagsOk = demand.requiredTags.every((tag) => playerTags.includes(tag));
+  const requiredTags = demand.requiredTags ?? [];
+  const tagsOk = requiredTags.every((tag) => playerTags.includes(tag));
   const spectacleOk = spectacle >= demand.minSpectacle;
   const matched = categoryOk && tagsOk && spectacleOk;
 
@@ -377,13 +412,13 @@ export function demandFailureReason(
   if (demand.category !== 'any' && demand.category !== tournament.category) {
     return `wrong bracket (wanted ${demand.category.replace(/_/g, ' ')})`;
   }
-  const missing = demand.requiredTags.filter((tag) => !playerTags.includes(tag));
+  const missing = (demand.requiredTags ?? []).filter((tag) => !playerTags.includes(tag));
   if (missing.length > 0) return `missing ${missing.join(' + ')}`;
   if (spectacle < demand.minSpectacle) return `only ${spectacle}/${demand.minSpectacle} spectacle`;
   return 'unfulfilled';
 }
 
-/** Convenience for UI: the fighter's tags + gear tags, ready for demand checks. */
-export function fighterDemandTags(fighter: ArenaFighter): string[] {
-  return [...fighter.spectacleTags];
+/** The fighter's tags plus any gear tags, ready for demand checks. */
+export function fighterDemandTags(fighter: ArenaFighter, gearTags: string[] = []): string[] {
+  return [...fighter.spectacleTags, ...gearTags];
 }

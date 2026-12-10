@@ -26,19 +26,22 @@ export function trainBeast(
   const cost = 50;
   if (campaign.dinarii < cost) return { state: campaign, ok: false, message: `Training costs ${cost} DA.` };
 
-  const nextPets = campaign.pets.map((b) =>
-    b.id === beastId
-      ? {
-          ...b,
-          loyalty: clamp(b.loyalty + 6, 0, 100),
-          stats: {
-            ...b.stats,
-            attack: clamp(b.stats.attack + 1, 0, BEAST_ATTACK_CAP),
-            maxHp: clamp(b.stats.maxHp + 2, 0, BEAST_HP_CAP),
-          },
-        }
-      : b
-  );
+  const nextPets = campaign.pets.map((b) => {
+    if (b.id !== beastId) return b;
+    // Training caps the *gain*, never an existing stat: spliced or exposed stock
+    // may already sit above the selective-breeding caps of 32 ATK / 130 HP.
+    const attackCap = Math.max(BEAST_ATTACK_CAP, b.stats.attack);
+    const hpCap = Math.max(BEAST_HP_CAP, b.stats.maxHp);
+    return {
+      ...b,
+      loyalty: clamp(b.loyalty + 6, 0, 100),
+      stats: {
+        ...b.stats,
+        attack: clamp(b.stats.attack + 1, b.stats.attack, attackCap),
+        maxHp: clamp(b.stats.maxHp + 2, b.stats.maxHp, hpCap),
+      },
+    };
+  });
   return {
     state: {
       ...campaign,
@@ -49,6 +52,18 @@ export function trainBeast(
     ok: true,
     message: `Trained ${beast.name} (+1 ATK, +2 HP, +6 loyalty).`,
   };
+}
+
+/** A progeny id that is deterministic yet never collides with an existing pet. */
+function nextProgenyId(campaign: CampaignState): string {
+  const ids = new Set(campaign.pets.map((p) => p.id));
+  let offset = 0;
+  let id: string;
+  do {
+    id = `beast_progeny_${campaign.cycle}_${(campaign.pets.length + offset) % 1000}`;
+    offset += 1;
+  } while (ids.has(id));
+  return id;
 }
 
 /** Breed two tamed beasts into a stronger hybrid progeny. */
@@ -66,7 +81,7 @@ export function breedBeasts(
 
   const inbred = areRelated(campaign, a.id, b.id);
   let progeny: BeastCompanion = {
-    id: `beast_progeny_${campaign.cycle}_${(campaign.pets.length % 100)}`,
+    id: nextProgenyId(campaign),
     name: `Progeny of ${a.name.split(' ')[0]} & ${b.name.split(' ')[0]}`,
     species: `Hybrid (${a.species} × ${b.species})`,
     origin: 'Wild Beast',
@@ -80,7 +95,8 @@ export function breedBeasts(
     stats: {
       maxHp: clamp(Math.round((a.stats.maxHp + b.stats.maxHp) / 2) + 4, 0, BEAST_HP_CAP),
       attack: clamp(Math.round((a.stats.attack + b.stats.attack) / 2) + 2, 0, BEAST_ATTACK_CAP),
-      armor: clamp(Math.round((a.stats.armor + b.stats.armor) / 2), 0, 10),
+      // Armour is a straight average (spec §II); the splice cap is the ceiling.
+      armor: clamp(Math.round((a.stats.armor + b.stats.armor) / 2), 0, 14),
       moveRange: Math.max(a.stats.moveRange, b.stats.moveRange),
     },
     abilityId: a.abilityId,

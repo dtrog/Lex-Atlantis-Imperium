@@ -74,6 +74,21 @@ export const IMPERIAL_DICTATES: ImperialDictate[] = [
     principium: 'Successor natus, imperio ligatus.', description: 'The Imperator appoints the successor by free designation.',
     effects: [{ kind: 'dominance', amount: 2 }, { kind: 'symbiosis', amount: 4 }],
   },
+  {
+    id: 'lineage_abolishment', volumen: 'Vol 1', clauseCode: '§1.2', title: 'Decree of Lineage Abolishment',
+    principium: 'Stirps corrupta tota cadenda.', description: 'Doctrinal declaration only: a corrupted lineage may be abolished by decree; no additional gate is enforced.',
+    effects: [{ kind: 'tyranny', amount: 3 }, { kind: 'dominance', amount: 2 }],
+  },
+  {
+    id: 'triple_judgment', volumen: 'Vol 1', clauseCode: '§1.14', title: 'Triple Judgment',
+    principium: 'Tres iudices, una veritas.', description: 'Doctrinal declaration only: a successor is ideally judged by three seats; no approval vote is enforced.',
+    effects: [{ kind: 'symbiosis', amount: 3 }],
+  },
+  {
+    id: 'volitional_existence', volumen: 'Vol 1', clauseCode: '§1.16', title: "Law of the Successor's Volitional Existence",
+    principium: 'Vita Successoris in voluntate Imperatoris.', description: 'The successor\u2019s standing and life endure only while it pleases the Imperator.',
+    effects: [{ kind: 'tyranny', amount: 3 }],
+  },
   // Vol 2 — Consiliis Imperii
   {
     id: 'council_ethics', volumen: 'Vol 2', clauseCode: '§2.1', title: 'Council of Ethics',
@@ -303,4 +318,7 @@ export const LINEAGE_DICTATE_IDS = [
   'sterilization',
   'successor_guardianship',
   'successor_appointment',
+  'lineage_abolishment',
+  'triple_judgment',
+  'volitional_existence',
 ];

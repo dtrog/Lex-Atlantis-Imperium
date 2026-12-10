@@ -55,10 +55,14 @@ export function chooseEugenicsTraits(
 /** Whether an heir meets the Atlantean trait standard. */
 export function isHeirFit(heir: DynastyHeir, policy: EugenicsPolicy): boolean {
   if (!policy.active) return true;
-  const traits = heir.inheritedTraitIds ?? [];
-  if (traits.some((t) => policy.rejectedTraits.includes(t))) return false;
-  if (policy.approvedTraits.length === 0) return true;
-  return traits.some((t) => policy.approvedTraits.includes(t));
+  // Corrupt/partial heirs may lack an array; a missing trait block is treated
+  // as "carries no traits" rather than throwing on `.some`.
+  const traits = Array.isArray(heir.inheritedTraitIds) ? heir.inheritedTraitIds : [];
+  const approved = Array.isArray(policy.approvedTraits) ? policy.approvedTraits : [];
+  const rejected = Array.isArray(policy.rejectedTraits) ? policy.rejectedTraits : [];
+  if (traits.some((t) => rejected.includes(t))) return false;
+  if (approved.length === 0) return true;
+  return traits.some((t) => approved.includes(t));
 }
 
 const INACTIVE_POLICY: EugenicsPolicy = { active: false, approvedTraits: [], rejectedTraits: [] };
@@ -90,7 +94,7 @@ export function terminateUnfitHeir(
     energyStockpile: clamp(campaign.energyStockpile + energy, 0, 500),
     dynasty: { ...campaign.dynasty, heirs: campaign.dynasty.heirs.filter((h) => h.id !== heirId) },
     ethicalScore: clamp(campaign.ethicalScore - 15, -100, 100),
-    markusBriefing: `${heir.name} failed the standard and was terminated (+${income} DA, +${energy} energy).`,
+    markusBriefing: `${heir.name} failed the standard and was terminated (+${income} DA, +${energy} energy). Their kin will remember.`,
   };
   state = recordDeed(state, 'infanticide', `Terminated ${heir.name} for failing the trait standard.`);
   state = depositAtrocityDebt(
@@ -99,6 +103,8 @@ export function terminateUnfitHeir(
     60,
     `You culled ${heir.name} for failing the trait standard; the household will remember.`
   );
+  // The body joins the Libitinarius ledger, as with a lineage purge.
+  state = recordRemains(state, { name: heir.name, kind: 'heir', cause: 'terminated for failing the trait standard', location: 'the domus' });
   return { state, ok: true, message: `${heir.name} terminated.` };
 }
 
@@ -138,7 +144,7 @@ export function enslaveUnfitHeir(
     slaves: [...campaign.slaves, slave],
     powerPlants: [...campaign.powerPlants, plant],
     dynasty: { ...campaign.dynasty, heirs: campaign.dynasty.heirs.filter((h) => h.id !== heirId) },
-    markusBriefing: `${heir.name} was granted eternal enslavement — an act of benevolence. Their labor now feeds the organic power plants (+${income} DA, +25 energy/cycle).`,
+    markusBriefing: `${heir.name} was granted eternal enslavement — an act of benevolence. Their labor now feeds the organic power plants (+${income} DA, +25 energy/cycle). The bloodline will remember.`,
   };
   state = recordDeed(state, 'eugenics', `Enslaved ${heir.name} eternally for failing the trait standard.`);
   state = depositAtrocityDebt(

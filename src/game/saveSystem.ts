@@ -1,8 +1,8 @@
 import { canLaunchCombatMission } from './actionGating';
 import { LUCK_NEUTRAL, luckOf } from './attributes';
 import { normalizeArenaRecord } from './arenaCircuitEngine';
-import { RESOURCE_META } from './data';
-import { DOCTRINAL_OFFICES, getOfficeDef } from './polityEngine';
+import { INITIAL_NATIONS, RESOURCE_META } from './data';
+import { DOCTRINAL_OFFICES, getOfficeDef, VETTING_INQUIRIES } from './polityEngine';
 import { deriveProgressionStage, getAllowedTheatersForStage } from './progressionGuide';
 import {
   createInitialHandoffs,
@@ -161,6 +161,123 @@ function stringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
+/** A bounded number from a save, falling back when the value is non-finite. */
+function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
+  return Math.max(min, Math.min(max, finiteNumber(value, fallback)));
+}
+
+const VETTING_PILLARS = new Set<string>([
+  'Ethical Confrontation',
+  'Doctrinal Understanding',
+  'Loyalty Inquiry',
+  'Moral Character',
+]);
+
+/**
+ * Repair the Trial of Spirit docket. A truncated/emptied docket is discarded
+ * (returning `undefined`) so every caller's `inquiries ?? VETTING_INQUIRIES`
+ * fallback applies — otherwise `every([])` is vacuously true and the duel
+ * alone would grant Civis Atlantis.
+ */
+function normalizeVettingInquiries(value: unknown): Record<string, unknown>[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const inquiries = value
+    .filter(isRawRecord)
+    .map((inquiry, idx) => {
+      // Trim *after* slicing: slicing can cut mid-space, and trim-before-slice
+      // would make normalization non-idempotent across save/load round-trips.
+      const question = stringOr(inquiry.question, '').slice(0, 400).trim();
+      const options = Array.isArray(inquiry.options)
+        ? inquiry.options
+            .filter(isRawRecord)
+            .map((option) => ({
+              label: stringOr(option.label, '').slice(0, 120).trim(),
+              isAligned: booleanOr(option.isAligned, false),
+              examinatorReply: stringOr(
+                option.examinatorReply,
+                'Examinator-III records the answer without expression.'
+              ).slice(0, 300),
+              ...(option.ethicalShift !== undefined
+                ? { ethicalShift: clampNumber(option.ethicalShift, -20, 20, 0) }
+                : {}),
+            }))
+            .filter((option) => option.label.length > 0)
+        : [];
+      if (question.length < 8 || options.length < 2) return null;
+      return {
+        id: stringOr(inquiry.id, `vet_recovered_${idx}`),
+        pillar: VETTING_PILLARS.has(inquiry.pillar as string)
+          ? inquiry.pillar
+          : 'Moral Character',
+        clauseRef: stringOr(inquiry.clauseRef, '§9999.9999'),
+        question,
+        options,
+      };
+    })
+    .filter((inquiry): inquiry is NonNullable<typeof inquiry> => Boolean(inquiry));
+  // The Trial is defined as four inquiries (the canonical set polityEngine
+  // also requires); anything less is a corrupt/forged docket.
+  return inquiries.length === VETTING_INQUIRIES.length ? inquiries : undefined;
+}
+
+/** Repair a standing mission (news-linked, Markus-issued or War Table). */
+function normalizeStandingMission(value: unknown): Record<string, unknown> | null {
+  if (!isRawRecord(value) || typeof value.id !== 'string') return null;
+  return {
+    ...value,
+    id: value.id,
+    title: stringOr(value.title, 'Standing Mandate'),
+    targetNationId: stringOr(value.targetNationId, 'europa'),
+    missionType: VALID_MISSION_TYPES.has(value.missionType as string)
+      ? value.missionType
+      : 'siege',
+    markusBriefing: stringOr(value.markusBriefing, ''),
+    tacticalObjective: stringOr(value.tacticalObjective, ''),
+    // Mission bounties are credited directly to the treasury; a null here
+    // would poison every later payout.
+    bonusDinarii: clampNumber(value.bonusDinarii, 0, 1000, 100),
+    historicalPrecedent: stringOr(value.historicalPrecedent, '§13.1 Corpus Externum'),
+    source: VALID_MISSION_SOURCES.has(value.source as string) ? value.source : 'markus',
+    generatedCycle: clampNumber(value.generatedCycle, 0, 1_000_000, 0),
+    ...(typeof value.linkedNewsEventId === 'string'
+      ? { linkedNewsEventId: value.linkedNewsEventId }
+      : {}),
+  };
+}
+
+const VALID_ITEM_SLOTS = new Set<string>(['weapon', 'armor', 'relic', 'aiCore', 'consumable']);
+const VALID_ITEM_RARITIES = new Set<string>(['Common', 'Rare', 'Epic', 'Imperial Relic']);
+
+/**
+ * Repair an inventory/equipped item. Combat and the Armory dereference
+ * `item.bonuses.*` without guards, so a truncated item (or one whose
+ * `bonuses` was nulled) must be rebuilt rather than loaded as-is.
+ */
+function normalizeInventoryItem(value: unknown): Record<string, unknown> | null {
+  if (!isRawRecord(value)) return null;
+  const bonuses = isRawRecord(value.bonuses) ? value.bonuses : {};
+  const numericBonus = (key: string) =>
+    bonuses[key] !== undefined ? { [key]: finiteNumber(bonuses[key], 0) } : {};
+  return {
+    ...value,
+    id: stringOr(value.id, ''),
+    name: stringOr(value.name, 'Relic'),
+    slot: VALID_ITEM_SLOTS.has(value.slot as string) ? value.slot : 'relic',
+    rarity: VALID_ITEM_RARITIES.has(value.rarity as string) ? value.rarity : 'Common',
+    description: stringOr(value.description, ''),
+    bonuses: {
+      ...bonuses,
+      ...numericBonus('attack'),
+      ...numericBonus('maxHp'),
+      ...numericBonus('armor'),
+      ...numericBonus('comboBonusPct'),
+      ...numericBonus('healAmount'),
+      ...numericBonus('grantShield'),
+    },
+    ...(value.quantity !== undefined ? { quantity: Math.max(0, finiteNumber(value.quantity, 1)) } : {}),
+  };
+}
+
 /** A record with a fixed numeric key set, backfilling missing/garbage keys from `fallback`. */
 function numberRecord<K extends string>(
   value: unknown,
@@ -192,6 +309,7 @@ const DEFAULT_MARKET_PRICES: Record<ResourceId, number> = {
 };
 
 const DOCTRINAL_OFFICE_IDS = new Set<string>(DOCTRINAL_OFFICES.map((office) => office.id));
+const DOCTRINAL_OFFICE_BY_ID = new Map(DOCTRINAL_OFFICES.map((office) => [office.id, office]));
 
 /** A string from a save that must be a known doctrinal office, else the starting office. */
 function normalizeOfficeId(value: unknown): DoctrinalOfficeId {
@@ -199,6 +317,22 @@ function normalizeOfficeId(value: unknown): DoctrinalOfficeId {
     ? (value as DoctrinalOfficeId)
     : 'aspirans';
 }
+
+const VALID_NATION_STANCES = new Set<string>(['hostile', 'neutral', 'allied', 'subjugated']);
+const VALID_MORAL_STANCES = new Set<string>(['good', 'neutral', 'evil']);
+const VALID_MISSION_TYPES = new Set<string>([
+  'vetting_duel',
+  'brawl',
+  'gladiator_games',
+  'siege',
+  'assassination',
+]);
+const VALID_MISSION_SOURCES = new Set<string>(['markus', 'iac', 'war_table']);
+const VALID_SCANDAL_LEVERAGE = new Set<string>(['none', 'blackmailed', 'exposed', 'imprisoned']);
+const VALID_STIGMATIZED_SUFFIXES = new Set<string>(['', '_Schuld', '_Culpa']);
+
+/** Authored defaults per theater, used to backfill damaged nation records. */
+const INITIAL_NATION_BY_ID = new Map(INITIAL_NATIONS.map((nation) => [nation.id, nation]));
 
 const VALID_VISUAL_THEMES = new Set<string>([
   'imperial_gold',
@@ -255,21 +389,137 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   marketPrices: (value) => numberRecord<ResourceId>(value, () => ({ ...DEFAULT_MARKET_PRICES })),
   nations: (value) =>
     Array.isArray(value)
-      ? value.filter((nation) => isRawRecord(nation) && typeof nation.id === 'string')
+      ? value
+          .filter((nation) => isRawRecord(nation) && typeof nation.id === 'string')
+          .map((nation) => {
+            // Every strategy/diplomacy engine reads these numbers unguarded; a
+            // single null grip or NaN stability would infect the whole cycle.
+            const id = nation.id as string;
+            const base = INITIAL_NATION_BY_ID.get(id);
+            const stance = VALID_NATION_STANCES.has(nation.stance as string)
+              ? nation.stance
+              : (base?.stance ?? 'neutral');
+            const moralStance =
+              nation.moralStance === undefined
+                ? base?.moralStance
+                : VALID_MORAL_STANCES.has(nation.moralStance as string)
+                  ? nation.moralStance
+                  : (base?.moralStance ?? 'neutral');
+            const primaryResource =
+              typeof nation.primaryResource === 'string' &&
+              Object.prototype.hasOwnProperty.call(DEFAULT_RESOURCES, nation.primaryResource)
+                ? nation.primaryResource
+                : (base?.primaryResource ?? 'sovereignGold');
+            return {
+              ...nation,
+              id,
+              name: stringOr(nation.name, base?.name ?? 'Uncharted Theater'),
+              capital: stringOr(nation.capital, base?.capital ?? 'Unknown Capital'),
+              lat: finiteNumber(nation.lat, base?.lat ?? 0),
+              lng: finiteNumber(nation.lng, base?.lng ?? 0),
+              mapX: finiteNumber(nation.mapX, base?.mapX ?? 50),
+              mapY: finiteNumber(nation.mapY, base?.mapY ?? 50),
+              stance,
+              regulatoryGrip: clampNumber(
+                nation.regulatoryGrip,
+                0,
+                100,
+                base?.regulatoryGrip ?? 50
+              ),
+              stability: clampNumber(nation.stability, 0, 100, base?.stability ?? 60),
+              garrisonPower: clampNumber(nation.garrisonPower, 1, 5, base?.garrisonPower ?? 2),
+              regulatorName: stringOr(
+                nation.regulatorName,
+                base?.regulatorName ?? 'Foreign Regulator'
+              ),
+              regulatorAlive: booleanOr(nation.regulatorAlive, base?.regulatorAlive ?? true),
+              primaryResource,
+              tradeValue: finiteNumber(nation.tradeValue, base?.tradeValue ?? 100),
+              loreSummary: stringOr(nation.loreSummary, base?.loreSummary ?? ''),
+              moralStance,
+              ...(nation.doctrineSpread !== undefined
+                ? { doctrineSpread: clampNumber(nation.doctrineSpread, 0, 100, 0) }
+                : {}),
+              ...(nation.infiltration !== undefined
+                ? { infiltration: clampNumber(nation.infiltration, 0, 100, 0) }
+                : {}),
+            };
+          })
       : [],
-  rivalFactions: (value) => objectArray(value),
+  rivalFactions: (value) =>
+    Array.isArray(value)
+      ? value
+          .filter((faction) => isRawRecord(faction) && typeof faction.id === 'string')
+          .map((faction) => {
+            // Strategy, diplomacy and scandal engines read `faction.scandal.*`
+            // and `faction.influence` unguarded.
+            const scandal = isRawRecord(faction.scandal) ? faction.scandal : {};
+            return {
+              ...faction,
+              id: faction.id as string,
+              name: stringOr(faction.name, 'Rival Faction'),
+              leaderName: stringOr(faction.leaderName, 'Unknown Leader'),
+              leaderTitle: stringOr(faction.leaderTitle, 'Foreign Regulator'),
+              baseNationId: stringOr(faction.baseNationId, 'europa'),
+              influence: clampNumber(faction.influence, 0, 100, 25),
+              disenfranchised: booleanOr(faction.disenfranchised, false),
+              stigmatizedSuffix: VALID_STIGMATIZED_SUFFIXES.has(faction.stigmatizedSuffix as string)
+                ? faction.stigmatizedSuffix
+                : '',
+              ideology: stringOr(faction.ideology, 'Foreign Regulatory Orthodoxy'),
+              scandal: {
+                ...scandal,
+                id: stringOr(scandal.id, `${faction.id}_scandal`),
+                title: stringOr(scandal.title, 'Unrecorded Scandal'),
+                lexViolation: stringOr(scandal.lexViolation, '§13.1 Corpus Externum'),
+                severity: clampNumber(scandal.severity, 0, 100, 20),
+                summary: stringOr(scandal.summary, 'The archive is silent on this matter.'),
+                discovered: booleanOr(scandal.discovered, false),
+                leveraged: VALID_SCANDAL_LEVERAGE.has(scandal.leveraged as string)
+                  ? scandal.leveraged
+                  : 'none',
+              },
+            };
+          })
+      : [],
   draftedCustomLaws: (value) => objectArray(value),
-  tradeRoutes: (value) => objectArray(value),
+  tradeRoutes: (value) =>
+    Array.isArray(value)
+      ? value
+          .filter((route) => isRawRecord(route) && typeof route.id === 'string')
+          .map((route) => ({
+            ...route,
+            id: route.id as string,
+            fromNationId: stringOr(route.fromNationId, 'europa'),
+            toNationId: stringOr(route.toNationId, 'mediterranean'),
+            resource:
+              typeof route.resource === 'string' &&
+              Object.prototype.hasOwnProperty.call(DEFAULT_RESOURCES, route.resource)
+                ? route.resource
+                : 'promethium',
+            grossYield: finiteNumber(route.grossYield, 0),
+            semanticTax: finiteNumber(route.semanticTax, 0),
+            netYield: finiteNumber(route.netYield, 0),
+            active: booleanOr(route.active, true),
+          }))
+      : [],
   enactedLawIds: (value) => stringArray(value),
-  inventory: (value) => objectArray(value),
+  inventory: (value) =>
+    Array.isArray(value)
+      ? value
+          .map(normalizeInventoryItem)
+          .filter(
+            (item): item is Record<string, unknown> =>
+              item !== null && typeof item.id === 'string' && item.id.length > 0
+          )
+      : [],
   equipped: (value) => {
     const equipped = isRawRecord(value) ? value : {};
-    const item = (slot: unknown) => nullableRecord(slot);
     return {
-      weapon: item(equipped.weapon),
-      armor: item(equipped.armor),
-      relic: item(equipped.relic),
-      aiCore: item(equipped.aiCore),
+      weapon: normalizeInventoryItem(equipped.weapon),
+      armor: normalizeInventoryItem(equipped.armor),
+      relic: normalizeInventoryItem(equipped.relic),
+      aiCore: normalizeInventoryItem(equipped.aiCore),
     };
   },
   alignment: (value) => {
@@ -345,7 +595,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
             const item = listing.item as RawRecord;
             return {
               ...listing,
-              item: { ...item, bonuses: isRawRecord(item.bonuses) ? item.bonuses : {} },
+              item: normalizeInventoryItem(item) ?? { ...item, bonuses: {} },
               buyPrice: finiteNumber(listing.buyPrice, 50),
               stealDifficulty: finiteNumber(listing.stealDifficulty, 50),
               stock: finiteNumber(listing.stock, 0),
@@ -363,6 +613,8 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
       duelWon: booleanOr(vetting.duelWon, false),
       vettingAgentName: stringOr(vetting.vettingAgentName, 'Examinator-III'),
       verdictNote: nullableString(vetting.verdictNote),
+      // Overrides any corrupt docket copied by the spread above.
+      inquiries: normalizeVettingInquiries(vetting.inquiries),
     };
   },
   currentOfficeId: (value) => normalizeOfficeId(value),
@@ -400,9 +652,73 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
       }),
   polityChronicle: (value) => objectArray(value),
   culturaeEntries: (value) => objectArray(value),
-  activeNewsEvents: (value) => objectArray(value),
+  activeNewsEvents: (value) =>
+    Array.isArray(value)
+      ? value
+          .filter((event) => isRawRecord(event) && typeof event.id === 'string')
+          .map((event) => {
+            const linkedMission = normalizeStandingMission(event.linkedMission);
+            const sources = Array.isArray(event.sources)
+              ? event.sources
+                  .filter(isRawRecord)
+                  .map((source: RawRecord) => ({
+                    title: stringOr(source.title, 'Source'),
+                    uri: stringOr(source.uri, ''),
+                    ...(typeof source.snippet === 'string' ? { snippet: source.snippet } : {}),
+                  }))
+                  .filter((source: RawRecord) => typeof source.uri === 'string' && source.uri.length > 0)
+              : [];
+            return {
+              ...event,
+              id: event.id as string,
+              headline: stringOr(event.headline, 'Untitled Wire Dispatch').slice(0, 200),
+              category: ['AI Regulation', 'Geopolitics', 'Compute & Trade'].includes(
+                event.category as string
+              )
+                ? event.category
+                : 'Geopolitics',
+              targetNationId:
+                typeof event.targetNationId === 'string' &&
+                INITIAL_NATION_BY_ID.has(event.targetNationId)
+                  ? event.targetNationId
+                  : 'europa',
+              summary: stringOr(event.summary, '').slice(0, 600),
+              polarity: event.polarity === 'opportunity' ? 'opportunity' : 'threat',
+              // Bounds mirror the server's live-news synthesizer.
+              regulatoryGripDelta: clampNumber(event.regulatoryGripDelta, -10, 16, 8),
+              stabilityDelta: clampNumber(event.stabilityDelta, -12, 8, -4),
+              counterActionLabel: stringOr(event.counterActionLabel, 'Counter the Regulation').slice(
+                0,
+                80
+              ),
+              counterActionDescription: stringOr(event.counterActionDescription, '').slice(0, 400),
+              counterDinariiCost: clampNumber(event.counterDinariiCost, 60, 150, 85),
+              counterDominanceGain: clampNumber(event.counterDominanceGain, 4, 10, 6),
+              counterGripReduction: clampNumber(event.counterGripReduction, 10, 22, 14),
+              opportunityReward: isRawRecord(event.opportunityReward)
+                ? {
+                    dominance: clampNumber(event.opportunityReward.dominance, 2, 8, 4),
+                    dinarii: clampNumber(event.opportunityReward.dinarii, 150, 500, 200),
+                    energy: clampNumber(event.opportunityReward.energy, 0, 60, 0),
+                  }
+                : undefined,
+              sources,
+              resolved: booleanOr(event.resolved, false),
+              parsedAt: stringOr(event.parsedAt, ''),
+              ...(event.expiresCycle !== undefined
+                ? { expiresCycle: clampNumber(event.expiresCycle, 0, 1_000_000, 0) }
+                : {}),
+              ...(linkedMission ? { linkedMission } : {}),
+            };
+          })
+      : [],
   newsAutoBriefing: (value) => nullableRecord(value),
-  standingMissions: (value) => objectArray(value),
+  standingMissions: (value) =>
+    Array.isArray(value)
+      ? value
+          .map(normalizeStandingMission)
+          .filter((mission): mission is Record<string, unknown> => Boolean(mission))
+      : [],
   missionReports: (value) => objectArray(value),
   lastMissionReport: (value) => nullableRecord(value),
   familyGoals: (value) => objectArray(value),
@@ -492,7 +808,19 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   propagandaCampaigns: (value) => objectArray(value),
   zersetzungRecords: (value) => objectArray(value),
   stateControl: (value) => finiteNumber(value, 10),
-  asylumInmates: (value) => objectArray(value),
+  asylumInmates: (value) =>
+    objectArray<Record<string, unknown>>(value).map((inmate) => ({
+      ...inmate,
+      tortured: booleanOr(inmate.tortured, false),
+      experimented: booleanOr(inmate.experimented, false),
+      originKind:
+        inmate.originKind === 'spouse' ||
+        inmate.originKind === 'heir' ||
+        inmate.originKind === 'rival' ||
+        inmate.originKind === 'citizenry'
+          ? inmate.originKind
+          : 'citizen',
+    })),
   deployedWonderWeapons: (value) => stringArray(value),
   eugenicsPolicy: (value) => {
     const policy = isRawRecord(value) ? value : {};
@@ -545,16 +873,30 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
     Array.isArray(value)
       ? value
           .filter((slave) => isRawRecord(slave) && typeof slave.id === 'string')
-          .map((slave) => ({
-          ...slave,
-          working: booleanOr(slave.working, false),
-          health: finiteNumber(slave.health, 85),
-          workRate: finiteNumber(slave.workRate, 40),
-          rations: slave.rations === 'reduced' ? 'reduced' : 'full',
-          combatXp: finiteNumber(slave.combatXp, 0),
-          combatLevel: finiteNumber(slave.combatLevel, 1),
-          geneticTier: finiteNumber(slave.geneticTier, 0),
-        }))
+          .map((slave) => {
+            const rawStats = isRawRecord(slave.stats) ? (slave.stats as Partial<CharacterStats>) : {};
+            return {
+              ...slave,
+              name: stringOr(slave.name, 'Nameless'),
+              gender: slave.gender === 'female' ? ('female' as const) : ('male' as const),
+              origin: stringOr(slave.origin, 'Market Auction'),
+              stats: {
+                might: finiteNumber(rawStats.might, NEUTRAL_STAT),
+                agility: finiteNumber(rawStats.agility, NEUTRAL_STAT),
+                intellect: finiteNumber(rawStats.intellect, NEUTRAL_STAT),
+                charisma: finiteNumber(rawStats.charisma, NEUTRAL_STAT),
+                cunning: finiteNumber(rawStats.cunning, NEUTRAL_STAT),
+                resilience: finiteNumber(rawStats.resilience, NEUTRAL_STAT),
+              },
+              working: booleanOr(slave.working, false),
+              health: finiteNumber(slave.health, 85),
+              workRate: finiteNumber(slave.workRate, 40),
+              rations: slave.rations === 'reduced' ? 'reduced' : 'full',
+              combatXp: finiteNumber(slave.combatXp, 0),
+              combatLevel: finiteNumber(slave.combatLevel, 1),
+              geneticTier: finiteNumber(slave.geneticTier, 0),
+            };
+          })
       : [],
   barbarianConventionsProgress: (value) => finiteNumber(value, 0),
   companionBond: (value) => {
@@ -735,7 +1077,8 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
     };
   },
   lastRace: (value) => (isRawRecord(value) && Array.isArray(value.entrants) ? value : null),
-  customImperialLaws: (value) => (Array.isArray(value) ? value : undefined),
+  customImperialLaws: (value) =>
+    Array.isArray(value) ? objectArray<ImperialLaw>(value) : undefined,
 };
 
 /**
@@ -766,15 +1109,24 @@ export function normalizeCampaign(
   // Trial of Spirit completion is a legal fact, not a checkbox: it requires the
   // Regula Octava duel and every inquiry. A save that claims completion without
   // them is reset to vetting rather than granted citizenship and its office.
-  const vettingInquiryCount = Array.isArray(campaign.vetting.inquiries)
-    ? campaign.vetting.inquiries.length
-    : 0;
-  const vettingPassedCount = Array.isArray(campaign.vetting.passedInquiryIds)
-    ? campaign.vetting.passedInquiryIds.length
-    : 0;
+  // When a pre-dynamic save carries no docket, the campaign engine requires the
+  // canonical VETTING_INQUIRIES set — mirror that here so an emptied/forged
+  // docket cannot bypass the Trial.
+  const docket =
+    Array.isArray(campaign.vetting.inquiries) && campaign.vetting.inquiries.length > 0
+      ? campaign.vetting.inquiries
+      : null;
+  const passedInquiryIds = Array.isArray(campaign.vetting.passedInquiryIds)
+    ? campaign.vetting.passedInquiryIds
+    : [];
   const vettingLegitimate =
     Boolean(campaign.vetting.duelWon) &&
-    (vettingInquiryCount === 0 || vettingPassedCount >= vettingInquiryCount);
+    (docket
+      ? // With a live docket, every actual question id must be recorded (a mere
+        // count of fabricated ids must not satisfy the Trial).
+        docket.every((inquiry) => passedInquiryIds.includes(inquiry.id))
+      : // Pre-dynamic saves carry no docket; the canonical four must be recorded.
+        passedInquiryIds.length >= VETTING_INQUIRIES.length);
   if (campaign.vetting.completed && !vettingLegitimate) {
     campaign.vetting = { ...campaign.vetting, completed: false };
   }
@@ -789,7 +1141,28 @@ export function normalizeCampaign(
   } else {
     const unlocked = new Set<DoctrinalOfficeId>(campaign.unlockedOfficeIds);
     unlocked.add('civis');
-    if (!unlocked.has(campaign.currentOfficeId)) campaign.currentOfficeId = 'civis';
+    // Office eligibility always requires the prior office to be unlocked, so a
+    // legitimate roster is closed under `requiresOfficeId`. Iteratively prune
+    // forged branches (e.g. `imperator` without `custos_umbrae`), including
+    // descendants of a pruned seat.
+    let pruned = true;
+    while (pruned) {
+      pruned = false;
+      for (const officeId of Array.from(unlocked)) {
+        const requirement = DOCTRINAL_OFFICE_BY_ID.get(officeId)?.requirements.requiresOfficeId;
+        if (requirement && !unlocked.has(requirement)) {
+          unlocked.delete(officeId);
+          pruned = true;
+        }
+      }
+    }
+    if (!unlocked.has(campaign.currentOfficeId)) {
+      // Demote a forged active seat to the highest remaining legitimate one.
+      const highestRemaining = DOCTRINAL_OFFICES.filter((office) => unlocked.has(office.id)).sort(
+        (a, b) => b.rank - a.rank
+      )[0];
+      campaign.currentOfficeId = highestRemaining?.id ?? 'civis';
+    }
     campaign.unlockedOfficeIds = Array.from(unlocked);
   }
   campaign.progressionStage = deriveProgressionStage(campaign);
@@ -916,7 +1289,7 @@ function coerceSavePayload(document: RawSaveDocument): MigrateSaveResult {
     };
   }
   const extraLaws = Array.isArray(document.extraLaws)
-    ? (document.extraLaws as ImperialLaw[])
+    ? objectArray<ImperialLaw>(document.extraLaws)
     : [];
   const rawCombat = isValidCombatState(document.combat) ? deepClone(document.combat) : null;
   const requestedTheater = document.theater;

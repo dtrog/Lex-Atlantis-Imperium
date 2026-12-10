@@ -7,9 +7,13 @@ import {
   killSlave,
   sellSlave,
   buySlave,
+  tradeSlave,
   stepSlaveEconomy,
   slaveIncome,
   slaveFoodCost,
+  slaveValue,
+  SLAVE_MARKET_PRICE,
+  SLAVE_MARKET_RESALE_CAP,
 } from './slaveEconomyEngine';
 import type { CampaignState } from './types';
 
@@ -29,6 +33,9 @@ const withSlave = (): CampaignState => {
     vetting: { ...state.vetting, completed: true, duelWon: true },
     currentOfficeId: 'civis',
     unlockedOfficeIds: ['aspirans', 'civis'],
+    // The slave pens themselves unlock at Hegemon; market purchases are gated.
+    dominance: 50,
+    cycle: 1,
     slaves: [
       {
         id: 'slave_test',
@@ -88,4 +95,100 @@ test('starving or overworking slaves makes them perish', () => {
   state = { ...state, foodStockpile: 0 };
   const stepped = stepSlaveEconomy(state);
   assert.ok(stepped.slaves[0].health < 80, 'overwork + starvation drains health');
+});
+
+test('captives fetch the full appraisal but auction stock carries the resale cap', () => {
+  const state = withSlave();
+  const captive = { ...state.slaves[0], origin: 'Europan Regulatory Directorate', health: 85, workRate: 40 };
+  const freshBought = { ...state.slaves[0], origin: 'Market Auction', health: 80, workRate: 40 };
+  const maxedCaptive = { ...captive, health: 100, workRate: 100 };
+
+  assert.equal(slaveValue(captive), 85, 'fresh raid captive appraises at 85');
+  assert.equal(slaveValue(maxedCaptive), 100, 'a maxed captive appraises at 100');
+  assert.equal(slaveValue(freshBought), SLAVE_MARKET_RESALE_CAP, 'auction stock is capped below its 60 DA purchase price');
+});
+
+test('auction stock cannot be arbitraged by selling or trading it back', () => {
+  const base = { ...withSlave(), dinarii: 1000 };
+  const bought = buySlave(base);
+  assert.equal(bought.ok, true, bought.message);
+  const boughtId = bought.state.slaves[bought.state.slaves.length - 1].id;
+
+  // Discipline is free and immediate, so a buffed auction slave would appraise
+  // at 97; the resale cap must still hold.
+  let buffed = bought.state;
+  for (let i = 0; i < 3; i += 1) buffed = disciplineSlave(buffed, boughtId, 'work_harder');
+  for (let i = 0; i < 3; i += 1) buffed = disciplineSlave(buffed, boughtId, 'eat_more');
+  const buffedSlave = buffed.slaves.find((s) => s.id === boughtId)!;
+  assert.ok(buffedSlave.workRate >= 100, 'the slave was buffed to max workRate');
+
+  const sold = sellSlave(buffed, boughtId);
+  assert.equal(sold.ok, true, sold.message);
+  assert.ok(sold.state.dinarii < base.dinarii, 'a buy -> sell round trip is a loss');
+
+  const bought2 = buySlave({ ...base, dinarii: 1000 });
+  const id2 = bought2.state.slaves[bought2.state.slaves.length - 1].id;
+  const traded = tradeSlave(bought2.state, id2, base.nations[0].id);
+  assert.equal(traded.ok, true, traded.message);
+  assert.ok(traded.state.dinarii < 1000, 'trading auction stock back is also a loss');
+});
+
+test('selling a slave and buying again in the same cycle never reuses an id', () => {
+  const base = {
+    ...createInitialCampaign(PROFILE),
+    vetting: { ...createInitialCampaign(PROFILE).vetting, completed: true },
+    dominance: 50,
+    dinarii: 1000,
+    slaves: [] as CampaignState['slaves'],
+  };
+  const first = buySlave(base);
+  assert.equal(first.ok, true, first.message);
+  const second = buySlave(first.state);
+  assert.equal(second.ok, true, second.message);
+  const firstId = first.state.slaves[0].id;
+  const secondId = second.state.slaves.find((s) => s.id !== firstId)!.id;
+  assert.notEqual(firstId, secondId);
+
+  const sold = sellSlave(second.state, firstId);
+  assert.equal(sold.ok, true, sold.message);
+  const third = buySlave(sold.state);
+  assert.equal(third.ok, true, third.message);
+  const ids = third.state.slaves.map((s) => s.id);
+  assert.equal(new Set(ids).size, ids.length, 'every bought slave keeps a unique id');
+});
+
+test('buying at market requires the slave-economy (Hegemon) stage', () => {
+  const lowStage: CampaignState = {
+    ...withSlave(),
+    dominance: 20,
+    cycle: 1,
+    currentOfficeId: 'civis',
+    unlockedOfficeIds: ['aspirans', 'civis'],
+  };
+  const res = buySlave(lowStage);
+  assert.equal(res.ok, false, 'the auction house is closed below Hegemon');
+  assert.equal(res.state.slaves.length, lowStage.slaves.length);
+});
+
+test('non-finite slave fields cannot poison income, value, or the cycle ledger', () => {
+  const state = assignSlaveToWork(withSlave(), 'slave_test');
+  const corrupt: CampaignState = {
+    ...state,
+    dinarii: Number.NaN,
+    foodStockpile: Number.NaN,
+    slaves: [{ ...state.slaves[0], workRate: Number.NaN, health: Number.NaN }],
+  };
+
+  assert.equal(slaveIncome({ ...corrupt.slaves[0], working: true, workRate: Number.NaN }), 2);
+  assert.ok(Number.isFinite(slaveValue(corrupt.slaves[0])));
+
+  // A non-finite health cannot resurrect a slave; the corrupt record is dropped.
+  const stepped = stepSlaveEconomy(corrupt);
+  assert.ok(Number.isFinite(stepped.dinarii), 'income without a NaN purse');
+  assert.ok(Number.isFinite(stepped.foodStockpile), 'granary stays finite');
+  assert.equal(stepped.slaves.length, 0, 'a nameless non-finite health record cannot persist');
+});
+
+test('SLAVE_MARKET_PRICE is above the auction resale cap', () => {
+  assert.ok(SLAVE_MARKET_RESALE_CAP < SLAVE_MARKET_PRICE);
 });

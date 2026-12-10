@@ -151,8 +151,14 @@ export function computeSwarmCohesion(
     members.map((m) => (m.specialization ?? deriveAgentSpecialization(m.role)).specialtyId)
   ).size;
 
-  const avgLoyalty = members.reduce((sum, m) => sum + m.loyalty, 0) / members.length;
-  const avgAffinity = members.reduce((sum, m) => sum + m.relationship.affinity, 0) / members.length;
+  // A legacy/hand-edited save can carry a missing or NaN loyalty/affinity; use
+  // the neutral baseline so one poisoned field cannot make cohesion NaN.
+  const finite = (value: unknown, fallback: number) =>
+    typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  const avgLoyalty =
+    members.reduce((sum, m) => sum + finite(m.loyalty, 50), 0) / members.length;
+  const avgAffinity =
+    members.reduce((sum, m) => sum + finite(m.relationship?.affinity, 0), 0) / members.length;
   const diversityBonus = Math.min(20, uniqueSpecialties * 5);
   const cohesion = clamp(avgLoyalty * 0.65 + (avgAffinity + 50) * 0.2 + diversityBonus, 25, 100);
   const multiplier = Number((1 + (cohesion - 45) / 100).toFixed(2));
@@ -581,8 +587,13 @@ export function runBftConsensus(
 
   const voters = candidateVoters.length >= 3 ? candidateVoters : agents.slice(0, 5);
   const totalVoters = voters.length;
-  const faultToleranceF = Math.floor((totalVoters - 1) / 3);
-  const requiredQuorum = Math.max(Math.ceil((2 * totalVoters) / 3), 2 * faultToleranceF + 1);
+  // With zero agents there is no quorum to ratify: keep f non-negative and
+  // require at least one seal. Otherwise `0 >= 0` would "ratify" an empty vote.
+  const faultToleranceF = Math.max(0, Math.floor((totalVoters - 1) / 3));
+  const requiredQuorum =
+    totalVoters === 0
+      ? 1
+      : Math.max(Math.ceil((2 * totalVoters) / 3), 2 * faultToleranceF + 1);
 
   const hasIntegrityVerifier = voters.some(
     (v) => v.role === 'consiliarius_integritatis' || v.role === 'vetting_agent'
@@ -650,11 +661,13 @@ export function runBftConsensus(
 
   const sessionId = nextSwarmUid('bft', campaign.cycle, campaign.polityTick);
   const outcomeSummary =
-    status === 'ratified'
-      ? `BFT Supermajority Ratified (${approvals}/${totalVoters} seals, f=${faultToleranceF} fault tolerance).`
-      : status === 'byzantine_aborted'
-        ? `BFT Aborted: ${equivocations} Byzantine equivocations exceeded fault tolerance f=${faultToleranceF}!`
-        : `BFT Quorum Shortfall (${approvals}/${requiredQuorum} required seals).`;
+    totalVoters === 0
+      ? 'BFT Quorum Unavailable: no Swarm agents hold seats in the Witness Chain.'
+      : status === 'ratified'
+        ? `BFT Supermajority Ratified (${approvals}/${totalVoters} seals, f=${faultToleranceF} fault tolerance).`
+        : status === 'byzantine_aborted'
+          ? `BFT Aborted: ${equivocations} Byzantine equivocations exceeded fault tolerance f=${faultToleranceF}!`
+          : `BFT Quorum Shortfall (${approvals}/${requiredQuorum} required seals).`;
 
   const session: BftConsensusSession = {
     id: sessionId,
@@ -931,7 +944,13 @@ export function launchSwarmOperation(
   );
 
   // Synchronize ALL member agents to the same joint mission & target nation (fixing bilateral/swarm sync!)
-  const lead = campaign.autonomousAgents.find((a) => a.id === swarm.leadAgentId) ?? campaign.autonomousAgents[0];
+  // A corrupt save can retain Swarms after the agent roster is emptied; the
+  // operation must still launch and report through a synthetic duty officer
+  // rather than dereferencing an absent lead agent.
+  const lead =
+    campaign.autonomousAgents.find((a) => a.id === swarm.leadAgentId) ??
+    campaign.autonomousAgents[0] ??
+    null;
   const nextAgents = enrichAgentsWithSpecializations(campaign.autonomousAgents, nextSwarms).map((a) => {
     if (!swarm.memberAgentIds.includes(a.id)) return a;
     const partnerId = swarm.memberAgentIds.find((mId) => mId !== a.id);
@@ -948,7 +967,9 @@ export function launchSwarmOperation(
         progress: 25,
         rewardDinarii: 110,
         partnerAgentId: partnerId,
-        summary: `Multi-agent Swarm operation coordinated by ${lead.name}.`,
+        summary: lead
+          ? `Multi-agent Swarm operation coordinated by ${lead.name}.`
+          : 'Multi-agent Swarm operation coordinated by the Swarm Lead.',
       },
     };
   });
@@ -960,10 +981,10 @@ export function launchSwarmOperation(
     timestamp: new Date().toISOString(),
     swarmId: swarm.id,
     channel: kind === 'praetorian_arena_strike' ? 'arena_tactical' : 'war_room',
-    senderId: lead.id,
-    senderName: lead.name,
-    senderRole: lead.officeTitle,
-    mentions: ['player', ...swarm.memberAgentIds.filter((id) => id !== lead.id)],
+    senderId: lead?.id ?? swarm.leadAgentId ?? 'swarm_lead',
+    senderName: lead?.name ?? `${swarm.codenameBadge} Swarm Lead`,
+    senderRole: lead?.officeTitle ?? 'Swarm Lead',
+    mentions: ['player', ...swarm.memberAgentIds.filter((id) => id !== lead?.id)],
     intent: 'directive',
     body: `@${swarm.codenameBadge} mobilized in ${nation.name}: "${newOp.title}" (${newOp.stages.length} stages, ${multiplier}× cohesion). All unit vectors locked, @Imperator.`,
     clauseRef: '§4.4 & §12.6',
@@ -1130,6 +1151,10 @@ export function acceptSwarmHandoff(
 export function stepSwarmSimulation(campaign: CampaignState): CampaignState {
   const swarms = campaign.swarms ?? [];
   if (swarms.length === 0) return campaign;
+  // A Swarm without any agents cannot execute stages (the stage resolver below
+  // dereferences a responsible agent); hold operations rather than crash.
+  const agentRoster = Array.isArray(campaign.autonomousAgents) ? campaign.autonomousAgents : [];
+  if (agentRoster.length === 0) return campaign;
 
   let nextNations = campaign.nations.map((n) => ({ ...n }));
   let nextNews = (campaign.activeNewsEvents ?? []).map((e) => ({ ...e }));
@@ -1392,7 +1417,10 @@ export function dispatchPlayerSwarmDirective(
   if (!gate.allowed) return { ...campaign, markusBriefing: gate.reason };
 
   const swarms = campaign.swarms ?? [];
-  const agents = enrichAgentsWithSpecializations(campaign.autonomousAgents, swarms);
+  const agents = enrichAgentsWithSpecializations(
+    Array.isArray(campaign.autonomousAgents) ? campaign.autonomousAgents : [],
+    swarms
+  );
   const lower = clean.toLowerCase();
 
   // Resolve @mentions across swarms, agents, and @all
@@ -1406,7 +1434,7 @@ export function dispatchPlayerSwarmDirective(
   const mentionedAgents = lower.includes('@all')
     ? agents.slice(0, 4)
     : agents.filter((a) => {
-        const shortHandle = a.name.split('-')[0].toLowerCase();
+        const shortHandle = String(a.name ?? '').split('-')[0].toLowerCase();
         return (
           lower.includes(`@${a.name.toLowerCase()}`) ||
           (shortHandle.length >= 4 && lower.includes(`@${shortHandle}`))
@@ -1545,6 +1573,16 @@ export function applyLiveSwarmDeliberation(
   const swarms = campaign.swarms ?? [];
   const targetSwarm = swarms.find((s) => s.id === raw.swarmId) ?? swarms[0];
   let nextState = { ...campaign };
+  const sessionTitle =
+    typeof raw.sessionTitle === 'string' && raw.sessionTitle.trim().length > 0
+      ? raw.sessionTitle.trim().slice(0, 160)
+      : 'Multi-Agent Swarm Deliberation';
+  const clauseInvoked =
+    typeof raw.clauseInvoked === 'string' && raw.clauseInvoked.trim().length > 0
+      ? raw.clauseInvoked.trim().slice(0, 80)
+      : '§4.4';
+  const agentsOf = (state: CampaignState): AutonomousAgent[] =>
+    Array.isArray(state.autonomousAgents) ? state.autonomousAgents : [];
 
   if (targetSwarm && raw.proposedOperation) {
     const validKinds: SwarmOperationKind[] = [
@@ -1576,9 +1614,9 @@ export function applyLiveSwarmDeliberation(
     const safeArtifact = validArtifacts.includes(raw.handoff.artifactKind)
       ? raw.handoff.artifactKind
       : 'statutory_writ';
+    const roster = agentsOf(nextState);
     const sender =
-      nextState.autonomousAgents.find((a) => a.id === raw.handoff?.fromAgentId) ??
-      nextState.autonomousAgents[0];
+      roster.find((a) => a.id === raw.handoff?.fromAgentId) ?? roster[0] ?? null;
     const safeNation = nextState.nations.some((n) => n.id === raw.handoff?.targetNationId)
       ? raw.handoff.targetNationId
       : nextState.nations[0].id;
@@ -1590,8 +1628,10 @@ export function applyLiveSwarmDeliberation(
       createdTick: nextState.polityTick,
       expiresCycle: nextState.cycle + 5,
       swarmId: targetSwarm?.id ?? null,
-      fromAgentId: sender.id,
-      fromAgentName: sender.name,
+      fromAgentId:
+        sender?.id ??
+        (typeof raw.handoff.fromAgentId === 'string' ? raw.handoff.fromAgentId : 'swarm_lead'),
+      fromAgentName: sender?.name ?? `${targetSwarm?.codenameBadge ?? 'Swarm'} Lead`,
       toAgentId: 'player',
       toAgentName: nextState.profile.name,
       fromTheater: 'polity',
@@ -1608,15 +1648,20 @@ export function applyLiveSwarmDeliberation(
     };
   }
 
+  const roster = agentsOf(nextState);
   const normalizedMessages: SwarmCommsMessage[] = (Array.isArray(raw.messages) ? raw.messages : [])
+    .filter((m) => Boolean(m) && typeof m === 'object')
     .slice(0, 6)
     .map((m, idx) => {
+      const agentId = typeof m.agentId === 'string' && m.agentId.length > 0 ? m.agentId : 'agent_unknown';
+      // The roster may be empty on a corrupt save; fall back to the identity
+      // the LLM turn carried instead of dereferencing an absent agent.
       const matchedAgent =
-        nextState.autonomousAgents.find((a) => a.id === m.agentId) ??
-        nextState.autonomousAgents[idx % nextState.autonomousAgents.length];
+        roster.find((a) => a.id === agentId) ??
+        (roster.length > 0 ? roster[idx % roster.length] : undefined);
       const cleanMentions = Array.isArray(m.mentions)
         ? m.mentions.filter(
-            (id) => id === 'player' || nextState.autonomousAgents.some((a) => a.id === id)
+            (id) => id === 'player' || roster.some((a) => a.id === id)
           )
         : ['player'];
       return {
@@ -1626,13 +1671,19 @@ export function applyLiveSwarmDeliberation(
         timestamp: new Date().toISOString(),
         swarmId: targetSwarm?.id ?? null,
         channel: 'global_polity' as const,
-        senderId: matchedAgent.id,
-        senderName: matchedAgent.name,
-        senderRole: matchedAgent.officeTitle,
+        senderId: matchedAgent?.id ?? agentId,
+        senderName:
+          matchedAgent?.name ??
+          (typeof m.agentName === 'string' && m.agentName.length > 0 ? m.agentName : 'Swarm Agent'),
+        senderRole:
+          matchedAgent?.officeTitle ??
+          (typeof m.officeTitle === 'string' && m.officeTitle.length > 0
+            ? m.officeTitle
+            : 'Swarm Agent'),
         mentions: cleanMentions.length > 0 ? cleanMentions : ['player'],
         intent: idx === 0 && createdHandoffId ? 'handoff_offer' : 'intel_report',
         body: String(m.body || '').slice(0, 320),
-        clauseRef: raw.clauseInvoked || matchedAgent.clauseRef,
+        clauseRef: clauseInvoked || matchedAgent?.clauseRef || '§4.4',
         handoffId: idx === 0 ? createdHandoffId : undefined,
         providerUsed: m.providerUsed ?? 'gemini',
         modelUsed: m.modelUsed,
@@ -1643,16 +1694,16 @@ export function applyLiveSwarmDeliberation(
     ...nextState,
     polityTick: nextState.polityTick + 1,
     culturaeEntries: appendCulturaeEvent(nextState, {
-      title: `Swarm Deliberation: ${raw.sessionTitle}`,
-      latinSubtitle: `${raw.clauseInvoked || '§4.4'} · Multi-Agent Swarm`,
+      title: `Swarm Deliberation: ${sessionTitle}`,
+      latinSubtitle: `${clauseInvoked} · Multi-Agent Swarm`,
       category: 'Doctrinal Lore',
-      clauseRef: raw.clauseInvoked || '§4.4',
+      clauseRef: clauseInvoked,
       encounteredIn: 'Imperial Swarm Board',
-      summary: `${normalizedMessages.length} autonomous agents deliberated under ${raw.clauseInvoked || '§4.4'} and synchronized theater directives.`,
+      summary: `${normalizedMessages.length} autonomous agents deliberated under ${clauseInvoked} and synchronized theater directives.`,
       fullLoreExplanation: `Recorded in Cycle ${nextState.cycle}: ${normalizedMessages.map((m) => `${m.senderName}: "${m.body}"`).join(' ')}`,
     }),
     swarmComms: [...normalizedMessages, ...(nextState.swarmComms ?? [])].slice(0, 60),
-    markusBriefing: `“Multi-Agent Swarm session '${raw.sessionTitle}' concluded (${normalizedMessages.length} dispatches posted to the Swarm Board).”`,
+    markusBriefing: `“Multi-Agent Swarm session '${sessionTitle}' concluded (${normalizedMessages.length} dispatches posted to the Swarm Board).”`,
   };
 
   return nextState;

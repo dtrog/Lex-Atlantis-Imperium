@@ -152,6 +152,7 @@ const TEMPLATES: MissionTemplate[] = [
     when: (c) => c.nations.some((n) => n.stance === 'hostile'),
     build: (c, t) => {
       const hostile = c.nations.find((n) => n.stance === 'hostile') ?? c.nations[0];
+      const doctrineTarget = Math.min(c.nations.length, 2);
       return {
         issuer: 'imperator',
         issuerName: IMPERATOR_ISSUER,
@@ -160,7 +161,12 @@ const TEMPLATES: MissionTemplate[] = [
         postLocation: `${hostile.name} · the enemy archive`,
         brief: `${IMPERATOR_ISSUER}: “Do not mistake this for a pardon. It is a leash. ${hostile.name} has declared us a threat, so we will make their fortress our observation post. You are no longer a citizen with opinions; you are an agent with a post. Take the word of the Lex into their chancelleries, and leave a sleeper in their walls. I do not want their propaganda — I want intelligence.”`,
         objectives: [
-          obj('doctrine', `Spread the Lex into ${Math.max(2, Math.min(3, c.nations.length))} foreign nations (doctrine ≥ 40)`, 'doctrine_spread_at_least', Math.min(c.nations.length, 2)),
+          obj(
+            'doctrine',
+            `Spread the Lex into ${doctrineTarget} foreign nation${doctrineTarget === 1 ? '' : 's'} (doctrine ≥ 40)`,
+            'doctrine_spread_at_least',
+            doctrineTarget
+          ),
           obj('sleeper', 'Plant a Manus Velium sleeper cell (§2.10)', 'sleeper_cells_at_least', 1),
         ],
         constraints: ['Work through the Concilium Umbrae (§2.10)', 'Do not compromise your post', 'Report under §9999.9999'],
@@ -270,6 +276,30 @@ const TEMPLATES: MissionTemplate[] = [
 
 // ── Mission lifecycle ───────────────────────────────────────────────────────
 
+const MISSION_STATUSES: readonly AssignedMission['status'][] = [
+  'offered',
+  'accepted',
+  'completed',
+  'failed',
+  'declined',
+];
+
+/**
+ * Save-compat guard: `assignedMission` is persisted as an opaque record, so an
+ * older/corrupt save can carry a mission without objectives or a readable
+ * deadline. Such a mission must be struck from the ledger, never crash the
+ * cycle or pay a reward for zero objectives.
+ */
+function isReadableMission(mission: AssignedMission | null | undefined): mission is AssignedMission {
+  if (!mission || typeof mission !== 'object') return false;
+  if (!MISSION_STATUSES.includes(mission.status)) return false;
+  if (!Number.isFinite(mission.deadlineCycle) || !Number.isFinite(mission.assignedCycle)) return false;
+  if (!Array.isArray(mission.objectives) || mission.objectives.length === 0) return false;
+  return mission.objectives.every(
+    (o) => o && typeof o === 'object' && typeof o.kind === 'string' && Number.isFinite(o.target)
+  );
+}
+
 export function buildImperialMission(campaign: CampaignState, forceKey?: string): AssignedMission {
   const threat = assessImperialThreat(campaign);
   const eligible = TEMPLATES.filter((t) => t.when(campaign));
@@ -294,6 +324,10 @@ export function buildImperialMission(campaign: CampaignState, forceKey?: string)
     deadlineCycle: campaign.cycle + 3 + severityBonus,
     rewardDinarii: built.rewardDinarii,
     penaltyOpposition: built.penaltyOpposition,
+    // Without this the accepted mission's temporary office grant never existed,
+    // leaving the Imperator's "leash" unable to authorize the very action it
+    // assigns (e.g. planting the sleeper cell under Agens in Umbris).
+    requiredAuthorityOffice: built.requiredAuthorityOffice,
     status: 'offered',
   };
 }
@@ -337,16 +371,17 @@ export function declineImperialMission(campaign: CampaignState): CampaignState {
 /** Refresh objective completion from the live campaign. */
 export function refreshMissionObjectives(campaign: CampaignState): CampaignState {
   const m = campaign.assignedMission;
-  if (!m || m.status !== 'accepted') return campaign;
+  if (!m || m.status !== 'accepted' || !isReadableMission(m)) return campaign;
   const objectives = m.objectives.map((o) => ({ ...o, done: objectiveMet(campaign, o.kind, o.target) }));
   return { ...campaign, assignedMission: { ...m, objectives } };
 }
 
 /** Mission progress as a 0..1 ratio. */
 export function missionProgress(m: AssignedMission): { done: number; total: number; ratio: number } {
-  const total = m.objectives.length;
-  const done = m.objectives.filter((o) => o.done).length;
-  return { done, total, ratio: total === 0 ? 1 : done / total };
+  const objectives = Array.isArray(m.objectives) ? m.objectives : [];
+  const total = objectives.length;
+  const done = objectives.filter((o) => o?.done).length;
+  return { done, total, ratio: total === 0 ? 0 : done / total };
 }
 
 /**
@@ -356,13 +391,21 @@ export function missionProgress(m: AssignedMission): { done: number; total: numb
 export function resolveImperialMission(campaign: CampaignState): CampaignState {
   const m = campaign.assignedMission;
   if (!m || m.status !== 'accepted') return campaign;
+  if (!isReadableMission(m)) {
+    // A mission too corrupt to evaluate is void — never a free payout.
+    return clearExpiredAuthority({
+      ...campaign,
+      assignedMission: null,
+      markusBriefing: '“That assignment is unreadable. It is struck from the ledger, and no coin is owed.”',
+    });
+  }
 
   const refreshed = refreshMissionObjectives(campaign);
   const current = refreshed.assignedMission!;
   const { done, total } = missionProgress(current);
 
   if (done === total) {
-    return {
+    return clearExpiredAuthority({
       ...refreshed,
       dinarii: refreshed.dinarii + current.rewardDinarii,
       dominance: clamp(refreshed.dominance + 3, 0, 100),
@@ -372,11 +415,11 @@ export function resolveImperialMission(campaign: CampaignState): CampaignState {
         resolution: `Mission complete. ${current.issuerName} pays ${current.rewardDinarii} DA and grants +3% Dominance.`,
       },
       markusBriefing: `“The assignment is discharged. ${current.designation} — the Imperium remembers service.”`,
-    };
+    });
   }
 
   if (refreshed.cycle > current.deadlineCycle) {
-    return {
+    return clearExpiredAuthority({
       ...refreshed,
       oppositionPower: clamp((refreshed.oppositionPower ?? 0) + current.penaltyOpposition, 0, 100),
       assignedMission: {
@@ -385,7 +428,7 @@ export function resolveImperialMission(campaign: CampaignState): CampaignState {
         resolution: `Deadline passed with ${done}/${total} objectives met. Opposition rose by ${current.penaltyOpposition}%.`,
       },
       markusBriefing: `“You were given a leash, not a pardon. The Opposition has taken the slack.”`,
-    };
+    });
   }
 
   return refreshed;
@@ -393,7 +436,15 @@ export function resolveImperialMission(campaign: CampaignState): CampaignState {
 
 /** Per-cycle hook: refresh/complete/fail an active mission, or issue a new one. */
 export function stepImperialMissions(campaign: CampaignState): CampaignState {
-  const resolved = resolveImperialMission(campaign);
+  let state = campaign;
+  if (state.assignedMission && !isReadableMission(state.assignedMission)) {
+    state = clearExpiredAuthority({
+      ...state,
+      assignedMission: null,
+      markusBriefing: '“That assignment is unreadable. It is struck from the ledger, and no coin is owed.”',
+    });
+  }
+  const resolved = resolveImperialMission(state);
   const cleared = clearExpiredAuthority(resolved);
   if (cleared.assignedMission && (cleared.assignedMission.status === 'completed' || cleared.assignedMission.status === 'failed')) {
     return cleared;
@@ -408,5 +459,6 @@ export function stepImperialMissions(campaign: CampaignState): CampaignState {
 export function acknowledgeMissionResult(campaign: CampaignState): CampaignState {
   const m = campaign.assignedMission;
   if (!m || !['completed', 'failed', 'declined'].includes(m.status)) return campaign;
-  return { ...campaign, assignedMission: null };
+  // The temporary office authority dies with the assignment that granted it.
+  return clearExpiredAuthority({ ...campaign, assignedMission: null });
 }

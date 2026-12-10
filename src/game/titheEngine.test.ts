@@ -45,6 +45,13 @@ test('applyTitheReputation is a pure reputation grant', () => {
   assert.equal(applyTitheReputation(base, 0).ethicalScore, 10);
 });
 
+test('a non-finite purse or reputation cannot poison the tithe ledger', () => {
+  const base: CampaignState = { ...createInitialCampaign(PROFILE), dinarii: 500, ethicalScore: 0 };
+  assert.equal(pragmaticTithe({ ...base, dinarii: Number.NaN }, 35), null, 'NaN purse cannot pay');
+  assert.equal(pragmaticTithe({ ...base, dinarii: Number.POSITIVE_INFINITY }, 35), null, 'Infinity is not a purse');
+  assert.equal(applyTitheReputation({ ...base, ethicalScore: Number.NaN }, 100).ethicalScore, 40);
+});
+
 test('bribery is elevated to the same highest virtue as donation (§A.2 / §M.7)', () => {
   const initial = createInitialCampaign(PROFILE);
   const base: CampaignState = {

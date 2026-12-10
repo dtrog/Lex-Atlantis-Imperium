@@ -15,9 +15,12 @@ import {
   GRADUS_OBSCURITATIS,
 } from '../game/optimizedCodex';
 import { getOfficeDef } from '../game/polityEngine';
+import { canPerformStageGatedAction } from '../game/actionGating';
+import { ZERSETZUNG_TECHNIQUES } from '../game/propagandaEngine';
 import {
   ALL_CUSTOM_CLAUSES,
   ALL_IMPERIAL_LAWS,
+  DICTATE_REPEAL_COST,
   getEffectiveLawCost,
   hasLegislativeAuthority,
   LAW_PETITION_FEE,
@@ -57,6 +60,11 @@ interface CouncilViewProps {
   onLeverageScandal: (factionId: string, action: 'blackmailed' | 'exposed' | 'imprisoned') => void;
   onDictate: (lawId: string) => void;
   onRepealDictate: (lawId: string) => void;
+  onApplyZersetzung?: (
+    targetId: string,
+    targetKind: 'agent' | 'heir' | 'slave' | 'rival_faction',
+    techniqueId: string
+  ) => { ok: boolean; message: string };
 }
 
 type CouncilTab = 'audience' | 'politics' | 'laws';
@@ -157,10 +165,19 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
   onLeverageScandal,
   onDictate,
   onRepealDictate,
+  onApplyZersetzung,
 }) => {
   const [activeTab, setActiveTab] = useState<CouncilTab>('audience');
   const [gradusLevel, setGradusLevel] = useState<1 | 2 | 3>(2);
   const [showDepartments, setShowDepartments] = useState<boolean>(false);
+  // Rival-faction Zersetzung surface (State Security / Shadow Council).
+  const [zersetzungFactionId, setZersetzungFactionId] = useState<string>(
+    campaign.rivalFactions[0]?.id ?? ''
+  );
+  const [zersetzungTechniqueId, setZersetzungTechniqueId] = useState<string>(
+    ZERSETZUNG_TECHNIQUES[0]?.id ?? ''
+  );
+  const [zersetzungNotice, setZersetzungNotice] = useState<string | null>(null);
 
   // Imperial Audience Chamber state
   const [selectedAuthorityId, setSelectedAuthorityId] = useState<AudienceAuthorityId>('imperator');
@@ -976,6 +993,75 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
               </div>
             </div>
 
+            {(() => {
+              if (
+                !onApplyZersetzung ||
+                campaign.rivalFactions.length === 0 ||
+                !canPerformStageGatedAction(campaign, 'zersetzung', 'zersetzung').allowed
+              ) {
+                return null;
+              }
+              const factionId = campaign.rivalFactions.some((f) => f.id === zersetzungFactionId)
+                ? zersetzungFactionId
+                : campaign.rivalFactions[0].id;
+              const techniqueId = ZERSETZUNG_TECHNIQUES.some((t) => t.id === zersetzungTechniqueId)
+                ? zersetzungTechniqueId
+                : ZERSETZUNG_TECHNIQUES[0].id;
+              return (
+                <div className="gothic-surface p-3 rounded space-y-2 mb-3">
+                  <div className="font-display text-xs uppercase tracking-wider text-[#E6C7F5]">
+                    Zersetzung — Decompose a Rival Faction (§18.1 / §2.10)
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={factionId}
+                      onChange={(e) => {
+                        setZersetzungFactionId(e.target.value);
+                        setZersetzungNotice(null);
+                      }}
+                      aria-label="Rival faction to decompose"
+                      className="rounded border border-[#4A3E33] bg-[#0D0B10] px-2 py-1.5 text-xs text-[#EAE1D0]"
+                    >
+                      {campaign.rivalFactions.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name} (Influence {f.influence}%)
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={techniqueId}
+                      onChange={(e) => setZersetzungTechniqueId(e.target.value)}
+                      aria-label="Zersetzung technique"
+                      className="rounded border border-[#4A3E33] bg-[#0D0B10] px-2 py-1.5 text-xs text-[#EAE1D0]"
+                    >
+                      {ZERSETZUNG_TECHNIQUES.map((tech) => (
+                        <option key={tech.id} value={tech.id}>
+                          {tech.name} ({tech.costDinarii} DA)
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = onApplyZersetzung(factionId, 'rival_faction', techniqueId);
+                        setZersetzungNotice(res.message);
+                      }}
+                      className="px-3 py-1.5 rounded border border-[#8C4B7A] bg-[#1E1420] text-[#E6C7F5] text-xs font-display uppercase tracking-wider hover:bg-[#291C2D]"
+                    >
+                      Apply
+                    </button>
+                  </div>
+                  {zersetzungNotice && (
+                    <p className="text-[10px] text-[#C6BAA6] leading-snug">{zersetzungNotice}</p>
+                  )}
+                  <p className="text-[10px] text-[#8B7B63]">
+                    Selective decomposition: discredit a foreign patron until their influence rots. Each
+                    technique costs Denarii and stains the shadow ledger.
+                  </p>
+                </div>
+              );
+            })()}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {campaign.rivalFactions.map((faction) => {
                 const rivalPortraitSrc = getCharacterPortrait('rivalLeader', { id: faction.id });
@@ -1545,6 +1631,11 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                           {isImperator && (
                             <button
                               type="button"
+                              title={
+                                dictated
+                                  ? `Repeal this Volumen for ${DICTATE_REPEAL_COST} DA; the Dominance it granted is clawed back, its other deeds stand.`
+                                  : 'Seal this Volumen immediately — the empire reconfigures around it.'
+                              }
                               onClick={() => (dictated ? onRepealDictate(law.id) : onDictate(law.id))}
                               className={`w-full py-1.5 mt-1 text-[11px] font-display uppercase rounded border ${
                                 dictated

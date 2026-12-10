@@ -36,13 +36,30 @@ flowchart LR
 ```
 
 ### 1. Squad Deployment & Rewards (`combatEngine.ts`)
+
 - **Launch Gate:** Unlocked at Stage 3 (`magistrate`+) via **Polity → Arena → Enter Gladiator Games** (`missionType: 'gladiator_games'`).
+- **Spectator Sands (Watch Without Fighting):** **Polity → Arena → "Watch the Sands — Retinue Fights Without You"** launches a spectator `gladiator_games` engagement — the sovereign stays in the stands while the beast, slave fighter, battle ally, and enlisted professionals resolve every turn themselves in `CombatArena3D`, exactly like watching a *Ludi Cursus* race. The throne earns no personal XP, loot, or materials; the fighters keep their XP, contracts settle, and victory still counts toward `gladiatorWins`. The button is disabled until at least one fighter is ready (tamed beast, battle ally, enlisted consort/heir, or slave).
+- **Ridicule Bouts (Send Someone Else to the Sand):** Four lethal spectator cards throw an involuntary fighter onto the sand — resolved as a **cinematic spectacle** in `CombatArena3D` (`spectacle` mode: no tactical grid, no AP HUD, no ability dock — the fighters clash and fall on their own like a *Ludi Cursus* race replay):
+  - ***Ludi Asyli* (purse 110 DA):** the first institutionalized asylum inmate faces two starved wolves and a retiarius.
+  - ***Ludi Captivorum* (purse 200 DA):** the first war captive is handed a blade against a Barbarian Champion, a Rival Captive, and the Executor.
+  - ***Ludi Unterkind* (purse 60 DA):** if a daughter is enrolled in the **Atlantis Mädchen**, *your* Mädchen takes the sand for her **first kill** against the first branded UNTERKIND orphan — she earns combat XP and the purse, and the child dies. Without a Mädchen, a Mädchen cadet takes her place as the opposing killer and the Unterkind is the one thrown to the sand.
+  - ***Supplicium Gallinaceum* (purse 120 DA):** the first available condemned body (asylum inmate, then war captive, then Unterkind) is dressed in feathers and staked out among two starved cockerels and a battle-fed rooster. The oldest humiliation on the sand — and still lethal.
+  - These cards are **lethal**: if the fighter falls, they are removed from the realm's roster and their body queues for the **Libitinarius** (`recordRemains`), costing ethical score (−16), tyranny (+6), and shadow (+3); a survivor still stains the throne (−8 ethical, +4 tyranny; a Mädchen's kill: −6/+3) while the purse is paid. No sovereign XP, loot, or materials either way.
+- **Spectacle Fights (Send Your Own to the Sand):** **Polity → Arena → "Spectacle Fights — Send Your Own to the Sand"** launches a **non-lethal** cinematic spectacle where a fighter from your own household — a tamed beast, your spouse, an heir, or a slave — takes the sand in `CombatArena3D` `spectacle` mode (no tactical grid, no AP HUD), resolved turn-by-turn like the races:
+  - ***The Beast Hunt · Venatio* (purse 140 DA):** your active tamed beast faces two wild beasts (a starved arena wolf and a wild Caspian lion).
+  - ***The Child's Trial · Ludi Pueriles* (purse 90 DA):** your heir (daughter) faces a wild Caspian lion.
+  - ***The Consort's Duel* (purse 160 DA):** your spouse faces a Retiarius gladiator.
+  - ***The Slave Games · Ludi Servorum* (purse 80 DA):** a slave faces a Murmillo champion.
+  - These are **non-lethal**: a loss does not remove the fighter — it costs **`−2` Dominance** and **`−4` Ethical Score** (a spouse also takes `+15` Grievance); a win pays the purse, `+2` Dominance, and `−4` Ethical Score while the fighter keeps their combat XP.
+  - **The Amphitheatrum Bowl & the Sovereign's Hand:** the spectacle renders inside tiered grandstands with an instanced, bobbing crowd and the Imperator's box; the fallen body stays on the sand at the end. While the fight resolves, the sovereign may still intervene as at the track — **dose** the fighter with alcohol or a vice substance (Soma / Nectar / Dust, consuming supply and building addiction, with an overdose risk) or **sabotage** the opponent with chemicals, drink, or a comfort-district distraction (DA cost, `−Ethical Score`, `+Imperial Suspicion`).
 - **True 3D Rigs & Portraits:** Every combatant renders both a 2D portrait (`getCharacterPortrait`) and a distinct 3D rig (`sovereign`, `markus`/`sentinel`/`justiciar`/`logician`, `murmillo`, `retiarius`, `arena_lion` / `household_hound` / `panther` / `dire_wolf` with `beastAppearance` mutations, `spouse`, `heir`).
 - **Tactical Resolution:** Move across reachable 3D tiles, chain elemental primes (`oiled`, `frosted`, `charged`, `corrupted`), invoke **Companion Guidance**, and trigger **Swarm Overwatch** when a task force is deployed.
 - **Victory Rewards:** Grants *Denarius Atlantis*, XP, crafting materials, **`+1` `gladiatorWins`**, and **Crowd Fervor** / spectacle credit.
 
 ### 2. Imperator Demands, Temperament & Humiliation Lore (`imperatorTemperament.ts`)
+
 - **Imperator Demands:** `imperatorWickedness` (`-100` benevolent … `+100` sadistic) drifts from world pressure, not private virtue. A sadistic throne issues arena demands; fulfilling them pays the listed DA purse and cools Imperial Suspicion.
+- **Demand Brackets & Circuit Ranks:** Once the Arena opens at Stage 3, every demand names a bracket the cinematic arena can actually field — the **Beast Hunt**, the **Slave Games**, the **Captive Games**, or **any** card — plus a spectacle floor reachable by a cinematic victory. Win that card and the **Imperator's Purse** is paid, crowd fervour rises, and suspicion cools; ignore the demand until it expires and suspicion grows. Every arena victory also advances the circuit (`Ludi Infima → Ludi Media → Ludi Summa → Ludi Imperiales`); higher ranks unlock premium armory stock (see §III).
 - **Humiliation & *Supplicium* Lore:** Items such as `rubber_chicken` (*Ceremonial Rubber Chicken*), `man_dress`, `pacifier_scepter`, `diaper_of_shame`, and `pram_of_the_fallen` remain part of the Amphitheatrum spectacle canon alongside *Supplicium Gallinaceum* (the condemned man dressed in feathers against a battle-fed rooster), *Ludi Asyli*, and *Ludi Unterkind* — inscribing spectacle records and feeding fallen remains to the *Libitinarius*.
 
 ![The Gladiator and the Chicken — The Easy Win Sold to the Tiers](../src/assets/images/lore_poultry_humiliation_gladiator.jpg)
@@ -60,6 +77,26 @@ flowchart LR
 ![Imperial Arena Lion — Cyber-Barded War-Stock of the Sand](../src/assets/images/portrait_beast_lion.jpg)
 
 Beast acquisition, training, breeding, cross-breeding, splicing, cloning, exposure, costs, stat caps, and 3D AP squad deployment are owned by [`docs/pets-and-beasts.md`](pets-and-beasts.md). Training and splicing your active tamed beast directly strengthens your 3D squad in `CombatArena3D`.
+
+### Arena Armory & Fighter Loadouts (`arenaGear.ts`)
+
+Money buys an edge on the sand as well as a joke at its expense. **Polity → Arena → Arena Armory** sells permanent arena weapons and humiliation rigs; purchases are recorded in `arenaArmory` and fitted per fighter through `equipArenaWeapon` (loadout keys `${kind}:${id}`, e.g. `beast:beast_molossian_hound`).
+
+| Gear | Cost | Effect |
+| :--- | ---: | :--- |
+| **Arena Gladius** | `80 DA` | `+8` attack |
+| **Weighted Caestus** | `90 DA` | `+7` attack |
+| **Retiarius Trident & Net** | `110 DA` | `+6` attack, `+6` spectacle |
+| **Dacian Falx** | `130 DA` | `+12` attack |
+| **Venatio Goad** | `90 DA` | `+5` attack, `+8` spectacle |
+| **Laurel of the Dominator** | `180 DA` | `+10` attack, `+10` spectacle · requires circuit tier 2 |
+| **Ceremonial Rubber Chicken** | `40 DA` | `+18` spectacle, comical |
+| **The Man-Dress** | `50 DA` | `+16` spectacle, comical |
+| **Pacifier Scepter / Diaper / Gilded Pram** | `60–140 DA` | `+22–30` spectacle, humiliation · pram requires circuit tier 1 |
+| **Obedience Collar / Thorn Crown / Gilded Manacles** | `100–120 DA` | `+12–16` spectacle, humiliation |
+
+- **Combat & spectacle:** a fighter's fitted `attackBonus` is applied to their unit in `CombatArena3D` — including own-roster spectacle cards — while humiliation gear trades killing power for the crowd's contempt (`spectacleBonus` is a market/comedy value, not bonus damage). A beast fitting applies whether the same animal enters as `beast:<id>` or `hybrid:<id>`.
+- **Ludi Cursus:** `attackBonus` becomes raw pace and `spectacleBonus` becomes comedy, while any `humiliation` gear adds `20` humiliation (and comical tags feed the **Comedy** market). Humiliation gear slows a racer as surely as it entertains the tiers.
 
 ![The Imperial Menagerie — War-Stock Behind Iron](../src/assets/images/lore_menagerie.jpg)
 
@@ -89,7 +126,9 @@ Beast acquisition, training, breeding, cross-breeding, splicing, cloning, exposu
 ![The Gladiators of the Amphitheatrum — Gladiatrix, Murmillo, Youth Initiate & Cyber-Hound](../src/assets/images/lore_gladiators_professions.jpg)
 
 ### 2. Assuming the Trade — Enlistment & AP Arena Resolution
+
 From **Polity → Arena / Professions of Blood** (`takeUpWarProfession` in `src/game/warProfessionEngine.ts`, unlocked at Stage 3 (`magistrate`+)):
+
 - **Sovereign (`targetKind: 'player'`), Consort (`'spouse'`), or Any Heir (`'heir'`):** Enlist into **Mercenary** or **Gladiator** standing (`starting bloodlust = 25`, idle gain **`+8 / cycle`** up to `100`).
 - **AP-Only Combat Execution:** Instant auto-resolved fight buttons are retired under R4; enlisted fighters deploy directly into **`CombatArena3D`** (`gladiator_games` / `siege` / `assassination`) where every strike is resolved turn-by-turn with Action Points.
 - **The Slipped Leash (`bloodlust >= 100`):** Leaving an enlisted professional idle until `bloodlust = 100` logs Markus Vellus's readiness briefing (`stepWarProfessions`) and points the fighter at a 3D AP contract. Bloodlust stays at `100`; no bout, reward, injury, or death is auto-resolved.
@@ -107,6 +146,7 @@ From **Polity → Arena / Professions of Blood** (`takeUpWarProfession` in `src/
 > *Markus Vellus (§2.10 Memoranda on Asymmetric Personnel):* "A towering murmillo announces his lethality from forty paces; every fool raises his guard. Send a child — better still, a poised young girl of noble posture — and the enemy’s own instincts disarm him before the first stroke. Innocence and beauty are her shield of deception; her total indifference to her opponent’s pleas and to her own bloodline turns underestimation into imperial spectacle. Send your daughter the moment she shows grit. The sand does not wait for a girl to grow up."
 
 ### 1. Potential — The Test of Grit
+
 The camps admit **girls only**, and only those who pass the **Test of Grit** (`might + agility + resilience ≥ 14`). Enrolled daughters receive the **crimson-gold *Atlantis Mädchen* sash & crest** on their 3D `<CharacterStage3D />` rig (`madchenEnrolled`) and dedicated daughter/Mädchen portrait.
 
 ### 2. The Four-Cycle Camps & Elite Graduation
@@ -121,7 +161,10 @@ Enrolling a daughter (`enrollInMadchen`) sends her into the camps (`stepMadchenT
 | **4** | **`+1 Combat Level` and Graduation** (`Atlantis Mädchen · elite`) |
 
 **Graduate Modifiers:**
-- **`+8` Fighting Power** and **`+30 DA` / `+5` Glory** bonuses on professional circuits.
+
+- **Graduation Purse:** each graduate pays **`+30 DA`** and **`+5` Glory** when she finishes the camps — *per graduate*, so several daughters finishing in the same cycle each pay their own reward (`stepMadchenTraining`; Glory is credited as arena crowd favour).
+- **Professional Circuit Bonus:** a graduated Mädchen deployed on a professional contract additionally earns **`+30 DA`** and **`+5` Glory** when the contract settles — on victory and defeat alike (`settleWarProfessionContracts`).
+- **`+8` Fighting Power** to her arena and 3D combat stats.
 - **`8%` Lethality Rating** (versus `15%` for ordinary consorts/heirs).
 
 ![The Atlantis Mädchen — Frontier Vanguard Overlooking Neo-Roma](../src/assets/images/lore_atlantis_madchen_vanguard.jpg)
@@ -137,6 +180,7 @@ Enrolling a daughter (`enrollInMadchen`) sends her into the camps (`stepMadchenT
 **`Ludi Cursus` is strictly non-combat chariot/track racing**, gated to **Stage 4 (`domus`) and Stage 5 (`hegemon`)** in **Polity → Arena**. Five racers, five cyan-etched lanes, one finish line (`RaceTrack3D.tsx`): any tamed beast, spliced hybrid, heir, spouse, or slave may enter the track.
 
 ### 1. Entrant Phenotypes, Breeding & Stats
+
 Every racer tracks **Speed**, **Stamina**, **Comedy**, **Humiliation**, **Hunger**, and **Fatness**:
 
 | Stock / Entrant Type | Mechanical & 3D Visual Behavior |
@@ -153,8 +197,9 @@ Every racer tracks **Speed**, **Stamina**, **Comedy**, **Humiliation**, **Hunger
 | **Armored Beasts** | Barding trades raw speed for extended late-lap stamina |
 
 ### 2. Wagering, Doping & Mid-Race Sabotage
+
 - **Opening Wager & Five Live Markets:** Back your entrant before the horn, plus mid-race bets on **Win**, **Place**, **Spectacle**, **Last Place** (most humiliated), and **First Blood** (first entrant dragged from the track). Odds shift dynamically with speed, humiliation, comedy, and hazards.
-- **Doping, Alcohol & Race Endurance:** Tavern alcohol boosts Speed, Comedy, and Humiliation while draining Stamina (`alcoholism`); **Soma / Nectar / Dust** (`viceEngine.ts`) spike Speed or Comedy while building `addiction`.
+- **Doping, Alcohol & Race Endurance:** Tavern alcohol boosts Speed, Comedy, and Humiliation while draining Stamina (`alcoholism`); **Soma / Nectar / Dust** (`viceEngine.ts`) spike Speed or Comedy while building `addiction`. Every dose compounds the **overdose risk** (`+15%` per prior dose, plus withdrawal); an overdose that collapses the racer drags them out of the race. The same hot dose taken on a spectacle card ends the card immediately in defeat.
 - **Rival Sabotage (Target Any Rival Lane):** **Chemicals** (steep Speed/Stamina loss, high suspicion), **Alcohol** (huge Comedy/Humiliation spike), or **Comfort District Distraction** (public shame and lane stall while dealers `> 0` or district open).
 
 ### 3. Six 3D Track Hazards & Direct Interventions
@@ -170,7 +215,7 @@ Every racer tracks **Speed**, **Stamina**, **Comedy**, **Humiliation**, **Hunger
 | **Ravens** | Circling flock | Pecks the race leader (disruption over lethality) |
 | **Cannibals** | Pack of raiders | Pursues the trailing entrant; the slowest does not finish |
 
-From the race overlay, the sovereign may intervene personally: **Aid / Nourish / Motivate**, **Beat / Humiliate**, **Enter Track**, or **Decapitate / Familicide** — persisting in the **Circuit Ledger** alongside **Arena Favor**.
+From the race overlay, the sovereign may intervene personally: **Aid / Nourish / Motivate**, **Beat / Humiliate**, **Enter Track**, or **Decapitate / Familicide** — persisting in the **Circuit Ledger** alongside **Arena Favor**. Hazard maulings and overdose collapses remove a racer from that race only; **Decapitate** and **Familicide** remove the victim from the realm and queue every body for the **Libitinarius**.
 
 ---
 
@@ -180,6 +225,8 @@ From the race overlay, the sovereign may intervene personally: **Aid / Nourish /
 | :--- | :--- |
 | Unified 3D Turn-Based AP Combat & Gladiator Games | `src/game/combatEngine.ts`, `src/components/CombatArena3D.tsx` |
 | Imperator temperament, demands & circuit ranks | `src/game/imperatorTemperament.ts`, `src/game/arenaCircuitEngine.ts` |
+| Arena weapons, loadouts & circuit-tier gear | `src/game/arenaGear.ts` |
+| Spectacle dosing, sabotage & overdose | `src/game/spectacleInterventions.ts` |
 | Non-combat five-lane *Ludi Cursus* racing, doping & hazards | `src/game/raceEngine.ts`, `src/components/RaceTrack3D.tsx`, `src/components/raceStage.ts` |
 | Professions of Blood, bloodlust & *Atlantis Mädchen* camps | `src/game/warProfessionEngine.ts`, `src/game/madchenEngine.ts` |
 | Beast genetics, breeding & splicing | `src/game/beastLabEngine.ts`, `src/game/beastArenaEngine.ts` |

@@ -179,6 +179,15 @@ test('bribery soothes the spouse at a cost', () => {
   assert.ok(res.state.spouseState!.grievance < 50);
 });
 
+test('bribery repairs a legacy marriage with no spouseState instead of rejecting it', () => {
+  const base = { ...withSpouse(createInitialCampaign(PROFILE)), dinarii: 1000, spouseState: null };
+  const res = bribeSpouse(base);
+  assert.equal(res.ok, true);
+  assert.equal(res.state.dinarii, 900);
+  assert.ok(res.state.spouseState, 'spouseState is materialized');
+  assert.equal(res.state.spouseState!.grievance, 0);
+});
+
 test('a murdered sovereign triggers the spouse_murder defeat', () => {
   const base = { ...withSpouse(createInitialCampaign(PROFILE)), murderedBySpouse: true };
   assert.equal(evaluateEnding(base), 'spouse_murder');

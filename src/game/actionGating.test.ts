@@ -96,6 +96,17 @@ test('holding the exact office allows the action', () => {
   }
 });
 
+test('a Speculator may perform Zersetzung alongside the Custos Umbrae', () => {
+  const spec = base({ currentOfficeId: 'speculator', activeAuthorityGrant: null });
+  const result = canPerformAction(spec, 'zersetzung');
+  assert.equal(result.allowed, true, 'Zersetzung is unlocked by the Speculator');
+  assert.equal(result.officeId, 'custos_umbrae', 'the primary office is still reported');
+  assert.equal(result.reason, '');
+
+  // Other offices remain denied.
+  assert.equal(canPerformAction(base({ currentOfficeId: 'legifer', activeAuthorityGrant: null }), 'zersetzung').allowed, false);
+});
+
 test('holding a different office denies the action with an explicit reason', () => {
   const state = base({ currentOfficeId: 'custos_umbrae' });
   const result = canPerformAction(state, 'enslave');
@@ -289,4 +300,23 @@ test('canAccessStageFeature and canPerformStageGatedAction enforce progression s
   assert.equal(canAccessStageFeature(hegemon, 'swarms'), true);
   assert.equal(canPerformStageGatedAction(hegemon, 'develop_wonder_weapon', 'wunderwaffen').allowed, true);
   assert.equal(canLaunchCombatMission(hegemon, 'assassination').allowed, true);
+});
+
+test('a Speculator mission grant authorizes Zersetzung — and only Zersetzung', () => {
+  const state = base({
+    currentOfficeId: 'civis',
+    cycle: 3,
+    activeAuthorityGrant: grant({ officeId: 'speculator', expiresCycle: 8 }),
+  });
+
+  const zersetzung = canPerformAction(state, 'zersetzung');
+  assert.equal(zersetzung.allowed, true, 'the grant confers the State Security Commission authority');
+  assert.equal(zersetzung.officeId, 'custos_umbrae', 'the canonical office is still reported');
+
+  assert.equal(
+    canPerformAction(state, 'shadow_scheme').allowed,
+    false,
+    'the Speculator grant does not inherit the Custos Umbrae scheme monopoly'
+  );
+  assert.equal(canPerformAction(state, 'spy_mission').allowed, false);
 });

@@ -3,16 +3,23 @@ import assert from 'node:assert/strict';
 import {
   activateCompanionGuidance,
   analyzeTacticalBoard,
+  BOUT_PURSES,
+  BOUT_TITLES,
   buildCombatOutcome,
   computeAttackPreview,
   createCombatEncounter,
   executeAbility,
   executeEnemyTurn,
   executeMove,
+  executeNpcAlliesTurn,
   resolveElementalCombo,
 } from './combatEngine';
 import { createInitialCampaign, applyCombatOutcome } from './strategyEngine';
 import { COMBAT_ABILITIES } from './data';
+import { beastAppearance } from './beastLabEngine';
+import { getFighterCombatStats } from './fighterProgression';
+import { circuitPurseBonus } from './arenaCircuitEngine';
+import type { ArenaRecord, CampaignState, DoctrinalOfficeId } from './types';
 
 const defaultProfile = {
   name: 'Valerius Corvus',
@@ -135,4 +142,547 @@ test('all five mission types initialize 3D visual archetypes and gladiator_games
   const gladOutcome = buildCombatOutcome(gladWon, campaign);
   const nextCampaign = applyCombatOutcome(campaign, gladOutcome);
   assert.equal(nextCampaign.gladiatorWins, campaign.gladiatorWins + 1);
+});
+
+test('spectator engagements field the retinue without the sovereign and resolve autonomously', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const heir = {
+    id: 'heir_spectator',
+    name: 'Aurelia Vex',
+    gender: 'female' as const,
+    stats: { might: 6, agility: 6, intellect: 5, charisma: 5, cunning: 5, resilience: 6 },
+    generation: 2,
+    bornCycle: 1,
+    ageCycles: 4,
+    parentSpouseName: 'Livia Vex',
+    inheritedTraitIds: [],
+    potentialStats: {},
+    doctrineFocus: 'Martial' as const,
+    isDesignatedHeir: true,
+    tutoringLevel: 2,
+    affinity: 70,
+    politicalStance: 'Civic Reform' as const,
+    autonomyMood: 'Harmonious' as const,
+    willingToJoinMission: true,
+    psyche: 100,
+    madchen: { enrolled: true, trainingCycles: 4, graduated: true },
+    combatLevel: 2,
+  };
+  const campaign = {
+    ...base,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: true,
+      passedInquiryIds: (base.vetting.inquiries ?? []).map((i) => i.id),
+    },
+    currentOfficeId: 'vetting_agent' as const,
+    unlockedOfficeIds: ['aspirans', 'civis', 'vetting_agent'] as DoctrinalOfficeId[],
+    dynasty: { ...base.dynasty, heirs: [heir] },
+    activeAllySupport: {
+      id: heir.id,
+      name: heir.name,
+      roleTag: 'Heir · Martial',
+      source: 'Child' as const,
+      attack: 14,
+      maxHp: 52,
+    },
+  };
+  const nation = campaign.nations[0];
+
+  let state = createCombatEncounter(nation, 'gladiator_games', campaign, { spectator: true });
+  assert.equal(state.spectator, true);
+  assert.equal(
+    state.units.some((u) => u.id === 'hero'),
+    false,
+    'the sovereign stays in the stands'
+  );
+  assert.equal(state.units.some((u) => u.id === 'companion'), false);
+  const retinue = state.units.filter((u) => u.faction === 'player');
+  assert.ok(retinue.length >= 2, 'the hound and the heir take the sand');
+  assert.ok(retinue.every((u) => u.controller === 'npc'), 'spectator fighters act on their own');
+
+  // Autonomous loop to a terminal phase.
+  state = executeNpcAlliesTurn(state, campaign);
+  for (let i = 0; i < 60 && state.phase === 'player'; i += 1) {
+    state = executeEnemyTurn(state, campaign.profile.companionId);
+    if (state.phase === 'player') state = executeNpcAlliesTurn(state, campaign);
+  }
+  assert.ok(
+    state.phase === 'victory' || state.phase === 'defeat',
+    `spectator battle must terminate (phase ${state.phase})`
+  );
+
+  const outcome = buildCombatOutcome(state, campaign);
+  assert.equal(outcome.spectator, true);
+  assert.equal(outcome.xpEarned, 0, 'the throne earns no personal XP from the stands');
+
+  const beforeLevel = campaign.level;
+  const after = applyCombatOutcome(campaign, outcome);
+  assert.equal(after.level, beforeLevel, 'a spectator battle does not level the sovereign');
+  if (outcome.victory) {
+    assert.equal(after.gladiatorWins, campaign.gladiatorWins + 1);
+    assert.equal(after.dinarii, campaign.dinarii + outcome.dinariiEarned);
+    assert.match(after.markusBriefing, /Victory from the stands/i);
+  } else {
+    assert.match(after.markusBriefing, /fighters were carried off the sand/i);
+  }
+});
+
+test('ridicule bouts field a single involuntary fighter against category opponents and settle lethally', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const campaign = {
+    ...base,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: true,
+      passedInquiryIds: (base.vetting.inquiries ?? []).map((i) => i.id),
+    },
+    currentOfficeId: 'vetting_agent' as const,
+    unlockedOfficeIds: ['aspirans', 'civis', 'vetting_agent'] as DoctrinalOfficeId[],
+    asylumInmates: [
+      {
+        id: 'inmate_a',
+        name: 'Mad Livia',
+        originKind: 'citizen' as const,
+        originId: 'c1',
+        psyche: 20,
+        disorder: 'Paranoia',
+        criminalRecord: 60,
+        institutionalized: true,
+        enslaved: false,
+        tortured: false,
+        committedCycle: 0,
+      },
+    ],
+    prisoners: [
+      {
+        id: 'pr_cap',
+        name: 'Vex the Captive',
+        originNationId: 'europa',
+        originNationName: 'Europa',
+        source: 'siege' as const,
+        capturedCycle: 0,
+        infoValue: 40,
+        broken: false,
+      },
+    ],
+    unterkind: [
+      { id: 'unterkind_x', name: 'Branded Child', ageCycles: 5, brand: 'Unterkind' as const },
+    ],
+  };
+  const nation = campaign.nations[0];
+  const bouts = [
+    { category: 'ludi_asyli' as const, fighter: { kind: 'asylum' as const, id: 'inmate_a', name: 'Mad Livia' } },
+    { category: 'captivi_arena' as const, fighter: { kind: 'prisoner' as const, id: 'pr_cap', name: 'Vex the Captive' } },
+    { category: 'unterkind_practice' as const, fighter: { kind: 'unterkind' as const, id: 'unterkind_x', name: 'Branded Child' } },
+  ];
+
+  for (const bout of bouts) {
+    const state = createCombatEncounter(nation, 'gladiator_games', campaign, {
+      spectator: true,
+      spectatorBout: bout,
+    });
+    assert.equal(state.spectatorBout?.category, bout.category);
+    const allies = state.units.filter((u) => u.faction === 'player');
+    assert.equal(allies.length, 1, `${bout.category} fields exactly one involuntary fighter`);
+    assert.equal(allies[0].controller, 'npc');
+    assert.equal(allies[0].id, `ally_bout_${bout.fighter.id}`);
+    assert.equal(state.units.some((u) => u.id === 'hero'), false);
+    assert.equal(state.units.some((u) => u.id === 'companion'), false);
+    assert.ok(
+      state.units.filter((u) => u.faction === 'enemy').length >= 2,
+      `${bout.category} fields its opponent card`
+    );
+  }
+
+  // Ludi Asyli: wolves + retiarius; Ludi Unterkind: a Mädchen cadet awaits.
+  const asyli = createCombatEncounter(nation, 'gladiator_games', campaign, {
+    spectator: true,
+    spectatorBout: bouts[0],
+  });
+  assert.ok(asyli.units.some((u) => u.beastArchetype === 'dire_wolf'), 'asylum bouts field starved wolves');
+  const unterkind = createCombatEncounter(nation, 'gladiator_games', campaign, {
+    spectator: true,
+    spectatorBout: bouts[2],
+  });
+  assert.ok(
+    unterkind.units.some((u) => u.id === 'enemy_bout_madchen' && u.faction === 'enemy'),
+    'Unterkind bouts pit the child against a Mädchen cadet'
+  );
+
+  // A defeat removes the fighter from the roster and queues the body for the Libitinarius.
+  const defeated = { ...asyli, phase: 'defeat' as const };
+  const defeatedOutcome = buildCombatOutcome(defeated, campaign);
+  assert.equal(defeatedOutcome.spectatorBout?.fighter.id, 'inmate_a');
+  const afterDefeat = applyCombatOutcome(campaign, defeatedOutcome);
+  assert.equal(afterDefeat.asylumInmates.length, 0, 'the fallen inmate leaves the asylum roster');
+  assert.ok((afterDefeat.remains ?? []).some((r) => r.name === 'Mad Livia'), 'the body goes to the Libitinarius');
+  assert.ok(afterDefeat.ethicalScore <= campaign.ethicalScore - 16, 'ridicule blood costs ethical score');
+  assert.ok(afterDefeat.alignment.tyranny >= campaign.alignment.tyranny + 6);
+  assert.ok(afterDefeat.alignment.shadow >= campaign.alignment.shadow + 3);
+  assert.match(afterDefeat.markusBriefing, /bloodlust is sated/i);
+
+  // A survival pays the category purse and keeps the fighter alive.
+  const won = { ...asyli, phase: 'victory' as const };
+  const wonOutcome = buildCombatOutcome(won, campaign);
+  assert.ok(wonOutcome.dinariiEarned >= 110, `asylum purse ${wonOutcome.dinariiEarned}`);
+  const afterWin = applyCombatOutcome(campaign, wonOutcome);
+  assert.equal(afterWin.asylumInmates.length, 1, 'a surviving inmate is not removed');
+  assert.equal((afterWin.remains ?? []).length, (campaign.remains ?? []).length);
+  assert.equal(afterWin.dinarii, campaign.dinarii + wonOutcome.dinariiEarned);
+  assert.match(afterWin.markusBriefing, /survived the Ludi Asyli card/i);
+});
+
+test("the player's Mädchen fights an Unterkind as a first-kill spectacle", () => {
+  const base = createInitialCampaign(defaultProfile);
+  const madchenHeir = {
+    id: 'heir_madchen',
+    name: 'Aurelia Vex',
+    gender: 'female' as const,
+    stats: { might: 7, agility: 7, intellect: 5, charisma: 5, cunning: 5, resilience: 6 },
+    generation: 2,
+    bornCycle: 1,
+    ageCycles: 6,
+    parentSpouseName: 'Livia Vex',
+    inheritedTraitIds: [],
+    potentialStats: {},
+    doctrineFocus: 'Martial' as const,
+    isDesignatedHeir: true,
+    tutoringLevel: 2,
+    affinity: 70,
+    politicalStance: 'Civic Reform' as const,
+    autonomyMood: 'Harmonious' as const,
+    willingToJoinMission: true,
+    psyche: 100,
+    madchen: { enrolled: true, trainingCycles: 4, graduated: true },
+    combatXp: 0,
+    combatLevel: 1,
+  };
+  const unterkind = { id: 'unterkind_k', name: 'Branded Child', ageCycles: 5, brand: 'Unterkind' as const };
+  const campaign = {
+    ...base,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: true,
+      passedInquiryIds: (base.vetting.inquiries ?? []).map((i) => i.id),
+    },
+    currentOfficeId: 'vetting_agent' as const,
+    unlockedOfficeIds: ['aspirans', 'civis', 'vetting_agent'] as DoctrinalOfficeId[],
+    dynasty: { ...base.dynasty, heirs: [madchenHeir] },
+    unterkind: [unterkind],
+  };
+  const nation = campaign.nations[0];
+  const bout = {
+    category: 'unterkind_practice' as const,
+    fighter: { kind: 'madchen' as const, id: 'heir_madchen', name: 'Aurelia Vex', heirId: 'heir_madchen' },
+    victim: { kind: 'unterkind' as const, id: 'unterkind_k', name: 'Branded Child' },
+  };
+
+  const state = createCombatEncounter(nation, 'gladiator_games', campaign, {
+    spectator: true,
+    spectatorBout: bout,
+  });
+  assert.equal(state.spectacle, true, 'ridicule bouts are cinematic spectacles');
+  const allies = state.units.filter((u) => u.faction === 'player');
+  assert.equal(allies.length, 1, 'the Mädchen faces the card alone');
+  assert.equal(allies[0].id, 'ally_heir_madchen');
+  assert.equal(allies[0].visualArchetype, 'heir');
+  assert.equal(allies[0].controller, 'npc');
+  const enemies = state.units.filter((u) => u.faction === 'enemy');
+  assert.equal(enemies.length, 1, 'a single Unterkind victim awaits her');
+  assert.equal(enemies[0].id, 'enemy_bout_unterkind');
+  assert.equal(enemies[0].name, 'Branded Child');
+
+  // Victory: the Unterkind dies, the Mädchen earns XP and the 60 DA purse.
+  const won = { ...state, phase: 'victory' as const };
+  const outcome = buildCombatOutcome(won, campaign);
+  assert.equal(outcome.spectatorBout?.fighter.kind, 'madchen');
+  assert.equal(outcome.dinariiEarned, 60);
+  const beforeXp = campaign.dynasty.heirs[0].combatXp ?? 0;
+  const after = applyCombatOutcome(campaign, outcome);
+  assert.equal((after.unterkind ?? []).length, 0, 'the Unterkind victim is removed from the roster');
+  assert.ok((after.remains ?? []).some((r) => r.name === 'Branded Child'), 'the body queues for the Libitinarius');
+  assert.ok((after.dynasty.heirs[0].combatXp ?? 0) > beforeXp, 'the Mädchen earns combat XP');
+  assert.equal(after.dinarii, campaign.dinarii + 60);
+  assert.match(after.markusBriefing, /first kill/i);
+
+  // Defeat: the Mädchen falls — the dynasty loses her to the sand.
+  const lost = { ...state, phase: 'defeat' as const };
+  const afterLoss = applyCombatOutcome(campaign, buildCombatOutcome(lost, campaign));
+  assert.equal(afterLoss.dynasty.heirs.length, 0, 'the fallen Mädchen leaves the dynasty');
+  assert.ok((afterLoss.remains ?? []).some((r) => r.kind === 'heir'), 'her body queues for the Undertaker');
+  assert.match(afterLoss.markusBriefing, /sand takes even the elite/i);
+});
+
+test('own-roster spectacle bouts field the player fighter and pay their category purses', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const heir = {
+    id: 'heir_own_spectacle',
+    name: 'Aurelia Vex',
+    gender: 'female' as const,
+    stats: { might: 6, agility: 6, intellect: 5, charisma: 5, cunning: 5, resilience: 6 },
+    generation: 2,
+    bornCycle: 1,
+    ageCycles: 4,
+    parentSpouseName: 'Livia Vex',
+    inheritedTraitIds: [],
+    potentialStats: {},
+    doctrineFocus: 'Martial' as const,
+    isDesignatedHeir: true,
+    tutoringLevel: 2,
+    affinity: 70,
+    politicalStance: 'Civic Reform' as const,
+    autonomyMood: 'Harmonious' as const,
+    willingToJoinMission: true,
+    psyche: 100,
+    combatXp: 0,
+    combatLevel: 1,
+  };
+  const slave = {
+    id: 'slave_own_spectacle',
+    name: 'Gannicus',
+    gender: 'male' as const,
+    origin: 'Germania',
+    capturedCycle: 0,
+    stats: { might: 7, agility: 5, intellect: 4, charisma: 3, cunning: 4, resilience: 6 },
+    working: false,
+    health: 100,
+    workRate: 0,
+    rations: 'full' as const,
+  };
+  const spouseAgent = base.autonomousAgents[0];
+  const activePet = base.pets.find((p) => p.id === base.activePetId && p.tamed)!;
+  const campaign = {
+    ...base,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: true,
+      passedInquiryIds: (base.vetting.inquiries ?? []).map((i) => i.id),
+    },
+    currentOfficeId: 'vetting_agent' as const,
+    unlockedOfficeIds: ['aspirans', 'civis', 'vetting_agent'] as DoctrinalOfficeId[],
+    dynasty: {
+      ...base.dynasty,
+      heirs: [heir],
+      spouseAgentId: spouseAgent.id,
+      spouseName: spouseAgent.name,
+    },
+    slaves: [slave],
+  };
+  const nation = campaign.nations[0];
+
+  const cases = [
+    {
+      category: 'beast_venatio' as const,
+      fighter: { kind: 'beast' as const, id: activePet.id, name: activePet.name },
+      opponentCount: 2,
+      purse: 140,
+    },
+    {
+      category: 'child_ludus' as const,
+      fighter: { kind: 'child' as const, id: heir.id, name: heir.name, heirId: heir.id },
+      opponentCount: 1,
+      purse: 90,
+    },
+    {
+      category: 'spouse_arena' as const,
+      fighter: { kind: 'spouse' as const, id: spouseAgent.id, name: spouseAgent.name },
+      opponentCount: 1,
+      purse: 160,
+    },
+    {
+      category: 'slave_ludus' as const,
+      fighter: { kind: 'slave' as const, id: slave.id, name: slave.name },
+      opponentCount: 1,
+      purse: 80,
+    },
+  ];
+
+  for (const c of cases) {
+    const state = createCombatEncounter(nation, 'gladiator_games', campaign, {
+      spectator: true,
+      spectatorBout: { category: c.category, fighter: c.fighter },
+    });
+    assert.equal(state.spectacle, true, `${c.category} is a cinematic spectacle`);
+    const allies = state.units.filter((u) => u.faction === 'player');
+    assert.equal(allies.length, 1, `${c.category} fields exactly one own fighter`);
+    assert.equal(allies[0].controller, 'npc');
+    assert.equal(allies[0].name, c.fighter.name);
+    assert.equal(state.units.some((u) => u.id === 'hero'), false);
+    assert.equal(state.units.some((u) => u.id === 'companion'), false);
+    const enemies = state.units.filter((u) => u.faction === 'enemy');
+    assert.equal(enemies.length, c.opponentCount, `${c.category} fields its opponent card`);
+
+    const won = { ...state, phase: 'victory' as const };
+    const outcome = buildCombatOutcome(won, campaign);
+    assert.equal(outcome.dinariiEarned, c.purse, `${c.category} purse`);
+  }
+});
+
+test('own-beast spectacle preserves mutation colours and applies fitted arena gear', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const activePet = base.pets.find((p) => p.id === base.activePetId && p.tamed);
+  assert.ok(activePet, 'the default campaign has an active tamed beast');
+  const mutated = { ...activePet!, mutations: ['radioactive'], generation: 1 };
+  const campaign: CampaignState = {
+    ...base,
+    pets: base.pets.map((p) => (p.id === mutated.id ? mutated : p)),
+    arenaArmory: ['gladius'],
+    arenaWeaponLoadouts: { [`beast:${mutated.id}`]: 'gladius' as const },
+  };
+  const state = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign, {
+    spectator: true,
+    spectatorBout: {
+      category: 'beast_venatio',
+      fighter: { kind: 'beast', id: mutated.id, name: mutated.name },
+    },
+  });
+  const ally = state.units.find((u) => u.faction === 'player');
+  assert.ok(ally);
+  assert.deepEqual(ally!.beastColors, beastAppearance(mutated), 'the card keeps mutation-aware colours');
+  const live = getFighterCombatStats(campaign, 'beast', mutated.id)!;
+  assert.equal(ally!.attack, live.attack + 8, 'the fitted gladius adds +8 attack');
+});
+
+test('a spectacle card fields only its single fighter, never a stationed swarm', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const swarm = base.swarms?.[0];
+  assert.ok(swarm, 'the default campaign fields a swarm');
+  const campaign: CampaignState = {
+    ...base,
+    swarms: (base.swarms ?? []).map((s) =>
+      s.id === swarm!.id ? { ...s, stationedNationId: base.nations[0].id } : s
+    ),
+  };
+  const state = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign, {
+    spectator: true,
+    spectatorBout: {
+      category: 'ludi_asyli',
+      fighter: { kind: 'asylum', id: 'inmate_a', name: 'Mad Livia' },
+    },
+  });
+
+  const allies = state.units.filter((u) => u.faction === 'player');
+  assert.equal(allies.length, 1, 'no swarm retinue joins a ridicule card');
+  assert.equal(state.swarmOverwatchCharges, 0);
+  assert.deepEqual(state.exposedEnemyIds, [], 'no recon exposure on a single-fighter card');
+});
+
+test('the Supplicium Gallinaceum card fields its rooster riot, resolves, and pays 120 DA', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const campaign: CampaignState = {
+    ...base,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: true,
+      passedInquiryIds: (base.vetting.inquiries ?? []).map((i) => i.id),
+    },
+    currentOfficeId: 'vetting_agent',
+    unlockedOfficeIds: Array.from(new Set([...base.unlockedOfficeIds, 'vetting_agent' as const])),
+    dinarii: 500,
+    asylumInmates: [
+      {
+        id: 'inmate_poultry',
+        name: 'Feather-Clad Fool',
+        originKind: 'citizen' as const,
+        originId: 'c1',
+        psyche: 20,
+        disorder: 'Paranoia',
+        criminalRecord: 60,
+        institutionalized: true,
+        enslaved: false,
+        tortured: false,
+        committedCycle: 0,
+      },
+    ],
+  };
+  const nation = campaign.nations[0];
+
+  let state = createCombatEncounter(nation, 'gladiator_games', campaign, {
+    spectator: true,
+    spectatorBout: {
+      category: 'poultry_spectacle',
+      fighter: { kind: 'asylum', id: 'inmate_poultry', name: 'Feather-Clad Fool' },
+    },
+  });
+  assert.equal(state.spectacle, true, 'the poultry card is a cinematic spectacle');
+  assert.equal(BOUT_PURSES.poultry_spectacle, 120);
+  assert.equal(BOUT_TITLES.poultry_spectacle, 'Supplicium Gallinaceum — the Rooster Farce');
+
+  const allies = state.units.filter((u) => u.faction === 'player');
+  assert.equal(allies.length, 1, 'the condemned fights alone');
+  assert.equal(allies[0].controller, 'npc');
+  const enemies = state.units.filter((u) => u.faction === 'enemy');
+  assert.equal(enemies.length, 3, 'two starved cockerels and a battle-fed rooster');
+  assert.equal(enemies.filter((e) => e.name === 'Starved Cockerel').length, 2);
+  assert.ok(enemies.some((e) => e.id === 'enemy_bout_rooster'));
+
+  // The card must resolve autonomously without crashing.
+  state = executeNpcAlliesTurn(state, campaign);
+  for (let i = 0; i < 80 && state.phase === 'player'; i += 1) {
+    state = executeEnemyTurn(state, campaign.profile.companionId);
+    if (state.phase === 'player') state = executeNpcAlliesTurn(state, campaign);
+  }
+  assert.ok(state.phase === 'victory' || state.phase === 'defeat', `terminal phase ${state.phase}`);
+
+  const won = { ...state, phase: 'victory' as const, combosTriggered: 0 };
+  const outcome = buildCombatOutcome(won, campaign);
+  assert.equal(outcome.dinariiEarned, 120, 'the documented poultry purse');
+  assert.equal(outcome.spectatorBout?.category, 'poultry_spectacle');
+
+  // Lethality: a fallen condemned body leaves the roster for the Libitinarius.
+  const lost = { ...state, phase: 'defeat' as const };
+  const afterLoss = applyCombatOutcome(campaign, buildCombatOutcome(lost, campaign));
+  assert.equal(
+    afterLoss.asylumInmates.some((i) => i.id === 'inmate_poultry'),
+    false,
+    'the fallen condemned is removed'
+  );
+  assert.ok(
+    (afterLoss.remains ?? []).some((r) => r.name === 'Feather-Clad Fool'),
+    'the body queues for the Undertaker'
+  );
+  assert.ok(afterLoss.ethicalScore <= campaign.ethicalScore - 16);
+});
+
+test('buildCombatOutcome reports the arena circuit purse bonus the settlement will pay', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const record: ArenaRecord = {
+    tournamentsHeld: 8,
+    tournamentsWon: 8,
+    spectacleHigh: 50,
+    crowdFervor: 40,
+  };
+  const campaign: CampaignState = { ...base, arenaRecord: record };
+  const nation = campaign.nations[0];
+  const encounter = createCombatEncounter(nation, 'gladiator_games', campaign);
+
+  const won = { ...encounter, phase: 'victory' as const, combosTriggered: 2, enemiesDefeated: 3 };
+  const victory = buildCombatOutcome(won, campaign);
+  assert.equal(
+    victory.circuitBonus,
+    circuitPurseBonus(record, victory.dinariiEarned + 85),
+    'the bonus mirrors strategyEngine\'s base purse'
+  );
+  assert.ok((victory.circuitBonus ?? 0) > 0, 'a tier-2 circuit pays a bonus');
+
+  const lost = { ...encounter, phase: 'defeat' as const };
+  const defeat = buildCombatOutcome(lost, campaign);
+  assert.equal(
+    defeat.circuitBonus,
+    circuitPurseBonus(record, Math.round(defeat.xpEarned / 2)),
+    'the losing consolation also carries the circuit percentage'
+  );
+
+  const spectator = { ...won, spectator: true };
+  assert.equal(
+    buildCombatOutcome(spectator, campaign).circuitBonus,
+    0,
+    'fixed spectacle purses receive no circuit bonus'
+  );
 });

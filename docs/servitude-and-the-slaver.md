@@ -41,10 +41,10 @@
 
 | Action | Outcome | Contested Check / Risk |
 | :--- | :--- | :--- |
-| **Order Slave Raid** | **`+1` captive** (delegated to Manciparius-V) | Guaranteed capture; price scales with prior raid deeds |
-| **Join the Raid** | **`+2` captives**, **`+2%` Dominance**, **`−6` target stability** | `(Might × 4) + (Brawling × 6)` vs. `DC 30 + garrisonPower × 14`; failure loses `−30 DA`, `−2%` Dominance, `+3` Shadow, `+3` Ethical Debt |
+| **Order Slave Raid** | **`+1` captive** (delegated to Manciparius-V), **`+20` food** (granary capped at `10,000`) | Guaranteed capture; price scales with prior raid deeds |
+| **Join the Raid** | **`+2` captives**, **`+35` food** (granary capped at `10,000`), **`+2%` Dominance**, **`−6` target stability** | `(Might × 4) + (Brawling × 6)` vs. `DC 30 + garrisonPower × 14`; failure loses `−30 DA`, `−2%` Dominance, `+3` Shadow, `+3` Ethical Debt |
 
-Raid cost is **`min(200, 40 + 20 × prior slave_raid deeds) DA`**, so repeated raiding has escalating fatigue pricing rather than a permanent flat fee.
+Raid cost is **`min(200, 40 + 20 × prior slave_raid deeds) DA`**, so repeated raiding has escalating fatigue pricing rather than a permanent flat fee. A successful raid also seizes grain for the granary, keeping the pens and the Legio fed.
 
 Every raid accrues Shadow, Tyranny, Ethical Debt, and a **`Slaver`** deed with **`−25` ethical weight** feeding Notoriety (not a direct `−25` Ethical Score effect), while drawing a live **Throne Temperament Verdict**:
 - **Sadistic Imperator:** Applauds (`+45 DA`, `−5` suspicion on success; cruelty applauded even on failure, though defeat still adds suspicion).
@@ -56,7 +56,7 @@ Every raid accrues Shadow, Tyranny, Ethical Debt, and a **`Slaver`** deed with *
 ![Barbarian Frontier Horde — Targets Beyond the Imperial Limes](../src/assets/images/barbarians_frontier_horde.jpg)
 
 ### 2. Market Acquisition & Fresh Baseline (`Polity → Servitude`)
-- **Buy Slave:** **`60 DA`** purchases a market captive (`health: 80`, `workRate: 40`, `rations: 'full'`, `working: false`).
+- **Buy Slave:** **`60 DA`** purchases a market captive (`health: 80`, `workRate: 40`, `rations: 'full'`, `working: false`). The auction gate enforces the **`slave_economy`** stage feature (`hegemon`); existing pens may still be managed below it, but no new auction stock can be bought.
 - **Fresh Raid Captive:** Begins at **`health: 85`**, **`workRate: 40`**, **`rations: 'full'`**, **`working: false`**, carrying name, gender, origin nation, capture cycle, and a full 6-stat block.
 
 ---
@@ -102,9 +102,9 @@ The four work/ration commands are immediate and deliberately symmetrical:
 
 ## IV. Market Valuation, Trade, Execution & Notoriety
 
-- **Sell (`slaveValue`):** `60 + round(workRate / 5) + round(health / 5)` DA. A fresh raid captive (`40 / 85`) sells for **`85 DA`**; a maxed captive (`100 / 100`) sells for **`100 DA`** (buying at `60 DA` and reselling yields instant arbitrage).
-- **Trade (`tradeSlave(slave, nation)`):** Pays `value + round(nation.tradeValue × 0.2)` DA and grants the trading partner **`+2` Stability**.
-- **Execute (`killSlave`):** Removes the slave instantly for **`−6` Ethical Score**, **`+3` Tyranny**, and **`+2` Shadow**.
+- **Sell (`slaveValue`):** The appraisal is `60 + round(workRate / 5) + round(health / 5)` DA. Captives taken by raid or transfer fetch the full appraisal: a fresh raid captive (`40 / 85`) sells for **`85 DA`**; a maxed captive (`100 / 100`) sells for **`100 DA`**. Auction-bought stock (`origin: 'Market Auction'`) carries the auction house's resale cap of **`59 DA`** (`SLAVE_MARKET_RESALE_CAP`), so buying at `60 DA` and selling the same body back is always a loss — the slave-market money printer is closed without touching raid-captive value.
+- **Trade (`tradeSlave(slave, nation)`):** Pays sale value plus `round(nation.tradeValue × 0.2)` DA and grants the trading partner **`+2` Stability**. The foreign premium is added *inside* the `59 DA` cap for auction stock, so a market purchase cannot be laundered through a foreign buyer either.
+- **Execute (`killSlave`):** Removes the slave instantly for **`−6` Ethical Score**, **`+3` Tyranny**, and **`+2` Shadow**, and queues a **`slavery` atrocity debt** of severity `35` (reprisal due next cycle). The debt is a deferred consequence; it does not subtract additional Ethical Score.
 - **Deeds & Notoriety (`deedsEngine.ts`):** Every raid records **`Slaver`** with **`−25` deed weight**. **Notoriety** (`round(Σ max(0, −deed.ethical) / 2)`, cap `100`) feeds `computeOppositionIndex` (`+round(notoriety / 4)`), stiffening rival opposition abroad; deed weight is not a direct Ethical Score adjustment.
 
 ---
@@ -143,13 +143,13 @@ Every act of total war — sieges, terror, slave raids, shadow schemes, war decl
 | **Food Cost** | `full`: working `2` · idle `1` \| `reduced`: working `1` · idle `0` |
 | **Work/Ration Commands** | Harder/Less: `workRate ±20`; Eat Less/More: `reduced`/`full`. Harder/Eat Less: `health −4`; Work Less/Eat More: `health +6` |
 | **Overwork / Starvation** | `round((workRate − 60) / 10)` / cycle \| `max(3, round(18 × shortfall / totalCost))` |
-| **Market Value / Trade** | `60 + round(workRate/5) + round(health/5)` DA \| `value + round(nation.tradeValue × 0.2)` DA |
-| **Buy / Kill** | `60 DA` (`80 HP`, `40 workRate`, `full`) \| `−6` ethics, `+3` tyranny, `+2` shadow |
+| **Market Value / Trade** | Appraisal `60 + round(workRate/5) + round(health/5)` DA; auction stock capped at `59 DA` \| `sale value + round(nation.tradeValue × 0.2)` DA (auction total capped at `59`) |
+| **Buy / Kill** | `60 DA` (`80 HP`, `40 workRate`, `full`; requires `slave_economy`/hegemon) \| `−6` ethics, `+3` tyranny, `+2` shadow, `+35`-severity `slavery` atrocity debt |
 | **Notoriety / Opposition** | `round(Σ max(0, −deed.ethical) / 2)` (cap `100`) \| `+round(notoriety / 4)` |
 
 - **Hold `workRate` at `60` for Perpetual Output:** `60` yields `5 DA/cycle` with zero per-cycle overwork drain.
 - **Deploy `Eat Less` Under Granary Pressure Only:** Halving working food (`2 → 1`) saves stockpiles across long campaigns, yet never allow a shortfall — starvation strikes the entire pen at once.
-- **Sell Before Health Collapses:** A dead slave pays nothing; liquidate aging stock while market value stays near `85–100 DA`.
+- **Sell Before Health Collapses:** A dead slave pays nothing; liquidate aging captives while their appraisal stays near `85–100 DA`. Auction-bought stock is worth at most `59 DA` on resale, so buy it to work or refine — never to flip.
 
 ---
 

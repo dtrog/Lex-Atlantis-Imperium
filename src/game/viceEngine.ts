@@ -24,6 +24,23 @@ const SUBSTANCE_META: Record<SubstanceId, { label: string; basePrice: number; mo
   dust: { label: 'Dust', basePrice: 70, morality: -4 },
 };
 
+/** Street-price movement per unit traded, and the bid/ask spread on resale. */
+const PRICE_IMPACT_PER_UNIT = 0.3;
+const SELL_SPREAD = 0.72;
+
+/** A finite street price clamped to the substance's legal band (0.6x .. 2x base). */
+function streetPrice(id: SubstanceId, price: number): number {
+  const meta = SUBSTANCE_META[id];
+  const fallback = meta.basePrice;
+  const value = Number.isFinite(price) ? price : fallback;
+  return clamp(value, meta.basePrice * 0.6, meta.basePrice * 2);
+}
+
+/** A finite, non-negative stock count; corrupt saves cannot mint free doses. */
+function streetStock(stock: number): number {
+  return Number.isFinite(stock) && stock > 0 ? Math.floor(stock) : 0;
+}
+
 export function initialViceState(campaign: CampaignState): ViceState {
   const wicked = (campaign.imperatorWickedness ?? 0) >= 40;
   const benevolent = (campaign.imperatorWickedness ?? 0) <= -40;
@@ -52,7 +69,38 @@ export function stepVice(campaign: CampaignState): CampaignState {
 
   const wicked = (next.imperatorWickedness ?? 0) >= 40;
   const benevolent = (next.imperatorWickedness ?? 0) <= -40;
-  const labs = next.drugLabs ?? [];
+  // A worker who died, was sold, or left the household must stop producing.
+  // Prune stale ids before the lab counts its workforce, so a dead slave cannot
+  // keep a laboratory running (and drawing addictive exposure) forever.
+  const livingSlaveIds = new Set(
+    (next.slaves ?? []).filter((s) => Number.isFinite(s.health) && s.health > 0).map((s) => s.id)
+  );
+  const livingHeirIds = new Set((next.dynasty?.heirs ?? []).map((h) => h.id));
+  const spouseAgentId = next.dynasty?.spouseAgentId ?? null;
+  // A worker may labour in exactly one laboratory. Old saves could contain the
+  // same id in several labs; the first lab in the roster keeps the worker and
+  // every later duplicate is stripped.
+  const seenSlaveIds = new Set<string>();
+  const seenHeirIds = new Set<string>();
+  let spouseAssigned = false;
+  const labs = (next.drugLabs ?? []).map((lab) => {
+    const assignedSlaveIds = (lab.assignedSlaveIds ?? []).filter((id) => {
+      if (!livingSlaveIds.has(id) || seenSlaveIds.has(id)) return false;
+      seenSlaveIds.add(id);
+      return true;
+    });
+    const assignedHeirIds = (lab.assignedHeirIds ?? []).filter((id) => {
+      if (!livingHeirIds.has(id) || seenHeirIds.has(id)) return false;
+      seenHeirIds.add(id);
+      return true;
+    });
+    const assignedSpouseIds = (lab.assignedSpouseIds ?? []).filter((id) => {
+      if (spouseAgentId === null || id !== spouseAgentId || spouseAssigned) return false;
+      spouseAssigned = true;
+      return true;
+    });
+    return { ...lab, assignedSlaveIds, assignedHeirIds, assignedSpouseIds };
+  });
   const heat = clamp(
     vice.heat +
       (labs.length > 0 ? labs.length * 3 : 0) +
@@ -82,7 +130,11 @@ export function stepVice(campaign: CampaignState): CampaignState {
   // Drug labs produce and poison their workers.
   const labsNext = labs.map((lab) => {
     if (lab.sabotaged) return lab;
-    const workerCount = lab.assignedSlaveIds.length + lab.assignedHeirIds.length + (lab.assignedSpouseIds?.length ?? 0);
+    const workerCount = new Set([
+      ...lab.assignedSlaveIds,
+      ...lab.assignedHeirIds,
+      ...(lab.assignedSpouseIds ?? []),
+    ]).size;
     if (workerCount === 0) return lab;
     const produced = Math.max(1, Math.round(lab.capacity / 8 + workerCount * 2));
     const quality = clamp(lab.purity + (workerCount > 2 ? -1 : 1), 10, 100);
@@ -198,12 +250,18 @@ export function buySubstance(
   if (!meta || !item) return { state: next, ok: false, message: 'Unknown substance.' };
   const qty = normalizeQuantity(quantity);
   if (qty === null) return { state: next, ok: false, message: 'That is not a valid quantity.' };
-  const cost = qty * item.price;
-  if (next.dinarii < cost) return { state: next, ok: false, message: 'That costs ' + cost + ' DA.' };
+  const currentPrice = streetPrice(id, item.price);
+  const nextPrice = streetPrice(id, currentPrice + qty * PRICE_IMPACT_PER_UNIT);
+  // Slippage: a large buy pays the average of the pre- and post-impact price.
+  // Charging the whole purchase at the pre-impact price let a big order mark
+  // the street up and resell at the inflated quote — a money printer.
+  const cost = Math.round(qty * ((currentPrice + nextPrice) / 2));
+  const purse = Number.isFinite(next.dinarii) ? next.dinarii : 0;
+  if (purse < cost) return { state: next, ok: false, message: 'That costs ' + cost + ' DA.' };
   return {
     state: {
       ...next,
-      dinarii: next.dinarii - cost,
+      dinarii: purse - cost,
       viceState: {
         ...vice,
         heat: clamp(vice.heat + 1, 0, 100),
@@ -211,9 +269,9 @@ export function buySubstance(
           ...vice.substances,
           [id]: {
             ...item,
-            stock: item.stock + qty,
+            stock: streetStock(item.stock) + qty,
             // Buying tightens supply: the street price rises a little.
-            price: clamp(item.price + qty * 0.3, meta.basePrice * 0.6, meta.basePrice * 2),
+            price: nextPrice,
           },
         },
       },
@@ -238,16 +296,24 @@ export function sellSubstance(
   if (!meta || !item) return { state: next, ok: false, message: 'Unknown substance.' };
   const qty = normalizeQuantity(quantity);
   if (qty === null) return { state: next, ok: false, message: 'That is not a valid quantity.' };
-  if (item.stock < qty) return { state: next, ok: false, message: 'Not enough stock.' };
-  // Bid/ask spread: you buy at the street price and sell below it (0.72x), so a
-  // buy -> sell round trip is always a loss — the "money printer" is closed.
-  const revenue = Math.round(qty * item.price * 0.72);
+  const stock = streetStock(item.stock);
+  if (stock < qty) return { state: next, ok: false, message: 'Not enough stock.' };
+  const currentPrice = streetPrice(id, item.price);
+  const nextPrice = streetPrice(id, currentPrice - qty * PRICE_IMPACT_PER_UNIT);
+  // Bid/ask spread plus sell-side slippage (the average of the pre- and
+  // post-impact price, then 0.72x). A buy -> sell round trip — at any quantity —
+  // is always a loss: the "money printer" is closed.
+  const revenue = Math.round(qty * ((currentPrice + nextPrice) / 2) * SELL_SPREAD);
+  const ethics = Number.isFinite(next.ethicalScore) ? next.ethicalScore : 0;
+  const suspicion = Number.isFinite(next.imperialSuspicion) ? (next.imperialSuspicion ?? 0) : 0;
   return {
     state: {
       ...next,
-      dinarii: next.dinarii + revenue,
-      ethicalScore: clamp(next.ethicalScore - qty * meta.morality, -100, 100),
-      imperialSuspicion: clamp((next.imperialSuspicion ?? 0) + (vice.heat > 50 ? 1 : 0), 0, 100),
+      dinarii: (Number.isFinite(next.dinarii) ? next.dinarii : 0) + revenue,
+      // Selling the compounds is a vice, not a virtue: `morality` is negative,
+      // so it must reduce Ethical Score rather than raise it.
+      ethicalScore: clamp(ethics + qty * meta.morality, -100, 100),
+      imperialSuspicion: clamp(suspicion + (vice.heat > 50 ? 1 : 0), 0, 100),
       viceState: {
         ...vice,
         heat: clamp(vice.heat + qty * 2, 0, 100),
@@ -255,9 +321,9 @@ export function sellSubstance(
           ...vice.substances,
           [id]: {
             ...item,
-            stock: item.stock - qty,
+            stock: stock - qty,
             // Flooding the market crashes the street price.
-            price: clamp(item.price - qty * 0.3, meta.basePrice * 0.6, meta.basePrice * 2),
+            price: nextPrice,
           },
         },
       },
@@ -282,7 +348,8 @@ export function consumeSubstance(
   const item = vice.substances[id];
   if (!meta || !item) return { state: next, ok: false, message: 'Unknown substance.' };
   const label = meta.label;
-  if (item.stock <= 0) return { state: next, ok: false, message: 'No ' + label + ' left.' };
+  const stock = streetStock(item.stock);
+  if (stock <= 0) return { state: next, ok: false, message: 'No ' + label + ' left.' };
 
   // Resolve and validate the target before spending a dose, so a refused
   // target cannot fall through to (and dose) a different household member.
@@ -307,7 +374,7 @@ export function consumeSubstance(
     ...next,
     viceState: {
       ...vice,
-      substances: { ...vice.substances, [id]: { ...item, stock: item.stock - 1 } },
+      substances: { ...vice.substances, [id]: { ...item, stock: stock - 1 } },
     },
   };
 
@@ -413,50 +480,114 @@ export function assignLabWorker(
   const labs = campaign.drugLabs ?? [];
   const lab = labs.find((l) => l.id === labId);
   if (!lab) return { state: campaign, ok: false, message: 'Unknown laboratory.' };
+
   if (kind === 'slave') {
-    const slave = campaign.slaves.find((s) => s.id === targetId) ?? campaign.slaves[0];
-    if (!slave) return { state: campaign, ok: false, message: 'No slave to assign.' };
+    // An explicit id must resolve; silently substituting the first slave on a
+    // stale id would poison the wrong person.
+    const explicit = targetId ? campaign.slaves.find((s) => s.id === targetId) : undefined;
+    if (targetId && !explicit) return { state: campaign, ok: false, message: 'Slave not found.' };
+    if (explicit && !(explicit.health > 0)) return { state: campaign, ok: false, message: explicit.name + ' is dead.' };
+    // With no target, cycle through slaves not already working in any lab.
+    const slave = explicit ?? campaign.slaves.find(
+      (s) => s.health > 0 && !labs.some((l) => (l.assignedSlaveIds ?? []).includes(s.id))
+    );
+    if (!slave) {
+      return {
+        state: campaign,
+        ok: false,
+        message: campaign.slaves.length > 0
+          ? 'Every living slave is already assigned to a laboratory.'
+          : 'No slave to assign.',
+      };
+    }
+    if ((lab.assignedSlaveIds ?? []).includes(slave.id)) {
+      return { state: campaign, ok: false, message: slave.name + ' is already assigned to ' + lab.name + '.' };
+    }
+    const moving = labs.some((l) => l.id !== labId && (l.assignedSlaveIds ?? []).includes(slave.id));
+    const nextLabs = labs.map((l) => {
+      const ids = (l.assignedSlaveIds ?? []).filter((id) => id !== slave.id);
+      return l.id === labId ? { ...l, assignedSlaveIds: [slave.id, ...ids] } : { ...l, assignedSlaveIds: ids };
+    });
     return {
       state: {
         ...campaign,
         slaves: campaign.slaves.map((s) => (s.id === slave.id ? { ...s, assignedLabId: labId } : s)),
-        drugLabs: labs.map((l) => (l.id === labId ? { ...l, assignedSlaveIds: [slave.id, ...l.assignedSlaveIds] } : l)),
-        markusBriefing: slave.name + ' is assigned to ' + lab.name + '. The work will poison them.',
+        drugLabs: nextLabs,
+        markusBriefing: slave.name + (moving ? ' is moved to ' : ' is assigned to ') + lab.name + '. The work will poison them.',
       },
       ok: true,
-      message: slave.name + ' assigned to ' + lab.name + '.',
+      message: slave.name + (moving ? ' moved to ' : ' assigned to ') + lab.name + '.',
     };
   }
+
   if (kind === 'heir') {
-    const heir = campaign.dynasty.heirs.find((h) => h.id === targetId) ?? campaign.dynasty.heirs[0];
-    if (!heir) return { state: campaign, ok: false, message: 'No heir to assign.' };
+    const explicit = targetId ? campaign.dynasty.heirs.find((h) => h.id === targetId) : undefined;
+    if (targetId && !explicit) return { state: campaign, ok: false, message: 'Heir not found.' };
+    const heir = explicit ?? campaign.dynasty.heirs.find(
+      (h) => !labs.some((l) => (l.assignedHeirIds ?? []).includes(h.id))
+    );
+    if (!heir) {
+      return {
+        state: campaign,
+        ok: false,
+        message: campaign.dynasty.heirs.length > 0
+          ? 'Every heir is already assigned to a laboratory.'
+          : 'No heir to assign.',
+      };
+    }
+    if ((lab.assignedHeirIds ?? []).includes(heir.id)) {
+      return { state: campaign, ok: false, message: heir.name + ' is already assigned to ' + lab.name + '.' };
+    }
+    const moving = labs.some((l) => l.id !== labId && (l.assignedHeirIds ?? []).includes(heir.id));
+    const nextLabs = labs.map((l) => {
+      const ids = (l.assignedHeirIds ?? []).filter((id) => id !== heir.id);
+      return l.id === labId ? { ...l, assignedHeirIds: [heir.id, ...ids] } : { ...l, assignedHeirIds: ids };
+    });
     return {
       state: {
         ...campaign,
-        dynasty: { ...campaign.dynasty, heirs: campaign.dynasty.heirs.map((h) => (h.id === heir.id ? { ...h, affinity: clamp(h.affinity - 8, -100, 100) } : h)) },
-        drugLabs: labs.map((l) => (l.id === labId ? { ...l, assignedHeirIds: [heir.id, ...l.assignedHeirIds] } : l)),
-        ethicalScore: clamp(campaign.ethicalScore - 5, -100, 100),
-        markusBriefing: heir.name + ' is assigned to ' + lab.name + '. The household will not forgive this.',
+        // Moving an already-broken heir between rooms is not a fresh outrage.
+        dynasty: moving
+          ? campaign.dynasty
+          : { ...campaign.dynasty, heirs: campaign.dynasty.heirs.map((h) => (h.id === heir.id ? { ...h, affinity: clamp(h.affinity - 8, -100, 100) } : h)) },
+        drugLabs: nextLabs,
+        ethicalScore: moving ? campaign.ethicalScore : clamp(campaign.ethicalScore - 5, -100, 100),
+        markusBriefing: heir.name + (moving ? ' is moved to ' : ' is assigned to ') + lab.name + '. The household will not forgive this.',
       },
       ok: true,
-      message: heir.name + ' assigned to ' + lab.name + '.',
+      message: heir.name + (moving ? ' moved to ' : ' assigned to ') + lab.name + '.',
     };
   }
+
   const agentId = campaign.dynasty.spouseAgentId;
   if (!agentId || !campaign.dynasty.spouseName) return { state: campaign, ok: false, message: 'No spouse to assign.' };
+  if ((lab.assignedSpouseIds ?? []).includes(agentId)) {
+    return { state: campaign, ok: false, message: campaign.dynasty.spouseName + ' is already assigned to ' + lab.name + '.' };
+  }
+  const moving = labs.some((l) => l.id !== labId && (l.assignedSpouseIds ?? []).includes(agentId));
+  const nextLabs = labs.map((l) => {
+    const ids = (l.assignedSpouseIds ?? []).filter((id) => id !== agentId);
+    return l.id === labId ? { ...l, assignedSpouseIds: [agentId, ...ids] } : { ...l, assignedSpouseIds: ids };
+  });
   return {
     state: {
       ...campaign,
-      autonomousAgents: campaign.autonomousAgents.map((a) =>
-        a.id === agentId ? { ...a, relationship: { ...a.relationship, affinity: clamp(a.relationship.affinity - 12, -100, 100) } } : a
-      ),
-      spouseState: campaign.spouseState ? { ...campaign.spouseState, grievance: clamp(campaign.spouseState.grievance + 12, 0, 100) } : campaign.spouseState,
-      drugLabs: labs.map((l) => (l.id === labId ? { ...l, assignedSpouseIds: [agentId, ...(l.assignedSpouseIds ?? [])] } : l)),
-      ethicalScore: clamp(campaign.ethicalScore - 7, -100, 100),
-      markusBriefing: campaign.dynasty.spouseName + ' is assigned to ' + lab.name + '. The marriage is now a labour contract.',
+      autonomousAgents: moving
+        ? campaign.autonomousAgents
+        : campaign.autonomousAgents.map((a) =>
+            a.id === agentId ? { ...a, relationship: { ...a.relationship, affinity: clamp(a.relationship.affinity - 12, -100, 100) } } : a
+          ),
+      spouseState: moving
+        ? campaign.spouseState
+        : campaign.spouseState
+          ? { ...campaign.spouseState, grievance: clamp(campaign.spouseState.grievance + 12, 0, 100) }
+          : campaign.spouseState,
+      drugLabs: nextLabs,
+      ethicalScore: moving ? campaign.ethicalScore : clamp(campaign.ethicalScore - 7, -100, 100),
+      markusBriefing: campaign.dynasty.spouseName + (moving ? ' is moved to ' : ' is assigned to ') + lab.name + '. The marriage is now a labour contract.',
     },
     ok: true,
-    message: campaign.dynasty.spouseName + ' assigned to ' + lab.name + '.',
+    message: campaign.dynasty.spouseName + (moving ? ' moved to ' : ' assigned to ') + lab.name + '.',
   };
 }
 

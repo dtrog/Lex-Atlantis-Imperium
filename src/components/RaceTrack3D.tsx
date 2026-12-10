@@ -601,7 +601,9 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
             <div className="bg-[#0B0A0C]/94 border-2 border-[#D4A44A] rounded-xl px-6 py-5 max-w-2xl w-full mx-4 shadow-[0_0_80px_rgba(212,164,74,0.35)] pointer-events-auto">
               <div className="font-mono-num text-[10px] uppercase tracking-[0.28em] text-[#3EE8D2]">Official Finish</div>
               <div className="font-display text-2xl text-[#F5DBA0] mt-1">
-                {race.finish[0] === race.playerKey ? 'YOUR RACER WINS' : 'THE CROWD HAS DECIDED'}
+                {race.finish[0] === race.playerKey && player?.alive !== false
+                  ? 'YOUR RACER WINS'
+                  : 'THE CROWD HAS DECIDED'}
               </div>
               <div className="mt-3 space-y-1">
                 {race.finish.map((key, rank) => {
@@ -611,7 +613,7 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
                     <div key={key} className="flex items-center justify-between font-mono-num text-[11px] text-[#C6BAA6]">
                       <span>
                         {rank + 1}. {e.name}
-                        {e.alive === false ? ' (chewed / dead)' : ''}
+                        {e.alive === false ? ' (chewed / out of the race)' : ''}
                       </span>
                       <span className="text-[#D4A44A]">{e.kind}</span>
                     </div>

@@ -9,6 +9,7 @@ import {
   triggerInstalledFeature,
   uninstallInstalledFeature,
 } from './worldArchitect';
+import type { CampaignState } from './types';
 
 const PROFILE = {
   name: 'Valeria Corvus',
@@ -70,6 +71,12 @@ test('Autonomous Architect applies user-permitted rewrite with new AI agent, pla
   const applied = applyArchitectProposal(state, proposal);
   state = applied.state;
 
+  // Replaying the same ratified proposal is a no-op (no second agent/relic/lore).
+  const replay = applyArchitectProposal(state, proposal);
+  assert.equal(replay.state, state, 'the ratified state is unchanged');
+  assert.match(replay.summary, /already ratified/);
+  assert.equal(replay.state.autonomousAgents.length, initialAgentCount + 1);
+
   assert.equal(state.autonomousAgents.length, initialAgentCount + 1);
   assert.equal(state.autonomousAgents[0].name, 'Nyx-Synthetica');
   assert.equal(state.installedFeatures?.length, 1);
@@ -86,6 +93,22 @@ test('Autonomous Architect applies user-permitted rewrite with new AI agent, pla
   // Uninstall / rollback cleanly
   const rolledBack = uninstallInstalledFeature(trig.state, state.installedFeatures![0].id);
   assert.equal(rolledBack.installedFeatures?.length, 0);
+});
+
+test('the Architect sanitizer preserves all ten campaign theaters', () => {
+  for (const nationId of ['china', 'india', 'australia', 'nigeria']) {
+    const proposal = normalizeArchitectProposal({
+      proposalTitle: 'Theater Expansion',
+      newAgent: { name: 'Theater Envoy', targetNationId: nationId },
+    });
+    assert.equal(proposal.newAgent?.targetNationId, nationId, `${nationId} must survive sanitization`);
+  }
+
+  const unknown = normalizeArchitectProposal({
+    proposalTitle: 'Unknown Theater',
+    newAgent: { name: 'Lost Envoy', targetNationId: 'not_a_theater' },
+  });
+  assert.equal(unknown.newAgent?.targetNationId, 'europa', 'unknown ids still fall back to Europa');
 });
 
 test('Dynamic Bug-Fixing Auditor detects and repairs broken state anomalies cleanly', () => {
@@ -109,6 +132,192 @@ test('Dynamic Bug-Fixing Auditor detects and repairs broken state anomalies clea
   assert.equal(repaired.state.ethicalScore, -100);
   assert.equal(repaired.state.dynasty.spouseAgentId, null);
   assert.equal(diagnoseCampaignState(repaired.state).length, 0);
+});
+
+test('corrupted installed features cannot inject NaN or spend freely on unknown effects', () => {
+  const base = createInitialCampaign(PROFILE);
+  const corrupted: CampaignState = {
+    ...base,
+    dinarii: 1000,
+    installedFeatures: [
+      {
+        id: 'feat_corrupt',
+        title: 'Corrupt Dividend',
+        clauseRef: '§17.1',
+        description: 'A corrupted feature record.',
+        actionLabel: 'Invoke',
+        effectType: 'treasury_dividend',
+        magnitude: Number.NaN,
+        dinariiCost: 10,
+        enabled: true,
+        lastUsedCycle: Number.NaN,
+        installedCycle: 1,
+      },
+    ],
+  };
+  const triggered = triggerInstalledFeature(corrupted, 'feat_corrupt');
+  assert.equal(triggered.ok, true, triggered.message);
+  assert.ok(Number.isFinite(triggered.state.dinarii), 'treasury remains finite');
+  assert.equal(triggered.state.dinarii, 990, 'only the sanitized cost is charged');
+
+  const unknown: CampaignState = {
+    ...base,
+    dinarii: 1000,
+    installedFeatures: [
+      {
+        id: 'feat_unknown',
+        title: 'Unknown Effect',
+        clauseRef: '§17.1',
+        description: 'A feature id the engine does not know.',
+        actionLabel: 'Invoke',
+        effectType: 'bogus' as never,
+        magnitude: 8,
+        dinariiCost: 40,
+        enabled: true,
+        lastUsedCycle: 0,
+        installedCycle: 1,
+      },
+    ],
+  };
+  const refused = triggerInstalledFeature(unknown, 'feat_unknown');
+  assert.equal(refused.ok, false);
+  assert.equal(refused.state, unknown, 'nothing is spent on an unknown effect');
+  assert.equal(refused.state.dinarii, 1000);
+});
+
+test('the auditor repairs State Security, faith/apotheosis, Markus, and asylum corruption', () => {
+  const base = createInitialCampaign(PROFILE);
+  const corrupted: CampaignState = {
+    ...base,
+    stateControl: Number.NaN,
+    faithLevel: -5,
+    imperatorGod: true,
+    apotheosis: { divusProclaimed: true, stage: 4 },
+    endingReached: 'sovereign_leviathan',
+    profile: { ...base.profile, companionId: 'sentinel' },
+    markusAttention: {
+      tier: 2,
+      noticeCount: 1,
+      lastTutorCycle: 1,
+      seenLineIds: [],
+      takenOver: true,
+    },
+    installedFeatures: [
+      {
+        id: 'feat_bad',
+        title: 'Bad Numbers',
+        clauseRef: '§17.1',
+        description: 'Corrupted numbers.',
+        actionLabel: 'Invoke',
+        effectType: 'treasury_dividend',
+        magnitude: Number.NaN,
+        dinariiCost: Number.NaN,
+        enabled: true,
+        lastUsedCycle: Number.NaN,
+        installedCycle: 1,
+      },
+    ],
+    asylumInmates: [
+      {
+        id: 'inmate_bad',
+        name: 'Corrupt Inmate',
+        originKind: 'citizen',
+        originId: 'agent_bad',
+        psyche: Number.NaN,
+        disorder: 'Mental breakdown',
+        criminalRecord: -40,
+        institutionalized: true,
+        enslaved: false,
+        tortured: false,
+        committedCycle: 1,
+      },
+    ],
+  };
+
+  const found = diagnoseCampaignState(corrupted);
+  for (const id of [
+    'anom_state_control',
+    'anom_faith_level',
+    'anom_faith_coherence',
+    'anom_apotheosis_coherence',
+    'anom_markus_companion',
+    'anom_feature_numbers',
+    'anom_asylum_numbers',
+  ]) {
+    assert.ok(found.some((a) => a.id === id), `missing anomaly ${id}`);
+  }
+
+  const repaired = repairCampaignAnomalies(corrupted);
+  assert.equal(repaired.state.stateControl, 0);
+  assert.equal(repaired.state.faithLevel, 80, 'Divus restores its 80-faith floor');
+  assert.equal(repaired.state.religionDeclared, true);
+  assert.equal(repaired.state.imperatorGod, true);
+  assert.equal(repaired.state.endingReached, 'apotheosis_divus');
+  assert.equal(repaired.state.profile.companionId, 'markus');
+  assert.ok(Number.isFinite(repaired.state.installedFeatures![0].magnitude));
+  assert.ok(Number.isFinite(repaired.state.installedFeatures![0].dinariiCost));
+  assert.ok(Number.isFinite(repaired.state.installedFeatures![0].lastUsedCycle));
+  assert.ok(Number.isFinite(repaired.state.asylumInmates[0].psyche));
+  assert.ok(Number.isFinite(repaired.state.asylumInmates[0].criminalRecord));
+  assert.equal(diagnoseCampaignState(repaired.state).length, 0, 'the repaired state is clean');
+});
+
+test('a won duel with an empty or fabricated inquiry docket never seals citizenship', () => {
+  const base = createInitialCampaign(PROFILE);
+  const emptyDocket: CampaignState = {
+    ...base,
+    currentOfficeId: 'aspirans',
+    vetting: { ...base.vetting, completed: false, duelWon: true, inquiries: [], passedInquiryIds: [] },
+  };
+  assert.equal(
+    diagnoseCampaignState(emptyDocket).some((a) => a.id === 'anom_vetting_stuck'),
+    false,
+    '0 passed inquiries against an emptied docket is not completion'
+  );
+  const repairedEmpty = repairCampaignAnomalies(emptyDocket);
+  assert.equal(repairedEmpty.state.vetting.completed, false, 'the empty docket cannot promote');
+  assert.notEqual(repairedEmpty.state.currentOfficeId, 'civis');
+
+  const fabricated: CampaignState = {
+    ...base,
+    currentOfficeId: 'aspirans',
+    vetting: {
+      ...base.vetting,
+      completed: false,
+      duelWon: true,
+      // One forged inquiry missing the other three canonical pillars.
+      inquiries: [{ ...(base.vetting.inquiries ?? [])[0], id: 'fake_1' }],
+      passedInquiryIds: ['fake_1'],
+    },
+  };
+  assert.equal(
+    diagnoseCampaignState(fabricated).some((a) => a.id === 'anom_vetting_stuck'),
+    false,
+    'a fragmented docket cannot satisfy the canonical four pillars'
+  );
+  assert.equal(repairCampaignAnomalies(fabricated).state.vetting.completed, false);
+});
+
+test('a genuine, fully passed docket is still finalized by the auditor', () => {
+  const base = createInitialCampaign(PROFILE);
+  const ready: CampaignState = {
+    ...base,
+    currentOfficeId: 'aspirans',
+    vetting: {
+      ...base.vetting,
+      completed: false,
+      duelWon: true,
+      passedInquiryIds: (base.vetting.inquiries ?? []).map((inquiry) => inquiry.id),
+    },
+  };
+  assert.ok(
+    diagnoseCampaignState(ready).some((a) => a.id === 'anom_vetting_stuck'),
+    'a genuinely stuck completion is still detected'
+  );
+  const repaired = repairCampaignAnomalies(ready);
+  assert.equal(repaired.state.vetting.completed, true);
+  assert.equal(repaired.state.currentOfficeId, 'civis');
+  assert.ok(repaired.state.unlockedOfficeIds.includes('civis'));
 });
 
 test('the auditor dissolves orphaned battle allies and misbehavior incidents', () => {

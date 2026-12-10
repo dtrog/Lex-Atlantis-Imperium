@@ -860,3 +860,324 @@ test('save → load round-trip preserves the fully normalized campaign', () => {
   // same serialization step the save itself went through.
   assert.deepEqual(loaded!.campaign, JSON.parse(JSON.stringify(expected)));
 });
+
+test('a forged Imperator office is demoted when its prerequisite chain is incomplete', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const vetted = {
+    ...base,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: true,
+      passedInquiryIds: (base.vetting.inquiries ?? []).map((inquiry) => inquiry.id),
+    },
+  };
+
+  // A vetted save forging the throne without the Custos Umbrae branch.
+  const forged = {
+    ...vetted,
+    currentOfficeId: 'imperator',
+    unlockedOfficeIds: ['aspirans', 'civis', 'imperator'],
+  } as unknown as CampaignState;
+  const repaired = normalizeCampaignState(forged);
+  assert.deepEqual(repaired.unlockedOfficeIds, ['aspirans', 'civis'], 'the forged branch is pruned');
+  assert.equal(repaired.currentOfficeId, 'civis', 'the forged active seat is revoked');
+
+  // Descendants of a pruned seat fall too; the active seat lands on the highest
+  // remaining legitimate office.
+  const deeper = {
+    ...vetted,
+    currentOfficeId: 'imperator',
+    unlockedOfficeIds: ['aspirans', 'civis', 'legifer', 'imperator'],
+  } as unknown as CampaignState;
+  const repairedDeeper = normalizeCampaignState(deeper);
+  assert.deepEqual(repairedDeeper.unlockedOfficeIds, ['aspirans', 'civis', 'legifer']);
+  assert.equal(repairedDeeper.currentOfficeId, 'legifer');
+
+  // Iterative pruning: custos_umbrae without its vetting_agent prerequisite.
+  const missingParent = {
+    ...vetted,
+    currentOfficeId: 'custos_umbrae',
+    unlockedOfficeIds: ['aspirans', 'civis', 'custos_umbrae'],
+  } as unknown as CampaignState;
+  const repairedMissing = normalizeCampaignState(missingParent);
+  assert.deepEqual(repairedMissing.unlockedOfficeIds, ['aspirans', 'civis']);
+  assert.equal(repairedMissing.currentOfficeId, 'civis');
+
+  // A genuine prerequisite-closed chain survives untouched.
+  const legitimate = {
+    ...vetted,
+    currentOfficeId: 'imperator',
+    unlockedOfficeIds: ['aspirans', 'civis', 'vetting_agent', 'custos_umbrae', 'imperator'],
+  } as unknown as CampaignState;
+  const repairedLegit = normalizeCampaignState(legitimate);
+  assert.deepEqual(repairedLegit.unlockedOfficeIds, [
+    'aspirans',
+    'civis',
+    'vetting_agent',
+    'custos_umbrae',
+    'imperator',
+  ]);
+  assert.equal(repairedLegit.currentOfficeId, 'imperator', 'a legitimate ascent is preserved');
+});
+
+test('a truncated Trial of Spirit docket is discarded so the canonical four inquiries govern', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+
+  // An emptied docket would make `every([])` true and let the duel alone grant
+  // citizenship; it must be reset to the canonical set.
+  const emptied = {
+    ...base,
+    vetting: { ...base.vetting, inquiries: [] },
+  } as unknown as CampaignState;
+  assert.equal(normalizeCampaignState(emptied).vetting.inquiries, undefined);
+
+  // A single inquiry with no options is equally unusable.
+  const truncated = {
+    ...base,
+    vetting: {
+      ...base.vetting,
+      inquiries: [
+        {
+          id: 'vet_partial',
+          pillar: 'Moral Character',
+          clauseRef: '§9999.9999',
+          question: 'What is your true name, citizen?',
+          options: [],
+        },
+      ],
+    },
+  } as unknown as CampaignState;
+  assert.equal(normalizeCampaignState(truncated).vetting.inquiries, undefined);
+
+  // A complete generated docket is preserved for the Trial UI.
+  const valid = normalizeCampaignState(base);
+  assert.equal(valid.vetting.inquiries?.length, 4);
+  assert.ok(valid.vetting.inquiries?.every((inquiry) => inquiry.options.length >= 2));
+});
+
+test('corrupt live-news events are repaired so counter-actions cannot poison nation metrics', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const broken = {
+    ...base,
+    activeNewsEvents: [
+      {
+        id: 'news_broken',
+        headline: null,
+        category: 'nonsense',
+        targetNationId: 'nowhere',
+        regulatoryGripDelta: null,
+        stabilityDelta: Number.NaN,
+        counterDinariiCost: null,
+        counterDominanceGain: null,
+        counterGripReduction: null,
+        sources: 'not-an-array',
+        resolved: 'yes',
+        linkedMission: { id: 'm_news', bonusDinarii: null, missionType: 'nonsense' },
+      },
+    ],
+  } as unknown as CampaignState;
+
+  const repaired = normalizeCampaignState(broken);
+  const event = repaired.activeNewsEvents[0];
+  assert.ok(Number.isFinite(event.regulatoryGripDelta));
+  assert.ok(Number.isFinite(event.stabilityDelta));
+  assert.equal(event.targetNationId, 'europa', 'an unknown theater falls back');
+  assert.equal(event.polarity, 'threat');
+  assert.deepEqual(event.sources, []);
+  assert.equal(event.resolved, false);
+  assert.ok(event.linkedMission, 'the linked mandate survives');
+  assert.equal(event.linkedMission!.missionType, 'siege');
+  assert.equal(event.linkedMission!.bonusDinarii, 100);
+});
+
+test('inventory, equipped gear, rival factions, trade routes and standing missions are repaired', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const broken = {
+    ...base,
+    inventory: [
+      { id: 'relic_broken', name: null, bonuses: { attack: null, maxHp: Number.NaN } },
+      { id: 'no_bonuses' },
+      { name: 'missing id' },
+    ],
+    equipped: {
+      weapon: { id: 'w1', bonuses: null, attackBonus: 3 },
+      armor: 'junk',
+    },
+    rivalFactions: [
+      { id: 'f1', influence: null, leaderName: null, scandal: null },
+      { id: 'f2', name: 'Valid Cabal', influence: 44 },
+    ],
+    tradeRoutes: [
+      {
+        id: 'r1',
+        fromNationId: 'europa',
+        toNationId: 'mediterranean',
+        resource: 'unobtainium',
+      },
+    ],
+    standingMissions: [{ id: 'm1', title: null, bonusDinarii: null, missionType: 'unknown' }],
+  } as unknown as CampaignState;
+
+  const repaired = normalizeCampaignState(broken);
+
+  assert.equal(repaired.inventory.length, 2, 'an id-less item is dropped');
+  for (const item of repaired.inventory) {
+    assert.ok(item.bonuses && typeof item.bonuses === 'object', 'bonuses always exist');
+  }
+  assert.equal(repaired.inventory[0].name, 'Relic');
+  const repairedAttack = repaired.inventory[0].bonuses.attack ?? Number.NaN;
+  assert.ok(Number.isFinite(repairedAttack), 'a null bonus is repaired to a finite number');
+  assert.ok(repaired.equipped.weapon, 'valid equipped gear survives');
+  assert.deepEqual(repaired.equipped.weapon!.bonuses, {}, 'null bonuses are rebuilt');
+  assert.equal(repaired.equipped.armor, null, 'non-object gear is unequipped');
+
+  assert.equal(repaired.rivalFactions.length, 2);
+  assert.ok(Number.isFinite(repaired.rivalFactions[0].influence));
+  assert.equal(repaired.rivalFactions[0].leaderName, 'Unknown Leader');
+  assert.equal(repaired.rivalFactions[0].scandal.leveraged, 'none');
+  assert.ok(repaired.rivalFactions[0].scandal.id.length > 0);
+  assert.equal(repaired.rivalFactions[1].influence, 44, 'live influence survives');
+
+  assert.equal(repaired.tradeRoutes[0].resource, 'promethium', 'an unknown resource falls back');
+  assert.ok(Number.isFinite(repaired.tradeRoutes[0].grossYield));
+
+  assert.equal(repaired.standingMissions[0].missionType, 'siege');
+  assert.equal(repaired.standingMissions[0].bonusDinarii, 100);
+  assert.equal(repaired.standingMissions[0].source, 'markus');
+});
+
+test('nation records with rotten numbers/strings are repaired into engine-safe values', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const broken = {
+    ...base,
+    nations: [
+      {
+        ...base.nations[0],
+        name: null,
+        lat: Number.NaN,
+        stance: 'mutinous',
+        regulatoryGrip: Number.NaN,
+        stability: 130,
+        garrisonPower: 0,
+        regulatorAlive: 'yes',
+        primaryResource: 'unobtainium',
+        tradeValue: 'rich',
+        doctrineSpread: Number.NaN,
+        infiltration: -20,
+      },
+      { ...base.nations[1], name: 'Custom Directorate', regulatoryGrip: 12 },
+      { id: 'atlantis_prime', name: 'Atlantis Prime', regulatoryGrip: 41, stability: 55 },
+    ],
+  } as unknown as CampaignState;
+
+  const repaired = normalizeCampaignState(broken);
+  const europa = repaired.nations[0];
+  assert.equal(europa.id, 'europa');
+  assert.equal(europa.name, 'Europan Regulatory Directorate', 'authored name is restored');
+  assert.ok(Number.isFinite(europa.lat), 'garbage coordinates are repaired');
+  assert.equal(europa.stance, 'hostile', 'an invalid stance falls back to the authored stance');
+  assert.equal(europa.regulatoryGrip, 85, 'a null grip falls back to the authored value');
+  assert.equal(europa.stability, 100, 'out-of-range stability clamps to 100');
+  assert.equal(europa.garrisonPower, 1, 'garrison stars clamp to 1-5');
+  assert.equal(europa.regulatorAlive, true, 'a non-boolean regulator flag falls back');
+  assert.equal(europa.primaryResource, 'sovereignGold', 'an unknown resource id falls back');
+  assert.equal(europa.tradeValue, 145, 'a non-numeric trade value falls back to the authored value');
+  assert.equal(europa.doctrineSpread, 0);
+  assert.equal(europa.infiltration, 0);
+
+  assert.equal(repaired.nations[1].name, 'Custom Directorate', 'live string edits survive');
+  assert.equal(repaired.nations[1].regulatoryGrip, 12, 'live numeric edits survive');
+  assert.equal(repaired.nations[2].id, 'atlantis_prime', 'custom theaters survive');
+  assert.equal(repaired.nations[2].stance, 'neutral');
+  for (const nation of repaired.nations) {
+    for (const field of ['lat', 'lng', 'mapX', 'mapY', 'regulatoryGrip', 'stability', 'garrisonPower', 'tradeValue'] as const) {
+      assert.ok(Number.isFinite(nation[field]), `${nation.id}.${field} is finite`);
+    }
+  }
+});
+
+test('forged Trial of Spirit completion (emptied docket or no duel) cannot unlock citizenship or office', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+
+  // A hand-edited save that claims completion, an emptied inquiry docket and a
+  // stolen Imperator office must be sent back to the Trial.
+  const forged = {
+    ...base,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: false,
+      inquiries: [],
+      passedInquiryIds: [],
+    },
+    currentOfficeId: 'imperator',
+    unlockedOfficeIds: ['aspirans', 'civis', 'imperator'],
+  } as unknown as CampaignState;
+  const repaired = normalizeCampaignState(forged);
+  assert.equal(repaired.vetting.completed, false, 'completion without the duel is void');
+  assert.equal(repaired.currentOfficeId, 'aspirans', 'a forged office is revoked');
+  assert.deepEqual(repaired.unlockedOfficeIds, ['aspirans'], 'locked offices are restored');
+
+  // Even with the duel won, an emptied docket cannot satisfy the canonical four
+  // inquiries (the same fallback polityEngine uses).
+  const noInquiries = {
+    ...base,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: true,
+      inquiries: [],
+      passedInquiryIds: [],
+    },
+  } as unknown as CampaignState;
+  assert.equal(normalizeCampaignState(noInquiries).vetting.completed, false);
+
+  // Four fabricated ids of the right count do not match the live docket's ids.
+  const fabricatedIds = {
+    ...base,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: true,
+      passedInquiryIds: ['fake_1', 'fake_2', 'fake_3', 'fake_4'],
+    },
+  } as unknown as CampaignState;
+  assert.equal(normalizeCampaignState(fabricatedIds).vetting.completed, false);
+
+  // A genuine pre-dynamic save (no `inquiries` field) whose recorded ids cover
+  // the canonical four keeps its hard-won citizenship.
+  const legacyVetted = {
+    ...base,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: true,
+      inquiries: undefined,
+      passedInquiryIds: ['vet_ethical', 'vet_doctrinal', 'vet_loyalty', 'vet_morality'],
+    },
+  } as unknown as CampaignState;
+  assert.equal(normalizeCampaignState(legacyVetted).vetting.completed, true);
+});
+
+test('a slave object missing stats/name/origin/gender is repaired into engine-safe defaults', () => {
+  const campaign = createInitialCampaign(TEST_PROFILE);
+  const broken = JSON.parse(JSON.stringify(campaign)) as Record<string, unknown>;
+  broken.slaves = [{ id: 'slave_missing_fields' }];
+  const repaired = normalizeCampaign(broken as unknown as CampaignState);
+  const slave = repaired.slaves[0];
+
+  assert.equal(slave.name, 'Nameless');
+  assert.equal(slave.gender, 'male');
+  assert.equal(slave.origin, 'Market Auction');
+  // raceEngine.ts (slaveEntrant) and eugenicsGeneticsEngine.ts dereference these
+  // stats unguarded; they must be finite and neutral after repair.
+  assert.deepEqual(
+    slave.stats,
+    { might: 6, agility: 6, intellect: 6, charisma: 6, cunning: 6, resilience: 6 },
+    'missing stats default to the neutral 6'
+  );
+  for (const stat of ['might', 'agility', 'intellect', 'charisma', 'cunning', 'resilience'] as const) {
+    assert.ok(Number.isFinite(slave.stats[stat]), `stats.${stat} is finite`);
+  }
+});

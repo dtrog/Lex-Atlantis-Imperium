@@ -62,6 +62,26 @@ test('the councils enact laws under Markus Vellus guidance', () => {
   assert.equal(again.imperialDictates.filter((l) => l === lawId).length, 1);
 });
 
+test('unknown law ids cannot be minted by council enactment', () => {
+  const state = withNews();
+  const after = councilEnactsLaw(state, 'not_a_real_statute');
+  assert.equal(after, state, 'unknown statute is ignored');
+  assert.equal(after.imperialDictates.includes('not_a_real_statute' as never), false);
+});
+
+test('unknown approaches are rejected and threat missions are idempotent', () => {
+  const state = withNews();
+  const bad = proposeThreatMission(state, 'news_test', 'bogus' as never);
+  assert.equal(bad, state, 'unknown approach never throws or mutates');
+  assert.equal(bad.standingMissions.length, state.standingMissions.length);
+
+  const once = proposeThreatMission(state, 'news_test', 'law');
+  assert.equal(once.standingMissions.filter((m) => m.id === 'threat_news_test_law').length, 1);
+  const twice = proposeThreatMission(once, 'news_test', 'law');
+  assert.equal(twice, once, 'a resolved threat or duplicate proposal is a no-op');
+  assert.equal(twice.standingMissions.filter((m) => m.id === 'threat_news_test_law').length, 1);
+});
+
 test('proposing a threat mission resolves the news and creates a standing mission', () => {
   let state = withNews();
   const before = state.standingMissions.length;
@@ -70,6 +90,7 @@ test('proposing a threat mission resolves the news and creates a standing missio
   const mission = state.standingMissions.find((m) => m.id === 'threat_news_test_law')!;
   assert.ok(mission, 'the threat mission exists');
   assert.equal(mission.source, 'markus');
+  assert.equal(mission.linkedNewsEventId, 'news_test', 'the mission tracks its news dispatch');
   const resolvedEvent = state.activeNewsEvents.find((e) => e.id === 'news_test')!;
   assert.equal(resolvedEvent.resolved, true, 'the news threat is resolved');
   assert.equal(resolvedEvent.linkedMission?.id, mission.id);

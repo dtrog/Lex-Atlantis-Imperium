@@ -4,6 +4,7 @@ import { createInitialCampaign } from './strategyEngine';
 import {
   BATTLE_XP_WIN,
   fighterLevel,
+  fighterLethality,
   fighterPowerBonus,
   getFighterCombatStats,
   grantDeployedFighterXp,
@@ -131,4 +132,64 @@ test('createCombatEncounter deploys an enslaved fighter as an npc unit', () => {
   assert.ok(slaveUnit, 'slave unit deployed');
   assert.equal(slaveUnit!.controller, 'npc');
   assert.equal(slaveUnit!.faction, 'player');
+});
+
+test('fighterLethality ranks consorts, heirs and graduated Mädchen', () => {
+  assert.equal(fighterLethality('madchen', true), 0.08);
+  assert.equal(fighterLethality('madchen', false), 0);
+  assert.equal(fighterLethality('heir', false), 0.15);
+  assert.equal(fighterLethality('heir', true), 0.15);
+  assert.equal(fighterLethality('consort', false), 0.15);
+});
+
+test('a graduated Mädchen adds +8 attack and HP to child combat stats', () => {
+  const base = createInitialCampaign(PROFILE);
+  const makeHeir = (id: string, madchen?: DynastyHeir['madchen']): DynastyHeir => ({
+    id,
+    name: 'Julia Vex',
+    gender: 'female',
+    stats: STATS,
+    generation: 2,
+    bornCycle: base.cycle,
+    ageCycles: 4,
+    parentSpouseName: 'Livia',
+    inheritedTraitIds: [],
+    potentialStats: {},
+    doctrineFocus: 'Martial',
+    isDesignatedHeir: false,
+    tutoringLevel: 1,
+    affinity: 50,
+    politicalStance: 'Iron Tyranny',
+    autonomyMood: 'Harmonious',
+    willingToJoinMission: true,
+    madchen,
+  });
+  const plain = makeHeir('heir_plain');
+  const graduated = makeHeir('heir_graduated', { enrolled: true, trainingCycles: 4, graduated: true });
+  const campaign = { ...base, dynasty: { ...base.dynasty, heirs: [plain, graduated] } };
+
+  const a = getFighterCombatStats(campaign, 'child', 'heir_plain')!;
+  const b = getFighterCombatStats(campaign, 'child', 'heir_graduated')!;
+  assert.equal(b.attack, a.attack + 8, '+8 attack for a graduated Mädchen');
+  assert.equal(b.maxHp, a.maxHp + 8, '+8 HP for a graduated Mädchen');
+});
+
+test('old saves without tutoring data keep finite child combat stats', () => {
+  const base = withChild(createInitialCampaign(PROFILE));
+  const raw: Partial<DynastyHeir> = { ...base.dynasty.heirs[0] };
+  delete raw.tutoringLevel;
+  const campaign: CampaignState = {
+    ...base,
+    dynasty: { ...base.dynasty, heirs: [raw as DynastyHeir] },
+  };
+  const stats = getFighterCombatStats(campaign, 'child', 'heir_test_augustus')!;
+  assert.ok(Number.isFinite(stats.attack), `attack became ${stats.attack}`);
+  assert.ok(Number.isFinite(stats.maxHp), `maxHp became ${stats.maxHp}`);
+});
+
+test('non-finite XP is ignored instead of poisoning the fighter level', () => {
+  const base = withChild(createInitialCampaign(PROFILE));
+  const after = grantFighterXp(base, 'child', 'heir_test_augustus', Number.NaN);
+  assert.equal(after, base, 'a broken XP award leaves the campaign untouched');
+  assert.equal(fighterLevel(Number.NaN), 1);
 });

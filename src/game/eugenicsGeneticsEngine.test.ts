@@ -80,6 +80,26 @@ test('phrenologyGrade tolerates corrupt/partial stats (NaN poison guard)', () =>
   assert.equal(r.grade, 'Common');
 });
 
+test('a dead or non-finite-health subject cannot be experimented on', () => {
+  const dead = mkSlave({ health: 0 });
+  assert.equal(experimentGenetics(lab(dead), dead.id).ok, false, 'a corpse is not stock');
+
+  const corrupted = mkSlave({ health: Number.NaN });
+  assert.equal(experimentGenetics(lab(corrupted), corrupted.id).ok, false, 'NaN health is treated as dead');
+
+  // A healthy subject with a corrupt workRate is refined, not poisoned with NaN.
+  const brokenWork = mkSlave({ workRate: Number.NaN });
+  const res = experimentGenetics(lab(brokenWork), brokenWork.id);
+  assert.equal(res.ok, true, res.message);
+  assert.ok(Number.isFinite(res.state.slaves[0].workRate), 'workRate is repaired to a number');
+
+  // A wholly missing stat block is treated as neutral rather than throwing.
+  const noStats = mkSlave({ stats: undefined as unknown as Slave['stats'] });
+  const res2 = experimentGenetics(lab(noStats), noStats.id);
+  assert.equal(res2.ok, true, res2.message);
+  assert.ok(Object.values(res2.state.slaves[0].stats).every((v) => Number.isFinite(v)));
+});
+
 test('experimentGenetics tolerates a missing target stat (safeCurrent fallback)', () => {
   // Slave with the stat that targetKey will refine missing: targetKey = STAT_KEYS[(cycle + slave.id.length) % 6].
   // Compute the targetKey from the campaign cycle + slave id length rather than hard-coding it.

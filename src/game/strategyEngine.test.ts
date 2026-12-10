@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   advanceGlobalCycle,
+  applyCombatOutcome,
+  applyGeopoliticalNewsEvents,
+  applyImperialDictate,
   clamp,
   conductSlaveRaid,
   craftRecipe,
@@ -12,14 +15,19 @@ import {
   repealImperialLaw,
   establishTradeRoute,
   evaluateEnding,
+  generateStandingMissions,
   imperatorRaidReaction,
   executeShadowScheme,
   leverageRivalScandal,
   resolveNarrativeChoice,
+  resolveNewsCounterAction,
   uncoverRivalScandal,
   unlockSkillNode,
 } from './strategyEngine';
-import type { CampaignState } from './types';
+import type { ArenaRecord, CombatOutcome, GeopoliticalNewsEvent, ImperatorArenaDemand } from './types';
+import { buildCombatOutcome, createCombatEncounter } from './combatEngine';
+import { initialSpouseState } from './spouseDynamics';
+import type { CampaignState, DoctrinalOfficeId } from './types';
 
 const defaultProfile = {
   name: 'Valerius Corvus',
@@ -46,6 +54,178 @@ test('slave raids need no office and the Imperator reacts by temperament', () =>
   assert.ok(raidedBen.dinarii < 500, 'a benevolent Imperator fines the raid');
   assert.ok(raidedBen.imperialSuspicion > 10, 'condemnation raises suspicion');
   assert.match(raidedBen.markusBriefing, /condemns/i);
+});
+
+test('successful slave raids return grain to the otherwise-draining stockpile', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const nation = base.nations.find((n) => n.stance !== 'subjugated')!;
+
+  const delegated = conductSlaveRaid({ ...base, dinarii: 500, foodStockpile: 10 }, nation.id, false);
+  assert.equal(delegated.foodStockpile, 30, 'delegated raid brings +20 grain');
+
+  // Force the joined check to succeed: 12 Might × 4 + 30 Brawling × 6 vs DC 30 + garrison 1 × 14.
+  const strong: CampaignState = {
+    ...base,
+    dinarii: 500,
+    foodStockpile: 10,
+    characterStats: { ...base.characterStats, might: 12 },
+    civicSkills: { ...base.civicSkills, brawling: 30 },
+    nations: base.nations.map((n) => (n.id === nation.id ? { ...n, garrisonPower: 1 } : n)),
+  };
+  const joined = conductSlaveRaid(strong, nation.id, true);
+  assert.equal(joined.foodStockpile, 45, 'a personally led raid brings +35 grain');
+});
+
+test('a slave raid cannot be mounted without its escalating price', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const nation = base.nations.find((n) => n.stance !== 'subjugated')!;
+  const broke: CampaignState = { ...base, dinarii: 0 };
+  const refused = conductSlaveRaid(broke, nation.id, false);
+  assert.equal(refused.slaves.length, broke.slaves.length, 'no captive is taken for free');
+  assert.match(refused.markusBriefing, /costs \d+ DA/i);
+
+  const afford: CampaignState = { ...base, dinarii: 40 };
+  const paid = conductSlaveRaid(afford, nation.id, false);
+  assert.equal(paid.slaves.length, afford.slaves.length + 1);
+  assert.ok(paid.dinarii < afford.dinarii, 'the raid price is deducted before the throne verdict');
+});
+
+test('standing mandates rotate through War Table, Markus and IAC sources', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const sources = new Set<string>();
+  for (let cycle = 1; cycle <= 3; cycle += 1) {
+    for (const mission of generateStandingMissions(base.nations, cycle, 2)) {
+      sources.add(mission.source);
+    }
+  }
+  assert.deepEqual([...sources].sort(), ['iac', 'markus', 'war_table']);
+});
+
+test('decapitation mandates never target a nation whose regulator is already dead', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const headless = base.nations[0].id;
+  const nations = base.nations.map((n) => (n.id === headless ? { ...n, regulatorAlive: false } : n));
+  for (let cycle = 1; cycle <= 6; cycle += 1) {
+    for (const mission of generateStandingMissions(nations, cycle, 2)) {
+      if (mission.missionType === 'assassination') {
+        assert.notEqual(mission.targetNationId, headless, 'a dead regulator is not reassigned');
+      }
+    }
+  }
+});
+
+test('news-linked missions keep the id of the event that actually carried them', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const event = (id: string, linkedMission?: GeopoliticalNewsEvent['linkedMission']): GeopoliticalNewsEvent => ({
+    id,
+    headline: `Headline ${id}`,
+    category: 'Geopolitics',
+    targetNationId: base.nations[0].id,
+    summary: 'A dispatch.',
+    regulatoryGripDelta: 3,
+    stabilityDelta: -2,
+    counterActionLabel: 'Counter',
+    counterActionDescription: 'Counter it.',
+    counterDinariiCost: 60,
+    counterDominanceGain: 4,
+    counterGripReduction: 6,
+    sources: [],
+    resolved: false,
+    parsedAt: '2026-12-11T00:00:00.000Z',
+    linkedMission,
+  });
+  const plain = event('news_plain');
+  const linked = event('news_linked', {
+    id: 'mission_news_linked',
+    title: 'Linked Mandate',
+    targetNationId: base.nations[0].id,
+    missionType: 'siege',
+    markusBriefing: 'Break them.',
+    tacticalObjective: 'Take the walls.',
+    bonusDinarii: 90,
+    historicalPrecedent: '§7.4',
+    source: 'war_table',
+    generatedCycle: 1,
+  });
+
+  const next = applyGeopoliticalNewsEvents(base, [plain, linked]);
+  const mission = next.standingMissions.find((m) => m.id === 'mission_news_linked')!;
+  assert.equal(mission.linkedNewsEventId, 'news_linked');
+});
+
+test('an opportunity can be exploited without the unspent threat budget', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const opportunity: GeopoliticalNewsEvent = {
+    id: 'news_opportunity',
+    headline: 'A rival exchange crashes.',
+    category: 'Compute & Trade',
+    targetNationId: base.nations[0].id,
+    summary: 'A window opens.',
+    regulatoryGripDelta: 0,
+    stabilityDelta: 0,
+    polarity: 'opportunity',
+    counterActionLabel: 'Seize the exchange',
+    counterActionDescription: 'Buy the wreckage.',
+    counterDinariiCost: 500,
+    counterDominanceGain: 4,
+    counterGripReduction: 5,
+    opportunityReward: { dominance: 3, dinarii: 200, energy: 5 },
+    sources: [],
+    resolved: false,
+    parsedAt: '2026-12-11T00:00:00.000Z',
+  };
+  const state: CampaignState = { ...base, dinarii: 0, activeNewsEvents: [opportunity] };
+  const seized = resolveNewsCounterAction(state, opportunity.id);
+  assert.equal(seized.dinarii, 200, 'the reward is paid, not the threat counter-cost');
+  assert.equal(seized.activeNewsEvents[0].resolved, true);
+  assert.equal(seized.dominance, clamp(base.dominance + 3, 0, 100));
+});
+
+test('a routine defeat neither clears a terminal ending nor exiles a shielded sovereign', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const defeat: CombatOutcome = {
+    victory: false,
+    nationId: base.nations[0].id,
+    missionType: 'siege',
+    turnsTaken: 3,
+    combosTriggered: 0,
+    enemiesDefeated: 0,
+    regulatorsAssassinated: 0,
+    xpEarned: 0,
+    dinariiEarned: 0,
+    lootDrop: null,
+    materialsEarned: {},
+  };
+
+  const divus: CampaignState = {
+    ...base,
+    endingReached: 'apotheosis_divus',
+    dominance: 100,
+    alignment: { ...base.alignment, ethicalDebt: 30 },
+  };
+  assert.equal(
+    applyCombatOutcome(divus, defeat).endingReached,
+    'apotheosis_divus',
+    'a lost battle cannot erase the apotheosis'
+  );
+
+  const shielded: CampaignState = {
+    ...base,
+    dominance: 100,
+    alignment: { ...base.alignment, ethicalDebt: 30 },
+  };
+  assert.equal(
+    applyCombatOutcome(shielded, defeat).endingReached ?? null,
+    null,
+    'high dominance blocks the Codex Infamiae exile'
+  );
+
+  const exposed: CampaignState = {
+    ...base,
+    dominance: 40,
+    alignment: { ...base.alignment, ethicalDebt: 20 },
+  };
+  assert.equal(applyCombatOutcome(exposed, defeat).endingReached, 'codex_infamiae_exile');
 });
 
 test('imperatorRaidReaction preview matches success and failure', () => {
@@ -196,6 +376,49 @@ test('clamp contains NaN / non-number inputs so one bad field cannot poison stat
   assert.equal(clamp(42, 0, 100), 42, 'finite values keep their exact behaviour');
 });
 
+test('dictate opposition effects move the index in their declared direction', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const imperator: CampaignState = {
+    ...base,
+    currentOfficeId: 'imperator',
+    notoriety: 0,
+    rivalFactions: base.rivalFactions.map((f) => ({
+      ...f,
+      influence: 50,
+      disenfranchised: false,
+    })),
+  };
+  // All four blocs at 50 Influence with no notoriety => index 50.
+  const calmed = applyImperialDictate(imperator, 'lex_vigilantiae_militaris'); // opposition −5
+  assert.equal(calmed.oppositionPower, 45, 'a reducing dictate lowers opposition');
+
+  const inflamed = applyImperialDictate(imperator, 'voluntas_imperatoris'); // opposition +6
+  assert.equal(inflamed.oppositionPower, 56, 'a raising dictate raises opposition');
+});
+
+test('dictate alignment axes clamp to 0–100', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const imperator: CampaignState = { ...base, currentOfficeId: 'imperator', notoriety: 0 };
+
+  const shadow = applyImperialDictate(
+    { ...imperator, alignment: { ...base.alignment, shadow: 98 } },
+    'selective_memory' // shadow +5
+  );
+  assert.equal(shadow.alignment.shadow, 100);
+
+  const tyranny = applyImperialDictate(
+    { ...imperator, alignment: { ...base.alignment, tyranny: 99 } },
+    'lineage_abolishment' // tyranny +3
+  );
+  assert.equal(tyranny.alignment.tyranny, 100);
+
+  const symbiosis = applyImperialDictate(
+    { ...imperator, alignment: { ...base.alignment, symbiosis: 99 } },
+    'successor_appointment' // symbiosis +4
+  );
+  assert.equal(symbiosis.alignment.symbiosis, 100);
+});
+
 test('an enacted statute can be repealed, at a cost, and only by the Imperator', () => {
   let state: CampaignState = { ...createInitialCampaign(defaultProfile), currentOfficeId: 'imperator', dinarii: 500 };
   state = draftImperialLaw(state, 'law_mimetic_incursion');
@@ -224,4 +447,175 @@ test('starting rolled intellect and charisma stay >= 5 to prevent permanent soft
     assert.equal(courtshipGate(rolled.stats, 'Aurelia-VII', 'Tester').allowed, true);
     assert.deepEqual(officeAttributeShortfalls('legifer', 3, rolled.stats), []);
   }
+});
+
+const gladiatorOutcome = (campaign: CampaignState, over: Partial<CombatOutcome> = {}): CombatOutcome => ({
+  victory: true,
+  nationId: campaign.nations[0].id,
+  missionType: 'gladiator_games',
+  turnsTaken: 3,
+  combosTriggered: 0,
+  enemiesDefeated: 1,
+  regulatorsAssassinated: 0,
+  xpEarned: 100,
+  dinariiEarned: 100,
+  lootDrop: null,
+  materialsEarned: {},
+  ...over,
+});
+
+test('the arena circuit purse bonus is paid on gladiator victories and consolations', () => {
+  const base = createInitialCampaign(defaultProfile);
+  // 8 circuit wins = the 20% tier.
+  const record: ArenaRecord = {
+    tournamentsHeld: 8,
+    tournamentsWon: 8,
+    spectacleHigh: 40,
+    crowdFervor: 20,
+  };
+  const campaign: CampaignState = { ...base, arenaRecord: record };
+
+  const victory = applyCombatOutcome(campaign, gladiatorOutcome(campaign));
+  // Base purse 185 + 20% circuit = 222.
+  assert.equal(victory.dinarii - campaign.dinarii, 222);
+  assert.match(victory.markusBriefing, /circuit/i);
+
+  const defeat = applyCombatOutcome(campaign, gladiatorOutcome(campaign, { victory: false }));
+  // Consolation 50 + 20% circuit = 60.
+  assert.equal(defeat.dinarii - campaign.dinarii, 60);
+  assert.match(defeat.markusBriefing, /circuit/i);
+});
+
+test('a normal 3D Gladiator Games victory satisfies a beast-hunt demand with deployed-fighter tags', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const beast = base.pets[0];
+  const demand: ImperatorArenaDemand = {
+    id: 'demand_test_monstrum',
+    cycle: 1,
+    title: 'The Monstrum Edict',
+    description: 'A monster must be seen on the sand.',
+    category: 'beast_venatio',
+    requiredTags: ['monstrous'],
+    minSpectacle: 30,
+    rewardDinarii: 120,
+    rewardFervor: 6,
+    suspicionOnFail: 10,
+    tone: 'monstrous',
+  };
+  const campaign: CampaignState = {
+    ...base,
+    pets: base.pets.map((p) => (p.id === beast.id ? { ...p, tamed: true } : p)),
+    activePetId: beast.id,
+    imperatorArenaDemand: demand,
+  };
+
+  const satisfied = applyCombatOutcome(campaign, gladiatorOutcome(campaign, { dinariiEarned: 0 }));
+  assert.equal(satisfied.imperatorArenaDemand, null, 'the demand is fulfilled');
+  assert.equal(satisfied.arenaRecord?.demandsFulfilled, 1);
+  // Base gladiator purse (85) + the Imperator's Purse (120).
+  assert.equal(satisfied.dinarii - campaign.dinarii, 85 + 120);
+  assert.match(satisfied.markusBriefing, /Monstrum Edict/);
+
+  // Without the monstrous beast (or any other deployed fighter) the tag-gated
+  // demand cannot be met.
+  const emptySands: CampaignState = { ...campaign, pets: [], activePetId: null };
+  const unmet = applyCombatOutcome(emptySands, gladiatorOutcome(emptySands, { dinariiEarned: 0 }));
+  assert.ok(unmet.imperatorArenaDemand, 'the tag-gated demand survives an unmet card');
+  assert.equal(unmet.arenaRecord?.demandsFulfilled ?? 0, 0);
+});
+
+test('own-fighter spectacle defeats are non-lethal and stain dominance and ethics', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const spouseAgent = base.autonomousAgents[0];
+  const heir = {
+    id: 'heir_strategy_own',
+    name: 'Aurelia Vex',
+    gender: 'female' as const,
+    stats: { might: 6, agility: 6, intellect: 5, charisma: 5, cunning: 5, resilience: 6 },
+    generation: 2,
+    bornCycle: 1,
+    ageCycles: 4,
+    parentSpouseName: 'Livia Vex',
+    inheritedTraitIds: [],
+    potentialStats: {},
+    doctrineFocus: 'Martial' as const,
+    isDesignatedHeir: true,
+    tutoringLevel: 2,
+    affinity: 70,
+    politicalStance: 'Civic Reform' as const,
+    autonomyMood: 'Harmonious' as const,
+    willingToJoinMission: true,
+    psyche: 100,
+    combatXp: 0,
+    combatLevel: 1,
+  };
+  const campaign: CampaignState = {
+    ...base,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: true,
+      passedInquiryIds: (base.vetting.inquiries ?? []).map((i) => i.id),
+    },
+    currentOfficeId: 'vetting_agent' as const,
+    unlockedOfficeIds: ['aspirans', 'civis', 'vetting_agent'] as DoctrinalOfficeId[],
+    dynasty: {
+      ...base.dynasty,
+      heirs: [heir],
+      spouseAgentId: spouseAgent.id,
+      spouseName: spouseAgent.name,
+    },
+    spouseState: { ...initialSpouseState(), grievance: 10 },
+  };
+  const nation = campaign.nations[0];
+
+  // child_ludus defeat: the heir is carried off, not killed.
+  const childBout = {
+    category: 'child_ludus' as const,
+    fighter: { kind: 'child' as const, id: heir.id, name: heir.name, heirId: heir.id },
+  };
+  const childState = createCombatEncounter(nation, 'gladiator_games', campaign, {
+    spectator: true,
+    spectatorBout: childBout,
+  });
+  const childLost = { ...childState, phase: 'defeat' as const };
+  const afterChild = applyCombatOutcome(campaign, buildCombatOutcome(childLost, campaign));
+  assert.equal(afterChild.dynasty.heirs.length, 1, 'a defeated heir is carried off, not removed');
+  assert.equal(afterChild.dynasty.heirs[0].id, heir.id);
+  assert.equal((afterChild.remains ?? []).length, (campaign.remains ?? []).length, 'no remains queued');
+  assert.equal(afterChild.dominance, clamp(campaign.dominance - 2, 0, 100));
+  assert.equal(afterChild.ethicalScore, clamp(campaign.ethicalScore - 4, -100, 100));
+  assert.match(afterChild.markusBriefing, /carried off the sand/i);
+
+  // spouse_arena defeat: the spouse stays, but grievance rises.
+  const spouseBout = {
+    category: 'spouse_arena' as const,
+    fighter: { kind: 'spouse' as const, id: spouseAgent.id, name: spouseAgent.name },
+  };
+  const spouseState = createCombatEncounter(nation, 'gladiator_games', campaign, {
+    spectator: true,
+    spectatorBout: spouseBout,
+  });
+  const spouseLost = { ...spouseState, phase: 'defeat' as const };
+  const afterSpouse = applyCombatOutcome(campaign, buildCombatOutcome(spouseLost, campaign));
+  assert.equal(
+    afterSpouse.autonomousAgents.some((a) => a.id === spouseAgent.id),
+    true,
+    'a defeated spouse is carried off, not removed'
+  );
+  assert.equal(afterSpouse.dynasty.spouseAgentId, spouseAgent.id);
+  assert.equal(
+    afterSpouse.spouseState?.grievance,
+    clamp((campaign.spouseState?.grievance ?? 0) + 15, 0, 100),
+    'spouse grievance rises'
+  );
+  assert.equal(afterSpouse.dominance, clamp(campaign.dominance - 2, 0, 100));
+
+  // child_ludus victory: the house takes the 90 DA purse.
+  const childWon = { ...childState, phase: 'victory' as const };
+  const wonOutcome = buildCombatOutcome(childWon, campaign);
+  assert.equal(wonOutcome.dinariiEarned, 90);
+  const afterWin = applyCombatOutcome(campaign, wonOutcome);
+  assert.equal(afterWin.dinarii, campaign.dinarii + 90);
+  assert.match(afterWin.markusBriefing, /triumphed on the sand/i);
 });

@@ -16,6 +16,7 @@ import type {
 } from './types';
 import { recordDeed } from './deedsEngine';
 import { canPerformAction } from './actionGating';
+import { consumeSentient } from './beastLabEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -82,6 +83,33 @@ const PSYCHE_HIT: Record<string, number> = {
   simple_sabotage: 8,
 };
 
+/** Default psyche damage for an unknown technique id (mirrors the historical fallback). */
+export const ZERSETZUNG_DEFAULT_PSYCHE_HIT = 16;
+
+/**
+ * The psyche damage a technique inflicts. Exposed so the 3D performance and the
+ * UI render the same numbers the engine applies instead of duplicating them.
+ */
+export function zersetzungPsycheHit(techniqueId: string): number {
+  const hit = PSYCHE_HIT[techniqueId];
+  return typeof hit === 'number' && Number.isFinite(hit) ? hit : ZERSETZUNG_DEFAULT_PSYCHE_HIT;
+}
+
+/** Valid target kinds for a propaganda broadcast. */
+const PROPAGANDA_TARGET_KINDS: readonly PropagandaCampaign['targetKind'][] = [
+  'atlantis',
+  'nation',
+  'rival_faction',
+];
+
+/** Valid target kinds for a Zersetzung technique. */
+const ZERSETZUNG_TARGET_KINDS: readonly ZersetzungRecord['targetKind'][] = [
+  'rival_faction',
+  'heir',
+  'agent',
+  'slave',
+];
+
 /** Map a psyche score (0-100) to its developing mental disorder. */
 export function psycheDisorder(psyche: number): string | null {
   if (psyche <= 20) return 'Mental breakdown';
@@ -122,7 +150,10 @@ export function spreadPropaganda(
 ): { state: CampaignState; ok: boolean; message: string } {
   const technique = PROPAGANDA_TECHNIQUES.find((t) => t.id === techniqueId);
   if (!technique) return { state: campaign, ok: false, message: 'Unknown propaganda technique.' };
-  if (campaign.dinarii < technique.costDinarii) {
+  if (!PROPAGANDA_TARGET_KINDS.includes(targetKind)) {
+    return { state: campaign, ok: false, message: 'Unknown propaganda target.' };
+  }
+  if (!Number.isFinite(campaign.dinarii) || campaign.dinarii < technique.costDinarii) {
     return { state: campaign, ok: false, message: `Requires ${technique.costDinarii} DA.` };
   }
 
@@ -170,8 +201,8 @@ export function spreadPropaganda(
     // Domestic propaganda: tighten the citizenry, raise Dominance and control.
     state = {
       ...state,
-      dominance: clamp(state.dominance + 3, 0, 100),
-      stateControl: clamp(state.stateControl + 4, 0, 100),
+      dominance: clamp((state.dominance ?? 0) + 3, 0, 100),
+      stateControl: clamp((state.stateControl ?? 0) + 4, 0, 100),
     };
     summary = `${technique.name} broadcast across the Imperium (+3% Dominance, +4 State Control).`;
   }
@@ -200,6 +231,8 @@ export function spreadPropaganda(
     markusBriefing: summary,
   };
   state = recordDeed(state, 'propaganda', summary);
+  // recordDeed overwrites the briefing with the brand note; keep both.
+  state = { ...state, markusBriefing: [summary, state.markusBriefing].filter(Boolean).join(' ') };
   return { state, ok: true, message: summary };
 }
 
@@ -214,7 +247,10 @@ export function applyZersetzung(
   if (!gate.allowed) return { state: campaign, ok: false, message: gate.reason };
   const technique = ZERSETZUNG_TECHNIQUES.find((t) => t.id === techniqueId);
   if (!technique) return { state: campaign, ok: false, message: 'Unknown Zersetzung technique.' };
-  if (campaign.dinarii < technique.costDinarii) {
+  if (!ZERSETZUNG_TARGET_KINDS.includes(targetKind)) {
+    return { state: campaign, ok: false, message: 'Unknown Zersetzung target.' };
+  }
+  if (!Number.isFinite(campaign.dinarii) || campaign.dinarii < technique.costDinarii) {
     return { state: campaign, ok: false, message: `Requires ${technique.costDinarii} DA.` };
   }
 
@@ -244,32 +280,66 @@ export function applyZersetzung(
     if (!heir) return { state: campaign, ok: false, message: 'Unknown family member.' };
     targetName = heir.name;
     const psycheBefore = heir.psyche ?? 100;
-    const psycheAfter = Math.max(0, psycheBefore - (PSYCHE_HIT[techniqueId] ?? 16));
+    const psycheAfter = Math.max(0, psycheBefore - zersetzungPsycheHit(techniqueId));
     const disorder = psycheDisorder(psycheAfter);
     const nextHeirs = state.dynasty.heirs.map((h) =>
       h.id === targetId
         ? { ...h, affinity: clamp(h.affinity - 20, -100, 100), autonomyMood: 'Rebellious' as const, psyche: psycheAfter, disorder }
         : h
     );
-    const asylum = psycheAfter <= 0
-      ? [makeInmate(heir.name, 'heir', targetId, campaign.cycle, 'Mental breakdown'), ...(state.asylumInmates ?? [])]
-      : state.asylumInmates;
-    state = { ...state, dynasty: { ...state.dynasty, heirs: nextHeirs }, asylumInmates: asylum };
-    summary = `${technique.name} against your kin ${heir.name} (psyche ${psycheBefore}\u2192${psycheAfter}${disorder ? `, ${disorder}` : ''}).`;
+    // A heir already committed to the asylum is not institutionalized twice.
+    // A fresh collapse removes the heir from the Domus roster through
+    // `consumeSentient` (clearing arguments, mandates and ally pledges) and
+    // commits them once; the roster and the Asylum never list the same person.
+    const alreadyCommitted = (state.asylumInmates ?? []).some(
+      (i) => i.originKind === 'heir' && i.originId === targetId
+    );
+    const broken = psycheAfter <= 0;
+    if (broken) {
+      const withHeirUpdate: CampaignState = {
+        ...state,
+        dynasty: { ...state.dynasty, heirs: nextHeirs },
+      };
+      const removed = consumeSentient(withHeirUpdate, targetId, 'heir');
+      state = {
+        ...removed,
+        asylumInmates: alreadyCommitted
+          ? removed.asylumInmates
+          : [
+              makeInmate(heir.name, 'heir', targetId, campaign.cycle, 'Mental breakdown'),
+              ...(removed.asylumInmates ?? []),
+            ],
+      };
+    } else {
+      state = { ...state, dynasty: { ...state.dynasty, heirs: nextHeirs } };
+    }
+    const committedNote = broken
+      ? alreadyCommitted
+        ? ', already committed to the Insane Asylum'
+        : ', committed to the Insane Asylum'
+      : '';
+    summary = `${technique.name} against your kin ${heir.name} (psyche ${psycheBefore}\u2192${psycheAfter}${disorder ? `, ${disorder}` : ''}${committedNote}).`;
   } else if (targetKind === 'agent') {
     const agent = campaign.autonomousAgents.find((a) => a.id === targetId);
     if (!agent) return { state: campaign, ok: false, message: 'Unknown citizen.' };
     targetName = agent.name;
     const psycheBefore = agent.psyche ?? 100;
-    const psycheAfter = Math.max(0, psycheBefore - (PSYCHE_HIT[techniqueId] ?? 16));
+    const psycheAfter = Math.max(0, psycheBefore - zersetzungPsycheHit(techniqueId));
     const disorder = psycheDisorder(psycheAfter);
     let nextAgents = state.autonomousAgents.map((a) =>
       a.id === targetId ? { ...a, loyalty: clamp(a.loyalty - 20, 0, 100), psyche: psycheAfter, disorder } : a
     );
+    // Citizens are removed from the polity on collapse; guard against creating a
+    // duplicate asylum record if a corrupt save still lists the same citizen.
+    const alreadyCommitted = (state.asylumInmates ?? []).some(
+      (i) => i.originKind === 'citizen' && i.originId === targetId
+    );
     let asylum = state.asylumInmates;
     if (psycheAfter <= 0) {
       nextAgents = nextAgents.filter((a) => a.id !== targetId);
-      asylum = [makeInmate(agent.name, 'citizen', targetId, campaign.cycle, 'Mental breakdown'), ...(state.asylumInmates ?? [])];
+      if (!alreadyCommitted) {
+        asylum = [makeInmate(agent.name, 'citizen', targetId, campaign.cycle, 'Mental breakdown'), ...(state.asylumInmates ?? [])];
+      }
     }
     state = { ...state, autonomousAgents: nextAgents, asylumInmates: asylum };
     summary = `${technique.name} against citizen ${agent.name} (psyche ${psycheBefore}\u2192${psycheAfter}${disorder ? `, ${disorder}` : ''}).`;
@@ -303,6 +373,8 @@ export function applyZersetzung(
     markusBriefing: summary,
   };
   state = recordDeed(state, 'zersetzung', summary);
+  // recordDeed overwrites the briefing with the brand note; keep both.
+  state = { ...state, markusBriefing: [summary, state.markusBriefing].filter(Boolean).join(' ') };
   return { state, ok: true, message: summary };
 }
 
@@ -311,11 +383,32 @@ export function adjustStateControl(
   campaign: CampaignState,
   delta: number
 ): CampaignState {
-  const stateControl = clamp(campaign.stateControl + delta, 0, 100);
+  // A corrupt save or malformed caller must never turn the surveillance meter
+  // into NaN; a zero/no-op delta leaves the state untouched.
+  if (!Number.isFinite(delta) || delta === 0) return campaign;
+  const current = Number.isFinite(campaign.stateControl) ? campaign.stateControl : 0;
+  const stateControl = clamp(current + delta, 0, 100);
   const next: CampaignState = { ...campaign, stateControl };
   if (delta > 0) {
-    next.alignment = { ...next.alignment, tyranny: next.alignment.tyranny + 2 };
+    next.alignment = { ...next.alignment, tyranny: (next.alignment.tyranny ?? 0) + 2 };
     next.oppositionPower = clamp((next.oppositionPower ?? 50) + 2, 0, 100);
+    next.markusBriefing = [
+      campaign.markusBriefing,
+      `State Control tightened to ${stateControl}% (+2 Tyranny, +2 Opposition).`,
+    ]
+      .filter(Boolean)
+      .join(' ');
+  } else {
+    // Relaxing the surveillance state is an openness benefit: tyranny recedes
+    // and Opposition cools, never dipping below zero.
+    next.alignment = { ...next.alignment, tyranny: clamp((next.alignment.tyranny ?? 0) - 1, 0, 100) };
+    next.oppositionPower = clamp((next.oppositionPower ?? 50) - 1, 0, 100);
+    next.markusBriefing = [
+      campaign.markusBriefing,
+      `State Control relaxed to ${stateControl}% (−1 Tyranny, −1 Opposition).`,
+    ]
+      .filter(Boolean)
+      .join(' ');
   }
   return next;
 }

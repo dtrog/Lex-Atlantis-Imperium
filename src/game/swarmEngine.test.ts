@@ -12,8 +12,10 @@ import {
   createCustomSwarm,
   dispatchPlayerSwarmDirective,
   runBftConsensus,
+  stepSwarmSimulation,
 } from './swarmEngine';
 import { diagnoseCampaignState, repairCampaignAnomalies } from './worldArchitect';
+import type { CampaignState } from './types';
 
 const TEST_PROFILE = {
   name: 'Imperatrix Livia',
@@ -217,4 +219,81 @@ test('computeSwarmCohesion with no matching members returns neutral, not NaN', (
   const result = computeSwarmCohesion(['ghost_agent_1'], []);
   assert.equal(result.cohesion, 50);
   assert.equal(result.multiplier, 1.0);
+});
+
+test('computeSwarmCohesion survives NaN loyalty/affinity from a corrupt save', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const agent = {
+    ...base.autonomousAgents[0],
+    loyalty: Number.NaN,
+    relationship: { ...base.autonomousAgents[0].relationship, affinity: Number.NaN },
+  };
+  const result = computeSwarmCohesion([agent.id], [agent]);
+  assert.ok(Number.isFinite(result.cohesion), 'cohesion stays finite');
+  assert.ok(Number.isFinite(result.multiplier), 'multiplier stays finite');
+  assert.ok(result.multiplier >= 1 && result.multiplier <= 1.65);
+});
+
+test('an empty Swarm roster can still apply a live deliberation without crashing', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const swarm = base.swarms![0];
+  // Corrupt-save shape: Swarms survive while every agent has been lost.
+  const campaign: CampaignState = {
+    ...base,
+    autonomousAgents: [],
+    currentOfficeId: 'imperator',
+  };
+
+  const next = applyLiveSwarmDeliberation(campaign, {
+    swarmId: swarm.id,
+    sessionTitle: 'Empty-Roster Deliberation',
+    clauseInvoked: '§4.4',
+    messages: [
+      {
+        agentId: 'ghost_agent_999',
+        agentName: 'Ghost-VII',
+        officeTitle: 'Umbra Operative',
+        mentions: ['player', 'ghost_agent_999'],
+        body: '@Imperator — provenance sealed.',
+      },
+    ],
+    proposedOperation: { kind: 'coordinated_destabilize', targetNationId: 'europa' },
+    handoff: {
+      fromAgentId: 'ghost_agent_999',
+      artifactKind: 'recon_vector',
+      targetNationId: 'europa',
+      summary: 'Ghost vector locked.',
+      potencyBonus: Number.NaN,
+    },
+  });
+
+  assert.equal(next.autonomousAgents.length, 0);
+  assert.ok(next.swarms![0].activeOperation, 'the operation still launches via a synthetic duty officer');
+  assert.ok((next.swarmComms?.length ?? 0) > 0, 'the deliberation is posted to the Swarm Board');
+  assert.ok(
+    next.swarmComms!.every((message) => typeof message.senderName === 'string' && message.senderName.length > 0),
+    'every dispatch has a sender'
+  );
+  assert.ok(Number.isFinite(next.activeHandoffs![0].potencyBonus), 'NaN potency falls back to a finite bonus');
+});
+
+test('advancing a Swarm simulation with no agents holds operations instead of crashing', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const campaign: CampaignState = { ...base, autonomousAgents: [] };
+  assert.equal(stepSwarmSimulation(campaign), campaign, 'no agents means no stage execution');
+});
+
+test('BFT consensus with an empty roster is rejected, never ratified by a 0 >= 0 quorum', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const campaign: CampaignState = { ...base, autonomousAgents: [] };
+  const result = runBftConsensus(campaign, {
+    topicKind: 'swarm_theater_op',
+    title: 'Empty Collegium',
+    clauseRef: '§5.3',
+  });
+  assert.equal(result.session.totalVoters, 0);
+  assert.equal(result.session.requiredQuorum, 1, 'a real seal is required');
+  assert.equal(result.session.faultToleranceF, 0, 'fault tolerance is never negative');
+  assert.equal(result.session.status, 'rejected');
+  assert.match(result.session.outcomeSummary, /Unavailable/);
 });

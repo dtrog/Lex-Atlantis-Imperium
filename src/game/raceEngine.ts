@@ -26,12 +26,14 @@ import type {
   Slave,
 } from './types';
 import { getImperatorMood } from './imperatorTemperament';
-import { beastAppearance, consumeSentient } from './beastLabEngine';
-import { getArenaWeapon, isHybridBeast } from './arenaGear';
+import { beastAppearance, consumeSentient, hashString } from './beastLabEngine';
+import { arenaWeaponForFighter, isHybridBeast } from './arenaGear';
 import { recordDeed } from './deedsEngine';
+import { recordRemains } from './undertakerEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const SEGMENTS = 10;
+const ENTRY_FEE = 60;
 
 function hashInt(n: number): number {
   let x = n | 0;
@@ -52,9 +54,10 @@ interface GearEffect {
 }
 
 function gearEffect(campaign: CampaignState, kind: RaceEntrantKind, id: string): GearEffect {
-  const key = kind + ':' + id;
-  const weaponId = campaign.arenaWeaponLoadouts?.[key];
-  const weapon = weaponId ? getArenaWeapon(weaponId) : undefined;
+  // `arenaWeaponForFighter` tolerates the beast/hybrid prefix mismatch: the
+  // Armory equips a beast under `beast:<id>`, but the same animal races as
+  // `hybrid:<id>` once it carries hybrid mutations.
+  const weapon = arenaWeaponForFighter(campaign, kind, id);
   if (!weapon) return { speed: 0, comedy: 0, humiliation: 0, tags: [] };
   const tags: string[] = [];
   if (weapon.comical) tags.push('comical');
@@ -106,6 +109,8 @@ function beastEntrant(campaign: CampaignState, beast: BeastCompanion): RaceEntra
   speed += gear.speed;
 
   let stamina = 35 + beast.stats.maxHp * 0.2 + (beast.stats.moveRange ?? 3) * 1.5 + (beast.stats.armor ?? 0) * 1.5 + generation * 2;
+  // Radioactive stock bursts early but burns endurance faster (spec §VII.1).
+  if (muts.includes('radioactive')) stamina -= 6;
   if (muts.includes('chemical_blight')) stamina -= 4;
   if (muts.includes('genetic_blight')) stamina -= 5;
   if (muts.includes('radioactive_blight')) stamina -= 6;
@@ -148,8 +153,9 @@ function beastEntrant(campaign: CampaignState, beast: BeastCompanion): RaceEntra
 function childEntrant(campaign: CampaignState, heir: DynastyHeir): RaceEntrant {
   const gear = gearEffect(campaign, 'child', heir.id);
   const fear = (heir.psyche ?? 60) < 40;
+  const tutoring = Number.isFinite(heir.tutoringLevel) ? heir.tutoringLevel : 0;
   const speed =
-    30 + (heir.stats.agility ?? 5) * 3 + (heir.stats.might ?? 5) + heir.tutoringLevel * 2 + gear.speed + (fear ? 8 : 0);
+    30 + (heir.stats.agility ?? 5) * 3 + (heir.stats.might ?? 5) + tutoring * 2 + gear.speed + (fear ? 8 : 0);
   const stamina = 28 + (heir.stats.resilience ?? 5) * 3 - (fear ? 8 : 0);
   return {
     key: 'child:' + heir.id,
@@ -400,8 +406,9 @@ export function startRace(
   if (campaign.lastRace && campaign.lastRace.status === 'running') {
     return { state: campaign, ok: false, message: 'A race is already running.', race: null };
   }
-  const stake = clamp(Math.floor(wager), 10, 1000);
-  const entryFee = 60;
+  // A non-finite wager (empty input, parse failure) must never poison the treasury.
+  const stake = clamp(Number.isFinite(wager) ? Math.floor(wager) : 10, 10, 1000);
+  const entryFee = ENTRY_FEE;
   if (campaign.dinarii < entryFee + stake) {
     return { state: campaign, ok: false, message: 'The entry fee and wager cost ' + (entryFee + stake) + ' DA.', race: null };
   }
@@ -475,8 +482,17 @@ function targetEntrant(race: RaceEvent, targetKey: string): RaceEntrant | null {
 }
 
 function removeRacerEntity(campaign: CampaignState, entrant: RaceEntrant): CampaignState {
+  // Foreign entries (rival:*) are not part of the imperial household: they leave
+  // the track without a Libitinarius record in our ledgers.
+  if (entrant.key.startsWith('rival:')) return campaign;
   if (entrant.kind === 'beast' || entrant.kind === 'hybrid') {
-    return { ...campaign, pets: campaign.pets.filter((p) => p.id !== entrant.id) };
+    const withoutBeast = { ...campaign, pets: campaign.pets.filter((p) => p.id !== entrant.id) };
+    return recordRemains(withoutBeast, {
+      name: entrant.name,
+      kind: 'other',
+      cause: 'decapitated at the Ludi Cursus',
+      location: 'the circus track',
+    });
   }
   if (entrant.kind === 'child') return consumeSentient(campaign, entrant.id, 'heir', 'killed at the Ludi Cursus');
   if (entrant.kind === 'spouse') return consumeSentient(campaign, entrant.id, 'spouse', 'killed at the Ludi Cursus');
@@ -507,6 +523,7 @@ export function interveneInRace(
   let effectHint = '';
   let outcomeText = '';
   let alive = target.alive !== false;
+  let addedEulogies: string[] = [];
 
   if (kind === 'aid') {
     speedDelta = 10; staminaDelta = 10; ethicsDelta = 1;
@@ -563,12 +580,17 @@ export function interveneInRace(
     outcomeText = target.name + ' is decapitated on the track. The crowd screams, then laughs.';
     next = removeRacerEntity(next, target);
     next = recordDeed(next, 'execution', 'Publicly decapitated ' + target.name + ' at the Ludi Cursus.');
+    addedEulogies = [eulogyFor(target.name, target.kind, campaign.cycle)];
   } else if (kind === 'familicide') {
     alive = false;
     ethicsDelta = -30; suspicionDelta = 12; comedyDelta = 20; humiliationDelta = 40;
     label = 'Public Familicide'; effectHint = 'All heirs removed · +40 humiliation · −30 Ethics';
     outcomeText = 'The house is publicly unmade. The crowd will speak of it for generations.';
-    for (const heir of next.dynasty.heirs) next = consumeSentient(next, heir.id, 'heir');
+    const doomed = [...next.dynasty.heirs];
+    for (const heir of doomed) {
+      next = consumeSentient(next, heir.id, 'heir', 'killed in a public familicide at the Ludi Cursus');
+    }
+    addedEulogies = doomed.map((heir) => eulogyFor(heir.name, 'heir', campaign.cycle));
     next = recordDeed(next, 'familicide', 'Committed public familicide at the Ludi Cursus.');
   }
 
@@ -576,28 +598,31 @@ export function interveneInRace(
     kind, targetKey: target.key, label, effectHint, speedDelta, staminaDelta, comedyDelta, humiliationDelta,
     ethicsDelta, suspicionDelta, outcomeText,
   };
-  const entrants = race.entrants.map((e) =>
-    e.key === target.key
-      ? {
-          ...e,
-          alive,
-          speed: Math.round(clamp(e.speed + speedDelta, 1, 100)),
-          stamina: Math.round(clamp(e.stamina + staminaDelta, 1, 100)),
-          comedy: Math.round(clamp(e.comedy + comedyDelta, 0, 100)),
-          humiliation: Math.round(clamp(e.humiliation + humiliationDelta, 0, 100)),
-          hunger: kind === 'nourish' ? Math.round(clamp(e.hunger - 40, 0, 100)) : e.hunger,
-          fatness: kind === 'nourish' ? Math.round(clamp(e.fatness + 10, 0, 100)) : e.fatness,
-        }
-      : e
-  );
-  const cruelRemoval = kind === 'decapitate' || kind === 'familicide';
+  const entrants = race.entrants.map((e) => {
+    if (e.key === target.key) {
+      return {
+        ...e,
+        alive,
+        speed: Math.round(clamp(e.speed + speedDelta, 1, 100)),
+        stamina: Math.round(clamp(e.stamina + staminaDelta, 1, 100)),
+        comedy: Math.round(clamp(e.comedy + comedyDelta, 0, 100)),
+        humiliation: Math.round(clamp(e.humiliation + humiliationDelta, 0, 100)),
+        hunger: kind === 'nourish' ? Math.round(clamp(e.hunger - 40, 0, 100)) : e.hunger,
+        fatness: kind === 'nourish' ? Math.round(clamp(e.fatness + 10, 0, 100)) : e.fatness,
+      };
+    }
+    // Public familicide removes the whole house from the track, not just the
+    // targeted heir.
+    if (kind === 'familicide' && e.kind === 'child') {
+      return { ...e, alive: false };
+    }
+    return e;
+  });
   const updatedRace: RaceEvent = {
     ...race,
     entrants,
     interventions: [...race.interventions, intervention],
-    eulogies: cruelRemoval
-      ? [...(race.eulogies ?? []), eulogyFor(target.name, target.kind, campaign.cycle)]
-      : race.eulogies,
+    eulogies: addedEulogies.length > 0 ? [...(race.eulogies ?? []), ...addedEulogies] : race.eulogies,
   };
 
   next = {
@@ -647,7 +672,7 @@ export function placeRaceBet(
   const target = race.entrants.find((e) => e.key === entrantKey);
   if (!target) return { state: campaign, ok: false, message: 'That racer is not on the track.' };
   if (target.alive === false) return { state: campaign, ok: false, message: 'That racer is already out of the race.' };
-  const stake = clamp(Math.floor(amount), 10, 500);
+  const stake = clamp(Number.isFinite(amount) ? Math.floor(amount) : 10, 10, 500);
   if (campaign.dinarii < stake) return { state: campaign, ok: false, message: 'Not enough DA to place that bet.' };
   const avgSpeed = race.entrants.reduce((sum, e) => sum + e.speed, 0) / race.entrants.length;
   const baseOdds = 2.2 - (target.speed - avgSpeed) / 60;
@@ -658,7 +683,8 @@ export function placeRaceBet(
   else if (betKind === 'first_casualty') odds = Math.max(1.6, 4.6 - (race.hazards?.length ?? 0) * 0.7);
   else odds = Math.max(1.2, 1.6 + target.comedy / 200);
   const bet: RaceBet = {
-    id: 'bet_' + campaign.cycle + '_' + Date.now() + '_' + entrantKey,
+    // Bets are append-only; the index keeps ids unique without wall-clock time.
+    id: 'bet_' + campaign.cycle + '_' + (race.bets?.length ?? 0) + '_' + entrantKey + '_' + betKind,
     entrantKey,
     amount: stake,
     odds: Math.round(odds * 100) / 100,
@@ -714,7 +740,9 @@ export function doseRacer(
     (substance === 'dust' ? 30 : substance === 'soma' ? 18 : substance === 'nectar' ? 12 : 6) +
     (doses - 1) * 15 +
     (target.withdrawal ?? 0) * 0.1;
-  const overdoseRoll = roll01(campaign.cycle * 733 + targetKey.length * 31 + doses * 17 + substance.length * 7) * 100;
+  // Hash the full key: ids of equal length must not share an overdose roll.
+  const overdoseRoll =
+    roll01(campaign.cycle * 733 + hashString(targetKey) * 31 + doses * 17 + hashString(substance) * 7) * 100;
   const overdosed = overdoseRoll < overdoseRisk;
   const collapsed = overdosed && (doses >= 2 || target.stamina <= 20 || (target.withdrawal ?? 0) >= 50);
   const effect = collapsed
@@ -771,9 +799,6 @@ export function doseRacer(
       entrants: dosedRace.entrants.map((e) =>
         e.key === targetKey ? { ...e, doses, alive: collapsed ? false : e.alive } : e
       ),
-      eulogies: collapsed
-        ? [...(race.eulogies ?? []), eulogyFor(target.name, target.kind, campaign.cycle)]
-        : race.eulogies,
     },
     intervention
   );
@@ -899,11 +924,18 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
   const race = campaign.lastRace;
   if (!race || race.status === 'resolved') return { state: campaign, ok: false, message: 'No race to resolve.' };
 
-  const alive = race.entrants.filter((e) => e.alive !== false);
+  // Work on a private copy: hazard deaths must never mutate the caller's race
+  // state (resolveRace is deterministic and may be previewed twice).
+  const entrants = race.entrants.map((e) => ({ ...e }));
+  const alive = entrants.filter((e) => e.alive !== false);
   const scores = new Map<string, number>();
   const chewed = new Map<string, number>();
   const hazardComedy = new Map<string, number>();
   const hazardHumiliation = new Map<string, number>();
+  // Only hazards (the race simulation itself) count as a "first casualty".
+  // Racers removed by player interventions (decapitate/familicide/overdose) are
+  // excluded so a side bet cannot be won by self-decapitating the target.
+  const casualtyOrder: string[] = [];
   for (const e of alive) {
     scores.set(e.key, 0);
     chewed.set(e.key, 0);
@@ -913,7 +945,10 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
   const dosedKeys = new Set(race.interventions.filter((i) => i.kind.startsWith('dose_')).map((i) => i.targetKey));
 
   for (let segment = 1; segment <= SEGMENTS; segment += 1) {
-    const leaderBefore = Math.max(...scores.values());
+    const liveScores = alive
+      .filter((e) => e.alive !== false)
+      .map((e) => scores.get(e.key) ?? 0);
+    const leaderBefore = liveScores.length > 0 ? Math.max(...liveScores) : 0;
     for (const e of alive) {
       if (e.alive === false) continue;
       const hungerBoost = (e.hunger / 100) * 20 * (segment <= 4 ? 1 : 0.15);
@@ -921,32 +956,37 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
       const fatigue = segment > 6 ? (100 - e.stamina) * 0.18 : 0;
       const catchUp = segment >= 6 ? clamp((leaderBefore - (scores.get(e.key) ?? 0)) * 0.12, 0, 12) : 0;
       const withdrawalFatigue = segment > 6 && !dosedKeys.has(e.key) ? (e.withdrawal ?? 0) * 0.12 : 0;
-      const noise = roll01(campaign.cycle * 313 + segment * 37 + e.key.length * 11) * 8;
+      const noise = roll01(campaign.cycle * 313 + segment * 37 + hashString(e.key) * 11) * 8;
       const step = Math.max(1, e.speed * 0.12 + noise + hungerBoost + hazardFear - fatPenalty - fatigue - withdrawalFatigue + catchUp);
       scores.set(e.key, (scores.get(e.key) ?? 0) + step);
     }
     for (const hazard of hazards) {
-      if (alive.length <= 1) break;
-      let target = alive[0];
+      // Dead racers are no longer on the track: re-target only the living.
+      const liveNow = entrants.filter((e) => e.alive !== false);
+      if (liveNow.length <= 1) break;
+      let target = liveNow[0];
       if (hazard.target === 'spouse') {
-        target = alive.find((e) => e.kind === 'spouse') ?? alive.find((e) => e.key === race.playerKey) ?? alive[0];
+        target = liveNow.find((e) => e.kind === 'spouse') ?? liveNow.find((e) => e.key === race.playerKey) ?? liveNow[0];
       } else if (hazard.target === 'leader') {
-        for (const e of alive) if ((scores.get(e.key) ?? 0) > (scores.get(target.key) ?? 0)) target = e;
+        for (const e of liveNow) if ((scores.get(e.key) ?? 0) > (scores.get(target.key) ?? 0)) target = e;
       } else if (hazard.target === 'player') {
-        target = alive.find((e) => e.key === race.playerKey) ?? alive[0];
+        target = liveNow.find((e) => e.key === race.playerKey) ?? liveNow[0];
       } else {
-        for (const e of alive) if ((scores.get(e.key) ?? 0) < (scores.get(target.key) ?? 0)) target = e;
+        for (const e of liveNow) if ((scores.get(e.key) ?? 0) < (scores.get(target.key) ?? 0)) target = e;
       }
       const bites = (chewed.get(target.key) ?? 0) + 1;
       chewed.set(target.key, bites);
       scores.set(target.key, (scores.get(target.key) ?? 0) - hazard.penalty);
       hazardComedy.set(target.key, (hazardComedy.get(target.key) ?? 0) + hazard.comedy);
       hazardHumiliation.set(target.key, (hazardHumiliation.get(target.key) ?? 0) + hazard.humiliation);
-      if (hazard.killsAt < 99 && bites >= hazard.killsAt) target.alive = false;
+      if (hazard.killsAt < 99 && bites >= hazard.killsAt) {
+        target.alive = false;
+        casualtyOrder.push(target.key);
+      }
     }
   }
 
-  const ranked = [...race.entrants].sort((a, b) => {
+  const ranked = [...entrants].sort((a, b) => {
     const aAlive = a.alive !== false ? 1 : 0;
     const bAlive = b.alive !== false ? 1 : 0;
     if (aAlive !== bAlive) return bAlive - aAlive;
@@ -956,14 +996,22 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
   });
   const finish = ranked.map((e) => e.key);
   const playerPlace = finish.indexOf(race.playerKey);
-  const playerWon = playerPlace === 0;
-  const deadCount = race.entrants.filter((e) => e.alive === false).length;
+  const playerEntrant = entrants.find((e) => e.key === race.playerKey);
+  // A racer dragged off the sand cannot be declared winner, even if every rival
+  // is also down (the dead fall to the bottom of the ranking).
+  const playerWon = playerPlace === 0 && playerEntrant?.alive !== false;
+  const winnerKey = ranked.find((e) => e.alive !== false)?.key ?? null;
+  const placedKeys = ranked
+    .filter((e) => e.alive !== false)
+    .slice(0, 3)
+    .map((e) => e.key);
+  const deadCount = entrants.filter((e) => e.alive === false).length;
   const crueltyCount = race.interventions.filter((i) => i.kind === 'decapitate' || i.kind === 'familicide').length;
   const mercyCount = race.interventions.filter((i) => i.kind === 'nourish' || i.kind === 'motivate' || i.kind === 'aid').length;
   const hazardComedyTotal = [...hazardComedy.values()].reduce((sum, v) => sum + v, 0);
   const hazardHumiliationTotal = [...hazardHumiliation.values()].reduce((sum, v) => sum + v, 0);
-  const comedy = race.entrants.reduce((sum, e) => sum + e.comedy, 0) + hazardComedyTotal;
-  const humiliation = race.entrants.reduce((sum, e) => sum + e.humiliation, 0) + hazardHumiliationTotal;
+  const comedy = entrants.reduce((sum, e) => sum + e.comedy, 0) + hazardComedyTotal;
+  const humiliation = entrants.reduce((sum, e) => sum + e.humiliation, 0) + hazardHumiliationTotal;
   const hazardBonus = hazards.length * 10 + (hazards.some((h) => h.kind === 'hellhound') ? 10 : 0);
   const spectacle = clamp(
     20 + Math.round(comedy / 3) + Math.round(humiliation / 3) + hazardBonus + deadCount * 20 + crueltyCount * 10,
@@ -996,14 +1044,15 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
   const streak = record.streak ?? 0;
   const boredomPenalty = 1 - Math.min(0.3, boredom * 0.05);
   const streakBonus = playerWon ? Math.min(0.25, streak * 0.05) : 0;
-  const prize = Math.round(
-    (race.purse +
-      (playerPlace === 0 ? 250 : playerPlace === 1 ? 120 : playerPlace === 2 ? 60 : 0) +
-      Math.round(spectacle * 2) +
-      (playerWon ? race.wager * 2 : 0)) *
-      boredomPenalty *
-      (1 + streakBonus)
-  );
+  // Only a win earns the purse and placement bonus; a losing finish is capped
+  // below the entry fee so a race can never be a guaranteed payout.
+  const prize = playerWon
+    ? Math.round(
+        (race.purse + 250 + Math.round(spectacle * 2) + race.wager * 2) *
+          boredomPenalty *
+          (1 + streakBonus)
+      )
+    : Math.min(Math.round(spectacle * 2), ENTRY_FEE - 1);
   const nextBoredom = spectacle < 40 ? Math.min(100, boredom + 1) : spectacle >= 70 ? 0 : boredom;
   const nextStreak = playerWon ? streak + 1 : 0;
   const raceRecord: RaceRecord = {
@@ -1017,17 +1066,17 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
     crowdBoredom: nextBoredom,
   };
 
-  const mostHumiliatedKey = [...race.entrants].sort(
+  const mostHumiliatedKey = [...entrants].sort(
     (a, b) => b.humiliation + b.comedy / 2 - (a.humiliation + a.comedy / 2)
   )[0]?.key;
-  const firstCasualtyKey = finish.find((key) => race.entrants.find((e) => e.key === key)?.alive === false) ?? null;
+  const firstCasualtyKey = casualtyOrder[0] ?? null;
   const bets = (race.bets ?? []).map((bet) => {
-    const target = race.entrants.find((e) => e.key === bet.entrantKey);
+    const target = entrants.find((e) => e.key === bet.entrantKey);
     const won =
       bet.kind === 'win'
-        ? finish[0] === bet.entrantKey
+        ? winnerKey === bet.entrantKey
         : bet.kind === 'place'
-          ? finish.slice(0, 3).includes(bet.entrantKey)
+          ? placedKeys.includes(bet.entrantKey)
           : bet.kind === 'last_place'
             ? mostHumiliatedKey === bet.entrantKey
             : bet.kind === 'first_casualty'
@@ -1041,6 +1090,7 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
     ...race,
     status: 'resolved',
     progress: 100,
+    entrants,
     finish,
     spectacle,
     prizePaid: prize,
@@ -1048,7 +1098,7 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
     imperatorReaction,
     bets,
   };
-  const playerName = race.entrants.find((e) => e.key === race.playerKey)?.name ?? 'Your racer';
+  const playerName = playerEntrant?.name ?? 'Your racer';
   const betNote = betPayout > 0 ? ' Bets paid ' + betPayout + ' DA.' : '';
   const boredomNote = nextBoredom >= 5 ? ' The mob is growing bored of safe races; give them a worse nightmare.' : '';
 

@@ -69,11 +69,26 @@ export interface GatingResult {
   reason: string;
 }
 
+/**
+ * Actions whose office requirement is additionally satisfied by other offices.
+ * The primary requirement stays in ACTION_OFFICE_REQUIREMENTS; these extras
+ * grant the same permission without changing the reported primary office.
+ */
+const ACTION_ADDITIONAL_OFFICES: Partial<Record<GatedActionId, readonly DoctrinalOfficeId[]>> = {
+  // Zersetzung is mastered by both the Custos Umbrae and the Speculator's
+  // State Security Commission.
+  zersetzung: ['speculator'],
+};
+
 /** Whether the player may perform an action given their office and any mandate. */
 export function canPerformAction(campaign: CampaignState, action: GatedActionId): GatingResult {
   const officeId = ACTION_OFFICE_REQUIREMENTS[action];
+  const allowedOffices: readonly DoctrinalOfficeId[] = [
+    officeId,
+    ...(ACTION_ADDITIONAL_OFFICES[action] ?? []),
+  ];
   const isImperator = campaign.currentOfficeId === 'imperator';
-  if (isImperator || campaign.currentOfficeId === officeId) {
+  if (isImperator || allowedOffices.includes(campaign.currentOfficeId)) {
     return { allowed: true, officeId, reason: '' };
   }
   const grant = campaign.activeAuthorityGrant;
@@ -82,7 +97,7 @@ export function canPerformAction(campaign: CampaignState, action: GatedActionId)
   if (
     grant &&
     Number.isFinite(grant.expiresCycle) &&
-    grant.officeId === officeId &&
+    allowedOffices.includes(grant.officeId) &&
     grant.expiresCycle >= campaign.cycle
   ) {
     return { allowed: true, officeId, reason: '' };

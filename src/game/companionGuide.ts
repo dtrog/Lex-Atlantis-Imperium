@@ -174,7 +174,7 @@ export function buildSwarmAgentGuide(campaign: CampaignState): CompanionGuide {
         title: 'BFT consensus — the corruption check',
         body:
           companionLead +
-          `Some operations require a Byzantine Fault-Tolerant quorum (§5.3) before they may proceed — the Collegium is n = 3f + 1, so a single captured or faulty voter cannot forge a verdict. Agents cast APPROVE, VETO or EQUIVOCATE; when the votes are tallied, a Byzantine fault is detected and logged into the audit trail.`,
+          `Some operations require a Byzantine Fault-Tolerant quorum (§5.3) before they may proceed — the Collegium is n ≥ 3f + 1, so a single captured or faulty voter cannot forge a verdict. Agents cast APPROVE, VETO or EQUIVOCATE; when the votes are tallied, a Byzantine fault is detected and logged into the audit trail.`,
         tip: 'If an operation stalls, it is likely awaiting a BFT quorum — run the consensus review from the board.',
         action: { label: 'Run a BFT check', theater: 'council' },
       },

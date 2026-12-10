@@ -352,11 +352,12 @@ export async function executeWithLlmFailover<T>(
       continue;
     }
 
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
       // Per-attempt timeout: a stalled provider must not block the whole queue.
       // AbortSignal.timeout is supported in Node 18+ / modern browsers; fall back to Promise.race.
       const timeoutPromise = new Promise<never>((_, reject) => {
-        setTimeout(() => {
+        timeoutId = setTimeout(() => {
           const err = new Error(`LLM attempt timed out after ${attemptTimeoutMs}ms`);
           err.name = 'TimeoutError';
           reject(err);
@@ -425,6 +426,8 @@ export async function executeWithLlmFailover<T>(
       ) {
         skipProviderSet.add(candidate.provider);
       }
+    } finally {
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
     }
   }
 

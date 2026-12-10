@@ -46,8 +46,13 @@ test('every dictated lineage id in the imperial registry has a matching lineage 
   }
 });
 
-test('successor laws describe their concrete gameplay effects', () => {
+test('lineage laws distinguish enforced effects from doctrinal declarations', () => {
   assert.match(getLineageLaw('successor_guardianship')!.effect, /Tutoring heirs is more effective/);
   assert.match(getLineageLaw('successor_appointment')!.effect, /designate any heir/);
+  // §1.14 and §1.2 have no engine enforcement yet; their player-facing effect
+  // strings must say so rather than promise a gate that does not exist.
+  assert.match(getLineageLaw('triple_judgment')!.effect, /Doctrinal declaration only/);
   assert.match(getLineageLaw('triple_judgment')!.effect, /Council approval/);
+  assert.match(getLineageLaw('lineage_abolishment')!.effect, /Doctrinal declaration only/);
+  assert.match(getLineageLaw('lineage_abolishment')!.effect, /not gated/);
 });

@@ -174,3 +174,128 @@ test('street price moves with supply: buying lifts it, selling crashes it', () =
     'flooding the market crashes the price'
   );
 });
+
+test('a large buy cannot pump the street price and resell at a profit', () => {
+  const household = withHousehold(createInitialCampaign(PROFILE));
+  const start = household.dinarii;
+  const bought = buySubstance(household, 'soma', 100);
+  assert.equal(bought.ok, true, bought.message);
+  assert.equal(bought.state.dinarii, start - Math.round(100 * ((18 + 36) / 2)), 'slippage is paid on the whole order');
+  const sold = sellSubstance(bought.state, 'soma', 100);
+  assert.equal(sold.ok, true, sold.message);
+  assert.ok(sold.state.dinarii < start, 'a 100-unit round trip is a loss — no price-pump printer');
+});
+
+test('selling vice lowers Ethical Score; it is not a virtue printer', () => {
+  const household = withHousehold(createInitialCampaign(PROFILE));
+  const bought = buySubstance(household, 'soma', 5);
+  assert.equal(bought.ok, true, bought.message);
+  const sold = sellSubstance(bought.state, 'soma', 5);
+  assert.equal(sold.ok, true, sold.message);
+  assert.ok(
+    sold.state.ethicalScore < bought.state.ethicalScore,
+    'the compound trade stains the seller (morality is negative)'
+  );
+});
+
+test('one worker can only run one lab: assignment moves between laboratories', () => {
+  let campaign = withHousehold(createInitialCampaign(PROFILE));
+  campaign = buildDrugLab(campaign).state;
+  campaign = buildDrugLab(campaign).state;
+  assert.equal(campaign.drugLabs!.length, 2);
+  const [labA, labB] = campaign.drugLabs!;
+
+  const first = assignLabWorker(campaign, labA.id, 'slave', 'slave_vice_1');
+  assert.equal(first.ok, true, first.message);
+  const moved = assignLabWorker(first.state, labB.id, 'slave', 'slave_vice_1');
+  assert.equal(moved.ok, true, moved.message);
+  assert.deepEqual(moved.state.drugLabs!.find((l) => l.id === labA.id)!.assignedSlaveIds, [], 'old lab loses the worker');
+  assert.deepEqual(moved.state.drugLabs!.find((l) => l.id === labB.id)!.assignedSlaveIds, ['slave_vice_1']);
+  assert.equal(moved.state.slaves[0].assignedLabId, labB.id, 'the slave points at the new lab');
+});
+
+test('auto assignment cycles through unassigned workers instead of rejecting repeats', () => {
+  let campaign = withHousehold(createInitialCampaign(PROFILE));
+  campaign = {
+    ...campaign,
+    slaves: [
+      ...campaign.slaves,
+      {
+        id: 'slave_vice_2', name: 'Sera', gender: 'female', origin: 'Market Auction',
+        capturedCycle: 1, stats: { might: 4, agility: 4, intellect: 4, charisma: 4, cunning: 4, resilience: 4 },
+        working: false, health: 80, workRate: 40, rations: 'full',
+      },
+    ],
+  };
+  campaign = buildDrugLab(campaign).state;
+  const labId = campaign.drugLabs![0].id;
+
+  const first = assignLabWorker(campaign, labId, 'slave');
+  assert.equal(first.ok, true, first.message);
+  const second = assignLabWorker(first.state, labId, 'slave');
+  assert.equal(second.ok, true, second.message);
+  assert.deepEqual(
+    [...second.state.drugLabs![0].assignedSlaveIds].sort(),
+    ['slave_vice_1', 'slave_vice_2'],
+    'the second call assigns the other slave rather than duplicating the first'
+  );
+  const third = assignLabWorker(second.state, labId, 'slave');
+  assert.equal(third.ok, false, 'once every slave is assigned, the action refuses');
+});
+
+test('legacy saves with one worker in two labs are deduplicated on the next cycle', () => {
+  let campaign = withHousehold(createInitialCampaign(PROFILE));
+  campaign = buildDrugLab(campaign).state;
+  campaign = buildDrugLab(campaign).state;
+  const [labA, labB] = campaign.drugLabs!;
+  const duped: CampaignState = {
+    ...campaign,
+    drugLabs: campaign.drugLabs!.map((l) => ({ ...l, assignedSlaveIds: ['slave_vice_1'] })),
+  };
+  const stepped = stepVice({ ...duped, cycle: 2 });
+  const idsA = stepped.drugLabs!.find((l) => l.id === labA.id)!.assignedSlaveIds;
+  const idsB = stepped.drugLabs!.find((l) => l.id === labB.id)!.assignedSlaveIds;
+  assert.deepEqual(idsA, ['slave_vice_1'], 'the first lab keeps the worker');
+  assert.deepEqual(idsB, [], 'the duplicate assignment is stripped from the later lab');
+});
+
+test('a dead or sold lab worker is pruned and stops producing', () => {
+  let campaign = withHousehold(createInitialCampaign(PROFILE));
+  campaign = buildDrugLab(campaign).state;
+  const labId = campaign.drugLabs![0].id;
+  campaign = assignLabWorker(campaign, labId, 'slave', 'slave_vice_1').state;
+  const beforeStep = campaign.viceState!.substances.soma.stock;
+
+  // The worker dies / is sold: the lab keeps the stale id, but no body remains.
+  const emptyLab: CampaignState = { ...campaign, slaves: [] };
+  const stepped = stepVice({ ...emptyLab, cycle: 2 });
+  assert.equal(stepped.viceState!.substances.soma.stock, beforeStep, 'no ghost-worker production');
+  assert.deepEqual(stepped.drugLabs![0].assignedSlaveIds, [], 'the stale id is pruned');
+});
+
+test('a lab worker cannot be assigned twice; production counts unique workers', () => {
+  let campaign = withHousehold(createInitialCampaign(PROFILE));
+  campaign = buildDrugLab(campaign).state;
+  const labId = campaign.drugLabs![0].id;
+
+  const first = assignLabWorker(campaign, labId, 'slave', 'slave_vice_1');
+  assert.equal(first.ok, true, first.message);
+  const second = assignLabWorker(first.state, labId, 'slave', 'slave_vice_1');
+  assert.equal(second.ok, false, 'the same slave is rejected on re-assignment');
+  assert.equal(second.state.drugLabs![0].assignedSlaveIds.length, 1, 'no duplicate id is stored');
+
+  // A hand-edited lab with a duplicate id must not double-produce vs one worker.
+  const duped: CampaignState = {
+    ...first.state,
+    drugLabs: first.state.drugLabs!.map((l) =>
+      l.id === labId ? { ...l, assignedSlaveIds: ['slave_vice_1', 'slave_vice_1'] } : l
+    ),
+  };
+  const dupedStep = stepVice({ ...duped, cycle: 2 });
+  const cleanStep = stepVice({ ...first.state, cycle: 2 });
+  assert.equal(
+    dupedStep.viceState!.substances.soma.stock,
+    cleanStep.viceState!.substances.soma.stock,
+    'a duplicated worker id scales production as a single worker, not two'
+  );
+});

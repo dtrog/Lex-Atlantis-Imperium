@@ -138,7 +138,7 @@ export interface ZersetzungRecord {  id: string;
 export interface AsylumInmate {
   id: string;
   name: string;
-  originKind: 'citizen' | 'heir' | 'rival' | 'citizenry';
+  originKind: 'citizen' | 'heir' | 'rival' | 'citizenry' | 'spouse';
   originId: string;
   psyche: number; // 0-100 (recovery progresses upward)
   disorder: string;
@@ -146,6 +146,7 @@ export interface AsylumInmate {
   institutionalized: boolean;
   enslaved: boolean;
   tortured: boolean;
+  experimented?: boolean;
   committedCycle: number;
 }
 
@@ -391,7 +392,6 @@ export interface DynastyHeir {
   /** Psychological stability 0-100 (0 = broken); and the developing disorder. */
   psyche?: number;
   disorder?: string | null;
-  /** Eugenics verdict: does this heir meet the Atlantean trait standard? */
   /** Combat experience from arena bouts and battles. */
   combatXp?: number;
   combatLevel?: number;
@@ -1516,6 +1516,12 @@ export interface CombatOutcome {
   dinariiEarned: number;
   lootDrop: InventoryItem | null;
   materialsEarned: Partial<Record<ResourceId, number>>;
+  /** The sovereign watched from the stands; rewards go to the fighters, not the throne. */
+  spectator?: boolean;
+  /** Ridicule bout metadata for spectator settlements (lethal, roster removal, remains). */
+  spectatorBout?: SpectatorBout;
+  /** Arena-circuit purse bonus reported for the settlement log; paid on top of `dinariiEarned` by strategyEngine (never folded in). */
+  circuitBonus?: number;
 }
 
 export type CombatVisualEventKind =
@@ -1589,6 +1595,38 @@ export interface CombatState {
   commissionedBonusDinarii?: number;
   lastActionSeq?: number;
   lastActionEvents?: CombatVisualEvent[];
+  /** Spectator engagement: no sovereign on the field — allies and enemies resolve themselves. */
+  spectator?: boolean;
+  /** Spectator ridicule bout: an involuntary fighter (inmate, captive, Unterkind) is on the sand. */
+  spectatorBout?: SpectatorBout;
+  /** Cinematic spectacle: the tactical grid, HUD and AP controls are hidden — watch, like a race. */
+  spectacle?: boolean;
+}
+
+/** An involuntary fighter sent to the sands for the crowd's ridicule. */
+export interface SpectatorBout {
+  category:
+    | 'ludi_asyli'
+    | 'captivi_arena'
+    | 'unterkind_practice'
+    | 'poultry_spectacle'
+    | 'beast_venatio'
+    | 'child_ludus'
+    | 'spouse_arena'
+    | 'slave_ludus';
+  fighter: {
+    kind: 'asylum' | 'prisoner' | 'unterkind' | 'madchen' | 'beast' | 'child' | 'spouse' | 'slave';
+    id: string;
+    name: string;
+    /** Set when the fighter is one of the player's Mädchen heirs. */
+    heirId?: string;
+  };
+  /** The victim of the card (e.g. the Unterkind the Mädchen executes). */
+  victim?: {
+    kind: 'asylum' | 'prisoner' | 'unterkind';
+    id: string;
+    name: string;
+  };
 }
 
 export interface NationState {

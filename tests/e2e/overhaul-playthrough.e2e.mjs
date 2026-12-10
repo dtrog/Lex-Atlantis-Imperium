@@ -235,6 +235,40 @@ export function registerTests(register) {
       // Verify Welcome Heir form is NOT rendered before marriage, then advance to domus & hegemon
       await driver.dismissStartupModalsAndUnlockTheaters('domus');
       await driver.clickNavTab(/^Polity$/i);
+
+      // Regression: guided navigation sets an external sub-tab; a manual click
+      // afterwards must stick (a stale external tab used to lock all sub-tabs).
+      await driver.clickSelector('[data-testid="guided-next-step-cta"]');
+      await sleep(300); // external-tab effect applies on the following tick
+      const guidedTab = await driver.cdp.evaluate(() => {
+        const selected = Array.from(document.querySelectorAll('[role="tab"]')).filter(
+          (t) => t.getAttribute('aria-selected') === 'true'
+        );
+        return selected.map((t) => t.getAttribute('data-testid'));
+      });
+      assert.equal(guidedTab.length, 1, 'Guided CTA must land on exactly one polity sub-tab');
+      assert.notEqual(guidedTab[0], 'polity-subtab-arena', 'Guided CTA must have navigated somewhere');
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      await driver.waitFor(
+        () =>
+          document.querySelector('[data-testid="polity-subtab-arena"]')?.getAttribute('aria-selected') ===
+          'true',
+        3000,
+        25,
+        'manual sub-tab click must switch selection to Arena'
+      );
+      const selectedAfterManual = await driver.cdp.evaluate(() =>
+        Array.from(document.querySelectorAll('[role="tab"]'))
+          .filter((t) => t.getAttribute('aria-selected') === 'true')
+          .map((t) => t.getAttribute('data-testid'))
+      );
+      assert.deepEqual(
+        selectedAfterManual,
+        ['polity-subtab-arena'],
+        'manual sub-tab click must stick after guided navigation'
+      );
+
       await driver.clickSelector('[data-testid="polity-subtab-lineage"]');
       assert.equal(
         await driver.cdp.evaluate(() => Boolean(document.querySelector('[data-testid="welcome-heir-form"]'))),

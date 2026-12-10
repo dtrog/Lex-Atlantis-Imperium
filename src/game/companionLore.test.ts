@@ -92,6 +92,18 @@ test('lore images match purpose topics', () => {
   }
 });
 
+test('short lore tokens match whole words, not substrings of unrelated words', () => {
+  // "their" contains heir, "heart" contains art, "reward" contains war, and
+  // "petition" contains pet — none of these should select a lore plate.
+  for (const topic of ['their ambitions', 'heart of the realm', 'reward', 'petition', 'partisan']) {
+    assert.equal(matchLoreImageForTopic(topic).pillarId, 'doctrine', `"${topic}" is not a lore topic`);
+  }
+  // Genuine inflections still match.
+  assert.equal(matchLoreImageForTopic('wars and sieges').pillarId, 'history');
+  assert.equal(matchLoreImageForTopic('heirs of the dynasty').pillarId, 'forum');
+  assert.equal(matchLoreImageForTopic('the arts').pillarId, 'culture');
+});
+
 test('unrecognised or empty topics fall back to the doctrine chapter', () => {
   for (const topic of ['', '   ', 'unclassified delphic murmur', 'sprocket']) {
     const match = matchLoreImageForTopic(topic);

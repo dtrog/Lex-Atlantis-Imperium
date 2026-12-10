@@ -213,6 +213,14 @@ export const POWER_PLANT_TIERS: Array<{ tier: number; name: string; output: numb
   { tier: 5, name: 'Singularity Spire', output: 220, costDinarii: 1400, requiresTech: 'quantum_gate' },
 ];
 
+/** Allied tech licensing costs this fraction of a node's domestic research price. */
+export const TECH_LICENSE_RATE = 0.7;
+
+/** The DA price to license a technology from an ally. */
+export function techLicensePrice(tech: TechDef): number {
+  return Math.round(tech.costDinarii * TECH_LICENSE_RATE);
+}
+
 export function getTechDef(id: string): TechDef | undefined {
   return TECHNOLOGIES.find((t) => t.id === id);
 }
@@ -288,7 +296,7 @@ export function expandPowerPlant(
 
   let output = def.output;
   if (hasTech(campaign, 'promethium_bloom')) output = Math.round(output * 1.5);
-  if (hasTech(campaign, 'quantum_gate')) output = Math.round(output * 1.3) + 2;
+  if (hasTech(campaign, 'quantum_gate')) output = Math.round(output * 1.3);
 
   const plant: PowerPlant = {
     id: `plant_${campaign.cycle}_${current.length}`,
@@ -324,7 +332,22 @@ export function exchangeTech(
   const tech = getTechDef(techId);
   if (!tech) return { state: campaign, ok: false, message: 'Unknown technology.' };
   if (hasTech(campaign, techId)) return { state: campaign, ok: false, message: 'Already researched domestically.' };
-  const price = Math.round(tech.costDinarii * 0.7);
+  // Licensing shortcuts the DA/energy price, never the research lanes: a
+  // convergence node cannot be bought before its prerequisites are understood
+  // (§17 tech gates are absolute).
+  const missingPrereqs = [
+    ...(tech.requires && !hasTech(campaign, tech.requires) ? [tech.requires] : []),
+    ...(tech.requiresAll ?? []).filter((id) => !hasTech(campaign, id)),
+  ];
+  if (missingPrereqs.length > 0) {
+    const names = missingPrereqs.map((id) => getTechDef(id)?.name ?? id).join(' + ');
+    return {
+      state: campaign,
+      ok: false,
+      message: `Requires ${names} to be researched before licensing ${tech.name}.`,
+    };
+  }
+  const price = techLicensePrice(tech);
   if (campaign.dinarii < price) return { state: campaign, ok: false, message: `Requires ${price} DA to license tech.` };
   return {
     state: {
@@ -350,10 +373,13 @@ export function exchangeEnergy(
   if (!nation || nation.stance !== 'allied') {
     return { state: campaign, ok: false, message: 'Energy can only be exchanged with an allied nation.' };
   }
-  if (campaign.energyStockpile < 40) {
+  if (!Number.isFinite(campaign.energyStockpile) || campaign.energyStockpile < 40) {
     return { state: campaign, ok: false, message: 'Requires at least 40 energy in the stockpile.' };
   }
-  const gain = Math.round(nation.tradeValue * 0.9);
+  const gain = Number.isFinite(nation.tradeValue) ? Math.max(0, Math.round(nation.tradeValue * 0.9)) : 0;
+  if (gain <= 0) {
+    return { state: campaign, ok: false, message: `${nation.name} cannot pay for energy this cycle.` };
+  }
   return {
     state: {
       ...campaign,
@@ -449,7 +475,7 @@ export function overthrowGovernment(
     state: {
       ...campaign,
       dinarii: campaign.dinarii - cost,
-      dominance: clamp(campaign.dominance + 4, 0, 100),
+      dominance: clamp(campaign.dominance + 8, 0, 100),
       nations: campaign.nations.map((n) =>
         n.id === nationId
           ? { ...n, stance: 'subjugated', regulatorAlive: false, doctrineSpread: 100, stability: 25 }
@@ -476,6 +502,13 @@ export function spreadDoctrine(
   if (!nation) return { state: campaign, ok: false, message: 'Unknown nation.' };
   if (nation.stance === 'subjugated') {
     return { state: campaign, ok: false, message: `${nation.name} already follows the Lex.` };
+  }
+  if ((nation.infiltration ?? 0) < 30) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `Requires at least 30% infiltration to spread doctrine in ${nation.name} (current: ${nation.infiltration ?? 0}%). Infiltrate their government first.`,
+    };
   }
   const cost = 110;
   if (campaign.dinarii < cost) return { state: campaign, ok: false, message: `Requires ${cost} DA.` };
@@ -507,16 +540,25 @@ export function spreadDoctrine(
 
 /** Aggregate energy output per cycle from the power grid. */
 export function computeEnergyOutput(campaign: CampaignState): number {
-  return (campaign.powerPlants ?? []).reduce(
-    (sum, p) => sum + (p.sabotaged ? Math.round(p.output / 2) : p.output),
-    0
-  );
+  return (campaign.powerPlants ?? []).reduce((sum, p) => {
+    // A corrupt plant record must contribute zero, never NaN — a NaN output
+    // would otherwise wipe the whole stockpile when the grid accrues.
+    const output = Number.isFinite(p.output) ? Math.max(0, p.output) : 0;
+    return sum + (p.sabotaged ? Math.round(output / 2) : output);
+  }, 0);
 }
 
 /** Advance energy accrual one cycle. */
 export function accrueEnergy(campaign: CampaignState): CampaignState {
   const output = computeEnergyOutput(campaign);
-  if (output <= 0) return campaign;
+  if (!Number.isFinite(output) || output <= 0) return campaign;
+  const stockpile = Number.isFinite(campaign.energyStockpile) ? campaign.energyStockpile : 0;
   const cap = hasTech(campaign, 'void_capacitor') ? 500 : 300;
-  return { ...campaign, energyStockpile: clamp(campaign.energyStockpile + Math.round(output / 5), 0, cap) };
+  // Quantum Gate's "+2 energy per cycle" is a grid-wide trickle, not stored
+  // plant output (storing it multiplied the bonus by the number of plants).
+  const quantumTrickle = hasTech(campaign, 'quantum_gate') ? 2 : 0;
+  return {
+    ...campaign,
+    energyStockpile: clamp(stockpile + Math.round(output / 5) + quantumTrickle, 0, cap),
+  };
 }

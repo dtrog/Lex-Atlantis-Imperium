@@ -11,6 +11,9 @@ import { canUseStageGatedFeature } from './actionGating';
 export const MERCENARY_PAY = 90;
 export const GLADIATOR_PAY = 70;
 export const WAR_BLOODLUST_IDLE_GAIN = 8;
+/** A graduated Atlantis Mädchen commands the elite professional circuit rates. */
+export const MADCHEN_CONTRACT_BONUS_DA = 30;
+export const MADCHEN_CONTRACT_GLORY_BONUS = 5;
 
 export function warProfessionals(campaign: CampaignState): WarProfessional[] {
   return campaign.warProfessionals ?? [];
@@ -28,6 +31,33 @@ function targetName(campaign: CampaignState, kind: WarTargetKind, id: string): s
   return campaign.dynasty.heirs.find((h) => h.id === id)?.name ?? 'An heir';
 }
 
+/** Whether the person behind a contract is still in the realm's roster. */
+function professionalTargetExists(campaign: CampaignState, prof: WarProfessional): boolean {
+  if (prof.targetKind === 'player') return true;
+  if (prof.targetKind === 'heir') {
+    return campaign.dynasty.heirs.some((h) => h.id === prof.targetId);
+  }
+  return campaign.autonomousAgents.some((a) => a.id === prof.targetId);
+}
+
+/**
+ * Whether a professional actually entered the arena for this engagement — the
+ * same deployment rule the combat engine uses. The sovereign fights every
+ * non-spectator contract; a consort/heir only counts if they still exist in the
+ * roster. Spectator retinue engagements keep the sovereign in the stands, and
+ * a cinematic spectacle bout deploys no contract retinue at all.
+ */
+function deployedForContract(
+  campaign: CampaignState,
+  outcome: CombatOutcome,
+  prof: WarProfessional
+): boolean {
+  if (prof.status !== 'active') return false;
+  if (outcome.spectatorBout) return false;
+  if (prof.targetKind === 'player') return outcome.spectator !== true;
+  return professionalTargetExists(campaign, prof);
+}
+
 /**
  * Take up (or switch) the trade — no discrimination, only the target. The player
  * may assume it; a consort or heir may be sent to it.
@@ -41,7 +71,9 @@ export function takeUpWarProfession(
   const gate = canUseStageGatedFeature(campaign, 'polity_arena');
   if (!gate.allowed) return { state: campaign, ok: false, message: gate.reason };
   const id = targetKey(campaign, targetKind, targetId);
-  if (targetKind === 'spouse' && !campaign.dynasty.spouseName) {
+  // A legacy save may carry a spouse name without an agent id; without the id
+  // the fighter can never deploy, so refuse rather than mint a dead contract.
+  if (targetKind === 'spouse' && (!campaign.dynasty.spouseName || !campaign.dynasty.spouseAgentId)) {
     return { state: campaign, ok: false, message: 'You have no consort to send to the sand.' };
   }
   if (targetKind === 'heir' && !campaign.dynasty.heirs.some((h) => h.id === id)) {
@@ -97,9 +129,10 @@ export function settleWarProfessionContracts(
 ): CampaignState {
   if (!['gladiator_games', 'siege', 'assassination'].includes(outcome.missionType)) return campaign;
   const list = campaign.warProfessionals ?? [];
-  const deployed = list.filter(
-    (p) => p.status === 'active' && (p.targetKind === 'player' || p.targetKind === 'spouse')
-  );
+  // Credit only the fighters who actually deployed into this encounter — never
+  // an idle professional, a sovereign watching from the stands, or a bout that
+  // did not field the contract retinue.
+  const deployed = list.filter((p) => deployedForContract(campaign, outcome, p));
   if (deployed.length === 0) return campaign;
 
   let purse = 0;
@@ -107,22 +140,35 @@ export function settleWarProfessionContracts(
   const next = list.map((p) => {
     if (!deployed.some((d) => d.id === p.id)) return p;
     const pay = Number.isFinite(p.payPerFight) ? Math.max(0, p.payPerFight) : 0;
-    purse += pay;
+    const fights = Number.isFinite(p.fights) ? p.fights : 0;
+    const wins = Number.isFinite(p.wins) ? p.wins : 0;
+    const injuries = Number.isFinite(p.injuries) ? p.injuries : 0;
+    const glory = Number.isFinite(p.glory) ? p.glory : 0;
+    const bloodlust = Number.isFinite(p.bloodlust) ? Math.max(0, p.bloodlust) : 0;
+    // A graduated Atlantis Mädchen is an elite professional blade: the
+    // documented +30 DA / +5 Glory circuit bonus, on top of her contract pay.
+    const graduate =
+      p.targetKind === 'heir'
+        ? campaign.dynasty.heirs.find((h) => h.id === p.targetId)
+        : undefined;
+    const eliteMadchen = Boolean(graduate?.madchen?.graduated);
+    const contractPay = pay + (eliteMadchen ? MADCHEN_CONTRACT_BONUS_DA : 0);
+    purse += contractPay;
     names.push(p.name);
     return {
       ...p,
-      fights: p.fights + 1,
-      wins: p.wins + (outcome.victory ? 1 : 0),
-      injuries: p.injuries + (outcome.victory ? 0 : 1),
-      glory: p.glory + (outcome.victory ? 3 : 1),
-      bloodlust: Math.max(0, p.bloodlust - (outcome.victory ? 45 : 25)),
+      fights: fights + 1,
+      wins: wins + (outcome.victory ? 1 : 0),
+      injuries: injuries + (outcome.victory ? 0 : 1),
+      glory: glory + (outcome.victory ? 3 : 1) + (eliteMadchen ? MADCHEN_CONTRACT_GLORY_BONUS : 0),
+      bloodlust: Math.max(0, bloodlust - (outcome.victory ? 45 : 25)),
     };
   });
 
   return {
     ...campaign,
     warProfessionals: next,
-    dinarii: campaign.dinarii + purse,
+    dinarii: (Number.isFinite(campaign.dinarii) ? campaign.dinarii : 0) + purse,
     markusBriefing: `${outcome.victory ? 'Victory' : 'Defeat'} on the sand. ${names.join(', ')} settled a contract (+${purse} DA).`,
   };
 }
@@ -134,21 +180,33 @@ export function settleWarProfessionContracts(
 export function stepWarProfessions(campaign: CampaignState): CampaignState {
   const list = campaign.warProfessionals ?? [];
   if (list.length === 0) return campaign;
-  let state = campaign;
-  for (const prof of list) {
-    if (prof.status !== 'active') continue;
-    const bloodlust = Math.min(100, prof.bloodlust + WAR_BLOODLUST_IDLE_GAIN);
-    state = {
-      ...state,
-      warProfessionals: (state.warProfessionals ?? []).map((p) =>
-        p.id === prof.id ? { ...p, bloodlust } : p
-      ),
-      ...(bloodlust >= 100
-        ? {
-            markusBriefing: `${prof.name} is at full bloodlust and ready for a 3D AP contract. No bout was auto-resolved.`,
-          }
-        : {}),
-    };
-  }
-  return state;
+  let changed = false;
+  const next = list.map((prof) => {
+    if (prof.status !== 'active') return prof;
+    // A consort or heir who has died, been exiled or been cast to the beasts
+    // can no longer answer a contract — close the ledger instead of accruing
+    // readiness for a fighter who no longer exists.
+    if (!professionalTargetExists(campaign, prof)) {
+      changed = true;
+      return { ...prof, status: 'dead' as const };
+    }
+    const current = Number.isFinite(prof.bloodlust) ? Math.max(0, prof.bloodlust) : 0;
+    const bloodlust = Math.min(100, current + WAR_BLOODLUST_IDLE_GAIN);
+    if (bloodlust === current) return prof;
+    changed = true;
+    return { ...prof, bloodlust };
+  });
+  const ready = next.filter((p) => p.status === 'active' && p.bloodlust >= 100);
+  if (!changed && ready.length === 0) return campaign;
+  return {
+    ...campaign,
+    warProfessionals: next,
+    ...(ready.length > 0
+      ? {
+          markusBriefing: `${ready.map((p) => p.name).join(', ')} ${
+            ready.length === 1 ? 'is' : 'are'
+          } at full bloodlust and ready for a 3D AP contract. No bout was auto-resolved.`,
+        }
+      : {}),
+  };
 }

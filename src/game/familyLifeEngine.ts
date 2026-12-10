@@ -13,8 +13,17 @@ import type {
 } from './types';
 import { recordDeed } from './deedsEngine';
 import { canUseStageGatedFeature } from './actionGating';
+import { initialSpouseState, moodForGrievance } from './spouseDynamics';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const finite = (value: unknown, fallback = 0): number =>
+  typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+
+/** A content spouse contributes a periodic household stipend (DA + Dominance). */
+const CONTENT_SPOUSE_DA = 20;
+const CONTENT_SPOUSE_DOMINANCE = 1;
+const CONTENT_SPOUSE_CADENCE = 3;
+const CONTENT_SPOUSE_MAX_GRIEVANCE = 20;
 
 function hashInt(n: number): number {
   let x = n | 0;
@@ -137,19 +146,20 @@ export function stepFamilyLife(campaign: CampaignState): CampaignState {
     }
   }
 
-  // Addictions drift with neglect and available vice.
-  if (next.spouseState) {
+  // Addictions drift with neglect and available vice — but not for a consort
+  // who has fled the house or is under asylum care.
+  if (next.spouseState && !next.spouseState.runaway && !next.spouseState.committedToAsylum) {
     const spouse = next.autonomousAgents.find((a) => a.id === next.dynasty.spouseAgentId);
-    const unhappy = (next.spouseState.grievance ?? 0) >= 55;
+    const unhappy = finite(next.spouseState.grievance) >= 55;
     const drinkAvailable = Boolean(next.tavernState);
     const viceAvailable = Boolean(next.viceState && next.viceState.comfortDistrict);
     const alcoholism = clamp(
-      (next.spouseState.alcoholism ?? 0) + (unhappy && drinkAvailable ? 3 : 0) + (unhappy ? 1 : 0),
+      finite(next.spouseState.alcoholism) + (unhappy && drinkAvailable ? 3 : 0) + (unhappy ? 1 : 0),
       0,
       100
     );
     const drugAddiction = clamp(
-      (next.spouseState.drugAddiction ?? 0) + (unhappy && viceAvailable ? 2 : 0),
+      finite(next.spouseState.drugAddiction) + (unhappy && viceAvailable ? 2 : 0),
       0,
       100
     );
@@ -163,6 +173,46 @@ export function stepFamilyLife(campaign: CampaignState): CampaignState {
         : next.autonomousAgents,
     };
   }
+
+  // Heirs inherit the household's habits: sustained neglect or an open vice
+  // district draws them toward the bottle and the chemist's vial exactly as it
+  // does the consort (docs/family-relationships.md §III.1).
+  if (next.dynasty.heirs.length > 0 && (next.tavernState || next.viceState)) {
+    const householdUnhappy = finite(next.spouseState?.grievance) >= 55;
+    const drinkAvailable = Boolean(next.tavernState);
+    const viceOpen = Boolean(next.viceState && next.viceState.comfortDistrict);
+    next = {
+      ...next,
+      dynasty: {
+        ...next.dynasty,
+        heirs: next.dynasty.heirs.map((h) => {
+          if (!householdUnhappy && finite(h.affinity, 50) >= 20) return h;
+          return {
+            ...h,
+            alcoholism: clamp(finite(h.alcoholism) + (drinkAvailable ? 1 : 0), 0, 100),
+            drugAddiction: clamp(finite(h.drugAddiction) + (viceOpen ? 1 : 0), 0, 100),
+          };
+        }),
+      },
+    };
+  }
+
+  // A content consort is an asset: periodic household income and quiet standing.
+  const consort = next.spouseState;
+  if (
+    consort &&
+    !consort.runaway &&
+    !consort.committedToAsylum &&
+    finite(consort.grievance) <= CONTENT_SPOUSE_MAX_GRIEVANCE &&
+    next.cycle % CONTENT_SPOUSE_CADENCE === 0
+  ) {
+    next = {
+      ...next,
+      dinarii: next.dinarii + CONTENT_SPOUSE_DA,
+      dominance: clamp(next.dominance + CONTENT_SPOUSE_DOMINANCE, 0, 100),
+    };
+  }
+
   next = {
     ...next,
     familyGoals: goals,
@@ -271,7 +321,7 @@ export function generateHouseholdEvent(campaign: CampaignState): HouseholdEvent 
         {
           id: 'behavior_treat',
           label: 'Arrange Treatment (50 DA)',
-          effectHint: '−50 DA · +12 Affinity · +6 Ethics',
+          effectHint: '−50 DA · +12 Affinity · +6 Ethics · addiction −6',
           dinariiDelta: -50,
           affinityDelta: 12,
           ethicalDelta: 6,
@@ -289,7 +339,7 @@ export function generateHouseholdEvent(campaign: CampaignState): HouseholdEvent 
         {
           id: 'behavior_indulge',
           label: 'Join Them',
-          effectHint: '−30 DA · −10 Ethics · +4 Affinity',
+          effectHint: '−30 DA · −10 Ethics · +4 Affinity · addiction +4',
           dinariiDelta: -30,
           affinityDelta: 4,
           ethicalDelta: -10,
@@ -420,6 +470,19 @@ export function generateHouseholdEvent(campaign: CampaignState): HouseholdEvent 
   };
 }
 
+/** The addiction shift a behavioural incident's resolution applies to the household. */
+function behaviorAddictionDeltas(
+  kind: HouseholdEventKind,
+  choiceId: string
+): { alcoholism: number; drugAddiction: number } {
+  if (kind !== 'behavior') return { alcoholism: 0, drugAddiction: 0 };
+  // Treatment and discipline break the habit; indulgence deepens it.
+  if (choiceId === 'behavior_treat') return { alcoholism: -6, drugAddiction: -6 };
+  if (choiceId === 'behavior_discipline') return { alcoholism: -5, drugAddiction: -5 };
+  if (choiceId === 'behavior_indulge') return { alcoholism: 4, drugAddiction: 5 };
+  return { alcoholism: 0, drugAddiction: 0 };
+}
+
 export function resolveHouseholdEvent(
   campaign: CampaignState,
   eventId: string,
@@ -454,6 +517,7 @@ export function resolveHouseholdEvent(
 
   // Apply affinity and goal movement.
   const affinityDelta = choice.affinityDelta;
+  const addiction = behaviorAddictionDeltas(event.kind, choice.id);
   const heir = campaign.dynasty.heirs.find((h) => h.name === event.speakerName);
   const spouseAgent = campaign.autonomousAgents.find((a) => a.name === event.speakerName);
   if (heir) {
@@ -467,14 +531,17 @@ export function resolveHouseholdEvent(
                 ...h,
                 affinity: clamp(h.affinity + affinityDelta, -100, 100),
                 psyche: clamp((h.psyche ?? 60) + (affinityDelta > 0 ? 2 : -3), 0, 100),
-                alcoholism: clamp((h.alcoholism ?? 0) + (event.kind === 'behavior' && choice.id !== 'behavior_treat' ? 4 : 0), 0, 100),
-                drugAddiction: clamp((h.drugAddiction ?? 0) + (event.kind === 'behavior' && choice.id === 'behavior_indulge' ? 5 : 0), 0, 100),
+                alcoholism: clamp(finite(h.alcoholism) + addiction.alcoholism, 0, 100),
+                drugAddiction: clamp(finite(h.drugAddiction) + addiction.drugAddiction, 0, 100),
               }
             : h
         ),
       },
     };
   } else if (spouseAgent) {
+    const spouseGrievance = next.spouseState
+      ? clamp(finite(next.spouseState.grievance) + (affinityDelta > 0 ? -8 : affinityDelta < 0 ? 6 : 0), 0, 100)
+      : 0;
     next = {
       ...next,
       autonomousAgents: next.autonomousAgents.map((a) =>
@@ -482,17 +549,18 @@ export function resolveHouseholdEvent(
           ? {
               ...a,
               relationship: { ...a.relationship, affinity: clamp(a.relationship.affinity + affinityDelta, -100, 100), lastInteraction: choice.outcomeText },
-              alcoholism: clamp((a.alcoholism ?? 0) + (event.kind === 'behavior' && choice.id !== 'behavior_treat' ? 4 : 0), 0, 100),
-              drugAddiction: clamp((a.drugAddiction ?? 0) + (event.kind === 'behavior' && choice.id === 'behavior_indulge' ? 5 : 0), 0, 100),
+              alcoholism: clamp(finite(a.alcoholism) + addiction.alcoholism, 0, 100),
+              drugAddiction: clamp(finite(a.drugAddiction) + addiction.drugAddiction, 0, 100),
             }
           : a
       ),
       spouseState: next.spouseState
         ? {
             ...next.spouseState,
-            grievance: clamp(next.spouseState.grievance - (affinityDelta > 0 ? 8 : -6), 0, 100),
-            alcoholism: clamp((next.spouseState.alcoholism ?? 0) + (event.kind === 'behavior' && choice.id !== 'behavior_treat' ? 4 : 0), 0, 100),
-            drugAddiction: clamp((next.spouseState.drugAddiction ?? 0) + (event.kind === 'behavior' && choice.id === 'behavior_indulge' ? 5 : 0), 0, 100),
+            grievance: spouseGrievance,
+            mood: moodForGrievance(spouseGrievance),
+            alcoholism: clamp(finite(next.spouseState.alcoholism) + addiction.alcoholism, 0, 100),
+            drugAddiction: clamp(finite(next.spouseState.drugAddiction) + addiction.drugAddiction, 0, 100),
           }
         : next.spouseState,
     };
@@ -526,6 +594,8 @@ export function brawlHouseholdMember(
   if (target === 'spouse') {
     const agentId = campaign.dynasty.spouseAgentId;
     if (!agentId || !campaign.dynasty.spouseName) return { state: campaign, ok: false, message: 'No spouse to strike.' };
+    const spouseState = campaign.spouseState ?? initialSpouseState();
+    const strikeGrievance = clamp(finite(spouseState.grievance) + 14, 0, 100);
     let next: CampaignState = {
       ...campaign,
       ethicalScore: clamp(campaign.ethicalScore - 10, -100, 100),
@@ -538,9 +608,12 @@ export function brawlHouseholdMember(
             }
           : a
       ),
-      spouseState: campaign.spouseState
-        ? { ...campaign.spouseState, grievance: clamp(campaign.spouseState.grievance + 14, 0, 100), abuseHousehold: true }
-        : campaign.spouseState,
+      spouseState: {
+        ...spouseState,
+        grievance: strikeGrievance,
+        mood: moodForGrievance(strikeGrievance),
+        abuseHousehold: true,
+      },
       markusBriefing: 'The household heard the blow. ' + campaign.dynasty.spouseName + ' will not forget it.',
     };
     next = recordDeed(next, 'spouse_beater', 'Struck ' + campaign.dynasty.spouseName + ' in the Domus.');

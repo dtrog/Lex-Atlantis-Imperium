@@ -209,12 +209,15 @@ export function stepAuthorityLife(campaign: CampaignState): CampaignState {
         kind = 'scandal';
       }
     } else if (kind === 'ambition') {
+      // A truncated save can omit `activeMission`; the ambition would then only
+      // write NaN into the mission track. Guard before mutating.
+      const mission = agent.activeMission;
+      const missionProgress = Number.isFinite(mission?.progress) ? mission!.progress : 0;
       updatedAgent = {
         ...agent,
-        activeMission: {
-          ...agent.activeMission,
-          progress: clamp(agent.activeMission.progress + 9, 0, 100),
-        },
+        activeMission: mission
+          ? { ...mission, progress: clamp(missionProgress + 9, 0, 100) }
+          : mission,
         currentActivity: 'Advancing a private ambition: ' + (agent.ambition ?? 'a seat at the table') + '.',
       };
       incidents.push(
@@ -273,10 +276,10 @@ export function officeAlignmentWarning(
 ): string | null {
   if (!requirement || requirement === 'any') return null;
   if (requirement === 'wicked' && campaign.ethicalScore > -15) {
-    return 'This office expects a wicked holder. Your ethical score is too merciful; suspicion will rise.';
+    return 'This wicked office (Executioner, Torturer) requires an ethical score of ≤ −15; yours is too merciful for investiture.';
   }
   if (requirement === 'benevolent' && campaign.ethicalScore < 15) {
-    return 'This office expects a benevolent holder. Your ethical score is too cruel; suspicion will rise.';
+    return 'This benevolent office (Diplomat, Psychiatrist) requires an ethical score of ≥ 15; yours is too cruel for investiture.';
   }
   return null;
 }

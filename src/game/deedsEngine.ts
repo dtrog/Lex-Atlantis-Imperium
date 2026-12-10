@@ -60,8 +60,15 @@ export function recordDeed(
 
 /** Notoriety 0-100, derived from the weight of unethical deeds. */
 export function computeNotorietyFromDeeds(deeds: DeedEntry[]): number {
-  const raw = (deeds ?? []).reduce((sum, d) => sum + Math.max(0, -d.ethical), 0);
-  return clamp(Math.round(raw / 2), 0, 100);
+  // Imported saves are only structurally validated, so a deed can carry a
+  // non-numeric weight. Ignore it rather than poisoning Notoriety (and the
+  // derived Opposition index) with NaN.
+  const raw = (deeds ?? []).reduce(
+    (sum, d) => sum + (Number.isFinite(d?.ethical) ? Math.max(0, -(d.ethical as number)) : 0),
+    0
+  );
+  const value = Number.isFinite(raw) ? Math.round(raw / 2) : 0;
+  return clamp(value, 0, 100);
 }
 
 /** The set of brands (epithets) earned from unethical deeds, minus any officially cleared stigmas. */

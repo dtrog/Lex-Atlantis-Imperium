@@ -56,6 +56,29 @@ test('Formal Audiences with Imperator and Councils resolve ambitions, law change
   assert.equal(missionAud.commissionedMission?.missionType, 'assassination');
 });
 
+test('applyAudienceOutcome ignores non-finite deltas instead of poisoning campaign arithmetic', () => {
+  const state = createInitialCampaign(PROFILE);
+  const outcome = buildFallbackAudienceOutcome(
+    state,
+    'imperator',
+    'ambitions',
+    'Grant me a stipend.'
+  );
+  const malformed = {
+    ...outcome,
+    dominanceDelta: Number.NaN,
+    dinariiDelta: Number.NaN,
+    ethicalDelta: Number.NaN,
+  };
+  const next = applyAudienceOutcome(state, malformed);
+  assert.equal(next.dinarii, state.dinarii, 'treasury is unchanged by a NaN delta');
+  assert.equal(next.dominance, state.dominance, 'dominance is unchanged by a NaN delta');
+  assert.equal(next.ethicalScore, state.ethicalScore, 'ethics are unchanged by a NaN delta');
+  assert.ok(Number.isFinite(next.dinarii));
+  assert.ok(Number.isFinite(next.dominance));
+  assert.ok(Number.isFinite(next.ethicalScore));
+});
+
 test('the audience fallback reflects the Imperator temperament back at the player', () => {
   const benevolent = buildFallbackAudienceOutcome(
     { ...createInitialCampaign(PROFILE), imperatorWickedness: -80 },

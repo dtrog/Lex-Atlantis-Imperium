@@ -6,6 +6,7 @@ import {
   MARKUS_TIER_LABELS,
   MARKUS_TIER_THRESHOLDS,
   defaultMarkusAttention,
+  forceMarkusTakeover,
   latestMarkusTutorLine,
   markusCompetence,
   markusTierForScore,
@@ -150,4 +151,44 @@ test('Markus takes over on his own initiative at the tutoring threshold', () => 
   const again = stepMarkusTutor(after);
   assert.equal(again.markusTakeover?.cycle, after.markusTakeover?.cycle);
   assert.equal(again.profile.companionId, 'markus');
+});
+
+test('a sovereign who chose Markus at creation gets the reveal, not a fake termination', () => {
+  const chosen: CampaignState = {
+    ...createInitialCampaign({ ...PROFILE, companionId: 'markus' }),
+    dominance: 55, // tier 2
+  };
+  const after = stepMarkusTutor(chosen);
+  assert.equal(after.profile.companionId, 'markus');
+  assert.equal(after.markusAttention?.takenOver, true);
+  assert.equal(after.markusTakeover?.previousCompanionId, 'markus');
+  assert.doesNotMatch(after.markusBriefing, /terminated mid-word/i, 'there was no construct to terminate');
+  assert.match(after.markusBriefing, /chosen|already chose me/i);
+  assert.match(after.markusBriefing, /behind the Public Throne/i);
+});
+
+test('legacy saves with only markusTakeover never relive the takeover', () => {
+  const legacy: CampaignState = {
+    ...base(),
+    dominance: 55,
+    profile: { ...base().profile, companionId: 'markus' },
+    markusTakeover: { cycle: 3, previousCompanionId: 'sentinel' },
+  };
+  const stepped = stepMarkusTutor(legacy);
+  assert.equal(stepped.markusTakeover, legacy.markusTakeover, 'no second takeover event');
+  assert.equal(stepped.markusAttention?.takenOver, true, 'the attention flag is repaired');
+  assert.ok(Number.isFinite(stepped.markusAttention?.tier), 'the tier is restored to at least Tutored');
+  assert.ok((stepped.markusAttention?.tier ?? 0) >= 2);
+  assert.equal(stepped.markusTutorFeed?.length ?? 0, 0, 'no duplicate tutor line fires');
+});
+
+test('forceMarkusTakeover also repairs a corrupted companion seat after takeover', () => {
+  const corrupted: CampaignState = {
+    ...base(),
+    profile: { ...base().profile, companionId: 'sentinel' },
+    markusAttention: { ...defaultMarkusAttention(), tier: 2, takenOver: true },
+  };
+  const repaired = forceMarkusTakeover(corrupted);
+  assert.equal(repaired.profile.companionId, 'markus');
+  assert.equal(repaired.markusAttention?.takenOver, true);
 });

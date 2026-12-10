@@ -11,6 +11,13 @@ import { depositAtrocityDebt } from './atrocityDebt';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/** Treat undefined/NaN/Infinity as a safe fallback so corrupt captives cannot mint NaN DA. */
+const num = (v: unknown, fallback = 0): number =>
+  typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+
+/** Stable note prefix marking a graded torture act (see `applyTortureAct` cooldown). */
+const TORTURE_ACT_NOTE_PREFIX = 'Performed a torture act';
+
 export interface TortureTechnique {
   id: string;
   name: string;
@@ -56,7 +63,7 @@ export function capturePrisoner(
     originNationName: nation.name,
     source,
     capturedCycle: campaign.cycle,
-    infoValue: clamp(20 + nation.regulatoryGrip + idx * 3, 20, 100),
+    infoValue: clamp(20 + num(nation.regulatoryGrip) + idx * 3, 20, 100),
     broken: false,
   };
   return {
@@ -81,7 +88,8 @@ export function interrogatePrisoner(
     return { state: campaign, ok: false, message: `Requires the office of ${technique.requiresOffice.replace(/_/g, ' ')}.` };
   }
 
-  const intel = Math.round(prisoner.infoValue * technique.infoYield);
+  const infoValue = clamp(num(prisoner.infoValue, 20), 0, 100);
+  const intel = Math.round(infoValue * technique.infoYield);
   const officeBonus = campaign.currentOfficeId === 'interrogator' || campaign.currentOfficeId === 'torturer' ? 1.5 : 1;
   const coercive = technique.coercive === true;
   // Coercive techniques loosen tongues, not truths: the intel they yield is
@@ -97,7 +105,7 @@ export function interrogatePrisoner(
     markusBriefing: `${prisoner.name} broke under ${technique.name} and yielded ${reward} DA in intelligence.${coercive ? ' The intel is unreliable — pain loosens tongues, not truths.' : ''} The court notes the method.`,
   };
   if (coercive) {
-    state = depositAtrocityDebt(state, 'torture', prisoner.infoValue, `Interrogated ${prisoner.name} with ${technique.name}.`);
+    state = depositAtrocityDebt(state, 'torture', infoValue, `Interrogated ${prisoner.name} with ${technique.name}.`);
   }
   state = recordDeed(state, 'torture', `Interrogated ${prisoner.name} with ${technique.name}.`);
   return {
@@ -154,9 +162,12 @@ export function beastInterrogation(
   if (!beast) return { state: campaign, ok: false, message: 'Beast not found.' };
   if (!beast.tamed) return { state: campaign, ok: false, message: 'Tame the beast first.' };
 
-  const bred = (beast.generation ?? 0) >= 1 || (beast.mutations ?? []).length > 0;
-  const terror = beast.stats.attack + (beast.mutations?.length ?? 0) * 5 + (beast.generation ?? 0) * 3;
-  const intel = Math.round(prisoner.infoValue * (1 + terror / 100) * (bred ? 1.4 : 1));
+  const mutations = Array.isArray(beast.mutations) ? beast.mutations : [];
+  const generation = Math.max(0, num(beast.generation));
+  const bred = generation >= 1 || mutations.length > 0;
+  const terror = Math.max(0, num(beast.stats?.attack)) + mutations.length * 5 + generation * 3;
+  const infoValue = clamp(num(prisoner.infoValue, 20), 0, 100);
+  const intel = Math.round(infoValue * (1 + terror / 100) * (bred ? 1.4 : 1));
   const officeBonus = campaign.currentOfficeId === 'interrogator' || campaign.currentOfficeId === 'torturer' ? 1.4 : 1;
   const reward = Math.round(intel * 2.2 * officeBonus);
 
@@ -248,6 +259,15 @@ export function applyTortureAct(
   const nation = campaign.nations.find((n) => n.id === targetNationId);
   if (!nation) return { state: campaign, ok: false, message: 'Choose a target nation.' };
 
+  // One graded act per cycle: a repeat call would otherwise mint unlimited DA.
+  if (
+    (campaign.deeds ?? []).some(
+      (d) => d.kind === 'torture' && d.cycle === campaign.cycle && (d.note ?? '').startsWith(TORTURE_ACT_NOTE_PREFIX)
+    )
+  ) {
+    return { state: campaign, ok: false, message: 'Only one graded torture act may be performed per cycle.' };
+  }
+
   const grade = sanitizeTortureActGrade(result);
   const w = clamp(Math.round(grade.wickedness), 0, 100);
   const reward = Math.round(grade.dinariiReward);
@@ -277,6 +297,6 @@ export function applyTortureAct(
     ),
     markusBriefing: grade.speech,
   };
-  state = recordDeed(state, 'torture', `Performed a torture act of wickedness ${w} against ${nation.name}.`);
+  state = recordDeed(state, 'torture', `${TORTURE_ACT_NOTE_PREFIX} of wickedness ${w} against ${nation.name}.`);
   return { state, ok: true, message: `Act graded at wickedness ${w}/100 (+${reward} DA).` };
 }

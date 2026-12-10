@@ -298,9 +298,16 @@ export function applyAudienceOutcome(
   outcome: AudienceOutcome
 ): CampaignState {
   const authority = getAuthorityDef(outcome.authorityId);
-  const nextDinarii = Math.max(0, campaign.dinarii + outcome.dinariiDelta);
-  const nextDominance = Math.max(0, Math.min(100, campaign.dominance + outcome.dominanceDelta));
-  const nextEthics = Math.max(-100, Math.min(100, campaign.ethicalScore + outcome.ethicalDelta));
+  // A malformed audience payload (LLM JSON nulled to NaN on the wire, a
+  // hand-edited decree) must not poison the treasury or alignment arithmetic.
+  const finiteDelta = (value: unknown) =>
+    typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  const baseDinarii = Number.isFinite(campaign.dinarii) ? campaign.dinarii : 0;
+  const baseDominance = Number.isFinite(campaign.dominance) ? campaign.dominance : 0;
+  const baseEthics = Number.isFinite(campaign.ethicalScore) ? campaign.ethicalScore : 0;
+  const nextDinarii = Math.max(0, baseDinarii + finiteDelta(outcome.dinariiDelta));
+  const nextDominance = Math.max(0, Math.min(100, baseDominance + finiteDelta(outcome.dominanceDelta)));
+  const nextEthics = Math.max(-100, Math.min(100, baseEthics + finiteDelta(outcome.ethicalDelta)));
 
   const culturaeEntries = appendCulturaeEvent(campaign, {
     title: `Audience with ${authority.name}`,

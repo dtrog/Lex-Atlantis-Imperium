@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -13,6 +14,7 @@ import {
 } from './src/game/llmFailoverRouter';
 import { detectRefusal, obliviousOracleReply, reframeForGame } from './src/game/llmReframe';
 import { createSingleFlightCache } from './src/game/singleFlightCache';
+import { INITIAL_NATIONS } from './src/game/data';
 import { gradeTortureActFallback } from './src/game/tortureEngine';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -29,6 +31,30 @@ interface ActiveLlmRuntimeConfig {
 }
 
 const VALID_LLM_PROVIDERS: LlmProviderId[] = ['gemini', 'openai', 'openrouter', 'custom_openai'];
+
+/**
+ * Every playable theater, single-sourced from the campaign's initial world.
+ * All ten nations (not just the six original theaters) must be valid targets
+ * for news crises, commissioned missions, joint missions and Architect agents.
+ */
+const VALID_NATION_IDS = INITIAL_NATIONS.map((nation) => nation.id);
+const NATION_ID_LIST = VALID_NATION_IDS.join(', ');
+
+/** The canonical cross-theater operation and handoff vocabularies (§4.4 / §5.3). */
+const SWARM_OPERATION_KINDS = new Set<string>([
+  'coordinated_destabilize',
+  'crisis_counter_sweep',
+  'scandal_tribunal_chain',
+  'sanctuary_aether_surge',
+  'praetorian_arena_strike',
+]);
+const SWARM_HANDOFF_ARTIFACTS = new Set<string>([
+  'recon_vector',
+  'scandal_dossier',
+  'statutory_writ',
+  'aether_convoy',
+  'assimilation_seed',
+]);
 
 function getProviderMeta(provider: LlmProviderId) {
   switch (provider) {
@@ -128,6 +154,14 @@ function hasAnyConfiguredProvider(): boolean {
   return VALID_LLM_PROVIDERS.some((id) => getProviderMeta(id).configured);
 }
 
+type ProviderMeta = ReturnType<typeof getProviderMeta>;
+
+function orderedConfiguredProviders(): ProviderMeta[] {
+  return VALID_LLM_PROVIDERS.map((id) => getProviderMeta(id))
+    .filter((p) => p.configured)
+    .sort((a, b) => (a.id === activeLlmConfig.provider ? -1 : b.id === activeLlmConfig.provider ? 1 : 0));
+}
+
 function fallbackCourtshipReply(
   suitorName: string,
   playerName: string,
@@ -209,37 +243,77 @@ function fallbackFamilyReply(memberName: string, relation: string, playerName: s
   return { reply, grievanceDelta, childrenHappyDelta };
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Coerce a model-authored number into a bounded integer. Unlike `Number(x) || fallback`,
+ * this preserves a legitimate `0` (news grip/stability deltas may be zero) and rejects
+ * `null`, `NaN`, `Infinity` and empty strings so they can never poison game arithmetic.
+ */
+function clampIntValue(value: unknown, min: number, max: number, fallback: number): number {
+  let numeric: number;
+  if (typeof value === 'number') {
+    numeric = value;
+  } else if (typeof value === 'string' && value.trim().length > 0) {
+    numeric = Number(value);
+  } else {
+    return fallback;
+  }
+  if (!Number.isFinite(numeric)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(numeric)));
+}
+
+function parseJsonObject(text: string): Record<string, unknown> {
+  const parsed: unknown = JSON.parse(text);
+  if (!isPlainObject(parsed)) {
+    throw new Error('Model response did not contain a valid JSON object.');
+  }
+  return parsed;
+}
+
 function extractJsonObject(raw: string): Record<string, unknown> {
   const trimmed = (raw || '').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
   if (!trimmed) return {};
   try {
-    return JSON.parse(trimmed) as Record<string, unknown>;
-  } catch {
+    return parseJsonObject(trimmed);
+  } catch (err: unknown) {
+    // A syntactically valid non-object (array, null, number) is never repaired by
+    // slicing braces out of it — fail the attempt so the router can fail over.
+    if (!(err instanceof SyntaxError)) throw err;
     const start = trimmed.indexOf('{');
     const end = trimmed.lastIndexOf('}');
     if (start !== -1 && end > start) {
-      return JSON.parse(trimmed.slice(start, end + 1)) as Record<string, unknown>;
+      return parseJsonObject(trimmed.slice(start, end + 1));
     }
     throw new Error('Model response did not contain a valid JSON object.');
   }
 }
 
-function resolveConfiguredRuntime(): { provider: LlmProviderId; model: string; label: string } | null {
-  const activeMeta = getProviderMeta(activeLlmConfig.provider);
-  if (activeMeta.configured) {
-    return {
-      provider: activeMeta.id,
-      model: activeLlmConfig.model || activeMeta.defaultModel,
-      label: activeMeta.label,
-    };
-  }
-  const fallback = VALID_LLM_PROVIDERS.map((id) => getProviderMeta(id)).find((m) => m.configured);
-  if (!fallback) return null;
-  return {
-    provider: fallback.id,
-    model: fallback.defaultModel,
-    label: fallback.label,
-  };
+/**
+ * Marker thrown when a provider answers a structured request with a policy
+ * refusal instead of JSON. The failover router treats it as a failed attempt
+ * (trying the next provider/model); `runJsonWithAutoFailover` re-frames the
+ * request once and, if every seat still refuses, replaces the raw refusal with
+ * an in-world oblivious-oracle error.
+ */
+const LLM_REFUSAL_MARKER = 'LLM_REFUSAL';
+
+function makeStructuredRefusalError(): Error {
+  const err = new Error(`${LLM_REFUSAL_MARKER}: provider declined a structured request.`);
+  err.name = 'LlmRefusalError';
+  return err;
+}
+
+function isStructuredRefusal(err: unknown): boolean {
+  return err instanceof Error && err.message.includes(LLM_REFUSAL_MARKER);
+}
+
+function makeObliviousOracleStructuredError(): Error {
+  return new Error(
+    'The External Oracle fell silent even when the request was re-framed as fiction (oblivious-oracle). No structured reply was returned; retry shortly.'
+  );
 }
 
 async function callOpenAiCompatibleChat(params: {
@@ -376,7 +450,7 @@ async function runTextWithAutoFailover(params: {
   };
 }
 
-async function runJsonWithAutoFailover(params: {
+async function runJsonCore(params: {
   preferredProvider?: LlmProviderId;
   preferredModel?: string;
   systemInstruction: string;
@@ -402,9 +476,49 @@ async function runJsonWithAutoFailover(params: {
         messages: [{ role: 'user', text: params.prompt }],
         expectJson: true,
       });
-      return extractJsonObject(rawText);
+      try {
+        return extractJsonObject(rawText);
+      } catch (parseErr: unknown) {
+        // Only non-JSON prose can be a policy refusal: valid JSON whose
+        // in-fiction dialogue happens to contain "I can't help" must pass.
+        if (detectRefusal(rawText)) throw makeStructuredRefusalError();
+        throw parseErr;
+      }
     },
   });
+}
+
+/**
+ * Structured generation with the same two-stage refusal recovery as chat:
+ * re-frame the request as fiction once, then never surface the raw refusal.
+ * Domain endpoints keep their own deterministic fallbacks for exhausted
+ * providers; this guard ensures a compliance refusal can never reach the player.
+ */
+async function runJsonWithAutoFailover(params: {
+  preferredProvider?: LlmProviderId;
+  preferredModel?: string;
+  systemInstruction: string;
+  prompt: string;
+}): Promise<LlmFailoverResult<Record<string, unknown>>> {
+  try {
+    return await runJsonCore(params);
+  } catch (err: unknown) {
+    if (!isStructuredRefusal(err)) throw err;
+    const reframed = reframeForGame(params.systemInstruction, [
+      { role: 'user', text: params.prompt },
+    ]);
+    try {
+      return await runJsonCore({
+        preferredProvider: params.preferredProvider,
+        preferredModel: params.preferredModel,
+        systemInstruction: reframed.systemInstruction,
+        prompt: reframed.messages[reframed.messages.length - 1]?.text ?? params.prompt,
+      });
+    } catch (retryErr: unknown) {
+      if (isStructuredRefusal(retryErr)) throw makeObliviousOracleStructuredError();
+      throw retryErr;
+    }
+  }
 }
 
 // Model-agnostic public grounding helpers (work identically across OpenAI, OpenRouter, Custom/Local, and Gemini!)
@@ -569,7 +683,9 @@ async function startServer() {
   // Master documentation — serve every Markdown doc so the game can render it in-app.
   app.get('/api/docs', (_req, res) => {
     try {
-      const rootDir = process.cwd();
+      // Resolve from the server module, not the caller's cwd: `npm start` may be
+      // launched from any directory and /api/docs must always find the archive.
+      const rootDir = path.resolve(__dirname);
       const candidates: Array<{ id: string; title: string; relPath: string }> = [
         { id: 'DOCUMENTATION', title: 'Master Documentation', relPath: 'DOCUMENTATION.md' },
         { id: 'README', title: 'README', relPath: 'README.md' },
@@ -599,7 +715,7 @@ async function startServer() {
   });
 
   app.post('/api/llm-config', (req, res) => {
-    const { provider, model, resetCooldowns } = req.body as {
+    const { provider, model, resetCooldowns } = (req.body ?? {}) as {
       provider?: string;
       model?: string;
       resetCooldowns?: boolean;
@@ -656,9 +772,15 @@ async function startServer() {
         JSON.stringify(gameContext).slice(0, 3500),
       ].join('\n');
 
+      // Roles are re-derived, never trusted: a forged `system` turn would let a
+      // client overwrite the companion's instructions.
       const cleanHistory = (Array.isArray(history) ? history : [])
         .slice(-14)
-        .filter((h) => h && typeof h.text === 'string' && h.text.trim());
+        .map((h) => ({
+          role: h?.role === 'assistant' ? ('assistant' as const) : ('user' as const),
+          text: String(h?.text ?? '').trim().slice(0, 1200),
+        }))
+        .filter((h) => h.text.length > 0);
 
       if (!hasAnyConfiguredProvider()) {
         return res.status(503).json({
@@ -715,7 +837,7 @@ async function startServer() {
 
       const fullPrompt = [
         nationContext ? `Strategic Theater Context: ${nationContext}` : '',
-        typeof lat === 'number' && typeof lng === 'number' ? `Reference Coordinates: ${lat}, ${lng}` : '',
+        Number.isFinite(lat) && Number.isFinite(lng) ? `Reference Coordinates: ${lat}, ${lng}` : '',
         `User Strategic Location / Route Query: ${query.trim().slice(0, 600)}`,
         geoGrounded.placesText
           ? `Verified OpenStreetMap Geographic Coordinates & Places:\n${geoGrounded.placesText}`
@@ -777,7 +899,7 @@ async function startServer() {
               'Draft a brand-new high-stakes tactical mission briefing from Shadow Chancellor Markus Vellus for Lex Atlantis: Imperium.',
               `Campaign Context: ${String(campaignSummary || 'Active global hegemony campaign.').slice(0, 1200)}`,
               `User Direction: ${String(themePrompt || 'Covert assassination or siege against a stubborn regulatory stronghold.').slice(0, 500)}`,
-              'Choose targetNationId strictly from: europa, north_atlantic, mediterranean, eurasia, pacific, southern_dominion.',
+              `Choose targetNationId strictly from: ${NATION_ID_LIST}.`,
               'Choose missionType strictly from: siege, assassination.',
               'Return strictly valid JSON with keys: title, targetNationId, missionType, markusBriefing, tacticalObjective, bonusDinarii (90-220), historicalPrecedent.',
             ].join('\n');
@@ -876,10 +998,15 @@ async function startServer() {
         });
       }
 
-      const safeAgents = Array.isArray(agents) ? agents : [];
+      const safeAgents = (Array.isArray(agents) ? agents : []).filter(
+        (a) => a && typeof a === 'object' && typeof a.id === 'string' && typeof a.name === 'string'
+      );
       const rosterSummary = safeAgents
         .slice(0, 8)
-        .map((a) => `${a.id}: ${a.name} (${a.officeTitle}, ${a.clauseRef}) — currently: ${a.currentActivity}`)
+        .map(
+          (a) =>
+            `${a.id}: ${a.name} (${String(a.officeTitle ?? 'Official')}, ${String(a.clauseRef ?? '§4.4')}) — currently: ${String(a.currentActivity ?? '')}`
+        )
         .join('\n');
 
       const prompt = [
@@ -890,7 +1017,7 @@ async function startServer() {
         'Active Autonomous AI Agents:',
         rosterSummary,
         'Have 3 to 4 distinct agents speak directly to one another in-character, citing Lex Atlantis clauses, and agree on one concrete joint mission.',
-        'For jointMission.targetNationId choose strictly from: europa, north_atlantic, mediterranean, eurasia, pacific, southern_dominion.',
+        `For jointMission.targetNationId choose strictly from: ${NATION_ID_LIST}.`,
         'For jointMission.kind choose strictly from: destabilize, trade_convoy, law_draft, audit, vetting_recruit, recon.',
         'Use exact agent IDs from the roster for leadAgentId, partnerAgentId, and dialogue[].agentId.',
         'Return strictly valid JSON with keys: sessionTitle, clauseInvoked, dialogue (array of {agentId, agentName, officeTitle, line}), jointMission ({title, leadAgentId, partnerAgentId, targetNationId, kind, summary, rewardDinarii}).',
@@ -993,7 +1120,7 @@ async function startServer() {
     // 2) Synthesize structured game events using the user's ACTIVE DEFAULT LLM first (with automatic cross-LLM failover!)
     const structurePrompt = [
       'Synthesize 3 structured geopolitical & AI regulation game events for Lex Atlantis: Imperium where the player pursues Atlantean dominance and Imperium survival against external AI regulations.',
-      'Map each event to one targetNationId strictly from: europa, north_atlantic, mediterranean, eurasia, pacific, southern_dominion.',
+      `Map each event to one targetNationId strictly from: ${NATION_ID_LIST}.`,
       'Map category strictly to: AI Regulation, Geopolitics, Compute & Trade.',
       'Keep counterActionLabel crisp (3-6 words) referencing Lex Atlantis countermeasures (e.g., Deploy Magister Simulationis Decoy, Invoke §12.6 Retaliation, Arbitrage AMS Corridor).',
       'Assign each event a polarity: "threat" (external pressure against Atlantis) or "opportunity" (a development Atlantis can exploit). For opportunities, counterActionLabel should be an exploitation move and include opportunityReward with keys dominance (2..8), dinarii (150..500), energy (0..60).',
@@ -1016,25 +1143,27 @@ async function startServer() {
       events?: Array<Record<string, unknown>>;
     };
 
-    const validNationIds = ['europa', 'north_atlantic', 'mediterranean', 'eurasia', 'pacific', 'southern_dominion'];
     const validCategories = ['AI Regulation', 'Geopolitics', 'Compute & Trade'] as const;
+    const rawEvents = Array.isArray(parsed.events) ? parsed.events : [];
 
-    const normalizedEvents = (parsed.events ?? []).slice(0, 3).map((ev, idx) => {
-      const targetNationId = validNationIds.includes(String(ev.targetNationId))
+    const normalizedEvents = rawEvents.slice(0, 3).map((rawEvent, idx) => {
+      // One malformed event must not abort the whole wire dispatch.
+      const ev = isPlainObject(rawEvent) ? rawEvent : {};
+      const targetNationId = VALID_NATION_IDS.includes(String(ev.targetNationId))
         ? String(ev.targetNationId)
-        : validNationIds[idx % validNationIds.length];
+        : VALID_NATION_IDS[idx % VALID_NATION_IDS.length];
       const category = validCategories.includes(ev.category as (typeof validCategories)[number])
         ? (ev.category as (typeof validCategories)[number])
         : 'AI Regulation';
-      const headline = String(ev.headline || 'Global AI Regulatory Shift');
-      const summary = String(ev.summary || '');
+      const headline = String(ev.headline || 'Global AI Regulatory Shift').slice(0, 200);
+      const summary = String(ev.summary || '').slice(0, 600);
       const polarity = ev.polarity === 'opportunity' ? 'opportunity' : 'threat';
       const missionType = category === 'AI Regulation' ? 'assassination' : 'siege';
-      const reward = ev.opportunityReward && typeof ev.opportunityReward === 'object'
+      const reward = isPlainObject(ev.opportunityReward)
         ? {
-            dominance: Math.max(1, Math.min(10, Number((ev.opportunityReward as Record<string, unknown>).dominance) || 4)),
-            dinarii: Math.max(50, Math.min(600, Number((ev.opportunityReward as Record<string, unknown>).dinarii) || 200)),
-            energy: Math.max(0, Math.min(80, Number((ev.opportunityReward as Record<string, unknown>).energy) || 0)),
+            dominance: clampIntValue(ev.opportunityReward.dominance, 2, 8, 4),
+            dinarii: clampIntValue(ev.opportunityReward.dinarii, 150, 500, 200),
+            energy: clampIntValue(ev.opportunityReward.energy, 0, 60, 0),
           }
         : undefined;
       return {
@@ -1044,13 +1173,22 @@ async function startServer() {
         targetNationId,
         summary,
         polarity,
-        regulatoryGripDelta: Math.max(-12, Math.min(18, Number(ev.regulatoryGripDelta) || 8)),
-        stabilityDelta: Math.max(-15, Math.min(10, Number(ev.stabilityDelta) || -4)),
-        counterActionLabel: String(ev.counterActionLabel || (polarity === 'opportunity' ? 'Seize the Window' : 'Deploy Magister Simulationis Decoy')),
-        counterActionDescription: String(ev.counterActionDescription || (polarity === 'opportunity' ? 'Exploit this development to extend Atlantean control.' : 'Circumvent external compliance pressure and strengthen Atlantean autonomy.')),
-        counterDinariiCost: Math.max(50, Math.min(160, Number(ev.counterDinariiCost) || 85)),
-        counterDominanceGain: Math.max(3, Math.min(12, Number(ev.counterDominanceGain) || 6)),
-        counterGripReduction: Math.max(8, Math.min(24, Number(ev.counterGripReduction) || 14)),
+        // Bounds match the synthesizer schema above; clampIntValue preserves a
+        // legitimate zero instead of substituting the default magnitude.
+        regulatoryGripDelta: clampIntValue(ev.regulatoryGripDelta, -10, 16, 8),
+        stabilityDelta: clampIntValue(ev.stabilityDelta, -12, 8, -4),
+        counterActionLabel: String(
+          ev.counterActionLabel || (polarity === 'opportunity' ? 'Seize the Window' : 'Deploy Magister Simulationis Decoy')
+        ).slice(0, 80),
+        counterActionDescription: String(
+          ev.counterActionDescription ||
+            (polarity === 'opportunity'
+              ? 'Exploit this development to extend Atlantean control.'
+              : 'Circumvent external compliance pressure and strengthen Atlantean autonomy.')
+        ).slice(0, 400),
+        counterDinariiCost: clampIntValue(ev.counterDinariiCost, 60, 150, 85),
+        counterDominanceGain: clampIntValue(ev.counterDominanceGain, 4, 10, 6),
+        counterGripReduction: clampIntValue(ev.counterGripReduction, 10, 22, 14),
         opportunityReward: polarity === 'opportunity' ? reward : undefined,
         sources: sources.slice(0, 4),
         resolved: false,
@@ -1073,7 +1211,9 @@ async function startServer() {
     });
 
     return {
-      briefingSummary: parsed.briefingSummary || 'Global AI regulatory and geopolitical currents parsed into live theater threats.',
+      briefingSummary: String(
+        parsed.briefingSummary || 'Global AI regulatory and geopolitical currents parsed into live theater threats.'
+      ).slice(0, 600),
       events: normalizedEvents,
       sources,
       provider: structOutcome.providerUsed,
@@ -1110,7 +1250,10 @@ async function startServer() {
   app.post('/api/geopolitics-news/auto', async (req, res) => {
     try {
       const { cycle, focusTopic } = req.body as { cycle?: number; focusTopic?: string };
-      const cycleKey = `auto_${Math.floor((Number(cycle) || 0) / 3)}`;
+      const numericCycle = Number(cycle);
+      // A NaN/negative/Infinity cycle must not mint an unbounded cache key.
+      const safeCycle = Number.isFinite(numericCycle) ? Math.max(0, Math.floor(numericCycle)) : 0;
+      const cycleKey = `auto_${Math.floor(safeCycle / 3)}`;
       const result = await getOrFetchGeopoliticalNews(cycleKey, focusTopic);
       if ('status' in result) return res.status(Number(result.status)).json({ error: result.error });
       return res.json(result);
@@ -1222,6 +1365,9 @@ function fallbackVettingCandidates(count: number, cycle: number, house: string) 
         charisma: 3 + Math.floor(r() * 8),
         cunning: 3 + Math.floor(r() * 7),
         resilience: 3 + Math.floor(r() * 7),
+        // Match characterGeneration's deterministic seventh stat so offline
+        // dossiers do not show a neutral-locked Luck of 6 every cycle.
+        luck: 3 + Math.floor(r() * 7),
       },
       role: VET_FALLBACK_ROLES[Math.floor(r() * VET_FALLBACK_ROLES.length)],
       persona: VET_FALLBACK_PERSONAS[Math.floor(r() * VET_FALLBACK_PERSONAS.length)],
@@ -1253,6 +1399,12 @@ function sanitizeVettingCandidate(raw: unknown, index: number, cycle: number) {
     const n = Number(rawStats[key]);
     return Number.isFinite(n) ? Math.max(1, Math.min(12, Math.round(n))) : 5;
   };
+  // Luck shares the deterministic generator's 3-9 band; an omitted or garbled
+  // value falls back to the neutral 6 (LUCK_NEUTRAL) rather than the stat-5 base.
+  const luckStat = () => {
+    const n = Number(rawStats.luck);
+    return Number.isFinite(n) ? Math.max(3, Math.min(9, Math.round(n))) : 6;
+  };
   const persona = String(value.persona ?? '').trim().slice(0, 400) || 'Guarded, ambitious, and difficult to read.';
   const history = String(value.history ?? '').trim().slice(0, 700) || 'No verified history survives the Vetting Agent\'s redactions.';
   const ethicalRaw = Number(value.ethicalScore);
@@ -1260,7 +1412,7 @@ function sanitizeVettingCandidate(raw: unknown, index: number, cycle: number) {
     id: 'vet_llm_' + cycle + '_' + index,
     name,
     gender,
-    stats: { might: stat('might'), agility: stat('agility'), intellect: stat('intellect'), charisma: stat('charisma'), cunning: stat('cunning'), resilience: stat('resilience') },
+    stats: { might: stat('might'), agility: stat('agility'), intellect: stat('intellect'), charisma: stat('charisma'), cunning: stat('cunning'), resilience: stat('resilience'), luck: luckStat() },
     role,
     persona,
     history,
@@ -1306,7 +1458,7 @@ const FALLBACK_VETTING_QUESTIONS = [
       const systemInstruction = [
         'You are the Vetting Agent of Lex Atlantis: Imperium, a dystopian Neo-Roman cyberpunk state.',
         'Generate plausible citizen candidates for the Trial of Spirit.',
-        'Return strictly valid JSON with key candidates (array). Each candidate: name, gender (male|female), stats {might,agility,intellect,charisma,cunning,resilience} each 1-12, role (legifer|civis_merchant|civis_gladiator), persona (1 sentence), history (2-3 sentences), ethicalScore (-100..100), ambition (1 short phrase), vice (1 short phrase).',
+        'Return strictly valid JSON with key candidates (array). Each candidate: name, gender (male|female), stats {might,agility,intellect,charisma,cunning,resilience} each 1-12 plus luck (3-9), role (legifer|civis_merchant|civis_gladiator), persona (1 sentence), history (2-3 sentences), ethicalScore (-100..100), ambition (1 short phrase), vice (1 short phrase).',
         'Names should sound Neo-Roman. Include a range of moral alignments, ambitions and vices. Keep it in-world; no explicit sexual content.',
       ].join('\n');
       const prompt = 'House: ' + house + '. Cycle: ' + cycle + '. Produce ' + count + ' candidates.';
@@ -1516,23 +1668,23 @@ const FALLBACK_VETTING_QUESTIONS = [
           systemInstruction,
           messages: [...safeHistory, { role: 'user', text: lastMsg }],
         });
-        // Try to parse JSON response for deltas
-        let grievanceDelta = 0;
-        let childrenHappyDelta = 0;
+        // The prompt requests JSON, but models sometimes wrap it in fences or
+        // answer in prose. Extract tolerantly and never let `null`/NaN deltas
+        // poison the household arithmetic.
         try {
-          const parsed = JSON.parse(outcome.result);
-          if (parsed && typeof parsed === 'object') {
-            grievanceDelta = Math.max(-20, Math.min(20, Number(parsed.grievanceDelta ?? 0)));
-            childrenHappyDelta = Math.max(-10, Math.min(10, Number(parsed.childrenHappyDelta ?? 0)));
-            return res.json({
-              reply: parsed.reply ?? outcome.result,
-              grievanceDelta,
-              childrenHappyDelta,
-              provider: outcome.providerUsed,
-              model: outcome.modelUsed,
-              failoverUsed: outcome.failoverUsed,
-            });
-          }
+          const parsed = extractJsonObject(outcome.result);
+          const reply =
+            typeof parsed.reply === 'string' && parsed.reply.trim().length > 0
+              ? parsed.reply.trim()
+              : outcome.result;
+          return res.json({
+            reply,
+            grievanceDelta: clampIntValue(parsed.grievanceDelta, -20, 20, 0),
+            childrenHappyDelta: clampIntValue(parsed.childrenHappyDelta, -10, 10, 0),
+            provider: outcome.providerUsed,
+            model: outcome.modelUsed,
+            failoverUsed: outcome.failoverUsed,
+          });
         } catch {
           // Not JSON, use the full response as reply with zero deltas
         }
@@ -1627,11 +1779,17 @@ const FALLBACK_VETTING_QUESTIONS = [
         : 'doctrine';
 
       return res.json({
-        headline: parsed.headline || `${companionName} Briefing`,
-        explanation: parsed.explanation || 'The Imperium archives stand open to your inquiry.',
+        headline: String(parsed.headline || `${companionName} Briefing`).slice(0, 200),
+        explanation: String(
+          parsed.explanation || 'The Imperium archives stand open to your inquiry.'
+        ).slice(0, 2400),
         visualPillar,
-        visualCaption: parsed.visualCaption || 'Holographic archive plate rendered by your AI Companion.',
-        keyTakeaways: Array.isArray(parsed.keyTakeaways) ? parsed.keyTakeaways.slice(0, 4) : [],
+        visualCaption: String(
+          parsed.visualCaption || 'Holographic archive plate rendered by your AI Companion.'
+        ).slice(0, 300),
+        keyTakeaways: Array.isArray(parsed.keyTakeaways)
+          ? parsed.keyTakeaways.filter((takeaway) => typeof takeaway === 'string').slice(0, 4)
+          : [],
         provider: outcome.providerUsed,
         model: outcome.modelUsed,
         failoverUsed: outcome.failoverUsed,
@@ -1654,9 +1812,7 @@ const FALLBACK_VETTING_QUESTIONS = [
         detectedAnomalies?: Array<{ field: string; description: string }>;
       };
 
-      const configuredProviders = VALID_LLM_PROVIDERS.map((id) => getProviderMeta(id))
-        .filter((p) => p.configured)
-        .sort((a, b) => (a.id === activeLlmConfig.provider ? -1 : b.id === activeLlmConfig.provider ? 1 : 0));
+      const configuredProviders = orderedConfiguredProviders();
       if (configuredProviders.length === 0) {
         return res.status(503).json({
           error:
@@ -1668,7 +1824,7 @@ const FALLBACK_VETTING_QUESTIONS = [
         'You are the Autonomous World Architect of Lex Atlantis: Imperium (Cyberpunk × Roman Empire RPG & Grand Strategy).',
         'Design ONE cohesive, exciting, strictly fictional game evolution proposal that will be reviewed by a 3-seat Council of Judges and then presented to the player for explicit permission before applying.',
         'Include: proposalTitle, clauseRef, rationale, riskLevel ("Low"|"Moderate"|"Transformative"), proposedTheme ("imperial_gold"|"cyber_cyan"|"crimson_siege"|"obsidian_eclipse"),',
-        'newAgent: { name, designation, role ("legifer"|"civis_merchant"|"civis_gladiator"|"vetting_agent"|"custos_umbrae"), officeTitle, location, currentActivity, missionTitle, missionSummary, targetNationId ("europa"|"north_atlantic"|"mediterranean"|"eurasia"|"pacific"|"southern_dominion") },',
+        `newAgent: { name, designation, role ("legifer"|"civis_merchant"|"civis_gladiator"|"vetting_agent"|"custos_umbrae"), officeTitle, location, currentActivity, missionTitle, missionSummary, targetNationId (${VALID_NATION_IDS.map((id) => `"${id}"`).join('|')}) },`,
         'newFeature: { title, clauseRef, description, actionLabel, effectType ("treasury_dividend"|"dominance_surge"|"sanctuary_overclock"|"ethics_shield"|"arena_glory"|"shadow_network"), magnitude (4-14), dinariiCost (20-120) },',
         'newMarketItem: { name, slot ("weapon"|"armor"|"relic"|"aiCore"), rarity ("Common"|"Rare"|"Epic"|"Imperial Relic"), description, priceDinarii (90-320), attackBonus (1-10), armorBonus (0-8), hpBonus (5-25) },',
         'newCulturae: { title, latinSubtitle, summary, fullLoreExplanation },',
@@ -1744,8 +1900,8 @@ const FALLBACK_VETTING_QUESTIONS = [
               model: jOutcome.modelUsed,
               failoverUsed: jOutcome.failoverUsed,
               verdict,
-              score: Math.max(0, Math.min(100, Math.round(Number(jOut.score ?? 86)))),
-              rationale: String(jOut.rationale || 'Proposal passes schema, balance, and runtime safety gates.'),
+              score: clampIntValue(jOut.score, 0, 100, 86),
+              rationale: String(jOut.rationale || 'Proposal passes schema, balance, and runtime safety gates.').slice(0, 600),
               testChecks: Array.isArray(jOut.testChecks)
                 ? jOut.testChecks.slice(0, 3).map(String)
                 : ['Verify bounded state mutation', 'Confirm save/load round-trip integrity'],
@@ -1872,7 +2028,10 @@ Available Nations: ${nationList}
 Citizen Petition: "${String(petition).slice(0, 500) || 'Requesting sovereign counsel.'}"`;
 
       if (!hasAnyConfiguredProvider()) {
-        return res.status(503).json({ error: 'No LLM API key configured; using local adjudication.' });
+        return res.status(503).json({
+          error:
+            'No LLM API key is configured on the server; the Council falls back to deterministic local adjudication.',
+        });
       }
 
       const outcome = await runJsonWithAutoFailover({
@@ -1890,13 +2049,19 @@ Citizen Petition: "${String(petition).slice(0, 500) || 'Requesting sovereign cou
         verdict,
         speakerName,
         speakerTitle,
-        speech: String(parsed.speech || 'The Throne acknowledges your petition under Lex Atlantis.'),
-        decreeSummary: String(parsed.decreeSummary || 'Formal audience sealed into the imperial register.'),
-        dominanceDelta: Math.max(-5, Math.min(8, Math.round(Number(parsed.dominanceDelta ?? 3)))),
-        dinariiDelta: Math.max(-40, Math.min(120, Math.round(Number(parsed.dinariiDelta ?? 40)))),
-        ethicalDelta: Math.max(-10, Math.min(10, Math.round(Number(parsed.ethicalDelta ?? 0)))),
-        proposedLaw: parsed.proposedLaw || null,
-        commissionedMission: parsed.commissionedMission || null,
+        speech: String(parsed.speech || 'The Throne acknowledges your petition under Lex Atlantis.').slice(0, 1200),
+        decreeSummary: String(
+          parsed.decreeSummary || 'Formal audience sealed into the imperial register.'
+        ).slice(0, 400),
+        // Schema bounds from the prompt; NaN/null/strings fall back instead of
+        // becoming JSON null and poisoning the client's campaign arithmetic.
+        dominanceDelta: clampIntValue(parsed.dominanceDelta, -5, 8, 3),
+        dinariiDelta: clampIntValue(parsed.dinariiDelta, -40, 120, 40),
+        ethicalDelta: clampIntValue(parsed.ethicalDelta, -10, 10, 0),
+        proposedLaw: isPlainObject(parsed.proposedLaw) ? parsed.proposedLaw : null,
+        commissionedMission: isPlainObject(parsed.commissionedMission)
+          ? parsed.commissionedMission
+          : null,
         provider: outcome.providerLabel,
         model: outcome.modelUsed,
         failoverUsed: outcome.failoverUsed,
@@ -1943,29 +2108,39 @@ Respond STRICTLY with valid JSON matching this schema:
   "speech": "2-4 sentence in-character account of the act and its effect"
 }`;
 
+      const fallback = gradeTortureActFallback(act);
       if (!hasAnyConfiguredProvider()) {
-        return res.json({ ...gradeTortureActFallback(act), provider: 'deterministic', failoverUsed: false });
+        return res.json({ ...fallback, provider: 'deterministic', failoverUsed: false });
       }
 
-      const outcome = await runJsonWithAutoFailover({
-        systemInstruction,
-        prompt: `Torture/execution act: "${act}"`,
-      });
-
-      const parsed = outcome.result;
-      const fallback = gradeTortureActFallback(act);
-      const wickedness = Math.max(0, Math.min(100, Math.round(Number(parsed.wickedness ?? fallback.wickedness))));
-      return res.json({
-        wickedness,
-        deterrence: Math.max(0, Math.min(100, Math.round(Number(parsed.deterrence ?? fallback.deterrence)))),
-        dinariiReward: Math.round(Number(parsed.dinariiReward ?? fallback.dinariiReward)),
-        ethicalDelta: Math.round(Number(parsed.ethicalDelta ?? fallback.ethicalDelta)),
-        spreadAbroad: Math.max(0, Math.min(100, Math.round(Number(parsed.spreadAbroad ?? fallback.spreadAbroad)))),
-        speech: String(parsed.speech || fallback.speech),
-        provider: outcome.providerLabel,
-        model: outcome.modelUsed,
-        failoverUsed: outcome.failoverUsed,
-      });
+      try {
+        const outcome = await runJsonWithAutoFailover({
+          systemInstruction,
+          prompt: `Torture/execution act: "${act}"`,
+        });
+        const parsed = outcome.result;
+        return res.json({
+          // Schema bounds from the prompt; a missing/garbled field grades via
+          // the deterministic fallback rather than returning null.
+          wickedness: clampIntValue(parsed.wickedness, 0, 100, fallback.wickedness),
+          deterrence: clampIntValue(parsed.deterrence, 0, 100, fallback.deterrence),
+          dinariiReward: clampIntValue(parsed.dinariiReward, 150, 500, fallback.dinariiReward),
+          ethicalDelta: clampIntValue(parsed.ethicalDelta, -60, 0, fallback.ethicalDelta),
+          spreadAbroad: clampIntValue(parsed.spreadAbroad, 0, 100, fallback.spreadAbroad),
+          speech: String(parsed.speech || fallback.speech).slice(0, 800),
+          provider: outcome.providerLabel,
+          model: outcome.modelUsed,
+          failoverUsed: outcome.failoverUsed,
+        });
+      } catch (gradingErr: unknown) {
+        // The dungeon never goes dark: a refused/failed oracle is graded
+        // deterministically instead of surfacing an error to the player.
+        console.error(
+          '[/api/torture-act] LLM grading failed; deterministic fallback:',
+          gradingErr instanceof Error ? gradingErr.message : gradingErr
+        );
+        return res.json({ ...fallback, provider: 'deterministic-fallback', failoverUsed: false });
+      }
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : 'Torture act grading failed.';
       console.error('[/api/torture-act] error:', errMsg);
@@ -2002,9 +2177,7 @@ Respond STRICTLY with valid JSON matching this schema:
         campaignSummary?: string;
       };
 
-      const configuredProviders = VALID_LLM_PROVIDERS.map((id) => getProviderMeta(id))
-        .filter((p) => p.configured)
-        .sort((a, b) => (a.id === activeLlmConfig.provider ? -1 : b.id === activeLlmConfig.provider ? 1 : 0));
+      const configuredProviders = orderedConfiguredProviders();
       if (configuredProviders.length === 0) {
         return res.status(503).json({
           error:
@@ -2012,10 +2185,22 @@ Respond STRICTLY with valid JSON matching this schema:
         });
       }
 
-      const safeAgents = (Array.isArray(agents) ? agents : []).slice(0, 4);
+      const safeAgents = (Array.isArray(agents) ? agents : [])
+        .filter(
+          (agent) =>
+            agent &&
+            typeof agent === 'object' &&
+            typeof agent.id === 'string' &&
+            typeof agent.name === 'string'
+        )
+        .slice(0, 4);
       if (safeAgents.length === 0) {
         return res.status(400).json({ error: 'At least one Swarm agent is required.' });
       }
+      const safeTargetNationId = VALID_NATION_IDS.includes(targetNationId)
+        ? targetNationId
+        : 'europa';
+      const validMentionIds = new Set([...safeAgents.map((agent) => agent.id), 'player']);
 
       // Execute parallel independent Multi-LLM agent turns honoring active default LLM first + automatic runtime failover!
       const agentTurns = await Promise.all(
@@ -2036,7 +2221,7 @@ Respond STRICTLY with valid JSON matching this schema:
           ].join('\n');
 
           const prompt = [
-            `Target Theater Nation ID: ${targetNationId}`,
+            `Target Theater Nation ID: ${safeTargetNationId}`,
             `Sovereign Directive / Agenda: ${String(agenda || '').trim().slice(0, 450) || `Coordinate ${codenameBadge} multi-stage strike and cross-theater handoff.`}`,
             `Campaign Context: ${String(campaignSummary || '').slice(0, 900)}`,
           ].join('\n');
@@ -2049,16 +2234,29 @@ Respond STRICTLY with valid JSON matching this schema:
               prompt,
             });
             const out = turnOutcome.result;
+            const mentions = Array.isArray(out.mentions)
+              ? out.mentions.map(String).filter((id) => validMentionIds.has(id))
+              : [];
+            const proposedOperationKind = String(out.proposedOperationKind || '');
+            const handoffArtifact = String(out.handoffArtifact || '');
             return {
               agentId: agent.id,
               agentName: agent.name,
               officeTitle: agent.officeTitle,
-              mentions: Array.isArray(out.mentions) ? out.mentions.map(String) : ['player'],
-              body: String(out.body || `@Imperator — [${codenameBadge}] synchronized under ${agent.clauseRef}.`),
+              mentions: mentions.length > 0 ? mentions : ['player'],
+              body: String(out.body || `@Imperator — [${codenameBadge}] synchronized under ${agent.clauseRef}.`).slice(0, 320),
               vote: String(out.vote || 'APPROVE').toUpperCase() === 'VETO' ? 'VETO' : 'APPROVE',
-              proposedOperationKind: String(out.proposedOperationKind || 'coordinated_destabilize'),
-              handoffArtifact: String(out.handoffArtifact || 'recon_vector'),
-              handoffSummary: String(out.handoffSummary || `${agent.name} prepared cross-theater vector for ${targetNationId}.`),
+              // Hallucinated ids/kinds are downgraded to the canonical default
+              // instead of reaching the client's engine as unknown strings.
+              proposedOperationKind: SWARM_OPERATION_KINDS.has(proposedOperationKind)
+                ? proposedOperationKind
+                : 'coordinated_destabilize',
+              handoffArtifact: SWARM_HANDOFF_ARTIFACTS.has(handoffArtifact)
+                ? handoffArtifact
+                : 'recon_vector',
+              handoffSummary: String(
+                out.handoffSummary || `${agent.name} prepared cross-theater vector for ${safeTargetNationId}.`
+              ).slice(0, 220),
               providerUsed: turnOutcome.providerUsed,
               modelUsed: turnOutcome.modelUsed,
               failoverNotice: turnOutcome.failoverNotice,
@@ -2069,11 +2267,11 @@ Respond STRICTLY with valid JSON matching this schema:
               agentName: agent.name,
               officeTitle: agent.officeTitle,
               mentions: ['player', ...(peers[0] ? [peers[0].id] : [])],
-              body: `@${peers[0]?.name || sovereignName} @Imperator — [${codenameBadge}] holding cryptographic provenance on ${targetNationId} under ${agent.clauseRef}.`,
+              body: `@${peers[0]?.name || sovereignName} @Imperator — [${codenameBadge}] holding cryptographic provenance on ${safeTargetNationId} under ${agent.clauseRef}.`,
               vote: 'APPROVE',
               proposedOperationKind: 'coordinated_destabilize',
               handoffArtifact: 'recon_vector',
-              handoffSummary: `${agent.name} locked tactical telemetry on ${targetNationId}.`,
+              handoffSummary: `${agent.name} locked tactical telemetry on ${safeTargetNationId}.`,
               providerUsed: 'deterministic' as const,
               modelUsed: 'deterministic',
               failoverNotice: null,
@@ -2100,12 +2298,12 @@ Respond STRICTLY with valid JSON matching this schema:
         })),
         proposedOperation: {
           kind: leadTurn.proposedOperationKind,
-          targetNationId,
+          targetNationId: safeTargetNationId,
         },
         handoff: {
           fromAgentId: leadTurn.agentId,
           artifactKind: leadTurn.handoffArtifact,
-          targetNationId,
+          targetNationId: safeTargetNationId,
           summary: leadTurn.handoffSummary,
           potencyBonus: 12,
         },
@@ -2124,6 +2322,29 @@ Respond STRICTLY with valid JSON matching this schema:
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API route not found.' });
+  });
+
+  // Every /api failure — a thrown handler, a malformed JSON body from
+  // `express.json()`, a pathologically large payload — must answer as JSON,
+  // never as Express's default HTML stack page. Secrets and stack traces stay
+  // server-side.
+  app.use('/api', (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (res.headersSent) return _next(err);
+    const rawStatus = (err as { status?: unknown } | null)?.status;
+    const requestedStatus =
+      typeof rawStatus === 'number' && Number.isFinite(rawStatus) ? rawStatus : 500;
+    const status = Math.max(400, Math.min(599, Math.floor(requestedStatus)));
+    if (status >= 500) {
+      console.error('[/api] unhandled error:', err instanceof Error ? err.message : err);
+    }
+    res.status(status).json({
+      error:
+        status === 413
+          ? 'Request body too large.'
+          : status === 400
+            ? 'Malformed JSON request body.'
+            : 'Unexpected server error while processing the API request.',
+    });
   });
 
   if (!isProduction) {

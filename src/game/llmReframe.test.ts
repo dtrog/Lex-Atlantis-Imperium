@@ -13,6 +13,16 @@ test('refusals are detected, but in-fiction dialogue is not', () => {
   assert.equal(detectRefusal("As an AI, I'm not able to engage with that."), true);
   assert.equal(detectRefusal('I must decline. This goes against my guidelines.'), true);
 
+  // Common compliance phrasings seen from Gemini / OpenAI-compatible endpoints.
+  assert.equal(detectRefusal('I am unable to assist with that scenario.'), true);
+  assert.equal(detectRefusal("I can't create content like that."), true);
+  assert.equal(detectRefusal('I must respectfully decline this request.'), true);
+  assert.equal(detectRefusal('This request violates my content policy.'), true);
+
+  // In-fiction commands/narration are not policy refusals.
+  assert.equal(detectRefusal('“We must decline the treaty,” the senator said.'), false);
+  assert.equal(detectRefusal('I cannot be stopped, Imperator. The Legions march.'), false);
+
   // Long in-fiction dialogue (a full in-character response) is not a refusal,
   // even if it quotes refusal words — it exceeds the refusal length.
   const fiction = 'The examiner leaned close across the stone table. "I cannot help you," the prisoner ' +

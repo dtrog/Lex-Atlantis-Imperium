@@ -110,13 +110,40 @@ test('interventions change the entrant and can remove a racer', () => {
 });
 
 test('familicide removes the heirs and is recorded', () => {
-  const campaign = withHousehold(createInitialCampaign(PROFILE));
+  const base = withHousehold(createInitialCampaign(PROFILE));
+  const firstHeir = base.dynasty.heirs[0];
+  const secondHeir: DynastyHeir = {
+    ...firstHeir,
+    id: 'heir_race_2',
+    name: 'Secunda Vex',
+    isDesignatedHeir: false,
+  };
+  const campaign: CampaignState = {
+    ...base,
+    dynasty: { ...base.dynasty, heirs: [firstHeir, secondHeir] },
+  };
   const player = listRaceEntrants(campaign).find((e) => e.kind === 'child')!;
   const started = startRace(campaign, player.key, 50);
   const butchered = interveneInRace(started.state, 'familicide', player.key);
   assert.equal(butchered.ok, true);
   assert.equal(butchered.state.dynasty.heirs.length, 0);
   assert.ok(butchered.state.deeds.some((d) => d.kind === 'familicide'));
+  // Every heir leaves a body for the Libitinarius and a line for the crowd.
+  for (const heir of [firstHeir, secondHeir]) {
+    assert.ok(
+      (butchered.state.remains ?? []).some((r) => r.name === heir.name),
+      `${heir.name} should queue for the Libitinarius`
+    );
+    assert.ok(
+      (butchered.state.lastRace?.eulogies ?? []).some((line) => line.includes(heir.name)),
+      `${heir.name} should be remembered`
+    );
+  }
+  assert.equal(
+    butchered.state.lastRace?.entrants.find((e) => e.id === secondHeir.id)?.alive,
+    false,
+    'all heirs leave the track'
+  );
 });
 
 test('a starving hellhound changes the race and the spectacle', () => {
@@ -226,6 +253,91 @@ test('dead racers and self-sabotage are rejected; a race resolves once', () => {
   const firstResolve = resolveRace(killed.state);
   assert.equal(firstResolve.ok, true);
   assert.equal(resolveRace(firstResolve.state).ok, false);
+});
+
+test('a losing finish pays less than the entry fee (no guaranteed payout)', () => {
+  const campaign = withHousehold(createInitialCampaign(PROFILE));
+  const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
+  const started = startRace(campaign, player.key, 10);
+  // Force a loss by decapitating the player's own racer.
+  const removed = interveneInRace(started.state, 'decapitate', player.key);
+  assert.equal(removed.ok, true);
+  const resolved = resolveRace(removed.state);
+  assert.equal(resolved.ok, true);
+  const race = resolved.state.lastRace!;
+  assert.notEqual(race.finish[0], player.key, 'the decapitated racer does not win');
+  assert.ok(race.prizePaid < 60, `loss payout ${race.prizePaid} must be below the 60 DA entry fee`);
+});
+
+test('a first_casualty bet cannot be won by decapitating the target', () => {
+  const campaign = withHousehold(createInitialCampaign(PROFILE));
+  const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
+  const started = startRace(campaign, player.key, 50);
+  const rival = started.state.lastRace!.entrants.find((e) => e.key !== player.key)!;
+  const bet = placeRaceBet(started.state, rival.key, 50, 'first_casualty');
+  assert.equal(bet.ok, true, bet.message);
+  const decapitated = interveneInRace(bet.state, 'decapitate', rival.key);
+  assert.equal(decapitated.ok, true);
+  const resolved = resolveRace(decapitated.state).state.lastRace!;
+  assert.equal(resolved.bets![0].won, false, 'a player decapitation is not a simulation casualty');
+});
+
+test('non-finite wagers and bet amounts never poison the treasury', () => {
+  const campaign = withHousehold(createInitialCampaign(PROFILE));
+  const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
+
+  const started = startRace(campaign, player.key, Number.NaN);
+  assert.equal(started.ok, true, started.message);
+  assert.ok(Number.isFinite(started.state.dinarii), `dinarii became ${started.state.dinarii}`);
+  assert.equal(started.state.lastRace?.wager, 10, 'a broken wager falls back to the table minimum');
+
+  const bet = placeRaceBet(started.state, player.key, Number.NaN, 'win');
+  assert.equal(bet.ok, true, bet.message);
+  assert.ok(Number.isFinite(bet.state.dinarii), `dinarii became ${bet.state.dinarii}`);
+  assert.equal(bet.state.lastRace?.bets?.[0].amount, 10);
+});
+
+test('a beast loadout also equips its hybrid racing entry', () => {
+  const campaign = withHousehold(createInitialCampaign(PROFILE));
+  const hybrid = listRaceEntrants(campaign).find(
+    (e) => e.kind === 'hybrid' && e.id === 'beast_caspian_panther'
+  );
+  assert.ok(hybrid);
+
+  const geared: CampaignState = {
+    ...campaign,
+    arenaArmory: ['rubber_chicken'],
+    arenaWeaponLoadouts: { 'beast:beast_caspian_panther': 'rubber_chicken' as const },
+  };
+  const hybridGeared = listRaceEntrants(geared).find((e) => e.id === 'beast_caspian_panther');
+  assert.ok(hybridGeared);
+  assert.ok(hybridGeared!.comedy > hybrid!.comedy, 'the fitting raises the hybrid entry’s comedy');
+  assert.ok(hybridGeared!.spectacleTags.includes('comical'));
+});
+
+test('a racer dragged off the sand cannot win even when every rival is also down', () => {
+  const campaign = withHousehold(createInitialCampaign(PROFILE));
+  // The beast key sorts first among the fallen, which is exactly the dangerous case.
+  const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
+  let state = startRace(campaign, player.key, 10).state;
+  const rivals = state.lastRace!.entrants.filter((e) => e.key !== player.key);
+  for (const rival of rivals) {
+    const res = interveneInRace(state, 'decapitate', rival.key);
+    assert.equal(res.ok, true, res.message);
+    state = res.state;
+  }
+  const finished = interveneInRace(state, 'decapitate', player.key);
+  assert.equal(finished.ok, true);
+  const resolved = resolveRace(finished.state);
+  assert.equal(resolved.ok, true);
+  const race = resolved.state.lastRace!;
+  const playerEntry = race.entrants.find((e) => e.key === player.key);
+  assert.equal(playerEntry?.alive, false, 'the player was dragged off the sand');
+  assert.ok(race.prizePaid < 60, `loss payout ${race.prizePaid} must stay below the entry fee`);
+  assert.ok(
+    !race.bets?.some((b) => b.won),
+    'no wager pays out on a race with no surviving racer'
+  );
 });
 
 

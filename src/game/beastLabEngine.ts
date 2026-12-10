@@ -10,6 +10,16 @@ import { recordRemains } from './undertakerEngine';
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /**
+ * Apply a stat delta without letting a hard cap claw back stats the beast
+ * already possesses: spliced stock may sit above the arming/exposure caps.
+ * Negative deltas (blights) still apply normally.
+ */
+function applyStatDelta(value: number, delta: number, cap: number, floor = 0): number {
+  const bounded = clamp(value + delta, floor, Math.max(cap, value));
+  return delta >= 0 ? Math.max(value, bounded) : bounded;
+}
+
+/**
  * Stable 32-bit FNV-1a hash of a key string. Seeding a roll from a key's
  * LENGTH is degenerate — every distinct key of the same length collides — so
  * we hash the characters: reproducible, while same-length keys diverge.
@@ -86,13 +96,13 @@ export function spliceBeastGenetics(
         b.id === beastId
           ? {
               ...b,
-              mutations: [...(b.mutations ?? []), 'genetic_splice'],
+              mutations: Array.from(new Set([...(b.mutations ?? []), 'genetic_splice'])),
               loyalty: clamp(b.loyalty + 8, 0, 100),
               stats: {
                 ...b.stats,
-                attack: clamp(b.stats.attack + 6, 0, 45),
-                armor: clamp(b.stats.armor + 2, 0, 14),
-                maxHp: clamp(b.stats.maxHp + 18, 0, 170),
+                attack: applyStatDelta(b.stats.attack, 6, 45),
+                armor: applyStatDelta(b.stats.armor, 2, 14),
+                maxHp: applyStatDelta(b.stats.maxHp, 18, 170),
               },
             }
           : b
@@ -369,6 +379,7 @@ export function beastAppearance(beast: BeastCompanion): BeastAppearance {
   const blight = muts.some((m) => m.endsWith('_blight'));
   const monstrous = generation >= 3 || muts.includes('monstrous');
   const inbred = generation >= 2;
+  const geneticBuild = muts.includes('genetic') || muts.includes('genetic_splice');
 
   let furColor = radioactive
     ? 0x4fae3a
@@ -385,7 +396,17 @@ export function beastAppearance(beast: BeastCompanion): BeastAppearance {
     furColor,
     bardingColor: beast.equipped?.length ? 0xc9a24a : monstrous ? 0x8c2f36 : 0xd4a44a,
     eyeColor: radioactive ? 0x7cff4a : genetic ? 0xe05cff : inbred ? 0x7a1f3a : 0xff9442,
-    scale: Math.min(1.7, Math.max(0.8, 1 + generation * 0.06 + (monstrous ? 0.2 : 0) - (inbred ? 0.05 : 0))),
+    scale: Math.min(
+      1.7,
+      Math.max(
+        0.8,
+        1 +
+          generation * 0.06 +
+          (monstrous ? 0.2 : 0) +
+          (geneticBuild ? 0.1 : 0) -
+          (inbred && !monstrous ? 0.15 : 0)
+      )
+    ),
     hasMane: cross || monstrous || inbred,
     hasHorns: cross || monstrous,
     emissiveColor: radioactive ? 0x2e8f20 : genetic ? 0x4a1a6e : chemical ? 0x3a6a12 : undefined,
@@ -420,9 +441,9 @@ export function armBeast(
               equipped: [...(b.equipped ?? []), armId],
               stats: {
                 ...b.stats,
-                attack: clamp(b.stats.attack + arm.attackBonus, 0, 40),
-                armor: clamp(b.stats.armor + arm.armorBonus, 0, 12),
-                maxHp: clamp(b.stats.maxHp + arm.hpBonus, 0, 150),
+                attack: applyStatDelta(b.stats.attack, arm.attackBonus, 40),
+                armor: applyStatDelta(b.stats.armor, arm.armorBonus, 12),
+                maxHp: applyStatDelta(b.stats.maxHp, arm.hpBonus, 150),
               },
             }
           : b
@@ -459,12 +480,12 @@ export function exposeBeast(
         b.id === beastId
           ? {
               ...b,
-              mutations: [...(b.mutations ?? []), mutation],
+              mutations: Array.from(new Set([...(b.mutations ?? []), mutation])),
               stats: {
                 ...b.stats,
-                attack: clamp(b.stats.attack + (powerful ? 4 : -3), 1, 40),
-                armor: clamp(b.stats.armor + (powerful ? 1 : -1), 0, 12),
-                maxHp: clamp(b.stats.maxHp + (powerful ? 12 : -10), 1, 150),
+                attack: applyStatDelta(b.stats.attack, powerful ? 4 : -3, 40, 1),
+                armor: applyStatDelta(b.stats.armor, powerful ? 1 : -1, 12),
+                maxHp: applyStatDelta(b.stats.maxHp, powerful ? 12 : -10, 150, 1),
               },
             }
           : b
@@ -508,9 +529,11 @@ export function crossBreedBeasts(
     appearanceSeed: roll * 7,
     parents: [a.id, b.id],
     stats: {
-      maxHp: clamp(Math.round((a.stats.maxHp + b.stats.maxHp) / 2) + bonus + 4, 0, 150),
-      attack: clamp(Math.round((a.stats.attack + b.stats.attack) / 2) + Math.round(bonus / 2) + 2, 0, 40),
-      armor: clamp(Math.round((a.stats.armor + b.stats.armor) / 2), 0, 12),
+      // Hybrid stock uses the splice ceilings so a chimera of two spliced
+      // champions is not quietly weaker than its parents.
+      maxHp: clamp(Math.round((a.stats.maxHp + b.stats.maxHp) / 2) + bonus + 4, 0, 170),
+      attack: clamp(Math.round((a.stats.attack + b.stats.attack) / 2) + Math.round(bonus / 2) + 2, 0, 45),
+      armor: clamp(Math.round((a.stats.armor + b.stats.armor) / 2), 0, 14),
       moveRange: Math.max(a.stats.moveRange, b.stats.moveRange),
     },
     abilityId: a.abilityId,
@@ -594,6 +617,13 @@ export function cloneBeast(
   if (!campaign.researchedTechs.includes(GENETIC_SPLICING_TECH)) {
     return { state: campaign, ok: false, message: 'Requires the Genetic Splicing research.' };
   }
+  if (!isLegionReady(beast)) {
+    return {
+      state: campaign,
+      ok: false,
+      message: 'Only bred (generation ≥ 1) or mutated stock can be cloned. Breed or expose the beast first.',
+    };
+  }
   const costDA = 200;
   const costEnergy = 60;
   if (campaign.dinarii < costDA) return { state: campaign, ok: false, message: `Requires ${costDA} DA.` };
@@ -606,7 +636,7 @@ export function cloneBeast(
     loyalty: clamp(beast.loyalty - 10, 0, 100),
     appearanceSeed: ((beast.appearanceSeed ?? beast.id.length) + 1) % 9999,
     equipped: [...(beast.equipped ?? [])],
-    mutations: [...(beast.mutations ?? [])],
+    mutations: Array.from(new Set(beast.mutations ?? [])),
   };
   return {
     state: {

@@ -27,6 +27,14 @@ test('spies infiltrate a foreign government', () => {
   assert.equal(res.ok, true);
   assert.ok((res.state.nations.find((n) => n.id === nation.id)!.infiltration ?? 0) > 0);
   assert.ok(res.state.dinarii < state.dinarii, 'infiltration costs DA');
+
+  const saturated: CampaignState = {
+    ...state,
+    nations: state.nations.map((n) => (n.id === nation.id ? { ...n, infiltration: 100 } : n)),
+  };
+  const refused = infiltrateGovernment(saturated, nation.id);
+  assert.equal(refused.ok, false, 'fully infiltrated governments do not take more silver');
+  assert.equal(refused.state.dinarii, saturated.dinarii);
 });
 
 test('rewriting laws needs deep infiltration and follows the realm\'s conduct doctrine', () => {

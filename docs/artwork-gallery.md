@@ -14,7 +14,7 @@
 *Plate I — **The Imperial Fiscus** (`lore_fiscus_treasury.jpg`): Denarius Atlantis ledgers, standing upkeep, and the Tabula Debitorum (§A.2 / §8.9).*
 
 ![Purgatio & the Charter of Clemency](../src/assets/images/lore_benevolence_emancipation.jpg)
-*Plate II — **Purgatio & Clemency** (`lore_benevolence_emancipation.jpg`): Broken chains upon the Basilica steps under Codex Morum (§§M.1–M.9).*
+*Plate II — **Purgatio & Clemency** (`lore_benevolence_emancipation.jpg`): Broken chains upon the Basilica steps under Codex Morum (§§M.1–M.11).*
 
 ![The Six-Branch Schola of Doctrinal Mastery](../src/assets/images/lore_skill_tree_schola.jpg)
 *Plate III — **The Schola of Six Doctrines** (`lore_skill_tree_schola.jpg`): Thirty doctrinal nodes radiating across six marble pillars.*

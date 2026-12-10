@@ -12,6 +12,11 @@ import type { CampaignState, DynastyHeir } from './types';
 export const MADCHEN_POTENTIAL = 14;
 export const MADCHEN_TRAINING_CYCLES = 4;
 export const MADCHEN_MAX_COMBAT_LEVEL = 6;
+/** Graduation purse: +30 DA, and +5 arena glory (crowd favour). */
+export const MADCHEN_GRADUATE_REWARD_DA = 30;
+export const MADCHEN_GRADUATE_GLORY = 5;
+/** Combat power a graduated Mädchen adds to attack and HP. */
+export const MADCHEN_GRADUATE_COMBAT_BONUS = 8;
 
 export interface MadchenPotential {
   potential: boolean;
@@ -33,6 +38,11 @@ export function hasMadchenPotential(heir: DynastyHeir): MadchenPotential {
 /** A graduated Mädchen — an elite professional blade. */
 export function isGraduatedMadchen(heir: DynastyHeir | undefined): boolean {
   return Boolean(heir?.madchen?.enrolled && heir.madchen.graduated);
+}
+
+/** Flat attack/HP bonus for a graduated Mädchen, else 0. */
+export function madchenGraduateCombatBonus(heir: DynastyHeir | undefined): number {
+  return isGraduatedMadchen(heir) ? MADCHEN_GRADUATE_COMBAT_BONUS : 0;
 }
 
 /** Enrol a girl of promise in the Atlantis Mädchen training camps. */
@@ -65,20 +75,49 @@ export function enrollInMadchen(
 export function stepMadchenTraining(campaign: CampaignState): CampaignState {
   const heirs = campaign.dynasty.heirs;
   if (!heirs.some((h) => h.madchen?.enrolled && !h.madchen.graduated)) return campaign;
-  let newlyGraduated: string | null = null;
+  const graduates: string[] = [];
   const trained = heirs.map((h) => {
     if (!h.madchen?.enrolled || h.madchen.graduated) return h;
     const trainingCycles = h.madchen.trainingCycles + 1;
     const graduated = trainingCycles >= MADCHEN_TRAINING_CYCLES;
-    if (graduated) newlyGraduated = h.name;
+    if (graduated) graduates.push(h.name);
     const combatLevel = Math.min(MADCHEN_MAX_COMBAT_LEVEL, (h.combatLevel ?? 0) + 1);
     return { ...h, combatLevel, madchen: { ...h.madchen, trainingCycles, graduated } };
   });
-  return {
+
+  let next: CampaignState = {
     ...campaign,
     dynasty: { ...campaign.dynasty, heirs: trained },
-    markusBriefing: newlyGraduated
-      ? `${newlyGraduated} graduates the Atlantis Mädchen — a veteran before her time.`
-      : campaign.markusBriefing,
+    markusBriefing:
+      graduates.length > 0
+        ? `${graduates.join(' and ')} graduate${graduates.length === 1 ? 's' : ''} the Atlantis Mädchen — ${
+            graduates.length === 1 ? 'a veteran' : 'veterans'
+          } before her time. The Imperium rewards the house with +${
+            MADCHEN_GRADUATE_REWARD_DA * graduates.length
+          } DA and the crowd's favour.`
+        : campaign.markusBriefing,
   };
+
+  if (graduates.length > 0) {
+    // Each graduate earns the full purse and glory, even when several finish the
+    // same cycle. Glory is tracked as arena crowd favour — the closest existing
+    // equivalent.
+    const rewardDa = MADCHEN_GRADUATE_REWARD_DA * graduates.length;
+    const crowdFervor = Math.min(
+      100,
+      (campaign.arenaRecord?.crowdFervor ?? 0) + MADCHEN_GRADUATE_GLORY * graduates.length
+    );
+    next = {
+      ...next,
+      dinarii: next.dinarii + rewardDa,
+      arenaRecord: {
+        ...campaign.arenaRecord,
+        tournamentsHeld: campaign.arenaRecord?.tournamentsHeld ?? 0,
+        tournamentsWon: campaign.arenaRecord?.tournamentsWon ?? 0,
+        spectacleHigh: campaign.arenaRecord?.spectacleHigh ?? 0,
+        crowdFervor,
+      },
+    };
+  }
+  return next;
 }

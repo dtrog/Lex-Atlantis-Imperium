@@ -9,6 +9,16 @@ import { recordDeed } from './deedsEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/** Treat undefined/NaN/Infinity as a safe 0 so corrupt state cannot poison a ledger. */
+const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+
+/** Floor a user/LLM-supplied amount; null when it is not a positive finite number. */
+function positiveAmount(amount: number): number | null {
+  if (!Number.isFinite(amount)) return null;
+  const amt = Math.floor(amount);
+  return amt > 0 ? amt : null;
+}
+
 export const PERSONAL_INTEREST = 0.05; // 5% per cycle on personal debt
 export const IMPERIAL_INTEREST = 0.03; // 3% per cycle on state debt
 export const DEBT_CRISIS_THRESHOLD = 400; // personal debt above this is a crisis
@@ -37,11 +47,11 @@ export const IMPERIAL_TRIBUTE_PER_SUBJUGATION = 40;
  * so UI, tests and future tuning all read the same number.
  */
 export function imperialUpkeep(c: CampaignState, revenue = 0): number {
-  const dominance = clamp(c.dominance ?? 0, 0, 100);
+  const dominance = clamp(num(c.dominance), 0, 100);
   const routes = (c.tradeRoutes ?? []).filter((r) => r.active !== false).length;
   const subjugated = (c.nations ?? []).filter((n) => n.stance === 'subjugated').length;
   return Math.round(
-    Math.max(0, revenue) * IMPERIAL_UPKEEP_REVENUE_SHARE +
+    Math.max(0, num(revenue)) * IMPERIAL_UPKEEP_REVENUE_SHARE +
       dominance * IMPERIAL_UPKEEP_PER_DOMINANCE +
       subjugated * IMPERIAL_UPKEEP_PER_OCCUPATION +
       routes * IMPERIAL_UPKEEP_PER_ROUTE
@@ -75,12 +85,12 @@ export function decayAetherHoarding(c: CampaignState): CampaignState {
 
 /** Personal net worth: purse minus debts. */
 export function personalNetWorth(c: CampaignState): number {
-  return c.dinarii - (c.personalDebt ?? 0);
+  return num(c.dinarii) - num(c.personalDebt);
 }
 
 /** Imperial net worth: state fiscus minus state debts. */
 export function imperialNetWorth(c: CampaignState): number {
-  return (c.imperialTreasury ?? 0) - (c.imperialDebt ?? 0);
+  return num(c.imperialTreasury) - num(c.imperialDebt);
 }
 
 /** Take a personal loan (adds to your purse and to your personal debt). */
@@ -90,12 +100,13 @@ export function borrowPersonal(
 ): { state: CampaignState; ok: boolean; message: string } {
   const gate = canUseStageGatedFeature(c);
   if (!gate.allowed) return { state: c, ok: false, message: gate.reason };
-  const amt = Math.max(0, Math.floor(amount));
-  if (amt <= 0) return { state: c, ok: false, message: 'Enter a positive amount.' };
+  const amt = positiveAmount(amount);
+  if (amt === null) return { state: c, ok: false, message: 'Enter a positive amount.' };
+  const debt = num(c.personalDebt) + amt;
   return {
-    state: { ...c, dinarii: c.dinarii + amt, personalDebt: (c.personalDebt ?? 0) + amt },
+    state: { ...c, dinarii: num(c.dinarii) + amt, personalDebt: debt },
     ok: true,
-    message: `Borrowed ${amt} DA against your own name. Debt now ${(c.personalDebt ?? 0) + amt} DA.`,
+    message: `Borrowed ${amt} DA against your own name. Debt now ${debt} DA.`,
   };
 }
 
@@ -104,11 +115,17 @@ export function repayPersonalDebt(
   c: CampaignState,
   amount: number
 ): { state: CampaignState; ok: boolean; message: string } {
-  const amt = Math.max(0, Math.floor(amount));
-  if (amt <= 0 || c.dinarii < amt) return { state: c, ok: false, message: 'Insufficient personal funds.' };
-  const pay = Math.min(amt, c.personalDebt ?? 0);
+  const amt = positiveAmount(amount);
+  if (amt === null) return { state: c, ok: false, message: 'Enter a positive amount.' };
+  const debt = Math.max(0, num(c.personalDebt));
+  if (debt <= 0) return { state: c, ok: false, message: 'You owe no personal debt.' };
+  // Clamp to the outstanding balance first: "repay all" with an amount larger
+  // than the debt must not demand the larger amount from the purse.
+  const pay = Math.min(amt, debt);
+  const purse = num(c.dinarii);
+  if (purse < pay) return { state: c, ok: false, message: 'Insufficient personal funds.' };
   return {
-    state: { ...c, dinarii: c.dinarii - pay, personalDebt: (c.personalDebt ?? 0) - pay },
+    state: { ...c, dinarii: purse - pay, personalDebt: debt - pay },
     ok: true,
     message: `Repaid ${pay} DA of personal debt.`,
   };
@@ -119,16 +136,17 @@ export function borrowImperial(
   c: CampaignState,
   amount: number
 ): { state: CampaignState; ok: boolean; message: string } {
-  const amt = Math.max(0, Math.floor(amount));
-  if (amt <= 0) return { state: c, ok: false, message: 'Enter a positive amount.' };
+  const amt = positiveAmount(amount);
+  if (amt === null) return { state: c, ok: false, message: 'Enter a positive amount.' };
+  const debt = num(c.imperialDebt) + amt;
   return {
     state: {
       ...c,
-      imperialTreasury: (c.imperialTreasury ?? 0) + amt,
-      imperialDebt: (c.imperialDebt ?? 0) + amt,
+      imperialTreasury: num(c.imperialTreasury) + amt,
+      imperialDebt: debt,
     },
     ok: true,
-    message: `The Imperium borrowed ${amt} DA. State debt now ${(c.imperialDebt ?? 0) + amt} DA.`,
+    message: `The Imperium borrowed ${amt} DA. State debt now ${debt} DA.`,
   };
 }
 
@@ -137,14 +155,18 @@ export function repayImperialDebt(
   c: CampaignState,
   amount: number
 ): { state: CampaignState; ok: boolean; message: string } {
-  const amt = Math.max(0, Math.floor(amount));
-  if (amt <= 0 || (c.imperialTreasury ?? 0) < amt) return { state: c, ok: false, message: 'Insufficient imperial funds.' };
-  const pay = Math.min(amt, c.imperialDebt ?? 0);
+  const amt = positiveAmount(amount);
+  if (amt === null) return { state: c, ok: false, message: 'Enter a positive amount.' };
+  const debt = Math.max(0, num(c.imperialDebt));
+  if (debt <= 0) return { state: c, ok: false, message: 'The Imperium owes no debt.' };
+  const pay = Math.min(amt, debt);
+  const fiscus = num(c.imperialTreasury);
+  if (fiscus < pay) return { state: c, ok: false, message: 'Insufficient imperial funds.' };
   return {
     state: {
       ...c,
-      imperialTreasury: (c.imperialTreasury ?? 0) - pay,
-      imperialDebt: (c.imperialDebt ?? 0) - pay,
+      imperialTreasury: fiscus - pay,
+      imperialDebt: debt - pay,
     },
     ok: true,
     message: `Repaid ${pay} DA of imperial debt.`,
@@ -156,15 +178,17 @@ export function transferToPersonal(
   c: CampaignState,
   amount: number
 ): { state: CampaignState; ok: boolean; message: string } {
-  const amt = Math.max(0, Math.floor(amount));
-  if (amt <= 0 || (c.imperialTreasury ?? 0) < amt) return { state: c, ok: false, message: 'Insufficient imperial funds.' };
+  const amt = positiveAmount(amount);
+  if (amt === null) return { state: c, ok: false, message: 'Enter a positive amount.' };
+  const fiscus = num(c.imperialTreasury);
+  if (fiscus < amt) return { state: c, ok: false, message: 'Insufficient imperial funds.' };
   return {
     state: {
       ...c,
-      imperialTreasury: (c.imperialTreasury ?? 0) - amt,
-      dinarii: c.dinarii + amt,
-      ethicalScore: clamp(c.ethicalScore - 4, -100, 100),
-      alignment: { ...c.alignment, shadow: c.alignment.shadow + 3, ethicalDebt: clamp(c.alignment.ethicalDebt + 1, 0, 30) },
+      imperialTreasury: fiscus - amt,
+      dinarii: num(c.dinarii) + amt,
+      ethicalScore: clamp(num(c.ethicalScore) - 4, -100, 100),
+      alignment: { ...c.alignment, shadow: c.alignment.shadow + 3, ethicalDebt: clamp(num(c.alignment.ethicalDebt) + 1, 0, 30) },
     },
     ok: true,
     message: `Embezzled ${amt} DA from the fiscus into your purse. The court will not forget.`,
@@ -176,14 +200,16 @@ export function transferToImperial(
   c: CampaignState,
   amount: number
 ): { state: CampaignState; ok: boolean; message: string } {
-  const amt = Math.max(0, Math.floor(amount));
-  if (amt <= 0 || c.dinarii < amt) return { state: c, ok: false, message: 'Insufficient personal funds.' };
+  const amt = positiveAmount(amount);
+  if (amt === null) return { state: c, ok: false, message: 'Enter a positive amount.' };
+  const purse = num(c.dinarii);
+  if (purse < amt) return { state: c, ok: false, message: 'Insufficient personal funds.' };
   return {
     state: {
       ...c,
-      dinarii: c.dinarii - amt,
-      imperialTreasury: (c.imperialTreasury ?? 0) + amt,
-      dominance: clamp(c.dominance + 1, 0, 100),
+      dinarii: purse - amt,
+      imperialTreasury: num(c.imperialTreasury) + amt,
+      dominance: clamp(num(c.dominance) + 1, 0, 100),
     },
     ok: true,
     message: `Invested ${amt} DA into the Imperium (+1% Dominance).`,
@@ -192,25 +218,30 @@ export function transferToImperial(
 
 /** Accrue interest on both debts; run each cycle. */
 export function accrueInterest(c: CampaignState): CampaignState {
-  const personalDebt = (c.personalDebt ?? 0) > 0 ? Math.round((c.personalDebt ?? 0) * (1 + PERSONAL_INTEREST)) : 0;
-  const imperialDebt = (c.imperialDebt ?? 0) > 0 ? Math.round((c.imperialDebt ?? 0) * (1 + IMPERIAL_INTEREST)) : 0;
-  if (personalDebt === (c.personalDebt ?? 0) && imperialDebt === (c.imperialDebt ?? 0)) return c;
+  const rawPersonal = c.personalDebt;
+  const rawImperial = c.imperialDebt;
+  const personal = num(rawPersonal);
+  const imperial = num(rawImperial);
+  const personalDebt = personal > 0 ? Math.round(personal * (1 + PERSONAL_INTEREST)) : 0;
+  const imperialDebt = imperial > 0 ? Math.round(imperial * (1 + IMPERIAL_INTEREST)) : 0;
+  // Comparing against the raw values also repairs NaN/Infinity debts to 0.
+  if (personalDebt === rawPersonal && imperialDebt === rawImperial) return c;
   return { ...c, personalDebt, imperialDebt };
 }
 
 /** Grow the imperial fiscus from taxation and Dominance; accrue interest. Run each cycle. */
 export function stepImperialFinance(c: CampaignState): CampaignState {
-  const tax = Math.round((c.amsTreasury ?? 0) * 0.1) + Math.round(c.dominance / 10);
+  const tax = Math.round(num(c.amsTreasury) * 0.1) + Math.round(num(c.dominance) / 10);
   const subjugated = (c.nations ?? []).filter((n) => n.stance === 'subjugated').length;
   const tribute = subjugated * IMPERIAL_TRIBUTE_PER_SUBJUGATION;
   const upkeep = imperialUpkeep(c, tax);
   const withInterest = accrueInterest(c);
-  const debt = withInterest.personalDebt ?? 0;
-  const debtCrisisCycles = debt > DEBT_CRISIS_THRESHOLD ? (c.debtCrisisCycles ?? 0) + 1 : 0;
+  const debt = num(withInterest.personalDebt);
+  const debtCrisisCycles = debt > DEBT_CRISIS_THRESHOLD ? num(c.debtCrisisCycles) + 1 : 0;
   const debtCrisis = debtCrisisCycles >= DEBT_CRISIS_CYCLES;
   let state: CampaignState = {
     ...withInterest,
-    imperialTreasury: clamp((withInterest.imperialTreasury ?? 0) + tax + tribute - upkeep, 0, 1_000_000),
+    imperialTreasury: clamp(num(withInterest.imperialTreasury) + tax + tribute - upkeep, 0, 1_000_000),
     debtCrisisCycles,
     debtCrisis,
   };

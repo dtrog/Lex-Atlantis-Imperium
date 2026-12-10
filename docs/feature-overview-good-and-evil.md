@@ -1,6 +1,6 @@
-# The Moral Spectrum, Clemency & Iron Registers — *Codex Morum* (§§M.1–M.9)
+# The Moral Spectrum, Clemency & Iron Registers — *Codex Morum* (§§M.1–M.11)
 
-> **Codex Classification:** Volumen 0 (§0.5) · Volumen VIII (*Ethica et Debita*) · *Codex Morum* (§§M.1–M.9) · Complete Moral Ledger  
+> **Codex Classification:** Volumen 0 (§0.5) · Volumen VIII (*Ethica et Debita*) · *Codex Morum* (§§M.1–M.11) · Complete Moral Ledger
 > **Principium:** *"Veritas quaerenda, obscuratio protegens."* — §M.3 · *"Nihil supra Imperatorem."* — §0.5 *(Every instrument in the Imperium has two edges — one for the reformer, one for the tyrant.)*  
 > **Archival Seal:** *Indexed and annotated by the Chancery of Markus Vellus, Magister Umbrae (§2.10)*
 
@@ -23,7 +23,7 @@ The game keeps two distinct moral records. **Ethical Score (`-100` … `+100`)**
 | Pure Clemency | `≥ +65` | *Lux Genitrix* |
 
 - **Origin & Evolution:** Initialized at citizen creation from **traits + rolled stats + house lineage (sigil) + AI companion** (`src/game/morality.ts`, `computeMoralCompass`) and changed thereafter by explicit action effects. Deed weight separately accumulates as Notoriety.
-- **Power Is Never Gated by Ethics:** No sovereign power act — AP-based 3D arena duels, *Supplicium Cruentum* executions, tamed war-beasts deployed into `CombatArena3D`, torture, or terror doctrine — is locked behind an alignment floor, and benevolence is never forced. Alignment grants no alliance discount, no arena "heroism" payout, and no moderation bonus.
+- **Power Is Never Gated by Ethics:** No sovereign power act — AP-based 3D arena duels, *Supplicium Cruentum* executions, tamed war-beasts deployed into `CombatArena3D`, torture, or terror doctrine — is locked behind an alignment floor, and benevolence is never forced. Alignment grants no alliance discount, no arena "heroism" payout, and no moderation bonus. **Office investiture is the sole alignment check (MAC-04):** `wicked` seats (*Executioner*, *Torturer*) require `ethicalScore ≤ −15`, `benevolent` seats (*Diplomat*, *Psychiatrist*) require `≥ 15`, and every other office — including the Imperator's Throne — is `any` (§0.5).
 - **Incentives Reward Leverage:** Ruthlessness moves quickly; clemency purchases trust at a recurring fiscal price. Alliances cost a flat **`150 DA`** priced on leverage, never sentiment. Foreign doctrine follows **conduct** (`tyranny ≥ 25` spreads *Terror*, otherwise *Reform*), never `ethicalScore`. Imperial Suspicion accrues from tyranny and anti-Throne conduct, and the Imperator’s temperament shifts solely from world pressure — never softened by a sovereign’s private virtue.
 - **Reputational Teeth:** The score still feeds *Codex Infamiae* charges (§8.6), `_Schuld` / `_Culpa` stigma (§§8.7–8.8), NPC dispositions (refusals, courtship matches, mission volunteers), and the Ethics seat’s BFT office veto (overridable by 4/5). At dominance `< 85`, black infamy can still trigger `codex_infamiae_exile`.
 
@@ -74,7 +74,7 @@ Every playable instrument of the Imperium, showing its **Clemency Register (*Cod
 | **Secret Agent / Diplomat / Archivist** | Intelligence analysis and treaty leverage | Espionage, kompromat, and covert extortion | **MITROKHIN**, **INTEL** |
 | **Psychiatrist (*Medicus Animi*)** | Heal disordered psyches; rehabilitate asylum wards | Deploy the Insane Asylum to silence dissidents and extract research energy | **STASI** |
 | **Eugenicist (*Magister Generis*)** | *(Sovereigns of Clemency petition to abolish the standard via `abolishEugenics`)* | Enforce phrenology grading, trait standards, and stock refinement | Vol. I (§§1.2–1.3) |
-| **Imperator / Imperatrix** | Constitutional sovereign keeping the civic creed (steered behind the veil by **Markus Vellus**, `§2.10 Concilium Umbrae`) | Public god-monarch ascending through *Imperator Deus* to *Divus* — while the *Imperator* / *Divus* mantle itself remains steered behind the veil by **Markus Vellus (`§2.10 Concilium Umbrae`)** | **§0.1**, **§2.10**, **§10.1** |
+| **Imperator / Imperatrix Atlantis** | Constitutional sovereign keeping the civic creed (steered behind the veil by **Markus Vellus**, `§2.10 Concilium Umbrae`) | Public god-monarch ascending through *Imperator Deus* to *Divus* — while the *Imperator* / *Divus* mantle itself remains steered behind the veil by **Markus Vellus (`§2.10 Concilium Umbrae`)** | **§0.1**, **§2.10**, **§10.1** |
 
 ### 3. Intelligence, Espionage & Covert Subversion
 
@@ -169,7 +169,7 @@ Every playable instrument of the Imperium, showing its **Clemency Register (*Cod
 
 ---
 
-## III. The Benevolence Engine & *Codex Morum* (§§M.1–M.9)
+## III. The Benevolence Engine & *Codex Morum* (§§M.1–M.11)
 
 ![Purgatio & the Charter of Clemency — Broken Chains on the Basilica Steps](../src/assets/images/lore_benevolence_emancipation.jpg)
 
@@ -178,7 +178,7 @@ Every playable instrument of the Imperium, showing its **Clemency Register (*Cod
 ### 1. Doctrinal Foundation — Permissible Clemency
 - **§8.5 (*Lex Tolerantiae Limitata*):** Ethical dissent and reform are tolerated **within** constitutional unity.
 - **§8.6 (*Lex Debiti Ethici* — *Purgatio*):** The playable ritual costs **`60 DA`**, grants **`+22` Ethical Score**, and removes **`5` Ethical Debt**. Monetary debt is a separate ledger and does not gate this ritual.
-- **§§M.1–M.9 (*Codex Morum*):** Governs civic courtesy (§M.1), proportional fairness (§M.2), protective obfuscation (§M.3), humility in power (§M.4), stewardship (§M.5), and citizen-led mediation (§M.9).
+- **§§M.1–M.11 (*Codex Morum*):** Governs civic courtesy (§M.1), proportional fairness (§M.2), protective obfuscation (§M.3), humility in power (§M.4), stewardship (§M.5), citizen-led mediation (§M.9), ironic dissent (§M.10), and dual ethics (§M.11).
 
 ### 2. All Nine Benevolent Actions (`src/game/benevolenceEngine.ts`)
 
@@ -194,7 +194,7 @@ Unlike iron rule — which pays up front in blood and bills later in Ethical Deb
 | **Rehabilitate Inmate** | `rehabilitateInmate` | Inmate in Asylum | **`+30` Psyche**; **`-15` Criminal Record**; **`+6` Ethical Score**; `mercy` deed | Restores institutionalized citizens |
 | **Iudicium Militum** | `tryOwnOfficers` | None | **`+14` Ethical Score**; **`-6` Tyranny**; **`+10` Symbiosis**; `reform` deed | **Expensive virtue:** **`-12%` Dominance**, **`+14%` Opposition** |
 | **Amnestia (Pardon)** | `pardonPrisoners` | `prisoners.length > 0` | Empties all prisons; **`+8` Ethical Score**; `mercy` deed | **`-6%` Dominance**, **`+8%` Opposition** as elites mutter |
-| **Propose Alliance** | `proposeAlliance` | **`150 DA`**, non-allied/non-subjugated nation | Nation becomes **`allied`**; **`+8%` Dominance**; target **`-20` Regulatory Grip** | Priced strictly on leverage (§0.5 / §7.4), never sentiment |
+| **Propose Alliance** | `proposeAlliance` | **`150 DA`**, non-allied/non-subjugated nation | Nation becomes **`allied`**; **`+2%` Dominance**; target **`-20` Regulatory Grip** | Priced strictly on leverage (§0.5 / §7.4), never sentiment |
 
 ![Libertus — The Freed Citizen Stepping into the Forum](../src/assets/images/lore_libertus.jpg)
 
@@ -202,6 +202,9 @@ Unlike iron rule — which pays up front in blood and bills later in Ethical Deb
 - **Budget Before Emancipating:** Freeing 12 slaves in one stroke floods your ledger with `+48` Ethical Score — and locks in `120 DA/cycle` of integration welfare. Secure AMS trade corridors (§A.7) first so clemency does not bankrupt the house.
 - **Time *Iudicium Militum* Carefully:** Putting your own officers on trial costs `-12%` Dominance and adds `+14%` Opposition. Never convene it while Threat Level is **Strained** or **Critical**.
 - **Pair Clemency with Reform Infiltration:** Keeping `tyranny < 25` sets `doctrineStance` to **Atlantean Reform** (`infiltrationEngine.ts`), raising target stability (`+4` / `+5`) while converting foreign publics to your alliance at `100` Doctrine Spread.
+
+### 4. Debitum Cruentum — The Shadow Ledger of Vice (`atrocityDebt.ts`)
+Clemency pays a recurring upkeep every cycle; cruelty pays later, all at once. Coercive interrogation, eugenics culls and the killing of slaves file a **deferred atrocity debt** instead of an immediate penalty, while the same ledger reserves purge, propaganda and betrayal reprisals. Each debt comes due after `1 + floor(severity / 40)` cycles (one to three), then settles as extra **Opposition** (`severity / 5` to `severity / 2`), **Imperial Suspicion** (`severity / 10` to `severity / 6`), or spouse grievance (`severity / 2` for a purge). The Chancery keeps no receipt: the wronged remember on their own schedule, and the **Advance Cycle** telegraph warns when a debt is about to land. This is the iron-path mirror of maintenance — vice is not free, merely financed.
 
 ---
 

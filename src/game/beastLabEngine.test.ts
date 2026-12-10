@@ -44,6 +44,26 @@ test('chemical, genetic and radioactive exposure mutates a beast', () => {
   assert.ok((mutated.mutations?.length ?? 0) > 0, 'a mutation is recorded');
 });
 
+test('arming never claws back spliced stats already above the arm caps', () => {
+  const state = rich();
+  const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
+  const spliced = {
+    ...hound,
+    stats: { ...hound.stats, attack: 44, armor: 13, maxHp: 168 },
+  };
+  const campaign: CampaignState = {
+    ...state,
+    pets: state.pets.map((b) => (b.id === hound.id ? spliced : b)),
+  };
+
+  const res = armBeast(campaign, hound.id, 'aether_harness');
+  assert.equal(res.ok, true, res.message);
+  const armed = res.state.pets.find((b) => b.id === hound.id)!;
+  assert.ok(armed.stats.attack >= 44, `attack fell to ${armed.stats.attack}`);
+  assert.ok(armed.stats.armor >= 13, `armour fell to ${armed.stats.armor}`);
+  assert.ok(armed.stats.maxHp >= 168, `max HP fell to ${armed.stats.maxHp}`);
+});
+
 test('cross-species breeding yields a mutated chimera', () => {
   const state = rich();
   const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
@@ -54,6 +74,31 @@ test('cross-species breeding yields a mutated chimera', () => {
   const chimera = res.state.pets[res.state.pets.length - 1];
   assert.ok(chimera.mutations?.includes('cross_species'));
   assert.ok((chimera.generation ?? 0) >= 1);
+});
+
+test('a chimera of spliced champions is not capped below its parents', () => {
+  const state = rich();
+  const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
+  const panther = state.pets.find((b) => b.id === 'beast_caspian_panther')!;
+  const champions = {
+    ...state,
+    pets: state.pets.map((b) => {
+      if (b.id === hound.id) {
+        return { ...b, stats: { ...b.stats, attack: 40, maxHp: 160, armor: 13 } };
+      }
+      if (b.id === panther.id) {
+        return { ...b, tamed: true, stats: { ...b.stats, attack: 40, maxHp: 160, armor: 14 } };
+      }
+      return b;
+    }),
+  };
+
+  const res = crossBreedBeasts(champions, hound.id, panther.id);
+  assert.equal(res.ok, true, res.message);
+  const chimera = res.state.pets[res.state.pets.length - 1];
+  assert.ok(chimera.stats.attack >= 40, `attack fell to ${chimera.stats.attack}`);
+  assert.ok(chimera.stats.maxHp >= 160, `max HP fell to ${chimera.stats.maxHp}`);
+  assert.ok(chimera.stats.armor >= 13, `armour fell to ${chimera.stats.armor}`);
 });
 
 test('beasts can be sold or traded for coin', () => {
@@ -85,8 +130,13 @@ test('generation and blights change the visible phenotype', () => {
   const monstrous = beastAppearance({ ...hound, generation: 3, mutations: ['cross_species'] });
   const blighted = beastAppearance({ ...hound, generation: 2, mutations: ['chemical_blight'] });
   const radioactive = beastAppearance({ ...hound, mutations: ['radioactive'] });
+  const genetic = beastAppearance({ ...hound, mutations: ['genetic'] });
+  const inbred = beastAppearance({ ...hound, generation: 2 });
+  const firstGeneration = beastAppearance({ ...hound, generation: 1 });
   assert.ok(monstrous.scale > 1, 'monstrous generation grows the rig');
   assert.equal(monstrous.hasHorns, true);
+  assert.ok(genetic.scale > normal.scale, 'genetic stock is scaled up');
+  assert.ok(inbred.scale < firstGeneration.scale, 'inbred stock has a smaller rig');
   assert.ok(blighted.furColor !== normal.furColor, 'blight desaturates the fur');
   assert.ok(radioactive.emissiveColor !== undefined, 'radioactive stock glows');
 });
@@ -279,15 +329,22 @@ test('bred and mutated beasts can be cloned, and form the Legio Superorganico', 
   // Cloning requires the Genetic Splicing research + energy.
   assert.equal(mod.cloneBeast(base, hound.id).ok, false, 'cloning requires research');
   const lab: CampaignState = { ...base, researchedTechs: ['genetic_splicing'], energyStockpile: 300 };
-  const cloned = mod.cloneBeast(lab, hound.id);
-  assert.equal(cloned.ok, true);
-  assert.equal(cloned.state.pets.length, lab.pets.length + 1);
+  assert.equal(mod.cloneBeast(lab, hound.id).ok, false, 'plain stock cannot be cloned');
 
-  // A mutated beast contributes to the Legio Superorganico.
+  // A mutated beast contributes to the Legio Superorganico and can be cloned.
   const withMutant: CampaignState = {
     ...lab,
     pets: lab.pets.map((b) => (b.id === hound.id ? { ...b, mutations: ['genetic_splice'], generation: 1 } : b)),
   };
+  const cloned = mod.cloneBeast(withMutant, hound.id);
+  assert.equal(cloned.ok, true);
+  assert.equal(cloned.state.pets.length, withMutant.pets.length + 1);
+  const originalLoyalty = withMutant.pets.find((b) => b.id === hound.id)!.loyalty;
+  assert.equal(
+    cloned.state.pets[cloned.state.pets.length - 1].loyalty,
+    originalLoyalty - 10,
+    'a clone starts at -10 loyalty'
+  );
   assert.ok(mod.computeLegioStrength(withMutant) > 0, 'legion strength counts bred/mutated stock');
 
   // Unleashing it consumes the monsters and strikes the nation.
