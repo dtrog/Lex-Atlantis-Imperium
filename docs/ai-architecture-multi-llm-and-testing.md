@@ -165,17 +165,15 @@ Verified phases can append up to two additional ratified compression tokens (`LE
 
 ---
 
-## VI. Playable Video Chronicle & Built-In Soundtrack
+## VI. Unified Guide, Artwork & Adaptive Soundtrack
 
-Inside **Codex → Manual, Video & Music** (`src/components/DocumentationView.tsx`):
-- **6-Chapter Animated Video Chronicle:** 60fps HTML5 Canvas cinematic reel panning across all 6 foundational Cyberpunk × Roman plates with subtitles, timeline scrubber, Play/Pause, and **6-second `.WebM` clip export**.
-- **Built-In 4-Track Procedural Soundtrack:** Zero-dependency Web Audio synthesizer with live frequency visualizer — full technical specs in [`docs/artwork-gallery.md`](artwork-gallery.md) §IX.
+**Codex → Guide & Reference** is the single documentation interface. `DocsBrowserView` loads `DOCUMENTATION.md`, `README.md`, and `docs/*.md` through `/api/docs`; `DocMarkdown` renders rules, cross-links, tables, diagrams, and the complete plate archive with one lightbox. The guided demo launches from the same view. Music comes only from the campaign-wide `musicEngine`, which follows the active theater and is muted with **[M]**; there is no separate manual, video exporter, artwork catalogue, or concert player to keep in sync.
 
 ---
 
 ## VII. Interactive 16-Suite Demo Walkthrough & Headless Verification
 
-Launch **Watch Demo & Test** from the **Title Screen**, **Pause Menu**, or **Codex → Manual, Video & Music** — both a narrated showcase (`1×`/`2×`/`Fast` speed, clean state restore on exit) and a live 16-suite assertion runner:
+Launch **Watch Demo & Test** from the **Title Screen**, **Pause Menu**, or **Codex → Guide & Reference** — both a narrated showcase (`1×`/`2×`/`Fast` speed, clean state restore on exit) and a live 16-suite assertion runner:
 
 | Suite | Theater / View | Live Features Exercised & Asserted |
 | :---: | :--- | :--- |
@@ -189,7 +187,7 @@ Launch **Watch Demo & Test** from the **Title Screen**, **Pause Menu**, or **Cod
 | **8** | Codex (`Companion Guide`) | Arena victory, 6 illustrated chapters, animated diorama, alignment motivation & on-request advice |
 | **9** | Envoy (`LLM Engine`) | Live `HTTP 200` `/api/llm-config`, Gemini standard default, OpenAI-compatible routing, zero client key UI |
 | **10** | Codex (`Architect & Judges`) | Synthetic bug injection & auto-repair + user-permitted Architect rewrite |
-| **11** | Codex (`Manual & Media`) | Multi-slot Save/Load, portable `.json` export/import round-trip, Video Chronicle & Music Hall |
+| **11** | Codex (`Guide & Reference`) | Multi-slot Save/Load, portable `.json` export/import round-trip, unified searchable guide |
 | **12** | Polity (`Servitude`) | *Manciparius* slave economy, phrenology grading & genetic purity |
 | **13** | Torture Dungeon | Interrogation, propaganda broadcast & *Zersetzung* decomposition |
 | **14** | Beast Laboratory | *Venatio*, beast laboratory & *Legio Superorganico* muster |

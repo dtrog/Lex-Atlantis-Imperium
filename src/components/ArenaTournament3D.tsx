@@ -23,7 +23,7 @@ export interface ArenaTournament3DProps {
   ethicalScore: number;
   imperatorWickedness: number;
   playerBeastColors: { furColor: number; bardingColor: number; eyeColor: number } | null;
-  /** Commit the result (resolveTournament) once the playback reaches its end. */
+  /** Commit the resolved card once; the settled tournament returns through props. */
   onResolve: () => void;
   onClose: () => void;
 }
@@ -388,11 +388,15 @@ export const ArenaTournament3D: React.FC<ArenaTournament3DProps> = ({
 
   const playerKind = tournament.playerFighter.kind;
   const opponentKind: ArenaFighterKind = tournament.lethal ? 'beast' : playerKind;
-  const playerWonOverall = simulated.winnerName === tournament.playerFighter.name;
+  const playerWonOverall = simulated.fighters[0]?.key === tournament.playerKey;
   const playerTags = tournament.playerFighter.spectacleTags;
   const bouts = simulated.rounds;
   const current = bouts[boutIndex];
   const hasNext = boutIndex < bouts.length - 1;
+  const settled = tournament.status === 'resolved';
+  const displayWinner = settled ? tournament.winnerName : simulated.winnerName;
+  const displayPrize = settled ? tournament.prizePaid : simulated.prizePaid;
+  const displaySpectacle = settled ? tournament.spectacle : simulated.spectacle;
 
   return (
     <div className="fixed inset-0 z-[60] flex flex-col bg-[#050407]/95">
@@ -445,9 +449,9 @@ export const ArenaTournament3D: React.FC<ArenaTournament3DProps> = ({
             <div className="font-mono-num text-[11px] uppercase tracking-[0.3em] text-[#C89B54]">
               {playerWonOverall ? 'Champion of the Arena' : 'The Crowd Is Sated'}
             </div>
-            <div className="font-display text-2xl font-bold text-[#F5DBA0] mt-2">{simulated.winnerName}</div>
-            <div className="font-mono-num text-sm text-[#7CE0C9] mt-1">Prize +{simulated.prizePaid} DA</div>
-            <div className="font-mono-num text-xs text-[#C6BAA6] mt-1">Spectacle {simulated.spectacle}/100</div>
+            <div className="font-display text-2xl font-bold text-[#F5DBA0] mt-2">{displayWinner}</div>
+            <div className="font-mono-num text-sm text-[#7CE0C9] mt-1">Prize +{displayPrize} DA</div>
+            <div className="font-mono-num text-xs text-[#C6BAA6] mt-1">Spectacle {displaySpectacle}/100</div>
             {tournament.demandTitle && (
               <div className="font-mono-num text-[10px] mt-1 text-[#C89B54]">
                 Demand: {tournament.demandTitle}

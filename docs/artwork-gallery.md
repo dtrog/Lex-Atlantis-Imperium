@@ -248,9 +248,8 @@
 
 > *Markus Vellus:* "A silent palace breeds whispers; a disciplined score commands the room before a single magistrate speaks. Every brass drone in the Basilica, every Phrygian war-drum in the Amphitheatrum, and every crystalline choir in the Sanctuary is synthesized live inside the browser from deterministic mathematics."
 
-### 1. Two Integrated Web Audio Systems (Mute Anytime via `[M]`)
-- **Ambient Music Director (`src/game/musicEngine.ts`):** Continuous five-layer procedural composer (`AmbientMusicDirector`) transitioning across **9 theater moods** (`MUSIC_MOODS`).
-- **Codex Music Hall Player (`src/components/DocumentationView.tsx`):** Four-track interactive concert player inside **Codex → Manual, Video & Music** with a live frequency visualizer, tempo readout, and master volume slider.
+### 1. One Adaptive Web Audio System (Mute Anytime via `[M]`)
+- **Ambient Music Director (`src/game/musicEngine.ts`):** Continuous five-layer procedural composer (`AmbientMusicDirector`) transitioning across **9 theater moods** (`MUSIC_MOODS`). The active theater selects the score automatically; no separate music player is required.
 
 ### 2. The Nine Procedural Theater Moods (`MUSIC_MOODS`)
 
@@ -273,27 +272,20 @@ Each theater configures a low MIDI tonic (`rootMidi`), classical modal scale (**
 - **Deterministic PRNG (`mulberry32`):** Generates reproducible melodic contours (`buildPattern(seed, scaleLength, length)`) while mutating the seed on live theater transitions (`setMood`).
 - **5-Layer Scheduler (`90 ms` poll, `0.35 s` lookahead):** (1) **Pad (`sine`)** 4-note filtered triad on step `0` (`6.4 s`); (2) **Choir (`triangle`)** fifth-degree swell on step `4` (`5.0 s`); (3) **Harp** probabilistic scale arpeggio; (4) **Drums** filtered sub-frequency taiko hits; (5) **Bell** high metallic harmonic accent — routed into a `0.32 s` feedback delay bus (`0.28` feedback, `0.40` wet gain) for Basilica stone resonance.
 
-### 4. The Four Concert Movements (`DocumentationView.tsx`)
-
-| Track | Title | Tonic & Tempo | Mood Color |
-| :---: | :--- | :---: | :---: |
-| **I** | *Basilica of Precedent* — Solemn Roman-Cyber Brass & Sub-Bass Drone | `73.42 Hz` (D2) · `72 BPM` | `#E0B04E` (Gold) |
-| **II** | *Amphitheatrum: Blood & Neon* — Driving Gladiator Percussion & Phrygian Synth | `82.41 Hz` (E2) · `108 BPM` | `#E04B56` (Crimson) |
-| **III** | *Sanctuarium Aetheris* — Crystalline Compute Choir & Cyber Arpeggio | `65.41 Hz` (C2) · `84 BPM` | `#3EE8D2` (Aether) |
-| **IV** | *Nocturne of Manus Velium* — Shadow Intrigue Dark Pad & Pulse | `61.74 Hz` (B1) · `64 BPM` | `#C792E8` (Umbra) |
+### 4. Playback Controls
+The score starts after the first user gesture, follows theater changes automatically, and shares the global **[M]** mute control with interface effects. The deterministic unit suite is `src/game/musicEngine.test.ts`.
 
 ---
 
 ## X. Archival Provenance, Asset Registry & Cross-References
 
-All **68 plates** above are registered in `ASSET_PATHS` (`src/game/data.ts`), displayed in `src/components/ArtworkGallery.tsx` (**Codex → Artwork**), and zoomable via `<dialog>` lightbox in `src/components/DocsBrowserView.tsx` (**Codex → Documentation**). Legacy SVG scaffolding remains available via `node scripts/generate-lore-artwork.mjs`.
+All **68 plates** above are registered in `ASSET_PATHS` (`src/game/data.ts`) and displayed through `DocsBrowserView` in **Codex → Guide & Reference**, with zoomable artwork in the shared `<dialog>` lightbox. Legacy SVG scaffolding remains available via `node scripts/generate-lore-artwork.mjs`.
 
 | Concern | Source File |
 | :--- | :--- |
 | Asset registry (`ASSET_PATHS`, all 68 plates) | `src/game/data.ts` |
-| Gallery, Markdown & Lightbox UI | `src/components/ArtworkGallery.tsx`, `src/components/DocsBrowserView.tsx`, `src/components/DocMarkdown.tsx` |
+| Gallery, Markdown & Lightbox UI | `src/components/DocsBrowserView.tsx`, `src/components/DocMarkdown.tsx` |
 | 9-mood ambient music director & UI SFX | `src/game/musicEngine.ts`, `src/game/audio.ts` |
-| 4-track Codex Music Hall & frequency visualizer | `src/components/DocumentationView.tsx` |
 | Unit verification suites | `src/game/docs.test.ts`, `src/game/musicEngine.test.ts` |
 
 - See also: [`DOCUMENTATION.md`](../DOCUMENTATION.md), [`docs/lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md), [`docs/ai-architecture-multi-llm-and-testing.md`](ai-architecture-multi-llm-and-testing.md), [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md)

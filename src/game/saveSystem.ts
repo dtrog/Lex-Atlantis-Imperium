@@ -1,4 +1,5 @@
 import { LUCK_NEUTRAL, luckOf } from './attributes';
+import { normalizeArenaRecord } from './arenaCircuitEngine';
 import { RESOURCE_META } from './data';
 import { DOCTRINAL_OFFICES, getOfficeDef } from './polityEngine';
 import {
@@ -10,6 +11,7 @@ import {
 import {
   ActiveTheater,
   AgentSwarm,
+  ArenaRecord,
   AtrocityDebtEntry,
   AutonomousAgent,
   CampaignState,
@@ -631,19 +633,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   },
   arenaArmory: (value) => stringArray(value),
   arenaWeaponLoadouts: (value) => (isRawRecord(value) ? value : {}),
-  arenaRecord: (value) => {
-    const record = isRawRecord(value) ? value : {};
-    return {
-      ...record,
-      tournamentsHeld: finiteNumber(record.tournamentsHeld, 0),
-      tournamentsWon: finiteNumber(record.tournamentsWon, 0),
-      spectacleHigh: finiteNumber(record.spectacleHigh, 0),
-      crowdFervor: finiteNumber(record.crowdFervor, 0),
-      demandsFulfilled: finiteNumber(record.demandsFulfilled, 0),
-      demandsFailed: finiteNumber(record.demandsFailed, 0),
-      humiliations: finiteNumber(record.humiliations, 0),
-    };
-  },
+  arenaRecord: (value) => normalizeArenaRecord(isRawRecord(value) ? (value as unknown as ArenaRecord) : null),
   imperatorArenaDemand: (value) => {
     // The circuit engine reads `demand.requiredTags`; validate the shape used.
     if (!isRawRecord(value)) return null;

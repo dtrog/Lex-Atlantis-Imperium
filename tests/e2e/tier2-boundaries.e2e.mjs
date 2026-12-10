@@ -1597,13 +1597,13 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F15',
     track: 'baseline_interaction',
-    name: 'Switching all 6 Codex sub-tabs and returning to Citadel leaks no WebGL contexts',
+    name: 'Switching Codex sub-tabs and returning to Citadel leaks no WebGL contexts',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToCitadel(/^History Analysis$/i);
       for (const tab of [
         /^Companion Guide$/i,
-        /^Manual, Video & Music$/i,
+        /^Guide & Reference$/i,
         /^Architect & Judges/i,
         /^Events \(/i,
         /^Culturae & 3D$/i,

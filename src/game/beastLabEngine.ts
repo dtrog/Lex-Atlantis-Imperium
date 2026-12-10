@@ -61,6 +61,9 @@ export function getBeastArm(id: string): BeastArmDef | undefined {
 
 export const GENETIC_SPLICING_TECH = 'genetic_splicing';
 
+/** Mutation vocabulary that makes a beast eligible for hybrid breeding and spectacle. */
+export const HYBRID_MUTATIONS: readonly string[] = ['cross_species', 'genetic_splice', 'sentient_hybrid'];
+
 /** A reliable genetic modification, unlocked by the Genetic Splicing research. */
 export function spliceBeastGenetics(
   campaign: CampaignState,
@@ -362,7 +365,7 @@ export function beastAppearance(beast: BeastCompanion): BeastAppearance {
   const radioactive = muts.includes('radioactive');
   const genetic = muts.includes('genetic') || muts.includes('genetic_splice');
   const chemical = muts.includes('chemical');
-  const cross = muts.includes('cross_species') || muts.includes('sentient_hybrid');
+  const cross = HYBRID_MUTATIONS.some((mutation) => muts.includes(mutation));
   const blight = muts.some((m) => m.endsWith('_blight'));
   const monstrous = generation >= 3 || muts.includes('monstrous');
   const inbred = generation >= 2;

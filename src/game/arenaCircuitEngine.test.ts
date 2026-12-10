@@ -143,15 +143,15 @@ test('demand evaluation checks bracket, tags and spectacle', () => {
   const campaign: CampaignState = { ...base, imperatorArenaDemand: demand };
   const tournament = makeTournament();
 
-  const matched = evaluateArenaDemand(campaign, tournament, 55, ['monstrous', 'inbred']);
+  const matched = evaluateArenaDemand(campaign, tournament.category, 55, ['monstrous', 'inbred']);
   assert.ok(matched);
   assert.equal(matched!.matched, true);
   assert.equal(matched!.rewardDinarii, 250);
 
-  const tooLittleSpectacle = evaluateArenaDemand(campaign, tournament, 20, ['monstrous']);
+  const tooLittleSpectacle = evaluateArenaDemand(campaign, tournament.category, 20, ['monstrous']);
   assert.equal(tooLittleSpectacle!.matched, false);
   assert.ok(tooLittleSpectacle!.suspicionDelta > 0);
 
-  const missingTag = evaluateArenaDemand(campaign, tournament, 55, ['champion']);
+  const missingTag = evaluateArenaDemand(campaign, tournament.category, 55, ['champion']);
   assert.equal(missingTag!.matched, false);
 });

@@ -5,7 +5,6 @@ import {
   beastPower,
   breedBeasts,
   enterArenaCompetition,
-  enterSentientInArena,
   trainBeast,
 } from './beastArenaEngine';
 import type { BeastCompanion, CampaignState } from './types';
@@ -57,30 +56,6 @@ test('arena gambling pays out on the wager', () => {
   assert.ok(delta === 100 || delta === -100, 'wager is won or lost');
 });
 
-test('any sovereign can send a slave into the arena (§0.5)', () => {
-  const base = rich();
-  const slave = {
-    id: 'slave_arena',
-    name: 'Draven',
-    gender: 'male' as const,
-    origin: 'Test',
-    capturedCycle: 0,
-    stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
-    working: false,
-    health: 80,
-    workRate: 40,
-    rations: 'full' as const,
-  };
-  const good = { ...base, ethicalScore: 40, slaves: [slave] };
-  assert.equal(enterSentientInArena(good, slave.id, 'slave', 50).ok, true, 'no longer gated by ethics');
-
-  const evil = { ...base, ethicalScore: -60, slaves: [slave] };
-  const res = enterSentientInArena(evil, slave.id, 'slave', 50);
-  assert.equal(res.ok, true);
-  assert.equal(res.state.slaves.some((s) => s.id === slave.id), false, 'the victim is removed');
-  assert.ok(res.state.ethicalScore < evil.ethicalScore, 'the act stains the soul');
-});
-
 // A single beast template with a fixed power so winChance is identical across
 // ids; only the id can change the roll trace.
 const arenaBeast = (id: string): BeastCompanion => ({
@@ -125,27 +100,5 @@ test('the arena outcome is independent of the wager', () => {
     const low = enterArenaCompetition(state, hound.id, 10);
     const high = enterArenaCompetition(state, hound.id, 500);
     assert.equal(low.state.gladiatorWins, high.state.gladiatorWins, `outcome must not depend on wager (cycle ${cycle})`);
-  }
-});
-
-test('the sentient arena outcome is independent of the wager', () => {
-  const slave = {
-    id: 'slave_arena_seed',
-    name: 'Draven',
-    gender: 'male' as const,
-    origin: 'Test',
-    capturedCycle: 0,
-    stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
-    working: false,
-    health: 80,
-    workRate: 40,
-    rations: 'full' as const,
-  };
-  for (let cycle = 0; cycle <= 100; cycle += 1) {
-    const base = { ...rich(), cycle, ethicalScore: -60, slaves: [slave] };
-    const low = enterSentientInArena(base, slave.id, 'slave', 10);
-    const high = enterSentientInArena(base, slave.id, 'slave', 500);
-    // dominance (+2 survive / +4 die) reflects the roll, not the wager.
-    assert.equal(low.state.dominance, high.state.dominance, `survival must not depend on wager (cycle ${cycle})`);
   }
 });

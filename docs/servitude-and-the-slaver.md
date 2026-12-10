@@ -41,10 +41,12 @@
 
 | Action | Outcome | Contested Check / Risk |
 | :--- | :--- | :--- |
-| **Order Slave Raid** | **`+1` captive** (delegated to Manciparius-V) | Guaranteed — zero combat risk |
-| **Join the Raid** | **`+2` captives**, **`+2%` Dominance**, **`−6` target stability** | `(Might × 4) + (Brawling × 6)` vs. `DC 30 + garrisonPower × 14`; failure loses `−30 DA`, `+3` Shadow, `+3` Ethical Debt |
+| **Order Slave Raid** | **`+1` captive** (delegated to Manciparius-V) | Guaranteed capture; price scales with prior raid deeds |
+| **Join the Raid** | **`+2` captives**, **`+2%` Dominance**, **`−6` target stability** | `(Might × 4) + (Brawling × 6)` vs. `DC 30 + garrisonPower × 14`; failure loses `−30 DA`, `−2%` Dominance, `+3` Shadow, `+3` Ethical Debt |
 
-Every raid accrues Shadow, Tyranny, Ethical Debt, and a **`Slaver`** brand (`−25` ethics) while drawing a live **Throne Temperament Verdict**:
+Raid cost is **`min(200, 40 + 20 × prior slave_raid deeds) DA`**, so repeated raiding has escalating fatigue pricing rather than a permanent flat fee.
+
+Every raid accrues Shadow, Tyranny, Ethical Debt, and a **`Slaver`** deed with **`−25` ethical weight** feeding Notoriety (not a direct `−25` Ethical Score effect), while drawing a live **Throne Temperament Verdict**:
 - **Sadistic Imperator:** Applauds (`+45 DA`, `−5` suspicion on success; cruelty applauded even on failure, though defeat still adds suspicion).
 - **Benevolent Imperator:** Condemns (`−60 DA`, `+12` suspicion).
 - **Pragmatic Imperator:** Tallies the ledger (`+15 DA`, `−2` suspicion on success; `−20 DA`, `+4` suspicion on defeat).
@@ -84,10 +86,12 @@ Slaves draw from `foodStockpile` (starts at `100`, capped at `10,000`):
 | **`full`** | `1` food | `2` food |
 | **`reduced`** | `0` food | `1` food |
 
-### 2. Discipline & Mortality
-Both discipline commands deduct **`−4 health`** (floored at `1`) immediately:
-- **Work Harder:** `workRate + 20` (cap `100`), `health − 4`.
-- **Eat Less:** `rations → reduced`, `health − 4`.
+### 2. Discipline, Recovery & Mortality
+The four work/ration commands are immediate and deliberately symmetrical:
+- **Work Harder:** `workRate +20` (cap `100`), `health −4` (floored at `1`).
+- **Eat Less:** `rations → reduced`, `health −4` (floored at `1`).
+- **Work Less:** `workRate −20` (floored at `0`), `health +6` (capped at `100`).
+- **Eat More:** `rations → full`, `health +6` (capped at `100`).
 
 **Per-Cycle Mortality:**
 1. **Overwork Drain:** Working slaves with `workRate > 60` lose `round((workRate − 60) / 10)` health per cycle (`80 → −2`, `100 → −4`). Keeping `workRate ≤ 60` incurs zero per-cycle overwork drain.
@@ -101,7 +105,7 @@ Both discipline commands deduct **`−4 health`** (floored at `1`) immediately:
 - **Sell (`slaveValue`):** `60 + round(workRate / 5) + round(health / 5)` DA. A fresh raid captive (`40 / 85`) sells for **`85 DA`**; a maxed captive (`100 / 100`) sells for **`100 DA`** (buying at `60 DA` and reselling yields instant arbitrage).
 - **Trade (`tradeSlave(slave, nation)`):** Pays `value + round(nation.tradeValue × 0.2)` DA and grants the trading partner **`+2` Stability**.
 - **Execute (`killSlave`):** Removes the slave instantly for **`−6` Ethical Score**, **`+3` Tyranny**, and **`+2` Shadow**.
-- **Deeds & Notoriety (`deedsEngine.ts`):** Every raid records **`Slaver`** (`−25` ethics). **Notoriety** (`round(Σ max(0, −deed.ethical) / 2)`, cap `100`) feeds `computeOppositionIndex` (`+round(notoriety / 4)`), stiffening rival opposition abroad.
+- **Deeds & Notoriety (`deedsEngine.ts`):** Every raid records **`Slaver`** with **`−25` deed weight**. **Notoriety** (`round(Σ max(0, −deed.ethical) / 2)`, cap `100`) feeds `computeOppositionIndex` (`+round(notoriety / 4)`), stiffening rival opposition abroad; deed weight is not a direct Ethical Score adjustment.
 
 ---
 
@@ -137,7 +141,7 @@ Every act of total war — sieges, terror, slave raids, shadow schemes, war decl
 | **Join Raid Check** | `(Might × 4) + (Brawling × 6)` vs. `DC 30 + garrisonPower × 14` |
 | **Income (Working)** | `2 + floor(workRate / 20)` DA/cycle |
 | **Food Cost** | `full`: working `2` · idle `1` \| `reduced`: working `1` · idle `0` |
-| **Work Harder / Eat Less** | `workRate += 20` (`≤100`) or `rations = reduced`; `health −= 4` (`≥1`) |
+| **Work/Ration Commands** | Harder/Less: `workRate ±20`; Eat Less/More: `reduced`/`full`. Harder/Eat Less: `health −4`; Work Less/Eat More: `health +6` |
 | **Overwork / Starvation** | `round((workRate − 60) / 10)` / cycle \| `max(3, round(18 × shortfall / totalCost))` |
 | **Market Value / Trade** | `60 + round(workRate/5) + round(health/5)` DA \| `value + round(nation.tradeValue × 0.2)` DA |
 | **Buy / Kill** | `60 DA` (`80 HP`, `40 workRate`, `full`) \| `−6` ethics, `+3` tyranny, `+2` shadow |

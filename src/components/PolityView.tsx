@@ -46,7 +46,7 @@ import { WunderwaffenPanel } from './WunderwaffenPanel';
 import { ImperatorDispositionPanel } from './ImperatorDispositionPanel';
 import { HouseholdHubPanel } from './HouseholdHubPanel';
 import { Vetting3D } from './Vetting3D';
-import { ALL_TRAITS, TRAIT_LABELS } from '../game/eugenicsEngine';
+import { ALL_TRAITS, TRAIT_LABELS, listUnfitHeirs } from '../game/eugenicsEngine';
 import { phrenologyGrade, isForeignSlave } from '../game/eugenicsGeneticsEngine';
 import { faithTier } from '../game/religionEngine';
 import { pendingRemains, canTendTheDead } from '../game/undertakerEngine';
@@ -61,6 +61,7 @@ import { SwarmCommandPanel } from './SwarmCommandPanel';
 import {
   ARENA_CATEGORIES,
   ARENA_WEAPONS,
+  arenaCategoryLockReason,
   estimateTournament,
   getArenaRecord,
   listEligibleFighters,
@@ -152,6 +153,7 @@ interface PolityViewProps {
   onTerminateUnfitHeir: (heirId: string) => void;
   onEnslaveUnfitHeir: (heirId: string) => void;
   onTerminateUnfitLineage: () => void;
+  onSentenceUnfitToOrphanage: () => void;
   onAbolishEugenics: () => void;
   onEmancipateSlaves: () => void;
   onDemocratizeSociety: () => void;
@@ -177,7 +179,6 @@ interface PolityViewProps {
   onTrainBeast: (beastId: string) => void;
   onBreedBeasts: (beastAId: string, beastBId: string) => void;
   onEnterArenaCompetition: (beastId: string, wager: number) => void;
-  onEnterSentientInArena: (targetId: string, kind: 'slave' | 'heir' | 'spouse', wager: number) => void;
   onArmBeast: (beastId: string, armId: string) => void;
   onExposeBeast: (beastId: string, exposureId: 'chemical' | 'genetic' | 'radioactive') => void;
   onCrossBreedBeasts: (beastAId: string, beastBId: string) => void;
@@ -188,6 +189,7 @@ interface PolityViewProps {
   onHybridBreedSentient: (beastId: string, targetId: string, kind: 'slave' | 'heir' | 'spouse') => void;
   onCloneBeast: (beastId: string) => void;
   onStartTournament: (category: ArenaCategory, fighterKey: string, wager: number) => void;
+  onOpenTournament3D: () => void;
   onResolveTournament: (allRounds: boolean) => void;
   onPlaceTournamentBet: (fighterKey: string, amount: number, kind: 'win' | 'spectacle') => { ok: boolean; message: string };
   onBuyArenaWeapon: (weaponId: ArenaWeaponId) => void;
@@ -319,6 +321,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onTerminateUnfitHeir,
   onEnslaveUnfitHeir,
   onTerminateUnfitLineage,
+  onSentenceUnfitToOrphanage,
   onAbolishEugenics,
   onEmancipateSlaves,
   onDemocratizeSociety,
@@ -340,7 +343,6 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onTrainBeast,
   onBreedBeasts,
   onEnterArenaCompetition,
-  onEnterSentientInArena,
   onArmBeast,
   onExposeBeast,
   onCrossBreedBeasts,
@@ -351,6 +353,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onHybridBreedSentient,
   onCloneBeast,
   onStartTournament,
+  onOpenTournament3D,
   onResolveTournament,
   onPlaceTournamentBet,
   onStartRace,
@@ -515,6 +518,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const arenaEstimate = arenaFighterKey
     ? estimateTournament(campaign, arenaCategory, arenaFighterKey, arenaWager)
     : null;
+  const unfitHeirs = listUnfitHeirs(campaign);
   const selectedAgent =
     campaign.autonomousAgents.find((a) => a.id === selectedAgentId) ?? campaign.autonomousAgents[0];
   const selectedCulturae =
@@ -3518,7 +3522,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 <LineageEmblem className="w-4 h-4" /> Eugenics — the Trait Standard
               </h3>
               <p className="text-[11px] text-[#A39887] leading-relaxed">
-                Petition Markus Vellus to set which traits are worthy of the Imperium. Heirs that fail may be terminated, or granted eternal enslavement as an act of benevolence.
+                Petition Markus Vellus to set the trait standard. Fitness updates directly from current inherited traits; dispositions are terminate, enslave, or brand all unfit heirs for the orphanage.
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {ALL_TRAITS.map((trait) => {
@@ -3551,10 +3555,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 Petition Markus Vellus (Set Standard)
               </button>
 
-              {campaign.dynasty.heirs.some((h) => h.eugenicsStatus === 'unfit') && (
+              {unfitHeirs.length > 0 && (
                 <div className="space-y-1.5 pt-2 border-t border-[#3B322B]">
                   <div className="text-[11px] font-mono-num uppercase text-[#F08E8E]">Unfit Heirs</div>
-                  {campaign.dynasty.heirs.filter((h) => h.eugenicsStatus === 'unfit').map((h) => (
+                  {unfitHeirs.map((h) => (
                     <div key={h.id} className="flex items-center justify-between gap-2 rounded border border-[#8C3B3B] bg-[#1F1215] p-2">
                       <span className="text-xs text-[#F5DBA0]">{h.name} · {h.inheritedTraitIds.map((t) => TRAIT_LABELS[t] ?? t).join(', ')}</span>
                       <div className="flex gap-1.5">
@@ -3563,7 +3567,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       </div>
                     </div>
                   ))}
-                  <button type="button" onClick={onTerminateUnfitLineage} className="w-full px-3 py-1.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] font-display text-[11px] uppercase">Purge Unfit Lineage</button>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                    <button type="button" onClick={onTerminateUnfitLineage} className="w-full px-3 py-1.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] font-display text-[11px] uppercase">Purge Unfit Lineage</button>
+                    <button type="button" onClick={onSentenceUnfitToOrphanage} className="w-full px-3 py-1.5 rounded border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] font-display text-[11px] uppercase">Brand &amp; Send to Orphanage</button>
+                  </div>
                 </div>
               )}
             </section>
@@ -3789,7 +3796,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
             </div>
 
             <p className="text-[11px] text-[#C6BAA6] leading-relaxed">
-              Beasts, cross-breeds, heirs, spouses and slaves run five lanes. Mutations change the rig and the gait; starved racers sprint early and collapse late; overfed racers are slow and hilarious. Loose a starving hellhound and the pack runs faster — the slowest gets chewed.
+              Beasts, cross-breeds, heirs, spouses and slaves run five lanes. Mutations change the rig and the gait; starved racers sprint early and fade late; overfed racers are slow and hilarious. Loose a starving hellhound and the pack runs faster — the slowest gets chewed.
             </p>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
@@ -4231,19 +4238,13 @@ export const PolityView: React.FC<PolityViewProps> = ({
               {(Object.keys(ARENA_CATEGORIES) as ArenaCategory[]).map((cat) => {
                 const def = ARENA_CATEGORIES[cat];
                 const active = arenaCategory === cat;
-                const techLocked = cat === 'monstrum_match' && !hasTech(campaign, 'monstrum_forge');
-                const locked = (def.lethal && campaign.ethicalScore > -30) || techLocked;
-                const lockReason = techLocked
-                  ? 'Requires the Monstrum Forge technology'
-                  : def.lethal && campaign.ethicalScore > -30
-                    ? 'Requires an evil sovereign (ethics <= -30)'
-                    : undefined;
+                const lockReason = arenaCategoryLockReason(campaign, cat);
                 return (
                   <button
                     key={cat}
                     type="button"
-                    disabled={locked}
-                    title={lockReason}
+                    disabled={Boolean(lockReason)}
+                    title={lockReason ?? undefined}
                     onClick={() => {
                       setArenaCategory(cat);
                       setArenaFighterKey('');
@@ -4252,7 +4253,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       active
                         ? 'border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]'
                         : 'border-[#342C26] bg-[#141118] text-[#C6BAA6]'
-                    } ${locked ? 'opacity-50' : ''}`}
+                    } ${lockReason ? 'opacity-50' : ''}`}
                   >
                     {def.latinTitle}
                   </button>
@@ -4342,7 +4343,14 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     </span>
                   </div>
                 ))}
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={onOpenTournament3D}
+                    className="px-3 py-2 rounded text-xs font-display uppercase font-bold border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
+                  >
+                    Watch in 3D
+                  </button>
                   <button
                     type="button"
                     onClick={() => onResolveTournament(false)}
@@ -4376,7 +4384,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             : arenaCategory === 'spouse_arena'
                               ? 'Marry a citizen first.'
                               : arenaCategory === 'cruelty_match'
-                                ? 'You need a child — and an evil sovereign.'
+                                ? 'You need an heir; any moral alignment may enter, and defeat is lethal.'
                                 : 'Tame a beast first.'}
                     </div>
                   ) : (
@@ -4423,15 +4431,17 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono-num text-[10px] text-[#C6BAA6]">
                       <span>your power {arenaEstimate.playerPower}</span>
                       <span>field power ~{arenaEstimate.fieldPower}</span>
-                      <span className="text-[#F5DBA0]">win chance ~{arenaEstimate.winChancePct}%</span>
+                      <span>nominal bout {arenaEstimate.boutWinChancePct}%</span>
+                      <span className="text-[#F5DBA0]">estimated card win {arenaEstimate.winChancePct}%</span>
                       <span>win pays ~{arenaEstimate.winPrize} DA</span>
                       <span>loss pays ~{arenaEstimate.losePrize} DA</span>
                       <span>circuit +{arenaEstimate.circuitBonus} DA</span>
                       {arenaEstimate.demandReward > 0 && <span className="text-[#7CE0C9]">demand +{arenaEstimate.demandReward} DA</span>}
                     </div>
                     <p className="text-[10px] text-[#7A7062] leading-snug">
-                      Expected net is the probability-weighted payout minus the entry fee and wager. Negative means the house edge is against you:
-                      train, breed, splice or equip before betting big. A loss still pays the spectacle consolation.
+                      Cash EV weights the estimated card outcome and subtracts the entry fee and wager. It includes
+                      demand, boredom and streak modifiers, but not the value of a fighter who may be permanently lost.
+                      Opponents scale from current power, so training also raises the field.
                     </p>
                   </div>
                 ) : (

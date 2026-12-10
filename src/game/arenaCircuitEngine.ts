@@ -269,18 +269,20 @@ export function generateArenaDemand(campaign: CampaignState): ImperatorArenaDema
   };
 }
 
-/** Make sure the record object exists with the new counters (old saves). */
-export function normalizeArenaRecord(record?: ArenaRecord | null): ArenaRecord {
+/** Make sure the record object exists with finite counters (including old saves). */
+export function normalizeArenaRecord(record?: ArenaRecord | null): Required<ArenaRecord> {
+  const counter = (value: number | undefined, max = Number.MAX_SAFE_INTEGER): number =>
+    typeof value === 'number' && Number.isFinite(value) ? clamp(Math.floor(value), 0, max) : 0;
   return {
-    tournamentsHeld: record?.tournamentsHeld ?? 0,
-    tournamentsWon: record?.tournamentsWon ?? 0,
-    spectacleHigh: record?.spectacleHigh ?? 0,
-    crowdFervor: record?.crowdFervor ?? 0,
-    demandsFulfilled: record?.demandsFulfilled ?? 0,
-    demandsFailed: record?.demandsFailed ?? 0,
-    humiliations: record?.humiliations ?? 0,
-    streak: record?.streak ?? 0,
-    crowdBoredom: record?.crowdBoredom ?? 0,
+    tournamentsHeld: counter(record?.tournamentsHeld),
+    tournamentsWon: counter(record?.tournamentsWon),
+    spectacleHigh: counter(record?.spectacleHigh),
+    crowdFervor: counter(record?.crowdFervor, 100),
+    demandsFulfilled: counter(record?.demandsFulfilled),
+    demandsFailed: counter(record?.demandsFailed),
+    humiliations: counter(record?.humiliations),
+    streak: counter(record?.streak),
+    crowdBoredom: counter(record?.crowdBoredom, 100),
   };
 }
 
@@ -302,7 +304,7 @@ export function stepArenaDemand(campaign: CampaignState): CampaignState {
       ...campaign,
       arenaRecord: {
         ...record,
-        demandsFailed: record.demandsFailed! + 1,
+        demandsFailed: record.demandsFailed + 1,
         crowdFervor: clamp(record.crowdFervor - 4, 0, 100),
       },
       imperialSuspicion: clamp((campaign.imperialSuspicion ?? 0) + existing.suspicionOnFail, 0, 100),
@@ -334,13 +336,13 @@ export interface ArenaDemandOutcome {
 /** Judge a finished tournament against the active demand. Pure. */
 export function evaluateArenaDemand(
   campaign: CampaignState,
-  tournament: ArenaTournament,
+  category: ArenaCategory,
   spectacle: number,
   playerTags: string[]
 ): ArenaDemandOutcome | null {
   const demand = campaign.imperatorArenaDemand;
   if (!demand) return null;
-  const categoryOk = demand.category === 'any' || demand.category === tournament.category;
+  const categoryOk = demand.category === 'any' || demand.category === category;
   const tagsOk = demand.requiredTags.every((tag) => playerTags.includes(tag));
   const spectacleOk = spectacle >= demand.minSpectacle;
   const matched = categoryOk && tagsOk && spectacleOk;

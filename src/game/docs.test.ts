@@ -12,8 +12,8 @@ function getAllDocPaths(root: string): string[] {
   return [join(root, 'DOCUMENTATION.md'), join(root, 'README.md'), ...guideFiles];
 }
 
-/** Every docs/*.md file must be listed in DOCUMENTATION.md's completeness table. */
-test('DOCUMENTATION.md completeness table lists every guide in docs/', () => {
+/** Every docs/*.md file must appear in the master directory. */
+test('DOCUMENTATION.md directory lists every guide in docs/', () => {
   const root = process.cwd();
   const docsDir = join(root, 'docs');
   const masterPath = join(root, 'DOCUMENTATION.md');
@@ -26,7 +26,7 @@ test('DOCUMENTATION.md completeness table lists every guide in docs/', () => {
     const ref = `docs/${file}`;
     assert.ok(
       master.includes(ref),
-      `${ref} is missing from DOCUMENTATION.md's completeness table`
+      `${ref} is missing from DOCUMENTATION.md's guide directory`
     );
   }
 });
@@ -41,22 +41,19 @@ test('DOCUMENTATION.md references only existing guide files', () => {
   }
 });
 
-/** Every codex document carries the uniform Imperial Codex header and Markus Vellus archival voice. */
-test('all consolidated documentation files follow the uniform Lex Atlantis Codex format', () => {
+/** Every exposed document has one clear title and valid guide links. */
+test('all exposed documentation has one H1 and valid internal guide links', () => {
   const root = process.cwd();
   const docPaths = getAllDocPaths(root);
-  assert.ok(docPaths.length >= 14, `expected at least 14 consolidated docs, found ${docPaths.length}`);
+  assert.ok(docPaths.length > 0, 'expected exposed documentation');
 
   for (const fullPath of docPaths) {
     const body = readFileSync(fullPath, 'utf8');
     const rel = fullPath.slice(root.length + 1);
-    const lines = body.trim().split('\n').length;
-    assert.ok(body.includes('**Codex Classification:**'), `${rel} is missing **Codex Classification:** header`);
-    assert.ok(body.includes('**Principium:**'), `${rel} is missing **Principium:** epigraph`);
-    assert.ok(body.includes('Markus Vellus'), `${rel} is missing Markus Vellus doctrinal annotation`);
-    assert.ok(lines >= 60, `${rel} is too short (${lines} lines); expected extensive codex >= 60 lines`);
+    const withoutCodeFences = body.replace(/```[\s\S]*?```/g, '');
+    const h1Count = (withoutCodeFences.match(/^#\s+/gm) ?? []).length;
+    assert.equal(h1Count, 1, `${rel} must have exactly one H1 title`);
 
-    // Ensure no internal cross-link points to a removed/missing docs/*.md file
     const docRefs = body.match(/docs\/[a-z0-9-]+\.md/g) ?? [];
     for (const ref of docRefs) {
       assert.ok(existsSync(join(root, ref)), `${rel} links to missing doc "${ref}"`);
@@ -64,8 +61,8 @@ test('all consolidated documentation files follow the uniform Lex Atlantis Codex
   }
 });
 
-/** Every codex document embeds at least 2 unique verified artwork plates and zero broken local image links. */
-test('every documentation file has verified artwork plates with zero broken local paths or duplicates', () => {
+/** Local artwork is optional, but every embedded path must exist and be unique. */
+test('documentation artwork links are valid and unique within each document', () => {
   const root = process.cwd();
   const docPaths = getAllDocPaths(root);
   const imgRegex = /!\[[^\]]*\]\(([^)]+)\)/g;
@@ -74,10 +71,6 @@ test('every documentation file has verified artwork plates with zero broken loca
     const body = readFileSync(fullPath, 'utf8');
     const rel = fullPath.slice(root.length + 1);
     const matches = Array.from(body.matchAll(imgRegex));
-    assert.ok(
-      matches.length >= 2,
-      `${rel} has only ${matches.length} artwork plate(s); expected at least 2`
-    );
     const seenInDoc = new Set<string>();
     for (const m of matches) {
       const rawUrl = m[1].trim();

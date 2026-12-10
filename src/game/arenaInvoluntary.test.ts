@@ -80,9 +80,12 @@ test('eugenics brands unfit children UNTERKIND and sends them to the orphanage',
     politicalStance: 'Civic Reform',
     autonomyMood: 'Harmonious',
     willingToJoinMission: true,
-    eugenicsStatus: 'unfit',
   };
-  const res = sentenceUnfitToOrphanage({ ...base, dynasty: { ...base.dynasty, heirs: [heir] } });
+  const res = sentenceUnfitToOrphanage({
+    ...base,
+    eugenicsPolicy: { active: true, approvedTraits: ['iron_blooded'], rejectedTraits: [] },
+    dynasty: { ...base.dynasty, heirs: [heir] },
+  });
   assert.equal(res.ok, true, res.message);
   assert.equal(res.state.unterkind?.length, 1);
   assert.equal(res.state.unterkind?.[0].brand, 'Unterkind');

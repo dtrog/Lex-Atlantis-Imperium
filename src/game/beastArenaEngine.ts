@@ -4,8 +4,7 @@
  * enough — send slaves, children and spouses into the sand in their place.
  */
 import type { BeastCompanion, CampaignState } from './types';
-import { consumeSentient, areRelated, applyInbreeding, hashString } from './beastLabEngine';
-import { recordDeed } from './deedsEngine';
+import { areRelated, applyInbreeding, hashString } from './beastLabEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -140,60 +139,4 @@ export function enterArenaCompetition(
     ok: true,
     message: won ? `${beast.name} won you ${stake} DA.` : `${beast.name} lost you ${stake} DA.`,
   };
-}
-
-/**
- * When the Imperium is dark enough, a slave, child or spouse may be sent into
- * the arena in a beast's place — a spectacle that earns coin and fear.
- */
-export function enterSentientInArena(
-  campaign: CampaignState,
-  targetId: string,
-  targetKind: 'slave' | 'heir' | 'spouse',
-  wager: number
-): { state: CampaignState; ok: boolean; message: string } {
-  // §0.5 — depravity is not gated by virtue; any sovereign may stage it.
-  const stake = clamp(Math.floor(wager), 10, 500);
-  if (campaign.dinarii < stake) return { state: campaign, ok: false, message: `You cannot afford a ${stake} DA wager.` };
-
-  let name = 'the condemned';
-
-  if (targetKind === 'slave') {
-    const slave = campaign.slaves.find((s) => s.id === targetId);
-    if (!slave) return { state: campaign, ok: false, message: 'Slave not found.' };
-    name = slave.name;
-  } else if (targetKind === 'heir') {
-    const heir = campaign.dynasty.heirs.find((h) => h.id === targetId);
-    if (!heir) return { state: campaign, ok: false, message: 'Heir not found.' };
-    name = heir.name;
-  } else {
-    if (!campaign.dynasty.spouseName) return { state: campaign, ok: false, message: 'You have no spouse to condemn.' };
-    name = campaign.dynasty.spouseName;
-  }
-
-  const roll = (hashString(name) + campaign.cycle * 29) % 100;
-  const survives = roll < 30; // most do not survive the arena
-
-  // The condemned is consumed from every subsystem that references them —
-  // except a spouse who survives the sand, who remains a citizen of the Polity.
-  const nextState =
-    targetKind === 'spouse' && survives
-      ? { ...campaign, dynasty: { ...campaign.dynasty, spouseAgentId: null, spouseName: null } }
-      : consumeSentient(campaign, targetId, targetKind, 'slain in the beast arena');
-
-  let state: CampaignState = {
-    ...nextState,
-    dinarii: nextState.dinarii + (survives ? stake : 0) - (survives ? 0 : 0),
-    ethicalScore: clamp(nextState.ethicalScore - 20, -100, 100),
-    alignment: { ...nextState.alignment, tyranny: nextState.alignment.tyranny + 5 },
-    dominance: clamp(nextState.dominance + (survives ? 2 : 4), 0, 100),
-    markusBriefing: survives
-      ? `${name} survives the arena as a spectacle — the Imperium is entertained.`
-      : `${name} was torn apart in the arena. The crowd is sated, and the coin is ours.`,
-  };
-  if (!survives) {
-    state.dinarii = nextState.dinarii + stake * 2;
-  }
-  state = recordDeed(state, targetKind === 'heir' ? 'infanticide' : 'harsh_punishment', `Sent ${name} into the arena.`);
-  return { state, ok: true, message: state.markusBriefing };
 }

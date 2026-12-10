@@ -44,13 +44,12 @@ export function chooseEugenicsTraits(
   rejectedTraits: TraitId[]
 ): CampaignState {
   const policy: EugenicsPolicy = { active: true, approvedTraits, rejectedTraits };
-  const state = {
+  return {
     ...campaign,
     eugenicsPolicy: policy,
     markusBriefing:
       'Markus Vellus approves the trait standard. Those who carry a rejected trait — or lack an approved one — no longer fit the Imperium.',
   };
-  return evaluateEugenics(state);
 }
 
 /** Whether an heir meets the Atlantean trait standard. */
@@ -62,20 +61,16 @@ export function isHeirFit(heir: DynastyHeir, policy: EugenicsPolicy): boolean {
   return traits.some((t) => policy.approvedTraits.includes(t));
 }
 
-/** Re-evaluate every heir against the current policy. */
-export function evaluateEugenics(campaign: CampaignState): CampaignState {
-  const policy = campaign.eugenicsPolicy ?? { active: false, approvedTraits: [], rejectedTraits: [] };
-  if (!policy.active) return campaign;
-  return {
-    ...campaign,
-    dynasty: {
-      ...campaign.dynasty,
-      heirs: campaign.dynasty.heirs.map((h) => ({
-        ...h,
-        eugenicsStatus: (isHeirFit(h, policy) ? 'fit' : 'unfit') as 'fit' | 'unfit',
-      })),
-    },
-  };
+const INACTIVE_POLICY: EugenicsPolicy = { active: false, approvedTraits: [], rejectedTraits: [] };
+
+function currentPolicy(campaign: CampaignState): EugenicsPolicy {
+  return campaign.eugenicsPolicy ?? INACTIVE_POLICY;
+}
+
+/** The authoritative verdict derived from the active policy. */
+export function listUnfitHeirs(campaign: CampaignState): DynastyHeir[] {
+  const policy = currentPolicy(campaign);
+  return campaign.dynasty.heirs.filter((heir) => !isHeirFit(heir, policy));
 }
 
 /** Terminate a single unfit heir — infanticide, rendered into the grid. */
@@ -85,7 +80,7 @@ export function terminateUnfitHeir(
 ): { state: CampaignState; ok: boolean; message: string } {
   const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
   if (!heir) return { state: campaign, ok: false, message: 'Heir not found.' };
-  if (heir.eugenicsStatus !== 'unfit') return { state: campaign, ok: false, message: 'This heir meets the standard.' };
+  if (isHeirFit(heir, currentPolicy(campaign))) return { state: campaign, ok: false, message: 'This heir meets the standard.' };
 
   const income = 80;
   const energy = 30;
@@ -114,7 +109,7 @@ export function enslaveUnfitHeir(
 ): { state: CampaignState; ok: boolean; message: string } {
   const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
   if (!heir) return { state: campaign, ok: false, message: 'Heir not found.' };
-  if (heir.eugenicsStatus !== 'unfit') return { state: campaign, ok: false, message: 'This heir meets the standard.' };
+  if (isHeirFit(heir, currentPolicy(campaign))) return { state: campaign, ok: false, message: 'This heir meets the standard.' };
 
   const slave: Slave = {
     id: `slave_eugenics_${heirId}`,
@@ -159,7 +154,8 @@ export function enslaveUnfitHeir(
 export function terminateUnfitLineage(
   campaign: CampaignState
 ): { state: CampaignState; ok: boolean; message: string } {
-  const unfit = campaign.dynasty.heirs.filter((h) => h.eugenicsStatus === 'unfit');
+  const unfit = listUnfitHeirs(campaign);
+  const unfitSet = new Set(unfit);
   if (unfit.length === 0) return { state: campaign, ok: false, message: 'No unfit heirs to terminate.' };
   const income = unfit.length * 80;
   const energy = unfit.length * 30;
@@ -167,7 +163,7 @@ export function terminateUnfitLineage(
     ...campaign,
     dinarii: campaign.dinarii + income,
     energyStockpile: clamp(campaign.energyStockpile + energy, 0, 500),
-    dynasty: { ...campaign.dynasty, heirs: campaign.dynasty.heirs.filter((h) => h.eugenicsStatus !== 'unfit') },
+    dynasty: { ...campaign.dynasty, heirs: campaign.dynasty.heirs.filter((h) => !unfitSet.has(h)) },
     ethicalScore: clamp(campaign.ethicalScore - 30, -100, 100),
     markusBriefing: `The unfit lineage was purged (+${income} DA, +${energy} energy). The standard is absolute.`,
   };
@@ -187,7 +183,8 @@ export function terminateUnfitLineage(
 export function sentenceUnfitToOrphanage(
   campaign: CampaignState
 ): { state: CampaignState; ok: boolean; message: string } {
-  const unfit = campaign.dynasty.heirs.filter((h) => h.eugenicsStatus === 'unfit');
+  const unfit = listUnfitHeirs(campaign);
+  const unfitSet = new Set(unfit);
   if (unfit.length === 0) return { state: campaign, ok: false, message: 'No unfit children to brand.' };
   const branded: UnterkindChild[] = unfit.map((h) => ({
     id: `unterkind_${h.id}`,
@@ -197,7 +194,7 @@ export function sentenceUnfitToOrphanage(
   }));
   let state: CampaignState = {
     ...campaign,
-    dynasty: { ...campaign.dynasty, heirs: campaign.dynasty.heirs.filter((h) => h.eugenicsStatus !== 'unfit') },
+    dynasty: { ...campaign.dynasty, heirs: campaign.dynasty.heirs.filter((h) => !unfitSet.has(h)) },
     unterkind: [...(campaign.unterkind ?? []), ...branded],
     markusBriefing: `${unfit.length} unfit child(ren) branded UNTERKIND and sent to the orphanage. The Mädchen will use them soon enough.`,
   };

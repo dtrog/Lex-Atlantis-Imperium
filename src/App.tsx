@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArmoryView } from './components/ArmoryView';
 import { CharacterCustomizer } from './components/CharacterCustomizer';
-import { CodexView } from './components/CodexView';
+import { CodexView, type CodexSection } from './components/CodexView';
 import { CouncilView, GeneratedMission } from './components/CouncilView';
 import { DemoWalkthroughOverlay } from './components/DemoWalkthroughOverlay';
 import { EnvoyDrawer } from './components/EnvoyDrawer';
@@ -184,7 +184,7 @@ import {
 import { capturePrisoner, interrogatePrisoner, makeExample, beastInterrogation, applyTortureAct, TORTURE_TECHNIQUES } from './game/tortureEngine';
 import { spreadPropaganda, applyZersetzung, adjustStateControl } from './game/propagandaEngine';
 import { enslaveInmate, tortureInmate, experimentOnInmate, developWonderWeapon, deployWonderWeapon } from './game/psychwarEngine';
-import { chooseEugenicsTraits, terminateUnfitHeir, enslaveUnfitHeir, terminateUnfitLineage } from './game/eugenicsEngine';
+import { chooseEugenicsTraits, terminateUnfitHeir, enslaveUnfitHeir, terminateUnfitLineage, sentenceUnfitToOrphanage } from './game/eugenicsEngine';
 import { abolishEugenics, emancipateSlaves, democratizeSociety, rehabilitateInmate, humanitarianAid, proposeAlliance, tryOwnOfficers, pardonPrisoners } from './game/benevolenceEngine';
 import { infiltrateGovernment, rewriteForeignLaws, swayPublicOpinion } from './game/infiltrationEngine';
 import { experimentGenetics } from './game/eugenicsGeneticsEngine';
@@ -193,7 +193,7 @@ import { disposeRemains, disposeAllRemains } from './game/undertakerEngine';
 import { sendToFight, takeUpWarProfession } from './game/warProfessionEngine';
 import { enrollInMadchen } from './game/madchenEngine';
 import { spawnOperative, dismissOperative } from './game/operativeEngine';
-import { trainBeast, breedBeasts, enterArenaCompetition, enterSentientInArena } from './game/beastArenaEngine';
+import { trainBeast, breedBeasts, enterArenaCompetition } from './game/beastArenaEngine';
 import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, runBeastBout, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio } from './game/beastLabEngine';
 import { startTournament, resolveTournament, resolveTournamentRound, buyArenaWeapon, equipArenaWeapon, placeTournamentBet } from './game/arenaTournamentEngine';
 import { BeastArenaBout3D } from './components/BeastArenaBout3D';
@@ -382,9 +382,7 @@ export default function App() {
   const [councilTabRequest, setCouncilTabRequest] = useState<
     'audience' | 'politics' | 'laws' | 'history' | 'codex' | null
   >(null);
-  const [demoCodexSection, setDemoCodexSection] = useState<
-    'companion' | 'manual' | 'docs' | 'artwork' | 'architect' | 'analysis' | 'events' | 'lore' | null
-  >(null);
+  const [codexSection, setCodexSection] = useState<CodexSection>('companion');
   const [demoRevealAdvice, setDemoRevealAdvice] = useState<boolean>(false);
   const demoMoralPathRef = useRef<DemoMoralPath>('good');
   const preDemoSnapshotRef = useRef<{
@@ -553,7 +551,7 @@ export default function App() {
       setTheater(spec.ui.theater);
       setDemoPolityTab(spec.ui.politySubTab ?? null);
       setDemoCouncilTab(spec.ui.councilTab ?? null);
-      setDemoCodexSection(spec.ui.codexSection ?? null);
+      if (spec.ui.codexSection) setCodexSection(spec.ui.codexSection);
       setDemoRevealAdvice(Boolean(spec.ui.revealCompanionAdvice));
       setEnvoyOpen(Boolean(spec.ui.envoyOpen));
       if (spec.ui.envoyMode) setEnvoyMode(spec.ui.envoyMode);
@@ -1593,6 +1591,14 @@ export default function App() {
                 return res.state;
               });
             }}
+            onSentenceUnfitToOrphanage={() => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = sentenceUnfitToOrphanage(prev);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
             onAbolishEugenics={() => {
               audioEngine.playSealStamp();
               setCampaign((prev) => abolishEugenics(prev));
@@ -1745,14 +1751,6 @@ export default function App() {
                 return res.state;
               });
             }}
-            onEnterSentientInArena={(targetId, kind, wager) => {
-              audioEngine.playAttack(true);
-              setCampaign((prev) => {
-                const res = enterSentientInArena(prev, targetId, kind, wager);
-                if (!res.ok) showToast(res.message);
-                return res.state;
-              });
-            }}
             onArmBeast={(beastId, armId) => {
               audioEngine.playClick();
               setCampaign((prev) => {
@@ -1845,19 +1843,25 @@ export default function App() {
                 return;
               }
               setCampaign(res.state);
-              if (res.tournament) {
-                const fighter = res.tournament.playerFighter;
-                const beast =
-                  fighter.kind === 'beast' || fighter.kind === 'hybrid'
-                    ? campaign.pets.find((b) => b.id === fighter.id)
-                    : null;
-                setArenaTournament3D({
-                  tournament: res.tournament,
-                  ethicalScore: campaign.ethicalScore,
-                  imperatorWickedness: campaign.imperatorWickedness ?? 0,
-                  playerBeastColors: beast ? beastAppearance(beast) : null,
-                });
+              showToast('Card opened. Inspect the bracket, place optional bets, then watch or resolve it.');
+            }}
+            onOpenTournament3D={() => {
+              const tournament = campaign.arenaTournament;
+              if (!tournament || tournament.status === 'resolved') {
+                showToast('Open a running tournament first.');
+                return;
               }
+              const fighter = tournament.playerFighter;
+              const beast =
+                fighter.kind === 'beast' || fighter.kind === 'hybrid'
+                  ? campaign.pets.find((b) => b.id === fighter.id)
+                  : null;
+              setArenaTournament3D({
+                tournament,
+                ethicalScore: campaign.ethicalScore,
+                imperatorWickedness: campaign.imperatorWickedness ?? 0,
+                playerBeastColors: beast ? beastAppearance(beast) : null,
+              });
             }}
             onResolveTournament={(allRounds) => {
               audioEngine.playVictory();
@@ -2485,7 +2489,8 @@ export default function App() {
         {theater === 'codex' && (
           <CodexView
             campaign={campaign}
-            externalSection={demoActive ? demoCodexSection : null}
+            section={codexSection}
+            onSectionChange={setCodexSection}
             externalRevealAdvice={demoActive && demoRevealAdvice}
             onStartDemo={startDemoWalkthrough}
             onApplyArchitectProposal={(proposal: ArchitectProposal) => {
@@ -2728,6 +2733,11 @@ export default function App() {
         <FieldManualModal
           campaign={campaign}
           onClose={() => setFieldManualOpen(false)}
+          onOpenGuide={() => {
+            setFieldManualOpen(false);
+            setTheater('codex');
+            setCodexSection('docs');
+          }}
           onSelectObjective={handleSelectObjective}
         />
       )}
@@ -2784,11 +2794,16 @@ export default function App() {
           imperatorWickedness={arenaTournament3D.imperatorWickedness}
           playerBeastColors={arenaTournament3D.playerBeastColors}
           onResolve={() => {
-            setCampaign((prev) => {
-              const res = resolveTournament(prev);
-              if (!res.ok) showToast(res.message);
-              return res.state;
-            });
+            const res = resolveTournament(campaign);
+            if (!res.ok) {
+              showToast(res.message);
+              return;
+            }
+            setCampaign(res.state);
+            const settled = res.state.arenaTournament;
+            if (settled) {
+              setArenaTournament3D((prev) => (prev ? { ...prev, tournament: settled } : null));
+            }
           }}
           onClose={() => setArenaTournament3D(null)}
         />

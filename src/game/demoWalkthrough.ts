@@ -122,7 +122,7 @@ export interface DemoUiDirective {
   theater: ActiveTheater;
   politySubTab?: 'citizens' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle';
   councilTab?: 'audience' | 'politics' | 'laws' | 'history' | 'codex';
-  codexSection?: 'companion' | 'manual' | 'docs' | 'artwork' | 'architect' | 'analysis' | 'events' | 'lore';
+  codexSection?: 'companion' | 'docs' | 'architect' | 'analysis' | 'events' | 'lore';
   envoyOpen?: boolean;
   envoyMode?: 'advisor' | 'maps' | 'llm';
   saveModalOpen?: boolean;
@@ -412,20 +412,20 @@ export const DEMO_WALKTHROUGH_STEPS: DemoStepSpec[] = [
   {
     id: 'save_load_docs_media',
     stepNumber: 11,
-    title: 'Save & Load Archive Ledger + Rich Manual, Video & Music Hall',
-    chapterTag: 'ACT XI · ARCHIVE & MEDIA',
+    title: 'Save & Load Archive + Unified Gameplay Guides',
+    chapterTag: 'ACT XI · ARCHIVE & REFERENCE',
     durationMs: 4800,
     coveredFeatures: [
       'Multi-Slot Save & Load Persistence',
       'Portable .json Save Export / Import Round-Trip',
-      'Playable 6-Chapter Animated Video Chronicle',
-      'Built-In 4-Track Imperial Soundtrack Player',
+      'Searchable Gameplay Guide & Cross-Linked Reference',
+      'Guided Demo Access from the Codex',
     ],
     narration:
-      'Verifying multi-slot save/load & portable JSON export/import integrity, then concluding in Codex → Manual, Video & Music with the playable 6-chapter Video Chronicle and built-in Imperial Soundtrack.',
+      'Verifying multi-slot save/load & portable JSON export/import integrity, then concluding in the unified Codex guide, where every rule has one searchable canonical source.',
     ui: {
       theater: 'codex',
-      codexSection: 'manual',
+      codexSection: 'docs',
       envoyOpen: false,
       saveModalOpen: false,
     },

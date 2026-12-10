@@ -6,7 +6,7 @@
 
 ![Venatio — Coin and Blood Upon the Marble](../src/assets/images/lore_venatio.jpg)
 
-> *Markus Vellus:* "Amateurs wager on luck and end up selling their own children to clear a debt crisis (§8.9). Professionals calculate expected value before the gate lifts: train, splice, match the Imperator’s live demand, read `estimateTournament`, enlist the **Professions of Blood**, send gifted daughters to the **Atlantis Mädchen** camps before puberty, and command the five-lane **Ludi Cursus** so spectacle pays even when the sand runs red."
+> *Markus Vellus:* "Amateurs wager first and ask what the ledger means afterward. Professionals inspect the exact bracket before paying: choose a fighter, read the nominal odds and cash estimate, match any live Imperial demand, then place optional side-bets before watching or resolving the card. Beasts, professions, camps, and races remain separate pursuits; none is a mandatory tutorial for another."
 
 ---
 
@@ -14,7 +14,7 @@
 
 Where classical Rome staged blood-sport by guesswork and grain subsidies, the **Amphitheatrum Atlantidis** elevates four ancestral institutions into deterministic, data-audited statecraft under **Lex Atlantis**:
 
-- **The *Munera* (Gladiatorial Combat):** State-sponsored duels that manufacture **Crowd Fervor** — converted directly by the Imperium into political legitimacy and purse multipliers.
+- **The *Munera* (Gladiatorial Combat):** State-sponsored duels that manufacture **Crowd Fervor**, a persistent popularity record also used by civic venues. Tournament cash itself is modified by circuit rank, boredom, and win streaks — not directly by Fervor.
 - **The *Venatio* (Beast Hunt):** Old Rome’s continent-spanning animal trade reborn as the **Menagerie → Venatio** pipeline: tame, train, splice, and wager on war-stock.
 - **The *Damnatio ad Bestias*:** Condemning slaves, asylum inmates, prisoners of war, disgraced spouses, and heirs to the beasts under **§0.5 (*Lex Suprematia Imperatoris*)** — no ethical scaffold stands between the sovereign and any card on the slate.
 - **Imperial Bookmaking & the *Ludi Cursus*:** Citizens wagered recklessly on chariots and gladiators; in Atlantis, the house is always the Imperium, odds recalculate live, and the wise sovereign breeds first and wagers second.
@@ -42,15 +42,17 @@ The Amphitheatrum runs deterministic **4-fighter single-elimination brackets** (
 | **Ludi Unterkind** | `unterkind_practice` | Eugenics-rejected orphans branded `UNTERKIND` | `20` | `60` | **Lethal**; the *Atlantis Mädchen* practise their first kills upon them |
 | **Supplicium Cruentum** | `cruelty_match` | Child vs. starved beast | `100` | `500` | **Lethal**; open to any sovereign (§0.5) |
 
-### 1. Bracket Mechanics, Wagering & Crowd Boredom
-- **Opponent Generation & Odds:** CPU entrants roll at **`0.72–1.32×` your fighter’s power**. Per-bout win probability is `playerPower / (playerPower + opponentPower)`, clamped **`8–92%`**, seeded deterministically by cycle + IDs (reloading cannot alter fate). Resolve round-by-round in 3D (`ArenaTournament3D.tsx`) or fast-resolve directly to the ledger.
-- **Primary Wager & Live Side-Bets:** Place a primary wager (`10–1,000 DA`) plus in-bracket **win** and **spectacle** side-bets on any fighter. **Win** pays `purse + spectacle×4 + wager×2 + circuit + demand`. **Loss** still pays `spectacle×2 + circuit` (plus a farce fee `25 + spectacle/2` when wearing humiliation gear).
-- **Crowd Boredom & Win Streaks:** Safe, low-spectacle cards inflate **Crowd Boredom** and slash future purses; sustained win streaks multiply payouts, while high-spectacle cards immediately reset the mob’s patience.
+### 1. One Play Flow, One Bracket, One Ledger
+- **Enter → inspect → choose resolution:** **Enter Tournament** charges the entry fee and primary wager, then reveals the exact four-fighter bracket. Place optional side-bets, then choose **Watch in 3D**, **Resolve Round**, or **Resolve All**. Entry no longer forces the cinematic open, and all resolutions use the same deterministic card and final ledger.
+- **Opponents and nominal odds:** Standard CPU entrants roll at **`0.72–1.32×`** your fighter’s current power; the poultry exception is below. A nominal bout is `playerPower / (playerPower + opponentPower)`, clamped **`8–92%`**. The preview’s two-round card probability is explicitly an estimate; opponents scale from current power, so training also strengthens the field.
+- **Upfront stakes:** The primary wager is **`10–1,000 DA`**. Optional **win** and **spectacle** side-bets cost **`10–500 DA`** each and require available cash. Stakes are debited when placed; listed payouts are gross credits, not additional net profit on top of the returned stake.
+- **Final cash credit:** Start with card credit — victory: `purse + spectacle×4 + primary wager×2`; defeat: `spectacle×2`. Add circuit bonus on either outcome and, for humiliation gear, a farce fee of `25 + round(spectacle/2)` on either outcome. Then add any matched demand reward and winning side-bet payouts. Finally apply `round(subtotal × boredom multiplier × streak multiplier)` once. The recap displays this committed total, not the preliminary card prize.
+- **Crowd modifiers:** Boredom multiplies by `1 − min(0.30, boredom×0.05)`. A victory multiplies by `1 + min(0.25, prior streak×0.05)`; defeat has no streak multiplier and resets the streak. Spectacle `<40` increases boredom, `≥70` resets it, and values in between preserve it.
 
 ### 2. Circuit Ranks, Imperator Demands & Humiliation Cards
 - **Circuit Ranks:** *Ludi Infima → Media → Summa → Imperiales* add **`0 / 10 / 20 / 35%`** purse bonuses and gate elite arena arms.
-- **Imperator Demands & Temperament (`imperatorTemperament.ts`):** `imperatorWickedness` (`-100` benevolent … `+100` sadistic) is rolled at campaign start and drifted each cycle strictly by the **world state** (hostility, opposition `≥ 60`, suspicion `≥ 40`, and Markus’s counsel push toward sadism; total peace drifts toward mercy — private sovereign virtue never softens the Throne). Each cycle the Throne publishes a live demand: a **sadistic** Imperator demands `monstrous` horrors, `humiliated` pram fighters, or blood cards; a **benevolent** throne demands non-lethal glory. During 3D arena bouts, the crowd and Imperator shout live mood-reactive commentary. Fulfilling demands pays the Imperator’s Purse and lowers suspicion; ignoring them raises suspicion and drains Crowd Fervor.
-- **Humiliation Gear & Pram Card (`pram_spectacle`):** `pacifier_scepter`, `diaper_of_shame`, `pram_of_the_fallen` (Gilded Pram of the Fallen), `shock_collar` (Obedience Collar), `thorn_crown`, and `gilded_manacles` trade combat power for spectacle (`+20`), domestic grievance, and `arena_humiliation` deeds. Losing the Pram Card removes the slave and records an execution.
+- **Imperator Demands & Temperament (`imperatorTemperament.ts`):** `imperatorWickedness` (`-100` benevolent … `+100` sadistic) is rolled at campaign start and drifts from the **world state**, not the player’s private virtue. When the demand clock advances, a sadistic throne always issues a demand; pragmatic and benevolent thrones may issue none. An existing demand expires before another can be generated. Fulfilment pays the shown purse and lowers suspicion; failure or expiry raises suspicion and drains Crowd Fervor. During 3D bouts, commentary follows the same mood.
+- **Humiliation Gear & Pram Card (`pram_spectacle`):** `pacifier_scepter`, `diaper_of_shame`, `pram_of_the_fallen`, `shock_collar`, `thorn_crown`, and `gilded_manacles` add the `humiliated` tag and their own item-specific attack/spectacle modifiers. The tag contributes **`+20` spectacle** independently of the item bonus and can trigger domestic harm and an `arena_humiliation` deed. Losing the Pram Card removes the slave and records an execution.
 - **The Chicken Card (`poultry_spectacle`):** *Supplicium Gallinaceum* — a condemned man dressed in a chicken suit and strapped into a pram faces a single battle-fed rooster (`0.35–0.85×` the man’s power); see **§II.3** below for the full three-stage humiliation arc and exact mechanics.
 - **Spliced Slaves & Persistent Ledger:** The Eugenicist’s genetic experiments raise a slave’s `geneticTier` (`0–3`); Tier `2+` slaves qualify for *Ludi Monstrorum* with `spliced` / `monstrous` tags. All demand and humiliation tallies persist in `arenaRecord`.
 
@@ -88,31 +90,22 @@ The sand consumes what the Imperium’s institutions discard:
 
 ---
 
-## III. Breeding, Genetics & the Spectacle Economy (`beastLabEngine.ts` / `beastArenaEngine.ts`)
+## III. Fighter Preparation & Arena Spectacle
 
-| Operation | Cost | Result | Effectiveness | Tradeoff |
-| :--- | :---: | :--- | :--- | :--- |
-| **Train** (`trainBeast`) | `50` | `+1` ATK, `+2` HP, `+6` loyalty | Cheap, steady | Capped at `32` ATK / `130` HP |
-| **Breed** (`breedBeasts`) | `250` | Hybrid progeny (avg stats + bonus) | Reliable growth | Produces a new fighter rather than buffing parents |
-| **Cross-breed** (`crossBreedBeasts`) | `350` | Cross-species chimera | High power & spectacle | `cross_species` tag, higher stakes |
-| **Genetic Splice** (`spliceBeastGenetics`) | `180` | `+6` ATK, `+2` ARM, `+18` HP | Largest single boost | Requires **Genetic Splicing** research |
-| **Sentient Hybrid** (`hybridBreedSentient`) | `300` | Beast × slave/heir/spouse | Monstrous power + spectacle | **Consumes the sentient** permanently; grave deed |
-| **Clone** (`cloneBeast`) | `200 DA + 60 E` | Identical champion copy | Multiplies top stock | `−10` loyalty; requires research |
-| **Expose** (chem / genetic / rad) | `70–130` | Mutation (`60%` beneficial) | Cheap gambit | `40%` chance of a *blight* |
+Beast acquisition, training, breeding, cross-breeding, splicing, cloning, exposure, costs, stat caps, and one-off bouts are owned by [`docs/pets-and-beasts.md`](pets-and-beasts.md). This guide does not duplicate those operation tables. For tournaments, the resulting fighter is reduced to one snapshot: power, combat level, stable key, and spectacle tags. Cross-species, genetic-splice, sentient-hybrid, chimera, and hybrid-line beasts use the Hybridum eligibility path.
 
-- **Inbreeding Math:** Breeding closely related stock tags progeny **`inbred`** — **`70%` blighted** (`−4` ATK, `−10` HP) and **`30%` unstable monsters** (stronger + `monstrous`). Both inflate spectacle, making inbreeding a horror-economy play for *Spectaculum Hybridum*.
-- **Spectacle Scoring (`0–100`):** Starts at base `10`, driven by victories (`+5` each), `monstrous` / `inbred` / `spliced` / `champion` tags (`+15` / `+12` / `+8` / `+6`), comical arms (`+18`), humiliation gear (`+20`), *Supplicium Gallinaceum* (`+22`), *Supplicium Cruentum* (`+20`), *Supplicium Servile* (`+18`), *Ludi Monstrorum* (`+12`), *Ludi Pueriles* (`+5`), Imperator attendance (`+10`), and circuit tier (`+2`/tier). *No moderation or `ethicalScore` bonus exists (§0.5).*
+**Tournament spectacle (`0–100`)** starts at `10`, then adds **`+5` per player round won**; unique `monstrous` / `inbred` / `spliced` / `champion` tags add `15 / 12 / 8 / 6`; `comical` and `humiliated` tags add `18 / 20`. The fighter’s item-specific `spectacleBonus` is added separately. Category bonuses are poultry `+22`, cruelty `+20`, pram `+18`, Monstrum `+12`, and child games `+5`; Imperator attendance adds `10`, and circuit tier adds `2` per tier. There is no Ethical Score bonus (§0.5).
 
 ![The Imperial Menagerie — War-Stock Behind Iron](../src/assets/images/lore_menagerie.jpg)
 
 ---
 
-## IV. Gambling — Expected Value, House Edge & the Debt Trap
+## IV. Gambling — Reading the Estimate Without Hiding Its Limits
 
-- Because win probability caps at **`92%`** (`clamp(playerPower / (playerPower + opponentPower), 0.08, 0.92)`) and the house collects an entry fee up front, **raw untrained entrants carry negative expected value** — the classic house edge.
-- **Live EV Preview (`estimateTournament`):** Computes win chance, field power, win/loss payouts, expected return, and expected net before you commit a Denarius. A trained, spliced, and armed fighter pushes toward the `92%` cap, turning the bracket genuinely positive-EV.
-- **Three Ranked Return Paths:** (1) **Tournaments with a bred monster** (highest ceiling: `purse + spectacle×4 + wager×2`); (2) **One-off *Venatio* bouts** (steady EV); (3) **Comical/horror spectacle** (`spectacle×2` consolation payout even in defeat).
-- **The Debt Trap:** Betting the treasury into `> 400 DA` personal debt for 2 cycles brands you **Gambling Addict** and forces family/slave liquidation ([`docs/family-relationships.md`](family-relationships.md) §IV).
+- **Cash preview:** `estimateTournament` uses the exact bracket and shared cash ledger, including circuit, demand, boredom, and streak modifiers. Its card-win probability is still a nominal mean-opponent, two-round approximation; Luck tilts actual player bout rolls, and side-bets placed after entry are not part of the initial estimate.
+- **Cash is not total utility:** Expected net subtracts the entry fee and primary wager from estimated gross return. It does not price a permanently lost fighter, household damage, deeds, or future suspicion. Positive cash EV is not a promise that the card is worth its consequences.
+- **No betting-created debt:** Wagers and side-bets require available cash and cannot themselves create debt. Explicit borrowing is separate. A monetary debt crisis can unlock optional emergency family/slave sales after its own two-cycle condition; repayment does not erase an existing Gambling Addict deed. See [`docs/finance-engine.md`](finance-engine.md) for debt triggers and [`docs/family-relationships.md`](family-relationships.md) for sales.
+- **Distinct loops:** Tournament brackets, one-off Venatio bouts, Professions of Blood, and Ludi Cursus racing have different state and ledgers. Use the one whose decisions you enjoy; none is a mandatory stage in another.
 
 ![The Manciparius — Supplying the Ludi Serviles](../src/assets/images/lore_manciparius.jpg)
 
@@ -195,8 +188,8 @@ flowchart TD
 ### 1. Doctrine of Deceptive Innocence
 1. **Forged in the Tournaments:** Recruited from patrician houses, orphan *scholae*, and early arena brackets, the *Atlantis Mädchen* learn footwork, blade economy, and crowd timing before civic rhetoric.
 2. **Veterans Before Puberty:** Deployed to border suppressions and diplomatic ambushes while foreign states still classify them as children.
-3. **Innocence as Armor:** Perceived fragility costs zero encumbrance and lowers enemy reaction speed at every checkpoint.
-4. **Indifference as Spectacle:** Unmoved by vanity or sentiment, their cold execution commands the highest betting multipliers in Neo-Roma.
+
+These are in-world personnel myths, not hidden reaction-speed or betting-multiplier rules. The implemented admission, training, and graduate effects are listed below.
 
 ### 2. Potential — The Test of Grit
 The camps admit **girls only**, and only those who pass the **Test of Grit**:
@@ -247,12 +240,12 @@ Every racer tracks **Speed**, **Stamina**, **Comedy**, **Humiliation**, **Hunger
 | **Monstrous Generation** | Enlarged silhouette and crimson eyes; massive crowd fervor |
 | **Heirs** | Driven by Agility, tutoring, and fear (crying heirs sprint early, then fade) |
 | **Spouses** | Driven by Agility and grievance (fearful consorts sprint faster with lower stamina) |
-| **Slaves** | Driven by Agility, health, and rations (starving slaves sprint then collapse; overfed slaves crawl to laughter) |
+| **Slaves** | Driven by Agility, health, and rations (starving slaves lose pace late; overfed slaves crawl to laughter) |
 | **Armored Beasts** | Barding trades raw speed for extended late-lap stamina |
 
 ### 2. Wagering, Doping & Mid-Race Sabotage
 - **Opening Wager & Five Live Markets:** Back your entrant before the horn, plus mid-race bets on **Win**, **Place**, **Spectacle**, **Last Place** (most humiliated), and **First Blood** (first entrant dragged from the track). Odds shift dynamically with speed, humiliation, comedy, and hazards.
-- **Doping, Alcohol & Overdose Risk:** Tavern alcohol boosts Speed, Comedy, and Humiliation while draining Stamina (`alcoholism`); **Soma / Nectar / Dust** (`viceEngine.ts`) spike Speed or Comedy while building `addiction`. Repeated doses risk lethal **Overdose**, and untreated withdrawal causes late-stretch collapse.
+- **Doping, Alcohol & Race Endurance:** Tavern alcohol boosts Speed, Comedy, and Humiliation while draining Stamina (`alcoholism`); **Soma / Nectar / Dust** (`viceEngine.ts`) spike Speed or Comedy while building `addiction`. Repeated doses and withdrawal can cause race-ending collapse, but this is not a persistent household-death path.
 - **Rival Sabotage (Target Any Rival Lane):** **Chemicals** (steep Speed/Stamina loss, high suspicion), **Alcohol** (huge Comedy/Humiliation spike), or **Comfort District Distraction** (public shame and lane stall while dealers `> 0` or district open).
 
 ### 3. Six 3D Track Hazards & Direct Interventions
@@ -272,14 +265,12 @@ From the race overlay, the sovereign may also intervene personally: **Aid / Nour
 
 ---
 
-## VIII. Strategic Counsel & Full Arena Flow
+## VIII. Strategic Counsel — Four Decisions
 
-1. **Acquire Fighters:** Adopt/tame beasts (Menagerie), marry, welcome heirs, raid/buy slaves, or enlist *Professions of Blood*.
-2. **Improve Stock:** Train, breed, cross-breed, splice, clone, mutate; send slaves to the Eugenicist for `geneticTier`; send high-grit daughters (`≥ 14`) immediately to the *Atlantis Mädchen* camps before adulthood strips their deception edge.
-3. **Research Key Gates:** Unlock **Genetic Splicing** and **Monstrum Forge** for *Spectaculum Hybridum* and *Ludi Monstrorum*.
-4. **Arm for Power or Spectacle:** Martial arms (*Gladius*, *Caestus*, *Trident & Net*, *Falx*) push win odds toward `92%`; comical/humiliation gear (*Rubber Chicken*, *Gilded Pram*, *Pacifier*) guarantees payout even in defeat.
-5. **Ride High Bloodlust Before Sending:** Hold professional bloodlust near **`75–95`** (`+15` to `+19` power) before clicking **Send to Fight** on `+90 DA` mercenary contracts, discharging `-30` before the leash snaps at `100`.
-6. **Verify `estimateTournament` EV:** Read the Imperator’s live demand, confirm positive expected net, and wager accordingly.
+1. **Choose the loop:** Tournament, one-off bout, profession, camp, and race are independent; do not prepare for systems you do not intend to play.
+2. **Choose power or show:** Compare the exact bracket with item-specific power and spectacle effects. Current power also scales the opposition.
+3. **Read the whole price:** Cash EV excludes fighter loss and social consequences. Check demand, boredom, streak, and available cash before committing.
+4. **Enter, then decide how to watch:** Place optional side-bets on the revealed card, then Watch in 3D, Resolve Round, or Resolve All. The committed recap is authoritative.
 
 ---
 
@@ -292,6 +283,6 @@ From the race overlay, the sovereign may also intervene personally: **Aid / Nour
 | Professions of Blood, bloodlust & *Atlantis Mädchen* camps | `src/game/warProfessionEngine.ts`, `src/game/madchenEngine.ts` |
 | Beast genetics, breeding & splicing | `src/game/beastLabEngine.ts`, `src/game/beastArenaEngine.ts` |
 | 3D Arena & Race views | `src/components/ArenaTournament3D.tsx`, `src/components/BeastArenaBout3D.tsx`, `src/components/RaceTrack3D.tsx`, `src/components/arenaStage.ts`, `src/components/raceStage.ts` |
-| Unit verification suites | `src/game/arenaTournamentEngine.test.ts`, `src/game/arenaCircuitEngine.test.ts` |
+| Unit verification suites | `src/game/arenaTournamentEngine.test.ts`, `src/game/arenaCircuitEngine.test.ts`, `src/game/raceEngine.test.ts`, `src/game/warProfessionEngine.test.ts`, `src/game/madchenEngine.test.ts` |
 
 - See also: [`docs/pets-and-beasts.md`](pets-and-beasts.md), [`docs/family-relationships.md`](family-relationships.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/finance-engine.md`](finance-engine.md), [`docs/artwork-gallery.md`](artwork-gallery.md)

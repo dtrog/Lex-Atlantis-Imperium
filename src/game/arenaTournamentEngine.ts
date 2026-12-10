@@ -28,7 +28,7 @@ import type {
   DynastyHeir,
 } from './types';
 import { beastPower } from './beastArenaEngine';
-import { consumeSentient } from './beastLabEngine';
+import { consumeSentient, HYBRID_MUTATIONS } from './beastLabEngine';
 import { recordRemains } from './undertakerEngine';
 import { ARENA_XP_PARTICIPATION, ARENA_XP_WIN, fighterPowerBonus, grantFighterXp } from './fighterProgression';
 import { recordDeed } from './deedsEngine';
@@ -313,8 +313,7 @@ export function isHybridBeast(beast: BeastCompanion): boolean {
     species.includes('hybrid') ||
     species.includes('cross') ||
     species.includes('chimera') ||
-    muts.includes('cross_species') ||
-    muts.includes('sentient_hybrid')
+    HYBRID_MUTATIONS.some((mutation) => muts.includes(mutation))
   );
 }
 
@@ -566,8 +565,17 @@ export const ARENA_CATEGORIES: Record<ArenaCategory, ArenaCategoryDef> = {
   },
 };
 
+/** The one reason a category is unavailable, shared by engine and UI. */
+export function arenaCategoryLockReason(campaign: CampaignState, category: ArenaCategory): string | null {
+  if (category === 'monstrum_match' && !campaign.researchedTechs.includes('monstrum_forge')) {
+    return 'the Monstrum Forge technology is required';
+  }
+  return null;
+}
+
 /** The player's eligible fighters for a category, sorted strongest first. */
 export function listEligibleFighters(campaign: CampaignState, category: ArenaCategory): ArenaFighter[] {
+  if (arenaCategoryLockReason(campaign, category)) return [];
   const fighters: ArenaFighter[] = [];
   const snap = (kind: ArenaFighterKind, id: string) => {
     const f = snapshotFighter(campaign, kind, id);
@@ -591,7 +599,6 @@ export function listEligibleFighters(campaign: CampaignState, category: ArenaCat
       campaign.slaves.forEach((s) => snap('slave', s.id));
       break;
     case 'monstrum_match':
-      if (!campaign.researchedTechs.includes('monstrum_forge')) break;
       campaign.pets.filter((b) => b.tamed && isHybridBeast(b)).forEach((b) => snap('hybrid', b.id));
       campaign.slaves
         .filter((s) => s.health > 0 && (s.geneticTier ?? 0) >= 2)
@@ -654,6 +661,69 @@ function opponentName(category: ArenaCategory, seed: number): string {
   return pool[seed % pool.length];
 }
 
+/** Build the exact card used by preview, live playback, and settlement. */
+function buildTournament(
+  campaign: CampaignState,
+  category: ArenaCategory,
+  player: ArenaFighter,
+  wager: number
+): ArenaTournament {
+  const def = ARENA_CATEGORIES[category];
+  const seedBase = campaign.cycle * 101 + player.key.length * 13 + category.length * 7;
+  const fighters: ArenaFighter[] = [player];
+  for (let i = 1; i < BRACKET_SIZE; i++) {
+    const seed = seedBase + i * 37;
+    // The poultry card promises a weak opponent; every other card fields a
+    // comparable bracket. Keeping the factor here prevents preview drift.
+    const factor = category === 'poultry_spectacle' ? 0.35 + roll01(seed) * 0.5 : 0.72 + roll01(seed) * 0.6;
+    fighters.push({
+      key: `cpu:${category}:${i}`,
+      id: `cpu_${category}_${i}`,
+      name: opponentName(category, seed % 97),
+      kind:
+        category === 'cruelty_match' ||
+        category === 'pram_spectacle' ||
+        category === 'poultry_spectacle' ||
+        category === 'ludi_asyli' ||
+        category === 'captivi_arena' ||
+        category === 'unterkind_practice'
+          ? 'beast'
+          : player.kind,
+      power: Math.max(8, Math.round(player.power * factor)),
+      level: 1,
+      spectacleTags: [],
+    });
+  }
+
+  const circuit = getArenaCircuitRank(campaign.arenaRecord);
+  const demand = campaign.imperatorArenaDemand ?? null;
+  return {
+    id: `tournament_${campaign.cycle}_${category}`,
+    category,
+    title: def.title,
+    cycle: campaign.cycle,
+    entryFee: def.entryFee,
+    purse: def.purse,
+    wager,
+    bracketSize: BRACKET_SIZE,
+    fighters,
+    playerKey: player.key,
+    playerLuck: luckOf(campaign.characterStats),
+    playerFighter: player,
+    rounds: [],
+    status: 'running',
+    winnerName: '',
+    spectacle: 0,
+    prizePaid: 0,
+    imperatorPresent: Boolean(demand) || roll01(seedBase + 991) < 0.35,
+    lethal: def.lethal,
+    demandId: demand?.id,
+    demandTitle: demand?.title,
+    demandReward: demand?.rewardDinarii,
+    circuitTier: circuit.tier,
+  };
+}
+
 /**
  * Open a tournament: the player picks one of their fighters and a side-wager.
  * Entry fee + wager are collected up front; the tournament is then resolved
@@ -670,13 +740,9 @@ export function startTournament(
   }
   const def = ARENA_CATEGORIES[category];
   if (!def) return { state: campaign, ok: false, message: 'Unknown tournament category.', tournament: null };
-  if (category === 'monstrum_match' && !campaign.researchedTechs.includes('monstrum_forge')) {
-    return {
-      state: campaign,
-      ok: false,
-      message: 'The Ludi Monstrorum requires the Monstrum Forge technology.',
-      tournament: null,
-    };
+  const lockReason = arenaCategoryLockReason(campaign, category);
+  if (lockReason) {
+    return { state: campaign, ok: false, message: `${def.title} is unavailable: ${lockReason}.`, tournament: null };
   }
   // §0.5 — cruelty is not gated by virtue. A sovereign of any moral character
   // may stage a lethal card; the only gates are the card's own requirements.
@@ -688,71 +754,15 @@ export function startTournament(
     return { state: campaign, ok: false, message: `Entry is ${def.entryFee} DA plus your ${stake} DA wager.`, tournament: null };
   }
 
-  const seedBase = campaign.cycle * 101 + playerKey.length * 13 + category.length * 7;
-  const fighters: ArenaFighter[] = [player];
-  for (let i = 1; i < BRACKET_SIZE; i++) {
-    const seed = seedBase + i * 37;
-    // The "easy win" card fields a weak rooster: the man is expected to win, which
-    // is why losing to it is a total humiliation.
-    const factor =
-      category === 'poultry_spectacle' ? 0.35 + roll01(seed) * 0.5 : 0.72 + roll01(seed) * 0.6; // 0.72 .. 1.32
-    const cpuPower = Math.max(8, Math.round(player.power * factor));
-    fighters.push({
-      key: `cpu:${category}:${i}`,
-      id: `cpu_${category}_${i}`,
-      name: opponentName(category, seed % 97),
-      kind:
-        category === 'cruelty_match' ||
-        category === 'pram_spectacle' ||
-        category === 'poultry_spectacle' ||
-        category === 'ludi_asyli' ||
-        category === 'captivi_arena' ||
-        category === 'unterkind_practice'
-          ? 'beast'
-          : player.kind,
-      power: cpuPower,
-      level: 1,
-      spectacleTags: [],
-    });
-  }
-
-  const circuit = getArenaCircuitRank(campaign.arenaRecord);
+  const tournament = buildTournament(campaign, category, player, stake);
   const demand = campaign.imperatorArenaDemand ?? null;
-  const imperatorPresent = Boolean(demand) || roll01(seedBase + 991) < 0.35;
-
-  const tournament: ArenaTournament = {
-    id: `tournament_${campaign.cycle}_${category}`,
-    category,
-    title: def.title,
-    cycle: campaign.cycle,
-    entryFee: def.entryFee,
-    purse: def.purse,
-    wager: stake,
-    bracketSize: BRACKET_SIZE,
-    fighters,
-    playerKey: player.key,
-    playerLuck: luckOf(campaign.characterStats),
-    playerFighter: player,
-    rounds: [],
-    status: 'running',
-    winnerName: '',
-    spectacle: 0,
-    prizePaid: 0,
-    imperatorPresent,
-    lethal: def.lethal,
-    demandId: demand?.id,
-    demandTitle: demand?.title,
-    demandReward: demand?.rewardDinarii,
-    circuitTier: circuit.tier,
-  };
-
   const demandLine = demand ? ` The throne's demand hangs over the card: "${demand.title}".` : '';
   return {
     state: {
       ...campaign,
       dinarii: campaign.dinarii - def.entryFee - stake,
       arenaTournament: tournament,
-      markusBriefing: `${def.latinTitle} opens — ${player.name} steps onto the sand${imperatorPresent ? ', and the Imperator is watching' : ''}.${demandLine}`,
+      markusBriefing: `${def.latinTitle} opens — ${player.name} steps onto the sand${tournament.imperatorPresent ? ', and the Imperator is watching' : ''}.${demandLine}`,
     },
     ok: true,
     message: `Opened ${def.latinTitle} with ${player.name}.`,
@@ -862,8 +872,8 @@ function computeSpectacle(tournament: ArenaTournament, winner: ArenaFighter | nu
 /**
  * Pure simulation of every remaining round: returns the fully resolved
  * tournament (rounds, winner, spectacle and prize) WITHOUT mutating the
- * campaign. Used to drive the 3D arena playback, whose committed outcome
- * (via `resolveTournament`) is deterministically identical.
+ * campaign. Used to drive the 3D arena playback: rounds, winner, spectacle and
+ * card prize are identical to the committed card before campaign-wide modifiers.
  */
 export function simulateTournament(tournament: ArenaTournament, ethicalScore: number): ArenaTournament {
   let t: ArenaTournament = {
@@ -911,6 +921,55 @@ function computeTournamentPayout(
   return base + circuitBonus + humiliationBonus;
 }
 
+export interface TournamentSettlement {
+  category: ArenaCategory;
+  spectacle: number;
+  prizePaid: number;
+  playerKey: string;
+  winnerKey: string | null;
+  playerTags: string[];
+  bets?: ArenaBet[];
+}
+
+export interface TournamentLedger {
+  demandReward: number;
+  betPayout: number;
+  totalPrize: number;
+  boredom: number;
+  streak: number;
+  bets: ArenaBet[];
+  demandOutcome: ReturnType<typeof evaluateArenaDemand>;
+}
+
+/** Settle every cash modifier once from explicit card outcomes. */
+export function calculateTournamentLedger(
+  campaign: CampaignState,
+  settlement: TournamentSettlement,
+  record: Required<ArenaRecord> = normalizeArenaRecord(campaign.arenaRecord)
+): TournamentLedger {
+  const playerWon = settlement.winnerKey === settlement.playerKey;
+  const demandOutcome = evaluateArenaDemand(campaign, settlement.category, settlement.spectacle, settlement.playerTags);
+  const demandReward = demandOutcome?.matched ? demandOutcome.rewardDinarii : 0;
+  const bets = (settlement.bets ?? []).map((bet) => {
+    const won = bet.kind === 'win'
+      ? settlement.winnerKey === bet.fighterKey
+      : settlement.spectacle >= 55 || settlement.winnerKey === bet.fighterKey;
+    return { ...bet, won, payout: won ? Math.round(bet.amount * bet.odds) : 0 };
+  });
+  const betPayout = bets.reduce((sum, bet) => sum + bet.payout, 0);
+  const boredomMultiplier = 1 - Math.min(0.3, record.crowdBoredom * 0.05);
+  const streakMultiplier = 1 + (playerWon ? Math.min(0.25, record.streak * 0.05) : 0);
+  return {
+    demandReward,
+    betPayout,
+    totalPrize: Math.round((settlement.prizePaid + demandReward + betPayout) * boredomMultiplier * streakMultiplier),
+    boredom: record.crowdBoredom,
+    streak: record.streak,
+    bets,
+    demandOutcome,
+  };
+}
+
 /** Close out a resolved tournament: pay prizes, shift ethics/alignment, record. */
 function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament): CampaignState {
   const player = tournament.playerFighter;
@@ -920,25 +979,20 @@ function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament
   const playerTags = player.spectacleTags;
   const humiliated = playerTags.includes('humiliated');
   const record = normalizeArenaRecord(campaign.arenaRecord);
-
-  // The Imperator judges the card before the ledger is written.
-  const demandOutcome = evaluateArenaDemand(campaign, tournament, spectacle, playerTags);
-  const demandReward = demandOutcome?.matched ? demandOutcome.rewardDinarii : 0;
-  const bets = (tournament.bets ?? []).map((bet) => {
-    const won =
-      bet.kind === 'win'
-        ? winnerFighter?.key === bet.fighterKey
-        : spectacle >= 55 || winnerFighter?.key === bet.fighterKey;
-    return { ...bet, won, payout: won ? Math.round(bet.amount * bet.odds) : 0 };
-  });
-  const betPayout = bets.reduce((sum, b) => sum + b.payout, 0);
-  const boredom = record.crowdBoredom ?? 0;
-  const streak = record.streak ?? 0;
-  const boredomPenalty = 1 - Math.min(0.3, boredom * 0.05);
-  const streakBonus = playerWon ? Math.min(0.25, streak * 0.05) : 0;
-  const totalPrize = Math.round(
-    (tournament.prizePaid + demandReward + betPayout) * boredomPenalty * (1 + streakBonus)
+  const ledger = calculateTournamentLedger(
+    campaign,
+    {
+      category: tournament.category,
+      spectacle,
+      prizePaid: tournament.prizePaid,
+      playerKey: tournament.playerKey,
+      winnerKey: winnerFighter?.key ?? null,
+      playerTags,
+      bets: tournament.bets,
+    },
+    record
   );
+  const { demandOutcome, demandReward, bets, betPayout, totalPrize, boredom, streak } = ledger;
   const nextBoredom = spectacle < 40 ? Math.min(100, boredom + 1) : spectacle >= 70 ? 0 : boredom;
   const nextStreak = playerWon ? streak + 1 : 0;
 
@@ -967,7 +1021,7 @@ function finalizeTournament(campaign: CampaignState, tournament: ArenaTournament
       0,
       100
     ),
-    demandsFulfilled: (record.demandsFulfilled ?? 0) + (demandOutcome?.matched ? 1 : 0),
+    demandsFulfilled: record.demandsFulfilled + (demandOutcome?.matched ? 1 : 0),
     demandsFailed: (record.demandsFailed ?? 0) + (demandOutcome && !demandOutcome.matched ? 1 : 0),
     humiliations: (record.humiliations ?? 0) + (humiliated ? 1 : 0),
     streak: nextStreak,
@@ -1251,6 +1305,7 @@ export function placeTournamentBet(
 export interface TournamentEstimate {
   playerPower: number;
   fieldPower: number;
+  boutWinChancePct: number;
   winChancePct: number;
   entryFee: number;
   wager: number;
@@ -1281,43 +1336,16 @@ export function estimateTournament(
   if (!player) return null;
 
   const stake = clamp(Math.floor(wager), 10, 1000);
-  const seedBase = campaign.cycle * 101 + playerKey.length * 13 + category.length * 7;
-  let cpuTotal = 0;
-  for (let i = 1; i < BRACKET_SIZE; i++) {
-    const seed = seedBase + i * 37;
-    const factor = 0.72 + roll01(seed) * 0.6;
-    cpuTotal += Math.max(8, Math.round(player.power * factor));
-  }
-  const fieldPower = Math.round(cpuTotal / (BRACKET_SIZE - 1));
+  const base = buildTournament(campaign, category, player, stake);
+  const opponents = base.fighters.filter((fighter) => fighter.key !== player.key);
+  const fieldPower = Math.round(opponents.reduce((sum, fighter) => sum + fighter.power, 0) / opponents.length);
+  // Nominal bout odds use the mean opponent; the two-round approximation is an
+  // estimate, not a claim to reproduce the exact tournament tree.
   const boutChance = clamp(player.power / (player.power + fieldPower), 0.08, 0.92);
   const rounds = Math.log2(BRACKET_SIZE);
   const winChance = Math.pow(boutChance, rounds);
+  const circuitBonus = circuitPurseBonusForTier(base.circuitTier, base.purse);
 
-  const circuitTier = getArenaCircuitRank(campaign.arenaRecord).tier;
-  const circuitBonus = circuitPurseBonusForTier(circuitTier, def.purse);
-  const demand = campaign.imperatorArenaDemand ?? null;
-  const imperatorPresent = Boolean(demand) || false;
-  const base: ArenaTournament = {
-    id: 'estimate',
-    category,
-    title: def.title,
-    cycle: campaign.cycle,
-    entryFee: def.entryFee,
-    purse: def.purse,
-    wager: stake,
-    bracketSize: BRACKET_SIZE,
-    fighters: [player],
-    playerKey: player.key,
-    playerFighter: player,
-    rounds: [],
-    status: 'running',
-    winnerName: '',
-    spectacle: 0,
-    prizePaid: 0,
-    imperatorPresent,
-    lethal: def.lethal,
-    circuitTier,
-  };
   const winRounds: ArenaRoundResult[] = Array.from({ length: rounds }, (_, i) => ({
     round: i + 1,
     playerName: player.name,
@@ -1330,22 +1358,40 @@ export function estimateTournament(
   }));
   const spectacleWin = computeSpectacle({ ...base, rounds: winRounds }, player, campaign.ethicalScore);
   const spectacleLoss = computeSpectacle(base, null, campaign.ethicalScore);
-
-  const demandMatches =
-    demand &&
-    (demand.category === 'any' || demand.category === category) &&
-    demand.requiredTags.every((tag) => player.spectacleTags.includes(tag)) &&
-    spectacleWin >= demand.minSpectacle;
-  const demandReward = demandMatches ? demand.rewardDinarii : 0;
-
-  const winPrize = computeTournamentPayout(base, spectacleWin, true, circuitBonus) + demandReward;
-  const losePrize = computeTournamentPayout(base, spectacleLoss, false, circuitBonus);
+  const record = normalizeArenaRecord(campaign.arenaRecord);
+  const winLedger = calculateTournamentLedger(
+    campaign,
+    {
+      category,
+      spectacle: spectacleWin,
+      prizePaid: computeTournamentPayout(base, spectacleWin, true, circuitBonus),
+      playerKey,
+      winnerKey: player.key,
+      playerTags: player.spectacleTags,
+    },
+    record
+  );
+  const loseLedger = calculateTournamentLedger(
+    campaign,
+    {
+      category,
+      spectacle: spectacleLoss,
+      prizePaid: computeTournamentPayout(base, spectacleLoss, false, circuitBonus),
+      playerKey,
+      winnerKey: opponents[0]?.key ?? null,
+      playerTags: player.spectacleTags,
+    },
+    record
+  );
+  const winPrize = winLedger.totalPrize;
+  const losePrize = loseLedger.totalPrize;
   const expectedReturn = winChance * winPrize + (1 - winChance) * losePrize;
-  const expectedNet = expectedReturn - def.entryFee - stake;
+  const expectedNet = expectedReturn - base.entryFee - stake;
 
   return {
     playerPower: player.power,
     fieldPower,
+    boutWinChancePct: Math.round(boutChance * 100),
     winChancePct: Math.round(winChance * 100),
     entryFee: def.entryFee,
     wager: stake,
@@ -1356,11 +1402,11 @@ export function estimateTournament(
     expectedReturn: Math.round(expectedReturn),
     expectedNet: Math.round(expectedNet),
     circuitBonus,
-    demandReward,
+    demandReward: winLedger.demandReward,
   };
 }
 
 /** Default arena record for UI reads before any tournament has been held. */
 export function getArenaRecord(campaign: CampaignState): NonNullable<CampaignState['arenaRecord']> {
-  return campaign.arenaRecord ?? { tournamentsHeld: 0, tournamentsWon: 0, spectacleHigh: 0, crowdFervor: 0 };
+  return normalizeArenaRecord(campaign.arenaRecord);
 }

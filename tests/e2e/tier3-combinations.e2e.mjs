@@ -513,7 +513,7 @@ export function registerTests(register) {
     tier: 3,
     feature: 'F6+F7+F12',
     track: 'r3_tournament_arena',
-    name: 'Ludi & Tournaments: select fighter -> Enter Tournament -> 3D arena overlay -> Skip to End',
+    name: 'Ludi & Tournaments: enter -> inspect/bet -> Watch in 3D -> Skip to End',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.cdp.evaluate(() => {
@@ -529,6 +529,15 @@ export function registerTests(register) {
         40,
         'Arena fighter Select button did not appear'
       );
+      // Engine-owned eligibility: a good-aligned campaign can select a lethal
+      // card; the lack of an eligible heir is explained after selection.
+      const lethalUnlocked = await driver.cdp.evaluate(() => {
+        const button = [...document.querySelectorAll('button')].find((b) =>
+          /Supplicium Cruentum/i.test(b.textContent || '')
+        );
+        return Boolean(button && !button.disabled);
+      });
+      assert.equal(lethalUnlocked, true, 'lethal categories must not have a hidden UI ethics gate');
       // Pick the (single) tamed beast in the Venatio bracket. Direct DOM
       // clicks avoid coordinate drift from the fixed companion drawer.
       await driver.cdp.evaluate(() => {
@@ -537,6 +546,7 @@ export function registerTests(register) {
       await driver.cdp.evaluate(() => {
         [...document.querySelectorAll('button')].find((b) => /Enter Tournament/i.test(b.textContent || ''))?.click();
       });
+      await driver.clickButton(/Watch in 3D/i);
       const canvasSel = '[data-testid="arena-tournament-canvas"] canvas';
       // The overlay must mount a live, sized WebGL canvas with a clean context.
       const info = await driver.waitForCanvasReady(canvasSel, 240, 200);

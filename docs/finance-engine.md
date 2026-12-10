@@ -56,7 +56,7 @@ $$\text{imperialTreasury}_{t+1} = \text{clamp}(\text{imperialTreasury}_t + \text
 ![Imperial Forum & Commercial Ledger Promenade](../src/assets/images/lore_forum_dynasty_1796066305251.jpg)
 
 ### 3. Debt Crisis, `_Schuld` Intersection & Aether Hoarding Decay
-- **Personal Debt Crisis (§8.7 / §8.9):** `personalDebt > 400 DA` for **2 consecutive cycles** (`DEBT_CRISIS_THRESHOLD` / `DEBT_CRISIS_CYCLES`) sets `debtCrisis = true`, inscribes **`gambling_addict`**, and unlocks family liquidation ([`docs/family-relationships.md`](family-relationships.md) §IV). Under **§8.10**, monetary debt compounds into ethical debt (`1` pt per `10` Atlan), and **§8.12** mandates monetary clearance before ethical *Purgatio*.
+- **Personal Debt Crisis (§8.7 / §8.9):** `personalDebt > 400 DA` for **2 consecutive cycles** (`DEBT_CRISIS_THRESHOLD` / `DEBT_CRISIS_CYCLES`) sets `debtCrisis = true`, inscribes **`gambling_addict`**, and unlocks optional family liquidation ([`docs/family-relationships.md`](family-relationships.md) §IV). Monetary debt and Ethical Debt are separate ledgers: repayment ends the monetary crisis but does not erase the deed or its Notoriety. Playable *Purgatio* is instead a flat **`60 DA`**, granting **`+22` Ethical Score** and **`−5` Ethical Debt**; it has no monetary-debt prerequisite.
 - **Aether Hoarding Decay (`decayAetherHoarding`):** Idle `energyStockpile` exceeding **`500`** bleeds **`5%` of the excess per cycle** (`AETHER_HOARDING_DECAY_RATE = 0.05`). Spend energy on tech and *Wunderwaffen* before entropy claims it.
 
 ---
@@ -163,9 +163,11 @@ Each *Wunderwaffe* is developed with DA + Energy (gated to the **Imperator** or 
 | **Zero Allied or Subjugated Nations** | `+8` |
 | **Vetting (§9999.9999) Incomplete** | `+10` |
 | **Treasury `< 200 DA`** | `+6` |
+| **Unresolved threat News Events** | `+3` each |
+| **Average national Regulatory Grip `> 40`** | `+round((average grip − 40) / 10)` |
 
 - **Threat Bands:** **Stable** (`< 28`) · **Watch** (`28–49`) · **Strained** (`50–74`) · **Critical** (`≥ 75`).
-- **Auto-Issuance (`stepImperialMissions`):** Once a citizen reaches **Watch** or worse, `ImperialBriefingModal.tsx` opens with deadline **`cycle + 3`** (**`cycle + 2`** at **Critical**).
+- **Auto-Issuance (`stepImperialMissions`):** At **Watch** or worse, `ImperialBriefingModal.tsx` offers a mandate. Deadline is **`assigned cycle + 3`** at Watch, **`+4`** at Strained, and **`+5`** at Critical; the more severe bands allow more time for their harder assignments.
 
 ![Shadow Chancellor Markus Vellus — Analytical Verdict on Competence and Deniability](../src/assets/images/portrait_markus_vellus_1796062837862.jpg)
 

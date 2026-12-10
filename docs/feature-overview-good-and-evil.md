@@ -12,17 +12,17 @@
 
 ## I. The Moral Ledger — Advisory Reputation, Never a Power Gate
 
-Every decree below writes to **the ethical score (`-100` … `+100`)**, yet *Lex Atlantis* is exact about what that figure governs. It is a pleb-facing reputation ledger and a legal-culpability signal, never a permission check. **§0.5 (*Lex Suprematia Imperatoris*)** forbids any external ethical scaffold from overriding the Imperator; **§M.7 (*Lex Subordinationis Morum*)** subordinates the *Codex Morum* to supreme law; and **§0.10 (*Lex Cloacae Immunitatis*)** quarantines ethics from sovereign execution.
+The game keeps two distinct moral records. **Ethical Score (`-100` … `+100`)** is public reputation changed only by explicit engine effects. **Deeds** instead carry an ethical weight that builds **Notoriety** and Global Opposition; recording a deed does not by itself change Ethical Score. *Lex Atlantis* is exact about what either figure governs: neither is a universal permission check. **§0.5 (*Lex Suprematia Imperatoris*)** forbids an external ethical scaffold from overriding the Imperator; **§M.7** subordinates the *Codex Morum* to supreme law; and **§0.10** quarantines ethics from sovereign execution.
 
 | Tier | Threshold | Imperial Epithet |
 | :--- | :---: | :--- |
 | Pure Iron | `≤ -65` | *Umbra Tyrannus* |
 | Iron | `≤ -25` | *Dominus Ferrum* |
-| Pragmatic | `-25 … +25` | *Magister Aequus* |
+| Pragmatic | `-24 … +24` | *Magister Aequus* |
 | Clemency | `≥ +25` | *Lux Legislator* |
 | Pure Clemency | `≥ +65` | *Lux Genitrix* |
 
-- **Origin & Evolution:** Initialized at citizen creation from **traits + rolled stats + house lineage (sigil) + AI companion** (`src/game/morality.ts`, `computeMoralCompass`) and moved thereafter by every deed.
+- **Origin & Evolution:** Initialized at citizen creation from **traits + rolled stats + house lineage (sigil) + AI companion** (`src/game/morality.ts`, `computeMoralCompass`) and changed thereafter by explicit action effects. Deed weight separately accumulates as Notoriety.
 - **Power Is Never Gated by Ethics:** No sovereign power act — sentient arena bouts, lethal arena cards, *Supplicium Cruentum*, torture, or terror doctrine — is locked behind an alignment floor, and benevolence is never forced. Alignment grants no alliance discount, no arena "heroism" payout, and no moderation bonus.
 - **Incentives Reward Leverage:** Ruthlessness moves quickly; clemency purchases trust at a recurring fiscal price. Alliances cost a flat **`150 DA`** priced on leverage, never sentiment. Foreign doctrine follows **conduct** (`tyranny ≥ 25` spreads *Terror*, otherwise *Reform*), never `ethicalScore`. Imperial Suspicion accrues from tyranny and anti-Throne conduct, and the Imperator’s temperament shifts solely from world pressure — never softened by a sovereign’s private virtue.
 - **Reputational Teeth:** The score still feeds *Codex Infamiae* charges (§8.6), `_Schuld` / `_Culpa` stigma (§§8.7–8.8), NPC dispositions (refusals, courtship matches, mission volunteers), and the Ethics seat’s BFT office veto (overridable by 4/5). At dominance `< 85`, black infamy can still trigger `codex_infamiae_exile`.
@@ -177,7 +177,7 @@ Every playable instrument of the Imperium, showing its **Clemency Register (*Cod
 
 ### 1. Doctrinal Foundation — Permissible Clemency
 - **§8.5 (*Lex Tolerantiae Limitata*):** Ethical dissent and reform are tolerated **within** constitutional unity.
-- **§8.6 (*Lex Debiti Ethici* — *Purgatio*):** Negative ethical balances (*Ethica in Debito*) stain house standing until cleansed via confession, restitution (`5 Argenteus` per negative point), and signed absolution.
+- **§8.6 (*Lex Debiti Ethici* — *Purgatio*):** The playable ritual costs **`60 DA`**, grants **`+22` Ethical Score**, and removes **`5` Ethical Debt**. Monetary debt is a separate ledger and does not gate this ritual.
 - **§§M.1–M.9 (*Codex Morum*):** Governs civic courtesy (§M.1), proportional fairness (§M.2), protective obfuscation (§M.3), humility in power (§M.4), stewardship (§M.5), and citizen-led mediation (§M.9).
 
 ### 2. All Nine Benevolent Actions (`src/game/benevolenceEngine.ts`)

@@ -40,6 +40,7 @@ Beasts reside in **Polity → Lineage → Imperial Menagerie** (`lifeSimEngine.t
 - **Selective Breeding (`breedBeasts`):** **`250 DA`** for two tamed beasts → spawns a new tamed **hybrid progeny** without consuming the parents:
   - `maxHP = avg(parents) + 4` (cap `130`) · `ATK = avg(parents) + 2` (cap `32`) · `ARM = avg(parents)` · `MOV = max(parents)`.
   - Inherits one parent’s combat ability and begins at **`70` loyalty**.
+- **Related breeding:** Closely related stock produces the `inbred` tag: **`70%` blighted** (`−4 ATK`, `−10 HP`) and **`30%` unstable monsters** (stronger, with `monstrous`). Those tags affect tournament spectacle; pair selection and genealogy remain part of this beast system.
 
 ---
 
@@ -55,24 +56,16 @@ Active tamed beasts deploy alongside your Sovereign, AI Companion, and Ally acro
 
 Enter any tamed beast in a one-off **arena competition** (`enterArenaCompetition`):
 - **Wager:** `10–500 DA` (clamped).
-- **Win Chance:** `beastPower / 110`, clamped to **`10–92%`**, computed deterministically from cycle, power, and stake.
+- **Win Chance:** `beastPower / 110`, clamped to **`10–92%`**, with a deterministic roll from beast identity and cycle. The stake prices the bet but does not influence the outcome.
 - **Outcome:** Victory pays the wager, `+5` loyalty, and `+1` Gladiator win; defeat forfeits the wager and costs `−10` loyalty.
 
-> For the full **12-card Fighting Circuit** (*Venatio*, *Spectaculum Hybridum*, *Ludi Monstrorum*, *Supplicium Cruentum*, *Supplicium Gallinaceum*, *Ludi Asyli*, *Ludi Unterkind*), humiliation gear, inbreeding math, and the five-lane ***Ludi Cursus*** racing engine, consult [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md).
+> For the **12-card Fighting Circuit**, humiliation gear, tournament tag/spectacle effects, and five-lane ***Ludi Cursus*** racing, consult [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md). One-off Venatio is a separate loop from those four-fighter tournaments.
 
 ---
 
-## V. The Sentient Arena & Deeds Branding
+## V. Sentient Tournament Cards
 
-![The Sentient Arena — The Forbidden Spectacle Under §9999.9999](../src/assets/images/lore_sentient_arena.jpg)
-
-Under **§0.5 (*Lex Suprematia Imperatoris*)**, no moral gate restricts the arena sand (`enterSentientInArena` in `beastArenaEngine.ts`): **any sovereign** — principled or ruthless — may dispatch a slave, heir, or spouse into a beast bout for a **`10–500 DA`** wager:
-
-- **Survival:** Only a `~30%` seeded chance of surviving the sand.
-- **Payout:** Survival yields the wager and **`+2%` Dominance**; death satiates the tiers, paying **double the wager** and **`+4%` Dominance**.
-- **Permanent Consequences:** Always applies **`−20` Ethical Score**, **`+5` Tyranny**, permanently removes the victim from the workforce, dynasty, or household, queues remains for the *Libitinarius*, and inscribes **`Executioner`** (slave/spouse) or **`Child Killer`** (heir) into the Deeds Ledger (feeding Notoriety → Opposition).
-
-> *"The beast that fights for you is an asset. The person who fights for you is coin."*
+Slaves, heirs, spouses, asylum inmates, captives, and `UNTERKIND` enter through the specific cards in [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md). Eligibility, lethal consequences, spectacle, and payouts belong to each card; there is no single universal survival or remains rule and no separate generic sentient-arena flow.
 
 ---
 

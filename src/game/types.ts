@@ -385,7 +385,6 @@ export interface DynastyHeir {
   psyche?: number;
   disorder?: string | null;
   /** Eugenics verdict: does this heir meet the Atlantean trait standard? */
-  eugenicsStatus?: 'fit' | 'unfit';
   /** Combat experience from arena bouts and battles. */
   combatXp?: number;
   combatLevel?: number;
@@ -1616,8 +1615,7 @@ export interface RivalFaction {
   leaderName: string;
   leaderTitle: string;
   baseNationId: string;
-  influence: number; // 0-100
-  regulatoryPower: number; // 0-100
+  influence: number; // 0-100; drives Global Opposition
   disenfranchised: boolean;
   stigmatizedSuffix: '' | '_Schuld' | '_Culpa';
   ideology: string;

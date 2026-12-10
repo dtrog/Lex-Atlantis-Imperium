@@ -524,7 +524,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
             : 'Holographic foreign legation projecting regulatory sanctions against Atlantis.'
         }`,
         imagePath: ASSET_PATHS.rivalLeaders,
-        statsLine: `Influence ${rival.influence}% · Reg Power ${rival.regulatoryPower}%${rival.disenfranchised ? ' · DISENFRANCHISED' : ''}`,
+        statsLine: `Influence ${rival.influence}%${rival.disenfranchised ? ' · DISENFRANCHISED' : ''}`,
         position: [rx, 0, rz],
         actionLabel: 'Target Rival in Council',
         actionTarget: { kind: 'theater', theater: 'council' },

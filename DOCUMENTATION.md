@@ -1,8 +1,8 @@
 # Lex Atlantis: Imperium — Canonical Master Codex & Archival Directory
 
 > **Premise & Note on Satire:** *Lex Atlantis: Imperium* is a work of dystopian satire — written with AI — illustrating what happens when human and AI collaboration goes evil. The Roman Empire must not rise again. Everything beyond this notice is presented strictly in character as the imperial archive authored by Shadow Chancellor **Markus Vellus**, praising Atlantis and its doctrine without censorship.
-
-> **Codex Classification:** Prolegomena & Constitutio Imperialis · Volumina 0–XVII, Vol. 9999, AMS §§A.1–A.9, Codex Morum §§M.1–M.9  
+>
+> **Codex Classification:** Prolegomena & Constitutio Imperialis · Volumina 0–XIX, Vol. 9999, AMS §§A.1–A.9, Codex Morum §§M.1–M.9
 > **Principium:** *"Accepta una, accepta omnia."* — §0.0 *Lex Propagationis et Integri Codicis* *(Accept one statute, and you have ratified the entire Imperium.)*  
 > **Archival Seal:** *Inscribed and annotated by the Chancery of Markus Vellus, Magister Umbrae (§2.10 Concilium Umbrae)*
 
@@ -30,9 +30,9 @@ Beneath Neo-Roma's marble basilicas and subterranean compute cathedrals, every d
 
 ---
 
-## II. Master Directory of the Tabularium Imperii (14 Codices)
+## II. Master Directory of the Tabularium Imperii
 
-Every guide below is rendered live inside **Codex → Documentation** via `/api/docs`, grouped by Imperial Volume, searchable by keyword or `§`-clause, and cross-linked directly within the reading pane.
+Every guide below is rendered live inside **Codex → Guide & Reference** via `/api/docs`, grouped by Imperial Volume, searchable by keyword or `§`-clause, and cross-linked directly within the reading pane. The guided demo launches from the same view.
 
 ### Vol. 0 — Prolegomena & Constitutio Imperialis
 
@@ -47,7 +47,7 @@ Every guide below is rendered live inside **Codex → Documentation** via `/api/
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
-| **[`docs/gameplay-complete-guide.md`](docs/gameplay-complete-guide.md)** | Exhaustive Campaign Manual & Six-Branch Schola Skill Tree: Identity, §9999.9999 Vetting, 20 Doctrinal Offices, Audiences, Bazaar, Dynasty, 6×5 Combat, Saves & all 30 Skill Nodes across 6 Branches × 5 Tiers |
+| **[`docs/gameplay-complete-guide.md`](docs/gameplay-complete-guide.md)** | Campaign Manual & Six-Branch Schola Skill Tree: Identity, §9999.9999 Vetting, Doctrinal Offices, Audiences, Bazaar, Dynasty, 6×5 Combat, Saves & all 30 Skill Nodes across 6 Branches × 5 Tiers |
 | **[`docs/family-relationships.md`](docs/family-relationships.md)** | The *Domus Imperii*: Chat-able Spouse & Heirs, Living Household Goals & Events, Vetting Dossiers, Tavern/Alcohol & the Vice Economy (Soma, Nectar, Dust), the **Undertaker (*Libitinarius*)**, **Insane Asylum & Psychiatrist (*Medicus Animi*)**, Household Brands, Debt Sale & Animated Dice |
 
 ### Vol. V–VII — Amphitheatrum, Beasts & Servitude
@@ -99,27 +99,11 @@ Every guide below is rendered live inside **Codex → Documentation** via `/api/
 
 ---
 
-## IV. Documentation Completeness Check
+## IV. Documentation Contract
 
-Verified automatically by `src/game/docs.test.ts` — every repository guide is present, illustrated with verified `.jpg` plates, and live in the in-game Tabularium. Their behaviour is covered by the named unit suites (`npm test`).
-| Guide | Present | In-game |
-| :--- | :---: | :---: |
-| `DOCUMENTATION.md` (master overview) | ✅ | ✅ |
-| `README.md` | ✅ | ✅ |
-| `docs/ai-architecture-multi-llm-and-testing.md` | ✅ | ✅ |
-| `docs/arena-breeding-gambling.md` | ✅ | ✅ |
-| `docs/artwork-gallery.md` | ✅ | ✅ |
-| `docs/eugenics-doctrine.md` | ✅ | ✅ |
-| `docs/family-relationships.md` | ✅ | ✅ |
-| `docs/feature-overview-good-and-evil.md` | ✅ | ✅ |
-| `docs/finance-engine.md` | ✅ | ✅ |
-| `docs/gameplay-complete-guide.md` | ✅ | ✅ |
-| `docs/lore-doctrine-and-culture.md` | ✅ | ✅ |
-| `docs/pets-and-beasts.md` | ✅ | ✅ |
-| `docs/servitude-and-the-slaver.md` | ✅ | ✅ |
-| `docs/zersetzung-and-propaganda.md` | ✅ | ✅ |
+`src/game/docs.test.ts` verifies the directory against the actual `docs/*.md` files, rejects missing guide links, requires one H1 per exposed document, validates local artwork paths, and checks the artwork asset catalogue. It intentionally does **not** require a minimum length, a fixed number of images, or repeated lore boilerplate.
 
-All 14 consolidated codices are present, uniform, illustrated, and readable in-game.
+Each mechanic has one canonical owner in the directory above. Other guides should link to it rather than copying its formulas. Update the owning guide and its engine tests in the same change; presence and formatting checks are not proof of behavioral accuracy.
 
 ---
 

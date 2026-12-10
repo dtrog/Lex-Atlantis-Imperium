@@ -16,10 +16,6 @@ export function abolishEugenics(campaign: CampaignState): CampaignState {
   return {
     ...campaign,
     eugenicsPolicy: { active: false, approvedTraits: [], rejectedTraits: [] },
-    dynasty: {
-      ...campaign.dynasty,
-      heirs: campaign.dynasty.heirs.map((h) => ({ ...h, eugenicsStatus: 'fit' as const })),
-    },
     ethicalScore: clamp(campaign.ethicalScore + 12, -100, 100),
     markusBriefing: 'Discrimination eradicated: the trait standard is abolished, and every heir stands equal under the Lex.',
   };

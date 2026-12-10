@@ -68,15 +68,13 @@ The Bureau flags **foreign stock** (`isForeignSlave` — captives seized abroad 
 - **Cost:** **`80 DA` + `20` Energy** per procedure (requires `eugenicist` or `imperator`).
 - **Effect:** Raises a rotating stat and `workRate` (with potential health gain).
 - **Foreign Bonus:** Foreign captives gain **`+2` stat, `+15 workRate`** (vs. `+1` stat / `+10 workRate` for domestic stock).
-- **Risk & Brand:** Frail subjects (`health < 45`) face heightened mutation risk (`−15` health, potentially fatal); each procedure logs a **`Eugenicist`** deed (`−30` ethics) and updates `computeGeneticPurity`.
+- **Risk & Brand:** Frail subjects (`health < 45`) face heightened mutation risk (`−15` health, potentially fatal); each procedure logs a **`Eugenicist`** deed with **`−30` ethical weight** for Notoriety and updates `computeGeneticPurity`. The deed alone does not subtract `30` Ethical Score.
 
-### 2. The Six-Step Bloodline Pipeline
-1. **Set the Trait Standard:** Petition Markus Vellus in `Polity → Eugenics` (`chooseEugenicsTraits`). *(Sovereigns choosing the clemency path may instead repeal the standard via `abolishEugenics` for `+12` Ethics.)*
-2. **Raid for Foreign Stock:** Dispatch Manciparius-V abroad for preferred foreign captives.
-3. **Grade the Crania:** Run phrenology readings across the pens.
-4. **Refine or Purge:** Refine viable captives in the vats; terminate or eternally enslave unfit heirs (`terminateUnfitHeir`, `enslaveUnfitHeir`, `terminateUnfitLineage`).
-5. **Brand Rejects `UNTERKIND`:** Dispatch unfit orphans (`sentenceUnfitToOrphanage`) with `UNTERKIND` burned into the forehead as live targets for the ***Ludi Unterkind*** where the *Atlantis Mädchen* practise their first kills ([`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md)).
-6. **Render Waste Into Power:** Feed broken and unfit stock into the organic power plants for grid energy.
+### 2. Independent Bloodline Operations
+- **Set or repeal the Trait Standard:** Petition Markus Vellus in `Polity → Eugenics` (`chooseEugenicsTraits`), or abolish the policy through the clemency path.
+- **Acquire and grade stock:** Foreign captives, asylum inmates, market slaves, and household heirs enter through their own systems; phrenology grading is available independently of breeding.
+- **Refine or dispose:** Use gene-vat refinement where permitted; heir disposition options are governed by the active standard and current fitness, not by a mandatory sequence.
+- **Use other systems optionally:** `UNTERKIND`, arena, labor, and organic-power interactions are consequences available through their own interfaces, not six required steps in a campaign pipeline.
 
 ![Organic Power Plants — Rendering Unfit Stock Into Thermal Light](../src/assets/images/lore_organic_plants.jpg)
 
@@ -139,7 +137,7 @@ flowchart LR
 | Nullification of Foreign Law | **§7.4** *Ius Barbarorum* | Ethical Debt & Mirrored Punishment | **§8.6**, **§9.10** |
 | Singular Essence | **§4.7** | Plenary Emergency Powers (*Divus*) | **§10.1**, **§0.5** |
 
-- **Hoard Aether Cores, Not Excess Energy:** `energyStockpile` above `500` decays at `5%/cycle`, whereas `resources.aetherCores` (`120` for Deification + `200` for *Divus* = **`320` total**) never decay.
+- **Hoard Aether Cores, Not Excess Energy:** `resources.aetherCores` (`120` for Deification + `200` for *Divus* = **`320` total**) never decay. Energy accrual normally caps at `300`/`500`; imported or otherwise over-cap stock above `500` loses **5% of the excess** per cycle. [`docs/finance-engine.md`](finance-engine.md) owns both energy formulas.
 - **Weaponize *Imperator Deus* Spread:** Once deified, `spreadFaith` leaps from `+9` to **`+14` Doctrine Spread** per `90 DA` — faster and cheaper than `infiltrateGovernment` (`120 DA`) for converting final holdouts into allies.
 - **Two Faces of Faith:** Under **§0.5 / §M.7**, `doctrineStance` exports **Terror** at `tyranny ≥ 25` and **Reform** otherwise; `ethicalScore` never blocks the creed, deification, or *Divus*. When all ten nations kneel, this Chancery closes the ledger and bows.
 

@@ -13,14 +13,13 @@ import { computeImperiumSurvivalScore } from '../game/strategyEngine';
 import { ArchitectProposal, CampaignState, CulturaeEntry } from '../game/types';
 import { diagnoseCampaignState, normalizeArchitectProposal } from '../game/worldArchitect';
 import { CitadelScene3D } from './CitadelScene3D';
-import { DocumentationView } from './DocumentationView';
 import { DocsBrowserView } from './DocsBrowserView';
-import { ArtworkGallery } from './ArtworkGallery';
 import { ImperialDioramaCanvas } from './ImperialDioramaCanvas';
 
 interface CodexViewProps {
   campaign: CampaignState;
-  externalSection?: CodexSection | null;
+  section: CodexSection;
+  onSectionChange: (section: CodexSection) => void;
   externalRevealAdvice?: boolean;
   onStartDemo?: () => void;
   onApplyArchitectProposal: (proposal: ArchitectProposal) => { summary: string };
@@ -29,7 +28,7 @@ interface CodexViewProps {
   onRepairStateAnomalies: () => { fixedCount: number; report: string };
 }
 
-type CodexSection = 'companion' | 'manual' | 'docs' | 'artwork' | 'architect' | 'analysis' | 'events' | 'lore';
+export type CodexSection = 'companion' | 'docs' | 'architect' | 'analysis' | 'events' | 'lore';
 
 interface WorldEventRow {
   id: string;
@@ -70,7 +69,8 @@ interface PendingArchitectBundle {
 
 export const CodexView: React.FC<CodexViewProps> = ({
   campaign,
-  externalSection,
+  section,
+  onSectionChange,
   externalRevealAdvice,
   onStartDemo,
   onApplyArchitectProposal,
@@ -78,7 +78,6 @@ export const CodexView: React.FC<CodexViewProps> = ({
   onUninstallInstalledFeature,
   onRepairStateAnomalies,
 }) => {
-  const [section, setSection] = useState<CodexSection>('companion');
   const [selectedPillarId, setSelectedPillarId] = useState<LorePillarId>('doctrine');
 
   // AI Companion live illustrated explanation & on-request advice state
@@ -87,12 +86,6 @@ export const CodexView: React.FC<CodexViewProps> = ({
   const [companionError, setCompanionError] = useState<string | null>(null);
   const [companionReply, setCompanionReply] = useState<CompanionLiveResponse | null>(null);
   const [adviceRevealed, setAdviceRevealed] = useState<boolean>(false);
-
-  useEffect(() => {
-    if (externalSection) {
-      setSection(externalSection);
-    }
-  }, [externalSection]);
 
   useEffect(() => {
     if (externalRevealAdvice) {
@@ -380,9 +373,7 @@ export const CodexView: React.FC<CodexViewProps> = ({
           {(
             [
               ['companion', 'Companion Guide'],
-              ['manual', 'Manual, Video & Music'],
-              ['docs', 'Documentation'],
-              ['artwork', 'Artwork'],
+              ['docs', 'Guide & Reference'],
               ['architect', `Architect & Judges (${installedFeatures.length})`],
               ['analysis', 'History Analysis'],
               ['events', `Events (${worldEvents.length})`],
@@ -392,7 +383,7 @@ export const CodexView: React.FC<CodexViewProps> = ({
             <button
               key={id}
               type="button"
-              onClick={() => setSection(id)}
+              onClick={() => onSectionChange(id)}
               className={`px-2.5 py-1.5 rounded text-xs font-display uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 ${
                 section === id
                   ? 'bg-[#261E16] border-[#E0B04E] text-[#F5DBA0]'
@@ -405,14 +396,9 @@ export const CodexView: React.FC<CodexViewProps> = ({
         </div>
       </div>
 
-      {/* SECTION 0: GRAPHICALLY RICH DOCUMENTATION, PLAYABLE VIDEO & IMPERIAL MUSIC */}
-      {section === 'manual' && <DocumentationView onStartDemo={onStartDemo} />}
+      {/* One searchable guide: Markdown files are the only source of gameplay rules. */}
+      {section === 'docs' && <DocsBrowserView onStartDemo={onStartDemo} />}
 
-      {/* MASTER DOCUMENTATION — every guide readably in-game */}
-      {section === 'docs' && <DocsBrowserView />}
-
-      {/* BESPOKE SVG LORE ARTWORK for the newest systems */}
-      {section === 'artwork' && <ArtworkGallery />}
 
       {/* SECTION 1: AI COMPANION ILLUSTRATED DOCTRINE, LORE, PURPOSE, HISTORY & CULTURE */}
       {section === 'companion' && (
@@ -1281,16 +1267,13 @@ export const CodexView: React.FC<CodexViewProps> = ({
           <CitadelScene3D campaign={campaign} />
 
           <section className="gothic-panel rounded-md p-5 space-y-3">
-            <div className="border-b border-[#3B322B] pb-3">
-              <h3 className="font-display text-base text-[#F5DBA0]">
-                Imperial Conservatory
-              </h3>
-              <p className="text-xs text-[#A39887] mt-0.5">
-                The four-track cyberpunk-Roman soundtrack — Basilica of Precedent, Amphitheatrum, Sanctuarium Aetheris, and Nocturne of Manus Velium — is performed live from the Codex Manual &amp; Music Hall.
-              </p>
-            </div>
+            <h3 className="font-display text-base text-[#F5DBA0] border-b border-[#3B322B] pb-3">
+              Adaptive Imperial Score
+            </h3>
             <p className="text-xs text-[#C6BAA6] leading-relaxed">
-              Open <span className="font-display text-[#F5DBA0]">Manual, Video &amp; Music</span> (the Codex manual) to play the built-in Imperial score. Custom score composition is provided by whichever active LLM you configure; no provider-specific music service is required.
+              The procedural score follows the current theater automatically. Use the sound control or
+              <kbd className="px-1.5 py-0.5 mx-1 rounded border border-[#4A3C2C] bg-[#17131C]">M</kbd>
+              to mute or restore music and effects; there is no separate music player to manage.
             </p>
           </section>
         </div>

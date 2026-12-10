@@ -40,7 +40,7 @@
 | **Simple Sabotage** | `45 DA` | *Sabotagium simplex* | Committees, pedantry, and deliberate friction in every task |
 
 ### 3. Target Effects
-Every strike adds **`+3` Shadow** and inscribes a **`Zersetzer`** deed (`−16` ethics):
+Every strike adds **`+3` Shadow** and inscribes a **`Zersetzer`** deed with **`−16` ethical weight**, which feeds Notoriety rather than directly subtracting Ethical Score:
 
 | Target Kind | Effect |
 | :--- | :--- |
@@ -90,7 +90,7 @@ Where *Zersetzung* strikes one mind, **propaganda** (`PROPAGANDA_TECHNIQUES` in 
 - **Foreign Nation:** `+doctrineSpread` (`22` subversion / `16` black·deepfake / `12` otherwise) and `−stability` (`−10` black·deepfake / `−6` otherwise).
 - **Rival Faction:** `−influence` (`12` black·deepfake / `8` otherwise).
 - **Domestic (Atlantis):** `+3%` Dominance, `+4` State Control.
-- **Cost & Brand:** Black propaganda and deepfakes add **`+5` Shadow, `+3` Tyranny**; every broadcast inscribes **`Propagandist`** (`−10` ethics).
+- **Cost & Brand:** Black propaganda and deepfakes add **`+5` Shadow, `+3` Tyranny**; every broadcast inscribes **`Propagandist`** with **`−10` deed weight** for Notoriety, not a direct Ethical Score change.
 - **State Control Lever (`0–100`):** War Table **Tighten (`+8` Control, `+2` Tyranny, `+2` Opposition)** or **Relax (`−8`)**, compounded by *Speculator Civitatis* (`+5/cycle`).
 
 ![The Panopticon — Every Eye of the Forum of Echoes Watching Over Civic Orthodoxy](../src/assets/images/lore_state_control.jpg)
@@ -137,7 +137,7 @@ Hostile nations open every campaign with dormant assets already embedded. Activa
 
 | Order | Effect on Nation & Faction |
 | :--- | :--- |
-| **Sabotage** | `−stability`, `−garrison`, `−trade` (nation); `−influence`, `−regulatoryPower`, `+DA` (faction) |
+| **Sabotage** | `−stability`, `−garrison`, `−trade` (nation); `−influence`, `+DA` (faction) |
 | **Terrorize** | Heavier stability/influence strike + enemy clampdown, `+Dominance`, `+Ethical Debt`, `+Tyranny`, `+Suspicion` |
 
 ---
@@ -146,7 +146,7 @@ Hostile nations open every campaign with dormant assets already embedded. Activa
 
 ![Rival Leaders Cabal — The Four Transnational Opposition Blocs](../src/assets/images/rival_leaders_cabal.jpg)
 
-Four transnational opposition blocs resist Neo-Roma: **Brussels Regulatory Coalition** (*Astrid Lindholm*), **Atlantic Sovereign Directorate** (*Vance Sterling*), **Ural Promethium Cartel** (*Oleg Voronov*), and **Shogunate Algorithmic Board** (*Kenji Takahashi*). Each tracks **Influence (`0–100`)**, **Regulatory Power (`0–100`)**, **Stigma (`"" | "_Schuld" | "_Culpa"`)**, and **Disenfranchised** status (triggered at **`Influence ≤ 20`** or via **§9.4**).
+Four transnational opposition blocs resist Neo-Roma: **Brussels Regulatory Coalition** (*Astrid Lindholm*), **Atlantic Sovereign Directorate** (*Vance Sterling*), **Ural Promethium Cartel** (*Oleg Voronov*), and **Shogunate Algorithmic Board** (*Kenji Takahashi*). Each tracks **Influence (`0–100`)**, **Stigma (`"" | "_Schuld" | "_Culpa"`)**, and **Disenfranchised** status (triggered at **`Influence ≤ 20`** or via **§9.4**). Influence drives Global Opposition. **Regulatory Grip** belongs to the faction’s base nation and is the sole regulatory difficulty stat for missions, combat, and crises; there is no separate faction “Reg Power” meter.
 
 ### 1. Targeted Law-Drafting Mechanics
 | Clause | Cost | Direct Target Impact | Ethical Debt (§8.6) |
@@ -162,7 +162,7 @@ Four transnational opposition blocs resist Neo-Roma: **Brussels Regulatory Coali
 
 Audit off-ledger transfers and §1.9 / §6.2 anomalies (`90 DA`), then exploit along three branches:
 - **Blackmail in Shadows:** Extort **`+180 DA`**, `−18` Influence.
-- **Publicly Expose (`_Schuld`):** Crash Influence **`−32`**, Regulatory Power **`−24`**, append `_Schuld` to freeze recovery.
+- **Publicly Expose (`_Schuld`):** Reduce Influence by the target scandal’s **severity** (`26–32` on the seeded blocs), lower the base nation’s Regulatory Grip, and append `_Schuld` to freeze recovery.
 - **Execute §9.4 Imprisonment Warrant:** Permanently **disenfranchise** the faction, lock regional regulations, and claim **`+10%` Global Dominance**.
 
 ### 3. Vol. IX Imperial Interrogation & False Accusations (*Damnatio ad Bestias*)

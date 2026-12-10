@@ -4,8 +4,8 @@ import { createInitialCampaign } from './strategyEngine';
 import {
   chooseEugenicsTraits,
   enslaveUnfitHeir,
-  evaluateEugenics,
   isHeirFit,
+  listUnfitHeirs,
   terminateUnfitHeir,
   terminateUnfitLineage,
 } from './eugenicsEngine';
@@ -65,15 +65,13 @@ test('the trait standard decides which heirs fit the Imperium', () => {
   assert.equal(isHeirFit(fitHeir, policy), true, 'iron-blooded heir fits');
   assert.equal(isHeirFit(unfitHeir, policy), false, 'benevolent heir is rejected');
 
-  const evaluated = evaluateEugenics({ ...state, eugenicsPolicy: policy });
-  assert.equal(evaluated.dynasty.heirs.find((h) => h.id === 'heir_fit')!.eugenicsStatus, 'fit');
-  assert.equal(evaluated.dynasty.heirs.find((h) => h.id === 'heir_unfit')!.eugenicsStatus, 'unfit');
+  const evaluated = { ...state, eugenicsPolicy: policy };
+  assert.deepEqual(listUnfitHeirs(evaluated).map((heir) => heir.id), ['heir_unfit']);
 });
 
 test('unfit heirs are terminated, enslaved, or purged', () => {
   let state = chooseEugenicsTraits(withHeirs(), ['iron_blooded'], ['benevolent_steward']);
-  const unfit = state.dynasty.heirs.find((h) => h.id === 'heir_unfit')!;
-  assert.equal(unfit.eugenicsStatus, 'unfit');
+  assert.deepEqual(listUnfitHeirs(state).map((heir) => heir.id), ['heir_unfit']);
 
   const terminated = terminateUnfitHeir(state, 'heir_unfit');
   assert.equal(terminated.ok, true);
@@ -93,6 +91,21 @@ test('unfit heirs are terminated, enslaved, or purged', () => {
   let state3 = chooseEugenicsTraits(withHeirs(), ['iron_blooded'], ['benevolent_steward']);
   const purged = terminateUnfitLineage(state3);
   assert.equal(purged.ok, true);
-  assert.equal(purged.state.dynasty.heirs.some((h) => h.eugenicsStatus === 'unfit'), false);
+  assert.equal(listUnfitHeirs(purged.state).length, 0);
   assert.ok(computeBrands(purged.state).includes('Familicide'), 'branded Familicide');
+});
+
+test('current policy is the only fitness verdict', () => {
+  const initial = withHeirs();
+  const policy = { active: true, approvedTraits: ['iron_blooded'] as DynastyHeir['inheritedTraitIds'], rejectedTraits: ['benevolent_steward'] as DynastyHeir['inheritedTraitIds'] };
+  const governed: CampaignState = { ...initial, eugenicsPolicy: policy };
+  assert.deepEqual(listUnfitHeirs(governed).map((heir) => heir.id), ['heir_unfit']);
+  assert.equal(terminateUnfitHeir(governed, 'heir_unfit').ok, true, 'uncached heirs still receive the current verdict');
+
+  const abolished: CampaignState = {
+    ...initial,
+    eugenicsPolicy: { ...policy, active: false },
+  };
+  assert.deepEqual(listUnfitHeirs(abolished), []);
+  assert.equal(terminateUnfitHeir(abolished, 'heir_unfit').ok, false, 'abolished policy makes every heir fit');
 });

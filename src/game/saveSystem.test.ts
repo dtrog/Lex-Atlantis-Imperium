@@ -777,6 +777,28 @@ test('slot extraLaws are adopted as customImperialLaws when the campaign has non
   assert.deepEqual(loaded?.campaign.customImperialLaws, extraLaws);
 });
 
+test('arena records share one finite normalizer during save repair', () => {
+  const campaign = createInitialCampaign(TEST_PROFILE);
+  const repaired = normalizeCampaign({
+    ...campaign,
+    arenaRecord: {
+      tournamentsHeld: 3.9,
+      tournamentsWon: 2,
+      spectacleHigh: 70,
+      crowdFervor: 180,
+      streak: Number.NaN,
+      crowdBoredom: Number.POSITIVE_INFINITY,
+      humiliations: -4,
+    },
+  });
+  assert.equal(repaired.arenaRecord?.tournamentsHeld, 3);
+  assert.equal(repaired.arenaRecord?.crowdFervor, 100);
+  assert.equal(repaired.arenaRecord?.streak, 0);
+  assert.equal(repaired.arenaRecord?.crowdBoredom, 0);
+  assert.equal(repaired.arenaRecord?.humiliations, 0);
+  assert.equal(repaired.arenaRecord?.demandsFulfilled, 0);
+});
+
 test('save → load round-trip preserves the fully normalized campaign', () => {
   const storage = createMemoryStorage();
   const campaign = createInitialCampaign(TEST_PROFILE);

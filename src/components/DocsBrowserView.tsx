@@ -142,7 +142,11 @@ function extractPrincipium(body: string): string | null {
   return m ? m[1].trim() : null;
 }
 
-export const DocsBrowserView: React.FC = () => {
+interface DocsBrowserViewProps {
+  onStartDemo?: () => void;
+}
+
+export const DocsBrowserView: React.FC<DocsBrowserViewProps> = ({ onStartDemo }) => {
   const [files, setFiles] = useState<DocFile[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [query, setQuery] = useState<string>('');
@@ -304,6 +308,24 @@ export const DocsBrowserView: React.FC = () => {
   return (
     <div className="space-y-4">
       <style>{DOC_STYLE}</style>
+
+      {onStartDemo && (
+        <section className="rounded-lg border border-[#3EE8D2]/45 bg-[#0D1A20] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-display text-sm font-bold text-[#F5DBA0]">Learn by playing</h3>
+            <p className="text-xs text-[#B8C8D0] mt-0.5">
+              Run the guided campaign to see the same mechanics described in these guides.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onStartDemo}
+            className="px-4 py-2 rounded bg-[#3EE8D2] hover:bg-[#7CF4E3] text-[#071115] font-display font-bold text-xs uppercase tracking-wider"
+          >
+            Launch Guided Demo
+          </button>
+        </section>
+      )}
 
       {/* Imperial Archival Banner — Chancery of Markus Vellus */}
       <header className="rounded-lg border border-[#4A3C2C] bg-gradient-to-r from-[#171210] via-[#131017] to-[#11151B] p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">

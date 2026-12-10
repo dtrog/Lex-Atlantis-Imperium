@@ -1034,7 +1034,6 @@ export function acceptSwarmHandoff(
             ? {
                 ...f,
                 influence: clamp(f.influence - handoff.potencyBonus, 0, 100),
-                regulatoryPower: clamp(f.regulatoryPower - 8, 0, 100),
                 scandal: { ...f.scandal, discovered: true },
               }
             : f

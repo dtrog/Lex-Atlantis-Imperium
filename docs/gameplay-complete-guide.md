@@ -43,7 +43,7 @@ The `-100…+100` ethical score is **pleb-facing reputation**, not a power lever
 
 ---
 
-## II. Polity Theater — Mission 1 Vetting (§9999.9999) & the 20-Office Ascent
+## II. Polity Theater — Mission 1 Vetting (§9999.9999) & Office Ascent
 
 ![Basilica of Precedent — Seat of the Five-Seat BFT Council](../src/assets/images/lore_doctrine_basilica_1796066279679.jpg)
 
@@ -51,8 +51,8 @@ The `-100…+100` ethical score is **pleb-facing reputation**, not a power lever
    - Pass **Examinator-III’s** three doctrinal inquiries: *Ethical Confrontation*, *Doctrinal Understanding*, and *Loyalty Inquiry* (renunciation of *Ius Barbarorum*).
    - Step into ***Gladiatorum Sodalitas*** under *Regula Octava* (*"If this is your first time, you have to fight"*) and triumph on the 6×5 arena grid.
    - **Reward:** Promotion from *Civis Aspirans* → **Civis Atlantis** + permanent inscription in *Concilium Culturae*.
-2. **8-Rank Ladder Across 20 Doctrinal Offices:** Climb from Rank 1 (*Civis*) through specialized magistrate posts (*Vetting Agent*, *Libitinarius*, *Legifer*, *Debt Collector*, *Archivist*, *Bartender*, *Consiliarius Ethicorum*, *Executioner*, *Scientist*, *Secret Agent*, *Diplomat*, *Chemist*, *Consiliarius Integritatis*, *Interrogator*, *Psychiatrist*, *Eugenicist*, *Custos Umbrae*, *Torturer*, **Speculator Civitatis**) to Rank 7 (**Imperator / Imperatrix**).
-3. **Autonomous Multi-Agent Polity (§4.4):** Interact directly with 24+ living human and AI citizens — **Donate Dinarii**, **Swear Civic Bond**, **Lobby / Manipulate**, **Extort**, **Pickpocket**, or challenge to an **Under-Forum Alley Brawl**.
+2. **Office Ladder:** Climb from Rank 1 (*Civis*) through specialized magistrate posts (*Vetting Agent*, *Libitinarius*, *Legifer*, *Debt Collector*, *Archivist*, *Bartender*, *Consiliarius Ethicorum*, *Executioner*, *Scientist*, *Secret Agent*, *Diplomat*, *Chemist*, *Consiliarius Integritatis*, *Interrogator*, *Psychiatrist*, *Eugenicist*, *Custos Umbrae*, *Torturer*, **Speculator Civitatis**) to Rank 7 (**Imperator / Imperatrix**).
+3. **Autonomous Multi-Agent Polity (§4.4):** Interact directly with **21** living human and AI citizens — **Donate Dinarii**, **Swear Civic Bond**, **Lobby / Manipulate**, **Extort**, **Pickpocket**, or challenge to an **Under-Forum Alley Brawl**.
 
 ### Filing an Office Application — The Council BFT Vote
 
@@ -103,7 +103,7 @@ Inside **Council → Imperial Audience Hall**, petition five sovereign seats:
 - **Propose Law Change:** Petition *Consilium Legis* to generate a concrete `ImperialLaw` ready for the Senate docket.
 - **Request Commissioned Mission:** Petition *Manus Velium* for a tactical contract against the highest-grip rival nation paying up to `+180 DA`.
 - **Councils & Departments (`Council → Laws`):** Codifies the governing apparatus — *Manus Velium*, *Commissio Securitatis Civitatis* (*Prima Speculatrix* Elara Vance), *Schola Silentii*, *Concilium Temporis*, Praetorian Guard, AMS, and Crucible alongside council seats (*Justiciar-VII*, *Sentinel-IV*, *Logician-IX*, *Historian-II*, *Atlantis Genitrix*).
-- **Imperial Dictates (`src/game/imperialDictates.ts`):** Grants the **Imperator** direct decree power over every Volumen — **0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 9999** — immediately reconfiguring Dominance, Ethical Debt, political axes, rival nations/factions, character stats/skills, AMS treasury, resources, *Wunderwaffen*, and Five-Year Plans.
+- **Imperial Dictates (`src/game/imperialDictates.ts`):** Grants the **Imperator** direct decree power over every Volumen — **0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 9999** — immediately reconfiguring Dominance, Ethical Debt, political axes, rival nations/factions, character stats/skills, AMS treasury, resources, *Wunderwaffen*, and Five-Year Plans.
 
 ---
 
@@ -329,7 +329,7 @@ The UI hides unusable privileges behind explicit requirement prompts (`canUseOff
 
 | Concern | Source File |
 | :--- | :--- |
-| Polity, 20 doctrinal offices & BFT vote | `src/game/polityEngine.ts` |
+| Polity, doctrinal offices & BFT vote | `src/game/polityEngine.ts` |
 | Strategy, legislative gate, petition, Imperial Dictates & 30-node `SKILL_TREE` | `src/game/strategyEngine.ts`, `src/game/imperialDictates.ts`, `src/game/access.ts`, `src/game/data.ts`, `src/components/SkillTreeView.tsx` |
 | Tactical 6×5 combat, audiences & save ledgers | `src/game/combatEngine.ts`, `src/game/audienceEngine.ts`, `src/game/saveSystem.ts` |
 | Markus Tutor takeover, Pragmatic Tithe, Conduct Stance & Throne Mood | `src/game/markusTutorEngine.ts`, `src/game/titheEngine.ts`, `src/game/doctrineStance.ts`, `src/game/imperatorTemperament.ts` |

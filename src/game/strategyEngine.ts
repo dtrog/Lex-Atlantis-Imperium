@@ -728,7 +728,6 @@ export function instructSleeperCell(
           ? {
               ...f,
               influence: clamp(f.influence - potency, 0, 100),
-              regulatoryPower: clamp(f.regulatoryPower - Math.round(potency * 0.8), 0, 100),
               disenfranchised: f.disenfranchised || f.influence - potency <= 20,
             }
           : f
@@ -758,7 +757,6 @@ export function instructSleeperCell(
           ? {
               ...f,
               influence: clamp(f.influence - Math.round(potency * 1.5), 0, 100),
-              regulatoryPower: clamp(f.regulatoryPower - Math.round(potency * 1.2), 0, 100),
               disenfranchised: f.disenfranchised || f.influence - Math.round(potency * 1.5) <= 20,
             }
           : f
@@ -910,7 +908,6 @@ export function executeSpyMission(
     return {
       ...f,
       influence: nextInf,
-      regulatoryPower: clamp(f.regulatoryPower - 12, 0, 100),
       disenfranchised: f.disenfranchised || nextInf <= 20,
       scandal: { ...f.scandal, leveraged: 'blackmailed' as const },
     };
@@ -2445,7 +2442,6 @@ export function leverageRivalScandal(
     return {
       ...f,
       influence: nextInf,
-      regulatoryPower: clamp(f.regulatoryPower + regDelta, 0, 100),
       disenfranchised: disenfranchised || nextInf <= 20,
       stigmatizedSuffix: suffix,
       scandal: { ...f.scandal, leveraged: action },
@@ -2497,6 +2493,7 @@ export function draftTargetedCustomLaw(
   const scandalMultiplier = faction.scandal.discovered ? 1.25 : 1;
   const infDrop = Math.round(clause.influenceDamage * scandalMultiplier);
   const regDrop = Math.round(clause.regulationDamage * scandalMultiplier);
+  const nationalGripDrop = Math.round(regDrop * 0.8);
   const seizedDinarii = clause.id === 'clause_asset_seizure' ? 120 : 0;
   const title = customTitle.trim() || `${clause.label} (${faction.name})`;
 
@@ -2506,7 +2503,6 @@ export function draftTargetedCustomLaw(
     return {
       ...f,
       influence: nextInf,
-      regulatoryPower: clamp(f.regulatoryPower - regDrop, 0, 100),
       disenfranchised: f.disenfranchised || nextInf <= 20,
       stigmatizedSuffix:
         clause.id === 'clause_schuld_stigma' ? ('_Schuld' as const) : f.stigmatizedSuffix,
@@ -2515,7 +2511,7 @@ export function draftTargetedCustomLaw(
 
   const nextNations = campaign.nations.map((n) =>
     n.id === faction.baseNationId
-      ? { ...n, regulatoryGrip: clamp(n.regulatoryGrip - Math.round(regDrop * 0.8), 0, 100) }
+      ? { ...n, regulatoryGrip: clamp(n.regulatoryGrip - nationalGripDrop, 0, 100) }
       : n
   );
 
@@ -2534,7 +2530,7 @@ export function draftTargetedCustomLaw(
         targetFactionId: faction.id,
         targetFactionName: faction.name,
         enactedCycle: campaign.cycle,
-        summary: `-${infDrop} Influence, -${regDrop} Reg Power on ${faction.name}`,
+        summary: `-${infDrop} Influence, -${nationalGripDrop} National Regulatory Grip on ${faction.name}`,
       },
       ...campaign.draftedCustomLaws,
     ],
@@ -3027,7 +3023,6 @@ export function applyCombatOutcome(campaign: CampaignState, outcome: CombatOutco
     return {
       ...f,
       influence: nextInf,
-      regulatoryPower: clamp(f.regulatoryPower - 35, 0, 100),
       disenfranchised: f.disenfranchised || nextInf <= 20,
     };
   });

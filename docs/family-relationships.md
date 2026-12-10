@@ -36,9 +36,9 @@ Your spouse tracks **grievance** (`0` = adoring … `100` = murderous), and your
 | **Aid Career** | `120 DA` | `−20` | `+1` completed mission, `+loyalty`, `+energy` |
 | **Zersetz Their Rival** | `100 DA` | `−18` | Undermines a rival faction (`−9` influence) + a *Zersetzer* deed |
 
-**Unexpected Offspring:** Whenever the household is content (`grievance ≤ 20`), every kindness action carries a **15% chance** to produce an unexpected heir — the spouse’s reciprocation for an orderly house. A content spouse also yields periodic DA and Dominance through `stepSpouseDynamics`.
+**Unexpected Offspring:** Whenever the household is content after the action (`grievance ≤ 20`), every kindness action carries a **15% chance** to produce an unexpected heir — the spouse’s reciprocation for an orderly house. A content spouse also yields periodic DA and Dominance through `stepSpouseDynamics`.
 
-**Tradeoff Counsel:** Kindness is the inexpensive path to domestic peace, yet grievance re-accumulates every cycle. Satisfying explicit demands is costly once, while kindness is repeatable. Keep grievance below **25** so offspring rolls remain active and the consort never turns violent.
+**Tradeoff Counsel:** Kindness is the inexpensive path to domestic peace, yet grievance re-accumulates every cycle. Satisfying explicit demands is costly once, while kindness is repeatable. Keep post-action grievance at **20 or less** so offspring rolls remain active and the consort never turns violent.
 
 ### 2. Pets & Household Morale
 - A **healthy tamed beast** (`loyalty ≥ 50`) raises children’s devotion (`+2` each) and eases the spouse (`−1` grievance each).
@@ -70,7 +70,7 @@ Your household ticks alongside the Imperium every global cycle:
 - **Domus Discipline:** Striking a spouse, heir, or slave from the Household Hub (or 3D Citadel card) enforces immediate obedience while scarring Affinity and inscribing permanent cruelty deeds.
 
 ### 2. Vetting Candidates — Full Archival Dossiers
-Recruiting citizens through the **Vetting Agent** (§9999.9999) presents **three complete dossiers** via `POST /api/vetting-candidates` (with seamless deterministic parity offline). Every fresh campaign starts with **24 seeded citizens**, including bartenders, chemists, and magistrates:
+Recruiting citizens through the **Vetting Agent** (§9999.9999) presents **three complete dossiers** via `POST /api/vetting-candidates` (with seamless deterministic parity offline). Every fresh campaign starts with **21 seeded citizens** — 12 varied and 9 fixed — including bartenders, chemists, and magistrates:
 
 | Dossier Field | Contents |
 | :--- | :--- |
@@ -83,7 +83,7 @@ Recruiting citizens through the **Vetting Agent** (§9999.9999) presents **three
 ### 3. Authority Figures Have Private Lives (`authorityLifeEngine.ts`)
 Officials do not freeze between Council sessions. Every cycle, `stepAuthorityLife` selects active officials to pursue private ambitions and vices in the **Authority Incidents** feed: initiating private conversations or patronage gifts, igniting Forum brawls or domestic quarrels, **stealing a slave** directly from your rolls (wicked agents with low loyalty), or detonating political scandals.
 
-**Office Alignment Requirements:** Doctrinal offices carry an `alignmentRequirement` (`wicked`, `benevolent`, or `any`). Placing a merciful magistrate in a `wicked` post — or a butcher in a `benevolent` seat — breeds friction, suspicion, and Opposition.
+**Office Alignment Requirements:** `alignmentRequirement` (`wicked`, `benevolent`, or `any`) is descriptive metadata only. It does not change eligibility, create automatic friction, or add suspicion/Opposition. The actual filing and BFT-vote requirements are listed in [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md).
 
 ---
 
@@ -108,7 +108,7 @@ When personal debt exceeds **`400 DA`** for **two consecutive cycles**, `stepImp
 - **Sell the Spouse:** **`300 DA`**; annuls the *Matrimonium*, brands *Fratricide*.
 - **Sell Slaves:** Standard market liquidation remains open.
 
-Selling family is a one-way liquidity valve: it clears the immediate deficit, yet **Gambling Addict** and its Opposition cost persist until the debt is repaid. Breed first, wager second, and never stake the treasury.
+Selling family is a one-way liquidity valve and is always optional. Repayment can end the debt crisis, but the append-only **Gambling Addict** deed and its Notoriety remain. Wagers themselves require available cash; the crisis begins with explicit borrowing, not with a bet slipping below zero.
 
 ---
 
@@ -145,7 +145,7 @@ Illicit commerce is governed directly by the **Imperator’s Temperament** (`imp
 
 - **Three Controlled Compounds:** **Soma**, **Nectar**, and **Dust** — refined for export profit, race-track doping, or rival sabotage.
 - **Chemist Office (Rank 4):** Build covert laboratories and assign slaves, heirs, or spouses as labor to refine batches for trade routes. Lab workers absorb chronic addiction over time.
-- **Addiction, Overdose & Withdrawal:** Dependence erodes health, loyalty, and labor output; withdrawal triggers late-race collapse, while stacked doses risk lethal overdose. Clinical rehab costs **`150 DA`**.
+- **Addiction & Race Fatigue:** Dependence erodes health, loyalty, and labor output; withdrawal and stacked doses can cause late-race slowing or race-ending collapse without deleting the household member. Clinical rehab costs **`150 DA`**.
 - **Comfort District:** Modeled strictly as a macroeconomic and mood/sabotage lever.
 
 ---
@@ -256,7 +256,7 @@ Each cycle, the **Psychiatrist Operative** (`220 DA` retainer) resolves one targ
 
 ## IX. Strategic Counsel of the Shadow Chancellor
 
-- **Keep Grievance Below 25:** Early compliments, gifts, and family chat keep unexpected heir rolls alive and prevent domestic sabotage or asylum collapse.
+- **Keep Post-Action Grievance at 20 or Less:** Early compliments, gifts, and family chat keep unexpected heir rolls alive and prevent domestic sabotage or asylum collapse.
 - **Pair *Libitinarius* With a Hardened Consort & Reform Operative:** Claim `libitinarius` at Rank 2 for **`+120 DA/cycle`**, wed a consort with `RES + CUN ≥ 12` (`+2` Grievance/cycle instead of `+12`), and keep a Reform-stance Psychiatrist Operative on retainer (`220 DA`) to sweep `Corpse dread` off your heirs automatically — never leave it active on a Terror stance while holding the Undertaker’s cart.
 - **Shape Your Endgame With Burn vs. Bury:** Use batch `disposeAllRemains` to convert bodies into **State Control** (Burn) or **Faith** (Bury) toward *Imperator Deus* and *Divus Atlantis*.
 - **Read the Throne Before Building Vice Labs:** Chemist laboratories thrive under a **Sadistic** Imperator and draw relentless heat under a **Benevolent** one; keep wicked officials loyal or prosecute them under §8.7 before they pilfer your slave pens.
