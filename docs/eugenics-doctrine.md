@@ -46,7 +46,7 @@ Holding `eugenicist` (or `imperator`) unlocks the genetic laboratory; without it
 
 ![The Bloodline Ledger — Every Lineage Recorded, Failures Struck Through in Crimson](../src/assets/images/lore_breeding_ledger.jpg)
 
-Every slave may be graded deterministically from the sum of their six classic stats — **excluding `LCK`** (`phrenologyGrade`):
+Every slave may be graded deterministically from the sum of their six classic stats — `MGT/AGI/INT/CHA/CUN/RES`, **excluding `LCK`** (`phrenologyGrade`):
 
 | Grade | Score (Sum of 6 Stats) | Imperial Disposition |
 | :--- | :---: | :--- |
@@ -66,9 +66,9 @@ The Bureau flags **foreign stock** (`isForeignSlave` — captives seized abroad 
 
 ### 1. Gene-Vat Refinement (`experimentGenetics`)
 - **Cost:** **`80 DA` + `20` Energy** per procedure (requires `eugenicist` or `imperator`).
-- **Effect:** Raises a rotating stat and `workRate` (with potential health gain). The rotation is deterministic: `STAT_KEYS[(cycle + slave.id.length) % 6]` over the six classic stats (excluding Luck), clamped `1–12`; a non-mutation adds **`+8` health** for foreign captives / **`+5`** for domestic stock.
+- **Effect:** Raises a rotating stat and `workRate` (with potential health gain). The rotation is deterministic: `STAT_KEYS[(cycle + slave.id.length) % 6]` over the six classic stats (excluding Luck); the raised stat is clamped to `1–12`; a non-mutation adds **`+8` health** for foreign captives / **`+5`** for domestic stock.
 - **Foreign Bonus:** Foreign captives gain **`+2` stat, `+15 workRate`** (vs. `+1` stat / `+10 workRate` for domestic stock).
-- **Risk & Brand:** The mutation roll is **`55%`** when `health < 45` and **`20%`** otherwise; a mutation costs `−15` health and can be fatal. Each procedure logs a **`Eugenicist`** deed with **`−30` ethical weight** for Notoriety; `computeGeneticPurity` is a derived display average of phrenology scores, so a refined subject's purity simply reflects the stat change. The deed alone does not subtract `30` Ethical Score. The `geneticTier` tracker caps at `3`; tier `≥ 2` unlocks *Ludi Monstrorum* eligibility.
+- **Risk & Brand:** The mutation roll is deterministic: `roll = (cycle × 31 + slave.id.length × 17 + health) % 100`, and the subject mutates when `roll < 55` (health `< 45`) or `roll < 20` otherwise; a mutation costs `−15` health and can be fatal. Each procedure logs a **`Eugenicist`** deed with **`−30` ethical weight** for Notoriety; `computeGeneticPurity` is a derived display average of phrenology scores normalized by `72` (`eugenicsGeneticsEngine.ts`), so a refined subject's purity simply reflects the stat change. The deed alone does not subtract `30` Ethical Score. The `geneticTier` tracker caps at `3`; tier `≥ 2` unlocks *Ludi Monstrorum* eligibility.
 
 ### 2. Independent Bloodline Operations
 - **Set or repeal the Trait Standard:** Petition Markus Vellus in `Polity → Eugenics` (`chooseEugenicsTraits`), or abolish the policy through the clemency path.
@@ -138,7 +138,7 @@ flowchart LR
 | Singular Essence | **§4.7** | Plenary Emergency Powers (*Divus*) | **§10.1**, **§0.5** |
 
 - **Hoard Aether Cores, Not Excess Energy:** The energy stockpile (`energyStockpile`) above **`500`** — reachable only via imported or otherwise over-cap stock, since accrual clamps at `300`/`500` — bleeds **5% of the excess** per cycle (`AETHER_HOARDING_DECAY_RATE`); `resources.aetherCores` (`120` for Deification + `200` for *Divus* = **`320` total**) **never decay**. [`docs/finance-engine.md`](finance-engine.md) owns both energy formulas.
-- **Weaponize *Imperator Deus* Spread:** Once deified, `spreadFaith` leaps from `+9` to **`+14` Doctrine Spread** per `90 DA` — faster and cheaper than `infiltrateGovernment` (`120 DA`) for converting final holdouts into allies.
+- **Weaponize *Imperator Deus* Spread:** Once deified, `spreadFaith` leaps from `+9` to **`+14` Doctrine Spread** per `90 DA` — faster and cheaper than `infiltrateGovernment` (`120 DA`, which builds infiltration depth rather than converting a nation by itself) for turning final holdouts into allies once spread reaches `100`.
 - **Two Faces of Faith:** Under **§0.5 / §M.7**, `doctrineStance` selects **Terror** at `tyranny ≥ 25` and **Reform** otherwise; `ethicalScore` never blocks the creed, deification, or *Divus*. When all ten nations kneel before your golden image, Markus Vellus keeps the master ledger and the iron keys behind the sanctuary veil (§2.10).
 
 ---

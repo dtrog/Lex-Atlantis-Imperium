@@ -48,7 +48,7 @@ Beasts reside in **Polity → Arena & Menagerie** (`lifeSimEngine.ts`). Every Me
 - **Selective Breeding (`breedBeasts`):** **`250 DA`** for two tamed beasts → spawns a new tamed **hybrid progeny** without consuming the parents:
   - `maxHP = avg(parents) + 4` (cap `130`) · `ATK = avg(parents) + 2` (cap `32`) · `ARM = avg(parents)` · `MOV = max(parents)`.
   - Inherits one parent’s combat ability and begins at **`70` loyalty**. The progeny carries an incremented `generation`, so selectively bred hybrids qualify as bred stock for cloning (`generation ≥ 1`) and *Legio Superorganico* membership.
-- **Related breeding:** Closely related stock produces the `inbred` tag: **`70%` blighted** (`−4 ATK`, `−10 HP`) and **`30%` unstable monsters** (stronger, with `monstrous`), altering both 3D appearance and *Ludi Cursus* spectacle.
+- **Related breeding:** Stock sharing ancestry (same parent lineage, tracked by generation) produces the `inbred` tag: **`70%` blighted** (`−4 ATK`, `−10 HP`) and **`30%` unstable monsters** (stronger, with `monstrous`), altering both 3D appearance and *Ludi Cursus* spectacle.
 
 ---
 
@@ -58,9 +58,9 @@ Beasts reside in **Polity → Arena & Menagerie** (`lifeSimEngine.ts`). Every Me
 
 Non-AP auto-resolved beast bouts and instant-roll gambling buttons are retired. Instead, your **active tamed beast** deploys directly as an **AP-controlled 3D squad unit** (`pet_<id>`) alongside your Sovereign, AI Companion, and Enlisted Ally across **all five `CombatArena3D` mission types** (*Regula Octava*, *Alley Brawl*, *Gladiator Games*, *Imperial Siege*, and *Assassination*):
 
-- **3D Rig & Mutation Parity:** `CombatArena3D` maps each beast to its true 3D rig (`arena_lion`, `household_hound`, `panther`, `dire_wolf`) tinted by `beastAppearance(beast)` (mutations, horns, mane, radioactive/genetic/cross-species emissives) and displays its 2D portrait + AP pips on the squad bar.
+- **3D Rig & Mutation Parity:** `CombatArena3D` maps beasts onto four animal rigs (`arena_lion`, `household_hound`, `panther`, `dire_wolf`; unmapped species fall back to the hound) tinted by `beastAppearance(beast)` (mutations, horns, mane, radioactive/genetic/cross-species emissives) and displays its 2D portrait + AP pips on the squad bar.
 - **Autonomous AP Tactics:** the beast deploys as an NPC-controlled squad unit — it spends its own Action Points each turn, closes to range, and fires its combat ability automatically, while your sovereign repositions to flank for **`+35%` Flanking Strike**. Its live attack and max HP are recomputed at deployment from training, splicing, exposure, fitted arena gear, and combat-XP levels.
-- **Beast Power Rating:** A beast’s **`beastPower`** (`ATK × 2 + maxHP ÷ 4 + ARM × 2 + loyalty ÷ 5`) governs *Legio Superorganico* strength, market resale value, and *Ludi Cursus* track power ([`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md)).
+- **Beast Power Rating:** A beast’s **`beastPower`** (`round(ATK × 2 + maxHP ÷ 4 + ARM × 2 + loyalty ÷ 5)`) governs *Legio Superorganico* strength and market resale value. *Ludi Cursus* track power does **not** use it: race speed/stamina derive from attack, move range, armor, generation, mutations, and gear (`raceEngine.ts`).
 
 ---
 
@@ -76,7 +76,7 @@ Fit any combination of four permanent cyber-gladiatorial attachments onto a tame
 | **Promethium Claws** | `120 DA` | `+5 ATK` |
 | **Aether Harness** | `140 DA` | `+2 ATK`, `+2 ARM`, `+10 HP` |
 
-Fittings are permanent and never reduce a beast's existing stats; a spliced beast above the arming caps simply keeps its superior numbers.
+Fittings are permanent and never reduce a beast's existing stats; a spliced beast above the arming caps simply keeps its superior numbers. Arming caps stats at **`40 ATK` / `12 ARM`**; exposure is a **60%** beneficial mutation (**`+4 ATK` / `+1 ARM`**, capped at the same `40`/`12`) with a **40%** backlash (**`−3 ATK` / `−1 ARM`**); splicing caps at `45 ATK` / `14 ARM` / `170 HP`.
 
 ### 2. Chemical, Radioactive & Genetic Exposure (`exposeBeast`)
 Subject a beast to **Chemical Bath** (`70 DA`), **Radioactive Exposure** (`110 DA`), or **Genetic Modification** (`130 DA`):
@@ -90,7 +90,7 @@ Subject a beast to **Chemical Bath** (`70 DA`), **Radioactive Exposure** (`110 D
 
 ### 4. Genetic Splicing & Sentient Hybridization
 - **Genetic Splicing (`spliceBeastGenetics`, `180 DA`):** Unlocked directly by researching **Genetic Splicing** (`340 DA + 90 Energy` in the Vivarium tech lane, zero prior prerequisite). Guarantees **`+6 ATK`**, **`+2 ARM`**, **`+18 HP`**, **`+8` loyalty**, and `genetic_splice`; bonuses never reduce stats a beast already has above the splice caps.
-- **Sentient Hybrid Breeding (`hybridBreedSentient`, `300 DA`):** Once **Genetic Splicing** is researched, any sovereign may splice a tamed beast with a **slave, heir, or spouse**. The sentient is **permanently consumed**; the progeny emerges as a **Sentient Hybrid** (`+8 HP`, `+3 ATK`, `+1 ARM`, `sentient_hybrid` + `cross_species`, incremented generation, gilded hybrid palette), while branding the sovereign **`Eugenicist`** (or **`Child Killer`**) at `−18` Ethics and `+5` Tyranny.
+- **Sentient Hybrid Breeding (`hybridBreedSentient`, `300 DA`):** Once **Genetic Splicing** is researched, any sovereign may splice a tamed beast with a **slave, heir, or spouse**. The sentient is **permanently consumed**; the progeny emerges as a **Sentient Hybrid** (`+8 HP`, `+3 ATK`, `+1 ARM`, `sentient_hybrid` + `cross_species`, incremented generation, gilded hybrid palette), while branding the sovereign **`Eugenicist`** — or **`Child Killer`** when the consumed sentient is an heir — at `−18` Ethics and `+5` Tyranny.
 
 ### 5. Beasts in the Torture Dungeon (`beastInterrogation`)
 Any tamed beast may be loosed upon a dungeon prisoner: attack power, mutations, and generation scale the terror factor, breaking captives far faster than human interrogators for richer Denarii intelligence, `+6` beast loyalty, and a **`Torturer`** brand.
@@ -104,11 +104,11 @@ Any tamed beast may be loosed upon a dungeon prisoner: attack power, mutations, 
 ### 1. Cloning & Strategic Deployment
 With **Genetic Splicing** researched, **clone** (`cloneBeast`: `200 DA + 60 Energy`) any **bred** (`generation ≥ 1`) or **mutated** champion into a shock-copy; plain wild stock cannot be cloned. The copy is identical in stats, arms and mutations but begins at **`−10` loyalty**. Every bred (`generation ≥ 1`) or mutated beast joins the ***Legio Superorganico***, whose summed `beastPower` (`computeLegioStrength`) can be unleashed from the **War Table** (`deployLegioSuperorganico`, gated to `hegemon` when `legioStrength > 0`) against any non-subjugated nation:
 
-- **Unleash Fear:** Slashes stability, surges doctrine spread, raises Tyranny, and consumes the committed monsters.
+- **Unleash Fear:** stability loss `min(22, round(strength / 5))`, half of the grip loss `min(26, round(strength / 4))`, `+18` doctrine spread, `+3` Dominance, `+4` Tyranny, and the committed monsters are consumed. **Unleash Destruction:** stability loss `min(38, round(strength / 3))`, full grip loss, `+10` doctrine, `+8` Dominance, `+8` Tyranny — and subjugates when `strength ≥ 150` and the resulting stability `≤ 20`.
 - **Unleash Destruction:** Inflicts heavy stability and regulatory-grip collapse plus Dominance and Tyranny. If Legio strength `≥ 150` and target stability drops to `≤ 20`, **the nation is subjugated immediately**. Both deployments record an **`Executioner`** deed.
 
 ### 2. Starvation, Feral Rampage & Cannibalism (`stepLegioHunger`)
-Every global cycle, the Legio consumes **`3 food per beast`** from your granary. Shortfalls raise **hunger (`+15`)**, pushing the swarm toward a feral state:
+Every global cycle, the Legio consumes **`3 food per beast`** from your granary. Hunger is a clamped `0–100` meter; shortfalls raise it by **`+15`**, pushing the swarm toward a feral state:
 
 - **Feed (Granary):** `40 food` → `−35` hunger.
 - **Feed on Prisoners:** Devours a dungeon captive → `−45` hunger, cannibalism (recorded as a **`harsh_punishment`** deed, **`Executioner`** brand), `+Tyranny`.
@@ -116,6 +116,38 @@ Every global cycle, the Legio consumes **`3 food per beast`** from your granary.
 - **Release Feral Legio (`hunger ≥ 80`):** The starved monsters break loose across a foreign capital (`−30` stability, `−22` grip, **subjugates** if stability hits `≤ 15`), spending the entire legion in the feeding.
 
 ---
+
+## V.5 The Complete Menagerie — 25 Bloodlines (`lifeSimEngine.ts`)
+
+The four classics carry named abilities in §I; every other entry is listed here with its cost, origin, and stat block (ability selection follows the six-ability roster above at deployment).
+
+| Beast | Origin | Cost (DA) | HP | ATK | ARM | MOV |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| Brutus (Molossian War Hound) | Pet | 65 | 46 | 14 | 3 | 3 |
+| Nox (Caspian Arena Panther) | Wild Beast | 145 | 54 | 19 | 2 | 4 |
+| Lupa (Alpine Dire Wolf) | Wild Beast | 120 | 62 | 16 | 4 | 3 |
+| Aquila (Imperial Hunting Falcon) | Pet | 95 | 38 | 15 | 1 | 4 |
+| Leo (Nemean War Lion) | Wild Beast | 180 | 70 | 20 | 4 | 3 |
+| Shere (Bengal War-Tiger) | Wild Beast | 200 | 66 | 23 | 2 | 4 |
+| Bjorn (Cave Bear) | Wild Beast | 190 | 96 | 18 | 6 | 2 |
+| Ursa (Polar Bear) | Wild Beast | 185 | 90 | 19 | 5 | 2 |
+| Rhin (Armoured Rhinoceros) | Wild Beast | 220 | 110 | 22 | 7 | 2 |
+| Hanno (War Elephant) | Wild Beast | 280 | 140 | 26 | 8 | 2 |
+| Sobek (Saltwater Crocodile) | Wild Beast | 170 | 84 | 21 | 6 | 2 |
+| Aper (Giant Boar) | Wild Beast | 150 | 72 | 19 | 4 | 3 |
+| Jupiter (Imperial Eagle) | Pet | 160 | 44 | 18 | 1 | 5 |
+| Nox (Black Mamba) | Wild Beast | 130 | 40 | 17 | 1 | 4 |
+| The Half-Turned (Lycan Thrall) | Wild Beast | 160 | 74 | 21 | 3 | 3 |
+| Fenrir (Werewolf Alpha) | Wild Beast | 260 | 92 | 27 | 4 | 4 |
+| Berserk (Werebear) | Wild Beast | 280 | 126 | 24 | 7 | 2 |
+| The Pale Ghoul (Lycan Ghoul) | Wild Beast | 140 | 58 | 18 | 2 | 4 |
+| Gryphon (Griffin) | Wild Beast | 300 | 82 | 25 | 4 | 5 |
+| Vermithrax (Wyvern) | Wild Beast | 320 | 96 | 28 | 5 | 4 |
+| Cockatrice (Basilisk) | Wild Beast | 340 | 70 | 26 | 3 | 3 |
+| Chimera (Lion/Goat/Serpent) | Wild Beast | 360 | 104 | 30 | 5 | 3 |
+| Lernaean (Hydra) | Wild Beast | 380 | 132 | 27 | 6 | 2 |
+| Ignis (Phoenix) | Pet | 400 | 78 | 28 | 2 | 5 |
+| Colchis (Colchian Drake) | Wild Beast | 450 | 150 | 34 | 8 | 3 |
 
 ## VI. Archival Provenance & Cross-References
 

@@ -6,7 +6,7 @@
 
 ![Imperial Courtship — Alliances & Loyalty Inside the Domus](../src/assets/images/lore_courtship.jpg)
 
-> *Markus Vellus:* "Magistrates who govern ten nations effortlessly are often undone by one neglected spouse at the dinner table. Your consort and heirs are not passive multipliers; they remember every compliment, every slight, and every reckless wager. Keep grievance below twenty-five, watch what the children whisper, control the tavern and the vice vaults, and understand when the **Libitinarius** or **Medicus Animi** must step across your threshold to sweep away ash, stigma, and broken minds."
+> *Markus Vellus:* "Magistrates who govern ten nations effortlessly are often undone by one neglected spouse at the dinner table. Your consort and heirs are not passive multipliers; they remember every compliment, every slight, and every reckless wager. Keep grievance at twenty for kindness and never let it near twenty-five, where violence and flight begin, watch what the children whisper, control the tavern and the vice vaults, and understand when the **Libitinarius** or **Medicus Animi** must step across your threshold to sweep away ash, stigma, and broken minds."
 
 ---
 
@@ -56,7 +56,7 @@ Every member of the *Domus Imperii* renders **both** a bespoke 2D portrait (`get
 ![Imperial Heir — Patrician Daughter & Atlantis Mädchen](../src/assets/images/portrait_heir_daughter.jpg)
 
 ### 1. The Happiness Economy (`familyRelationships.ts` / `spouseDynamics`)
-Your spouse tracks **grievance** (`0` = adoring … `100` = murderous), and your children track **devotion** (`childrenHappy`, `0–100`). Neglect raises grievance each cycle by the drift `+(4 + (evil ? 4 : 0) + (pendingDemand ? 3 : 0))` — where `evil` means `ethicalScore < -20` and `pendingDemand` an unfulfilled consort demand — plus a pet modifier (negative when a healthy tamed beast soothes the house, positive when the menagerie is neglected); measured kindness lowers it:
+Your spouse tracks **grievance** (`0` = adoring … `100` = murderous), and your children track **devotion** (`childrenHappy`, `0–100`). Neglect raises grievance each cycle by the drift `+(4 + (evil ? 4 : 0) + (pendingDemand ? 3 : 0))` — where `evil` means **the spouse agent's own `ethicalScore < -20`** (not the sovereign's) and `pendingDemand` an unfulfilled consort demand — plus a pet modifier (negative when a healthy tamed beast soothes the house, positive when the menagerie is neglected); measured kindness lowers it:
 
 | Action | Cost | Grievance | Notes |
 | :--- | :---: | :---: | :--- |
@@ -65,6 +65,13 @@ Your spouse tracks **grievance** (`0` = adoring … `100` = murderous), and your
 | **Bribe Supervisor** | `100 DA` | `−18` | Eases their career lot (and triggers §A.2 Pragmatic Tithe) |
 | **Aid Career** | `120 DA` | `−20` | `+1` completed mission, `+6` loyalty, `+10` energy (`familyRelationships.ts`) |
 | **Zersetz Their Rival** | `100 DA` | `−18` | Undermines a rival faction (`−9` influence) + a *Zersetzer* deed |
+
+**Household Action Contracts (`lifeSimEngine.ts` / `spouseDynamics.ts`):**
+
+| Action | Cost | Effect |
+| :--- | :---: | :--- |
+| **Tutor Heir** (`tutorHeir`) | `75 DA` | Capped at **3 tiers**; each grants **`+2`** to the heir’s `potentialStats` (**`+1`** more with §1.13 Successor Guardianship), **`+1`** to the current doctrine stat, and **`+4`** Ethical Score |
+| **Discipline Spouse** (`disciplineSpouse`) | Free | Backfire chance **20%** (**50%** at grievance ≥ `70`); success `−30` grievance, backfire `+18` grievance; Luck tilts the roll; the **third** backfire brands `spouse_beater` |
 
 **Unexpected Offspring:** Whenever the household is content after the action (`grievance ≤ 20`), every kindness action carries a **15% chance** to produce an unexpected heir — the spouse’s reciprocation for an orderly house. At most **one unexpected heir is born per cycle**, so free, repeatable compliments cannot farm an unbounded nursery; the newborn is auto-named from the gender-aware `HEIR_NAMES` pool. The usual **`50 DA`** lineage-registry endowment (`welcomeHeir`) still applies, so a purse below `50 DA` leaves the roll fruitless. A content spouse also yields periodic DA and Dominance: on every third cycle the living household tick (`stepFamilyLife`) credits **`+20 DA`** and **`+1` Dominance** while grievance stays **`≤ 20`**.
 
@@ -85,7 +92,10 @@ The **Speak with Your Family** panel opens whenever you hold a spouse or heirs. 
 ### 4. Seven-Stat Registry, Courtship, Automatic Misbehavior & *Leges Familiae*
 - **Seven-Stat & Gender Registry:** Every citizen, councillor, spouse, heir, and vetting candidate carries a seven-stat profile (`MGT/AGI/INT/CHA/CUN/RES/LCK`) and `♀/♂`; legacy records without Luck read as the neutral `6`. The vetting dossier and character customizer render all seven, while compact Polity cards abbreviate the listing. Starting stats roll via **⟳ Roll Dice** and evolve on level-up.
 - **Fortune (`LCK`):** Luck `6` is the neutral baseline; each point above or below tilts the deterministic discipline-backfire and adultery-discovery rolls by **2.5%**, capped at **±10%**. Deterministic vetting candidates roll their own Fortune in the `3–9` band; a model-generated dossier that omits Luck falls back to the neutral `6`. A welcomed heir inherits Fortune as the clamped, rounded average of both parents' Luck (missing legacy values default to `6`). Arena combat and *Ludi Cursus* race dice do not read Fortune — it tilts household discipline-backfire and adultery-discovery rolls only.
-- **Courtship (`60` progress / `45` Affinity Thresholds) & Disputes:** Genuine courtship requires **chat**, **gifts (`40 DA`)**, and **moral-alignment compatibility** before signing a *Matrimonium* pact. Free-text family disputes adjudicate via `applyFamilyChatOutcome`: keyword-warmth deltas from warm/cold word lists (`−15…+15`) or LLM-provided deltas — no stat scaling (the Intellect + Charisma + Persuasion check, `computePersuasionStrength`, governs child-misbehavior sentence bargaining instead).
+- **Courtship (`60` progress / `45` Affinity Thresholds) & Disputes:** Genuine courtship requires **chat**, **gifts (`40 DA`)**, and **moral-alignment compatibility** before signing a *Matrimonium* pact; `courtAgent` also scales with `computePersuasionStrength` (Intellect + Charisma + Persuasion). Three distinct paths handle prose:
+  - **Household arguments** (`resolveFamilyArgumentByChat`, the dispute panel): `affinityDelta = empathy + persuasion` from `computePersuasionStrength` — the UI states plainly that Intellect & Charisma decide the outcome.
+  - **Speak with Your Family** (`applyFamilyChatOutcome`): keyword-warmth deltas from warm/cold word lists (`−15…+15`) or LLM-provided deltas; no stat scaling.
+  - **Child-misbehavior bargaining** (`childPersuasion`): `Charisma × 3 + Cunning × 2`, not `computePersuasionStrength`.
 - **Automatic Child Misbehavior:** Driven organically by character (mood, affinity, tutoring neglect, psyche, traits) and parental tyranny/cruelty. Each cycle the most troubled heir may stray automatically: **as public Imperator, you decree the household sentence** directly without petitioning Aurelian Prime (while Markus Vellus's Shadow Chancery watches the ledger under §2.10); below the Throne, you answer the Throne's sentence via persuasion, bribery, or compliance.
 - ***Leges Familiae* (Vol. I Dictates):** Enacting **§1.3** halts new heirs while **§1.13** accelerates tutoring across the dynasty. **§1.14 Triple Judgment** and **§1.2 Lineage Abolishment** are currently **doctrinal declarations only**: successor designation and the eugenics lineage purge do not enforce them yet (`lineageLaws.ts` says so in their effect text).
 
@@ -97,8 +107,8 @@ The **Speak with Your Family** panel opens whenever you hold a spouse or heirs. 
 Your household ticks alongside the Imperium every global cycle:
 - **Family Goals:** Spouses and heirs pursue personal ambitions (political office, first command, private enterprise). Completing goals awards **Denarius Atlantis (`DA`)** and **Affinity**.
 - **Household Events:** Disputes, celebrations, confessions, and incidents appear in the **Household Feed** with `2–3` choices carrying concrete DA, Affinity, and Ethical Score consequences.
-- **Behavioral Drift & Dependence:** Sustained neglect or exposure to tavern liquor and vice compounds pushes spouses or heirs into **alcoholism** or **drug dependence**, curable via Tavern treatment (`100 DA`), Vice rehab (`150 DA`), or the **Psychiatrist**. Each cycle the living household tick adds `+3` alcoholism from tavern access to a neglected spouse (`grievance ≥ 55`) plus a `+1` baseline that applies even without a tavern (`+4` total with one), and `+2` drug dependence when the Comfort District is open **while the spouse is also neglected (`grievance ≥ 55`)**; a neglected heir (`affinity < 20`, or a miserable spouse) adds `+1` alcoholism when a tavern exists and `+1` drug dependence while the Comfort District is open. Resolving a behaviour event applies its shift to the speaker — spouse or heir alike: treatment `−6` alcoholism and `−6` drug dependence, harsh discipline `−5 / −5`, and indulgence `+4` alcoholism / `+5` drug dependence. Treatment buttons for both the spouse and the most dependent heir sit in the Household Hub's Tavern and Vice sections.
-- **Domus Discipline:** Striking a spouse, heir, or slave from the Household Hub (or 3D Citadel card) enforces immediate obedience while scarring Affinity and inscribing permanent cruelty deeds.
+- **Behavioral Drift & Dependence:** Sustained neglect or exposure to tavern liquor and vice compounds pushes spouses or heirs into **alcoholism** or **drug dependence**, curable via Tavern treatment (`100 DA`, `treatAlcoholism`) or Vice rehab (`150 DA`, `treatDrugAddiction`) — the **Psychiatrist** treats psyche and disorder, not addiction. Each cycle the living household tick adds `+3` alcoholism from tavern access to a neglected spouse (`grievance ≥ 55`) plus a `+1` baseline that applies even without a tavern (`+4` total with one), and `+2` drug dependence when the Comfort District is open **while the spouse is also neglected (`grievance ≥ 55`)**; a neglected heir (`affinity < 20`, or a miserable spouse) adds `+1` alcoholism when a tavern exists and `+1` drug dependence while the Comfort District is open. Resolving a behaviour event applies its shift to the speaker — spouse or heir alike: treatment `−6` alcoholism and `−6` drug dependence, harsh discipline `−5 / −5`, and indulgence `+4` alcoholism / `+5` drug dependence. Treatment buttons for both the spouse and the most dependent heir sit in the Household Hub's Tavern and Vice sections.
+- **Domus Discipline:** Striking a spouse, heir, or slave from the Household Hub (or the Household Hub panel's discipline card) enforces immediate obedience while scarring Affinity and inscribing permanent cruelty deeds.
 
 ### 2. Vetting Candidates — Full Archival Dossiers
 Recruiting citizens through the **Vetting Agent** (§9999.9999) presents **three complete dossiers** via `POST /api/vetting-candidates` (with seamless deterministic parity offline). Every fresh campaign starts with **21 seeded citizens** — 12 varied and 9 fixed — including bartenders, chemists, and magistrates:
@@ -135,8 +145,8 @@ Brands are append-only on the ledger. A broken spouse (`substanceAbuse` or `grie
 ### 2. The Debt Crisis & Selling the Family (`familySale`)
 When personal debt exceeds **`400 DA`** for **two consecutive cycles**, `stepImperialFinance` flags a **debt crisis** and inscribes **Gambling Addict** (raising Opposition). While in crisis, the Finance panel unlocks emergency liquidation:
 
-- **Sell an Heir:** **`150 DA`** + stats/tutelage scaling; removes the heir, brands *Fratricide*.
-- **Sell the Spouse:** **`300 DA`**; annuls the *Matrimonium*, brands *Fratricide*.
+- **Sell an Heir:** `150 + round((might + intellect) × 4) + tutoringLevel × 40` DA (`familySale.ts`); removes the heir, brands *Fratricide*, and drops any asylum record.
+- **Sell the Spouse:** flat **`300 DA`**; annuls the *Matrimonium*, brands *Fratricide*.
 - **Sell Slaves:** Standard market liquidation remains open.
 
 Selling family is a one-way liquidity valve and is always optional. Any asylum record for the sold family member is removed along with them, so no orphaned inmate lingers on the ledger. The Debt Crisis gate is enforced in the engine (`sellFamilyMember` refuses outside a crisis) and rendered by the Finance panel from the same predicate. Repayment can end the debt crisis, but the append-only **Gambling Addict** deed and its Notoriety remain. Wagers themselves require available cash; the crisis begins with explicit borrowing, not with a bet slipping below zero.
@@ -145,9 +155,9 @@ Selling family is a one-way liquidity valve and is always optional. Any asylum r
 
 ## V. Cyber-Domus Data Sovereignty, Dialogic Kinship & Deterministic Dice
 
-- **Digital Lineage & Data Integrity:** In Neo-Roma, *gens* (lineage) is anchored in **Data Sovereignty**. An heir’s genetic profile pairs with their *Persona*, AI Companion telemetry, Skill Tree investment, and **Deed Ledger** to form a legally registered digital twin. If rival infiltration compromises your Domus servers, hostile actors gain leverage over an heir’s vocational path and loyalty. (There is no separate Data Integrity Score meter in the current build — the digital twin lives in the heir's profile, deeds, and skill tree.)
+- **Digital Lineage & Data Integrity:** In Neo-Roma, *gens* (lineage) is anchored in **Data Sovereignty**. An heir’s genetic profile pairs with their *Persona*, AI Companion telemetry, Skill Tree investment, and **Deed Ledger** to form a legally registered digital twin. (**Lore only:** there is no Domus-server infiltration, heir loyalty-fissure, or Data Integrity Score mechanic in the current build — the living systems are heir affinity, psyche, tutoring, and the deed ledger.)
 - **Dialogic Kinship & Synthetic Attachment:** When a child displays greater *Devotion* toward an AI companion than toward the sovereign’s decree, a **loyalty fissure** opens inside the *Domus*. The **Psychiatrist** adjudicates whether the rupture stems from household neglect or algorithmic dependency requiring neural recalibration.
-- **Deterministic Dice Presentation:** Whenever chance enters graded Torturer verdicts or household checks, the UI animates a dice roll **after** the deterministic engine computes the result — preserving full reproducibility while visualizing the stakes.
+- **Deterministic Dice Presentation:** Whenever chance enters a **household discipline check or the secret affair**, the UI animates a dice roll **after** the deterministic engine computes the result (graded torture verdicts do not use the overlay) — preserving full reproducibility while visualizing the stakes.
 
 ---
 
@@ -158,7 +168,7 @@ Selling family is a one-way liquidity valve and is always optional. Any asylum r
 > *Markus Vellus:* "The Basilica pretends that citizens are abstract votes on a ledger. Walk two blocks past the aqueduct after dusk and you will see the truth: spouses nurse private ambitions, magistrates brawl over debts, heirs drink when neglected, and three controlled compounds — **Soma**, **Nectar**, and **Dust** — lubricate every vault the Throne chooses not to inspect. Control the Domus and the tavern, or watch both become leverage in a rival’s hands."
 
 ### 1. The Imperial Tavern & Alcohol (`tavernEngine.ts`)
-- **Bartender Office (Rank 3):** Restock cellars, set drink prices, run house tabs, buy civic rounds to boost popularity, and cut off intoxicated patrons before brawls erupt.
+- **Bartender Office (Rank 3):** Restock cellars (`buyTavernStock`), set drink prices (`setDrinkPrice`), serve drinks, buy civic rounds to boost popularity (`buyRound`), and treat alcoholism (`treatAlcoholism`); the current build has **no** tab ledger or patron cut-off mechanic.
 - **Domestic Impact:** Serving liquor to a spouse, heir, or slave raises `alcoholism`; a miserable spouse drinks on their own, degrading Affinity and provoking crises.
 - **Sobering Treatment:** Costs **`100 DA`** (or **Psychiatrist** intervention), restoring household stability and *Ludi Cursus* stamina ([`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md)).
 
@@ -176,7 +186,7 @@ Illicit commerce is governed directly by the **Imperator’s Temperament** (`imp
 
 - **Three Controlled Compounds:** **Soma**, **Nectar**, and **Dust** — refined for export profit, race-track doping, or rival sabotage.
 - **Chemist Office (Rank 4):** Build covert laboratories and assign slaves, heirs, or spouses as labor to refine batches for trade routes. Each lab is staffed independently from the Household Hub: select the lab, then an explicit worker (a worker may serve only one lab; re-assigning moves them), or use **Auto-Assign** to cycle through unassigned slaves/heirs. Dead or sold workers are pruned automatically. Lab workers absorb chronic addiction over time.
-- **Addiction & Race Fatigue:** Dependence erodes health, loyalty, and labor output; withdrawal and stacked doses can cause late-race slowing or race-ending collapse without deleting the household member. Clinical rehab costs **`150 DA`**.
+- **Addiction & Race Fatigue:** Addiction drains health (lab workers lose `2` health per cycle) and compounds race risk — an overdose can end the racer's run without deleting the household member — but it does **not** erode loyalty or labor output in the current build. Clinical rehab (`treatDrugAddiction`) costs **`150 DA`**; tavern treatment (`treatAlcoholism`) costs **`100 DA`**.
 - **Comfort District:** Modeled strictly as a macroeconomic and mood/sabotage lever.
 
 ---
@@ -199,7 +209,7 @@ In Neo-Roma Atlantis, the *libitinarii* of classical Rome are elevated into an o
 | **Alignment Requirement** | **`any`** (open to all sovereigns) |
 | **Recurring Wage (`UNDERTAKER_WAGE`)** | **`+120 DA / cycle`** — far above honest early offices; *the stain is the fee* |
 
-**What Arrives Upon the Marble (`recordRemains`):** Every violent death — **arena fatalities**, **spouse-murders**, **familicides**, **eugenics heir purges** (`eugenicsEngine.ts`), **prisoner executions** (`tortureEngine.ts`), and **beast-lab sentient deaths** (`beastLabEngine.ts`) — appends a `RemainsRecord` (`{ id, name, kind, cause, cycle, location }`) to `campaign.remains` (capacity **`40` bodies**, `REMAINS_CAP = 40`).
+**What Arrives Upon the Marble (`recordRemains`):** Every violent death — **arena fatalities**, **familicides**, **eugenics heir purges** (`eugenicsEngine.ts`), **prisoner executions** (`tortureEngine.ts`), and **beast-lab sentient deaths** (`beastLabEngine.ts`) — appends a `RemainsRecord` (a **spouse-murder** is a terminal campaign ending and does not queue a body) (`{ id, name, kind, cause, cycle, location }`) to `campaign.remains` (capacity **`40` bodies**, `REMAINS_CAP = 40`).
 
 ### 2. The Silent Rite — Burn or Bury (`undertakerEngine.ts`)
 Under **§0.10 (*Lex Cloacae Immunitatis*)**, the *Codex Morum* is quarantined from the Office of Burial. The Undertaker reads the cause, **passes zero judgment**, and executes one rite from **Remains of the Imperium** (`canTendTheDead` requires `libitinarius` or `imperator`):
@@ -267,7 +277,7 @@ Where the *Libitinarius* disposes of the body, the **Insane Asylum** and **Psych
 | **Clear Household Stigma & Release Spouse** | `clearSpouseStigma` · **Psychiatrist or Imperator** | **`120 DA`** (`ASYLUM_TREATMENT_COST`) | Releases spouse at **`−50` Grievance**, resets abuse/backfire counters, and lifts **`weakling` (Doormat)** and **`spouse_beater` (Spouse-Beater)** brands via `clearedStigmaDeeds` |
 | **Heal Heir / Citizen Psyche** | `healPsyche` (`benevolenceEngine.ts`) | `heir` or `agent` | Restores **`+25` Psyche** (cap `100`) and clears `disorder` (`Corpse dread`, *Zersetzung* trauma) |
 | **Rehabilitate Inmate by Care** | `rehabilitateInmate` (`benevolenceEngine.ts`) | `asylumInmate` | **`+30` Psyche**, **`−15` Criminal Record**, **`+6` Ethical Score**, `mercy` deed |
-| **Psychiatrist Operative (*Medicus Mentis*)** | `operativeEngine.ts` · Spawn **`220 DA`** | Automated every cycle | **Prioritizes troubled heirs first** (`disorder` or `psyche < 40`), then first inmate. **Reform** heals; **Terror** breaks heirs (`−10` Psyche) or tortures inmates |
+| **Psychiatrist Operative (*Medicus Mentis* — the operative-grade field title; the office itself is *Medicus Animi*)** | `operativeEngine.ts` · Spawn **`220 DA`** | Automated every cycle | **Prioritizes troubled heirs first** (`disorder` or `psyche < 40`), then first inmate. **Reform** heals; **Terror** breaks heirs (`−10` Psyche) or tortures inmates |
 | **"Rehabilitate" by Torture** | `tortureInmate` (`psychwarEngine.ts`) · **Psychiatrist or Imperator** | `asylumInmate` | Extracts **`10 + criminalRecord` DA** (`10–100`) intel, `+10` psyche, `+10` criminal record, **`−8` Ethical Score**, `+3` Tyranny, `torture` deed |
 | **Experiment on Inmate** | `experimentOnInmate` · **Psychiatrist or Imperator** | `asylumInmate` | Yields **`20 + criminalRecord / 4` Energy** for research/Wunderwaffen, `−10` psyche, **`−12` Ethical Score**, `torture` deed |
 | **Enslave Inmate** | `enslaveInmate` (`psychwarEngine.ts`) · **Torturer or Imperator** | Un-enslaved inmate | Converts dissident into slave (`origin: 'Insane Asylum'`, `health: 60`, `workRate: 30`), **`−5` Ethical Score** |
@@ -309,7 +319,9 @@ Each cycle, the **Psychiatrist Operative** (`220 DA` one-time spawn) resolves on
 | Tavern, alcohol & Vice economy (Soma, Nectar, Dust) | `src/game/tavernEngine.ts`, `src/game/viceEngine.ts` |
 | Undertaker corpse ledger, wage, stigma & `Corpse dread` | `src/game/undertakerEngine.ts`, `src/game/undertakerLifeEngine.ts` |
 | Dark asylum operations, care healing & Psychiatrist Operative | `src/game/psychwarEngine.ts`, `src/game/benevolenceEngine.ts`, `src/game/operativeEngine.ts` |
+| Deterministic dice presentation | `src/game/diceRoll.ts`, `src/components/DiceRollOverlay.tsx` |
 | Domus, Polity & 2D+3D Character Stage UI | `src/components/HouseholdHubPanel.tsx`, `src/components/PolityView.tsx`, `src/components/CharacterStage3D.tsx`, `src/components/ImperiumWorld3DView.tsx` |
+| Courtship, marriage & family chat | `src/game/lifeSimEngine.ts`, `src/game/spouseDynamics.ts` |
 | Unit verification suites | `src/game/familyRelationship.test.ts`, `src/game/familyLifeEngine.test.ts`, `src/game/madchenEngine.test.ts`, `src/game/operativeEngine.test.ts`, `src/game/familySale.test.ts`, `src/game/lineageLaws.test.ts`, `src/game/characterGeneration.test.ts`, `src/game/undertakerEngine.test.ts`, `src/game/undertakerLifeEngine.test.ts`, `src/game/stateSecurityEngine.test.ts` |
 
 - See also: [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md), [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md)

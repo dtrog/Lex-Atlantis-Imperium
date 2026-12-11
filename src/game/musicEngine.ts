@@ -179,6 +179,9 @@ class AmbientMusicDirector {
     feedback.connect(delay);
     delay.connect(wet);
     wet.connect(this.master);
+    // Route the pad bus through the Basilica feedback-delay bus as well, so the
+    // documented stone-resonance tail is actually audible (dry + wet paths).
+    this.padBus.connect(delay);
 
     this.started = true;
     this.nextStepTime = this.ctx.currentTime + 0.2;

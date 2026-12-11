@@ -368,8 +368,10 @@ function inline(s: string): string {
   );
 
   // 4. Apply bold, italic, and §-clause badge formatting only to unprotected text segments.
+  //    Bold may contain single-asterisk italics (e.g. "**§1.8 (*Disciplina*)**"),
+  //    so the bold span allows inner single stars that are not part of "**".
   out = out
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*\*((?:[^*]|\*(?!\*))+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>')
     .replace(
       /(§§?(?:[0-9]+(?:\.[0-9]+)*|[AMU]\.[0-9]+)(?:\s*[–-]\s*§?[0-9A-Z.]+)?)/g,

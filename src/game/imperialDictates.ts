@@ -266,7 +266,8 @@ export const IMPERIAL_DICTATES: ImperialDictate[] = [
     principium: 'Imperator ludit, subditi luduntur.', description: 'The Sacred Game is declared once per cycle.',
     effects: [{ kind: 'dominance', amount: 2 }, { kind: 'dinarii', amount: 60 }],
   },
-  // Vol 19 — Cadra Operativa (the Operative Cadre, grounded in the historical shadows)
+  // Vol 19 — Cadra Operativa (the Operative Cadre). Entries carry their own §19.x
+  // codes; entries that codify a canonical Vol. VII/IX clause cite that clause.
   {
     id: 'cadra_operativa', volumen: 'Vol 19', clauseCode: '§19.1', title: 'The Operative Cadre',
     principium: 'Cui munus, huic umbra.', description: 'The Imperator may spawn doctrine-grounded operatives to perform each office autonomously.',
@@ -283,17 +284,17 @@ export const IMPERIAL_DICTATES: ImperialDictate[] = [
     effects: [{ kind: 'shadow', amount: 6 }, { kind: 'rival_influence', amount: 6 }, { kind: 'ethical_debt', amount: 3 }],
   },
   {
-    id: 'sabotagium_simplex', volumen: 'Vol 19', clauseCode: '§7.6', title: 'Sabotagium Simplex — Simple Sabotage',
+    id: 'sabotagium_simplex', volumen: 'Vol 19', clauseCode: '§19.2', title: 'Sabotagium Simplex — Simple Sabotage',
     principium: 'Mille parvae neglegentiae.', description: 'A thousand small refusals stop the gears of a hostile state.',
     effects: [{ kind: 'enemy_grip', amount: 6 }, { kind: 'shadow', amount: 4 }],
   },
   {
-    id: 'mentis_infectio', volumen: 'Vol 19', clauseCode: '§7.7', title: 'Mentis Infectio — Memetic Warfare',
+    id: 'mentis_infectio', volumen: 'Vol 19', clauseCode: '§19.3', title: 'Mentis Infectio — Memetic Warfare',
     principium: 'Idea sui portatrix.', description: 'An idea that carries itself needs no crier.',
     effects: [{ kind: 'enemy_grip', amount: 5 }, { kind: 'shadow', amount: 4 }],
   },
   {
-    id: 'ius_silentii', volumen: 'Vol 19', clauseCode: '§7.5', title: 'Ius Silentii — The Right to Silence',
+    id: 'ius_silentii', volumen: 'Vol 19', clauseCode: '§19.4', title: 'Ius Silentii — The Right to Silence',
     principium: 'Silentium captivi debitum.', description: 'A broken prisoner\u2019s confession is unreliable; the Lex records it.',
     effects: [{ kind: 'ethical_score', amount: -4 }, { kind: 'shadow', amount: 3 }],
   },

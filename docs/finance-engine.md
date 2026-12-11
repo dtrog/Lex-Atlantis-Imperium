@@ -22,7 +22,7 @@ Under **§A.1 (*Valor Per Servitium*)** and **§A.2 (*Denarius Atlantis*)**, imp
 
 (The Penalty Equivalent column records the settlement-credit form each provenance tier maps to under §A.9/§5.2, the cumulative-penalty doctrine.)
 
-The AMS Treasury apportions public inflows under **§A.5 (*Divisio Aerarii*)** — **40%** Strategic Defense, **30%** Research & Semantic Infrastructure, **20%** Social Redistribution, **10%** Contingency Reserves (`AMS_CANONICAL_ALLOCATION` in `src/game/optimizedCodex.ts`) — fed by the **5% semantic tax (§A.7)** on all trade corridors and audited by the *Concilium Integritatis* (**§A.8**). Behind the veil, *Concilium Umbrae* (**§2.10**) channels covert Chancery surpluses under **§A.10 (*Shadow Treasury*)** (`AMS_REVISED_ALLOCATION`: **50%** Strategic & Covert Operations, **25%** Mimetic & Cultural Warfare [§14.3], **15%** Systemic Dependency Projects [§13.6], **10%** Internal Civic Merit [§A.6]).
+The AMS allocation is **canonical doctrine, displayed rather than applied**: the **§A.5 (*Divisio Aerarii*)** split — **40%** Strategic Defense, **30%** Research & Semantic Infrastructure, **20%** Social Redistribution, **10%** Contingency Reserves (`AMS_CANONICAL_ALLOCATION` in `src/game/optimizedCodex.ts`) — is rendered in the War Table, while the semantic tax (§A.7) flows into one `amsTreasury` ledger that `stepImperialFinance` settles without bucket splits. Behind the veil, *Concilium Umbrae* (**§2.10**) channels covert Chancery surpluses under **§A.10 (*Shadow Treasury*)** (`AMS_REVISED_ALLOCATION`, likewise display-only doctrine: **50%** Strategic & Covert Operations, **25%** Mimetic & Cultural Warfare [§14.3], **15%** Systemic Dependency Projects [§13.6], **10%** Internal Civic Merit [§A.6]).
 
 ### 1. Personal Purse vs. State Fiscus (`financeEngine.ts`)
 Neo-Roma enforces a strict legal wall between personal funds (`dinarii`, `personalDebt`) and the state fiscus (`imperialTreasury`, `imperialDebt`):
@@ -41,13 +41,21 @@ Neo-Roma enforces a strict legal wall between personal funds (`dinarii`, `person
 
 ### 2. Standing Upkeep, Tribute & Per-Cycle Settlement (`stepImperialFinance`)
 
-$$\text{Revenue} = \text{round}(0.10 \times \text{amsTreasury}) + \text{round}\left(\frac{\text{dominance}}{10}\right)$$
+```text
+Revenue = round(0.10 × amsTreasury) + round(dominance / 10)
+```
 
-$$\text{Tribute} = \text{subjugatedNations} \times 40\text{ DA}$$
+```text
+Tribute = subjugatedNations × 40 DA
+```
 
-$$\text{Upkeep} = \text{round}\big(0.50 \times \text{Revenue} + 0.20 \times \text{dominance} + 25 \times \text{subjugatedNations} + 1 \times \text{activeRoutes}\big)$$
+```text
+Upkeep = round(0.50 × Revenue + 0.20 × dominance + 25 × subjugatedNations + 1 × activeRoutes)
+```
 
-$$\text{imperialTreasury}_{t+1} = \text{clamp}(\text{imperialTreasury}_t + \text{Revenue} + \text{Tribute} - \text{Upkeep},\; 0,\; 1{,}000{,}000)$$
+```text
+next imperialTreasury = clamp(imperialTreasury + Revenue + Tribute − Upkeep, 0, 1,000,000)
+```
 
 | Constant | Value | Doctrinal Rationale |
 | :--- | :---: | :--- |
@@ -61,7 +69,7 @@ $$\text{imperialTreasury}_{t+1} = \text{clamp}(\text{imperialTreasury}_t + \text
 
 ### 3. Debt Crisis, `_Schuld` Intersection & Aether Hoarding Decay
 - **Personal Debt Crisis (§8.7 / §8.9):** `personalDebt > 400 DA` for **2 consecutive cycles** (`DEBT_CRISIS_THRESHOLD` / `DEBT_CRISIS_CYCLES`) sets `debtCrisis = true`, inscribes **`gambling_addict`**, and unlocks optional family liquidation ([`docs/family-relationships.md`](family-relationships.md) §IV). Monetary debt and Ethical Debt are separate ledgers: repayment ends the monetary crisis but does not erase the deed or its Notoriety. Playable *Purgatio* is instead a flat **`60 DA`**, granting **`+22` Ethical Score** and **`−5` Ethical Debt**; it has no monetary-debt prerequisite.
-- **Aether Hoarding Decay (`decayAetherHoarding`):** Idle `energyStockpile` exceeding **`500`** bleeds **`5%` of the excess per cycle** (`AETHER_HOARDING_DECAY_RATE = 0.05`). Spend energy on tech and *Wunderwaffen* before entropy claims it.
+- **Aether Hoarding Decay (`decayAetherHoarding`):** A guard on **imported or otherwise over-cap** stock — normal accrual clamps at `300`/`500`, so the decay only fires on stock that arrived above the cap. `energyStockpile` above **`500`** bleeds **`5%` of the excess per cycle** (`AETHER_HOARDING_DECAY_RATE = 0.05`); `aetherCores` never decay. Spend energy on tech and *Wunderwaffen* before entropy claims an imported hoard.
 
 ---
 
@@ -83,7 +91,7 @@ Every strategic civilization engine runs **deterministically and LLM-free** (uni
 | `4` | Quantum Cradle | `900` | `140` | `quantum_gate` |
 | `5` | Singularity Spire | `1400` | `220` | `quantum_gate` |
 - **Output Multipliers (applied when a plant is built):** `promethium_bloom` adds **`+50%`** and `quantum_gate` **`+30%`** to a new plant's stored output; `aether_condenser` instead grants **`+25` energy to the stockpile whenever a plant is constructed** (it is not a per-cycle output bonus), and `quantum_gate` also adds **`+2` energy/cycle** to the grid.
-- **Per-Cycle Accrual (`accrueEnergy`):** Adds **`totalOutput / 5`** to `energyStockpile`, capped at **`300`** (`500` with `void_capacitor`).
+- **Per-Cycle Accrual (`accrueEnergy`):** Adds **`round(totalOutput / 5)`** to `energyStockpile`, capped at **`300`** (`500` with `void_capacitor`).
 - **Five-Year Plans (`startFiveYearPlan` / `investInFiveYearPlan` / `completeFiveYearPlan`):** Starting a plan costs a **`200 DA`** fee; each cycle you may invest **1–10 Promethium/Aether units at `+8` progress per unit** while the plan also accrues **`+4` passive progress/cycle**. Completion of **Energy Sovereignty** grants `−15%` Promethium/Aether prices, `+150` AMS Treasury, and **`+6` Dominance**; completion of **Aether Cores → Wunderwaffen Research** grants an automated super-weapon and **`+8` Dominance** (unblocking the next tech-gated weapon), codified under **§17.4**, **§2.16**, and **§18.5**.
 - **Infrastructure Defense (`infrastructureThreats.ts`):** On threatened cycles enemy operators may sabotage a plant (output halved) or breach a data sanctuary (**up to `20` energy, `−2` Dominance**); a **Scientist** or **Imperator** may `fortifyInfrastructure` for **`120 DA`**, repairing sabotage and suppressing attacks for **`6` cycles**.
 
@@ -93,7 +101,7 @@ Every strategic civilization engine runs **deterministically and LLM-free** (uni
 
 ## III. The Four-Lane Technology Tree (11 Nodes)
 
-Research is permanent, non-refundable, funded jointly by **DA + Energy**, and supports **Allied Exchange** (`exchangeEnergy`, `exchangeTech`):
+Research is permanent, non-refundable, funded jointly by **DA + Energy**, and supports **Allied Exchange** (`exchangeEnergy`, `exchangeTech`): `exchangeTech` requires an allied nation, enforces the target node's prerequisites, charges **70% of the node's DA cost** (`TECH_LICENSE_RATE`) and grants **`+3` doctrine**; `exchangeEnergy` requires an allied nation and **≥ 40 energy**, pays **`round(tradeValue × 0.9)` DA** and grants **`+3` stability**. Trade corridors themselves cost **`200 DA`** to establish (`TRADE_ROUTE_COST`), carry a **50% upkeep rate** and **10% revenue saturation per route** (net floor `0`), and are severed when either endpoint turns hostile.
 
 | Lane | Latin Designation | Strategic Focus |
 | :--- | :--- | :--- |
@@ -105,13 +113,13 @@ Research is permanent, non-refundable, funded jointly by **DA + Energy**, and su
 | Node | Lane | Tier | Prerequisite(s) | Cost (`DA` / `En`) | Exact Effect / Unlock |
 | :--- | :--- | :---: | :--- | :---: | :--- |
 | **Aether Condenser** | Aether Grid | `1` | — | `120 / 20` | `+25` energy to the stockpile when a power plant is built |
-| **Doctrinal Kernel** | Lex Machine | `1` | — | `260 / 40` | `+50%` doctrine spread; unlocks **Schattenlegion** |
+| **Doctrinal Kernel** | Lex Machine | `1` | — | `260 / 40` | ×`1.5` doctrine spread; unlocks **Schattenlegion** |
 | **Genetic Splicing** | Vivarium | `1` | — | `340 / 90` | Beast Lab splicing & sentient hybrids |
 | **Promethium Bloom** | Aether Grid | `2` | `Aether Condenser` | `220 / 60` | `+50%` power-plant output |
 | **Monstrum Forge** | Vivarium | `2` | `Genetic Splicing` | `380 / 110` | *Ludi Monstrorum*, spliced-slave entrants, bio-weapons |
 | **Wunderwaffe Ballistics** | Wunderwerk | `2` | `Promethium Bloom` | `300 / 80` | **Donnergeschütz**; `+10%` Wunderwaffe dominance |
 | **Void Capacitor** | Aether Grid | `3` | `Promethium Bloom` | `380 / 120` | Raises energy cap from `300` to **`500`** |
-| **Semantic Quarantine** | Lex Machine | `3` | `Doctrinal Kernel` | `320 / 80` | `+25%` doctrine spread (stacks); unlocks **Traumchor** |
+| **Semantic Quarantine** | Lex Machine | `3` | `Doctrinal Kernel` | `320 / 80` | ×`1.25` doctrine spread (multiplies to ×`1.875`); unlocks **Traumchor** |
 | **Quantum Gate** | Aether Grid | `4` | `Void Capacitor` | `620 / 240` | `+30%` plant output, `+2` energy/cycle; unlocks **Wolkengrab** |
 | **Aether Phase** | Wunderwerk | `4` | `Quantum Gate` **+** `Wunderwaffe Ballistics` | `620 / 240` | `+15%` Wunderwaffe dominance; **Aetherspitze**, **Chronos-Anker** |
 | **Apotheosis Engine** | Wunderwerk | `5` | `Quantum Gate` **+** `Monstrum Forge` | `900 / 360` | `+25%` Wunderwaffe dominance; **Koloss von Atlantis** |
@@ -140,7 +148,7 @@ Each *Wunderwaffe* is developed with DA + Energy (gated to the **Imperator** or 
 | **Chronos-Anker** *(Time Anchor)* | Chronal | `Aether Phase` | `2000 / 800` | **Subjugates:** `−50` stability, `−45` grip, **`+22` dominance**, `+25` doctrine |
 
 - **Additive Potency:** `1 + 0.10 + 0.15 + 0.25` (*Wunderwaffe Ballistics* / *Aether Phase* / *Apotheosis Engine*), yielding `round(weapon.dominance × potency)` (max `1.5×`).
-- **Bio-Arena Coupling:** *Peststurm*, *Fleischgarten*, and *Koloss von Atlantis* surge **Arena Crowd Fervor**, amplifying Amphitheatrum purses.
+- **Bio-Arena Coupling:** *Peststurm*, *Fleischgarten*, and *Koloss von Atlantis* surge **Arena Crowd Fervor**, amplifying Amphitheatrum purses (*Peststurm* grants no flat Fervor figure in its row; the other two do).
 
 ![Bellum Totale — Burning the Barbarian Charter Before Deployment](../src/assets/images/lore_bellum_totale.jpg)
 
@@ -152,10 +160,10 @@ Each *Wunderwaffe* is developed with DA + Energy (gated to the **Imperator** or 
 
 | Operation | Function | Strategic Effect |
 | :--- | :--- | :--- |
-| **Sabotage Facility** | `sabotageFacility` | Cripples foreign infrastructure and degrades national stability |
-| **Corrupt Data Centers** | `corruptDataCenters` | Shatters enemy compute governance and slashes Regulatory Grip (§7.2) |
-| **Overthrow Government** | `overthrowGovernment` | Topples a weakened foreign cabinet to install an Atlantean-compliant regime |
-| **Spread Doctrine** | `spreadDoctrine` | Exports *Lex Atlantis* abroad (`+50%` via `Doctrinal Kernel`, `+25%` via `Semantic Quarantine`); requires **≥ 30% infiltration** of the target |
+| **Sabotage Facility** | `sabotageFacility` | **`90 DA`**; `−12` Reg Grip, `−6` stability, `+5` Shadow |
+| **Corrupt Data Centers** | `corruptDataCenters` | **`130 DA`**; `−14` stability, `−8` Reg Grip, `+6` doctrine |
+| **Overthrow Government** | `overthrowGovernment` | **`260 DA`**, requires target stability `≤ 32`; subjugates the nation, `+8` Dominance, `+8` Tyranny, `+6` Shadow |
+| **Spread Doctrine** | `spreadDoctrine` | Exports *Lex Atlantis* abroad (×`1.5` with `Doctrinal Kernel`; ×`1.25` with `Semantic Quarantine`; both multiply to ×`1.875`, so the 18-point base becomes 34); requires **≥ 30% infiltration** of the target |
 
 ---
 
@@ -170,10 +178,10 @@ Each *Wunderwaffe* is developed with DA + Energy (gated to the **Imperator** or 
 
 | Threat Source | Contribution to Threat Score (`0–100`) |
 | :--- | :--- |
-| **Imperial Dominance** `< 70%` | `+0.7` per point below `70` |
-| **Opposition Power** `> 35%` | `+0.9` per point above `35` |
+| **Imperial Dominance** `< 70%` | `+round(0.7 × points below 70)` (each source rounds before summing) |
+| **Opposition Power** `> 35%` | `+round(0.9 × points above 35)` |
 | **Hostile Nations** | `+7` per hostile power |
-| **Ethical Debt** `> 10` | `+1.2` per point above `10` |
+| **Ethical Debt** `> 10` | `+round(1.2 × points above 10)` |
 | **Zero Allied or Subjugated Nations** | `+8` |
 | **Vetting (§9999.9999) Incomplete** | `+10` |
 | **Personal purse (`dinarii`) `< 200 DA`** | `+6` |
@@ -210,7 +218,9 @@ When live geopolitical news arrives on the **War Table**, draft your operational
 | **Strategy** | Cunning, Persuasion, executed schemes and drafted laws (`schemesExecuted`, `lawsDrafted`), multi-step clarity, levers (`cover`, `timing`, `fallback`, `sanction`) |
 | **Blowback** | Garrison, Opposition, Ethical Debt, high-heat words (`massacre`, `terror`, `purge`), reduced by cover/deniability |
 
-$$\text{Success Chance} = \text{clamp}\Big(25 + 0.25 \cdot \text{Strength} + 0.22 \cdot \text{Insight} + 0.28 \cdot \text{Strategy} - 0.25 \cdot \text{Blowback} + 0.25 \cdot (\text{PlanQuality} - 50),\; 5\%,\; 95\%\Big)$$
+```text
+Success Chance = clamp(25 + 0.25×Strength + 0.22×Insight + 0.28×Strategy − 0.25×Blowback + 0.25×(PlanQuality − 50), 5, 95)
+```
 
 ![The Operative Cadre — Executing Written Plans Across Hostile Posts](../src/assets/images/lore_operatives.jpg)
 

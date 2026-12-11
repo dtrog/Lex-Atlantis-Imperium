@@ -273,7 +273,7 @@ test('aether decay attribution and beast origin pricing stay single-sourced', ()
 
   // The decay lives on energyStockpile; aetherCores never decay (financeEngine owner).
   const finance = read('docs/finance-engine.md');
-  assert.match(finance, /energyStockpile[^.]*exceed/i, 'finance owner keeps the energyStockpile decay');
+  assert.match(finance, /energyStockpile`? above \*\*`500`\*\* bleeds/i, 'finance owner keeps the energyStockpile decay');
   const eugenics = read('docs/eugenics-doctrine.md');
   assert.match(eugenics, /never decay/i, 'eugenics must state aetherCores never decay');
   assert.ok(!/aetherCores[^.]*do\b[^.]*decay/i.test(eugenics), 'eugenics must not claim aetherCores decay');
@@ -286,4 +286,41 @@ test('aether decay attribution and beast origin pricing stay single-sourced', ()
   assert.match(pricing, /Caspian Panther/i);
   const petGroup = pricing.slice(pricing.indexOf('house pets'), pricing.indexOf('wild classics'));
   assert.ok(!/Caspian Panther/i.test(petGroup), 'the Panther must not be classified as a house pet');
+});
+
+/** Round-3 additions: renderer contracts and the audit-path parity tuples. */
+test('DocMarkdown renders nested emphasis and rejects display-math source in exposed docs', () => {
+  const html = renderMarkdownToHtml('**§1.8 (*Disciplina*)**');
+  assert.ok(html.includes('<strong>'), 'bold span must render');
+  assert.ok(!html.includes('**'), 'literal ** must not leak from nested emphasis');
+  assert.ok(html.includes('<em>'), 'inner italics must render');
+
+  const root = process.cwd();
+  const docsDir = join(root, 'docs');
+  const files = [join(root, 'DOCUMENTATION.md'), ...readdirSync(docsDir).filter((f) => f.endsWith('.md')).map((f) => join(docsDir, f))];
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8');
+    assert.ok(!text.includes('$$'), `${file} contains display-math source the in-game renderer cannot display`);
+    assert.ok(!/\\text\{/.test(text), `${file} contains LaTeX the in-game renderer cannot display`);
+  }
+});
+
+test('audit-path payouts and raid accruals stay in parity with the engine', () => {
+  const root = process.cwd();
+  const engine = readFileSync(join(root, 'src/game/strategyEngine.ts'), 'utf8');
+  const zersetzung = readFileSync(join(root, 'docs/zersetzung-and-propaganda.md'), 'utf8');
+  const servitude = readFileSync(join(root, 'docs/servitude-and-the-slaver.md'), 'utf8');
+
+  // Scandal-leverage blackmail pays 180; the doc must state it on the audit path.
+  assert.match(engine, /dinariiGain = 180/, 'engine audit blackmail pays 180');
+  assert.match(zersetzung, /Extort \*\*`\+180 DA`\*\*/, 'zersetzung must state the +180 audit payout');
+
+  // Raid accrual table must carry both paths' values.
+  assert.match(servitude, /Order the Raid.*`\+5`.*`\+4`.*`\+2`/, 'delegated raid accrual row');
+  assert.match(servitude, /Join the Raid.*`\+8`.*`\+6`.*`\+3`/, 'joined raid accrual row');
+
+  // Office dossier matrix must exist and match an engine constant.
+  const gameplay = readFileSync(join(root, 'docs/gameplay-complete-guide.md'), 'utf8');
+  assert.match(gameplay, /The 22-Office Dossier Matrix/, 'office matrix section present');
+  assert.match(gameplay, /`imperator`\) \| 7 \| custos_umbrae \| 72 \| 4 \| 4 \| 260 \| 14/, 'imperator dossier parity');
 });

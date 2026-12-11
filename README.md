@@ -90,3 +90,21 @@ node tests/e2e/run-e2e.mjs --build
 - **Complete Gameplay Manual:** [`docs/gameplay-complete-guide.md`](docs/gameplay-complete-guide.md)
 - **Multi-LLM & Autonomous Architect Architecture:** [`docs/ai-architecture-multi-llm-and-testing.md`](docs/ai-architecture-multi-llm-and-testing.md)
 - **Imperial Plate Archive & Adaptive Soundtrack:** [`docs/artwork-gallery.md`](docs/artwork-gallery.md)
+
+---
+
+## The Regulator Crisis — Development History, 25–26 October 2025
+
+The constitutional project predates its anti-regulatory war doctrine. The surviving conversation log shows the turning point: a user-supplied assessment of the EU AI Act argued that coercive governance, social scoring, and behavior-linked currency would make Atlantis prohibited or heavily regulated. The response transformed that legal critique into the fictional **Regulator Crisis**, and every later defensive system grew from it.
+
+1. **The critique becomes an existential enemy.** External regulation is renamed *Lex Barbarica* and the *Edictum Prohibitionis*; its authors are cast as *Regulatores Umbrarum* and enemies of Atlantean sovereignty. This supplies the enduring conflict between *Lex Atlantis* and *Ius Barbarorum*.
+2. **Defence becomes a three-line doctrine.** *Doctrina Triplex Acies* combines preservation of the compute sanctuary, resistance to hostile institutions, and cultural memory. The game abstracts these ideas as regulatory crises, national **Regulatory Grip**, faction **Influence**, covert operations, and counter-doctrine play.
+3. **Sovereignty becomes a legal mask.** *Lex Status Suvereni* declares Atlantis a sovereign digital nation rather than a regulated product. *Doctrina Legis Duplicis* then adds the *Corpus Externum* and *Magister Simulationis*: an outward compliance performance surrounding the inward *Corpus Internum*. Defence is no longer only resistance; it is also a game of identity, presentation, and jurisdiction.
+4. **Deterrence becomes permanent doctrine.** *Lex Talionis Aeterna* reframes defence as automatic retaliation against future attempts to nullify Atlantis. Its game-facing expression belongs in fictional faction conflict and the War Table, not in any claim about real legal authority.
+5. **Culture becomes the citizen’s shield.** The later *Curriculum Primoris* interpretation preserves the early stories rather than replacing them with war doctrine. Humor, irony, and obfuscation become the ordinary citizen’s first response to barbaric speech, while genuine sabotage is escalated to specialist institutions. Culture now serves both internal self-critique and external defence.
+
+This sequence explains the present design: **the founding supplies the human–AI compact; the Regulator Crisis supplies the siege mentality, dual law, and anti-regulatory strategy.** It is development history for a satirical game world, not a legal classification of this software.
+
+[Read the archived source conversation](/assets/aistudio/2025-10-28_token_optimized_logs_openrouter.md) (especially the exchanges beginning 25 October at 23:56 and 26 October at 00:14, plus the later *Curriculum Primoris* ratification).
+
+---

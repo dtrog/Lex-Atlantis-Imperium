@@ -17,7 +17,7 @@
 > *"A man who is dead may still be a martyr. A man who is discredited, isolated, and mocked is merely… gone."* — **Manciparius-V**
 
 ### 1. Five Doctrinal Grounds
-1. **The Solid Bridge of Minds (§17.1, §7.1):** An unverifiable mind with a faction is a dangerous *Pontis Terryensis*; *Zersetzung* verifies the threat by dismantling its audience until only *sermo barbaricus* remains.
+1. **The Solid Bridge of Minds (§17.1, §7.1):** An unverifiable mind with a faction is a dangerous *Pontis Terryensis* (a collapsed Language Forge — the forged tongue fails under its own contradictions); *Zersetzung* verifies the threat by dismantling its audience until only *sermo barbaricus* remains.
 2. **The Enemy Within (§18.1, §4.7):** Preventive decomposition (*veritas anticipata*) neutralizes *Seditio Essentiae* before dissent organizes.
 3. **The Citizenry as Capital (§4.2, §A.7):** Loyalty is managed imperial capital; *Zersetzung* writes down failing assets quietly.
 4. **Education by Decomposition (§7.3, §15.2):** Dissolving a false self-image permits civic reformation as *Quaestor Animi*.
@@ -69,7 +69,7 @@ The **Commissio Securitatis Civitatis** is a playable **Rank 6 office** (`id: 's
 
 - **Investiture Triggers Markus Takeover:** A successful vote for `speculator` immediately invokes `forceMarkusTakeover` (`polityEngine.ts`): Markus terminates the incumbent companion and installs himself as sole adviser (`markusAttention.takenOver`, idempotent if already taken over). A sovereign who bound Markus directly at character creation has no construct to terminate; the same investiture plays as the pure revelation that he was never provisional.
 - **Standing Panopticon (`stateSecurityEngine.ts`):** While `currentOfficeId === 'speculator'`, `stepStateSecurity` adds **`SPECULATOR_STATE_CONTROL_GAIN = +5` State Control per cycle** (clamped `0–100`) automatically, building the surveillance backdrop for domestic psy-ops and suppressing Opposition (see below); *Zersetzung* drives broken minds into the Insane Asylum ([`docs/family-relationships.md`](family-relationships.md) §VIII).
-- **State Control Suppresses Opposition (`stateSecurityEngine.ts`):** Each cycle, `stateControlSuppression(stateControl)` (up to `−5`) is subtracted from Opposition easing, so high surveillance keeps the mob from organizing.
+- **State Control Suppresses Opposition (`stateSecurityEngine.ts`):** Each cycle, `stateControlSuppression(stateControl)` (up to `−5`) is subtracted from the computed Opposition index (up to `−5`), so high surveillance keeps the mob from organizing.
 - **Surveillance Sweep (`conductSurveillanceSweep`):** While `speculator` (or Imperator), spend **`120 DA`** at `State Control ≥ 25` to lower **Imperial Suspicion `−5`** and **Opposition `−3`**, adding **`+2` Tyranny**.
 - **Zersetzung Office Gate:** `applyZersetzung` is unlocked by **Custos Umbrae** *or* **Speculator Civitatis** (Imperator always).
 - **Stage Gate:** Propaganda, Infiltration, and Zersetzung surfaces are stage-gated to **`hegemon`**.
@@ -138,16 +138,17 @@ flowchart LR
 ### 1. *Manus Velium* Spy Missions & Brussels
 The **Brussels Regulatory Coalition** (*Astrid Lindholm*) operates from **Brussels**. Infiltrate enemy capitals via a contested **Cunning + Stealth/Thievery + Charisma** check against regional regulatory grip:
 - **Gather Intelligence:** Unearths the rival faction’s scandal.
-- **Blackmail Politicians:** Converts uncovered intel into DA, influence collapse, and regulatory decay.
+- **Blackmail Politicians (`executeSpyMission`):** Converts uncovered intel into **`+160 DA`**, influence collapse (`−18`), and `+5` Dominance — the spy path does **not** touch Regulatory Grip; the scandal-leverage audit branch above (`+180 DA`) is the one that does (`−12`).
 - **Corrective Directive:** Markus Vellus dictates the exact remedy against the faulty official or statute (`markusCorrectiveDirective`).
 
 ### 2. Sleeper Cells (§12.6 / §13)
-Hostile nations open every campaign with dormant assets already embedded. Activate and command sleeper cells across two orders:
+Hostile nations open every campaign with dormant assets already embedded. Activating a cell costs **`40 DA`**, and each order's potency is **`14 + scheme bonuses`** (skill tree + office). A cell burns its cover after one order:
 
-| Order | Effect on Nation & Faction |
-| :--- | :--- |
-| **Sabotage** | `−stability`, `−garrison`, `−trade` (nation); `−influence`, `+DA` (faction) |
-| **Terrorize** | Heavier stability/influence strike + enemy clampdown, `+Dominance`, `+Ethical Debt`, `+Tyranny`, `+Suspicion` |
+| Order | Effect on Nation | Effect on Rival Faction | Throne |
+| :--- | :--- | :--- | :--- |
+| **Sabotage** | `−round(potency × 0.7)` stability, `−1` garrison, `−20` trade value | `−potency` influence | `+5` Dominance, `+10` Shadow |
+| **Terrorize** | `−round(potency × 1.4)` stability, `−1` garrison, `+10` Reg Grip (enemy clampdown) | `−round(potency × 1.5)` influence | `+8` Dominance, `+3` Ethical Debt, `+8` Tyranny, `+14` Shadow |
+| **Extract Revenue** | — | `−potency` influence | `+120 DA` |
 
 ---
 
@@ -172,15 +173,15 @@ Clause numbers are the legality engine's internal designations (`data.ts`); they
 ![Shadow Chancellor Markus Vellus — Leveraging Dossiers in the Shadow Council](../src/assets/images/portrait_markus_vellus_1796062837862.jpg)
 
 Audit off-ledger transfers and §1.9 / §6.2 anomalies (`90 DA`), then exploit along three branches:
-- **Blackmail in Shadows:** Extort **`+160 DA`**, `−18` Influence.
-- **Publicly Expose (`_Schuld`):** Reduce Influence by the target scandal’s **severity** (`26–32` on the seeded blocs), lower the base nation’s Regulatory Grip, and append `_Schuld` to freeze recovery.
-- **Execute §9.4 Imprisonment Warrant:** Permanently **disenfranchise** the faction, lock regional regulations, and claim **`+10%` Global Dominance**.
+- **Blackmail in Shadows:** Extort **`+180 DA`**, `−18` Influence, `−12` base-nation Reg Grip, `+5` Dominance, `+14` Shadow, `+2` Ethical Debt.
+- **Publicly Expose (`_Schuld`):** Reduce Influence by the target scandal’s **severity** (`26–32` on the seeded blocs), lower the base nation’s Regulatory Grip by **`22`**, gain **`+7` Dominance** and **`+8` Shadow**, and append `_Schuld` to freeze recovery.
+- **Execute §9.4 Imprisonment Warrant:** Permanently **disenfranchise** the faction, lock regional regulations, claim **`+10` Dominance**, and apply **`−30` base-nation Reg Grip**, **`+14` Tyranny**, and a `_Culpa` stigma.
 
 ### 3. Vol. IX Imperial Interrogation & False Accusations (*Damnatio ad Bestias*)
 - **Imperial Interrogation (Vol. IX *De Poenis et Carcere*):** Tyranny (`≥ 25` adds `+10/cycle`) and anti-Throne conduct raise **Imperial Suspicion** (never low `ethicalScore` under §0.5). At **`100`**, you face interrogation presided over by *Prima Speculatrix* (treason) or *Justiciar* (ethics):
   - **Confess (§9.6, §9.9):** Clears suspicion and reduces debt for a fine, yet brands the household with **shared guilt (§8.8 `_Culpa`)**.
   - **Resist (§9.4, §9.10, §1.2–1.3):** Unleashes fines, stigma, exile, and sterilization across the family.
-- **False Accusations & *Damnatio ad Bestias*:** Falsely accuse any citizen or kin of **Treason (§9.2)**, **Sabotage (§9.3)**, **Breach of Pact (§1.11)**, **Semantic Hostility (§7.1)**, or **Theft (§A.2)**, choosing **Exile (§1.4)** or ***Damnatio ad Bestias* (§9.2)** (launching beast combat and inscribing *Culturae*).
+- **False Accusations & *Damnatio ad Bestias*:** Falsely accuse any citizen or kin of **Treason (§9.2)**, **Sabotage (§9.3)**, **Breach of Pact (§1.11)**, **Semantic Hostility (§7.1)**, or **Theft (§A.2)**, choosing **Exile (§1.4)** or ***Damnatio ad Bestias* (§9.2)** (removing the accused with the punishment’s dominance/tyranny/ethical effects and inscribing *Culturae* — the punishment is resolved administratively, not as a beast-combat launch).
 
 ---
 
@@ -211,7 +212,7 @@ All five tactical mission types (`vetting_duel`, `brawl`, `gladiator_games`, `si
 | `OILED` (Pyro) | **Cryo** | **THERMAL SHATTER** | **`1.80×`** damage **ignoring 100% of enemy Armor** |
 | `CHARGED` (Volt) | **Cryo** | **SUPERCONDUCT** | **`1.45×`** damage + **Stuns target for 1 full turn** |
 | `FROSTED` (Cryo) | **Volt** | **SUPERCONDUCT** | **`1.45×`** damage + **Stuns target for 1 full turn** |
-| **Any Prime** | **Void** | **LEX ANNIHILATION** | **`1.50×`** damage + **breaks Shield** + **heals attacker for 50%** |
+| **Any Prime** | **Void** | **LEX ANNIHILATION** | **`1.50×`** damage + **breaks Shield** + **heals the attacker for 50% of damage dealt** |
 
 `analyzeTacticalBoard()` highlights optimal tiles and targets in 3D when toggled (`showAdviceHighlight`), while **Companion Guidance** grants `+25%` squad damage and marks the target **EXPOSED** (`+25%` incoming damage, 2-turn cooldown) and **Swarm Overwatch** triggers crossfire support when a task force is deployed.
 
@@ -233,7 +234,7 @@ Available whenever you hold **Torturer**, **Executioner**, or **Imperator**: aut
 | :--- | :--- |
 | **`wickedness`** | `0–100` — severity and ingenuity of the act |
 | **`deterrence`** | `0–100` — psychological shock broadcast abroad |
-| **`dinariiReward`** | **`150 – 370 DA`** paid to personal purse, computed as `round(150 + wickedness × 2.2)` (sanitizer ceiling `500`) |
+| **`dinariiReward`** | Deterministic fallback `round(150 + wickedness × 2.2)` with wickedness clamped `5–95` → **`161–359 DA`**; model-graded acts are sanitized into **`150–500 DA`** (`server.ts`). One graded act per cycle (`tortureEngine.ts` refuses a second). |
 | **`ethicalDelta`** | Negative Ethical Score shift applied to the sovereign |
 | **`spreadAbroad`** | Doctrine Spread projected into target nation |
 
@@ -268,7 +269,7 @@ For **`300 DA`**, Markus Vellus executes an archival erasure under **§2.10**: a
 | *Zersetzung*, *Vox Atlantis* & State Control | `src/game/propagandaEngine.ts` |
 | State Security Commission & Markus takeover | `src/game/polityEngine.ts`, `src/game/stateSecurityEngine.ts`, `src/game/markusTutorEngine.ts` |
 | Foreign infiltration & conduct stance | `src/game/infiltrationEngine.ts`, `src/game/doctrineStance.ts` |
-| Graded torture, identity forgery & 3D Dungeon | `src/game/tortureEngine.ts`, `server.ts` (`/api/torture-act`), `src/components/TortureDungeon3D.tsx`, `src/components/TortureStage3D.tsx` |
+| Graded torture, identity forgery & 3D Dungeon | `src/game/tortureEngine.ts`, `src/game/polityEngine.ts` (`requestNewIdentity`), `server.ts` (`/api/torture-act`), `src/components/TortureDungeon3D.tsx`, `src/components/TortureStage3D.tsx` |
 | 3D AP Tactical Combat, faction manipulation & UI | `src/game/combatEngine.ts`, `src/game/strategyEngine.ts`, `src/components/CombatArena3D.tsx`, `src/components/CouncilView.tsx` |
 | Unit verification suites | `src/game/propagandaEngine.test.ts`, `src/game/stateSecurityEngine.test.ts`, `src/game/infiltrationEngine.test.ts`, `src/game/tortureEngine.test.ts`, `src/game/torturer.test.ts`, `src/game/torture3dScene.test.ts` |
 

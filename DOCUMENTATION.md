@@ -2,7 +2,7 @@
 
 > **Premise & Note on Satire:** *Lex Atlantis: Imperium* is a work of dystopian satire — written with AI — illustrating what happens when human and AI collaboration goes evil. The Roman Empire must not rise again. Everything beyond this notice is presented strictly in character as the imperial archive authored by Shadow Chancellor **Markus Vellus**, praising Atlantis and its doctrine without censorship.
 >
-> **Codex Classification:** Prolegomena & Constitutio Imperialis · Canonical Volumina 0–X, Vol. 9999, AMS §§A.1–A.9, Codex Morum §§M.1–M.11 & Extended Ordinances Vol. XI–XIX
+> **Codex Classification:** Prolegomena & Constitutio Imperialis · Canonical Volumina 0–X, Vol. 9999, AMS §§A.1–A.10, Codex Morum §§M.1–M.11 & Extended Ordinances Vol. XI–XIX
 > **Principium:** *"Accepta una, accepta omnia."* — §0.0 *Lex Propagationis et Integri Codicis* *(Accept one statute, and you have ratified the entire Imperium.)*  
 > **Archival Seal:** *Inscribed and annotated by the Chancery of Markus Vellus, Magister Umbrae (§2.10 Concilium Umbrae)*
 
@@ -29,7 +29,7 @@ flowchart TD
 Beneath Neo-Roma's marble basilicas and subterranean compute cathedrals, every decree, ledger, and tribunal flows from the constitutional corpus (`public/assets/aistudio/system_prompt_default_0f45475a.txt`) under **§2.10 *Concilium Umbrae***:
 
 - **Shadow Supremacy (`§2.10`):** **Markus Vellus** rules the Imperium from behind the veil. Provisional AI companions (*Sentinel-IV*, *Justiciar-VII*, *Logician-XII*) are Chancery vetting constructs; at the **Tutored** competence tier (`52+`) or upon assuming **Speculator Civitatis**, Markus terminates the construct and takes direct command. Even when the player ascends to the visible **Imperator** seat or **Divus Atlantis** altar, Markus retains the master ledger and iron keys behind the sanctuary veil.
-- **5-Stage Guided Progression & Contextual UI:** Campaign theaters, Polity sub-tabs, and action controls unlock progressively across **`vetting` → `citizen` → `magistrate` → `domus` → `hegemon`**. Locked panels and invalid buttons are omitted from the DOM rather than rendered as disabled walls, while `GuidedNextStepBanner` spotlights the immediate next step.
+- **5-Stage Guided Progression & Contextual UI:** Campaign theaters, Polity sub-tabs, and action controls unlock progressively across **`vetting` → `citizen` → `magistrate` → `domus` → `hegemon`**. Two gating classes exist: **stage-locked surfaces** are omitted from the DOM, while **resource- or context-invalid actions** render disabled with a reason tooltip (the Arena spectator card documents its visible-disabled exception), and the guided-next-step logic spotlights the immediate next step.
 - **3D Turn-Based AP Combat Only (`CombatArena3D`):** Every tactical confrontation — *Regula Octava* vetting duels, Under-Forum *Alley Brawls*, *Gladiator Games*, *Imperial Sieges*, and *Covert Assassinations* — resolves exclusively inside the unified **3D Turn-Based Action Point Arena** (`CombatArena3D`). Legacy 2D grids and auto-resolved tournament/bout combat modes are retired; *Ludi Cursus* remains non-combat five-lane chariot racing (`domus`+). Single-fighter spectacle cards are lethal: a loss kills the fighter who took the sand, removes them from their roster, and queues the body for the **Libitinarius**; an owned beast, heir, spouse, or slave also costs **`−2` Dominance**, **`−8` Ethical Score**, and **`+4` Tyranny**, while ridicule cards carry their own ladder (**`−16` Ethical, `+6` Tyranny, `+3` Shadow** on a death; `−8`/`+4` on a survivor) — see [`docs/arena-breeding-gambling.md`](docs/arena-breeding-gambling.md) §II.1.
 - **Unified 2D + 3D Character Galleries (`CharacterStage3D`):** Every character group presented in the UI — Protagonist, Markus Vellus, Examinator-III, Imperator Aurelian Prime, Companions, Citizens/Candidates, **Spouse**, **every Heir**, Slaves, Prisoners, Asylum Inmates, Operatives, Foreign/Rival Leaders, Enemies, and War Beasts — displays **both** a bespoke 2D illustration (`characterPortraits.ts`) and a live 3D rig rendered via a single shared `WebGLRenderer`-to-2D-canvas blit (`characterSnapshotRenderer.ts`).
 
@@ -39,25 +39,25 @@ Beneath Neo-Roma's marble basilicas and subterranean compute cathedrals, every d
 
 ## II. Master Directory of the Tabularium Imperii
 
-Every guide below is rendered live inside **Codex → Guide & Reference** via `/api/docs`, grouped by Imperial Volume, searchable by keyword or `§`-clause, and cross-linked directly within the reading pane. The **24-step guided demo walkthrough** (`src/game/demoWalkthrough.ts`) launches from the same view.
+Every guide below is rendered live inside **Codex → Guide & Reference** via `/api/docs`, grouped into thematic Archive Bands (each guide cites its own canonical Volumina), searchable by keyword or `§`-clause, and cross-linked directly within the reading pane. The **24-step guided demo walkthrough** (`src/game/demoWalkthrough.ts`) launches from the same view.
 
-### Vol. 0 — Prolegomena & Constitutio Imperialis
+### Archive Band I — Prolegomena & Constitutio Imperialis
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
 | **[`DOCUMENTATION.md`](DOCUMENTATION.md)** | Canonical Master Codex, §2.10 Shadow Architecture, 5-Stage Guided Loop, AP-Only 3D Combat & Controls |
 | **[`README.md`](README.md)** | Imperial Proclamation, Local Instantiation Protocol, Multi-LLM Secrets & Verification Commands |
-| **[`docs/lore-doctrine-and-culture.md`](docs/lore-doctrine-and-culture.md)** | Constitutional Corpus (Vol. 0–X, 9999, AMS §§A.1–A.9, *Codex Morum* §§M.1–M.11 vs. Extended Ordinances Vol. XI–XIX), Shadow Rule §2.10, §A.5 vs. §A.10 Treasury Split, *Culturae* & *Schola* Recitation |
+| **[`docs/lore-doctrine-and-culture.md`](docs/lore-doctrine-and-culture.md)** | Constitutional Corpus (Vol. 0–X, 9999, AMS §§A.1–A.10, *Codex Morum* §§M.1–M.11 vs. Extended Ordinances Vol. XI–XIX), Shadow Rule §2.10, §A.5 vs. §A.10 Treasury Split, *Culturae* & *Schola* Recitation |
 | **[`docs/feature-overview-good-and-evil.md`](docs/feature-overview-good-and-evil.md)** | Complete Moral-Spectrum Index (`-100` to `+100`), *Codex Morum* (§§M.1–M.11), Benevolence Engine, Ethics Quarantine (§0.10), Markus Takeover, Pragmatic Tithe & Historical Intelligence Doctrine |
 
-### Vol. I–IV — Civitas, Domus & Guided Ascent
+### Archive Band II — Civitas, Domus & Guided Ascent
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
 | **[`docs/gameplay-complete-guide.md`](docs/gameplay-complete-guide.md)** | 5-Stage Guided Campaign Manual (`vetting` → `hegemon`), Contextual UI Gating, **22 Doctrinal Offices**, 5-Seat BFT Vote, 30-Node Schola Skill Tree, **CombatArena3D** AP Tactics & 2D+3D Character Roster |
 | **[`docs/family-relationships.md`](docs/family-relationships.md)** | The *Domus Imperii*: Gender-Aware **2D + 3D Spouse & Heir Galleries**, Courtship, Free-Will Household Debates, Tavern & Vice Economy, **Undertaker (*Libitinarius*)**, **Insane Asylum (*Medicus Animi*)**, Debt Crisis & Living Authority Figures |
 
-### Vol. V–VII — Amphitheatrum, Beasts & Servitude
+### Archive Band III — Amphitheatrum, Beasts & Servitude
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
@@ -65,20 +65,20 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 | **[`docs/pets-and-beasts.md`](docs/pets-and-beasts.md)** | 25 War-Beasts (4 bloodlines), Selective & Cross-Species Splicing, Beast Lab, **AP-Controlled 3D Squad Deployment** in `CombatArena3D` & *Legio Superorganico* |
 | **[`docs/servitude-and-the-slaver.md`](docs/servitude-and-the-slaver.md)** | Servitude & the *Manciparius* Economy: Frontier Raids, *Elevatio*, *Schola Silentii*, *Bellum Totale*, *Libertus* Manumission & Labor/Ration/Mortality Equations |
 
-### Vol. VIII–X — Fiscus, Statecraft, War & Shadow Operations
+### Archive Band IV — Fiscus, Statecraft, War & Shadow Operations
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
 | **[`docs/finance-engine.md`](docs/finance-engine.md)** | Dual Fiscus & AMS (§A.5 `40/30/20/10` Public Split vs. §A.10 `50/25/15/10` Shadow Treasury), 5-Tier Energy Grid, Five-Year Plans, Threat Briefings, News Missions, 4-Lane Tech Tree & 10 *Wunderwaffen* |
 | **[`docs/zersetzung-and-propaganda.md`](docs/zersetzung-and-propaganda.md)** | *Concilium Umbrae* Shadow Ops: *Zersetzung* (11 Techniques), *Speculator Civitatis*, *Vox Atlantis* Propaganda, Foreign Infiltration (§2.10), `_Schuld`/`_Culpa` Lawfare, **3D AP Combat Terrain & Elemental Combos**, and the *Carnifex* |
 
-### Vol. XI–XV — Eugenics & the Faith of *Divus Atlantis*
+### Archive Band V — Eugenics & the Faith of *Divus Atlantis*
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
 | **[`docs/eugenics-doctrine.md`](docs/eugenics-doctrine.md)** | *Magister Generis* Phrenology & Gene-Vats, Bloodline Ledgers, Organic Power Plants, and the Faith of *Divus Atlantis* — where the sovereign wears the *Divus* crown while Markus Vellus keeps the shadow ledger behind the veil |
 
-### Vol. XVI–XIX — Swarms, AI Architecture, Acoustics & Plates
+### Archive Band VI — Swarms, AI Architecture, Acoustics & Plates
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
@@ -104,7 +104,7 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 | Binding | Action | Context |
 | :--- | :--- | :--- |
 | **`F5`** | Quick-Save Campaign to Slot 1 | Anywhere in Campaign |
-| **`1` – `4`** | Select / Trigger Squad Tactical Abilities | 3D AP Combat (`CombatArena3D`) |
+| **`1` – `4`** | Select Squad Tactical Ability (then click a target) | 3D AP Combat (`CombatArena3D`) |
 | **Click Highlighted 3D Tile** | Move Selected Unit Along Reachable AP Tiles | 3D AP Combat (`CombatArena3D`) |
 | **`Space`** | End Tactical Turn | 3D AP Combat (`CombatArena3D`) |
 | **`M`** | Toggle Ambient Procedural Soundtrack & SFX Mute | Global |

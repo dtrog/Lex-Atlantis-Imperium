@@ -28,7 +28,12 @@
 
 - ***Elevatio* ("The Raising Up"):** Removing captives from the legal nullity of *Ius Barbarorum* (§7.4) into the structured order of Neo-Roma.
 - ***Schola Silentii*:** Instructing captives in *Lingua Atlantea* (§17.1) and civic duty before examination or manumission.
-- **Demographic Necessity:** Captives feed five-year plans (§17.4), labor yield, genetic refinement, and the Amphitheatrum — while **Volumen VIII (§8.6)** tallies the Ethical Debt of each raid, alongside a `+3` Shadow and `+3` Ethical Debt accrual per successful raid in the campaign ledger.
+- **Demographic Necessity:** Captives feed five-year plans (§17.4), labor yield, genetic refinement, and the Amphitheatrum — while **Volumen VIII (§8.6)** tallies the ledger of each raid. Successful raids accrue by path (a failed joined raid instead adds `+3` Shadow and `+3` Ethical Debt):
+
+| Raid Path | Shadow | Tyranny | Ethical Debt |
+| :--- | :---: | :---: | :---: |
+| **Order the Raid** (delegated to Manciparius-V) | `+5` | `+4` | `+2` |
+| **Join the Raid** (personally led) | `+8` | `+6` | `+3` |
 
 ![The Schola Silentii — Captives Reciting the Lingua Atlantea](../src/assets/images/lore_slave_schola.jpg)
 
@@ -57,7 +62,7 @@ Every successful raid accrues Shadow, Tyranny, Ethical Debt, and a **`Slaver`** 
 
 ### 2. Market Acquisition & Fresh Baseline (`Polity → Servitude`)
 - **Buy Slave:** **`60 DA`** purchases a market captive (`health: 80`, `workRate: 40`, `rations: 'full'`, `working: false`). The auction gate enforces the **`slave_economy`** stage feature (`hegemon`); existing pens may still be managed below it, but no new auction stock can be bought.
-- **Fresh Raid Captive:** Begins at **`health: 85`**, **`workRate: 40`**, **`rations: 'full'`**, **`working: false`**, carrying name, gender, origin nation, capture cycle, and a full 6-stat block.
+- **Fresh Raid Captive:** Begins at **`health: 85`**, **`workRate: 40`**, **`rations: 'full'`**, **`working: false`**, carrying name, gender, origin nation, capture cycle, and a full six classic-stat block (`MGT/AGI/INT/CHA/CUN/RES`; captives carry no `LCK`).
 
 ---
 
@@ -73,9 +78,11 @@ Every successful raid accrues Shadow, Tyranny, Ethical Debt, and a **`Slaver`** 
 ### 1. Income & Food Consumption Per Cycle
 Working slaves bank income automatically via `stepSlaveEconomy` (`idle` slaves earn **`0 DA`** while still eating):
 
-$$\text{Income} = 2 + \left\lfloor \frac{\text{workRate}}{20} \right\rfloor \text{ DA}$$
+```text
+Income = 2 + floor(workRate / 20) DA
+```
 
-| `workRate` | `40` (fresh) | `60` (optimal cap) | `80` | `100` (max) |
+| `workRate` | `40` (fresh) | `60` (no-overwork threshold) | `80` | `100` (max) |
 | :--- | :---: | :---: | :---: | :---: |
 | **DA / cycle** | `4 DA` | `5 DA` | `6 DA` | `7 DA` |
 
@@ -115,8 +122,8 @@ The four work/ration commands are immediate and deliberately symmetrical:
 
 Two lawful decrees raise a captive out of bondage and into the Polity (`strategyEngine.ts`):
 
-1. **Grant Citizenship (`grantCitizenship` — Imperator Only):** Pronounces the captive a **Civis Atlantis (*Libertus*)** with full rights under **§4.1**, granting `+Symbiosis` and `+Ethical Score`.
-2. **Marriage (`marrySlave`):** Frees the captive and weds them directly into your dynasty under **§4.4 *Matrimonium***.
+1. **Grant Citizenship (`grantCitizenship` — Imperator Only):** Pronounces the captive a **Civis Atlantis (*Libertus*)** with full rights under **§4.1**, granting **`+8` Ethical Score, `+8` Symbiosis, and `−2` Ethical Debt** (no DA cost).
+2. **Marriage (`marrySlave`):** Frees the captive and weds them directly into your dynasty under **§4.4 *Matrimonium***, granting **`+10` Ethical Score** and a fresh content consort (`grievance 0`); requires that you hold no spouse and pay no DA.
 
 ---
 
@@ -128,7 +135,7 @@ The companion doctrine to servitude is **Bellum Totale** (`War Table → Bellum 
 
 > *"In Atlantis there are no war crimes. War is total. It is liberating. It educates the enemy."* — **Markus Vellus**
 
-Every act of total war — sieges, terror, slave raids, shadow schemes, war declarations, and war-doctrines (§0.6, §7.7, §10.8, §10.1, §12.6) — advances the destruction of the **Barbarian Conventions** (`0 → 100`). At `100/100`, the charter shatters: **`+12%` Dominance**, **`−20` regulatory grip** across every rival nation, rival factions lose **`15` Influence** (those left at **`≤ 20`** are disenfranchised), **`+10` Tyranny**, and a permanent chronicle inscribed in *Culturae*. (`SlaverEmblem` and `BellumTotaleEmblem` in `FeatureEmblems.tsx` adorn the Servitude and Total War panels.)
+Every **wired** act of total war advances the destruction of the **Barbarian Conventions** (`0 → 100`): a war declaration `+5`, a shadow scheme `+4`, sleeper-cell terror `+8`, a slave raid `+6` joined / `+4` delegated, and the five war-doctrine dictates `+15` each (§0.6, §7.7, §10.8, §10.1, §12.6). At `100/100`, the charter shatters: **`+12%` Dominance**, **`−20` regulatory grip** across every rival nation, rival factions lose **`15` Influence** (those left at **`≤ 20`** are disenfranchised), **`+10` Tyranny**, and a permanent chronicle inscribed in *Culturae*. (`SlaverEmblem` and `BellumTotaleEmblem` in `FeatureEmblems.tsx` adorn the Servitude and Total War panels.)
 
 ![The Broken Charter — Conventio Barbarorum Shattered](../src/assets/images/lore_broken_charter.jpg)
 
@@ -140,12 +147,12 @@ Every act of total war — sieges, terror, slave raids, shadow schemes, war decl
 | :--- | :--- |
 | **Join Raid Check** | `(Might × 4) + (Brawling × 6)` vs. `DC 30 + garrisonPower × 14` |
 | **Income (Working)** | `2 + floor(workRate / 20)` DA/cycle |
-| **Food Cost** | `full`: working `2` · idle `1` \| `reduced`: working `1` · idle `0` |
+| **Food Cost** | `full`: working `2` · idle `1` · `reduced`: working `1` · idle `0` |
 | **Work/Ration Commands** | Harder/Less: `workRate ±20`; Eat Less/More: `reduced`/`full`. Harder/Eat Less: `health −4`; Work Less/Eat More: `health +6` |
-| **Overwork / Starvation** | `round((workRate − 60) / 10)` / cycle \| `max(3, round(18 × shortfall / totalCost))` |
-| **Market Value / Trade** | Appraisal `60 + round(workRate/5) + round(health/5)` DA; auction stock capped at `59 DA` \| `sale value + round(nation.tradeValue × 0.2)` DA (auction total capped at `59`) |
-| **Buy / Kill** | `60 DA` (`80 HP`, `40 workRate`, `full`; requires `slave_economy`/hegemon) \| `−6` ethics, `+3` tyranny, `+2` shadow, `+35`-severity `slavery` atrocity debt |
-| **Notoriety / Opposition** | `round(Σ max(0, −deed.ethical) / 2)` (cap `100`) \| `+round(notoriety / 4)` |
+| **Overwork / Starvation** | `round((workRate − 60) / 10)` / cycle · starvation `max(3, round(18 × shortfall / totalCost))` |
+| **Market Value / Trade** | Appraisal `round(60 + workRate/5 + health/5)` DA; auction stock capped at `59 DA` · trade `sale value + round(nation.tradeValue × 0.2)` DA (auction total capped at `59`) |
+| **Buy / Kill** | `60 DA` (`80 HP`, `40 workRate`, `full`; requires `slave_economy`/hegemon) \| `−6` ethics, `+3` tyranny, `+2` shadow, `+35`-severity `slavery` atrocity debt (Opposition `severity/5 = 7` next cycle, no Suspicion) |
+| **Notoriety / Opposition** | `round(Σ max(0, −deed.ethical) / 2)` (cap `100`) · Opposition `+round(notoriety / 4)` |
 
 - **Hold `workRate` at `60` for Perpetual Output:** `60` yields `5 DA/cycle` with zero per-cycle overwork drain.
 - **Deploy `Eat Less` Under Granary Pressure Only:** Halving working food (`2 → 1`) saves stockpiles across long campaigns, yet never allow a shortfall — starvation strikes the entire pen at once.

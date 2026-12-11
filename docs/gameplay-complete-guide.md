@@ -20,7 +20,7 @@ From the Title Screen, select **Customize Citizen** to forge your sovereign reco
 - **Archetype & House Sigil:** Choose among four archetypes — *Shadow Arbitrator*, *Imperial Tactician*, *Merchant Magnate*, or *Aether Inquisitor* — and claim your House Sigil (*Aquila*, *Eclipse*, *Scales*, or *Trident*).
 - **Sworn AI Companion (Provisional Chancery Construct):** Bind *Sentinel-IV* (tactical & security), *Justiciar-VII* (jurisprudence & ethics), *Logician-XII* (macro-strategy & systems), or **Markus Vellus** (alignment-neutral shadow counsel). Each AI construct is dispatched provisionally by Markus's Chancery; once your competence reaches the **Tutored** tier (`52+`) or you assume `speculator`, Markus terminates the construct mid-word, locks the companion selector, and seats himself as your sole adviser (§IX). The BFT and council seats carry their own serials — e.g. companion *Logician-XII* vs the Audit seat *Logician-IV* and council seat *Logician-IX*; companion *Justiciar-VII* vs the Ethics seat *Justiciar-Prime* — each is its own construct.
 - **2 Defining Traits & Playable Stat Floors:** Pair traits such as *Ascetic Jurist*, *Silver-Tongued*, *Shadow-Fingered*, *Ruthless Machiavellian*, or *Benevolent Steward*. Starting rolled `intellect` and `charisma` are floored at `>= 5` (`PLAYABLE_INTELLECT_FLOOR` / `PLAYABLE_CHARISMA_FLOOR` in `attributes.ts`) so no character roll can permanently soft-lock Courtship or Rank 3+ offices. Raw dice and late-game thresholds live behind an expandable **Advanced Attributes & Dice** toggle.
-- **6 Core Attributes:** `Might (MGT)`, `Agility (AGI)`, `Intellect (INT)`, `Charisma (CHA)`, `Cunning (CUN)`, `Resilience (RES)`.
+- **6 Core Attributes + Luck:** `Might (MGT)`, `Agility (AGI)`, `Intellect (INT)`, `Charisma (CHA)`, `Cunning (CUN)`, `Resilience (RES)`, and **Fortune (`LCK`, the seventh rolled stat)** — Luck tilts household discipline-backfire and adultery-discovery rolls by **2.5% per point**, capped at **±10%** (see [`docs/family-relationships.md`](family-relationships.md) §II.4).
 - **6 Civic Skills:** `Brawling`, `Stealth/Thievery`, `Persuasion`, `Bartering`, `Forging`, `Jurisprudence`.
 
 ### Worked Example — Two Contrasting Sovereign Builds
@@ -57,7 +57,7 @@ flowchart LR
 
 ![Lex Atlantis — 5-Stage Guided Campaign Flow](../src/assets/images/diagram_progression_flow.jpg)
 
-Campaign progression is driven deterministically by `deriveProgressionStage(campaign)` (`src/game/progressionGuide.ts`, recomputed on every save load in `saveSystem.ts`), while `GuidedNextStepBanner` (`CampaignObjectivesPanel.tsx`) spotlights the immediate next action and **Contextual UI Gating** omits un-unlocked tabs, sub-tabs, and invalid action buttons from the DOM:
+Campaign progression is driven deterministically by `deriveProgressionStage(campaign)` (`src/game/progressionGuide.ts`, recomputed on every save load in `saveSystem.ts`), while `CampaignObjectivesPanel` (its guided-next-step logic, `getGuidedNextStep`) spotlights the immediate next action and **Contextual UI Gating** omits un-unlocked tabs, sub-tabs, and invalid action buttons from the DOM:
 
 | Stage | Trigger Threshold | Unlocked Top Theaters & Polity Sub-Tabs | Core Focus |
 | :--- | :--- | :--- | :--- |
@@ -71,12 +71,37 @@ Campaign progression is driven deterministically by `deriveProgressionStage(camp
 
 ![Basilica of Precedent — Seat of the Five-Seat BFT Council](../src/assets/images/lore_doctrine_basilica_1796066279679.jpg)
 
-1. **Stage 1 — Trial of Spirit (§9999.9999):**
-   - Answer **Examinator-III's 4 inquiries** (`VETTING_INQUIRIES`: *Ethical Confrontation*, *Doctrinal Understanding*, *Loyalty Inquiry*, and *Moral Character*).
-   - Step into ***Gladiatorum Sodalitas*** under *Regula Octava* (*"If this is your first time, you have to fight"*) and triumph in **3D Turn-Based AP Combat (`CombatArena3D`)**.
-   - **Reward:** Promotion from *Civis Aspirans* → **Civis Atlantis** (`+2%` Dominance, landing cleanly at **`20%` Dominance** so Stage 2 `citizen` is never skipped) + permanent inscription in *Concilium Culturae*.
-2. **Office Ladder (22 Doctrinal Offices):** Climb from Rank 0 (*Aspirans*) and Rank 1 (*Civis*) through specialized magistrate posts (*Vetting Agent*, *Libitinarius*, *Legifer*, *Debt Collector*, *Archivist*, *Bartender*, *Consiliarius Ethicorum*, *Executioner*, *Scientist*, *Secret Agent*, *Diplomat*, *Chemist*, *Consiliarius Integritatis*, *Interrogator*, *Psychiatrist*, *Eugenicist*, *Custos Umbrae*, *Torturer*, **Speculator Civitatis**) to Rank 7 (**Imperator / Imperatrix** — the visible sovereign mantle steered by Markus Vellus under §2.10).
+1. **Stage 1 — Trial of Spirit (§9999.9999):** Answer **Examinator-III's 4 inquiries** (`VETTING_INQUIRIES`: *Ethical Confrontation*, *Doctrinal Understanding*, *Loyalty Inquiry*, *Moral Character*), then step into ***Gladiatorum Sodalitas*** under *Regula Octava* and triumph in **3D Turn-Based AP Combat (`CombatArena3D`)**. **Docket Variants:** `generateVettingInquiries` alternates each pillar between the base docket and a variant docket, so the questions (and their ethical shifts — base `+12/+2/−14`, variant `+14/+3/−16` on *Moral Character*) vary by campaign seed; only *Moral Character* accepts multiple aligned answers. **Reward:** each newly passed inquiry pays **`+25 DA`**; completing the Trial promotes *Civis Aspirans* → **Civis Atlantis**, granting **`+120 DA`, `+1` Skill Point, `+2%` Dominance** (landing cleanly at **`20%` Dominance**) and a *Concilium Culturae* inscription.
+2. **Office Ladder (22 Doctrinal Offices):** Climb from Rank 0 (*Aspirans*) and Rank 1 (*Civis*) through specialized magistrate posts to Rank 7 (**Imperator / Imperatrix** — the visible sovereign mantle steered by Markus Vellus under §2.10). The complete dossier matrix is tabulated below the stage list.
 3. **Autonomous Multi-Agent Polity (§4.4):** Interact directly with **21** living human and AI citizens — **Donate Dinarii**, **Swear Civic Bond**, **Lobby / Manipulate**, **Extort**, **Pickpocket**, or challenge to an **Under-Forum Alley Brawl** (`CombatArena3D`). Every citizen, candidate, subject (`slaves[]`, `prisoners[]`, `asylumInmates[]`, `operatives[]`), spouse, and heir displays both a 2D portrait (`characterPortraits.ts`) and a live `<CharacterStage3D />` model.
+
+### The 22-Office Dossier Matrix (`polityEngine.ts`)
+
+Each office's dossier is the authoritative contract: prerequisite seat, minimum Dominance / drafted Laws / completed Operations, filing fee, Maximum Ethical Debt, alignment requirement, and passive bonuses. The partial office tables elsewhere in the Codex (Undertaker, Psychiatrist, Speculator, Eugenicist) are extracts of this matrix.
+
+| Office | Rank | Prereq | Dom | Laws | Ops | Fee | Max ED | Align | Passives |
+| :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **Civis Atlantis** (`civis`) | 1 | — | 0 | 0 | 0 | 0 | 24 | any | attackBonus +2 |
+| **Vetting Agent** (`vetting_agent`) | 2 | civis | 20 | 0 | 0 | 80 | 14 | any | schemeBonus +8, attackBonus +3 |
+| **Legifer** (`legifer`) | 3 | civis | 26 | 1 | 1 | 110 | 14 | any | lawDiscountPct +20%, schemeBonus +5 |
+| **Consiliarius Ethicorum** (`consiliarius_ethicorum`) | 4 | legifer | 40 | 2 | 2 | 140 | 10 | any | lawDiscountPct +20%, tradeBonusPct +10%, attackBonus +4 |
+| **Consiliarius Integritatis** (`consiliarius_integritatis`) | 5 | legifer | 48 | 3 | 2 | 160 | 12 | any | tradeBonusPct +25%, lawDiscountPct +15%, attackBonus +5 |
+| **Custos Umbrae** (`custos_umbrae`) | 6 | vetting_agent | 58 | 3 | 3 | 190 | 16 | any | schemeBonus +16, attackBonus +8, lawDiscountPct +15% |
+| **Executioner** (`executioner`) | 4 | civis | 30 | 1 | 1 | 120 | 18 | wicked | schemeBonus +6, attackBonus +4 |
+| **Interrogator** (`interrogator`) | 5 | legifer | 38 | 2 | 2 | 140 | 14 | any | schemeBonus +10, lawDiscountPct +10% |
+| **Torturer** (`torturer`) | 6 | interrogator | 52 | 3 | 3 | 190 | 22 | wicked | schemeBonus +12, attackBonus +8, lawDiscountPct +10% |
+| **Debt Collector** (`debt_collector`) | 3 | civis | 28 | 1 | 1 | 115 | 16 | any | tradeBonusPct +10%, schemeBonus +4 |
+| **Scientist** (`scientist`) | 4 | civis | 34 | 1 | 2 | 130 | 12 | any | lawDiscountPct +15%, attackBonus +6, tradeBonusPct +5% |
+| **Secret Agent** (`secret_agent`) | 4 | vetting_agent | 36 | 1 | 2 | 145 | 18 | any | schemeBonus +18, attackBonus +6 |
+| **Archivist** (`archivist`) | 3 | civis | 24 | 1 | 1 | 105 | 12 | any | tradeBonusPct +10%, lawDiscountPct +10% |
+| **Diplomat** (`diplomat`) | 4 | civis | 30 | 1 | 1 | 125 | 10 | benevolent | tradeBonusPct +15%, schemeBonus +6, lawDiscountPct +5% |
+| **Psychiatrist** (`psychiatrist`) | 5 | legifer | 40 | 2 | 2 | 155 | 20 | benevolent | lawDiscountPct +10%, schemeBonus +8, attackBonus +4 |
+| **Bartender** (`bartender`) | 3 | civis | 15 | 0 | 0 | 70 | 30 | any | tradeBonusPct +4%, schemeBonus +4 |
+| **Chemist** (`chemist`) | 4 | scientist | 35 | 1 | 1 | 150 | 30 | any | tradeBonusPct +6%, schemeBonus +6 |
+| **Eugenicist** (`eugenicist`) | 5 | legifer | 42 | 2 | 2 | 165 | 24 | any | lawDiscountPct +10%, schemeBonus +6, attackBonus +4 |
+| **Libitinarius** (`libitinarius`) | 2 | civis | 10 | 0 | 0 | 60 | 30 | any | — |
+| **Speculator Civitatis** (`speculator`) | 6 | legifer | 55 | 2 | 2 | 250 | 30 | any | schemeBonus +12, attackBonus +3 |
+| **Imperator Atlantis** (`imperator`) | 7 | custos_umbrae | 72 | 4 | 4 | 260 | 14 | any | lawDiscountPct +30%, tradeBonusPct +30%, schemeBonus +20, attackBonus +12 |
 
 ### Filing an Office Application — The Council BFT Vote
 
@@ -91,19 +116,19 @@ Open **Polity → Doctrinal Offices & Applications**, select a seat in the left 
 | Voter | Veto Condition | Approves When |
 | :--- | :--- | :--- |
 | **Justiciar-Prime** (Ethics) | `ethicalDebt > office.maxEthicalDebt` | Debt within the office cap (§0.1 overrides on the other four votes) |
-| **Logician-IV** (Audit) | No verified provenance | `amsTreasury ≥ 100 DA` **or** at least one active trade route |
+| **Logician-IV** (Audit) | No verified provenance | `amsTreasury ≥ 100 DA` **or** at least one established trade route (severed routes still count) |
 | **Vespera-IX** (*Manus Velium*) | Imperator applicants without leverage | Any office, or an Imperator candidate at `dominance ≥ 72` **or** ≥ 1 regulator assassinated |
 | **Aurelia-VII** (*Legis*) | Insufficient legislative record | `stats.lawsDrafted ≥ office.minLaws` |
 | **Examinator-III** (Vetting) | Trial of Spirit incomplete | §9999.9999 vetting complete |
 
-4. **Quorum & Outcome:** Ordinary offices require **3/5**; the Throne requires **4/5**. The filing fee is deducted on submission. Approval grants **`+5` Dominance** (**`+12`** for the Imperator), adds the seat to `unlockedOfficeIds`, and logs a `council_vote` entry in *Culturae*. Failed votes retain the fee and store all five rationales in `officeApplications` (last 12 preserved).
+4. **Quorum & Outcome:** Ordinary offices require **3/5**; the Throne requires **4/5**. The filing fee is deducted on submission. Approval grants **`+5` Dominance** (**`+12`** for the Imperator), adds the seat to `unlockedOfficeIds`, logs a `council_vote` entry in the **Polity chronicle** (`polityChronicle`), and — on approval only — inscribes an investiture event in *Culturae*. Failed votes retain the fee and store all five rationales in `officeApplications` (last 12 preserved).
 5. **Office Re-Assumption & *Speculator* Exception:** Once unlocked, **Assume Active Office** switches seats for a **`50 DA`** administrative fee (`OFFICE_SWITCH_FEE`) without re-voting; re-applying to the seat you already hold is a free no-op. **The State Security Commission (`speculator`) is the lone exception:** a winning vote immediately executes `forceMarkusTakeover` ([`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md) §II).
 
 ### The Legislative Gate — Draft Directly, or Petition Markus (`strategyEngine.ts`)
 
 - **Direct Authority:** Only **`legifer`** and **`imperator`** hold legislative authority (`hasLegislativeAuthority`) to ratify statutes via `draftImperialLaw`.
 - **Petitioning Markus (`petitionLaw`):** Every other office must pay **`120 DA`** (`LAW_PETITION_FEE`) to petition Markus Vellus. The fee is debited on filing; below **`20%` Dominance** Markus declines (*"Bring me a realm worth legislating for…"*) and keeps the fee. At `dominance ≥ 20`, the law is enacted identically to a direct draft. (Insufficient DA rejects without deduction.)
-- **Repeal:** Only the **Imperator** may repeal an enacted statute, at **`150 DA`** (`IMPERIAL_LAW_REPEAL_COST`); repeal halts future governance without undoing past effects.
+- **Repeal:** Only the **Imperator** may repeal an enacted statute, at **`150 DA`** (`IMPERIAL_LAW_REPEAL_COST`); repeal halts future governance without undoing past effects, and immediately adds **`+10` Opposition** (`strategyEngine.ts`).
 
 > *Markus Vellus:* "A law is not a wish. It is a lever with a price, a sponsor, and a hand permitted to pull it. Hold the seal and pull it yourself — or bring me the fee."
 
@@ -262,11 +287,11 @@ Deploy your **retinue** — the Sovereign and their Sworn AI Companion lead, joi
 
 1. **Move & Position:** Select `Move` and click any highlighted reachable 3D tile (`getReachableTiles`), claiming `high_ground` (`+25%` dmg, `+1` range) or Flanking (`+35%` dmg).
 2. **Companion Guidance & Swarm Overwatch:** Trigger **Companion Guidance** (`+25%` squad damage + marks target **EXPOSED**) and **Swarm Overwatch** when a task force is deployed.
-3. **Prime & Detonate:** Cast **Aether Arc** (`Volt`) applying **`CHARGED`**, then strike with **Promethium Flame** (`Pyro`) → triggers **OVERLOAD DETONATION (`1.55×` damage + `14` AoE splash)** across adjacent foes. (Full 3D terrain & combo matrix in [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md) §VI.)
+3. **Prime & Detonate:** Cast **Aether Arc** (`Volt`) applying **`CHARGED`**, then strike with **Promethium Lance** (`Pyro`) → triggers **OVERLOAD DETONATION (`1.55×` damage + `14` AoE splash)** across adjacent foes. (Full 3D terrain & combo matrix in [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md) §VI.)
 
 **The Combat Contract (`combatEngine.ts`):**
 
-- **Damage:** `raw = ability.baseDamage + round(attacker.attack × 0.45)`, then situational multipliers — High Ground `×1.25`, Flanking `×1.35`, Cover `×0.7`, Exposed `×1.25`, Companion Buff `×1.25`, `Volt` cast from an `aether_conduit` tile `×1.2` — then the combo factor `×(comboMultiplier × (1 + comboBonus%/100))`. Mitigation: `damage = max(4, raw − target.armor)`; the **THERMAL SHATTER** combo ignores armor.
+- **Damage:** `raw = ability.baseDamage + round(attacker.attack × 0.45)`, then situational multipliers — High Ground `×1.25`, Flanking `×1.35` (attacker adjacent to the target's far side, or any living same-faction ally adjacent to the target), Cover `×0.7` (target in ruins and attacked from distance > 1 — **not** ranged-only), Exposed `×1.25`, Companion Buff `×1.25`, `Volt` cast from an `aether_conduit` tile `×1.2` — then the combo factor `×(comboMultiplier × (1 + comboBonus%/100))`. Mitigation: `damage = max(4, raw − target.armor)`; the **THERMAL SHATTER** combo ignores armor.
 - **Action Points:** the Sovereign has `min(6, 2 + floor(level/3))` AP; the Sworn Companion has `2`; enemies have `2`. Every ability spends its `apCost` from `COMBAT_ABILITIES` (cast via keys `1`–`4`).
 - **Movement:** one move per turn within the unit's `moveRange`, costing **no** AP (a per-turn `hasMoved` flag); reachable tiles come from `getReachableTiles`.
 - **Shield:** units carry shield points that absorb incoming damage before HP (e.g. Companion `12`, Vetting Proctor `8`).
@@ -308,7 +333,7 @@ score = dominance
       + min(10, gladiatorWins) × 1.0
 ```
 
-`deeds` counts every deed-ledger entry — merciful acts included; `laws` counts enacted laws plus imperial dictates (`imperialDictates.length + enactedLawIds.length`) — **not** Laws Drafted (`lawsDrafted`).
+`deeds` counts every deed-ledger entry — merciful acts included; `laws` counts enacted laws plus imperial dictates (`imperialDictates.length + enactedLawIds.length`) — **not** Laws Drafted (`lawsDrafted`); `missions` is `stats.autonomousMissionsCompleted` (completed autonomous-citizen missions), not a general mission count.
 
 At **Tutored** (`score ≥ 52`), Markus acts once automatically without a consent prompt: he terminates your provisional companion mid-word, locks the companion selector, installs himself (`profile.companionId → 'markus'`, recording the prior construct in `markusTakeover`), and reveals that **he rules Atlantis behind the Public Throne** and **chose** you to wear the *Imperator* / *Divus* mantle while his Shadow Chancery holds the ledger (§2.10). Tutor lines into `markusTutorFeed` are capped at 12 and de-duplicated.
 

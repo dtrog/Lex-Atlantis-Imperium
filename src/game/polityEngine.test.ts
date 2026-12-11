@@ -24,6 +24,7 @@ import {
   createInitialAutonomousAgents,
   isDoctrinalOfficeId,
   OFFICE_SWITCH_FEE,
+  requestNewIdentity,
   stepAutonomousPolity,
   VETTING_INQUIRIES,
 } from './polityEngine';
@@ -526,4 +527,15 @@ test('an emptied vetting docket cannot seal citizenship with a duel alone', () =
   }
   assert.equal(state.vetting.completed, true);
   assert.equal(state.currentOfficeId, 'civis');
+});
+
+test('a new identity clears every Executioner-branding deed kind', () => {
+  const base = createInitialCampaign(FEMALE_PROFILE);
+  const state = { ...base, dinarii: 1000 };
+  const res = requestNewIdentity(state);
+  assert.equal(res.ok, true);
+  const cleared = res.state.clearedStigmaDeeds ?? [];
+  assert.ok(cleared.includes('torture'), 'torture cleared');
+  assert.ok(cleared.includes('execution'), 'execution cleared');
+  assert.ok(cleared.includes('harsh_punishment'), 'harsh punishment (Executioner epithet) cleared');
 });

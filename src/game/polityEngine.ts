@@ -2287,6 +2287,9 @@ export function requestNewIdentity(campaign: CampaignState): { state: CampaignSt
     ...(campaign.clearedStigmaDeeds ?? []),
     'torture' as const,
     'execution' as const,
+    // Harsh punishments also carry the Executioner epithet; a new identity
+    // must clear that brand too or the promise "you are no one's past" leaks.
+    'harsh_punishment' as const,
   ]);
 
   return {

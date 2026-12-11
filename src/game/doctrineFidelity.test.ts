@@ -156,7 +156,7 @@ test('the lore guide’s typed-module counts and civic recitations match the cod
   assert.match(doc, /`IAC_AUDITORS` \[4\]/);
   assert.match(doc, /`SUCCESSION_GATES` \[4\]/);
   assert.match(doc, /`SUCCESSION_PHASES` \[4\]/);
-  assert.match(doc, /`SUCCESSION_RITE_LORE` \[1\]/);
+  assert.match(doc, /`SUCCESSION_RITE_LORE` \(a single object\)/);
   assert.match(doc, /Alongside the ten chronicle vignettes seeded by `NEW_CODEX_STORIES`/);
   assert.match(doc, /10 \*Culturae\* chronicle vignettes/);
 
@@ -170,7 +170,7 @@ test('the lore guide’s typed-module counts and civic recitations match the cod
 
   const sectionFour = doc.slice(doc.indexOf('## IV.'), doc.indexOf('## V.'));
   assert.equal((sectionFour.match(/^### \d+\. /gm) ?? []).length, 9, 'nine canonical chronicles');
-  assert.equal((doc.match(/^\d+\. \*\*Examinator:/gm) ?? []).length, 10, 'ten civic inquiries');
+  assert.equal((doc.match(/^\| \d+ \| \*/gm) ?? []).length, 10, 'ten civic inquiries');
 });
 
 test('the Zersetzung guide names the live spreadDoctrine multipliers and the fixed rewrite', () => {

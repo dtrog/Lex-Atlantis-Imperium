@@ -210,15 +210,15 @@ Clemency pays a recurring upkeep every cycle; cruelty pays later, all at once. T
 
 ---
 
-## IV. Vol. 19 *Cadra Operativa* — Historical Shadows Codified Into Law
+## IV. Vol. XIX *Cadra Operativa* — Historical Shadows Codified Into Law
 
-Codified as playable **Vol. 19 Imperial Dictates** (`src/game/imperialDictates.ts`) and executed autonomously every cycle by the nine-specialist **Operative Cadre** (`src/game/operativeEngine.ts`):
+Codified as playable **Vol. XIX Imperial Dictates** (`src/game/imperialDictates.ts`) and executed autonomously every cycle by the nine-specialist **Operative Cadre** (`src/game/operativeEngine.ts`):
 
 - **§8.14 *Speculum Poenale* ("The Interrogation of the Mind"):** *"The Examiner breaks no body that breaks itself. The speculum of the mind is turned first; only where the soul resists does the flesh follow."* (**KUBARK** §VIII–§IX, **EDUCING**).
-- **§7.5 *Ius Silentii* ("The Right to Silence"):** *"What is whispered in the dungeon is the property of the Imperium; the prisoner's silence is its only debt."* (**GUDJONSSON** — unreliable coerced confessions: respected by clemency, exploited by iron).
+- **§19.4 *Ius Silentii* ("The Right to Silence"):** *"What is whispered in the dungeon is the property of the Imperium; the prisoner's silence is its only debt."* (**GUDJONSSON** — unreliable coerced confessions: respected by clemency, exploited by iron).
 - **§9.11 *Decompositio Mentis* ("The Quiet Kill"):** *"No wound is visible. The target is not killed; the target is made to wish for death."* (**STASI Zersetzung**).
-- **§7.6 *Sabotagium Simplex* ("Simple Sabotage"):** *"The gears of a hostile state may be stopped by a thousand small refusals: refer all to committee, haggle over wording, and never quite finish."* (**OSS *Simple Sabotage Field Manual***).
-- **§7.7 *Mentis Infectio* ("Memetic Warfare"):** *"An idea that carries itself needs no crier; it needs only a mind to host it."* (**MEMETIC**, **PSYOPS**).
+- **§19.2 *Sabotagium Simplex* ("Simple Sabotage"):** *"The gears of a hostile state may be stopped by a thousand small refusals: refer all to committee, haggle over wording, and never quite finish."* (**OSS *Simple Sabotage Field Manual***).
+- **§19.3 *Mentis Infectio* ("Memetic Warfare"):** *"An idea that carries itself needs no crier; it needs only a mind to host it."* (**MEMETIC**, **PSYOPS**).
 - **§16.2 *Lex Vigilantiae Militaris* ("The Praetorian Watch"):** *"The Imperium polices not only the border, but the doubt within it."* (**FM 3-19.4**).
 - **§16.3 *Codex Civitatis* ("The Open Hand"):** *"Against the quiet kill, the open hand; against the forged decree, the verified truth; against the informer, the neighbor."* (**COURAGE**).
 
@@ -258,7 +258,7 @@ Every historical intelligence, psychological-warfare, and civic-resilience manua
 | Moral compass, ethics & deeds reputation | `src/game/morality.ts`, `src/game/moralCompass.ts`, `src/game/deedsEngine.ts` |
 | Clemency & reform operations | `src/game/benevolenceEngine.ts`, `src/game/maintenance.ts` |
 | Conduct-driven doctrine & Pragmatic Tithe | `src/game/doctrineStance.ts`, `src/game/titheEngine.ts` |
-| Vol. 19 Dictates, Operatives & Interrogation | `src/game/imperialDictates.ts`, `src/game/operativeEngine.ts`, `src/game/tortureEngine.ts` |
+| Vol. XIX Dictates, Operatives & Interrogation | `src/game/imperialDictates.ts`, `src/game/operativeEngine.ts`, `src/game/tortureEngine.ts` |
 | Unit verification suites | `src/game/benevolenceEngine.test.ts`, `src/game/doctrineQuarantine.test.ts` |
 
 - See also: [`docs/lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md), [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/servitude-and-the-slaver.md`](servitude-and-the-slaver.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/finance-engine.md`](finance-engine.md)

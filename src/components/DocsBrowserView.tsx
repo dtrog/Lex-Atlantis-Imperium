@@ -27,7 +27,7 @@ interface VolumeGroup {
 const VOLUME_GROUPS: VolumeGroup[] = [
   {
     id: 'constitutio',
-    roman: 'Vol. 0',
+    roman: 'Band I',
     label: 'Prolegomena & Constitutio',
     subtitle: 'Master Codex, Shadow Rule (§2.10), Doctrine & Moral Axis',
     docIds: [
@@ -39,7 +39,7 @@ const VOLUME_GROUPS: VolumeGroup[] = [
   },
   {
     id: 'civitas',
-    roman: 'Vol. I–IV',
+    roman: 'Band II',
     label: 'Civitas, Domus & Guided Ascent',
     subtitle: '5-Stage Guided Loop, 2D+3D Spouse & Heirs, Skill Tree, Tavern & Asylum',
     docIds: [
@@ -49,7 +49,7 @@ const VOLUME_GROUPS: VolumeGroup[] = [
   },
   {
     id: 'amphitheatrum',
-    roman: 'Vol. V–VII',
+    roman: 'Band III',
     label: 'Amphitheatrum, Beasts & Servitude',
     subtitle: 'AP-Only 3D Combat, Professions of Blood, Ludi Cursus, Beasts & Slaver',
     docIds: [
@@ -60,7 +60,7 @@ const VOLUME_GROUPS: VolumeGroup[] = [
   },
   {
     id: 'imperium',
-    roman: 'Vol. VIII–X',
+    roman: 'Band IV',
     label: 'Fiscus, Statecraft & Shadow Ops',
     subtitle: 'Treasury (§A.5/§A.10), Energy, Missions, Tech, Zersetzung & Torture',
     docIds: [
@@ -70,14 +70,14 @@ const VOLUME_GROUPS: VolumeGroup[] = [
   },
   {
     id: 'apotheosis',
-    roman: 'Vol. XI–XV',
+    roman: 'Band V',
     label: 'Eugenics & the Faith of Divus Atlantis',
     subtitle: 'Bloodlines, Gene-Vats & Divus Apotheosis Under Markus Vellus',
     docIds: ['eugenics-doctrine'],
   },
   {
     id: 'archivum',
-    roman: 'Vol. XVI–XIX',
+    roman: 'Band VI',
     label: 'Swarms, AI Engine & 91 Plates',
     subtitle: 'Multi-LLM, BFT Swarms, Language Forge, Music & 91-Plate Character/Diagram Canon',
     docIds: [
