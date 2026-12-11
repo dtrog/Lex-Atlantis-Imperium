@@ -19,7 +19,7 @@ import { initialViceState, stepVice } from './viceEngine';
 import { generatePersona } from './characterGeneration';
 import { ARENA_XP_WIN, grantDeployedFighterXp, grantFighterXp } from './fighterProgression';
 import { canPerformAction, canUseStageGatedFeature } from './actionGating';
-import { moodForGrievance, stepSpouseDynamics } from './spouseDynamics';
+import { stepSpouseDynamics } from './spouseDynamics';
 import {
   CITIZEN_ROLES,
   CRAFTING_RECIPES,
@@ -53,7 +53,7 @@ import { stateControlSuppression, stepStateSecurity } from './stateSecurityEngin
 import { recordDeed } from './deedsEngine';
 import { stepSlaveEconomy } from './slaveEconomyEngine';
 import { decayAetherHoarding, stepImperialFinance } from './financeEngine';
-import { stepLegioHunger } from './beastLabEngine';
+import { consumeSentient, stepLegioHunger } from './beastLabEngine';
 import { stepOperatives } from './operativeEngine';
 import { stepImperialMissions } from './imperialMissionEngine';
 import { computeMoralCompass } from './moralCompass';
@@ -3103,10 +3103,10 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
         };
       }
 
-      // The player's own roster fights as a non-lethal spectacle: on defeat the
-      // fighter is carried off the sand (humiliated, never killed); on victory
-      // the house takes the purse and the crowd's favor, plus a small ethical
-      // stain for sending its own blood to the sand.
+      // The player's own roster fights a lethal spectacle: a defeat kills the
+      // fighter — removed from the realm's roster, their body queued for the
+      // Libitinarius. A victory keeps the purse, the XP and the crowd's favor,
+      // plus a small ethical stain for sending its own blood to the sand.
       if (
         fighter.kind === 'beast' ||
         fighter.kind === 'child' ||
@@ -3114,24 +3114,36 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
         fighter.kind === 'slave'
       ) {
         if (!outcome.victory) {
-          let next: CampaignState = {
-            ...campaign,
-            dominance: clamp(campaign.dominance - 2, 0, 100),
-            ethicalScore: clamp(campaign.ethicalScore - 4, -100, 100),
-            markusBriefing: `“${fighter.name} was carried off the sand. The crowd winces — send stronger flesh.”`,
-          };
-          if (fighter.kind === 'spouse' && campaign.spouseState) {
-            const grievance = clamp(campaign.spouseState.grievance + 15, 0, 100);
-            next = {
-              ...next,
-              spouseState: {
-                ...campaign.spouseState,
-                grievance,
-                mood: moodForGrievance(grievance),
-              },
+          // The sand is lethal: a fallen household fighter dies on the card.
+          const cause = 'slain in a spectacle fight on the sand';
+          let next: CampaignState;
+          if (fighter.kind === 'beast') {
+            const withoutBeast = {
+              ...campaign,
+              pets: campaign.pets.filter((p) => p.id !== fighter.id),
+              ...(campaign.activePetId === fighter.id ? { activePetId: null } : {}),
             };
+            next = recordRemains(withoutBeast, {
+              name: fighter.name,
+              kind: 'other',
+              cause,
+            });
+          } else {
+            const consumed = consumeSentient(
+              campaign,
+              fighter.heirId ?? fighter.id,
+              fighter.kind === 'spouse' ? 'spouse' : fighter.kind === 'slave' ? 'slave' : 'heir',
+              cause
+            );
+            next = fighter.kind === 'spouse' ? { ...consumed, spouseState: null } : consumed;
           }
-          return next;
+          return {
+            ...next,
+            dominance: clamp(campaign.dominance - 2, 0, 100),
+            ethicalScore: clamp(campaign.ethicalScore - 8, -100, 100),
+            alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 4 },
+            markusBriefing: `“${fighter.name} fell on the sand and did not rise. The Libitinarius queues the body — the throne's own flesh, paid to the crowd.”`,
+          };
         }
         const next = grantFighterXp(campaign, fighter.kind, fighter.id, ARENA_XP_WIN);
         return {

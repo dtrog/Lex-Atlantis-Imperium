@@ -569,7 +569,7 @@ test('own-fighter spectacle defeats are non-lethal and stain dominance and ethic
   };
   const nation = campaign.nations[0];
 
-  // child_ludus defeat: the heir is carried off, not killed.
+  // child_ludus defeat: the heir dies on the sand — removed and queued for the Libitinarius.
   const childBout = {
     category: 'child_ludus' as const,
     fighter: { kind: 'child' as const, id: heir.id, name: heir.name, heirId: heir.id },
@@ -580,12 +580,16 @@ test('own-fighter spectacle defeats are non-lethal and stain dominance and ethic
   });
   const childLost = { ...childState, phase: 'defeat' as const };
   const afterChild = applyCombatOutcome(campaign, buildCombatOutcome(childLost, campaign));
-  assert.equal(afterChild.dynasty.heirs.length, 1, 'a defeated heir is carried off, not removed');
-  assert.equal(afterChild.dynasty.heirs[0].id, heir.id);
-  assert.equal((afterChild.remains ?? []).length, (campaign.remains ?? []).length, 'no remains queued');
+  assert.equal(afterChild.dynasty.heirs.length, 0, 'a defeated heir is slain on the sand');
+  assert.equal(
+    (afterChild.remains ?? []).length,
+    (campaign.remains ?? []).length + 1,
+    'the body queues for the Libitinarius'
+  );
   assert.equal(afterChild.dominance, clamp(campaign.dominance - 2, 0, 100));
-  assert.equal(afterChild.ethicalScore, clamp(campaign.ethicalScore - 4, -100, 100));
-  assert.match(afterChild.markusBriefing, /carried off the sand/i);
+  assert.equal(afterChild.ethicalScore, clamp(campaign.ethicalScore - 8, -100, 100));
+  assert.equal(afterChild.alignment.tyranny, campaign.alignment.tyranny + 4);
+  assert.match(afterChild.markusBriefing, /did not rise/i);
 
   // spouse_arena defeat: the spouse stays, but grievance rises.
   const spouseBout = {
@@ -600,14 +604,16 @@ test('own-fighter spectacle defeats are non-lethal and stain dominance and ethic
   const afterSpouse = applyCombatOutcome(campaign, buildCombatOutcome(spouseLost, campaign));
   assert.equal(
     afterSpouse.autonomousAgents.some((a) => a.id === spouseAgent.id),
-    true,
-    'a defeated spouse is carried off, not removed'
+    false,
+    'a defeated spouse is slain on the sand'
   );
-  assert.equal(afterSpouse.dynasty.spouseAgentId, spouseAgent.id);
+  assert.equal(afterSpouse.dynasty.spouseAgentId, null);
+  assert.equal(afterSpouse.dynasty.spouseName, null);
+  assert.equal(afterSpouse.spouseState, null, 'the spouse grievance dies with her');
   assert.equal(
-    afterSpouse.spouseState?.grievance,
-    clamp((campaign.spouseState?.grievance ?? 0) + 15, 0, 100),
-    'spouse grievance rises'
+    (afterSpouse.remains ?? []).length,
+    (campaign.remains ?? []).length + 1,
+    'the body queues for the Libitinarius'
   );
   assert.equal(afterSpouse.dominance, clamp(campaign.dominance - 2, 0, 100));
 

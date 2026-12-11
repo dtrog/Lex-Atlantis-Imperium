@@ -1808,7 +1808,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             <p className="font-mono-num text-[10px] uppercase tracking-wider text-[#3EE8D2]">
               {spectacleImperatorPresent ? 'IMPERATOR PRESENT' : 'IMPERATOR ABSENT'} · PURSE{' '}
               {BOUT_PURSES[combat.spectatorBout!.category] ?? 0} DA ·{' '}
-              {isOwnSpectacle ? 'NON-LETHAL CARD' : 'LETHAL CARD'}
+              LETHAL CARD
             </p>
           </div>
           <span className="font-mono-num text-[11px] text-[#C89B54]">
@@ -2002,7 +2002,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                       {spectacleFighterLine}
                     </div>
                     <div className="font-mono-num text-[10px] text-[#A39887] mt-2">
-                      {isOwnSpectacle ? 'Your own blood on the sand — a spectacle card' : 'A lethal card — the sand decides'}
+                      {isOwnSpectacle ? 'Your own blood on the sand — a lethal spectacle card' : 'A lethal card — the sand decides'}
                     </div>
                   </div>
                 )}

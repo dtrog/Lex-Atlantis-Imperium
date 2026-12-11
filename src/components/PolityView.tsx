@@ -4552,7 +4552,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       </div>
                       <p className="text-[10px] leading-snug text-[#C6BAA6]">
                         Your own fighters take the sand in a cinematic spectacle — win for the purse and the
-                        crowd's favor; a loss humiliates the house but is not fatal.
+                        crowd's favor; a loss is fatal — the fighter dies and their body queues for the Libitinarius.
                       </p>
                       {activeBeast && (
                         <button
@@ -4565,7 +4565,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             <span className="font-display text-[11px] font-bold text-[#7CE0C9]">
                               Send {activeBeast.name} to the Beast Hunt
                             </span>
-                            <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 140 DA · NON-LETHAL</span>
+                            <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 140 DA · LETHAL</span>
                           </div>
                           <div className="font-mono-num text-[10px] text-[#F5DBA0]">
                             Fighter: {activeBeast.name} vs 2 wild beasts
@@ -4583,7 +4583,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             <span className="font-display text-[11px] font-bold text-[#7CE0C9]">
                               Send {spouseName} to the Consort's Duel
                             </span>
-                            <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 160 DA · NON-LETHAL</span>
+                            <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 160 DA · LETHAL</span>
                           </div>
                           <div className="font-mono-num text-[10px] text-[#F5DBA0]">
                             Fighter: {spouseName} vs the Retiarius
@@ -4602,7 +4602,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             <span className="font-display text-[11px] font-bold text-[#7CE0C9]">
                               Send {heir.name} to the Child's Trial
                             </span>
-                            <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 90 DA · NON-LETHAL</span>
+                            <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 90 DA · LETHAL</span>
                           </div>
                           <div className="font-mono-num text-[10px] text-[#F5DBA0]">
                             Fighter: {heir.name} vs the arena lion
@@ -4621,7 +4621,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             <span className="font-display text-[11px] font-bold text-[#7CE0C9]">
                               Send {slave.name} to the Slave Games
                             </span>
-                            <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 80 DA · NON-LETHAL</span>
+                            <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 80 DA · LETHAL</span>
                           </div>
                           <div className="font-mono-num text-[10px] text-[#F5DBA0]">
                             Fighter: {slave.name} vs the Murmillo Champion
