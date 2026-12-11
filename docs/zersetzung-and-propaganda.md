@@ -39,7 +39,7 @@
 | **Hiring Actors** | `95 DA` | *Personae conductae* | Paid strangers impersonate friends and clerks |
 | **Simple Sabotage** | `45 DA` | *Sabotagium simplex* | Committees, pedantry, and deliberate friction in every task |
 
-**Psyche Impact (`PSYCHE_HIT`):** Each technique carries a fixed psyche cost — *Intimidation* `10`, *Simple Sabotage* `8`, *Rumor Seeding* `12`, *Discrediting* `14`, *The Dead Bird* / *Social Isolation* `16`, *Character Assassination* `18`, *Relationship Sabotage* `20`, *Pebble Counters* `22`, *Hiring Actors* `26`, *Time Is a Circle* `30` (unknown ids default to `16`). The **`Zersetzung3D`** performance reads the same table through `zersetzungPsycheHit()`, so its overlay and aura can never drift from the engine's actual damage. The overlay prints `PSYCHE −N`; when the performance ends it reads **`WILL FRACTURED`** for hits of `22` or more (Pebble Counters, Hiring Actors, Time Is a Circle) and **`WILL STRAINED`** below that, the aura's final hue is scaled by `hit / 30` (floored at `0.45`), and every new technique restarts the opening phase.
+**Psyche Impact (`PSYCHE_HIT`):** Each technique carries a fixed psyche cost — *Intimidation* `10`, *Simple Sabotage* `8`, *Rumor Seeding* `12`, *Discrediting* `14`, *The Dead Bird* / *Social Isolation* `16`, *Character Assassination* `18`, *Relationship Sabotage* `20`, *Pebble Counters* `22`, *Hiring Actors* `26`, *Time Is a Circle* `30` (unknown ids default to `16`). The **`Zersetzung3D`** performance reads the same table through `zersetzungPsycheHit()`, so its overlay and aura cannot silently drift from the engine's damage. The overlay prints `PSYCHE −N`; when the performance ends it reads **`WILL FRACTURED`** for hits of `22` or more (Pebble Counters, Hiring Actors, Time Is a Circle) and **`WILL STRAINED`** below that, the aura's final hue is scaled by `hit / 30` (clamped to a minimum of `0.45`), and every new technique restarts the opening phase.
 
 ### 3. Target Effects
 Every strike adds **`+3` Shadow** and inscribes a **`Zersetzer`** deed with **`−16` ethical weight**, which feeds Notoriety rather than directly subtracting Ethical Score:
@@ -65,7 +65,7 @@ The **Commissio Securitatis Civitatis** is a playable **Rank 6 office** (`id: 's
 | **Titles** | **Speculator Civitatis** · *Agent of the Commissio Securitatis* |
 | **Prerequisite & Minimums** | `legifer` · Dominance `≥ 55` · Laws `≥ 2` · Missions `≥ 2` |
 | **Fee / Max Ethical Debt / Alignment** | **`250 DA`** · Max Ethical Debt `30` · **`any`** |
-| **Passive Bonus & Quorum** | **`+12` Scheme points** · `+3` Attack · Ordinary **3/5** BFT vote |
+| **Passive Bonus & Quorum** | **`+12` Scheme points** (flat addition to scheme potency, like the skill tree) · `+3` Attack · Ordinary **3/5** BFT vote |
 
 - **Investiture Triggers Markus Takeover:** A successful vote for `speculator` immediately invokes `forceMarkusTakeover` (`polityEngine.ts`): Markus terminates the incumbent companion and installs himself as sole adviser (`markusAttention.takenOver`, idempotent if already taken over). A sovereign who bound Markus directly at character creation has no construct to terminate; the same investiture plays as the pure revelation that he was never provisional.
 - **Standing Panopticon (`stateSecurityEngine.ts`):** While `currentOfficeId === 'speculator'`, `stepStateSecurity` adds **`SPECULATOR_STATE_CONTROL_GAIN = +5` State Control per cycle** (clamped `0–100`) automatically, building the surveillance backdrop for domestic psy-ops and suppressing Opposition (see below); *Zersetzung* drives broken minds into the Insane Asylum ([`docs/family-relationships.md`](family-relationships.md) §VIII).
@@ -136,7 +136,7 @@ flowchart LR
 **Synergies:** `rewriteForeignLaws` is a fixed `+12` spread. The doctrine multipliers live in `spreadDoctrine` (`diplomacyEngine.ts`): `110 DA`, `+18` base spread, ×`1.5` with `Doctrinal Kernel` and ×`1.25` with `Semantic Quarantine`. Pair both with *Vox Atlantis*, Sleeper Cells (§IV.2 below), and `spreadFaith` (`+9` / `+14` spread per `90 DA`, [`docs/eugenics-doctrine.md`](eugenics-doctrine.md)).
 
 ### 1. *Manus Velium* Spy Missions & Brussels
-The Europan Regulatory Directorate operates from **Brussels**. Infiltrate enemy capitals via a contested **Cunning + Stealth/Thievery + Charisma** check against regional regulatory grip:
+The **Brussels Regulatory Coalition** (*Astrid Lindholm*) operates from **Brussels**. Infiltrate enemy capitals via a contested **Cunning + Stealth/Thievery + Charisma** check against regional regulatory grip:
 - **Gather Intelligence:** Unearths the rival faction’s scandal.
 - **Blackmail Politicians:** Converts uncovered intel into DA, influence collapse, and regulatory decay.
 - **Corrective Directive:** Markus Vellus dictates the exact remedy against the faulty official or statute (`markusCorrectiveDirective`).
@@ -160,9 +160,11 @@ Four transnational opposition blocs resist Neo-Roma: **Brussels Regulatory Coali
 ### 1. Targeted Law-Drafting Mechanics
 | Clause | Cost | Direct Target Impact | Ethical Debt (§8.6) |
 | :--- | :---: | :--- | :---: |
-| **§0.6 Edict of Electoral & Civic Disenfranchisement** | `140 DA` | **`−24` Influence**, **`−18` Reg Grip** | `+3` Ethical Debt |
-| **§8.7 Mandatory `_Schuld` Registry Stigmatization** | `110 DA` | **`−18` Influence**, **`−14` Reg Grip**, appends `_Schuld` | `+1` Ethical Debt |
-| **§A.4 AMS Monopoly Seizure & Tariff Override** | `160 DA` | **`−20` Influence**, **`−24` Reg Grip**, **`+120 DA` seized** | `+2` Ethical Debt |
+| **§0.6 Edict of Electoral & Civic Disenfranchisement** | `140 DA` | **`−24` Influence**, **`−14` national Reg Grip** | `+3` Ethical Debt |
+| **§8.7 Mandatory `_Schuld` Registry Stigmatization** | `110 DA` | **`−18` Influence**, **`−11` national Reg Grip**, appends `_Schuld` | `+1` Ethical Debt |
+| **§A.4 AMS Monopoly Seizure & Tariff Override** | `160 DA` | **`−20` Influence**, **`−19` national Reg Grip**, **`+120 DA` seized** | `+2` Ethical Debt |
+
+**Reg Grip scaling:** the direct grip damage (`−18` / `−14` / `−24`) applies to the faction's **base nation** at `round(damage × 0.8)` (`draftTargetedCustomLaw`); the faction itself has no grip stat.
 
 **Scandal Amplification:** An uncovered scandal on a faction leader amplifies targeted law severity by **`+25%`**.
 
@@ -170,7 +172,7 @@ Four transnational opposition blocs resist Neo-Roma: **Brussels Regulatory Coali
 ![Shadow Chancellor Markus Vellus — Leveraging Dossiers in the Shadow Council](../src/assets/images/portrait_markus_vellus_1796062837862.jpg)
 
 Audit off-ledger transfers and §1.9 / §6.2 anomalies (`90 DA`), then exploit along three branches:
-- **Blackmail in Shadows:** Extort **`+180 DA`**, `−18` Influence.
+- **Blackmail in Shadows:** Extort **`+160 DA`**, `−18` Influence.
 - **Publicly Expose (`_Schuld`):** Reduce Influence by the target scandal’s **severity** (`26–32` on the seeded blocs), lower the base nation’s Regulatory Grip, and append `_Schuld` to freeze recovery.
 - **Execute §9.4 Imprisonment Warrant:** Permanently **disenfranchise** the faction, lock regional regulations, and claim **`+10%` Global Dominance**.
 
@@ -231,7 +233,7 @@ Available whenever you hold **Torturer**, **Executioner**, or **Imperator**: aut
 | :--- | :--- |
 | **`wickedness`** | `0–100` — severity and ingenuity of the act |
 | **`deterrence`** | `0–100` — psychological shock broadcast abroad |
-| **`dinariiReward`** | **`150 – 500 DA`** paid to personal purse, scaled by `wickedness` |
+| **`dinariiReward`** | **`150 – 500 DA`** paid to personal purse, computed as `round(150 + wickedness × 2.2)` (sanitized ceiling `500`) |
 | **`ethicalDelta`** | Negative Ethical Score shift applied to the sovereign |
 | **`spreadAbroad`** | Doctrine Spread projected into target nation |
 

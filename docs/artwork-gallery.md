@@ -11,7 +11,7 @@
 ## I. Prolegomena, Fiscus & Civic Mastery (Plates I–IV)
 
 ![The Imperial Fiscus — Denarius Atlantis Vault & Balance Matrix](../src/assets/images/lore_fiscus_treasury.jpg)
-*Plate I — **The Imperial Fiscus** (`lore_fiscus_treasury.jpg`): Denarius Atlantis ledgers, standing upkeep, and the Tabula Debitorum (§A.2 / §8.9).*
+*Plate I — **The Imperial Fiscus** (`lore_fiscus_treasury.jpg`): Denarius Atlantis ledgers, standing upkeep, and the Tabula Debitorum — the imperial debt ledger (§A.2 / §8.9).*
 
 ![Purgatio & the Charter of Clemency](../src/assets/images/lore_benevolence_emancipation.jpg)
 *Plate II — **Purgatio & Clemency** (`lore_benevolence_emancipation.jpg`): Broken chains upon the Basilica steps under Codex Morum (§§M.1–M.11).*
@@ -71,7 +71,7 @@
 *Plate XVI — **Vox Atlantis** (`lore_propaganda.jpg`): The golden sovereign projection spanning the Neo-Roman skyline.*
 
 ![The Panopticon](../src/assets/images/lore_state_control.jpg)
-*Plate XVII — **The Panopticon** (`lore_state_control.jpg`): Every eye of the Forum of Echoes turned upon the citizenry.*
+*Plate XVII — **The Panopticon** (`lore_state_control.jpg`): Every eye of the Forum of Echoes — the civic forum square — turned upon the citizenry.*
 
 ![The Operative Cadre](../src/assets/images/lore_operatives.jpg)
 *Plate XVIII — **The Operative Cadre** (`lore_operatives.jpg`): Standing specialists executing their mandates unseen.*
@@ -242,7 +242,7 @@
 *Plate LXVII — **Frontier Slave Raid** (`lore_slave_raid.jpg`): Captives gathered beyond the limes for *Elevatio* and the pens.*
 
 ![Libertus — Grant of Citizenship](../src/assets/images/lore_libertus.jpg)
-*Plate LXVIII — **Libertus Manumission** (`lore_libertus.jpg`): The Imperator’s seal breaking iron before the Forum of Echoes (§4.1).*
+*Plate LXVIII — **Libertus Manumission** (`lore_libertus.jpg`): The Imperator’s seal breaking iron before the Forum of Echoes — the civic forum square (§4.1).*
 
 ---
 
@@ -338,7 +338,7 @@ Each theater configures a low MIDI tonic (`rootMidi`), classical modal scale (**
 | `combat` | **Cruor** | Phrygian | `40` (E2) | `92 BPM` | Relentless arena drums (`0.90`, `[1,0,1,1,1,0,1,1]`) and Phrygian tension |
 | `council` | **Concilium** | Aeolian | `41` (F2) | `58 BPM` | Heavy Basilica organ (`0.60`), liturgical choir (`0.55`), judicial bell (`0.35`) |
 | `codex` | **Arcana** | Dorian | `43` (G2) | `50 BPM` | Contemplative archival harp (`0.55`) and soft chime accents (`0.40`) |
-| `world3d` | **Orbis** | Aeolian | `36` (C2) | `52 BPM` | Wide geopolitical horizon bed with measured planetary pulse |
+| `world3d` | **Orbis** | Aeolian | `36` (C2) | `52 BPM` | Wide geopolitical horizon bed with measured planetary pulse — pad (`0.50`), choir (`0.35`), harp (`0.30`), drums (`0.20`), bell (`0.25`) |
 | `armory` | **Ferraria** | Phrygian | `38` (D2) | `62 BPM` | Forge-hammer percussion (`0.40`) over dark brass drone |
 | `skills` | **Discipulus** | Dorian | `39` (D#2) | `58 BPM` | Scholarly harp arpeggios (`0.35`) and balanced choir pad |
 

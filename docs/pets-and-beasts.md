@@ -1,6 +1,6 @@
 # Pets, War-Beasts, 3D Combat Allies & the *Legio Superorganico*
 
-> **Codex Classification:** Volumen 9999 (*Amphitheatrum Atlantidis*) · Volumen XIV (*Anima Imperii*) · Menagerie, Splicing & Arena Beasts
+> **Codex Classification:** Volumen 9999 (*Volumen Ultima Initii*) · Volumen XIV (*Anima Imperii*) · Menagerie, Splicing & Arena Beasts
 > **Principium:** *"Atlantidem intrando, pugnare debes."* — §9999.9999 *(Even the Menagerie fights in 3D AP Combat, breeds in the Gene-Vats, and pays tribute to the Throne.)*
 > **Archival Seal:** *Catalogued by the Chancery of Markus Vellus, Magister Umbrae (§2.10), with the Imperial Beastmaster*
 
@@ -14,7 +14,7 @@
 
 ![The Imperial Menagerie — War-Stock Behind Iron](../src/assets/images/lore_menagerie.jpg)
 
-Beasts reside in **Polity → Arena & Menagerie** (`lifeSimEngine.ts`). Every Menagerie card displays **both** a bespoke 2D beast portrait (`getCharacterPortrait('beast', { species })`) and a live 3D rig (`<CharacterStage3D kind="beast" />` with mutation-aware fur, barding, horns, mane, and eye colors). Four classic beasts stand ready within a full roster of **25 beasts** across four bloodlines — each bearing one of six tactical abilities (*Ferocious Maul*, *Shadow Pounce*, *Aquila Talon Swoop*, *Goring Charge*, *Venom Spit*, *Scorching Roar*):
+Beasts reside in **Polity → Arena & Menagerie** (`lifeSimEngine.ts`). Every Menagerie card displays **both** a bespoke 2D beast portrait (`getCharacterPortrait('beast', { species })`) and a live 3D rig (`<CharacterStage3D kind="beast" />` with mutation-aware fur, barding, horns, mane, and eye colors). Four classic beasts stand ready within a full roster of **25 beasts** across four bloodlines — each bearing one of six tactical abilities (*Ferocious Maul*, *Shadow Pounce*, *Aquila Talon Swoop*, *Goring Charge*, *Venom Spit*, *Scorching Roar*); the roster table below names the four classics' abilities explicitly, while the other 21 rows carry species names only:
 
 | Beast | Species | Origin | Cost | HP · ATK · ARM · MOV | Ability |
 | :--- | :--- | :--- | :---: | :---: | :--- |
@@ -38,7 +38,7 @@ Beasts reside in **Polity → Arena & Menagerie** (`lifeSimEngine.ts`). Every Me
 | **Lycanthropy** | The Half-Turned (Lycan Thrall), Fenrir (Werewolf Alpha), Berserk (Werebear), The Pale Ghoul (Lycan Ghoul) |
 | **Myth & Legend** | Gryphon (Griffin), Vermithrax (Wyvern), Cockatrice (Basilisk), Chimera, Lernaean (Hydra), Ignis (Phoenix), Colchis (Colchian Drake) |
 
-- **Pricing & Taming (`adoptOrTameBeast`):** Classic pets cost `65–145 DA` (Molossian Hound → Caspian Panther), while wild, mythic, and lycanthrope stock scales from `130 DA` (Black Mamba) to `450 DA` (Colchian Drake). Wild, mythic, and lycanthrope stock hit hardest while starting at lower loyalty. Paying the DA cost tames/adopts the beast (`+10` loyalty on wild taming) and deploys it as your **active battle companion** (`toggleActiveBeast(null)` stands it down).
+- **Pricing & Taming (`adoptOrTameBeast`):** The four classic roster entries span `65–145 DA` — two house pets (Molossian Hound, Caspian Panther) and two wild classics (Caspian Panther is Nox at `145 DA`; Lupa the Alpine Dire Wolf is wild at `120 DA`) — while wild, mythic, and lycanthrope stock scales from `120 DA` (Lupa) through `130 DA` (Black Mamba) to `450 DA` (Colchian Drake). Wild, mythic, and lycanthrope stock hit hardest while starting at lower loyalty. Paying the DA cost tames/adopts the beast (`+10` loyalty on wild taming) and deploys it as your **active battle companion** (`toggleActiveBeast(null)` stands it down).
 
 ---
 
@@ -47,7 +47,7 @@ Beasts reside in **Polity → Arena & Menagerie** (`lifeSimEngine.ts`). Every Me
 - **Training (`trainBeast`):** **`50 DA`** per drill → **`+1 ATK`**, **`+2 max HP`**, **`+6 loyalty`** (capped at `32 ATK`, `130 max HP`). Training only caps the *gain*: a spliced or exposed beast already above those caps keeps its hard-won stats. Turns an inexpensive hound into a lethal AP flanker inside `CombatArena3D`.
 - **Selective Breeding (`breedBeasts`):** **`250 DA`** for two tamed beasts → spawns a new tamed **hybrid progeny** without consuming the parents:
   - `maxHP = avg(parents) + 4` (cap `130`) · `ATK = avg(parents) + 2` (cap `32`) · `ARM = avg(parents)` · `MOV = max(parents)`.
-  - Inherits one parent’s combat ability and begins at **`70` loyalty**.
+  - Inherits one parent’s combat ability and begins at **`70` loyalty**. The progeny carries an incremented `generation`, so selectively bred hybrids qualify as bred stock for cloning (`generation ≥ 1`) and *Legio Superorganico* membership.
 - **Related breeding:** Closely related stock produces the `inbred` tag: **`70%` blighted** (`−4 ATK`, `−10 HP`) and **`30%` unstable monsters** (stronger, with `monstrous`), altering both 3D appearance and *Ludi Cursus* spectacle.
 
 ---
@@ -56,7 +56,7 @@ Beasts reside in **Polity → Arena & Menagerie** (`lifeSimEngine.ts`). Every Me
 
 ![Venatio — War-Beasts Fighting Alongside the Sovereign](../src/assets/images/lore_venatio.jpg)
 
-Non-AP auto-resolved beast bouts and instant-roll gambling buttons are retired under R4. Instead, your **active tamed beast** deploys directly as an **AP-controlled 3D squad unit** (`pet_<id>`) alongside your Sovereign, AI Companion, and Enlisted Ally across **all five `CombatArena3D` mission types** (*Regula Octava*, *Alley Brawl*, *Gladiator Games*, *Imperial Siege*, and *Assassination*):
+Non-AP auto-resolved beast bouts and instant-roll gambling buttons are retired. Instead, your **active tamed beast** deploys directly as an **AP-controlled 3D squad unit** (`pet_<id>`) alongside your Sovereign, AI Companion, and Enlisted Ally across **all five `CombatArena3D` mission types** (*Regula Octava*, *Alley Brawl*, *Gladiator Games*, *Imperial Siege*, and *Assassination*):
 
 - **3D Rig & Mutation Parity:** `CombatArena3D` maps each beast to its true 3D rig (`arena_lion`, `household_hound`, `panther`, `dire_wolf`) tinted by `beastAppearance(beast)` (mutations, horns, mane, radioactive/genetic/cross-species emissives) and displays its 2D portrait + AP pips on the squad bar.
 - **Autonomous AP Tactics:** the beast deploys as an NPC-controlled squad unit — it spends its own Action Points each turn, closes to range, and fires its combat ability automatically, while your sovereign repositions to flank for **`+35%` Flanking Strike**. Its live attack and max HP are recomputed at deployment from training, splicing, exposure, fitted arena gear, and combat-XP levels.

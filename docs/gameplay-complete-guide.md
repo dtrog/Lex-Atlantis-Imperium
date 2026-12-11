@@ -1,6 +1,6 @@
 # Lex Atlantis: Imperium — Complete Campaign Manual & Schola Skill Tree
 
-> **Codex Classification:** Volumen IV (*Iuribus et Muneribus*) · Volumen 9999 (*Lex Ultima Initii*) · Full Campaign & Schola Operations Manual  
+> **Codex Classification:** Volumen IV (*Iuribus et Muneribus*) · Volumen 9999 (*Volumen Ultima Initii*) · Full Campaign & Schola Operations Manual
 > **Principium:** *"Cum in Imperium Atlantidis acceptus eris, te ipsum probare debes."* — §9999.9999 *(Before you rule Atlantis, you must prove yourself under the Trial of Spirit.)*  
 > **Archival Seal:** *Field manual compiled by the Chancery of Markus Vellus, Magister Umbrae (§2.10)*
 
@@ -18,7 +18,7 @@ From the Title Screen, select **Customize Citizen** to forge your sovereign reco
 
 - **Gender & Imperial Titles:** Choose **Male** (*Dominus / Imperator Atlantis*) or **Female** (*Domina / Imperatrix Atlantis*); council forms of address and dynastic records adapt dynamically.
 - **Archetype & House Sigil:** Choose among four archetypes — *Shadow Arbitrator*, *Imperial Tactician*, *Merchant Magnate*, or *Aether Inquisitor* — and claim your House Sigil (*Aquila*, *Eclipse*, *Scales*, or *Trident*).
-- **Sworn AI Companion (Provisional Chancery Construct):** Bind *Sentinel-IV* (tactical & security), *Justiciar-VII* (jurisprudence & ethics), *Logician-XII* (macro-strategy & systems), or **Markus Vellus** (alignment-neutral shadow counsel). Each AI construct is dispatched provisionally by Markus's Chancery; once your competence reaches the **Tutored** tier (`52+`) or you assume `speculator`, Markus terminates the construct mid-word, locks the companion selector, and seats himself as your sole adviser (§IX).
+- **Sworn AI Companion (Provisional Chancery Construct):** Bind *Sentinel-IV* (tactical & security), *Justiciar-VII* (jurisprudence & ethics), *Logician-XII* (macro-strategy & systems), or **Markus Vellus** (alignment-neutral shadow counsel). Each AI construct is dispatched provisionally by Markus's Chancery; once your competence reaches the **Tutored** tier (`52+`) or you assume `speculator`, Markus terminates the construct mid-word, locks the companion selector, and seats himself as your sole adviser (§IX). The BFT and council seats carry their own serials — e.g. companion *Logician-XII* vs the Audit seat *Logician-IV* and council seat *Logician-IX*; companion *Justiciar-VII* vs the Ethics seat *Justiciar-Prime* — each is its own construct.
 - **2 Defining Traits & Playable Stat Floors:** Pair traits such as *Ascetic Jurist*, *Silver-Tongued*, *Shadow-Fingered*, *Ruthless Machiavellian*, or *Benevolent Steward*. Starting rolled `intellect` and `charisma` are floored at `>= 5` (`PLAYABLE_INTELLECT_FLOOR` / `PLAYABLE_CHARISMA_FLOOR` in `attributes.ts`) so no character roll can permanently soft-lock Courtship or Rank 3+ offices. Raw dice and late-game thresholds live behind an expandable **Advanced Attributes & Dice** toggle.
 - **6 Core Attributes:** `Might (MGT)`, `Agility (AGI)`, `Intellect (INT)`, `Charisma (CHA)`, `Cunning (CUN)`, `Resilience (RES)`.
 - **6 Civic Skills:** `Brawling`, `Stealth/Thievery`, `Persuasion`, `Bartering`, `Forging`, `Jurisprudence`.
@@ -27,8 +27,10 @@ From the Title Screen, select **Customize Citizen** to forge your sovereign reco
 
 | Build | Traits | Starting Ethics | Strategic Playstyle & Standing |
 | :--- | :--- | :---: | :--- |
-| **Valeria Aurelia** *(Female Arbitrator)* | *Ascetic Jurist* + *Silver-Tongued* | `+22` *(Principled)* | Dominates BFT Council votes, formal Audiences, Reform infiltration, and high-affinity marriages. High standing buys pleb trust and access. |
+| **Valeria Aurelia** *(Female Arbitrator)* | *Ascetic Jurist* + *Silver-Tongued* | `+22` *(Righteous)* | Dominates BFT Council votes, formal Audiences, Reform infiltration, and high-affinity marriages. High standing buys pleb trust and access. |
 | **Cassius Umbra** *(Male Inquisitor)* | *Shadow-Fingered* + *Ruthless Machiavellian* | `-35` *(Ruthless)* | Excels at Bazaar theft, *Manus Velium* blackmail, assassination writs, and deterrence. Low standing draws pleb stigma and scrutiny — never a lock on power. |
+
+Starting ethics come from `computeMoralCompass` (trait weights + rolled stats + sigil + companion), so the two builds above assume the stated traits with neutral rolls; the emitted labels are *Righteous* / *Ruthless* / *Unaligned* (`moralStanceLabel`, ±30 thresholds).
 
 ![Imperatrix Sovereign — Ascending the Doctrinal Ladder](../src/assets/images/portrait_imperatrix_heroine.jpg)
 
@@ -63,7 +65,7 @@ Campaign progression is driven deterministically by `deriveProgressionStage(camp
 | **2. `citizen`** | `vetting.completed` (`20%` Dom) | `Polity` (`Overview`, `Citizens`, `Offices`, `Chronicle`), `Skills`, `Armory`, `Codex` | Spend Skill Points, equip gear, fight an **Alley Brawl** (`CombatArena3D`), claim **Vetting Agent** |
 | **3. `magistrate`** | `Rank >= 2` or `Dom >= 26` or `Cycle >= 3` | + `War Table`, `Council`, `3D Imperium`, Polity `Arena` | Build Power Plant, open Research & Trade, petition Laws, launch 3D AP Sieges / Assassinations / Gladiator Games |
 | **4. `domus`** | Courtship, Spouse, Heirs, `Rank >= 3`, or `Dom >= 28` | + Polity `House & Lineage`, `Ludi Cursus` non-combat racing | Court & wed Spouse, register & tutor Heirs (**2D + 3D Character Cards**), train War Beasts |
-| **5. `hegemon`** | `Rank >= 4` or `Dom >= 45` or high shadow/imperial seat | + `Swarms` (`Swarm Board`, `Culturae`), *Wunderwaffen*, *Eugenics*, *Insane Asylum*, *Legio Superorganico*, *Faith* | Command BFT Swarms, *Zersetzung*, *Torture*, and ascend to *Imperator* / *Divus* under §2.10 |
+| **5. `hegemon`** | `Rank >= 4` or `Dom >= 45` or high shadow/imperial seat | + `Swarms` (`Swarm Board`, `Culturae`), *Wunderwaffen*, *Eugenics*, *Insane Asylum*, *Legio Superorganico*, *Faith*, *Servitude*, *Vice*, and the *News Wire* | Command BFT Swarms, *Zersetzung*, *Torture*, and ascend to *Imperator* / *Divus* under §2.10 |
 
 ![Examinator-III — Presiding Over the Trial of Spirit (§9999.9999)](../src/assets/images/portrait_examinator.jpg)
 
@@ -82,7 +84,7 @@ Campaign progression is driven deterministically by `deriveProgressionStage(camp
 
 Open **Polity → Doctrinal Offices & Applications**, select a seat in the left rail, and inspect its dossier (`requiresOfficeId`, minimum Dominance / Laws drafted / Operations, filing fee, Maximum Ethical Debt, and any Alignment Requirement):
 
-1. **Confirm Eligibility:** `checkOfficeEligibility` flags every unmet requirement before the submit button activates. **Alignment (MAC-04):** `wicked` offices (*Executioner*, *Torturer*) require `ethicalScore ≤ −15`; `benevolent` offices (*Diplomat*, *Psychiatrist*) require `ethicalScore ≥ 15`; every other office is `any`. The Imperator's Throne itself is never alignment-gated (§0.5).
+1. **Confirm Eligibility:** `checkOfficeEligibility` flags every unmet requirement before the submit button activates. **Alignment:** `wicked` offices (*Executioner*, *Torturer*) require `ethicalScore ≤ −15`; `benevolent` offices (*Diplomat*, *Psychiatrist*) require `ethicalScore ≥ 15`; every other office is `any`. The Imperator's Throne itself is never alignment-gated (§0.5).
 2. **Write the Candidate Oath & Doctrinal Thesis:** At least **12 characters**, submitted to the Autonomous Council under the office’s `clauseRef`.
 3. **The Five Councillors Vote (`applyForDoctrinalOffice`):**
 
@@ -95,7 +97,7 @@ Open **Polity → Doctrinal Offices & Applications**, select a seat in the left 
 | **Examinator-III** (Vetting) | Trial of Spirit incomplete | §9999.9999 vetting complete |
 
 4. **Quorum & Outcome:** Ordinary offices require **3/5**; the Throne requires **4/5**. The filing fee is deducted on submission. Approval grants **`+5` Dominance** (**`+12`** for the Imperator), adds the seat to `unlockedOfficeIds`, and logs a `council_vote` entry in *Culturae*. Failed votes retain the fee and store all five rationales in `officeApplications` (last 12 preserved).
-5. **Office Re-Assumption & *Speculator* Exception:** Once unlocked, **Assume Active Office** switches seats for a **`50 DA`** administrative fee (`OFFICE_SWITCH_FEE`, MAC-09) without re-voting; re-applying to the seat you already hold is a free no-op. **The State Security Commission (`speculator`) is the lone exception:** a winning vote immediately executes `forceMarkusTakeover` ([`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md) §II).
+5. **Office Re-Assumption & *Speculator* Exception:** Once unlocked, **Assume Active Office** switches seats for a **`50 DA`** administrative fee (`OFFICE_SWITCH_FEE`) without re-voting; re-applying to the seat you already hold is a free no-op. **The State Security Commission (`speculator`) is the lone exception:** a winning vote immediately executes `forceMarkusTakeover` ([`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md) §II).
 
 ### The Legislative Gate — Draft Directly, or Petition Markus (`strategyEngine.ts`)
 
@@ -184,7 +186,7 @@ Defined in `SKILL_TREE` (`src/game/data.ts`) and unlocked via `unlockSkillNode` 
 | :---: | :---: | :--- | :--- |
 | 1 | `1 SP` | **Orator’s Cadence** | `+8%` Scheme Potency |
 | 2 | `1 SP` | **Quorum Wrangler** | `+10%` AMS Trade Yield, `+10` Max HP |
-| 3 | `2 SP` | **Doctrinal Kernel** | `+20%` Scheme Potency, `+15%` AMS Trade Yield |
+| 3 | `2 SP` | **Doctrinal Kernel** | `+20%` Scheme Potency, `+15%` AMS Trade Yield (distinct from the tech-tree node of the same name in [`docs/finance-engine.md`](finance-engine.md) §III) |
 | 4 | `2 SP` | **Whisper Majority** | `+25%` Scheme Potency |
 | 5 | `3 SP` | **Mandate of the Collegium** | `+35%` AMS Trade Yield, `+15` Max HP |
 
@@ -233,7 +235,7 @@ Defined in `SKILL_TREE` (`src/game/data.ts`) and unlocked via `unlockSkillNode` 
 - **Heirs, Tutoring & Ascension:** Welcome heirs, tutor them across 4 doctrines (*Martial*, *Jurisprudence*, *Intrigue*, *Commerce*), designate your *Heres Designatus*, and **Ascend as Generation 2+**.
 - **Free-Will Kinship Debates & Data Drift:** Spouses and heirs carry independent will — ideological clashes ignite Kinship Debates, and neglected heirs suffer automatic behavioral incidents adjudicated by the Throne.
 - **Pets & War Beasts:** Tame Molossian War Hounds, Caspian Panthers, Alpine Dire Wolves, Imperial Falcons, and 21 deeper bloodlines to deploy beside you in **3D Turn-Based AP Combat (`CombatArena3D`)** (see [`docs/pets-and-beasts.md`](pets-and-beasts.md) and [`docs/family-relationships.md`](family-relationships.md)).
-- **Unified 2D + 3D Character Galleries (`CharacterStage3D`):** Every character displayed in the UI — explicitly including **Spouse** (gender-matched) and **every Heir** (gender, `doctrineFocus`, and *Atlantis Mädchen* sash-aware), plus Protagonist, Markus Vellus, Examinator-III, *Imperator Aurelian Prime*, Companions, Citizens/Candidates, Slaves, Prisoners, Asylum Inmates, Operatives, Nation/Rival Leaders, and Beasts — renders both a bespoke 2D portrait and a live 3D rig blitted from one shared offscreen `WebGLRenderer` (`characterSnapshotRenderer.ts`) so zero WebGL context exhaustion occurs.
+- **Unified 2D + 3D Character Galleries (`CharacterStage3D`):** Every character displayed in the UI — explicitly including **Spouse** (gender-matched) and **every Heir** (gender, `doctrineFocus`, and *Atlantis Mädchen* sash-aware), plus Protagonist, Markus Vellus, Examinator-III, *Imperator Aurelian Prime*, Companions, Citizens/Candidates, Slaves, Prisoners, Asylum Inmates, Operatives, Nation/Rival Leaders, and Beasts — renders both a bespoke 2D portrait and a live 3D rig blitted from one shared offscreen `WebGLRenderer` (`characterSnapshotRenderer.ts`). The single shared context bounds — but does not eliminate — GPU context pressure: every visible card round-robins through one fixed `320×400` snapshot buffer, so dense grids repaint each card every Nth frame and large cards upscale from that buffer.
 
 ---
 
@@ -261,6 +263,15 @@ Deploy your **retinue** — the Sovereign and their Sworn AI Companion lead, joi
 1. **Move & Position:** Select `Move` and click any highlighted reachable 3D tile (`getReachableTiles`), claiming `high_ground` (`+25%` dmg, `+1` range) or Flanking (`+35%` dmg).
 2. **Companion Guidance & Swarm Overwatch:** Trigger **Companion Guidance** (`+25%` squad damage + marks target **EXPOSED**) and **Swarm Overwatch** when a task force is deployed.
 3. **Prime & Detonate:** Cast **Aether Arc** (`Volt`) applying **`CHARGED`**, then strike with **Promethium Flame** (`Pyro`) → triggers **OVERLOAD DETONATION (`1.55×` damage + `14` AoE splash)** across adjacent foes! (Full 3D terrain & combo matrix in [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md) §VI.)
+
+**The Combat Contract (`combatEngine.ts`):**
+
+- **Damage:** `raw = ability.baseDamage + round(attacker.attack × 0.45)`, then situational multipliers — High Ground `×1.25`, Flanking `×1.35`, Cover `×0.7`, Exposed `×1.25`, Companion Buff `×1.25`, `Volt` cast from an `aether_conduit` tile `×1.2` — then the combo factor `×(comboMultiplier × (1 + comboBonus%/100))`. Mitigation: `damage = max(4, raw − target.armor)`; the **THERMAL SHATTER** combo ignores armor.
+- **Action Points:** the Sovereign has `min(6, 2 + floor(level/3))` AP; the Sworn Companion has `2`; enemies have `2`. Every ability spends its `apCost` from `COMBAT_ABILITIES` (cast via keys `1`–`4`).
+- **Movement:** one move per turn within the unit's `moveRange`, costing **no** AP (a per-turn `hasMoved` flag); reachable tiles come from `getReachableTiles`.
+- **Shield:** units carry shield points that absorb incoming damage before HP (e.g. Companion `12`, Vetting Proctor `8`).
+- **Stun:** the **SUPERCONDUCT** combo applies `stunned` — a stunned unit cannot move or act on its turn.
+- **Turns:** strictly alternating; `Space` ends the turn and the enemy AI executes its staggered moves.
 
 ---
 
@@ -296,6 +307,8 @@ score = dominance
       + min(15, laws) × 1.2
       + min(10, gladiatorWins) × 1.0
 ```
+
+`deeds` counts every deed-ledger entry — merciful acts included; `laws` counts enacted laws plus imperial dictates.
 
 where `laws` = enacted laws + Imperial Dictates (`imperialDictates.length + enactedLawIds.length`) — **not** Laws Drafted (`lawsDrafted`).
 
@@ -358,7 +371,7 @@ All 3D set-pieces plus **`CombatArena3D`**, **`ImperiumWorld3DView`**, and **`Ci
 | `DictateEmblem` | Imperial Dictates | `BellumTotaleEmblem` | Total War |
 
 ### 4. Contextual UI & Engine Stage Gating (`progressionGuide.ts`, `actionGating.ts`, `access.ts`)
-Un-unlocked tabs, sub-tabs, and invalid actions are omitted from the DOM (`canAccessStageFeature`, `canAccessStageTheater`) and enforced at engine/save-load boundaries (`canPerformStageGatedAction`, `canLaunchCombatMission`, `coerceSavePayload`):
+Locked tabs, sub-tabs, and invalid actions are omitted from the DOM (`canAccessStageFeature`, `canAccessStageTheater`) and enforced at engine/save-load boundaries (`canPerformStageGatedAction`, `canLaunchCombatMission`, `coerceSavePayload`):
 - **Genetic Experiment (Slaves):** Shown only at `hegemon` while holding **Eugenicist** or **Imperator**.
 - **Splice Genetics / Hybrid-Breed (Beasts):** Shown once **Genetic Splicing** is researched (ungated by alignment).
 - **Asylum Experiment:** Shown only while holding **Psychiatrist** (or **Imperator**) when inmates exist.

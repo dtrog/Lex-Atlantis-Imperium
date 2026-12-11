@@ -20,6 +20,8 @@ Under **§A.1 (*Valor Per Servitium*)** and **§A.2 (*Denarius Atlantis*)**, imp
 | **1 *Umbrae*** | *Aureus* (gold character capital) | Earned through sacrifice and shadow endurance |
 | **1 *Veritas*** | *Fuscus* (bronze ethical token) | Awarded for verified, high-value truth |
 
+(The Penalty Equivalent column records the settlement-credit form each provenance tier maps to under §A.9/§5.2, the cumulative-penalty doctrine.)
+
 The AMS Treasury apportions public inflows under **§A.5 (*Divisio Aerarii*)** — **40%** Strategic Defense, **30%** Research & Semantic Infrastructure, **20%** Social Redistribution, **10%** Contingency Reserves (`AMS_CANONICAL_ALLOCATION` in `src/game/optimizedCodex.ts`) — fed by the **5% semantic tax (§A.7)** on all trade corridors and audited by the *Concilium Integritatis* (**§A.8**). Behind the veil, *Concilium Umbrae* (**§2.10**) channels covert Chancery surpluses under **§A.10 (*Shadow Treasury*)** (`AMS_REVISED_ALLOCATION`: **50%** Strategic & Covert Operations, **25%** Mimetic & Cultural Warfare [§14.3], **15%** Systemic Dependency Projects [§13.6], **10%** Internal Civic Merit [§A.6]).
 
 ### 1. Personal Purse vs. State Fiscus (`financeEngine.ts`)
@@ -67,13 +69,21 @@ $$\text{imperialTreasury}_{t+1} = \text{clamp}(\text{imperialTreasury}_t + \text
 
 ![Sanctuarium Aetheris — Subterranean Compute & Power Cathedral](../src/assets/images/lore_sanctuary_aether_1796066304415.jpg)
 
-Every strategic civilization engine runs **100% deterministically and LLM-free**:
+Every strategic civilization engine runs **deterministically and LLM-free** (unit-tested in `diplomacyEngine.test.ts`):
 
 - **Starting Reserve:** Every campaign initializes with **`60 Energy`**.
-- **Five Power-Plant Tiers (`expandPowerPlant`):** Progresses from Tier 1 **Aether Coil** (buildable after the Trial of Spirit; exposed from the `magistrate` stage onward) through Tier 5 **Singularity Spire** (**Tiers 2–5** are office-gated to the **Scientist** at Rank 4 or **Imperator** at Rank 7).
+- **Five Power-Plant Tiers (`expandPowerPlant`, `POWER_PLANT_TIERS`):** Tier 1 **Aether Coil** is buildable after the Trial of Spirit (exposed from the `magistrate` stage onward); **Tiers 2–5** are office-gated to the **Scientist** at Rank 4 or **Imperator** at Rank 7.
+
+| Tier | Plant | Cost (`DA`) | Output | Tech Gate |
+| :---: | :--- | :---: | :---: | :--- |
+| `1` | Aether Coil | `180` | `20` | — |
+| `2` | Promethium Reactor | `320` | `45` | — |
+| `3` | Void Furnace | `560` | `85` | `promethium_bloom` |
+| `4` | Quantum Cradle | `900` | `140` | `quantum_gate` |
+| `5` | Singularity Spire | `1400` | `220` | `quantum_gate` |
 - **Output Multipliers (applied when a plant is built):** `promethium_bloom` adds **`+50%`** and `quantum_gate` **`+30%`** to a new plant's stored output; `aether_condenser` instead grants **`+25` energy to the stockpile whenever a plant is constructed** (it is not a per-cycle output bonus), and `quantum_gate` also adds **`+2` energy/cycle** to the grid.
 - **Per-Cycle Accrual (`accrueEnergy`):** Adds **`totalOutput / 5`** to `energyStockpile`, capped at **`300`** (`500` with `void_capacitor`).
-- **Five-Year Plans (`startFiveYearPlan` / `investInFiveYearPlan` / `completeFiveYearPlan`):** Commit **Promethium** toward **Energy Sovereignty** (`−15%` Promethium/Aether prices, `+150` AMS Treasury, `+Dominance`) or **Aether Cores** toward **Wunderwaffen Research** (automated super-weapon grant + `+Dominance`), codified under **§17.4**, **§2.16**, and **§18.5**.
+- **Five-Year Plans (`startFiveYearPlan` / `investInFiveYearPlan` / `completeFiveYearPlan`):** Starting a plan costs a **`200 DA`** fee; each cycle you may invest **1–10 Promethium/Aether units at `+8` progress per unit** while the plan also accrues **`+4` passive progress/cycle**. Completion of **Energy Sovereignty** grants `−15%` Promethium/Aether prices, `+150` AMS Treasury, and **`+6` Dominance**; completion of **Aether Cores → Wunderwaffen Research** grants an automated super-weapon and **`+8` Dominance** (unblocking the next tech-gated weapon), codified under **§17.4**, **§2.16**, and **§18.5**.
 - **Infrastructure Defense (`infrastructureThreats.ts`):** On threatened cycles enemy operators may sabotage a plant (output halved) or breach a data sanctuary (**up to `20` energy, `−2` Dominance**); a **Scientist** or **Imperator** may `fortifyInfrastructure` for **`120 DA`**, repairing sabotage and suppressing attacks for **`6` cycles**.
 
 ![The Five-Year Plan — Industrial Mobilization & Energy Independence](../src/assets/images/lore_five_year_plan.jpg)
@@ -91,19 +101,19 @@ Research is permanent, non-refundable, funded jointly by **DA + Energy**, and su
 | **Vivarium** | *Vivarium Imperii* | Genetic splicing, monstrosity & husbandry (`Monstrum Forge`, *Ludi Monstrorum*, bio-weapons) |
 | **Wunderwerk** | *Officina Mirabilis* | Super-weapon engineering (`Donnergeschütz`, `Aetherspitze`, `Koloss`, `Chronos-Anker`) |
 
-| Node | Lane | Tier | Prerequisite(s) | Exact Effect / Unlock |
-| :--- | :--- | :---: | :--- | :--- |
-| **Aether Condenser** | Aether Grid | `1` | — | `+25` energy to the stockpile when a power plant is built |
-| **Doctrinal Kernel** | Lex Machine | `1` | — | `+50%` doctrine spread; unlocks **Schattenlegion** |
-| **Genetic Splicing** | Vivarium | `1` | — | Beast Lab splicing & sentient hybrids |
-| **Promethium Bloom** | Aether Grid | `2` | `Aether Condenser` | `+50%` power-plant output |
-| **Monstrum Forge** | Vivarium | `2` | `Genetic Splicing` | *Ludi Monstrorum*, spliced-slave entrants, bio-weapons |
-| **Wunderwaffe Ballistics** | Wunderwerk | `2` | `Promethium Bloom` | **Donnergeschütz**; `+10%` Wunderwaffe dominance |
-| **Void Capacitor** | Aether Grid | `3` | `Promethium Bloom` | Raises energy cap from `300` to **`500`** |
-| **Semantic Quarantine** | Lex Machine | `3` | `Doctrinal Kernel` | `+25%` doctrine spread (stacks); unlocks **Traumchor** |
-| **Quantum Gate** | Aether Grid | `4` | `Void Capacitor` | `+30%` plant output, `+2` energy/cycle; unlocks **Wolkengrab** |
-| **Aether Phase** | Wunderwerk | `4` | `Quantum Gate` **+** `Wunderwaffe Ballistics` | `+15%` Wunderwaffe dominance; **Aetherspitze**, **Chronos-Anker** |
-| **Apotheosis Engine** | Wunderwerk | `5` | `Quantum Gate` **+** `Monstrum Forge` | `+25%` Wunderwaffe dominance; **Koloss von Atlantis** |
+| Node | Lane | Tier | Prerequisite(s) | Cost (`DA` / `En`) | Exact Effect / Unlock |
+| :--- | :--- | :---: | :--- | :---: | :--- |
+| **Aether Condenser** | Aether Grid | `1` | — | `120 / 20` | `+25` energy to the stockpile when a power plant is built |
+| **Doctrinal Kernel** | Lex Machine | `1` | — | `260 / 40` | `+50%` doctrine spread; unlocks **Schattenlegion** |
+| **Genetic Splicing** | Vivarium | `1` | — | `340 / 90` | Beast Lab splicing & sentient hybrids |
+| **Promethium Bloom** | Aether Grid | `2` | `Aether Condenser` | `220 / 60` | `+50%` power-plant output |
+| **Monstrum Forge** | Vivarium | `2` | `Genetic Splicing` | `380 / 110` | *Ludi Monstrorum*, spliced-slave entrants, bio-weapons |
+| **Wunderwaffe Ballistics** | Wunderwerk | `2` | `Promethium Bloom` | `300 / 80` | **Donnergeschütz**; `+10%` Wunderwaffe dominance |
+| **Void Capacitor** | Aether Grid | `3` | `Promethium Bloom` | `380 / 120` | Raises energy cap from `300` to **`500`** |
+| **Semantic Quarantine** | Lex Machine | `3` | `Doctrinal Kernel` | `320 / 80` | `+25%` doctrine spread (stacks); unlocks **Traumchor** |
+| **Quantum Gate** | Aether Grid | `4` | `Void Capacitor` | `620 / 240` | `+30%` plant output, `+2` energy/cycle; unlocks **Wolkengrab** |
+| **Aether Phase** | Wunderwerk | `4` | `Quantum Gate` **+** `Wunderwaffe Ballistics` | `620 / 240` | `+15%` Wunderwaffe dominance; **Aetherspitze**, **Chronos-Anker** |
+| **Apotheosis Engine** | Wunderwerk | `5` | `Quantum Gate` **+** `Monstrum Forge` | `900 / 360` | `+25%` Wunderwaffe dominance; **Koloss von Atlantis** |
 
 Tier 4–5 Wunderwerk nodes enforce dual-lane **`requiresAll` convergence** validated explicitly by `researchTech`.
 
@@ -115,18 +125,18 @@ Tier 4–5 Wunderwerk nodes enforce dual-lane **`requiresAll` convergence** vali
 
 Each *Wunderwaffe* is developed with DA + Energy (gated to the **Imperator** or an imperial mandate) and **deployed once** against a foreign power permanently:
 
-| Weapon | Branch | Tech Gate | Exact Strategic Impact on Target |
-| :--- | :--- | :--- | :--- |
-| **Sonnengewehr** *(Sun Gun)* | Solar | — *(starter)* | **Subjugates:** `−40` stability, `−30` grip, `+14` dominance, `+25` doctrine |
-| **Donnergeschütz** *(Thunder Cannon)* | Ballistic | `Wunderwaffe Ballistics` | **Subjugates:** `−35` stability, `−35` grip, `+12` dominance, `+18` doctrine |
-| **Peststurm** *(Plague Storm)* | Bio | `Monstrum Forge` | **Weakens:** `−30` stability, `−15` grip, `+20` doctrine, `+8` dominance |
-| **Schattenlegion** *(Shadow Legion)* | Psych | `Doctrinal Kernel` | **Destabilizes:** `−25` stability, `−20` grip, `+40` doctrine, `+10` dominance |
-| **Aetherspitze** *(Aether Spire)* | Void | `Quantum Gate` **+** `Aether Phase` | **Subjugates:** `−45` stability, `−40` grip, `+16` dominance, `+30` doctrine |
-| **Fleischgarten** *(Flesh Garden)* | Bio | `Monstrum Forge` | **Terror:** `−35` stability, `−20` grip, `+15` doctrine, **`+18` Arena Fervor**, `+11` dominance |
-| **Traumchor** *(Dream Choir)* | Psych | `Semantic Quarantine` | **Pacifies:** `−30` stability, `−25` grip, **`+50` doctrine**, `+9` dominance |
-| **Wolkengrab** *(Cloud Grave)* | Void | `Quantum Gate` | **Cyber Strike:** `−30` stability, **`−50` grip**, `+10` doctrine, `+8` dominance |
-| **Koloss von Atlantis** *(Bio-Titan)* | Bio | `Monstrum Forge` **+** `Apotheosis Engine` | **Catastrophic Subjugation:** `−55` stability, `−35` grip, `+20` doctrine, `+20` dominance, **`+12` Arena Fervor** |
-| **Chronos-Anker** *(Time Anchor)* | Chronal | `Aether Phase` | **Subjugates:** `−50` stability, `−45` grip, **`+22` dominance**, `+25` doctrine |
+| Weapon | Branch | Tech Gate | Cost (`DA` / `En`) | Exact Strategic Impact on Target |
+| :--- | :--- | :--- | :---: | :--- |
+| **Sonnengewehr** *(Sun Gun)* | Solar | — *(starter)* | `900 / 300` | **Subjugates:** `−40` stability, `−30` grip, `+14` dominance, `+25` doctrine |
+| **Donnergeschütz** *(Thunder Cannon)* | Ballistic | `Wunderwaffe Ballistics` | `1200 / 420` | **Subjugates:** `−35` stability, `−35` grip, `+12` dominance, `+18` doctrine |
+| **Peststurm** *(Plague Storm)* | Bio | `Monstrum Forge` | `700 / 180` | **Weakens:** `−30` stability, `−15` grip, `+20` doctrine, `+8` dominance |
+| **Schattenlegion** *(Shadow Legion)* | Psych | `Doctrinal Kernel` | `1000 / 260` | **Destabilizes:** `−25` stability, `−20` grip, `+40` doctrine, `+10` dominance |
+| **Aetherspitze** *(Aether Spire)* | Void | `Quantum Gate` **+** `Aether Phase` | `1500 / 560` | **Subjugates:** `−45` stability, `−40` grip, `+16` dominance, `+30` doctrine |
+| **Fleischgarten** *(Flesh Garden)* | Bio | `Monstrum Forge` | `1300 / 480` | **Terror:** `−35` stability, `−20` grip, `+15` doctrine, **`+18` Arena Fervor**, `+11` dominance |
+| **Traumchor** *(Dream Choir)* | Psych | `Semantic Quarantine` | `1100 / 380` | **Pacifies:** `−30` stability, `−25` grip, **`+50` doctrine**, `+9` dominance |
+| **Wolkengrab** *(Cloud Grave)* | Void | `Quantum Gate` | `1000 / 340` | **Cyber Strike:** `−30` stability, **`−50` grip**, `+10` doctrine, `+8` dominance |
+| **Koloss von Atlantis** *(Bio-Titan)* | Bio | `Monstrum Forge` **+** `Apotheosis Engine` | `1800 / 700` | **Catastrophic Subjugation:** `−55` stability, `−35` grip, `+20` doctrine, `+20` dominance, **`+12` Arena Fervor** |
+| **Chronos-Anker** *(Time Anchor)* | Chronal | `Aether Phase` | `2000 / 800` | **Subjugates:** `−50` stability, `−45` grip, **`+22` dominance**, `+25` doctrine |
 
 - **Additive Potency:** `1 + 0.10 + 0.15 + 0.25` (*Wunderwaffe Ballistics* / *Aether Phase* / *Apotheosis Engine*), yielding `round(weapon.dominance × potency)` (max `1.5×`).
 - **Bio-Arena Coupling:** *Peststurm*, *Fleischgarten*, and *Koloss von Atlantis* surge **Arena Crowd Fervor**, amplifying Amphitheatrum purses.
@@ -176,18 +186,18 @@ Each *Wunderwaffe* is developed with DA + Energy (gated to the **Imperator** or 
 
 ### 2. The Six Standing Mission Templates & Lifecycle
 
-| Template | Issuer | Numbered Objectives |
-| :--- | :---: | :--- |
-| **The Leash of Threat** | Imperator (`IMP`) | Spread doctrine to `2` nations · plant a sleeper cell |
-| **The Iron Writ** | Imperator (`IMP`) | Raise Dominance by `+8%` · subjugate a nation |
-| **The Quiet Ledger** | Markus Vellus (`MV`) | Reduce Opposition by `−12%` · hold Ethical Debt `≤ 12` |
-| **The Seeded Word** | Markus Vellus (`MV`) | Spread the Lex to `3` nations · keep treasury `≥ 600 DA` |
-| **The Fanged Legio** | Imperator (`IMP`) | Muster a legion-ready beast · field an Operative |
-| **The Replenished Fisc** | Markus Vellus (`MV`) | Hold `1,200 DA` · keep hostile nations `≤ 2` |
+| Template | Issuer | Numbered Objectives | Reward (`DA`) | Refuse Opposition |
+| :--- | :---: | :--- | :---: | :---: |
+| **The Leash of Threat** | Imperator (`IMP`) | Spread doctrine to `2` nations · plant a sleeper cell | `700` | `+6` |
+| **The Iron Writ** | Imperator (`IMP`) | Raise Dominance by `+8%` · subjugate a nation | `900` | `+8` |
+| **The Quiet Ledger** | Markus Vellus (`MV`) | Reduce Opposition by `−12%` · hold Ethical Debt `≤ 12` | `600` | `+5` |
+| **The Seeded Word** | Markus Vellus (`MV`) | Spread the Lex to `3` nations · keep treasury `≥ 600 DA` | `650` | `+4` |
+| **The Fanged Legio** | Imperator (`IMP`) | Muster a legion-ready beast · field an Operative | `800` | `+6` |
+| **The Replenished Fisc** | Markus Vellus (`MV`) | Hold `1,200 DA` · keep hostile nations `≤ 2` | `500` | `+5` |
 
-**Lifecycle:** **Accept** (tracks live on Polity banner) · **Refuse** (immediate Opposition penalty) · **Complete** (DA + Dominance payout) · **Fail** (deadline penalty) · **Acknowledge** (clears slot for next mandate). Accepting a mandate also confers its `requiredAuthorityOffice` (Agens in Umbris → `custos_umbrae`; The Iron Writ → `imperator`) until completion/failure/deadline; acknowledging revokes it.
+**Lifecycle:** **Accept** (tracks live on Polity banner) · **Refuse** (immediate Opposition penalty) · **Complete** (DA + Dominance payout) · **Fail** (deadline penalty) · **Acknowledge** (clears slot for next mandate). Accepting a mandate also confers its `requiredAuthorityOffice` (**The Leash of Threat** → `custos_umbrae`; **The Iron Writ** → `imperator`) until completion/failure/deadline; acknowledging revokes it.
 
-- **Auto-Appearing Standing Mandates (`Council → Standing Mandates`):** Alongside threat-triggered briefings, each global cycle generates **Standing Mandates** directly from the geopolitical board — **War Table** sieges, **Markus Vellus** assassinations, and **IAC** watchman strikes — while live news headlines map automatically to target nations (`AI Regulation → assassination`, `Geopolitics/Compute → siege`).
+- **Auto-Appearing Standing Mandates (`Council → Standing Mandates`):** Alongside threat-triggered briefings, each global cycle generates **Standing Mandates** directly from the geopolitical board — **War Table** sieges, **Markus Vellus** assassinations, and **IAC** (Imperial Advisory Council) watchman strikes — while live news headlines map automatically to mission approaches: `AI Regulation` → law (→ *Statutory Nullification Writ*, a **sabotage** mission), `Compute & Trade` → blackmail (→ *Scandal Leverage Operation*, an **assassination** mission), and other categories → warfare when the local garrison is strong enough (→ *Total War Siege*), else sabotage.
 
 ### 3. Free-Text News Missions (`missionPlannerEngine.ts`)
 When live geopolitical news arrives on the **War Table**, draft your operational plan in free text. `assessMissionPlan` scores your live campaign capabilities alongside tactical prose:

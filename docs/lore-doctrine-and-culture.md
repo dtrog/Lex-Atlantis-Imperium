@@ -35,7 +35,7 @@ Derived faithfully from `public/assets/aistudio/system_prompt_default_0f45475a.t
 | **Volumen XVI** | *De Speculo Aeterno* | The *Speculum Mentis* Eternal Mirror (**§16.1**), the *Sanctum Umbrale*, and the Trial of Resonance |
 | **Volumen XVII** | *De Ambitionibus Imperialibus* | The *Lingua Atlantea* forge (**§17.1**), the `_alienus` initiation, Five-Year Plans (**§17.4**), and *Proiectum Manhattanense* |
 | **Volumen XVIII** | *De Speculatoribus et Vigilibus* | The *Commissio Securitatis Civitatis* (**§18.1**), *Prima Speculatrix* Elara Vance, and the *Petitio Atra* |
-| **Volumen XIX** | *Cadra Operativa* | The Operative Cadre (**§19.1**) and eight playable dictates covering interrogation, decomposition, sabotage, memetic operations, civic reform, and the Praetorian Watch |
+| **Volumen XIX** | *Cadra Operativa* | The Operative Cadre (**§19.1**) and seven playable dictates covering interrogation, decomposition, sabotage, memetic operations, civic reform, and the Praetorian Watch |
 | **Volumen 9999** | *Volumen Ultima Initii* | **§9999.9999** *Final Law, First Entry* — Trial of Spirit (Ethical Confrontation, Doctrinal Understanding, Loyalty Inquiry, Moral Character) and the eight *Regulae Gladiatorum Sodalitas*, culminating in **Regula Octava** (*"If this is your first time at Gladiatorum Sodalitas, you have to fight"*) |
 | **AMS** | *Atlantis Monetary System* | **§§A.1–A.9** *Denarius Atlantis* (*Atri* / *Argenteus*, *Umbrae* / *Aureus*, *Veritas* / *Fuscus*), *Liber Echoorum*, Ban on Speculation (**§A.4**), **40/30/20/10** Canonical Public Split (**§A.5**), **50/25/15/10** *Concilium Umbrae* Shadow Treasury Reallocation (**§A.10**), 5% Semantic Tax (**§A.7**). **§A.2**: donation of Denarius outranks possession and counts highest in the judgement of character — the doctrinal root of the Pragmatic Tithe |
 | ***Codex Morum*** | *Ethical Behavior Manual* | **§§M.1–M.11** Voluntary ethical conduct **subordinate and advisory** (**§M.7** *Lex Subordinationis Morum*, *"Ethica voluntaria, lex suprema"*): Civic Courtesy, Fairness, Truth & Protective Obfuscation (**§M.3**), Humility (*Potentia dubitationem exiget*, **§M.4**), Stewardship (**§M.5**), Citizen Mediation (**§M.9**), Irony Principle (**§M.10**), Law of Dual Ethics (**§M.11**) |
@@ -50,8 +50,9 @@ The *Lex Atlantis* is not a sentiment with a crown bolted on; it is a **precisio
 - **§A.2 *Denarius Atlantis* — The Pragmatic Tithe:** Donation outranks possession in the judgement of character. The **Pragmatic Tithe** extends that highest reputational reward equally to civic alms and official bribery (`0.4` ethical score per `DA`) — loyalty purchased, never sin.
 - **§2.10 *Concilium Umbrae* — The Shadow Chancery:** Markus Vellus is the permanent *Magister Umbrae* ruling from behind the veil. Provisional AI companions (*Sentinel-IV*, *Justiciar-VII*, *Logician-XII*) are Chancery vetting constructs; early-game **Imperator Aurelian Prime** and late-game player **Imperator / Divus** mantles alike sit upon the Public Sovereign Throne while Markus retains the master ledger, Shadow Treasury (§A.10), Witness Chain (§5.3), and iron keys. Markus judges deniability, efficiency, and leverage — never kindness. **§10 *Lex Ultima*** licenses the ultimate telos: the creed universal, the world enslaved, the visible sovereign crowned *Divus* while the Chancery governs unseen.
 
-![Concilium Umbrae — Shadow Governance Architecture](../src/assets/images/diagram_shadow_rule.jpg)
 - **§8.6–8.8 — Reputational Teeth:** `_Schuld`, `_Culpa`, and Ethical Debt remain real reputational and legal burdens across ledgers until cleansed via *Purgatio* (**§8.6**) or repaid under **§8.12 (*Lex Ordinis Debiti*)** — they simply cannot restrain the Imperator’s hand.
+
+![Concilium Umbrae — Shadow Governance Architecture](../src/assets/images/diagram_shadow_rule.jpg)
 
 ---
 

@@ -1,6 +1,6 @@
 # The Amphitheatre Economy — 3D AP Gladiator Games, Professions of Blood, *Atlantis Mädchen* & *Ludi Cursus*
 
-> **Codex Classification:** Volumen 9999 (*Regulae Gladiatorum Sodalitas*) · Volumen XIV (*Anima Imperii*) · Spectacle, Genetics & Chariot Racing
+> **Codex Classification:** Volumen 9999 (*Volumen Ultima Initii*) · Volumen XIV (*Anima Imperii*) · Spectacle, Genetics & Chariot Racing
 > **Principium:** *"Atlantidem intrando, pugnare debes."* — §9999.9999 *(Coin, genetics, and tactical blood on the 3D Arena sand.)*
 > **Archival Seal:** *Audited by the Chancery of Markus Vellus, Magister Umbrae (§2.10), Patron of the Imperial Box*
 
@@ -38,13 +38,13 @@ flowchart LR
 ### 1. Squad Deployment & Rewards (`combatEngine.ts`)
 
 - **Launch Gate:** Unlocked at Stage 3 (`magistrate`+) via **Polity → Arena → Enter Gladiator Games** (`missionType: 'gladiator_games'`).
-- **Spectator Sands (Watch Without Fighting):** **Polity → Arena → "Watch the Sands — Retinue Fights Without You"** launches a spectator `gladiator_games` engagement — the sovereign stays in the stands while the beast, slave fighter, battle ally, and enlisted professionals resolve every turn themselves in `CombatArena3D`, exactly like watching a *Ludi Cursus* race. The throne earns no personal XP, loot, or materials; the fighters keep their XP, contracts settle, and victory still counts toward `gladiatorWins`. The button is disabled until at least one fighter is ready (tamed beast, battle ally, enlisted consort/heir, or slave).
+- **Spectator Sands (Watch Without Fighting):** **Polity → Arena → "Watch the Sands — Retinue Fights Without You"** launches a spectator `gladiator_games` engagement — the sovereign stays in the stands while the beast, slave fighter, battle ally, and enlisted professionals resolve every turn themselves in `CombatArena3D`, exactly like watching a *Ludi Cursus* race. The throne earns no personal XP, loot, or materials; the fighters keep their XP, contracts settle, and victory still counts toward `gladiatorWins`. Until at least one fighter is ready (tamed beast, battle ally, enlisted consort/heir, or slave) the button stays `disabled` — an exception to the corpus's usual DOM-omission rule, because the card itself remains visible so the player can see what it offers.
 - **Ridicule Bouts (Send Someone Else to the Sand):** Four lethal spectator cards throw an involuntary fighter onto the sand — resolved as a **cinematic spectacle** in `CombatArena3D` (`spectacle` mode: no tactical grid, no AP HUD, no ability dock — the fighters clash and fall on their own like a *Ludi Cursus* race replay):
   - ***Ludi Asyli* (purse 110 DA):** the first institutionalized asylum inmate faces two starved wolves and a retiarius.
   - ***Ludi Captivorum* (purse 200 DA):** the first war captive is handed a blade against a Barbarian Champion, a Rival Captive, and the Executor.
   - ***Ludi Unterkind* (purse 60 DA):** if a daughter is enrolled in the **Atlantis Mädchen**, *your* Mädchen takes the sand for her **first kill** against the first branded UNTERKIND orphan — she earns combat XP and the purse, and the child dies. Without a Mädchen, the Unterkind is the one thrown to the sand against a Mädchen cadet and a retiarius trident-master.
   - ***Supplicium Gallinaceum* (purse 120 DA):** the first available condemned body (asylum inmate, then war captive, then Unterkind) is dressed in feathers and staked out among two starved cockerels and a battle-fed rooster. The oldest humiliation on the sand — and still lethal.
-  - These cards are **lethal**: if the fighter falls, they are removed from the realm's roster and their body queues for the **Libitinarius** (`recordRemains`), costing ethical score (−16), tyranny (+6), and shadow (+3); a survivor still stains the throne (−8 ethical, +4 tyranny; a Mädchen's kill: −6/+3) while the purse is paid. No sovereign XP, loot, or materials either way.
+  - These cards are **lethal**: if the fighter falls, they are removed from the realm's roster and their body queues for the **Libitinarius** (`recordRemains`), costing ethical score (−16), tyranny (+6), and shadow (+3); a survivor still stains the throne (−8 ethical, +4 tyranny; a Mädchen's kill: −6/+3) while the purse is paid. No sovereign XP, loot, or materials either way. Dominance moves with the crowd: `+2` on a Mädchen kill, `+2` on a survivor card, and `+1` on a ridicule death.
 - **Spectacle Fights (Send Your Own to the Sand):** **Polity → Arena → "Spectacle Fights — Send Your Own to the Sand"** launches a **lethal** cinematic spectacle where a fighter from your own household — a tamed beast, your spouse, an heir, or a slave — takes the sand in `CombatArena3D` `spectacle` mode (no tactical grid, no AP HUD), resolved turn-by-turn like the races:
   - ***The Beast Hunt · Venatio* (purse 140 DA):** your active tamed beast faces two wild beasts (a starved arena wolf and a wild Caspian lion).
   - ***The Child's Trial · Ludi Pueriles* (purse 90 DA):** your heir faces a wild Caspian lion.
@@ -134,7 +134,7 @@ Money buys an edge on the sand as well as a joke at its expense. **Polity → Ar
 From **Polity → Arena / Professions of Blood** (`takeUpWarProfession` in `src/game/warProfessionEngine.ts`, unlocked at Stage 3 (`magistrate`+)):
 
 - **Sovereign (`targetKind: 'player'`), Consort (`'spouse'`), or Any Heir (`'heir'`):** Enlist into **Mercenary** or **Gladiator** standing (`starting bloodlust = 25`, idle gain **`+8 / cycle`** up to `100`).
-- **AP-Only Combat Execution:** Instant auto-resolved fight buttons are retired under R4; enlisted fighters deploy directly into **`CombatArena3D`** (`gladiator_games` / `siege` / `assassination`) where every strike is resolved turn-by-turn with Action Points.
+- **AP-Only Combat Execution:** Instant auto-resolved fight buttons are retired; enlisted fighters deploy directly into **`CombatArena3D`** (`gladiator_games` / `siege` / `assassination`) where every strike is resolved turn-by-turn with Action Points.
 - **The Slipped Leash (`bloodlust >= 100`):** Leaving an enlisted professional idle until `bloodlust = 100` logs Markus Vellus's readiness briefing (`stepWarProfessions`) and points the fighter at a 3D AP contract. Bloodlust stays at `100`; no bout, reward, injury, or death is auto-resolved.
 
 ![A Duel of Spectacle — Blood on the Sand](../src/assets/images/gladiator_duel_spectacle.jpg)
@@ -169,7 +169,7 @@ Enrolling a daughter (`enrollInMadchen`) sends her into the camps (`stepMadchenT
 - **Graduation Purse:** each graduate pays **`+30 DA`** and **`+5` Glory** when she finishes the camps — *per graduate*, so several daughters finishing in the same cycle each pay their own reward (`stepMadchenTraining`; Glory is credited as arena crowd favour).
 - **Professional Circuit Bonus:** a graduated Mädchen deployed on a professional contract additionally earns **`+30 DA`** and **`+5` Glory** when the contract settles — on victory and defeat alike (`settleWarProfessionContracts`).
 - **`+8` Fighting Power** to her arena and 3D combat stats.
-- **`8%` Lethality Rating** (versus `15%` for ordinary consorts/heirs).
+- **`8%` Lethality Rating** (versus `15%` for ordinary consorts/heirs) — a descriptive figure from `fighterProgression.fighterLethality`; lower is better, and the rating has no runtime consumer (lethal outcomes follow the card rules, not this stat).
 
 ![The Atlantis Mädchen — Frontier Vanguard Overlooking Neo-Roma](../src/assets/images/lore_atlantis_madchen_vanguard.jpg)
 
@@ -202,7 +202,18 @@ Every racer tracks **Speed**, **Stamina**, **Comedy**, **Humiliation**, **Hunger
 
 ### 2. Wagering, Doping & Mid-Race Sabotage
 
-- **Opening Wager & Five Live Markets:** Back your entrant before the horn, plus mid-race bets on **Win**, **Place**, **Spectacle**, **Last Place** (most humiliated), and **First Blood** (first entrant dragged from the track). Odds shift dynamically with speed, humiliation, comedy, and hazards.
+- **Opening Wager & Five Live Markets:** Back your entrant before the horn, plus mid-race bets on **Win**, **Place**, **Spectacle**, **Last Place** (most humiliated), and **First Blood** (first entrant dragged from the track). Odds are deterministic (`raceEngine.ts`):
+
+| Market | Formula |
+| :--- | :--- |
+| Win | `max(1.3, 2.2 − (speed − avgSpeed) / 60)` |
+| Place | `max(1.1, base × 0.62)` |
+| Last Place | `max(1.5, 3.4 − humiliation / 50 + comedy / 400)` |
+| First Blood | `max(1.6, 4.6 − hazards × 0.7)` |
+| Spectacle | `max(1.2, 1.6 + comedy / 200)` |
+
+`payout = round(stake × odds)`; odds are rounded to two decimals at bet time.
+
 - **Doping, Alcohol & Race Endurance:** Tavern alcohol boosts Speed, Comedy, and Humiliation while draining Stamina (`alcoholism`); **Soma / Nectar / Dust** (`viceEngine.ts`) spike Speed or Comedy while building `addiction`. Every dose compounds the **overdose risk** (`+15%` per prior dose, plus withdrawal); an overdose that collapses the racer drags them out of the race. A spectacle dose that fells the fighter (HP reaches `0`) ends the card immediately in defeat.
 - **Rival Sabotage (Target Any Rival Lane):** **Chemicals** (steep Speed/Stamina loss, high suspicion), **Alcohol** (huge Comedy/Humiliation spike), or **Comfort District Distraction** (public shame and lane stall while dealers `> 0` or district open).
 

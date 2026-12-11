@@ -220,3 +220,48 @@ test('DocMarkdown renders images with §-clauses in alt cleanly without corrupti
     /<figcaption class="doc-figcaption">Examinator \(<span class="doc-clause">§9999\.9999<\/span>\)<\/figcaption>/
   );
 });
+
+/** Numeric parity for duplicated canonical constants (single-owner contract, §IV):
+ *  a rebalance that updates only the owner doc must fail here, not ship stale copies. */
+test('canonical mechanic tuples stay numerically identical across their documented copies', () => {
+  const root = process.cwd();
+  const read = (p: string) => readFileSync(join(root, p), 'utf8');
+  const norm = (s: string) => s.replace(/−/g, '-').replace(/,/g, '').replace(/`/g, '');
+
+  // Lethal-spectacle tuple — owner docs/arena-breeding-gambling.md; copies in four docs.
+  const spectacleDocs = [
+    'DOCUMENTATION.md',
+    'docs/feature-overview-good-and-evil.md',
+    'docs/artwork-gallery.md',
+    'docs/gameplay-complete-guide.md',
+  ];
+  for (const doc of spectacleDocs) {
+    const line = norm(read(doc))
+      .split('\n')
+      .find((l) => l.includes('-2') && l.includes('Dominance') && l.includes('Tyranny'));
+    assert.ok(line, `${doc} must state the lethal-spectacle Dominance/Tyranny tuple`);
+    assert.ok(
+      line.includes('-8') && line.includes('Ethical') && line.includes('+4'),
+      `${doc} spectacle tuple drifted from the arena owner doc: ${line.trim()}`
+    );
+  }
+
+  // Divus rite ladder — owner docs/eugenics-doctrine.md; copies keep all four costs.
+  const divusDocs = [
+    'docs/eugenics-doctrine.md',
+    'docs/feature-overview-good-and-evil.md',
+    'docs/gameplay-complete-guide.md',
+    'docs/lore-doctrine-and-culture.md',
+  ];
+  for (const doc of divusDocs) {
+    const text = norm(read(doc));
+    for (const token of ['500 DA', '1000 DA', '3000 DA', '120 Aether', '200 Aether']) {
+      assert.ok(text.includes(token), `${doc} lost the Divus ladder token ${token}`);
+    }
+  }
+
+  // Pragmatic Tithe rate — owner feature-overview; copies keep 0.4 per DA.
+  for (const doc of ['docs/gameplay-complete-guide.md', 'docs/lore-doctrine-and-culture.md']) {
+    assert.ok(norm(read(doc)).includes('0.4'), `${doc} lost the 0.4/DA tithe rate`);
+  }
+});

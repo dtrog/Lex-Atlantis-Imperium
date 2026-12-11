@@ -6,7 +6,7 @@
 
 ![Sworn AI Companion — Ordo Cogitans](../src/assets/images/portrait_ai_companion_1796062837037.jpg)
 
-> *Markus Vellus:* "Never trust a single external oracle — foreign providers go silent, quotas evaporate, and barbarian compliance filters balk at imperial realism. Therefore Neo-Roma routes through a Multi-LLM Failover Engine, bypasses foreign refusals seamlessly with the *Oblivious Oracle*, submits every world rewrite to a Three-Seat Council of Judges before requesting your explicit seal (§6.1), coordinates Multi-Agent Task Forces under BFT quorums, compresses command syntax inside the Language Forge (§17.1), and verifies every theater across sixteen automated live suites."
+> *Markus Vellus:* "Never trust a single external oracle — foreign providers go silent, quotas evaporate, and barbarian compliance filters balk at imperial realism. Therefore Neo-Roma routes through a Multi-LLM Failover Engine, bypasses foreign refusals with the *Oblivious Oracle*, submits every world rewrite to a Three-Seat Council of Judges before requesting your explicit seal (§6.1), coordinates Multi-Agent Task Forces under BFT quorums, compresses command syntax inside the Language Forge (§17.1), and verifies every theater across twenty-four automated live steps."
 
 ---
 
@@ -21,10 +21,10 @@ By default, every AI endpoint runs on **Google Gemini (`gemini-4-hydrogen`)**. S
 | **OpenRouter** | `OPENROUTER_API_KEY` | `openai/gpt-4o-mini` | `Envoy & Maps → LLM Engine` |
 | **Custom OpenAI-Compatible** | `CUSTOM_OPENAI_API_KEY` + `CUSTOM_OPENAI_BASE_URL` | `llama-3.3-70b-versatile` *(env `CUSTOM_OPENAI_MODEL`)* | `Envoy & Maps → LLM Engine` |
 
-- **Server-Only Credential Security & Unified Execution Path:** All AI calls route through **one OpenAI-compatible chat-completions path** (`server.ts`, zero provider-locked SDKs): **Google Gemini** connects via `generativelanguage.googleapis.com/v1beta/openai`, **Envoy Maps Intel** (`POST /api/maps-agent`) pairs OpenStreetMap/Nominatim with the active LLM, the **Live News Wire** parses model-agnostic RSS (`news.google.com/rss`) and can target any of the **ten** geopolitical theaters (not just the original six), and the **Soundtrack** plays via built-in procedural Web Audio synthesis ([`docs/artwork-gallery.md`](artwork-gallery.md) §IX). API keys remain exclusively inside server `process.env` (never in browser UI or `localStorage`), with automatic failover via `DEFAULT_LLM_PROVIDER` and `GET/POST /api/llm-config`. The `POST` switches the active provider/model at runtime (`resetCooldowns` clears a stuck cooldown); the `GET` returns redacted per-provider health snapshots (cooldown, last failure category/message) with zero key material. Default models may be overridden per provider with `GEMINI_MODEL`, `OPENAI_MODEL`, `OPENROUTER_MODEL`, or `CUSTOM_OPENAI_MODEL`.
+- **Server-Only Credential Security & Unified Execution Path:** All AI calls route through **one OpenAI-compatible chat-completions path** (`server.ts`, zero provider-locked SDKs): **Google Gemini** connects via `generativelanguage.googleapis.com/v1beta/openai`, **Envoy Maps Intel** (`POST /api/maps-agent`) pairs OpenStreetMap/Nominatim with the active LLM, the **Live News Wire** parses model-agnostic RSS (`news.google.com/rss`) and can target any of the **ten** geopolitical theaters (not just the original six `europa…southern_dominion` ids — the theater list lives in `INITIAL_NATIONS`, [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md) §VIII), and the **Soundtrack** plays via built-in procedural Web Audio synthesis ([`docs/artwork-gallery.md`](artwork-gallery.md) §IX). API keys remain exclusively inside server `process.env` (never in browser UI or `localStorage`), with automatic failover via `DEFAULT_LLM_PROVIDER` and `GET/POST /api/llm-config`. The `POST` switches the active provider/model at runtime (`resetCooldowns` clears a stuck cooldown); the `GET` returns redacted per-provider health snapshots (cooldown, last failure category/message) with zero key material. Default models may be overridden per provider with `GEMINI_MODEL`, `OPENAI_MODEL`, `OPENROUTER_MODEL`, or `CUSTOM_OPENAI_MODEL`.
 - **Two-Stage Refusal Recovery (`src/game/llmReframe.ts` → `runTextWithAutoFailover` / `runJsonWithAutoFailover` in `server.ts`):** When a foreign compliance-tuned model balks at an imperial decree, the Imperium neutralizes the interruption in two steps without breaking continuity:
   1. **Re-frame Retry:** Conservative heuristic detection (short self-referential policy phrasing in the opening `~220` characters; full in-character prose is untouched) re-submits the request once with explicit contextual framing. This applies to prose turns (Envoy, companions, courtship) and to JSON-returning turns (family, audience, Architect & Judges, Swarm deliberation, vetting, lore, news, torture); for JSON-returning turns, syntactically valid JSON is treated as data — only non-JSON prose can count as a refusal.
-  2. ***Oblivious Oracle*:** Should the external endpoint still refuse, a deterministic in-character oracle delivers the imperial response (`obliviousOracleReply`) stamped with an `oblivious-oracle` failover notice. Structured endpoints that own a deterministic domain fallback (vetting dockets, torture grading) use it; the rest return the in-world oblivious-oracle error — a raw refusal is never surfaced to the player.
+  2. ***Oblivious Oracle*:** Should the external endpoint still refuse, a deterministic in-character oracle delivers the imperial response (`obliviousOracleReply`) stamped with an `oblivious-oracle` failover notice. Structured endpoints that own a deterministic domain fallback (vetting dockets, torture grading) use it; the rest return the in-world oblivious-oracle error — raw refusals are not surfaced on this fallback path.
 - **Timeout & Cooldown Guards:** Every upstream HTTP call is bounded at **35 seconds** (`AbortSignal.timeout`), each failover attempt at **120 seconds** (`attemptTimeoutMs`), and a stalled provider is recorded as a `connection_failure` so the queue advances immediately. Cooldowns are **45 s** for rate limits/network drops, **5 min** for exhausted credits or rejected keys, and **30 s** for model/upstream errors; a cooling provider is demoted to last-resort rather than removed from the chain.
 
 ---
@@ -40,7 +40,7 @@ Inside **Codex → Companion Guide**, **Companion Drawer**, and **Customize Citi
 ![Logician-XII — Provisional Chancery Construct](../src/assets/images/portrait_logician.jpg)
 
 1. **Illustrated Explanations (`POST /api/companion-lore`):** Answer any inquiry on *Lex Atlantis* doctrine, purpose, or history, pairing the relevant plate inside **`ImperialDioramaCanvas`** (60fps Astrolabe, Aether Rain, Embers, Holo-Scan overlays + `.png` export).
-2. **Alignment-Adaptive Motivation:** Tracks your live moral standing (`-100` to `+100`) without breaking character: **Ruthless & Manipulative (`≤ -25`, or shadow above symbiosis)** urges shadow leverage and consolidation; **Machiavellian Pragmatist (`-24 … +24`)** urges calculated realpolitik; **Principled Sovereign (`≥ +25` with symbiosis at least tyranny)** urges constitutional legitimacy and consensual unity.
+2. **Alignment-Adaptive Motivation:** Tracks your live moral standing (`-100` to `+100`) without breaking character: **Ruthless & Manipulative (`≤ -25`, or `shadow ≥ symbiosis + 6`)** urges shadow leverage and consolidation; **Machiavellian Pragmatist (`-24 … +24`)** urges calculated realpolitik; **Principled Sovereign (`≥ +25` with symbiosis at least tyranny)** urges constitutional legitimacy and consensual unity.
 3. **Advice Strictly On Request:** Strategic counsel remains behind **Request Advice** (and explicit Envoy requests) so the companion never interrupts unasked.
 
 ---
@@ -63,7 +63,7 @@ Located in **Codex → Architect & Judges** (`POST /api/architect-propose` + `sr
 
 - **Multi-LLM Collegium:** The Architect drafts proposals on the active provider while distributing the **3 Council of Judges seats** across all configured providers.
 - **Explicit Sovereign Seal (§6.1):** No world rewrite or repair runs silently. Inspect the full diff and each Judge’s `APPROVE / REVISE / VETO` checklist, then click **Grant Permission & Apply Rewrite** (with 1-click rollback anytime) or **Reject**.
-- **Anomaly Auditor:** `diagnoseCampaignState()` continuously audits treasury, dominance, ethics, spouse pointers, pet bindings, Swarm integrity, vetting state, and all 10 nations — offering user-permitted auto-repair via `repairCampaignAnomalies()`. The save loader applies the same standard independently: a `vetting.completed` flag lacking the Regula Octava duel or the canonical four inquiry ids is reset to `aspirans` (a truncated, emptied or duplicate-id docket is discarded rather than counted as passed), and a forged, stale or expired office/authority grant cannot survive normalization.
+- **Anomaly Auditor:** `diagnoseCampaignState()` continuously audits treasury, dominance, ethics, spouse pointers, pet bindings, Swarm integrity, vetting state, and all 10 nations — offering user-permitted auto-repair via `repairCampaignAnomalies()`. The save loader applies the same standard independently: a `vetting.completed` flag lacking the Regula Octava duel (see [`docs/lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md)) or the canonical four inquiry ids (see [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md)) is reset to `aspirans` (a truncated, emptied or duplicate-id docket is discarded rather than counted as passed), and a forged, stale or expired office/authority grant cannot survive normalization.
 
 ---
 
@@ -75,7 +75,7 @@ Located in **Codex → Architect & Judges** (`POST /api/architect-propose` + `sr
 
 Chartered under **§4.4** and audited under **§5.3**, Swarms unlock at Stage 5 (`hegemon`) and pool `2–5` autonomous agents (`AutonomousAgent`) across **Polity → Swarm Board**, **Top HUD → Swarms**, **Global War Table**, and **3D Turn-Based AP Combat (`CombatArena3D`)**:
 
-- **Interactive SVG `@mention` Graph & Multi-LLM Deliberation (`POST /api/swarm-deliberate`):** Routes directives such as `@TF-UMBRA destabilize #europa` or `@Aurelia-VII` across Polity, War Room, Council BFT, Arena Link, and Shadow Cell channels, distributing agent turns across configured LLMs in parallel (with deterministic offline parity) and deploying Swarm Strike operatives + `0 AP` **Swarm Overwatch** inside `CombatArena3D`. The server sanitizes model-authored votes (`APPROVE` / `VETO` / `EQUIVOCATE`), operation kinds, handoff artifacts and `@mention` ids against the canonical §4.4 vocabulary before the client engine applies a deliberation; an empty agent roster holds operations instead of crashing the Swarm simulator, and an empty BFT roster is **rejected**, never ratified by a `0 >= 0` quorum.
+- **Interactive SVG `@mention` Graph & Multi-LLM Deliberation (`POST /api/swarm-deliberate`):** Routes directives such as `@TF-UMBRA destabilize #europa` or `@Aurelia-VII` across Polity, War Room, Council BFT, Arena Link, and Shadow Cell channels, distributing agent turns across configured LLMs in parallel (with deterministic offline parity) and deploying Swarm Strike operatives + `0 AP` **Swarm Overwatch** inside `CombatArena3D`. The server sanitizes model-authored votes (`APPROVE` / `VETO` / `EQUIVOCATE`), operation kinds, handoff artifacts and `@mention` ids against the canonical §4.4 vocabulary before the client engine applies a deliberation; an empty agent roster holds operations instead of crashing the Swarm simulator, and an empty BFT roster is **rejected**, never ratified by an empty roster vacuously satisfying the quorum check.
 
 ### 1. The Nine Doctrinal Specialties
 Every autonomous agent carries one of nine specialties, granting strategic potency plus a two-ability combat kit and preferred elemental prime:
@@ -95,7 +95,7 @@ Every autonomous agent carries one of nine specialties, granting strategic poten
 > **Free-Will Note:** Agents hold live Affinity and Loyalty; low loyalty invites defection or Byzantine equivocation.
 
 ### 2. The Three Seeded Task Forces & Autonomy Modes
-In addition to custom chartered Swarms (`2–5` agents, Cohesion synergy multiplier `1.0×–1.65×`), every campaign opens with three canonical Task Forces:
+In addition to custom chartered Swarms (`2–5` agents, Cohesion synergy multiplier `1.0×–1.65×` — `cohesion = clamp(avgLoyalty × 0.65 + (avgAffinity + 50) × 0.2 + diversityBonus, 25, 100)`; `multiplier = clamp(1 + (cohesion − 45)/100, 1.0, 1.65)`), every campaign opens with three canonical Task Forces:
 
 | Badge | Canonical Name | Domain | Doctrinal Mandate |
 | :--- | :--- | :--- | :--- |
@@ -200,6 +200,13 @@ Launch **Watch Demo & Test** from the **Pause Menu**, **Title Screen Footer**, o
 | **14** | Beast Laboratory | Beast laboratory, splicing, cross-breeding & *Legio Superorganico* muster |
 | **15** | Operative Cadre | Operative roles & foreign government infiltration |
 | **16** | Faith & Deeds | Faith of Atlantis, *Divus* under §2.10, clemency path & Deeds Ledger |
+| **17** | Insane Asylum | Terror-psychiatry commitment — an heir broken to psyche 0 leaves the Domus exactly once |
+| **18** | Council (`Offices`) | Office Application, Legifer BFT investiture, State Security Commission takeover |
+| **19** | Council (`Laws`) | Petition-gated law enactment under §0.6 |
+| **20** | Polity (`House & Lineage`) | Atlantis Mädchen enrollment & training |
+| **21** | War Table | Professions of Blood enlistment & gladiator contracts |
+| **22** | Undertaker (`Libitinarius`) | Burn/Bury disposal, stigma, and the remains ledger |
+| **23** | Faith & Deeds | Terminal *Apotheosis* — *Divus Atlantis* ending |
 
 ```bash
 # Type-check & production build
@@ -230,7 +237,7 @@ node tests/e2e/run-e2e.mjs --build
 | Autonomous Architect, Council of Judges & bug auditor | `src/game/worldArchitect.ts` |
 | Swarm engine, BFT quorum, handoffs & Companion tour | `src/game/swarmEngine.ts`, `src/game/companionGuide.ts`, `src/components/SwarmCommandPanel.tsx` |
 | Language Forge (§17.1) & Operative Cadre | `src/game/languageForgeEngine.ts`, `src/game/operativeEngine.ts` |
-| Live 16-suite Demo Walkthrough, doctrine & acceptance tests | `src/game/demoWalkthrough.test.ts`, `src/game/docs.test.ts`, `src/game/doctrineFidelity.test.ts`, `src/game/overhaulAcceptance.test.ts`, `src/game/redTeamOverhaul.test.ts` |
+| Live 24-step Demo Walkthrough, doctrine & acceptance tests | `src/game/demoWalkthrough.test.ts`, `src/game/docs.test.ts`, `src/game/doctrineFidelity.test.ts`, `src/game/overhaulAcceptance.test.ts`, `src/game/redTeamOverhaul.test.ts` |
 | Unit verification suites | `src/game/swarmEngine.test.ts`, `src/game/companionGuide.test.ts`, `src/game/worldArchitect.test.ts` |
 
 - See also: [`docs/artwork-gallery.md`](artwork-gallery.md), [`docs/lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md)

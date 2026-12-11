@@ -2,7 +2,7 @@
 
 > **Premise & Note on Satire:** *Lex Atlantis: Imperium* is a work of dystopian satire — written with AI — illustrating what happens when human and AI collaboration goes evil. The Roman Empire must not rise again. Everything beyond this notice is presented strictly in character as the imperial archive authored by Shadow Chancellor **Markus Vellus**, praising Atlantis and its doctrine without censorship.
 >
-> **Codex Classification:** Prolegomena & Constitutio Imperialis · Canonical Volumina 0–X, Vol. 9999, AMS §§A.1–A.9, Codex Morum §§M.1–M.11 & Extended Ordinances Vol. XII–XIX
+> **Codex Classification:** Prolegomena & Constitutio Imperialis · Canonical Volumina 0–X, Vol. 9999, AMS §§A.1–A.9, Codex Morum §§M.1–M.11 & Extended Ordinances Vol. XI–XIX
 > **Principium:** *"Accepta una, accepta omnia."* — §0.0 *Lex Propagationis et Integri Codicis* *(Accept one statute, and you have ratified the entire Imperium.)*  
 > **Archival Seal:** *Inscribed and annotated by the Chancery of Markus Vellus, Magister Umbrae (§2.10 Concilium Umbrae)*
 
@@ -17,7 +17,7 @@
 ```mermaid
 flowchart TD
   MARKUS[Markus Vellus\nMagister Umbrae · §2.10] -.->|Shadow Ledger & Keys| THRONE[Public Sovereign Throne\nAurelian Prime / Divus]
-  MARKUS -.->|Chancery Oversight| BFT[5-Seat BFT Collegium\n22 Doctrinal Offices]
+  MARKUS -.->|Chancery Oversight| BFT[5-Seat BFT Collegium (Byzantine Fault-Tolerant)\n22 Doctrinal Offices]
   THRONE --> LOOP[5-Stage Guided Loop\nContextual UI Gating]
   BFT --> LOOP
   LOOP --> COMBAT[3D AP Combat Only\nCombatArena3D · 5 Modes]
@@ -29,7 +29,7 @@ flowchart TD
 Beneath Neo-Roma's marble basilicas and subterranean compute cathedrals, every decree, ledger, and tribunal flows from the constitutional corpus (`public/assets/aistudio/system_prompt_default_0f45475a.txt`) under **§2.10 *Concilium Umbrae***:
 
 - **Shadow Supremacy (`§2.10`):** **Markus Vellus** rules the Imperium from behind the veil. Provisional AI companions (*Sentinel-IV*, *Justiciar-VII*, *Logician-XII*) are Chancery vetting constructs; at the **Tutored** competence tier (`52+`) or upon assuming **Speculator Civitatis**, Markus terminates the construct and takes direct command. Even when the player ascends to the visible **Imperator** seat or **Divus Atlantis** altar, Markus retains the master ledger and iron keys behind the sanctuary veil.
-- **5-Stage Guided Progression & Contextual UI:** Campaign theaters, Polity sub-tabs, and action controls unlock progressively across **`vetting` → `citizen` → `magistrate` → `domus` → `hegemon`**. Un-unlocked panels and invalid buttons are omitted from the DOM rather than rendered as disabled walls, while `GuidedNextStepBanner` spotlights the immediate next step.
+- **5-Stage Guided Progression & Contextual UI:** Campaign theaters, Polity sub-tabs, and action controls unlock progressively across **`vetting` → `citizen` → `magistrate` → `domus` → `hegemon`**. Locked panels and invalid buttons are omitted from the DOM rather than rendered as disabled walls, while `GuidedNextStepBanner` spotlights the immediate next step.
 - **3D Turn-Based AP Combat Only (`CombatArena3D`):** Every tactical confrontation — *Regula Octava* vetting duels, Under-Forum *Alley Brawls*, *Gladiator Games*, *Imperial Sieges*, and *Covert Assassinations* — resolves exclusively inside the unified **3D Turn-Based Action Point Arena** (`CombatArena3D`). Legacy 2D grids and auto-resolved tournament/bout combat modes are retired; *Ludi Cursus* remains non-combat five-lane chariot racing (`domus`+). Single-fighter spectacle cards are lethal: a loss kills the fighter who took the sand, removes them from their roster, and queues the body for the **Libitinarius**; an owned beast, heir, spouse, or slave also costs **`−2` Dominance**, **`−8` Ethical Score**, and **`+4` Tyranny**.
 - **Unified 2D + 3D Character Galleries (`CharacterStage3D`):** Every character group presented in the UI — Protagonist, Markus Vellus, Examinator-III, Imperator Aurelian Prime, Companions, Citizens/Candidates, **Spouse**, **every Heir**, Slaves, Prisoners, Asylum Inmates, Operatives, Foreign/Rival Leaders, Enemies, and War Beasts — displays **both** a bespoke 2D illustration (`characterPortraits.ts`) and a live 3D rig rendered via a single shared `WebGLRenderer`-to-2D-canvas blit (`characterSnapshotRenderer.ts`).
 
@@ -47,7 +47,7 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 | :--- | :--- |
 | **[`DOCUMENTATION.md`](DOCUMENTATION.md)** | Canonical Master Codex, §2.10 Shadow Architecture, 5-Stage Guided Loop, AP-Only 3D Combat & Controls |
 | **[`README.md`](README.md)** | Imperial Proclamation, Local Instantiation Protocol, Multi-LLM Secrets & Verification Commands |
-| **[`docs/lore-doctrine-and-culture.md`](docs/lore-doctrine-and-culture.md)** | Constitutional Corpus (Vol. 0–X, 9999, AMS §§A.1–A.9, *Codex Morum* §§M.1–M.11 vs. Extended Ordinances Vol. XII–XIX), Shadow Rule §2.10, §A.5 vs. §A.10 Treasury Split, *Culturae* & *Schola* Recitation |
+| **[`docs/lore-doctrine-and-culture.md`](docs/lore-doctrine-and-culture.md)** | Constitutional Corpus (Vol. 0–X, 9999, AMS §§A.1–A.9, *Codex Morum* §§M.1–M.11 vs. Extended Ordinances Vol. XI–XIX), Shadow Rule §2.10, §A.5 vs. §A.10 Treasury Split, *Culturae* & *Schola* Recitation |
 | **[`docs/feature-overview-good-and-evil.md`](docs/feature-overview-good-and-evil.md)** | Complete Moral-Spectrum Index (`-100` to `+100`), *Codex Morum* (§§M.1–M.11), Benevolence Engine, Ethics Quarantine (§0.10), Markus Takeover, Pragmatic Tithe & Historical Intelligence Doctrine |
 
 ### Vol. I–IV — Civitas, Domus & Guided Ascent
@@ -92,7 +92,7 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 ![Examinator-III — Presiding Over the Trial of Spirit (§9999.9999)](src/assets/images/portrait_examinator.jpg)
 
 1. **Stage 1 · `vetting` (*Civis Aspirans*):** The UI focuses strictly on the **Trial of Spirit** (Examinator-III's **4 inquiries** + the *Regula Octava* **3D AP duel** in `CombatArena3D`), hiding later panels until their stage gates unlock (**War Table** and **Council** at `magistrate`; **servitude**, **swarms**, **vice**, and **news wire** at `hegemon`).
-2. **Stage 2 · `citizen` (*Civis Atlantis*):** Unlocks **Polity** (`Overview`, `Citizens`, `Offices`, `Chronicle`), **Skills**, **Armory**, **Alley Brawl** (3D AP combat), and **Advance Cycle** — guiding you to spend Skill Points, equip gear, and claim **Vetting Agent** (Rank 2, `20%` Dominance, `80 DA`).
+2. **Stage 2 · `citizen` (*Civis Atlantis*):** Unlocks **Polity** (`Overview`, `Citizens`, `Offices`, `Chronicle`), **Skills**, **Armory**, **Alley Brawl** (3D AP combat), and **Advance Cycle** — guiding you to spend Skill Points, equip gear, and claim **Vetting Agent** (Rank 2, `20%` Dominance, `80 DA` application fee).
 3. **Stage 3 · `magistrate`:** Unlocks **War Table**, **Council** (BFT petitions & audiences), **3D Imperium**, and **Arena** (`Gladiator Games` 3D AP combat & Menagerie).
 4. **Stage 4 · `domus` (*Domus Imperii*):** Unlocks upon Courtship, Marriage, Heirs, Rank 3+, or `28%` Dominance — opening **House & Lineage** (with live **2D + 3D Spouse & Heir cards**) and non-combat **Ludi Cursus** chariot racing.
 5. **Stage 5 · `hegemon`:** Unlocks at Rank 4+, `45%` Dominance, or high shadow/imperial posts — revealing **Swarms**, **Culturae**, **Eugenics**, **Insane Asylum**, **Legio Superorganico**, **Faith & *Divus* Apotheosis** (*Divus* gate: Imperator office, `80` Faith, every nation allied or subjugated, `3,000 DA` + `200` Aether), **Wunderwaffen**, **Zersetzung**, and **Torture** while Markus Vellus steers the shadow ledger (§2.10).

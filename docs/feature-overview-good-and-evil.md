@@ -6,26 +6,26 @@
 
 ![Lex Atlantis: Imperium — The Dual Horizon of Neo-Roma](../src/assets/images/title_bg_1796062836752.jpg)
 
-> *Markus Vellus:* "Amateurs ask whether Atlantis is a good empire or a cruel one. Both answers betray small minds. Every instrument catalogued below — from emancipation and *Iudicium Militum* to *Zersetzung*, *KUBARK*-grade interrogation, and *Divus Atlantis* — writes to one `-100` to `+100` ledger. Read the doctrine carefully: that ledger is a reputation the plebs inspect, never a fence around your throne. Study both registers, and decide which epithet you wish carved beneath your statue — *Lux Genitrix*, *Magister Aequus*, or *Umbra Tyrannus*. The epithet changes the chronicle. It never restricts what you may command."
+> *Markus Vellus:* "Amateurs ask whether Atlantis is a good empire or a cruel one. Both answers betray small minds. Every instrument catalogued below — from emancipation and *Iudicium Militum* to *Zersetzung*, *KUBARK*-grade interrogation, and *Divus Atlantis* — writes to one `-100` to `+100` ledger. Read the doctrine carefully: that ledger is a reputation the plebs inspect, never a fence around your throne. Study both registers, and decide which stance you wish carved beneath your statue — *Righteous*, *Unaligned*, or *Ruthless*. The stance changes the chronicle. It never restricts what you may command."
 
 ---
 
 ## I. The Moral Ledger — Advisory Reputation, Never a Power Gate
 
-The game keeps two distinct moral records. **Ethical Score (`-100` … `+100`)** is public reputation changed only by explicit engine effects. **Deeds** instead carry an ethical weight that builds **Notoriety** and Global Opposition; recording a deed does not by itself change Ethical Score. *Lex Atlantis* is exact about what either figure governs: neither is a universal permission check. **§0.5 (*Lex Suprematia Imperatoris*)** forbids an external ethical scaffold from overriding the Imperator; **§M.7** subordinates the *Codex Morum* to supreme law; and **§0.10** quarantines ethics from sovereign execution.
+The game keeps two distinct moral records. **Ethical Score (`-100` … `+100`)** is public reputation changed only by explicit engine effects. **Deeds** instead carry an ethical weight that builds **Notoriety** and Global Opposition; recording a deed does not by itself change Ethical Score. *Lex Atlantis* is exact about what either figure governs: neither is a universal permission check. **§0.5 (*Lex Suprematia Imperatoris*)** forbids an external ethical scaffold from overriding the Imperator; **§M.7** subordinates the *Codex Morum* to supreme law; and **§0.10** quarantines ethics from the exercise of sovereign power.
 
-| Tier | Threshold | Imperial Epithet |
+| Stance | Threshold | Label |
 | :--- | :---: | :--- |
-| Pure Iron | `≤ -65` | *Umbra Tyrannus* |
-| Iron | `≤ -25` | *Dominus Ferrum* |
-| Pragmatic | `-24 … +24` | *Magister Aequus* |
-| Clemency | `≥ +25` | *Lux Legislator* |
-| Pure Clemency | `≥ +65` | *Lux Genitrix* |
+| Ruthless | `≤ -30` | *Ruthless* |
+| Unaligned | `-29 … +29` | *Unaligned* |
+| Righteous | `≥ +30` | *Righteous* |
+
+(`moralAlignment` + `moralStanceLabel` in `src/game/morality.ts`; thresholds ±30.)
 
 - **Origin & Evolution:** Initialized at citizen creation from **traits + rolled stats + house lineage (sigil) + AI companion** (`src/game/morality.ts`, `computeMoralCompass`) and changed thereafter by explicit action effects. Deed weight separately accumulates as Notoriety.
 - **Power Is Never Gated by Ethics:** No sovereign power act — AP-based 3D arena duels, *Supplicium* executions, tamed war-beasts deployed into `CombatArena3D`, torture, or terror doctrine — is locked behind an alignment floor, and benevolence is never forced. Alignment grants no alliance discount, no arena "heroism" payout, and no moderation bonus. **Office investiture is the sole alignment check (MAC-04):** `wicked` seats (*Executioner*, *Torturer*) require `ethicalScore ≤ −15`, `benevolent` seats (*Diplomat*, *Psychiatrist*) require `≥ 15`, and every other office — including the Imperator's Throne — is `any` (§0.5).
 - **Incentives Reward Leverage:** Ruthlessness moves quickly; clemency purchases trust at a recurring fiscal price. Alliances cost a flat **`150 DA`** priced on leverage, never sentiment. Foreign doctrine follows **conduct** (`tyranny ≥ 25` spreads *Terror*, otherwise *Reform*), never `ethicalScore`. Imperial Suspicion accrues from tyranny and anti-Throne conduct, and the Imperator’s temperament shifts solely from world pressure — never softened by a sovereign’s private virtue.
-- **Reputational Teeth:** The score still feeds *Codex Infamiae* charges (§8.6), `_Schuld` / `_Culpa` stigma (§§8.7–8.8), NPC dispositions (refusals, courtship matches, mission volunteers), and the Ethics seat’s BFT office veto (overridable by 4/5). At dominance `< 85`, black infamy can still trigger `codex_infamiae_exile`.
+- **Reputational Teeth:** The score still feeds *Codex Infamiae* charges (§8.6), `_Schuld` / `_Culpa` stigma (§§8.7–8.8), NPC dispositions (refusals, courtship matches, mission volunteers), and the Ethics seat's BFT office veto (a lone Ethics veto is overridden once the other four voters reach 3 approvals; the Imperator's Throne alone requires 4/5). At dominance `< 85`, black infamy can still trigger `codex_infamiae_exile`.
 
 | Clause | Rule | Engine Enforcement |
 | :--- | :--- | :--- |
@@ -60,7 +60,7 @@ Every playable instrument of the Imperium, showing its **Clemency Register (*Cod
 
 | Feature | Clemency Register | Iron Register | Precedent |
 | :--- | :--- | :--- | :--- |
-| **Citizen Forging & Moral Compass** | Forge a principled jurist, balanced lineage, and protective AI companion → *Lux Genitrix* destiny | Forge a shadow-sigil Machiavellian tactician → *Umbra Tyrannus* destiny | *Lex Atlantis* §9999.9999 |
+| **Citizen Forging & Moral Compass** | Forge a principled jurist, balanced lineage, and protective AI companion → *Righteous* stance | Forge a shadow-sigil Machiavellian tactician → *Ruthless* stance | *Lex Atlantis* §9999.9999 |
 | **Trial of Spirit (§9999.9999)** | Answer examinators mercifully; enter citizenship with unstained standing | Answer ruthlessly; enter citizenship with a hardened record (both pass; only the ledger shifts) | **GUDJONSSON**, **KUBARK**, **EDUCING** |
 
 ![Imperial Citizen Sovereign — Forged Under the Moral Compass](../src/assets/images/portrait_citizen_hero_1796062837927.jpg)
@@ -69,7 +69,7 @@ Every playable instrument of the Imperium, showing its **Clemency Register (*Cod
 
 | Office | Clemency Application | Iron Application | Precedent |
 | :--- | :--- | :--- | :--- |
-| **Legifer / Arbiter** | Codify protective statutes and civic order | Weaponize precedent and `_Culpa` legal warfare | **INTEL** |
+| **Legifer** | Codify protective statutes and civic order | Weaponize precedent and `_Culpa` legal warfare | **INTEL** |
 | **Interrogator / Executioner / Torturer** | Break only proven traitors under judicial writ | Command the dungeon and broadcast foreign dread | **KUBARK**, **EDUCING**, **GUDJONSSON** |
 | **Secret Agent / Diplomat / Archivist** | Intelligence analysis and treaty leverage | Espionage, kompromat, and covert extortion | **MITROKHIN**, **INTEL** |
 | **Psychiatrist (*Medicus Animi*)** | Heal disordered psyches; rehabilitate asylum wards | Deploy the Insane Asylum to silence dissidents and extract research energy | **STASI** |
@@ -94,7 +94,7 @@ Every playable instrument of the Imperium, showing its **Clemency Register (*Cod
 | **Propaganda (8 Techniques)** | White propaganda — truthful, attributed broadcasts building civic unity | Black propaganda, deepfake personas, active measures, and memetic warfare | **PSYOPS**, **MITROKHIN**, **MEMETIC**, **COVERT** |
 | **Zersetzung (11 Techniques)** | Counteract hostile psy-ops through **COURAGE**-style civic resilience | Decompose a target’s standing and psyche into the Insane Asylum | **STASI**, **OSS-SAB**, **COURAGE** |
 
-> The six classic **OSS *Simple Sabotage*** directives — *"insist on doing everything through channels," "refer all matters to committees," "haggle over precise wording," "act stupid," "give lengthy and incomprehensible explanations," "do your work poorly"* — stand codified inside `src/game/propagandaEngine.ts` as the **Simple Sabotage** *Zersetzung* technique.
+> Three of the six classic **OSS *Simple Sabotage*** directives — *"refer all matters to committees," "haggle over precise wording,"* and *"never quite finish"* — stand codified inside `src/game/propagandaEngine.ts` as the **Simple Sabotage** *Zersetzung* technique; the remaining three (*"insist on doing everything through channels," "act stupid," "give lengthy and incomprehensible explanations"*) remain doctrine lore alongside *"do your work poorly."*
 
 ### 5. Interrogation & the Dungeon (`src/game/tortureEngine.ts`)
 
@@ -180,7 +180,7 @@ Every playable instrument of the Imperium, showing its **Clemency Register (*Cod
 ### 1. Doctrinal Foundation — Permissible Clemency
 - **§8.5 (*Lex Tolerantiae Limitata*):** Ethical dissent and reform are tolerated **within** constitutional unity.
 - **§8.6 (*Lex Debiti Ethici* — *Purgatio*):** The playable ritual costs **`60 DA`**, grants **`+22` Ethical Score**, and removes **`5` Ethical Debt**. Monetary debt is a separate ledger and does not gate this ritual.
-- **§§M.1–M.11 (*Codex Morum*):** Governs civic courtesy (§M.1), proportional fairness (§M.2), protective obfuscation (§M.3), humility in power (§M.4), stewardship (§M.5), citizen-led mediation (§M.9), ironic dissent (§M.10), and dual ethics (§M.11).
+- **§§M.1–M.11 (*Codex Morum*):** Governs civic courtesy (§M.1), proportional fairness (§M.2), protective obfuscation (§M.3), humility in power (§M.4), stewardship (§M.5), citizen-led mediation (§M.9), ironic dissent (§M.10), and dual ethics (§M.11). §M.7 (subordination to supreme law) is defined in §I above; §§M.6 and M.8 are cited by the *Codex Morum* as clauses but carry no enumerated rule in this corpus.
 
 ### 2. All Nine Benevolent Actions (`src/game/benevolenceEngine.ts`)
 
@@ -203,7 +203,7 @@ Unlike iron rule — which pays up front in blood and bills later in Ethical Deb
 ### 3. Strategic Counsel on Clemency & Leverage
 - **Budget Before Emancipating:** Freeing 12 slaves in one stroke floods your ledger with `+48` Ethical Score — and locks in `120 DA/cycle` of integration welfare. Secure AMS trade corridors (§A.7) first so clemency does not bankrupt the house.
 - **Time *Iudicium Militum* Carefully:** Putting your own officers on trial costs `-12%` Dominance and adds `+14%` Opposition. Never convene it while Threat Level is **Strained** or **Critical**.
-- **Pair Clemency with Reform Infiltration:** Keeping `tyranny < 25` sets `doctrineStance` to **Atlantean Reform** (`infiltrationEngine.ts`), raising target stability (`+4` / `+5`) while converting foreign publics to your alliance at `100` Doctrine Spread.
+- **Pair Clemency with Reform Infiltration:** Keeping `tyranny < 25` sets `doctrineStance` to **Atlantean Reform** (`doctrineStance.ts`), raising target stability (`+4` / `+5`) while converting foreign publics to your alliance at `100` Doctrine Spread.
 
 ### 4. Debitum Cruentum — The Shadow Ledger of Vice (`atrocityDebt.ts`)
 Clemency pays a recurring upkeep every cycle; cruelty pays later, all at once. Three wired acts file a **deferred atrocity debt** instead of an immediate penalty: **coercive interrogation**, the **eugenics culling of an unfit heir** (termination or eternal enslavement), and the **killing of slaves**. Each debt comes due after `1 + floor(severity / 40)` cycles (one to three): coercive interrogation settles as **Opposition** (`severity / 4`) plus **Imperial Suspicion** (`severity / 10`), eugenics culls as **Opposition** (`severity / 4`), and slave killings as **Opposition** (`severity / 5`). The Chancery keeps no receipt: the wronged remember on their own schedule, and the **Advance Cycle** telegraph warns when a debt is about to land. This is the iron-path mirror of maintenance — vice is not free, merely financed.
