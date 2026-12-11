@@ -117,7 +117,7 @@ Where *Zersetzung* strikes one mind, **propaganda** (`PROPAGANDA_TECHNIQUES` in 
 | :--- | :--- | :--- | :--- | :--- |
 | **Infiltrate Government** | `infiltrateGovernment` | **`120 DA`**, not `subjugated` | **`+18%` Infiltration** (`0–100`) | **`+3` Shadow** |
 | **Rewrite Foreign Laws** | `rewriteForeignLaws` | **`≥ 50%` Infiltration** | **`−15` Regulatory Grip**, **`+12` Doctrine Spread**, **`−10%` Infiltration**; Stability **`+4` (Reform)** or **`−6` (Terror)** | Reform: **`+4` Symbiosis** · Terror: **`+4` Shadow, `+3` Tyranny** · `propaganda` deed |
-| **Sway Public Opinion** | `swayPublicOpinion` | **`≥ 30%` Infiltration** | **`+10` Doctrine Spread**, **`−6%` Infiltration**; Stability **`+5` (Reform)** or **`−5` (Terror)** | Reform: **`+3` Symbiosis** · Terror: **`+2` Shadow, `+2` Tyranny** · **At `100` Spread → Nation flips `allied`!** |
+| **Sway Public Opinion** | `swayPublicOpinion` | **`≥ 30%` Infiltration** | **`+10` Doctrine Spread**, **`−6%` Infiltration**; Stability **`+5` (Reform)** or **`−5` (Terror)** | Reform: **`+3` Symbiosis** · Terror: **`+2` Shadow, `+2` Tyranny** · **at `100` Spread the nation flips `allied`** |
 
 ```mermaid
 flowchart LR
@@ -158,13 +158,13 @@ Hostile nations open every campaign with dormant assets already embedded. Activa
 Four transnational opposition blocs resist Neo-Roma: **Brussels Regulatory Coalition** (*Astrid Lindholm*), **Atlantic Sovereign Directorate** (*Vance Sterling*), **Ural Promethium Cartel** (*Oleg Voronov*), and **Shogunate Algorithmic Board** (*Kenji Takahashi*). Each tracks **Influence (`0–100`)**, **Stigma (`"" | "_Schuld" | "_Culpa"`)**, and **Disenfranchised** status (triggered at **`Influence ≤ 20`** or via **§9.4**). Influence drives Global Opposition. **Regulatory Grip** belongs to the faction’s base nation and is the sole regulatory difficulty stat for missions, combat, and crises; there is no separate faction “Reg Power” meter.
 
 ### 1. Targeted Law-Drafting Mechanics
-| Clause | Cost | Direct Target Impact | Ethical Debt (§8.6) |
-| :--- | :---: | :--- | :---: |
-| **§0.6 Edict of Electoral & Civic Disenfranchisement** | `140 DA` | **`−24` Influence**, **`−14` national Reg Grip** | `+3` Ethical Debt |
-| **§8.7 Mandatory `_Schuld` Registry Stigmatization** | `110 DA` | **`−18` Influence**, **`−11` national Reg Grip**, appends `_Schuld` | `+1` Ethical Debt |
-| **§A.4 AMS Monopoly Seizure & Tariff Override** | `160 DA` | **`−20` Influence**, **`−19` national Reg Grip**, **`+120 DA` seized** | `+2` Ethical Debt |
+| Clause | Cost | Direct Target Impact | Sovereign Effects | Ethical Debt (§8.6) |
+| :--- | :---: | :--- | :--- | :---: |
+| **§0.6 Edict of Electoral & Civic Disenfranchisement** | `140 DA` | **`−24` Influence**, **`−14` national Reg Grip** | `+6` Dom, `+6` Tyranny, `+6` Shadow, `+1` Jurisprudence | `+3` Ethical Debt |
+| **§8.7 Mandatory `_Schuld` Registry Stigmatization** | `110 DA` | **`−18` Influence**, **`−11` national Reg Grip**, appends `_Schuld` | `+6` Dom, `+6` Tyranny, `+6` Shadow, `+1` Jurisprudence | `+1` Ethical Debt |
+| **§A.4 AMS Monopoly Seizure & Tariff Override** | `160 DA` | **`−20` Influence**, **`−19` national Reg Grip**, **`+120 DA` seized** | `+6` Dom, `+6` Tyranny, `+6` Shadow, `+1` Jurisprudence | `+2` Ethical Debt |
 
-**Reg Grip scaling:** the direct grip damage (`−18` / `−14` / `−24`) applies to the faction's **base nation** at `round(damage × 0.8)` (`draftTargetedCustomLaw`); the faction itself has no grip stat.
+Clause numbers are the legality engine's internal designations (`data.ts`); they are **not** the constitutional §0.6 (*Una lex, unum imperium*) or §A.4 (*Lex Prohibitio Speculationis*) clauses of the same number. A faction driven to **Influence ≤ 20** is disenfranchised. **Reg Grip scaling:** the raw grip damage (`18` / `14` / `24`) applies to the faction's **base nation** at `round(damage × 0.8)` → `14` / `11` / `19` (`draftTargetedCustomLaw`); the faction itself has no grip stat.
 
 **Scandal Amplification:** An uncovered scandal on a faction leader amplifies targeted law severity by **`+25%`**.
 
@@ -233,7 +233,7 @@ Available whenever you hold **Torturer**, **Executioner**, or **Imperator**: aut
 | :--- | :--- |
 | **`wickedness`** | `0–100` — severity and ingenuity of the act |
 | **`deterrence`** | `0–100` — psychological shock broadcast abroad |
-| **`dinariiReward`** | **`150 – 500 DA`** paid to personal purse, computed as `round(150 + wickedness × 2.2)` (sanitized ceiling `500`) |
+| **`dinariiReward`** | **`150 – 370 DA`** paid to personal purse, computed as `round(150 + wickedness × 2.2)` (sanitizer ceiling `500`) |
 | **`ethicalDelta`** | Negative Ethical Score shift applied to the sovereign |
 | **`spreadAbroad`** | Doctrine Spread projected into target nation |
 

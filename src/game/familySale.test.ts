@@ -65,8 +65,17 @@ test('debt below the threshold does not accrue crisis cycles', () => {
   assert.equal(state.debtCrisisCycles, 0);
 });
 
-test('selling an heir credits DA and removes them from the dynasty', () => {
+test('a family sale is refused outside a Debt Crisis at the engine boundary', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
+  assert.ok(!base.debtCrisis, 'a fresh campaign is not in crisis');
+  const res = sellFamilyMember(base, 'heir', 'heir_sale_augustus');
+  assert.equal(res.ok, false);
+  assert.match(res.message, /Debt Crisis/i);
+  assert.equal(res.state, base, 'refusal leaves the state untouched');
+});
+
+test('selling an heir credits DA and removes them from the dynasty', () => {
+  const base = { ...withSpouse(createInitialCampaign(PROFILE)), debtCrisis: true };
   const res = sellFamilyMember(base, 'heir', 'heir_sale_augustus');
   assert.equal(res.ok, true);
   assert.equal(res.state.dynasty.heirs.length, 0);
@@ -75,7 +84,7 @@ test('selling an heir credits DA and removes them from the dynasty', () => {
 });
 
 test('selling a family member clears their asylum record with them', () => {
-  const base = withSpouse(createInitialCampaign(PROFILE));
+  const base = { ...withSpouse(createInitialCampaign(PROFILE)), debtCrisis: true };
   const heirId = 'heir_sale_augustus';
   const spouseAgentId = 'agent_livia';
   const withRecords: CampaignState = {
@@ -133,7 +142,7 @@ test('selling a family member clears their asylum record with them', () => {
 });
 
 test('selling the spouse credits DA and clears the matrimonium', () => {
-  const base = withSpouse(createInitialCampaign(PROFILE));
+  const base = { ...withSpouse(createInitialCampaign(PROFILE)), debtCrisis: true };
   const res = sellFamilyMember(base, 'spouse');
   assert.equal(res.ok, true);
   assert.equal(res.state.dynasty.spouseName, null);

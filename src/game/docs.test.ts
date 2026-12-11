@@ -265,3 +265,25 @@ test('canonical mechanic tuples stay numerically identical across their document
     assert.ok(norm(read(doc)).includes('0.4'), `${doc} lost the 0.4/DA tithe rate`);
   }
 });
+
+/** Round-2 additions: guard the aether-decay attribution and beast origin/pricing parity. */
+test('aether decay attribution and beast origin pricing stay single-sourced', () => {
+  const root = process.cwd();
+  const read = (p: string) => readFileSync(join(root, p), 'utf8');
+
+  // The decay lives on energyStockpile; aetherCores never decay (financeEngine owner).
+  const finance = read('docs/finance-engine.md');
+  assert.match(finance, /energyStockpile[^.]*exceed/i, 'finance owner keeps the energyStockpile decay');
+  const eugenics = read('docs/eugenics-doctrine.md');
+  assert.match(eugenics, /never decay/i, 'eugenics must state aetherCores never decay');
+  assert.ok(!/aetherCores[^.]*do\b[^.]*decay/i.test(eugenics), 'eugenics must not claim aetherCores decay');
+
+  // Beast classics: pets are the Hound and Falcon; wild classics are Panther and Dire Wolf.
+  const pets = read('docs/pets-and-beasts.md');
+  const pricing = pets.split('\n').find((l) => l.includes('Pricing & Taming')) ?? '';
+  assert.match(pricing, /Molossian Hound/i);
+  assert.match(pricing, /Hunting Falcon/i);
+  assert.match(pricing, /Caspian Panther/i);
+  const petGroup = pricing.slice(pricing.indexOf('house pets'), pricing.indexOf('wild classics'));
+  assert.ok(!/Caspian Panther/i.test(petGroup), 'the Panther must not be classified as a house pet');
+});

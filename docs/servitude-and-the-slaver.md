@@ -28,7 +28,7 @@
 
 - ***Elevatio* ("The Raising Up"):** Removing captives from the legal nullity of *Ius Barbarorum* (§7.4) into the structured order of Neo-Roma.
 - ***Schola Silentii*:** Instructing captives in *Lingua Atlantea* (§17.1) and civic duty before examination or manumission.
-- **Demographic Necessity:** Captives feed five-year plans (§17.4), labor yield, genetic refinement, and the Amphitheatrum — while *Codex Morum* (§8.6) quietly tallies the Ethical Debt of each raid in the shadow ledger.
+- **Demographic Necessity:** Captives feed five-year plans (§17.4), labor yield, genetic refinement, and the Amphitheatrum — while **Volumen VIII (§8.6)** tallies the Ethical Debt of each raid, alongside a `+3` Shadow and `+3` Ethical Debt accrual per successful raid in the campaign ledger.
 
 ![The Schola Silentii — Captives Reciting the Lingua Atlantea](../src/assets/images/lore_slave_schola.jpg)
 

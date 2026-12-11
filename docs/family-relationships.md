@@ -56,14 +56,14 @@ Every member of the *Domus Imperii* renders **both** a bespoke 2D portrait (`get
 ![Imperial Heir — Patrician Daughter & Atlantis Mädchen](../src/assets/images/portrait_heir_daughter.jpg)
 
 ### 1. The Happiness Economy (`familyRelationships.ts` / `spouseDynamics`)
-Your spouse tracks **grievance** (`0` = adoring … `100` = murderous), and your children track **devotion** (`childrenHappy`, `0–100`). Neglect raises grievance each cycle by the drift `+(4 + (evil ? 4 : 0) + (pendingDemand ? 3 : 0))`, plus a pet modifier when a healthy tamed beast soothes the house; measured kindness lowers it:
+Your spouse tracks **grievance** (`0` = adoring … `100` = murderous), and your children track **devotion** (`childrenHappy`, `0–100`). Neglect raises grievance each cycle by the drift `+(4 + (evil ? 4 : 0) + (pendingDemand ? 3 : 0))` — where `evil` means `ethicalScore < -20` and `pendingDemand` an unfulfilled consort demand — plus a pet modifier (negative when a healthy tamed beast soothes the house, positive when the menagerie is neglected); measured kindness lowers it:
 
 | Action | Cost | Grievance | Notes |
 | :--- | :---: | :---: | :--- |
 | **Compliment** | Free | `−5` | Cheap, repeatable reassurance |
 | **Gift** | `80 DA` | `−15` | Finery of the court |
 | **Bribe Supervisor** | `100 DA` | `−18` | Eases their career lot (and triggers §A.2 Pragmatic Tithe) |
-| **Aid Career** | `120 DA` | `−20` | `+1` completed mission, `+loyalty`, `+energy` |
+| **Aid Career** | `120 DA` | `−20` | `+1` completed mission, `+6` loyalty, `+10` energy (`familyRelationships.ts`) |
 | **Zersetz Their Rival** | `100 DA` | `−18` | Undermines a rival faction (`−9` influence) + a *Zersetzer* deed |
 
 **Unexpected Offspring:** Whenever the household is content after the action (`grievance ≤ 20`), every kindness action carries a **15% chance** to produce an unexpected heir — the spouse’s reciprocation for an orderly house. At most **one unexpected heir is born per cycle**, so free, repeatable compliments cannot farm an unbounded nursery; the newborn is auto-named from the gender-aware `HEIR_NAMES` pool. The usual **`50 DA`** lineage-registry endowment (`welcomeHeir`) still applies, so a purse below `50 DA` leaves the roll fruitless. A content spouse also yields periodic DA and Dominance: on every third cycle the living household tick (`stepFamilyLife`) credits **`+20 DA`** and **`+1` Dominance** while grievance stays **`≤ 20`**.
@@ -83,8 +83,8 @@ When registering an heir, the lineage screen suggests **three deterministic, gen
 The **Speak with Your Family** panel opens whenever you hold a spouse or heirs. Each member speaks in character from their persona, history, and mood: **kind words ease grievance or raise affinity, and cruel words do the reverse** (`applyFamilyChatOutcome`). You may also consult your **AI Companion** directly from the spouse panel for domestic strategy.
 
 ### 4. Seven-Stat Registry, Courtship, Automatic Misbehavior & *Leges Familiae*
-- **Seven-Stat & Gender Registry:** Every citizen, councillor, spouse, heir, and vetting candidate carries a seven-stat profile (`MGT/AGI/INT/CHA/CUN/RES/LCK`) and `♀/♂`; legacy records without Luck read as the neutral `6`. The vetting dossier and character customiser render all seven, while compact Polity cards abbreviate the listing. Starting stats roll via **⟳ Roll Dice** and evolve on level-up.
-- **Fortune (`LCK`):** Luck `6` is the neutral baseline; each point above or below tilts the deterministic discipline-backfire and adultery-discovery rolls by **2.5%**, capped at **±10%**. Deterministic vetting candidates roll their own Fortune in the `3–9` band; a model-generated dossier that omits Luck falls back to the neutral `6`. A welcomed heir inherits Fortune as the clamped, rounded average of both parents' Luck (missing legacy values default to `6`). *(Arena and tournament dice do not yet read Fortune — see [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md).)*
+- **Seven-Stat & Gender Registry:** Every citizen, councillor, spouse, heir, and vetting candidate carries a seven-stat profile (`MGT/AGI/INT/CHA/CUN/RES/LCK`) and `♀/♂`; legacy records without Luck read as the neutral `6`. The vetting dossier and character customizer render all seven, while compact Polity cards abbreviate the listing. Starting stats roll via **⟳ Roll Dice** and evolve on level-up.
+- **Fortune (`LCK`):** Luck `6` is the neutral baseline; each point above or below tilts the deterministic discipline-backfire and adultery-discovery rolls by **2.5%**, capped at **±10%**. Deterministic vetting candidates roll their own Fortune in the `3–9` band; a model-generated dossier that omits Luck falls back to the neutral `6`. A welcomed heir inherits Fortune as the clamped, rounded average of both parents' Luck (missing legacy values default to `6`). Arena combat and *Ludi Cursus* race dice do not read Fortune — it tilts household discipline-backfire and adultery-discovery rolls only.
 - **Courtship (`60` progress / `45` Affinity Thresholds) & Disputes:** Genuine courtship requires **chat**, **gifts (`40 DA`)**, and **moral-alignment compatibility** before signing a *Matrimonium* pact. Free-text family disputes adjudicate via `applyFamilyChatOutcome`: keyword-warmth deltas from warm/cold word lists (`−15…+15`) or LLM-provided deltas — no stat scaling (the Intellect + Charisma + Persuasion check, `computePersuasionStrength`, governs child-misbehavior sentence bargaining instead).
 - **Automatic Child Misbehavior:** Driven organically by character (mood, affinity, tutoring neglect, psyche, traits) and parental tyranny/cruelty. Each cycle the most troubled heir may stray automatically: **as public Imperator, you decree the household sentence** directly without petitioning Aurelian Prime (while Markus Vellus's Shadow Chancery watches the ledger under §2.10); below the Throne, you answer the Throne's sentence via persuasion, bribery, or compliance.
 - ***Leges Familiae* (Vol. I Dictates):** Enacting **§1.3** halts new heirs while **§1.13** accelerates tutoring across the dynasty. **§1.14 Triple Judgment** and **§1.2 Lineage Abolishment** are currently **doctrinal declarations only**: successor designation and the eugenics lineage purge do not enforce them yet (`lineageLaws.ts` says so in their effect text).
@@ -139,7 +139,7 @@ When personal debt exceeds **`400 DA`** for **two consecutive cycles**, `stepImp
 - **Sell the Spouse:** **`300 DA`**; annuls the *Matrimonium*, brands *Fratricide*.
 - **Sell Slaves:** Standard market liquidation remains open.
 
-Selling family is a one-way liquidity valve and is always optional. Any asylum record for the sold family member is removed along with them, so no orphaned inmate lingers on the ledger. The Debt Crisis gate is enforced by the Finance panel; the underlying engine accepts a sale at any time. Repayment can end the debt crisis, but the append-only **Gambling Addict** deed and its Notoriety remain. Wagers themselves require available cash; the crisis begins with explicit borrowing, not with a bet slipping below zero.
+Selling family is a one-way liquidity valve and is always optional. Any asylum record for the sold family member is removed along with them, so no orphaned inmate lingers on the ledger. The Debt Crisis gate is enforced in the engine (`sellFamilyMember` refuses outside a crisis) and rendered by the Finance panel from the same predicate. Repayment can end the debt crisis, but the append-only **Gambling Addict** deed and its Notoriety remain. Wagers themselves require available cash; the crisis begins with explicit borrowing, not with a bet slipping below zero.
 
 ---
 
@@ -190,7 +190,7 @@ Illicit commerce is governed directly by the **Imperator’s Temperament** (`imp
 ### 1. Office of the Undertaker (`polityEngine.ts`)
 In Neo-Roma Atlantis, the *libitinarii* of classical Rome are elevated into an official Rank 2 post (`id: 'libitinarius'`, *Undertaker of the Marble*, Office of Burial):
 
-| Office Attribute | Exact Value (`polityEngine.ts`) |
+| Office Attribute | Exact Value (`polityEngine.ts` dossier · `undertakerLifeEngine.ts` wage) |
 | :--- | :--- |
 | **Office ID / Rank** | `libitinarius` · **Rank 2** (*Office of Burial*) |
 | **Prerequisite Office** | `civis` (Vetting §9999.9999 complete) |
@@ -276,7 +276,7 @@ Where the *Libitinarius* disposes of the body, the **Insane Asylum** and **Psych
 Each cycle, the **Psychiatrist Operative** (`220 DA` one-time spawn) resolves one target in strict order:
 1. **First troubled heir** (`disorder` or `psyche < 40`) — catching Undertaker `Corpse dread` (`-5` Psyche/cycle, threshold `< 35`) before institutionalization.
 2. **Under Reform (`tyranny < 25`):** Calls `healPsyche` (`+25` Psyche, clears `disorder`) automatically at zero extra fee.
-3. **Under Terror (`tyranny ≥ 25`):** Strips **`−10` Psyche/cycle**, accelerating collapse until `psyche = 0` commits the heir into `asylumInmates` — the heir leaves the Domus roster and is committed exactly once, never re-institutionalized every cycle.
+3. **Under Terror (`tyranny ≥ 25`):** Strips **`−10` Psyche/cycle**, accelerating collapse until `psyche = 0` commits the heir into `asylumInmates` — the heir leaves the Domus roster and is committed once.
 4. **No troubled heir:** Falls back to the first asylum inmate (`rehabilitateInmate` under Reform; `tortureInmate` under Terror).
 
 > **Operative Autonomy:** A spawned operative embodies its own office for its autonomous run. The Interrogator may use office-gated KUBARK techniques, the Zersetzer may run Zersetzung, and the Psychiatrist may heal or torture regardless of which doctrinal seat the sovereign currently holds.
@@ -291,7 +291,7 @@ Each cycle, the **Psychiatrist Operative** (`220 DA` one-time spawn) resolves on
 
 ## IX. Strategic Counsel of the Shadow Chancellor
 
-- **Keep Post-Action Grievance at 20 or Less:** Early compliments, gifts, and family chat keep unexpected heir rolls alive, prevent domestic sabotage or asylum collapse, and collect the content-spouse stipend (**`+20 DA`** and **`+1` Dominance** every third cycle). The 15% offspring roll is capped at one birth per cycle, so do not spam free compliments.
+- **Keep Post-Action Grievance at 20 or Less:** Early compliments, gifts, and family chat keep unexpected heir rolls alive, prevent domestic sabotage or asylum collapse, and collect the content-spouse stipend (**`+20 DA`** and **`+1` Dominance** every third cycle). The 15% offspring roll is capped at one birth per cycle, so do not spam free compliments. (The **25** in the opening counsel is the danger line — grievance that high invites poisonings and flight; **20** is the kindness-cadence line that keeps offspring rolls and the stipend active.)
 - **Pair *Libitinarius* With a Hardened Consort & Reform Operative:** Claim `libitinarius` at Rank 2 for **`+120 DA/cycle`**, wed a consort with `RES + CUN ≥ 12` (`+2` Grievance/cycle instead of `+12`), and keep a Reform-stance Psychiatrist Operative on retainer (`220 DA`) to sweep `Corpse dread` off your heirs automatically — never leave it active on a Terror stance while holding the Undertaker’s cart.
 - **Shape Your Endgame With Burn vs. Bury:** Use batch `disposeAllRemains` to convert bodies into **State Control** (Burn) or **Faith** (Bury) toward *Imperator Deus* and *Divus Atlantis*.
 - **Read the Throne Before Building Vice Labs:** Chemist laboratories thrive under a **Sadistic** Imperator and draw relentless heat under a **Benevolent** one; keep wicked officials loyal or prosecute them under §8.7 before they pilfer your slave pens.

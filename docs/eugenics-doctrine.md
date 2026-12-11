@@ -84,7 +84,7 @@ The Bureau flags **foreign stock** (`isForeignSlave` — captives seized abroad 
 
 ![Imperator Deus — The Deification of the Sovereign Beneath the Basilica Dome](../src/assets/images/lore_faith.jpg)
 
-Under **§0.1**, **§0.5**, and **§2.10**, no external ethic or foreign deity stands above the Imperator, yet the Throne itself operates inside Markus Vellus’s Shadow Chancery. In `src/game/religionEngine.ts`, constitutional absolutism ascends through **three gated liturgical rites** culminating in **`proclaimDivus`** — the terminal world-apotheosis victory (`endingReached: 'apotheosis_divus'`), where the sovereign sits upon the golden *Divus* altar while **Markus Vellus turns a fresh page in the master ledger and keeps the iron keys behind the veil**. Declaring the creed and *Imperator Deus* keep play open-ended; **only *Divus Atlantis* ends the campaign**.
+Under **§0.1**, **§0.5**, and **§2.10**, no external ethic or foreign deity stands above the Imperator, yet the Throne itself operates inside Markus Vellus’s Shadow Chancery. In `src/game/religionEngine.ts`, constitutional absolutism ascends through **three gated proclamation rites** — *Declare State Religion* → *Deify the Imperator* → *Proclaim Divus* (with *Spread the Faith* as a supporting doctrine action, not a gate) — culminating in **`proclaimDivus`** — the terminal world-apotheosis victory (`endingReached: 'apotheosis_divus'`), where the sovereign sits upon the golden *Divus* altar while **Markus Vellus turns a fresh page in the master ledger and keeps the iron keys behind the veil**. Declaring the creed and *Imperator Deus* keep play open-ended; **only *Divus Atlantis* ends the campaign**.
 
 ---
 
@@ -137,7 +137,7 @@ flowchart LR
 | Nullification of Foreign Law | **§7.4** *Ius Barbarorum* | Ethical Debt & Mirrored Punishment | **§8.6**, **§9.10** |
 | Singular Essence | **§4.7** | Plenary Emergency Powers (*Divus*) | **§10.1**, **§0.5** |
 
-- **Hoard Aether Cores, Not Excess Energy:** `resources.aetherCores` (`120` for Deification + `200` for *Divus* = **`320` total**) **do** decay above the hoarding threshold: stock above `500` loses **5% of the excess** per cycle (`AETHER_HOARDING_DECAY_RATE`). The energy stockpile, by contrast, is only **clamped** at its `300`/`500` cap with no percentage decay. [`docs/finance-engine.md`](finance-engine.md) owns both energy formulas.
+- **Hoard Aether Cores, Not Excess Energy:** The energy stockpile (`energyStockpile`) above **`500`** — reachable only via imported or otherwise over-cap stock, since accrual clamps at `300`/`500` — bleeds **5% of the excess** per cycle (`AETHER_HOARDING_DECAY_RATE`); `resources.aetherCores` (`120` for Deification + `200` for *Divus* = **`320` total**) **never decay**. [`docs/finance-engine.md`](finance-engine.md) owns both energy formulas.
 - **Weaponize *Imperator Deus* Spread:** Once deified, `spreadFaith` leaps from `+9` to **`+14` Doctrine Spread** per `90 DA` — faster and cheaper than `infiltrateGovernment` (`120 DA`) for converting final holdouts into allies.
 - **Two Faces of Faith:** Under **§0.5 / §M.7**, `doctrineStance` selects **Terror** at `tyranny ≥ 25` and **Reform** otherwise; `ethicalScore` never blocks the creed, deification, or *Divus*. When all ten nations kneel before your golden image, Markus Vellus keeps the master ledger and the iron keys behind the sanctuary veil (§2.10).
 

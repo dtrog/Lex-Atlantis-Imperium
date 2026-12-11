@@ -14,7 +14,7 @@
 
 ![The Imperial Menagerie — War-Stock Behind Iron](../src/assets/images/lore_menagerie.jpg)
 
-Beasts reside in **Polity → Arena & Menagerie** (`lifeSimEngine.ts`). Every Menagerie card displays **both** a bespoke 2D beast portrait (`getCharacterPortrait('beast', { species })`) and a live 3D rig (`<CharacterStage3D kind="beast" />` with mutation-aware fur, barding, horns, mane, and eye colors). Four classic beasts stand ready within a full roster of **25 beasts** across four bloodlines — each bearing one of six tactical abilities (*Ferocious Maul*, *Shadow Pounce*, *Aquila Talon Swoop*, *Goring Charge*, *Venom Spit*, *Scorching Roar*); the roster table below names the four classics' abilities explicitly, while the other 21 rows carry species names only:
+Beasts reside in **Polity → Arena & Menagerie** (`lifeSimEngine.ts`). Every Menagerie card displays **both** a bespoke 2D beast portrait (`getCharacterPortrait('beast', { species })`) and a live 3D rig (`<CharacterStage3D kind="beast" />` with mutation-aware fur, barding, horns, mane, and eye colors). Four classic beasts stand ready within a full roster of **25 beasts** across four bloodlines — each bearing one of six tactical abilities (*Ferocious Maul*, *Shadow Pounce*, *Aquila Talon Swoop*, *Goring Charge*, *Venom Spit*, *Scorching Roar*); the roster table below names the four classics' abilities explicitly, while the other 21 entries carry species names only:
 
 | Beast | Species | Origin | Cost | HP · ATK · ARM · MOV | Ability |
 | :--- | :--- | :--- | :---: | :---: | :--- |
@@ -38,7 +38,7 @@ Beasts reside in **Polity → Arena & Menagerie** (`lifeSimEngine.ts`). Every Me
 | **Lycanthropy** | The Half-Turned (Lycan Thrall), Fenrir (Werewolf Alpha), Berserk (Werebear), The Pale Ghoul (Lycan Ghoul) |
 | **Myth & Legend** | Gryphon (Griffin), Vermithrax (Wyvern), Cockatrice (Basilisk), Chimera, Lernaean (Hydra), Ignis (Phoenix), Colchis (Colchian Drake) |
 
-- **Pricing & Taming (`adoptOrTameBeast`):** The four classic roster entries span `65–145 DA` — two house pets (Molossian Hound, Caspian Panther) and two wild classics (Caspian Panther is Nox at `145 DA`; Lupa the Alpine Dire Wolf is wild at `120 DA`) — while wild, mythic, and lycanthrope stock scales from `120 DA` (Lupa) through `130 DA` (Black Mamba) to `450 DA` (Colchian Drake). Wild, mythic, and lycanthrope stock hit hardest while starting at lower loyalty. Paying the DA cost tames/adopts the beast (`+10` loyalty on wild taming) and deploys it as your **active battle companion** (`toggleActiveBeast(null)` stands it down).
+- **Pricing & Taming (`adoptOrTameBeast`):** The four classic roster entries span `65–145 DA` — two house pets (Molossian Hound `65 DA`, Imperial Hunting Falcon `95 DA`) and two wild classics (Caspian Panther `145 DA`, Alpine Dire Wolf `120 DA`) — while wild, mythic, and lycanthrope stock scales from `120 DA` (Dire Wolf) through `130 DA` (Black Mamba) to `450 DA` (Colchian Drake). Wild, mythic, and lycanthrope stock hit hardest while starting at lower loyalty. Paying the DA cost tames/adopts the beast (`+10` loyalty on first taming) and deploys it as your **active battle companion** (`toggleActiveBeast(null)` stands it down).
 
 ---
 

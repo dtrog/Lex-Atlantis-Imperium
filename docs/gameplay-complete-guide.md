@@ -6,7 +6,7 @@
 
 ![Global War Table & Imperial Strategic Map](../src/assets/images/map_backdrop_1796062838102.jpg)
 
-> *Markus Vellus:* "Every aspirant asks the same question at the Basilica steps: how do I rise from an unvetted *Civis Aspirans* to the Sovereign Throne without dying on the sand or bankrupting my house? Below sits the complete operational manual across the **5-Stage Guided Campaign Loop**, the **22 doctrinal offices**, the 5-seat BFT office vote, the 30-node Schola Skill Tree, **3D Turn-Based AP Combat (`CombatArena3D`)**, unified **2D + 3D character galleries**, audience agendas, the Pragmatic Tithe, and the exact competence formula by which this Chancery measures whether you are worth promoting."
+> *Markus Vellus:* "Every aspirant asks the same question at the Basilica steps: how do I rise from an unvetted *Civis Aspirans* to the Sovereign Throne without dying on the sand or bankrupting my house? Below sits the complete operational manual across the **5-Stage Guided Campaign Loop**, the **22 doctrinal offices**, the 5-seat BFT (Byzantine Fault-Tolerant) office vote, the 30-node Schola Skill Tree, **3D Turn-Based AP Combat (`CombatArena3D`)**, unified **2D + 3D character galleries**, audience agendas, the Pragmatic Tithe, and the exact competence formula by which this Chancery measures whether you are worth promoting."
 
 ---
 
@@ -27,10 +27,10 @@ From the Title Screen, select **Customize Citizen** to forge your sovereign reco
 
 | Build | Traits | Starting Ethics | Strategic Playstyle & Standing |
 | :--- | :--- | :---: | :--- |
-| **Valeria Aurelia** *(Female Arbitrator)* | *Ascetic Jurist* + *Silver-Tongued* | `+22` *(Righteous)* | Dominates BFT Council votes, formal Audiences, Reform infiltration, and high-affinity marriages. High standing buys pleb trust and access. |
+| **Valeria Aurelia** *(Female Arbitrator)* | *Ascetic Jurist* + *Silver-Tongued* | `+22` *(Unaligned)* | Dominates BFT Council votes, formal Audiences, Reform infiltration, and high-affinity marriages. High standing buys pleb trust and access. |
 | **Cassius Umbra** *(Male Inquisitor)* | *Shadow-Fingered* + *Ruthless Machiavellian* | `-35` *(Ruthless)* | Excels at Bazaar theft, *Manus Velium* blackmail, assassination writs, and deterrence. Low standing draws pleb stigma and scrutiny — never a lock on power. |
 
-Starting ethics come from `computeMoralCompass` (trait weights + rolled stats + sigil + companion), so the two builds above assume the stated traits with neutral rolls; the emitted labels are *Righteous* / *Ruthless* / *Unaligned* (`moralStanceLabel`, ±30 thresholds).
+Starting ethics come from `computeMoralCompass` (trait weights + rolled stats + sigil + companion), so the two builds above assume the stated traits with specific sigil/companion/stat picks; the emitted labels are *Righteous* / *Ruthless* / *Unaligned* (`moralStanceLabel`, ±30 thresholds — +22 is Unaligned).
 
 ![Imperatrix Sovereign — Ascending the Doctrinal Ladder](../src/assets/images/portrait_imperatrix_heroine.jpg)
 
@@ -125,11 +125,11 @@ Inside **Council → Imperial Audience Hall**, petition five sovereign seats (no
 | **Consilium Integritatis** | Prime Auditor Nexus-IX | §4.4 | BFT governance audits, Aether Sanctuary upgrades, defensive sieges |
 | **Manus Velium** | Shadow Chancellor Markus Vellus | §2.10 | Shadow hegemony, *Corpus Externum* statutes, covert contracts |
 
-- **Discuss Imperial Ambitions:** Petition *The Imperator Throne* → receive a ruling (`GRANTED` / `CONDITIONAL` / `DENIED`), claim `+85 DA` & `+5% Dominance`, and inscribe the decree in *Culturae*.
+- **Discuss Imperial Ambitions:** Petition *The Imperator Throne* → receive a ruling (`GRANTED` / `CONDITIONAL` / `DENIED`), claim `+85 DA` & `+5% Dominance` on `GRANTED` (`+3%` on `CONDITIONAL`), and inscribe the decree in *Culturae*.
 - **Propose Law Change:** Petition *Consilium Legis* to generate a concrete `ImperialLaw` ready for the Senate docket.
-- **Request Commissioned Mission:** Petition *Manus Velium* for a tactical contract against the highest-grip rival nation paying up to `+180 DA`.
+- **Request Commissioned Mission:** Petition *Manus Velium* for a tactical contract against the highest-grip rival nation paying `+140 DA` (the Imperator's own writ pays `+180 DA`).
 - **Councils & Departments (`Council → Laws`):** Codifies the governing apparatus — *Manus Velium*, *Commissio Securitatis Civitatis* (*Prima Speculatrix* Elara Vance), *Schola Silentii*, *Concilium Temporis*, Praetorian Guard, AMS, and Crucible alongside council seats (*Justiciar-VII*, *Sentinel-IV*, *Logician-IX*, *Historian-II*, *Atlantis Genitrix*).
-- **Imperial Dictates (`src/game/imperialDictates.ts`):** Grants the **Imperator** direct decree power over every Volumen — **0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 9999** — immediately reconfiguring Dominance, Ethical Debt, political axes, rival nations/factions, character stats/skills, AMS treasury, resources, *Wunderwaffen*, and Five-Year Plans. Repealing a dictated Volumen costs **`150 DA`** (`DICTATE_REPEAL_COST`) and claws back only the Dominance it granted; the rest of its one-way deeds stand.
+- **Imperial Dictates (`src/game/imperialDictates.ts`):** Grants the **Imperator** direct decree power over every Volumen with codified playable dictates (Vol. XI carries none) — **0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 9999** — immediately reconfiguring Dominance, Ethical Debt, political axes, rival nations/factions, character stats/skills, AMS treasury, resources, *Wunderwaffen*, and Five-Year Plans. Repealing a dictated Volumen costs **`150 DA`** (`DICTATE_REPEAL_COST`) and claws back only the Dominance it granted; the rest of its one-way deeds stand.
 - **Debitum Cruentum — Atrocity Debt (`src/game/atrocityDebt.ts`):** The evil-path mirror of maintenance. Coercive interrogation, the eugenics culling of an unfit heir (termination or eternal enslavement), and the killing of slaves file a deferred debt that comes due **1–3 cycles later** (`cycle + 1 + floor(severity / 40)`) instead of biting immediately. On settlement, coercive interrogation raises Opposition (`severity / 4`) and Imperial Suspicion (`severity / 10`), eugenics culls raise Opposition (`severity / 4`), and slave killings raise Opposition (`severity / 5`); **Advance Cycle** telegraphs when a debt is about to land.
 
 ---
@@ -262,7 +262,7 @@ Deploy your **retinue** — the Sovereign and their Sworn AI Companion lead, joi
 
 1. **Move & Position:** Select `Move` and click any highlighted reachable 3D tile (`getReachableTiles`), claiming `high_ground` (`+25%` dmg, `+1` range) or Flanking (`+35%` dmg).
 2. **Companion Guidance & Swarm Overwatch:** Trigger **Companion Guidance** (`+25%` squad damage + marks target **EXPOSED**) and **Swarm Overwatch** when a task force is deployed.
-3. **Prime & Detonate:** Cast **Aether Arc** (`Volt`) applying **`CHARGED`**, then strike with **Promethium Flame** (`Pyro`) → triggers **OVERLOAD DETONATION (`1.55×` damage + `14` AoE splash)** across adjacent foes! (Full 3D terrain & combo matrix in [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md) §VI.)
+3. **Prime & Detonate:** Cast **Aether Arc** (`Volt`) applying **`CHARGED`**, then strike with **Promethium Flame** (`Pyro`) → triggers **OVERLOAD DETONATION (`1.55×` damage + `14` AoE splash)** across adjacent foes. (Full 3D terrain & combo matrix in [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md) §VI.)
 
 **The Combat Contract (`combatEngine.ts`):**
 
@@ -308,9 +308,7 @@ score = dominance
       + min(10, gladiatorWins) × 1.0
 ```
 
-`deeds` counts every deed-ledger entry — merciful acts included; `laws` counts enacted laws plus imperial dictates.
-
-where `laws` = enacted laws + Imperial Dictates (`imperialDictates.length + enactedLawIds.length`) — **not** Laws Drafted (`lawsDrafted`).
+`deeds` counts every deed-ledger entry — merciful acts included; `laws` counts enacted laws plus imperial dictates (`imperialDictates.length + enactedLawIds.length`) — **not** Laws Drafted (`lawsDrafted`).
 
 At **Tutored** (`score ≥ 52`), Markus acts once automatically without a consent prompt: he terminates your provisional companion mid-word, locks the companion selector, installs himself (`profile.companionId → 'markus'`, recording the prior construct in `markusTakeover`), and reveals that **he rules Atlantis behind the Public Throne** and **chose** you to wear the *Imperator* / *Divus* mantle while his Shadow Chancery holds the ledger (§2.10). Tutor lines into `markusTutorFeed` are capped at 12 and de-duplicated.
 

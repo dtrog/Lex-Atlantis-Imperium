@@ -2,7 +2,7 @@
 
 > **Codex Classification:** Volumen XIV — *Anima Imperii* · Complete Visual Canon (All 91 Imperial Plates, Character Portraits, System Diagrams & Scenic Dioramas) & Procedural Web Audio Score
 > **Principium:** *"Veritas in signo, fraus in falso."* — §1.9 *Falsum Signum* *(Truth resides in the verified seal; every plate below is an authentic record of the Imperium.)*
-> **Archival Seal:** *Catalogued by the Chancery of Markus Vellus, Magister Umbrae (§2.10), for Codex → Artwork*
+> **Archival Seal:** *Catalogued by the Chancery of Markus Vellus, Magister Umbrae (§2.10), for Codex → Guide & Reference*
 
 > *Markus Vellus:* "Citizens read half of what is written and remember all of what they see — and hear. Every plate in this archive was inked in the obsidian, antique gold, crimson, and aether-cyan of Neo-Roma so that no magistrate can pretend ignorance of what his signatures authorize, while our procedural Web Audio orchestra commands every Basilica chord without outsourcing a single note to external streams. Click any plate inside the in-game Tabularium to inspect it at full archival scale."
 
@@ -345,7 +345,7 @@ Each theater configures a low MIDI tonic (`rootMidi`), classical modal scale (**
 ### 3. Deterministic Synthesis & Signal Chain
 - **Pitch Conversion:** `noteToFreq(midi) = 440 × 2^((midi - 69) / 12)`.
 - **Deterministic PRNG (`mulberry32`):** Generates reproducible melodic contours (`buildPattern(seed, scaleLength, length)`) while mutating the seed on live theater transitions (`setMood`).
-- **5-Layer Scheduler (`90 ms` poll, `0.35 s` lookahead):** (1) **Pad (`sine`)** 4-note filtered triad on step `0` (`6.4 s`); (2) **Choir (`triangle`)** fifth-degree swell on step `4` (`5.0 s`); (3) **Harp** probabilistic scale arpeggio; (4) **Drums** filtered sub-frequency taiko hits; (5) **Bell** high metallic harmonic accent — routed into a `0.32 s` feedback delay bus (`0.28` feedback, `0.40` wet gain) for Basilica stone resonance.
+- **5-Layer Scheduler (`90 ms` poll, `0.35 s` lookahead):** (1) **Pad (`sine`)** 4-note triad on step `0` (`6.4 s`); (2) **Choir (`triangle`)** fifth-degree swell on step `4` (`5.0 s`); (3) **Harp** probabilistic scale arpeggio; (4) **Drums** sub-frequency taiko hits; (5) **Bell** high metallic harmonic accent — routed into a `0.32 s` feedback delay bus (`0.28` feedback, `0.40` wet gain) for Basilica stone resonance.
 
 ### 4. Playback Controls
 The score starts after the first user gesture, follows theater changes automatically, and shares the global **[M]** mute control with interface effects. The deterministic unit suite is `src/game/musicEngine.test.ts`.

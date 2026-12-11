@@ -7,3 +7,6 @@ coverage/
 .env*
 !.env.example
 .claude/settings.local.json
+
+# EGM review working artifacts (not shipped)
+goldfish_review_report.md

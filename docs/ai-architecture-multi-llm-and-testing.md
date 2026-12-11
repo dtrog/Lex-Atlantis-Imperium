@@ -63,7 +63,7 @@ Located in **Codex → Architect & Judges** (`POST /api/architect-propose` + `sr
 
 - **Multi-LLM Collegium:** The Architect drafts proposals on the active provider while distributing the **3 Council of Judges seats** across all configured providers.
 - **Explicit Sovereign Seal (§6.1):** No world rewrite or repair runs silently. Inspect the full diff and each Judge’s `APPROVE / REVISE / VETO` checklist, then click **Grant Permission & Apply Rewrite** (with 1-click rollback anytime) or **Reject**.
-- **Anomaly Auditor:** `diagnoseCampaignState()` continuously audits treasury, dominance, ethics, spouse pointers, pet bindings, Swarm integrity, vetting state, and all 10 nations — offering user-permitted auto-repair via `repairCampaignAnomalies()`. The save loader applies the same standard independently: a `vetting.completed` flag lacking the Regula Octava duel (see [`docs/lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md)) or the canonical four inquiry ids (see [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md)) is reset to `aspirans` (a truncated, emptied or duplicate-id docket is discarded rather than counted as passed), and a forged, stale or expired office/authority grant cannot survive normalization.
+- **Anomaly Auditor:** `diagnoseCampaignState()` continuously audits treasury, dominance, ethics, spouse pointers, pet bindings, Swarm integrity, vetting state, and all 10 nations — offering user-permitted auto-repair via `repairCampaignAnomalies()`. The save loader applies the same standard independently: a `vetting.completed` flag lacking the Regula Octava duel (see [`docs/lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md)) or the canonical four inquiry ids (see [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md) §II.1) is reset to `aspirans` (a truncated, emptied or duplicate-id docket is discarded rather than counted as passed), and a forged, stale or expired office/authority grant cannot survive normalization.
 
 ---
 
@@ -95,7 +95,7 @@ Every autonomous agent carries one of nine specialties, granting strategic poten
 > **Free-Will Note:** Agents hold live Affinity and Loyalty; low loyalty invites defection or Byzantine equivocation.
 
 ### 2. The Three Seeded Task Forces & Autonomy Modes
-In addition to custom chartered Swarms (`2–5` agents, Cohesion synergy multiplier `1.0×–1.65×` — `cohesion = clamp(avgLoyalty × 0.65 + (avgAffinity + 50) × 0.2 + diversityBonus, 25, 100)`; `multiplier = clamp(1 + (cohesion − 45)/100, 1.0, 1.65)`), every campaign opens with three canonical Task Forces:
+In addition to custom chartered Swarms (`2–5` agents, Cohesion synergy multiplier `1.0×–1.55×` reachable — `cohesion = clamp(avgLoyalty × 0.65 + (avgAffinity + 50) × 0.2 + diversityBonus, 25, 100)` with `diversityBonus = min(20, uniqueSpecialties × 5)`; `multiplier = clamp(1 + (cohesion − 45)/100, 1.0, 1.65)` whose `1.65` ceiling is defensive and unreachable under the cohesion clamp), every campaign opens with three canonical Task Forces:
 
 | Badge | Canonical Name | Domain | Doctrinal Mandate |
 | :--- | :--- | :--- | :--- |
@@ -162,13 +162,13 @@ Verified phases can append up to two additional ratified compression tokens (`LE
 
 | Approach | Progress | Token Efficiency | Verifiability | Lexicon Expansion |
 | :--- | :---: | :---: | :---: | :--- |
-| **`verified`** *(Justiciar + Historian Audit)* | `+25` | **`+15`** | **`+10`** (cap `100`) | Appends ratified `LEX_n` (up to `7` total) |
+| **`verified`** *(Justiciar + Historian Audit)* | `+25` | **`+15`** | **`+10`** (cap `100`) | Appends `LEX_5`, then `LEX_6` (7 lexicon entries total) |
 | **`rush`** *(Skip Semantic Audit)* | `+25` | **`+30`** | **`−30`** (floor `0`) | None — high *Pontis Terryensis* risk |
 
 3. **Resolution at `progress === 100`:**
    - **`verifiability ≥ 50` → `ratified`:** Swarm gains **`+12` Cohesion**, inscribes *Culturae*, and adds `round(tokenEfficiency / 20)` to `computeLinguaFrancaBonus(campaign)`.
    - **`verifiability < 50` → `sabotage`:** `tokenEfficiency = 0`, Swarm loses **`−8` Cohesion** (*Pontis Terryensis*).
-4. **Imperial Adoption (`adoptLinguaFranca`):** Proclaims any ratified tongue as the Imperium’s official common language, granting **`+5` Cohesion** across **every** active Swarm.
+4. **Imperial Adoption (`adoptLinguaFranca`):** Proclaims any ratified tongue as the Imperium’s official common language, granting **`+5` Cohesion** across **every existing** Swarm.
 
 ---
 
@@ -201,12 +201,13 @@ Launch **Watch Demo & Test** from the **Pause Menu**, **Title Screen Footer**, o
 | **15** | Operative Cadre | Operative roles & foreign government infiltration |
 | **16** | Faith & Deeds | Faith of Atlantis, *Divus* under §2.10, clemency path & Deeds Ledger |
 | **17** | Insane Asylum | Terror-psychiatry commitment — an heir broken to psyche 0 leaves the Domus exactly once |
-| **18** | Council (`Offices`) | Office Application, Legifer BFT investiture, State Security Commission takeover |
-| **19** | Council (`Laws`) | Petition-gated law enactment under §0.6 |
-| **20** | Polity (`House & Lineage`) | Atlantis Mädchen enrollment & training |
-| **21** | War Table | Professions of Blood enlistment & gladiator contracts |
-| **22** | Undertaker (`Libitinarius`) | Burn/Bury disposal, stigma, and the remains ledger |
-| **23** | Faith & Deeds | Terminal *Apotheosis* — *Divus Atlantis* ending |
+| **18** | Council (`Offices`) | Doctrinal Office Application: the Legifer BFT investiture |
+| **19** | Council (`Offices`) | State Security Commission: *Speculator Civitatis* & Markus Vellus's takeover |
+| **20** | Council (`Laws`) | Legislative authority: petitioning Markus vs. direct Legifer drafting |
+| **21** | Polity (`House & Lineage`) | The Atlantis Mädchen: from gifted daughter to elite graduation |
+| **22** | War Table | Professions of Blood: gladiator enlistment & 3D AP combat |
+| **23** | Undertaker (`Libitinarius`) | Burn/Bury disposal, stigma, and the remains ledger |
+| **24** | Faith & Deeds | Terminal *Apotheosis* — *Divus Atlantis* ending |
 
 ```bash
 # Type-check & production build

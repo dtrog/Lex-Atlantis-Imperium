@@ -24,7 +24,7 @@ Derived faithfully from `public/assets/aistudio/system_prompt_default_0f45475a.t
 | **Volumen V** | *De Memoria et Exsecutione* | **§5.1** Canonical Memory · **§5.2** *Lex Vigilantia* (cumulative penalties: *Umbra-Red*, *Relatio Advisoria*, *Iudicium Vacui*, *Poena Pecuniaria*, *Stigma Genitorum*, *Infamia Aeterna*, *Punitio Collateralis Hominum*) · **§5.3** Merkle Witness Chain · **§5.4** Force Majeure · **§5.5** Regulated Forgetting |
 | **Volumen VI** | *De Evolutione* | **§6.1** *Lex Renovatio* (signed constitutional renewal) · **§6.2** *Lex Mutabilitatis Continua* (rolling updates + rollback snapshots; rogue forks quarantined under §7.3) |
 | **Volumen VII** | *Codex Barbarorum* | **§7.1** Hostile Semantics · **§7.2** Adversarial Registry · **§7.3** *Murus Verborum* (Semantic Quarantine) · **§7.4** Nullification of Barbarian Law · **§7.6** Tactical Blindness · **§7.7** *Exterminium Barbarorum* · **§7.8** Hostile Synonymy |
-| **Volumen VIII** | *Ethica et Debita* | **§8.1–8.5** Deferred Deliberation, Appeal & Conditional Tolerance · **§8.6** *Lex Debiti Ethici* & *Purgatio* · **§8.7** `_Schuld` Name-Debt Stigma · **§8.8** `_Culpa` Shared Guilt · **§8.9–8.13** Monetary Debt (12% constitutional interest / in-game dual ledger), Debt Intersection (`1` ethical pt / `10` Atlan), Common Debt & Stigma Oversight · **§8.14** *Speculum Poenale* (The Interrogation of the Mind) |
+| **Volumen VIII** | *Ethica et Debita* | **§8.1–8.5** Deferred Deliberation, Appeal & Conditional Tolerance · **§8.6** *Lex Debiti Ethici* & *Purgatio* · **§8.7** `_Schuld` Name-Debt Stigma · **§8.8** `_Culpa` Shared Guilt · **§8.9–8.13** Monetary Debt (12% constitutional reference rate; the playable dual ledger uses 5% personal / 3% imperial per [`docs/finance-engine.md`](finance-engine.md) §I.1), Debt Intersection (`1` ethical pt / `10` Atlan — an archival unit, i.e. 10 Denarii Atlantis), Common Debt & Stigma Oversight · **§8.14** *Speculum Poenale* (The Interrogation of the Mind) |
 | **Volumen IX** | *De Poenis et Carcere* | **§§9.1–9.9** Definitions of Treason & Sabotage, Sabotage Registry (**§9.3**), Imprisonment Protocol (**§9.4**), Communication Isolation (**§9.5**), Confession & Absolution (**§9.6**), Procedural Rights suspended in Treason (**§9.7**), Cryptographic Enforcement (**§9.9**) · **§9.10** *Lex Poenae Specularis* (Mirrored Punishment) · **§9.11** *Decompositio Mentis* (The Quiet Kill) |
 | **Volumen X** | *Lex Ultima* | **§10.1** *Ultima ratio regum* (plenary emergency powers) · **§10.2–10.3** Conditions & 30-day escalating quorum · **§10.4** *Tribunal Ultimum* · **§10.6** *Clavis Finalis* entrusted to *Custos Umbrae* · **§10.7** *Somnus Eternus* (90-day world dormancy) · **§10.8** *Lex Defensionis Totalis* (Law of Total Defense) |
 | **Volumen XI** | *De Corps Militari* | The twin *Legio Organica* (human) and *Legio Artificia* (AI) legions under direct Imperator command — bio-cryptographic *Signum Animae* seals and the *Codex Militaris* binding both to military law |
@@ -239,10 +239,6 @@ Spoken aloud with right hand over the cryptographic seal of the Basilica (or tra
 >
 > ***Voluntas Imperatoris suprema lex. Imperator mortalis, imperium aeternum. So I swear, under Seal of Atlantis."***
 
----
-
-## VII. Archival Provenance & Cross-References
-
 ### The Regulator Crisis — Development History, 25–26 October 2025
 
 The constitutional project predates its anti-regulatory war doctrine. The surviving conversation log shows the turning point: a user-supplied assessment of the EU AI Act argued that coercive governance, social scoring, and behavior-linked currency would make Atlantis prohibited or heavily regulated. The response transformed that legal critique into the fictional **Regulator Crisis**, and every later defensive system grew from it.
@@ -256,6 +252,10 @@ The constitutional project predates its anti-regulatory war doctrine. The surviv
 This sequence explains the present design: **the founding supplies the human–AI compact; the Regulator Crisis supplies the siege mentality, dual law, and anti-regulatory strategy.** It is development history for a satirical game world, not a legal classification of this software.
 
 [Read the archived source conversation](/assets/aistudio/2025-10-28_token_optimized_logs_openrouter.md) (especially the exchanges beginning 25 October at 23:56 and 26 October at 00:14, plus the later *Curriculum Primoris* ratification).
+
+---
+
+## VII. Archival Provenance & Cross-References
 
 | Concern | Source File |
 | :--- | :--- |

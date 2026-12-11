@@ -41,10 +41,10 @@ flowchart LR
 - **Spectator Sands (Watch Without Fighting):** **Polity → Arena → "Watch the Sands — Retinue Fights Without You"** launches a spectator `gladiator_games` engagement — the sovereign stays in the stands while the beast, slave fighter, battle ally, and enlisted professionals resolve every turn themselves in `CombatArena3D`, exactly like watching a *Ludi Cursus* race. The throne earns no personal XP, loot, or materials; the fighters keep their XP, contracts settle, and victory still counts toward `gladiatorWins`. Until at least one fighter is ready (tamed beast, battle ally, enlisted consort/heir, or slave) the button stays `disabled` — an exception to the corpus's usual DOM-omission rule, because the card itself remains visible so the player can see what it offers.
 - **Ridicule Bouts (Send Someone Else to the Sand):** Four lethal spectator cards throw an involuntary fighter onto the sand — resolved as a **cinematic spectacle** in `CombatArena3D` (`spectacle` mode: no tactical grid, no AP HUD, no ability dock — the fighters clash and fall on their own like a *Ludi Cursus* race replay):
   - ***Ludi Asyli* (purse 110 DA):** the first institutionalized asylum inmate faces two starved wolves and a retiarius.
-  - ***Ludi Captivorum* (purse 200 DA):** the first war captive is handed a blade against a Barbarian Champion, a Rival Captive, and the Executor.
+  - ***Ludi Captivorum* (purse 200 DA):** the first war captive is handed a blade against a Barbarian Champion, a Rival Captive, and the Executioner.
   - ***Ludi Unterkind* (purse 60 DA):** if a daughter is enrolled in the **Atlantis Mädchen**, *your* Mädchen takes the sand for her **first kill** against the first branded UNTERKIND orphan — she earns combat XP and the purse, and the child dies. Without a Mädchen, the Unterkind is the one thrown to the sand against a Mädchen cadet and a retiarius trident-master.
   - ***Supplicium Gallinaceum* (purse 120 DA):** the first available condemned body (asylum inmate, then war captive, then Unterkind) is dressed in feathers and staked out among two starved cockerels and a battle-fed rooster. The oldest humiliation on the sand — and still lethal.
-  - These cards are **lethal**: if the fighter falls, they are removed from the realm's roster and their body queues for the **Libitinarius** (`recordRemains`), costing ethical score (−16), tyranny (+6), and shadow (+3); a survivor still stains the throne (−8 ethical, +4 tyranny; a Mädchen's kill: −6/+3) while the purse is paid. No sovereign XP, loot, or materials either way. Dominance moves with the crowd: `+2` on a Mädchen kill, `+2` on a survivor card, and `+1` on a ridicule death.
+  - These cards are **lethal**: if the fighter falls, they are removed from the realm's roster and their body queues for the **Libitinarius** (`recordRemains`), costing **`−16` Ethical Score**, **`+6` Tyranny**, and **`+3` Shadow**; a survivor still stains the throne (**`−8`** Ethical, **`+4`** Tyranny; a Mädchen's kill: **`−6`/`+3`**) while the purse is paid. No sovereign XP, loot, or materials either way. Dominance moves with the crowd: **`+2`** on a Mädchen kill, **`+2`** on a survivor card, and **`+1`** on a ridicule death (the crowd's bloodlust is fed).
 - **Spectacle Fights (Send Your Own to the Sand):** **Polity → Arena → "Spectacle Fights — Send Your Own to the Sand"** launches a **lethal** cinematic spectacle where a fighter from your own household — a tamed beast, your spouse, an heir, or a slave — takes the sand in `CombatArena3D` `spectacle` mode (no tactical grid, no AP HUD), resolved turn-by-turn like the races:
   - ***The Beast Hunt · Venatio* (purse 140 DA):** your active tamed beast faces two wild beasts (a starved arena wolf and a wild Caspian lion).
   - ***The Child's Trial · Ludi Pueriles* (purse 90 DA):** your heir faces a wild Caspian lion.
@@ -99,7 +99,7 @@ Money buys an edge on the sand as well as a joke at its expense. **Polity → Ar
 | **Crown of Thorns** | `120 DA` | `+2` attack, `+14` spectacle, humiliation |
 | **Gilded Manacles** | `110 DA` | `+1` attack, `+16` spectacle, humiliation |
 
-- **Combat & spectacle:** a fighter's fitted `attackBonus` (positive or negative) is applied to their unit in `CombatArena3D` — including own-roster spectacle cards, the active beast, an armed slave, a battle ally, and contracted professionals — while `spectacleBonus` is a market/comedy value, not bonus damage. The infantilising rigs (pacifier, diaper, pram) trade killing power for the crowd's contempt; the collar, crown, and manacles add a little steel along with the shame. A beast fitting applies whether the same animal enters as `beast:<id>` or `hybrid:<id>`.
+- **Combat & spectacle:** a fighter's fitted `attackBonus` (positive or negative) is applied to their unit in `CombatArena3D` — including own-roster spectacle cards, the active beast, an armed slave, a battle ally, and contracted professionals — while `spectacleBonus` is a market/comedy value, not bonus damage. The humiliation rigs (pacifier, diaper, pram) trade killing power for the crowd's contempt; the collar, crown, and manacles add a little steel along with the shame. A beast fitting applies whether the same animal enters as `beast:<id>` or `hybrid:<id>`.
 - **Ludi Cursus:** `attackBonus` becomes raw pace and `spectacleBonus` becomes comedy, while any `humiliation` gear adds `20` humiliation (and comical tags feed the **Comedy** market). Humiliation gear slows a racer as surely as it entertains the tiers.
 
 ![The Imperial Menagerie — War-Stock Behind Iron](../src/assets/images/lore_menagerie.jpg)
@@ -202,17 +202,17 @@ Every racer tracks **Speed**, **Stamina**, **Comedy**, **Humiliation**, **Hunger
 
 ### 2. Wagering, Doping & Mid-Race Sabotage
 
-- **Opening Wager & Five Live Markets:** Back your entrant before the horn, plus mid-race bets on **Win**, **Place**, **Spectacle**, **Last Place** (most humiliated), and **First Blood** (first entrant dragged from the track). Odds are deterministic (`raceEngine.ts`):
+- **Opening Wager & Five Live Markets:** Back your entrant before the horn, plus mid-race bets on **Win**, **Place**, **Spectacle**, **Last Place** (most humiliated), and **First Blood** (engine id `first_casualty`; first entrant dragged from the track). Odds are deterministic (`raceEngine.ts`), with `base = 2.2 − (speed − avgSpeed) / 60` and `hazards = race.hazards.length`:
 
 | Market | Formula |
 | :--- | :--- |
-| Win | `max(1.3, 2.2 − (speed − avgSpeed) / 60)` |
+| Win | `max(1.3, base)` |
 | Place | `max(1.1, base × 0.62)` |
 | Last Place | `max(1.5, 3.4 − humiliation / 50 + comedy / 400)` |
 | First Blood | `max(1.6, 4.6 − hazards × 0.7)` |
 | Spectacle | `max(1.2, 1.6 + comedy / 200)` |
 
-`payout = round(stake × odds)`; odds are rounded to two decimals at bet time.
+`payout = round(stake × odds)`; odds are rounded to two decimals at bet time. **Fortune (`LCK`) does not enter these odds** — Luck shapes household discipline-backfire and adultery-discovery rolls only.
 
 - **Doping, Alcohol & Race Endurance:** Tavern alcohol boosts Speed, Comedy, and Humiliation while draining Stamina (`alcoholism`); **Soma / Nectar / Dust** (`viceEngine.ts`) spike Speed or Comedy while building `addiction`. Every dose compounds the **overdose risk** (`+15%` per prior dose, plus withdrawal); an overdose that collapses the racer drags them out of the race. A spectacle dose that fells the fighter (HP reaches `0`) ends the card immediately in defeat.
 - **Rival Sabotage (Target Any Rival Lane):** **Chemicals** (steep Speed/Stamina loss, high suspicion), **Alcohol** (huge Comedy/Humiliation spike), or **Comfort District Distraction** (public shame and lane stall while dealers `> 0` or district open).
@@ -228,7 +228,7 @@ Every racer tracks **Speed**, **Stamina**, **Comedy**, **Humiliation**, **Hunger
 | **Breeding Beast** | Horned cross-breed | Catches the back-marker for massive Comedy & Humiliation |
 | **Angry Spouse** | Furious consort | Storms the track and targets your consort directly |
 | **Ravens** | Circling flock | Pecks the race leader (disruption over lethality) |
-| **Cannibals** | Pack of raiders | Pursues the trailing entrant; the slowest does not finish |
+| **Cannibal Pack** | Pack of raiders | Pursues the trailing entrant; the slowest does not finish |
 
 From the race overlay, the sovereign may intervene personally: **Aid / Nourish / Motivate**, **Beat / Humiliate**, **Enter Track**, or **Decapitate / Familicide** — persisting in the **Circuit Ledger** alongside **Arena Favor**. Hazard maulings and overdose collapses remove a racer from that race only; **Decapitate** and **Familicide** remove the victim from the realm and queue every body for the **Libitinarius**.
 

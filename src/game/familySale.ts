@@ -23,6 +23,12 @@ export function sellFamilyMember(
   kind: 'heir' | 'spouse',
   id?: string
 ): { state: CampaignState; ok: boolean; message: string } {
+  // The Debt Crisis gate is an engine invariant: a sale is only legal while the
+  // house is in crisis, so no second entry point (hotkey, E2E, Architect) can
+  // bypass the Finance panel.
+  if (!campaign.debtCrisis) {
+    return { state: campaign, ok: false, message: 'Family may only be sold during a Debt Crisis.' };
+  }
   if (kind === 'heir') {
     const heir = campaign.dynasty.heirs.find((h) => h.id === id);
     if (!heir) return { state: campaign, ok: false, message: 'Heir not found.' };

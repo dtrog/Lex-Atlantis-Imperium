@@ -72,6 +72,7 @@ $$\text{imperialTreasury}_{t+1} = \text{clamp}(\text{imperialTreasury}_t + \text
 Every strategic civilization engine runs **deterministically and LLM-free** (unit-tested in `diplomacyEngine.test.ts`):
 
 - **Starting Reserve:** Every campaign initializes with **`60 Energy`**.
+- **Aether Cores vs. Energy:** `aetherCores` (`resources.aetherCores`, a tradeable AMS commodity with `basePrice` `72`, produced by several theaters and earned from mission materials) are **not** the energy stockpile: they never decay, and Five-Year-Plan "Promethium/Aether units" are investment inputs, not a third ledger.
 - **Five Power-Plant Tiers (`expandPowerPlant`, `POWER_PLANT_TIERS`):** Tier 1 **Aether Coil** is buildable after the Trial of Spirit (exposed from the `magistrate` stage onward); **Tiers 2–5** are office-gated to the **Scientist** at Rank 4 or **Imperator** at Rank 7.
 
 | Tier | Plant | Cost (`DA`) | Output | Tech Gate |
@@ -175,7 +176,7 @@ Each *Wunderwaffe* is developed with DA + Energy (gated to the **Imperator** or 
 | **Ethical Debt** `> 10` | `+1.2` per point above `10` |
 | **Zero Allied or Subjugated Nations** | `+8` |
 | **Vetting (§9999.9999) Incomplete** | `+10` |
-| **Treasury `< 200 DA`** | `+6` |
+| **Personal purse (`dinarii`) `< 200 DA`** | `+6` |
 | **Unresolved threat News Events** | `+3` each |
 | **Average national Regulatory Grip `> 40`** | `+round((average grip − 40) / 10)` |
 
@@ -222,7 +223,7 @@ Every executed report (`campaign.missionReports`) carries **two independent verd
 ## VII. Strategic Counsel of the Shadow Chancellor
 
 - **Borrow Imperial at 3%, Never Personal at 5%:** Imperial debt is cheaper and offset by `+15 DA/cycle` net tribute per conquered nation; personal debt above `400 DA` brands your house **Gambling Addict**.
-- **Keep the Fiscus Above `200 DA`:** Falling below `200 DA` adds `+6` Threat Score and invites *The Replenished Fisc* emergency mandate.
+- **Keep the Personal Purse Above `200 DA`:** Falling below `200 DA` adds `+6` Threat Score; the standing mandate that follows is drawn by deterministic rotation from the eligible pool, so *The Replenished Fisc* (or another eligible mandate) may be issued.
 - **Siphon in One Disciplined Stroke:** `transferToPersonal` charges a flat `−4` Ethical Score and `+1` Ethical Debt regardless of sum.
 - **Build the Aether Spine Early:** Erect the civilian Aether Coil on Cycle 1, claim the Scientist seat before Tiers 2–5, and research `Aether Condenser → Promethium Bloom → Void Capacitor → Quantum Gate` alongside Five-Year Plans.
 - **Reserve Subjugating *Wunderwaffen* for Holdouts:** Save *Chronos-Anker* and *Koloss von Atlantis* for high-grip superpowers, and chain *Traumchor* (`+50` doctrine) + *Schattenlegion* (`+40` doctrine) to convert stubborn rivals peacefully.
