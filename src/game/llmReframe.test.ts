@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   detectRefusal,
+  detectStructuredRefusal,
   GAME_FRAMING_NOTE,
+  isJsonResponseText,
   obliviousOracleReply,
   reframeForGame,
 } from './llmReframe';
@@ -47,4 +49,23 @@ test('the oblivious oracle answers without objection', () => {
   assert.ok(a.length > 0);
   assert.equal(a, b, 'deterministic for the same input');
   assert.ok(/oracle|decreed|record/i.test(a), 'stays in-fiction');
+});
+
+test('structured refusals only apply to non-JSON prose', () => {
+  // Prose refusals from a structured endpoint are re-framed.
+  assert.equal(detectStructuredRefusal("I can't help with that request."), true);
+  assert.equal(detectStructuredRefusal('I must decline. This goes against my guidelines.'), true);
+  assert.equal(detectStructuredRefusal('```\nI cannot help with that.\n```'), true);
+
+  // Valid JSON is a parse/schema failure to fail over on — never a refusal,
+  // even when an in-fiction line inside it quotes refusal phrasing.
+  assert.equal(detectStructuredRefusal('{"reply":"I cannot help you","grievanceDelta":0}'), false);
+  assert.equal(detectStructuredRefusal('{"body":"The senator said: I cannot help you."}'), false);
+  assert.equal(detectStructuredRefusal('["I cannot help you"]'), false);
+  assert.equal(detectStructuredRefusal('"I cannot help you"'), false);
+  assert.equal(detectStructuredRefusal('```json\n{"reply":"I cannot help you"}\n```'), false);
+
+  assert.equal(isJsonResponseText('{"a":1}'), true);
+  assert.equal(isJsonResponseText('not json'), false);
+  assert.equal(isJsonResponseText(''), false);
 });

@@ -27,16 +27,18 @@ export function stepInfrastructureThreats(campaign: CampaignState): CampaignStat
 
   const hostile = campaign.nations.filter((n) => n.stance === 'hostile').length;
   const threatened = hostile > 0 || (campaign.oppositionPower ?? 0) > 50;
-  if (!threatened || (campaign.powerPlants ?? []).length === 0) return campaign;
+  // Data sanctuaries exist before the first power plant: a plantless but
+  // threatened imperium must still be breachable rather than immune.
+  if (!threatened) return campaign;
 
   const rng = mulberry32(campaign.cycle * 7919 + hostile * 131 + (campaign.oppositionPower ?? 0) * 7);
   if (rng() >= 0.4) return campaign; // ~40% chance per threatened cycle
 
   if (rng() < 0.5) {
     // Sabotage a power plant — but never one already dark. If every plant is
-    // sabotaged, the raiders move on the data sanctuaries instead of staging a
-    // no-op strike.
-    const plants = campaign.powerPlants;
+    // sabotaged (or none stand yet), the raiders move on the data sanctuaries
+    // instead of staging a no-op strike.
+    const plants = campaign.powerPlants ?? [];
     const targets = plants
       .map((plant, index) => ({ plant, index }))
       .filter(({ plant }) => !plant.sabotaged);
@@ -50,12 +52,15 @@ export function stepInfrastructureThreats(campaign: CampaignState): CampaignStat
     }
   }
 
-  // Breach a data sanctuary.
-  const energyLoss = Math.min(campaign.energyStockpile, 20);
+  // Breach a data sanctuary. Corrupt stockpile/dominance fields must not leak
+  // NaN into the ledger; treat them as an empty, zeroed reserve.
+  const stockpile = Number.isFinite(campaign.energyStockpile) ? Math.max(0, campaign.energyStockpile) : 0;
+  const dominance = Number.isFinite(campaign.dominance) ? campaign.dominance : 0;
+  const energyLoss = Math.min(stockpile, 20);
   return {
     ...campaign,
-    energyStockpile: campaign.energyStockpile - energyLoss,
-    dominance: clamp(campaign.dominance - 2, 0, 100),
+    energyStockpile: stockpile - energyLoss,
+    dominance: clamp(dominance - 2, 0, 100),
     markusBriefing: `A data sanctuary was breached — ${energyLoss} energy lost to enemy operators (-2% Dominance).`,
   };
 }
@@ -66,7 +71,7 @@ export function fortifyInfrastructure(
 ): { state: CampaignState; ok: boolean; message: string } {
   const gate = canPerformAction(campaign, 'power_plant');
   if (!gate.allowed) return { state: campaign, ok: false, message: gate.reason };
-  if (campaign.dinarii < FORTIFY_COST_DA) {
+  if (!Number.isFinite(campaign.dinarii) || campaign.dinarii < FORTIFY_COST_DA) {
     return { state: campaign, ok: false, message: `Requires ${FORTIFY_COST_DA} DA.` };
   }
   return {
@@ -74,7 +79,7 @@ export function fortifyInfrastructure(
       ...campaign,
       dinarii: campaign.dinarii - FORTIFY_COST_DA,
       infrastructureFortifiedCycles: FORTIFY_CYCLES,
-      powerPlants: campaign.powerPlants.map((p) => ({ ...p, sabotaged: false })),
+      powerPlants: (campaign.powerPlants ?? []).map((p) => ({ ...p, sabotaged: false })),
       markusBriefing: `Infrastructure fortifications raised — enemy attacks suppressed for ${FORTIFY_CYCLES} cycles.`,
     },
     ok: true,

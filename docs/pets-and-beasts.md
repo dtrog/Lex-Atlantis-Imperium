@@ -14,14 +14,14 @@
 
 ![The Imperial Menagerie — War-Stock Behind Iron](../src/assets/images/lore_menagerie.jpg)
 
-Beasts reside in **Polity → Arena & Menagerie** (`lifeSimEngine.ts`). Every Menagerie card displays **both** a bespoke 2D beast portrait (`getCharacterPortrait('beast', { species })`) and a live 3D rig (`<CharacterStage3D kind="beast" />` with mutation-aware fur, barding, horns, mane, and eye colors). Four classic beasts stand ready within a full roster of **25 beasts** across four bloodlines — each bearing one of six tactical abilities (*Ferocious Maul*, *Shadow Pounce*, *Talon Swoop*, *Goring Charge*, *Venom Spit*, *Scorching Roar*):
+Beasts reside in **Polity → Arena & Menagerie** (`lifeSimEngine.ts`). Every Menagerie card displays **both** a bespoke 2D beast portrait (`getCharacterPortrait('beast', { species })`) and a live 3D rig (`<CharacterStage3D kind="beast" />` with mutation-aware fur, barding, horns, mane, and eye colors). Four classic beasts stand ready within a full roster of **25 beasts** across four bloodlines — each bearing one of six tactical abilities (*Ferocious Maul*, *Shadow Pounce*, *Aquila Talon Swoop*, *Goring Charge*, *Venom Spit*, *Scorching Roar*):
 
 | Beast | Species | Origin | Cost | HP · ATK · ARM · MOV | Ability |
 | :--- | :--- | :--- | :---: | :---: | :--- |
-| **Brutus** | Molossian War Hound | Pet (pre-tamed) | `65 DA` | `46 · 14 · 3 · 3` | *Beast Maul* |
-| **Nox** | Caspian Arena Panther | Wild Beast | `145 DA` | `54 · 19 · 2 · 4` | *Beast Pounce* |
-| **Lupa** | Alpine Dire Wolf | Wild Beast | `120 DA` | `62 · 16 · 4 · 3` | *Beast Maul* |
-| **Aquila** | Imperial Hunting Falcon | Pet | `95 DA` | `38 · 15 · 1 · 4` | *Beast Swoop* |
+| **Brutus** | Molossian War Hound | Pet (pre-tamed) | `65 DA` | `46 · 14 · 3 · 3` | *Ferocious Maul* |
+| **Nox** | Caspian Arena Panther | Wild Beast | `145 DA` | `54 · 19 · 2 · 4` | *Shadow Pounce* |
+| **Lupa** | Alpine Dire Wolf | Wild Beast | `120 DA` | `62 · 16 · 4 · 3` | *Ferocious Maul* |
+| **Aquila** | Imperial Hunting Falcon | Pet | `95 DA` | `38 · 15 · 1 · 4` | *Aquila Talon Swoop* |
 
 ![Imperial Arena Lion — Cyber-Barded War-Stock](../src/assets/images/portrait_beast_lion.jpg)
 
@@ -38,7 +38,7 @@ Beasts reside in **Polity → Arena & Menagerie** (`lifeSimEngine.ts`). Every Me
 | **Lycanthropy** | The Half-Turned (Lycan Thrall), Fenrir (Werewolf Alpha), Berserk (Werebear), The Pale Ghoul (Lycan Ghoul) |
 | **Myth & Legend** | Gryphon (Griffin), Vermithrax (Wyvern), Cockatrice (Basilisk), Chimera, Lernaean (Hydra), Ignis (Phoenix), Colchis (Colchian Drake) |
 
-- **Pricing & Taming (`adoptOrTameBeast`):** Classic pets cost `65–145 DA` (Molossian Hound → Caspian Panther), while wild, mythic, and lycanthrope stock scales from `130 DA` (mamba/ghoul) to `450 DA` (Colchian Drake). Wild, mythic, and lycanthrope stock hit hardest while starting at lower loyalty. Paying the DA cost tames/adopts the beast (`+10` loyalty on wild taming) and deploys it as your **active battle companion** (`toggleActiveBeast(null)` stands it down).
+- **Pricing & Taming (`adoptOrTameBeast`):** Classic pets cost `65–145 DA` (Molossian Hound → Caspian Panther), while wild, mythic, and lycanthrope stock scales from `130 DA` (Black Mamba) to `450 DA` (Colchian Drake). Wild, mythic, and lycanthrope stock hit hardest while starting at lower loyalty. Paying the DA cost tames/adopts the beast (`+10` loyalty on wild taming) and deploys it as your **active battle companion** (`toggleActiveBeast(null)` stands it down).
 
 ---
 
@@ -59,7 +59,7 @@ Beasts reside in **Polity → Arena & Menagerie** (`lifeSimEngine.ts`). Every Me
 Non-AP auto-resolved beast bouts and instant-roll gambling buttons are retired under R4. Instead, your **active tamed beast** deploys directly as an **AP-controlled 3D squad unit** (`pet_<id>`) alongside your Sovereign, AI Companion, and Enlisted Ally across **all five `CombatArena3D` mission types** (*Regula Octava*, *Alley Brawl*, *Gladiator Games*, *Imperial Siege*, and *Assassination*):
 
 - **3D Rig & Mutation Parity:** `CombatArena3D` maps each beast to its true 3D rig (`arena_lion`, `household_hound`, `panther`, `dire_wolf`) tinted by `beastAppearance(beast)` (mutations, horns, mane, radioactive/genetic/cross-species emissives) and displays its 2D portrait + AP pips on the squad bar.
-- **Direct Tactical Control:** Click reachable 3D tiles to move your beast, flank enemies for **`+35%` Flanking Strike**, and trigger beast combat abilities with full Action Point economy.
+- **Autonomous AP Tactics:** the beast deploys as an NPC-controlled squad unit — it spends its own Action Points each turn, closes to range, and fires its combat ability automatically, while your sovereign repositions to flank for **`+35%` Flanking Strike**. Its live attack and max HP are recomputed at deployment from training, splicing, exposure, fitted arena gear, and combat-XP levels.
 - **Beast Power Rating:** A beast’s **`beastPower`** (`ATK × 2 + maxHP ÷ 4 + ARM × 2 + loyalty ÷ 5`) governs *Legio Superorganico* strength, market resale value, and *Ludi Cursus* track power ([`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md)).
 
 ---

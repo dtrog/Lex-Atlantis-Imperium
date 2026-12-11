@@ -30,6 +30,21 @@ test('office alignment creates a visible warning', () => {
   assert.equal(officeAlignmentWarning(cruel, 'any'), null);
 });
 
+test('office alignment boundaries are inclusive: −15 admits wicked, 15 admits benevolent', () => {
+  const base = createInitialCampaign(PROFILE);
+  // A wicked seat (Executioner, Torturer) requires ethicalScore <= −15.
+  assert.match(officeAlignmentWarning({ ...base, ethicalScore: -14 }, 'wicked') ?? '', /wicked/i);
+  assert.equal(officeAlignmentWarning({ ...base, ethicalScore: -15 }, 'wicked'), null);
+  assert.equal(officeAlignmentWarning({ ...base, ethicalScore: -100 }, 'wicked'), null);
+  // A benevolent seat (Diplomat, Psychiatrist) requires ethicalScore >= 15.
+  assert.match(officeAlignmentWarning({ ...base, ethicalScore: 14 }, 'benevolent') ?? '', /benevolent/i);
+  assert.equal(officeAlignmentWarning({ ...base, ethicalScore: 15 }, 'benevolent'), null);
+  assert.equal(officeAlignmentWarning({ ...base, ethicalScore: 100 }, 'benevolent'), null);
+  // Every other office, including the Imperator's Throne, is ungated (§0.5).
+  assert.equal(officeAlignmentWarning({ ...base, ethicalScore: -100 }, 'any'), null);
+  assert.equal(officeAlignmentWarning({ ...base, ethicalScore: 0 }, undefined), null);
+});
+
 test('negative agent affinity stays negative after a friendly overture (clamp bounds are -100..100)', () => {
   const base = createInitialCampaign(PROFILE);
   const hostile = {

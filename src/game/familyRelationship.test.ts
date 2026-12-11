@@ -156,6 +156,28 @@ test('a content cycle yields at most one unexpected heir — free compliments ca
   );
 });
 
+test('the 50 DA lineage-registry endowment gates an unexpected offspring', () => {
+  const base = withSpouse(createInitialCampaign(PROFILE));
+  // Cycle 3 is a deterministic offspring cycle for this fixture (see the
+  // at-most-one test above). An empty nursery keeps the roll live.
+  const state: CampaignState = {
+    ...base,
+    cycle: 3,
+    dinarii: 49,
+    dynasty: { ...base.dynasty, heirs: [] },
+    spouseState: { ...initialSpouseState(), grievance: 5, mood: 'content' },
+  };
+
+  const poor = complimentSpouse(state);
+  assert.equal(poor.ok, true, 'the free compliment still lands');
+  assert.equal(poor.state.dynasty.heirs.length, 0, 'the purse below 50 DA leaves the roll fruitless');
+  assert.equal(poor.state.dinarii, 49, 'no endowment is debited when the birth cannot be registered');
+
+  const funded = complimentSpouse({ ...state, dinarii: 50 });
+  assert.equal(funded.state.dynasty.heirs.length, 1, 'the endowment registers the unexpected heir');
+  assert.equal(funded.state.dinarii, 0, 'the 50 DA endowment is debited');
+});
+
 test('a marriage saved without a SpouseState is repaired by the first kindness', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const legacy: CampaignState = { ...base, dinarii: 1000, spouseState: null };
@@ -257,8 +279,19 @@ test('tolerating household abuse for three cycles brands the Doormat', () => {
   assert.ok(state.deeds.some((d) => d.kind === 'weakling'), 'abuse tolerated three cycles brands the Doormat');
 });
 
-test('petHappinessInfluence reflects healthy and neglected pets', () => {
+test('petHappinessInfluence reflects healthy and neglected pets and caps the menagerie', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const inf = petHappinessInfluence(base);
   assert.ok(typeof inf.grievanceDelta === 'number' && typeof inf.childrenHappyDelta === 'number');
+
+  const pet = base.pets[0];
+  assert.ok(pet, 'the campaign seeds at least one pet');
+  const pack = (loyalty: number) =>
+    Array.from({ length: 10 }, (_, i) => ({ ...pet, id: `pet_cap_${i}`, tamed: true, loyalty }));
+  const healthy = petHappinessInfluence({ ...base, pets: pack(80) });
+  assert.equal(healthy.childrenHappyDelta, 12, 'healthy devotion caps at +12');
+  assert.equal(healthy.grievanceDelta, -8, 'healthy soothing caps at −8 grievance');
+  const neglected = petHappinessInfluence({ ...base, pets: pack(5) });
+  assert.equal(neglected.childrenHappyDelta, -12, 'neglected devotion caps at −12');
+  assert.equal(neglected.grievanceDelta, 8, 'neglected grievance caps at +8');
 });

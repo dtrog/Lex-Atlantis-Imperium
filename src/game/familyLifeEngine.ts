@@ -339,7 +339,7 @@ export function generateHouseholdEvent(campaign: CampaignState): HouseholdEvent 
         {
           id: 'behavior_indulge',
           label: 'Join Them',
-          effectHint: '−30 DA · −10 Ethics · +4 Affinity · addiction +4',
+          effectHint: '−30 DA · −10 Ethics · +4 Affinity · addiction +4 alcohol / +5 drugs',
           dinariiDelta: -30,
           affinityDelta: 4,
           ethicalDelta: -10,

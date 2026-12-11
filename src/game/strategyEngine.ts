@@ -56,6 +56,7 @@ import { decayAetherHoarding, stepImperialFinance } from './financeEngine';
 import { consumeSentient, stepLegioHunger } from './beastLabEngine';
 import { stepOperatives } from './operativeEngine';
 import { stepImperialMissions } from './imperialMissionEngine';
+import { syncApotheosisStage } from './religionEngine';
 import { computeMoralCompass } from './moralCompass';
 import { getImperialDictate, LINEAGE_DICTATE_IDS, type ImperialDictateEffect } from './imperialDictates';
 import {
@@ -3045,8 +3046,12 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
     ...campaign,
     activeHandoffs: consumedHandoffs,
   };
-  // The battle retinue persists across battles and earns experience.
-  campaign = grantDeployedFighterXp(baseCampaign, outcome.victory);
+  // The battle retinue persists across battles and earns experience. A
+  // single-fighter spectacle card fields no retinue, so nobody off the sand
+  // may collect battle XP for it.
+  campaign = outcome.spectatorBout
+    ? baseCampaign
+    : grantDeployedFighterXp(baseCampaign, outcome.victory);
 
   // Spectator engagements: the throne takes no personal XP, loot or materials —
   // only the purse, the crowd's approval, and the fighters' own rewards.
@@ -3779,7 +3784,7 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
         }
       : withConsequences;
   const withEnding = applyEndingState(withMood);
-  return stepMarkusTutor(
+  const cycled = stepMarkusTutor(
     stepStateSecurity(
       stepUndertakerLife(
         stepMadchenTraining(
@@ -3800,4 +3805,7 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
       )
     )
   );
+  // World-holding can arrive through diplomacy or conquest rather than a
+  // liturgical rite; keep the persisted ladder in step with the live derivation.
+  return syncApotheosisStage(cycled);
 }

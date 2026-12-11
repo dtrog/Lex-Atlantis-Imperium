@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ascendAsHeir,
   buildFamilyArgument,
   courtAgent,
   computePersuasionStrength,
@@ -306,6 +307,58 @@ test('autonomous agents and heirs carry gender and stats', () => {
   const heir = heirRes.state.dynasty.heirs[0];
   assert.ok(heir.gender === 'male' || heir.gender === 'female');
   assert.ok(heir.stats && heir.stats.intellect >= 3 && heir.stats.charisma >= 3, 'heirs carry full stats');
+});
+
+test('welcomeHeir inherits Fortune as the clamped rounded parental average, defaulting to 6', () => {
+  const base = createInitialCampaign(PROFILE);
+  const spouse = base.autonomousAgents[0];
+  assert.ok(spouse, 'a seeded citizen can serve as the spouse');
+  const wed = (playerLuck: number | undefined, spouseLuck: number | undefined): CampaignState => ({
+    ...base,
+    characterStats: { ...base.characterStats, luck: playerLuck },
+    autonomousAgents: base.autonomousAgents.map((a) =>
+      a.id === spouse.id ? { ...a, stats: { ...(a.stats ?? base.characterStats), luck: spouseLuck } } : a
+    ),
+    dynasty: { ...base.dynasty, spouseAgentId: spouse.id, spouseName: spouse.name },
+  });
+
+  const mixed = welcomeHeir(wed(10, 4), 'Fortunatus Minor', 'Martial');
+  assert.equal(mixed.ok, true, mixed.message);
+  assert.equal(mixed.state.dynasty.heirs[0].stats.luck, 7, 'rounded average of 10 and 4');
+
+  const legacy = welcomeHeir(wed(undefined, undefined), 'Fortuna Minor', 'Jurisprudence');
+  assert.equal(legacy.ok, true, legacy.message);
+  assert.equal(legacy.state.dynasty.heirs[0].stats.luck, 6, 'legacy saves default both bloodlines to neutral 6');
+});
+
+test('ascendAsHeir carries the heir’s inherited Fortune into the new sovereign', () => {
+  const base = createInitialCampaign(PROFILE);
+  const spouse = base.autonomousAgents[0];
+  assert.ok(spouse, 'a seeded citizen can serve as the spouse');
+  const welcomed = welcomeHeir(
+    { ...base, dynasty: { ...base.dynasty, spouseAgentId: spouse.id, spouseName: spouse.name } },
+    'Fortunatus Minor',
+    'Martial'
+  );
+  assert.equal(welcomed.ok, true, welcomed.message);
+  const heir = welcomed.state.dynasty.heirs[0];
+  const withFortune = (luck: number | undefined): CampaignState => ({
+    ...welcomed.state,
+    dynasty: {
+      ...welcomed.state.dynasty,
+      heirs: welcomed.state.dynasty.heirs.map((h) =>
+        h.id === heir.id ? { ...h, stats: { ...h.stats, luck } } : h
+      ),
+    },
+  });
+
+  const lucky = ascendAsHeir(withFortune(10), heir.id);
+  assert.equal(lucky.ok, true, lucky.message);
+  assert.equal(lucky.state.characterStats.luck, 10, 'the heir’s inherited Fortune carries into the new reign');
+
+  const legacy = ascendAsHeir(withFortune(undefined), heir.id);
+  assert.equal(legacy.ok, true, legacy.message);
+  assert.equal(legacy.state.characterStats.luck, 6, 'a legacy heir without Luck falls back to neutral 6');
 });
 
 test('only the Imperator dictates lineage laws, and the dynasty obeys', () => {

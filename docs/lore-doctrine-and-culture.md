@@ -261,7 +261,7 @@ This sequence explains the present design: **the founding supplies the human–A
 | Primary constitutional corpus & *Principia* | `public/assets/aistudio/system_prompt_default_0f45475a.txt` |
 | Regulator Crisis and anti-regulatory doctrine history | `public/assets/aistudio/2025-10-28_token_optimized_logs_openrouter.md` |
 | Original AI Governance Framework text | `public/assets/aistudio/Atlantis_AI_Governance_Framework_f16c8674` |
-| Typed doctrine, succession gates & 8 *Culturae* chronicles | `src/game/expandedDoctrineLore.ts`, `src/game/culturaeEngine.ts` |
+| Typed doctrine, succession gates & 10 *Culturae* chronicle vignettes | `src/game/expandedDoctrineLore.ts`, `src/game/culturaeEngine.ts` |
 | Six Companion Lore Pillars & Markus Vellus perspectives | `src/game/companionLore.ts`, `src/game/optimizedCodex.ts` |
 | Tutor takeover, Pragmatic Tithe, Conduct Stance & Creed | `src/game/markusTutorEngine.ts`, `src/game/titheEngine.ts`, `src/game/doctrineStance.ts`, `src/game/religionEngine.ts` |
 

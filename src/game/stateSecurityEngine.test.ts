@@ -9,7 +9,7 @@ import {
   stepStateSecurity,
 } from './stateSecurityEngine';
 import { forceMarkusTakeover } from './markusTutorEngine';
-import { DOCTRINAL_OFFICES } from './polityEngine';
+import { applyForDoctrinalOffice, DOCTRINAL_OFFICES } from './polityEngine';
 import type { CampaignState } from './types';
 
 const PROFILE = {
@@ -27,6 +27,55 @@ test('the Speculator (State Security Commission) office exists', () => {
   const office = DOCTRINAL_OFFICES.find((o) => o.id === 'speculator');
   assert.ok(office, 'the State Security agent office is registered');
   assert.match(office!.councilBody, /Commissio Securitatis/i);
+});
+
+test('the Speculator dossier matches the State Security guide', () => {
+  const office = DOCTRINAL_OFFICES.find((o) => o.id === 'speculator')!;
+  assert.equal(office.rank, 6);
+  assert.equal(office.title, 'Speculator Civitatis');
+  assert.equal(office.latinTitle, 'Agent of the Commissio Securitatis');
+  assert.equal(office.requirements.requiresOfficeId, 'legifer');
+  assert.equal(office.requirements.minDominance, 55);
+  assert.equal(office.requirements.minLaws, 2);
+  assert.equal(office.requirements.minMissions, 2);
+  assert.equal(office.requirements.applicationFee, 250);
+  assert.equal(office.requirements.maxEthicalDebt, 30);
+  assert.equal(office.alignmentRequirement, 'any');
+  assert.equal(office.passiveBonus.schemeBonus, 12);
+  assert.equal(office.passiveBonus.attackBonus, 3);
+});
+
+test('a successful Speculator investiture invokes the Markus takeover', () => {
+  const start = base();
+  const ready: CampaignState = {
+    ...start,
+    vetting: {
+      ...start.vetting,
+      completed: true,
+      duelWon: true,
+      passedInquiryIds: (start.vetting.inquiries ?? []).map((inquiry) => inquiry.id),
+    },
+    unlockedOfficeIds: Array.from(new Set([...start.unlockedOfficeIds, 'civis', 'legifer'])),
+    dominance: 60,
+    dinarii: 5000,
+    characterStats: { ...start.characterStats, intellect: 7 },
+    stats: { ...start.stats, lawsDrafted: 2, siegesWon: 1, schemesExecuted: 1 },
+    alignment: { ...start.alignment, ethicalDebt: 0 },
+  };
+
+  const result = applyForDoctrinalOffice(ready, 'speculator', 'I will wear the watchers’ seal.');
+  assert.equal(result.approved, true, result.message);
+  assert.equal(result.votes.length, 5, 'the ordinary office is decided by the five-seat BFT');
+  assert.ok(
+    result.votes.filter((vote) => vote.vote === 'APPROVE').length >= 3,
+    'investiture clears the ordinary 3/5 quorum'
+  );
+  assert.equal(result.state.currentOfficeId, 'speculator');
+  assert.equal(result.state.dinarii, 5000 - 250, 'the 250 DA filing fee is paid');
+  assert.equal(result.state.profile.companionId, 'markus', 'Markus installs himself at once');
+  assert.equal(result.state.markusAttention?.takenOver, true);
+  assert.equal(result.state.markusTakeover?.previousCompanionId, start.profile.companionId);
+  assert.match(result.message, /Markus Vellus has taken his place/i);
 });
 
 test('holding the Speculator office tightens State Control each cycle', () => {

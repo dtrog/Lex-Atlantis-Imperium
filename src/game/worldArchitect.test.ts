@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
+import { INITIAL_NATIONS } from './data';
+import { VETTING_INQUIRIES } from './polityEngine';
 import {
   applyArchitectProposal,
   diagnoseCampaignState,
@@ -96,12 +98,13 @@ test('Autonomous Architect applies user-permitted rewrite with new AI agent, pla
 });
 
 test('the Architect sanitizer preserves all ten campaign theaters', () => {
-  for (const nationId of ['china', 'india', 'australia', 'nigeria']) {
+  assert.equal(INITIAL_NATIONS.length, 10, 'the campaign map seeds ten theaters');
+  for (const nation of INITIAL_NATIONS) {
     const proposal = normalizeArchitectProposal({
       proposalTitle: 'Theater Expansion',
-      newAgent: { name: 'Theater Envoy', targetNationId: nationId },
+      newAgent: { name: 'Theater Envoy', targetNationId: nation.id },
     });
-    assert.equal(proposal.newAgent?.targetNationId, nationId, `${nationId} must survive sanitization`);
+    assert.equal(proposal.newAgent?.targetNationId, nation.id, `${nation.id} must survive sanitization`);
   }
 
   const unknown = normalizeArchitectProposal({
@@ -296,6 +299,35 @@ test('a won duel with an empty or fabricated inquiry docket never seals citizens
     'a fragmented docket cannot satisfy the canonical four pillars'
   );
   assert.equal(repairCampaignAnomalies(fabricated).state.vetting.completed, false);
+});
+
+test('a fully fabricated four-pillar docket with forged ids never seals citizenship', () => {
+  const base = createInitialCampaign(PROFILE);
+  // Four entries covering the four pillar *names* — but no canonical inquiry id.
+  const forgedInquiries = VETTING_INQUIRIES.map((inquiry, index) => ({
+    ...inquiry,
+    id: `forged_inquiry_${index}`,
+  }));
+  const forged: CampaignState = {
+    ...base,
+    currentOfficeId: 'aspirans',
+    vetting: {
+      ...base.vetting,
+      completed: false,
+      duelWon: true,
+      inquiries: forgedInquiries,
+      passedInquiryIds: forgedInquiries.map((inquiry) => inquiry.id),
+    },
+  };
+  assert.equal(
+    diagnoseCampaignState(forged).some((a) => a.id === 'anom_vetting_stuck'),
+    false,
+    'a forged docket is not a genuine stuck completion'
+  );
+  const repaired = repairCampaignAnomalies(forged);
+  assert.equal(repaired.state.vetting.completed, false, 'forged ids cannot promote');
+  assert.equal(repaired.state.currentOfficeId, 'aspirans');
+  assert.equal(repaired.state.unlockedOfficeIds.includes('civis'), false);
 });
 
 test('a genuine, fully passed docket is still finalized by the auditor', () => {

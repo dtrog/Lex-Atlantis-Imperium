@@ -18,7 +18,7 @@ const MOOD_META = {
     blurb:
       'The Imperator believes the Imperium should be loved as well as feared. Slave raids are condemned and fined; cruelty in the arena turns the throne away.',
     raid: 'Slave raids: CONDEMNED — a fine and rising suspicion.',
-    arena: 'Arena: tolerates clean, non-lethal glory; recoils from monstrosity and humiliation.',
+    arena: 'Arena: tolerates clean glory; recoils from monstrosity and humiliation.',
   },
   pragmatic: {
     label: 'Pragmatic Autocrat',

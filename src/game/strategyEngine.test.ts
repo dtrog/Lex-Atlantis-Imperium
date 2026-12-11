@@ -26,6 +26,7 @@ import {
 } from './strategyEngine';
 import type { ArenaRecord, CombatOutcome, GeopoliticalNewsEvent, ImperatorArenaDemand } from './types';
 import { buildCombatOutcome, createCombatEncounter } from './combatEngine';
+import { apotheosisStageOf } from './religionEngine';
 import { initialSpouseState } from './spouseDynamics';
 import type { CampaignState, DoctrinalOfficeId } from './types';
 
@@ -74,6 +75,27 @@ test('successful slave raids return grain to the otherwise-draining stockpile', 
   };
   const joined = conductSlaveRaid(strong, nation.id, true);
   assert.equal(joined.foodStockpile, 45, 'a personally led raid brings +35 grain');
+
+  const capped = conductSlaveRaid({ ...strong, foodStockpile: 9_990 }, nation.id, true);
+  assert.equal(capped.foodStockpile, 10_000, 'the granary cap is 10,000');
+});
+
+test('a failed joined raid seizes no grain and no captives', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const nation = base.nations.find((n) => n.stance !== 'subjugated')!;
+  const weak: CampaignState = {
+    ...base,
+    dinarii: 500,
+    foodStockpile: 100,
+    imperatorWickedness: 0,
+    characterStats: { ...base.characterStats, might: 3 },
+    civicSkills: { ...base.civicSkills, brawling: 0 },
+    nations: base.nations.map((n) => (n.id === nation.id ? { ...n, garrisonPower: 5 } : n)),
+  };
+  const failed = conductSlaveRaid(weak, nation.id, true);
+  assert.equal(failed.foodStockpile, 100, 'a routed raid brings home no grain');
+  assert.equal(failed.slaves.length, weak.slaves.length, 'a routed raid takes no captives');
+  assert.ok(failed.dinarii < weak.dinarii, 'the defeat still costs coin and prestige');
 });
 
 test('a slave raid cannot be mounted without its escalating price', () => {
@@ -242,6 +264,21 @@ test('imperatorRaidReaction preview matches success and failure', () => {
 
   const prag = { ...base, imperatorWickedness: 0 };
   assert.equal(imperatorRaidReaction(prag, true).dinariiDelta, 15);
+});
+
+test('the cycle step persists the world-held apotheosis stage without waiting for a rite', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const stale: CampaignState = {
+    ...base,
+    religionDeclared: true,
+    imperatorGod: true,
+    apotheosis: { divusProclaimed: false, stage: 2 },
+    nations: base.nations.map((n) => ({ ...n, stance: 'allied' as const })),
+  };
+  assert.equal(apotheosisStageOf(stale), 3, 'world holding is already live');
+  const stepped = advanceGlobalCycle(stale);
+  assert.equal(stepped.apotheosis?.stage, 3, 'the cycle persists the derived stage');
+  assert.equal(stepped.apotheosis?.divusProclaimed, false);
 });
 
 test('trade routes generate net Dinarii and route 5% semantic tax (§A.7) to AMS Treasury', () => {
@@ -419,6 +456,56 @@ test('dictate alignment axes clamp to 0–100', () => {
   assert.equal(symbiosis.alignment.symbiosis, 100);
 });
 
+test('dictate opposition is scored from post-effect factions and never recomputed away', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const imperator: CampaignState = {
+    ...base,
+    currentOfficeId: 'imperator',
+    notoriety: 40,
+    rivalFactions: base.rivalFactions.map((f) => ({
+      ...f,
+      influence: 50,
+      disenfranchised: false,
+    })),
+  };
+
+  // Council of the Shadow cuts every faction to 46 (-4 Influence) with no
+  // opposition effect. The post-effect base is then 46 + notoriety/4 = 56;
+  // recomputing from the pre-effect factions would leave 60.
+  const shadowCouncil = applyImperialDictate(imperator, 'council_shadow');
+  assert.equal(shadowCouncil.oppositionPower, 56);
+
+  // The +6 delta rides on top of that base rather than being overwritten by a
+  // bare computeOppositionIndex call: 50 + 10 + 6 = 66.
+  const inflamed = applyImperialDictate(imperator, 'voluntas_imperatoris');
+  assert.equal(inflamed.oppositionPower, 66);
+});
+
+test('dictate opposition clamps to 0–100 at both ends', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const imperator: CampaignState = { ...base, currentOfficeId: 'imperator', notoriety: 0 };
+
+  const empty = {
+    ...imperator,
+    rivalFactions: imperator.rivalFactions.map((f) => ({ ...f, influence: 0 })),
+  };
+  assert.equal(
+    applyImperialDictate(empty, 'lex_vigilantiae_militaris').oppositionPower,
+    0,
+    'a lowering dictate cannot push opposition below zero'
+  );
+
+  const full = {
+    ...imperator,
+    rivalFactions: imperator.rivalFactions.map((f) => ({ ...f, influence: 100 })),
+  };
+  assert.equal(
+    applyImperialDictate(full, 'voluntas_imperatoris').oppositionPower,
+    100,
+    'a raising dictate cannot push opposition above one hundred'
+  );
+});
+
 test('an enacted statute can be repealed, at a cost, and only by the Imperator', () => {
   let state: CampaignState = { ...createInitialCampaign(defaultProfile), currentOfficeId: 'imperator', dinarii: 500 };
   state = draftImperialLaw(state, 'law_mimetic_incursion');
@@ -524,7 +611,91 @@ test('a normal 3D Gladiator Games victory satisfies a beast-hunt demand with dep
   assert.equal(unmet.arenaRecord?.demandsFulfilled ?? 0, 0);
 });
 
-test('own-fighter spectacle defeats are non-lethal and stain dominance and ethics', () => {
+test('a cinematic card satisfies a demand whose bracket it actually fields', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const demand: ImperatorArenaDemand = {
+    id: 'demand_test_slave_ludus',
+    cycle: 1,
+    title: 'The Gilded Pram',
+    description: 'The throne wants humiliation, not a duel.',
+    category: 'slave_ludus',
+    requiredTags: [],
+    minSpectacle: 30,
+    rewardDinarii: 200,
+    rewardFervor: 8,
+    suspicionOnFail: 10,
+    tone: 'humiliation',
+  };
+  const campaign: CampaignState = { ...base, imperatorArenaDemand: demand };
+  const nation = campaign.nations[0];
+  const encounter = createCombatEncounter(nation, 'gladiator_games', campaign, {
+    spectator: true,
+    spectatorBout: {
+      category: 'slave_ludus',
+      fighter: { kind: 'asylum', id: 'inmate_demand', name: 'Condemned Inmate' },
+    },
+  });
+
+  const won = { ...encounter, phase: 'victory' as const };
+  const outcome = buildCombatOutcome(won, campaign);
+  assert.equal(outcome.dinariiEarned, 80, 'the Slave Games purse is paid by the card');
+  const after = applyCombatOutcome(campaign, outcome);
+
+  assert.equal(after.imperatorArenaDemand, null, 'the demand is fulfilled');
+  assert.equal(after.arenaRecord?.demandsFulfilled, 1);
+  assert.equal(after.dinarii - campaign.dinarii, 80 + 200, 'card purse plus the Imperator\'s Purse');
+  assert.match(after.markusBriefing, /Gilded Pram/);
+
+  // A normal 3D Gladiator Games card is judged as a Beast Hunt, so a demand for
+  // a different cinematic bracket is left standing.
+  const unmet = applyCombatOutcome(campaign, gladiatorOutcome(campaign));
+  assert.ok(unmet.imperatorArenaDemand, 'a mismatched bracket does not satisfy the demand');
+  assert.equal(unmet.arenaRecord?.demandsFulfilled ?? 0, 0);
+});
+
+test('a single-fighter spectacle card awards no battle XP to the idle retinue', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const pet = base.pets[0];
+  const ally = base.autonomousAgents[0];
+  const campaign: CampaignState = {
+    ...base,
+    activePetId: pet.id,
+    pets: base.pets.map((p) => (p.id === pet.id ? { ...p, tamed: true, combatXp: 0 } : p)),
+    activeAllySupport: {
+      id: ally.id,
+      name: ally.name,
+      roleTag: 'Ally',
+      source: 'Spouse' as const,
+      attack: 10,
+      maxHp: 50,
+    },
+  };
+  const petXpBefore = campaign.pets.find((p) => p.id === pet.id)?.combatXp ?? 0;
+  const allyXpBefore = campaign.autonomousAgents.find((a) => a.id === ally.id)?.combatXp ?? 0;
+
+  const encounter = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign, {
+    spectator: true,
+    spectatorBout: {
+      category: 'ludi_asyli',
+      fighter: { kind: 'asylum', id: 'inmate_idle_retinue', name: 'Condemned Inmate' },
+    },
+  });
+  const won = { ...encounter, phase: 'victory' as const };
+  const after = applyCombatOutcome(campaign, buildCombatOutcome(won, campaign));
+
+  assert.equal(
+    after.pets.find((p) => p.id === pet.id)?.combatXp ?? 0,
+    petXpBefore,
+    'the idle active beast did not take the sand and earns no battle XP'
+  );
+  assert.equal(
+    after.autonomousAgents.find((a) => a.id === ally.id)?.combatXp ?? 0,
+    allyXpBefore,
+    'the idle ally did not take the sand and earns no battle XP'
+  );
+});
+
+test('own-fighter spectacle defeats are lethal and stain dominance, ethics and tyranny', () => {
   const base = createInitialCampaign(defaultProfile);
   const spouseAgent = base.autonomousAgents[0];
   const heir = {

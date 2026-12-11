@@ -1944,6 +1944,11 @@ export interface VettingCandidate {
 /** A due-dated consequence of a wicked act — cashes in a cycle or two later. */
 export interface AtrocityDebtEntry {
   id: string;
+  /**
+   * Reprisal family. The queue can settle all six, but only `torture`,
+   * `eugenics` and `slavery` are deposited by current systems; `purge`,
+   * `propaganda` and `betrayal` remain reserved for future call sites.
+   */
   kind: 'torture' | 'purge' | 'eugenics' | 'slavery' | 'propaganda' | 'betrayal';
   /** Severity 0-100; drives the magnitude of the reprisal. */
   severity: number;

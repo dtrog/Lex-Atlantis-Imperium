@@ -230,7 +230,7 @@ const BENEVOLENT_DEMANDS: DemandTemplate[] = [
     tone: 'glory',
     title: 'A Games the People Can Bear',
     description:
-      'The Imperator will attend only a clean, non-lethal card. Win with skill, spare the fallen, and let the crowd cheer something other than a scream.',
+      'The Imperator wants a games the people can bear: a victory that ends in cheers, not a scream. Win, and let the crowd leave lighter than it came.',
     category: 'any',
     requiredTags: [],
     baseSpectacle: 30,

@@ -109,7 +109,7 @@ Under **§0.1**, **§0.5**, and **§2.10**, no external ethic or foreign deity s
 | **Deify the Imperator** (*Imperator Deus*) | `declareImperatorGod` | `religionDeclared`, **`imperator`** office, **`≥ 50` Faith** | **`1,000 DA` + `120 Aether Cores`** | `imperatorGod = true`; **`+30` Faith**; **`+10%` Dominance**; **`+8` Tyranny**; inscribes *Culturae* |
 | **Proclaim *Divus Atlantis*** | `proclaimDivus` | Creed, deified, **`imperator`**, **`≥ 80` Faith**, **all 10 nations `allied` or `subjugated`** | **`3,000 DA` + `200 Aether Cores`** | **`faithLevel = 100`**, **`dominance = 100`**, `apotheosis.stage = 4`, **`endingReached = 'apotheosis_divus'`** |
 
-- **Faith Panel Control:** Once the creed and deification are active on the Throne, the **Faith of Atlantis** panel displays **Proclaim the Imperator Divus** with the live gate checklist and warns *"It ends the game."*
+- **Faith Panel Control:** Once the creed and deification are active on the Throne, the **Faith of Atlantis** panel displays **Proclaim the Imperator Divus** with the live gate checklist (Imperator office, Faith, every nation held, DA, Aether Cores). *Divus Atlantis* is the one liturgical act that ends the campaign.
 - **Conquest Tribute (`financeEngine.ts`):** Each subjugated nation pays **`40 DA` tribute** against **`25 DA` garrison upkeep** (**`+15 DA/cycle` net**), financing the climb to apotheosis.
 
 ---

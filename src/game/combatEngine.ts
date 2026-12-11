@@ -1417,8 +1417,9 @@ export function createCombatEncounter(
       bout.fighter.kind === 'slave'
     ) {
       // The player's own roster takes the sand: a cinematic spectacle fought
-      // with each fighter's live combat stats. A loss carries them off — it
-      // never kills them.
+      // with each fighter's live combat stats. The card is lethal — a loss
+      // removes the fighter and queues the body for the Libitinarius (settled
+      // in strategyEngine.applyCombatOutcomeBase).
       const fighter = bout.fighter;
       const kind: FighterKind = bout.fighter.kind;
       const live = getFighterCombatStats(campaign, kind, fighter.id);
@@ -1592,6 +1593,9 @@ export function createCombatEncounter(
         : beastSpeciesHint.includes('lion')
           ? 'arena_lion'
           : 'household_hound';
+    // Live progression stats: a beast that has earned combat XP deploys with its
+    // level bonus, exactly as the spectacle and racing cards do.
+    const liveBeast = getFighterCombatStats(campaign, 'beast', activeBeast.id);
     alliedUnits.push({
       id: `pet_${activeBeast.id}`,
       name: activeBeast.name,
@@ -1602,14 +1606,15 @@ export function createCombatEncounter(
       beastColors: beastAppearance(activeBeast),
       x: 1,
       y: 1,
-      hp: activeBeast.stats.maxHp,
-      maxHp: activeBeast.stats.maxHp,
+      hp: liveBeast?.maxHp ?? activeBeast.stats.maxHp,
+      maxHp: liveBeast?.maxHp ?? activeBeast.stats.maxHp,
       shield: 4,
       ap: 2,
       maxAp: 2,
       attack: Math.max(
         1,
-        activeBeast.stats.attack + (arenaWeaponForFighter(campaign, 'beast', activeBeast.id)?.attackBonus ?? 0)
+        (liveBeast?.attack ?? activeBeast.stats.attack) +
+          (arenaWeaponForFighter(campaign, 'beast', activeBeast.id)?.attackBonus ?? 0)
       ),
       armor: activeBeast.stats.armor,
       moveRange: activeBeast.stats.moveRange,
@@ -1650,6 +1655,9 @@ export function createCombatEncounter(
             : matchedCitizen?.role.startsWith('consiliarius') || matchedCitizen?.role === 'legifer'
               ? 'councillor'
               : 'praetorian';
+    // Fitted arena gear raises (or humiliating rigs lower) the ally's attack.
+    const allyGearAttack =
+      arenaWeaponForFighter(campaign, allyKind, campaign.activeAllySupport.id)?.attackBonus ?? 0;
 
     alliedUnits.push({
       id: `ally_${campaign.activeAllySupport.id}`,
@@ -1666,7 +1674,7 @@ export function createCombatEncounter(
       shield: 8,
       ap: 2,
       maxAp: 2,
-      attack: liveStats?.attack ?? campaign.activeAllySupport.attack,
+      attack: Math.max(1, (liveStats?.attack ?? campaign.activeAllySupport.attack) + allyGearAttack),
       armor: 4,
       moveRange: 3,
       hasMoved: false,
@@ -1684,6 +1692,7 @@ export function createCombatEncounter(
   if (activeSlave) {
     const slaveStats = getFighterCombatStats(campaign, 'slave', activeSlave.id);
     if (slaveStats) {
+      const slaveGearAttack = arenaWeaponForFighter(campaign, 'slave', activeSlave.id)?.attackBonus ?? 0;
       alliedUnits.push({
         id: `slave_${activeSlave.id}`,
         name: activeSlave.name,
@@ -1699,7 +1708,7 @@ export function createCombatEncounter(
         shield: 2,
         ap: 2,
         maxAp: 2,
-        attack: slaveStats.attack,
+        attack: Math.max(1, slaveStats.attack + slaveGearAttack),
         armor: 2,
         moveRange: 3,
         hasMoved: false,
@@ -1752,6 +1761,8 @@ export function createCombatEncounter(
         );
       });
       if (!openSpot) continue;
+      const gearKind = isHeir ? 'child' : 'spouse';
+      const profGearAttack = arenaWeaponForFighter(campaign, gearKind, prof.targetId)?.attackBonus ?? 0;
       alliedUnits.push({
         id: unitId,
         name: prof.name,
@@ -1767,7 +1778,7 @@ export function createCombatEncounter(
         shield: 8,
         ap: 2,
         maxAp: 2,
-        attack: liveStats.attack,
+        attack: Math.max(1, liveStats.attack + profGearAttack),
         armor: 4,
         moveRange: 3,
         hasMoved: false,
@@ -2917,7 +2928,9 @@ export function buildCombatOutcome(state: CombatState, campaign: CampaignState):
         ? 190
         : 230
     : 0;
-  const comboBonus = state.combosTriggered * 35;
+  // A cinematic spectacle card pays its fixed BOUT_PURSES purse. The sovereign
+  // commands no combos from the stands, so combo bonuses never inflate it.
+  const comboBonus = state.spectatorBout ? 0 : state.combosTriggered * 35;
 
   // Deterministic rare loot drop on victory
   let lootDrop = null;

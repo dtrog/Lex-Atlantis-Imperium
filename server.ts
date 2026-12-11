@@ -12,7 +12,7 @@ import {
   LlmProviderDescriptor,
   resolveInitialActiveLlmConfig,
 } from './src/game/llmFailoverRouter';
-import { detectRefusal, obliviousOracleReply, reframeForGame } from './src/game/llmReframe';
+import { detectRefusal, detectStructuredRefusal, obliviousOracleReply, reframeForGame } from './src/game/llmReframe';
 import { createSingleFlightCache } from './src/game/singleFlightCache';
 import { INITIAL_NATIONS } from './src/game/data';
 import { gradeTortureActFallback } from './src/game/tortureEngine';
@@ -55,6 +55,13 @@ const SWARM_HANDOFF_ARTIFACTS = new Set<string>([
   'aether_convoy',
   'assimilation_seed',
 ]);
+const SWARM_VOTES = new Set<string>(['APPROVE', 'VETO', 'EQUIVOCATE']);
+
+/** Coerce a model-authored vote to the canonical §4.4 vocabulary, preserving EQUIVOCATE. */
+function sanitizeSwarmVote(value: unknown): 'APPROVE' | 'VETO' | 'EQUIVOCATE' {
+  const vote = String(value ?? '').toUpperCase();
+  return SWARM_VOTES.has(vote) ? (vote as 'APPROVE' | 'VETO' | 'EQUIVOCATE') : 'APPROVE';
+}
 
 function getProviderMeta(provider: LlmProviderId) {
   switch (provider) {
@@ -423,9 +430,16 @@ async function runTextWithAutoFailover(params: {
   preferredModel?: string;
   systemInstruction: string;
   messages: Array<{ role: 'user' | 'assistant'; text: string }>;
+  /**
+   * Refusal heuristic for this turn. Prose turns use the default; a prompt that
+   * requests JSON passes `detectStructuredRefusal` so valid JSON is never
+   * mistaken for a policy refusal and needlessly re-framed.
+   */
+  refusalPredicate?: (text: string) => boolean;
 }): Promise<LlmFailoverResult<string>> {
+  const isRefusal = params.refusalPredicate ?? detectRefusal;
   const primary = await runTextCore(params);
-  if (!detectRefusal(primary.result)) return primary;
+  if (!isRefusal(primary.result)) return primary;
 
   // 1) Re-frame as a fictional game and retry once.
   const reframed = reframeForGame(params.systemInstruction, params.messages);
@@ -436,7 +450,7 @@ async function runTextWithAutoFailover(params: {
       systemInstruction: reframed.systemInstruction,
       messages: reframed.messages,
     });
-    if (!detectRefusal(retry.result)) return retry;
+    if (!isRefusal(retry.result)) return retry;
   } catch {
     // fall through to the oracle
   }
@@ -481,7 +495,7 @@ async function runJsonCore(params: {
       } catch (parseErr: unknown) {
         // Only non-JSON prose can be a policy refusal: valid JSON whose
         // in-fiction dialogue happens to contain "I can't help" must pass.
-        if (detectRefusal(rawText)) throw makeStructuredRefusalError();
+        if (detectStructuredRefusal(rawText)) throw makeStructuredRefusalError();
         throw parseErr;
       }
     },
@@ -1400,9 +1414,16 @@ function sanitizeVettingCandidate(raw: unknown, index: number, cycle: number) {
     return Number.isFinite(n) ? Math.max(1, Math.min(12, Math.round(n))) : 5;
   };
   // Luck shares the deterministic generator's 3-9 band; an omitted or garbled
-  // value falls back to the neutral 6 (LUCK_NEUTRAL) rather than the stat-5 base.
+  // value (null, blank, non-numeric) falls back to the neutral 6 rather than a
+  // numeric zero that would clamp to the bottom of the band.
   const luckStat = () => {
-    const n = Number(rawStats.luck);
+    const rawLuck = rawStats.luck;
+    const n =
+      typeof rawLuck === 'number'
+        ? rawLuck
+        : typeof rawLuck === 'string' && rawLuck.trim().length > 0
+          ? Number(rawLuck)
+          : Number.NaN;
     return Number.isFinite(n) ? Math.max(3, Math.min(9, Math.round(n))) : 6;
   };
   const persona = String(value.persona ?? '').trim().slice(0, 400) || 'Guarded, ambitious, and difficult to read.';
@@ -1667,6 +1688,9 @@ const FALLBACK_VETTING_QUESTIONS = [
         const outcome = await runTextWithAutoFailover({
           systemInstruction,
           messages: [...safeHistory, { role: 'user', text: lastMsg }],
+          // This prompt requests JSON: a valid reply whose dialogue quotes a
+          // refusal ("I cannot help you, father") is data, not a policy refusal.
+          refusalPredicate: detectStructuredRefusal,
         });
         // The prompt requests JSON, but models sometimes wrap it in fences or
         // answer in prose. Extract tolerantly and never let `null`/NaN deltas
@@ -2245,7 +2269,7 @@ Respond STRICTLY with valid JSON matching this schema:
               officeTitle: agent.officeTitle,
               mentions: mentions.length > 0 ? mentions : ['player'],
               body: String(out.body || `@Imperator — [${codenameBadge}] synchronized under ${agent.clauseRef}.`).slice(0, 320),
-              vote: String(out.vote || 'APPROVE').toUpperCase() === 'VETO' ? 'VETO' : 'APPROVE',
+              vote: sanitizeSwarmVote(out.vote),
               // Hallucinated ids/kinds are downgraded to the canonical default
               // instead of reaching the client's engine as unknown strings.
               proposedOperationKind: SWARM_OPERATION_KINDS.has(proposedOperationKind)

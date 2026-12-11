@@ -340,4 +340,27 @@ test('a racer dragged off the sand cannot win even when every rival is also down
   );
 });
 
+test('decapitating the active beast or armed slave clears the active battle slot', () => {
+  const base = withHousehold(createInitialCampaign(PROFILE));
+  const petId = base.activePetId!;
+  const petKey = `beast:${petId}`;
+  const petRace = startRace(base, petKey, 50);
+  assert.equal(petRace.ok, true, petRace.message);
+  const petKilled = interveneInRace(petRace.state, 'decapitate', petKey);
+  assert.equal(petKilled.ok, true);
+  assert.equal(petKilled.state.pets.some((p) => p.id === petId), false, 'the beast leaves the menagerie');
+  assert.equal(petKilled.state.activePetId, null, 'a dead beast cannot remain the active companion');
+  assert.ok((petKilled.state.remains ?? []).some((r) => r.cause === 'decapitated at the Ludi Cursus'));
+
+  const slaveCampaign: CampaignState = { ...base, activeSlaveId: 'slave_starved' };
+  const slaveRace = startRace(slaveCampaign, petKey, 50);
+  assert.equal(slaveRace.ok, true, slaveRace.message);
+  const slaveEntrant = slaveRace.state.lastRace!.entrants.find((e) => e.id === 'slave_starved');
+  assert.ok(slaveEntrant, 'the armed slave is in the five-lane field');
+  const slaveKilled = interveneInRace(slaveRace.state, 'decapitate', slaveEntrant!.key);
+  assert.equal(slaveKilled.ok, true);
+  assert.equal(slaveKilled.state.slaves.some((s) => s.id === 'slave_starved'), false, 'the slave leaves the roster');
+  assert.equal(slaveKilled.state.activeSlaveId, null, 'a dead slave cannot remain the armed retinue');
+});
+
 

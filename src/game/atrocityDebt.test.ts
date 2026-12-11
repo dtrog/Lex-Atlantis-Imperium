@@ -58,6 +58,28 @@ test('severity is clamped to 0..100 and only due debts settle', () => {
   assert.equal(settled.state.atrocityDebts!.length, 1, 'only the soonest debt is due');
 });
 
+test('wired eugenics and slavery debts settle on the documented formulas', () => {
+  const base = createInitialCampaign(PROFILE);
+
+  // Eugenics culls are wired by eugenicsEngine (termination severity 60,
+  // eternal enslavement 70) and settle as Opposition at severity / 4.
+  let state = depositAtrocityDebt(base, 'eugenics', 60, 'culled an unfit heir');
+  let entry = state.atrocityDebts![0];
+  let settled = settleAtrocityDebt({ ...state, cycle: entry.dueCycle });
+  assert.equal(settled.state.oppositionPower, clamp(base.oppositionPower + Math.round(60 / 4), 0, 100));
+  assert.equal(settled.state.imperialSuspicion, base.imperialSuspicion);
+  assert.ok(settled.reprisals.some((r) => r.includes('eugenics debt')));
+
+  // Slave killing is wired by slaveEconomyEngine (severity 35) and settles as
+  // Opposition at severity / 5, with no suspicion spike.
+  state = depositAtrocityDebt(base, 'slavery', 35, 'killed a slave');
+  entry = state.atrocityDebts![0];
+  settled = settleAtrocityDebt({ ...state, cycle: entry.dueCycle });
+  assert.equal(settled.state.oppositionPower, clamp(base.oppositionPower + Math.round(35 / 5), 0, 100));
+  assert.equal(settled.state.imperialSuspicion, base.imperialSuspicion);
+  assert.ok(settled.reprisals.some((r) => r.includes('slavery debt')));
+});
+
 test('a purge debt grieves the spouse', () => {
   const base: CampaignState = {
     ...createInitialCampaign(PROFILE),

@@ -61,6 +61,28 @@ test('rewriting laws needs deep infiltration and follows the realm\'s conduct do
   assert.ok(evilNation.regulatoryGrip < nation.regulatoryGrip, 'laws rewritten reduce foreign grip');
 });
 
+test('rewriting laws contributes spread but never converts a nation by itself', () => {
+  const state = rich();
+  const nation = state.nations.find((n) => n.stance === 'hostile')!;
+  const loaded: CampaignState = {
+    ...state,
+    nations: state.nations.map((n) =>
+      n.id === nation.id ? { ...n, infiltration: 90, doctrineSpread: 96 } : n
+    ),
+  };
+
+  const rewritten = rewriteForeignLaws(loaded, nation.id);
+  assert.equal(rewritten.ok, true);
+  const afterRewrite = rewritten.state.nations.find((n) => n.id === nation.id)!;
+  assert.equal(afterRewrite.doctrineSpread, 100, 'the fixed +12 spread reaches the cap');
+  assert.equal(afterRewrite.stance, 'hostile', 'rewriting foreign laws does not itself convert');
+
+  // Conversion remains the public-opinion swing's job (zersetzung guide §II).
+  const swayed = swayPublicOpinion(rewritten.state, nation.id);
+  assert.equal(swayed.ok, true);
+  assert.equal(swayed.state.nations.find((n) => n.id === nation.id)!.stance, 'allied');
+});
+
 test('public opinion sways toward the doctrine and can convert a nation', () => {
   const state = rich();
   const nation = state.nations.find((n) => n.stance === 'hostile')!;

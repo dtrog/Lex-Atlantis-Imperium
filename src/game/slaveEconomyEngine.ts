@@ -223,7 +223,10 @@ export function stepSlaveEconomy(campaign: CampaignState): CampaignState {
     foodCost += slaveFoodCost(s);
   }
 
-  let food = num(campaign.foodStockpile);
+  // A corrupt save can carry a negative granary; clamp it before the shortfall
+  // ratio so a zero-food pen (reduced idle rations) cannot divide by zero and
+  // starve the whole roster with -Infinity health.
+  let food = Math.max(0, num(campaign.foodStockpile));
   let starvation = 0;
   if (food >= foodCost) {
     food -= foodCost;

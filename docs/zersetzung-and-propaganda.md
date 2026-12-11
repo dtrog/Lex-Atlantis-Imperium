@@ -39,7 +39,7 @@
 | **Hiring Actors** | `95 DA` | *Personae conductae* | Paid strangers impersonate friends and clerks |
 | **Simple Sabotage** | `45 DA` | *Sabotagium simplex* | Committees, pedantry, and deliberate friction in every task |
 
-**Psyche Impact (`PSYCHE_HIT`):** Each technique carries a fixed psyche cost — *Intimidation* `10`, *Simple Sabotage* `8`, *Rumor Seeding* `12`, *Discrediting* `14`, *The Dead Bird* / *Social Isolation* `16`, *Character Assassination* `18`, *Relationship Sabotage* `20`, *Pebble Counters* `22`, *Hiring Actors* `26`, *Time Is a Circle* `30` (unknown ids default to `16`). The **`Zersetzung3D`** performance reads the same table through `zersetzungPsycheHit()`, so its overlay and aura can never drift from the engine's actual damage.
+**Psyche Impact (`PSYCHE_HIT`):** Each technique carries a fixed psyche cost — *Intimidation* `10`, *Simple Sabotage* `8`, *Rumor Seeding* `12`, *Discrediting* `14`, *The Dead Bird* / *Social Isolation* `16`, *Character Assassination* `18`, *Relationship Sabotage* `20`, *Pebble Counters* `22`, *Hiring Actors* `26`, *Time Is a Circle* `30` (unknown ids default to `16`). The **`Zersetzung3D`** performance reads the same table through `zersetzungPsycheHit()`, so its overlay and aura can never drift from the engine's actual damage. The overlay prints `PSYCHE −N`; when the performance ends it reads **`WILL FRACTURED`** for hits of `22` or more (Pebble Counters, Hiring Actors, Time Is a Circle) and **`WILL STRAINED`** below that, the aura's final hue is scaled by `hit / 30` (floored at `0.45`), and every new technique restarts the opening phase.
 
 ### 3. Target Effects
 Every strike adds **`+3` Shadow** and inscribes a **`Zersetzer`** deed with **`−16` ethical weight**, which feeds Notoriety rather than directly subtracting Ethical Score:
@@ -51,7 +51,7 @@ Every strike adds **`+3` Shadow** and inscribes a **`Zersetzer`** deed with **`�
 | **Citizen (Agent)** | `−20` loyalty (drives `psyche ≤ 0` into Insane Asylum cleanly) |
 | **Slave** | `+15 workRate`, `−8 health` |
 
-**One asylum record per person:** when a citizen's or heir's psyche reaches `0`, they leave their roster (the Polity for agents, the Domus for heirs — clearing arguments, mandates and ally pledges) and enter the Asylum. A committed target is never re-committed, duplicate `asylumInmates` records are never minted, and the removed person can no longer be targeted by further *Zersetzung*. Unknown target kinds are refused before any DA, Shadow, or deed is spent.
+**One asylum record per person:** when a citizen's or heir's psyche reaches `0`, they leave their roster (the Polity for agents, the Domus for heirs — clearing arguments, mandates and ally pledges) and enter the Asylum. A committed target is never re-committed, duplicate `asylumInmates` records are never minted (legacy duplicates are reconciled to a single record), and the removed person can no longer be targeted by further *Zersetzung*. Unknown target kinds are refused before any DA, Shadow, or deed is spent.
 
 ---
 
@@ -67,7 +67,7 @@ The **Commissio Securitatis Civitatis** is a playable **Rank 6 office** (`id: 's
 | **Fee / Max Ethical Debt / Alignment** | **`250 DA`** · Max Ethical Debt `30` · **`any`** |
 | **Passive Bonus & Quorum** | **`+12` Scheme points** · `+3` Attack · Ordinary **3/5** BFT vote |
 
-- **Investiture Triggers Markus Takeover:** A successful vote for `speculator` immediately invokes `forceMarkusTakeover` (`polityEngine.ts`): Markus terminates the incumbent companion and installs himself as sole adviser (`markusAttention.takenOver`, idempotent if already taken over).
+- **Investiture Triggers Markus Takeover:** A successful vote for `speculator` immediately invokes `forceMarkusTakeover` (`polityEngine.ts`): Markus terminates the incumbent companion and installs himself as sole adviser (`markusAttention.takenOver`, idempotent if already taken over). A sovereign who bound Markus directly at character creation has no construct to terminate; the same investiture plays as the pure revelation that he was never provisional.
 - **Standing Panopticon (`stateSecurityEngine.ts`):** While `currentOfficeId === 'speculator'`, `stepStateSecurity` adds **`SPECULATOR_STATE_CONTROL_GAIN = +5` State Control per cycle** (clamped `0–100`) automatically, building the surveillance backdrop for domestic psy-ops and suppressing Opposition (see below); *Zersetzung* drives broken minds into the Insane Asylum ([`docs/family-relationships.md`](family-relationships.md) §VIII).
 - **State Control Suppresses Opposition (`stateSecurityEngine.ts`):** Each cycle, `stateControlSuppression(stateControl)` (up to `−5`) is subtracted from Opposition easing, so high surveillance keeps the mob from organizing.
 - **Surveillance Sweep (`conductSurveillanceSweep`):** While `speculator` (or Imperator), spend **`120 DA`** at `State Control ≥ 25` to lower **Imperial Suspicion `−5`** and **Opposition `−3`**, adding **`+2` Tyranny**.
@@ -126,9 +126,10 @@ flowchart LR
   INF --> GATE50{Depth >= 50%?}
   GATE50 -->|Yes| LAW[Rewrite Foreign Laws\n-15 Grip · +12 Spread · -10% Depth]
   SWAY --> CONV{Doctrine Spread >= 100?}
-  LAW --> CONV
   CONV -->|Yes| ALLY[Peaceful Conversion\nNation Flips to ALLIED]
 ```
+
+**Conversion:** `swayPublicOpinion`, `spreadDoctrine`, and `spreadFaith` flip a nation to `allied` at `100` doctrine spread. `rewriteForeignLaws` contributes its fixed `+12` spread and shatters the foreign codes, but does not itself convert a nation.
 
 ![Sleeper Cell Activation — Hidden Operatives Beneath Foreign Capitals](../src/assets/images/lore_sleeper_cell.jpg)
 

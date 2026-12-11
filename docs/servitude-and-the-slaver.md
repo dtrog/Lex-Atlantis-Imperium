@@ -46,7 +46,7 @@
 
 Raid cost is **`min(200, 40 + 20 × prior slave_raid deeds) DA`**, so repeated raiding has escalating fatigue pricing rather than a permanent flat fee. A successful raid also seizes grain for the granary, keeping the pens and the Legio fed.
 
-Every raid accrues Shadow, Tyranny, Ethical Debt, and a **`Slaver`** deed with **`−25` ethical weight** feeding Notoriety (not a direct `−25` Ethical Score effect), while drawing a live **Throne Temperament Verdict**:
+Every successful raid accrues Shadow, Tyranny, Ethical Debt, and a **`Slaver`** deed with **`−25` ethical weight** feeding Notoriety (not a direct `−25` Ethical Score effect), while drawing a live **Throne Temperament Verdict**:
 - **Sadistic Imperator:** Applauds (`+45 DA`, `−5` suspicion on success; cruelty applauded even on failure, though defeat still adds suspicion).
 - **Benevolent Imperator:** Condemns (`−60 DA`, `+12` suspicion).
 - **Pragmatic Imperator:** Tallies the ledger (`+15 DA`, `−2` suspicion on success; `−20 DA`, `+4` suspicion on defeat).
@@ -105,7 +105,7 @@ The four work/ration commands are immediate and deliberately symmetrical:
 - **Sell (`slaveValue`):** The appraisal is `60 + round(workRate / 5) + round(health / 5)` DA. Captives taken by raid or transfer fetch the full appraisal: a fresh raid captive (`40 / 85`) sells for **`85 DA`**; a maxed captive (`100 / 100`) sells for **`100 DA`**. Auction-bought stock (`origin: 'Market Auction'`) carries the auction house's resale cap of **`59 DA`** (`SLAVE_MARKET_RESALE_CAP`), so buying at `60 DA` and selling the same body back is always a loss — the slave-market money printer is closed without touching raid-captive value.
 - **Trade (`tradeSlave(slave, nation)`):** Pays sale value plus `round(nation.tradeValue × 0.2)` DA and grants the trading partner **`+2` Stability**. The foreign premium is added *inside* the `59 DA` cap for auction stock, so a market purchase cannot be laundered through a foreign buyer either.
 - **Execute (`killSlave`):** Removes the slave instantly for **`−6` Ethical Score**, **`+3` Tyranny**, and **`+2` Shadow**, and queues a **`slavery` atrocity debt** of severity `35` (reprisal due next cycle). The debt is a deferred consequence; it does not subtract additional Ethical Score.
-- **Deeds & Notoriety (`deedsEngine.ts`):** Every raid records **`Slaver`** with **`−25` deed weight**. **Notoriety** (`round(Σ max(0, −deed.ethical) / 2)`, cap `100`) feeds `computeOppositionIndex` (`+round(notoriety / 4)`), stiffening rival opposition abroad; deed weight is not a direct Ethical Score adjustment.
+- **Deeds & Notoriety (`deedsEngine.ts`):** Every successful slave raid records **`Slaver`** with **`−25` deed weight**. **Notoriety** (`round(Σ max(0, −deed.ethical) / 2)`, cap `100`) feeds `computeOppositionIndex` (`+round(notoriety / 4)`), stiffening rival opposition abroad; deed weight is not a direct Ethical Score adjustment.
 
 ---
 
@@ -128,7 +128,7 @@ The companion doctrine to servitude is **Bellum Totale** (`War Table → Bellum 
 
 > *"In Atlantis there are no war crimes. War is total. It is liberating. It educates the enemy."* — **Markus Vellus**
 
-Every act of total war — sieges, terror, slave raids, shadow schemes, war declarations, and war-doctrines (§0.6, §7.7, §10.8, §10.1, §12.6) — advances the destruction of the **Barbarian Conventions** (`0 → 100`). At `100/100`, the charter shatters: **`+12%` Dominance**, **`−20` regulatory grip** across every rival nation, rival factions disenfranchised, and a permanent chronicle inscribed in *Culturae*. (`SlaverEmblem` and `BellumTotaleEmblem` in `FeatureEmblems.tsx` adorn the Servitude and Total War panels.)
+Every act of total war — sieges, terror, slave raids, shadow schemes, war declarations, and war-doctrines (§0.6, §7.7, §10.8, §10.1, §12.6) — advances the destruction of the **Barbarian Conventions** (`0 → 100`). At `100/100`, the charter shatters: **`+12%` Dominance**, **`−20` regulatory grip** across every rival nation, rival factions lose **`15` Influence** (those left at **`≤ 20`** are disenfranchised), **`+10` Tyranny**, and a permanent chronicle inscribed in *Culturae*. (`SlaverEmblem` and `BellumTotaleEmblem` in `FeatureEmblems.tsx` adorn the Servitude and Total War panels.)
 
 ![The Broken Charter — Conventio Barbarorum Shattered](../src/assets/images/lore_broken_charter.jpg)
 

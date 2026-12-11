@@ -276,6 +276,10 @@ export function expandPowerPlant(
   campaign: CampaignState,
   targetTier?: number
 ): { state: CampaignState; ok: boolean; message: string } {
+  // The Trial of Spirit gates imperial works at the engine level too — the War
+  // Table is not the only caller (agents, saves and tests can reach this).
+  const stageGate = canUseStageGatedFeature(campaign);
+  if (!stageGate.allowed) return { state: campaign, ok: false, message: stageGate.reason };
   const gate = canPerformAction(campaign, 'power_plant');
   const current = campaign.powerPlants ?? [];
   const maxTier = Math.max(0, ...current.map((p) => p.tier));
@@ -551,14 +555,17 @@ export function computeEnergyOutput(campaign: CampaignState): number {
 /** Advance energy accrual one cycle. */
 export function accrueEnergy(campaign: CampaignState): CampaignState {
   const output = computeEnergyOutput(campaign);
-  if (!Number.isFinite(output) || output <= 0) return campaign;
+  if (!Number.isFinite(output)) return campaign;
   const stockpile = Number.isFinite(campaign.energyStockpile) ? campaign.energyStockpile : 0;
   const cap = hasTech(campaign, 'void_capacitor') ? 500 : 300;
   // Quantum Gate's "+2 energy per cycle" is a grid-wide trickle, not stored
   // plant output (storing it multiplied the bonus by the number of plants).
+  // It is a flat per-cycle grant, so a gated grid still earns it even when no
+  // plant output is online — the old early return silently dropped it.
   const quantumTrickle = hasTech(campaign, 'quantum_gate') ? 2 : 0;
+  if (output <= 0 && quantumTrickle === 0) return campaign;
   return {
     ...campaign,
-    energyStockpile: clamp(stockpile + Math.round(output / 5) + quantumTrickle, 0, cap),
+    energyStockpile: clamp(stockpile + Math.round(Math.max(0, output) / 5) + quantumTrickle, 0, cap),
   };
 }

@@ -120,6 +120,22 @@ test('non-finite loan and transfer amounts are refused without touching a ledger
   }
 });
 
+test('non-finite repayments are refused without touching either ledger', () => {
+  const personal: CampaignState = borrowPersonal(vettedCampaign(), 100).state;
+  const imperial: CampaignState = borrowImperial(vettedCampaign(), 100).state;
+  for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    const personalRepay = repayPersonalDebt(personal, bad);
+    assert.equal(personalRepay.ok, false, `personal repayment ${bad} refused`);
+    assert.equal(personalRepay.state.personalDebt, personal.personalDebt);
+    assert.equal(personalRepay.state.dinarii, personal.dinarii);
+
+    const imperialRepay = repayImperialDebt(imperial, bad);
+    assert.equal(imperialRepay.ok, false, `imperial repayment ${bad} refused`);
+    assert.equal(imperialRepay.state.imperialDebt, imperial.imperialDebt);
+    assert.equal(imperialRepay.state.imperialTreasury, imperial.imperialTreasury);
+  }
+});
+
 test('repayments clamp to the outstanding balance and refuse a settled debt', () => {
   let state: CampaignState = vettedCampaign();
   state = borrowPersonal(state, 100).state;
@@ -143,20 +159,30 @@ test('repayments clamp to the outstanding balance and refuse a settled debt', ()
   assert.equal(imperialRepay.ok, true, imperialRepay.message);
   assert.equal(imperialRepay.state.imperialDebt, 0);
   assert.equal(imperialRepay.state.imperialTreasury, fiscus - 100);
+
+  const imperialAgain = repayImperialDebt(imperialRepay.state, 100);
+  assert.equal(imperialAgain.ok, false, 'the settled imperial ledger is refused');
+  assert.equal(imperialAgain.state.imperialTreasury, imperialRepay.state.imperialTreasury);
 });
 
 test('non-finite finance fields are repaired rather than propagated', () => {
   const state: CampaignState = {
     ...vettedCampaign(),
-    amsTreasury: Number.NaN,
+    amsTreasury: Number.POSITIVE_INFINITY,
     dominance: Number.NaN,
     imperialTreasury: Number.NaN,
     personalDebt: Number.NaN,
-    imperialDebt: Number.NaN,
+    imperialDebt: Number.POSITIVE_INFINITY,
+    debtCrisisCycles: Number.NaN,
   };
   const stepped = stepImperialFinance(state);
   assert.ok(Number.isFinite(stepped.imperialTreasury), 'fiscus stays finite');
+  assert.ok(Number.isFinite(stepped.amsTreasury), 'AMS treasury repaired');
+  assert.ok(Number.isFinite(stepped.dominance), 'dominance repaired');
   assert.ok(Number.isFinite(stepped.personalDebt), 'personal debt repaired');
   assert.ok(Number.isFinite(stepped.imperialDebt), 'imperial debt repaired');
   assert.ok(Number.isFinite(stepped.debtCrisisCycles));
+  assert.equal(stepped.personalDebt, 0);
+  assert.equal(stepped.imperialDebt, 0);
+  assert.equal(stepped.debtCrisis, false);
 });

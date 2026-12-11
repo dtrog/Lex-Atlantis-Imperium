@@ -14,7 +14,7 @@
 
 Under **Lex Atlantis**, all arena fighting is **3D Turn-Based AP Combat (`CombatArena3D`)** — non-AP auto-resolved tournament brackets and instant-roll bouts are retired:
 
-- **The *Munera* (3D AP *Gladiator Games*):** Enter `gladiator_games` in **Polity → Arena** (`magistrate`+). Command your 4-unit squad across 30 3D tiles (`high_ground`, `ruins`, `oil_trench`, `aether_conduit`, `barricade`), earn purses, XP, *Promethium*, and **`gladiatorWins`** (which directly fulfills `first_arena` progression).
+- **The *Munera* (3D AP *Gladiator Games*):** Enter `gladiator_games` in **Polity → Arena** (`magistrate`+). Lead your core 4-unit squad (Hero · Companion · Beast · Ally) — reinforced by an armed active slave, contracted professionals, and up to two swarm envoys — across 30 3D tiles (`high_ground`, `ruins`, `oil_trench`, `aether_conduit`, `barricade`), earn purses, XP, *Promethium*, and **`gladiatorWins`** (which directly fulfills `first_arena` progression). The sovereign alone is directly controlled; companions and retinue spend their own Action Points each turn.
 - **The *Venatio* (Beast Allies in 3D Combat):** Tamed war-stock and spliced hybrids deploy directly as AP-controlled squad allies inside `CombatArena3D` ([`docs/pets-and-beasts.md`](pets-and-beasts.md)).
 - ***Supplicium* & *Damnatio ad Bestias*:** Doctrinal spectacle cards and condemnation lore (*Supplicium Gallinaceum*, *Ludi Asyli*, *Ludi Monstrorum*, *Ludi Unterkind*) feed the Amphitheatrum economy, *Crowd Fervor*, and *Libitinarius* remains ledgers under **§0.5**.
 - **The *Ludi Cursus* (Non-Combat Chariot Racing):** Five-lane 3D racing (`RaceTrack3D.tsx` + `raceEngine.ts`) gated to **`domus` / `hegemon`** stages — pure track wagering, doping, sabotage, and hazards with zero combat.
@@ -30,7 +30,7 @@ Under **Lex Atlantis**, all arena fighting is **3D Turn-Based AP Combat (`Combat
 ```mermaid
 flowchart LR
   ARENA[Polity · Arena\nGladiator Games CTA] --> LAUNCH[CombatArena3D\n3D AP Combat Engine]
-  LAUNCH --> SQUAD[4-Unit Squad\nHero · Companion · Beast · Ally]
+  LAUNCH --> SQUAD[Core 4-Unit Squad + retinue\nHero · Companion · Beast · Ally]
   SQUAD --> AP[Spend AP & Detonate Combos\nClick 3D Tiles · Keys 1-4 · Space]
   AP --> OUTCOME[Victory: Purse + XP + gladiatorWins\nSatisfies first_arena & Demands]
 ```
@@ -42,12 +42,12 @@ flowchart LR
 - **Ridicule Bouts (Send Someone Else to the Sand):** Four lethal spectator cards throw an involuntary fighter onto the sand — resolved as a **cinematic spectacle** in `CombatArena3D` (`spectacle` mode: no tactical grid, no AP HUD, no ability dock — the fighters clash and fall on their own like a *Ludi Cursus* race replay):
   - ***Ludi Asyli* (purse 110 DA):** the first institutionalized asylum inmate faces two starved wolves and a retiarius.
   - ***Ludi Captivorum* (purse 200 DA):** the first war captive is handed a blade against a Barbarian Champion, a Rival Captive, and the Executor.
-  - ***Ludi Unterkind* (purse 60 DA):** if a daughter is enrolled in the **Atlantis Mädchen**, *your* Mädchen takes the sand for her **first kill** against the first branded UNTERKIND orphan — she earns combat XP and the purse, and the child dies. Without a Mädchen, a Mädchen cadet takes her place as the opposing killer and the Unterkind is the one thrown to the sand.
+  - ***Ludi Unterkind* (purse 60 DA):** if a daughter is enrolled in the **Atlantis Mädchen**, *your* Mädchen takes the sand for her **first kill** against the first branded UNTERKIND orphan — she earns combat XP and the purse, and the child dies. Without a Mädchen, the Unterkind is the one thrown to the sand against a Mädchen cadet and a retiarius trident-master.
   - ***Supplicium Gallinaceum* (purse 120 DA):** the first available condemned body (asylum inmate, then war captive, then Unterkind) is dressed in feathers and staked out among two starved cockerels and a battle-fed rooster. The oldest humiliation on the sand — and still lethal.
   - These cards are **lethal**: if the fighter falls, they are removed from the realm's roster and their body queues for the **Libitinarius** (`recordRemains`), costing ethical score (−16), tyranny (+6), and shadow (+3); a survivor still stains the throne (−8 ethical, +4 tyranny; a Mädchen's kill: −6/+3) while the purse is paid. No sovereign XP, loot, or materials either way.
 - **Spectacle Fights (Send Your Own to the Sand):** **Polity → Arena → "Spectacle Fights — Send Your Own to the Sand"** launches a **lethal** cinematic spectacle where a fighter from your own household — a tamed beast, your spouse, an heir, or a slave — takes the sand in `CombatArena3D` `spectacle` mode (no tactical grid, no AP HUD), resolved turn-by-turn like the races:
   - ***The Beast Hunt · Venatio* (purse 140 DA):** your active tamed beast faces two wild beasts (a starved arena wolf and a wild Caspian lion).
-  - ***The Child's Trial · Ludi Pueriles* (purse 90 DA):** your heir (daughter) faces a wild Caspian lion.
+  - ***The Child's Trial · Ludi Pueriles* (purse 90 DA):** your heir faces a wild Caspian lion.
   - ***The Consort's Duel* (purse 160 DA):** your spouse faces a Retiarius gladiator.
   - ***The Slave Games · Ludi Servorum* (purse 80 DA):** a slave faces a Murmillo champion.
   - These are **lethal**: a loss kills the fighter — they are removed from the realm's roster (a spouse's grievance dies with her) and their body queues for the **Libitinarius** (`recordRemains`), costing **`−2` Dominance**, **`−8` Ethical Score**, and **`+4` Tyranny**; a win pays the purse, `+2` Dominance, and `−4` Ethical Score while the fighter keeps their combat XP.
@@ -84,18 +84,22 @@ Money buys an edge on the sand as well as a joke at its expense. **Polity → Ar
 
 | Gear | Cost | Effect |
 | :--- | ---: | :--- |
-| **Arena Gladius** | `80 DA` | `+8` attack |
-| **Weighted Caestus** | `90 DA` | `+7` attack |
+| **Arena Gladius** | `80 DA` | `+8` attack, `+2` spectacle |
+| **Weighted Caestus** | `90 DA` | `+7` attack, `+4` spectacle |
 | **Retiarius Trident & Net** | `110 DA` | `+6` attack, `+6` spectacle |
-| **Dacian Falx** | `130 DA` | `+12` attack |
+| **Dacian Falx** | `130 DA` | `+12` attack, `+5` spectacle |
 | **Venatio Goad** | `90 DA` | `+5` attack, `+8` spectacle |
 | **Laurel of the Dominator** | `180 DA` | `+10` attack, `+10` spectacle · requires circuit tier 2 |
 | **Ceremonial Rubber Chicken** | `40 DA` | `+18` spectacle, comical |
 | **The Man-Dress** | `50 DA` | `+16` spectacle, comical |
-| **Pacifier Scepter / Diaper / Gilded Pram** | `60–140 DA` | `+22–30` spectacle, humiliation · pram requires circuit tier 1 |
-| **Obedience Collar / Thorn Crown / Gilded Manacles** | `100–120 DA` | `+12–16` spectacle, humiliation |
+| **Pacifier Scepter** | `60 DA` | `−2` attack, `+22` spectacle, comical, humiliation |
+| **Diaper of Imperial Shame** | `70 DA` | `−3` attack, `+26` spectacle, comical, humiliation |
+| **Gilded Pram of the Fallen** | `140 DA` | `−4` attack, `+30` spectacle, comical, humiliation · requires circuit tier 1 |
+| **Obedience Collar** | `100 DA` | `+3` attack, `+12` spectacle, humiliation |
+| **Crown of Thorns** | `120 DA` | `+2` attack, `+14` spectacle, humiliation |
+| **Gilded Manacles** | `110 DA` | `+1` attack, `+16` spectacle, humiliation |
 
-- **Combat & spectacle:** a fighter's fitted `attackBonus` is applied to their unit in `CombatArena3D` — including own-roster spectacle cards — while humiliation gear trades killing power for the crowd's contempt (`spectacleBonus` is a market/comedy value, not bonus damage). A beast fitting applies whether the same animal enters as `beast:<id>` or `hybrid:<id>`.
+- **Combat & spectacle:** a fighter's fitted `attackBonus` (positive or negative) is applied to their unit in `CombatArena3D` — including own-roster spectacle cards, the active beast, an armed slave, a battle ally, and contracted professionals — while `spectacleBonus` is a market/comedy value, not bonus damage. The infantilising rigs (pacifier, diaper, pram) trade killing power for the crowd's contempt; the collar, crown, and manacles add a little steel along with the shame. A beast fitting applies whether the same animal enters as `beast:<id>` or `hybrid:<id>`.
 - **Ludi Cursus:** `attackBonus` becomes raw pace and `spectacleBonus` becomes comedy, while any `humiliation` gear adds `20` humiliation (and comical tags feed the **Comedy** market). Humiliation gear slows a racer as surely as it entertains the tiers.
 
 ![The Imperial Menagerie — War-Stock Behind Iron](../src/assets/images/lore_menagerie.jpg)
@@ -199,7 +203,7 @@ Every racer tracks **Speed**, **Stamina**, **Comedy**, **Humiliation**, **Hunger
 ### 2. Wagering, Doping & Mid-Race Sabotage
 
 - **Opening Wager & Five Live Markets:** Back your entrant before the horn, plus mid-race bets on **Win**, **Place**, **Spectacle**, **Last Place** (most humiliated), and **First Blood** (first entrant dragged from the track). Odds shift dynamically with speed, humiliation, comedy, and hazards.
-- **Doping, Alcohol & Race Endurance:** Tavern alcohol boosts Speed, Comedy, and Humiliation while draining Stamina (`alcoholism`); **Soma / Nectar / Dust** (`viceEngine.ts`) spike Speed or Comedy while building `addiction`. Every dose compounds the **overdose risk** (`+15%` per prior dose, plus withdrawal); an overdose that collapses the racer drags them out of the race. The same hot dose taken on a spectacle card ends the card immediately in defeat.
+- **Doping, Alcohol & Race Endurance:** Tavern alcohol boosts Speed, Comedy, and Humiliation while draining Stamina (`alcoholism`); **Soma / Nectar / Dust** (`viceEngine.ts`) spike Speed or Comedy while building `addiction`. Every dose compounds the **overdose risk** (`+15%` per prior dose, plus withdrawal); an overdose that collapses the racer drags them out of the race. A spectacle dose that fells the fighter (HP reaches `0`) ends the card immediately in defeat.
 - **Rival Sabotage (Target Any Rival Lane):** **Chemicals** (steep Speed/Stamina loss, high suspicion), **Alcohol** (huge Comedy/Humiliation spike), or **Comfort District Distraction** (public shame and lane stall while dealers `> 0` or district open).
 
 ### 3. Six 3D Track Hazards & Direct Interventions

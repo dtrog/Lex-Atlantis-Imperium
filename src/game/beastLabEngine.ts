@@ -149,7 +149,12 @@ export function consumeSentient(
     });
   }
   if (targetKind === 'slave') {
-    return { ...campaign, slaves: campaign.slaves.filter((s) => s.id !== targetId) };
+    return {
+      ...campaign,
+      slaves: campaign.slaves.filter((s) => s.id !== targetId),
+      // A consumed slave can no longer answer as the active battle retinue.
+      ...(campaign.activeSlaveId === targetId ? { activeSlaveId: null } : {}),
+    };
   }
 
   if (targetKind === 'heir') {
@@ -183,6 +188,9 @@ export function consumeSentient(
     campaign.dynasty.activeArgument.speakerName === spouseName;
   return {
     ...campaign,
+    // The spouse grievance ledger dies with the consort; a stale SpouseState
+    // must not keep demanding gifts for a body on the sand.
+    spouseState: null,
     autonomousAgents: campaign.autonomousAgents.filter((a) => a.id !== agentId),
     dynasty: {
       ...campaign.dynasty,

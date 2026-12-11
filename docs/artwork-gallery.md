@@ -151,6 +151,8 @@
 ![The Gladiator and the Chicken](../src/assets/images/lore_poultry_humiliation_gladiator.jpg)
 *Plate XXXIX — **The Gladiator and the Chicken** (`lore_poultry_humiliation_gladiator.jpg`): A fully armored cyber-Roman murmillo gladiator promised an easy win against a single rooster while the tiered crowd howls for the humiliation (§A.1).*
 
+*Arena note — In play every single-fighter spectacle card is lethal: a loss kills the fighter sent to the sand, removes them from their roster, and queues the body for the **Libitinarius**; an owned beast, heir, spouse, or slave also costs the throne **`−2` Dominance**, **`−8` Ethical Score**, and **`+4` Tyranny**.*
+
 ---
 
 ## VIII. Foundational Dioramas, Sovereign Portraits & Frontier Plates (Plates XL–LXVIII)

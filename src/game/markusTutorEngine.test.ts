@@ -167,6 +167,30 @@ test('a sovereign who chose Markus at creation gets the reveal, not a fake termi
   assert.match(after.markusBriefing, /behind the Public Throne/i);
 });
 
+test('forcing the takeover on a Markus-bound sovereign plays the reveal, not a termination', () => {
+  const chosen = createInitialCampaign({ ...PROFILE, companionId: 'markus' });
+  const forced = forceMarkusTakeover(chosen);
+  assert.equal(forced.profile.companionId, 'markus');
+  assert.equal(forced.markusAttention?.takenOver, true);
+  assert.equal(forced.markusTakeover?.previousCompanionId, 'markus');
+  assert.doesNotMatch(forced.markusBriefing, /terminated mid-word/i, 'there was never a construct');
+  assert.match(forced.markusBriefing, /already chose me/i);
+});
+
+test('a legacy takeover repairs a corrupted companion seat during the cycle step', () => {
+  const legacy: CampaignState = {
+    ...base(),
+    dominance: 55,
+    profile: { ...base().profile, companionId: 'sentinel' },
+    markusTakeover: { cycle: 3, previousCompanionId: 'sentinel' },
+  };
+  const stepped = stepMarkusTutor(legacy);
+  assert.equal(stepped.profile.companionId, 'markus', 'the companion lock is enforced');
+  assert.equal(stepped.markusTakeover, legacy.markusTakeover, 'no second takeover event');
+  assert.equal(stepped.markusAttention?.takenOver, true, 'the attention flag is repaired');
+  assert.equal(stepped.markusTutorFeed?.length ?? 0, 0, 'no duplicate tutor line fires');
+});
+
 test('legacy saves with only markusTakeover never relive the takeover', () => {
   const legacy: CampaignState = {
     ...base(),

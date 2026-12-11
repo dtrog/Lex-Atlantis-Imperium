@@ -543,3 +543,30 @@ test('legacy saves with no designated heir can still ascend (no soft-lock)', () 
   assert.equal(res.ok, true, 'a legacy lineage with no designated heir still passes the mantle');
   assert.equal(res.state.profile.name, 'Legacy Minor');
 });
+
+test('ascension carries the heir’s inherited Fortune into the new sovereign', () => {
+  const base = createInitialCampaign(PROFILE);
+  const heir = heirFixture({
+    id: 'heir_fortune_ascension',
+    name: 'Fortunata Minor',
+    stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5, luck: 10 },
+  });
+  const campaign: CampaignState = {
+    ...base,
+    characterStats: { ...base.characterStats, luck: 6 },
+    dynasty: { ...base.dynasty, heirs: [heir] },
+  };
+  const res = ascendAsHeir(campaign, heir.id);
+  assert.equal(res.ok, true, res.message);
+  assert.equal(res.state.characterStats.luck, 10, 'the heir’s Fortune is inherited, not reset to neutral 6');
+
+  // A legacy heir without a Luck value still ascends on the neutral baseline.
+  const legacyHeir = heirFixture({ id: 'heir_fortune_legacy', name: 'Legacy Fortune' });
+  const legacy: CampaignState = {
+    ...base,
+    dynasty: { ...base.dynasty, heirs: [legacyHeir] },
+  };
+  const legacyRes = ascendAsHeir(legacy, legacyHeir.id);
+  assert.equal(legacyRes.ok, true, legacyRes.message);
+  assert.equal(legacyRes.state.characterStats.luck, 6, 'missing legacy Fortune reads as neutral 6');
+});

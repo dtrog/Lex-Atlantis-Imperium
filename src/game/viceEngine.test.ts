@@ -131,6 +131,37 @@ test('non-finite quantities cannot poison the vice economy with NaN', () => {
   assert.equal(sold.state.viceState!.substances.soma.stock, household.viceState!.substances.soma.stock);
 });
 
+test('non-finite in-memory dinarii, comfort fervor and slave health are repaired each cycle', () => {
+  let campaign = withHousehold(createInitialCampaign(PROFILE));
+  campaign = buildDrugLab(campaign).state;
+  const labId = campaign.drugLabs![0].id;
+  campaign = assignLabWorker(campaign, labId, 'slave', 'slave_vice_1').state;
+
+  const corrupt: CampaignState = {
+    ...campaign,
+    dinarii: Number.NaN,
+    slaves: campaign.slaves.map((s) => ({ ...s, health: Number.NaN })),
+    // Open the comfort district so its per-cycle take is exercised as well.
+    viceState: { ...campaign.viceState!, comfortDistrict: true },
+    arenaRecord: {
+      tournamentsHeld: 0,
+      tournamentsWon: 0,
+      spectacleHigh: 0,
+      crowdFervor: Number.NaN,
+    },
+  };
+
+  const stepped = stepVice({ ...corrupt, cycle: campaign.cycle + 1 });
+  assert.equal(stepped.dinarii, 20, 'NaN purse and fervor are treated as 0 + the base 20 DA district take');
+  assert.ok(Number.isFinite(stepped.dinarii));
+  assert.ok(stepped.slaves.every((s) => Number.isFinite(s.health)), 'corrupt health is repaired, not propagated');
+  assert.equal(
+    stepped.slaves.find((s) => s.id === 'slave_vice_1')!.health,
+    0,
+    'non-finite health is treated as dead stock'
+  );
+});
+
 test('corrupt drug labs and market listings are repaired into engine-safe shapes', () => {
   const base = withHousehold(createInitialCampaign(PROFILE));
   const corrupt = {
@@ -181,9 +212,26 @@ test('a large buy cannot pump the street price and resell at a profit', () => {
   const bought = buySubstance(household, 'soma', 100);
   assert.equal(bought.ok, true, bought.message);
   assert.equal(bought.state.dinarii, start - Math.round(100 * ((18 + 36) / 2)), 'slippage is paid on the whole order');
+  assert.equal(bought.state.viceState!.substances.soma.price, 36, 'the buy marks the price to its 2x-band ceiling');
   const sold = sellSubstance(bought.state, 'soma', 100);
   assert.equal(sold.ok, true, sold.message);
+  assert.equal(
+    sold.state.dinarii,
+    bought.state.dinarii + Math.round(100 * ((36 + 18 * 0.6) / 2) * 0.72),
+    'sell revenue is the average pre/post price times the 0.72 spread (floored at the 0.6x band)'
+  );
   assert.ok(sold.state.dinarii < start, 'a 100-unit round trip is a loss — no price-pump printer');
+});
+
+test('single-unit round trips are losses for every compound', () => {
+  const household = withHousehold(createInitialCampaign(PROFILE));
+  for (const id of ['soma', 'nectar', 'dust'] as const) {
+    const bought = buySubstance(household, id, 1);
+    assert.equal(bought.ok, true, `${id}: ${bought.message}`);
+    const sold = sellSubstance(bought.state, id, 1);
+    assert.equal(sold.ok, true, `${id}: ${sold.message}`);
+    assert.ok(sold.state.dinarii < household.dinarii, `${id}: a 1-unit round trip is a loss`);
+  }
 });
 
 test('selling vice lowers Ethical Score; it is not a virtue printer', () => {
@@ -271,6 +319,33 @@ test('a dead or sold lab worker is pruned and stops producing', () => {
   const stepped = stepVice({ ...emptyLab, cycle: 2 });
   assert.equal(stepped.viceState!.substances.soma.stock, beforeStep, 'no ghost-worker production');
   assert.deepEqual(stepped.drugLabs![0].assignedSlaveIds, [], 'the stale id is pruned');
+
+  // A corpse still on the roster (health 0) is dead labour and is pruned too.
+  const deadInRoster: CampaignState = {
+    ...campaign,
+    slaves: campaign.slaves.map((s) => ({ ...s, health: 0 })),
+  };
+  const steppedDead = stepVice({ ...deadInRoster, cycle: 2 });
+  assert.equal(steppedDead.viceState!.substances.soma.stock, beforeStep, 'a health-0 worker produces nothing');
+  assert.deepEqual(steppedDead.drugLabs![0].assignedSlaveIds, [], 'the dead id is pruned');
+});
+
+test('a spouse can be moved between labs without being duplicated', () => {
+  let campaign = withHousehold(createInitialCampaign(PROFILE));
+  campaign = buildDrugLab(campaign).state;
+  campaign = buildDrugLab(campaign).state;
+  const [labA, labB] = campaign.drugLabs!;
+  const spouseId = campaign.dynasty.spouseAgentId!;
+
+  const first = assignLabWorker(campaign, labA.id, 'spouse');
+  assert.equal(first.ok, true, first.message);
+  assert.deepEqual(first.state.drugLabs!.find((l) => l.id === labA.id)!.assignedSpouseIds, [spouseId]);
+
+  const moved = assignLabWorker(first.state, labB.id, 'spouse');
+  assert.equal(moved.ok, true, moved.message);
+  assert.deepEqual(moved.state.drugLabs!.find((l) => l.id === labA.id)!.assignedSpouseIds, [], 'the old lab loses the spouse');
+  assert.deepEqual(moved.state.drugLabs!.find((l) => l.id === labB.id)!.assignedSpouseIds, [spouseId]);
+  assert.equal(moved.state.ethicalScore, first.state.ethicalScore, 'moving an already-assigned spouse is not a fresh outrage');
 });
 
 test('a lab worker cannot be assigned twice; production counts unique workers', () => {

@@ -23,7 +23,7 @@ The game keeps two distinct moral records. **Ethical Score (`-100` … `+100`)**
 | Pure Clemency | `≥ +65` | *Lux Genitrix* |
 
 - **Origin & Evolution:** Initialized at citizen creation from **traits + rolled stats + house lineage (sigil) + AI companion** (`src/game/morality.ts`, `computeMoralCompass`) and changed thereafter by explicit action effects. Deed weight separately accumulates as Notoriety.
-- **Power Is Never Gated by Ethics:** No sovereign power act — AP-based 3D arena duels, *Supplicium Cruentum* executions, tamed war-beasts deployed into `CombatArena3D`, torture, or terror doctrine — is locked behind an alignment floor, and benevolence is never forced. Alignment grants no alliance discount, no arena "heroism" payout, and no moderation bonus. **Office investiture is the sole alignment check (MAC-04):** `wicked` seats (*Executioner*, *Torturer*) require `ethicalScore ≤ −15`, `benevolent` seats (*Diplomat*, *Psychiatrist*) require `≥ 15`, and every other office — including the Imperator's Throne — is `any` (§0.5).
+- **Power Is Never Gated by Ethics:** No sovereign power act — AP-based 3D arena duels, *Supplicium* executions, tamed war-beasts deployed into `CombatArena3D`, torture, or terror doctrine — is locked behind an alignment floor, and benevolence is never forced. Alignment grants no alliance discount, no arena "heroism" payout, and no moderation bonus. **Office investiture is the sole alignment check (MAC-04):** `wicked` seats (*Executioner*, *Torturer*) require `ethicalScore ≤ −15`, `benevolent` seats (*Diplomat*, *Psychiatrist*) require `≥ 15`, and every other office — including the Imperator's Throne — is `any` (§0.5).
 - **Incentives Reward Leverage:** Ruthlessness moves quickly; clemency purchases trust at a recurring fiscal price. Alliances cost a flat **`150 DA`** priced on leverage, never sentiment. Foreign doctrine follows **conduct** (`tyranny ≥ 25` spreads *Terror*, otherwise *Reform*), never `ethicalScore`. Imperial Suspicion accrues from tyranny and anti-Throne conduct, and the Imperator’s temperament shifts solely from world pressure — never softened by a sovereign’s private virtue.
 - **Reputational Teeth:** The score still feeds *Codex Infamiae* charges (§8.6), `_Schuld` / `_Culpa` stigma (§§8.7–8.8), NPC dispositions (refusals, courtship matches, mission volunteers), and the Ethics seat’s BFT office veto (overridable by 4/5). At dominance `< 85`, black infamy can still trigger `codex_infamiae_exile`.
 
@@ -118,7 +118,9 @@ Every playable instrument of the Imperium, showing its **Clemency Register (*Cod
 | :--- | :--- | :--- | :--- |
 | **False Accusations** | Reserved for genuine treason (§9.2) | Frame rivals for exile or arena execution | **MITROKHIN** |
 | ***Damnatio ad Bestias*** | Unused by merciful magistrates | Cast condemned foes to the Amphitheatrum beasts | Roman *damnatio ad bestias* |
-| **3D AP Arena & *Supplicium* (`CombatArena3D`)** | Fight honorable AP-based gladiator & beast duels in `CombatArena3D` (plus non-combat *Ludi Cursus* chariot racing; auto-resolved tournaments are retired) | Stage *Supplicium Cruentum*, *Supplicium Servile*, *Supplicium Gallinaceum*, and *Ludi Asyli* inside `CombatArena3D` (with *Ludi Cursus* remaining non-combat chariot racing; auto-resolved tournaments are retired) | Roman *munera* & *venatio* |
+| **3D AP Arena & *Supplicium* (`CombatArena3D`)** | Fight honorable AP-based gladiator & beast duels in `CombatArena3D` (plus non-combat *Ludi Cursus* chariot racing; auto-resolved tournaments are retired) | Stage *Ludi Asyli*, *Ludi Captivorum*, *Ludi Unterkind*, *Supplicium Gallinaceum*, and the household *Venatio*, *Ludi Pueriles*, *Consort's Duel*, and *Ludi Servorum* cards inside `CombatArena3D` (with *Ludi Cursus* remaining non-combat chariot racing; auto-resolved tournaments are retired) | Roman *munera* & *venatio* |
+
+**Spectacle lethality:** A single-fighter spectacle card — a ridicule card (*Ludi Asyli*, *Ludi Captivorum*, *Ludi Unterkind*, *Supplicium Gallinaceum*) or an owned beast, heir (*Ludi Pueriles*), spouse, or slave champion — fields one fighter with no retinue or swarm support. A loss kills the fighter: roster removal, a body queued for the **Libitinarius**, and, for an owned beast, heir, spouse, or slave, **`−2` Dominance**, **`−8` Ethical Score**, and **`+4` Tyranny**.
 
 ![Damnatio ad Bestias — Sentence Executed Upon the Arena Sand](../src/assets/images/lore_damnatio_ad_bestias.jpg)
 
@@ -144,7 +146,7 @@ Every playable instrument of the Imperium, showing its **Clemency Register (*Cod
 
 | Feature | Clemency Application | Iron Application | Precedent |
 | :--- | :--- | :--- | :--- |
-| **25-Beast Menagerie** | Tame, train, and fight beasts cleanly | Breed, mutate, clone, and splice war-stock | Classic, Myth & Lycan bloodlines |
+| **25-Beast Menagerie** | Tame, train, and fight beasts cleanly | Breed, mutate, clone, and splice war-stock | Classic, Animal, Lycan & Myth bloodlines |
 | **Sentient Hybrid Breeding** | Accessible once **Genetic Splicing** is researched (always inscribes a grave deed) | Splice beast × slave/heir/spouse into chimeric shock-stock | *Vivarium Imperii* |
 | ***Legio Superorganico*** | Hold beasts for defense | Starve the legion feral and unleash it on foreign capitals | Vol. XIV (*Anima Imperii*) |
 
@@ -160,7 +162,7 @@ Every playable instrument of the Imperium, showing its **Clemency Register (*Cod
 
 ### 11. Apotheosis, Markus Vellus & the Pragmatic Tithe
 
-- **Apotheosis of *Divus Atlantis*:** A three-rite ascent (Religion at `≥ 85%` Dominance / `500 DA` → *Imperator Deus* at `≥ 50` Faith / `1,000 DA` + `120` Aether → **Divus** at `≥ 80` Faith, all 10 nations allied or subjugated, `3,000 DA` + `200` Aether) yielding the terminal `apotheosis_divus` victory (see [`docs/eugenics-doctrine.md`](eugenics-doctrine.md)). Any sovereign who meets the gates may proclaim *Divus* — or refuse the final step as a matter of principle.
+- **Apotheosis of *Divus Atlantis*:** A three-rite ascent that requires the **Imperator** office: **Religion** at `≥ 85%` Dominance / `500 DA` → ***Imperator Deus*** at `≥ 50` Faith / `1,000 DA` + `120` Aether → ***Divus*** at `≥ 80` Faith, every nation allied or subjugated, `3,000 DA` + `200` Aether, yielding the terminal `apotheosis_divus` victory (see [`docs/eugenics-doctrine.md`](eugenics-doctrine.md)). Any sovereign who meets the gates may proclaim *Divus* — or refuse the final step as a matter of principle.
 - **Markus Vellus’s Attention (`markusTutorEngine.ts`):** Markus tracks competence (`Unnoticed → Noticed → Tutored → Patron → Instrument`), never `ethicalScore`. At **Tutored** (`score ≥ 52`), he terminates your sworn companion mid-word and seats himself as sole adviser (see [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md) §IX).
 - **The Pragmatic Tithe (`titheEngine.ts`):** Under **§A.2**, donation and bribery are one unified ledger operation yielding **`0.4` ethical score per `DA`** (`35 DA` civic donation → `+14`; `100 DA` spouse/supervisor bribe → `+40`; `200 DA` vice-regulator bribe → `+80`).
 - **Deeds & Brands (`deedsEngine.ts`):** Every major act writes an epithet (*"Merciful," "Reformer"* vs. *"Executioner," "Child Killer," "Eugenicist," "Torturer"*) feeding Notoriety (`0–100`) and Global Opposition.
@@ -204,7 +206,7 @@ Unlike iron rule — which pays up front in blood and bills later in Ethical Deb
 - **Pair Clemency with Reform Infiltration:** Keeping `tyranny < 25` sets `doctrineStance` to **Atlantean Reform** (`infiltrationEngine.ts`), raising target stability (`+4` / `+5`) while converting foreign publics to your alliance at `100` Doctrine Spread.
 
 ### 4. Debitum Cruentum — The Shadow Ledger of Vice (`atrocityDebt.ts`)
-Clemency pays a recurring upkeep every cycle; cruelty pays later, all at once. Coercive interrogation, eugenics culls and the killing of slaves file a **deferred atrocity debt** instead of an immediate penalty, while the same ledger reserves purge, propaganda and betrayal reprisals. Each debt comes due after `1 + floor(severity / 40)` cycles (one to three), then settles as extra **Opposition** (`severity / 5` to `severity / 2`), **Imperial Suspicion** (`severity / 10` to `severity / 6`), or spouse grievance (`severity / 2` for a purge). The Chancery keeps no receipt: the wronged remember on their own schedule, and the **Advance Cycle** telegraph warns when a debt is about to land. This is the iron-path mirror of maintenance — vice is not free, merely financed.
+Clemency pays a recurring upkeep every cycle; cruelty pays later, all at once. Three wired acts file a **deferred atrocity debt** instead of an immediate penalty: **coercive interrogation**, the **eugenics culling of an unfit heir** (termination or eternal enslavement), and the **killing of slaves**. Each debt comes due after `1 + floor(severity / 40)` cycles (one to three): coercive interrogation settles as **Opposition** (`severity / 4`) plus **Imperial Suspicion** (`severity / 10`), eugenics culls as **Opposition** (`severity / 4`), and slave killings as **Opposition** (`severity / 5`). The Chancery keeps no receipt: the wronged remember on their own schedule, and the **Advance Cycle** telegraph warns when a debt is about to land. This is the iron-path mirror of maintenance — vice is not free, merely financed.
 
 ---
 

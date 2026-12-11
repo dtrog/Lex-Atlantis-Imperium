@@ -2062,7 +2062,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         {selectedAgent.gender === 'female' ? '♀ Female' : selectedAgent.gender === 'male' ? '♂ Male' : 'Unknown'} ·{' '}
                         {selectedAgent.stats ? (
                           <span className="font-mono-num">
-                            MGT {selectedAgent.stats.might} · AGI {selectedAgent.stats.agility} · INT {selectedAgent.stats.intellect} · CHA {selectedAgent.stats.charisma}
+                            MGT {selectedAgent.stats.might} · AGI {selectedAgent.stats.agility} · INT {selectedAgent.stats.intellect} · CHA {selectedAgent.stats.charisma} · CUN {selectedAgent.stats.cunning} · RES {selectedAgent.stats.resilience} · LCK {selectedAgent.stats.luck ?? 6}
                           </span>
                         ) : (
                           'No combat stats on record'
@@ -3120,6 +3120,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     </button>
                   </div>
 
+                  {spouseAgent?.stats && (
+                    <div className="text-[10px] text-[#A39887] font-mono-num border-t border-[#342C26] pt-2">
+                      MGT {spouseAgent.stats.might} · AGI {spouseAgent.stats.agility} · INT {spouseAgent.stats.intellect} · CHA {spouseAgent.stats.charisma} · CUN {spouseAgent.stats.cunning} · RES {spouseAgent.stats.resilience} · LCK {spouseAgent.stats.luck ?? 6}
+                    </div>
+                  )}
+
                   {campaign.spouseState && (
                     <div className="space-y-2 text-xs border-t border-[#342C26] pt-2">
                       <div className="flex items-center justify-between gap-2">
@@ -3422,7 +3428,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                               Generation {heir.generation} · Focus: {heir.doctrineFocus} · Child of {heir.parentSpouseName} · Age {heir.ageCycles} cycles
                             </div>
                             <div className="text-[10px] text-[#A39887] mt-0.5 font-mono-num">
-                              {heir.gender === 'female' ? '♀ Female' : '♂ Male'} · MGT {heir.stats.might} · AGI {heir.stats.agility} · INT {heir.stats.intellect} · CHA {heir.stats.charisma} · CUN {heir.stats.cunning} · RES {heir.stats.resilience}
+                              {heir.gender === 'female' ? '♀ Female' : '♂ Male'} · MGT {heir.stats.might} · AGI {heir.stats.agility} · INT {heir.stats.intellect} · CHA {heir.stats.charisma} · CUN {heir.stats.cunning} · RES {heir.stats.resilience} · LCK {heir.stats.luck ?? 6}
                             </div>
                             {(heir.persona || heir.history) && (
                               <div className="text-[11px] text-[#C6BAA6] italic leading-relaxed mt-1.5">

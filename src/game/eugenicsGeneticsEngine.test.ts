@@ -71,6 +71,38 @@ test('genetic experimentation refines slaves (Eugenicist office required)', () =
   assert.ok(computeGeneticPurity(res.state) > 0);
 });
 
+test('foreign stock gains the documented +2 stat / +15 workRate and +8 health', () => {
+  const targetKey = ['might', 'agility', 'intellect', 'charisma', 'cunning', 'resilience'][
+    (lab(mkSlave()).cycle + 'slave_g1'.length) % 6
+  ];
+  const statOf = (slave: Slave) => (slave.stats as unknown as Record<string, number>)[targetKey];
+
+  const foreign = mkSlave({ health: 84, origin: 'Europan Regulatory Directorate' });
+  const domestic = mkSlave({ health: 84, origin: 'Market Auction' });
+  const foreignResult = experimentGenetics(lab(foreign), foreign.id);
+  const domesticResult = experimentGenetics(lab(domestic), domestic.id);
+  assert.equal(foreignResult.ok, true, foreignResult.message);
+  assert.equal(domesticResult.ok, true, domesticResult.message);
+
+  const refinedForeign = foreignResult.state.slaves[0];
+  const refinedDomestic = domesticResult.state.slaves[0];
+  assert.equal(statOf(refinedForeign), 8, 'foreign stock gains +2 to the refined stat');
+  assert.equal(statOf(refinedDomestic), 7, 'domestic stock gains +1');
+  assert.equal(refinedForeign.workRate, 55, 'foreign stock gains +15 workRate');
+  assert.equal(refinedDomestic.workRate, 50, 'domestic stock gains +10 workRate');
+  assert.equal(refinedForeign.health, 92, 'foreign stock gains +8 health');
+  assert.equal(refinedDomestic.health, 89, 'domestic stock gains +5 health');
+  assert.equal(refinedForeign.geneticTier, 1);
+
+  assert.equal(foreignResult.state.dinarii, 4920, 'the procedure costs 80 DA');
+  assert.equal(foreignResult.state.energyStockpile, 280, 'the procedure costs 20 energy');
+  assert.equal(
+    foreignResult.state.deeds.find((d) => d.kind === 'eugenics')?.ethical,
+    -30,
+    'the procedure logs the −30-weight Eugenicist deed'
+  );
+});
+
 test('phrenologyGrade tolerates corrupt/partial stats (NaN poison guard)', () => {
   // A save with missing stat fields must not produce NaN from the sum.
   const broken = mkSlave({ stats: {} as unknown as Slave['stats'] });

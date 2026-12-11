@@ -432,3 +432,37 @@ test('exposure rolls hash the beast id, so same-length ids diverge', () => {
 
   assert.notDeepEqual(trace(beastA), trace(beastB), 'same-length ids must not share an exposure trace');
 });
+
+test('consuming a slave or spouse clears the active battle slot and spouse ledger', async () => {
+  const mod = await import('./beastLabEngine');
+  const { initialSpouseState } = await import('./spouseDynamics');
+  const base = rich();
+  const spouse = base.autonomousAgents[0];
+  const slave = {
+    id: 'slave_consume_test',
+    name: 'Draven',
+    gender: 'male' as const,
+    origin: 'Test',
+    capturedCycle: 0,
+    stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+    working: false,
+    health: 80,
+    workRate: 40,
+    rations: 'full' as const,
+  };
+  const state: CampaignState = {
+    ...base,
+    slaves: [slave],
+    activeSlaveId: slave.id,
+    dynasty: { ...base.dynasty, spouseAgentId: spouse.id, spouseName: spouse.name },
+    spouseState: initialSpouseState(),
+  };
+
+  const withoutSlave = mod.consumeSentient(state, slave.id, 'slave', 'slain in the games');
+  assert.equal(withoutSlave.slaves.length, 0);
+  assert.equal(withoutSlave.activeSlaveId, null, 'a consumed slave cannot remain the armed retinue');
+
+  const withoutSpouse = mod.consumeSentient(state, spouse.id, 'spouse', 'slain in the games');
+  assert.equal(withoutSpouse.dynasty.spouseAgentId, null);
+  assert.equal(withoutSpouse.spouseState, null, 'the spouse grievance ledger dies with the consort');
+});

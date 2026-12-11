@@ -1,8 +1,12 @@
 /**
- * Debitum Cruentum — the deferred-consequence queue. Wicked acts (torture,
- * purges, eugenics, slavery, propaganda, betrayal) plant an "atrocity debt"
- * that does not hurt immediately but comes due one or more cycles later, when
- * the families, the missing and the wronged remember.
+ * Debitum Cruentum — the deferred-consequence queue. Wicked acts plant an
+ * "atrocity debt" that does not hurt immediately but comes due one or more
+ * cycles later, when the families, the missing and the wronged remember.
+ *
+ * The queue can settle six reprisal families, but only three are wired by
+ * current engines: coercive interrogation (`tortureEngine`), eugenics culls
+ * (`eugenicsEngine`) and slave killing (`slaveEconomyEngine`). Purge,
+ * propaganda and betrayal remain reserved for future call sites.
  *
  * This is the evil-path mirror of the good path's maintenance obligations:
  * virtue must be funded every cycle or it decays; vice accrues silently and

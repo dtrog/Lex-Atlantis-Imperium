@@ -113,3 +113,32 @@ test('current policy is the only fitness verdict', () => {
   assert.deepEqual(listUnfitHeirs(abolished), []);
   assert.equal(terminateUnfitHeir(abolished, 'heir_unfit').ok, false, 'abolished policy makes every heir fit');
 });
+
+test('the exact fitness rule: rejected disqualifies, approved requires a match, empty approved accepts', () => {
+  const policy = (
+    approved: DynastyHeir['inheritedTraitIds'],
+    rejected: DynastyHeir['inheritedTraitIds']
+  ) => ({ active: true as const, approvedTraits: approved, rejectedTraits: rejected });
+
+  // A rejected trait disqualifies even when an approved trait is also present.
+  assert.equal(
+    isHeirFit(makeHeir('heir_both', ['iron_blooded', 'benevolent_steward']), policy(['iron_blooded'], ['benevolent_steward'])),
+    false,
+    'rejection wins over an approved match'
+  );
+  // With approved traits listed, the heir must carry at least one of them.
+  assert.equal(isHeirFit(makeHeir('heir_other', ['shadow_fingered']), policy(['iron_blooded'], [])), false);
+  assert.equal(isHeirFit(makeHeir('heir_match', ['iron_blooded']), policy(['iron_blooded'], [])), true);
+  // With no approved traits, any non-rejected heir fits.
+  assert.equal(isHeirFit(makeHeir('heir_clean', ['iron_blooded']), policy([], ['benevolent_steward'])), true);
+  assert.equal(isHeirFit(makeHeir('heir_rejected', ['benevolent_steward']), policy([], ['benevolent_steward'])), false);
+
+  // An abolished standard accepts everyone, including rejected blood.
+  assert.equal(
+    isHeirFit(makeHeir('heir_abolished', ['benevolent_steward']), { ...policy([], ['benevolent_steward']), active: false }),
+    true
+  );
+  // A corrupt heir record with no trait array is treated as carrying no traits.
+  const corrupt = { ...makeHeir('heir_corrupt', []), inheritedTraitIds: undefined as unknown as DynastyHeir['inheritedTraitIds'] };
+  assert.equal(isHeirFit(corrupt, policy([], [])), true);
+});

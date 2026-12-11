@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import {
@@ -243,6 +245,55 @@ test('a legacy heir/asylum duplicate is reconciled without minting another inmat
   assert.match(res.message, /already committed to the Insane Asylum/);
 });
 
+test('duplicate legacy asylum records for a collapsed heir are reconciled to one', () => {
+  const base = rich();
+  const heir = {
+    id: 'heir_dup',
+    name: 'Marcus Duplicatus',
+    gender: 'male' as const,
+    stats: base.characterStats,
+    generation: 2,
+    bornCycle: 0,
+    ageCycles: 5,
+    parentSpouseName: 'Livia',
+    inheritedTraitIds: [],
+    potentialStats: {},
+    doctrineFocus: 'Martial' as const,
+    isDesignatedHeir: true,
+    tutoringLevel: 0,
+    affinity: 50,
+    politicalStance: 'Iron Tyranny' as const,
+    autonomyMood: 'Harmonious' as const,
+    willingToJoinMission: false,
+    psyche: 0,
+  };
+  const inmate = (id: string) => ({
+    id,
+    name: heir.name,
+    originKind: 'heir' as const,
+    originId: heir.id,
+    psyche: 0,
+    disorder: 'Mental breakdown',
+    criminalRecord: 20,
+    institutionalized: true,
+    enslaved: false,
+    tortured: false,
+    committedCycle: 0,
+  });
+  const legacy: CampaignState = {
+    ...base,
+    currentOfficeId: 'custos_umbrae',
+    dynasty: { ...base.dynasty, heirs: [heir] },
+    asylumInmates: [inmate('inmate_dup_a'), inmate('inmate_dup_b')],
+  };
+
+  const res = applyZersetzung(legacy, heir.id, 'heir', 'intimidation');
+  assert.equal(res.ok, true);
+  assert.equal(res.state.dynasty.heirs.length, 0, 'the stale roster copy leaves the Domus');
+  assert.equal(res.state.asylumInmates.length, 1, 'duplicate legacy records collapse to one');
+  assert.equal(res.state.asylumInmates[0].originId, heir.id);
+});
+
 test('Zersetzung against a rival faction uses the documented influence drop and disenfranchises at 20', () => {
   const baseState = rich();
   const faction = baseState.rivalFactions[0];
@@ -280,6 +331,85 @@ test('invalid or non-finite State Control deltas are ignored', () => {
   assert.equal(adjustStateControl(state, Number.POSITIVE_INFINITY), state, 'Infinity is a no-op');
   const corrupt: CampaignState = { ...state, stateControl: Number.NaN };
   assert.equal(adjustStateControl(corrupt, 8).stateControl, 8, 'NaN control recovers from a clean base');
+});
+
+test('the Zersetzung and Vox Atlantis guides list every technique at its engine cost', () => {
+  const doc = readFileSync(join(process.cwd(), 'docs/zersetzung-and-propaganda.md'), 'utf8');
+  const lines = doc.split('\n');
+
+  assert.match(doc, /all eleven techniques of \*Zersetzung\*/);
+  assert.match(doc, /the eight broadcasts of \*Vox Atlantis\*/);
+  assert.equal(ZERSETZUNG_TECHNIQUES.length, 11, 'the guide promises eleven techniques');
+  assert.equal(PROPAGANDA_TECHNIQUES.length, 8, 'the guide promises eight broadcasts');
+
+  for (const technique of ZERSETZUNG_TECHNIQUES) {
+    const row = lines.find((line) => line.includes(`**${technique.name}**`));
+    assert.ok(row, `${technique.name} is missing from the Zersetzung table`);
+    assert.ok(row!.includes(`\`${technique.costDinarii} DA\``), `${technique.name} cost drifted from ${technique.costDinarii} DA`);
+  }
+  for (const technique of PROPAGANDA_TECHNIQUES) {
+    const row = lines.find((line) => line.includes(`**${technique.name}**`));
+    assert.ok(row, `${technique.name} is missing from the Vox Atlantis table`);
+    assert.ok(row!.includes(`\`${technique.costDinarii} DA\``), `${technique.name} cost drifted from ${technique.costDinarii} DA`);
+  }
+});
+
+test('every Zersetzung technique applies the psyche damage printed in the guide', () => {
+  const expected: Record<string, number> = {
+    character_assassination: 18,
+    social_isolation: 16,
+    rumor_seeding: 12,
+    relationship_sabotage: 20,
+    intimidation: 10,
+    discrediting: 14,
+    dead_bird: 16,
+    pebble_counters: 22,
+    time_is_a_circle: 30,
+    hiring_actors: 26,
+    simple_sabotage: 8,
+  };
+  assert.equal(Object.keys(expected).length, ZERSETZUNG_TECHNIQUES.length);
+  for (const technique of ZERSETZUNG_TECHNIQUES) {
+    assert.equal(zersetzungPsycheHit(technique.id), expected[technique.id], `${technique.name} psyche hit`);
+  }
+  assert.equal(zersetzungPsycheHit('not_a_technique'), ZERSETZUNG_DEFAULT_PSYCHE_HIT);
+});
+
+test('Zersetzung3D renders the engine psyche table, fracture language, and phase reset', () => {
+  const source = readFileSync(join(process.cwd(), 'src/components/Zersetzung3D.tsx'), 'utf8');
+  assert.match(source, /import \{ ZERSETZUNG_TECHNIQUES, zersetzungPsycheHit \} from '\.\.\/game\/propagandaEngine';/);
+  assert.match(source, /zersetzungPsycheHit\(techniqueId\)/);
+  assert.match(source, /const FRACTURE_THRESHOLD = 22;/);
+  assert.match(source, /\? 'WILL FRACTURED' : 'WILL STRAINED'/);
+  assert.match(source, /PSYCHE −\{psycheHit\}/);
+  assert.match(source, /setPhase\('opening'\)/);
+  assert.doesNotMatch(source, /PSYCHE_HIT\s*=/, 'the overlay must not duplicate the engine table');
+});
+
+test('Zersetzung and propaganda deeds carry the documented weight without touching Ethical Score', () => {
+  const state = rich();
+  const faction = state.rivalFactions[0];
+
+  const decomposed = applyZersetzung(
+    { ...state, currentOfficeId: 'custos_umbrae' },
+    faction.id,
+    'rival_faction',
+    'character_assassination'
+  );
+  assert.equal(decomposed.ok, true);
+  assert.equal(decomposed.state.alignment.shadow, state.alignment.shadow + 3, '+3 Shadow per strike');
+  const zersetzungDeed = decomposed.state.deeds[decomposed.state.deeds.length - 1];
+  assert.equal(zersetzungDeed.kind, 'zersetzung');
+  assert.equal(zersetzungDeed.ethical, -16, 'the Zersetzer deed weighs -16');
+  assert.equal(decomposed.state.ethicalScore, state.ethicalScore, 'the deed feeds Notoriety, not Ethical Score');
+  assert.ok(decomposed.state.notoriety > state.notoriety, 'Notoriety rises from the deed weight');
+
+  const broadcast = spreadPropaganda(state, 'nation', state.nations[0].id, 'black_propaganda');
+  assert.equal(broadcast.ok, true);
+  const propagandaDeed = broadcast.state.deeds[broadcast.state.deeds.length - 1];
+  assert.equal(propagandaDeed.kind, 'propaganda');
+  assert.equal(propagandaDeed.ethical, -10, 'the Propagandist deed weighs -10');
+  assert.equal(broadcast.state.ethicalScore, state.ethicalScore, 'broadcasts do not directly subtract Ethical Score');
 });
 
 test('Propaganda and Zersetzung histories stay bounded at 40 newest records', () => {

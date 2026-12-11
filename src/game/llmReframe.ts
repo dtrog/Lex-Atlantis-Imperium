@@ -43,6 +43,33 @@ export function detectRefusal(text: string): boolean {
   return REFUSAL_PATTERNS.some((p) => p.test(head));
 }
 
+/**
+ * True when the model's text parses as JSON (after stripping a Markdown code
+ * fence). Used by structured-JSON calls: syntactically valid JSON is never
+ * evidence of a policy refusal, even if an in-fiction line inside it says
+ * "I can't help".
+ */
+export function isJsonResponseText(text: string): boolean {
+  const trimmed = (text ?? '').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  if (trimmed.length === 0) return false;
+  try {
+    JSON.parse(trimmed);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Refusal detection for structured-JSON endpoints: only *non-JSON* prose can
+ * be a compliance refusal. Valid JSON — object, array or scalar — may fail the
+ * endpoint's schema, but it is a parse/schema error to fail over on, not a
+ * refusal to re-frame.
+ */
+export function detectStructuredRefusal(text: string): boolean {
+  return !isJsonResponseText(text) && detectRefusal(text);
+}
+
 export interface ChatTurn {
   role: 'user' | 'assistant';
   text: string;

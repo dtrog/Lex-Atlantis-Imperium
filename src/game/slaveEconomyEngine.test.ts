@@ -131,6 +131,59 @@ test('auction stock cannot be arbitraged by selling or trading it back', () => {
   const traded = tradeSlave(bought2.state, id2, base.nations[0].id);
   assert.equal(traded.ok, true, traded.message);
   assert.ok(traded.state.dinarii < 1000, 'trading auction stock back is also a loss');
+  assert.equal(
+    traded.state.dinarii,
+    base.dinarii - SLAVE_MARKET_PRICE + SLAVE_MARKET_RESALE_CAP,
+    'the foreign premium is added inside the 59 DA cap'
+  );
+});
+
+test('trading a raid captive pays the full appraisal plus the foreign premium', () => {
+  const state = withSlave();
+  const nation = state.nations[0];
+  const captive = { ...state.slaves[0], origin: 'Europan Regulatory Directorate', health: 85, workRate: 40 };
+  const withCaptive: CampaignState = { ...state, slaves: [captive] };
+  const expected = slaveValue(captive) + Math.round(nation.tradeValue * 0.2);
+  assert.equal(slaveValue(captive), 85, 'the raid captive appraises at 85');
+
+  const traded = tradeSlave(withCaptive, captive.id, nation.id);
+  assert.equal(traded.ok, true, traded.message);
+  assert.equal(traded.state.dinarii, withCaptive.dinarii + expected, 'captives keep the full appraisal');
+  assert.equal(
+    traded.state.nations.find((n) => n.id === nation.id)!.stability,
+    Math.min(100, nation.stability + 2),
+    'the trading partner gains +2 Stability'
+  );
+});
+
+test('killing a slave files a severity-35 slavery atrocity debt due next cycle', () => {
+  const state: CampaignState = { ...withSlave(), cycle: 7 };
+  const tyranny = state.alignment.tyranny;
+  const shadow = state.alignment.shadow;
+  const killed = killSlave(state, 'slave_test');
+
+  assert.equal(killed.ethicalScore, state.ethicalScore - 6, 'killing costs 6 Ethical Score');
+  assert.equal(killed.alignment.tyranny, tyranny + 3, 'killing adds 3 Tyranny');
+  assert.equal(killed.alignment.shadow, shadow + 2, 'killing adds 2 Shadow');
+  const debt = killed.atrocityDebts!.find((d) => d.kind === 'slavery');
+  assert.ok(debt, 'a slavery atrocity debt is queued');
+  assert.equal(debt.severity, 35);
+  assert.equal(debt.dueCycle, 8, 'severity 35 comes due the next cycle');
+});
+
+test('a corrupt negative granary cannot divide by zero on a zero-food pen', () => {
+  const state = withSlave();
+  const reducedIdle: CampaignState = {
+    ...state,
+    foodStockpile: -5,
+    slaves: state.slaves.map((s) => ({ ...s, working: false, rations: 'reduced' as const })),
+  };
+  assert.equal(slaveFoodCost(reducedIdle.slaves[0]), 0, 'reduced idle rations cost no food');
+
+  const stepped = stepSlaveEconomy(reducedIdle);
+  assert.equal(stepped.slaves.length, 1, 'the slave survives an empty granary');
+  assert.equal(stepped.foodStockpile, 0, 'negative stock is clamped to empty');
+  assert.ok(Number.isFinite(stepped.slaves[0].health));
 });
 
 test('selling a slave and buying again in the same cycle never reuses an id', () => {

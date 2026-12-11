@@ -215,9 +215,15 @@ function normalizeVettingInquiries(value: unknown): Record<string, unknown>[] | 
       };
     })
     .filter((inquiry): inquiry is NonNullable<typeof inquiry> => Boolean(inquiry));
-  // The Trial is defined as four inquiries (the canonical set polityEngine
-  // also requires); anything less is a corrupt/forged docket.
-  return inquiries.length === VETTING_INQUIRIES.length ? inquiries : undefined;
+  // The Trial is defined as four distinct inquiries (the canonical set — or the
+  // four dynamic variants — polityEngine also requires). Duplicate ids would let
+  // one answer satisfy several questions, so a docket that reuses an id (or has
+  // fewer than four usable inquiries) is discarded as corrupt/forged.
+  const uniqueIds = new Set(inquiries.map((inquiry) => inquiry.id));
+  return inquiries.length === VETTING_INQUIRIES.length &&
+    uniqueIds.size === inquiries.length
+    ? inquiries
+    : undefined;
 }
 
 /** Repair a standing mission (news-linked, Markus-issued or War Table). */
@@ -630,8 +636,24 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
       .filter((agent) => typeof agent?.id === 'string' && typeof agent.name === 'string')
       .map((agent) => {
         const relationship: RawRecord = isRawRecord(agent.relationship) ? agent.relationship : {};
+        // The nine fixed seed agents (and older saves) carry the classic six
+        // attributes but predate Luck. Restore a complete seven-stat block with
+        // the neutral baseline so saved data matches the live character model.
+        const stats: Partial<CharacterStats> = isRawRecord(agent.stats)
+          ? (agent.stats as Partial<CharacterStats>)
+          : {};
         return {
           ...agent,
+          stats: {
+            ...stats,
+            might: finiteNumber(stats.might, NEUTRAL_STAT),
+            agility: finiteNumber(stats.agility, NEUTRAL_STAT),
+            intellect: finiteNumber(stats.intellect, NEUTRAL_STAT),
+            charisma: finiteNumber(stats.charisma, NEUTRAL_STAT),
+            cunning: finiteNumber(stats.cunning, NEUTRAL_STAT),
+            resilience: finiteNumber(stats.resilience, NEUTRAL_STAT),
+            luck: luckOf(stats),
+          },
           energy: finiteNumber(agent.energy, 50),
           loyalty: finiteNumber(agent.loyalty, 50),
           dinarii: finiteNumber(agent.dinarii, 0),
@@ -1125,8 +1147,9 @@ export function normalizeCampaign(
       ? // With a live docket, every actual question id must be recorded (a mere
         // count of fabricated ids must not satisfy the Trial).
         docket.every((inquiry) => passedInquiryIds.includes(inquiry.id))
-      : // Pre-dynamic saves carry no docket; the canonical four must be recorded.
-        passedInquiryIds.length >= VETTING_INQUIRIES.length);
+      : // Pre-dynamic saves carry no docket; the canonical four ids must be
+        // recorded, not merely four arbitrary strings.
+        VETTING_INQUIRIES.every((inquiry) => passedInquiryIds.includes(inquiry.id)));
   if (campaign.vetting.completed && !vettingLegitimate) {
     campaign.vetting = { ...campaign.vetting, completed: false };
   }
@@ -1164,6 +1187,21 @@ export function normalizeCampaign(
       campaign.currentOfficeId = highestRemaining?.id ?? 'civis';
     }
     campaign.unlockedOfficeIds = Array.from(unlocked);
+  }
+  // A temporary office mandate is legal only while its issuing mission is still
+  // live and its deadline has not passed. `canPerformAction` trusts any finite
+  // grant, so a hand-edited "permanent Imperator mandate" must not survive
+  // normalization: the mission must exist, match, and still be offered/accepted.
+  if (campaign.activeAuthorityGrant) {
+    const grant = campaign.activeAuthorityGrant;
+    const mission = campaign.assignedMission ?? null;
+    const missionActive = mission
+      ? mission.id === grant.missionId &&
+        (mission.status === 'offered' || mission.status === 'accepted')
+      : false;
+    if (!missionActive || grant.expiresCycle < campaign.cycle) {
+      campaign.activeAuthorityGrant = null;
+    }
   }
   campaign.progressionStage = deriveProgressionStage(campaign);
   return campaign;

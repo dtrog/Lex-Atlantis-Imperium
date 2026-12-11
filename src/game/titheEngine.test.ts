@@ -22,6 +22,8 @@ test('a tithe earns the doctrine\'s highest ethical reward at 0.4/DA', () => {
   assert.equal(titheEthicalGain(0), 0);
   assert.equal(titheEthicalGain(-10), 0);
   assert.equal(titheEthicalGain(Number.NaN), 0);
+  assert.equal(titheEthicalGain(Number.POSITIVE_INFINITY), 0, 'Infinity is not a tithe');
+  assert.equal(titheEthicalGain(Number.NEGATIVE_INFINITY), 0);
 });
 
 test('pragmaticTithe debits DA, grants reputation, and refuses when short', () => {
@@ -49,6 +51,8 @@ test('a non-finite purse or reputation cannot poison the tithe ledger', () => {
   const base: CampaignState = { ...createInitialCampaign(PROFILE), dinarii: 500, ethicalScore: 0 };
   assert.equal(pragmaticTithe({ ...base, dinarii: Number.NaN }, 35), null, 'NaN purse cannot pay');
   assert.equal(pragmaticTithe({ ...base, dinarii: Number.POSITIVE_INFINITY }, 35), null, 'Infinity is not a purse');
+  assert.equal(pragmaticTithe(base, Number.POSITIVE_INFINITY), null, 'an infinite tithe is refused');
+  assert.equal(pragmaticTithe(base, Number.NEGATIVE_INFINITY), null);
   assert.equal(applyTitheReputation({ ...base, ethicalScore: Number.NaN }, 100).ethicalScore, 40);
 });
 

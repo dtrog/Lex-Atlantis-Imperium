@@ -171,6 +171,7 @@ test('the interrogator operative embodies its office for gated techniques', () =
   const stepped = stepOperatives(state);
   assert.equal(stepped.prisoners[0].broken, true, 'the office-gated technique actually runs');
   assert.doesNotMatch(stepped.operatives[0].lastResult, /Requires the office/);
+  assert.equal(stepped.currentOfficeId, state.currentOfficeId, 'the sovereign seat is restored after the run');
 });
 
 test('the Zersetzer operative embodies the Custos Umbrae office', () => {
@@ -185,4 +186,81 @@ test('the Zersetzer operative embodies the Custos Umbrae office', () => {
     'the rival faction is decomposed without the sovereign holding the office'
   );
   assert.doesNotMatch(stepped.operatives[0].lastResult, /Requires the custos_umbrae office/);
+  assert.equal(stepped.currentOfficeId, state.currentOfficeId, 'the sovereign seat is restored after the run');
+});
+
+test('the psychiatrist operative assumes its office to torture an inmate and restores the seat', () => {
+  const base = rich();
+  const inmate = {
+    id: 'inmate_op_torture',
+    name: 'Lucius',
+    originKind: 'citizen' as const,
+    originId: 'cit_torture',
+    psyche: 40,
+    disorder: 'Paranoia',
+    criminalRecord: 60,
+    institutionalized: true,
+    enslaved: false,
+    tortured: false,
+    committedCycle: 0,
+  };
+  const state: CampaignState = {
+    ...base,
+    currentOfficeId: 'civis',
+    alignment: { ...base.alignment, tyranny: 40 },
+    asylumInmates: [inmate],
+  };
+  const spawned = spawnOperative(state, 'psychiatrist').state;
+  const stepped = stepOperatives(spawned);
+  assert.equal(stepped.asylumInmates[0].tortured, true, 'the operative tortures without holding the Psychiatrist seat');
+  assert.equal(stepped.currentOfficeId, 'civis', 'the sovereign seat is restored after the autonomous run');
+});
+
+test('a terror psychiatrist removes a legacy duplicate heir without double-committing them', () => {
+  const base = rich();
+  const heir: DynastyHeir = {
+    id: 'heir_legacy_commit',
+    name: 'Brutus Minor',
+    gender: 'male',
+    stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+    generation: 2,
+    bornCycle: 0,
+    ageCycles: 3,
+    parentSpouseName: 'Livia',
+    inheritedTraitIds: [],
+    potentialStats: { might: 1 },
+    doctrineFocus: 'Martial',
+    isDesignatedHeir: true,
+    tutoringLevel: 1,
+    affinity: 10,
+    politicalStance: 'Iron Tyranny',
+    autonomyMood: 'Harmonious',
+    willingToJoinMission: true,
+    psyche: 5,
+  };
+  const legacyInmate = {
+    id: 'asylum_legacy',
+    name: 'Brutus Minor',
+    originKind: 'heir' as const,
+    originId: heir.id,
+    psyche: 0,
+    disorder: 'Mental breakdown',
+    criminalRecord: 20,
+    institutionalized: true,
+    enslaved: false,
+    tortured: false,
+    committedCycle: 0,
+  };
+  const state: CampaignState = {
+    ...base,
+    alignment: { ...base.alignment, tyranny: 40 },
+    dynasty: { ...base.dynasty, heirs: [heir] },
+    asylumInmates: [legacyInmate],
+  };
+  const spawned = spawnOperative(state, 'psychiatrist').state;
+  const stepped = stepOperatives(spawned);
+
+  assert.equal(stepped.dynasty.heirs.length, 0, 'the stale roster entry is cleared');
+  assert.equal(stepped.asylumInmates.length, 1, 'the heir is not committed twice');
+  assert.equal(stepped.asylumInmates[0].id, 'asylum_legacy', 'the existing asylum record is preserved');
 });

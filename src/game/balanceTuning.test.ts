@@ -279,8 +279,18 @@ test('Aether above a 500 stockpile decays by 5% of the excess per cycle', () => 
   assert.equal(decayAetherHoarding(negative).energyStockpile, 0, 'negatives cannot deepen');
 
   // End-to-end: the per-cycle step applies the decay to the live campaign field.
-  assert.equal(advanceGlobalCycle(hoarded).energyStockpile, 975, 'advanceGlobalCycle bleeds the hoard');
-  assert.equal(advanceGlobalCycle(atCap).energyStockpile, 500, 'a full but legal reserve is untouched');
+  // (Fortification suppresses the threatened-cycle sanctuary breach, which now
+  // also fires on plantless campaigns, so this assertion isolates the decay.)
+  assert.equal(
+    advanceGlobalCycle({ ...hoarded, infrastructureFortifiedCycles: 5 }).energyStockpile,
+    975,
+    'advanceGlobalCycle bleeds the hoard'
+  );
+  assert.equal(
+    advanceGlobalCycle({ ...atCap, infrastructureFortifiedCycles: 5 }).energyStockpile,
+    500,
+    'a full but legal reserve is untouched'
+  );
 });
 
 /* ------------------------------ Raid fatigue ------------------------------ */

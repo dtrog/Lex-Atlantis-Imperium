@@ -206,10 +206,19 @@ test('a graduated Mädchen earns the elite +30 DA / +5 Glory contract bonus', ()
   assert.equal(fighter.glory, 3 + MADCHEN_CONTRACT_GLORY_BONUS);
 
   const lost = applyCombatOutcome(graduated, { ...outcome, victory: false });
+  const lostControl = applyCombatOutcome({ ...graduated, warProfessionals: [] }, {
+    ...outcome,
+    victory: false,
+  });
   assert.equal(
     warProfessionals(lost)[0].glory,
     1 + MADCHEN_CONTRACT_GLORY_BONUS,
     'the glory bonus is part of the contract, not a win-only reward'
+  );
+  assert.equal(
+    lost.dinarii - lostControl.dinarii,
+    GLADIATOR_PAY + MADCHEN_CONTRACT_BONUS_DA,
+    'the elite DA rate is paid on defeat too'
   );
 });
 
@@ -220,6 +229,25 @@ test('a contract whose fighter has left the roster closes as dead', () => {
     dynasty: { ...enlisted.dynasty, heirs: [] },
   };
   const stepped = stepWarProfessions(orphaned);
+  assert.equal(warProfessionals(stepped)[0].status, 'dead');
+});
+
+test('a consort contract closes as dead once the spouse has left the roster', () => {
+  const base = readyCampaign();
+  const spouseAgent = base.autonomousAgents[0];
+  const married: CampaignState = {
+    ...base,
+    dynasty: { ...base.dynasty, spouseAgentId: spouseAgent.id, spouseName: spouseAgent.name },
+  };
+  const enlisted = takeUpWarProfession(married, 'gladiator', 'spouse').state;
+  assert.equal(warProfessionals(enlisted)[0].status, 'active');
+
+  const widowed: CampaignState = {
+    ...enlisted,
+    autonomousAgents: enlisted.autonomousAgents.filter((a) => a.id !== spouseAgent.id),
+    dynasty: { ...enlisted.dynasty, spouseAgentId: null, spouseName: null },
+  };
+  const stepped = stepWarProfessions(widowed);
   assert.equal(warProfessionals(stepped)[0].status, 'dead');
 });
 

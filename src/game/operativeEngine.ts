@@ -215,7 +215,12 @@ function runOperative(campaign: CampaignState, op: Operative): { state: Campaign
         }
         // A mind fully broken by terror is institutionalized exactly once: the
         // heir leaves the household roster (mirroring Zersetzung collapse) and
-        // enters the asylum, instead of being re-committed every cycle.
+        // enters the asylum, instead of being re-committed every cycle. A legacy
+        // save can still list the same heir on the roster after an older commit;
+        // keep the existing record rather than adding a duplicate inmate.
+        const alreadyCommitted = (campaign.asylumInmates ?? []).some(
+          (i) => i.originKind === 'heir' && i.originId === troubledHeir.id
+        );
         const removed = consumeSentient(campaign, troubledHeir.id, 'heir');
         const inmate: AsylumInmate = {
           id: `inmate_${campaign.cycle}_${troubledHeir.id}`,
@@ -231,7 +236,12 @@ function runOperative(campaign: CampaignState, op: Operative): { state: Campaign
           committedCycle: campaign.cycle,
         };
         return {
-          state: { ...removed, asylumInmates: [inmate, ...(removed.asylumInmates ?? [])] },
+          state: {
+            ...removed,
+            asylumInmates: alreadyCommitted
+              ? removed.asylumInmates
+              : [inmate, ...(removed.asylumInmates ?? [])],
+          },
           note: `${troubledHeir.name} is broken by the psychiatrist and committed to the asylum.`,
         };
       }

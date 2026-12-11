@@ -1300,6 +1300,10 @@ export function ascendAsHeir(
     charisma: campaign.characterStats.charisma + (heir.potentialStats.charisma ?? 0),
     cunning: campaign.characterStats.cunning + (heir.potentialStats.cunning ?? 0),
     resilience: campaign.characterStats.resilience + (heir.potentialStats.resilience ?? 0),
+    // Fortune is the heir's own dynastic inheritance (already the parental
+    // average). Dropping it here reset the new sovereign to neutral 6; legacy
+    // heirs without a Luck value still fall back to the neutral baseline.
+    luck: clampStat(heir.stats.luck ?? 6),
   };
 
   const remainingHeirs = campaign.dynasty.heirs.filter((h) => h.id !== heirId);

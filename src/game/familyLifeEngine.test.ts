@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import { initialSpouseState, moodForGrievance } from './spouseDynamics';
 import { ensureTavern } from './tavernEngine';
+import { initialViceState } from './viceEngine';
 import {
   brawlHouseholdMember,
   generateHouseholdEvent,
@@ -321,6 +322,140 @@ test('neglect and taverns push heirs toward drink; a loved heir is untouched', (
     },
   };
   assert.equal(stepFamilyLife(loved).dynasty.heirs[0].alcoholism ?? 0, 0, 'a loved heir does not drift');
+});
+
+test('the content-spouse stipend pays only every third cycle and never to an absent consort', () => {
+  const campaign = withFamily(createInitialCampaign(PROFILE));
+  const content = (cycle: number, overrides: Partial<CampaignState> = {}): CampaignState => ({
+    ...campaign,
+    cycle,
+    dinarii: 500,
+    dominance: 20,
+    spouseState: { ...initialSpouseState(), grievance: 20, mood: 'content' },
+    ...overrides,
+  });
+
+  // Grievance 20 is still content: the stipend pays on the third cycle.
+  const third = stepFamilyLife(content(3));
+  assert.equal(third.dinarii, 520, '+20 DA on a content third cycle');
+  assert.equal(third.dominance, 21, '+1 Dominance on a content third cycle');
+
+  // The cadence is every third cycle, not every cycle.
+  const second = stepFamilyLife(content(2));
+  assert.equal(second.dinarii, 500, 'no stipend off the cadence');
+  assert.equal(second.dominance, 20);
+  assert.equal(stepFamilyLife(content(6)).dinarii, 520, 'the sixth cycle pays again');
+
+  // Grievance 21 is no longer content.
+  const restless = stepFamilyLife(
+    content(3, { spouseState: { ...initialSpouseState(), grievance: 21, mood: 'restless' } })
+  );
+  assert.equal(restless.dinarii, 500, 'a restless spouse yields nothing');
+
+  // A consort who has fled or been committed is not of the household to pay.
+  for (const absent of ['runaway', 'committedToAsylum'] as const) {
+    const stepped = stepFamilyLife(
+      content(3, { spouseState: { ...initialSpouseState(), grievance: 10, mood: 'content', [absent]: true } })
+    );
+    assert.equal(stepped.dinarii, 500, `${absent} spouse yields no stipend`);
+    assert.equal(stepped.dominance, 20);
+  }
+});
+
+test('heir drift follows tavern and Comfort District access, and an absent spouse accumulates nothing', () => {
+  const base = withFamily(createInitialCampaign(PROFILE));
+  const neglected = (affinity = 10): CampaignState => ({
+    ...base,
+    cycle: 1,
+    spouseState: { ...initialSpouseState(), grievance: 10, mood: 'content' },
+    dynasty: {
+      ...base.dynasty,
+      heirs: base.dynasty.heirs.map((h) => ({ ...h, affinity, alcoholism: 0, drugAddiction: 0 })),
+    },
+  });
+
+  // Tavern access alone starts the neglected heir drinking, not dosing.
+  const tavernStep = stepFamilyLife(ensureTavern({ ...neglected(), viceState: undefined }));
+  assert.equal(tavernStep.dynasty.heirs[0].alcoholism, 1);
+  assert.equal(tavernStep.dynasty.heirs[0].drugAddiction ?? 0, 0);
+
+  // The Comfort District alone pushes the neglected heir toward drugs.
+  const comfortStep = stepFamilyLife({
+    ...neglected(),
+    tavernState: undefined,
+    viceState: { ...initialViceState(base), comfortDistrict: true },
+  });
+  assert.equal(comfortStep.dynasty.heirs[0].alcoholism ?? 0, 0);
+  assert.equal(comfortStep.dynasty.heirs[0].drugAddiction, 1);
+
+  // A miserable spouse drags even a loved heir toward both habits.
+  const miserableBase: CampaignState = {
+    ...neglected(80),
+    tavernState: ensureTavern(base).tavernState,
+    viceState: { ...initialViceState(base), comfortDistrict: true },
+    spouseState: {
+      ...initialSpouseState(),
+      grievance: 60,
+      mood: 'resentful',
+      alcoholism: 10,
+      drugAddiction: 10,
+    },
+  };
+  const miserableStep = stepFamilyLife(miserableBase);
+  assert.equal(miserableStep.dynasty.heirs[0].alcoholism, 1);
+  assert.equal(miserableStep.dynasty.heirs[0].drugAddiction, 1);
+
+  // A fled or committed consort does not keep accumulating habits.
+  for (const absent of ['runaway', 'committedToAsylum'] as const) {
+    const stepped = stepFamilyLife({
+      ...miserableBase,
+      spouseState: { ...miserableBase.spouseState!, [absent]: true },
+    });
+    assert.equal(stepped.spouseState!.alcoholism, 10, `${absent} spouse does not accumulate alcoholism`);
+    assert.equal(stepped.spouseState!.drugAddiction, 10, `${absent} spouse does not accumulate drug dependence`);
+  }
+});
+
+test('behaviour events shift an heir speaker’s addictions exactly as the spouse’s', () => {
+  const campaign = withFamily(createInitialCampaign(PROFILE));
+  const withHeirSpeaker = (choiceId: string): CampaignState => ({
+    ...campaign,
+    dinarii: 1000,
+    householdEvents: [behaviorEvent(choiceId)].map((event) => ({
+      ...event,
+      speakerName: campaign.dynasty.heirs[0].name,
+      speakerRelation: 'Child' as const,
+    })),
+    dynasty: {
+      ...campaign.dynasty,
+      heirs: campaign.dynasty.heirs.map((h) => ({ ...h, alcoholism: 30, drugAddiction: 20 })),
+    },
+  });
+  const cases = [
+    ['behavior_treat', 24, 14],
+    ['behavior_discipline', 25, 15],
+    ['behavior_indulge', 34, 25],
+  ] as const;
+  for (const [choice, alcohol, drugs] of cases) {
+    const res = resolveHouseholdEvent(withHeirSpeaker(choice), 'household_behavior_test', choice);
+    assert.equal(res.ok, true);
+    assert.equal(res.state.dynasty.heirs[0].alcoholism, alcohol, `${choice}: alcoholism`);
+    assert.equal(res.state.dynasty.heirs[0].drugAddiction, drugs, `${choice}: drug dependence`);
+  }
+});
+
+test('the generated indulgence choice advertises its real +4 alcohol / +5 drug shift', () => {
+  const campaign = withFamily(createInitialCampaign(PROFILE));
+  const event = generateHouseholdEvent({
+    ...campaign,
+    stats: { ...campaign.stats, brawlsWon: 0 },
+    spouseState: { ...initialSpouseState(), grievance: 70, mood: 'resentful' },
+  });
+  assert.ok(event);
+  assert.equal(event.kind, 'behavior', 'a resentful spouse generates a behaviour incident');
+  const indulge = event.choices.find((choice) => choice.id === 'behavior_indulge');
+  assert.ok(indulge);
+  assert.match(indulge!.effectHint, /\+4 alcohol \/ \+5 drugs/, 'the UI hint matches the engine deltas');
 });
 
 test('striking a spouse can push relationship affinity below zero', () => {

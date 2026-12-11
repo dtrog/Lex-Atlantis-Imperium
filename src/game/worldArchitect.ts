@@ -1,5 +1,5 @@
 import { appendCulturaeEvent } from './culturaeEngine';
-import { resolveVettingInquiries, VETTING_INQUIRIES } from './polityEngine';
+import { resolveVettingInquiries, VETTING_INQUIRIES, VETTING_INQUIRY_VARIANTS } from './polityEngine';
 import { computeSwarmCohesion, deriveAgentSpecialization, enrichAgentsWithSpecializations } from './swarmEngine';
 import { ENDINGS, INITIAL_NATIONS } from './data';
 import {
@@ -453,19 +453,27 @@ export function uninstallInstalledFeature(
 
 /**
  * §9999.9999 — a won duel alone never seals citizenship. The live docket must
- * resolve to one inquiry per canonical pillar (polityEngine's fallback repairs
- * empty/truncated dockets) and every inquiry on it must be passed. This closes
- * the `0 >= 0` empty-docket bypass that let a fabricated save promote itself.
+ * resolve to exactly one canonical inquiry per pillar (polityEngine's fallback
+ * repairs empty/truncated dockets, and campaign variants keep their ids) and
+ * every inquiry on it must be passed. This closes the `0 >= 0` empty-docket
+ * bypass and also rejects a docket that merely copies the four pillar names
+ * with fabricated ids.
  */
 function vettingDocketReady(campaign: CampaignState): boolean {
   if (campaign.vetting.completed || !campaign.vetting.duelWon) return false;
   const docket = resolveVettingInquiries(campaign);
   const canonicalPillars = new Set(VETTING_INQUIRIES.map((q) => q.pillar));
+  if (canonicalPillars.size === 0 || docket.length !== canonicalPillars.size) return false;
+  const knownInquiryIds = new Set(
+    [...VETTING_INQUIRIES, ...VETTING_INQUIRY_VARIANTS].map((q) => q.id)
+  );
+  const docketIds = new Set(docket.map((q) => q.id));
   const docketPillars = new Set(docket.map((q) => q.pillar));
-  if (canonicalPillars.size === 0 || docketPillars.size !== canonicalPillars.size) return false;
+  if (docketIds.size !== docket.length || docketPillars.size !== canonicalPillars.size) return false;
   for (const pillar of canonicalPillars) {
     if (!docketPillars.has(pillar)) return false;
   }
+  if (docket.some((q) => !knownInquiryIds.has(q.id) || !canonicalPillars.has(q.pillar))) return false;
   const passed = new Set(campaign.vetting.passedInquiryIds);
   return docket.every((inquiry) => passed.has(inquiry.id));
 }

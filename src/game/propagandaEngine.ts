@@ -118,6 +118,25 @@ export function psycheDisorder(psyche: number): string | null {
   return null;
 }
 
+/**
+ * Collapse duplicate asylum records for the same origin into a single row.
+ * Fresh strikes never mint duplicates; this reconciles corrupt/legacy saves
+ * where the same person was already committed more than once.
+ */
+function dedupeInmateRecords(
+  inmates: AsylumInmate[],
+  originKind: AsylumInmate['originKind'],
+  originId: string
+): AsylumInmate[] {
+  let kept = false;
+  return inmates.filter((inmate) => {
+    if (inmate.originKind !== originKind || inmate.originId !== originId) return true;
+    if (kept) return false;
+    kept = true;
+    return true;
+  });
+}
+
 /** Commit a broken person to the Insane Asylum. */
 function makeInmate(
   name: string,
@@ -304,7 +323,7 @@ export function applyZersetzung(
       state = {
         ...removed,
         asylumInmates: alreadyCommitted
-          ? removed.asylumInmates
+          ? dedupeInmateRecords(removed.asylumInmates ?? [], 'heir', targetId)
           : [
               makeInmate(heir.name, 'heir', targetId, campaign.cycle, 'Mental breakdown'),
               ...(removed.asylumInmates ?? []),
@@ -337,9 +356,9 @@ export function applyZersetzung(
     let asylum = state.asylumInmates;
     if (psycheAfter <= 0) {
       nextAgents = nextAgents.filter((a) => a.id !== targetId);
-      if (!alreadyCommitted) {
-        asylum = [makeInmate(agent.name, 'citizen', targetId, campaign.cycle, 'Mental breakdown'), ...(state.asylumInmates ?? [])];
-      }
+      asylum = alreadyCommitted
+        ? dedupeInmateRecords(state.asylumInmates ?? [], 'citizen', targetId)
+        : [makeInmate(agent.name, 'citizen', targetId, campaign.cycle, 'Mental breakdown'), ...(state.asylumInmates ?? [])];
     }
     state = { ...state, autonomousAgents: nextAgents, asylumInmates: asylum };
     summary = `${technique.name} against citizen ${agent.name} (psyche ${psycheBefore}\u2192${psycheAfter}${disorder ? `, ${disorder}` : ''}).`;

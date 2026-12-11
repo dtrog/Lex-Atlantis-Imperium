@@ -99,6 +99,20 @@ test('the first Aether Coil is buildable before the Scientist office', () => {
   assert.match(tier2.message, /scientist/i);
 });
 
+test('the Trial of Spirit gates even the first Aether Coil at engine level', () => {
+  const base = createInitialCampaign(PROFILE);
+  const preTrial: CampaignState = {
+    ...base,
+    dinarii: 5000,
+    vetting: { ...base.vetting, completed: false, duelWon: false },
+  };
+  const refused = expandPowerPlant(preTrial, 1);
+  assert.equal(refused.ok, false, 'no imperial works before vetting');
+  assert.match(refused.message, /Trial of Spirit/i);
+  assert.equal(refused.state.powerPlants.length, 0);
+  assert.equal(refused.state.dinarii, preTrial.dinarii, 'a refused purchase spends nothing');
+});
+
 
 test('exchange energy and tech only with allies', () => {
   const state = fresh();
@@ -143,6 +157,44 @@ test('Quantum Gate adds a flat +2 energy per cycle, not +2 per plant', () => {
   assert.equal(accrueEnergy(base).energyStockpile, 140, '2 plants × 100 output / 5');
   const gated: CampaignState = { ...base, researchedTechs: ['quantum_gate'] };
   assert.equal(accrueEnergy(gated).energyStockpile, 142, 'the trickle is flat across the grid');
+});
+
+test('Quantum Gate scales plant output by +30% (and stacks with Promethium Bloom)', () => {
+  const base: CampaignState = {
+    ...fresh(),
+    dinarii: 10000,
+    energyStockpile: 500,
+    currentOfficeId: 'scientist',
+  };
+
+  const quantum: CampaignState = { ...base, researchedTechs: ['quantum_gate'] };
+  const built = expandPowerPlant(quantum, 2);
+  assert.equal(built.ok, true, built.message);
+  assert.equal(
+    built.state.powerPlants[0].output,
+    Math.round(45 * 1.3),
+    'a Quantum Cradle built under the gate folds in +30% output'
+  );
+
+  const stacked: CampaignState = {
+    ...base,
+    researchedTechs: ['promethium_bloom', 'quantum_gate'],
+  };
+  const stackedBuilt = expandPowerPlant(stacked, 2);
+  assert.equal(stackedBuilt.state.powerPlants[0].output, Math.round(45 * 1.5 * 1.3));
+});
+
+test('the Quantum Gate trickle accrues even when the grid has no live output', () => {
+  const base: CampaignState = {
+    ...fresh(),
+    energyStockpile: 100,
+    powerPlants: [],
+    researchedTechs: ['quantum_gate'],
+  };
+  assert.equal(accrueEnergy(base).energyStockpile, 102, 'the flat +2 is independent of plant output');
+
+  const ungated: CampaignState = { ...base, researchedTechs: [] };
+  assert.equal(accrueEnergy(ungated), ungated, 'no grid and no trickle stays a same-state no-op');
 });
 
 test('a corrupt power-plant output contributes zero instead of poisoning the stockpile', () => {

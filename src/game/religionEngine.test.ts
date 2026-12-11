@@ -9,6 +9,7 @@ import {
   faithTier,
   proclaimDivus,
   spreadFaith,
+  syncApotheosisStage,
   worldHeldForApotheosis,
 } from './religionEngine';
 import type { CampaignState } from './types';
@@ -144,6 +145,35 @@ test('the apotheosis ladder records its stage at each liturgical rite', () => {
   assert.equal(divus.ok, true, divus.message);
   assert.equal(divus.state.apotheosis?.stage, 4, 'Divus = terminal stage 4');
   assert.equal(divus.state.apotheosis?.divusProclaimed, true);
+});
+
+test('the apotheosis ladder derives stage 0 and repairs legacy or forged ledgers', () => {
+  const base = createInitialCampaign(PROFILE);
+  assert.equal(apotheosisStageOf(base), 0, 'a fresh campaign sits at stage 0');
+  assert.equal(base.apotheosis?.stage ?? 0, 0);
+
+  const legacy: CampaignState = {
+    ...base,
+    religionDeclared: true,
+    imperatorGod: true,
+    nations: base.nations.map((n) => ({ ...n, stance: 'subjugated' as const })),
+  };
+  const synced = syncApotheosisStage(legacy);
+  assert.equal(synced.apotheosis?.stage, 3, 'creed + deified + world held records stage 3');
+  assert.equal(synced.apotheosis?.divusProclaimed, false);
+
+  const divus = syncApotheosisStage({
+    ...legacy,
+    apotheosis: { divusProclaimed: true, stage: 0 },
+  });
+  assert.equal(divus.apotheosis?.stage, 4, 'a legacy Divus flag is restored to stage 4');
+  assert.equal(divus.apotheosis?.divusProclaimed, true);
+
+  const forged = syncApotheosisStage({
+    ...base,
+    apotheosis: { divusProclaimed: false, stage: 4 },
+  });
+  assert.equal(forged.apotheosis?.stage, 0, 'a stage without its rites cannot masquerade as Divus');
 });
 
 test('a campaign already marked as the terminal apotheosis cannot proclaim Divus twice', () => {

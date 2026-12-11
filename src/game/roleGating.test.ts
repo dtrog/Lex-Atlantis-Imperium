@@ -90,13 +90,21 @@ test('wonder weapons and power plants are office-gated', () => {
   const allowed = developWonderWeapon(imperator, 'sonnengewehr');
   assert.equal(allowed.ok, true, 'imperator develops wonder weapons');
 
-  // The first Aether Coil is civilian infrastructure so the energy lane cannot
-  // deadlock a new citizen; tiers 2-5 remain Scientist works.
-  const civicCoil = expandPowerPlant(base, 1);
-  assert.equal(civicCoil.ok, true, 'aspirans may build the first Aether Coil');
+  // The Trial of Spirit gates the energy grid: an unvetted aspirans cannot
+  // build even the first Aether Coil. Once vetted, Tier 1 is civilian work;
+  // tiers 2-5 remain Scientist (or Imperator) works.
+  const unvettedCoil = expandPowerPlant(base, 1);
+  assert.equal(unvettedCoil.ok, false, 'unvetted aspirans cannot build the first Aether Coil');
+
+  const vetted: CampaignState = { ...base, vetting: { ...base.vetting, completed: true } };
+  const civicCoil = expandPowerPlant(vetted, 1);
+  assert.equal(civicCoil.ok, true, 'a vetted citizen may build the first Aether Coil');
   const plantBlocked = expandPowerPlant(civicCoil.state, 2);
-  assert.equal(plantBlocked.ok, false, 'aspirans cannot expand to tier 2');
-  const scientist = withOffice({ ...base, dinarii: 5000, energyStockpile: 1000 }, 'scientist');
+  assert.equal(plantBlocked.ok, false, 'a vetted citizen without the Scientist seat cannot expand to tier 2');
+  const scientist = withOffice(
+    { ...base, vetting: { ...base.vetting, completed: true }, dinarii: 5000, energyStockpile: 1000 },
+    'scientist'
+  );
   const scientistCoil = expandPowerPlant(scientist, 1);
   assert.equal(scientistCoil.ok, true, 'scientist builds the first Aether Coil');
   const plantAllowed = expandPowerPlant(scientistCoil.state, 2);

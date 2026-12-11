@@ -59,10 +59,14 @@ test('an unthreatened imperium is left untouched (same state reference)', () => 
   assert.equal(next, state);
 });
 
-test('a threatened imperium with no power plants is left untouched', () => {
-  const state = mkCampaign({ powerPlants: [] });
+test('a threatened imperium with no power plants can still have a sanctuary breached', () => {
+  const state = mkCampaign({ cycle: 3, powerPlants: [] });
   const next = stepInfrastructureThreats(state);
-  assert.equal(next, state);
+  assert.notEqual(next, state, 'plantless campaigns are not immune to enemy operators');
+  assert.equal(next.powerPlants.length, 0);
+  assert.equal(next.energyStockpile, 40, 'the sanctuary breach drains 20 energy');
+  assert.equal(next.dominance, 48);
+  assert.match(next.markusBriefing, /sanctuary/i);
 });
 
 test('a threatened cycle that fails the attack roll is a no-op', () => {
@@ -240,4 +244,24 @@ test('NaN guards: corrupt opposition or fortification counters do not crash or f
     corruptFortification,
     'NaN fortification must behave as zero without crashing'
   );
+});
+
+test('a non-finite purse cannot mint a NaN fortification purchase', () => {
+  const corrupt = mkCampaign({ dinarii: Number.NaN });
+  const result = fortifyInfrastructure(corrupt);
+  assert.equal(result.ok, false, 'the purchase is refused');
+  assert.equal(result.state, corrupt, 'the refused action does not rewrite the ledger');
+  assert.ok(Number.isNaN(result.state.dinarii), 'the corrupt purse is left untouched, not NaN-spent');
+});
+
+test('a sanctuary breach sanitizes a corrupt energy stockpile and dominance', () => {
+  const state = mkCampaign({
+    cycle: 3,
+    energyStockpile: Number.NaN,
+    dominance: Number.NaN,
+  });
+  const next = stepInfrastructureThreats(state);
+  assert.equal(next.energyStockpile, 0, 'NaN energy is treated as an empty reserve');
+  assert.equal(next.dominance, 0, 'NaN dominance is repaired before the -2 hit');
+  assert.match(next.markusBriefing, /0 energy lost/);
 });

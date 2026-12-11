@@ -650,6 +650,29 @@ test('the Supplicium Gallinaceum card fields its rooster riot, resolves, and pay
   assert.ok(afterLoss.ethicalScore <= campaign.ethicalScore - 16);
 });
 
+test('BOUT_PURSES and BOUT_TITLES match the documented card table exactly', () => {
+  assert.deepEqual(BOUT_PURSES, {
+    ludi_asyli: 110,
+    captivi_arena: 200,
+    unterkind_practice: 60,
+    poultry_spectacle: 120,
+    beast_venatio: 140,
+    child_ludus: 90,
+    spouse_arena: 160,
+    slave_ludus: 80,
+  });
+  assert.deepEqual(BOUT_TITLES, {
+    ludi_asyli: 'Ludi Asyli — the Asylum Games',
+    captivi_arena: 'Ludi Captivorum — the Captive Games',
+    unterkind_practice: "Ludi Unterkind — the Mädchen's First Blood",
+    poultry_spectacle: 'Supplicium Gallinaceum — the Rooster Farce',
+    beast_venatio: 'The Beast Hunt — Venatio',
+    child_ludus: "The Child's Trial — Ludi Pueriles",
+    spouse_arena: "The Consort's Duel",
+    slave_ludus: 'The Slave Games — Ludi Servorum',
+  });
+});
+
 test('buildCombatOutcome reports the arena circuit purse bonus the settlement will pay', () => {
   const base = createInitialCampaign(defaultProfile);
   const record: ArenaRecord = {
@@ -685,4 +708,131 @@ test('buildCombatOutcome reports the arena circuit purse bonus the settlement wi
     0,
     'fixed spectacle purses receive no circuit bonus'
   );
+});
+
+test('a spectacle card pays its fixed purse even when combos detonate, while sovereign cards keep combo bonuses', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const nation = base.nations[0];
+  const card = createCombatEncounter(nation, 'gladiator_games', base, {
+    spectator: true,
+    spectatorBout: {
+      category: 'poultry_spectacle',
+      fighter: { kind: 'asylum', id: 'inmate_fixed', name: 'Feather-Clad Fool' },
+    },
+  });
+  const wonCard = { ...card, phase: 'victory' as const, combosTriggered: 4, enemiesDefeated: 3 };
+  const cardOutcome = buildCombatOutcome(wonCard, base);
+  assert.equal(cardOutcome.dinariiEarned, BOUT_PURSES.poultry_spectacle, 'the card pays exactly its purse');
+  assert.equal(cardOutcome.xpEarned, 0, 'no sovereign XP from the stands');
+  assert.equal(cardOutcome.lootDrop, null, 'no sovereign loot from the stands');
+  assert.deepEqual(cardOutcome.materialsEarned, {}, 'no sovereign materials from the stands');
+  assert.equal(cardOutcome.circuitBonus, 0, 'fixed spectacle purses receive no circuit bonus');
+
+  const sovereign = { ...createCombatEncounter(nation, 'gladiator_games', base), phase: 'victory' as const, combosTriggered: 4, enemiesDefeated: 3 };
+  assert.equal(buildCombatOutcome(sovereign, base).dinariiEarned, 230 + 4 * 35, 'sovereign cards still pay combo bonuses');
+});
+
+test('the active beast deploys with live combat-XP stats and its fitted arena gear', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const pet = base.pets.find((p) => p.id === base.activePetId && p.tamed)!;
+  const leveled: CampaignState = {
+    ...base,
+    pets: base.pets.map((p) => (p.id === pet.id ? { ...p, combatXp: 100, combatLevel: 2 } : p)),
+    arenaArmory: ['gladius'],
+    arenaWeaponLoadouts: { [`beast:${pet.id}`]: 'gladius' as const },
+  };
+  const state = createCombatEncounter(leveled.nations[0], 'siege', leveled);
+  const unit = state.units.find((u) => u.id === `pet_${pet.id}`)!;
+  const live = getFighterCombatStats(leveled, 'beast', pet.id)!;
+  assert.ok(live.attack > pet.stats.attack, 'combat level 2 raises the beast attack');
+  assert.equal(unit.attack, live.attack + 8, 'live attack plus the fitted gladius');
+  assert.equal(unit.maxHp, live.maxHp, 'live max HP from progression');
+});
+
+test('fitted arena gear applies to the active ally, armed slave, and contracted professional', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const heir = {
+    id: 'heir_gear',
+    name: 'Aurelia Vex',
+    gender: 'female' as const,
+    stats: { might: 6, agility: 6, intellect: 5, charisma: 5, cunning: 5, resilience: 6 },
+    generation: 2,
+    bornCycle: 1,
+    ageCycles: 4,
+    parentSpouseName: 'Livia Vex',
+    inheritedTraitIds: [],
+    potentialStats: {},
+    doctrineFocus: 'Martial' as const,
+    isDesignatedHeir: true,
+    tutoringLevel: 2,
+    affinity: 70,
+    politicalStance: 'Civic Reform' as const,
+    autonomyMood: 'Harmonious' as const,
+    willingToJoinMission: true,
+    psyche: 100,
+    combatXp: 0,
+    combatLevel: 1,
+  };
+  const slave = {
+    id: 'slave_gear',
+    name: 'Gannicus',
+    gender: 'male' as const,
+    origin: 'Germania',
+    capturedCycle: 0,
+    stats: { might: 7, agility: 5, intellect: 4, charisma: 3, cunning: 4, resilience: 6 },
+    working: false,
+    health: 100,
+    workRate: 0,
+    rations: 'full' as const,
+  };
+  const spouseAgent = base.autonomousAgents[0];
+  const campaign: CampaignState = {
+    ...base,
+    dynasty: {
+      ...base.dynasty,
+      heirs: [heir],
+      spouseAgentId: spouseAgent.id,
+      spouseName: spouseAgent.name,
+    },
+    slaves: [slave],
+    activeAllySupport: {
+      id: heir.id,
+      name: heir.name,
+      roleTag: 'Heir · Martial',
+      source: 'Child' as const,
+      attack: 12,
+      maxHp: 40,
+    },
+    activeSlaveId: slave.id,
+    warProfessionals: [
+      {
+        id: `war_spouse_${spouseAgent.id}`,
+        name: spouseAgent.name,
+        profession: 'gladiator' as const,
+        targetKind: 'spouse' as const,
+        targetId: spouseAgent.id,
+        fights: 0,
+        wins: 0,
+        injuries: 0,
+        glory: 0,
+        bloodlust: 100,
+        payPerFight: 70,
+        status: 'active' as const,
+      },
+    ],
+    arenaArmory: ['gladius', 'falx', 'caestus'],
+    arenaWeaponLoadouts: {
+      [`child:${heir.id}`]: 'gladius' as const,
+      [`slave:${slave.id}`]: 'falx' as const,
+      [`spouse:${spouseAgent.id}`]: 'caestus' as const,
+    },
+  };
+  const state = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
+
+  const heirUnit = state.units.find((u) => u.id === `ally_${heir.id}`)!;
+  assert.equal(heirUnit.attack, getFighterCombatStats(campaign, 'child', heir.id)!.attack + 8);
+  const slaveUnit = state.units.find((u) => u.id === `slave_${slave.id}`)!;
+  assert.equal(slaveUnit.attack, getFighterCombatStats(campaign, 'slave', slave.id)!.attack + 12);
+  const spouseUnit = state.units.find((u) => u.id === `ally_${spouseAgent.id}`)!;
+  assert.equal(spouseUnit.attack, getFighterCombatStats(campaign, 'spouse', spouseAgent.id)!.attack + 7);
 });

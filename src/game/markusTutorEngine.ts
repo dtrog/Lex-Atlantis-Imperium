@@ -213,6 +213,9 @@ export function stepMarkusTutor(campaign: CampaignState): CampaignState {
   if (campaign.markusTakeover && !current.takenOver) {
     state = {
       ...campaign,
+      // A legacy takeover record also enforces the locked companion seat; a
+      // corrupted save must never leave a rival construct in Markus's place.
+      profile: { ...campaign.profile, companionId: 'markus' },
       markusAttention: {
         ...current,
         takenOver: true,

@@ -123,7 +123,9 @@ export function stepVice(campaign: CampaignState): CampaignState {
   // The comfort district pays a quiet tithe, and the throne takes notice.
   let comfortRevenue = 0;
   if (comfortDistrict) {
-    comfortRevenue = 20 + Math.round((next.arenaRecord?.crowdFervor ?? 0) / 4);
+    // A corrupt crowdFervor must not turn the district's take into NaN.
+    const fervor = next.arenaRecord?.crowdFervor ?? 0;
+    comfortRevenue = 20 + Math.round((Number.isFinite(fervor) ? fervor : 0) / 4);
     nextVice = { ...nextVice, playerAddiction: clamp((nextVice.playerAddiction ?? 0) + 1, 0, 100) };
   }
 
@@ -180,12 +182,16 @@ export function stepVice(campaign: CampaignState): CampaignState {
     const working = labWorkerSlaveIds.has(s.id);
     const baseAddiction = (s.drugAddiction ?? 0);
     const drift = stepAddiction(baseAddiction, s.withdrawal ?? 0, vice.dealers > 0);
+    // A non-finite health from a corrupt in-memory save is treated as dead
+    // stock (the same 0 fallback the other engines use) rather than poisoning
+    // the ledger with NaN.
+    const health = Number.isFinite(s.health) ? s.health : 0;
     return {
       ...s,
       drugAddiction: clamp(baseAddiction + (working ? 3 : 0), 0, 100),
       withdrawal: drift.withdrawal,
       health: clamp(
-        s.health - (working ? 2 : 0) - ((s.withdrawal ?? 0) >= 60 ? 2 : 0),
+        health - (working ? 2 : 0) - ((s.withdrawal ?? 0) >= 60 ? 2 : 0),
         0,
         100
       ),
@@ -201,7 +207,7 @@ export function stepVice(campaign: CampaignState): CampaignState {
 
   next = {
     ...next,
-    dinarii: next.dinarii + comfortRevenue,
+    dinarii: (Number.isFinite(next.dinarii) ? next.dinarii : 0) + comfortRevenue,
     viceState: nextVice,
     drugLabs: labsNext,
     spouseState,

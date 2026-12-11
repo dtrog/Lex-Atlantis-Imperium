@@ -180,6 +180,25 @@ test('exposed docs contain zero retired non-AP combat modes or Markus subordinat
   }
 });
 
+/** Documented server AI plumbing must stay wired (ten theaters, Luck band, canonical votes, refusal gate). */
+test('server.ts keeps the documented ten-theater, Luck-band and structured-refusal contracts', () => {
+  const serverSrc = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
+  // All ten theaters come from the campaign's initial world, not a hardcoded six.
+  assert.match(serverSrc, /const VALID_NATION_IDS = INITIAL_NATIONS\.map\(\(nation\) => nation\.id\)/);
+  assert.doesNotMatch(serverSrc, /validNationIds = \['europa'/);
+  // Vetting prompt + deterministic fallback roll Luck in the documented 3-9 band,
+  // and the sanitizer falls back to the neutral 6 rather than clamping a blank.
+  assert.match(serverSrc, /luck \(3-9\)/);
+  assert.match(serverSrc, /luck: 3 \+ Math\.floor\(r\(\) \* 7\)/);
+  assert.match(serverSrc, /Number\.isFinite\(n\) \? Math\.max\(3, Math\.min\(9, Math\.round\(n\)\)\) : 6/);
+  // Structured refusals apply only to non-JSON prose; §4.4 votes keep EQUIVOCATE.
+  assert.match(serverSrc, /detectStructuredRefusal\(rawText\)/);
+  assert.match(serverSrc, /SWARM_VOTES = new Set<string>\(\['APPROVE', 'VETO', 'EQUIVOCATE'\]\)/);
+  // JSON-requesting turns (family chat) use the structured refusal gate.
+  assert.match(serverSrc, /const isRefusal = params\.refusalPredicate \?\? detectRefusal/);
+  assert.match(serverSrc, /refusalPredicate: detectStructuredRefusal/);
+});
+
 /** DocMarkdown must never inject <span class="doc-clause"> or formatting tags inside <img> attributes. */
 test('DocMarkdown renders images with §-clauses in alt cleanly without corrupting HTML attributes', () => {
   const html = renderMarkdownToHtml(

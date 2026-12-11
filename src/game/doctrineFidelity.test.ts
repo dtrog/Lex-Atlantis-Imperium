@@ -5,6 +5,18 @@ import { test } from 'node:test';
 import { AUDIENCE_AUTHORITIES, buildFallbackAudienceOutcome } from './audienceEngine';
 import { getCharacterPortrait, type CharacterPortraitKind } from './characterPortraits';
 import { AI_COMPANIONS, ASSET_PATHS, ENDINGS, NARRATIVE_CHAPTERS, POLITICAL_DESIGN_SECTIONS } from './data';
+import type { CampaignState } from './types';
+import { spreadDoctrine } from './diplomacyEngine';
+import {
+  EXPANDED_VOLUMEN_LORE,
+  GOVERNANCE_GENESIS_LORE,
+  IAC_AUDITORS,
+  NEW_CODEX_STORIES,
+  SUCCESSION_GATES,
+  SUCCESSION_PHASES,
+  SUCCESSION_RITE_LORE,
+} from './expandedDoctrineLore';
+import { rewriteForeignLaws } from './infiltrationEngine';
 import { AMS_CANONICAL_ALLOCATION, AMS_REVISED_ALLOCATION, OPTIMIZED_CODEX_VOLUMES } from './optimizedCodex';
 import { DOCTRINAL_OFFICES } from './polityEngine';
 import { proclaimDivus } from './religionEngine';
@@ -134,6 +146,72 @@ test('§2.10 & §A.5: provisional companions, codex allocations, and server prom
   assert.match(serverSrc, /You are Markus Vellus, Shadow Chancellor/);
   assert.match(serverSrc, /Concilium Umbrae/);
   assert.doesNotMatch(serverSrc, /You serve \$\{playerName\} loyally/);
+});
+
+test('the lore guide’s typed-module counts and civic recitations match the codex', () => {
+  const doc = readFileSync(join(process.cwd(), 'docs/lore-doctrine-and-culture.md'), 'utf8');
+
+  assert.match(doc, /`EXPANDED_VOLUMEN_LORE` \[10\]/);
+  assert.match(doc, /`GOVERNANCE_GENESIS_LORE` \[7\]/);
+  assert.match(doc, /`IAC_AUDITORS` \[4\]/);
+  assert.match(doc, /`SUCCESSION_GATES` \[4\]/);
+  assert.match(doc, /`SUCCESSION_PHASES` \[4\]/);
+  assert.match(doc, /`SUCCESSION_RITE_LORE` \[1\]/);
+  assert.match(doc, /Alongside the ten chronicle vignettes seeded by `NEW_CODEX_STORIES`/);
+  assert.match(doc, /10 \*Culturae\* chronicle vignettes/);
+
+  assert.equal(EXPANDED_VOLUMEN_LORE.length, 10);
+  assert.equal(GOVERNANCE_GENESIS_LORE.length, 7);
+  assert.equal(IAC_AUDITORS.length, 4);
+  assert.equal(SUCCESSION_GATES.length, 4);
+  assert.equal(SUCCESSION_PHASES.length, 4);
+  assert.ok(SUCCESSION_RITE_LORE, 'the succession rite lore exists');
+  assert.equal(NEW_CODEX_STORIES.length, 10);
+
+  const sectionFour = doc.slice(doc.indexOf('## IV.'), doc.indexOf('## V.'));
+  assert.equal((sectionFour.match(/^### \d+\. /gm) ?? []).length, 9, 'nine canonical chronicles');
+  assert.equal((doc.match(/^\d+\. \*\*Examinator:/gm) ?? []).length, 10, 'ten civic inquiries');
+});
+
+test('the Zersetzung guide names the live spreadDoctrine multipliers and the fixed rewrite', () => {
+  const doc = readFileSync(join(process.cwd(), 'docs/zersetzung-and-propaganda.md'), 'utf8');
+  assert.match(doc, /`rewriteForeignLaws` is a fixed `\+12` spread/);
+  assert.match(doc, /The doctrine multipliers live in `spreadDoctrine`/);
+  assert.match(doc, /`110 DA`, `\+18` base spread/);
+  assert.match(doc, /×`1\.5` with `Doctrinal Kernel`/);
+  assert.match(doc, /×`1\.25` with `Semantic Quarantine`/);
+
+  const base = createInitialCampaign(PROFILE);
+  const nation = base.nations.find((n) => n.stance === 'neutral')!;
+  const infiltrated = (infiltration: number, researchedTechs: string[] = []): CampaignState => ({
+    ...base,
+    dinarii: 5000,
+    researchedTechs,
+    nations: base.nations.map((n) =>
+      n.id === nation.id ? { ...n, infiltration, doctrineSpread: 0 } : n
+    ),
+  });
+  const spreadOf = (techs: string[]) => {
+    const result = spreadDoctrine(infiltrated(30, techs), nation.id);
+    assert.equal(result.ok, true, result.message);
+    return result.state.nations.find((n) => n.id === nation.id)!.doctrineSpread ?? 0;
+  };
+
+  assert.equal(spreadOf([]), 18, 'base spread is +18 for 110 DA');
+  assert.equal(spreadOf(['doctrinal_kernel']), 27, 'Doctrinal Kernel multiplies by 1.5');
+  assert.equal(
+    spreadOf(['doctrinal_kernel', 'semantic_quarantine']),
+    34,
+    'Semantic Quarantine stacks a further 1.25'
+  );
+
+  const rewritten = rewriteForeignLaws(infiltrated(50), nation.id);
+  assert.equal(rewritten.ok, true, rewritten.message);
+  assert.equal(
+    rewritten.state.nations.find((n) => n.id === nation.id)!.doctrineSpread,
+    12,
+    'rewriteForeignLaws stays a fixed +12'
+  );
 });
 
 test('characterPortraits resolves every character group to a valid ASSET_PATHS entry', () => {

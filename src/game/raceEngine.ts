@@ -486,7 +486,12 @@ function removeRacerEntity(campaign: CampaignState, entrant: RaceEntrant): Campa
   // the track without a Libitinarius record in our ledgers.
   if (entrant.key.startsWith('rival:')) return campaign;
   if (entrant.kind === 'beast' || entrant.kind === 'hybrid') {
-    const withoutBeast = { ...campaign, pets: campaign.pets.filter((p) => p.id !== entrant.id) };
+    const withoutBeast = {
+      ...campaign,
+      pets: campaign.pets.filter((p) => p.id !== entrant.id),
+      // A beheaded beast cannot remain the active battle companion.
+      ...(campaign.activePetId === entrant.id ? { activePetId: null } : {}),
+    };
     return recordRemains(withoutBeast, {
       name: entrant.name,
       kind: 'other',

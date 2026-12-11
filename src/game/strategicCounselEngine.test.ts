@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
+import { IMPERIAL_DICTATES } from './imperialDictates';
 import {
   counselOnThreat,
   councilEnactsLaw,
   proposeThreatMission,
 } from './strategicCounselEngine';
-import type { CampaignState, GeopoliticalNewsEvent } from './types';
+import type { CampaignState, GeopoliticalNewsEvent, StandingMission } from './types';
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -67,6 +68,57 @@ test('unknown law ids cannot be minted by council enactment', () => {
   const after = councilEnactsLaw(state, 'not_a_real_statute');
   assert.equal(after, state, 'unknown statute is ignored');
   assert.equal(after.imperialDictates.includes('not_a_real_statute' as never), false);
+});
+
+test('every law counsel recommends is a real, enactable statute', () => {
+  const base = createInitialCampaign(PROFILE);
+  const events: GeopoliticalNewsEvent[] = [
+    newsEvent({ id: 'news_law', category: 'AI Regulation', targetNationId: 'europa' }),
+    newsEvent({ id: 'news_blackmail', category: 'Compute & Trade', targetNationId: 'europa' }),
+    newsEvent({ id: 'news_siege', category: 'Geopolitics', targetNationId: 'pacific' }),
+    newsEvent({ id: 'news_sabotage', category: 'Geopolitics', targetNationId: 'europa' }),
+  ];
+  const state: CampaignState = { ...base, activeNewsEvents: events };
+  const statuteIds = new Set(IMPERIAL_DICTATES.map((dictate) => dictate.id));
+
+  for (const event of events) {
+    const counsel = counselOnThreat(state, event.id);
+    assert.ok(counsel, `${event.id} produces counsel`);
+    for (const lawId of counsel!.recommendedLaws) {
+      assert.ok(statuteIds.has(lawId), `${counsel!.approach} recommends unknown law "${lawId}"`);
+      const enacted = councilEnactsLaw(state, lawId);
+      assert.ok(enacted.imperialDictates.includes(lawId), `"${lawId}" must be enactable`);
+    }
+  }
+});
+
+test('a pre-existing deterministic mission id blocks a duplicate even on a legacy unresolved event', () => {
+  const state = withNews();
+  const legacyMission: StandingMission = {
+    id: 'threat_news_test_law',
+    title: 'Legacy Statutory Nullification Writ',
+    targetNationId: 'europa',
+    missionType: 'assassination',
+    markusBriefing: 'A standing mandate from an older save.',
+    tacticalObjective: 'Draft the nullification writ under §0.6.',
+    bonusDinarii: 60,
+    historicalPrecedent: '§13.1 Legio Counter-Policy Operations',
+    source: 'markus',
+    generatedCycle: 1,
+  };
+  const seeded: CampaignState = {
+    ...state,
+    standingMissions: [legacyMission, ...state.standingMissions],
+  };
+
+  const after = proposeThreatMission(seeded, 'news_test', 'law');
+  assert.equal(after, seeded, 'the duplicate id is refused without mutating the state');
+  assert.equal(after.standingMissions.filter((m) => m.id === legacyMission.id).length, 1);
+  assert.equal(
+    after.activeNewsEvents.find((event) => event.id === 'news_test')!.resolved,
+    false,
+    'the unresolved event is left for its existing mandate'
+  );
 });
 
 test('unknown approaches are rejected and threat missions are idempotent', () => {

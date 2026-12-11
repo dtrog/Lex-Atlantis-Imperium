@@ -1097,6 +1097,50 @@ test('nation records with rotten numbers/strings are repaired into engine-safe v
   }
 });
 
+test('legacy autonomous agents gain a finite Luck stat and stay idempotent', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  // The fixed seed agents carry the classic six attributes but no Luck; also
+  // simulate a corrupt agent whose stats block was lost entirely.
+  const legacyAgents = base.autonomousAgents.map((agent) => {
+    const stats = { ...(agent.stats ?? {}) };
+    delete (stats as { luck?: number }).luck;
+    return { ...agent, stats };
+  });
+  const statless = {
+    ...base.autonomousAgents[0],
+    id: 'agent_statless',
+    name: 'Statless-I',
+    // Present-but-lost stats block: the normalizer must rebuild it.
+    stats: undefined as unknown as NonNullable<(typeof base.autonomousAgents)[number]['stats']>,
+  };
+  legacyAgents.push(statless);
+  const raw = { ...base, autonomousAgents: legacyAgents } as unknown as CampaignState;
+
+  const once = normalizeCampaign(raw);
+  assert.equal(once.autonomousAgents.length, base.autonomousAgents.length + 1);
+  assert.ok(
+    once.autonomousAgents.every((agent) => agent.stats?.luck === 6),
+    'every legacy agent is backfilled with the neutral Luck baseline'
+  );
+  assert.ok(
+    once.autonomousAgents.every((agent) =>
+      (['might', 'agility', 'intellect', 'charisma', 'cunning', 'resilience'] as const).every((key) =>
+        Number.isFinite(agent.stats?.[key])
+      )
+    ),
+    'the seven-stat block is complete and finite'
+  );
+  assert.equal(
+    once.autonomousAgents.find((agent) => agent.id === 'agent_aurelia')?.stats?.intellect,
+    10,
+    'rolled stats survive the backfill'
+  );
+
+  // A second normalization (as on the next save/load) makes no further changes.
+  const twice = normalizeCampaign(JSON.parse(JSON.stringify(once)) as CampaignState);
+  assert.deepEqual(JSON.parse(JSON.stringify(twice)), JSON.parse(JSON.stringify(once)));
+});
+
 test('forged Trial of Spirit completion (emptied docket or no duel) cannot unlock citizenship or office', () => {
   const base = createInitialCampaign(TEST_PROFILE);
 
@@ -1158,6 +1202,139 @@ test('forged Trial of Spirit completion (emptied docket or no duel) cannot unloc
     },
   } as unknown as CampaignState;
   assert.equal(normalizeCampaignState(legacyVetted).vetting.completed, true);
+
+  // ...but deleting the docket must not launder four fabricated ids: a
+  // pre-dynamic save has to name the canonical inquiry ids themselves.
+  const forgedLegacy = {
+    ...base,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: true,
+      inquiries: undefined,
+      passedInquiryIds: ['fake_1', 'fake_2', 'fake_3', 'fake_4'],
+    },
+  } as unknown as CampaignState;
+  const repairedForgedLegacy = normalizeCampaignState(forgedLegacy);
+  assert.equal(repairedForgedLegacy.vetting.completed, false);
+  assert.equal(repairedForgedLegacy.currentOfficeId, 'aspirans');
+  assert.equal(repairedForgedLegacy.activeAuthorityGrant, null);
+});
+
+test('a docket that reuses inquiry ids is discarded as corrupt', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const docket = base.vetting.inquiries ?? [];
+  assert.ok(docket.length === 4, 'the seeded docket has four inquiries');
+
+  // Four entries, but only three distinct ids: one answer would satisfy the
+  // duplicated question(s), so the whole docket must fall back to the canonical set.
+  const duplicated = {
+    ...base,
+    vetting: {
+      ...base.vetting,
+      inquiries: [docket[0], docket[0], docket[1], docket[2]],
+    },
+  } as unknown as CampaignState;
+  const repaired = normalizeCampaignState(duplicated);
+  assert.equal(repaired.vetting.inquiries, undefined);
+
+  // A well-formed four-inquiry docket is preserved.
+  const preserved = normalizeCampaignState(base);
+  assert.equal(preserved.vetting.inquiries?.length, 4);
+});
+
+test('a forged, expired or orphaned authority grant cannot survive normalization', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const vetted = {
+    ...base,
+    cycle: 5,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: true,
+      passedInquiryIds: (base.vetting.inquiries ?? []).map((inquiry) => inquiry.id),
+    },
+  };
+  const grant = (missionId: string, expiresCycle: number) => ({
+    officeId: 'imperator' as const,
+    grantedBy: 'markus' as const,
+    missionId,
+    expiresCycle,
+  });
+
+  // A hand-edited permanent mandate with no issuing mission.
+  const forged = {
+    ...vetted,
+    activeAuthorityGrant: grant('ghost_mission', 99999),
+    assignedMission: null,
+  } as unknown as CampaignState;
+  assert.equal(normalizeCampaignState(forged).activeAuthorityGrant, null);
+
+  // A grant that outlives its mission deadline.
+  const expired = {
+    ...vetted,
+    activeAuthorityGrant: grant('mission_live', 4),
+    assignedMission: { id: 'mission_live', status: 'accepted' },
+  } as unknown as CampaignState;
+  assert.equal(normalizeCampaignState(expired).activeAuthorityGrant, null);
+
+  // A grant whose mission already ended.
+  const finished = {
+    ...vetted,
+    activeAuthorityGrant: grant('mission_live', 9),
+    assignedMission: { id: 'mission_live', status: 'completed' },
+  } as unknown as CampaignState;
+  assert.equal(normalizeCampaignState(finished).activeAuthorityGrant, null);
+
+  // A live grant on an accepted mission survives untouched.
+  const live = {
+    ...vetted,
+    activeAuthorityGrant: grant('mission_live', 9),
+    assignedMission: { id: 'mission_live', status: 'accepted' },
+  } as unknown as CampaignState;
+  assert.deepEqual(normalizeCampaignState(live).activeAuthorityGrant, {
+    officeId: 'imperator',
+    grantedBy: 'markus',
+    missionId: 'mission_live',
+    expiresCycle: 9,
+  });
+});
+
+test('normalizing an already-repaired campaign is idempotent', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const nasty = {
+    ...base,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: true,
+      passedInquiryIds: (base.vetting.inquiries ?? []).map((inquiry) => inquiry.id),
+    },
+    currentOfficeId: 'imperator',
+    unlockedOfficeIds: ['aspirans', 'civis', 'imperator'],
+    inventory: [{ id: 'relic_broken', name: null, bonuses: null }],
+    nations: [{ ...base.nations[0], name: null, lat: Number.NaN, stance: 'mutinous' }],
+    activeNewsEvents: [
+      { id: 'news_broken', targetNationId: 'nowhere', regulatoryGripDelta: Number.NaN },
+    ],
+    activeAuthorityGrant: {
+      officeId: 'imperator',
+      grantedBy: 'markus',
+      missionId: 'ghost_mission',
+      expiresCycle: 99999,
+    },
+    assignedMission: null,
+  } as unknown as CampaignState;
+
+  const once = normalizeCampaign(nasty);
+  const twice = normalizeCampaign(JSON.parse(JSON.stringify(once)) as CampaignState);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(twice)),
+    JSON.parse(JSON.stringify(once)),
+    'a repaired save must not drift on the next load'
+  );
+  assert.equal(once.activeAuthorityGrant, null);
+  assert.equal(once.currentOfficeId, 'civis', 'the forged throne is demoted');
 });
 
 test('a slave object missing stats/name/origin/gender is repaired into engine-safe defaults', () => {

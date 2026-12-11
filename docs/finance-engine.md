@@ -35,7 +35,7 @@ Neo-Roma enforces a strict legal wall between personal funds (`dinarii`, `person
 | **Invest Into Fiscus** | `transferToImperial(c, amt)` | `dinarii` → `imperialTreasury` | **`+1%` Global Dominance** — loyal capitalization |
 | **Net Worth Audits** | `personalNetWorth` / `imperialNetWorth` | `assets - debt` | Reported separately on the Polity & Fiscus HUD |
 
-- **Repayment Discipline:** A repayment clamps to the outstanding balance — `repayPersonalDebt(c, 500)` against a `100 DA` debt moves `100 DA`, provided the purse covers the debt — and an already-settled ledger is refused. Non-finite amounts (`NaN`, `±Infinity`) are rejected before any treasury field is touched, and `stepImperialFinance` repairs non-finite ledger fields to `0` rather than propagating them.
+- **Repayment Discipline:** A repayment clamps to the outstanding balance — `repayPersonalDebt(c, 500)` against a `100 DA` debt moves `100 DA`, provided the purse covers the debt — and an already-settled ledger is refused. Non-finite amounts (`NaN`, `±Infinity`) are rejected before any treasury field is touched, and `stepImperialFinance` treats non-finite revenue, dominance, treasury and debt fields as `0` (repairing non-finite debts and crisis counters to `0`) rather than propagating them.
 
 ### 2. Standing Upkeep, Tribute & Per-Cycle Settlement (`stepImperialFinance`)
 
@@ -71,10 +71,10 @@ Every strategic civilization engine runs **100% deterministically and LLM-free**
 
 - **Starting Reserve:** Every campaign initializes with **`60 Energy`**.
 - **Five Power-Plant Tiers (`expandPowerPlant`):** Progresses from Tier 1 **Aether Coil** (buildable after the Trial of Spirit; exposed from the `magistrate` stage onward) through Tier 5 **Singularity Spire** (**Tiers 2–5** are office-gated to the **Scientist** at Rank 4 or **Imperator** at Rank 7).
-- **Output Multipliers:** Scales with **`aether_condenser`** (`+25` energy/plant), **`promethium_bloom`** (`+50%`), and **`quantum_gate`** (`+30%` + `+2` energy/cycle).
+- **Output Multipliers (applied when a plant is built):** `promethium_bloom` adds **`+50%`** and `quantum_gate` **`+30%`** to a new plant's stored output; `aether_condenser` instead grants **`+25` energy to the stockpile whenever a plant is constructed** (it is not a per-cycle output bonus), and `quantum_gate` also adds **`+2` energy/cycle** to the grid.
 - **Per-Cycle Accrual (`accrueEnergy`):** Adds **`totalOutput / 5`** to `energyStockpile`, capped at **`300`** (`500` with `void_capacitor`).
 - **Five-Year Plans (`startFiveYearPlan` / `investInFiveYearPlan` / `completeFiveYearPlan`):** Commit **Promethium** toward **Energy Sovereignty** (`−15%` Promethium/Aether prices, `+150` AMS Treasury, `+Dominance`) or **Aether Cores** toward **Wunderwaffen Research** (automated super-weapon grant + `+Dominance`), codified under **§17.4**, **§2.16**, and **§18.5**.
-- **Infrastructure Defense (`infrastructureThreats.ts`):** On threatened cycles enemy operators may sabotage a plant (output halved) or breach a data sanctuary (**`−20` energy, `−2` Dominance**); a **Scientist** or **Imperator** may `fortifyInfrastructure` for **`120 DA`**, repairing sabotage and suppressing attacks for **`6` cycles**.
+- **Infrastructure Defense (`infrastructureThreats.ts`):** On threatened cycles enemy operators may sabotage a plant (output halved) or breach a data sanctuary (**up to `20` energy, `−2` Dominance**); a **Scientist** or **Imperator** may `fortifyInfrastructure` for **`120 DA`**, repairing sabotage and suppressing attacks for **`6` cycles**.
 
 ![The Five-Year Plan — Industrial Mobilization & Energy Independence](../src/assets/images/lore_five_year_plan.jpg)
 
@@ -93,7 +93,7 @@ Research is permanent, non-refundable, funded jointly by **DA + Energy**, and su
 
 | Node | Lane | Tier | Prerequisite(s) | Exact Effect / Unlock |
 | :--- | :--- | :---: | :--- | :--- |
-| **Aether Condenser** | Aether Grid | `1` | — | `+25` energy per power plant |
+| **Aether Condenser** | Aether Grid | `1` | — | `+25` energy to the stockpile when a power plant is built |
 | **Doctrinal Kernel** | Lex Machine | `1` | — | `+50%` doctrine spread; unlocks **Schattenlegion** |
 | **Genetic Splicing** | Vivarium | `1` | — | Beast Lab splicing & sentient hybrids |
 | **Promethium Bloom** | Aether Grid | `2` | `Aether Condenser` | `+50%` power-plant output |
@@ -196,7 +196,7 @@ When live geopolitical news arrives on the **War Table**, draft your operational
 | :--- | :--- |
 | **Strength** | Might, Brawling, arena wins, beasts, agents, kinetic assets (`legion`, `swarm`, `drone`, `strike`) |
 | **Insight** | Intellect, Jurisprudence, scandals, operatives, sleeper cells, intel craft (`recon`, `source`, `records`) |
-| **Strategy** | Cunning, Persuasion, enacted schemes/laws, multi-step clarity, levers (`cover`, `timing`, `fallback`, `sanction`) |
+| **Strategy** | Cunning, Persuasion, executed schemes and drafted laws (`schemesExecuted`, `lawsDrafted`), multi-step clarity, levers (`cover`, `timing`, `fallback`, `sanction`) |
 | **Blowback** | Garrison, Opposition, Ethical Debt, high-heat words (`massacre`, `terror`, `purge`), reduced by cover/deniability |
 
 $$\text{Success Chance} = \text{clamp}\Big(25 + 0.25 \cdot \text{Strength} + 0.22 \cdot \text{Insight} + 0.28 \cdot \text{Strategy} - 0.25 \cdot \text{Blowback} + 0.25 \cdot (\text{PlanQuality} - 50),\; 5\%,\; 95\%\Big)$$

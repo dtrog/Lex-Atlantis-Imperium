@@ -231,7 +231,11 @@ export function accrueInterest(c: CampaignState): CampaignState {
 
 /** Grow the imperial fiscus from taxation and Dominance; accrue interest. Run each cycle. */
 export function stepImperialFinance(c: CampaignState): CampaignState {
-  const tax = Math.round(num(c.amsTreasury) * 0.1) + Math.round(num(c.dominance) / 10);
+  // Treat non-finite revenue/dominance as zero and write the repaired values
+  // back, so a corrupt ledger cannot leave NaN fields propagating downstream.
+  const amsTreasury = num(c.amsTreasury);
+  const dominance = num(c.dominance);
+  const tax = Math.round(amsTreasury * 0.1) + Math.round(dominance / 10);
   const subjugated = (c.nations ?? []).filter((n) => n.stance === 'subjugated').length;
   const tribute = subjugated * IMPERIAL_TRIBUTE_PER_SUBJUGATION;
   const upkeep = imperialUpkeep(c, tax);
@@ -241,6 +245,8 @@ export function stepImperialFinance(c: CampaignState): CampaignState {
   const debtCrisis = debtCrisisCycles >= DEBT_CRISIS_CYCLES;
   let state: CampaignState = {
     ...withInterest,
+    amsTreasury,
+    dominance,
     imperialTreasury: clamp(num(withInterest.imperialTreasury) + tax + tribute - upkeep, 0, 1_000_000),
     debtCrisisCycles,
     debtCrisis,

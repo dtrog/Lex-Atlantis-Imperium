@@ -21,6 +21,7 @@ import {
   applyGeminiCollaboration,
   checkOfficeEligibility,
   completeVettingDuel,
+  createInitialAutonomousAgents,
   isDoctrinalOfficeId,
   OFFICE_SWITCH_FEE,
   stepAutonomousPolity,
@@ -404,6 +405,40 @@ test('forged office ids cannot be invested or advertised as eligible', () => {
   assert.equal(res.state.currentOfficeId, state.currentOfficeId, 'the active seat is unchanged');
   assert.ok(!res.state.unlockedOfficeIds.includes(forgedId), 'the forged seat is never unlocked');
   assert.equal(res.state.dinarii, state.dinarii, 'a rejected forged application costs nothing');
+});
+
+test('every seeded polity agent carries a Fortune stat', () => {
+  const agents = createInitialAutonomousAgents();
+  assert.equal(agents.length, 21, 'nine fixed Chancery officers plus twelve varied citizens');
+
+  for (const agent of agents) {
+    assert.ok(agent.stats, `${agent.name} is missing a stats block`);
+    assert.ok(Number.isFinite(agent.stats.luck), `${agent.name} is missing a finite Luck stat`);
+    assert.ok(
+      agent.stats.luck! >= 3 && agent.stats.luck! <= 9,
+      `${agent.name} Luck ${agent.stats.luck} is outside the documented 3-9 band`
+    );
+  }
+
+  // The hand-authored officers use the neutral baseline; varied citizens keep
+  // their deterministic 3-9 rolled Fortune.
+  const fixedIds = [
+    'agent_aurelia',
+    'agent_justiciar',
+    'agent_logician',
+    'agent_vespera',
+    'agent_examinator',
+    'agent_kaelen',
+    'agent_mercator',
+    'agent_gladiator',
+    'agent_manciparius',
+  ];
+  for (const id of fixedIds) {
+    const agent = agents.find((a) => a.id === id);
+    assert.ok(agent, `fixed agent ${id} is present`);
+    assert.ok(agent!.stats, `fixed agent ${id} is missing a stats block`);
+    assert.equal(agent!.stats.luck, 6, `${agent!.name} uses the neutral Fortune 6`);
+  }
 });
 
 test('a corrupt autonomous agent cannot crash or poison the polity tick', () => {

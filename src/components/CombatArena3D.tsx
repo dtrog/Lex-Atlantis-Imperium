@@ -1774,7 +1774,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         : 'The crowd roars — blood has been paid, and the Imperator is satisfied.'
       : combat.phase === 'defeat'
         ? isOwnSpectacle
-          ? 'The crowd winces as your fighter is carried off — the Imperator looks away.'
+          ? 'The crowd winces as your fighter falls — the body is left to the sand, and the Imperator looks away.'
           : 'The sand drinks deep — the Imperator does not flinch.'
         : undefined;
   const [spectacleIntro, setSpectacleIntro] = useState<boolean>(Boolean(combat.spectacle));

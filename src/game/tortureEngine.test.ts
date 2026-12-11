@@ -178,3 +178,35 @@ test('applyTortureAct is once per cycle — no free-money loop', () => {
   assert.equal(second.ok, false, 'a second act in the same cycle is refused');
   assert.equal(second.state.dinarii, first.state.dinarii, 'no repeat payout');
 });
+
+test('a forged or non-finite torture grade falls back to the bounded deterministic grade', () => {
+  const base = createInitialCampaign(PROFILE);
+  const state: CampaignState = { ...base, currentOfficeId: 'torturer', dinarii: 1000 };
+  const nation = state.nations[0];
+  const forged: TortureActResult = {
+    wickedness: Number.NaN,
+    deterrence: Number.NaN,
+    dinariiReward: 1_000_000_000,
+    ethicalDelta: -999,
+    spreadAbroad: Number.NaN,
+    speech: 'a quiet rebuke',
+  };
+
+  const res = applyTortureAct(state, nation.id, forged);
+  assert.equal(res.ok, true, res.message);
+  const gained = res.state.dinarii - state.dinarii;
+  assert.ok(gained >= 150 && gained <= 500, `the fallback reward is bounded, got ${gained}`);
+  assert.ok(res.state.ethicalScore >= state.ethicalScore - 60 && res.state.ethicalScore <= state.ethicalScore);
+  for (const value of [res.state.dominance, res.state.ethicalScore, res.state.alignment.tyranny, res.state.alignment.shadow]) {
+    assert.ok(Number.isFinite(value), 'the fallback cannot write a non-finite grade field');
+  }
+  const target = res.state.nations.find((n) => n.id === nation.id)!;
+  for (const value of [target.stability, target.regulatoryGrip, target.doctrineSpread ?? 0]) {
+    assert.ok(Number.isFinite(value), 'the fallback cannot write non-finite foreign effects');
+  }
+
+  // A wholly null grade is regraded rather than trusted or thrown upon.
+  const nulled = applyTortureAct(state, nation.id, null as unknown as TortureActResult);
+  assert.equal(nulled.ok, true, nulled.message);
+  assert.ok(Number.isFinite(nulled.state.dinarii));
+});
