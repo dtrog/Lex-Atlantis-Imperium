@@ -127,6 +127,7 @@ test('Custom Swarm charter, @mention directive parsing, and Multi-LLM deliberati
       kind: 'coordinated_destabilize',
       targetNationId: 'eurasia',
     },
+    bftSummary: { approvals: 4, totalVoters: 4, passed: true },
     handoff: {
       fromAgentId: pickedIds[0],
       artifactKind: 'recon_vector',
@@ -234,7 +235,7 @@ test('computeSwarmCohesion survives NaN loyalty/affinity from a corrupt save', (
   assert.ok(result.multiplier >= 1 && result.multiplier <= 1.65);
 });
 
-test('an empty Swarm roster can still apply a live deliberation without crashing', () => {
+test('an empty Swarm roster holds a live deliberation without manufacturing assent', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const swarm = base.swarms![0];
   // Corrupt-save shape: Swarms survive while every agent has been lost.
@@ -243,6 +244,7 @@ test('an empty Swarm roster can still apply a live deliberation without crashing
     autonomousAgents: [],
     currentOfficeId: 'imperator',
   };
+  const baselineOperation = campaign.swarms!.find((s) => s.id === swarm.id)!.activeOperation;
 
   const next = applyLiveSwarmDeliberation(campaign, {
     swarmId: swarm.id,
@@ -268,7 +270,12 @@ test('an empty Swarm roster can still apply a live deliberation without crashing
   });
 
   assert.equal(next.autonomousAgents.length, 0);
-  assert.ok(next.swarms![0].activeOperation, 'the operation still launches via a synthetic duty officer');
+  assert.deepEqual(
+    next.swarms!.find((s) => s.id === swarm.id)!.activeOperation,
+    baselineOperation,
+    'a missing quorum holds the proposal instead of replacing the active operation'
+  );
+  assert.match(next.markusBriefing ?? '', /did not ratify|held/i, 'the hold is reported');
   assert.ok((next.swarmComms?.length ?? 0) > 0, 'the deliberation is posted to the Swarm Board');
   assert.ok(
     next.swarmComms!.every((message) => typeof message.senderName === 'string' && message.senderName.length > 0),
@@ -296,4 +303,38 @@ test('BFT consensus with an empty roster is rejected, never ratified by a 0 >= 0
   assert.equal(result.session.faultToleranceF, 0, 'fault tolerance is never negative');
   assert.equal(result.session.status, 'rejected');
   assert.match(result.session.outcomeSummary, /Unavailable/);
+});
+
+test('live swarm deliberations are fail-closed on the BFT quorum verdict', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const swarm = base.swarms![0];
+  // Clear the seeded operation so the launch/hold distinction is observable.
+  const cleared: CampaignState = {
+    ...base,
+    currentOfficeId: 'imperator',
+    swarms: base.swarms!.map((s) =>
+      s.id === swarm.id ? { ...s, activeOperation: null } : s
+    ),
+  };
+
+  const held = applyLiveSwarmDeliberation(cleared, {
+    swarmId: swarm.id,
+    sessionTitle: 'Held Quorum',
+    clauseInvoked: '§4.4',
+    messages: [],
+    proposedOperation: { kind: 'coordinated_destabilize', targetNationId: 'europa' },
+    bftSummary: { approvals: 1, totalVoters: 4, passed: false },
+  });
+  assert.equal(held.swarms!.find((s) => s.id === swarm.id)!.activeOperation, null);
+  assert.match(held.markusBriefing ?? '', /did not ratify|held/i);
+
+  const launched = applyLiveSwarmDeliberation(cleared, {
+    swarmId: swarm.id,
+    sessionTitle: 'Ratified Quorum',
+    clauseInvoked: '§4.4',
+    messages: [],
+    proposedOperation: { kind: 'coordinated_destabilize', targetNationId: 'europa' },
+    bftSummary: { approvals: 4, totalVoters: 4, passed: true },
+  });
+  assert.ok(launched.swarms!.find((s) => s.id === swarm.id)!.activeOperation);
 });

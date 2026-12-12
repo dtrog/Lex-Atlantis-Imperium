@@ -60,7 +60,7 @@ const SWARM_VOTES = new Set<string>(['APPROVE', 'VETO', 'EQUIVOCATE']);
 /** Coerce a model-authored vote to the canonical §4.4 vocabulary, preserving EQUIVOCATE. */
 function sanitizeSwarmVote(value: unknown): 'APPROVE' | 'VETO' | 'EQUIVOCATE' {
   const vote = String(value ?? '').toUpperCase();
-  return SWARM_VOTES.has(vote) ? (vote as 'APPROVE' | 'VETO' | 'EQUIVOCATE') : 'APPROVE';
+  return SWARM_VOTES.has(vote) ? (vote as 'APPROVE' | 'VETO' | 'EQUIVOCATE') : 'EQUIVOCATE';
 }
 
 function getProviderMeta(provider: LlmProviderId) {
@@ -2292,7 +2292,7 @@ Respond STRICTLY with valid JSON matching this schema:
               officeTitle: agent.officeTitle,
               mentions: ['player', ...(peers[0] ? [peers[0].id] : [])],
               body: `@${peers[0]?.name || sovereignName} @Imperator — [${codenameBadge}] holding cryptographic provenance on ${safeTargetNationId} under ${agent.clauseRef}.`,
-              vote: 'APPROVE',
+              vote: 'EQUIVOCATE',
               proposedOperationKind: 'coordinated_destabilize',
               handoffArtifact: 'recon_vector',
               handoffSummary: `${agent.name} locked tactical telemetry on ${safeTargetNationId}.`,

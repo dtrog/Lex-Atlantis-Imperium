@@ -880,6 +880,9 @@ export function createCustomSwarm(
   };
 }
 
+/** A failed live quorum must hold the proposal rather than manufacturing assent. */
+const LIVE_BFT_REQUIRED = Symbol.for('lex.liveBftRequired');
+
 export function launchSwarmOperation(
   campaign: CampaignState,
   swarmId: string,
@@ -887,6 +890,14 @@ export function launchSwarmOperation(
   targetNationId: string,
   autonomyMode?: AgentSwarm['autonomyMode']
 ): CampaignState {
+  // Live-deliberation proposals carry this marker; without a passed quorum the
+  // operation must be held, not launched on the strength of a lead agent's text.
+  const liveGate = (campaign as CampaignState & { [LIVE_BFT_REQUIRED]?: boolean })[
+    LIVE_BFT_REQUIRED
+  ];
+  if (liveGate !== undefined && !liveGate) {
+    return { ...campaign, markusBriefing: 'The live BFT quorum did not ratify; the proposal is held.' };
+  }
   const gate = canPerformAction(campaign, 'swarm_command');
   if (!gate.allowed) return { ...campaign, markusBriefing: gate.reason };
   const swarms = campaign.swarms ?? [];
@@ -1584,6 +1595,10 @@ export function applyLiveSwarmDeliberation(
   const agentsOf = (state: CampaignState): AutonomousAgent[] =>
     Array.isArray(state.autonomousAgents) ? state.autonomousAgents : [];
 
+  // A proposed operation only launches when the live BFT quorum passed;
+  // failed/missing ballots hold the proposal instead of manufacturing assent.
+  const operationHeld =
+    Boolean(targetSwarm && raw.proposedOperation) && raw.bftSummary?.passed !== true;
   if (targetSwarm && raw.proposedOperation) {
     const validKinds: SwarmOperationKind[] = [
       'coordinated_destabilize',
@@ -1599,7 +1614,13 @@ export function applyLiveSwarmDeliberation(
       ? raw.proposedOperation.targetNationId
       : targetSwarm.stationedNationId ?? nextState.nations[0].id;
 
-    nextState = launchSwarmOperation(nextState, targetSwarm.id, safeKind, safeNation);
+    // Mark the live quorum verdict on the state consumed by launchSwarmOperation:
+    // failed/missing ballots must hold the proposal instead of defaulting to APPROVE.
+    const liveCampaign = {
+      ...nextState,
+      [LIVE_BFT_REQUIRED]: raw.bftSummary?.passed === true,
+    } as CampaignState;
+    nextState = launchSwarmOperation(liveCampaign, targetSwarm.id, safeKind, safeNation);
   }
 
   let createdHandoffId: string | undefined;
@@ -1690,6 +1711,7 @@ export function applyLiveSwarmDeliberation(
       };
     });
 
+  const concludedBriefing = `“Multi-Agent Swarm session '${sessionTitle}' concluded (${normalizedMessages.length} dispatches posted to the Swarm Board).”`;
   nextState = {
     ...nextState,
     polityTick: nextState.polityTick + 1,
@@ -1703,7 +1725,9 @@ export function applyLiveSwarmDeliberation(
       fullLoreExplanation: `Recorded in Cycle ${nextState.cycle}: ${normalizedMessages.map((m) => `${m.senderName}: "${m.body}"`).join(' ')}`,
     }),
     swarmComms: [...normalizedMessages, ...(nextState.swarmComms ?? [])].slice(0, 60),
-    markusBriefing: `“Multi-Agent Swarm session '${sessionTitle}' concluded (${normalizedMessages.length} dispatches posted to the Swarm Board).”`,
+    markusBriefing: operationHeld
+      ? 'The live BFT quorum did not ratify; the proposal is held.'
+      : concludedBriefing,
   };
 
   return nextState;
