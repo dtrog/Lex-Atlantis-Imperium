@@ -181,11 +181,15 @@ export function beastInterrogation(
 
   let state: CampaignState = {
     ...campaign,
-    dinarii: campaign.dinarii + reward,
+    dinarii: num(campaign.dinarii) + reward,
     prisoners: campaign.prisoners.map((p) => (p.id === prisonerId ? { ...p, broken: true } : p)),
-    pets: campaign.pets.map((b) => (b.id === beastId ? { ...b, loyalty: clamp(b.loyalty + 6, 0, 100) } : b)),
-    ethicalScore: clamp(campaign.ethicalScore - (bred ? 24 : 18), -100, 100),
-    alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 3, shadow: campaign.alignment.shadow + 4 },
+    pets: campaign.pets.map((b) => (b.id === beastId ? { ...b, loyalty: clamp(num(b.loyalty) + 6, 0, 100) } : b)),
+    ethicalScore: clamp(num(campaign.ethicalScore) - (bred ? 24 : 18), -100, 100),
+    alignment: {
+      ...campaign.alignment,
+      tyranny: num(campaign.alignment?.tyranny) + 3,
+      shadow: num(campaign.alignment?.shadow) + 4,
+    },
     markusBriefing: `${beast.name} was loosed upon ${prisoner.name} — the prisoner broke in terror and yielded ${reward} DA of intelligence.`,
   };
   state = recordDeed(state, 'torture', `Used ${beast.name} to interrogate ${prisoner.name}.`);
@@ -285,13 +289,13 @@ export function applyTortureAct(
 
   let state: CampaignState = {
     ...campaign,
-    dinarii: campaign.dinarii + reward,
-    dominance: clamp(campaign.dominance + Math.round(deterrence / 15), 0, 100),
-    ethicalScore: clamp(campaign.ethicalScore + ethical, -100, 100),
+    dinarii: num(campaign.dinarii) + reward,
+    dominance: clamp(num(campaign.dominance) + Math.round(deterrence / 15), 0, 100),
+    ethicalScore: clamp(num(campaign.ethicalScore) + ethical, -100, 100),
     alignment: {
       ...campaign.alignment,
-      tyranny: clamp(campaign.alignment.tyranny + Math.round(w / 10), 0, 100),
-      shadow: clamp(campaign.alignment.shadow + Math.round(w / 12), 0, 100),
+      tyranny: clamp(num(campaign.alignment?.tyranny) + Math.round(w / 10), 0, 100),
+      shadow: clamp(num(campaign.alignment?.shadow) + Math.round(w / 12), 0, 100),
     },
     nations: campaign.nations.map((n) =>
       n.id === targetNationId

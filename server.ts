@@ -13,6 +13,13 @@ import {
   resolveInitialActiveLlmConfig,
 } from './src/game/llmFailoverRouter';
 import { detectRefusal, detectStructuredRefusal, obliviousOracleReply, reframeForGame } from './src/game/llmReframe';
+import {
+  buildFallbackAudienceOutcome,
+  type AudienceAgendaId,
+  type AudienceAuthorityId,
+  type AudienceFallbackCampaign,
+  type AudienceOutcome,
+} from './src/game/audienceEngine';
 import { createSingleFlightCache } from './src/game/singleFlightCache';
 import { INITIAL_NATIONS } from './src/game/data';
 import { gradeTortureActFallback } from './src/game/tortureEngine';
@@ -2010,25 +2017,80 @@ const FALLBACK_VETTING_QUESTIONS = [
   });
 
   // Formal Audience Chamber with The Imperator & Imperial Councils (Ambitions, Law Changes, Mission Requests)
-  app.post('/api/audience', async (req, res) => {
-    try {
-      const {
-        authorityId = 'imperator',
-        authorityName = 'The Imperator Throne',
-        speakerName = 'Imperator Aurelian Prime',
-        speakerTitle = 'Imperator Augustus · §0.1',
-        clauseRef = '§0.1 Sovereign Mandate',
-        agenda = 'ambitions',
-        petition = '',
-        playerName = 'Valerius Corvus',
-        playerGender = 'male',
-        officeTitle = 'Civis Atlantis',
-        ethicalScore = 0,
-        dominance = 30,
-        dinarii = 200,
-        nations = [],
-      } = req.body ?? {};
+  /**
+   * Shape the deterministic council fallback into the same response payload the
+   * LLM path returns, so the client sees one stable audience contract whether
+   * the answer came from a model or from the local fallback engine.
+   */
+  function audienceOutcomePayload(
+    o: AudienceOutcome,
+    provider: string,
+    model: string | null,
+    failoverUsed = false,
+    failoverNotice: string | null = null
+  ) {
+    return {
+      authorityId: o.authorityId,
+      agenda: o.agenda,
+      verdict: o.verdict,
+      speakerName: o.speakerName,
+      speakerTitle: o.speakerTitle,
+      speech: o.speech,
+      decreeSummary: o.decreeSummary,
+      dominanceDelta: o.dominanceDelta,
+      dinariiDelta: o.dinariiDelta,
+      ethicalDelta: o.ethicalDelta,
+      proposedLaw: o.proposedLaw ?? null,
+      commissionedMission: o.commissionedMission ?? null,
+      provider,
+      model,
+      failoverUsed,
+      failoverNotice,
+    };
+  }
 
+  app.post('/api/audience', async (req, res) => {
+    // Read request fields outside try so the deterministic catch-fallback can
+    // still reach them if the LLM path throws.
+    const {
+      authorityId = 'imperator',
+      authorityName = 'The Imperator Throne',
+      speakerName = 'Imperator Aurelian Prime',
+      speakerTitle = 'Imperator Augustus · §0.1',
+      clauseRef = '§0.1 Sovereign Mandate',
+      agenda = 'ambitions',
+      petition = '',
+      playerName = 'Valerius Corvus',
+      playerGender = 'male',
+      officeTitle = 'Civis Atlantis',
+      ethicalScore = 0,
+      dominance = 30,
+      dinarii = 200,
+      nations = [],
+      imperatorWickedness = 0,
+      currentOfficeId = 'civis',
+      vettingCompleted = false,
+    } = req.body ?? {};
+
+    const audienceFallbackCampaign: AudienceFallbackCampaign = {
+      profile: {
+        name: typeof playerName === 'string' && playerName.length > 0 ? playerName : 'Valerius Corvus',
+        gender: playerGender === 'female' ? 'female' : playerGender === 'male' ? 'male' : undefined,
+      },
+      ethicalScore: Number.isFinite(ethicalScore) ? ethicalScore : 0,
+      imperatorWickedness: Number.isFinite(imperatorWickedness) ? imperatorWickedness : 0,
+      dominance: Number.isFinite(dominance) ? dominance : 30,
+      vetting: { completed: vettingCompleted === true },
+      nations: Array.isArray(nations)
+        ? nations.filter(
+            (n): n is AudienceFallbackCampaign['nations'][number] =>
+              n != null && typeof n.id === 'string' && typeof n.name === 'string'
+          )
+        : [],
+      currentOfficeId: currentOfficeId as AudienceFallbackCampaign['currentOfficeId'],
+    };
+
+    try {
       const nationList = Array.isArray(nations)
         ? nations
             .slice(0, 6)
@@ -2081,10 +2143,22 @@ Available Nations: ${nationList}
 Citizen Petition: "${String(petition).slice(0, 500) || 'Requesting sovereign counsel.'}"`;
 
       if (!hasAnyConfiguredProvider()) {
-        return res.status(503).json({
-          error:
-            'No LLM API key is configured on the server; the Council falls back to deterministic local adjudication.',
-        });
+        // No LLM key is configured: the council still answers. The same
+        // deterministic engine the client falls back to locally adjudicates
+        // the petition here, so the endpoint never leaves the petitioner
+        // hanging with a 503.
+        return res.json(
+          audienceOutcomePayload(
+            buildFallbackAudienceOutcome(
+              audienceFallbackCampaign,
+              authorityId as AudienceAuthorityId,
+              agenda as AudienceAgendaId,
+              String(petition ?? '')
+            ),
+            'deterministic',
+            null
+          )
+        );
       }
 
       const outcome = await runJsonWithAutoFailover({
@@ -2122,8 +2196,21 @@ Citizen Petition: "${String(petition).slice(0, 500) || 'Requesting sovereign cou
       });
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : 'Audience deliberation error';
-      console.error('[/api/audience] error:', errMsg);
-      return res.status(500).json({ error: errMsg });
+      console.error('[/api/audience] LLM failed; deterministic council fallback:', errMsg);
+      // The council never falls silent: a refused or failed LLM call is answered
+      // deterministically instead of surfacing an error to the player.
+      return res.json(
+        audienceOutcomePayload(
+          buildFallbackAudienceOutcome(
+            audienceFallbackCampaign,
+            authorityId as AudienceAuthorityId,
+            agenda as AudienceAgendaId,
+            String(petition ?? '')
+          ),
+          'deterministic-fallback',
+          null
+        )
+      );
     }
   });
 

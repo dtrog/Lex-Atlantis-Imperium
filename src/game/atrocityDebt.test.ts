@@ -117,3 +117,23 @@ test('every atrocity kind settles to a typed, NaN-free reprisal', () => {
     assert.ok(Number.isFinite(settled.state.spouseState!.grievance), `${kind} leaves finite grievance`);
   }
 });
+
+test('corrupt debt entries settle to finite, bounded values instead of poisoning the campaign', () => {
+  const base: CampaignState = {
+    ...createInitialCampaign(PROFILE),
+    oppositionPower: Number.NaN,
+    imperialSuspicion: Number.NaN,
+  };
+  let state = depositAtrocityDebt(base, 'torture', Number.NaN, 'severe');
+  state = depositAtrocityDebt(state, 'betrayal', Number.POSITIVE_INFINITY, 'worse');
+  const [first, second] = state.atrocityDebts!;
+  assert.equal(first.severity, 0, 'NaN severity degrades to 0');
+  assert.equal(second.severity, 0, 'Infinity severity degrades to 0 via the finite guard');
+
+  // Both are due next cycle (severity 0 -> due +1, clamped 100 -> due +3; advance past both).
+  const matured: CampaignState = { ...state, cycle: Math.max(first.dueCycle, second.dueCycle) };
+  const settled = settleAtrocityDebt(matured);
+  assert.equal(settled.state.atrocityDebts!.length, 0, 'both debts settle');
+  assert.ok(Number.isFinite(settled.state.oppositionPower), 'opposition stays finite');
+  assert.ok(Number.isFinite(settled.state.imperialSuspicion), 'suspicion stays finite');
+});

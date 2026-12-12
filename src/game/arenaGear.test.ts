@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
-import { buyArenaWeapon, equipArenaWeapon, arenaWeaponForFighter, isHybridBeast } from './arenaGear';
+import { ARENA_WEAPONS, buyArenaWeapon, equipArenaWeapon, arenaWeaponForFighter, getArenaWeapon, isHybridBeast } from './arenaGear';
 import type { ArenaRecord, BeastCompanion, CampaignState } from './types';
 
 function beastFixture(overrides: Partial<BeastCompanion> = {}): BeastCompanion {
@@ -98,4 +98,43 @@ test('arenaWeaponForFighter resolves a beast fitting for its hybrid racing entry
   );
   assert.equal(arenaWeaponForFighter(campaign, 'child', 'beast_x'), undefined);
   assert.equal(arenaWeaponForFighter(campaign, 'beast', 'missing'), undefined);
+});
+
+test('the armory roster matches the documented gear table (docs/arena-breeding-gambling.md §III)', () => {
+  const expected: Record<string, { cost: number; attack: number; spectacle: number }> = {
+    rubber_chicken: { cost: 40, attack: 0, spectacle: 18 },
+    man_dress: { cost: 50, attack: 0, spectacle: 16 },
+    gladius: { cost: 80, attack: 8, spectacle: 2 },
+    trident_net: { cost: 110, attack: 6, spectacle: 6 },
+    caestus: { cost: 90, attack: 7, spectacle: 4 },
+    falx: { cost: 130, attack: 12, spectacle: 5 },
+    beast_goad: { cost: 90, attack: 5, spectacle: 8 },
+    laurel_dominator: { cost: 180, attack: 10, spectacle: 10 },
+    pacifier_scepter: { cost: 60, attack: -2, spectacle: 22 },
+    diaper_of_shame: { cost: 70, attack: -3, spectacle: 26 },
+    pram_of_the_fallen: { cost: 140, attack: -4, spectacle: 30 },
+    shock_collar: { cost: 100, attack: 3, spectacle: 12 },
+    thorn_crown: { cost: 120, attack: 2, spectacle: 14 },
+    gilded_manacles: { cost: 110, attack: 1, spectacle: 16 },
+  };
+  const byId = Object.fromEntries(ARENA_WEAPONS.map((w) => [w.id, w]));
+  assert.deepEqual(Object.keys(byId).sort(), Object.keys(expected).sort(), 'armory holds exactly the documented weapons');
+  for (const [id, exp] of Object.entries(expected)) {
+    const w = byId[id];
+    assert.ok(w, `${id} exists in the armory`);
+    assert.equal(w.costDinarii, exp.cost, `${id} costs ${exp.cost} DA`);
+    assert.equal(w.attackBonus, exp.attack, `${id} grants ${exp.attack} attack`);
+    assert.equal(w.spectacleBonus, exp.spectacle, `${id} grants ${exp.spectacle} spectacle`);
+  }
+  assert.equal(getArenaWeapon('laurel_dominator')?.requiresCircuitTier, 2, 'Laurel of the Dominator is gated to circuit tier 2');
+  assert.equal(getArenaWeapon('pram_of_the_fallen')?.requiresCircuitTier, 1, 'Gilded Pram of the Fallen is gated to circuit tier 1');
+});
+
+test('buyArenaWeapon refuses when the purse is too light', () => {
+  const poor: CampaignState = { ...campaignWith(), dinarii: 39 };
+  const res = buyArenaWeapon(poor, 'rubber_chicken');
+  assert.equal(res.ok, false);
+  assert.match(res.message, /40 DA/);
+  assert.equal(res.state.dinarii, 39, 'a refused purchase leaves the purse untouched');
+  assert.equal(res.state.arenaArmory, undefined, 'a refused purchase records nothing');
 });

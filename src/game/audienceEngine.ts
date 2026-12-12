@@ -2,7 +2,7 @@ import { appendCulturaeEvent } from './culturaeEngine';
 import { getMoralAlignmentInfo } from './lifeSimEngine';
 import { getOfficeDef } from './polityEngine';
 import { throneRegister } from './imperatorTemperament';
-import { CampaignState, ImperialLaw, MissionType } from './types';
+import { CampaignState, DoctrinalOfficeId, ImperialLaw, MissionType } from './types';
 
 export type AudienceAuthorityId =
   | 'imperator'
@@ -138,12 +138,36 @@ export const AUDIENCE_AUTHORITIES: AudienceAuthorityDef[] = [
   },
 ];
 
+/**
+ * The smallest campaign-shaped record the deterministic audience fallback
+ * needs to read: moral standing, throne temperament, office, profile,
+ * vetting state and nation list. A full CampaignState is assignable to it,
+ * so every existing caller (client council screens, demo walkthrough) is
+ * unchanged — while the server can assemble a minimal record from request
+ * fields instead of fabricating an entire campaign just to hear a petition.
+ */
+export interface AudienceFallbackCampaign {
+  profile: { name: string; gender?: 'male' | 'female' };
+  ethicalScore: number;
+  imperatorWickedness: number;
+  dominance: number;
+  vetting: { completed: boolean };
+  nations: Array<{
+    id: string;
+    name: string;
+    capital?: string;
+    regulatoryGrip?: number;
+    stance?: CampaignState['nations'][number]['stance'];
+  }>;
+  currentOfficeId: DoctrinalOfficeId;
+}
+
 export function getAuthorityDef(id: AudienceAuthorityId): AudienceAuthorityDef {
   return AUDIENCE_AUTHORITIES.find((a) => a.id === id) ?? AUDIENCE_AUTHORITIES[0];
 }
 
 export function buildFallbackAudienceOutcome(
-  campaign: CampaignState,
+  campaign: AudienceFallbackCampaign,
   authorityId: AudienceAuthorityId,
   agenda: AudienceAgendaId,
   petition: string
@@ -158,13 +182,14 @@ export function buildFallbackAudienceOutcome(
       ? 'Throne Chancery & Crown Secretariat'
       : authority.speakerName;
   const honorific = campaign.profile.gender === 'female' ? 'Domina' : 'Dominus';
-  const cleanPetition = petition.trim() || authority.quickPrompts[agenda];
+  const cleanPetition = petition.trim() || authority.quickPrompts[agenda] || authority.quickPrompts.ambitions;
 
   // Pick highest-grip non-subjugated nation for missions
   const targetNation =
     [...campaign.nations]
       .filter((n) => n.stance !== 'subjugated')
-      .sort((a, b) => b.regulatoryGrip - a.regulatoryGrip)[0] ?? campaign.nations[0];
+      .sort((a, b) => (b.regulatoryGrip ?? 0) - (a.regulatoryGrip ?? 0))[0] ??
+    campaign.nations[0] ?? { id: 'europa', name: 'Europa', capital: 'Europa', regulatoryGrip: 50 };
 
   const hasStanding =
     campaign.vetting.completed || campaign.dominance >= 25 || authorityId === 'manus_velium';
@@ -235,12 +260,12 @@ export function buildFallbackAudienceOutcome(
         authorityId === 'imperator'
           ? `Imperial Writ: Subdue ${targetNation.name}`
           : authorityId === 'manus_velium'
-            ? `Shadow Contract: Silence ${targetNation.capital}`
+            ? `Shadow Contract: Silence ${targetNation.capital ?? targetNation.name}`
             : `${authority.name} Mandate: ${targetNation.name}`,
       targetNationId: targetNation.id,
       missionType,
       markusBriefing: `Commissioned directly by ${authority.speakerName} (${authority.name}) following ${campaign.profile.name}'s petition.`,
-      tacticalObjective: `Execute ${missionType} strike in ${targetNation.name} (${targetNation.capital}) to cut regulatory grip and claim an imperial bounty.`,
+      tacticalObjective: `Execute ${missionType} strike in ${targetNation.name} (${targetNation.capital ?? targetNation.name}) to cut regulatory grip and claim an imperial bounty.`,
       bonusDinarii: authorityId === 'imperator' ? 180 : 140,
       historicalPrecedent: `${authority.clauseRef} · Roman Praetorian Commission`,
     };

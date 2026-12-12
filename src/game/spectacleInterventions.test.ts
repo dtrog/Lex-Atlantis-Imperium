@@ -182,3 +182,62 @@ test('a dose that fells the fighter settles the card immediately', () => {
   assert.equal(res.combat.phase, 'defeat', 'the sand has settled when the fighter drops');
   assert.equal(res.combat.units.find((u) => u.faction === 'player')?.hp, 0);
 });
+
+test('spectacleSabotage with the comfort district costs 150 DA and weakens the opponent', () => {
+  const base = makeSpectacleCampaign();
+  const campaign: CampaignState = {
+    ...base,
+    dinarii: 200,
+    viceState: { ...base.viceState!, comfortDistrict: true },
+  };
+  const combat = makeSpectacleCombat(campaign);
+  const enemy = combat.units.find((u) => u.faction === 'enemy')!;
+  const res = spectacleSabotage(campaign, combat, 'comfort');
+  assert.equal(res.ok, true, res.message);
+  assert.equal(res.campaign.dinarii, 200 - 150, 'comfort sabotage costs 150 DA');
+  assert.equal(res.campaign.imperialSuspicion, (campaign.imperialSuspicion ?? 0) + 2, 'comfort sabotage raises suspicion');
+  const after = res.combat.units.find((u) => u.id === enemy.id)!;
+  assert.ok(after.attack < enemy.attack, 'comfort distraction costs the opponent attack');
+  assert.ok(after.hp < enemy.hp, 'and bloodies them');
+});
+
+test('spectacleDose with alcohol costs 25 DA and consumes tavern stock', () => {
+  const base = makeSpectacleCampaign();
+  const campaign: CampaignState = {
+    ...base,
+    dinarii: 100,
+    tavernState: { ...base.tavernState!, stock: 3 },
+  };
+  const combat = makeSpectacleCombat(campaign);
+  const res = spectacleDose(campaign, combat, 'alcohol');
+  assert.equal(res.ok, true, res.message);
+  assert.equal(res.campaign.dinarii, 100 - 25, 'a round costs 25 DA');
+  assert.equal(res.campaign.tavernState?.stock, 2, 'one drink is consumed');
+});
+
+test('spectacleDose refuses a dry tavern', () => {
+  const base = makeSpectacleCampaign();
+  const campaign: CampaignState = { ...base, dinarii: 100, tavernState: { ...base.tavernState!, stock: 0 } };
+  const combat = makeSpectacleCombat(campaign);
+  const res = spectacleDose(campaign, combat, 'alcohol');
+  assert.equal(res.ok, false);
+  assert.match(res.message, /tavern is dry/i);
+});
+
+test('spectacleDose is refused once the bout has settled', () => {
+  const campaign = makeSpectacleCampaign();
+  let combat = makeSpectacleCombat(campaign);
+  combat = { ...combat, phase: 'victory' as const };
+  const res = spectacleDose(campaign, combat, 'soma');
+  assert.equal(res.ok, false);
+  assert.match(res.message, /already settled/i);
+});
+
+test('spectacleSabotage is refused when no opponent remains on the sand', () => {
+  const campaign = makeSpectacleCampaign();
+  let combat = makeSpectacleCombat(campaign);
+  combat = { ...combat, units: combat.units.filter((u) => u.faction === 'player') };
+  const res = spectacleSabotage(campaign, combat, 'chemical');
+  assert.equal(res.ok, false);
+  assert.match(res.message, /No opponent/i);
+});

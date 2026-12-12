@@ -260,3 +260,53 @@ test('demand evaluation rejects a wrong bracket and accepts any-category demands
   assert.equal(anyMatch!.rewardDinarii, anyDemand.rewardDinarii);
   assert.equal(anyMatch!.suspicionDelta, -Math.round(anyDemand.suspicionOnFail / 2));
 });
+
+test('a benevolent Imperator issues demands only occasionally, and never monstrous ones', () => {
+  const base = arenaReady(createInitialCampaign(PROFILE));
+  let issued = 0;
+  let passed = 0;
+  for (let cycle = 1; cycle <= 60; cycle += 1) {
+    const demand = generateArenaDemand({
+      ...base,
+      cycle,
+      imperatorWickedness: -90,
+      arenaRecord: withRecord(cycle % 18),
+    });
+    if (!demand) {
+      passed += 1;
+      continue;
+    }
+    issued += 1;
+    assert.equal(demand.tone, 'glory', `benevolent demand "${demand.title}" carries a cruel tone`);
+    assert.ok(demand.minSpectacle <= 30, `benevolent demand ${demand.id} is unreachable on the sand`);
+  }
+  assert.ok(passed > 0, 'a benevolent throne sometimes issues no demand at all');
+  assert.ok(issued > 0, '...but still issues demands sometimes');
+});
+
+test('fulfilling a demand pays the purse and cools imperial suspicion', () => {
+  const base = createInitialCampaign(PROFILE);
+  const demand: ImperatorArenaDemand = {
+    id: 'demand_test',
+    cycle: 3,
+    title: 'A Clean Laurel',
+    description: 'Bring a clean victory.',
+    category: 'any',
+    requiredTags: [],
+    minSpectacle: 20,
+    rewardDinarii: 200,
+    rewardFervor: 10,
+    suspicionOnFail: 10,
+    tone: 'glory',
+  };
+  const campaign: CampaignState = {
+    ...base,
+    imperatorArenaDemand: demand,
+    imperialSuspicion: 50,
+    dinarii: 0,
+  };
+  const outcome = evaluateArenaDemand(campaign, 'child_ludus', 60, []);
+  assert.ok(outcome?.matched, 'a clean victory at the ceiling satisfies any-category demand');
+  assert.equal(outcome!.suspicionDelta, -Math.round(demand.suspicionOnFail / 2), 'fulfilment cools suspicion');
+  assert.equal(campaign.imperialSuspicion + outcome!.suspicionDelta, 45);
+});

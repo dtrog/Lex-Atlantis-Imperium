@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import {
   applyTortureAct,
+  beastInterrogation,
   capturePrisoner,
   gradeTortureActFallback,
   interrogatePrisoner,
@@ -209,4 +210,59 @@ test('a forged or non-finite torture grade falls back to the bounded determinist
   const nulled = applyTortureAct(state, nation.id, null as unknown as TortureActResult);
   assert.equal(nulled.ok, true, nulled.message);
   assert.ok(Number.isFinite(nulled.state.dinarii));
+});
+
+test('corrupt campaign numbers cannot poison torture outputs', () => {
+  const base = createInitialCampaign(PROFILE);
+  const nation = base.nations[0];
+  const beast = base.pets[0];
+  assert.ok(beast, 'a tamed beast exists in the initial campaign');
+  const prisoner = {
+    id: 'pr_corrupt',
+    name: 'Kael',
+    originNationId: nation.id,
+    originNationName: nation.name,
+    source: 'siege' as const,
+    capturedCycle: 0,
+    infoValue: 40,
+    broken: false,
+  };
+  const corrupt = (office: CampaignState['currentOfficeId'] = 'imperator'): CampaignState => ({
+    ...base,
+    currentOfficeId: office,
+    dinarii: Number.NaN,
+    ethicalScore: Number.NaN,
+    dominance: Number.NaN,
+    oppositionPower: Number.NaN,
+    alignment: { tyranny: Number.NaN, shadow: Number.NaN, symbiosis: 0, ethicalDebt: 0 },
+    prisoners: [prisoner],
+  });
+
+  const ex = makeExample(corrupt(), prisoner.id);
+  assert.equal(ex.ok, true);
+  assert.ok(Number.isFinite(ex.state.dominance), 'dominance stays finite');
+  assert.ok(Number.isFinite(ex.state.oppositionPower), 'opposition stays finite');
+  assert.ok(Number.isFinite(ex.state.ethicalScore), 'ethical score stays finite');
+  assert.ok(Number.isFinite(ex.state.alignment.tyranny), 'tyranny stays finite');
+  assert.ok(Number.isFinite(ex.state.alignment.shadow), 'shadow stays finite');
+
+  const inter = interrogatePrisoner(corrupt(), prisoner.id, 'truth_serum');
+  assert.equal(inter.ok, true);
+  assert.ok(Number.isFinite(inter.state.dinarii), 'interrogation reward stays finite');
+  assert.ok(Number.isFinite(inter.state.ethicalScore), 'ethical score stays finite');
+  assert.ok(Number.isFinite(inter.state.alignment.tyranny), 'tyranny stays finite');
+
+  const beastRes = beastInterrogation(corrupt(), prisoner.id, beast.id);
+  assert.equal(beastRes.ok, true);
+  assert.ok(Number.isFinite(beastRes.state.dinarii), 'beast reward stays finite');
+  assert.ok(Number.isFinite(beastRes.state.ethicalScore), 'beast ethical score stays finite');
+
+  const grade = gradeTortureActFallback('a public flaying');
+  const act = applyTortureAct(corrupt('torturer'), nation.id, grade);
+  assert.equal(act.ok, true);
+  assert.ok(Number.isFinite(act.state.dinarii), 'act reward stays finite');
+  assert.ok(Number.isFinite(act.state.dominance), 'act dominance stays finite');
+  assert.ok(Number.isFinite(act.state.ethicalScore), 'act ethical score stays finite');
+  assert.ok(Number.isFinite(act.state.alignment.tyranny), 'act tyranny stays finite');
+  assert.ok(Number.isFinite(act.state.alignment.shadow), 'act shadow stays finite');
 });

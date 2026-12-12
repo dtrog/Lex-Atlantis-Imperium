@@ -95,8 +95,9 @@ export function breedBeasts(
     stats: {
       maxHp: clamp(Math.round((a.stats.maxHp + b.stats.maxHp) / 2) + 4, 0, BEAST_HP_CAP),
       attack: clamp(Math.round((a.stats.attack + b.stats.attack) / 2) + 2, 0, BEAST_ATTACK_CAP),
-      // Armour is a straight average (spec §II); the splice cap is the ceiling.
-      armor: clamp(Math.round((a.stats.armor + b.stats.armor) / 2), 0, 14),
+      // Armour is the straight parental average (spec §II): no ceiling is
+      // applied at breeding — a spliced champion simply passes its armour on.
+      armor: Math.max(0, Math.round((a.stats.armor + b.stats.armor) / 2)),
       moveRange: Math.max(a.stats.moveRange, b.stats.moveRange),
     },
     abilityId: a.abilityId,

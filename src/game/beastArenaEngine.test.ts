@@ -108,3 +108,97 @@ test('selective breeding averages armour without flattening it at 10', () => {
   const progeny = res.state.pets[res.state.pets.length - 1];
   assert.equal(progeny.stats.armor, 12, 'armour is the average of the parents');
 });
+
+test('training costs 50 DA and grants exactly +1 ATK, +2 max HP, +6 loyalty', () => {
+  const state = rich();
+  const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
+  const res = trainBeast(state, hound.id);
+  assert.equal(res.ok, true, res.message);
+  assert.equal(res.state.dinarii, state.dinarii - 50);
+  const after = res.state.pets.find((b) => b.id === hound.id)!;
+  assert.equal(after.stats.attack, hound.stats.attack + 1);
+  assert.equal(after.stats.maxHp, hound.stats.maxHp + 2);
+  assert.equal(after.loyalty, hound.loyalty + 6);
+});
+
+test('training refuses an untamed beast and an empty treasury', () => {
+  const state = rich();
+  const panther = state.pets.find((b) => b.id === 'beast_caspian_panther')!;
+  assert.equal(state.pets.find((b) => b.id === 'beast_caspian_panther')!.tamed, false, 'fixture: panther starts untamed');
+  assert.equal(trainBeast(state, panther.id).ok, false, 'untamed beasts cannot be trained');
+  const poor: CampaignState = { ...state, dinarii: 0 };
+  assert.equal(trainBeast(poor, 'beast_molossian_hound').ok, false, 'training costs 50 DA');
+});
+
+test('training stops at the 32 ATK / 130 max HP caps without clawing back', () => {
+  const state = rich();
+  const houndId = 'beast_molossian_hound';
+  let campaign = state;
+  for (let i = 0; i < 200; i += 1) {
+    const res = trainBeast(campaign, houndId);
+    if (!res.ok) break;
+    campaign = res.state;
+  }
+  const final = campaign.pets.find((b) => b.id === houndId)!;
+  assert.ok(final.stats.attack <= 32, `attack ${final.stats.attack} above the 32 cap`);
+  assert.ok(final.stats.maxHp <= 130, `max HP ${final.stats.maxHp} above the 130 cap`);
+});
+
+test('breeding begets exact stats: maxHp avg+4, ATK avg+2, ARM avg, MOV max, loyalty 70, generation +1', () => {
+  const state = rich();
+  const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
+  const panther = { ...state.pets.find((b) => b.id === 'beast_caspian_panther')!, tamed: true };
+  const campaign: CampaignState = {
+    ...state,
+    pets: state.pets.map((b) => (b.id === panther.id ? panther : b)),
+  };
+  const res = breedBeasts(campaign, hound.id, panther.id);
+  assert.equal(res.ok, true, res.message);
+  const progeny = res.state.pets.find((p) => p.id.startsWith('beast_progeny_'))!;
+  assert.equal(progeny.tamed, true);
+  assert.equal(progeny.loyalty, 70);
+  assert.equal(progeny.generation, (hound.generation ?? 0) + 1);
+  assert.equal(progeny.abilityId, hound.abilityId, 'progeny inherits a parent ability');
+  assert.equal(progeny.stats.maxHp, Math.round((hound.stats.maxHp + panther.stats.maxHp) / 2) + 4);
+  assert.equal(progeny.stats.attack, Math.round((hound.stats.attack + panther.stats.attack) / 2) + 2);
+  assert.equal(progeny.stats.armor, Math.round((hound.stats.armor + panther.stats.armor) / 2));
+  assert.equal(progeny.stats.moveRange, Math.max(hound.stats.moveRange, panther.stats.moveRange));
+  assert.ok(res.state.pets.find((b) => b.id === hound.id), 'parent A not consumed');
+  assert.ok(res.state.pets.find((b) => b.id === panther.id), 'parent B not consumed');
+  assert.equal(res.state.dinarii, state.dinarii - 250);
+});
+
+test('breeding armour is the uncapped parental average', () => {
+  const state = rich();
+  const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
+  const panther = { ...state.pets.find((b) => b.id === 'beast_caspian_panther')!, tamed: true };
+  const campaign: CampaignState = {
+    ...state,
+    pets: state.pets.map((b) =>
+      b.id === hound.id
+        ? { ...b, stats: { ...b.stats, armor: 22 } }
+        : b.id === panther.id
+          ? { ...b, tamed: true, stats: { ...b.stats, armor: 18 } }
+          : b
+    ),
+  };
+  const res = breedBeasts(campaign, hound.id, panther.id);
+  assert.equal(res.ok, true, res.message);
+  const progeny = res.state.pets.find((p) => p.id.startsWith('beast_progeny_'))!;
+  assert.equal(progeny.stats.armor, 20, 'armour averages 22 and 18 to 20 rather than being flattened at 14');
+});
+
+test('breeding refuses the same beast twice and an empty treasury', () => {
+  const state = rich();
+  const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
+  const panther = { ...state.pets.find((b) => b.id === 'beast_caspian_panther')!, tamed: true };
+  const tamed: CampaignState = {
+    ...state,
+    pets: state.pets.map((b) => (b.id === panther.id ? panther : b)),
+  };
+  assert.equal(breedBeasts(state, hound.id, panther.id).ok, false, 'an untamed beast cannot breed');
+  assert.equal(breedBeasts(state, hound.id, hound.id).ok, false, 'a beast cannot breed with itself');
+  assert.equal(breedBeasts(tamed, hound.id, panther.id).ok, true);
+  const poor: CampaignState = { ...tamed, dinarii: 0 };
+  assert.equal(breedBeasts(poor, hound.id, panther.id).ok, false, 'breeding costs 250 DA');
+});

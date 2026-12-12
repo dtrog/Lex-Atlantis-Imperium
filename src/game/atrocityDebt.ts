@@ -3,10 +3,12 @@
  * "atrocity debt" that does not hurt immediately but comes due one or more
  * cycles later, when the families, the missing and the wronged remember.
  *
- * The queue can settle six reprisal families, but only three are wired by
- * current engines: coercive interrogation (`tortureEngine`), eugenics culls
- * (`eugenicsEngine`) and slave killing (`slaveEconomyEngine`). Purge,
- * propaganda and betrayal remain reserved for future call sites.
+ * The queue can settle all six reprisal families (`torture`, `purge`,
+ * `eugenics`, `slavery`, `propaganda`, `betrayal`) with typed reprisals;
+ * `settleAtrocityDebt` handles every kind. Current depositors are coercive
+ * interrogation (`tortureEngine`), eugenics culls (`eugenicsEngine`) and slave
+ * killing (`slaveEconomyEngine`); purge, propaganda and betrayal are settled
+ * by the queue whenever future call sites deposit them.
  *
  * This is the evil-path mirror of the good path's maintenance obligations:
  * virtue must be funded every cycle or it decays; vice accrues silently and

@@ -74,3 +74,20 @@ test('notoriety ignores non-finite deed weights from imported or forged ledgers'
   assert.ok(Number.isFinite(notoriety), 'notoriety stays finite');
   assert.equal(notoriety, 10, 'only the −20 weight counts (20 / 2)');
 });
+
+test('recording a deed raises Notoriety and brands, never Ethical Score (§0.5 / §M.7)', () => {
+  const state: CampaignState = createInitialCampaign(PROFILE);
+  const before = state.ethicalScore;
+
+  const next = recordDeed(state, 'torture', 'Interrogated a prisoner with the aether coil.');
+  assert.equal(next.ethicalScore, before, 'a deed does not move the ethical score');
+  assert.ok(next.notoriety > 0, 'the deed builds notoriety');
+  assert.ok(computeBrands(next).includes('Torturer'), 'the brand is earned');
+
+  // Mercy carries positive ethical weight but no brand — and still does not
+  // touch Ethical Score; only explicit benevolence engine effects do that.
+  const merciful = recordDeed(next, 'mercy', 'Spared a beaten foe.');
+  assert.equal(merciful.ethicalScore, before, 'even a mercy deed leaves ethicalScore alone');
+  assert.ok(computeBrands(merciful).includes('Torturer'), 'the old brand persists');
+  assert.ok(!computeBrands(merciful).includes('Merciful'), 'mercy carries no brand');
+});

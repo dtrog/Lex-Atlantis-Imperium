@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { AudienceFallbackCampaign } from './audienceEngine';
 import {
   applyAudienceOutcome,
   AUDIENCE_AUTHORITIES,
@@ -77,6 +78,29 @@ test('applyAudienceOutcome ignores non-finite deltas instead of poisoning campai
   assert.ok(Number.isFinite(next.dinarii));
   assert.ok(Number.isFinite(next.dominance));
   assert.ok(Number.isFinite(next.ethicalScore));
+});
+
+test('the deterministic fallback accepts a minimal server-shaped campaign and empty nation lists', () => {
+  const minimal: AudienceFallbackCampaign = {
+    profile: { name: 'Valerius Corvus' },
+    ethicalScore: 0,
+    imperatorWickedness: 0,
+    dominance: 30,
+    vetting: { completed: false },
+    nations: [],
+    currentOfficeId: 'civis',
+  };
+  const amb = buildFallbackAudienceOutcome(minimal, 'imperator', 'ambitions', 'Grant patronage.');
+  assert.equal(amb.verdict, 'GRANTED');
+  assert.ok(amb.dinariiDelta > 0);
+
+  const law = buildFallbackAudienceOutcome(minimal, 'council_law', 'law_change', '');
+  assert.ok(law.proposedLaw, 'law_change still drafts a statute with an empty petition');
+
+  const mission = buildFallbackAudienceOutcome(minimal, 'manus_velium', 'request_mission', 'Silence a regulator.');
+  assert.ok(mission.commissionedMission, 'request_mission still commissions with no nations');
+  assert.equal(typeof mission.commissionedMission!.targetNationId, 'string');
+  assert.ok(mission.commissionedMission!.title.length > 0);
 });
 
 test('the audience fallback reflects the Imperator temperament back at the player', () => {
