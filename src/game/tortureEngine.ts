@@ -98,10 +98,14 @@ export function interrogatePrisoner(
 
   let state: CampaignState = {
     ...campaign,
-    dinarii: campaign.dinarii + reward,
+    dinarii: num(campaign.dinarii) + reward,
     prisoners: campaign.prisoners.map((p) => (p.id === prisonerId ? { ...p, broken: true } : p)),
-    ethicalScore: clamp(campaign.ethicalScore - technique.ethicalCost, -100, 100),
-    alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 2, shadow: campaign.alignment.shadow + 3 },
+    ethicalScore: clamp(num(campaign.ethicalScore) - technique.ethicalCost, -100, 100),
+    alignment: {
+      ...campaign.alignment,
+      tyranny: num(campaign.alignment?.tyranny) + 2,
+      shadow: num(campaign.alignment?.shadow) + 3,
+    },
     markusBriefing: `${prisoner.name} broke under ${technique.name} and yielded ${reward} DA in intelligence.${coercive ? ' The intel is unreliable — pain loosens tongues, not truths.' : ''} The court notes the method.`,
   };
   if (coercive) {

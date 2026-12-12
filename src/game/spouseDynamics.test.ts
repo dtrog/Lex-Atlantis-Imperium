@@ -301,6 +301,29 @@ test('disciplineSpouse follows the seeded roll, and luck tilts it', () => {
   const third = { ...base, cycle: 1, spouseState: { ...initialSpouseState(), grievance: 50, disciplineBackfires: 2 }, characterStats: neutralStats };
   const branded = disciplineSpouse(third);
   assert.equal(branded.state.spouseState!.disciplineBackfires, 3);
-  assert.ok(branded.state.deeds.some((d) => d.kind === 'spouse_beater'), 'third backfire brands Spouse-Beater');
+  assert.equal(branded.state.deeds.filter((d) => d.kind === 'spouse_beater').length, 1, 'third backfire brands Spouse-Beater');
+
+  // the Spouse-Beater brand is recorded on the third backfire, not on every later discipline:
+  // keep disciplining the same branded campaign — the brand count stays at one.
+  const again = disciplineSpouse({ ...branded.state, cycle: 5, spouseState: { ...branded.state.spouseState!, grievance: 50, disciplineBackfires: 3 }, characterStats: neutralStats });
+  assert.equal(again.state.spouseState!.disciplineBackfires, 4);
+  assert.equal(again.state.deeds.filter((d) => d.kind === 'spouse_beater').length, 1, 'no repeat Spouse-Beater brand once already branded');
+});
+
+test('the Doormat (weakling) brand is recorded once, not every cycle of tolerated abuse', () => {
+  const base = withSpouse({
+    ...createInitialCampaign(PROFILE),
+    characterStats: { ...createInitialCampaign(PROFILE).characterStats, might: 10 },
+  });
+  let state: CampaignState = {
+    ...base,
+    spouseState: { ...initialSpouseState(), grievance: 60, mood: 'resentful' },
+  };
+  for (let cycle = 1; cycle <= 4; cycle += 1) {
+    state = stepSpouseDynamics({ ...state, cycle });
+  }
+  const brands = state.deeds.filter((d) => d.kind === 'weakling');
+  assert.equal(brands.length, 1, 'one Doormat brand across four cycles of tolerated abuse');
+  assert.ok(brands[0].note.includes('three cycles'), 'brand note describes the threshold crossing');
 });
 
