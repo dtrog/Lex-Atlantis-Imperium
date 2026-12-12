@@ -23,7 +23,7 @@ The Imperium holds that a civilization endures only as long as the bloodline sus
 | Field | Value (`polityEngine.ts`) |
 | :--- | :--- |
 | **Office** | **Eugenicist** (*Magister Generis*) · **Rank 5** |
-| **Prerequisites** | `legifer` · Dominance `≥ 42` · `2` Laws · `2` Missions |
+| **Prerequisites** | `legifer` · Dominance `≥ 42` · `2` Laws · `2` Operations |
 | **Doctrine & Council** | Vol. I *Leges Familiae* · §1.8 *Disciplina* · Bureau of Heredity |
 | **Privileges** | Assess phrenology · Experiment on genetics · Prefer foreign stock |
 
@@ -68,7 +68,7 @@ The Bureau flags **foreign stock** (`isForeignSlave` — captives seized abroad 
 - **Cost:** **`80 DA` + `20` Energy** per procedure (requires `eugenicist` or `imperator`).
 - **Effect:** Raises a rotating stat and `workRate` (with potential health gain). The rotation is deterministic: `STAT_KEYS[(cycle + slave.id.length) % 6]` over the six classic stats (excluding Luck); the raised stat is clamped to `1–12`; a non-mutation adds **`+8` health** for foreign captives / **`+5`** for domestic stock.
 - **Foreign Bonus:** Foreign captives gain **`+2` stat, `+15 workRate`** (vs. `+1` stat / `+10 workRate` for domestic stock).
-- **Risk & Brand:** The mutation roll is deterministic: `roll = (cycle × 31 + slave.id.length × 17 + health) % 100`, and the subject mutates when `roll < 55` (health `< 45`) or `roll < 20` otherwise; a mutation costs `−15` health and can be fatal. Each procedure logs a **`Eugenicist`** deed with **`−30` ethical weight** for Notoriety; `computeGeneticPurity` is a derived display average of phrenology scores normalized by `72` (`eugenicsGeneticsEngine.ts`), so a refined subject's purity simply reflects the stat change. The deed alone does not subtract `30` Ethical Score. The `geneticTier` tracker caps at `3`; tier `≥ 2` unlocks *Ludi Monstrorum* eligibility.
+- **Risk & Brand:** The mutation roll is deterministic: `roll = (cycle × 31 + slave.id.length × 17 + health) % 100`, and the subject mutates when `roll < 55` (health `< 45`) or `roll < 20` otherwise; a mutation costs `−15` health and can be fatal. Each procedure logs a **`Eugenicist`** deed with **`−30` ethical weight** for Notoriety; `computeGeneticPurity` is a derived display average of phrenology scores normalized by `72` (`eugenicsGeneticsEngine.ts`), so a refined subject's purity simply reflects the stat change. The deed alone does not subtract `30` Ethical Score. The `geneticTier` tracker caps at `3`; tier `≥ 2` unlocks *Ludi Monstrorum* eligibility — a tier-2+ spliced slave may be sent against the arena's chimeric horror (purse 180 DA) — and marks spliced slaves as eligible race entrants.
 
 ### 2. Independent Bloodline Operations
 - **Set or repeal the Trait Standard:** Petition Markus Vellus in `Polity → Eugenics` (`chooseEugenicsTraits`), or abolish the policy through the clemency path.
@@ -120,9 +120,9 @@ Under **§0.1**, **§0.5**, and **§2.10**, no external ethic or foreign deity s
 flowchart LR
   DOM[Reach 85% Dominance\n+ 500 DA] --> CREED[Declare State Religion\n+40 Faith · Imperium ut Religio]
   CREED --> SPREAD[Spread Faith Abroad\n90 DA · +4 Faith · +9/+14 Spread]
-  SPREAD --> DEIFY[Deify the Imperator\n50 Faith · 1000 DA · 120 Aether]
+  SPREAD --> DEIFY[Deify the Imperator\n50 Faith · 1000 DA · 120 Aether Cores]
   DEIFY --> WORLD[Hold Every Nation\nAllied or Subjugated]
-  WORLD --> DIVUS[Proclaim Divus Atlantis\n80 Faith · 3000 DA · 200 Aether]
+  WORLD --> DIVUS[Proclaim Divus Atlantis\n80 Faith · 3000 DA · 200 Aether Cores]
 ```
 
 ![The Imperial Throne & Holographic Dominion Over All Ten Nations](../src/assets/images/palace_throne_holograms.jpg)

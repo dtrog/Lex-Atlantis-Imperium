@@ -121,7 +121,7 @@ interface PolityViewProps {
   onLaunchAlleyBrawl: () => void;
   onLaunchGladiatorGames: () => void;
   onLaunchSpectatorArena: () => void;
-  onLaunchSpectatorBout: (category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle') => void;
+  onLaunchSpectatorBout: (category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle' | 'monstrum_match') => void;
   onLaunchOwnFighterBout: (category: 'beast_venatio' | 'child_ludus' | 'spouse_arena' | 'slave_ludus', fighterId?: string) => void;
   onApplyOffice: (officeId: DoctrinalOfficeId, statement: string) => { approved: boolean; message: string };
   onPetitionLaw: (lawId: string) => { ok: boolean; message: string };
@@ -4423,6 +4423,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     campaign.dynasty.heirs.find((h) => h.madchen?.graduated) ??
                     campaign.dynasty.heirs.find((h) => h.madchen?.enrolled);
                   const poultryName = inmate?.name ?? captive?.name ?? unterkind?.name;
+                  const spliced = campaign.slaves.find((s) => (s.geneticTier ?? 0) >= 2 && s.health > 0);
                   return (
                     <div className="space-y-1.5 pt-2 border-t border-[#2B241E]">
                       <div className="font-display text-[10px] uppercase tracking-wider text-[#F0A0A0]">
@@ -4538,6 +4539,34 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           {poultryName
                             ? `Fighter: ${poultryName}`
                             : 'Fighter: none — condemn an inmate, take a captive, or brand an Unterkind'}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="arena-bout-monstrorum"
+                        disabled={!spliced}
+                        onClick={() => onLaunchSpectatorBout('monstrum_match')}
+                        title={
+                          spliced
+                            ? `Ludi Monstrorum: ${spliced.name}, a tier-${spliced.geneticTier} spliced slave, is matched against the arena's chimeric horror. Lethal.`
+                            : 'No tier-2 spliced slave is ready. Refine a slave in the Eugenics laboratory first.'
+                        }
+                        className="w-full text-left rounded border border-[#6E487D] bg-[#1A1420] p-2.5 space-y-1 hover:bg-[#241A2C] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-display text-[11px] font-bold text-[#C9A0E8]">
+                            Ludi Monstrorum — the Monster Games
+                          </span>
+                          <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 180 DA · LETHAL</span>
+                        </div>
+                        <p className="text-[10px] leading-snug text-[#C6BAA6]">
+                          Tier-2+ spliced stock is loosed against a chimeric arena horror. The crowd pays for
+                          monstrosity, and the survivor keeps the sand.
+                        </p>
+                        <div className="font-mono-num text-[10px] text-[#F5DBA0]">
+                          {spliced
+                            ? `Fighter: ${spliced.name} (genetic tier ${spliced.geneticTier})`
+                            : 'Fighter: none — refine a slave to tier 2+'}
                         </div>
                       </button>
                     </div>

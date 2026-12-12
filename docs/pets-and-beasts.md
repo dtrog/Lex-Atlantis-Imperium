@@ -93,7 +93,7 @@ Subject a beast to **Chemical Bath** (`70 DA`), **Radioactive Exposure** (`110 D
 - **Sentient Hybrid Breeding (`hybridBreedSentient`, `300 DA`):** Once **Genetic Splicing** is researched, any sovereign may splice a tamed beast with a **slave, heir, or spouse**. The sentient is **permanently consumed**; the progeny emerges as a **Sentient Hybrid** (`+8 HP`, `+3 ATK`, `+1 ARM`, `sentient_hybrid` + `cross_species`, incremented generation, gilded hybrid palette), while branding the sovereign **`Eugenicist`** — or **`Child Killer`** when the consumed sentient is an heir — at `−18` Ethics and `+5` Tyranny.
 
 ### 5. Beasts in the Torture Dungeon (`beastInterrogation`)
-Any tamed beast may be loosed upon a dungeon prisoner: attack power, mutations, and generation scale the terror factor, breaking captives far faster than human interrogators for richer Denarii intelligence, `+6` beast loyalty, and a **`Torturer`** brand.
+Any tamed beast may be loosed upon a dungeon prisoner: attack power, mutations, and generation scale the terror factor, breaking captives far faster than human interrogators for richer Denarii intelligence, `+6` beast loyalty, and a **`Torturer`** brand. The act is coercive: it also queues a deferred **Atrocity Debt** (severity `infoValue`, `+15` if the beast is bred or mutated) that settles as Opposition (`round(severity / 4)`) plus Imperial Suspicion (`round(severity / 10)`).
 
 ---
 

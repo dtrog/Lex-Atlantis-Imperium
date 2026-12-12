@@ -29,7 +29,7 @@ In classical Rome, the *paterfamilias* wielded *patria potestas* — including *
 flowchart LR
   COURT[Courtship >= 60\nAffinity >= 45] --> WED[Seal Matrimonium\nUnlocks Domus & Lineage]
   WED --> CARDS[2D + 3D Character Cards\nSpouse & Every Heir]
-  CARDS --> HEIR[Tutor Heirs · 4 Doctrines\nMartial · Law · Intrigue · Trade]
+  CARDS --> HEIR[Tutor Heirs · 4 Doctrines\nMartial · Jurisprudence · Intrigue · Commerce]
   HEIR --> SUCC[Designate Heir & Ascend\nGeneration 2+ Continuity]
 ```
 
@@ -156,7 +156,7 @@ Selling family is a one-way liquidity valve and is always optional. Any asylum r
 ## V. Cyber-Domus Data Sovereignty, Dialogic Kinship & Deterministic Dice
 
 - **Digital Lineage & Data Integrity:** In Neo-Roma, *gens* (lineage) is anchored in **Data Sovereignty**. An heir’s genetic profile pairs with their *Persona*, AI Companion telemetry, Skill Tree investment, and **Deed Ledger** to form a legally registered digital twin. (**Lore only:** there is no Domus-server infiltration, heir loyalty-fissure, or Data Integrity Score mechanic in the current build — the living systems are heir affinity, psyche, tutoring, and the deed ledger.)
-- **Dialogic Kinship & Synthetic Attachment:** When a child displays greater *Devotion* toward an AI companion than toward the sovereign’s decree, a **loyalty fissure** opens inside the *Domus*. The **Psychiatrist** adjudicates whether the rupture stems from household neglect or algorithmic dependency requiring neural recalibration.
+- **Dialogic Kinship & Synthetic Attachment:** (**Lore only**) When a child displays greater *Devotion* toward an AI companion than toward the sovereign’s decree, a **loyalty fissure** opens inside the *Domus*. The **Psychiatrist** adjudicates whether the rupture stems from household neglect or algorithmic dependency requiring neural recalibration.
 - **Deterministic Dice Presentation:** Whenever chance enters a **household discipline check or the secret affair**, the UI animates a dice roll **after** the deterministic engine computes the result (graded torture verdicts do not use the overlay) — preserving full reproducibility while visualizing the stakes.
 
 ---
@@ -170,7 +170,7 @@ Selling family is a one-way liquidity valve and is always optional. Any asylum r
 ### 1. The Imperial Tavern & Alcohol (`tavernEngine.ts`)
 - **Bartender Office (Rank 3):** Restock cellars (`buyTavernStock`), set drink prices (`setDrinkPrice`), serve drinks, buy civic rounds to boost popularity (`buyRound`), and treat alcoholism (`treatAlcoholism`); the current build has **no** tab ledger or patron cut-off mechanic.
 - **Domestic Impact:** Serving liquor to a spouse, heir, or slave raises `alcoholism`; a miserable spouse drinks on their own, degrading Affinity and provoking crises.
-- **Sobering Treatment:** Costs **`100 DA`** (or **Psychiatrist** intervention), restoring household stability and *Ludi Cursus* stamina ([`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md)).
+- **Sobering Treatment:** Costs **`100 DA`** via `treatAlcoholism`, restoring household stability and *Ludi Cursus* stamina ([`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md)).
 
 ### 2. The Vice Economy — Soma, Nectar & Dust (`viceEngine.ts`)
 
@@ -259,7 +259,7 @@ Where the *Libitinarius* disposes of the body, the **Insane Asylum** and **Psych
 | Office Attribute | Exact Value |
 | :--- | :--- |
 | **Office ID / Rank** | `psychiatrist` (*Medicus Animi*) · **Rank 5** (*Insane Asylum*) |
-| **Prerequisite Office** | `legifer` · Dominance `≥ 40` · Laws `≥ 2` · Missions `≥ 2` |
+| **Prerequisite Office** | `legifer` · Dominance `≥ 40` · Laws `≥ 2` · Operations `≥ 2` |
 | **Application Fee / Max Ethical Debt** | **`155 DA`** · Max Ethical Debt `20` |
 | **Alignment Requirement** | **`benevolent`** (though iron sovereigns exploit its darkest privileges) |
 | **Passive Bonuses** | `−10%` Law Cost · `+8%` Scheme Bonus · `+4` Attack |
@@ -305,7 +305,7 @@ Each cycle, the **Psychiatrist Operative** (`220 DA` one-time spawn) resolves on
 - **Pair *Libitinarius* With a Hardened Consort & Reform Operative:** Claim `libitinarius` at Rank 2 for **`+120 DA/cycle`**, wed a consort with `RES + CUN ≥ 12` (`+2` Grievance/cycle instead of `+12`), and keep a Reform-stance Psychiatrist Operative on retainer (`220 DA`) to sweep `Corpse dread` off your heirs automatically — never leave it active on a Terror stance while holding the Undertaker’s cart.
 - **Shape Your Endgame With Burn vs. Bury:** Use batch `disposeAllRemains` to convert bodies into **State Control** (Burn) or **Faith** (Bury) toward *Imperator Deus* and *Divus Atlantis*.
 - **Read the Throne Before Building Vice Labs:** Chemist laboratories thrive under a **Sadistic** Imperator and draw relentless heat under a **Benevolent** one; keep wicked officials loyal or prosecute them under §8.7 before they pilfer your slave pens.
-- **Convert Dissidents Into Research Energy:** Decompose vocal opponents to `psyche = 0` via *Zersetzung*, then extract Aether Energy via `experimentOnInmate` — and pay `120 DA` via `clearSpouseStigma` whenever you need to wash **Doormat** or **Spouse-Beater** off your public record.
+- **Convert Dissidents Into Research Energy:** Decompose vocal opponents to `psyche = 0` via *Zersetzung*, then extract Energy via `experimentOnInmate` — and pay `120 DA` via `clearSpouseStigma` whenever you need to wash **Doormat** or **Spouse-Beater** off your public record.
 
 ---
 

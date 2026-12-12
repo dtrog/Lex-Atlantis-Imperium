@@ -180,6 +180,17 @@ test('exposed docs contain zero retired non-AP combat modes or Markus subordinat
   }
 });
 
+/** Ampersands inside Mermaid node labels must not split a node into two. */
+test('DocMarkdown keeps `&` inside Mermaid node labels intact', () => {
+  const html = renderMarkdownToHtml(
+    ['```mermaid', 'flowchart LR', 'A[Petra & Judea] --> B[Nova Roma]', '```'].join('\n')
+  );
+  assert.match(html, /Petra &amp; Judea/, 'labelled node should survive as one node');
+  assert.match(html, /Nova Roma/);
+  // The old behavior split on `&`, leaving a stray `Judea` node with no label.
+  assert.doesNotMatch(html, />Judea</);
+});
+
 /** Documented server AI plumbing must stay wired (ten theaters, Luck band, canonical votes, refusal gate). */
 test('server.ts keeps the documented ten-theater, Luck-band and structured-refusal contracts', () => {
   const serverSrc = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
@@ -191,6 +202,10 @@ test('server.ts keeps the documented ten-theater, Luck-band and structured-refus
   assert.match(serverSrc, /luck \(3-9\)/);
   assert.match(serverSrc, /luck: 3 \+ Math\.floor\(r\(\) \* 7\)/);
   assert.match(serverSrc, /Number\.isFinite\(n\) \? Math\.max\(3, Math\.min\(9, Math\.round\(n\)\)\) : 6/);
+  // Swarm orchestration accepts the wire-table `directive` alias and serves all five members.
+  assert.match(serverSrc, /agenda: agendaRaw = '',\n\s+directive = '',/);
+  assert.match(serverSrc, /const agenda =\n\s+\(typeof agendaRaw === 'string' && agendaRaw\.trim\(\)\) \|\|/);
+  assert.match(serverSrc, /safeAgents[\s\S]{0,400}\.slice\(0, 5\)/);
   // Structured refusals apply only to non-JSON prose; §4.4 votes keep EQUIVOCATE.
   assert.match(serverSrc, /detectStructuredRefusal\(rawText\)/);
   assert.match(serverSrc, /SWARM_VOTES = new Set<string>\(\['APPROVE', 'VETO', 'EQUIVOCATE'\]\)/);
@@ -303,6 +318,21 @@ test('DocMarkdown renders nested emphasis and rejects display-math source in exp
     assert.ok(!text.includes('$$'), `${file} contains display-math source the in-game renderer cannot display`);
     assert.ok(!/\\text\{/.test(text), `${file} contains LaTeX the in-game renderer cannot display`);
   }
+});
+
+/** Triple-asterisk emphasis must not interleave its closing tags across passes. */
+test('DocMarkdown nests triple-asterisk emphasis without leaking delimiters', () => {
+  const triple = renderMarkdownToHtml('***Scholium Culturae Atlantidis***');
+  assert.ok(
+    triple.includes('<strong><em>Scholium Culturae Atlantidis</em></strong>'),
+    'symmetric triple emphasis must nest cleanly'
+  );
+  assert.ok(!triple.includes('</strong></em>'), 'closing tags must not interleave');
+
+  const shared = renderMarkdownToHtml('**§10 *Lex Ultima***');
+  assert.ok(shared.includes('<em>Lex Ultima</em>'), 'inner italics must render');
+  assert.ok(shared.includes('<strong>') && shared.includes('</strong>'), 'bold span must render');
+  assert.ok(!shared.includes('</strong></em>'), 'shared-close emphasis must not interleave');
 });
 
 test('audit-path payouts and raid accruals stay in parity with the engine', () => {

@@ -978,6 +978,31 @@ export function createCombatEncounter(
       });
     } else {
       const boutOpponents: Record<SpectatorBout['category'], CombatUnit[]> = {
+      monstrum_match: [
+        {
+          id: 'enemy_bout_chimera_1',
+          name: 'Chimeric Arena Horror',
+          faction: 'enemy',
+          roleTag: 'Monstrum Spectacle Beast',
+          archetype: 'enforcer',
+          beastArchetype: 'dire_wolf',
+          x: 4,
+          y: 2,
+          hp: 60,
+          maxHp: 60,
+          shield: 0,
+          ap: 2,
+          maxAp: 2,
+          attack: 15,
+          armor: 2,
+          moveRange: 3,
+          hasMoved: false,
+          prime: null,
+          stunned: false,
+          abilityIds: [],
+          facing: 'left',
+        },
+      ],
       ludi_asyli: [
         {
           id: 'enemy_bout_wolf_1',
@@ -1538,6 +1563,7 @@ export function createCombatEncounter(
       }
     } else {
       const boutStats: Record<SpectatorBout['category'], { hp: number; attack: number; visualArchetype: CombatUnit['visualArchetype']; gender?: 'male' | 'female'; abilityIds: string[] }> = {
+        monstrum_match: { hp: 50, attack: 13, visualArchetype: 'citizen', abilityIds: ['ally_spear'] },
         ludi_asyli: { hp: 34, attack: 9, visualArchetype: 'barbarian_raider', abilityIds: ['ally_spear'] },
         captivi_arena: { hp: 44, attack: 12, visualArchetype: 'barbarian_warlord', abilityIds: ['ally_spear'] },
         unterkind_practice: { hp: 24, attack: 7, visualArchetype: 'heir', gender: 'female', abilityIds: ['ally_spear'] },
@@ -2062,7 +2088,7 @@ export function executeMove(
     tile?.terrain === 'high_ground'
       ? ' — seized High Ground (+25% DMG, +1 Range)!'
       : tile?.terrain === 'ruins'
-        ? ' — entered Ruins Cover (-30% Ranged DMG).'
+        ? ' — entered Ruins Cover (-30% incoming DMG from distance > 1).'
         : '.';
 
   const seq = nextActionSeq(state);
@@ -2897,6 +2923,7 @@ export function triggerSwarmOverwatch(
 }
 
 export const BOUT_PURSES: Record<SpectatorBout['category'], number> = {
+  monstrum_match: 180,
   ludi_asyli: 110,
   captivi_arena: 200,
   unterkind_practice: 60,
@@ -2908,6 +2935,7 @@ export const BOUT_PURSES: Record<SpectatorBout['category'], number> = {
 };
 
 export const BOUT_TITLES: Record<SpectatorBout['category'], string> = {
+  monstrum_match: 'Ludi Monstrorum — the Monster Games',
   ludi_asyli: 'Ludi Asyli — the Asylum Games',
   captivi_arena: 'Ludi Captivorum — the Captive Games',
   unterkind_practice: "Ludi Unterkind — the Mädchen's First Blood",

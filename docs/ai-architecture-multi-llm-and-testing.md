@@ -188,8 +188,8 @@ Verified phases can append up to two additional ratified compression tokens (`LE
 | `/api/family-chat` | `POST` | `{ message }` | JSON `{ reply, grievanceDelta?, childrenHappyDelta? }` — valid JSON is data, not a refusal | Prose refusals re-frame once, then oracle |
 | `/api/companion-lore` | `POST` | `{ topic }` | `{ reply, takeaways? }` with plate pairing | Reframe → oracle; non-finite fields clamped |
 | `/api/architect-propose` | `POST` | Campaign context | Diff proposal + three Judge checklists (`APPROVE`/`REVISE`/`VETO`) | Malformed proposals rejected |
-| `/api/swarm-deliberate` | `POST` | `{ directive, agents }` | Sanitized votes (`APPROVE`/`VETO`/`EQUIVOCATE`), operation kinds, handoffs, mentions | Empty roster holds; empty BFT quorum rejected |
-| `/api/torture-act` | `POST` | `{ wickedness, deterrence }` (0–100) | Graded verdict with `dinariiReward` clamped `150–500` | Deterministic fallback grade |
+| `/api/swarm-deliberate` | `POST` | `{ agenda, agents }` (`directive` accepted as an alias; `agents` capped at `5`) | Sanitized votes (`APPROVE`/`VETO`/`EQUIVOCATE`), operation kinds, handoffs, mentions | Empty roster holds; empty BFT quorum rejected |
+| `/api/torture-act` | `POST` | `{ description, targetNationName, targetName?, playerName?, officeTitle? }` | Graded verdict: `wickedness`/`deterrence` (0–100), `dinariiReward` clamped `150–500`, `ethicalDelta`, `spreadAbroad`, `speech` | Deterministic fallback grade; `400` when `description` is empty |
 | `/api/maps-agent`, `/api/geopolitics-news` | `POST`/`GET` | Query / none | Maps intel or live news events across all ten theaters | JSON error middleware (400/413/5xx, no stack/key leakage) |
 
 **Cross-cutting:** all `/api/*` errors are JSON (never Express HTML); bodies are size-limited (`413`); keys never leave `process.env`. Structured-JSON endpoints treat syntactically valid JSON as data — in-world text fields are sanitized per endpoint, and only non-JSON prose counts as a refusal for the *Oblivious Oracle* path.
@@ -211,14 +211,14 @@ Launch **Watch Demo & Test** from the **Pause Menu**, **Title Screen Footer**, o
 | **9** | Envoy (`LLM Engine`) | Live `HTTP 200` `/api/llm-config`, Gemini standard default, OpenAI-compatible routing, zero client key UI |
 | **10** | Codex (`Architect & Judges`) | Synthetic bug injection & auto-repair + user-permitted Architect rewrite |
 | **11** | Codex (`Guide & Reference`) | Multi-slot Save/Load, portable `.json` export/import round-trip, unified searchable guide (`91` plates) |
-| **12** | Polity (`Servitude`) | *Manciparius* slave economy, phrenology grading & genetic purity |
+| **12** | Polity (Servitude panel) | *Manciparius* slave economy, phrenology grading & genetic purity |
 | **13** | Torture Dungeon | Interrogation, propaganda broadcast & *Zersetzung* decomposition |
 | **14** | Beast Laboratory | Beast laboratory, splicing, cross-breeding & *Legio Superorganico* muster |
 | **15** | Operative Cadre | Operative roles & foreign government infiltration |
 | **16** | Faith & Deeds | Faith of Atlantis, *Divus* under §2.10, clemency path & Deeds Ledger |
 | **17** | Insane Asylum | Terror-psychiatry commitment — an heir broken to psyche 0 leaves the Domus exactly once |
-| **18** | Council (`Offices`) | Doctrinal Office Application: the Legifer BFT investiture |
-| **19** | Council (`Offices`) | State Security Commission: *Speculator Civitatis* & Markus Vellus's takeover |
+| **18** | Polity (`Offices`) | Doctrinal Office Application: the Legifer BFT investiture |
+| **19** | Polity (`Offices`) | State Security Commission: *Speculator Civitatis* & Markus Vellus's takeover |
 | **20** | Council (`Laws`) | Legislative authority: petitioning Markus vs. direct Legifer drafting |
 | **21** | Polity (`House & Lineage`) | The Atlantis Mädchen: from gifted daughter to elite graduation |
 | **22** | War Table | Professions of Blood: gladiator enlistment & 3D AP combat |

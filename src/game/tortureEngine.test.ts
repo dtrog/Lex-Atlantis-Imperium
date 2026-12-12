@@ -130,6 +130,10 @@ test('the bred war-stock can be loosed on prisoners for interrogation', async ()
   const plain = beastInterrogation(state, prisoner.id, plainBeast.id);
   assert.equal(plain.ok, true);
   assert.equal(plain.state.prisoners[0].broken, true);
+  assert.ok(
+    plain.state.atrocityDebts?.some((d) => d.kind === 'torture'),
+    'beast-assisted interrogation queues a deferred Atrocity Debt'
+  );
 
   // A bred, mutated beast is more terrifying and yields more.
   const bredBeast = { ...plainBeast, mutations: ['genetic_splice', 'sentient_hybrid'], generation: 2 };
@@ -139,6 +143,9 @@ test('the bred war-stock can be loosed on prisoners for interrogation', async ()
   const plainReward = plain.state.dinarii - state.dinarii;
   const bredReward = bred.state.dinarii - state.dinarii;
   assert.ok(bredReward > plainReward, 'a bred beast extracts more intelligence');
+  const plainSeverity = plain.state.atrocityDebts!.at(-1)!.severity;
+  const bredSeverity = bred.state.atrocityDebts!.at(-1)!.severity;
+  assert.ok(bredSeverity > plainSeverity, 'a bred beast deposits a harsher debt');
   assert.ok(computeBrands(plain.state).includes('Torturer'));
 });
 

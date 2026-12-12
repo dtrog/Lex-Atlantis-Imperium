@@ -157,7 +157,7 @@ test('the lore guide’s typed-module counts and civic recitations match the cod
   assert.match(doc, /`SUCCESSION_GATES` \[4\]/);
   assert.match(doc, /`SUCCESSION_PHASES` \[4\]/);
   assert.match(doc, /`SUCCESSION_RITE_LORE` \(a single object\)/);
-  assert.match(doc, /Alongside the ten doctrine chronicles seeded by `NEW_CODEX_STORIES`/);
+  assert.match(doc, /Alongside the five seeded doctrine chronicles drawn from `NEW_CODEX_STORIES`/);
   assert.match(doc, /10 \*Culturae\* chronicle vignettes/);
 
   assert.equal(EXPANDED_VOLUMEN_LORE.length, 10);

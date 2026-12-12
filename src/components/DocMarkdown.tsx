@@ -84,6 +84,28 @@ export function extractDocHeadings(src: string): DocHeading[] {
 }
 
 /**
+ * Split a Mermaid node list on `&` only at bracket depth zero, so labels such
+ * as `A[Petra & Judea]` are not torn apart into separate nodes.
+ */
+function splitMermaidNodeList(text: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let current = '';
+  for (const ch of text) {
+    if (ch === '[' || ch === '{' || ch === '(') depth += 1;
+    else if (ch === ']' || ch === '}' || ch === ')') depth = Math.max(0, depth - 1);
+    if (ch === '&' && depth === 0) {
+      parts.push(current);
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  parts.push(current);
+  return parts.map((s) => s.trim()).filter(Boolean);
+}
+
+/**
  * Lightweight Cyber-Roman SVG renderer for Mermaid flowchart/graph blocks
  * (supporting `flowchart TD/LR`, `graph TD/LR`, `[Label]`, `{Decision}`,
  * `(Round)`, `A --> B`, `A -->|Edge| B`, and `A & B --> C`).
@@ -149,12 +171,12 @@ function renderMermaidSvg(escapedCode: string): string | null {
     // Match `LHS -->|optLabel| RHS`, `LHS -.->|optLabel| RHS`, or `LHS ==>|optLabel| RHS`
     const arrow = line.match(/^(.+?)\s*(-->|-\.->|==>)\s*(?:\|([^|]+)\|)?\s*(.+)$/);
     if (!arrow) continue;
-    const lhsParts = arrow[1].split('&').map((s) => s.trim()).filter(Boolean);
+    const lhsParts = splitMermaidNodeList(arrow[1]);
     const arrowToken = arrow[2];
     const edgeStyle: 'solid' | 'dashed' | 'thick' =
       arrowToken === '-.->' ? 'dashed' : arrowToken === '==>' ? 'thick' : 'solid';
     const edgeLabel = arrow[3]?.trim();
-    const rhsParts = arrow[4].split('&').map((s) => s.trim()).filter(Boolean);
+    const rhsParts = splitMermaidNodeList(arrow[4]);
     const fromIds = lhsParts.map(registerNode);
     const toIds = rhsParts.map(registerNode);
     for (const f of fromIds) {
@@ -370,7 +392,11 @@ function inline(s: string): string {
   // 4. Apply bold, italic, and §-clause badge formatting only to unprotected text segments.
   //    Bold may contain single-asterisk italics (e.g. "**§1.8 (*Disciplina*)**"),
   //    so the bold span allows inner single stars that are not part of "**".
+  //    Triple-asterisk forms are resolved first: a shared closing run otherwise
+  //    leaves a stray delimiter that the italic pass matches across emitted tags.
   out = out
+    .replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>')
+    .replace(/\*\*([^*]+)\*([^*]+)\*\*\*/g, '<strong>$1<em>$2</em></strong>')
     .replace(/\*\*((?:[^*]|\*(?!\*))+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>')
     .replace(

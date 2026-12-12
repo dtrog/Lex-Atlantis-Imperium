@@ -198,11 +198,11 @@ All five tactical mission types (`vetting_duel`, `brawl`, `gladiator_games`, `si
 | 3D Tile / Geometry | Visual Mesh & Tactical Effect |
 | :--- | :--- |
 | **High Ground Rampart** | Raised marble dais (`y = 0.28`): **`+25%`** outgoing damage and **`+1`** attack range |
-| **Cathedral Ruins (Cover)** | Broken marble pillars: **`−30%`** incoming ranged damage |
+| **Cathedral Ruins (Cover)** | Broken marble pillars: **`−30%`** incoming damage when struck from distance > 1 (not ranged-only) |
 | **Promethium Oil Trench** | Glowing amber-crimson pad: primes units with **`OILED`** |
 | **Aether Conduit** | Glowing cyan rune pad: primes units with **`CHARGED`**; amplifies Volt strikes |
 | **Barricade** | Tall obsidian monolith (`y = 0.85`): impassable cover forcing flanking corridors |
-| **Flanking Geometry** | Attacking adjacent to your AI Companion or from behind deals **`+35%` Flanking Strike** |
+| **Flanking Geometry** | Attacking adjacent to any living same-faction ally adjacent to the target, or from behind, deals **`+35%` Flanking Strike** |
 
 | Prime on Target | Incoming Element | Combo Triggered | Tactical Effect |
 | :--- | :--- | :--- | :--- |

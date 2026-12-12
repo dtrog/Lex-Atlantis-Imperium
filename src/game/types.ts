@@ -1610,6 +1610,7 @@ export interface SpectatorBout {
     | 'captivi_arena'
     | 'unterkind_practice'
     | 'poultry_spectacle'
+    | 'monstrum_match'
     | 'beast_venatio'
     | 'child_ludus'
     | 'spouse_arena'

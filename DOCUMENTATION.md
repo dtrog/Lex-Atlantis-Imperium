@@ -95,7 +95,7 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 2. **Stage 2 · `citizen` (*Civis Atlantis*):** Unlocks **Polity** (`Overview`, `Citizens`, `Offices`, `Chronicle`), **Skills**, **Armory**, **Alley Brawl** (3D AP combat), and **Advance Cycle** — guiding you to spend Skill Points, equip gear, and claim **Vetting Agent** (Rank 2, `20%` Dominance, `80 DA` application fee).
 3. **Stage 3 · `magistrate`:** Unlocks **War Table**, **Council** (BFT petitions & audiences), **3D Imperium**, and **Arena** (`Gladiator Games` 3D AP combat & Menagerie).
 4. **Stage 4 · `domus` (*Domus Imperii*):** Unlocks upon Courtship, Marriage, Heirs, Rank 3+, or `28%` Dominance — opening **House & Lineage** (with live **2D + 3D Spouse & Heir cards**) and non-combat **Ludi Cursus** chariot racing.
-5. **Stage 5 · `hegemon`:** Unlocks at Rank 4+, `45%` Dominance, or high shadow/imperial posts — revealing **Swarms**, **Culturae**, **Eugenics**, **Insane Asylum**, **Legio Superorganico**, **Faith & *Divus* Apotheosis** (*Divus* gate: Imperator office, `80` Faith, every nation allied or subjugated, `3,000 DA` + `200` Aether), **Wunderwaffen**, **Zersetzung**, and **Torture** while Markus Vellus steers the shadow ledger (§2.10).
+5. **Stage 5 · `hegemon`:** Unlocks at Rank 4+, `45%` Dominance, or high shadow/imperial posts — revealing **Swarms**, **Culturae**, **Eugenics**, **Insane Asylum**, **Legio Superorganico**, **Faith & *Divus* Apotheosis** (*Divus* gate: Imperator office, `80` Faith, every nation allied or subjugated, `3,000 DA` + `200` Aether Cores), **Wunderwaffen**, **Zersetzung**, and **Torture** while Markus Vellus steers the shadow ledger (§2.10).
 
 ![Basilica of Precedent — Seat of Constitutional Governance](src/assets/images/lore_doctrine_basilica_1796066279679.jpg)
 
@@ -116,7 +116,7 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 
 `src/game/docs.test.ts` verifies the directory against all top-level `docs/*.md` files, rejects missing guide links, enforces one H1 per exposed document, validates local artwork paths and uniqueness per doc, checks that all 91 assets in `src/assets/images/` are catalogued in `docs/artwork-gallery.md`, and guards against retired non-AP combat names or §2.10 doctrine regressions.
 
-Each mechanic has one canonical owner in the directory above. Other guides link to the owner rather than duplicating formulas; where a volatile constant is repeated for standalone in-readability, `docs.test.ts` asserts numeric parity with the owner.
+Each mechanic has one canonical owner in the directory above. Other guides link to the owner rather than duplicating formulas. A machine-readable registry (`src/game/docParityRegistry.ts`, enforced by `docParityRegistry.test.ts`) pins the duplicated tuples — office dossiers, the Operations definition, cover/flanking, Skill Point cadence, the Ludi Monstrorum card, slave appraisal, the Pragmatic Tithe, the Divus ladder, tribute/upkeep, chronicle taxonomy, beast interrogation debt, the swarm contract, and Peststurm Fervor. Add a registry row whenever a volatile value is repeated in a guide.
 
 ---
 

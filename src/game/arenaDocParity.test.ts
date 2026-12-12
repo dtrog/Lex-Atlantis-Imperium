@@ -213,3 +213,13 @@ test('the §VII.2 Spectacle market settles at humiliation ≥ 40, as documented'
     assert.equal(bet.won, target.humiliation >= 40, `${bet.entrantKey}: spectacle bet settles on humiliation ≥ 40`);
   }
 });
+
+test('the documented Skill Point cadence matches the pre-win parity check', () => {
+  assert.match(
+    DOC,
+    /Skill Point on every victory whose pre-win `gladiatorWins` counter is even/,
+    'the arena guide must state the pre-win parity cadence, not "every even-numbered win"'
+  );
+  const engine = readFileSync(join(process.cwd(), 'src/game/strategyEngine.ts'), 'utf8');
+  assert.match(engine, /campaign\.gladiatorWins % 2 === 0/, 'the engine awards on a pre-win even counter');
+});

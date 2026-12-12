@@ -150,7 +150,7 @@ Every **wired** act of total war advances the destruction of the **Barbarian Con
 | **Food Cost** | `full`: working `2` · idle `1` · `reduced`: working `1` · idle `0` |
 | **Work/Ration Commands** | Harder/Less: `workRate ±20`; Eat Less/More: `reduced`/`full`. Harder/Eat Less: `health −4`; Work Less/Eat More: `health +6` |
 | **Overwork / Starvation** | `round((workRate − 60) / 10)` / cycle · starvation `max(3, round(18 × shortfall / totalCost))` |
-| **Market Value / Trade** | Appraisal `round(60 + workRate/5 + health/5)` DA; auction stock capped at `59 DA` · trade `sale value + round(nation.tradeValue × 0.2)` DA (auction total capped at `59`) |
+| **Market Value / Trade** | Appraisal `60 + round(workRate / 5) + round(health / 5)` DA (term-wise rounding); auction stock capped at `59 DA` · trade `sale value + round(nation.tradeValue × 0.2)` DA (auction total capped at `59`) |
 | **Buy / Kill** | `60 DA` (`80 HP`, `40 workRate`, `full`; requires `slave_economy`/hegemon) \| `−6` ethics, `+3` tyranny, `+2` shadow, `+35`-severity `slavery` atrocity debt (Opposition `severity/5 = 7` next cycle, no Suspicion) |
 | **Notoriety / Opposition** | `round(Σ max(0, −deed.ethical) / 2)` (cap `100`) · Opposition `+round(notoriety / 4)` |
 

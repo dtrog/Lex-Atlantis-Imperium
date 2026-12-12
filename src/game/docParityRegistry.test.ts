@@ -1,0 +1,114 @@
+/**
+ * Executes the machine-readable parity registry in `docParityRegistry.ts`.
+ *
+ * Each registry row names a volatile tuple, the guide that repeats it, and the
+ * engine owner. This test reads the guide and verifies both the documented
+ * wording and the engine value, so a rebalance or a prose edit that drifts
+ * fails here instead of shipping wrong rules to the Codex.
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { DOC_PARITY_REGISTRY } from './docParityRegistry';
+import { BOUT_PURSES, BOUT_TITLES } from './combatEngine';
+import { createInitialCulturaeEntries } from './culturaeEngine';
+import { IMPERIAL_TRIBUTE_PER_SUBJUGATION, IMPERIAL_UPKEEP_PER_OCCUPATION } from './financeEngine';
+import { DOCTRINAL_OFFICES } from './polityEngine';
+import { WUNDERWAFFEN_CATALOG } from './psychwarEngine';
+import { CREED_COST_DA, DEIFICATION_COST_DA, DIVUS_COST_DA } from './religionEngine';
+import { slaveValue } from './slaveEconomyEngine';
+import { PRAGMATIC_TITHE_RATE } from './titheEngine';
+import type { Slave } from './types';
+
+const source = (rel: string): string => readFileSync(join(process.cwd(), rel), 'utf8');
+
+const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
+  'office-dossier-matrix': (doc) => {
+    assert.equal(DOCTRINAL_OFFICES.length, 22, 'the engine defines 22 doctrinal offices');
+    for (const office of DOCTRINAL_OFFICES) {
+      assert.ok(doc.includes(office.title), `the dossier matrix lists ${office.title}`);
+    }
+  },
+  'office-operations-definition': () => {
+    const engine = source('src/game/polityEngine.ts');
+    assert.match(engine, /siegesWon/);
+    assert.match(engine, /regulatorsAssassinated/);
+    assert.match(engine, /schemesExecuted/);
+  },
+  'combat-cover-flanking': () => {
+    const engine = source('src/game/combatEngine.ts');
+    assert.match(engine, /raw \*= 0\.7/, 'cover multiplier');
+    assert.match(engine, /raw \*= 1\.35/, 'flanking multiplier');
+    assert.match(engine, /terrain === 'ruins'/, 'cover terrain rule');
+  },
+  'arena-skill-point-cadence': () => {
+    assert.match(source('src/game/strategyEngine.ts'), /gladiatorWins % 2 === 0/);
+  },
+  'arena-monstrum-card': () => {
+    assert.equal(BOUT_PURSES.monstrum_match, 180, 'the Monstrorum purse is 180 DA');
+    assert.match(BOUT_TITLES.monstrum_match, /Ludi Monstrorum/);
+  },
+  'slave-appraisal-rounding': () => {
+    assert.equal(slaveValue({ workRate: 43, health: 88 } as Slave), 87, 'term-wise rounding');
+  },
+  'pragmatic-tithe-rate': () => {
+    assert.equal(PRAGMATIC_TITHE_RATE, 0.4);
+  },
+  'divus-cost-ladder': () => {
+    assert.equal(CREED_COST_DA, 500);
+    assert.equal(DEIFICATION_COST_DA, 1000);
+    assert.equal(DIVUS_COST_DA, 3000);
+  },
+  'tribute-and-garrison-upkeep': () => {
+    assert.equal(IMPERIAL_TRIBUTE_PER_SUBJUGATION, 40);
+    assert.equal(IMPERIAL_UPKEEP_PER_OCCUPATION, 25);
+  },
+  'chronicle-taxonomy': () => {
+    const entries = createInitialCulturaeEntries();
+    assert.equal(entries.length, 16, '11 canonical + 5 seeded doctrine chronicles');
+    const canonical = entries.filter((e) => !e.id.startsWith('cult_chronicle_'));
+    assert.equal(canonical.length, 11, 'eleven canonical profiles');
+    for (const folded of [
+      'cult_chronicle_crucible',
+      'cult_chronicle_praetorian',
+      'cult_chronicle_eternal_mirror',
+      'cult_chronicle_elevatio',
+      'cult_chronicle_bellum_totale',
+    ]) {
+      assert.ok(!entries.some((e) => e.id === folded), `${folded} is not seeded twice`);
+    }
+  },
+  'beast-interrogation-debt': () => {
+    assert.match(
+      source('src/game/tortureEngine.ts'),
+      /beastInterrogation[\s\S]*?depositAtrocityDebt\(/,
+      'the beast path deposits Atrocity Debt'
+    );
+  },
+  'swarm-agenda-alias-and-cap': () => {
+    const engine = source('server.ts');
+    assert.match(engine, /directive = ''/);
+    assert.match(engine, /\.slice\(0, 5\)/);
+  },
+  'peststurm-arena-fervor': () => {
+    const weapon = WUNDERWAFFEN_CATALOG.find((w) => w.id === 'pest_sturm');
+    assert.ok(weapon, 'Peststurm exists in the catalog');
+    assert.equal(weapon!.arenaFervor, 6, 'Peststurm carries arenaFervor 6');
+  },
+};
+
+for (const entry of DOC_PARITY_REGISTRY) {
+  test(`doc parity: ${entry.id}`, () => {
+    const doc = readFileSync(join(process.cwd(), entry.doc), 'utf8');
+    for (const pattern of entry.patterns ?? []) {
+      assert.match(doc, pattern, `${entry.id}: ${entry.doc} must match ${pattern}`);
+    }
+    for (const literal of entry.includes ?? []) {
+      assert.ok(doc.includes(literal), `${entry.id}: ${entry.doc} must include ${JSON.stringify(literal)}`);
+    }
+    const check = ENGINE_CHECKS[entry.id];
+    assert.ok(check, `registry entry ${entry.id} has an engine check`);
+    check!(doc);
+  });
+}

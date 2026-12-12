@@ -18,7 +18,7 @@ From the Title Screen, select **Customize Citizen** to forge your sovereign reco
 
 - **Gender & Imperial Titles:** Choose **Male** (*Dominus / Imperator Atlantis*) or **Female** (*Domina / Imperatrix Atlantis*); council forms of address and dynastic records adapt dynamically.
 - **Archetype & House Sigil:** Choose among four archetypes — *Shadow Arbitrator*, *Imperial Tactician*, *Merchant Magnate*, or *Aether Inquisitor* — and claim your House Sigil (*Aquila*, *Eclipse*, *Scales*, or *Trident*).
-- **Sworn AI Companion (Provisional Chancery Construct):** Bind *Sentinel-IV* (tactical & security), *Justiciar-VII* (jurisprudence & ethics), *Logician-XII* (macro-strategy & systems), or **Markus Vellus** (alignment-neutral shadow counsel). Each AI construct is dispatched provisionally by Markus's Chancery; once your competence reaches the **Tutored** tier (`52+`) or you assume `speculator`, Markus terminates the construct mid-word, locks the companion selector, and seats himself as your sole adviser (§IX). The BFT and council seats carry their own serials — e.g. companion *Logician-XII* vs the Audit seat *Logician-IV* and council seat *Logician-IX*; companion *Justiciar-VII* vs the Ethics seat *Justiciar-Prime* — each is its own construct.
+- **Sworn AI Companion (Provisional Chancery Construct):** Bind *Sentinel-IV* (tactical & security), *Justiciar-VII* (jurisprudence & ethics), *Logician-XII* (macro-strategy & systems), or **Markus Vellus** (alignment-neutral shadow counsel). Each AI construct is dispatched provisionally by Markus's Chancery; once your competence reaches the **Tutored** tier (`52+`) or you assume `speculator`, Markus terminates the construct mid-word, locks the companion selector, and seats himself as your sole adviser (§IX). The BFT and council seats carry their own serials — e.g. companion *Logician-XII* vs the Audit seat *Logician-IV* and council seat *Logician-IX*; companion *Justiciar-VII* vs the Ethics seat *Justiciar-Prime* — each is its own construct. The three bodies are distinct: audience authorities (`audienceEngine.ts`), `Council → Laws` department seats (`departments.ts`), and the five BFT office voters (`polityEngine.ts`); where a companion and a department seat share a serial (*Sentinel-IV*), they remain separate constructs.
 - **2 Defining Traits & Playable Stat Floors:** Pair traits such as *Ascetic Jurist*, *Silver-Tongued*, *Shadow-Fingered*, *Ruthless Machiavellian*, or *Benevolent Steward*. Starting rolled `intellect` and `charisma` are floored at `>= 5` (`PLAYABLE_INTELLECT_FLOOR` / `PLAYABLE_CHARISMA_FLOOR` in `attributes.ts`) so no character roll can permanently soft-lock Courtship or Rank 3+ offices. Raw dice and late-game thresholds live behind an expandable **Advanced Attributes & Dice** toggle.
 - **6 Core Attributes + Luck:** `Might (MGT)`, `Agility (AGI)`, `Intellect (INT)`, `Charisma (CHA)`, `Cunning (CUN)`, `Resilience (RES)`, and **Fortune (`LCK`, the seventh rolled stat)** — Luck tilts household discipline-backfire and adultery-discovery rolls by **2.5% per point**, capped at **±10%** (see [`docs/family-relationships.md`](family-relationships.md) §II.4).
 - **6 Civic Skills:** `Brawling`, `Stealth/Thievery`, `Persuasion`, `Bartering`, `Forging`, `Jurisprudence`.
@@ -77,10 +77,11 @@ Campaign progression is driven deterministically by `deriveProgressionStage(camp
 
 ### The 22-Office Dossier Matrix (`polityEngine.ts`)
 
-Each office's dossier is the authoritative contract: prerequisite seat, minimum Dominance / drafted Laws / completed Operations, filing fee, Maximum Ethical Debt, alignment requirement, and passive bonuses. The partial office tables elsewhere in the Codex (Undertaker, Psychiatrist, Speculator, Eugenicist) are extracts of this matrix.
+Each office's dossier is the authoritative contract: prerequisite seat, minimum Dominance / drafted Laws / completed Operations, filing fee, Maximum Ethical Debt, alignment requirement, and passive bonuses. **Operations** means `siegesWon + regulatorsAssassinated + schemesExecuted`; it is distinct from Markus's `autonomousMissionsCompleted` civic-mission metric. The partial office tables elsewhere in the Codex (Undertaker, Psychiatrist, Speculator, Eugenicist) are extracts of this matrix and use the same Operations count.
 
 | Office | Rank | Prereq | Dom | Laws | Ops | Fee | Max ED | Align | Passives |
 | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **Civis Aspirans** (`aspirans`) | 0 | — | 0 | 0 | 0 | 0 | 30 | any | Trial of Spirit candidate only |
 | **Civis Atlantis** (`civis`) | 1 | — | 0 | 0 | 0 | 0 | 24 | any | attackBonus +2 |
 | **Vetting Agent** (`vetting_agent`) | 2 | civis | 20 | 0 | 0 | 80 | 14 | any | schemeBonus +8, attackBonus +3 |
 | **Legifer** (`legifer`) | 3 | civis | 26 | 1 | 1 | 110 | 14 | any | lawDiscountPct +20%, schemeBonus +5 |
@@ -363,8 +364,8 @@ The tithe buys loyalty and standing (capped at `+100`), soothing the household a
 Total dominance alone never ends the campaign. The **terminal victory** (`apotheosis_divus`) is reached through three gated rites in the **Faith of Atlantis** panel (full details in [`docs/eugenics-doctrine.md`](eugenics-doctrine.md)):
 
 1. **Declare Atlantis a Religion:** `≥ 85%` Dominance + `500 DA` (`+40` Faith, `+5%` Dominance).
-2. **Deify the Imperator (*Imperator Deus*):** Creed + Imperator office + `≥ 50` Faith + `1,000 DA` + `120` Aether (`+30` Faith, `+10%` Dominance).
-3. **Proclaim *Divus Atlantis*:** Creed + Deification + Imperator office + `≥ 80` Faith + **every nation allied or subjugated** + `3,000 DA` + `200` Aether (`endingReached = 'apotheosis_divus'`). Each subjugated nation yields **`40 DA` tribute** against **`25 DA` garrison upkeep** (`+15 DA` net/cycle).
+2. **Deify the Imperator (*Imperator Deus*):** Creed + Imperator office + `≥ 50` Faith + `1,000 DA` + `120` Aether Cores (`+30` Faith, `+10%` Dominance).
+3. **Proclaim *Divus Atlantis*:** Creed + Deification + Imperator office + `≥ 80` Faith + **every nation allied or subjugated** + `3,000 DA` + `200` Aether Cores (`endingReached = 'apotheosis_divus'`). Each subjugated nation yields **`40 DA` tribute** against **`25 DA` garrison upkeep** (`+15 DA` net/cycle).
 
 ---
 
@@ -394,11 +395,11 @@ All 3D set-pieces plus **`CombatArena3D`**, **`ImperiumWorld3DView`**, and **`Ci
 | `DictateEmblem` | Imperial Dictates | `BellumTotaleEmblem` | Total War |
 
 ### 4. Contextual UI & Engine Stage Gating (`progressionGuide.ts`, `actionGating.ts`, `access.ts`)
-Locked tabs, sub-tabs, and invalid actions are omitted from the DOM (`canAccessStageFeature`, `canAccessStageTheater`) and enforced at engine/save-load boundaries (`canPerformStageGatedAction`, `canLaunchCombatMission`, `coerceSavePayload`):
+Locked tabs, sub-tabs, and invalid actions are omitted from the DOM (`canAccessStageFeature`, `canAccessStageTheater`). Most are enforced at engine/save-load boundaries (`canPerformStageGatedAction`, `canLaunchCombatMission`, `coerceSavePayload`), but some — the slave raid and remains disposal — are gated only by their UI surfaces:
 - **Genetic Experiment (Slaves):** Shown only at `hegemon` while holding **Eugenicist** or **Imperator**.
 - **Splice Genetics / Hybrid-Breed (Beasts):** Shown once **Genetic Splicing** is researched (ungated by alignment).
 - **Asylum Experiment:** Shown only while holding **Psychiatrist** (or **Imperator**) when inmates exist.
-- **Declare Atlantis a Religion / *Divus*:** Religion appears at `hegemon` & `≥ 85%` Dominance; *Divus* appears once Creed + Deification + **Imperator** are held, listing remaining gates (`80` faith, all nations allied/subjugated, `3,000 DA`, `200` Aether).
+- **Declare Atlantis a Religion / *Divus*:** Religion appears at `hegemon` & `≥ 85%` Dominance; *Divus* appears once Creed + Deification + **Imperator** are held, listing remaining gates (`80` faith, all nations allied/subjugated, `3,000 DA`, `200` Aether Cores).
 - **Torture Techniques:** The dungeon opens at `hegemon` when prisoners exist. **Coercive** techniques are gated by office (*Aether Coil* → **Executioner**; *Iron Chair*, *Wheel*, *Debility*, *Sensory Deprivation*, *Dread* → **Interrogator**; *Mirror of the Soul* → **Torturer**), while non-coercive elicitation (*Cold Interrogation*, *Truth Serum*, *Interrogative Suggestibility*) remains open to any sovereign.
 - ***Legio Superorganico*:** Deployment buttons appear once `hegemon` and legion-ready war-stock exist.
 

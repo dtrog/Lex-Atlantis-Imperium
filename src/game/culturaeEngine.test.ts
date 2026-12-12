@@ -67,7 +67,7 @@ test('initial culturae seeds the canonical myths plus every doctrine chronicle',
     'cult_elevatio',
     'cult_bellum_totale',
   ];
-  assert.equal(entries.length, canonicalIds.length + NEW_CODEX_STORIES.length);
+  assert.equal(entries.length, canonicalIds.length + NEW_CODEX_STORIES.length - 5);
 
   for (const id of canonicalIds) {
     assert.ok(entries.some((e) => e.id === id), `seeds ${id}`);
@@ -89,7 +89,24 @@ test('initial culturae seeds the canonical myths plus every doctrine chronicle',
 
 test('doctrine chronicles are projected faithfully from NEW_CODEX_STORIES', () => {
   const entries = createInitialCulturaeEntries();
+  // Five expansion vignettes retell canonical profiles; their bodies are folded
+  // into the canonical entry instead of seeding a duplicate chronicle.
+  const FOLDED: Record<string, string> = {
+    chronicle_crucible: 'cult_crucible_blind_heir',
+    chronicle_praetorian: 'cult_praetorian_kernel',
+    chronicle_eternal_mirror: 'cult_eternal_mirror',
+    chronicle_elevatio: 'cult_elevatio',
+    chronicle_bellum_totale: 'cult_bellum_totale',
+  };
   for (const story of NEW_CODEX_STORIES) {
+    const foldedInto = FOLDED[story.id];
+    if (foldedInto) {
+      const entry = entries.find((e) => e.id === foldedInto);
+      assert.ok(entry, `${story.id} is folded into ${foldedInto}`);
+      assert.equal(entry!.fullLoreExplanation, story.body, `${foldedInto} carries the full vignette body`);
+      assert.equal(entries.filter((e) => e.id === `cult_${story.id}`).length, 0, `${story.id} is not seeded twice`);
+      continue;
+    }
     const entry = entries.find((e) => e.id === `cult_${story.id}`);
     assert.ok(entry, `chronicle ${story.id} is seeded`);
     assert.equal(entry!.title, story.title);
@@ -171,6 +188,24 @@ test('appendCulturaeEvent fills the final slot exactly at 31 entries', () => {
   assert.equal(result.length, 32);
   assert.equal(result[0].title, 'The Sovereign Lifts the Siege');
   assert.equal(result[32 - 1], almost[30], 'no previous entry is evicted yet');
+});
+
+test('appendCulturaeEvent pins canonical seeds and evicts player entries first', () => {
+  const seeds = createInitialCulturaeEntries();
+  const players: CulturaeEntry[] = Array.from({ length: 32 - seeds.length }, (_, i) => ({
+    ...mkEntry(i),
+    id: `player_${i}`,
+    playerAuthored: true,
+  }));
+  const campaign = campaignWith([...players, ...seeds], 10);
+  const result = appendCulturaeEvent(campaign, event());
+
+  assert.equal(result.length, 32);
+  for (const seed of seeds) {
+    assert.ok(result.some((e) => e.id === seed.id), `seed ${seed.id} is pinned`);
+  }
+  assert.ok(!result.some((e) => e.id === `player_${players.length - 1}`), 'oldest player entry is evicted');
+  assert.ok(result.some((e) => e.id === 'player_0'), 'newer player entries survive');
 });
 
 test('successive appends generate distinct ids', () => {

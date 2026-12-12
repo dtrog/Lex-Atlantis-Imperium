@@ -1697,6 +1697,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
 
   // --- Spectacle presentation: a full-screen show, like the race ---
   const SPECTACLE_TITLES: Record<string, { title: string; crowd: string }> = {
+    monstrum_match: {
+      title: 'Ludi Monstrorum — the Monster Games',
+      crowd: 'The tiers crane forward — spliced flesh meets chimeric horror on the sand.',
+    },
     ludi_asyli: {
       title: 'Ludi Asyli — the Asylum Games',
       crowd: 'The tiers howl for ridicule as the mad are led onto the sand.',

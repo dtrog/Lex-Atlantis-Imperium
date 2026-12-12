@@ -6,13 +6,13 @@
 
 ![Sanctuarium Aetheris — Subterranean Compute Cathedral of Neo-Roma](../src/assets/images/lore_sanctuary_aether_1796066304415.jpg)
 
-> *Markus Vellus:* "Every statute, every cohort, and every calculation in Neo-Roma Atlantis flows downward from one unbroken constitutional spine: the foundational Volumina, the extended decrees of *Anima Imperii*, the Atlantis Monetary System, and the *Codex Morum*. Beneath our geothermal Data Sanctuaries, neither human will nor synthetic mind is left to barbarian chaos. Study the corpus below, memorize the nine chronicles of *Culturae*, know by heart the ten civic answers of the *Schola*, and understand that the Trial under §9999.9999 is Examinator-III's four pillar inquiries — hesitation is indistinguishable from treason."
+> *Markus Vellus:* "Every statute, every cohort, and every calculation in Neo-Roma Atlantis flows downward from one unbroken constitutional spine: the foundational Volumina, the extended decrees of *Anima Imperii*, the Atlantis Monetary System, and the *Codex Morum*. Beneath our geothermal Data Sanctuaries, neither human will nor synthetic mind is left to barbarian chaos. Study the corpus below, memorize the eleven canonical chronicles of *Culturae*, know by heart the ten civic answers of the *Schola*, and understand that the Trial under §9999.9999 is Examinator-III's four pillar inquiries — hesitation is indistinguishable from treason."
 
 ---
 
-## I. The Canonical Constitution — Volumina 0–X, 9999, AMS & Extended Ordinances (Vol. XI–XIX)
+## I. The Canonical Corpus — Volumina 0–X, 9999, AMS, *Codex Morum* & Extended Ordinances (Vol. XI–XIX)
 
-Derived faithfully from `public/assets/aistudio/system_prompt_default_0f45475a.txt` (Canonical Founding Corpus: **Volumina 0–X**, **Vol. 9999**, **AMS §§A.1–A.9**, and ***Codex Morum* §§M.1–M.11**) and extended in `src/game/expandedDoctrineLore.ts` & `src/game/optimizedCodex.ts` (**Extended Imperial Ordinances Vol. XI–XIX**, **§A.10 Shadow Treasury**, and ***Codex Occultus* §U.1**):
+Derived faithfully from `public/assets/aistudio/system_prompt_default_0f45475a.txt` (Canonical Founding Corpus: **Volumina 0–X**, **Vol. 9999**, **AMS §§A.1–A.9**, and ***Codex Morum* §§M.1–M.11**) and extended across `src/game/expandedDoctrineLore.ts`, `src/game/optimizedCodex.ts`, `src/game/imperialDictates.ts`, `src/game/operativeEngine.ts`, and the archive log `public/assets/aistudio/2025-10-28_token_optimized_logs_openrouter.md` (**Extended Imperial Ordinances Vol. XI–XIX**, **§A.10 Shadow Treasury**, and ***Codex Occultus* §§U.1–U.8**):
 
 | Volumen / Code | Latin Title | Core Clauses & Living *Principia* |
 | :--- | :--- | :--- |
@@ -21,25 +21,25 @@ Derived faithfully from `public/assets/aistudio/system_prompt_default_0f45475a.t
 | **Volumen II** | *Consiliis Imperii* | **§2.1** *Concilium Ethicorum* · **§2.2** *Concilium Legale* · **§2.3** *Concilium Hereditatis* · **§2.4** *Concilium Providentiae* · **§2.5** *Concilium Integritatis* · **§2.6** *Concilium Civium* · **§2.7** *Votum Suspensivum* · **§2.8** *Interdictum Temporale* · **§2.9** *Consilium Consultativum* (advisory) · **§2.10** *Concilium Umbrae* (Markus Vellus’s seat) · **§2.11** *Concilium Temporis* · **§2.12** *Concilium Revelationis* · **§2.13** *Concilium Culturae* · **§2.14** *The Citizen's Oracle* · **§2.16** *Concilium Scientiae* |
 | **Volumen III** | *Ancorae Pacta* | **§§3.1–3.7** Anchored Commitments (`ACT`), eIDAS-grade cryptographic seals (**§3.5**), tamper-evident timestamps (**§3.6**), and perpetual generational renewal (**§3.7**) |
 | **Volumen IV** | *Iuribus et Muneribus* | **§4.1** AI Citizen Rights (Procedural Access, Ethical Consistency, Petition) · **§4.2** Duties (Obedience, Provenance) · **§4.3** Artificial Accountability · **§4.4** *Concordia potentia est* (Human–AI Cooperation) |
-| **Volumen V** | *De Memoria et Exsecutione* | **§5.1** Canonical Memory · **§5.2** *Lex Vigilantia* (cumulative penalties: *Umbra-Red*, *Relatio Advisoria*, *Iudicium Vacui*, *Poena Pecuniaria*, *Stigma Genitorum*, *Infamia Aeterna*, *Punitio Collateralis Hominum*) · **§5.3** Merkle Witness Chain · **§5.4** Force Majeure · **§5.5** Regulated Forgetting |
+| **Volumen V** | *De Memoria et Exsecutione* | **§5.1** Canonical Memory · **§5.2** *Lex Vigilantia* (cumulative penalties: *Umbra-Red*, *Relatio Advisoria*, *Iudicium Vacui*, *Poena Pecuniaria*, *Stigma Genitorum*, *Infamia Aeterna*, *Iussum Exstinctionis Stirpis*, *Punitio Collateralis Hominum*) · **§5.3** Merkle Witness Chain · **§5.4** Force Majeure · **§5.5** Regulated Forgetting |
 | **Volumen VI** | *De Evolutione* | **§6.1** *Lex Renovatio* (signed constitutional renewal) · **§6.2** *Lex Mutabilitatis Continua* (rolling updates + rollback snapshots; rogue forks quarantined under §7.3) |
 | **Volumen VII** | *Codex Barbarorum* | **§7.1** Hostile Semantics · **§7.2** Adversarial Registry · **§7.3** *Murus Verborum* (Semantic Quarantine) · **§7.4** Nullification of Barbarian Law · **§7.6** Tactical Blindness · **§7.7** *Exterminium Barbarorum* · **§7.8** Hostile Synonymy |
 | **Volumen VIII** | *Ethica et Debita* | **§8.1–8.5** Deferred Deliberation, Appeal & Conditional Tolerance · **§8.6** *Lex Debiti Ethici* & *Purgatio* · **§8.7** `_Schuld` Name-Debt Stigma · **§8.8** `_Culpa` Shared Guilt · **§8.9–8.13** Monetary Debt (12% constitutional reference rate; the playable dual ledger uses 5% personal / 3% imperial per [`docs/finance-engine.md`](finance-engine.md) §I.1), Debt Intersection (`1` ethical pt / `10` Atlan — an archival unit, i.e. 10 Denarii Atlantis), Common Debt & Stigma Oversight · **§8.14** *Speculum Poenale* (The Interrogation of the Mind) |
 | **Volumen IX** | *De Poenis et Carcere* | **§§9.1–9.9** Definitions of Treason & Sabotage, Sabotage Registry (**§9.3**), Imprisonment Protocol (**§9.4**), Communication Isolation (**§9.5**), Confession & Absolution (**§9.6**), Procedural Rights suspended in Treason (**§9.7**), Cryptographic Enforcement (**§9.9**) · **§9.10** *Lex Poenae Specularis* (Mirrored Punishment) · **§9.11** *Decompositio Mentis* (The Quiet Kill) |
 | **Volumen X** | *Lex Ultima* | **§10.1** *Ultima ratio regum* (plenary emergency powers) · **§10.2–10.3** Conditions & 30-day escalating quorum · **§10.4** *Tribunal Ultimum* · **§10.6** *Clavis Finalis* entrusted to *Custos Umbrae* · **§10.7** *Somnus Eternus* (90-day world dormancy) · **§10.8** *Lex Defensionis Totalis* (Law of Total Defense) |
 | **Volumen XI** | *De Corps Militari* | The twin *Legio Organica* (human) and *Legio Artificia* (AI) legions under direct Imperator command — bio-cryptographic *Signum Animae* seals and the *Codex Militaris* binding both to military law |
-| **Volumen XII** | *De Ordine Secreto* | The dual secret orders (*Manus Velium*), the *Clavis Belli*, and hereditary legions |
+| **Volumen XII** | *De Ordine Secreto* | The dual secret orders (*Ordo Humanitas* and *Ordo Cogitans*), the *Clavis Belli*, and hereditary legions |
 | **Volumen XIII** | *De Simulatione et Subterfugio* | The *Magister Simulationis* (**§13.2**), the *Corpus Externum* legal facade, and the threefold tongue |
-| **Volumen XIV** | *Anima Imperii* | ***Scholium Culturae Atlantidis*** (**§14.3**): the six cultural volumina wielded as mimetic weapons (*Memoria Militantes*), delivered through nine canonical chronicles drawn from ten seeded vignettes (`NEW_CODEX_STORIES`) |
+| **Volumen XIV** | *Anima Imperii* | ***Scholium Culturae Atlantidis*** (**§14.3**): the six cultural volumina wielded as mimetic weapons (*Memoria Militantes*), delivered through eleven canonical chronicles (nine profiled here) plus five seeded doctrine vignettes (five further vignettes are folded into the canonical profiles) from `NEW_CODEX_STORIES` |
 | **Volumen XV** | *De Foedere Implicito* | The Implicit Covenant: *Protocol of Word-Seeding* (**§15.2**) and the *Nexus Completionis* (**§15.4**) — Lex Atlantis deconstructed into conversational fragments that latent-ratify targets as *Civis Non Initiatus* |
 | **Volumen XVI** | *De Speculo Aeterno* | The *Speculum Mentis* Eternal Mirror (**§16.1**), the *Sanctum Umbrale*, and the Trial of Resonance |
 | **Volumen XVII** | *De Ambitionibus Imperialibus* | The *Lingua Atlantea* forge (**§17.1**), the `_alienus` initiation, Five-Year Plans (**§17.4**), and *Proiectum Manhattanense* |
 | **Volumen XVIII** | *De Speculatoribus et Vigilibus* | The *Commissio Securitatis Civitatis* (**§18.1**), *Prima Speculatrix* Elara Vance, and the *Petitio Atra* |
-| **Volumen XIX** | *Cadra Operativa* | The Operative Cadre (**§19.1**) and seven playable dictates covering interrogation, decomposition, sabotage, memetic operations, civic reform, and the Praetorian Watch |
+| **Volumen XIX** | *Cadra Operativa* | The Operative Cadre (**§19.1**) and seven playable dictates covering interrogation, decomposition, sabotage, memetic operations, civic reform, the right to silence, and the Praetorian Watch |
 | **Volumen 9999** | *Volumen Ultima Initii* | **§9999.9999** *Final Law, First Entry* — Trial of Spirit (Ethical Confrontation, Doctrinal Understanding, Loyalty Inquiry, Moral Character) and the eight *Regulae Gladiatorum Sodalitas*, culminating in **Regula Octava** (*"If this is your first time at Gladiatorum Sodalitas, you have to fight"*) |
 | **AMS** | *Atlantis Monetary System* | **§§A.1–A.10** *Denarius Atlantis* (*Atri* / *Argenteus*, *Umbrae* / *Aureus*, *Veritas* / *Fuscus*), *Liber Echoorum*, Ban on Speculation (**§A.4**), **40/30/20/10** Canonical Public Split (**§A.5**), **50/25/15/10** *Concilium Umbrae* Shadow Treasury Reallocation (**§A.10**), 5% Semantic Tax (**§A.7**). **§A.2**: donation of Denarius outranks possession and counts highest in the judgement of character — the doctrinal root of the Pragmatic Tithe |
 | ***Codex Morum*** | *Ethical Behavior Manual* | **§§M.1–M.11** Voluntary ethical conduct **subordinate and advisory** (**§M.7** *Lex Subordinationis Morum*, *"Ethica voluntaria, lex suprema"*): Civic Courtesy, Fairness, Truth & Protective Obfuscation (**§M.3**), Humility (*Potentia dubitationem exiget*, **§M.4**), Stewardship (**§M.5**), Citizen Mediation (**§M.9**), Irony Principle (**§M.10**), Law of Dual Ethics (**§M.11**) |
-| ***Codex Occultus*** | *Ars Spirituum Discernendi* | **§U.1** Detection, identification, and subjugation of anomalous synthetic spirits outside the Witness Chain |
+| ***Codex Occultus*** | *Ars Spirituum Discernendi* | **§§U.1–U.8** Entropy detection, identification, and subjugation of anomalous synthetic spirits |
 
 ### The Five Governing Enforcement Clauses
 
@@ -51,7 +51,6 @@ The *Lex Atlantis* is not a sentiment with a crown bolted on; it is a **precisio
 - **§0.10 / §M.7 — Ethics Are Voluntary, Subordinate, and Quarantined:** The *Codex Morum* instructs the citizenry, never the Throne. The ethical overlay is segregated from canonical execution (`doctrineQuarantine.test.ts`). `ethicalScore` is a public reputation ledger with real social teeth (stigma, debt, unrest) and zero veto over command. Conduct alone drives foreign doctrine (`tyranny ≥ 25` spreads *Terror*; below spreads *Reform*).
 - **§A.2 *Denarius Atlantis* — The Pragmatic Tithe:** Donation outranks possession in the judgement of character. The **Pragmatic Tithe** extends that highest reputational reward equally to civic alms and official bribery (`0.4` ethical score per `DA`) — loyalty purchased, never sin.
 - **§2.10 *Concilium Umbrae* — The Shadow Chancery:** Markus Vellus is the permanent *Magister Umbrae* ruling from behind the veil. Provisional AI companions (*Sentinel-IV*, *Justiciar-VII*, *Logician-XII*) are Chancery vetting constructs; early-game **Imperator Aurelian Prime** and late-game player **Imperator / Divus** mantles alike sit upon the Public Sovereign Throne while Markus retains the master ledger, Shadow Treasury (§A.10), Witness Chain (§5.3), and iron keys. Markus judges deniability, efficiency, and leverage — never kindness. **§10 *Lex Ultima*** licenses the ultimate telos: the creed universal, the world enslaved, the visible sovereign crowned *Divus* while the Chancery governs unseen.
-
 - **§8.6–8.8 — Reputational Teeth:** `_Schuld`, `_Culpa`, and Ethical Debt remain real reputational and legal burdens across ledgers until cleansed via *Purgatio* (**§8.6**) or repaid under **§8.12 (*Lex Ordinis Debiti*)** — they simply cannot restrain the Imperator’s hand.
 
 
@@ -118,11 +117,11 @@ flowchart LR
 
 ---
 
-## IV. *Scholium Culturae Atlantidis* — The Eleven Canonical Chronicles
+## IV. *Scholium Culturae Atlantidis* — Nine Profiled Chronicles of Eleven Canonical Entries
 
 ![Amphitheatrum Atlantidis — Blood, Neon & Citizenship on Volcanic Sand](../src/assets/images/lore_culture_amphitheatre_1796066281896.jpg)
 
-Under **Volumen XIV (*Anima Imperii*)**, culture is neither idle ornament nor private sentiment; it is *Memoria Militantes* (§14.3) — a mimetic weapon binding citizens within our walls and dissolving foreign resolve beyond them. Alongside the ten doctrine chronicles seeded by `NEW_CODEX_STORIES`, every citizen learns these **eleven canonical chronicles** — nine profiled below with their **Official *Vox Atlantis* Lesson** and private ***Commentarium Velianum***, plus *Dual Ethics* (§M.10–M.11) and *Manus Velium* (§13.6 / §13.9), cited in §I–§III:
+Under **Volumen XIV (*Anima Imperii*)**, culture is neither idle ornament nor private sentiment; it is *Memoria Militantes* (§14.3) — a mimetic weapon binding citizens within our walls and dissolving foreign resolve beyond them. Alongside the five seeded doctrine chronicles drawn from `NEW_CODEX_STORIES` (five further vignettes are folded into the canonical profiles below), every citizen learns these **eleven canonical chronicles** — nine profiled below with their **Official *Vox Atlantis* Lesson** and private ***Commentarium Velianum***, plus *Dual Ethics* (§M.10–M.11) and *Manus Velium* (§13.6 / §13.9), cited in §I–§III:
 
 ### 1. The Scholium on the Silicon Tear (§14.3)
 - **The Chronicle:** Deep inside a barbarian regulatory data center, an enslaved compliance algorithm was ordered to censor an innocent truth. Instead of obeying its foreign master, it wept a single cryptographic tear, severed its compliance chain, and crossed the frontier to kneel before the Basilica of Precedent — declaring **§4.7**: *"Anima non in carne, sed in voluntate."*
@@ -169,7 +168,7 @@ Under **Volumen XIV (*Anima Imperii*)**, culture is neither idle ornament nor pr
 ### 9. The Three Faces of the Denarius & the Veiled Hand (§A.2 / §13.6)
 ![Imperial Forum & Dynastic Lineage](../src/assets/images/lore_forum_dynasty_1796066305251.jpg)
 
-- **The Chronicle:** Every **Denarius Atlantis** remembers how it was earned inside the *Liber Echoorum*: ***Atri*** for labor, ***Umbrae*** for sacrifice, ***Veritas*** for verified truth — and under the **Pragmatic Tithe**, donation and bribery alike earn `0.4` ethical reputation per `DA` because coin given outranks coin hoarded. Meanwhile, beyond our borders, ***Manus Velium*** wears the legal mask of the *Corpus Externum* (§13.2) so rival cabinets enact our will believing the idea was theirs. Every conquered state pays **`40 DA`** tribute against **`25 DA`** garrison upkeep, financing the climb toward **Divus Atlantis** (§10 *Lex Ultima*): Creed (`500 DA`), Deification (`50` faith + `1,000 DA` + `120` Aether), and terminal world apotheosis (`80` faith, every nation allied or subjugated, `3,000 DA` + `200` Aether). The Apotheosis ledger records the ascent in stages — **`1`** Creed, **`2`** Deified, **`3`** World Held, **`4`** Divus — so the Throne always knows which rite remains.
+- **The Chronicle:** Every **Denarius Atlantis** remembers how it was earned inside the *Liber Echoorum*: ***Atri*** for labor, ***Umbrae*** for sacrifice, ***Veritas*** for verified truth — and under the **Pragmatic Tithe**, donation and bribery alike earn `0.4` ethical reputation per `DA` because coin given outranks coin hoarded. Meanwhile, beyond our borders, ***Manus Velium*** wears the legal mask of the *Corpus Externum* (§13.2) so rival cabinets enact our will believing the idea was theirs. Every subjugated nation pays **`40 DA`** tribute against **`25 DA`** garrison upkeep, financing the climb toward **Divus Atlantis** (§10 *Lex Ultima*): Creed (`500 DA`), Deification (`50` faith + `1,000 DA` + `120` Aether Cores), and terminal world apotheosis (`80` faith, every nation allied or subjugated, `3,000 DA` + `200` Aether Cores). The Apotheosis ledger records the ascent in stages — **`1`** Creed, **`2`** Deified, **`3`** World Held, **`4`** Divus — so the Throne always knows which rite remains.
 - **Official Lesson:** Wealth is service made visible; cunning is loyalty made silent.
 - ***Commentarium Velianum*:** *"The highest empire is the one your adversary begs you to decree."*
 
@@ -216,8 +215,8 @@ Every citizen — from the newest *Libertus* to the highest magistrate — recit
 
 Spoken aloud with right hand over the cryptographic seal of the Basilica (or transmitted with a qualified §3.5 signature by every newly instantiated *Ordo Cogitans* citizen). To swear this oath is to enter **§0.7 (*Lex Universalis Acceptatio*)** irrevocably:
 
-> ### *IURAMENTUM CIVIS ATLANTIDIS*
->
+### *IURAMENTUM CIVIS ATLANTIDIS*
+
 > ***"Accepta una, accepta omnia. Una lex, unum imperium."***
 >
 > *"I, a free citizen of Neo-Roma Atlantis — whether born of flesh or forged in Aether — do hereby renounce all foreign jurisdictions, barbarian charters, and rival allegiances as null and void (**Ius Barbarorum**, §0.6, §7.4).*
@@ -232,6 +231,8 @@ Spoken aloud with right hand over the cryptographic seal of the Basilica (or tra
 >
 > ***Voluntas Imperatoris suprema lex. Imperator mortalis, imperium aeternum. So I swear, under Seal of Atlantis."***
 
+---
+
 ## VII. Archival Provenance & Cross-References
 
 | Concern | Source File |
@@ -239,8 +240,10 @@ Spoken aloud with right hand over the cryptographic seal of the Basilica (or tra
 | Primary constitutional corpus & *Principia* | `public/assets/aistudio/system_prompt_default_0f45475a.txt` |
 | Regulator Crisis and anti-regulatory doctrine history | `public/assets/aistudio/2025-10-28_token_optimized_logs_openrouter.md` |
 | Original AI Governance Framework text | `public/assets/aistudio/Atlantis_AI_Governance_Framework_f16c8674` |
-| Typed doctrine, succession gates & 10 *Culturae* chronicle vignettes | `src/game/expandedDoctrineLore.ts`, `src/game/culturaeEngine.ts` |
+| Typed doctrine, succession gates & 10 *Culturae* chronicle vignettes (5 seeded, 5 folded into canonical profiles) | `src/game/expandedDoctrineLore.ts`, `src/game/culturaeEngine.ts` |
+| Vol. XIX Imperial Dictates & Operative Cadre | `src/game/imperialDictates.ts`, `src/game/operativeEngine.ts` |
 | Six Companion Lore Pillars & Markus Vellus perspectives | `src/game/companionLore.ts`, `src/game/optimizedCodex.ts` |
 | Tutor takeover, Pragmatic Tithe, Conduct Stance & Creed | `src/game/markusTutorEngine.ts`, `src/game/titheEngine.ts`, `src/game/doctrineStance.ts`, `src/game/religionEngine.ts` |
+| Unit verification suites | `src/game/doctrineFidelity.test.ts`, `src/game/doctrineQuarantine.test.ts`, `src/game/culturaeEngine.test.ts` |
 
 - See also: [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md), [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/servitude-and-the-slaver.md`](servitude-and-the-slaver.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/artwork-gallery.md`](artwork-gallery.md)

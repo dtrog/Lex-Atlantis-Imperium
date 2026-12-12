@@ -785,7 +785,7 @@ export default function App() {
   }, [campaign, demoActive, showToast]);
 
   const launchSpectatorBout = useCallback(
-    (category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle') => {
+    (category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle' | 'monstrum_match') => {
       if (!demoActive) {
         const gate = canLaunchCombatMission(campaign, 'gladiator_games');
         if (!gate.allowed) {
@@ -801,6 +801,11 @@ export default function App() {
             campaign.dynasty.heirs.find((h) => h.madchen?.enrolled)
           : undefined;
       const unterkind = category === 'unterkind_practice' ? (campaign.unterkind ?? [])[0] : undefined;
+      // Ludi Monstrorum: tier-2+ spliced stock is loosed against a chimeric horror.
+      const spliced =
+        category === 'monstrum_match'
+          ? campaign.slaves.find((s) => (s.geneticTier ?? 0) >= 2 && s.health > 0)
+          : undefined;
       // Supplicium Gallinaceum: the condemned are thrown to the roosters. Any
       // institutionalized or captive body will do for the crowd's farce.
       const poultryFighter =
@@ -831,9 +836,11 @@ export default function App() {
               ? { kind: 'prisoner' as const, id: campaign.prisoners[0].id, name: campaign.prisoners[0].name }
               : category === 'poultry_spectacle'
                 ? poultryFighter
-                : unterkind
-                  ? { kind: 'unterkind' as const, id: unterkind.id, name: unterkind.name }
-                  : null;
+                : category === 'monstrum_match' && spliced
+                  ? { kind: 'slave' as const, id: spliced.id, name: spliced.name }
+                  : unterkind
+                    ? { kind: 'unterkind' as const, id: unterkind.id, name: unterkind.name }
+                    : null;
       if (!fighter) {
         showToast('No one from that roster is available for the sand.');
         return;

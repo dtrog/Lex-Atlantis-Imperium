@@ -193,6 +193,14 @@ export function beastInterrogation(
     markusBriefing: `${beast.name} was loosed upon ${prisoner.name} — the prisoner broke in terror and yielded ${reward} DA of intelligence.`,
   };
   state = recordDeed(state, 'torture', `Used ${beast.name} to interrogate ${prisoner.name}.`);
+  // Beast-assisted interrogation is coercive: it also queues a deferred
+  // Atrocity Debt, harsher when the beast is bred or mutated.
+  state = depositAtrocityDebt(
+    state,
+    'torture',
+    clamp(infoValue + (bred ? 15 : 0), 0, 100),
+    `Loosed ${beast.name} upon ${prisoner.name}.`
+  );
   return { state, ok: true, message: state.markusBriefing };
 }
 

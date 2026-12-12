@@ -2295,7 +2295,8 @@ Respond STRICTLY with valid JSON matching this schema:
         swarmId = 'swarm_umbra',
         swarmName = 'Manus Velium Umbra Cell',
         codenameBadge = 'TF-UMBRA',
-        agenda = '',
+        agenda: agendaRaw = '',
+        directive = '',
         targetNationId = 'europa',
         sovereignName = 'Sovereign',
         agents = [],
@@ -2305,6 +2306,7 @@ Respond STRICTLY with valid JSON matching this schema:
         swarmName?: string;
         codenameBadge?: string;
         agenda?: string;
+        directive?: string;
         targetNationId?: string;
         sovereignName?: string;
         agents?: Array<{
@@ -2316,6 +2318,12 @@ Respond STRICTLY with valid JSON matching this schema:
         }>;
         campaignSummary?: string;
       };
+
+      // Clients built from the wire table send `directive`; the in-game panel sends `agenda`.
+      const agenda =
+        (typeof agendaRaw === 'string' && agendaRaw.trim()) ||
+        (typeof directive === 'string' && directive.trim()) ||
+        '';
 
       const configuredProviders = orderedConfiguredProviders();
       if (configuredProviders.length === 0) {
@@ -2333,7 +2341,7 @@ Respond STRICTLY with valid JSON matching this schema:
             typeof agent.id === 'string' &&
             typeof agent.name === 'string'
         )
-        .slice(0, 4);
+        .slice(0, 5);
       if (safeAgents.length === 0) {
         return res.status(400).json({ error: 'At least one Swarm agent is required.' });
       }

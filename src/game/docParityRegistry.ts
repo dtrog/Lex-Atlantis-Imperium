@@ -1,0 +1,126 @@
+/**
+ * Machine-readable doc ↔ engine parity registry.
+ *
+ * `docParityRegistry.test.ts` walks this list: every entry names one volatile
+ * tuple, the doc that repeats it, and the engine owner the test verifies. Add a
+ * row here whenever a mechanic's numbers are duplicated into a guide.
+ */
+export interface DocParityEntry {
+  /** Stable test id. */
+  id: string;
+  /** Repo-relative guide path. */
+  doc: string;
+  /** Patterns the guide must contain. */
+  patterns?: RegExp[];
+  /** Literal strings the guide must contain (for prose with punctuation). */
+  includes?: string[];
+  /** Engine file that owns the numbers. */
+  owner: string;
+  /** Why the tuple is pinned. */
+  note: string;
+}
+
+export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
+  {
+    id: 'office-dossier-matrix',
+    doc: 'docs/gameplay-complete-guide.md',
+    patterns: [/### The 22-Office Dossier Matrix/],
+    includes: ['Civis Aspirans'],
+    owner: 'src/game/polityEngine.ts',
+    note: 'Every doctrinal office appears in the dossier matrix, including Rank 0 Aspirans.',
+  },
+  {
+    id: 'office-operations-definition',
+    doc: 'docs/gameplay-complete-guide.md',
+    includes: ['**Operations** means `siegesWon + regulatorsAssassinated + schemesExecuted`'],
+    owner: 'src/game/polityEngine.ts',
+    note: 'The office "Operations" requirement is defined once and matches the eligibility inputs.',
+  },
+  {
+    id: 'combat-cover-flanking',
+    doc: 'docs/zersetzung-and-propaganda.md',
+    patterns: [
+      /incoming damage when struck from distance > 1 \(not ranged-only\)/,
+      /any living same-faction ally adjacent to the target/,
+    ],
+    owner: 'src/game/combatEngine.ts',
+    note: 'Cover is distance-based, not ranged-only; flanking is any living same-faction ally.',
+  },
+  {
+    id: 'arena-skill-point-cadence',
+    doc: 'docs/arena-breeding-gambling.md',
+    patterns: [/pre-win `gladiatorWins` counter is even/],
+    owner: 'src/game/strategyEngine.ts',
+    note: 'The Skill Point lands on wins 1, 3, 5 (pre-win counter even), not every even-numbered win.',
+  },
+  {
+    id: 'arena-monstrum-card',
+    doc: 'docs/arena-breeding-gambling.md',
+    includes: ['***Ludi Monstrorum* (purse 180 DA):**', 'chimeric arena horror'],
+    owner: 'src/game/combatEngine.ts',
+    note: 'The Ludi Monstrorum card exists, pays 180 DA, and fields the chimeric horror.',
+  },
+  {
+    id: 'slave-appraisal-rounding',
+    doc: 'docs/servitude-and-the-slaver.md',
+    patterns: [/60 \+ round\(workRate \/ 5\) \+ round\(health \/ 5\)/],
+    owner: 'src/game/slaveEconomyEngine.ts',
+    note: 'Appraisal rounds each term before summing: 43 workRate / 88 health = 87 DA.',
+  },
+  {
+    id: 'pragmatic-tithe-rate',
+    doc: 'docs/feature-overview-good-and-evil.md',
+    patterns: [/round\(0\.4 × DA\)/],
+    owner: 'src/game/titheEngine.ts',
+    note: 'The Pragmatic Tithe rate is 0.4 Ethical Score per DA.',
+  },
+  {
+    id: 'divus-cost-ladder',
+    doc: 'docs/eugenics-doctrine.md',
+    patterns: [
+      /`500 DA`/,
+      /`1,000 DA` \+ `120 Aether Cores`/,
+      /`3,000 DA` \+ `200 Aether Cores`/,
+    ],
+    owner: 'src/game/religionEngine.ts',
+    note: 'Creed, Deification and Divus costs match religionEngine.',
+  },
+  {
+    id: 'tribute-and-garrison-upkeep',
+    doc: 'docs/finance-engine.md',
+    patterns: [/`40 DA`/, /`25 DA`/],
+    owner: 'src/game/financeEngine.ts',
+    note: 'Tribute per subjugation is 40 DA; garrison upkeep per occupation is 25 DA.',
+  },
+  {
+    id: 'chronicle-taxonomy',
+    doc: 'docs/lore-doctrine-and-culture.md',
+    includes: [
+      'five seeded doctrine chronicles drawn from `NEW_CODEX_STORIES`',
+      'eleven canonical chronicles',
+    ],
+    owner: 'src/game/culturaeEngine.ts',
+    note: 'Eleven canonical profiles plus five seeded doctrine chronicles; five vignettes are folded, not duplicated.',
+  },
+  {
+    id: 'beast-interrogation-debt',
+    doc: 'docs/feature-overview-good-and-evil.md',
+    includes: ['Four wired acts', '`beastInterrogation`'],
+    owner: 'src/game/tortureEngine.ts',
+    note: 'Beast-assisted interrogation deposits a deferred Atrocity Debt.',
+  },
+  {
+    id: 'swarm-agenda-alias-and-cap',
+    doc: 'docs/ai-architecture-multi-llm-and-testing.md',
+    includes: ['`{ agenda, agents }`', 'capped at `5`'],
+    owner: 'server.ts',
+    note: 'The swarm endpoint accepts agenda (directive alias) and serves all five members.',
+  },
+  {
+    id: 'peststurm-arena-fervor',
+    doc: 'docs/finance-engine.md',
+    includes: ['`+6` Arena Fervor'],
+    owner: 'src/game/psychwarEngine.ts',
+    note: "Peststurm's row carries its +6 Arena Fervor.",
+  },
+];

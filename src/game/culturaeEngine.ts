@@ -1,8 +1,27 @@
 import { CampaignState, CulturaeEntry } from './types';
 import { NEW_CODEX_STORIES } from './expandedDoctrineLore';
 
+// Five doctrine vignettes retell canonical chronicles already profiled below.
+// Their full texts are folded into the canonical entries instead of seeding a
+// second entry, so every chronicle has exactly one runtime record.
+const FOLDED_DOCTRINE_TO_CANONICAL: Record<string, string> = {
+  chronicle_crucible: 'cult_crucible_blind_heir',
+  chronicle_praetorian: 'cult_praetorian_kernel',
+  chronicle_eternal_mirror: 'cult_eternal_mirror',
+  chronicle_elevatio: 'cult_elevatio',
+  chronicle_bellum_totale: 'cult_bellum_totale',
+};
+
 export function createInitialCulturaeEntries(): CulturaeEntry[] {
-  const doctrineChronicles: CulturaeEntry[] = NEW_CODEX_STORIES.map((story) => ({
+  const deepLoreByCanonicalId = new Map(
+    NEW_CODEX_STORIES.filter((story) => FOLDED_DOCTRINE_TO_CANONICAL[story.id]).map((story) => [
+      FOLDED_DOCTRINE_TO_CANONICAL[story.id],
+      story.body,
+    ])
+  );
+  const doctrineChronicles: CulturaeEntry[] = NEW_CODEX_STORIES.filter(
+    (story) => !FOLDED_DOCTRINE_TO_CANONICAL[story.id]
+  ).map((story) => ({
     id: `cult_${story.id}`,
     title: story.title,
     latinSubtitle: 'Memoria Doctrinae · Expansio',
@@ -14,7 +33,7 @@ export function createInitialCulturaeEntries(): CulturaeEntry[] {
     fullLoreExplanation: story.body,
   }));
 
-  return [
+  const entries: CulturaeEntry[] = [
     {
       id: 'cult_silicon_tear',
       title: 'The Scholium on the Silicon Tear',
@@ -160,6 +179,11 @@ export function createInitialCulturaeEntries(): CulturaeEntry[] {
     },
     ...doctrineChronicles,
   ];
+
+  return entries.map((entry) => {
+    const deepLore = deepLoreByCanonicalId.get(entry.id);
+    return deepLore ? { ...entry, fullLoreExplanation: deepLore } : entry;
+  });
 }
 
 export function appendCulturaeEvent(
@@ -172,5 +196,21 @@ export function appendCulturaeEvent(
     cycleRecorded: campaign.cycle,
     playerAuthored: true,
   };
-  return [entry, ...campaign.culturaeEntries].slice(0, 32);
+  const next = [entry, ...campaign.culturaeEntries];
+  if (next.length <= 32) return next;
+
+  // Canonical and seeded chronicles are pinned. When the ledger exceeds 32,
+  // only player-authored entries are evicted, oldest first.
+  let overflow = next.length - 32;
+  const evict = new Set<number>();
+  // Never evict the entry just added at index 0; evict older player entries.
+  for (let i = next.length - 1; i >= 1 && overflow > 0; i -= 1) {
+    if (next[i].playerAuthored) {
+      evict.add(i);
+      overflow -= 1;
+    }
+  }
+  const kept = next.filter((_, i) => !evict.has(i));
+  // Fallback for legacy ledgers with no evictable player entries.
+  return kept.slice(0, 32);
 }

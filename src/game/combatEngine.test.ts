@@ -652,6 +652,7 @@ test('the Supplicium Gallinaceum card fields its rooster riot, resolves, and pay
 
 test('BOUT_PURSES and BOUT_TITLES match the documented card table exactly', () => {
   assert.deepEqual(BOUT_PURSES, {
+    monstrum_match: 180,
     ludi_asyli: 110,
     captivi_arena: 200,
     unterkind_practice: 60,
@@ -662,6 +663,7 @@ test('BOUT_PURSES and BOUT_TITLES match the documented card table exactly', () =
     slave_ludus: 80,
   });
   assert.deepEqual(BOUT_TITLES, {
+    monstrum_match: 'Ludi Monstrorum — the Monster Games',
     ludi_asyli: 'Ludi Asyli — the Asylum Games',
     captivi_arena: 'Ludi Captivorum — the Captive Games',
     unterkind_practice: "Ludi Unterkind — the Mädchen's First Blood",
@@ -835,4 +837,30 @@ test('fitted arena gear applies to the active ally, armed slave, and contracted 
   assert.equal(slaveUnit.attack, getFighterCombatStats(campaign, 'slave', slave.id)!.attack + 12);
   const spouseUnit = state.units.find((u) => u.id === `ally_${spouseAgent.id}`)!;
   assert.equal(spouseUnit.attack, getFighterCombatStats(campaign, 'spouse', spouseAgent.id)!.attack + 7);
+});
+
+test('Ludi Monstrorum fields a tier-2+ spliced slave against a chimeric horror', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const slave = { ...base.slaves[0], geneticTier: 2, health: 80 };
+  const campaign: CampaignState = {
+    ...base,
+    slaves: base.slaves.map((s) => (s.id === slave.id ? slave : s)),
+  };
+
+  const state = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign, {
+    spectator: true,
+    spectatorBout: {
+      category: 'monstrum_match',
+      fighter: { kind: 'slave', id: slave.id, name: slave.name },
+    },
+  });
+  assert.equal(state.spectacle, true, 'the monster card is a cinematic spectacle');
+  const allies = state.units.filter((u) => u.faction === 'player');
+  assert.equal(allies.length, 1, 'the spliced slave is the only player-side fighter');
+  assert.equal(allies[0].controller, 'npc');
+  assert.ok(state.units.some((u) => u.id === 'enemy_bout_chimera_1'), 'the chimeric horror is fielded');
+
+  const won = { ...state, phase: 'victory' as const };
+  const outcome = buildCombatOutcome(won, campaign);
+  assert.equal(outcome.dinariiEarned, 180, 'the Ludi Monstrorum purse is 180 DA');
 });

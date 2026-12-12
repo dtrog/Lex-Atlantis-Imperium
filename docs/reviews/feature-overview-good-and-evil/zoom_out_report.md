@@ -55,4 +55,11 @@ Context sufficiency: passes. The opening quote, section I and the section II int
 
 ## Part B: Inventive Catalyst (egm-inventive-catalyst, Mode: REVIEW)
 
-PENDING
+**No false compromise detected.** No advisory Major or Nit findings.
+
+Verification against the supplied implementation:
+
+- **Sovereign power versus moral consequences:** The manual expressly separates freedom to act from reputational and political consequences rather than presenting unrestricted power as consequence-free (`docs/feature-overview-good-and-evil.md:15-28`). Office eligibility is explicitly identified as the exception (`:26`). This is an intentional game-design boundary, not a documentation defect.
+- **Clemency upkeep versus cruelty's deferred debt:** The two models are distinct and mechanically supported. Emancipation, democratization, and humanitarian aid add standing obligations (`src/game/benevolenceEngine.ts:37-42`, `:62-67`, `:97-102`), which `applyMaintenance` funds each cycle and penalizes after sustained underfunding (`src/game/maintenance.ts:43-73`). Atrocity debt is separately queued and settled on its due cycle (`src/game/atrocityDebt.ts:30-45`, `:53-110`). The manual presents these as asymmetric path-level trade-offs, not an unavoidable either/or compromise (`docs/feature-overview-good-and-evil.md:185-209`).
+- **Separate score, deeds, and conduct ledgers:** Deed recording updates deeds and Notoriety without directly changing Ethical Score (`src/game/deedsEngine.ts:36-58`), while foreign doctrine reads Tyranny rather than Ethical Score (`src/game/doctrineStance.ts:13-18`). The manual explains those boundaries directly (`docs/feature-overview-good-and-evil.md:15-27`). This separation prevents double-counting and preserves independent consequences; it is not false coupling or fragmentation.
+- **Detail versus maintainability:** The exhaustive feature ledger is supported by a compact provenance table and links to system-specific guides (`docs/feature-overview-good-and-evil.md:254-264`). That already supplies a documentation-oriented navigation pattern without sacrificing the Codex's exhaustive player reference.
