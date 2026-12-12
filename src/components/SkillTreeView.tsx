@@ -81,8 +81,8 @@ export const SkillTreeView: React.FC<SkillTreeViewProps> = ({ campaign, onUnlock
       {/* Compact header: one banner instead of two stacked panels */}
       <div className="relative rounded-lg overflow-hidden border border-[#3E4A5C] min-h-[92px] flex items-end">
         <img
-          src={ASSET_PATHS.loreSanctuary}
-          alt="Sanctuarium Neural Doctrine Matrix"
+          src={ASSET_PATHS.loreSkillTreeSchola}
+          alt="Schola of Six Doctrines — thirty doctrinal nodes across six marble pillars"
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover object-center opacity-60"
         />

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AI_COMPANIONS, CITIZEN_ROLES, COMBAT_ABILITIES } from '../game/data';
 import { getCharacterPortrait } from '../game/characterPortraits';
+import { ArtworkBanner } from './ArtworkPanels';
 import {
   COURTSHIP_MIN_CHARISMA,
   COURTSHIP_MIN_INTELLECT,
@@ -152,6 +153,14 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
             Back to Title
           </button>
         </div>
+
+        <ArtworkBanner
+          plate={gender === 'female' ? 'heroinePortrait' : 'heroPortrait'}
+          eyebrow="IMPERIAL CITIZEN REGISTRY · §9999.9999 TRIAL OF SPIRIT"
+          title={gender === 'female' ? 'Imperatrix Atlantis — Prepare the Domina' : 'Civis Sovereign — Prepare the Dominus'}
+          subtitle="Every citizen is registered against the Imperial Plate Archive before Examiner-III's four inquiries and the Regula Octava duel."
+          heightClass="h-36 md:h-44"
+        />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left Column: Citizen Identity, Sigil, Live Stat & Moral Preview */}

@@ -83,7 +83,7 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
 | **[`docs/ai-architecture-multi-llm-and-testing.md`](docs/ai-architecture-multi-llm-and-testing.md)** | Multi-LLM Failover Router, *Oblivious Oracle*, Autonomous Architect & 3-Seat Council of Judges, BFT Swarms & 3D Overwatch, Language Forge (§17.1), and Automated Unit + E2E Verification Suites |
-| **[`docs/artwork-gallery.md`](docs/artwork-gallery.md)** | Complete Imperial Plate Archive (**91 Plates**: 68 Foundational Dioramas, Scenes & Sovereign Portraits, 19 Character Portraits & 4 System Diagrams) plus the 9-Mood, 5-Layer Procedural Web Audio Music Engine |
+| **[`docs/artwork-gallery.md`](docs/artwork-gallery.md)** | Complete Imperial Plate Archive (**91 Plates**: 68 Foundational Dioramas, Scenes & Sovereign Portraits, 19 Character Portraits & 4 System Diagrams) plus the 9-Mood, 5-Layer Procedural Web Audio Music Engine. The same plates drive the in-game **Illustrated Atlas** (3D Imperium) and per-screen artwork panels via `src/game/artworkCatalog.ts` |
 
 ---
 
@@ -124,4 +124,4 @@ Each mechanic has one canonical owner in the directory above. Other guides link 
 
 - **Original Constitutional Source:** `public/assets/aistudio/system_prompt_default_0f45475a.txt`
 - **Documentation API & Reader:** `server.ts` (`/api/docs`), `src/components/DocsBrowserView.tsx`, `src/components/DocMarkdown.tsx`
-- **Completeness, Doctrine & Plate Verification Tests:** `src/game/docs.test.ts`, `src/game/artwork.test.ts`, `src/game/doctrineFidelity.test.ts`, `src/game/overhaulAcceptance.test.ts`
+- **Completeness, Doctrine & Plate Verification Tests:** `src/game/docs.test.ts`, `src/game/artwork.test.ts`, `src/game/artworkCatalog.test.ts`, `src/game/doctrineFidelity.test.ts`, `src/game/overhaulAcceptance.test.ts`

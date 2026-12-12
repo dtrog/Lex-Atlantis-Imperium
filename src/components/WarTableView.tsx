@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ASSET_PATHS, RESOURCE_META } from '../game/data';
+import { ArtPlateStrip } from './ArtworkPanels';
 import { TECHNOLOGIES, techLicensePrice } from '../game/diplomacyEngine';
 import { counselOnThreat, type ThreatApproach, type ThreatCounsel } from '../game/strategicCounselEngine';
 import { assessMissionPlan } from '../game/missionPlannerEngine';
@@ -822,6 +823,11 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               style={{ width: `${campaign.barbarianConventionsProgress}%` }}
             />
           </div>
+          <ArtPlateStrip
+            label="Bellum Totale · The Conventio Barbarorum Burns"
+            plates={['loreBellumTotale', 'loreBrokenCharter']}
+            columns={2}
+          />
         </section>
         )}
       </div>
@@ -872,7 +878,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
             <img
               src={
                 selectedNation.stance === 'subjugated'
-                  ? ASSET_PATHS.palaceHolograms
+                  ? ASSET_PATHS.loreLegio
                   : selectedNation.stance === 'allied'
                     ? ASSET_PATHS.lorePurpose
                     : ASSET_PATHS.barbariansFrontier
@@ -1260,6 +1266,11 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                 <p className="text-[10px] text-[#A39887]">
                   Bred, mutated and cloned war-stock. Unleashing it consumes the monsters to spread fear or destruction.
                 </p>
+                <ArtPlateStrip
+                  label="Legio Superorganico · Gene-Vat War-Stock"
+                  plates={['loreLegio', 'loreGeneticsLab']}
+                  columns={2}
+                />
                 <div className="rounded border border-[#3B322B] bg-[#141118] p-2.5 space-y-1.5">
                   <div className="flex items-center justify-between text-[10px] font-mono-num text-[#A39887]">
                     <span>Legio Hunger {feral ? '· FERAL' : ''}</span>
@@ -1365,6 +1376,11 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                   <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
                     <SleeperCellEmblem className="w-4 h-4" /> Manus Velium Sleeper Cells
                   </h4>
+                  <ArtPlateStrip
+                    label="Manus Velium · Dormant Cells & Subversion"
+                    plates={['loreSleeperCell', 'loreInfiltration']}
+                    columns={2}
+                  />
                   {(() => {
                     const cells = campaign.sleeperCells.filter(
                       (c) => c.targetKind === 'nation' && c.targetId === selectedNation.id

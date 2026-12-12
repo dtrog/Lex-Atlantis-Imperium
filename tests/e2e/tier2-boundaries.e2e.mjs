@@ -1261,9 +1261,9 @@ export function registerTests(register) {
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
-      await driver.clickButton(/^Gladiator Fights$/i);
-      await driver.clickButton(/^Rivals & Barbarians$/i);
-      await driver.clickButton(/^All$/i);
+      await driver.clickSelector('[data-testid="atlas-filter-professions"]');
+      await driver.clickSelector('[data-testid="atlas-filter-sovereign"]');
+      await driver.clickSelector('[data-testid="atlas-filter-all"]');
       const png = await driver.captureCanvasPng(WORLD_CANVAS_SELECTOR);
       assert.equal(analyzePng(png).isBlank, false);
       await driver.clearErrorsAndAssertClean('T2-F12-04');

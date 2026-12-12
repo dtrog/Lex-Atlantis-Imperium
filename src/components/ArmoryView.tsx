@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { getHeroCombatBonuses } from '../game/combatEngine';
 import { ASSET_PATHS, CRAFTING_RECIPES, RESOURCE_META } from '../game/data';
+import { ArtPlateStrip } from './ArtworkPanels';
 import { getEffectiveBuyPrice, getStealSuccessScore } from '../game/lifeSimEngine';
 import { CampaignState, InventoryItem, ResourceId } from '../game/types';
 
@@ -44,8 +45,8 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
       {/* Imperial Bazaar & Forge Panorama */}
       <div className="relative rounded-lg overflow-hidden border border-[#4D3D2B] min-h-[108px] flex items-end">
         <img
-          src={ASSET_PATHS.loreForum}
-          alt="Imperial Bazaar and Neo-Roman Forge"
+          src={ASSET_PATHS.loreGladiatorsProfessions}
+          alt="Professions of Blood — gladiatrix, murmillo, initiate and cyber-hound"
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover object-center opacity-70"
         />
@@ -67,6 +68,12 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
           </div>
         </div>
       </div>
+
+      <ArtPlateStrip
+        label="Officina Mirabilis · Super-Weapon Forge & the Vice Vault Market"
+        plates={['loreWonderWeapon', 'loreChemistViceVaults', 'loreFiveYearPlan']}
+        columns={3}
+      />
 
       {marketFeedback && (
         <div

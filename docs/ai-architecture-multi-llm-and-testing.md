@@ -173,7 +173,7 @@ Verified phases can append up to two additional ratified compression tokens (`LE
 
 ## VI. Unified Guide, Artwork & Adaptive Soundtrack
 
-**Codex → Guide & Reference** is the single documentation interface. `DocsBrowserView` loads `DOCUMENTATION.md`, `README.md`, and `docs/*.md` through `/api/docs`; `DocMarkdown` renders rules, cross-links, tables, diagrams, and the complete plate archive with one lightbox. The guided demo launches from the same view. Music comes only from the campaign-wide `musicEngine`, which follows the active theater and is muted with **[M]**; there is no separate manual, video exporter, parallel catalogue, or concert player outside the Codex; the plate archive renders in the same guide.
+**Codex → Guide & Reference** is the single documentation interface. `DocsBrowserView` loads `DOCUMENTATION.md`, `README.md`, and `docs/*.md` through `/api/docs`; `DocMarkdown` renders rules, cross-links, tables, diagrams, and the complete plate archive with one lightbox. The guided demo launches from the same view. The same **91-plate Imperial Plate Archive** is catalogued for gameplay in `src/game/artworkCatalog.ts` and surfaced through the **Illustrated Atlas** in 3D Imperium (category filters, archival plate numbers, full-screen lightbox) plus the reusable `ArtworkBanner` / `ArtPlateStrip` panels that give Polity, Council, War Table, Codex, Skills, Armory and the Domus their dedicated plates. Music comes only from the campaign-wide `musicEngine`, which follows the active theater and is muted with **[M]**; there is no separate manual, video exporter, parallel catalogue, or concert player outside the Codex; the plate archive renders in the same guide.
 
 ---
 

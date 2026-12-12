@@ -354,12 +354,15 @@ The score starts after the first user gesture, follows theater changes automatic
 
 ## X. Archival Provenance, Asset Registry & Cross-References
 
-All **91 plates** above are registered in `ASSET_PATHS` (`src/game/data.ts`) and displayed through `DocsBrowserView` in **Codex → Guide & Reference**, with zoomable artwork in the shared `<dialog>` lightbox. All plates on disk are non-empty `.jpg` files (zero `.svg` assets are permitted in `src/assets/images/` per `src/game/artwork.test.ts`), with the 23 character portrait & diagram plates generated via `node scripts/generate-character-and-diagram-assets.mjs`.
+All **91 plates** above are registered in `ASSET_PATHS` (`src/game/data.ts`), catalogued once in `ARTWORK_PLATES` (`src/game/artworkCatalog.ts`, generated from this document by `scripts/generate-artwork-catalog.mjs`), and displayed through `DocsBrowserView` in **Codex → Guide & Reference**, with zoomable artwork in the shared `<dialog>` lightbox. The same catalogue drives the in-game **Illustrated Atlas of Neo-Roma Atlantis** (3D Imperium), which lists every plate with its archival number, category filter and full-screen lightbox, and feeds the reusable `ArtworkBanner` / `ArtPlateStrip` panels (`src/components/ArtworkPanels.tsx`) that anchor Polity, Council, War Table, Codex, Skills, Armory and the Domus to their dedicated plates. All plates on disk are non-empty `.jpg` files (zero `.svg` assets are permitted in `src/assets/images/` per `src/game/artwork.test.ts`), with the 23 character portrait & diagram plates generated via `node scripts/generate-character-and-diagram-assets.mjs`.
 
 | Concern | Source File |
 | :--- | :--- |
 | Asset registry (`ASSET_PATHS`, all 91 plates) | `src/game/data.ts` |
 | Gallery, Markdown & Lightbox UI | `src/components/DocsBrowserView.tsx`, `src/components/DocMarkdown.tsx` |
+| Canonical plate catalogue (91 entries, 9 categories) | `src/game/artworkCatalog.ts` |
+| Lightweight gallery thumbnails (`src/assets/images/thumbs/`) | `scripts/generate-artwork-thumbnails.sh` |
+| In-game Atlas, screen banners & plate strips | `src/components/ImperiumWorld3DView.tsx`, `src/components/ArtworkPanels.tsx` |
 | 9-mood ambient music director & UI SFX | `src/game/musicEngine.ts`, `src/game/audio.ts` |
 | Unit verification suites | `src/game/docs.test.ts`, `src/game/musicEngine.test.ts` |
 

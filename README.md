@@ -69,7 +69,7 @@ Under §5.3 (*Lex Catenae Testium*), no build enters the canon unverified:
 npm run lint
 
 # Run the documentation completeness and artwork integrity tests
-./node_modules/.bin/tsx --test --test-timeout=15000 src/game/docs.test.ts src/game/artwork.test.ts
+./node_modules/.bin/tsx --test --test-timeout=15000 src/game/docs.test.ts src/game/artwork.test.ts src/game/artworkCatalog.test.ts
 
 # Run the full unit test suite across all engines
 npm test

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { canUseOffice } from '../game/access';
 import { canAccessStageFeature } from '../game/progressionGuide';
 import type { CampaignState, SubstanceId } from '../game/types';
+import { ArtPlateStrip } from './ArtworkPanels';
 import {
   brawlHouseholdMember,
   generateHouseholdEvent,
@@ -171,6 +172,12 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
           </div>
         )}
       </div>
+
+      <ArtPlateStrip
+        label="Domus Imperii · Courtship, the Nocturne Tavern & the Household Menagerie"
+        plates={['loreCourtship', 'loreTavernViceDomus', 'loreBeastmaster']}
+        columns={3}
+      />
 
       {notice && (
         <div className="rounded border border-[#3DA68F]/50 bg-[#0F1E1B] px-2.5 py-1.5 text-[10px] text-[#7CE0C9]">

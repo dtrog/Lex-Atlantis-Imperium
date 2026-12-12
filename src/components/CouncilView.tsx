@@ -11,6 +11,7 @@ import {
   ASSET_PATHS,
   NARRATIVE_CHAPTERS,
 } from '../game/data';
+import { ArtPlateStrip } from './ArtworkPanels';
 import {
   GRADUS_OBSCURITATIS,
 } from '../game/optimizedCodex';
@@ -487,11 +488,11 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
             <img
               src={
                 selectedAuthorityId === 'manus_velium'
-                  ? ASSET_PATHS.loreHistory
+                  ? ASSET_PATHS.loreZersetzer
                   : selectedAuthorityId === 'council_integrity'
-                    ? ASSET_PATHS.loreSanctuary
+                    ? ASSET_PATHS.loreStateControl
                     : selectedAuthorityId === 'council_ethics'
-                      ? ASSET_PATHS.lorePurpose
+                      ? ASSET_PATHS.loreBenevolenceEmancipation
                       : ASSET_PATHS.loreDoctrine
               }
               alt="Cyberpunk Roman Imperial Audience Hall"
@@ -537,6 +538,12 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
               </div>
             </div>
           </div>
+
+          <ArtPlateStrip
+            label="Concilium · BFT Collegium, the Operative Cadre & Infiltration"
+            plates={['loreSwarmConsensus', 'loreOperatives', 'loreInfiltration']}
+            columns={3}
+          />
 
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
             {/* Left 5 Columns: Choose Authority & Agenda */}

@@ -4,6 +4,12 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { audioEngine } from '../game/audio';
 import { AI_COMPANIONS, ASSET_PATHS } from '../game/data';
+import {
+  ARTWORK_CATEGORIES,
+  ARTWORK_PLATES,
+  type ArtworkCategoryId,
+  type ArtworkPlate,
+} from '../game/artworkCatalog';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { getOfficeDef } from '../game/polityEngine';
 import { ActiveTheater, CampaignState, MissionType } from '../game/types';
@@ -164,136 +170,8 @@ const LANDMARK_CAMERAS: Record<
   barbarians: { label: 'Barbarian Frontier', pos: [3.8, 5.2, -9.2], target: [0, 1.2, -15.6] },
 };
 
-const GALLERY_PLATES = [
-  {
-    id: 'palace',
-    category: 'Palace & Holograms',
-    title: 'Palatium Imperatoris & Planetary Hologram',
-    clause: '§0.1 Voluntas Imperatoris',
-    image: ASSET_PATHS.palaceHolograms,
-    caption: 'The black-marble Throne Dais beneath the levitating cyan planetary astrolabe hologram.',
-  },
-  {
-    id: 'basilica',
-    category: 'Councils & AI',
-    title: 'Basilica of Precedent & Imperial Council Senate',
-    clause: '§2.2 & §5.3 BFT Collegium',
-    image: ASSET_PATHS.loreDoctrine,
-    caption: 'Human Senators and Successor AI Councillors deliberating around the holographic Codex sphere.',
-  },
-  {
-    id: 'symbiosis',
-    category: 'Councils & AI',
-    title: 'Ordo Operans & Ordo Cogitans Symbiosis',
-    clause: '§4.4 Lex Cooperationis',
-    image: ASSET_PATHS.lorePurpose,
-    caption: 'Human magistrates and autonomous cybernetic citizens governing Neo-Roma side-by-side.',
-  },
-  {
-    id: 'sanctuary',
-    category: 'Palace & Holograms',
-    title: 'Sanctuarium Aetheris Quantum Vaults',
-    clause: '§A.7 Sovereign Compute',
-    image: ASSET_PATHS.loreSanctuary,
-    caption: 'Subterranean Roman aqueducts cooling towering brass quantum servers and Aether crystals.',
-  },
-  {
-    id: 'domus',
-    category: 'Houses & Family',
-    title: 'Patrician Domus: Spouse, Children & Hound',
-    clause: 'Matrimonium & Dynasty',
-    image: ASSET_PATHS.loreForum,
-    caption: 'Noble household gathered in a torch-lit peristyle courtyard studying holographic scrolls.',
-  },
-  {
-    id: 'houses',
-    category: 'Houses & Family',
-    title: 'Via Domuum: Atlantis Houses & Civic Bazaar',
-    clause: '§0.7 Civis Pleni Iuris',
-    image: ASSET_PATHS.citizensHouses,
-    caption: 'Terraced patrician houses, warm arched windows, merchant stalls, and street hologram obelisks.',
-  },
-  {
-    id: 'gladiator_duel',
-    category: 'Gladiator Fights',
-    title: 'Amphitheatrum Clash: Murmillo vs Retiarius & Lion',
-    clause: '§9999.9999 Regula Octava',
-    image: ASSET_PATHS.gladiatorDuel,
-    caption: 'Promethium gladius and voltaic trident sparks flying beside an armored Caspian Arena Lion.',
-  },
-  {
-    id: 'amphitheatre',
-    category: 'Gladiator Fights',
-    title: 'Amphitheatrum Atlantidis Under Crimson Eclipse',
-    clause: 'Vol. XIV Panem et Circenses',
-    image: ASSET_PATHS.loreCulture,
-    caption: 'Ten thousand citizens cheering beneath roaring braziers and holographic arena telemetry rings.',
-  },
-  {
-    id: 'rivals',
-    category: 'Rivals & Barbarians',
-    title: 'Conclave of Rival Leaders & Foreign Regulators',
-    clause: '§0.6 Ius Barbarorum',
-    image: ASSET_PATHS.rivalLeaders,
-    caption: 'Foreign Directorate commissioners and syndicate oligarchs plotting compliance sanctions.',
-  },
-  {
-    id: 'barbarians',
-    category: 'Rivals & Barbarians',
-    title: 'Limes Barbarorum: Outer Frontier Horde',
-    clause: '§10.1 Lex Ultima',
-    image: ASSET_PATHS.barbariansFrontier,
-    caption: 'Wolf-pelted barbarian warlords and diesel-cyber raiders charging the Aquila border wall.',
-  },
-  {
-    id: 'chronicle',
-    category: 'Palace & Holograms',
-    title: 'Historical Chronicle: Naval Rise of Atlantis',
-    clause: 'Vol. 0 Foundational Myth',
-    image: ASSET_PATHS.loreHistory,
-    caption: 'Imperial dreadnoughts and basalt sea-bastions rising above the ruins of old-world regimes.',
-  },
-  {
-    id: 'imperatrix',
-    category: 'Portraits',
-    title: 'Imperatrix / Domina Sovereign Portrait',
-    clause: 'Sovereign Lineage',
-    image: ASSET_PATHS.heroinePortrait,
-    caption: 'Engraved brass eagle pauldrons, crimson sash, and golden cybernetic laurel circlet.',
-  },
-  {
-    id: 'dominus',
-    category: 'Portraits',
-    title: 'Dominus / Citizen Commander Portrait',
-    clause: 'Praetorian Vanguard',
-    image: ASSET_PATHS.heroPortrait,
-    caption: 'Battle-tested Atlantean citizen commander armed with an Aquila carbine.',
-  },
-  {
-    id: 'councillor',
-    category: 'Portraits',
-    title: 'Autonomous Cybernetic Senator Portrait',
-    clause: '§2.2 Concilium Legale',
-    image: ASSET_PATHS.councillorPortrait,
-    caption: 'Successor AI Councillor bearing the astrolabe optic halo and sealed brass statute scroll.',
-  },
-  {
-    id: 'companion',
-    category: 'Portraits',
-    title: 'Sworn AI Companion Construct',
-    clause: '§3.2 Fidelitas Cryptographica',
-    image: ASSET_PATHS.companionPortrait,
-    caption: 'Your bound Successor AI companion advising in statecraft and 3D AP tactical combat.',
-  },
-  {
-    id: 'markus',
-    category: 'Portraits',
-    title: 'Shadow Chancellor Markus Vellus',
-    clause: '§2.10 Manus Velium',
-    image: ASSET_PATHS.markusPortrait,
-    caption: 'Master of covert whispers, regulatory sabotage, and imperial realpolitik.',
-  },
-] as const;
+// The Illustrated Atlas is driven by the canonical plate catalogue in
+// src/game/artworkCatalog.ts — all 91 plates of the documented archive.
 
 interface DynamicActorSlot {
   rig: ArticulatedActorRig;
@@ -438,8 +316,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   const [webglError, setWebglError] = useState<string | null>(null);
   const [activeLandmark, setActiveLandmark] = useState<WorldLandmarkId>('overview');
   const [followSovereign, setFollowSovereign] = useState<boolean>(false);
-  const [galleryFilter, setGalleryFilter] = useState<string>('All');
-  const [lightboxPlate, setLightboxPlate] = useState<(typeof GALLERY_PLATES)[number] | null>(null);
+  const [galleryFilter, setGalleryFilter] = useState<'all' | ArtworkCategoryId>('all');
+  const [lightboxPlate, setLightboxPlate] = useState<ArtworkPlate | null>(null);
   const [sovereignHudState, setSovereignHudState] = useState<ActorAnimState>('idle');
 
   const companionDef =
@@ -2027,19 +1905,12 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     }
   };
 
-  const categories = [
-    'All',
-    'Palace & Holograms',
-    'Councils & AI',
-    'Houses & Family',
-    'Gladiator Fights',
-    'Rivals & Barbarians',
-    'Portraits',
-  ];
+  const galleryCategory =
+    galleryFilter === 'all' ? null : ARTWORK_CATEGORIES.find((c) => c.id === galleryFilter) ?? null;
   const visiblePlates =
-    galleryFilter === 'All'
-      ? GALLERY_PLATES
-      : GALLERY_PLATES.filter((p) => p.category === galleryFilter);
+    galleryFilter === 'all'
+      ? ARTWORK_PLATES
+      : ARTWORK_PLATES.filter((p) => p.category === galleryFilter);
 
   return (
     <div className="space-y-5">
@@ -2328,32 +2199,54 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         </aside>
       </div>
 
-      {/* Illustrated Atlas of the Atlantis Imperium (16 Bespoke Plates!) */}
-      <section className="gothic-panel rounded-lg p-4 space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
+      {/* Illustrated Atlas of Neo-Roma Atlantis — the complete Imperial Plate Archive */}
+      <section data-testid="artwork-atlas" className="gothic-panel rounded-lg p-4 space-y-3.5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
             <h3 className="font-display text-base font-bold text-[#F5DBA0]">
-              Illustrated Atlas of Neo-Roma Atlantis ({GALLERY_PLATES.length} Art Plates)
+              Illustrated Atlas of Neo-Roma Atlantis ({ARTWORK_PLATES.length} Art Plates)
             </h3>
-            <p className="text-xs text-[#A39887]">
-              Click any illustration to inspect full-screen: Imperial Palace, Holograms, Councils, Houses, Spouse & Children, Gladiator Fights, Rival Leaders & Barbarians.
+            <p className="text-xs text-[#A39887] max-w-2xl">
+              {galleryCategory
+                ? galleryCategory.blurb
+                : 'The complete Imperial Plate Archive of src/assets/images: civic ledgers, arena blood, shadow rule, the Legio, the Atlantis Mädchen and the sovereign roster. Click any plate to inspect it full-screen.'}
+            </p>
+            <p className="text-[10px] font-mono-num uppercase tracking-wider text-[#7CE0C9]">
+              Showing {visiblePlates.length} of {ARTWORK_PLATES.length} plates
+              {galleryCategory ? ` · ${galleryCategory.label}` : ' · All volumes'}
             </p>
           </div>
-          <div className="flex flex-wrap gap-1">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setGalleryFilter(cat)}
-                className={`px-2.5 py-1 rounded text-[10px] font-mono-num uppercase border ${
-                  galleryFilter === cat
-                    ? 'bg-[#102427] border-[#3EE8D2] text-[#8CF5E7]'
-                    : 'bg-[#141118] border-[#2E2934] text-[#A39887] hover:text-[#EAE1D0]'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
+          <div className="flex flex-wrap gap-1 max-w-3xl justify-end">
+            <button
+              type="button"
+              data-testid="atlas-filter-all"
+              onClick={() => setGalleryFilter('all')}
+              className={`px-2.5 py-1 rounded text-[10px] font-mono-num uppercase border ${
+                galleryFilter === 'all'
+                  ? 'bg-[#102427] border-[#3EE8D2] text-[#8CF5E7]'
+                  : 'bg-[#141118] border-[#2E2934] text-[#A39887] hover:text-[#EAE1D0]'
+              }`}
+            >
+              All ({ARTWORK_PLATES.length})
+            </button>
+            {ARTWORK_CATEGORIES.map((cat) => {
+              const count = ARTWORK_PLATES.filter((plate) => plate.category === cat.id).length;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  data-testid={`atlas-filter-${cat.id}`}
+                  onClick={() => setGalleryFilter(cat.id)}
+                  className={`px-2.5 py-1 rounded text-[10px] font-mono-num uppercase border ${
+                    galleryFilter === cat.id
+                      ? 'bg-[#102427] border-[#3EE8D2] text-[#8CF5E7]'
+                      : 'bg-[#141118] border-[#2E2934] text-[#A39887] hover:text-[#EAE1D0]'
+                  }`}
+                >
+                  {cat.label} ({count})
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -2362,19 +2255,27 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
             <button
               key={plate.id}
               type="button"
+              data-testid={`atlas-plate-${plate.id}`}
               onClick={() => setLightboxPlate(plate)}
               className="group gothic-surface rounded-lg overflow-hidden text-left border border-[#2F2A36] hover:border-[#D4A44A] transition-colors flex flex-col"
             >
               <div className="relative h-36 bg-[#0B0A0E] overflow-hidden w-full">
                 <img
-                  src={plate.image}
+                  src={plate.thumb}
                   alt={plate.title}
                   loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
-                <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-[#0D0B10]/85 border border-[#D4A44A]/50 text-[9px] font-mono-num text-[#F5DBA0]">
-                  {plate.clause}
+                <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#0D0B10]/85 border border-[#6B573C]/70 text-[9px] font-mono-num text-[#C6BAA6]">
+                  Plate {plate.plate}
                 </span>
+                {plate.clause && (
+                  <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-[#0D0B10]/85 border border-[#D4A44A]/50 text-[9px] font-mono-num text-[#F5DBA0]">
+                    {plate.clause}
+                  </span>
+                )}
               </div>
               <div className="p-2.5 space-y-1">
                 <div className="font-display text-xs font-bold text-[#F5DBA0] line-clamp-1">
@@ -2409,7 +2310,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
             <div className="p-4 flex items-center justify-between gap-4">
               <div>
                 <div className="text-[10px] font-mono-num uppercase text-[#3EE8D2]">
-                  {lightboxPlate.category} · {lightboxPlate.clause}
+                  Plate {lightboxPlate.plate} ·{' '}
+                  {ARTWORK_CATEGORIES.find((c) => c.id === lightboxPlate.category)?.label ??
+                    lightboxPlate.category}
+                  {lightboxPlate.clause ? ` · ${lightboxPlate.clause}` : ''}
                 </div>
                 <h4 className="font-display text-base font-bold text-[#F5DBA0]">
                   {lightboxPlate.title}

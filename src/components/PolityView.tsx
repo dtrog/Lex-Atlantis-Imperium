@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ASSET_PATHS } from '../game/data';
+import { ArtPlateStrip } from './ArtworkPanels';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { suggestCitizenCandidates, suggestHeirNames } from '../game/characterGeneration';
 import {
@@ -740,7 +741,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
 
   const districtPanorama = {
     overview: {
-      image: ASSET_PATHS.loreSanctuary,
+      image: ASSET_PATHS.loreFiscusTreasury,
       tag: 'CURIA IMPERII · OVERVIEW',
       title: 'The Imperium at a Glance',
       subtitle: 'Standing, treasury, career, and active decrees — streamlined for your current stage.',
@@ -752,7 +753,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
       subtitle: 'Interact with free-will human and synthetic citizens across the holographic marble colonnades.',
     },
     swarm: {
-      image: ASSET_PATHS.loreSanctuary,
+      image: ASSET_PATHS.loreSwarmConsensus,
       tag: 'SWARM NEXUS · §4.4 & §5.3 MULTI-AGENT COMMAND',
       title: 'Imperial Multi-Agent Swarm Board, @mention Topology & BFT Collegium',
       subtitle: 'Coordinate Multi-LLM agent Task Forces, cross-theater handoffs, and Byzantine Fault-Tolerant quorums.',
@@ -776,13 +777,13 @@ export const PolityView: React.FC<PolityViewProps> = ({
       subtitle: 'Petition the 5-seat BFT Collegium as you climb toward the Public Throne under Markus Vellus (§2.10).',
     },
     culturae: {
-      image: ASSET_PATHS.loreHistory,
+      image: ASSET_PATHS.loreCulture,
       tag: 'CONCILIUM CULTURAE · VOL. XIV ANIMA IMPERII',
       title: 'Living Archive of Deeds, Myths & Imperial Culture',
       subtitle: 'Every triumph, scandal, marriage, and constitutional reform is etched into the perpetual memory of Atlantis.',
     },
     chronicle: {
-      image: ASSET_PATHS.loreSanctuary,
+      image: ASSET_PATHS.loreStateControl,
       tag: 'SANCTUARIUM AETHERIS · LIVE TELEMETRY',
       title: 'Autonomous Polity Chronicle & Sanctuary Ledger',
       subtitle: 'Observe autonomous citizen missions, multi-agent alliances, and sovereign compute infrastructure.',
@@ -2438,6 +2439,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
 
         return (
         <div className="space-y-4">
+          <ArtPlateStrip
+            label="Cursus Honorum · Elevatio & the Imperial Dictate"
+            plates={['loreElevatio', 'loreImperialDictate']}
+            columns={2}
+          />
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div className="lg:col-span-7 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2990,6 +2996,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
               </article>
             )}
 
+            <ArtPlateStrip
+              label="Concilium Culturae · Basilica Acoustics, the Vice District & the Language Forge"
+              plates={['loreMusicHallAcoustics', 'loreTavernViceDomus', 'loreLanguageForge']}
+              columns={3}
+            />
+
             {/* Ask Any Lore Question Upon Request */}
             <form
               onSubmit={(e) => {
@@ -3051,6 +3063,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 <span className="font-mono-num text-[#D4A44A]">Spouse, Heirs &amp; Beasts</span>
               </div>
             </div>
+
+            <ArtPlateStrip
+              label="Domus Imperii · Courtship & the Bloodline Ledger"
+              plates={['loreCourtship', 'loreBreedingLedger']}
+              columns={2}
+            />
 
             <section className="gothic-panel rounded-lg p-4 space-y-3">
               <div className="border-b border-[#342C26] pb-3 flex items-center justify-between gap-2">
@@ -3835,6 +3853,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 <p className="text-[11px] text-[#A39887] leading-relaxed">
                   Petition Markus Vellus to set the trait standard. Dispositions apply strictly to unfit heirs.
                 </p>
+                <ArtPlateStrip
+                  label="Officina Generis · Magister Generis, Gene-Vats & Organic Plants"
+                  plates={['loreEugenicist', 'loreGeneticsLab', 'loreOrganicPlants']}
+                  columns={3}
+                />
                 <div className="flex flex-wrap gap-1.5">
                   {ALL_TRAITS.map((trait) => {
                     const isApproved = eugenicsDraft.approved.includes(trait);
@@ -4307,6 +4330,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 className="w-full h-44 object-cover"
               />
             </div>
+
+            <ArtPlateStrip
+              label="Amphitheatrum Athletae · The Beastmaster, the Menagerie & Venatio"
+              plates={['loreBeastmaster', 'loreMenagerie', 'loreVenatio']}
+              columns={3}
+            />
 
             <div className="grid grid-cols-2 gap-2.5 text-xs font-mono-num">
               <div className="gothic-surface p-3 rounded">

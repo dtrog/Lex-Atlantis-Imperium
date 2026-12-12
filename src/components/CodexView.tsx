@@ -18,6 +18,8 @@ import type { HumanoidArchetype } from './scene3d';
 import { CitadelScene3D } from './CitadelScene3D';
 import { DocsBrowserView } from './DocsBrowserView';
 import { ImperialDioramaCanvas } from './ImperialDioramaCanvas';
+import { ArtPlateStrip } from './ArtworkPanels';
+import { ARTWORK_PLATES } from '../game/artworkCatalog';
 
 interface CodexViewProps {
   campaign: CampaignState;
@@ -517,6 +519,19 @@ export const CodexView: React.FC<CodexViewProps> = ({
                   </button>
                 );
               })}
+              <ArtPlateStrip
+                label={`Imperial Plate Archive · ${ARTWORK_PLATES.length} plates in Codex → Guide & Reference`}
+                plates={[
+                  'loreFiscusTreasury',
+                  'loreSwarmConsensus',
+                  'loreEugenicist',
+                  'loreGladiatorsProfessions',
+                  'loreStateControl',
+                  'loreAtlantisMadchenArena',
+                ]}
+                columns={3}
+                className="pt-2 border-t border-[#2A2F42]"
+              />
             </section>
           </div>
 
