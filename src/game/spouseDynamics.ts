@@ -156,11 +156,14 @@ export function stepSpouseDynamics(campaign: CampaignState): CampaignState {
   if (next.grievance >= 80) next.substanceAbuse = true;
   if (next.grievance >= 100) next.runaway = true;
   // Tolerating the spouse's abuse for long enough brands the sovereign a Doormat.
+  // The brand is recorded once, when the three-cycle threshold is first crossed —
+  // not on every cycle the abuse continues (which would spam the ledger and
+  // drain notoriety cycle after cycle for a single state).
   next.abuseToleratedCycles = next.abuseHousehold ? (prev.abuseToleratedCycles ?? 0) + 1 : 0;
 
   let state: CampaignState = { ...campaign, spouseState: next };
 
-  if ((next.abuseToleratedCycles ?? 0) >= 3) {
+  if ((prev.abuseToleratedCycles ?? 0) < 3 && (next.abuseToleratedCycles ?? 0) >= 3) {
     state = recordDeed(state, 'weakling', `Tolerated ${spouse}'s abuse of the household for three cycles.`);
   }
 
@@ -298,7 +301,9 @@ export function disciplineSpouse(campaign: CampaignState): { state: CampaignStat
     ? `Your discipline backfired — ${spouse} is now ${next.mood}.`
     : `The household is brought to heel — ${spouse}'s grievance eases.`;
   let state: CampaignState = { ...campaign, spouseState: next, markusBriefing: message };
-  if (disciplineBackfires >= 3) {
+  // Brand the Spouse-Beater on the third backfire only — not on every later
+  // discipline once the counter already sits at three or more.
+  if ((s.disciplineBackfires ?? 0) < 3 && disciplineBackfires >= 3) {
     state = recordDeed(state, 'spouse_beater', `Disciplined ${spouse} so harshly it backfired three times.`);
   }
   return { state, ok: true, message, roll };
