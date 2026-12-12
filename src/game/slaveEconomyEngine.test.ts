@@ -108,6 +108,15 @@ test('captives fetch the full appraisal but auction stock carries the resale cap
   assert.equal(slaveValue(freshBought), SLAVE_MARKET_RESALE_CAP, 'auction stock is capped below its 60 DA purchase price');
 });
 
+test('slave value rounds each term before summing (§IV market valuation)', () => {
+  // workRate 43 → 8.6 → 9; health 88 → 17.6 → 18; 60 + 9 + 18 = 87.
+  // Rounding the whole sum (60 + 8.6 + 17.6 = 86.2 → 86) would undercount by 1 DA.
+  const oddball = { ...withSlave().slaves[0], origin: 'Europan Regulatory Directorate', workRate: 43, health: 88 };
+  assert.equal(slaveValue(oddball), 87, 'each appraisal term rounds independently');
+  const oddballAuction = { ...oddball, origin: 'Market Auction' };
+  assert.equal(slaveValue(oddballAuction), SLAVE_MARKET_RESALE_CAP, 'the resale cap still applies after per-term rounding');
+});
+
 test('auction stock cannot be arbitraged by selling or trading it back', () => {
   const base = { ...withSlave(), dinarii: 1000 };
   const bought = buySlave(base);

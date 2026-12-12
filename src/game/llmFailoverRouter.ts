@@ -248,17 +248,14 @@ export function resolveInitialActiveLlmConfig(
     };
   }
 
-  // Auto-select the first actually configured provider if DEFAULT_LLM_PROVIDER is unset or unconfigured
+  // Auto-select the first actually configured provider if DEFAULT_LLM_PROVIDER is unset or unconfigured.
+  // DEFAULT_LLM_MODEL is a global override: it wins whenever it is set, no matter which provider
+  // ends up active (including when the named provider is unconfigured and another one serves).
   const firstConfigured = providers.find((p) => p.configured);
   if (firstConfigured) {
     return {
       provider: firstConfigured.id,
-      model:
-        explicitDesc && explicitDesc.id === firstConfigured.id && cleanModel
-          ? cleanModel
-          : !explicitDesc && cleanModel
-            ? cleanModel
-            : firstConfigured.defaultModel,
+      model: cleanModel || firstConfigured.defaultModel,
     };
   }
 

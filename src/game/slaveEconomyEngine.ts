@@ -26,9 +26,14 @@ export const SLAVE_MARKET_RESALE_CAP = SLAVE_MARKET_PRICE - 1;
  * at 60 and selling the same body back would mint money every cycle.
  */
 export function slaveValue(slave: Slave): number {
-  const appraisal = Math.round(
-    SLAVE_MARKET_PRICE + num(slave.workRate) / 5 + num(slave.health) / 5
-  );
+  // §IV Market Valuation: appraisal = 60 + round(workRate / 5) + round(health / 5).
+  // Each term rounds before summing so a 43 workRate / 88 health captive appraises
+  // at 87 DA (60 + 9 + 18), not 86 — rounding the whole sum would undercount by a
+  // denarius whenever fractional parts push the total past a half denarius.
+  const appraisal =
+    SLAVE_MARKET_PRICE +
+    Math.round(num(slave.workRate) / 5) +
+    Math.round(num(slave.health) / 5);
   if (slave.origin === 'Market Auction') {
     return Math.min(appraisal, SLAVE_MARKET_RESALE_CAP);
   }

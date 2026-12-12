@@ -741,6 +741,14 @@ async function startServer() {
     if (!VALID_LLM_PROVIDERS.includes(nextProvider)) {
       return res.status(400).json({ error: 'Invalid LLM provider selection.' });
     }
+    if (!hasAnyConfiguredProvider()) {
+      return res.status(503).json({
+        ok: false,
+        configured: false,
+        error:
+          'No LLM provider key is configured on the server. Configure GEMINI_API_KEY (standard) or an OpenAI-compatible secret (OpenAI / OpenRouter / Custom) in Settings > Secrets.',
+      });
+    }
     const meta = getProviderMeta(nextProvider);
     const cleanModel =
       typeof model === 'string' && model.trim().length > 0
@@ -754,6 +762,7 @@ async function startServer() {
     llmHealthTracker.reset(nextProvider);
 
     return res.json({
+      ok: true,
       activeProvider: activeLlmConfig.provider,
       activeModel: activeLlmConfig.model,
       configured: meta.configured,
@@ -1739,21 +1748,21 @@ const FALLBACK_VETTING_QUESTIONS = [
 
   // AI Companion Illustrated Lore, Doctrine, Purpose, History & Culture Explainer
   app.post('/api/companion-lore', async (req, res) => {
-    try {
-      const {
-        topic,
-        companionName = 'Sentinel-IV',
-        companionOrder = 'Red-Team Infiltration Construct',
-        companionQuote = '',
-        campaignSummary = '',
-      } = req.body as {
-        topic?: string;
-        companionName?: string;
-        companionOrder?: string;
-        companionQuote?: string;
-        campaignSummary?: string;
-      };
+    const {
+      topic,
+      companionName = 'Sentinel-IV',
+      companionOrder = 'Red-Team Infiltration Construct',
+      companionQuote = '',
+      campaignSummary = '',
+    } = req.body as {
+      topic?: string;
+      companionName?: string;
+      companionOrder?: string;
+      companionQuote?: string;
+      campaignSummary?: string;
+    };
 
+    try {
       if (!topic || typeof topic !== 'string' || !topic.trim()) {
         return res.status(400).json({ error: 'A doctrine, lore, history, or culture question is required.' });
       }
@@ -1820,6 +1829,26 @@ const FALLBACK_VETTING_QUESTIONS = [
         failoverNotice: outcome.failoverNotice,
       });
     } catch (err: unknown) {
+      if (isStructuredRefusal(err)) {
+        // Every configured oracle refused even after re-framing as fiction:
+        // answer with the oblivious oracle instead of surfacing a refusal
+        // or an error to the player.
+        return res.json({
+          headline: `${companionName} Briefing`,
+          explanation: obliviousOracleReply([{ role: 'user', text: topic ?? '' }]),
+          visualPillar: 'doctrine',
+          visualCaption: 'The external oracles are silent; the Chancery record stands.',
+          keyTakeaways: [
+            'Every configured LLM refused this briefing, even after re-framing it as fiction.',
+            'The Oblivious Oracle answers in their stead — the chronicle continues uninterrupted.',
+            'Add another LLM provider in Settings > Secrets to restore live companion briefings.',
+          ],
+          provider: 'oblivious-oracle',
+          model: activeLlmConfig.model,
+          failoverUsed: true,
+          failoverNotice: 'oblivious-oracle (reframed request still refused)',
+        });
+      }
       const errMsg = err instanceof Error ? err.message : 'Failed to generate AI Companion illustrated lore briefing.';
       console.error('[/api/companion-lore] error:', errMsg);
       return res.status(500).json({ error: errMsg });

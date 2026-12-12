@@ -181,9 +181,9 @@ Verified phases can append up to two additional ratified compression tokens (`LE
 
 | Endpoint | Method | Request | Response | Errors |
 | :--- | :---: | :--- | :--- | :--- |
-| `/api/llm-config` | `POST` | `{ provider, model?, resetCooldowns? }` | `{ ok, activeProvider, activeModel }` | `400` invalid JSON body, `503` no provider configured |
-| `/api/llm-config` | `GET` | — | Redacted per-provider health snapshot (cooldown, last failure category/message; zero key material) | `503` when nothing is configured |
-| `/api/docs` | `GET` | — | `{ docs: [{ id, title, content }] }` from the module-relative docs directory | JSON `404` on unknown paths |
+| `/api/llm-config` | `POST` | `{ provider, model?, resetCooldowns? }` | `{ ok, activeProvider, activeModel, configured, autoFailoverEnabled, note }` | `400` invalid provider selection, `503` when no provider key is configured at all |
+| `/api/llm-config` | `GET` | — | Redacted per-provider health snapshot (cooldown, last failure category/message; zero key material) — always `200`; each provider reports `configured` so the UI can render key-less graceful degradation | `503` N/A — the config panel remains reachable with no keys so the deterministic offline path stays usable |
+| `/api/docs` | `GET` | — | `{ files: [{ id, title, body }] }` — the whole docs archive (DOCUMENTATION.md, README.md, docs/*.md) resolved module-relative to server.ts | Unknown absolute paths never reach this route; `/api` 404 handler answers JSON for any other path |
 | `/api/vetting-candidates` | `POST` | `{ count? }` | Three dossiers with seven stats (`luck` clamped `3–9`, neutral `6`) | Deterministic fallback dossiers on LLM failure |
 | `/api/family-chat` | `POST` | `{ message }` | JSON `{ reply, grievanceDelta?, childrenHappyDelta? }` — valid JSON is data, not a refusal | Prose refusals re-frame once, then oracle |
 | `/api/companion-lore` | `POST` | `{ topic }` | `{ reply, takeaways? }` with plate pairing | Reframe → oracle; non-finite fields clamped |

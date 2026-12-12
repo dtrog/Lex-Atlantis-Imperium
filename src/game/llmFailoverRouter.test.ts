@@ -211,6 +211,19 @@ test('Model-agnostic default selection & non-Gemini secondary model hop work acr
   assert.deepEqual(hopCalls, ['openai:gpt-custom-preview', 'openai:gpt-4o-mini']);
 });
 
+test('DEFAULT_LLM_MODEL applies globally even when the named provider is unconfigured', () => {
+  // Preferred provider 'custom_openai' is unconfigured; Gemini is first configured.
+  // DEFAULT_LLM_MODEL must still override Gemini's default model.
+  const picked = resolveInitialActiveLlmConfig(TEST_PROVIDERS, 'custom_openai', 'gemini-3.1-flash-lite');
+  assert.equal(picked.provider, 'gemini');
+  assert.equal(picked.model, 'gemini-3.1-flash-lite');
+
+  // With no model override, the first configured provider's default wins.
+  const plain = resolveInitialActiveLlmConfig(TEST_PROVIDERS, 'custom_openai', '');
+  assert.equal(plain.provider, 'gemini');
+  assert.equal(plain.model, 'gemini-4-hydrogen');
+});
+
 test('Provider error messages are redacted so API-key material never reaches clients', () => {
   const openAi = classifyLlmError(
     new Error('OpenAI API HTTP 401: Incorrect API key provided: sk-proj-AbC123dEf456GhI789')

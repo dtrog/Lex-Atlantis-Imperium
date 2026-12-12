@@ -61,6 +61,11 @@ test('initial culturae seeds the canonical myths plus every doctrine chronicle',
     'cult_dual_ethics',
     'cult_three_faces_denarius',
     'cult_manus_velium',
+    'cult_crucible_blind_heir',
+    'cult_praetorian_kernel',
+    'cult_eternal_mirror',
+    'cult_elevatio',
+    'cult_bellum_totale',
   ];
   assert.equal(entries.length, canonicalIds.length + NEW_CODEX_STORIES.length);
 

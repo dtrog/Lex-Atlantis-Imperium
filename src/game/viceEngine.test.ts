@@ -7,7 +7,7 @@ import {
   assignLabWorker, bribeViceRegulators, buildDrugLab, buySubstance, consumeSubstance,
   initialViceState, sellSubstance, stepVice, treatDrugAddiction,
 } from './viceEngine';
-import type { AutonomousAgent, CampaignState } from './types';
+import type { AutonomousAgent, CampaignState, SubstanceId } from './types';
 
 const PROFILE = {
   name: 'Nero Vex', gender: 'male' as const, roleId: 'magnate' as const,
@@ -178,6 +178,35 @@ test('corrupt drug labs and market listings are repaired into engine-safe shapes
   assert.deepEqual(normalized.drugLabs![0].assignedHeirIds, []);
   assert.equal(normalized.drugLabs![0].produces, 'soma');
   assert.doesNotThrow(() => stepVice(normalized), 'stepVice must survive repaired labs');
+});
+
+test('stepVice does not crash on a lab producing an unknown substance', () => {
+  const household = withHousehold(createInitialCampaign(PROFILE));
+  const built = buildDrugLab(household).state;
+  const labId = built.drugLabs![0].id;
+  const assigned = assignLabWorker(built, labId, 'slave', 'slave_vice_1').state;
+  const beforeStock = assigned.viceState!.substances.soma.stock;
+
+  // A hand-edited lab with an output no substance listing knows about.
+  const corrupt: CampaignState = {
+    ...assigned,
+    drugLabs: assigned.drugLabs!.map((l) =>
+      l.id === labId ? { ...l, produces: 'meth' as SubstanceId } : l
+    ),
+  };
+
+  const stepped = stepVice({ ...corrupt, cycle: assigned.cycle + 1 });
+  assert.equal(
+    stepped.viceState!.substances.soma.stock,
+    beforeStock,
+    'no doses materialize from an unknown substance'
+  );
+  assert.ok(!('meth' in stepped.viceState!.substances), 'no phantom substance listing is created');
+  assert.equal(
+    stepped.drugLabs!.find((l) => l.id === labId)!.assignedSlaveIds.length,
+    1,
+    'the worker assignment survives the skipped cycle'
+  );
 });
 
 test('the vice money printer is closed: a buy -> sell round trip is a loss', () => {

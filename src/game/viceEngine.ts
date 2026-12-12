@@ -132,6 +132,10 @@ export function stepVice(campaign: CampaignState): CampaignState {
   // Drug labs produce and poison their workers.
   const labsNext = labs.map((lab) => {
     if (lab.sabotaged) return lab;
+    // A lab whose output substance is missing from the market listing (a corrupt
+    // or hand-edited save, e.g. produces: 'meth') must not crash the cycle or
+    // write into a nonexistent listing — skip its production safely.
+    if (!nextVice.substances[lab.produces]) return lab;
     const workerCount = new Set([
       ...lab.assignedSlaveIds,
       ...lab.assignedHeirIds,

@@ -3,17 +3,35 @@ import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import {
   attemptAdultery,
+  applyFamilyChatOutcome,
   bribeSpouse,
+  chatWarmth,
   consultChildren,
   defySpouseDemand,
   disciplineSpouse,
   initialSpouseState,
   moodForGrievance,
+  petHappinessInfluence,
   satisfySpouseDemand,
   stepSpouseDynamics,
 } from './spouseDynamics';
+import { luckBias } from './attributes';
 import { evaluateEnding } from './strategyEngine';
-import type { CampaignState, DynastyHeir } from './types';
+import type { BeastCompanion, CampaignState, DynastyHeir } from './types';
+
+function pet(loyalty: number, tamed = true): BeastCompanion {
+  return {
+    id: `pet_${loyalty}`,
+    name: 'Hound',
+    species: 'Molossian War Hound',
+    origin: 'Pet',
+    costDinarii: 50,
+    tamed,
+    loyalty,
+    stats: { maxHp: 40, attack: 5, armor: 1, moveRange: 6 },
+    abilityId: 'beast_bite',
+  } as BeastCompanion;
+}
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -192,3 +210,97 @@ test('a murdered sovereign triggers the spouse_murder defeat', () => {
   const base = { ...withSpouse(createInitialCampaign(PROFILE)), murderedBySpouse: true };
   assert.equal(evaluateEnding(base), 'spouse_murder');
 });
+
+test('chatWarmth scores kind and cruel messages and clamps at +/-15', () => {
+  assert.equal(chatWarmth('I love you, my dear.'), 6);
+  assert.equal(chatWarmth('I hate you, worthless beast.'), -9);
+  assert.equal(chatWarmth('The Lex is the law, and the weather is acceptable.'), 0);
+  const effusive = 'love thank proud sorry forgive help support beautiful dear kind wonderful precious faithful cherish apologize gift adore bless honour honor missed';
+  assert.equal(chatWarmth(effusive), 15, 'warmth clamps at +15');
+  const vile = 'hate divorce punish worthless kill useless shut leave disown ugly failure beat stupid die beast arena sell terrible';
+  assert.equal(chatWarmth(vile), -15, 'cold clamps at -15');
+});
+
+test('applyFamilyChatOutcome eases or inflames the spouse, and does nothing for neutral words', () => {
+  const base: CampaignState = {
+    ...withSpouse(createInitialCampaign(PROFILE)),
+    spouseState: { ...initialSpouseState(), grievance: 40, mood: 'restless', childrenHappy: 50 },
+  };
+
+  const kind = applyFamilyChatOutcome(base, null, 'I love you and I am sorry, dear.');
+  assert.equal(kind.spouseState!.grievance, 31, 'kind words cut grievance by warmth');
+  assert.equal(kind.spouseState!.childrenHappy, 59);
+  assert.equal(kind.spouseState!.mood, moodForGrievance(31));
+
+  const cruel = applyFamilyChatOutcome(base, null, 'I hate you, worthless beast.');
+  assert.equal(cruel.spouseState!.grievance, 49, 'cold words raise grievance');
+
+  const neutral = applyFamilyChatOutcome(base, null, 'Today is a day.');
+  assert.equal(neutral.spouseState!.grievance, 40, 'neutral words change nothing');
+
+  // LLM-provided deltas override the warmth heuristic.
+  const override = applyFamilyChatOutcome(base, null, 'I hate you', -40, 0);
+  assert.equal(override.spouseState!.grievance, 0, 'LLM grievance delta applies and clamps');
+});
+
+test('applyFamilyChatOutcome shifts the addressed heir\'s affinity', () => {
+  const base: CampaignState = {
+    ...withSpouse(createInitialCampaign(PROFILE)),
+    spouseState: { ...initialSpouseState(), childrenHappy: 50 },
+  };
+  const out = applyFamilyChatOutcome(base, 'heir_test_augustus', 'I love you, proud child.');
+  const heir = out.dynasty.heirs.find((h) => h.id === 'heir_test_augustus')!;
+  assert.equal(heir.affinity, 16, 'affectionate words raise affinity by warmth');
+  assert.equal(out.spouseState!.childrenHappy, 56);
+
+  const cold = applyFamilyChatOutcome(base, 'heir_test_augustus', 'You are useless.', 0, -15);
+  assert.equal(cold.dynasty.heirs[0].affinity, -5, 'LLM children delta applies directly');
+});
+
+test('petHappinessInfluence soothes with loyal pets and punishes neglected ones, within caps', () => {
+  const base = createInitialCampaign(PROFILE);
+
+  const loyal = { ...base, pets: [pet(80), pet(90)] };
+  assert.deepEqual(petHappinessInfluence(loyal), { grievanceDelta: -2, childrenHappyDelta: 4 });
+
+  const neglected = { ...base, pets: [pet(10), pet(5)] };
+  assert.deepEqual(petHappinessInfluence(neglected), { grievanceDelta: 2, childrenHappyDelta: -4 });
+
+  const many = { ...base, pets: Array.from({ length: 10 }, (_, i) => pet(90 + i)) };
+  assert.deepEqual(petHappinessInfluence(many), { grievanceDelta: -8, childrenHappyDelta: 12 }, 'caps at -8 grievance / +12 devotion');
+
+  const wild = { ...base, pets: [{ ...pet(5), tamed: false }] };
+  assert.deepEqual(petHappinessInfluence(wild), { grievanceDelta: 0, childrenHappyDelta: 0 }, 'untamed pets are ignored');
+});
+
+test('disciplineSpouse follows the seeded roll, and luck tilts it', () => {
+  const base = withSpouse(createInitialCampaign(PROFILE));
+  const neutralStats = { ...base.characterStats, luck: 6 };
+  const unluckyStats = { ...base.characterStats, luck: -10 };
+
+  // cycle 1, grievance 50: roll 0.0030 < 0.20 -> backfire (+18)
+  const backfire = disciplineSpouse({ ...base, cycle: 1, spouseState: { ...initialSpouseState(), grievance: 50, mood: 'restless' }, characterStats: neutralStats });
+  assert.equal(backfire.roll, 0.0030047870241105556);
+  assert.equal(backfire.state.spouseState!.grievance, 68);
+  assert.equal(backfire.state.spouseState!.disciplineBackfires, 1);
+
+  // cycle 2, grievance 50: roll 0.9219 -> success (-30)
+  const success = disciplineSpouse({ ...base, cycle: 2, spouseState: { ...initialSpouseState(), grievance: 50, mood: 'restless' }, characterStats: neutralStats });
+  assert.equal(success.state.spouseState!.grievance, 20);
+  assert.equal(success.state.spouseState!.disciplineBackfires, 0);
+
+  // same roll, unlucky luck (-0.10 tilt) turns a success into a backfire
+  const tilted = disciplineSpouse({ ...base, cycle: 3, spouseState: { ...initialSpouseState(), grievance: 50, mood: 'restless' }, characterStats: unluckyStats });
+  assert.equal(tilted.state.spouseState!.grievance, 68, 'unlucky luck tilts success into backfire');
+
+  // lucky luck cannot be blamed here; verify bias magnitude directly
+  assert.equal(luckBias(neutralStats), 0);
+  assert.equal(luckBias(unluckyStats), -0.1);
+
+  // three backfires brand the spouse_beater deed
+  const third = { ...base, cycle: 1, spouseState: { ...initialSpouseState(), grievance: 50, disciplineBackfires: 2 }, characterStats: neutralStats };
+  const branded = disciplineSpouse(third);
+  assert.equal(branded.state.spouseState!.disciplineBackfires, 3);
+  assert.ok(branded.state.deeds.some((d) => d.kind === 'spouse_beater'), 'third backfire brands Spouse-Beater');
+});
+
