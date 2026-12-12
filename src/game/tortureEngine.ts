@@ -135,13 +135,17 @@ export function makeExample(
   let state: CampaignState = {
     ...campaign,
     prisoners: campaign.prisoners.filter((p) => p.id !== prisonerId),
-    dominance: clamp(campaign.dominance + Math.round(deterrent / 20), 0, 100),
-    oppositionPower: clamp((campaign.oppositionPower ?? 50) - Math.round(deterrent / 20), 0, 100),
+    dominance: clamp(num(campaign.dominance) + Math.round(deterrent / 20), 0, 100),
+    oppositionPower: clamp(num(campaign.oppositionPower, 50) - Math.round(deterrent / 20), 0, 100),
     nations: campaign.nations.map((n) =>
       n.id === prisoner.originNationId ? { ...n, stability: clamp(n.stability - Math.round(deterrent / 15), 0, 100) } : n
     ),
-    ethicalScore: clamp(campaign.ethicalScore - technique.ethicalCost, -100, 100),
-    alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 4, shadow: campaign.alignment.shadow + 4 },
+    ethicalScore: clamp(num(campaign.ethicalScore) - technique.ethicalCost, -100, 100),
+    alignment: {
+      ...campaign.alignment,
+      tyranny: num(campaign.alignment?.tyranny) + 4,
+      shadow: num(campaign.alignment?.shadow) + 4,
+    },
     markusBriefing: `${prisoner.name} was made an example before the Imperium — ${prisoner.originNationName} will not soon forget the spectacle.`,
   };
   state = recordDeed(state, 'execution', `Made an example of ${prisoner.name}.`);
