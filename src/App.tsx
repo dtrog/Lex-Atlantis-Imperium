@@ -823,7 +823,7 @@ export default function App() {
                 : null
           : null;
       const fighter =
-        madchen && unterkind
+        madchen
           ? {
               kind: 'madchen' as const,
               id: madchen.id,
@@ -846,8 +846,12 @@ export default function App() {
         return;
       }
       const victim =
-        fighter.kind === 'madchen' && unterkind
-          ? { kind: 'unterkind' as const, id: unterkind.id, name: unterkind.name }
+        fighter.kind === 'madchen'
+          ? {
+              kind: 'unterkind' as const,
+              id: unterkind?.id ?? 'arena_unterkind_orphan',
+              name: unterkind?.name ?? 'Unterkind Orphan',
+            }
           : undefined;
       const nation = campaign.nations[0];
       audioEngine.playSealStamp();
@@ -1198,6 +1202,32 @@ export default function App() {
                 {campaign.ethicalScore > 0 ? `+${campaign.ethicalScore}` : campaign.ethicalScore}
               </strong>
             </span>
+            {allowedTheaters.includes('skills') && (
+              <>
+                <span aria-hidden="true" className="text-[#3C4154]">·</span>
+                <button
+                  type="button"
+                  data-testid="hud-skills-shortcut"
+                  onClick={() => {
+                    audioEngine.playClick();
+                    setTheater('skills');
+                  }}
+                  title={
+                    campaign.skillPoints > 0
+                      ? `Open Skills & Advancement — spend ${campaign.skillPoints} Skill Points`
+                      : 'Open Skills & Advancement'
+                  }
+                  className={`px-1.5 py-0.5 rounded border transition-colors ${
+                    campaign.skillPoints > 0
+                      ? 'border-[#3DA68F]/60 bg-[#0F1E1B] text-[#7CE0C9] hover:border-[#3EE8D2]'
+                      : 'border-[#2E3142] bg-[#12141B] text-[#A4AEBF] hover:border-[#6B573C] hover:text-[#EAE1D0]'
+                  }`}
+                >
+                  <span className="mr-0.5">SP</span>
+                  <strong>{campaign.skillPoints}</strong>
+                </button>
+              </>
+            )}
             <span aria-hidden="true" className="text-[#3C4154]">·</span>
             <span
               title={

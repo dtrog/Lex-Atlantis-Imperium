@@ -864,3 +864,55 @@ test('Ludi Monstrorum fields a tier-2+ spliced slave against a chimeric horror',
   const outcome = buildCombatOutcome(won, campaign);
   assert.equal(outcome.dinariiEarned, 180, 'the Ludi Monstrorum purse is 180 DA');
 });
+
+test('a Mädchen can take her first blood against an arena-supplied Unterkind', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const heir = {
+    id: 'heir_madchen',
+    name: 'Livia Minor',
+    gender: 'female' as const,
+    stats: { might: 6, agility: 6, intellect: 5, charisma: 5, cunning: 5, resilience: 6 },
+    generation: 2,
+    bornCycle: 1,
+    ageCycles: 4,
+    parentSpouseName: 'Livia Vex',
+    inheritedTraitIds: [],
+    potentialStats: {},
+    doctrineFocus: 'Martial' as const,
+    isDesignatedHeir: false,
+    tutoringLevel: 1,
+    affinity: 70,
+    politicalStance: 'Civic Reform' as const,
+    autonomyMood: 'Harmonious' as const,
+    willingToJoinMission: false,
+    psyche: 100,
+    combatXp: 0,
+    combatLevel: 1,
+    madchen: { enrolled: true, trainingCycles: 2, graduated: false },
+  };
+  const campaign: CampaignState = {
+    ...base,
+    unterkind: [],
+    dynasty: { ...base.dynasty, heirs: [heir] },
+  };
+  const state = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign, {
+    spectator: true,
+    spectatorBout: {
+      category: 'unterkind_practice',
+      fighter: { kind: 'madchen', id: heir.id, name: heir.name, heirId: heir.id },
+      victim: { kind: 'unterkind', id: 'arena_unterkind_orphan', name: 'Unterkind Orphan' },
+    },
+  });
+  assert.equal(state.units.filter((u) => u.faction === 'player').length, 1, 'the Mädchen fights alone');
+  assert.ok(state.units.some((u) => u.id === 'enemy_bout_unterkind'), 'the supplied Unterkind is fielded');
+
+  const won = { ...state, phase: 'victory' as const };
+  const outcome = buildCombatOutcome(won, campaign);
+  assert.equal(outcome.dinariiEarned, BOUT_PURSES.unterkind_practice, 'the first-blood purse is paid');
+  const after = applyCombatOutcome(campaign, outcome);
+  assert.equal((after.unterkind ?? []).length, 0, 'the synthetic victim does not corrupt the roster');
+  assert.ok(
+    (after.remains ?? []).some((r) => r.name === 'Unterkind Orphan'),
+    'the body is queued for the Libitinarius'
+  );
+});

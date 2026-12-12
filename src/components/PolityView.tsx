@@ -4484,14 +4484,16 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       <button
                         type="button"
                         data-testid="arena-bout-unterkind"
-                        disabled={!unterkind}
+                        disabled={!unterkind && !madchen}
                         onClick={() => onLaunchSpectatorBout('unterkind_practice')}
                         title={
-                          madchen && unterkind
-                            ? `Ludi Unterkind: your Mädchen ${madchen.name} takes her first kill against ${unterkind.name}. Lethal for the child.`
+                          madchen
+                            ? unterkind
+                              ? `Ludi Unterkind: your Mädchen ${madchen.name} takes her first kill against ${unterkind.name}. Lethal for the child.`
+                              : `Ludi Unterkind: your Mädchen ${madchen.name} takes her first kill against an arena-branded Unterkind orphan. Lethal for the child.`
                             : unterkind
                               ? `Ludi Unterkind: ${unterkind.name} faces a Mädchen cadet's first kills. Lethal.`
-                              : 'No Unterkind children are branded. Sentence unfit heirs to the orphanage first.'
+                              : 'Enrol a daughter in the Atlantis Mädchen, or brand an unfit heir as Unterkind.'
                         }
                         className="w-full text-left rounded border border-[#8C4B7A] bg-[#1E1420] p-2.5 space-y-1 hover:bg-[#291C2D] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
                       >
@@ -4503,14 +4505,15 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         </div>
                         <p className="text-[10px] leading-snug text-[#C6BAA6]">
                           Orphans disqualified by the Eugenics standard, branded UNTERKIND, are loosed onto the
-                          sand. The Atlantis Mädchen practise their first kills upon them.
+                          sand. The Atlantis Mädchen practise their first kills upon them. If no branded
+                          Unterkind is in your orphanage, the arena supplies one for her first blood.
                         </p>
                         <div className="font-mono-num text-[10px] text-[#F5DBA0]">
-                          {madchen && unterkind
-                            ? `Your Mädchen ${madchen.name} vs ${unterkind.name}`
+                          {madchen
+                            ? `Your Mädchen ${madchen.name} vs ${unterkind?.name ?? 'an arena Unterkind orphan'}`
                             : unterkind
                               ? `Fighter: ${unterkind.name} (cadet takes the blade)`
-                              : 'Fighter: none — sentence an unfit heir to the orphanage'}
+                              : 'Fighter: none — enrol a Mädchen or brand an Unterkind'}
                         </div>
                       </button>
                       <button
