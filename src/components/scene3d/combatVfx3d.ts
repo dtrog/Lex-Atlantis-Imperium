@@ -16,7 +16,11 @@ export type VfxKind =
   | 'projectile'
   | 'hitBurst'
   | 'shockwave'
-  | 'callout';
+  | 'callout'
+  | 'clashSparks'
+  | 'groundDust'
+  | 'bloodMist'
+  | 'holoGlyph';
 
 export const VFX_ELEMENT_COLORS: Record<VfxElementTheme, number> = {
   physical: 0xf5dba0,
@@ -27,6 +31,21 @@ export const VFX_ELEMENT_COLORS: Record<VfxElementTheme, number> = {
   aether: 0x62e6cb,
   imperial: 0xe0b04e,
 };
+
+// Particle budgets per spawn call (power is clamped to 0.2..4 by the spawn methods).
+const CLASH_SPARK_MIN_COUNT = 8;
+const CLASH_SPARK_MAX_COUNT = 18;
+const CLASH_CORE_MIN_COUNT = 12;
+const CLASH_CORE_MAX_COUNT = 22;
+const CLASH_FAN_MIN_COUNT = 6;
+const CLASH_FAN_MAX_COUNT = 14;
+const DUST_MIN_COUNT = 6;
+const DUST_MAX_COUNT = 12;
+const BLOOD_MIN_COUNT = 8;
+const BLOOD_MAX_COUNT = 16;
+
+const DUST_COLOR = 0xd8c39a;
+const BLOOD_COLOR = 0x8f2430;
 
 export interface CombatVfxManagerOptions {
   maxActive?: number;
@@ -83,6 +102,41 @@ export interface FloatingCalloutOptions {
   duration?: number;
   riseDistance?: number;
   scale?: number;
+}
+
+export interface ClashSparksOptions {
+  position: Vec3Input;
+  element?: VfxElementTheme;
+  /** 0.2..4 — scales spark count, speed and flash size. Defaults to 1. */
+  power?: number;
+  /** Optional spray bias, typically the attacker's weapon travel direction. */
+  direction?: THREE.Vector3;
+}
+
+export interface WeaponClashOptions {
+  position: Vec3Input;
+  elementA?: VfxElementTheme;
+  elementB?: VfxElementTheme;
+  /** 0.2..4 — scales spark counts, fan speed and ring radius. Defaults to 1. */
+  power?: number;
+}
+
+export interface GroundDustOptions {
+  position: Vec3Input;
+  /** Outward puff radius in world units (0.2..8, default 1.3). */
+  radius?: number;
+}
+
+export interface BloodMistOptions {
+  position: Vec3Input;
+  /** 0.2..4 — scales droplet count and spray speed. Defaults to 1. */
+  power?: number;
+}
+
+export interface HoloGlyphPulseOptions {
+  position: Vec3Input;
+  /** Overrides the default cyan rune/ring tint. */
+  color?: number;
 }
 
 export interface VfxManagerStats {
@@ -158,15 +212,92 @@ interface CalloutVfxEntry extends ActiveVfxBase {
   riseDistance: number;
 }
 
+interface SparkParticleEntry extends ActiveVfxBase {
+  kind: 'clashSparks';
+  group: THREE.Group;
+  points: THREE.Points;
+  pointsMat: THREE.PointsMaterial;
+  posAttr: THREE.BufferAttribute;
+  positions: Float32Array;
+  velocities: Float32Array;
+  count: number;
+  gravity: number;
+  drag: number;
+  flashSprite: THREE.Sprite | null;
+  flashMat: THREE.SpriteMaterial | null;
+  flashScale: number;
+}
+
+interface SoftParticleEntry extends ActiveVfxBase {
+  kind: 'groundDust' | 'bloodMist';
+  points: THREE.Points;
+  pointsMat: THREE.PointsMaterial;
+  posAttr: THREE.BufferAttribute;
+  positions: Float32Array;
+  velocities: Float32Array;
+  count: number;
+  gravity: number;
+  drag: number;
+  baseSize: number;
+  sizeGrowth: number;
+  startOpacity: number;
+  fadePower: number;
+  floorY: number;
+}
+
+interface HoloGlyphVfxEntry extends ActiveVfxBase {
+  kind: 'holoGlyph';
+  ringMesh: THREE.Mesh;
+  ringMat: THREE.MeshBasicMaterial;
+  ringMaxScale: number;
+  glyphMesh: THREE.Mesh;
+  glyphMat: THREE.MeshBasicMaterial;
+  glyphMaxScale: number;
+}
+
 type ActiveVfxEntry =
   | SlashVfxEntry
   | ProjectileVfxEntry
   | HitBurstVfxEntry
   | ShockwaveVfxEntry
-  | CalloutVfxEntry;
+  | CalloutVfxEntry
+  | SparkParticleEntry
+  | SoftParticleEntry
+  | HoloGlyphVfxEntry;
+
+interface SparkBurstParams {
+  position: THREE.Vector3;
+  colorA: number;
+  /** Negative disables the second colour (single-tone burst). */
+  colorB: number;
+  count: number;
+  speed: number;
+  duration: number;
+  gravity: number;
+  size: number;
+  /** Flat, horizontal-biased fan instead of a full sphere burst. */
+  fan: boolean;
+  direction?: THREE.Vector3;
+  /** <= 0 skips the impact flash sprite. */
+  flashScale: number;
+  flashColor: number;
+}
 
 function finiteOr(val: number | undefined, fallback: number): number {
   return typeof val === 'number' && Number.isFinite(val) ? val : fallback;
+}
+
+function clampOr(
+  val: number | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  return Math.min(max, Math.max(min, finiteOr(val, fallback)));
+}
+
+function clampCount(count: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, Math.round(count)));
 }
 
 function assignVec3(target: THREE.Vector3, input: Vec3Input): THREE.Vector3 {
@@ -228,6 +359,82 @@ function buildCanvasCalloutTexture(
   return texture;
 }
 
+function buildSoftPuffTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  gradient.addColorStop(0.42, 'rgba(255, 255, 255, 0.55)');
+  gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 64, 64);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function buildRuneTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const cx = 64;
+  const cy = 64;
+  const outer = 54;
+  const inner = 30;
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+  ctx.lineWidth = 4;
+
+  // Hex seal
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const angle = (i / 6) * Math.PI * 2 - Math.PI / 2;
+    const x = cx + Math.cos(angle) * outer;
+    const y = cy + Math.sin(angle) * outer;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.stroke();
+
+  // Interlocking triangle rune
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i < 3; i++) {
+    const angle = (i / 3) * Math.PI * 2 - Math.PI / 2;
+    const x = cx + Math.cos(angle) * inner;
+    const y = cy + Math.sin(angle) * inner;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.stroke();
+
+  // Radial tick marks
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(angle) * (outer + 1), cy + Math.sin(angle) * (outer + 1));
+    ctx.lineTo(cx + Math.cos(angle) * (outer + 6), cy + Math.sin(angle) * (outer + 6));
+    ctx.stroke();
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 export class CombatVfxManager {
   private readonly scene: THREE.Scene;
   private readonly maxActive: number;
@@ -237,6 +444,11 @@ export class CombatVfxManager {
   private readonly slashGeo: THREE.TorusGeometry;
   private readonly projectileCoreGeo: THREE.OctahedronGeometry;
   private readonly shockwaveGeo: THREE.RingGeometry;
+  private readonly thinRingGeo: THREE.RingGeometry;
+  private readonly glyphPlaneGeo: THREE.PlaneGeometry;
+  // Shared soft-particle textures (impact flash, dust puff, holo rune). Null when headless.
+  private readonly softPuffTexture: THREE.Texture | null;
+  private readonly runeTexture: THREE.Texture | null;
 
   private readonly activeEffects: ActiveVfxEntry[] = [];
   private readonly trackedGeometries = new Set<THREE.BufferGeometry>();
@@ -247,6 +459,7 @@ export class CombatVfxManager {
   private readonly scratchVecA = new THREE.Vector3();
   private readonly scratchVecB = new THREE.Vector3();
   private readonly scratchColor = new THREE.Color();
+  private readonly scratchColor2 = new THREE.Color();
   private readonly pendingImpacts: Array<{
     onImpact?: () => void;
     spawnBurst: boolean;
@@ -272,6 +485,10 @@ export class CombatVfxManager {
     this.slashGeo = new THREE.TorusGeometry(0.82, 0.055, 6, 20, Math.PI * 0.85);
     this.projectileCoreGeo = new THREE.OctahedronGeometry(0.14, 0);
     this.shockwaveGeo = new THREE.RingGeometry(0.32, 0.52, 24);
+    this.thinRingGeo = new THREE.RingGeometry(0.86, 1, 40);
+    this.glyphPlaneGeo = new THREE.PlaneGeometry(1, 1);
+    this.softPuffTexture = buildSoftPuffTexture();
+    this.runeTexture = buildRuneTexture();
   }
 
   private resolveColor(element?: VfxElementTheme, color?: number): number {
@@ -538,6 +755,434 @@ export class CombatVfxManager {
     });
   }
 
+  spawnClashSparks(opts: ClashSparksOptions): void {
+    if (this.disposed) return;
+    const power = clampOr(opts.power, 1, 0.2, 4);
+    const color = this.resolveColor(opts.element, undefined);
+    const count = clampCount(
+      8 + 6 * power,
+      CLASH_SPARK_MIN_COUNT,
+      CLASH_SPARK_MAX_COUNT,
+    );
+    const position = assignVec3(this.scratchVecA, opts.position);
+
+    this.emitSparkBurst({
+      position,
+      colorA: color,
+      colorB: -1,
+      count,
+      speed: 2.4 + 2.6 * power,
+      duration: clampOr(0.35 + 0.1 * power, 0.5, 0.35, 0.7),
+      gravity: 6.5,
+      size: 0.2 + 0.05 * power,
+      fan: false,
+      direction: opts.direction,
+      flashScale: 0.75 + 0.3 * power,
+      flashColor: color,
+    });
+  }
+
+  spawnWeaponClash(opts: WeaponClashOptions): void {
+    if (this.disposed) return;
+    const power = clampOr(opts.power, 1, 0.2, 4);
+    const colorA = VFX_ELEMENT_COLORS[opts.elementA ?? 'physical'];
+    const colorB = VFX_ELEMENT_COLORS[opts.elementB ?? 'volt'];
+    const position = assignVec3(this.scratchVecA, opts.position);
+
+    // One interleaved two-tone spark buffer + one thin horizontal fan buffer,
+    // both produced by the shared spark primitive (no duplicate buffer code).
+    this.emitSparkBurst({
+      position,
+      colorA,
+      colorB,
+      count: clampCount(
+        12 + 7 * power,
+        CLASH_CORE_MIN_COUNT,
+        CLASH_CORE_MAX_COUNT,
+      ),
+      speed: 3.2 + 2.8 * power,
+      duration: clampOr(0.4 + 0.08 * power, 0.5, 0.4, 0.7),
+      gravity: 5.8,
+      size: 0.22 + 0.04 * power,
+      fan: false,
+      flashScale: 0.9 + 0.35 * power,
+      flashColor: colorA,
+    });
+
+    this.emitSparkBurst({
+      position,
+      colorA,
+      colorB,
+      count: clampCount(
+        6 + 4 * power,
+        CLASH_FAN_MIN_COUNT,
+        CLASH_FAN_MAX_COUNT,
+      ),
+      speed: 4.4 + 2.2 * power,
+      duration: clampOr(0.28 + 0.05 * power, 0.35, 0.28, 0.5),
+      gravity: 3.2,
+      size: 0.16,
+      fan: true,
+      flashScale: 0,
+      flashColor: colorB,
+    });
+
+    this.spawnShockwaveRing({
+      position,
+      color: colorB,
+      maxRadius: 0.8 + 0.7 * power,
+      duration: clampOr(0.3 + 0.05 * power, 0.35, 0.3, 0.5),
+    });
+  }
+
+  spawnGroundDust(opts: GroundDustOptions): void {
+    if (this.disposed) return;
+    const radius = clampOr(opts.radius, 1.3, 0.2, 8);
+    const count = clampCount(
+      5 + radius * 2.5,
+      DUST_MIN_COUNT,
+      DUST_MAX_COUNT,
+    );
+    const position = assignVec3(this.scratchVecA, opts.position);
+    const ox = position.x;
+    const oy = position.y;
+    const oz = position.z;
+
+    const positions = new Float32Array(count * 3);
+    const velocities = new Float32Array(count * 3);
+    const spread = 0.9 + radius * 0.55;
+
+    for (let i = 0; i < count; i++) {
+      const idx = i * 3;
+      const angle = (i / count) * Math.PI * 2 + (i % 3) * 0.42;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const offset = radius * (0.12 + Math.random() * 0.2);
+      positions[idx] = ox + cos * offset;
+      positions[idx + 1] = oy + 0.05 + Math.random() * 0.12;
+      positions[idx + 2] = oz + sin * offset;
+
+      const spd = spread * (0.6 + Math.random() * 0.6);
+      velocities[idx] = cos * spd;
+      velocities[idx + 1] = 0.35 + Math.random() * 0.45;
+      velocities[idx + 2] = sin * spd;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    const posAttr = new THREE.BufferAttribute(positions, 3);
+    geo.setAttribute('position', posAttr);
+
+    const material = new THREE.PointsMaterial({
+      color: DUST_COLOR,
+      size: 0.45 + radius * 0.15,
+      map: this.softPuffTexture,
+      transparent: true,
+      opacity: 0.5,
+      blending: THREE.NormalBlending,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+
+    const points = new THREE.Points(geo, material);
+    points.name = 'vfx_ground_dust';
+
+    this.registerEntry({
+      kind: 'groundDust',
+      object: points,
+      elapsed: 0,
+      duration: 0.9,
+      geometries: [geo],
+      materials: [material],
+      textures: [],
+      points,
+      pointsMat: material,
+      posAttr,
+      positions,
+      velocities,
+      count,
+      gravity: 0.6,
+      drag: 1.4,
+      baseSize: 0.45 + radius * 0.15,
+      sizeGrowth: 1.8,
+      startOpacity: 0.5,
+      fadePower: 1.6,
+      floorY: oy + 0.02,
+    });
+  }
+
+  spawnBloodMist(opts: BloodMistOptions): void {
+    if (this.disposed) return;
+    const power = clampOr(opts.power, 1, 0.2, 4);
+    const count = clampCount(
+      6 + 6 * power,
+      BLOOD_MIN_COUNT,
+      BLOOD_MAX_COUNT,
+    );
+    const position = assignVec3(this.scratchVecA, opts.position);
+    const ox = position.x;
+    const oy = position.y;
+    const oz = position.z;
+
+    const positions = new Float32Array(count * 3);
+    const velocities = new Float32Array(count * 3);
+    const speed = 1.6 + 1.2 * power;
+
+    for (let i = 0; i < count; i++) {
+      const idx = i * 3;
+      const angle = Math.random() * Math.PI * 2;
+      const elev = 0.2 + Math.random() * 0.9;
+      const spd = speed * (0.5 + Math.random() * 0.7);
+      positions[idx] = ox;
+      positions[idx + 1] = oy;
+      positions[idx + 2] = oz;
+      velocities[idx] = Math.cos(angle) * spd;
+      velocities[idx + 1] = elev * spd;
+      velocities[idx + 2] = Math.sin(angle) * spd;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    const posAttr = new THREE.BufferAttribute(positions, 3);
+    geo.setAttribute('position', posAttr);
+
+    const material = new THREE.PointsMaterial({
+      color: BLOOD_COLOR,
+      size: 0.12 + 0.02 * power,
+      map: this.softPuffTexture,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.NormalBlending,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+
+    const points = new THREE.Points(geo, material);
+    points.name = 'vfx_blood_mist';
+
+    this.registerEntry({
+      kind: 'bloodMist',
+      object: points,
+      elapsed: 0,
+      duration: clampOr(0.4 + 0.1 * power, 0.5, 0.4, 0.7),
+      geometries: [geo],
+      materials: [material],
+      textures: [],
+      points,
+      pointsMat: material,
+      posAttr,
+      positions,
+      velocities,
+      count,
+      gravity: 9,
+      drag: 0.35,
+      baseSize: 0.12 + 0.02 * power,
+      sizeGrowth: 0.5,
+      startOpacity: 0.78,
+      fadePower: 1.2,
+      floorY: -1e9,
+    });
+  }
+
+  spawnHoloGlyphPulse(opts: HoloGlyphPulseOptions): void {
+    if (this.disposed) return;
+    const color = this.resolveColor('volt', opts.color);
+    const duration = 0.6;
+    const position = assignVec3(this.scratchVecA, opts.position);
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ringMesh = new THREE.Mesh(this.thinRingGeo, ringMat);
+    ringMesh.name = 'vfx_holo_glyph_ring';
+    ringMesh.rotation.x = -Math.PI / 2;
+    ringMesh.position.set(position.x, position.y + 0.02, position.z);
+    ringMesh.scale.setScalar(0.4);
+
+    const glyphMat = new THREE.MeshBasicMaterial({
+      color,
+      map: this.runeTexture,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const glyphMesh = new THREE.Mesh(this.glyphPlaneGeo, glyphMat);
+    glyphMesh.name = 'vfx_holo_glyph_rune';
+    glyphMesh.rotation.x = -Math.PI / 2;
+    glyphMesh.rotation.z = Math.random() * Math.PI * 2;
+    glyphMesh.position.set(position.x, position.y + 0.03, position.z);
+    glyphMesh.scale.setScalar(0.6);
+
+    const group = new THREE.Group();
+    group.name = 'vfx_holo_glyph_pulse';
+    group.add(ringMesh);
+    group.add(glyphMesh);
+
+    this.registerEntry({
+      kind: 'holoGlyph',
+      object: group,
+      elapsed: 0,
+      duration,
+      geometries: [],
+      materials: [ringMat, glyphMat],
+      textures: [],
+      ringMesh,
+      ringMat,
+      ringMaxScale: 1.7,
+      glyphMesh,
+      glyphMat,
+      glyphMaxScale: 1.5,
+    });
+  }
+
+  private emitSparkBurst(params: SparkBurstParams): void {
+    const duration = Math.min(30, Math.max(0.05, params.duration));
+    const count = Math.max(1, Math.floor(params.count));
+    const ox = Number.isFinite(params.position.x) ? params.position.x : 0;
+    const oy = Number.isFinite(params.position.y) ? params.position.y : 0;
+    const oz = Number.isFinite(params.position.z) ? params.position.z : 0;
+    const speed = Math.max(0.05, params.speed);
+    const gravity = Number.isFinite(params.gravity) ? params.gravity : 6;
+    const size = Math.max(0.02, params.size);
+    const direction = params.direction;
+
+    let dirX = 0;
+    let dirY = 0;
+    let dirZ = 0;
+    let hasDirection = false;
+    let baseAngle = 0;
+    if (direction) {
+      const len = Math.hypot(direction.x, direction.y, direction.z);
+      if (len > 1e-4) {
+        dirX = direction.x / len;
+        dirY = direction.y / len;
+        dirZ = direction.z / len;
+        hasDirection = true;
+        baseAngle = Math.atan2(dirZ, dirX);
+      }
+    }
+
+    const twoTone = params.colorB >= 0 && params.colorB !== params.colorA;
+    this.scratchColor.setHex(params.colorA);
+    const ar = this.scratchColor.r;
+    const ag = this.scratchColor.g;
+    const ab = this.scratchColor.b;
+    let br = ar;
+    let bg = ag;
+    let bb = ab;
+    if (twoTone) {
+      this.scratchColor2.setHex(params.colorB);
+      br = this.scratchColor2.r;
+      bg = this.scratchColor2.g;
+      bb = this.scratchColor2.b;
+    }
+
+    const positions = new Float32Array(count * 3);
+    const velocities = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+
+    for (let i = 0; i < count; i++) {
+      const idx = i * 3;
+      positions[idx] = ox;
+      positions[idx + 1] = oy;
+      positions[idx + 2] = oz;
+
+      const angle = params.fan
+        ? baseAngle + (Math.random() - 0.5) * 1.9
+        : Math.random() * Math.PI * 2;
+      const elev = params.fan
+        ? 0.02 + Math.random() * 0.12
+        : 0.15 + Math.random() * 0.85;
+      const spd = speed * (0.45 + Math.random() * 0.75);
+
+      let vx = Math.cos(angle) * spd;
+      let vy = elev * spd;
+      let vz = Math.sin(angle) * spd;
+      if (hasDirection) {
+        vx += dirX * speed * 0.85;
+        vy += dirY * speed * 0.85;
+        vz += dirZ * speed * 0.85;
+      }
+      velocities[idx] = vx;
+      velocities[idx + 1] = vy;
+      velocities[idx + 2] = vz;
+
+      const useB = twoTone && i % 2 === 1;
+      colors[idx] = useB ? br : ar;
+      colors[idx + 1] = useB ? bg : ag;
+      colors[idx + 2] = useB ? bb : ab;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    const posAttr = new THREE.BufferAttribute(positions, 3);
+    geo.setAttribute('position', posAttr);
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const pointsMat = new THREE.PointsMaterial({
+      size,
+      map: this.softPuffTexture,
+      transparent: true,
+      opacity: 1,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      vertexColors: true,
+      sizeAttenuation: true,
+    });
+
+    const points = new THREE.Points(geo, pointsMat);
+    points.name = 'vfx_clash_sparks';
+
+    const group = new THREE.Group();
+    group.name = 'vfx_clash_spark_burst';
+    group.add(points);
+
+    let flashSprite: THREE.Sprite | null = null;
+    let flashMat: THREE.SpriteMaterial | null = null;
+    const flashScale = Math.max(0, params.flashScale);
+    if (flashScale > 0) {
+      flashMat = new THREE.SpriteMaterial({
+        map: this.softPuffTexture,
+        color: params.flashColor,
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      flashSprite = new THREE.Sprite(flashMat);
+      flashSprite.name = 'vfx_clash_flash';
+      flashSprite.position.set(ox, oy, oz);
+      flashSprite.scale.set(flashScale, flashScale, 1);
+      group.add(flashSprite);
+    }
+
+    this.registerEntry({
+      kind: 'clashSparks',
+      object: group,
+      elapsed: 0,
+      duration,
+      geometries: [geo],
+      materials: flashMat ? [pointsMat, flashMat] : [pointsMat],
+      textures: [],
+      group,
+      points,
+      pointsMat,
+      posAttr,
+      positions,
+      velocities,
+      count,
+      gravity,
+      drag: 0.6,
+      flashSprite,
+      flashMat,
+      flashScale,
+    });
+  }
+
   spawnFloatingCallout(opts: FloatingCalloutOptions): void {
     if (this.disposed) return;
     const colorHex = opts.color ?? '#F5DBA0';
@@ -692,6 +1337,67 @@ export class CombatVfxManager {
         const rise = entry.riseDistance * (reducedMotion ? 0.35 : 1.0);
         entry.sprite.position.y = entry.startY + rise * p;
         entry.material.opacity = Math.max(0, p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3);
+      } else if (entry.kind === 'clashSparks') {
+        const drag = 1 - Math.min(0.9, entry.drag * clampedDt);
+        for (let k = 0; k < entry.count; k++) {
+          const idx = k * 3;
+          entry.velocities[idx] *= drag;
+          entry.velocities[idx + 1] =
+            (entry.velocities[idx + 1] - entry.gravity * clampedDt * motionAmp) *
+            drag;
+          entry.velocities[idx + 2] *= drag;
+          entry.positions[idx] += entry.velocities[idx] * clampedDt * motionAmp;
+          entry.positions[idx + 1] +=
+            entry.velocities[idx + 1] * clampedDt * motionAmp;
+          entry.positions[idx + 2] +=
+            entry.velocities[idx + 2] * clampedDt * motionAmp;
+        }
+        entry.posAttr.needsUpdate = true;
+        entry.pointsMat.opacity = Math.max(0, 1 - p);
+        if (entry.flashSprite && entry.flashMat) {
+          const flashP = Math.min(1, p * 2.4);
+          const flashScale = entry.flashScale * (0.55 + 0.9 * flashP);
+          entry.flashSprite.scale.set(flashScale, flashScale, 1);
+          entry.flashMat.opacity = Math.max(
+            0,
+            0.95 * (1 - flashP) * (1 - flashP),
+          );
+        }
+      } else if (entry.kind === 'groundDust' || entry.kind === 'bloodMist') {
+        const drag = 1 - Math.min(0.9, entry.drag * clampedDt);
+        for (let k = 0; k < entry.count; k++) {
+          const idx = k * 3;
+          entry.velocities[idx] *= drag;
+          entry.velocities[idx + 1] =
+            (entry.velocities[idx + 1] - entry.gravity * clampedDt) * drag;
+          entry.velocities[idx + 2] *= drag;
+          entry.positions[idx] += entry.velocities[idx] * clampedDt * motionAmp;
+          entry.positions[idx + 1] +=
+            entry.velocities[idx + 1] * clampedDt * motionAmp;
+          entry.positions[idx + 2] +=
+            entry.velocities[idx + 2] * clampedDt * motionAmp;
+          if (entry.positions[idx + 1] < entry.floorY) {
+            entry.positions[idx + 1] = entry.floorY;
+            entry.velocities[idx + 1] = 0;
+          }
+        }
+        entry.posAttr.needsUpdate = true;
+        entry.pointsMat.size =
+          entry.baseSize * (1 + entry.sizeGrowth * p);
+        entry.pointsMat.opacity = Math.max(
+          0,
+          entry.startOpacity * Math.pow(1 - p, entry.fadePower),
+        );
+      } else if (entry.kind === 'holoGlyph') {
+        const ringScale = 0.4 + (entry.ringMaxScale - 0.4) * p;
+        entry.ringMesh.scale.setScalar(ringScale);
+        entry.ringMat.opacity = Math.max(0, 0.9 * (1 - p));
+        const glyphP = Math.min(1, p * 3);
+        entry.glyphMesh.scale.setScalar(
+          0.6 + (entry.glyphMaxScale - 0.6) * glyphP,
+        );
+        entry.glyphMesh.rotation.z += clampedDt * 0.8 * motionAmp;
+        entry.glyphMat.opacity = Math.max(0, 0.85 * (1 - glyphP));
       }
 
       if (entry.elapsed >= entry.duration) {
@@ -727,6 +1433,10 @@ export class CombatVfxManager {
       hitBurst: 0,
       shockwave: 0,
       callout: 0,
+      clashSparks: 0,
+      groundDust: 0,
+      bloodMist: 0,
+      holoGlyph: 0,
     };
     for (let i = 0; i < this.activeEffects.length; i++) {
       activeByType[this.activeEffects[i].kind]++;
@@ -769,6 +1479,16 @@ export class CombatVfxManager {
     this.slashGeo.dispose();
     this.projectileCoreGeo.dispose();
     this.shockwaveGeo.dispose();
-    this.disposedResources += 3;
+    this.thinRingGeo.dispose();
+    this.glyphPlaneGeo.dispose();
+    this.disposedResources += 5;
+    if (this.softPuffTexture) {
+      this.softPuffTexture.dispose();
+      this.disposedResources++;
+    }
+    if (this.runeTexture) {
+      this.runeTexture.dispose();
+      this.disposedResources++;
+    }
   }
 }

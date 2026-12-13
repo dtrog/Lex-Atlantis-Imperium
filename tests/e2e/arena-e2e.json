@@ -1,0 +1,84 @@
+{
+  "timestamp": "2026-12-13T05:34:59.537Z",
+  "swiftshader": true,
+  "totalDurationMs": 91169,
+  "total": 5,
+  "passed": 5,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "r1_tactical_anim": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    },
+    "r2_world3d_anim": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    "baseline_interaction": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "T1-F1-04",
+      "tier": 1,
+      "feature": "F1",
+      "track": "r1_tactical_anim",
+      "name": "Gladiator Games renders animated Murmillo, Retiarius, and Arena Lion in CombatArena3D",
+      "status": "passed",
+      "durationMs": 24613,
+      "error": null
+    },
+    {
+      "id": "T1-F7-02",
+      "tier": 1,
+      "feature": "F7",
+      "track": "r2_world3d_anim",
+      "name": "Gladiator Arena Fight renders animated articulated gladiators and Arena Lion",
+      "status": "passed",
+      "durationMs": 22120,
+      "error": null
+    },
+    {
+      "id": "T1-F9-02",
+      "tier": 1,
+      "feature": "F9",
+      "track": "r2_world3d_anim",
+      "name": "Gladiator Arena Fight produces dynamic duel VFX variance across frames",
+      "status": "passed",
+      "durationMs": 8659,
+      "error": null
+    },
+    {
+      "id": "T1-F12-01",
+      "tier": 1,
+      "feature": "F12",
+      "track": "r2_world3d_anim",
+      "name": "Gladiator Arena Fight preset animates duel clash across frames",
+      "status": "passed",
+      "durationMs": 22753,
+      "error": null
+    },
+    {
+      "id": "T1-F12-04",
+      "tier": 1,
+      "feature": "F12",
+      "track": "baseline_interaction",
+      "name": "Gladiator Arena AP prompt from 3D World launches CombatArena3D Roman Gladiator Games",
+      "status": "passed",
+      "durationMs": 11870,
+      "error": null
+    }
+  ]
+}

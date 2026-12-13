@@ -64,6 +64,14 @@ export interface HumanoidRigOptions {
   isHologram?: boolean;
   weaponKind?: RigWeaponKind;
   hasShield?: boolean;
+  /** Multiplies weapon dimensions only (never the arm/body); clamped to [0.4, 1.9] so long hafts stay above the floor. */
+  weaponScale?: number;
+  /** Overrides the weapon's accent colour (blade / energy / crystal / blade glow). */
+  weaponAccent?: number;
+  /** Scales emissive and flame/energy effect strength; 0 disables additive glows. */
+  weaponGlow?: number;
+  /** Overrides the scutum painted-panel accent colour. */
+  shieldAccent?: number;
   crestStyle?: CrestStyle;
   doctrineFocus?: 'Martial' | 'Jurisprudence' | 'Intrigue' | 'Commerce' | string;
   madchenEnrolled?: boolean;
@@ -104,6 +112,8 @@ export interface ArticulatedRigParts {
   cloak?: THREE.Group;
   shield?: THREE.Group;
   weapon?: THREE.Group;
+  /** Named 'weapon_tip'; sits at the striking tip of the weapon for VFX/anim sampling. */
+  weaponTip?: THREE.Object3D;
   halo?: THREE.Object3D;
   tail?: THREE.Group;
   /** Ordered [FrontLeft, FrontRight, BackLeft, BackRight] */
@@ -548,151 +558,756 @@ function registerMaterialsAndCreateDispose(
   return { materials, baseEmissive, baseMaterialState, dispose };
 }
 
-function buildWeaponGroup(
-  weaponKind: RigWeaponKind,
+interface WeaponBuildOptions {
+  s: number;
+  armorMat: THREE.MeshStandardMaterial;
+  weaponColorOverride?: number;
+  weaponEmissiveOverride?: number;
+  themeAccent?: number;
+  isHologram: boolean;
+  holoMat?: THREE.MeshStandardMaterial;
+  weaponScale: number;
+  weaponAccent?: number;
+  weaponGlow: number;
+}
+
+interface WeaponBuildResult {
+  group: THREE.Group;
+  tip: THREE.Object3D;
+}
+
+function sanitizeColor(value: number | undefined): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+  return Math.max(0, Math.min(0xffffff, Math.round(value)));
+}
+
+function clampFinite(
+  value: number | undefined,
+  min: number,
+  max: number,
+  fallback: number,
+): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
+
+/**
+ * Builds a low-poly curved band (annular sector) standing upright:
+ * +Y is height, +Z is the tangential width and -X is the convex face.
+ * Used for the scutum body/rim/panel so every piece shares the same curve.
+ */
+function buildScutumBandGeometry(
+  radius: number,
+  thickness: number,
+  halfAngle: number,
+  height: number,
+  segments = 10,
+): THREE.ExtrudeGeometry {
+  const shape = new THREE.Shape();
+  const a0 = Math.PI - halfAngle;
+  const a1 = Math.PI + halfAngle;
+  for (let i = 0; i <= segments; i += 1) {
+    const a = a0 + ((a1 - a0) * i) / segments;
+    const x = Math.cos(a) * radius;
+    const y = Math.sin(a) * radius;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  const inner = radius - thickness;
+  for (let i = 0; i <= segments; i += 1) {
+    const a = a1 - ((a1 - a0) * i) / segments;
+    shape.lineTo(Math.cos(a) * inner, Math.sin(a) * inner);
+  }
+  shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: height,
+    bevelEnabled: false,
+    curveSegments: 1,
+  });
+  geometry.translate(0, 0, -height / 2);
+  geometry.rotateX(Math.PI / 2);
+  geometry.translate(radius, 0, 0);
+  return geometry;
+}
+
+/**
+ * Roman scutum: curved body, gold rim bands, painted emissive panel,
+ * central gold boss, corner studs and an inner grip bar.
+ * All dimensions derive from the rig scale `s`.
+ */
+function buildScutumShield(
   s: number,
   armorMat: THREE.MeshStandardMaterial,
-  weaponColorOverride?: number,
-  weaponEmissiveOverride?: number,
-  themeAccent?: number,
-  isHologram = false,
+  shieldAccent: number | undefined,
+  themeAccent: number | undefined,
+  isHologram: boolean,
   holoMat?: THREE.MeshStandardMaterial,
-): THREE.Group | undefined {
+): THREE.Group {
+  const shield = new THREE.Group();
+  shield.name = 'shield';
+  shield.position.set(-0.07 * s, -0.22 * s, 0.08 * s);
+
+  const hologramMat = isHologram ? holoMat : undefined;
+  const accent =
+    sanitizeColor(shieldAccent) ?? sanitizeColor(themeAccent) ?? 0xff9442;
+  const bodyMat =
+    hologramMat ??
+    new THREE.MeshStandardMaterial({
+      color: 0x6f4b26,
+      roughness: 0.56,
+      metalness: 0.34,
+      side: THREE.DoubleSide,
+    });
+  const panelMat =
+    hologramMat ??
+    new THREE.MeshStandardMaterial({
+      color: accent,
+      emissive: accent,
+      emissiveIntensity: 0.45,
+      roughness: 0.48,
+      metalness: 0.3,
+      side: THREE.DoubleSide,
+    });
+
+  const radius = 0.26 * s;
+  const halfAngle = 0.72;
+  const height = 0.5 * s;
+  const thickness = 0.032 * s;
+
+  const body = new THREE.Mesh(
+    buildScutumBandGeometry(radius, thickness, halfAngle, height, 10),
+    bodyMat,
+  );
+  shield.add(body);
+
+  const rimHeight = 0.036 * s;
+  for (const sy of [-1, 1]) {
+    const rim = new THREE.Mesh(
+      buildScutumBandGeometry(
+        radius + 0.008 * s,
+        thickness + 0.01 * s,
+        halfAngle + 0.02,
+        rimHeight,
+        10,
+      ),
+      armorMat,
+    );
+    rim.position.y = sy * (height / 2 - rimHeight / 2);
+    shield.add(rim);
+  }
+
+  const edgeX = radius * (1 - Math.cos(halfAngle)) + 0.012 * s;
+  const edgeZ = radius * Math.sin(halfAngle);
+  for (const side of [-1, 1]) {
+    const edge = new THREE.Mesh(
+      new THREE.BoxGeometry(0.05 * s, height + 0.012 * s, 0.042 * s),
+      armorMat,
+    );
+    edge.position.set(edgeX, 0, side * edgeZ);
+    edge.rotation.y = Math.PI + side * halfAngle;
+    shield.add(edge);
+  }
+
+  const panel = new THREE.Mesh(
+    buildScutumBandGeometry(radius, 0.01 * s, halfAngle * 0.78, height * 0.6, 8),
+    panelMat,
+  );
+  panel.position.x = -0.008 * s;
+  shield.add(panel);
+
+  const boss = new THREE.Mesh(
+    new THREE.SphereGeometry(0.078 * s, 10, 8),
+    armorMat,
+  );
+  boss.scale.set(0.45, 1, 1);
+  boss.position.x = -0.028 * s;
+  shield.add(boss);
+
+  const bossRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.088 * s, 0.012 * s, 6, 16),
+    armorMat,
+  );
+  bossRing.rotation.y = Math.PI / 2;
+  bossRing.position.x = -0.012 * s;
+  shield.add(bossRing);
+
+  for (const sy of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const stud = new THREE.Mesh(
+        new THREE.SphereGeometry(0.018 * s, 6, 5),
+        armorMat,
+      );
+      stud.position.set(
+        edgeX * 0.82,
+        sy * (height / 2 - 0.06 * s),
+        sz * edgeZ * 0.78,
+      );
+      shield.add(stud);
+    }
+  }
+
+  const handle = new THREE.Mesh(
+    new THREE.BoxGeometry(0.04 * s, 0.036 * s, 0.22 * s),
+    bodyMat,
+  );
+  handle.position.set(0.06 * s, -0.02 * s, 0);
+  shield.add(handle);
+
+  return shield;
+}
+
+function buildWeaponGroup(
+  weaponKind: RigWeaponKind,
+  options: WeaponBuildOptions,
+): WeaponBuildResult | undefined {
   if (weaponKind === 'none') return undefined;
+
+  const { s, armorMat, isHologram, holoMat } = options;
+  const u = s * clampFinite(options.weaponScale, 0.4, 1.9, 1);
+  const glow = clampFinite(options.weaponGlow, 0, 2.5, 1);
+  const weaponColorOverride = sanitizeColor(options.weaponColorOverride);
+  const weaponEmissiveOverride = sanitizeColor(options.weaponEmissiveOverride);
+  const themeAccent = sanitizeColor(options.themeAccent);
+  const weaponAccent = sanitizeColor(options.weaponAccent);
+  const hologramMat = isHologram ? holoMat : undefined;
 
   const weapGroup = new THREE.Group();
   weapGroup.name = 'weapon_arm';
   weapGroup.position.set(0, -0.36 * s, 0.06 * s);
 
-  const makeWeaponMat = (
+  // Tip anchor sits inside the weapon group so it follows every pose.
+  const tip = new THREE.Object3D();
+  tip.name = 'weapon_tip';
+  weapGroup.add(tip);
+
+  const weaponMat = (
     defaultColor: number,
     defaultEmissive: number,
     emissiveIntensity: number,
     roughness = 0.28,
     metalness = 0.72,
-  ) => {
-    if (isHologram && holoMat) return holoMat;
+    side: THREE.Side = THREE.FrontSide,
+  ): THREE.MeshStandardMaterial => {
+    if (hologramMat) return hologramMat;
     return new THREE.MeshStandardMaterial({
       color: weaponColorOverride ?? defaultColor,
       emissive: weaponEmissiveOverride ?? defaultEmissive,
       emissiveIntensity,
       roughness,
       metalness,
+      side,
     });
   };
 
+  const leatherMat = (): THREE.MeshStandardMaterial => {
+    if (hologramMat) return hologramMat;
+    return new THREE.MeshStandardMaterial({
+      color: weaponColorOverride ?? 0x33231a,
+      roughness: 0.86,
+      metalness: 0.06,
+    });
+  };
+
+  const woodMat = (): THREE.MeshStandardMaterial => {
+    if (hologramMat) return hologramMat;
+    return new THREE.MeshStandardMaterial({
+      color: weaponColorOverride ?? 0x5a3c22,
+      roughness: 0.62,
+      metalness: 0.28,
+    });
+  };
+
+  const glowMat = (
+    color: number,
+    opacity: number,
+  ): THREE.Material => {
+    if (hologramMat) return hologramMat;
+    return new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+  };
+
+  // Extrudes a 2D shape in base units, scales to `u`, then optionally yaws it
+  // so blade flats face local +X (towards the combat camera after rig yaw).
+  const extrudeShape = (
+    shape: THREE.Shape,
+    depth: number,
+    rotationY = 0,
+    curveSegments = 6,
+  ): THREE.BufferGeometry => {
+    const geometry = new THREE.ExtrudeGeometry(shape, {
+      depth,
+      bevelEnabled: false,
+      curveSegments,
+    });
+    geometry.translate(0, 0, -depth / 2);
+    geometry.scale(u, u, u);
+    if (rotationY !== 0) geometry.rotateY(rotationY);
+    return geometry;
+  };
+
   if (weaponKind === 'sword') {
-    const bladeMat = makeWeaponMat(
-      themeAccent ?? 0xff9442,
-      weaponEmissiveOverride ?? 0xe8531e,
-      1.3,
+    const accent = weaponAccent ?? themeAccent ?? 0xff9442;
+    const bladeMat = weaponMat(
+      accent,
+      weaponEmissiveOverride ?? 0xd8400f,
+      0.85 + glow * 0.35,
       0.24,
-      0.7,
+      0.72,
+      THREE.DoubleSide,
     );
-    const hilt = new THREE.Mesh(
-      new THREE.BoxGeometry(0.14 * s, 0.03 * s, 0.09 * s),
-      armorMat,
-    );
+    const fullerMat = weaponMat(0xffd9a8, 0xff8a2a, 1.1 + glow * 0.35, 0.2, 0.6);
+
+    // Tapered leaf blade (gladius) built from a 2D outline.
+    const bladeShape = new THREE.Shape();
+    bladeShape.moveTo(0, 0);
+    bladeShape.lineTo(0.018, 0.03);
+    bladeShape.lineTo(0.04, 0.12);
+    bladeShape.lineTo(0.036, 0.34);
+    bladeShape.lineTo(0.01, 0.545);
+    bladeShape.lineTo(0, 0.6);
+    bladeShape.lineTo(-0.01, 0.545);
+    bladeShape.lineTo(-0.036, 0.34);
+    bladeShape.lineTo(-0.04, 0.12);
+    bladeShape.lineTo(-0.018, 0.03);
+    bladeShape.closePath();
+
     const blade = new THREE.Mesh(
-      new THREE.BoxGeometry(0.04 * s, 0.56 * s, 0.07 * s),
+      extrudeShape(bladeShape, 0.024, -Math.PI / 2),
       bladeMat,
     );
-    blade.position.set(0, 0.25 * s, 0);
-    weapGroup.add(hilt, blade);
-    weapGroup.rotation.x = Math.PI * 0.32;
-  } else if (weaponKind === 'trident') {
-    const tipMat = makeWeaponMat(0x3ee8d2, 0x22ccb8, 1.4, 0.2, 0.75);
-    const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.02 * s, 0.02 * s, 0.92 * s, 6),
+    blade.position.set(0, 0.04 * u, 0);
+
+    const fuller = new THREE.Mesh(
+      new THREE.BoxGeometry(0.02 * u, 0.44 * u, 0.016 * u),
+      fullerMat,
+    );
+    fuller.position.set(0, 0.32 * u, 0);
+
+    const guard = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06 * u, 0.042 * u, 0.17 * u),
       armorMat,
     );
-    shaft.position.set(0, 0.28 * s, 0);
-    const crossbar = new THREE.Mesh(
-      new THREE.BoxGeometry(0.2 * s, 0.03 * s, 0.03 * s),
-      tipMat,
+    guard.position.set(0, 0.02 * u, 0);
+
+    const grip = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.019 * u, 0.021 * u, 0.18 * u, 8),
+      leatherMat(),
     );
-    crossbar.position.set(0, 0.72 * s, 0);
-    weapGroup.add(shaft, crossbar);
-    for (const px of [-0.08, 0, 0.08]) {
-      const prong = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.012 * s, 0.008 * s, 0.18 * s, 5),
-        tipMat,
+    grip.position.set(0, -0.1 * u, 0);
+
+    const pommel = new THREE.Mesh(
+      new THREE.SphereGeometry(0.032 * u, 8, 6),
+      armorMat,
+    );
+    pommel.scale.set(1, 0.8, 1);
+    pommel.position.set(0, -0.205 * u, 0);
+
+    weapGroup.add(blade, fuller, guard, grip, pommel);
+
+    for (let i = 0; i < 3; i += 1) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.021 * u, 0.004 * u, 5, 8),
+        armorMat,
       );
-      prong.position.set(px * s, 0.82 * s, 0);
-      weapGroup.add(prong);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(0, (-0.16 + i * 0.06) * u, 0);
+      weapGroup.add(ring);
     }
-    weapGroup.rotation.x = 0.5;
-  } else if (weaponKind === 'halberd') {
-    const bladeMat = makeWeaponMat(0xd4a44a, 0x3a2a10, 0.25, 0.3, 0.85);
-    const pole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.022 * s, 0.025 * s, 1.08 * s, 6),
-      armorMat,
+
+    if (glow > 0.01) {
+      const flameMat = glowMat(0xffa347, 0.3 + glow * 0.18);
+      for (let i = 0; i < 4; i += 1) {
+        const flame = new THREE.Mesh(
+          new THREE.ConeGeometry(0.032 * u, (0.21 - i * 0.018) * u, 5),
+          flameMat,
+        );
+        flame.position.set(
+          (i % 2 === 0 ? 1 : -1) * 0.02 * u,
+          (0.2 + i * 0.12) * u,
+          (i % 2 === 0 ? -1 : 1) * 0.03 * u,
+        );
+        flame.rotation.z = (i % 2 === 0 ? -1 : 1) * 0.24;
+        flame.rotation.x = (i % 2 === 0 ? 1 : -1) * 0.16;
+        weapGroup.add(flame);
+      }
+    }
+
+    weapGroup.rotation.x = Math.PI * 0.32;
+    tip.position.set(0, 0.64 * u, 0);
+  } else if (weaponKind === 'trident') {
+    const accent = weaponAccent ?? 0x3ee8d2;
+    const energyMat = weaponMat(
+      accent,
+      weaponEmissiveOverride ?? 0x22ccb8,
+      1.25 + glow * 0.55,
+      0.2,
+      0.75,
     );
-    pole.position.set(0, 0.28 * s, 0);
-    const blade = new THREE.Mesh(
-      new THREE.BoxGeometry(0.04 * s, 0.24 * s, 0.22 * s),
-      bladeMat,
-    );
-    blade.position.set(0, 0.72 * s, 0.06 * s);
-    const spearTip = new THREE.Mesh(
-      new THREE.ConeGeometry(0.045 * s, 0.16 * s, 4),
-      bladeMat,
-    );
-    spearTip.position.set(0, 0.9 * s, 0);
-    weapGroup.add(pole, blade, spearTip);
-    weapGroup.rotation.x = 0.18;
-  } else if (weaponKind === 'axe') {
-    const bladeMat = makeWeaponMat(0xf0643b, 0xb82e14, 0.95, 0.3, 0.78);
-    const haft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.024 * s, 0.028 * s, 1.0 * s, 6),
-      armorMat,
-    );
-    haft.position.set(0, 0.28 * s, 0);
-    const blade = new THREE.Mesh(
-      new THREE.BoxGeometry(0.05 * s, 0.26 * s, 0.24 * s),
-      bladeMat,
-    );
-    blade.position.set(0, 0.68 * s, 0.08 * s);
-    weapGroup.add(haft, blade);
-    weapGroup.rotation.x = 0.25;
-  } else if (weaponKind === 'scroll') {
-    const scrollMat = makeWeaponMat(0x7ce0c9, 0x2aa892, 1.0, 0.25, 0.35);
-    const scrollMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.048 * s, 0.048 * s, 0.28 * s, 8),
-      scrollMat,
-    );
-    scrollMesh.rotation.z = Math.PI / 2;
-    scrollMesh.position.set(0, 0, 0.02 * s);
-    weapGroup.add(scrollMesh);
-  } else if (weaponKind === 'staff') {
+    const shaftMat = weaponMat(0x39434d, 0x061018, 0.25, 0.42, 0.72);
+
     const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.022 * s, 0.024 * s, 1.06 * s, 8),
+      new THREE.CylinderGeometry(0.018 * u, 0.022 * u, 1 * u, 7),
+      shaftMat,
+    );
+    shaft.position.set(0, 0.28 * u, 0);
+    weapGroup.add(shaft);
+
+    for (const bandY of [-0.14, 0.14, 0.46]) {
+      const band = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.026 * u, 0.026 * u, 0.03 * u, 8),
+        armorMat,
+      );
+      band.position.set(0, bandY * u, 0);
+      weapGroup.add(band);
+    }
+
+    for (const side of [-1, 1]) {
+      const langet = new THREE.Mesh(
+        new THREE.BoxGeometry(0.014 * u, 0.2 * u, 0.03 * u),
+        armorMat,
+      );
+      langet.position.set(side * 0.024 * u, 0.62 * u, 0);
+      weapGroup.add(langet);
+    }
+
+    const crossbar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.26 * u, 0.028 * u, 0.034 * u),
       armorMat,
     );
-    shaft.position.set(0, 0.28 * s, 0);
-    const collar = new THREE.Mesh(
-      new THREE.TorusGeometry(0.045 * s, 0.014 * s, 6, 12),
+    crossbar.position.set(0, 0.66 * u, 0);
+    weapGroup.add(crossbar);
+
+    const prongSpecs = [
+      { x: 0, y: 0.79, height: 0.22, tilt: 0 },
+      { x: 0.105, y: 0.8, height: 0.22, tilt: -0.16 },
+      { x: -0.105, y: 0.8, height: 0.22, tilt: 0.16 },
+    ];
+    for (const spec of prongSpecs) {
+      const prong = new THREE.Mesh(
+        new THREE.ConeGeometry(0.02 * u, spec.height * u, 5),
+        energyMat,
+      );
+      prong.position.set(spec.x * u, spec.y * u, 0);
+      prong.rotation.z = spec.tilt;
+      weapGroup.add(prong);
+
+      const barb = new THREE.Mesh(
+        new THREE.ConeGeometry(0.014 * u, 0.075 * u, 5),
+        energyMat,
+      );
+      barb.position.set(
+        spec.x * u + Math.sign(spec.x) * 0.012 * u,
+        (spec.y - spec.height / 2 - 0.024) * u,
+        0,
+      );
+      barb.rotation.z = Math.PI + spec.tilt * 1.4;
+      weapGroup.add(barb);
+    }
+
+    const core = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.012 * u, 0.012 * u, 0.34 * u, 6),
+      energyMat,
+    );
+    core.position.set(0, 0.86 * u, 0);
+    weapGroup.add(core);
+
+    for (const coilY of [0.52, 0.6]) {
+      const coil = new THREE.Mesh(
+        new THREE.TorusGeometry(0.046 * u, 0.008 * u, 5, 12),
+        energyMat,
+      );
+      coil.rotation.x = Math.PI / 2;
+      coil.position.set(0, coilY * u, 0);
+      weapGroup.add(coil);
+    }
+
+    weapGroup.rotation.x = 0.5;
+    tip.position.set(0, 1.03 * u, 0);
+  } else if (weaponKind === 'halberd') {
+    const accent = weaponAccent ?? 0xd4a44a;
+    const headMat = weaponMat(
+      accent,
+      weaponEmissiveOverride ?? 0x3a2a10,
+      0.3,
+      0.3,
+      0.85,
+    );
+
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.019 * u, 0.023 * u, 1.06 * u, 7),
+      woodMat(),
+    );
+    pole.position.set(0, 0.28 * u, 0);
+    weapGroup.add(pole);
+
+    for (const side of [-1, 1]) {
+      const langet = new THREE.Mesh(
+        new THREE.BoxGeometry(0.012 * u, 0.24 * u, 0.036 * u),
+        armorMat,
+      );
+      langet.position.set(side * 0.023 * u, 0.64 * u, 0);
+      weapGroup.add(langet);
+    }
+
+    for (const ringY of [-0.1, 0]) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.026 * u, 0.005 * u, 5, 8),
+        armorMat,
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(0, ringY * u, 0);
+      weapGroup.add(ring);
+    }
+
+    const socket = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.03 * u, 0.03 * u, 0.07 * u, 8),
       armorMat,
     );
-    collar.position.set(0, 0.78 * s, 0);
-    collar.rotation.x = Math.PI / 2;
-    const crystalMat = makeWeaponMat(
-      themeAccent ?? 0x3ee8d2,
-      weaponEmissiveOverride ?? 0x3ee8d2,
-      1.5,
+    socket.position.set(0, 0.78 * u, 0);
+    weapGroup.add(socket);
+
+    // Crescent halberd head extruded as a 2D silhouette.
+    const headShape = new THREE.Shape();
+    headShape.moveTo(0.015, -0.12);
+    headShape.quadraticCurveTo(0.2, -0.17, 0.25, 0);
+    headShape.quadraticCurveTo(0.2, 0.17, 0.015, 0.12);
+    headShape.quadraticCurveTo(0.09, 0, 0.015, -0.12);
+    const axeHead = new THREE.Mesh(
+      extrudeShape(headShape, 0.03, -Math.PI / 2),
+      headMat,
+    );
+    axeHead.position.set(0, 0.69 * u, 0);
+    weapGroup.add(axeHead);
+
+    const hook = new THREE.Mesh(
+      new THREE.ConeGeometry(0.024 * u, 0.14 * u, 5),
+      headMat,
+    );
+    hook.position.set(0, 0.72 * u, -0.09 * u);
+    hook.rotation.x = -Math.PI / 2;
+    weapGroup.add(hook);
+
+    const spike = new THREE.Mesh(
+      new THREE.ConeGeometry(0.022 * u, 0.2 * u, 5),
+      headMat,
+    );
+    spike.position.set(0, 0.93 * u, 0);
+    weapGroup.add(spike);
+
+    const butt = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.026 * u, 0.03 * u, 0.06 * u, 7),
+      armorMat,
+    );
+    butt.position.set(0, -0.26 * u, 0);
+    weapGroup.add(butt);
+
+    weapGroup.rotation.x = 0.18;
+    tip.position.set(0, 1.03 * u, 0);
+  } else if (weaponKind === 'axe') {
+    const accent = weaponAccent ?? 0xf0643b;
+    const bladeMat = weaponMat(
+      accent,
+      weaponEmissiveOverride ?? 0xb82e14,
+      0.55,
+      0.3,
+      0.78,
+    );
+
+    const haft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.02 * u, 0.024 * u, 0.86 * u, 7),
+      woodMat(),
+    );
+    haft.position.set(0, 0.2 * u, 0);
+    weapGroup.add(haft);
+
+    const wrapMat = leatherMat();
+    for (let i = 0; i < 3; i += 1) {
+      const wrap = new THREE.Mesh(
+        new THREE.TorusGeometry(0.025 * u, 0.005 * u, 5, 8),
+        wrapMat,
+      );
+      wrap.rotation.x = Math.PI / 2;
+      wrap.position.set(0, (-0.15 + i * 0.06) * u, 0);
+      weapGroup.add(wrap);
+    }
+
+    // Bearded single-bit axe head (long lower beard, swept cutting edge).
+    const headShape = new THREE.Shape();
+    headShape.moveTo(0.01, 0.16);
+    headShape.quadraticCurveTo(0.16, 0.2, 0.21, 0.08);
+    headShape.quadraticCurveTo(0.17, -0.04, 0.12, -0.22);
+    headShape.quadraticCurveTo(0.05, -0.16, 0.01, -0.08);
+    headShape.closePath();
+    const blade = new THREE.Mesh(
+      extrudeShape(headShape, 0.032, -Math.PI / 2),
+      bladeMat,
+    );
+    blade.position.set(0, 0.46 * u, 0);
+    weapGroup.add(blade);
+
+    for (const rivetY of [0.36, 0.45, 0.54]) {
+      const rivet = new THREE.Mesh(
+        new THREE.SphereGeometry(0.014 * u, 6, 5),
+        armorMat,
+      );
+      rivet.position.set(-0.017 * u, rivetY * u, 0.04 * u);
+      weapGroup.add(rivet);
+    }
+
+    const rearSpike = new THREE.Mesh(
+      new THREE.ConeGeometry(0.024 * u, 0.14 * u, 5),
+      bladeMat,
+    );
+    rearSpike.position.set(0, 0.48 * u, -0.09 * u);
+    rearSpike.rotation.x = -Math.PI / 2;
+    weapGroup.add(rearSpike);
+
+    const pommel = new THREE.Mesh(
+      new THREE.SphereGeometry(0.03 * u, 8, 6),
+      armorMat,
+    );
+    pommel.position.set(0, -0.24 * u, 0);
+    weapGroup.add(pommel);
+
+    weapGroup.rotation.x = 0.25;
+    tip.position.set(0, 0.54 * u, 0.21 * u);
+  } else if (weaponKind === 'scroll') {
+    const parchmentMat = weaponMat(
+      0xdff4ea,
+      weaponEmissiveOverride ?? 0x2aa892,
+      0.6 + glow * 0.25,
+      0.38,
+      0.22,
+      THREE.DoubleSide,
+    );
+    const waxMat = weaponMat(0xb0342c, 0x3a0806, 0.2, 0.55, 0.1);
+
+    const roll = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05 * u, 0.05 * u, 0.34 * u, 10),
+      parchmentMat,
+    );
+    roll.rotation.x = Math.PI / 2;
+    weapGroup.add(roll);
+
+    for (const side of [-1, 1]) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.052 * u, 0.008 * u, 5, 10),
+        armorMat,
+      );
+      ring.position.set(0, 0, side * 0.17 * u);
+      weapGroup.add(ring);
+    }
+
+    const sheet = new THREE.Mesh(
+      new THREE.BoxGeometry(0.008 * u, 0.18 * u, 0.2 * u),
+      parchmentMat,
+    );
+    sheet.position.set(-0.004 * u, -0.14 * u, 0.02 * u);
+    weapGroup.add(sheet);
+
+    const seal = new THREE.Mesh(
+      new THREE.SphereGeometry(0.03 * u, 8, 6),
+      waxMat,
+    );
+    seal.scale.set(0.45, 1, 1);
+    seal.position.set(-0.018 * u, -0.12 * u, 0.02 * u);
+    weapGroup.add(seal);
+
+    const ribbonA = new THREE.Mesh(
+      new THREE.BoxGeometry(0.006 * u, 0.12 * u, 0.024 * u),
+      waxMat,
+    );
+    ribbonA.position.set(-0.02 * u, -0.13 * u, 0.02 * u);
+    weapGroup.add(ribbonA);
+
+    const ribbonB = new THREE.Mesh(
+      new THREE.BoxGeometry(0.006 * u, 0.024 * u, 0.14 * u),
+      waxMat,
+    );
+    ribbonB.position.set(-0.02 * u, -0.13 * u, 0.02 * u);
+    weapGroup.add(ribbonB);
+
+    tip.position.set(0, 0, 0.2 * u);
+  } else if (weaponKind === 'staff') {
+    const accent = weaponAccent ?? themeAccent ?? 0x3ee8d2;
+    const crystalMat = weaponMat(
+      accent,
+      weaponEmissiveOverride ?? accent,
+      1.4 + glow * 0.5,
       0.16,
       0.3,
     );
+
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.017 * u, 0.02 * u, 1.04 * u, 8),
+      woodMat(),
+    );
+    shaft.position.set(0, 0.26 * u, 0);
+    weapGroup.add(shaft);
+
+    for (const collarY of [0.42, 0.52, 0.62]) {
+      const collar = new THREE.Mesh(
+        new THREE.TorusGeometry(0.026 * u, 0.005 * u, 5, 8),
+        armorMat,
+      );
+      collar.rotation.x = Math.PI / 2;
+      collar.position.set(0, collarY * u, 0);
+      weapGroup.add(collar);
+    }
+
+    // Latticed shaft bands.
+    for (let i = 0; i < 4; i += 1) {
+      const strip = new THREE.Mesh(
+        new THREE.BoxGeometry(0.01 * u, 0.16 * u, 0.01 * u),
+        armorMat,
+      );
+      strip.position.set(
+        (i % 2 === 0 ? 1 : -1) * 0.022 * u,
+        (0.16 + i * 0.1) * u,
+        (i < 2 ? 1 : -1) * 0.017 * u,
+      );
+      strip.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.55;
+      strip.rotation.x = (i < 2 ? 1 : -1) * 0.25;
+      weapGroup.add(strip);
+    }
+
+    for (const side of [-1, 1]) {
+      const wing = new THREE.Mesh(
+        new THREE.ConeGeometry(0.04 * u, 0.14 * u, 4),
+        armorMat,
+      );
+      wing.position.set(0, 0.8 * u, side * 0.06 * u);
+      wing.rotation.x = side * 1.1;
+      weapGroup.add(wing);
+    }
+
     const crystal = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.085 * s, 0),
+      new THREE.OctahedronGeometry(0.075 * u, 0),
       crystalMat,
     );
-    crystal.position.set(0, 0.89 * s, 0);
-    weapGroup.add(shaft, collar, crystal);
+    crystal.position.set(0, 0.88 * u, 0);
+    crystal.scale.set(0.8, 1.3, 0.8);
+    weapGroup.add(crystal);
+
+    const aura = new THREE.Mesh(
+      new THREE.SphereGeometry(0.085 * u, 8, 6),
+      glowMat(accent, 0.16 + glow * 0.1),
+    );
+    aura.position.set(0, 0.88 * u, 0);
+    aura.scale.set(1, 1.35, 1);
+    weapGroup.add(aura);
+
     weapGroup.rotation.x = 0.16;
+    tip.position.set(0, 0.98 * u, 0);
   }
 
-  return weapGroup;
+  return { group: weapGroup, tip };
 }
 
 export function buildArticulatedHumanoid(
@@ -808,6 +1423,10 @@ export function buildArticulatedHumanoid(
   const weaponKind: RigWeaponKind = options.weaponKind ?? derivedWeapon;
   const hasShield = options.hasShield ?? preset?.hasShield ?? false;
   const crestStyle: CrestStyle = options.crestStyle ?? derivedCrest;
+  const weaponScale = clampFinite(options.weaponScale, 0.4, 1.9, 1);
+  const weaponGlow = clampFinite(options.weaponGlow, 0, 2.5, 1);
+  const weaponAccent = sanitizeColor(options.weaponAccent);
+  const shieldAccent = sanitizeColor(options.shieldAccent);
 
   const cloakColor =
     options.cloakColor ??
@@ -1017,35 +1636,32 @@ export function buildArticulatedHumanoid(
 
   let shield: THREE.Group | undefined;
   if (hasShield) {
-    shield = new THREE.Group();
-    shield.name = 'shield';
-    shield.position.set(-0.07 * s, -0.22 * s, 0.08 * s);
-
-    const shieldPlate = new THREE.Mesh(
-      new THREE.BoxGeometry(0.05 * s, 0.48 * s, 0.34 * s),
+    shield = buildScutumShield(
+      s,
       armorMat,
-    );
-    const boss = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.06 * s, 0.06 * s, 0.07 * s, 8),
+      shieldAccent,
+      themePalette?.accent,
+      isHologram,
       bodyMat,
     );
-    boss.rotation.z = Math.PI / 2;
-    shield.add(shieldPlate, boss);
     leftArm.add(shield);
   }
 
-  const weapon = buildWeaponGroup(
-    weaponKind,
+  const weaponResult = buildWeaponGroup(weaponKind, {
     s,
     armorMat,
-    options.weaponColor,
-    options.weaponEmissive,
-    themePalette?.accent,
+    weaponColorOverride: options.weaponColor,
+    weaponEmissiveOverride: options.weaponEmissive,
+    themeAccent: themePalette?.accent,
     isHologram,
-    bodyMat,
-  );
-  if (weapon) {
-    rightArm.add(weapon);
+    holoMat: bodyMat,
+    weaponScale,
+    weaponAccent,
+    weaponGlow,
+  });
+  const weapon = weaponResult?.group;
+  if (weaponResult) {
+    rightArm.add(weaponResult.group);
   }
 
   // Head pivot (neck at y = 1.00 * s)
@@ -1162,6 +1778,7 @@ export function buildArticulatedHumanoid(
       cloak,
       shield,
       weapon,
+      weaponTip: weaponResult?.tip,
       halo,
     },
     materials,

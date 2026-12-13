@@ -61,7 +61,7 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
-| **[`docs/arena-breeding-gambling.md`](docs/arena-breeding-gambling.md)** | AP-Only 3D *Gladiator Games* (`CombatArena3D`), **Professions of Blood**, ***Atlantis Mädchen*** 4-Cycle Training Camps & Non-Combat Five-Lane ***Ludi Cursus*** Chariot Racing (`domus`+) |
+| **[`docs/arena-breeding-gambling.md`](docs/arena-breeding-gambling.md)** | AP-Only 3D *Gladiator Games* (`CombatArena3D`) in the enriched Amphitheatrum — arcaded cavea, velarium banners, braziers, blood-red eclipse sky, holographic sand seal & rune rings, visible gladiator weapons and weapon-specific strike/block/death choreography — **Professions of Blood**, ***Atlantis Mädchen*** 4-Cycle Training Camps & Non-Combat Five-Lane ***Ludi Cursus*** Chariot Racing (`domus`+) |
 | **[`docs/pets-and-beasts.md`](docs/pets-and-beasts.md)** | 25 War-Beasts (4 bloodlines), Selective & Cross-Species Splicing, Beast Lab, **AP-Controlled 3D Squad Deployment** in `CombatArena3D` & *Legio Superorganico*, Clone Resale Cap (`200 DA`) |
 | **[`docs/servitude-and-the-slaver.md`](docs/servitude-and-the-slaver.md)** | Servitude & the *Manciparius* Economy: Frontier Raids, *Elevatio*, *Schola Silentii*, *Bellum Totale*, *Libertus* Manumission, Labor/Ration/Mortality Equations & the Rite of Consequence |
 

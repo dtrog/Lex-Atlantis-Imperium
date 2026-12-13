@@ -3,12 +3,17 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   ActorAnimController,
+  ArenaStadiumHandle,
   ArticulatedActorRig,
+  AttackVariant,
   BeastArchetype,
   CombatVfxManager,
+  HUMANOID_ARCHETYPE_PRESETS,
   HumanoidArchetype,
+  RigWeaponKind,
   VFX_ELEMENT_COLORS,
   VfxElementTheme,
+  buildArenaStadium,
   buildArticulatedBeast,
   buildArticulatedHumanoid,
   createActorAnimController,
@@ -28,6 +33,7 @@ import {
 } from '../game/combatEngine';
 import type {
   CampaignState,
+  CombatAbility,
   CombatState,
   CombatUnit,
   CombatVisualEvent,
@@ -67,10 +73,12 @@ interface ArenaActor {
   defeatedAt?: number;
 }
 
-interface ArenaStadium {
-  update: (dt: number, elapsed: number) => void;
-  dispose: () => void;
-  setImperatorPresent: (present: boolean) => void;
+type CameraPreset = 'tactical' | 'close' | 'overhead' | 'cinematic';
+
+/** Deferred battle beat driven from the render loop (never a bare setTimeout). */
+interface PendingBattleFx {
+  at: number;
+  run: () => void;
 }
 
 interface SceneCtx {
@@ -87,14 +95,59 @@ interface SceneCtx {
   isSoftwareGl: boolean;
   desiredCamPos: THREE.Vector3;
   desiredTarget: THREE.Vector3;
+  desiredFov: number;
   cameraAnimating: boolean;
   builtTilesSig: string;
   spectacle: boolean;
-  stadium?: ArenaStadium;
+  stadium: ArenaStadiumHandle;
+  /** Seconds since mount, mirrored from the render clock for deferred beats. */
+  elapsed: number;
+  pendingFx: PendingBattleFx[];
+  baseFervor: number;
+  fervorBoost: number;
+  shakeUntil: number;
+  shakeStrength: number;
+  deathPulseUnits: Set<string>;
+  tipScratch: THREE.Vector3;
+  chestScratch: THREE.Vector3;
+  dustScratch: THREE.Vector3;
+  sparkDirScratch: THREE.Vector3;
 }
 
 const TILE_PITCH = 2.4;
 const TILE_SIZE = 2.16;
+
+/**
+ * Camera framings for the enriched bowl. The old tactical camera sat so close
+ * and looked so steeply down that only the sand was in frame; these keep the
+ * board usable while letting the cavea, banners, braziers and gate columns read.
+ * The cinematic framing is the wider spectacle shot (arcade + gate + spire line).
+ */
+const CAMERA_FRAMINGS: Record<
+  Exclude<CameraPreset, 'close'>,
+  { fov: number; position: readonly [number, number, number]; target: readonly [number, number, number] }
+> = {
+  tactical: {
+    fov: 46,
+    position: [0, 9.6, 17.6],
+    target: [0, 2.6, -1.2],
+  },
+  overhead: {
+    fov: 46,
+    position: [0, 17.6, 5.2],
+    target: [0, 0.2, 0],
+  },
+  cinematic: {
+    // Low wide spectacle shot: the whole bowl + gate columns, the gothic
+    // spire line and the blood-red eclipse all stay in frame, with the sand
+    // along the bottom edge (the tactical grid is hidden during spectacles).
+    fov: 70,
+    position: [0, 7.0, 16.0],
+    target: [0, 5.8, -2.2],
+  },
+};
+
+const CLOSE_FOV = 42;
 
 const getTerrainElevation = (terrain?: TerrainType): number =>
   terrain === 'high_ground' ? 0.28 : 0;
@@ -222,6 +275,147 @@ function resolveHumanoidArchetype(unit: CombatUnit, campaign: CampaignState): Hu
   return 'praetorian';
 }
 
+function isTurretCombatUnit(unit: CombatUnit): boolean {
+  return (
+    unit.visualArchetype === 'turret' ||
+    unit.archetype === 'turret' ||
+    unit.id === 'enemy_turret'
+  );
+}
+
+interface WeaponLoadout {
+  weapon: RigWeaponKind;
+  shield: boolean;
+  label: string;
+}
+
+const WEAPON_LABELS: Record<RigWeaponKind, string> = {
+  sword: 'Gladius',
+  trident: 'Energy Trident',
+  halberd: 'Poleaxe',
+  axe: 'Barbed Axe',
+  scroll: 'Law Scroll',
+  staff: 'Gilded Staff',
+  none: 'Unarmed',
+};
+
+const BEAST_LOADOUT_LABELS: Record<BeastArchetype, string> = {
+  arena_lion: 'Claws & Barding',
+  panther: 'Claws & Barding',
+  dire_wolf: 'Fangs & Barding',
+  household_hound: 'Fangs & Barding',
+};
+
+/**
+ * Mirrors the weapon/shield resolution inside buildCombatUnitRig so the HUD
+ * badge always names the mesh the rig actually carries. Keep this in sync with
+ * rigFactory's preset + heir doctrine derivation.
+ */
+function resolveHumanoidWeaponLoadout(
+  unit: CombatUnit,
+  campaign: CampaignState,
+): { weapon: RigWeaponKind; shield: boolean } {
+  const archetype = resolveHumanoidArchetype(unit, campaign);
+  const preset = HUMANOID_ARCHETYPE_PRESETS[archetype];
+  let weapon: RigWeaponKind = preset.weaponKind;
+  if (archetype === 'heir') {
+    const heir = campaign.dynasty.heirs.find((h) => `ally_${h.id}` === unit.id);
+    if (heir?.madchen?.enrolled) {
+      weapon = 'halberd';
+    } else {
+      switch (heir?.doctrineFocus) {
+        case 'Martial':
+          weapon = 'sword';
+          break;
+        case 'Intrigue':
+          weapon = 'staff';
+          break;
+        case 'Jurisprudence':
+        case 'Commerce':
+        default:
+          weapon = 'scroll';
+          break;
+      }
+    }
+  }
+  return { weapon, shield: preset.hasShield };
+}
+
+function resolveUnitLoadout(unit: CombatUnit, campaign: CampaignState): WeaponLoadout {
+  if (isBeastCombatUnit(unit)) {
+    return {
+      weapon: 'none',
+      shield: false,
+      label: BEAST_LOADOUT_LABELS[resolveBeastArchetype(unit)],
+    };
+  }
+  if (isTurretCombatUnit(unit)) {
+    return { weapon: 'halberd', shield: true, label: 'Siege Poleaxe & Scutum' };
+  }
+  const { weapon, shield } = resolveHumanoidWeaponLoadout(unit, campaign);
+  const base = WEAPON_LABELS[weapon];
+  return {
+    weapon,
+    shield,
+    label: shield && weapon !== 'none' ? `${base} & Scutum` : base,
+  };
+}
+
+/**
+ * Ability/weapon -> choreography mapping used by the attack visual events.
+ * Sword families slash or chop, reach weapons thrust, axes/polearms cleave,
+ * staves/scrolls/casters cast, beasts claw or bite, combos double-strike and
+ * AoE lands as a slam.
+ */
+function resolveAttackVariant(
+  unit: CombatUnit | undefined,
+  campaign: CampaignState,
+  ability: CombatAbility | undefined,
+  eventLabel: string | undefined,
+  isMelee: boolean,
+  isAoE: boolean,
+  hasCombo: boolean,
+): AttackVariant {
+  const abilityId = ability?.id;
+  const label = `${ability?.name ?? ''} ${eventLabel ?? ''}`.toLowerCase();
+
+  if (unit && isBeastCombatUnit(unit)) {
+    if (abilityId === 'beast_pounce' || /pounce|leap/.test(label)) return 'bite';
+    if (abilityId === 'beast_maul' || /maul|claw|rend|rake|bite|fang/.test(label)) return 'claw';
+    if (abilityId === 'beast_charge' || /charge|gore|slam|stomp/.test(label)) return 'slam';
+    if (abilityId === 'beast_firebreath' || abilityId === 'beast_venom' || /breath|spit|venom/.test(label)) {
+      return 'cast';
+    }
+    return isMelee ? 'claw' : 'cast';
+  }
+
+  if (hasCombo) return 'combo';
+  if (ability?.healsTarget || ability?.grantsShield) return 'cast';
+  if (isAoE) return 'slam';
+  if (abilityId === 'bolter_shot' || abilityId === 'ally_spear') return 'thrust';
+  if (abilityId === 'void_stiletto') return 'overhead';
+  if (abilityId === 'promethium_salvo' || abilityId === 'orbital_lance') return 'slam';
+  if (abilityId && /igniter|sanction|edict|arc|proof|breach|decree/.test(abilityId)) {
+    return 'cast';
+  }
+
+  const weapon = unit ? resolveUnitLoadout(unit, campaign).weapon : 'none';
+  switch (weapon) {
+    case 'sword':
+      return isMelee ? 'slash' : 'overhead';
+    case 'trident':
+      return 'thrust';
+    case 'axe':
+    case 'halberd':
+      return 'cleave';
+    case 'staff':
+    case 'scroll':
+      return 'cast';
+    default:
+      return isMelee ? 'slash' : 'cast';
+  }
+}
+
 function buildCombatUnitRig(
   unit: CombatUnit,
   campaign: CampaignState,
@@ -253,12 +447,7 @@ function buildCombatUnitRig(
     return { rig, isBeast: true };
   }
 
-  const isTurret =
-    unit.visualArchetype === 'turret' ||
-    unit.archetype === 'turret' ||
-    unit.id === 'enemy_turret';
-
-  if (isTurret) {
+  if (isTurretCombatUnit(unit)) {
     const rig = buildArticulatedHumanoid({
       archetype: 'praetorian',
       armorColor: 0x3b3238,
@@ -267,6 +456,9 @@ function buildCombatUnitRig(
       hasShield: true,
       crestStyle: 'none',
       scale: 1.08,
+      weaponScale: 1.3,
+      weaponGlow: 1.15,
+      shieldAccent: 0xd4a44a,
       castShadow,
       receiveShadow,
     });
@@ -316,6 +508,11 @@ function buildCombatUnitRig(
     madchenEnrolled: heirMatch?.madchen?.enrolled,
     mood: archetype === 'spouse' ? campaign.spouseState?.mood : undefined,
     hasHoloHalo: unit.faction === 'player' ? true : undefined,
+    // Arena readability: oversized weapons and a tinted shield rim so the
+    // gladius / scutum / trident silhouette survives the tactical camera.
+    weaponScale: 1.3,
+    weaponGlow: 1.15,
+    shieldAccent: unit.faction === 'player' ? 0x3ee8d2 : 0xd4a44a,
     castShadow,
     receiveShadow,
   });
@@ -344,30 +541,52 @@ function buildEnemyMarkers(unitName: string): THREE.Object3D[] {
   ring.renderOrder = 2;
   markers.push(ring);
 
+  const PLATE_HEIGHT = 64;
+  const FULL_NAME_FONT = 'bold 21px Cinzel, Georgia, serif';
   const canvas = document.createElement('canvas');
-  canvas.width = 280;
-  canvas.height = 64;
+  canvas.width = 512;
+  canvas.height = PLATE_HEIGHT;
   const g = canvas.getContext('2d');
+  const plateLabel = `ENEMY · ${unitName.split('(')[0].trim()}`;
+  let plateWidth = 280;
   if (g) {
-    g.fillStyle = 'rgba(12,8,10,0.88)';
-    g.fillRect(0, 0, 280, 64);
+    // Auto-size the plate to the full unit name instead of truncating it.
+    g.font = FULL_NAME_FONT;
+    let fontSize = 21;
+    let measured = g.measureText(plateLabel).width;
+    while (measured > 430 && fontSize > 15) {
+      fontSize -= 1;
+      g.font = `bold ${fontSize}px Cinzel, Georgia, serif`;
+      measured = g.measureText(plateLabel).width;
+    }
+    plateWidth = Math.max(280, Math.min(480, Math.ceil(measured) + 32));
+    canvas.width = plateWidth;
+    g.fillStyle = 'rgba(12,8,10,0.9)';
+    g.fillRect(0, 0, plateWidth, PLATE_HEIGHT);
     g.strokeStyle = '#ff4438';
     g.lineWidth = 4;
-    g.strokeRect(3, 3, 274, 58);
-    g.font = 'bold 24px Cinzel, Georgia, serif';
+    g.strokeRect(3, 3, plateWidth - 6, PLATE_HEIGHT - 6);
+    g.font = `bold ${fontSize}px Cinzel, Georgia, serif`;
     g.fillStyle = '#ff7b6e';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    const shortName = unitName.split('(')[0].trim().slice(0, 18);
-    g.fillText(`ENEMY · ${shortName}`.slice(0, 20), 140, 33);
+    g.fillText(plateLabel, plateWidth / 2, 33);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.minFilter = THREE.LinearFilter;
   const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }),
+    new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      depthTest: false,
+      opacity: 0.92,
+    }),
   );
-  sprite.scale.set(2.5, 0.58, 1);
-  sprite.position.y = 2.45;
+  // Keep the plate clear of the torso/head so weapon silhouettes stay readable.
+  // +0.6 world units reads as roughly 16-20 px at the tactical camera distance.
+  const plateWorldHeight = 0.58;
+  sprite.scale.set(plateWorldHeight * (plateWidth / PLATE_HEIGHT), plateWorldHeight, 1);
+  sprite.position.y = 3.05;
   sprite.renderOrder = 5;
   markers.push(sprite);
 
@@ -602,188 +821,6 @@ function resolvePortraitForUnit(unit: CombatUnit, campaign: CampaignState): stri
   });
 }
 
-/**
- * The Amphitheatrum bowl for cinematic spectacle bouts: tiered grandstands, an
- * instanced, bobbing crowd, torch pools, and the Imperator's box overlooking the
- * sand. Self-contained so it can be added to the combat scene without touching
- * the tactical grid.
- */
-function buildArenaStadium(
-  scene: THREE.Scene,
-  opts: { imperatorPresent?: boolean } = {}
-): ArenaStadium {
-  const root = new THREE.Group();
-  root.name = 'arena_stadium';
-  scene.add(root);
-
-  const standMat = new THREE.MeshStandardMaterial({ color: 0x241c20, roughness: 0.9, metalness: 0.08 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4a44a, metalness: 0.7, roughness: 0.35 });
-
-  const halfW = 9.4;
-  const halfD = 7.8;
-  const rows = 4;
-
-  // Tiered grandstands ringing the sand.
-  for (let row = 0; row < rows; row += 1) {
-    const out = row * 1.08;
-    const y = 0.44 + row * 0.84;
-    const far = new THREE.Mesh(new THREE.BoxGeometry(2 * halfW + 2.4, 0.8, 1.7), standMat);
-    far.position.set(0, y, -(halfD + out));
-    const near = far.clone();
-    near.position.set(0, y, halfD + out);
-    const left = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.8, 2 * halfD + 2.4), standMat);
-    left.position.set(-(halfW + out), y, 0);
-    const right = left.clone();
-    right.position.set(halfW + out, y, 0);
-    root.add(far, near, left, right);
-  }
-
-  // Instanced crowd: cheap, bobbed and coloured, seated on every grandstand.
-  const crowdSpots: Array<{ x: number; y: number; z: number; ry: number }> = [];
-  for (let row = 0; row < rows; row += 1) {
-    const out = 0.5 + row * 1.08;
-    const y = 0.98 + row * 0.84;
-    const spanW = 2 * halfW - 1.6;
-    const spanD = 2 * halfD - 1.6;
-    const per = 12;
-    for (let i = 0; i < per; i += 1) {
-      const t = (i / (per - 1)) * 2 - 1;
-      crowdSpots.push({ x: t * (spanW / 2), y, z: -(halfD + out), ry: Math.PI });
-      crowdSpots.push({ x: t * (spanW / 2), y, z: halfD + out, ry: 0 });
-      crowdSpots.push({ x: -(halfW + out), y, z: t * (spanD / 2), ry: Math.PI / 2 });
-      crowdSpots.push({ x: halfW + out, y, z: t * (spanD / 2), ry: -Math.PI / 2 });
-    }
-  }
-
-  const bodyGeo = new THREE.CylinderGeometry(0.16, 0.22, 0.62, 6);
-  const headGeo = new THREE.SphereGeometry(0.15, 6, 5);
-  const bodyMat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
-  const headMat = new THREE.MeshStandardMaterial({ color: 0xc9a07a, roughness: 0.9 });
-  const colours = [0x8c2f36, 0x2a4d6b, 0x6b4a2c, 0x4a2a5a, 0x2f5a4a, 0xa08040];
-  const count = crowdSpots.length;
-  const crowd = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
-  const crowdHeads = new THREE.InstancedMesh(headGeo, headMat, count);
-  const dummy = new THREE.Object3D();
-  const bases: Array<{ x: number; y: number; z: number; phase: number }> = [];
-  for (let i = 0; i < count; i += 1) {
-    const s = crowdSpots[i];
-    dummy.position.set(s.x, s.y, s.z);
-    dummy.rotation.set(0, s.ry, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    crowd.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(s.x, s.y + 0.48, s.z);
-    dummy.updateMatrix();
-    crowdHeads.setMatrixAt(i, dummy.matrix);
-    crowd.setColorAt(i, new THREE.Color(colours[i % colours.length]));
-    bases.push({ x: s.x, y: s.y, z: s.z, phase: (i * 0.73) % (Math.PI * 2) });
-  }
-  crowd.instanceMatrix.needsUpdate = true;
-  crowdHeads.instanceMatrix.needsUpdate = true;
-  if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
-  root.add(crowd, crowdHeads);
-
-  // The Imperator's box on the far side of the bowl.
-  const imperial = new THREE.Group();
-  const platform = new THREE.Mesh(new THREE.BoxGeometry(9, 1.1, 4.2), goldMat);
-  platform.position.set(0, 3.2, -(halfD + 4.4));
-  imperial.add(platform);
-  const canopy = new THREE.Mesh(
-    new THREE.BoxGeometry(9.2, 0.18, 4.4),
-    new THREE.MeshStandardMaterial({ color: 0x3a1a24, metalness: 0.3, roughness: 0.6 })
-  );
-  canopy.position.set(0, 6.5, -(halfD + 4.4));
-  imperial.add(canopy);
-  const postGeo = new THREE.CylinderGeometry(0.18, 0.22, 5.2, 8);
-  for (const x of [-4.2, 4.2]) {
-    for (const z of [-(halfD + 6.2), -(halfD + 2.6)]) {
-      const post = new THREE.Mesh(postGeo, goldMat);
-      post.position.set(x, 5, z);
-      imperial.add(post);
-    }
-  }
-  const throne = new THREE.Mesh(
-    new THREE.BoxGeometry(1.7, 0.22, 1.7),
-    new THREE.MeshStandardMaterial({ color: 0x6b4a1c, metalness: 0.7, roughness: 0.3 })
-  );
-  throne.position.set(0, 4.05, -(halfD + 4.4));
-  imperial.add(throne);
-  const throneBack = new THREE.Mesh(
-    new THREE.BoxGeometry(1.7, 2.2, 0.16),
-    new THREE.MeshStandardMaterial({ color: 0x6b4a1c, metalness: 0.7, roughness: 0.3 })
-  );
-  throneBack.position.set(0, 5.1, -(halfD + 5.2));
-  imperial.add(throneBack);
-  const holo = new THREE.Mesh(
-    new THREE.TorusGeometry(1.0, 0.03, 6, 48),
-    new THREE.MeshBasicMaterial({ color: 0x3ee8d2, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending })
-  );
-  holo.position.set(0, 7.2, -(halfD + 4.4));
-  holo.rotation.x = Math.PI / 2;
-  imperial.add(holo);
-  const boxSpot = new THREE.SpotLight(0xffd9a0, opts.imperatorPresent ? 26 : 7, 20, Math.PI / 7, 0.5, 1.4);
-  boxSpot.position.set(0, 7.6, -(halfD + 2.8));
-  boxSpot.target.position.set(0, 3.7, -(halfD + 4.4));
-  imperial.add(boxSpot, boxSpot.target);
-  root.add(imperial);
-
-  // Torch pools around the stands.
-  const torchLights: THREE.PointLight[] = [];
-  for (const side of [-1, 1]) {
-    for (const t of [-0.7, 0, 0.7]) {
-      const torch = new THREE.PointLight(0xff7b32, 6.5, 12, 1.8);
-      torch.position.set(t * halfW, 3.2, side * halfD);
-      root.add(torch);
-      torchLights.push(torch);
-    }
-  }
-
-  const update = (dt: number, elapsed: number) => {
-    for (let i = 0; i < bases.length; i += 1) {
-      const b = bases[i];
-      const bob = Math.sin(elapsed * 2.4 + b.phase) * 0.055;
-      dummy.position.set(b.x, b.y + bob, b.z);
-      dummy.rotation.set(0, crowdSpots[i].ry + Math.sin(elapsed * 1.7 + b.phase) * 0.18, 0);
-      dummy.updateMatrix();
-      crowd.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(b.x, b.y + 0.48 + bob * 1.15, b.z);
-      dummy.updateMatrix();
-      crowdHeads.setMatrixAt(i, dummy.matrix);
-    }
-    crowd.instanceMatrix.needsUpdate = true;
-    crowdHeads.instanceMatrix.needsUpdate = true;
-    for (let i = 0; i < torchLights.length; i += 1) {
-      torchLights[i].intensity = 6.5 + Math.sin(elapsed * 10 + i * 1.7) * 1.5;
-    }
-    holo.rotation.z += dt * 0.9;
-  };
-
-  const dispose = () => {
-    const seen = new Set<THREE.Material>();
-    root.traverse((obj) => {
-      const mesh = obj as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      mesh.geometry?.dispose();
-      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      for (const mat of mats) {
-        if (!mat || seen.has(mat)) continue;
-        seen.add(mat);
-        mat.dispose();
-      }
-    });
-    const parent = root.parent;
-    if (parent) parent.remove(root);
-  };
-
-  return {
-    update,
-    dispose,
-    setImperatorPresent: (present: boolean) => {
-      boxSpot.intensity = present ? 26 : 7;
-    },
-  };
-}
-
 export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   combat,
   campaign,
@@ -802,6 +839,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<SceneCtx | null>(null);
   const lastSeqRef = useRef<number>(combat.lastActionSeq ?? 0);
+  const lastStadiumPhaseRef = useRef<CombatState['phase']>(combat.phase);
   const encounterSigRef = useRef<string>('');
   const staggerTimersRef = useRef<number[]>([]);
   const pointerHandlersRef = useRef<{
@@ -819,7 +857,11 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const [moveMode, setMoveMode] = useState<boolean>(false);
   const [hoveredEnemyId, setHoveredEnemyId] = useState<string | null>(null);
   const [logExpanded, setLogExpanded] = useState<boolean>(false);
-  const [cameraPreset, setCameraPreset] = useState<'tactical' | 'close' | 'overhead'>('tactical');
+  // Spectacle cards open on the wide cinematic framing; tactical bouts open on
+  // the raised board framing. OrbitControls still owns the camera afterwards.
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>(
+    combat.spectacle ? 'cinematic' : 'tactical',
+  );
   const [webglError, setWebglError] = useState<string | null>(null);
 
   const playerUnits = combat.units.filter((u) => u.faction === 'player' && u.hp > 0);
@@ -936,21 +978,27 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b0a0c);
-    if (!isSoftwareGl) {
-      scene.fog = new THREE.Fog(0x0b0a0c, 18, 48);
-    }
+    // Dark-violet exponential haze: enough to seat the far stands in the
+    // eclipse gloom, weak enough to leave them readable from the tactical
+    // camera (well inside OrbitControls' 34-unit max distance).
+    scene.fog = new THREE.FogExp2(0x120e1c, isSoftwareGl ? 0.0075 : 0.0095);
 
     const w0 = Math.max(320, container.clientWidth || 640);
     const h0 = Math.max(320, container.clientHeight || 480);
 
-    const camera = new THREE.PerspectiveCamera(44, w0 / h0, 0.1, 120);
-    camera.position.set(0, 10.2, 11.4);
+    const initialPreset: Exclude<CameraPreset, 'close'> = combat.spectacle ? 'cinematic' : 'tactical';
+    const initialFraming = CAMERA_FRAMINGS[initialPreset];
+    const camera = new THREE.PerspectiveCamera(initialFraming.fov, w0 / h0, 0.1, 160);
+    camera.position.set(...initialFraming.position);
 
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w0, h0, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    // The verifier's captures read mean luma ~26-31; the arena goal needs a
+    // readable dark. Lift exposure alongside the lights without clipping the
+    // cyan holo seal.
+    renderer.toneMappingExposure = 1.36;
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.width = '100%';
@@ -960,19 +1008,22 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     container.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 0.4, 0);
+    controls.target.set(...initialFraming.target);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.08;
-    controls.minDistance = 6.5;
-    controls.maxDistance = 24;
+    controls.minDistance = 4.2;
+    controls.maxDistance = 34;
     controls.maxPolarAngle = Math.PI * 0.46;
     controls.update();
 
-    // Lighting
-    const hemi = new THREE.HemisphereLight(0xd9e8f5, 0x1a1620, isSoftwareGl ? 1.4 : 0.95);
+    // Lighting — eclipse palette: cool blue-grey sky fill, a warm sand key
+    // thrown from the eclipse/gate side and a cyan rim from the gate arcade.
+    // The environment adds two brazier PointLights and the Imperator SpotLight,
+    // keeping the whole set at six lights.
+    const hemi = new THREE.HemisphereLight(0xa9c4e2, 0x241a2a, isSoftwareGl ? 1.55 : 1.18);
     scene.add(hemi);
-    const key = new THREE.DirectionalLight(0xfff2d8, isSoftwareGl ? 2.4 : 2.2);
-    key.position.set(8, 14, 7);
+    const key = new THREE.DirectionalLight(0xffd9a0, isSoftwareGl ? 2.85 : 2.7);
+    key.position.set(7, 16, -10);
     if (!isSoftwareGl) {
       key.castShadow = true;
       key.shadow.mapSize.set(1024, 1024);
@@ -982,26 +1033,13 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       key.shadow.camera.bottom = -10;
     }
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0x3ee8d2, 0.85);
-    rim.position.set(-8, 6, -9);
+    const rim = new THREE.DirectionalLight(0x49e6d8, 0.95);
+    rim.position.set(-7, 7, -14);
     scene.add(rim);
 
-    // Arena Base Floor & Plinth Rim
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(34, 28),
-      new THREE.MeshStandardMaterial({ color: 0x110e16, roughness: 0.94 }),
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -0.09;
-    floor.receiveShadow = !isSoftwareGl;
-    scene.add(floor);
-
-    const arenaBorder = new THREE.Mesh(
-      new THREE.BoxGeometry(6 * TILE_PITCH + 0.6, 0.14, 5 * TILE_PITCH + 0.6),
-      new THREE.MeshStandardMaterial({ color: 0x26201a, roughness: 0.72, metalness: 0.42 }),
-    );
-    arenaBorder.position.y = -0.15;
-    scene.add(arenaBorder);
+    // The arena environment owns the sand (a 9.6-radius disc at y=-0.02) and
+    // the podium wall closes the ring around it, so the old host floor and
+    // plinth are gone — no coplanar surfaces and no z-fighting under the tiles.
 
     const tilesGroup = new THREE.Group();
     tilesGroup.name = 'tactical_tiles';
@@ -1010,13 +1048,15 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     const vfx = new CombatVfxManager(scene, { maxActive: 64 });
     const actors = new Map<string, ArenaActor>();
 
-    // Cinematic spectacle bouts run inside the Amphitheatrum bowl: tiered
-    // grandstands, a roaring crowd, and the Imperator's box overlooking the sand.
-    const stadium = combat.spectacle
-      ? buildArenaStadium(scene, {
-          imperatorPresent: Boolean(campaign.imperatorArenaDemand) || (campaign.imperatorWickedness ?? 0) > 35,
-        })
-      : undefined;
+    // The enriched Amphitheatrum is the setting of every bout — tactical
+    // skirmishes and spectacle cards alike. The tactical grid overlays the sand.
+    const stadium = buildArenaStadium(scene, {
+      lowFidelity: isSoftwareGl,
+      reducedMotion: prefersReducedMotion(),
+      imperatorPresent:
+        Boolean(campaign.imperatorArenaDemand) || (campaign.imperatorWickedness ?? 0) > 35,
+      crowdFervor: combat.spectacle ? 0.85 : 0.45,
+    });
 
     const ctx: SceneCtx = {
       scene,
@@ -1030,12 +1070,24 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       renderer,
       container,
       isSoftwareGl,
-      desiredCamPos: new THREE.Vector3(0, 10.2, 11.4),
-      desiredTarget: new THREE.Vector3(0, 0.4, 0),
+      desiredCamPos: new THREE.Vector3(...initialFraming.position),
+      desiredTarget: new THREE.Vector3(...initialFraming.target),
+      desiredFov: initialFraming.fov,
       cameraAnimating: false,
       builtTilesSig: '',
       spectacle: Boolean(combat.spectacle),
       stadium,
+      elapsed: 0,
+      pendingFx: [],
+      baseFervor: combat.spectacle ? 0.85 : 0.45,
+      fervorBoost: 0,
+      shakeUntil: 0,
+      shakeStrength: 0,
+      deathPulseUnits: new Set<string>(),
+      tipScratch: new THREE.Vector3(),
+      chestScratch: new THREE.Vector3(),
+      dustScratch: new THREE.Vector3(),
+      sparkDirScratch: new THREE.Vector3(),
     };
     sceneRef.current = ctx;
 
@@ -1055,13 +1107,21 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
 
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      if (isSoftwareGl && now - lastRenderEnd < Math.max(48, lastRenderDuration * 1.15)) {
+      // Software WebGL: throttle to the last frame cost, but never gate real
+      // animation for longer than ~180ms — the enriched bowl's first frame is
+      // expensive, and an uncapped 1.15x gap froze idle animation right after
+      // mount on SwiftShader.
+      if (
+        isSoftwareGl &&
+        now - lastRenderEnd < Math.min(180, Math.max(48, lastRenderDuration * 1.15))
+      ) {
         return;
       }
 
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
       clock.elapsed += dt;
+      ctx.elapsed = clock.elapsed;
       const reduced = prefersReducedMotion();
 
       if (ctx.cameraAnimating) {
@@ -1075,6 +1135,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           ctx.cameraAnimating = false;
         }
       }
+      if (Math.abs(camera.fov - ctx.desiredFov) > 0.01) {
+        camera.fov += (ctx.desiredFov - camera.fov) * (reduced ? 1 : Math.min(1, dt * 5.5));
+        camera.updateProjectionMatrix();
+      }
 
       for (const [id, actor] of actors.entries()) {
         actor.rig.root.position.lerp(actor.target, reduced ? 1 : Math.min(1, dt * 9));
@@ -1082,6 +1146,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         const dy = actor.targetYaw - actor.rig.root.rotation.y;
         actor.rig.root.rotation.y += dy * (reduced ? 1 : Math.min(1, dt * 10));
         actor.ctrl.update(dt, clock.elapsed, reduced);
+        // Safety net: a trail is only meaningful during a swing. If the beat
+        // queue was starved (software-GL stall, hit interrupting the wind-up)
+        // this guarantees the ribbon is hidden again.
+        if (actor.ctrl.isWeaponTrailEnabled() && actor.ctrl.getState() !== 'attack') {
+          actor.ctrl.setWeaponTrail(false);
+        }
 
         // Clean up defeated actor after collapse animation finishes. Spectacle
         // bouts keep the fallen body on the sand so the corpse is the show.
@@ -1091,15 +1161,55 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             disposeObject3D(m);
           });
           if (actor.rig.root.parent) actor.rig.root.parent.remove(actor.rig.root);
+          actor.ctrl.dispose();
           actor.rig.dispose();
           actors.delete(id);
         }
       }
 
-      stadium?.update(dt, clock.elapsed);
+      // Deferred battle beats (strike clash, trail shutoff) run on the render
+      // clock so software-GL frame drops never desync them from the animation.
+      for (let i = ctx.pendingFx.length - 1; i >= 0; i -= 1) {
+        const pending = ctx.pendingFx[i];
+        if (clock.elapsed >= pending.at) {
+          ctx.pendingFx[i] = ctx.pendingFx[ctx.pendingFx.length - 1];
+          ctx.pendingFx.pop();
+          pending.run();
+        }
+      }
+
+      // Crowd fervour spikes on hits/kills, then settles back to the base.
+      if (ctx.fervorBoost > 0) {
+        ctx.fervorBoost = Math.max(0, ctx.fervorBoost - dt * 0.45);
+        stadium.setCrowdFervor(Math.min(1, ctx.baseFervor + ctx.fervorBoost));
+      }
+
+      stadium.update(dt, clock.elapsed);
       vfx.update(dt, reduced);
       controls.update();
+
+      // Subtle impact micro-shake, applied only around the render call and
+      // restored immediately so OrbitControls never accumulates the offset.
+      let shakeX = 0;
+      let shakeY = 0;
+      let shakeZ = 0;
+      if (!reduced && ctx.shakeStrength > 0 && clock.elapsed < ctx.shakeUntil) {
+        const remaining = (ctx.shakeUntil - clock.elapsed) / 0.12;
+        const amp = 0.08 * Math.max(0, Math.min(1, remaining)) ** 2 * ctx.shakeStrength;
+        shakeX = Math.sin(clock.elapsed * 95) * amp;
+        shakeY = Math.cos(clock.elapsed * 71) * amp * 0.6;
+        shakeZ = Math.sin(clock.elapsed * 53 + 1.3) * amp * 0.4;
+        camera.position.x += shakeX;
+        camera.position.y += shakeY;
+        camera.position.z += shakeZ;
+      }
       renderFrame();
+      if (shakeX !== 0 || shakeY !== 0 || shakeZ !== 0) {
+        camera.position.x -= shakeX;
+        camera.position.y -= shakeY;
+        camera.position.z -= shakeZ;
+      }
+      if (clock.elapsed >= ctx.shakeUntil) ctx.shakeStrength = 0;
     };
     renderFrame();
     raf = requestAnimationFrame(loop);
@@ -1191,6 +1301,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       cancelAnimationFrame(raf);
       for (const t of staggerTimersRef.current) window.clearTimeout(t);
       staggerTimersRef.current = [];
+      ctx.pendingFx.length = 0;
+      ctx.deathPulseUnits.clear();
       controls.removeEventListener('start', onControlStart);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
@@ -1202,6 +1314,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           if (m.parent) m.parent.remove(m);
           disposeObject3D(m);
         });
+        actor.ctrl.dispose();
         actor.rig.dispose();
       }
       actors.clear();
@@ -1211,9 +1324,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         disposeObject3D(ch);
       }
       vfx.dispose();
-      stadium?.dispose();
-      disposeObject3D(floor);
-      disposeObject3D(arenaBorder);
+      // The stadium owns every geometry/material/texture it created; dispose it
+      // before the renderer so nothing is left holding GPU resources.
+      stadium.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === container) {
         container.removeChild(renderer.domElement);
@@ -1221,6 +1334,40 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       sceneRef.current = null;
     };
   }, []);
+
+  // --- Stadium presence & crowd energy ----------------------------------------
+  // The bowl is always on the field, so the Imperator's box and the mob react to
+  // the same campaign/combat state that drives the HUD.
+  useEffect(() => {
+    const stadium = sceneRef.current?.stadium;
+    if (!stadium) return;
+    stadium.setImperatorPresent(
+      Boolean(campaign.imperatorArenaDemand) || (campaign.imperatorWickedness ?? 0) > 35,
+    );
+  }, [campaign.imperatorArenaDemand, campaign.imperatorWickedness]);
+
+  useEffect(() => {
+    const ctx = sceneRef.current;
+    if (!ctx) return;
+    const bloodOnSand = (combat.lastActionEvents ?? []).some(
+      (ev) => ev.kind === 'hit' || ev.kind === 'defeat' || (ev.damage ?? 0) > 0,
+    );
+    const fervor =
+      (combat.spectacle ? 0.85 : 0.45) +
+      Math.min(0.09, combat.combosTriggered * 0.015) +
+      (bloodOnSand ? 0.05 : 0) +
+      (combat.phase === 'victory' ? 0.08 : 0);
+    ctx.baseFervor = Math.min(1, Math.max(0, fervor));
+    ctx.stadium.setCrowdFervor(Math.min(1, ctx.baseFervor + ctx.fervorBoost));
+  }, [combat.spectacle, combat.combosTriggered, combat.phase, combat.lastActionSeq]);
+
+  useEffect(() => {
+    const previous = lastStadiumPhaseRef.current;
+    lastStadiumPhaseRef.current = combat.phase;
+    if (combat.phase === 'victory' && previous !== 'victory') {
+      sceneRef.current?.stadium.triggerVictoryPulse();
+    }
+  }, [combat.phase]);
 
   // --- Sync 3D Tiles, Actors, Highlights & Visual Events ----------------------
   useEffect(() => {
@@ -1255,6 +1402,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       lastSeqRef.current = combat.lastActionSeq ?? 0;
       for (const t of staggerTimersRef.current) window.clearTimeout(t);
       staggerTimersRef.current = [];
+      ctx.pendingFx.length = 0;
+      ctx.fervorBoost = 0;
+      ctx.deathPulseUnits.clear();
     }
 
     // 3. Mark newly dead actors for defeat animation or remove missing ones
@@ -1266,10 +1416,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           disposeObject3D(m);
         });
         if (actor.rig.root.parent) actor.rig.root.parent.remove(actor.rig.root);
+        actor.ctrl.dispose();
         actor.rig.dispose();
         actors.delete(id);
       } else if (unit.hp <= 0 && !actor.defeatedAt) {
         actor.defeatedAt = performance.now();
+        actor.ctrl.setWeaponTrail(false);
         actor.ctrl.setState('defeat');
       }
     }
@@ -1404,6 +1556,11 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     if (seq > lastSeqRef.current) {
       lastSeqRef.current = seq;
       const events = combat.lastActionEvents ?? [];
+      const unitById = new Map(combat.units.map((u) => [u.id, u] as const));
+      const comboUnits = new Set(
+        events.filter((ev) => ev.kind === 'combo').map((ev) => ev.unitId),
+      );
+      let lastAttackEvent: CombatVisualEvent | null = null;
       const playEvent = (ev: CombatVisualEvent) => {
         const actor = actors.get(ev.unitId);
         const targetActor = ev.targetUnitId ? actors.get(ev.targetUnitId) : undefined;
@@ -1429,6 +1586,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             break;
           case 'attack': {
             const ability = ev.abilityId ? COMBAT_ABILITIES[ev.abilityId] : undefined;
+            const unit = unitById.get(ev.unitId);
+            const targetUnit = ev.targetUnitId ? unitById.get(ev.targetUnitId) : undefined;
             const isMelee =
               ev.abilityId === 'beast_maul' ||
               ev.abilityId === 'beast_pounce' ||
@@ -1437,14 +1596,113 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                 ev.fromY !== undefined &&
                 manhattan(ev.fromX, ev.fromY, ev.toX, ev.toY) <= 1 &&
                 ev.abilityId !== 'bolter_shot');
-            actor?.ctrl.setState('attack', {
-              variant: ability?.healsTarget || ability?.grantsShield ? 'cast' : isMelee ? 'slash' : 'thrust',
-              forceRestart: true,
-            });
+            const isSupport = Boolean(ability?.healsTarget || ability?.grantsShield);
+            const relatedHit = events.find(
+              (candidate) =>
+                candidate.kind === 'hit' &&
+                candidate.stepIndex === ev.stepIndex &&
+                candidate.unitId === ev.targetUnitId,
+            );
+            const damage = relatedHit?.damage ?? ability?.baseDamage ?? 14;
+            const variant = resolveAttackVariant(
+              unit,
+              campaign,
+              ability,
+              ev.label,
+              isMelee,
+              Boolean(ev.isAoE),
+              comboUnits.has(ev.unitId),
+            );
+            const power = Math.min(
+              2.6,
+              0.7 +
+                damage / 32 +
+                (ev.isAoE ? 0.25 : 0) +
+                (relatedHit?.isFlank ? 0.3 : 0) +
+                (comboUnits.has(ev.unitId) ? 0.2 : 0),
+            );
             const origin = fromTilePos.clone().add(new THREE.Vector3(0, 1.3, 0));
             const dest = (targetActor ? targetActor.target.clone() : tilePos.clone()).add(
               new THREE.Vector3(0, 1.15, 0),
             );
+            actor?.ctrl.setWeaponTrail(true);
+            actor?.ctrl.setState('attack', {
+              variant,
+              forceRestart: true,
+            });
+            if (actor) {
+              const attackDuration = actor.ctrl.getSnapshot().stateDuration;
+              // Sheathe the trail once the swing settles — from the render-clock
+              // queue so software-GL frame drops cannot strand it on forever.
+              ctx.pendingFx.push({
+                at: ctx.elapsed + Math.max(0.12, attackDuration),
+                run: () => {
+                  const live = actors.get(ev.unitId);
+                  if (live && live.ctrl.getState() !== 'attack') {
+                    live.ctrl.setWeaponTrail(false);
+                  }
+                },
+              });
+              if (!isSupport) {
+                const defenderArmed = targetUnit
+                  ? resolveUnitLoadout(targetUnit, campaign).weapon !== 'none'
+                  : false;
+                const attackerFeet = fromTilePos;
+                const fallbackChest = dest;
+                ctx.pendingFx.push({
+                  at: ctx.elapsed + Math.max(0.08, attackDuration * 0.4),
+                  run: () => {
+                    const attacker = actors.get(ev.unitId);
+                    const liveTarget = ev.targetUnitId ? actors.get(ev.targetUnitId) : undefined;
+                    if (liveTarget) {
+                      ctx.chestScratch.copy(liveTarget.rig.root.position);
+                      ctx.chestScratch.y += 1.15;
+                    } else {
+                      ctx.chestScratch.copy(fallbackChest);
+                    }
+                    const tip = attacker?.ctrl.getWeaponTipWorldPosition(ctx.tipScratch) ?? null;
+                    if (attacker) {
+                      ctx.sparkDirScratch.subVectors(
+                        ctx.chestScratch,
+                        attacker.rig.root.position,
+                      );
+                      ctx.sparkDirScratch.y = 0;
+                    }
+                    if (ctx.sparkDirScratch.lengthSq() > 0.0001) {
+                      ctx.sparkDirScratch.normalize();
+                    }
+                    if (isMelee && tip && defenderArmed) {
+                      vfx.spawnWeaponClash({
+                        position: tip,
+                        elementA: elem,
+                        power,
+                      });
+                      vfx.spawnClashSparks({
+                        position: tip,
+                        element: elem,
+                        power: power * 0.8,
+                        direction: ctx.sparkDirScratch,
+                      });
+                    } else {
+                      vfx.spawnClashSparks({
+                        position: isMelee && tip ? tip : ctx.chestScratch,
+                        element: elem,
+                        power,
+                        direction: ctx.sparkDirScratch,
+                      });
+                    }
+                    if (variant === 'thrust' || variant === 'combo') {
+                      ctx.dustScratch.set(attackerFeet.x, 0.05, attackerFeet.z);
+                      vfx.spawnGroundDust({ position: ctx.dustScratch, radius: 0.85 });
+                    }
+                    if (power >= 1.35) {
+                      ctx.dustScratch.set(ctx.chestScratch.x, 0.05, ctx.chestScratch.z);
+                      vfx.spawnGroundDust({ position: ctx.dustScratch, radius: 1.05 });
+                    }
+                  },
+                });
+              }
+            }
             if (isMelee) {
               vfx.spawnSlashArc({ origin: dest, element: elem, scale: 1.25 });
             } else {
@@ -1465,14 +1723,64 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             }
             break;
           }
-          case 'hit':
-            actor?.ctrl.setState('hit', { hitColor: elemHex, forceRestart: true });
+          case 'hit': {
+            const fullyShielded =
+              (ev.shieldDamage ?? 0) > 0 && (ev.shieldDamage ?? 0) >= (ev.damage ?? 0);
+            if (fullyShielded) {
+              // The shield ate the whole blow: brace instead of staggering.
+              actor?.ctrl.setState('block', { duration: 0.5, forceRestart: true });
+            } else {
+              actor?.ctrl.setState('hit', { hitColor: elemHex, forceRestart: true });
+            }
+            const hitChest = ctx.chestScratch;
+            if (actor) {
+              hitChest.copy(actor.rig.root.position);
+              hitChest.y += 1.15;
+            } else {
+              hitChest.copy(tilePos);
+              hitChest.y += 1.15;
+            }
             vfx.spawnHitBurst({
-              position: (actor?.rig.root.position.clone() ?? tilePos.clone()).add(
-                new THREE.Vector3(0, 1.15, 0),
-              ),
+              position: hitChest,
               element: elem,
             });
+            const hitPower = Math.min(
+              2.4,
+              0.7 + (ev.damage ?? 10) / 30 + (ev.isFlank ? 0.3 : 0) + (ev.isAoE ? 0.2 : 0),
+            );
+            if (ev.isFlank || ev.isAoE || (ev.damage ?? 0) >= 20) {
+              vfx.spawnClashSparks({
+                position: hitChest,
+                element: elem,
+                power: hitPower,
+              });
+            }
+            if (ev.shieldDamage && ev.shieldDamage > 0) {
+              // A shield took the blow: flash the ward glyph at the defender.
+              vfx.spawnHoloGlyphPulse({
+                position: ctx.dustScratch.set(hitChest.x, 0.06, hitChest.z),
+                color: 0x3ee8d2,
+              });
+            }
+            if (combat.spectacle || ev.defeated) {
+              vfx.spawnBloodMist({ position: hitChest, power: hitPower });
+            }
+            if (!prefersReducedMotion()) {
+              ctx.shakeUntil = ctx.elapsed + 0.12;
+              ctx.shakeStrength = Math.max(
+                ctx.shakeStrength,
+                ev.defeated ? 1 : Math.min(0.8, 0.25 + (ev.damage ?? 10) / 45),
+              );
+            }
+            ctx.fervorBoost = Math.min(
+              0.4,
+              ctx.fervorBoost +
+                0.035 +
+                (ev.damage ?? 0) / 260 +
+                (ev.isFlank ? 0.03 : 0) +
+                (ev.defeated ? 0.1 : 0),
+            );
+            ctx.stadium.setCrowdFervor(Math.min(1, ctx.baseFervor + ctx.fervorBoost));
             if (ev.damage !== undefined) {
               vfx.spawnFloatingCallout({
                 position: tilePos.clone().add(new THREE.Vector3(0, 2.0, 0)),
@@ -1481,6 +1789,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               });
             }
             break;
+          }
           case 'heal':
             vfx.spawnShockwaveRing({
               position: tilePos.clone().add(new THREE.Vector3(0, 0.08, 0)),
@@ -1493,7 +1802,38 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               color: '#66CCB5',
             });
             break;
-          case 'shield':
+          case 'shield': {
+            actor?.ctrl.setState('block', { duration: 0.6 });
+            vfx.spawnHoloGlyphPulse({
+              position: ctx.dustScratch.set(tilePos.x, 0.06, tilePos.z),
+              color: 0x3ee8d2,
+            });
+            const blockedMelee =
+              lastAttackEvent !== null &&
+              lastAttackEvent.fromX !== undefined &&
+              lastAttackEvent.fromY !== undefined &&
+              lastAttackEvent.abilityId !== 'bolter_shot' &&
+              manhattan(
+                lastAttackEvent.fromX,
+                lastAttackEvent.fromY,
+                ev.toX,
+                ev.toY,
+              ) <= 1;
+            if (blockedMelee) {
+              const blockChest = ctx.chestScratch;
+              if (actor) {
+                blockChest.copy(actor.rig.root.position);
+                blockChest.y += 1.1;
+              } else {
+                blockChest.copy(tilePos);
+                blockChest.y += 1.1;
+              }
+              vfx.spawnClashSparks({
+                position: blockChest,
+                element: elem,
+                power: 1.05,
+              });
+            }
             vfx.spawnShockwaveRing({
               position: tilePos.clone().add(new THREE.Vector3(0, 0.08, 0)),
               element: 'volt',
@@ -1505,6 +1845,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               color: '#3EE8D2',
             });
             break;
+          }
           case 'combo':
             vfx.spawnShockwaveRing({
               position: tilePos.clone().add(new THREE.Vector3(0, 0.1, 0)),
@@ -1517,6 +1858,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               color: '#F5DBA0',
               scale: 1.25,
             });
+            ctx.fervorBoost = Math.min(0.4, ctx.fervorBoost + 0.1);
+            ctx.stadium.setCrowdFervor(Math.min(1, ctx.baseFervor + ctx.fervorBoost));
+            if (!prefersReducedMotion()) {
+              ctx.shakeUntil = ctx.elapsed + 0.12;
+              ctx.shakeStrength = Math.max(ctx.shakeStrength, 0.55);
+            }
             break;
           case 'buff':
             actor?.ctrl.setState('attack', { variant: 'cast', forceRestart: true });
@@ -1571,7 +1918,22 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           case 'defeat':
             if (actor) {
               actor.defeatedAt = performance.now();
+              actor.ctrl.setWeaponTrail(false);
               actor.ctrl.setState('defeat');
+              ctx.dustScratch.set(actor.rig.root.position.x, 0.05, actor.rig.root.position.z);
+              vfx.spawnGroundDust({ position: ctx.dustScratch, radius: 1.25 });
+              ctx.chestScratch.copy(actor.rig.root.position);
+              ctx.chestScratch.y += 0.95;
+              vfx.spawnBloodMist({ position: ctx.chestScratch, power: 1.35 });
+              ctx.fervorBoost = Math.min(0.4, ctx.fervorBoost + 0.16);
+              ctx.stadium.setCrowdFervor(Math.min(1, ctx.baseFervor + ctx.fervorBoost));
+              if (
+                actor.rig.root.userData.faction === 'enemy' &&
+                !ctx.deathPulseUnits.has(ev.unitId)
+              ) {
+                ctx.deathPulseUnits.add(ev.unitId);
+                ctx.stadium.triggerVictoryPulse();
+              }
             }
             vfx.spawnShockwaveRing({
               position: tilePos.clone().add(new THREE.Vector3(0, 0.08, 0)),
@@ -1580,6 +1942,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             });
             break;
         }
+        if (ev.kind === 'attack') lastAttackEvent = ev;
       };
 
       const grouped = new Map<number, CombatVisualEvent[]>();
@@ -1611,20 +1974,38 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   }, [combat, campaign, selectedUnit, selectedAbility, moveMode, reachableTiles, effectiveRange]);
 
   // --- Action Handlers ---------------------------------------------------------
-  const applyCameraPreset = (preset: 'tactical' | 'close' | 'overhead') => {
+  const applyCameraPreset = (preset: CameraPreset) => {
     setCameraPreset(preset);
     const ctx = sceneRef.current;
     if (!ctx) return;
-    if (preset === 'tactical') {
-      ctx.desiredCamPos.set(0, 10.2, 11.4);
-      ctx.desiredTarget.set(0, 0.4, 0);
-    } else if (preset === 'close') {
+    if (preset === 'close') {
       const center = selectedUnit ? gridToWorld(selectedUnit.x, selectedUnit.y) : new THREE.Vector3(0, 0, 0);
-      ctx.desiredCamPos.set(center.x + 2.8, 5.4, center.z + 7.2);
-      ctx.desiredTarget.set(center.x, 0.6, center.z);
+      // 3/4 duel shot at ~5 units: shield-bearing fighters are viewed from the
+      // shield side (the scutum face reads alongside the blade), while pure
+      // duelists are viewed from the weapon side so the gladius/trident
+      // silhouette is against the sand rather than hidden by the cloak.
+      const actor = selectedUnit ? sceneRef.current?.actors.get(selectedUnit.id) : undefined;
+      const yaw =
+        actor?.targetYaw ??
+        (selectedUnit?.facing === 'left' ? -Math.PI / 2 : Math.PI / 2);
+      const hasShield = selectedUnit
+        ? resolveUnitLoadout(selectedUnit, campaign).shield
+        : false;
+      const localX = hasShield ? -3.0 : 3.0;
+      const cosYaw = Math.cos(yaw);
+      const sinYaw = Math.sin(yaw);
+      ctx.desiredCamPos.set(
+        center.x + localX * cosYaw + 3.0 * sinYaw,
+        center.y + 3.0,
+        center.z - localX * sinYaw + 3.0 * cosYaw,
+      );
+      ctx.desiredTarget.set(center.x, center.y + 0.9, center.z);
+      ctx.desiredFov = CLOSE_FOV;
     } else {
-      ctx.desiredCamPos.set(0, 15.2, 3.2);
-      ctx.desiredTarget.set(0, 0.2, 0);
+      const framing = CAMERA_FRAMINGS[preset];
+      ctx.desiredCamPos.set(...framing.position);
+      ctx.desiredTarget.set(...framing.target);
+      ctx.desiredFov = framing.fov;
     }
     ctx.cameraAnimating = true;
   };
@@ -1889,7 +2270,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                 ['tactical', 'Tactical'],
                 ['close', 'Close'],
                 ['overhead', 'Top'],
-              ] as const
+                ...(combat.spectacle
+                  ? [['cinematic', 'Cinematic'] as [CameraPreset, string]]
+                  : []),
+              ] as Array<[CameraPreset, string]>
             ).map(([id, label]) => (
               <button
                 key={id}
@@ -2040,11 +2424,13 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             {/* Top-left Mode & Attack Preview Pill */}
             <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 z-10">
               <div className="bg-[#0B0A0C]/88 border border-[#3B322B] rounded px-2.5 py-1 text-[11px] font-mono-num text-[#EAE1D0]">
-                {moveMode
-                  ? `Move Mode: Click any highlighted tile (${reachableTiles.length} reachable)`
-                  : selectedAbility
-                    ? `Armed: ${selectedAbility.name} (${selectedAbility.apCost} AP, Range ${effectiveRange}) — Click an ENEMY`
-                    : 'Select Move or an Ability [1–4]'}
+                {combat.spectacle
+                  ? 'Spectacle Bout — the mob decides; intervene from the side panel'
+                  : moveMode
+                    ? `Move Mode: Click any highlighted tile (${reachableTiles.length} reachable)`
+                    : selectedAbility
+                      ? `Armed: ${selectedAbility.name} (${selectedAbility.apCost} AP, Range ${effectiveRange}) — Click an ENEMY`
+                      : 'Select Move or an Ability [1–4]'}
               </div>
               {combat.companionBuffActive && (
                 <div className="bg-[#0C2124]/90 border border-[#3EE8D2]/50 rounded px-2.5 py-1 text-[11px] font-mono-num text-[#66CCB5] font-semibold">
@@ -2146,6 +2532,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                 const isSelected = selectedUnit?.id === u.id;
                 const isControllable = u.controller !== 'npc';
                 const portrait = resolvePortraitForUnit(u, campaign);
+                const loadout = resolveUnitLoadout(u, campaign);
                 const hpPct = Math.max(0, Math.min(100, Math.round((u.hp / Math.max(1, u.maxHp)) * 100)));
                 return (
                   <button
@@ -2154,6 +2541,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     data-testid={`combat-unit-${u.id}`}
                     data-unit-name={u.name}
                     data-unit-faction="player"
+                    data-weapon={loadout.weapon}
+                    data-shield={loadout.shield ? 'true' : 'false'}
                     disabled={!isControllable}
                     onClick={() => isControllable && selectUnit(u.id)}
                     className={`flex items-center gap-2.5 p-2 rounded border text-left transition-colors ${
@@ -2236,6 +2625,19 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                           <span className="text-[#7CE0C9]">AUTO</span>
                         )}
                       </div>
+                      <span
+                        data-testid={`combat-loadout-${u.id}`}
+                        data-weapon={loadout.weapon}
+                        data-shield={loadout.shield ? 'true' : 'false'}
+                        title="Equipped weapon and shield"
+                        className={`inline-flex w-fit items-center gap-1 rounded border px-1.5 py-0.5 font-mono-num text-[9px] uppercase tracking-wide ${
+                          loadout.shield
+                            ? 'border-[#3DA68F]/60 bg-[#0F2426] text-[#7CE0C9]'
+                            : 'border-[#3B322B] bg-[#0F1116] text-[#C6BAA6]'
+                        }`}
+                      >
+                        {loadout.label}
+                      </span>
                     </div>
                   </button>
                 );
@@ -2489,6 +2891,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               <div className="space-y-1.5">
                 {enemyUnits.map((e) => {
                   const isExposed = combat.exposedEnemyIds.includes(e.id);
+                  const loadout = resolveUnitLoadout(e, campaign);
                   const hpPct = Math.max(0, Math.min(100, Math.round((e.hp / Math.max(1, e.maxHp)) * 100)));
                   return (
                     <button
@@ -2497,6 +2900,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                       data-testid={`combat-enemy-${e.id}`}
                       data-unit-name={e.name}
                       data-unit-faction="enemy"
+                      data-weapon={loadout.weapon}
+                      data-shield={loadout.shield ? 'true' : 'false'}
                       onClick={() => clickEnemy(e.id)}
                       onMouseEnter={() => setHoveredEnemyId(e.id)}
                       onMouseLeave={() => setHoveredEnemyId(null)}
@@ -2536,6 +2941,20 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                               : `${e.intent?.label ?? 'Hostile'} (⚔${e.intent?.expectedDamage ?? e.attack})`}
                           </span>
                           <div className="flex items-center gap-1">
+                            {' '}
+                            <span
+                              data-testid={`combat-loadout-${e.id}`}
+                              data-weapon={loadout.weapon}
+                              data-shield={loadout.shield ? 'true' : 'false'}
+                              title="Equipped weapon and shield"
+                              className={`px-1 rounded border font-mono-num text-[9px] uppercase tracking-wide ${
+                                loadout.shield
+                                  ? 'border-[#3DA68F]/60 bg-[#0F2426] text-[#7CE0C9]'
+                                  : 'border-[#4A3030] bg-[#17100F] text-[#C6A08E]'
+                              }`}
+                            >
+                              {loadout.label}
+                            </span>{' '}
                             {isExposed && (
                               <span className="px-1 rounded border border-[#F5DBA0]/60 bg-[#261E16] text-[#F5DBA0] font-mono-num text-[9px]">
                                 EXPOSED

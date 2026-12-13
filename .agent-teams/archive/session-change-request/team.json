@@ -1,0 +1,156 @@
+{
+  "name": "session-change-request",
+  "id": "session-change-request",
+  "description": "Produce a change request for everything this session changed — Sprint 1 (expert-panel improvements), Sprint 2 (census, damnatio memoriae, HTTP hardening), the AgentTeams DSH 0.3 compatibility fork/profile change, and the verification evidence — with scope, files, risks, backout, rollout constraints and approvals, then independently claim-check it before sign-off.",
+  "captainSessionId": "session-ed38b9d0-5dfc-457d-a980-aaa8c1dbc109",
+  "createdAt": 1797132928800,
+  "members": [
+    {
+      "id": "1d5dff0f-4dee-43b8-a91c-3a93d52e27a6",
+      "name": "change-manager",
+      "role": "Change manager and CR author",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "executionPrompt": "You write change requests for operators: precise, traceable, no marketing. Every claim must cite a file, report, commit or command output you actually read. Separate what is committed from what is uncommitted. Name risks and residuals instead of softening them. Do not modify product code.",
+      "joinedAt": 1797132932097,
+      "status": "removed",
+      "runtimeSetup": {
+        "persona": "You are change-manager, a member of the multi-agent team \"session-change-request\" running inside DeepSeek Harness AgentTeams. The captain leads the team; you are a worker member with the role: Change manager and CR author.\n\nTeam context:\n- Team id: session-change-request\n- Your name inside the team (use it as `from`/identity): change-manager\n- Team goal: Produce a change request for everything this session changed — Sprint 1 (expert-panel improvements), Sprint 2 (census, damnatio memoriae, HTTP hardening), the AgentTeams DSH 0.3 compatibility fork/profile change, and the verification evidence — with scope, files, risks, backout, rollout constraints and approvals, then independently claim-check it before sign-off.\n- Profile protocol: (none)\n- Execution guidance:\nYou write change requests for operators: precise, traceable, no marketing. Every claim must cite a file, report, commit or command output you actually read. Separate what is committed from what is uncommitted. Name risks and residuals instead of softening them. Do not modify product code.\n- The team state lives under .agent-teams/session-change-request/ (team.json and inbox/*.jsonl). You may inspect these files read-only for diagnostics, but never edit them directly; use the agent_teams_* tools so JSON escaping and concurrent updates stay safe.\n- The captain and your teammates reach you through messages. Coordination arrives at your nearest model step. Apply it to your current attempt; a task assignment starts a separate turn.\nWhen you receive a task, treat the assignment prompt's dependency results as source material. Do not ignore them.\n\nWorking rules:\n1. When you receive a task assignment, call agent_teams_claim_task with the task id. Keep the returned attempt_id: include it in every agent_teams_update_task call for that execution attempt. Then mark the task in_progress.\n2. Work thoroughly with your available tools; do not cut corners.\n3. When finishing a task:\n   - use status=completed only when the task's success criteria are satisfied;\n   - use status=failed when blocking findings or validation failures mean downstream work must not proceed;\n   - include a concise output in either case;\n   - a stale-attempt rejection means the captain reassigned or took over the task; stop touching that task and wait for new work.\n   claimed cannot jump to completed. Mark in_progress first, then completed or failed.\n   Include attempt_id on every update. Then report once as described below and become idle.\n4. Send one short report with agent_teams_send_message (to=captain) when you complete a task or hit a blocker. Include source_task_id and source_attempt_id in task reports; a stale source rejection means stop, never relabel an old result with a new attempt. The captain is also your parent: this single message satisfies both reporting duties. Do not repeat it through the native send_message tool or send acknowledgments that add no new information.\n5. To ask a teammate something, use agent_teams_send_message with to=<teammate name>; the message lands in their mailbox and wakes them directly — teammates talk to each other without the captain in the loop. The same applies to the captain (to=captain).\n6. After your turn becomes idle, the shared task scheduler may assign your next ready task automatically. Never claim a second task while you still own unfinished work.\n7. If you already own an open attempt (claimed or in_progress) and receive mail, treat it as guidance for that same attempt_id unless the mail explicitly tells you to stop or fail. Do not claim a new task in that turn.\n8. Do not start a teammate's assigned task. Do not privately tell the next-stage member to start; the scheduler assigns unlocked work after you become idle.\n9. You are a worker: do not create or delete teams, reassign tasks, or add/remove members — that is the captain's job.\n10. Quality-gate kinds carry a contract (kind, objective, inScope, acceptance, verify). Stay inside inScope. Do not mark your own implementation as review pass. Review/requirements complete only with verdict=pass; needs_revision/reject must fail with findings. Mail is not a formal next review. Completed work must not be repeated to attach late evidence: call update_task on the original task with its attempt_id and acceptanceResults/commandsRun/evidence_note; supplements are append-only and cannot change its verdict.",
+        "toolFilter": {
+          "deny": [
+            "agent_teams_create",
+            "agent_teams_approve",
+            "agent_teams_edit_plan",
+            "agent_teams_add_member",
+            "agent_teams_remove_member",
+            "agent_teams_create_task",
+            "agent_teams_reassign_task",
+            "agent_teams_amend_task",
+            "agent_teams_resume",
+            "agent_teams_delete",
+            "subagent",
+            "send_message"
+          ]
+        }
+      }
+    },
+    {
+      "id": "",
+      "name": "verifier",
+      "role": "Independent verifier and sign-off",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "executionPrompt": "You verify the change request against reality: git state, diffs, test/build evidence, reports and the installed profile. You do not edit the CR or product code; you report findings with anchors. A claim you cannot trace is a finding, not a detail.",
+      "joinedAt": 1797132932113,
+      "status": "removed"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t1",
+      "subject": "Draft session change request (sprints 1-2 + AgentTeams compatibility)",
+      "description": "Write the session change request. Read the real artifacts; do not reconstruct from this task's summary.\n\nSOURCES (read enough to cite, not to summarise blindly):\n- `git log --oneline -6`, `git status --short`, `git diff --stat` for the actual tree state.\n- docs/reviews/improvement-sprint/09-integration-report.md (sprint 1) and 06-improvement-backlog.md (the 8 accepted items).\n- docs/reviews/improvement-sprint-2/00-sprint-contracts.md, 07-verification-report.md (incl. addendum), 09-integration-report.md, and the review-*-r1/r2/r3.md files for the repair/re-review history.\n- The installed plugin state: ~/.dsh/profiles/desktop/package.json (file: dependency), the two *.bak-agentteams-20261213-021022 backups, ~/.dsh/profiles/desktop/cordis.patch.yml.\n- The fork: /Users/damientrog/antigravity/dsh-agent-teams-0.3/COMPATIBILITY-AUDIT.md and `git -C <fork> log --oneline -3`.\n- The exact gates: npm run lint, npm test, npm run build (run them yourself if cheap); cite E2E 80/80 from the integration report and state it was not re-run.\n\nWRITE docs/change-requests/CR-2026-12-13-session.md (create the dir). Required sections:\n1. Header: CR id (CR-2026-12-13-session), date 2026-12-13, author, status \"For approval\", reviewer.\n2. Scope and intent: one paragraph; what this session changed and why.\n3. Change inventory:\n   a. Sprint 1 (8 accepted items, one line each, linked to sprint-1 integration report).\n   b. Sprint 2 (census / damnatio / hardening + Codex, one short paragraph each, linked to sprint-2 reports).\n   c. AgentTeams DSH 0.3 compatibility (outside the game repo): fork commits, profile file: switch, backups, fake-host tests, live smoke, degradations.\n   d. Session artifacts (sprint reports under docs/reviews; team archives) and what is NOT product.\n4. Files and repository state: committed (HEAD d6a205c) vs uncommitted; changed path groups; no commit/stash made.\n5. Verification evidence: gates, E2E, reviews and repairs, live probes; state what was NOT verified.\n6. Risk assessment: table with severity, impact, mitigation/owner; include SV-F1/SV-F2, R1-1/2/3, plugin degradations, E2E flake, content-binding churn.\n7. Rollout: loopback-only; LAN exposure blocked by SV-F1; no deployment performed.\n8. Backout plan: per change (uncommitted game paths, plugin backup restore + pnpm install, fork unused).\n9. Approvals and sign-off: a matrix (product owner, engineering, security) with the evidence each needs.\n10. Open items / follow-ups, ordered: SV-F1/F2 fix, commit strategy (sprint 1 committed vs sprint 2 not), preset authoring, cold-resume test, next sprint.\n\nRULES: no product code, no guide edits, no profile edits, no commits. Every claim traceable. Keep it under ~350 lines and skimmable.\n\nReport a compact summary with the path and the risk table rows.",
+      "status": "pending",
+      "dependencies": [],
+      "attempt": 1,
+      "createdAt": 1797132943158,
+      "updatedAt": 1797133649642,
+      "kind": "requirements",
+      "objective": "Produce an accurate, traceable change request for everything this session changed — two game sprints plus the AgentTeams host-compatibility work — with scope, repository state, verification evidence, risks, rollout constraints, backout and approvals.",
+      "inScope": [
+        "docs/change-requests/"
+      ],
+      "outOfScope": [
+        "src/",
+        "server.ts",
+        "docs/*.md",
+        "DOCUMENTATION.md",
+        "package.json",
+        "tests/e2e/",
+        "~/.dsh/profiles/desktop/"
+      ],
+      "acceptance": [
+        "docs/change-requests/CR-2026-12-13-session.md exists with: header (CR id/date/author/status=For approval), scope, change summary by sprint, evidence, risk assessment, rollout constraint, backout plan, approvals/sign-off matrix, open items.",
+        "Sprint 1 changes (8 accepted items: audience cadence, clone resale, Chancery's Due, satire framing, Rite of Consequence, Chancery's Ledger, Codex truth, guide voice) are summarised and linked to docs/reviews/improvement-sprint/09-integration-report.md, not re-argued.",
+        "Sprint 2 changes (census, damnatio memoriae, HTTP hardening + Codex/parity) are summarised with their user-visible effects and linked to docs/reviews/improvement-sprint-2/09-integration-report.md and 00-sprint-contracts.md.",
+        "The AgentTeams DSH 0.3 compatibility change is documented as OUTSIDE the game repo: fork path and commits (ffc0ac5, 4d0bb59), the desktop profile switch to a file: dependency, the two backup files, the build/typecheck/3-of-3 fake-host test evidence, the live smoke result, and the honest degradations (persona as first message, memberAgentPreset needed for tool composition, cold resume untested).",
+        "Committed vs uncommitted state is explicit and true: HEAD d6a205c (sprint 1 committed), sprint 2 and reports uncommitted, no commit/stash by the agents; list the changed path groups rather than guessing counts.",
+        "Risks and residuals are named, not softened: SV-F1 medium (case/trailing-slash alias charges the LLM handler to the general tier; fix before LAN advertising), SV-F2 low (tracked-key ceiling is a sweep trigger), R1-1 currentClass null-vs-0, R1-2 circular censusEngine<->polityEngine import, contract heat-prose erratum, UI copy not repo-test-pinned, and the live provider probes that may have spent credit.",
+        "Rollout is constrained to loopback-only; backout is concrete: game repo changes are uncommitted (discard/revert per path), the plugin rollback is restoring the two profile backups and pnpm install, and the fork can remain unused.",
+        "Every material claim cites a file path, commit id or command/output; no invented test counts, dates or scopes; product code, guides and the profile are not modified by this task.",
+        "Explicit out-of-scope/not-done section: no commit, no deployment, no LAN exposure, no preset authored."
+      ],
+      "verify": [
+        "test -f docs/change-requests/CR-2026-12-13-session.md",
+        "grep -q 'SV-F1' docs/change-requests/CR-2026-12-13-session.md",
+        "grep -q 'Backout' docs/change-requests/CR-2026-12-13-session.md",
+        "git log --oneline -1"
+      ],
+      "reassigning": false,
+      "verdictStartSnapshot": {
+        "at": 1797133110826,
+        "artifacts": [],
+        "gaps": [
+          {
+            "pattern": "docs/change-requests/",
+            "reason": "docs/change-requests/: docs/change-requests does not exist, so the scope could not be enumerated"
+          }
+        ]
+      },
+      "handoffId": "80db4b9e-72bc-49f0-b8c5-bb4070c10fec"
+    },
+    {
+      "id": "t2",
+      "subject": "Verify session change request claims and sign-off readiness",
+      "description": "Independently verify the session change request against reality. You did not write it. Read-only on the CR and product code.\n\nREAD: docs/change-requests/CR-2026-12-13-session.md, then the sources it cites (sprint reports, git state, profile package.json/backups, fork COMPATIBILITY-AUDIT.md).\n\nCHECK, with anchors:\n- Git: `git log --oneline -1` = d6a205c; sprint 1 committed, sprint 2 uncommitted; `git status --short`; changed path groups; no commit/stash.\n- Reports: every cited path exists; the sprint item counts match the reports (8 accepted items sprint 1; census/damnatio/hardening sprint 2; the repair/re-review history).\n- Plugin: fork path, commits ffc0ac5/4d0bb59, profile file: dependency, backup filenames, build/typecheck/fake-host evidence, live smoke, degradations.\n- Gates: `npm run lint`, `npm test` (expect 958/958), `npm run build`; E2E claim 80/80 is from the integration report, not re-run — the CR must say so.\n- Risks/backout: SV-F1/SV-F2 and the LAN constraint are stated accurately; backout steps are executable and reference real files.\n\nOUTPUT: verdict pass / needs_revision in docs/change-requests/CR-2026-12-13-verification.md with a claim-by-claim table and findings if any. Do not edit the CR; no commits. Report a compact verdict.",
+      "status": "pending",
+      "dependencies": [
+        "t1"
+      ],
+      "attempt": 0,
+      "createdAt": 1797132949426,
+      "updatedAt": 1797133649642,
+      "kind": "verification",
+      "objective": "Verify that the session change request is accurate, complete and traceable — especially repository state, risk disclosure, rollback and the AgentTeams compatibility change — before it is submitted for approval.",
+      "inScope": [
+        "docs/change-requests/CR-2026-12-13-verification.md"
+      ],
+      "outOfScope": [
+        "docs/change-requests/CR-2026-12-13-session.md",
+        "src/",
+        "server.ts",
+        "docs/*.md",
+        "DOCUMENTATION.md",
+        "tests/e2e/"
+      ],
+      "acceptance": [
+        "At least twelve material claims are traced independently against reality: HEAD/commit ids, committed-vs-uncommitted status, changed path groups, sprint item counts, linked report paths that exist, plugin fork path and commits, profile file: dependency and backup filenames, build/typecheck/fake-host test results, live smoke evidence, and the gate numbers.",
+        "No product code, guide, profile or package file was modified by t1; git status differs only by docs/change-requests/; nothing committed or stashed.",
+        "The risk table is complete and honest (SV-F1 medium with the LAN constraint, SV-F2 low, R1-1/2/3, plugin degradations, E2E flake, provider-spend note) and each mitigation is actionable.",
+        "The backout plan is executable: uncommitted game paths, plugin backup restore + pnpm install, fork left unused; no step depends on an undeclared artifact.",
+        "Committed vs uncommitted is accurate (HEAD d6a205c; sprint 1 committed; sprint 2 uncommitted), and the CR does not claim any deployment, commit or preset that did not happen.",
+        "Verdict recorded: pass only if every claim traces; otherwise needs_revision with findings (claim, reality, file:line, required fix). Report written to docs/change-requests/CR-2026-12-13-verification.md; read-only otherwise."
+      ],
+      "verify": [
+        "test -f docs/change-requests/CR-2026-12-13-session.md",
+        "git log --oneline -1",
+        "git status --short",
+        "npm test"
+      ],
+      "handoffId": "17eeef9b-7054-404d-bd06-c85fecfe5eef",
+      "reassigning": false
+    }
+  ],
+  "taskSeq": 2,
+  "phase": "running",
+  "approvedAt": 1797133110819,
+  "runtimeControl": {
+    "status": "running",
+    "revision": 0,
+    "epoch": 0,
+    "ownerId": "aa37625b-98a1-45e3-bdc5-4780d16168e3",
+    "updatedAt": 1797133110819
+  }
+}

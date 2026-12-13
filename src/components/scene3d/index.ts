@@ -25,6 +25,7 @@ export {
   ActorAnimController,
   createActorAnimController,
   prefersReducedMotion,
+  ATTACK_VARIANTS,
 } from './actorAnimator';
 export type {
   ActorAnimState,
@@ -50,8 +51,16 @@ export type {
   HitBurstOptions,
   ShockwaveRingOptions,
   FloatingCalloutOptions,
+  ClashSparksOptions,
+  WeaponClashOptions,
+  GroundDustOptions,
+  BloodMistOptions,
+  HoloGlyphPulseOptions,
   VfxManagerStats,
 } from './combatVfx3d';
+
+export { buildArenaStadium } from './arenaEnvironment';
+export type { ArenaStadiumHandle, ArenaStadiumOptions } from './arenaEnvironment';
 
 export {
   configureCinematicRenderer,
