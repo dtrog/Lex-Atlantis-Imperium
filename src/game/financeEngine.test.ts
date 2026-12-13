@@ -17,6 +17,9 @@ import {
   AETHER_UPKEEP_PER_PLANT,
   AETHER_UPKEEP_PER_DRUG_LAB,
   AETHER_UPKEEP_GENE_VATS,
+  censusTributum,
+  CENSUS_CAPITIS,
+  CENSUS_TRIBUTUM_RATE,
 } from './financeEngine';
 import type { CampaignState } from './types';
 
@@ -299,3 +302,35 @@ test('corrupt facility data cannot poison the aether upkeep ledger', () => {
   assert.equal(chargeAetherUpkeep(corrupt).energyStockpile, 0, 'NaN reserve is repaired by the charge');
 });
 
+test('T6/T11 censusTributum: 5 % of the declared valuation, uncapped, 15 DA capitis poll', () => {
+  assert.equal(CENSUS_TRIBUTUM_RATE, 0.05);
+  assert.equal(CENSUS_CAPITIS, 15);
+  assert.equal(censusTributum(100, 0), 15, 'class 0 pays the poll, not 5 %');
+  assert.equal(censusTributum(300, 0), 15);
+  assert.equal(censusTributum(450, 1), 23);
+  assert.equal(censusTributum(2964, 3), 148);
+  assert.equal(censusTributum(8000, 5), 400);
+  assert.equal(censusTributum(10_000, 5), 500, 'no 350 DA cap');
+  assert.equal(censusTributum(0, 3), 0);
+  assert.equal(censusTributum(Number.NaN, 3), 0, 'corrupt input bills nothing');
+});
+
+test('T11 the census never touches stepImperialFinance or the documented revenue formula', () => {
+  const plain = vettedCampaign();
+  const withCensus: CampaignState = {
+    ...plain,
+    census: {
+      lastCensusCycle: 5,
+      censusClass: 5,
+      peakClass: 5,
+      declaredWealth: 9000,
+      assessedWealth: 9000,
+      heat: 80,
+    },
+  };
+  const { census: _a, ...plainFinance } = stepImperialFinance(plain);
+  const { census: _b, ...censusFinance } = stepImperialFinance(withCensus);
+  assert.deepEqual(censusFinance, plainFinance, 'the census is not an input to the fiscal step');
+  assert.equal(stepImperialFinance(plain).imperialTreasury, stepImperialFinance(withCensus).imperialTreasury);
+  assert.equal(stepImperialFinance(plain).dinarii, stepImperialFinance(withCensus).dinarii);
+});

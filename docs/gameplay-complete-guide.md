@@ -106,6 +106,52 @@ Each office's dossier is the authoritative contract: prerequisite seat, minimum 
 | **Speculator Civitatis** (`speculator`) | 6 | legifer | 55 | 2 | 2 | 250 | 30 | any | schemeBonus +12, attackBonus +3 |
 | **Imperator Atlantis** (`imperator`) | 7 | custos_umbrae | 72 | 4 | 4 | 260 | 14 | any | lawDiscountPct +30%, tradeBonusPct +30%, schemeBonus +20, attackBonus +12 |
 
+### The Census Lustrum — Classes, Declarations & the Censor's Audit
+
+> *Markus Vellus:* "Every fifth cycle the Chancery counts what your house is worth and then asks you to swear to it. Rome's censor marked a liar to his face; I find a delay more instructive. Declare honestly and pay. Declare low and I shall read the ledgers again. Declare high and buy a dignity your purse may not cover. The choice is yours — the arithmetic is mine."
+
+A ***lustrum*** falls due every **5 cycles** — at cycle **5**, then **10**, **15** and onward. The docket is **The Lustrum**, in **Polity → Offices**, and it is open for the whole due cycle; the declaration is sworn through the existing Rite of Consequence and cannot be recalled once confirmed. Ignore the docket and the Chancery closes it on the advance that leaves the cycle as an **honest** declaration — *silence is an honest declaration*, and the archive notes only that you did not trouble to lie.
+
+**What the Chancery reads.** The assessment is the **household**, not the state: the purse, the appraised value of every slave, **`200 DA`** per tame beast, **`300 DA`** per power plant and **`200 DA`** per active trade route, less personal debt, floored at zero. The **state fiscus is deliberately excluded** — the census counts what a house owns, not what it commands, and Dominance is not wealth. Worked example: `1,450` purse + `314` in appraised slaves + two plants (`600`) + one beast (`200`) + two active routes (`400`) = **`2,964 DA`** assessed.
+
+**The three *professiones*.** A declaration sets both the *tributum* and the recorded class; the class is read from the **declared** sum, not the assessed one:
+
+| *Professio* | Declared sum (worked example) | Recorded class | *Tributum* |
+| :--- | :---: | :--- | :---: |
+| **Honest** — the assessed sum | `2,964 DA` | classis tertia *(third class)* | `148 DA` |
+| **Low** — 60% of it | `1,778 DA` | classis quarta *(fourth class)* | `89 DA` |
+| **High** — 150% of it | `4,446 DA` | classis secunda *(second class)* | `222 DA` |
+
+The *tributum* is owned by [`docs/finance-engine.md`](finance-engine.md) §I.4: its rate, the *capitis* poll at the lowest class, the floor at zero and the debt an over-declaration can create are stated there once. This manual does not restate the arithmetic.
+
+**The classes.** The ladder is Latin, and the Latin is Rome's: `capite census` (*counted by the head*), `classis quinta`, `classis quarta`, `classis tertia`, `classis secunda`, `classis prima` (*the richest*), and *classis prima* is the richest class in both systems. What is not Roman is the **stored class index**, which runs opposite to the Latin — `0` for the *capite census* through `5` for the *classis prima* — because the ledger compares valuations, not dignities; it is a Chancery convenience, and the engine prints the Latin, never the integer. The boundaries are a **Chancery doubling ladder on a Denarius Atlantis scale**, tabulated once in the finance guide with the *tributum*; Rome's asses and sesterces are not used. A declaration that sets a **new highest class ever** pays **`+2` Dominance** — once per new peak, never clawed back when the class falls.
+
+**Office gates.** A recorded class gates the higher seats: ranks **4–5** demand a **fourth-class valuation** (*classis quarta*), rank **6** a **third-class valuation** (*classis tertia*), rank **7** a **second-class valuation** (*classis secunda*). Ranks **0–3** are never gated, and a campaign that has **never been censused** is grandfathered — no gate applies until its first lustrum. The refusal names the class and the remedy, never a hidden number.
+
+**The censor's standing and the audit.** A doubtful declaration is audited **one cycle later**, deterministically and never by dice. The docket shows the censor's standing only as a word — **quiet** (below `25`), **noted** (`25–49`), **watched** (`50–74`), **marked** (`75` and above) — and the meter itself is never printed. When no docket is open the panel keeps one standing line: your last recorded class and the censor's word. A filing that leaves the censor **watched** or **marked** is audited on the next advance:
+
+- a fine of **up to `200 DA`** — half the discrepancy, capped — taken from the purse; it is a fine to the Chancery, not a transfer to the fiscus;
+- **+8 suspicion** added to the imperial file;
+- **one class struck** from the recorded class, while the peak class and the Dominance it bought stand;
+- **a gated seat vacated** if the struck class no longer supports its rank — the office returns to `civis` — while **every office ever unlocked stays unlocked** and the progression stage never rolls back.
+
+That last clause is the whole design: the audit may take your seat; it cannot take your ascent. The mark is a ***nota censoria***, entered in the Chronicle and in *Culturae* as an *Exemplum Infamiae*.
+
+**What is not modelled.** No new screen, theater, route or server endpoint; no **censor** office; no land register, per-slave declaration or second currency; no Senate, *lectio senatus*, equestrian grade or conscription; no paid right of amendment — a fraud that could be erased would not be a fraud — and no RNG audit. One declared number moves between purse and fiscus; `personalDebt`, `imperialTreasury` and `dinarii` carry all of it. The **delayed audit, the doubling ladder, the stored class index and the fine schedule are Chancery inventions**, not Roman practice: Rome marked a false declarant in person and at once.
+
+### *Damnatio Memoriae* — The Archive's Sanction
+
+> *Markus Vellus:* "A name is the only thing a rival truly owns. Take the name, and the man keeps breathing while his record stops. The archive will forget; I will not — and neither will the Witness Chain (§5.3). The benefit is reversible. The sin is not."
+
+Holding the **Archivist**, **Custos Umbrae** or **Imperator** seat, the sovereign may strike a **rival faction leader's name** out of the public record. The act lives in **Polity → Chronicle → The Archive's Sanction**, and it is sworn through the existing Rite of Consequence, whose preview names the entries to be erased, the seal the chain retains and the standing and Opposition about to fall. A **temporary authority grant does not qualify**, and no office is added for the purpose.
+
+- **Cost and cadence:** **`150 DA`** from the purse to the fiscus — a transfer, not a sink — and **one strike per cycle**.
+- **At the strike:** the rival's standing falls by **`25`** (the actually removed points are recorded, so a nearly spent rival cannot lose more than he has), the **Opposition he feeds falls by `6`**, your **Ethical Score falls `8`**, **Shadow rises `3`**, **Ethical Debt rises `1`** — and **no deed is recorded**. The act is not public yet. That is the temptation.
+- **Erasure:** up to **three** Chronicle entries that name the target are removed and replaced by one **lacuna** entry; if none names him, the lacuna is written anyway, because the absence is the record.
+- **The Witness Chain:** the strike writes one record the archive cannot erase — the name, title and faction, the cycle, the erased entry ids, the standing actually removed, a deterministic witness seal and the reckoning cycle. That record is the **Witness Chain (§5.3)**; the reckoning is fixed at the strike and never re-rolled, and the Chronicle's ledger shows each strike as **sealed**, **shielded** or **exposed**.
+- **Exposure:** **`4` cycles** later the chain surfaces the lacuna. The rival's standing returns, Opposition rises by `6` again, **+12 Imperial Suspicion** lands on your file, **Dominance falls `4`**, and the act becomes a deed at last — a `zersetzung` deed, whose epithet brands you **Zersetzer** and whose weight feeds Notoriety. **At or above `70` State Control** at the moment of the strike the lacuna is sealed instead: the chain never speaks and the standing never returns.
+- **What it is not:** no new screen, modal or route (one section in the existing Chronicle tab), no new deed kind, and no *damnatio* of a dead predecessor (deferred). This is **not** *damnatio ad bestias* (§9.2), the sentence of the sand: one erases a name, the other a body. The archive forgets; the world does not — the rival's name still stands on the Council's faction cards.
+
 ### Filing an Office Application — The Council BFT Vote
 
 ![Imperial Senator & BFT Collegium Magistrate](../src/assets/images/portrait_councillor_senator.jpg)
@@ -114,7 +160,7 @@ Filing is an act of record: the applicant names the seat, swears the candidate o
 
 > *Marginalia (mechanical):* Polity → Doctrinal Offices & Applications. The dossier exposes `requiresOfficeId`, minimum Dominance / Laws drafted / Operations, the filing fee, Maximum Ethical Debt, and any alignment requirement. `checkOfficeEligibility` flags every unmet requirement before submission.
 
-1. **Confirm Eligibility:** `checkOfficeEligibility` flags every unmet requirement before the submit button activates. **Alignment:** `wicked` offices (*Executioner*, *Torturer*) require `ethicalScore ≤ −15`; `benevolent` offices (*Diplomat*, *Psychiatrist*) require `ethicalScore ≥ 15`; every other office is `any`. The Imperator's Throne itself is never alignment-gated (§0.5).
+1. **Confirm Eligibility:** `checkOfficeEligibility` flags every unmet requirement before the submit button activates. **Alignment:** `wicked` offices (*Executioner*, *Torturer*) require `ethicalScore ≤ −15`; `benevolent` offices (*Diplomat*, *Psychiatrist*) require `ethicalScore ≥ 15`; every other office is `any`. **Census class:** ranks 4–7 also require a recorded class (see *The Census Lustrum* above). The Imperator's Throne itself is never alignment-gated (§0.5).
 2. **Write the Candidate Oath & Doctrinal Thesis:** At least **12 characters**, submitted to the Autonomous Council under the office’s `clauseRef`.
 3. **The Five Councillors Vote (`applyForDoctrinalOffice`):**
 

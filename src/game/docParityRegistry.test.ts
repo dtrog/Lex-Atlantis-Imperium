@@ -13,7 +13,27 @@ import { test } from 'node:test';
 import { DOC_PARITY_REGISTRY } from './docParityRegistry';
 import { BOUT_PURSES, BOUT_TITLES } from './combatEngine';
 import { createInitialCulturaeEntries } from './culturaeEngine';
-import { IMPERIAL_TRIBUTE_PER_SUBJUGATION, IMPERIAL_UPKEEP_PER_OCCUPATION } from './financeEngine';
+import {
+  CENSUS_AUDIT_SUSPICION,
+  CENSUS_AUDIT_THRESHOLD,
+  CENSUS_CLASS_THRESHOLDS,
+  CENSUS_FINE_CAP,
+  CENSUS_INTERVAL_CYCLES,
+  CENSUS_OFFICE_MIN_CLASS,
+} from './censusEngine';
+import {
+  DAMNATIO_COST_DA,
+  DAMNATIO_EXPOSURE_DELAY,
+  DAMNATIO_INFLUENCE_DELTA,
+  DAMNATIO_STATE_CONTROL_SHIELD,
+} from './damnatioEngine';
+import {
+  CENSUS_TRIBUTUM_RATE,
+  censusTributum,
+  IMPERIAL_TRIBUTE_PER_SUBJUGATION,
+  IMPERIAL_UPKEEP_PER_OCCUPATION,
+} from './financeEngine';
+import { GENERAL_LIMIT, LLM_LIMIT, LLM_ROUTES } from './httpRateLimit';
 import { DOCTRINAL_OFFICES } from './polityEngine';
 import { WUNDERWAFFEN_CATALOG } from './psychwarEngine';
 import { CREED_COST_DA, DEIFICATION_COST_DA, DIVUS_COST_DA } from './religionEngine';
@@ -126,6 +146,45 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.equal(MARKUS_APPROVAL_DELTA.approve, -6, 'an approved plan lowers displeasure by 6');
     assert.equal(MARKUS_APPROVAL_DELTA.neutral, 2, 'a neutral grading raises displeasure by 2');
     assert.equal(MARKUS_APPROVAL_DELTA.disapprove, 8, 'a disapproved plan raises displeasure by 8');
+  },
+  'census-tributum-and-classes': (doc) => {
+    assert.match(doc, /uncapped/, 'the finance guide states the levy is uncapped');
+    assert.equal(CENSUS_TRIBUTUM_RATE, 0.05, 'the tributum rate is 5%');
+    assert.equal(censusTributum(100, 0), 15, 'class 0 pays the capitis poll');
+    assert.equal(censusTributum(8000, 5), 400, '5% of a second-class declaration');
+    assert.equal(censusTributum(10000, 5), 500, 'the tributum is uncapped');
+    assert.deepEqual(
+      CENSUS_CLASS_THRESHOLDS,
+      [400, 1000, 2000, 4000, 8000],
+      'the ladder is the five-threshold array the guide prints'
+    );
+  },
+  'census-office-class-gates': (doc) => {
+    assert.match(doc, /The Census Lustrum/, 'the gameplay manual owns the census rules');
+    assert.deepEqual(CENSUS_OFFICE_MIN_CLASS, { 4: 2, 5: 2, 6: 3, 7: 4 }, 'the rank gates');
+    assert.equal(CENSUS_INTERVAL_CYCLES, 5, 'a lustrum is every five cycles');
+    assert.equal(CENSUS_AUDIT_THRESHOLD, 50, 'the audit threshold is heat 50');
+    assert.equal(CENSUS_AUDIT_SUSPICION, 8, 'the audit adds 8 suspicion');
+    assert.equal(CENSUS_FINE_CAP, 200, 'the fine is capped at 200 DA');
+  },
+  'damnatio-cost-and-exposure': (doc) => {
+    assert.match(doc, /Witness Chain/, 'the gameplay manual names the Witness Chain');
+    assert.equal(DAMNATIO_COST_DA, 150, 'the strike costs 150 DA');
+    assert.equal(DAMNATIO_INFLUENCE_DELTA, 25, 'the strike removes 25 influence');
+    assert.equal(DAMNATIO_EXPOSURE_DELAY, 4, 'the chain surfaces four cycles later');
+    assert.equal(DAMNATIO_STATE_CONTROL_SHIELD, 70, 'State Control 70 seals the lacuna');
+  },
+  'http-admission-limits': (doc) => {
+    assert.match(doc, /127\.0\.0\.1/, 'the annex documents the loopback default');
+    assert.equal(GENERAL_LIMIT.capacity, 60, 'the general burst is 60');
+    assert.equal(GENERAL_LIMIT.refillPerSecond, 1, 'the general refill is one per second');
+    assert.equal(LLM_LIMIT.capacity, 12, 'the LLM burst is 12');
+    assert.equal(LLM_LIMIT.refillPerSecond, 0.2, 'the LLM refill is one per five seconds');
+    assert.ok(
+      LLM_ROUTES.has('/api/swarm-deliberate'),
+      'a provider-spending route sits in the stricter tier'
+    );
+    assert.equal(LLM_ROUTES.size, 18, 'the documented paid-route count');
   },
 };
 

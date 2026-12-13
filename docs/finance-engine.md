@@ -67,9 +67,21 @@ next imperialTreasury = clamp(imperialTreasury + Revenue + Tribute − Upkeep, 0
 
 ![Imperial Forum & Commercial Ledger Promenade](../src/assets/images/lore_forum_dynasty_1796066305251.jpg)
 
+The census *tributum* is a separate levy, not part of this per-cycle settlement — see §I.4.
+
 ### 3. Debt Crisis, `_Schuld` Intersection & Aether Hoarding Decay
 - **Personal Debt Crisis (§8.7 / §8.9):** `personalDebt > 400 DA` for **2 consecutive cycles** (`DEBT_CRISIS_THRESHOLD` / `DEBT_CRISIS_CYCLES`) sets `debtCrisis = true`, inscribes **`gambling_addict`**, and unlocks optional family liquidation ([`docs/family-relationships.md`](family-relationships.md) §IV). Monetary debt and Ethical Debt are separate ledgers: repayment clears the debt, but the `debtCrisis` flag itself clears only on the next `stepImperialFinance`, and the `gambling_addict` deed and its Notoriety persist. Playable *Purgatio* is instead a flat **`60 DA`**, granting **`+22` Ethical Score** and **`−5` Ethical Debt**; it has no monetary-debt prerequisite.
 - **Aether Hoarding Decay (`decayAetherHoarding`):** The decay threshold is a flat **`500`**, independent of the accrual cap: normal accrual clamps at `300` (`500` with `void_capacitor`), so the decay fires only on imported or otherwise over-cap stock — energy between `300` and `500` cannot arise from ordinary accrual without `void_capacitor`. `energyStockpile` above **`500`** bleeds **`5%` of the excess per cycle** (`AETHER_HOARDING_DECAY_RATE = 0.05`), after facility upkeep is charged; `aetherCores` never decay. Spend energy on tech and *Wunderwaffen* before entropy claims an imported hoard.
+
+### 4. The Lustrum — *tributum* on the Declaration (`censusTributum`)
+
+The census is the Chancery's fifth-cycle valuation of the **household**; its cadence, its declarations, its classes and its audit are owned by [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md) §II. This guide owns only what the declaration costs:
+
+- The *tributum* is **`5%` of the declared valuation**, **uncapped**. It is a levy on a sworn sum — not the §A.7 semantic tax and not the 10% revenue line of `stepImperialFinance`: the two mechanisms have two owners, and neither route reads the other's base. The declaration never touches `amsTreasury`.
+- A **class-0** declaration (`capite census`) pays the fixed **`15 DA` *capitis* poll** instead of the percentage; a household with nothing to declare is still billed the poll.
+- The bill is paid from the purse to the fiscus — `paid = min(purse, tributum)` — so the **purse never goes negative**. Any part an **over-declaration** (*professio* at `150%`) cannot cover is added to **`personalDebt`**; an honest or low declaration whose purse cannot pay simply leaves the remainder unpaid.
+- The class boundaries are a **Chancery doubling ladder on a Denarius Atlantis scale** — `400 / 1,000 / 2,000 / 4,000 / 8,000 DA` — and the class is the number of boundaries the declared sum clears. Rome's figures (asses, sesterces) are not used. The Latin ordinals are Rome's and `classis prima` is the richest class in both systems; only the **stored class index** runs opposite to the Latin (`0` = *capite census* … `5` = *classis prima*) as a Chancery convenience, and the engine prints the Latin, never the integer. The ladder, not the *tributum*, is what the higher office gates read.
+- Two neighbouring sums are not *tributum*: the audit's fine of up to `200 DA` is a **fine** taken from the purse (it does not enter the fiscus), while the *damnatio memoriae*'s `150 DA` is a **transfer** to the fiscus. Both are documented once in the gameplay manual.
 
 ---
 
@@ -253,7 +265,7 @@ Every executed report (`campaign.missionReports`) carries **two independent verd
 
 ## VIII. Scope, Non-Goals & Known Limits
 
-This guide owns the dual fiscus, energy grid, tech tree, *Wunderwaffen*, covert diplomacy and imperial missions. It does not own benevolence upkeep (`maintenance.ts`; see the moral-spectrum guide), the Pragmatic Tithe (`titheEngine.ts`), or the arena/vice economies.
+This guide owns the dual fiscus, the census *tributum* on a declaration, energy grid, tech tree, *Wunderwaffen*, covert diplomacy and imperial missions. It does not own the census itself — its cadence, classes, declarations and audit live in [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md) — benevolence upkeep (`maintenance.ts`; see the moral-spectrum guide), the Pragmatic Tithe (`titheEngine.ts`), or the arena/vice economies.
 
 - **Imperial debt is non-crisis debt:** it accrues `3%` interest, but no crisis, debt service or penalty path reads `imperialDebt`; only personal debt has a crisis brand.
 - **`amsTreasury` is a stock base, not a settled ledger:** `stepImperialFinance` takes `10%` of it as revenue and never decrements or splits it; the §A.5/§A.10 allocations are display-only.

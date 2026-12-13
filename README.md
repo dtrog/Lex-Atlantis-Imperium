@@ -56,7 +56,16 @@ cp .env.example .env
 npm run dev
 ```
 
-Open the printed local URL (default `http://localhost:3000`).
+Open the printed local URL (default `http://127.0.0.1:3000`). The server binds **loopback only** unless you say otherwise.
+
+### Network Exposure & Admission
+
+The intended deployment is one machine. The precautions are the price of leaving the console open:
+
+- **Bind:** the default listener is `127.0.0.1`. `HOST=0.0.0.0 npm run dev` (or any host address) exposes the game to the network and the boot log prints a `[security]` warning; `HOST` is the only override.
+- **Rate limits:** every `/api/*` request is metered per peer address before the body is parsed — `60` requests per minute for the general tier and `12` requests per minute for the routes that spend a provider call. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; a refusal is `429` with `Retry-After` and `{"error":"Too many requests.","retryAfterSeconds":N}`. Forwarding headers are not trusted, so a spoofed `X-Forwarded-For` buys no fresh quota (and behind a reverse proxy every client shares one bucket).
+- **Registry lock:** `POST /api/llm-config` changes process-global provider state, so it answers only loopback callers; anything else gets `403` with code `LLM_CONFIG_LOOPBACK_ONLY`. `LLM_CONFIG_ALLOW_REMOTE=1` is the documented escape hatch for a trusted LAN and does not lift the rate limit. `GET /api/llm-config` stays reachable on every interface and returns only provider metadata and redacted health — never a key.
+- **What these are not:** quotation limits and a local-only registry, not authentication. Do not expose the port to the open internet; the full architecture is in [`docs/ai-architecture-multi-llm-and-testing.md`](docs/ai-architecture-multi-llm-and-testing.md) §I and §VI.5.
 
 ---
 

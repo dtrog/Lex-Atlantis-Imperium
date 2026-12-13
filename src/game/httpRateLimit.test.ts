@@ -1,0 +1,204 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+import {
+  clientAddress,
+  createTokenBucket,
+  GENERAL_LIMIT,
+  isLlmRoute,
+  isLoopbackAddress,
+  LLM_LIMIT,
+  LLM_ROUTES,
+  RATE_LIMIT_IDLE_MS,
+  type RateLimitDecision,
+} from './httpRateLimit';
+
+/** A manually advanced clock: every decision below is deterministic. */
+function fakeClock(startMs = 0) {
+  let current = startMs;
+  return {
+    now: () => current,
+    advance: (ms: number) => {
+      current += ms;
+    },
+  };
+}
+
+test('H1: GENERAL_LIMIT admits a full burst of 60 and denies the 61st with Retry-After 1', () => {
+  const bucket = createTokenBucket(GENERAL_LIMIT, () => 0);
+  const decisions: RateLimitDecision[] = [];
+  for (let i = 0; i < 60; i += 1) decisions.push(bucket.take('10.0.0.7'));
+  assert.ok(
+    decisions.every((d) => d.allowed),
+    'the whole burst is admitted',
+  );
+  assert.deepEqual(
+    decisions.map((d) => d.remaining),
+    Array.from({ length: 60 }, (_, i) => 59 - i),
+    'remaining counts down to 0',
+  );
+  assert.equal(decisions[59].resetSeconds, 1, 'one second to the next token at 1/s');
+
+  const denied = bucket.take('10.0.0.7');
+  assert.equal(denied.allowed, false);
+  assert.equal(denied.limit, 60);
+  assert.equal(denied.remaining, 0);
+  assert.equal(denied.retryAfterSeconds, 1);
+  assert.equal(denied.resetSeconds, 1);
+});
+
+test('H2: exactly 1,000 ms at 1/s admits exactly one more request', () => {
+  // 999 ms in a single step: not a full token at 1/s.
+  const early = fakeClock();
+  const earlyBucket = createTokenBucket(GENERAL_LIMIT, early.now);
+  for (let i = 0; i < 60; i += 1) earlyBucket.take('peer');
+  early.advance(999);
+  assert.equal(earlyBucket.take('peer').allowed, false, '999 ms is not a full token');
+
+  // 1,000 ms arrived at in one step: exactly one token, never two.
+  const clock = fakeClock();
+  const bucket = createTokenBucket(GENERAL_LIMIT, clock.now);
+  for (let i = 0; i < 60; i += 1) assert.equal(bucket.take('peer').allowed, true);
+  assert.equal(bucket.take('peer').allowed, false);
+  clock.advance(1000);
+  assert.equal(bucket.take('peer').allowed, true, '1,000 ms refills exactly one token');
+  assert.equal(bucket.take('peer').allowed, false, 'and only one');
+});
+
+test('H3: an hour of idleness never refills past the capacity ceiling', () => {
+  const clock = fakeClock();
+  const bucket = createTokenBucket(GENERAL_LIMIT, clock.now);
+  for (let i = 0; i < 60; i += 1) bucket.take('peer');
+  clock.advance(60 * 60 * 1000);
+
+  let allowed = 0;
+  for (let i = 0; i < 61; i += 1) {
+    if (bucket.take('peer').allowed) allowed += 1;
+  }
+  assert.equal(allowed, 60, 'still capped at capacity, not 3,600');
+});
+
+test('H4: an exhausted key does not throttle a different key', () => {
+  const bucket = createTokenBucket(LLM_LIMIT, () => 0);
+  for (let i = 0; i < 12; i += 1) assert.equal(bucket.take('10.0.0.9').allowed, true);
+  assert.equal(bucket.take('10.0.0.9').allowed, false);
+  assert.equal(bucket.take('10.0.0.10').allowed, true, 'a fresh IP keeps its own full bucket');
+});
+
+test('H5: the housekeeping sweep evicts keys idle longer than RATE_LIMIT_IDLE_MS', () => {
+  const clock = fakeClock();
+  const bucket = createTokenBucket(GENERAL_LIMIT, clock.now);
+  bucket.take('idle-peer');
+  bucket.take('active-peer');
+  assert.equal(bucket.size(), 2);
+
+  clock.advance(RATE_LIMIT_IDLE_MS + 1);
+  bucket.take('active-peer');
+  assert.equal(bucket.size(), 1, 'the idle key is gone, the active one survives');
+});
+
+test('H6: route tiers match exact, query-stripped paths', () => {
+  assert.equal(isLlmRoute('/api/swarm-deliberate'), true);
+  assert.equal(isLlmRoute('/api/architect-propose'), true);
+  assert.equal(isLlmRoute('/api/geopolitics-news/auto'), true);
+  assert.equal(isLlmRoute('/api/torture-act?force=1'), true, 'query strings are stripped');
+  assert.equal(isLlmRoute('/api/docs'), false);
+  assert.equal(isLlmRoute('/api/llm-config'), false);
+  assert.equal(isLlmRoute('/api/chat/extra'), false, 'prefix does not match');
+  assert.equal(isLlmRoute('/api/chat'), true);
+  assert.equal(isLlmRoute(''), false);
+  assert.equal(LLM_ROUTES.size, 18);
+});
+
+test('H7: loopback detection accepts every loopback spelling and rejects LAN addresses', () => {
+  const accepted = [
+    '127.0.0.1',
+    '127.0.0.2',
+    '127.255.255.254',
+    '::1',
+    '[::1]',
+    '::ffff:127.0.0.1',
+    '[::ffff:127.0.0.1]',
+    '::1%lo0',
+    '127.0.0.1%lo0',
+    'localhost',
+    'LOCALHOST',
+    ' 127.0.0.1 ',
+  ];
+  for (const value of accepted) {
+    assert.equal(isLoopbackAddress(value), true, `${value} should be loopback`);
+  }
+
+  const rejected = [
+    '',
+    '   ',
+    '0.0.0.0',
+    '10.0.0.5',
+    '192.168.178.40',
+    '172.16.0.1',
+    '::ffff:10.0.0.5',
+    '2001:db8::1',
+    '127.0.0.1.evil.example',
+    '127.0.0.256',
+    'not-an-address',
+  ];
+  for (const value of rejected) {
+    assert.equal(isLoopbackAddress(value), false, `${value} should not be loopback`);
+  }
+  assert.equal(isLoopbackAddress(null), false);
+  assert.equal(isLoopbackAddress(undefined), false);
+});
+
+test('H8: decision math floors remaining, zeroes reset when a token is available', () => {
+  const clock = fakeClock();
+  const bucket = createTokenBucket({ capacity: 2, refillPerSecond: 0.5 }, clock.now);
+
+  const first = bucket.take('peer');
+  assert.deepEqual(
+    { allowed: first.allowed, remaining: first.remaining, reset: first.resetSeconds },
+    { allowed: true, remaining: 1, reset: 0 },
+  );
+  const second = bucket.take('peer');
+  assert.equal(second.allowed, true);
+  assert.equal(second.remaining, 0);
+  assert.equal(second.resetSeconds, 2, 'half a token per second => 2 s until one');
+
+  const denied = bucket.take('peer');
+  assert.equal(denied.allowed, false);
+  assert.equal(denied.remaining, 0);
+  assert.equal(denied.retryAfterSeconds, 2);
+  assert.ok(denied.retryAfterSeconds >= 1);
+
+  clock.advance(1000); // exactly 0.5 tokens: below a whole request
+  const partial = bucket.take('peer');
+  assert.equal(partial.allowed, false);
+  assert.equal(partial.remaining, 0, 'floor(0.5) is reported as 0');
+  assert.equal(partial.resetSeconds, 1);
+  assert.equal(partial.retryAfterSeconds, 1);
+});
+
+test('H9: the limiter module is timer-free, RNG-free and express-free', () => {
+  const source = readFileSync(join(process.cwd(), 'src/game/httpRateLimit.ts'), 'utf8');
+  assert.doesNotMatch(source, /setTimeout/);
+  assert.doesNotMatch(source, /setInterval/);
+  assert.doesNotMatch(source, /Math\.random/);
+  assert.doesNotMatch(source, /from\s+['"]express['"]/);
+  assert.doesNotMatch(source, /from\s+['"]node:http['"]/);
+});
+
+test('the bucket key is the peer socket address and never a forwarding header', () => {
+  // A request object carrying a spoofed forwarding hint: the helper ignores it.
+  const spoofed = {
+    ip: '203.0.113.9',
+    socket: { remoteAddress: '192.168.178.40', remotePort: 51234 },
+    headers: { 'x-forwarded-for': '127.0.0.1' },
+  };
+  assert.equal(clientAddress(spoofed), '192.168.178.40');
+  assert.equal(clientAddress({ socket: { remoteAddress: '::ffff:127.0.0.1' } }), '::ffff:127.0.0.1');
+  assert.equal(clientAddress({ ip: '127.0.0.1' }), '127.0.0.1', 'req.ip is only a fallback');
+  assert.equal(clientAddress({ socket: {} }), 'unknown');
+
+  // And a spoofed loopback header cannot make a LAN peer look local.
+  assert.equal(isLoopbackAddress(clientAddress(spoofed)), false);
+});

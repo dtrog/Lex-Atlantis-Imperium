@@ -65,6 +65,16 @@ The corpus also inherits three phrases that are not Roman and never were: ***Ult
 
 > *Marginalia (mechanical):* the ladder is titled *Cursus Honorum* in the Polity and Office Application surfaces. The engine's `DoctrinalOfficeDef.requirements` has no tenure, interval or age field, so the ladder is untimed. §2.7 and §2.8 have no engine consumer. The Curia is represented by `petitionLaw` and its repeal path; `CampaignState` holds no separate Senate record.
 
+### The Census and the Lacuna (*Censura Perpetua* · *Damnatio Memoriae*)
+
+The Founding abolished the **censorship** and kept the **census**. The office that had audited the Republic's morals was struck with the other magistracies; its counting survived as an administrative remainder, taken every fifth cycle by the Chancery of the *Concilium Integritatis* (§2.5) as the abolished censor's unclaimed portfolio rather than restored as an office. The Chancery calls the whole proceeding ***Censura Perpetua*** — perpetuity being the point. The phrase is **Chancery coinage**, not a classical term (no grammarian's Latin); *censitor* and *censualis* are the administrative Latin of a later empire and are not used here as titles. A ***lustrum*** is the closing rite and the five-year period, never the assessment itself: the Chancery does not write that "the lustrum assessed the household" any more than it writes that the calendar collected the tax.
+
+Rome's censure was **immediate, personal and public** — the *nota* entered against a name, the *lectio senatus* striking a man from the roll. The Imperium's audit is neither immediate nor public: a doubtful *professio* is read **one cycle later**, in the Chancery, and the primary penalty is status rather than coin. The delay is a **Chancery procedure, not Roman practice**; so is the doubling class ladder, and so is the **stored class index** that runs opposite to the Latin (**0** = *capite census* … **5** = *classis prima*) — a Chancery convenience for comparing valuations, not a Roman usage. The Latin ordinals themselves are Rome's: *classis prima* is the richest class in both systems, and the engine prints the Latin, never the integer. Slaves are **property, never assessed persons**: the census values them in the household's column, and no slave is ever narrated as declaring.
+
+***Damnatio memoriae*** is the Chancery's other inheritance. The **phrase** is the modern name for a Roman practice, retained for the same declared reason as *Ultima ratio regum*: the Chancery dates its post-classical inheritances honestly rather than dressing them as antiquities. The Senate's sanction erased a name from the fasti, chiselled it off the stone and annulled the acts done under it; the Imperium performs its own, on rival names, and leaves a lacuna where the entries once stood. Under **§5.3** the **Witness Chain** keeps what the archive erases — the name, the erased entry ids and a deterministic seal — so the erasure itself becomes permanent evidence. The **four-cycle delay** before the chain speaks, and the shield of total State Control, are **ours, not Rome's**. This is not *damnatio ad bestias* (§9.2), the sentence of the sand: one erases a name, the other a body.
+
+The archive is not a court; it is a press. The Imperium does not forget — it refiles.
+
 
 ---
 

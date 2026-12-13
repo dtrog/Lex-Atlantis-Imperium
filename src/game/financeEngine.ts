@@ -25,6 +25,30 @@ export const DEBT_CRISIS_THRESHOLD = 400; // personal debt above this is a crisi
 export const DEBT_CRISIS_CYCLES = 2; // cycles above the threshold before the brand lands
 
 /* -------------------------------------------------------------------------- */
+/* The census tributum. A one-off levy on the valuation the household declares  */
+/* at the lustrum, paid from the purse into the fiscus. Money math stays here;  */
+/* the cadence, the declarations and the audit live in censusEngine.ts.        */
+/* -------------------------------------------------------------------------- */
+
+/** §1.5: the levy is a flat 5 % of the *declared* valuation, uncapped. */
+export const CENSUS_TRIBUTUM_RATE = 0.05;
+/** The capitis poll: below the lowest property class the state counts the head. */
+export const CENSUS_CAPITIS = 15;
+
+/**
+ * The tributum on a declaration. Class 0 (`capite census`) pays the fixed
+ * 15 DA poll whatever was declared — the poorest cannot lie their way to a
+ * discount. Every other class pays 5 % of the declared sum, uncapped, floored
+ * at zero and rounded to whole DA. Finite-guarded: corrupt input bills nothing.
+ */
+export function censusTributum(declaredWealth: number, censusClass: number): number {
+  const cls = Number.isFinite(censusClass) ? Math.max(0, Math.floor(censusClass)) : 0;
+  if (cls === 0) return CENSUS_CAPITIS;
+  const declared = Number.isFinite(declaredWealth) ? Math.max(0, declaredWealth) : 0;
+  return Math.max(0, Math.round(CENSUS_TRIBUTUM_RATE * declared));
+}
+
+/* -------------------------------------------------------------------------- */
 /* Standing upkeep. The fiscus used to be a pure double-integrator: taxes in,  */
 /* nothing out, so the treasury grew without bound while the dearest sink in    */
 /* the game cost 1,400 DA. These four constants make power cost money.         */

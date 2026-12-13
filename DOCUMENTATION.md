@@ -46,15 +46,15 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
 | **[`DOCUMENTATION.md`](DOCUMENTATION.md)** | Canonical Master Codex, §2.10 Shadow Architecture, 5-Stage Guided Loop, AP-Only 3D Combat & Controls |
-| **[`README.md`](README.md)** | Imperial Proclamation, Local Instantiation Protocol, Multi-LLM Secrets & Verification Commands |
-| **[`docs/lore-doctrine-and-culture.md`](docs/lore-doctrine-and-culture.md)** | Constitutional Corpus (Vol. 0–X, 9999, AMS §§A.1–A.10, *Codex Morum* §§M.1–M.11 vs. Extended Ordinances Vol. XI–XIX), Shadow Rule §2.10, §A.5 vs. §A.10 Treasury Split, *Cursus Honorum* & the Abolished Magistracies, Doctrine-Only §2.7/§2.8, *Culturae* & *Schola* Recitation |
+| **[`README.md`](README.md)** | Imperial Proclamation, Local Instantiation Protocol, loopback bind, rate limits, loopback-only LLM registry, Multi-LLM Secrets & Verification Commands |
+| **[`docs/lore-doctrine-and-culture.md`](docs/lore-doctrine-and-culture.md)** | Constitutional Corpus (Vol. 0–X, 9999, AMS §§A.1–A.10, *Codex Morum* §§M.1–M.11 vs. Extended Ordinances Vol. XI–XIX), Shadow Rule §2.10, §A.5 vs. §A.10 Treasury Split, *Cursus Honorum* & the Abolished Magistracies, the abolished censorship, *Censura Perpetua* & the Chancery's lacuna, Doctrine-Only §2.7/§2.8, *Culturae* & *Schola* Recitation |
 | **[`docs/feature-overview-good-and-evil.md`](docs/feature-overview-good-and-evil.md)** | Complete Moral-Spectrum Index (`-100` to `+100`), *Codex Morum* (§§M.1–M.11), Benevolence Engine, Ethics Quarantine (§0.10), Markus Takeover, Pragmatic Tithe & Historical Intelligence Doctrine |
 
 ### Archive Band II — Civitas, Domus & Guided Ascent
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
-| **[`docs/gameplay-complete-guide.md`](docs/gameplay-complete-guide.md)** | 5-Stage Guided Campaign Manual (`vetting` → `hegemon`), Contextual UI Gating, **22 Doctrinal Offices**, 5-Seat BFT Vote, 30-Node Schola Skill Tree, One Audience per Cycle, the Chancery's Due, Rite of Consequence, Chancery's Ledger, **CombatArena3D** AP Tactics & 2D+3D Character Roster |
+| **[`docs/gameplay-complete-guide.md`](docs/gameplay-complete-guide.md)** | 5-Stage Guided Campaign Manual (`vetting` → `hegemon`), Contextual UI Gating, **22 Doctrinal Offices**, the Census Lustrum (classes, declarations, audit), *Damnatio Memoriae*, 5-Seat BFT Vote, 30-Node Schola Skill Tree, One Audience per Cycle, the Chancery's Due, Rite of Consequence, Chancery's Ledger, **CombatArena3D** AP Tactics & 2D+3D Character Roster |
 | **[`docs/family-relationships.md`](docs/family-relationships.md)** | The *Domus Imperii*: Gender-Aware **2D + 3D Spouse & Heir Galleries**, Courtship, Free-Will Household Debates, Tavern & Vice Economy, **Undertaker (*Libitinarius*)**, **Insane Asylum (*Medicus Animi*)**, Debt Crisis & Living Authority Figures, Rite of Consequence |
 
 ### Archive Band III — Amphitheatrum, Beasts & Servitude
@@ -69,7 +69,7 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
-| **[`docs/finance-engine.md`](docs/finance-engine.md)** | Dual Fiscus & AMS (§A.5 `40/30/20/10` Public Split vs. §A.10 `50/25/15/10` Shadow Treasury), 5-Tier Energy Grid, Five-Year Plans, Threat Briefings, News Missions, 4-Lane Tech Tree & 10 *Wunderwaffen* |
+| **[`docs/finance-engine.md`](docs/finance-engine.md)** | Dual Fiscus & AMS (§A.5 `40/30/20/10` Public Split vs. §A.10 `50/25/15/10` Shadow Treasury), the Lustrum *tributum*, 5-Tier Energy Grid, Five-Year Plans, Threat Briefings, News Missions, 4-Lane Tech Tree & 10 *Wunderwaffen* |
 | **[`docs/zersetzung-and-propaganda.md`](docs/zersetzung-and-propaganda.md)** | *Concilium Umbrae* Shadow Ops: *Zersetzung* (11 Techniques), *Speculator Civitatis*, *Vox Atlantis* Propaganda, Foreign Infiltration (§2.10), `_Schuld`/`_Culpa` Lawfare, **3D AP Combat Terrain & Elemental Combos**, and the *Carnifex* |
 
 ### Archive Band V — Eugenics & the Faith of *Divus Atlantis*
@@ -116,7 +116,7 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 
 `src/game/docs.test.ts` verifies the directory against all top-level `docs/*.md` files, rejects missing guide links, enforces one H1 per exposed document, validates local artwork paths and uniqueness per doc, checks that all 91 assets in `src/assets/images/` are catalogued in `docs/artwork-gallery.md`, and guards against retired non-AP combat names or §2.10 doctrine regressions.
 
-Each mechanic has one canonical owner in the directory above. Other guides link to the owner rather than duplicating formulas. A machine-readable registry (`src/game/docParityRegistry.ts`, enforced by `docParityRegistry.test.ts`) pins the duplicated tuples — office dossiers, the Operations definition, cover/flanking, Skill Point cadence, the Ludi Monstrorum card, slave appraisal, the Pragmatic Tithe, the Divus ladder, tribute/upkeep, chronicle taxonomy, beast interrogation debt, the swarm contract, the cloned-beast resale cap, the Chancery's Due thresholds, and Peststurm Fervor. Add a registry row whenever a volatile value is repeated in a guide.
+Each mechanic has one canonical owner in the directory above. Other guides link to the owner rather than duplicating formulas. A machine-readable registry (`src/game/docParityRegistry.ts`, enforced by `docParityRegistry.test.ts`) pins the duplicated tuples — office dossiers, the Operations definition, cover/flanking, Skill Point cadence, the Ludi Monstrorum card, slave appraisal, the Pragmatic Tithe, the Divus ladder, tribute/upkeep, chronicle taxonomy, beast interrogation debt, the swarm contract, the cloned-beast resale cap, the Chancery's Due thresholds, Peststurm Fervor, the census *tributum* and class gates, the *damnatio* cost and exposure, and the HTTP admission limits. Add a registry row whenever a volatile value is repeated in a guide.
 
 ---
 

@@ -17,6 +17,15 @@ import { TitleScreen } from './components/TitleScreen';
 import { WarTableView } from './components/WarTableView';
 import { applyAudienceOutcome, AudienceOutcome } from './game/audienceEngine';
 import { audioEngine } from './game/audio';
+import {
+  CENSUS_AUDIT_THRESHOLD,
+  CENSUS_FINE_CAP,
+  applyCensusDeclaration,
+  censusClassLabel,
+  censusDocket,
+  censusTierWord,
+} from './game/censusEngine';
+import { applyDamnatio } from './game/damnatioEngine';
 import { getImperatorMood } from './game/imperatorTemperament';
 import { executeMissionPlan } from './game/missionPlannerEngine';
 import { doseRacer, interveneInRace, placeRaceBet, resolveRace, sabotageRacer, startRace, unleashHazard } from './game/raceEngine';
@@ -2417,6 +2426,89 @@ export default function App() {
               if (canAccessStageTheater(campaign, 'world3d', Boolean(combat))) {
                 setTheater('world3d');
               }
+            }}
+            onDeclareCensus={(choice) => {
+              const docket = censusDocket(campaign);
+              const option = docket.options.find((offer) => offer.choice === choice);
+              if (!option) {
+                return { ok: false, message: 'The lustrum is not open.' };
+              }
+              const label = censusClassLabel(option.censusClass);
+              const auditLine =
+                option.heatAfter >= CENSUS_AUDIT_THRESHOLD
+                  ? `This filing is doubtful enough to be audited one cycle later: a fine of up to ${CENSUS_FINE_CAP} DA, a mark of suspicion, and one class struck from your name.`
+                  : 'No audit falls on this filing as it stands.';
+              setRitePrompt({
+                title: 'The Lustrum — the professio',
+                clause: 'Lex Atlantis · Census · §2.1',
+                lines: [
+                  `The Chancery reads ${docket.assessedWealth} DA.`,
+                  `You declare ${option.declaredWealth} DA — ${label.latin} (${label.gloss}).`,
+                  `Tributum: ${option.tributum} DA.`,
+                  option.personalDebt > 0
+                    ? `${option.personalDebt} DA of that bill goes to your personal debt.`
+                    : '',
+                  `The censor's standing after this filing: ${censusTierWord(option.heatAfter)}.`,
+                  auditLine,
+                ].filter(Boolean),
+                confirmLabel: 'Swear the declaration',
+                execute: () => {
+                  audioEngine.playSealStamp();
+                  setCampaign((prev) => {
+                    const res = applyCensusDeclaration(prev, choice);
+                    if (res.message) showToast(res.message);
+                    return res.state;
+                  });
+                },
+              });
+              return { ok: true, message: 'The rite is prepared — seal it in the ledger.' };
+            }}
+            onApplyDamnatio={(factionId) => {
+              const preview = applyDamnatio(campaign, factionId);
+              if (!preview.ok) {
+                return { ok: false, message: preview.message };
+              }
+              const record = (preview.state.damnatio ?? []).find(
+                (strike) => strike.targetFactionId === factionId && strike.cycle === campaign.cycle
+              );
+              const targetBefore = campaign.rivalFactions.find((faction) => faction.id === factionId);
+              const targetAfter = preview.state.rivalFactions.find((faction) => faction.id === factionId);
+              const erased = (record?.erasedEntryIds ?? [])
+                .map((id) => campaign.polityChronicle.find((entry) => entry.id === id))
+                .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+              const erasedLine =
+                erased.length > 0
+                  ? `The archive erases ${erased.length} entr${erased.length === 1 ? 'y' : 'ies'} that named the condemned: ${erased.map((entry) => `“${entry.headline}”`).join('; ')}.`
+                  : 'No entry in the archive names the condemned; the lacuna alone will record the strike.';
+              const retainedLine =
+                record && record.exposesOnCycle > 0
+                  ? `The Witness Chain keeps the name, the erased entries and your seal — and will surface the erasure in cycle ${record.exposesOnCycle}.`
+                  : 'The Witness Chain keeps the name, the erased entries and your seal; under total control the chain will not speak.';
+              const standingLine =
+                targetBefore && targetAfter
+                  ? `${targetBefore.leaderName}'s standing falls from ${targetBefore.influence} to ${targetAfter.influence}; the Opposition it fed falls from ${campaign.oppositionPower} to ${preview.state.oppositionPower}.`
+                  : '';
+              setRitePrompt({
+                title: 'Strike a name from the archive',
+                clause: '§5.3 Witness Chain · §14.2 Exemplum Infamiae',
+                lines: [
+                  preview.message,
+                  erasedLine,
+                  retainedLine,
+                  standingLine,
+                  ...diffConsequences(campaign, preview.state),
+                ].filter(Boolean),
+                confirmLabel: 'Seal the lacuna',
+                execute: () => {
+                  audioEngine.playSealStamp();
+                  setCampaign((prev) => {
+                    const res = applyDamnatio(prev, factionId);
+                    if (res.message) showToast(res.message);
+                    return res.state;
+                  });
+                },
+              });
+              return { ok: true, message: 'The rite is prepared — seal it in the ledger.' };
             }}
             onAdvanceCycle={() => {
               audioEngine.playClick();

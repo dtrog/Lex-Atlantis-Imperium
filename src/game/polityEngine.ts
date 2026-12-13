@@ -1,4 +1,5 @@
 import { appendCulturaeEvent } from './culturaeEngine';
+import { censusOfficeShortfall } from './censusEngine';
 import { officeAlignmentWarning } from './authorityLifeEngine';
 import { forceMarkusTakeover } from './markusTutorEngine';
 import { officeAttributeShortfalls } from './attributes';
@@ -1382,6 +1383,11 @@ export function checkOfficeEligibility(
     reasons.push(`Requires ${def.requirements.applicationFee} DA filing fee (current: ${campaign.dinarii} DA).`);
   }
 
+  // The census gate: a low declared class cannot hold the higher ranks. Keyed
+  // on rank (not a new action) and grandfathered while lastCensusCycle is 0.
+  const censusReason = censusOfficeShortfall(campaign, def.rank);
+  if (censusReason) reasons.push(censusReason);
+
   return { eligible: reasons.length === 0, unmetReasons: reasons };
 }
 
@@ -1460,6 +1466,12 @@ export function applyForDoctrinalOffice(
         message: `Already serving as ${def.title}.`,
         votes: [],
       };
+    }
+    // A seat vacated by a censorial audit must not be re-assumed for the
+    // switching fee: the class gate closes the loophole the audit opens.
+    const censusReason = censusOfficeShortfall(campaign, def.rank);
+    if (censusReason) {
+      return { state: campaign, approved: false, message: censusReason, votes: [] };
     }
     if (campaign.dinarii < OFFICE_SWITCH_FEE) {
       return {

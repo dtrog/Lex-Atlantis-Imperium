@@ -539,3 +539,98 @@ test('a new identity clears every Executioner-branding deed kind', () => {
   assert.ok(cleared.includes('execution'), 'execution cleared');
   assert.ok(cleared.includes('harsh_punishment'), 'harsh punishment (Executioner epithet) cleared');
 });
+
+test('T9 census office gate: rank 4+ needs a class, rank 3 never, grandfather clause', () => {
+  const base = makeEligibleImperator();
+  const classOne = {
+    ...base,
+    census: {
+      lastCensusCycle: 5,
+      censusClass: 1,
+      peakClass: 1,
+      declaredWealth: 1778,
+      assessedWealth: 2964,
+      heat: 0,
+    },
+  };
+
+  const blocked = checkOfficeEligibility(classOne, 'consiliarius_ethicorum');
+  assert.equal(blocked.eligible, false);
+  assert.ok(
+    blocked.unmetReasons.some(
+      (reason) => /The Chancery requires a fourth-class valuation/.test(reason) && /fifth class/.test(reason)
+    ),
+    'the rank-4 application names the class it needs and the last declaration'
+  );
+
+  const classTwo = {
+    ...classOne,
+    census: { ...classOne.census, censusClass: 2, peakClass: 2 },
+  };
+  assert.ok(
+    !checkOfficeEligibility(classTwo, 'consiliarius_ethicorum').unmetReasons.some((reason) =>
+      /The Chancery requires/.test(reason)
+    ),
+    'a fourth-class valuation clears the rank-4 gate'
+  );
+
+  const classZero = {
+    ...classOne,
+    census: { ...classOne.census, censusClass: 0, peakClass: 0 },
+  };
+  assert.ok(
+    !checkOfficeEligibility(classZero, 'legifer').unmetReasons.some((reason) =>
+      /The Chancery requires/.test(reason)
+    ),
+    'rank 3 is never gated'
+  );
+
+  const neverCensused = {
+    ...classOne,
+    census: { ...classOne.census, lastCensusCycle: 0, censusClass: 0 },
+  };
+  assert.ok(
+    !checkOfficeEligibility(neverCensused, 'custos_umbrae').unmetReasons.some((reason) =>
+      /The Chancery requires/.test(reason)
+    ),
+    'lastCensusCycle 0 grandfathers every old save and fixture'
+  );
+});
+
+test('T9 a seat vacated by the audit cannot be re-assumed for the switching fee', () => {
+  const base = makeEligibleImperator();
+  const struck = {
+    ...base,
+    currentOfficeId: 'civis' as const,
+    dinarii: 1000,
+    census: {
+      lastCensusCycle: 5,
+      censusClass: 1,
+      peakClass: 3,
+      declaredWealth: 1778,
+      assessedWealth: 2964,
+      heat: 0,
+    },
+  };
+  const refused = applyForDoctrinalOffice(
+    struck,
+    'custos_umbrae',
+    'I resume the shadow seat by right of the archive.'
+  );
+  assert.equal(refused.approved, false);
+  assert.match(refused.message, /The Chancery requires a third-class valuation/);
+  assert.equal(refused.state.dinarii, 1000, 'the switching fee is never charged on a refused re-assumption');
+
+  const restored = {
+    ...struck,
+    census: { ...struck.census, censusClass: 3 },
+  };
+  const resumed = applyForDoctrinalOffice(
+    restored,
+    'custos_umbrae',
+    'I resume the shadow seat by right of the archive.'
+  );
+  assert.equal(resumed.approved, true);
+  assert.equal(resumed.state.currentOfficeId, 'custos_umbrae');
+  assert.equal(resumed.state.dinarii, 950, 'the ordinary switching fee still applies when the gate is met');
+});

@@ -21,6 +21,14 @@ import {
   type AudienceOutcome,
 } from './src/game/audienceEngine';
 import { createSingleFlightCache } from './src/game/singleFlightCache';
+import {
+  createTokenBucket,
+  clientAddress,
+  GENERAL_LIMIT,
+  isLlmRoute,
+  isLoopbackAddress,
+  LLM_LIMIT,
+} from './src/game/httpRateLimit';
 import { INITIAL_NATIONS } from './src/game/data';
 import { gradeTortureActFallback } from './src/game/tortureEngine';
 
@@ -28,6 +36,12 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
+/**
+ * Bind address (RT-4). Loopback by default so the paid LLM endpoints are not
+ * reachable from the LAN. `HOST=0.0.0.0` (or a LAN address) is the documented
+ * opt-in for LAN play; no other env var overrides the bind.
+ */
+const HOST = (process.env.HOST ?? '').trim() || '127.0.0.1';
 const isProduction = process.env.NODE_ENV === 'production';
 
 type LlmProviderId = 'gemini' | 'openai' | 'openrouter' | 'custom_openai';
@@ -676,6 +690,35 @@ interface ChatHistoryItem {
 
 async function startServer() {
   const app = express();
+
+  // HTTP admission (RT-4). A deterministic per-IP token bucket guards every
+  // `/api/*` request before body parsing, so a throttled caller never pays JSON
+  // decoding and a LAN peer cannot drain the paid LLM quota. Two tiers: the
+  // routes that spend a provider call get the stricter bucket. `trust proxy` is
+  // deliberately unset, so a spoofed `X-Forwarded-For` cannot mint a fresh
+  // bucket — see `clientAddress` in src/game/httpRateLimit.ts.
+  const generalApiBucket = createTokenBucket(GENERAL_LIMIT);
+  const llmApiBucket = createTokenBucket(LLM_LIMIT);
+  app.use('/api', (req, res, next) => {
+    const peer = clientAddress(req);
+    // `app.use('/api', …)` strips the mount from `req.path`, so the tier match
+    // must run against the original URL (query string stripped).
+    const pathOnly = (req.originalUrl || req.url || '').split('?')[0];
+    const bucket = isLlmRoute(pathOnly) ? llmApiBucket : generalApiBucket;
+    const decision = bucket.take(peer);
+    res.setHeader('RateLimit-Limit', String(decision.limit));
+    res.setHeader('RateLimit-Remaining', String(decision.remaining));
+    res.setHeader('RateLimit-Reset', String(decision.resetSeconds));
+    if (!decision.allowed) {
+      res.setHeader('Retry-After', String(decision.retryAfterSeconds));
+      return res.status(429).json({
+        error: 'Too many requests.',
+        retryAfterSeconds: decision.retryAfterSeconds,
+      });
+    }
+    return next();
+  });
+
   app.use(express.json({ limit: '1mb' }));
 
   // Safe Multi-LLM Provider Inspection & Selection (API keys remain strictly server-side in process.env)
@@ -735,7 +778,21 @@ async function startServer() {
     }
   });
 
-  app.post('/api/llm-config', (req, res) => {
+  // The registry mutates process-global provider state and resets failover
+  // cooldowns, so only a local caller may write it. GET stays open on every
+  // interface: it returns provider metadata and redacted health, never keys.
+  // `LLM_CONFIG_ALLOW_REMOTE=1` is the documented escape hatch for a trusted
+  // LAN; it never disables the rate limit.
+  function requireLocalLlmConfig(req: Request, res: Response, next: NextFunction) {
+    if (process.env.LLM_CONFIG_ALLOW_REMOTE === '1') return next();
+    if (isLoopbackAddress(clientAddress(req))) return next();
+    return res.status(403).json({
+      error: 'The LLM registry may only be changed from the local machine.',
+      code: 'LLM_CONFIG_LOOPBACK_ONLY',
+    });
+  }
+
+  app.post('/api/llm-config', requireLocalLlmConfig, (req, res) => {
     const { provider, model, resetCooldowns } = (req.body ?? {}) as {
       provider?: string;
       model?: string;
@@ -2509,8 +2566,13 @@ Respond STRICTLY with valid JSON matching this schema:
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Lex Atlantis: Imperium server running on http://0.0.0.0:${PORT}`);
+  app.listen(PORT, HOST, () => {
+    console.log(`Lex Atlantis: Imperium server running on http://${HOST}:${PORT}`);
+    if (!isLoopbackAddress(HOST)) {
+      console.warn(
+        `[security] HOST=${HOST} exposes /api/* to other machines; a per-IP rate limit and a loopback-only /api/llm-config are enforced.`,
+      );
+    }
   });
 }
 

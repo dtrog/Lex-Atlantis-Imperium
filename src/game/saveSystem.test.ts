@@ -20,6 +20,7 @@ import {
   StorageLike,
 } from './saveSystem';
 import { createInitialCampaign } from './strategyEngine';
+import { deriveProgressionStage } from './progressionGuide';
 import type { CampaignState } from './types';
 
 function createMemoryStorage(): StorageLike {
@@ -1390,4 +1391,85 @@ test('audience cadence and the Chancery ledger repair from old or hostile saves'
   assert.equal(old.markusDispleasure, 0);
   assert.notEqual(old.lastAudienceCycle, undefined);
   assert.notEqual(old.markusDispleasure, undefined);
+});
+
+test('census and damnatio are top-level optional fields repaired by the normalizer (T10/D11)', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+
+  // A pre-census save: both fields are absent in the file, both are defined in memory.
+  const normalized = normalizeCampaign({ ...base } as unknown as CampaignState);
+  assert.deepEqual(normalized.census, {
+    lastCensusCycle: 0,
+    censusClass: 0,
+    peakClass: 0,
+    declaredWealth: 0,
+    assessedWealth: 0,
+    heat: 0,
+  });
+  assert.deepEqual(normalized.damnatio, []);
+
+  // Garbage and out-of-range values are clamped, never trusted.
+  const garbage = normalizeCampaign({
+    ...base,
+    census: {
+      lastCensusCycle: 'later',
+      censusClass: 9,
+      peakClass: -3,
+      declaredWealth: -50,
+      assessedWealth: Number.NaN,
+      heat: 250,
+    },
+    damnatio: 'not-a-list',
+  } as unknown as CampaignState);
+  assert.equal(garbage.census?.lastCensusCycle, 0);
+  assert.equal(garbage.census?.censusClass, 5);
+  assert.equal(garbage.census?.peakClass, 0);
+  assert.equal(garbage.census?.declaredWealth, 0);
+  assert.equal(garbage.census?.assessedWealth, 0);
+  assert.equal(garbage.census?.heat, 100);
+  assert.deepEqual(garbage.damnatio, []);
+
+  // A non-record census (null/string) reads as "never censused".
+  for (const value of [null, 'census', 7, []]) {
+    const repaired = normalizeCampaign({ ...base, census: value } as unknown as CampaignState);
+    assert.equal(repaired.census?.lastCensusCycle, 0);
+    assert.equal(repaired.census?.censusClass, 0);
+  }
+
+  // The Witness Chain is capped at 12, newest first, and every number is repaired.
+  const records = Array.from({ length: 20 }, (_, index) => ({
+    id: index === 0 ? undefined : `damnatio_${index}`,
+    targetFactionId: `faction_${index}`,
+    targetName: `Name ${index}`,
+    targetTitle: 'A title',
+    cycle: index,
+    witnessHash: `witness:${index}:faction_${index}:`,
+    influenceDelta: index === 0 ? -5 : 25,
+    exposesOnCycle: index === 1 ? -2 : index + 9,
+    exposed: index % 2 === 0,
+    erasedEntryIds: ['a', 'b', 'c', 'd'],
+    unknownField: 'ignored',
+  }));
+  const chain = normalizeCampaign({ ...base, damnatio: records } as unknown as CampaignState);
+  assert.equal(chain.damnatio?.length, 12);
+  assert.equal(chain.damnatio?.[0].id, 'damnatio_0_faction_0', 'missing ids are rebuilt deterministically');
+  assert.equal(chain.damnatio?.[0].influenceDelta, 0);
+  assert.equal(chain.damnatio?.[1].exposesOnCycle, 0);
+  assert.deepEqual(chain.damnatio?.[0].erasedEntryIds, ['a', 'b', 'c']);
+  assert.ok(!('unknownField' in (chain.damnatio?.[0] ?? {})));
+
+  // An old v1–v3 save keeps its seat and its derived stage; the census only adds data.
+  const inquiryIds = (base.vetting.inquiries ?? []).map((inquiry) => inquiry.id);
+  const oldSave = {
+    ...base,
+    cycle: 7,
+    vetting: { ...base.vetting, completed: true, duelWon: true, passedInquiryIds: inquiryIds },
+    currentOfficeId: 'legifer',
+    unlockedOfficeIds: ['aspirans', 'civis', 'legifer'],
+  } as CampaignState;
+  const loaded = normalizeCampaign(JSON.parse(JSON.stringify(oldSave)) as CampaignState);
+  assert.equal(loaded.currentOfficeId, 'legifer');
+  assert.equal(deriveProgressionStage(loaded), deriveProgressionStage(oldSave));
+  assert.equal(loaded.census?.lastCensusCycle, 0, 'the gate is grandfathered for an uncensused save');
+  assert.deepEqual(loaded.damnatio, []);
 });

@@ -2040,6 +2040,55 @@ export interface WarProfessional {
   status: 'active' | 'dead';
 }
 
+/**
+ * The last lustrum: the household's declared valuation, the class it bought and
+ * the censor's suspicion of it. Never seeded by `createInitialCampaign` — a
+ * campaign with `lastCensusCycle === 0` has never been censused (and is never
+ * office-gated; see `censusOfficeShortfall`).
+ */
+export interface CensusRecord {
+  /** Cycle the last census closed; 0 = no census has yet been taken. */
+  lastCensusCycle: number;
+  /** Recorded class: 0 = capite census; 1 (lowest property class) … 5 (first class, richest). */
+  censusClass: number;
+  /** Highest class ever recorded — gates the one-time dignity award, so it cannot be farmed. */
+  peakClass: number;
+  /** What the household declared at the last census (DA). */
+  declaredWealth: number;
+  /** What the Chancery could read off its own ledgers at that census (DA). */
+  assessedWealth: number;
+  /** The censor's suspicion of that declaration, 0–100. Never displayed as a number. */
+  heat: number;
+}
+
+/**
+ * One *damnatio memoriae*: a name struck from the public Chronicle. The record
+ * is the Witness Chain — it retains what the archive erased (the target, the
+ * erased entry ids, the influence removed) and the deterministic cycle the
+ * lacuna will surface. `exposesOnCycle: 0` marks a shielded strike (State
+ * Control ≥ 70 at the moment of the strike).
+ */
+export interface DamnatioRecord {
+  id: string;
+  /** Rival faction struck. */
+  targetFactionId: string;
+  /** The name as it stood in the record before the strike. */
+  targetName: string;
+  targetTitle: string;
+  /** Cycle the name was struck. */
+  cycle: number;
+  /** Deterministic witness seal — no crypto, no clock: 'witness:<cycle>:<factionId>:<ids>'. */
+  witnessHash: string;
+  /** Influence removed at the strike; restored on exposure. */
+  influenceDelta: number;
+  /** Cycle the chain surfaces the erasure; 0 = shielded (State Control >= 70 at the strike). */
+  exposesOnCycle: number;
+  /** True once surfaced. */
+  exposed: boolean;
+  /** Ids of the chronicle entries removed with the name (up to 3). */
+  erasedEntryIds: string[];
+}
+
 export interface CampaignState {
   profile: CharacterProfile;
   progressionStage?: ProgressionStage;
@@ -2254,6 +2303,10 @@ export interface CampaignState {
   activeHandoffs?: SwarmHandoff[];
   bftConsensusLog?: BftConsensusSession[];
   customImperialLaws?: ImperialLaw[];
+  /** The last lustrum: declaration, class and the censor's suspicion. */
+  census?: CensusRecord;
+  /** Struck names: the Witness Chain's own copy of what the Chronicle erased. */
+  damnatio?: DamnatioRecord[];
 }
 
 export type ArchitectFeatureEffect =

@@ -2,6 +2,7 @@ import { canLaunchCombatMission } from './actionGating';
 import { LUCK_NEUTRAL, luckOf } from './attributes';
 import { normalizeArenaRecord } from './arenaCircuitEngine';
 import { INITIAL_NATIONS, RESOURCE_META } from './data';
+import { DAMNATIO_MAX_RECORDS } from './damnatioEngine';
 import { DOCTRINAL_OFFICES, getOfficeDef, VETTING_INQUIRIES } from './polityEngine';
 import { deriveProgressionStage, getAllowedTheatersForStage } from './progressionGuide';
 import {
@@ -17,8 +18,10 @@ import {
   AtrocityDebtEntry,
   AutonomousAgent,
   CampaignState,
+  CensusRecord,
   CharacterStats,
   CombatState,
+  DamnatioRecord,
   DoctrinalOfficeId,
   ImperialLaw,
   MaintenanceObligation,
@@ -1103,7 +1106,50 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   lastAudienceCycle: (value) => finiteNumber(value, 0),
   customImperialLaws: (value) =>
     Array.isArray(value) ? objectArray<ImperialLaw>(value) : undefined,
+  census: (value) => normalizeCensus(value),
+  damnatio: (value) => normalizeDamnatio(value),
 };
+
+/**
+ * The last census, repaired field by field (never a spread). An absent or
+ * corrupt record reads as "never censused": `lastCensusCycle: 0` grandfathers
+ * the office gate, so an old save can never be retroactively blocked.
+ */
+function normalizeCensus(value: unknown): CensusRecord {
+  const raw = isRawRecord(value) ? value : {};
+  const censusClass = clampNumber(raw.censusClass, 0, 5, 0);
+  return {
+    lastCensusCycle: finiteNumber(raw.lastCensusCycle, 0),
+    censusClass,
+    peakClass: clampNumber(raw.peakClass, 0, 5, censusClass),
+    declaredWealth: Math.max(0, finiteNumber(raw.declaredWealth, 0)),
+    assessedWealth: Math.max(0, finiteNumber(raw.assessedWealth, 0)),
+    heat: clampNumber(raw.heat, 0, 100, 0),
+  };
+}
+
+/**
+ * The Witness Chain. Absent/garbage reads as `[]` (defined, so the exhaustive
+ * save test holds); unknown records without a target are dropped; the list is
+ * capped newest-first and every number is repaired.
+ */
+function normalizeDamnatio(value: unknown): DamnatioRecord[] {
+  return objectArray<DamnatioRecord>(value)
+    .filter((r) => typeof r.targetFactionId === 'string' && typeof r.targetName === 'string')
+    .slice(0, DAMNATIO_MAX_RECORDS)
+    .map((r) => ({
+      id: typeof r.id === 'string' ? r.id : `damnatio_${finiteNumber(r.cycle, 0)}_${r.targetFactionId}`,
+      targetFactionId: r.targetFactionId,
+      targetName: r.targetName,
+      targetTitle: typeof r.targetTitle === 'string' ? r.targetTitle : '',
+      cycle: finiteNumber(r.cycle, 0),
+      witnessHash: typeof r.witnessHash === 'string' ? r.witnessHash : '',
+      influenceDelta: Math.max(0, finiteNumber(r.influenceDelta, 0)),
+      exposesOnCycle: Math.max(0, finiteNumber(r.exposesOnCycle, 0)),
+      exposed: booleanOr(r.exposed, false),
+      erasedEntryIds: stringArray(r.erasedEntryIds).slice(0, 3),
+    }));
+}
 
 /**
  * Repair a deserialized campaign into a valid `CampaignState`: every field is

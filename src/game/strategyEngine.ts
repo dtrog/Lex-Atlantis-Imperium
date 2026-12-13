@@ -47,6 +47,8 @@ import { WUNDERWAFFEN_CATALOG } from './psychwarEngine';
 import { stepInfrastructureThreats } from './infrastructureThreats';
 import { stepMarkusTutor } from './markusTutorEngine';
 import { stepMarkusLedger } from './markusLedger';
+import { stepCensus } from './censusEngine';
+import { stepDamnatio } from './damnatioEngine';
 import { stepUndertakerLife } from './undertakerLifeEngine';
 import { settleWarProfessionContracts, stepWarProfessions } from './warProfessionEngine';
 import { stepMadchenTraining } from './madchenEngine';
@@ -3810,5 +3812,9 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   // liturgical rite; keep the persisted ladder in step with the live derivation.
   // The Chancery's Due is settled last so its levy/purge cannot feed this
   // cycle's ending evaluation; next cycle still sees the raised suspicion.
-  return syncApotheosisStage(stepMarkusLedger(cycled));
+  // The Chancery's tail runs ledger → damnatio → census after the ending has
+  // been evaluated, outside the composed inner expression, so a levy, an
+  // exposure or an audit can never alter a resolved ending and a throw in one
+  // helper cannot lose the whole cycle.
+  return syncApotheosisStage(stepCensus(stepDamnatio(stepMarkusLedger(cycled))));
 }

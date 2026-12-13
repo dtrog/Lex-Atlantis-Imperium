@@ -71,6 +71,21 @@ import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
 import { canPerformAction, canPerformStageGatedAction } from '../game/actionGating';
 import {
+  CENSUS_AUDIT_THRESHOLD,
+  CENSUS_FINE_CAP,
+  censusClassLabel,
+  censusDocket,
+  censusTierWord,
+  type CensusChoiceId,
+} from '../game/censusEngine';
+import {
+  DAMNATIO_COST_DA,
+  DAMNATIO_EXPOSURE_DELAY,
+  DAMNATIO_STATE_CONTROL_SHIELD,
+  damnatioStrikes,
+  damnatioTargets,
+} from '../game/damnatioEngine';
+import {
   canAccessStageFeature,
   canAccessStageTheater,
   deriveProgressionStage,
@@ -180,6 +195,10 @@ interface PolityViewProps {
   onBuySlave: () => void;
   onExperimentGenetics: (slaveId: string) => void;
   onFinanceAction: (action: 'borrow_personal' | 'repay_personal' | 'borrow_imperial' | 'repay_imperial' | 'embezzle' | 'invest', amount: number) => void;
+  /** Open the Rite of Consequence for a census declaration; refusal text is shown in-world. */
+  onDeclareCensus: (choice: CensusChoiceId) => { ok: boolean; message: string };
+  /** Open the Rite of Consequence for a damnatio strike; refusal text is shown in-world. */
+  onApplyDamnatio: (factionId: string) => { ok: boolean; message: string };
   onInterrogatePrisoner: (prisonerId: string, techniqueId: string) => void;
   onViewInterrogation3D: (prisonerName: string, techniqueId: string) => void;
   onViewBeastLab3D: (beastId: string) => void;
@@ -351,6 +370,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onBuySlave,
   onExperimentGenetics,
   onFinanceAction,
+  onDeclareCensus,
+  onApplyDamnatio,
   onInterrogatePrisoner,
   onViewInterrogation3D,
   onViewBeastLab3D,
@@ -2464,6 +2485,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
             ).map((o) => o.id),
           ].filter(Boolean) as DoctrinalOfficeId[]
         );
+        // Always read the docket from the engine; this component never derives a sum, class or bill.
+        const docket = censusDocket(campaign);
 
         return (
         <div className="space-y-4">
@@ -2472,6 +2495,124 @@ export const PolityView: React.FC<PolityViewProps> = ({
             plates={['loreElevatio', 'loreImperialDictate']}
             columns={2}
           />
+
+          {/* The Lustrum — the Chancery's assessment and the three professiones.
+              `lastCensusCycle === 0` is the engine's "never censused" grandfather, so a
+              default record written back by the save normalizer is not a census. */}
+          {(docket.due || docket.lastCensusCycle > 0) && (
+            <section
+              className="gothic-panel rounded-lg p-3.5 border border-[#7A613F]"
+              aria-labelledby="lustrum-heading"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="font-mono-num text-[9px] uppercase tracking-[0.24em] text-[#C89B54]">
+                    Lex Atlantis · Census · §2.1
+                  </p>
+                  <h2 id="lustrum-heading" className="font-display text-sm font-bold text-[#F5DBA0]">
+                    The Lustrum
+                  </h2>
+                </div>
+                <span
+                  className={`font-mono-num text-[10px] uppercase px-2 py-0.5 rounded border ${
+                    docket.due
+                      ? 'border-[#7A613F] bg-[#1E1813] text-[#F0D7A8]'
+                      : 'border-[#3B322B] bg-[#131017] text-[#A39887]'
+                  }`}
+                >
+                  {docket.due ? `Docket open · cycle ${docket.cycle}` : 'Docket closed'}
+                </span>
+              </div>
+
+              {docket.due ? (
+                <>
+                  <p className="mt-2 text-xs text-[#C6BAA6] leading-relaxed">
+                    The Chancery reads the household — purse, appraised chattels, beasts, works and
+                    active routes, less your personal debt. The state fiscus is not assessed.
+                  </p>
+                  <p className="mt-1 font-display text-lg font-bold text-[#F5DBA0]">
+                    The Chancery reads {docket.assessedWealth} DA.
+                  </p>
+                  <p className="text-[11px] font-mono-num text-[#A39887]">
+                    {docket.lastCensusCycle === 0
+                      ? 'No census has yet been taken in your name.'
+                      : `Last recorded class: ${censusClassLabel(docket.currentClass ?? 0).latin}.`}{' '}
+                    Standing before the censor: {docket.currentTierWord}.
+                  </p>
+
+                  <div className="mt-2.5 grid grid-cols-1 md:grid-cols-3 gap-2">
+                    {docket.options.map((option) => {
+                      const label = censusClassLabel(option.censusClass);
+                      const audited = option.heatAfter >= CENSUS_AUDIT_THRESHOLD;
+                      return (
+                        <button
+                          key={option.choice}
+                          type="button"
+                          aria-describedby="census-audit-sentence"
+                          onClick={() => {
+                            const res = onDeclareCensus(option.choice);
+                            if (!res.ok) setInteractionNotice(res.message);
+                          }}
+                          className={`text-left rounded-lg border p-3 transition-colors ${
+                            audited
+                              ? 'bg-[#1F1215] border-[#8C3B3B] hover:border-[#C45A5A]'
+                              : 'bg-[#141118] border-[#4A3E33] hover:border-[#D4A44A]'
+                          }`}
+                        >
+                          <span className="font-mono-num text-[10px] uppercase text-[#C89B54]">
+                            {option.choice === 'honest'
+                              ? 'Honest professio'
+                              : option.choice === 'low'
+                                ? 'Low professio'
+                                : 'High professio'}
+                          </span>
+                          <div className="font-display text-sm font-bold text-[#F5DBA0]">
+                            Declare {option.declaredWealth} DA
+                          </div>
+                          <div className="text-[11px] text-[#C6BAA6]">
+                            {label.latin} · {label.gloss}
+                          </div>
+                          <div className="text-[11px] text-[#E6C7F5]">Tributum {option.tributum} DA</div>
+                          {option.personalDebt > 0 && (
+                            <div className="text-[11px] text-[#F08E8E]">
+                              {option.personalDebt} DA of it to personal debt
+                            </div>
+                          )}
+                          <div
+                            className={`text-[11px] ${audited ? 'text-[#F08E8E]' : 'text-[#8AC4B8]'}`}
+                          >
+                            {audited ? 'Audit falls on this filing' : 'No audit on this filing'} ·
+                            censor {censusTierWord(option.heatAfter)}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <p
+                    id="census-audit-sentence"
+                    className="mt-2 text-[11px] text-[#F0D7A8] leading-relaxed"
+                  >
+                    A doubtful declaration is audited one cycle after it is filed: a fine of up to{' '}
+                    {CENSUS_FINE_CAP} DA, a mark of suspicion, and one class struck from your name. A
+                    gated seat may be vacated, but every office you have held stays unlocked.
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#A39887]">
+                    The declaration is sworn through the Rite of Consequence and cannot be recalled.
+                  </p>
+                </>
+              ) : (
+                <p className="mt-1.5 text-xs text-[#C6BAA6]">
+                  Census:{' '}
+                  <strong className="text-[#F5DBA0]">
+                    {censusClassLabel(docket.currentClass ?? 0).latin}
+                  </strong>{' '}
+                  · the censor is {docket.currentTierWord}.
+                </p>
+              )}
+            </section>
+          )}
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div className="lg:col-span-7 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -5059,22 +5200,140 @@ export const PolityView: React.FC<PolityViewProps> = ({
       )}
 
       {/* TAB 4: LIVE POLITY CHRONICLE */}
-      {subTab === 'chronicle' && (
-        <div className="gothic-panel rounded-lg p-4 space-y-2.5 max-h-[600px] overflow-y-auto">
-          {campaign.polityChronicle.map((item) => (
-            <div key={item.id} className="rounded border border-[#2F2823] bg-[#131017] p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num">
-                <span className="text-[#D4A44A]">
-                  CYC {item.cycle} · TICK {item.tick} · {item.speakers.join(' & ')}
-                </span>
-                <span className="text-[#8AC4B8] uppercase">{item.clauseRef || item.kind}</span>
-              </div>
-              <div className="font-display text-sm font-bold text-[#F5DBA0] mt-1">{item.headline}</div>
-              <p className="text-xs text-[#C6BAA6] mt-1 leading-relaxed">{item.body}</p>
+      {subTab === 'chronicle' && (() => {
+        const targets = damnatioTargets(campaign);
+        const strikes = damnatioStrikes(campaign);
+        return (
+          <div className="space-y-3">
+            {(targets.length > 0 || strikes.length > 0) && (
+              <section
+                className="gothic-panel rounded-lg p-4 space-y-3"
+                aria-labelledby="archive-sanction-heading"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-mono-num text-[9px] uppercase tracking-[0.24em] text-[#C89B54]">
+                      Lex Atlantis · §5.3 Witness Chain · §14.2 Exemplum Infamiae
+                    </p>
+                    <h2
+                      id="archive-sanction-heading"
+                      className="font-display text-sm font-bold text-[#F5DBA0]"
+                    >
+                      The Archive's Sanction
+                    </h2>
+                  </div>
+                  <span className="font-mono-num text-[10px] uppercase px-2 py-0.5 rounded border border-[#5B2A2A] bg-[#1F1215] text-[#F08E8E]">
+                    Damnatio Memoriae · {DAMNATIO_COST_DA} DA
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#F0D7A8] leading-relaxed">
+                  Only the Archivist, the Custos Umbrae or the Imperator may strike a name. The act costs{' '}
+                  {DAMNATIO_COST_DA} DA from the purse to the fiscus and is allowed once per cycle. The
+                  Witness Chain surfaces a strike {DAMNATIO_EXPOSURE_DELAY} cycles later; under State
+                  Control ≥ {DAMNATIO_STATE_CONTROL_SHIELD} it stays silent.
+                </p>
+
+                <ul className="space-y-2">
+                  {targets.map((target) => {
+                    const reason = target.reasons[0] ?? null;
+                    return (
+                      <li
+                        key={target.factionId}
+                        className="rounded border border-[#2F2823] bg-[#131017] p-2.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="font-display text-sm font-bold text-[#F5DBA0]">
+                              {target.leaderName}
+                            </div>
+                            <div className="text-[11px] text-[#A39887]">
+                              {target.leaderTitle} · {target.factionName}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono-num text-[10px] text-[#D4A44A]">
+                              INFLUENCE {target.influence}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={!target.eligible}
+                              aria-label={`Strike ${target.leaderName} from the archive (${DAMNATIO_COST_DA} DA)`}
+                              title={reason ?? undefined}
+                              onClick={() => {
+                                const res = onApplyDamnatio(target.factionId);
+                                if (!res.ok) setInteractionNotice(res.message);
+                              }}
+                              className="px-3 py-1.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] font-display text-[10px] uppercase tracking-wider hover:border-[#C45A5A] disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              Strike the name · {DAMNATIO_COST_DA} DA
+                            </button>
+                          </div>
+                        </div>
+                        {!target.eligible && reason && (
+                          <p className="mt-1 text-[11px] text-[#F08E8E]">{reason}</p>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {strikes.length > 0 && (
+                  <div className="pt-2 border-t border-[#342C26]">
+                    <h3 className="font-mono-num text-[10px] uppercase tracking-wider text-[#D4A44A]">
+                      The Witness Chain
+                    </h3>
+                    <ul className="mt-1.5 space-y-1.5">
+                      {strikes.map(({ record, status }) => (
+                        <li key={record.id} className="text-[11px] text-[#C6BAA6]">
+                          <span className="text-[#F5DBA0]">{record.targetName}</span>
+                          <span className="text-[#8C8173]">
+                            {' '}
+                            · {record.targetTitle} · struck in cycle {record.cycle} ·{' '}
+                            {record.erasedEntryIds.length}{' '}
+                            {record.erasedEntryIds.length === 1 ? 'entry' : 'entries'} erased
+                          </span>
+                          <span
+                            className={
+                              status === 'exposed'
+                                ? 'text-[#F08E8E]'
+                                : status === 'shielded'
+                                  ? 'text-[#8AC4B8]'
+                                  : 'text-[#D4A44A]'
+                            }
+                          >
+                            {' '}
+                            —{' '}
+                            {status === 'exposed'
+                              ? 'exposed — the chain remembers'
+                              : status === 'shielded'
+                                ? 'shielded — under total control the chain is silent'
+                                : `sealed — surfaces in cycle ${record.exposesOnCycle}`}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
+            )}
+
+            <div className="gothic-panel rounded-lg p-4 space-y-2.5 max-h-[600px] overflow-y-auto">
+              {campaign.polityChronicle.map((item) => (
+                <div key={item.id} className="rounded border border-[#2F2823] bg-[#131017] p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num">
+                    <span className="text-[#D4A44A]">
+                      CYC {item.cycle} · TICK {item.tick} · {item.speakers.join(' & ')}
+                    </span>
+                    <span className="text-[#8AC4B8] uppercase">{item.clauseRef || item.kind}</span>
+                  </div>
+                  <div className="font-display text-sm font-bold text-[#F5DBA0] mt-1">{item.headline}</div>
+                  <p className="text-xs text-[#C6BAA6] mt-1 leading-relaxed">{item.body}</p>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      )}
+          </div>
+        );
+      })()}
 
       {vetting3DOpen && currentVettingInquiry && (
         <Vetting3D
