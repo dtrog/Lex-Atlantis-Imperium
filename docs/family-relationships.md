@@ -126,6 +126,15 @@ Officials do not freeze between Council sessions. Every cycle, `stepAuthorityLif
 
 **Office Alignment Requirements:** `alignmentRequirement` (`wicked`, `benevolent`, or `any`) is enforced at application and resumption. A **wicked** office (Executioner, Torturer) requires `ethicalScore ≤ −15`; a **benevolent** office (Diplomat, Psychiatrist) requires `ethicalScore ≥ 15`; otherwise the application is refused with the office's alignment warning. The remaining filing and BFT-vote requirements are listed in [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md).
 
+### 4. Court Presence — Petitions, Feuds & Challenges (`livingWorld/`)
+Once the campaign reaches `citizen`, the household's name stands in the audience hall whether the sovereign attends or not. Three **court dispatches** arrive in the **Dispatches** drawer and reach straight into the *Domus Imperii*:
+
+- **Petition (C1):** a named citizen asks for a stipend, patronage, mercy for a prisoner, or the denunciation of a rival. Granting it spends DA and buys affinity, loyalty and reputation; refusing wounds affinity, loyalty and psyche; exploiting the petitioner trades affinity for Dominance and Shadow. A mercy petition names the first man in the cells, so the prison ledger and the household ledger meet.
+- **Rivalry (C2):** two named citizens hate each other and one brings the feud to the throne. Backing a side lifts one and wounds the other, ordering peace spends DA to warm the bond, and exposing the feud to the court buys Shadow at both houses' expense. The persistent **bond** ledger keeps the grudge and lets it soften on its own over the years.
+- **Arena challenge (C6):** at `magistrate` and above, and only while the crowd is hot, a champion may name **the heir**, **the consort**, or the sovereign for a card. Accepting opens a real 3D *Gladiator Games* bout fought with the throne's retinue; appointing a substitute cools the crowd and spends DA; refusing cools it further, raises suspicion and costs Dominance. The docket's named card labels the challenge — the household name it carries is political weight, not a cinematic spectacle bill. A spouse or heir named there is a household member first and a stat block second.
+
+None of this replaces the household tick: grievance, devotion, affinity and the *Domus* ledger still move as before, and the same drawer carries the nation cards. The response economy, the caps, the lapse costs and the two ledgers are documented in [`docs/living-world-dispatches.md`](living-world-dispatches.md), and the sand those challenges open is in [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md).
+
 ---
 
 ## IV. Household Brands, Debt Crisis & Selling the House
@@ -324,6 +333,7 @@ Each cycle, the **Psychiatrist Operative** (`220 DA` one-time spawn) resolves on
 | Deterministic dice presentation | `src/game/diceRoll.ts`, `src/components/DiceRollOverlay.tsx` |
 | Domus, Polity & 2D+3D Character Stage UI | `src/components/HouseholdHubPanel.tsx`, `src/components/PolityView.tsx`, `src/components/CharacterStage3D.tsx`, `src/components/ImperiumWorld3DView.tsx` |
 | Courtship, marriage & family chat | `src/game/lifeSimEngine.ts`, `src/game/spouseDynamics.ts` |
+| Court dispatches, the bond ledger & heir/consort challenges | `src/game/livingWorld/characterAgency.ts`, `src/game/livingWorld/model.ts`, `src/components/WorldDispatchInbox.tsx` |
 | Unit verification suites | `src/game/familyRelationship.test.ts`, `src/game/familyLifeEngine.test.ts`, `src/game/madchenEngine.test.ts`, `src/game/operativeEngine.test.ts`, `src/game/familySale.test.ts`, `src/game/lineageLaws.test.ts`, `src/game/characterGeneration.test.ts`, `src/game/undertakerEngine.test.ts`, `src/game/undertakerLifeEngine.test.ts`, `src/game/stateSecurityEngine.test.ts` |
 
-- See also: [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md), [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md)
+- See also: [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md), [`docs/living-world-dispatches.md`](living-world-dispatches.md), [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md)

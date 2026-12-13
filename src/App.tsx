@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArmoryView } from './components/ArmoryView';
 import { CharacterCustomizer } from './components/CharacterCustomizer';
 import { CodexView, type CodexSection } from './components/CodexView';
@@ -15,6 +15,7 @@ import { SkillTreeView } from './components/SkillTreeView';
 import { CombatArena3D } from './components/CombatArena3D';
 import { TitleScreen } from './components/TitleScreen';
 import { WarTableView } from './components/WarTableView';
+import { WorldDispatchInbox } from './components/WorldDispatchInbox';
 import { applyAudienceOutcome, AudienceOutcome } from './game/audienceEngine';
 import { audioEngine } from './game/audio';
 import {
@@ -58,7 +59,23 @@ import {
   executeNpcAlliesTurn,
   triggerSwarmOverwatch,
 } from './game/combatEngine';
-import { spectacleDose, spectacleSabotage } from './game/spectacleInterventions';
+import {
+  SPECTACLE_INTERVENTION_COSTS,
+  interventionEntry,
+  spectacleBuyMob,
+  spectacleDose,
+  spectacleSabotage,
+  spectacleUnleashBeast,
+  spectacleVerdict,
+} from './game/spectacleInterventions';
+import { gradeBout } from './game/spectacleGrade';
+import {
+  activeWorldDispatches,
+  pendingWorldDispatchCount,
+  respondToWorldDispatch,
+  settleArenaChallenge,
+  worldDispatchById,
+} from './game/livingWorld/model';
 import {
   acceptSwarmHandoff,
   applyLiveSwarmDeliberation,
@@ -121,6 +138,7 @@ import {
   applyGeopoliticalNewsEvents,
   craftRecipe,
   createInitialCampaign,
+  generateStandingMissions,
   declareAlliance,
   declareWar,
   dictateLineageLaw,
@@ -254,6 +272,7 @@ import {
   CampaignState,
   CharacterProfile,
   CombatState,
+  CombatVisualEvent,
   DoctrinalOfficeId,
   GameScreen,
   GeopoliticalNewsEvent,
@@ -265,6 +284,9 @@ import {
   RaceBetKind,
   RaceHazardKind,
   RaceInterventionKind,
+  SpectacleInterventionEntry,
+  SpectacleInterventionKind,
+  WorldArenaLaunch,
 } from './game/types';
 import {
   applyArchitectProposal,
@@ -280,6 +302,38 @@ const DEFAULT_PROFILE: CharacterProfile = {
   companionId: 'sentinel',
   sigilId: 'aquila',
   traitIds: ['ascetic_jurist', 'silver_tongued'],
+};
+
+/** Ledger kinds for the pre-existing dose/sabotage verbs (they predate the union). */
+const DOSE_LEDGER_KIND: Record<
+  'alcohol' | 'soma' | 'nectar' | 'dust',
+  SpectacleInterventionKind
+> = {
+  alcohol: 'dose_alcohol',
+  soma: 'dose_soma',
+  nectar: 'dose_nectar',
+  dust: 'dose_dust',
+};
+const SABOTAGE_LEDGER_KIND: Record<
+  'chemical' | 'alcohol' | 'comfort',
+  SpectacleInterventionKind
+> = {
+  chemical: 'sabotage_chemical',
+  alcohol: 'sabotage_alcohol',
+  comfort: 'sabotage_comfort',
+};
+/** What the dose verb spends: tavern stock costs DA, vice compounds come from supply. */
+const DOSE_LEDGER_COST: Record<'alcohol' | 'soma' | 'nectar' | 'dust', number> = {
+  alcohol: 25,
+  soma: 0,
+  nectar: 0,
+  dust: 0,
+};
+/** What the sabotage verb spends (mirrors spectacleSabotage's own table). */
+const SABOTAGE_LEDGER_COST: Record<'chemical' | 'alcohol' | 'comfort', number> = {
+  chemical: 120,
+  alcohol: 120,
+  comfort: 150,
 };
 
 /**
@@ -371,6 +425,11 @@ export default function App() {
   const [combat, setCombat] = useState<CombatState | null>(null);
   const [muted, setMuted] = useState<boolean>(false);
   const [sandboxContinued, setSandboxContinued] = useState<boolean>(false);
+  // Transient bout telemetry: the raw event stream and intervention ledger feed
+  // the barker, the crowd meter and the grade. Never persisted (see spec §7.6).
+  const [boutEvents, setBoutEvents] = useState<CombatVisualEvent[]>([]);
+  const [spectacleLedger, setSpectacleLedger] = useState<SpectacleInterventionEntry[]>([]);
+  const [worldInboxOpen, setWorldInboxOpen] = useState<boolean>(false);
 
   // --- Ambient music director (layered, mood-adaptive procedural score) ---
   useEffect(() => {
@@ -460,6 +519,41 @@ export default function App() {
     }, 4200);
   }, []);
 
+  /** Accumulate a combat state's new visual events into the bout stream (cap 60). */
+  const appendBoutEvents = useCallback((next: CombatState) => {
+    const events = next.lastActionEvents ?? [];
+    if (events.length === 0) return;
+    setBoutEvents((prev) => [...prev, ...events].slice(-60));
+  }, []);
+
+  // Graded show quality: computed ONCE here and passed down to the arena. It is
+  // the single source of truth for the verdict card AND for settlement.
+  const spectacleGrade = useMemo(
+    () =>
+      combat && combat.missionType === 'gladiator_games'
+        ? gradeBout({
+            combat,
+            campaign,
+            events: boutEvents,
+            interventions: spectacleLedger,
+            card: combat.spectatorBout,
+          })
+        : null,
+    [combat, campaign, boutEvents, spectacleLedger]
+  );
+
+  // Living-world deps are built inline so the engine never imports this file.
+  const livingWorldDeps = useMemo(
+    () => ({
+      stage: deriveProgressionStage(campaign),
+      createStandingMission: (nationId: string, cycle: number) => {
+        const nation = campaign.nations.find((n) => n.id === nationId);
+        return nation ? (generateStandingMissions([nation], cycle, 1)[0] ?? null) : null;
+      },
+    }),
+    [campaign]
+  );
+
   // Latest autosave flush, refreshed on every state change so a pagehide handler
   // can persist without re-subscribing.
   const autosaveFlushRef = useRef<(() => void) | null>(null);
@@ -514,6 +608,9 @@ export default function App() {
       setTheater(payload.combat ? 'combat' : payload.theater);
       setExtraLaws(payload.extraLaws ?? []);
       setSandboxContinued(Boolean(payload.campaign.endingReached));
+      // Bout telemetry is transient and not part of the save payload.
+      setBoutEvents([]);
+      setSpectacleLedger([]);
       setScreen('playing');
       setSavedExists(true);
       showToast(notice);
@@ -802,8 +899,12 @@ export default function App() {
         swarmId: swarmId ?? null,
         bonusDinarii,
       });
+      setBoutEvents([]);
+      setSpectacleLedger([]);
       // NPC allies (companion, spouse/child, beasts, swarm) decide their own actions.
-      setCombat(executeNpcAlliesTurn(encounter, campaign));
+      const started = executeNpcAlliesTurn(encounter, campaign);
+      setBoutEvents(started.lastActionEvents ?? []);
+      setCombat(started);
       setTheater('combat');
     },
     [campaign, demoActive, showToast]
@@ -822,8 +923,12 @@ export default function App() {
     const encounter = createCombatEncounter(nation, 'gladiator_games', campaign, {
       spectator: true,
     });
+    setBoutEvents([]);
+    setSpectacleLedger([]);
     // The retinue fights without the sovereign; allies act on their own from the start.
-    setCombat(executeNpcAlliesTurn(encounter, campaign));
+    const started = executeNpcAlliesTurn(encounter, campaign);
+    setBoutEvents(started.lastActionEvents ?? []);
+    setCombat(started);
     setTheater('combat');
   }, [campaign, demoActive, showToast]);
 
@@ -902,7 +1007,11 @@ export default function App() {
         spectator: true,
         spectatorBout: { category, fighter, victim },
       });
-      setCombat(executeNpcAlliesTurn(encounter, campaign));
+      setBoutEvents([]);
+      setSpectacleLedger([]);
+      const started = executeNpcAlliesTurn(encounter, campaign);
+      setBoutEvents(started.lastActionEvents ?? []);
+      setCombat(started);
       setTheater('combat');
     },
     [campaign, demoActive, showToast]
@@ -948,10 +1057,79 @@ export default function App() {
         spectator: true,
         spectatorBout: { category, fighter },
       });
-      setCombat(executeNpcAlliesTurn(encounter, campaign));
+      setBoutEvents([]);
+      setSpectacleLedger([]);
+      const started = executeNpcAlliesTurn(encounter, campaign);
+      setBoutEvents(started.lastActionEvents ?? []);
+      setCombat(started);
       setTheater('combat');
     },
     [campaign, demoActive, showToast]
+  );
+
+  /** Open a living-world arena challenge (C6) as a normal Gladiator Games bout. */
+  const launchWorldArenaChallenge = useCallback(
+    (launch: WorldArenaLaunch) => {
+      if (!demoActive) {
+        const gate = canLaunchCombatMission(campaign, 'gladiator_games');
+        if (!gate.allowed) {
+          showToast(gate.reason ?? 'This combat engagement is not yet unlocked at your current stage.');
+          return;
+        }
+      }
+      const nation = campaign.nations.find((n) => n.id === launch.nationId) ?? campaign.nations[0];
+      if (!nation) {
+        showToast('No nation answers the challenge.');
+        return;
+      }
+      audioEngine.playSealStamp();
+      const encounter = createCombatEncounter(nation, 'gladiator_games', campaign, {});
+      setBoutEvents([]);
+      setSpectacleLedger([]);
+      const started = executeNpcAlliesTurn(encounter, campaign);
+      setBoutEvents(started.lastActionEvents ?? []);
+      setCombat({ ...started, livingWorldChallengeId: launch.challengeId });
+      setTheater('combat');
+    },
+    [campaign, demoActive, showToast]
+  );
+
+  /** Answer a dispatch through the single resolver, then honour a launch intent. */
+  const resolveDispatch = useCallback(
+    (dispatchId: string, responseId: string) => {
+      const res = respondToWorldDispatch(campaign, dispatchId, responseId, livingWorldDeps);
+      if (!res.ok) {
+        showToast(res.message);
+        return;
+      }
+      audioEngine.playSealStamp();
+      setCampaign(res.state);
+      showToast(res.message);
+      if (res.launch) {
+        setWorldInboxOpen(false);
+        launchWorldArenaChallenge(res.launch);
+      }
+    },
+    [campaign, livingWorldDeps, showToast, launchWorldArenaChallenge]
+  );
+
+  /** Re-open an already-accepted challenge (never re-resolves the dispatch). */
+  const handleEnterSand = useCallback(
+    (dispatchId: string) => {
+      const dispatch = worldDispatchById(campaign, dispatchId);
+      if (!dispatch || dispatch.kind !== 'arena_challenge' || dispatch.status !== 'accepted') {
+        showToast('That challenge no longer waits on the sand.');
+        return;
+      }
+      setWorldInboxOpen(false);
+      launchWorldArenaChallenge({
+        challengeId: dispatch.id,
+        nationId: campaign.nations[0]?.id ?? '',
+        category: dispatch.payload.category,
+        challengerName: dispatch.payload.challengerName,
+      });
+    },
+    [campaign, launchWorldArenaChallenge, showToast]
   );
 
   const handleEndCombatTurn = useCallback(() => {
@@ -959,17 +1137,28 @@ export default function App() {
     audioEngine.playClick();
     const afterEnemy = executeEnemyTurn(combat, campaign.profile.companionId);
     if (afterEnemy.phase === 'defeat') {
+      appendBoutEvents(afterEnemy);
       audioEngine.playDefeat();
       setCombat(afterEnemy);
       return;
     }
     // NPC allies act autonomously at the start of the new player phase.
-    setCombat(executeNpcAlliesTurn(afterEnemy, campaign));
-  }, [combat, campaign]);
+    // `executeNpcAlliesTurn` returns the enemy events it received plus the ally
+    // events it produced, so appending its result once is exactly one copy of
+    // the whole turn — appending `afterEnemy` as well would double them.
+    const afterAllies = executeNpcAlliesTurn(afterEnemy, campaign);
+    appendBoutEvents(afterAllies);
+    setCombat(afterAllies);
+  }, [combat, campaign, appendBoutEvents]);
 
   const handleConcludeCombat = useCallback(() => {
     if (!combat) return;
     const outcome = buildCombatOutcome(combat, campaign);
+    // Attach the grade ONCE: the same numbers the verdict card showed are what
+    // settlement pays (fixed purses are untouched for ungraded outcomes).
+    const graded = spectacleGrade
+      ? { ...outcome, spectacle: spectacleGrade.spectacle, spectacleGrade }
+      : outcome;
     if (outcome.victory) {
       audioEngine.playVictory();
     } else {
@@ -983,7 +1172,13 @@ export default function App() {
         : 'wartable';
 
     const levelBefore = campaign.level;
-    let next = applyCombatOutcome(campaign, outcome);
+    let next = applyCombatOutcome(campaign, graded);
+    if (combat.livingWorldChallengeId) {
+      next = settleArenaChallenge(next, combat.livingWorldChallengeId, {
+        won: outcome.victory,
+        spectacle: graded.spectacle ?? 0,
+      });
+    }
     if (outcome.victory && ['siege', 'assassination', 'brawl'].includes(combat.missionType)) {
       next = capturePrisoner(next, outcome.nationId, combat.missionType as Prisoner['source']);
     }
@@ -1001,9 +1196,11 @@ export default function App() {
       skillPointsGained,
       newMaxAp,
     });
+    setBoutEvents([]);
+    setSpectacleLedger([]);
     setCombat(null);
     setTheater(returnTheater);
-  }, [combat, campaign]);
+  }, [combat, campaign, spectacleGrade]);
 
   const handleSpectacleDose = useCallback(
     (substance: 'alcohol' | 'soma' | 'nectar' | 'dust') => {
@@ -1016,6 +1213,15 @@ export default function App() {
       audioEngine.playSealStamp();
       setCampaign(res.campaign);
       setCombat(res.combat);
+      setSpectacleLedger((prev) => [
+        ...prev,
+        interventionEntry(
+          DOSE_LEDGER_KIND[substance],
+          combat.turn,
+          DOSE_LEDGER_COST[substance],
+          res.message
+        ),
+      ]);
       showToast(res.message);
     },
     [combat, campaign, showToast]
@@ -1025,6 +1231,86 @@ export default function App() {
     (method: 'chemical' | 'alcohol' | 'comfort') => {
       if (!combat) return;
       const res = spectacleSabotage(campaign, combat, method);
+      if (!res.ok) {
+        showToast(res.message);
+        return;
+      }
+      audioEngine.playSealStamp();
+      setCampaign(res.campaign);
+      setCombat(res.combat);
+      setSpectacleLedger((prev) => [
+        ...prev,
+        interventionEntry(
+          SABOTAGE_LEDGER_KIND[method],
+          combat.turn,
+          SABOTAGE_LEDGER_COST[method],
+          res.message
+        ),
+      ]);
+      showToast(res.message);
+    },
+    [combat, campaign, showToast]
+  );
+
+  /** Loose a beast on the sand (once per bout, cost printed on the button). */
+  const handleUnleashBeast = useCallback(
+    (beast: 'wolf' | 'lion' | 'chimera') => {
+      if (!combat) return;
+      const res = spectacleUnleashBeast(campaign, combat, beast);
+      if (!res.ok) {
+        showToast(res.message);
+        return;
+      }
+      audioEngine.playSealStamp();
+      setCampaign(res.campaign);
+      setCombat(res.combat);
+      setSpectacleLedger((prev) => [
+        ...prev,
+        interventionEntry(
+          'unleash_beast',
+          combat.turn,
+          SPECTACLE_INTERVENTION_COSTS[`unleash_${beast}`],
+          res.message
+        ),
+      ]);
+      showToast(res.message);
+    },
+    [combat, campaign, showToast]
+  );
+
+  /** Buy the mob: laurels warm the tiers, the chant buys one more step. */
+  const handleBuyMob = useCallback(
+    (kind: 'laurels' | 'chant') => {
+      if (!combat) return;
+      const res = spectacleBuyMob(campaign, combat, kind);
+      if (!res.ok) {
+        showToast(res.message);
+        return;
+      }
+      audioEngine.playSealStamp();
+      setCampaign(res.campaign);
+      setCombat(res.combat);
+      setSpectacleLedger((prev) => [
+        ...prev,
+        interventionEntry(
+          'buy_mob',
+          combat.turn,
+          kind === 'laurels'
+            ? SPECTACLE_INTERVENTION_COSTS.mob_laurels
+            : SPECTACLE_INTERVENTION_COSTS.mob_chant,
+          res.message
+        ),
+      ]);
+      showToast(res.message);
+    },
+    [combat, campaign, showToast]
+  );
+
+  /** The sovereign's thumbs — once per bout, and never a ledger entry (its own card). */
+  const handleSpectacleVerdict = useCallback(
+    (choice: 'spare' | 'slay') => {
+      if (!combat) return;
+      const res = spectacleVerdict(campaign, combat, choice);
       if (!res.ok) {
         showToast(res.message);
         return;
@@ -1085,6 +1371,10 @@ export default function App() {
           setSaveModalOpen(false);
           return;
         }
+        if (worldInboxOpen) {
+          setWorldInboxOpen(false);
+          return;
+        }
         if (envoyOpen) {
           setEnvoyOpen(false);
           return;
@@ -1133,6 +1423,7 @@ export default function App() {
     combat,
     saveModalOpen,
     envoyOpen,
+    worldInboxOpen,
     ritePrompt,
     cycleDigest,
     cyclePreflight,
@@ -1199,6 +1490,7 @@ export default function App() {
       : office.title;
 
   const progressionStage = deriveProgressionStage(campaign);
+  const worldDispatchCount = pendingWorldDispatchCount(campaign);
   const stageGuide = getGuidedNextStep(campaign);
   const allowedTheaters = getAllowedTheatersForStage(progressionStage, Boolean(combat));
   const theaterLabels: Record<ActiveTheater, string> = {
@@ -1372,6 +1664,39 @@ export default function App() {
                 }`}
               >
                 Envoy &amp; Maps
+              </button>
+            )}
+
+            {progressionStage !== 'vetting' && !demoActive && (
+              <button
+                type="button"
+                data-testid="hud-world-inbox-btn"
+                aria-label={`World dispatches — ${worldDispatchCount} pending`}
+                aria-expanded={worldInboxOpen}
+                aria-haspopup="dialog"
+                onClick={() => {
+                  audioEngine.playClick();
+                  setWorldInboxOpen((o) => !o);
+                }}
+                title="Open the Aula dispatches — nations and court await an answer"
+                className={`relative px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 ${
+                  worldInboxOpen
+                    ? 'bg-[#2D2415] border-[#E0B04E] text-[#F5DBA0]'
+                    : 'bg-[#151622] border-[#5B492A] text-[#E0B04E] hover:border-[#E0B04E] hover:text-[#F5DBA0]'
+                }`}
+              >
+                Dispatches
+                <span
+                  data-testid="hud-world-inbox-count"
+                  data-count={worldDispatchCount}
+                  className={`ml-1.5 inline-flex min-w-4 items-center justify-center rounded-full px-1 font-mono-num text-[9px] ${
+                    worldDispatchCount > 0
+                      ? 'bg-[#E0B04E] text-[#1A1205]'
+                      : 'bg-[#2A2218] text-[#8B8172]'
+                  }`}
+                >
+                  {worldDispatchCount}
+                </span>
               </button>
             )}
 
@@ -2806,9 +3131,9 @@ export default function App() {
             }}
             onExecuteMove={(unitId, x, y) => {
               audioEngine.playStep();
-              setCombat((prev) =>
-                prev ? executeMove(prev, unitId, x, y, campaign.profile.companionId) : prev
-              );
+              const next = executeMove(combat, unitId, x, y, campaign.profile.companionId);
+              setCombat(next);
+              appendBoutEvents(next);
             }}
             onExecuteAbility={(unitId, abilityId, x, y) => {
               const prevCombos = combat.combosTriggered;
@@ -2819,6 +3144,7 @@ export default function App() {
                 audioEngine.playAttack(false);
               }
               setCombat(next);
+              appendBoutEvents(next);
             }}
             onToggleAdviceHighlight={() => {
               audioEngine.playClick();
@@ -2840,6 +3166,12 @@ export default function App() {
             onConcludeCombat={handleConcludeCombat}
             onSpectacleDose={handleSpectacleDose}
             onSpectacleSabotage={handleSpectacleSabotage}
+            boutEvents={boutEvents}
+            spectacleLedger={spectacleLedger}
+            grade={spectacleGrade}
+            onSpectacleUnleashBeast={handleUnleashBeast}
+            onSpectacleBuyMob={handleBuyMob}
+            onSpectacleVerdict={handleSpectacleVerdict}
           />
         )}
 
@@ -3155,6 +3487,15 @@ export default function App() {
       />
 
       <CycleLedgerDigest digest={cycleDigest} onDismiss={() => setCycleDigest(null)} />
+
+      <WorldDispatchInbox
+        open={worldInboxOpen && !demoActive && progressionStage !== 'vetting'}
+        dispatches={activeWorldDispatches(campaign)}
+        campaign={campaign}
+        onResolve={resolveDispatch}
+        onEnterSand={handleEnterSand}
+        onClose={() => setWorldInboxOpen(false)}
+      />
 
       {cyclePreflight && (
         <CyclePreflight

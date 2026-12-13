@@ -11,8 +11,17 @@
  * supply, apply the household/treasury consequences, and mutate the combat unit
  * (and its battle log) so the effect is visible on the sand.
  */
-import type { CampaignState, CombatLogEntry, CombatState, CombatUnit } from './types';
+import type {
+  CampaignState,
+  CombatLogEntry,
+  CombatState,
+  CombatUnit,
+  SpectacleInterventionEntry,
+  SpectacleInterventionKind,
+} from './types';
 import { hashString } from './beastLabEngine';
+import { getImperatorMood } from './imperatorTemperament';
+import { recordRemains } from './undertakerEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -30,6 +39,8 @@ function roll01(seed: number): number {
 
 export type SpectacleSubstance = 'alcohol' | 'soma' | 'nectar' | 'dust';
 export type SpectacleSabotageMethod = 'chemical' | 'alcohol' | 'comfort';
+export type SpectacleBeast = 'wolf' | 'lion' | 'chimera';
+export type SpectacleMobKind = 'laurels' | 'chant';
 
 export interface SpectacleInterventionResult {
   campaign: CampaignState;
@@ -264,5 +275,457 @@ export function spectacleSabotage(
     'warning'
   );
 
+  return { campaign: next, combat: nextCombat, ok: true, message: outcomeText };
+}
+
+// ---------------------------------------------------------------------------
+// The sovereign's showman verbs — unleash a beast, buy the mob, and the thumbs.
+// All three follow the same `(campaign, combat) → { campaign, combat, ok, message }`
+// shape as dose/sabotage: pure, deterministic, and safe to call twice.
+// ---------------------------------------------------------------------------
+
+/** What the showman verbs cost, in DA. Printed on every button. */
+export const SPECTACLE_INTERVENTION_COSTS = {
+  unleash_wolf: 180,
+  unleash_lion: 220,
+  unleash_chimera: 300,
+  mob_laurels: 150,
+  mob_chant: 250,
+} as const;
+
+/** Ledger marker prefixes. The ledger itself is App state; combat markers are the durable guard. */
+const BEAST_UNLEASHED_PREFIX = 'beast_unleashed_';
+const MOB_LOG_PREFIX = 'log_mob_';
+
+/** One entry for the intervention ledger (App state, newest last). */
+export function interventionEntry(
+  kind: SpectacleInterventionKind,
+  turn: number,
+  cost: number,
+  note: string
+): SpectacleInterventionEntry {
+  return { kind, turn, cost, note };
+}
+
+/** Has this kind already been spent in the ledger? */
+export function interventionUsed(
+  ledger: readonly SpectacleInterventionEntry[],
+  kind: SpectacleInterventionKind
+): boolean {
+  return ledger.some((entry) => entry.kind === kind);
+}
+
+/** A beast already prowls the sand from this bout? (Durable: the unit is in CombatState.) */
+export function spectacleBeastUnleashed(combat: CombatState): boolean {
+  return combat.units.some((unit) => unit.id.startsWith(BEAST_UNLEASHED_PREFIX));
+}
+
+/**
+ * Has the mob already been bought with this coin? Durable: the purchase is
+ * recorded on `CombatState.spectacleMobBought`, so a mid-bout save keeps the
+ * guard and the 14-entry log cap cannot evict it. The `log_mob_*` marker is
+ * still honoured for a bout saved before the durable field existed.
+ */
+export function spectacleMobBought(combat: CombatState, kind: SpectacleMobKind): boolean {
+  if (Array.isArray(combat.spectacleMobBought) && combat.spectacleMobBought.includes(kind)) {
+    return true;
+  }
+  return combat.logs.some((entry) => entry.id.startsWith(`${MOB_LOG_PREFIX}${kind}_`));
+}
+
+/** Record a successful mob purchase on the durable once-per-bout field. */
+function withMobBought(combat: CombatState, kind: SpectacleMobKind): CombatState {
+  const bought = Array.isArray(combat.spectacleMobBought) ? combat.spectacleMobBought : [];
+  if (bought.includes(kind)) return combat;
+  return { ...combat, spectacleMobBought: [...bought, kind] };
+}
+
+interface UnleashedBeastStats {
+  name: string;
+  hp: number;
+  attack: number;
+  armor: number;
+  beastArchetype: string;
+  scale: number;
+}
+
+const UNLEASHED_BEASTS: Record<SpectacleBeast, UnleashedBeastStats> = {
+  wolf: {
+    name: 'Unleashed Arena Wolf',
+    hp: 64,
+    attack: 15,
+    armor: 2,
+    beastArchetype: 'dire_wolf',
+    scale: 1,
+  },
+  lion: {
+    name: 'Unleashed Arena Lion',
+    hp: 88,
+    attack: 19,
+    armor: 3,
+    beastArchetype: 'arena_lion',
+    scale: 1,
+  },
+  chimera: {
+    name: 'Unleashed Chimera',
+    hp: 120,
+    attack: 23,
+    armor: 5,
+    beastArchetype: 'arena_lion',
+    scale: 1.5,
+  },
+};
+
+const beastCost = (beast: SpectacleBeast): number => SPECTACLE_INTERVENTION_COSTS[`unleash_${beast}`];
+
+const mobCost = (kind: SpectacleMobKind): number =>
+  kind === 'laurels' ? SPECTACLE_INTERVENTION_COSTS.mob_laurels : SPECTACLE_INTERVENTION_COSTS.mob_chant;
+
+function isTerminalPhase(combat: CombatState): boolean {
+  return combat.phase === 'victory' || combat.phase === 'defeat';
+}
+
+function pushSpectacleLog(combat: CombatState, text: string, tone: CombatLogEntry['tone'], idPrefix: string): CombatState {
+  const entry: CombatLogEntry = {
+    id: `${idPrefix}_${combat.turn}_${combat.logs.length}`,
+    turn: combat.turn,
+    text,
+    tone,
+  };
+  return { ...combat, logs: [entry, ...combat.logs].slice(0, 14) };
+}
+
+/**
+ * The first open tile (sorted by row, then column) that is not orthogonally
+ * adjacent to a living player-faction unit. Deterministic; `null` when the sand
+ * is full.
+ */
+function beastSpawnTile(combat: CombatState): { x: number; y: number } | null {
+  const occupied = new Set(
+    combat.units.filter((unit) => unit.hp > 0).map((unit) => `${unit.x},${unit.y}`)
+  );
+  const players = combat.units.filter((unit) => unit.faction === 'player' && unit.hp > 0);
+  const tiles = [...combat.tiles].sort((a, b) => a.y - b.y || a.x - b.x);
+  for (const tile of tiles) {
+    if (occupied.has(`${tile.x},${tile.y}`)) continue;
+    const adjacentToPlayer = players.some(
+      (player) => Math.abs(player.x - tile.x) + Math.abs(player.y - tile.y) === 1
+    );
+    if (adjacentToPlayer) continue;
+    return { x: tile.x, y: tile.y };
+  }
+  return null;
+}
+
+/** The once-per-bout gate plus the cost, for the intervention dock. */
+export function spectacleInterventionAvailable(
+  campaign: CampaignState,
+  combat: CombatState,
+  ledger: readonly SpectacleInterventionEntry[],
+  kind: SpectacleInterventionKind
+): { available: boolean; reason: string | null; cost: number } {
+  const cost = (() => {
+    switch (kind) {
+      case 'dose_alcohol':
+        return 25;
+      case 'dose_soma':
+      case 'dose_nectar':
+      case 'dose_dust':
+        return 0;
+      case 'sabotage_chemical':
+      case 'sabotage_alcohol':
+        return 120;
+      case 'sabotage_comfort':
+        return 150;
+      case 'unleash_beast':
+        return Math.min(
+          SPECTACLE_INTERVENTION_COSTS.unleash_wolf,
+          SPECTACLE_INTERVENTION_COSTS.unleash_lion,
+          SPECTACLE_INTERVENTION_COSTS.unleash_chimera
+        );
+      case 'buy_mob':
+        return SPECTACLE_INTERVENTION_COSTS.mob_laurels;
+    }
+  })();
+
+  const deny = (reason: string) => ({ available: false, reason, cost });
+
+  if (!combat.spectatorBout) return deny('No spectacle fight in progress.');
+  if (isTerminalPhase(combat)) return deny('The sand has already settled.');
+
+  switch (kind) {
+    case 'unleash_beast': {
+      if (interventionUsed(ledger, kind) || spectacleBeastUnleashed(combat)) {
+        return deny('A beast has already been loosed this bout.');
+      }
+      if (campaign.dinarii < cost) return deny(`Loosing a beast costs at least ${cost} DA.`);
+      if (!beastSpawnTile(combat)) return deny('No open sand remains for the beast.');
+      return { available: true, reason: null, cost };
+    }
+    case 'buy_mob': {
+      // The ledger cannot tell laurels from chant (one `buy_mob` kind), so the
+      // durable combat markers are authoritative for the two separate purchases.
+      const bothBought = spectacleMobBought(combat, 'laurels') && spectacleMobBought(combat, 'chant');
+      if (bothBought) return deny('The mob has already been bought this bout.');
+      if (campaign.dinarii < cost) return deny(`Buying the mob costs at least ${cost} DA.`);
+      return { available: true, reason: null, cost };
+    }
+    case 'dose_alcohol': {
+      if (campaign.dinarii < cost) return deny('Not enough DA for a round.');
+      if (!campaign.tavernState || (campaign.tavernState.stock ?? 0) < 1) return deny('The tavern is dry.');
+      return { available: true, reason: null, cost };
+    }
+    case 'dose_soma':
+    case 'dose_nectar':
+    case 'dose_dust': {
+      const substance = kind.replace('dose_', '') as SpectacleSubstance;
+      const stock =
+        campaign.viceState?.substances?.[substance as 'soma' | 'nectar' | 'dust']?.stock ?? 0;
+      if (stock < 1) return deny(`No ${substance} in the vice supply.`);
+      return { available: true, reason: null, cost };
+    }
+    case 'sabotage_chemical':
+    case 'sabotage_alcohol':
+    case 'sabotage_comfort': {
+      if (campaign.dinarii < cost) return deny(`Sabotage costs ${cost} DA.`);
+      if (
+        kind === 'sabotage_comfort' &&
+        !(campaign.viceState?.comfortDistrict || (campaign.viceState?.dealers ?? 0) > 0)
+      ) {
+        return deny('The comfort district is closed under this Imperator.');
+      }
+      return { available: true, reason: null, cost };
+    }
+  }
+}
+
+/**
+ * Loose a beast onto the sand. 180 / 220 / 300 DA by beast, `+3` Imperial
+ * Suspicion, `−4` Ethical Score, once per bout, non-terminal only. Spawns one
+ * hostile unit on the first open tile that is not adjacent to a player fighter.
+ */
+export function spectacleUnleashBeast(
+  campaign: CampaignState,
+  combat: CombatState,
+  beast: SpectacleBeast
+): SpectacleInterventionResult {
+  if (!combat.spectatorBout) {
+    return { campaign, combat, ok: false, message: 'No spectacle fight in progress.' };
+  }
+  if (isTerminalPhase(combat)) {
+    return { campaign, combat, ok: false, message: 'The sand has already settled.' };
+  }
+  if (spectacleBeastUnleashed(combat)) {
+    return { campaign, combat, ok: false, message: 'A beast has already been loosed this bout.' };
+  }
+  const stats = UNLEASHED_BEASTS[beast];
+  if (!stats) {
+    return { campaign, combat, ok: false, message: 'No such beast waits in the vivarium.' };
+  }
+  const cost = beastCost(beast);
+  if (campaign.dinarii < cost) {
+    return { campaign, combat, ok: false, message: `Loosing a ${beast} costs ${cost} DA.` };
+  }
+  const tile = beastSpawnTile(combat);
+  if (!tile) {
+    return { campaign, combat, ok: false, message: 'No open sand remains for the beast.' };
+  }
+
+  let id = `${BEAST_UNLEASHED_PREFIX}${combat.turn}_${beast}`;
+  let suffix = 1;
+  while (combat.units.some((unit) => unit.id === id)) {
+    suffix += 1;
+    id = `${BEAST_UNLEASHED_PREFIX}${combat.turn}_${beast}_${suffix}`;
+  }
+
+  const unit: CombatUnit = {
+    id,
+    name: stats.name,
+    faction: 'enemy',
+    roleTag: 'Unleashed Arena Beast',
+    archetype: 'enforcer',
+    visualArchetype: stats.beastArchetype,
+    beastArchetype: stats.beastArchetype,
+    beastColors: {
+      furColor: 0xb23a2a,
+      bardingColor: 0xd4a44a,
+      eyeColor: 0xffd24a,
+      scale: stats.scale,
+    },
+    x: tile.x,
+    y: tile.y,
+    hp: stats.hp,
+    maxHp: stats.hp,
+    shield: 0,
+    ap: 2,
+    maxAp: 2,
+    attack: stats.attack,
+    armor: stats.armor,
+    moveRange: 3,
+    hasMoved: false,
+    prime: null,
+    stunned: false,
+    abilityIds: [],
+    facing: 'left',
+  };
+
+  const outcomeText = `A ${beast} is loosed through the gate — the mob shrieks for more.`;
+  const next: CampaignState = {
+    ...campaign,
+    dinarii: campaign.dinarii - cost,
+    ethicalScore: clamp(campaign.ethicalScore - 4, -100, 100),
+    imperialSuspicion: clamp((campaign.imperialSuspicion ?? 0) + 3, 0, 100),
+  };
+  const nextCombat = pushSpectacleLog(
+    { ...combat, units: [...combat.units, unit] },
+    outcomeText,
+    'warning',
+    'log_spectacle_unleash'
+  );
+
+  return { campaign: next, combat: nextCombat, ok: true, message: outcomeText };
+}
+
+/**
+ * Buy the mob. `laurels` (150 DA) warms the tiers (`+4` Ethical Score — the
+ * crowd's favour is a currency); `chant` (250 DA) buys `+1` AP for the first
+ * living player fighter and `+2` Imperial Suspicion. Each once per bout.
+ * (The 2-turn cooldown in the design is subsumed by the once-per-bout limit.)
+ */
+export function spectacleBuyMob(
+  campaign: CampaignState,
+  combat: CombatState,
+  kind: SpectacleMobKind
+): SpectacleInterventionResult {
+  if (!combat.spectatorBout) {
+    return { campaign, combat, ok: false, message: 'No spectacle fight in progress.' };
+  }
+  if (isTerminalPhase(combat)) {
+    return { campaign, combat, ok: false, message: 'The sand has already settled.' };
+  }
+  if (spectacleMobBought(combat, kind)) {
+    return {
+      campaign,
+      combat,
+      ok: false,
+      message:
+        kind === 'laurels'
+          ? 'The mob has already been wined this bout.'
+          : 'The mob has already chanted for the house this bout.',
+    };
+  }
+  const cost = mobCost(kind);
+  if (campaign.dinarii < cost) {
+    return { campaign, combat, ok: false, message: `Buying the mob costs ${cost} DA.` };
+  }
+
+  const fighter = combat.units.find((unit) => unit.faction === 'player' && unit.hp > 0);
+  if (kind === 'chant' && !fighter) {
+    return { campaign, combat, ok: false, message: 'No fighter of yours stands to hear the chant.' };
+  }
+
+  let next: CampaignState = { ...campaign, dinarii: campaign.dinarii - cost };
+  let outcomeText: string;
+  if (kind === 'laurels') {
+    next = { ...next, ethicalScore: clamp(next.ethicalScore + 4, -100, 100) };
+    outcomeText = 'Laurels are scattered across the tiers — the mob roars the house name.';
+  } else {
+    next = {
+      ...next,
+      imperialSuspicion: clamp((next.imperialSuspicion ?? 0) + 2, 0, 100),
+    };
+    const target = fighter as CombatUnit;
+    const ap = Math.min(target.maxAp, target.ap + 1);
+    outcomeText = `The mob chants the house name — ${target.name} sucks in a breath and finds another step.`;
+    const combatWithAp: CombatState = {
+      ...combat,
+      units: combat.units.map((unit) => (unit.id === target.id ? { ...unit, ap } : unit)),
+    };
+    const nextCombat = pushSpectacleLog(
+      withMobBought(combatWithAp, kind),
+      outcomeText,
+      'combo',
+      `${MOB_LOG_PREFIX}chant`
+    );
+    return { campaign: next, combat: nextCombat, ok: true, message: outcomeText };
+  }
+
+  const nextCombat = pushSpectacleLog(
+    withMobBought(combat, kind),
+    outcomeText,
+    'victory',
+    `${MOB_LOG_PREFIX}laurels`
+  );
+  return { campaign: next, combat: nextCombat, ok: true, message: outcomeText };
+}
+
+/**
+ * The thumbs. Only at `phase === 'victory'`, once per bout, never touching
+ * `combat.phase`.
+ *
+ * - `slay`: `−6` Ethical Score, `+3` Tyranny, and the body queues for the
+ *   Libitinarius through the existing remains path (it changes nothing about
+ *   *who* died — the sand already decided that).
+ * - `spare`: `+4` Ethical Score, `−2` Dominance, and `−4` Imperial Suspicion —
+ *   unless the Imperator is sadistic, in which case mercy buys no relief.
+ */
+export function spectacleVerdict(
+  campaign: CampaignState,
+  combat: CombatState,
+  choice: 'spare' | 'slay'
+): SpectacleInterventionResult {
+  if (!combat.spectatorBout) {
+    return { campaign, combat, ok: false, message: 'No spectacle fight in progress.' };
+  }
+  if (combat.phase !== 'victory') {
+    return { campaign, combat, ok: false, message: 'The thumbs are decided only at the victory.' };
+  }
+  if (combat.spectacleVerdict === 'spare' || combat.spectacleVerdict === 'slay') {
+    return { campaign, combat, ok: false, message: 'The thumbs have already been given.' };
+  }
+
+  if (choice === 'slay') {
+    const fallen = combat.units.find((unit) => unit.faction === 'enemy' && unit.hp <= 0);
+    const name = fallen?.name ?? 'the fallen opponent';
+    let next: CampaignState = {
+      ...campaign,
+      ethicalScore: clamp(campaign.ethicalScore - 6, -100, 100),
+      alignment: {
+        ...campaign.alignment,
+        tyranny: clamp((campaign.alignment?.tyranny ?? 0) + 3, 0, 100),
+      },
+    };
+    next = recordRemains(next, {
+      name,
+      kind: 'other',
+      cause: 'slain by the sovereign\u2019s thumbs on the sand',
+    });
+    const outcomeText = `The thumbs turn down — ${name} is finished on the sand and given to the Libitinarius.`;
+    const nextCombat = pushSpectacleLog(
+      { ...combat, spectacleVerdict: 'slay' },
+      outcomeText,
+      'warning',
+      'log_verdict'
+    );
+    return { campaign: next, combat: nextCombat, ok: true, message: outcomeText };
+  }
+
+  const sadistic = getImperatorMood(campaign.imperatorWickedness) === 'sadistic';
+  const suspicionDelta = sadistic ? 0 : -4;
+  const next: CampaignState = {
+    ...campaign,
+    ethicalScore: clamp(campaign.ethicalScore + 4, -100, 100),
+    dominance: clamp(campaign.dominance - 2, 0, 100),
+    imperialSuspicion: clamp((campaign.imperialSuspicion ?? 0) + suspicionDelta, 0, 100),
+  };
+  const outcomeText = sadistic
+    ? 'The thumbs turn up — mercy on the sand. The Imperator\u2019s lip curls, and the throne will remember it.'
+    : 'The thumbs turn up — the mob respects mercy, and the court is quieter for it.';
+  const nextCombat = pushSpectacleLog(
+    { ...combat, spectacleVerdict: 'spare' },
+    outcomeText,
+    'victory',
+    'log_verdict'
+  );
   return { campaign: next, combat: nextCombat, ok: true, message: outcomeText };
 }

@@ -12,6 +12,9 @@ import {
   stepArenaDemand,
 } from './arenaCircuitEngine';
 import { stepFamilyLife } from './familyLifeEngine';
+import { createEmptyLivingWorld, ensureLivingWorld, worldPairKey } from './livingWorld/model';
+import { stepLivingWorld } from './livingWorld/step';
+import { deriveProgressionStage } from './progressionGuide';
 import { recordRemains } from './undertakerEngine';
 import { stepAuthorityLife } from './authorityLifeEngine';
 import { initialTavernState, stepTavern } from './tavernEngine';
@@ -493,6 +496,7 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     imperatorWickedness: initialImperatorWickedness(profile),
     tavernState: initialTavernState(),
     viceState: initialViceState({ imperatorWickedness: initialImperatorWickedness(profile) } as CampaignState),
+    livingWorld: createEmptyLivingWorld(),
     polityTick: 1,
     endingReached: null,
     epiloguesReached: [],
@@ -2373,6 +2377,66 @@ export function computeRouteEconomics(
   };
 }
 
+/**
+ * A trade lane is severed when EITHER endpoint is hostile — trade needs both
+ * sides willing. (Previously both had to be hostile, which made war nearly
+ * free.) A living-world war pair (N5) severs the lane between its belligerents
+ * for as long as the war lasts: `worldPairKey` identifies the same unordered
+ * pair the relation ledger uses, so the severance survives every
+ * `advanceGlobalCycle` instead of being re-activated one cycle later. Only an
+ * active war blocks — auto-peace or a mediated peace clears `atWarWith`, which
+ * lets the next cycle reopen the lane.
+ */
+export function isTradeRouteBlocked(
+  campaign: CampaignState,
+  route: { fromNationId: string; toNationId: string }
+): boolean {
+  const fromN = campaign.nations.find((n) => n.id === route.fromNationId);
+  const toN = campaign.nations.find((n) => n.id === route.toNationId);
+  if (fromN?.stance === 'hostile' || toN?.stance === 'hostile') return true;
+  const pairKey = worldPairKey(route.fromNationId, route.toNationId);
+  return ensureLivingWorld(campaign).relations.some(
+    (relation) => relation.pairKey === pairKey && relation.atWarWith !== null
+  );
+}
+
+/**
+ * Re-price every trade lane for one cycle. A blocked lane (hostile endpoint or
+ * an active living-world war pair) keeps `active: false` and contributes no
+ * net yield, no semantic tax and no resource — the war's bill. Extracted so the
+ * route refresh is testable independently of the other cycle engines.
+ */
+export function refreshTradeRoutes(campaign: CampaignState): {
+  routes: CampaignState['tradeRoutes'];
+  totalNet: number;
+  totalTax: number;
+  resourceGains: Partial<Record<ResourceId, number>>;
+} {
+  const mult = getTradeMultiplier(campaign);
+  let totalNet = 0;
+  let totalTax = 0;
+  const resourceGains: Partial<Record<ResourceId, number>> = {};
+  const routes = campaign.tradeRoutes.map((route) => {
+    const fromN = campaign.nations.find((n) => n.id === route.fromNationId);
+    const toN = campaign.nations.find((n) => n.id === route.toNationId);
+    if (isTradeRouteBlocked(campaign, route)) return { ...route, active: false };
+
+    const gross = Math.round((((fromN?.tradeValue ?? 100) + (toN?.tradeValue ?? 100)) / 2.2) * mult);
+    const economics = computeRouteEconomics(gross, campaign.tradeRoutes.length);
+    totalNet += economics.net;
+    totalTax += economics.semanticTax;
+    resourceGains[route.resource] = (resourceGains[route.resource] ?? 0) + 1;
+    return {
+      ...route,
+      grossYield: economics.gross,
+      semanticTax: economics.semanticTax,
+      netYield: economics.net,
+      active: true,
+    };
+  });
+  return { routes, totalNet, totalTax, resourceGains };
+}
+
 export function establishTradeRoute(
   campaign: CampaignState,
   fromNationId: string,
@@ -2991,15 +3055,22 @@ function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome):
   };
 
   if (outcome.victory) {
-    const spectacle = Math.min(100, 30 + (outcome.combosTriggered ?? 0) * 8);
-    const fervor = (outcome.combosTriggered ?? 0) * 2 + 4;
+    const legacy = Math.min(100, 30 + (outcome.combosTriggered ?? 0) * 8);
+    const grade = outcome.spectacleGrade;
+    // Legacy (ungraded) fixtures keep the fixed purse and legacy fervor exactly:
+    // only a graded bout adds a purse bonus, fame, boredom or graded fervor.
+    const displaySpectacle = Math.max(legacy, clamp(outcome.spectacle ?? legacy, 0, 100));
+    const fervor = grade ? grade.fervorDelta : (outcome.combosTriggered ?? 0) * 2 + 4;
     const rec = next.arenaRecord!;
     next = {
       ...next,
+      dinarii: next.dinarii + (grade?.bonusDinarii ?? 0),
       arenaRecord: {
         ...rec,
         crowdFervor: clamp(rec.crowdFervor + fervor, 0, 100),
-        spectacleHigh: Math.max(rec.spectacleHigh, spectacle),
+        spectacleHigh: Math.max(rec.spectacleHigh, displaySpectacle),
+        arenaFame: clamp((rec.arenaFame ?? 0) + (grade?.fameDelta ?? 0), 0, 100),
+        crowdBoredom: clamp((rec.crowdBoredom ?? 0) + (grade?.boredomDelta ?? 0), 0, 100),
       },
     };
   }
@@ -3015,7 +3086,10 @@ function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome):
         ? ('beast_venatio' as const)
         : null;
     if (demandCategory) {
-      const spectacle = Math.min(100, 30 + (outcome.combosTriggered ?? 0) * 8);
+      const legacy = Math.min(100, 30 + (outcome.combosTriggered ?? 0) * 8);
+      // The demand floor/thresholds are untouched; only the input can now be the
+      // higher graded show quality.
+      const spectacle = Math.max(legacy, clamp(outcome.spectacle ?? legacy, 0, 100));
       const playerTags = outcome.spectatorBout ? [] : deployedDemandTags(campaign);
       const demand = evaluateArenaDemand(next, demandCategory, spectacle, playerTags);
       if (demand && demand.matched) {
@@ -3655,32 +3729,14 @@ export function idleDominanceAllowance(dominance: number): number {
 }
 
 export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
-  const mult = getTradeMultiplier(campaign);
-  let totalNet = 0;
-  let totalTax = 0;
   const nextResources = { ...campaign.resources };
-
-  const updatedRoutes = campaign.tradeRoutes.map((route) => {
-    const fromN = campaign.nations.find((n) => n.id === route.fromNationId);
-    const toN = campaign.nations.find((n) => n.id === route.toNationId);
-    // A route is severed when EITHER endpoint is hostile — trade needs both sides
-    // willing. (Previously both had to be hostile, which made war nearly free.)
-    const isBlocked = fromN?.stance === 'hostile' || toN?.stance === 'hostile';
-    if (isBlocked) return { ...route, active: false };
-
-    const gross = Math.round((((fromN?.tradeValue ?? 100) + (toN?.tradeValue ?? 100)) / 2.2) * mult);
-    const economics = computeRouteEconomics(gross, campaign.tradeRoutes.length);
-    totalNet += economics.net;
-    totalTax += economics.semanticTax;
-    nextResources[route.resource] = (nextResources[route.resource] ?? 0) + 1;
-    return {
-      ...route,
-      grossYield: economics.gross,
-      semanticTax: economics.semanticTax,
-      netYield: economics.net,
-      active: true,
-    };
-  });
+  const refreshed = refreshTradeRoutes(campaign);
+  const { routes: updatedRoutes, totalNet, totalTax } = refreshed;
+  for (const [resource, gain] of Object.entries(refreshed.resourceGains) as Array<
+    [ResourceId, number]
+  >) {
+    nextResources[resource] = (nextResources[resource] ?? 0) + gain;
+  }
 
   const hostileCount = campaign.nations.filter((n) => n.stance === 'hostile').length;
   const cycleWave = Math.sin(campaign.cycle * 1.15);
@@ -3787,17 +3843,23 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
         }
       : withConsequences;
   const withEnding = applyEndingState(withMood);
-  const cycled = stepMarkusTutor(
-    stepStateSecurity(
-      stepUndertakerLife(
-        stepMadchenTraining(
-          stepWarProfessions(
-            stepVice(
-              stepTavern(
-                stepAuthorityLife(
-                  stepFamilyLife(
-                    stepArenaDemand(
-                      stepImperialMissions(stepImperatorTemperament(stepSpouseDynamics(stepInfrastructureThreats(withEnding))))
+  // The living world moves once, after the ending is evaluated and after every
+  // life-sim step (so C6 sees this cycle's demand and C1 this cycle's mood), and
+  // before the Chancery tail (which therefore audits the post-dispatch realm).
+  // A dispatch resolved this cycle can never flip a terminal ending in-place.
+  const cycled = stepLivingWorld(
+    stepMarkusTutor(
+      stepStateSecurity(
+        stepUndertakerLife(
+          stepMadchenTraining(
+            stepWarProfessions(
+              stepVice(
+                stepTavern(
+                  stepAuthorityLife(
+                    stepFamilyLife(
+                      stepArenaDemand(
+                        stepImperialMissions(stepImperatorTemperament(stepSpouseDynamics(stepInfrastructureThreats(withEnding))))
+                      )
                     )
                   )
                 )
@@ -3806,7 +3868,14 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
           )
         )
       )
-    )
+    ),
+    {
+      stage: deriveProgressionStage(withMood),
+      createStandingMission: (nationId, cycle) => {
+        const nation = withMood.nations.find((n) => n.id === nationId);
+        return nation ? (generateStandingMissions([nation], cycle, 1)[0] ?? null) : null;
+      },
+    }
   );
   // World-holding can arrive through diplomacy or conquest rather than a
   // liturgical rite; keep the persisted ladder in step with the live derivation.

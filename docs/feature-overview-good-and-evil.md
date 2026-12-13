@@ -122,8 +122,12 @@ Merciful, balanced, and ruthless moral rulings all pass this inquiry with differ
 | **False Accusations** | Reserved for genuine treason (§9.2) | Frame rivals for exile or arena execution | **MITROKHIN** |
 | ***Damnatio ad Bestias*** | Unused by merciful magistrates | Cast condemned foes to the Amphitheatrum beasts | Roman *damnatio ad bestias* |
 | **3D AP Arena & *Supplicium* (`CombatArena3D`)** | Fight honorable AP-based gladiator & beast duels in `CombatArena3D` (plus non-combat *Ludi Cursus* chariot racing; auto-resolved tournaments are retired) | Stage *Ludi Asyli*, *Ludi Captivorum*, *Ludi Unterkind*, *Supplicium Gallinaceum*, and the household *Venatio*, *Ludi Pueriles*, *Consort's Duel*, and *Ludi Servorum* cards inside `CombatArena3D` (with *Ludi Cursus* remaining non-combat chariot racing; auto-resolved tournaments are retired) | Roman *munera* & *venatio* |
+| **Court Arena Challenges** | Accept the champion's call and answer it on the sand yourself, or appoint a substitute and keep the throne's blood in the box | Refuse the sand: the mob's ardour cools, suspicion climbs, and the court calls it caution | Roman *munera* |
+| **The Spectacle Verdict** | A clean card, a good show, mercy at the thumbs and a crowd that roars for a sovereign worth watching | The *praeco* selling blood, the mob wined with laurels, and the thumbs turning down over a body bound for the *Libitinarius* | Roman *munera* & *venatio* |
 
 **Spectacle lethality:** A single-fighter spectacle card — a ridicule card (*Ludi Asyli*, *Ludi Captivorum*, *Ludi Unterkind*, *Supplicium Gallinaceum*) or an owned beast, heir (*Ludi Pueriles*), spouse, or slave champion — fields one fighter with no retinue or swarm support. A loss kills the fighter: roster removal, a body queued for the **Libitinarius**, and, for an owned beast, heir, spouse, or slave, **`−2` Dominance**, **`−8` Ethical Score**, and **`+4` Tyranny**.
+
+The show itself is judged: a *praeco*'s **Barker's Box**, a live crowd meter with its own verdict word, and a **spectacle grade** that multiplies the card's purse are documented in [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md) §II.1. The court challenge whose docket can name your own heir or consort is documented in [`docs/living-world-dispatches.md`](living-world-dispatches.md).
 
 ![Damnatio ad Bestias — Sentence Executed Upon the Arena Sand](../src/assets/images/lore_damnatio_ad_bestias.jpg)
 
@@ -160,8 +164,13 @@ Merciful, balanced, and ruthless moral rulings all pass this inquiry with differ
 | **10-Nation Diplomacy** | Ally any nation for **`150 DA`**; build stability with Humanitarian Aid | Ally at **`150 DA`** or subjugate for **`+40 DA`** cycle tribute (`-25 DA` upkeep) | **INTEL** |
 | **Doctrine Spread** | Export **Reform** (`tyranny < 25`) | Export **Terror** (`tyranny ≥ 25`) + **OSS-SAB** infrastructure sabotage | **MEMETIC**, **MITROKHIN**, **OSS-SAB** |
 | **Courtship, Heirs & Misbehavior** | Marry for affinity; mediate and forgive automatic heir disputes | Marry for leverage; punish harshly, disinherit, or enlist into *Professions of Blood* | **Vol. I** (*Leges Familiae*) |
+| **Nation Dispatches (tribute, raid, foreign war)** | Pay the tribute, settle the raid, mediate the war, keep the lanes open | Refuse the tribute, retaliate in kind, back the aggressor, sell arms to both courts | **INTEL**, **MITROKHIN** |
+| **Court Petitions & Feuds (bond ledger)** | Grant the stipend, show mercy, order peace between feuding houses | Exploit the petitioner, expose the feud to the court, back the side that owes you | **MITROKHIN** |
+| **Dynastic Court Presence** | A house seen at court: petitions heard, feuds settled, the heir spared the sand | A house feared at court: feuds sold for leverage, the consort or heir named in a challenge | **Vol. I** (*Leges Familiae*) |
 
 ![Imperial Courtship — Alliances & Loyalty Inside the Domus](../src/assets/images/lore_courtship.jpg)
+
+The living world answers back: nations and named citizens file their own business into the **Dispatches** drawer, every answer has its price and its consequence, and the relation and bond ledgers remember. The six dispatch kinds, their answer menus, the caps and the lapse rule are documented in [`docs/living-world-dispatches.md`](living-world-dispatches.md).
 
 ### 11. Apotheosis, Markus Vellus & the Pragmatic Tithe
 

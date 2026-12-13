@@ -1,6 +1,7 @@
 import { canLaunchCombatMission } from './actionGating';
 import { LUCK_NEUTRAL, luckOf } from './attributes';
 import { normalizeArenaRecord } from './arenaCircuitEngine';
+import { normalizeLivingWorld } from './livingWorld/model';
 import { INITIAL_NATIONS, RESOURCE_META } from './data';
 import { DAMNATIO_MAX_RECORDS } from './damnatioEngine';
 import { DOCTRINAL_OFFICES, getOfficeDef, VETTING_INQUIRIES } from './polityEngine';
@@ -1010,6 +1011,8 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
     if (typeof value.id !== 'string' || !Array.isArray(value.requiredTags)) return null;
     return { ...value, requiredTags: stringArray(value.requiredTags) };
   },
+  // The living world's own normalizer is total and never applies an effect.
+  livingWorld: (value) => normalizeLivingWorld(value),
   polityTick: (value) => finiteNumber(value, 1),
   endingReached: (value) => nullableString(value),
   epiloguesReached: (value) => stringArray(value),

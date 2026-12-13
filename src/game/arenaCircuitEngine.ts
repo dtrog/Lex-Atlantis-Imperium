@@ -294,6 +294,7 @@ export function normalizeArenaRecord(record?: ArenaRecord | null): Required<Aren
     humiliations: counter(record?.humiliations),
     streak: counter(record?.streak),
     crowdBoredom: counter(record?.crowdBoredom, 100),
+    arenaFame: counter(record?.arenaFame, 100),
   };
 }
 

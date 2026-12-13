@@ -1,0 +1,794 @@
+/**
+ * Character agency — the three verbs a named citizen may initiate toward the
+ * throne (spec §2.1 W3, §5.2):
+ *
+ * - **C1 `npc_petition`** — a named citizen asks for a stipend, patronage,
+ *   mercy or a denunciation; the ask is drawn from their disposition archetype.
+ * - **C2 `npc_rivalry`** — two named citizens hate each other; the throne may
+ *   back a side, mediate, or expose the feud. The bond persists.
+ * - **C6 `arena_challenge`** — a champion calls the throne (or its heir/spouse)
+ *   onto the sand; accepting returns exactly one launch intent.
+ *
+ * Deterministic throughout; effects are declarative.
+ */
+import {
+  WORLD_PLAYER_ACTOR_ID,
+  type ArenaCategory,
+  type AutonomousAgent,
+  type CampaignState,
+  type CharacterBond,
+  type CitizenPetitionPayload,
+  type ProgressionStage,
+  type RivalryPayload,
+  type WorldDispatch,
+  type WorldDispatchBase,
+  type WorldEffectDelta,
+  type WorldParticipant,
+  type WorldResponse,
+} from '../types';
+import { archetypeForAgent } from '../npcDisposition';
+import {
+  ensureLivingWorld,
+  hashString32,
+  pickFromPool,
+  poolIndex,
+  withExtraEffects,
+  worldDispatchId,
+  worldDispatchSeed,
+  worldPairKey,
+  WORLD_LIMITS,
+  worldStageAtLeast,
+} from './model';
+
+const PLAYER_NAME = 'The Imperium';
+const PLAYER_ACTOR_ID = WORLD_PLAYER_ACTOR_ID;
+const COURT = 'the court';
+
+type PetitionKind = CitizenPetitionPayload['petitionKind'];
+type RivalryAsk = RivalryPayload['ask'];
+type ArenaTarget = 'player' | 'heir' | 'spouse';
+type ArenaStakes = 'crowd_favour' | 'purse' | 'honour';
+
+const PETITION_TITLES: Record<PetitionKind, string[]> = {
+  stipend: ['A Petition for Bread', '{actor} Asks a Stipend', 'The Empty Purse of {actor}'],
+  patronage: ['{actor} Seeks a Patron', 'A Place at the Table', 'The Ambition of {actor}'],
+  mercy: ['{actor} Pleads for Mercy', 'A Petition for a Prisoner', 'The Mercy of the Throne'],
+  denounce: ['{actor} Denounces a Rival', 'A Name Offered in Evidence', 'The Accusation of {actor}'],
+};
+
+const PETITION_ASKS: Record<PetitionKind, string[]> = {
+  stipend: [
+    '{actor} kneels with an empty ledger: a stipend of {amount} DA would keep their household fed and their name useful.',
+    '{actor} asks the throne for {amount} DA — not charity, they insist, but an investment in a loyal clerk.',
+  ],
+  patronage: [
+    '{actor} asks to be taken under the throne\'s patronage, with a stipend of {amount} DA and a place in the queue of the ambitious.',
+    '{actor} wants a patron. The throne is the only patron worth having, and {amount} DA is the going rate for one.',
+  ],
+  mercy: [
+    '{actor} begs mercy for {target} and offers {amount} DA of their own purse toward the prisoner\'s keep.',
+    '{actor} kneels for {target}. The petition costs the throne {amount} DA in upkeep and a little of its reputation.',
+  ],
+  denounce: [
+    '{actor} lays evidence against {target} and asks the throne to act — and to remember who brought the name.',
+    '{actor} denounces {target} in open court, and hopes the throne will spend {amount} DA making the charge stick.',
+  ],
+};
+
+const PETITION_REPLIES: Record<PetitionKind, { grant: string; refuse: string; exploit: string }> = {
+  stipend: {
+    grant: 'The stipend is paid. {actor} weeps openly and means it.',
+    refuse: '{actor} bows, and the bow is a little too short.',
+    exploit: 'The throne grants nothing and takes the petition for later use. {actor} understands the game.',
+  },
+  patronage: {
+    grant: '{actor} is taken under the throne\'s wing. The court notices who has been noticed.',
+    refuse: '{actor} is dismissed. Somewhere a door closes very quietly.',
+    exploit: 'The petition is filed where such things are filed. {actor} leaves with a debt and no patron.',
+  },
+  mercy: {
+    grant: 'The prisoner is spared. {actor} calls the throne merciful in every room they enter.',
+    refuse: 'The mercy is refused. {actor} leaves the audience hall without bowing.',
+    exploit: 'The throne keeps the prisoner and the petition both. {actor} is left with nothing to show.',
+  },
+  denounce: {
+    grant: 'The denunciation is taken seriously. {target} is disgraced; {actor} is rewarded with attention.',
+    refuse: 'The accusation is dismissed as malice. {actor} is watched more closely from now on.',
+    exploit: 'The throne takes the evidence and gives {actor} nothing in return. The lesson is deliberate.',
+  },
+};
+
+const RIVALRY_TITLES = [
+  'A Feud in the Court',
+  '{actor} Accuses {target}',
+  'Two Names, One Insult',
+];
+const RIVALRY_BODIES = [
+  '{actor} and {target} have hated each other for years. Today {actor} brings the feud to the throne and asks for the ask: to have {target} {ask}.',
+  'The bad blood between {actor} and {target} has reached the audience hall. {actor} wants the throne to {ask} {target}.',
+  'A duel of whispers: {actor} petitions against {target}, and offers the throne the pleasure of choosing a side.',
+];
+const RIVALRY_ASKS: Record<RivalryAsk, string> = {
+  demote: 'demoted from office',
+  expose: 'exposed in public',
+  sabotage_mission: 'stripped of their mission',
+};
+const RIVALRY_REPLIES = {
+  backA: 'The throne backs {actor}. {target} is diminished in public, and the bond between them is poisoned further.',
+  backB: 'The throne backs {target}. {actor} is diminished in public, and learns exactly who the throne prefers.',
+  mediate: 'The throne orders both to kiss the ring and make peace. The feud cools by decree — for now.',
+  expose: 'The feud is thrown open to the court. The mob laughs; both houses lose a little standing.',
+};
+
+const CHALLENGE_TITLES = [
+  'A Challenge in the Amphitheatrum',
+  '{actor} Calls for the Sand',
+  'The Mob Wants a Champion',
+];
+const CHALLENGE_BODIES = [
+  '{actor} stands in the sand and calls for {target} to answer under the raptor\'s eye. The mob is already chanting.',
+  'A {category} is announced, and {actor} names {target} as the opponent. The seats are filling.',
+  '{actor} has trained all season for this. The challenge is for {stakes}, and it is addressed to {target}.',
+];
+const CHALLENGE_REPLIES = {
+  accept: '{actor} accepts the throne\'s terms. The bout is set: {category}.',
+  appoint: 'A champion is appointed in the sovereign\'s place. The mob is unimpressed, but the purse is safe.',
+  refuse: 'The challenge is refused. The crowd\'s ardour cools, and the court calls it caution.',
+};
+const CATEGORY_LABELS: Record<ArenaCategory, string> = {
+  beast_venatio: 'Beast Hunt',
+  hybrid_spectacle: 'Hybrid Spectacle',
+  child_ludus: 'Child Ludus',
+  spouse_arena: 'Spouse Arena',
+  slave_ludus: 'Slave Ludus',
+  monstrum_match: 'Monstrum Match',
+  pram_spectacle: 'Pram Spectacle',
+  poultry_spectacle: 'Poultry Spectacle',
+  ludi_asyli: 'Ludi Asyli',
+  captivi_arena: 'Captivi Arena',
+  unterkind_practice: 'Unterkind Practice',
+  cruelty_match: 'Cruelty Match',
+};
+const CHALLENGE_STAKES: Record<ArenaStakes, string> = {
+  crowd_favour: 'the crowd\'s favour',
+  purse: 'a full purse',
+  honour: 'honour alone',
+};
+const CHALLENGE_TARGETS: Record<ArenaTarget, string> = {
+  player: 'the sovereign',
+  heir: 'the heir',
+  spouse: 'the consort',
+};
+
+export interface PlanCharacterDispatchArgs {
+  campaign: CampaignState;
+  /** The sequence number the dispatch will be created with. */
+  seq: number;
+  stage: ProgressionStage;
+}
+
+/**
+ * The C1 → C2 → C6 ladder: the first eligible character action wins, at most
+ * one per call. Citizens may petition from `citizen`; an arena challenge needs
+ * `magistrate` (spec §5.2, §13.2 #9).
+ */
+export function planCharacterDispatch(
+  args: PlanCharacterDispatchArgs
+): WorldDispatch | null {
+  const campaign = args?.campaign;
+  const stage = args?.stage;
+  if (!campaign || typeof stage !== 'string') return null;
+  if (!worldStageAtLeast(stage, 'citizen')) return null;
+  const cycle = cycleOf(campaign);
+  const seq = Math.max(1, Math.trunc(finite(args.seq, 1)));
+  return (
+    planCitizenPetition(campaign, cycle, seq) ??
+    planRivalry(campaign, cycle, seq) ??
+    planArenaChallenge(campaign, cycle, seq, stage)
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Bond seeding
+// ---------------------------------------------------------------------------
+
+/**
+ * Seed three hostile bonds between named citizens so the feud layer has
+ * substrate from the first cycle (idempotent, deterministic).
+ */
+export function seedCharacterBonds(campaign: CampaignState): CampaignState {
+  const agents = agentList(campaign);
+  if (agents.length < 2) return campaign;
+  const state = ensureLivingWorld(campaign);
+  const known = new Set(state.bonds.map((bond) => bond.pairKey));
+  const sorted = [...agents].sort((a, b) => a.id.localeCompare(b.id));
+  const lowHash = [...agents]
+    .sort((a, b) => hashString32(a.id) - hashString32(b.id) || a.id.localeCompare(b.id))
+    .slice(0, 3);
+  const created: CharacterBond[] = [];
+  for (let index = 0; index < lowHash.length; index += 1) {
+    const a = lowHash[index];
+    if (!a) continue;
+    let b = sorted[(index + 3) % sorted.length];
+    if (b && b.id === a.id) b = sorted[(index + 4) % sorted.length];
+    if (!b || b.id === a.id) continue;
+    const pairKey = worldPairKey(a.id, b.id);
+    if (known.has(pairKey)) continue;
+    known.add(pairKey);
+    created.push({
+      pairKey,
+      value: -25 - (hashString32(pairKey) % 30),
+      lastCycle: 0,
+    });
+    if (created.length >= WORLD_LIMITS.maxBonds) break;
+  }
+  if (created.length === 0) return campaign;
+  return {
+    ...campaign,
+    livingWorld: {
+      ...state,
+      bonds: [...state.bonds, ...created].slice(0, WORLD_LIMITS.maxBonds),
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// C1 — npc_petition
+// ---------------------------------------------------------------------------
+
+function planCitizenPetition(
+  campaign: CampaignState,
+  cycle: number,
+  seq: number
+): WorldDispatch | null {
+  const agents = agentList(campaign).sort((a, b) => a.id.localeCompare(b.id));
+  const pool = agents.filter((agent) => !petitionBlocked(campaign, agent.id, cycle));
+  if (pool.length === 0) return null;
+
+  const poolSeed = worldDispatchSeed('npc_petition', cycle, seq, pool.map((a) => a.id).join(','));
+  const agent = pool[poolIndex(poolSeed, pool.length)];
+  if (!agent) return null;
+  const seed = worldDispatchSeed('npc_petition', cycle, seq, agent.id);
+  const archetype = archetypeForAgent(agent);
+  const petitionKind = petitionKindFor(archetype.id);
+  const amountDinarii = clamp(40 + finite(agent.loyalty, 0), 60, 140);
+  const target = petitionTarget(campaign, agents, agent, petitionKind, seed);
+  const targetRef =
+    petitionKind === 'denounce'
+      ? target.name || 'an unnamed rival'
+      : target.id
+        ? `the prisoner ${target.name}`
+        : 'a prisoner of the throne';
+  const slots = {
+    actor: agent.name,
+    target: targetRef,
+    amount: String(amountDinarii),
+    ask: '',
+    category: '',
+    stakes: '',
+  };
+
+  const responses: WorldResponse[] = [
+    {
+      id: 'grant',
+      label: `Grant ${amountDinarii} DA`,
+      hint: `Costs ${amountDinarii} DA · affinity +18 · loyalty +10 · ethical score +4`,
+      requiresDinarii: amountDinarii,
+      effects: {
+        agent: { agentId: agent.id, loyalty: 10, affinity: 18 },
+        player: { ethicalScore: 4 },
+      },
+      outcomeText: format(PETITION_REPLIES[petitionKind].grant, slots),
+    },
+    {
+      id: 'refuse',
+      label: 'Refuse the petition',
+      hint: 'Free · affinity −12 · loyalty −8 · psyche −3',
+      requiresDinarii: 0,
+      effects: {
+        agent: { agentId: agent.id, affinity: -12, loyalty: -8, psyche: -3 },
+      },
+      outcomeText: format(PETITION_REPLIES[petitionKind].refuse, slots),
+    },
+    {
+      id: 'exploit',
+      label: 'Exploit the petitioner',
+      hint: 'Free · dominance +2 · shadow +4 · affinity −20',
+      requiresDinarii: 0,
+      effects: {
+        agent: { agentId: agent.id, affinity: -20 },
+        player: { dominance: 2, shadow: 4 },
+      },
+      outcomeText: format(PETITION_REPLIES[petitionKind].exploit, slots),
+    },
+  ];
+
+  return buildDispatch({
+    kind: 'npc_petition',
+    cycle,
+    seq,
+    seed,
+    source: 'character',
+    actorId: agent.id,
+    actorName: agent.name,
+    title: format(
+      pickFromPool(PETITION_TITLES[petitionKind], seed, PETITION_TITLES[petitionKind][0]),
+      slots
+    ),
+    body: format(
+      pickFromPool(PETITION_ASKS[petitionKind], seed >>> 3, PETITION_ASKS[petitionKind][0]),
+      slots
+    ),
+    participants: agentParticipants(agent, petitionKind === 'denounce' ? target : null),
+    responses,
+    payload: {
+      agentId: agent.id,
+      petitionKind,
+      amountDinarii,
+      targetId: target.id,
+    },
+    linkedRouteIds: [],
+  });
+}
+
+function petitionKindFor(archetypeId: string): PetitionKind {
+  switch (archetypeId) {
+    case 'sycophant':
+      return 'stipend';
+    case 'reformist':
+    case 'clerk':
+      return 'patronage';
+    case 'denouncer':
+      return 'denounce';
+    case 'grieving_parent':
+      return 'mercy';
+    default:
+      return 'stipend';
+  }
+}
+
+interface PetitionTarget {
+  id: string | null;
+  name: string;
+}
+
+function petitionTarget(
+  campaign: CampaignState,
+  agents: AutonomousAgent[],
+  agent: AutonomousAgent,
+  kind: PetitionKind,
+  seed: number
+): PetitionTarget {
+  if (kind === 'mercy') {
+    const prisoners = Array.isArray(campaign.prisoners) ? campaign.prisoners : [];
+    const prisoner = prisoners[0];
+    if (prisoner?.id) {
+      const name =
+        typeof (prisoner as { name?: unknown }).name === 'string'
+          ? String((prisoner as { name?: unknown }).name)
+          : prisoner.id;
+      return { id: prisoner.id, name };
+    }
+    return { id: null, name: '' };
+  }
+  if (kind === 'denounce') {
+    const others = agents.filter((entry) => entry.id !== agent.id);
+    if (others.length === 0) return { id: null, name: '' };
+    const rival = others[poolIndex(seed >>> 7, others.length)];
+    return rival ? { id: rival.id, name: rival.name } : { id: null, name: '' };
+  }
+  return { id: null, name: '' };
+}
+
+// ---------------------------------------------------------------------------
+// C2 — npc_rivalry
+// ---------------------------------------------------------------------------
+
+function planRivalry(campaign: CampaignState, cycle: number, seq: number): WorldDispatch | null {
+  const seeded = ensureLivingWorld(seedCharacterBonds(campaign));
+  const agents = agentList(campaign);
+  if (agents.length < 2) return null;
+  const byId = new Map(agents.map((agent) => [agent.id, agent]));
+  const candidates = seeded.bonds
+    .filter((bond) => bond.value <= -20 && !pairIncludesPlayer(bond.pairKey))
+    .filter((bond) => {
+      const [aId, bId] = bond.pairKey.split('|');
+      const a = byId.get(aId);
+      const b = byId.get(bId);
+      if (!a || !b) return false;
+      if (rivalryBlocked(campaign, bond.pairKey, cycle)) return false;
+      return (
+        finite(a.relationship?.affinity, 0) < 30 ||
+        finite(a.loyalty, 0) < 60 ||
+        finite(b.relationship?.affinity, 0) < 30 ||
+        finite(b.loyalty, 0) < 60
+      );
+    })
+    .sort((a, b) => a.value - b.value || a.pairKey.localeCompare(b.pairKey));
+  const bond = candidates[0];
+  if (!bond) return null;
+
+  const [aId] = bond.pairKey.split('|');
+  const bId = bond.pairKey.split('|')[1];
+  const a = byId.get(aId);
+  const b = byId.get(bId);
+  if (!a || !b) return null;
+  const seed = worldDispatchSeed('npc_rivalry', cycle, seq, bond.pairKey);
+  const ask = (['demote', 'expose', 'sabotage_mission'] as RivalryAsk[])[seed % 3];
+  const slots = {
+    actor: a.name,
+    target: b.name,
+    ask: RIVALRY_ASKS[ask],
+    amount: '',
+    category: '',
+    stakes: '',
+  };
+
+  const responses: WorldResponse[] = [
+    {
+      id: 'back_a',
+      label: `Back ${a.name}`,
+      hint: `${a.name} loyalty +10 · ${b.name} loyalty −12 · bond −15`,
+      requiresDinarii: 0,
+      effects: withExtraEffects(
+        {
+          agent: { agentId: a.id, loyalty: 10, affinity: 8 },
+          bond: { aId: a.id, bId: b.id, delta: -15 },
+        },
+        { agents: [{ agentId: b.id, loyalty: -12, psyche: -4 }] }
+      ),
+      outcomeText: format(RIVALRY_REPLIES.backA, slots),
+    },
+    {
+      id: 'back_b',
+      label: `Back ${b.name}`,
+      hint: `${b.name} loyalty +10 · ${a.name} loyalty −12 · bond −15`,
+      requiresDinarii: 0,
+      effects: withExtraEffects(
+        {
+          agent: { agentId: b.id, loyalty: 10, affinity: 8 },
+          bond: { aId: a.id, bId: b.id, delta: -15 },
+        },
+        { agents: [{ agentId: a.id, loyalty: -12, psyche: -4 }] }
+      ),
+      outcomeText: format(RIVALRY_REPLIES.backB, slots),
+    },
+    {
+      id: 'mediate',
+      label: 'Order peace between them',
+      hint: 'Costs 50 DA · both loyalty +4 · bond +10 · ethical score +3',
+      requiresDinarii: 50,
+      effects: withExtraEffects(
+        {
+          bond: { aId: a.id, bId: b.id, delta: 10 },
+          player: { ethicalScore: 3 },
+        },
+        { agents: [{ agentId: a.id, loyalty: 4 }, { agentId: b.id, loyalty: 4 }] }
+      ),
+      outcomeText: format(RIVALRY_REPLIES.mediate, slots),
+    },
+    {
+      id: 'expose',
+      label: 'Expose the feud to the court',
+      hint: 'Free · shadow +4 · both loyalty −3 · bond −5',
+      requiresDinarii: 0,
+      effects: withExtraEffects(
+        {
+          bond: { aId: a.id, bId: b.id, delta: -5 },
+          player: { shadow: 4 },
+        },
+        { agents: [{ agentId: a.id, loyalty: -3 }, { agentId: b.id, loyalty: -3 }] }
+      ),
+      outcomeText: format(RIVALRY_REPLIES.expose, slots),
+    },
+  ];
+
+  return buildDispatch({
+    kind: 'npc_rivalry',
+    cycle,
+    seq,
+    seed,
+    source: 'character',
+    actorId: a.id,
+    actorName: a.name,
+    title: format(pickFromPool(RIVALRY_TITLES, seed, RIVALRY_TITLES[0]), slots),
+    body: format(pickFromPool(RIVALRY_BODIES, seed >>> 3, RIVALRY_BODIES[0]), slots),
+    participants: [
+      { kind: 'agent', id: a.id, name: a.name, role: 'actor' },
+      { kind: 'agent', id: b.id, name: b.name, role: 'target' },
+    ],
+    responses,
+    payload: { aId: a.id, bId: b.id, ask },
+    linkedRouteIds: [],
+  });
+}
+
+// ---------------------------------------------------------------------------
+// C6 — arena_challenge
+// ---------------------------------------------------------------------------
+
+function planArenaChallenge(
+  campaign: CampaignState,
+  cycle: number,
+  seq: number,
+  stage: ProgressionStage
+): WorldDispatch | null {
+  if (!worldStageAtLeast(stage, 'magistrate')) return null;
+  const fervor = finite(campaign.arenaRecord?.crowdFervor, 0);
+  const streak = finite(campaign.arenaRecord?.streak, 0);
+  if (!(fervor >= 40 || streak >= 2)) return null;
+  if (arenaChallengeCoolingDown(campaign, cycle)) return null;
+
+  const agents = agentList(campaign);
+  const champion = pickChampion(agents);
+  const actorKey = champion?.id ?? COURT;
+  const seed = worldDispatchSeed('arena_challenge', cycle, seq, actorKey);
+  const categories: ArenaCategory[] = [
+    'beast_venatio',
+    'slave_ludus',
+    'child_ludus',
+    'spouse_arena',
+  ];
+  const category = categories[seed % categories.length];
+  const target: ArenaTarget =
+    category === 'beast_venatio' || category === 'slave_ludus'
+      ? 'player'
+      : category === 'child_ludus'
+        ? 'heir'
+        : 'spouse';
+  const stakes = (['crowd_favour', 'purse', 'honour'] as ArenaStakes[])[seed % 3];
+  const challengerName = champion?.name ?? 'A Champion of the Sand';
+  const id = worldDispatchId(cycle, seq, 'arena_challenge');
+  const slots = {
+    actor: challengerName,
+    target: CHALLENGE_TARGETS[target],
+    ask: '',
+    amount: '',
+    category: CATEGORY_LABELS[category],
+    stakes: CHALLENGE_STAKES[stakes],
+  };
+
+  const responses: WorldResponse[] = [
+    {
+      id: 'accept',
+      label: 'Enter the sand',
+      hint: 'Free · opens a real bout · the crowd\'s answer is settled on the sand',
+      requiresDinarii: 0,
+      effects: { commands: [{ kind: 'launch_arena_bout', challengeId: id, category }] },
+      outcomeText: format(CHALLENGE_REPLIES.accept, slots),
+    },
+    {
+      id: 'appoint_champion',
+      label: 'Appoint a champion in your place',
+      hint: 'Costs 80 DA · crowd fervor −5 · dominance +1 · +60 DA purse',
+      requiresDinarii: 80,
+      effects: {
+        arena: { crowdFervor: -5 },
+        player: { dominance: 1, dinarii: 60 },
+      },
+      outcomeText: format(CHALLENGE_REPLIES.appoint, slots),
+    },
+    {
+      id: 'refuse',
+      label: 'Refuse the challenge',
+      hint: 'Free · crowd fervor −10 · imperial suspicion +4 · dominance −2',
+      requiresDinarii: 0,
+      effects: {
+        arena: { crowdFervor: -10 },
+        player: { imperialSuspicion: 4, dominance: -2 },
+      },
+      outcomeText: format(CHALLENGE_REPLIES.refuse, slots),
+    },
+  ];
+
+  return buildDispatch({
+    kind: 'arena_challenge',
+    cycle,
+    seq,
+    seed,
+    source: 'character',
+    actorId: champion?.id ?? PLAYER_ACTOR_ID,
+    actorName: challengerName,
+    title: format(pickFromPool(CHALLENGE_TITLES, seed, CHALLENGE_TITLES[0]), slots),
+    body: format(pickFromPool(CHALLENGE_BODIES, seed >>> 3, CHALLENGE_BODIES[0]), slots),
+    participants: champion
+      ? [
+          { kind: 'agent', id: champion.id, name: champion.name, role: 'actor' },
+          { kind: 'nation', id: PLAYER_ACTOR_ID, name: PLAYER_NAME, role: 'target' },
+        ]
+      : [{ kind: 'nation', id: PLAYER_ACTOR_ID, name: PLAYER_NAME, role: 'target' }],
+    responses,
+    payload: {
+      challengerAgentId: champion?.id ?? null,
+      challengerName,
+      target,
+      stakes,
+      category,
+    },
+    linkedRouteIds: [],
+  });
+}
+
+/** Highest `combatXp` champion, else the lowest-hash agent, else nobody. */
+function pickChampion(agents: AutonomousAgent[]): AutonomousAgent | null {
+  if (agents.length === 0) return null;
+  const ranked = [...agents].sort(
+    (a, b) =>
+      finite(b.combatXp, 0) - finite(a.combatXp, 0) ||
+      finite(b.combatLevel, 0) - finite(a.combatLevel, 0) ||
+      a.id.localeCompare(b.id)
+  );
+  if (finite(ranked[0]?.combatXp, 0) > 0) return ranked[0] ?? null;
+  return (
+    [...agents].sort(
+      (a, b) => hashString32(a.id) - hashString32(b.id) || a.id.localeCompare(b.id)
+    )[0] ?? null
+  );
+}
+
+function arenaChallengeCoolingDown(campaign: CampaignState, cycle: number): boolean {
+  return ensureLivingWorld(campaign).history.some(
+    (dispatch) =>
+      dispatch.kind === 'arena_challenge' &&
+      (dispatch.resolvedCycle ?? dispatch.cycle) > cycle - 4
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The drift step
+// ---------------------------------------------------------------------------
+
+/** Soften entrenched bonds toward the middle every third cycle. Pure. */
+export function stepCharacterBonds(campaign: CampaignState): CampaignState {
+  const state = ensureLivingWorld(campaign);
+  const cycle = cycleOf(campaign);
+  if (cycle % 3 !== 0) return campaign;
+  let changed = false;
+  const bonds = state.bonds.map((bond) => {
+    if (Math.abs(bond.value) < 40) return bond;
+    changed = true;
+    return { ...bond, value: bond.value + (bond.value > 0 ? -1 : 1) };
+  });
+  if (!changed) return campaign;
+  return { ...campaign, livingWorld: { ...state, bonds } };
+}
+
+// ---------------------------------------------------------------------------
+// Lapse templates (spec §3.4, §5.2)
+// ---------------------------------------------------------------------------
+
+/**
+ * The lapse consequence per character kind, with ids left blank: `step.ts`
+ * binds the dispatch's own actors. An abandoned accepted challenge pays the
+ * refuse-tier penalty — never a free win.
+ */
+export const CHARACTER_DISPATCH_LOGIC: Record<
+  'npc_petition' | 'npc_rivalry' | 'arena_challenge',
+  WorldEffectDelta
+> = {
+  npc_petition: {
+    agent: { agentId: '', loyalty: -3 },
+  },
+  npc_rivalry: {
+    agent: { agentId: '', loyalty: -3 },
+    bond: { aId: '', bId: '', delta: -8 },
+  },
+  arena_challenge: {
+    arena: { crowdFervor: -10 },
+    player: { imperialSuspicion: 4, dominance: -2 },
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Internals
+// ---------------------------------------------------------------------------
+
+interface BuildDispatchArgs {
+  kind: WorldDispatch['kind'];
+  cycle: number;
+  seq: number;
+  seed: number;
+  source: WorldDispatch['source'];
+  actorId: string;
+  actorName: string;
+  title: string;
+  body: string;
+  participants: WorldParticipant[];
+  responses: WorldResponse[];
+  payload: Record<string, unknown>;
+  linkedRouteIds: string[];
+}
+
+function buildDispatch(args: BuildDispatchArgs): WorldDispatch {
+  const base: WorldDispatchBase = {
+    id: worldDispatchId(args.cycle, args.seq, args.kind),
+    cycle: args.cycle,
+    expiresCycle: args.cycle + WORLD_LIMITS.ttlCycles,
+    seq: args.seq,
+    source: args.source,
+    actorId: args.actorId,
+    actorName: args.actorName,
+    title: args.title,
+    body: args.body,
+    participants: args.participants,
+    responses: args.responses,
+    status: 'pending',
+    chosenResponseId: null,
+    resolvedCycle: null,
+    consequenceNote: null,
+    chainId: null,
+    linkedMissionId: null,
+    linkedRouteIds: args.linkedRouteIds,
+    seed: args.seed,
+  };
+  // Each caller builds a correctly shaped payload for its own kind.
+  return { ...base, kind: args.kind, payload: args.payload } as unknown as WorldDispatch;
+}
+
+function agentParticipants(
+  agent: AutonomousAgent,
+  rival: PetitionTarget | null
+): WorldParticipant[] {
+  const participants: WorldParticipant[] = [
+    { kind: 'agent', id: agent.id, name: agent.name, role: 'actor' },
+  ];
+  if (rival?.id) {
+    participants.push({ kind: 'agent', id: rival.id, name: rival.name, role: 'third_party' });
+  }
+  return participants;
+}
+
+function agentList(campaign: CampaignState): AutonomousAgent[] {
+  return Array.isArray(campaign?.autonomousAgents)
+    ? campaign.autonomousAgents.filter((agent) => !!agent?.id)
+    : [];
+}
+
+function petitionBlocked(campaign: CampaignState, agentId: string, cycle: number): boolean {
+  const state = ensureLivingWorld(campaign);
+  const pending = state.dispatches.some(
+    (dispatch) =>
+      dispatch.kind === 'npc_petition' &&
+      dispatch.status === 'pending' &&
+      dispatch.payload.agentId === agentId
+  );
+  if (pending) return true;
+  return state.history.some(
+    (dispatch) =>
+      dispatch.kind === 'npc_petition' &&
+      dispatch.payload.agentId === agentId &&
+      (dispatch.resolvedCycle ?? dispatch.cycle) > cycle - 3
+  );
+}
+
+function rivalryBlocked(campaign: CampaignState, pairKey: string, cycle: number): boolean {
+  const state = ensureLivingWorld(campaign);
+  const blocked = (dispatch: WorldDispatch): boolean =>
+    dispatch.kind === 'npc_rivalry' &&
+    worldPairKey(dispatch.payload.aId, dispatch.payload.bId) === pairKey &&
+    (dispatch.resolvedCycle ?? dispatch.cycle) > cycle - 3;
+  return state.dispatches.some(blocked) || state.history.some(blocked);
+}
+
+function pairIncludesPlayer(pairKey: string): boolean {
+  return pairKey.split('|').includes(WORLD_PLAYER_ACTOR_ID);
+}
+
+function cycleOf(campaign: CampaignState): number {
+  return Math.max(1, Math.trunc(finite(campaign?.cycle, 1)));
+}
+
+function finite(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+/** Deterministic `{slot}` substitution. */
+function format(template: string, slots: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) =>
+    typeof slots[key] === 'string' ? slots[key] : match
+  );
+}

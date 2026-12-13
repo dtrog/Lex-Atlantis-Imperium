@@ -39,6 +39,7 @@ import { WUNDERWAFFEN_CATALOG } from './psychwarEngine';
 import { CREED_COST_DA, DEIFICATION_COST_DA, DIVUS_COST_DA } from './religionEngine';
 import { slaveValue } from './slaveEconomyEngine';
 import { PRAGMATIC_TITHE_RATE } from './titheEngine';
+import { WORLD_LIMITS, WORLD_STAGE_RANK } from './livingWorld/model';
 import {
   MARKUS_APPROVAL_DELTA,
   MARKUS_LEVY_DINARII,
@@ -185,6 +186,55 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       'a provider-spending route sits in the stricter tier'
     );
     assert.equal(LLM_ROUTES.size, 18, 'the documented paid-route count');
+  },
+  'living-world-container-limits': () => {
+    assert.equal(WORLD_LIMITS.maxPending, 3, 'three unanswered dispatches stop the planners');
+    assert.equal(WORLD_LIMITS.maxActive, 8, 'eight live dispatches are kept');
+    assert.equal(WORLD_LIMITS.maxHistory, 20, 'twenty consequence records are kept');
+    assert.equal(WORLD_LIMITS.ttlCycles, 2, 'a dispatch lapses after two cycles');
+    assert.equal(WORLD_LIMITS.maxRelations, 64, 'sixty-four relation pairs');
+    assert.equal(WORLD_LIMITS.maxBonds, 32, 'thirty-two character bonds');
+    const step = source('src/game/livingWorld/step.ts');
+    assert.match(step, /pending >= WORLD_LIMITS\.maxPending/, 'the pending cap stops planning');
+    assert.match(step, /dispatches\.length >= WORLD_LIMITS\.maxActive/, 'the live cap stops planning');
+    assert.match(
+      step,
+      /createDispatch\(next, resolver, cycle, 'nation'\)[\s\S]{0,160}createDispatch\(next, resolver, cycle, 'character'\)/,
+      'one nation and one character dispatch a cycle'
+    );
+    assert.match(
+      source('src/game/livingWorld/characterAgency.ts'),
+      /expiresCycle: args\.cycle \+ WORLD_LIMITS\.ttlCycles/,
+      'the planner stamps the two-cycle expiry'
+    );
+    // The master directory restates the same bounds, so the contract cannot drift.
+    const contract = source('DOCUMENTATION.md');
+    for (const token of [
+      '`3` unanswered dispatches',
+      '`8` live dispatches',
+      '`20` consequence records',
+      '`2`-cycle expiry',
+      '`1` nation + `1` character dispatch per cycle',
+      '`64` relation pairs',
+      '`32` character bonds',
+    ]) {
+      assert.ok(contract.includes(token), `DOCUMENTATION.md must restate ${token}`);
+    }
+  },
+  'living-world-stage-gates': () => {
+    assert.deepEqual(
+      WORLD_STAGE_RANK,
+      { vetting: 0, citizen: 1, magistrate: 2, domus: 3, hegemon: 4 },
+      'the local stage ladder matches the progression stages'
+    );
+    assert.match(
+      source('src/game/livingWorld/nationAgency.ts'),
+      /worldStageAtLeast\(stage, 'magistrate'\)/,
+      'nations speak only from magistrate'
+    );
+    const court = source('src/game/livingWorld/characterAgency.ts');
+    assert.match(court, /worldStageAtLeast\(stage, 'citizen'\)/, 'petitions and feuds open at citizen');
+    assert.match(court, /worldStageAtLeast\(stage, 'magistrate'\)/, 'arena challenges need magistrate');
   },
 };
 

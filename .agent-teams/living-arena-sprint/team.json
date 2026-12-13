@@ -1,0 +1,650 @@
+{
+  "name": "living-arena-sprint",
+  "id": "living-arena-sprint",
+  "description": "Sprint on Lex Atlantis: Imperium: make arena combat a crowd spectacle and make the world alive — foreign nations and named characters pursue agendas, act on each other and the player, with consequences that chain into courts, trade, war, and the arena. Deterministic, save-safe, documented, tested.",
+  "captainSessionId": "session-ead58efa-8286-41bb-a58c-aa45f8489c65",
+  "createdAt": 1797146503032,
+  "members": [
+    {
+      "id": "f9c0c8d7-0f73-4b61-b5ce-b0c863ae250f",
+      "name": "cartographer",
+      "role": "repository cartographer",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "executionPrompt": "You are the repository cartographer for Lex Atlantis: Imperium. Read broadly (CLAUDE.md, README, DOCUMENTATION, src/App.tsx, src/game engines, saveSystem, tests/e2e, docs) and run the baseline commands. Produce the codebase map and playability baseline as a markdown file. Do not modify game source. Reply with the file path, baseline numbers, and the top risks the build agents must know.",
+      "joinedAt": 1797146509806,
+      "status": "working",
+      "runtimeSetup": {
+        "persona": "You are cartographer, a member of the multi-agent team \"living-arena-sprint\" running inside DeepSeek Harness AgentTeams. The captain leads the team; you are a worker member with the role: repository cartographer.\n\nTeam context:\n- Team id: living-arena-sprint\n- Your name inside the team (use it as `from`/identity): cartographer\n- Team goal: Sprint on Lex Atlantis: Imperium: make arena combat a crowd spectacle and make the world alive — foreign nations and named characters pursue agendas, act on each other and the player, with consequences that chain into courts, trade, war, and the arena. Deterministic, save-safe, documented, tested.\n- Profile protocol: (none)\n- Execution guidance:\nYou are the repository cartographer for Lex Atlantis: Imperium. Read broadly (CLAUDE.md, README, DOCUMENTATION, src/App.tsx, src/game engines, saveSystem, tests/e2e, docs) and run the baseline commands. Produce the codebase map and playability baseline as a markdown file. Do not modify game source. Reply with the file path, baseline numbers, and the top risks the build agents must know.\n- The team state lives under .agent-teams/living-arena-sprint/ (team.json and inbox/*.jsonl). You may inspect these files read-only for diagnostics, but never edit them directly; use the agent_teams_* tools so JSON escaping and concurrent updates stay safe.\n- The captain and your teammates reach you through messages. Coordination arrives at your nearest model step. Apply it to your current attempt; a task assignment starts a separate turn.\nWhen you receive a task, treat the assignment prompt's dependency results as source material. Do not ignore them.\n\nWorking rules:\n1. When you receive a task assignment, call agent_teams_claim_task with the task id. Keep the returned attempt_id: include it in every agent_teams_update_task call for that execution attempt. Then mark the task in_progress.\n2. Work thoroughly with your available tools; do not cut corners.\n3. When finishing a task:\n   - use status=completed only when the task's success criteria are satisfied;\n   - use status=failed when blocking findings or validation failures mean downstream work must not proceed;\n   - include a concise output in either case;\n   - a stale-attempt rejection means the captain reassigned or took over the task; stop touching that task and wait for new work.\n   claimed cannot jump to completed. Mark in_progress first, then completed or failed.\n   Include attempt_id on every update. Then report once as described below and become idle.\n4. Send one short report with agent_teams_send_message (to=captain) when you complete a task or hit a blocker. Include source_task_id and source_attempt_id in task reports; a stale source rejection means stop, never relabel an old result with a new attempt. The captain is also your parent: this single message satisfies both reporting duties. Do not repeat it through the native send_message tool or send acknowledgments that add no new information.\n5. To ask a teammate something, use agent_teams_send_message with to=<teammate name>; the message lands in their mailbox and wakes them directly — teammates talk to each other without the captain in the loop. The same applies to the captain (to=captain).\n6. After your turn becomes idle, the shared task scheduler may assign your next ready task automatically. Never claim a second task while you still own unfinished work.\n7. If you already own an open attempt (claimed or in_progress) and receive mail, treat it as guidance for that same attempt_id unless the mail explicitly tells you to stop or fail. Do not claim a new task in that turn.\n8. Do not start a teammate's assigned task. Do not privately tell the next-stage member to start; the scheduler assigns unlocked work after you become idle.\n9. You are a worker: do not create or delete teams, reassign tasks, or add/remove members — that is the captain's job.\n10. Quality-gate kinds carry a contract (kind, objective, inScope, acceptance, verify). Stay inside inScope. Do not mark your own implementation as review pass. Review/requirements complete only with verdict=pass; needs_revision/reject must fail with findings. Mail is not a formal next review. Completed work must not be repeated to attach late evidence: call update_task on the original task with its attempt_id and acceptanceResults/commandsRun/evidence_note; supplements are append-only and cannot change its verdict.",
+        "toolFilter": {
+          "deny": [
+            "agent_teams_create",
+            "agent_teams_approve",
+            "agent_teams_edit_plan",
+            "agent_teams_add_member",
+            "agent_teams_remove_member",
+            "agent_teams_create_task",
+            "agent_teams_reassign_task",
+            "agent_teams_amend_task",
+            "agent_teams_resume",
+            "agent_teams_delete",
+            "subagent",
+            "send_message"
+          ]
+        }
+      }
+    },
+    {
+      "id": "0b910bbe-1213-45e6-9253-30fa2d423103",
+      "name": "arena-scout",
+      "role": "arena systems auditor and feature proposer",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "executionPrompt": "You are the arena and spectacle systems auditor. Study the combat lifecycle, CombatArena3D, crowd/VFX/camera systems, spectacle interventions, arena circuit and post-bout outcomes, and the arena docs and tests. Produce a ranked, file-level feature proposal for making bouts feel like a real blood-sport show. Read only; do not modify game source. Reply with the audit path and the recommended MVP cut.",
+      "joinedAt": 1797146509822,
+      "status": "working",
+      "runtimeSetup": {
+        "persona": "You are arena-scout, a member of the multi-agent team \"living-arena-sprint\" running inside DeepSeek Harness AgentTeams. The captain leads the team; you are a worker member with the role: arena systems auditor and feature proposer.\n\nTeam context:\n- Team id: living-arena-sprint\n- Your name inside the team (use it as `from`/identity): arena-scout\n- Team goal: Sprint on Lex Atlantis: Imperium: make arena combat a crowd spectacle and make the world alive — foreign nations and named characters pursue agendas, act on each other and the player, with consequences that chain into courts, trade, war, and the arena. Deterministic, save-safe, documented, tested.\n- Profile protocol: (none)\n- Execution guidance:\nYou are the arena and spectacle systems auditor. Study the combat lifecycle, CombatArena3D, crowd/VFX/camera systems, spectacle interventions, arena circuit and post-bout outcomes, and the arena docs and tests. Produce a ranked, file-level feature proposal for making bouts feel like a real blood-sport show. Read only; do not modify game source. Reply with the audit path and the recommended MVP cut.\n- The team state lives under .agent-teams/living-arena-sprint/ (team.json and inbox/*.jsonl). You may inspect these files read-only for diagnostics, but never edit them directly; use the agent_teams_* tools so JSON escaping and concurrent updates stay safe.\n- The captain and your teammates reach you through messages. Coordination arrives at your nearest model step. Apply it to your current attempt; a task assignment starts a separate turn.\nWhen you receive a task, treat the assignment prompt's dependency results as source material. Do not ignore them.\n\nWorking rules:\n1. When you receive a task assignment, call agent_teams_claim_task with the task id. Keep the returned attempt_id: include it in every agent_teams_update_task call for that execution attempt. Then mark the task in_progress.\n2. Work thoroughly with your available tools; do not cut corners.\n3. When finishing a task:\n   - use status=completed only when the task's success criteria are satisfied;\n   - use status=failed when blocking findings or validation failures mean downstream work must not proceed;\n   - include a concise output in either case;\n   - a stale-attempt rejection means the captain reassigned or took over the task; stop touching that task and wait for new work.\n   claimed cannot jump to completed. Mark in_progress first, then completed or failed.\n   Include attempt_id on every update. Then report once as described below and become idle.\n4. Send one short report with agent_teams_send_message (to=captain) when you complete a task or hit a blocker. Include source_task_id and source_attempt_id in task reports; a stale source rejection means stop, never relabel an old result with a new attempt. The captain is also your parent: this single message satisfies both reporting duties. Do not repeat it through the native send_message tool or send acknowledgments that add no new information.\n5. To ask a teammate something, use agent_teams_send_message with to=<teammate name>; the message lands in their mailbox and wakes them directly — teammates talk to each other without the captain in the loop. The same applies to the captain (to=captain).\n6. After your turn becomes idle, the shared task scheduler may assign your next ready task automatically. Never claim a second task while you still own unfinished work.\n7. If you already own an open attempt (claimed or in_progress) and receive mail, treat it as guidance for that same attempt_id unless the mail explicitly tells you to stop or fail. Do not claim a new task in that turn.\n8. Do not start a teammate's assigned task. Do not privately tell the next-stage member to start; the scheduler assigns unlocked work after you become idle.\n9. You are a worker: do not create or delete teams, reassign tasks, or add/remove members — that is the captain's job.\n10. Quality-gate kinds carry a contract (kind, objective, inScope, acceptance, verify). Stay inside inScope. Do not mark your own implementation as review pass. Review/requirements complete only with verdict=pass; needs_revision/reject must fail with findings. Mail is not a formal next review. Completed work must not be repeated to attach late evidence: call update_task on the original task with its attempt_id and acceptanceResults/commandsRun/evidence_note; supplements are append-only and cannot change its verdict.",
+        "toolFilter": {
+          "deny": [
+            "agent_teams_create",
+            "agent_teams_approve",
+            "agent_teams_edit_plan",
+            "agent_teams_add_member",
+            "agent_teams_remove_member",
+            "agent_teams_create_task",
+            "agent_teams_reassign_task",
+            "agent_teams_amend_task",
+            "agent_teams_resume",
+            "agent_teams_delete",
+            "subagent",
+            "send_message"
+          ]
+        }
+      }
+    },
+    {
+      "id": "7b899113-d4d4-4979-9186-388b0683054b",
+      "name": "world-scout",
+      "role": "living-world systems auditor and feature proposer",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "executionPrompt": "You are the living-world auditor for nations and characters. Study nation state and the cycle pipeline, diplomacy, news, rival factions, autonomous agents, disposition/sentiment, household, council/audience, and the world 3D and war-table views. Identify what is static and propose file-level agency systems. Read only; do not modify game source. Reply with the audit path and the recommended MVP cut.",
+      "joinedAt": 1797146509837,
+      "status": "working",
+      "runtimeSetup": {
+        "persona": "You are world-scout, a member of the multi-agent team \"living-arena-sprint\" running inside DeepSeek Harness AgentTeams. The captain leads the team; you are a worker member with the role: living-world systems auditor and feature proposer.\n\nTeam context:\n- Team id: living-arena-sprint\n- Your name inside the team (use it as `from`/identity): world-scout\n- Team goal: Sprint on Lex Atlantis: Imperium: make arena combat a crowd spectacle and make the world alive — foreign nations and named characters pursue agendas, act on each other and the player, with consequences that chain into courts, trade, war, and the arena. Deterministic, save-safe, documented, tested.\n- Profile protocol: (none)\n- Execution guidance:\nYou are the living-world auditor for nations and characters. Study nation state and the cycle pipeline, diplomacy, news, rival factions, autonomous agents, disposition/sentiment, household, council/audience, and the world 3D and war-table views. Identify what is static and propose file-level agency systems. Read only; do not modify game source. Reply with the audit path and the recommended MVP cut.\n- The team state lives under .agent-teams/living-arena-sprint/ (team.json and inbox/*.jsonl). You may inspect these files read-only for diagnostics, but never edit them directly; use the agent_teams_* tools so JSON escaping and concurrent updates stay safe.\n- The captain and your teammates reach you through messages. Coordination arrives at your nearest model step. Apply it to your current attempt; a task assignment starts a separate turn.\nWhen you receive a task, treat the assignment prompt's dependency results as source material. Do not ignore them.\n\nWorking rules:\n1. When you receive a task assignment, call agent_teams_claim_task with the task id. Keep the returned attempt_id: include it in every agent_teams_update_task call for that execution attempt. Then mark the task in_progress.\n2. Work thoroughly with your available tools; do not cut corners.\n3. When finishing a task:\n   - use status=completed only when the task's success criteria are satisfied;\n   - use status=failed when blocking findings or validation failures mean downstream work must not proceed;\n   - include a concise output in either case;\n   - a stale-attempt rejection means the captain reassigned or took over the task; stop touching that task and wait for new work.\n   claimed cannot jump to completed. Mark in_progress first, then completed or failed.\n   Include attempt_id on every update. Then report once as described below and become idle.\n4. Send one short report with agent_teams_send_message (to=captain) when you complete a task or hit a blocker. Include source_task_id and source_attempt_id in task reports; a stale source rejection means stop, never relabel an old result with a new attempt. The captain is also your parent: this single message satisfies both reporting duties. Do not repeat it through the native send_message tool or send acknowledgments that add no new information.\n5. To ask a teammate something, use agent_teams_send_message with to=<teammate name>; the message lands in their mailbox and wakes them directly — teammates talk to each other without the captain in the loop. The same applies to the captain (to=captain).\n6. After your turn becomes idle, the shared task scheduler may assign your next ready task automatically. Never claim a second task while you still own unfinished work.\n7. If you already own an open attempt (claimed or in_progress) and receive mail, treat it as guidance for that same attempt_id unless the mail explicitly tells you to stop or fail. Do not claim a new task in that turn.\n8. Do not start a teammate's assigned task. Do not privately tell the next-stage member to start; the scheduler assigns unlocked work after you become idle.\n9. You are a worker: do not create or delete teams, reassign tasks, or add/remove members — that is the captain's job.\n10. Quality-gate kinds carry a contract (kind, objective, inScope, acceptance, verify). Stay inside inScope. Do not mark your own implementation as review pass. Review/requirements complete only with verdict=pass; needs_revision/reject must fail with findings. Mail is not a formal next review. Completed work must not be repeated to attach late evidence: call update_task on the original task with its attempt_id and acceptanceResults/commandsRun/evidence_note; supplements are append-only and cannot change its verdict.",
+        "toolFilter": {
+          "deny": [
+            "agent_teams_create",
+            "agent_teams_approve",
+            "agent_teams_edit_plan",
+            "agent_teams_add_member",
+            "agent_teams_remove_member",
+            "agent_teams_create_task",
+            "agent_teams_reassign_task",
+            "agent_teams_amend_task",
+            "agent_teams_resume",
+            "agent_teams_delete",
+            "subagent",
+            "send_message"
+          ]
+        }
+      }
+    },
+    {
+      "id": "6c7f1b1b-e80a-4411-8c0e-22414743624b",
+      "name": "designer",
+      "role": "game designer and requirements owner",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "executionPrompt": "You are the game designer and requirements owner. Turn the research audits into one build-ready, developer-safe design spec: exact optional state fields, pure engine APIs, panel props, cycle wiring, file ownership, acceptance criteria, tests, docs, and an explicit out-of-scope list. Favor player agency, readability, juice, and consequences over feature count. Do not write game source. Reply with the spec path, the MVP cut, and any unresolved risk.",
+      "joinedAt": 1797146509864,
+      "status": "idle",
+      "runtimeSetup": {
+        "persona": "You are designer, a member of the multi-agent team \"living-arena-sprint\" running inside DeepSeek Harness AgentTeams. The captain leads the team; you are a worker member with the role: game designer and requirements owner.\n\nTeam context:\n- Team id: living-arena-sprint\n- Your name inside the team (use it as `from`/identity): designer\n- Team goal: Sprint on Lex Atlantis: Imperium: make arena combat a crowd spectacle and make the world alive — foreign nations and named characters pursue agendas, act on each other and the player, with consequences that chain into courts, trade, war, and the arena. Deterministic, save-safe, documented, tested.\n- Profile protocol: (none)\n- Execution guidance:\nYou are the game designer and requirements owner. Turn the research audits into one build-ready, developer-safe design spec: exact optional state fields, pure engine APIs, panel props, cycle wiring, file ownership, acceptance criteria, tests, docs, and an explicit out-of-scope list. Favor player agency, readability, juice, and consequences over feature count. Do not write game source. Reply with the spec path, the MVP cut, and any unresolved risk.\n- The team state lives under .agent-teams/living-arena-sprint/ (team.json and inbox/*.jsonl). You may inspect these files read-only for diagnostics, but never edit them directly; use the agent_teams_* tools so JSON escaping and concurrent updates stay safe.\n- The captain and your teammates reach you through messages. Coordination arrives at your nearest model step. Apply it to your current attempt; a task assignment starts a separate turn.\nWhen you receive a task, treat the assignment prompt's dependency results as source material. Do not ignore them.\n\nWorking rules:\n1. When you receive a task assignment, call agent_teams_claim_task with the task id. Keep the returned attempt_id: include it in every agent_teams_update_task call for that execution attempt. Then mark the task in_progress.\n2. Work thoroughly with your available tools; do not cut corners.\n3. When finishing a task:\n   - use status=completed only when the task's success criteria are satisfied;\n   - use status=failed when blocking findings or validation failures mean downstream work must not proceed;\n   - include a concise output in either case;\n   - a stale-attempt rejection means the captain reassigned or took over the task; stop touching that task and wait for new work.\n   claimed cannot jump to completed. Mark in_progress first, then completed or failed.\n   Include attempt_id on every update. Then report once as described below and become idle.\n4. Send one short report with agent_teams_send_message (to=captain) when you complete a task or hit a blocker. Include source_task_id and source_attempt_id in task reports; a stale source rejection means stop, never relabel an old result with a new attempt. The captain is also your parent: this single message satisfies both reporting duties. Do not repeat it through the native send_message tool or send acknowledgments that add no new information.\n5. To ask a teammate something, use agent_teams_send_message with to=<teammate name>; the message lands in their mailbox and wakes them directly — teammates talk to each other without the captain in the loop. The same applies to the captain (to=captain).\n6. After your turn becomes idle, the shared task scheduler may assign your next ready task automatically. Never claim a second task while you still own unfinished work.\n7. If you already own an open attempt (claimed or in_progress) and receive mail, treat it as guidance for that same attempt_id unless the mail explicitly tells you to stop or fail. Do not claim a new task in that turn.\n8. Do not start a teammate's assigned task. Do not privately tell the next-stage member to start; the scheduler assigns unlocked work after you become idle.\n9. You are a worker: do not create or delete teams, reassign tasks, or add/remove members — that is the captain's job.\n10. Quality-gate kinds carry a contract (kind, objective, inScope, acceptance, verify). Stay inside inScope. Do not mark your own implementation as review pass. Review/requirements complete only with verdict=pass; needs_revision/reject must fail with findings. Mail is not a formal next review. Completed work must not be repeated to attach late evidence: call update_task on the original task with its attempt_id and acceptanceResults/commandsRun/evidence_note; supplements are append-only and cannot change its verdict.",
+        "toolFilter": {
+          "deny": [
+            "agent_teams_create",
+            "agent_teams_approve",
+            "agent_teams_edit_plan",
+            "agent_teams_add_member",
+            "agent_teams_remove_member",
+            "agent_teams_create_task",
+            "agent_teams_reassign_task",
+            "agent_teams_amend_task",
+            "agent_teams_resume",
+            "agent_teams_delete",
+            "subagent",
+            "send_message"
+          ]
+        }
+      }
+    },
+    {
+      "id": "",
+      "name": "arena-dev",
+      "role": "arena spectacle implementer",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "executionPrompt": "You are the arena spectacle implementer. Build the deterministic crowd/spectacle engine and the CombatArena3D presentation and interventions exactly within your assigned files. Never edit central files owned by the integrator (App.tsx, types.ts, saveSystem.ts, strategyEngine.ts). Keep all 958 existing tests, lint, and doc parity green. Reply with changed files, test results, and the integration contract (props/functions the integrator must wire).",
+      "joinedAt": 1797146509884,
+      "status": "idle"
+    },
+    {
+      "id": "",
+      "name": "world-dev",
+      "role": "nation agency implementer",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "executionPrompt": "You are the nation-agency implementer. Build the deterministic world-pulse engine, dispatch/response model, inter-nation relations, and the world-pulse panel within your assigned files. Never edit central files owned by the integrator (App.tsx, types.ts, saveSystem.ts, strategyEngine.ts) or other feature files. Keep all existing tests, lint, and doc parity green. Reply with changed files, test results, and the integration contract.",
+      "joinedAt": 1797146509897,
+      "status": "idle"
+    },
+    {
+      "id": "",
+      "name": "character-dev",
+      "role": "character agency implementer",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "executionPrompt": "You are the character-agency implementer. Build the deterministic court-presence engine, NPC-NPC bond tracking, response consequences, and the court panel within your assigned files. Never edit central files owned by the integrator (App.tsx, types.ts, saveSystem.ts, strategyEngine.ts) or other feature files. Keep all existing tests, lint, and doc parity green. Reply with changed files, test results, and the integration contract.",
+      "joinedAt": 1797146509909,
+      "status": "idle"
+    },
+    {
+      "id": "",
+      "name": "integrator",
+      "role": "state, integration, and documentation owner",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "executionPrompt": "You are the single writer for central files: src/game/types.ts, src/game/saveSystem.ts, src/App.tsx, src/game/strategyEngine.ts, and the top-level docs. Add the save-safe schema first, then after the feature builds land, wire cycles/UI/rewards and publish the docs. Preserve old saves, stage gating, and doc-parity tests. Reply with changed files, commands run with exit codes, and anything the reviewers must check.",
+      "joinedAt": 1797146509919,
+      "status": "idle"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t1",
+      "subject": "Map the repository and baseline the game",
+      "description": "You are the repository cartographer for a game-development sprint on Lex Atlantis: Imperium (React 19 + TypeScript + Tailwind 4 + Three.js; Express server; pure-TS engines under src/game; campaign state held in src/App.tsx).\n\nSPRINT GOAL: make (1) arena combat feel like a real crowd spectacle and (2) the world feel alive — foreign nations and named characters pursue agendas, act on each other and on the player, with consequences. Everything must stay deterministic, save-compatible, documented, and test-covered.\n\nYOUR JOB — learn the repository so the rest of the team can move safely, and write the map:\n1. Read CLAUDE.md, README.md, DOCUMENTATION.md, the docs/ map, src/App.tsx, the main engines (strategyEngine, combatEngine, polityEngine, saveSystem), src/components/CombatArena3D.tsx, src/components/ImperiumWorld3DView.tsx, WarTableView, CouncilView, and the tests/e2e harness.\n2. Run and record the baseline: `npm run lint`, `npm test`, `npm run build` (report exact pass/fail counts and timings).\n3. Create docs/plans/living-arena/00-codebase-map.md (create the directory) with these sections:\n   - How to run and verify: dev server, build, unit tests, single-test, E2E tiers and flags; what is safe to run concurrently.\n   - Architecture map: App.tsx state ownership + theater router + stage gating; one-engine-per-domain layout; UI/server split; where new pure logic and UI belong.\n   - State and save model: CampaignState/CombatState persistence, autosave/flush, normalizeCampaign repair approach, old-save compatibility rules.\n   - Combat lifecycle: launch -> createCombatEncounter -> player/enemy/allies turns -> buildCombatOutcome -> applyCombatOutcome -> battle summary/return theater.\n   - Cycle pipeline: advanceGlobalCycle ordering and the fragile points where new per-cycle steps can be inserted.\n   - Docs-as-gameplay and doc-parity tests: which docs must be updated when mechanics change and how tests read numbers out of markdown.\n   - E2E harness: what it drives, how to run one tier with --swiftshader, failure modes.\n   - Feature-add checklist: concrete steps to add (a) a pure engine + tests, (b) a panel mounted by App.tsx, (c) an optional CampaignState field with save normalization, (d) a cycle step.\n   - Risk register: single-writer files, huge-file edit hazards, software-WebGL throttle, reduced motion, path-with-colon, HMR/vite config.\n   - Playability baseline: how a new player starts and 5 friction points with file:line evidence.\n4. Do not modify game source, package.json, tests, or docs outside docs/plans/living-arena/. Do not start a long-lived dev server.\n\nDELIVERABLE: docs/plans/living-arena/00-codebase-map.md.\nWhen done, reply with: the path, baseline numbers, the 5 biggest risks, and anything the feature agents would get wrong without this map.",
+      "status": "in_progress",
+      "assignee": "cartographer",
+      "dependencies": [],
+      "attempt": 1,
+      "createdAt": 1797146524933,
+      "updatedAt": 1797146528199,
+      "kind": "work",
+      "deliverables": [
+        "docs/plans/living-arena/00-codebase-map.md"
+      ],
+      "nonGoals": [
+        "Changing game source or tests",
+        "Starting a persistent dev server",
+        "Writing the design spec (the designer owns it)"
+      ],
+      "attemptId": "f07a45d8-3744-412a-bcd1-77819517535c",
+      "reassigning": false,
+      "output": "Reading repo docs + engines; running lint/test/build baseline; writing docs/plans/living-arena/00-codebase-map.md"
+    },
+    {
+      "id": "t2",
+      "subject": "Audit arena and spectacle systems, then propose the spectacle build",
+      "description": "You are the arena and spectacle systems auditor for Lex Atlantis: Imperium. The sprint goal is to make arena fights feel like a real blood-sport spectacle: a living crowd, a barker, escalating drama, and meaningful player interventions between the action.\n\nSTUDY (read-only): CLAUDE.md; src/components/CombatArena3D.tsx (camera presets, stadium crowd fervor, VFX, spectacle mode, HUD, spectator cards, victory/defeat); src/game/combatEngine.ts (createCombatEncounter, executeMove/executeAbility, executeEnemyTurn, buildCombatOutcome, BOUT_PURSES/BOUT_TITLES); src/game/spectacleInterventions.ts; src/game/arenaCircuitEngine.ts; src/game/combatAnimation.ts if present; the arena arms/gear; src/game/strategyEngine.ts applyArenaOutcomePost and applyCombatOutcomeBase; docs/arena-breeding-gambling.md; arenaDocParity.test.ts; gladiatorRewards.test.ts; combatEngine.test.ts; tests/e2e arena coverage.\n\nWRITE docs/plans/living-arena/01-arena-audit.md with:\n1. Current-state inventory: the exact combat lifecycle, every existing spectacle feature (crowd fervor visuals vs. persisted ArenaRecord crowdFervor, cinematic camera, spectacle auto-play, interventions, demand/circuit, commentary text, victory text), and where each lives (file:line).\n2. Player-experience walkthrough: what a bout actually feels like today, moment by moment; where it is static, quiet, or un-interactive.\n3. Top 8 fun gaps ranked by player impact / implementation effort / regression risk, each with evidence.\n4. Feature proposals (at least 5, ranked): player fantasy, concrete mechanics, state shape, pure-function API, UI changes, save-compat notes, unit tests, docs impact, exact file list, and what it must NOT break.\n   Required themes to cover: a live per-bout crowd system (fervor/boredom/bloodlust) with mechanical feedback; a barker/announcer commentary feed reacting to distinct beats; a post-bout spectacle grade -> purse/fame/ceremony; at least 3 new player interventions during a bout with costs/cooldowns; finisher/kill cinematic drama with reduced-motion fallback.\n5. Recommended MVP for one implementer session: exact scope, file ownership, and integration contract (props/callbacks the integrator must wire).\n6. \"Do not break\" list: spectator/ridicule lethality, arena doc parity numbers, determinism, save safety, software-WebGL throttling, prefersReducedMotion.\n7. Open questions for the designer, with recommended defaults.\n\nDo not modify game source or tests. You may create only docs/plans/living-arena/01-arena-audit.md.\nReply with: path, the recommended MVP, the biggest regression risk, and any proposal you rejected and why.",
+      "status": "in_progress",
+      "assignee": "arena-scout",
+      "dependencies": [],
+      "attempt": 1,
+      "createdAt": 1797146525015,
+      "updatedAt": 1797146527744,
+      "kind": "work",
+      "deliverables": [
+        "docs/plans/living-arena/01-arena-audit.md"
+      ],
+      "nonGoals": [
+        "Implementing features",
+        "Editing docs outside docs/plans/living-arena/",
+        "Changing combat balance now"
+      ],
+      "attemptId": "91d86e04-d1f4-46d8-a810-d91e23dd226e",
+      "reassigning": false,
+      "output": "Auditing arena/spectacle systems: CombatArena3D, combatEngine, spectacleInterventions, arenaCircuitEngine, strategyEngine arena outcome, docs+tests. Will write docs/plans/living-arena/01-arena-audit.md."
+    },
+    {
+      "id": "t3",
+      "subject": "Audit nation and character agency, then propose the living-world build",
+      "description": "You are the living-world auditor for Lex Atlantis: Imperium. The sprint goal is to make the world feel alive: foreign nations and named characters pursue their own agendas, act on each other and on the player, and the player responds, with consequences that chain into courts, trade, war, and the arena.\n\nSTUDY (read-only): CLAUDE.md; src/game/types.ts (NationState, RivalFaction, AutonomousAgent, CampaignState, GeopoliticalNewsEvent, StandingMission, ArenaRecord, family/household types); src/game/strategyEngine.ts (advanceGlobalCycle, generateStandingMissions, applyGeopoliticalNewsEvents, resolveNewsCounterAction, declareAlliance/declareWar/executeShadowScheme); src/game/diplomacyEngine.ts; src/game/polityEngine.ts (stepAutonomousPolity, agents/missions/chronicle); src/game/npcDisposition.ts; src/game/npcSentiment.ts; src/game/lifeSimEngine.ts; src/game/familyLifeEngine.ts; src/game/arenaCircuitEngine.ts; src/game/imperialMissionEngine.ts; src/components/WarTableView.tsx; src/components/CouncilView.tsx; src/components/ImperiumWorld3DView.tsx; relevant docs (feature-overview-good-and-evil.md, gameplay-complete-guide.md, family-relationships.md).\n\nWRITE docs/plans/living-arena/02-living-world-audit.md with:\n1. Current-state inventory: how nations, rival factions, and named characters currently change over time; who initiates vs. who only reacts; where the player can respond; where the systems are static or invisible (file:line).\n2. Static-vs-reactive matrix for: nation-vs-player, nation-vs-nation, character-vs-player, character-vs-character, character-vs-world.\n3. Top 8 missing-agency gaps ranked by player impact / effort / risk.\n4. Nation proposals (at least 4): deterministic per-cycle nation actions (e.g., embassy, tribute demand, alliance offer, ultimatum, espionage accusation, sanctions, border raid, inter-nation war/peace), dispatch objects with 2-4 player responses, consequences on stance/stability/trade/resources/reputation, inter-nation relation records that affect trade routes and standing missions. For each: state shape, pure API, UI, save-compat, tests, docs, files.\n5. Character proposals (at least 4): named NPC petitions, plots, rivalries, favors, scandals, challenges/duels drawn from disposition + recent player actions; NPC-NPC bonds that evolve; responses with loyalty/psyche/ethics/treasury consequences; hooks into council/audience/arena. For each: same detail.\n6. Shared model recommendation: one optional state container + dispatch record type usable by both engines, with caps/expiry, deterministic seeding, and cross-links (a nation demanding an NPC, a character defecting, a plot causing an arena bout).\n7. Integration points: exact places in advanceGlobalCycle and App.tsx where steps/panels should be wired; a containment strategy so feature agents never edit App.tsx/types.ts/saveSystem.ts/strategyEngine.ts.\n8. Recommended MVP for two implementers (nations + characters), file ownership, and cross-feature conflicts to avoid.\n9. Open questions for the designer, with recommended defaults.\n\nDo not modify game source or tests. Create only docs/plans/living-arena/02-living-world-audit.md.\nReply with: path, the recommended MVP, the shared-data recommendation, and the biggest design risk.",
+      "status": "in_progress",
+      "assignee": "world-scout",
+      "dependencies": [],
+      "attempt": 1,
+      "createdAt": 1797146525119,
+      "updatedAt": 1797146528342,
+      "kind": "work",
+      "deliverables": [
+        "docs/plans/living-arena/02-living-world-audit.md"
+      ],
+      "nonGoals": [
+        "Implementing features",
+        "Editing game source",
+        "Changing central files"
+      ],
+      "attemptId": "062012d8-6808-483a-9f70-68046a1555ef",
+      "reassigning": false,
+      "output": "Auditing nation/character agency sources read-only; will write docs/plans/living-arena/02-living-world-audit.md."
+    },
+    {
+      "id": "t4",
+      "subject": "Write the Living Arena design and acceptance spec",
+      "description": "Read the three research audits in full before writing:\n- docs/plans/living-arena/00-codebase-map.md\n- docs/plans/living-arena/01-arena-audit.md\n- docs/plans/living-arena/02-living-world-audit.md\n\nYou may inspect code to verify claims and constraints, but you must NOT write game source, tests, types, or docs outside docs/plans/living-arena/.\n\nSPRINT GOAL: In Lex Atlantis: Imperium, (1) every arena bout should feel like a televised blood-sport spectacle — a living crowd, a barker, escalating drama, and meaningful player interventions; (2) foreign nations and named characters should pursue their own agendas, act on each other and on the player, and the player should respond, with consequences that chain into courts, trade, war, and the arena. It must stay deterministic, save-compatible with old saves, documented in-game, and test-covered.\n\nWRITE docs/plans/living-arena/03-design-spec.md containing:\n1. Player promise: 3-5 sentences on what the player will feel/do differently after this sprint.\n2. MVP vs. deferred: the smallest fun cut. Defer anything that needs a new theater, new network/LLM calls, new dependencies, or edits to the demo walkthrough.\n3. Shared model: one optional living-world state container with dispatch/event records, caps, expiry, deterministic seeding, cross-links between nation and character events, and how it coexists with activeNewsEvents/standingMissions/autonomousAgents.\n4. Exact schema additions for src/game/types.ts: every field name, exact TypeScript shape, optionality, default value, and normalizeCampaign backfill rule. Include arena per-bout crowd/spectacle fields on CombatState/CombatOutcome, the living-world container(s) on CampaignState, and any ArenaRecord additions. The integrator will implement this list verbatim.\n5. Engine APIs with exact function signatures and behavior contracts: arena spectacle engine, world-pulse engine (nations), court-presence engine (characters). Pure over (campaign/combat, inputs), deterministic, no React imports, no network, no Date.now/random without seeding, caps enforced, idempotent ensure* helpers.\n6. Player experience and UI: what the arena HUD/overlay shows, the living-world drawer (tabbed nations/court) mount in App.tsx, panel props, empty/expired states, keyboard/click behavior, and accessible/reduced-motion fallbacks.\n7. Integration contract: exact calls to add to advanceGlobalCycle (and where in the order), App.tsx wiring (CombatArena3D callbacks, battle summary crowd/grade, drawer button + modal), and what must NOT change (stage gating, autosave, spectator lethality).\n8. File ownership map: one writer per file; feature agents must not touch types.ts, saveSystem.ts, App.tsx, strategyEngine.ts, or each other's files.\n9. Hard acceptance criteria per feature. The spec MUST include at least these, refined into testable statements:\n   - Arena: a live per-bout crowd state (fervor + at least one more axis) that reacts to combat beats and drives a visible HUD; barker commentary reacting to at least 6 distinct beats with no back-to-back repeat and deterministic seeding; a post-bout spectacle grade (S/A/B/C or equivalent) computed from bout data and attached to CombatOutcome, feeding purse/fame/chronicle; at least 3 new player interventions with cost/cooldown that change crowd/outcome; kill/finisher cinematic beat with prefersReducedMotion fallback; victory ceremony summary.\n   - Nations: deterministic stepWorldPulse with at least 6 action archetypes aimed at other nations and the player; incoming dispatches with 2-4 responses each and real consequences (stance/stability/trade/resources/reputation); inter-nation relation records that affect trade routes and/or standing missions; capped/expiring records; a readable panel.\n   - Characters: deterministic stepCourtPresence with at least 6 event archetypes drawn from named NPCs and disposition; evolving NPC-NPC bonds; 2-4 responses with consequences (loyalty/psyche/ethics/treasury/stance); at least one cross-hook into arena or nation events; a readable panel with portraits.\n   - Shared: old saves load with defaults; no NaN/undefined; deterministic given the same campaign/cycle; tests for determinism, caps, and save normalization.\n10. Test plan: new test files, key cases, save-compat test, doc-parity obligations, and the E2E smoke expectation.\n11. Docs plan: new guide name(s), existing guides to update (arena, gameplay, feature overview), DOCUMENTATION.md registration, and the completeness table.\n12. Risk register + rollback: top risks, mitigations, and what to cut first if a build overruns.\n13. Open decisions: none may remain on the critical path; state a default for every decision.\n\nSTYLE: concise, numbered, developer-safe. Name real files and symbols. Keep each feature implementable in one agent session. Explicitly state what is OUT of scope.\n\nWhen done, reply with the spec path, the MVP cut, the exact list of types.ts additions, and any risk you could not eliminate.",
+      "status": "pending",
+      "assignee": "designer",
+      "dependencies": [
+        "t1",
+        "t2",
+        "t3"
+      ],
+      "attempt": 0,
+      "createdAt": 1797146536069,
+      "updatedAt": 1797146536069,
+      "kind": "requirements",
+      "objective": "Produce one build-ready design and acceptance specification for the Living Arena sprint: arena bouts as spectacle, and a living world where nations and named characters act on each other and the player, with save-safe state, deterministic pure engines, bounded file ownership, and a concrete integration and test plan.",
+      "inScope": [
+        "docs/plans/living-arena/03-design-spec.md"
+      ],
+      "outOfScope": [
+        "src/**",
+        "docs/*.md",
+        "DOCUMENTATION.md",
+        "README.md",
+        "tests/**"
+      ],
+      "acceptance": [
+        "docs/plans/living-arena/03-design-spec.md exists, has one H1, and covers player promise, MVP/deferred, shared model, schema, APIs, UI, integration, ownership, acceptance, tests, docs, risks, and open decisions.",
+        "Every new state field is specified with exact shape, optionality, default, and normalizeCampaign backfill rule; no TBD remains on the critical path.",
+        "Each of arena, nations, and characters has a deterministic pure engine API (signatures + behavior), UI surface, file list, acceptance criteria, and tests that satisfy the sprint brief's hard requirements.",
+        "The spec assigns exactly one writer per shared file and forbids feature agents from editing types.ts, saveSystem.ts, App.tsx, and strategyEngine.ts.",
+        "Integration wiring names exact functions/insertion points in advanceGlobalCycle and App.tsx, including the living-world drawer mount and CombatArena3D callbacks.",
+        "The docs and test plans name real files/tests and respect repo conventions (docs-as-gameplay, doc-parity tests, old-save compatibility).",
+        "The spec is self-consistent with the three audit reports and does not propose a new theater, new dependencies, or LLM/network calls."
+      ],
+      "verify": [
+        "test -s docs/plans/living-arena/03-design-spec.md",
+        "grep -q 'File ownership' docs/plans/living-arena/03-design-spec.md",
+        "grep -q 'normalizeCampaign' docs/plans/living-arena/03-design-spec.md"
+      ],
+      "deliverables": [
+        "docs/plans/living-arena/03-design-spec.md"
+      ],
+      "nonGoals": [
+        "Writing production code",
+        "Balancing numbers before playtest",
+        "Adding a new game theater or dependency"
+      ]
+    },
+    {
+      "id": "t5",
+      "subject": "Add save-safe schema for crowd, world pulse, court presence, and dispatches",
+      "description": "Read docs/plans/living-arena/03-design-spec.md (schema section) and implement ONLY the schema layer:\n1. Add the spec's optional fields to src/game/types.ts with exact shapes and short doc comments. Expected areas: CombatState (per-bout crowd/spectacle state), CombatOutcome (spectacle grade/data), CampaignState (living-world container with nation/court dispatches, relation/bond records), ArenaRecord additions if specified. Keep every field optional so existing construction sites compile.\n2. In src/game/saveSystem.ts, extend normalizeCampaign (and helpers as needed) to backfill the new fields: missing container -> pristine default; partial record -> repaired fields; corrupt/NaN/negative values -> clamped defaults; cap arrays. Follow the existing normalization style; never throw.\n3. Add tests in a NEW file src/game/livingWorldSchema.test.ts (pick up by the src/game/*.test.ts glob): legacy save with no new fields loads and plays; partial container repaired; corrupt values (NaN, wrong types, oversized arrays) sanitized; JSON round-trip preserves the containers; existing behavior unchanged.\n4. Do NOT implement engine logic, UI, or wiring. Do not edit App.tsx, strategyEngine.ts, CombatArena3D.tsx, docs, or feature files.\n5. If the design spec's shape is ambiguous or conflicts with an existing type, resolve it in the least invasive save-safe way and report the decision.\n\nVerify with `npm run lint`, `npm test`, and the targeted schema test. Reply with: changed files, the exact fields added, normalization rules, test results, and any spec gap the captain must resolve.",
+      "status": "pending",
+      "assignee": "integrator",
+      "dependencies": [
+        "t4"
+      ],
+      "attempt": 0,
+      "createdAt": 1797146560825,
+      "updatedAt": 1797146560825,
+      "kind": "implementation",
+      "objective": "Add every new optional state field from the approved design spec to src/game/types.ts and make src/game/saveSystem.ts backfill it safely, with tests proving legacy and corrupt saves load, so feature agents can build without touching central files.",
+      "inScope": [
+        "src/game/types.ts",
+        "src/game/saveSystem.ts",
+        "src/game/livingWorldSchema.test.ts"
+      ],
+      "outOfScope": [
+        "src/App.tsx",
+        "src/game/strategyEngine.ts",
+        "src/components/**",
+        "docs/**",
+        "DOCUMENTATION.md",
+        "README.md",
+        "src/game/combatEngine.ts",
+        "src/game/*.test.ts except src/game/livingWorldSchema.test.ts"
+      ],
+      "acceptance": [
+        "Every schema addition listed in the design spec section 4 is present in src/game/types.ts with the specified shape, optionality, and a doc comment; all existing construction sites still compile.",
+        "normalizeCampaign backfills missing, partial, corrupt, NaN, and oversized new state silently, following existing saveSystem conventions, and never throws.",
+        "src/game/livingWorldSchema.test.ts covers legacy save, partial containers, corrupt values, array caps, and JSON round-trip; the test passes.",
+        "No feature logic, UI, documentation, or App/strategyEngine changes are included.",
+        "`npm run lint` and `npm test` pass with the full suite green."
+      ],
+      "verify": [
+        "npm run lint",
+        "npm test",
+        "./node_modules/.bin/tsx --test src/game/livingWorldSchema.test.ts"
+      ],
+      "deliverables": [
+        "src/game/types.ts",
+        "src/game/saveSystem.ts",
+        "src/game/livingWorldSchema.test.ts"
+      ],
+      "nonGoals": [
+        "Implementing arena/world/court engines",
+        "Changing existing field semantics",
+        "Editing UI or docs"
+      ]
+    },
+    {
+      "id": "t6",
+      "subject": "Build arena spectacle: live crowd, barker, grade, ceremony, interventions",
+      "description": "Read docs/plans/living-arena/03-design-spec.md in full, plus 01-arena-audit.md and the codebase map. Implement the arena section exactly.\n\nYour write scope (single writer): src/components/CombatArena3D.tsx, src/game/combatEngine.ts, src/game/combatEngine.test.ts, NEW src/game/arenaSpectacleEngine.ts, NEW src/game/arenaSpectacleEngine.test.ts, docs/arena-breeding-gambling.md, and a NEW docs/plans/living-arena/arena-integration-contract.md.\n\nBuild:\n1. A pure, deterministic arena spectacle engine (new file) that owns: per-bout crowd state transitions (fervor + at least one more axis such as bloodlust/patience/boredom); event scoring from combat beats; barker/announcer line selection with deterministic seeding and no back-to-back repeats; post-bout spectacle grade (S/A/B/C or spec equivalent) and purse/fame contribution.\n2. Hook the engine into combatEngine's move/ability/enemy/allies resolution so crowd state evolves from real actions (damage, kills, combos, misses, interventions). Persist per-bout crowd state on CombatState using the fields the integrator added (do not edit types.ts).\n3. CombatArena3D presentation: visible crowd meter/reactions, barker commentary in the fight broadcast, finisher/kill cinematic beat (camera push + crowd surge + VFX) with a prefersReducedMotion fallback, and a victory/defeat ceremony panel with grade, crowd reaction, and purse tally. Keep the existing camera presets, spectacle auto-play, spectator cards, HUD, and software-WebGL throttle intact.\n4. At least three new player interventions during a bout with cost/cooldown that change crowd/outcome (e.g., coin shower, horn/musicians, trapdoor/beast gate). Expose them as OPTIONAL new callbacks on CombatArena3DProps and pure engine functions the integrator can wire from App.tsx; the component must compile and behave when App.tsx has not wired them yet.\n5. In buildCombatOutcome, attach the spectacle grade/data to CombatOutcome using the schema fields (no types.ts edits). Do not change existing purse or lethality semantics beyond the documented spectacle modifier; if numbers in docs/arena-breeding-gambling.md change, update the doc and keep arenaDocParity.test.ts passing.\n6. Tests: deterministic crowd accrual, grade thresholds, purse multiplier, barker no-repeat/determinism, each intervention's cost/effect, reduced-motion path (pure logic), and no regression in existing combatEngine tests. Run `npm run lint` and `npm test` green.\n7. Write docs/plans/living-arena/arena-integration-contract.md listing: new CombatState fields consumed, engine function signatures, new props/callbacks with signatures, App.tsx handler behavior, strategyEngine post-bout hook expectations, and the exact UI DOM/test hooks the E2E can target.\n\nDo NOT edit App.tsx, types.ts, saveSystem.ts, strategyEngine.ts, other feature files, or top-level docs. If you need a type field that does not exist, message the captain instead of editing types.ts.\n\nReply with: changed files, test/lint results, the three intervention names, the grade formula summary, and the integration contract path.",
+      "status": "pending",
+      "assignee": "arena-dev",
+      "dependencies": [
+        "t5"
+      ],
+      "attempt": 0,
+      "createdAt": 1797146560845,
+      "updatedAt": 1797146560845,
+      "kind": "implementation",
+      "objective": "Implement the approved arena spectacle systems: a live per-bout crowd, deterministic barker commentary, finisher drama, a post-bout spectacle grade and ceremony, and at least three player interventions, as tested pure engine code plus CombatArena3D presentation, without breaking existing arena flows or doc parity.",
+      "inScope": [
+        "src/components/CombatArena3D.tsx",
+        "src/game/combatEngine.ts",
+        "src/game/combatEngine.test.ts",
+        "src/game/arenaSpectacleEngine.ts",
+        "src/game/arenaSpectacleEngine.test.ts",
+        "docs/arena-breeding-gambling.md",
+        "docs/plans/living-arena/arena-integration-contract.md"
+      ],
+      "outOfScope": [
+        "src/App.tsx",
+        "src/game/types.ts",
+        "src/game/saveSystem.ts",
+        "src/game/strategyEngine.ts",
+        "src/game/arenaCircuitEngine.ts",
+        "src/components/WorldPulsePanel.tsx",
+        "src/components/CourtPresencePanel.tsx",
+        "DOCUMENTATION.md",
+        "README.md",
+        "docs/*.md except docs/arena-breeding-gambling.md"
+      ],
+      "acceptance": [
+        "A deterministic pure arena spectacle engine exists with unit tests for crowd accrual/decay, event scoring, grade thresholds, purse contribution, barker determinism/no-repeat, and intervention effects.",
+        "CombatArena3D visibly presents the live crowd and barker commentary and plays a kill/finisher cinematic beat with a prefersReducedMotion fallback; existing camera presets, spectacle mode, spectator cards, HUD, and software-WebGL throttling still work.",
+        "A post-bout ceremony panel shows the spectacle grade, crowd reaction, and purse/reward contribution, computed from measured bout data and attached to CombatOutcome via existing schema fields.",
+        "At least three new during-bout interventions have cost/cooldown, change crowd and/or outcome, are exposed through optional component props plus pure functions, and are documented for the integrator.",
+        "Spectator/ridicule lethality, arena demand/circuit behavior, and arena doc-parity numbers remain correct; docs/arena-breeding-gambling.md is updated if any documented number changes.",
+        "`npm run lint` and `npm test` pass; the full existing suite stays green; no central files or other feature files were modified.",
+        "docs/plans/living-arena/arena-integration-contract.md states exact engine signatures, CombatState fields, new optional props, App.tsx handler expectations, and post-bout hook requirements."
+      ],
+      "verify": [
+        "npm run lint",
+        "npm test",
+        "./node_modules/.bin/tsx --test src/game/arenaSpectacleEngine.test.ts"
+      ],
+      "deliverables": [
+        "src/game/arenaSpectacleEngine.ts",
+        "src/game/arenaSpectacleEngine.test.ts",
+        "src/components/CombatArena3D.tsx",
+        "src/game/combatEngine.ts",
+        "docs/arena-breeding-gambling.md",
+        "docs/plans/living-arena/arena-integration-contract.md"
+      ],
+      "nonGoals": [
+        "Editing central files or other feature files",
+        "New dependencies or network/LLM calls",
+        "Changing spectator lethality or existing arena rewards beyond the documented spectacle modifier",
+        "Adding a new theater"
+      ]
+    },
+    {
+      "id": "t7",
+      "subject": "Build nation agency, diplomacy dispatches, and the world-pulse panel",
+      "description": "Read docs/plans/living-arena/03-design-spec.md in full, plus 02-living-world-audit.md and the codebase map. Implement the nations half exactly.\n\nYour write scope (single writer): NEW src/game/worldPulseEngine.ts, NEW src/game/worldPulseEngine.test.ts, NEW src/components/WorldPulsePanel.tsx, NEW docs/plans/living-arena/world-integration-contract.md. Do not edit any other file.\n\nBuild:\n1. A pure, deterministic world-pulse engine: `ensureWorldPulse(campaign)` (pristine/backfill helper), `stepWorldPulse(campaign)` (one cycle of nation decisions), query selectors, and `respondToWorldDispatch(campaign, dispatchId, optionId)` returning `{ campaign, ok, message }` or the spec's signature. Nations choose from at least six archetypes aimed at other nations and/or the player: embassy/courtship, tribute demand, alliance offer, ultimatum/sanctions, espionage accusation, border raid/war declaration, inter-nation war or peace, trade embargo. Decisions derive from stance, stability, regulatory grip, doctrine spread, moral stance, player alignment/reputation, cycle, and a deterministic seed; cap dispatches and expire stale ones; never produce NaN/undefined.\n2. Dispatch model: incoming letters/events with 2-4 response options, each with real costs/benefits and consequences (stance, stability, trade routes, resources/treasury, reputation, rival-faction influence, standing missions). Responses may start follow-up dispatches; some may chain into war/arena opportunities. Store in the shared container fields the integrator added (no types.ts edits).\n3. Inter-nation dynamics: relation/treaty/war records between nations that affect existing trade routes, standing mission generation, and rival factions through pure selectors; expose a compact readable summary.\n4. WorldPulsePanel: a React + Tailwind panel receiving `campaign` and `onCampaignChange` (exact props per spec), showing pending dispatches with options, nation dossiers (stance, attitude, recent actions), relation summary, empty/expired states, and stable DOM test hooks. It must render safely with no new field data (legacy save) and call `onCampaignChange` only with a full valid CampaignState.\n5. Tests in worldPulseEngine.test.ts: determinism across identical inputs/cycle, each archetype reachable, dispatch caps/expiry, every response's consequences, legacy/partial state safety, no NaN, and inter-nation relation effects on trade/missions. Run `npm run lint` and `npm test` green.\n6. Write docs/plans/living-arena/world-integration-contract.md: engine signatures, state fields consumed, panel props, cycle step insertion order, panel mount recommendation (drawer tab), and the exact App.tsx calls the integrator must add.\n\nDo NOT edit App.tsx, types.ts, saveSystem.ts, strategyEngine.ts, other feature files, or top-level docs. If you need a type field that does not exist, message the captain instead of editing types.ts.\n\nReply with: changed files, test/lint results, the six+ action archetypes, the dispatch cap/expiry rules, and the integration contract path.",
+      "status": "pending",
+      "assignee": "world-dev",
+      "dependencies": [
+        "t5"
+      ],
+      "attempt": 0,
+      "createdAt": 1797146560863,
+      "updatedAt": 1797146560863,
+      "kind": "implementation",
+      "objective": "Implement the approved nation-agency system: a deterministic per-cycle world pulse where nations act on each other and the player, dispatches the player answers with real consequences, inter-nation relations that change trade and missions, and a readable world-pulse panel, all in new files with tests.",
+      "inScope": [
+        "src/game/worldPulseEngine.ts",
+        "src/game/worldPulseEngine.test.ts",
+        "src/components/WorldPulsePanel.tsx",
+        "docs/plans/living-arena/world-integration-contract.md"
+      ],
+      "outOfScope": [
+        "src/App.tsx",
+        "src/game/types.ts",
+        "src/game/saveSystem.ts",
+        "src/game/strategyEngine.ts",
+        "src/components/ImperiumWorld3DView.tsx",
+        "src/components/WarTableView.tsx",
+        "src/components/CombatArena3D.tsx",
+        "src/components/CourtPresencePanel.tsx",
+        "docs/*.md",
+        "DOCUMENTATION.md"
+      ],
+      "acceptance": [
+        "A deterministic pure world-pulse engine exists with `ensure`, `step`, response, and selector APIs, at least six nation action archetypes, capped/expiring dispatches, and no NaN/undefined on legacy or partial state.",
+        "Dispatches present 2-4 response options with real costs and consequences across stance, stability, trade, resources/treasury, reputation, rival factions, and standing missions; responses are validated and pure.",
+        "Inter-nation relation/treaty/war records exist and demonstrably affect at least trade routes and/or standing mission generation through tested selectors.",
+        "WorldPulsePanel renders dispatches, options, nation dossiers, and relation summaries from legacy saves, uses stable DOM test hooks, and only emits valid CampaignState via onCampaignChange.",
+        "Unit tests cover determinism, every archetype, caps/expiry, response effects, relation effects, and legacy/partial-state safety; `npm run lint` and `npm test` pass.",
+        "No central files or other feature files were modified; docs/plans/living-arena/world-integration-contract.md documents exact signatures, fields, props, cycle insertion, and App wiring."
+      ],
+      "verify": [
+        "npm run lint",
+        "npm test",
+        "./node_modules/.bin/tsx --test src/game/worldPulseEngine.test.ts"
+      ],
+      "deliverables": [
+        "src/game/worldPulseEngine.ts",
+        "src/game/worldPulseEngine.test.ts",
+        "src/components/WorldPulsePanel.tsx",
+        "docs/plans/living-arena/world-integration-contract.md"
+      ],
+      "nonGoals": [
+        "Editing central files or other feature files",
+        "New dependencies, network, or LLM calls",
+        "Adding a new theater",
+        "3D scene changes (panel + world state only)"
+      ]
+    },
+    {
+      "id": "t8",
+      "subject": "Build character agency, court presence, and the court panel",
+      "description": "Read docs/plans/living-arena/03-design-spec.md in full, plus 02-living-world-audit.md and the codebase map. Implement the characters half exactly.\n\nYour write scope (single writer): NEW src/game/characterAgencyEngine.ts, NEW src/game/characterAgencyEngine.test.ts, NEW src/components/CourtPresencePanel.tsx, NEW docs/plans/living-arena/court-integration-contract.md. Do not edit any other file.\n\nBuild:\n1. A pure, deterministic court-presence engine: `ensureCourtPresence(campaign)`, `stepCourtPresence(campaign)`, selectors, and `respondToCourtEvent(campaign, eventId, optionId)` returning the spec's result shape. Each cycle, named NPCs (autonomous agents, spouse/heirs, rival leaders, gladiators, clients) generate at least six event archetypes: petition/favor, plot/denunciation, rivalry/feud, scandal/gossip, challenge/duel, reconciliation/romance, financial demand, defection. Selection derives from the NPC's disposition axes, recent player actions (alignment, tyranny, ethical score, purges, arena outcomes), existing relationships, and a deterministic seed. Cap active events and expire stale ones; never NaN/undefined.\n2. Response options (2-4) with real consequences: loyalty, psyche, disposition axes, ethics/tyranny, treasury/dinarii, relationship bonds, and follow-up events. Validate costs and fail cleanly.\n3. NPC-NPC bonds: typed relationships (ally, rival, debtor, lover, patron, grudge) that evolve from events and responses; expose a readable dossier selector and make at least one bond affect a later event or outcome.\n4. Cross-hooks: at least one court event can feed the arena (challenge/duel) and at least one can involve a nation/rival faction (defection, extradition, foreign patron), using the shared dispatch/relation fields the integrator added. Do not implement the arena or nation engines; reference their ids/data so the integrator can connect them.\n5. CourtPresencePanel: React + Tailwind, receives `campaign` and `onCampaignChange` per spec, shows participants with existing 2D portraits (getCharacterPortrait), the event text, options with costs, bonds/dossier view, empty/expired states, and stable DOM test hooks. Must render on legacy saves with no new fields.\n6. Tests in characterAgencyEngine.test.ts: determinism, every archetype reachable, caps/expiry, each response's consequences, bond evolution, cross-hook references, legacy/partial-state safety, no NaN. Run `npm run lint` and `npm test` green.\n7. Write docs/plans/living-arena/court-integration-contract.md: engine signatures, state fields consumed, panel props, cycle step insertion order, panel mount recommendation (drawer tab), and the exact App.tsx calls the integrator must add.\n\nDo NOT edit App.tsx, types.ts, saveSystem.ts, strategyEngine.ts, npcDisposition.ts, other feature files, or top-level docs. If you need a type field that does not exist, message the captain instead of editing types.ts.\n\nReply with: changed files, test/lint results, the event archetypes, the bond model summary, cross-hooks, and the integration contract path.",
+      "status": "pending",
+      "assignee": "character-dev",
+      "dependencies": [
+        "t5"
+      ],
+      "attempt": 0,
+      "createdAt": 1797146560905,
+      "updatedAt": 1797146560905,
+      "kind": "implementation",
+      "objective": "Implement the approved character-agency system: named NPCs petition, plot, feud, and test the player each cycle; bonds between NPCs evolve; player responses have real consequences and cross-hooks into arena and national events; plus a readable court panel, all in new files with tests.",
+      "inScope": [
+        "src/game/characterAgencyEngine.ts",
+        "src/game/characterAgencyEngine.test.ts",
+        "src/components/CourtPresencePanel.tsx",
+        "docs/plans/living-arena/court-integration-contract.md"
+      ],
+      "outOfScope": [
+        "src/App.tsx",
+        "src/game/types.ts",
+        "src/game/saveSystem.ts",
+        "src/game/strategyEngine.ts",
+        "src/game/npcDisposition.ts",
+        "src/components/CouncilView.tsx",
+        "src/components/CombatArena3D.tsx",
+        "src/components/WorldPulsePanel.tsx",
+        "docs/*.md",
+        "DOCUMENTATION.md"
+      ],
+      "acceptance": [
+        "A deterministic pure court-presence engine exists with `ensure`, `step`, response, and selector APIs, at least six character event archetypes, capped/expiring events, and no NaN/undefined on legacy or partial state.",
+        "Every event offers 2-4 response options with validated costs and real consequences across loyalty, psyche, disposition, ethics/tyranny, treasury, and relationships; responses are pure and produce follow-ups where specified.",
+        "NPC-NPC bonds are typed, evolve from events/responses, are readable through a dossier selector, and at least one bond measurably affects a later event or outcome.",
+        "At least one court event cross-links to the arena and one to a nation/rival faction using shared ids, without implementing those engines; the contract names the connection points.",
+        "CourtPresencePanel renders events, portraits, options with costs, and bonds from legacy saves, uses stable DOM test hooks, and only emits valid CampaignState via onCampaignChange.",
+        "Unit tests cover determinism, every archetype, caps/expiry, consequences, bond evolution, cross-links, and legacy/partial-state safety; `npm run lint` and `npm test` pass.",
+        "No central files or other feature files were modified; docs/plans/living-arena/court-integration-contract.md documents exact signatures, fields, props, cycle insertion, and App wiring."
+      ],
+      "verify": [
+        "npm run lint",
+        "npm test",
+        "./node_modules/.bin/tsx --test src/game/characterAgencyEngine.test.ts"
+      ],
+      "deliverables": [
+        "src/game/characterAgencyEngine.ts",
+        "src/game/characterAgencyEngine.test.ts",
+        "src/components/CourtPresencePanel.tsx",
+        "docs/plans/living-arena/court-integration-contract.md"
+      ],
+      "nonGoals": [
+        "Editing central files or other feature files",
+        "New dependencies, network, or LLM calls",
+        "Changing existing npcDisposition archetypes or household engines",
+        "Adding a new theater"
+      ]
+    },
+    {
+      "id": "t9",
+      "subject": "Integrate arena spectacle and the living world into the running game",
+      "description": "Read the approved design spec and all three integration contracts:\n- docs/plans/living-arena/03-design-spec.md\n- docs/plans/living-arena/arena-integration-contract.md\n- docs/plans/living-arena/world-integration-contract.md\n- docs/plans/living-arena/court-integration-contract.md\n\nYou are the single writer for the integration. Write scope: src/App.tsx, src/game/strategyEngine.ts, NEW src/components/LivingWorldDrawer.tsx, and, only if a contract requires it, src/game/arenaCircuitEngine.ts. Do NOT edit types.ts or saveSystem.ts (the schema is already done; if a required field is missing, message the captain instead of editing them), feature engines/panels, docs, or demoWalkthrough.ts.\n\nWire:\n1. Cycle pipeline: add `stepWorldPulse` and `stepCourtPresence` calls to advanceGlobalCycle exactly where the design/contracts specify, once per cycle, deterministic order, no double application, and no unintended effect on ending evaluation, cycle digest, or idle dominance rules. Preserve all existing steps.\n2. Living world UI: add a visible HUD entry (near the theater row or Envoy control) with a pending-dispatch badge that opens a `LivingWorldDrawer` modal with Nations and Court tabs. Mount WorldPulsePanel and CourtPresencePanel, pass `campaign` and `onCampaignChange` (setCampaign), handle close/Escape/backdrop click, and keep the existing HUD, stage gating, keyboard shortcuts, and scroll behavior intact. The drawer must render safely before any dispatches exist and on legacy saves.\n3. Arena: pass the new optional CombatArena3D callbacks. Implement App handlers that call the arena engine's pure intervention functions with the documented cost checks, show a toast on failure/success, and play appropriate audio. After the final turn, show the spectacle grade/crowd reaction/reward contribution in BattleSummary and record the grade/fame/crowd in the arena record + chronicle per the contract. Do not change spectator lethality, demand evaluation, or return-theater logic.\n4. Ensure the autosave/debounced save sees the new campaign state (it will, via campaign state) and that load/continue works with an old save via normalizeCampaign.\n5. Keep the live demo walkthrough functional: new HUD elements must not break demo step targeting or the theater router.\n6. Verify: `npm run lint`, `npm test`, `npm run build` all green. Manually inspect the wired paths for missing props, stale closures, and double-applied steps. If feasible, start the dev server briefly on a non-default port and load the app to confirm no runtime crash (do not leave it running).\n7. Write a short integration report at docs/plans/living-arena/04-integration-report.md listing every wiring point (file:line), the commands run, and anything the verifier should exercise.\n\nReply with: changed files, wiring points, commands + exit codes, any contract deviation, and the report path.",
+      "status": "pending",
+      "assignee": "integrator",
+      "dependencies": [
+        "t6",
+        "t7",
+        "t8"
+      ],
+      "attempt": 0,
+      "createdAt": 1797146573823,
+      "updatedAt": 1797146573823,
+      "kind": "integration",
+      "objective": "Wire the arena spectacle, nation agency, and character agency systems into the live game: run their per-cycle steps, mount the living-world drawer and arena callbacks in App.tsx, surface spectacle results in the battle summary and arena record, and keep stage gating, autosave, old saves, and the demo walkthrough intact.",
+      "inScope": [
+        "src/App.tsx",
+        "src/game/strategyEngine.ts",
+        "src/components/LivingWorldDrawer.tsx",
+        "src/game/arenaCircuitEngine.ts",
+        "docs/plans/living-arena/04-integration-report.md"
+      ],
+      "outOfScope": [
+        "src/game/types.ts",
+        "src/game/saveSystem.ts",
+        "src/game/combatEngine.ts",
+        "src/game/arenaSpectacleEngine.ts",
+        "src/game/worldPulseEngine.ts",
+        "src/game/characterAgencyEngine.ts",
+        "src/components/CombatArena3D.tsx",
+        "src/components/WorldPulsePanel.tsx",
+        "src/components/CourtPresencePanel.tsx",
+        "docs/*.md",
+        "DOCUMENTATION.md",
+        "README.md",
+        "src/game/demoWalkthrough.ts"
+      ],
+      "acceptance": [
+        "advanceGlobalCycle runs stepWorldPulse and stepCourtPresence exactly once per cycle in the specified order, with no double application and no regression to endings, cycle digest, idle dominance, or existing cycle steps.",
+        "A HUD entry opens a keyboard-accessible LivingWorldDrawer with Nations and Court tabs, pending-dispatch badge, and close behavior; responses update campaign state; it renders on legacy saves with no dispatches.",
+        "CombatArena3D's new callbacks are wired in App.tsx with cost-checked handlers, toasts, and audio; the battle summary shows spectacle grade/crowd/reward; arena record and chronicle are updated per contract without changing spectator lethality or demand logic.",
+        "Autosave/load and continuing an old save work with the new state; stage gating, theater routing, and the demo walkthrough are intact.",
+        "`npm run lint`, `npm test`, and `npm run build` pass; no types.ts/saveSystem.ts/feature-file edits; docs are left for the docs task.",
+        "docs/plans/living-arena/04-integration-report.md lists every wiring point with file:line, commands, and verifier targets."
+      ],
+      "verify": [
+        "npm run lint",
+        "npm test",
+        "npm run build"
+      ],
+      "deliverables": [
+        "src/App.tsx",
+        "src/game/strategyEngine.ts",
+        "src/components/LivingWorldDrawer.tsx",
+        "docs/plans/living-arena/04-integration-report.md"
+      ],
+      "nonGoals": [
+        "Changing feature engine behavior",
+        "Editing schema, docs, or demo walkthrough",
+        "Adding a new theater",
+        "Starting a long-lived dev server"
+      ]
+    },
+    {
+      "id": "t10",
+      "subject": "Publish living-world and spectacle documentation",
+      "description": "Read the design spec, the three integration contracts, the integration report, and the player-facing mechanics as implemented. Then publish the docs.\n\nYou are the single writer for docs in this task. Write scope: DOCUMENTATION.md, README.md, NEW docs/living-world-and-court.md (and any second guide the design spec requires), docs/gameplay-complete-guide.md, docs/feature-overview-good-and-evil.md, docs/arena-breeding-gambling.md, docs/family-relationships.md.\n\nRequirements:\n1. New guide(s): describe the living-world loop (nations act each cycle, dispatches, responses, relations, consequences) and court presence (character events, bonds, responses, cross-hooks), plus the arena spectacle systems (crowd, barker, grade, ceremony, interventions) if not fully covered in the arena guide. In-fiction, player-facing voice consistent with the Codex.\n2. Register every new docs/*.md in DOCUMENTATION.md's guide directory AND its completeness/feature table, following the existing table structure and Archive Bands. Every docs/*.md must appear; every reference must exist. Exactly one H1 per doc; valid internal links.\n3. Update docs/gameplay-complete-guide.md and docs/feature-overview-good-and-evil.md for the new mechanics where they belong; update docs/arena-breeding-gambling.md only for player-facing arena changes not already updated by the arena implementation. Keep numbers in docs consistent with the engines — doc-parity tests read numbers from markdown.\n4. Do not invent mechanics that are not implemented; quote real function/field behavior. If the implementation deviated from the design spec, document the implementation and note the deviation in the integration report.\n5. Run `npm test` (docs tests + arena doc parity) and `npm run build`; also run the docs-focused tests explicitly. Do not edit source in this task; if you find a doc/code mismatch the code cannot satisfy, file it for the captain instead of silently changing numbers.\n\nReply with: changed docs, test results, any parity mismatch or deviation, and the final guide list.",
+      "status": "pending",
+      "assignee": "integrator",
+      "dependencies": [
+        "t9"
+      ],
+      "attempt": 0,
+      "createdAt": 1797146573858,
+      "updatedAt": 1797146573858,
+      "kind": "integration",
+      "objective": "Publish in-game documentation for the living world and arena spectacle: add the new guide, register it in the master directory and completeness table, update affected guides, and keep every doc-parity and docs test green.",
+      "inScope": [
+        "DOCUMENTATION.md",
+        "README.md",
+        "docs/living-world-and-court.md",
+        "docs/gameplay-complete-guide.md",
+        "docs/feature-overview-good-and-evil.md",
+        "docs/arena-breeding-gambling.md",
+        "docs/family-relationships.md"
+      ],
+      "outOfScope": [
+        "src/**",
+        "tests/**",
+        "package.json"
+      ],
+      "acceptance": [
+        "A new player-facing guide covers the living-world nation loop, court presence, and arena spectacle mechanics accurately; each new docs/*.md is registered in DOCUMENTATION.md's guide directory and completeness table.",
+        "Every docs/*.md file has exactly one H1 and valid internal links; every docs reference in DOCUMENTATION.md/README points to an existing file.",
+        "docs/gameplay-complete-guide.md and docs/feature-overview-good-and-evil.md reflect the new mechanics; docs/arena-breeding-gambling.md stays consistent with arena code and parity tests.",
+        "Documented numbers match the engines; npm test (including docs and arena doc-parity tests) and npm run build pass.",
+        "No source files are edited in this task; any implementation/spec deviation found is reported rather than papered over."
+      ],
+      "verify": [
+        "npm test",
+        "npm run build",
+        "./node_modules/.bin/tsx --test src/game/docs.test.ts src/game/arenaDocParity.test.ts src/game/docParityRegistry.test.ts"
+      ],
+      "deliverables": [
+        "docs/living-world-and-court.md",
+        "DOCUMENTATION.md",
+        "docs/gameplay-complete-guide.md",
+        "docs/feature-overview-good-and-evil.md"
+      ],
+      "nonGoals": [
+        "Editing source code",
+        "Documenting deferred/unimplemented ideas",
+        "Renaming existing guides"
+      ]
+    }
+  ],
+  "taskSeq": 10,
+  "runtimeControl": {
+    "status": "running",
+    "revision": 0,
+    "epoch": 0,
+    "ownerId": "aa37625b-98a1-45e3-bdc5-4780d16168e3",
+    "updatedAt": 1797146503032
+  }
+}

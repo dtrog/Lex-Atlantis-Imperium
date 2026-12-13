@@ -868,6 +868,8 @@ export interface ArenaRecord {
   streak?: number;
   /** 0-100: how tired the mob is of safe, low-spectacle cards. */
   crowdBoredom?: number;
+  /** 0-100: durable fame of your games (distinct from fickle crowdFervor). */
+  arenaFame?: number;
 }
 
 /**
@@ -890,6 +892,268 @@ export interface ImperatorArenaDemand {
   rewardFervor: number;
   suspicionOnFail: number;
   tone: 'glory' | 'monstrous' | 'humiliation' | 'blood';
+}
+
+// ---------------------------------------------------------------------------
+// Living Arena — the show (crowd, spectacle, veredictum)
+// ---------------------------------------------------------------------------
+
+/** The mob's mood during (and after) one bout. */
+export type BoutCrowdVerdictId = 'baying' | 'roaring' | 'watchful' | 'restless' | 'bored';
+
+export interface BoutCrowd {
+  fervor: number; // 0..100
+  boredom: number; // 0..100
+  bloodlust: number; // 0..100
+  peakFervor: number; // 0..100 high-water mark
+  verdict: BoutCrowdVerdictId;
+}
+
+/** The graded quality of a bout, in the Imperium's own scale. */
+export type SpectacleGradeId = 'damnatio' | 'mediocre' | 'good' | 'magnificent' | 'legendary';
+
+export interface SpectacleGrade {
+  spectacle: number; // 0..100
+  grade: SpectacleGradeId;
+  label: string; // 'Damnatio' | 'Mediocre' | 'Good' | 'Magnificent' | 'Legendary'
+  latinLabel: string; // 'DAMNATIO' | 'MEDIOCRIS' | 'BONA' | 'MAGNIFICA' | 'LEGENDARIA'
+  purseMultiplier: number; // 1.00 | 1.10 | 1.20 | 1.28 | 1.35
+  bonusDinarii: number; // round(purse * (multiplier - 1)); 0 on defeat
+  fervorDelta: number; // settlement crowd-fervor delta
+  fameDelta: number; // arenaFame delta
+  boredomDelta: number; // arenaRecord.crowdBoredom delta
+  verdict: BoutCrowdVerdictId;
+  verdictLine: string;
+  imperatorLine: string;
+  crowd: BoutCrowd;
+}
+
+/** The sovereign's hand on the show, once per bout each. */
+export type SpectacleInterventionKind =
+  | 'dose_alcohol'
+  | 'dose_soma'
+  | 'dose_nectar'
+  | 'dose_dust'
+  | 'sabotage_chemical'
+  | 'sabotage_alcohol'
+  | 'sabotage_comfort'
+  | 'unleash_beast'
+  | 'buy_mob';
+
+export interface SpectacleInterventionEntry {
+  kind: SpectacleInterventionKind;
+  turn: number;
+  cost: number; // DA spent (0 for vice supply)
+  note: string; // engine message, shown in the dock and fed to the barker
+}
+
+/** One shared input for the three arena narrative engines. */
+export interface BoutNarrativeInput {
+  combat: CombatState;
+  campaign: CampaignState;
+  events: readonly CombatVisualEvent[];
+  interventions: readonly SpectacleInterventionEntry[];
+  card?: SpectatorBout;
+}
+
+// ---------------------------------------------------------------------------
+// Living Arena — the living world (nations and characters initiate)
+// ---------------------------------------------------------------------------
+
+/** The player's actor id inside pair keys and dispatches. */
+export const WORLD_PLAYER_ACTOR_ID = 'imperium';
+
+export type WorldDispatchSource = 'nation' | 'character';
+export type WorldDispatchStatus = 'pending' | 'accepted' | 'resolved' | 'lapsed';
+export type WorldDispatchKind =
+  | 'tribute_demand'
+  | 'border_raid'
+  | 'inter_nation_war'
+  | 'npc_petition'
+  | 'npc_rivalry'
+  | 'arena_challenge';
+
+export interface WorldParticipant {
+  kind: 'nation' | 'agent';
+  id: string;
+  name: string;
+  role: 'actor' | 'target' | 'third_party';
+}
+
+/**
+ * A declarative consequence bag. The one resolver applies it with clamps;
+ * a normalizer repairs it but never applies it (a repair is not a replay).
+ */
+export interface WorldEffectDelta {
+  nation?: {
+    nationId: string;
+    stance?: NationStance;
+    stability?: number; // delta, clamped 0..100 on apply
+    regulatoryGrip?: number; // delta, clamped 0..100
+  };
+  player?: {
+    dinarii?: number; // delta (may be negative), clamped >= 0 on apply
+    dominance?: number; // delta, clamped 0..100
+    oppositionPower?: number; // delta, clamped 0..100
+    ethicalScore?: number; // delta, clamped -100..100
+    tyranny?: number; // delta on alignment.tyranny
+    shadow?: number; // delta on alignment.shadow
+    imperialSuspicion?: number; // delta, clamped 0..100
+    energyStockpile?: number; // delta, clamped >= 0
+    fortifiedCycles?: number; // SET (never delta) on infrastructureFortifiedCycles
+  };
+  agent?: {
+    agentId: string;
+    loyalty?: number; // delta, clamped 0..100
+    affinity?: number; // delta on relationship.affinity, clamped -100..100
+    psyche?: number; // delta, clamped 0..100
+    favors?: number; // delta on relationship.owedFavors, clamped >= 0
+  };
+  arena?: { crowdFervor?: number }; // delta, clamped 0..100
+  relation?: {
+    aId: string;
+    bId: string;
+    delta?: number;
+    casusBelli?: string | null; // SET
+    declareWar?: boolean; // sets atWarWith/warSinceCycle on both pair keys
+    declarePeace?: boolean; // clears atWarWith on both pair keys
+  };
+  bond?: { aId: string; bId: string; delta: number }; // clamped -100..100
+  /**
+   * Plural records for consequences that move more than one record of a kind
+   * (backing a side in a foreign war, a two-party feud). Normalized, persisted
+   * and applied by the same single resolver as the singular fields above.
+   */
+  nations?: Array<NonNullable<WorldEffectDelta['nation']>>;
+  agents?: Array<NonNullable<WorldEffectDelta['agent']>>;
+  relations?: Array<NonNullable<WorldEffectDelta['relation']>>;
+  bonds?: Array<NonNullable<WorldEffectDelta['bond']>>;
+  commands?: WorldCommand[];
+}
+
+/** The only side-effecting verbs the living-world resolver may execute. */
+export type WorldCommand =
+  | { kind: 'set_trade_route'; nationId: string; active: boolean }
+  | { kind: 'issue_standing_mission'; nationId: string }
+  | { kind: 'launch_arena_bout'; challengeId: string; category: ArenaCategory };
+
+export interface WorldResponse {
+  id: string; // unique inside the dispatch: 'pay' | 'refuse' | 'counter' | …
+  label: string;
+  hint: string; // player-facing one-liner: cost + headline effect
+  requiresDinarii: number; // 0 when free; validated at resolve time, never at render time
+  effects: WorldEffectDelta;
+  outcomeText: string; // appended to briefing-free history + toast
+}
+
+export interface WorldDispatchBase {
+  id: string; // `wd_${cycle}_${seq}_${kind}`
+  cycle: number;
+  expiresCycle: number; // cycle + 2
+  seq: number;
+  source: WorldDispatchSource;
+  actorId: string;
+  actorName: string;
+  title: string;
+  body: string;
+  participants: WorldParticipant[];
+  responses: WorldResponse[]; // 2..4, never empty
+  status: WorldDispatchStatus;
+  chosenResponseId: string | null;
+  resolvedCycle: number | null;
+  consequenceNote: string | null;
+  chainId: string | null; // the dispatch that caused this one
+  linkedMissionId: string | null;
+  linkedRouteIds: string[];
+  seed: number;
+}
+
+export interface TributeDemandPayload {
+  nationId: string;
+  amountDinarii: number;
+}
+
+export interface BorderRaidPayload {
+  nationId: string;
+  targetKind: 'power_plant' | 'data_sanctuary';
+  targetId: string | null;
+  energyLoss: number;
+}
+
+export interface InterNationWarPayload {
+  aggressorId: string;
+  defenderId: string;
+  warId: string;
+}
+
+export interface CitizenPetitionPayload {
+  agentId: string;
+  petitionKind: 'stipend' | 'patronage' | 'mercy' | 'denounce';
+  amountDinarii: number;
+  targetId: string | null;
+}
+
+export interface RivalryPayload {
+  aId: string;
+  bId: string;
+  ask: 'demote' | 'expose' | 'sabotage_mission';
+}
+
+export interface ArenaChallengePayload {
+  challengerAgentId: string | null;
+  challengerName: string;
+  target: 'player' | 'heir' | 'spouse';
+  stakes: 'crowd_favour' | 'purse' | 'honour';
+  category: ArenaCategory;
+}
+
+/** One dispatch, discriminated over `kind`; `payload` is kind-specific. */
+export type WorldDispatch =
+  | (WorldDispatchBase & { kind: 'tribute_demand'; payload: TributeDemandPayload })
+  | (WorldDispatchBase & { kind: 'border_raid'; payload: BorderRaidPayload })
+  | (WorldDispatchBase & { kind: 'inter_nation_war'; payload: InterNationWarPayload })
+  | (WorldDispatchBase & { kind: 'npc_petition'; payload: CitizenPetitionPayload })
+  | (WorldDispatchBase & { kind: 'npc_rivalry'; payload: RivalryPayload })
+  | (WorldDispatchBase & { kind: 'arena_challenge'; payload: ArenaChallengePayload });
+
+export interface NationRelation {
+  pairKey: string; // `${a}|${b}`, ids sorted, player = 'imperium'
+  value: number; // -100..100
+  casusBelli: string | null;
+  atWarWith: string | null; // nation id or null; meaningful for nation↔nation only
+  warSinceCycle: number | null;
+  lastEventCycle: number;
+}
+
+export interface CharacterBond {
+  pairKey: string; // sorted agent ids
+  value: number; // -100..100
+  lastCycle: number;
+}
+
+export interface LivingWorldState {
+  version: 1;
+  seq: number;
+  dispatches: WorldDispatch[];
+  history: WorldDispatch[];
+  relations: NationRelation[];
+  bonds: CharacterBond[];
+  lastStepCycle: number;
+}
+
+/** What App receives when a response must hand control back to a theater. */
+export interface WorldArenaLaunch {
+  challengeId: string;
+  nationId: string;
+  category: ArenaCategory;
+  challengerName: string;
+}
+
+export interface WorldDispatchResult {
+  ok: boolean;
+  state: CampaignState;
+  message: string;
+  launch?: WorldArenaLaunch;
 }
 
 export interface DynastyAncestor {
@@ -1524,6 +1788,10 @@ export interface CombatOutcome {
   spectatorBout?: SpectatorBout;
   /** Arena-circuit purse bonus reported for the settlement log; paid on top of `dinariiEarned` by strategyEngine (never folded in). */
   circuitBonus?: number;
+  /** Graded show quality 0-100 for arena cards; absent on legacy/non-arena outcomes. */
+  spectacle?: number;
+  /** The full grade computed ONCE in App; its numbers are what settlement pays. */
+  spectacleGrade?: SpectacleGrade;
 }
 
 export type CombatVisualEventKind =
@@ -1603,6 +1871,16 @@ export interface CombatState {
   spectatorBout?: SpectatorBout;
   /** Cinematic spectacle: the tactical grid, HUD and AP controls are hidden — watch, like a race. */
   spectacle?: boolean;
+  /** The sovereign's thumbs, once per bout; survives a mid-bout save so it cannot be spent twice. */
+  spectacleVerdict?: 'spare' | 'slay';
+  /**
+   * Mob purchases already made this bout. Durable (unlike the capped `logs`
+   * marker), so evicting 14 log entries cannot re-open a spent `buy_mob` verb;
+   * survives a mid-bout save because the whole combat state is serialized.
+   */
+  spectacleMobBought?: Array<'laurels' | 'chant'>;
+  /** Living-world arena challenge this bout settles (C6). */
+  livingWorldChallengeId?: string;
 }
 
 /** An involuntary fighter sent to the sands for the crowd's ridicule. */
@@ -2280,6 +2558,12 @@ export interface CampaignState {
   arenaRecord?: ArenaRecord;
   /** The Imperator's current demand for the arena circuit (new circuits). */
   imperatorArenaDemand?: ImperatorArenaDemand | null;
+  /**
+   * The living world: nation and character dispatches, pair relations and bonds.
+   * Absent on saves written before this sprint — every reader goes through
+   * `ensureLivingWorld` / `activeWorldDispatches`.
+   */
+  livingWorld?: LivingWorldState;
   polityTick: number;
   endingReached: EndingId | null;
   /** Milestone epilogues already achieved (never terminal). */

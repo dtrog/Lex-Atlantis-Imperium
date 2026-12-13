@@ -32,18 +32,28 @@ import {
   manhattan,
 } from '../game/combatEngine';
 import type {
+  BoutNarrativeInput,
   CampaignState,
   CombatAbility,
   CombatState,
   CombatUnit,
   CombatVisualEvent,
   ElementType,
+  SpectacleGrade,
+  SpectacleInterventionEntry,
   TerrainType,
 } from '../game/types';
 import { CinematicOverlay } from './CinematicOverlay';
 import { ElementIcon, TerrainBadgeIcon } from './GothicIcons';
-import { BOUT_PURSES, BOUT_TITLES } from '../game/combatEngine';
+import { BOUT_PURSES, BOUT_TITLES, buildCombatOutcome } from '../game/combatEngine';
 import { getImperatorMood } from '../game/imperatorTemperament';
+import { VISIBLE_BARKER_LINES, barkerLines } from '../game/arenaBarker';
+import { crowdVerdict, deriveCrowd, stadiumFervor } from '../game/crowdMoodEngine';
+import {
+  SPECTACLE_INTERVENTION_COSTS,
+  spectacleInterventionAvailable,
+  spectacleMobBought,
+} from '../game/spectacleInterventions';
 
 export interface CombatArena3DProps {
   combat: CombatState;
@@ -59,6 +69,15 @@ export interface CombatArena3DProps {
   onConcludeCombat: () => void;
   onSpectacleDose: (substance: 'alcohol' | 'soma' | 'nectar' | 'dust') => void;
   onSpectacleSabotage: (method: 'chemical' | 'alcohol' | 'comfort') => void;
+  /** Accumulated bout event stream, oldest first (App state). Absent ⇒ the feed still opens on card_open. */
+  boutEvents?: CombatVisualEvent[];
+  /** Interventions already applied this bout, newest last. */
+  spectacleLedger?: SpectacleInterventionEntry[];
+  /** Grade computed ONCE by App; the single source of truth for the verdict card. */
+  grade?: SpectacleGrade | null;
+  onSpectacleUnleashBeast?: (beast: 'wolf' | 'lion' | 'chimera') => void;
+  onSpectacleBuyMob?: (kind: 'laurels' | 'chant') => void;
+  onSpectacleVerdict?: (choice: 'spare' | 'slay') => void;
 }
 
 interface ArenaActor {
@@ -148,6 +167,81 @@ const CAMERA_FRAMINGS: Record<
 };
 
 const CLOSE_FOV = 42;
+
+/** The finisher hold: 1.2 s of held breath, skipped under reduced motion / software GL. */
+const FINISHER_HOLD_MS = 1200;
+/** Spectacle prefs live in localStorage only — never in the campaign save. */
+const ARENA_PREFS_KEY = 'lex_atlantis_arena_prefs_v1';
+
+interface ArenaPrefs {
+  paused: boolean;
+  speed: 1 | 2;
+  preset: CameraPreset;
+}
+
+function readArenaPrefs(fallbackPreset: CameraPreset): ArenaPrefs {
+  const fallback: ArenaPrefs = { paused: false, speed: 1, preset: fallbackPreset };
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return fallback;
+    const raw = window.localStorage.getItem(ARENA_PREFS_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<ArenaPrefs>;
+    const preset =
+      parsed.preset === 'tactical' ||
+      parsed.preset === 'close' ||
+      parsed.preset === 'overhead' ||
+      parsed.preset === 'cinematic'
+        ? parsed.preset
+        : fallbackPreset;
+    return { paused: parsed.paused === true, speed: parsed.speed === 2 ? 2 : 1, preset };
+  } catch {
+    return fallback;
+  }
+}
+
+interface CameraPresetBarProps {
+  preset: CameraPreset;
+  onSelect: (preset: CameraPreset) => void;
+  includeCinematic: boolean;
+}
+
+/** One camera bar used by both headers (the tactical bar and the spectacle bill). */
+const CameraPresetBar: React.FC<CameraPresetBarProps> = ({ preset, onSelect, includeCinematic }) => {
+  const presets: Array<[CameraPreset, string]> = [
+    ['tactical', 'Tactical'],
+    ['close', 'Close'],
+    ['overhead', 'Top'],
+    ...(includeCinematic ? ([['cinematic', 'Cinematic']] as Array<[CameraPreset, string]>) : []),
+  ];
+  return (
+    <div className="flex items-center gap-1">
+      {presets.map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          data-testid={`camera-preset-${id}`}
+          data-active={preset === id}
+          onClick={() => onSelect(id)}
+          className={`px-2 py-1 rounded text-[10px] font-mono-num uppercase border ${
+            preset === id
+              ? 'bg-[#261E16] border-[#D4A44A] text-[#F5DBA0]'
+              : 'bg-[#121016] border-[#342C26] text-[#A39887] hover:border-[#6B573C]'
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+};
+
+const BARKER_SPEAKER_CLASS: Record<'praeco' | 'crowd' | 'imperator', string> = {
+  praeco: 'border-[#D4A44A] text-[#F5DBA0]',
+  crowd: 'border-[#3EE8D2] text-[#8CF5E7]',
+  imperator: 'border-[#B83232] text-[#F08E8E]',
+};
+
+const signed = (value: number): string => (value >= 0 ? `+${value}` : `${value}`);
 
 const getTerrainElevation = (terrain?: TerrainType): number =>
   terrain === 'high_ground' ? 0.28 : 0;
@@ -835,6 +929,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   onConcludeCombat,
   onSpectacleDose,
   onSpectacleSabotage,
+  boutEvents,
+  spectacleLedger,
+  grade,
+  onSpectacleUnleashBeast,
+  onSpectacleBuyMob,
+  onSpectacleVerdict,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<SceneCtx | null>(null);
@@ -842,6 +942,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const lastStadiumPhaseRef = useRef<CombatState['phase']>(combat.phase);
   const encounterSigRef = useRef<string>('');
   const staggerTimersRef = useRef<number[]>([]);
+  const finisherHoldRef = useRef<number | null>(null);
+  const lastFinisherSigRef = useRef<string>('');
   const pointerHandlersRef = useRef<{
     clickEnemy: (id: string) => void;
     clickTile: (x: number, y: number) => void;
@@ -857,12 +959,23 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const [moveMode, setMoveMode] = useState<boolean>(false);
   const [hoveredEnemyId, setHoveredEnemyId] = useState<string | null>(null);
   const [logExpanded, setLogExpanded] = useState<boolean>(false);
+  const [chronicleOpen, setChronicleOpen] = useState<boolean>(false);
+  const [holdActive, setHoldActive] = useState<boolean>(false);
+  const [finisherBanner, setFinisherBanner] = useState<boolean>(false);
   // Spectacle cards open on the wide cinematic framing; tactical bouts open on
-  // the raised board framing. OrbitControls still owns the camera afterwards.
-  const [cameraPreset, setCameraPreset] = useState<CameraPreset>(
-    combat.spectacle ? 'cinematic' : 'tactical',
+  // the raised board framing. Pause / speed / preset persist in localStorage.
+  const [arenaPrefs, setArenaPrefs] = useState<ArenaPrefs>(() =>
+    readArenaPrefs(combat.spectacle ? 'cinematic' : 'tactical'),
   );
+  const cameraPreset = arenaPrefs.preset;
+  const paused = arenaPrefs.paused;
+  const speed = arenaPrefs.speed;
   const [webglError, setWebglError] = useState<string | null>(null);
+  // The title card no longer eats the first exchange: auto-play waits for it,
+  // and reduced motion skips it entirely.
+  const [spectacleIntro, setSpectacleIntro] = useState<boolean>(
+    () => Boolean(combat.spectacle) && !prefersReducedMotion(),
+  );
 
   const playerUnits = combat.units.filter((u) => u.faction === 'player' && u.hp > 0);
   const enemyUnits = combat.units.filter((u) => u.faction === 'enemy' && u.hp > 0);
@@ -882,6 +995,24 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const bonuses = useMemo(() => getHeroCombatBonuses(campaign), [campaign]);
   const companionDef =
     AI_COMPANIONS.find((c) => c.id === campaign.profile.companionId) ?? AI_COMPANIONS[0];
+
+  // --- Barker's Box & the mob's mood -----------------------------------------
+  // One narrative input feeds all three derived reads: the praeco's feed, the
+  // crowd meter and the stadium. `boutEvents`/`spectacleLedger` are App state
+  // (transient); absent, the feed opens on card_open and the crowd is seeded.
+  const narrativeInput = useMemo<BoutNarrativeInput>(
+    () => ({
+      combat,
+      campaign,
+      events: boutEvents ?? [],
+      interventions: spectacleLedger ?? [],
+      card: combat.spectatorBout,
+    }),
+    [combat, campaign, boutEvents, spectacleLedger],
+  );
+  const barkerFeed = useMemo(() => barkerLines(narrativeInput), [narrativeInput]);
+  const crowd = useMemo(() => deriveCrowd(narrativeInput), [narrativeInput]);
+  const crowdView = useMemo(() => crowdVerdict(crowd), [crowd]);
 
   const reachableTiles = useMemo(
     () => (selectedUnit && combat.phase === 'player' ? getReachableTiles(selectedUnit, combat) : []),
@@ -925,16 +1056,71 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   // the engine runs the enemy phase and the retinue's own actions. Spectacles
   // hold each turn a beat longer so the crowd can watch — and the sovereign can
   // still dose a fighter or sabotage the opponent before the next exchange.
+  // The card must still resolve unattended: pause, the intro card and the
+  // finisher hold only *delay* the timer, they never cancel it.
   useEffect(() => {
     if (!combat.spectator || combat.phase !== 'player') return;
-    const timer = window.setTimeout(
-      () => {
-        onEndTurn();
-      },
-      combat.spectacle ? 1700 : 1900
-    );
+    if (paused || holdActive || spectacleIntro) return;
+    const beat = Math.round((combat.spectacle ? 1700 : 1900) / speed);
+    const timer = window.setTimeout(() => {
+      onEndTurn();
+    }, beat);
     return () => window.clearTimeout(timer);
-  }, [combat.spectator, combat.phase, combat.turn, combat.spectacle, onEndTurn]);
+  }, [
+    combat.spectator,
+    combat.phase,
+    combat.turn,
+    combat.spectacle,
+    onEndTurn,
+    paused,
+    holdActive,
+    spectacleIntro,
+    speed,
+  ]);
+
+  // Persist the show controls (localStorage only — never campaign state).
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(ARENA_PREFS_KEY, JSON.stringify(arenaPrefs));
+      }
+    } catch {
+      // Storage can be unavailable (private mode); the prefs are a nicety.
+    }
+  }, [arenaPrefs]);
+
+  // The finisher hold: a 1.2 s held breath on a processed defeat event. Skipped
+  // entirely — no hold, no banner — under reduced motion or software WebGL.
+  useEffect(() => {
+    // The finisher hold is a spectacle beat; tactical battles are untouched.
+    if (!combat.spectacle) return;
+    const defeat = (combat.lastActionEvents ?? []).find((event) => event.kind === 'defeat');
+    if (!defeat) return;
+    const signature = `${combat.lastActionSeq ?? 0}:${defeat.id}`;
+    if (lastFinisherSigRef.current === signature) return;
+    lastFinisherSigRef.current = signature;
+    const isSoftwareGl = sceneRef.current?.isSoftwareGl ?? detectSoftwareWebGL();
+    if (prefersReducedMotion() || isSoftwareGl) {
+      setHoldActive(false);
+      setFinisherBanner(false);
+      return;
+    }
+    if (finisherHoldRef.current !== null) window.clearTimeout(finisherHoldRef.current);
+    setHoldActive(true);
+    setFinisherBanner(true);
+    finisherHoldRef.current = window.setTimeout(() => {
+      finisherHoldRef.current = null;
+      setHoldActive(false);
+      setFinisherBanner(false);
+    }, FINISHER_HOLD_MS);
+  }, [combat.lastActionSeq, combat.lastActionEvents, combat.spectacle]);
+
+  useEffect(
+    () => () => {
+      if (finisherHoldRef.current !== null) window.clearTimeout(finisherHoldRef.current);
+    },
+    [],
+  );
 
   const setAbility = useCallback(
     (abilityId: string | null) => {
@@ -1349,17 +1535,29 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   useEffect(() => {
     const ctx = sceneRef.current;
     if (!ctx) return;
+    // The picture and the meter finally agree: a spectacle card drives the
+    // stadium from the folded crowd, the tactical board keeps its own energy.
+    const crowdDriven = Boolean(combat.spectacle || combat.spectatorBout);
     const bloodOnSand = (combat.lastActionEvents ?? []).some(
       (ev) => ev.kind === 'hit' || ev.kind === 'defeat' || (ev.damage ?? 0) > 0,
     );
-    const fervor =
-      (combat.spectacle ? 0.85 : 0.45) +
-      Math.min(0.09, combat.combosTriggered * 0.015) +
-      (bloodOnSand ? 0.05 : 0) +
-      (combat.phase === 'victory' ? 0.08 : 0);
+    const fervor = crowdDriven
+      ? stadiumFervor(crowd)
+      : 0.45 +
+        Math.min(0.09, combat.combosTriggered * 0.015) +
+        (bloodOnSand ? 0.05 : 0) +
+        (combat.phase === 'victory' ? 0.08 : 0);
     ctx.baseFervor = Math.min(1, Math.max(0, fervor));
     ctx.stadium.setCrowdFervor(Math.min(1, ctx.baseFervor + ctx.fervorBoost));
-  }, [combat.spectacle, combat.combosTriggered, combat.phase, combat.lastActionSeq]);
+  }, [
+    combat.spectacle,
+    combat.spectatorBout,
+    combat.combosTriggered,
+    combat.phase,
+    combat.lastActionSeq,
+    combat.spectator,
+    crowd,
+  ]);
 
   useEffect(() => {
     const previous = lastStadiumPhaseRef.current;
@@ -1975,7 +2173,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
 
   // --- Action Handlers ---------------------------------------------------------
   const applyCameraPreset = (preset: CameraPreset) => {
-    setCameraPreset(preset);
+    setArenaPrefs((prefs) => ({ ...prefs, preset }));
     const ctx = sceneRef.current;
     if (!ctx) return;
     if (preset === 'close') {
@@ -2162,11 +2360,24 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           ? 'The crowd winces as your fighter falls — the body is left to the sand, and the Imperator looks away.'
           : 'The sand drinks deep — the Imperator does not flinch.'
         : undefined;
-  const [spectacleIntro, setSpectacleIntro] = useState<boolean>(Boolean(combat.spectacle));
+  // --- Verdict card & showman dock -------------------------------------------
+  const ledger = spectacleLedger ?? [];
+  const purseBase = Math.max(0, buildCombatOutcome(combat, campaign).dinariiEarned);
+  const fameTotal = Math.max(
+    0,
+    Math.min(100, (campaign.arenaRecord?.arenaFame ?? 0) + (grade?.fameDelta ?? 0)),
+  );
+  const verdictGiven = combat.spectacleVerdict === 'spare' || combat.spectacleVerdict === 'slay';
+  const beastAvailability = spectacleInterventionAvailable(campaign, combat, ledger, 'unleash_beast');
+  const mobAvailability = spectacleInterventionAvailable(campaign, combat, ledger, 'buy_mob');
   useEffect(() => {
     if (!combat.spectacle) return;
+    if (prefersReducedMotion()) {
+      setSpectacleIntro(false);
+      return;
+    }
     setSpectacleIntro(true);
-    const timer = window.setTimeout(() => setSpectacleIntro(false), 2200);
+    const timer = window.setTimeout(() => setSpectacleIntro(false), 1200);
     return () => window.clearTimeout(timer);
   }, [combat.spectacle]);
 
@@ -2196,16 +2407,44 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               LETHAL CARD
             </p>
           </div>
-          <span className="font-mono-num text-[11px] text-[#C89B54]">
-            {combat.phase === 'victory' || combat.phase === 'defeat'
-              ? combat.phase === 'victory'
-                ? 'OFFICIAL RESULT — THE CROWD ROARS'
-                : 'OFFICIAL RESULT — THE SAND IS SILENT'
-              : 'SPECTACLE · '}
-            {combat.phase !== 'victory' && combat.phase !== 'defeat' && (
-              <span className="motion-safe:animate-pulse text-[#F08E8E]">LIVE</span>
-            )}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <CameraPresetBar preset={cameraPreset} onSelect={applyCameraPreset} includeCinematic />
+            <button
+              type="button"
+              data-testid="spectacle-pause"
+              data-paused={paused}
+              aria-pressed={paused}
+              onClick={() => setArenaPrefs((prefs) => ({ ...prefs, paused: !prefs.paused }))}
+              className={`px-2 py-1 rounded text-[10px] font-mono-num uppercase border ${
+                paused
+                  ? 'bg-[#261E16] border-[#D4A44A] text-[#F5DBA0]'
+                  : 'bg-[#121016] border-[#342C26] text-[#A39887] hover:border-[#6B573C]'
+              }`}
+            >
+              {paused ? 'Resume' : 'Pause'}
+            </button>
+            <button
+              type="button"
+              data-testid="spectacle-speed"
+              data-speed={speed}
+              onClick={() =>
+                setArenaPrefs((prefs) => ({ ...prefs, speed: prefs.speed === 2 ? 1 : 2 }))
+              }
+              className="px-2 py-1 rounded text-[10px] font-mono-num uppercase border bg-[#121016] border-[#342C26] text-[#C6BAA6] hover:border-[#6B573C]"
+            >
+              {speed}×
+            </button>
+            <span className="font-mono-num text-[11px] text-[#C89B54]">
+              {combat.phase === 'victory' || combat.phase === 'defeat'
+                ? combat.phase === 'victory'
+                  ? 'OFFICIAL RESULT — THE CROWD ROARS'
+                  : 'OFFICIAL RESULT — THE SAND IS SILENT'
+                : 'SPECTACLE · '}
+              {combat.phase !== 'victory' && combat.phase !== 'defeat' && (
+                <span className="motion-safe:animate-pulse text-[#F08E8E]">LIVE</span>
+              )}
+            </span>
+          </div>
         </div>
       )}
       {!showSpectacleHeader && (
@@ -2263,32 +2502,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Camera Presets */}
-          <div className="flex items-center gap-1">
-            {(
-              [
-                ['tactical', 'Tactical'],
-                ['close', 'Close'],
-                ['overhead', 'Top'],
-                ...(combat.spectacle
-                  ? [['cinematic', 'Cinematic'] as [CameraPreset, string]]
-                  : []),
-              ] as Array<[CameraPreset, string]>
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => applyCameraPreset(id)}
-                className={`px-2 py-1 rounded text-[10px] font-mono-num uppercase border ${
-                  cameraPreset === id
-                    ? 'bg-[#261E16] border-[#D4A44A] text-[#F5DBA0]'
-                    : 'bg-[#121016] border-[#342C26] text-[#A39887] hover:border-[#6B573C]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          {/* Camera Presets (shared with the spectacle header) */}
+          <CameraPresetBar
+            preset={cameraPreset}
+            onSelect={applyCameraPreset}
+            includeCinematic={Boolean(combat.spectacle)}
+          />
 
           {/* XP / Level Readout */}
           <div className="bg-[#0B0A0C]/90 border border-[#3B322B] rounded px-2.5 py-1 text-right">
@@ -2370,7 +2589,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             {/* Spectacle bill: the card, the crowd, and the Imperator's mood */}
             {combat.spectacle && (
               <>
-                <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none w-full max-w-3xl px-4 space-y-1 z-10">
+                <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none w-full max-w-3xl px-4 space-y-1 z-10 md:pr-80">
                   <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1.5 font-mono-num text-[11px] text-[#C6BAA6] text-center">
                     {spectacleCard?.title} · {spectacleFighterLine}
                   </div>
@@ -2379,6 +2598,37 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     <div className="font-mono-num text-[10px] text-[#D4A44A] mt-0.5">
                       {spectacleImperatorLine}
                     </div>
+                  </div>
+                  {/* The mob's live meter: three counters, a verdict and a quote */}
+                  <div
+                    data-testid="crowd-meter"
+                    data-fervor={crowd.fervor}
+                    data-boredom={crowd.boredom}
+                    data-bloodlust={crowd.bloodlust}
+                    data-verdict={crowdView.id}
+                    className="bg-[#0B0A0C]/82 border border-[#2B241E] rounded px-3 py-1.5 space-y-1 text-left"
+                  >
+                    <div className="flex items-center justify-between font-mono-num text-[10px] uppercase tracking-wider">
+                      <span className="text-[#F5DBA0]">The Mob · {crowdView.label}</span>
+                      <span className="text-[#8E8476] normal-case tracking-normal truncate max-w-[60%]">
+                        {crowdView.line}
+                      </span>
+                    </div>
+                    {(
+                      [
+                        ['fervor', crowd.fervor, '#D4A44A'],
+                        ['boredom', crowd.boredom, '#8E8476'],
+                        ['bloodlust', crowd.bloodlust, '#B83232'],
+                      ] as Array<[string, number, string]>
+                    ).map(([label, value, color]) => (
+                      <div key={label} className="flex items-center gap-1.5">
+                        <span className="font-mono-num text-[9px] w-14 text-[#A39887] uppercase">{label}</span>
+                        <div className="flex-1 h-1 bg-[#17141C] rounded overflow-hidden">
+                          <div className="h-full" style={{ width: `${value}%`, backgroundColor: color }} />
+                        </div>
+                        <span className="font-mono-num text-[9px] w-6 text-right text-[#C6BAA6]">{value}</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
                 {spectacleIntro && (
@@ -2394,31 +2644,82 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     </div>
                   </div>
                 )}
-              </>
-            )}
-
-            {/* Spectacle live feed: the recent exchanges, so the crowd can follow */}
-            {combat.spectacle && combat.logs.length > 0 && (
-              <div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-xl space-y-1">
-                {combat.logs.slice(0, 5).map((entry) => (
+                {finisherBanner && (
                   <div
-                    key={entry.id}
-                    data-testid="spectacle-log-entry"
-                    className={`bg-[#0B0A0C]/82 border border-[#2B241E] rounded px-2 py-0.5 font-mono-num text-[10px] leading-snug ${
-                      entry.tone === 'combo'
-                        ? 'text-[#F5DBA0]'
-                        : entry.tone === 'warning'
-                          ? 'text-[#F08E8E]'
-                          : entry.tone === 'victory'
-                            ? 'text-[#7CE0C9]'
-                            : 'text-[#C6BAA6]'
-                    }`}
+                    data-testid="finisher-banner"
+                    role="status"
+                    aria-live="polite"
+                    className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
                   >
-                    <span className="text-[#8E8476] mr-1.5">T{entry.turn}</span>
-                    {entry.text}
+                    <span className="font-display text-4xl md:text-6xl tracking-[0.5em] text-[#F5DBA0] drop-shadow-[0_0_18px_rgba(212,164,74,0.55)]">
+                      MORS
+                    </span>
                   </div>
-                ))}
-              </div>
+                )}
+                {/* The Barker's Box: the praeco's curated feed (bottom sheet on narrow) */}
+                <div
+                  data-testid="barker-box"
+                  className="pointer-events-auto absolute inset-x-3 bottom-3 z-20 space-y-1.5 rounded border border-[#3B322B] bg-[#0B0A0C]/90 px-2.5 py-2 md:inset-x-auto md:right-3 md:top-3 md:bottom-auto md:w-80"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-display text-[10px] uppercase tracking-widest text-[#C89B54]">
+                      Barker’s Box
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="spectacle-chronicle-toggle"
+                      aria-expanded={chronicleOpen}
+                      onClick={() => setChronicleOpen((open) => !open)}
+                      className="font-mono-num text-[9px] uppercase tracking-wider text-[#8E8476] hover:text-[#C6BAA6]"
+                    >
+                      Chronicle {chronicleOpen ? '▾' : '▸'}
+                    </button>
+                  </div>
+                  {barkerFeed.length === 0 ? (
+                    <p className="font-mono-num text-[10px] text-[#8E8476]">
+                      The praeco clears his throat…
+                    </p>
+                  ) : (
+                    <div className="space-y-1">
+                      {barkerFeed.slice(-VISIBLE_BARKER_LINES).map((beat) => (
+                        <p
+                          key={beat.id}
+                          data-testid="barker-line"
+                          data-beat={beat.kind}
+                          data-speaker={beat.speaker}
+                          className={`border-l-2 pl-2 font-mono-num text-[10px] leading-snug ${BARKER_SPEAKER_CLASS[beat.speaker]}`}
+                        >
+                          {beat.text}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                  {/* The raw engine log stays mounted, collapsed behind the Chronicle toggle */}
+                  <div
+                    data-testid="spectacle-chronicle"
+                    className={chronicleOpen ? 'space-y-1 border-t border-[#2B241E] pt-1' : 'hidden'}
+                  >
+                    {combat.logs.slice(0, 5).map((entry) => (
+                      <div
+                        key={entry.id}
+                        data-testid="spectacle-log-entry"
+                        className={`font-mono-num text-[10px] leading-snug ${
+                          entry.tone === 'combo'
+                            ? 'text-[#F5DBA0]'
+                            : entry.tone === 'warning'
+                              ? 'text-[#F08E8E]'
+                              : entry.tone === 'victory'
+                                ? 'text-[#7CE0C9]'
+                                : 'text-[#C6BAA6]'
+                        }`}
+                      >
+                        <span className="text-[#8E8476] mr-1.5">T{entry.turn}</span>
+                        {entry.text}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
             )}
 
             {/* Top-left Mode & Attack Preview Pill */}
@@ -2461,7 +2762,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             )}
           </div>
 
-          {/* Spectacle interventions: dose your fighter or sabotage the opponent */}
+          {/* Spectacle interventions: dose own, sabotage theirs, shape the show */}
           {combat.spectacle && combat.phase === 'player' && (
             <div className="px-5 pb-4 space-y-2">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -2476,7 +2777,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     onClick={() => onSpectacleDose(substance)}
                     className="px-2.5 py-1 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-[10px] font-display uppercase hover:bg-[#1B3530] transition-colors"
                   >
-                    {substance}
+                    {substance} · {substance === 'alcohol' ? '25 DA' : 'supply'}
                   </button>
                 ))}
               </div>
@@ -2492,20 +2793,159 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     onClick={() => onSpectacleSabotage(method)}
                     className="px-2.5 py-1 rounded border border-[#7A3030] bg-[#1F1215] text-[#F08E8E] text-[10px] font-display uppercase hover:bg-[#2A181B] transition-colors"
                   >
-                    {method}
+                    {method} · {method === 'comfort' ? '150 DA' : '120 DA'}
                   </button>
                 ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 border-t border-[#2B241E] pt-2">
+                <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#D4A44A] mr-1">
+                  Shape the show:
+                </span>
+                {(['wolf', 'lion', 'chimera'] as const).map((beast) => {
+                  const cost = SPECTACLE_INTERVENTION_COSTS[`unleash_${beast}`];
+                  const blocked = !onSpectacleUnleashBeast
+                    ? 'The sands await an imperial order.'
+                    : (beastAvailability.reason ??
+                      (campaign.dinarii < cost ? `Loosing a ${beast} costs ${cost} DA.` : null));
+                  return (
+                    <button
+                      key={beast}
+                      type="button"
+                      data-testid={`spectacle-unleash-${beast}`}
+                      disabled={Boolean(blocked)}
+                      title={blocked ?? `Loose a ${beast} onto the sand for ${cost} DA — +3 Suspicion, −4 Ethics`}
+                      onClick={() => onSpectacleUnleashBeast?.(beast)}
+                      className="px-2.5 py-1 rounded border border-[#6B4A22] bg-[#221810] text-[#E0B04E] text-[10px] font-display uppercase hover:bg-[#2E2116] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    >
+                      unleash {beast} · {cost} DA
+                    </button>
+                  );
+                })}
+                {(['laurels', 'chant'] as const).map((kind) => {
+                  const cost =
+                    kind === 'laurels'
+                      ? SPECTACLE_INTERVENTION_COSTS.mob_laurels
+                      : SPECTACLE_INTERVENTION_COSTS.mob_chant;
+                  const bought = spectacleMobBought(combat, kind);
+                  const blocked = !onSpectacleBuyMob
+                    ? 'The sands await an imperial order.'
+                    : bought
+                      ? kind === 'laurels'
+                        ? 'The mob has already been wined this bout.'
+                        : 'The mob has already chanted for the house this bout.'
+                      : (mobAvailability.reason ??
+                        (campaign.dinarii < cost ? `The mob costs ${cost} DA.` : null));
+                  return (
+                    <button
+                      key={kind}
+                      type="button"
+                      data-testid={`spectacle-mob-${kind}`}
+                      disabled={Boolean(blocked)}
+                      title={
+                        blocked ??
+                        (kind === 'laurels'
+                          ? 'Scatter laurels: +18 crowd fervor, +4 Ethics'
+                          : 'The mob chants: +1 AP for your fighter, +2 Suspicion')
+                      }
+                      onClick={() => onSpectacleBuyMob?.(kind)}
+                      className="px-2.5 py-1 rounded border border-[#3DA68F] bg-[#102220] text-[#7CE0C9] text-[10px] font-display uppercase hover:bg-[#173029] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    >
+                      mob {kind} · {cost} DA
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
 
-          {/* Spectacle outcome: one action, the sand's verdict */}
+          {/* Spectacle outcome: the verdict card, the thumbs, then one action */}
           {combat.spectacle && (combat.phase === 'victory' || combat.phase === 'defeat') && (
             <div className="px-5 pb-5 flex flex-col items-center gap-2">
-              {spectacleResultLine && (
-                <div className="max-w-2xl text-center">
-                  <div className="font-mono-num text-[11px] text-[#F5DBA0]">{spectacleResultLine}</div>
-                  <div className="font-mono-num text-[10px] text-[#D4A44A] mt-1">{spectacleImperatorLine}</div>
+              {grade ? (
+                <div
+                  data-testid="spectacle-verdict"
+                  data-grade={grade.grade}
+                  data-spectacle={grade.spectacle}
+                  data-purse-bonus={grade.bonusDinarii}
+                  data-verdict={grade.verdict}
+                  className="w-full max-w-2xl rounded-md border border-[#5B4830] bg-[#0B0A0C]/92 px-4 py-3 space-y-2"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="font-display text-lg tracking-[0.3em] text-[#F5DBA0] uppercase">
+                        {grade.latinLabel}
+                      </div>
+                      <div className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54]">
+                        {grade.label} · {grade.verdictLine}
+                      </div>
+                    </div>
+                    <div className="text-right font-mono-num text-[11px] text-[#F5DBA0] space-y-0.5">
+                      <div>
+                        BASE {purseBase} DA ×{grade.purseMultiplier.toFixed(2)} ={' '}
+                        {grade.bonusDinarii > 0 ? `+${grade.bonusDinarii}` : '+0'} DA
+                      </div>
+                      <div className="text-[10px] text-[#C6BAA6]">
+                        Fervor {signed(grade.fervorDelta)} · Fame {signed(grade.fameDelta)} ({fameTotal})
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono-num text-[9px] uppercase tracking-wider text-[#8E8476]">
+                      Spectacle
+                    </span>
+                    <div className="flex-1 h-1.5 bg-[#17141C] rounded overflow-hidden">
+                      <div className="h-full bg-[#D4A44A]" style={{ width: `${grade.spectacle}%` }} />
+                    </div>
+                    <span className="font-mono-num text-[10px] text-[#F5DBA0]">
+                      {grade.spectacle}/100
+                    </span>
+                  </div>
+                  <div className="font-mono-num text-[10px] text-[#D4A44A]">{grade.imperatorLine}</div>
+                  {spectacleResultLine && (
+                    <div className="font-mono-num text-[10px] text-[#C6BAA6]">{spectacleResultLine}</div>
+                  )}
+                </div>
+              ) : (
+                spectacleResultLine && (
+                  <div className="max-w-2xl text-center">
+                    <div className="font-mono-num text-[11px] text-[#F5DBA0]">{spectacleResultLine}</div>
+                    <div className="font-mono-num text-[10px] text-[#D4A44A] mt-1">{spectacleImperatorLine}</div>
+                  </div>
+                )
+              )}
+              {combat.phase === 'victory' && onSpectacleVerdict && (
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54] mr-1">
+                    The Thumbs:
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="spectacle-verdict-spare"
+                    disabled={verdictGiven}
+                    title={
+                      verdictGiven
+                        ? 'The thumbs have already been given.'
+                        : 'Spare the fallen: +4 Ethics, −2 Dominance, −4 Suspicion unless the Imperator is sadistic.'
+                    }
+                    onClick={() => onSpectacleVerdict('spare')}
+                    className="px-3 py-1 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-[10px] font-display uppercase hover:bg-[#1B3530] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  >
+                    spare · +4 ethics
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="spectacle-verdict-slay"
+                    disabled={verdictGiven}
+                    title={
+                      verdictGiven
+                        ? 'The thumbs have already been given.'
+                        : 'Slay the fallen: −6 Ethics, +3 Tyranny, and the body queued for the Libitinarius.'
+                    }
+                    onClick={() => onSpectacleVerdict('slay')}
+                    className="px-3 py-1 rounded border border-[#7A3030] bg-[#1F1215] text-[#F08E8E] text-[10px] font-display uppercase hover:bg-[#2A181B] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  >
+                    slay · −6 ethics
+                  </button>
                 </div>
               )}
               <button

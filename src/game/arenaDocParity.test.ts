@@ -14,6 +14,7 @@ import { test } from 'node:test';
 import { normalizeArenaRecord } from './arenaCircuitEngine';
 import { listRaceEntrants, placeRaceBet, resolveRace, startRace } from './raceEngine';
 import { applyCombatOutcome, createInitialCampaign } from './strategyEngine';
+import { SPECTACLE_GRADES, gradeForSpectacle } from './spectacleGrade';
 import type { CampaignState, CombatOutcome, SpectatorBout } from './types';
 
 const PROFILE = {
@@ -222,4 +223,63 @@ test('the documented Skill Point cadence matches the pre-win parity check', () =
   );
   const engine = readFileSync(join(process.cwd(), 'src/game/strategyEngine.ts'), 'utf8');
   assert.match(engine, /campaign\.gladiatorWins % 2 === 0/, 'the engine awards on a pre-win even counter');
+});
+
+test('the Spectacle Grades table matches SPECTACLE_GRADES band for band (A-6)', () => {
+  const rows = tableRows('Spectacle Grades');
+  assert.equal(rows.length, SPECTACLE_GRADES.length, 'the guide documents every grade');
+
+  for (let i = 0; i < rows.length; i += 1) {
+    const [gradeCell, spectacleCell, multiplierCell, fameCell, fervorCell] = rows[i];
+    const band = SPECTACLE_GRADES[i];
+    assert.equal(
+      gradeCell.replace(/[*`]/g, '').trim().toLowerCase(),
+      band.id,
+      `row ${i + 1} names ${band.id}`
+    );
+    const range = spectacleCell.replace(/`/g, '').trim();
+    const [minRaw, maxRaw] = range.split(/[–—-]/);
+    assert.equal(Number(minRaw), band.min, `${band.id}: documented floor`);
+    assert.equal(Number(maxRaw), band.max, `${band.id}: documented ceiling`);
+    assert.equal(Number(multiplierCell.replace(/[`×\s]/g, '')), band.purseMultiplier, `${band.id}: purse multiplier`);
+    assert.equal(cellNumber(fameCell), band.fameDelta, `${band.id}: fame`);
+    assert.equal(cellNumber(fervorCell), band.fervorDelta, `${band.id}: fervor`);
+    assert.equal(gradeForSpectacle(band.min).grade, band.id, `${band.id}: engine agrees at the floor`);
+    assert.equal(gradeForSpectacle(band.max).grade, band.id, `${band.id}: engine agrees at the ceiling`);
+  }
+});
+
+test('the guide states the graded purse, its cap, the max() floor and the new meters', () => {
+  assert.match(DOC, /\*\*multiplied by its spectacle grade\*\*/, 'the Card Outcomes prose names the graded purse');
+  assert.match(DOC, /×1\.00–×1\.35/, 'the multiplier range is documented');
+  assert.match(DOC, /a legacy outcome without one pays exactly the fixed purse/, 'legacy outcomes keep the fixed purse');
+  assert.match(DOC, /`max\(30 \+ 8 × combos, graded spectacle\)`/, 'the demand ceiling uses max(legacy, graded)');
+  assert.match(DOC, /`arenaFame`/, 'arenaFame is documented');
+  assert.match(DOC, /`arenaRecord\.crowdBoredom`/, 'crowdBoredom is documented');
+});
+
+test('a legacy outcome without a spectacleGrade pays the fixed purse and the legacy fervor (A-9)', () => {
+  const base = midCampaign();
+  const bout: SpectatorBout = {
+    category: 'ludi_asyli',
+    fighter: { kind: 'asylum', id: 'inmate_legacy', name: 'Inmate Legacy' },
+  };
+  const PURSE = 110;
+  const after = applyCombatOutcome(base, cardOutcome(true, bout, PURSE));
+  assert.equal(after.dinarii - base.dinarii, PURSE, 'no grade ⇒ exactly the fixed purse, no bonus');
+  assert.equal(
+    normalizeArenaRecord(after.arenaRecord).crowdFervor - normalizeArenaRecord(base.arenaRecord).crowdFervor,
+    4,
+    'the legacy fervor credit (2 × 0 combos + 4) is unchanged'
+  );
+  assert.equal(
+    normalizeArenaRecord(after.arenaRecord).arenaFame - normalizeArenaRecord(base.arenaRecord).arenaFame,
+    0,
+    'no grade ⇒ no fame delta'
+  );
+  assert.equal(
+    normalizeArenaRecord(after.arenaRecord).crowdBoredom - normalizeArenaRecord(base.arenaRecord).crowdBoredom,
+    0,
+    'no grade ⇒ no boredom delta'
+  );
 });

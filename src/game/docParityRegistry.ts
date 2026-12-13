@@ -187,4 +187,30 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     owner: 'src/game/httpRateLimit.ts',
     note: 'The general tier admits 60/min, the LLM tier 12/min; every /api response carries RateLimit-* headers and POST /api/llm-config is loopback-only.',
   },
+  {
+    id: 'living-world-container-limits',
+    doc: 'docs/living-world-dispatches.md',
+    includes: [
+      '| Unanswered dispatches that stop the planners | `3` |',
+      '| Live dispatches (`pending` + `accepted`) | `8` |',
+      '| Consequence records kept, newest first | `20` |',
+      '| Cycles before an unanswered dispatch lapses | `2` |',
+      '| Dispatches created per cycle (one nation, one character) | `2` |',
+      '| Relation pairs | `64` |',
+      '| Character bonds | `32` |',
+    ],
+    owner: 'src/game/livingWorld/model.ts',
+    note: '`WORLD_LIMITS` bounds the container: 3 unanswered stops the planners, 8 live, 20 history, a 2-cycle expiry, one nation + one character dispatch a cycle, 64 relations, 32 bonds. `DOCUMENTATION.md` §IV restates the same size from the owner guide.',
+  },
+  {
+    id: 'living-world-stage-gates',
+    doc: 'docs/living-world-dispatches.md',
+    includes: [
+      'the first nation dispatch appears at **`magistrate`**',
+      'Citizens may petition from **`citizen`** onward',
+      'Nothing speaks during `vetting`',
+    ],
+    owner: 'src/game/livingWorld/model.ts',
+    note: 'The stage ladder is `WORLD_STAGE_RANK` in the model; the planners enforce it: nations and arena challenges from magistrate, petitions and feuds from citizen, nothing at vetting.',
+  },
 ];

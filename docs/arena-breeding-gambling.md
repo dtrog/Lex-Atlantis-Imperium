@@ -56,9 +56,33 @@ flowchart LR
   - ***The Consort's Duel* (purse 160 DA):** your spouse faces a Retiarius gladiator.
   - ***The Slave Games · Ludi Servorum* (purse 80 DA):** a slave faces a Murmillo champion.
   - These are **lethal**: a loss kills the fighter — they are removed from the realm's roster (a spouse's grievance dies with her) and their body queues for the **Libitinarius** (`recordRemains`); a winner keeps their combat XP. The toll is in the **Card Outcomes** table below.
-  - **The Amphitheatrum Bowl & the Sovereign's Hand:** the duel plays out under the full stagecraft above — the arcaded cavea, banners, braziers, eclipse sky, holographic sand ritual and the Imperator's box all in frame (spectacle bouts open on the wide *Cinematic* camera; `Tactical`, `Close` and `Top` remain in the HUD); the crowd reacts to every clash and the fallen body stays on the sand at the end. While the fight resolves, the sovereign may still intervene as at the track — **dose** the fighter with alcohol or a vice substance (Soma / Nectar / Dust, consuming supply and building addiction, with an overdose risk) or **sabotage** the opponent with chemicals, drink, or a comfort-district distraction (DA cost, `−Ethical Score`, `+Imperial Suspicion`).
+  - **The Amphitheatrum Bowl & the Sovereign's Hand:** the duel plays out under the full stagecraft above — the arcaded cavea, banners, braziers, eclipse sky, holographic sand ritual and the Imperator's box all in frame. Spectacle bouts open on the wide *Cinematic* camera, and the show header now carries the camera presets (`Tactical`, `Close`, `Top`, `Cinematic`), **Pause / Resume** and **`1×` / `2×`** speed — saved to `localStorage` only, never to the campaign. The title card no longer eats the first exchange, and the card still resolves unattended if the sovereign never touches a control. The crowd reacts to every clash — its meter drives the stadium — and the fallen body stays on the sand at the end. While the fight resolves, the sovereign may still intervene as at the track — **dose** the fighter with alcohol or a vice substance (Soma / Nectar / Dust, consuming supply and building addiction, with an overdose risk), **sabotage** the opponent with chemicals, drink, or a comfort-district distraction (DA cost, `−Ethical Score`, `+Imperial Suspicion`), or **shape the show** with the three new showman verbs.
 
-**Card Outcomes (`applyCombatOutcome`, `strategyEngine.ts`):** no spectacle card grants the sovereign XP, loot, or materials. A won card pays its fixed purse and counts as one circuit win (§II.2) but adds no `gladiatorWins`.
+### The Mob Has a Mood — Fervor, Boredom & Bloodlust
+
+The tiers are a live meter, not a backdrop. Three counters ride the sand, each `0–100`:
+
+| Counter | Rises on | Falls on |
+| :--- | :--- | :--- |
+| **Fervor** | damage, flanks, AoE, combos, kills, a loosed beast, a bought mob | healing, movement, damage-free turns |
+| **Boredom** | movement, healing, damage-free exchanges | combos, kills, interventions |
+| **Bloodlust** | combos, kills, a loosed beast, the thumbs-down | the thumbs-up |
+
+The meter opens from the arena record (`25 + crowdFervor / 4` fervor, the durable `crowdBoredom`), and the card itself seeds a little bloodlust: a *Monstrorum* opens at `+14`, a *Venatio* at `+12`, a slave card at `+8`, a Mädchen card at `+6`, while the rooster farce opens `+2` and already `+6` bored. A damage-free exchange is a lull (`−4` fervor, `+6` boredom, `−1` bloodlust); a lone move is milder (`−1` / `+2`). The verdict bands, in order: **Baying** (fervor `≥ 75` and bloodlust `≥ 50`), **Roaring** (fervor `≥ 55`), **Bored** (boredom `≥ 60`), **Restless** (boredom `≥ 40`), otherwise **Watchful**. The stadium's energy is `0.25 + 0.75 × (0.6 × fervor/100 + 0.4 × bloodlust/100)`, so the picture and the meter always agree.
+
+### The Sovereign's Showman Verbs
+
+| Verb | Cost | Effect | Limit |
+| :--- | ---: | :--- | :--- |
+| **Unleash Beast** — wolf / lion / chimera | `180 / 220 / 300 DA` | one hostile beast on an open tile not adjacent to your fighter (`64/15/2`, `88/19/3`, `120/23/5` HP/attack/armor), `+12` fervor, `+4` bloodlust, `+3` Imperial Suspicion, `−4` Ethical Score | once per bout |
+| **Buy the Mob** — laurels | `150 DA` | `+18` fervor, `+4` Ethical Score | once per bout |
+| **Buy the Mob** — chant | `250 DA` | `+1` AP for your first living fighter (clamped at `maxAp`), `+2` Imperial Suspicion, and the live crowd meter rises (`+18` fervour) | once per bout |
+| **The Thumbs** — spare | free | `+4` Ethics, `−2` Dominance, `−4` Imperial Suspicion — **no suspicion relief under a sadistic Imperator**; the crowd cools (`−10` fervor, `−8` bloodlust) | once per bout, at victory only |
+| **The Thumbs** — slay | free | `−6` Ethics, `+3` Tyranny, the fallen body is queued for the *Libitinarius*, and the crowd heats (`+14` fervor, `+6` bloodlust) | once per bout, at victory only |
+
+The thumbs never change *who* died — the sand already decided that — and they never change the combat phase. Every cost is printed on its button, and a disabled button explains itself in its tooltip.
+
+**Card Outcomes (`applyCombatOutcome`, `strategyEngine.ts`):** no spectacle card grants the sovereign XP, loot, or materials. A won card pays its fixed purse **multiplied by its spectacle grade** (×1.00–×1.35, a cap of **`+35 %`**) and counts as one circuit win (§II.2) but adds no `gladiatorWins`. The graded bonus is paid only when the outcome carries a `spectacleGrade`; a legacy outcome without one pays exactly the fixed purse below (and credits the legacy `2 × combos + 4` fervor).
 
 | Card outcome | Purse | Dominance | Ethical Score | Tyranny | Shadow |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -69,6 +93,20 @@ flowchart LR
 | Own fighter (beast, heir, spouse, slave) dies | — | `−2` | `−8` | `+4` | — |
 | Own fighter wins | paid | `+2` | `−4` | — | — |
 
+### Spectacle Grades
+
+The verdict card is read out **before** the card is banked: grade seal, spectacle bar, the purse multiplication and the fame/fervor deltas. The numbers on the card are the numbers settlement pays — the grade is computed once from the bout's event stream, its crowd peak and the sovereign's interventions.
+
+| Spectacle Grades | Spectacle | Purse multiplier | Fame | Fervor |
+| :--- | :---: | :---: | :---: | :---: |
+| **Damnatio** | `0–39` | `×1.00` | `+2` | `−6` |
+| **Mediocre** | `40–59` | `×1.10` | `+4` | `−2` |
+| **Good** | `60–79` | `×1.20` | `+6` | `+4` |
+| **Magnificent** | `80–91` | `×1.28` | `+8` | `+8` |
+| **Legendary** | `92–100` | `×1.35` | `+10` | `+12` |
+
+`spectacle = max(30 + 8 × combos, graded)` on a victory, so the legacy floor and the Imperator demand floor can never regress; a defeat takes the *worse* of the two and pays no bonus, and its card reads **zero** fame, fervor and boredom because settlement credits none of them on a loss (the grade and verdict line still judge the losing show). `bonusDinarii = round(purse × (multiplier − 1))`, never above `35 %` of the purse. `arenaFame` (`0–100`) is the durable fame of your games — distinct from the fickle `crowdFervor` — while `arenaRecord.crowdBoredom` is how tired the mob is of safe cards; the verdict settles both on a victory.
+
 - **True 3D Rigs & Portraits:** Every combatant renders both a 2D portrait (`getCharacterPortrait`) and a distinct 3D rig (`sovereign`, `markus`/`sentinel`/`justiciar`/`logician`, `murmillo`, `retiarius`, `arena_lion` / `household_hound` / `panther` / `dire_wolf` with `beastAppearance` mutations, `spouse`, `heir`).
 - **Tactical Resolution:** Move across reachable 3D tiles, chain elemental primes (`oiled`, `frosted`, `charged`, `corrupted`), invoke **Companion Guidance**, and trigger **Swarm Overwatch** when a task force is deployed.
 - **Standard *Gladiator Games* Rewards:** Victory pays a purse of `dinariiEarned + 85` with the circuit bonus applied, where `dinariiEarned = 230 + 35 × combosTriggered + commissionedBonus`; XP is `120 + 30 × combosTriggered`. A win also grants **`+5` Dominance**, **`+2` Brawling**, **`+1` `gladiatorWins`**, and a Skill Point on every victory whose pre-win `gladiatorWins` counter is even (wins 1, 3, 5, …). (Spectacle cards pay their fixed `BOUT_PURSES` instead — see the card lists and **Card Outcomes** above.)
@@ -76,7 +114,7 @@ flowchart LR
 ### 2. Imperator Demands, Temperament & Humiliation Lore (`imperatorTemperament.ts`)
 
 - **Imperator Demands:** `imperatorWickedness` (`-100` benevolent … `+100` sadistic) drifts from world pressure, not private virtue. Every temperament issues arena demands — a benevolent throne only occasionally and never a monstrous one, a sadistic throne monstrous or humiliating ones (`arenaCircuitEngine.ts`). Fulfilling a demand pays the listed DA purse and cools Imperial Suspicion.
-- **Demand Brackets & Circuit Ranks:** Once the Arena opens at Stage 3, every demand names a bracket the cinematic arena can actually field — the **Beast Hunt**, the **Slave Games**, the **Captive Games**, or **any** card — plus a spectacle floor of at most **`30`**. Every arena victory credits `30 + 8 × combos` spectacle, so **any victory in the named bracket fulfils the demand**; a standard 3D *Gladiator Games* victory is judged as a **Beast Hunt**. The demand's flavour text (a gilded pram, an inbred colossus) describes the spectacle the throne wants but is not checked against the fighter. Win that card and the **Imperator's Purse** is paid, crowd fervour rises, and suspicion cools. A demand stands through the cycle it is issued and the next; still unanswered after that, it expires and suspicion grows. Every arena victory — 3D, Spectator Sands, or cinematic card — also advances the circuit (`Ludi Infima → Ludi Media → Ludi Summa → Ludi Imperiales`): ranks arrive at **3 / 8 / 15** wins and grant **10% / 20% / 35%** purse bonuses (`arenaCircuitEngine.ts`); higher ranks unlock premium armory stock (see §III). *Ludi Cursus* races never advance the circuit.
+- **Demand Brackets & Circuit Ranks:** Once the Arena opens at Stage 3, every demand names a bracket the cinematic arena can actually field — the **Beast Hunt**, the **Slave Games**, the **Captive Games**, or **any** card — plus a spectacle floor of at most **`30`**. Every arena victory credits `max(30 + 8 × combos, graded spectacle)` spectacle (the `30` floor still holds), so **any victory in the named bracket fulfils the demand**; a standard 3D *Gladiator Games* victory is judged as a **Beast Hunt**. The demand's flavour text (a gilded pram, an inbred colossus) describes the spectacle the throne wants but is not checked against the fighter. Win that card and the **Imperator's Purse** is paid, crowd fervour rises, and suspicion cools. A demand stands through the cycle it is issued and the next; still unanswered after that, it expires and suspicion grows. Every arena victory — 3D, Spectator Sands, or cinematic card — also advances the circuit (`Ludi Infima → Ludi Media → Ludi Summa → Ludi Imperiales`): ranks arrive at **3 / 8 / 15** wins and grant **10% / 20% / 35%** purse bonuses (`arenaCircuitEngine.ts`); higher ranks unlock premium armory stock (see §III). *Ludi Cursus* races never advance the circuit.
 - **Humiliation & *Supplicium* Lore:** Items such as `rubber_chicken` (*Ceremonial Rubber Chicken*), `man_dress`, `pacifier_scepter`, `diaper_of_shame`, and `pram_of_the_fallen` remain part of the Amphitheatrum spectacle canon alongside *Supplicium Gallinaceum* (the condemned man dressed in feathers against a battle-fed rooster), *Ludi Asyli*, and *Ludi Unterkind* — inscribing spectacle records and feeding fallen remains to the *Libitinarius*.
 
 ![The Gladiator and the Chicken — The Easy Win Sold to the Tiers](../src/assets/images/lore_poultry_humiliation_gladiator.jpg)
@@ -260,9 +298,12 @@ From the race overlay, the sovereign may intervene personally: **Aid / Nourish /
 | Imperator temperament, demands & circuit ranks | `src/game/imperatorTemperament.ts`, `src/game/arenaCircuitEngine.ts` |
 | Arena weapons, loadouts & circuit-tier gear | `src/game/arenaGear.ts` |
 | Spectacle dosing, sabotage & overdose | `src/game/spectacleInterventions.ts` |
+| Barker's Box (praeco beats & curated lines) | `src/game/arenaBarker.ts` |
+| Crowd mood fold, verdict bands & stadium fervor | `src/game/crowdMoodEngine.ts` |
+| Spectacle grade, graded purse & fame | `src/game/spectacleGrade.ts` |
 | Non-combat five-lane *Ludi Cursus* racing, doping & hazards | `src/game/raceEngine.ts`, `src/components/RaceTrack3D.tsx`, `src/components/raceStage.ts` |
 | Professions of Blood, bloodlust & *Atlantis Mädchen* camps | `src/game/warProfessionEngine.ts`, `src/game/madchenEngine.ts` |
 | Beast genetics, breeding & splicing | `src/game/beastLabEngine.ts`, `src/game/beastArenaEngine.ts` |
-| Unit verification suites | `src/game/combatEngine.test.ts`, `src/game/raceEngine.test.ts`, `src/game/warProfessionEngine.test.ts`, `src/game/madchenEngine.test.ts` |
+| Unit verification suites | `src/game/combatEngine.test.ts`, `src/game/raceEngine.test.ts`, `src/game/warProfessionEngine.test.ts`, `src/game/madchenEngine.test.ts`, `src/game/arenaBarker.test.ts`, `src/game/crowdMoodEngine.test.ts`, `src/game/spectacleGrade.test.ts`, `src/game/spectacleInterventions.test.ts` |
 
 - See also: [`docs/pets-and-beasts.md`](pets-and-beasts.md), [`docs/family-relationships.md`](family-relationships.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/finance-engine.md`](finance-engine.md), [`docs/artwork-gallery.md`](artwork-gallery.md)
