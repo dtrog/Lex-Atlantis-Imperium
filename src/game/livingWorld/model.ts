@@ -17,6 +17,7 @@
  */
 import {
   WORLD_PLAYER_ACTOR_ID,
+  type AllianceOfferPayload,
   type ArenaCategory,
   type ArenaRecord,
   type AutonomousAgent,
@@ -24,6 +25,7 @@ import {
   type CampaignState,
   type CharacterBond,
   type LivingWorldState,
+  type NpcScandalPayload,
   type NationRelation,
   type NationStance,
   type ProgressionStage,
@@ -97,6 +99,8 @@ const DISPATCH_KINDS: ReadonlySet<string> = new Set<WorldDispatchKind>([
   'npc_petition',
   'npc_rivalry',
   'arena_challenge',
+  'alliance_offer',
+  'npc_scandal',
 ]);
 const NATION_STANCES: ReadonlySet<string> = new Set<NationStance>([
   'hostile',
@@ -110,6 +114,7 @@ const PETITION_KINDS: ReadonlySet<string> = new Set(['stipend', 'patronage', 'me
 const RIVALRY_ASKS: ReadonlySet<string> = new Set(['demote', 'expose', 'sabotage_mission']);
 const CHALLENGE_TARGETS: ReadonlySet<string> = new Set(['player', 'heir', 'spouse']);
 const CHALLENGE_STAKES: ReadonlySet<string> = new Set(['crowd_favour', 'purse', 'honour']);
+const ALLIANCE_TERMS: ReadonlySet<string> = new Set(['pact', 'trade', 'tribute']);
 /** Runtime mirror of the `ArenaCategory` union (types.ts has no runtime list). */
 const ARENA_CATEGORIES: ReadonlySet<string> = new Set<ArenaCategory>([
   'beast_venatio',
@@ -450,6 +455,14 @@ function normalizeDispatch(value: unknown): WorldDispatch | null {
       const payload = normalizeArenaChallengePayload(value.payload);
       return payload ? { ...base, kind, payload } : null;
     }
+    case 'alliance_offer': {
+      const payload = normalizeAllianceOfferPayload(value.payload);
+      return payload ? { ...base, kind, payload } : null;
+    }
+    case 'npc_scandal': {
+      const payload = normalizeNpcScandalPayload(value.payload);
+      return payload ? { ...base, kind, payload } : null;
+    }
     default:
       return null;
   }
@@ -584,6 +597,27 @@ function normalizeArenaChallengePayload(value: unknown) {
     target: target as 'player' | 'heir' | 'spouse',
     stakes: stakes as 'crowd_favour' | 'purse' | 'honour',
     category: category as ArenaCategory,
+  };
+}
+
+function normalizeAllianceOfferPayload(value: unknown): AllianceOfferPayload | null {
+  if (!isRawRecord(value)) return null;
+  const nationId = idOr(value.nationId);
+  const terms = idOr(value.terms);
+  if (!nationId || !terms || !ALLIANCE_TERMS.has(terms)) return null;
+  return { nationId, terms: terms as AllianceOfferPayload['terms'] };
+}
+
+function normalizeNpcScandalPayload(value: unknown): NpcScandalPayload | null {
+  if (!isRawRecord(value)) return null;
+  const agentId = idOr(value.agentId);
+  if (!agentId) return null;
+  return {
+    agentId,
+    targetId: nullableString(value.targetId),
+    // A negative or non-finite severity reads as 0 rather than dropping the
+    // dispatch: the plot still happened, it just stings less.
+    severity: clamp(truncOr(value.severity, 0), 0, 100),
   };
 }
 

@@ -11,6 +11,7 @@ import { getFighterCombatStats, FighterKind } from './fighterProgression';
 import { beastAppearance } from './beastLabEngine';
 import { arenaWeaponForFighter } from './arenaGear';
 import { circuitPurseBonus } from './arenaCircuitEngine';
+import { createCrowdDemand, evaluateCrowdDemand } from './crowdDemand';
 import {
   BattlefieldTile,
   CampaignState,
@@ -1980,6 +1981,13 @@ export function createCombatEncounter(
     spectacle: Boolean(options?.spectatorBout),
   };
 
+  // Wave 3: every arena card carries one live crowd demand. The draw happens on
+  // the fully-built state so the card, the crowd record and the deployed units
+  // all feed the deterministic seed; non-arena missions never get one.
+  if (missionType === 'gladiator_games') {
+    state.crowdDemand = createCrowdDemand(campaign, state);
+  }
+
   state.advice = analyzeTacticalBoard(state, campaign.profile.companionId);
   return state;
 }
@@ -2999,6 +3007,18 @@ export function buildCombatOutcome(state: CombatState, campaign: CampaignState):
         )
       : 0;
 
+  // Wave 3: report the live crowd demand for arena cards. The met bonus is paid
+  // by settlement (strategyEngine) on top of `dinariiEarned` — never folded in.
+  const crowdDemand = state.crowdDemand;
+  const isArena = state.missionType === 'gladiator_games' || state.spectator === true;
+  const crowdDemandMet = crowdDemand && isArena ? evaluateCrowdDemand(state).met : undefined;
+  const crowdDemandBonus =
+    crowdDemandMet === undefined || !crowdDemand
+      ? undefined
+      : crowdDemandMet
+        ? crowdDemand.rewardDinarii
+        : 0;
+
   return {
     victory,
     nationId: state.nationId,
@@ -3015,5 +3035,9 @@ export function buildCombatOutcome(state: CombatState, campaign: CampaignState):
     materialsEarned: state.spectator ? {} : materialsEarned,
     spectator: state.spectator ?? false,
     spectatorBout: state.spectatorBout,
+    ...(crowdDemandMet !== undefined ? { crowdDemandMet, crowdDemandBonus } : {}),
+    // The full demand rides along so settlement pays exactly the rewards the
+    // verdict card displayed — it is never folded into `dinariiEarned`.
+    ...(crowdDemand && isArena ? { crowdDemand } : {}),
   };
 }

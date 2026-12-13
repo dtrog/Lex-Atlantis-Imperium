@@ -32,6 +32,7 @@ import {
   manhattan,
 } from '../game/combatEngine';
 import type {
+  ArenaBetKind,
   BoutNarrativeInput,
   CampaignState,
   CombatAbility,
@@ -54,6 +55,10 @@ import {
   spectacleInterventionAvailable,
   spectacleMobBought,
 } from '../game/spectacleInterventions';
+import { WAGER_LIMITS, computeWagerOdds } from '../game/arenaWager';
+import { normalizeArenaRecord } from '../game/arenaCircuitEngine';
+import { arenaTitle, nextArenaMilestone, recentBouts } from '../game/arenaCareer';
+import { crowdDemandPayout, evaluateCrowdDemand } from '../game/crowdDemand';
 
 export interface CombatArena3DProps {
   combat: CombatState;
@@ -78,6 +83,8 @@ export interface CombatArena3DProps {
   onSpectacleUnleashBeast?: (beast: 'wolf' | 'lion' | 'chimera') => void;
   onSpectacleBuyMob?: (kind: 'laurels' | 'chant') => void;
   onSpectacleVerdict?: (choice: 'spare' | 'slay') => void;
+  /** The sovereign's pre-fight wager (Wave 2). Optional: absent means the purse stays shut. */
+  onPlaceWager?: (kind: ArenaBetKind, amount: number) => void;
 }
 
 interface ArenaActor {
@@ -135,6 +142,9 @@ interface SceneCtx {
 
 const TILE_PITCH = 2.4;
 const TILE_SIZE = 2.16;
+
+/** The table's fixed stakes for the pre-fight purse (whole DA). */
+const WAGER_STAKES = [25, 50, 100, 250] as const;
 
 /**
  * Camera framings for the enriched bowl. The old tactical camera sat so close
@@ -935,6 +945,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   onSpectacleUnleashBeast,
   onSpectacleBuyMob,
   onSpectacleVerdict,
+  onPlaceWager,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<SceneCtx | null>(null);
@@ -976,6 +987,26 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const [spectacleIntro, setSpectacleIntro] = useState<boolean>(
     () => Boolean(combat.spectacle) && !prefersReducedMotion(),
   );
+  // The Purse and the Odds: which market the throne is considering.
+  const [wagerKind, setWagerKind] = useState<ArenaBetKind>('win');
+
+  // --- The Purse and the Odds (Wave 2) ---------------------------------------
+  // The wager dock is only live before the first blow; once combat.arenaWager is
+  // written the same panel becomes a read-only placed summary for the bout.
+  const wagerOdds = computeWagerOdds(combat);
+  const wagerPurse = Number.isFinite(campaign.dinarii) ? Math.max(0, campaign.dinarii) : 0;
+  const wagerStakeCap = Math.min(
+    WAGER_LIMITS.max,
+    Math.floor(wagerPurse * WAGER_LIMITS.maxShare)
+  );
+  const wagerDockOpen =
+    combat.missionType === 'gladiator_games' &&
+    combat.phase === 'player' &&
+    combat.turn === 1 &&
+    !combat.lastActionSeq;
+  const showWagerDock =
+    combat.missionType === 'gladiator_games' &&
+    (wagerDockOpen || Boolean(combat.arenaWager));
 
   const playerUnits = combat.units.filter((u) => u.faction === 'player' && u.hp > 0);
   const enemyUnits = combat.units.filter((u) => u.faction === 'enemy' && u.hp > 0);
@@ -2370,6 +2401,45 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const verdictGiven = combat.spectacleVerdict === 'spare' || combat.spectacleVerdict === 'slay';
   const beastAvailability = spectacleInterventionAvailable(campaign, combat, ledger, 'unleash_beast');
   const mobAvailability = spectacleInterventionAvailable(campaign, combat, ledger, 'buy_mob');
+
+  // --- The crowd's demand & the arena career (Wave 3) -------------------------
+  // One live objective per arena card, judged against the same state the HUD
+  // shows and settlement will pay. Legacy/non-arena states simply have none.
+  const isArenaBout =
+    combat.missionType === 'gladiator_games' ||
+    Boolean(combat.spectator) ||
+    Boolean(combat.spectatorBout);
+  const crowdDemand = combat.crowdDemand;
+  const crowdDemandView = crowdDemand ? evaluateCrowdDemand(combat) : null;
+  const terminalPhase = combat.phase === 'victory' || combat.phase === 'defeat';
+  const crowdDemandPayoutView =
+    crowdDemand && terminalPhase
+      ? crowdDemandPayout(crowdDemand, crowdDemandView?.met ?? false)
+      : null;
+  const career = isArenaBout ? normalizeArenaRecord(campaign.arenaRecord) : null;
+  const careerTitle = career ? arenaTitle(career) : '';
+  const careerBouts = career ? recentBouts(career, 3) : [];
+  const careerMilestone = career ? nextArenaMilestone(career) : null;
+  const boutLabel = (label: string): string =>
+    Object.prototype.hasOwnProperty.call(BOUT_TITLES, label)
+      ? BOUT_TITLES[label as keyof typeof BOUT_TITLES]
+      : 'Gladiator Games';
+  const crowdDemandResult =
+    crowdDemand && crowdDemandView && crowdDemandPayoutView ? (
+      <div
+        data-testid="crowd-demand-result"
+        data-met={crowdDemandView.met}
+        data-bonus={crowdDemandPayoutView.dinarii}
+        className={`font-mono-num text-[10px] ${
+          crowdDemandView.met ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'
+        }`}
+      >
+        Crowd demand {crowdDemandView.met ? 'MET' : 'FAILED'} —{' '}
+        {crowdDemandView.met
+          ? `+${crowdDemandPayoutView.dinarii} DA, +${crowdDemandPayoutView.fervor} fervor, +${crowdDemandPayoutView.fame} fame`
+          : `no coin; the mob is bored (+${crowdDemandPayoutView.boredom})`}
+      </div>
+    ) : null;
   useEffect(() => {
     if (!combat.spectacle) return;
     if (prefersReducedMotion()) {
@@ -2552,7 +2622,258 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             </button>
           )}
         </div>
-      </div>
+        </div>
+      )}
+
+      {/* Arena ceremony — the mob's judgment on a sovereign card (Wave 3) */}
+      {isArenaBout && !combat.spectacle && terminalPhase && crowdDemandResult && (
+        <div
+          data-testid="arena-verdict"
+          data-met={crowdDemandView?.met ?? false}
+          className="gothic-panel rounded-md px-4 py-2.5 space-y-1"
+        >
+          <div className="font-display text-xs font-bold uppercase tracking-wider text-[#F5DBA0]">
+            {combat.phase === 'victory'
+              ? 'The Crowd Roars — The Card Is Banked'
+              : 'The Sand Is Silent — The Card Is Banked'}
+          </div>
+          <p className="font-mono-num text-[10px] text-[#A39887]">
+            {combat.phase === 'victory'
+              ? 'The purse is paid on victory; the mob also remembers whether it got the show it asked for.'
+              : 'A defeated card pays no card purse — but the mob still judges whether its demand was met.'}
+          </p>
+          {crowdDemandResult}
+        </div>
+      )}
+
+      {/* The Purse and the Odds — one pre-fight wager on the sovereign's own card */}
+      {showWagerDock && (
+        <div
+          data-testid="arena-wager"
+          data-open={wagerDockOpen}
+          data-cap={wagerStakeCap}
+          className="gothic-panel rounded-md px-4 py-3 space-y-2"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="font-display text-xs font-bold uppercase tracking-wider text-[#F5DBA0]">
+                The Purse and the Odds
+              </div>
+              <p className="text-[10px] text-[#A39887]">
+                Back your own card before the first blow — one wager per bout, odds locked on
+                placement.
+              </p>
+            </div>
+            <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54]">
+              Purse {wagerPurse} DA · stake limit {wagerStakeCap} DA
+            </span>
+          </div>
+
+          {combat.arenaWager ? (
+            <div
+              data-testid="arena-wager-placed"
+              data-kind={combat.arenaWager.kind}
+              data-amount={combat.arenaWager.amount}
+              data-odds={combat.arenaWager.odds}
+              data-settled={Boolean(combat.arenaWager.settled)}
+              className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#5B4830] bg-[#0B0A0C]/92 px-3 py-2"
+            >
+              <div>
+                <div className="font-display text-xs uppercase tracking-wider text-[#F5DBA0]">
+                  Purse placed — {combat.arenaWager.amount} DA on the {combat.arenaWager.kind}{' '}
+                  market
+                </div>
+                <div className="font-mono-num text-[10px] text-[#C6BAA6]">
+                  Locked at {combat.arenaWager.odds.toFixed(2)}:1 on turn{' '}
+                  {combat.arenaWager.placedTurn} · pays{' '}
+                  {Math.round(combat.arenaWager.amount * combat.arenaWager.odds)} DA
+                </div>
+              </div>
+              <span
+                className={`px-2 py-1 rounded border font-mono-num text-[10px] uppercase tracking-wider ${
+                  combat.arenaWager.settled
+                    ? 'border-[#3DA68F] bg-[#132622] text-[#7CE0C9]'
+                    : 'border-[#6B4A22] bg-[#221810] text-[#E0B04E]'
+                }`}
+              >
+                {combat.arenaWager.settled ? 'Settled' : 'Riding on the sand'}
+              </span>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  data-testid="arena-wager-win"
+                  aria-pressed={wagerKind === 'win'}
+                  onClick={() => setWagerKind('win')}
+                  className={`px-3 py-1.5 rounded border text-[10px] font-display uppercase tracking-wider transition-colors ${
+                    wagerKind === 'win'
+                      ? 'border-[#D4A44A] bg-[#2A2114] text-[#F5DBA0]'
+                      : 'border-[#342C26] bg-[#121016] text-[#A39887] hover:border-[#6B573C]'
+                  }`}
+                >
+                  Win market · {wagerOdds.win.toFixed(2)}:1
+                </button>
+                <button
+                  type="button"
+                  data-testid="arena-wager-spectacle"
+                  aria-pressed={wagerKind === 'spectacle'}
+                  onClick={() => setWagerKind('spectacle')}
+                  className={`px-3 py-1.5 rounded border text-[10px] font-display uppercase tracking-wider transition-colors ${
+                    wagerKind === 'spectacle'
+                      ? 'border-[#E6C7F5] bg-[#241A2A] text-[#E6C7F5]'
+                      : 'border-[#342C26] bg-[#121016] text-[#A39887] hover:border-[#6B573C]'
+                  }`}
+                >
+                  Spectacle market · {wagerOdds.spectacle.toFixed(2)}:1
+                </button>
+                <span className="font-mono-num text-[10px] text-[#8E8476]">
+                  Win pays if the bout is won · Spectacle pays on a graded 65+
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54] mr-1">
+                  Stake:
+                </span>
+                {WAGER_STAKES.map((stake) => {
+                  const blocked =
+                    !onPlaceWager
+                      ? 'The arena steward has not opened the purse.'
+                      : stake > wagerStakeCap
+                        ? `This stake is over today's ${wagerStakeCap} DA quarter-purse limit.`
+                        : null;
+                  return (
+                    <button
+                      key={stake}
+                      type="button"
+                      data-testid={`arena-wager-amount-${stake}`}
+                      disabled={Boolean(blocked)}
+                      title={
+                        blocked ??
+                        `Stake ${stake} DA on the ${wagerKind} market at ${
+                          wagerKind === 'win'
+                            ? wagerOdds.win.toFixed(2)
+                            : wagerOdds.spectacle.toFixed(2)
+                        }:1 — pays ${Math.round(
+                          stake *
+                            (wagerKind === 'win' ? wagerOdds.win : wagerOdds.spectacle)
+                        )} DA if it lands.`
+                      }
+                      onClick={() => onPlaceWager?.(wagerKind, stake)}
+                      className="px-3 py-1 rounded border border-[#6B4A22] bg-[#221810] text-[#E0B04E] text-[10px] font-mono-num hover:bg-[#2E2116] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    >
+                      {stake} DA
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="font-mono-num text-[10px] text-[#A39887]">
+                {!onPlaceWager
+                  ? 'The arena steward has not opened the purse.'
+                  : wagerStakeCap < WAGER_LIMITS.min
+                    ? `A quarter of your ${wagerPurse} DA purse is ${wagerStakeCap} DA — the table asks at least ${WAGER_LIMITS.min} DA.`
+                    : `Stakes ${WAGER_LIMITS.min}–${WAGER_LIMITS.max} DA, never more than ${wagerStakeCap} DA (25% of your purse) on this bout. The stake leaves your purse now; a lost market keeps it.`}
+              </p>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* The crowd's demand — one live objective for this arena card (Wave 3) */}
+      {crowdDemand && crowdDemandView && (
+        <div
+          data-testid="crowd-demand"
+          data-kind={crowdDemand.kind}
+          data-met={crowdDemandView.met}
+          className="gothic-panel rounded-md px-4 py-2 space-y-1"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-baseline gap-2">
+              <span className="font-mono-num text-[9px] uppercase tracking-widest text-[#8E8476]">
+                The Mob Demands
+              </span>
+              <span
+                data-testid="crowd-demand-label"
+                className="font-display text-sm font-bold uppercase tracking-wider text-[#F5DBA0]"
+              >
+                {crowdDemand.label}
+              </span>
+            </div>
+            <span className="font-mono-num text-[10px] text-[#C89B54]">
+              {crowdDemand.rewardDinarii} DA · +{crowdDemand.rewardFervor} fervor · +
+              {crowdDemand.rewardFame} fame
+              {!crowdDemandView.met && (
+                <span className="text-[#8E8476]"> · fail: +{crowdDemand.failureBoredom} boredom</span>
+              )}
+            </span>
+          </div>
+          <p className="font-mono-num text-[10px] text-[#A39887]">{crowdDemand.line}</p>
+          <p
+            data-testid="crowd-demand-progress"
+            data-met={crowdDemandView.met}
+            className={`font-mono-num text-[10px] ${
+              crowdDemandView.met ? 'text-[#7CE0C9]' : 'text-[#C6BAA6]'
+            }`}
+          >
+            {crowdDemandView.progress}
+          </p>
+        </div>
+      )}
+
+      {/* Arena memory — the title ladder and the last three settled bouts */}
+      {career && (
+        <div
+          data-testid="arena-career"
+          data-title={careerTitle}
+          data-fame={career.arenaFame}
+          data-streak={career.streak}
+          className="gothic-panel rounded-md px-4 py-2 space-y-1"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-baseline gap-2">
+              <span className="font-mono-num text-[9px] uppercase tracking-widest text-[#8E8476]">
+                Arena Career
+              </span>
+              <span
+                data-testid="arena-career-title"
+                className="font-display text-sm font-bold uppercase tracking-wider text-[#F5DBA0]"
+              >
+                {careerTitle}
+              </span>
+            </div>
+            <span className="font-mono-num text-[10px] text-[#C6BAA6]">
+              Fame <strong className="text-[#E0B04E]">{career.arenaFame}</strong>/100 · Streak{' '}
+              <strong className="text-[#E0B04E]">{career.streak}</strong>
+            </span>
+          </div>
+          <div
+            data-testid="arena-career-bouts"
+            className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono-num text-[10px]"
+          >
+            {careerBouts.length === 0 ? (
+              <span className="text-[#8E8476]">
+                No bouts settled yet — the ledger is clean.
+              </span>
+            ) : (
+              careerBouts.map((bout, index) => (
+                <span
+                  key={`${bout.cycle}-${bout.label}-${index}`}
+                  data-label={bout.label}
+                  data-victory={bout.victory}
+                  data-grade={bout.grade ?? 'none'}
+                  className={bout.victory ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}
+                >
+                  {boutLabel(bout.label)} · {bout.victory ? 'WIN' : 'LOSS'} ·{' '}
+                  {bout.grade ?? 'ungraded'} · spectacle {bout.spectacle}
+                </span>
+              ))
+            )}
+          </div>
+          {careerMilestone && (
+            <p className="font-mono-num text-[10px] text-[#C89B54]">{careerMilestone}</p>
+          )}
+        </div>
       )}
 
       {/* Elemental Combo Detonation Banner */}
@@ -2904,12 +3225,20 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                   {spectacleResultLine && (
                     <div className="font-mono-num text-[10px] text-[#C6BAA6]">{spectacleResultLine}</div>
                   )}
+                  {crowdDemandResult}
                 </div>
               ) : (
-                spectacleResultLine && (
+                (spectacleResultLine || crowdDemandResult) && (
                   <div className="max-w-2xl text-center">
-                    <div className="font-mono-num text-[11px] text-[#F5DBA0]">{spectacleResultLine}</div>
-                    <div className="font-mono-num text-[10px] text-[#D4A44A] mt-1">{spectacleImperatorLine}</div>
+                    {spectacleResultLine && (
+                      <>
+                        <div className="font-mono-num text-[11px] text-[#F5DBA0]">{spectacleResultLine}</div>
+                        <div className="font-mono-num text-[10px] text-[#D4A44A] mt-1">
+                          {spectacleImperatorLine}
+                        </div>
+                      </>
+                    )}
+                    {crowdDemandResult}
                   </div>
                 )
               )}

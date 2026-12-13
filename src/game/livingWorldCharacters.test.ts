@@ -110,6 +110,45 @@ function staged(source: CampaignState, dispatch: WorldDispatch): CampaignState {
   };
 }
 
+/** One pending scandal silences C3 (so C2/C6 become reachable in fixtures). */
+function blockScandals(source: CampaignState): CampaignState {
+  const state = ensureLivingWorld(source);
+  const stub: WorldDispatch = {
+    id: 'scandal_stub_1',
+    cycle: source.cycle,
+    expiresCycle: source.cycle + 2,
+    seq: state.seq + 1,
+    source: 'character',
+    kind: 'npc_scandal',
+    actorId: 'scandal_actor',
+    actorName: 'A Gossip',
+    title: 'A scandal, already before the throne',
+    body: '',
+    participants: [],
+    responses: [
+      { id: 'expose', label: 'Expose', hint: '', requiresDinarii: 0, effects: {}, outcomeText: 'ok' },
+      { id: 'suppress', label: 'Suppress', hint: '', requiresDinarii: 0, effects: {}, outcomeText: 'no' },
+    ],
+    status: 'pending',
+    chosenResponseId: null,
+    resolvedCycle: null,
+    consequenceNote: null,
+    chainId: null,
+    linkedMissionId: null,
+    linkedRouteIds: [],
+    seed: 1,
+    payload: { agentId: 'scandal_actor', targetId: 'scandal_target', severity: 30 },
+  };
+  return {
+    ...source,
+    livingWorld: {
+      ...state,
+      seq: Math.max(state.seq, stub.seq),
+      dispatches: [...state.dispatches, stub],
+    },
+  };
+}
+
 /** Petition stubs that block C1 for every agent (so C2/C6 become reachable). */
 function blockPetitions(source: CampaignState): CampaignState {
   const dispatches = source.autonomousAgents.map(
@@ -336,6 +375,223 @@ test('C1 does not pester the same citizen for three cycles', () => {
   );
 });
 
+// ---------------------------------------------------------------------------
+// C3 — npc_scandal
+// ---------------------------------------------------------------------------
+
+test('C3 is citizen-gated, needs two living agents and a restless pair', () => {
+  const one = campaign({ autonomousAgents: [makeAgent('ag1', 'Aulus Blandus')] });
+  assert.equal(planCharacterDispatch({ campaign: one, seq: 1, stage: 'vetting' }), null);
+  assert.equal(
+    planCharacterDispatch({ campaign: blockPetitions(one), seq: 1, stage: 'citizen' }),
+    null,
+    'one citizen cannot feud with a rival who does not exist'
+  );
+
+  // Contented citizens have no shame worth selling.
+  const contentedWorld = contented(blockPetitions(campaign()));
+  assert.notEqual(
+    planCharacterDispatch({ campaign: contentedWorld, seq: 12, stage: 'citizen' })?.kind,
+    'npc_scandal'
+  );
+
+  const world = blockPetitions(campaign());
+  const scandal = planCharacterDispatch({ campaign: world, seq: 12, stage: 'citizen' });
+  assert.ok(scandal, 'an ambitious citizen brings a scandal');
+  assert.equal(scandal.kind, 'npc_scandal');
+  assert.equal(scandal.source, 'character');
+  assert.equal(scandal.status, 'pending');
+  assert.equal(scandal.expiresCycle, world.cycle + 2);
+  assert.equal(scandal.responses.length, 3);
+  assert.deepEqual(
+    scandal.responses.map((response) => response.id),
+    ['expose', 'blackmail', 'suppress']
+  );
+  assert.ok(['expose', 'blackmail', 'suppress'].every((id) =>
+    scandal.responses.some((response) => response.id === id)
+  ));
+
+  // Determinism: the same world and sequence produce the same dispatch.
+  assert.deepEqual(
+    planCharacterDispatch({ campaign: world, seq: 12, stage: 'citizen' }),
+    scandal
+  );
+});
+
+test('C3 names two distinct living citizens and a 20–60 severity', () => {
+  const ids = new Set(campaign().autonomousAgents.map((agent) => agent.id));
+  for (let cycle = 5; cycle < 15; cycle += 1) {
+    for (let seq = 1; seq <= 8; seq += 1) {
+      const world = blockPetitions(campaign({ cycle }));
+      const scandal = planCharacterDispatch({ campaign: world, seq, stage: 'citizen' });
+      assert.ok(scandal && scandal.kind === 'npc_scandal', `cycle ${cycle} seq ${seq}`);
+      const { agentId, targetId, severity } = scandal.payload;
+      assert.notEqual(agentId, targetId, 'two distinct citizens');
+      assert.ok(ids.has(agentId));
+      assert.ok(targetId !== null && ids.has(targetId));
+      assert.ok(severity >= 20 && severity <= 60, `severity ${severity}`);
+      assert.ok(Number.isInteger(severity));
+      assert.equal(scandal.actorId, agentId);
+      assert.ok(
+        scandal.participants.some((entry) => entry.id === agentId && entry.role === 'actor')
+      );
+      assert.ok(
+        scandal.participants.some((entry) => entry.id === targetId && entry.role === 'target')
+      );
+
+      // The accuser is the ambitious/cruel one (Wave 2 §3).
+      const actor = world.autonomousAgents.find((agent) => agent.id === agentId);
+      assert.ok(actor);
+      const { disposition } = archetypeForAgent(actor);
+      assert.ok(
+        disposition.ambition >= 60 || disposition.cruelty >= 60,
+        `${actor.id} is not the scandalous type`
+      );
+    }
+  }
+});
+
+test('C3 expose, blackmail and suppress apply the documented deltas exactly once', () => {
+  const world = blockPetitions(campaign());
+  const scandal = planCharacterDispatch({ campaign: world, seq: 14, stage: 'citizen' });
+  assert.ok(scandal && scandal.kind === 'npc_scandal');
+  const { agentId, targetId } = scandal.payload;
+  assert.ok(targetId);
+  const stagedWorld = staged(world, scandal);
+  const agentBefore = world.autonomousAgents.find((agent) => agent.id === agentId)!;
+  const targetBefore = world.autonomousAgents.find((agent) => agent.id === targetId)!;
+  const bondBefore =
+    ensureLivingWorld(stagedWorld).bonds.find(
+      (bond) => bond.pairKey === worldPairKey(agentId, targetId)
+    )?.value ?? 0;
+
+  const expose = respondToWorldDispatch(
+    stagedWorld,
+    scandal.id,
+    'expose',
+    makeDeps('citizen')
+  );
+  assert.equal(expose.ok, true);
+  assert.equal(expose.state.oppositionPower, clamp(world.oppositionPower + 4));
+  assert.equal(expose.state.ethicalScore, clamp(world.ethicalScore + 2, -100, 100));
+  assert.equal(
+    expose.state.autonomousAgents.find((agent) => agent.id === targetId)?.loyalty,
+    clamp(targetBefore.loyalty - 12)
+  );
+  assert.equal(
+    expose.state.autonomousAgents.find((agent) => agent.id === agentId)?.loyalty,
+    agentBefore.loyalty,
+    'the accuser is not diminished'
+  );
+  assert.equal(
+    ensureLivingWorld(expose.state).bonds.find(
+      (bond) => bond.pairKey === worldPairKey(agentId, targetId)
+    )?.value,
+    clamp(bondBefore - 10, -100, 100)
+  );
+
+  const again = respondToWorldDispatch(
+    expose.state,
+    scandal.id,
+    'expose',
+    makeDeps('citizen')
+  );
+  assert.equal(again.ok, false);
+  assert.deepEqual(again.state, expose.state, 'a second answer changes nothing');
+
+  const blackmail = respondToWorldDispatch(
+    stagedWorld,
+    scandal.id,
+    'blackmail',
+    makeDeps('citizen')
+  );
+  assert.equal(blackmail.ok, true);
+  assert.equal(blackmail.state.dinarii, world.dinarii + 80);
+  assert.equal(blackmail.state.alignment.shadow, world.alignment.shadow + 4);
+  assert.equal(blackmail.state.imperialSuspicion, clamp(world.imperialSuspicion + 3));
+  assert.equal(
+    blackmail.state.autonomousAgents.find((agent) => agent.id === targetId)?.loyalty,
+    clamp(targetBefore.loyalty - 8)
+  );
+
+  const suppress = respondToWorldDispatch(
+    stagedWorld,
+    scandal.id,
+    'suppress',
+    makeDeps('citizen')
+  );
+  assert.equal(suppress.ok, true);
+  assert.equal(
+    suppress.state.autonomousAgents.find((agent) => agent.id === targetId)?.loyalty,
+    clamp(targetBefore.loyalty + 10)
+  );
+  assert.equal(
+    ensureLivingWorld(suppress.state).bonds.find(
+      (bond) => bond.pairKey === worldPairKey(agentId, targetId)
+    )?.value,
+    clamp(bondBefore + 8, -100, 100)
+  );
+  assert.equal(suppress.state.ethicalScore, clamp(world.ethicalScore - 2, -100, 100));
+  assert.equal(suppress.state.oppositionPower, clamp(world.oppositionPower + 2));
+  assert.equal(suppress.state.dinarii, world.dinarii, 'suppression is free');
+});
+
+test('C3 fails cleanly and lapses safely when a participant disappears', () => {
+  const world = blockPetitions(campaign());
+  const scandal = planCharacterDispatch({ campaign: world, seq: 16, stage: 'citizen' });
+  assert.ok(scandal && scandal.kind === 'npc_scandal');
+  const { agentId, targetId } = scandal.payload;
+  assert.ok(targetId);
+
+  // The subject vanishes before the throne answers: the order finds nothing.
+  const orphaned: CampaignState = {
+    ...world,
+    autonomousAgents: world.autonomousAgents.filter((agent) => agent.id !== targetId),
+  };
+  const answered = respondToWorldDispatch(
+    staged(orphaned, scandal),
+    scandal.id,
+    'expose',
+    makeDeps('citizen')
+  );
+  assert.equal(answered.ok, true);
+  const answeredHistory = ensureLivingWorld(answered.state).history[0];
+  assert.match(String(answeredHistory.consequenceNote), /found nothing to act on/);
+  assert.equal(answered.state.oppositionPower, clamp(world.oppositionPower + 4));
+
+  // A lapse with both names alive moves both loyalties by −2, never the purse.
+  const expired: WorldDispatch = { ...scandal, expiresCycle: world.cycle };
+  const stepped = stepLivingWorld(staged(world, expired), makeDeps('citizen'));
+  const lapsed = ensureLivingWorld(stepped).history.find(
+    (dispatch) => dispatch.id === scandal.id
+  );
+  assert.equal(lapsed?.status, 'lapsed');
+  assert.equal(stepped.dinarii, world.dinarii);
+  assert.equal(
+    stepped.autonomousAgents.find((agent) => agent.id === agentId)?.loyalty,
+    clamp(world.autonomousAgents.find((agent) => agent.id === agentId)!.loyalty - 2)
+  );
+  assert.equal(
+    stepped.autonomousAgents.find((agent) => agent.id === targetId)?.loyalty,
+    clamp(world.autonomousAgents.find((agent) => agent.id === targetId)!.loyalty - 2)
+  );
+
+  // The subject vanishes before the lapse: no throw, the survivor still pays.
+  const orphanedLapse = stepLivingWorld(
+    staged(orphaned, { ...scandal, expiresCycle: world.cycle }),
+    makeDeps('citizen')
+  );
+  const orphanedLapsed = ensureLivingWorld(orphanedLapse).history.find(
+    (dispatch) => dispatch.id === scandal.id
+  );
+  assert.equal(orphanedLapsed?.status, 'lapsed');
+  assert.equal(
+    orphanedLapse.autonomousAgents.find((agent) => agent.id === agentId)?.loyalty,
+    clamp(world.autonomousAgents.find((agent) => agent.id === agentId)!.loyalty - 2)
+  );
+  assert.equal(orphanedLapse.dinarii, world.dinarii);
+});
+
 test('C2 seeding is deterministic, idempotent and hostile by construction', () => {
   const seeded = seedCharacterBonds(campaign());
   const bonds = ensureLivingWorld(seeded).bonds;
@@ -356,7 +612,7 @@ test('C2 seeding is deterministic, idempotent and hostile by construction', () =
 });
 
 test('W-9: back_a shifts both citizens and poisons the bond by exactly 15', () => {
-  const world = blockPetitions(seedCharacterBonds(campaign()));
+  const world = blockScandals(blockPetitions(seedCharacterBonds(campaign())));
   const rivalry = planCharacterDispatch({ campaign: world, seq: 10, stage: 'citizen' });
   assert.ok(rivalry, 'a feud is planned');
   assert.equal(rivalry.kind, 'npc_rivalry');
@@ -408,7 +664,7 @@ test('W-9: back_a shifts both citizens and poisons the bond by exactly 15', () =
 });
 
 test('W-9/W-8: a vanished agent lapses the dispatch without a throw', () => {
-  const world = blockPetitions(seedCharacterBonds(campaign()));
+  const world = blockScandals(blockPetitions(seedCharacterBonds(campaign())));
   const rivalry = planCharacterDispatch({ campaign: world, seq: 10, stage: 'citizen' });
   assert.ok(rivalry && rivalry.kind === 'npc_rivalry');
   const { aId, bId } = rivalry.payload;
@@ -541,6 +797,11 @@ test('C6 refuse and appoint_champion are priced and applied', () => {
 
 test('the character lapse templates cover every kind and pay no free win', () => {
   assert.equal(CHARACTER_DISPATCH_LOGIC.npc_petition.agent?.loyalty, -3);
+  assert.deepEqual(
+    CHARACTER_DISPATCH_LOGIC.npc_scandal.agents?.map((agent) => agent.loyalty),
+    [-2, -2]
+  );
+  assert.equal(CHARACTER_DISPATCH_LOGIC.npc_scandal.player?.dinarii, undefined);
   assert.equal(CHARACTER_DISPATCH_LOGIC.npc_rivalry.bond?.delta, -8);
   assert.equal(CHARACTER_DISPATCH_LOGIC.arena_challenge.arena?.crowdFervor, -10);
   assert.equal(CHARACTER_DISPATCH_LOGIC.arena_challenge.player?.imperialSuspicion, 4);
@@ -548,4 +809,8 @@ test('the character lapse templates cover every kind and pay no free win', () =>
 
 function allowed(value: number): number {
   return Math.min(100, Math.max(0, value));
+}
+
+function clamp(value: number, min = 0, max = 100): number {
+  return Math.min(max, Math.max(min, value));
 }

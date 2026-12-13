@@ -113,7 +113,7 @@ export const WorldDispatchInbox: React.FC<WorldDispatchInboxProps> = ({
       />
       <aside
         role="dialog"
-        aria-modal="false"
+        aria-modal="true"
         aria-labelledby="world-inbox-title"
         className="fixed inset-y-0 right-0 z-[60] flex w-full max-w-md flex-col border-l border-[#6E5327] bg-[#0B0910]/98 text-[#E8E0D0] shadow-[0_0_60px_rgba(224,176,78,0.16)]"
         data-testid="world-inbox"

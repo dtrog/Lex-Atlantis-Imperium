@@ -69,6 +69,7 @@ import {
   spectacleVerdict,
 } from './game/spectacleInterventions';
 import { gradeBout } from './game/spectacleGrade';
+import { placeArenaWager, settleArenaWager } from './game/arenaWager';
 import {
   activeWorldDispatches,
   pendingWorldDispatchCount,
@@ -267,6 +268,7 @@ import {
 import {
   ActiveTheater,
   ArchitectProposal,
+  ArenaBetKind,
   ArenaWeaponId,
   AutonomousMissionKind,
   CampaignState,
@@ -722,6 +724,12 @@ export default function App() {
     }
     setCampaign(createInitialCampaign(profile));
     setCombat(null);
+    // F5: transient bout telemetry is per-campaign, never inherited by the next
+    // dynasty. The ledger feeds the barker/crowd meter and the world inbox is
+    // chrome, so both must be cleared alongside the campaign swap.
+    setBoutEvents([]);
+    setSpectacleLedger([]);
+    setWorldInboxOpen(false);
     setTheater('polity');
     setSandboxContinued(false);
     setScreen('playing');
@@ -1151,6 +1159,29 @@ export default function App() {
     setCombat(afterAllies);
   }, [combat, campaign, appendBoutEvents]);
 
+  /**
+   * Back the sovereign's own card before the first blow. Only the gladiator
+   * games accept a purse; `placeArenaWager` owns every gate (mission, phase,
+   * turn, first action, one wager, stake limits) and deducts the stake exactly
+   * once. The wager rides on `CombatState.arenaWager`, so a mid-bout save
+   * cannot place or settle twice.
+   */
+  const handlePlaceWager = useCallback(
+    (kind: ArenaBetKind, amount: number) => {
+      if (!combat) return;
+      const res = placeArenaWager(campaign, combat, kind, amount);
+      if (!res.ok) {
+        showToast(res.message);
+        return;
+      }
+      audioEngine.playSealStamp();
+      setCampaign(res.campaign);
+      setCombat(res.combat);
+      showToast(res.message);
+    },
+    [combat, campaign, showToast]
+  );
+
   const handleConcludeCombat = useCallback(() => {
     if (!combat) return;
     const outcome = buildCombatOutcome(combat, campaign);
@@ -1179,6 +1210,15 @@ export default function App() {
         spectacle: graded.spectacle ?? 0,
       });
     }
+    // The purse settles exactly once, after every other payout and before the
+    // summary diff, so `dinariiEarned` includes the wager payout. The engine
+    // guards `arenaWager.settled`, so a re-fired conclusion cannot pay twice.
+    let wagerMessage: string | null = null;
+    if (combat.arenaWager) {
+      const settledWager = settleArenaWager(next, combat, graded, spectacleGrade);
+      next = settledWager.campaign;
+      wagerMessage = settledWager.message;
+    }
     if (outcome.victory && ['siege', 'assassination', 'brawl'].includes(combat.missionType)) {
       next = capturePrisoner(next, outcome.nationId, combat.missionType as Prisoner['source']);
     }
@@ -1200,7 +1240,8 @@ export default function App() {
     setSpectacleLedger([]);
     setCombat(null);
     setTheater(returnTheater);
-  }, [combat, campaign, spectacleGrade]);
+    if (wagerMessage) showToast(wagerMessage);
+  }, [combat, campaign, spectacleGrade, showToast]);
 
   const handleSpectacleDose = useCallback(
     (substance: 'alcohol' | 'soma' | 'nectar' | 'dust') => {
@@ -3164,6 +3205,7 @@ export default function App() {
             }}
             onEndTurn={handleEndCombatTurn}
             onConcludeCombat={handleConcludeCombat}
+            onPlaceWager={handlePlaceWager}
             onSpectacleDose={handleSpectacleDose}
             onSpectacleSabotage={handleSpectacleSabotage}
             boutEvents={boutEvents}

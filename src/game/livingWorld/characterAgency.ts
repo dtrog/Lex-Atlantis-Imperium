@@ -1,9 +1,11 @@
 /**
- * Character agency — the three verbs a named citizen may initiate toward the
- * throne (spec §2.1 W3, §5.2):
+ * Character agency — the four verbs a named citizen may initiate toward the
+ * throne (spec §2.1 W3, §5.2, Wave 2 §3):
  *
  * - **C1 `npc_petition`** — a named citizen asks for a stipend, patronage,
  *   mercy or a denunciation; the ask is drawn from their disposition archetype.
+ * - **C3 `npc_scandal`** — an ambitious or cruel citizen brings a rival's
+ *   shame to the throne; the throne may expose, blackmail or suppress it.
  * - **C2 `npc_rivalry`** — two named citizens hate each other; the throne may
  *   back a side, mediate, or expose the feud. The bond persists.
  * - **C6 `arena_challenge`** — a champion calls the throne (or its heir/spouse)
@@ -160,6 +162,31 @@ const CHALLENGE_TARGETS: Record<ArenaTarget, string> = {
   spouse: 'the consort',
 };
 
+const SCANDAL_TITLES = [
+  'A Scandal in the Court',
+  '{actor} Brings a Name to the Throne',
+  'Whispers Against {target}',
+];
+const SCANDAL_BODIES = [
+  '{actor} lays a dossier before the throne. {target} has been seen where no honest clerk should be, and the story would sell well in the forum.',
+  '{actor} speaks quietly of {target}\'s private arrangements — coin, bodies, or both — and asks what the throne intends to do with the knowledge.',
+  'A sealed packet from {actor}: {target}\'s shame, documented. The court puts its severity at {amount}.',
+];
+const SCANDAL_REPLIES = {
+  expose:
+    'The scandal is read aloud in the forum. {target} is ruined in public, and the throne is praised for its severity.',
+  blackmail:
+    'The throne keeps the packet and sends a quiet bill to {target}. The coin arrives. The knowledge stays.',
+  suppress:
+    'The packet is burned. {target} learns who saved them, and the court learns that shame can be bought.',
+};
+/** "A citizen with ambition/cruelty leans into a rival's scandal" (Wave 2 §3). */
+const SCANDAL_AMBITION_FLOOR = 60;
+const SCANDAL_CRUELTY_FLOOR = 60;
+/** The target must be genuinely vulnerable, or there is nothing to expose. */
+const SCANDAL_TARGET_AFFINITY_CEILING = 30;
+const SCANDAL_TARGET_LOYALTY_CEILING = 60;
+
 export interface PlanCharacterDispatchArgs {
   campaign: CampaignState;
   /** The sequence number the dispatch will be created with. */
@@ -168,9 +195,9 @@ export interface PlanCharacterDispatchArgs {
 }
 
 /**
- * The C1 → C2 → C6 ladder: the first eligible character action wins, at most
- * one per call. Citizens may petition from `citizen`; an arena challenge needs
- * `magistrate` (spec §5.2, §13.2 #9).
+ * The C1 → C3 → C2 → C6 ladder: the first eligible character action wins, at
+ * most one per call. Citizens may petition or bring a scandal from `citizen`;
+ * an arena challenge needs `magistrate` (spec §5.2, §13.2 #9).
  */
 export function planCharacterDispatch(
   args: PlanCharacterDispatchArgs
@@ -183,6 +210,7 @@ export function planCharacterDispatch(
   const seq = Math.max(1, Math.trunc(finite(args.seq, 1)));
   return (
     planCitizenPetition(campaign, cycle, seq) ??
+    planCourtScandal(campaign, cycle, seq) ??
     planRivalry(campaign, cycle, seq) ??
     planArenaChallenge(campaign, cycle, seq, stage)
   );
@@ -378,6 +406,165 @@ function petitionTarget(
     return rival ? { id: rival.id, name: rival.name } : { id: null, name: '' };
   }
   return { id: null, name: '' };
+}
+
+// ---------------------------------------------------------------------------
+// C3 — npc_scandal
+// ---------------------------------------------------------------------------
+
+/** One ordered (accuser, subject) pair, chosen deterministically. */
+interface ScandalPair {
+  actor: AutonomousAgent;
+  target: AutonomousAgent;
+}
+
+/**
+ * An ambitious or cruel citizen brings a rival's scandal to the throne (Wave 2
+ * §3). Two distinct living agents are picked deterministically — the actor
+ * must lean ambitious/cruel (`npcDisposition`), the target must be genuinely
+ * vulnerable (low affinity or shaky loyalty), and the pair must not already be
+ * current. `severity` is `20–60` from the pair's own seed.
+ *
+ * A pending scandal silences the planner (one story at a time), mirroring the
+ * petition cooldown. The response deltas are documented in the dispatch hints.
+ */
+function planCourtScandal(campaign: CampaignState, cycle: number, seq: number): WorldDispatch | null {
+  const agents = agentList(campaign).sort((a, b) => a.id.localeCompare(b.id));
+  if (agents.length < 2) return null;
+  if (pendingScandal(campaign)) return null;
+
+  const actors = agents.filter((agent) => leansTowardScandal(agent));
+  const pairs: ScandalPair[] = [];
+  for (const actor of actors) {
+    for (const target of agents) {
+      if (target.id === actor.id) continue;
+      if (!isScandalTarget(target)) continue;
+      if (scandalPairBlocked(campaign, actor.id, target.id, cycle)) continue;
+      pairs.push({ actor, target });
+    }
+  }
+  if (pairs.length === 0) return null;
+
+  const poolSeed = worldDispatchSeed(
+    'npc_scandal',
+    cycle,
+    seq,
+    pairs.map((pair) => `${pair.actor.id}|${pair.target.id}`).join(',')
+  );
+  const choice = pairs[poolIndex(poolSeed, pairs.length)];
+  if (!choice) return null;
+  const { actor, target } = choice;
+  const seed = worldDispatchSeed('npc_scandal', cycle, seq, `${actor.id}|${target.id}`);
+  const severity = 20 + (seed % 41);
+  const slots = {
+    actor: actor.name,
+    target: target.name,
+    amount: String(severity),
+    ask: '',
+    category: '',
+    stakes: '',
+  };
+
+  const responses: WorldResponse[] = [
+    {
+      id: 'expose',
+      label: 'Expose the scandal',
+      hint: `Free · opposition +4 · ethical score +2 · ${target.name} loyalty −12 · bond −10`,
+      requiresDinarii: 0,
+      effects: withExtraEffects(
+        {
+          player: { oppositionPower: 4, ethicalScore: 2 },
+          bond: { aId: actor.id, bId: target.id, delta: -10 },
+        },
+        { agents: [{ agentId: target.id, loyalty: -12 }] }
+      ),
+      outcomeText: format(SCANDAL_REPLIES.expose, slots),
+    },
+    {
+      id: 'blackmail',
+      label: 'Blackmail the subject',
+      hint: 'Free · +80 DA · shadow +4 · imperial suspicion +3 · target loyalty −8',
+      requiresDinarii: 0,
+      effects: withExtraEffects(
+        { player: { dinarii: 80, shadow: 4, imperialSuspicion: 3 } },
+        { agents: [{ agentId: target.id, loyalty: -8 }] }
+      ),
+      outcomeText: format(SCANDAL_REPLIES.blackmail, slots),
+    },
+    {
+      id: 'suppress',
+      label: 'Suppress the story',
+      hint: 'Free · target loyalty +10 · bond +8 · ethical score −2 · opposition +2',
+      requiresDinarii: 0,
+      effects: withExtraEffects(
+        {
+          player: { ethicalScore: -2, oppositionPower: 2 },
+          bond: { aId: actor.id, bId: target.id, delta: 8 },
+        },
+        { agents: [{ agentId: target.id, loyalty: 10 }] }
+      ),
+      outcomeText: format(SCANDAL_REPLIES.suppress, slots),
+    },
+  ];
+
+  return buildDispatch({
+    kind: 'npc_scandal',
+    cycle,
+    seq,
+    seed,
+    source: 'character',
+    actorId: actor.id,
+    actorName: actor.name,
+    title: format(pickFromPool(SCANDAL_TITLES, seed, SCANDAL_TITLES[0] ?? ''), slots),
+    body: format(pickFromPool(SCANDAL_BODIES, seed >>> 3, SCANDAL_BODIES[0] ?? ''), slots),
+    participants: [
+      { kind: 'agent', id: actor.id, name: actor.name, role: 'actor' },
+      { kind: 'agent', id: target.id, name: target.name, role: 'target' },
+    ],
+    responses,
+    payload: { agentId: actor.id, targetId: target.id, severity },
+    linkedRouteIds: [],
+  });
+}
+
+/** "ambition/cruelty leans into a scandal" — the acting citizen's disposition. */
+function leansTowardScandal(agent: AutonomousAgent): boolean {
+  const { disposition } = archetypeForAgent(agent);
+  return (
+    finite(disposition.ambition, 0) >= SCANDAL_AMBITION_FLOOR ||
+    finite(disposition.cruelty, 0) >= SCANDAL_CRUELTY_FLOOR
+  );
+}
+
+/** A target with high affinity and firm loyalty has no story worth selling. */
+function isScandalTarget(agent: AutonomousAgent): boolean {
+  return (
+    finite(agent.relationship?.affinity, 0) < SCANDAL_TARGET_AFFINITY_CEILING ||
+    finite(agent.loyalty, 0) < SCANDAL_TARGET_LOYALTY_CEILING
+  );
+}
+
+/** One story at a time: a live scandal keeps the rest of the court quiet. */
+function pendingScandal(campaign: CampaignState): boolean {
+  return ensureLivingWorld(campaign).dispatches.some(
+    (dispatch) => dispatch.kind === 'npc_scandal' && dispatch.status === 'pending'
+  );
+}
+
+/** The same pair does not repeat within three cycles (like a petition). */
+function scandalPairBlocked(
+  campaign: CampaignState,
+  actorId: string,
+  targetId: string,
+  cycle: number
+): boolean {
+  const state = ensureLivingWorld(campaign);
+  const pairKey = worldPairKey(actorId, targetId);
+  const blocked = (dispatch: WorldDispatch): boolean =>
+    dispatch.kind === 'npc_scandal' &&
+    worldPairKey(dispatch.payload.agentId, dispatch.payload.targetId ?? '') === pairKey &&
+    (dispatch.resolvedCycle ?? dispatch.cycle) > cycle - 3;
+  return state.dispatches.some(blocked) || state.history.some(blocked);
 }
 
 // ---------------------------------------------------------------------------
@@ -663,11 +850,19 @@ export function stepCharacterBonds(campaign: CampaignState): CampaignState {
  * refuse-tier penalty — never a free win.
  */
 export const CHARACTER_DISPATCH_LOGIC: Record<
-  'npc_petition' | 'npc_rivalry' | 'arena_challenge',
+  'npc_petition' | 'npc_scandal' | 'npc_rivalry' | 'arena_challenge',
   WorldEffectDelta
 > = {
   npc_petition: {
     agent: { agentId: '', loyalty: -3 },
+  },
+  npc_scandal: {
+    // Both names carry the stain when the throne says nothing: actor and
+    // subject lose 2 loyalty. Lapse never touches dinarii (Wave 2 §3).
+    agents: [
+      { agentId: '', loyalty: -2 },
+      { agentId: '', loyalty: -2 },
+    ],
   },
   npc_rivalry: {
     agent: { agentId: '', loyalty: -3 },

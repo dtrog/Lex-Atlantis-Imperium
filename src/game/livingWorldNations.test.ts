@@ -10,6 +10,9 @@ import {
 } from './livingWorld/model';
 import {
   applyWarDeclaration,
+  isNationTradeBlockedByWar,
+  isTradeRouteBlockedByWar,
+  latestWarBacking,
   NATION_DISPATCH_LOGIC,
   planNationDispatch,
   seedNationRelations,
@@ -106,6 +109,34 @@ function hostileCampaign(overrides: Partial<CampaignState> = {}): CampaignState 
     })),
     ...overrides,
   };
+}
+
+/**
+ * A friendly, unaligned, unhurried court: N1 is ineligible (neutral, cheap,
+ * shaky) and the throne already enjoys +40 standing with the first nation, so
+ * an alliance offer is the next eligible verb.
+ */
+function allianceCampaign(overrides: Partial<CampaignState> = {}): CampaignState {
+  const base = quietCampaign(overrides);
+  const nation = base.nations[0];
+  assert.ok(nation);
+  const withStanding = applyWorldEffects(
+    base,
+    { relation: { aId: nation.id, bId: 'imperium', delta: 40 } },
+    DEFAULT_LIVING_WORLD_DEPS,
+    'fixture'
+  );
+  return { ...withStanding, ...overrides };
+}
+
+function relationValue(campaign: CampaignState, nationId: string): number | undefined {
+  return ensureLivingWorld(campaign).relations.find(
+    (relation) => relation.pairKey === worldPairKey(nationId, 'imperium')
+  )?.value;
+}
+
+function allowed(value: number): number {
+  return Math.min(100, Math.max(0, value));
 }
 
 function staged(campaign: CampaignState, dispatch: WorldDispatch): CampaignState {
@@ -226,6 +257,248 @@ test('N1 tributes are affordable, and each answer moves what the guide says', ()
     )?.value,
     4
   );
+});
+
+test('N3: an alliance offer is gated by stage, stance, standing and a clean slate', () => {
+  const campaign = allianceCampaign();
+  const nationId = campaign.nations[0].id;
+  const offer = findDispatch(
+    campaign,
+    'magistrate',
+    (dispatch) => dispatch.kind === 'alliance_offer'
+  );
+  assert.ok(offer && offer.kind === 'alliance_offer', 'a friendly court proposes a pact');
+  assert.equal(offer.source, 'nation');
+  assert.equal(offer.actorId, nationId);
+  assert.equal(offer.payload.nationId, nationId);
+  assert.ok(['pact', 'trade', 'tribute'].includes(offer.payload.terms));
+  assert.equal(offer.responses.length, 3);
+  assert.deepEqual(
+    offer.responses.map((response) => response.id),
+    ['accept', 'decline', 'counter']
+  );
+  assert.equal(offer.expiresCycle, campaign.cycle + 2);
+  assert.ok(offer.title.length > 0 && offer.body.length > 0);
+  assert.ok(offer.participants.some((entry) => entry.id === 'imperium'));
+
+  // Determinism: the same campaign and sequence produce the same offer.
+  assert.deepEqual(
+    planNationDispatch({ campaign, seq: offer.seq, stage: 'magistrate' }),
+    offer
+  );
+
+  // Stage gate: nations do not propose pacts before the magistrate tier.
+  assert.equal(planNationDispatch({ campaign, seq: offer.seq, stage: 'citizen' }), null);
+  assert.equal(planNationDispatch({ campaign, seq: offer.seq, stage: 'vetting' }), null);
+
+  // Stance gate: never hostile, already allied or subjugated.
+  for (const stance of ['hostile', 'allied', 'subjugated'] as const) {
+    const variant = quietCampaign();
+    const variantNation = variant.nations[0];
+    assert.ok(variantNation);
+    const withStanding = applyWorldEffects(
+      { ...variant, nations: variant.nations.map((n) => (n.id === variantNation.id ? { ...n, stance } : n)) },
+      { relation: { aId: variantNation.id, bId: 'imperium', delta: 40 } },
+      DEFAULT_LIVING_WORLD_DEPS,
+      'fixture'
+    );
+    for (let seq = 1; seq <= 60; seq += 1) {
+      assert.notEqual(
+        planNationDispatch({ campaign: withStanding, seq, stage: 'magistrate' })?.kind,
+        'alliance_offer',
+        `no offer from a ${stance} court`
+      );
+    }
+  }
+
+  // Standing gate: +19 is not enough.
+  const low = applyWorldEffects(
+    quietCampaign(),
+    { relation: { aId: nationId, bId: 'imperium', delta: 19 } },
+    DEFAULT_LIVING_WORLD_DEPS,
+    'fixture'
+  );
+  assert.equal(relationValue(low, nationId), 19);
+  for (let seq = 1; seq <= 60; seq += 1) {
+    assert.notEqual(
+      planNationDispatch({ campaign: low, seq, stage: 'magistrate' })?.kind,
+      'alliance_offer'
+    );
+  }
+
+  // A court at war with the throne never offers an alliance.
+  const atWar = applyWorldEffects(
+    campaign,
+    { relation: { aId: nationId, bId: 'imperium', delta: 0, declareWar: true } },
+    DEFAULT_LIVING_WORLD_DEPS,
+    'fixture'
+  );
+  for (let seq = 1; seq <= 60; seq += 1) {
+    assert.notEqual(
+      planNationDispatch({ campaign: atWar, seq, stage: 'magistrate' })?.kind,
+      'alliance_offer'
+    );
+  }
+
+  // A pending offer silences the planner for that nation.
+  const pending = staged(campaign, offer);
+  for (let seq = 1; seq <= 60; seq += 1) {
+    assert.notEqual(
+      planNationDispatch({ campaign: pending, seq, stage: 'magistrate' })?.kind,
+      'alliance_offer'
+    );
+  }
+});
+
+test('N3 accept, decline and counter each move what the guide says, once', () => {
+  const campaign = allianceCampaign({ dinarii: 900 });
+  const offer = findDispatch(
+    campaign,
+    'magistrate',
+    (dispatch) => dispatch.kind === 'alliance_offer'
+  );
+  assert.ok(offer && offer.kind === 'alliance_offer');
+  const nationId = offer.payload.nationId;
+  const nationBefore = campaign.nations.find((nation) => nation.id === nationId);
+  assert.ok(nationBefore);
+  const standingBefore = relationValue(campaign, nationId);
+  assert.equal(standingBefore, 40);
+
+  const accept = respondToWorldDispatch(
+    staged(campaign, offer),
+    offer.id,
+    'accept',
+    makeDeps('magistrate')
+  );
+  assert.equal(accept.ok, true);
+  assert.equal(accept.state.dinarii, 900 - 200);
+  assert.equal(
+    accept.state.nations.find((nation) => nation.id === nationId)?.stance,
+    'allied'
+  );
+  assert.equal(relationValue(accept.state, nationId), 40 + 15);
+  assert.equal(accept.state.oppositionPower, allowed(campaign.oppositionPower - 3));
+  const acceptAgain = respondToWorldDispatch(
+    accept.state,
+    offer.id,
+    'accept',
+    makeDeps('magistrate')
+  );
+  assert.equal(acceptAgain.ok, false);
+  assert.deepEqual(acceptAgain.state, accept.state, 'the pact is sworn exactly once');
+
+  const decline = respondToWorldDispatch(
+    staged(campaign, offer),
+    offer.id,
+    'decline',
+    makeDeps('magistrate')
+  );
+  assert.equal(decline.ok, true);
+  assert.equal(decline.state.dinarii, 900, 'a refusal is free');
+  assert.equal(relationValue(decline.state, nationId), 40 - 8);
+  assert.equal(
+    decline.state.nations.find((nation) => nation.id === nationId)?.stability,
+    allowed(nationBefore.stability - 2)
+  );
+  assert.equal(
+    decline.state.nations.find((nation) => nation.id === nationId)?.stance,
+    'neutral',
+    'no stance change on a refusal'
+  );
+
+  const counter = respondToWorldDispatch(
+    staged(campaign, offer),
+    offer.id,
+    'counter',
+    makeDeps('magistrate')
+  );
+  assert.equal(counter.ok, true);
+  assert.equal(counter.state.dinarii, 900 - 120);
+  assert.equal(relationValue(counter.state, nationId), 40 + 8);
+  assert.equal(
+    counter.state.nations.find((nation) => nation.id === nationId)?.stance,
+    'neutral',
+    'a counter keeps the court unaligned'
+  );
+  assert.equal(
+    ensureLivingWorld(counter.state).history[0].chosenResponseId,
+    'counter'
+  );
+});
+
+test('N3 counter chains one linked tribute demand on the next step', () => {
+  const campaign = allianceCampaign({ dinarii: 900 });
+  const offer = findDispatch(
+    campaign,
+    'magistrate',
+    (dispatch) => dispatch.kind === 'alliance_offer'
+  );
+  assert.ok(offer && offer.kind === 'alliance_offer');
+  const counter = respondToWorldDispatch(
+    staged(campaign, offer),
+    offer.id,
+    'counter',
+    makeDeps('magistrate')
+  );
+  assert.equal(counter.ok, true);
+
+  const nextCycle: CampaignState = { ...counter.state, cycle: counter.state.cycle + 1 };
+  const planned = planNationDispatch({ campaign: nextCycle, seq: 1, stage: 'magistrate' });
+  assert.ok(planned, 'the follow-up is planned');
+  assert.equal(planned.kind, 'tribute_demand');
+  assert.equal(planned.chainId, offer.id, 'the follow-up records the dispatch that caused it');
+  if (planned.kind === 'tribute_demand') {
+    assert.equal(planned.payload.nationId, offer.payload.nationId);
+    assert.ok(planned.payload.amountDinarii >= 60 && planned.payload.amountDinarii <= 180);
+  }
+  assert.equal(planned.responses.length, 3);
+  assert.deepEqual(
+    planNationDispatch({ campaign: nextCycle, seq: 1, stage: 'magistrate' }),
+    planned,
+    'the chained plan is deterministic'
+  );
+
+  // The step materializes exactly one chained record.
+  const stepped = stepLivingWorld(nextCycle, makeDeps('magistrate'));
+  const chained = [...ensureLivingWorld(stepped).dispatches, ...ensureLivingWorld(stepped).history].filter(
+    (dispatch) => dispatch.chainId === offer.id
+  );
+  assert.equal(chained.length, 1);
+  assert.equal(chained[0].kind, 'tribute_demand');
+  assert.equal(chained[0].source, 'nation');
+
+  // The parent never chains twice, even across later cycles.
+  const later = stepLivingWorld({ ...stepped, cycle: stepped.cycle + 1 }, makeDeps('magistrate'));
+  const chainedLater = [...ensureLivingWorld(later).dispatches, ...ensureLivingWorld(later).history].filter(
+    (dispatch) => dispatch.chainId === offer.id
+  );
+  assert.equal(chainedLater.length, 1, 'the chain is never replayed');
+});
+
+test('N3 lapse costs 5 standing, no treasury and no stance change', () => {
+  const campaign = allianceCampaign({ dinarii: 900 });
+  const offer = findDispatch(
+    campaign,
+    'magistrate',
+    (dispatch) => dispatch.kind === 'alliance_offer'
+  );
+  assert.ok(offer && offer.kind === 'alliance_offer');
+  const nationId = offer.payload.nationId;
+  const expired: WorldDispatch = { ...offer, expiresCycle: campaign.cycle };
+  const stepped = stepLivingWorld(staged(campaign, expired), makeDeps('magistrate'));
+  const lapsed = ensureLivingWorld(stepped).history.find(
+    (dispatch) => dispatch.id === offer.id
+  );
+  assert.equal(lapsed?.status, 'lapsed');
+  assert.equal(stepped.dinarii, 900);
+  assert.equal(relationValue(stepped, nationId), 40 - 5);
+  assert.equal(
+    stepped.nations.find((nation) => nation.id === nationId)?.stance,
+    'neutral'
+  );
+  // A second step cannot replay the lapse.
+  const again = stepLivingWorld(stepped, makeDeps('magistrate'));
+  assert.equal(relationValue(again, nationId), 35);
 });
 
 test('N2 names a culprit, targets a real plant and can emit exactly one mission', () => {
@@ -457,6 +730,39 @@ test('N5 keeps a four-cycle cooldown between foreign wars', () => {
   }
 });
 
+test('N5 counts a live unanswered war in the four-cycle cooldown', () => {
+  const { campaign, war } = warFixture();
+  const state = ensureLivingWorld(campaign);
+  const withLiveWar: CampaignState = {
+    ...campaign,
+    livingWorld: {
+      ...state,
+      dispatches: [
+        ...state.dispatches,
+        {
+          ...war,
+          status: 'pending',
+          chosenResponseId: null,
+          resolvedCycle: null,
+        },
+      ],
+    },
+  };
+  for (let cycle = campaign.cycle; cycle <= campaign.cycle + 3; cycle += 1) {
+    for (let seq = 1; seq <= 20; seq += 1) {
+      assert.notEqual(
+        planNationDispatch({
+          campaign: { ...withLiveWar, cycle },
+          seq,
+          stage: 'magistrate',
+        })?.kind,
+        'inter_nation_war',
+        'a live war blocks a second declaration for four cycles'
+      );
+    }
+  }
+});
+
 test('N5 wars bleed and auto-peace after three cycles', () => {
   const { campaign, war } = warFixture();
   const declared = applyWarDeclaration(campaign, war);
@@ -516,20 +822,34 @@ test('F1: an N5 war keeps its lane severed across cycles and reopens after peace
   };
   const warred = refreshTradeRoutes(declared);
   const open = refreshTradeRoutes(peacedBeforeCycle);
-  assert.equal(
-    warred.routes.find((route) => route.id === 'r_both')?.active,
-    false,
-    'the war pair keeps the lane shut in the route refresh'
-  );
   const openLane = open.routes.find((route) => route.id === 'r_both');
   assert.ok(openLane);
   assert.equal(openLane.active, true, 'without the war the same lane is legal');
-  assert.equal(open.totalNet - warred.totalNet, openLane.netYield, 'the war lane pays no net');
-  assert.equal(open.totalTax - warred.totalTax, openLane.semanticTax, 'the war lane pays no AMS tax');
+  // F1-R (Wave 2): while the throne has not backed a side, every lane touching a
+  // belligerent is severed — the pair lane alone is no longer the whole bill.
+  const shut = warred.routes
+    .filter((route) => !route.active)
+    .map((route) => route.id)
+    .sort();
+  assert.deepEqual(
+    shut,
+    ['r_aggressor', 'r_both', 'r_defender'],
+    'an unanswered war severs every belligerent lane'
+  );
+  const shutNet = shut.reduce(
+    (sum, id) => sum + (open.routes.find((route) => route.id === id)?.netYield ?? 0),
+    0
+  );
+  const shutTax = shut.reduce(
+    (sum, id) => sum + (open.routes.find((route) => route.id === id)?.semanticTax ?? 0),
+    0
+  );
+  assert.equal(open.totalNet - warred.totalNet, shutNet, 'the war lanes pay no net');
+  assert.equal(open.totalTax - warred.totalTax, shutTax, 'the war lanes pay no AMS tax');
   assert.equal(
     open.resourceGains.promethium,
-    (warred.resourceGains.promethium ?? 0) + 1,
-    'the war lane yields no resource'
+    (warred.resourceGains.promethium ?? 0) + shut.length,
+    'the war lanes yield no resource'
   );
 
   const cycled = advanceGlobalCycle(declared);
@@ -560,8 +880,107 @@ test('F1: an N5 war keeps its lane severed across cycles and reopens after peace
   );
 });
 
+test('F1-R: the backed side stays open, the other side stays cut, peace clears it', () => {
+  const { campaign, war } = warFixture();
+  const declared = applyWarDeclaration(campaign, war);
+  const aggressorId = war.payload.aggressorId;
+  const defenderId = war.payload.defenderId;
+  const routeOf = (id: string) => {
+    const route = declared.tradeRoutes.find((entry) => entry.id === id);
+    assert.ok(route, id);
+    return route;
+  };
+
+  // No answer: every belligerent lane is cut, including the pair lane.
+  const unanswered = staged(declared, war);
+  assert.equal(latestWarBacking(unanswered)?.backedNationId, null);
+  assert.equal(isNationTradeBlockedByWar(unanswered, aggressorId), true);
+  assert.equal(isNationTradeBlockedByWar(unanswered, defenderId), true);
+  assert.equal(isTradeRouteBlockedByWar(unanswered, routeOf('r_both')), true);
+  assert.equal(isTradeRouteBlockedByWar(unanswered, routeOf('r_aggressor')), true);
+  assert.equal(isTradeRouteBlockedByWar(unanswered, routeOf('r_defender')), true);
+
+  // Silence is durable: the war persists across a cycle and so does the block.
+  const afterSilence = advanceGlobalCycle(unanswered);
+  assert.equal(isNationTradeBlockedByWar(afterSilence, aggressorId), true);
+  assert.equal(isNationTradeBlockedByWar(afterSilence, defenderId), true);
+
+  // Back the aggressor: its lanes stay open, the defender's stay cut.
+  const backedAggressor = respondToWorldDispatch(
+    unanswered,
+    war.id,
+    'back_aggressor',
+    makeDeps('magistrate')
+  );
+  assert.equal(backedAggressor.ok, true);
+  const aggressorBacking = latestWarBacking(backedAggressor.state);
+  assert.equal(aggressorBacking?.backedNationId, aggressorId);
+  assert.equal(aggressorBacking?.warId, war.payload.warId);
+  assert.equal(isNationTradeBlockedByWar(backedAggressor.state, aggressorId), false);
+  assert.equal(isNationTradeBlockedByWar(backedAggressor.state, defenderId), true);
+  assert.equal(isTradeRouteBlockedByWar(backedAggressor.state, routeOf('r_aggressor')), false);
+  assert.equal(isTradeRouteBlockedByWar(backedAggressor.state, routeOf('r_defender')), true);
+  assert.equal(
+    isTradeRouteBlockedByWar(backedAggressor.state, routeOf('r_both')),
+    true,
+    'the pair lane is always blocked while the war lasts'
+  );
+  const afterAggressorCycle = advanceGlobalCycle(backedAggressor.state);
+  assert.equal(
+    isNationTradeBlockedByWar(afterAggressorCycle, defenderId),
+    true,
+    'the unbacked side stays cut across a cycle'
+  );
+  assert.equal(isNationTradeBlockedByWar(afterAggressorCycle, aggressorId), false);
+
+  // Back the defender (fresh war): the mirror image.
+  const backedDefender = respondToWorldDispatch(
+    unanswered,
+    war.id,
+    'back_defender',
+    makeDeps('magistrate')
+  );
+  assert.equal(backedDefender.ok, true);
+  assert.equal(latestWarBacking(backedDefender.state)?.backedNationId, defenderId);
+  assert.equal(isNationTradeBlockedByWar(backedDefender.state, defenderId), false);
+  assert.equal(isNationTradeBlockedByWar(backedDefender.state, aggressorId), true);
+  assert.equal(isTradeRouteBlockedByWar(backedDefender.state, routeOf('r_defender')), false);
+  assert.equal(isTradeRouteBlockedByWar(backedDefender.state, routeOf('r_aggressor')), true);
+  const afterDefenderCycle = advanceGlobalCycle(backedDefender.state);
+  assert.equal(isNationTradeBlockedByWar(afterDefenderCycle, aggressorId), true);
+  assert.equal(isNationTradeBlockedByWar(afterDefenderCycle, defenderId), false);
+
+  // Peace clears the block on both sides and on the pair lane.
+  const mediated = respondToWorldDispatch(
+    unanswered,
+    war.id,
+    'mediate',
+    makeDeps('magistrate')
+  );
+  assert.equal(mediated.ok, true);
+  assert.equal(isNationTradeBlockedByWar(mediated.state, aggressorId), false);
+  assert.equal(isNationTradeBlockedByWar(mediated.state, defenderId), false);
+  assert.equal(isTradeRouteBlockedByWar(mediated.state, routeOf('r_both')), false);
+  const afterPeaceCycle = advanceGlobalCycle(mediated.state);
+  assert.equal(isTradeRouteBlockedByWar(afterPeaceCycle, routeOf('r_both')), false);
+  assert.equal(isTradeRouteBlockedByWar(afterPeaceCycle, routeOf('r_aggressor')), false);
+  assert.equal(isTradeRouteBlockedByWar(afterPeaceCycle, routeOf('r_defender')), false);
+
+  // A non-belligerent is untouched by the helper.
+  const bystander = declared.nations.find(
+    (nation) => nation.id !== aggressorId && nation.id !== defenderId
+  );
+  assert.ok(bystander);
+  assert.equal(isNationTradeBlockedByWar(unanswered, bystander.id), false);
+});
+
 test('the lapse templates cover every nation kind and never seize the treasury', () => {
-  for (const kind of ['tribute_demand', 'border_raid', 'inter_nation_war'] as const) {
+  for (const kind of [
+    'tribute_demand',
+    'border_raid',
+    'inter_nation_war',
+    'alliance_offer',
+  ] as const) {
     const logic = NATION_DISPATCH_LOGIC[kind];
     assert.ok(logic.relation, `${kind} has a relation lapse`);
     assert.equal(logic.relation.delta, -5);

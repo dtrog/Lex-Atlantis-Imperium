@@ -9,11 +9,15 @@ import {
   circuitPurseBonus,
   evaluateArenaDemand,
   fighterDemandTags,
+  normalizeArenaRecord,
   stepArenaDemand,
 } from './arenaCircuitEngine';
+import { ARENA_BOUT_LEDGER_CAP } from './arenaCareer';
+import { crowdDemandPayout } from './crowdDemand';
 import { stepFamilyLife } from './familyLifeEngine';
 import { createEmptyLivingWorld, ensureLivingWorld, worldPairKey } from './livingWorld/model';
 import { stepLivingWorld } from './livingWorld/step';
+import { isTradeRouteBlockedByWar } from './livingWorld/nationAgency';
 import { deriveProgressionStage } from './progressionGuide';
 import { recordRemains } from './undertakerEngine';
 import { stepAuthorityLife } from './authorityLifeEngine';
@@ -83,6 +87,7 @@ import {
   Accusation,
   AccusationStatus,
   AccusationTargetKind,
+  ArenaBoutRecord,
   ArenaFighter,
   CampaignState,
   CharacterProfile,
@@ -2386,6 +2391,13 @@ export function computeRouteEconomics(
  * `advanceGlobalCycle` instead of being re-activated one cycle later. Only an
  * active war blocks — auto-peace or a mediated peace clears `atWarWith`, which
  * lets the next cycle reopen the lane.
+ *
+ * F1-R: a war also severs the lanes of every *non-backed* belligerent, not just
+ * the pair lane. `isTradeRouteBlockedByWar` derives the side the throne backed
+ * from the latest `inter_nation_war` dispatch, so the aggressor's (or defender's)
+ * other routes stay open while the rest of that nation's trade remains severed.
+ * The pair check below is kept as the documented invariant: at least one
+ * belligerent is always non-backed, so a pair lane can never reopen.
  */
 export function isTradeRouteBlocked(
   campaign: CampaignState,
@@ -2394,6 +2406,9 @@ export function isTradeRouteBlocked(
   const fromN = campaign.nations.find((n) => n.id === route.fromNationId);
   const toN = campaign.nations.find((n) => n.id === route.toNationId);
   if (fromN?.stance === 'hostile' || toN?.stance === 'hostile') return true;
+  // F1-R: durable backed-side war lanes (the pair lane included, because one
+  // belligerent is always the non-backed side).
+  if (isTradeRouteBlockedByWar(campaign, route)) return true;
   const pairKey = worldPairKey(route.fromNationId, route.toNationId);
   return ensureLivingWorld(campaign).relations.some(
     (relation) => relation.pairKey === pairKey && relation.atWarWith !== null
@@ -3042,8 +3057,9 @@ function deployedDemandTags(campaign: CampaignState): string[] {
 
 /**
  * Arena-specific post-processing applied after a combat outcome resolves:
- * circuit-rank advancement, crowd-fervor/spectacle credit, and Imperator
- * arena-demand fulfillment. Runs for arena engagements only.
+ * circuit-rank advancement, crowd-fervor/spectacle credit, Imperator
+ * arena-demand fulfillment, the crowd's own demand payout (Wave 3) and the
+ * six-bout ledger row. Runs for arena engagements only.
  */
 function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome): CampaignState {
   const isArena = outcome.missionType === 'gladiator_games' || outcome.spectator === true;
@@ -3110,7 +3126,49 @@ function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome):
     }
   }
 
-  return next;
+  // -------------------------------------------------------------------------
+  // Wave 3 — the crowd's demand and arena memory. Both run for EVERY arena
+  // outcome (victory and defeat): a met demand pays its dinarii/fervor/fame
+  // exactly once here (never folded into `outcome.dinariiEarned`), a failed one
+  // adds boredom only, and the settled bout is appended to the ledger after the
+  // victory and Imperator adjustments above so the row reflects what was paid.
+  // Fixed purses, the circuit bonus, demand thresholds and spectator lethality
+  // are untouched: this only adds its own demand deltas and one ledger row.
+  // -------------------------------------------------------------------------
+  const record = normalizeArenaRecord(next.arenaRecord);
+  const demandPayout = outcome.crowdDemand
+    ? crowdDemandPayout(outcome.crowdDemand, Boolean(outcome.crowdDemandMet))
+    : null;
+  const combos = finiteOutcomeNumber(outcome.combosTriggered, 0);
+  const legacySpectacle = Math.min(100, 30 + combos * 8);
+  const boutLabel = outcome.spectatorBout?.category;
+  const bout: ArenaBoutRecord = {
+    cycle: Math.max(0, Math.floor(finiteOutcomeNumber(campaign.cycle, 1))),
+    label: boutLabel && boutLabel.length > 0 ? boutLabel : 'gladiator_games',
+    victory: outcome.victory === true,
+    spectacle: clamp(finiteOutcomeNumber(outcome.spectacle, legacySpectacle), 0, 100),
+    grade: outcome.spectacleGrade?.grade ?? null,
+    // The base purse paid, before circuit and crowd-demand bonuses.
+    purse: Math.max(0, finiteOutcomeNumber(outcome.dinariiEarned, 0)),
+    crowdDemandMet: Boolean(outcome.crowdDemandMet),
+  };
+
+  return {
+    ...next,
+    dinarii: next.dinarii + (demandPayout?.dinarii ?? 0),
+    arenaRecord: {
+      ...record,
+      crowdFervor: clamp(record.crowdFervor + (demandPayout?.fervor ?? 0), 0, 100),
+      arenaFame: clamp(record.arenaFame + (demandPayout?.fame ?? 0), 0, 100),
+      crowdBoredom: clamp(record.crowdBoredom + (demandPayout?.boredom ?? 0), 0, 100),
+      lastBouts: [bout, ...record.lastBouts].slice(0, ARENA_BOUT_LEDGER_CAP),
+    },
+  };
+}
+
+/** A finite number from an outcome field, or `fallback`: settlement never stores NaN. */
+function finiteOutcomeNumber(value: number | undefined, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
 function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome): CampaignState {

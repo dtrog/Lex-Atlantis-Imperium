@@ -70,6 +70,38 @@ The tiers are a live meter, not a backdrop. Three counters ride the sand, each `
 
 The meter opens from the arena record (`25 + crowdFervor / 4` fervor, the durable `crowdBoredom`), and the card itself seeds a little bloodlust: a *Monstrorum* opens at `+14`, a *Venatio* at `+12`, a slave card at `+8`, a Mädchen card at `+6`, while the rooster farce opens `+2` and already `+6` bored. A damage-free exchange is a lull (`−4` fervor, `+6` boredom, `−1` bloodlust); a lone move is milder (`−1` / `+2`). The verdict bands, in order: **Baying** (fervor `≥ 75` and bloodlust `≥ 50`), **Roaring** (fervor `≥ 55`), **Bored** (boredom `≥ 60`), **Restless** (boredom `≥ 40`), otherwise **Watchful**. The stadium's energy is `0.25 + 0.75 × (0.6 × fervor/100 + 0.4 × bloodlust/100)`, so the picture and the meter always agree.
 
+### The Crowd Has Demands — One Live Objective per Bout
+
+Every ***Gladiator Games*** card — the sovereign's own *Munera* and **Spectator Sands** alike — opens with exactly one demand from the mob (`src/game/crowdDemand.ts`). The arena's demand banner shows the demand, its line, its live progress and its reward; the verdict/ceremony card judges it when the sand settles. Non-arena missions never carry one, and a legacy `CombatState` without a demand behaves exactly as before.
+
+| Demand | The mob wants | Met when |
+| :--- | :--- | :--- |
+| **First Blood** (`first_blood`) | an early kill | `enemiesDefeated ≥ 1` and `turn ≤ 3` |
+| **The Butcher's Toll** (`butcher`) | a body count | `enemiesDefeated ≥ 2` |
+| **Give Them a Show** (`showman`) | elemental spectacle | `combosTriggered ≥ 1` |
+| **Loose the Beast** (`beast`) | teeth, not steel | any unit id starts with `beast_unleashed_` (only a spectacle card can draw this demand; a tamed `pet_` does not count) |
+| **Swift Doom** (`swift_doom`) | a fast finish | `phase === 'victory'` and `turn ≤ 5` |
+
+The demand is deterministic — `createCrowdDemand` hashes the cycle, the arena record (`tournamentsHeld`, `tournamentsWon`, `arenaFame`, `crowdFervor`, `streak`), the nation, the card's own category, whether a beast is already on the sand and the spectator flag; it never calls `Math.random` or `Date.now`. The kind is biased toward what the card can deliver: *Loose the Beast* is drawn only on a spectacle card (the one place a beast can actually be loosed), a beast already on the sand makes it likelier, a spectator card tilts to *Give Them a Show*, an untested house is asked for *First Blood*, and a proven favourite for *Swift Doom*. Identical inputs always draw the identical demand, id `crowd_demand_<cycle>_<kind>`.
+
+Rewards are bounded and deterministic from the same seed: **`30–80 DA`**, **`6–12` crowd fervor**, **`2–4` arena fame**, and a failed demand adds **`4–8` boredom** instead of paying anything. A met demand pays its dinarii/fervor/fame once at settlement on top of the base purse — the reported `crowdDemandBonus` is never folded into `dinariiEarned` — while a failed demand pays no coin and only the boredom.
+
+### Arena Memory — Titles & the Bout Ledger
+
+The mob remembers the last six settled arena cards. `arenaRecord.lastBouts` is a newest-first ledger (`src/game/arenaCareer.ts`): each row carries the `cycle`, the `label` (`gladiator_games` or the spectator category id), `victory`, `spectacle` `0–100`, the `grade`, the `purse` paid before circuit/demand bonuses, and `crowdDemandMet`. The ledger is capped at **six** rows, sanitized on load (unusable rows are dropped, numbers clamped), and backfilled to `[]` on a legacy save — old saves load unchanged.
+
+The title above the fighter's name is **derived**, never stored, from durable arena fame, wins and the current streak. The highest matching rung wins; an absent or legacy record reads as **Sand-Rookie**.
+
+| Title | Earned at |
+| :--- | :--- |
+| **Sand-Rookie** | the start — everything below the next rung |
+| **Crowd's Darling** | `20` arena fame **or** `3` wins |
+| **Champion of the Sands** | `40` arena fame **or** a `3`-bout win streak |
+| **Pride of the Amphitheatre** | `65` arena fame |
+| **Legend of Atlantis** | `85` arena fame **and** `10` wins |
+
+`nextArenaMilestone` names the next rung in the same numbers (`Next: Crowd's Darling — 20 arena fame or 3 wins.`); the HUD career strip (`arena-career`) shows the current title, fame, streak and the **last three** bouts — each mapped through the card's `BOUT_TITLES` title when it is a spectator category, otherwise **Gladiator Games** — with win/loss, grade and spectacle.
+
 ### The Sovereign's Showman Verbs
 
 | Verb | Cost | Effect | Limit |
@@ -161,9 +193,21 @@ Money buys an edge on the sand as well as a joke at its expense. **Polity → Ar
 
 ## IV. Gambling & Economics — *Ludi Cursus* & Cash-Only Wagers
 
-- **Track Betting:** All active wagering in the Amphitheatrum centers on the five-lane ***Ludi Cursus*** (`raceEngine.ts`), with an opening wager and five live track markets — stakes, odds, payouts, and settlement rules are in §VII.2.
+- **Track Betting:** Track money rides on the five-lane ***Ludi Cursus*** (`raceEngine.ts`), with an opening wager and five live track markets — stakes, odds, payouts, and settlement rules are in §VII.2. The arena's other wager is the sovereign's own pre-fight purse on a ***Gladiator Games*** card, below.
 - **Odds Lock at Placement:** a bet's odds are fixed the moment it is placed. Interventions, doses, sabotage, and hazards that follow are not re-priced — the sovereign who bets and then reaches onto the track is betting on their own hand.
 - **No Betting-Created Debt:** Wagers require available cash and cannot themselves create debt. Explicit borrowing is separate ([`docs/finance-engine.md`](finance-engine.md)); repayment ends a debt crisis but never erases an existing `Gambling Addict` deed.
+
+### The Purse and the Odds — *the sovereign's own pre-fight wager*
+
+Before the first blow of a ***Gladiator Games*** card (`gladiator_games`), the throne may back its own fighters once (`src/game/arenaWager.ts`). The live dock appears only in the player phase of **turn 1**, before any action (`lastActionSeq` unset); once a purse is staked the same panel stays as a read-only placed card for the rest of the bout. The wager is stored on the combat state, so a mid-bout save can neither place nor settle it twice.
+
+- **Two markets:** **Win** pays when the bout ends in victory. **Spectacle** pays when the final grade's `spectacle >= 65` — a loss can still pay the spectacle market, and a dull victory can still lose it.
+- **Stakes:** whole DA only, from **`25`** to **`500`**, and never more than **`25%`** of the current purse — the cap is `floor(campaign.dinarii × 0.25)`. The stake is deducted immediately; a losing market keeps it.
+- **Win odds:** `clamp(0.80 + 0.70 × ratio, 1.40, 3.50)`, where `ratio = enemyPower / max(1, playerPower)` and each side's power is the sum of `hp + attack + armor` over living units (`hp > 0`); dead units, missing stats and `NaN` count as `0`.
+- **Spectacle odds:** `clamp(1.60 + 0.15 × (livingEnemies − 1) + 0.45 × elite, 1.60, 2.40)`, where `elite` is `1` when any living enemy's role tag names an elite presence (`elite`, `chief`, `arbiter`, `executioner`, or `warlord`), otherwise `0`.
+- **Payout:** `round(stake × locked odds)` into the treasury on the winning market and nowhere else; the wager is marked settled once, so a reload cannot pay it twice.
+
+Odds are rounded to two decimals at computation, and the numbers shown in the dock are exactly the numbers settlement pays.
 
 ![The Manciparius — Supplying the Arena & Pens](../src/assets/images/lore_manciparius.jpg)
 
@@ -301,9 +345,11 @@ From the race overlay, the sovereign may intervene personally: **Aid / Nourish /
 | Barker's Box (praeco beats & curated lines) | `src/game/arenaBarker.ts` |
 | Crowd mood fold, verdict bands & stadium fervor | `src/game/crowdMoodEngine.ts` |
 | Spectacle grade, graded purse & fame | `src/game/spectacleGrade.ts` |
+| Live crowd demands (Wave 3), payout & progress | `src/game/crowdDemand.ts` |
+| Arena titles, next milestone & the bout ledger | `src/game/arenaCareer.ts`, `src/game/arenaCircuitEngine.ts` |
 | Non-combat five-lane *Ludi Cursus* racing, doping & hazards | `src/game/raceEngine.ts`, `src/components/RaceTrack3D.tsx`, `src/components/raceStage.ts` |
 | Professions of Blood, bloodlust & *Atlantis Mädchen* camps | `src/game/warProfessionEngine.ts`, `src/game/madchenEngine.ts` |
 | Beast genetics, breeding & splicing | `src/game/beastLabEngine.ts`, `src/game/beastArenaEngine.ts` |
-| Unit verification suites | `src/game/combatEngine.test.ts`, `src/game/raceEngine.test.ts`, `src/game/warProfessionEngine.test.ts`, `src/game/madchenEngine.test.ts`, `src/game/arenaBarker.test.ts`, `src/game/crowdMoodEngine.test.ts`, `src/game/spectacleGrade.test.ts`, `src/game/spectacleInterventions.test.ts` |
+| Unit verification suites | `src/game/combatEngine.test.ts`, `src/game/raceEngine.test.ts`, `src/game/warProfessionEngine.test.ts`, `src/game/madchenEngine.test.ts`, `src/game/arenaBarker.test.ts`, `src/game/crowdMoodEngine.test.ts`, `src/game/spectacleGrade.test.ts`, `src/game/spectacleInterventions.test.ts`, `src/game/crowdDemand.test.ts`, `src/game/arenaCareer.test.ts`, `src/game/arenaWave3.test.ts` |
 
 - See also: [`docs/pets-and-beasts.md`](pets-and-beasts.md), [`docs/family-relationships.md`](family-relationships.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/finance-engine.md`](finance-engine.md), [`docs/artwork-gallery.md`](artwork-gallery.md)

@@ -650,6 +650,22 @@ export interface ArenaBet {
   payout: number;
 }
 
+/**
+ * The sovereign's own pre-fight wager on a `gladiator_games` bout (Wave 2).
+ * Durable on the combat state so a mid-bout save cannot place or settle twice.
+ */
+export interface ArenaWager {
+  kind: ArenaBetKind;
+  /** Stake in whole DA, deducted when the wager is placed. */
+  amount: number;
+  /** Locked-in multiplier; payout is `round(amount * odds)` on a win. */
+  odds: number;
+  /** The combat turn the wager was placed on (always 1 today). */
+  placedTurn: number;
+  /** Set once the bout has paid out, so a settlement never pays twice. */
+  settled?: boolean;
+}
+
 export interface ArenaTournament {
   id: string;
   category: ArenaCategory;
@@ -870,6 +886,26 @@ export interface ArenaRecord {
   crowdBoredom?: number;
   /** 0-100: durable fame of your games (distinct from fickle crowdFervor). */
   arenaFame?: number;
+  /**
+   * Newest-first ledger of the last six arena bouts (Wave 3). Each entry is one
+   * settled arena card; the arena career titles are derived from fame/wins,
+   * not stored here. Absent on legacy saves.
+   */
+  lastBouts?: ArenaBoutRecord[];
+}
+
+/** One settled arena bout in the captain's ledger (Wave 3 arena memory). */
+export interface ArenaBoutRecord {
+  /** Campaign cycle the bout was fought in. */
+  cycle: number;
+  /** The card: `gladiator_games` or a spectator category id. */
+  label: string;
+  victory: boolean;
+  spectacle: number; // 0-100
+  grade: SpectacleGradeId | null;
+  /** Base purse paid, before circuit and crowd-demand bonuses. */
+  purse: number;
+  crowdDemandMet: boolean;
 }
 
 /**
@@ -947,6 +983,32 @@ export interface SpectacleInterventionEntry {
   note: string; // engine message, shown in the dock and fed to the barker
 }
 
+// ---------------------------------------------------------------------------
+// Living Arena — the crowd has demands (Wave 3)
+// ---------------------------------------------------------------------------
+
+/** The five live objectives the mob can set for one arena bout. */
+export type CrowdDemandKind = 'first_blood' | 'butcher' | 'showman' | 'beast' | 'swift_doom';
+
+/**
+ * One live crowd objective for an arena bout. Generated deterministically at
+ * encounter creation for `gladiator_games`; evaluated against the terminal
+ * combat state and paid exactly once at settlement.
+ */
+export interface CrowdDemand {
+  id: string;
+  kind: CrowdDemandKind;
+  /** Short headline shown in the HUD banner, e.g. "First Blood". */
+  label: string;
+  /** The crowd's own voice, one line, shown under the headline. */
+  line: string;
+  rewardDinarii: number;
+  rewardFervor: number;
+  rewardFame: number;
+  /** Boredom added when the demand is failed (no coin). */
+  failureBoredom: number;
+}
+
 /** One shared input for the three arena narrative engines. */
 export interface BoutNarrativeInput {
   combat: CombatState;
@@ -971,7 +1033,9 @@ export type WorldDispatchKind =
   | 'inter_nation_war'
   | 'npc_petition'
   | 'npc_rivalry'
-  | 'arena_challenge';
+  | 'arena_challenge'
+  | 'alliance_offer'
+  | 'npc_scandal';
 
 export interface WorldParticipant {
   kind: 'nation' | 'agent';
@@ -1107,6 +1171,17 @@ export interface ArenaChallengePayload {
   category: ArenaCategory;
 }
 
+export interface AllianceOfferPayload {
+  nationId: string;
+  terms: 'pact' | 'trade' | 'tribute';
+}
+
+export interface NpcScandalPayload {
+  agentId: string;
+  targetId: string | null;
+  severity: number;
+}
+
 /** One dispatch, discriminated over `kind`; `payload` is kind-specific. */
 export type WorldDispatch =
   | (WorldDispatchBase & { kind: 'tribute_demand'; payload: TributeDemandPayload })
@@ -1114,7 +1189,9 @@ export type WorldDispatch =
   | (WorldDispatchBase & { kind: 'inter_nation_war'; payload: InterNationWarPayload })
   | (WorldDispatchBase & { kind: 'npc_petition'; payload: CitizenPetitionPayload })
   | (WorldDispatchBase & { kind: 'npc_rivalry'; payload: RivalryPayload })
-  | (WorldDispatchBase & { kind: 'arena_challenge'; payload: ArenaChallengePayload });
+  | (WorldDispatchBase & { kind: 'arena_challenge'; payload: ArenaChallengePayload })
+  | (WorldDispatchBase & { kind: 'alliance_offer'; payload: AllianceOfferPayload })
+  | (WorldDispatchBase & { kind: 'npc_scandal'; payload: NpcScandalPayload });
 
 export interface NationRelation {
   pairKey: string; // `${a}|${b}`, ids sorted, player = 'imperium'
@@ -1792,6 +1869,16 @@ export interface CombatOutcome {
   spectacle?: number;
   /** The full grade computed ONCE in App; its numbers are what settlement pays. */
   spectacleGrade?: SpectacleGrade;
+  /** Whether the bout met its live crowd demand (Wave 3); transient like `spectacle`. */
+  crowdDemandMet?: boolean;
+  /** Dinarii the met crowd demand pays on top of `dinariiEarned` (never folded in). */
+  crowdDemandBonus?: number;
+  /**
+   * The full live demand for this arena bout (Wave 3). Transient like
+   * `spectacle`: settlement reads its rewards so the verdict card and the
+   * purse paid can never disagree. Absent on legacy and non-arena outcomes.
+   */
+  crowdDemand?: CrowdDemand;
 }
 
 export type CombatVisualEventKind =
@@ -1881,6 +1968,16 @@ export interface CombatState {
   spectacleMobBought?: Array<'laurels' | 'chant'>;
   /** Living-world arena challenge this bout settles (C6). */
   livingWorldChallengeId?: string;
+  /**
+   * The sovereign's pre-fight wager (Wave 2). Saved with the combat state and
+   * optional/backward compatible: absent means no purse was risked.
+   */
+  arenaWager?: ArenaWager;
+  /**
+   * The mob's live objective for this bout (Wave 3). Absent on non-arena
+   * missions and legacy states, which behave exactly as before.
+   */
+  crowdDemand?: CrowdDemand;
 }
 
 /** An involuntary fighter sent to the sands for the crowd's ridicule. */

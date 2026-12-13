@@ -4,38 +4,66 @@
 > **Principium:** *"Nemo ad thronum venit sine pretio."* — Aula docket entry *(No one comes to the throne without a price.)*
 > **Archival Seal:** *Received, docketed and answered by the Chancery of Markus Vellus, Magister Umbrae (§2.10)*
 
-> *Markus Vellus:* "The throne used to wait for petitions it had already written. Now the world writes first: a foreign court bills the treasury, saboteurs burn a power plant, two neighbours go to war, a clerk asks for a stipend, two courtiers drag a feud into the audience hall, and a champion calls for the sand. Every answer has a price, every price is paid once, and the silence of the throne is also an answer — the most expensive one."
+> *Markus Vellus:* "The throne used to wait for petitions it had already written. Now the world writes first: a foreign court bills the treasury, a friendly court offers a pact, saboteurs burn a power plant, two neighbours go to war, a clerk asks for a stipend, a citizen sells a rival's scandal, two courtiers drag a feud into the audience hall, and a champion calls for the sand. Every answer has a price, every price is paid once, and the silence of the throne is also an answer — the most expensive one."
 
-The world used to be a stage. Nations were stat blocks the throne pushed around; named citizens ran generic missions and never wanted anything. Now they **initiate**. One drawer answers all of it, every answer has a price, and the consequences chain. This guide covers the six dispatch kinds, the response economy, the two persistent ledgers, the caps and the lapse rule, the inbox, and why none of it can corrupt a save. Every number below is the engine's own constant (`src/game/livingWorld/model.ts` → `WORLD_LIMITS`, and the planners beside it); nothing here is a UI estimate.
+The world used to be a stage. Nations were stat blocks the throne pushed around; named citizens ran generic missions and never wanted anything. Now they **initiate**. One drawer answers all of it, every answer has a price, and the consequences chain. This guide covers the eight dispatch kinds — four from the nations, four from the court — the response economy, the two persistent ledgers, the caps and the lapse rule, the inbox, and why none of it can corrupt a save. Every number below is the engine's own constant (`src/game/livingWorld/model.ts` → `WORLD_LIMITS`, and the planners beside it); nothing here is a UI estimate.
 
 ---
 
 ## I. What the world can say
 
-Six verbs, three from nations and three from the court. A dispatch is created by the cycle — never by the player.
+Eight verbs — four from the nations and four from the court. A dispatch is created by the cycle — never by the player.
 
 | Kind | Source | What it is | The culprit / actor |
 | :--- | :--- | :--- | :--- |
 | **Tribute demand** | Nation | A strong, unfriendly power wants coin, and says what silence means | The nation that sent the tablet |
+| **Alliance offer** | Nation | A neutral power proposes a pact; the throne may swear it, decline, or counter | The court that sends its envoy, terms on the marble |
 | **Border raid** | Nation | Saboteurs hit a real power plant (or the data sanctuary) for energy | A **named** culprit nation, not anonymous saboteurs |
 | **Foreign war** | Nation | Two other powers go to war; the throne is asked where it stands | The aggressor (the stronger garrison) |
 | **Citizen petition** | Court | A named citizen asks for a stipend, patronage, mercy or a denunciation | The citizen, drawn from their disposition archetype |
+| **Court scandal** | Court | A citizen brings a rival's documented shame to the throne and asks what it is worth | The ambitious or cruel citizen; the rival is the target |
 | **Rivalry** | Court | Two named citizens hate each other; one brings the feud to the throne | The aggrieved citizen; the other is the target |
 | **Arena challenge** | Court | A champion calls the throne (or its heir or consort) onto the sand | The most seasoned fighter in the city (highest combat XP), or failing that a deterministic citizen |
 
-A nation will not repeat an unanswered tribute demand or an unanswered raid, and a foreign war keeps a **four-cycle** silence between declarations. A citizen cannot petition again for **three cycles** after an answer, a feud between the same pair is not raised again for **three cycles**, and no second arena challenge follows within **four cycles** of the last. The arena only calls a champion when the mob is hot: crowd fervour of at least **`40`**, or a win streak of at least **`2`**.
+A nation will not repeat an unanswered tribute demand or an unanswered raid, a court with an alliance offer already pending does not send a second one, and a foreign war keeps a **four-cycle** silence between declarations. A citizen cannot petition again for **three cycles** after an answer, a feud between the same pair is not raised again for **three cycles**, only one scandal is live at a time and the same pair of names is not used again for **three cycles**, and no second arena challenge follows within **four cycles** of the last. The arena only calls a champion when the mob is hot: crowd fervour of at least **`40`**, or a win streak of at least **`2`**.
 
 A foreign war is declared only against a pair whose standing has already fallen to **`-20`** or worse, and a border raid is likelier the more hostile powers exist — up to a **`60 %`** draw. A better-garrisoned culprit carries off more energy, because the energy lost to the raid is `12 + 6 × garrison`.
 
-**Stage gates.** Nations do not speak to a mere citizen: the first nation dispatch appears at **`magistrate`**. Citizens may petition from **`citizen`** onward, but no champion calls the throne onto the sand before **`magistrate`**. Nothing speaks during `vetting`.
+**Stage gates.** Nations do not speak to a mere citizen: the first nation dispatch appears at **`magistrate`**. Citizens may petition from **`citizen`** onward, and may bring a rival's scandal from the same stage, but no champion calls the throne onto the sand before **`magistrate`**. Nothing speaks during `vetting`.
 
 | Dispatch | Earliest stage | Why |
 | :--- | :--- | :--- |
-| Citizen petition, rivalry | `citizen` | The court exists before the war table does |
-| Tribute demand, border raid, foreign war | `magistrate` | A nation bargains with a magistrate, not an aspirant |
+| Citizen petition, court scandal, rivalry | `citizen` | The court exists before the war table does |
+| Tribute demand, alliance offer, border raid, foreign war | `magistrate` | A nation bargains with a magistrate, not an aspirant |
 | Arena challenge | `magistrate` | The sand opens with the Arena theater |
 
 The stage is passed into the engine by the campaign step, never read from a persisted field, so a repaired or legacy save cannot smuggle an early dispatch into a late campaign.
+
+### Alliance Offer (`alliance_offer`)
+
+A neutral power that already half-trusts the throne proposes a pact. Eligibility is strict, in this order: the court's stance must be `neutral` (never hostile, never subjugated, never already `allied`), the pair standing with the throne must be **`20`** or better, the pair must not be at war with the Imperium, and no `alliance_offer` from that power may already be pending. The draw is per nation and rises with standing — `clamp(0.3 + standing / 200, 0.3, 0.75)` — so a court at the threshold asks in two eligible cycles out of five (`0.4`) and a devoted court in three quarters of them. The planner sits after the tribute demand and before the border raid, so the offer competes for the one nation dispatch a cycle allows.
+
+The terms are one of three — a mutual defence pact, a tariff union, or a tribute arrangement — and they are flavour on the card, not a different gate.
+
+| Answer | Price | What moves |
+| :--- | :--- | :--- |
+| **Accept the pact** | `200 DA` | the power turns `allied`, pair standing `+15`, Opposition `-3` |
+| **Decline** | free | pair standing `-8`, that court's stability `-2`, stance unchanged |
+| **Counter** | `120 DA` | pair standing `+8`, stance stays `neutral`, and a tribute demand from the same power is chained next cycle |
+
+The chained demand is a real dispatch: no command can create one, so the nation planner materialises it on the next step and tags it with the countered offer's id as its `chainId`. It waits up to the dispatch TTL if the pending cap kept the planners quiet for a cycle, it is skipped when a chained follow-up already exists, when the court has since become `allied` or `subjugated` (the counter's premise has changed), or when a tribute demand from it is already pending. A lapsed offer is a refusal by silence: the pair loses `-5` standing, the stance never changes and no coin moves.
+
+### Court Scandal (`npc_scandal`)
+
+From `citizen` onward, a citizen whose disposition leans hard toward ambition or cruelty (ambition or cruelty at **`60`** or better) brings a rival's story to the throne. Two **distinct** living agents are chosen deterministically: the target must be genuinely vulnerable — affinity below **`30`**, or loyalty below **`60`** — and the same pair is not used again within **three cycles**. Only one story runs at a time: a pending scandal stops the planner opening another, though petitions, feuds and challenges still find their way in. `severity` is **`20–60`** from the pair's own seed and is printed on the card as the court's estimate of the shame.
+
+| Answer | Price | What moves |
+| :--- | :--- | :--- |
+| **Expose the scandal** | free | Opposition `+4`, Ethical Score `+2`, the target's loyalty `-12`, the bond between the two `-10` |
+| **Blackmail the subject** | free | `+80 DA`, `+4` Shadow, `+3` Imperial Suspicion, the target's loyalty `-8` |
+| **Suppress the story** | free | the target's loyalty `+10`, the bond `+8`, Ethical Score `-2`, Opposition `+2` |
+
+Silence stains both names. A lapsed scandal costs the accuser `2` loyalty and the target `2` more while they still stand, and it never touches the treasury.
 
 ---
 
@@ -86,9 +114,11 @@ When three dispatches already wait unanswered, the planners fall silent: the cyc
 **Lapse is never free and never a seizure.** An unanswered dispatch leaves the live list, pays a kind-specific cost, and lands in history as `lapsed`:
 
 - a tribute ignored costs the pair `-5` standing and adds `+2` Imperial Suspicion;
+- an alliance offer left to cool costs the pair `-5` standing — silence is a refusal, and no coin moves;
 - a raid ignored costs the pair `-5` standing and a point of Dominance;
 - a foreign war ignored costs the pair `-5` standing, `+2` Imperial Suspicion and a point of Dominance;
 - a forgotten petition costs its petitioner `3` loyalty;
+- a scandal left to rot costs the accuser `2` loyalty and the target `2` more while they stand;
 - a feud left to fester costs the aggrieved citizen `3` loyalty and sours the bond by `8` more;
 - an unanswered arena challenge is the refuse tier described above.
 
@@ -113,9 +143,11 @@ The drawer opens from the **Dispatches** button in the HUD, whose badge counts t
 
 The interesting part is that answers leave the drawing room.
 
-- **A foreign war strands the lanes.** The declaration cuts every trade route touching either belligerent. Backing a side immediately reopens that side's lanes and cuts the other's. From the next cycle the durable severance is the lane between the two belligerents themselves; a backed side's other lanes stay open, while the other belligerent's third-party lanes may be re-established by ordinary trade. Mediating, or the three-cycle auto-peace, reopens the pair lane. The War Table's route economy is the visible bill.
+- **A foreign war strands the lanes.** The declaration cuts every trade route touching either belligerent, and the block lasts while the war does. A silent throne severs every lane touching either court — the war's bill for both. Backing a side immediately reopens that side's other lanes and keeps the other's severed; the pair lane between the two belligerents stays severed either way, because at least one of them is always the unbacked side. Mediating, or the three-cycle auto-peace, clears the war flag and reopens everything. The War Table's route economy is the visible bill.
 - **A refused tribute leaves a bill, not a raid.** Standing with the power that was refused drops by `15`, a casus belli is attached to the pair, its court rattles by `-6` stability and Opposition rises by `3`. It does not turn a power hostile: raids come from powers that are already hostile, and their frequency grows with how many hostile powers exist — but a soured standing moves that power toward the front of the raid queue, where standing breaks ties between equal garrisons.
 - **The same act hardens the ledger.** Paying a tribute buys `+12` standing, `+4` stability for the foreign court and `-1` Dominance; countering at half the sum buys `+4` standing and `+2` Shadow. A bribe is a position, not a settlement.
+- **A countered offer comes back as a bill.** Swearing an alliance turns the court `allied` for `200 DA`, `+15` standing and `-3` Opposition; declining costs `-8` standing and `-2` stability in that court; countering for `120 DA` buys `+8` standing and leaves the stance neutral — and the same power returns **next cycle** with a tribute demand chained to the countered offer by `chainId`. The chain is a real dispatch, so the ledger, the lapse rule and the caps all apply to it unchanged.
+- **A scandal marks whoever touched it.** Exposing it lifts Opposition `+4` and Ethical Score `+2`, wrecks the target's loyalty by `12` and the bond by `10`; blackmailing the subject pays `80 DA` with `+4` Shadow and `+3` Imperial Suspicion and costs the target `8` loyalty; suppressing it buys `10` loyalty and `8` bond for `-2` Ethical Score and `+2` Opposition. Silence costs both names `2` loyalty each.
 - **A refused challenge cools the crowd.** Fervour drops by `10`, suspicion rises by `4`, dominance slips by `2`. The crowd remembers a sovereign who would not fight — and an appointed champion's substitute purse (`80 DA`, `-5` fervour, `+1` Dominance, `+60 DA` back) buys only a little of it.
 - **Meddling costs legitimacy.** Selling arms to both courts pays `80 DA` and `5` Shadow at the cost of `5` standing with each; a mediated peace buys `8` standing with both courts and reopens both coasts for `2` Dominance and `120 DA`.
 - **A backstab pays in the short run.** Exploiting a petitioner buys `2` Dominance and `4` Shadow for `20` affinity; backing one side of a feud leaves its loser `12` loyalty poorer and `4` psyche worse.
@@ -139,8 +171,8 @@ The interesting part is that answers leave the drawing room.
 | :--- | :--- |
 | The container, its caps, the pair keys and the single resolver | `src/game/livingWorld/model.ts` |
 | The cycle step: lapse, drift, one nation + one character dispatch | `src/game/livingWorld/step.ts` |
-| Nation planners (tribute, raid, foreign war) and relation drift | `src/game/livingWorld/nationAgency.ts` |
-| Court planners (petition, rivalry, challenge) and bond drift | `src/game/livingWorld/characterAgency.ts` |
+| Nation planners (tribute, alliance offer, raid, foreign war) and relation drift | `src/game/livingWorld/nationAgency.ts` |
+| Court planners (petition, scandal, rivalry, challenge) and bond drift | `src/game/livingWorld/characterAgency.ts` |
 | The dispatch drawer, its tabs, answers and history | `src/components/WorldDispatchInbox.tsx` |
 | The arena bout a challenge opens | `src/components/CombatArena3D.tsx`, [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md) |
 | Council, audience and the War Table that read the same ledgers | [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md) §III & §VIII |

@@ -24,11 +24,18 @@ import {
   uncoverRivalScandal,
   unlockSkillNode,
 } from './strategyEngine';
-import type { ArenaRecord, CombatOutcome, GeopoliticalNewsEvent, ImperatorArenaDemand } from './types';
+import type {
+  ArenaRecord,
+  CombatOutcome,
+  GeopoliticalNewsEvent,
+  ImperatorArenaDemand,
+  WorldDispatch,
+} from './types';
 import { buildCombatOutcome, createCombatEncounter } from './combatEngine';
 import { apotheosisStageOf } from './religionEngine';
 import { initialSpouseState } from './spouseDynamics';
 import type { CampaignState, DoctrinalOfficeId } from './types';
+import { ensureLivingWorld } from './livingWorld/model';
 
 const defaultProfile = {
   name: 'Valerius Corvus',
@@ -279,6 +286,78 @@ test('the cycle step persists the world-held apotheosis stage without waiting fo
   const stepped = advanceGlobalCycle(stale);
   assert.equal(stepped.apotheosis?.stage, 3, 'the cycle persists the derived stage');
   assert.equal(stepped.apotheosis?.divusProclaimed, false);
+});
+
+test('W-13: a dispatch that resolves inside the cycle cannot flip the ending in the same cycle', () => {
+  const base = createInitialCampaign(defaultProfile);
+  // A knife-edge realm: the ethical debt already sits on the terminal line, and
+  // Dominance is exactly 85, the `dominance < 85` half of `codex_infamiae_exile`.
+  // The unanswered arena challenge lapses inside `stepLivingWorld` this cycle and
+  // takes 2 Dominance with it — enough to cross the line, but only after the
+  // ending has already been evaluated.
+  const pendingChallenge: WorldDispatch = {
+    id: 'wd_1_1_arena_challenge',
+    cycle: 1,
+    expiresCycle: 1,
+    seq: 1,
+    source: 'character',
+    actorId: 'ag1',
+    actorName: 'Aulus Blandus',
+    title: 'The crowd demands an answer',
+    body: 'An ambitious citizen challenges the throne on the sand.',
+    participants: [],
+    responses: [],
+    status: 'pending',
+    chosenResponseId: null,
+    resolvedCycle: null,
+    consequenceNote: null,
+    chainId: null,
+    linkedMissionId: null,
+    linkedRouteIds: [],
+    seed: 7,
+    kind: 'arena_challenge',
+    payload: {
+      challengerAgentId: 'ag1',
+      challengerName: 'Aulus Blandus',
+      target: 'player',
+      stakes: 'crowd_favour',
+      category: 'beast_venatio',
+    },
+  };
+  const state: CampaignState = {
+    ...base,
+    cycle: 1,
+    dominance: 85,
+    alignment: { ...base.alignment, ethicalDebt: 24 },
+    livingWorld: {
+      ...ensureLivingWorld(base),
+      seq: 1,
+      dispatches: [pendingChallenge],
+    },
+  };
+  assert.equal(evaluateEnding(state), null, 'Dominance 85 is not below the exile line yet');
+
+  const afterOne = advanceGlobalCycle(state);
+  assert.equal(afterOne.livingWorld?.lastStepCycle, 2, 'the living world stepped this cycle');
+  assert.equal(
+    afterOne.livingWorld?.history[0]?.status,
+    'lapsed',
+    'the unanswered challenge lapsed inside the step'
+  );
+  assert.equal(
+    afterOne.endingReached,
+    null,
+    'applyEndingState ran before the step, so the lapsed challenge cannot flip the ending in place'
+  );
+  assert.ok(
+    afterOne.dominance < 85,
+    'the lapse really did cross the exile line this cycle (the guarantee is ordering, not an inert effect)'
+  );
+
+  // The next cycle re-evaluates the ending and the exile lands — proof the
+  // first cycle survived on ordering alone.
+  const afterTwo = advanceGlobalCycle(afterOne);
+  assert.equal(afterTwo.endingReached, 'codex_infamiae_exile');
 });
 
 test('trade routes generate net Dinarii and route 5% semantic tax (§A.7) to AMS Treasury', () => {
@@ -636,7 +715,10 @@ test('a cinematic card satisfies a demand whose bracket it actually fields', () 
     },
   });
 
-  const won = { ...encounter, phase: 'victory' as const };
+  // Wave 3 puts a live crowd demand on every Gladiator Games card; strip it here
+  // so this case isolates the Imperator's Purse bracket (the demand payout is
+  // covered in arenaDemandSettlement.test.ts).
+  const won = { ...encounter, phase: 'victory' as const, crowdDemand: undefined };
   const outcome = buildCombatOutcome(won, campaign);
   assert.equal(outcome.dinariiEarned, 80, 'the Slave Games purse is paid by the card');
   const after = applyCombatOutcome(campaign, outcome);

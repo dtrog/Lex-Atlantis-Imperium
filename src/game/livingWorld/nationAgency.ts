@@ -1,9 +1,11 @@
 /**
- * Nation agency — the three verbs a foreign power may initiate toward the
- * throne (spec §2.1 W2, §5.2):
+ * Nation agency — the four verbs a foreign power may initiate toward the
+ * throne (spec §2.1 W2, §5.2, Wave 2 §2):
  *
  * - **N1 `tribute_demand`** — a strong, unfriendly nation bills the throne.
  * - **N2 `border_raid`** — a *named* culprit nation raids a real target.
+ * - **N3 `alliance_offer`** — a friendly power proposes a pact; the throne may
+ *   accept, decline or counter.
  * - **N5 `inter_nation_war`** — two foreign powers go to war; the throne may
  *   back a side, mediate, or sell arms.
  *
@@ -14,6 +16,7 @@
  */
 import {
   type CampaignState,
+  type AllianceOfferPayload,
   type NationRelation,
   type NationState,
   type ProgressionStage,
@@ -92,6 +95,31 @@ const WAR_REPLIES = {
   sellArms: 'The throne sells to both sides. The coin is good. The contempt is general.',
 };
 
+const ALLIANCE_TITLES = [
+  'An Offer from {nation}',
+  '{nation} Proposes a Pact',
+  'The Envoy of {nation} Comes Bearing Terms',
+];
+const ALLIANCE_BODIES = [
+  '{nation} offers the throne {terms}. Its ambassador waits for an answer that will be remembered.',
+  'The envoy of {nation} lays out {terms} on the marble, and asks only that Atlantis choose a friend before the next war chooses for it.',
+  '{nation} proposes {terms}. The offer is generous in public and conditional in the margin.',
+];
+const ALLIANCE_REPLIES = {
+  accept: 'The pact is sworn. {nation} calls Atlantis friend, and its court prepares to be seen with the throne.',
+  decline: 'The offer is declined with compliments. {nation} withdraws its envoy, and its court hardens by a degree.',
+  counter:
+    'The throne returns a counter-proposal. {nation} accepts the delay — and the treasury will hear its terms next cycle.',
+};
+const ALLIANCE_TERMS: ReadonlyArray<AllianceOfferPayload['terms']> = ['pact', 'trade', 'tribute'];
+const ALLIANCE_TERMS_LABELS: Record<AllianceOfferPayload['terms'], string> = {
+  pact: 'a mutual defence pact',
+  trade: 'a tariff union',
+  tribute: 'a tribute arrangement',
+};
+/** A pact needs a court that already half-trusts the throne. */
+const ALLIANCE_OFFER_MIN_STANDING = 20;
+
 export interface PlanNationDispatchArgs {
   campaign: CampaignState;
   /** The sequence number the dispatch will be created with. */
@@ -100,8 +128,12 @@ export interface PlanNationDispatchArgs {
 }
 
 /**
- * The N1 → N2 → N5 ladder: the first eligible nation action wins, at most one
- * per call. Nations do not speak at `citizen` (spec §5.2, §13.2 #9).
+ * The N1 → N3 → N2 → N5 ladder: the first eligible nation action wins, at most
+ * one per call. A countered alliance offer schedules one chained tribute
+ * demand ahead of the ladder (Wave 2 §2: "chained next cycle (`chainId`)") —
+ * no `WorldCommand` can create a dispatch, so the planner materializes the
+ * follow-up itself on the next step and tags it with the parent's id.
+ * Nations do not speak at `citizen` (spec §5.2, §13.2 #9).
  */
 export function planNationDispatch(args: PlanNationDispatchArgs): WorldDispatch | null {
   const campaign = args?.campaign;
@@ -111,7 +143,9 @@ export function planNationDispatch(args: PlanNationDispatchArgs): WorldDispatch 
   const cycle = cycleOf(campaign);
   const seq = Math.max(1, Math.trunc(finite(args.seq, 1)));
   return (
+    planCounteredAllianceFollowUp(campaign, cycle, seq) ??
     planTributeDemand(campaign, cycle, seq) ??
+    planAllianceOffer(campaign, cycle, seq) ??
     planBorderRaid(campaign, cycle, seq) ??
     planInterNationWar(campaign, cycle, seq)
   );
@@ -203,6 +237,20 @@ function planTributeDemand(
   const poolSeed = worldDispatchSeed('tribute_demand', cycle, seq, pool.map((n) => n.id).join(','));
   const nation = pool[poolIndex(poolSeed, pool.length)];
   if (!nation) return null;
+  return buildTributeDemand(cycle, seq, nation, null);
+}
+
+/**
+ * Build one N1 dispatch for a chosen nation. `chainId` is set only for the
+ * follow-up to a countered `alliance_offer`; the amount, templates and
+ * responses are identical to an ordinary tribute demand (Wave 2 §2).
+ */
+function buildTributeDemand(
+  cycle: number,
+  seq: number,
+  nation: NationState,
+  chainId: string | null
+): WorldDispatch {
   const seed = worldDispatchSeed('tribute_demand', cycle, seq, nation.id);
   const amountDinarii = clamp(Math.round(finite(nation.tradeValue, 0) * 0.6), 60, 180);
   const slots = { nation: nation.name, amount: String(amountDinarii), target: '' };
@@ -263,7 +311,183 @@ function planTributeDemand(
     responses,
     payload: { nationId: nation.id, amountDinarii },
     linkedRouteIds: [],
+    chainId,
   });
+}
+
+/**
+ * Wave 2 §2 — the follow-up to a **countered** alliance offer: a tribute
+ * demand for the same nation, created on a later step and linked through
+ * `chainId` (the countered dispatch's id). A `WorldCommand` cannot create a
+ * dispatch, so this planner is the chain: the spec's "chained next cycle
+ * (`chainId`)" is honored literally, and because it is a real record the
+ * ledger, the lapse rule and the caps all apply unchanged.
+ */
+function planCounteredAllianceFollowUp(
+  campaign: CampaignState,
+  cycle: number,
+  seq: number
+): WorldDispatch | null {
+  const state = ensureLivingWorld(campaign);
+  const candidates = [...state.dispatches, ...state.history]
+    .filter(
+      (dispatch): dispatch is Extract<WorldDispatch, { kind: 'alliance_offer' }> =>
+        dispatch.kind === 'alliance_offer' && dispatch.chosenResponseId === 'counter'
+    )
+    .filter((dispatch) => {
+      const resolved = dispatch.resolvedCycle ?? dispatch.cycle;
+      // The chain fires next cycle, and waits up to the dispatch TTL if the
+      // pending cap kept the planners quiet for a cycle.
+      return resolved <= cycle - 1 && resolved > cycle - (WORLD_LIMITS.ttlCycles + 1);
+    })
+    .filter((dispatch) => !chainedFollowUpExists(state, dispatch.id))
+    .sort(
+      (a, b) =>
+        (a.resolvedCycle ?? a.cycle) - (b.resolvedCycle ?? b.cycle) ||
+        a.id.localeCompare(b.id)
+    );
+
+  for (const parent of candidates) {
+    const nation = nationList(campaign).find(
+      (entry) => entry.id === parent.payload.nationId
+    );
+    if (!nation) continue;
+    // A court that has since been bound to the throne (allied or subjugated)
+    // no longer sends the follow-up: the counter's premise has changed.
+    if (nation.stance === 'allied' || nation.stance === 'subjugated') continue;
+    if (pendingFromNation(campaign, nation.id, 'tribute_demand')) continue;
+    return buildTributeDemand(cycle, seq, nation, parent.id);
+  }
+  return null;
+}
+
+/** True when any live or historical dispatch already chains off `parentId`. */
+function chainedFollowUpExists(
+  state: ReturnType<typeof ensureLivingWorld>,
+  parentId: string
+): boolean {
+  return [...state.dispatches, ...state.history].some(
+    (dispatch) => dispatch.chainId === parentId
+  );
+}
+
+// ---------------------------------------------------------------------------
+// N3 — alliance_offer
+// ---------------------------------------------------------------------------
+
+/**
+ * A friendly power proposes a pact (Wave 2 §2). Eligibility, in order:
+ * - stance `neutral` (never hostile, never subjugated, never already allied);
+ * - not at war with the Imperium;
+ * - pair standing with the throne `>= 20`;
+ * - no `alliance_offer` already pending anywhere for that nation.
+ *
+ * The draw is per nation (`worldDispatchSeed`), so planner order cannot change
+ * the result and a higher-standing court is likelier to speak. The eligible
+ * courts are walked in standing order and the first passing roll wins.
+ */
+function planAllianceOffer(
+  campaign: CampaignState,
+  cycle: number,
+  seq: number
+): WorldDispatch | null {
+  const state = ensureLivingWorld(campaign);
+  const eligible = nationList(campaign)
+    .filter((nation) => nation.stance === 'neutral')
+    .filter((nation) => playerRelation(campaign, nation.id) >= ALLIANCE_OFFER_MIN_STANDING)
+    .filter((nation) => !atWarWithPlayer(state, nation.id))
+    .filter((nation) => !pendingFromNation(campaign, nation.id, 'alliance_offer'))
+    .map((nation) => ({ nation, standing: playerRelation(campaign, nation.id) }))
+    .sort(
+      (a, b) =>
+        b.standing - a.standing ||
+        finite(b.nation.garrisonPower, 1) - finite(a.nation.garrisonPower, 1) ||
+        a.nation.id.localeCompare(b.nation.id)
+    );
+
+  for (const { nation, standing } of eligible) {
+    const seed = worldDispatchSeed('alliance_offer', cycle, seq, nation.id);
+    const chance = clamp(0.3 + standing / 200, 0.3, 0.75);
+    if (roll01(seed) >= chance) continue;
+    return buildAllianceOffer(cycle, seq, nation, seed);
+  }
+  return null;
+}
+
+function buildAllianceOffer(
+  cycle: number,
+  seq: number,
+  nation: NationState,
+  seed: number
+): WorldDispatch {
+  const terms = ALLIANCE_TERMS[poolIndex(seed, ALLIANCE_TERMS.length)] ?? 'pact';
+  const slots = {
+    nation: nation.name,
+    terms: ALLIANCE_TERMS_LABELS[terms],
+    amount: '',
+    target: '',
+  };
+
+  const responses: WorldResponse[] = [
+    {
+      id: 'accept',
+      label: 'Swear the pact',
+      hint: 'Costs 200 DA · they become allied · standing +15 · opposition −3',
+      requiresDinarii: 200,
+      effects: {
+        relation: { aId: nation.id, bId: WORLD_PLAYER_ACTOR_ID, delta: 15 },
+        nation: { nationId: nation.id, stance: 'allied' },
+        player: { oppositionPower: -3 },
+      },
+      outcomeText: format(ALLIANCE_REPLIES.accept, slots),
+    },
+    {
+      id: 'decline',
+      label: 'Decline the offer',
+      hint: 'Free · standing −8 · their court rattled (−2)',
+      requiresDinarii: 0,
+      effects: {
+        relation: { aId: nation.id, bId: WORLD_PLAYER_ACTOR_ID, delta: -8 },
+        nation: { nationId: nation.id, stability: -2 },
+      },
+      outcomeText: format(ALLIANCE_REPLIES.decline, slots),
+    },
+    {
+      id: 'counter',
+      label: 'Counter with 120 DA',
+      hint: 'Costs 120 DA · standing +8 · they stay neutral · a tribute demand follows next cycle',
+      requiresDinarii: 120,
+      effects: {
+        relation: { aId: nation.id, bId: WORLD_PLAYER_ACTOR_ID, delta: 8 },
+      },
+      outcomeText: format(ALLIANCE_REPLIES.counter, slots),
+    },
+  ];
+
+  return buildDispatch({
+    kind: 'alliance_offer',
+    cycle,
+    seq,
+    seed,
+    source: 'nation',
+    actor: nation,
+    title: format(pickFromPool(ALLIANCE_TITLES, seed, ALLIANCE_TITLES[0] ?? ''), slots),
+    body: format(pickFromPool(ALLIANCE_BODIES, seed >>> 3, ALLIANCE_BODIES[0] ?? ''), slots),
+    participants: nationParticipants(nation, 'actor'),
+    responses,
+    payload: { nationId: nation.id, terms },
+    linkedRouteIds: [],
+  });
+}
+
+function atWarWithPlayer(
+  state: ReturnType<typeof ensureLivingWorld>,
+  nationId: string
+): boolean {
+  const pairKey = worldPairKey(nationId, WORLD_PLAYER_ACTOR_ID);
+  return state.relations.some(
+    (relation) => relation.pairKey === pairKey && relation.atWarWith !== null
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -550,10 +774,112 @@ export function applyWarDeclaration(
 
 /** True while an `inter_nation_war` was reported within the last 4 cycles. */
 function interNationWarCoolingDown(campaign: CampaignState, cycle: number): boolean {
-  return ensureLivingWorld(campaign).history.some(
+  // Count live (pending/accepted) wars as well as resolved history: without this
+  // a second declaration could open while the first is still unanswered, which
+  // makes `latestWarBacking` ambiguous and can re-cut a backed side's lanes.
+  const state = ensureLivingWorld(campaign);
+  return [...state.dispatches, ...state.history].some(
     (dispatch) =>
       dispatch.kind === 'inter_nation_war' &&
       (dispatch.resolvedCycle ?? dispatch.cycle) > cycle - 4
+  );
+}
+
+// ---------------------------------------------------------------------------
+// F1-R — durable backed-side trade lanes
+// ---------------------------------------------------------------------------
+
+/** The throne's most recent answer to a foreign war, read off the ledger. */
+export interface WarBacking {
+  warId: string;
+  aggressorId: string;
+  defenderId: string;
+  /** The belligerent the throne backed, or `null` for silence/mediation/sale. */
+  backedNationId: string | null;
+  chosenResponseId: string | null;
+  cycle: number;
+}
+
+/**
+ * Derive the backed side from the **latest** `inter_nation_war` dispatch in the
+ * live list *and* the history (Wave 2 §4.1). Only `back_aggressor` /
+ * `back_defender` name a side; a silent throne, a mediation, an arms sale, a
+ * lapse or a mere declaration leaves `backedNationId: null`.
+ *
+ * Pure and total: an empty world, a legacy save or a malformed record simply
+ * yields `null` (the normalizer has already repaired the container).
+ */
+export function latestWarBacking(campaign: CampaignState): WarBacking | null {
+  const state = ensureLivingWorld(campaign);
+  const wars = [...state.dispatches, ...state.history].filter(
+    (dispatch): dispatch is Extract<WorldDispatch, { kind: 'inter_nation_war' }> =>
+      dispatch.kind === 'inter_nation_war'
+  );
+  if (wars.length === 0) return null;
+  const latest = [...wars].sort(
+    (a, b) =>
+      (b.resolvedCycle ?? b.cycle) - (a.resolvedCycle ?? a.cycle) ||
+      b.seq - a.seq ||
+      a.id.localeCompare(b.id)
+  )[0];
+  if (!latest) return null;
+  const chosen = latest.chosenResponseId;
+  const backedNationId =
+    chosen === 'back_aggressor'
+      ? latest.payload.aggressorId
+      : chosen === 'back_defender'
+        ? latest.payload.defenderId
+        : null;
+  return {
+    warId: latest.payload.warId,
+    aggressorId: latest.payload.aggressorId,
+    defenderId: latest.payload.defenderId,
+    backedNationId,
+    chosenResponseId: chosen,
+    cycle: latest.resolvedCycle ?? latest.cycle,
+  };
+}
+
+/**
+ * F1-R: is this nation's trade severed **by a war** right now?
+ *
+ * A belligerent in an active living-world war is blocked while (a) the throne
+ * has not backed a side, or (b) the nation is the *non-backed* side. The
+ * backed side's other lanes stay open; the pair lane is always blocked because
+ * at least one of the two belligerents is always non-backed. Peace clears the
+ * war flag, so the block lifts with it. A nation at war with nobody is never
+ * blocked by this helper (hostile stance and the player's own wars are the
+ * caller's business).
+ *
+ * The caller is `strategyEngine.isTradeRouteBlocked`, which stays a thin
+ * caller: `return isTradeRouteBlockedByWar(campaign, route)` after its own
+ * hostile-endpoint check.
+ */
+export function isNationTradeBlockedByWar(
+  campaign: CampaignState,
+  nationId: string
+): boolean {
+  if (!nationId) return false;
+  const state = ensureLivingWorld(campaign);
+  const belligerent = state.relations.some(
+    (relation) =>
+      relation.atWarWith !== null &&
+      !pairIncludesPlayer(relation.pairKey) &&
+      relation.pairKey.split('|').includes(nationId)
+  );
+  if (!belligerent) return false;
+  const backing = latestWarBacking(campaign);
+  return backing === null || backing.backedNationId !== nationId;
+}
+
+/** Route-level form of {@link isNationTradeBlockedByWar} for the trade refresh. */
+export function isTradeRouteBlockedByWar(
+  campaign: CampaignState,
+  route: { fromNationId: string; toNationId: string }
+): boolean {
+  return (
+    isNationTradeBlockedByWar(campaign, route.fromNationId) ||
+    isNationTradeBlockedByWar(campaign, route.toNationId)
   );
 }
 
@@ -629,7 +955,7 @@ export function stepNationRelations(campaign: CampaignState): CampaignState {
  * seizure — only standing, stability and suspicion move.
  */
 export const NATION_DISPATCH_LOGIC: Record<
-  'tribute_demand' | 'border_raid' | 'inter_nation_war',
+  'tribute_demand' | 'border_raid' | 'inter_nation_war' | 'alliance_offer',
   WorldEffectDelta
 > = {
   tribute_demand: {
@@ -643,6 +969,11 @@ export const NATION_DISPATCH_LOGIC: Record<
   inter_nation_war: {
     relation: { aId: '', bId: '', delta: -5 },
     player: { imperialSuspicion: 2, dominance: -1 },
+  },
+  alliance_offer: {
+    // Silence is a refusal: the offer cools by 5 standing. Lapse never seizes
+    // the treasury, and it never changes the nation's stance.
+    relation: { aId: '', bId: '', delta: -5 },
   },
 };
 
@@ -663,6 +994,7 @@ interface BuildDispatchArgs {
   responses: WorldResponse[];
   payload: Record<string, unknown>;
   linkedRouteIds: string[];
+  chainId?: string | null;
 }
 
 function buildDispatch(args: BuildDispatchArgs): WorldDispatch {
@@ -682,7 +1014,7 @@ function buildDispatch(args: BuildDispatchArgs): WorldDispatch {
     chosenResponseId: null,
     resolvedCycle: null,
     consequenceNote: null,
-    chainId: null,
+    chainId: args.chainId ?? null,
     linkedMissionId: null,
     linkedRouteIds: args.linkedRouteIds,
     seed: args.seed,

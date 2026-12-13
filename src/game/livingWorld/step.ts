@@ -205,6 +205,17 @@ function lapseEffectsFor(dispatch: WorldDispatch): WorldEffectDelta | null {
         },
       } as WorldEffectDelta;
     }
+    case 'alliance_offer': {
+      const logic = NATION_DISPATCH_LOGIC.alliance_offer;
+      return {
+        ...logic,
+        relation: {
+          ...logic.relation,
+          aId: dispatch.payload.nationId,
+          bId: WORLD_PLAYER_ACTOR_ID,
+        },
+      } as WorldEffectDelta;
+    }
     case 'inter_nation_war': {
       const logic = NATION_DISPATCH_LOGIC.inter_nation_war;
       return {
@@ -222,6 +233,24 @@ function lapseEffectsFor(dispatch: WorldDispatch): WorldEffectDelta | null {
         ...logic,
         agent: { ...logic.agent, agentId: dispatch.payload.agentId },
       } as WorldEffectDelta;
+    }
+    case 'npc_scandal': {
+      const logic = CHARACTER_DISPATCH_LOGIC.npc_scandal;
+      const [actorTemplate, targetTemplate] = logic.agents ?? [];
+      const agents = [
+        {
+          ...(actorTemplate ?? { agentId: '', loyalty: -2 }),
+          agentId: dispatch.payload.agentId,
+        },
+      ];
+      const targetId = dispatch.payload.targetId;
+      if (targetId) {
+        agents.push({
+          ...(targetTemplate ?? { agentId: '', loyalty: -2 }),
+          agentId: targetId,
+        });
+      }
+      return { ...logic, agents } as WorldEffectDelta;
     }
     case 'npc_rivalry': {
       const logic = CHARACTER_DISPATCH_LOGIC.npc_rivalry;
@@ -250,8 +279,12 @@ function lapseNote(dispatch: WorldDispatch): string {
       return `The raid goes unanswered. ${dispatch.actorName} learns that the border is cheap.`;
     case 'inter_nation_war':
       return `Atlantis stays silent while ${dispatch.actorName} and its neighbour burn. The court notices.`;
+    case 'alliance_offer':
+      return `The offer of ${dispatch.actorName} is left to cool on the marble. Its court takes the silence as a refusal.`;
     case 'npc_petition':
       return `${dispatch.actorName} is left waiting in the anteroom of the throne. The petition is forgotten.`;
+    case 'npc_scandal':
+      return `The scandal around ${dispatch.actorName} is left to rot. Both houses remember that the throne said nothing.`;
     case 'npc_rivalry':
       return `The feud between ${dispatch.actorName} and its rival is left to fester.`;
     case 'arena_challenge':

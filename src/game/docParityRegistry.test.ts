@@ -11,7 +11,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { DOC_PARITY_REGISTRY } from './docParityRegistry';
+import { SPECTACLE_PAYOUT_FLOOR, WAGER_LIMITS } from './arenaWager';
+import { ARENA_BOUT_LEDGER_CAP, ARENA_TITLES, arenaTitle, nextArenaMilestone } from './arenaCareer';
 import { BOUT_PURSES, BOUT_TITLES } from './combatEngine';
+import { CROWD_DEMAND_KINDS, createCrowdDemand, crowdDemandPayout, evaluateCrowdDemand } from './crowdDemand';
 import { createInitialCulturaeEntries } from './culturaeEngine';
 import {
   CENSUS_AUDIT_SUSPICION,
@@ -40,6 +43,7 @@ import { CREED_COST_DA, DEIFICATION_COST_DA, DIVUS_COST_DA } from './religionEng
 import { slaveValue } from './slaveEconomyEngine';
 import { PRAGMATIC_TITHE_RATE } from './titheEngine';
 import { WORLD_LIMITS, WORLD_STAGE_RANK } from './livingWorld/model';
+import { NATION_DISPATCH_LOGIC } from './livingWorld/nationAgency';
 import {
   MARKUS_APPROVAL_DELTA,
   MARKUS_LEVY_DINARII,
@@ -52,7 +56,14 @@ import {
   MARKUS_PURGE_THRESHOLD,
   MARKUS_RENT_PER_CYCLE,
 } from './markusLedger';
-import type { Slave } from './types';
+import type {
+  ArenaRecord,
+  CampaignState,
+  CombatState,
+  CrowdDemand,
+  CrowdDemandKind,
+  Slave,
+} from './types';
 
 const source = (rel: string): string => readFileSync(join(process.cwd(), rel), 'utf8');
 
@@ -81,6 +92,24 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
   'arena-monstrum-card': () => {
     assert.equal(BOUT_PURSES.monstrum_match, 180, 'the Monstrorum purse is 180 DA');
     assert.match(BOUT_TITLES.monstrum_match, /Ludi Monstrorum/);
+  },
+  'arena-wager-limits-and-spectacle-floor': (doc) => {
+    assert.equal(WAGER_LIMITS.min, 25, 'the purse asks at least 25 DA');
+    assert.equal(WAGER_LIMITS.max, 500, 'the purse takes at most 500 DA on one bout');
+    assert.equal(WAGER_LIMITS.maxShare, 0.25, 'the stake is at most a quarter of the purse');
+    assert.equal(SPECTACLE_PAYOUT_FLOOR, 65, 'the spectacle market pays on a graded 65 or better');
+    const engine = source('src/game/arenaWager.ts');
+    assert.match(engine, /const WIN_ODDS = \{ min: 1\.4, max: 3\.5 \}/, 'win odds clamp 1.40-3.50');
+    assert.match(
+      engine,
+      /const SPECTACLE_ODDS = \{ min: 1\.6, max: 2\.4 \}/,
+      'spectacle odds clamp 1.60-2.40'
+    );
+    assert.ok(doc.includes('`spectacle >= 65`'), 'the arena guide states the spectacle floor');
+    assert.ok(
+      doc.includes('`round(stake × locked odds)`'),
+      'the arena guide states the payout rounding'
+    );
   },
   'slave-appraisal-rounding': () => {
     assert.equal(slaveValue({ workRate: 43, health: 88 } as Slave), 87, 'term-wise rounding');
@@ -235,6 +264,203 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     const court = source('src/game/livingWorld/characterAgency.ts');
     assert.match(court, /worldStageAtLeast\(stage, 'citizen'\)/, 'petitions and feuds open at citizen');
     assert.match(court, /worldStageAtLeast\(stage, 'magistrate'\)/, 'arena challenges need magistrate');
+  },
+  'alliance-offer-costs': (doc) => {
+    const engine = source('src/game/livingWorld/nationAgency.ts');
+    assert.match(engine, /ALLIANCE_OFFER_MIN_STANDING = 20/, 'a pact needs standing 20');
+    assert.match(
+      engine,
+      /requiresDinarii: 200,[\s\S]{0,220}delta: 15 \}[\s\S]{0,160}stance: 'allied'[\s\S]{0,120}oppositionPower: -3/,
+      'accepting the pact costs 200 DA, allies the court, and adds +15 standing / -3 Opposition'
+    );
+    assert.match(
+      engine,
+      /requiresDinarii: 120,[\s\S]{0,220}delta: 8 \}/,
+      'countering costs 120 DA and buys +8 standing'
+    );
+    assert.match(engine, /id: 'decline',[\s\S]{0,400}delta: -8 \}/, 'declining costs -8 standing');
+    assert.equal(
+      NATION_DISPATCH_LOGIC.alliance_offer.relation?.delta,
+      -5,
+      'a lapsed offer costs -5 standing'
+    );
+    for (const literal of ['`200 DA`', '`120 DA`', 'pair standing `-8`', '`-5` standing']) {
+      assert.ok(doc.includes(literal), `the living-world guide must state ${literal}`);
+    }
+  },
+  'arena-crowd-demand': (doc) => {
+    assert.deepEqual(
+      [...CROWD_DEMAND_KINDS],
+      ['first_blood', 'butcher', 'showman', 'beast', 'swift_doom'],
+      'the engine defines the five documented kinds in documented order'
+    );
+    const campaignFor = (seed: number): CampaignState =>
+      ({
+        cycle: seed,
+        nations: [{ id: 'europa' }],
+        arenaRecord: {
+          tournamentsHeld: seed % 9,
+          tournamentsWon: seed % 7,
+          arenaFame: (seed * 13) % 101,
+          crowdFervor: (seed * 7) % 101,
+          streak: seed % 5,
+        },
+      }) as unknown as CampaignState;
+    const combat = {
+      units: [],
+      missionType: 'gladiator_games',
+      nationId: 'europa',
+    } as unknown as CombatState;
+    for (let seed = 0; seed < 64; seed += 1) {
+      const demand = createCrowdDemand(campaignFor(seed), combat);
+      assert.ok(
+        demand.rewardDinarii >= 30 && demand.rewardDinarii <= 80,
+        `coin band 30-80 DA at seed ${seed}`
+      );
+      assert.ok(
+        demand.rewardFervor >= 6 && demand.rewardFervor <= 12,
+        `fervor band 6-12 at seed ${seed}`
+      );
+      assert.ok(demand.rewardFame >= 2 && demand.rewardFame <= 4, `fame band 2-4 at seed ${seed}`);
+      assert.ok(
+        demand.failureBoredom >= 4 && demand.failureBoredom <= 8,
+        `failure boredom band 4-8 at seed ${seed}`
+      );
+      assert.deepEqual(
+        createCrowdDemand(campaignFor(seed), combat),
+        demand,
+        'the draw is deterministic for identical inputs'
+      );
+    }
+    const demandOf = (kind: CrowdDemandKind): CrowdDemand => ({
+      id: `crowd_demand_1_${kind}`,
+      kind,
+      label: '',
+      line: '',
+      rewardDinarii: 30,
+      rewardFervor: 6,
+      rewardFame: 2,
+      failureBoredom: 4,
+    });
+    const state = (kind: CrowdDemandKind, extra: Record<string, unknown> = {}): CombatState =>
+      ({
+        crowdDemand: demandOf(kind),
+        units: [],
+        enemiesDefeated: 0,
+        turn: 1,
+        combosTriggered: 0,
+        phase: 'player',
+        ...extra,
+      }) as unknown as CombatState;
+    // The guide's table, checked at both sides of every boundary.
+    assert.equal(
+      evaluateCrowdDemand(state('first_blood', { enemiesDefeated: 1, turn: 3 })).met,
+      true,
+      'first blood on turn 3'
+    );
+    assert.equal(
+      evaluateCrowdDemand(state('first_blood', { enemiesDefeated: 1, turn: 4 })).met,
+      false,
+      'first blood on turn 4 is too late'
+    );
+    assert.equal(evaluateCrowdDemand(state('butcher', { enemiesDefeated: 2 })).met, true, 'two bodies');
+    assert.equal(
+      evaluateCrowdDemand(state('butcher', { enemiesDefeated: 1 })).met,
+      false,
+      'one body is short of the toll'
+    );
+    assert.equal(
+      evaluateCrowdDemand(state('showman', { combosTriggered: 1 })).met,
+      true,
+      'one elemental combo'
+    );
+    assert.equal(evaluateCrowdDemand(state('showman', {})).met, false, 'no combo, no show');
+    assert.equal(
+      evaluateCrowdDemand(state('beast', { units: [{ id: 'beast_unleashed_wolf' }] })).met,
+      true,
+      'a loosed beast satisfies the mob'
+    );
+    assert.equal(
+      evaluateCrowdDemand(state('beast', { units: [{ id: 'pet_hound' }] })).met,
+      false,
+      'a tamed pet is not a loosed beast'
+    );
+    assert.equal(
+      evaluateCrowdDemand(state('swift_doom', { phase: 'victory', turn: 5 })).met,
+      true,
+      'victory by turn 5'
+    );
+    assert.equal(
+      evaluateCrowdDemand(state('swift_doom', { phase: 'victory', turn: 6 })).met,
+      false,
+      'victory on turn 6 is too slow'
+    );
+    assert.equal(
+      evaluateCrowdDemand(state('swift_doom', { phase: 'defeat', turn: 5 })).met,
+      false,
+      'a defeat cannot be a swift doom'
+    );
+    assert.deepEqual(
+      crowdDemandPayout(demandOf('first_blood'), true),
+      { dinarii: 30, fervor: 6, fame: 2, boredom: 0 },
+      'a met demand pays its coin, fervor and fame once'
+    );
+    assert.deepEqual(
+      crowdDemandPayout(demandOf('first_blood'), false),
+      { dinarii: 0, fervor: 0, fame: 0, boredom: 4 },
+      'a failed demand pays no coin, only boredom'
+    );
+    assert.match(doc, /one demand from the mob/, 'the arena guide owns the one-demand-per-card rule');
+  },
+  'arena-title-ladder': (doc) => {
+    assert.deepEqual(
+      ARENA_TITLES.map((row) => `${row.title}|${row.minFame}|${row.minWins}|${row.minStreak ?? '-'}`),
+      [
+        'Sand-Rookie|0|0|-',
+        "Crowd's Darling|20|3|-",
+        'Champion of the Sands|40|0|3',
+        'Pride of the Amphitheatre|65|0|-',
+        'Legend of Atlantis|85|10|-',
+      ],
+      'the ladder thresholds match the arena guide table'
+    );
+    assert.deepEqual(
+      ARENA_TITLES.map((row) => Boolean(row.requireAll)),
+      [true, false, false, false, true],
+      'only Sand-Rookie and Legend of Atlantis demand every threshold'
+    );
+    assert.equal(ARENA_BOUT_LEDGER_CAP, 6, 'the ledger keeps six bouts');
+    const title = (record: Partial<ArenaRecord>): string => arenaTitle(record as ArenaRecord);
+    assert.equal(title({}), 'Sand-Rookie', 'a legacy record reads as Sand-Rookie');
+    assert.equal(title({ arenaFame: 20 }), "Crowd's Darling", '20 arena fame earns the darling');
+    assert.equal(title({ tournamentsWon: 3 }), "Crowd's Darling", '3 wins earn the darling');
+    assert.equal(title({ arenaFame: 40 }), 'Champion of the Sands', '40 arena fame earns the champion');
+    assert.equal(title({ streak: 3 }), 'Champion of the Sands', 'a 3-bout streak earns the champion');
+    assert.equal(title({ arenaFame: 65 }), 'Pride of the Amphitheatre', '65 arena fame earns the pride');
+    assert.equal(
+      title({ arenaFame: 85, tournamentsWon: 9 }),
+      'Pride of the Amphitheatre',
+      '85 fame alone is not the legend'
+    );
+    assert.equal(
+      title({ arenaFame: 85, tournamentsWon: 10 }),
+      'Legend of Atlantis',
+      '85 arena fame and 10 wins earn the legend'
+    );
+    assert.equal(
+      nextArenaMilestone(undefined),
+      "Next: Crowd's Darling — 20 arena fame or 3 wins.",
+      'the printed milestone line matches nextArenaMilestone'
+    );
+    const circuit = source('src/game/arenaCircuitEngine.ts');
+    assert.match(circuit, /lastBouts: lastBoutsFrom\(record\)/, 'normalizeArenaRecord backfills the ledger');
+    assert.match(circuit, /rows\.length >= ARENA_BOUT_LEDGER_CAP/, 'the loader caps the ledger');
+    assert.match(
+      source('src/game/strategyEngine.ts'),
+      /\[bout, \.\.\.record\.lastBouts\]\.slice\(0, ARENA_BOUT_LEDGER_CAP\)/,
+      'settlement prepends the bout, newest first'
+    );
+    assert.match(doc, /Arena Memory — Titles & the Bout Ledger/, 'the arena guide owns the title ladder');
   },
 };
 

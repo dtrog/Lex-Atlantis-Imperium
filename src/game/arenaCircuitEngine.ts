@@ -12,11 +12,13 @@
  */
 import type {
   ArenaCategory,
+  ArenaBoutRecord,
   ArenaFighter,
   ArenaRecord,
   ArenaTournament,
   CampaignState,
   ImperatorArenaDemand,
+  SpectacleGradeId,
 } from './types';
 import { getImperatorMood } from './imperatorTemperament';
 import { deriveProgressionStage } from './progressionGuide';
@@ -280,6 +282,78 @@ export function generateArenaDemand(campaign: CampaignState): ImperatorArenaDema
   };
 }
 
+/** The ledger cap: the mob remembers six bouts, no more. */
+const ARENA_BOUT_LEDGER_CAP = 6;
+
+/** The valid grades, duplicated here to avoid an engine import cycle. */
+const SPECTACLE_GRADE_IDS: ReadonlyArray<SpectacleGradeId> = [
+  'damnatio',
+  'mediocre',
+  'good',
+  'magnificent',
+  'legendary',
+];
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Sanitize one ledger row from a save; `null` means the row is unusable and is
+ * dropped. Never throws.
+ */
+function normalizeBoutRecord(value: unknown): ArenaBoutRecord | null {
+  try {
+    if (!isPlainObject(value)) return null;
+    const { cycle, label, victory, spectacle, grade, purse, crowdDemandMet } = value;
+    if (typeof cycle !== 'number' || !Number.isFinite(cycle) || cycle < 0) return null;
+    if (typeof label !== 'string' || label.length === 0) return null;
+    if (typeof victory !== 'boolean') return null;
+    if (typeof spectacle !== 'number' || !Number.isFinite(spectacle)) return null;
+    if (grade !== null && !SPECTACLE_GRADE_IDS.includes(grade as SpectacleGradeId)) return null;
+    if (typeof purse !== 'number' || !Number.isFinite(purse) || purse < 0) return null;
+    if (typeof crowdDemandMet !== 'boolean') return null;
+    return {
+      cycle,
+      label,
+      victory,
+      spectacle: clamp(spectacle, 0, 100),
+      grade: grade as SpectacleGradeId | null,
+      purse,
+      crowdDemandMet,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Sanitize the bout ledger: drop unusable rows, keep stored order (newest
+ * first) and cap at six. A legacy save without the field reads as `[]`.
+ */
+function normalizeLastBouts(value: unknown): ArenaBoutRecord[] {
+  try {
+    if (!Array.isArray(value)) return [];
+    const rows: ArenaBoutRecord[] = [];
+    for (const entry of value) {
+      const row = normalizeBoutRecord(entry);
+      if (row) rows.push(row);
+      if (rows.length >= ARENA_BOUT_LEDGER_CAP) break;
+    }
+    return rows;
+  } catch {
+    return [];
+  }
+}
+
+/** Total read of the field: a corrupt record cannot throw the loader. */
+function lastBoutsFrom(record?: ArenaRecord | null): ArenaBoutRecord[] {
+  try {
+    return normalizeLastBouts(record?.lastBouts);
+  } catch {
+    return [];
+  }
+}
+
 /** Make sure the record object exists with finite counters (including old saves). */
 export function normalizeArenaRecord(record?: ArenaRecord | null): Required<ArenaRecord> {
   const counter = (value: number | undefined, max = Number.MAX_SAFE_INTEGER): number =>
@@ -295,6 +369,7 @@ export function normalizeArenaRecord(record?: ArenaRecord | null): Required<Aren
     streak: counter(record?.streak),
     crowdBoredom: counter(record?.crowdBoredom, 100),
     arenaFame: counter(record?.arenaFame, 100),
+    lastBouts: lastBoutsFrom(record),
   };
 }
 
