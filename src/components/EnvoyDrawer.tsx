@@ -227,7 +227,7 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
         }
 
         const displayText = json.failoverNotice
-          ? `${json.text}\n\n[${json.failoverNotice}]`
+          ? `${json.text}\n\n[a second oracle takes up the dispatch]`
           : json.text;
 
         setMessages((prev) => [
@@ -260,7 +260,7 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
         }
 
         const displayMapsText = json.failoverNotice
-          ? `${json.text}\n\n[${json.failoverNotice}]`
+          ? `${json.text}\n\n[a second oracle takes up the dispatch]`
           : json.text;
 
         setMessages((prev) => [
@@ -320,7 +320,7 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
               Imperial Envoy & Maps Agent
             </h2>
             <p className="text-[10px] font-mono-num text-[#7CE0C9] truncate">
-              {activeCompanion.codeName} · {activeProvider.toUpperCase()} ({activeModel})
+              {activeCompanion.codeName} · The Envoy attends
             </p>
           </div>
         </div>
@@ -642,8 +642,8 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
             {loading && (
               <div className="text-xs text-[#C89B54] italic px-2">
                 {effectiveMode === 'maps'
-                  ? `Querying strategic map coordinates via ${activeProvider.toUpperCase()} (${activeModel})...`
-                  : `Consulting ${activeProvider.toUpperCase()} (${activeModel})...`}
+                  ? 'The oracle is charting the route...'
+                  : 'The oracle is consulting the archive...'}
               </div>
             )}
           </div>

@@ -1074,6 +1074,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
     return { cycle: finiteNumber(value.cycle, 0), previousCompanionId };
   },
   markusTutorFeed: (value) => objectArray(value).slice(-12),
+  markusDispleasure: (value) => clampNumber(value, 0, 100, 0),
   remains: (value) => objectArray(value).slice(-40),
   undertakerStigma: (value) => finiteNumber(value, 0),
   warProfessionals: (value) => objectArray(value),
@@ -1099,6 +1100,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
     };
   },
   lastRace: (value) => (isRawRecord(value) && Array.isArray(value.entrants) ? value : null),
+  lastAudienceCycle: (value) => finiteNumber(value, 0),
   customImperialLaws: (value) =>
     Array.isArray(value) ? objectArray<ImperialLaw>(value) : undefined,
 };

@@ -151,6 +151,8 @@ When personal debt exceeds **`400 DA`** for **two consecutive cycles**, `stepImp
 
 Selling family is a one-way liquidity valve and is always optional. Any asylum record for the sold family member is removed along with them, so no orphaned inmate lingers on the ledger. The Debt Crisis gate is enforced in the engine (`sellFamilyMember` refuses outside a crisis) and rendered by the Finance panel from the same predicate. Repayment can end the debt crisis, but the append-only **Gambling Addict** deed and its Notoriety remain. Wagers themselves require available cash; the crisis begins with explicit borrowing, not with a bet slipping below zero.
 
+Every destructive household act — killing a slave, selling an heir or spouse, terminating an unfit heir, purging the unfit lineage, or dosing a family member — is sealed through the **Rite of Consequence**, which names who departs and prices the act before the confirmation is given.
+
 ---
 
 ## V. Cyber-Domus Data Sovereignty, Dialogic Kinship & Deterministic Dice

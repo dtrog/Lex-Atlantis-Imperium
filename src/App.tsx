@@ -22,6 +22,14 @@ import { executeMissionPlan } from './game/missionPlannerEngine';
 import { doseRacer, interveneInRace, placeRaceBet, resolveRace, sabotageRacer, startRace, unleashHazard } from './game/raceEngine';
 import { musicEngine } from './game/musicEngine';
 import { PunishmentCeremony } from './components/PunishmentCeremony';
+import { RiteOfConsequence, diffConsequences, type RitePrompt } from './components/RiteOfConsequence';
+import {
+  CycleLedgerDigest,
+  CyclePreflight,
+  buildCycleDigest,
+  captureCycleSnapshot,
+  type CycleDigest,
+} from './components/CycleLedgerDigest';
 import { BattleSummary } from './components/BattleSummary';
 import {
   createInitialDemoResults,
@@ -299,6 +307,11 @@ export default function App() {
     clause: string;
     mode: 'beasts' | 'harsher';
   } | null>(null);
+  // Irreversible acts pass through one rite overlay before the engine runs.
+  const [ritePrompt, setRitePrompt] = useState<RitePrompt | null>(null);
+  // The cycle ledger: pre-flight warning, then the settled-cycle digest.
+  const [cycleDigest, setCycleDigest] = useState<CycleDigest | null>(null);
+  const [cyclePreflight, setCyclePreflight] = useState<{ warning: string } | null>(null);
   const [battleSummary, setBattleSummary] = useState<{
     victory: boolean;
     xpEarned: number;
@@ -568,12 +581,33 @@ export default function App() {
   // Advance one Imperial Cycle and surface a single in-fiction telegraph when a
   // deferred atrocity debt (Debitum Cruentum) comes due this cycle, so +Cycle
   // has a visible consequence instead of silently resolving the debt.
-  const advanceCycle = useCallback(() => {
+  // Settle one cycle and record what moved. The snapshot is taken BEFORE the
+  // pipeline runs because advanceGlobalCycle may mutate nested state; comparing
+  // live objects after the call could under-report or report nothing at all.
+  const performAdvance = useCallback(() => {
+    const snapshot = captureCycleSnapshot(campaign);
     const next = advanceGlobalCycle(campaign);
     setCampaign(next);
+    setCycleDigest(buildCycleDigest(snapshot, next));
     const debtDue = (campaign.atrocityDebts ?? []).some((d) => (d.dueCycle ?? 0) <= campaign.cycle + 1);
     if (debtDue) showToast('A debt came due: the wronged remember.');
   }, [campaign, showToast]);
+
+  // Advance one Imperial Cycle. A narrowed eye or a debt due is foreseen before
+  // the cycle turns — never discovered afterwards in the digest.
+  const advanceCycle = useCallback(() => {
+    const debtDue = (campaign.atrocityDebts ?? []).some((d) => (d.dueCycle ?? 0) <= campaign.cycle + 1);
+    const narrowedEye = (campaign.alignment?.tyranny ?? 0) >= 25;
+    if (debtDue || narrowedEye) {
+      setCyclePreflight({
+        warning: debtDue
+          ? 'A debt of blood comes due this cycle: the wronged will present their bill, and the Chancery will record how you answer.'
+          : 'The court’s eye has narrowed. Cross the cycle and the Chancery will take note of what it sees.',
+      });
+      return;
+    }
+    performAdvance();
+  }, [campaign, performAdvance]);
 
   const startNewCampaign = useCallback((profile: CharacterProfile) => {
     audioEngine.playSealStamp();
@@ -1026,6 +1060,18 @@ export default function App() {
       }
 
       if (e.key === 'Escape') {
+        if (ritePrompt) {
+          setRitePrompt(null);
+          return;
+        }
+        if (cycleDigest) {
+          setCycleDigest(null);
+          return;
+        }
+        if (cyclePreflight) {
+          setCyclePreflight(null);
+          return;
+        }
         if (saveModalOpen) {
           setSaveModalOpen(false);
           return;
@@ -1043,6 +1089,7 @@ export default function App() {
       }
 
       if (e.key === 'p' || e.key === 'P') {
+        if (ritePrompt || cycleDigest || cyclePreflight) return;
         if (screen === 'playing') {
           setScreen('paused');
         } else if (screen === 'paused') {
@@ -1071,7 +1118,24 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, theater, combat, saveModalOpen, envoyOpen, startNewCampaign, handleEndCombatTurn]);
+  }, [
+    screen,
+    theater,
+    combat,
+    saveModalOpen,
+    envoyOpen,
+    ritePrompt,
+    cycleDigest,
+    cyclePreflight,
+    startNewCampaign,
+    handleEndCombatTurn,
+  ]);
+
+  // Switching theaters starts at that theater's header rather than inheriting the scroll depth.
+  // NOTE: keep this hook above the early screen returns so the hook order never changes.
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0 });
+  }, [theater]);
 
   if (screen === 'title') {
     return (
@@ -1161,74 +1225,203 @@ export default function App() {
 
   return (
     <div className="min-h-screen w-full bg-[#0B0A0C] text-[#EAE1D0] flex flex-col">
-      {/* Unified World-Matched Imperial HUD Top Strip */}
-      <header className={`sticky top-0 z-30 bg-[#10111A]/95 backdrop-blur border-b px-3 xl:px-5 py-2 flex flex-wrap xl:flex-nowrap items-center justify-between gap-2.5 ${themeBorderClass}`}>
-        {/* Left: Operative Identity, Office & Core Readouts */}
-        <div className="flex items-center gap-3 min-w-0 shrink-0">
-          <div className="flex items-center gap-2 text-[#F5DBA0] whitespace-nowrap shrink-0">
-            <HouseSigilIcon sigil={campaign.profile.sigilId} className="w-5 h-5 text-[#E0B04E]" />
-            <div className="leading-tight">
-              <div className="font-display text-xs xl:text-sm font-bold tracking-wide">
-                {campaign.profile.name}
+      {/* Unified World-Matched Imperial HUD — identity/resources row + always-visible theater row */}
+      <header className={`sticky top-0 z-30 bg-[#10111A]/97 backdrop-blur border-b ${themeBorderClass}`}>
+        {/* Row 1 — identity, resources, global utilities */}
+        <div className="flex items-center justify-between gap-3 px-3 xl:px-5 py-1.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-2 text-[#F5DBA0] whitespace-nowrap shrink-0">
+              <HouseSigilIcon sigil={campaign.profile.sigilId} className="w-5 h-5 text-[#E0B04E]" />
+              <div className="leading-tight">
+                <div className="font-display text-xs xl:text-sm font-bold tracking-wide">
+                  {campaign.profile.name}
+                </div>
+                <div className="text-[10px] font-mono-num text-[#9DA7BA]">
+                  {genderedOfficeTitle} · {campaign.dynasty.houseName}
+                </div>
               </div>
-              <div className="text-[10px] font-mono-num text-[#9DA7BA]">
-                {genderedOfficeTitle} · {campaign.dynasty.houseName}
-              </div>
+            </div>
+
+            <div className="flex items-center gap-2 text-[11px] font-mono-num min-w-0 overflow-hidden border-l border-[#2B2F3E] pl-2.5">
+              <span className="whitespace-nowrap" title="Global Imperial Dominance">
+                <span className="text-[#8E98AD] mr-0.5">DOM</span>
+                <strong className="text-[#F5DBA0]">{campaign.dominance}%</strong>
+              </span>
+              <span aria-hidden="true" className="text-[#3C4154]">·</span>
+              <span className="whitespace-nowrap" title="Denarius Atlantis Treasury">
+                <span className="text-[#8E98AD] mr-0.5">DA</span>
+                <strong className="text-[#E0B04E]">{campaign.dinarii}</strong>
+              </span>
+              <span aria-hidden="true" className="text-[#3C4154] hidden sm:inline">·</span>
+              <span className="hidden sm:inline whitespace-nowrap" title="Ethical Standing (-100 Pure Evil to +100 Pure Good)">
+                <span className="text-[#8E98AD] mr-0.5">ETH</span>
+                <strong
+                  className={
+                    campaign.ethicalScore <= -25
+                      ? 'text-[#F08E8E]'
+                      : campaign.ethicalScore >= 25
+                        ? 'text-[#3EE8D2]'
+                        : 'text-[#EAE1D0]'
+                  }
+                >
+                  {campaign.ethicalScore > 0 ? `+${campaign.ethicalScore}` : campaign.ethicalScore}
+                </strong>
+              </span>
+              {allowedTheaters.includes('skills') && (
+                <>
+                  <span aria-hidden="true" className="text-[#3C4154]">·</span>
+                  <button
+                    type="button"
+                    data-testid="hud-skills-shortcut"
+                    onClick={() => {
+                      audioEngine.playClick();
+                      setTheater('skills');
+                    }}
+                    title={
+                      campaign.skillPoints > 0
+                        ? `Open Skills & Advancement — spend ${campaign.skillPoints} Skill Points`
+                        : 'Open Skills & Advancement'
+                    }
+                    className={`px-1.5 py-0.5 rounded border transition-colors whitespace-nowrap ${
+                      campaign.skillPoints > 0
+                        ? 'border-[#3DA68F]/60 bg-[#0F1E1B] text-[#7CE0C9] hover:border-[#3EE8D2]'
+                        : 'border-[#2E3142] bg-[#12141B] text-[#A4AEBF] hover:border-[#6B573C] hover:text-[#EAE1D0]'
+                    }`}
+                  >
+                    <span className="mr-0.5">SP</span>
+                    <strong>{campaign.skillPoints}</strong>
+                  </button>
+                </>
+              )}
+              <span aria-hidden="true" className="text-[#3C4154]">·</span>
+              <span className="whitespace-nowrap" title="Campaign Cycle">
+                <span className="text-[#8E98AD] mr-0.5">CYC</span>
+                <strong className="text-[#EAE1D0]">{campaign.cycle}</strong>
+              </span>
             </div>
           </div>
 
-          <div className="hidden sm:flex items-center gap-2 text-[11px] font-mono-num border-l border-[#2B2F3E] pl-2.5">
-            <span title="Global Imperial Dominance">
-              <span className="text-[#8E98AD] mr-0.5">DOM</span>
-              <strong className="text-[#F5DBA0]">{campaign.dominance}%</strong>
-            </span>
-            <span aria-hidden="true" className="text-[#3C4154]">·</span>
-            <span title="Denarius Atlantis Treasury">
-              <span className="text-[#8E98AD] mr-0.5">DA</span>
-              <strong className="text-[#E0B04E]">{campaign.dinarii}</strong>
-            </span>
-            <span aria-hidden="true" className="text-[#3C4154]">·</span>
-            <span title="Ethical Standing (-100 Pure Evil to +100 Pure Good)">
-              <span className="text-[#8E98AD] mr-0.5">ETH</span>
-              <strong
-                className={
-                  campaign.ethicalScore <= -25
-                    ? 'text-[#F08E8E]'
-                    : campaign.ethicalScore >= 25
-                      ? 'text-[#3EE8D2]'
-                      : 'text-[#EAE1D0]'
-                }
+          <div className="flex items-center gap-1.5 shrink-0">
+            {progressionStage !== 'vetting' && (
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playClick();
+                  setFieldManualOpen((v) => !v);
+                }}
+                title="Open the Field Manual — how to rule, fight and gamble"
+                className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border border-[#2C4B4F] bg-[#102427] text-[#7CE0C9] hover:border-[#3EE8D2] transition-colors whitespace-nowrap shrink-0"
               >
-                {campaign.ethicalScore > 0 ? `+${campaign.ethicalScore}` : campaign.ethicalScore}
-              </strong>
-            </span>
-            {allowedTheaters.includes('skills') && (
-              <>
-                <span aria-hidden="true" className="text-[#3C4154]">·</span>
-                <button
-                  type="button"
-                  data-testid="hud-skills-shortcut"
-                  onClick={() => {
-                    audioEngine.playClick();
-                    setTheater('skills');
-                  }}
-                  title={
-                    campaign.skillPoints > 0
-                      ? `Open Skills & Advancement — spend ${campaign.skillPoints} Skill Points`
-                      : 'Open Skills & Advancement'
-                  }
-                  className={`px-1.5 py-0.5 rounded border transition-colors ${
-                    campaign.skillPoints > 0
-                      ? 'border-[#3DA68F]/60 bg-[#0F1E1B] text-[#7CE0C9] hover:border-[#3EE8D2]'
-                      : 'border-[#2E3142] bg-[#12141B] text-[#A4AEBF] hover:border-[#6B573C] hover:text-[#EAE1D0]'
-                  }`}
-                >
-                  <span className="mr-0.5">SP</span>
-                  <strong>{campaign.skillPoints}</strong>
-                </button>
-              </>
+                Manual
+              </button>
             )}
-            <span aria-hidden="true" className="text-[#3C4154]">·</span>
+
+            <button
+              type="button"
+              onClick={() => {
+                audioEngine.playClick();
+                setSaveModalMode('both');
+                setSaveModalOpen(true);
+              }}
+              title="Save or Load Imperial Ledger (F5 Quick-Save)"
+              className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border border-[#5B492A] bg-[#1E1915] text-[#F5DBA0] hover:border-[#E0B04E] transition-colors whitespace-nowrap shrink-0"
+            >
+              Save
+            </button>
+
+            {canAccessStageFeature(campaign, 'swarms') && (
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playClick();
+                  setEnvoyMode('swarm');
+                  setEnvoyOpen((o) => (envoyMode === 'swarm' ? !o : true));
+                }}
+                title="Open Multi-Agent Swarm Feed & Cross-Theater Handoffs"
+                className={`px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 ${
+                  envoyOpen && envoyMode === 'swarm'
+                    ? 'bg-[#102427] border-[#3EE8D2] text-[#8CF5E7]'
+                    : 'bg-[#151622] border-[#2C4B4F] text-[#3EE8D2] hover:border-[#3EE8D2]'
+                }`}
+              >
+                Swarms ({(campaign.swarms ?? []).length})
+              </button>
+            )}
+
+            {progressionStage !== 'vetting' && (
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playClick();
+                  setEnvoyMode('advisor');
+                  setEnvoyOpen((o) => !o);
+                }}
+                className={`px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 ${
+                  envoyOpen
+                    ? 'bg-[#112A2B] border-[#3EE8D2] text-[#3EE8D2]'
+                    : 'bg-[#151622] border-[#2C4B4F] text-[#7CE0C9] hover:border-[#3EE8D2]'
+                }`}
+              >
+                Envoy &amp; Maps
+              </button>
+            )}
+
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={muted ? 'Unmute Audio [M]' : 'Mute Audio [M]'}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setMuted(audioEngine.toggleMute());
+              }}
+              className="w-7 h-7 rounded border border-[#343040] bg-[#151622] text-[#C6BAA6] hover:border-[#E0B04E] hover:text-[#F5DBA0] flex items-center justify-center text-xs font-mono-num"
+            >
+              {muted ? 'M×' : '♪'}
+            </button>
+
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label="Pause Campaign [P]"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setScreen('paused');
+              }}
+              className="w-7 h-7 rounded border border-[#343040] bg-[#151622] text-[#C6BAA6] hover:border-[#E0B04E] hover:text-[#F5DBA0] flex items-center justify-center text-xs font-mono-num"
+            >
+              II
+            </button>
+          </div>
+        </div>
+
+        {/* Row 2 — campaign theaters (never squeezed) + stage & cycle controls */}
+        <div className="flex items-center gap-2 border-t border-[#252838] bg-[#0C0D15]/55 px-3 xl:px-5 py-1">
+          <nav aria-label="Campaign Theaters" className="flex items-center gap-1 overflow-x-auto min-w-0 flex-1">
+            {allowedTheaters.map((id) => (
+              <button
+                key={id}
+                type="button"
+                data-testid={`nav-tab-${id}`}
+                aria-current={theater === id ? 'page' : undefined}
+                onClick={() => {
+                  audioEngine.playClick();
+                  setCouncilTabRequest(null);
+                  if (canAccessStageTheater(campaign, id, Boolean(combat))) {
+                    setTheater(id);
+                  }
+                }}
+                className={`px-2.5 py-1 rounded text-[11px] font-display uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 ${
+                  theater === id
+                    ? 'bg-[#2A2218] border-[#E0B04E] text-[#F5DBA0]'
+                    : 'bg-transparent border-transparent text-[#A4AEBF] hover:border-[#3B322B] hover:text-[#EAE1D0]'
+                }`}
+              >
+                {theaterLabels[id]}
+              </button>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-1.5 shrink-0 pl-2 border-l border-[#252838]">
             <span
               title={
                 'Imperator wickedness ' +
@@ -1238,15 +1431,18 @@ export default function App() {
                 imperatorMoodLabel +
                 '. Slave raids and arena cruelty are judged by this needle.'
               }
-              className={'px-1.5 py-0.5 rounded border font-mono-num text-[9px] uppercase tracking-wider ' + imperatorMoodClass}
+              className={`hidden lg:inline px-1.5 py-0.5 rounded border font-mono-num text-[9px] uppercase tracking-wider ${imperatorMoodClass}`}
             >
               <span className="opacity-70 mr-1">Throne</span>
               <strong>{imperatorMoodLabel}</strong>
             </span>
-            <span aria-hidden="true" className="text-[#3C4154]">·</span>
-            <span title="Campaign Cycle">
-              <span className="text-[#8E98AD] mr-0.5">CYC</span>
-              <strong className="text-[#EAE1D0]">{campaign.cycle}</strong>
+            <span
+              data-testid="progression-stage-badge"
+              data-stage={progressionStage}
+              title={`Current Progression Stage: ${stageGuide.stageLabel}`}
+              className="px-2 py-0.5 rounded border border-[#6E5327]/70 bg-[#231B11] text-[9px] uppercase tracking-[0.14em] text-[#F5DBA0] whitespace-nowrap"
+            >
+              {stageGuide.stageLabel.replace(/^Stage\s+\d+\s+of\s+\d+\s*·\s*/i, '')}
             </span>
             {canAccessStageFeature(campaign, 'advance_cycle') && (
               <button
@@ -1257,138 +1453,12 @@ export default function App() {
                   advanceCycle();
                 }}
                 title="Advance one Imperial Cycle (process household, stipends & world events)"
-                className="px-1.5 py-0.5 rounded border border-[#5B492A] bg-[#1E1915] text-[9px] uppercase tracking-wider text-[#F5DBA0] hover:border-[#E0B04E] transition-colors"
+                className="px-2.5 py-1 rounded text-[10px] font-display uppercase tracking-wider border border-[#D4A44A]/80 bg-[#2D2415] text-[#F5DBA0] hover:border-[#E0B04E] hover:bg-[#3A2E1A] transition-colors whitespace-nowrap shrink-0"
               >
-                +Cycle
+                Advance Cycle
               </button>
             )}
-            <span
-              data-testid="progression-stage-badge"
-              data-stage={progressionStage}
-              title={`Current Progression Stage: ${stageGuide.stageLabel}`}
-              className="px-1.5 py-0.5 rounded border border-[#6E5327]/70 bg-[#231B11] text-[9px] uppercase tracking-[0.14em] text-[#F5DBA0]"
-            >
-              {stageGuide.stageLabel}
-            </span>
           </div>
-        </div>
-
-        {/* Center: Stage-Gated Theater Tabs */}
-        <nav aria-label="Campaign Theaters" className="flex items-center gap-1 overflow-x-auto">
-          {allowedTheaters.map((id) => (
-            <button
-              key={id}
-              type="button"
-              data-testid={`nav-tab-${id}`}
-              onClick={() => {
-                audioEngine.playClick();
-                setCouncilTabRequest(null);
-                if (canAccessStageTheater(campaign, id, Boolean(combat))) {
-                  setTheater(id);
-                }
-              }}
-              className={`px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 ${
-                theater === id
-                  ? 'bg-[#251E18] border-[#E0B04E] text-[#F5DBA0] shadow-[0_0_10px_rgba(224,176,78,0.18)]'
-                  : 'bg-[#151622] border-[#2E3142] text-[#A4AEBF] hover:border-[#6B573C] hover:text-[#EAE1D0]'
-              }`}
-            >
-              {theaterLabels[id]}
-            </button>
-          ))}
-        </nav>
-
-        {/* Right: Save/Load + Stage-Gated Envoy/Swarm/Manual + Utility Controls (Mute [M], Pause [P]) */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          {progressionStage !== 'vetting' && (
-            <button
-              type="button"
-              onClick={() => {
-                audioEngine.playClick();
-                setFieldManualOpen((v) => !v);
-              }}
-              title="Open the Field Manual — how to rule, fight and gamble"
-              className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border border-[#2C4B4F] bg-[#102427] text-[#7CE0C9] hover:border-[#3EE8D2] transition-colors whitespace-nowrap shrink-0"
-            >
-              Manual
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              audioEngine.playClick();
-              setSaveModalMode('both');
-              setSaveModalOpen(true);
-            }}
-            title="Save or Load Imperial Ledger (F5 Quick-Save)"
-            className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border border-[#5B492A] bg-[#1E1915] text-[#F5DBA0] hover:border-[#E0B04E] transition-colors whitespace-nowrap shrink-0"
-          >
-            Save
-          </button>
-
-          {canAccessStageFeature(campaign, 'swarms') && (
-            <button
-              type="button"
-              onClick={() => {
-                audioEngine.playClick();
-                setEnvoyMode('swarm');
-                setEnvoyOpen((o) => (envoyMode === 'swarm' ? !o : true));
-              }}
-              title="Open Multi-Agent Swarm Feed & Cross-Theater Handoffs"
-              className={`px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 ${
-                envoyOpen && envoyMode === 'swarm'
-                  ? 'bg-[#102427] border-[#3EE8D2] text-[#8CF5E7]'
-                  : 'bg-[#151622] border-[#2C4B4F] text-[#3EE8D2] hover:border-[#3EE8D2]'
-              }`}
-            >
-              Swarms ({(campaign.swarms ?? []).length})
-            </button>
-          )}
-
-          {progressionStage !== 'vetting' && (
-            <button
-              type="button"
-              onClick={() => {
-                audioEngine.playClick();
-                setEnvoyMode('advisor');
-                setEnvoyOpen((o) => !o);
-              }}
-              className={`px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 ${
-                envoyOpen
-                  ? 'bg-[#112A2B] border-[#3EE8D2] text-[#3EE8D2]'
-                  : 'bg-[#151622] border-[#2C4B4F] text-[#7CE0C9] hover:border-[#3EE8D2]'
-              }`}
-            >
-              Envoy & Maps
-            </button>
-          )}
-
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label={muted ? 'Unmute Audio [M]' : 'Mute Audio [M]'}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              setMuted(audioEngine.toggleMute());
-            }}
-            className="w-7 h-7 rounded border border-[#343040] bg-[#151622] text-[#C6BAA6] hover:border-[#E0B04E] hover:text-[#F5DBA0] flex items-center justify-center text-xs font-mono-num"
-          >
-            {muted ? 'M×' : '♪'}
-          </button>
-
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label="Pause Campaign [P]"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              setScreen('paused');
-            }}
-            className="w-7 h-7 rounded border border-[#343040] bg-[#151622] text-[#C6BAA6] hover:border-[#E0B04E] hover:text-[#F5DBA0] flex items-center justify-center text-xs font-mono-num"
-          >
-            II
-          </button>
         </div>
       </header>
 
@@ -1669,8 +1739,22 @@ export default function App() {
               setCampaign((prev) => disciplineSlave(prev, slaveId, mode));
             }}
             onKillSlave={(slaveId) => {
-              audioEngine.playAttack(true);
-              setCampaign((prev) => killSlave(prev, slaveId));
+              const slave = campaign.slaves.find((s) => s.id === slaveId);
+              const preview = killSlave(campaign, slaveId);
+              if (preview === campaign) {
+                showToast('That slave is no longer on the rolls.');
+                return;
+              }
+              setRitePrompt({
+                title: slave ? `Kill ${slave.name}` : 'Kill a slave',
+                clause: 'Lex Atlantis · Servitus · Nulla iura',
+                lines: diffConsequences(campaign, preview),
+                confirmLabel: 'Let the Lex be done',
+                execute: () => {
+                  audioEngine.playAttack(true);
+                  setCampaign((prev) => killSlave(prev, slaveId));
+                },
+              });
             }}
             onSellSlave={(slaveId) => {
               audioEngine.playClick();
@@ -1688,10 +1772,23 @@ export default function App() {
               return { ok: res.ok, message: res.message };
             }}
             onSellFamilyMember={(kind, id) => {
-              audioEngine.playClick();
-              const res = sellFamilyMember(campaign, kind, id);
-              setCampaign(res.state);
-              return { ok: res.ok, message: res.message };
+              const preview = sellFamilyMember(campaign, kind, id);
+              if (!preview.ok) return { ok: false, message: preview.message };
+              setRitePrompt({
+                title: kind === 'heir' ? 'Sell the heir' : 'Sell the spouse',
+                clause: 'Lex Atlantis · Debitum Sanguinis',
+                lines: diffConsequences(campaign, preview.state),
+                confirmLabel: 'Seal the sale',
+                execute: () => {
+                  audioEngine.playClick();
+                  setCampaign((prev) => {
+                    const res = sellFamilyMember(prev, kind, id);
+                    if (res.message) showToast(res.message);
+                    return res.state;
+                  });
+                },
+              });
+              return { ok: true, message: 'The rite is prepared — seal it in the ledger.' };
             }}
             onSetActiveSlave={(slaveId) => {
               audioEngine.playClick();
@@ -1883,11 +1980,24 @@ export default function App() {
               setCampaign((prev) => chooseEugenicsTraits(prev, approved, rejected));
             }}
             onTerminateUnfitHeir={(heirId) => {
-              audioEngine.playAttack(true);
-              setCampaign((prev) => {
-                const res = terminateUnfitHeir(prev, heirId);
-                if (!res.ok) showToast(res.message);
-                return res.state;
+              const preview = terminateUnfitHeir(campaign, heirId);
+              if (!preview.ok) {
+                showToast(preview.message);
+                return;
+              }
+              setRitePrompt({
+                title: 'Terminate the unfit heir',
+                clause: 'Lex Atlantis · Eugenetica · Infanticidium',
+                lines: diffConsequences(campaign, preview.state),
+                confirmLabel: 'Let the standard be kept',
+                execute: () => {
+                  audioEngine.playAttack(true);
+                  setCampaign((prev) => {
+                    const res = terminateUnfitHeir(prev, heirId);
+                    if (!res.ok) showToast(res.message);
+                    return res.state;
+                  });
+                },
               });
             }}
             onEnslaveUnfitHeir={(heirId) => {
@@ -1899,11 +2009,24 @@ export default function App() {
               });
             }}
             onTerminateUnfitLineage={() => {
-              audioEngine.playAttack(true);
-              setCampaign((prev) => {
-                const res = terminateUnfitLineage(prev);
-                if (!res.ok) showToast(res.message);
-                return res.state;
+              const preview = terminateUnfitLineage(campaign);
+              if (!preview.ok) {
+                showToast(preview.message);
+                return;
+              }
+              setRitePrompt({
+                title: 'Purge the unfit lineage',
+                clause: 'Lex Atlantis · Eugenetica · Familicidium',
+                lines: diffConsequences(campaign, preview.state),
+                confirmLabel: 'Purge the line',
+                execute: () => {
+                  audioEngine.playAttack(true);
+                  setCampaign((prev) => {
+                    const res = terminateUnfitLineage(prev);
+                    if (!res.ok) showToast(res.message);
+                    return res.state;
+                  });
+                },
               });
             }}
             onSentenceUnfitToOrphanage={() => {
@@ -2845,6 +2968,10 @@ export default function App() {
       {screen === 'paused' && (
         <PauseModal
           onResume={() => setScreen('playing')}
+          onOpenManual={() => {
+            setScreen('playing');
+            setFieldManualOpen(true);
+          }}
           onOpenSaveLoad={() => {
             setScreen('playing');
             setSaveModalMode('both');
@@ -2906,10 +3033,46 @@ export default function App() {
       {systemToast && (
         <div
           role="status"
-          className="fixed bottom-4 left-4 z-50 px-4 py-2.5 rounded border border-[#3EE8D2] bg-[#0F2326]/95 text-xs font-mono-num text-[#9BF8EC] shadow-[0_8px_28px_rgba(0,0,0,0.65)]"
+          aria-live="polite"
+          className="fixed top-[88px] left-1/2 -translate-x-1/2 z-40 max-w-[min(92vw,26rem)] px-3.5 py-2.5 rounded border border-[#3EE8D2]/80 bg-[#0F2326]/97 text-xs font-mono-num text-[#9BF8EC] shadow-[0_10px_32px_rgba(0,0,0,0.7)] flex items-start gap-2.5 pointer-events-none"
         >
-          {systemToast}
+          <span className="leading-snug break-words">{systemToast}</span>
+          <button
+            type="button"
+            onClick={() => setSystemToast(null)}
+            aria-label="Dismiss notification"
+            className="shrink-0 -mr-1 -mt-0.5 px-1 text-sm leading-none text-[#7CE0C9]/70 hover:text-[#F5DBA0] pointer-events-auto"
+          >
+            ×
+          </button>
         </div>
+      )}
+
+      <RiteOfConsequence
+        open={Boolean(ritePrompt)}
+        title={ritePrompt?.title ?? ''}
+        clause={ritePrompt?.clause ?? ''}
+        lines={ritePrompt?.lines ?? []}
+        confirmLabel={ritePrompt?.confirmLabel ?? 'Seal the rite'}
+        onConfirm={() => {
+          const prompt = ritePrompt;
+          setRitePrompt(null);
+          prompt?.execute();
+        }}
+        onCancel={() => setRitePrompt(null)}
+      />
+
+      <CycleLedgerDigest digest={cycleDigest} onDismiss={() => setCycleDigest(null)} />
+
+      {cyclePreflight && (
+        <CyclePreflight
+          warning={cyclePreflight.warning}
+          onConfirm={() => {
+            setCyclePreflight(null);
+            performAdvance();
+          }}
+          onCancel={() => setCyclePreflight(null)}
+        />
       )}
 
       {punishmentCeremony && (

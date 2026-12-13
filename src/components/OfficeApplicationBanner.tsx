@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { CampaignState, DoctrinalOfficeId } from '../game/types';
 import { getOfficeDef, suggestNextOffice } from '../game/polityEngine';
 
@@ -8,15 +8,15 @@ interface OfficeApplicationBannerProps {
 }
 
 /**
- * A prominent, always-visible entry point into the Cursus Honorum. The offices
- * ladder is the spine of the campaign, so this banner surfaces the next seat the
- * player should claim, every requirement still outstanding, and a one-click
- * route into the application dossier.
+ * Prominent entry point into the Cursus Honorum: surfaces the next seat the
+ * player should claim with a one-click route into the application dossier.
+ * Investiture terms are progressive-disclosed so the banner stays compact.
  */
 export const OfficeApplicationBanner: React.FC<OfficeApplicationBannerProps> = ({
   campaign,
   onOpenApplications,
 }) => {
+  const [showTerms, setShowTerms] = useState(false);
   const current = getOfficeDef(campaign.currentOfficeId);
   const suggestion = suggestNextOffice(campaign);
   const eligible = suggestion?.eligible ?? false;
@@ -27,12 +27,12 @@ export const OfficeApplicationBanner: React.FC<OfficeApplicationBannerProps> = (
 
   return (
     <section
-      className={`gothic-panel rounded-lg p-4 border ${
+      className={`gothic-panel rounded-lg p-3.5 border ${
         eligible ? 'border-[#D4A44A] bg-[#1B1611]' : 'border-[#4A3E33]'
       }`}
       aria-label="Office application"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="font-mono-num text-[9px] uppercase tracking-[0.24em] text-[#C89B54]">
             Cursus Honorum · Claim an Office
@@ -45,31 +45,53 @@ export const OfficeApplicationBanner: React.FC<OfficeApplicationBannerProps> = (
                 : `Your next office: ${suggestion.title}`}
           </h2>
           <p className="text-[11px] text-[#A39887] mt-0.5 leading-relaxed">
-            Currently serving as <span className="text-[#EAE1D0]">{current.title}</span> (Rank {current.rank}/7).
+            Serving as <span className="text-[#EAE1D0]">{current.title}</span> (Rank {current.rank}/7)
             {suggestion
-              ? ' Investiture is ratified by a Byzantine-fault-tolerant vote of the autonomous Council.'
-              : ' The Cursus Honorum is complete — you hold the Public Throne under Markus Vellus’s Shadow Chancery (§2.10).'}
+              ? ' · investiture is ratified by a Byzantine-fault-tolerant vote of the autonomous Council.'
+              : ' · the Cursus Honorum is complete under Markus Vellus’s Shadow Chancery (§2.10).'}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => onOpenApplications(suggestion?.officeId)}
-          className={`shrink-0 px-4 py-2 rounded border font-display text-xs uppercase tracking-wider font-bold transition-colors ${
-            eligible
-              ? 'bg-[#8C262E] border-[#D4A44A] text-[#FFF6E5] hover:bg-[#A62E38]'
-              : 'bg-[#2D2415] border-[#D4A44A] text-[#F5DBA0] hover:bg-[#3A2E1D]'
-          }`}
-        >
-          {!suggestion
-            ? 'Open Offices'
-            : eligible
-              ? `Apply for ${suggestion.title}`
-              : 'Open Application Dossier'}
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          {suggestion && def && (
+            <button
+              type="button"
+              onClick={() => setShowTerms((v) => !v)}
+              aria-expanded={showTerms}
+              className={`px-2.5 py-1.5 rounded border text-[10px] font-display uppercase tracking-wider transition-colors ${
+                eligible
+                  ? 'border-[#2E7A69] bg-[#12221E] text-[#7CE0C9] hover:border-[#3DA68F]'
+                  : 'border-[#5C4A32] bg-[#171310] text-[#D4A44A] hover:border-[#D4A44A]'
+              }`}
+            >
+              {eligible ? 'Requirements met' : `Requirements (${unmet.length})`}
+              <span aria-hidden="true" className="ml-1">{showTerms ? '▴' : '▾'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onOpenApplications(suggestion?.officeId)}
+            className={`px-4 py-2 rounded border font-display text-xs uppercase tracking-wider font-bold transition-colors ${
+              eligible
+                ? 'bg-[#8C262E] border-[#D4A44A] text-[#FFF6E5] hover:bg-[#A62E38]'
+                : 'bg-[#2D2415] border-[#D4A44A] text-[#F5DBA0] hover:bg-[#3A2E1D]'
+            }`}
+          >
+            {!suggestion
+              ? 'Open Offices'
+              : eligible
+                ? `Apply for ${suggestion.title}`
+                : 'Open Application Dossier'}
+          </button>
+        </div>
       </div>
 
       {suggestion && def && (
-        <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2">
+        <div
+          className={`grid grid-cols-1 md:grid-cols-2 gap-2.5 overflow-hidden transition-all ${
+            showTerms ? 'mt-3 max-h-[40rem] opacity-100' : 'max-h-0 opacity-0 mt-0'
+          }`}
+          aria-hidden={!showTerms}
+        >
           <div className="rounded border border-[#2F2823] bg-[#110E15] p-2.5">
             <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">
               Investiture terms · {def.clauseRef}

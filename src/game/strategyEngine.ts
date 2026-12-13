@@ -46,13 +46,14 @@ import { accrueEnergy } from './diplomacyEngine';
 import { WUNDERWAFFEN_CATALOG } from './psychwarEngine';
 import { stepInfrastructureThreats } from './infrastructureThreats';
 import { stepMarkusTutor } from './markusTutorEngine';
+import { stepMarkusLedger } from './markusLedger';
 import { stepUndertakerLife } from './undertakerLifeEngine';
 import { settleWarProfessionContracts, stepWarProfessions } from './warProfessionEngine';
 import { stepMadchenTraining } from './madchenEngine';
 import { stateControlSuppression, stepStateSecurity } from './stateSecurityEngine';
 import { recordDeed } from './deedsEngine';
 import { stepSlaveEconomy } from './slaveEconomyEngine';
-import { decayAetherHoarding, stepImperialFinance } from './financeEngine';
+import { chargeAetherUpkeep, decayAetherHoarding, stepImperialFinance } from './financeEngine';
 import { consumeSentient, stepLegioHunger } from './beastLabEngine';
 import { stepOperatives } from './operativeEngine';
 import { stepImperialMissions } from './imperialMissionEngine';
@@ -3736,7 +3737,7 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
       ? accrueImperialSuspicion(withPlans, 10, '§4.2 Conduct contrary to the Imperator and the Imperium')
       : withPlans;
   const dominanceBefore = campaign.dominance;
-  const withPolity = stepOperatives(stepLegioHunger(stepImperialFinance(stepSlaveEconomy(decayAetherHoarding(accrueEnergy(stepAutonomousPolity(withSuspicion)))))));
+  const withPolity = stepOperatives(stepLegioHunger(stepImperialFinance(stepSlaveEconomy(decayAetherHoarding(chargeAetherUpkeep(accrueEnergy(stepAutonomousPolity(withSuspicion))))))));
   // Dominance is earned by deeds, not by the calendar. The autonomous polity may
   // still advance the empire each cycle, but no idle cycle hands the throne more
   // than the tapered idle allowance — player actions (dictates, sieges,
@@ -3807,5 +3808,7 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   );
   // World-holding can arrive through diplomacy or conquest rather than a
   // liturgical rite; keep the persisted ladder in step with the live derivation.
-  return syncApotheosisStage(cycled);
+  // The Chancery's Due is settled last so its levy/purge cannot feed this
+  // cycle's ending evaluation; next cycle still sees the raised suspicion.
+  return syncApotheosisStage(stepMarkusLedger(cycled));
 }

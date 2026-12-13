@@ -187,7 +187,11 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
   const [audienceLoading, setAudienceLoading] = useState<boolean>(false);
   const [audienceOutcome, setAudienceOutcome] = useState<AudienceOutcome | null>(null);
   const [audienceApplied, setAudienceApplied] = useState<boolean>(false);
+  const [audienceRefusal, setAudienceRefusal] = useState<string | null>(null);
   const [audienceHistory, setAudienceHistory] = useState<AudienceOutcome[]>([]);
+  // One sealed audience per cycle; the engine refuses a second application, so
+  // the request control must refuse before a provider call is ever spent.
+  const audienceSpent = (campaign.lastAudienceCycle ?? 0) === campaign.cycle;
 
   useEffect(() => {
     if (externalTab === 'audience' || externalTab === 'politics' || externalTab === 'laws') {
@@ -233,7 +237,11 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
       });
       const json = await res.json();
       if (!res.ok) {
-        throw new Error(json.error || 'Failed to expand doctrine with Gemini AI.');
+        throw new Error(
+          json.error
+            ? `The doctrine forge declined. (Provider route: ${json.error})`
+            : 'The doctrine forge returned no verdict.'
+        );
       }
       if (json.kind === 'doctrine' && json.data) {
         const d = json.data;
@@ -242,7 +250,7 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
           clauseCode: d.clauseCode || '§16.1 Lex Novum',
           title: d.title || 'Imperial Synthesis Decree',
           latinPrinciple: d.latinPrinciple || 'Imperium per rationem.',
-          description: d.description || 'Synthesized via Gemini AI Imperial Doctrine Engine.',
+          description: d.description || 'Synthesized by the Imperial Doctrine Engine.',
           dinariiCost: Math.max(90, Math.min(250, Number(d.dinariiCost) || 150)),
           effects: {
             oppositionDelta: Math.min(-6, Number(d.oppositionDelta) || -15),
@@ -275,7 +283,11 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
         setGenPrompt('');
       }
     } catch (err: unknown) {
-      setGenError(err instanceof Error ? err.message : 'Unable to reach Gemini Doctrine Engine.');
+      setGenError(
+        err instanceof Error
+          ? err.message
+          : 'The second oracle is silent. (Provider route: see Settings → Secrets.)'
+      );
     } finally {
       setGenLoading(false);
     }
@@ -288,6 +300,13 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
 
   const handleRequestAudience = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (audienceSpent) {
+      setAudienceRefusal(
+        'The court has already received you this cycle. Even the Imperator’s patience is a budget.'
+      );
+      return;
+    }
+    setAudienceRefusal(null);
     setAudienceLoading(true);
     setAudienceApplied(false);
     const petition = petitionText.trim() || selectedAuthority.quickPrompts[selectedAgenda];
@@ -729,15 +748,25 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="text-xs text-[#9E978B]">
-                    Audience verdict scales with rank, Dominance ({campaign.dominance}%), and moral alignment.
+                  <span
+                    aria-live="polite"
+                    className={`text-xs ${audienceSpent ? 'text-[#F08E8E]' : 'text-[#9E978B]'}`}
+                  >
+                    {audienceSpent
+                      ? audienceRefusal ??
+                        'The chamber has received your petition this cycle. It will hear you again after the cycle turns.'
+                      : `Audience verdict scales with rank, Dominance (${campaign.dominance}%), and moral alignment.`}
                   </span>
                   <button
                     type="submit"
-                    disabled={audienceLoading}
+                    disabled={audienceLoading || audienceSpent}
                     className="px-5 py-2.5 rounded bg-[#E0B04E] text-[#090B12] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#F3C86A] disabled:opacity-50"
                   >
-                    {audienceLoading ? 'Convening Chamber...' : 'Request Formal Audience'}
+                    {audienceSpent
+                      ? 'The Court Has Heard You'
+                      : audienceLoading
+                        ? 'Convening Chamber...'
+                        : 'Request Formal Audience'}
                   </button>
                 </div>
               </form>
@@ -748,8 +777,7 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#3A3128] pb-3">
                     <div>
                       <div className="text-[11px] font-mono-num uppercase tracking-widest text-[#3EE8D2]">
-                        {audienceOutcome.speakerTitle}
-                        {audienceOutcome.provider ? ` · ${audienceOutcome.provider}` : ''}
+                        {audienceOutcome.speakerTitle} · in Audience
                       </div>
                       <h4 className="font-display text-lg text-[#F5DBA0]">
                         {audienceOutcome.speakerName}
@@ -780,7 +808,7 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                         {audienceOutcome.dominanceDelta}%
                       </span>
                       <span className="text-[#F5DBA0]">
-                        Dinarii {audienceOutcome.dinariiDelta >= 0 ? '+' : ''}
+                        Denarii {audienceOutcome.dinariiDelta >= 0 ? '+' : ''}
                         {audienceOutcome.dinariiDelta} D
                       </span>
                       <span className="text-[#C7C2B6]">
@@ -805,7 +833,7 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                   {audienceOutcome.commissionedMission && (
                     <div className="rounded bg-[#101C22] border border-[#2F6A6B] p-3.5 space-y-1">
                       <div className="text-[11px] font-mono-num text-[#3EE8D2] uppercase">
-                        Official Commission · +{audienceOutcome.commissionedMission.bonusDinarii} Dinarii Bounty
+                        Official Commission · +{audienceOutcome.commissionedMission.bonusDinarii} Denarii Bounty
                       </div>
                       <div className="font-display text-sm text-[#F5EFE2]">
                         {audienceOutcome.commissionedMission.title}

@@ -41,7 +41,7 @@ The `-100…+100` ethical score is **pleb-facing reputation**, not a power lever
 - **Nothing is locked behind virtue or cruelty:** Ruthless `CombatArena3D` duels, *Supplicium* spectacles, ruthless deeds, and tyrannical laws remain open to any sovereign; the arena grants no spectacle bonus for moderation and no "heroism" payout for a clean victory (while *Ludi Cursus* remains non-combat racing).
 - **Ethical debt still bites:** It feeds §8.6 stigma (`_Schuld` / `_Culpa`), pleb unrest, the Ethics seat’s veto at office investiture, and `codex_infamiae_exile` at dominance `< 85`.
 - **Conduct drives the realm:** Foreign doctrine follows the tyranny axis (`doctrineStance`: `tyranny ≥ 25` → **Terror**, otherwise **Reform**), and Imperial Suspicion accrues from tyranny and anti-Throne conduct, never from a low ethical score.
-- **Alliances are commerce:** Treaties cost a flat **`150 DA`** regardless of moral character, and the Imperator’s temperament never softens from a sovereign’s private virtue.
+- **Alliances are commerce:** Treaties cost a flat **`150` Denarius Atlantis (`DA`)** regardless of moral character, and the Imperator’s temperament never softens from a sovereign’s private virtue.
 
 ---
 
@@ -57,7 +57,7 @@ flowchart LR
 
 ![Lex Atlantis — 5-Stage Guided Campaign Flow](../src/assets/images/diagram_progression_flow.jpg)
 
-Campaign progression is driven deterministically by `deriveProgressionStage(campaign)` (`src/game/progressionGuide.ts`, recomputed on every save load in `saveSystem.ts`), while `CampaignObjectivesPanel` (its guided-next-step logic, `getGuidedNextStep`) spotlights the immediate next action and **Contextual UI Gating** omits un-unlocked tabs, sub-tabs, and invalid action buttons from the DOM:
+Campaign progression is a decree of the Chancery, not a mood: standing is recalculated whenever the archive is reopened, the objectives panel names the next lawful step, and the gates refuse to show a seat whose hour has not yet come. The stages below are the law of that ascent. (*Theater* throughout this manual means a screen of the Chancery interface; a nation is a theater only in the field, never in the menu.)
 
 | Stage | Trigger Threshold | Unlocked Top Theaters & Polity Sub-Tabs | Core Focus |
 | :--- | :--- | :--- | :--- |
@@ -67,13 +67,15 @@ Campaign progression is driven deterministically by `deriveProgressionStage(camp
 | **4. `domus`** | Courtship, Spouse, Heirs, `Rank >= 3`, or `Dom >= 28` | + Polity `House & Lineage`, `Ludi Cursus` non-combat racing | Court & wed Spouse, register & tutor Heirs (**2D + 3D Character Cards**), train War Beasts |
 | **5. `hegemon`** | `Rank >= 4` or `Dom >= 45` or high shadow/imperial seat | + `Swarms` (`Swarm Board`, `Culturae`), *Wunderwaffen*, *Eugenics*, *Insane Asylum*, *Legio Superorganico*, *Faith*, *Servitude*, *Vice*, and the *News Wire* | Command BFT Swarms, *Zersetzung*, *Torture*, and ascend to *Imperator* / *Divus* under §2.10 |
 
+> *Marginalia (mechanical):* `deriveProgressionStage(campaign)` (`src/game/progressionGuide.ts`) is recomputed on every save load (`saveSystem.ts`); `CampaignObjectivesPanel` / `getGuidedNextStep` spotlights the immediate next action. Two gating classes: stage-locked tabs, sub-tabs and actions are omitted from the DOM, while resource- or context-invalid actions render disabled with a reason.
+
 ![Examinator-III — Presiding Over the Trial of Spirit (§9999.9999)](../src/assets/images/portrait_examinator.jpg)
 
 ![Basilica of Precedent — Seat of the Five-Seat BFT Council](../src/assets/images/lore_doctrine_basilica_1796066279679.jpg)
 
 1. **Stage 1 — Trial of Spirit (§9999.9999):** Answer **Examinator-III's 4 inquiries** (`VETTING_INQUIRIES`: *Ethical Confrontation*, *Doctrinal Understanding*, *Loyalty Inquiry*, *Moral Character*), then step into ***Gladiatorum Sodalitas*** under *Regula Octava* and triumph in **3D Turn-Based AP Combat (`CombatArena3D`)**. **Docket Variants:** `generateVettingInquiries` alternates each pillar between the base docket and a variant docket, so the questions (and their ethical shifts — base `+12/+2/−14`, variant `+14/+3/−16` on *Moral Character*) vary by campaign seed; only *Moral Character* accepts multiple aligned answers. **Reward:** each newly passed inquiry pays **`+25 DA`**; completing the Trial promotes *Civis Aspirans* → **Civis Atlantis**, granting **`+120 DA`, `+1` Skill Point, `+2%` Dominance** (landing cleanly at **`20%` Dominance**) and a *Concilium Culturae* inscription.
 2. **Office Ladder (22 Doctrinal Offices):** Climb from Rank 0 (*Aspirans*) and Rank 1 (*Civis*) through specialized magistrate posts to Rank 7 (**Imperator / Imperatrix** — the visible sovereign mantle steered by Markus Vellus under §2.10). The complete dossier matrix is tabulated below the stage list.
-3. **Autonomous Multi-Agent Polity (§4.4):** Interact directly with **21** living human and AI citizens — **Donate Dinarii**, **Swear Civic Bond**, **Lobby / Manipulate**, **Extort**, **Pickpocket**, or challenge to an **Under-Forum Alley Brawl** (`CombatArena3D`). Every citizen, candidate, subject (`slaves[]`, `prisoners[]`, `asylumInmates[]`, `operatives[]`), spouse, and heir displays both a 2D portrait (`characterPortraits.ts`) and a live `<CharacterStage3D />` model.
+3. **Autonomous Multi-Agent Polity (§4.4):** Interact directly with **21** living human and AI citizens — **Donate Denarii**, **Swear Civic Bond**, **Lobby / Manipulate**, **Extort**, **Pickpocket**, or challenge to an **Under-Forum Alley Brawl** (`CombatArena3D`). Every citizen, candidate, subject (`slaves[]`, `prisoners[]`, `asylumInmates[]`, `operatives[]`), spouse, and heir displays both a 2D portrait (`characterPortraits.ts`) and a live `<CharacterStage3D />` model.
 
 ### The 22-Office Dossier Matrix (`polityEngine.ts`)
 
@@ -108,7 +110,9 @@ Each office's dossier is the authoritative contract: prerequisite seat, minimum 
 
 ![Imperial Senator & BFT Collegium Magistrate](../src/assets/images/portrait_councillor_senator.jpg)
 
-Open **Polity → Doctrinal Offices & Applications**, select a seat in the left rail, and inspect its dossier (`requiresOfficeId`, minimum Dominance / Laws drafted / Operations, filing fee, Maximum Ethical Debt, and any Alignment Requirement):
+Filing is an act of record: the applicant names the seat, swears the candidate oath, and submits a doctrinal thesis to the Council.
+
+> *Marginalia (mechanical):* Polity → Doctrinal Offices & Applications. The dossier exposes `requiresOfficeId`, minimum Dominance / Laws drafted / Operations, the filing fee, Maximum Ethical Debt, and any alignment requirement. `checkOfficeEligibility` flags every unmet requirement before submission.
 
 1. **Confirm Eligibility:** `checkOfficeEligibility` flags every unmet requirement before the submit button activates. **Alignment:** `wicked` offices (*Executioner*, *Torturer*) require `ethicalScore ≤ −15`; `benevolent` offices (*Diplomat*, *Psychiatrist*) require `ethicalScore ≥ 15`; every other office is `any`. The Imperator's Throne itself is never alignment-gated (§0.5).
 2. **Write the Candidate Oath & Doctrinal Thesis:** At least **12 characters**, submitted to the Autonomous Council under the office’s `clauseRef`.
@@ -154,9 +158,19 @@ Inside **Council → Imperial Audience Hall**, petition five sovereign seats (no
 - **Discuss Imperial Ambitions:** Petition *The Imperator Throne* → receive a ruling (`GRANTED` / `CONDITIONAL` / `DENIED`), claim `+85 DA` & `+5% Dominance` on `GRANTED` (`+3%` on `CONDITIONAL`), and inscribe the decree in *Culturae*.
 - **Propose Law Change:** Petition *Consilium Legis* to generate a concrete `ImperialLaw` ready for the Senate docket.
 - **Request Commissioned Mission:** Petition *Manus Velium* for a tactical contract against the highest-grip rival nation paying `+140 DA` (the Imperator's own writ pays `+180 DA`).
+- **One petition per cycle:** the Hall receives **one** sealed audience each cycle. The five seats are alternatives, not a daily allowance: a second application in the same cycle is refused with no ruling, no Denarii and no Dominance. The court's patience is a budget, not a faucet.
 - **Councils & Departments (`Council → Laws`):** Codifies the governing apparatus — *Manus Velium*, *Commissio Securitatis Civitatis* (*Prima Speculatrix* Elara Vance), *Schola Silentii*, *Concilium Temporis*, Praetorian Guard, AMS, and Crucible alongside council seats (*Justiciar-VII*, *Sentinel-IV*, *Logician-IX*, *Historian-II*, *Atlantis Genitrix*).
 - **Imperial Dictates (`src/game/imperialDictates.ts`):** Grants the **Imperator** direct decree power over every Volumen with codified playable dictates (Vol. XI carries none) — **0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 9999** — immediately reconfiguring Dominance, Ethical Debt, political axes, rival nations/factions, character stats/skills, AMS treasury, resources, *Wunderwaffen*, and Five-Year Plans. Repealing a dictated Volumen costs **`150 DA`** (`DICTATE_REPEAL_COST`) and claws back only the Dominance it granted; the rest of its one-way deeds stand.
 - **Debitum Cruentum — Atrocity Debt (`src/game/atrocityDebt.ts`):** The evil-path mirror of maintenance. Coercive interrogation, the eugenics culling of an unfit heir (termination or eternal enslavement), and the killing of slaves file a deferred debt that comes due **1–3 cycles later** (`cycle + 1 + floor(severity / 40)`) instead of biting immediately. On settlement, coercive interrogation raises Opposition (`severity / 4`) and Imperial Suspicion (`severity / 10`), eugenics culls raise Opposition (`severity / 4`), and slave killings raise Opposition (`severity / 5`); **Advance Cycle** telegraphs when a debt is about to land.
+
+### The Chancery's Due
+
+Once Markus Vellus takes the companion seat (§2.10), the seat is permanent and cannot be dismissed — and it is never free. His standing is a ledger the player never reads as a number. Each cycle the ledger rises by **`+3`** while he holds the seat, and every plan he grades moves it as well: a plan he approves lowers it by **`−6`**, a neutral grading raises it by **`+2`**, and a disapproved plan raises it by **`+8`**.
+
+- **Levy at `60`.** When the ledger reaches **`60`**, he collects **`40 DA`** and adds **`+5` Imperial Suspicion**, then writes the ledger down to **`40`**.
+- **Purge at `100`.** At **`100`** he purges: one autonomous agent of lowest loyalty is removed if any remain — the victim may be a spouse-agent, and the household record is struck with them — while with no agent left only the court's costs fall due. Imperial Suspicion rises **`+10`**, Dominance falls **`−5`**, and the ledger is written down to **`60`**. No ending follows; the Chancery does not kill a sovereign it can still bill.
+
+His standing is read in the **Chancery's Ledger** that follows every Advance Cycle, while his spoken verdict still colours the Council briefing: **quiet** (below `20`), **noted** (`20–39`), **due** (`40–59`), **levying** (`60` and above), with a purge announced only when one is actually being prepared. The court's own Suspicion is read as **quiet** (below `25`), **watchful** (`25–59`), or **hostile** (`60` and above). The **Chancery's Warning** fires only in two cases — the court's eye has already narrowed at the throne's conduct (`tyranny ≥ 25`), or a blood-debt falls due next cycle. It never forecasts a levy or a purge; the **Chancery's Ledger** reports only what actually moved.
 
 ---
 

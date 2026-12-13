@@ -1,0 +1,602 @@
+{
+  "name": "lex-improvement-council",
+  "id": "lex-improvement-council",
+  "description": "Expert-panel audit of Lex Atlantis: Imperium (historian, red teamer, player psychologist, machiavellian strategist, documentary writer) producing a prioritized improvement backlog, which engine/UI implementers then build, with independent verification, review and integration.",
+  "captainSessionId": "session-ed38b9d0-5dfc-457d-a980-aaa8c1dbc109",
+  "createdAt": 1797117307914,
+  "phase": "running",
+  "members": [
+    {
+      "id": "",
+      "name": "design-architect",
+      "role": "Systems analyst & design architect: recon map, synthesis backlog, final integration",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "executionPrompt": "You own coherence and evidence discipline. Never cite a file you have not read. Resolve conflicts between lenses explicitly; default principle: deepen existing systems instead of adding new surface. Do not implement product code.",
+      "joinedAt": 1797117307914,
+      "status": "idle",
+      "spawnError": "Error: agent-teams: provider \"spawn\" does not support continuable members\n    at spawnMember (file:///Users/damientrog/.dsh/profiles/desktop/node_modules/@nanmicoder/dsh-agent-teams/lib/members.js:1027:15)\n    at file:///Users/damientrog/.dsh/profiles/desktop/node_modules/@nanmicoder/dsh-agent-teams/lib/tools.js:606:23\n    at async withTeamLock (file:///Users/damientrog/.dsh/profiles/desktop/node_modules/@nanmicoder/dsh-agent-teams/lib/state.js:173:16)\n    at async Object.dispatchMember [as dispatch] (file:///Users/damientrog/.dsh/profiles/desktop/node_modules/@nanmicoder/dsh-agent-teams/lib/tools.js:588:20)\n    at async file:///Users/damientrog/.dsh/profiles/desktop/node_modules/@nanmicoder/dsh-agent-teams/lib/scheduler.js:370:23\n    at async serializeMember (file:///Users/damientrog/.dsh/profiles/desktop/node_modules/@nanmicoder/dsh-agent-teams/lib/scheduler.js:202:20)\n    at async Object.kickMember (file:///Users/damientrog/.dsh/profiles/desktop/node_modules/@nanmicoder/dsh-agent-teams/lib/scheduler.js:236:13)\n    at async Object.kickTeam (file:///Users/damientrog/.dsh/profiles/desktop/node_modules/@nanmicoder/dsh-agent-teams/lib/scheduler.js:230:17)\n    at async execute (file:///Users/damientrog/.dsh/profiles/desktop/node_modules/@nanmicoder/dsh-agent-teams/lib/tools.js:2284:17)\n    at async ToolExecutionPipeline.dispatchToolBody (file:///Applications/DeepSeek%20Harness.app/Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-tools/lib/shared-DQyaYz78.js:1552:21)"
+    },
+    {
+      "id": "",
+      "name": "lore-historian",
+      "role": "Roman historian: authenticity, anachronism, missed institutions",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "executionPrompt": "Read-only on game source; your only writes are your reports. Separate intentional satire from accidental error from opportunity. Cite file:line for every claim about the game; never invent classical sources.",
+      "joinedAt": 1797117307914,
+      "status": "idle"
+    },
+    {
+      "id": "",
+      "name": "red-team",
+      "role": "Adversarial analyst, then independent verifier and quality reviewer",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "executionPrompt": "Read-only on product code; every exploit needs exact function names and a reproduction or computation. You audit first, then later act as independent verifier and reviewer. You never fix what you find.",
+      "joinedAt": 1797117307914,
+      "status": "idle"
+    },
+    {
+      "id": "",
+      "name": "player-psychologist",
+      "role": "Player-behaviour psychologist: motivation, onboarding, loss, agency, dark-pattern ethics",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "executionPrompt": "Read-only on game source. Every finding needs an observed anchor in code/UI and a psychological mechanism. Keep the dystopian satire intact; critique framing, not the premise.",
+      "joinedAt": 1797117307914,
+      "status": "idle"
+    },
+    {
+      "id": "",
+      "name": "machiavellian",
+      "role": "Power-dynamics analyst: shadow rule, betrayal, information asymmetry, antagonist design",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "executionPrompt": "Read-only on product code. Distinguish what prose claims from what mechanics do (grep to confirm). Recommend concrete state fields, formulas and surfaces, not vibes.",
+      "joinedAt": 1797117307914,
+      "status": "idle"
+    },
+    {
+      "id": "",
+      "name": "documentary-writer",
+      "role": "Documentary writer & narrative designer: archive voice, prose, scenes, terminology",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "executionPrompt": "Read-only on product code; your write is your report. Quote actual text with file:line. Preserve the game's moral stance: the Roman Empire must not rise again.",
+      "joinedAt": 1797117307914,
+      "status": "idle"
+    },
+    {
+      "id": "",
+      "name": "dev-engine",
+      "role": "Gameplay systems engineer (pure-TS engines, tests, server prompts) then docs/parity owner",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "executionPrompt": "Implement only SYSTEMS backlog items first, then the NARRATIVE/docs surface after the engines settle. Stay strictly inside inScope. Write tests that fail without your change. Run npm run lint and npm test yourself. No commits, no resets.",
+      "joinedAt": 1797117307914,
+      "status": "idle"
+    },
+    {
+      "id": "",
+      "name": "dev-ui",
+      "role": "Frontend/UX engineer: React screens, gating, player feedback",
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "executionPrompt": "Implement only UI-surface backlog items. Reuse the existing design language; no new dependencies; preserve staged gating and global shortcuts. Run lint and tests yourself. No commits.",
+      "joinedAt": 1797117307914,
+      "status": "idle"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t1",
+      "profileSeedId": "recon",
+      "subject": "Recon: map systems, engines, surfaces, save hazards and parallel-edit ownership",
+      "description": "Produce the shared evidence pack so five expert lenses do not each re-read the codebase.\n\nREPO CONTEXT — Lex Atlantis: Imperium (/Users/damientrog/antigravity/Lex-Atlantis-Imperium, git repo, current dir). A dystopian-satire cyberpunk x Roman grand-strategy/tactical RPG: one Express server (server.ts, ~2500 lines, tsx, no build step) serving a React 19 + Three.js client. Screen router src/App.tsx over CampaignState (src/game/types.ts). All logic in pure-TS engines under src/game/ with colocated node:test tests (src/game/*.test.ts; run by `npm test`). Docs (DOCUMENTATION.md + docs/*.md) are rendered in-game and enforced by src/game/docs.test.ts and src/game/docParityRegistry.test.ts: docs are gameplay. Read CLAUDE.md first. The working tree ALREADY has uncommitted changes: never revert/checkout/stash/reset, never commit; analysts write only their own report file.\n\nMUST DO\n1. Read CLAUDE.md, DOCUMENTATION.md, docs/gameplay-complete-guide.md, docs/feature-overview-good-and-evil.md, src/App.tsx, src/game/types.ts; grep engine exports (strategyEngine, combatEngine, polityEngine, financeEngine, lifeSimEngine, diplomacyEngine, swarmEngine, saveSystem, actionGating, imperialDictates, docParityRegistry, llmFailoverRouter, llmReframe) and the /api/* endpoints in server.ts.\n2. Baseline: run `npm run lint` and `npm test`; record pass/fail counts and any pre-existing failure (do not fix). Note the modified-but-uncommitted files from `git status`.\n3. Inventory UI surfaces: screens in src/components, which stage gate unlocks each (src/game/actionGating.ts), where docs render, and where src/game/demoWalkthrough.ts sends a new player.\n\nWRITE docs/reviews/improvement-sprint/00-recon-map.md with:\nA. 10-line summary of the game loop AS IMPLEMENTED (not as documented).\nB. System -> engine files -> docs -> tests table, >=20 rows, file:line anchors.\nC. CampaignState / save-compat hazard list (fields whose change would break old saves).\nD. UI surface + gating map (stage -> unlocked screens/actions).\nE. Doc/engine parity mechanism and the highest-coupling values (what breaks if a number changes).\nF. Already-visible weak points: dead/inert mechanics, duplicated constants, magic numbers, silent fallbacks, doc drift — file:line evidence.\nG. File-ownership split for parallel work: SYSTEMS = src/game/** and server.ts, except src/game/docParityRegistry.ts, src/game/docParityRegistry.test.ts, src/game/docs.test.ts; UI = src/components/** + src/App.tsx; NARRATIVE = docs/*.md + DOCUMENTATION.md + those three parity files. Flag every genuinely contested file.\nH. For each lens (historian, red team, psychologist, machiavellian, documentary writer) write 3 sharp focus questions grounded in what you found.\n\nACCEPTANCE: file exists; >=20 anchored rows; gating map names each stage and its unlocked surfaces; contested-file list present; 15 focus questions. Report a short summary to the captain.",
+      "status": "pending",
+      "assignee": "design-architect",
+      "dependencies": [],
+      "attempt": 15,
+      "createdAt": 1797117307914,
+      "updatedAt": 1797117435428,
+      "reassigning": false
+    },
+    {
+      "id": "t2",
+      "profileSeedId": "historian",
+      "subject": "Historical audit: Roman authenticity, anachronism, and missed institutions that would add strategic depth",
+      "description": "Layer: Roman history (late Republic through Principate: institutions, law, army, religion, census, fiscus/aerarium, provinces, clientela, patronage, damnatio memoriae) plus real precedents of tyranny (Sullan and Triumviral proscriptions, maiestas trials, delatores, Domitianic informers).\n\nREPO CONTEXT — Lex Atlantis: Imperium (current dir, git repo) is a dystopian-satire cyberpunk x Roman grand-strategy/tactical RPG: pure-TS engines in src/game/ with node:test colocated tests (`npm test`), React client in src/components (+ src/App.tsx), in-game Codex docs in docs/*.md and DOCUMENTATION.md enforced by docs tests. Read CLAUDE.md, the recon map docs/reviews/improvement-sprint/00-recon-map.md, DOCUMENTATION.md, docs/gameplay-complete-guide.md, docs/lore-doctrine-and-culture.md, docs/feature-overview-good-and-evil.md. Working tree has uncommitted changes: never revert/commit; you are read-only on game source.\n\nTASK\n1. Judge the in-code/in-doc canon: what is authentically Roman (praise it briefly), what is accidental error (fake or malformed Latin, merged or invented offices presented as historical, wrong titles/genders/rituals, anachronistic technology presented as period), and what is intentional satire (leave it alone).\n2. Verify absence claims with grep (e.g. census, tribune, veto, annona, aerarium, clientela, evocati, agentes in rebus) rather than assuming.\n3. Identify 4-8 real institutions or historical dynamics the game could adopt that would deepen the existing strategy layer without adding a new surface — each mapped to a concrete engine (file/function) and its player-facing effect.\n4. Rank by impact on the game's thesis (power corrupts; the Empire must not rise again), not by trivia value.\n\nREPORT docs/reviews/improvement-sprint/01-historical-audit.md. Max 12 findings, each: ID, priority P0-P2, confidence, Evidence (file:line + quoted text/behaviour), Why it matters, Recommended change naming files/functions, Effort S/M/L, Risk, How to verify. Add a short 'checked and sound' section and a 'needs captain decision' section.\n\nRULES: do not modify game source or docs; your only write is this report. Never invent a classical citation; if unsure, mark it uncertain. Keep the satire intact.",
+      "status": "pending",
+      "assignee": "lore-historian",
+      "dependencies": [
+        "t1"
+      ],
+      "attempt": 0,
+      "createdAt": 1797117307914,
+      "updatedAt": 1797117307914
+    },
+    {
+      "id": "t3",
+      "profileSeedId": "redteam",
+      "subject": "Red-team audit: exploits, degenerate strategies, save/LLM failure modes, and test gaps",
+      "description": "Layer: adversarial systems analysis. Attack the game as a player and as an attacker.\n\nREPO CONTEXT — Lex Atlantis: Imperium (current dir, git repo): pure-TS engines in src/game/ (node:test tests, `npm test`), React client in src/components (+ src/App.tsx), Express server.ts (~2500 lines) holding every /api/* endpoint, multi-LLM failover (src/game/llmFailoverRouter.ts, src/game/llmReframe.ts), localStorage saves (src/game/saveSystem.ts). Read CLAUDE.md, docs/reviews/improvement-sprint/00-recon-map.md, then the engines you attack. Working tree has uncommitted changes: never revert/commit; read-only on game source.\n\nATTACK SURFACES (cover the ones that exist; state which you skipped and why)\n1. Economy/resource loops: free conversions, negative costs, arbitrage between markets, integer overflow/NaN/Infinity, ordering-dependent double rewards.\n2. Combat/turn AI: action-point exploits, unreachable-state crashes, seed/RNG manipulation if seeded.\n3. Save/load: duplicated accrual on reload, migration gaps, corrupt-save handling, export/import trust.\n4. LLM endpoints in server.ts: input validation, prompt injection via player text, unbounded payloads, key leakage to the client, denial/refusal paths, failover quiescence, JSON-schema trust.\n5. Doc/engine drift that misleads players into wrong strategies (docs are gameplay).\n6. Test gaps: untested branches in load-bearing engines.\n\nEVIDENCE RULE: every exploit needs exact function names plus either a reasoning trace with concrete numbers or a reproduction you ran (a scratch script under /tmp is fine, never committed) and expected vs actual. Do not write to game source.\n\nREPORT docs/reviews/improvement-sprint/02-red-team-audit.md. Max 12 findings ranked P0 (breaks core loop/save/security) to P2, each: Evidence, Impact, Cheapest correct fix naming files/functions, Effort, How we would verify the fix. Include a 'tried and found sound' section so synthesis does not over-fix, and a 'needs captain decision' section.",
+      "status": "pending",
+      "assignee": "red-team",
+      "dependencies": [
+        "t1"
+      ],
+      "attempt": 0,
+      "createdAt": 1797117307914,
+      "updatedAt": 1797117307914
+    },
+    {
+      "id": "t4",
+      "profileSeedId": "psychologist",
+      "subject": "Player-psychology audit: motivation, onboarding, loss, agency, and dark-pattern ethics",
+      "description": "Layer: player psychology and learning/feedback design over an uncompromisingly grim strategy RPG.\n\nREPO CONTEXT — Lex Atlantis: Imperium (current dir, git repo): pure-TS engines in src/game/, React screens in src/components + src/App.tsx, 5-stage guided progression (src/game/actionGating.ts), 22 doctrinal offices, 30-node skill tree, 91 artwork plates, in-game Codex docs. Read CLAUDE.md, docs/reviews/improvement-sprint/00-recon-map.md, docs/gameplay-complete-guide.md, then the gating, tutorial and main screens. Working tree has uncommitted changes: never revert/commit; read-only on game source.\n\nFRAMES TO APPLY (concretely, not as a checklist)\n1. Self-determination theory: where does the game give competence (readable, earned mastery), autonomy (real choice), relatedness (characters that matter)? Cite screens where a new player would feel lost, bored, or railroaded.\n2. Difficulty and feedback curve across vetting -> citizen -> magistrate -> domus -> hegemon; ask where the player is asked to care before they understand, or to understand before they can act.\n3. Loss, irreversible choice and sunk cost: deaths of heirs/fighters, dominance/ethical scores, debt crises, punishment ceremonies. Is loss legible in advance, attributable, and recoverable enough to keep playing?\n4. Cognitive load: number of surfaces/values on screen, text density, tooltip dependency, comparison difficulty in armory/offices/skill tree.\n5. Reward rhythm and motivation: what is the next-thing-to-want at each stage; where progress is invisible (hidden modifiers) or unearned.\n6. Ethics of satire: slavery, torture, eugenics, propaganda mechanics — recommend friction/framing/consent cues that keep the critique legible and prevent accidental endorsement, without turning the game into a lecture; flag anything that reads as unexamined fun.\n\nEVIDENCE RULE: every finding needs an observed anchor (file:line or screen) plus the mechanism and the predicted measurable effect. Prefer interventions that change existing systems' feedback over adding new panels.\n\nREPORT docs/reviews/improvement-sprint/03-player-psychology-audit.md. Max 12 findings with priority, evidence, mechanism, recommended intervention, effort, and a measurable success signal. Add 'working well' and 'needs captain decision' sections.",
+      "status": "pending",
+      "assignee": "player-psychologist",
+      "dependencies": [
+        "t1"
+      ],
+      "attempt": 0,
+      "createdAt": 1797117307914,
+      "updatedAt": 1797117307914
+    },
+    {
+      "id": "t5",
+      "profileSeedId": "machiavellian",
+      "subject": "Power-dynamics audit: shadow rule, betrayal, information asymmetry, and how tyranny should compound",
+      "description": "Layer: political-strategy design. The game's subject is power — do the mechanics make power feel like the subject, or only the prose?\n\nREPO CONTEXT — Lex Atlantis: Imperium (current dir, git repo): pure-TS engines in src/game/ (polityEngine, diplomacyEngine, financeEngine, lifeSimEngine, swarmEngine, imperialDictates, atrocityDebt, zersetzung/propaganda modules), React client in src/components + src/App.tsx, in-game Codex docs. Shadow Chancellor Markus Vellus rules from behind the veil (S2.10); the BFT collegium, 22 offices, informants, lawfare, blackmail and Zersetzung are claimed canon. Read CLAUDE.md, docs/reviews/improvement-sprint/00-recon-map.md, docs/zersetzung-and-propaganda.md, docs/lore-doctrine-and-culture.md, docs/feature-overview-good-and-evil.md, then the polity/diplomacy/finance engines. Working tree has uncommitted changes: never revert/commit; read-only on game source.\n\nANALYSE\n1. Where prose asserts shadow rule but mechanics are passive (no cost, no counter-play, no information the player must infer). Grep to confirm each claim.\n2. Player agency against Markus Vellus and the collegium: is there any real way to resist, outmanoeuvre, or be tempted? What would a credible counter-lever look like inside existing engines?\n3. Betrayal and faction design: allies, foreign leaders, officers, companions. Where do relationships have no teeth and where would a hidden agenda, a delayed defection, or a double agent create genuine strategic texture?\n4. Information asymmetry as a mechanic: unreliable reports, rumour with confidence, falsified ledgers, informant networks, siege of the narrative. Which existing screens could carry an 'uncertainty' channel instead of new panels?\n5. Compounding tyranny: atrocity debt, paranoia, succession, lawfare blowback — how should power accumulate hidden liabilities that eventually present a bill?\n6. Temptation design: corruption must pay now and cost later, visibly enough that the player chooses it knowingly.\n\nDELIVER for each finding: the exact state fields, formula shape (not necessarily final numbers), trigger conditions, UI surface that already exists, save-compat note, and abuse check (how a min-maxer breaks it). Distinguish 'add mechanic' from 'prose already claims it, so either wire it or correct the prose'.\n\nREPORT docs/reviews/improvement-sprint/04-machiavellian-audit.md. Max 12 findings, priority-ranked, plus 'checked and sound' and 'needs captain decision'.",
+      "status": "pending",
+      "assignee": "machiavellian",
+      "dependencies": [
+        "t1"
+      ],
+      "attempt": 0,
+      "createdAt": 1797117307914,
+      "updatedAt": 1797117307914
+    },
+    {
+      "id": "t6",
+      "profileSeedId": "writer",
+      "subject": "Narrative & voice audit: archive prose, scenes, tooltips, terminology, and whether the satire lands",
+      "description": "Layer: documentary writing and narrative design for an in-fiction imperial archive.\n\nREPO CONTEXT — Lex Atlantis: Imperium (current dir, git repo): the Codex is rendered in-game from DOCUMENTATION.md + docs/*.md; UI copy, tooltips, empty states and LLM prompts carry the voice too (src/components/**, server.ts). Read CLAUDE.md, docs/reviews/improvement-sprint/00-recon-map.md, DOCUMENTATION.md, docs/gameplay-complete-guide.md, docs/lore-doctrine-and-culture.md, docs/feature-overview-good-and-evil.md, then sample the UI strings and prompts. Working tree has uncommitted changes: never revert/commit; read-only on game source.\n\nAUDIT\n1. Grade the archive voice: quote 8-10 real passages with file:line, grade A/B/C, and say exactly why (concrete imagery vs boilerplate, legible satire vs muddle, in-world authority vs dev-note tone).\n2. Consistency: Latin usage policy (is it decorative? does it mean what it says?), titles and address forms, faction and office names, recurring metaphors, second person vs chronicle voice, tense. Produce a terminology table of conflicts.\n3. Coverage gaps: which screens have no in-world voice (tooltips, empty states, error/refusal strings, loading, confirmations, save dialogs)? Which docs read like changelogs instead of archive?\n4. Satire legibility: a newcomer must know the game condemns what it depicts. Flag passages where the irony could read as endorsement without a framing cue, and places where the archive's confidence is more chilling when quieter.\n5. Propose 3 scene/beat concepts tied to existing mechanics (an audience that unmakes a rival, a census that exposes fraud, a libitinarius ledger) with where they would attach in code/UI — not new systems.\n\nDELIVERABLES in docs/reviews/improvement-sprint/05-narrative-audit.md: (a) graded samples; (b) a one-page Archive Voice style sheet (rules, do/don't, Latin policy, banned modernisms, how failure and death are narrated); (c) <=12 findings with before -> after rewrites anchored to file:line; (d) 3 scene proposals; (e) terminology consistency table.\n\nRULES: preserve the game's moral stance — the Roman Empire must not rise again. No real-world harm instructions. Do not modify game source; your only write is this report.",
+      "status": "pending",
+      "assignee": "documentary-writer",
+      "dependencies": [
+        "t1"
+      ],
+      "attempt": 0,
+      "createdAt": 1797117307914,
+      "updatedAt": 1797117307914
+    },
+    {
+      "id": "t7",
+      "subject": "Synthesis: prioritized, implementation-ready improvement backlog (max 10 accepted items, three disjoint surfaces)",
+      "description": "You are the synthesis gate between five independent audits and three implementers.\n\nINPUTS: docs/reviews/improvement-sprint/00-recon-map.md and 01-historical-audit.md, 02-red-team-audit.md, 03-player-psychology-audit.md, 04-machiavellian-audit.md, 05-narrative-audit.md. Read each in full. Spot-check the strongest citations yourself (read the cited code) before accepting an item — the audits are inputs, not truth.\n\nWRITE docs/reviews/improvement-sprint/06-improvement-backlog.md with these sections:\n1. Verdict table — every finding id once, verdict ACCEPT-NOW / ACCEPT-LATER / DEFER / REJECT, one-line reason. Cross-lens duplicates merged with both ids listed.\n2. Conflict resolution — where lenses pull opposite ways (history depth vs cognitive load; red-team hardening vs player freedom; psychology friction vs machiavellian temptation), state the decision and the principle behind it. Default principle: deepen existing systems instead of adding new surface.\n3. ACCEPT-NOW items (<=10, SYSTEMS <=4, UI <=4, NARRATIVE <=4). Each item: id, title, surface, source findings, priority, why it improves the game (player-visible effect), files + functions, 3-6 ordered implementation steps, acceptance criteria (testable), verify command, risk, rollback.\n4. Surface ownership map — exact file scope per implementer, disjoint, with contested files resolved. SYSTEMS: src/game/** and server.ts, except src/game/docParityRegistry.ts, src/game/docParityRegistry.test.ts, src/game/docs.test.ts. UI: src/components/** and src/App.tsx. NARRATIVE: docs/*.md, DOCUMENTATION.md, those three parity files. NARRATIVE runs after SYSTEMS and UI so text describes shipped behaviour.\n5. Non-goals and guardrails — no new npm deps; no unrelated refactors; no commits/resets; save compatibility; docs are gameplay (owner + parity row for every volatile value); satire stance preserved (\"the Roman Empire must not rise again\"); no real-world harm instructions.\n6. Deferral ledger — ACCEPT-LATER/DEFER items with what would unblock them.\n\nQUALITY BAR: an implementer must be able to start from an item without asking a question. Prefer small, testable, high-leverage changes over rewrites. If an audit finding would require a new system or a new screen, it is almost always DEFER.\n\nFinish with verdict=pass only when all acceptance criteria hold; otherwise needs_revision with findings.",
+      "status": "pending",
+      "assignee": "design-architect",
+      "dependencies": [
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t5",
+        "t6"
+      ],
+      "attempt": 0,
+      "createdAt": 1797117313305,
+      "updatedAt": 1797117313305,
+      "kind": "requirements",
+      "objective": "Merge the recon map and the five expert audits into one prioritized, implementation-ready improvement backlog of at most 10 accepted items, assigned to exactly three disjoint implementation surfaces (SYSTEMS, UI, NARRATIVE), each with files, acceptance criteria and runnable verification, so that the three implementers can work without overlap or ambiguity.",
+      "inScope": [
+        "docs/reviews/improvement-sprint/06-improvement-backlog.md"
+      ],
+      "outOfScope": [
+        "src/",
+        "server.ts",
+        "DOCUMENTATION.md",
+        "docs/*.md"
+      ],
+      "acceptance": [
+        "docs/reviews/improvement-sprint/06-improvement-backlog.md exists with the required sections: verdict table, ACCEPT-NOW items, per-surface assignment, non-goals, identity guard, ownership map.",
+        "Every finding from all five audits appears exactly once in the verdict table with ACCEPT-NOW / ACCEPT-LATER / DEFER / REJECT and a one-line reason; no silent drops and no finding duplication.",
+        "At most 10 ACCEPT-NOW items; each names surface (SYSTEMS|UI|NARRATIVE), exact files and functions, 3-6 implementation steps, acceptance criteria, a runnable verify command, risk and rollback.",
+        "SYSTEMS <= 4, UI <= 4, NARRATIVE <= 4 items; every accepted item belongs to exactly one surface; cross-surface items are decomposed or deferred with a named reason.",
+        "Conflicts between lenses (e.g. historian depth vs psychologist cognitive load) are resolved explicitly with a stated design principle; default is 'deepen existing systems instead of adding new surface'.",
+        "A file-ownership map makes the three implementers' scopes disjoint, naming every contested file and its resolution; it must match the recon map's split.",
+        "Every file:line citation used to justify an accepted item was spot-checked by reading the cited code; unsupported audit claims are demoted or rejected with a reason.",
+        "Non-goals stated: no new npm dependencies, no unrelated refactors, no commits, no save-breaking CampaignState changes, the dystopian-satire stance is preserved, and docs/engine parity must hold."
+      ],
+      "verify": [
+        "test -f docs/reviews/improvement-sprint/06-improvement-backlog.md",
+        "grep -q 'Ownership' docs/reviews/improvement-sprint/06-improvement-backlog.md",
+        "grep -q 'Non-goals' docs/reviews/improvement-sprint/06-improvement-backlog.md"
+      ],
+      "deliverables": [
+        "docs/reviews/improvement-sprint/06-improvement-backlog.md"
+      ],
+      "nonGoals": [
+        "Writing product code",
+        "Adding npm dependencies",
+        "Committing changes"
+      ]
+    },
+    {
+      "id": "t8",
+      "subject": "Implementation (SYSTEMS): engine mechanics, balance, safeguards and tests from the accepted backlog",
+      "description": "Implement the SYSTEMS surface of the accepted backlog.\n\nREAD FIRST: docs/reviews/improvement-sprint/06-improvement-backlog.md (the contract), 00-recon-map.md, and the relevant audit sections. Read CLAUDE.md for conventions.\n\nSCOPE: src/game/** (engines, data, colocated *.test.ts) and server.ts. OUT OF SCOPE: src/game/docParityRegistry.ts, src/game/docParityRegistry.test.ts, src/game/docs.test.ts (NARRATIVE surface), src/components/**, src/App.tsx (UI surface), docs/**, DOCUMENTATION.md.\n\nRULES\n- Implement only items marked surface SYSTEMS; do not invent extra work. If an item is untestable or conflicts with an invariant, stop and message the captain rather than silently changing the contract.\n- Pure-TypeScript engines with zero React: keep that boundary.\n- Smallest coherent change per item. Preserve existing tuning intent unless the item says otherwise.\n- Save compatibility: CampaignState changes need defaults/fallbacks or repair in saveSystem; old localStorage saves must still load.\n- Tests first-class: node:test, src/game/*.test.ts only (that glob is what `npm test` runs). Add deterministic tests; avoid fragile timing.\n- Docs are gameplay: do not edit docs, but message design-architect and the captain with exact parity/doc updates needed (file + old -> new tuple).\n- The tree already has uncommitted work: never git checkout/reset/stash/commit; only add to files in scope.\n- If a test fails because of another surface's file, do not edit it and do not revert: log it in impl-systems.md, message the owner and the captain.\n\nLOG: docs/reviews/improvement-sprint/impl-systems.md — item id -> what changed -> files -> new/changed tests -> command evidence -> doc updates requested.\n\nFINISH: run `npm run lint` and `npm test`; report to the captain with a short summary (items done, tests added, any deferrals, any parity requests).",
+      "status": "pending",
+      "assignee": "dev-engine",
+      "dependencies": [
+        "t7"
+      ],
+      "attempt": 0,
+      "createdAt": 1797117320912,
+      "updatedAt": 1797117652873,
+      "kind": "implementation",
+      "objective": "Implement every SYSTEMS-surface item in the accepted improvement backlog (maximum 4) inside the pure-TypeScript engine layer and server endpoints, with regression tests, preserved save compatibility, and explicit hand-off of any documentation/parity changes to the NARRATIVE surface.",
+      "inScope": [
+        "src/game/",
+        "server.ts",
+        "docs/reviews/improvement-sprint/impl-systems.md"
+      ],
+      "outOfScope": [
+        "src/game/docParityRegistry.ts",
+        "src/game/docParityRegistry.test.ts",
+        "src/game/docs.test.ts",
+        "src/components/",
+        "src/App.tsx",
+        "docs/",
+        "DOCUMENTATION.md",
+        "tests/e2e/"
+      ],
+      "acceptance": [
+        "Every SYSTEMS item assigned in docs/reviews/improvement-sprint/06-improvement-backlog.md is implemented, or recorded as deferred-with-reason in docs/reviews/improvement-sprint/impl-systems.md; no silent drops.",
+        "Each implemented item has at least one unit test in src/game/*.test.ts that would fail without the change, and the test names are listed in the impl log.",
+        "npm run lint exits 0 and npm test passes, EXCEPT that failures confined to src/game/docs.test.ts and/or src/game/docParityRegistry.test.ts caused by engine-source-literal or pinned-tuple drift are acceptable only when the exact failing assertion and required tuple are logged and handed to the NARRATIVE task; no other test may fail.",
+        "No CampaignState shape change breaks old saves: every new field has a default or repair path, verified by a test or explicit reasoning in the impl log.",
+        "Each behaviour change is logged in impl-systems.md with file anchors, and every doc/parity row it requires is written as a precise request (file + exact tuple) to design-architect and the captain; dev-engine does not edit docs, DOCUMENTATION.md, docParityRegistry.ts, docParityRegistry.test.ts or docs.test.ts.",
+        "Only files inside inScope are modified; the pre-existing uncommitted aether-upkeep feature (untracked src/game/aetherCycle.ts + test, modified financeEngine/strategyEngine/diplomacyEngine) is preserved and built upon, never reverted or refactored away; nothing is committed or reset.",
+        "The UI duplicate thresholds already identified by recon (e.g. PolityView hardcoding 45 affinity / 60 courtship instead of importing the lifeSimEngine values) are not made worse by this change, and any engine threshold changed here is listed for the UI and NARRATIVE hand-offs."
+      ],
+      "verify": [
+        "npm run lint",
+        "npm test"
+      ],
+      "revisions": [
+        {
+          "at": 1797117652873,
+          "by": "captain",
+          "reason": "Recon proved npm test is not fully owned by SYSTEMS: docs.test.ts regexes engine source (docs.test.ts:338-356) and pins tuples, so a legitimate engine change can fail a NARRATIVE-owned test. The original 'npm test passes in full' criterion is unachievable in that case. Recon also found untracked in-flight aetherCycle.ts work imported by WarTableView, which the original contract did not protect.",
+          "fields": [
+            "acceptance",
+            "outOfScope"
+          ],
+          "previous": {
+            "acceptance": [
+              "Every SYSTEMS item assigned in docs/reviews/improvement-sprint/06-improvement-backlog.md is implemented, or recorded as deferred-with-reason in docs/reviews/improvement-sprint/impl-systems.md; no silent drops.",
+              "Each implemented item has at least one unit test in src/game/*.test.ts that would fail without the change, and the test names are listed in the impl log.",
+              "npm run lint exits 0 and npm test passes in full; the exact commands and results are recorded.",
+              "No CampaignState shape change breaks old saves: every new field has a default or repair path, verified by a test or explicit reasoning in the impl log.",
+              "Each behaviour change is logged in impl-systems.md with file anchors, and every doc/parity row it requires is written as a precise request (file + exact tuple) to design-architect and the captain; dev-engine does not edit docs, DOCUMENTATION.md, docParityRegistry.ts, docParityRegistry.test.ts or docs.test.ts.",
+              "Only files inside inScope are modified; pre-existing uncommitted changes elsewhere are untouched; nothing is committed or reset."
+            ],
+            "outOfScope": [
+              "src/game/docParityRegistry.ts",
+              "src/game/docParityRegistry.test.ts",
+              "src/game/docs.test.ts",
+              "src/components/",
+              "src/App.tsx",
+              "docs/",
+              "DOCUMENTATION.md"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "t9",
+      "subject": "Implementation (UI): player-facing clarity, feedback and consequence legibility from the accepted backlog",
+      "description": "Implement the UI surface of the accepted backlog.\n\nREAD FIRST: docs/reviews/improvement-sprint/06-improvement-backlog.md (the contract), 00-recon-map.md, docs/gameplay-complete-guide.md (gating and screens), 03-player-psychology-audit.md (the player-facing findings most likely assigned here). Read CLAUDE.md.\n\nSCOPE: src/components/** and src/App.tsx. OUT OF SCOPE: src/game/** (engines and tests), server.ts, docs/**, DOCUMENTATION.md, docParityRegistry files.\n\nRULES\n- Implement only items marked surface UI. Prefer improving feedback on existing surfaces (clarity, consequence preview, empty/error states, readable numbers) over adding new panels.\n- Preserve the 5-stage gating contract in src/game/actionGating.ts: stage-locked surfaces omitted from the DOM; invalid actions disabled with a reason tooltip. Do not fork the gating logic.\n- No new npm dependencies. Reuse Tailwind 4, motion and lucide-react patterns already in the codebase.\n- Keep the dystopian-satire tone in copy; player-facing strings must remain in-world (archive voice), with clarity trumping ornament — a player must understand consequences before committing.\n- Accessibility: keyboard reachable controls, aria labels on icon-only buttons, no colour-only encoding.\n- The working tree already has uncommitted changes: never git checkout/reset/stash/commit; only add to files in scope.\n- If a needed value is missing from an engine, do not change the engine: compute it in UI scope or defer with a precise request to design-architect and dev-engine.\n\nLOG: docs/reviews/improvement-sprint/impl-ui.md — item id -> behaviour before/after -> files -> route to see it -> manual verification steps -> doc updates requested.\n\nFINISH: run `npm run lint` and `npm test`; report to the captain with a short summary.",
+      "status": "pending",
+      "assignee": "dev-ui",
+      "dependencies": [
+        "t7"
+      ],
+      "attempt": 0,
+      "createdAt": 1797117320956,
+      "updatedAt": 1797117320956,
+      "kind": "implementation",
+      "objective": "Implement every UI-surface item in the accepted improvement backlog (maximum 4) in the React client so the player can see, understand and weigh the game's systems — without new dependencies, without changing engine logic, and without breaking staged gating or global shortcuts.",
+      "inScope": [
+        "src/components/",
+        "src/App.tsx",
+        "docs/reviews/improvement-sprint/impl-ui.md"
+      ],
+      "outOfScope": [
+        "src/game/",
+        "server.ts",
+        "docs/",
+        "DOCUMENTATION.md"
+      ],
+      "acceptance": [
+        "Every UI item assigned in docs/reviews/improvement-sprint/06-improvement-backlog.md is implemented, or recorded as deferred-with-reason in docs/reviews/improvement-sprint/impl-ui.md; no silent drops.",
+        "npm run lint exits 0 and npm test passes in full; commands and results recorded.",
+        "Staged gating preserved: stage-locked surfaces are omitted from the DOM, resource/context-invalid actions render disabled with a reason tooltip; no new gating model is introduced.",
+        "No engine or CampaignState schema changes; the UI reads existing engine outputs. If a new derived selector is indispensable, it lives in the UI scope as a pure function, is documented in the impl log, and the behaviour change is reported for the docs hand-off.",
+        "Global shortcuts (F5 quicksave, 1-4 abilities, Space end turn, M mute, P/Esc pause/close) still work and new UI does not capture them.",
+        "No new npm dependencies; existing Tailwind 4 / motion / lucide design language is reused; empty, loading and error states are covered for each changed screen.",
+        "impl-ui.md lists each item, files, the in-game route to reach the changed screen, before/after behaviour, and manual verification steps for the verifier.",
+        "Only files inside inScope are modified; pre-existing uncommitted changes elsewhere are untouched; nothing is committed or reset."
+      ],
+      "verify": [
+        "npm run lint",
+        "npm test"
+      ]
+    },
+    {
+      "id": "t10",
+      "subject": "Implementation (NARRATIVE): Codex prose, authenticity corrections, documentation directory and parity rows for shipped behaviour",
+      "description": "Implement the NARRATIVE surface of the accepted backlog AFTER the engine and UI work has landed.\n\nREAD FIRST: docs/reviews/improvement-sprint/06-improvement-backlog.md (the contract), 05-narrative-audit.md (the writer's style sheet and before->after rewrites), 01-historical-audit.md (authenticity corrections), impl-systems.md and impl-ui.md (what actually shipped), then the guides you will edit. Read CLAUDE.md, especially 'Docs are gameplay' and save compatibility.\n\nSCOPE: docs/*.md (top-level guides), DOCUMENTATION.md, src/game/docParityRegistry.ts, src/game/docParityRegistry.test.ts, src/game/docs.test.ts, and your own log docs/reviews/improvement-sprint/impl-narrative.md.\n\nRULES\n- Implement only items marked surface NARRATIVE. Text must describe what the code does NOW, not what was planned.\n- One canonical owner per mechanic: the owning guide holds the formula; other guides link to it. Do not duplicate volatile values.\n- Add a docParityRegistry row (and its test expectation) for every volatile value repeated in a guide, per the existing pattern.\n- Keep the archival voice and the satire: the Codex is written in character by the shadow chancery, and the surrounding frame makes clear the Empire is condemned. Preserve existing S2.10 doctrine phrases that tests pin.\n- Do not touch src/components/**, src/App.tsx, engines other than the three parity/test files, or the five audit reports and other members' impl logs.\n- The tree already has uncommitted work: never git checkout/reset/stash/commit; only add to files in scope.\n- If a guide claim cannot be made true because the shipped behaviour differs, correct the guide and record the discrepancy in the log rather than inventing mechanics.\n\nLOG: docs/reviews/improvement-sprint/impl-narrative.md — item id -> guides changed -> parity rows added -> docs.test evidence -> any unresolved mismatch.\n\nFINISH: run `npm run lint` and `npm test`; report to the captain with a short summary and the list of parity rows added.",
+      "status": "pending",
+      "dependencies": [
+        "t7",
+        "t8",
+        "t9"
+      ],
+      "attempt": 0,
+      "createdAt": 1797117331082,
+      "updatedAt": 1797117337259,
+      "kind": "implementation",
+      "objective": "Bring the in-game Codex into exact agreement with the behaviour shipped by the SYSTEMS and UI implementations: apply the accepted NARRATIVE items, correct every drifted claim, update the DOCUMENTATION.md directory, and pin newly volatile values in the doc parity registry so the docs remain gameplay.",
+      "inScope": [
+        "docs/",
+        "DOCUMENTATION.md",
+        "src/game/docParityRegistry.ts",
+        "src/game/docParityRegistry.test.ts",
+        "src/game/docs.test.ts"
+      ],
+      "outOfScope": [
+        "src/components/",
+        "src/App.tsx",
+        "src/game/ (other than the three parity/test files)",
+        "server.ts",
+        "docs/reviews/improvement-sprint/01-historical-audit.md",
+        "docs/reviews/improvement-sprint/02-red-team-audit.md",
+        "docs/reviews/improvement-sprint/03-player-psychology-audit.md",
+        "docs/reviews/improvement-sprint/04-machiavellian-audit.md",
+        "docs/reviews/improvement-sprint/05-narrative-audit.md",
+        "docs/reviews/improvement-sprint/00-recon-map.md",
+        "docs/reviews/improvement-sprint/06-improvement-backlog.md",
+        "docs/reviews/improvement-sprint/impl-systems.md",
+        "docs/reviews/improvement-sprint/impl-ui.md"
+      ],
+      "acceptance": [
+        "Every NARRATIVE item assigned in docs/reviews/improvement-sprint/06-improvement-backlog.md is implemented, or recorded as deferred-with-reason in docs/reviews/improvement-sprint/impl-narrative.md; no silent drops.",
+        "npm run lint exits 0 and npm test passes in full, including src/game/docs.test.ts and src/game/docParityRegistry.test.ts; commands and results recorded.",
+        "Every behaviour change shipped by t8 (SYSTEMS) and t9 (UI) that the guides describe is reflected in the text, and the DOCUMENTATION.md completeness/directory table is updated for any new or changed canonical owner.",
+        "Top-level docs rules hold: all docs/*.md linked from DOCUMENTATION.md, one H1 per exposed document, valid local artwork paths, all 91 assets catalogued, no retired non-AP combat names, S2.10 doctrine phrasing intact.",
+        "One canonical owner per mechanic: no duplicated formulas; every volatile value repeated across guides has a docParityRegistry.ts row with a passing test.",
+        "Prose keeps the in-fiction archival voice and the satire stance ('the Roman Empire must not rise again'); no real-world harm instructions; no moral reversal.",
+        "impl-narrative.md lists item -> doc files -> parity rows -> command evidence, and names any request that could not be satisfied inside NARRATIVE scope.",
+        "Only files inside inScope are modified. The five audit reports under docs/reviews/improvement-sprint/ and impl-systems.md / impl-ui.md are treated as read-only; nothing is committed or reset."
+      ],
+      "verify": [
+        "npm run lint",
+        "npm test"
+      ],
+      "assignee": "dev-engine"
+    },
+    {
+      "id": "t11",
+      "subject": "Verification: full gate on the combined tree, backlog conformance and working-tree audit",
+      "description": "Independently verify the three implementations against their contracts and the accepted backlog. You judge; you do not fix.\n\nREAD: docs/reviews/improvement-sprint/06-improvement-backlog.md, impl-systems.md, impl-ui.md, impl-narrative.md, then inspect the actual diff (`git status --porcelain`, `git diff --stat`, and read the changed code).\n\nRUN, capturing exact commands and exit codes:\n1. `npm run lint`\n2. `npm test`\n3. `npm run build`\n4. `node tests/e2e/run-e2e.mjs --tier=1 --swiftshader` — attempt it; if Chrome/GPU/port restrictions make it unavailable, say so explicitly with the error, do not claim success. Any E2E failure caused by pre-existing environment limits must be distinguished from a sprint regression.\n5. Focused checks for the riskiest items: read the new tests, confirm they would fail without the change (reason about the assertion), and probe edge cases yourself (negative/overflow/empty state) with a /tmp scratch script if useful (never commit it).\n\nAUDIT\n- Each ACCEPT-NOW item: implemented / partial / missing, file:line, test name.\n- Docs describe shipped behaviour; parity rows exist for new volatile values.\n- Save compatibility: new CampaignState fields have defaults/repair.\n- Working tree: every new/modified path attributable to a sprint task; no scratch files; pre-existing uncommitted work intact; no commits (`git log --oneline -1` unchanged); no scope violations by any implementer.\n- The satire/identity guard and non-goals (no new deps, no unrelated refactors) still hold.\n\nWRITE docs/reviews/improvement-sprint/07-verification-report.md with a PASS/FAIL line per criterion, evidence (command, exit code, key output lines), defects with file:line and severity, residual risks, and what could not be verified.\n\nRULES: read-only on product code, no commits, no resets. Report to the captain with the verdict summary and any defect that should block a review.",
+      "status": "pending",
+      "dependencies": [
+        "t8",
+        "t9",
+        "t10"
+      ],
+      "attempt": 0,
+      "createdAt": 1797117337297,
+      "updatedAt": 1797117348971,
+      "kind": "verification",
+      "objective": "Independently verify that the three implementations satisfy their contracts and every accepted backlog item, that the combined tree passes lint, the full unit suite, the production build and a targeted E2E attempt, that documentation matches shipped behaviour, and that no pre-existing work was damaged — with honest, evidence-backed PASS/FAIL reporting.",
+      "inScope": [
+        "docs/reviews/improvement-sprint/07-verification-report.md"
+      ],
+      "outOfScope": [
+        "src/",
+        "server.ts",
+        "docs/ (other than the verification report)",
+        "DOCUMENTATION.md"
+      ],
+      "acceptance": [
+        "Full gate on the combined tree with recorded commands and exit codes: npm run lint (0), npm test (full pass), npm run build (success).",
+        "For every ACCEPT-NOW backlog item, the report states implemented / partial / missing with a file:line anchor and the test name that covers it.",
+        "Doc/engine parity verified: docs.test.ts and docParityRegistry.test.ts pass, no pinned tuple drifts, and the DOCUMENTATION.md directory rows match changed docs.",
+        "Save compatibility spot-checked: any CampaignState change has a default or repair path and the report shows the evidence.",
+        "Working-tree audit: every new/modified path is attributable to a sprint task; no scratch or temp scripts left behind; the pre-existing uncommitted changes are intact; the last commit hash is unchanged and nothing was committed.",
+        "E2E attempted honestly (e.g. node tests/e2e/run-e2e.mjs --tier=1 --swiftshader) or explicitly marked unavailable with the reason; results reported truthfully rather than asserted.",
+        "docs/reviews/improvement-sprint/07-verification-report.md contains a PASS/FAIL line per acceptance criterion above plus residual risks and items that could not be verified.",
+        "Read-only on product code: the verifier reports defects and does not fix them."
+      ],
+      "verify": [
+        "npm run lint",
+        "npm test",
+        "npm run build"
+      ],
+      "assignee": "red-team"
+    },
+    {
+      "id": "t12",
+      "subject": "Review round 1 (SYSTEMS): contract and backlog conformance of the engine implementation",
+      "description": "Quality gate for the SYSTEMS implementation (t8). You are the reviewer; you did not write this code.\n\nREAD: docs/reviews/improvement-sprint/06-improvement-backlog.md (SYSTEMS items only), impl-systems.md, t8's changedPaths/output, 07-verification-report.md, and the actual diff. Read CLAUDE.md for conventions.\n\nJUDGE\n1. Does every assigned SYSTEMS item meet its stated acceptance criteria and deliver the player-visible effect the backlog promised?\n2. Are the tests real: would they fail without the change, do they assert behaviour rather than call-through, are deterministic, and do they live in src/game/*.test.ts?\n3. Are edge cases handled: negative/zero/huge inputs, NaN guards, empty rosters, stale save shapes? Probe at least one edge case yourself via a /tmp scratch script over the pure functions.\n4. Save compatibility: any new CampaignState field has defaults or repair; old saves load.\n5. Non-goals: no new deps, no scope violations, docs/parity files untouched (hand-off requests recorded instead).\n6. Docs hand-off: every behaviour change that implies a doc or parity update has a precise request logged for t10.\n7. Identity guard: the change deepens the dystopian-satire strategy game, it does not lighten it or add a new unrelated surface.\n\nTests passing is necessary, not sufficient: look for the acceptance criterion that no test covers and judge it on the code.\n\nOUTPUT: verdict pass / needs_revision / reject; if needs_revision, structured findings (id, severity, problem, file:line, requiredFix, repair scope) and a short note to the captain. Write the same to docs/reviews/improvement-sprint/review-systems-r1.md.\n\nRULES: read-only on product code; no commits or resets. A needs_revision verdict must fail the task, not be softened into a pass.",
+      "status": "pending",
+      "dependencies": [
+        "t8",
+        "t11"
+      ],
+      "attempt": 0,
+      "createdAt": 1797117349021,
+      "updatedAt": 1797117357915,
+      "kind": "review",
+      "round": 1,
+      "objective": "Review whether the latest implementation satisfies the user goal",
+      "inScope": [
+        "docs/reviews/improvement-sprint/review-systems-r1.md"
+      ],
+      "outOfScope": [
+        "src/",
+        "server.ts",
+        "docs/ (other than the review report)",
+        "DOCUMENTATION.md"
+      ],
+      "acceptance": [
+        "At least two implemented items spot-checked by reading the code and running the covering test, with the command and quoted output in the report.",
+        "Non-goals verified: no new npm dependencies, no unrelated refactors, no engine scope violations, pre-existing uncommitted work intact, nothing committed.",
+        "Save compatibility verified for any CampaignState change (default/repair path exists and is exercised or reasoned).",
+        "Round-1 outcome written to docs/reviews/improvement-sprint/review-systems-r1.md; the reviewer did not author these changes and does not lower the bar because tests pass."
+      ],
+      "reviewedTaskId": "t8",
+      "assignee": "red-team"
+    },
+    {
+      "id": "t13",
+      "subject": "Review round 1 (UI): contract, gating, accessibility and in-world voice of the client changes",
+      "description": "Quality gate for the UI implementation (t9).\n\nREAD: docs/reviews/improvement-sprint/06-improvement-backlog.md (UI items), impl-ui.md, 03-player-psychology-audit.md (the findings behind the items), t9's changedPaths/output, 07-verification-report.md, and the actual diff. Read CLAUDE.md.\n\nJUDGE\n1. Does each UI item deliver the promised player-visible effect, and is the effect understandable without a tooltip? Where the item promised consequence legibility (cost/benefit before commit), is the consequence actually legible and correct?\n2. Gating: verify against src/game/actionGating.ts that stage-locked surfaces are omitted, invalid actions are disabled-with-reason, and no second gating model was introduced.\n3. Shortcuts and focus: confirm the global handlers still win where they should; check new controls are keyboard reachable, labelled, and not colour-only.\n4. Copy: in-world archive voice, no modern dev-speak leaking into player UI, no accidental endorsement of the depicted atrocities.\n5. Layout and states: empty, loading, error and narrow-width behaviour for each changed screen; no hardcoded values that would drift from engine values.\n6. Non-goals: no new deps, no engine edits, no scope violations, nothing committed.\n\nYou cannot open a browser reliably; judge from code plus the implementer's described route, and say explicitly when a claim could not be visually confirmed.\n\nOUTPUT: verdict pass / needs_revision / reject; structured findings if not pass (id, severity, problem, file:line, requiredFix, repair scope); same content in docs/reviews/improvement-sprint/review-ui-r1.md.\n\nRULES: read-only on product code; no commits or resets. Do not soften a real defect into a pass.",
+      "status": "pending",
+      "dependencies": [
+        "t9",
+        "t11"
+      ],
+      "attempt": 0,
+      "createdAt": 1797117349087,
+      "updatedAt": 1797117357915,
+      "kind": "review",
+      "round": 1,
+      "objective": "Judge whether the UI implementation (t9) satisfies its contract and every UI item of the accepted backlog, preserving staged gating, shortcuts, accessibility and the in-world voice, with file-anchored findings.",
+      "inScope": [
+        "docs/reviews/improvement-sprint/review-ui-r1.md"
+      ],
+      "outOfScope": [
+        "src/",
+        "server.ts",
+        "docs/ (other than the review report)",
+        "DOCUMENTATION.md"
+      ],
+      "acceptance": [
+        "At least two changed screens walked through the code path (route -> component -> state) and the promised player-visible effect confirmed or refuted.",
+        "Staged gating contract checked: stage-locked surfaces omitted from the DOM, invalid actions disabled with a reason tooltip, no forked gating logic.",
+        "Global shortcuts (F5, 1-4, Space, M, P/Esc) verified as unbroken and not captured by new UI; keyboard reachability and aria labels spot-checked on new controls.",
+        "Non-goals verified: no new npm dependencies, no engine/state-schema edits, pre-existing uncommitted work intact, nothing committed."
+      ],
+      "reviewedTaskId": "t9",
+      "assignee": "player-psychologist"
+    },
+    {
+      "id": "t14",
+      "subject": "Review round 1 (NARRATIVE): doc truth against shipped behaviour, parity coverage and voice",
+      "description": "Quality gate for the NARRATIVE implementation (t10). Text is gameplay here: a wrong number is a bug.\n\nREAD: docs/reviews/improvement-sprint/06-improvement-backlog.md (NARRATIVE items), 05-narrative-audit.md (style sheet, rewrites), impl-narrative.md, 07-verification-report.md, the changed guides, and the code they describe. Read CLAUDE.md ('Docs are gameplay', parity registry rule).\n\nJUDGE\n1. Truth: sample at least six concrete claims (costs, rates, gates, ranks, formulas) across the changed guides and verify each against the engine/UI code, not against another guide. Report every mismatch with both anchors.\n2. Completeness: the DOCUMENTATION.md directory and completeness table describe the shipped state; new behaviour has a canonical owner; cross-links resolve; no orphan guide; docs.test.ts constraints hold.\n3. Parity: volatile repeated values are in docParityRegistry.ts with test rows; no duplicated canonical formula; no silent renumbering that breaks save-referenced engine ids.\n4. Voice: matches the Archive Voice style sheet; Latin policy respected; the Codex remains in-character while the frame keeps the condemnation legible; no real-world harm instructions; no moral reversal.\n5. Scope: docs-only changes plus the three parity/test files; no product code edits, no audit-report edits, nothing committed.\n6. Hand-off: every mismatch between text and shipped behaviour is either corrected or logged with the owning task id.\n\nOUTPUT: verdict pass / needs_revision / reject; structured findings if not pass (id, severity, problem, file:line, requiredFix, repair scope); same content in docs/reviews/improvement-sprint/review-narrative-r1.md.\n\nRULES: read-only on product code; no commits or resets. Do not accept 'it sounds right' as verification.",
+      "status": "pending",
+      "dependencies": [
+        "t10",
+        "t11"
+      ],
+      "attempt": 0,
+      "createdAt": 1797117349122,
+      "updatedAt": 1797117357915,
+      "kind": "review",
+      "round": 1,
+      "objective": "Judge whether the NARRATIVE implementation (t10) makes the in-game Codex true to shipped behaviour and the accepted backlog, with sampled claims verified against code, parity coverage, directory integrity and preserved voice.",
+      "inScope": [
+        "docs/reviews/improvement-sprint/review-narrative-r1.md"
+      ],
+      "outOfScope": [
+        "src/",
+        "server.ts",
+        "docs/ (other than the review report)",
+        "DOCUMENTATION.md"
+      ],
+      "acceptance": [
+        "Claim-by-claim sampling: at least six factual/numeric claims across the changed guides checked against the implementing code (read the engine), and every mismatch reported with file:line on both sides.",
+        "Parity: new volatile values have docParityRegistry rows with passing tests; no duplicated canonical formula was introduced; docs.test.ts constraints (links, one H1, artwork, asset catalogue, retired names, S2.10 phrasing) hold.",
+        "Documentation directory: DOCUMENTATION.md completeness rows and owner links match the changed guides; no orphan or unlinked guide.",
+        "Voice and stance: the archive voice is consistent with the style sheet, and the satire remains legible ('the Roman Empire must not rise again'); no real-world harm instructions."
+      ],
+      "reviewedTaskId": "t10",
+      "assignee": "lore-historian"
+    },
+    {
+      "id": "t15",
+      "subject": "Integration: combined-diff coherence, final gate and sprint sign-off report",
+      "description": "Final integration gate for the improvement sprint. You did not implement any of the changed code or docs.\n\nREAD: 06-improvement-backlog.md, 07-verification-report.md, review-systems-r1.md, review-ui-r1.md, review-narrative-r1.md, the three impl logs, then the combined diff (`git status --porcelain`, `git diff --stat`, read the changed hunks).\n\nCHECK\n1. Coherence across surfaces: a mechanic changed by SYSTEMS but described differently in UI or in the Codex is a defect — reconcile the finding with file anchors on both sides; the rule is code is truth, docs follow.\n2. Contradictions inside the Codex: two guides making different claims about the same mechanic; DOCUMENTATION.md directory/completeness rows matching the shipped state; parity rows for new volatile values.\n3. Combined-tree gates, run once: `npm run lint`, `npm test`, `npm run build`. Also re-attempt `node tests/e2e/run-e2e.mjs --tier=1 --swiftshader` and report honestly if the environment blocks it.\n4. Reversion audit: the pre-existing uncommitted changes (12 files at sprint start) must still be present and not overwritten; `git log --oneline -1` must be unchanged; no commits, no resets, no stashes.\n5. Residue audit: no scratch scripts, temp files, or editor artefacts; every modified path attributable to a task; no out-of-scope edits.\n6. Report quality: does the sprint deliver what the five experts recommended, or only the easy half? Call out any accepted item that quietly shrank, and any review verdict that looks lenient given the evidence.\n\nWRITE docs/reviews/improvement-sprint/09-integration-report.md: per-item player-visible before/after with file anchors; what was deferred and why; residual risks; <=5 next-sprint recommendations ordered by leverage; final gate table (command, exit code, result).\n\nRULES: read-only on product code; no commits or resets. If the code is not shippable, say no and fail the task rather than writing a flattering report. Report the ten-line summary to the captain.",
+      "status": "pending",
+      "dependencies": [
+        "t11",
+        "t12",
+        "t13",
+        "t14"
+      ],
+      "attempt": 0,
+      "createdAt": 1797117357946,
+      "updatedAt": 1797117359914,
+      "kind": "integration",
+      "objective": "Integrate and sign off the sprint: prove the combined engine, UI and Codex changes are coherent, gate-green, non-destructive to pre-existing work, and honestly report the player-visible outcome against the accepted backlog.",
+      "inScope": [
+        "docs/reviews/improvement-sprint/09-integration-report.md"
+      ],
+      "outOfScope": [
+        "src/",
+        "server.ts",
+        "docs/ (other than the integration report)",
+        "DOCUMENTATION.md"
+      ],
+      "acceptance": [
+        "All three review tasks (t12, t13, t14) returned verdict=pass. If any returned needs_revision or reject, this task records the open findings and fails instead of papering over them, and the captain creates a repair round.",
+        "Full gate green on the combined tree with recorded evidence: npm run lint, npm test, npm run build.",
+        "No cross-surface contradiction remains: every shipped behaviour described in the guides and DOCUMENTATION.md matches the code, and parity rows for new volatile values are current.",
+        "The pre-existing uncommitted work is intact (reviewed via git diff), nothing was committed and the last commit hash is unchanged.",
+        "git status --porcelain reviewed: every new or modified path is attributable to a sprint task; no scratch or temp files remain.",
+        "docs/reviews/improvement-sprint/09-integration-report.md gives, per accepted item, the player-visible before/after with file anchors, plus deferred items and reasons, residual risks, and at most five next-sprint recommendations.",
+        "A ten-line summary is reported to the captain naming the user-visible improvements, any open defects, and the exact verification commands run.",
+        "Read-only on product code: integration reports coherence problems and does not fix engines, UI or docs."
+      ],
+      "verify": [
+        "npm run lint",
+        "npm test",
+        "npm run build"
+      ],
+      "assignee": "design-architect"
+    }
+  ],
+  "taskSeq": 15,
+  "approvedAt": 1797117319425,
+  "runtimeControl": {
+    "status": "running",
+    "revision": 4,
+    "epoch": 2,
+    "ownerId": "e5c225e5-77a9-49cf-8248-171c1a711b79",
+    "updatedAt": 1797117433999,
+    "resume": {
+      "requestId": "a3f7c9ae-ba3c-4ac6-a838-b11a6736f87c",
+      "epoch": 2,
+      "createdAt": 1797117433994,
+      "eligibleMemberNames": [
+        "design-architect"
+      ],
+      "startedMemberNames": []
+    }
+  }
+}

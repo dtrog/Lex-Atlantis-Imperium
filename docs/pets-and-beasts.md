@@ -85,7 +85,7 @@ Subject a beast to **Chemical Bath** (`70 DA`), **Radioactive Exposure** (`110 D
 
 ### 3. Cross-Species Breeding, Trade & 3D Set-Pieces
 - **Cross-Breed (`crossBreedBeasts`, `350 DA`):** Fuses two tamed beasts into a **chimera** with averaged-plus stats (`+6 HP` and `+3 ATK`, or `+10 HP` and `+5 ATK` on a favorable roll), inherited mutations + `cross_species`, incremented `generation`, and a gilded 3D palette.
-- **Sell & Trade:** Stand down a beast from active battle to **sell** (`cost × 0.8 + power × 2 + mutations × 40` DA) or **trade** to a foreign nation (`cost × 0.9 + power × 2 + mutations × 50` DA + goodwill).
+- **Sell & Trade:** Stand down a beast from active battle to **sell** (`cost × 0.8 + power × 2 + mutations × 40` DA) or **trade** to a foreign nation (`cost × 0.9 + power × 2 + mutations × 50` DA + goodwill). Vat-grown stock is war-stock, not capital: a clone (`cloneOf`) resells for at most **`200 DA`** and no foreign court will trade for it; a clone of a clone keeps the founding beast's identity, so provenance cannot be laundered.
 - **Visual Appearance & 3D Zoo / Breeding Lab (`beastAppearance`, `BeastBreeding3D`, `BeastZoo3D`):** Mutations shift 3D fur, barding, and eye palettes (radioactive → toxic green, genetic → violet, cross-species → gold). **3D Breeding Lab** animates two parents mingling in aether vats until the newborn chimera rises; **3D Menagerie Zoo** exhibits up to six live-colored beasts in their pens.
 
 ### 4. Genetic Splicing & Sentient Hybridization

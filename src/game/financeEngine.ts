@@ -83,6 +83,60 @@ export function decayAetherHoarding(c: CampaignState): CampaignState {
   return { ...c, energyStockpile: Math.max(0, aether - decay) };
 }
 
+/* -------------------------------------------------------------------------- */
+/* Aether grid upkeep. Standing facilities draw Aether every cycle: the grid   */
+/* is not free to hold in standby. Values are deterministic and exported so    */
+/* the engine, UI projection and tests share one number.                      */
+/* -------------------------------------------------------------------------- */
+
+/** Each standing power plant draws 1 Aether/cycle in maintenance. */
+export const AETHER_UPKEEP_PER_PLANT = 1;
+/** Each player-built drug laboratory (vice economy) draws 2 Aether/cycle. */
+export const AETHER_UPKEEP_PER_DRUG_LAB = 2;
+/** An active eugenics programme (heated gene-vats) draws 3 Aether/cycle. */
+export const AETHER_UPKEEP_GENE_VATS = 3;
+
+export interface AetherUpkeepBreakdown {
+  /** Aether spent maintaining power plants. */
+  plants: number;
+  /** Aether spent running drug laboratories. */
+  drugLabs: number;
+  /** Aether spent heating the eugenics gene-vats (0 when the programme is abolished). */
+  geneVats: number;
+  /** Sum of all upkeep lines. */
+  total: number;
+}
+
+/**
+ * Per-cycle Aether upkeep for every standing facility. Corrupt/absent facility
+ * arrays are treated as empty so a broken save cannot poison the grid; a
+ * sabotaged plant still draws its maintenance line (it is repaired, not shut).
+ */
+export function aetherUpkeep(c: CampaignState): AetherUpkeepBreakdown {
+  const plants = Array.isArray(c.powerPlants) ? c.powerPlants.length : 0;
+  const drugLabs = Array.isArray(c.drugLabs) ? c.drugLabs.length : 0;
+  const geneVats = c.eugenicsPolicy?.active ? 1 : 0;
+  const lines = {
+    plants: Math.max(0, plants) * AETHER_UPKEEP_PER_PLANT,
+    drugLabs: Math.max(0, drugLabs) * AETHER_UPKEEP_PER_DRUG_LAB,
+    geneVats: geneVats * AETHER_UPKEEP_GENE_VATS,
+  };
+  return { ...lines, total: lines.plants + lines.drugLabs + lines.geneVats };
+}
+
+/**
+ * Charge the grid upkeep for one cycle. Deterministic and floor-at-zero: a
+ * bankrupt grid browns out rather than going negative. The deficit is surfaced
+ * by the War Table projection; this function deliberately does not overwrite
+ * markusBriefing, which larger systems already write.
+ */
+export function chargeAetherUpkeep(c: CampaignState): CampaignState {
+  const { total } = aetherUpkeep(c);
+  if (!Number.isFinite(total) || total <= 0) return c;
+  const stock = Number.isFinite(c.energyStockpile) ? Math.max(0, c.energyStockpile) : 0;
+  return { ...c, energyStockpile: Math.max(0, stock - total) };
+}
+
 /** Personal net worth: purse minus debts. */
 export function personalNetWorth(c: CampaignState): number {
   return num(c.dinarii) - num(c.personalDebt);

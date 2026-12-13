@@ -4,7 +4,7 @@
 > **Principium:** *"Veritas in signo, fraus in falso."* — §1.9 *Falsum Signum* *(Truth resides in the verified seal; every plate below is an authentic record of the Imperium.)*
 > **Archival Seal:** *Catalogued by the Chancery of Markus Vellus, Magister Umbrae (§2.10), for Codex → Guide & Reference*
 
-> *Markus Vellus:* "Citizens read half of what is written and remember all of what they see — and hear. Every plate in this archive was inked in the obsidian, antique gold, crimson, and aether-cyan of Neo-Roma so that no magistrate can pretend ignorance of what his signatures authorize, while our procedural Web Audio orchestra commands every Basilica chord without outsourcing a single note to external streams. Click any plate inside the in-game Tabularium to inspect it at full archival scale."
+> *Markus Vellus:* "Citizens read half of what is written and remember all of what they see — and hear. Every plate in this archive was inked in the obsidian, antique gold, crimson, and aether-cyan of Neo-Roma so that no magistrate can pretend ignorance of what his signatures authorize, while our procedural Web Audio orchestra commands every Basilica chord without outsourcing a single note to external streams. Any plate may be opened in the in-game Tabularium at full archival scale."
 
 ---
 

@@ -318,6 +318,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   const [followSovereign, setFollowSovereign] = useState<boolean>(false);
   const [galleryFilter, setGalleryFilter] = useState<'all' | ArtworkCategoryId>('all');
   const [lightboxPlate, setLightboxPlate] = useState<ArtworkPlate | null>(null);
+  const [atlasExpanded, setAtlasExpanded] = useState(false);
   const [sovereignHudState, setSovereignHudState] = useState<ActorAnimState>('idle');
 
   const companionDef =
@@ -2215,8 +2216,25 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
               Showing {visiblePlates.length} of {ARTWORK_PLATES.length} plates
               {galleryCategory ? ` · ${galleryCategory.label}` : ' · All volumes'}
             </p>
+            {atlasExpanded ? (
+              <button
+                type="button"
+                onClick={() => setAtlasExpanded(false)}
+                className="px-3 py-1.5 rounded border border-[#3B322B] bg-[#17141C] text-[#C6BAA6] hover:text-[#EAE1D0] hover:border-[#6B573C] text-[11px] font-mono-num uppercase tracking-wider"
+              >
+                Collapse atlas
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAtlasExpanded(true)}
+                className="px-3.5 py-2 rounded bg-[#D4A44A] hover:bg-[#E4B860] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-wider"
+              >
+                Browse the {ARTWORK_PLATES.length}-plate archive
+              </button>
+            )}
           </div>
-          <div className="flex flex-wrap gap-1 max-w-3xl justify-end">
+          <div className={atlasExpanded ? 'flex flex-wrap gap-1 max-w-3xl justify-end' : 'hidden'}>
             <button
               type="button"
               data-testid="atlas-filter-all"
@@ -2250,7 +2268,40 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {/* Collapsed preview: compact 4-plate strip — does not duplicate the full archive grid */}
+        {!atlasExpanded && (
+          <div className="grid grid-cols-4 gap-3">
+            {ARTWORK_PLATES.slice(0, 4).map((plate) => (
+              <button
+                key={plate.id}
+                type="button"
+                onClick={() => setLightboxPlate(plate)}
+                className="group gothic-surface rounded-lg overflow-hidden text-left border border-[#2F2A36] hover:border-[#D4A44A] transition-colors flex flex-col"
+              >
+                <div className="relative h-24 bg-[#0B0A0E] overflow-hidden w-full">
+                  <img
+                    src={plate.thumb}
+                    alt={plate.title}
+                    loading="lazy"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                </div>
+                <div className="p-2 space-y-0.5">
+                  <div className="font-display text-[11px] font-bold text-[#F5DBA0] line-clamp-1">
+                    {plate.title}
+                  </div>
+                  <div className="text-[9px] font-mono-num uppercase tracking-wider text-[#7CE0C9]">
+                    Plate {plate.plate}
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className={atlasExpanded ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3' : 'hidden'}>
           {visiblePlates.map((plate) => (
             <button
               key={plate.id}

@@ -795,6 +795,7 @@ export function registerTests(register) {
       await driver.resetAndBoot('?autostart=1');
       await driver.clickNavTab(/^War Table$/i);
       await driver.clickButton(/North Atlantic Hegemony|Washington/i);
+      await driver.clickSelector('[data-testid="wartable-tab-war"]');
       await driver.clickButton(/Propose Alliance/i);
       await driver.navigateToCitadel(/^History Analysis$/i);
       const text = await driver.cdp.evaluate(() => document.body.innerText || '');
@@ -1652,6 +1653,205 @@ export function registerTests(register) {
       await driver.cdp.keyTap('m');
       assert.equal(await driver.hasButton(/Mute Audio \[M\]/i), true);
       await driver.clearErrorsAndAssertClean('T2-F16-05');
+    },
+  });
+
+  // =========================================================================
+  // F17 UX Structure Guards (3 tests) — protects the simplified navigation,
+  // segmented Armory and default-collapsed art Atlas against regressions.
+  // =========================================================================
+  register({
+    id: 'T2-F17-01',
+    tier: 2,
+    feature: 'F17',
+    track: 'baseline_interaction',
+    name: 'Campaign theater navigation stays fully visible without horizontal page overflow',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      const audit = await driver.cdp.evaluate(() => {
+        const nav = document.querySelector('nav[aria-label="Campaign Theaters"]');
+        const btns = nav ? Array.from(nav.querySelectorAll('button')) : [];
+        return {
+          count: btns.length,
+          allVisible: btns.every((b) => {
+            const r = b.getBoundingClientRect();
+            return r.width > 10 && r.height > 10 && r.right <= window.innerWidth + 1;
+          }),
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      });
+      assert.ok(audit.count >= 5, `expected at least 5 theater tabs, saw ${audit.count}`);
+      assert.equal(audit.allVisible, true, 'every theater tab must be visible inside the viewport');
+      assert.ok(audit.overflow <= 1, `page must not overflow horizontally (overflow=${audit.overflow}px)`);
+      await driver.clickNavTab(/^Armory$/i);
+      await driver.waitFor(
+        () => document.querySelector('[data-testid="nav-tab-armory"]')?.getAttribute('aria-current') === 'page',
+        3000,
+        40,
+        'Expected the Armory theater tab to become current'
+      );
+      await driver.clearErrorsAndAssertClean('T2-F17-01');
+    },
+  });
+
+  register({
+    id: 'T2-F17-02',
+    tier: 2,
+    feature: 'F17',
+    track: 'baseline_interaction',
+    name: 'Armory sections use segmented tabs with exactly one visible panel',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await driver.clickNavTab(/^Armory$/i);
+      const initial = await driver.cdp.evaluate(() => ({
+        tabs: Array.from(document.querySelectorAll('[role="tab"]')).filter((t) =>
+          /(Armory|Bazaar|Forge)/i.test(t.textContent || '')
+        ).length,
+        visiblePanels: Array.from(document.querySelectorAll('[role="tabpanel"]')).filter(
+          (p) => !p.hasAttribute('hidden')
+        ).length,
+      }));
+      assert.ok(initial.tabs >= 3, `expected 3 Armory tabs, saw ${initial.tabs}`);
+      assert.equal(initial.visiblePanels, 1, 'exactly one Armory panel may be visible');
+      await driver.clickSelector('#armory-tab-forge');
+      const forged = await driver.cdp.evaluate(() => ({
+        visible: Array.from(document.querySelectorAll('[role="tabpanel"]'))
+          .filter((p) => !p.hasAttribute('hidden'))
+          .map((p) => p.id),
+        forgeButtons: Array.from(document.querySelectorAll('button')).filter(
+          (b) => /^Forge Item$/i.test((b.textContent || '').trim()) && b.getBoundingClientRect().height > 0
+        ).length,
+      }));
+      assert.deepEqual(forged.visible, ['armory-panel-forge'], 'Forge tab must show only the forge panel');
+      assert.ok(forged.forgeButtons > 0, 'Forge tab must expose forgeable recipes');
+      await driver.clearErrorsAndAssertClean('T2-F17-02');
+    },
+  });
+
+  register({
+    id: 'T2-F17-04',
+    tier: 2,
+    feature: 'F17',
+    track: 'baseline_interaction',
+    name: 'War Table dossier groups directives, covert, war and realm into tabs',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await driver.clickNavTab(/^War Table$/i);
+      const visible = async (pattern) =>
+        driver.cdp.evaluate((src) => {
+          const re = new RegExp(src, 'i');
+          return Array.from(document.querySelectorAll('button')).some((b) => {
+            const r = b.getBoundingClientRect();
+            return r.width > 5 && r.height > 5 && re.test((b.textContent || '').trim());
+          });
+        }, pattern.source);
+      const tabs = await driver.cdp.evaluate(() =>
+        Array.from(document.querySelectorAll('[data-testid^="wartable-tab-"]')).map((t) => ({
+          id: t.getAttribute('data-testid'),
+          selected: t.getAttribute('aria-selected') === 'true',
+        }))
+      );
+      assert.equal(tabs.length, 4, 'expected four War Table operation tabs');
+      assert.deepEqual(tabs.filter((t) => t.selected).map((t) => t.id), ['wartable-tab-directives']);
+      assert.equal(await visible(/Launch 3D AP Tactical Siege/i), true, 'Directives tab must expose the siege directive');
+      assert.equal(await visible(/Assassinate Chief Regulator/i), true, 'Directives tab must expose the assassination directive');
+      await driver.clickSelector('[data-testid="wartable-tab-covert"]');
+      await driver.waitFor(
+        () => document.querySelector('[data-testid="wartable-tab-covert"]')?.getAttribute('aria-selected') === 'true',
+        3000,
+        40,
+        'Expected the Covert tab to become selected'
+      );
+      assert.equal(await visible(/Launch 3D AP Tactical Siege/i), false, 'Covert tab must not show the siege directive');
+      assert.equal(await visible(/White Propaganda/i), true, 'Covert tab must expose propaganda operations');
+      await driver.clickSelector('[data-testid="wartable-tab-realm"]');
+      await driver.waitFor(
+        () => document.querySelector('[data-testid="wartable-tab-realm"]')?.getAttribute('aria-selected') === 'true',
+        3000,
+        40,
+        'Expected the Realm tab to become selected'
+      );
+      assert.equal(await visible(/Expand Power Plant/i), true, 'Realm tab must expose infrastructure actions');
+      const realmText = await driver.cdp.evaluate(() => document.body.innerText || '');
+      assert.match(realmText, /Per cycle/i, 'Realm grid must surface the per-cycle Aether flow');
+      assert.match(realmText, /Capacity \d+/i, 'Realm grid must surface the Aether storage capacity');
+      assert.match(realmText, /hoard decay/i, 'Realm grid must surface the hoard-decay rule');
+      await driver.clearErrorsAndAssertClean('T2-F17-04');
+    },
+  });
+
+  register({
+    id: 'T2-F17-05',
+    tier: 2,
+    feature: 'F17',
+    track: 'baseline_interaction',
+    name: 'Aether grid reports gain, upkeep and capacity, and building a plant does not spend stock',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await driver.clickNavTab(/^War Table$/i);
+      await driver.clickSelector('[data-testid="wartable-tab-realm"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="aether-grid"]')),
+        3000,
+        40,
+        'Expected the Aether grid readout in the Realm tab'
+      );
+      const read = async () =>
+        driver.cdp.evaluate(() => {
+          const stock = (document.querySelector('[data-testid="aether-stockpile"]')?.textContent || '').match(/\d+/);
+          return {
+            stock: stock ? Number(stock[0]) : null,
+            text: (document.querySelector('[data-testid="aether-grid"]')?.innerText || '').replace(/\s+/g, ' '),
+          };
+        });
+      const empty = await read();
+      assert.match(empty.text, /Per cycle/i, 'grid must show the per-cycle flow');
+      assert.match(empty.text, /Capacity \d+/i, 'grid must show the storage capacity');
+      assert.match(empty.text, /hoard decay/i, 'grid must show the hoard-decay rule');
+      assert.match(empty.text, /no plants/i);
+
+      await driver.clickButton(/Expand Power Plant/i);
+      await sleep(700);
+      const built = await read();
+      assert.match(built.text, /\+4 gain/i, 'Aether Coil output 20 accrues round(20/5)=4/cycle');
+      assert.match(built.text, /-1 upkeep/i, 'one standing plant draws 1 upkeep/cycle');
+      assert.match(built.text, /\+3/i, 'net projection is +3 Aether/cycle');
+      assert.equal(built.stock, empty.stock, 'constructing the plant does not spend Aether');
+      await driver.clearErrorsAndAssertClean('T2-F17-05');
+    },
+  });
+
+  register({
+    id: 'T2-F17-03',
+    tier: 2,
+    feature: 'F17',
+    track: 'baseline_interaction',
+    name: 'Illustrated Atlas starts collapsed and expands to all 91 plates',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await driver.navigateToWorld3D();
+      const collapsed = await driver.cdp.evaluate(() => {
+        const cards = Array.from(document.querySelectorAll('[data-testid^="atlas-plate-"]'));
+        return {
+          mounted: cards.length,
+          visible: cards.filter((c) => c.getBoundingClientRect().height > 0).length,
+          docHeight: document.documentElement.scrollHeight,
+        };
+      });
+      assert.equal(collapsed.mounted, 91, 'all 91 plate cards stay mounted for deep links');
+      assert.equal(collapsed.visible, 0, 'atlas grid must start collapsed');
+      assert.ok(collapsed.docHeight < 2500, `3D Imperium must stay compact when collapsed (height=${collapsed.docHeight})`);
+      await driver.clickButton(/Browse the 91-plate archive/i);
+      await driver.waitFor(
+        () =>
+          Array.from(document.querySelectorAll('[data-testid^="atlas-plate-"]')).filter(
+            (c) => c.getBoundingClientRect().height > 0
+          ).length === 91,
+        4000,
+        50,
+        'Expected all 91 atlas plates to become visible after expanding'
+      );
+      await driver.clearErrorsAndAssertClean('T2-F17-03');
     },
   });
 }

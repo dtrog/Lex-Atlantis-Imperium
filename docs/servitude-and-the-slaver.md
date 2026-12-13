@@ -157,6 +157,7 @@ Every **wired** act of total war advances the destruction of the **Barbarian Con
 - **Hold `workRate` at `60` for Perpetual Output:** `60` yields `5 DA/cycle` with zero per-cycle overwork drain.
 - **Deploy `Eat Less` Under Granary Pressure Only:** Halving working food (`2 → 1`) saves stockpiles across long campaigns, yet never allow a shortfall — starvation strikes the entire pen at once.
 - **Sell Before Health Collapses:** A dead slave pays nothing; liquidate aging captives while their appraisal stays near `85–100 DA`. Auction-bought stock is worth at most `59 DA` on resale, so buy it to work or refine — never to flip.
+- **Killing Is Sealed, Not Clicked:** Killing a slave is confirmed through the **Rite of Consequence**, which names the body, prices the immediate consequences — the ethics, the tyranny, the Dominance and the coin — and, when the act files one, names the *Debitum Cruentum* with its severity and due cycle. The debt itself still lands **1–3 cycles later**, and **Advance Cycle**'s pre-flight telegraphs it when the bill is about to fall due.
 
 ---
 

@@ -202,7 +202,7 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
         // Clean deterministic offline fallback when server secrets aren't configured!
         onStepSwarms();
         setSwarmNotice(
-          `Executed deterministic offline Swarm deliberation for ${swarm.codenameBadge} (configure GEMINI_API_KEY or OpenAI secrets for live Multi-LLM ensemble turns).`
+          `Executed deterministic offline Swarm deliberation for ${swarm.codenameBadge} (configure a live model key in Settings → Secrets for live Multi-LLM ensemble turns).`
         );
       } else {
         onApplyLiveSwarmDeliberation(data);
@@ -938,7 +938,7 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
                     </span>
                     <span className="text-[#7CE0C9] shrink-0">
                       {msg.providerUsed && msg.providerUsed !== 'deterministic'
-                        ? `${msg.providerUsed.toUpperCase()}`
+                        ? 'the commission'
                         : `C${msg.cycle}·T${msg.tick}`}
                     </span>
                   </div>

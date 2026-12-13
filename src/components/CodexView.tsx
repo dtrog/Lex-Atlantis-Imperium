@@ -555,8 +555,7 @@ export const CodexView: React.FC<CodexViewProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2E3245] pb-2.5">
                     <div>
                       <div className="text-[10px] font-mono-num uppercase tracking-wider text-[#3EE8D2]">
-                        Live Illustrated Briefing by {companion.codeName}
-                        {companionReply.provider ? ` · ${companionReply.provider.toUpperCase()} (${companionReply.model})` : ''}
+                        Live Illustrated Briefing by {companion.codeName} · The Sworn Companion
                       </div>
                       <h3 className="font-display text-lg font-bold text-[#F5DBA0] mt-0.5">
                         {companionReply.headline}
@@ -681,7 +680,11 @@ export const CodexView: React.FC<CodexViewProps> = ({
                   Autonomous Imperial Architect — Dynamic Worldbuilding & Game Evolution
                 </h3>
                 <p className="text-xs text-[#A4AEBF] mt-1">
-                  Convene Gemini (standard) alongside any configured OpenAI-compatible LLMs to collaboratively design new autonomous AI agents, playable features, bazaar relics, visual themes, and lore. A 3-seat Council of Judges evaluates feasibility, testing, and balance before requesting your explicit permission.
+                  Convene the Architect&rsquo;s choir of oracles — the Imperium&rsquo;s First Oracle
+                  and any configured foreign intelligences — to draft new autonomous agents,
+                  playable features, bazaar relics, visual themes, and lore. A 3-seat Council of
+                  Judges weighs feasibility, testing, and balance before petitioning your explicit
+                  assent. Provider and key settings live only in Settings &rarr; Secrets.
                 </p>
               </div>
 
@@ -840,7 +843,7 @@ export const CodexView: React.FC<CodexViewProps> = ({
                             </span>
                           </div>
                           <div className="text-[10px] font-mono-num text-[#7E89A0] truncate">
-                            {j.providerLabel} · {j.model}
+                            The Council of Judges
                           </div>
                           <p className="text-[11px] text-[#C7CEDD] leading-snug">{j.rationale}</p>
                           <ul className="text-[10px] text-[#8FA2B8] space-y-0.5 list-disc list-inside">
@@ -891,7 +894,9 @@ export const CodexView: React.FC<CodexViewProps> = ({
               </div>
               {installedFeatures.length === 0 ? (
                 <p className="text-xs text-[#9EA8BC]">
-                  No autonomous features installed yet. Click <strong>Propose Game Evolution</strong> above to let Gemini & the Council of Judges draft a new feature for your approval.
+                  No autonomous features installed yet. Petition the Architect above with{' '}
+                  <strong>Propose Game Evolution</strong>; the Council of Judges will draft a decree
+                  for your assent.
                 </p>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

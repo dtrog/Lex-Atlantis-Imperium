@@ -5,6 +5,7 @@ import {
   BEAST_ARMS,
   armBeast,
   beastAppearance,
+  cloneBeast,
   crossBreedBeasts,
   exposeBeast,
   hashString,
@@ -114,6 +115,40 @@ test('beasts can be sold or traded for coin', () => {
   const traded = tradeBeast(state, panther.id, nation.id);
   assert.equal(traded.ok, true);
   assert.ok(traded.state.dinarii > state.dinarii);
+});
+
+test('cloned war-stock cannot be resold for profit', () => {
+  const base = rich();
+  const hound = base.pets.find((b) => b.id === 'beast_molossian_hound')!;
+  const lab: CampaignState = {
+    ...base,
+    researchedTechs: ['genetic_splicing'],
+    energyStockpile: 300,
+    pets: base.pets.map((b) =>
+      b.id === hound.id ? { ...b, generation: 1, mutations: ['genetic_splice'] } : b
+    ),
+  };
+
+  const cloned = cloneBeast(lab, hound.id);
+  assert.equal(cloned.ok, true, cloned.message);
+  const clone = cloned.state.pets[cloned.state.pets.length - 1];
+  assert.equal(clone.cloneOf, hound.id, 'vat-stock records its provenance');
+
+  const sold = sellBeast(cloned.state, clone.id);
+  assert.equal(sold.ok, true, sold.message);
+  const gain = sold.state.dinarii - cloned.state.dinarii;
+  assert.ok(gain <= 200, `clone resale is capped at 200 DA (got ${gain})`);
+  assert.match(sold.message, /200 DA|for \d+ DA/);
+
+  const nation = cloned.state.nations.find((n) => n.stance !== 'subjugated')!;
+  const traded = tradeBeast(cloned.state, clone.id, nation.id);
+  assert.equal(traded.ok, false, 'foreign courts refuse vat-stock');
+  assert.match(traded.message, /vat-stock/i);
+
+  // Clone-of-a-clone keeps pointing at the founding beast, so provenance cannot be laundered.
+  const second = cloneBeast({ ...cloned.state, dinarii: 5000, energyStockpile: 300 }, clone.id);
+  assert.equal(second.ok, true, second.message);
+  assert.equal(second.state.pets[second.state.pets.length - 1].cloneOf, hound.id);
 });
 
 test('beast appearance is derived from species and mutations', () => {

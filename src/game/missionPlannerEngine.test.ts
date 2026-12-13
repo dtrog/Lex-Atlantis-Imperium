@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import { assessMissionPlan, executeMissionPlan } from './missionPlannerEngine';
+import { forceMarkusTakeover } from './markusTutorEngine';
+import { markusApprovalDelta } from './markusLedger';
 import type { CampaignState, GeopoliticalNewsEvent } from './types';
 
 const PROFILE = {
@@ -120,4 +122,28 @@ test('executeMissionPlan validates, resolves on success and reports both verdict
   } else {
     assert.equal(result.state.activeNewsEvents.find((e) => e.id === event.id)?.resolved, false);
   }
+});
+
+test('Markus’s verdict reaches the ledger only after he holds the seat', () => {
+  const base = preparedCampaign();
+  const event = base.activeNewsEvents[0];
+  const plan = 'We will follow the law carefully and transparently.';
+
+  const beforeTakeover = executeMissionPlan(base, event.id, 'blackmail', plan);
+  assert.equal(beforeTakeover.ok, true, beforeTakeover.message);
+  assert.equal(
+    beforeTakeover.state.markusDispleasure,
+    undefined,
+    'without a takeover the meter is not created'
+  );
+
+  const taken = forceMarkusTakeover(base);
+  const assessment = assessMissionPlan(taken, event, 'blackmail', plan)!;
+  const afterTakeover = executeMissionPlan(taken, event.id, 'blackmail', plan);
+  assert.equal(afterTakeover.ok, true, afterTakeover.message);
+  assert.equal(
+    afterTakeover.state.markusDispleasure,
+    Math.max(0, Math.min(100, markusApprovalDelta(assessment.markusApproval))),
+    'the graded verdict moves the persisted meter'
+  );
 });

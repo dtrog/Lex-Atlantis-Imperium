@@ -322,6 +322,18 @@ export function applyAudienceOutcome(
   campaign: CampaignState,
   outcome: AudienceOutcome
 ): CampaignState {
+  const cycle = Number.isFinite(campaign.cycle) ? campaign.cycle : 0;
+  const lastHeard = Number.isFinite(campaign.lastAudienceCycle) ? campaign.lastAudienceCycle : 0;
+  // One petition per cycle: without this guard an audience outcome can be
+  // applied without limit, minting Denarii, Dominance and even progression
+  // stages inside a single cycle (RT-1).
+  if (lastHeard === cycle) {
+    return {
+      ...campaign,
+      markusBriefing:
+        'The court has already received you this cycle. Even the Imperator’s patience is a budget.',
+    };
+  }
   const authority = getAuthorityDef(outcome.authorityId);
   // A malformed audience payload (LLM JSON nulled to NaN on the wire, a
   // hand-edited decree) must not poison the treasury or alignment arithmetic.
@@ -350,6 +362,7 @@ export function applyAudienceOutcome(
     dominance: nextDominance,
     ethicalScore: nextEthics,
     culturaeEntries,
+    lastAudienceCycle: cycle,
     markusBriefing: `“${authority.name} (${outcome.verdict}): ${outcome.decreeSummary}”`,
   };
 }

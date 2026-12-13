@@ -1358,3 +1358,36 @@ test('a slave object missing stats/name/origin/gender is repaired into engine-sa
     assert.ok(Number.isFinite(slave.stats[stat]), `stats.${stat} is finite`);
   }
 });
+
+test('audience cadence and the Chancery ledger repair from old or hostile saves', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+
+  const garbage = normalizeCampaign({
+    ...base,
+    lastAudienceCycle: Number.NaN,
+    markusDispleasure: Number.POSITIVE_INFINITY,
+  } as unknown as CampaignState);
+  assert.equal(garbage.lastAudienceCycle, 0, 'a non-finite cadence stamp falls back to zero');
+  assert.equal(garbage.markusDispleasure, 0, 'a non-finite displeasure falls back to zero');
+
+  const clamped = normalizeCampaign({
+    ...base,
+    lastAudienceCycle: 12,
+    markusDispleasure: 1e9,
+  } as unknown as CampaignState);
+  assert.equal(clamped.lastAudienceCycle, 12, 'a finite stamp is preserved');
+  assert.equal(clamped.markusDispleasure, 100, 'displeasure is bounded to 0-100');
+
+  const negative = normalizeCampaign({ ...base, markusDispleasure: -20 } as unknown as CampaignState);
+  assert.equal(negative.markusDispleasure, 0);
+
+  // A save written before either field existed: both are backfilled, not undefined.
+  const legacy = { ...base } as Record<string, unknown>;
+  delete legacy.lastAudienceCycle;
+  delete legacy.markusDispleasure;
+  const old = normalizeCampaign(legacy as unknown as CampaignState);
+  assert.equal(old.lastAudienceCycle, 0);
+  assert.equal(old.markusDispleasure, 0);
+  assert.notEqual(old.lastAudienceCycle, undefined);
+  assert.notEqual(old.markusDispleasure, undefined);
+});

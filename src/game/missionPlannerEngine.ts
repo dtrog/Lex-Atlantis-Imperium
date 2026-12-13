@@ -16,6 +16,7 @@ import type { ImperatorMood } from './imperatorTemperament';
 import { getImperatorMood } from './imperatorTemperament';
 import type { ThreatApproach } from './strategicCounselEngine';
 import { appendCulturaeEvent } from './culturaeEngine';
+import { isMarkusInPower, markusApprovalDelta } from './markusLedger';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -515,6 +516,19 @@ export function executeMissionPlan(
     ...next,
     missionReports: [...(next.missionReports ?? []), report].slice(-20),
     lastMissionReport: report,
+    // The court's judge must reach a ledger (04-F2). Only once Markus holds the
+    // seat: before the takeover the meter is inert, so an old save that never
+    // met him does not carry a phantom debt.
+    ...(isMarkusInPower(next)
+      ? {
+          markusDispleasure: clamp(
+            (Number.isFinite(next.markusDispleasure) ? next.markusDispleasure! : 0) +
+              markusApprovalDelta(assessment.markusApproval),
+            0,
+            100
+          ),
+        }
+      : {}),
     markusBriefing: outcomeSummary + ' ' + imperatorReaction + ' ' + markusReaction,
     culturaeEntries: appendCulturaeEvent(next, {
       title: (success ? 'News Mission Succeeded: ' : 'News Mission Failed: ') + event.headline,

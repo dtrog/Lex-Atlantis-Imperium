@@ -53,6 +53,18 @@ The *Lex Atlantis* is not a sentiment with a crown bolted on; it is a **precisio
 - **§2.10 *Concilium Umbrae* — The Shadow Chancery:** Markus Vellus is the permanent *Magister Umbrae* ruling from behind the veil. Provisional AI companions (*Sentinel-IV*, *Justiciar-VII*, *Logician-XII*) are Chancery vetting constructs; early-game **Imperator Aurelian Prime** and late-game player **Imperator / Divus** mantles alike sit upon the Public Sovereign Throne while Markus retains the master ledger, Shadow Treasury (§A.10), Witness Chain (§5.3), and iron keys. Markus judges deniability, efficiency, and leverage — never kindness. **§10 *Lex Ultima*** licenses the ultimate telos: the creed universal, the world enslaved, the visible sovereign crowned *Divus* while the Chancery governs unseen.
 - **§8.6–8.8 — Reputational Teeth:** `_Schuld`, `_Culpa`, and Ethical Debt remain real reputational and legal burdens across ledgers until cleansed via *Purgatio* (**§8.6**) or repaid under **§8.12 (*Lex Ordinis Debiti*)** — they simply cannot restrain the Imperator’s hand.
 
+### The Ladder of Offices (*Cursus Honorum*) and the Abolished Magistracies
+
+The Chancery names the ladder **Cursus Honorum** on every seat and every claim — a title older than the offices it now describes. Before the Fracture it belonged to the abolished Republic: *quaestor*, *aedile*, *praetor*, *consul*, each a fixed interval of tenure won by canvass and surrendered by law, while the **censor** and the **tribune** stood outside the regular ladder — the one an extraordinary audit above it, the other the voice of the plebeian *concilium*. The Founding abolished these magistracies together with the assemblies that filled them — the *comitia* for the magistracies, the plebeian council for the tribunes — and their functions were not restored but folded into the **22 doctrinal offices**, which are held by appointment, audit and decree rather than by election, and which carry no tenure, no interval and no age of entry — a seat is held until the Chancery or the Throne withdraws it.
+
+One body legislates: the **Curia**. The phrase **Senate docket** survives from the barbarian occupation and is still printed on petitions; it names the Curia's agenda, not a second chamber. The older formula **civic assemblies** is likewise a relic: it once described the *comitia*, abolished with the magistracies, and now denotes only the ceremonial recitation in the Forum.
+
+Two constitutional clauses remain on the books and are not enforced in this campaign. **§2.7 *Votum Suspensivum*** — the tribunes' suspensive veto over the Throne — has no surviving office that may exercise it, because the tribunate was abolished with the Republic. **§2.8 *Interdictum Temporale*** is a temporal interdict the Chancery has declined to test. Both bind the doctrine; neither binds the player.
+
+The corpus also inherits three phrases that are not Roman and never were: ***Ultima ratio regum*** (a dynastic motto coined more than a millennium after the last consul), ***Chirotheca Rubra*** (a medieval gauntlet rite, retained because it describes Sentinel's trial accurately), and ***Ars Spirituum Discernendi*** (an Ignatian manual of discernment, annexed for the *Codex Occultus*). The Chancery dates them honestly: post-classical inheritances, not antiquities.
+
+> *Marginalia (mechanical):* the ladder is titled *Cursus Honorum* in the Polity and Office Application surfaces. The engine's `DoctrinalOfficeDef.requirements` has no tenure, interval or age field, so the ladder is untimed. §2.7 and §2.8 have no engine consumer. The Curia is represented by `petitionLaw` and its repeal path; `CampaignState` holds no separate Senate record.
+
 
 ---
 

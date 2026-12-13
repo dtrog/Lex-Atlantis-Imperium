@@ -524,6 +524,8 @@ export interface BeastCompanion {
   combatLevel?: number;
   /** Ids of the two parents, for inbreeding detection. */
   parents?: string[];
+  /** Source beast id when this animal is vat-stock (copied, not born). */
+  cloneOf?: string;
 }
 
 /** The tournaments of the Amphitheatrum — separate ludi for each kind of fighter. */
@@ -2043,6 +2045,8 @@ export interface CampaignState {
   progressionStage?: ProgressionStage;
   cycle: number;
   act: number;
+  /** Cycle of the last sealed Imperial Audience — the court hears one petition per cycle. */
+  lastAudienceCycle?: number;
   dominance: number; // 0-100%
   oppositionPower: number; // 0-100%
   dinarii: number; // Denarius Atlantis (DA) — your personal purse
@@ -2092,6 +2096,8 @@ export interface CampaignState {
   warProfessionals?: WarProfessional[];
   /** Set once Markus terminates the player's companion and takes over himself. */
   markusTakeover?: { cycle: number; previousCompanionId: AICompanionId } | null;
+  /** The Chancery's accumulated displeasure with the sovereign (0-100). */
+  markusDispleasure?: number;
   stats: {
     siegesWon: number;
     regulatorsAssassinated: number;

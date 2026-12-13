@@ -44,12 +44,21 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       />
 
       {/* Left-Third Title Lockup & Menu */}
-      <section className="relative z-10 w-full max-w-2xl px-8 md:px-16 lg:px-20 flex flex-col items-start gap-7">
+      <section className="relative z-10 w-full max-w-2xl px-8 md:px-16 lg:px-20 flex flex-col items-start gap-5 md:gap-7">
         <ImperialTitleLockup />
 
-        <p className="text-[#D9D4C8] text-base md:text-lg leading-relaxed max-w-md font-normal">
-          A neo-Roman cyberpunk imperium of authoritarian law, gladiator arenas, dynastic intrigue,
-          and co-existence between citizens and autonomous Successor AIs.
+        <p className="text-[10px] md:text-[11px] italic leading-relaxed text-[#A99F8C] max-w-md border-l-2 border-[#C89B54]/60 pl-3">
+          &ldquo;No citizen stands beyond the Lex; no sovereign stands outside the ledger.&rdquo;
+          <span className="not-italic text-[10px] uppercase tracking-[0.18em] text-[#7E8798]">
+            {' '}
+            — Chancery of Markus Vellus, Magister Umbrae
+          </span>
+        </p>
+
+        <p className="text-[#D9D4C8] text-sm md:text-lg leading-relaxed max-w-md font-normal">
+          A work of dystopian satire — the Imperium is the warning, not the ideal. A neo-Roman
+          cyberpunk imperium of authoritarian law, gladiator arenas, dynastic intrigue, and
+          co-existence between citizens and autonomous Successor AIs.
         </p>
 
         <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -107,6 +116,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       <footer className="absolute bottom-5 inset-x-0 z-10 px-8 md:px-16 lg:px-20 flex items-center justify-between gap-4 text-xs text-[#9EA4B3] tracking-wide">
         <span>Enter / Space Start · Click a button to act · 1–4 Tactical Skills · Esc Pause</span>
         <div className="flex items-center gap-4">
+          <span className="hidden md:inline text-[#E0B04E]/90 tracking-[0.18em]">
+            A WORK OF DYSTOPIAN SATIRE
+          </span>
           <span className="hidden sm:inline font-mono-num text-[#3EE8D2]/80">NEO-ROMA // LEX ATLANTIS VOL. 0–XIX</span>
         </div>
       </footer>

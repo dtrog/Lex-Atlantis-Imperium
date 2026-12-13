@@ -563,6 +563,9 @@ export function crossBreedBeasts(
   };
 }
 
+/** A vat-grown copy is war-stock, not capital: the Bazaar pays what the vat cost. */
+const CLONED_BEAST_RESALE_CAP = 200;
+
 /** Sell a beast for coin. */
 export function sellBeast(
   campaign: CampaignState,
@@ -571,7 +574,12 @@ export function sellBeast(
   const beast = campaign.pets.find((b) => b.id === beastId);
   if (!beast) return { state: campaign, ok: false, message: 'Beast not found.' };
   if (campaign.activePetId === beastId) return { state: campaign, ok: false, message: 'Stand the beast down before selling it.' };
-  const price = Math.round(beast.costDinarii * 0.8 + beastPowerOf(beast) * 2 + (beast.mutations?.length ?? 0) * 40);
+  const rawPrice = Math.round(
+    beast.costDinarii * 0.8 + beastPowerOf(beast) * 2 + (beast.mutations?.length ?? 0) * 40
+  );
+  // Provenance cap (RT-2): cloning costs 200 DA + 60 energy, so a copy must
+  // never resell for more than it cost to grow, or the vat is a money printer.
+  const price = beast.cloneOf ? Math.min(rawPrice, CLONED_BEAST_RESALE_CAP) : rawPrice;
   return {
     state: {
       ...campaign,
@@ -595,6 +603,9 @@ export function tradeBeast(
   if (!beast) return { state: campaign, ok: false, message: 'Beast not found.' };
   if (!nation) return { state: campaign, ok: false, message: 'Unknown nation.' };
   if (campaign.activePetId === beastId) return { state: campaign, ok: false, message: 'Stand the beast down before trading it.' };
+  if (beast.cloneOf) {
+    return { state: campaign, ok: false, message: 'Foreign courts will not take vat-stock.' };
+  }
   const price = Math.round(beast.costDinarii * 0.9 + beastPowerOf(beast) * 2 + (beast.mutations?.length ?? 0) * 50);
   return {
     state: {
@@ -645,6 +656,9 @@ export function cloneBeast(
     appearanceSeed: ((beast.appearanceSeed ?? beast.id.length) + 1) % 9999,
     equipped: [...(beast.equipped ?? [])],
     mutations: Array.from(new Set(beast.mutations ?? [])),
+    // Lineage of the copy points at the original stock, so clones-of-clones
+    // stay identifiable as vat-stock forever.
+    cloneOf: beast.cloneOf ?? beast.id,
   };
   return {
     state: {

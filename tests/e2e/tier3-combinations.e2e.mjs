@@ -467,6 +467,7 @@ export function registerTests(register) {
       await driver.resetAndBoot('?autostart=1');
       await driver.clickNavTab(/^War Table$/i);
       await driver.clickButton(/North Atlantic Hegemony|Washington/i);
+      await driver.clickSelector('[data-testid="wartable-tab-war"]');
       await driver.clickButton(/Propose Alliance/i);
       await driver.navigateToCitadel(/^Culturae & 3D$/i);
       const txt = await driver.cdp.evaluate(() => document.body.innerText || '');

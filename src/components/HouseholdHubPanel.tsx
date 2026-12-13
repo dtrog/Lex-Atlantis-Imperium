@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { canUseOffice } from '../game/access';
 import { canAccessStageFeature } from '../game/progressionGuide';
 import type { CampaignState, SubstanceId } from '../game/types';
@@ -28,6 +28,7 @@ import {
   sellSubstance,
   treatDrugAddiction,
 } from '../game/viceEngine';
+import { RiteOfConsequence, diffConsequences, type RitePrompt } from './RiteOfConsequence';
 
 interface HouseholdHubPanelProps {
   campaign: CampaignState;
@@ -39,6 +40,13 @@ const btn = 'px-2 py-1 rounded text-[10px] font-display uppercase border border-
 
 export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, onUpdate }) => {
   const [notice, setNotice] = useState<string | null>(null);
+  const [ritePrompt, setRitePrompt] = useState<RitePrompt | null>(null);
+  // The confirmed act must apply to the freshest campaign, not the snapshot
+  // taken when the rite opened (preview lines stay derived at open time).
+  const campaignRef = useRef(campaign);
+  useEffect(() => {
+    campaignRef.current = campaign;
+  }, [campaign]);
   // Lab staffing selections. Declared above the early return so the hook order
   // stays stable when the panel mounts/unmounts with the household stage.
   const [labChoiceId, setLabChoiceId] = useState<string>('');
@@ -107,6 +115,32 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
     setNotice(res.message);
   };
 
+  // Dosing a household member is irreversible (dependence, health, affinity),
+  // so preview the exact engine result before the dose is administered.
+  const requestDose = (id: SubstanceId, target: 'spouse' | 'heir' | 'slave') => {
+    const preview = consumeSubstance(campaign, id, target);
+    if (!preview.ok) {
+      setNotice(preview.message);
+      return;
+    }
+    setRitePrompt({
+      title:
+        target === 'spouse'
+          ? 'Dose the spouse'
+          : target === 'heir'
+            ? 'Dose an heir'
+            : 'Dose a slave',
+      clause: 'Lex Atlantis · Venenum Privatum',
+      lines: diffConsequences(campaign, preview.state),
+      confirmLabel: 'Administer the dose',
+      execute: () => {
+        const res = consumeSubstance(campaignRef.current, id, target);
+        onUpdate(res.state);
+        setNotice(res.message);
+      },
+    });
+  };
+
   const provoke = () => {
     // Never replace a live event: its choices are the player's pending decision.
     if (event) {
@@ -137,13 +171,13 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
             <button type="button" className={btn} onClick={() => apply(sellSubstance(campaign, id, 5))}>Sell 5</button>
           )}
           {item.stock > 0 && hasSpouse && (
-            <button type="button" className={btn} onClick={() => apply(consumeSubstance(campaign, id, 'spouse'))}>Dose spouse</button>
+            <button type="button" className={btn} onClick={() => requestDose(id, 'spouse')}>Dose spouse</button>
           )}
           {item.stock > 0 && hasHeirs && (
-            <button type="button" className={btn} onClick={() => apply(consumeSubstance(campaign, id, 'heir'))}>Dose heir</button>
+            <button type="button" className={btn} onClick={() => requestDose(id, 'heir')}>Dose heir</button>
           )}
           {item.stock > 0 && hasSlaves && (
-            <button type="button" className={btn} onClick={() => apply(consumeSubstance(campaign, id, 'slave'))}>Dose slave</button>
+            <button type="button" className={btn} onClick={() => requestDose(id, 'slave')}>Dose slave</button>
           )}
         </div>
       </div>
@@ -465,6 +499,19 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
           </div>
         )}
       </div>
+      <RiteOfConsequence
+        open={Boolean(ritePrompt)}
+        title={ritePrompt?.title ?? ''}
+        clause={ritePrompt?.clause ?? ''}
+        lines={ritePrompt?.lines ?? []}
+        confirmLabel={ritePrompt?.confirmLabel ?? 'Administer the dose'}
+        onConfirm={() => {
+          const prompt = ritePrompt;
+          setRitePrompt(null);
+          prompt?.execute();
+        }}
+        onCancel={() => setRitePrompt(null)}
+      />
     </section>
   );
 };

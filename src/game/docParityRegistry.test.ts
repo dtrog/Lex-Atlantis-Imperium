@@ -19,6 +19,18 @@ import { WUNDERWAFFEN_CATALOG } from './psychwarEngine';
 import { CREED_COST_DA, DEIFICATION_COST_DA, DIVUS_COST_DA } from './religionEngine';
 import { slaveValue } from './slaveEconomyEngine';
 import { PRAGMATIC_TITHE_RATE } from './titheEngine';
+import {
+  MARKUS_APPROVAL_DELTA,
+  MARKUS_LEVY_DINARII,
+  MARKUS_LEVY_SETTLED,
+  MARKUS_LEVY_SUSPICION,
+  MARKUS_LEVY_THRESHOLD,
+  MARKUS_PURGE_DOMINANCE,
+  MARKUS_PURGE_SETTLED,
+  MARKUS_PURGE_SUSPICION,
+  MARKUS_PURGE_THRESHOLD,
+  MARKUS_RENT_PER_CYCLE,
+} from './markusLedger';
 import type { Slave } from './types';
 
 const source = (rel: string): string => readFileSync(join(process.cwd(), rel), 'utf8');
@@ -95,6 +107,25 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     const weapon = WUNDERWAFFEN_CATALOG.find((w) => w.id === 'pest_sturm');
     assert.ok(weapon, 'Peststurm exists in the catalog');
     assert.equal(weapon!.arenaFervor, 6, 'Peststurm carries arenaFervor 6');
+  },
+  'cloned-beast-resale-cap': () => {
+    const engine = source('src/game/beastLabEngine.ts');
+    assert.match(engine, /CLONED_BEAST_RESALE_CAP = 200/, 'clone resale cap is 200 DA');
+    assert.match(engine, /cloneOf/, 'clones are marked by provenance');
+  },
+  'markus-chancery-due': () => {
+    assert.equal(MARKUS_RENT_PER_CYCLE, 3, 'rent is 3 per cycle');
+    assert.equal(MARKUS_LEVY_THRESHOLD, 60, 'levy threshold is 60');
+    assert.equal(MARKUS_LEVY_DINARII, 40, 'levy collects 40 DA');
+    assert.equal(MARKUS_LEVY_SUSPICION, 5, 'levy adds 5 suspicion');
+    assert.equal(MARKUS_PURGE_THRESHOLD, 100, 'purge threshold is 100');
+    assert.equal(MARKUS_PURGE_SUSPICION, 10, 'purge adds 10 suspicion');
+    assert.equal(MARKUS_PURGE_DOMINANCE, 5, 'purge removes 5 dominance');
+    assert.equal(MARKUS_LEVY_SETTLED, 40, 'a levy settles the ledger to 40');
+    assert.equal(MARKUS_PURGE_SETTLED, 60, 'a purge settles the ledger to 60');
+    assert.equal(MARKUS_APPROVAL_DELTA.approve, -6, 'an approved plan lowers displeasure by 6');
+    assert.equal(MARKUS_APPROVAL_DELTA.neutral, 2, 'a neutral grading raises displeasure by 2');
+    assert.equal(MARKUS_APPROVAL_DELTA.disapprove, 8, 'a disapproved plan raises displeasure by 8');
   },
 };
 

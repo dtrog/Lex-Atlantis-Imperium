@@ -4,6 +4,7 @@ import { getCharacterPortrait } from '../game/characterPortraits';
 import { getImperatorMood, imperatorWickedness } from '../game/imperatorTemperament';
 import { markusCompetence, MARKUS_TIER_LABELS, MARKUS_TIER_THRESHOLDS } from '../game/markusTutorEngine';
 import { CharacterStage3D } from './CharacterStage3D';
+import { suspicionBand } from './suspicionBand';
 
 interface ImperatorDispositionPanelProps {
   campaign: CampaignState;
@@ -115,7 +116,7 @@ export const ImperatorDispositionPanel: React.FC<ImperatorDispositionPanelProps>
           </div>
         </div>
         <span className="font-mono-num text-[10px] text-[#A39887]">
-          {wickedness >= 0 ? '+' : ''}{wickedness} / 100 · Suspicion {campaign.imperialSuspicion ?? 0}
+          {wickedness >= 0 ? '+' : ''}{wickedness} / 100 · Suspicion: {suspicionBand(campaign.imperialSuspicion)}
         </span>
       </div>
 

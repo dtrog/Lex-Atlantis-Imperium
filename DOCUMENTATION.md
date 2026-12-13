@@ -47,23 +47,23 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 | :--- | :--- |
 | **[`DOCUMENTATION.md`](DOCUMENTATION.md)** | Canonical Master Codex, §2.10 Shadow Architecture, 5-Stage Guided Loop, AP-Only 3D Combat & Controls |
 | **[`README.md`](README.md)** | Imperial Proclamation, Local Instantiation Protocol, Multi-LLM Secrets & Verification Commands |
-| **[`docs/lore-doctrine-and-culture.md`](docs/lore-doctrine-and-culture.md)** | Constitutional Corpus (Vol. 0–X, 9999, AMS §§A.1–A.10, *Codex Morum* §§M.1–M.11 vs. Extended Ordinances Vol. XI–XIX), Shadow Rule §2.10, §A.5 vs. §A.10 Treasury Split, *Culturae* & *Schola* Recitation |
+| **[`docs/lore-doctrine-and-culture.md`](docs/lore-doctrine-and-culture.md)** | Constitutional Corpus (Vol. 0–X, 9999, AMS §§A.1–A.10, *Codex Morum* §§M.1–M.11 vs. Extended Ordinances Vol. XI–XIX), Shadow Rule §2.10, §A.5 vs. §A.10 Treasury Split, *Cursus Honorum* & the Abolished Magistracies, Doctrine-Only §2.7/§2.8, *Culturae* & *Schola* Recitation |
 | **[`docs/feature-overview-good-and-evil.md`](docs/feature-overview-good-and-evil.md)** | Complete Moral-Spectrum Index (`-100` to `+100`), *Codex Morum* (§§M.1–M.11), Benevolence Engine, Ethics Quarantine (§0.10), Markus Takeover, Pragmatic Tithe & Historical Intelligence Doctrine |
 
 ### Archive Band II — Civitas, Domus & Guided Ascent
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
-| **[`docs/gameplay-complete-guide.md`](docs/gameplay-complete-guide.md)** | 5-Stage Guided Campaign Manual (`vetting` → `hegemon`), Contextual UI Gating, **22 Doctrinal Offices**, 5-Seat BFT Vote, 30-Node Schola Skill Tree, **CombatArena3D** AP Tactics & 2D+3D Character Roster |
-| **[`docs/family-relationships.md`](docs/family-relationships.md)** | The *Domus Imperii*: Gender-Aware **2D + 3D Spouse & Heir Galleries**, Courtship, Free-Will Household Debates, Tavern & Vice Economy, **Undertaker (*Libitinarius*)**, **Insane Asylum (*Medicus Animi*)**, Debt Crisis & Living Authority Figures |
+| **[`docs/gameplay-complete-guide.md`](docs/gameplay-complete-guide.md)** | 5-Stage Guided Campaign Manual (`vetting` → `hegemon`), Contextual UI Gating, **22 Doctrinal Offices**, 5-Seat BFT Vote, 30-Node Schola Skill Tree, One Audience per Cycle, the Chancery's Due, Rite of Consequence, Chancery's Ledger, **CombatArena3D** AP Tactics & 2D+3D Character Roster |
+| **[`docs/family-relationships.md`](docs/family-relationships.md)** | The *Domus Imperii*: Gender-Aware **2D + 3D Spouse & Heir Galleries**, Courtship, Free-Will Household Debates, Tavern & Vice Economy, **Undertaker (*Libitinarius*)**, **Insane Asylum (*Medicus Animi*)**, Debt Crisis & Living Authority Figures, Rite of Consequence |
 
 ### Archive Band III — Amphitheatrum, Beasts & Servitude
 
 | Codex | Doctrinal Scope & Contents |
 | :--- | :--- |
 | **[`docs/arena-breeding-gambling.md`](docs/arena-breeding-gambling.md)** | AP-Only 3D *Gladiator Games* (`CombatArena3D`), **Professions of Blood**, ***Atlantis Mädchen*** 4-Cycle Training Camps & Non-Combat Five-Lane ***Ludi Cursus*** Chariot Racing (`domus`+) |
-| **[`docs/pets-and-beasts.md`](docs/pets-and-beasts.md)** | 25 War-Beasts (4 bloodlines), Selective & Cross-Species Splicing, Beast Lab, **AP-Controlled 3D Squad Deployment** in `CombatArena3D` & *Legio Superorganico* |
-| **[`docs/servitude-and-the-slaver.md`](docs/servitude-and-the-slaver.md)** | Servitude & the *Manciparius* Economy: Frontier Raids, *Elevatio*, *Schola Silentii*, *Bellum Totale*, *Libertus* Manumission & Labor/Ration/Mortality Equations |
+| **[`docs/pets-and-beasts.md`](docs/pets-and-beasts.md)** | 25 War-Beasts (4 bloodlines), Selective & Cross-Species Splicing, Beast Lab, **AP-Controlled 3D Squad Deployment** in `CombatArena3D` & *Legio Superorganico*, Clone Resale Cap (`200 DA`) |
+| **[`docs/servitude-and-the-slaver.md`](docs/servitude-and-the-slaver.md)** | Servitude & the *Manciparius* Economy: Frontier Raids, *Elevatio*, *Schola Silentii*, *Bellum Totale*, *Libertus* Manumission, Labor/Ration/Mortality Equations & the Rite of Consequence |
 
 ### Archive Band IV — Fiscus, Statecraft, War & Shadow Operations
 
@@ -93,7 +93,7 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 
 1. **Stage 1 · `vetting` (*Civis Aspirans*):** The UI focuses strictly on the **Trial of Spirit** (Examinator-III's **4 inquiries** + the *Regula Octava* **3D AP duel** in `CombatArena3D`), hiding later panels until their stage gates unlock (**War Table** and **Council** at `magistrate`; **servitude**, **swarms**, **vice**, and **news wire** at `hegemon`).
 2. **Stage 2 · `citizen` (*Civis Atlantis*):** Unlocks **Polity** (`Overview`, `Citizens`, `Offices`, `Chronicle`), **Skills**, **Armory**, **Alley Brawl** (3D AP combat), and **Advance Cycle** — guiding you to spend Skill Points, equip gear, and claim **Vetting Agent** (Rank 2, `20%` Dominance, `80 DA` application fee).
-3. **Stage 3 · `magistrate`:** Unlocks **War Table**, **Council** (BFT petitions & audiences), **3D Imperium**, and **Arena** (`Gladiator Games` 3D AP combat & Menagerie).
+3. **Stage 3 · `magistrate`:** Unlocks **War Table**, **Council** (BFT petitions, one audience per cycle, the Chancery's Ledger), **3D Imperium**, and **Arena** (`Gladiator Games` 3D AP combat & Menagerie).
 4. **Stage 4 · `domus` (*Domus Imperii*):** Unlocks upon Courtship, Marriage, Heirs, Rank 3+, or `28%` Dominance — opening **House & Lineage** (with live **2D + 3D Spouse & Heir cards**) and non-combat **Ludi Cursus** chariot racing.
 5. **Stage 5 · `hegemon`:** Unlocks at Rank 4+, `45%` Dominance, or high shadow/imperial posts — revealing **Swarms**, **Culturae**, **Eugenics**, **Insane Asylum**, **Legio Superorganico**, **Faith & *Divus* Apotheosis** (*Divus* gate: Imperator office, `80` Faith, every nation allied or subjugated, `3,000 DA` + `200` Aether Cores), **Wunderwaffen**, **Zersetzung**, and **Torture** while Markus Vellus steers the shadow ledger (§2.10).
 
@@ -116,7 +116,7 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 
 `src/game/docs.test.ts` verifies the directory against all top-level `docs/*.md` files, rejects missing guide links, enforces one H1 per exposed document, validates local artwork paths and uniqueness per doc, checks that all 91 assets in `src/assets/images/` are catalogued in `docs/artwork-gallery.md`, and guards against retired non-AP combat names or §2.10 doctrine regressions.
 
-Each mechanic has one canonical owner in the directory above. Other guides link to the owner rather than duplicating formulas. A machine-readable registry (`src/game/docParityRegistry.ts`, enforced by `docParityRegistry.test.ts`) pins the duplicated tuples — office dossiers, the Operations definition, cover/flanking, Skill Point cadence, the Ludi Monstrorum card, slave appraisal, the Pragmatic Tithe, the Divus ladder, tribute/upkeep, chronicle taxonomy, beast interrogation debt, the swarm contract, and Peststurm Fervor. Add a registry row whenever a volatile value is repeated in a guide.
+Each mechanic has one canonical owner in the directory above. Other guides link to the owner rather than duplicating formulas. A machine-readable registry (`src/game/docParityRegistry.ts`, enforced by `docParityRegistry.test.ts`) pins the duplicated tuples — office dossiers, the Operations definition, cover/flanking, Skill Point cadence, the Ludi Monstrorum card, slave appraisal, the Pragmatic Tithe, the Divus ladder, tribute/upkeep, chronicle taxonomy, beast interrogation debt, the swarm contract, the cloned-beast resale cap, the Chancery's Due thresholds, and Peststurm Fervor. Add a registry row whenever a volatile value is repeated in a guide.
 
 ---
 

@@ -123,4 +123,23 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     owner: 'src/game/psychwarEngine.ts',
     note: "Peststurm's row carries its +6 Arena Fervor.",
   },
+  {
+    id: 'cloned-beast-resale-cap',
+    doc: 'docs/pets-and-beasts.md',
+    includes: ['resells for at most **`200 DA`**', 'no foreign court will trade for it'],
+    owner: 'src/game/beastLabEngine.ts',
+    note: 'Cloned war-stock resells for at most 200 DA and cannot be traded; a clone of a clone keeps the founding id.',
+  },
+  {
+    id: 'markus-chancery-due',
+    doc: 'docs/gameplay-complete-guide.md',
+    includes: [
+      'Each cycle the ledger rises by **`+3`**',
+      'collects **`40 DA`**',
+      'adds **`+5` Imperial Suspicion**',
+      'At **`100`** he purges',
+    ],
+    owner: 'src/game/markusLedger.ts',
+    note: "The Chancery's Due: rent +3/cycle, levy at 60 (40 DA, +5 suspicion, settles 40), purge at 100 (agent, +10 suspicion, -5 dominance, settles 60).",
+  },
 ];

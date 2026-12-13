@@ -62,13 +62,13 @@ export const CampaignObjectivesPanel: React.FC<CampaignObjectivesPanelProps> = (
       data-stage={stage}
       className="mb-3 rounded border border-[#6E5327] bg-[#110F16]/95 shadow-[0_8px_30px_rgba(0,0,0,0.35)]"
     >
-      <div className="flex flex-wrap items-center gap-2.5 px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center gap-2.5 px-3.5 py-2">
         <span className="px-2 py-0.5 rounded border border-[#D4A44A]/60 bg-[#231B11] font-mono-num text-[9px] uppercase tracking-[0.18em] text-[#F5DBA0] shrink-0">
-          {guided.stageLabel}
+          Next step
         </span>
         <div className="min-w-0 flex-1">
           <span className="font-display text-[13px] font-bold text-[#F5DBA0]">{guided.title}</span>
-          <span className="hidden md:inline text-[11px] text-[#B8AE9D]"> — {guided.detail}</span>
+          <span className="hidden lg:inline text-[11px] text-[#B8AE9D]"> — {guided.detail}</span>
         </div>
         <button
           type="button"
@@ -85,16 +85,7 @@ export const CampaignObjectivesPanel: React.FC<CampaignObjectivesPanelProps> = (
             aria-expanded={expanded}
             className="px-2 py-1 rounded border border-[#3B322B] bg-[#17131D] text-[10px] font-display uppercase text-[#C6BAA6] hover:border-[#6B573C] shrink-0"
           >
-            {expanded ? 'Less' : `Milestones (${done}/${total})`}
-          </button>
-        )}
-        {stage !== 'vetting' && (
-          <button
-            type="button"
-            onClick={onOpenManual}
-            className="px-2 py-1 rounded border border-[#3DA68F]/60 bg-[#0F1E1B] text-[10px] font-display uppercase text-[#7CE0C9] hover:border-[#3DA68F] shrink-0"
-          >
-            Field Manual
+            {expanded ? 'Hide milestones' : `Milestones ${done}/${total}`}
           </button>
         )}
       </div>
@@ -120,6 +111,15 @@ export const CampaignObjectivesPanel: React.FC<CampaignObjectivesPanelProps> = (
               </button>
             </div>
           ))}
+          <div className="lg:col-span-2 flex justify-end">
+            <button
+              type="button"
+              onClick={onOpenManual}
+              className="text-[10px] font-mono-num uppercase tracking-wider text-[#7CE0C9] hover:text-[#F5DBA0]"
+            >
+              Field manual →
+            </button>
+          </div>
         </div>
       )}
     </section>

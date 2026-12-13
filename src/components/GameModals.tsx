@@ -5,6 +5,7 @@ import { CampaignState } from '../game/types';
 interface PauseModalProps {
   onResume: () => void;
   onOpenSaveLoad: () => void;
+  onOpenManual?: () => void;
   onStartDemo: () => void;
   onRestart: () => void;
   onTitle: () => void;
@@ -13,6 +14,7 @@ interface PauseModalProps {
 export const PauseModal: React.FC<PauseModalProps> = ({
   onResume,
   onOpenSaveLoad,
+  onOpenManual,
   onStartDemo,
   onRestart,
   onTitle,
@@ -45,6 +47,15 @@ export const PauseModal: React.FC<PauseModalProps> = ({
         >
           Save / Load Ledger
         </button>
+        {onOpenManual && (
+          <button
+            type="button"
+            onClick={onOpenManual}
+            className="w-full py-2.5 bg-[#102427] text-[#7CE0C9] border border-[#2C4B4F] font-display font-semibold text-sm uppercase tracking-wider rounded hover:border-[#3EE8D2] transition-colors"
+          >
+            Field Manual &amp; Controls
+          </button>
+        )}
         <button
           type="button"
           onClick={onStartDemo}
@@ -67,6 +78,9 @@ export const PauseModal: React.FC<PauseModalProps> = ({
           Return to Title Screen
         </button>
       </div>
+      <p className="text-[10px] font-mono-num uppercase tracking-[0.14em] text-[#6F6558] leading-relaxed">
+        Hotkeys · [P] pause · [M] mute · [F5] quick-save · [1–4] combat skills · Esc close
+      </p>
     </div>
   </div>
 );

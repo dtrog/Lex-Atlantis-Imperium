@@ -36,6 +36,9 @@ test('Formal Audiences with Imperator and Councils resolve ambitions, law change
   assert.ok(state.dinarii > prevDinarii);
   assert.ok(state.culturaeEntries.some((c) => c.title.includes('The Imperator Throne')));
 
+  // The court hears one petition per cycle, so a new cycle precedes the next seal.
+  state = { ...state, cycle: state.cycle + 1 };
+
   // 2) Law change audience with Council of Law
   const lawAud = buildFallbackAudienceOutcome(
     state,
@@ -46,6 +49,8 @@ test('Formal Audiences with Imperator and Councils resolve ambitions, law change
   assert.ok(lawAud.proposedLaw, 'Law change audience drafts a concrete ImperialLaw');
   state = applyAudienceOutcome(state, lawAud);
 
+  state = { ...state, cycle: state.cycle + 1 };
+
   // 3) Mission request audience with Shadow Chancery
   const missionAud = buildFallbackAudienceOutcome(
     state,
@@ -55,6 +60,54 @@ test('Formal Audiences with Imperator and Councils resolve ambitions, law change
   );
   assert.ok(missionAud.commissionedMission, 'Mission audience grants a playable commission');
   assert.equal(missionAud.commissionedMission?.missionType, 'assassination');
+});
+
+test('one petition per cycle: a second audience in the same cycle mints nothing', () => {
+  let state = createInitialCampaign(PROFILE);
+  const heard = buildFallbackAudienceOutcome(
+    state,
+    'imperator',
+    'ambitions',
+    'Grant me imperial patronage.'
+  );
+  state = applyAudienceOutcome(state, heard);
+  assert.equal(state.lastAudienceCycle, state.cycle, 'the seal is stamped with the cycle');
+
+  const sealedDinarii = state.dinarii;
+  const sealedDominance = state.dominance;
+  const sealedEthics = state.ethicalScore;
+  const sealedLore = state.culturaeEntries.length;
+
+  const second = buildFallbackAudienceOutcome(
+    state,
+    'manus_velium',
+    'request_mission',
+    'Commission an assassination this instant.'
+  );
+  const refused = applyAudienceOutcome(state, second);
+
+  assert.equal(refused.dinarii, sealedDinarii, 'no second stipend');
+  assert.equal(refused.dominance, sealedDominance, 'no second dominance');
+  assert.equal(refused.ethicalScore, sealedEthics, 'no second ethical shift');
+  assert.equal(refused.culturaeEntries.length, sealedLore, 'no second audience is recorded');
+  assert.match(refused.markusBriefing, /already received you this cycle/i);
+  assert.equal(refused.lastAudienceCycle, state.cycle, 'the stamp is untouched by a refusal');
+});
+
+test('the next cycle admits the next petition', () => {
+  let state = createInitialCampaign(PROFILE);
+  const first = buildFallbackAudienceOutcome(state, 'imperator', 'ambitions', 'Patronage, please.');
+  state = applyAudienceOutcome(state, first);
+  const afterFirstDominance = state.dominance;
+  const afterFirstLore = state.culturaeEntries.length;
+
+  state = { ...state, cycle: state.cycle + 1 };
+  const second = buildFallbackAudienceOutcome(state, 'council_law', 'law_change', 'Amend the Lex.');
+  state = applyAudienceOutcome(state, second);
+
+  assert.equal(state.lastAudienceCycle, state.cycle);
+  assert.ok(state.dominance > afterFirstDominance, 'the new cycle pays out again');
+  assert.equal(state.culturaeEntries.length, afterFirstLore + 1, 'a second audience is recorded');
 });
 
 test('applyAudienceOutcome ignores non-finite deltas instead of poisoning campaign arithmetic', () => {

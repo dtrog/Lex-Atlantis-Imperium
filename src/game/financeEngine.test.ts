@@ -12,6 +12,11 @@ import {
   stepImperialFinance,
   personalNetWorth,
   imperialNetWorth,
+  aetherUpkeep,
+  chargeAetherUpkeep,
+  AETHER_UPKEEP_PER_PLANT,
+  AETHER_UPKEEP_PER_DRUG_LAB,
+  AETHER_UPKEEP_GENE_VATS,
 } from './financeEngine';
 import type { CampaignState } from './types';
 
@@ -186,3 +191,111 @@ test('non-finite finance fields are repaired rather than propagated', () => {
   assert.equal(stepped.imperialDebt, 0);
   assert.equal(stepped.debtCrisis, false);
 });
+
+test('aether grid upkeep bills every standing facility per cycle', () => {
+  const base = createInitialCampaign(PROFILE);
+  assert.deepEqual(
+    aetherUpkeep(base),
+    { plants: 0, drugLabs: 0, geneVats: 0, total: 0 },
+    'a fresh campaign has no grid draw'
+  );
+
+  const plant: CampaignState = {
+    ...base,
+    powerPlants: [{ id: 'p1', name: 'Aether Coil', tier: 1, output: 40, builtCycle: 0 }],
+  };
+  assert.equal(aetherUpkeep(plant).total, AETHER_UPKEEP_PER_PLANT);
+
+  const sabotagedPlant: CampaignState = {
+    ...plant,
+    powerPlants: [{ ...plant.powerPlants[0], sabotaged: true }],
+  };
+  assert.equal(
+    aetherUpkeep(sabotagedPlant).total,
+    AETHER_UPKEEP_PER_PLANT,
+    'a sabotaged plant still draws maintenance until repaired'
+  );
+
+  const lab: CampaignState = {
+    ...base,
+    drugLabs: [
+      {
+        id: 'lab1',
+        name: 'Nocturne Still',
+        level: 1,
+        capacity: 2,
+        assignedSlaveIds: [],
+        assignedHeirIds: [],
+        produces: 'soma',
+        purity: 80,
+      },
+    ],
+  };
+  assert.equal(aetherUpkeep(lab).total, AETHER_UPKEEP_PER_DRUG_LAB);
+
+  const geneVats: CampaignState = {
+    ...base,
+    eugenicsPolicy: { ...base.eugenicsPolicy, active: true },
+  };
+  assert.equal(aetherUpkeep(geneVats).total, AETHER_UPKEEP_GENE_VATS);
+
+  const all: CampaignState = {
+    ...base,
+    powerPlants: plant.powerPlants,
+    drugLabs: lab.drugLabs,
+    eugenicsPolicy: geneVats.eugenicsPolicy,
+  };
+  const breakdown = aetherUpkeep(all);
+  assert.equal(breakdown.total, AETHER_UPKEEP_PER_PLANT + AETHER_UPKEEP_PER_DRUG_LAB + AETHER_UPKEEP_GENE_VATS);
+  assert.equal(breakdown.total, breakdown.plants + breakdown.drugLabs + breakdown.geneVats);
+});
+
+test('aether upkeep is deterministic, floor-at-zero and never mutates its input', () => {
+  const base = createInitialCampaign(PROFILE);
+  const state: CampaignState = {
+    ...base,
+    energyStockpile: 5,
+    powerPlants: [{ id: 'p1', name: 'Aether Coil', tier: 1, output: 40, builtCycle: 0 }],
+    drugLabs: [
+      {
+        id: 'lab1',
+        name: 'Nocturne Still',
+        level: 1,
+        capacity: 2,
+        assignedSlaveIds: [],
+        assignedHeirIds: [],
+        produces: 'soma',
+        purity: 80,
+      },
+    ],
+  };
+  const first = chargeAetherUpkeep(state);
+  const second = chargeAetherUpkeep(state);
+  assert.equal(first.energyStockpile, 2, '5 stock − 1 plant − 2 lab = 2');
+  assert.deepEqual(first.energyStockpile, second.energyStockpile, 'deterministic');
+  assert.equal(state.energyStockpile, 5, 'source state is untouched');
+
+  const broked: CampaignState = { ...state, energyStockpile: 1 };
+  assert.equal(chargeAetherUpkeep(broked).energyStockpile, 0, 'brownout floors at zero, never negative');
+
+  const idle: CampaignState = { ...base, energyStockpile: 40 };
+  assert.equal(chargeAetherUpkeep(idle), idle, 'no facilities is a same-state no-op');
+});
+
+test('corrupt facility data cannot poison the aether upkeep ledger', () => {
+  const base = createInitialCampaign(PROFILE);
+  const corrupt = {
+    ...base,
+    energyStockpile: Number.NaN,
+    powerPlants: 'not-an-array',
+    drugLabs: 7,
+    eugenicsPolicy: { ...base.eugenicsPolicy, active: true },
+  } as unknown as CampaignState;
+  const breakdown = aetherUpkeep(corrupt);
+  assert.ok(Number.isFinite(breakdown.total));
+  assert.equal(breakdown.plants, 0);
+  assert.equal(breakdown.drugLabs, 0);
+  assert.equal(breakdown.total, AETHER_UPKEEP_GENE_VATS);
+  assert.equal(chargeAetherUpkeep(corrupt).energyStockpile, 0, 'NaN reserve is repaired by the charge');
+});
+

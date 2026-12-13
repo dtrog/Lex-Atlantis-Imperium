@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ASSET_PATHS } from '../game/data';
 import { ArtPlateStrip } from './ArtworkPanels';
+import { suspicionBand } from './suspicionBand';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { suggestCitizenCandidates, suggestHeirNames } from '../game/characterGeneration';
 import {
@@ -455,6 +456,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
     }
   }, [stage, allowedSubTabs, subTab]);
 
+  // Switching Polity sections reveals that section's header rather than inheriting scroll depth.
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0 });
+  }, [subTab]);
+
   // When a loaded campaign has already completed vetting, land on Overview.
   useEffect(() => {
     if (campaign.vetting.completed && !externalSubTab) {
@@ -463,6 +469,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaign.vetting.completed]);
   const [autoSimulate, setAutoSimulate] = useState<boolean>(false);
+  const [showSimControls, setShowSimControls] = useState<boolean>(false);
   const [selectedAgentId, setSelectedAgentId] = useState<string>(campaign.autonomousAgents[0]?.id ?? '');
   const [interactionNotice, setInteractionNotice] = useState<string | null>(null);
   const [courtshipChat, setCourtshipChat] = useState<string>('');
@@ -685,14 +692,20 @@ export const PolityView: React.FC<PolityViewProps> = ({
       });
       const data = await res.json();
       if (!res.ok) {
-        setCollabError(data.error || 'Unable to convene live Gemini multi-agent session.');
+        setCollabError(
+          data.error
+            ? `The Concilium did not convene. (Provider route: ${data.error})`
+            : 'The Concilium did not convene. No quorum answered the summons.'
+        );
       } else {
         onApplyGeminiCollab(data as GeminiCollabPayload);
         setInteractionNotice(`Live AI Council session "${data.sessionTitle}" concluded and launched a new joint mission.`);
         setCollabAgenda('');
       }
     } catch {
-      setCollabError('Network error while contacting Gemini multi-agent collaboration server.');
+      setCollabError(
+        'The Concilium did not convene. The connection to the second oracle failed. (Provider route: see Settings → Secrets.)'
+      );
     } finally {
       setCollabLoading(false);
     }
@@ -717,7 +730,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
       });
       const data = await res.json();
       if (!res.ok) {
-        setLoreError(data.error || 'Could not retrieve expanded Gemini lore commentary.');
+        setLoreError(
+          data.error
+            ? `The Archivist returned no commentary. (Provider route: ${data.error})`
+            : 'The Archivist returned no commentary.'
+        );
       } else {
         setLoreAiAnswer(data.text);
       }
@@ -981,7 +998,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Top Imperium Standing & Moral Spectrum Strip (with Protagonist 2D + 3D) */}
-      <section className="gothic-panel rounded-lg p-3.5 grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
+      <section className="gothic-panel rounded-lg p-3.5 grid grid-cols-1 xl:grid-cols-3 gap-4 items-center">
         <div className="flex items-center gap-3">
           <img
             src={playerPortrait}
@@ -1088,8 +1105,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
         </div>
       </section>
 
-      {/* Sub-Navigation for Polity (Stage-Gated, Always Above the Fold) */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Sub-Navigation for Polity (Stage-Gated, sticky while reading long tabs) */}
+      <div className="sticky top-[81px] z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2A2732] bg-[#0B0A0C]/95 px-1 py-1 backdrop-blur">
         <div role="tablist" aria-label="Imperium Polity Sections" className="flex flex-wrap gap-1.5">
           {allowedSubTabs.map((id) => (
             <button
@@ -1110,23 +1127,33 @@ export const PolityView: React.FC<PolityViewProps> = ({
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {onAdvanceCycle && canAccessStageFeature(campaign, 'advance_cycle') && (
+            <button
+              type="button"
+              data-testid="polity-advance-cycle-btn"
+              onClick={onAdvanceCycle}
+              className="px-3 py-1.5 rounded border border-[#D4A44A] bg-[#2D2415] hover:bg-[#3A2E1A] text-xs font-display uppercase tracking-wider text-[#F5DBA0] transition-colors"
+            >
+              Advance Cycle ({campaign.cycle})
+            </button>
+          )}
           {onExplore3DWorld && canAccessStageTheater(campaign, 'world3d') && (
             <button
               type="button"
               onClick={onExplore3DWorld}
-              className="px-3 py-1.5 rounded border border-[#3EE8D2] bg-[#102427] hover:bg-[#163438] text-xs font-display uppercase tracking-wider text-[#8CF5E7]"
+              className="px-3 py-1.5 rounded border border-[#3B322B] bg-[#15121A] hover:border-[#3EE8D2]/60 text-xs font-display uppercase tracking-wider text-[#8CF5E7] transition-colors"
             >
-              Explore 3D Imperium
+              Explore 3D
             </button>
           )}
           {canAccessStageFeature(campaign, 'polity_arena') && (
             <button
               type="button"
               onClick={onLaunchGladiatorGames}
-              className="px-3 py-1.5 rounded border border-[#D4A44A] bg-[#2D1F14] hover:bg-[#3D2B1B] text-xs font-display uppercase tracking-wider text-[#F5DBA0]"
+              className="px-3 py-1.5 rounded border border-[#3B322B] bg-[#15121A] hover:border-[#D4A44A]/60 text-xs font-display uppercase tracking-wider text-[#F5DBA0] transition-colors"
             >
-              Gladiator Games (3D AP)
+              Gladiator Games
             </button>
           )}
           {canAccessStageFeature(campaign, 'alley_brawl') && (
@@ -1134,35 +1161,41 @@ export const PolityView: React.FC<PolityViewProps> = ({
               type="button"
               data-testid="polity-alley-brawl-btn"
               onClick={onLaunchAlleyBrawl}
-              className="px-3 py-1.5 rounded border border-[#7A353B] bg-[#241317] hover:bg-[#331920] text-xs font-display uppercase tracking-wider text-[#F4B4B8]"
+              className="px-3 py-1.5 rounded border border-[#3B322B] bg-[#15121A] hover:border-[#8C3B3B] text-xs font-display uppercase tracking-wider text-[#F4B4B8] transition-colors"
             >
-              Alley Brawl (3D AP)
-            </button>
-          )}
-          {onAdvanceCycle && canAccessStageFeature(campaign, 'advance_cycle') && (
-            <button
-              type="button"
-              data-testid="polity-advance-cycle-btn"
-              onClick={onAdvanceCycle}
-              className="px-3 py-1.5 rounded border border-[#3DA68F] bg-[#102420] hover:bg-[#16342D] text-xs font-display uppercase tracking-wider text-[#7CE0C9]"
-            >
-              Advance Cycle ({campaign.cycle})
+              Alley Brawl
             </button>
           )}
           {stage !== 'citizen' && (
             <button
               type="button"
-              onClick={onStepPolity}
-              className="px-3 py-1.5 rounded border border-[#D4A44A] bg-[#2B2216] hover:bg-[#3A2E1D] text-xs font-display uppercase tracking-wider text-[#F5DBA0]"
+              onClick={() => setShowSimControls((v) => !v)}
+              aria-expanded={showSimControls}
+              className="px-2.5 py-1.5 rounded border border-transparent text-[11px] font-display uppercase tracking-wider text-[#8E96A6] hover:text-[#EAE1D0] hover:border-[#3B322B] transition-colors"
             >
-              Step Citizens (Tick {campaign.polityTick})
+              Simulation {showSimControls ? '▴' : '▾'}
             </button>
           )}
+        </div>
+      </div>
+
+      {showSimControls && stage !== 'citizen' && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#3B322B] bg-[#141118] px-3 py-2">
+          <span className="font-mono-num text-[9px] uppercase tracking-[0.16em] text-[#A39887]">
+            Autonomous polity
+          </span>
+          <button
+            type="button"
+            onClick={onStepPolity}
+            className="px-2.5 py-1 rounded border border-[#D4A44A] bg-[#2B2216] hover:bg-[#3A2E1D] text-[11px] font-display uppercase tracking-wider text-[#F5DBA0]"
+          >
+            Step Citizens (Tick {campaign.polityTick})
+          </button>
           {stage === 'hegemon' && (
             <button
               type="button"
               onClick={() => setAutoSimulate((v) => !v)}
-              className={`px-3 py-1.5 rounded border text-xs font-mono-num uppercase tracking-wider ${
+              className={`px-2.5 py-1 rounded border text-[11px] font-mono-num uppercase tracking-wider ${
                 autoSimulate
                   ? 'bg-[#132925] border-[#3DA68F] text-[#7CE0C9]'
                   : 'bg-[#17141C] border-[#3B322B] text-[#A39887]'
@@ -1171,8 +1204,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
               {autoSimulate ? 'Auto-Tick: ON' : 'Auto-Tick: OFF'}
             </button>
           )}
+          <span className="text-[10px] text-[#7A7062]">
+            Advance Cycle runs the household, stipends and world events.
+          </span>
         </div>
-      </div>
+      )}
 
       {/* Slim District Panorama */}
       <div className="relative rounded-lg overflow-hidden border border-[#473A2B] min-h-[88px] flex items-end">
@@ -1280,7 +1316,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   <InterrogationEmblem className="w-4 h-4" /> Imperial Interrogation — {campaign.interrogation.interrogator}
                 </h3>
                 <span className="font-mono-num text-[11px] text-[#D4A44A]">
-                  Suspicion {campaign.imperialSuspicion}/100
+                  Suspicion: {suspicionBand(campaign.imperialSuspicion)}
                 </span>
               </div>
               <p className="text-xs text-[#C6BAA6] leading-relaxed">
@@ -1355,20 +1391,16 @@ export const PolityView: React.FC<PolityViewProps> = ({
               <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Treasury &amp; Power</div>
               <div className="font-display text-xl text-[#F5DBA0] mt-1">{campaign.dinarii} DA</div>
               <div className="text-[10px] text-[#A39887]">
-                Dominance {campaign.dominance}% · Energy {campaign.energyStockpile} · Suspicion {campaign.imperialSuspicion ?? 0}
+                Dominance {campaign.dominance}% · Energy {campaign.energyStockpile} · Suspicion:{' '}
+                {suspicionBand(campaign.imperialSuspicion)}
               </div>
-              {onAdvanceCycle && (
-                <button
-                  type="button"
-                  onClick={onAdvanceCycle}
-                  className="mt-1.5 px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#102420] text-[#7CE0C9]"
-                >
-                  Advance Cycle
-                </button>
-              )}
             </div>
 
-            <div className="gothic-panel rounded-lg p-3">
+            <button
+              type="button"
+              onClick={() => openOfficeApplications(nextOfficeSuggestion?.officeId)}
+              className="gothic-panel rounded-lg p-3 text-left hover:border-[#D4A44A] transition-colors"
+            >
               <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Cursus Honorum</div>
               <div className="font-display text-sm text-[#F5DBA0] mt-1">
                 {nextOfficeSuggestion ? `Next: ${nextOfficeSuggestion.title}` : currentOffice.title}
@@ -1376,33 +1408,33 @@ export const PolityView: React.FC<PolityViewProps> = ({
               <div className="text-[10px] text-[#A39887]">
                 Rank {currentOffice.rank}/7 · {nextOfficeSuggestion?.eligible ? 'Eligible now' : 'Check requirements'}
               </div>
-              <button
-                type="button"
-                onClick={() => openOfficeApplications(nextOfficeSuggestion?.officeId)}
-                className="mt-1.5 px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
-              >
-                Open Offices
-              </button>
-            </div>
+              <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-display uppercase tracking-wider text-[#F5DBA0]">
+                Open Offices <span aria-hidden="true">→</span>
+              </span>
+            </button>
 
             {canAccessStageFeature(campaign, 'polity_arena') && (
-              <div className="gothic-panel rounded-lg p-3">
+              <button
+                type="button"
+                onClick={() => setSubTab('arena')}
+                className="gothic-panel rounded-lg p-3 text-left hover:border-[#D4A44A] transition-colors"
+              >
                 <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">3D Arena &amp; Stock</div>
                 <div className="text-[10px] text-[#A39887] mt-1">
                   {campaign.gladiatorWins} AP victories · {(campaign.pets ?? []).filter((p) => p.tamed).length} tamed beasts
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSubTab('arena')}
-                  className="mt-1.5 px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
-                >
-                  Open Arena
-                </button>
-              </div>
+                <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-display uppercase tracking-wider text-[#F5DBA0]">
+                  Open Arena <span aria-hidden="true">→</span>
+                </span>
+              </button>
             )}
 
             {showDomusOverviewCard && (
-              <div className="gothic-panel rounded-lg p-3">
+              <button
+                type="button"
+                onClick={() => setSubTab('lineage')}
+                className="gothic-panel rounded-lg p-3 text-left hover:border-[#D4A44A] transition-colors"
+              >
                 <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Domus Imperii</div>
                 <div className="font-display text-sm text-[#F5DBA0] mt-1">
                   {(campaign.householdEvents ?? []).find((e) => !e.resolved)?.headline ?? 'The Domus is quiet'}
@@ -1410,14 +1442,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 <div className="text-[10px] text-[#A39887]">
                   {campaign.dynasty.spouseName ? 'Spouse: ' + campaign.dynasty.spouseName : 'Unwed'} · Heirs {campaign.dynasty.heirs.length}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSubTab('lineage')}
-                  className="mt-1.5 px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
-                >
-                  Open Domus
-                </button>
-              </div>
+                <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-display uppercase tracking-wider text-[#F5DBA0]">
+                  Open Domus <span aria-hidden="true">→</span>
+                </span>
+              </button>
             )}
           </div>
 

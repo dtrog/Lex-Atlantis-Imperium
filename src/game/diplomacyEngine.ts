@@ -552,20 +552,33 @@ export function computeEnergyOutput(campaign: CampaignState): number {
   }, 0);
 }
 
+/** Flat Aether/cycle granted by the Quantum Gate tech, independent of plants. */
+export const QUANTUM_GATE_CYCLE_ENERGY = 2;
+/** Energy reserve cap: 300, raised to 500 by the Void Capacitor tech. */
+export function aetherCapacity(campaign: CampaignState): number {
+  return hasTech(campaign, 'void_capacitor') ? 500 : 300;
+}
+
+/**
+ * Gross Aether gained per cycle before upkeep: round(plant output / 5), plus
+ * the Quantum Gate's flat trickle. Exported so the War Table projection and
+ * tests read the same number the cycle engine uses.
+ */
+export function energyAccrualPerCycle(campaign: CampaignState): number {
+  const output = computeEnergyOutput(campaign);
+  if (!Number.isFinite(output)) return 0;
+  const plantGain = Math.round(Math.max(0, output) / 5);
+  const quantumTrickle = hasTech(campaign, 'quantum_gate') ? QUANTUM_GATE_CYCLE_ENERGY : 0;
+  return plantGain + quantumTrickle;
+}
+
 /** Advance energy accrual one cycle. */
 export function accrueEnergy(campaign: CampaignState): CampaignState {
-  const output = computeEnergyOutput(campaign);
-  if (!Number.isFinite(output)) return campaign;
+  const gain = energyAccrualPerCycle(campaign);
+  if (!Number.isFinite(gain) || gain <= 0) return campaign;
   const stockpile = Number.isFinite(campaign.energyStockpile) ? campaign.energyStockpile : 0;
-  const cap = hasTech(campaign, 'void_capacitor') ? 500 : 300;
-  // Quantum Gate's "+2 energy per cycle" is a grid-wide trickle, not stored
-  // plant output (storing it multiplied the bonus by the number of plants).
-  // It is a flat per-cycle grant, so a gated grid still earns it even when no
-  // plant output is online — the old early return silently dropped it.
-  const quantumTrickle = hasTech(campaign, 'quantum_gate') ? 2 : 0;
-  if (output <= 0 && quantumTrickle === 0) return campaign;
   return {
     ...campaign,
-    energyStockpile: clamp(stockpile + Math.round(Math.max(0, output) / 5) + quantumTrickle, 0, cap),
+    energyStockpile: clamp(stockpile + gain, 0, aetherCapacity(campaign)),
   };
 }

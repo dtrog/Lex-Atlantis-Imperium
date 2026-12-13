@@ -2,6 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ASSET_PATHS, RESOURCE_META } from '../game/data';
 import { ArtPlateStrip } from './ArtworkPanels';
 import { TECHNOLOGIES, techLicensePrice } from '../game/diplomacyEngine';
+import { projectAetherCycle } from '../game/aetherCycle';
+import {
+  AETHER_HOARDING_THRESHOLD,
+  AETHER_UPKEEP_GENE_VATS,
+  AETHER_UPKEEP_PER_DRUG_LAB,
+  AETHER_UPKEEP_PER_PLANT,
+} from '../game/financeEngine';
 import { counselOnThreat, type ThreatApproach, type ThreatCounsel } from '../game/strategicCounselEngine';
 import { assessMissionPlan } from '../game/missionPlannerEngine';
 import { suggestNextOffice } from '../game/polityEngine';
@@ -132,6 +139,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   const [counsel, setCounsel] = useState<ThreatCounsel | null>(null);
   const [missionPlan, setMissionPlan] = useState<string>('');
   const [spyNotice, setSpyNotice] = useState<string | null>(null);
+  const [dossierTab, setDossierTab] = useState<'directives' | 'covert' | 'war' | 'realm'>('directives');
   const [exchangeTechId, setExchangeTechId] = useState<string>('');
   const [propagandaFactionId, setPropagandaFactionId] = useState<string>('');
 
@@ -181,10 +189,10 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
       if (!res.ok || data.error) {
         setNewsError(data.error || 'Failed to parse live AI regulation & geopolitics news.');
       } else if (Array.isArray(data.events) && data.events.length > 0) {
-        const engineBadge = data.provider
-          ? ` [${data.provider.toUpperCase()}${data.model ? ` · ${data.model}` : ''}]`
-          : '';
-        const failoverNote = data.failoverNotice ? ` (${data.failoverNotice})` : '';
+        // Provider labels are deliberately not rendered here: the dispatch is
+        // the news-wire's, and vendor routes live in Settings → Secrets.
+        const engineBadge = data.provider ? ' · the news-wire' : '';
+        const failoverNote = data.failoverNotice ? ' · a second oracle took up the dispatch' : '';
         setNewsBriefing(
           `${data.briefingSummary || 'Live world threats parsed.'}${engineBadge}${failoverNote}`
         );
@@ -228,6 +236,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
       ? availableTradePartners[0].id
       : tradePartnerId;
 
+  const aether = projectAetherCycle(campaign);
   const netRouteIncome = campaign.tradeRoutes
     .filter((r) => r.active)
     .reduce((acc, r) => acc + r.netYield, 0);
@@ -942,11 +951,77 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
             </div>
           )}
 
-          {/* Power Grid */}
-          <div className="gothic-surface p-3 rounded space-y-2">
+          {/* Operation groups — one console at a time keeps the dossier scannable */}
+          <div role="tablist" aria-label="Nation operation groups" className="grid grid-cols-4 gap-1">
+            {([
+              ['directives', 'Directives'],
+              ['covert', 'Covert'],
+              ['war', 'War'],
+              ['realm', 'Realm'],
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                data-testid={`wartable-tab-${id}`}
+                aria-selected={dossierTab === id}
+                onClick={() => setDossierTab(id)}
+                className={`px-2 py-1.5 rounded text-[10px] font-display uppercase tracking-wider border transition-colors ${
+                  dossierTab === id
+                    ? 'bg-[#2A2218] border-[#D4A44A] text-[#F5DBA0]'
+                    : 'bg-[#15121A] border-[#342C26] text-[#A39887] hover:text-[#EAE1D0]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {/* Power Grid (Realm) */}
+          <div className={`space-y-4 ${dossierTab === 'realm' ? '' : 'hidden'}`}>
+          <div className="gothic-surface p-3 rounded space-y-2" data-testid="aether-grid">
             <div className="flex items-center justify-between text-xs">
               <span className="text-[#A39887]">Energy Stockpile</span>
-              <span className="font-mono-num text-[#7CE0C9]">{campaign.energyStockpile}</span>
+              <span className="font-mono-num text-[#7CE0C9]" data-testid="aether-stockpile">
+                {campaign.energyStockpile}
+                <span className="text-[#7A7062]"> / {aether.capacity}</span>
+              </span>
+            </div>
+            <div
+              className="flex items-center justify-between text-[11px] font-mono-num"
+              title={`Gross gain +${aether.gain} Aether/cycle · upkeep -${aether.upkeep.total} (plants ${aether.upkeep.plants}, drug labs ${aether.upkeep.drugLabs}, gene-vats ${aether.upkeep.geneVats})`}
+            >
+              <span className="text-[#A39887]">Per cycle</span>
+              <span className={aether.net >= 0 ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}>
+                +{aether.gain} gain · -{aether.upkeep.total} upkeep
+                <strong className="ml-1.5">{aether.net >= 0 ? '+' : ''}{aether.net}</strong>
+              </span>
+            </div>
+            <div className="text-[10px] font-mono-num text-[#A39887]">
+              Upkeep: {aether.upkeep.plants > 0
+                ? `${campaign.powerPlants.length} plant${campaign.powerPlants.length === 1 ? '' : 's'} (${AETHER_UPKEEP_PER_PLANT} each)`
+                : 'no plants'}
+              {' · '}
+              {aether.upkeep.drugLabs > 0
+                ? `${(campaign.drugLabs ?? []).length} drug lab${(campaign.drugLabs ?? []).length === 1 ? '' : 's'} (${AETHER_UPKEEP_PER_DRUG_LAB} each)`
+                : 'no labs'}
+              {' · '}
+              {campaign.eugenicsPolicy?.active
+                ? `gene-vats (${AETHER_UPKEEP_GENE_VATS})`
+                : 'gene-vats idle'}
+            </div>
+            {aether.deficit ? (
+              <div className="text-[10px] font-mono-num text-[#F08E8E]">
+                Grid deficit — {aether.unpaidUpkeep} Aether upkeep unpaid; facilities brown out.
+              </div>
+            ) : aether.net < 0 ? (
+              <div className="text-[10px] font-mono-num text-[#D4A44A]">
+                The grid draws down the reserve by {Math.abs(aether.net)} Aether/cycle.
+              </div>
+            ) : null}
+            <div className="text-[10px] font-mono-num text-[#7A7062]">
+              Capacity {aether.capacity} · hoard decay 5% above {AETHER_HOARDING_THRESHOLD}
+              {aether.hoardDecay > 0 ? ` (-${aether.hoardDecay} now)` : ''}
             </div>
             <div className="text-[10px] font-mono-num text-[#A39887]">
               Power plants: {campaign.powerPlants.length > 0
@@ -997,7 +1072,10 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               )}
             </div>
           </div>
+          </div>
 
+          {/* Covert: diplomacy, propaganda & infiltration */}
+          <div className={`space-y-4 ${dossierTab === 'covert' ? '' : 'hidden'}`}>
           {/* Diplomacy, Energy & Covert Operations */}
           {(selectedNation.stance === 'allied' || showCovertOps) && (
           <div className="space-y-2">
@@ -1236,7 +1314,10 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
             </div>
           </div>
           )}
+          </div>
 
+          {/* War: diplomacy, Legio & servitude */}
+          <div className={`space-y-4 ${dossierTab === 'war' ? '' : 'hidden'}`}>
           {/* Benevolent Diplomacy — the gentle path */}
           {selectedNation.stance !== 'allied' && selectedNation.stance !== 'subjugated' && (
             <div className="space-y-2">
@@ -1303,9 +1384,10 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               </div>
             );
           })()}
+          </div>
 
-          {/* Direct Combat & Political Operations */}
-          <div className="space-y-2">
+          {/* Direct Combat & Political Operations (Directives) */}
+          <div className={`space-y-2 ${dossierTab === 'directives' ? '' : 'hidden'}`}>
             <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
               Imperial Directives (3D AP Combat)
             </h4>
@@ -1369,7 +1451,10 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                   <span className="font-mono-num text-[#D4A44A]">85 DA</span>
                 </button>
               )}
+            </div>
+          </div>
 
+          <div className={`space-y-2 ${dossierTab === 'covert' ? '' : 'hidden'}`}>
               {/* Manus Velium Sleeper Cells — activate & command sabotage / terror */}
               {selectedNation.stance !== 'subjugated' && showSleeperCells && (
                 <div className="space-y-1.5 pt-2 border-t border-[#3B322B]">
@@ -1566,10 +1651,10 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                   )}
                 </div>
               )}
-            </div>
           </div>
 
-          {/* Player-Led Trade Route Builder */}
+          {/* Player-Led Trade Route Builder (Realm) */}
+          <div className={`space-y-4 ${dossierTab === 'realm' ? '' : 'hidden'}`}>
           <div className="pt-3 border-t border-[#3B322B] space-y-2">
             <label
               htmlFor="trade-partner-select"
@@ -1604,6 +1689,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
               Active Routes: <span className="font-mono-num text-[#EAE1D0]">{campaign.tradeRoutes.length}</span> · Net Yield:{' '}
               <span className="font-mono-num text-[#D4A44A]">+{netRouteIncome} DA/cycle</span>
             </p>
+          </div>
           </div>
         </div>
 

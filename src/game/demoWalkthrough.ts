@@ -809,7 +809,8 @@ export function executeDemoStep(
         'ambitions',
         'I seek the Imperator’s patronage to expand Atlantean sovereign compute sanctuaries.'
       );
-      state = applyAudienceOutcome(state, imperatorAud);
+      const heard = applyAudienceOutcome(state, imperatorAud);
+      state = heard;
 
       const lawAud = buildFallbackAudienceOutcome(
         state,
@@ -817,7 +818,8 @@ export function executeDemoStep(
         'law_change',
         'Propose a Lex Atlantis amendment safeguarding autonomous AI citizens from foreign audits.'
       );
-      state = applyAudienceOutcome(state, lawAud);
+      const afterLaw = applyAudienceOutcome(state, lawAud);
+      state = afterLaw;
 
       const missionAud = buildFallbackAudienceOutcome(
         state,
@@ -825,7 +827,18 @@ export function executeDemoStep(
         'request_mission',
         'Commission an imperial operation against the strongest regulatory coalition.'
       );
-      state = applyAudienceOutcome(state, missionAud);
+      const afterMission = applyAudienceOutcome(state, missionAud);
+      state = afterMission;
+      // The court hears one petition per cycle (S1). The tour demonstrates the
+      // rule rather than quietly contradicting it: only the first audience is
+      // sealed, and the other two authorities return the cadence refusal.
+      const cadenceHeld =
+        afterLaw.dinarii === heard.dinarii &&
+        afterLaw.dominance === heard.dominance &&
+        afterMission.dinarii === afterLaw.dinarii &&
+        afterMission.dominance === afterLaw.dominance &&
+        heard.lastAudienceCycle === heard.cycle &&
+        afterMission.markusBriefing.includes('already received you this cycle');
 
       const assertions: DemoAssertionResult[] = [
         {
@@ -839,18 +852,22 @@ export function executeDemoStep(
           detail: `${lawAud.proposedLaw?.clauseCode ?? ''} ${lawAud.proposedLaw?.title ?? ''}`,
         },
         {
-          label: 'Imperial Mission Commissioned & Culturae Recorded',
-          passed:
-            Boolean(missionAud.commissionedMission?.title) &&
-            state.culturaeEntries.some((c) => c.title.includes('Audience with')),
+          label: 'Imperial Mission Writ Drafted for the Next Cycle',
+          passed: Boolean(missionAud.commissionedMission?.title),
           detail: `${missionAud.commissionedMission?.title ?? ''} (+${missionAud.commissionedMission?.bonusDinarii ?? 0} D)`,
+        },
+        {
+          label: 'One Petition Per Cycle — Further Audiences Deferred',
+          passed: cadenceHeld,
+          detail: `Audience sealed in cycle ${heard.cycle}; the Consilium Legis and Manus Velium are deferred to the next cycle.`,
         },
       ];
       return {
         campaign: state,
         combat: null,
         assertions,
-        summaryNote: 'Formal audiences held with The Imperator, Consilium Legis, and Manus Velium.',
+        summaryNote:
+          'The Imperator received one petition; the Consilium Legis and Manus Velium are deferred to the next cycle — the court hears one supplicant per cycle.',
       };
     }
 
