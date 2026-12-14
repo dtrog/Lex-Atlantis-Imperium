@@ -43,6 +43,7 @@ import { CREED_COST_DA, DEIFICATION_COST_DA, DIVUS_COST_DA } from './religionEng
 import { slaveValue } from './slaveEconomyEngine';
 import { PRAGMATIC_TITHE_RATE } from './titheEngine';
 import { WORLD_LIMITS, WORLD_STAGE_RANK } from './livingWorld/model';
+import { CHAMPION_BOOST, challengeStakeEffect } from './championCourt';
 import { NATION_DISPATCH_LOGIC } from './livingWorld/nationAgency';
 import {
   MARKUS_APPROVAL_DELTA,
@@ -461,6 +462,21 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       'settlement prepends the bout, newest first'
     );
     assert.match(doc, /Arena Memory — Titles & the Bout Ledger/, 'the arena guide owns the title ladder');
+  },
+  'champion-court-stakes': (doc) => {
+    assert.deepEqual(CHAMPION_BOOST, { hpMultiplier: 1.2, attack: 2, armor: 1 });
+    assert.deepEqual(challengeStakeEffect('purse', true), { dinarii: 150, fervor: 0, dominance: 0 });
+    assert.deepEqual(challengeStakeEffect('purse', false), { dinarii: -50, fervor: 0, dominance: 0 });
+    assert.deepEqual(challengeStakeEffect('crowd_favour', true), { dinarii: 0, fervor: 8, dominance: 0 });
+    assert.deepEqual(challengeStakeEffect('crowd_favour', false), { dinarii: 0, fervor: -6, dominance: 0 });
+    assert.deepEqual(challengeStakeEffect('honour', true), { dinarii: 0, fervor: 0, dominance: 4 });
+    assert.deepEqual(challengeStakeEffect('honour', false), { dinarii: 0, fervor: 0, dominance: -3 });
+    assert.match(doc, /Champion's Court — living-world challenges/, 'the arena guide owns the stakes table');
+    assert.match(
+      readFileSync(join(process.cwd(), 'src/game/livingWorld/model.ts'), 'utf8'),
+      /challengeStakeEffect\(dispatch\.payload\.stakes, won\)/,
+      'settleArenaChallenge applies the stake table exactly once'
+    );
   },
 };
 

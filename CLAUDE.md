@@ -13,7 +13,7 @@ Lex Atlantis: Imperium — a dystopian Cyberpunk × Roman Empire grand strategy 
 - `npm run lint` — typecheck via `tsc --noEmit`
 - `npm test` — all unit tests: `tsx --test src/game/*.test.ts` (node:test)
 - Single test: `./node_modules/.bin/tsx --test src/game/combatEngine.test.ts` (filter by name with `--test-name-pattern "..."`)
-- E2E suite: `node tests/e2e/run-e2e.mjs [--tier=1|2|3|4] [--filter=<regex>] [--swiftshader] [--build] [--json=<path>]` — the AppDriver (`tests/e2e/app-driver.mjs`) spawns the real server on an ephemeral port and drives headless Chrome over CDP (canvas/WebGL sampling, PNG diffs). Use `--swiftshader` on machines without a GPU.
+- E2E suite: `node tests/e2e/run-e2e.mjs [--tier=1|2|3|4] [--filter=<regex>] [--swiftshader] [--build] [--json=<path>]` — the AppDriver (`tests/e2e/app-driver.mjs`) spawns the real server on an ephemeral port and drives headless Chrome over CDP (canvas/WebGL sampling, PNG diffs). Use `--swiftshader` on machines without a GPU. In sandboxed agent/CI environments prefix `E2E_CHROME_NO_SANDBOX=1` (adds Chrome's `--no-sandbox`; opt-in, default runs keep the sandbox). Living-arena smoke tests: `--filter="LA-"`.
 
 ## Architecture
 

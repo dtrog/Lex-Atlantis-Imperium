@@ -88,6 +88,9 @@ npm run build
 
 # Run the CDP-driven headless-Chrome end-to-end suite against the production build
 node tests/e2e/run-e2e.mjs --build
+
+# In sandboxed CI/agent containers where Chrome cannot create its own sandbox:
+E2E_CHROME_NO_SANDBOX=1 node tests/e2e/run-e2e.mjs --tier=1 --swiftshader --filter="LA-"
 ```
 
 ---

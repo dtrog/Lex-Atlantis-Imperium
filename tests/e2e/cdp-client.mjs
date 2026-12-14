@@ -181,7 +181,14 @@ export class CdpClient {
   static async launch({ chromeBin = DEFAULT_CHROME_BIN, swiftshader = false, windowSize = '1440,900' } = {}) {
     installProcessHooks();
     const userDataDir = await mkdtemp(path.join(os.tmpdir(), 'lex-atlantis-e2e-chrome-'));
+    // Some sandboxed CI/dev containers cannot create Chrome's own sandbox.
+    // Opt in explicitly with E2E_CHROME_NO_SANDBOX=1; default runs keep the sandbox.
+    const noSandbox =
+      process.env.E2E_CHROME_NO_SANDBOX === '1'
+        ? ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu-sandbox', '--disable-dev-shm-usage']
+        : [];
     const args = [
+      ...noSandbox,
       '--headless=new',
       '--remote-debugging-port=0',
       `--user-data-dir=${userDataDir}`,

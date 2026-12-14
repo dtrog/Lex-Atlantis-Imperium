@@ -219,13 +219,15 @@ test('placement rejects outside the player phase or on a later turn', () => {
   assert.match(turnResult.message, /turn 1/i);
 });
 
-test('placement rejects once any action has landed', () => {
+test('an opening ally exchange on turn 1 does not close the purse', () => {
   const campaign = makeCampaign();
-  const acted: CombatState = { ...makeCombat(campaign), lastActionSeq: 1 };
-  const result = placeArenaWager(campaign, acted, 'win', 100);
-  assert.equal(result.ok, false);
-  assert.match(result.message, /first blow/i);
-  assert.equal(result.campaign.dinarii, 1000);
+  // Every real gladiator launch auto-resolves the retinue before the player can
+  // click, which sets lastActionSeq > 0 while the bout is still on turn 1.
+  const opened: CombatState = { ...makeCombat(campaign), lastActionSeq: 1 };
+  const result = placeArenaWager(campaign, opened, 'win', 100);
+  assert.equal(result.ok, true, 'turn 1 stays open after the opening ally exchange');
+  assert.equal(result.campaign.dinarii, 900);
+  assert.equal(result.combat.arenaWager?.amount, 100);
 });
 
 test('placement rejects a second wager on the same bout', () => {

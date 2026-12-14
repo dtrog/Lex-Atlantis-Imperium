@@ -277,4 +277,17 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     owner: 'src/game/arenaCareer.ts',
     note: "The five-rung title ladder (20/40/65/85 arena fame, 3 wins, a 3-bout streak and 10 wins), the six-bout newest-first ledger cap and the sample next-milestone line match arenaCareer; the ledger row is appended once per settled arena card.",
   },
+  {
+    id: 'champion-court-stakes',
+    doc: 'docs/arena-breeding-gambling.md',
+    includes: [
+      '`+20%` health, `+2` attack, `+1` armour',
+      '| **Purse** | `+150 DA` | `−50 DA` (dinarii never below `0`) |',
+      "| **Crowd's favour** | `+8` fervor | `−6` fervor |",
+      '| **Honour** | `+4` Dominance | `−3` Dominance |',
+      "Champion's Court banner",
+    ],
+    owner: 'src/game/championCourt.ts',
+    note: "Champion's Court: the strongest enemy is branded as the named challenger (+20% health, +2 attack, +1 armour, champion tag) and the declared stake adds purse +150/-50 DA, crowd favour +8/-6 fervor, or honour +4/-3 Dominance on top of the base challenge settlement.",
+  },
 ];

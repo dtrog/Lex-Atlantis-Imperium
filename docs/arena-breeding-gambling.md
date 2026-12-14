@@ -199,7 +199,7 @@ Money buys an edge on the sand as well as a joke at its expense. **Polity → Ar
 
 ### The Purse and the Odds — *the sovereign's own pre-fight wager*
 
-Before the first blow of a ***Gladiator Games*** card (`gladiator_games`), the throne may back its own fighters once (`src/game/arenaWager.ts`). The live dock appears only in the player phase of **turn 1**, before any action (`lastActionSeq` unset); once a purse is staked the same panel stays as a read-only placed card for the rest of the bout. The wager is stored on the combat state, so a mid-bout save can neither place nor settle it twice.
+On the player's **first turn** of a ***Gladiator Games*** card (`gladiator_games`), the throne may back its own fighters once (`src/game/arenaWager.ts`). The opening ally exchange auto-resolves before the player can click, so the live dock keys on the player phase of turn 1 (not on a literal zero action counter); once a purse is staked the same panel stays as a read-only placed card for the rest of the bout. The wager is stored on the combat state, so a mid-bout save can neither place nor settle it twice.
 
 - **Two markets:** **Win** pays when the bout ends in victory. **Spectacle** pays when the final grade's `spectacle >= 65` — a loss can still pay the spectacle market, and a dull victory can still lose it.
 - **Stakes:** whole DA only, from **`25`** to **`500`**, and never more than **`25%`** of the current purse — the cap is `floor(campaign.dinarii × 0.25)`. The stake is deducted immediately; a losing market keeps it.
@@ -208,6 +208,20 @@ Before the first blow of a ***Gladiator Games*** card (`gladiator_games`), the t
 - **Payout:** `round(stake × locked odds)` into the treasury on the winning market and nowhere else; the wager is marked settled once, so a reload cannot pay it twice.
 
 Odds are rounded to two decimals at computation, and the numbers shown in the dock are exactly the numbers settlement pays.
+
+### Champion's Court — living-world challenges (`championCourt.ts`)
+
+An accepted `arena_challenge` dispatch opens a real *Gladiator Games* card. The living world names the challenger: **the strongest living enemy on the card is branded as the named champion** — `+20%` health, `+2` attack, `+1` armour and the `champion` role tag — preserving the unit's id, and the arena shows a Champion's Court banner naming the challenger, the called-out target (*the sovereign*, *your heir*, or *your consort*) and the stake. Branding is idempotent and a card with no living enemy is left untouched.
+
+The declared stake adds its own win/loss swing on top of the ordinary challenge settlement (which is `+2` Dominance and `+6` fervor for a win, `−2` Dominance and `−4` fervor for a loss):
+
+| Stake | Win | Loss |
+| :--- | :--- | :--- |
+| **Purse** | `+150 DA` | `−50 DA` (dinarii never below `0`) |
+| **Crowd's favour** | `+8` fervor | `−6` fervor |
+| **Honour** | `+4` Dominance | `−3` Dominance |
+
+The stake swing is applied exactly once by `settleArenaChallenge`; a second settlement is a no-op.
 
 ![The Manciparius — Supplying the Arena & Pens](../src/assets/images/lore_manciparius.jpg)
 

@@ -1,8 +1,10 @@
 /**
  * The Purse and the Odds — the sovereign's own pre-fight wager (Wave 2).
  *
- * Before the first blow of a `gladiator_games` bout the throne may back its own
- * card on one of two markets:
+ * During the player's first turn of a `gladiator_games` bout the throne may back
+ * its own card on one of two markets. (The opening ally exchange auto-resolves
+ * before the player can click, so `lastActionSeq` is already set on turn 1; the
+ * gate is the player's first turn, not a literal zero action counter.)
  *
  * - `win`       pays when the bout ends in victory;
  * - `spectacle` pays when the final grade's `spectacle >= 65`.
@@ -117,11 +119,6 @@ function stakeCap(dinarii: number): number {
   return Math.min(WAGER_LIMITS.max, Math.floor(purse * WAGER_LIMITS.maxShare));
 }
 
-/** Has the first blow landed? `lastActionSeq` is `0` before any action, never truthy. */
-function hasActed(combat: CombatState): boolean {
-  return finite(combat?.lastActionSeq) > 0;
-}
-
 /**
  * Place the sovereign's one wager on this bout.
  *
@@ -160,16 +157,7 @@ export function placeArenaWager(
       campaign,
       combat,
       ok: false,
-      message: 'The purse opens before the first blow — turn 1 only.',
-      odds: oddsFor(odds, kind),
-    };
-  }
-  if (hasActed(combat)) {
-    return {
-      campaign,
-      combat,
-      ok: false,
-      message: 'The first blow has landed; the purse is closed.',
+      message: 'The purse opens only on turn 1 — the sovereign’s first turn.',
       odds: oddsFor(odds, kind),
     };
   }

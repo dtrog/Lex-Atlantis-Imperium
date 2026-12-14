@@ -41,6 +41,7 @@ import {
   type WorldParticipant,
   type WorldResponse,
 } from '../types';
+import { challengeStakeEffect } from '../championCourt';
 
 /** The player's actor id — the throne answers as `imperium`, never a nation id. */
 export { WORLD_PLAYER_ACTOR_ID };
@@ -1482,9 +1483,15 @@ export function settleArenaChallenge(
   const cycle = Math.max(1, Math.trunc(finiteNumber(campaign.cycle)));
   const won = result?.won === true;
   const spectacle = clamp(Math.trunc(finiteNumber(result?.spectacle)), 0, 100);
+  // Wave 5 — Champion's Court: the declared stake adds its own win/loss swing
+  // on top of the ordinary challenge effects (purse, crowd favour, or honour).
+  const stake = challengeStakeEffect(dispatch.payload.stakes, won);
   const delta: WorldEffectDelta = {
-    player: { dominance: won ? 2 : -2 },
-    arena: { crowdFervor: won ? 6 : -4 },
+    player: {
+      dominance: (won ? 2 : -2) + stake.dominance,
+      ...(stake.dinarii !== 0 ? { dinarii: stake.dinarii } : {}),
+    },
+    arena: { crowdFervor: (won ? 6 : -4) + stake.fervor },
   };
   if (dispatch.payload.challengerAgentId) {
     delta.agent = {
@@ -1492,9 +1499,10 @@ export function settleArenaChallenge(
       loyalty: won ? 6 : -4,
     };
   }
-  const note = won
+  const baseNote = won
     ? `${dispatch.payload.challengerName} is answered on the sand. The crowd roars for the throne.`
     : `${dispatch.payload.challengerName} bests the throne's champion in front of the mob. The crowd remembers.`;
+  const note = `${baseNote} The ${dispatch.payload.stakes} stake is settled.`;
   const applied = applyWorldEffects(campaign, delta, DEFAULT_LIVING_WORLD_DEPS, note);
   const nextState = ensureLivingWorld(applied);
   const settled: WorldDispatch = {

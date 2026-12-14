@@ -16,6 +16,7 @@ import {
 import { stepLivingWorld } from './livingWorld/step';
 import { archetypeForAgent } from './npcDisposition';
 import { createInitialCampaign } from './strategyEngine';
+import { challengeStakeEffect } from './championCourt';
 import type {
   AutonomousAgent,
   CampaignState,
@@ -730,9 +731,10 @@ test('W-8: C6 accept returns exactly one launch, settles once and expires to the
 
   const settled = settleArenaChallenge(accepted.state, challenge.id, { won: true, spectacle: 80 });
   const settledAgain = settleArenaChallenge(settled, challenge.id, { won: true, spectacle: 80 });
+  const stake = challengeStakeEffect(challenge.payload.stakes, true);
   assert.equal(settledAgain, settled, 'settlement is a no-op the second time');
-  assert.equal(settled.dominance, allowed(accepted.state.dominance + 2));
-  assert.equal(settled.arenaRecord?.crowdFervor, 76);
+  assert.equal(settled.dominance, allowed(accepted.state.dominance + 2 + stake.dominance));
+  assert.equal(settled.arenaRecord?.crowdFervor, 76 + stake.fervor);
   assert.equal(
     settled.autonomousAgents.find((agent) => agent.id === 'ag1')?.loyalty,
     76

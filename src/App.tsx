@@ -70,6 +70,7 @@ import {
 } from './game/spectacleInterventions';
 import { gradeBout } from './game/spectacleGrade';
 import { placeArenaWager, settleArenaWager } from './game/arenaWager';
+import { brandChallengerChampion } from './game/championCourt';
 import {
   activeWorldDispatches,
   pendingWorldDispatchCount,
@@ -1092,9 +1093,11 @@ export default function App() {
       }
       audioEngine.playSealStamp();
       const encounter = createCombatEncounter(nation, 'gladiator_games', campaign, {});
+      // Champion's Court: the named challenger becomes the strongest enemy on the card.
+      const branded = brandChallengerChampion(encounter, launch.challengerName);
       setBoutEvents([]);
       setSpectacleLedger([]);
-      const started = executeNpcAlliesTurn(encounter, campaign);
+      const started = executeNpcAlliesTurn(branded, campaign);
       setBoutEvents(started.lastActionEvents ?? []);
       setCombat({ ...started, livingWorldChallengeId: launch.challengeId });
       setTheater('combat');

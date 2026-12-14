@@ -3,6 +3,8 @@
  * Unified E2E Test Orchestrator for Lex-Atlantis: Imperium.
  * Usage:
  *   node tests/e2e/run-e2e.mjs [--tier=1|2|3|4] [--swiftshader] [--build] [--json=<path>] [--filter=<pattern>]
+ *   E2E_CHROME_NO_SANDBOX=1 node tests/e2e/run-e2e.mjs --tier=1 --swiftshader --filter="LA-"
+ *     (the env flag adds Chrome's --no-sandbox for sandboxed CI/agent environments only; default runs keep the sandbox)
  */
 
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -13,6 +15,7 @@ import { registerTests as registerTier2 } from './tier2-boundaries.e2e.mjs';
 import { registerTests as registerTier3 } from './tier3-combinations.e2e.mjs';
 import { registerTests as registerTier4 } from './tier4-scenarios.e2e.mjs';
 import { registerTests as registerOverhaulPlaythrough } from './overhaul-playthrough.e2e.mjs';
+import { registerTests as registerLivingArena } from './living-arena.e2e.mjs';
 
 function parseArgs(argv) {
   const opts = {
@@ -72,6 +75,7 @@ async function main() {
   registerTier3(register);
   registerTier4(register);
   registerOverhaulPlaythrough(register);
+  registerLivingArena(register);
 
   const selected = allTests.filter((tc) => {
     if (!opts.tiers.has(tc.tier)) return false;

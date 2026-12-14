@@ -44,7 +44,7 @@ test('F4: a fresh spectator bout has an opening exchange to capture', () => {
 
 test('F4: all five arena launchers append the opening exchange', async () => {
   const source = await readFile(path.join(here, '..', 'App.tsx'), 'utf8');
-  const started = source.match(/const started = executeNpcAlliesTurn\(encounter, campaign\);/g);
+  const started = source.match(/const started = executeNpcAlliesTurn\((?:encounter|branded), campaign\);/g);
   assert.equal(started?.length, 5, 'the five launchers all capture the opening turn');
   const captured = source.match(/setBoutEvents\(started\.lastActionEvents \?\? \[\]\);/g);
   assert.equal(captured?.length, 5, 'each captured opening turn reaches the bout stream');
@@ -52,5 +52,10 @@ test('F4: all five arena launchers append the opening exchange', async () => {
     /setCombat\(\s*\{?\s*(?:\.\.\.)?executeNpcAlliesTurn\(/.test(source),
     false,
     'no launcher sets combat straight from executeNpcAlliesTurn and drops its events'
+  );
+  assert.equal(
+    (source.match(/brandChallengerChampion\(encounter, launch\.challengerName\)/g) ?? []).length,
+    1,
+    'the living-world challenge launcher brands the named champion before the ally turn'
   );
 });

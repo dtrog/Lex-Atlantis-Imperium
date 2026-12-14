@@ -59,6 +59,8 @@ import { WAGER_LIMITS, computeWagerOdds } from '../game/arenaWager';
 import { normalizeArenaRecord } from '../game/arenaCircuitEngine';
 import { arenaTitle, nextArenaMilestone, recentBouts } from '../game/arenaCareer';
 import { crowdDemandPayout, evaluateCrowdDemand } from '../game/crowdDemand';
+import { challengeStakeLabel, challengeTargetLabel } from '../game/championCourt';
+import { worldDispatchById } from '../game/livingWorld/model';
 
 export interface CombatArena3DProps {
   combat: CombatState;
@@ -1002,8 +1004,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const wagerDockOpen =
     combat.missionType === 'gladiator_games' &&
     combat.phase === 'player' &&
-    combat.turn === 1 &&
-    !combat.lastActionSeq;
+    combat.turn === 1;
   const showWagerDock =
     combat.missionType === 'gladiator_games' &&
     (wagerDockOpen || Boolean(combat.arenaWager));
@@ -1044,6 +1045,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const barkerFeed = useMemo(() => barkerLines(narrativeInput), [narrativeInput]);
   const crowd = useMemo(() => deriveCrowd(narrativeInput), [narrativeInput]);
   const crowdView = useMemo(() => crowdVerdict(crowd), [crowd]);
+  const isArenaCard = combat.missionType === 'gladiator_games';
+  const challengeDispatch = combat.livingWorldChallengeId
+    ? worldDispatchById(campaign, combat.livingWorldChallengeId)
+    : null;
+  const openChallenge =
+    challengeDispatch && challengeDispatch.kind === 'arena_challenge'
+      ? challengeDispatch.payload
+      : null;
 
   const reachableTiles = useMemo(
     () => (selectedUnit && combat.phase === 'player' ? getReachableTiles(selectedUnit, combat) : []),
@@ -2780,6 +2789,26 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         </div>
       )}
 
+      {/* Champion's Court — a living-world challenge names the enemy champion (Wave 5) */}
+      {openChallenge && (
+        <div
+          data-testid="champion-court-banner"
+          className="gothic-panel rounded-md px-4 py-2 flex flex-wrap items-center justify-between gap-2"
+        >
+          <div>
+            <span className="font-mono-num text-[9px] uppercase tracking-widest text-[#8E8476]">
+              Champion’s Court
+            </span>
+            <div className="font-display text-sm font-bold uppercase tracking-wider text-[#F5DBA0]">
+              {openChallenge.challengerName} calls out {challengeTargetLabel(openChallenge.target)}
+            </div>
+          </div>
+          <span className="font-mono-num text-[10px] text-[#C89B54]">
+            Stakes · {challengeStakeLabel(openChallenge.stakes)}
+          </span>
+        </div>
+      )}
+
       {/* The crowd's demand — one live objective for this arena card (Wave 3) */}
       {crowdDemand && crowdDemandView && (
         <div
@@ -2907,19 +2936,23 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             )}
             <CinematicOverlay intensity={0.45} />
 
-            {/* Spectacle bill: the card, the crowd, and the Imperator's mood */}
-            {combat.spectacle && (
+            {/* Arena show HUD: the card bill (spectacle only), the live crowd and the barker */}
+            {isArenaCard && (
               <>
-                <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none w-full max-w-3xl px-4 space-y-1 z-10 md:pr-80">
-                  <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1.5 font-mono-num text-[11px] text-[#C6BAA6] text-center">
-                    {spectacleCard?.title} · {spectacleFighterLine}
-                  </div>
-                  <div className="bg-[#0B0A0C]/80 border border-[#473A2B] rounded px-3 py-1 text-center">
-                    <div className="font-mono-num text-[10px] text-[#E6C7F5]">{spectacleCard?.crowd}</div>
-                    <div className="font-mono-num text-[10px] text-[#D4A44A] mt-0.5">
-                      {spectacleImperatorLine}
-                    </div>
-                  </div>
+                <div className={`absolute left-1/2 -translate-x-1/2 pointer-events-none w-full max-w-3xl px-4 space-y-1 z-10 md:pr-80 ${combat.spectacle ? 'top-3' : 'top-14'}`}>
+                  {combat.spectacle && (
+                    <>
+                      <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1.5 font-mono-num text-[11px] text-[#C6BAA6] text-center">
+                        {spectacleCard?.title} · {spectacleFighterLine}
+                      </div>
+                      <div className="bg-[#0B0A0C]/80 border border-[#473A2B] rounded px-3 py-1 text-center">
+                        <div className="font-mono-num text-[10px] text-[#E6C7F5]">{spectacleCard?.crowd}</div>
+                        <div className="font-mono-num text-[10px] text-[#D4A44A] mt-0.5">
+                          {spectacleImperatorLine}
+                        </div>
+                      </div>
+                    </>
+                  )}
                   {/* The mob's live meter: three counters, a verdict and a quote */}
                   <div
                     data-testid="crowd-meter"
@@ -2952,7 +2985,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     ))}
                   </div>
                 </div>
-                {spectacleIntro && (
+                {combat.spectacle && spectacleIntro && (
                   <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#05060a]/75 px-6 text-center">
                     <div className="font-display text-2xl md:text-4xl text-[#F5DBA0] tracking-widest uppercase">
                       {spectacleCard?.title}
@@ -2980,7 +3013,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                 {/* The Barker's Box: the praeco's curated feed (bottom sheet on narrow) */}
                 <div
                   data-testid="barker-box"
-                  className="pointer-events-auto absolute inset-x-3 bottom-3 z-20 space-y-1.5 rounded border border-[#3B322B] bg-[#0B0A0C]/90 px-2.5 py-2 md:inset-x-auto md:right-3 md:top-3 md:bottom-auto md:w-80"
+                  className={`pointer-events-auto absolute inset-x-3 bottom-3 z-20 space-y-1.5 rounded border border-[#3B322B] bg-[#0B0A0C]/90 px-2.5 py-2 md:inset-x-auto md:right-3 md:bottom-auto md:w-80 ${combat.spectacle ? 'md:top-3' : 'md:top-16'}`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-display text-[10px] uppercase tracking-widest text-[#C89B54]">
