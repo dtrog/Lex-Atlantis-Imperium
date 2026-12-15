@@ -427,7 +427,10 @@ export const RACE_HAZARD_BASE_COSTS: Record<RaceHazardKind, number> = {
 
 /** Cost to loose a hazard: base price plus 40 DA per hazard already on the track. */
 export function raceHazardCost(kind: RaceHazardKind, currentHazards: number): number {
-  return (RACE_HAZARD_BASE_COSTS[kind] ?? 60) + 40 * Math.max(0, currentHazards);
+  const base = Object.prototype.hasOwnProperty.call(RACE_HAZARD_BASE_COSTS, kind)
+    ? RACE_HAZARD_BASE_COSTS[kind]
+    : 60;
+  return (Number.isFinite(base) ? base : 60) + 40 * Math.max(0, currentHazards);
 }
 
 export interface CursusHazardPreview {
@@ -449,7 +452,8 @@ export function cursusHazardPreview(args: {
   houseStreak: number;
   condition: RaceConditionId;
 }): CursusHazardPreview {
-  const def = args && HAZARD_DEFS[args.kind];
+  const def =
+    args && Object.prototype.hasOwnProperty.call(HAZARD_DEFS, args.kind) ? HAZARD_DEFS[args.kind] : undefined;
   if (!def) return { cost: 0, hilarity: 0, target: 'slowest', killsAt: 99, warning: 'Unknown hazard.' };
   const onTrack = Number.isFinite(args.hazardsOnTrack) ? Math.max(0, Math.floor(args.hazardsOnTrack)) : 0;
   const cost = raceHazardCost(args.kind, onTrack);
@@ -817,7 +821,7 @@ export function startRace(
     if (campaign.lastRace && campaign.lastRace.status === 'running') {
       return { state: campaign, ok: false, message: 'A race is already running.', race: null };
     }
-    if (campaign.dinarii < entryFee + stake) {
+    if (!Number.isFinite(campaign.dinarii) || campaign.dinarii < entryFee + stake) {
       return { state: campaign, ok: false, message: 'The entry fee and wager cost ' + (entryFee + stake) + ' DA.', race: null };
     }
     player = { ...champion };
@@ -855,7 +859,7 @@ export function startRace(
     if (campaign.lastRace && campaign.lastRace.status === 'running') {
       return { state: campaign, ok: false, message: 'A race is already running.', race: null };
     }
-    if (campaign.dinarii < entryFee + stake) {
+    if (!Number.isFinite(campaign.dinarii) || campaign.dinarii < entryFee + stake) {
       return { state: campaign, ok: false, message: 'The entry fee and wager cost ' + (entryFee + stake) + ' DA.', race: null };
     }
     player = found;
@@ -1156,7 +1160,9 @@ export function placeRaceBet(
   if (!target) return { state: campaign, ok: false, message: 'That racer is not on the track.' };
   if (target.alive === false) return { state: campaign, ok: false, message: 'That racer is already out of the race.' };
   const stake = clamp(Number.isFinite(amount) ? Math.floor(amount) : 10, 10, 500);
-  if (campaign.dinarii < stake) return { state: campaign, ok: false, message: 'Not enough DA to place that bet.' };
+  if (!Number.isFinite(campaign.dinarii) || campaign.dinarii < stake) {
+    return { state: campaign, ok: false, message: 'Not enough DA to place that bet.' };
+  }
   const avgSpeed = race.entrants.reduce((sum, e) => sum + e.speed, 0) / race.entrants.length;
   const baseOdds = 2.2 - (target.speed - avgSpeed) / 60;
   let odds: number;
@@ -1252,7 +1258,9 @@ export function doseRacer(
   const isCursusRace = Boolean(race.cursus);
   if (substance === 'alcohol') {
     const cost = 25;
-    if (next.dinarii < cost) return { state: campaign, ok: false, message: 'Not enough DA for a round.' };
+    if (!Number.isFinite(next.dinarii) || next.dinarii < cost) {
+      return { state: campaign, ok: false, message: 'Not enough DA for a round.' };
+    }
     if (next.tavernState && (next.tavernState.stock ?? 0) < 1) return { state: campaign, ok: false, message: 'The tavern is dry.' };
     next = { ...next, dinarii: next.dinarii - cost };
     if (next.tavernState) {
@@ -1350,7 +1358,9 @@ export function sabotageRacer(
   if (!target || target.alive === false) return { state: campaign, ok: false, message: 'That rival is not on the track.' };
 
   const cost = method === 'comfort' ? 150 : 120;
-  if (campaign.dinarii < cost) return { state: campaign, ok: false, message: 'Sabotage costs ' + cost + ' DA.' };
+  if (!Number.isFinite(campaign.dinarii) || campaign.dinarii < cost) {
+    return { state: campaign, ok: false, message: 'Sabotage costs ' + cost + ' DA.' };
+  }
   if (method === 'comfort' && !(campaign.viceState?.comfortDistrict || (campaign.viceState?.dealers ?? 0) > 0)) {
     return { state: campaign, ok: false, message: 'The comfort district is closed under this Imperator.' };
   }
@@ -1424,13 +1434,15 @@ export function unleashHazard(
 ): { state: CampaignState; ok: boolean; message: string } {
   const race = campaign.lastRace;
   if (!race || race.status !== 'running') return { state: campaign, ok: false, message: 'No running race.' };
-  const hazard = HAZARD_DEFS[hazardKind];
+  const hazard = Object.prototype.hasOwnProperty.call(HAZARD_DEFS, hazardKind)
+    ? HAZARD_DEFS[hazardKind]
+    : undefined;
   if (!hazard) return { state: campaign, ok: false, message: 'Unknown hazard.' };
   if ((race.hazards ?? []).some((h) => h.kind === hazardKind)) {
     return { state: campaign, ok: false, message: hazard.name + ' is already on the track.' };
   }
   const cost = raceHazardCost(hazardKind, (race.hazards ?? []).length);
-  if (campaign.dinarii < cost) {
+  if (!Number.isFinite(campaign.dinarii) || campaign.dinarii < cost) {
     return { state: campaign, ok: false, message: 'Loosing the ' + hazard.name + ' costs ' + cost + ' DA (you have ' + campaign.dinarii + ').' };
   }
   const intervention: RaceIntervention = {
@@ -1482,6 +1494,15 @@ const PLACEMENT_POINTS = [100, 70, 50, 30, 10];
 export function resolveRace(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
   const race = campaign.lastRace;
   if (!race || race.status === 'resolved') return { state: campaign, ok: false, message: 'No race to resolve.' };
+  // An empty-roster or fabricated race has no field to settle: never pay a
+  // consolation purse for a card with no entrants or without the player.
+  if (
+    !Array.isArray(race.entrants) ||
+    race.entrants.length === 0 ||
+    !race.entrants.some((e) => e && e.key === race.playerKey)
+  ) {
+    return { state: campaign, ok: false, message: 'No race to resolve.' };
+  }
 
   // Work on a private copy: hazard deaths must never mutate the caller's race
   // state (resolveRace is deterministic and may be previewed twice).

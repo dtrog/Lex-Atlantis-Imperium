@@ -1179,8 +1179,14 @@ test('Cursus Championship: pure calls never mutate their input and resolve is on
     const key = getCursusChampionship(s).activeRivalKeys[0];
     const iv = interveneInRace(s, 'humiliate', key).state;
     const out = resolveRace(iv).state;
+    const championState = getCursusChampionship(out);
+    // The RaceEvent id carries a wall-clock suffix; compare everything else.
+    const deterministicLast =
+      championState.lastResult == null
+        ? championState.lastResult
+        : { ...championState.lastResult, raceId: undefined };
     return {
-      champ: getCursusChampionship(out),
+      champ: { ...championState, lastResult: deterministicLast },
       race: {
         finish: out.lastRace!.finish,
         hilarity: out.lastRace!.hilarity,
