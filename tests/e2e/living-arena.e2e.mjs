@@ -12344,15 +12344,7 @@ export function registerTests(register) {
     track: 'living_arena',
     name: 'Wave 37: the Training Yard shows the active beast at Lv 1 with 90/100 XP; one 30 DA session levels it to Lv 2 (130/200 XP), marks it trained this cycle and is written to the autosave',
     async run(driver) {
-      const fs = await import('node:fs');
-      const mark = (m) => {
-        try {
-          fs.appendFileSync('/tmp/la39-progress.log', `${new Date().toISOString()} ${m}\n`);
-        } catch {}
-      };
-      mark('start');
       await driver.resetAndBoot('?autostart=1');
-      mark('booted');
       await dismissTransientModals(driver);
 
       let seeded = 'not seeded';
@@ -12377,24 +12369,19 @@ export function registerTests(register) {
         if (seeded !== 'ok') await sleep(200);
       }
       assert.equal(seeded, 'ok', `LA-39: the training fixture must be seeded into the autosave (got: ${seeded})`);
-      mark(`seeded ${seeded}`);
 
       await loadAutosaveThroughSaveDialog(driver, 'LA-39');
-      mark('loaded autosave');
       await sleep(250);
       await dismissTransientModals(driver);
 
       await driver.clickNavTab(/^(Polity|Vetting.*)$/i);
-      mark('clicked polity');
       await driver.clickSelector('[data-testid="polity-subtab-arena"]');
-      mark('clicked arena subtab');
       await driver.waitFor(
         () => Boolean(document.querySelector('[data-testid="arena-training"]')),
         5000,
         40,
         'LA-39: the Training Yard panel did not render'
       );
-      mark('training rendered');
       const before = await driver.cdp.evaluate(() => {
         const chip = document.querySelector('[data-testid^="arena-trainer-beast:"]');
         const button = chip ? chip.querySelector('button') : null;
@@ -12416,10 +12403,8 @@ export function registerTests(register) {
       assert.equal(before.disabled, false, 'LA-39: the train button should be enabled');
       assert.ok(before.buttonTestId.startsWith('arena-train-beast:'), 'LA-39: the button should carry arena-train-beast:<id>');
       const petId = before.buttonTestId.split(':')[1];
-      mark(`before click ${before.buttonTestId}`);
 
       await driver.clickSelector(`[data-testid="${before.buttonTestId}"]`);
-      mark('clicked train');
 
       let saved = null;
       for (let attempt = 0; attempt < 30; attempt += 1) {
@@ -12444,7 +12429,6 @@ export function registerTests(register) {
       assert.equal(saved?.level, 2, 'LA-39: the beast should be Lv 2 in the autosave');
       assert.equal(saved?.dinarii, 470, 'LA-39: the 30 DA session should be deducted');
       assert.equal(saved?.marker, saved?.cycle, 'LA-39: arenaTraining should mark the beast trained this cycle');
-      mark(`saved ${JSON.stringify(saved)}`);
 
       await driver.waitFor(
         () => {
@@ -12465,7 +12449,6 @@ export function registerTests(register) {
         };
       });
       assert.equal(after.disabled, true, 'LA-39: the train button should be disabled after training this cycle');
-      mark('ui updated');
 
       await driver.clearErrorsAndAssertClean('LA-39');
     },
