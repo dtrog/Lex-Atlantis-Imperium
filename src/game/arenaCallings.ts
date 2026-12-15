@@ -423,36 +423,44 @@ function guildSlavePrice(slave: Slave, standing: number): number {
     : withBonus;
 }
 
-function eligibleBredBeast(campaign: CampaignState): BeastCompanion | undefined {
-  return safeList(campaign.pets)
+function pickPreferred<T extends { id: string }>(ordered: T[], preferredId?: string): T | undefined {
+  return (preferredId ? ordered.find((item) => item.id === preferredId) : undefined) ?? ordered[0];
+}
+
+function eligibleBredBeast(campaign: CampaignState, preferredId?: string): BeastCompanion | undefined {
+  const ordered = safeList(campaign.pets)
     .filter((b) => b && b.tamed === true && (b.generation ?? 0) >= 1)
     .slice()
-    .sort((a, b) => beastPower(b) - beastPower(a) || a.id.localeCompare(b.id))[0];
+    .sort((a, b) => beastPower(b) - beastPower(a) || a.id.localeCompare(b.id));
+  return pickPreferred(ordered, preferredId);
 }
 
-function eligibleBeastToSell(campaign: CampaignState): BeastCompanion | undefined {
-  return safeList(campaign.pets)
+function eligibleBeastToSell(campaign: CampaignState, preferredId?: string): BeastCompanion | undefined {
+  const ordered = safeList(campaign.pets)
     .filter((b) => b && b.tamed === true && b.id !== campaign.activePetId)
     .slice()
-    .sort((a, b) => beastSalePrice(a) - beastSalePrice(b) || a.id.localeCompare(b.id))[0];
+    .sort((a, b) => beastSalePrice(a) - beastSalePrice(b) || a.id.localeCompare(b.id));
+  return pickPreferred(ordered, preferredId);
 }
 
-function eligibleSlaveToAuction(campaign: CampaignState): Slave | undefined {
-  return safeList(campaign.slaves)
+function eligibleSlaveToAuction(campaign: CampaignState, preferredId?: string): Slave | undefined {
+  const ordered = safeList(campaign.slaves)
     .filter((s) => s && s.health > 0 && s.id !== campaign.activeSlaveId)
     .slice()
-    .sort((a, b) => slaveValue(a) - slaveValue(b) || a.id.localeCompare(b.id))[0];
+    .sort((a, b) => slaveValue(a) - slaveValue(b) || a.id.localeCompare(b.id));
+  return pickPreferred(ordered, preferredId);
 }
 
-function eligiblePatient(campaign: CampaignState): CampaignState['asylumInmates'][number] | undefined {
-  return safeList(campaign.asylumInmates)
+function eligiblePatient(campaign: CampaignState, preferredId?: string): CampaignState['asylumInmates'][number] | undefined {
+  const ordered = safeList(campaign.asylumInmates)
     .filter((p) => p && !p.enslaved)
     .slice()
-    .sort((a, b) => a.psyche - b.psyche || a.id.localeCompare(b.id))[0];
+    .sort((a, b) => a.psyche - b.psyche || a.id.localeCompare(b.id));
+  return pickPreferred(ordered, preferredId);
 }
 
-function eligibleSlaveForSpectacle(campaign: CampaignState): Slave | undefined {
-  return safeList(campaign.slaves)
+function eligibleSlaveForSpectacle(campaign: CampaignState, preferredId?: string): Slave | undefined {
+  const ordered = safeList(campaign.slaves)
     .filter((s) => s && s.health > 0)
     .slice()
     .sort(
@@ -460,12 +468,14 @@ function eligibleSlaveForSpectacle(campaign: CampaignState): Slave | undefined {
         (b.combatLevel ?? 1) - (a.combatLevel ?? 1) ||
         b.health - a.health ||
         a.id.localeCompare(b.id)
-    )[0];
+    );
+  return pickPreferred(ordered, preferredId);
 }
 
-function eligibleSplicedSlave(campaign: CampaignState): Slave | undefined {
-  return safeList(campaign.slaves).find(
-    (s) => s && s.health > 0 && (s.geneticTier ?? 0) >= 2
+function eligibleSplicedSlave(campaign: CampaignState, preferredId?: string): Slave | undefined {
+  return pickPreferred(
+    safeList(campaign.slaves).filter((s) => s && s.health > 0 && (s.geneticTier ?? 0) >= 2),
+    preferredId
   );
 }
 
@@ -473,17 +483,17 @@ function eligibleActiveBeast(campaign: CampaignState): BeastCompanion | undefine
   return safeList(campaign.pets).find((b) => b && b.id === campaign.activePetId && b.tamed === true);
 }
 
-function eligibleAsylumInmate(campaign: CampaignState): CampaignState['asylumInmates'][number] | undefined {
+function eligibleAsylumInmate(campaign: CampaignState, preferredId?: string): CampaignState['asylumInmates'][number] | undefined {
   // Keep the selection identical to launchSpectatorBout('ludi_asyli').
-  return safeList(campaign.asylumInmates)[0];
+  return pickPreferred(safeList(campaign.asylumInmates), preferredId);
 }
 
-function eligibleExecutionerPrisoner(campaign: CampaignState) {
-  return safeList(campaign.prisoners)[0];
+function eligibleExecutionerPrisoner(campaign: CampaignState, preferredId?: string) {
+  return pickPreferred(safeList(campaign.prisoners), preferredId);
 }
 
-function eligibleEugenicistSlave(campaign: CampaignState): Slave | undefined {
-  return safeList(campaign.slaves)
+function eligibleEugenicistSlave(campaign: CampaignState, preferredId?: string): Slave | undefined {
+  const ordered = safeList(campaign.slaves)
     .filter((s) => s && s.health > 0)
     .slice()
     .sort(
@@ -491,7 +501,8 @@ function eligibleEugenicistSlave(campaign: CampaignState): Slave | undefined {
         (b.geneticTier ?? 0) - (a.geneticTier ?? 0) ||
         finiteNonNegative(b.workRate) - finiteNonNegative(a.workRate) ||
         a.id.localeCompare(b.id)
-    )[0];
+    );
+  return pickPreferred(ordered, preferredId);
 }
 
 function availableChemistEnergy(campaign: CampaignState): number {
@@ -501,17 +512,171 @@ function availableChemistEnergy(campaign: CampaignState): number {
   return Number.isFinite(raw) ? Math.max(0, raw as number) : 0;
 }
 
-function eligibleLibitinariusRemains(campaign: CampaignState) {
-  return safeList(campaign.remains)[0];
+function eligibleLibitinariusRemains(campaign: CampaignState, preferredId?: string) {
+  return pickPreferred(safeList(campaign.remains), preferredId);
 }
 
 /** Exactly the precedence launchSpectatorBout('poultry_spectacle') uses. */
-function eligibleRoosterCondemned(campaign: CampaignState): { id: string; name: string } | undefined {
-  const inmate = safeList(campaign.asylumInmates)[0];
-  if (inmate) return inmate;
-  const prisoner = safeList(campaign.prisoners)[0];
-  if (prisoner) return prisoner;
-  return safeList(campaign.unterkind)[0];
+function eligibleRoosterCondemned(
+  campaign: CampaignState,
+  preferredId?: string
+): { id: string; name: string } | undefined {
+  const condemned = [
+    ...safeList(campaign.asylumInmates),
+    ...safeList(campaign.prisoners),
+    ...safeList(campaign.unterkind),
+  ];
+  return pickPreferred(condemned, preferredId);
+}
+
+export interface ArenaCallingSubjectOption {
+  id: string;
+  name: string;
+  detail: string;
+}
+
+/**
+ * Eligible trade subjects in the same order as the automatic default picks.
+ * The first option is what the calling would choose without a preference;
+ * Chemist has no subject (its trade only spends energy).
+ */
+export function arenaCallingTradeSubjects(
+  campaign: CampaignState,
+  id: ArenaCallingId
+): ArenaCallingSubjectOption[] {
+  if (id === 'breeder') {
+    return safeList(campaign.pets)
+      .filter((b) => b && b.tamed === true && (b.generation ?? 0) >= 1)
+      .slice()
+      .sort((a, b) => beastPower(b) - beastPower(a) || a.id.localeCompare(b.id))
+      .map((b) => ({
+        id: b.id,
+        name: b.name,
+        detail: `generation ${b.generation ?? 0} · power ${beastPower(b)}`,
+      }));
+  }
+  if (id === 'beastmaster') {
+    return safeList(campaign.pets)
+      .filter((b) => b && b.tamed === true && b.id !== campaign.activePetId)
+      .slice()
+      .sort((a, b) => beastSalePrice(a) - beastSalePrice(b) || a.id.localeCompare(b.id))
+      .map((b) => ({ id: b.id, name: b.name, detail: `${beastSalePrice(b)} DA` }));
+  }
+  if (id === 'slaver') {
+    return safeList(campaign.slaves)
+      .filter((s) => s && s.health > 0 && s.id !== campaign.activeSlaveId)
+      .slice()
+      .sort((a, b) => slaveValue(a) - slaveValue(b) || a.id.localeCompare(b.id))
+      .map((s) => ({ id: s.id, name: s.name, detail: `appraisal ${slaveValue(s)} DA` }));
+  }
+  if (id === 'psychiatrist') {
+    return safeList(campaign.asylumInmates)
+      .filter((p) => p && !p.enslaved)
+      .slice()
+      .sort((a, b) => a.psyche - b.psyche || a.id.localeCompare(b.id))
+      .map((p) => ({ id: p.id, name: p.name, detail: `psyche ${p.psyche}` }));
+  }
+  if (id === 'executioner') {
+    return safeList(campaign.prisoners).map((p) => ({ id: p.id, name: p.name, detail: 'war captive' }));
+  }
+  if (id === 'eugenicist') {
+    return safeList(campaign.slaves)
+      .filter((s) => s && s.health > 0)
+      .slice()
+      .sort(
+        (a, b) =>
+          (b.geneticTier ?? 0) - (a.geneticTier ?? 0) ||
+          finiteNonNegative(b.workRate) - finiteNonNegative(a.workRate) ||
+          a.id.localeCompare(b.id)
+      )
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        detail: `genetic tier ${Math.max(0, Math.floor(s.geneticTier ?? 0))} · workRate ${finiteNonNegative(s.workRate)}`,
+      }));
+  }
+  if (id === 'libitinarius') {
+    return safeList(campaign.remains).map((r) => ({
+      id: r.id,
+      name: r.name,
+      detail: 'awaiting the rites',
+    }));
+  }
+  return [];
+}
+
+/**
+ * Eligible spectacle subjects in the same order as the automatic default
+ * picks. Selecting one makes that calling's arena launch use exactly that
+ * fighter. Beastmaster only ever has the active tamed beast (0 or 1 options).
+ */
+export function arenaCallingSpectacleSubjects(
+  campaign: CampaignState,
+  id: ArenaCallingId
+): ArenaCallingSubjectOption[] {
+  if (id === 'breeder' || id === 'eugenicist') {
+    return safeList(campaign.slaves)
+      .filter((s) => s && s.health > 0 && (s.geneticTier ?? 0) >= 2)
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        detail: `genetic tier ${Math.max(0, Math.floor(s.geneticTier ?? 0))} · health ${finiteNonNegative(s.health)}`,
+      }));
+  }
+  if (id === 'slaver') {
+    return safeList(campaign.slaves)
+      .filter((s) => s && s.health > 0)
+      .slice()
+      .sort(
+        (a, b) =>
+          (b.combatLevel ?? 1) - (a.combatLevel ?? 1) ||
+          b.health - a.health ||
+          a.id.localeCompare(b.id)
+      )
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        detail: `combat level ${s.combatLevel ?? 1} · health ${finiteNonNegative(s.health)}`,
+      }));
+  }
+  if (id === 'psychiatrist' || id === 'libitinarius') {
+    return safeList(campaign.asylumInmates).map((p) => ({
+      id: p.id,
+      name: p.name,
+      detail: `psyche ${finiteNonNegative(p.psyche)}`,
+    }));
+  }
+  if (id === 'executioner') {
+    return [
+      ...safeList(campaign.asylumInmates).map((p) => ({
+        id: p.id,
+        name: p.name,
+        detail: 'asylum inmate',
+      })),
+      ...safeList(campaign.prisoners).map((p) => ({
+        id: p.id,
+        name: p.name,
+        detail: 'war captive',
+      })),
+      ...safeList(campaign.unterkind).map((u) => ({
+        id: u.id,
+        name: u.name,
+        detail: 'Unterkind',
+      })),
+    ];
+  }
+  if (id === 'chemist') {
+    return safeList(campaign.prisoners).map((p) => ({
+      id: p.id,
+      name: p.name,
+      detail: 'war captive',
+    }));
+  }
+  if (id === 'beastmaster') {
+    const active = eligibleActiveBeast(campaign);
+    return active ? [{ id: active.id, name: active.name, detail: 'active beast' }] : [];
+  }
+  return [];
 }
 
 /**
@@ -519,7 +684,12 @@ function eligibleRoosterCondemned(campaign: CampaignState): { id: string; name: 
  * whether its trade and spectacle are available this cycle (and with which
  * asset, for exactly matching UI copy and launch calls).
  */
-export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): ArenaCallingOffer {
+export function arenaCallingOffer(
+  campaign: CampaignState,
+  id: ArenaCallingId,
+  preferredTradeAssetId?: string,
+  preferredSpectacleAssetId?: string
+): ArenaCallingOffer {
   const definition = ARENA_CALLINGS.find((c) => c.id === id) ?? ARENA_CALLINGS[0];
   const progress = arenaCallingProgressOf(campaign, id);
   const rank = arenaCallingRank(progress.standing);
@@ -549,7 +719,7 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
       detail: 'Already traded this cycle.',
     };
   } else if (id === 'breeder') {
-    const beast = eligibleBredBeast(campaign);
+    const beast = eligibleBredBeast(campaign, preferredTradeAssetId);
     if (!beast) {
       trade = { available: false, reason: definition.tradeRequirement, title: tradeTitle, detail: definition.tradeRequirement };
     } else {
@@ -568,7 +738,7 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
       };
     }
   } else if (id === 'beastmaster') {
-    const beast = eligibleBeastToSell(campaign);
+    const beast = eligibleBeastToSell(campaign, preferredTradeAssetId);
     if (!beast) {
       trade = { available: false, reason: definition.tradeRequirement, title: tradeTitle, detail: definition.tradeRequirement };
     } else {
@@ -583,7 +753,7 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
       };
     }
   } else if (id === 'slaver') {
-    const slave = eligibleSlaveToAuction(campaign);
+    const slave = eligibleSlaveToAuction(campaign, preferredTradeAssetId);
     if (!slave) {
       trade = { available: false, reason: definition.tradeRequirement, title: tradeTitle, detail: definition.tradeRequirement };
     } else {
@@ -598,7 +768,7 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
       };
     }
   } else if (id === 'psychiatrist') {
-    const patient = eligiblePatient(campaign);
+    const patient = eligiblePatient(campaign, preferredTradeAssetId);
     if (!patient) {
       trade = { available: false, reason: definition.tradeRequirement, title: tradeTitle, detail: definition.tradeRequirement };
     } else {
@@ -616,7 +786,7 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
       };
     }
   } else if (id === 'executioner') {
-    const prisoner = eligibleExecutionerPrisoner(campaign);
+    const prisoner = eligibleExecutionerPrisoner(campaign, preferredTradeAssetId);
     if (!prisoner) {
       trade = { available: false, reason: definition.tradeRequirement, title: tradeTitle, detail: definition.tradeRequirement };
     } else {
@@ -635,7 +805,7 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
       };
     }
   } else if (id === 'eugenicist') {
-    const slave = eligibleEugenicistSlave(campaign);
+    const slave = eligibleEugenicistSlave(campaign, preferredTradeAssetId);
     if (!slave) {
       trade = { available: false, reason: definition.tradeRequirement, title: tradeTitle, detail: definition.tradeRequirement };
     } else {
@@ -669,7 +839,7 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
       };
     }
   } else {
-    const remains = eligibleLibitinariusRemains(campaign);
+    const remains = eligibleLibitinariusRemains(campaign, preferredTradeAssetId);
     if (!remains) {
       trade = { available: false, reason: definition.tradeRequirement, title: tradeTitle, detail: definition.tradeRequirement };
     } else {
@@ -697,7 +867,7 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
       detail: 'Already staged this cycle.',
     };
   } else if (id === 'breeder') {
-    const slave = eligibleSplicedSlave(campaign);
+    const slave = eligibleSplicedSlave(campaign, preferredSpectacleAssetId);
     spectacle = slave
       ? {
           available: true,
@@ -709,7 +879,7 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
         }
       : { available: false, reason: definition.spectacleRequirement, title: spectacleTitle, detail: definition.spectacleRequirement };
   } else if (id === 'slaver') {
-    const slave = eligibleSlaveForSpectacle(campaign);
+    const slave = eligibleSlaveForSpectacle(campaign, preferredSpectacleAssetId);
     spectacle = slave
       ? {
           available: true,
@@ -733,7 +903,7 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
         }
       : { available: false, reason: definition.spectacleRequirement, title: spectacleTitle, detail: definition.spectacleRequirement };
   } else if (id === 'psychiatrist') {
-    const inmate = eligibleAsylumInmate(campaign);
+    const inmate = eligibleAsylumInmate(campaign, preferredSpectacleAssetId);
     spectacle = inmate
       ? {
           available: true,
@@ -745,7 +915,7 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
         }
       : { available: false, reason: definition.spectacleRequirement, title: spectacleTitle, detail: definition.spectacleRequirement };
   } else if (id === 'executioner') {
-    const condemned = eligibleRoosterCondemned(campaign);
+    const condemned = eligibleRoosterCondemned(campaign, preferredSpectacleAssetId);
     spectacle = condemned
       ? {
           available: true,
@@ -757,7 +927,7 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
         }
       : { available: false, reason: definition.spectacleRequirement, title: spectacleTitle, detail: definition.spectacleRequirement };
   } else if (id === 'eugenicist') {
-    const slave = eligibleSplicedSlave(campaign);
+    const slave = eligibleSplicedSlave(campaign, preferredSpectacleAssetId);
     spectacle = slave
       ? {
           available: true,
@@ -769,7 +939,7 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
         }
       : { available: false, reason: definition.spectacleRequirement, title: spectacleTitle, detail: definition.spectacleRequirement };
   } else if (id === 'chemist') {
-    const prisoner = eligibleExecutionerPrisoner(campaign);
+    const prisoner = eligibleExecutionerPrisoner(campaign, preferredSpectacleAssetId);
     spectacle = prisoner
       ? {
           available: true,
@@ -781,7 +951,7 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
         }
       : { available: false, reason: definition.spectacleRequirement, title: spectacleTitle, detail: definition.spectacleRequirement };
   } else {
-    const inmate = eligibleAsylumInmate(campaign);
+    const inmate = eligibleAsylumInmate(campaign, preferredSpectacleAssetId);
     spectacle = inmate
       ? {
           available: true,
@@ -803,9 +973,10 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
  */
 export function performArenaCallingTrade(
   campaign: CampaignState,
-  id: ArenaCallingId
+  id: ArenaCallingId,
+  preferredTradeAssetId?: string
 ): { state: CampaignState; ok: boolean; message: string } {
-  const offer = arenaCallingOffer(campaign, id);
+  const offer = arenaCallingOffer(campaign, id, preferredTradeAssetId);
   if (!offer.trade.available || offer.trade.payout === undefined) {
     return { state: campaign, ok: false, message: offer.trade.reason };
   }
@@ -888,9 +1059,10 @@ export function performArenaCallingTrade(
  */
 export function recordArenaCallingSpectacle(
   campaign: CampaignState,
-  id: ArenaCallingId
+  id: ArenaCallingId,
+  preferredSpectacleAssetId?: string
 ): { state: CampaignState; ok: boolean; message: string } {
-  const offer = arenaCallingOffer(campaign, id);
+  const offer = arenaCallingOffer(campaign, id, undefined, preferredSpectacleAssetId);
   if (!offer.spectacle.available) {
     return { state: campaign, ok: false, message: offer.spectacle.reason };
   }

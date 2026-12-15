@@ -14,16 +14,16 @@
 
 At **Polity → Arena** (`magistrate`+, after the **Trial of Spirit**), the panel titled **The Eight Callings of the Ludus** (`arena-callings`, under the **Collegia of the Sand** kicker) mounts **full-width below both Arena columns** — a **`lg:col-span-12`** block placed after the 5-column Gladiator Games column and the 7-column Ludus/season column, not inside either column. (The `ArenaSeasonBoard` stays inside the left Arena column; the callings panel is no longer mounted directly under it.) Its subtitle reads **Five Doctrinal Office callings, three guild trades — one trade and one spectacle per calling each cycle**. Eight cards are drawn, one per calling, each previewing exactly one trade deal and one signature spectacle for the current cycle; the cards lay out in one column, or two columns at `xl`.
 
-| Calling | Latin | Kind | Trade deal | Signature spectacle | Category | Purse |
-| :--- | :--- | :--- | :--- | :--- | :--- | ---: |
-| **Breeder** | *Vivarius* | Guild trade | **Stud Contract** | **Ludi Monstrorum** | `monstrum_match` | `180 DA` |
-| **Slaver** | *Manciparius* | Guild trade | **Auction Lot** | **The Slave Games** | `slave_ludus` | `80 DA` |
-| **Beastmaster** | *Bestiarius* | Guild trade | **Menagerie Sale** | **The Beast Hunt** | `beast_venatio` | `140 DA` |
-| **Psychiatrist** | *Medicus Mentis* | Doctrinal Office — Asylum | **Private Practice** | **Ludi Asyli** | `ludi_asyli` | `110 DA` |
-| **Executioner** | *Carnifex Imperii* | Doctrinal Office — Amphitheatrum Atlantidis | **Deterrence Fee** | **Supplicium Gallinaceum** | `poultry_spectacle` | `120 DA` |
-| **Eugenicist** | *Magister Generis* | Doctrinal Office — Bureau of Heredity | **Pedigree Assay** | **Ludi Monstrorum** | `monstrum_match` | `180 DA` |
-| **Chemist** | *Magister Chemiae* | Doctrinal Office — Collegium Chemicum | **Tincture Batch** | **Ludi Captivorum** | `captivi_arena` | `200 DA` |
-| **Libitinarius** | *Undertaker of the Marble* | Doctrinal Office — Office of Burial | **Funeral Rites** | **Ludi Asyli** | `ludi_asyli` | `110 DA` |
+| Calling | Latin | Kind | Trade deal | Signature spectacle | Category | Spectacle subject (Wave 15; first = default) | Purse |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | ---: |
+| **Breeder** | *Vivarius* | Guild trade | **Stud Contract** | **Ludi Monstrorum** | `monstrum_match` | living tier-2+ slave | `180 DA` |
+| **Slaver** | *Manciparius* | Guild trade | **Auction Lot** | **The Slave Games** | `slave_ludus` | strongest living slave | `80 DA` |
+| **Beastmaster** | *Bestiarius* | Guild trade | **Menagerie Sale** | **The Beast Hunt** | `beast_venatio` | active tamed beast (only) | `140 DA` |
+| **Psychiatrist** | *Medicus Mentis* | Doctrinal Office — Asylum | **Private Practice** | **Ludi Asyli** | `ludi_asyli` | first asylum inmate | `110 DA` |
+| **Executioner** | *Carnifex Imperii* | Doctrinal Office — Amphitheatrum Atlantidis | **Deterrence Fee** | **Supplicium Gallinaceum** | `poultry_spectacle` | inmate > prisoner > Unterkind | `120 DA` |
+| **Eugenicist** | *Magister Generis* | Doctrinal Office — Bureau of Heredity | **Pedigree Assay** | **Ludi Monstrorum** | `monstrum_match` | living tier-2+ slave | `180 DA` |
+| **Chemist** | *Magister Chemiae* | Doctrinal Office — Collegium Chemicum | **Tincture Batch** | **Ludi Captivorum** | `captivi_arena` | first prisoner | `200 DA` |
+| **Libitinarius** | *Undertaker of the Marble* | Doctrinal Office — Office of Burial | **Funeral Rites** | **Ludi Asyli** | `ludi_asyli` | first asylum inmate | `110 DA` |
 
 The eight ids are stable and ordered: `ARENA_CALLING_IDS = ['breeder', 'slaver', 'beastmaster', 'psychiatrist', 'executioner', 'eugenicist', 'chemist', 'libitinarius']`, and `ARENA_CALLINGS` lists them in that order.
 
@@ -45,12 +45,14 @@ Callings are **office-flavoured, not office-gated**. A calling is available **wi
 
 The **non-arena Doctrinal Offices are not callings** and get no card: the legal offices (Legifer and the councils), financial offices (Debt Collector, the Consiliarii), security and intelligence (Secret Agent, Custos Umbrae, Speculator Civitatis, Interrogator, Torturer), science (Scientist — the Chemist's calling is its arena-facing expression, not the Scientist office), diplomacy (Diplomat), archives (Archivist), tavern (Bartender), and the remaining civic, vetting, governorship and imperial offices. Only the five arena-relevant offices above map to callings; the rest keep their own mechanics and do not appear in `ARENA_CALLINGS` or `ARENA_CALLING_IDS`.
 
+**Wave 16 — Office Practica (the offices' own powers).** The same five offices also carry playable **practica**, and these are **not** the same thing as their callings: callings stay office-flavoured and ungated, while a practice requires **holding the office** (`campaign.currentOfficeId === officeId`, or `'imperator'`) and is limited to **one practice per office per cycle** (`officePractices.lastCycle[officeId] === cycle`). The full-width `office-practices` panel — **Doctrinal Office Practica**, subtitle **Hold the office (or the Imperium) · one practice per office each cycle** — mounts after this callings panel in the Arena tab. The five offices' practices: the **Eugenicist** splices living tier `0–2` slaves into an experimental strain (`40 DA` + `10 energy`), the **Chemist** doses living slaves into a psych state (`20 energy`), the **Psychiatrist** treats a non-enslaved inmate's psyche (`10 DA`), the **Executioner** executes a prisoner for a ledger outcome (`0`), and the **Libitinarius** consumes a remains record for a funeral outcome (`0`). The Chemist's and Psychiatrist's `psychState` values feed **`applySubjectPsychologyToEncounter`**, which applies the chosen fighter's lasting state (feral `+15%` attack, serene `+8` shield, devout `+10%` max HP, lucid `+5%` attack and `+3` shield) to living player units in both arena launch paths, **before** `applyArenaCallingBoon` — so the state and a calling rank boon stack on the same show. Exact protocols, subject lists, costs, the once-per-cycle gate, the panel and the save field `officePractices`: [`docs/office-practica.md`](office-practica.md). **Wave 17:** the same five offices now stand as pickable pavilions in the 3D Imperium; each office dossier's **Open Office Practica** action lands on this Arena tab's panel — see [`docs/office-practica.md`](office-practica.md) §XI.
+
 Every calling shares the same two-action rhythm:
 
-- **Trade** — a side-effect-free preview (`arenaCallingOffer(campaign, id)`) picks the eligible stock by the calling's own rule, names it, and quotes its payout in advance. The deal is executed by `performArenaCallingTrade(campaign, id)`; it **pays once**, **grants `+8` standing**, and **writes `lastTradeCycle`**. Only the Slaver (slave) and Beastmaster (beast) deals consume the offered asset; the Breeder's beast, the Psychiatrist's patient, the Executioner's prisoners, the Eugenicist's slave and the Libitinarius's remains stay on the roster, while the Chemist consumes `20` energy and no asset.
-- **Spectacle** — the signature show is staged through the **existing arena launch paths** (never an instant roll). Only after the launch is accepted is `recordArenaCallingSpectacle(campaign, id)` called: **`+12` standing**, **`lastSpectacleCycle`**, and the spectacle counter, with **no extra calling purse** — the existing arena card's own purse, grade, crowd and death rules apply as before. The panel's `Purse {spectaclePurse} DA · Lethal` badge quotes that existing card purse from `ARENA_CALLING_SPECTACLE_PURSE`.
+- **Trade** — a side-effect-free preview (`arenaCallingOffer(campaign, id, preferredTradeAssetId?)`) picks the eligible subject by the calling's own rule, names it, and quotes its payout in advance. From Wave 14 the player may choose **any eligible subject** for the trade through the card's subject selector (see §II.1); the calling's old automatic pick is the **default** (first option) when no preference is given, and an invalid/stale preference falls back to it. The deal is executed by `performArenaCallingTrade(campaign, id, preferredTradeAssetId?)`; it **pays once**, **grants `+8` standing**, and **writes `lastTradeCycle`**. Only the Slaver (slave) and Beastmaster (beast) deals consume the offered asset; the Breeder's beast, the Psychiatrist's patient, the Executioner's prisoners, the Eugenicist's slave and the Libitinarius's remains stay on the roster, while the Chemist consumes `20` energy and no asset. Payout and detail reflect the chosen subject and the preference is never saved. Trade and spectacle preferences are **independent** (Wave 15): a trade preference never selects the spectacle fighter; the spectacle has its own `preferredSpectacleAssetId` and selector (§II.2).
+- **Spectacle** — the signature show is staged through the **existing arena launch paths** (never an instant roll). From Wave 15 the player may choose **any eligible spectacle subject** through the card's spectacle selector (§II.2); the calling's old automatic pick is the **default** (first option) when no preference is given. The chosen subject is sent strictly to the launch (see §XI): the preview falls back to the first option on an invalid/stale id, but a stale id at launch is rejected and never substituted. Only after the launch is accepted is `recordArenaCallingSpectacle(campaign, id, chosenAssetId)` called: **`+12` standing**, **`lastSpectacleCycle`**, and the spectacle counter, with **no extra calling purse** — the existing arena card's own purse, grade, crowd and death rules apply as before. The panel's `Purse {spectaclePurse} DA · Lethal` badge quotes that existing card purse from `ARENA_CALLING_SPECTACLE_PURSE`.
 
-The panel is wired in `src/components/ArenaCallingsPanel.tsx`; `PolityView` mounts it as `<ArenaCallingsPanel campaign={campaign} onTradeArenaCalling={onTradeArenaCalling} onStageArenaCalling={onStageArenaCalling} />` inside `lg:col-span-12` after both Arena columns, and `App.tsx` supplies `tradeArenaCalling` and `stageArenaCalling`. The calling state is the optional save field `arenaCallings` (see §XIV).
+The panel is wired in `src/components/ArenaCallingsPanel.tsx`; `PolityView` mounts it as `<ArenaCallingsPanel campaign={campaign} onTradeArenaCalling={onTradeArenaCalling} onStageArenaCalling={onStageArenaCalling} />` inside `lg:col-span-12` after both Arena columns, and `App.tsx` supplies `tradeArenaCalling` and `stageArenaCalling`. From Wave 14 the trade callback is `onTradeArenaCalling(id, preferredTradeAssetId?)` — `tradeArenaCalling(id: ArenaCallingId, preferredTradeAssetId?: string)` forwards the selected subject id to `performArenaCallingTrade(campaign, id, preferredTradeAssetId)`. From Wave 15 the spectacle callback is `onStageArenaCalling(id, preferredSpectacleAssetId?)` — `stageArenaCalling(id: ArenaCallingId, preferredSpectacleAssetId?: string)` computes `arenaCallingOffer(campaign, id, undefined, preferredSpectacleAssetId)` and sends the selected subject through the launch (§II.2, §XI). The calling state is the optional save field `arenaCallings` (see §XIV). Subject choices add **no save change** — they live only in the panel's local `tradeChoices` and `spectacleChoices` maps.
 
 ---
 
@@ -84,6 +86,58 @@ The ladder is `ARENA_CALLING_RANKS` — **Apprentice** at `0`, **Journeyman** at
 
 ---
 
+## II.1 Choosing the Trade Subject — Wave 14
+
+From Wave 14 the player chooses **which eligible subject** a calling trade uses. The automatic pick of Waves 12–13 remains the **default** (the first option), so a call without a preference behaves exactly as before. **There is no save change**: the choice is transient per-card UI state (`tradeChoices`), the persisted `arenaCallings` record is untouched, and the trade still locks once per cycle.
+
+**Engine helper — `arenaCallingTradeSubjects(campaign, id)`.** Returns the calling's eligible subjects as `ArenaCallingSubjectOption[]`, each `{ id, name, detail }` (`ArenaCallingSubjectOption { id: string; name: string; detail: string }`). The list is ordered exactly as the calling's default pick — the **first option is the default** — and ties break by ascending `id`. `arenaCallingOffer(campaign, id, preferredTradeAssetId?)` and `performArenaCallingTrade(campaign, id, preferredTradeAssetId?)` take an optional trailing **preferred subject id**. The offer uses that subject when its id is in that calling's eligible list; an unknown, foreign-category, consumed or stale id **falls back to the first/default** option. The preference affects the **trade only** — `assetId`, `assetName`, `payout` and `detail` reflect the chosen subject — and never the spectacle offer (the spectacle has its own independent `preferredSpectacleAssetId`, §II.2; the preference never touches `recordArenaCallingSpectacle`). `performArenaCallingTrade` forwards the preference to the offer and consumes/affects **exactly the chosen asset**: Slaver and Beastmaster remove only that one, Psychiatrist heals that one by `+12`, and Executioner/Libitinarius still count the whole roster for their payout but name the chosen record.
+
+| Calling | Eligible trade subjects | Option order (first = default) | `detail` shown in the option |
+| :--- | :--- | :--- | :--- |
+| **Breeder** | tamed beasts with `generation >= 1` | **highest `beastPower`** first, ties ascending `id` | `generation N · power P` |
+| **Beastmaster** | non-active tamed beasts (`id !== activePetId`) | **lowest `beastSalePrice`** first, ties ascending `id` | `N DA` |
+| **Slaver** | healthy non-active slaves (`health > 0`, `id !== activeSlaveId`) | **lowest `slaveValue`** first, ties ascending `id` | `appraisal N DA` |
+| **Psychiatrist** | non-enslaved asylum inmates (`!enslaved`) | **lowest `psyche`** first, ties ascending `id` | `psyche N` |
+| **Executioner** | all prisoners | **roster order** (`prisoners` order) | `war captive` |
+| **Eugenicist** | living slaves (`health > 0`) | **highest `geneticTier`**, then **highest `workRate`**, then ascending `id` | `genetic tier N · workRate W` |
+| **Libitinarius** | all remains records | **roster order** (`remains` order) | `awaiting the rites` |
+| **Chemist** | none — the trade spends `20` energy, not an asset | `[]` (empty list) | — |
+
+The Executioner fee still counts `min(prisoner count, 10)` and the Libitinarius fee still counts `min(remains count, 6)` regardless of which name is chosen; the subject only changes the named asset and the detail copy. The Chemist's trade is unaffected: `arenaCallingTradeSubjects(campaign, 'chemist')` returns `[]` and any preferred id is ignored.
+
+**Selector — `ArenaCallingsPanel.tsx`.** Each card holds a local choice map `tradeChoices` (`Partial<Record<ArenaCallingId, string>>`). It computes `subjects = arenaCallingTradeSubjects(campaign, calling.id)`, then the effective `selectedSubjectId`: the stored preference **only when it is still present in `subjects`** (`subjects.some((subject) => subject.id === preferred)`), otherwise `subjects[0]?.id`. The card previews `arenaCallingOffer(campaign, calling.id, selectedSubjectId)` so payout and detail always match the chosen subject. Only when `subjects.length > 1` does the card render a compact `<select>` above the trade button — with **`data-testid="arena-calling-trade-subject-${offer.id}"`**, **`aria-label="${definition.name} trade subject"`**, `value={selectedSubjectId ?? ''}`, options showing **`{subject.name} — {subject.detail}`** (`<option value={subject.id}>`), and **`disabled={!tradeAvailable}`**; a change writes that card's preferred id (`setTradeChoices`). When there are 0 or 1 subjects — including **Chemist**, which has no subject — **no select renders** and the compact card layout is unchanged. The trade button calls **`onTradeArenaCalling(offer.id, selectedSubjectId)`** (Chemist has no subject, so `selectedSubjectId` is `undefined`), and after a trade consumes the selected asset the offer recalculates; a stale preference left in the map is ignored and the next default takes its place.
+
+**Callback signature.** `onTradeArenaCalling: (id: ArenaCallingId, preferredTradeAssetId?: string) => void` — `PolityView` and `ArenaCallingsPanel` take the optional second argument, and `App.tsx` defines `tradeArenaCalling(id: ArenaCallingId, preferredTradeAssetId?: string)` forwarding it as `performArenaCallingTrade(campaign, id, preferredTradeAssetId)`. Calls with no preference (or `undefined`) keep the old default behaviour. The spectacle side has its own parallel callback and selector, `onStageArenaCalling(id, preferredSpectacleAssetId?)`, in §II.2.
+
+---
+
+## II.2 Choosing the Spectacle Subject — Wave 15
+
+From Wave 15 the player chooses **which eligible subject** stages a calling's spectacle. The automatic pick of Waves 12–14 remains the **default** (the first option), so a call without a preference behaves exactly as before. **There is no new save field and no save change**: the choice is transient per-card UI state (`spectacleChoices`), the persisted `arenaCallings` record is untouched, and the spectacle still locks once per cycle. Trade and spectacle choices are **independent**: `arenaCallingOffer(campaign, id, preferredTradeAssetId?, preferredSpectacleAssetId?)` has separate trailing preferences; an id from the other side is ignored, and a spectacle preference never changes the trade offer (`assetId`, `payout`, `detail` of the trade always follow the trade preference or its default).
+
+**Engine helper — `arenaCallingSpectacleSubjects(campaign, id)`.** Returns the calling's eligible spectacle subjects as `ArenaCallingSubjectOption[]`, each `{ id, name, detail }` (`ArenaCallingSubjectOption { id: string; name: string; detail: string }`), in the launcher's own default order — **the first option is the default** and the order matches the launcher's automatic fallback. `arenaCallingOffer`'s fourth argument `preferredSpectacleAssetId?: string` is applied inside each spectacle branch: an eligible preferred id wins, otherwise the existing default is used. The offer's spectacle `available`, `reason`, `assetId`, `assetName` and `detail` reflect the chosen subject. An unknown, foreign-category, consumed or stale id **falls back to the first/default** option **at preview time only** — see the strict launch rule below. The calling's rank boon depends only on standing, so it is identical whichever subject is chosen. `recordArenaCallingSpectacle(campaign, id, preferredSpectacleAssetId?)` accepts the same chosen-asset preference so the recorded briefing names the staged subject; App passes `offer.spectacle.assetId` (the exact launched subject) and still records only after a successful launch.
+
+| Calling | Eligible spectacle subjects | Option order (first = default) | `detail` shown in the option |
+| :--- | :--- | :--- | :--- |
+| **Breeder** | living tier-2+ spliced slaves (`health > 0`, `geneticTier >= 2`) | **roster order** (`slaves` order) | `genetic tier N · health H` |
+| **Eugenicist** | living tier-2+ spliced slaves (`health > 0`, `geneticTier >= 2`) | **roster order** (`slaves` order) | `genetic tier N · health H` |
+| **Slaver** | living slaves (`health > 0`; the active slave is allowed) | **highest `combatLevel`** (missing reads `1`), then **highest `health`**, then ascending `id` | `combat level N · health H` |
+| **Psychiatrist** | **all** asylum inmates (the `enslaved` flag does not exclude) | **roster order** (`asylumInmates` order) | `psyche P` |
+| **Libitinarius** | **all** asylum inmates | **roster order** (`asylumInmates` order) | `psyche P` |
+| **Executioner** | all condemned in the launcher's precedence: asylum inmates, then prisoners, then Unterkind | **asylum inmates in roster order → prisoners in roster order → Unterkind in roster order** | `asylum inmate` / `war captive` / `Unterkind` |
+| **Chemist** | all prisoners | **roster order** (`prisoners` order) | `war captive` |
+| **Beastmaster** | the **active tamed beast** only | **0 or 1 option** (`[]` when there is none) | `active beast` |
+
+`health` is the non-negative finite value the engine displays (`finiteNonNegative`); the genetic tier is floored to a non-negative integer and a missing `combatLevel` reads `1`, exactly as the option details print. The helper's order differs deliberately from the trade helper for Psychiatrist/Libitinarius (spectacles use **all inmates in roster order**, the trade lists non-enslaved inmates lowest-psyche first) and for Executioner/Chemist (spectacles use the condemned precedence / prisoners, and the Chemist's trade has no subject at all).
+
+**Selector — `ArenaCallingsPanel.tsx`.** Next to the Wave 14 `tradeChoices` map the panel holds a parallel local `spectacleChoices` (`Partial<Record<ArenaCallingId, string>>`). For each calling it computes `spectacleSubjects = arenaCallingSpectacleSubjects(campaign, calling.id)` and the effective `selectedSpectacleId`: the stored preference **only while it is still present in `spectacleSubjects`** (`spectacleSubjects.some((subject) => subject.id === preferredSpectacle)`), otherwise `spectacleSubjects[0]?.id`. The card previews `arenaCallingOffer(campaign, calling.id, selectedSubjectId, selectedSpectacleId)` so the spectacle detail, asset and availability reflect both chosen subjects. Only when `spectacleSubjects.length > 1` does the spectacle box render, above its button, a compact `<select>` with **`data-testid="arena-calling-spectacle-subject-${offer.id}"`**, **`aria-label="${definition.name} spectacle subject"`**, the label text **`Choose spectacle subject`**, `value={selectedSpectacleId ?? ''}`, options showing **`{subject.name} — {subject.detail}`** (`<option value={subject.id}>`), and **`disabled={!spectacleAvailable}`**; a change writes that card's preferred id (`setSpectacleChoices`). With 0 or 1 subjects — **Beastmaster** (usually none, at most the one active beast), a single eligible prisoner/inmate/slave, etc. — **no select renders** and the compact card layout is unchanged. The spectacle button calls **`onStageArenaCalling(offer.id, selectedSpectacleId)`**; the preview detail, purse and boon reflect the chosen fighter (the boon amount still depends only on standing). A stale preference left behind after a launch consumes or changes the roster is ignored at preview and the next default takes its place.
+
+**Callback signature.** `onStageArenaCalling: (id: ArenaCallingId, preferredSpectacleAssetId?: string) => void` — `PolityView` and `ArenaCallingsPanel` take the optional second argument, and `App.tsx` defines `stageArenaCalling(id: ArenaCallingId, preferredSpectacleAssetId?: string)`, which computes `arenaCallingOffer(campaign, id, undefined, preferredSpectacleAssetId)` and passes `offer.spectacle.assetId` to the launches (§XI). Calls with no preference (or `undefined`) keep the old default behaviour.
+
+**Preview fallback vs strict launch.** The fallback to the first option happens only when building the **offer/preview**. The launch itself is strict: `launchSpectatorBout(category, calling?, subjectId?)` accepts a third optional `subjectId`, and if an id is supplied but is not eligible for that category, App shows the no-fighter toast, returns `false` and **never substitutes another fighter** — the spectacle remains available and no standing is recorded. `stageArenaCalling` feeds it `offer.spectacle.assetId`, so a still-eligible chosen subject is passed exactly. See §XI for the per-category lookup and the own-fighter branches.
+
+---
+
 ## III. Breeder — *Vivarius*
 
 > "Sells tomorrow's bloodlines and sends the spliced progeny to the sand."
@@ -91,15 +145,15 @@ The ladder is `ARENA_CALLING_RANKS` — **Apprentice** at `0`, **Journeyman** at
 ### Stud Contract — the trade
 
 - **Eligibility:** a `tamed` beast with `generation >= 1` (a bred beast; a wild `generation 0` beast is never eligible, however strong). The active pet is **not** excluded — the stud contract does not call the beast to the sand.
-- **Selection:** the eligible beast with the **highest `beastPower(beast)`**; ties break by ascending `id`. `beastPower` is the standard arena rating `round(attack × 2 + maxHp / 4 + armor × 2 + loyalty / 5)`.
+- **Selection:** the eligible beast with the **highest `beastPower(beast)`**; ties break by ascending `id`. `beastPower` is the standard arena rating `round(attack × 2 + maxHp / 4 + armor × 2 + loyalty / 5)`. From Wave 14 this is the **default** (first option in `arenaCallingTradeSubjects`); any eligible bred beast may be chosen via the subject selector (§II.1), and a preferred id overrides the default only if that beast is eligible.
 - **Payout:** base **`20 + beastPower(beast)`** (`ARENA_CALLING_BREEDER_STUD_BASE = 20`), then the standing formula of §II. The offer's `payout` is the final amount.
 - **Effect:** the coin is added and the beast **stays** — the Stud Contract never removes a pet, changes its stats, or touches `activePetId`. The card's detail reads `Stud rights for <name>; the beast stays with you.` The trade locks for the cycle and adds `+8` standing, as for every calling.
 - **Missing stock copy:** `A tamed beast of generation 1+ is needed.`
 
 ### Ludi Monstrorum — the spectacle
 
-- **Eligibility:** the **first living tier-2+ spliced slave** found in roster order (`health > 0` and `geneticTier >= 2`). This is the same slave `launchSpectatorBout('monstrum_match', id)` selects.
-- **Launch:** the existing **Ludi Monstrorum** card, category **`monstrum_match`**, through `launchSpectatorBout('monstrum_match', id)`. It is the lethal ridicule card from the arena guide: the spliced slave is loosed against the chimeric arena horror. Existing card purse `180 DA`.
+- **Eligibility:** every **living tier-2+ spliced slave** (`health > 0` and `geneticTier >= 2`), listed by `arenaCallingSpectacleSubjects` in **roster order**. The **first option is the default** — the first such slave was what Waves 12–14 auto-selected. From Wave 15 the subject selector (§II.2) lists them all with detail `genetic tier N · health H`; a preferred id in that list wins, otherwise the first is used. `launchSpectatorBout('monstrum_match', id)` (no third argument) keeps that same default look-up.
+- **Launch:** the existing **Ludi Monstrorum** card, category **`monstrum_match`**, through `launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId)` — the chosen slave is passed as the strict third `subjectId` and is the one loosed against the chimeric arena horror. It is the lethal ridicule card from the arena guide. Existing card purse `180 DA`.
 - **Missing stock copy:** `A living tier-2+ spliced slave is needed.`
 
 ---
@@ -111,15 +165,15 @@ The ladder is `ARENA_CALLING_RANKS` — **Apprentice** at `0`, **Journeyman** at
 ### Auction Lot — the trade
 
 - **Eligibility:** a **healthy, non-active** slave — `health > 0` and `id !== activeSlaveId`. The person on duty (`activeSlaveId`) is never put under the hammer.
-- **Selection:** the **lowest-valued** eligible slave by **`slaveValue(slave)`** (appraisal `60 + round(workRate / 5) + round(health / 5)` in term-wise rounding); ties break by ascending `id`.
+- **Selection:** the **lowest-valued** eligible slave by **`slaveValue(slave)`** (appraisal `60 + round(workRate / 5) + round(health / 5)` in term-wise rounding); ties break by ascending `id`. This is the **default**; from Wave 14 any healthy non-active slave may be chosen via the subject selector (§II.1), the option detail reading `appraisal N DA`.
 - **Payout:** the offer's base is `slaveValue(slave)`. The guild pays `base + round(base × standing / 200)` — equivalently the standing formula of §II with that base. For **`origin === 'Market Auction'`** stock the final amount is then capped at **`SLAVE_MARKET_RESALE_CAP` = `59` DA**, so the Slaver's standing bonus can never lift auction-bought stock above the auction house's resale cap. Raid/transfer captives have no such cap.
 - **Effect:** the slave **leaves the roster**; the coin is added; `+8` standing; the trade locks for the cycle. The detail is `Auction <name>; the slave leaves your roster.`
 - **Missing stock copy:** `A healthy non-active slave is needed.`
 
 ### The Slave Games — the spectacle
 
-- **Eligibility and selection:** the **strongest living slave** — highest `combatLevel` (missing value treated as `1`), then highest `health`, then ascending `id`. Unlike the trade, the spectacle may take the active slave; only `health > 0` matters.
-- **Launch:** the existing **The Slave Games** card, category **`slave_ludus`**, through `launchOwnFighterBout('slave_ludus', offer.spectacle.assetId, id)` — the chosen slave faces the Murmillo Champion. It is a lethal own-fighter card. Existing card purse `80 DA`.
+- **Eligibility and selection:** every **living slave** (`health > 0`), sorted by **highest `combatLevel`** (missing value treated as `1`), then **highest `health`**, then ascending `id` (ties); the first — the **strongest living slave** — is the default. Unlike the trade, the spectacle may take the active slave; only `health > 0` matters. From Wave 15 the subject selector (§II.2) lists all of them with detail `combat level N · health H`; a preferred id in that list wins, otherwise the strongest is the default.
+- **Launch:** the existing **The Slave Games** card, category **`slave_ludus`**, through `launchOwnFighterBout('slave_ludus', offer.spectacle.assetId, id)` — the chosen slave (`offer.spectacle.assetId`, reflecting the selected spectacle subject) faces the Murmillo Champion. It is a lethal own-fighter card. Existing card purse `80 DA`.
 - **Missing stock copy:** `A living slave is needed.`
 
 ---
@@ -131,14 +185,14 @@ The ladder is `ARENA_CALLING_RANKS` — **Apprentice** at `0`, **Journeyman** at
 ### Menagerie Sale — the trade
 
 - **Eligibility:** a **non-active tamed beast** — `tamed === true` and `id !== activePetId`. The beast currently sent to the sand (`activePetId`) is protected from sale.
-- **Selection:** the **cheapest** eligible beast by **`beastSalePrice(beast)`**; ties break by ascending `id`. `beastSalePrice` is `round(costDinarii × 0.8 + beastPowerOf(beast) × 2 + (mutations?.length ?? 0) × 40)`, capped at the vat-stock resale cap of **`200` DA** for `cloneOf` beasts.
+- **Selection:** the **cheapest** eligible beast by **`beastSalePrice(beast)`**; ties break by ascending `id`. `beastSalePrice` is `round(costDinarii × 0.8 + beastPowerOf(beast) × 2 + (mutations?.length ?? 0) × 40)`, capped at the vat-stock resale cap of **`200` DA** for `cloneOf` beasts. This is the **default**; from Wave 14 any non-active tamed beast may be chosen via the subject selector (§II.1), the option detail reading `N DA`.
 - **Payout:** `guildBeastSalePrice(beast, standing)` — `beastSalePrice` plus the standing bonus `round(base × standing / 200)` (standing clamped `0–100`); for a **clone** (`cloneOf`) the final amount is capped at the **clone resale cap of `200` DA**. Equivalently: `base + round(base × standing / 200)`, then `min(200, …)` for a clone. This is the formula of §II applied to the beast's sale price, with the provenance cap intact.
 - **Effect:** the beast **leaves the roster**; the coin is added; `+8` standing; the trade locks for the cycle. The detail is `Sell <name> to a foreign menagerie; the beast leaves your roster.`
 - **Missing stock copy:** `A non-active tamed beast is needed.`
 
 ### The Beast Hunt — the spectacle
 
-- **Eligibility:** the **active tamed beast** — `id === activePetId` and `tamed === true`.
+- **Eligibility:** the **active tamed beast** — `id === activePetId` and `tamed === true` — is the only subject. `arenaCallingSpectacleSubjects(campaign, 'beastmaster')` returns **0 or 1** option (the active beast, detail `active beast`); any preferred spectacle id is ignored, because the launcher re-reads the active tamed pet. With 0/1 options **no spectacle selector renders** (§II.2).
 - **Launch:** the existing **The Beast Hunt** card, category **`beast_venatio`**, through `launchOwnFighterBout('beast_venatio', undefined, id)`; the engine re-reads the active tamed pet. It is a lethal own-fighter card: your active beast faces the wild beasts of the sand. Existing card purse `140 DA`.
 - **Missing stock copy:** `An active tamed beast is needed.`
 
@@ -153,15 +207,15 @@ The ladder is `ARENA_CALLING_RANKS` — **Apprentice** at `0`, **Journeyman** at
 ### Private Practice — the trade
 
 - **Eligibility:** a **non-enslaved asylum inmate** (`!enslaved`).
-- **Selection:** the inmate with the **lowest `psyche`**; ties break by ascending `id`.
+- **Selection:** the inmate with the **lowest `psyche`**; ties break by ascending `id`. This is the **default**; from Wave 14 any non-enslaved inmate may be chosen via the subject selector (§II.1), the option detail reading `psyche N`, and the chosen patient is the one healed.
 - **Payout:** base **`25 + floor(max(0, psyche) / 4)`** (`ARENA_CALLING_PSYCH_BASE = 25`), then the standing formula of §II. The payout is computed from the patient's psyche **before** the treatment's healing.
 - **Effect:** the patient is **not removed** — the consultation **heals `+12` psyche** (`ARENA_CALLING_PSYCH_HEAL = 12`), clamped to **`0–100`**; the coin is added; `+8` standing; the trade locks for the cycle. The healed inmate's higher psyche also raises the fee base if they are treated again later (the lowest-psyche rule moves on to the next most distressed eligible inmate first). The detail reads `Treat <name>: psyche +12, consulting fee paid by the asylum.`
 - **Missing stock copy:** `An asylum inmate is needed for a consultation.`
 
 ### Ludi Asyli — the spectacle
 
-- **Eligibility and selection:** the **first asylum inmate** in roster order (`asylumInmates[0]`), regardless of the `enslaved` flag — exactly the inmate `launchSpectatorBout('ludi_asyli')` picks.
-- **Launch:** the existing **Ludi Asyli** card, category **`ludi_asyli`**, through `launchSpectatorBout('ludi_asyli', id)`; the first inmate faces the starved wolves and the retiarius. It is lethal. Existing card purse `110 DA`.
+- **Eligibility and selection:** **all asylum inmates**, regardless of the `enslaved` flag, listed in **roster order** by `arenaCallingSpectacleSubjects` with detail `psyche P`; the **first inmate** (`asylumInmates[0]`) is the default. From Wave 15 the subject selector (§II.2) lists every inmate; a preferred id in that list wins, otherwise the first is used.
+- **Launch:** the existing **Ludi Asyli** card, category **`ludi_asyli`**, through `launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId)`; the chosen inmate faces the starved wolves and the retiarius. It is lethal. Existing card purse `110 DA`.
 - **Missing stock copy:** `An asylum inmate is needed for the Asylum Games.`
 
 ---
@@ -174,15 +228,15 @@ The ladder is `ARENA_CALLING_RANKS` — **Apprentice** at `0`, **Journeyman** at
 
 ### Deterrence Fee — the trade
 
-- **Eligibility:** **at least one war captive under your seal** — `prisoners.length > 0`. The **first prisoner** (`prisoners[0]`) is the named asset.
+- **Eligibility:** **at least one war captive under your seal** — `prisoners.length > 0`. The **first prisoner** (`prisoners[0]`) is the default named asset. From Wave 14 the subject selector (§II.1) lists **all prisoners in roster order** (`detail: 'war captive'`); choosing another only changes the named asset and detail — the payout still counts the whole roster (`min(prisoner count, 10)`).
 - **Payout:** base **`25 + 5 × min(prisoner count, 10)`** — `ARENA_CALLING_EXECUTIONER_BASE = 25`, `ARENA_CALLING_EXECUTIONER_PER_PRISONER = 5`, `ARENA_CALLING_EXECUTIONER_MAX_PRISONERS = 10` — then the standing formula of §II (standing-scaled). The whole prisoner count is counted, not just the named first prisoner.
 - **Effect:** **no prisoner is consumed** — every prisoner stays under your seal. The coin is added; `+8` standing; the trade locks for the cycle. The detail reads `Sell the deterrence of <name> and the condemned under your seal (<n> counted); no prisoner is consumed.`
 - **Missing stock copy:** `A war captive under your seal is needed.`
 
 ### Supplicium Gallinaceum — the spectacle
 
-- **Eligibility and precedence:** the condemned asset is chosen by **first asylum inmate** (`asylumInmates[0]`) → else **first prisoner** (`prisoners[0]`) → else **first Unterkind** (`unterkind[0]`). This is exactly the precedence `launchSpectatorBout('poultry_spectacle')` uses.
-- **Launch:** the existing poultry spectacle card, category **`poultry_spectacle`**, through `launchSpectatorBout('poultry_spectacle', id)`; the condemned is handed to the roosters. It is lethal. Existing card purse **`120 DA`**.
+- **Eligibility and precedence:** every condemned asset is eligible in the launcher's precedence order: **asylum inmates** (`detail: 'asylum inmate'`), then **prisoners** (`war captive`), then **Unterkind** (`Unterkind`), each in roster order. `arenaCallingSpectacleSubjects` returns that full list; its first — `asylumInmates[0]` → else `prisoners[0]` → else `unterkind[0]` — is the default, exactly matching `launchSpectatorBout('poultry_spectacle')` with no subject. From Wave 15 the subject selector (§II.2) lets any of them be chosen (for example a prisoner even when inmates exist), and the launch uses that subject's own `fighter.kind` (asylum/prisoner/Unterkind) strictly.
+- **Launch:** the existing poultry spectacle card, category **`poultry_spectacle`**, through `launchSpectatorBout('poultry_spectacle', id, offer.spectacle.assetId)`; the chosen condemned is handed to the roosters. It is lethal. Existing card purse **`120 DA`**.
 - **Missing stock copy:** `Someone condemned — an asylum inmate, captive or Unterkind — is needed.`
 
 ---
@@ -196,15 +250,15 @@ The ladder is `ARENA_CALLING_RANKS` — **Apprentice** at `0`, **Journeyman** at
 ### Pedigree Assay — the trade
 
 - **Eligibility:** a **living slave** — `health > 0`.
-- **Selection:** the slave with the **highest `geneticTier`**, then the **highest `workRate`**, then ascending `id`.
+- **Selection:** the slave with the **highest `geneticTier`**, then the **highest `workRate`**, then ascending `id`. This is the **default**; from Wave 14 any living slave may be chosen via the subject selector (§II.1), the option detail reading `genetic tier N · workRate W`.
 - **Payout:** base **`20 + 10 × geneticTier + floor(workRate / 10)`** — `ARENA_CALLING_EUGENICIST_BASE = 20`, `ARENA_CALLING_EUGENICIST_PER_TIER = 10` — then the standing formula of §II.
 - **Effect:** the slave **stays** — the assay never removes, alters or sells the slave. The coin is added; `+8` standing; the trade locks for the cycle. The detail reads `Assay <name>'s pedigree (genetic tier <tier>); the slave stays on your roster.`
 - **Missing stock copy:** `A living slave is needed for the pedigree assay.`
 
 ### Ludi Monstrorum — the spectacle
 
-- **Eligibility:** the **first living tier-2+ spliced slave** (`health > 0` and `geneticTier >= 2`) in roster order.
-- **Launch:** the existing **Ludi Monstrorum** card, category **`monstrum_match`**, through `launchSpectatorBout('monstrum_match', id)`; the perfected specimen is presented against the chimeric horror. It is lethal. Existing card purse **`180 DA`**. The category is the same one the Breeder's Ludi Monstrorum uses.
+- **Eligibility:** every **living tier-2+ spliced slave** (`health > 0` and `geneticTier >= 2`) in **roster order**; the first is the default. From Wave 15 the subject selector (§II.2) lists all of them with detail `genetic tier N · health H`; a preferred id in that list wins, otherwise the first is used.
+- **Launch:** the existing **Ludi Monstrorum** card, category **`monstrum_match`**, through `launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId)`; the chosen perfected specimen is presented against the chimeric horror. It is lethal. Existing card purse **`180 DA`**. The category is the same one the Breeder's Ludi Monstrorum uses.
 - **Missing stock copy:** `A living tier-2+ spliced slave is needed.`
 
 ---
@@ -217,15 +271,15 @@ The ladder is `ARENA_CALLING_RANKS` — **Apprentice** at `0`, **Journeyman** at
 
 ### Tincture Batch — the trade
 
-- **Eligibility:** **`energyStockpile >= 20`** (a finite, non-negative stockpile — fractional hoard-decay energy is kept, never floored; `ARENA_CALLING_CHEMIST_ENERGY = 20`). The deduction subtracts exactly `20` from the real value.
+- **Eligibility:** **`energyStockpile >= 20`** (a finite, non-negative stockpile — fractional hoard-decay energy is kept, never floored; `ARENA_CALLING_CHEMIST_ENERGY = 20`). The deduction subtracts exactly `20` from the real value. **No subject:** `arenaCallingTradeSubjects(campaign, 'chemist')` returns `[]`, any preferred id is ignored, and the card renders no selector (§II.1).
 - **Payout:** base **`35`** (`ARENA_CALLING_CHEMIST_BASE = 35`), then the standing formula of §II.
 - **Effect:** **consumes exactly `20` energy** and **no asset**; the coin is added; `+8` standing; the trade locks for the cycle. The detail reads `Distil a tincture batch from 20 energy; the energy is consumed.`
 - **Missing stock copy:** `20 energy is needed for the alembic.`
 
 ### Ludi Captivorum — the spectacle
 
-- **Eligibility and selection:** the **first prisoner** (`prisoners[0]`).
-- **Launch:** the existing **Ludi Captivorum** card, category **`captivi_arena`**, through `launchSpectatorBout('captivi_arena', id)`; the dosed prisoner is sent into the games. It is lethal. Existing card purse **`200 DA`**.
+- **Eligibility and selection:** **all prisoners** in **roster order**, detail `war captive`; the **first prisoner** (`prisoners[0]`) is the default. From Wave 15 the subject selector (§II.2) lists every prisoner; a preferred id in that list wins, otherwise the first is used.
+- **Launch:** the existing **Ludi Captivorum** card, category **`captivi_arena`**, through `launchSpectatorBout('captivi_arena', id, offer.spectacle.assetId)`; the chosen dosed prisoner is sent into the games. It is lethal. Existing card purse **`200 DA`**.
 - **Missing stock copy:** `A war captive is needed for the dosed games.`
 
 ---
@@ -238,15 +292,15 @@ The ladder is `ARENA_CALLING_RANKS` — **Apprentice** at `0`, **Journeyman** at
 
 ### Funeral Rites — the trade
 
-- **Eligibility:** **at least one remains record** — `remains.length > 0`. The **first** record (`remains[0]`) is the named asset.
+- **Eligibility:** **at least one remains record** — `remains.length > 0`. The **first** record (`remains[0]`) is the default named asset. From Wave 14 the subject selector (§II.1) lists **all remains in roster order** (`detail: 'awaiting the rites'`); choosing another only changes the named asset and detail — the payout still counts the whole roster (`min(remains count, 6)`).
 - **Payout:** base **`30 + 5 × min(remains count, 6)`** — `ARENA_CALLING_LIBITINARIUS_BASE = 30`, `ARENA_CALLING_LIBITINARIUS_PER_REMAIN = 5`, `ARENA_CALLING_LIBITINARIUS_MAX_REMAINS = 6` — then the standing formula of §II.
 - **Effect:** **no body is consumed** — the remains stay. The coin is added; `+8` standing; the trade locks for the cycle. The detail reads `Read the last rites over <name> and the unquiet dead (<n> counted); the bodies remain yours to bury.`
 - **Missing stock copy:** `A body awaiting the rites is needed.`
 
 ### Ludi Asyli — the spectacle
 
-- **Eligibility and selection:** the **first asylum inmate** (`asylumInmates[0]`) — the same asset and the same show category the Psychiatrist's Ludi Asyli uses.
-- **Launch:** the existing **Ludi Asyli** card, category **`ludi_asyli`**, through `launchSpectatorBout('ludi_asyli', id)`; the first inmate is led out with the Libitinarius at the graveside. It is lethal. Existing card purse **`110 DA`**.
+- **Eligibility and selection:** **all asylum inmates** in **roster order**, detail `psyche P`; the first (`asylumInmates[0]`) is the default — the same subject list, default asset and show category the Psychiatrist's Ludi Asyli uses. From Wave 15 the subject selector (§II.2) lists every inmate; a preferred id in that list wins, otherwise the first is used.
+- **Launch:** the existing **Ludi Asyli** card, category **`ludi_asyli`**, through `launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId)`; the chosen inmate is led out with the Libitinarius at the graveside. It is lethal. Existing card purse **`110 DA`**.
 - **Missing stock copy:** `An asylum inmate is needed for the Asylum Games.`
 
 ---
@@ -255,18 +309,20 @@ The ladder is `ARENA_CALLING_RANKS` — **Apprentice** at `0`, **Journeyman** at
 
 A calling's spectacle does not invent a new combat engine or a new purse. It maps onto a card the Amphitheatrum already knows, with that card's existing purse and settlement. **`ARENA_CALLING_SPECTACLE_PURSE` includes all eight** and mirrors the arena's `BOUT_PURSES`:
 
-| Calling | Spectacle | Category | Launch path | Asset it takes | Existing card purse |
+| Calling | Spectacle | Category | Launch path (Wave 15) | Default subject (first selector option) | Existing card purse |
 | :--- | :--- | :--- | :--- | :--- | ---: |
-| Breeder | Ludi Monstrorum | `monstrum_match` | `launchSpectatorBout('monstrum_match', id)` | first living tier-2+ spliced slave | `180 DA` |
-| Slaver | The Slave Games | `slave_ludus` | `launchOwnFighterBout('slave_ludus', assetId, id)` | strongest living slave | `80 DA` |
-| Beastmaster | The Beast Hunt | `beast_venatio` | `launchOwnFighterBout('beast_venatio', undefined, id)` | active tamed beast | `140 DA` |
-| Psychiatrist | Ludi Asyli | `ludi_asyli` | `launchSpectatorBout('ludi_asyli', id)` | first asylum inmate | `110 DA` |
-| Executioner | Supplicium Gallinaceum | `poultry_spectacle` | `launchSpectatorBout('poultry_spectacle', id)` | asylumInmates[0] > prisoners[0] > unterkind[0] | `120 DA` |
-| Eugenicist | Ludi Monstrorum | `monstrum_match` | `launchSpectatorBout('monstrum_match', id)` | first living tier-2+ spliced slave | `180 DA` |
-| Chemist | Ludi Captivorum | `captivi_arena` | `launchSpectatorBout('captivi_arena', id)` | first prisoner | `200 DA` |
-| Libitinarius | Ludi Asyli | `ludi_asyli` | `launchSpectatorBout('ludi_asyli', id)` | first asylum inmate | `110 DA` |
+| Breeder | Ludi Monstrorum | `monstrum_match` | `launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId)` | first living tier-2+ spliced slave (roster order) | `180 DA` |
+| Slaver | The Slave Games | `slave_ludus` | `launchOwnFighterBout('slave_ludus', offer.spectacle.assetId, id)` | strongest living slave | `80 DA` |
+| Beastmaster | The Beast Hunt | `beast_venatio` | `launchOwnFighterBout('beast_venatio', undefined, id)` | active tamed beast (only option) | `140 DA` |
+| Psychiatrist | Ludi Asyli | `ludi_asyli` | `launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId)` | first asylum inmate | `110 DA` |
+| Executioner | Supplicium Gallinaceum | `poultry_spectacle` | `launchSpectatorBout('poultry_spectacle', id, offer.spectacle.assetId)` | asylumInmates[0] > prisoners[0] > unterkind[0] | `120 DA` |
+| Eugenicist | Ludi Monstrorum | `monstrum_match` | `launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId)` | first living tier-2+ spliced slave (roster order) | `180 DA` |
+| Chemist | Ludi Captivorum | `captivi_arena` | `launchSpectatorBout('captivi_arena', id, offer.spectacle.assetId)` | first prisoner | `200 DA` |
+| Libitinarius | Ludi Asyli | `ludi_asyli` | `launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId)` | first asylum inmate | `110 DA` |
 
 The spectator shows enter through `launchSpectatorBout` and the own-fighter shows through `launchOwnFighterBout`. These are the same lethal shows (and the same ordinary card rewards, crowd, grade and death tolls) documented in [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md) §II.1. From Wave 13 `stageArenaCalling` also passes the calling `id` as the trailing launch argument, so the rank boon of §XIII applies to its targets before the show starts. The calling layer otherwise only gates the launch and records **standing**: `recordArenaCallingSpectacle` adds `+12` standing and nothing to the treasury, and the App calls it **only after the launch callback returns `true`** (`if (!launched) return;`, then `if (recorded.ok) setCampaign(recorded.state);`). If the launch is rejected (no fighter, stage gate, etc.) no standing is recorded and the spectacle stays available for that cycle. The calling does not remove the asset — the existing arena settlement handles any death and roster removal.
+
+**Wave 15 launch wiring.** `stageArenaCalling(id, preferredSpectacleAssetId?)` computes `arenaCallingOffer(campaign, id, undefined, preferredSpectacleAssetId)` and passes `offer.spectacle.assetId` as the third argument to the six spectator branches (`breeder`, `psychiatrist`, `executioner`, `eugenicist`, `chemist`, `libitinarius`); Slaver keeps passing its chosen asset as `fighterId` to `launchOwnFighterBout('slave_ludus', offer.spectacle.assetId, id)`; Beastmaster keeps the active-beast branch. `launchSpectatorBout(category, calling?, subjectId?)` now has a third optional **strict** `subjectId`: for `poultry_spectacle` App finds the selected id across asylum inmates, then prisoners, then Unterkind and builds the matching `fighter.kind`; for `captivi_arena` it takes the selected prisoner; for `monstrum_match` the selected living tier-2+ spliced slave; for `ludi_asyli` the selected asylum inmate. If a `subjectId` is provided but not eligible for that category, App shows its no-fighter toast and returns `false` — **no fighter is substituted** — and no calling standing is recorded. Other category branches (and non-calling callers, which pass no subject) ignore the optional subject. The preview's fallback to the first option never carries into the launch: the panel always sends its effective, currently eligible id.
 
 ---
 
@@ -276,8 +332,10 @@ The spectator shows enter through `launchSpectatorBout` and the own-fighter show
 
 Per card:
 
-- The trade box is headed **`Trade · {trade.title}`**, shows `+<payout> DA` when a payout is quoted, the offer's detail line, and a button **`data-testid="arena-calling-trade-${id}"`** labelled **`Trade · +<payout> DA`** when available or **`Trade unavailable`** when not; the button is **`disabled={!tradeAvailable}`** and its click handler starts with **`if (!tradeAvailable) return;`** before calling `onTradeArenaCalling(offer.id)`.
-- The spectacle box is headed **`Spectacle · {spectacle.title}`**, with a right-aligned **`Purse {spectaclePurse} DA · Lethal`** warning (the purse comes from `ARENA_CALLING_SPECTACLE_PURSE`, which mirrors the existing card purses for all eight callings), the detail line, the **rank boon line** of §XIII, and a button **`data-testid="arena-calling-spectacle-${id}"`** labelled **`Stage Spectacle`** or **`Spectacle unavailable`**; it is **`disabled={!spectacleAvailable}`** and its handler starts with **`if (!spectacleAvailable) return;`** before calling `onStageArenaCalling(offer.id)`.
+- The trade box is headed **`Trade · {trade.title}`**, shows `+<payout> DA` when a payout is quoted, the offer's detail line, and a button **`data-testid="arena-calling-trade-${id}"`** labelled **`Trade · +<payout> DA`** when available or **`Trade unavailable`** when not; the button is **`disabled={!tradeAvailable}`** and its click handler starts with **`if (!tradeAvailable) return;`** before calling **`onTradeArenaCalling(offer.id, selectedSubjectId)`** (the selected subject id; `undefined` for Chemist, which has no subject).
+- **Trade subject selector (Wave 14).** Only when `subjects.length > 1` the trade box renders, above the button, a compact `<select>` with **`data-testid="arena-calling-trade-subject-${offer.id}"`**, **`aria-label="${definition.name} trade subject"`**, `value={selectedSubjectId ?? ''}`, `disabled={!tradeAvailable}`, and `<option value={subject.id}>{subject.name} — {subject.detail}</option>` for every subject in `arenaCallingTradeSubjects(campaign, calling.id)` order (first = default). A change stores that card's preferred id in the local `tradeChoices` map. Zero or one subject (including **Chemist**) renders **no select**. The effective `selectedSubjectId` is the stored preference only when still in `subjects`, otherwise `subjects[0]?.id`; the offer is computed with both choices (`arenaCallingOffer(campaign, calling.id, selectedSubjectId, selectedSpectacleId)`), and a stale preference after the chosen asset is consumed falls back to the next default. The subject rules and order table are in §II.1.
+- The spectacle box is headed **`Spectacle · {spectacle.title}`**, with a right-aligned **`Purse {spectaclePurse} DA · Lethal`** warning (the purse comes from `ARENA_CALLING_SPECTACLE_PURSE`, which mirrors the existing card purses for all eight callings), the detail line, the **rank boon line** of §XIII, and a button **`data-testid="arena-calling-spectacle-${id}"`** labelled **`Stage Spectacle`** or **`Spectacle unavailable`**; it is **`disabled={!spectacleAvailable}`** and its handler starts with **`if (!spectacleAvailable) return;`** before calling **`onStageArenaCalling(offer.id, selectedSpectacleId)`**.
+- **Spectacle subject selector (Wave 15).** Only when `spectacleSubjects.length > 1` the spectacle box renders, above the button, a compact `<select>` with **`data-testid="arena-calling-spectacle-subject-${offer.id}"`**, **`aria-label="${definition.name} spectacle subject"`**, the label text **`Choose spectacle subject`**, `value={selectedSpectacleId ?? ''}`, `disabled={!spectacleAvailable}`, and `<option value={subject.id}>{subject.name} — {subject.detail}</option>` for every subject in `arenaCallingSpectacleSubjects(campaign, calling.id)` order (first = default). A change stores that card's preferred id in the local `spectacleChoices` map. Zero or one subject (e.g. **Beastmaster** with its one active beast or none, a single prisoner/inmate) renders **no select**. The effective `selectedSpectacleId` is the stored preference only while still in `spectacleSubjects` (`spectacleSubjects.some((subject) => subject.id === preferredSpectacle)`), otherwise `spectacleSubjects[0]?.id`; the offer is computed with it, and a stale preference after the chosen fighter is gone falls back to the next default at preview. The subject rules and order table are in §II.2.
 - Under the spectacle detail, the boon line is **`data-testid="arena-calling-boon-${offer.id}"`** with **`data-boon-tier={boon.tier}`** and the text `<strong>{boon.label}</strong> — {boon.detail}`. It is **always shown**, including tier `0`, where it is the unlock hint; at tier `> 0` it is tinted gold. The exact boon rules are in §XIII.
 - The spectacle button's `title` is the detail plus **`Purse {n} DA. Lethal card.`** and the boon — `` `${spectacle.detail} Purse ${spectaclePurse} DA. Lethal card. ${boon.label}: ${boon.detail}` `` — when available, otherwise the disabled **reason**; the trade button keeps the detail when available. Reasons include the gate text (Trial of Spirit / feature not unlocked), the missing-asset copy quoted in §III–§X, **`Already traded this cycle.`**, **`Already staged this cycle.`**, and the engine's runtime rejections (`That beast is no longer available.`, `That slave is no longer available.`, `That patient is no longer in the asylum.`, `That prisoner is no longer under your seal.`, `That slave is no longer available for the assay.`, `The alembic needs 20 energy.`, `Those remains are no longer awaiting the rites.`).
 - Standing is drawn as a **`role="progressbar"`** with `aria-label="<Calling> standing"`, `aria-valuemin={0}`, **`aria-valuemax={100}`**, and `aria-valuenow={progress.standing}`, above the `Standing <n>/100` line. The card only previews: it never mutates the campaign; every click is routed through the App callback to the pure engine (`performArenaCallingTrade` / `recordArenaCallingSpectacle`), with the toast showing the returned message.
@@ -330,16 +388,18 @@ Rank is no longer a title alone. When a calling stages **its own** spectacle, th
 
 ### Launch wiring
 
-`App.tsx` extends both launch callbacks with an optional trailing calling argument: `launchSpectatorBout(category, calling?)` and `launchOwnFighterBout(category, fighterId?, calling?)`. In each, immediately after `createCombatEncounter(...)` produces the encounter, a provided calling is applied (`if (calling) encounter = applyArenaCallingBoon(encounter, campaign, calling);`) before `startArenaShow` receives the combat. `stageArenaCalling(id)` passes the id for all eight:
+`App.tsx` extends both launch callbacks with an optional trailing calling argument; from Wave 15 `launchSpectatorBout` also takes an optional trailing strict subject id: `launchSpectatorBout(category, calling?, subjectId?)` and `launchOwnFighterBout(category, fighterId?, calling?)`. In each, immediately after `createCombatEncounter(...)` produces the encounter, a provided calling is applied (`if (calling) encounter = applyArenaCallingBoon(encounter, campaign, calling);`) before `startArenaShow` receives the combat. `stageArenaCalling(id, preferredSpectacleAssetId?)` computes `arenaCallingOffer(campaign, id, undefined, preferredSpectacleAssetId)` and passes the offer's chosen subject and the calling id for all eight:
 
-- breeder → `launchSpectatorBout('monstrum_match', id)`
-- psychiatrist → `launchSpectatorBout('ludi_asyli', id)`
-- executioner → `launchSpectatorBout('poultry_spectacle', id)`
-- eugenicist → `launchSpectatorBout('monstrum_match', id)`
-- chemist → `launchSpectatorBout('captivi_arena', id)`
-- libitinarius → `launchSpectatorBout('ludi_asyli', id)`
+- breeder → `launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId)`
+- psychiatrist → `launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId)`
+- executioner → `launchSpectatorBout('poultry_spectacle', id, offer.spectacle.assetId)`
+- eugenicist → `launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId)`
+- chemist → `launchSpectatorBout('captivi_arena', id, offer.spectacle.assetId)`
+- libitinarius → `launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId)`
 - beastmaster → `launchOwnFighterBout('beast_venatio', undefined, id)`
 - slaver → `launchOwnFighterBout('slave_ludus', offer.spectacle.assetId, id)`
+
+The subject id is **strict** only for the spectator categories listed in §XI (poultry finds the id in asylum inmates → prisoners → Unterkind; captivi the prisoner; monstrum the living tier-2+ slave; ludi the asylum inmate). A supplied id that is no longer eligible makes `launchSpectatorBout` show the no-fighter toast and return `false` without substituting another fighter, so standing is not recorded. A provided calling still applies the same rank boon regardless of which eligible subject was chosen — the boon amount depends on standing only.
 
 Normal arena buttons pass no calling, so their encounters keep the unchanged stats.
 
@@ -357,6 +417,8 @@ Under the spectacle detail line, `ArenaCallingsPanel.tsx` renders the boon as **
 - **Legacy and absent field:** **legacy saves load with an empty map `{}`** — no migration step, no seeded records; `arenaCallingProgressOf(campaign, id)` reads a missing record as standing `0`, trades `0`, spectacles `0`, so every calling starts at **Apprentice** and its lock is open.
 - **Offer-time tolerance:** `arenaCallingProgressOf` re-clamps the raw record (standing `0–100`, non-negative integer counters, finite non-negative cycle stamps), so even an unsanitised in-memory record cannot produce a negative payout or a lock from a corrupt cycle. `createInitialCampaign` does not seed `arenaCallings`; a calling record first appears when that calling trades or stages a spectacle.
 - **No new save fields for office callings or boons:** the same optional `arenaCallings` record carries all eight callings' standing; the five office callings add no separate office field, and the boons add no per-show persisted field.
+- **No save change for trade subject choice (Wave 14):** the preferred trade subject is transient `ArenaCallingsPanel` state (`tradeChoices`) only. Nothing about the chosen subject is written to `CampaignState`; a reload returns every card to its calling's default first option, and the trade lock/standing arithmetic is unchanged.
+- **No save change for spectacle subject choice (Wave 15):** the preferred spectacle subject is likewise transient `ArenaCallingsPanel` state (`spectacleChoices`) only — there is no new save field. Nothing about the chosen fighter is written to `CampaignState`; a reload returns every card to its calling's default first option, and the spectacle lock/standing arithmetic is unchanged. The chosen subject survives only in local panel state until the roster changes (then preview falls back), and the launch's strict id check means a stale choice can never substitute another fighter.
 
 ---
 
@@ -364,15 +426,15 @@ Under the spectacle detail line, `ArenaCallingsPanel.tsx` renders the boon as **
 
 The eight callings are **standing engines** first and coin engines second. The old market still exists, and which you use is a genuine choice:
 
-- **Stud Contract vs. doing nothing:** it consumes no beast, so it is free income once you own any tamed `generation >= 1` beast — take it every cycle the gate is open. Its size is why the Breeder rewards breeding: the payout follows the **highest** `beastPower` in the menagerie, so one champion progenitor pays more than a pen of weak stock. The only cost is the cycle lock; there is no stock trade-off.
-- **Auction Lot vs. `sellSlave` / `tradeSlave`:** the open market (`sellSlave`) pays the plain `slaveValue` appraisal at any time, for any chosen slave, with no per-cycle limit and no standing. The guild lot pays the **same appraisal plus the standing bonus** (rising to `+50%` at standing `100`) and builds `+8` standing — but it picks the **lowest-valued healthy non-active slave** for you, excludes the active slave, consumes the slave, and locks for the cycle. The **`59` DA Market Auction cap** means the guild never turns auction-bought stock into a profit; that stock still pays at most the same `59` as the open market. Reach for the lot to build standing or to clear a low-value captive, and use the open market (or foreign trade for its premium and `+2` Stability) for the rest of the pen.
-- **Menagerie Sale vs. `sellBeast` / `tradeBeast`:** the Bazaar (`sellBeast`) pays the base `beastSalePrice` with no standing, requires the active beast to be stood down first, and lets you choose the beast. The guild sale pays **`guildBeastSalePrice`** — the base plus the standing bonus — but only for the **cheapest non-active tamed beast**, never the active one, and locks the calling for the cycle. Vat-grown **clones** never fetch more than **`200` DA** through either path (foreign `tradeBeast` refuses vat-stock outright), so use the guild for the bonus on ordinary surplus and sell clones wherever the cap allows. A beast is also worth more alive than sold if it is your `activePetId`, a breeding parent, or a `beast_venatio` contender.
-- **Private Practice vs. leaving the asylum alone:** the consultation is the only calling trade that **improves** its asset — `+12` psyche, no removal, plus the fee — and the fee base rises with the patient's psyche. Treating the lowest-psyche non-enslaved inmate first spreads the healing, and a treated patient's next consultation fee base rises with their improved psyche. It does not protect anyone from the Ludi Asyli, which always takes the **first** inmate; if you intend to stage that show, know which name is first on the roster before you spend the cycle's trade.
-- **Deterrence Fee — the condemned are not consumed:** no prisoner is removed, so the fee is pure standing-building income while the prisoner count lasts; its base is largest at `10` or more prisoners (`25 + 5 × 10 = 75`) and it scales with standing. The rooster spectacle may take the first inmate, then the first prisoner, so check `asylumInmates[0]` before staging if you mean to keep a particular prisoner.
-- **Pedigree Assay — the slave stays:** the best genetic tier and work rate are the highest-paying stock, but the assay never grades the slave down or removes them. Run it to build standing without losing a breeder or worker; it pairs naturally with the Eugenicist's Ludi Monstrorum, which uses the same tier-2+ spliced stock.
-- **Tincture Batch — 20 energy for a fixed 35 base:** the only calling trade that spends a stockpiled resource rather than an asset. It pays `35` at standing `0` (up to `52` at `100`) and adds `+8` standing; weigh the `20` energy against labs and other energy sinks before taking it purely for coin, and note the Ludi Captivorum spectacle needs the first prisoner, not energy.
-- **Funeral Rites — the dead stay on the ledger:** no remains record is consumed, so the rites are safe standing-building income when the marble holds bodies; the base is highest with `6` or more records (`30 + 5 × 6 = 60`). The Libitinarius's Ludi Asyli and the Psychiatrist's both take `asylumInmates[0]`.
-- **Spectacles for standing, not for a second purse:** every calling's show is a real, **lethal** arena card, so the risk and the existing settlement belong to the arena, not to the calling. You get `+12` standing only after a successful launch. If the card's existing purse and grade are what you want, the arena's own launch buttons already offer the show; the calling's spectacle is the way to turn a show you would run anyway into standing that raises every future trade's payout.
+- **Stud Contract vs. doing nothing:** it consumes no beast, so it is free income once you own any tamed `generation >= 1` beast — take it every cycle the gate is open. Its size is why the Breeder rewards breeding: the payout follows the **highest** `beastPower` in the menagerie, so one champion progenitor pays more than a pen of weak stock. From Wave 14 the card defaults to that highest-power beast but lets you pick any other eligible bred beast (for a smaller stud fee); the only cost is the cycle lock, with no stock trade-off.
+- **Auction Lot vs. `sellSlave` / `tradeSlave`:** the open market (`sellSlave`) pays the plain `slaveValue` appraisal at any time, for any chosen slave, with no per-cycle limit and no standing. The guild lot pays the **same appraisal plus the standing bonus** (rising to `+50%` at standing `100`) and builds `+8` standing — it defaults to the **lowest-valued healthy non-active slave** (now merely the first selector option; any healthy non-active slave may be chosen), excludes the active slave, consumes the chosen slave, and locks for the cycle. The **`59` DA Market Auction cap** means the guild never turns auction-bought stock into a profit; that stock still pays at most the same `59` as the open market. Reach for the lot to build standing or to clear a low-value captive, and use the open market (or foreign trade for its premium and `+2` Stability) for the rest of the pen. The Slave Games spectacle defaults to the **strongest living slave** and from Wave 15 offers every living slave (active included) in its own selector, with detail `combat level N · health H` — the chosen slave is passed to the launch exactly, never the trade subject.
+- **Menagerie Sale vs. `sellBeast` / `tradeBeast`:** the Bazaar (`sellBeast`) pays the base `beastSalePrice` with no standing, requires the active beast to be stood down first, and lets you choose the beast. The guild sale pays **`guildBeastSalePrice`** — the base plus the standing bonus — and from Wave 14 lets you choose any **non-active tamed beast** (the default option is the **cheapest**), never the active one, and locks the calling for the cycle. Vat-grown **clones** never fetch more than **`200` DA** through either path (foreign `tradeBeast` refuses vat-stock outright), so use the guild for the bonus on ordinary surplus and sell clones wherever the cap allows. A beast is also worth more alive than sold if it is your `activePetId`, a breeding parent, or a `beast_venatio` contender.
+- **Private Practice vs. leaving the asylum alone:** the consultation is the only calling trade that **improves** its asset — `+12` psyche, no removal, plus the fee — and the fee base rises with the patient's psyche. The selector defaults to the lowest-psyche non-enslaved inmate, but any non-enslaved inmate can be chosen to spread the healing or target a specific patient, and a treated patient's next consultation fee base rises with their improved psyche. It does not protect anyone from the Ludi Asyli: that spectacle's **default** is still the **first** inmate, but from Wave 15 its own selector lists all asylum inmates (enslaved included) in roster order with detail `psyche P`, so you can choose who faces the wolves instead of relying on the roster order.
+- **Deterrence Fee — the condemned are not consumed:** no prisoner is removed, so the fee is pure standing-building income while the prisoner count lasts; its base is largest at `10` or more prisoners (`25 + 5 × 10 = 75`) and it scales with standing and counts the whole roster whichever prisoner is named (the selector lists all prisoners, default first in roster order). The rooster spectacle's default precedence is still first asylum inmate → first prisoner → first Unterkind, but from Wave 15 its selector lists every condemned in that precedence (details `asylum inmate` / `war captive` / `Unterkind`) and passes the chosen one strictly — pick a prisoner or Unterkind even when inmates exist if that is whom you mean to spend.
+- **Pedigree Assay — the slave stays:** the best genetic tier and work rate are the highest-paying stock and the default option, but the assay never grades the slave down or removes them, and the selector allows assaying any living slave. Run it to build standing without losing a breeder or worker; it pairs naturally with the Eugenicist's Ludi Monstrorum, which uses the same tier-2+ spliced stock.
+- **Tincture Batch — 20 energy for a fixed 35 base:** the only calling trade that spends a stockpiled resource rather than an asset. It pays `35` at standing `0` (up to `52` at `100`) and adds `+8` standing; weigh the `20` energy against labs and other energy sinks before taking it purely for coin, and note the Ludi Captivorum spectacle defaults to the first prisoner (from Wave 15 any prisoner is selectable, detail `war captive`), not energy.
+- **Funeral Rites — the dead stay on the ledger:** no remains record is consumed, so the rites are safe standing-building income when the marble holds bodies; the base is highest with `6` or more records (`30 + 5 × 6 = 60`). The Libitinarius's Ludi Asyli and the Psychiatrist's both default to `asylumInmates[0]` and share the same selector list of all asylum inmates (Wave 15), so either can stage whichever inmate you choose.
+- **Spectacles for standing, not for a second purse:** every calling's show is a real, **lethal** arena card, so the risk and the existing settlement belong to the arena, not to the calling. You get `+12` standing only after a successful launch. If the card's existing purse and grade are what you want, the arena's own launch buttons already offer the show; the calling's spectacle is the way to turn a show you would run anyway into standing that raises every future trade's payout. From Wave 15 you can pick the fighter for that show from every eligible subject (Beastmaster has only its one active beast), and the rank boon you bring is the same whichever subject you choose.
 
 ---
 
@@ -381,6 +443,8 @@ The eight callings are **standing engines** first and coin engines second. The o
 | Concern | Source File |
 | :--- | :--- |
 | Calling definitions, constants, offer model, trade & spectacle recording | `src/game/arenaCallings.ts` |
+| Trade subject options (`arenaCallingTradeSubjects`, `ArenaCallingSubjectOption`), preferred-subject selection | `src/game/arenaCallings.ts` |
+| Spectacle subject options (`arenaCallingSpectacleSubjects`, `ArenaCallingSubjectOption`), preferred-spectacle selection and strict launch `subjectId` | `src/game/arenaCallings.ts`, `src/App.tsx` |
 | Rank boon tier model, copy and `applyArenaCallingBoon` (`ARENA_CALLING_BOON_PER_TIER`, `ARENA_CALLING_PSYCH_SHIELD_PER_TIER`, `arenaCallingBoon`, `arenaCallingBoonTier`) | `src/game/arenaCallings.ts` |
 | Calling rank-boon parity rows | `src/game/docParityRegistry.ts`, `src/game/docParityRegistry.test.ts` |
 | Calling ids, progress and save types | `src/game/types.ts` (`ArenaCallingId`, `ArenaCallingProgress`, `ArenaCallingsState`, `CampaignState.arenaCallings`) |
@@ -393,5 +457,6 @@ The eight callings are **standing engines** first and coin engines second. The o
 | Slave appraisal & Market Auction resale cap | `src/game/slaveEconomyEngine.ts` (`slaveValue`, `SLAVE_MARKET_RESALE_CAP`) |
 | Stage gate (`polity_arena`) | `src/game/actionGating.ts`, `src/game/progressionGuide.ts` |
 | Unit verification suites | `src/game/arenaCallings.test.ts`, `src/game/arenaCallingsUi.test.ts`, `src/game/arenaDocParity.test.ts`, `src/game/docParityRegistry.test.ts` |
+| Wave 16 Office Practica — office-gated protocols, psych states & arena helper | `src/game/officePractices.ts`, `src/components/OfficePracticesPanel.tsx`, [`docs/office-practica.md`](office-practica.md) |
 
-- See also: [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/pets-and-beasts.md`](pets-and-beasts.md), [`docs/servitude-and-the-slaver.md`](servitude-and-the-slaver.md), [`docs/family-relationships.md`](family-relationships.md), [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md)
+- See also: [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/office-practica.md`](office-practica.md), [`docs/pets-and-beasts.md`](pets-and-beasts.md), [`docs/servitude-and-the-slaver.md`](servitude-and-the-slaver.md), [`docs/family-relationships.md`](family-relationships.md), [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md)

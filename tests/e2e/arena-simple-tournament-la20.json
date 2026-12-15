@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-12-15T07:38:50.511Z",
+  "swiftshader": true,
+  "totalDurationMs": 28563,
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-20",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 17: Ludus Magni defaults to a compact next-action board (details wrapper hidden with zero layout), the toggle reveals/ re-hides rivals, patron cards and honours, Arena Circuit is a closed <details>, and the quick stage button launches the same patron card show as the first stageable card",
+      "status": "passed",
+      "durationMs": 27315,
+      "error": null
+    }
+  ]
+}

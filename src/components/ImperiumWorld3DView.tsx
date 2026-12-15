@@ -12,7 +12,8 @@ import {
 } from '../game/artworkCatalog';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { getOfficeDef } from '../game/polityEngine';
-import { ActiveTheater, CampaignState, MissionType } from '../game/types';
+import { OFFICE_PRACTICE_IDS, officePracticeView } from '../game/officePractices';
+import { ActiveTheater, CampaignState, MissionType, OfficePracticeId } from '../game/types';
 import { CharacterStage3D, type CharacterStage3DProps } from './CharacterStage3D';
 import {
   ActorAnimController,
@@ -51,7 +52,8 @@ export type WorldLandmarkId =
   | 'houses'
   | 'gladiators'
   | 'rivals'
-  | 'barbarians';
+  | 'barbarians'
+  | 'offices';
 
 export interface WorldEntityMetadata {
   id: string;
@@ -65,7 +67,8 @@ export interface WorldEntityMetadata {
     | 'Houses & Citizens'
     | 'Gladiator Arena'
     | 'Rival Leader'
-    | 'Barbarian Frontier';
+    | 'Barbarian Frontier'
+    | 'Doctrinal Office';
   description: string;
   imagePath: string;
   statsLine: string;
@@ -74,7 +77,8 @@ export interface WorldEntityMetadata {
   actionTarget?:
     | { kind: 'theater'; theater: ActiveTheater }
     | { kind: 'gladiator' }
-    | { kind: 'frontier_battle'; nationId: string };
+    | { kind: 'frontier_battle'; nationId: string }
+    | { kind: 'office_practice' };
 }
 
 interface ImperiumWorld3DViewProps {
@@ -82,6 +86,7 @@ interface ImperiumWorld3DViewProps {
   onNavigateTheater: (theater: ActiveTheater) => void;
   onLaunchGladiatorGames: () => void;
   onLaunchFrontierBattle: (nationId: string, type: MissionType) => void;
+  onOpenOfficePractica?: () => void;
   onHouseholdAction?: (
     action: 'strike_spouse' | 'strike_heir' | 'beat_slave' | 'kill_pet' | 'gift_spouse' | 'tavern_spouse',
     targetId?: string
@@ -168,6 +173,78 @@ const LANDMARK_CAMERAS: Record<
   gladiators: { label: 'Gladiator Arena Fight', pos: [10.2, 6.2, 13.4], target: [10.2, 1.2, 6.2] },
   rivals: { label: 'Rival Leaders Pavilion', pos: [4.5, 4.6, 0.8], target: [10.0, 1.4, -4.5] },
   barbarians: { label: 'Barbarian Frontier', pos: [3.8, 5.2, -9.2], target: [0, 1.2, -15.6] },
+  offices: { label: 'Doctrinal Offices', pos: [0, 7.2, 13.5], target: [0, 0.4, 2.6] },
+};
+
+type OfficeGlyph = 'octahedron' | 'icosahedron' | 'sphere' | 'cone' | 'cube';
+
+/**
+ * The five playable Doctrinal Offices are physical places in the 3D Imperium:
+ * a row of labelled pavilions in the open plaza before the palace.
+ */
+const OFFICE_WORLD_META: Record<
+  OfficePracticeId,
+  {
+    name: string;
+    latin: string;
+    x: number;
+    z: number;
+    color: string;
+    colorNum: number;
+    imagePath: string;
+    glyph: OfficeGlyph;
+  }
+> = {
+  eugenicist: {
+    name: 'Eugenicist',
+    latin: 'Magister Generis',
+    x: -5.4,
+    z: 2.7,
+    color: '#7CE0C9',
+    colorNum: 0x7ce0c9,
+    imagePath: ASSET_PATHS.loreEugenicist,
+    glyph: 'octahedron',
+  },
+  chemist: {
+    name: 'Chemist',
+    latin: 'Magister Chemiae',
+    x: -2.8,
+    z: 4.0,
+    color: '#E6C7F5',
+    colorNum: 0xe6c7f5,
+    imagePath: ASSET_PATHS.loreChemistViceVaults,
+    glyph: 'icosahedron',
+  },
+  psychiatrist: {
+    name: 'Psychiatrist',
+    latin: 'Medicus Mentis',
+    x: 0,
+    z: 4.4,
+    color: '#8FB7FF',
+    colorNum: 0x8fb7ff,
+    imagePath: ASSET_PATHS.loreMedicusAnimiAsylum,
+    glyph: 'sphere',
+  },
+  executioner: {
+    name: 'Executioner',
+    latin: 'Carnifex Imperii',
+    x: 2.8,
+    z: 4.0,
+    color: '#F08E8E',
+    colorNum: 0xf08e8e,
+    imagePath: ASSET_PATHS.loreDamnatioAdBestias,
+    glyph: 'cone',
+  },
+  libitinarius: {
+    name: 'Libitinarius',
+    latin: 'Undertaker of the Marble',
+    x: 5.4,
+    z: 2.7,
+    color: '#D8B06A',
+    colorNum: 0xd8b06a,
+    imagePath: ASSET_PATHS.loreLibitinariusMortuary,
+    glyph: 'cube',
+  },
 };
 
 // The Illustrated Atlas is driven by the canonical plate catalogue in
@@ -310,6 +387,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   onNavigateTheater,
   onLaunchGladiatorGames,
   onLaunchFrontierBattle,
+  onOpenOfficePractica,
   onHouseholdAction,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -484,6 +562,44 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       position: [10.2, 0, 6.2],
       actionLabel: 'Enter the Real-Time Show',
       actionTarget: { kind: 'gladiator' },
+    });
+
+    // 5b) The five playable Doctrinal Offices — physical pavilions in the forum.
+    OFFICE_PRACTICE_IDS.forEach((officeId) => {
+      const world = OFFICE_WORLD_META[officeId];
+      const view = officePracticeView(campaign, officeId);
+      const held =
+        campaign.currentOfficeId === officeId || campaign.currentOfficeId === 'imperator';
+      const practiceState = view.usedThisCycle
+        ? 'Practised this cycle'
+        : !held
+          ? 'Office required'
+          : !view.protocols[0]?.available
+            ? 'Not ready'
+            : 'Practice ready';
+      const subjectLine =
+        view.subjects.length === 0
+          ? `No eligible ${view.targetLabel.toLowerCase()} right now.`
+          : `${view.subjects.length} eligible ${view.subjects.length === 1 ? 'subject' : 'subjects'} — ${view.subjects
+              .slice(0, 2)
+              .map((subject) => subject.name)
+              .join(', ')}${view.subjects.length > 2 ? '…' : ''}.`;
+      list.push({
+        id: `entity_office_${officeId}`,
+        name: `Office of the ${view.name}`,
+        subtitle: `${view.latin} · ${held ? 'Your Office' : 'Not currently held'}`,
+        category: 'Doctrinal Office',
+        description: `${view.blurb} ${
+          held
+            ? 'You may enter this office’s practica from the Arena tab.'
+            : `This office’s practica require holding the office of ${view.name} — or the Imperium.`
+        } ${subjectLine}`,
+        imagePath: world.imagePath,
+        statsLine: `${held ? 'Held by you' : 'Not held'} · ${practiceState} · ${view.subjects.length} eligible`,
+        position: [world.x, 0, world.z],
+        actionLabel: 'Open Office Practica',
+        actionTarget: { kind: 'office_practice' },
+      });
     });
 
     // 6) Rival Leaders Legation
@@ -1022,6 +1138,49 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     arenaGroup.add(combatPivot);
     attachPickableTo(staticPickables, arenaGroup, 'entity_gladiator_arena');
     scene.add(arenaGroup);
+
+    // ==================== 5b. DOCTRINAL OFFICES — THE FIVE PLAYABLE PAVILIONS ====================
+    OFFICE_PRACTICE_IDS.forEach((officeId) => {
+      const meta = OFFICE_WORLD_META[officeId];
+      const officeGroup = new THREE.Group();
+      officeGroup.position.set(meta.x, 0, meta.z);
+
+      const dais = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.78, 0.92, 0.16, isSoftwareGl ? 8 : 14),
+        marbleMat,
+      );
+      dais.position.y = 0.08;
+      officeGroup.add(dais);
+
+      const pedestal = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.95, 0.5), basaltMat);
+      pedestal.position.y = 0.63;
+      pedestal.castShadow = castShadow;
+      officeGroup.add(pedestal);
+
+      const band = new THREE.Mesh(
+        new THREE.TorusGeometry(0.32, 0.035, isSoftwareGl ? 4 : 6, isSoftwareGl ? 10 : 16),
+        brassMat,
+      );
+      band.rotation.x = Math.PI / 2;
+      band.position.y = 1.14;
+      officeGroup.add(band);
+
+      let glyphGeometry: THREE.BufferGeometry;
+      if (meta.glyph === 'octahedron') glyphGeometry = new THREE.OctahedronGeometry(0.3, 0);
+      else if (meta.glyph === 'icosahedron') glyphGeometry = new THREE.IcosahedronGeometry(0.3, 0);
+      else if (meta.glyph === 'sphere') glyphGeometry = new THREE.SphereGeometry(0.27, isSoftwareGl ? 8 : 14, isSoftwareGl ? 6 : 10);
+      else if (meta.glyph === 'cone') glyphGeometry = new THREE.ConeGeometry(0.28, 0.52, 4);
+      else glyphGeometry = new THREE.BoxGeometry(0.4, 0.4, 0.4);
+      const glyph = new THREE.Mesh(glyphGeometry, new THREE.MeshBasicMaterial({ color: meta.colorNum }));
+      glyph.position.y = 1.62;
+      if (meta.glyph === 'cone') glyph.rotation.y = Math.PI / 4;
+      if (meta.glyph === 'cube') glyph.rotation.set(0.55, 0.6, 0);
+      officeGroup.add(glyph);
+
+      addStaticLabel(officeGroup, meta.name, meta.color, 2.4, meta.latin);
+      attachPickableTo(staticPickables, officeGroup, `entity_office_${officeId}`);
+      scene.add(officeGroup);
+    });
 
     // ==================== 6. LEGATIO RIVALIUM PAVILION ====================
     const rivalPavilion = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.8, 0.24, 8), basaltMat);
@@ -1891,6 +2050,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       controlsRef.current.update();
       renderOnceRef.current?.();
     }
+    const heldPlayableOffice = OFFICE_PRACTICE_IDS.find(
+      (officeId) => officeId === campaign.currentOfficeId
+    );
     const landmarkEntityMap: Partial<Record<WorldLandmarkId, string>> = {
       palace: 'entity_palace_holo',
       councils: `entity_agent_${campaign.autonomousAgents[0]?.id ?? 'agent_aurelia'}`,
@@ -1899,6 +2061,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       gladiators: 'entity_gladiator_arena',
       rivals: `entity_rival_${campaign.rivalFactions[0]?.id ?? ''}`,
       barbarians: 'entity_barbarians',
+      offices: heldPlayableOffice
+        ? `entity_office_${heldPlayableOffice}`
+        : 'entity_office_eugenicist',
     };
     const targetEnt = landmarkEntityMap[id];
     if (targetEnt && worldEntities.some((e) => e.id === targetEnt)) {
@@ -1927,9 +2092,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
               <kbd className="px-1.5 py-0.5 rounded bg-[#181520] border border-[#3B322B] font-mono-num text-[10px] text-[#F5DBA0]">
                 WASD
               </kbd>{' '}
-              / Arrow keys, double-click ground to walk, or click any character, the Arena, or the
-              Frontier to inspect &amp; launch combat — the Amphitheatrum show runs in real time, the
-              Frontier in turn-based AP!
+              / Arrow keys, double-click ground to walk, or click any character, the Arena, the
+              Frontier, or a Doctrinal Office pavilion to inspect &amp; launch — the Amphitheatrum
+              show runs in real time, the Frontier in turn-based AP!
             </p>
           </div>
           <button
@@ -1960,6 +2125,43 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
               {LANDMARK_CAMERAS[lmId].label}
             </button>
           ))}
+        </div>
+
+        {/* The offices are physical places too — jump straight to a pavilion or its dossier. */}
+        <div
+          data-testid="world3d-offices"
+          className="flex flex-wrap items-center gap-1.5 border-t border-[#2E3244] pt-2"
+        >
+          <span className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">
+            Doctrinal Offices in the Forum
+          </span>
+          {OFFICE_PRACTICE_IDS.map((officeId) => {
+            const meta = OFFICE_WORLD_META[officeId];
+            const held =
+              campaign.currentOfficeId === officeId || campaign.currentOfficeId === 'imperator';
+            const selected = selectedEntityId === `entity_office_${officeId}`;
+            return (
+              <button
+                key={officeId}
+                type="button"
+                data-testid={`world3d-office-chip-${officeId}`}
+                aria-pressed={selected}
+                title={`${meta.name} — ${meta.latin}`}
+                onClick={() => {
+                  jumpToLandmark('offices');
+                  setSelectedEntityId(`entity_office_${officeId}`);
+                }}
+                className={`px-2 py-1 rounded border text-[10px] font-mono-num uppercase tracking-wider transition-colors ${
+                  selected
+                    ? 'border-[#E0B04E] bg-[#261E16]'
+                    : 'border-[#2E3244] bg-[#13141E] hover:border-[#3EE8D2]'
+                }`}
+              >
+                <span style={{ color: meta.color }}>{meta.name}</span>
+                {held ? <span className="ml-1 text-[#7CE0C9]">· Your office</span> : null}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -2115,7 +2317,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                     type="button"
                     onClick={() => {
                       const act = selectedEntity.actionTarget!;
-                      if (act.kind === 'gladiator') {
+                      if (act.kind === 'office_practice') {
+                        if (onOpenOfficePractica) onOpenOfficePractica();
+                        else onNavigateTheater('polity');
+                      } else if (act.kind === 'gladiator') {
                         onLaunchGladiatorGames();
                       } else if (act.kind === 'frontier_battle') {
                         onLaunchFrontierBattle(act.nationId, 'siege');

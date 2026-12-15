@@ -17,15 +17,16 @@ test('the Arena callings panel renders eight calling offers and disabled-reason 
   assert.ok(panel.includes('>Doctrinal Office<') || panel.includes('Doctrinal Office'));
   assert.ok(panel.includes('grid-cols-1 gap-2 xl:grid-cols-2'), 'full-width panel uses two columns on wide screens');
   assert.ok(panel.includes('ARENA_CALLINGS.map'), 'one card per calling');
-  assert.ok(panel.includes('arenaCallingOffer(campaign, calling.id)'), 'cards come from the pure offer model');
+  assert.ok(panel.includes('arenaCallingTradeSubjects(campaign, calling.id)'), 'eligible trade subjects are listed');
+  assert.ok(panel.includes('arenaCallingOffer(campaign, calling.id, selectedSubjectId, selectedSpectacleId)'), 'the offer previews the chosen trade and spectacle subjects');
   assert.match(panel, /data-testid=\{`arena-calling-trade-\$\{offer\.id\}`\}/);
   assert.match(panel, /data-testid=\{`arena-calling-spectacle-\$\{offer\.id\}`\}/);
   assert.ok(panel.includes('disabled={!tradeAvailable}'));
   assert.ok(panel.includes('disabled={!spectacleAvailable}'));
   assert.ok(panel.includes('if (!tradeAvailable) return;'));
   assert.ok(panel.includes('if (!spectacleAvailable) return;'));
-  assert.ok(panel.includes('onTradeArenaCalling(offer.id)'));
-  assert.ok(panel.includes('onStageArenaCalling(offer.id)'));
+  assert.ok(panel.includes('onTradeArenaCalling(offer.id, selectedSubjectId)'));
+  assert.ok(panel.includes('onStageArenaCalling(offer.id, selectedSpectacleId)'));
   assert.ok(panel.includes('role="progressbar"'));
   assert.ok(panel.includes('aria-valuemax={100}'));
   assert.ok(panel.includes('{progress.standing}/100'));
@@ -39,13 +40,28 @@ test('the Arena callings panel renders eight calling offers and disabled-reason 
   assert.ok(panel.includes('data-boon-tier={boon.tier}'));
   assert.ok(panel.includes('<strong>{boon.label}</strong> — {boon.detail}'));
   assert.ok(panel.includes('boon.label}: ${boon.detail}'), 'the spectacle tooltip includes the rank boon');
+  assert.match(panel, /data-testid=\{`arena-calling-trade-subject-\$\{offer\.id\}`\}/);
+  assert.ok(panel.includes('aria-label={`${definition.name} trade subject`}'));
+  assert.ok(panel.includes('{subjects.length > 1 && ('), 'single-subject and Chemist cards stay compact');
+  assert.ok(panel.includes('const [tradeChoices, setTradeChoices] = useState<Partial<Record<ArenaCallingId, string>>>({});'));
+  assert.ok(panel.includes('subjects.some((subject) => subject.id === preferred)'), 'stale choices fall back to the first eligible subject');
+  assert.ok(panel.includes('setTradeChoices((prev) => ({ ...prev, [offer.id]: event.target.value }))'));
+  assert.ok(panel.includes('selectedSubjectId = subjects.some') || panel.includes('selectedSubjectId'));
+  assert.ok(panel.includes('{subject.name} — {subject.detail}'));
+  assert.ok(panel.includes('arenaCallingSpectacleSubjects(campaign, calling.id)'), 'eligible spectacle subjects are listed');
+  assert.match(panel, /data-testid=\{`arena-calling-spectacle-subject-\$\{offer\.id\}`\}/);
+  assert.ok(panel.includes('aria-label={`${definition.name} spectacle subject`}'));
+  assert.ok(panel.includes('const [spectacleChoices, setSpectacleChoices] = useState<Partial<Record<ArenaCallingId, string>>>({});'));
+  assert.ok(panel.includes('spectacleSubjects.some((subject) => subject.id === preferredSpectacle)'));
+  assert.ok(panel.includes('setSpectacleChoices((prev) => ({ ...prev, [offer.id]: event.target.value }))'));
+  assert.ok(panel.includes('Choose spectacle subject'));
 });
 
 test('PolityView mounts the callings panel and forwards both callbacks', async () => {
   const polity = await read('components/PolityView.tsx');
   assert.ok(polity.includes("import { ArenaCallingsPanel } from './ArenaCallingsPanel';"));
-  assert.ok(polity.includes('onTradeArenaCalling: (id: ArenaCallingId) => void;'));
-  assert.ok(polity.includes('onStageArenaCalling: (id: ArenaCallingId) => void;'));
+  assert.ok(polity.includes('onTradeArenaCalling: (id: ArenaCallingId, preferredTradeAssetId?: string) => void;'));
+  assert.ok(polity.includes('onStageArenaCalling: (id: ArenaCallingId, preferredSpectacleAssetId?: string) => void;'));
   assert.ok(
     polity.includes('\n  onTradeArenaCalling,\n  onStageArenaCalling,\n'),
     'both callbacks are destructured from the PolityView props'
@@ -68,16 +84,16 @@ test('App wires all eight callings to the real arena launch paths and records st
   // Trade callback.
   assert.match(
     app,
-    /const tradeArenaCalling = useCallback\(\s*\(id: ArenaCallingId\) => \{\s*const res = performArenaCallingTrade\(campaign, id\);/
+    /const tradeArenaCalling = useCallback\(\s*\(id: ArenaCallingId, preferredTradeAssetId\?: string\) => \{\s*const res = performArenaCallingTrade\(campaign, id, preferredTradeAssetId\);/
   );
   assert.ok(app.includes('if (recorded.ok) setCampaign(recorded.state);'));
   // Spectacle mapping: each calling lands on its existing arena category.
-  assert.ok(app.includes("if (id === 'breeder') launched = launchSpectatorBout('monstrum_match', id);"));
-  assert.ok(app.includes("else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli', id);"));
-  assert.ok(app.includes("else if (id === 'executioner') launched = launchSpectatorBout('poultry_spectacle', id);"));
-  assert.ok(app.includes("else if (id === 'eugenicist') launched = launchSpectatorBout('monstrum_match', id);"));
-  assert.ok(app.includes("else if (id === 'chemist') launched = launchSpectatorBout('captivi_arena', id);"));
-  assert.ok(app.includes("else if (id === 'libitinarius') launched = launchSpectatorBout('ludi_asyli', id);"));
+  assert.ok(app.includes("if (id === 'breeder') launched = launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId);"));
+  assert.ok(app.includes("else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId);"));
+  assert.ok(app.includes("else if (id === 'executioner') launched = launchSpectatorBout('poultry_spectacle', id, offer.spectacle.assetId);"));
+  assert.ok(app.includes("else if (id === 'eugenicist') launched = launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId);"));
+  assert.ok(app.includes("else if (id === 'chemist') launched = launchSpectatorBout('captivi_arena', id, offer.spectacle.assetId);"));
+  assert.ok(app.includes("else if (id === 'libitinarius') launched = launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId);"));
   assert.ok(app.includes("else if (id === 'beastmaster') launched = launchOwnFighterBout('beast_venatio', undefined, id);"));
   assert.ok(app.includes("launched = launchOwnFighterBout('slave_ludus', offer.spectacle.assetId, id);"));
   assert.ok(app.includes('if (!launched) return;'), 'no standing when launch fails');
@@ -112,5 +128,16 @@ test('App wires all eight callings to the real arena launch paths and records st
     assert.ok(fn.includes('startArenaShow(encounter, campaign)'), `${name} starts the boosted encounter`);
   }
   assert.ok(spectatorFn.includes('calling?: ArenaCallingId'));
+  assert.ok(spectatorFn.includes('subjectId?: string'), 'spectator launch accepts a chosen subject id');
+  assert.ok(spectatorFn.includes('const hasSubject = typeof subjectId === \'string\' && subjectId.length > 0;'));
+  assert.ok(spectatorFn.includes('const selectedInmate = hasSubject'));
+  assert.ok(spectatorFn.includes('const selectedPrisoner = hasSubject'));
+  assert.ok(spectatorFn.includes('const selectedUnterkind = hasSubject'));
+  assert.ok(spectatorFn.includes('const selectedSpliced = hasSubject'));
+  assert.ok(spectatorFn.includes('hasSubject\n            ? selectedSpliced'), 'monstrum_match uses only the chosen spliced slave');
+  assert.ok(spectatorFn.includes('category === \'ludi_asyli\' && inmate'), 'ludi_asyli uses the selected inmate');
+  assert.ok(spectatorFn.includes('category === \'captivi_arena\' && prisoner'), 'captivi_arena uses the selected prisoner');
+  assert.ok(spectatorFn.includes('? selectedInmate'), 'poultry_spectacle picks the selected asylum inmate first');
+  assert.ok(spectatorFn.includes('? selectedPrisoner'), 'poultry_spectacle picks the selected prisoner');
   assert.ok(ownFn.includes('fighterId?: string,') && ownFn.includes('calling?: ArenaCallingId'));
 });

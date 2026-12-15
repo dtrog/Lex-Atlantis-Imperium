@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type {
   ArenaPatronRequest,
   ArenaRivalStyleId,
@@ -70,6 +70,7 @@ export const ArenaSeasonBoard: React.FC<ArenaSeasonBoardProps> = ({
   onStagePatron,
   onEnterFinale,
 }) => {
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const stage = deriveProgressionStage(campaign);
   if (stage === 'vetting' || stage === 'citizen') return null;
 
@@ -129,6 +130,13 @@ export const ArenaSeasonBoard: React.FC<ArenaSeasonBoardProps> = ({
     .filter((r) => r.status === 'met' || r.status === 'failed' || r.status === 'lapsed')
     .slice(-2);
   const visibleRequests = [...activeRequests, ...resolvedRequests];
+  // Compact default: a single ready action, with the full bracket behind Details.
+  const quickRequest = state.patronRequests.find(
+    (request) =>
+      request.status === 'open' &&
+      state.phase === 'programme' &&
+      campaign.cycle <= request.expiresCycle
+  );
 
   const finaleReason =
     state.phase === 'programme'
@@ -184,6 +192,66 @@ export const ArenaSeasonBoard: React.FC<ArenaSeasonBoardProps> = ({
         </p>
       </div>
 
+      {/* Compact next action and progressive disclosure — the tournament at a glance. */}
+      <div
+        data-testid="arena-season-next-action"
+        className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#3B322B] bg-[#121016] px-2.5 py-2 min-w-0"
+      >
+        <div className="min-w-0 space-y-0.5">
+          <div className="font-mono-num text-[9px] uppercase tracking-widest text-[#C89B54]">
+            Next action
+          </div>
+          <p className="text-[10px] text-[#C6BAA6] leading-snug break-words">
+            {quickRequest
+              ? `${quickRequest.patronName}'s patron card is ready for the sand.`
+              : state.phase === 'finale' && finaleOffered && finale
+                ? 'The Grand Munus is ready — the crown is one show away.'
+                : state.phase === 'programme'
+                  ? 'No patron card can be staged this round. Advance the cycle for the next offer.'
+                  : 'The season is settled. Advance the cycle to open the next tournament.'}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {quickRequest ? (
+            <button
+              type="button"
+              data-testid="arena-quick-stage"
+              onClick={() => onStagePatron(quickRequest.id)}
+              title={`Send ${quickRequest.patronName}'s card to the sand.`}
+              className={GOLD_BTN}
+            >
+              Stage {quickRequest.patronName}'s card
+            </button>
+          ) : state.phase === 'finale' && finaleOffered && finale ? (
+            <button
+              type="button"
+              data-testid="arena-quick-finale"
+              onClick={onEnterFinale}
+              title={`Enter the Grand Munus against ${finaleRival?.name ?? 'the rival champion'}.`}
+              className={GOLD_BTN}
+            >
+              Enter the Grand Munus
+            </button>
+          ) : null}
+          <button
+            type="button"
+            data-testid="arena-season-details-toggle"
+            aria-expanded={detailsOpen}
+            aria-controls="arena-season-details"
+            onClick={() => setDetailsOpen((open) => !open)}
+            className={OUTLINE_BTN}
+          >
+            {detailsOpen ? 'Hide tournament details' : 'Show tournament details'}
+          </button>
+        </div>
+      </div>
+
+      <div
+        id="arena-season-details"
+        data-testid="arena-season-details"
+        hidden={!detailsOpen}
+        className="space-y-3 min-w-0"
+      >
       {/* The four named rivals of this season */}
       <div className="space-y-1.5 min-w-0">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -429,6 +497,7 @@ export const ArenaSeasonBoard: React.FC<ArenaSeasonBoardProps> = ({
             ))}
           </ul>
         )}
+      </div>
       </div>
 
       {state.phase === 'closed' ? (

@@ -9,10 +9,12 @@ import {
   ARENA_CALLING_SPECTACLE_PURSE,
   ARENA_CALLING_STANDING_MAX,
   arenaCallingOffer,
+  arenaCallingSpectacleSubjects,
   arenaCallingBoon,
   arenaCallingBoonTier,
   arenaCallingProgressOf,
   arenaCallingRank,
+  arenaCallingTradeSubjects,
   arenaCallingTradePayout,
   applyArenaCallingBoon,
   normalizeArenaCallings,
@@ -701,4 +703,350 @@ test('office boons add their new debuffs and hybrid buffs to the right side', ()
     ]
   );
   assert.equal((combat.units[2] as { attack: number }).attack, 20, 'input remains untouched');
+});
+
+test('trade subject lists match the default pick order and expose readable details', () => {
+  const strongSlave = slave('strong_slave', { health: 95, workRate: 80, geneticTier: 2 });
+  const weakSlave = slave('weak_slave', { health: 60, workRate: 30 });
+  const activeSlave = slave('active_slave', { health: 85, workRate: 40 });
+  const strongBeast = beast('strong_beast', {
+    tamed: true,
+    generation: 2,
+    stats: { maxHp: 160, attack: 25, armor: 5, moveRange: 3 },
+  });
+  const weakBeast = beast('weak_beast', {
+    tamed: true,
+    generation: 1,
+    stats: { maxHp: 40, attack: 5, armor: 1, moveRange: 3 },
+  });
+  const activeBeast = beast('active_beast', { tamed: true, generation: 0 });
+  const lowPatient = inmate('low_patient', { psyche: 12 });
+  const calmPatient = inmate('calm_patient', { psyche: 70 });
+  const base: CampaignState = {
+    ...readyCampaign(),
+    pets: [strongBeast, weakBeast, activeBeast],
+    activePetId: 'active_beast',
+    slaves: [weakSlave, strongSlave, activeSlave],
+    activeSlaveId: 'active_slave',
+    asylumInmates: [calmPatient, lowPatient],
+    prisoners: [prisoner('p_one'), prisoner('p_two')],
+    remains: [remains('r_one'), remains('r_two')],
+  };
+
+  assert.deepEqual(
+    arenaCallingTradeSubjects(base, 'breeder').map((o) => o.id),
+    ['strong_beast', 'weak_beast'],
+    'breeder lists the best generation 1+ beast first and excludes generation 0'
+  );
+  assert.match(arenaCallingTradeSubjects(base, 'breeder')[0].detail, /generation 2 · power \d+/);
+  assert.deepEqual(
+    arenaCallingTradeSubjects(base, 'beastmaster').map((o) => o.id),
+    ['weak_beast', 'strong_beast'],
+    'beastmaster lists non-active tamed beasts cheapest first'
+  );
+  assert.equal(arenaCallingTradeSubjects(base, 'beastmaster').some((o) => o.id === 'active_beast'), false);
+  assert.deepEqual(
+    arenaCallingTradeSubjects(base, 'slaver').map((o) => o.id),
+    ['weak_slave', 'strong_slave'],
+    'slaver lists healthy non-active slaves cheapest appraisal first'
+  );
+  assert.match(arenaCallingTradeSubjects(base, 'slaver')[0].detail, /appraisal \d+ DA/);
+  assert.deepEqual(
+    arenaCallingTradeSubjects(base, 'psychiatrist').map((o) => o.id),
+    ['low_patient', 'calm_patient'],
+    'psychiatrist lists the lowest-psyche non-enslaved inmate first'
+  );
+  assert.equal(arenaCallingTradeSubjects(base, 'psychiatrist')[0].detail, 'psyche 12');
+  assert.deepEqual(
+    arenaCallingTradeSubjects(base, 'executioner').map((o) => o.id),
+    ['p_one', 'p_two'],
+    'executioner lists every prisoner in roster order'
+  );
+  assert.equal(arenaCallingTradeSubjects(base, 'executioner')[0].detail, 'war captive');
+  assert.deepEqual(
+    arenaCallingTradeSubjects(base, 'eugenicist').map((o) => o.id),
+    ['strong_slave', 'active_slave', 'weak_slave'],
+    'eugenicist lists living slaves highest genetic tier, workRate, id first'
+  );
+  assert.match(arenaCallingTradeSubjects(base, 'eugenicist')[0].detail, /genetic tier 2 · workRate 80/);
+  assert.deepEqual(
+    arenaCallingTradeSubjects(base, 'libitinarius').map((o) => o.id),
+    ['r_one', 'r_two']
+  );
+  assert.equal(arenaCallingTradeSubjects(base, 'libitinarius')[0].detail, 'awaiting the rites');
+  assert.deepEqual(arenaCallingTradeSubjects(base, 'chemist'), [], 'Chemist spends energy, not a subject');
+});
+
+test('a preferred subject overrides the default trade pick without touching the other eligible assets', () => {
+  const strongSlave = slave('strong_slave', { health: 95, workRate: 80, geneticTier: 2 });
+  const weakSlave = slave('weak_slave', { health: 60, workRate: 30 });
+  const activeSlave = slave('active_slave', { health: 85, workRate: 40 });
+  const strongBeast = beast('strong_beast', {
+    tamed: true,
+    generation: 2,
+    stats: { maxHp: 160, attack: 25, armor: 5, moveRange: 3 },
+  });
+  const weakBeast = beast('weak_beast', {
+    tamed: true,
+    generation: 1,
+    stats: { maxHp: 40, attack: 5, armor: 1, moveRange: 3 },
+  });
+  const base: CampaignState = {
+    ...readyCampaign(),
+    dinarii: 1000,
+    slaves: [weakSlave, strongSlave, activeSlave],
+    activeSlaveId: 'active_slave',
+    pets: [strongBeast, weakBeast],
+    activePetId: 'active_slave_placeholder',
+  };
+
+  // Slaver: default is the cheap weak slave; choose the high-appraisal one.
+  const slaverDefault = arenaCallingOffer(base, 'slaver');
+  assert.equal(slaverDefault.trade.assetId, 'weak_slave');
+  const slaverChosen = arenaCallingOffer(base, 'slaver', 'strong_slave');
+  assert.equal(slaverChosen.trade.assetId, 'strong_slave');
+  assert.equal(slaverChosen.trade.payout, slaveValue(strongSlave));
+  assert.equal(slaverChosen.spectacle.assetId, 'strong_slave', 'spectacle selection is independent of the trade subject');
+  const soldStrong = performArenaCallingTrade(base, 'slaver', 'strong_slave');
+  assert.equal(soldStrong.ok, true, soldStrong.message);
+  assert.deepEqual(soldStrong.state.slaves.map((s) => s.id), ['weak_slave', 'active_slave']);
+  assert.equal(soldStrong.state.dinarii, base.dinarii + slaveValue(strongSlave));
+  assert.match(soldStrong.message, /Strong|strong_slave/);
+  assert.equal(performArenaCallingTrade(base, 'slaver').state.slaves.some((s) => s.id === 'weak_slave'), false, 'no preference still sells the default');
+  assert.equal(performArenaCallingTrade(base, 'slaver', 'active_slave').state.dinarii > base.dinarii, true, 'an ineligible active slave id falls back to the default');
+  assert.equal(arenaCallingOffer(base, 'slaver', 'p_not_a_slave').trade.assetId, 'weak_slave', 'foreign ids fall back too');
+
+  // Beastmaster: choose the pricier non-active beast instead of the cheapest.
+  const beastChosen = arenaCallingOffer(base, 'beastmaster', 'strong_beast');
+  assert.equal(beastChosen.trade.assetId, 'strong_beast');
+  const soldBeast = performArenaCallingTrade(base, 'beastmaster', 'strong_beast');
+  assert.deepEqual(soldBeast.state.pets.map((b) => b.id), ['weak_beast']);
+  assert.equal(soldBeast.state.dinarii, base.dinarii + beastChosen.trade.payout!);
+
+  // Breeder: choose the weaker bred beast for its stud contract; the default is unchanged.
+  const studChosen = arenaCallingOffer(base, 'breeder', 'weak_beast');
+  assert.equal(studChosen.trade.assetId, 'weak_beast');
+  assert.equal(studChosen.trade.payout, 20 + beastPower(weakBeast));
+  assert.equal(arenaCallingOffer(base, 'breeder').trade.assetId, 'strong_beast');
+  const stud = performArenaCallingTrade(base, 'breeder', 'weak_beast');
+  assert.equal(stud.ok, true, stud.message);
+  assert.equal(stud.state.pets.length, 2, 'the stud contract keeps both beasts');
+
+  // Eugenicist: assay the cheaper tier-0 slave rather than the default tier-2 specimen.
+  const assay = performArenaCallingTrade(base, 'eugenicist', 'weak_slave');
+  assert.equal(assay.ok, true, assay.message);
+  assert.equal(assay.state.dinarii, base.dinarii + (20 + Math.floor(30 / 10)));
+  assert.equal(assay.state.slaves.length, 3, 'the assay keeps every slave');
+});
+
+test('preferred prisoner, remains and patient choices are honoured; Chemist ignores preferences', () => {
+  const patientLow = inmate('low', { name: 'Low Livia', psyche: 12 });
+  const patientCalm = inmate('calm', { name: 'Calm Corvus', psyche: 70 });
+  const base: CampaignState = {
+    ...readyCampaign(),
+    dinarii: 1000,
+    prisoners: [prisoner('p1', { name: 'First Prisoner' }), prisoner('p2', { name: 'Second Prisoner' })],
+    remains: [remains('r1', { name: 'First Remains' }), remains('r2', { name: 'Second Remains' })],
+    asylumInmates: [patientLow, patientCalm],
+    energyStockpile: 100,
+  };
+
+  const executioner = performArenaCallingTrade(base, 'executioner', 'p2');
+  assert.equal(executioner.ok, true, executioner.message);
+  assert.match(executioner.message, /Second Prisoner/);
+  assert.equal(executioner.state.prisoners.length, 2);
+  const executionerOffer = arenaCallingOffer(base, 'executioner', 'p2');
+  assert.equal(executionerOffer.trade.assetId, 'p2');
+  assert.equal(executionerOffer.trade.payout, 25 + 5 * 2, 'payout counts all prisoners, independent of the named subject');
+
+  const libitinarius = performArenaCallingTrade(base, 'libitinarius', 'r2');
+  assert.equal(libitinarius.ok, true, libitinarius.message);
+  assert.match(libitinarius.message, /Second Remains/);
+  assert.equal(libitinarius.state.remains?.length, 2);
+  assert.equal(arenaCallingOffer(base, 'libitinarius', 'r2').trade.assetId, 'r2');
+
+  const calmOffer = arenaCallingOffer(base, 'psychiatrist', 'calm');
+  assert.equal(calmOffer.trade.assetId, 'calm');
+  assert.equal(calmOffer.trade.payout, 25 + Math.floor(70 / 4));
+  const treated = performArenaCallingTrade(base, 'psychiatrist', 'calm');
+  assert.equal(treated.ok, true, treated.message);
+  assert.equal(treated.state.asylumInmates.find((p) => p.id === 'calm')!.psyche, 82);
+  assert.equal(treated.state.asylumInmates.find((p) => p.id === 'low')!.psyche, 12, 'the default patient is not touched');
+  assert.equal(treated.state.dinarii, base.dinarii + calmOffer.trade.payout!);
+
+  const chem = arenaCallingOffer(base, 'chemist', 'p2');
+  assert.equal(chem.trade.assetId, undefined);
+  assert.equal(chem.trade.payout, 35);
+  const tincture = performArenaCallingTrade(base, 'chemist', 'p2');
+  assert.equal(tincture.ok, true, tincture.message);
+  assert.equal(tincture.state.energyStockpile, 80);
+  assert.equal(tincture.state.prisoners.length, 2);
+});
+
+test('spectacle subject lists follow each launcher’s default precedence and readable details', () => {
+  const veteran = slave('slave_vet', {
+    health: 80,
+    geneticTier: 2,
+    combatLevel: 3,
+  });
+  const rookie = slave('slave_rookie', {
+    health: 60,
+    geneticTier: 2,
+    combatLevel: 1,
+  });
+  const patient = slave('slave_patient', { health: 95, geneticTier: 0, combatLevel: 2 });
+  const calm = inmate('calm', { psyche: 70 });
+  const low = inmate('low', { psyche: 12 });
+  const child = { id: 'under_one', name: 'Unterkind One', ageCycles: 4, brand: 'Unterkind' as const };
+  const active = beast('active_beast', { tamed: true });
+  const base: CampaignState = {
+    ...readyCampaign(),
+    pets: [active, beast('other_beast', { tamed: true })],
+    activePetId: 'active_beast',
+    slaves: [veteran, rookie, patient],
+    asylumInmates: [calm, low],
+    prisoners: [prisoner('p1'), prisoner('p2')],
+    unterkind: [child],
+  };
+  assert.deepEqual(
+    arenaCallingSpectacleSubjects(base, 'breeder').map((o) => o.id),
+    ['slave_vet', 'slave_rookie'],
+    'breeder lists living tier-2+ slaves in roster order'
+  );
+  assert.deepEqual(
+    arenaCallingSpectacleSubjects(base, 'eugenicist').map((o) => o.id),
+    ['slave_vet', 'slave_rookie']
+  );
+  assert.equal(arenaCallingSpectacleSubjects(base, 'breeder')[0].detail, 'genetic tier 2 · health 80');
+  assert.deepEqual(
+    arenaCallingSpectacleSubjects(base, 'slaver').map((o) => o.id),
+    ['slave_vet', 'slave_patient', 'slave_rookie'],
+    'slaver sorts living slaves by combatLevel then health then id'
+  );
+  assert.equal(arenaCallingSpectacleSubjects(base, 'slaver')[0].detail, 'combat level 3 · health 80');
+  assert.deepEqual(
+    arenaCallingSpectacleSubjects(base, 'psychiatrist').map((o) => o.id),
+    ['calm', 'low'],
+    'asylum spectacles keep roster order, not lowest-psyche first'
+  );
+  assert.equal(arenaCallingSpectacleSubjects(base, 'psychiatrist')[0].detail, 'psyche 70');
+  assert.deepEqual(
+    arenaCallingSpectacleSubjects(base, 'libitinarius').map((o) => o.id),
+    ['calm', 'low']
+  );
+  assert.deepEqual(
+    arenaCallingSpectacleSubjects(base, 'executioner').map((o) => [o.id, o.detail]),
+    [
+      ['calm', 'asylum inmate'],
+      ['low', 'asylum inmate'],
+      ['p1', 'war captive'],
+      ['p2', 'war captive'],
+      ['under_one', 'Unterkind'],
+    ],
+    'executioner keeps launcher precedence: inmates, then prisoners, then Unterkind'
+  );
+  assert.deepEqual(
+    arenaCallingSpectacleSubjects(base, 'chemist').map((o) => [o.id, o.detail]),
+    [
+      ['p1', 'war captive'],
+      ['p2', 'war captive'],
+    ]
+  );
+  assert.deepEqual(arenaCallingSpectacleSubjects(base, 'beastmaster'), [
+    { id: 'active_beast', name: 'Beast active_beast', detail: 'active beast' },
+  ]);
+  assert.deepEqual(arenaCallingSpectacleSubjects({ ...base, pets: [] }, 'beastmaster'), []);
+});
+
+test('a preferred spectacle subject overrides only that calling’s show pick; invalid ids fall back', () => {
+  const veteran = slave('slave_vet', { health: 80, geneticTier: 2, combatLevel: 3 });
+  const rookie = slave('slave_rookie', { health: 60, geneticTier: 2, combatLevel: 1 });
+  const activeSlave = slave('active_slave', { health: 85, workRate: 40 });
+  const calm = inmate('calm', { name: 'Calm Corvus', psyche: 70 });
+  const low = inmate('low', { name: 'Low Livia', psyche: 12 });
+  const base: CampaignState = {
+    ...readyCampaign(),
+    slaves: [veteran, rookie, activeSlave],
+    activeSlaveId: 'active_slave',
+    asylumInmates: [calm, low],
+    prisoners: [prisoner('p1', { name: 'First Prisoner' }), prisoner('p2', { name: 'Second Prisoner' })],
+    unterkind: [{ id: 'under_one', name: 'Unterkind One', ageCycles: 4, brand: 'Unterkind' as const }],
+  };
+
+  // Breeder & Eugenicist share Ludi Monstrorum: choose the second spliced slave.
+  for (const id of ['breeder', 'eugenicist'] as const) {
+    const chosen = arenaCallingOffer(base, id, undefined, 'slave_rookie');
+    assert.equal(chosen.spectacle.assetId, 'slave_rookie');
+    assert.equal(chosen.spectacle.available, true);
+    assert.match(chosen.spectacle.detail, /Rookie|slave_rookie|Slave slave_rookie/);
+    assert.equal(arenaCallingOffer(base, id).spectacle.assetId, 'slave_vet', 'default remains the first spliced slave');
+  }
+  // Slaver: default is the strongest; choose the rookie instead, without changing the trade default.
+  const slaverChosen = arenaCallingOffer(base, 'slaver', undefined, 'slave_rookie');
+  assert.equal(slaverChosen.spectacle.assetId, 'slave_rookie');
+  assert.equal(slaverChosen.trade.assetId, 'slave_rookie', 'slaver trade default is unaffected by the spectacle preference (both lowest appraised)');
+  const slaverTradeChosen = arenaCallingOffer(base, 'slaver', 'slave_vet', 'slave_rookie');
+  assert.equal(slaverTradeChosen.trade.assetId, 'slave_vet', 'trade preference selects veteran');
+  assert.equal(slaverTradeChosen.spectacle.assetId, 'slave_rookie', 'spectacle preference selects rookie');
+  // Psychiatrist & Libitinarius share Ludi Asyli: default first inmate, choose the second.
+  for (const id of ['psychiatrist', 'libitinarius'] as const) {
+    assert.equal(arenaCallingOffer(base, id).spectacle.assetId, 'calm');
+    const chosen = arenaCallingOffer(base, id, undefined, 'low');
+    assert.equal(chosen.spectacle.assetId, 'low');
+    assert.match(chosen.spectacle.detail, /Low Livia/);
+    assert.equal(arenaCallingOffer(base, id, undefined, 'p2').spectacle.assetId, 'calm', 'foreign ids fall back to the default');
+  }
+  // Executioner can pick a prisoner even when an inmate would be the default; Chemist picks any prisoner.
+  assert.equal(arenaCallingOffer(base, 'executioner').spectacle.assetId, 'calm');
+  assert.equal(arenaCallingOffer(base, 'executioner', undefined, 'p2').spectacle.assetId, 'p2');
+  assert.match(arenaCallingOffer(base, 'executioner', undefined, 'p2').spectacle.detail, /Second Prisoner/);
+  assert.equal(arenaCallingOffer(base, 'chemist').spectacle.assetId, 'p1');
+  assert.equal(arenaCallingOffer(base, 'chemist', undefined, 'p2').spectacle.assetId, 'p2');
+  assert.equal(arenaCallingOffer(base, 'chemist', undefined, 'nobody').spectacle.assetId, 'p1');
+  // Single-option Beastmaster ignores any foreign spectacle preference.
+  const beastBase: CampaignState = {
+    ...base,
+    pets: [beast('active_beast', { tamed: true }), beast('other_beast', { tamed: true })],
+    activePetId: 'active_beast',
+  };
+  assert.equal(arenaCallingOffer(beastBase, 'beastmaster', undefined, 'other_beast').spectacle.assetId, 'active_beast');
+  // Recording a spectacle still only cares about availability.
+  const recorded = recordArenaCallingSpectacle(base, 'slaver');
+  assert.equal(recorded.ok, true, recorded.message);
+});
+
+test('recording a spectacle names the chosen subject and rank boons do not depend on that choice', () => {
+  const veteran = slave('slave_vet', { name: 'Veteran Livia', health: 80, geneticTier: 2 });
+  const rookie = slave('slave_rookie', { name: 'Rookie Corvus', health: 60, geneticTier: 2 });
+  const base: CampaignState = {
+    ...readyCampaign(),
+    slaves: [veteran, rookie],
+    arenaCallings: { breeder: { standing: 24, trades: 0, spectacles: 0 } },
+  };
+  const chosen = recordArenaCallingSpectacle(base, 'breeder', 'slave_rookie');
+  assert.equal(chosen.ok, true, chosen.message);
+  assert.match(chosen.message, /Rookie Corvus/);
+  assert.equal(chosen.message.includes('Veteran Livia'), false, 'the briefing no longer names the default subject');
+  assert.match(chosen.state.markusBriefing ?? '', /Rookie Corvus/);
+  assert.equal(arenaCallingProgressOf(chosen.state, 'breeder').standing, 36);
+  const defaulted = recordArenaCallingSpectacle(base, 'breeder');
+  assert.match(defaulted.message, /Veteran Livia/);
+
+  const combat = {
+    units: [
+      { id: 'hero', faction: 'player', hp: 100, maxHp: 100, attack: 20, shield: 0 },
+      { id: 'enemy', faction: 'enemy', hp: 100, maxHp: 100, attack: 20, shield: 0 },
+    ],
+  } as unknown as CombatState;
+  const withRank: CampaignState = {
+    ...base,
+    arenaCallings: { breeder: { standing: 60, trades: 0, spectacles: 0 } },
+  };
+  const rankA = applyArenaCallingBoon(combat, withRank, 'breeder');
+  const offerA = arenaCallingOffer(withRank, 'breeder', undefined, 'slave_vet');
+  const offerB = arenaCallingOffer(withRank, 'breeder', undefined, 'slave_rookie');
+  assert.notEqual(offerA.spectacle.assetId, offerB.spectacle.assetId);
+  assert.deepEqual(offerA.boon, offerB.boon, 'the rank boon is identical whichever subject is staged');
+  const rankB = applyArenaCallingBoon(combat, withRank, 'breeder');
+  assert.deepEqual(rankA.units, rankB.units, 'applying the boon is subject-independent');
 });

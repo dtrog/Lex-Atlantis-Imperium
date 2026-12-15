@@ -1,6 +1,7 @@
 import { canLaunchCombatMission } from './actionGating';
 import { LUCK_NEUTRAL, luckOf } from './attributes';
 import { normalizeArenaCallings } from './arenaCallings';
+import { normalizeOfficePractices } from './officePractices';
 import { LEGACY_SLAVE_SLOT_BASE } from './slaveIdentity';
 import { normalizeArenaRecord } from './arenaCircuitEngine';
 import { normalizeArenaSeason } from './arenaSeason';
@@ -1100,6 +1101,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   undertakerStigma: (value) => finiteNumber(value, 0),
   warProfessionals: (value) => objectArray(value),
   arenaCallings: (value) => normalizeArenaCallings(value),
+  officePractices: (value) => normalizeOfficePractices(value),
   unterkind: (value) => objectArray(value),
   apotheosis: (value) => {
     const raw = isRawRecord(value) ? value : {};

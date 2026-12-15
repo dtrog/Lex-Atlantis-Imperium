@@ -1,0 +1,64 @@
+{
+  "timestamp": "2026-12-15T07:57:43.320Z",
+  "swiftshader": true,
+  "totalDurationMs": 157946,
+  "total": 4,
+  "passed": 4,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 4,
+      "passed": 4,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 4,
+      "passed": 4,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-01",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Gladiator Games opens a watch-only real-time show: fighter rail, live book, auto clock, crowd HUD and a wager placeable before the first fall",
+      "status": "passed",
+      "durationMs": 27257,
+      "error": null
+    },
+    {
+      "id": "LA-05",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Ludus Magni: patron card launches a stipulated rival bout; terminal-victory autosave settles onto the board once",
+      "status": "passed",
+      "durationMs": 72593,
+      "error": null
+    },
+    {
+      "id": "LA-06",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "The Live Book: choose side + stake, ticket appears and persists in the autosave, then settles on the next fall",
+      "status": "passed",
+      "durationMs": 27452,
+      "error": null
+    },
+    {
+      "id": "LA-07",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Fight Plan: choose before the first fall, persisted to the autosave, the Action camera is armed, and the first fall seals all four plans",
+      "status": "passed",
+      "durationMs": 27579,
+      "error": null
+    }
+  ]
+}

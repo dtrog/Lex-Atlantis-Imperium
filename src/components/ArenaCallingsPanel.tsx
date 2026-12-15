@@ -1,15 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { ArenaCallingId, CampaignState } from '../game/types';
 import {
   ARENA_CALLINGS,
   ARENA_CALLING_SPECTACLE_PURSE,
   arenaCallingOffer,
+  arenaCallingSpectacleSubjects,
+  arenaCallingTradeSubjects,
 } from '../game/arenaCallings';
 
 interface ArenaCallingsPanelProps {
   campaign: CampaignState;
-  onTradeArenaCalling: (id: ArenaCallingId) => void;
-  onStageArenaCalling: (id: ArenaCallingId) => void;
+  onTradeArenaCalling: (id: ArenaCallingId, preferredTradeAssetId?: string) => void;
+  onStageArenaCalling: (id: ArenaCallingId, preferredSpectacleAssetId?: string) => void;
 }
 
 /**
@@ -23,7 +25,27 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
   onTradeArenaCalling,
   onStageArenaCalling,
 }) => {
-  const offers = ARENA_CALLINGS.map((calling) => arenaCallingOffer(campaign, calling.id));
+  const [tradeChoices, setTradeChoices] = useState<Partial<Record<ArenaCallingId, string>>>({});
+  const [spectacleChoices, setSpectacleChoices] = useState<Partial<Record<ArenaCallingId, string>>>({});
+  const offers = ARENA_CALLINGS.map((calling) => {
+    const subjects = arenaCallingTradeSubjects(campaign, calling.id);
+    const preferred = tradeChoices[calling.id];
+    const selectedSubjectId = subjects.some((subject) => subject.id === preferred)
+      ? preferred
+      : subjects[0]?.id;
+    const spectacleSubjects = arenaCallingSpectacleSubjects(campaign, calling.id);
+    const preferredSpectacle = spectacleChoices[calling.id];
+    const selectedSpectacleId = spectacleSubjects.some((subject) => subject.id === preferredSpectacle)
+      ? preferredSpectacle
+      : spectacleSubjects[0]?.id;
+    return {
+      offer: arenaCallingOffer(campaign, calling.id, selectedSubjectId, selectedSpectacleId),
+      subjects,
+      selectedSubjectId,
+      spectacleSubjects,
+      selectedSpectacleId,
+    };
+  });
   if (offers.length === 0) return null;
 
   return (
@@ -56,7 +78,7 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
       </p>
 
       <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
-        {offers.map((offer) => {
+        {offers.map(({ offer, subjects, selectedSubjectId, spectacleSubjects, selectedSpectacleId }) => {
           const { definition, progress, trade, spectacle, boon } = offer;
           const tradeAvailable = trade.available;
           const spectacleAvailable = spectacle.available;
@@ -135,6 +157,27 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
                 <p className="font-mono-num text-[9px] leading-snug text-[#C6BAA6]">
                   {trade.detail}
                 </p>
+                {subjects.length > 1 && (
+                  <label className="block space-y-0.5 font-mono-num text-[8px] uppercase tracking-wider text-[#8E8476]">
+                    Choose subject
+                    <select
+                      data-testid={`arena-calling-trade-subject-${offer.id}`}
+                      aria-label={`${definition.name} trade subject`}
+                      value={selectedSubjectId ?? ''}
+                      disabled={!tradeAvailable}
+                      onChange={(event) =>
+                        setTradeChoices((prev) => ({ ...prev, [offer.id]: event.target.value }))
+                      }
+                      className="w-full rounded border border-[#3B322B] bg-[#0D0B10] px-1.5 py-1 font-mono-num text-[9px] normal-case tracking-normal text-[#EAE1D0]"
+                    >
+                      {subjects.map((subject) => (
+                        <option key={subject.id} value={subject.id}>
+                          {subject.name} — {subject.detail}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <button
                   type="button"
                   data-testid={`arena-calling-trade-${offer.id}`}
@@ -142,7 +185,7 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
                   title={tradeAvailable ? trade.detail : trade.reason}
                   onClick={() => {
                     if (!tradeAvailable) return;
-                    onTradeArenaCalling(offer.id);
+                    onTradeArenaCalling(offer.id, selectedSubjectId);
                   }}
                   className="w-full rounded border border-[#6E5327] bg-[#241B14] px-2 py-1 font-display text-[9px] font-bold uppercase tracking-wider text-[#F5DBA0] hover:bg-[#332515] disabled:cursor-not-allowed disabled:opacity-45"
                 >
@@ -162,6 +205,27 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
                 <p className="font-mono-num text-[9px] leading-snug text-[#C6BAA6]">
                   {spectacle.detail}
                 </p>
+                {spectacleSubjects.length > 1 && (
+                  <label className="block space-y-0.5 font-mono-num text-[8px] uppercase tracking-wider text-[#8E8476]">
+                    Choose spectacle subject
+                    <select
+                      data-testid={`arena-calling-spectacle-subject-${offer.id}`}
+                      aria-label={`${definition.name} spectacle subject`}
+                      value={selectedSpectacleId ?? ''}
+                      disabled={!spectacleAvailable}
+                      onChange={(event) =>
+                        setSpectacleChoices((prev) => ({ ...prev, [offer.id]: event.target.value }))
+                      }
+                      className="w-full rounded border border-[#3B322B] bg-[#0D0B10] px-1.5 py-1 font-mono-num text-[9px] normal-case tracking-normal text-[#EAE1D0]"
+                    >
+                      {spectacleSubjects.map((subject) => (
+                        <option key={subject.id} value={subject.id}>
+                          {subject.name} — {subject.detail}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <div
                   data-testid={`arena-calling-boon-${offer.id}`}
                   data-boon-tier={boon.tier}
@@ -182,7 +246,7 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
                   }
                   onClick={() => {
                     if (!spectacleAvailable) return;
-                    onStageArenaCalling(offer.id);
+                    onStageArenaCalling(offer.id, selectedSpectacleId);
                   }}
                   className="w-full rounded border border-[#5C3A78] bg-[#1C1328] px-2 py-1 font-display text-[9px] font-bold uppercase tracking-wider text-[#E6C7F5] hover:bg-[#271A36] disabled:cursor-not-allowed disabled:opacity-45"
                 >

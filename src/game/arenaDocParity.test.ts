@@ -905,3 +905,109 @@ test('the Wave 12 Eight Callings cross-link in the arena guide points at the own
   assert.ok(section.includes('polity_arena'), 'the section restates the stage gate');
   assert.ok(section.includes('lg:col-span-12'), 'the section restates the full-width panel placement');
 });
+
+test('the Wave 14 trade-subject paragraph in the arena guide points at the owner guide', () => {
+  const start = DOC.indexOf('**Trade subjects (Wave 14).**');
+  assert.ok(start >= 0, 'the Wave 14 trade-subject paragraph exists in the arena guide');
+  const lineEnd = DOC.indexOf('\n', start);
+  const section = DOC.slice(start, lineEnd < 0 ? undefined : lineEnd);
+  for (const calling of ARENA_CALLINGS) {
+    assert.ok(section.includes(calling.name), `the paragraph names ${calling.name}`);
+  }
+  for (const token of [
+    'arenaCallingTradeSubjects(campaign, id)',
+    'preferredTradeAssetId',
+    'arenaCallingOffer(campaign, id, preferredTradeAssetId?)',
+    'performArenaCallingTrade(campaign, id, preferredTradeAssetId?)',
+    'falls back to the first/default option',
+    'arena-calling-trade-subject-<id>',
+    'onTradeArenaCalling(offer.id, selectedSubjectId)',
+    'no save change',
+    'the Wave 15 spectacle selector below completes the pair',
+    'docs/arena-callings.md',
+    '§II.1',
+  ]) {
+    assert.ok(section.includes(token), `the Wave 14 paragraph includes ${JSON.stringify(token)}`);
+  }
+  assert.ok(section.includes('Chemist has no subject'), 'the paragraph records the Chemist exception');
+});
+
+test('the Wave 15 spectacle-subject paragraph in the arena guide points at the owner guide', () => {
+  const start = DOC.indexOf('**Spectacle subjects (Wave 15).**');
+  assert.ok(start >= 0, 'the Wave 15 spectacle-subject paragraph exists in the arena guide');
+  const lineEnd = DOC.indexOf('\n', start);
+  const section = DOC.slice(start, lineEnd < 0 ? undefined : lineEnd);
+  for (const calling of ARENA_CALLINGS) {
+    assert.ok(section.includes(calling.name), `the paragraph names ${calling.name}`);
+  }
+  for (const token of [
+    'arenaCallingSpectacleSubjects(campaign, id)',
+    'preferredSpectacleAssetId',
+    'arenaCallingOffer(campaign, id, preferredTradeAssetId?, preferredSpectacleAssetId?)',
+    'preview only',
+    'trade and spectacle preferences are independent',
+    '`genetic tier N · health H`',
+    '`combat level N · health H`',
+    '`psyche P`',
+    '`asylum inmate`',
+    '`war captive`',
+    '`Unterkind`',
+    '`active beast`',
+    'launchSpectatorBout(category, calling?, subjectId?)',
+    "launchSpectatorBout('poultry_spectacle', id, offer.spectacle.assetId)",
+    "launchSpectatorBout('captivi_arena', id, offer.spectacle.assetId)",
+    "launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId)",
+    "launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId)",
+    "launchOwnFighterBout('slave_ludus', offer.spectacle.assetId, id)",
+    'never substituting another fighter',
+    'stageArenaCalling(id, preferredSpectacleAssetId?)',
+    'arenaCallingOffer(campaign, id, undefined, preferredSpectacleAssetId)',
+    'arena-calling-spectacle-subject-<id>',
+    'Choose spectacle subject',
+    'spectacleChoices',
+    'onStageArenaCalling(offer.id, selectedSpectacleId)',
+    'no new save field',
+    'docs/arena-callings.md',
+    '§II.2',
+  ]) {
+    assert.ok(section.includes(token), `the Wave 15 paragraph includes ${JSON.stringify(token)}`);
+  }
+});
+
+test('the Wave 16 office-practica paragraph in the arena guide points at the owner guide', () => {
+  const start = DOC.indexOf('**Office practica and the psychology of the sand (Wave 16).**');
+  assert.ok(start >= 0, 'the Wave 16 office-practica paragraph exists in the arena guide');
+  const lineEnd = DOC.indexOf('\n', start);
+  const section = DOC.slice(start, lineEnd < 0 ? undefined : lineEnd);
+  for (const token of [
+    'office-practices',
+    'The Offices at Work',
+    'Doctrinal Office Practica',
+    '`40 DA` + `10 energy`',
+    '`geneticTier + 1`, cap `3`',
+    '`experimentalStrain`',
+    'tier-2+',
+    '`20 energy`',
+    '`feral`/`serene`/`lucid`',
+    '`10 DA`',
+    '`serene`/`feral`/`devout`',
+    '`0` cost each',
+    '`applySubjectPsychologyToEncounter`',
+    '`feral` `+15%` attack',
+    '`serene` `+8` shield',
+    '`devout` `+10%` max HP',
+    '`lucid` `+5%` attack and `+3` shield',
+    '`launchSpectatorBout`',
+    '`launchOwnFighterBout`',
+    '`createCombatEncounter`',
+    '**before** `applyArenaCallingBoon`',
+    '`ally_bout_<id>`',
+    '`slave_<id>`',
+    '`ally_<id>`',
+    '`pet_<id>`',
+    'optional `officePractices` save field',
+    'docs/office-practica.md',
+  ]) {
+    assert.ok(section.includes(token), `the Wave 16 paragraph includes ${JSON.stringify(token)}`);
+  }
+});

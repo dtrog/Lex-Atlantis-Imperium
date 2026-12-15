@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-12-15T06:49:51.469Z",
+  "swiftshader": true,
+  "totalDurationMs": 20039,
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-17",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 15: Calling spectacle subject selector — the Executioner lists the asylum inmate then the prisoner, choosing the war captive re-previews the title and launches the Supplicium Gallinaceum with exactly that prisoner (not the default inmate), autosaves Executioner standing 12 / 1 spectacle / lastSpectacleCycle and leaves the inmate on the roster; 0/1-subject cards and the baseline render no spectacle selector",
+      "status": "passed",
+      "durationMs": 18912,
+      "error": null
+    }
+  ]
+}

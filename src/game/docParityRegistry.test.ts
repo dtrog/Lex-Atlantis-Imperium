@@ -104,12 +104,24 @@ import {
   arenaCallingOffer,
   arenaCallingProgressOf,
   arenaCallingRank,
+  arenaCallingSpectacleSubjects,
   arenaCallingTradePayout,
+  arenaCallingTradeSubjects,
   normalizeArenaCallings,
   performArenaCallingTrade,
   recordArenaCallingSpectacle,
 } from './arenaCallings';
 import { spectacleBuyMob } from './spectacleInterventions';
+import {
+  OFFICE_PRACTICE_IDS,
+  PSYCH_STATE_LABELS,
+  applySubjectPsychologyToEncounter,
+  normalizeOfficePractices,
+  officePracticeView,
+  performOfficePractice,
+  psychStateLabel,
+  psychStateOf,
+} from './officePractices';
 import {
   ARENA_SHOW_DAMAGE_SCALE,
   ARENA_SHOW_LIVE_BET_OPEN_CAP,
@@ -289,6 +301,23 @@ function callingUnterkind(id: string, overrides: Partial<UnterkindChild> = {}): 
     name: `Unterkind ${id}`,
     ageCycles: 1,
     brand: 'Unterkind',
+    ...overrides,
+  };
+}
+
+/** A Wave 16 campaign holding the Imperium with one eligible subject for every office. */
+function practiceCampaign(overrides: Partial<CampaignState> = {}): CampaignState {
+  return {
+    ...callingCampaign(),
+    currentOfficeId: 'imperator',
+    dinarii: 1000,
+    energyStockpile: 100,
+    cycle: 3,
+    slaves: [callingSlave('slot_s1', { geneticTier: 1, health: 80 })],
+    asylumInmates: [callingInmate('slot_i1', { enslaved: false, psyche: 50, criminalRecord: 30 })],
+    prisoners: [callingPrisoner('slot_p1')],
+    remains: [callingRemains('slot_r1')],
+    officePractices: {},
     ...overrides,
   };
 }
@@ -2102,12 +2131,12 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
 
     // App launch wiring: each calling lands on its existing category, and standing is recorded only after launch.
     const app = source('src/App.tsx');
-    assert.ok(app.includes("if (id === 'breeder') launched = launchSpectatorBout('monstrum_match', id);"));
-    assert.ok(app.includes("else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli', id);"));
-    assert.ok(app.includes("else if (id === 'executioner') launched = launchSpectatorBout('poultry_spectacle', id);"));
-    assert.ok(app.includes("else if (id === 'eugenicist') launched = launchSpectatorBout('monstrum_match', id);"));
-    assert.ok(app.includes("else if (id === 'chemist') launched = launchSpectatorBout('captivi_arena', id);"));
-    assert.ok(app.includes("else if (id === 'libitinarius') launched = launchSpectatorBout('ludi_asyli', id);"));
+    assert.ok(app.includes("if (id === 'breeder') launched = launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId);"));
+    assert.ok(app.includes("else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId);"));
+    assert.ok(app.includes("else if (id === 'executioner') launched = launchSpectatorBout('poultry_spectacle', id, offer.spectacle.assetId);"));
+    assert.ok(app.includes("else if (id === 'eugenicist') launched = launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId);"));
+    assert.ok(app.includes("else if (id === 'chemist') launched = launchSpectatorBout('captivi_arena', id, offer.spectacle.assetId);"));
+    assert.ok(app.includes("else if (id === 'libitinarius') launched = launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId);"));
     assert.ok(app.includes("else if (id === 'beastmaster') launched = launchOwnFighterBout('beast_venatio', undefined, id);"));
     assert.ok(app.includes("launched = launchOwnFighterBout('slave_ludus', offer.spectacle.assetId, id);"));
     assert.ok(app.includes('if (!launched) return;'), 'no standing when the launch is rejected');
@@ -2128,6 +2157,31 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       ownFn.includes('return false;') && ownFn.includes('return true;'),
       'launchOwnFighterBout reports success and rejection'
     );
+    assert.ok(app.includes('arenaCallingOffer(campaign, id, undefined, preferredSpectacleAssetId)'), 'stageArenaCalling passes the spectacle preference as the fourth offer argument');
+    assert.ok(app.includes('(id: ArenaCallingId, preferredSpectacleAssetId?: string) =>'), 'stageArenaCalling takes the optional preferred spectacle subject');
+    assert.ok(spectatorFn.includes('subjectId?: string'), 'launchSpectatorBout takes an optional trailing subject id');
+    assert.ok(
+      spectatorFn.includes("const hasSubject = typeof subjectId === 'string' && subjectId.length > 0;"),
+      'launchSpectatorBout treats a supplied subject id as strict'
+    );
+    for (const token of [
+      'const selectedInmate = hasSubject',
+      'const selectedPrisoner = hasSubject',
+      'const selectedUnterkind = hasSubject',
+      'const selectedSpliced = hasSubject',
+      "const inmate = hasSubject ? selectedInmate : campaign.asylumInmates[0];",
+      "const prisoner = hasSubject ? selectedPrisoner : campaign.prisoners[0];",
+      "category === 'ludi_asyli' && inmate",
+      "category === 'captivi_arena' && prisoner",
+      "category === 'monstrum_match' && spliced",
+      "{ kind: 'asylum' as const, id: selectedInmate.id, name: selectedInmate.name }",
+      "{ kind: 'prisoner' as const, id: selectedPrisoner.id, name: selectedPrisoner.name }",
+      "{ kind: 'unterkind' as const, id: selectedUnterkind.id, name: selectedUnterkind.name }",
+      "{ kind: 'slave' as const, id: spliced.id, name: spliced.name }",
+      "showToast('No one from that roster is available for the sand.');",
+    ]) {
+      assert.ok(spectatorFn.includes(token), `launchSpectatorBout must use the strict selected subject branch: ${token}`);
+    }
   },
   'arena-callings-ui': () => {
     const panel = source('src/components/ArenaCallingsPanel.tsx');
@@ -2142,8 +2196,29 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       'disabled={!spectacleAvailable}',
       'if (!tradeAvailable) return;',
       'if (!spectacleAvailable) return;',
-      'onTradeArenaCalling(offer.id)',
-      'onStageArenaCalling(offer.id)',
+      'onTradeArenaCalling(offer.id, selectedSubjectId)',
+      'onStageArenaCalling(offer.id, selectedSpectacleId)',
+      'arenaCallingTradeSubjects(campaign, calling.id)',
+      'arenaCallingOffer(campaign, calling.id, selectedSubjectId, selectedSpectacleId)',
+      'const [tradeChoices, setTradeChoices] = useState<Partial<Record<ArenaCallingId, string>>>({});',
+      'subjects.some((subject) => subject.id === preferred)',
+      'subjects[0]?.id',
+      'subjects.length > 1',
+      'data-testid={`arena-calling-trade-subject-${offer.id}`}',
+      'aria-label={`${definition.name} trade subject`}',
+      '{subject.name} — {subject.detail}',
+      "value={selectedSubjectId ?? ''}",
+      'setTradeChoices((prev) => ({ ...prev, [offer.id]: event.target.value }))',
+      'arenaCallingSpectacleSubjects(campaign, calling.id)',
+      'const [spectacleChoices, setSpectacleChoices] = useState<Partial<Record<ArenaCallingId, string>>>({});',
+      'spectacleSubjects.some((subject) => subject.id === preferredSpectacle)',
+      'spectacleSubjects[0]?.id',
+      'spectacleSubjects.length > 1',
+      'data-testid={`arena-calling-spectacle-subject-${offer.id}`}',
+      'aria-label={`${definition.name} spectacle subject`}',
+      'Choose spectacle subject',
+      "value={selectedSpectacleId ?? ''}",
+      'setSpectacleChoices((prev) => ({ ...prev, [offer.id]: event.target.value }))',
       'role="progressbar"',
       'aria-valuemin={0}',
       'aria-valuemax={100}',
@@ -2152,7 +2227,6 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       'Stage Spectacle',
       'Spectacle unavailable',
       'ARENA_CALLINGS.map',
-      'arenaCallingOffer(campaign, calling.id)',
     ]) {
       assert.ok(panel.includes(token), `ArenaCallingsPanel must render ${token}`);
     }
@@ -2168,8 +2242,8 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     // Mounted full-width after both Arena columns with both callbacks forwarded.
     const polity = source('src/components/PolityView.tsx');
     assert.ok(polity.includes("import { ArenaCallingsPanel } from './ArenaCallingsPanel';"));
-    assert.ok(polity.includes('onTradeArenaCalling: (id: ArenaCallingId) => void;'));
-    assert.ok(polity.includes('onStageArenaCalling: (id: ArenaCallingId) => void;'));
+    assert.ok(polity.includes('onTradeArenaCalling: (id: ArenaCallingId, preferredTradeAssetId?: string) => void;'));
+    assert.ok(polity.includes('onStageArenaCalling: (id: ArenaCallingId, preferredSpectacleAssetId?: string) => void;'));
     assert.ok(polity.indexOf('<ArenaSeasonBoard') > 0, 'the season board mounts in Arena');
     assert.ok(
       polity.indexOf('<ArenaCallingsPanel') > polity.indexOf('<ArenaSeasonBoard'),
@@ -2186,12 +2260,451 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
 
     // App callbacks feed the pure engine and route the panel ids through the offer model.
     const app = source('src/App.tsx');
-    assert.ok(app.includes('performArenaCallingTrade(campaign, id)'));
-    assert.ok(app.includes('recordArenaCallingSpectacle(campaign, id)'));
-    assert.ok(app.includes('arenaCallingOffer(campaign, id)'));
+    assert.ok(app.includes('performArenaCallingTrade(campaign, id, preferredTradeAssetId)'));
+    assert.ok(app.includes('tradeArenaCalling = useCallback('));
+    assert.ok(app.includes('(id: ArenaCallingId, preferredTradeAssetId?: string) =>'));
+    assert.ok(app.includes('recordArenaCallingSpectacle(campaign, id, offer.spectacle.assetId)'));
+    assert.ok(app.includes('arenaCallingOffer(campaign, id, undefined, preferredSpectacleAssetId)'));
     assert.ok(app.includes('onTradeArenaCalling={tradeArenaCalling}'));
     assert.ok(app.includes('onStageArenaCalling={stageArenaCalling}'));
     assertContractRestates('arena-callings', 'arena-calling-spectacle-', 'arena-calling-trade-');
+  },
+  'arena-callings-trade-subjects': () => {
+    const weakSlave = callingSlave('weak', { name: 'Weak Slave', health: 60, workRate: 20, geneticTier: 0 });
+    const strongSlave = callingSlave('strong', { name: 'Strong Slave', health: 95, workRate: 90, geneticTier: 2 });
+    const activeSlave = callingSlave('active', { name: 'Active Slave', health: 85, workRate: 40 });
+    const weakBeast = callingBeast('weak_beast', { name: 'Weak Beast', generation: 1, stats: { maxHp: 40, attack: 5, armor: 1, moveRange: 3 } });
+    const strongBeast = callingBeast('strong_beast', { name: 'Strong Beast', generation: 2, stats: { maxHp: 160, attack: 25, armor: 5, moveRange: 3 } });
+    const wildBeast = callingBeast('wild_beast', { name: 'Wild Beast', generation: 0 });
+    const activeBeast = callingBeast('active_beast', { name: 'Active Beast', generation: 0 });
+    const lowPatient = callingInmate('low_patient', { name: 'Low Patient', psyche: 12 });
+    const calmPatient = callingInmate('calm_patient', { name: 'Calm Patient', psyche: 70 });
+    const enslavedPatient = callingInmate('enslaved_patient', { name: 'Enslaved Patient', psyche: 1, enslaved: true });
+    const base: CampaignState = {
+      ...callingCampaign(),
+      pets: [strongBeast, weakBeast, wildBeast, activeBeast],
+      activePetId: activeBeast.id,
+      slaves: [weakSlave, strongSlave, activeSlave],
+      activeSlaveId: activeSlave.id,
+      asylumInmates: [calmPatient, lowPatient, enslavedPatient],
+      prisoners: [callingPrisoner('p_one', { name: 'Prisoner One' }), callingPrisoner('p_two', { name: 'Prisoner Two' })],
+      remains: [callingRemains('r_one', { name: 'Remains One' }), callingRemains('r_two', { name: 'Remains Two' })],
+    };
+
+    // Option lists: eligibility, order (first = default) and exact details.
+    const breeder = arenaCallingTradeSubjects(base, 'breeder');
+    assert.deepEqual(breeder.map((s) => s.id), ['strong_beast', 'weak_beast'], 'breeder lists generation 1+ tamed beasts highest power first');
+    assert.equal(breeder[0].name, 'Strong Beast');
+    assert.equal(breeder[0].detail, `generation 2 · power ${beastPower(strongBeast)}`);
+    assert.equal(breeder[1].detail, `generation 1 · power ${beastPower(weakBeast)}`);
+
+    const beastmaster = arenaCallingTradeSubjects(base, 'beastmaster');
+    assert.deepEqual(beastmaster.map((s) => s.id), ['weak_beast', 'wild_beast', 'strong_beast'], 'beastmaster lists non-active tamed beasts cheapest first');
+    assert.equal(beastmaster.some((s) => s.id === activeBeast.id), false);
+    assert.equal(beastmaster[0].detail, `${beastSalePrice(weakBeast)} DA`);
+
+    const slaver = arenaCallingTradeSubjects(base, 'slaver');
+    assert.deepEqual(slaver.map((s) => s.id), ['weak', 'strong'], 'slaver lists healthy non-active slaves lowest appraisal first');
+    assert.equal(slaver.some((s) => s.id === activeSlave.id), false);
+    assert.equal(slaver[0].detail, `appraisal ${slaveValue(weakSlave)} DA`);
+
+    const psych = arenaCallingTradeSubjects(base, 'psychiatrist');
+    assert.deepEqual(psych.map((s) => s.id), ['low_patient', 'calm_patient'], 'psychiatrist lists non-enslaved inmates lowest psyche first');
+    assert.equal(psych.some((s) => s.id === enslavedPatient.id), false);
+    assert.equal(psych[0].detail, 'psyche 12');
+
+    const exec = arenaCallingTradeSubjects(base, 'executioner');
+    assert.deepEqual(exec.map((s) => s.id), ['p_one', 'p_two'], 'executioner lists all prisoners in roster order');
+    assert.equal(exec[0].detail, 'war captive');
+
+    const eug = arenaCallingTradeSubjects(base, 'eugenicist');
+    assert.deepEqual(eug.map((s) => s.id), ['strong', 'active', 'weak'], 'eugenicist lists living slaves by geneticTier, workRate, id');
+    assert.equal(eug[0].detail, 'genetic tier 2 · workRate 90');
+    assert.equal(eug[2].detail, 'genetic tier 0 · workRate 20');
+    const tieA = callingSlave('tie_a', { geneticTier: 2, workRate: 50, health: 80 });
+    const tieB = callingSlave('tie_b', { geneticTier: 2, workRate: 50, health: 80 });
+    assert.deepEqual(
+      arenaCallingTradeSubjects({ ...callingCampaign(), slaves: [tieB, tieA] }, 'eugenicist').map((s) => s.id),
+      ['tie_a', 'tie_b'],
+      'equal eugenicist subjects break ties by ascending id'
+    );
+
+    const lib = arenaCallingTradeSubjects(base, 'libitinarius');
+    assert.deepEqual(lib.map((s) => s.id), ['r_one', 'r_two'], 'libitinarius lists all remains in roster order');
+    assert.equal(lib[0].detail, 'awaiting the rites');
+    assert.deepEqual(arenaCallingTradeSubjects(base, 'chemist'), [], 'chemist trades energy, not a subject');
+
+    // Default pick preserved; an eligible preferred id selects that subject; payout/detail follow it.
+    assert.equal(arenaCallingOffer(base, 'breeder').trade.assetId, 'strong_beast');
+    assert.equal(arenaCallingOffer(base, 'breeder').trade.payout, 20 + beastPower(strongBeast));
+    const breederChosen = arenaCallingOffer(base, 'breeder', 'weak_beast');
+    assert.equal(breederChosen.trade.assetId, 'weak_beast');
+    assert.equal(breederChosen.trade.assetName, 'Weak Beast');
+    assert.equal(breederChosen.trade.payout, 20 + beastPower(weakBeast));
+    assert.ok(breederChosen.trade.detail.includes('Weak Beast'));
+
+    assert.equal(arenaCallingOffer(base, 'beastmaster').trade.assetId, 'weak_beast');
+    const bmChosen = arenaCallingOffer(base, 'beastmaster', 'strong_beast');
+    assert.equal(bmChosen.trade.assetId, 'strong_beast');
+    assert.equal(bmChosen.trade.payout, guildBeastSalePrice(strongBeast, 0));
+
+    assert.equal(arenaCallingOffer(base, 'slaver').trade.assetId, 'weak');
+    assert.equal(arenaCallingOffer(base, 'slaver', 'strong').trade.assetId, 'strong');
+    assert.equal(arenaCallingOffer(base, 'slaver', 'strong').trade.payout, slaveValue(strongSlave));
+
+    assert.equal(arenaCallingOffer(base, 'psychiatrist', 'calm_patient').trade.assetId, 'calm_patient');
+    assert.equal(arenaCallingOffer(base, 'psychiatrist', 'calm_patient').trade.payout, 25 + Math.floor(70 / 4));
+
+    const execDefault = arenaCallingOffer(base, 'executioner');
+    const execChosen = arenaCallingOffer(base, 'executioner', 'p_two');
+    assert.equal(execChosen.trade.assetId, 'p_two');
+    assert.equal(execChosen.trade.payout, execDefault.trade.payout, 'the fee still counts the whole prisoner roster');
+    assert.ok(execChosen.trade.detail.includes('Prisoner Two'));
+
+    const libDefault = arenaCallingOffer(base, 'libitinarius');
+    const libChosen = arenaCallingOffer(base, 'libitinarius', 'r_two');
+    assert.equal(libChosen.trade.assetId, 'r_two');
+    assert.equal(libChosen.trade.payout, libDefault.trade.payout, 'the fee still counts the whole remains roster');
+    assert.ok(libChosen.trade.detail.includes('Remains Two'));
+
+    assert.equal(arenaCallingOffer(base, 'eugenicist', 'weak').trade.payout, 20 + Math.floor(20 / 10));
+    assert.ok(arenaCallingOffer(base, 'eugenicist', 'weak').trade.detail.includes('genetic tier 0'));
+
+    // Invalid, foreign-category and stale preferences fall back to the first/default option.
+    assert.equal(arenaCallingOffer(base, 'slaver', 'strong_beast').trade.assetId, 'weak', 'a foreign-category id is ignored');
+    assert.equal(arenaCallingOffer(base, 'slaver', 'not_a_subject').trade.assetId, 'weak', 'an unknown id falls back');
+    assert.equal(arenaCallingOffer(base, 'breeder', 'weak').trade.assetId, 'strong_beast', 'a slave id never selects a beast');
+    const beastmasterTraded = performArenaCallingTrade(base, 'beastmaster', 'strong_beast');
+    assert.equal(beastmasterTraded.ok, true, beastmasterTraded.message);
+    const nextCycle: CampaignState = { ...beastmasterTraded.state, cycle: beastmasterTraded.state.cycle + 1 };
+    assert.equal(
+      arenaCallingOffer(nextCycle, 'beastmaster', 'strong_beast').trade.assetId,
+      'weak_beast',
+      'a consumed/stale preferred id falls back to the next default'
+    );
+
+    // Performing with a preference touches only the chosen subject and pays its quoted amount.
+    const slaverTraded = performArenaCallingTrade(base, 'slaver', 'strong');
+    assert.equal(slaverTraded.ok, true, slaverTraded.message);
+    assert.deepEqual(slaverTraded.state.slaves.map((s) => s.id), ['weak', 'active'], 'only the chosen slave leaves');
+    assert.equal(slaverTraded.state.dinarii, base.dinarii + arenaCallingOffer(base, 'slaver', 'strong').trade.payout!);
+    assert.ok(slaverTraded.message.includes('Strong Slave'));
+    const slaverDefault = performArenaCallingTrade(base, 'slaver');
+    assert.equal(slaverDefault.state.slaves.some((s) => s.id === 'weak'), false);
+    assert.equal(slaverDefault.state.slaves.some((s) => s.id === 'strong'), true, 'the default still sells the first option');
+
+    assert.deepEqual(beastmasterTraded.state.pets.map((p) => p.id), ['weak_beast', 'wild_beast', 'active_beast']);
+    const psychTraded = performArenaCallingTrade(base, 'psychiatrist', 'calm_patient');
+    assert.equal(psychTraded.ok, true, psychTraded.message);
+    assert.equal(psychTraded.state.asylumInmates.find((i) => i.id === 'calm_patient')!.psyche, 82);
+    assert.equal(psychTraded.state.asylumInmates.find((i) => i.id === 'low_patient')!.psyche, 12, 'the default patient is untouched');
+    const execTraded = performArenaCallingTrade(base, 'executioner', 'p_two');
+    assert.equal(execTraded.ok, true, execTraded.message);
+    assert.equal(execTraded.state.prisoners.length, 2, 'the fee still consumes no prisoner');
+    assert.ok(execTraded.message.includes('Prisoner Two'));
+    const eugTraded = performArenaCallingTrade(base, 'eugenicist', 'weak');
+    assert.equal(eugTraded.ok, true, eugTraded.message);
+    assert.equal(eugTraded.state.slaves.length, 3);
+    assert.equal(eugTraded.state.dinarii, base.dinarii + 22);
+    const libTraded = performArenaCallingTrade(base, 'libitinarius', 'r_two');
+    assert.equal(libTraded.ok, true, libTraded.message);
+    assert.equal(libTraded.state.remains?.length, 2);
+    assert.ok(libTraded.message.includes('Remains Two'));
+
+    // Chemist ignores any preference and spends energy only.
+    const chemBase: CampaignState = { ...base, energyStockpile: 50 };
+    const chemOffer = arenaCallingOffer(chemBase, 'chemist', 'p_one');
+    assert.equal(chemOffer.trade.available, true);
+    assert.equal(chemOffer.trade.assetId, undefined, 'chemist has no subject asset');
+    const chemTraded = performArenaCallingTrade(chemBase, 'chemist', 'p_one');
+    assert.equal(chemTraded.ok, true, chemTraded.message);
+    assert.equal(chemTraded.state.energyStockpile, 30);
+    assert.equal(chemTraded.state.prisoners.length, 2);
+
+    // Spectacles keep auto-selecting their asset in this pass, whatever the trade preference.
+    for (const calling of ARENA_CALLINGS) {
+      const subjects = arenaCallingTradeSubjects(base, calling.id);
+      const preferred = subjects[1]?.id ?? subjects[0]?.id;
+      const withPreference = arenaCallingOffer(base, calling.id, preferred);
+      assert.deepEqual(
+        withPreference.spectacle,
+        arenaCallingOffer(base, calling.id).spectacle,
+        `${calling.id} spectacle selection is unaffected by the trade subject preference`
+      );
+    }
+
+    // No save change: the choice is not persisted and the calling record keeps its old shape.
+    assert.deepEqual(Object.keys(slaverTraded.state.arenaCallings ?? {}), ['slaver']);
+    assert.deepEqual(arenaCallingProgressOf(slaverTraded.state, 'slaver'), {
+      standing: 8,
+      trades: 1,
+      spectacles: 0,
+      lastTradeCycle: base.cycle,
+    });
+    assert.deepEqual(normalizeArenaCallings(slaverTraded.state.arenaCallings), slaverTraded.state.arenaCallings);
+  },
+  'arena-callings-trade-subjects-ui': () => {
+    const panel = source('src/components/ArenaCallingsPanel.tsx');
+    for (const token of [
+      'arenaCallingTradeSubjects(campaign, calling.id)',
+      'const [tradeChoices, setTradeChoices] = useState<Partial<Record<ArenaCallingId, string>>>({});',
+      'subjects.some((subject) => subject.id === preferred)',
+      'subjects[0]?.id',
+      'arenaCallingOffer(campaign, calling.id, selectedSubjectId, selectedSpectacleId)',
+      'subjects.length > 1',
+      'data-testid={`arena-calling-trade-subject-${offer.id}`}',
+      'aria-label={`${definition.name} trade subject`}',
+      "value={selectedSubjectId ?? ''}",
+      'disabled={!tradeAvailable}',
+      '{subject.name} — {subject.detail}',
+      'setTradeChoices((prev) => ({ ...prev, [offer.id]: event.target.value }))',
+      'onTradeArenaCalling(offer.id, selectedSubjectId)',
+    ]) {
+      assert.ok(panel.includes(token), `ArenaCallingsPanel must render the subject selector ${token}`);
+    }
+    assert.ok(panel.includes('{subjects.length > 1 && ('), 'the selector renders only with more than one subject');
+    assert.deepEqual(arenaCallingTradeSubjects(callingCampaign(), 'chemist'), [], 'Chemist never gets a selector');
+    const polity = source('src/components/PolityView.tsx');
+    assert.ok(polity.includes('onTradeArenaCalling: (id: ArenaCallingId, preferredTradeAssetId?: string) => void;'));
+    const app = source('src/App.tsx');
+    assert.match(
+      app,
+      /const tradeArenaCalling = useCallback\(\s*\(id: ArenaCallingId, preferredTradeAssetId\?: string\) => \{\s*const res = performArenaCallingTrade\(campaign, id, preferredTradeAssetId\);/
+    );
+  },
+  'arena-callings-spectacle-subjects': () => {
+    const veteran = callingSlave('vet', { name: 'Veteran', health: 80, geneticTier: 3, combatLevel: 3 });
+    const rookie = callingSlave('rookie', { name: 'Rookie', health: 60, geneticTier: 2, combatLevel: 1 });
+    const plain = callingSlave('plain', { name: 'Plain', health: 95, geneticTier: 0, combatLevel: 2 });
+    const dead = callingSlave('dead', { name: 'Dead', health: 0, geneticTier: 4, combatLevel: 9 });
+    const activeSlave = callingSlave('active_slave', { name: 'Active', health: 85, geneticTier: 2, combatLevel: 4 });
+    const calm = callingInmate('calm', { name: 'Calm Corvus', psyche: 70 });
+    const low = callingInmate('low', { name: 'Low Livia', psyche: 12, enslaved: true });
+    const prisonerOne = callingPrisoner('p1', { name: 'Prisoner One' });
+    const prisonerTwo = callingPrisoner('p2', { name: 'Prisoner Two' });
+    const under = callingUnterkind('under_one', { name: 'Unterkind One' });
+    const activeBeast = callingBeast('active_beast', { name: 'Active Beast' });
+    const otherBeast = callingBeast('other_beast', { name: 'Other Beast' });
+    const base: CampaignState = {
+      ...callingCampaign(),
+      pets: [activeBeast, otherBeast],
+      activePetId: activeBeast.id,
+      slaves: [veteran, rookie, plain, dead, activeSlave],
+      activeSlaveId: activeSlave.id,
+      asylumInmates: [calm, low],
+      prisoners: [prisonerOne, prisonerTwo],
+      unterkind: [under],
+    };
+
+    // Option lists: eligibility, order (first = default) and exact details.
+    for (const id of ['breeder', 'eugenicist'] as const) {
+      const options = arenaCallingSpectacleSubjects(base, id);
+      assert.deepEqual(
+        options.map((s) => s.id),
+        ['vet', 'rookie', 'active_slave'],
+        `${id} lists living tier-2+ slaves in roster order`
+      );
+      assert.equal(options[0].name, 'Veteran');
+      assert.equal(options[0].detail, 'genetic tier 3 · health 80');
+      assert.equal(options[2].detail, 'genetic tier 2 · health 85');
+    }
+    const slaverOptions = arenaCallingSpectacleSubjects(base, 'slaver');
+    assert.deepEqual(
+      slaverOptions.map((s) => s.id),
+      ['active_slave', 'vet', 'plain', 'rookie'],
+      'slaver sorts living slaves by combatLevel desc, health desc, id asc'
+    );
+    assert.equal(slaverOptions[0].detail, 'combat level 4 · health 85');
+    assert.equal(slaverOptions[2].detail, 'combat level 2 · health 95');
+    const tieA = callingSlave('tie_a', { combatLevel: 2, health: 70 });
+    const tieB = callingSlave('tie_b', { combatLevel: 2, health: 70 });
+    assert.deepEqual(
+      arenaCallingSpectacleSubjects({ ...callingCampaign(), slaves: [tieB, tieA] }, 'slaver').map((s) => s.id),
+      ['tie_a', 'tie_b'],
+      'equal slaver subjects break ties by ascending id'
+    );
+    const mental = arenaCallingSpectacleSubjects(base, 'psychiatrist');
+    assert.deepEqual(
+      mental.map((s) => [s.id, s.detail]),
+      [['calm', 'psyche 70'], ['low', 'psyche 12']],
+      'psychiatrist lists all asylum inmates in roster order, enslaved included'
+    );
+    assert.deepEqual(
+      arenaCallingSpectacleSubjects(base, 'libitinarius').map((s) => [s.id, s.detail]),
+      [['calm', 'psyche 70'], ['low', 'psyche 12']],
+      'libitinarius shares the asylum roster list and detail'
+    );
+    assert.deepEqual(
+      arenaCallingSpectacleSubjects(base, 'executioner').map((s) => [s.id, s.detail]),
+      [
+        ['calm', 'asylum inmate'],
+        ['low', 'asylum inmate'],
+        ['p1', 'war captive'],
+        ['p2', 'war captive'],
+        ['under_one', 'Unterkind'],
+      ],
+      'executioner keeps launcher precedence: inmates, then prisoners, then Unterkind'
+    );
+    assert.deepEqual(
+      arenaCallingSpectacleSubjects(base, 'chemist').map((s) => [s.id, s.detail]),
+      [['p1', 'war captive'], ['p2', 'war captive']],
+      'chemist lists all prisoners in roster order'
+    );
+    assert.deepEqual(
+      arenaCallingSpectacleSubjects(base, 'beastmaster'),
+      [{ id: 'active_beast', name: 'Active Beast', detail: 'active beast' }],
+      'beastmaster exposes only the active tamed beast'
+    );
+    assert.deepEqual(
+      arenaCallingSpectacleSubjects({ ...base, pets: [] }, 'beastmaster'),
+      [],
+      'no active beast means no beastmaster option'
+    );
+
+    // Defaults unchanged: each offer's spectacle asset is the first option, or absent with no subject.
+    for (const calling of ARENA_CALLINGS) {
+      const first = arenaCallingSpectacleSubjects(base, calling.id)[0];
+      const offer = arenaCallingOffer(base, calling.id);
+      assert.equal(offer.spectacle.available, Boolean(first), `${calling.id} availability follows the subject list`);
+      assert.equal(offer.spectacle.assetId, first?.id, `${calling.id} default is the first spectacle subject`);
+    }
+
+    // An eligible fourth argument wins; trade and spectacle preferences are independent.
+    const slaverChosen = arenaCallingOffer(base, 'slaver', 'vet', 'rookie');
+    assert.equal(slaverChosen.trade.assetId, 'vet');
+    assert.equal(slaverChosen.spectacle.assetId, 'rookie');
+    assert.equal(slaverChosen.spectacle.assetName, 'Rookie');
+    assert.match(slaverChosen.spectacle.detail, /Rookie/);
+    assert.equal(
+      arenaCallingOffer(base, 'slaver', 'vet').spectacle.assetId,
+      'active_slave',
+      'the trade preference never changes the spectacle default'
+    );
+    const slaverSpectacleOnly = arenaCallingOffer(base, 'slaver', undefined, 'plain');
+    assert.equal(slaverSpectacleOnly.spectacle.assetId, 'plain');
+    assert.equal(slaverSpectacleOnly.trade.assetId, 'rookie', 'the spectacle preference never changes the trade default');
+    for (const id of ['breeder', 'eugenicist'] as const) {
+      assert.equal(arenaCallingOffer(base, id, undefined, 'rookie').spectacle.assetId, 'rookie');
+      assert.equal(arenaCallingOffer(base, id).spectacle.assetId, 'vet');
+    }
+    for (const id of ['psychiatrist', 'libitinarius'] as const) {
+      assert.equal(arenaCallingOffer(base, id, undefined, 'low').spectacle.assetId, 'low');
+      assert.equal(arenaCallingOffer(base, id).spectacle.assetId, 'calm');
+    }
+    assert.equal(arenaCallingOffer(base, 'executioner', undefined, 'p2').spectacle.assetId, 'p2');
+    assert.match(arenaCallingOffer(base, 'executioner', undefined, 'p2').spectacle.detail, /Prisoner Two/);
+    assert.equal(arenaCallingOffer(base, 'executioner', undefined, 'under_one').spectacle.assetId, 'under_one');
+    assert.equal(arenaCallingOffer(base, 'chemist', undefined, 'p2').spectacle.assetId, 'p2');
+
+    // Invalid, foreign-category and stale preferences fall back to the default at preview.
+    assert.equal(arenaCallingOffer(base, 'slaver', undefined, 'active_beast').spectacle.assetId, 'active_slave');
+    assert.equal(arenaCallingOffer(base, 'breeder', undefined, 'plain').spectacle.assetId, 'vet');
+    assert.equal(arenaCallingOffer(base, 'chemist', undefined, 'nobody').spectacle.assetId, 'p1');
+    assert.equal(arenaCallingOffer(base, 'beastmaster', undefined, 'other_beast').spectacle.assetId, 'active_beast');
+    assert.equal(
+      arenaCallingOffer({ ...base, slaves: [plain, rookie] }, 'slaver', undefined, 'vet').spectacle.assetId,
+      'plain',
+      'a stale spectacle preference falls back to the next default'
+    );
+
+    // Spectacle availability follows the eligibility list.
+    assert.equal(arenaCallingOffer({ ...base, slaves: [plain] }, 'breeder').spectacle.available, false);
+    assert.equal(arenaCallingOffer({ ...base, slaves: [dead] }, 'slaver').spectacle.available, false);
+    assert.equal(arenaCallingOffer({ ...base, asylumInmates: [] }, 'psychiatrist').spectacle.available, false);
+    assert.equal(
+      arenaCallingOffer({ ...base, asylumInmates: [], prisoners: [], unterkind: [] }, 'executioner').spectacle.available,
+      false
+    );
+    assert.equal(arenaCallingOffer({ ...base, prisoners: [] }, 'chemist').spectacle.available, false);
+    assert.equal(arenaCallingOffer({ ...base, pets: [] }, 'beastmaster').spectacle.available, false);
+
+    // The rank boon depends on standing only, never on the chosen subject.
+    for (const calling of ARENA_CALLINGS) {
+      const subjects = arenaCallingSpectacleSubjects(base, calling.id);
+      if (subjects.length < 2) continue;
+      const campaign: CampaignState = {
+        ...base,
+        arenaCallings: { [calling.id]: { standing: 60, trades: 0, spectacles: 0 } },
+      };
+      assert.deepEqual(
+        arenaCallingOffer(campaign, calling.id, undefined, subjects[1].id).boon,
+        arenaCallingOffer(campaign, calling.id).boon,
+        `${calling.id} boon is identical whichever subject is chosen`
+      );
+    }
+
+    // Recording is unchanged: no subject id needed, no new persisted field.
+    const recorded = recordArenaCallingSpectacle(base, 'slaver');
+    assert.equal(recorded.ok, true, recorded.message);
+    assert.deepEqual(Object.keys(recorded.state.arenaCallings ?? {}), ['slaver']);
+    assert.equal('spectacleChoices' in (recorded.state as unknown as Record<string, unknown>), false);
+    assert.deepEqual(
+      normalizeArenaCallings(recorded.state.arenaCallings),
+      recorded.state.arenaCallings,
+      'the calling record keeps its Wave 12 shape'
+    );
+  },
+  'arena-callings-spectacle-subjects-ui': () => {
+    const panel = source('src/components/ArenaCallingsPanel.tsx');
+    for (const token of [
+      'arenaCallingSpectacleSubjects(campaign, calling.id)',
+      'const [spectacleChoices, setSpectacleChoices] = useState<Partial<Record<ArenaCallingId, string>>>({});',
+      'spectacleSubjects.some((subject) => subject.id === preferredSpectacle)',
+      'spectacleSubjects[0]?.id',
+      'arenaCallingOffer(campaign, calling.id, selectedSubjectId, selectedSpectacleId)',
+      'spectacleSubjects.length > 1',
+      'data-testid={`arena-calling-spectacle-subject-${offer.id}`}',
+      'aria-label={`${definition.name} spectacle subject`}',
+      'Choose spectacle subject',
+      "value={selectedSpectacleId ?? ''}",
+      'disabled={!spectacleAvailable}',
+      '{spectacleSubjects.map((subject) => (',
+      '{subject.name} — {subject.detail}',
+      'setSpectacleChoices((prev) => ({ ...prev, [offer.id]: event.target.value }))',
+      'onStageArenaCalling(offer.id, selectedSpectacleId)',
+    ]) {
+      assert.ok(panel.includes(token), `ArenaCallingsPanel must render the spectacle subject selector ${token}`);
+    }
+    assert.ok(
+      panel.includes('{spectacleSubjects.length > 1 && ('),
+      'the spectacle selector renders only when there is more than one subject'
+    );
+    const polity = source('src/components/PolityView.tsx');
+    assert.ok(polity.includes('onStageArenaCalling: (id: ArenaCallingId, preferredSpectacleAssetId?: string) => void;'));
+    const app = source('src/App.tsx');
+    assert.match(
+      app,
+      /const stageArenaCalling = useCallback\(\s*\(id: ArenaCallingId, preferredSpectacleAssetId\?: string\) => \{\s*const offer = arenaCallingOffer\(campaign, id, undefined, preferredSpectacleAssetId\);/
+    );
+    for (const token of [
+      "if (id === 'breeder') launched = launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId);",
+      "else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId);",
+      "else if (id === 'executioner') launched = launchSpectatorBout('poultry_spectacle', id, offer.spectacle.assetId);",
+      "else if (id === 'eugenicist') launched = launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId);",
+      "else if (id === 'chemist') launched = launchSpectatorBout('captivi_arena', id, offer.spectacle.assetId);",
+      "else if (id === 'libitinarius') launched = launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId);",
+      "else if (id === 'beastmaster') launched = launchOwnFighterBout('beast_venatio', undefined, id);",
+      "launched = launchOwnFighterBout('slave_ludus', offer.spectacle.assetId, id);",
+    ]) {
+      assert.ok(app.includes(token), `stageArenaCalling maps ${token}`);
+    }
+
+    // Single-subject and empty lists (Beastmaster, one prisoner/inmate) get no selector.
+    const beastOnly: CampaignState = {
+      ...callingCampaign(),
+      pets: [callingBeast('only', { tamed: true })],
+      activePetId: 'only',
+    };
+    assert.equal(arenaCallingSpectacleSubjects(beastOnly, 'beastmaster').length, 1);
+    assert.equal(arenaCallingSpectacleSubjects({ ...beastOnly, pets: [] }, 'beastmaster').length, 0);
+    assert.equal(
+      arenaCallingSpectacleSubjects({ ...callingCampaign(), slaves: [callingSlave('solitary', { geneticTier: 2 })] }, 'breeder').length,
+      1
+    );
+    assert.equal(
+      arenaCallingSpectacleSubjects({ ...callingCampaign(), prisoners: [callingPrisoner('only')] }, 'chemist').length,
+      1
+    );
   },
   'arena-callings-save-compatibility': () => {
     assert.deepEqual(normalizeArenaCallings(undefined), {});
@@ -2519,12 +3032,12 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       assert.ok(created >= 0 && applied > created, `${name} applies the boon after creating the encounter`);
       assert.ok(started > applied, `${name} applies the boon before startArenaShow`);
     }
-    assert.ok(app.includes("if (id === 'breeder') launched = launchSpectatorBout('monstrum_match', id);"));
-    assert.ok(app.includes("else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli', id);"));
-    assert.ok(app.includes("else if (id === 'executioner') launched = launchSpectatorBout('poultry_spectacle', id);"));
-    assert.ok(app.includes("else if (id === 'eugenicist') launched = launchSpectatorBout('monstrum_match', id);"));
-    assert.ok(app.includes("else if (id === 'chemist') launched = launchSpectatorBout('captivi_arena', id);"));
-    assert.ok(app.includes("else if (id === 'libitinarius') launched = launchSpectatorBout('ludi_asyli', id);"));
+    assert.ok(app.includes("if (id === 'breeder') launched = launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId);"));
+    assert.ok(app.includes("else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId);"));
+    assert.ok(app.includes("else if (id === 'executioner') launched = launchSpectatorBout('poultry_spectacle', id, offer.spectacle.assetId);"));
+    assert.ok(app.includes("else if (id === 'eugenicist') launched = launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId);"));
+    assert.ok(app.includes("else if (id === 'chemist') launched = launchSpectatorBout('captivi_arena', id, offer.spectacle.assetId);"));
+    assert.ok(app.includes("else if (id === 'libitinarius') launched = launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId);"));
     assert.ok(
       app.includes("else if (id === 'beastmaster') launched = launchOwnFighterBout('beast_venatio', undefined, id);")
     );
@@ -2925,12 +3438,12 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
 
     const app = source('src/App.tsx');
     for (const mapping of [
-      "if (id === 'breeder') launched = launchSpectatorBout('monstrum_match', id);",
-      "else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli', id);",
-      "else if (id === 'executioner') launched = launchSpectatorBout('poultry_spectacle', id);",
-      "else if (id === 'eugenicist') launched = launchSpectatorBout('monstrum_match', id);",
-      "else if (id === 'chemist') launched = launchSpectatorBout('captivi_arena', id);",
-      "else if (id === 'libitinarius') launched = launchSpectatorBout('ludi_asyli', id);",
+      "if (id === 'breeder') launched = launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId);",
+      "else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId);",
+      "else if (id === 'executioner') launched = launchSpectatorBout('poultry_spectacle', id, offer.spectacle.assetId);",
+      "else if (id === 'eugenicist') launched = launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId);",
+      "else if (id === 'chemist') launched = launchSpectatorBout('captivi_arena', id, offer.spectacle.assetId);",
+      "else if (id === 'libitinarius') launched = launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId);",
       "else if (id === 'beastmaster') launched = launchOwnFighterBout('beast_venatio', undefined, id);",
       "launched = launchOwnFighterBout('slave_ludus', offer.spectacle.assetId, id);",
     ]) {
@@ -3019,6 +3532,956 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       ['slave_7_0', 'slave_7_1'],
       'the repair is idempotent'
     );
+  },
+  'office-practica-gate-and-common-contract': () => {
+    assert.deepEqual([...OFFICE_PRACTICE_IDS], [
+      'eugenicist',
+      'chemist',
+      'psychiatrist',
+      'executioner',
+      'libitinarius',
+    ]);
+    const ready = practiceCampaign();
+    for (const id of OFFICE_PRACTICE_IDS) {
+      const view = officePracticeView(ready, id);
+      assert.equal(view.id, id);
+      assert.equal(view.protocols.length, 3);
+      assert.equal(
+        view.protocols.every((p) => p.available),
+        true,
+        `${id} is available under the Imperium`
+      );
+      assert.equal(
+        officePracticeView({ ...ready, currentOfficeId: id }, id).protocols.every((p) => p.available),
+        true,
+        `${id} is available to its own office holder`
+      );
+    }
+    const wrongOffice = officePracticeView({ ...ready, currentOfficeId: 'eugenicist' }, 'chemist');
+    assert.equal(wrongOffice.protocols[0].available, false);
+    assert.equal(wrongOffice.protocols[0].reason, 'Requires the office of Chemist (or the Imperium).');
+    assert.equal(wrongOffice.subjects.length, 1, 'subjects are previewed even when the office is not held');
+
+    // Reason precedence: office gate → cycle → subjects → costs.
+    const unheld = practiceCampaign({
+      currentOfficeId: 'chemist',
+      slaves: [],
+      dinarii: 0,
+      energyStockpile: 0,
+      officePractices: { lastCycle: { eugenicist: 3 } },
+    });
+    assert.equal(
+      officePracticeView(unheld, 'eugenicist').protocols[0].reason,
+      'Requires the office of Eugenicist (or the Imperium).'
+    );
+    const used = practiceCampaign({
+      currentOfficeId: 'eugenicist',
+      slaves: [],
+      dinarii: 0,
+      energyStockpile: 0,
+      officePractices: { lastCycle: { eugenicist: 3 } },
+    });
+    assert.equal(officePracticeView(used, 'eugenicist').protocols[0].reason, 'Already practised this cycle.');
+    const empty = practiceCampaign({
+      currentOfficeId: 'eugenicist',
+      slaves: [],
+      dinarii: 0,
+      energyStockpile: 0,
+    });
+    assert.equal(
+      officePracticeView(empty, 'eugenicist').protocols[0].reason,
+      'No living slave below Splice Tier 3 is available.'
+    );
+    const broke = practiceCampaign({ currentOfficeId: 'eugenicist', dinarii: 0, energyStockpile: 0 });
+    assert.equal(
+      officePracticeView(broke, 'eugenicist').protocols[0].reason,
+      'Requires 40 DA and 10 energy.'
+    );
+    assert.equal(
+      officePracticeView(practiceCampaign({ currentOfficeId: 'eugenicist', energyStockpile: 9 }), 'eugenicist')
+        .protocols[0].reason,
+      'Requires 10 energy.'
+    );
+    assert.equal(
+      officePracticeView(practiceCampaign({ currentOfficeId: 'chemist', energyStockpile: 19 }), 'chemist')
+        .protocols[0].reason,
+      'Requires 20 energy.'
+    );
+    assert.equal(
+      officePracticeView(practiceCampaign({ currentOfficeId: 'psychiatrist', dinarii: 9 }), 'psychiatrist')
+        .protocols[0].reason,
+      'Requires 10 DA.'
+    );
+
+    // One practice per office per cycle; only a success stamps the lock.
+    const base = practiceCampaign({ currentOfficeId: 'eugenicist' });
+    const rejected = performOfficePractice(base, 'eugenicist', 'legion', 'not-a-subject');
+    assert.equal(rejected.ok, false);
+    assert.equal(rejected.state, base, 'a failed practice leaves the campaign untouched');
+    assert.equal(rejected.message, 'Choose an eligible Living slave below Splice Tier 3.');
+    assert.equal(officePracticeView(rejected.state, 'eugenicist').usedThisCycle, false);
+    const done = performOfficePractice(base, 'eugenicist', 'legion', 'slot_s1');
+    assert.equal(done.ok, true);
+    assert.equal(done.state.officePractices?.lastCycle?.eugenicist, base.cycle);
+    assert.equal(done.state.officePractices?.lastCycle?.chemist, undefined, 'the lock is per office');
+    assert.equal(done.state.markusBriefing, done.message);
+    assert.equal(officePracticeView(done.state, 'eugenicist').usedThisCycle, true);
+    assert.equal(officePracticeView(done.state, 'chemist').usedThisCycle, false);
+    const again = performOfficePractice(done.state, 'eugenicist', 'legion', 'slot_s1');
+    assert.equal(again.ok, false);
+    assert.equal(again.state, done.state);
+    assert.equal(again.message, 'Already practised this cycle.');
+    assert.equal(
+      officePracticeView({ ...done.state, cycle: base.cycle + 1 }, 'eugenicist').usedThisCycle,
+      false,
+      'the next cycle reopens the office'
+    );
+    assert.equal(
+      performOfficePractice(base, 'eugenicist', 'not-a-protocol', 'slot_s1').message,
+      'Unknown protocol for the Eugenicist.'
+    );
+  },
+  'office-practica-costs': () => {
+    const expected: Record<string, [number, number]> = {
+      eugenicist: [40, 10],
+      chemist: [0, 20],
+      psychiatrist: [10, 0],
+      executioner: [0, 0],
+      libitinarius: [0, 0],
+    };
+    const ready = practiceCampaign();
+    for (const id of OFFICE_PRACTICE_IDS) {
+      const [da, energy] = expected[id];
+      for (const p of officePracticeView(ready, id).protocols) {
+        assert.equal(p.costDinarii, da, `${id} dinarii cost`);
+        assert.equal(p.costEnergy, energy, `${id} energy cost`);
+      }
+    }
+    const eugenicist = performOfficePractice(ready, 'eugenicist', 'legion', 'slot_s1');
+    assert.equal(eugenicist.state.dinarii, ready.dinarii - 40);
+    assert.equal(eugenicist.state.energyStockpile, ready.energyStockpile - 10);
+    const chemist = performOfficePractice(ready, 'chemist', 'fury', 'slot_s1');
+    assert.equal(chemist.state.energyStockpile, ready.energyStockpile - 20);
+    assert.equal(chemist.state.dinarii, ready.dinarii);
+    const psychiatrist = performOfficePractice(ready, 'psychiatrist', 'catharsis', 'slot_i1');
+    assert.equal(psychiatrist.state.dinarii, ready.dinarii - 10);
+    assert.equal(psychiatrist.state.energyStockpile, ready.energyStockpile);
+    const zeroCost: Array<[string, string, string]> = [
+      ['executioner', 'quiet_mercy', 'slot_p1'],
+      ['libitinarius', 'pyre', 'slot_r1'],
+    ];
+    for (const [id, protocol, subject] of zeroCost) {
+      const out = performOfficePractice(ready, id as never, protocol, subject);
+      assert.equal(out.ok, true);
+      assert.equal(out.state.dinarii, ready.dinarii, `${id} takes no dinarii`);
+      assert.equal(out.state.energyStockpile, ready.energyStockpile, `${id} takes no energy`);
+    }
+  },
+  'office-practica-eugenicist-protocols': () => {
+    const base = practiceCampaign({ currentOfficeId: 'eugenicist' });
+    const view = officePracticeView(base, 'eugenicist');
+    assert.deepEqual(view.protocols.map((p) => p.id), ['legion', 'venator', 'oracle']);
+    for (const p of view.protocols) {
+      assert.equal(p.costDinarii, 40);
+      assert.equal(p.costEnergy, 10);
+    }
+    const expected = [
+      ['legion', 'Legion Strain', { might: 8, resilience: 8, agility: 5, intellect: 5, charisma: 5, cunning: 5 }, 70],
+      ['venator', 'Venator Strain', { might: 5, resilience: 5, agility: 9, intellect: 5, charisma: 5, cunning: 7 }, 72],
+      ['oracle', 'Oracle Strain', { might: 5, resilience: 5, agility: 5, intellect: 9, charisma: 7, cunning: 5 }, 74],
+    ] as const;
+    for (const [protocolId, strain, stats, health] of expected) {
+      const out = performOfficePractice(base, 'eugenicist', protocolId, 'slot_s1');
+      assert.equal(out.ok, true, protocolId);
+      const slave = out.state.slaves[0];
+      assert.equal(slave.experimentalStrain, strain);
+      assert.equal(slave.geneticTier, 2, 'one splice raises the tier by one');
+      assert.equal(slave.health, health);
+      for (const [stat, value] of Object.entries(stats)) {
+        assert.equal(slave.stats[stat as keyof typeof slave.stats], value, `${protocolId} ${stat}`);
+      }
+      assert.equal(out.state.dinarii, base.dinarii - 40);
+      assert.equal(out.state.energyStockpile, base.energyStockpile - 10);
+      assert.equal(out.state.officePractices?.lastCycle?.eugenicist, base.cycle);
+    }
+    // Caps and clamps: stats 1–12, health 1–100, tier cap 3.
+    const capped = practiceCampaign({
+      currentOfficeId: 'eugenicist',
+      slaves: [
+        callingSlave('capped', {
+          geneticTier: 2,
+          health: 100,
+          stats: { might: 11, agility: 11, intellect: 11, charisma: 11, cunning: 11, resilience: 11 },
+        }),
+      ],
+    });
+    const fromTierTwo = performOfficePractice(capped, 'eugenicist', 'legion', 'capped').state.slaves[0];
+    assert.equal(fromTierTwo.geneticTier, 3, 'tier 2 → 3, never 4');
+    assert.equal(fromTierTwo.stats.might, 12, 'stats clamp at 12');
+    assert.equal(fromTierTwo.stats.resilience, 12);
+    assert.equal(fromTierTwo.health, 90);
+    assert.equal(
+      performOfficePractice(capped, 'eugenicist', 'venator', 'capped').state.slaves[0].stats.agility,
+      12
+    );
+    assert.equal(
+      performOfficePractice(capped, 'eugenicist', 'oracle', 'capped').state.slaves[0].stats.intellect,
+      12
+    );
+    const fragile = practiceCampaign({
+      currentOfficeId: 'eugenicist',
+      slaves: [callingSlave('fragile', { geneticTier: 0, health: 5 })],
+    });
+    assert.equal(
+      performOfficePractice(fragile, 'eugenicist', 'legion', 'fragile').state.slaves[0].health,
+      1,
+      'health floors at 1'
+    );
+    assert.equal(
+      performOfficePractice(fragile, 'eugenicist', 'legion', 'fragile').state.slaves[0].geneticTier,
+      1,
+      'tier 0 → 1'
+    );
+    // Tier 3 and the dead are not eligible.
+    const excluded = practiceCampaign({
+      currentOfficeId: 'eugenicist',
+      slaves: [callingSlave('maxed', { geneticTier: 3 }), callingSlave('dead', { health: 0 })],
+    });
+    assert.equal(officePracticeView(excluded, 'eugenicist').subjects.length, 0);
+    const mixed = practiceCampaign({
+      currentOfficeId: 'eugenicist',
+      slaves: [callingSlave('maxed', { geneticTier: 3 }), callingSlave('ok', { geneticTier: 1 })],
+    });
+    assert.equal(
+      performOfficePractice(mixed, 'eugenicist', 'legion', 'maxed').ok,
+      false,
+      'a tier 3 subject is refused even when another subject is eligible'
+    );
+  },
+  'office-practica-chemist-protocols': () => {
+    const base = practiceCampaign({ currentOfficeId: 'chemist' });
+    const view = officePracticeView(base, 'chemist');
+    assert.deepEqual(view.protocols.map((p) => p.id), ['fury', 'serenity', 'clarity']);
+    for (const p of view.protocols) {
+      assert.equal(p.costDinarii, 0);
+      assert.equal(p.costEnergy, 20);
+    }
+    const fury = performOfficePractice(base, 'chemist', 'fury', 'slot_s1');
+    assert.equal(fury.ok, true);
+    assert.equal(fury.state.slaves[0].psychState, 'feral');
+    assert.equal(fury.state.slaves[0].experimentalStrain, 'Fury Tincture');
+    assert.equal(fury.state.slaves[0].stats.might, 7);
+    assert.equal(fury.state.slaves[0].health, 74);
+    assert.equal(fury.state.slaves[0].geneticTier, 1, 'the Chemist leaves the tier alone');
+    assert.equal(fury.state.energyStockpile, 80);
+    assert.equal(fury.state.dinarii, base.dinarii);
+    const serene = performOfficePractice(base, 'chemist', 'serenity', 'slot_s1');
+    assert.equal(serene.state.slaves[0].psychState, 'serene');
+    assert.equal(serene.state.slaves[0].experimentalStrain, 'Serenity Draught');
+    assert.equal(serene.state.slaves[0].stats.resilience, 7);
+    assert.equal(serene.state.slaves[0].health, 88);
+    const clarity = performOfficePractice(base, 'chemist', 'clarity', 'slot_s1');
+    assert.equal(clarity.state.slaves[0].psychState, 'lucid');
+    assert.equal(clarity.state.slaves[0].experimentalStrain, 'Clarity Tonic');
+    assert.equal(clarity.state.slaves[0].stats.intellect, 7);
+    assert.equal(clarity.state.slaves[0].health, 80);
+    // Living at any tier; health clamps 1–100.
+    const tierThree = practiceCampaign({
+      currentOfficeId: 'chemist',
+      slaves: [callingSlave('t3', { geneticTier: 3, health: 100 })],
+    });
+    assert.deepEqual(officePracticeView(tierThree, 'chemist').subjects.map((s) => s.id), ['t3']);
+    assert.equal(
+      performOfficePractice(tierThree, 'chemist', 'serenity', 't3').state.slaves[0].health,
+      100,
+      'Serenity caps health at 100'
+    );
+    const low = practiceCampaign({
+      currentOfficeId: 'chemist',
+      slaves: [callingSlave('low', { health: 4 })],
+    });
+    assert.equal(
+      performOfficePractice(low, 'chemist', 'fury', 'low').state.slaves[0].health,
+      1,
+      'Fury floors health at 1'
+    );
+    const dead = practiceCampaign({
+      currentOfficeId: 'chemist',
+      slaves: [callingSlave('dead', { health: 0 })],
+    });
+    assert.equal(officePracticeView(dead, 'chemist').subjects.length, 0);
+  },
+  'office-practica-psychiatrist-protocols': () => {
+    const base = practiceCampaign({ currentOfficeId: 'psychiatrist' });
+    const view = officePracticeView(base, 'psychiatrist');
+    assert.deepEqual(view.protocols.map((p) => p.id), ['catharsis', 'aversion', 'conditioning']);
+    for (const p of view.protocols) {
+      assert.equal(p.costDinarii, 10);
+      assert.equal(p.costEnergy, 0);
+    }
+    const catharsis = performOfficePractice(base, 'psychiatrist', 'catharsis', 'slot_i1');
+    assert.equal(catharsis.ok, true);
+    assert.equal(catharsis.state.asylumInmates[0].psyche, 70);
+    assert.equal(catharsis.state.asylumInmates[0].criminalRecord, 20);
+    assert.equal(catharsis.state.asylumInmates[0].psychState, 'serene');
+    assert.equal(catharsis.state.dinarii, base.dinarii - 10);
+    const aversion = performOfficePractice(base, 'psychiatrist', 'aversion', 'slot_i1');
+    assert.equal(aversion.state.asylumInmates[0].psyche, 35);
+    assert.equal(aversion.state.asylumInmates[0].criminalRecord, 30);
+    assert.equal(aversion.state.asylumInmates[0].psychState, 'feral');
+    const conditioning = performOfficePractice(base, 'psychiatrist', 'conditioning', 'slot_i1');
+    assert.equal(conditioning.state.asylumInmates[0].psyche, 45);
+    assert.equal(conditioning.state.asylumInmates[0].psychState, 'devout');
+    assert.equal(conditioning.state.asylumInmates.length, 1, 'the inmate is not removed');
+    // Clamps.
+    const high = practiceCampaign({
+      currentOfficeId: 'psychiatrist',
+      asylumInmates: [callingInmate('hi', { psyche: 95, criminalRecord: 5 })],
+    });
+    const healed = performOfficePractice(high, 'psychiatrist', 'catharsis', 'hi').state.asylumInmates[0];
+    assert.equal(healed.psyche, 100);
+    assert.equal(healed.criminalRecord, 0);
+    const low = practiceCampaign({
+      currentOfficeId: 'psychiatrist',
+      asylumInmates: [callingInmate('lo', { psyche: 3 })],
+    });
+    assert.equal(performOfficePractice(low, 'psychiatrist', 'aversion', 'lo').state.asylumInmates[0].psyche, 0);
+    assert.equal(
+      performOfficePractice(low, 'psychiatrist', 'conditioning', 'lo').state.asylumInmates[0].psyche,
+      0
+    );
+    // Only non-enslaved inmates are subjects.
+    const guarded = practiceCampaign({
+      currentOfficeId: 'psychiatrist',
+      asylumInmates: [callingInmate('ward', { enslaved: true })],
+    });
+    assert.equal(officePracticeView(guarded, 'psychiatrist').subjects.length, 0);
+    const mixed = practiceCampaign({
+      currentOfficeId: 'psychiatrist',
+      asylumInmates: [callingInmate('ward', { enslaved: true }), callingInmate('free')],
+    });
+    assert.deepEqual(officePracticeView(mixed, 'psychiatrist').subjects.map((s) => s.id), ['free']);
+  },
+  'office-practica-executioner-protocols': () => {
+    const base = practiceCampaign({
+      currentOfficeId: 'executioner',
+      dominance: 50,
+      imperialSuspicion: 10,
+      ethicalScore: 0,
+    });
+    const view = officePracticeView(base, 'executioner');
+    assert.deepEqual(view.protocols.map((p) => p.id), ['public_example', 'rooster_farce', 'quiet_mercy']);
+    for (const p of view.protocols) {
+      assert.equal(p.costDinarii, 0);
+      assert.equal(p.costEnergy, 0);
+    }
+    const publicExample = performOfficePractice(base, 'executioner', 'public_example', 'slot_p1');
+    assert.equal(publicExample.ok, true);
+    assert.deepEqual(publicExample.state.prisoners, [], 'the prisoner is executed and removed');
+    assert.equal(publicExample.state.dominance, 54);
+    assert.equal(publicExample.state.imperialSuspicion, 7);
+    assert.equal(publicExample.state.alignment.tyranny, base.alignment.tyranny + 1);
+    const rooster = performOfficePractice(base, 'executioner', 'rooster_farce', 'slot_p1');
+    assert.equal(rooster.state.dinarii, 1025);
+    assert.equal(rooster.state.dominance, 51);
+    assert.equal(rooster.state.ethicalScore, -2);
+    assert.equal(rooster.state.alignment.tyranny, base.alignment.tyranny + 1);
+    assert.deepEqual(rooster.state.prisoners, []);
+    const mercy = performOfficePractice(base, 'executioner', 'quiet_mercy', 'slot_p1');
+    assert.equal(mercy.state.ethicalScore, 4);
+    assert.equal(mercy.state.imperialSuspicion, 11);
+    assert.deepEqual(mercy.state.remains, base.remains, 'no remains record is queued by the practice');
+    // Clamps.
+    const high = practiceCampaign({
+      currentOfficeId: 'executioner',
+      dominance: 99,
+      imperialSuspicion: 1,
+      alignment: { ...base.alignment, tyranny: 99 },
+    });
+    const pe = performOfficePractice(high, 'executioner', 'public_example', 'slot_p1').state;
+    assert.equal(pe.dominance, 100);
+    assert.equal(pe.imperialSuspicion, 0);
+    assert.equal(pe.alignment.tyranny, 100);
+    const low = practiceCampaign({ currentOfficeId: 'executioner', ethicalScore: -100 });
+    assert.equal(
+      performOfficePractice(low, 'executioner', 'rooster_farce', 'slot_p1').state.ethicalScore,
+      -100
+    );
+    const top = practiceCampaign({ currentOfficeId: 'executioner', ethicalScore: 100 });
+    assert.equal(
+      performOfficePractice(top, 'executioner', 'quiet_mercy', 'slot_p1').state.ethicalScore,
+      100
+    );
+    // Any prisoner is eligible, including ones with no other qualifications.
+    assert.deepEqual(
+      officePracticeView(
+        practiceCampaign({ currentOfficeId: 'executioner', prisoners: [callingPrisoner('a'), callingPrisoner('b')] }),
+        'executioner'
+      ).subjects.map((s) => s.id),
+      ['a', 'b']
+    );
+  },
+  'office-practica-libitinarius-protocols': () => {
+    const base = practiceCampaign({
+      currentOfficeId: 'libitinarius',
+      dominance: 50,
+      ethicalScore: 0,
+      imperatorArenaFavor: 0,
+      energyStockpile: 100,
+    });
+    const view = officePracticeView(base, 'libitinarius');
+    assert.deepEqual(view.protocols.map((p) => p.id), ['pyre', 'grave', 'study']);
+    for (const p of view.protocols) {
+      assert.equal(p.costDinarii, 0);
+      assert.equal(p.costEnergy, 0);
+    }
+    const pyre = performOfficePractice(base, 'libitinarius', 'pyre', 'slot_r1');
+    assert.equal(pyre.ok, true);
+    assert.deepEqual(pyre.state.remains, [], 'the remains are consumed');
+    assert.equal(pyre.state.ethicalScore, 3);
+    assert.equal(pyre.state.dominance, 51);
+    const grave = performOfficePractice(base, 'libitinarius', 'grave', 'slot_r1');
+    assert.equal(grave.state.ethicalScore, 2);
+    assert.equal(grave.state.imperatorArenaFavor, 2);
+    assert.deepEqual(grave.state.remains, []);
+    const study = performOfficePractice(base, 'libitinarius', 'study', 'slot_r1');
+    assert.equal(study.state.energyStockpile, 120);
+    assert.equal(study.state.ethicalScore, -2);
+    assert.equal(study.state.alignment.shadow, base.alignment.shadow + 1);
+    // Clamps: arena favour −100..200 and ethical score −100..100; energy has no upper clamp.
+    const fullGrid = practiceCampaign({
+      currentOfficeId: 'libitinarius',
+      energyStockpile: 500,
+      imperatorArenaFavor: 199,
+    });
+    const fullStudy = performOfficePractice(fullGrid, 'libitinarius', 'study', 'slot_r1').state;
+    assert.equal(fullStudy.energyStockpile, 520, 'Anatomical Study has no upper clamp');
+    const fullGrave = performOfficePractice(fullGrid, 'libitinarius', 'grave', 'slot_r1').state;
+    assert.equal(fullGrave.imperatorArenaFavor, 200);
+    const floor = practiceCampaign({ currentOfficeId: 'libitinarius', ethicalScore: -100 });
+    assert.equal(performOfficePractice(floor, 'libitinarius', 'study', 'slot_r1').state.ethicalScore, -100);
+    const top = practiceCampaign({ currentOfficeId: 'libitinarius', ethicalScore: 100 });
+    assert.equal(performOfficePractice(top, 'libitinarius', 'pyre', 'slot_r1').state.ethicalScore, 100);
+  },
+  'office-practica-subject-lists': () => {
+    const base = practiceCampaign({
+      currentOfficeId: 'imperator',
+      slaves: [
+        callingSlave('alive_tier2', { geneticTier: 2, health: 70, psychState: 'feral' }),
+        callingSlave('dead', { geneticTier: 1, health: 0 }),
+        callingSlave('alive_tier3', { geneticTier: 3, health: 60 }),
+        callingSlave('alive_tier1', { geneticTier: 1, health: 80 }),
+      ],
+      asylumInmates: [
+        callingInmate('free', { psyche: 50, enslaved: false, psychState: 'serene' }),
+        callingInmate('enslaved', { psyche: 10, enslaved: true }),
+      ],
+      prisoners: [callingPrisoner('p1'), callingPrisoner('p2')],
+      remains: [callingRemains('r1'), callingRemains('r2', { kind: 'other' })],
+    });
+    const eugenicist = officePracticeView(base, 'eugenicist');
+    assert.deepEqual(eugenicist.subjects.map((s) => s.id), ['alive_tier2', 'alive_tier1']);
+    assert.equal(eugenicist.targetLabel, 'Living slave below Splice Tier 3');
+    assert.equal(eugenicist.subjects[0].detail, 'Splice tier 2 · health 70');
+    const chemist = officePracticeView(base, 'chemist');
+    assert.deepEqual(chemist.subjects.map((s) => s.id), ['alive_tier2', 'alive_tier3', 'alive_tier1']);
+    assert.equal(chemist.targetLabel, 'Living slave');
+    assert.equal(chemist.subjects[0].detail, 'Health 70 · Feral — +15% attack');
+    assert.equal(chemist.subjects[1].detail, 'Health 60 · Steady — no arena effect');
+    const psychiatrist = officePracticeView(base, 'psychiatrist');
+    assert.deepEqual(psychiatrist.subjects.map((s) => s.id), ['free']);
+    assert.equal(psychiatrist.targetLabel, 'Non-enslaved asylum inmate');
+    assert.equal(psychiatrist.subjects[0].detail, 'Psyche 50 · Serene — +8 shield');
+    const executioner = officePracticeView(base, 'executioner');
+    assert.deepEqual(executioner.subjects.map((s) => s.id), ['p1', 'p2']);
+    assert.deepEqual(executioner.subjects.map((s) => s.detail), ['war captive', 'war captive']);
+    assert.equal(executioner.targetLabel, 'War captive');
+    const libitinarius = officePracticeView(base, 'libitinarius');
+    assert.deepEqual(libitinarius.subjects.map((s) => s.id), ['r1', 'r2']);
+    assert.deepEqual(libitinarius.subjects.map((s) => s.detail), ['awaiting the rites', 'awaiting the rites']);
+    assert.equal(libitinarius.targetLabel, 'Remains awaiting the rites');
+    // Empty-list copy for every office.
+    const empty = practiceCampaign({
+      currentOfficeId: 'imperator',
+      slaves: [],
+      asylumInmates: [],
+      prisoners: [],
+      remains: [],
+    });
+    assert.equal(
+      officePracticeView(empty, 'eugenicist').protocols[0].reason,
+      'No living slave below Splice Tier 3 is available.'
+    );
+    assert.equal(officePracticeView(empty, 'chemist').protocols[0].reason, 'No living slave is available.');
+    assert.equal(
+      officePracticeView(empty, 'psychiatrist').protocols[0].reason,
+      'No non-enslaved asylum inmate is available.'
+    );
+    assert.equal(officePracticeView(empty, 'executioner').protocols[0].reason, 'No prisoner awaits sentence.');
+    assert.equal(officePracticeView(empty, 'libitinarius').protocols[0].reason, 'No remains await the rites.');
+  },
+  'office-practica-psych-arena': () => {
+    assert.deepEqual(PSYCH_STATE_LABELS, {
+      steady: 'Steady — no arena effect',
+      feral: 'Feral — +15% attack',
+      serene: 'Serene — +8 shield',
+      devout: 'Devout — +10% max HP',
+      lucid: 'Lucid — +5% attack, +3 shield',
+    });
+    assert.equal(psychStateOf(undefined), 'steady');
+    assert.equal(psychStateOf('bogus'), 'steady');
+    assert.equal(psychStateOf('feral'), 'feral');
+    assert.equal(psychStateLabel('bogus'), 'Steady — no arena effect');
+    const withState = (
+      state: 'feral' | 'serene' | 'devout' | 'lucid' | 'steady',
+      via: 'slave' | 'inmate' = 'slave'
+    ): CampaignState =>
+      practiceCampaign(
+        via === 'slave'
+          ? { slaves: [callingSlave('subject', { psychState: state })] }
+          : { asylumInmates: [callingInmate('subject', { psychState: state })] }
+      );
+    const makeCombat = (extra: Record<string, unknown> = {}): CombatState =>
+      ({
+        ...extra,
+        units: [
+          { id: 'ally_bout_subject', faction: 'player', hp: 50, maxHp: 100, attack: 20, shield: 2 },
+          { id: 'slave_subject', faction: 'player', hp: 50, maxHp: 100, attack: 20, shield: 2 },
+          { id: 'ally_subject', faction: 'player', hp: 50, maxHp: 100, attack: 20, shield: 2 },
+          { id: 'pet_subject', faction: 'player', hp: 50, maxHp: 100, attack: 20, shield: 2 },
+          { id: 'ally_bout_other', faction: 'player', hp: 50, maxHp: 100, attack: 20, shield: 2 },
+        ],
+      }) as unknown as CombatState;
+    const feralCombat = makeCombat();
+    const feralBefore = JSON.stringify(feralCombat);
+    const feral = applySubjectPsychologyToEncounter(feralCombat, withState('feral'), 'subject');
+    assert.notEqual(feral, feralCombat, 'a changed encounter is a new object');
+    assert.equal(JSON.stringify(feralCombat), feralBefore, 'the input is never mutated');
+    for (const i of [0, 1, 2, 3]) {
+      assert.equal(feral.units[i].attack, 23, 'feral adds round(attack × 0.15)');
+      assert.equal(feral.units[i].shield, 2);
+      assert.equal(feral.units[i].maxHp, 100);
+    }
+    assert.equal(feral.units[4].attack, 20, 'a non-matching unit is untouched');
+    const serene = applySubjectPsychologyToEncounter(makeCombat(), withState('serene'), 'subject');
+    for (const i of [0, 1, 2, 3]) {
+      assert.equal(serene.units[i].shield, 10, 'serene adds 8 shield');
+      assert.equal(serene.units[i].attack, 20);
+    }
+    const devout = applySubjectPsychologyToEncounter(makeCombat(), withState('devout'), 'subject');
+    for (const i of [0, 1, 2, 3]) {
+      assert.equal(devout.units[i].maxHp, 110, 'devout adds round(maxHp × 0.10)');
+      assert.equal(devout.units[i].hp, 60, 'hp rises by the same amount');
+      assert.equal(devout.units[i].attack, 20);
+    }
+    const lucid = applySubjectPsychologyToEncounter(makeCombat(), withState('lucid'), 'subject');
+    for (const i of [0, 1, 2, 3]) {
+      assert.equal(lucid.units[i].attack, 21, 'lucid adds round(attack × 0.05)');
+      assert.equal(lucid.units[i].shield, 5, 'lucid adds 3 shield');
+    }
+    // steady / absent / invalid leaves the combat object unchanged.
+    const steadyCombat = makeCombat();
+    assert.equal(applySubjectPsychologyToEncounter(steadyCombat, withState('steady'), 'subject'), steadyCombat);
+    assert.equal(applySubjectPsychologyToEncounter(steadyCombat, withState('feral'), 'nobody'), steadyCombat);
+    assert.equal(applySubjectPsychologyToEncounter(steadyCombat, withState('feral'), undefined), steadyCombat);
+    // The state is also found on an inmate, and the spectator fighter id is the fallback.
+    const viaInmate = applySubjectPsychologyToEncounter(makeCombat(), withState('lucid', 'inmate'), 'subject');
+    assert.equal(viaInmate.units[0].attack, 21);
+    const spectatorCombat = makeCombat({ spectatorBout: { fighter: { id: 'subject' } } });
+    assert.equal(applySubjectPsychologyToEncounter(spectatorCombat, withState('feral')).units[0].attack, 23);
+    const explicitWins = applySubjectPsychologyToEncounter(
+      makeCombat({ spectatorBout: { fighter: { id: 'nobody' } } }),
+      withState('feral'),
+      'subject'
+    );
+    assert.equal(explicitWins.units[0].attack, 23, 'the explicit subject id wins');
+    assert.equal(
+      applySubjectPsychologyToEncounter(
+        makeCombat({ spectatorBout: { fighter: { id: 'nobody' } } }),
+        withState('feral')
+      ).units[0].attack,
+      20,
+      'an unknown fallback fighter id changes nothing'
+    );
+    // Only living player units with the four exact id shapes are touched.
+    const sideAndDead = {
+      units: [
+        { id: 'ally_bout_subject', faction: 'enemy', hp: 50, maxHp: 100, attack: 20, shield: 2 },
+        { id: 'slave_subject', faction: 'player', hp: 0, maxHp: 100, attack: 20, shield: 2 },
+        { id: 'subject', faction: 'player', hp: 50, maxHp: 100, attack: 20, shield: 2 },
+        { id: 'other_ally_subject', faction: 'player', hp: 50, maxHp: 100, attack: 20, shield: 2 },
+      ],
+    } as unknown as CombatState;
+    assert.equal(
+      applySubjectPsychologyToEncounter(sideAndDead, withState('feral'), 'subject'),
+      sideAndDead,
+      'enemies, the dead, the bare id and near-misses are untouched'
+    );
+    // hp is capped at the new maxHp.
+    const nearFull = {
+      units: [{ id: 'ally_subject', faction: 'player', hp: 95, maxHp: 100, attack: 20, shield: 0 }],
+    } as unknown as CombatState;
+    const nearFullOut = applySubjectPsychologyToEncounter(nearFull, withState('devout'), 'subject');
+    assert.equal(nearFullOut.units[0].maxHp, 110);
+    assert.equal(nearFullOut.units[0].hp, 105);
+  },
+  'office-practica-ui': () => {
+    const panel = source('src/components/OfficePracticesPanel.tsx');
+    for (const token of [
+      'OFFICE_PRACTICE_IDS.map((id) => officePracticeView(campaign, id))',
+      'data-testid="office-practices"',
+      'Doctrinal Office Practica',
+      'The Offices at Work',
+      'Hold the office (or the Imperium) · one practice per office each cycle',
+      'data-office-practice={view.id}',
+      "data-practice-used={view.usedThisCycle ? 'true' : 'false'}",
+      "data-practice-office-held={officeLocked ? 'false' : 'true'}",
+      'PERFORMED THIS CYCLE',
+      'OFFICE REQUIRED',
+      'NOT READY',
+      'READY',
+      'aria-label={`${view.name} practice subject`}',
+      'office-practice-subject-${view.id}',
+      'view.subjects.length > 1',
+      'view.subjects.some((subject) => subject.id === preferred)',
+      'view.subjects[0]?.id',
+      '{subject.name} — {subject.detail}',
+      'const [subjectChoices, setSubjectChoices] = useState<Partial<Record<OfficePracticeId, string>>>({});',
+      'setSubjectChoices((prev) => ({ ...prev, [view.id]: event.target.value }))',
+      'office-practice-${view.id}-${protocol.id}',
+      'const usable = protocol.available && hasSubject;',
+      'disabled={!usable}',
+      'onPerformOfficePractice(view.id, protocol.id, selectedSubjectId)',
+      'data-testid="office-practica-psych-legend"',
+      'Feral: +15% attack',
+      'Serene: +8 shield',
+      'Devout: +10% max',
+      'Lucid: +5% attack and +3 shield',
+    ]) {
+      assert.ok(panel.includes(token), `OfficePracticesPanel must render ${JSON.stringify(token)}`);
+    }
+    const polity = source('src/components/PolityView.tsx');
+    assert.ok(polity.includes("import { OfficePracticesPanel } from './OfficePracticesPanel';"));
+    assert.ok(
+      polity.includes(
+        'onPerformOfficePractice: (officeId: OfficePracticeId, protocolId: string, subjectId: string) => void;'
+      )
+    );
+    const callingIndex = polity.indexOf('<ArenaCallingsPanel');
+    const practiceIndex = polity.indexOf('<OfficePracticesPanel');
+    assert.ok(callingIndex > 0 && practiceIndex > callingIndex, 'practica mount after the callings panel');
+    assert.ok(
+      polity.slice(0, practiceIndex).lastIndexOf('<div className="lg:col-span-12">') > callingIndex,
+      'practica gets its own full-width lg:col-span-12 cell after ArenaCallingsPanel'
+    );
+    const mount = polity.slice(practiceIndex, polity.indexOf('/>', practiceIndex) + 2);
+    assert.ok(mount.includes('campaign={campaign}'));
+    assert.ok(mount.includes('onPerformOfficePractice={onPerformOfficePractice}'));
+  },
+  'office-practica-app-wiring': () => {
+    const app = source('src/App.tsx');
+    assert.ok(
+      app.includes(
+        "import { applySubjectPsychologyToEncounter, performOfficePractice } from './game/officePractices';"
+      )
+    );
+    assert.ok(app.includes('onPerformOfficePractice={performOfficePracticeAction}'));
+    const start = app.indexOf('const performOfficePracticeAction = useCallback(');
+    assert.ok(start > 0, 'App defines performOfficePracticeAction');
+    const fnEnd = app.indexOf('/** Open a living-world arena challenge', start);
+    const fn = app.slice(start, fnEnd);
+    for (const token of [
+      'performOfficePractice(campaign, officeId, protocolId, subjectId)',
+      'if (!res.ok) {',
+      'setCampaign(res.state);',
+      'showToast(res.message);',
+    ]) {
+      assert.ok(fn.includes(token), `performOfficePracticeAction includes ${token}`);
+    }
+    assert.equal(fn.includes('setTheater('), false, 'a practice never switches screens');
+    const spectatorStart = app.indexOf('const launchSpectatorBout = useCallback(');
+    const ownStart = app.indexOf('const launchOwnFighterBout = useCallback(');
+    const ownEnd = app.indexOf('/** Wave 12–14 — the arena callings', ownStart);
+    assert.ok(spectatorStart > 0 && ownStart > spectatorStart && ownEnd > ownStart);
+    for (const [name, slice] of [
+      ['spectator', app.slice(spectatorStart, ownStart)],
+      ['own-fighter', app.slice(ownStart, ownEnd)],
+    ] as const) {
+      assert.equal(
+        slice.split('encounter = applySubjectPsychologyToEncounter(encounter, campaign, fighter.id);').length - 1,
+        1,
+        `${name} applies the chosen subject's psych state once`
+      );
+      const psychAt = slice.indexOf('applySubjectPsychologyToEncounter(encounter, campaign, fighter.id)');
+      const boonAt = slice.indexOf(
+        'if (calling) encounter = applyArenaCallingBoon(encounter, campaign, calling)'
+      );
+      assert.ok(psychAt > slice.indexOf('createCombatEncounter('), `${name}: psychology runs after the encounter exists`);
+      assert.ok(psychAt < boonAt, `${name}: psychology runs before the calling boon`);
+    }
+  },
+  'office-practica-save-compatibility': () => {
+    assert.deepEqual(normalizeOfficePractices(null), {});
+    assert.deepEqual(normalizeOfficePractices('nope'), {});
+    assert.deepEqual(normalizeOfficePractices({}), {});
+    assert.deepEqual(
+      normalizeOfficePractices({
+        lastCycle: {
+          eugenicist: 4.9,
+          chemist: -2,
+          bogus: 3,
+          psychiatrist: 'x',
+          executioner: NaN,
+          libitinarius: 7,
+        },
+      }),
+      { lastCycle: { eugenicist: 4, chemist: 0, libitinarius: 7 } },
+      'finite stamps are floored and clamped to non-negative; unknown ids and non-numbers are dropped'
+    );
+    const normalized = normalizeOfficePractices({ lastCycle: { eugenicist: 3 } });
+    assert.deepEqual(normalizeOfficePractices(normalized), normalized, 'the normalizer is idempotent');
+    assert.equal(normalizeOfficePractices({ lastCycle: { eugenicist: Infinity } }).lastCycle, undefined);
+    assert.equal(normalizeOfficePractices({ lastCycle: {} }).lastCycle, undefined);
+    // No seeding on a fresh campaign; legacy saves load an empty object; stray ids are dropped.
+    const fresh = createInitialCampaign(CALLING_PROFILE);
+    assert.equal(fresh.officePractices, undefined);
+    assert.deepEqual(normalizeCampaign(fresh).officePractices, {});
+    const customSave = {
+      ...callingCampaign(),
+      officePractices: { lastCycle: { eugenicist: 2, bogus: 9 } },
+    };
+    assert.deepEqual(
+      normalizeCampaign(customSave as unknown as CampaignState).officePractices,
+      { lastCycle: { eugenicist: 2 } }
+    );
+    // The optional slave/inmate psych fields survive the roster normalizers.
+    const withPsych = {
+      ...callingCampaign(),
+      slaves: [callingSlave('slave_psych', { psychState: 'lucid', experimentalStrain: 'Clarity Tonic' })],
+      asylumInmates: [callingInmate('inmate_psych', { psychState: 'devout' })],
+    };
+    const reloaded = normalizeCampaign(withPsych as unknown as CampaignState);
+    assert.equal(reloaded.slaves[0].psychState, 'lucid');
+    assert.equal(reloaded.slaves[0].experimentalStrain, 'Clarity Tonic');
+    assert.equal(reloaded.asylumInmates[0].psychState, 'devout');
+    // The save mapping and optional type declarations are wired in source.
+    const save = source('src/game/saveSystem.ts');
+    assert.ok(save.includes("import { normalizeOfficePractices } from './officePractices';"));
+    assert.ok(save.includes('officePractices: (value) => normalizeOfficePractices(value),'));
+    const types = source('src/game/types.ts');
+    assert.ok(types.includes('export type PsychState ='));
+    assert.ok(types.includes('psychState?: PsychState;'));
+    assert.ok(types.includes('experimentalStrain?: string;'));
+    assert.ok(types.includes('export interface OfficePracticesState {'));
+    assert.ok(types.includes('lastCycle?: Partial<Record<OfficePracticeId, number>>;'));
+    assert.ok(types.includes('officePractices?: OfficePracticesState;'));
+  },
+  'office-practica-cross-links': () => {
+    for (const rel of [
+      'DOCUMENTATION.md',
+      'docs/arena-callings.md',
+      'docs/arena-breeding-gambling.md',
+      'docs/gameplay-complete-guide.md',
+      'docs/eugenics-doctrine.md',
+      'docs/family-relationships.md',
+    ]) {
+      const doc = source(rel);
+      assert.ok(doc.includes('Wave 16'), `${rel} mentions Wave 16`);
+      assert.ok(doc.includes('docs/office-practica.md'), `${rel} links the owner guide`);
+    }
+    const owner = source('docs/office-practica.md');
+    for (const link of [
+      'docs/arena-callings.md',
+      'docs/arena-breeding-gambling.md',
+      'docs/gameplay-complete-guide.md',
+      'docs/eugenics-doctrine.md',
+      'docs/family-relationships.md',
+    ]) {
+      assert.ok(owner.includes(link), `the owner guide links ${link}`);
+    }
+    assert.ok(source('docs/arena-callings.md').includes('officePractices.lastCycle[officeId] === cycle'));
+    assert.ok(source('docs/arena-breeding-gambling.md').includes('applySubjectPsychologyToEncounter'));
+    assert.ok(source('docs/eugenics-doctrine.md').includes('experimentalStrain'));
+    assert.ok(source('docs/family-relationships.md').includes('AsylumInmate.psychState'));
+  },
+  'world3d-office-pavilions': () => {
+    const world = source('src/components/ImperiumWorld3DView.tsx');
+    for (const token of [
+      "offices: { label: 'Doctrinal Offices', pos: [0, 7.2, 13.5], target: [0, 0.4, 2.6] },",
+      'OFFICE_PRACTICE_IDS.forEach((officeId) => {',
+      'const view = officePracticeView(campaign, officeId);',
+      'id: `entity_office_${officeId}`',
+      'name: `Office of the ${view.name}`',
+      "subtitle: `${view.latin} · ${held ? 'Your Office' : 'Not currently held'}`",
+      "category: 'Doctrinal Office'",
+      "actionLabel: 'Open Office Practica'",
+      "actionTarget: { kind: 'office_practice' }",
+      'imagePath: world.imagePath',
+      'position: [world.x, 0, world.z]',
+      'view.subjects.length',
+      "| { kind: 'office_practice' };",
+      'const officeGroup = new THREE.Group();',
+      'officeGroup.position.set(meta.x, 0, meta.z);',
+      'new THREE.CylinderGeometry(0.78, 0.92, 0.16',
+      'new THREE.BoxGeometry(0.5, 0.95, 0.5)',
+      'new THREE.TorusGeometry(0.32, 0.035',
+      'new THREE.OctahedronGeometry(0.3, 0)',
+      'new THREE.IcosahedronGeometry(0.3, 0)',
+      'new THREE.SphereGeometry(0.27',
+      'new THREE.ConeGeometry(0.28, 0.52, 4)',
+      'new THREE.BoxGeometry(0.4, 0.4, 0.4)',
+      'new THREE.MeshBasicMaterial({ color: meta.colorNum })',
+      'addStaticLabel(officeGroup, meta.name, meta.color, 2.4, meta.latin);',
+      'attachPickableTo(staticPickables, officeGroup, `entity_office_${officeId}`);',
+      'const heldPlayableOffice = OFFICE_PRACTICE_IDS.find(',
+      'offices: heldPlayableOffice',
+      'entity_office_eugenicist',
+      'data-testid="world3d-offices"',
+      'data-testid={`world3d-office-chip-${officeId}`}',
+      'aria-pressed={selected}',
+      "jumpToLandmark('offices');",
+      'setSelectedEntityId(`entity_office_${officeId}`);',
+      '· Your office',
+      'Doctrinal Office pavilion',
+    ]) {
+      assert.ok(world.includes(token), `ImperiumWorld3DView includes ${JSON.stringify(token)}`);
+    }
+    for (const [id, x, z, color, glyph, imagePath] of [
+      ['eugenicist', '-5.4', '2.7', '#7CE0C9', 'octahedron', 'loreEugenicist'],
+      ['chemist', '-2.8', '4.0', '#E6C7F5', 'icosahedron', 'loreChemistViceVaults'],
+      ['psychiatrist', '0', '4.4', '#8FB7FF', 'sphere', 'loreMedicusAnimiAsylum'],
+      ['executioner', '2.8', '4.0', '#F08E8E', 'cone', 'loreDamnatioAdBestias'],
+      ['libitinarius', '5.4', '2.7', '#D8B06A', 'cube', 'loreLibitinariusMortuary'],
+    ] as const) {
+      const start = world.indexOf(`  ${id}: {`);
+      assert.ok(start > 0, `OFFICE_WORLD_META has ${id}`);
+      const block = world.slice(start, world.indexOf('  },', start));
+      for (const token of [
+        `x: ${x},`,
+        `z: ${z},`,
+        `color: '${color}',`,
+        `glyph: '${glyph}',`,
+        `imagePath: ASSET_PATHS.${imagePath},`,
+      ]) {
+        assert.ok(block.includes(token), `OFFICE_WORLD_META.${id} includes ${token}`);
+      }
+    }
+    const sim = source('src/components/world3d/worldSimulators.ts');
+    const keyStart = sim.indexOf('export function computeStructuralSceneKey(');
+    const keyEnd = sim.indexOf('\n}', keyStart);
+    assert.ok(keyStart > 0 && keyEnd > keyStart, 'computeStructuralSceneKey exists');
+    const keySource = sim.slice(keyStart, keyEnd);
+    assert.equal(keySource.includes('currentOfficeId'), false, 'the structural scene key needs no office fields');
+    assert.equal(keySource.includes('officePractices'), false, 'the structural scene key needs no practice fields');
+  },
+  'world3d-office-dossier-wiring': () => {
+    const world = source('src/components/ImperiumWorld3DView.tsx');
+    assert.ok(world.includes('onOpenOfficePractica?: () => void;'));
+    assert.ok(world.includes("if (act.kind === 'office_practice') {"));
+    assert.ok(world.includes('if (onOpenOfficePractica) onOpenOfficePractica();'));
+    assert.ok(world.includes("else onNavigateTheater('polity');"));
+    const app = source('src/App.tsx');
+    assert.match(app, /<ImperiumWorld3DView[\s\S]{0,900}onOpenOfficePractica=\{\(\) => \{/);
+    const start = app.indexOf('onOpenOfficePractica={() => {');
+    assert.ok(start > 0, 'App passes an onOpenOfficePractica handler');
+    const handler = app.slice(start, start + 500);
+    for (const token of [
+      'setGuidePolityTab(null);',
+      "window.setTimeout(() => setGuidePolityTab('arena'), 0);",
+      "setTheater('polity');",
+    ]) {
+      assert.ok(handler.includes(token), `the App office handler includes ${JSON.stringify(token)}`);
+    }
+    const officeTest = source('src/game/world3dOfficesUi.test.ts');
+    for (const token of ['entity_office_', 'world3d-office-chip-', 'onOpenOfficePractica']) {
+      assert.ok(officeTest.includes(token), `world3dOfficesUi.test.ts covers ${token}`);
+    }
+  },
+  'arena-season-compact-board': () => {
+    const board = source('src/components/ArenaSeasonBoard.tsx');
+    for (const token of [
+      "import React, { useState } from 'react';",
+      'const [detailsOpen, setDetailsOpen] = useState(false);',
+      'data-testid="arena-season-next-action"',
+      'data-testid="arena-season-details-toggle"',
+      'aria-expanded={detailsOpen}',
+      'aria-controls="arena-season-details"',
+      'onClick={() => setDetailsOpen((open) => !open)}',
+      'Show tournament details',
+      'Hide tournament details',
+      'id="arena-season-details"',
+      'data-testid="arena-season-details"',
+      'hidden={!detailsOpen}',
+      'const quickRequest = state.patronRequests.find(',
+      "request.status === 'open' &&",
+      "state.phase === 'programme' &&",
+      'campaign.cycle <= request.expiresCycle',
+      'data-testid="arena-quick-stage"',
+      'onClick={() => onStagePatron(quickRequest.id)}',
+      "Stage {quickRequest.patronName}'s card",
+      'data-testid="arena-quick-finale"',
+      'onClick={onEnterFinale}',
+      'Enter the Grand Munus',
+      'No patron card can be staged this round.',
+      'data-testid={`arena-rival-row-${rival.id}`}',
+      'data-testid="arena-patron-card"',
+      'data-testid="arena-patron-stage"',
+      'data-testid="arena-finale-btn"',
+      'data-testid="arena-season-recap"',
+      'data-testid="arena-season-honours"',
+      'data-testid="arena-finale-reason"',
+      'data-testid="arena-season-header"',
+    ]) {
+      assert.ok(board.includes(token), `ArenaSeasonBoard includes ${JSON.stringify(token)}`);
+    }
+    assert.ok(
+      board.indexOf('data-testid="arena-season-next-action"') <
+        board.indexOf('data-testid="arena-season-details"'),
+      'the compact next-action strip precedes the hidden details wrapper'
+    );
+    assert.equal(
+      source('src/game/arenaSeason.ts').includes('detailsOpen'),
+      false,
+      'the compact layout adds no season rule'
+    );
+    assert.equal(
+      source('src/game/saveSystem.ts').includes('detailsOpen'),
+      false,
+      'the compact layout adds no save field'
+    );
+  },
+  'arena-circuit-collapsed-details': () => {
+    const polity = source('src/components/PolityView.tsx');
+    const start = polity.indexOf('<details data-testid="arena-circuit-details"');
+    assert.ok(start > 0, 'PolityView wraps the Arena Circuit in a details element');
+    const end = polity.indexOf('</details>', start);
+    assert.ok(end > start, 'the Arena Circuit details element closes');
+    const block = polity.slice(start, end + '</details>'.length);
+    assert.ok(block.includes('<summary className="cursor-pointer font-display text-[#F5DBA0]">'));
+    assert.ok(block.includes('Arena Circuit &amp; Imperator&rsquo;s Demand'));
+    assert.ok(block.includes('const demand = campaign.imperatorArenaDemand;'));
+    assert.equal(block.includes('Arena Opponents &amp; Rewards'), false);
+    assert.equal(block.includes(' open='), false, 'the Arena Circuit details starts collapsed');
+  },
+  'wave-17-cross-links': () => {
+    for (const rel of [
+      'DOCUMENTATION.md',
+      'docs/arena-breeding-gambling.md',
+      'docs/gameplay-complete-guide.md',
+      'docs/arena-callings.md',
+    ]) {
+      const doc = source(rel);
+      assert.ok(doc.includes('Wave 17'), `${rel} mentions Wave 17`);
+      assert.ok(doc.includes('docs/office-practica.md'), `${rel} links the owner guide`);
+    }
+    const owner = source('docs/office-practica.md');
+    for (const link of [
+      'docs/arena-callings.md',
+      'docs/arena-breeding-gambling.md',
+      'docs/gameplay-complete-guide.md',
+    ]) {
+      assert.ok(owner.includes(link), `the owner guide links ${link}`);
+    }
   },
 };
 

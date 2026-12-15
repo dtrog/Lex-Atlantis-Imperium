@@ -244,6 +244,7 @@ import {
   performArenaCallingTrade,
   recordArenaCallingSpectacle,
 } from './game/arenaCallings';
+import { applySubjectPsychologyToEncounter, performOfficePractice } from './game/officePractices';
 import { buyArenaWeapon, equipArenaWeapon } from './game/arenaGear';
 import { enrollInMadchen } from './game/madchenEngine';
 import { spawnOperative, dismissOperative } from './game/operativeEngine';
@@ -284,6 +285,7 @@ import {
   ArchitectProposal,
   ArenaBetKind,
   ArenaCallingId,
+  OfficePracticeId,
   ArenaShowPlanId,
   ArenaWeaponId,
   AutonomousMissionKind,
@@ -1035,7 +1037,8 @@ export default function App() {
   const launchSpectatorBout = useCallback(
     (
       category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle' | 'monstrum_match',
-      calling?: ArenaCallingId
+      calling?: ArenaCallingId,
+      subjectId?: string
     ) => {
       if (!demoActive) {
         const gate = canLaunchCombatMission(campaign, 'gladiator_games');
@@ -1052,26 +1055,56 @@ export default function App() {
             campaign.dynasty.heirs.find((h) => h.madchen?.enrolled)
           : undefined;
       const unterkind = category === 'unterkind_practice' ? (campaign.unterkind ?? [])[0] : undefined;
+      // A calling can name exactly which subject enters its show. When it
+      // does, never silently substitute someone else; a stale id rejects the
+      // launch so the player sees the refusal and the card refreshes.
+      const hasSubject = typeof subjectId === 'string' && subjectId.length > 0;
+      const selectedInmate = hasSubject
+        ? campaign.asylumInmates.find((i) => i.id === subjectId)
+        : undefined;
+      const selectedPrisoner = hasSubject
+        ? campaign.prisoners.find((p) => p.id === subjectId)
+        : undefined;
+      const selectedUnterkind = hasSubject
+        ? (campaign.unterkind ?? []).find((u) => u.id === subjectId)
+        : undefined;
+      const selectedSpliced = hasSubject
+        ? campaign.slaves.find(
+            (s) => s.id === subjectId && (s.geneticTier ?? 0) >= 2 && s.health > 0
+          )
+        : undefined;
+      const inmate = hasSubject ? selectedInmate : campaign.asylumInmates[0];
+      const prisoner = hasSubject ? selectedPrisoner : campaign.prisoners[0];
       // Ludi Monstrorum: tier-2+ spliced stock is loosed against a chimeric horror.
       const spliced =
         category === 'monstrum_match'
-          ? campaign.slaves.find((s) => (s.geneticTier ?? 0) >= 2 && s.health > 0)
+          ? hasSubject
+            ? selectedSpliced
+            : campaign.slaves.find((s) => (s.geneticTier ?? 0) >= 2 && s.health > 0)
           : undefined;
       // Supplicium Gallinaceum: the condemned are thrown to the roosters. Any
       // institutionalized or captive body will do for the crowd's farce.
       const poultryFighter =
         category === 'poultry_spectacle'
-          ? campaign.asylumInmates[0]
-            ? { kind: 'asylum' as const, id: campaign.asylumInmates[0].id, name: campaign.asylumInmates[0].name }
-            : campaign.prisoners[0]
-              ? { kind: 'prisoner' as const, id: campaign.prisoners[0].id, name: campaign.prisoners[0].name }
-              : (campaign.unterkind ?? [])[0]
-                ? {
-                    kind: 'unterkind' as const,
-                    id: (campaign.unterkind ?? [])[0].id,
-                    name: (campaign.unterkind ?? [])[0].name,
-                  }
-                : null
+          ? hasSubject
+            ? selectedInmate
+              ? { kind: 'asylum' as const, id: selectedInmate.id, name: selectedInmate.name }
+              : selectedPrisoner
+                ? { kind: 'prisoner' as const, id: selectedPrisoner.id, name: selectedPrisoner.name }
+                : selectedUnterkind
+                  ? { kind: 'unterkind' as const, id: selectedUnterkind.id, name: selectedUnterkind.name }
+                  : null
+            : campaign.asylumInmates[0]
+              ? { kind: 'asylum' as const, id: campaign.asylumInmates[0].id, name: campaign.asylumInmates[0].name }
+              : campaign.prisoners[0]
+                ? { kind: 'prisoner' as const, id: campaign.prisoners[0].id, name: campaign.prisoners[0].name }
+                : (campaign.unterkind ?? [])[0]
+                  ? {
+                      kind: 'unterkind' as const,
+                      id: (campaign.unterkind ?? [])[0].id,
+                      name: (campaign.unterkind ?? [])[0].name,
+                    }
+                  : null
           : null;
       const fighter =
         madchen
@@ -1081,10 +1114,10 @@ export default function App() {
               name: madchen.name,
               heirId: madchen.id,
             }
-          : category === 'ludi_asyli' && campaign.asylumInmates[0]
-            ? { kind: 'asylum' as const, id: campaign.asylumInmates[0].id, name: campaign.asylumInmates[0].name }
-            : category === 'captivi_arena' && campaign.prisoners[0]
-              ? { kind: 'prisoner' as const, id: campaign.prisoners[0].id, name: campaign.prisoners[0].name }
+          : category === 'ludi_asyli' && inmate
+            ? { kind: 'asylum' as const, id: inmate.id, name: inmate.name }
+            : category === 'captivi_arena' && prisoner
+              ? { kind: 'prisoner' as const, id: prisoner.id, name: prisoner.name }
               : category === 'poultry_spectacle'
                 ? poultryFighter
                 : category === 'monstrum_match' && spliced
@@ -1110,6 +1143,7 @@ export default function App() {
         spectator: true,
         spectatorBout: { category, fighter, victim },
       });
+      encounter = applySubjectPsychologyToEncounter(encounter, campaign, fighter.id);
       if (calling) encounter = applyArenaCallingBoon(encounter, campaign, calling);
       setBoutEvents([]);
       setSpectacleLedger([]);
@@ -1171,6 +1205,7 @@ export default function App() {
         spectator: true,
         spectatorBout: { category, fighter },
       });
+      encounter = applySubjectPsychologyToEncounter(encounter, campaign, fighter.id);
       if (calling) encounter = applyArenaCallingBoon(encounter, campaign, calling);
       setBoutEvents([]);
       setSpectacleLedger([]);
@@ -1190,8 +1225,8 @@ export default function App() {
 
   /** Wave 12–14 — the arena callings: one trade deal and one spectacle per cycle. */
   const tradeArenaCalling = useCallback(
-    (id: ArenaCallingId) => {
-      const res = performArenaCallingTrade(campaign, id);
+    (id: ArenaCallingId, preferredTradeAssetId?: string) => {
+      const res = performArenaCallingTrade(campaign, id, preferredTradeAssetId);
       if (!res.ok) {
         showToast(res.message);
         return;
@@ -1203,28 +1238,42 @@ export default function App() {
   );
 
   const stageArenaCalling = useCallback(
-    (id: ArenaCallingId) => {
-      const offer = arenaCallingOffer(campaign, id);
+    (id: ArenaCallingId, preferredSpectacleAssetId?: string) => {
+      const offer = arenaCallingOffer(campaign, id, undefined, preferredSpectacleAssetId);
       if (!offer.spectacle.available) {
         showToast(offer.spectacle.reason);
         return;
       }
       let launched = false;
-      if (id === 'breeder') launched = launchSpectatorBout('monstrum_match', id);
-      else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli', id);
-      else if (id === 'executioner') launched = launchSpectatorBout('poultry_spectacle', id);
-      else if (id === 'eugenicist') launched = launchSpectatorBout('monstrum_match', id);
-      else if (id === 'chemist') launched = launchSpectatorBout('captivi_arena', id);
-      else if (id === 'libitinarius') launched = launchSpectatorBout('ludi_asyli', id);
+      if (id === 'breeder') launched = launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId);
+      else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId);
+      else if (id === 'executioner') launched = launchSpectatorBout('poultry_spectacle', id, offer.spectacle.assetId);
+      else if (id === 'eugenicist') launched = launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId);
+      else if (id === 'chemist') launched = launchSpectatorBout('captivi_arena', id, offer.spectacle.assetId);
+      else if (id === 'libitinarius') launched = launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId);
       else if (id === 'beastmaster') launched = launchOwnFighterBout('beast_venatio', undefined, id);
       else if (id === 'slaver' && offer.spectacle.assetId) {
         launched = launchOwnFighterBout('slave_ludus', offer.spectacle.assetId, id);
       }
       if (!launched) return;
-      const recorded = recordArenaCallingSpectacle(campaign, id);
+      const recorded = recordArenaCallingSpectacle(campaign, id, offer.spectacle.assetId);
       if (recorded.ok) setCampaign(recorded.state);
     },
     [campaign, launchSpectatorBout, launchOwnFighterBout, showToast]
+  );
+
+  /** Wave 16 — playable Doctrinal Office practica; the engine gates office/cycle/costs. */
+  const performOfficePracticeAction = useCallback(
+    (officeId: OfficePracticeId, protocolId: string, subjectId: string) => {
+      const res = performOfficePractice(campaign, officeId, protocolId, subjectId);
+      if (!res.ok) {
+        showToast(res.message);
+        return;
+      }
+      setCampaign(res.state);
+      showToast(res.message);
+    },
+    [campaign, showToast]
   );
 
   /** Open a living-world arena challenge (C6) as a normal Gladiator Games bout. */
@@ -2268,6 +2317,7 @@ export default function App() {
             onLaunchOwnFighterBout={launchOwnFighterBout}
             onTradeArenaCalling={tradeArenaCalling}
             onStageArenaCalling={stageArenaCalling}
+            onPerformOfficePractice={performOfficePracticeAction}
             onApplyOffice={(officeId: DoctrinalOfficeId, statement: string) => {
               audioEngine.playSealStamp();
               const res = applyForDoctrinalOffice(campaign, officeId, statement);
@@ -3297,6 +3347,15 @@ export default function App() {
             }}
             onLaunchGladiatorGames={() => launchCombatMission(campaign.nations[0].id, 'gladiator_games')}
             onLaunchFrontierBattle={(nationId, missionType) => launchCombatMission(nationId, missionType)}
+            onOpenOfficePractica={() => {
+              audioEngine.playClick();
+              // Clear first, then set on the next tick (same one-shot pattern
+              // as guide navigation) so the Arena tab always opens and a
+              // lingering external tab cannot override the player's choices.
+              setGuidePolityTab(null);
+              window.setTimeout(() => setGuidePolityTab('arena'), 0);
+              setTheater('polity');
+            }}
           />
         )}
 

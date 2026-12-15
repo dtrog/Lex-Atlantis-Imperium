@@ -148,6 +148,8 @@ export interface AsylumInmate {
   tortured: boolean;
   experimented?: boolean;
   committedCycle: number;
+  /** Wave 16 — lasting psychological state set by the Psychiatrist. */
+  psychState?: PsychState;
 }
 
 /** A formal command in a swarm-forged Lingua Franca (ATH "Lingua Atlantea"). */
@@ -369,6 +371,10 @@ export interface Slave {
   withdrawal?: number;
   /** Drug lab this slave is assigned to, if any. */
   assignedLabId?: string;
+  /** Wave 16 — lasting psychological state gained through office practica. */
+  psychState?: PsychState;
+  /** Wave 16 — the strain of an experimental creature made by an office. */
+  experimentalStrain?: string;
 }
 
 export interface DynastyHeir {
@@ -2744,6 +2750,22 @@ export interface ArenaCallingProgress {
 
 export type ArenaCallingsState = Partial<Record<ArenaCallingId, ArenaCallingProgress>>;
 
+/** Wave 16 — lasting psychological states, each with an arena effect. */
+export type PsychState = 'steady' | 'feral' | 'serene' | 'devout' | 'lucid';
+
+/** Wave 16 — the five arena-relevant Doctrinal Offices with playable practica. */
+export type OfficePracticeId =
+  | 'eugenicist'
+  | 'chemist'
+  | 'psychiatrist'
+  | 'executioner'
+  | 'libitinarius';
+
+/** Per-office once-per-cycle practice lock; old saves simply have none. */
+export interface OfficePracticesState {
+  lastCycle?: Partial<Record<OfficePracticeId, number>>;
+}
+
 /**
  * The last lustrum: the household's declared valuation, the class it bought and
  * the censor's suspicion of it. Never seeded by `createInitialCampaign` — a
@@ -2849,6 +2871,8 @@ export interface CampaignState {
   warProfessionals?: WarProfessional[];
   /** Wave 12 — the four arena trade-callings: standing and per-cycle actions. */
   arenaCallings?: ArenaCallingsState;
+  /** Wave 16 — playable Doctrinal Office practices and their cycle locks. */
+  officePractices?: OfficePracticesState;
   /** Set once Markus terminates the player's companion and takes over himself. */
   markusTakeover?: { cycle: number; previousCompanionId: AICompanionId } | null;
   /** The Chancery's accumulated displeasure with the sovereign (0-100). */

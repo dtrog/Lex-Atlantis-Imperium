@@ -20,6 +20,7 @@ import {
 import {
   AgentSwarm,
   ArenaCallingId,
+  OfficePracticeId,
   AutonomousMissionKind,
   BftConsensusTopicKind,
   CampaignState,
@@ -53,6 +54,7 @@ import { ImperatorDispositionPanel } from './ImperatorDispositionPanel';
 import { HouseholdHubPanel } from './HouseholdHubPanel';
 import { ArenaSeasonBoard } from './ArenaSeasonBoard';
 import { ArenaCallingsPanel } from './ArenaCallingsPanel';
+import { OfficePracticesPanel } from './OfficePracticesPanel';
 import { Vetting3D } from './Vetting3D';
 import { CharacterStage3D } from './CharacterStage3D';
 import type { BeastArchetype, HumanoidArchetype } from './scene3d';
@@ -147,8 +149,9 @@ interface PolityViewProps {
   onEnterArenaFinale: () => void;
   onLaunchSpectatorBout: (category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle' | 'monstrum_match') => void;
   onLaunchOwnFighterBout: (category: 'beast_venatio' | 'child_ludus' | 'spouse_arena' | 'slave_ludus', fighterId?: string) => void;
-  onTradeArenaCalling: (id: ArenaCallingId) => void;
-  onStageArenaCalling: (id: ArenaCallingId) => void;
+  onTradeArenaCalling: (id: ArenaCallingId, preferredTradeAssetId?: string) => void;
+  onStageArenaCalling: (id: ArenaCallingId, preferredSpectacleAssetId?: string) => void;
+  onPerformOfficePractice: (officeId: OfficePracticeId, protocolId: string, subjectId: string) => void;
   onApplyOffice: (officeId: DoctrinalOfficeId, statement: string) => { approved: boolean; message: string };
   onPetitionLaw: (lawId: string) => { ok: boolean; message: string };
   onOpenCouncilLaws: () => void;
@@ -334,6 +337,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onLaunchOwnFighterBout,
   onTradeArenaCalling,
   onStageArenaCalling,
+  onPerformOfficePractice,
   onApplyOffice,
   onPetitionLaw,
   onOpenCouncilLaws,
@@ -4550,7 +4554,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
               </div>
             </div>
 
-            {/* Arena Circuit & the Imperator's Demand */}
+            {/* Arena Circuit & the Imperator's Demand — collapsed by default to keep the Arena simple. */}
+            <details data-testid="arena-circuit-details" className="gothic-surface rounded p-3 text-xs font-mono-num">
+              <summary className="cursor-pointer font-display text-[#F5DBA0]">
+                Arena Circuit &amp; Imperator&rsquo;s Demand
+              </summary>
+              <div className="mt-2">
             {(() => {
               const demand = campaign.imperatorArenaDemand;
               const rank = getArenaCircuitRank(campaign.arenaRecord);
@@ -4593,6 +4602,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 </div>
               );
             })()}
+              </div>
+            </details>
 
             <div className="gothic-surface p-3.5 rounded space-y-1.5 text-xs text-[#C6BAA6]">
               <div className="font-display text-[#F5DBA0]">Arena Opponents &amp; Rewards</div>
@@ -5222,6 +5233,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
               campaign={campaign}
               onTradeArenaCalling={onTradeArenaCalling}
               onStageArenaCalling={onStageArenaCalling}
+            />
+          </div>
+          <div className="lg:col-span-12">
+            <OfficePracticesPanel
+              campaign={campaign}
+              onPerformOfficePractice={onPerformOfficePractice}
             />
           </div>
         </div>

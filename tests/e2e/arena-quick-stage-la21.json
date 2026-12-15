@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-12-15T07:39:37.153Z",
+  "swiftshader": true,
+  "totalDurationMs": 29058,
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-21",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 17: the compact board's arena-quick-stage button names the first stageable patron, launches the real patron-card arena show for that same request id, pauses it, and the autosave records theater combat + a live arenaShow + the request staged",
+      "status": "passed",
+      "durationMs": 27655,
+      "error": null
+    }
+  ]
+}

@@ -8,7 +8,7 @@
  * Save & Load flow. Runs headless like every other tier-1 test.
  */
 import assert from 'node:assert/strict';
-import { COMBAT_CANVAS_SELECTOR } from './app-driver.mjs';
+import { COMBAT_CANVAS_SELECTOR, WORLD_CANVAS_SELECTOR } from './app-driver.mjs';
 import { analyzePng } from './png-diff.mjs';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -3087,10 +3087,10 @@ export function registerTests(register) {
     );
   }
 
-  async function seedEightCallingsRoster(driver, standings = null) {
+  async function seedEightCallingsRoster(driver, standings = null, extras = null) {
     // Let the boot-time autosave debounce settle before rewriting its payload.
     await sleep(900);
-    return await driver.cdp.evaluate((key, seededStanding) => {
+    return await driver.cdp.evaluate((key, seededStanding, seedingExtras) => {
       const raw = localStorage.getItem(key);
       if (!raw) return { ok: false, reason: 'no autosave archive' };
       let archive;
@@ -3145,6 +3145,30 @@ export function registerTests(register) {
           combatLevel: 2,
         },
       ];
+      // Wave 14 subject-choice proof: an optional second, more expensive slave
+      // (appraisal 97 vs Calla's 87) so the Slaver card has two selectable
+      // auction lots while the cheapest stays the automatic default.
+      // Only LA-16 passes this; every other caller keeps its one-slave roster.
+      if (seedingExtras && seedingExtras.extraSlave) {
+        const extra = seedingExtras.extraSlave;
+        camp.slaves = [
+          ...camp.slaves,
+          {
+            id: extra.id,
+            name: extra.name,
+            gender: 'male',
+            origin: 'Captive',
+            capturedCycle: camp.cycle ?? 1,
+            stats: { might: 8, agility: 5, intellect: 3, charisma: 2, cunning: 4, resilience: 8 },
+            working: false,
+            health: extra.health,
+            workRate: extra.workRate,
+            rations: 'full',
+            geneticTier: extra.geneticTier,
+            combatLevel: 1,
+          },
+        ];
+      }
       // One asylum inmate for the Psychiatrist's consultation / Ludi Asyli.
       camp.asylumInmates = [
         ...(camp.asylumInmates || []),
@@ -3162,6 +3186,28 @@ export function registerTests(register) {
           committedCycle: camp.cycle ?? 1,
         },
       ];
+      // Wave 16: optional second inmate so the Psychiatrist's practice subject
+      // selector (and the Psychiatrist calling spectacle selector) render with
+      // more than one eligible subject.
+      if (seedingExtras && seedingExtras.extraInmate) {
+        const extra = seedingExtras.extraInmate;
+        camp.asylumInmates = [
+          ...camp.asylumInmates,
+          {
+            id: extra.id,
+            name: extra.name,
+            originKind: 'citizen',
+            originId: 'cit_e2e_calling',
+            psyche: extra.psyche,
+            disorder: extra.disorder ?? 'E2E Mania',
+            criminalRecord: extra.criminalRecord,
+            institutionalized: true,
+            enslaved: false,
+            tortured: false,
+            committedCycle: camp.cycle ?? 1,
+          },
+        ];
+      }
       // Wave 14: one war captive (Executioner trade + rooster farce + Ludi
       // Captivorum) and one unburied remains record (Libitinarius rites).
       camp.prisoners = [
@@ -3201,11 +3247,24 @@ export function registerTests(register) {
         }
         camp.arenaCallings = callings;
       }
+      // Wave 16: optional held Doctrinal Office. The base autostart roster is
+      // the legitimate hegemon chain (aspirans → civis → vetting_agent →
+      // legifer → consiliarius_ethicorum), which already satisfies the
+      // requirement by which both the Eugenicist and the Psychiatrist follow
+      // the Legifer, so appending the office keeps the unlock closure valid.
+      if (seedingExtras && seedingExtras.currentOfficeId) {
+        const officeId = seedingExtras.currentOfficeId;
+        camp.currentOfficeId = officeId;
+        camp.unlockedOfficeIds = Array.from(
+          new Set([...(camp.unlockedOfficeIds || []), officeId])
+        );
+      }
       localStorage.setItem(key, JSON.stringify(archive));
       return {
         ok: true,
         dinarii: camp.dinarii,
         cycle: camp.cycle,
+        currentOfficeId: camp.currentOfficeId,
         tamedBeasts: camp.pets.filter((pet) => pet.tamed).map((pet) => pet.id),
         slaves: camp.slaves.length,
         inmates: camp.asylumInmates.length,
@@ -3215,7 +3274,7 @@ export function registerTests(register) {
         theater: payload.theater ?? null,
         callings: camp.arenaCallings ?? null,
       };
-    }, SAVE_STORAGE_KEY, standings);
+    }, SAVE_STORAGE_KEY, standings, extras);
   }
 
   async function loadSeededEightCallings(driver, label) {
@@ -3241,6 +3300,157 @@ export function registerTests(register) {
       `loading the seeded autosave did not enable the Eight Callings offers (${label})`
     );
   }
+
+  // --- Wave 16: Doctrinal Office Practica ------------------------------------
+  const OFFICE_PRACTICE_ORDER = [
+    'eugenicist',
+    'chemist',
+    'psychiatrist',
+    'executioner',
+    'libitinarius',
+  ];
+  const OFFICE_PRACTICE_NAMES = {
+    eugenicist: 'Eugenicist',
+    chemist: 'Chemist',
+    psychiatrist: 'Psychiatrist',
+    executioner: 'Executioner',
+    libitinarius: 'Libitinarius',
+  };
+  const OFFICE_LEGEND_PHRASES = [
+    'Feral: +15% attack',
+    'Serene: +8 shield',
+    'Devout: +10% max HP',
+    'Lucid: +5% attack and +3 shield',
+    'Steady has no effect',
+  ];
+
+  const readOfficePractices = (driver) =>
+    driver.cdp.evaluate(() => {
+      const panel = document.querySelector('[data-testid="office-practices"]');
+      if (!panel) return null;
+      const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+      const legend = panel.querySelector('[data-testid="office-practica-psych-legend"]');
+      return {
+        title: textOf(panel.querySelector('h4')),
+        legend: legend ? textOf(legend) : null,
+        legendVisible: Boolean(legend && legend.getClientRects().length),
+        cards: Array.from(panel.querySelectorAll('article[data-office-practice]')).map((card) => {
+          const select = card.querySelector('select');
+          return {
+            id: card.getAttribute('data-office-practice') || '',
+            used: card.getAttribute('data-practice-used') === 'true',
+            officeHeld: card.getAttribute('data-practice-office-held') === 'true',
+            text: textOf(card),
+            buttons: Array.from(card.querySelectorAll('button[data-testid]')).map((button) => ({
+              id: button.getAttribute('data-testid') || '',
+              protocol: button.getAttribute('data-protocol') || '',
+              text: textOf(button),
+              title: button.getAttribute('title') || '',
+              disabled: Boolean(button.disabled),
+            })),
+            select: select
+              ? {
+                  id: select.getAttribute('data-testid') || '',
+                  value: select.value,
+                  aria: select.getAttribute('aria-label') || '',
+                  disabled: Boolean(select.disabled),
+                  options: Array.from(select.options).map((option) => ({
+                    value: option.value,
+                    text: textOf(option),
+                  })),
+                }
+              : null,
+          };
+        }),
+      };
+    });
+
+  const readOfficeCalling = (driver, callingId) =>
+    driver.cdp.evaluate((id) => {
+      const card = document.querySelector(`article[data-calling="${id}"]`);
+      if (!card) return null;
+      const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+      const button = card.querySelector(`[data-testid="arena-calling-spectacle-${id}"]`);
+      const select = card.querySelector(`[data-testid="arena-calling-spectacle-subject-${id}"]`);
+      const block = button?.parentElement;
+      return {
+        text: textOf(card),
+        detail: textOf(block?.querySelector('p')),
+        button: button
+          ? {
+              text: textOf(button),
+              title: button.getAttribute('title') || '',
+              disabled: Boolean(button.disabled),
+            }
+          : null,
+        select: select
+          ? {
+              value: select.value,
+              aria: select.getAttribute('aria-label') || '',
+              disabled: Boolean(select.disabled),
+              options: Array.from(select.options).map((option) => ({
+                value: option.value,
+                text: textOf(option),
+              })),
+            }
+          : null,
+      };
+    }, callingId);
+
+  const officeCard = (panel, id) => panel.cards.find((card) => card.id === id);
+  const officeButton = (card, id) => card?.buttons.find((button) => button.id === id);
+
+  /** Change a <select> through React's real onChange path (native value setter). */
+  const setSelectById = async (driver, testId, value, label) => {
+    const changed = await driver.cdp.evaluate((tid, nextValue) => {
+      const el = document.querySelector(`[data-testid="${tid}"]`);
+      if (!el) return { ok: false, reason: `no select ${tid}` };
+      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+      setter.call(el, nextValue);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      return { ok: true, value: el.value };
+    }, testId, value);
+    assert.equal(
+      changed.ok,
+      true,
+      `${label}: could not choose a subject in ${testId}: ${changed.reason || ''}`
+    );
+    assert.equal(changed.value, value, `${label}: ${testId} should hold the chosen value ${value}`);
+    await driver.waitFor(
+      (tid, expected) => document.querySelector(`[data-testid="${tid}"]`)?.value === expected,
+      3000,
+      30,
+      `${label}: ${testId} did not re-render with the chosen subject ${value}`,
+      [testId, value]
+    );
+  };
+
+  /** The office panel is mounted in the Arena tab directly after the callings. */
+  const assertOfficePanelBelowCallings = async (driver, label) => {
+    const placement = await driver.cdp.evaluate(() => {
+      const callings = document.querySelector('[data-testid="arena-callings"]');
+      const panel = document.querySelector('[data-testid="office-practices"]');
+      if (!callings || !panel) return null;
+      return {
+        follows: Boolean(
+          callings.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING
+        ),
+        officeTop: panel.getBoundingClientRect().top,
+        callingsTop: callings.getBoundingClientRect().top,
+      };
+    });
+    assert.ok(placement, `${label}: the arena tab should mount both the callings and office panels`);
+    assert.equal(
+      placement.follows,
+      true,
+      `${label}: the office-practices panel should follow the callings panel in the Arena tab`
+    );
+    assert.ok(
+      placement.officeTop > placement.callingsTop,
+      `${label}: the office-practices panel should be laid out below the callings panel`
+    );
+  };
 
   register({
     id: 'LA-10',
@@ -4728,6 +4938,2304 @@ export function registerTests(register) {
       assert.equal(houseFighter.shield, 0, 'the Grave Tithe debuff must not add a shield to the house fighter');
 
       await driver.clearErrorsAndAssertClean('LA-15');
+    },
+  });
+
+  register({
+    id: 'LA-16',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 14: Calling trade subject selector — the Slaver card lists both seeded auction lots (default cheapest first), choosing the non-default lot re-previewes payout/detail, trading consumes only the chosen slave and leaves the default, standing 0→8 and the autosave matches; Chemist and single-subject cards render no selector',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      await openEightCallingsPanel(driver);
+
+      const seeded = await seedEightCallingsRoster(driver, null, {
+        extraSlave: {
+          id: 'e2e_calling_costly_slave',
+          name: 'Gaius (E2E Costly Slave)',
+          health: 95,
+          workRate: 90,
+          geneticTier: 1,
+        },
+      });
+      assert.equal(seeded.ok, true, `could not seed the Wave 14 subject fixture: ${seeded.reason}`);
+      assert.equal(seeded.slaves, 2, 'the seeded autosave should carry two auction-eligible slaves');
+      await loadSeededEightCallings(driver, 'LA-16');
+
+      const readTradeUi = (id) =>
+        driver.cdp.evaluate((callingId) => {
+          const card = document.querySelector(`article[data-calling="${callingId}"]`);
+          if (!card) return null;
+          const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+          const button = card.querySelector(`[data-testid="arena-calling-trade-${callingId}"]`);
+          const select = card.querySelector(`[data-testid="arena-calling-trade-subject-${callingId}"]`);
+          const block = button?.parentElement;
+          return {
+            standing: card.getAttribute('data-standing') || '',
+            text: textOf(card),
+            button: button
+              ? {
+                  text: textOf(button),
+                  title: button.getAttribute('title') || '',
+                  disabled: Boolean(button.disabled),
+                }
+              : null,
+            detail: textOf(block?.querySelector('p')),
+            select: select
+              ? {
+                  value: select.value,
+                  disabled: Boolean(select.disabled),
+                  aria: select.getAttribute('aria-label') || '',
+                  options: Array.from(select.options).map((option) => ({
+                    value: option.value,
+                    text: textOf(option),
+                  })),
+                }
+              : null,
+          };
+        }, id);
+
+      // --- Selector presence: only callings with >1 eligible subject render it
+      const selectorPresence = await driver.cdp.evaluate((ids) =>
+        ids.map((callingId) => ({
+          id: callingId,
+          exists: Boolean(
+            document.querySelector(
+              `article[data-calling="${callingId}"] [data-testid="arena-calling-trade-subject-${callingId}"]`
+            )
+          ),
+        })), ['breeder', 'slaver', 'beastmaster', 'psychiatrist', 'executioner', 'eugenicist', 'chemist', 'libitinarius']);
+      assert.deepEqual(
+        Object.fromEntries(selectorPresence.map((entry) => [entry.id, entry.exists])),
+        {
+          breeder: true,
+          slaver: true,
+          beastmaster: true,
+          psychiatrist: false,
+          executioner: false,
+          eugenicist: true,
+          chemist: false,
+          libitinarius: false,
+        },
+        'the selector must render only where more than one subject is eligible (Chemist has none)'
+      );
+
+      // --- Default preview: auto-pick is the cheapest slave (Calla, 87 DA) ----
+      const before = await readTradeUi('slaver');
+      const loaded = await readEightCallings(driver);
+      assert.ok(before && before.select, 'the Slaver card must render its subject selector with two seeded slaves');
+      assert.equal(before.select.aria, 'Slaver trade subject', 'the selector should carry its aria-label');
+      assert.deepEqual(
+        before.select.options,
+        [
+          { value: 'e2e_calling_slave', text: 'Calla (E2E Spliced Slave) — appraisal 87 DA' },
+          { value: 'e2e_calling_costly_slave', text: 'Gaius (E2E Costly Slave) — appraisal 97 DA' },
+        ],
+        'the selector should list both slaves, cheapest first, with name — detail options'
+      );
+      assert.equal(before.select.value, 'e2e_calling_slave', 'the selector must default to the previous auto-pick');
+      assert.equal(before.button.text, 'Trade · +87 DA', 'the default preview should quote the default slave payout');
+      assert.equal(
+        before.button.title,
+        'Auction Calla (E2E Spliced Slave); the slave leaves your roster.',
+        'the default preview title should name the default slave'
+      );
+      assert.equal(
+        before.detail,
+        'Auction Calla (E2E Spliced Slave); the slave leaves your roster.',
+        'the default preview detail should name the default slave'
+      );
+      assert.equal(loaded.treasury, seeded.dinarii, 'the loaded HUD treasury should match the seeded autosave');
+
+      // --- Choose the non-default subject through the real React change path -
+      const changed = await driver.cdp.evaluate(() => {
+        const el = document.querySelector('[data-testid="arena-calling-trade-subject-slaver"]');
+        if (!el) return { ok: false, reason: 'no selector' };
+        const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+        setter.call(el, 'e2e_calling_costly_slave');
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        return { ok: true, value: el.value };
+      });
+      assert.equal(changed.ok, true, `could not select the non-default subject: ${changed.reason}`);
+      await driver.waitFor(
+        () => {
+          const card = document.querySelector('article[data-calling="slaver"]');
+          const button = card?.querySelector('[data-testid="arena-calling-trade-slaver"]');
+          const select = card?.querySelector('[data-testid="arena-calling-trade-subject-slaver"]');
+          const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+          return Boolean(
+            button &&
+              select &&
+              select.value === 'e2e_calling_costly_slave' &&
+              textOf(button) === 'Trade · +97 DA' &&
+              (button.getAttribute('title') || '') ===
+                'Auction Gaius (E2E Costly Slave); the slave leaves your roster.'
+          );
+        },
+        4000,
+        30,
+        'choosing the non-default slave did not update the subject selector, payout preview and detail'
+      );
+
+      const chosen = await readTradeUi('slaver');
+      assert.equal(chosen.select.value, 'e2e_calling_costly_slave', 'the selector should keep the chosen slave after re-render');
+      assert.equal(chosen.select.options.length, 2, 'choosing a subject must not drop the other option');
+      assert.equal(chosen.button.text, 'Trade · +97 DA', 'the traded payout preview should now quote the costly slave');
+      assert.equal(
+        chosen.button.title,
+        'Auction Gaius (E2E Costly Slave); the slave leaves your roster.',
+        'the traded preview title should name the chosen slave'
+      );
+      assert.equal(
+        chosen.detail,
+        'Auction Gaius (E2E Costly Slave); the slave leaves your roster.',
+        'the traded preview detail should name the chosen slave'
+      );
+
+      // --- Trade the chosen subject: payout follows preview, standing 0 -> 8 --
+      const treasuryBefore = loaded.treasury;
+      await eightCallingsClick(driver, '[data-testid="arena-calling-trade-slaver"]', 'Slaver auction of chosen slave');
+      await driver.waitFor(
+        () => {
+          const card = document.querySelector('article[data-calling="slaver"]');
+          const button = card?.querySelector('[data-testid="arena-calling-trade-slaver"]');
+          return (
+            card?.getAttribute('data-standing') === '8' &&
+            button?.disabled === true &&
+            (button?.getAttribute('title') || '') === 'Already traded this cycle.'
+          );
+        },
+        4000,
+        30,
+        'the Slaver trade did not raise standing to 8 and lock its button'
+      );
+      const after = await readTradeUi('slaver');
+      const afterPanel = await readEightCallings(driver);
+      assert.equal(after.standing, '8', 'the Slaver card should carry data-standing=8 after one trade');
+      assert.match(after.text, /Standing 8\/100/, 'the Slaver standing copy should read 8/100');
+      assert.match(after.text, /1 trade\b/, 'the Slaver should count one trade');
+      assert.match(after.text, /0 spectacles/, 'the trade must not count as a spectacle');
+      assert.equal(after.button.disabled, true, 'the Slaver trade should lock after trading');
+      assert.equal(after.button.title, 'Already traded this cycle.', 'the locked Slaver trade should explain the cycle lock');
+      assert.equal(
+        after.select,
+        null,
+        'with only the default slave left the Slaver card should drop its selector'
+      );
+      assert.equal(
+        afterPanel.treasury,
+        treasuryBefore + 97,
+        `the HUD DA should rise by the previewed 97 DA (got ${afterPanel.treasury}, before ${treasuryBefore})`
+      );
+
+      // --- Autosave: only the chosen slave is consumed; standing 8, payout ----
+      const saved = await driver.waitFor(
+        (key, expected) => {
+          try {
+            const archive = JSON.parse(localStorage.getItem(key) || '{}');
+            const payload = archive?.autosave?.payload;
+            const camp = payload?.campaign;
+            const sl = camp?.arenaCallings?.slaver;
+            if (!camp || !sl) return null;
+            if (sl.trades !== 1 || sl.standing !== 8) return null;
+            if (sl.lastTradeCycle !== camp.cycle) return null;
+            if (camp.dinarii !== expected.dinarii) return null;
+            return {
+              theater: payload.theater ?? null,
+              cycle: camp.cycle,
+              dinarii: camp.dinarii,
+              energy: camp.energyStockpile,
+              slaver: {
+                standing: sl.standing,
+                trades: sl.trades,
+                spectacles: sl.spectacles,
+                lastTradeCycle: sl.lastTradeCycle,
+              },
+              callingKeys: Object.keys(camp.arenaCallings || {}).sort(),
+              slaveIds: (camp.slaves || []).map((s) => s.id),
+              inmateIds: (camp.asylumInmates || []).map((p) => p.id),
+              inmatePsyches: (camp.asylumInmates || []).map((p) => p.psyche),
+              prisonerIds: (camp.prisoners || []).map((p) => p.id),
+              remainIds: (camp.remains || []).map((r) => r.id),
+              tamedBeasts: (camp.pets || []).filter((p) => p.tamed).map((p) => p.id),
+            };
+          } catch {
+            return null;
+          }
+        },
+        6000,
+        60,
+        'the chosen-subject Slaver trade did not persist to the autosave (chosen slave consumed, default kept, standing 8, 97 DA)',
+        [SAVE_STORAGE_KEY, { dinarii: treasuryBefore + 97 }]
+      );
+      assert.equal(saved.theater, 'polity', 'the trade should stay in the polity theater');
+      assert.equal(saved.cycle, seeded.cycle, 'the trade should not advance the cycle');
+      assert.equal(saved.dinarii, treasuryBefore + 97, 'the autosave should carry the previewed 97 DA payout');
+      assert.equal(saved.energy, 60.5, 'the Slaver trade must not touch energy');
+      assert.equal(saved.slaver.standing, 8, 'the autosave should carry Slaver standing 8');
+      assert.equal(saved.slaver.trades, 1, 'the autosave should carry the single Slaver trade');
+      assert.equal(saved.slaver.spectacles, 0, 'the trade should not record a spectacle');
+      assert.equal(saved.slaver.lastTradeCycle, saved.cycle, 'the trade should be stamped with the current cycle');
+      assert.deepEqual(saved.callingKeys, ['slaver'], 'no other calling record should exist');
+      assert.deepEqual(
+        saved.slaveIds,
+        ['e2e_calling_slave'],
+        'only the chosen costly slave may be consumed; the default Calla must remain on the roster'
+      );
+      assert.deepEqual(saved.inmateIds, ['e2e_calling_inmate'], 'the Slaver trade must not touch the asylum inmate');
+      assert.deepEqual(saved.inmatePsyches, [22], 'the Slaver trade must not treat the inmate');
+      assert.deepEqual(saved.prisonerIds, ['e2e_calling_prisoner'], 'the Slaver trade must not touch the prisoner');
+      assert.deepEqual(saved.remainIds, ['e2e_calling_remains'], 'the Slaver trade must not touch the remains');
+      assert.equal(saved.tamedBeasts.length, 3, 'the three tamed beasts should stay on the roster');
+
+      await driver.clearErrorsAndAssertClean('LA-16');
+    },
+  });
+
+  register({
+    id: 'LA-17',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 15: Calling spectacle subject selector — the Executioner lists the asylum inmate then the prisoner, choosing the war captive re-previews the title and launches the Supplicium Gallinaceum with exactly that prisoner (not the default inmate), autosaves Executioner standing 12 / 1 spectacle / lastSpectacleCycle and leaves the inmate on the roster; 0/1-subject cards and the baseline render no spectacle selector',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      await openEightCallingsPanel(driver);
+
+      const readSpectacleUi = (id) =>
+        driver.cdp.evaluate((callingId) => {
+          const card = document.querySelector(`article[data-calling="${callingId}"]`);
+          if (!card) return null;
+          const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+          const button = card.querySelector(`[data-testid="arena-calling-spectacle-${callingId}"]`);
+          const select = card.querySelector(
+            `[data-testid="arena-calling-spectacle-subject-${callingId}"]`
+          );
+          const block = button?.parentElement;
+          return {
+            standing: card.getAttribute('data-standing') || '',
+            text: textOf(card),
+            button: button
+              ? {
+                  text: textOf(button),
+                  title: button.getAttribute('title') || '',
+                  disabled: Boolean(button.disabled),
+                }
+              : null,
+            detail: textOf(block?.querySelector('p')),
+            select: select
+              ? {
+                  value: select.value,
+                  disabled: Boolean(select.disabled),
+                  aria: select.getAttribute('aria-label') || '',
+                  options: Array.from(select.options).map((option) => ({
+                    value: option.value,
+                    text: textOf(option),
+                  })),
+                }
+              : null,
+          };
+        }, id);
+
+      const readSpectacleSelectors = () =>
+        driver.cdp.evaluate(() => {
+          const panel = document.querySelector('[data-testid="arena-callings"]');
+          if (!panel) return null;
+          return {
+            count: panel.querySelectorAll('select[data-testid^="arena-calling-spectacle-subject-"]')
+              .length,
+            byCalling: Object.fromEntries(
+              Array.from(panel.querySelectorAll('article[data-calling]')).map((card) => {
+                const id = card.getAttribute('data-calling') || '';
+                return [
+                  id,
+                  Boolean(
+                    card.querySelector(
+                      `[data-testid="arena-calling-spectacle-subject-${id}"]`
+                    )
+                  ),
+                ];
+              })
+            ),
+          };
+        });
+
+      // --- Baseline: no one eligible for any spectacle => no selector --------
+      const baseline = await readSpectacleSelectors();
+      assert.ok(baseline, 'the callings panel must mount on the baseline hegemon roster');
+      assert.equal(
+        baseline.count,
+        0,
+        'the baseline hegemon has no eligible spectacle subject, so no spectacle selector may render'
+      );
+
+      // The shared fixture seeds exactly one inmate (Sextus) and one prisoner
+      // (Drusus): two eligible condemned for the Executioner and at most one
+      // for every other calling's spectacle.
+      const seeded = await seedEightCallingsRoster(driver);
+      assert.equal(seeded.ok, true, `could not seed the Wave 15 fixture: ${seeded.reason}`);
+      assert.equal(seeded.inmates, 1, 'the seeded autosave should carry one asylum inmate');
+      assert.equal(seeded.prisoners, 1, 'the seeded autosave should carry one prisoner');
+      await loadSeededEightCallings(driver, 'LA-17');
+
+      // --- Selector presence: only the Executioner has 2+ options -----------
+      const presence = await readSpectacleSelectors();
+      assert.ok(presence, 'the callings panel must mount after loading the seeded autosave');
+      assert.equal(
+        presence.count,
+        1,
+        'only the Executioner spectacle has more than one eligible subject in the shared fixture'
+      );
+      assert.deepEqual(
+        presence.byCalling,
+        {
+          breeder: false,
+          slaver: false,
+          beastmaster: false,
+          psychiatrist: false,
+          executioner: true,
+          eugenicist: false,
+          chemist: false,
+          libitinarius: false,
+        },
+        '0/1-subject callings (Beastmaster single active beast, Chemist single prisoner, Psychiatrist single inmate, ...) must not render a spectacle selector'
+      );
+
+      // --- Default preview: the Executioner auto-picks the asylum inmate -----
+      const executionerBoonTitle = C_BOON_TIER0.executioner.replace(' — ', ': ');
+      const before = await readSpectacleUi('executioner');
+      assert.ok(
+        before && before.select,
+        'the Executioner card must render its spectacle selector with an inmate and a prisoner'
+      );
+      assert.equal(
+        before.select.aria,
+        'Executioner spectacle subject',
+        'the spectacle selector should carry its aria-label'
+      );
+      assert.deepEqual(
+        before.select.options,
+        [
+          { value: 'e2e_calling_inmate', text: 'Sextus (E2E Inmate) — asylum inmate' },
+          { value: 'e2e_calling_prisoner', text: 'Drusus (E2E War Captive) — war captive' },
+        ],
+        'the spectacle selector should list the condemned in precedence order (asylum inmate, then war captive) with name — detail options'
+      );
+      assert.equal(
+        before.select.value,
+        'e2e_calling_inmate',
+        'the selector must default to the previous auto-pick (the first asylum inmate)'
+      );
+      assert.equal(before.select.disabled, false, 'the spectacle selector should be enabled while the show is available');
+      assert.equal(before.button.disabled, false, 'the Executioner spectacle should be available with condemned fighters');
+      assert.equal(before.button.text, 'Stage Spectacle', 'the armed Executioner spectacle should read Stage Spectacle');
+      assert.equal(
+        before.detail,
+        'Hand Sextus (E2E Inmate) to the roosters in the Supplicium Gallinaceum.',
+        'the default spectacle preview should hand the default inmate to the roosters'
+      );
+      assert.equal(
+        before.button.title,
+        `Hand Sextus (E2E Inmate) to the roosters in the Supplicium Gallinaceum. Purse ${C_SPECTACLE_PURSE.executioner} DA. Lethal card. ${executionerBoonTitle}`,
+        'the default spectacle title should name the inmate, category, purse and tier-0 boon'
+      );
+
+      // --- Choose the non-default prisoner through the real React change path -
+      const changed = await driver.cdp.evaluate(() => {
+        const el = document.querySelector(
+          '[data-testid="arena-calling-spectacle-subject-executioner"]'
+        );
+        if (!el) return { ok: false, reason: 'no spectacle selector' };
+        const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+        setter.call(el, 'e2e_calling_prisoner');
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        return { ok: true, value: el.value };
+      });
+      assert.equal(changed.ok, true, `could not select the non-default spectacle subject: ${changed.reason}`);
+      await driver.waitFor(
+        () => {
+          const card = document.querySelector('article[data-calling="executioner"]');
+          const button = card?.querySelector('[data-testid="arena-calling-spectacle-executioner"]');
+          const select = card?.querySelector(
+            '[data-testid="arena-calling-spectacle-subject-executioner"]'
+          );
+          const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+          return Boolean(
+            button &&
+              select &&
+              select.value === 'e2e_calling_prisoner' &&
+              textOf(button) === 'Stage Spectacle' &&
+              (button.getAttribute('title') || '').startsWith(
+                'Hand Drusus (E2E War Captive) to the roosters in the Supplicium Gallinaceum.'
+              )
+          );
+        },
+        4000,
+        30,
+        'choosing the non-default prisoner did not update the spectacle selector and preview title'
+      );
+
+      const chosen = await readSpectacleUi('executioner');
+      assert.equal(
+        chosen.select.value,
+        'e2e_calling_prisoner',
+        'the selector should keep the chosen prisoner after re-render'
+      );
+      assert.equal(chosen.select.options.length, 2, 'choosing a subject must not drop the other condemned option');
+      assert.equal(chosen.button.text, 'Stage Spectacle', 'the button text should stay Stage Spectacle');
+      assert.equal(chosen.button.disabled, false, 'the button should remain enabled for the chosen prisoner');
+      assert.equal(
+        chosen.detail,
+        'Hand Drusus (E2E War Captive) to the roosters in the Supplicium Gallinaceum.',
+        'the spectacle preview detail should now name the chosen prisoner'
+      );
+      assert.equal(
+        chosen.button.title,
+        `Hand Drusus (E2E War Captive) to the roosters in the Supplicium Gallinaceum. Purse ${C_SPECTACLE_PURSE.executioner} DA. Lethal card. ${executionerBoonTitle}`,
+        'the spectacle button title should name the chosen prisoner with the same purse and boon'
+      );
+
+      // --- Click the real button: the rooster farce mounts and pauses --------
+      await eightCallingsClick(
+        driver,
+        '[data-testid="arena-calling-spectacle-executioner"]',
+        'Executioner Supplicium Gallinaceum'
+      );
+      await driver.waitFor(
+        () =>
+          Boolean(document.querySelector('[data-testid="combat-arena-3d"]')) &&
+          Boolean(document.querySelector('[data-testid="arena-fight-plan"]')) &&
+          Boolean(document.querySelector('[data-testid="arena-live-book"]')) &&
+          Boolean(document.querySelector('[data-testid="spectacle-pause"]')),
+        8000,
+        30,
+        'the Executioner spectacle did not launch the real arena show with its Fight Plan and Live Book'
+      );
+      await eightCallingsClick(driver, '[data-testid="spectacle-pause"]', 'Arena show pause');
+      const show = await driver.waitFor(
+        () => {
+          const root = document.querySelector('[data-testid="combat-arena-3d"]');
+          const pause = document.querySelector('[data-testid="spectacle-pause"]');
+          if (!root || !root.querySelector('[data-testid="arena-fight-plan"]')) return null;
+          if (!root.querySelector('[data-testid="arena-live-book"]')) return null;
+          if (pause?.getAttribute('data-paused') !== 'true') return null;
+          const inner = root.innerText || '';
+          return {
+            arenaShow: root.getAttribute('data-arena-show') || '',
+            headings: Array.from(root.querySelectorAll('h2')).map((h) =>
+              (h.textContent || '').replace(/\s+/g, ' ').trim()
+            ),
+            bodyHasChosen: inner.includes('Drusus (E2E War Captive)'),
+            bodyHasDefault: inner.includes('Sextus (E2E Inmate)'),
+            paused: pause?.getAttribute('data-paused') || '',
+          };
+        },
+        4000,
+        30,
+        'the paused Supplicium Gallinaceum did not expose its live Fight Plan, Live Book and chosen fighter'
+      );
+      assert.equal(show.arenaShow, 'live', 'the Executioner spectacle should mount the live auto-resolved arena show');
+      assert.ok(
+        show.headings.includes('Supplicium Gallinaceum — the Rooster Farce'),
+        `the show bill h2 should be the Supplicium Gallinaceum (got "${show.headings.join(' | ')}")`
+      );
+      assert.equal(show.bodyHasChosen, true, 'the show bill should name the chosen prisoner Drusus');
+      assert.equal(show.bodyHasDefault, false, 'the default inmate Sextus must not be sent on the sand');
+      assert.equal(show.paused, 'true', 'the show should be paused while the autosave is inspected');
+
+      // --- Autosave: live bout + Executioner record (+12 standing) -----------
+      const showSave = await driver.waitFor(
+        (key) => {
+          try {
+            const archive = JSON.parse(localStorage.getItem(key) || '{}');
+            const payload = archive?.autosave?.payload;
+            const camp = payload?.campaign;
+            const combat = payload?.combat;
+            const runtime = combat?.arenaShow;
+            const executioner = camp?.arenaCallings?.executioner;
+            if (!payload || !camp || !combat || !runtime) return null;
+            if (runtime.finished === true) return null;
+            if (!executioner || executioner.spectacles !== 1 || executioner.standing !== 12) return null;
+            if (executioner.lastSpectacleCycle !== camp.cycle) return null;
+            return {
+              theater: payload.theater ?? null,
+              category: combat.spectatorBout?.category ?? null,
+              fighterId: combat.spectatorBout?.fighter?.id ?? null,
+              fighterKind: combat.spectatorBout?.fighter?.kind ?? null,
+              fighterName: combat.spectatorBout?.fighter?.name ?? null,
+              finished: Boolean(runtime.finished),
+              cycle: camp.cycle,
+              dinarii: camp.dinarii,
+              markusBriefing: camp.markusBriefing ?? '',
+              executioner: {
+                standing: executioner.standing,
+                trades: executioner.trades,
+                spectacles: executioner.spectacles,
+                lastSpectacleCycle: executioner.lastSpectacleCycle,
+              },
+              callingKeys: Object.keys(camp.arenaCallings || {}),
+              slaveIds: (camp.slaves || []).map((s) => s.id),
+              inmateIds: (camp.asylumInmates || []).map((p) => p.id),
+              prisonerIds: (camp.prisoners || []).map((p) => p.id),
+              remainIds: (camp.remains || []).map((r) => r.id),
+              units: (Array.isArray(combat.units) ? combat.units : []).map((u) => ({
+                id: u.id,
+                name: u.name,
+                faction: u.faction,
+                roleTag: u.roleTag ?? '',
+                hp: u.hp,
+                maxHp: u.maxHp,
+                attack: u.attack,
+              })),
+            };
+          } catch {
+            return null;
+          }
+        },
+        7000,
+        60,
+        'the Executioner spectacle did not autosave the live Supplicium Gallinaceum with Executioner standing 12 (+12 recorded after the launch)',
+        [SAVE_STORAGE_KEY]
+      );
+      assert.equal(showSave.theater, 'combat', 'the autosave should record the combat theater');
+      assert.equal(
+        showSave.category,
+        'poultry_spectacle',
+        'the autosave should carry the poultry_spectacle spectator bout'
+      );
+      assert.equal(
+        showSave.fighterId,
+        'e2e_calling_prisoner',
+        'the strict spectacle launch must use the chosen prisoner, not the default asylum inmate'
+      );
+      assert.equal(showSave.fighterKind, 'prisoner', 'the chosen prisoner should launch with the prisoner fighter kind');
+      assert.equal(showSave.fighterName, 'Drusus (E2E War Captive)', 'the bout fighter should carry the prisoner name');
+      assert.equal(showSave.finished, false, 'the paused show should still be live in the autosave');
+      assert.equal(showSave.dinarii, seeded.dinarii, 'the spectacle launch must not change the treasury');
+      assert.equal(
+        showSave.markusBriefing,
+        'Executioner stages Supplicium Gallinaceum with Drusus (E2E War Captive); calling standing +12.',
+        'the recorded calling briefing should name the chosen prisoner, not the default inmate'
+      );
+      assert.equal(showSave.executioner.standing, 12, 'the Executioner should record +12 spectacle standing');
+      assert.equal(showSave.executioner.trades, 0, 'the Executioner should not gain a phantom trade');
+      assert.equal(showSave.executioner.spectacles, 1, 'the Executioner should count one spectacle');
+      assert.equal(
+        showSave.executioner.lastSpectacleCycle,
+        showSave.cycle,
+        'the spectacle should be stamped with the current cycle'
+      );
+      assert.deepEqual(
+        showSave.callingKeys,
+        ['executioner'],
+        'staging the Executioner spectacle must not create another calling record'
+      );
+      assert.deepEqual(
+        showSave.inmateIds,
+        ['e2e_calling_inmate'],
+        'the unselected default inmate Sextus must remain in the asylum roster'
+      );
+      assert.deepEqual(
+        showSave.prisonerIds,
+        ['e2e_calling_prisoner'],
+        'the chosen prisoner should remain on the roster (a spectacle does not consume its fighter)'
+      );
+      assert.deepEqual(showSave.slaveIds, ['e2e_calling_slave'], 'the spectacle must not touch the slave roster');
+      assert.deepEqual(showSave.remainIds, ['e2e_calling_remains'], 'the spectacle must not touch the remains');
+
+      // The house fighter unit must be the prisoner, not the default inmate.
+      const playerUnits = showSave.units.filter((unit) => unit.faction === 'player');
+      assert.equal(playerUnits.length, 1, 'the rooster farce should field exactly one house fighter');
+      const houseFighter = playerUnits[0];
+      assert.equal(
+        houseFighter.id,
+        'ally_bout_e2e_calling_prisoner',
+        'the house fighter unit should be built from the chosen prisoner'
+      );
+      assert.equal(houseFighter.name, 'Drusus (E2E War Captive)', 'the house fighter should keep the prisoner name');
+      assert.equal(
+        houseFighter.roleTag,
+        'War Captive',
+        'the house fighter role should prove the prisoner branch, not the asylum inmate branch'
+      );
+      assert.equal(
+        showSave.units.some((unit) => unit.id === 'ally_bout_e2e_calling_inmate'),
+        false,
+        'the default inmate must not be fielded alongside or instead of the chosen prisoner'
+      );
+
+      await driver.clearErrorsAndAssertClean('LA-17');
+    },
+  });
+
+  register({
+    id: 'LA-18',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 16: the Doctrinal Office Practica panel gates the four unheld offices (OFFICE REQUIRED + disabled protocols) while the held Eugenicist is READY; a Legion practice on the chosen tier-1 slave autosaves −40 DA / −10 energy, tier 2, might +3, resilience +3, health −10, Legion Strain and lastCycle.eugenicist === cycle, locks the three Eugenicist protocols for the cycle, and turns that slave into a selectable tier-2 Ludi Monstrorum subject for the Eugenicist and Breeder callings',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      await openEightCallingsPanel(driver);
+
+      const seeded = await seedEightCallingsRoster(driver, null, {
+        extraSlave: {
+          id: 'e2e_office_tier1',
+          name: 'Gaius (E2E Tier One)',
+          health: 95,
+          workRate: 90,
+          geneticTier: 1,
+        },
+        currentOfficeId: 'eugenicist',
+      });
+      assert.equal(seeded.ok, true, `could not seed the Wave 16 Eugenicist fixture: ${seeded.reason}`);
+      assert.equal(seeded.currentOfficeId, 'eugenicist', 'the seeded autosave should hold the Eugenicist office');
+      assert.equal(seeded.slaves, 2, 'the seeded autosave should carry two living slaves below Splice Tier 3');
+      assert.equal(seeded.cycle, 1, 'the Wave 16 fixture should start in cycle 1');
+      assert.equal(seeded.dinarii, 600, 'the Wave 16 fixture should carry the baseline 600 DA');
+      assert.equal(seeded.energyStockpile, 60.5, 'the Wave 16 fixture should carry 60.5 energy');
+      await loadSeededEightCallings(driver, 'LA-18');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="office-practices"]')),
+        5000,
+        30,
+        'the office practices panel did not mount below the callings panel'
+      );
+      const loadedOffice = await driver.cdp.evaluate((key) => {
+        const campaign = JSON.parse(localStorage.getItem(key) || '{}')?.autosave?.payload?.campaign;
+        return {
+          office: campaign?.currentOfficeId ?? null,
+          unlocked: campaign?.unlockedOfficeIds ?? [],
+        };
+      }, SAVE_STORAGE_KEY);
+      assert.equal(
+        loadedOffice.office,
+        'eugenicist',
+        'loading the seeded save must keep the Eugenicist office active (save normalization must not demote it)'
+      );
+      assert.equal(
+        loadedOffice.unlocked.includes('eugenicist'),
+        true,
+        'the seeded unlock closure should still contain the Eugenicist'
+      );
+
+      await assertOfficePanelBelowCallings(driver, 'LA-18');
+      const before = await readOfficePractices(driver);
+      assert.ok(before, 'the office practices panel should render in the Arena tab');
+      assert.equal(before.title, 'Doctrinal Office Practica', 'the panel title should read Doctrinal Office Practica');
+      assert.equal(before.legendVisible, true, 'the psychological-state legend should be visible');
+      for (const phrase of OFFICE_LEGEND_PHRASES) {
+        assert.ok(
+          (before.legend || '').includes(phrase),
+          `the psychological-state legend should contain "${phrase}" (got "${before.legend}")`
+        );
+      }
+      assert.deepEqual(
+        before.cards.map((card) => card.id),
+        OFFICE_PRACTICE_ORDER,
+        'the five office cards should render in engine order: eugenicist, chemist, psychiatrist, executioner, libitinarius'
+      );
+      assert.deepEqual(
+        before.cards.map((card) => card.used),
+        [false, false, false, false, false],
+        'no office should be locked before any practice'
+      );
+      assert.deepEqual(
+        before.cards.map((card) => card.officeHeld),
+        [true, false, false, false, false],
+        'with currentOfficeId eugenicist only the Eugenicist card should be office-held'
+      );
+
+      // --- Gate: the held Eugenicist is READY; the other four require office
+      const eug = officeCard(before, 'eugenicist');
+      assert.ok(eug, 'the eugenicist office card should exist');
+      assert.ok(!eug.text.includes('OFFICE REQUIRED'), 'the held Eugenicist card must not show OFFICE REQUIRED');
+      assert.ok(eug.text.includes('READY'), 'the held Eugenicist card should show its READY badge');
+      assert.equal(eug.select?.aria, 'Eugenicist practice subject', 'the Eugenicist selector should carry its aria-label');
+      assert.deepEqual(
+        eug.select.options,
+        [
+          { value: 'e2e_calling_slave', text: 'Calla (E2E Spliced Slave) — Splice tier 2 · health 85' },
+          { value: 'e2e_office_tier1', text: 'Gaius (E2E Tier One) — Splice tier 1 · health 95' },
+        ],
+        'the Eugenicist selector should list both eligible slaves with splice tier and health detail'
+      );
+      assert.equal(eug.select.value, 'e2e_calling_slave', 'the selector should default to the first eligible slave');
+      assert.deepEqual(
+        eug.buttons.map((button) => button.protocol),
+        ['legion', 'venator', 'oracle'],
+        'the Eugenicist card should expose its three protocols'
+      );
+      for (const button of eug.buttons) {
+        assert.equal(
+          button.disabled,
+          false,
+          `the held Eugenicist ${button.protocol} protocol should be enabled (costs met, subjects available)`
+        );
+        assert.ok(button.text.includes('40 DA · 10 energy'), `${button.protocol} should show the 40 DA + 10 energy cost`);
+        assert.ok(
+          !button.title.startsWith('Requires the office of'),
+          `${button.protocol} should not carry the office gate reason when the office is held`
+        );
+      }
+      assert.ok(
+        officeButton(eug, 'office-practice-eugenicist-legion').text.includes(
+          'Might +3, resilience +3, health −10; splice tier +1; becomes a Legion Strain experimental creature.'
+        ),
+        'the Legion protocol button should show its full outcome text'
+      );
+      for (const id of ['chemist', 'psychiatrist', 'executioner', 'libitinarius']) {
+        const card = officeCard(before, id);
+        assert.ok(card, `the ${id} office card should exist`);
+        const reason = `Requires the office of ${OFFICE_PRACTICE_NAMES[id]} (or the Imperium).`;
+        assert.ok(card.text.includes('OFFICE REQUIRED'), `${id} should show OFFICE REQUIRED without its office`);
+        assert.equal(card.buttons.length, 3, `${id} should still expose its three protocols`);
+        for (const button of card.buttons) {
+          assert.equal(button.disabled, true, `${id} ${button.protocol} should be disabled without its office`);
+          assert.ok(
+            button.title.startsWith(reason),
+            `${id} ${button.protocol} tooltip should start with the office gate reason (got "${button.title.slice(0, 70)}")`
+          );
+        }
+      }
+
+      // --- Subject selectors render only for offices with >1 eligible subject
+      assert.deepEqual(
+        Object.fromEntries(before.cards.map((card) => [card.id, Boolean(card.select)])),
+        {
+          eugenicist: true,
+          chemist: true,
+          psychiatrist: false,
+          executioner: false,
+          libitinarius: false,
+        },
+        'a practice subject selector should render only where the office has more than one eligible subject (two slaves for Eugenicist/Chemist; one inmate, one prisoner, one remains otherwise)'
+      );
+
+      // --- Callings preview before the splice: one tier-2 slave (Calla), no selector
+      const eugCallingBefore = await readOfficeCalling(driver, 'eugenicist');
+      assert.ok(eugCallingBefore, 'the Eugenicist calling card should exist');
+      assert.equal(eugCallingBefore.select, null, 'one tier-2+ slave means the Ludi Monstrorum selector should not render yet');
+      assert.equal(eugCallingBefore.button.disabled, false, 'the Ludi Monstrorum should already be stageable with Calla');
+      assert.equal(
+        eugCallingBefore.detail,
+        "Present Calla (E2E Spliced Slave) in the Ludi Monstrorum as the Eugenicist's perfected specimen.",
+        'the Eugenicist spectacle preview should name the only eligible tier-2+ slave'
+      );
+      assert.ok(
+        eugCallingBefore.button.title.startsWith(
+          `${eugCallingBefore.detail} Purse 180 DA. Lethal card. `
+        ),
+        'the Eugenicist spectacle title should quote its preview, 180 DA purse and tier-0 boon'
+      );
+      const breederCallingBefore = await readOfficeCalling(driver, 'breeder');
+      assert.ok(breederCallingBefore, 'the Breeder calling card should exist');
+      assert.equal(breederCallingBefore.select, null, 'the Breeder Ludi Monstrorum selector should not render with one tier-2+ slave');
+      assert.equal(breederCallingBefore.button.disabled, false, 'the Breeder Ludi Monstrorum should be stageable with Calla');
+      assert.equal(
+        breederCallingBefore.detail,
+        'Present Calla (E2E Spliced Slave) in the Ludi Monstrorum against the chimeric horror.',
+        'the Breeder spectacle preview should name the only eligible tier-2+ slave'
+      );
+
+      // --- Choose the tier-1 Gaius (not the default tier-2 Calla), then splice
+      await setSelectById(
+        driver,
+        'office-practice-subject-eugenicist',
+        'e2e_office_tier1',
+        'LA-18 Eugenicist practice subject'
+      );
+      const chosen = await readOfficePractices(driver);
+      assert.equal(
+        officeCard(chosen, 'eugenicist').select.value,
+        'e2e_office_tier1',
+        'the Eugenicist card should keep the chosen tier-1 Gaius after its re-render'
+      );
+      await eightCallingsClick(
+        driver,
+        '[data-testid="office-practice-eugenicist-legion"]',
+        'Eugenicist Legion protocol'
+      );
+
+      // --- Autosave: exact costs, stat/health/tier/strain deltas, cycle lock
+      const saved = await driver.waitFor(
+        (key, targetId) => {
+          try {
+            const archive = JSON.parse(localStorage.getItem(key) || '{}');
+            const payload = archive?.autosave?.payload;
+            const camp = payload?.campaign;
+            if (!camp) return null;
+            if (camp.officePractices?.lastCycle?.eugenicist !== camp.cycle) return null;
+            const target = (camp.slaves || []).find((slave) => slave.id === targetId);
+            if (!target || target.experimentalStrain !== 'Legion Strain') return null;
+            const other = (camp.slaves || []).find((slave) => slave.id !== targetId) || null;
+            return {
+              theater: payload.theater ?? null,
+              cycle: camp.cycle,
+              dinarii: camp.dinarii,
+              energy: camp.energyStockpile,
+              lastCycle: camp.officePractices?.lastCycle ?? null,
+              callingKeys: Object.keys(camp.arenaCallings || {}),
+              target: {
+                id: target.id,
+                geneticTier: target.geneticTier,
+                health: target.health,
+                experimentalStrain: target.experimentalStrain ?? null,
+                stats: target.stats ?? null,
+              },
+              other: other
+                ? {
+                    id: other.id,
+                    geneticTier: other.geneticTier,
+                    health: other.health,
+                    experimentalStrain: other.experimentalStrain ?? null,
+                    stats: other.stats ?? null,
+                  }
+                : null,
+              slaveIds: (camp.slaves || []).map((slave) => slave.id),
+              inmateIds: (camp.asylumInmates || []).map((inmate) => inmate.id),
+              prisonerIds: (camp.prisoners || []).map((prisoner) => prisoner.id),
+              remainIds: (camp.remains || []).map((remain) => remain.id),
+              currentOfficeId: camp.currentOfficeId,
+              markusBriefing: camp.markusBriefing ?? '',
+            };
+          } catch {
+            return null;
+          }
+        },
+        6000,
+        50,
+        'the Eugenicist Legion practice did not autosave the tier-2 Legion Strain slave with lastCycle.eugenicist set',
+        [SAVE_STORAGE_KEY, 'e2e_office_tier1']
+      );
+      assert.equal(saved.theater, 'polity', 'the office practice should stay in the polity theater');
+      assert.equal(saved.cycle, seeded.cycle, 'an office practice must not advance the cycle');
+      assert.equal(
+        saved.dinarii,
+        seeded.dinarii - 40,
+        `the Legion practice should charge exactly 40 DA (got ${saved.dinarii}, before ${seeded.dinarii})`
+      );
+      assert.equal(
+        saved.energy,
+        seeded.energyStockpile - 10,
+        'the Legion practice should burn exactly 10 energy without flooring the fractional stockpile'
+      );
+      assert.equal(saved.currentOfficeId, 'eugenicist', 'the practice must not change the held office');
+      assert.deepEqual(
+        saved.lastCycle,
+        { eugenicist: saved.cycle },
+        'only the Eugenicist should be stamped as practised this cycle'
+      );
+      assert.deepEqual(saved.callingKeys, [], 'the practice must not create a calling trade/spectacle record');
+      assert.deepEqual(saved.slaveIds, ['e2e_calling_slave', 'e2e_office_tier1'], 'the practice must not add or remove slaves');
+      assert.deepEqual(saved.inmateIds, ['e2e_calling_inmate'], 'the practice must not touch the asylum roster');
+      assert.deepEqual(saved.prisonerIds, ['e2e_calling_prisoner'], 'the practice must not touch the prisoner roster');
+      assert.deepEqual(saved.remainIds, ['e2e_calling_remains'], 'the practice must not touch the remains roster');
+      assert.deepEqual(
+        saved.target,
+        {
+          id: 'e2e_office_tier1',
+          geneticTier: 2,
+          health: 85,
+          experimentalStrain: 'Legion Strain',
+          stats: { might: 11, agility: 5, intellect: 3, charisma: 2, cunning: 4, resilience: 11 },
+        },
+        'the chosen tier-1 slave should autosave at tier 2, health 95−10=85, might 8+3=11, resilience 8+3=11, all other stats unchanged, and the Legion Strain marker'
+      );
+      assert.deepEqual(
+        saved.other,
+        {
+          id: 'e2e_calling_slave',
+          geneticTier: 2,
+          health: 85,
+          experimentalStrain: null,
+          stats: { might: 6, agility: 6, intellect: 4, charisma: 4, cunning: 5, resilience: 6 },
+        },
+        'the unchosen Calla must keep her tier, health, stats and lack of a strain marker'
+      );
+      assert.match(
+        saved.markusBriefing,
+        /Legion Strain/,
+        'the autosave briefing should record the Legion Strain outcome'
+      );
+      assert.match(
+        saved.markusBriefing,
+        /Eligible for the Ludi Monstrorum/,
+        'the autosave briefing should mark the new tier-2 creature as Ludi Monstrorum eligible'
+      );
+
+      // --- UI after: cycle lock on all three Eugenicist protocols
+      await driver.waitFor(
+        () => {
+          const card = document.querySelector(
+            '[data-testid="office-practices"] [data-office-practice="eugenicist"]'
+          );
+          if (!card || card.getAttribute('data-practice-used') !== 'true') return null;
+          const buttons = Array.from(card.querySelectorAll('button[data-testid]'));
+          if (buttons.length !== 3 || buttons.some((button) => !button.disabled)) return null;
+          return true;
+        },
+        4000,
+        30,
+        'the Eugenicist card did not switch to its performed-this-cycle lock state'
+      );
+      const after = await readOfficePractices(driver);
+      const eugAfter = officeCard(after, 'eugenicist');
+      assert.equal(eugAfter.used, true, 'the Eugenicist should be marked used this cycle');
+      assert.ok(eugAfter.text.includes('PERFORMED THIS CYCLE'), 'the Eugenicist badge should read PERFORMED THIS CYCLE');
+      assert.ok(eugAfter.text.includes('Already practised this cycle.'), 'the Eugenicist card should carry the cycle lock reason');
+      for (const button of eugAfter.buttons) {
+        assert.equal(button.disabled, true, `the Eugenicist ${button.protocol} protocol should be disabled after the practice`);
+        assert.ok(
+          button.title.startsWith('Already practised this cycle.'),
+          `the Eugenicist ${button.protocol} tooltip should explain the cycle lock (got "${button.title.slice(0, 60)}")`
+        );
+      }
+      assert.equal(
+        eugAfter.select?.value,
+        'e2e_office_tier1',
+        'the Eugenicist selector should keep the chosen Gaius after the practice re-render'
+      );
+      assert.deepEqual(
+        eugAfter.select.options,
+        [
+          { value: 'e2e_calling_slave', text: 'Calla (E2E Spliced Slave) — Splice tier 2 · health 85' },
+          { value: 'e2e_office_tier1', text: 'Gaius (E2E Tier One) — Splice tier 2 · health 85' },
+        ],
+        'the refreshed subject list should show Gaius at Splice tier 2 / health 85 and still offer the now-tier-2 Calla'
+      );
+      for (const id of ['chemist', 'psychiatrist', 'executioner', 'libitinarius']) {
+        const card = officeCard(after, id);
+        assert.equal(card.officeHeld, false, `${id} should remain unheld after the Eugenicist practice`);
+        assert.equal(card.used, false, `${id} must not be marked used by the Eugenicist practice`);
+        assert.ok(card.text.includes('OFFICE REQUIRED'), `${id} should still show OFFICE REQUIRED`);
+        assert.ok(
+          card.buttons.every((button) => button.disabled && button.title.startsWith('Requires the office of')),
+          `${id} protocols should stay disabled with the office gate reason`
+        );
+      }
+
+      // --- The spliced slave is now a selectable tier-2 Ludi Monstrorum subject
+      await driver.waitFor(
+        () => {
+          const select = document.querySelector(
+            'article[data-calling="eugenicist"] [data-testid="arena-calling-spectacle-subject-eugenicist"]'
+          );
+          return Boolean(select) && select.options.length === 2;
+        },
+        4000,
+        30,
+        'the Eugenicist calling card did not grow a two-option Ludi Monstrorum selector after the splice'
+      );
+      const eugCallingAfter = await readOfficeCalling(driver, 'eugenicist');
+      assert.ok(eugCallingAfter.select, 'the Ludi Monstrorum subject selector should appear for the Eugenicist with two tier-2+ slaves');
+      assert.deepEqual(
+        eugCallingAfter.select.options,
+        [
+          { value: 'e2e_calling_slave', text: 'Calla (E2E Spliced Slave) — genetic tier 2 · health 85' },
+          { value: 'e2e_office_tier1', text: 'Gaius (E2E Tier One) — genetic tier 2 · health 85' },
+        ],
+        'the new experimental Gaius should be listed as a selectable tier-2 Ludi Monstrorum subject'
+      );
+      assert.equal(eugCallingAfter.button.disabled, false, 'the Eugenicist Ludi Monstrorum should remain stageable');
+      const breederCallingAfter = await readOfficeCalling(driver, 'breeder');
+      assert.ok(breederCallingAfter.select, 'the Breeder Ludi Monstrorum selector should also list both tier-2+ slaves');
+      assert.ok(
+        breederCallingAfter.select.options.some(
+          (option) => option.value === 'e2e_office_tier1' && /genetic tier 2/.test(option.text)
+        ),
+        'the Breeder Ludi Monstrorum selector should include the new experimental Gaius at genetic tier 2'
+      );
+      await setSelectById(
+        driver,
+        'arena-calling-spectacle-subject-eugenicist',
+        'e2e_office_tier1',
+        'LA-18 Eugenicist spectacle subject'
+      );
+      const eugCallingChosen = await driver.waitFor(
+        () => {
+          const card = document.querySelector('article[data-calling="eugenicist"]');
+          const button = card?.querySelector('[data-testid="arena-calling-spectacle-eugenicist"]');
+          const title = button?.getAttribute('title') || '';
+          if (!title.startsWith('Present Gaius (E2E Tier One) in the Ludi Monstrorum')) return null;
+          const block = button.parentElement;
+          return {
+            detail: (block?.querySelector('p')?.textContent || '').replace(/\s+/g, ' ').trim(),
+            title,
+            disabled: Boolean(button.disabled),
+          };
+        },
+        4000,
+        30,
+        'choosing the new experimental slave did not re-preview the Ludi Monstrorum for Gaius'
+      );
+      assert.equal(
+        eugCallingChosen.detail,
+        "Present Gaius (E2E Tier One) in the Ludi Monstrorum as the Eugenicist's perfected specimen.",
+        'the refreshed Ludi Monstrorum preview should name the new experimental slave'
+      );
+      assert.equal(eugCallingChosen.disabled, false, 'the Ludi Monstrorum should be stageable with the new experimental slave');
+      assert.ok(
+        eugCallingChosen.title.startsWith(`${eugCallingChosen.detail} Purse 180 DA. Lethal card. `),
+        'the refreshed Ludi Monstrorum title should quote the 180 DA purse for the new experimental slave'
+      );
+
+      await driver.clearErrorsAndAssertClean('LA-18');
+    },
+  });
+
+  register({
+    id: 'LA-19',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 16: Psychiatrist Aversion on the chosen of two inmates autosaves −10 DA, psyche 42→27, unchanged criminal record, feral state and lastCycle.psychiatrist === cycle; the Psychiatrist calling stages the Ludi Asyli with that inmate and autosaves ally_bout_<inmate> at attack 10 (base 9 + round(15%)) while enemies stay 30/30/44 HP and attack 13, spectatorBout.fighter.id === inmate, and Psychiatrist standing 12 / 1 spectacle',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      await openEightCallingsPanel(driver);
+
+      const seeded = await seedEightCallingsRoster(driver, null, {
+        extraInmate: {
+          id: 'e2e_office_inmate_two',
+          name: 'Marcus (E2E Second Inmate)',
+          psyche: 42,
+          criminalRecord: 9,
+        },
+        currentOfficeId: 'psychiatrist',
+      });
+      assert.equal(seeded.ok, true, `could not seed the Wave 16 Psychiatrist fixture: ${seeded.reason}`);
+      assert.equal(seeded.currentOfficeId, 'psychiatrist', 'the seeded autosave should hold the Psychiatrist office');
+      assert.equal(seeded.inmates, 2, 'the seeded autosave should carry two asylum inmates for the selector');
+      assert.equal(seeded.cycle, 1, 'the Wave 16 fixture should start in cycle 1');
+      assert.equal(seeded.dinarii, 600, 'the Wave 16 fixture should carry the baseline 600 DA');
+      assert.equal(seeded.energyStockpile, 60.5, 'the Wave 16 fixture should carry 60.5 energy');
+      await loadSeededEightCallings(driver, 'LA-19');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="office-practices"]')),
+        5000,
+        30,
+        'the office practices panel did not mount below the callings panel'
+      );
+      const loadedOffice = await driver.cdp.evaluate((key) => {
+        const campaign = JSON.parse(localStorage.getItem(key) || '{}')?.autosave?.payload?.campaign;
+        return {
+          office: campaign?.currentOfficeId ?? null,
+          inmates: (campaign?.asylumInmates || []).map((inmate) => ({
+            id: inmate.id,
+            psyche: inmate.psyche,
+            criminalRecord: inmate.criminalRecord,
+            psychState: inmate.psychState ?? null,
+          })),
+        };
+      }, SAVE_STORAGE_KEY);
+      assert.equal(
+        loadedOffice.office,
+        'psychiatrist',
+        'loading the seeded save must keep the Psychiatrist office active (save normalization must not demote it)'
+      );
+      assert.deepEqual(
+        loadedOffice.inmates,
+        [
+          { id: 'e2e_calling_inmate', psyche: 22, criminalRecord: 18, psychState: null },
+          { id: 'e2e_office_inmate_two', psyche: 42, criminalRecord: 9, psychState: null },
+        ],
+        'the loaded fixture should preserve both inmates and their pre-practice psyches/records with no psych state'
+      );
+
+      await assertOfficePanelBelowCallings(driver, 'LA-19');
+      const before = await readOfficePractices(driver);
+      assert.ok(before, 'the office practices panel should render in the Arena tab');
+      assert.equal(before.title, 'Doctrinal Office Practica', 'the panel title should read Doctrinal Office Practica');
+      assert.equal(before.legendVisible, true, 'the psychological-state legend should be visible');
+      for (const phrase of OFFICE_LEGEND_PHRASES) {
+        assert.ok(
+          (before.legend || '').includes(phrase),
+          `the psychological-state legend should contain "${phrase}" (got "${before.legend}")`
+        );
+      }
+      assert.deepEqual(before.cards.map((card) => card.id), OFFICE_PRACTICE_ORDER, 'the five card order');
+      assert.deepEqual(
+        before.cards.map((card) => card.officeHeld),
+        [false, false, true, false, false],
+        'with currentOfficeId psychiatrist only the Psychiatrist card should be office-held'
+      );
+
+      const psych = officeCard(before, 'psychiatrist');
+      assert.ok(psych, 'the psychiatrist office card should exist');
+      assert.ok(!psych.text.includes('OFFICE REQUIRED'), 'the held Psychiatrist card must not show OFFICE REQUIRED');
+      assert.ok(psych.text.includes('READY'), 'the held Psychiatrist card should show its READY badge');
+      assert.equal(psych.select?.aria, 'Psychiatrist practice subject', 'the Psychiatrist selector should carry its aria-label');
+      assert.deepEqual(
+        psych.select.options,
+        [
+          {
+            value: 'e2e_calling_inmate',
+            text: 'Sextus (E2E Inmate) — Psyche 22 · Steady — no arena effect',
+          },
+          {
+            value: 'e2e_office_inmate_two',
+            text: 'Marcus (E2E Second Inmate) — Psyche 42 · Steady — no arena effect',
+          },
+        ],
+        'the Psychiatrist selector should list both non-enslaved inmates with psyche and psych-state detail'
+      );
+      assert.equal(psych.select.value, 'e2e_calling_inmate', 'the selector should default to the first asylum inmate');
+      assert.deepEqual(
+        psych.buttons.map((button) => button.protocol),
+        ['catharsis', 'aversion', 'conditioning'],
+        'the Psychiatrist card should expose its three protocols'
+      );
+      for (const button of psych.buttons) {
+        assert.equal(button.disabled, false, `the held Psychiatrist ${button.protocol} protocol should be enabled`);
+        assert.ok(button.text.includes('10 DA'), `${button.protocol} should show its 10 DA cost`);
+        assert.ok(
+          !button.title.startsWith('Requires the office of'),
+          `${button.protocol} should not carry the office gate reason when the office is held`
+        );
+      }
+      assert.equal(
+        officeButton(psych, 'office-practice-psychiatrist-aversion').title,
+        'Psyche −15; psych state becomes feral.',
+        'the Aversion button title should state its outcome'
+      );
+      for (const id of ['eugenicist', 'chemist', 'executioner', 'libitinarius']) {
+        const card = officeCard(before, id);
+        const reason = `Requires the office of ${OFFICE_PRACTICE_NAMES[id]} (or the Imperium).`;
+        assert.ok(card.text.includes('OFFICE REQUIRED'), `${id} should show OFFICE REQUIRED without its office`);
+        for (const button of card.buttons) {
+          assert.equal(button.disabled, true, `${id} ${button.protocol} should be disabled without its office`);
+          assert.ok(button.title.startsWith(reason), `${id} ${button.protocol} tooltip should start with the office gate reason`);
+        }
+      }
+      assert.deepEqual(
+        Object.fromEntries(before.cards.map((card) => [card.id, Boolean(card.select)])),
+        {
+          eugenicist: false,
+          chemist: false,
+          psychiatrist: true,
+          executioner: false,
+          libitinarius: false,
+        },
+        'the practice subject selector should render only for the two-inmate Psychiatrist (Eugenicist/Chemist have one slave, the others one prisoner/remains)'
+      );
+
+      // --- Callings preview before the practice: two inmates, selector present
+      const psychCallingBefore = await readOfficeCalling(driver, 'psychiatrist');
+      assert.ok(psychCallingBefore, 'the Psychiatrist calling card should exist');
+      assert.ok(psychCallingBefore.select, 'with two inmates the Psychiatrist calling should offer its spectacle subject selector');
+      assert.equal(
+        psychCallingBefore.select.aria,
+        'Psychiatrist spectacle subject',
+        'the Psychiatrist spectacle selector should carry its aria-label'
+      );
+      assert.deepEqual(
+        psychCallingBefore.select.options,
+        [
+          { value: 'e2e_calling_inmate', text: 'Sextus (E2E Inmate) — psyche 22' },
+          { value: 'e2e_office_inmate_two', text: 'Marcus (E2E Second Inmate) — psyche 42' },
+        ],
+        'the Psychiatrist spectacle selector should list both inmates with their psyche before treatment'
+      );
+      assert.equal(psychCallingBefore.select.value, 'e2e_calling_inmate', 'the spectacle selector should default to the first inmate');
+      assert.equal(psychCallingBefore.button.disabled, false, 'the Psychiatrist Ludi Asyli should be stageable');
+
+      // --- Choose Marcus (not the default Sextus) and run Aversion Therapy
+      await setSelectById(
+        driver,
+        'office-practice-subject-psychiatrist',
+        'e2e_office_inmate_two',
+        'LA-19 Psychiatrist practice subject'
+      );
+      const chosen = await readOfficePractices(driver);
+      assert.equal(
+        officeCard(chosen, 'psychiatrist').select.value,
+        'e2e_office_inmate_two',
+        'the Psychiatrist card should keep the chosen Marcus after its re-render'
+      );
+      await eightCallingsClick(
+        driver,
+        '[data-testid="office-practice-psychiatrist-aversion"]',
+        'Psychiatrist Aversion protocol'
+      );
+
+      // --- Autosave: −10 DA, psyche 42−15=27, criminal record unchanged, feral, lock
+      const saved = await driver.waitFor(
+        (key, inmateId) => {
+          try {
+            const archive = JSON.parse(localStorage.getItem(key) || '{}');
+            const payload = archive?.autosave?.payload;
+            const camp = payload?.campaign;
+            if (!camp) return null;
+            if (camp.officePractices?.lastCycle?.psychiatrist !== camp.cycle) return null;
+            const target = (camp.asylumInmates || []).find((inmate) => inmate.id === inmateId);
+            if (!target || target.psychState !== 'feral') return null;
+            return {
+              theater: payload.theater ?? null,
+              cycle: camp.cycle,
+              dinarii: camp.dinarii,
+              energy: camp.energyStockpile,
+              lastCycle: camp.officePractices?.lastCycle ?? null,
+              callingKeys: Object.keys(camp.arenaCallings || {}),
+              target: {
+                id: target.id,
+                name: target.name,
+                psyche: target.psyche,
+                criminalRecord: target.criminalRecord,
+                psychState: target.psychState,
+              },
+              others: (camp.asylumInmates || [])
+                .filter((inmate) => inmate.id !== inmateId)
+                .map((inmate) => ({
+                  id: inmate.id,
+                  psyche: inmate.psyche,
+                  criminalRecord: inmate.criminalRecord,
+                  psychState: inmate.psychState ?? null,
+                })),
+              inmateIds: (camp.asylumInmates || []).map((inmate) => inmate.id),
+              slaveIds: (camp.slaves || []).map((slave) => slave.id),
+              markusBriefing: camp.markusBriefing ?? '',
+            };
+          } catch {
+            return null;
+          }
+        },
+        6000,
+        50,
+        'the Psychiatrist Aversion practice did not autosave the feral inmate with lastCycle.psychiatrist set',
+        [SAVE_STORAGE_KEY, 'e2e_office_inmate_two']
+      );
+      assert.equal(saved.theater, 'polity', 'the office practice should stay in the polity theater');
+      assert.equal(saved.cycle, seeded.cycle, 'an office practice must not advance the cycle');
+      assert.equal(
+        saved.dinarii,
+        seeded.dinarii - 10,
+        `Aversion Therapy should charge exactly 10 DA (got ${saved.dinarii}, before ${seeded.dinarii})`
+      );
+      assert.equal(saved.energy, seeded.energyStockpile, 'the Psychiatrist practice must not touch energy');
+      assert.deepEqual(
+        saved.lastCycle,
+        { psychiatrist: saved.cycle },
+        'only the Psychiatrist should be stamped as practised this cycle'
+      );
+      assert.deepEqual(saved.callingKeys, [], 'the practice must not create a calling trade/spectacle record');
+      assert.deepEqual(
+        saved.target,
+        {
+          id: 'e2e_office_inmate_two',
+          name: 'Marcus (E2E Second Inmate)',
+          psyche: 27,
+          criminalRecord: 9,
+          psychState: 'feral',
+        },
+        'the chosen inmate should autosave with psyche 42−15=27, criminalRecord unchanged at 9, and psychState feral'
+      );
+      assert.deepEqual(
+        saved.others,
+        [{ id: 'e2e_calling_inmate', psyche: 22, criminalRecord: 18, psychState: null }],
+        'the unchosen Sextus must stay at psyche 22 / record 18 with no psych state'
+      );
+      assert.deepEqual(saved.slaveIds, ['e2e_calling_slave'], 'the Psychiatrist practice must not touch the slave roster');
+      assert.match(
+        saved.markusBriefing,
+        /Aversion Therapy/,
+        'the autosave briefing should record the Aversion Therapy outcome'
+      );
+      assert.match(saved.markusBriefing, /psyche 27\/100/, 'the briefing should record the new 27/100 psyche');
+      assert.match(saved.markusBriefing, /Feral — \+15% attack/, 'the briefing should record the feral psych state');
+
+      // --- UI after: cycle lock and the refreshed feral subject detail
+      await driver.waitFor(
+        () => {
+          const card = document.querySelector(
+            '[data-testid="office-practices"] [data-office-practice="psychiatrist"]'
+          );
+          if (!card || card.getAttribute('data-practice-used') !== 'true') return null;
+          const buttons = Array.from(card.querySelectorAll('button[data-testid]'));
+          if (buttons.length !== 3 || buttons.some((button) => !button.disabled)) return null;
+          return true;
+        },
+        4000,
+        30,
+        'the Psychiatrist card did not switch to its performed-this-cycle lock state'
+      );
+      const after = await readOfficePractices(driver);
+      const psychAfter = officeCard(after, 'psychiatrist');
+      assert.equal(psychAfter.used, true, 'the Psychiatrist should be marked used this cycle');
+      assert.ok(psychAfter.text.includes('PERFORMED THIS CYCLE'), 'the Psychiatrist badge should read PERFORMED THIS CYCLE');
+      assert.ok(psychAfter.text.includes('Already practised this cycle.'), 'the Psychiatrist card should carry the cycle lock reason');
+      for (const button of psychAfter.buttons) {
+        assert.equal(button.disabled, true, `the Psychiatrist ${button.protocol} protocol should be disabled after the practice`);
+        assert.ok(
+          button.title.startsWith('Already practised this cycle.'),
+          `the Psychiatrist ${button.protocol} tooltip should explain the cycle lock (got "${button.title.slice(0, 60)}")`
+        );
+      }
+      assert.equal(psychAfter.select?.value, 'e2e_office_inmate_two', 'the Psychiatrist selector should keep the chosen Marcus');
+      assert.deepEqual(
+        psychAfter.select.options,
+        [
+          {
+            value: 'e2e_calling_inmate',
+            text: 'Sextus (E2E Inmate) — Psyche 22 · Steady — no arena effect',
+          },
+          {
+            value: 'e2e_office_inmate_two',
+            text: 'Marcus (E2E Second Inmate) — Psyche 27 · Feral — +15% attack',
+          },
+        ],
+        'the refreshed Psychiatrist subject list should show Marcus at Psyche 27 with the feral state'
+      );
+      for (const id of ['eugenicist', 'chemist', 'executioner', 'libitinarius']) {
+        const card = officeCard(after, id);
+        assert.equal(card.officeHeld, false, `${id} should remain unheld after the Psychiatrist practice`);
+        assert.equal(card.used, false, `${id} must not be marked used by the Psychiatrist practice`);
+      }
+
+      // --- Stage the Ludi Asyli with the treated inmate via the calling card
+      const psychCallingAfter = await readOfficeCalling(driver, 'psychiatrist');
+      assert.ok(psychCallingAfter.select, 'the Psychiatrist calling should still list both inmates after treatment');
+      assert.deepEqual(
+        psychCallingAfter.select.options,
+        [
+          { value: 'e2e_calling_inmate', text: 'Sextus (E2E Inmate) — psyche 22' },
+          { value: 'e2e_office_inmate_two', text: 'Marcus (E2E Second Inmate) — psyche 27' },
+        ],
+        'the Psychiatrist spectacle selector should reflect Marcus at psyche 27'
+      );
+      await setSelectById(
+        driver,
+        'arena-calling-spectacle-subject-psychiatrist',
+        'e2e_office_inmate_two',
+        'LA-19 Psychiatrist spectacle subject'
+      );
+      const chosenCalling = await driver.waitFor(
+        () => {
+          const card = document.querySelector('article[data-calling="psychiatrist"]');
+          const button = card?.querySelector('[data-testid="arena-calling-spectacle-psychiatrist"]');
+          const select = card?.querySelector(
+            '[data-testid="arena-calling-spectacle-subject-psychiatrist"]'
+          );
+          const title = button?.getAttribute('title') || '';
+          if (!select || select.value !== 'e2e_office_inmate_two') return null;
+          if (!title.startsWith('Lead Marcus (E2E Second Inmate) out for the Ludi Asyli.')) return null;
+          const block = button.parentElement;
+          return {
+            detail: (block?.querySelector('p')?.textContent || '').replace(/\s+/g, ' ').trim(),
+            title,
+            disabled: Boolean(button.disabled),
+            text: (button.textContent || '').replace(/\s+/g, ' ').trim(),
+          };
+        },
+        4000,
+        30,
+        'choosing the treated inmate did not re-preview the Psychiatrist Ludi Asyli'
+      );
+      assert.equal(chosenCalling.detail, 'Lead Marcus (E2E Second Inmate) out for the Ludi Asyli.');
+      assert.equal(chosenCalling.text, 'Stage Spectacle');
+      assert.equal(chosenCalling.disabled, false);
+      assert.ok(
+        chosenCalling.title.startsWith(
+          'Lead Marcus (E2E Second Inmate) out for the Ludi Asyli. Purse 110 DA. Lethal card. '
+        ),
+        'the Psychiatrist spectacle title should name Marcus with the 110 DA purse and tier-0 boon'
+      );
+      await eightCallingsClick(
+        driver,
+        '[data-testid="arena-calling-spectacle-psychiatrist"]',
+        'Psychiatrist Ludi Asyli'
+      );
+      await driver.waitFor(
+        () =>
+          Boolean(document.querySelector('[data-testid="combat-arena-3d"]')) &&
+          Boolean(document.querySelector('[data-testid="arena-fight-plan"]')) &&
+          Boolean(document.querySelector('[data-testid="arena-live-book"]')) &&
+          Boolean(document.querySelector('[data-testid="spectacle-pause"]')),
+        8000,
+        30,
+        'the Psychiatrist spectacle did not launch the real arena show with its Fight Plan and Live Book'
+      );
+      await eightCallingsClick(driver, '[data-testid="spectacle-pause"]', 'Arena show pause');
+      const show = await driver.waitFor(
+        () => {
+          const root = document.querySelector('[data-testid="combat-arena-3d"]');
+          const pause = document.querySelector('[data-testid="spectacle-pause"]');
+          if (!root || !root.querySelector('[data-testid="arena-fight-plan"]')) return null;
+          if (!root.querySelector('[data-testid="arena-live-book"]')) return null;
+          if (pause?.getAttribute('data-paused') !== 'true') return null;
+          const inner = root.innerText || '';
+          return {
+            arenaShow: root.getAttribute('data-arena-show') || '',
+            headings: Array.from(root.querySelectorAll('h2')).map((heading) =>
+              (heading.textContent || '').replace(/\s+/g, ' ').trim()
+            ),
+            bodyHasChosen: inner.includes('Marcus (E2E Second Inmate)'),
+            bodyHasDefault: inner.includes('Sextus (E2E Inmate)'),
+            paused: pause?.getAttribute('data-paused') || '',
+          };
+        },
+        5000,
+        30,
+        'the paused Ludi Asyli did not expose its live Fight Plan, Live Book and chosen inmate'
+      );
+      assert.equal(show.arenaShow, 'live', 'the Psychiatrist spectacle should mount the live auto-resolved arena show');
+      assert.ok(
+        show.headings.includes('Ludi Asyli — the Asylum Games'),
+        `the show bill h2 should be the Ludi Asyli (got "${show.headings.join(' | ')}")`
+      );
+      assert.equal(show.bodyHasChosen, true, 'the show bill should name the treated inmate Marcus');
+      assert.equal(show.bodyHasDefault, false, 'the default inmate Sextus must not be sent on the sand');
+      assert.equal(show.paused, 'true', 'the show should be paused while the autosave is inspected');
+
+      // --- Autosave: the feral ally unit, the chosen bout fighter, standing 12
+      const showSave = await driver.waitFor(
+        (key, expectedId) => {
+          try {
+            const archive = JSON.parse(localStorage.getItem(key) || '{}');
+            const payload = archive?.autosave?.payload;
+            const camp = payload?.campaign;
+            const combat = payload?.combat;
+            const runtime = combat?.arenaShow;
+            const record = camp?.arenaCallings?.psychiatrist;
+            if (!payload || !camp || !combat || !runtime) return null;
+            if (runtime.finished === true) return null;
+            if (!record || record.spectacles !== 1 || record.standing !== 12) return null;
+            if (record.lastSpectacleCycle !== camp.cycle) return null;
+            if (combat.spectatorBout?.fighter?.id !== expectedId) return null;
+            const inmate = (camp.asylumInmates || []).find((entry) => entry.id === expectedId) || null;
+            return {
+              theater: payload.theater ?? null,
+              category: combat.spectatorBout?.category ?? null,
+              fighter: {
+                id: combat.spectatorBout.fighter.id,
+                kind: combat.spectatorBout.fighter.kind ?? null,
+                name: combat.spectatorBout.fighter.name ?? null,
+              },
+              finished: Boolean(runtime.finished),
+              cycle: camp.cycle,
+              dinarii: camp.dinarii,
+              energy: camp.energyStockpile,
+              record: {
+                standing: record.standing,
+                trades: record.trades,
+                spectacles: record.spectacles,
+                lastSpectacleCycle: record.lastSpectacleCycle,
+              },
+              lastCycle: camp.officePractices?.lastCycle ?? null,
+              callingKeys: Object.keys(camp.arenaCallings || {}),
+              inmate: inmate
+                ? {
+                    id: inmate.id,
+                    psyche: inmate.psyche,
+                    criminalRecord: inmate.criminalRecord,
+                    psychState: inmate.psychState ?? null,
+                  }
+                : null,
+              otherInmate: (() => {
+                const other = (camp.asylumInmates || []).find((entry) => entry.id !== expectedId);
+                return other
+                  ? {
+                      id: other.id,
+                      psyche: other.psyche,
+                      criminalRecord: other.criminalRecord,
+                      psychState: other.psychState ?? null,
+                    }
+                  : null;
+              })(),
+              units: (Array.isArray(combat.units) ? combat.units : []).map((unit) => ({
+                id: unit.id,
+                name: unit.name,
+                faction: unit.faction,
+                roleTag: unit.roleTag ?? '',
+                hp: unit.hp,
+                maxHp: unit.maxHp,
+                attack: unit.attack,
+                shield: unit.shield,
+                armor: unit.armor,
+              })),
+              markusBriefing: camp.markusBriefing ?? '',
+            };
+          } catch {
+            return null;
+          }
+        },
+        7000,
+        60,
+        'the Psychiatrist spectacle did not autosave the live Ludi Asyli with the feral inmate unit, the chosen bout fighter and standing 12',
+        [SAVE_STORAGE_KEY, 'e2e_office_inmate_two']
+      );
+      assert.equal(showSave.theater, 'combat', 'the autosave should record the combat theater');
+      assert.equal(showSave.category, 'ludi_asyli', 'the autosave should carry the ludi_asyli spectator bout');
+      assert.deepEqual(
+        showSave.fighter,
+        {
+          id: 'e2e_office_inmate_two',
+          kind: 'asylum',
+          name: 'Marcus (E2E Second Inmate)',
+        },
+        'combat.spectatorBout.fighter should be the treated inmate Marcus, not the default Sextus'
+      );
+      assert.equal(showSave.finished, false, 'the paused show should still be live in the autosave');
+      assert.equal(
+        showSave.dinarii,
+        seeded.dinarii - 10,
+        'staging the calling spectacle must not change the post-practice treasury (580 DA)'
+      );
+      assert.equal(showSave.energy, seeded.energyStockpile, 'the spectacle must not touch energy');
+      assert.equal(showSave.cycle, seeded.cycle, 'staging the spectacle must not advance the cycle');
+      assert.deepEqual(
+        showSave.record,
+        {
+          standing: 12,
+          trades: 0,
+          spectacles: 1,
+          lastSpectacleCycle: showSave.cycle,
+        },
+        'the Psychiatrist calling should record +12 standing, one spectacle, no trade and the current-cycle stamp'
+      );
+      assert.deepEqual(
+        showSave.callingKeys,
+        ['psychiatrist'],
+        'staging the Psychiatrist spectacle must not create another calling record'
+      );
+      assert.deepEqual(
+        showSave.lastCycle,
+        { psychiatrist: showSave.cycle },
+        'the office practice cycle lock must survive the calling spectacle into the autosave'
+      );
+      assert.deepEqual(
+        showSave.inmate,
+        {
+          id: 'e2e_office_inmate_two',
+          psyche: 27,
+          criminalRecord: 9,
+          psychState: 'feral',
+        },
+        'the autosaved treated inmate should still be feral at psyche 27 with criminalRecord 9'
+      );
+      assert.deepEqual(
+        showSave.otherInmate,
+        {
+          id: 'e2e_calling_inmate',
+          psyche: 22,
+          criminalRecord: 18,
+          psychState: null,
+        },
+        'the unselected Sextus must remain untouched in the autosave'
+      );
+      assert.equal(
+        showSave.markusBriefing,
+        'Psychiatrist stages Ludi Asyli with Marcus (E2E Second Inmate); calling standing +12.',
+        'the recording briefing should name the treated inmate and the +12 calling standing'
+      );
+
+      // --- Feral attack + round(15%): base Ludi Asyli attack 9 → 10; HP stays 34
+      const playerUnits = showSave.units.filter((unit) => unit.faction === 'player');
+      assert.equal(playerUnits.length, 1, 'the Ludi Asyli should field exactly one house fighter');
+      const houseFighter = playerUnits[0];
+      assert.equal(
+        houseFighter.id,
+        'ally_bout_e2e_office_inmate_two',
+        'the house fighter unit should be built from the chosen inmate'
+      );
+      assert.equal(houseFighter.faction, 'player', 'the feral unit must be the player-side house fighter');
+      assert.equal(houseFighter.name, 'Marcus (E2E Second Inmate)', 'the house fighter should keep the inmate name');
+      assert.equal(houseFighter.roleTag, 'Asylum Inmate', 'the house fighter role should prove the asylum branch');
+      assert.equal(houseFighter.attack, 10, 'feral gives base attack 9 + round(9×0.15)=+1 → 10');
+      assert.equal(houseFighter.hp, 34, 'feral must not change the Ludi Asyli base 34 HP');
+      assert.equal(houseFighter.maxHp, 34, 'feral must not change the Ludi Asyli base 34 max HP');
+      assert.equal(houseFighter.shield, 0, 'feral must not add a shield');
+      assert.equal(houseFighter.armor, 1, 'feral must not change armor');
+      assert.equal(
+        showSave.units.some((unit) => unit.id === 'ally_bout_e2e_calling_inmate'),
+        false,
+        'the default inmate Sextus must not be fielded alongside or instead of the chosen inmate'
+      );
+      const enemyBase = {
+        enemy_bout_wolf_1: 30,
+        enemy_bout_wolf_2: 30,
+        enemy_bout_retiarius: 44,
+      };
+      const enemies = showSave.units.filter((unit) => unit.faction === 'enemy');
+      assert.equal(enemies.length, 3, 'the Ludi Asyli should field its three unmodified enemies');
+      for (const enemy of enemies) {
+        assert.equal(enemy.maxHp, enemyBase[enemy.id], `${enemy.name} maxHp should stay ${enemyBase[enemy.id]} with no rank boon at standing 0`);
+        assert.equal(enemy.hp, enemyBase[enemy.id], `${enemy.name} hp should stay ${enemyBase[enemy.id]}`);
+        assert.equal(enemy.attack, 13, `${enemy.name} attack should stay 13`);
+        assert.equal(enemy.shield, 0, `${enemy.name} should have no shield`);
+      }
+
+      await driver.clearErrorsAndAssertClean('LA-19');
+    },
+  });
+
+  // --- Wave 17: Simpler tournaments + 3D World Doctrinal Offices -------------
+  // One CDP round-trip for the simplified Ludus Magni board. "visible" is a
+  // real layout box, so a hidden wrapper (hidden attribute -> display:none in
+  // the UA stylesheet) reports zero rects and zero height instead of merely
+  // "present in the DOM". The hidden details nodes still existing underneath
+  // is deliberately asserted too, because the old LA-04/05/06 flows rely on it.
+  const readSimpleTournamentState = (driver) =>
+    driver.cdp.evaluate(() => {
+      const byId = (id) => document.querySelector(`[data-testid="${id}"]`);
+      const text = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+      const box = (el) => {
+        if (!el) return null;
+        const rect = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        const rects = el.getClientRects().length;
+        return {
+          hidden: Boolean(el.hidden),
+          display: style.display,
+          visibility: style.visibility,
+          width: rect.width,
+          height: rect.height,
+          rects,
+          visible:
+            !el.hidden &&
+            style.display !== 'none' &&
+            style.visibility !== 'hidden' &&
+            rect.width > 0 &&
+            rect.height > 0 &&
+            rects > 0,
+        };
+      };
+      const board = byId('arena-season-board');
+      const details = byId('arena-season-details');
+      const toggle = byId('arena-season-details-toggle');
+      const quick = byId('arena-quick-stage');
+      const quickFinale = byId('arena-quick-finale');
+      const enabledStage = Array.from(
+        document.querySelectorAll('[data-testid="arena-patron-stage"]:not([disabled])')
+      )[0];
+      const enabledCard = enabledStage?.closest('[data-testid="arena-patron-card"]') ?? null;
+      const rivals = Array.from(document.querySelectorAll('[data-testid^="arena-rival-row-"]'));
+      const cards = Array.from(document.querySelectorAll('[data-testid="arena-patron-card"]'));
+      const honours = byId('arena-season-honours');
+      const circuit = byId('arena-circuit-details');
+      const circuitSummary = circuit?.querySelector('summary') ?? null;
+      const circuitBody = circuit?.querySelector(':scope > div') ?? null;
+      return {
+        board: Boolean(board),
+        phase: board?.getAttribute('data-phase') ?? null,
+        nextAction: {
+          exists: Boolean(byId('arena-season-next-action')),
+          ...box(byId('arena-season-next-action')),
+          text: text(byId('arena-season-next-action')),
+        },
+        details: { exists: Boolean(details), ...box(details) },
+        toggle: {
+          exists: Boolean(toggle),
+          expanded: toggle?.getAttribute('aria-expanded') ?? null,
+          text: text(toggle),
+        },
+        quickStage: quick
+          ? {
+              exists: true,
+              ...box(quick),
+              disabled: Boolean(quick.disabled),
+              text: text(quick),
+              title: quick.getAttribute('title') ?? '',
+            }
+          : { exists: false },
+        quickFinale: { exists: Boolean(quickFinale), visible: box(quickFinale)?.visible ?? false },
+        rivals: {
+          count: rivals.length,
+          visibleCount: rivals.filter((el) => box(el).visible).length,
+        },
+        cards: {
+          count: cards.length,
+          visibleCount: cards.filter((el) => box(el).visible).length,
+        },
+        honours: { exists: Boolean(honours), ...(box(honours) ?? { visible: false }) },
+        enabledStage: enabledStage
+          ? {
+              requestId: enabledStage.getAttribute('data-request-id') ?? '',
+              cardRequestId: enabledCard?.getAttribute('data-request-id') ?? '',
+              patronName: text(enabledCard?.querySelector('.font-display')),
+              visible: box(enabledStage).visible,
+            }
+          : null,
+        circuit: {
+          exists: Boolean(circuit),
+          open: Boolean(circuit?.open),
+          summaryText: text(circuitSummary),
+          bodyText: text(circuitBody),
+          bodyVisible: box(circuitBody)?.visible ?? false,
+        },
+      };
+    });
+
+  async function assertCircuitDetailsClosedByDefault(driver, label) {
+    const circuit = await driver.cdp.evaluate(() => {
+      const details = document.querySelector('[data-testid="arena-circuit-details"]');
+      return {
+        tag: details?.tagName ?? null,
+        open: details?.open ?? null,
+        summary: (details?.querySelector('summary')?.textContent || '').replace(/\s+/g, ' ').trim(),
+      };
+    });
+    assert.equal(circuit.tag, 'DETAILS', `${label}: arena-circuit-details should be a native <details>`);
+    assert.equal(circuit.open, false, `${label}: Arena Circuit & Imperator's Demand should be collapsed by default`);
+    assert.match(
+      circuit.summary,
+      /Arena Circuit & Imperator['’]s Demand/,
+      `${label}: the summary should read Arena Circuit & Imperator's Demand (got "${circuit.summary}")`
+    );
+  }
+
+  register({
+    id: 'LA-20',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: "Wave 17: Ludus Magni defaults to a compact next-action board (details wrapper hidden with zero layout), the toggle reveals/re-hides rivals, patron cards and honours via a real pointer click, and Arena Circuit is a closed native <details> that opens to reveal its text",
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      await openArenaTabAndBoard(driver);
+      const phase = await ensureArenaSeasonOpen(driver);
+      assert.equal(phase, 'programme', `LA-20 needs a fresh programme season (got ${phase})`);
+
+      // --- Default compact board ---
+      const compact = await readSimpleTournamentState(driver);
+      assert.equal(compact.board, true, 'the Ludus Magni board did not mount');
+      assert.equal(compact.nextAction.exists, true, 'arena-season-next-action should exist in the compact view');
+      assert.equal(compact.nextAction.visible, true, 'arena-season-next-action should be visible in the compact view');
+      assert.ok(compact.nextAction.text.includes('Next action'), 'the next-action strip should be labelled Next action');
+      assert.equal(compact.details.exists, true, 'arena-season-details should still exist in the DOM');
+      assert.equal(compact.details.hidden, true, 'arena-season-details should carry hidden=true by default');
+      assert.equal(compact.details.height, 0, 'arena-season-details should have zero height by default');
+      assert.equal(compact.details.rects, 0, 'arena-season-details should have no layout box by default');
+      assert.equal(compact.details.visible, false, 'arena-season-details should not be visible by default');
+      assert.equal(compact.toggle.exists, true, 'arena-season-details-toggle should exist');
+      assert.equal(compact.toggle.expanded, 'false', 'the details toggle should report aria-expanded="false"');
+      assert.equal(compact.toggle.text, 'Show tournament details', 'the collapsed toggle should read Show tournament details');
+      assert.equal(compact.quickStage.exists, true, 'a stageable fresh programme should expose arena-quick-stage');
+      assert.equal(compact.quickStage.visible, true, 'arena-quick-stage should be visible in the compact view');
+      assert.equal(compact.quickStage.disabled, false, 'arena-quick-stage should be enabled for a stageable card');
+      assert.equal(compact.quickFinale.exists, false, 'the finale quick action should not exist during the programme');
+      assert.equal(compact.rivals.count, 4, 'all four rival rows should remain in the DOM behind the hidden wrapper');
+      assert.equal(compact.rivals.visibleCount, 0, 'no rival row should be visible in the compact default');
+      assert.ok(compact.cards.count >= 2, `the programme should have patron cards in the DOM (got ${compact.cards.count})`);
+      assert.equal(compact.cards.visibleCount, 0, 'no patron card should be visible in the compact default');
+      assert.equal(compact.honours.exists, true, 'the honours strip should remain in the DOM');
+      assert.equal(compact.honours.visible, false, 'honours should not be visible in the compact default');
+      assert.ok(compact.enabledStage, 'the programme should have at least one enabled patron stage button');
+      assert.equal(
+        compact.enabledStage.requestId,
+        compact.enabledStage.cardRequestId,
+        'the first stageable patron button should target its own card request id'
+      );
+      assert.equal(
+        compact.quickStage.text,
+        `Stage ${compact.enabledStage.patronName}'s card`,
+        'the quick-stage label should name the same patron as the first stageable card'
+      );
+      assert.equal(compact.quickStage.title, `Send ${compact.enabledStage.patronName}'s card to the sand.`, 'the quick-stage title should name the same patron');
+
+      // --- Arena Circuit & Imperator's Demand: native collapsed details ---
+      await assertCircuitDetailsClosedByDefault(driver, 'LA-20 default');
+      const circuitOpened = await driver.cdp.evaluate(() => {
+        const details = document.querySelector('[data-testid="arena-circuit-details"]');
+        if (!details) return { found: false };
+        if (!details.open) details.querySelector('summary')?.click();
+        const body = details.querySelector(':scope > div');
+        return {
+          found: true,
+          open: details.open,
+          bodyVisible: Boolean(body && body.getClientRects().length && body.getBoundingClientRect().height > 0),
+          bodyText: (body?.textContent || '').replace(/\s+/g, ' ').trim(),
+        };
+      });
+      assert.equal(circuitOpened.found, true, 'arena-circuit-details did not render');
+      assert.equal(circuitOpened.open, true, 'clicking the arena-circuit summary should open the details');
+      assert.equal(circuitOpened.bodyVisible, true, 'the opened circuit body should have a layout box');
+      assert.ok(circuitOpened.bodyText.includes('Arena Circuit'), 'opening the circuit details should reveal Arena Circuit text');
+      // Fold it back so the rest of the test runs against the default view.
+      const circuitClosed = await driver.cdp.evaluate(() => {
+        const details = document.querySelector('[data-testid="arena-circuit-details"]');
+        details?.querySelector('summary')?.click();
+        return details ? { open: details.open } : null;
+      });
+      assert.equal(circuitClosed?.open, false, 'clicking the arena-circuit summary again should close the details');
+
+      // --- Toggle via a real pointer click: details revealed ---
+      await driver.clickSelector('[data-testid="arena-season-details-toggle"]');
+      await driver.waitFor(
+        () => {
+          const details = document.querySelector('[data-testid="arena-season-details"]');
+          return Boolean(details && details.hidden === false && details.getBoundingClientRect().height > 0);
+        },
+        5000,
+        40,
+        'the details toggle did not reveal arena-season-details'
+      );
+      const expanded = await readSimpleTournamentState(driver);
+      assert.equal(expanded.toggle.expanded, 'true', 'the open details toggle should report aria-expanded="true"');
+      assert.equal(expanded.toggle.text, 'Hide tournament details', 'the open toggle should read Hide tournament details');
+      assert.equal(expanded.details.hidden, false, 'arena-season-details should no longer be hidden');
+      assert.equal(expanded.details.visible, true, 'arena-season-details should be visible when expanded');
+      assert.ok(expanded.details.height > 0, 'the expanded details wrapper should have a real height');
+      assert.equal(expanded.rivals.visibleCount, 4, 'all four rival rows should be visible once details are expanded');
+      assert.equal(expanded.cards.visibleCount, expanded.cards.count, 'every patron card in the DOM should be visible once expanded');
+      assert.equal(expanded.honours.visible, true, 'honours should be visible once details are expanded');
+
+      // The revealed patron card button must be hit-testable (a real pointer
+      // click there would reach the control, not a covering overlay).
+      const hit = await driver.cdp.evaluate(() => {
+        const btn = document.querySelector('[data-testid="arena-patron-stage"]:not([disabled])');
+        if (!btn) return { found: false };
+        btn.scrollIntoView({ block: 'center', inline: 'nearest' });
+        const r = btn.getBoundingClientRect();
+        const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return {
+          found: true,
+          disabled: Boolean(btn.disabled),
+          width: r.width,
+          height: r.height,
+          hitTest: at === btn || btn.contains(at),
+        };
+      });
+      assert.equal(hit.found, true, 'no enabled patron stage button was revealed');
+      assert.equal(hit.disabled, false, 'the revealed patron stage button should be enabled');
+      assert.ok(hit.width > 0 && hit.height > 0, 'the revealed patron stage button should have a real layout box');
+      assert.equal(hit.hitTest, true, 'the revealed patron stage button should be hit-testable at its centre');
+
+      // --- Toggle back closed (DOM click: the pointer path costs seconds of
+      // full-page repaint under SwiftShader and the close proof is about state) ---
+      const closedClick = await driver.cdp.evaluate(() => {
+        const btn = document.querySelector('[data-testid="arena-season-details-toggle"]');
+        if (!btn) return 'not-found';
+        btn.click();
+        return 'clicked';
+      });
+      assert.equal(closedClick, 'clicked', 'the details toggle could not be activated to close');
+      await driver.waitFor(
+        () => document.querySelector('[data-testid="arena-season-details"]')?.hidden === true,
+        5000,
+        40,
+        'the details toggle did not re-hide arena-season-details'
+      );
+      const collapsedAgain = await readSimpleTournamentState(driver);
+      assert.equal(collapsedAgain.toggle.expanded, 'false', 'the re-hidden toggle should report aria-expanded="false"');
+      assert.equal(collapsedAgain.toggle.text, 'Show tournament details', 'the re-hidden toggle should read Show tournament details');
+      assert.equal(collapsedAgain.details.hidden, true, 'arena-season-details should be hidden again');
+      assert.equal(collapsedAgain.details.height, 0, 'the re-hidden details wrapper should return to zero height');
+      assert.equal(collapsedAgain.rivals.visibleCount, 0, 'rival rows should be invisible again');
+      assert.equal(collapsedAgain.cards.visibleCount, 0, 'patron cards should be invisible again');
+      assert.equal(collapsedAgain.honours.visible, false, 'honours should be invisible again');
+      assert.equal(collapsedAgain.quickStage.visible, true, 'arena-quick-stage should still be visible after collapsing');
+      assert.equal(collapsedAgain.quickStage.disabled, false, 'arena-quick-stage should still be enabled');
+
+      await driver.clearErrorsAndAssertClean('LA-20');
+    },
+  });
+
+  register({
+    id: 'LA-21',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: "Wave 17: the compact board's arena-quick-stage button names the first stageable patron, launches the real patron-card arena show for that same request id, pauses it, and the autosave records theater combat + a live arenaShow + the request staged",
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      await openArenaTabAndBoard(driver);
+      const phase = await ensureArenaSeasonOpen(driver);
+      assert.equal(phase, 'programme', `LA-21 needs a fresh programme season (got ${phase})`);
+
+      // The compact default still offers the ready action (the full card list is hidden).
+      const compact = await readSimpleTournamentState(driver);
+      assert.equal(compact.details.hidden, true, 'the quick-stage proof should start from the compact default board');
+      assert.equal(compact.quickStage.exists, true, 'a fresh programme should expose arena-quick-stage');
+      assert.equal(compact.quickStage.visible, true, 'arena-quick-stage should be visible');
+      assert.equal(compact.quickStage.disabled, false, 'arena-quick-stage should be enabled');
+      assert.ok(compact.enabledStage, 'the programme should have an enabled details-stage button for comparison');
+      assert.equal(
+        compact.quickStage.text,
+        `Stage ${compact.enabledStage.patronName}'s card`,
+        'the quick-stage label should name the same patron as the first stageable card'
+      );
+      assert.equal(
+        compact.quickStage.title,
+        `Send ${compact.enabledStage.patronName}'s card to the sand.`,
+        'the quick-stage title should name the same patron as the first stageable card'
+      );
+
+      // --- Quick stage launches the real patron-card show for the first stageable card ---
+      const firstStageRequestId = compact.enabledStage.requestId;
+      const quickClicked = await driver.cdp.evaluate(() => {
+        const btn = document.querySelector('[data-testid="arena-quick-stage"]');
+        if (!btn) return 'not-found';
+        if (btn.disabled) return 'disabled';
+        btn.click();
+        return 'clicked';
+      });
+      assert.equal(quickClicked, 'clicked', `arena-quick-stage could not be activated (${quickClicked})`);
+      await driver.pauseArenaShow();
+      const showSave = await driver.waitFor(
+        (key, requestId) => {
+          const raw = localStorage.getItem(key);
+          if (!raw) return null;
+          let archive;
+          try {
+            archive = JSON.parse(raw);
+          } catch {
+            return null;
+          }
+          const payload = archive?.autosave?.payload;
+          const combat = payload?.combat;
+          const campaign = payload?.campaign;
+          if (!combat || !campaign || !combat.arenaShow) return null;
+          if (payload.theater !== 'combat') return null;
+          if (combat.arenaSeasonCard?.kind !== 'patron') return null;
+          if (combat.arenaSeasonCard.patronRequestId !== requestId) return null;
+          const request = (campaign.arenaSeason?.patronRequests || []).find((r) => r.id === requestId);
+          if (!request || request.status !== 'staged') return null;
+          return {
+            theater: payload.theater,
+            cardKind: combat.arenaSeasonCard.kind,
+            cardRequestId: combat.arenaSeasonCard.patronRequestId,
+            requestStatus: request.status,
+            phase: combat.phase,
+            showFinished: combat.arenaShow.finished === true,
+          };
+        },
+        9000,
+        120,
+        'the quick stage button did not autosave the staged patron-card show for the first stageable request id',
+        [SAVE_STORAGE_KEY, firstStageRequestId]
+      );
+      assert.equal(showSave.theater, 'combat', 'the quick stage button should switch to the combat theater');
+      assert.equal(showSave.cardKind, 'patron', 'the quick stage button should launch a patron-card show');
+      assert.equal(showSave.cardRequestId, firstStageRequestId, 'the quick stage request id should match the first stageable card');
+      assert.equal(showSave.requestStatus, 'staged', 'the quick stage button should mark the patron request staged');
+      assert.equal(showSave.showFinished, false, 'the paused show should still be live');
+      const showRoot = await driver.cdp.evaluate(() => {
+        const root = document.querySelector('[data-testid="combat-arena-3d"]');
+        const pause = document.querySelector('[data-testid="spectacle-pause"]');
+        return {
+          present: Boolean(root),
+          arenaShow: root?.getAttribute('data-arena-show') ?? null,
+          paused: pause?.getAttribute('data-paused') ?? null,
+        };
+      });
+      assert.equal(showRoot.present, true, 'the quick stage button did not mount the arena show');
+      assert.equal(showRoot.arenaShow, 'live', 'the quick stage show should be a real arena show');
+      assert.equal(showRoot.paused, 'true', 'the quick stage show should be paused by the test');
+
+      await driver.clearErrorsAndAssertClean('LA-21');
+    },
+  });
+
+  // --- Wave 17: 3D World Doctrinal Offices ----------------------------------
+  const readOfficeWorldPanel = (driver) =>
+    driver.cdp.evaluate(() => {
+      const strip = document.querySelector('[data-testid="world3d-offices"]');
+      const chips = Array.from(strip?.querySelectorAll('[data-testid^="world3d-office-chip-"]') || []);
+      const text = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+      const landmarkButtons = Array.from(document.querySelectorAll('button')).filter(
+        (b) => text(b) === 'Doctrinal Offices'
+      );
+      const roster = Array.from(document.querySelectorAll('aside button')).map((b) => text(b));
+      const aside = document.querySelector('aside');
+      const h3 = aside?.querySelector('h3') ?? null;
+      const subtitleEl = h3?.nextElementSibling ?? null;
+      const action = aside
+        ? Array.from(aside.querySelectorAll('button')).find((b) => text(b) === 'Open Office Practica')
+        : null;
+      const actionRect = action?.getBoundingClientRect() ?? null;
+      return {
+        strip: Boolean(strip),
+        stripText: text(strip),
+        chipIds: chips.map((c) => c.getAttribute('data-testid') ?? ''),
+        chipTexts: chips.map((c) => text(c)),
+        chipPressed: chips.map((c) => c.getAttribute('aria-pressed')),
+        chipRects: chips.map((c) => {
+          const r = c.getBoundingClientRect();
+          return { width: r.width, height: r.height };
+        }),
+        landmarkButtons: landmarkButtons.map((b) => {
+          const r = b.getBoundingClientRect();
+          return { text: text(b), visible: r.width > 0 && r.height > 0, disabled: Boolean(b.disabled) };
+        }),
+        introMentionsOffices: /Doctrinal Office/.test(text(document.body)),
+        rosterHasAllFive: [
+          'Office of the Eugenicist',
+          'Office of the Chemist',
+          'Office of the Psychiatrist',
+          'Office of the Executioner',
+          'Office of the Libitinarius',
+        ].every((name) => roster.some((label) => label.includes(name))),
+        dossier: aside
+          ? {
+              title: text(h3),
+              subtitle: text(subtitleEl),
+              category: Array.from(aside.querySelectorAll('span'))
+                .map((s) => text(s))
+                .find((t) => t === 'Doctrinal Office' || t === 'Palace & Holograms' || t === 'Sovereign') ?? null,
+              description: text(aside.querySelector('p')),
+              text: text(aside),
+              action: action
+                ? {
+                    label: text(action),
+                    disabled: Boolean(action.disabled),
+                    visible: Boolean(actionRect && actionRect.width > 0 && actionRect.height > 0),
+                  }
+                : null,
+            }
+          : null,
+      };
+    });
+
+  register({
+    id: 'LA-22',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: "Wave 17: the 3D World shows the Doctrinal Offices landmark and five office chips (held Eugenicist marked, palace selected by default); office chips swap the dossier (held vs Not currently held + office-required wording), the Eugenicist dossier's Open Office Practica action lands on Polity → Arena with the OfficePractica panel and the office held, and the WebGL offices canvas is non-blank",
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+
+      // Seed the hegemon autosave with the Eugenicist office held (the same
+      // roster helper LA-18 uses; its unlock closure already satisfies the
+      // Legifer prerequisite and still derives the hegemon stage).
+      await sleep(900);
+      const seeded = await seedEightCallingsRoster(driver, null, { currentOfficeId: 'eugenicist' });
+      assert.equal(seeded.ok, true, `could not seed the Wave 17 office fixture: ${seeded.reason}`);
+      assert.equal(seeded.currentOfficeId, 'eugenicist', 'the seeded autosave should hold the Eugenicist office');
+      await loadAutosaveThroughSaveDialog(driver, 'LA-22');
+      await driver.waitFor(
+        (key) => {
+          try {
+            return JSON.parse(localStorage.getItem(key) || '{}')?.autosave?.payload?.campaign?.currentOfficeId === 'eugenicist';
+          } catch {
+            return false;
+          }
+        },
+        4000,
+        40,
+        'loading the seeded autosave did not keep the Eugenicist office active',
+        [SAVE_STORAGE_KEY]
+      );
+
+      // Driver path: nav "3D Imperium" -> world canvas ready.
+      await driver.navigateToWorld3D();
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="world3d-offices"]')),
+        6000,
+        40,
+        'the Doctrinal Offices strip did not mount in the 3D World'
+      );
+
+      const initial = await readOfficeWorldPanel(driver);
+      assert.equal(initial.strip, true, 'world3d-offices strip did not render');
+      assert.equal(initial.landmarkButtons.length, 1, 'expected exactly one Doctrinal Offices landmark button');
+      assert.equal(initial.landmarkButtons[0].visible, true, 'the Doctrinal Offices landmark button should be visible');
+      assert.equal(initial.landmarkButtons[0].disabled, false, 'the Doctrinal Offices landmark button should be enabled');
+      assert.deepEqual(
+        initial.chipIds,
+        [
+          'world3d-office-chip-eugenicist',
+          'world3d-office-chip-chemist',
+          'world3d-office-chip-psychiatrist',
+          'world3d-office-chip-executioner',
+          'world3d-office-chip-libitinarius',
+        ],
+        'the five office chips should render in engine order'
+      );
+      initial.chipRects.forEach((rect, index) => {
+        assert.ok(rect.width > 0 && rect.height > 0, `office chip #${index} should have a layout box`);
+      });
+      assert.ok(initial.chipTexts[0].includes('Eugenicist'), 'the first chip should be the Eugenicist');
+      assert.ok(initial.chipTexts[0].includes('Your office'), 'the held Eugenicist chip should be marked Your office');
+      for (let i = 1; i < initial.chipTexts.length; i += 1) {
+        assert.ok(
+          !initial.chipTexts[i].includes('Your office'),
+          `unheld office chip #${i} must not be marked Your office (got "${initial.chipTexts[i]}")`
+        );
+      }
+      assert.equal(initial.introMentionsOffices, true, 'the 3D intro copy should mention Doctrinal Offices');
+      assert.equal(initial.rosterHasAllFive, true, 'the 3D world roster should list all five office entities');
+      assert.equal(
+        initial.dossier.title,
+        'Palatium Imperatoris & Planetary Hologram',
+        'the selected dossier should initially be the palace'
+      );
+      assert.equal(initial.dossier.category, 'Palace & Holograms', 'the initial palace dossier should show its category');
+
+      // --- Landmark button: preferred target is the held office ---
+      const landmarkClicked = await driver.cdp.evaluate(() => {
+        const btn = Array.from(document.querySelectorAll('button')).find(
+          (b) => (b.textContent || '').replace(/\s+/g, ' ').trim() === 'Doctrinal Offices'
+        );
+        if (!btn) return false;
+        btn.click();
+        return true;
+      });
+      assert.equal(landmarkClicked, true, 'the Doctrinal Offices landmark button could not be clicked');
+      await driver.waitFor(
+        () => (document.querySelector('aside h3')?.textContent || '').trim() === 'Office of the Eugenicist',
+        4000,
+        40,
+        'the Doctrinal Offices landmark should select the held Eugenicist office dossier'
+      );
+
+      const eug = await readOfficeWorldPanel(driver);
+      assert.equal(eug.dossier.title, 'Office of the Eugenicist', 'the Eugenicist dossier should be selected');
+      assert.ok(eug.dossier.subtitle.includes('Magister Generis'), 'the Eugenicist subtitle should carry its latin title');
+      assert.ok(eug.dossier.subtitle.includes('Your Office'), 'the held Eugenicist subtitle should include Your Office');
+      assert.equal(eug.dossier.category, 'Doctrinal Office', 'the template tag should read Doctrinal Office');
+      assert.match(
+        eug.dossier.description,
+        /You may enter this office[’']s practica from the Arena tab\./,
+        'the held Eugenicist description should carry the allowed-access wording'
+      );
+      assert.match(eug.dossier.text, /Held by you/, 'the Eugenicist stats line should read Held by you');
+      assert.equal(eug.dossier.action?.label, 'Open Office Practica', 'the Eugenicist dossier action label should match');
+      assert.equal(eug.dossier.action?.visible, true, 'the Eugenicist dossier action should be visible');
+      assert.equal(eug.dossier.action?.disabled, false, 'the Eugenicist dossier action should be enabled');
+      assert.equal(eug.chipPressed[0], 'true', 'the selected Eugenicist chip should be aria-pressed');
+
+      // --- Chip click: a dossier for an office that is not held ---
+      const chemistClicked = await driver.cdp.evaluate(() => {
+        const btn = document.querySelector('[data-testid="world3d-office-chip-chemist"]');
+        if (!btn) return false;
+        btn.click();
+        return true;
+      });
+      assert.equal(chemistClicked, true, 'the Chemist office chip could not be clicked');
+      await driver.waitFor(
+        () => (document.querySelector('aside h3')?.textContent || '').trim() === 'Office of the Chemist',
+        4000,
+        40,
+        'clicking the Chemist chip did not switch the dossier'
+      );
+      const chem = await readOfficeWorldPanel(driver);
+      assert.equal(chem.dossier.title, 'Office of the Chemist', 'the Chemist dossier should be selected');
+      assert.ok(chem.dossier.subtitle.includes('Magister Chemiae'), 'the Chemist subtitle should carry its latin title');
+      assert.ok(chem.dossier.subtitle.includes('Not currently held'), 'the unheld Chemist subtitle should say Not currently held');
+      assert.ok(
+        !chem.dossier.subtitle.includes('Your Office'),
+        'the unheld Chemist subtitle must not claim the office is yours'
+      );
+      assert.equal(chem.dossier.category, 'Doctrinal Office', 'the Chemist category should be Doctrinal Office');
+      assert.match(
+        chem.dossier.description,
+        /require holding the office of Chemist/,
+        'the unheld Chemist description should say its practica require holding that office'
+      );
+      assert.match(chem.dossier.text, /Not held/, 'the Chemist stats line should read Not held');
+      assert.equal(chem.chipPressed[1], 'true', 'the selected Chemist chip should be aria-pressed');
+      assert.equal(chem.chipPressed[0], 'false', 'the previous Eugenicist chip should no longer be aria-pressed');
+
+      // --- Back to the held office via its chip ---
+      const backClicked = await driver.cdp.evaluate(() => {
+        const btn = document.querySelector('[data-testid="world3d-office-chip-eugenicist"]');
+        if (!btn) return false;
+        btn.click();
+        return true;
+      });
+      assert.equal(backClicked, true, 'the Eugenicist chip could not be clicked a second time');
+      await driver.waitFor(
+        () => (document.querySelector('aside h3')?.textContent || '').trim() === 'Office of the Eugenicist',
+        4000,
+        40,
+        'clicking the Eugenicist chip again did not restore its dossier'
+      );
+
+      // Canvas proof: the Doctrinal Offices camera lands on a rendered WebGL
+      // frame (non-blank), i.e. the five pavilions are not a DOM-only fake.
+      let worldPng = null;
+      let worldStats = null;
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        worldPng = await driver.captureCanvasPng(WORLD_CANVAS_SELECTOR);
+        worldStats = analyzePng(worldPng);
+        if (!worldStats.isBlank) break;
+        await sleep(300);
+      }
+      assert.equal(
+        worldStats.isBlank,
+        false,
+        `LA-22: the 3D World canvas is blank at the Doctrinal Offices camera (colors=${worldStats.uniqueSampleColors}, nonBg=${worldStats.nonBackgroundRatio})`
+      );
+
+      // --- Dossier action: World -> Polity, Arena tab, Office Practica panel ---
+      const actionClicked = await driver.cdp.evaluate(() => {
+        const aside = document.querySelector('aside');
+        const btn = Array.from(aside?.querySelectorAll('button') || []).find(
+          (b) => (b.textContent || '').replace(/\s+/g, ' ').trim() === 'Open Office Practica'
+        );
+        if (!btn) return 'not-found';
+        if (btn.disabled) return 'disabled';
+        btn.click();
+        return 'clicked';
+      });
+      assert.equal(actionClicked, 'clicked', `the Open Office Practica dossier action could not be activated (${actionClicked})`);
+      await driver.waitFor(
+        () => {
+          const nav = document.querySelector('[data-testid="nav-tab-polity"]');
+          const arenaTab = document.querySelector('[data-testid="polity-subtab-arena"]');
+          const panel = document.querySelector('[data-testid="office-practices"]');
+          const r = panel?.getBoundingClientRect();
+          return Boolean(
+            nav?.getAttribute('aria-current') === 'page' &&
+              arenaTab?.getAttribute('aria-selected') === 'true' &&
+              panel &&
+              r &&
+              r.width > 0 &&
+              r.height > 0
+          );
+        },
+        6000,
+        40,
+        'the Open Office Practica dossier action did not land on Polity → Arena with a visible office-practices panel'
+      );
+      const landed = await driver.cdp.evaluate(() => {
+        const nav = document.querySelector('[data-testid="nav-tab-polity"]');
+        const arenaTab = document.querySelector('[data-testid="polity-subtab-arena"]');
+        const panel = document.querySelector('[data-testid="office-practices"]');
+        const card = panel?.querySelector('[data-office-practice="eugenicist"]');
+        const text = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+        return {
+          navCurrent: nav?.getAttribute('aria-current') ?? null,
+          arenaSelected: arenaTab?.getAttribute('aria-selected') ?? null,
+          panelTitle: text(panel?.querySelector('h4')),
+          visible: Boolean(panel && panel.getBoundingClientRect().height > 0),
+          heldCount: panel?.querySelectorAll('[data-practice-office-held="true"]').length ?? -1,
+          eugenicistHeld: card?.getAttribute('data-practice-office-held') ?? null,
+          eugenicistCardId: card?.getAttribute('data-office-practice') ?? null,
+          eugenicistText: text(card),
+        };
+      });
+      assert.equal(landed.navCurrent, 'page', 'the Polity nav tab should be current after the dossier action');
+      assert.equal(landed.arenaSelected, 'true', 'the Arena sub-tab should be selected after the dossier action');
+      assert.equal(landed.panelTitle, 'Doctrinal Office Practica', 'the landed panel should be the Doctrinal Office Practica');
+      assert.equal(landed.visible, true, 'the office-practices panel should be visible after the dossier action');
+      assert.equal(landed.eugenicistHeld, 'true', 'the loaded hold should mark the Eugenicist card as office-held');
+      assert.equal(landed.heldCount, 1, 'exactly the one held office card should be office-held');
+      assert.ok(landed.eugenicistText.includes('READY'), 'the held Eugenicist card should be READY');
+      assert.equal(
+        landed.eugenicistCardId,
+        'eugenicist',
+        'the held card should be the Eugenicist card (data-office-practice)'
+      );
+      assert.ok(landed.eugenicistText.includes('Eugenicist'), 'the held card should name the Eugenicist');
+      assert.ok(
+        !landed.eugenicistText.includes('OFFICE REQUIRED'),
+        'the held Eugenicist card must not show OFFICE REQUIRED'
+      );
+
+      await driver.clearErrorsAndAssertClean('LA-22');
     },
   });
 }
