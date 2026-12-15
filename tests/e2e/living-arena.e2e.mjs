@@ -10831,4 +10831,410 @@ export function registerTests(register) {
       await driver.clearErrorsAndAssertClean('LA-31');
     },
   });
+
+  register({
+    id: 'LA-32',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 29: the held Psychiatrist shows a live Ludi Asyli statline preview for two non-enslaved inmates (Steady 34/9/0 then Feral 31/11/0) inside the Psychiatrist card only, hides it when the card collapses, and the Polity asylum list shows the effective psych state of an enslaved inpatient from its slave_asylum_<id> twin (Feral, not raw Steady)',
+    async run(driver) {
+      const STEADY_ID = 'e2e_calling_inmate';
+      const FERAL_ID = 'e2e_wave29_feral';
+      const TWIN_ID = 'e2e_wave29_twinned';
+      const PSYCH_SELECT = '[data-testid="office-practice-subject-psychiatrist"]';
+      const PSYCH_PREVIEW = '[data-testid="office-psych-arena-preview"]';
+      const PSYCH_TOGGLE = '[data-testid="office-practice-toggle-psychiatrist"]';
+      const HEAD = 'On the sand (Ludi Asyli 34 HP · 9 ATK · 0 shield): ';
+      const TAIL =
+        ' · Serene 34 HP · 9 ATK · 8 SHD · Devout 39 HP · 8 ATK · 4 SHD · Feral 31 HP · 11 ATK · 0 SHD';
+      const STEADY_TEXT = `${HEAD}now Steady 34 HP · 9 ATK · 0 SHD${TAIL}`;
+      const FERAL_TEXT = `${HEAD}now Feral 31 HP · 11 ATK · 0 SHD${TAIL}`;
+      const STEADY_LABEL = 'Steady — no arena effect';
+      const FERAL_LABEL = 'Feral — +15% attack (min +2), −10% max HP';
+
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      await openEightCallingsPanel(driver);
+
+      // Wave 29 fixture: Psychiatrist held, two non-enslaved inmates (steady,
+      // feral) plus an enslaved inmate whose condition lives on its slave twin.
+      const seeded = await seedEightCallingsRoster(driver, null, {
+        extraInmate: {
+          id: FERAL_ID,
+          name: 'Livia (E2E Feral)',
+          psyche: 37,
+          criminalRecord: 11,
+          disorder: 'E2E Mania',
+        },
+        currentOfficeId: 'psychiatrist',
+      });
+      assert.equal(seeded.ok, true, `LA-32: could not seed the Wave 29 fixture: ${seeded.reason}`);
+      assert.equal(seeded.currentOfficeId, 'psychiatrist', 'LA-32: the Psychiatrist office should be held');
+      assert.equal(seeded.inmates, 2, 'LA-32: the helper should seed the two non-enslaved inmates first');
+
+      const wave29 = await driver.cdp.evaluate(
+        (key, steadyId, feralId, twinId) => {
+          const raw = localStorage.getItem(key);
+          if (!raw) return { ok: false, reason: 'no autosave archive' };
+          let archive;
+          try {
+            archive = JSON.parse(raw);
+          } catch {
+            return { ok: false, reason: 'autosave archive is not valid JSON' };
+          }
+          const camp = archive?.autosave?.payload?.campaign;
+          if (!camp) return { ok: false, reason: 'no campaign in the autosave' };
+          const byId = Object.fromEntries((camp.asylumInmates || []).map((i) => [i.id, i]));
+          if (!byId[steadyId] || !byId[feralId]) {
+            return { ok: false, reason: 'the seeded inmates were not found' };
+          }
+          byId[steadyId].psychState = 'steady';
+          byId[feralId].psychState = 'feral';
+          const twinInmate = {
+            ...byId[steadyId],
+            id: twinId,
+            name: 'Brutus (E2E Enslaved)',
+            originId: 'cit_e2e_wave29_twin',
+            psyche: 51,
+            disorder: 'E2E Melancholia',
+            criminalRecord: 27,
+            psychState: 'steady',
+            enslaved: true,
+          };
+          camp.asylumInmates.push(twinInmate);
+          const template =
+            (camp.slaves || []).find((s) => s.id === 'e2e_calling_slave') || (camp.slaves || [])[0];
+          if (!template) return { ok: false, reason: 'no slave template to clone the twin from' };
+          camp.slaves.push({
+            ...template,
+            id: `slave_asylum_${twinId}`,
+            name: twinInmate.name,
+            psychState: 'feral',
+          });
+          localStorage.setItem(key, JSON.stringify(archive));
+          return {
+            ok: true,
+            inmateIds: camp.asylumInmates.map((i) => i.id),
+            twinState: twinInmate.psychState,
+            twinSlaveState: camp.slaves.find((s) => s.id === `slave_asylum_${twinId}`)?.psychState ?? null,
+          };
+        },
+        SAVE_STORAGE_KEY,
+        STEADY_ID,
+        FERAL_ID,
+        TWIN_ID
+      );
+      assert.equal(wave29.ok, true, `LA-32: could not seed the Wave 29 psych states (${wave29.reason})`);
+      assert.deepEqual(
+        wave29.inmateIds,
+        [STEADY_ID, FERAL_ID, TWIN_ID],
+        'LA-32: the asylum roster should hold steady, feral and the enslaved inpatient in order'
+      );
+      assert.equal(wave29.twinState, 'steady', 'LA-32: the enslaved inmate record keeps its raw Steady state');
+      assert.equal(wave29.twinSlaveState, 'feral', 'LA-32: the slave twin carries the moved Feral state');
+
+      await loadSeededEightCallings(driver, 'LA-32');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="office-practices"]')),
+        6000,
+        40,
+        'LA-32: the Doctrinal Office Practica panel did not mount under Polity → Arena'
+      );
+      await driver.waitFor(
+        (sel) => {
+          const el = document.querySelector(sel);
+          return Boolean(el && el.getClientRects().length && el.getBoundingClientRect().height > 0);
+        },
+        6000,
+        50,
+        'LA-32: the Psychiatrist arena preview did not become visible',
+        [PSYCH_PREVIEW]
+      );
+
+      const readPsych = () =>
+        driver.cdp.evaluate(
+          (previewSel, selectSel, toggleSel) => {
+            const panel = document.querySelector('[data-testid="office-practices"]');
+            if (!panel) return null;
+            const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+            const preview = panel.querySelector(previewSel);
+            const card = preview?.closest('article[data-office-practice]');
+            const body = card?.querySelector('[id="office-practice-body-psychiatrist"]');
+            const select = panel.querySelector(selectSel);
+            const toggle = panel.querySelector(toggleSel);
+            const cards = Array.from(panel.querySelectorAll('article[data-office-practice]'));
+            return {
+              panelTitle: textOf(panel.querySelector('h4')),
+              cardCount: cards.length,
+              previewCount: panel.querySelectorAll(previewSel).length,
+              previewTag: preview?.tagName ?? null,
+              previewText: textOf(preview),
+              previewCard: card?.getAttribute('data-office-practice') ?? null,
+              previewVisible: Boolean(preview && preview.getClientRects().length > 0),
+              previewInViewport: (() => {
+                if (!preview) return false;
+                const r = preview.getBoundingClientRect();
+                return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight;
+              })(),
+              previewBox: preview
+                ? { width: preview.getBoundingClientRect().width, height: preview.getBoundingClientRect().height }
+                : null,
+              previewClosestHidden: preview ? Boolean(preview.closest('[hidden]')) : null,
+              bodyHidden: body ? Boolean(body.hidden) : null,
+              bodyRects: body ? body.getClientRects().length : null,
+              toggleExpanded: toggle?.getAttribute('aria-expanded') ?? null,
+              selectValue: select?.value ?? null,
+              selectAria: select?.getAttribute('aria-label') ?? null,
+              selectDisabled: select ? Boolean(select.disabled) : null,
+              selectOptions: Array.from(select?.options || []).map((o) => ({
+                value: o.value,
+                text: textOf(o),
+              })),
+              cards: cards.map((c) => ({
+                office: c.getAttribute('data-office-practice'),
+                previews: c.querySelectorAll(previewSel).length,
+                held: c.getAttribute('data-practice-office-held'),
+                expanded: c
+                  .querySelector('[data-testid^="office-practice-toggle-"]')
+                  ?.getAttribute('aria-expanded') ?? null,
+                bodyHidden: Boolean(c.querySelector('[id^="office-practice-body-"]')?.hidden),
+              })),
+            };
+          },
+          PSYCH_PREVIEW,
+          PSYCH_SELECT,
+          PSYCH_TOGGLE
+        );
+
+      // The practica sits well below the fold on the Arena tab; bring the
+      // preview into the 1440×900 viewport before asserting it can be seen.
+      await driver.cdp.evaluate(
+        (sel) => {
+          document.querySelector(sel)?.scrollIntoView({ block: 'center' });
+        },
+        PSYCH_PREVIEW
+      );
+      await sleep(150);
+
+      // --- Steady (default = first eligible non-enslaved inmate) -------------
+      const steady = await readPsych();
+      assert.ok(steady, 'LA-32: the office panel should render in the Arena tab');
+      assert.equal(steady.panelTitle, 'Doctrinal Office Practica', 'LA-32: the panel title');
+      assert.equal(steady.cardCount, 5, 'LA-32: all five office cards should render');
+      assert.equal(steady.previewCount, 1, 'LA-32: exactly one arena preview should mount');
+      assert.equal(steady.previewTag, 'P', 'LA-32: the preview should be a paragraph');
+      assert.equal(steady.previewCard, 'psychiatrist', 'LA-32: the preview should sit inside the Psychiatrist card');
+      assert.deepEqual(
+        steady.cards.map((c) => [c.office, c.previews]),
+        [
+          ['eugenicist', 0],
+          ['chemist', 0],
+          ['psychiatrist', 1],
+          ['executioner', 0],
+          ['libitinarius', 0],
+        ],
+        'LA-32: only the Psychiatrist card may render office-psych-arena-preview'
+      );
+      const steadyCard = steady.cards.find((c) => c.office === 'psychiatrist');
+      assert.equal(steadyCard.held, 'true', 'LA-32: the Psychiatrist card should be office-held');
+      assert.equal(steadyCard.expanded, 'true', 'LA-32: the held Psychiatrist accordion should be open by default');
+      assert.equal(steadyCard.bodyHidden, false, 'LA-32: the open Psychiatrist body must not be hidden');
+      assert.equal(steady.selectAria, 'Psychiatrist practice subject', 'LA-32: the subject selector aria-label');
+      assert.equal(steady.selectValue, STEADY_ID, 'LA-32: the selector should default to the first non-enslaved inmate');
+      assert.equal(steady.selectDisabled, false, 'LA-32: the held Psychiatrist subject selector should be enabled');
+      assert.deepEqual(
+        steady.selectOptions,
+        [
+          {
+            value: STEADY_ID,
+            text: `Sextus (E2E Inmate) — Psyche 22 · ${STEADY_LABEL}`,
+          },
+          {
+            value: FERAL_ID,
+            text: `Livia (E2E Feral) — Psyche 37 · ${FERAL_LABEL}`,
+          },
+        ],
+        'LA-32: the Psychiatrist selector lists only the two non-enslaved inmates with their psych detail'
+      );
+      assert.equal(
+        steady.previewText,
+        STEADY_TEXT,
+        `LA-32: the Steady preview should be the exact Ludi Asyli template (got "${steady.previewText}")`
+      );
+      assert.equal(steady.previewVisible, true, 'LA-32: the Steady preview should be visible');
+      assert.equal(steady.previewInViewport, true, 'LA-32: the Steady preview should sit inside the 1440×900 viewport');
+      assert.ok(
+        steady.previewBox.width > 100 && steady.previewBox.height > 0,
+        `LA-32: the preview should have a real layout box (got ${JSON.stringify(steady.previewBox)})`
+      );
+      assert.equal(steady.previewClosestHidden, false, 'LA-32: the Steady preview must not sit inside a hidden body');
+
+      // --- Switch to the Feral inmate: the preview live-updates ---------------
+      await setSelectById(driver, 'office-practice-subject-psychiatrist', FERAL_ID, 'LA-32 Psychiatrist subject');
+      await driver.waitFor(
+        (previewSel, expected) => {
+          const preview = document.querySelector(previewSel);
+          return (preview?.textContent || '').replace(/\s+/g, ' ').trim() === expected;
+        },
+        3000,
+        30,
+        'LA-32: the Psychiatrist arena preview did not live-update to the Feral statline',
+        [PSYCH_PREVIEW, FERAL_TEXT]
+      );
+      const feral = await readPsych();
+      assert.ok(feral, 'LA-32: the office panel should still render after switching subjects');
+      assert.equal(feral.selectValue, FERAL_ID, 'LA-32: the selector should hold the chosen Feral inmate');
+      assert.equal(feral.previewCount, 1, 'LA-32: still exactly one arena preview after the switch');
+      assert.equal(feral.previewCard, 'psychiatrist', 'LA-32: the updated preview stays on the Psychiatrist card');
+      assert.equal(
+        feral.previewText,
+        FERAL_TEXT,
+        `LA-32: the Feral preview should be the exact Ludi Asyli template (got "${feral.previewText}")`
+      );
+      assert.equal(feral.previewVisible, true, 'LA-32: the Feral preview should be visible');
+      assert.deepEqual(feral.selectOptions, steady.selectOptions, 'LA-32: switching subjects must not drop the other option');
+      assert.deepEqual(
+        feral.cards.map((c) => [c.office, c.previews]),
+        steady.cards.map((c) => [c.office, c.previews]),
+        'LA-32: the preview should never leak into another office card after the switch'
+      );
+
+      // --- Collapse the Psychiatrist card: the preview hides with the body ----
+      await driver.clickSelector(PSYCH_TOGGLE);
+      await driver.waitFor(
+        (sel, toggleSel) =>
+          document.querySelector(toggleSel)?.getAttribute('aria-expanded') === 'false' &&
+          !document.querySelector(sel)?.getClientRects().length,
+        3000,
+        30,
+        'LA-32: collapsing the Psychiatrist card did not hide the arena preview',
+        [PSYCH_PREVIEW, PSYCH_TOGGLE]
+      );
+      const collapsed = await readPsych();
+      assert.ok(collapsed, 'LA-32: the office panel should still render when the Psychiatrist card is collapsed');
+      assert.equal(collapsed.toggleExpanded, 'false', 'LA-32: the Psychiatrist accordion aria-expanded should be false');
+      assert.equal(collapsed.bodyHidden, true, 'LA-32: the collapsed Psychiatrist body should be hidden');
+      assert.equal(collapsed.bodyRects, 0, 'LA-32: the collapsed Psychiatrist body should have no layout box');
+      assert.equal(collapsed.previewCount, 1, 'LA-32: the collapsed preview should stay mounted inside the hidden body');
+      assert.equal(collapsed.previewVisible, false, 'LA-32: the preview must not be visible when the card is collapsed');
+      assert.equal(collapsed.previewClosestHidden, true, 'LA-32: the hidden preview should be inside the hidden body');
+      assert.deepEqual(
+        collapsed.cards.filter((c) => c.office !== 'psychiatrist').map((c) => [c.expanded, c.bodyHidden]),
+        [
+          ['false', true],
+          ['false', true],
+          ['false', true],
+          ['false', true],
+        ],
+        'LA-32: collapsing the Psychiatrist must not open any other office card'
+      );
+
+      // --- Re-open: the chosen subject and its Feral preview survive ----------
+      await driver.clickSelector(PSYCH_TOGGLE);
+      await driver.waitFor(
+        (sel, toggleSel) =>
+          document.querySelector(toggleSel)?.getAttribute('aria-expanded') === 'true' &&
+          Boolean(document.querySelector(sel)?.getClientRects().length),
+        3000,
+        30,
+        'LA-32: re-opening the Psychiatrist card did not bring the arena preview back',
+        [PSYCH_PREVIEW, PSYCH_TOGGLE]
+      );
+      const reopened = await readPsych();
+      assert.ok(reopened, 'LA-32: the office panel should still render after re-opening');
+      assert.equal(reopened.selectValue, FERAL_ID, 'LA-32: re-opening should keep the chosen Feral inmate');
+      assert.equal(reopened.previewText, FERAL_TEXT, 'LA-32: re-opening should keep the Feral statline preview');
+      assert.equal(reopened.previewVisible, true, 'LA-32: the preview should be visible again after re-opening');
+
+      // --- Polity → Citizens: the asylum line shows the effective psych state -
+      await driver.clickSelector('[data-testid="polity-subtab-citizens"]');
+      await driver.waitFor(
+        (steadyId, feralId, twinId) =>
+          Boolean(document.querySelector(`[data-testid="inmate-psych-state-${steadyId}"]`)) &&
+          Boolean(document.querySelector(`[data-testid="inmate-psych-state-${feralId}"]`)) &&
+          Boolean(document.querySelector(`[data-testid="inmate-psych-state-${twinId}"]`)),
+        6000,
+        40,
+        'LA-32: the Polity → Citizens asylum cards did not mount their psych-state lines',
+        [STEADY_ID, FERAL_ID, TWIN_ID]
+      );
+      const lines = await driver.cdp.evaluate(
+        (steadyId, feralId, twinId) => {
+          const read = (id) => {
+            const el = document.querySelector(`[data-testid="inmate-psych-state-${id}"]`);
+            if (!el) return null;
+            const section = el.closest('section');
+            return {
+              text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
+              state: el.getAttribute('data-psych-state'),
+              visible: el.getClientRects().length > 0,
+              sectionHeading: (section?.querySelector('h3')?.textContent || '').replace(/\s+/g, ' ').trim(),
+            };
+          };
+          return { steady: read(steadyId), feral: read(feralId), twin: read(twinId) };
+        },
+        STEADY_ID,
+        FERAL_ID,
+        TWIN_ID
+      );
+      assert.equal(
+        lines.steady.sectionHeading,
+        'Insane Asylum (3)',
+        'LA-32: the asylum card lines should render inside the Polity Insane Asylum section'
+      );
+      assert.deepEqual(
+        lines.steady,
+        {
+          text: `psyche 22 · ${STEADY_LABEL}`,
+          state: 'steady',
+          visible: true,
+          sectionHeading: 'Insane Asylum (3)',
+        },
+        'LA-32: the steady inmate card should show its psyche and effective Steady label'
+      );
+      assert.deepEqual(
+        lines.feral,
+        {
+          text: `psyche 37 · ${FERAL_LABEL}`,
+          state: 'feral',
+          visible: true,
+          sectionHeading: 'Insane Asylum (3)',
+        },
+        'LA-32: the feral inmate card should show its psyche and effective Feral label'
+      );
+      assert.deepEqual(
+        lines.twin,
+        {
+          text: `psyche 51 · ${FERAL_LABEL}`,
+          state: 'feral',
+          visible: true,
+          sectionHeading: 'Insane Asylum (3)',
+        },
+        'LA-32: the enslaved inmate card should show the effective Feral state from its slave twin, not raw Steady'
+      );
+
+      const persisted = await driver.cdp.evaluate(
+        (key, twinId) => {
+          const camp = JSON.parse(localStorage.getItem(key) || '{}')?.autosave?.payload?.campaign;
+          const inmate = (camp?.asylumInmates || []).find((i) => i.id === twinId) || null;
+          const slave = (camp?.slaves || []).find((s) => s.id === `slave_asylum_${twinId}`) || null;
+          return {
+            inmatePsychState: inmate?.psychState ?? null,
+            enslaved: inmate?.enslaved ?? null,
+            slavePsychState: slave?.psychState ?? null,
+          };
+        },
+        SAVE_STORAGE_KEY,
+        TWIN_ID
+      );
+      assert.deepEqual(
+        persisted,
+        { inmatePsychState: 'steady', enslaved: true, slavePsychState: 'feral' },
+        'LA-32: the autosave should keep the raw Steady inmate record while the slave_asylum_ twin carries Feral'
+      );
+
+      await driver.clearErrorsAndAssertClean('LA-32');
+    },
+  });
 }

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import type { CampaignState, OfficePracticeId } from '../game/types';
+import type { CampaignState, OfficePracticeId, PsychState } from '../game/types';
 import {
   OFFICE_PRACTICE_IDS,
   CHANCERY_PURSE_DA,
@@ -7,11 +7,14 @@ import {
   CHANCERY_AUDIT_LABELS,
   PSYCH_STATE_LABELS,
   chanceryChoiceProtocolId,
+  previewPsychArenaStats,
   roosterFarcePurse,
   officePracticeView,
+  stateOf,
   type OfficePracticeProtocolOption,
   type OfficePracticeView,
 } from '../game/officePractices';
+import { LUDI_ASYLI_FIGHTER_BASE } from '../game/combatEngine';
 import { ASSET_PATHS } from '../game/data';
 import { OFFICE_CHANCERY_CREST, OFFICE_CRESTS } from '../game/officeCrests';
 import { isMarkusInPower, markusPurgeImminent, markusStandingTier } from '../game/markusLedger';
@@ -40,6 +43,25 @@ function costLabel(costDA: number, costEnergy: number): string {
 function protocolTooltip(protocol: OfficePracticeProtocolOption): string {
   const audit = `Chancery ${CHANCERY_AUDIT_LABELS[protocol.auditVerdict]}: ${CHANCERY_AUDIT_GLOSS[protocol.auditVerdict]}`;
   return `${protocol.available ? protocol.effect : `${protocol.reason} ${protocol.effect}`} — ${audit}`;
+}
+
+/**
+ * Wave 29 — exact copy for the Psychiatrist's live Ludi Asyli preview. The
+ * current effective state (which follows an enslaved twin, via `stateOf`)
+ * and the three protocol outcomes all run through the shared engine helper.
+ */
+function psychArenaPreviewCopy(campaign: CampaignState, subjectId: string): string {
+  const base = LUDI_ASYLI_FIGHTER_BASE;
+  const statline = (state: PsychState): string => {
+    const stats = previewPsychArenaStats(state, base);
+    return `${stats.hp} HP · ${stats.attack} ATK · ${stats.shield} SHD`;
+  };
+  const nowState = stateOf(campaign, subjectId);
+  const nowLabel = PSYCH_STATE_LABELS[nowState].split(' — ')[0];
+  return (
+    `On the sand (Ludi Asyli ${base.hp} HP · ${base.attack} ATK · ${base.shield} shield): ` +
+    `now ${nowLabel} ${statline(nowState)} · Serene ${statline('serene')} · Devout ${statline('devout')} · Feral ${statline('feral')}`
+  );
 }
 
 function markusStandingLine(campaign: CampaignState): string {
@@ -290,6 +312,14 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
                     <p className="font-mono-num text-[8px] text-[#8E8476]">{reason}</p>
                   )}
                 </div>
+                {view.id === 'psychiatrist' && selectedSubject && (
+                  <p
+                    data-testid="office-psych-arena-preview"
+                    className="rounded border border-[#3B322B] bg-[#0D0B10] px-2 py-1.5 font-mono-num text-[9px] leading-snug text-[#C6BAA6]"
+                  >
+                    {psychArenaPreviewCopy(campaign, selectedSubject.id)}
+                  </p>
+                )}
                 {view.id === 'executioner' && selectedSubject?.intel !== undefined && (
                   <p
                     data-testid="office-executioner-preview"

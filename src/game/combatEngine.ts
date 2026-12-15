@@ -33,6 +33,13 @@ import {
   TerrainType,
 } from './types';
 
+/**
+ * Wave 29 — the base fighter statline an asylum inmate is handed on the sand
+ * in a Ludi Asyli bout. Exported so the Psychiatrist's arena preview shows the
+ * template the encounter actually fields (see the `boutStats` entry below).
+ */
+export const LUDI_ASYLI_FIGHTER_BASE = { hp: 34, attack: 9, shield: 0 } as const;
+
 function nextActionSeq(state: CombatState): number {
   return (state.lastActionSeq ?? 0) + 1;
 }
@@ -1565,7 +1572,7 @@ export function createCombatEncounter(
     } else {
       const boutStats: Record<SpectatorBout['category'], { hp: number; attack: number; visualArchetype: CombatUnit['visualArchetype']; gender?: 'male' | 'female'; abilityIds: string[] }> = {
         monstrum_match: { hp: 50, attack: 13, visualArchetype: 'citizen', abilityIds: ['ally_spear'] },
-        ludi_asyli: { hp: 34, attack: 9, visualArchetype: 'barbarian_raider', abilityIds: ['ally_spear'] },
+        ludi_asyli: { hp: LUDI_ASYLI_FIGHTER_BASE.hp, attack: LUDI_ASYLI_FIGHTER_BASE.attack, visualArchetype: 'barbarian_raider', abilityIds: ['ally_spear'] },
         captivi_arena: { hp: 44, attack: 12, visualArchetype: 'barbarian_warlord', abilityIds: ['ally_spear'] },
         unterkind_practice: { hp: 24, attack: 7, visualArchetype: 'heir', gender: 'female', abilityIds: ['ally_spear'] },
         poultry_spectacle: { hp: 30, attack: 8, visualArchetype: 'barbarian_raider', abilityIds: ['ally_spear'] },

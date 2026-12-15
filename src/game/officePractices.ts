@@ -912,6 +912,73 @@ function subjectUnitIds(subjectId: string): string[] {
   return [`ally_bout_${subjectId}`, `slave_${subjectId}`, `ally_${subjectId}`, `pet_${subjectId}`];
 }
 
+export interface PsychArenaStatline {
+  maxHp: number;
+  hp: number;
+  attack: number;
+  shield: number;
+}
+
+/**
+ * Wave 29 — the single source of truth for how a psychological state bends an
+ * arena statline. `applySubjectPsychologyToEncounter` (live units, any health)
+ * and `previewPsychArenaStats` (full-health preview) both run through here so
+ * the numbers shown by the Psychiatrist can never drift from the sand.
+ * Corrupt/non-finite stats are floored exactly as the encounter code always
+ * did; every arithmetic step and clamp is preserved from Wave 22.
+ */
+function applyPsychStateToStatline(
+  state: PsychState,
+  stats: { hp: number; maxHp: number; attack: number; shield: number }
+): PsychArenaStatline {
+  const attack = finite(stats.attack);
+  const shield = finite(stats.shield);
+  const hp = finite(stats.hp);
+  // A living unit with a missing/corrupt maxHp must never be killed by the
+  // devout bonus's hp cap; floor the cap at its current health.
+  const maxHp = Math.max(finite(stats.maxHp), hp);
+  let nextAttack = attack;
+  let nextShield = shield;
+  let nextMaxHp = maxHp;
+  let nextHp = hp;
+  if (state === 'feral') {
+    nextAttack = attack + Math.max(2, Math.round(attack * 0.15));
+    nextMaxHp = Math.max(1, maxHp - Math.max(1, Math.round(maxHp * 0.1)));
+    nextHp = Math.min(hp, nextMaxHp);
+  } else if (state === 'serene') {
+    nextShield = shield + 8;
+  } else if (state === 'devout') {
+    const bonus = Math.max(2, Math.round(maxHp * 0.15));
+    nextMaxHp = maxHp + bonus;
+    nextHp = Math.min(nextMaxHp, hp + bonus);
+    nextAttack = Math.max(1, attack - Math.max(1, Math.round(attack * 0.05)));
+    nextShield = shield + 4;
+  } else if (state === 'lucid') {
+    nextAttack = attack + Math.round(attack * 0.1);
+    nextShield = shield + 4;
+  }
+  return { maxHp: nextMaxHp, hp: nextHp, attack: nextAttack, shield: nextShield };
+}
+
+/**
+ * Wave 29 — the arena statline a full-health fighter with the given base
+ * stats walks onto the sand with under `state`. Non-finite base values count
+ * as 0 (the same guard the live unit code applies); an unknown state behaves
+ * like Steady.
+ */
+export function previewPsychArenaStats(
+  state: PsychState,
+  base: { hp: number; attack: number; shield: number }
+): PsychArenaStatline {
+  const baseHp = finite(base?.hp);
+  return applyPsychStateToStatline(psychStateOf(state), {
+    hp: baseHp,
+    maxHp: baseHp,
+    attack: finite(base?.attack),
+    shield: finite(base?.shield),
+  });
+}
+
 /**
  * Apply a chosen subject's lasting psychological state to their player unit(s)
  * in an arena encounter. Only living units are touched; the input is never
@@ -930,42 +997,21 @@ export function applySubjectPsychologyToEncounter(
   let changed = false;
   const units = combat.units.map((unit) => {
     if (!unit || unit.faction !== 'player' || !ids.has(unit.id) || finite(unit.hp) <= 0) return unit;
+    const hp = finite(unit.hp);
     const attack = finite(unit.attack);
     const shield = finite(unit.shield);
-    const hp = finite(unit.hp);
-    // A living unit with a missing/corrupt maxHp must never be killed by the
-    // devout bonus's hp cap; floor the cap at its current health.
     const maxHp = Math.max(finite(unit.maxHp), hp);
-    let nextAttack = attack;
-    let nextShield = shield;
-    let nextMaxHp = maxHp;
-    let nextHp = hp;
-    if (state === 'feral') {
-      nextAttack = attack + Math.max(2, Math.round(attack * 0.15));
-      nextMaxHp = Math.max(1, maxHp - Math.max(1, Math.round(maxHp * 0.1)));
-      nextHp = Math.min(hp, nextMaxHp);
-    } else if (state === 'serene') {
-      nextShield = shield + 8;
-    } else if (state === 'devout') {
-      const bonus = Math.max(2, Math.round(maxHp * 0.15));
-      nextMaxHp = maxHp + bonus;
-      nextHp = Math.min(nextMaxHp, hp + bonus);
-      nextAttack = Math.max(1, attack - Math.max(1, Math.round(attack * 0.05)));
-      nextShield = shield + 4;
-    } else if (state === 'lucid') {
-      nextAttack = attack + Math.round(attack * 0.1);
-      nextShield = shield + 4;
-    }
+    const next = applyPsychStateToStatline(state, { hp, maxHp, attack, shield });
     if (
-      nextAttack === attack &&
-      nextShield === shield &&
-      nextMaxHp === maxHp &&
-      nextHp === hp
+      next.attack === attack &&
+      next.shield === shield &&
+      next.maxHp === maxHp &&
+      next.hp === hp
     ) {
       return unit;
     }
     changed = true;
-    return { ...unit, attack: nextAttack, shield: nextShield, maxHp: nextMaxHp, hp: nextHp };
+    return { ...unit, attack: next.attack, shield: next.shield, maxHp: next.maxHp, hp: next.hp };
   });
   return changed ? { ...combat, units } : combat;
 }

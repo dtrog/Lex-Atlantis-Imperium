@@ -1,4 +1,4 @@
-# Doctrinal Office Practica — The Five Offices at Work (Waves 16–26)
+# Doctrinal Office Practica — The Five Offices at Work (Waves 16–29)
 
 > **Codex Classification:** Volumen XIV (*Anima Imperii*) · The Five Doctrinal Offices of the Sand, the Alembic, the Mind and the Grave
 > **Principium:** *"Officium tenet; opera facit."* — The office is held; the work is done.
@@ -14,11 +14,15 @@
 
 > *Markus Vellus (Wave 26):* "In the twenty-sixth wave I turned to the fine print. The Imperator's arena favour now weighs on every *Ludi Cursus* purse in 25-point tiers — the **`+2`** the Libitinarius's Grave lays on that favour at last has a price on the track. The **Executioner**'s card shows the farce's purse before the axe falls (`office-executioner-preview`), the **Chemist**'s roster prints the dose it will clamp (`Dose N/2`), and the **Psychiatrist**'s spectacle selector lets you read the mind you are about to hand to the mob. No new fields and no new save — only the numbers where the player can see them."
 
+> *Markus Vellus (Wave 29):* "In the twenty-ninth wave the mob is handed its arithmetic before the gate opens. The Psychiatrist's card prints the statline the inmate will actually carry onto the sand — the same helper the bout applies, the same base the bout fields — and the asylum ledger names the condition the arena will meet, even when enslavement moved it to the slave twin."
+
 **Wave 22 at a glance.** (1) **Balance:** Chemist third+ doses leave both attributes and health unchanged; Rooster Farce pays `50 + round(intel × 1.1)` (intel clamped `0–100`); Anatomical Study is available whenever `headroom > 0` and fills `min(20, max(0, aetherCapacity(campaign) − max(0, finite(energyStockpile))))`; Devout also adds `+4` shield (label `Devout — +15% max HP (min +2), +4 shield, −5% attack`); the legacy `experimentGenetics` refuses a living Tier 3 slave and shares the office's once-per-cycle lock. (2) **The Chancery's Purse:** `CHANCERY_PURSE_DA = 10`, `chanceryChoiceProtocolId(officeId, cycle)` rotates the docket, and a marked success in power pays `+10 DA` after the audit suffix. (3) **Graphics:** six original **512×512 crests** in `src/assets/images/crests/` via the standalone `src/game/officeCrests.ts` registry (not in `ASSET_PATHS`), an animated glyph pivot and holo ring per 3D office pavilion. The full rules, tables and edge cases are below; the 97-plate artwork catalogue is unchanged.
 
 **Wave 24 at a glance.** (1) **Care:** `rehabilitateInmate` is once per inmate per cycle (`AsylumInmate.lastCareCycle?: number`), refuses a repeat with **`Already received care this cycle.`** and returns the campaign unchanged, and pays **`+2` Ethical Score** (was `+6`); `psyche +30`, `criminalRecord −15`, `psychState = 'steady'`, the `mercy` deed and the briefing are unchanged; the next cycle reopens care and legacy saves without the field stay eligible. (2) **Chemist:** `costEnergy` `20` → **`15`**. (3) **Eugenicist:** every splice writes its own condition — **Oracle** `lucid`; **Legion/Venator** `steady`, clearing a prior Lucid. (4) **Aether Coil:** `infoYield` `1.0` → **`2.0`** (payouts `40`/`200` DA at intel `20`/`100`; Truth Serum stays `32`/`160`). (5) **Libitinarius:** the office card body shows `data-testid="office-aether-pips"` — 15 or 25 pips for `300`/`500` capacity, filled by `floor(stock / 20)`, with `{stock}/{cap} aether · {headroom} free · Study up to +20`. No new save field beyond the optional `lastCareCycle`; §XIII has the exact rules.
 
 **Wave 26 at a glance.** (1) **Favour pays:** `arenaFavorPrizeMultiplier(favor)` (`raceEngine.ts`) is `1 + 0.05 × tier` with `tier = clamp(floor(clamp(finite(favor), −100, 200) / 25), −4, 8)` — `0–24` is ×1, `25` is +5%, `200` is +40%, `−100` is −20%, `NaN` is ×1. It multiplies **only the winning *Ludi Cursus* purse, before `Math.round`**; the losing prize and the post-race `round(imperatorScore / 10)` gain are untouched. A non-neutral win appends **`The Imperator’s favour lifts the purse by ${|tier| × 5}%.`** or **`The Imperator’s favour dims the purse by ${|tier| × 5}%.`** to `message` and `markusBriefing`; neutral winners keep `Race won.`. The Libitinarius's Grave (`imperatorArenaFavor +2`) finally pays off through the track. (2) **Rooster Farce:** `roosterFarcePurse(intel)` = `50 + Math.round(clamp(round(finite(intel, 20)), 0, 100) * 1.1)`, shared by the protocol branch and the new `intel?: number` on Executioner subject options; the card renders the live **`office-executioner-preview`** sentence. (3) **Chemist:** slave subject detail appends **` · Dose N/2`** (dose floored and clamped `0–2`); prisoners keep `War captive · <psych label>`. (4) **Psychiatrist calling:** Ludi Asyli spectacle subjects print **`psyche P · <psych-state label>`** via `psychStateLabel(stateOf(campaign, p.id))` — the **effective** arena state, so an enslaved inmate shows its `slave_asylum_<id>` twin's condition; Libitinarius keeps bare `psyche P`. No save shape changes; §XIV has the exact contract.
+
+**Wave 29 at a glance.** (1) **One arithmetic for preview and sand:** `previewPsychArenaStats(state, base)` (exported from `officePractices.ts`) and `applySubjectPsychologyToEncounter` both run through the private `applyPsychStateToStatline(state, stats)`; the live helper's behaviour is preserved. (2) **The base is shared:** `combatEngine.ts` exports `LUDI_ASYLI_FIGHTER_BASE = { hp: 34, attack: 9, shield: 0 } as const`, and `boutStats.ludi_asyli` takes its `hp`/`attack` from it (the generated unit's shield stays `0`). (3) **The Psychiatrist's card prints it:** only the Psychiatrist renders `data-testid="office-psych-arena-preview"`, inside the collapsible office body after the subject box and before the protocol grid, from the **effective** state `stateOf(campaign, selectedSubject.id)`. (4) **The asylum card names the condition:** the Polity asylum line is `psyche {inmate.psyche} · {psychStateLabel(psychState)}` with `data-testid="inmate-psych-state-<id>"` and `data-psych-state={psychState}`, where `psychState = stateOf(campaign, inmate.id)` follows an enslaved inmate's `slave_asylum_<id>` twin. No new save field, no new gate, no engine rule change.
 
 ---
 
@@ -571,7 +575,73 @@ The full *Ludi Cursus* rules and worked favour cases live in [`docs/arena-breedi
 
 ---
 
-## XV. Archival Provenance & Cross-References
+## XV. Wave 29 — Asylum on the Sand
+
+> *Markus Vellus:* "In the twenty-ninth wave the mob is handed its arithmetic before the gate opens. The Psychiatrist's card prints the statline the inmate will actually carry onto the sand — the same helper the bout applies, the same base the bout fields — and the asylum ledger names the condition the arena will meet, even when enslavement moved it to the slave twin."
+
+Wave 29 is a **legibility-only** pass: no psych-state effect, practice cost, protocol outcome, arena show rule, purse or save field changes. Two player-facing surfaces now show numbers the engine already used — a **live Ludi Asyli preview** on the Psychiatrist's practice card, and the **effective psych state** on every asylum inmate's Polity card.
+
+### 1. `previewPsychArenaStats(state, base)` — the helper contract
+
+`officePractices.ts` now exports the statline shape and the preview helper:
+
+```ts
+export interface PsychArenaStatline {
+  maxHp: number;
+  hp: number;
+  attack: number;
+  shield: number;
+}
+
+export function previewPsychArenaStats(
+  state: PsychState,
+  base: { hp: number; attack: number; shield: number }
+): PsychArenaStatline
+```
+
+- **Full-health assumption.** The preview models a fighter at full health: `hp = maxHp = finite(base.hp)`. It calls the private `applyPsychStateToStatline(psychStateOf(state), { hp: baseHp, maxHp: baseHp, attack: finite(base?.attack), shield: finite(base?.shield) })` — the very same helper the live `applySubjectPsychologyToEncounter` now calls with each living unit's real `hp`/`maxHp`/`attack`/`shield`, so the shown numbers and the sand cannot drift.
+- **Sanitised and total.** Non-finite `base` values read as `0` (`finite()`), exactly as corrupt live unit stats always did; an unknown, absent or non-enumerated `state` is normalised by `psychStateOf` to `steady` (it never throws); the returned `{ maxHp, hp, attack, shield }` is a fresh object and `base` is never mutated.
+- **Live behaviour preserved.** `applySubjectPsychologyToEncounter` keeps its old contract: it touches only living (`hp > 0`, finite) `player` units whose id is `ally_bout_<id>`, `slave_<id>`, `ally_<id>` or `pet_<id>` for the subject; dead/corrupt-health units and other fighters are untouched; a missing/non-finite `maxHp` is floored at the unit's current `hp`; partial health still applies (`hp 20` of `maxHp 34`: feral → `maxHp 31, hp 20`; devout → `maxHp 39, hp 25, attack 8, shield 4`; a devout unit at attack `1` stays at `1`); an unchanged encounter returns the same object and the input is never mutated.
+
+**The Ludi Asyli base.** `combatEngine.ts` exports `LUDI_ASYLI_FIGHTER_BASE = { hp: 34, attack: 9, shield: 0 } as const`; `createCombatEncounter`'s `boutStats.ludi_asyli` entry reads `LUDI_ASYLI_FIGHTER_BASE.hp` and `LUDI_ASYLI_FIGHTER_BASE.attack` (the generated `ally_bout_<id>` unit's shield remains `0`). The preview is therefore quoting the fighter the bout actually fields.
+
+| State | `hp` | `maxHp` | `attack` | `shield` | Preview fragment |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| `steady` | `34` | `34` | `9` | `0` | `Steady 34 HP · 9 ATK · 0 SHD` |
+| `serene` | `34` | `34` | `9` | `8` | `Serene 34 HP · 9 ATK · 8 SHD` |
+| `devout` | `39` | `39` | `8` | `4` | `Devout 39 HP · 8 ATK · 4 SHD` |
+| `feral` | `31` | `31` | `11` | `0` | `Feral 31 HP · 11 ATK · 0 SHD` |
+| `lucid` | `34` | `34` | `10` | `4` | `Lucid 34 HP · 10 ATK · 4 SHD` |
+
+Every row is `previewPsychArenaStats(state, LUDI_ASYLI_FIGHTER_BASE)` and equals `applySubjectPsychologyToEncounter` on a matching full-health `ally_bout_<id>` unit.
+
+### 2. The Psychiatrist's live Ludi Asyli preview
+
+Inside the collapsible office body (`office-practice-body-<id>`, `hidden={!open}`) in `OfficePracticesPanel.tsx`, **after the subject box and before the protocol grid**, the card renders — for `view.id === 'psychiatrist' && selectedSubject` only — a paragraph with `data-testid="office-psych-arena-preview"` whose text is `psychArenaPreviewCopy(campaign, selectedSubject.id)`:
+
+`On the sand (Ludi Asyli 34 HP · 9 ATK · 0 shield): now <State> <hp> HP · <atk> ATK · <shield> SHD · Serene 34 HP · 9 ATK · 8 SHD · Devout 39 HP · 8 ATK · 4 SHD · Feral 31 HP · 11 ATK · 0 SHD`
+
+- The header is the shared base (`Ludi Asyli 34 HP · 9 ATK · 0 shield`), then `now` + the current state's name + its `hp`/`attack`/`shield` from `previewPsychArenaStats(state, LUDI_ASYLI_FIGHTER_BASE)`, then the three fixed comparisons in **Serene → Devout → Feral** order. **Lucid** is not one of the three printed outcomes, but a Lucid patient's own `now` fragment reads `now Lucid 34 HP · 10 ATK · 4 SHD`.
+- The current state is read through the **effective** resolver `stateOf(campaign, selectedSubject.id)` (never the raw record), and the printed state name is `PSYCH_STATE_LABELS[nowState].split(' — ')[0]` (e.g. `Steady`, `Feral`, `Lucid`). The statline tag is `HP`/`ATK`/`SHD`; only the header spells `shield` in full.
+- **Steady, exactly:** `On the sand (Ludi Asyli 34 HP · 9 ATK · 0 shield): now Steady 34 HP · 9 ATK · 0 SHD · Serene 34 HP · 9 ATK · 8 SHD · Devout 39 HP · 8 ATK · 4 SHD · Feral 31 HP · 11 ATK · 0 SHD`
+- **Only the Psychiatrist.** The preview renders only for the `psychiatrist` view; Eugenicist, Chemist, Executioner and Libitinarius cards have none (the separate Wave 26 Executioner `office-executioner-preview` is unchanged). It is inside the body, so collapsing the office hides it with the body; there is exactly one such element in the panel. It is display-only: no availability, cost, protocol effect, audit, purse, lock or save changes.
+- The copy helper is `function psychArenaPreviewCopy(campaign: CampaignState, subjectId: string): string` in the panel; it imports `previewPsychArenaStats`, `stateOf` and `PSYCH_STATE_LABELS` from `officePractices.ts` and `LUDI_ASYLI_FIGHTER_BASE` from `combatEngine.ts`.
+
+### 3. The Polity asylum line — the effective condition
+
+In `PolityView.tsx` the asylum list (`campaign.asylumInmates.map`) computes `const psychState = stateOf(campaign, inmate.id);` and renders the inmate's psyche line as:
+
+`psyche {inmate.psyche} · {psychStateLabel(psychState)}`
+
+with the per-inmate test id `inmate-psych-state-<id>` (template literal `inmate-psych-state-${inmate.id}`) and `data-psych-state={psychState}` on that line. It reads the **effective** state — never the raw `inmate.psychState`: `stateOf` checks the slave with that id first, and for an **enslaved** inmate follows the `slave_asylum_<id>` twin when that twin carries a `psychState` (Wave 19 moved the condition there and cleared the inmate record to `steady`), falling back to the inmate's own field; absent/invalid states read `steady`. So an inmate whose record says `steady` but whose twin slave is `feral` prints `psyche 50 · Feral — +15% attack (min +2), −10% max HP` with `data-psych-state="feral"`; an unenslaved steady inmate prints `psyche 50 · Steady — no arena effect` with `data-psych-state="steady"`. `psychStateLabel` keeps the full canonical label with its effect summary. This is display-only: `inmate.psyche`, `psychState`, care, launch eligibility and saves are unchanged, and the line now matches the effective state the Psychiatrist calling's selector and the arena helper already use.
+
+### 4. Cross-links and verification
+
+The arena-side summary lives in [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md); the calling selector that prints the same effective state is in [`docs/arena-callings.md`](arena-callings.md) §II.2; the asylum guide [`docs/family-relationships.md`](family-relationships.md) §VIII documents the Polity card line; the gameplay reference [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md) carries the Wave 29 bullet; the master directory [`DOCUMENTATION.md`](../DOCUMENTATION.md) lists the same tuple. **Unit coverage:** `src/game/wave29AsylumPreview.test.ts` (8 tests: the five-state table, preview↔apply parity on matching units, corrupt/non-finite and unknown-state handling, partial-health preservation, the generated `ludi_asyli` base and shield `0`, the `stateOf` twin, and the panel/Polity source hooks). **Parity rows:** `office-practica-wave29-psych-preview` and `wave-29-cross-links` in `src/game/docParityRegistry.ts` / `docParityRegistry.test.ts`, plus the Wave 29 pin in `src/game/arenaDocParity.test.ts`.
+
+---
+
+## XVI. Archival Provenance & Cross-References
 
 | Concern | Source File |
 | :--- | :--- |
@@ -601,6 +671,9 @@ The full *Ludi Cursus* rules and worked favour cases live in [`docs/arena-breedi
 | Eugenics programme, phrenology & gene-vats | `src/game/eugenicsGeneticsEngine.ts`, [`docs/eugenics-doctrine.md`](eugenics-doctrine.md) |
 | Undertaker rites & asylum operations | `src/game/undertakerEngine.ts`, [`docs/family-relationships.md`](family-relationships.md) §VII–§VIII |
 | New office art (6 files) & plate catalogue | `src/assets/images/office_*.jpg`, `src/game/data.ts`, `src/game/artworkCatalog.ts`, [`docs/artwork-gallery.md`](artwork-gallery.md) |
-| Unit verification suites | `src/game/officePractices.test.ts`, `src/game/wave22Balance.test.ts`, `src/game/eugenicsGeneticsEngine.test.ts`, `src/game/officePracticesUi.test.ts`, `src/game/world3dOfficesUi.test.ts`, `src/game/benevolenceEngine.test.ts`, `src/game/tortureEngine.test.ts`, `src/game/wave24CareClarityUi.test.ts`, `src/game/wave26FinePrint.test.ts`, `src/game/docParityRegistry.test.ts`, `src/game/arenaDocParity.test.ts` |
+| Wave 29 Ludi Asyli preview helper (`previewPsychArenaStats`, `PsychArenaStatline`, shared private `applyPsychStateToStatline`) and exported `LUDI_ASYLI_FIGHTER_BASE` | `src/game/officePractices.ts`, `src/game/combatEngine.ts` |
+| Wave 29 `office-psych-arena-preview` live Psychiatrist preview (only the psychiatrist card, inside the collapsible body) | `src/components/OfficePracticesPanel.tsx` |
+| Wave 29 effective asylum line `psyche {inmate.psyche} · {psychStateLabel(psychState)}` (`inmate-psych-state-<id>`, `data-psych-state`, `stateOf`) | `src/components/PolityView.tsx`, `src/game/officePractices.ts` |
+| Unit verification suites | `src/game/officePractices.test.ts`, `src/game/wave22Balance.test.ts`, `src/game/eugenicsGeneticsEngine.test.ts`, `src/game/officePracticesUi.test.ts`, `src/game/world3dOfficesUi.test.ts`, `src/game/benevolenceEngine.test.ts`, `src/game/tortureEngine.test.ts`, `src/game/wave24CareClarityUi.test.ts`, `src/game/wave26FinePrint.test.ts`, `src/game/wave29AsylumPreview.test.ts`, `src/game/docParityRegistry.test.ts`, `src/game/arenaDocParity.test.ts` |
 
 - See also: [`docs/arena-callings.md`](arena-callings.md), [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/family-relationships.md`](family-relationships.md), [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/servitude-and-the-slaver.md`](servitude-and-the-slaver.md), [`docs/artwork-gallery.md`](artwork-gallery.md)

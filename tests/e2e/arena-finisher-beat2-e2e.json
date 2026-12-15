@@ -1,0 +1,54 @@
+{
+  "timestamp": "2026-12-15T13:16:02.487Z",
+  "swiftshader": false,
+  "totalDurationMs": 46093,
+  "total": 3,
+  "passed": 3,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-01",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Gladiator Games opens a watch-only real-time show: fighter rail, live book, auto clock, crowd HUD and a wager placeable before the first fall",
+      "status": "passed",
+      "durationMs": 15997,
+      "error": null
+    },
+    {
+      "id": "LA-08",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 10: Mob Momentum reads as a numeric strip; a seeded quick fall triggers Crowd Surge with the Action-view pill, and the dedicated Imperator clean shot hides the pill but keeps the strip",
+      "status": "passed",
+      "durationMs": 14728,
+      "error": null
+    },
+    {
+      "id": "LA-09",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 11: Focus on the Sand folds every mounted briefing panel with display:none, scrolls the show to the top, lifts the stage into one 1440x900 screen, and restores the briefing on toggle-off",
+      "status": "passed",
+      "durationMs": 12797,
+      "error": null
+    }
+  ]
+}

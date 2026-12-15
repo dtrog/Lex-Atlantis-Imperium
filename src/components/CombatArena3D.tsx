@@ -256,6 +256,8 @@ const CLOSE_FOV = 42;
 
 /** The finisher hold: 1.2 s of held breath, skipped under reduced motion / software GL. */
 const FINISHER_HOLD_MS = 1200;
+/** Finisher Beat II: during the hold the world's animation clock runs at 40 %. */
+const FINISHER_SLOWMO = 0.4;
 /** Spectacle prefs live in localStorage only — never in the campaign save. */
 const ARENA_PREFS_KEY = 'lex_atlantis_arena_prefs_v2';
 /**
@@ -1970,6 +1972,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       clock.elapsed += dt;
       ctx.elapsed = clock.elapsed;
       const reduced = prefersReducedMotion();
+      // Finisher Beat II — while the death-blow hold is on (the same window
+      // that owns the push-in camera) the world's animation clock slows to
+      // FINISHER_SLOWMO: the fall unfurls, the blood mist hangs, then the next
+      // frame after the hold runs at full speed again. Display only — the
+      // engine is already held by setup; this just scales what the animator
+      // and the VFX manager receive.
+      const finisherSlow = !reduced && performance.now() < finisherCamRef.current;
+      const animDt = finisherSlow ? dt * FINISHER_SLOWMO : dt;
       // Wave 8 — the Action director keeps easing (more slowly under reduced
       // motion) while it follows living fighters; preset snaps still finish
       // immediately under reduced motion.
@@ -2000,7 +2010,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         // Smoothly orient yaw toward facing direction
         const dy = actor.targetYaw - actor.rig.root.rotation.y;
         actor.rig.root.rotation.y += dy * (reduced ? 1 : Math.min(1, dt * 10));
-        actor.ctrl.update(dt, clock.elapsed, reduced);
+        actor.ctrl.update(animDt, clock.elapsed, reduced);
         // Safety net: a trail is only meaningful during a swing. If the beat
         // queue was starved (software-GL stall, hit interrupting the wind-up)
         // this guarantees the ribbon is hidden again.
@@ -2070,7 +2080,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       }
 
       stadium.update(dt, clock.elapsed);
-      vfx.update(dt, reduced);
+      vfx.update(animDt, reduced);
       controls.update();
 
       // Wave 23 — screen-constant nameplates. With sizeAttenuation off the
@@ -4606,16 +4616,32 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                   </div>
                 )}
                 {finisherBanner && (
-                  <div
-                    data-testid="finisher-banner"
-                    role="status"
-                    aria-live="polite"
-                    className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
-                  >
-                    <span className="font-display text-4xl md:text-6xl tracking-[0.5em] text-[#F5DBA0] drop-shadow-[0_0_18px_rgba(212,164,74,0.55)]">
-                      MORS
-                    </span>
-                  </div>
+                  <>
+                    {/* Finisher Beat II — the held breath is framed like a film
+                        still: soft bars top and bottom plus a vignette, gone
+                        again with the banner. Display only, no pointer events,
+                        no animation, so reduced motion needs no special case
+                        (the hold itself is skipped there). */}
+                    <div
+                      aria-hidden="true"
+                      data-testid="finisher-letterbox"
+                      className="pointer-events-none absolute inset-0 z-20"
+                    >
+                      <div className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-black via-black/80 to-transparent" />
+                      <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black via-black/80 to-transparent" />
+                      <div className="absolute inset-0 shadow-[inset_0_0_90px_rgba(0,0,0,0.55)]" />
+                    </div>
+                    <div
+                      data-testid="finisher-banner"
+                      role="status"
+                      aria-live="polite"
+                      className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
+                    >
+                      <span className="font-display text-4xl md:text-6xl tracking-[0.5em] text-[#F5DBA0] drop-shadow-[0_0_18px_rgba(212,164,74,0.55)]">
+                        MORS
+                      </span>
+                    </div>
+                  </>
                 )}
                 {/* The Barker's Box: the praeco's curated feed (bottom sheet on narrow) */}
                 <div

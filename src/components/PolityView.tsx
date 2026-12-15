@@ -64,6 +64,7 @@ import { HouseholdHubPanel } from './HouseholdHubPanel';
 import { ArenaSeasonBoard } from './ArenaSeasonBoard';
 import { ArenaCallingsPanel } from './ArenaCallingsPanel';
 import { OfficePracticesPanel } from './OfficePracticesPanel';
+import { psychStateLabel, stateOf } from '../game/officePractices';
 import { Vetting3D } from './Vetting3D';
 import { CharacterStage3D } from './CharacterStage3D';
 import type { BeastArchetype, HumanoidArchetype } from './scene3d';
@@ -2046,6 +2047,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   {campaign.asylumInmates.map((inmate) => {
                     const inmateImg = getCharacterPortrait('asylumInmate');
                     const caredThisCycle = inmate.lastCareCycle === campaign.cycle;
+                    // Wave 29 — read the effective condition, following an enslaved
+                    // inmate's condition onto its `slave_asylum_<id>` twin.
+                    const psychState = stateOf(campaign, inmate.id);
                     return (
                       <div key={inmate.id} className="bg-[#141019] border border-[#4A3E33] rounded p-3 space-y-1.5">
                         <div className="flex items-center gap-2">
@@ -2062,7 +2066,13 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           />
                           <div className="min-w-0">
                             <div className="font-display font-bold text-xs text-[#F5DBA0] truncate">{inmate.name}</div>
-                            <div className="font-mono-num text-[10px] text-[#A39887]">psyche {inmate.psyche}</div>
+                            <div
+                              data-testid={`inmate-psych-state-${inmate.id}`}
+                              data-psych-state={psychState}
+                              className="font-mono-num text-[10px] text-[#A39887]"
+                            >
+                              psyche {inmate.psyche} · {psychStateLabel(psychState)}
+                            </div>
                             <div className="text-[10px] text-[#F08E8E] truncate">{inmate.disorder}</div>
                           </div>
                         </div>
