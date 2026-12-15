@@ -103,7 +103,10 @@ async function main() {
   // Wave 7: real-time arena shows run ~16s and the SwiftShader boot/arena
   // renders are slow, so the living-arena tier-1 tests get a larger budget.
   const DEFAULT_TEST_TIMEOUT_MS = 35_000;
-  const LIVING_ARENA_TIMEOUT_MS = 60_000;
+  // Wave 30: a living-arena test may boot, load an autosave, check the Armory
+  // and then open the 3D show; on a loaded SwiftShader host that can edge past
+  // 60 s even though every step passes, so give the track a little more room.
+  const LIVING_ARENA_TIMEOUT_MS = 75_000;
   const timeoutFor = (tc) =>
     tc.track === 'living_arena' ? LIVING_ARENA_TIMEOUT_MS : DEFAULT_TEST_TIMEOUT_MS;
 
