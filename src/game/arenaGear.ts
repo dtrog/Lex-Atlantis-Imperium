@@ -1,4 +1,11 @@
-import type { ArenaWeaponDef, ArenaWeaponId, BeastCompanion, CampaignState } from './types';
+import type {
+  ArenaWeaponDef,
+  ArenaWeaponId,
+  BeastCompanion,
+  CampaignState,
+  CombatState,
+  SpectatorBout,
+} from './types';
 import { HYBRID_MUTATIONS } from './beastLabEngine';
 import { getArenaCircuitRank } from './arenaCircuitEngine';
 
@@ -196,6 +203,134 @@ export function isHybridBeast(beast: BeastCompanion): boolean {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Wave 28 — gear on real combat units (wear, show, settle)
+// ---------------------------------------------------------------------------
+
+/**
+ * Resolve the fitted arena weapon for a live `CombatState` unit id. The
+ * engine's unit ids encode the loadout key: `pet_<beastId>` → beast,
+ * `slave_<id>` → slave, `ally_<id>` → the consort or heir with that id.
+ */
+export function arenaWeaponForUnit(
+  campaign: CampaignState,
+  unitId: string
+): ArenaWeaponDef | undefined {
+  if (typeof unitId !== 'string' || !unitId) return undefined;
+  if (unitId.startsWith('pet_')) return arenaWeaponForFighter(campaign, 'beast', unitId.slice(4));
+  if (unitId.startsWith('slave_')) return arenaWeaponForFighter(campaign, 'slave', unitId.slice(6));
+  if (unitId.startsWith('ally_')) {
+    const id = unitId.slice(5);
+    if (campaign.dynasty?.spouseAgentId === id) {
+      return arenaWeaponForFighter(campaign, 'spouse', id);
+    }
+    if (campaign.dynasty?.heirs?.some((heir) => heir.id === id)) {
+      return arenaWeaponForFighter(campaign, 'child', id);
+    }
+    return (
+      arenaWeaponForFighter(campaign, 'ally', id) ??
+      arenaWeaponForFighter(campaign, 'child', id) ??
+      arenaWeaponForFighter(campaign, 'spouse', id)
+    );
+  }
+  return undefined;
+}
+
+export interface ArenaGearUnitEntry {
+  unitId: string;
+  weaponId: ArenaWeaponId;
+  name: string;
+  attackBonus: number;
+  spectacleBonus: number;
+  infamyBonus: number;
+  comical: boolean;
+  humiliation: boolean;
+}
+
+export interface ArenaGearCombatSummary {
+  /** Number of equipped player-side entries counted. */
+  unitCount: number;
+  spectacleBonus: number;
+  infamyBonus: number;
+  attackBonus: number;
+  /** How many worn pieces are comical / humiliating. */
+  comical: number;
+  humiliation: number;
+  weapons: ArenaGearUnitEntry[];
+}
+
+/**
+ * Sum the fitted arena gear carried by the player-side units of a combat. The
+ * optional spectator card adds its single fighter's weapon when the unit-id
+ * mapping cannot see it (legal legacy cards). Pure over its inputs.
+ */
+export function arenaGearSummaryForCombat(
+  campaign: CampaignState,
+  combat: CombatState | null | undefined,
+  card?: SpectatorBout
+): ArenaGearCombatSummary {
+  const byUnit = new Map<string, ArenaWeaponDef>();
+  const units = Array.isArray(combat?.units) ? combat.units : [];
+  for (const unit of units) {
+    if (!unit || unit.faction !== 'player') continue;
+    const weapon = arenaWeaponForUnit(campaign, unit.id);
+    if (weapon) byUnit.set(unit.id, weapon);
+  }
+  if (card?.fighter) {
+    const weapon = arenaWeaponForFighter(campaign, card.fighter.kind, card.fighter.id);
+    if (weapon && ![...byUnit.values()].some((w) => w.id === weapon.id)) {
+      byUnit.set(`card:${card.fighter.kind}:${card.fighter.id}`, weapon);
+    }
+  }
+  const weapons: ArenaGearUnitEntry[] = [...byUnit.entries()].map(([unitId, weapon]) => ({
+    unitId,
+    weaponId: weapon.id,
+    name: weapon.name,
+    attackBonus: weapon.attackBonus,
+    spectacleBonus: weapon.spectacleBonus,
+    infamyBonus: weapon.infamyBonus ?? 0,
+    comical: weapon.comical === true,
+    humiliation: weapon.humiliation === true,
+  }));
+  return {
+    unitCount: weapons.length,
+    spectacleBonus: weapons.reduce((sum, entry) => sum + entry.spectacleBonus, 0),
+    infamyBonus: weapons.reduce((sum, entry) => sum + entry.infamyBonus, 0),
+    attackBonus: weapons.reduce((sum, entry) => sum + entry.attackBonus, 0),
+    comical: weapons.filter((entry) => entry.comical).length,
+    humiliation: weapons.filter((entry) => entry.humiliation).length,
+    weapons,
+  };
+}
+
+export type ArenaGearWeaponKind = 'sword' | 'trident' | 'halberd' | 'axe' | 'scroll' | 'staff' | 'none';
+
+/**
+ * The 3D weapon mesh a piece of arena gear replaces the fighter's default
+ * weapon with. `null` means "keep the fighter's own weapon and add the gear
+ * prop" (a laurel, collar, dress…).
+ */
+export const ARENA_GEAR_WEAPON_KIND: Record<ArenaWeaponId, ArenaGearWeaponKind | null> = {
+  gladius: 'sword',
+  trident_net: 'trident',
+  caestus: 'none',
+  falx: 'axe',
+  beast_goad: 'staff',
+  laurel_dominator: null,
+  rubber_chicken: 'none',
+  man_dress: null,
+  pacifier_scepter: 'none',
+  diaper_of_shame: null,
+  pram_of_the_fallen: null,
+  shock_collar: null,
+  thorn_crown: null,
+  gilded_manacles: null,
+};
+
+export function arenaGearWeaponKind(weaponId: ArenaWeaponId): ArenaGearWeaponKind | null {
+  return ARENA_GEAR_WEAPON_KIND[weaponId] ?? null;
+}
+
 interface ArenaArmoryResult {
   state: CampaignState;
   ok: boolean;
@@ -268,4 +403,3 @@ export function equipArenaWeapon(
     message: `Fitted ${weapon?.name ?? weaponId} to ${loadoutKey}.`,
   };
 }
-

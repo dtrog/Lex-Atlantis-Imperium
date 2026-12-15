@@ -425,6 +425,8 @@ Every arena show — the house *Munera*, **Spectator Sands**, the ridicule cards
 
 ---
 
+- **Arena Armory — worn, seen, felt (Wave 28):** fitted spectacle and humiliation gear now acts on every arena card, not just single-fighter cards: its `attackBonus` is in the unit's attack (as before), `gearSpectacle = clamp(round(Σ spectacleBonus / 2) + min(10, Σ infamyBonus) + 2 for comical + 2 for humiliation, 0, 20)` is added to the graded score from every fielded house unit, and the crowd opens with `+min(10, comical × 4 + min(6, infamy))` fervor, `−min(4, comical × 2)` boredom and `+min(8, humiliation × 4)` bloodlust. A card fought in any humiliation rig books `+1` to `arenaRecord.humiliations`. On the 3D gladiators the gear is visible — weapon-shaped pieces replace the weapon, the rest add props (rubber chicken, stola, diaper, pram, collar, thorn crown, manacles, laurel, net) parented to the animated rig — and the fighter rail/squad cards carry the gear's name and `data-gear="<id>"`; the Arena Armory shows each fighter's current fitting and a **Currently fitted** list (`arena-armory-fitted`). Full table: [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md) §III.
+
 ## VIII. Global War Table, Live News, Maps & Saves
 
 - **10 Geopolitical Theaters:** *Europa*, *North Atlantic*, *Mediterranean*, *Eurasia*, *Pacific*, *Southern Dominion*, *Celestial Mandate*, *Vedic Accord*, *Terra Australis*, and *Lagos Concord* (`INITIAL_NATIONS` in `src/game/data.ts`), linked by `§A.7` AMS trade corridors.

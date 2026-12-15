@@ -2352,6 +2352,25 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     note: 'Wave 27 envoys answer: a graded arena card creates at most one pending envoy_letter from the highest-standing attending envoy for triumph/win/brave_loss or the lowest-standing for dull_win/disgrace. Each tone has three responses with the listed prices and effects; the letter expires after two cycles and lapses for -3 standing. The nine-kind living-world guide count is accurate; no new save shape.',
   },
   {
+    id: 'arena-gear-worn-seen',
+    doc: 'docs/arena-breeding-gambling.md',
+    includes: [
+      '### Worn, Seen, Felt — how arena gear actually works (Wave 28)',
+      '`gearSpectacle = clamp(round(Σ spectacleBonus / 2) + min(10, Σ infamyBonus) + (any comical ? 2 : 0) + (any humiliation ? 2 : 0), 0, 20)`',
+      '`fervor + min(10, comical × 4 + min(6, infamy))`',
+      '`boredom − min(4, comical × 2)`',
+      '`bloodlust + min(8, humiliation × 4)`',
+      '`arenaRecord.humiliations`',
+      '`data-gear="<id>"`',
+      '`arena-armory-fitted`',
+      '`arena_gear_<id>`',
+      'Weapon-shaped gear replaces the weapon mesh',
+      'the fighter rail\'s weapon line carries the gear\'s name',
+    ],
+    owner: 'src/game/arenaGear.ts',
+    note: 'Wave 28 armory made flesh: fitted gear is read from fielded house units (pet_*/slave_*/ally_*); the grade adds gearSpectacle = clamp(round(sum spectacleBonus/2) + min(10,sum infamyBonus) + 2 comical + 2 humiliation, 0, 20); the crowd opens with fervor +min(10, comical*4 + min(6, infamy)), boredom -min(4, comical*2), bloodlust +min(8, humiliation*4); a card fought in humiliation gear books +1 arenaRecord.humiliations; weapon-shaped gear replaces the weapon mesh and the rest attaches named arena_gear_<id> props to the rig; the rail carries data-gear and the gear name; the armory shows Currently fitted (arena-armory-fitted).',
+  },
+  {
     id: 'race-favor-wave26',
     doc: 'docs/arena-breeding-gambling.md',
     includes: [

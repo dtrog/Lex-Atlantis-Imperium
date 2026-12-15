@@ -79,7 +79,7 @@ import { pendingRemains, canTendTheDead } from '../game/undertakerEngine';
 import { UNDERTAKER_WAGE, spouseToleratesUndertaking } from '../game/undertakerLifeEngine';
 import { warProfessionals } from '../game/warProfessionEngine';
 import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from '../game/madchenEngine';
-import { ARENA_WEAPONS } from '../game/arenaGear';
+import { ARENA_WEAPONS, arenaWeaponForFighter } from '../game/arenaGear';
 import { getArenaCircuitRank, nextCircuitRank } from '../game/arenaCircuitEngine';
 import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
@@ -5141,6 +5141,15 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     ...campaign.dynasty.heirs.map((h) => ({ key: `child:${h.id}`, label: `Heir: ${h.name}` })),
                     ...campaign.slaves.map((s) => ({ key: `slave:${s.id}`, label: `Slave: ${s.name}` })),
                   ];
+                  const equipOptionsWithGear = equipOptions.map((option) => {
+                    const separator = option.key.indexOf(':');
+                    const kind = option.key.slice(0, separator);
+                    const id = option.key.slice(separator + 1);
+                    const fitted = arenaWeaponForFighter(campaign, kind, id);
+                    return fitted
+                      ? { ...option, label: `${option.label} — ${fitted.name}` }
+                      : option;
+                  });
                   return ARENA_WEAPONS.map((w) => {
                     const owned = (campaign.arenaArmory ?? []).includes(w.id);
                     const target = arenaEquipTargets[w.id] ?? equipOptions[0]?.key ?? '';
@@ -5169,7 +5178,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                               aria-label={`Fighter to equip with ${w.name}`}
                               className="max-w-[150px] rounded border border-[#4A3E33] bg-[#0D0B10] px-1 py-1 text-[9px] text-[#C6BAA6]"
                             >
-                              {equipOptions.map((option) => (
+                              {equipOptionsWithGear.map((option) => (
                                 <option key={option.key} value={option.key}>
                                   {option.label}
                                 </option>
@@ -5188,6 +5197,47 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     );
                   });
                 })()}
+              </div>
+              {/* Wave 28 — what is fitted to whom, so the armory shows its work. */}
+              <div
+                data-testid="arena-armory-fitted"
+                className="rounded border border-[#2F2822] bg-[#0D0B10] px-2 py-1.5 space-y-1"
+              >
+                <span className="font-mono-num text-[9px] uppercase tracking-widest text-[#8E8476]">
+                  Currently fitted
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {Object.entries(campaign.arenaWeaponLoadouts ?? {}).map(([key, weaponId]) => {
+                    const gear = ARENA_WEAPONS.find((w) => w.id === weaponId);
+                    const [kind, ...rest] = key.split(':');
+                    const id = rest.join(':');
+                    const owner =
+                      kind === 'beast'
+                        ? campaign.pets.find((p) => p.id === id)?.name ?? id
+                        : kind === 'child'
+                          ? campaign.dynasty.heirs.find((h) => h.id === id)?.name ?? id
+                          : kind === 'spouse'
+                            ? campaign.dynasty.spouseName ?? id
+                            : kind === 'slave'
+                              ? campaign.slaves.find((s) => s.id === id)?.name ?? id
+                              : id;
+                    return (
+                      <span
+                        key={key}
+                        data-testid={`arena-fitted-${key}`}
+                        className="inline-flex items-center gap-1 rounded border border-[#3B322B] bg-[#121016] px-1.5 py-0.5 font-mono-num text-[9px] text-[#C6BAA6]"
+                      >
+                        <strong className="text-[#F5DBA0]">{owner}</strong>
+                        <span className="text-[#8E8476]">· {gear?.name ?? weaponId}</span>
+                      </span>
+                    );
+                  })}
+                  {Object.keys(campaign.arenaWeaponLoadouts ?? {}).length === 0 && (
+                    <span className="font-mono-num text-[9px] text-[#8E8476]">
+                      No arena gear fitted yet.
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </section>

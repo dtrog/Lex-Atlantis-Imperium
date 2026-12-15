@@ -9,7 +9,7 @@
  * The legacy spectacle value (`30 + 8 × combos`) stays a floor, so the Imperator
  * demand threshold (`minSpectacle ≤ 30`) remains satisfiable on any victory.
  */
-import { arenaWeaponForFighter } from './arenaGear';
+import { arenaGearSummaryForCombat } from './arenaGear';
 import { buildCombatOutcome } from './combatEngine';
 import { crowdVerdict, deriveCrowd } from './crowdMoodEngine';
 import { getImperatorMood, type ImperatorMood } from './imperatorTemperament';
@@ -149,10 +149,18 @@ export function gradeBout(input: BoutNarrativeInput): SpectacleGrade {
 
   const legacy = Math.min(100, 30 + combos * 8);
 
-  const weapon = card
-    ? arenaWeaponForFighter(campaign, card.fighter.kind, card.fighter.id)
-    : undefined;
-  const spectacleGearBonus = Math.min(8, Math.floor((weapon?.spectacleBonus ?? 0) / 4));
+  // Wave 28: gear worn by every house unit on the card counts — not only a
+  // single spectator fighter. `spectacleBonus` is read at half weight, the
+  // explicit `infamyBonus` at full, and any comical/humiliating piece adds 2.
+  const gear = arenaGearSummaryForCombat(campaign, combat, card);
+  const gearSpectacle = clamp(
+    Math.round(gear.spectacleBonus / 2) +
+      Math.min(10, gear.infamyBonus) +
+      (gear.comical > 0 ? 2 : 0) +
+      (gear.humiliation > 0 ? 2 : 0),
+    0,
+    20
+  );
 
   const weighted = clamp(
     Math.round(
@@ -161,7 +169,7 @@ export function gradeBout(input: BoutNarrativeInput): SpectacleGrade {
         Math.min(20, crowd.peakFervor / 5) +
         Math.min(15, crowd.bloodlust / 6) +
         Math.min(10, (input.interventions ?? []).length * 2) +
-        (spectacleGearBonus ? 8 : 0) +
+        gearSpectacle +
         (combat.spectacleVerdict === 'slay' ? 6 : 0) -
         (turnsTaken > 12 ? 6 : 0)
     ),

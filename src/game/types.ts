@@ -2152,6 +2152,14 @@ export interface TacticalAdvice {
   suggestedBuffLabel: string;
 }
 
+/** Wave 28: the arena gear the house fielded, summarised for settlement. */
+export interface CombatGearSummary {
+  spectacle: number;
+  infamy: number;
+  comical: boolean;
+  humiliation: boolean;
+}
+
 export interface CombatOutcome {
   victory: boolean;
   nationId: string;
@@ -2184,6 +2192,8 @@ export interface CombatOutcome {
    * purse paid can never disagree. Absent on legacy and non-arena outcomes.
    */
   crowdDemand?: CrowdDemand;
+  /** The arena gear worn by the fielded house units (Wave 28). Transient. */
+  gear?: CombatGearSummary;
   /** Ludus Magni card metadata (Wave 6); absent on legacy/non-season cards. */
   arenaOpponent?: ArenaOpponent;
   arenaStipulation?: ArenaStipulationId;

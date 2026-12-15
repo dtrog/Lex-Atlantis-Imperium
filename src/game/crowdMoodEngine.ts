@@ -14,10 +14,12 @@ import type {
   BoutCrowdVerdictId,
   BoutNarrativeInput,
   CampaignState,
+  CombatState,
   CombatVisualEvent,
   SpectacleInterventionKind,
   SpectatorBout,
 } from './types';
+import { arenaGearSummaryForCombat } from './arenaGear';
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
@@ -102,14 +104,30 @@ function normalizeCrowd(crowd: BoutCrowd): BoutCrowd {
  * Seat the crowd: the campaign's durable fervor/boredom seed the meter, and the
  * card's reputation seeds bloodlust. Mid-bout reloads re-derive from here.
  */
-export function createCrowd(campaign: CampaignState, card?: SpectatorBout): BoutCrowd {
+export function createCrowd(
+  campaign: CampaignState,
+  card?: SpectatorBout,
+  combat?: CombatState | null
+): BoutCrowd {
   const record = campaign.arenaRecord;
-  const fervor = clamp(Math.round(25 + (record?.crowdFervor ?? 0) / 4), 0, 100);
+  let fervor = clamp(Math.round(25 + (record?.crowdFervor ?? 0) / 4), 0, 100);
   const seededBoredom = Math.round(record?.crowdBoredom ?? 0) + (card ? CARD_BOREDOM[card.category] ?? 0 : 0);
-  const bloodlust = card ? CARD_BLOODLUST[card.category] ?? 0 : 0;
+  let boredom = clamp(seededBoredom, 0, 100);
+  let bloodlust = card ? CARD_BLOODLUST[card.category] ?? 0 : 0;
+  // Wave 28: worn arena gear warms the tiers before the first blow. Comical
+  // pieces add fervor (and cut a little boredom), humiliation rigs add
+  // bloodlust, and infamy adds a small fervor bump on top.
+  if (combat) {
+    const gear = arenaGearSummaryForCombat(campaign, combat, card);
+    if (gear.unitCount > 0) {
+      fervor = clamp(fervor + Math.min(10, gear.comical * 4 + Math.min(6, gear.infamyBonus)), 0, 100);
+      boredom = clamp(boredom - Math.min(4, gear.comical * 2), 0, 100);
+      bloodlust = clamp(bloodlust + Math.min(8, gear.humiliation * 4), 0, 100);
+    }
+  }
   return normalizeCrowd({
     fervor,
-    boredom: clamp(seededBoredom, 0, 100),
+    boredom,
     bloodlust,
     peakFervor: fervor,
     verdict: 'watchful',
@@ -230,7 +248,7 @@ export function crowdAfterIntervention(
  * events or no ledger return the seeded crowd and never throw.
  */
 export function deriveCrowd(input: BoutNarrativeInput): BoutCrowd {
-  let crowd = createCrowd(input.campaign, input.card);
+  let crowd = createCrowd(input.campaign, input.card, input.combat);
   for (const event of input.events ?? []) {
     crowd = stepCrowd(crowd, event, { card: input.card });
   }

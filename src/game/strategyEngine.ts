@@ -3230,6 +3230,9 @@ function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome):
       crowdFervor: clamp(record.crowdFervor + (demandPayout?.fervor ?? 0), 0, 100),
       arenaFame: clamp(record.arenaFame + (demandPayout?.fame ?? 0), 0, 100),
       crowdBoredom: clamp(record.crowdBoredom + (demandPayout?.boredom ?? 0), 0, 100),
+      // Wave 28: a card fought in humiliation rigs is booked as one more
+      // humiliation. Legacy outcomes (no `gear`) leave the counter untouched.
+      humiliations: record.humiliations + (outcome.gear?.humiliation === true ? 1 : 0),
       lastBouts: [bout, ...record.lastBouts].slice(0, ARENA_BOUT_LEDGER_CAP),
     },
   };

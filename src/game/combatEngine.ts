@@ -9,7 +9,7 @@ import { getActiveOfficeBonuses } from './polityEngine';
 import { deriveAgentSpecialization } from './swarmEngine';
 import { getFighterCombatStats, FighterKind } from './fighterProgression';
 import { beastAppearance } from './beastLabEngine';
-import { arenaWeaponForFighter } from './arenaGear';
+import { arenaGearSummaryForCombat, arenaWeaponForFighter } from './arenaGear';
 import { circuitPurseBonus } from './arenaCircuitEngine';
 import { createCrowdDemand, evaluateCrowdDemand } from './crowdDemand';
 import {
@@ -3018,6 +3018,11 @@ export function buildCombatOutcome(state: CombatState, campaign: CampaignState):
       : crowdDemandMet
         ? crowdDemand.rewardDinarii
         : 0;
+  // Wave 28: summarise the arena gear worn by the house's fielded units so
+  // settlement can credit the humiliation ledger.
+  const gearSummary = isArena
+    ? arenaGearSummaryForCombat(campaign, state, state.spectatorBout)
+    : null;
 
   return {
     victory,
@@ -3039,6 +3044,16 @@ export function buildCombatOutcome(state: CombatState, campaign: CampaignState):
     // The full demand rides along so settlement pays exactly the rewards the
     // verdict card displayed — it is never folded into `dinariiEarned`.
     ...(crowdDemand && isArena ? { crowdDemand } : {}),
+    ...(gearSummary && gearSummary.unitCount > 0
+      ? {
+          gear: {
+            spectacle: gearSummary.spectacleBonus,
+            infamy: gearSummary.infamyBonus,
+            comical: gearSummary.comical > 0,
+            humiliation: gearSummary.humiliation > 0,
+          },
+        }
+      : {}),
     // Wave 6: the Ludus Magni card metadata rides with the outcome so
     // settlement (still only in strategyEngine) can record the season bout.
     ...(state.arenaOpponent ? { arenaOpponent: state.arenaOpponent } : {}),

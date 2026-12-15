@@ -10735,4 +10735,100 @@ export function registerTests(register) {
       await driver.clearErrorsAndAssertClean('LA-30');
     },
   });
+
+  register({
+    id: 'LA-31',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Arena Armory gear is fitted, shown in the armory list and worn by the gladiator in the arena show',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+
+      // Seed the active beast with a comical armory fitting in the autosave.
+      let seeded = 'not seeded';
+      for (let attempt = 0; attempt < 25 && seeded !== 'ok'; attempt += 1) {
+        seeded = await driver.cdp.evaluate(() => {
+          const key = 'lex_atlantis_imperium_slots_v2';
+          const raw = localStorage.getItem(key);
+          if (!raw) return 'no archive';
+          const archive = JSON.parse(raw);
+          const campaign = archive?.autosave?.payload?.campaign;
+          if (!campaign) return 'no autosave campaign';
+          const petId = campaign.activePetId || campaign.pets?.find((p) => p.tamed)?.id;
+          if (!petId) return 'no active pet to fit';
+          campaign.arenaArmory = Array.from(
+            new Set([...(campaign.arenaArmory || []), 'rubber_chicken'])
+          );
+          campaign.arenaWeaponLoadouts = {
+            ...(campaign.arenaWeaponLoadouts || {}),
+            [`beast:${petId}`]: 'rubber_chicken',
+          };
+          localStorage.setItem(key, JSON.stringify(archive));
+          return 'ok';
+        });
+        if (seeded !== 'ok') await sleep(200);
+      }
+      assert.equal(
+        seeded,
+        'ok',
+        `the armory fitting must be seeded into the autosave (got: ${seeded})`
+      );
+
+      await loadAutosaveThroughSaveDialog(driver, 'LA-31');
+      await sleep(250);
+      await dismissTransientModals(driver);
+
+      await driver.clickNavTab(/^(Polity|Vetting.*)$/i);
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-armory-fitted"]')),
+        5000,
+        40,
+        'LA-31: Currently fitted panel did not render in the armory'
+      );
+      const armory = await driver.cdp.evaluate(() => {
+        const fitted = document.querySelector('[data-testid="arena-armory-fitted"]');
+        return {
+          text: (fitted?.textContent || '').replace(/\s+/g, ' ').trim(),
+          chip: Boolean(document.querySelector('[data-testid^="arena-fitted-beast:"]')),
+        };
+      });
+      assert.ok(
+        armory.text.includes('Ceremonial Rubber Chicken'),
+        `LA-31: the armory list should name the fitted gear (got: ${armory.text.slice(0, 120)})`
+      );
+      assert.equal(armory.chip, true, 'LA-31: a per-fighter fitted chip should render');
+
+      // Enter the arena show and read the fighter rail.
+      await driver.clickSelector('[data-testid="arena-gladiator-games-btn"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-fighter-rail"]')),
+        9000,
+        40,
+        'LA-31: arena fighter rail did not render'
+      );
+      const rail = await driver.cdp.evaluate(() => {
+        const cards = Array.from(
+          document.querySelectorAll('[data-testid="arena-fighter-card"]')
+        ).map((el) => ({
+          unitId: el.getAttribute('data-unit-id') || '',
+          weapon: el.getAttribute('data-weapon') || '',
+          gear: el.getAttribute('data-gear') || '',
+          text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
+        }));
+        return { cards };
+      });
+      const gearedCard = rail.cards.find((card) => card.gear === 'rubber_chicken');
+      assert.ok(gearedCard, `LA-31: a fighter card should carry data-gear="rubber_chicken" (${JSON.stringify(rail.cards.map((c) => [c.unitId, c.gear, c.weapon]))})`);
+      assert.ok(
+        /Ceremonial Rubber Chicken/i.test(gearedCard.weapon) ||
+          /Ceremonial Rubber Chicken/i.test(gearedCard.text),
+        `LA-31: the fighter should be labelled with the gear (got ${gearedCard.weapon})`
+      );
+
+      await driver.clearErrorsAndAssertClean('LA-31');
+    },
+  });
 }

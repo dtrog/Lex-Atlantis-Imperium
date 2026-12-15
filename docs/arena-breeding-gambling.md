@@ -330,6 +330,22 @@ Money buys an edge on the sand as well as a joke at its expense. **Polity → Ar
 - **Combat & spectacle:** a fighter's fitted `attackBonus` (positive or negative) is applied to their unit in `CombatArena3D` — including own-roster spectacle cards, the active beast, an armed slave, a battle ally, and contracted professionals — while `spectacleBonus` is a market/comedy value, not bonus damage. The humiliation rigs (pacifier, diaper, pram) trade killing power for the crowd's contempt; the collar, crown, and manacles add a little steel along with the shame. A beast fitting applies whether the same animal enters as `beast:<id>` or `hybrid:<id>`.
 - **Ludi Cursus:** `attackBonus` becomes raw pace and `spectacleBonus` becomes comedy, while any `humiliation` gear adds `20` humiliation (and comical tags feed the **Comedy** market). The negative-attack humiliation rigs (pacifier, diaper, pram) slow a racer; the positive-attack rigs (collar `+3`, crown `+2`, manacles `+1`) speed it up while adding humiliation.
 
+### Worn, Seen, Felt — how arena gear actually works (Wave 28)
+
+The fitted gear is read from the fielded **house units** of the bout (`arenaWeaponForUnit`: `pet_<beastId>` → `beast:<id>`, `slave_<id>` → slave, `ally_<id>` → consort or heir), so it matters on every arena card and tactical gladiator fight — not only on a single-fighter cinematic card.
+
+| Where the gear lands | Rule |
+| :--- | :--- |
+| **Attack** | `attackBonus` is already folded into the unit's attack stat when the encounter is built (beast, slave, consort/heir, battle ally, contracted professional; a beast fitting covers its `hybrid:<id>` entry too) |
+| **Spectacle grade** | `gearSpectacle = clamp(round(Σ spectacleBonus / 2) + min(10, Σ infamyBonus) + (any comical ? 2 : 0) + (any humiliation ? 2 : 0), 0, 20)` is added to the weighted grade — every fielded house unit counts |
+| **Crowd seed** | before the first blow: `fervor + min(10, comical × 4 + min(6, infamy))`, `boredom − min(4, comical × 2)`, `bloodlust + min(8, humiliation × 4)` |
+| **Humiliation ledger** | a settled arena card that fielded any humiliation gear adds `+1` to `arenaRecord.humiliations` (legacy outcomes with no gear summary are untouched) |
+| **Show text** | the fighter rail's weapon line carries the gear's name and `data-gear="<id>"`; the live show's combat log and the tactical squad cards read the same gear name (e.g. *Ceremonial Rubber Chicken* instead of *Claws & Barding*) |
+
+**On the gladiator.** Weapon-shaped gear replaces the weapon mesh: *Arena Gladius* → sword, *Retiarius Trident & Net* → trident (+ a net coil), *Dacian Falx* → axe, *Venatio Goad* → goad staff, *Caestus* → iron gauntlets on both fists, *Rubber Chicken* → a yellow rubber chicken in the right hand, *Pacifier Scepter* → a gold scepter with a glowing teal guard and pink bulb. The rest add their own prop meshes parented to animated rig parts: *Man-Dress* (lavender stola skirt with frilled hem), *Diaper of Imperial Shame* (padded white diaper with gold waistband), *Gilded Pram of the Fallen* (a wheeled gilded pram beside the fighter), *Obedience Collar* (dark collar with cyan studs), *Crown of Thorns* (barbed rust circlet), *Gilded Manacles* (gold shackles on both wrists) and *Laurel of the Dominator* (golden laurel with a gem). Props are named `arena_gear_<id>` (so they are attached once), follow the rig animation, and are shown on beasts as well as humanoids.
+
+**Visible in the armory.** The equip dropdown shows each fighter's current fitting (`Beast: Brutus — Ceremonial Rubber Chicken`), and the **Currently fitted** panel (`arena-armory-fitted`, chips `arena-fitted-<kind:id>`) lists every loadout at a glance; an empty armory says *No arena gear fitted yet.*
+
 ![The Imperial Menagerie — War-Stock Behind Iron](../src/assets/images/lore_menagerie.jpg)
 
 ---

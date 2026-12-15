@@ -36,6 +36,7 @@ import { resolveElementalCombo } from './combatEngine';
 import { COMBAT_ABILITIES } from './data';
 import { WAGER_LIMITS } from './arenaWager';
 import { hashString } from './beastLabEngine';
+import { arenaWeaponForUnit } from './arenaGear';
 
 /** Fixed simulation substep. */
 export const ARENA_SHOW_STEP_MS = 50;
@@ -457,9 +458,14 @@ function humanoidKeyFor(unit: CombatUnit): string | null {
  * total: corrupt stats never throw, and every style is one of the eight union
  * values.
  */
-export function buildArenaShowFighterState(unit: CombatUnit): ArenaShowFighterState {
+export function buildArenaShowFighterState(
+  unit: CombatUnit,
+  campaign?: CampaignState
+): ArenaShowFighterState {
   const abilities = damagingAbilitiesFor(unit);
   const abilityElement = abilities.map((ability) => ability.element).find((element) => element !== 'physical');
+  // Wave 28: fitted arena gear renames the fighter's weapon in the rail and log.
+  const arenaGear = campaign ? arenaWeaponForUnit(campaign, unit.id) : undefined;
 
   if (isBeastUnit(unit)) {
     return {
@@ -475,7 +481,7 @@ export function buildArenaShowFighterState(unit: CombatUnit): ArenaShowFighterSt
       stunnedMs: 0,
       hasteMs: 0,
       damageMultiplier: 1,
-      weaponLabel: beastWeaponLabel(unit),
+      weaponLabel: arenaGear?.name ?? beastWeaponLabel(unit),
     };
   }
 
@@ -505,7 +511,7 @@ export function buildArenaShowFighterState(unit: CombatUnit): ArenaShowFighterSt
     stunnedMs: 0,
     hasteMs: 0,
     damageMultiplier: 1,
-    weaponLabel: profile.weapon,
+    weaponLabel: arenaGear?.name ?? profile.weapon,
   };
 }
 
@@ -693,7 +699,7 @@ export function startArenaShow(combat: CombatState, _campaign: CampaignState): C
 
   const fighters: Record<string, ArenaShowFighterState> = {};
   for (const unit of units) {
-    if (isLiving(unit)) fighters[unit.id] = buildArenaShowFighterState(unit);
+    if (isLiving(unit)) fighters[unit.id] = buildArenaShowFighterState(unit, _campaign);
   }
 
   const hazards: ArenaShowHazard[] = [];
@@ -880,7 +886,7 @@ export function advanceArenaShow(
   for (const unit of units) {
     const hasPrevious = Object.prototype.hasOwnProperty.call(previousFighters, unit.id);
     if (!hasPrevious && !(finiteOr(unit.hp, 0) > 0)) continue;
-    const template = buildArenaShowFighterState(unit);
+    const template = buildArenaShowFighterState(unit, campaign);
     fighters[unit.id] = normalizeFighter(hasPrevious ? previousFighters[unit.id] : undefined, template);
   }
 

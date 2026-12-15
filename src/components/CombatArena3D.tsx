@@ -74,6 +74,8 @@ import { challengeStakeLabel, challengeTargetLabel } from '../game/championCourt
 import { arenaStipulationById } from '../game/arenaStipulations';
 import { worldDispatchById } from '../game/livingWorld/model';
 import { arenaEnvoys } from '../game/arenaDiplomacy';
+import { arenaGearWeaponKind, arenaWeaponForUnit } from '../game/arenaGear';
+import { attachArenaGear } from './scene3d/arenaGearProps';
 import {
   ARENA_SHOW_LIVE_BET_OPEN_CAP,
   ARENA_SHOW_LIVE_BET_STAKES,
@@ -510,6 +512,7 @@ interface WeaponLoadout {
   weapon: RigWeaponKind;
   shield: boolean;
   label: string;
+  gearId?: string;
 }
 
 const WEAPON_LABELS: Record<RigWeaponKind, string> = {
@@ -565,7 +568,17 @@ function resolveHumanoidWeaponLoadout(
 }
 
 function resolveUnitLoadout(unit: CombatUnit, campaign: CampaignState): WeaponLoadout {
+  const gear = arenaWeaponForUnit(campaign, unit.id);
+  const gearOverride = gear ? (arenaGearWeaponKind(gear.id) as RigWeaponKind | null) : null;
   if (isBeastCombatUnit(unit)) {
+    if (gear) {
+      return {
+        weapon: (gearOverride ?? 'none') as RigWeaponKind,
+        shield: false,
+        label: gear.name,
+        gearId: gear.id,
+      };
+    }
     return {
       weapon: 'none',
       shield: false,
@@ -576,6 +589,17 @@ function resolveUnitLoadout(unit: CombatUnit, campaign: CampaignState): WeaponLo
     return { weapon: 'halberd', shield: true, label: 'Siege Poleaxe & Scutum' };
   }
   const { weapon, shield } = resolveHumanoidWeaponLoadout(unit, campaign);
+  if (gear) {
+    const gearedWeapon = (gearOverride ?? weapon) as RigWeaponKind;
+    const gearedShield = gearOverride === 'none' ? false : shield;
+    return {
+      weapon: gearedWeapon,
+      shield: gearedShield,
+      label:
+        gearedShield && gearedWeapon !== 'none' ? `${gear.name} & Scutum` : gear.name,
+      gearId: gear.id,
+    };
+  }
   const base = WEAPON_LABELS[weapon];
   return {
     weapon,
@@ -646,6 +670,10 @@ function buildCombatUnitRig(
 ): { rig: ArticulatedActorRig; isBeast: boolean } {
   const castShadow = !isSoftwareGl;
   const receiveShadow = !isSoftwareGl;
+  const arenaGear = arenaWeaponForUnit(campaign, unit.id);
+  const arenaGearKind = arenaGear
+    ? (arenaGearWeaponKind(arenaGear.id) as RigWeaponKind | null)
+    : null;
 
   if (isBeastCombatUnit(unit)) {
     const archetype = resolveBeastArchetype(unit);
@@ -667,6 +695,7 @@ function buildCombatUnitRig(
       castShadow,
       receiveShadow,
     });
+    if (arenaGear) attachArenaGear(rig, arenaGear);
     return { rig, isBeast: true };
   }
 
@@ -736,10 +765,13 @@ function buildCombatUnitRig(
     weaponScale: 1.3,
     weaponGlow: 1.15,
     shieldAccent: unit.faction === 'player' ? 0x3ee8d2 : 0xd4a44a,
+    // Wave 28 — a fitted arena weapon replaces the default weapon mesh.
+    ...(arenaGearKind ? { weaponKind: arenaGearKind } : {}),
     castShadow,
     receiveShadow,
   });
 
+  if (arenaGear) attachArenaGear(rig, arenaGear);
   return { rig, isBeast: false };
 }
 
@@ -4295,7 +4327,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                   unit.maxHp > 0
                     ? Math.max(0, Math.min(100, (unit.hp / unit.maxHp) * 100))
                     : 0;
+                const railGear = arenaWeaponForUnit(campaign, unit.id);
                 const weaponLabel =
+                  railGear?.name ??
                   fighterState?.weaponLabel ??
                   (unit.beastArchetype ? 'Claws & Barding' : 'Gladius & Scutum');
                 const portrait = resolvePortraitForUnit(unit, campaign);
@@ -4316,6 +4350,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     data-hp={unit.hp}
                     data-max-hp={unit.maxHp}
                     data-weapon={weaponLabel}
+                    data-gear={railGear?.id ?? 'none'}
                     className={`shrink-0 w-[170px] rounded border px-2 py-1.5 ${sideRing} ${
                       fallen ? 'opacity-60' : ''
                     }`}
@@ -4955,6 +4990,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     data-unit-name={u.name}
                     data-unit-faction="player"
                     data-weapon={loadout.weapon}
+                    data-gear={loadout.gearId ?? 'none'}
                     data-shield={loadout.shield ? 'true' : 'false'}
                     disabled={!isControllable}
                     onClick={() => isControllable && selectUnit(u.id)}
@@ -5041,6 +5077,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                       <span
                         data-testid={`combat-loadout-${u.id}`}
                         data-weapon={loadout.weapon}
+                    data-gear={loadout.gearId ?? 'none'}
                         data-shield={loadout.shield ? 'true' : 'false'}
                         title="Equipped weapon and shield"
                         className={`inline-flex w-fit items-center gap-1 rounded border px-1.5 py-0.5 font-mono-num text-[9px] uppercase tracking-wide ${
@@ -5335,6 +5372,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                       data-unit-name={e.name}
                       data-unit-faction="enemy"
                       data-weapon={loadout.weapon}
+                    data-gear={loadout.gearId ?? 'none'}
                       data-shield={loadout.shield ? 'true' : 'false'}
                       data-inspected={inspectedEnemyId === e.id}
                       onClick={(event) =>
@@ -5402,6 +5440,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                             <span
                               data-testid={`combat-loadout-${e.id}`}
                               data-weapon={loadout.weapon}
+                    data-gear={loadout.gearId ?? 'none'}
                               data-shield={loadout.shield ? 'true' : 'false'}
                               title="Equipped weapon and shield"
                               className={`px-1 rounded border font-mono-num text-[9px] uppercase tracking-wide ${

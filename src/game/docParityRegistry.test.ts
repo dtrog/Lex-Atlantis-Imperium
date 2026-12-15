@@ -61,6 +61,12 @@ import { PRAGMATIC_TITHE_RATE } from './titheEngine';
 import { WORLD_LIMITS, WORLD_STAGE_RANK } from './livingWorld/model';
 import { CHAMPION_BOOST, challengeStakeEffect } from './championCourt';
 import {
+  ARENA_GEAR_WEAPON_KIND,
+  arenaGearSummaryForCombat,
+  arenaWeaponForUnit,
+} from './arenaGear';
+import { createCrowd } from './crowdMoodEngine';
+import {
   ARENA_DIPLOMACY_DELTAS,
   ARENA_DIPLOMACY_TRIUMPH_SPECTACLE,
   ARENA_DIPLOMACY_WIN_SPECTACLE,
@@ -6810,6 +6816,55 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       /case 'envoy_letter':[\s\S]{0,220}delta: -3/,
       'a lapsed envoy letter costs -3 standing'
     );
+  },
+  'arena-gear-worn-seen': (doc) => {
+    const base = createInitialCampaign({
+      name: 'Valerius Corvus',
+      gender: 'male',
+      roleId: 'arbitrator',
+      companionId: 'sentinel',
+      sigilId: 'aquila',
+      traitIds: ['silver_tongued', 'ascetic_jurist'],
+    });
+    const geared = {
+      ...base,
+      arenaArmory: ['rubber_chicken' as const],
+      arenaWeaponLoadouts: { 'beast:beast_molossian_hound': 'rubber_chicken' as const },
+    };
+    const plainCombat = createCombatEncounter(base.nations[0], 'gladiator_games', base);
+    const gearedCombat = createCombatEncounter(geared.nations[0], 'gladiator_games', geared);
+    assert.equal(arenaWeaponForUnit(geared, 'pet_beast_molossian_hound')?.id, 'rubber_chicken');
+    const summary = arenaGearSummaryForCombat(geared, gearedCombat);
+    assert.equal(summary.comical, 1);
+    assert.equal(summary.spectacleBonus, 18);
+    assert.equal(arenaGearSummaryForCombat(base, plainCombat).unitCount, 0, 'no gear, no summary');
+    const plainCrowd = createCrowd(geared);
+    const gearedCrowd = createCrowd(geared, undefined, gearedCombat);
+    assert.equal(gearedCrowd.fervor, plainCrowd.fervor + 4, 'comical gear warms the crowd');
+    assert.equal(gearedCrowd.boredom, Math.max(0, plainCrowd.boredom - 2));
+    assert.equal(ARENA_GEAR_WEAPON_KIND.rubber_chicken, 'none');
+    assert.equal(ARENA_GEAR_WEAPON_KIND.trident_net, 'trident');
+    assert.equal(ARENA_GEAR_WEAPON_KIND.falx, 'axe');
+    assert.equal(ARENA_GEAR_WEAPON_KIND.man_dress, null);
+    const grade = source('src/game/spectacleGrade.ts');
+    assert.match(grade, /Math\.round\(gear\.spectacleBonus \/ 2\)/);
+    assert.match(grade, /Math\.min\(10, gear\.infamyBonus\)/);
+    assert.match(grade, /\(gear\.comical > 0 \? 2 : 0\)/);
+    assert.match(grade, /\(gear\.humiliation > 0 \? 2 : 0\)/);
+    assert.match(grade, /0,\s*\n?\s*20\s*\n?\s*\);/);
+    assert.match(source('src/game/crowdMoodEngine.ts'), /Math\.min\(10, gear\.comical \* 4 \+ Math\.min\(6, gear\.infamyBonus\)\)/);
+    assert.match(source('src/game/crowdMoodEngine.ts'), /Math\.min\(8, gear\.humiliation \* 4\)/);
+    assert.match(
+      source('src/game/strategyEngine.ts'),
+      /humiliations: record\.humiliations \+ \(outcome\.gear\?\.humiliation === true \? 1 : 0\)/
+    );
+    assert.match(source('src/components/CombatArena3D.tsx'), /attachArenaGear\(rig, arenaGear\)/);
+    assert.match(source('src/components/CombatArena3D.tsx'), /data-gear=\{railGear\?\.id \?\? 'none'\}/);
+    assert.match(source('src/game/arenaShow.ts'), /arenaGear\?\.name \?\? beastWeaponLabel\(unit\)/);
+    assert.match(source('src/game/arenaGear.ts'), /ARENA_GEAR_WEAPON_KIND/);
+    assert.match(source('src/components/scene3d/arenaGearProps.ts'), /const GEAR_PREFIX = 'arena_gear_'/);
+    assert.match(source('src/components/PolityView.tsx'), /data-testid="arena-armory-fitted"/);
+    assert.match(doc, /Worn, Seen, Felt — how arena gear actually works \(Wave 28\)/);
   },
 
   'race-favor-wave26': (doc) => {
