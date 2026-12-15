@@ -1,0 +1,324 @@
+{
+  "timestamp": "2026-12-15T12:32:02.608Z",
+  "swiftshader": true,
+  "totalDurationMs": 790207,
+  "total": 30,
+  "passed": 30,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 30,
+      "passed": 30,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 30,
+      "passed": 30,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-01",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Gladiator Games opens a watch-only real-time show: fighter rail, live book, auto clock, crowd HUD and a wager placeable before the first fall",
+      "status": "passed",
+      "durationMs": 25094,
+      "error": null
+    },
+    {
+      "id": "LA-02",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Advancing cycles generates a dispatch; the inbox opens and resolves a response",
+      "status": "passed",
+      "durationMs": 15413,
+      "error": null
+    },
+    {
+      "id": "LA-03",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Champion's Court: an accepted arena challenge brands the named champion and shows the banner",
+      "status": "passed",
+      "durationMs": 19847,
+      "error": null
+    },
+    {
+      "id": "LA-04",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Ludus Magni board at hegemon: proclaim, four rivals, patron cards, scoring text and no narrow-viewport overflow",
+      "status": "passed",
+      "durationMs": 17298,
+      "error": null
+    },
+    {
+      "id": "LA-05",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Ludus Magni: patron card launches a stipulated rival bout; terminal-victory autosave settles onto the board once",
+      "status": "passed",
+      "durationMs": 60501,
+      "error": null
+    },
+    {
+      "id": "LA-06",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "The Live Book: choose side + stake, ticket appears and persists in the autosave, then settles on the next fall",
+      "status": "passed",
+      "durationMs": 74008,
+      "error": null
+    },
+    {
+      "id": "LA-07",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Fight Plan: choose before the first fall, persisted to the autosave, the Action camera is armed, and the first fall seals all four plans",
+      "status": "passed",
+      "durationMs": 27711,
+      "error": null
+    },
+    {
+      "id": "LA-08",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 10: Mob Momentum reads as a numeric strip; a seeded quick fall triggers Crowd Surge with the Action-view pill, and the dedicated Imperator clean shot hides the pill but keeps the strip",
+      "status": "passed",
+      "durationMs": 27365,
+      "error": null
+    },
+    {
+      "id": "LA-09",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 11: Focus on the Sand folds every mounted briefing panel with display:none, scrolls the show to the top, lifts the stage into one 1440x900 screen, and restores the briefing on toggle-off",
+      "status": "passed",
+      "durationMs": 24794,
+      "error": null
+    },
+    {
+      "id": "LA-10",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 12/14: Eight Callings panel — 8 cards / 16 offers with office badges, purse badges and tier-0 hints; baseline disabled reasons, seeded roster enables every offer, Breeder stud trade pays DA, raises standing to 8 and locks for the cycle",
+      "status": "passed",
+      "durationMs": 22724,
+      "error": null
+    },
+    {
+      "id": "LA-11",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 12: Eight Callings — the Slaver spectacle launches the real Ludi Servorum arena show (Fight Plan + Live Book, no End Turn) and autosaves the live bout and +12 calling standing",
+      "status": "passed",
+      "durationMs": 19377,
+      "error": null
+    },
+    {
+      "id": "LA-12",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 13: Calling rank boons — the panel shows tier-1/2/3 boon lines and a tier-0 unlock hint, and a standing-30 Slaver spectacle applies the rounded +8% house attack (25 vs 23) while the Murmillo stays at 14 and standing records at 42",
+      "status": "passed",
+      "durationMs": 20163,
+      "error": null
+    },
+    {
+      "id": "LA-13",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 14: Office callings panel — eight cards in order with Doctrinal Office badges, full-width mount below both Arena columns, all 16 offers armed by the seeded roster, Executioner Deterrence Fee and Chemist Tincture Batch pay DA, raise standing to 8, lock the cycle, spend exactly 20 energy and preserve every carrier",
+      "status": "passed",
+      "durationMs": 16551,
+      "error": null
+    },
+    {
+      "id": "LA-14",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 14: Executioner office spectacle — seeded standing 30 unlocks Deterrence tier 1, Supplicium Gallinaceum stages the real poultry_spectacle show, pauses live and autosaves standing 42 with cockerel attacks 7→6 and the Battle-Fed Rooster 10→9",
+      "status": "passed",
+      "durationMs": 19280,
+      "error": null
+    },
+    {
+      "id": "LA-15",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 14: Libitinarius office spectacle — seeded standing 60 unlocks Grave Tithe tier 2, Ludi Asyli stages the real ludi_asyli show, pauses live and autosaves standing 72 with enemy maxHp 30→25 and 44→37 (hp clamped, attack unchanged)",
+      "status": "passed",
+      "durationMs": 20896,
+      "error": null
+    },
+    {
+      "id": "LA-16",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 14: Calling trade subject selector — the Slaver card lists both seeded auction lots (default cheapest first), choosing the non-default lot re-previewes payout/detail, trading consumes only the chosen slave and leaves the default, standing 0→8 and the autosave matches; Chemist and single-subject cards render no selector",
+      "status": "passed",
+      "durationMs": 16269,
+      "error": null
+    },
+    {
+      "id": "LA-17",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 15: Calling spectacle subject selector — the Executioner lists the asylum inmate then the prisoner, choosing the war captive re-previews the title and launches the Supplicium Gallinaceum with exactly that prisoner (not the default inmate), autosaves Executioner standing 12 / 1 spectacle / lastSpectacleCycle and leaves the inmate on the roster; 0/1-subject cards and the baseline render no spectacle selector",
+      "status": "passed",
+      "durationMs": 22581,
+      "error": null
+    },
+    {
+      "id": "LA-18",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 16/18: the Doctrinal Office Practica accordion opens the held Eugenicist by default and collapses the four unheld offices (OFFICE REQUIRED + disabled protocols); a Legion practice on the chosen tier-1 slave autosaves −60 DA / −15 energy, tier 2, might +3, resilience +3, health −10, Legion Strain and lastCycle.eugenicist === cycle, locks the three Eugenicist protocols for the cycle, appends the advisory NOTED Chancery audit, and turns that slave into a selectable tier-2 Ludi Monstrorum subject for the Eugenicist and Breeder callings",
+      "status": "passed",
+      "durationMs": 14587,
+      "error": null
+    },
+    {
+      "id": "LA-19",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 16/18: Psychiatrist Conditioning on the chosen of two inmates autosaves −10 DA, psyche 42→37, unchanged criminal record, feral state, an advisory FLAGGED Chancery audit that leaves markusDispleasure at 20 and lastCycle.psychiatrist === cycle; the Psychiatrist calling stages the Ludi Asyli with that inmate and autosaves ally_bout_<inmate> at attack 11 (base 9 + max(2, round(15%))), maxHp/hp 31 (34 − round(10%)) while enemies stay 30/30/44 HP and attack 13, spectatorBout.fighter.id === inmate, and Psychiatrist standing 12 / 1 spectacle",
+      "status": "passed",
+      "durationMs": 20410,
+      "error": null
+    },
+    {
+      "id": "LA-20",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 17: Ludus Magni defaults to a compact next-action board (details wrapper hidden with zero layout), the toggle reveals/re-hides rivals, patron cards and honours via a real pointer click, and Arena Circuit is a closed native <details> that opens to reveal its text",
+      "status": "passed",
+      "durationMs": 16562,
+      "error": null
+    },
+    {
+      "id": "LA-21",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 17: the compact board's arena-quick-stage button names the first stageable patron, launches the real patron-card arena show for that same request id, pauses it, and the autosave records theater combat + a live arenaShow + the request staged",
+      "status": "passed",
+      "durationMs": 23325,
+      "error": null
+    },
+    {
+      "id": "LA-22",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 17: the 3D World shows the Doctrinal Offices landmark and five office chips (held Eugenicist marked, palace selected by default); office chips swap the dossier (held vs Not currently held + office-required wording), the Eugenicist dossier's Open Office Practica action lands on Polity → Arena with the OfficePractica panel and the office held, and the WebGL offices canvas is non-blank",
+      "status": "passed",
+      "durationMs": 23426,
+      "error": null
+    },
+    {
+      "id": "LA-23",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 18: the held Eugenicist accordion opens by default and the other four stay collapsed; toggling Chemist opens its body and loaded banner art; every office banner and the Chancery Audit strip use loaded Wave 18 art; seeded with Markus in power the strip reports data-markus-in-power=\"true\" and all 15 protocols carry their verdict stamp; a FLAGGED Venator practice on the tier-1 slave costs 60 DA / 15 energy, autosaves the Venator Strain at tier 2, raises markusDispleasure 20→22 without an immediate levy, ends markusBriefing with the exact FLAGGED audit sentence, and locks the Eugenicist cycle (Wave 22: cycle 1 marks Venator, so the in-power Purse appends its sentence and pays +10 DA → net −50 DA)",
+      "status": "passed",
+      "durationMs": 18109,
+      "error": null
+    },
+    {
+      "id": "LA-24",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 19: Arena quick nav has four working jump targets; the callings accordion defaults to the first ready calling (the Beastmaster on the fresh roster, not the first Breeder card), hides non-default bodies while keeping headers/standing/status chips and the offer buttons mounted, single-opens, closes all on re-click, reveals the intro only from the closed about details, and a ready Chemist trade still executes from the opened body",
+      "status": "passed",
+      "durationMs": 21172,
+      "error": null
+    },
+    {
+      "id": "LA-25",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 20: Servitude shows the granary balance and a red shortfall, Buy Grain turns 40 DA into 25 grain (status, toast and autosave agree), and a real cycle adds working-slave field yield before charging upkeep",
+      "status": "passed",
+      "durationMs": 24725,
+      "error": null
+    },
+    {
+      "id": "LA-26",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 21: the Servitude Ration policy buttons retier the three-slave pen (working full, idle full, idle reduced) with no health change; per-slave rows show Eats/tends and update with the policy; All reduced / Workers full · idle reduced / Full rations persist through autosave; the limit buttons (Eat More on full, Eat Less on reduced, Work Harder at 100) are disabled and a click on each does not change health twice",
+      "status": "passed",
+      "durationMs": 25833,
+      "error": null
+    },
+    {
+      "id": "LA-27",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 22: the six loaded crests render in the Office Practica (five accordion-header crests, the Chancery crest inside the audit strip), the in-power Purse copy and round protocol chips mark each cycle-1 docket protocol with 'His purse · +10 DA', the audit verdict pills are rounded-full, and the 3D World replaces the office dossier crest when the selected office changes while the offices canvas stays non-blank",
+      "status": "passed",
+      "durationMs": 61372,
+      "error": null
+    },
+    {
+      "id": "LA-28",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 24: care is once per cycle — Rehabilitate on a feral inmate pays only +2 ethics (was +6), psyche +30, criminal record −15, returns psychState steady and stamps lastCareCycle; the button then disables with the exact reason title and a forced DOM click changes nothing; one real cycle re-enables it; the held Libitinarius card alone shows 15 aether pips with 14 filled and reads '281/300 aether · 19 free · Study up to +20'",
+      "status": "passed",
+      "durationMs": 30426,
+      "error": null
+    },
+    {
+      "id": "LA-29",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "The World in the Stands: the arena seats up to three named foreign envoys",
+      "status": "passed",
+      "durationMs": 23257,
+      "error": null
+    },
+    {
+      "id": "LA-30",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 26: the held Executioner's Office Practica sentence preview prices Rooster Farce live — +72 DA at intel 20, then +160 DA after choosing the intel-100 prisoner — and mounts only inside the Executioner card",
+      "status": "passed",
+      "durationMs": 15646,
+      "error": null
+    }
+  ]
+}

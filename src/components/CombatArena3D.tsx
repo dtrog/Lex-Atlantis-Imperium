@@ -4480,51 +4480,60 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               <>
                 <div className={`absolute left-1/2 -translate-x-1/2 pointer-events-none w-full max-w-3xl px-4 space-y-1 z-10 md:pr-80 ${combat.spectacle ? 'top-3' : 'top-14'} ${stageHudHidden ? 'invisible' : ''}`}>
                   {combat.spectacle && (
-                    <div data-testid="arena-stage-bill" className="space-y-1">
-                      <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1.5 font-mono-num text-[11px] text-[#C6BAA6] text-center">
+                    <div
+                      data-testid="arena-stage-bill"
+                      className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded border border-[#3B322B] bg-[#0B0A0C]/85 px-3 py-1 text-center font-mono-num text-[10px] leading-tight"
+                    >
+                      <span className="text-[#C6BAA6]">
                         {showHeading} · {showFighterLine}
-                      </div>
-                      <div className="bg-[#0B0A0C]/80 border border-[#473A2B] rounded px-3 py-1 text-center">
-                        <div className="font-mono-num text-[10px] text-[#E6C7F5]">
-                          {spectacleCard?.crowd ||
-                            (arenaShow ? 'The crowd settles in — the sand will decide.' : '')}
-                        </div>
-                        <div className="font-mono-num text-[10px] text-[#D4A44A] mt-0.5">
-                          {spectacleImperatorLine}
-                        </div>
-                      </div>
+                      </span>
+                      <span aria-hidden="true" className="text-[#5E5548]">·</span>
+                      <span className="text-[#E6C7F5]">
+                        {spectacleCard?.crowd ||
+                          (arenaShow ? 'The crowd settles in — the sand will decide.' : '')}
+                      </span>
+                      <span aria-hidden="true" className="text-[#5E5548]">·</span>
+                      <span className="text-[#D4A44A]">{spectacleImperatorLine}</span>
                     </div>
                   )}
-                  {/* The mob's live meter: three counters, a verdict and a quote */}
+                  {/* The mob's live meter, folded onto one slim line: verdict, the
+                      three counters and the quote. Same test id, data attributes
+                      and copy as before — only the layout is compact so the
+                      Action view shows the arena instead of three stacked boxes. */}
                   <div
                     data-testid="crowd-meter"
                     data-fervor={crowd.fervor}
                     data-boredom={crowd.boredom}
                     data-bloodlust={crowd.bloodlust}
                     data-verdict={crowdView.id}
-                    className="bg-[#0B0A0C]/82 border border-[#2B241E] rounded px-3 py-1.5 space-y-1 text-left"
+                    className="rounded border border-[#2B241E] bg-[#0B0A0C]/82 px-3 py-1 text-left"
                   >
-                    <div className="flex items-center justify-between font-mono-num text-[10px] uppercase tracking-wider">
-                      <span className="text-[#F5DBA0]">The Mob · {crowdView.label}</span>
-                      <span className="text-[#8E8476] normal-case tracking-normal truncate max-w-[60%]">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono-num text-[10px] uppercase tracking-wider">
+                      <span className="shrink-0 text-[#F5DBA0]">The Mob · {crowdView.label}</span>
+                      <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                        {(
+                          [
+                            ['fervor', crowd.fervor, '#D4A44A'],
+                            ['boredom', crowd.boredom, '#8E8476'],
+                            ['bloodlust', crowd.bloodlust, '#B83232'],
+                          ] as Array<[string, number, string]>
+                        ).map(([label, value, color]) => (
+                          <span key={label} className="inline-flex items-center gap-1">
+                            <span className="text-[9px] text-[#A39887] uppercase">{label}</span>
+                            <span className="inline-block h-1 w-12 overflow-hidden rounded bg-[#17141C]">
+                              <span
+                                className="block h-full"
+                                style={{ width: `${value}%`, backgroundColor: color }}
+                              />
+                            </span>
+                            <span className="w-5 text-right text-[9px] text-[#C6BAA6]">{value}</span>
+                          </span>
+                        ))}
+                      </span>
+                      <span className="ml-auto max-w-[45%] truncate normal-case tracking-normal text-[#8E8476]">
                         {crowdView.line}
                       </span>
                     </div>
-                    {(
-                      [
-                        ['fervor', crowd.fervor, '#D4A44A'],
-                        ['boredom', crowd.boredom, '#8E8476'],
-                        ['bloodlust', crowd.bloodlust, '#B83232'],
-                      ] as Array<[string, number, string]>
-                    ).map(([label, value, color]) => (
-                      <div key={label} className="flex items-center gap-1.5">
-                        <span className="font-mono-num text-[9px] w-14 text-[#A39887] uppercase">{label}</span>
-                        <div className="flex-1 h-1 bg-[#17141C] rounded overflow-hidden">
-                          <div className="h-full" style={{ width: `${value}%`, backgroundColor: color }} />
-                        </div>
-                        <span className="font-mono-num text-[9px] w-6 text-right text-[#C6BAA6]">{value}</span>
-                      </div>
-                    ))}
                   </div>
                   {/* Wave 10 — the stage Crowd Surge pill. Only while the surge
                       is live and the stage HUD is showing (Action/Close/Top/
