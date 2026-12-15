@@ -238,6 +238,9 @@ test('race mood is recorded and exotic bets settle', () => {
   const resolved = resolveRace(first.state).state.lastRace!;
   assert.equal(resolved.bets?.length, 2);
   assert.ok(resolved.bets?.every((b) => typeof b.won === 'boolean'));
+  assert.ok(resolved.awards?.mostHumiliatedName);
+  assert.ok(resolved.awards?.funniestName);
+  assert.ok('firstCasualtyName' in (resolved.awards ?? {}));
 });
 
 test('dead racers and self-sabotage are rejected; a race resolves once', () => {

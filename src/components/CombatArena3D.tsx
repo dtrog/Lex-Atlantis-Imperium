@@ -2321,38 +2321,43 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   useEffect(() => {
     const previous = lastStadiumPhaseRef.current;
     lastStadiumPhaseRef.current = combat.phase;
-    if (combat.phase === 'victory' && previous !== 'victory') {
-      sceneRef.current?.stadium.triggerVictoryPulse();
+    const victoryDecided = combat.phase === 'victory' && previous !== 'victory';
+    const defeatDecided = combat.phase === 'defeat' && previous !== 'defeat';
+    if (!victoryDecided && !defeatDecided) return;
+    const tableau = sceneRef.current;
+    if (victoryDecided) {
+      tableau?.stadium.triggerVictoryPulse();
       // The victory laurel shower: rose and gold petals drift down over the sand.
-      sceneRef.current?.stadium.triggerLaurelShower?.();
+      tableau?.stadium.triggerLaurelShower?.();
       // The crowd's own ovation: one full ola lap rolls round the cavea.
-      sceneRef.current?.stadium.triggerCrowdWave?.();
-      // The Victory Tableau — the Action director pulls back from the last
-      // finisher close-up to a wide shot of the surviving house fighters, the
-      // roaring stands and the falling laurels. Only when the Action follow is
-      // armed: an explicit Close / Imperator / Crowd / Top / Cinematic shot
-      // keeps the framing the player chose.
-      const tableau = sceneRef.current;
-      if (tableau && directorFollowRef.current) {
-        let cx = 0;
-        let cz = 0;
-        let survivors = 0;
-        for (const actor of tableau.actors.values()) {
-          if (actor.defeatedAt) continue;
-          if (actor.rig.root.userData.faction !== 'player') continue;
-          cx += actor.rig.root.position.x;
-          cz += actor.rig.root.position.z;
-          survivors += 1;
-        }
-        if (survivors > 0) {
-          cx /= survivors;
-          cz /= survivors;
-          finisherCamRef.current = 0;
-          tableau.desiredTarget.set(cx, 1.35, cz);
-          tableau.desiredCamPos.set(cx, 6.4, cz + 11.2);
-          tableau.desiredFov = 52;
-          tableau.cameraAnimating = true;
-        }
+      tableau?.stadium.triggerCrowdWave?.();
+    }
+    // The Victory / Defeat Tableau — the Action director pulls back from the
+    // last finisher close-up to a wide shot of the side that won the sand
+    // (house survivors on victory, enemy survivors on defeat). Only when the
+    // Action follow is armed: an explicit Close / Imperator / Crowd / Top /
+    // Cinematic shot keeps the framing the player chose. A defeat fires no
+    // laurels and no ovation lap — only the framing moves.
+    if (tableau && directorFollowRef.current) {
+      const winnerFaction = victoryDecided ? 'player' : 'enemy';
+      let cx = 0;
+      let cz = 0;
+      let survivors = 0;
+      for (const actor of tableau.actors.values()) {
+        if (actor.defeatedAt) continue;
+        if (actor.rig.root.userData.faction !== winnerFaction) continue;
+        cx += actor.rig.root.position.x;
+        cz += actor.rig.root.position.z;
+        survivors += 1;
+      }
+      if (survivors > 0) {
+        cx /= survivors;
+        cz /= survivors;
+        finisherCamRef.current = 0;
+        tableau.desiredTarget.set(cx, 1.35, cz);
+        tableau.desiredCamPos.set(cx, 6.4, cz + 11.2);
+        tableau.desiredFov = 52;
+        tableau.cameraAnimating = true;
       }
     }
   }, [combat.phase]);

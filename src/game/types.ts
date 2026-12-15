@@ -912,6 +912,15 @@ export interface RaceEvent {
   eulogies?: string[];
   /** The epithet the crowd chants at the sovereign, if earned. */
   crowdChant?: string;
+  /** Post-race crowd awards (most humiliated, first blood, loudest laugh). */
+  awards?: {
+    mostHumiliatedKey: string;
+    mostHumiliatedName: string;
+    firstCasualtyKey: string | null;
+    firstCasualtyName: string | null;
+    funniestKey: string;
+    funniestName: string;
+  };
 }
 
 export interface RaceRecord {

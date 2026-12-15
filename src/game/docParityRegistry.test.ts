@@ -191,6 +191,7 @@ import {
   chanceryAudit,
   chanceryAuditSuffix,
   chanceryChoiceProtocolId,
+  nextDocketCycle,
   normalizeOfficePractices,
   officePracticeView,
   performOfficePractice,
@@ -7641,7 +7642,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       assert.ok(office.includes(link), `the office owner guide links ${link}`);
     }
     assert.ok(office.includes('## XIV. Wave 26 — Fine Print & Favour'), 'the Wave 26 owner section exists');
-    assert.ok(office.includes('## XVI. Archival Provenance & Cross-References'), 'the provenance section is renumbered');
+    assert.ok(office.includes('## XVII. Archival Provenance & Cross-References'), 'the provenance section is renumbered');
     const documentation = source('DOCUMENTATION.md');
     for (const token of [
       'arenaFavorPrizeMultiplier',
@@ -7653,7 +7654,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     ]) {
       assert.ok(documentation.includes(token), `DOCUMENTATION.md restates ${JSON.stringify(token)}`);
     }
-    assert.ok(documentation.includes('**Doctrinal Office Practica (Waves 16–29)**'), 'the docs map header is current');
+    assert.ok(documentation.includes('**Doctrinal Office Practica (Waves 16–34)**'), 'the docs map header is current');
     const gameplay = source('docs/gameplay-complete-guide.md');
     for (const token of [
       'arenaFavorPrizeMultiplier(favor)',
@@ -7859,7 +7860,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
 
     // Doc: owner guide carries the section, helper contract, table and preview copy.
     assert.ok(doc.includes('## XV. Wave 29 — Asylum on the Sand'));
-    assert.ok(doc.includes('## XVI. Archival Provenance & Cross-References'));
+    assert.ok(doc.includes('## XVII. Archival Provenance & Cross-References'));
   },
 
   'wave-29-cross-links': () => {
@@ -7875,7 +7876,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     }
     const office = source('docs/office-practica.md');
     assert.ok(office.includes('## XV. Wave 29 — Asylum on the Sand'), 'the Wave 29 owner section exists');
-    assert.ok(office.includes('## XVI. Archival Provenance & Cross-References'), 'provenance follows at XVI');
+    assert.ok(office.includes('## XVII. Archival Provenance & Cross-References'), 'provenance follows at XVII');
     for (const link of [
       'docs/arena-breeding-gambling.md',
       'docs/arena-callings.md',
@@ -7892,7 +7893,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       'office-psych-arena-preview',
       'LUDI_ASYLI_FIGHTER_BASE = { hp: 34, attack: 9, shield: 0 } as const',
       'inmate-psych-state-<id>',
-      'Doctrinal Office Practica (Waves 16–29)',
+      'Doctrinal Office Practica (Waves 16–34)',
       'docs/office-practica.md',
       'docs/family-relationships.md',
     ]) {
@@ -7952,6 +7953,317 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       source('src/game/arenaDocParity.test.ts').includes('Wave 29 — Asylum on the Sand'),
       'arenaDocParity pins the Wave 29 arena paragraph'
     );
+  },
+
+  'office-practica-wave34-docket-ledger': (doc) => {
+    // Helper contract: floor the current cycle at 0 (non-finite/missing → 0) then advance one.
+    assert.equal(nextDocketCycle(0), 1);
+    assert.equal(nextDocketCycle(1), 2);
+    assert.equal(nextDocketCycle(2), 3);
+    assert.equal(nextDocketCycle(3), 4);
+    assert.equal(nextDocketCycle(2.9), 3, 'fractional cycles floor before advancing');
+    for (const corrupt of [
+      -0.5,
+      -1,
+      -7,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      undefined as unknown as number,
+    ]) {
+      assert.equal(nextDocketCycle(corrupt), 1, `corrupt cycle ${String(corrupt)} reads as 0 then advances to 1`);
+    }
+
+    const rotations: Record<string, string[]> = {
+      eugenicist: ['legion', 'venator', 'oracle'],
+      chemist: ['fury', 'serenity', 'clarity'],
+      psychiatrist: ['catharsis', 'aversion', 'conditioning'],
+      executioner: ['public_example', 'rooster_farce', 'quiet_mercy'],
+      libitinarius: ['pyre', 'grave', 'study'],
+    };
+    for (const officeId of OFFICE_PRACTICE_IDS) {
+      const ids = rotations[officeId];
+      for (const cycle of [-2, 0, 1, 2, 3, 4, 5.9, Number.NaN]) {
+        const current = chanceryChoiceProtocolId(officeId, cycle);
+        const next = chanceryChoiceProtocolId(officeId, nextDocketCycle(cycle));
+        const safe = Math.max(0, Math.floor(Number.isFinite(cycle) ? cycle : 0));
+        assert.equal(current, ids[safe % 3], `${officeId} cycle ${String(cycle)} current mark`);
+        assert.equal(next, ids[(safe + 1) % 3], `${officeId} cycle ${String(cycle)} next docket`);
+        assert.notEqual(next, current, `${officeId} cycle ${String(cycle)}: the next docket never repeats the current rite`);
+      }
+    }
+
+    // The view exposes the next protocol, but markedForPurse stays on the current cycle only.
+    const powered: CampaignState = practiceCampaign({
+      cycle: 1,
+      markusAttention: { tier: 4, noticeCount: 1, lastTutorCycle: 0, seenLineIds: [], takenOver: true },
+      markusDispleasure: 50,
+    });
+    for (const officeId of OFFICE_PRACTICE_IDS) {
+      const view = officePracticeView(powered, officeId);
+      const nextId = chanceryChoiceProtocolId(officeId, nextDocketCycle(powered.cycle));
+      assert.ok(view.protocols.some((p) => p.id === nextId), `${officeId}: the next docket resolves in view.protocols`);
+      assert.equal(
+        view.protocols.find((p) => p.id === nextId)!.markedForPurse,
+        false,
+        `${officeId}: the next docket is not marked for the purse`
+      );
+      assert.deepEqual(
+        view.protocols.filter((p) => p.markedForPurse).map((p) => p.id),
+        [chanceryChoiceProtocolId(officeId, powered.cycle)],
+        `${officeId}: only the current-cycle rite is marked in power`
+      );
+      const advisory = officePracticeView(practiceCampaign({ cycle: 1 }), officeId);
+      assert.ok(advisory.protocols.every((p) => p.markedForPurse === false), `${officeId}: no purse mark out of power`);
+      const ended = officePracticeView({ ...powered, endingReached: 'sovereign_leviathan' }, officeId);
+      assert.ok(ended.protocols.every((p) => p.markedForPurse === false), `${officeId}: endingReached clears the purse mark`);
+      assert.ok(
+        ended.protocols.some((p) => p.id === chanceryChoiceProtocolId(officeId, nextDocketCycle(powered.cycle))),
+        `${officeId}: the next docket still resolves after the ending`
+      );
+    }
+
+    // The purse still pays the current mark only: at cycle 0 the Chemist's fury pays, the next serenity does not.
+    assert.equal(chanceryChoiceProtocolId('chemist', 0), 'fury');
+    assert.equal(chanceryChoiceProtocolId('chemist', nextDocketCycle(0)), 'serenity');
+    const purseBase = practiceCampaign({
+      cycle: 0,
+      dinarii: 1000,
+      slaves: [callingSlave('w34_purse', { health: 61, chemistDoses: 1, psychState: 'serene' })],
+      markusAttention: { tier: 4, noticeCount: 1, lastTutorCycle: 0, seenLineIds: [], takenOver: true },
+      markusDispleasure: 50,
+    });
+    const currentRun = performOfficePractice(purseBase, 'chemist', 'fury', 'w34_purse');
+    assert.equal(currentRun.ok, true, currentRun.message);
+    assert.equal(
+      currentRun.state.dinarii - purseBase.dinarii,
+      CHANCERY_PURSE_DA,
+      'the current marked rite still pays the +10 DA purse'
+    );
+    assert.ok(currentRun.message.includes('The Chancery’s Purse: Fury Tincture was marked on this cycle’s docket.'));
+    const nextRun = performOfficePractice(purseBase, 'chemist', 'serenity', 'w34_purse');
+    assert.equal(nextRun.ok, true, nextRun.message);
+    assert.equal(nextRun.state.dinarii, purseBase.dinarii, 'performing the next cycle’s rite now pays nothing');
+    assert.equal(nextRun.message.includes('The Chancery’s Purse:'), false);
+
+    // The ledger metadata: Chemist and Eugenicist slave subjects only, detail strings unchanged.
+    const ledgerStats = { might: 9, agility: 4, intellect: 11, charisma: 6, cunning: 7, resilience: 8 };
+    const campaign: CampaignState = practiceCampaign({
+      slaves: [
+        callingSlave('w34_chem', { stats: ledgerStats, health: 61, chemistDoses: 1, psychState: 'serene', geneticTier: 2 }),
+        callingSlave('w34_eug', { stats: ledgerStats, health: 70.9, geneticTier: 2, chemistDoses: 5, psychState: 'feral' }),
+        callingSlave('w34_corrupt', { health: 50, chemistDoses: Number.NaN, geneticTier: Number.NaN }),
+        callingSlave('w34_over', { health: 55, chemistDoses: 5, geneticTier: 9 }),
+        callingSlave('w34_frac', { health: 57.9, chemistDoses: 1.9, geneticTier: 1.9 }),
+        callingSlave('w34_tier3', { health: 45, geneticTier: 3 }),
+        callingSlave('w34_nostats', { health: 33, stats: undefined as unknown as Slave['stats'] }),
+      ],
+      prisoners: [callingPrisoner('w34_prisoner', { psychState: 'devout' })],
+      asylumInmates: [callingInmate('w34_inmate', { enslaved: false })],
+      remains: [callingRemains('w34_remains')],
+    });
+    const chemist = officePracticeView(campaign, 'chemist');
+    const chemOpt = chemist.subjects.find((s) => s.id === 'w34_chem')!;
+    assert.deepEqual(chemOpt.stats, ledgerStats);
+    assert.equal(chemOpt.health, 61);
+    assert.equal(chemOpt.chemistDoses, 1);
+    assert.equal(chemOpt.psychState, 'serene');
+    assert.equal(chemOpt.geneticTier, undefined, 'Chemist subjects do not expose the Eugenicist tier');
+    assert.equal(chemOpt.detail, 'Health 61 · Serene — +8 shield · Dose 1/2');
+    assert.equal(chemist.subjects.find((s) => s.id === 'w34_corrupt')!.chemistDoses, 0);
+    assert.equal(
+      chemist.subjects.find((s) => s.id === 'w34_corrupt')!.detail,
+      'Health 50 · Steady — no arena effect · Dose 0/2'
+    );
+    assert.equal(chemist.subjects.find((s) => s.id === 'w34_over')!.chemistDoses, 2);
+    assert.equal(chemist.subjects.find((s) => s.id === 'w34_frac')!.chemistDoses, 1);
+    assert.equal(chemist.subjects.find((s) => s.id === 'w34_frac')!.health, 57);
+    const noStatsChem = chemist.subjects.find((s) => s.id === 'w34_nostats')!;
+    assert.equal(noStatsChem.stats, undefined);
+    assert.equal(noStatsChem.health, 33, 'health metadata survives a corrupt stat block');
+    assert.equal(noStatsChem.chemistDoses, 0);
+    assert.equal(noStatsChem.detail, 'Health 33 · Steady — no arena effect · Dose 0/2');
+    const prisonerOpt = chemist.subjects.find((s) => s.id === 'w34_prisoner')!;
+    assert.equal(prisonerOpt.detail, 'War captive · Devout — +15% max HP (min +2), +4 shield, −5% attack');
+    for (const field of ['stats', 'health', 'geneticTier', 'chemistDoses', 'psychState'] as const) {
+      assert.equal(prisonerOpt[field], undefined, `Chemist prisoner options carry no ${field} metadata`);
+    }
+
+    const eugenicist = officePracticeView(campaign, 'eugenicist');
+    const eugOpt = eugenicist.subjects.find((s) => s.id === 'w34_eug')!;
+    assert.deepEqual(eugOpt.stats, ledgerStats);
+    assert.equal(eugOpt.health, 70);
+    assert.equal(eugOpt.geneticTier, 2);
+    assert.equal(eugOpt.chemistDoses, undefined);
+    assert.equal(eugOpt.psychState, undefined);
+    assert.equal(eugOpt.detail, 'Splice tier 2 · health 70');
+    assert.equal(eugenicist.subjects.find((s) => s.id === 'w34_corrupt')!.geneticTier, 0);
+    assert.equal(eugenicist.subjects.find((s) => s.id === 'w34_frac')!.geneticTier, 1);
+    assert.equal(eugenicist.subjects.find((s) => s.id === 'w34_frac')!.health, 57);
+    assert.ok(!eugenicist.subjects.some((s) => s.id === 'w34_tier3'), 'tier 3 slaves stay ineligible');
+    assert.ok(!eugenicist.subjects.some((s) => s.id === 'w34_over'), 'over-cap tiers stay ineligible');
+    assert.equal(eugenicist.subjects.find((s) => s.id === 'w34_nostats')!.stats, undefined);
+    assert.equal(eugenicist.subjects.find((s) => s.id === 'w34_nostats')!.health, 33);
+
+    for (const officeId of ['psychiatrist', 'executioner', 'libitinarius'] as const) {
+      for (const subject of officePracticeView(campaign, officeId).subjects) {
+        for (const field of ['stats', 'health', 'geneticTier', 'chemistDoses', 'psychState'] as const) {
+          assert.equal(subject[field], undefined, `${officeId} subject ${subject.id} exposes no ${field} ledger metadata`);
+        }
+      }
+    }
+    const executionerOption = officePracticeView(campaign, 'executioner').subjects.find((s) => s.id === 'w34_prisoner')!;
+    assert.equal(executionerOption.intel, 20, 'Executioner intel metadata is untouched');
+    assert.equal(executionerOption.detail, 'war captive · intel 20');
+
+    // No save-field change: the helper and ledger are pure display reads.
+    const save = source('src/game/saveSystem.ts');
+    for (const token of ['nextDocketCycle', 'office-next-docket', 'office-subject-ledger', 'ledgerStat', 'hasSubjectLedger']) {
+      assert.equal(save.includes(token), false, `the save system carries no Wave 34 field (${token})`);
+    }
+    const office = source('src/game/officePractices.ts');
+    for (const token of [
+      'export function nextDocketCycle(cycle: unknown): number {',
+      'return Math.max(0, Math.floor(finite(cycle))) + 1;',
+      'stats?: CharacterStats;',
+      'health?: number;',
+      'geneticTier?: number;',
+      'chemistDoses?: number;',
+      'psychState?: PsychState;',
+      'stats: s.stats,',
+      'geneticTier: tier,',
+      'chemistDoses: clamp(Math.floor(finite(s.chemistDoses)), 0, 2),',
+      'psychState: psychStateOf(s.psychState),',
+    ]) {
+      assert.ok(office.includes(token), `officePractices must contain ${JSON.stringify(token)}`);
+    }
+
+    // The panel: exact collapsed next-docket markup and the Chemist/Eugenicist ledger.
+    const panel = source('src/components/OfficePracticesPanel.tsx');
+    for (const token of [
+      'nextDocketCycle,',
+      'const nextProtocolId = chanceryChoiceProtocolId(view.id, nextDocketCycle(campaign.cycle));',
+      'const nextProtocolName = view.protocols.find((p) => p.id === nextProtocolId)?.name;',
+      '{nextProtocolName ? (',
+      'data-testid={`office-next-docket-${view.id}`}',
+      'data-next-protocol={nextProtocolId}',
+      'title="Next cycle\'s marked rite (Chancery\'s Purse)."',
+      'Next docket · {nextProtocolName}',
+      'data-testid={`office-subject-ledger-${view.id}`}',
+      "view.id === 'chemist' || view.id === 'eugenicist'",
+      'MGT {ledgerStat(ledgerStats.might)} · AGI {ledgerStat(ledgerStats.agility)} · INT{\' \'}',
+      '{ledgerStat(ledgerStats.intellect)} · CHA {ledgerStat(ledgerStats.charisma)} · CUN{\' \'}',
+      '{ledgerStat(ledgerStats.cunning)} · RES {ledgerStat(ledgerStats.resilience)}',
+      '<span>health {ledgerHealthValue}</span>',
+      '<span>Dose {ledgerDoses}/2</span>',
+      '<span>{psychStateLabel(selectedSubject?.psychState)}</span>',
+      '<span>Splice tier {ledgerTier}/3</span>',
+      'function hasSubjectLedger(subject: OfficePracticeSubjectOption | undefined): boolean {',
+      'function ledgerStat(value: unknown): number {',
+      'Math.max(0, Math.min(12, Math.round(finiteNumber(value) ?? 0)))',
+      'Math.max(0, Math.min(100, Math.round(n)))',
+      'Math.max(0, Math.min(max, Math.floor(n)))',
+    ]) {
+      assert.ok(panel.includes(token), `OfficePracticesPanel must contain ${JSON.stringify(token)}`);
+    }
+    assert.equal(panel.split('data-testid={`office-next-docket-${view.id}`}').length - 1, 1, 'one next-docket line per office card');
+    assert.equal(panel.split('data-testid={`office-subject-ledger-${view.id}`}').length - 1, 1, 'one shared subject ledger in the card markup');
+
+    // Placement: the docket line is after the toggle button and before the hidden body.
+    const toggleStart = panel.indexOf('data-testid={`office-practice-toggle-${view.id}`}');
+    const toggleClose = panel.indexOf('</button>', toggleStart);
+    const docketStart = panel.indexOf('data-testid={`office-next-docket-${view.id}`}');
+    const bodyStart = panel.indexOf('id={`office-practice-body-${view.id}`}');
+    assert.ok(toggleStart > 0 && toggleClose > toggleStart, 'the accordion toggle button exists');
+    assert.ok(docketStart > toggleClose, 'the docket line follows the toggle button, not inside it');
+    assert.ok(docketStart < bodyStart, 'the docket line sits before the collapsible body so it stays visible while collapsed');
+    const body = panel.slice(bodyStart, panel.indexOf('</article>', bodyStart));
+    assert.ok(body.slice(0, 200).includes('hidden={!open}'), 'the body still carries hidden={!open}');
+    assert.equal(body.includes('office-next-docket-${view.id}'), false, 'the docket line is not inside the hidden body');
+    const docketBlockStart = panel.lastIndexOf('{nextProtocolName ? (', docketStart);
+    const docketBlock = panel.slice(docketBlockStart, panel.indexOf('</p>', docketStart) + 4);
+    assert.equal(docketBlock.includes('inPower'), false, 'the next docket is not gated on Markus power');
+    assert.equal(docketBlock.includes('endingReached'), false, 'the next docket is not gated on the ending');
+    assert.equal(docketBlock.includes('hidden='), false, 'the next docket is never hidden behind the collapse');
+    assert.equal(docketBlock.includes('markedForPurse'), false, 'the next docket never rewrites the current purse flag');
+
+    // Placement: the ledger is inside the body after the subject box and before previews/protocols.
+    const ledgerInBody = body.indexOf('office-subject-ledger-${view.id}');
+    assert.ok(ledgerInBody > 0, 'the ledger is inside the collapsible body');
+    const subjectBox = body.indexOf('{view.targetLabel}');
+    const psychPreview = body.indexOf('office-psych-arena-preview');
+    const executionerPreview = body.indexOf('office-executioner-preview');
+    const protocolGrid = body.indexOf('office-practice-${view.id}-${protocol.id}');
+    assert.ok(subjectBox > 0 && subjectBox < ledgerInBody, 'the ledger follows the subject box');
+    assert.ok(ledgerInBody < psychPreview, 'the ledger precedes the Psychiatrist preview');
+    assert.ok(ledgerInBody < executionerPreview, 'the ledger precedes the Executioner preview');
+    assert.ok(ledgerInBody < protocolGrid, 'the ledger precedes the protocol grid');
+
+    // Doc: the owner guide states the helper, the visibility, the metadata and the no-change promise.
+    for (const token of [
+      '## XVI. Wave 34 — The Docket & the Ledger',
+      '`nextDocketCycle(cycle)`',
+      '`max(0, floor(finite(cycle))) + 1`',
+      '`office-next-docket-<office>`',
+      '`data-next-protocol={nextProtocolId}`',
+      "`Next cycle's marked rite (Chancery's Purse).`",
+      '`Next docket · {nextProtocolName}`',
+      '`hidden={!open}`',
+      '`office-subject-ledger-<office>`',
+      '`MGT n · AGI n · INT n · CHA n · CUN n · RES n`',
+      '`health n`',
+      '`Dose n/2`',
+      '`Splice tier n/3`',
+      '## XVII. Archival Provenance & Cross-References',
+    ]) {
+      assert.ok(doc.includes(token), `docs/office-practica.md must include ${JSON.stringify(token)}`);
+    }
+  },
+
+  'wave-34-cross-links': () => {
+    for (const rel of ['DOCUMENTATION.md', 'docs/office-practica.md', 'docs/gameplay-complete-guide.md']) {
+      assert.ok(source(rel).includes('Wave 34'), `${rel} mentions Wave 34`);
+    }
+    const office = source('docs/office-practica.md');
+    assert.ok(office.includes('## XVI. Wave 34 — The Docket & the Ledger'), 'the Wave 34 owner section exists');
+    assert.ok(office.includes('## XVII. Archival Provenance & Cross-References'), 'provenance follows at XVII');
+    for (const link of ['docs/gameplay-complete-guide.md', 'DOCUMENTATION.md', 'docs/arena-breeding-gambling.md', 'docs/arena-callings.md']) {
+      assert.ok(office.includes(link), `the office owner guide links ${link}`);
+    }
+    assert.ok(office.includes('src/game/wave34DocketLedger.test.ts'), 'the office guide cites the Wave 34 unit suite');
+    const documentation = source('DOCUMENTATION.md');
+    for (const token of [
+      'Wave 34 — The Docket & the Ledger',
+      'nextDocketCycle(cycle)',
+      'office-next-docket-<office>',
+      'office-subject-ledger-<office>',
+      'data-next-protocol',
+      'markedForPurse',
+      'Doctrinal Office Practica (Waves 16–34)',
+      'docs/office-practica.md',
+      '§XVI',
+    ]) {
+      assert.ok(documentation.includes(token), `DOCUMENTATION.md restates ${JSON.stringify(token)}`);
+    }
+    const gameplay = source('docs/gameplay-complete-guide.md');
+    for (const token of [
+      'The Docket & the Ledger — office previews (Wave 34)',
+      'nextDocketCycle(cycle)',
+      'office-next-docket-<office>',
+      'office-subject-ledger-<office>',
+      'data-next-protocol',
+      'hidden={!open}',
+      'markedForPurse',
+      'Dose n/2',
+      'Splice tier n/3',
+      'docs/office-practica.md',
+      '§XVI',
+    ]) {
+      assert.ok(gameplay.includes(token), `the gameplay guide restates ${JSON.stringify(token)}`);
+    }
+    for (const id of ['office-practica-wave34-docket-ledger', 'wave-34-cross-links']) {
+      assert.ok(DOC_PARITY_REGISTRY.some((entry) => entry.id === id), `the registry carries ${id}`);
+    }
   },
 
 };

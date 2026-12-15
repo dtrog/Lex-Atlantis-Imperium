@@ -1,4 +1,4 @@
-# Doctrinal Office Practica — The Five Offices at Work (Waves 16–29)
+# Doctrinal Office Practica — The Five Offices at Work (Waves 16–34)
 
 > **Codex Classification:** Volumen XIV (*Anima Imperii*) · The Five Doctrinal Offices of the Sand, the Alembic, the Mind and the Grave
 > **Principium:** *"Officium tenet; opera facit."* — The office is held; the work is done.
@@ -22,7 +22,11 @@
 
 **Wave 26 at a glance.** (1) **Favour pays:** `arenaFavorPrizeMultiplier(favor)` (`raceEngine.ts`) is `1 + 0.05 × tier` with `tier = clamp(floor(clamp(finite(favor), −100, 200) / 25), −4, 8)` — `0–24` is ×1, `25` is +5%, `200` is +40%, `−100` is −20%, `NaN` is ×1. It multiplies **only the winning *Ludi Cursus* purse, before `Math.round`**; the losing prize and the post-race `round(imperatorScore / 10)` gain are untouched. A non-neutral win appends **`The Imperator’s favour lifts the purse by ${|tier| × 5}%.`** or **`The Imperator’s favour dims the purse by ${|tier| × 5}%.`** to `message` and `markusBriefing`; neutral winners keep `Race won.`. The Libitinarius's Grave (`imperatorArenaFavor +2`) finally pays off through the track. (2) **Rooster Farce:** `roosterFarcePurse(intel)` = `50 + Math.round(clamp(round(finite(intel, 20)), 0, 100) * 1.1)`, shared by the protocol branch and the new `intel?: number` on Executioner subject options; the card renders the live **`office-executioner-preview`** sentence. (3) **Chemist:** slave subject detail appends **` · Dose N/2`** (dose floored and clamped `0–2`); prisoners keep `War captive · <psych label>`. (4) **Psychiatrist calling:** Ludi Asyli spectacle subjects print **`psyche P · <psych-state label>`** via `psychStateLabel(stateOf(campaign, p.id))` — the **effective** arena state, so an enslaved inmate shows its `slave_asylum_<id>` twin's condition; Libitinarius keeps bare `psyche P`. No save shape changes; §XIV has the exact contract.
 
+> *Markus Vellus (Wave 34):* "In the thirty-fourth wave I hung the docket outside the door. No need to open the office to read what the Chancery will mark next cycle — and when the Chemist or the Eugenicist brings a slave before the bench, the ledger lays the true numbers on the table instead of one line of prose. The purse has not moved a denarius; only now you can see it coming."
+
 **Wave 29 at a glance.** (1) **One arithmetic for preview and sand:** `previewPsychArenaStats(state, base)` (exported from `officePractices.ts`) and `applySubjectPsychologyToEncounter` both run through the private `applyPsychStateToStatline(state, stats)`; the live helper's behaviour is preserved. (2) **The base is shared:** `combatEngine.ts` exports `LUDI_ASYLI_FIGHTER_BASE = { hp: 34, attack: 9, shield: 0 } as const`, and `boutStats.ludi_asyli` takes its `hp`/`attack` from it (the generated unit's shield stays `0`). (3) **The Psychiatrist's card prints it:** only the Psychiatrist renders `data-testid="office-psych-arena-preview"`, inside the collapsible office body after the subject box and before the protocol grid, from the **effective** state `stateOf(campaign, selectedSubject.id)`. (4) **The asylum card names the condition:** the Polity asylum line is `psyche {inmate.psyche} · {psychStateLabel(psychState)}` with `data-testid="inmate-psych-state-<id>"` and `data-psych-state={psychState}`, where `psychState = stateOf(campaign, inmate.id)` follows an enslaved inmate's `slave_asylum_<id>` twin. No new save field, no new gate, no engine rule change.
+
+**Wave 34 at a glance.** (1) **The next docket is readable while the card is shut:** every office card prints, after its toggle button and outside the `hidden={!open}` body, a line with the test id `office-next-docket-<office>` (template literal `office-next-docket-${view.id}`) and `data-next-protocol={nextProtocolId}` — title `Next cycle's marked rite (Chancery's Purse).`, text **`Next docket · {nextProtocolName}`** (e.g. `Next docket · Serenity Draught`). It is computed as `chanceryChoiceProtocolId(view.id, nextDocketCycle(campaign.cycle))` and resolved from `view.protocols`; `nextDocketCycle(cycle)` (new export) is `max(0, floor(finite(cycle))) + 1`, so `0 → 1`, `2.9 → 3` and corrupt/negative/missing cycles advance from `0` to `1`. It is deterministic, never gated by Markus's power or the ending, and display-only: the current `markedForPurse` flag and the `+10 DA` purse still read the **current** cycle. (2) **The Chemist and Eugenicist slaves get a ledger:** `OfficePracticeSubjectOption` gains optional `stats`, `health`, `geneticTier`, `chemistDoses` and `psychState`, populated only for Chemist and Eugenicist slave subjects. Inside the body, after the subject box and before the previews/protocol grid, the selected slave prints `office-subject-ledger-<office>` (template literal `office-subject-ledger-${view.id}`): `MGT n · AGI n · INT n · CHA n · CUN n · RES n`, `health n`, plus `Dose n/2` and the full psych-state label (Chemist) or `Splice tier n/3` (Eugenicist). Detail strings, eligibility, prisoners, the other three offices' options and every gameplay rule are unchanged; missing/corrupt values are sanitised and a missing stat block skips only the stat line. (3) **No gameplay or save change:** no field is added to the campaign or save, and no cost, protocol outcome, audit, purse, lock or `detail` string moves. §XVI has the exact contract; §XVII the provenance.
 
 ---
 
@@ -642,7 +646,84 @@ The arena-side summary lives in [`docs/arena-breeding-gambling.md`](arena-breedi
 
 ---
 
-## XVI. Archival Provenance & Cross-References
+## XVI. Wave 34 — The Docket & the Ledger
+
+> *Markus Vellus:* "In the thirty-fourth wave I hung the docket outside the door. No need to open the office to read what the Chancery will mark next cycle — and when the Chemist or the Eugenicist brings a slave before the bench, the ledger lays the true numbers on the table instead of one line of prose. The purse has not moved a denarius; only now you can see it coming."
+
+Wave 34 is a **legibility-only** pass: no protocol, cost, subject eligibility, protocol outcome, audit, purse, lock or save field changes. Two surfaces are extended — a **next-cycle docket line** on every office card that stays readable while the accordion is collapsed, and a **subject ledger** for the Chemist's and Eugenicist's selected slave.
+
+### 1. `nextDocketCycle(cycle)` — the coming rite's cycle
+
+`officePractices.ts` now exports:
+
+```ts
+export function nextDocketCycle(cycle: unknown): number {
+  return Math.max(0, Math.floor(finite(cycle))) + 1;
+}
+```
+
+- **Current cycle first, then advance.** The current cycle goes through the same `finite` fallback as the rest of the office engine: a finite number is floored and clamped at `0`; a missing, non-finite (`NaN`, `±Infinity`) or negative current cycle first reads as cycle `0`. **Then** one is added. So `0 → 1`, `1 → 2`, `2 → 3`, `3 → 4`, `2.9 → 3`, and every corrupt/negative/missing current cycle (`-0.5`, `-1`, `-7`, `NaN`, `±Infinity`, `undefined`) advances from the clamped `0` to **`1`** — it never collapses back onto the current cycle's rite.
+- **Rotation.** `chanceryChoiceProtocolId(officeId, cycle)` (Wave 22, unchanged) maps `Math.floor(Math.max(0, finite(cycle))) % 3` onto the office's three protocols. The coming docket is simply `chanceryChoiceProtocolId(officeId, nextDocketCycle(cycle))`, so it is always the next of the three and never equals the current cycle's mark:
+
+| Office | Cycle `0` → next | Cycle `1` → next | Cycle `2` → next | Cycle `3` → next |
+| :--- | :--- | :--- | :--- | :--- |
+| Eugenicist | `legion` → `venator` | `venator` → `oracle` | `oracle` → `legion` | `legion` → `venator` |
+| Chemist | `fury` → `serenity` | `serenity` → `clarity` | `clarity` → `fury` | `fury` → `serenity` |
+| Psychiatrist | `catharsis` → `aversion` | `aversion` → `conditioning` | `conditioning` → `catharsis` | `catharsis` → `aversion` |
+| Executioner | `public_example` → `rooster_farce` | `rooster_farce` → `quiet_mercy` | `quiet_mercy` → `public_example` | `public_example` → `rooster_farce` |
+| Libitinarius | `pyre` → `grave` | `grave` → `study` | `study` → `pyre` | `pyre` → `grave` |
+
+- **Unknown office.** `chanceryChoiceProtocolId` keeps returning `''` for an unknown office; the panel then finds no protocol name and renders no docket line (`{nextProtocolName ? … : null}`).
+- **Helper contract.** The panel imports `nextDocketCycle` from `officePractices.ts` and computes `const nextProtocolId = chanceryChoiceProtocolId(view.id, nextDocketCycle(campaign.cycle));` then `const nextProtocolName = view.protocols.find((p) => p.id === nextProtocolId)?.name;`. Both are pure reads of the engine view and the raw campaign cycle; nothing is persisted.
+
+### 2. The collapsed next-docket line
+
+In `OfficePracticesPanel.tsx`, each office `<article>` renders — **after the `office-practice-toggle-${view.id}` button and before the collapsible `office-practice-body-${view.id}` (`hidden={!open}`)** — a single paragraph:
+
+- test id `office-next-docket-<office>` (template literal `office-next-docket-${view.id}`) and `data-next-protocol={nextProtocolId}`;
+- `title="Next cycle's marked rite (Chancery's Purse)."`;
+- text **`Next docket · {nextProtocolName}`** (e.g. `Next docket · Serenity Draught`).
+
+Because the line sits outside the `hidden={!open}` body, the next docket is readable on a **collapsed** card; it is one line per office card, and the collapsed reason line still follows it. It is not gated on Markus: it renders identically in power and in advisory, with or without the ending. It never changes the current `markedForPurse` flag (still `chanceryChoiceProtocolId(id, safeCycle)` only while `inPower`), the `office-practice-purse-*` chip, or the `+10 DA` payment; performing the next cycle's rite **now** pays nothing. It adds no state, no callback and no save field.
+
+### 3. The Chemist/Eugenicist subject ledger
+
+**Engine API.** `OfficePracticeSubjectOption` gains five optional fields:
+
+```ts
+stats?: CharacterStats;   // the slave's actual stat block (Chemist and Eugenicist slaves)
+health?: number;          // floored current health
+geneticTier?: number;     // floored/clamped 0–3 (Eugenicist)
+chemistDoses?: number;    // floored/clamped 0–2 (Chemist)
+psychState?: PsychState;  // normalized state (Chemist)
+```
+
+They are populated **only** by `subjectOptions` for a Chemist slave (`stats`, `health`, `chemistDoses`, `psychState`) or a Eugenicist slave (`stats`, `health`, `geneticTier`). Chemist prisoners and every Psychiatrist/Executioner/Libitinarius subject carry none of the five; the Executioner's `intel` metadata is untouched. The existing `detail` strings do not change: Chemist slaves keep `Health H · <psych-state label> · Dose N/2`, Chemist prisoners keep `War captive · <psych-state label>`, and Eugenicist slaves keep `Splice tier N · health H`. Eligibility and roster order are untouched (a tier `3` slave remains ineligible for the Eugenicist). The `stats` field passes the slave's `stats` object through; it may be absent or corrupt, and the panel tolerates that.
+
+**Panel copy and placement.** For `view.id === 'chemist' || view.id === 'eugenicist'` and a selected subject with at least one ledger field (`hasSubjectLedger`), the collapsible body renders — **after the subject box and before the Psychiatrist/Executioner previews and the protocol grid** — one block with test id `office-subject-ledger-<office>` (template literal `office-subject-ledger-${view.id}`):
+
+- stat line: **`MGT n · AGI n · INT n · CHA n · CUN n · RES n`** (omitted only when `stats` is missing/corrupt — only this line is skipped);
+- health line: **`health n`** (omitted when the metadata health is not finite);
+- Chemist: **`Dose n/2`** and the full **`psychStateLabel(selectedSubject?.psychState)`** (e.g. `Steady — no arena effect`);
+- Eugenicist: **`Splice tier n/3`**.
+
+Because the block lives inside the `hidden={!open}` body, collapsing the office hides it; there is one shared ledger element (one test-id pattern) in the card markup, and the other three offices never render it. It reuses the muted `#C6BAA6` / `#0D0B10` palette and wraps on narrow cards.
+
+**Sanitisation (corrupt/missing data).** The panel's small pure helpers are `finiteNumber(value)` (a finite number or `undefined`), `ledgerStat(value)` = `Math.max(0, Math.min(12, Math.round(finiteNumber(value) ?? 0)))` (corrupt/missing stat → `0`), `ledgerHealth(value)` = `Math.max(0, Math.min(100, Math.round(n)))` or `undefined`, and `ledgerCount(value, max)` = `Math.floor` clamped to `0..max` or `undefined`. `hasSubjectLedger` is true only when the subject is present and carries `stats`, a finite `health`/`geneticTier`/`chemistDoses`, or a `psychState`. Missing `stats` skips only the stat line; missing health skips only the health line; a missing dose/tier in the Chemist/Eugenicist branch reads `0`. No corrupt value can throw or put `NaN` in the DOM.
+
+**Engine normalisation of the metadata.** The metadata is sanitised before it reaches the option, matching the detail strings: `health` is the floored finite health, `chemistDoses` is clamped and floored `0–2` (missing/`NaN`/negative → `0`, `2+` → `2`, fraction floored), `geneticTier` is clamped and floored `0–3` (tier `3` stays ineligible), and `psychState` is `psychStateOf(...)` (unknown → `steady`). The `stats` reference is passed through unchanged.
+
+### 4. No gameplay change — legacy and corrupt campaigns
+
+The current-cycle marks, the `+10 DA` purse, audit, costs, per-office cycle lock, subject eligibility and order, and every `detail` string are identical to Waves 22–29. No field is added to `CampaignState`, `Slave`, `Prisoner` or `AsylumInmate`; saves from before Wave 34 load unchanged. A legacy or corrupt `campaign.cycle` only affects what these read-only helpers show: `officePracticeView` keeps its own `safeCycle` for `markedForPurse` / `usedThisCycle`, while the next-docket line uses `nextDocketCycle` on the same raw cycle. The ledger is a snapshot of existing `stats` / `health` / `geneticTier` / `chemistDoses` / `psychState`; reading it never mutates the campaign and no new number is stored. `nextDocketCycle`, both test ids and the ledger copy do not gate, price, lock or pay any practice.
+
+### 5. Cross-links and verification
+
+The gameplay reference [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md) carries the Wave 34 bullet; the master directory [`DOCUMENTATION.md`](../DOCUMENTATION.md) lists the same tuple; the arena and callings guides continue to own the arena rules summarised here ([`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/arena-callings.md`](arena-callings.md)). **Unit coverage:** `src/game/wave34DocketLedger.test.ts` (7 tests: every-office rotation and corrupt cycles, the ledger metadata/details and missing-stat tolerance, the current-cycle purse marking/payout, the shared Psychiatrist preview, the collapsed docket source placement, the Chemist/Eugenicist ledger source, sanitisation and placement, and the protected existing marks/previews/aether pips). **Parity rows:** `office-practica-wave34-docket-ledger` and `wave-34-cross-links` in `src/game/docParityRegistry.ts` / `src/game/docParityRegistry.test.ts`.
+
+---
+
+## XVII. Archival Provenance & Cross-References
 
 | Concern | Source File |
 | :--- | :--- |
@@ -675,6 +756,9 @@ The arena-side summary lives in [`docs/arena-breeding-gambling.md`](arena-breedi
 | Wave 29 Ludi Asyli preview helper (`previewPsychArenaStats`, `PsychArenaStatline`, shared private `applyPsychStateToStatline`) and exported `LUDI_ASYLI_FIGHTER_BASE` | `src/game/officePractices.ts`, `src/game/combatEngine.ts` |
 | Wave 29 `office-psych-arena-preview` live Psychiatrist preview (only the psychiatrist card, inside the collapsible body) | `src/components/OfficePracticesPanel.tsx` |
 | Wave 29 effective asylum line `psyche {inmate.psyche} · {psychStateLabel(psychState)}` (`inmate-psych-state-<id>`, `data-psych-state`, `stateOf`) | `src/components/PolityView.tsx`, `src/game/officePractices.ts` |
-| Unit verification suites | `src/game/officePractices.test.ts`, `src/game/wave22Balance.test.ts`, `src/game/eugenicsGeneticsEngine.test.ts`, `src/game/officePracticesUi.test.ts`, `src/game/world3dOfficesUi.test.ts`, `src/game/benevolenceEngine.test.ts`, `src/game/tortureEngine.test.ts`, `src/game/wave24CareClarityUi.test.ts`, `src/game/wave26FinePrint.test.ts`, `src/game/wave29AsylumPreview.test.ts`, `src/game/docParityRegistry.test.ts`, `src/game/arenaDocParity.test.ts` |
+| Wave 34 `nextDocketCycle(cycle)` (`max(0, floor(finite(cycle))) + 1`), next-docket rotation via `chanceryChoiceProtocolId`, unchanged current-cycle `markedForPurse` and `+10 DA` purse | `src/game/officePractices.ts` (`nextDocketCycle`, `chanceryChoiceProtocolId`, `officePracticeView`, `performOfficePractice`) |
+| Wave 34 `OfficePracticeSubjectOption` ledger metadata (`stats`, `health`, `geneticTier`, `chemistDoses`, `psychState`) on Chemist/Eugenicist slave subjects only; unchanged `detail` strings | `src/game/officePractices.ts` (`OfficePracticeSubjectOption`, `subjectOptions`) |
+| Wave 34 `office-next-docket-<office>` collapsed docket line (`data-next-protocol`, title, `Next docket · <protocol name>`) and `office-subject-ledger-<office>` ledger (sanitised `MGT`/`AGI`/`INT`/`CHA`/`CUN`/`RES`, `health`, `Dose n/2` + psych label, `Splice tier n/3`) | `src/components/OfficePracticesPanel.tsx` |
+| Unit verification suites | `src/game/officePractices.test.ts`, `src/game/wave22Balance.test.ts`, `src/game/eugenicsGeneticsEngine.test.ts`, `src/game/officePracticesUi.test.ts`, `src/game/world3dOfficesUi.test.ts`, `src/game/benevolenceEngine.test.ts`, `src/game/tortureEngine.test.ts`, `src/game/wave24CareClarityUi.test.ts`, `src/game/wave26FinePrint.test.ts`, `src/game/wave29AsylumPreview.test.ts`, `src/game/wave34DocketLedger.test.ts`, `src/game/docParityRegistry.test.ts`, `src/game/arenaDocParity.test.ts` |
 
 - See also: [`docs/arena-callings.md`](arena-callings.md), [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/family-relationships.md`](family-relationships.md), [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/servitude-and-the-slaver.md`](servitude-and-the-slaver.md), [`docs/artwork-gallery.md`](artwork-gallery.md)

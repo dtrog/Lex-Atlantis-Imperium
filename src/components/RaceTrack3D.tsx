@@ -242,6 +242,7 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
     let resolveSent = false;
     let lastInterventionCount = initial.interventions.length;
     let lastHitAt = -1;
+    let finishFxDone = false;
 
     const render = (now: number) => {
       raf = requestAnimationFrame(render);
@@ -281,6 +282,24 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
         hazardSpouse.root.visible = false;
         hazardHumanoid.root.visible = false;
         ravens.visible = false;
+        if (!finishFxDone) {
+          finishFxDone = true;
+          const winner = racerRigs.find((r) => r.entrantKey === current.finish[0]);
+          if (winner) {
+            const origin = winner.rig.root.position.clone();
+            origin.y = 0.15;
+            vfx.spawnShockwaveRing({ position: origin, color: 0xd4a44a, maxRadius: 5.5, duration: 1.1 });
+            for (let c = 0; c < 3; c += 1) {
+              vfx.spawnHitBurst({
+                position: new THREE.Vector3(stage.finishX + 2 + c * 1.5, 1.6, -6 + c * 6),
+                color: 0xf5dba0,
+                count: 40,
+                speed: 4.2,
+                duration: 1.2,
+              });
+            }
+          }
+        }
         vfx.update(dt, false);
         renderer.render(scene, camera);
         return;
@@ -662,6 +681,22 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
                 <div className="rounded border border-[#3B322B] bg-[#15121A] px-2 py-1">Prize <span className="text-[#7CE0C9]">+{race.prizePaid} DA</span></div>
                 <div className="rounded border border-[#3B322B] bg-[#15121A] px-2 py-1">Wager <span className="text-[#F08E8E]">{race.wager} DA</span></div>
               </div>
+              {race.awards && (
+                <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                  <div className="rounded border border-[#3B322B] bg-[#15121A] px-2 py-1">
+                    <div className="font-mono-num text-[8px] uppercase tracking-wider text-[#C89B54]">Most Humiliated</div>
+                    <div className="text-[10px] text-[#F08E8E]">{race.awards.mostHumiliatedName}</div>
+                  </div>
+                  <div className="rounded border border-[#3B322B] bg-[#15121A] px-2 py-1">
+                    <div className="font-mono-num text-[8px] uppercase tracking-wider text-[#C89B54]">First Blood</div>
+                    <div className="text-[10px] text-[#F5DBA0]">{race.awards.firstCasualtyName ?? 'Nobody — a clean race'}</div>
+                  </div>
+                  <div className="rounded border border-[#3B322B] bg-[#15121A] px-2 py-1">
+                    <div className="font-mono-num text-[8px] uppercase tracking-wider text-[#C89B54]">Loudest Laugh</div>
+                    <div className="text-[10px] text-[#E6C7F5]">{race.awards.funniestName}</div>
+                  </div>
+                </div>
+              )}
               {race.eulogies && race.eulogies.length > 0 && (
                 <div className="mt-2 rounded border border-[#3B322B] bg-[#100D12] px-2 py-1.5">
                   <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#8B7B63]">The crowd remembers</div>

@@ -11540,4 +11540,553 @@ export function registerTests(register) {
       await driver.clearErrorsAndAssertClean('LA-35');
     },
   });
+
+  register({
+    id: 'LA-36',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 34: the Chemist and Eugenicist subject ledgers show the selected slave’s exact stats, health, dose/tier and state, and all five offices preview the next docket while collapsed',
+    async run(driver) {
+      const A = { id: 'e2e_wave34_chemist_a', name: 'Drusa (E2E Chemist)' };
+      const B = { id: 'e2e_wave34_chemist_b', name: 'Tiro (E2E Chemist)' };
+      const STATS_A = { might: 9, agility: 4, intellect: 11, charisma: 6, cunning: 7, resilience: 8 };
+      const STATS_B = { might: 2, agility: 10, intellect: 3, charisma: 12, cunning: 4, resilience: 6 };
+      const LINE_A = 'MGT 9 · AGI 4 · INT 11 · CHA 6 · CUN 7 · RES 8';
+      const LINE_B = 'MGT 2 · AGI 10 · INT 3 · CHA 12 · CUN 4 · RES 6';
+      const SERENE = 'Serene — +8 shield';
+      const FERAL = 'Feral — +15% attack (min +2), −10% max HP';
+      // Cycle 1 rotates every office to its second protocol; cycle 2 is the next docket.
+      const DOCKET = [
+        { id: 'eugenicist', marked: 'venator', next: 'oracle', nextName: 'Oracle Strain' },
+        { id: 'chemist', marked: 'serenity', next: 'clarity', nextName: 'Clarity Tonic' },
+        { id: 'psychiatrist', marked: 'aversion', next: 'conditioning', nextName: 'Conditioning' },
+        { id: 'executioner', marked: 'rooster_farce', next: 'quiet_mercy', nextName: 'Quiet Mercy' },
+        { id: 'libitinarius', marked: 'grave', next: 'study', nextName: 'Anatomical Study' },
+      ];
+
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      // Let the boot-time autosave debounce settle before rewriting its payload.
+      await sleep(900);
+      const seeded = await driver.cdp.evaluate(
+        (key, a, b, statsA, statsB) => {
+          const raw = localStorage.getItem(key);
+          if (!raw) return { ok: false, reason: 'no autosave archive' };
+          let archive;
+          try {
+            archive = JSON.parse(raw);
+          } catch {
+            return { ok: false, reason: 'autosave archive is not valid JSON' };
+          }
+          const payload = archive?.autosave?.payload;
+          const camp = payload?.campaign;
+          if (!camp) return { ok: false, reason: 'no campaign in the autosave' };
+          if (payload.combat) return { ok: false, reason: 'expected a non-combat autosave before seeding' };
+          const slave = (id, name, stats, health, doses, psychState, geneticTier) => ({
+            id,
+            name,
+            gender: 'male',
+            origin: 'Captive',
+            capturedCycle: 1,
+            stats,
+            working: false,
+            health,
+            workRate: 40,
+            rations: 'full',
+            psychState,
+            chemistDoses: doses,
+            geneticTier,
+          });
+          // Wave 34 fixture: cycle 1, Chemist held, two Chemist/Eugenicist-eligible
+          // slaves with known stats and different dose/tier/state values.
+          camp.cycle = 1;
+          camp.dinarii = Math.max(Number(camp.dinarii) || 0, 1000);
+          camp.energyStockpile = Math.max(Number(camp.energyStockpile) || 0, 100);
+          camp.currentOfficeId = 'chemist';
+          camp.unlockedOfficeIds = Array.from(
+            new Set([...(camp.unlockedOfficeIds || []), 'chemist', 'eugenicist'])
+          );
+          camp.slaves = [
+            slave(a.id, a.name, statsA, 61, 1, 'serene', 2),
+            slave(b.id, b.name, statsB, 74, 2, 'feral', 0),
+          ];
+          camp.prisoners = [];
+          camp.officePractices = { lastCycle: {} };
+          camp.markusTakeover = null;
+          if (camp.markusAttention) {
+            camp.markusAttention = { ...camp.markusAttention, takenOver: false };
+          }
+          localStorage.setItem(key, JSON.stringify(archive));
+          return {
+            ok: true,
+            cycle: camp.cycle,
+            currentOfficeId: camp.currentOfficeId,
+            slaves: camp.slaves.map((s) => ({
+              id: s.id,
+              health: s.health,
+              chemistDoses: s.chemistDoses,
+              geneticTier: s.geneticTier,
+              psychState: s.psychState,
+            })),
+          };
+        },
+        SAVE_STORAGE_KEY,
+        A,
+        B,
+        STATS_A,
+        STATS_B
+      );
+      assert.equal(seeded.ok, true, `LA-36: could not seed the Wave 34 autosave (${seeded.reason || ''})`);
+      assert.equal(seeded.cycle, 1, 'LA-36: the fixture should set the current cycle to 1');
+      assert.equal(seeded.currentOfficeId, 'chemist', 'LA-36: the Chemist office should be held');
+      assert.deepEqual(
+        seeded.slaves,
+        [
+          { id: A.id, health: 61, chemistDoses: 1, geneticTier: 2, psychState: 'serene' },
+          { id: B.id, health: 74, chemistDoses: 2, geneticTier: 0, psychState: 'feral' },
+        ],
+        'LA-36: the fixture should carry both slaves with their known stats/health/dose/tier/state'
+      );
+
+      await loadAutosaveThroughSaveDialog(driver, 'LA-36 office docket ledger');
+      await sleep(250);
+      await dismissTransientModals(driver);
+
+      await driver.clickNavTab(/^Polity$/i);
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="polity-subtab-arena"]')),
+        5000,
+        40,
+        'LA-36: Polity sub-tabs did not render'
+      );
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="office-practices"]')),
+        6000,
+        40,
+        'LA-36: the Doctrinal Office Practica panel did not mount under Polity → Arena'
+      );
+
+      const readSurface = () =>
+        driver.cdp.evaluate(() => {
+          const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+          const ids = ['eugenicist', 'chemist', 'psychiatrist', 'executioner', 'libitinarius'];
+          const cards = ids.map((id) => {
+            const card = document.querySelector(`article[data-office-practice="${id}"]`);
+            const body = document.querySelector(`#office-practice-body-${id}`);
+            const toggle = document.querySelector(`[data-testid="office-practice-toggle-${id}"]`);
+            const ledger = document.querySelector(`[data-testid="office-subject-ledger-${id}"]`);
+            const next = document.querySelector(`[data-testid="office-next-docket-${id}"]`);
+            const ledgerStats = ledger?.querySelector('span');
+            const ledgerRects = ledger ? ledger.getClientRects() : [];
+            const nextRects = next ? next.getClientRects() : [];
+            const nextRect = next ? next.getBoundingClientRect() : null;
+            const select = document.querySelector(`[data-testid="office-practice-subject-${id}"]`);
+            return {
+              id,
+              exists: Boolean(card),
+              held: card?.getAttribute('data-practice-office-held') ?? null,
+              expanded: toggle?.getAttribute('aria-expanded') ?? null,
+              bodyHidden: body ? Boolean(body.hidden) : null,
+              bodyRects: body ? body.getClientRects().length : -1,
+              ledger: ledger
+                ? {
+                    text: textOf(ledger),
+                    statsText: textOf(ledgerStats),
+                    rects: ledgerRects.length,
+                    visible: ledgerRects.length > 0,
+                    inBody: Boolean(body?.contains(ledger)),
+                    insideCard: Boolean(card?.contains(ledger)),
+                  }
+                : null,
+              ledgerInCard: card
+                ? card.querySelectorAll('[data-testid^="office-subject-ledger-"]').length
+                : -1,
+              next: next
+                ? {
+                    text: textOf(next),
+                    protocol: next.getAttribute('data-next-protocol'),
+                    tag: next.tagName,
+                    rects: nextRects.length,
+                    visible:
+                      nextRects.length > 0 &&
+                      Boolean(nextRect) &&
+                      nextRect.width > 0 &&
+                      nextRect.height > 0,
+                    inBody: Boolean(body?.contains(next)),
+                    inHidden: Boolean(next.closest('[hidden]')),
+                    display: getComputedStyle(next).display,
+                    visibility: getComputedStyle(next).visibility,
+                  }
+                : null,
+              nextCount: document.querySelectorAll(`[data-testid="office-next-docket-${id}"]`).length,
+              purseMarked: Array.from(
+                card?.querySelectorAll('[data-testid^="office-practice-purse-"]') ?? []
+              ).map((el) => el.getAttribute('data-testid')),
+              protocolButtons: Array.from(card?.querySelectorAll('button[data-protocol]') ?? []).map(
+                (el) => ({
+                  protocol: el.getAttribute('data-protocol'),
+                  testid: el.getAttribute('data-testid'),
+                })
+              ),
+              select: select
+                ? {
+                    value: select.value,
+                    options: Array.from(select.options).map((option) => ({
+                      value: option.value,
+                      text: textOf(option),
+                    })),
+                  }
+                : null,
+            };
+          });
+          return {
+            cards,
+            allLedgerIds: Array.from(
+              document.querySelectorAll('[data-testid^="office-subject-ledger-"]')
+            ).map((el) => el.getAttribute('data-testid')),
+            allNextCount: document.querySelectorAll('[data-testid^="office-next-docket-"]').length,
+          };
+        });
+
+      const cardOf = (surface, id) => surface.cards.find((c) => c.id === id);
+      const waitSurface = async (label, predicate, extra = (s) => s) => {
+        let last = null;
+        for (let attempt = 0; attempt < 160; attempt += 1) {
+          last = await readSurface();
+          if (predicate(last)) return last;
+          await sleep(60);
+        }
+        throw new Error(`${label}: condition not met; last=${JSON.stringify(extra(last)).slice(0, 1800)}`);
+      };
+      const choose = async (testId, value) => {
+        const changed = await driver.cdp.evaluate(
+          (sel, nextValue) => {
+            const el = document.querySelector(sel);
+            if (!el) return { ok: false, reason: `no select ${sel}` };
+            const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+            setter.call(el, nextValue);
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            return { ok: true, value: el.value };
+          },
+          `[data-testid="${testId}"]`,
+          value
+        );
+        assert.equal(changed.ok, true, `LA-36: could not choose ${value} in ${testId} (${changed.reason || ''})`);
+        assert.equal(changed.value, value, `LA-36: ${testId} should hold the chosen subject`);
+      };
+
+      // --- Held Chemist card: ledger is visible with the selected slave's exact values ----
+      const initial = await waitSurface(
+        'LA-36: the held Chemist card did not show its subject ledger',
+        (s) => cardOf(s, 'chemist')?.expanded === 'true' && cardOf(s, 'chemist')?.ledger?.visible === true
+      );
+      assert.deepEqual(
+        initial.cards.map((c) => c.id),
+        DOCKET.map((d) => d.id),
+        'LA-36: all five office cards should render in rotation order'
+      );
+      assert.ok(initial.cards.every((c) => c.exists), 'LA-36: every office card should exist');
+      assert.deepEqual(
+        initial.allLedgerIds,
+        ['office-subject-ledger-eugenicist', 'office-subject-ledger-chemist'],
+        'LA-36: only the Chemist and Eugenicist cards may mount a subject ledger'
+      );
+      for (const id of ['psychiatrist', 'executioner', 'libitinarius']) {
+        assert.equal(cardOf(initial, id).ledger, null, `LA-36: the ${id} card must not render a subject ledger`);
+        assert.equal(cardOf(initial, id).ledgerInCard, 0, `LA-36: the ${id} card must contain no ledger`);
+      }
+
+      const chem = cardOf(initial, 'chemist');
+      assert.equal(chem.held, 'true', 'LA-36: the Chemist office should be held');
+      assert.equal(chem.expanded, 'true', 'LA-36: the held Chemist accordion should be open by default');
+      assert.equal(chem.bodyHidden, false, 'LA-36: the Chemist card body should not be hidden');
+      assert.equal(chem.ledger.inBody, true, 'LA-36: the Chemist ledger should live inside the card body');
+      assert.equal(chem.ledger.insideCard, true, 'LA-36: the Chemist ledger should stay inside the Chemist card');
+      assert.equal(
+        chem.ledger.statsText,
+        LINE_A,
+        'LA-36: the Chemist stats line should read the exact seeded stat block'
+      );
+      assert.equal(
+        chem.ledger.text,
+        `${LINE_A} health 61 Dose 1/2 ${SERENE}`,
+        'LA-36: the Chemist ledger should show the exact stats, health, dose and effective state label'
+      );
+      assert.deepEqual(
+        chem.select,
+        {
+          value: A.id,
+          options: [
+            { value: A.id, text: `${A.name} — Health 61 · ${SERENE} · Dose 1/2` },
+            { value: B.id, text: `${B.name} — Health 74 · ${FERAL} · Dose 2/2` },
+          ],
+        },
+        'LA-36: the Chemist subject select should list both slaves and default to the first'
+      );
+
+      const chemCollapsedBefore = cardOf(initial, 'eugenicist');
+      assert.equal(chemCollapsedBefore.expanded, 'false', 'LA-36: the unheld Eugenicist card should start collapsed');
+      assert.equal(chemCollapsedBefore.bodyHidden, true, 'LA-36: the collapsed Eugenicist body should be hidden');
+      assert.equal(
+        chemCollapsedBefore.ledger.visible,
+        false,
+        'LA-36: the Eugenicist ledger should be hidden while its body is collapsed'
+      );
+      assert.equal(
+        chemCollapsedBefore.ledger.inBody,
+        true,
+        'LA-36: the hidden Eugenicist ledger should still live inside the card body'
+      );
+      assert.deepEqual(
+        chemCollapsedBefore.select,
+        {
+          value: A.id,
+          options: [
+            { value: A.id, text: `${A.name} — Splice tier 2 · health 61` },
+            { value: B.id, text: `${B.name} — Splice tier 0 · health 74` },
+          ],
+        },
+        'LA-36: the Eugenicist subject select should list both eligible slaves with tier and health'
+      );
+
+      // --- Collapsing the Chemist card hides the ledger inside the body -------------------
+      await driver.clickSelector('[data-testid="office-practice-toggle-chemist"]');
+      const collapsed = await waitSurface(
+        'LA-36: collapsing the Chemist card did not hide its ledger',
+        (s) => {
+          const c = cardOf(s, 'chemist');
+          return c.expanded === 'false' && c.bodyHidden === true && Boolean(c.ledger) && c.ledger.visible === false;
+        }
+      );
+      const chemCollapsed = cardOf(collapsed, 'chemist');
+      assert.equal(chemCollapsed.ledger.inBody, true, 'LA-36: the collapsed Chemist ledger should stay inside the card body');
+      assert.equal(chemCollapsed.bodyRects, 0, 'LA-36: the collapsed Chemist body should render no boxes');
+      assert.equal(
+        collapsed.allLedgerIds.filter((x) => x === 'office-subject-ledger-chemist').length,
+        1,
+        'LA-36: the Chemist ledger should stay mounted in the DOM while hidden'
+      );
+
+      await driver.clickSelector('[data-testid="office-practice-toggle-chemist"]');
+      const reopened = await waitSurface(
+        'LA-36: reopening the Chemist card did not restore its ledger',
+        (s) => cardOf(s, 'chemist')?.expanded === 'true' && cardOf(s, 'chemist')?.ledger?.visible === true
+      );
+      assert.equal(
+        cardOf(reopened, 'chemist').ledger.text,
+        `${LINE_A} health 61 Dose 1/2 ${SERENE}`,
+        'LA-36: reopening the Chemist card should restore the same ledger'
+      );
+
+      // --- Switching the Chemist subject through the real select onChange path -----------
+      await choose('office-practice-subject-chemist', B.id);
+      const switched = await waitSurface(
+        'LA-36: choosing the second Chemist subject did not update the ledger',
+        (s) => cardOf(s, 'chemist').select?.value === B.id && cardOf(s, 'chemist').ledger.statsText === LINE_B
+      );
+      const chemB = cardOf(switched, 'chemist');
+      assert.equal(
+        chemB.ledger.text,
+        `${LINE_B} health 74 Dose 2/2 ${FERAL}`,
+        'LA-36: switching the Chemist subject should update stats, health, dose and state together'
+      );
+      assert.equal(chemB.ledger.visible, true, 'LA-36: the updated Chemist ledger should stay visible');
+      assert.equal(chemB.ledger.inBody, true, 'LA-36: the updated Chemist ledger should stay inside the body');
+      assert.deepEqual(chemB.select.options, chem.select.options, 'LA-36: switching must keep both Chemist options');
+
+      await choose('office-practice-subject-chemist', A.id);
+      const back = await waitSurface(
+        'LA-36: switching the Chemist subject back did not restore the first ledger',
+        (s) => cardOf(s, 'chemist').select?.value === A.id && cardOf(s, 'chemist').ledger.statsText === LINE_A
+      );
+      assert.equal(
+        cardOf(back, 'chemist').ledger.text,
+        `${LINE_A} health 61 Dose 1/2 ${SERENE}`,
+        'LA-36: switching the Chemist subject back should restore the original ledger'
+      );
+
+      // --- Eugenicist card: open it, then show tier/health and switch subject ------------
+      await driver.clickSelector('[data-testid="office-practice-toggle-eugenicist"]');
+      const eugOpen = await waitSurface(
+        'LA-36: opening the Eugenicist card did not reveal its ledger',
+        (s) => {
+          const e = cardOf(s, 'eugenicist');
+          return e.expanded === 'true' && e.bodyHidden === false && e.ledger?.visible === true;
+        }
+      );
+      const eug = cardOf(eugOpen, 'eugenicist');
+      assert.equal(eug.ledger.inBody, true, 'LA-36: the Eugenicist ledger should live inside the card body');
+      assert.equal(eug.ledger.insideCard, true, 'LA-36: the Eugenicist ledger should stay inside the Eugenicist card');
+      assert.equal(eug.ledger.statsText, LINE_A, 'LA-36: the Eugenicist stats line should read the exact seeded stat block');
+      assert.equal(
+        eug.ledger.text,
+        `${LINE_A} health 61 Splice tier 2/3`,
+        'LA-36: the Eugenicist ledger should show stats, health and the splice tier'
+      );
+      assert.equal(eug.select.value, A.id, 'LA-36: the Eugenicist select should default to the first slave');
+
+      await choose('office-practice-subject-eugenicist', B.id);
+      const eugSwitched = await waitSurface(
+        'LA-36: choosing the second Eugenicist subject did not update the ledger',
+        (s) => cardOf(s, 'eugenicist').select?.value === B.id && cardOf(s, 'eugenicist').ledger.statsText === LINE_B
+      );
+      const eugB = cardOf(eugSwitched, 'eugenicist');
+      assert.equal(
+        eugB.ledger.text,
+        `${LINE_B} health 74 Splice tier 0/3`,
+        'LA-36: switching the Eugenicist subject should update stats, health and tier together'
+      );
+      assert.equal(
+        cardOf(eugSwitched, 'chemist').ledger.text,
+        `${LINE_A} health 61 Dose 1/2 ${SERENE}`,
+        'LA-36: switching the Eugenicist subject must not disturb the Chemist ledger'
+      );
+
+      // --- Next docket line on all five cards, visible with every card collapsed --------
+      let current = await readSurface();
+      for (const card of current.cards) {
+        if (card.expanded === 'true') {
+          await driver.clickSelector(`[data-testid="office-practice-toggle-${card.id}"]`);
+          const closingId = card.id;
+          current = await waitSurface(
+            `LA-36: the ${closingId} card did not collapse`,
+            (s) => cardOf(s, closingId).expanded === 'false' && cardOf(s, closingId).bodyHidden === true
+          );
+        }
+      }
+      const allCollapsed = await waitSurface(
+        'LA-36: not every office card was collapsed',
+        (s) => s.cards.every((c) => c.expanded === 'false' && c.bodyHidden === true)
+      );
+      assert.equal(
+        allCollapsed.allNextCount,
+        5,
+        'LA-36: exactly one next-docket line should mount for each of the five offices'
+      );
+      for (const entry of DOCKET) {
+        const card = cardOf(allCollapsed, entry.id);
+        assert.ok(card.next, `LA-36: office-next-docket-${entry.id} should exist`);
+        assert.equal(card.nextCount, 1, `LA-36: exactly one next-docket line should mount for ${entry.id}`);
+        assert.equal(card.next.tag, 'P', `LA-36: office-next-docket-${entry.id} should be a paragraph`);
+        assert.equal(
+          card.next.text,
+          `Next docket · ${entry.nextName}`,
+          `LA-36: ${entry.id} should preview cycle 2 as "Next docket · ${entry.nextName}"`
+        );
+        assert.equal(
+          card.next.protocol,
+          entry.next,
+          `LA-36: ${entry.id} data-next-protocol should be cycle 2's protocol id (${entry.next})`
+        );
+        assert.notEqual(entry.next, entry.marked, 'LA-36: the cycle 1 fixture must preview a different protocol');
+        assert.equal(
+          card.next.inBody,
+          false,
+          `LA-36: ${entry.id}'s next-docket line should sit outside the collapsible body`
+        );
+        assert.equal(card.next.inHidden, false, `LA-36: ${entry.id}'s next-docket line must not be inside a hidden ancestor`);
+        assert.notEqual(card.next.display, 'none', `LA-36: ${entry.id}'s next-docket line should not be display:none`);
+        assert.notEqual(card.next.visibility, 'hidden', `LA-36: ${entry.id}'s next-docket line should not be visually hidden`);
+        assert.equal(
+          card.next.visible,
+          true,
+          `LA-36: ${entry.id}'s next-docket line should stay visible with its card collapsed`
+        );
+        assert.deepEqual(
+          card.purseMarked,
+          [`office-practice-purse-${entry.id}-${entry.marked}`],
+          `LA-36: ${entry.id}'s current-cycle marked protocol should remain the cycle 1 slot (${entry.marked}), not the next docket`
+        );
+        assert.ok(
+          card.protocolButtons.some(
+            (b) => b.protocol === entry.next && b.testid === `office-practice-${entry.id}-${entry.next}`
+          ),
+          `LA-36: ${entry.id}'s next docket protocol id should belong to the office's protocol buttons`
+        );
+      }
+
+      // --- Capture evidence: both ledgers and all five next docket lines -----------------
+      let shot = await readSurface();
+      for (const id of ['chemist', 'eugenicist']) {
+        if (cardOf(shot, id).expanded !== 'true') {
+          await driver.clickSelector(`[data-testid="office-practice-toggle-${id}"]`);
+        }
+      }
+      shot = await waitSurface(
+        'LA-36: the Chemist and Eugenicist ledgers did not become visible for the capture',
+        (s) =>
+          cardOf(s, 'chemist').expanded === 'true' &&
+          cardOf(s, 'eugenicist').expanded === 'true' &&
+          cardOf(s, 'chemist').ledger.visible === true &&
+          cardOf(s, 'eugenicist').ledger.visible === true
+      );
+      assert.equal(
+        shot.cards.filter((c) => c.expanded === 'true').length,
+        2,
+        'LA-36: only the two ledger cards should be open for the capture'
+      );
+      await driver.cdp.evaluate(() => {
+        document.querySelector('[data-testid="office-practices"]')?.scrollIntoView({ block: 'start' });
+        document.querySelectorAll('button').forEach((button) => {
+          if (
+            button.classList.contains('fixed') &&
+            button.classList.contains('bottom-4') &&
+            button.classList.contains('right-4')
+          ) {
+            button.style.visibility = 'hidden';
+          }
+        });
+      });
+      await sleep(200);
+      const panelBottom = await driver.cdp.evaluate(() => {
+        const panel = document.querySelector('[data-testid="office-practices"]');
+        if (!panel) return null;
+        const rect = panel.getBoundingClientRect();
+        return Math.ceil(rect.bottom + window.scrollY) + 32;
+      });
+      assert.ok(panelBottom, 'LA-36: the office-practices panel was not found for the screenshot');
+      let screenshot = null;
+      try {
+        await driver.cdp.send('Emulation.setDeviceMetricsOverride', {
+          width: 1440,
+          height: Math.max(900, panelBottom),
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await sleep(350);
+        await driver.cdp.evaluate(() => window.scrollTo(0, 0));
+        await sleep(150);
+        const clip = await driver.cdp.evaluate(() => {
+          const panel = document.querySelector('[data-testid="office-practices"]');
+          if (!panel) return null;
+          const rect = panel.getBoundingClientRect();
+          return {
+            x: 0,
+            y: Math.max(0, Math.floor(rect.top + window.scrollY) - 12),
+            width: 1440,
+            height: Math.ceil(rect.height) + 24,
+            panelBottom: Math.ceil(rect.bottom),
+            innerHeight: window.innerHeight,
+          };
+        });
+        assert.ok(clip, 'LA-36: the office-practices panel was not found for the screenshot clip');
+        assert.ok(
+          clip.panelBottom <= clip.innerHeight,
+          `LA-36: the screenshot panel bottom ${clip.panelBottom} exceeds the ${clip.innerHeight}px viewport`
+        );
+        screenshot = await driver.cdp.captureScreenshot(clip);
+      } finally {
+        await driver.cdp.send('Emulation.clearDeviceMetricsOverride').catch(() => {});
+        await driver.cdp.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+      }
+      const { writeFile } = await import('node:fs/promises');
+      const shotPath = new URL('../../docs/screenshots/office-docket-ledger-wave34.png', import.meta.url);
+      await writeFile(shotPath, screenshot);
+
+      await driver.clearErrorsAndAssertClean('LA-36');
+    },
+  });
 }

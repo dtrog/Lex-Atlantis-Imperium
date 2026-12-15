@@ -1098,6 +1098,17 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
     (a, b) => b.humiliation + b.comedy / 2 - (a.humiliation + a.comedy / 2)
   )[0]?.key;
   const firstCasualtyKey = casualtyOrder[0] ?? null;
+  const funniestEntrant = [...entrants].sort((a, b) => b.comedy - a.comedy)[0] ?? null;
+  const mostHumiliatedEntrant = entrants.find((e) => e.key === mostHumiliatedKey) ?? null;
+  const firstCasualtyEntrant = firstCasualtyKey ? entrants.find((e) => e.key === firstCasualtyKey) ?? null : null;
+  const awards = {
+    mostHumiliatedKey: mostHumiliatedKey ?? race.playerKey,
+    mostHumiliatedName: mostHumiliatedEntrant?.name ?? 'Unknown',
+    firstCasualtyKey,
+    firstCasualtyName: firstCasualtyEntrant?.name ?? null,
+    funniestKey: funniestEntrant?.key ?? race.playerKey,
+    funniestName: funniestEntrant?.name ?? 'Unknown',
+  };
   const bets = (race.bets ?? []).map((bet) => {
     const target = entrants.find((e) => e.key === bet.entrantKey);
     const won =
@@ -1130,6 +1141,7 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
     imperatorScore,
     imperatorReaction,
     bets,
+    awards,
     eulogies: eulogies.length > 0 ? eulogies : undefined,
   };
   const playerName = playerEntrant?.name ?? 'Your racer';
