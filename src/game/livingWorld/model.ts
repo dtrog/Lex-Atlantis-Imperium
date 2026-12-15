@@ -1562,6 +1562,109 @@ export function recentWorldConsequences(
     .slice(0, cap);
 }
 
+// ---------------------------------------------------------------------------
+// Court Ledger — the read-only pair strip shown on the War Table
+// ---------------------------------------------------------------------------
+
+export type CourtStandingBand = 'hostile' | 'cold' | 'neutral' | 'warm' | 'devoted';
+
+export interface CourtLedger {
+  nationId: string;
+  /** True when the living world holds a pair record for imperium ↔ nation. */
+  hasRecord: boolean;
+  /** Standing −100..100 (0 when no record exists). */
+  standing: number;
+  band: CourtStandingBand;
+  casusBelli: string | null;
+  /** Wars this nation fights against other foreign nations (never the player). */
+  foreignWars: Array<{ nationId: string; sinceCycle: number | null }>;
+  lastEventCycle: number | null;
+  /** The newest consequence note that touched this nation. */
+  lastNote: string | null;
+  lastNoteCycle: number | null;
+}
+
+/** Mood band for a pair-standing value: hostile ≤ −60, cold ≤ −20, neutral < 20, warm < 60, else devoted. */
+export function courtStandingBand(value: number): CourtStandingBand {
+  const v = clamp(finiteNumber(value), -100, 100);
+  if (v <= -60) return 'hostile';
+  if (v <= -20) return 'cold';
+  if (v < 20) return 'neutral';
+  if (v < 60) return 'warm';
+  return 'devoted';
+}
+
+function dispatchTouchesNation(dispatch: WorldDispatch, nationId: string): boolean {
+  if (!dispatch || typeof dispatch !== 'object') return false;
+  if (dispatch.actorId === nationId) return true;
+  const payload = dispatch.payload as unknown as Record<string, unknown> | null;
+  if (payload && typeof payload === 'object') {
+    if (
+      payload.nationId === nationId ||
+      payload.aggressorId === nationId ||
+      payload.defenderId === nationId
+    ) {
+      return true;
+    }
+  }
+  return Array.isArray(dispatch.participants) && dispatch.participants.some((p) => p && p.id === nationId);
+}
+
+/**
+ * Read-only ledger for the War Table dossier: the imperium↔nation standing and
+ * its mood band, the casus belli, the foreign wars this nation fights (from the
+ * pair's `atWarWith`), and the latest consequence note that touched it.
+ */
+export function courtLedgerForNation(campaign: CampaignState, nationId: string): CourtLedger {
+  const state = ensureLivingWorld(campaign);
+  const id = typeof nationId === 'string' ? nationId : '';
+  const relation = id
+    ? state.relations.find((r) => r.pairKey === worldPairKey(id, WORLD_PLAYER_ACTOR_ID)) ?? null
+    : null;
+  const standing = clamp(finiteNumber(relation?.value ?? 0), -100, 100);
+
+  const foreignWars: Array<{ nationId: string; sinceCycle: number | null }> = [];
+  const seen = new Set<string>();
+  for (const rel of state.relations) {
+    if (!rel || typeof rel.atWarWith !== 'string' || rel.atWarWith.length === 0) continue;
+    const ids = typeof rel.pairKey === 'string' ? rel.pairKey.split('|') : [];
+    if (ids.length !== 2 || !ids.includes(id)) continue;
+    const other = ids[0] === id ? ids[1] : ids[0];
+    if (!other || other === id || other === WORLD_PLAYER_ACTOR_ID) continue;
+    if (seen.has(other)) continue;
+    seen.add(other);
+    foreignWars.push({
+      nationId: other,
+      sinceCycle:
+        typeof rel.warSinceCycle === 'number' && Number.isFinite(rel.warSinceCycle)
+          ? rel.warSinceCycle
+          : null,
+    });
+  }
+
+  const touch = state.history.find(
+    (dispatch) => dispatch && dispatch.consequenceNote !== null && dispatchTouchesNation(dispatch, id)
+  );
+
+  return {
+    nationId: id,
+    hasRecord: relation !== null,
+    standing,
+    band: courtStandingBand(standing),
+    casusBelli:
+      relation && typeof relation.casusBelli === 'string' && relation.casusBelli.length > 0
+        ? relation.casusBelli
+        : null,
+    foreignWars,
+    lastEventCycle:
+      relation && typeof relation.lastEventCycle === 'number' && Number.isFinite(relation.lastEventCycle)
+        ? relation.lastEventCycle
+        : null,
+    lastNote: touch?.consequenceNote ?? null,
+    lastNoteCycle: touch ? touch.resolvedCycle ?? touch.cycle ?? null : null,
+  };
+}
+
 // --- Resolver internals -----------------------------------------------------
 
 /** Fold the response's cost into its declared delta (cost is deducted once). */

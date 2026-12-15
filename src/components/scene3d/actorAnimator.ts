@@ -33,7 +33,8 @@ export type AttackVariant =
   | 'cleave'
   | 'claw'
   | 'bite'
-  | 'combo';
+  | 'combo'
+  | 'salute';
 
 /** All variants, ordered humanoid-first. Handy for arena dispatch tables. */
 export const ATTACK_VARIANTS: readonly AttackVariant[] = [
@@ -44,6 +45,7 @@ export const ATTACK_VARIANTS: readonly AttackVariant[] = [
   'overhead',
   'cleave',
   'combo',
+  'salute',
   'claw',
   'bite',
 ] as const;
@@ -347,7 +349,8 @@ type HumanoidClipId =
   | 'cast'
   | 'overhead'
   | 'cleave'
-  | 'combo';
+  | 'combo'
+  | 'salute';
 
 type BeastClipId = 'claw' | 'bite';
 
@@ -699,6 +702,65 @@ const HUMANOID_ATTACK_CLIPS: Record<HumanoidClipId, AttackClip> = {
     ],
     trail: [],
   },
+  salute: {
+    // Victory salute: the weapon arm punches straight up and holds, then eases
+    // down — no swing, so the weapon trail stays off. Used by the tableau at
+    // the end of an arena show, not by the ability dispatch.
+    keys: [
+      {
+        t: 0.22,
+        ease: 'out',
+        pose: pose({
+          pelvisY: 0.05,
+          torsoRx: -0.16,
+          headRx: -0.22,
+          rightArmRx: -2.55,
+          rightArmRz: -0.15,
+          weaponRx: -0.7,
+          leftArmRx: -0.4,
+          leftArmRz: 0.2,
+          cloakRx: 0.1,
+        }),
+      },
+      {
+        t: 0.42,
+        ease: 'out',
+        pose: pose({
+          pelvisY: 0.07,
+          torsoRx: -0.2,
+          headRx: -0.26,
+          rightArmRx: -2.78,
+          rightArmRz: -0.12,
+          weaponRx: -0.82,
+          leftArmRx: -0.5,
+          leftArmRz: 0.26,
+          cloakRx: 0.12,
+        }),
+      },
+      {
+        t: 0.74,
+        ease: 'inOut',
+        pose: pose({
+          pelvisY: 0.06,
+          torsoRx: -0.18,
+          headRx: -0.24,
+          rightArmRx: -2.7,
+          rightArmRz: -0.12,
+          weaponRx: -0.8,
+          leftArmRx: -0.45,
+          leftArmRz: 0.24,
+          cloakRx: 0.1,
+        }),
+      },
+      {
+        t: 0.94,
+        ease: 'inOut',
+        pose: pose({ torsoRx: -0.04, rightArmRx: -0.3, cloakRx: 0.04 }),
+      },
+    ],
+    trail: [],
+  },
+
   combo: {
     // Two quick alternating strikes: forehand sweep, backhand riposte.
     keys: [
@@ -941,6 +1003,8 @@ function humanoidClipFor(variant: AttackVariant): AttackClip {
       return HUMANOID_ATTACK_CLIPS.cleave;
     case 'combo':
       return HUMANOID_ATTACK_CLIPS.combo;
+    case 'salute':
+      return HUMANOID_ATTACK_CLIPS.salute;
     default:
       // 'slash', 'claw' and 'bite' all resolve to the slash clip.
       return HUMANOID_ATTACK_CLIPS.slash;

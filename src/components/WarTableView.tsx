@@ -19,6 +19,7 @@ import {
   INTERCESSIO_OVERRIDE_TYRANNY,
 } from '../game/actionGating';
 import { canAccessStageFeature, deriveProgressionStage } from '../game/progressionGuide';
+import { courtLedgerForNation } from '../game/livingWorld/model';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { PROPAGANDA_TECHNIQUES } from '../game/propagandaEngine';
 import { IMPERIAL_DICTATES } from '../game/imperialDictates';
@@ -34,6 +35,7 @@ import {
   slaveRaidCost,
 } from '../game/strategyEngine';
 import { CampaignState, GeopoliticalNewsEvent, MissionType, NationState, SleeperOrder } from '../game/types';
+import { courtLedgerFor } from '../game/courtLedger';
 import { CharacterStage3D } from './CharacterStage3D';
 import type { HumanoidArchetype } from './scene3d';
 import { BellumTotaleEmblem, EnergyEmblem, EspionageEmblem, SleeperCellEmblem, SlaverEmblem, WonderWeaponEmblem } from './FeatureEmblems';
@@ -214,6 +216,8 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
 
   const selectedNation =
     campaign.nations.find((n) => n.id === selectedNationId) ?? campaign.nations[0];
+  const courtLedger = courtLedgerForNation(campaign, selectedNation.id);
+  const courtLedger = courtLedgerFor(campaign, selectedNation?.id ?? selectedNationId);
 
   const getStanceColor = (stance: NationState['stance']) => {
     switch (stance) {
@@ -864,6 +868,44 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
             </p>
           </div>
 
+          {/* Court Ledger — read-only pair standing and last consequence */}
+          <div
+            data-testid="war-table-pair-standing"
+            data-standing={courtLedger.standing}
+            data-mood={courtLedger.mood}
+            data-casus-belli={courtLedger.casusBelli ?? ''}
+            data-at-war-with={courtLedger.atWarWith ?? ''}
+            data-last-consequence={courtLedger.lastConsequence?.note ?? ''}
+            className="gothic-surface p-3 rounded text-xs space-y-1.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-display text-[10px] uppercase tracking-wider text-[#C89B54]">
+                Court Ledger
+              </span>
+              <span className="font-mono-num text-[#F5DBA0]">
+                Standing {courtLedger.standing} · {courtLedger.moodLabel}
+              </span>
+            </div>
+            <div className="text-[11px] text-[#C6BAA6] leading-relaxed">
+              <span className="text-[#A39887]">Casus belli: </span>
+              {courtLedger.casusBelli ?? 'No casus belli recorded'}
+            </div>
+            <div className="text-[11px] text-[#C6BAA6] leading-relaxed">
+              <span className="text-[#A39887]">Foreign war: </span>
+              {courtLedger.atWarWith
+                ? courtLedger.atWarWithName
+                  ? `${courtLedger.atWarWithName} (${courtLedger.atWarWith})`
+                  : courtLedger.atWarWith
+                : 'No foreign war'}
+            </div>
+            <div className="text-[11px] text-[#C6BAA6] leading-relaxed">
+              <span className="text-[#A39887]">Last consequence: </span>
+              {courtLedger.lastConsequence
+                ? `${courtLedger.lastConsequence.title} — ${courtLedger.lastConsequence.note} · Cycle ${courtLedger.lastConsequence.cycle}`
+                : 'No consequence recorded'}
+            </div>
+          </div>
+
           {/* Nation Telemetry Bars */}
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div className="gothic-surface p-3 rounded">
@@ -890,6 +932,51 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                 />
               </div>
             </div>
+          </div>
+
+          {/* Court Ledger — read-only pair standing from the living world */}
+          <div
+            className="gothic-surface rounded p-3 text-xs space-y-1.5"
+            data-testid="war-table-pair-standing"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#A39887]">
+                Court Ledger
+              </span>
+              <span className="font-mono-num text-[#D4A44A]">
+                {courtLedger.hasRecord
+                  ? `${courtLedger.standing > 0 ? '+' : ''}${courtLedger.standing} · ${courtLedger.band}`
+                  : 'no record · neutral'}
+              </span>
+            </div>
+            {courtLedger.casusBelli && (
+              <div className="text-[#F08E8E]">Casus belli: {courtLedger.casusBelli}</div>
+            )}
+            {courtLedger.foreignWars.length > 0 && (
+              <div className="text-[#C6BAA6]">
+                At war with:{' '}
+                {courtLedger.foreignWars
+                  .map((war) => {
+                    const name =
+                      campaign.nations.find((n) => n.id === war.nationId)?.name ?? war.nationId;
+                    return name + (war.sinceCycle !== null ? ` (since cycle ${war.sinceCycle})` : '');
+                  })
+                  .join(', ')}
+              </div>
+            )}
+            {courtLedger.lastNote && (
+              <div className="text-[#C6BAA6] italic">
+                {courtLedger.lastNoteCycle !== null ? `Cycle ${courtLedger.lastNoteCycle}: ` : ''}
+                {courtLedger.lastNote}
+              </div>
+            )}
+            {!courtLedger.casusBelli &&
+              courtLedger.foreignWars.length === 0 &&
+              !courtLedger.lastNote && (
+                <div className="text-[#8B7B63]">
+                  No pair record yet — the living-world inbox writes this ledger.
+                </div>
+              )}
           </div>
 
           <div className="relative rounded overflow-hidden border border-[#3B322B] h-36">

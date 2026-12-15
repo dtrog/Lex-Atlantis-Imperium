@@ -26,13 +26,101 @@ export const ARENA_RIVAL_SCOURGE_WINS = 5;
 export const ARENA_RIVAL_BREAKER_WINS = 3;
 export const ARENA_RIVAL_BOARD_SIZE = 5;
 
-/** Stable `foe:<slug>` key from a unit name (`Murmillo Arena Champion` → `foe:murmillo-arena-champion`). */
-export function arenaRivalKeyForName(name: string): string {
-  const slug = (typeof name === 'string' ? name : '')
+function arenaRivalSlug(name: string): string {
+  return (typeof name === 'string' ? name : '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return `foe:${slug || 'unknown'}`;
+}
+
+/** Wave 42 — canonical champions: display aliases resolve to one rival identity. */
+export interface ArenaRivalChampionDef {
+  key: string;
+  name: string;
+  /** Other display names the same champion appears under on the card roster. */
+  aliases: readonly string[];
+}
+
+export const ARENA_RIVAL_CHAMPIONS: ReadonlyArray<ArenaRivalChampionDef> = [
+  {
+    key: 'foe:murmillo-arena-champion',
+    name: 'Murmillo Arena Champion',
+    aliases: ['Murmillo Champion'],
+  },
+  {
+    key: 'foe:retiarius-trident-master',
+    name: 'Retiarius Trident-Master',
+    aliases: ['The Retiarius'],
+  },
+  {
+    key: 'foe:caspian-arena-lion',
+    name: 'Caspian Arena Lion',
+    aliases: ['Wild Caspian Lion'],
+  },
+  { key: 'foe:the-executor', name: 'The Executor', aliases: [] },
+  { key: 'foe:barbarian-champion', name: 'Barbarian Champion', aliases: [] },
+];
+
+/** Stock enemies that are beasts, fowl, captives or cadets — never rivals. */
+export const ARENA_NON_CHAMPION_NAMES: ReadonlyArray<string> = [
+  'Starved Arena Wolf',
+  'Ravenous Dire Wolf',
+  'Starved Cockerel',
+  'Battle-Fed Rooster',
+  'Rival Captive',
+  'Mädchen Cadet',
+  'Chimeric Arena Horror',
+];
+
+const ARENA_RIVAL_ALIAS_BY_SLUG: ReadonlyMap<string, string> = (() => {
+  const map = new Map<string, string>();
+  for (const champion of ARENA_RIVAL_CHAMPIONS) {
+    map.set(arenaRivalSlug(champion.name), champion.key);
+    for (const alias of champion.aliases) map.set(arenaRivalSlug(alias), champion.key);
+  }
+  return map;
+})();
+
+const ARENA_RIVAL_CHAMPION_BY_KEY: ReadonlyMap<string, ArenaRivalChampionDef> = (() => {
+  const map = new Map<string, ArenaRivalChampionDef>();
+  for (const champion of ARENA_RIVAL_CHAMPIONS) map.set(champion.key, champion);
+  return map;
+})();
+
+const ARENA_NON_CHAMPION_SLUGS: ReadonlySet<string> = new Set(
+  ARENA_NON_CHAMPION_NAMES.map(arenaRivalSlug)
+);
+
+/** Stable canonical `foe:<slug>` key; display-name aliases share their champion's key. */
+export function arenaRivalKeyForName(name: string): string {
+  const slug = arenaRivalSlug(name);
+  return ARENA_RIVAL_ALIAS_BY_SLUG.get(slug) ?? `foe:${slug || 'unknown'}`;
+}
+
+/** The canonical display name of a known champion (or the trimmed input name). */
+export function arenaRivalCanonicalName(name: string): string {
+  const raw = typeof name === 'string' ? name.trim() : '';
+  const champion = ARENA_RIVAL_CHAMPION_BY_KEY.get(arenaRivalKeyForName(raw));
+  return champion ? champion.name : raw || 'Unknown Champion';
+}
+
+/** True only for a canonical stock champion or one of its display aliases. */
+export function isArenaRivalChampionName(name: string): boolean {
+  return ARENA_RIVAL_ALIAS_BY_SLUG.has(arenaRivalSlug(name));
+}
+
+/**
+ * A unit counts as a rival champion when its name is a known champion/alias or
+ * its roleTag brands it as one (Champion's Court appends `champion`, the Ludus
+ * Magni brands `Rival Champion`). Spectacle beasts, fowl, captives and cadets
+ * are not rivals.
+ */
+export function isArenaRivalChampionUnit(
+  unit: { name?: string; roleTag?: string } | null | undefined
+): boolean {
+  if (!unit || typeof unit !== 'object') return false;
+  if (isArenaRivalChampionName(unit.name ?? '')) return true;
+  return typeof unit.roleTag === 'string' && /\bchampion\b/i.test(unit.roleTag);
 }
 
 export type ArenaRivalTitleId =
@@ -114,39 +202,92 @@ function finiteNonNegative(value: unknown, fallback = 0): number {
     : fallback;
 }
 
-/** Validate a persisted rivals map: corrupt entries drop, counter math is repaired. */
+function compareRivalStrength(
+  a: { record: ArenaRivalRecord; index: number },
+  b: { record: ArenaRivalRecord; index: number }
+): number {
+  return (
+    b.record.wins - a.record.wins ||
+    b.record.bouts - a.record.bouts ||
+    b.record.bestStreak - a.record.bestStreak ||
+    b.record.lastBoutCycle - a.record.lastBoutCycle ||
+    a.index - b.index
+  );
+}
+
+/**
+ * Validate a persisted rivals map. Corrupt entries drop, counter math is
+ * repaired, display aliases merge into their canonical champion (`The
+ * Retiarius` and `Retiarius Trident-Master` are one rival), stock non-champions
+ * (wolves, cockerels, captives, cadets) are dropped, and the strongest
+ * `ARENA_RIVAL_LIMIT` records survive (wins → bouts → best streak → last bout →
+ * insertion order breaks ties).
+ */
 export function normalizeArenaRivals(value: unknown): Record<string, ArenaRivalRecord> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-  const out: Record<string, ArenaRivalRecord> = {};
+  const merged = new Map<string, ArenaRivalRecord>();
   for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
-    if (Object.keys(out).length >= ARENA_RIVAL_LIMIT) break;
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
     const entry = raw as Partial<ArenaRivalRecord>;
-    const foeKey =
+    const rawKey =
       typeof entry.foeKey === 'string' && entry.foeKey ? entry.foeKey : key || 'foe:unknown';
-    if (!foeKey) continue;
-    const bouts = finiteNonNegative(entry.bouts);
-    const wins = Math.min(bouts, finiteNonNegative(entry.wins));
-    const losses = Math.min(bouts - wins, finiteNonNegative(entry.losses));
-    const currentStreak = Math.min(wins, finiteNonNegative(entry.currentStreak));
-    const bestStreak = Math.max(
-      currentStreak,
-      Math.min(wins, finiteNonNegative(entry.bestStreak))
-    );
-    out[foeKey] = {
+    if (!rawKey) continue;
+    const rawName =
+      typeof entry.name === 'string' && entry.name.trim()
+        ? entry.name.trim()
+        : typeof entry.foeKey === 'string' && entry.foeKey
+          ? entry.foeKey
+          : key;
+    const nameSlug = arenaRivalSlug(rawName);
+    if (ARENA_NON_CHAMPION_SLUGS.has(nameSlug)) continue;
+    const alias = ARENA_RIVAL_ALIAS_BY_SLUG.get(nameSlug);
+    const foeKey = alias ?? rawKey;
+    const name = alias ? arenaRivalCanonicalName(rawName) : rawName;
+    const boutsRaw = finiteNonNegative(entry.bouts);
+    const winsRaw = Math.min(boutsRaw, finiteNonNegative(entry.wins));
+    const lossesRaw = Math.min(boutsRaw - winsRaw, finiteNonNegative(entry.losses));
+    const currentRaw = Math.min(winsRaw, finiteNonNegative(entry.currentStreak));
+    const bestRaw = Math.max(currentRaw, Math.min(winsRaw, finiteNonNegative(entry.bestStreak)));
+    const lastRaw = finiteNonNegative(entry.lastBoutCycle);
+    const prev = merged.get(foeKey);
+    if (!prev) {
+      merged.set(foeKey, {
+        foeKey,
+        name,
+        bouts: boutsRaw,
+        wins: winsRaw,
+        losses: lossesRaw,
+        currentStreak: currentRaw,
+        bestStreak: bestRaw,
+        lastBoutCycle: lastRaw,
+      });
+      continue;
+    }
+    const bouts = prev.bouts + boutsRaw;
+    const wins = Math.min(bouts, prev.wins + winsRaw);
+    const losses = Math.min(bouts - wins, prev.losses + lossesRaw);
+    const currentStreak =
+      lastRaw > prev.lastBoutCycle
+        ? currentRaw
+        : lastRaw < prev.lastBoutCycle
+          ? prev.currentStreak
+          : Math.max(prev.currentStreak, currentRaw);
+    merged.set(foeKey, {
       foeKey,
-      name:
-        typeof entry.name === 'string' && entry.name.trim()
-          ? entry.name.trim()
-          : (typeof entry.foeKey === 'string' ? entry.foeKey : key),
+      name: prev.name || name,
       bouts,
       wins,
       losses,
       currentStreak,
-      bestStreak,
-      lastBoutCycle: finiteNonNegative(entry.lastBoutCycle),
-    };
+      bestStreak: Math.max(prev.bestStreak, bestRaw, currentStreak),
+      lastBoutCycle: Math.max(prev.lastBoutCycle, lastRaw),
+    });
   }
+  const ordered = [...merged.entries()]
+    .map(([foeKey, record], index) => ({ foeKey, record, index }))
+    .sort(compareRivalStrength);
+  const out: Record<string, ArenaRivalRecord> = {};
+  for (const { foeKey, record } of ordered.slice(0, ARENA_RIVAL_LIMIT)) out[foeKey] = record;
   return out;
 }
 
@@ -154,27 +295,39 @@ export function normalizeArenaRivals(value: unknown): Record<string, ArenaRivalR
  * Fold one settled arena card's enemy fighters (`outcome.arenaFoes`) into the
  * rivals' records. Per named champion, one entry per card: `bouts + 1`; the
  * rival's `wins` when the house lost and the rival survived; its `losses` when
- * it fell. A rival that survived a house victory is a no-decision (bout only).
+ * it fell. Two enemies sharing one canonical identity on the same card are one
+ * rival for that card — it counts as having survived if ANY namesake survived
+ * (so report order never changes the result). A rival that survived a house
+ * victory is a no-decision (bout only).
  * The current streak extends on a win, resets on a loss, and is kept on a
  * no-decision; best streak is the high-water mark; `lastBoutCycle` is the
- * settling cycle. Outcomes without `arenaFoes` return the campaign untouched.
+ * settling cycle. Display aliases resolve to the canonical rival and the
+ * record name is canonicalized. The map stays at most `ARENA_RIVAL_LIMIT`
+ * records (strongest first, insertion order breaks ties). Outcomes without
+ * `arenaFoes` return the campaign untouched.
  */
 export function recordArenaRivals(campaign: CampaignState, outcome: CombatOutcome): CampaignState {
   if (!outcome || !Array.isArray(outcome.arenaFoes) || outcome.arenaFoes.length === 0) return campaign;
-  const rivals: Record<string, ArenaRivalRecord> = { ...(campaign.arenaRivals ?? {}) };
-  const seen = new Set<string>();
-  let changed = false;
+  const groups = new Map<string, { name: string; survived: boolean }>();
   for (const report of outcome.arenaFoes as ArenaFighterReport[]) {
     if (!report || typeof report !== 'object' || typeof report.name !== 'string' || !report.name) continue;
-    const foeKey =
-      typeof report.fighterKey === 'string' && report.fighterKey
-        ? report.fighterKey
-        : arenaRivalKeyForName(report.name);
-    if (seen.has(foeKey)) continue;
-    seen.add(foeKey);
+    if (ARENA_NON_CHAMPION_SLUGS.has(arenaRivalSlug(report.name))) continue;
+    const foeKey = arenaRivalKeyForName(report.name);
+    if (!foeKey) continue;
+    const survived = report.survived !== false;
+    const existing = groups.get(foeKey);
+    if (existing) {
+      existing.survived = existing.survived || survived;
+    } else {
+      groups.set(foeKey, { name: arenaRivalCanonicalName(report.name), survived });
+    }
+  }
+  if (groups.size === 0) return campaign;
+  const rivals: Record<string, ArenaRivalRecord> = { ...(campaign.arenaRivals ?? {}) };
+  for (const [foeKey, grouped] of groups) {
     const prev: ArenaRivalRecord = rivals[foeKey] ?? {
       foeKey,
-      name: report.name,
+      name: grouped.name,
       bouts: 0,
       wins: 0,
       losses: 0,
@@ -182,13 +335,12 @@ export function recordArenaRivals(campaign: CampaignState, outcome: CombatOutcom
       bestStreak: 0,
       lastBoutCycle: campaign.cycle,
     };
-    const survived = report.survived !== false;
-    const rivalWon = outcome.victory === false && survived;
-    const rivalLost = !survived;
+    const rivalWon = outcome.victory === false && grouped.survived;
+    const rivalLost = !grouped.survived;
     const currentStreak = rivalWon ? prev.currentStreak + 1 : rivalLost ? 0 : prev.currentStreak;
     rivals[foeKey] = {
       ...prev,
-      name: report.name || prev.name,
+      name: grouped.name || prev.name,
       bouts: prev.bouts + 1,
       wins: prev.wins + (rivalWon ? 1 : 0),
       losses: prev.losses + (rivalLost ? 1 : 0),
@@ -196,10 +348,13 @@ export function recordArenaRivals(campaign: CampaignState, outcome: CombatOutcom
       bestStreak: Math.max(prev.bestStreak, currentStreak),
       lastBoutCycle: Number.isFinite(campaign.cycle) ? campaign.cycle : prev.lastBoutCycle,
     };
-    changed = true;
   }
-  if (!changed) return campaign;
-  return { ...campaign, arenaRivals: rivals };
+  const ordered = Object.entries(rivals)
+    .map(([foeKey, record], index) => ({ foeKey, record, index }))
+    .sort(compareRivalStrength);
+  const capped: Record<string, ArenaRivalRecord> = {};
+  for (const { foeKey, record } of ordered.slice(0, ARENA_RIVAL_LIMIT)) capped[foeKey] = record;
+  return { ...campaign, arenaRivals: capped };
 }
 
 export function arenaRivalFor(campaign: CampaignState, foeKey: string): ArenaRivalRecord | undefined {

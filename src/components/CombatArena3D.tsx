@@ -2333,6 +2333,22 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       // The crowd's own ovation: one full ola lap rolls round the cavea.
       tableau?.stadium.triggerCrowdWave?.();
     }
+    // The winners' salute — every surviving humanoid on the winning side raises
+    // its weapon arm once with the 'salute' clip (2.4 s, then back to idle). It
+    // runs whichever camera is showing; beasts keep their own idle.
+    if (tableau) {
+      const winnerSide = victoryDecided ? 'player' : 'enemy';
+      for (const actor of tableau.actors.values()) {
+        if (actor.defeatedAt || actor.isBeast) continue;
+        if (actor.rig.root.userData.faction !== winnerSide) continue;
+        actor.ctrl.setState('attack', {
+          variant: 'salute',
+          duration: 2400,
+          returnTo: 'idle',
+          forceRestart: true,
+        });
+      }
+    }
     // The Victory / Defeat Tableau — the Action director pulls back from the
     // last finisher close-up to a wide shot of the side that won the sand
     // (house survivors on victory, enemy survivors on defeat). Only when the
