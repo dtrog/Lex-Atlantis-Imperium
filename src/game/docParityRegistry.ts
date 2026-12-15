@@ -2422,6 +2422,26 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     note: 'Wave 33 Roll of Honour: recordArenaCareers writes per-fighter careers from the arenaFighters report (bouts +1, win + extended streak when victory && survived !== false, else bout only and current streak reset; bestStreak high-water; lastBoutCycle). Seven epithets in priority order: crowd_own (5 wins), unbroken (best streak 3), veteran (8 bouts), shamed (humiliation gear), jester (comical gear), scarred (active wound), blooded (1 win). normalizeArenaCareers caps 64 and clamps wins<=bouts, streaks<=wins. arenaLegendBoard ranks top 5 by wins, best streak, bouts; rail data-epithet + arena-fighter-epithet; Armory arena-roll-of-honour with arena-career-<fighterKey> chips. Separate from the record-wide arenaTitle ladder; old saves read empty.',
   },
   {
+    id: 'arena-epithet-boons',
+    doc: 'docs/arena-breeding-gambling.md',
+    includes: [
+      '**Bynames with teeth (Wave 35).**',
+      '| **the Crowd\'s Own** | — | — | `+3` | `+6` | — |',
+      '| **the Unbroken** | `+2` | — | — | — | — |',
+      '| **the Veteran of the Sand** | — | `+4` | — | `+2` | — |',
+      '| **the Shamed** | — | — | `+4` | — | `+3` |',
+      '| **the Laughing-Stock** | — | — | `+2` | `+4` | — |',
+      '| **the Scarred** | `+1` | — | `+2` | `+2` | — |',
+      '| **the Blooded** | `+1` | — | `+1` | — | — |',
+      '`getFighterCombatStats` adds the boon\'s `attack` and `maxHp` alongside the wound penalties',
+      '`gradeBout` adds `clamp(min(12, Σ boons.spectacle), 0, 12)`',
+      '`createCrowd(campaign, card?, combat?)` adds `min(10, Σ boons.fervor)` fervor and `min(8, Σ boons.bloodlust)` bloodlust',
+      '`arena-boon-<fighterKey>`',
+    ],
+    owner: 'src/game/arenaHonour.ts',
+    note: 'Wave 35 bynames with teeth: only the fighter\'s current (highest-priority) byname grants its boon. crowd_own +3 spectacle/+6 fervor; unbroken +2 attack; veteran +4 maxHp/+2 fervor; shamed +4 spectacle/+3 bloodlust; jester +2 spectacle/+4 fervor; scarred +1 attack/+2 spectacle/+2 fervor; blooded +1 attack/+1 spectacle. getFighterCombatStats adds attack/maxHp; gradeBout adds clamp(min(12, sum boons.spectacle), 0, 12) from fielded player units; createCrowd adds min(10, sum fervor) and min(8, sum bloodlust) on top of the gear seed; Armory displays the boon as arena-boon-<fighterKey>; no new save field.',
+  },
+  {
     id: 'race-favor-wave26',
     doc: 'docs/arena-breeding-gambling.md',
     includes: [

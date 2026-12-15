@@ -11446,4 +11446,98 @@ export function registerTests(register) {
       await driver.clearErrorsAndAssertClean('LA-34');
     },
   });
+
+  register({
+    id: 'LA-35',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 35: the Crowd\'s Own byname shows its boon in the Armory Roll of Honour and stays on the arena rail',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+
+      let seeded = 'not seeded';
+      for (let attempt = 0; attempt < 25 && seeded !== 'ok'; attempt += 1) {
+        seeded = await driver.cdp.evaluate(() => {
+          const key = 'lex_atlantis_imperium_slots_v2';
+          const raw = localStorage.getItem(key);
+          if (!raw) return 'no archive';
+          const archive = JSON.parse(raw);
+          const campaign = archive?.autosave?.payload?.campaign;
+          if (!campaign) return 'no autosave campaign';
+          const petId = campaign.activePetId || campaign.pets?.find((p) => p.tamed)?.id;
+          if (!petId) return 'no active pet';
+          const pet = campaign.pets?.find((p) => p.id === petId);
+          const fighterKey = `beast:${petId}`;
+          campaign.arenaCareers = {
+            ...(campaign.arenaCareers || {}),
+            [fighterKey]: {
+              fighterKey,
+              name: pet?.name || 'Brutus',
+              bouts: 6,
+              wins: 5,
+              currentStreak: 3,
+              bestStreak: 3,
+              lastBoutCycle: Number.isFinite(campaign.cycle) ? campaign.cycle : 1,
+            },
+          };
+          localStorage.setItem(key, JSON.stringify(archive));
+          return 'ok';
+        });
+        if (seeded !== 'ok') await sleep(200);
+      }
+      assert.equal(seeded, 'ok', `LA-35: the career must be seeded into the autosave (got: ${seeded})`);
+
+      await loadAutosaveThroughSaveDialog(driver, 'LA-35');
+      await sleep(250);
+      await dismissTransientModals(driver);
+
+      await driver.clickNavTab(/^(Polity|Vetting.*)$/i);
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-roll-of-honour"]')),
+        5000,
+        40,
+        'LA-35: the Roll of Honour panel did not render'
+      );
+      const honour = await driver.cdp.evaluate(() => {
+        const boon = document.querySelector('[data-testid^="arena-boon-beast:"]');
+        const board = document.querySelector('[data-testid="arena-roll-of-honour"]');
+        return {
+          boon: (boon?.textContent || '').replace(/\s+/g, ' ').trim(),
+          text: (board?.textContent || '').replace(/\s+/g, ' ').trim(),
+        };
+      });
+      assert.ok(
+        honour.boon.includes('+3 spectacle') && honour.boon.includes('+6 fervor'),
+        `LA-35: the Crowd's Own boon should read +3 spectacle, +6 fervor (got: ${honour.boon})`
+      );
+      assert.ok(
+        honour.text.includes("Crowd's Own"),
+        `LA-35: the Roll of Honour should still name the byname (got: ${honour.text.slice(0, 160)})`
+      );
+
+      await driver.clickSelector('[data-testid="arena-gladiator-games-btn"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-fighter-rail"]')),
+        9000,
+        40,
+        'LA-35: arena fighter rail did not render'
+      );
+      const rail = await driver.cdp.evaluate(() => {
+        const card = Array.from(
+          document.querySelectorAll('[data-testid="arena-fighter-card"]')
+        ).find((el) => el.getAttribute('data-epithet') === 'crowd_own');
+        return {
+          found: Boolean(card),
+          text: (card?.textContent || '').replace(/\s+/g, ' ').trim(),
+        };
+      });
+      assert.equal(rail.found, true, 'LA-35: the Crowd\'s Own fighter card should be on the arena rail');
+      assert.ok(/Crowd's Own/i.test(rail.text), `LA-35: the card should show the byname (got: ${rail.text})`);
+
+      await driver.clearErrorsAndAssertClean('LA-35');
+    },
+  });
 }

@@ -399,6 +399,23 @@ The first match in that order is the byname; a fighter with no career, no comedi
 
 **On screen.** The arena fighter rail carries `data-epithet="<id>"` and an italic byname line (`arena-fighter-epithet`, e.g. *the Crowd's Own*) beneath the fighter's name. The Arena Armory's **Roll of Honour — Arena Careers** panel (`arena-roll-of-honour`) lists the top `5` careers by wins, then best streak, then bouts (`arena-career-<fighterKey>`: name, byname, `W/B`, best streak); with no careers it says *No bouts recorded. The sand is waiting.* `arenaLegendBoard` is the same pure ranking.
 
+**Bynames with teeth (Wave 35).** A fighter's current byname grants one small arena boon (`ARENA_EPITHET_BOONS` in `arenaHonour.ts`); only the highest-priority byname applies, and a fighter with no byname gets nothing.
+
+| Byname | Attack | Max HP | Spectacle | Opening fervor | Opening bloodlust |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **the Crowd's Own** | — | — | `+3` | `+6` | — |
+| **the Unbroken** | `+2` | — | — | — | — |
+| **the Veteran of the Sand** | — | `+4` | — | `+2` | — |
+| **the Shamed** | — | — | `+4` | — | `+3` |
+| **the Laughing-Stock** | — | — | `+2` | `+4` | — |
+| **the Scarred** | `+1` | — | `+2` | `+2` | — |
+| **the Blooded** | `+1` | — | `+1` | — | — |
+
+- **Stats:** `getFighterCombatStats` adds the boon's `attack` and `maxHp` alongside the wound penalties, so it applies to every arena/tactical unit built from the roster (and to the arena power and odds that read it).
+- **Grade:** `gradeBout` adds `clamp(min(12, Σ boons.spectacle), 0, 12)` from the player-side units' current bynames (legacy card fighter fallback) to the weighted grade.
+- **Crowd:** `createCrowd(campaign, card?, combat?)` adds `min(10, Σ boons.fervor)` fervor and `min(8, Σ boons.bloodlust)` bloodlust before the first blow, on top of the gear seed.
+- **Armory:** each Roll of Honour chip prints its boon (`arena-boon-<fighterKey>`, e.g. *the Crowd's Own · +3 spectacle, +6 fervor*); `arenaEpithetBoonLabel` formats the line.
+
 ![The Imperial Menagerie — War-Stock Behind Iron](../src/assets/images/lore_menagerie.jpg)
 
 ---

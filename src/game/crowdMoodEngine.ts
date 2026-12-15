@@ -20,6 +20,7 @@ import type {
   SpectatorBout,
 } from './types';
 import { arenaGearSummaryForCombat } from './arenaGear';
+import { arenaBoonSummaryForCombat } from './arenaHonour';
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
@@ -130,6 +131,11 @@ export function createCrowd(
       boredom = clamp(boredom - Math.min(4, gear.comical * 2), 0, 100);
       bloodlust = clamp(bloodlust + Math.min(8, gear.humiliation * 4), 0, 100);
     }
+    // Wave 35 — byname boons also open the crowd: the Crowd's Own warms the
+    // tiers, the Shamed sharpens the bloodlust, the Laughing-Stock draws a laugh.
+    const boons = arenaBoonSummaryForCombat(campaign, combat, card);
+    fervor = clamp(fervor + Math.min(10, boons.fervor), 0, 100);
+    bloodlust = clamp(bloodlust + Math.min(8, boons.bloodlust), 0, 100);
   }
   return normalizeCrowd({
     fervor,

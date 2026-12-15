@@ -215,7 +215,8 @@ test('wounds lower the fighter combat stats used by the arena and heal back', ()
   const healthy = getFighterCombatStats(campaign, 'beast', PET)!;
   const wounded = { ...campaign, arenaWounds: [wound({ woundId: 'rib_wrap', healOnCycle: 10 })] };
   const hurt = getFighterCombatStats(wounded, 'beast', PET)!;
-  assert.equal(hurt.attack, healthy.attack - 1);
+  // The rib wound costs −1 attack, but the Scarred byname grants +1 (Wave 35).
+  assert.equal(hurt.attack, healthy.attack, 'the Scarred boon cancels the rib wound attack penalty');
   assert.equal(hurt.maxHp, healthy.maxHp - 6);
   assert.deepEqual(arenaWoundModifiersForFighter(wounded, 'hybrid', PET), { attack: -1, maxHp: -6 }, 'hybrid shares the beast key');
   const recovered = getFighterCombatStats({ ...wounded, cycle: 10 }, 'beast', PET)!;

@@ -10,6 +10,7 @@
  * demand threshold (`minSpectacle ≤ 30`) remains satisfiable on any victory.
  */
 import { arenaGearSummaryForCombat } from './arenaGear';
+import { arenaBoonSummaryForCombat } from './arenaHonour';
 import { buildCombatOutcome } from './combatEngine';
 import { crowdVerdict, deriveCrowd } from './crowdMoodEngine';
 import { getImperatorMood, type ImperatorMood } from './imperatorTemperament';
@@ -162,6 +163,11 @@ export function gradeBout(input: BoutNarrativeInput): SpectacleGrade {
     20
   );
 
+  // Wave 35 — the fielded fighters' current bynames add their spectacle boon
+  // (one byname per fighter), capped so a single title can never dominate.
+  const boonSummary = arenaBoonSummaryForCombat(campaign, combat, card);
+  const boonSpectacle = clamp(Math.min(12, boonSummary.spectacle), 0, 12);
+
   const weighted = clamp(
     Math.round(
       20 +
@@ -170,6 +176,7 @@ export function gradeBout(input: BoutNarrativeInput): SpectacleGrade {
         Math.min(15, crowd.bloodlust / 6) +
         Math.min(10, (input.interventions ?? []).length * 2) +
         gearSpectacle +
+        boonSpectacle +
         (combat.spectacleVerdict === 'slay' ? 6 : 0) -
         (turnsTaken > 12 ? 6 : 0)
     ),

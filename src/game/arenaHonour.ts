@@ -15,7 +15,9 @@
 import type {
   ArenaCareer,
   CampaignState,
+  CombatState,
   CombatOutcome,
+  SpectatorBout,
 } from './types';
 import { arenaFighterKeyForUnit, arenaWeaponForFighter } from './arenaGear';
 import { activeArenaWounds } from './arenaWounds';
@@ -259,4 +261,141 @@ export function arenaLegendBoard(
       career,
       title: arenaTitleForFighter(campaign, career.fighterKey),
     }));
+}
+
+// ---------------------------------------------------------------------------
+// Wave 35 — bynames with teeth: the boon each byname grants its fighter
+// ---------------------------------------------------------------------------
+
+export interface ArenaEpithetBoon {
+  attack: number;
+  maxHp: number;
+  spectacle: number;
+  fervor: number;
+  bloodlust: number;
+}
+
+export const ARENA_BOON_ZERO: ArenaEpithetBoon = Object.freeze({
+  attack: 0,
+  maxHp: 0,
+  spectacle: 0,
+  fervor: 0,
+  bloodlust: 0,
+});
+
+/**
+ * Only a fighter's current byname (the highest-priority epithet) grants its
+ * boon. Numbers are deliberately small: a byname tilts a bout, it does not
+ * decide it.
+ */
+export const ARENA_EPITHET_BOONS: Record<ArenaEpithetId, ArenaEpithetBoon> = {
+  crowd_own: Object.freeze({ attack: 0, maxHp: 0, spectacle: 3, fervor: 6, bloodlust: 0 }),
+  unbroken: Object.freeze({ attack: 2, maxHp: 0, spectacle: 0, fervor: 0, bloodlust: 0 }),
+  veteran: Object.freeze({ attack: 0, maxHp: 4, spectacle: 0, fervor: 2, bloodlust: 0 }),
+  shamed: Object.freeze({ attack: 0, maxHp: 0, spectacle: 4, fervor: 0, bloodlust: 3 }),
+  jester: Object.freeze({ attack: 0, maxHp: 0, spectacle: 2, fervor: 4, bloodlust: 0 }),
+  scarred: Object.freeze({ attack: 1, maxHp: 0, spectacle: 2, fervor: 2, bloodlust: 0 }),
+  blooded: Object.freeze({ attack: 1, maxHp: 0, spectacle: 1, fervor: 0, bloodlust: 0 }),
+};
+
+export function getArenaEpithetBoon(id: string): ArenaEpithetBoon {
+  return ARENA_EPITHET_BOONS[id as ArenaEpithetId] ?? ARENA_BOON_ZERO;
+}
+
+/** The boon of the fighter's current byname, or the zero boon with no title. */
+export function arenaEpithetBoonForKey(campaign: CampaignState, fighterKey: string): ArenaEpithetBoon {
+  const title = arenaTitleForFighter(campaign, fighterKey);
+  return title ? getArenaEpithetBoon(title.id) : ARENA_BOON_ZERO;
+}
+
+/** Boon for a fighter `kind` + `id` (`hybrid` shares the `beast` key). */
+export function arenaEpithetBoonForFighter(
+  campaign: CampaignState,
+  kind: string,
+  id: string
+): ArenaEpithetBoon {
+  if (!id) return ARENA_BOON_ZERO;
+  const normalizedKind = kind === 'hybrid' ? 'beast' : kind;
+  return arenaEpithetBoonForKey(campaign, `${normalizedKind}:${id}`);
+}
+
+/** Boon for a live CombatState unit id (`pet_*`, `slave_*`, `ally_*`). */
+export function arenaEpithetBoonForUnit(campaign: CampaignState, unitId: string): ArenaEpithetBoon {
+  const key = arenaFighterKeyForUnit(campaign, unitId);
+  return key ? arenaEpithetBoonForKey(campaign, key) : ARENA_BOON_ZERO;
+}
+
+export interface ArenaCombatBoonEntry {
+  unitId: string;
+  title: ArenaEpithetDef;
+  boon: ArenaEpithetBoon;
+}
+
+/**
+ * The current bynames of the player-side units on a card (one entry per
+ * fighter; a legacy spectator card without a matching unit falls back to its
+ * card fighter). Pure.
+ */
+export function arenaBoonsForCombat(
+  campaign: CampaignState,
+  combat: CombatState | null | undefined,
+  card?: SpectatorBout
+): ArenaCombatBoonEntry[] {
+  const entries: ArenaCombatBoonEntry[] = [];
+  const seen = new Set<string>();
+  if (combat && Array.isArray(combat.units)) {
+    for (const unit of combat.units) {
+      if (!unit || unit.faction !== 'player') continue;
+      const key = arenaFighterKeyForUnit(campaign, unit.id);
+      if (!key || seen.has(key)) continue;
+      const title = arenaTitleForFighter(campaign, key);
+      if (!title) continue;
+      seen.add(key);
+      entries.push({ unitId: unit.id, title, boon: getArenaEpithetBoon(title.id) });
+    }
+  }
+  if (entries.length === 0 && card?.fighter) {
+    const kind = card.fighter.kind;
+    const fighterKey = `${kind}:${card.fighter.id}`;
+    const title = arenaTitleForFighter(campaign, fighterKey);
+    if (title) {
+      entries.push({
+        unitId: `card:${card.fighter.kind}:${card.fighter.id}`,
+        title,
+        boon: getArenaEpithetBoon(title.id),
+      });
+    }
+  }
+  return entries;
+}
+
+export function arenaBoonSummaryForCombat(
+  campaign: CampaignState,
+  combat: CombatState | null | undefined,
+  card?: SpectatorBout
+): ArenaEpithetBoon {
+  const total: ArenaEpithetBoon = { attack: 0, maxHp: 0, spectacle: 0, fervor: 0, bloodlust: 0 };
+  for (const entry of arenaBoonsForCombat(campaign, combat, card)) {
+    total.attack += entry.boon.attack;
+    total.maxHp += entry.boon.maxHp;
+    total.spectacle += entry.boon.spectacle;
+    total.fervor += entry.boon.fervor;
+    total.bloodlust += entry.boon.bloodlust;
+  }
+  return total;
+}
+
+/** Human-readable boon line, e.g. `+3 spectacle, +6 fervor`. */
+export function arenaEpithetBoonLabel(boon: ArenaEpithetBoon): string {
+  const parts: string[] = [];
+  const push = (value: number, label: string) => {
+    if (value === 0) return;
+    parts.push(`${value > 0 ? '+' : '−'}${Math.abs(value)} ${label}`);
+  };
+  push(boon.attack, 'attack');
+  push(boon.maxHp, 'max HP');
+  push(boon.spectacle, 'spectacle');
+  push(boon.fervor, 'fervor');
+  push(boon.bloodlust, 'bloodlust');
+  return parts.length > 0 ? parts.join(', ') : 'no arena boon';
 }

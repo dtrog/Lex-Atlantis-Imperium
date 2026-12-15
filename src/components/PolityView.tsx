@@ -87,7 +87,11 @@ import {
   getArenaWound,
   remainingWoundCycles,
 } from '../game/arenaWounds';
-import { arenaLegendBoard } from '../game/arenaHonour';
+import {
+  arenaEpithetBoonForKey,
+  arenaEpithetBoonLabel,
+  arenaLegendBoard,
+} from '../game/arenaHonour';
 import { getArenaCircuitRank, nextCircuitRank } from '../game/arenaCircuitEngine';
 import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
@@ -5415,6 +5419,14 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         >
                           <strong className="text-[#F5DBA0]">{career.name}</strong>
                           {title && <span className="italic text-[#C89B54]">· {title.label}</span>}
+                          {title && (
+                            <span
+                              data-testid={`arena-boon-${career.fighterKey}`}
+                              className="text-[#9FC9A6]"
+                            >
+                              · {arenaEpithetBoonLabel(arenaEpithetBoonForKey(campaign, career.fighterKey))}
+                            </span>
+                          )}
                           <span className="text-[#8E8476]">
                             · {career.wins}W/{career.bouts}B · best streak {career.bestStreak}
                           </span>

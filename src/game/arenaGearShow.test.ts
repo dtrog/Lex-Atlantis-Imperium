@@ -97,7 +97,8 @@ test('comical and humiliation gear seed the crowd before the first blow', () => 
   const chickenCombat = arenaCombat(chickenCampaign);
   const plain = createCrowd(chickenCampaign);
   const chicken = createCrowd(chickenCampaign, undefined, chickenCombat);
-  assert.equal(chicken.fervor, plain.fervor + 4, 'comical gear warms the mob');
+  // Gear +4 fervor plus the Laughing-Stock boon +4 fervor (Wave 35).
+  assert.equal(chicken.fervor, plain.fervor + 8, 'comical gear and the Laughing-Stock warm the mob');
   assert.equal(chicken.boredom, Math.max(0, plain.boredom - 2), 'and dents boredom');
   assert.equal(chicken.bloodlust, plain.bloodlust);
 
@@ -105,7 +106,8 @@ test('comical and humiliation gear seed the crowd before the first blow', () => 
   const diaper = createCrowd(diaperCampaign, undefined, arenaCombat(diaperCampaign));
   const diaperPlain = createCrowd(diaperCampaign);
   assert.equal(diaper.fervor, diaperPlain.fervor + 10, 'comical 4 + infamy 6 min(10)');
-  assert.equal(diaper.bloodlust, diaperPlain.bloodlust + 4, 'humiliation rigs add bloodlust');
+  // Gear +4 bloodlust plus the Shamed boon +3 bloodlust (Wave 35).
+  assert.equal(diaper.bloodlust, diaperPlain.bloodlust + 7, 'humiliation rigs and the Shamed add bloodlust');
 });
 
 test('gradeBout counts the gear of every fielded unit, including plain house cards', () => {

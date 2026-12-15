@@ -10,6 +10,7 @@
 import type { CampaignState, CharacterStats } from './types';
 import { madchenGraduateCombatBonus } from './madchenEngine';
 import { arenaWoundModifiersForFighter } from './arenaWounds';
+import { arenaEpithetBoonForFighter } from './arenaHonour';
 
 export type FighterKind = 'beast' | 'hybrid' | 'child' | 'spouse' | 'slave';
 
@@ -130,14 +131,16 @@ export function getFighterCombatStats(
   kind: FighterKind,
   id: string
 ): FighterCombatStats | null {
+  // Wave 35 — the fighter's current byname boon (zero when it has none).
+  const boon = arenaEpithetBoonForFighter(campaign, kind, id);
   if (kind === 'beast' || kind === 'hybrid') {
     const beast = campaign.pets.find((p) => p.id === id);
     if (!beast) return null;
     const bonus = fighterPowerBonus(beast.combatLevel ?? 1);
     const wound = arenaWoundModifiersForFighter(campaign, kind, id);
     return {
-      attack: Math.max(1, beast.stats.attack + bonus + wound.attack),
-      maxHp: Math.max(1, beast.stats.maxHp + bonus + wound.maxHp),
+      attack: Math.max(1, beast.stats.attack + bonus + wound.attack + boon.attack),
+      maxHp: Math.max(1, beast.stats.maxHp + bonus + wound.maxHp + boon.maxHp),
     };
   }
   if (kind === 'child') {
@@ -149,8 +152,8 @@ export function getFighterCombatStats(
     // Old saves predate tutoring: a missing level must not poison combat with NaN.
     const tutoring = Number.isFinite(heir.tutoringLevel) ? heir.tutoringLevel : 0;
     return {
-      attack: Math.max(1, 14 + tutoring * 3 + bonus + graduateBonus + wound.attack),
-      maxHp: Math.max(1, 52 + tutoring * 8 + bonus + graduateBonus + wound.maxHp),
+      attack: Math.max(1, 14 + tutoring * 3 + bonus + graduateBonus + wound.attack + boon.attack),
+      maxHp: Math.max(1, 52 + tutoring * 8 + bonus + graduateBonus + wound.maxHp + boon.maxHp),
     };
   }
   if (kind === 'spouse') {
@@ -159,8 +162,8 @@ export function getFighterCombatStats(
     const bonus = fighterPowerBonus(agent.combatLevel ?? 1);
     const wound = arenaWoundModifiersForFighter(campaign, kind, id);
     return {
-      attack: Math.max(1, 16 + Math.floor((agent.loyalty ?? 50) / 15) + bonus + wound.attack),
-      maxHp: Math.max(1, 58 + Math.floor((agent.relationship?.affinity ?? 50) / 4) + bonus + wound.maxHp),
+      attack: Math.max(1, 16 + Math.floor((agent.loyalty ?? 50) / 15) + bonus + wound.attack + boon.attack),
+      maxHp: Math.max(1, 58 + Math.floor((agent.relationship?.affinity ?? 50) / 4) + bonus + wound.maxHp + boon.maxHp),
     };
   }
   // slave
@@ -170,7 +173,7 @@ export function getFighterCombatStats(
   const base = characterCombatStats(slave.stats);
   const wound = arenaWoundModifiersForFighter(campaign, kind, id);
   return {
-    attack: Math.max(1, base.attack + bonus + wound.attack),
-    maxHp: Math.max(1, base.maxHp + bonus + wound.maxHp),
+    attack: Math.max(1, base.attack + bonus + wound.attack + boon.attack),
+    maxHp: Math.max(1, base.maxHp + bonus + wound.maxHp + boon.maxHp),
   };
 }

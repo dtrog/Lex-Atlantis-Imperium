@@ -56,6 +56,7 @@ import { BOUT_PURSES, BOUT_TITLES, buildCombatOutcome } from '../game/combatEngi
 import { getImperatorMood } from '../game/imperatorTemperament';
 import { VISIBLE_BARKER_LINES, barkerLines } from '../game/arenaBarker';
 import { crowdVerdict, deriveCrowd, stadiumFervor } from '../game/crowdMoodEngine';
+import { computeBrands } from '../game/deedsEngine';
 import {
   SPECTACLE_INTERVENTION_COSTS,
   spectacleInterventionAvailable,
@@ -1310,6 +1311,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   // last-seen surge count is initialised from the current engine count so a
   // mount or a save reload never replays the surge beat.
   const momentumView = arenaShow ? arenaShowMomentumOf(combat) : null;
+  const arenaFavor = campaign.imperatorArenaFavor ?? 0;
+  const arenaFavorTier = Math.max(-4, Math.min(8, Math.floor(Math.max(-100, Math.min(200, arenaFavor)) / 25)));
+  const arenaFavorPct = arenaFavorTier * 5;
+  const arenaCrowdChant = arenaShow ? computeBrands(campaign)[0] : undefined;
   const surgeCount = momentumView?.surgeCount ?? 0;
   const surgeCountSeenRef = useRef<number>(surgeCount);
   // App bumps loadEpoch when a saved combat payload replaces this mounted
@@ -4472,6 +4477,48 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               never covered by stage HUD and survives the dedicated Imperator
               and Crowd camera shots. Present for every arena show, including
               finished ones (the engine view is total and legacy-safe). */}
+          {arenaShow && (
+            <div
+              data-testid="arena-imperator-favor"
+              data-favor={arenaFavor}
+              data-favor-tier={arenaFavorTier}
+              data-chant={arenaCrowdChant ?? ''}
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-[#3B322B] bg-[#0B0A0C]/92 px-3 py-1.5"
+            >
+              <span className="font-display text-[10px] font-bold uppercase tracking-[0.16em] text-[#F5DBA0]">
+                IMPERATOR'S FAVOUR
+              </span>
+              <div
+                role="progressbar"
+                aria-label="The Imperator's arena favour"
+                aria-valuemin={-100}
+                aria-valuemax={200}
+                aria-valuenow={arenaFavor}
+                className="h-1.5 min-w-[120px] flex-1 basis-32 overflow-hidden rounded bg-[#17141C]"
+              >
+                <div
+                  className="h-full"
+                  style={{
+                    width: Math.max(0, Math.min(100, (arenaFavor + 100) / 3)) + '%',
+                    backgroundColor: arenaFavor < 0 ? '#B83232' : arenaFavorTier >= 4 ? '#7CE0C9' : '#D4A44A',
+                  }}
+                />
+              </div>
+              <span className="font-mono-num text-[11px] text-[#F5DBA0]">
+                {arenaFavor >= 0 ? '+' : ''}{arenaFavor}
+              </span>
+              <span className="font-mono-num text-[10px] text-[#A39887]">
+                {arenaFavorTier === 0
+                  ? 'Cursus purses neutral'
+                  : 'Cursus purses ' + (arenaFavorPct >= 0 ? '+' : '') + arenaFavorPct + '%'}
+              </span>
+              {arenaCrowdChant && (
+                <span className="font-mono-num text-[10px] tracking-[0.14em] text-[#F08E8E]">
+                  “{arenaCrowdChant}! {arenaCrowdChant}!” — the mob chants
+                </span>
+              )}
+            </div>
+          )}
           {arenaShow && momentumView && (
             <div
               data-testid="arena-momentum"

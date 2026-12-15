@@ -80,18 +80,26 @@ import {
 } from './arenaWounds';
 import {
   ARENA_EPITHETS,
+  ARENA_EPITHET_BOONS,
   ARENA_EPITHET_CROWD_WINS,
   ARENA_EPITHET_STREAK,
   ARENA_EPITHET_VETERAN_BOUTS,
   ARENA_LEGEND_BOARD_SIZE,
   arenaEpithetsForFighter,
+  arenaBoonSummaryForCombat,
+  arenaEpithetBoonForFighter,
+  arenaEpithetBoonForKey,
+  arenaEpithetBoonLabel,
   arenaLegendBoard,
   arenaTitleForFighter,
   arenaTitleForUnit,
   normalizeArenaCareers,
   recordArenaCareers,
+  getArenaEpithetBoon,
 } from './arenaHonour';
 import { createCrowd } from './crowdMoodEngine';
+import { gradeBout } from './spectacleGrade';
+import { getFighterCombatStats } from './fighterProgression';
 import {
   ARENA_DIPLOMACY_DELTAS,
   ARENA_DIPLOMACY_TRIUMPH_SPECTACLE,
@@ -6876,7 +6884,8 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.equal(arenaGearSummaryForCombat(base, plainCombat).unitCount, 0, 'no gear, no summary');
     const plainCrowd = createCrowd(geared);
     const gearedCrowd = createCrowd(geared, undefined, gearedCombat);
-    assert.equal(gearedCrowd.fervor, plainCrowd.fervor + 4, 'comical gear warms the crowd');
+    // +4 from the comical gear, +4 from the Laughing-Stock byname boon (Wave 35).
+    assert.equal(gearedCrowd.fervor, plainCrowd.fervor + 8, 'comical gear and its byname boon warm the crowd');
     assert.equal(gearedCrowd.boredom, Math.max(0, plainCrowd.boredom - 2));
     assert.equal(ARENA_GEAR_WEAPON_KIND.rubber_chicken, 'none');
     assert.equal(ARENA_GEAR_WEAPON_KIND.trident_net, 'trident');
@@ -7091,6 +7100,113 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(source('src/game/arenaHonour.ts'), /ARENA_CAREER_LIMIT = 64/);
     assert.match(doc, /### The Roll of Honour — arena careers & epithets \(Wave 33\)/);
     assert.ok(doc.includes("| **the Crowd's Own** | `crowd_own` | `5` arena victories |"));
+  },
+  'arena-epithet-boons': (doc) => {
+    const base = createInitialCampaign({
+      name: 'Valerius Corvus',
+      gender: 'male',
+      roleId: 'arbitrator',
+      companionId: 'sentinel',
+      sigilId: 'aquila',
+      traitIds: ['silver_tongued', 'ascetic_jurist'],
+    });
+    const petKey = 'beast:beast_molossian_hound';
+    const petId = 'beast_molossian_hound';
+    const petUnit = 'pet_beast_molossian_hound';
+    const expected: Record<string, { attack: number; maxHp: number; spectacle: number; fervor: number; bloodlust: number }> = {
+      crowd_own: { attack: 0, maxHp: 0, spectacle: 3, fervor: 6, bloodlust: 0 },
+      unbroken: { attack: 2, maxHp: 0, spectacle: 0, fervor: 0, bloodlust: 0 },
+      veteran: { attack: 0, maxHp: 4, spectacle: 0, fervor: 2, bloodlust: 0 },
+      shamed: { attack: 0, maxHp: 0, spectacle: 4, fervor: 0, bloodlust: 3 },
+      jester: { attack: 0, maxHp: 0, spectacle: 2, fervor: 4, bloodlust: 0 },
+      scarred: { attack: 1, maxHp: 0, spectacle: 2, fervor: 2, bloodlust: 0 },
+      blooded: { attack: 1, maxHp: 0, spectacle: 1, fervor: 0, bloodlust: 0 },
+    };
+    assert.deepEqual(Object.keys(ARENA_EPITHET_BOONS).sort(), Object.keys(expected).sort());
+    for (const [id, exp] of Object.entries(expected)) {
+      assert.deepEqual(getArenaEpithetBoon(id), exp, `${id} boon`);
+    }
+    assert.equal(arenaEpithetBoonLabel(getArenaEpithetBoon('crowd_own')), '+3 spectacle, +6 fervor');
+
+    const champion = {
+      ...base,
+      arenaCareers: {
+        [petKey]: {
+          fighterKey: petKey,
+          name: 'Brutus',
+          bouts: 6,
+          wins: 5,
+          currentStreak: 3,
+          bestStreak: 3,
+          lastBoutCycle: 1,
+        },
+      },
+    };
+    assert.deepEqual(arenaEpithetBoonForKey(champion, petKey), expected.crowd_own);
+    // Only the current byname applies: chicken + a single win is the Jester, not also Blooded.
+    const jester = {
+      ...base,
+      arenaWeaponLoadouts: { [petKey]: 'rubber_chicken' as const },
+      arenaCareers: {
+        [petKey]: {
+          fighterKey: petKey,
+          name: 'Brutus',
+          bouts: 1,
+          wins: 1,
+          currentStreak: 1,
+          bestStreak: 1,
+          lastBoutCycle: 1,
+        },
+      },
+    };
+    assert.deepEqual(arenaEpithetBoonForFighter(jester, 'beast', petId), expected.jester);
+
+    const plainStats = getFighterCombatStats(base, 'beast', petId)!;
+    assert.deepEqual(getFighterCombatStats(champion, 'beast', petId), plainStats, "the Crowd's Own has no stat boon");
+    const unbroken = {
+      ...base,
+      arenaCareers: {
+        [petKey]: {
+          fighterKey: petKey,
+          name: 'Brutus',
+          bouts: 3,
+          wins: 3,
+          currentStreak: 3,
+          bestStreak: 3,
+          lastBoutCycle: 1,
+        },
+      },
+    };
+    assert.equal(getFighterCombatStats(unbroken, 'beast', petId)!.attack, plainStats.attack + 2);
+
+    const combat = createCombatEncounter(base.nations[0], 'gladiator_games', base);
+    const victoryBout = { ...combat, phase: 'victory' as const, turn: 8, enemiesDefeated: 2 };
+    const plainGrade = gradeBout({ combat: victoryBout, campaign: base, events: [], interventions: [] });
+    const championGrade = gradeBout({
+      combat: victoryBout,
+      campaign: champion,
+      events: [],
+      interventions: [],
+    });
+    assert.ok(
+      championGrade.spectacle > plainGrade.spectacle,
+      `the Crowd's Own boon should lift the grade (${plainGrade.spectacle} → ${championGrade.spectacle})`
+    );
+    const plainCrowd = createCrowd(base);
+    const championCrowd = createCrowd(champion, undefined, combat);
+    assert.equal(championCrowd.fervor, plainCrowd.fervor + 6);
+    const summary = arenaBoonSummaryForCombat(champion, combat);
+    assert.equal(summary.spectacle, 3);
+    assert.equal(summary.fervor, 6);
+    assert.equal(arenaBoonSummaryForCombat(base, combat).spectacle, 0);
+
+    assert.match(source('src/game/fighterProgression.ts'), /arenaEpithetBoonForFighter\(campaign, kind, id\)/);
+    assert.match(source('src/game/spectacleGrade.ts'), /arenaBoonSummaryForCombat\(campaign, combat, card\)/);
+    assert.match(source('src/game/spectacleGrade.ts'), /const boonSpectacle = clamp\(Math\.min\(12, boonSummary\.spectacle\), 0, 12\)/);
+    assert.match(source('src/game/crowdMoodEngine.ts'), /Math\.min\(10, boons\.fervor\)/);
+    assert.match(source('src/game/crowdMoodEngine.ts'), /Math\.min\(8, boons\.bloodlust\)/);
+    assert.match(source('src/components/PolityView.tsx'), /data-testid=\{`arena-boon-\$\{career\.fighterKey\}`\}/);
+    assert.match(doc, /\*\*Bynames with teeth \(Wave 35\)\.\*\*/);
   },
 
   'arena-crowd-arms': (doc) => {
