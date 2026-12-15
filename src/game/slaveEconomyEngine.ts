@@ -7,6 +7,7 @@
 import type { CampaignState, Slave } from './types';
 import { canUseStageGatedFeature } from './actionGating';
 import { depositAtrocityDebt } from './atrocityDebt';
+import { slaveSlotCursor } from './slaveIdentity';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -104,6 +105,7 @@ export function killSlave(campaign: CampaignState, slaveId: string): CampaignSta
     {
       ...campaign,
       slaves: campaign.slaves.filter((s) => s.id !== slaveId),
+      ...(campaign.activeSlaveId === slaveId ? { activeSlaveId: null } : {}),
       ethicalScore: clamp(campaign.ethicalScore - 6, -100, 100),
       alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 3, shadow: campaign.alignment.shadow + 2 },
       markusBriefing: `${slave.name} was killed. A slave has no rights under the Lex — only a price. The chained take note.`,
@@ -126,6 +128,7 @@ export function sellSlave(
     state: {
       ...campaign,
       slaves: campaign.slaves.filter((s) => s.id !== slaveId),
+      ...(campaign.activeSlaveId === slaveId ? { activeSlaveId: null } : {}),
       dinarii: num(campaign.dinarii) + price,
       markusBriefing: `${slave.name} was sold on the market for ${price} DA.`,
     },
@@ -149,17 +152,21 @@ export function buySlave(
   // collide with an existing purchased id after a sale + repurchase. Scan for
   // the first free index instead of trusting the roster length.
   const usedIds = new Set(campaign.slaves.map((s) => s.id));
-  let idx = campaign.slaves.length;
+  const usedNames = new Set(campaign.slaves.map((s) => s.name));
+  const names = ['Draven', 'Livia', 'Corvus', 'Sabina', 'Ferox', 'Aelia', 'Marius', 'Tacita'];
+  const slotCursor = slaveSlotCursor(campaign);
+  let idx = Math.max(campaign.slaves.length, slotCursor);
   let id = `slave_bought_${campaign.cycle}_${idx}`;
-  while (usedIds.has(id)) {
+  let name = `${names[(campaign.cycle + idx) % names.length]} ${campaign.cycle}-${idx + 1}`;
+  while (usedIds.has(id) || usedNames.has(name)) {
     idx += 1;
     id = `slave_bought_${campaign.cycle}_${idx}`;
+    name = `${names[(campaign.cycle + idx) % names.length]} ${campaign.cycle}-${idx + 1}`;
   }
   const seed = campaign.cycle + idx;
-  const names = ['Draven', 'Livia', 'Corvus', 'Sabina', 'Ferox', 'Aelia', 'Marius', 'Tacita'];
   const slave: Slave = {
     id,
-    name: `${names[seed % names.length]} ${campaign.cycle}-${idx + 1}`,
+    name,
     gender: idx % 2 === 0 ? 'male' : 'female',
     origin: 'Market Auction',
     capturedCycle: campaign.cycle,
@@ -177,7 +184,12 @@ export function buySlave(
     rations: 'full',
   };
   return {
-    state: { ...campaign, dinarii: purse - SLAVE_MARKET_PRICE, slaves: [...campaign.slaves, slave] },
+    state: {
+      ...campaign,
+      dinarii: purse - SLAVE_MARKET_PRICE,
+      slaves: [...campaign.slaves, slave],
+      nextSlaveSlot: Math.max(slotCursor, idx + 1),
+    },
     ok: true,
     message: `Purchased ${slave.name} for ${SLAVE_MARKET_PRICE} DA.`,
   };
@@ -204,6 +216,7 @@ export function tradeSlave(
     state: {
       ...campaign,
       slaves: campaign.slaves.filter((s) => s.id !== slaveId),
+      ...(campaign.activeSlaveId === slaveId ? { activeSlaveId: null } : {}),
       dinarii: num(campaign.dinarii) + price,
       nations: campaign.nations.map((n) =>
         n.id === nationId ? { ...n, stability: clamp(num(n.stability) + 2, 0, 100) } : n

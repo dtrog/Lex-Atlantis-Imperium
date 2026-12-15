@@ -219,6 +219,46 @@ test('selling a slave and buying again in the same cycle never reuses an id', ()
   assert.equal(new Set(ids).size, ids.length, 'every bought slave keeps a unique id');
 });
 
+test('auction purchases skip names already used by another slave', () => {
+  const base = withSlave();
+  const state: CampaignState = {
+    ...base,
+    dinarii: 1000,
+    // The name the old allocator would have generated for bought index 1.
+    slaves: base.slaves.map((s) => ({ ...s, name: 'Corvus 1-2' })),
+  };
+  const bought = buySlave(state);
+  assert.equal(bought.ok, true, bought.message);
+  const names = bought.state.slaves.map((s) => s.name);
+  assert.equal(new Set(names).size, names.length, 'a market purchase never repeats a display name');
+  assert.notEqual(bought.state.slaves[1].name, 'Corvus 1-2');
+  assert.match(bought.state.slaves[1].name, /^Sabina 1-3$/);
+});
+
+test('selling the last bought slave and buying again never reissues its id, name or active status', () => {
+  const base = {
+    ...createInitialCampaign(PROFILE),
+    vetting: { ...createInitialCampaign(PROFILE).vetting, completed: true },
+    dominance: 50,
+    dinarii: 1000,
+    slaves: [] as CampaignState['slaves'],
+  };
+  const first = buySlave(base);
+  assert.equal(first.ok, true, first.message);
+  const firstId = first.state.slaves[0].id;
+  const firstName = first.state.slaves[0].name;
+  const active = { ...first.state, activeSlaveId: firstId };
+  const sold = sellSlave(active, firstId);
+  assert.equal(sold.ok, true, sold.message);
+  assert.equal(sold.state.activeSlaveId, null, 'selling the active slave clears the active selection');
+  const second = buySlave(sold.state);
+  assert.equal(second.ok, true, second.message);
+  const bought = second.state.slaves[0];
+  assert.notEqual(bought.id, firstId, 'the sold slave’s freed id is not reissued in the same cycle');
+  assert.notEqual(bought.name, firstName, 'the displayed name is not reissued either');
+  assert.equal(second.state.activeSlaveId, null, 'a new purchase does not inherit the sold slave’s active slot');
+});
+
 test('buying at market requires the slave-economy (Hegemon) stage', () => {
   const lowStage: CampaignState = {
     ...withSlave(),

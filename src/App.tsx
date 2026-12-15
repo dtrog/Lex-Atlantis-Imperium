@@ -238,6 +238,11 @@ import { experimentGenetics } from './game/eugenicsGeneticsEngine';
 import { declareAtlantisReligion, declareImperatorGod, proclaimDivus } from './game/religionEngine';
 import { disposeRemains, disposeAllRemains } from './game/undertakerEngine';
 import { takeUpWarProfession } from './game/warProfessionEngine';
+import {
+  arenaCallingOffer,
+  performArenaCallingTrade,
+  recordArenaCallingSpectacle,
+} from './game/arenaCallings';
 import { buyArenaWeapon, equipArenaWeapon } from './game/arenaGear';
 import { enrollInMadchen } from './game/madchenEngine';
 import { spawnOperative, dismissOperative } from './game/operativeEngine';
@@ -277,6 +282,7 @@ import {
   ActiveTheater,
   ArchitectProposal,
   ArenaBetKind,
+  ArenaCallingId,
   ArenaShowPlanId,
   ArenaWeaponId,
   AutonomousMissionKind,
@@ -1031,7 +1037,7 @@ export default function App() {
         const gate = canLaunchCombatMission(campaign, 'gladiator_games');
         if (!gate.allowed) {
           showToast(gate.reason ?? 'This combat engagement is not yet unlocked at your current stage.');
-          return;
+          return false;
         }
       }
       // Ludi Unterkind prefers the player's own Mädchen for her first kill;
@@ -1084,7 +1090,7 @@ export default function App() {
                     : null;
       if (!fighter) {
         showToast('No one from that roster is available for the sand.');
-        return;
+        return false;
       }
       const victim =
         fighter.kind === 'madchen'
@@ -1111,6 +1117,7 @@ export default function App() {
       setBoutEvents((started.lastActionEvents ?? []).slice(-BOUT_EVENT_CAP));
       setCombat(started);
       setTheater('combat');
+      return true;
     },
     [campaign, demoActive, showToast]
   );
@@ -1121,7 +1128,7 @@ export default function App() {
         const gate = canLaunchCombatMission(campaign, 'gladiator_games');
         if (!gate.allowed) {
           showToast(gate.reason ?? 'This combat engagement is not yet unlocked at your current stage.');
-          return;
+          return false;
         }
       }
       const fighter =
@@ -1147,7 +1154,7 @@ export default function App() {
                 })();
       if (!fighter) {
         showToast('No one from your roster is available for the sand.');
-        return;
+        return false;
       }
       const nation = campaign.nations[0];
       audioEngine.playSealStamp();
@@ -1166,8 +1173,44 @@ export default function App() {
       setBoutEvents((started.lastActionEvents ?? []).slice(-BOUT_EVENT_CAP));
       setCombat(started);
       setTheater('combat');
+      return true;
     },
     [campaign, demoActive, showToast]
+  );
+
+  /** Wave 12 — the four arena callings: one trade deal and one spectacle per cycle. */
+  const tradeArenaCalling = useCallback(
+    (id: ArenaCallingId) => {
+      const res = performArenaCallingTrade(campaign, id);
+      if (!res.ok) {
+        showToast(res.message);
+        return;
+      }
+      setCampaign(res.state);
+      showToast(res.message);
+    },
+    [campaign, showToast]
+  );
+
+  const stageArenaCalling = useCallback(
+    (id: ArenaCallingId) => {
+      const offer = arenaCallingOffer(campaign, id);
+      if (!offer.spectacle.available) {
+        showToast(offer.spectacle.reason);
+        return;
+      }
+      let launched = false;
+      if (id === 'breeder') launched = launchSpectatorBout('monstrum_match');
+      else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli');
+      else if (id === 'beastmaster') launched = launchOwnFighterBout('beast_venatio');
+      else if (id === 'slaver' && offer.spectacle.assetId) {
+        launched = launchOwnFighterBout('slave_ludus', offer.spectacle.assetId);
+      }
+      if (!launched) return;
+      const recorded = recordArenaCallingSpectacle(campaign, id);
+      if (recorded.ok) setCampaign(recorded.state);
+    },
+    [campaign, launchSpectatorBout, launchOwnFighterBout, showToast]
   );
 
   /** Open a living-world arena challenge (C6) as a normal Gladiator Games bout. */
@@ -2209,6 +2252,8 @@ export default function App() {
             onEnterArenaFinale={handleEnterArenaFinale}
             onLaunchSpectatorBout={launchSpectatorBout}
             onLaunchOwnFighterBout={launchOwnFighterBout}
+            onTradeArenaCalling={tradeArenaCalling}
+            onStageArenaCalling={stageArenaCalling}
             onApplyOffice={(officeId: DoctrinalOfficeId, statement: string) => {
               audioEngine.playSealStamp();
               const res = applyForDoctrinalOffice(campaign, officeId, statement);

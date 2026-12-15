@@ -21,6 +21,7 @@ import {
 } from './saveSystem';
 import { createInitialCampaign } from './strategyEngine';
 import { deriveProgressionStage } from './progressionGuide';
+import { LEGACY_SLAVE_SLOT_BASE } from './slaveIdentity';
 import type { CampaignState } from './types';
 
 function createMemoryStorage(): StorageLike {
@@ -1367,6 +1368,59 @@ test('a slave object missing stats/name/origin/gender is repaired into engine-sa
   for (const stat of ['might', 'agility', 'intellect', 'charisma', 'cunning', 'resilience'] as const) {
     assert.ok(Number.isFinite(slave.stats[stat]), `stats.${stat} is finite`);
   }
+});
+
+test('older saves with duplicate slave instance ids collapse to the first slave', () => {
+  const campaign = createInitialCampaign(TEST_PROFILE);
+  const broken = JSON.parse(JSON.stringify(campaign)) as Record<string, unknown>;
+  const first = {
+    id: 'slave_7_0',
+    name: 'Livia 7-1',
+    origin: 'Raid',
+    health: 85,
+    working: true,
+    stats: {},
+  };
+  broken.slaves = [
+    first,
+    // Same instance id and name, as produced by two same-cycle raids before
+    // Wave 12: the loader must keep only one physical slave.
+    { ...first, health: 12, working: false },
+    { ...first, id: 'slave_7_1', name: 'Corvus 7-2' },
+  ];
+  const repaired = normalizeCampaign(broken as unknown as CampaignState);
+  assert.deepEqual(
+    repaired.slaves.map((slave) => slave.id),
+    ['slave_7_0', 'slave_7_1'],
+    'only the first occurrence of a duplicate id survives'
+  );
+  assert.equal(repaired.slaves[0].health, 85, 'the surviving duplicate keeps the first slave state');
+  assert.equal(repaired.slaves[0].working, true);
+
+  // Loading the repaired save again is stable and does not drift.
+  const twice = normalizeCampaign(JSON.parse(JSON.stringify(repaired)) as CampaignState);
+  assert.deepEqual(
+    twice.slaves.map((slave) => slave.id),
+    ['slave_7_0', 'slave_7_1']
+  );
+});
+
+test('legacy saves without a slave-slot cursor get the safe post-history base', () => {
+  const campaign = createInitialCampaign(TEST_PROFILE);
+  assert.equal(campaign.nextSlaveSlot, 0, 'fresh campaigns allocate from slot 0');
+  const stripped = JSON.parse(JSON.stringify(campaign)) as Record<string, unknown>;
+  delete stripped.nextSlaveSlot;
+  assert.equal(
+    normalizeCampaign(stripped as unknown as CampaignState).nextSlaveSlot,
+    LEGACY_SLAVE_SLOT_BASE,
+    'legacy saves jump above all low slots'
+  );
+  assert.equal(
+    normalizeCampaign({ ...campaign, nextSlaveSlot: Number.NaN }).nextSlaveSlot,
+    LEGACY_SLAVE_SLOT_BASE
+  );
+  assert.equal(normalizeCampaign({ ...campaign, nextSlaveSlot: -4 }).nextSlaveSlot, 0);
+  assert.equal(normalizeCampaign({ ...campaign, nextSlaveSlot: 12.9 }).nextSlaveSlot, 12);
 });
 
 test('audience cadence and the Chancery ledger repair from old or hostile saves', () => {

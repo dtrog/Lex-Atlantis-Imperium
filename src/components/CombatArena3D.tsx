@@ -249,6 +249,12 @@ const CLOSE_FOV = 42;
 const FINISHER_HOLD_MS = 1200;
 /** Spectacle prefs live in localStorage only — never in the campaign save. */
 const ARENA_PREFS_KEY = 'lex_atlantis_arena_prefs_v2';
+/**
+ * Wave 11 — Crowd Surge atmosphere: display-only boost for the stadium's
+ * crowd fervor while a surge is active. Never written to the crowd meter,
+ * engine state or save data; it ends with the surge.
+ */
+const SURGE_FERVOR_BOOST = 0.22;
 
 interface ArenaPrefs {
   speed: 1 | 2;
@@ -1140,6 +1146,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   onSetArenaShowPlan,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  // Wave 11 — Focus on the Sand scrolls this root back to the top.
+  const arenaRootRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<SceneCtx | null>(null);
   const lastSeqRef = useRef<number>(combat.lastActionSeq ?? 0);
   const lastStadiumPhaseRef = useRef<CombatState['phase']>(combat.phase);
@@ -1222,6 +1230,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   // Wave 9 — the HTML PiP frame mirrors the render loop's 600×240 threshold so
   // it is never visible when the WebGL inset is not actually drawn.
   const [insetEligible, setInsetEligible] = useState<boolean>(false);
+  // Wave 11 — Focus on the Sand hides the pre-stage briefing. Local to the
+  // bout (no persistence); gated on arenaShow wherever it is used.
+  const [focusMode, setFocusMode] = useState(false);
 
   const arenaShow = combat.arenaShow;
   const hasArenaShow = Boolean(arenaShow);
@@ -2154,7 +2165,11 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         Math.min(0.09, combat.combosTriggered * 0.015) +
         (bloodOnSand ? 0.05 : 0) +
         (combat.phase === 'victory' ? 0.08 : 0);
-    ctx.baseFervor = Math.min(1, Math.max(0, fervor));
+    // Wave 11 — display-only surge atmosphere: the stadium erupts while a
+    // surge is active and settles back when it ends. The crowd meter above
+    // and all engine/save values stay untouched.
+    const surgeBoost = momentumView?.surgeActive ? SURGE_FERVOR_BOOST : 0;
+    ctx.baseFervor = Math.min(1, Math.max(0, fervor + surgeBoost));
     ctx.stadium.setCrowdFervor(Math.min(1, ctx.baseFervor + ctx.fervorBoost));
   }, [
     combat.spectacle,
@@ -2164,6 +2179,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     combat.lastActionSeq,
     combat.spectator,
     crowd,
+    momentumView?.surgeActive,
   ]);
 
   useEffect(() => {
@@ -3269,6 +3285,19 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     const timer = window.setTimeout(() => setSpectacleIntro(false), 1200);
     return () => window.clearTimeout(timer);
   }, [combat.spectacle]);
+  // Wave 11 — Focus on the Sand: when the briefing is folded away, bring the
+  // show root back to the top after layout so the header, rail, momentum strip
+  // and stage fill the first screen. Reduced motion jumps instead of animating.
+  useEffect(() => {
+    if (!focusMode || !hasArenaShow) return;
+    const raf = window.requestAnimationFrame(() => {
+      arenaRootRef.current?.scrollTo({
+        top: 0,
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [focusMode, hasArenaShow]);
 
   const arenaStipulationInfo = combat.arenaStipulation
     ? arenaStipulationById(combat.arenaStipulation)
@@ -3316,6 +3345,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   // indicators; `dvh` tracks a moving browser chrome.
   return (
     <div
+      ref={arenaRootRef}
       data-testid="combat-arena-3d"
       data-mission-type={combat.missionType}
       data-combat-phase={combat.phase}
@@ -3335,7 +3365,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       aria-modal={combat.spectacle ? true : undefined}
       className={
         combat.spectacle
-          ? 'fixed inset-0 z-[70] flex h-[100dvh] max-h-[100dvh] flex-col overflow-y-auto overflow-x-hidden overscroll-y-contain bg-[#05060a]/96 select-none'
+          ? 'fixed inset-0 z-[70] flex h-[100dvh] max-h-[100dvh] flex-col overflow-y-auto overflow-x-hidden overscroll-y-contain bg-[#05060a]/96 select-none' +
+            (arenaShow && focusMode ? ' arena-focus-mode' : '')
           : 'space-y-3 select-none'
       }
       style={
@@ -3349,6 +3380,24 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           : undefined
       }
     >
+      {/* Wave 11 — Focus on the Sand: hide only the pre-stage briefing testids
+          while the root carries the arena-focus-mode class (arenaShow only).
+          The panels stay mounted and the rail, momentum strip, stage, sticky
+          header, camera bar and conclusion flow are never hidden. */}
+      <style>{`
+        .arena-focus-mode [data-testid='arena-stipulation-banner'],
+        .arena-focus-mode [data-testid='arena-rival-banner'],
+        .arena-focus-mode [data-testid='arena-verdict'],
+        .arena-focus-mode [data-testid='arena-fight-plan'],
+        .arena-focus-mode [data-testid='arena-wager'],
+        .arena-focus-mode [data-testid='arena-live-book'],
+        .arena-focus-mode [data-testid='champion-court-banner'],
+        .arena-focus-mode [data-testid='crowd-demand'],
+        .arena-focus-mode [data-testid='arena-career'],
+        .arena-focus-mode [data-testid='combat-combo-banner'] {
+          display: none !important;
+        }
+      `}</style>
       {showSpectacleHeader && (
         /* --- Spectacle header: a show bill, not a battlefield bar --- */
         <div className="sticky top-0 z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#3B322B] bg-[#05060a]/95 px-5 py-2.5 backdrop-blur-sm">
@@ -3366,6 +3415,31 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               includeCinematic
               includeArenaPresets={Boolean(arenaShow)}
             />
+            {arenaShow && (
+              <button
+                type="button"
+                data-testid="arena-focus-toggle"
+                aria-pressed={focusMode}
+                aria-label={
+                  focusMode
+                    ? 'Show the Fight Plan, wagers and briefings'
+                    : 'Hide Fight Plan, wagers and briefings to watch the arena'
+                }
+                title={
+                  focusMode
+                    ? 'Show the Fight Plan, wagers and briefings'
+                    : 'Hide Fight Plan, wagers and briefings to watch the arena'
+                }
+                onClick={() => setFocusMode((wasFocused) => !wasFocused)}
+                className={`px-2 py-1 rounded text-[10px] font-mono-num uppercase border ${
+                  focusMode
+                    ? 'bg-[#261E16] border-[#D4A44A] text-[#F5DBA0]'
+                    : 'bg-[#121016] border-[#342C26] text-[#A39887] hover:border-[#6B573C]'
+                }`}
+              >
+                {focusMode ? 'Show Briefing' : 'Focus on the Sand'}
+              </button>
+            )}
             <button
               type="button"
               data-testid="spectacle-pause"

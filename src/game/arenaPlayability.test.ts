@@ -948,3 +948,155 @@ test('Wave 10 — surge beat: once per new surgeCount, cheer + war horn + Impera
     'approve, rage, combo awe and surge awe'
   );
 });
+
+test('Wave 11 — Focus on the Sand: local state, root ref, scoped CSS, gated class and sticky header button', async () => {
+  const arena = await read('components/CombatArena3D.tsx');
+
+  // Local-only state and the root ref attached to the arena root.
+  assert.ok(arena.includes('const [focusMode, setFocusMode] = useState(false);'));
+  assert.ok(arena.includes('const arenaRootRef = useRef<HTMLDivElement | null>(null);'));
+  assert.match(arena, /<div\s+ref=\{arenaRootRef\}\s+data-testid="combat-arena-3d"/);
+  assert.equal(
+    /interface ArenaPrefs \{[^}]*focusMode/.test(arena),
+    false,
+    'focus mode is local to the bout and never stored in ArenaPrefs'
+  );
+
+  // The class is appended only inside the spectacle branch, only for a live
+  // arenaShow, and only while focusMode is on. Tactical stays unchanged.
+  assert.match(
+    arena,
+    /combat\.spectacle\s*\?\s*'fixed inset-0[^']*select-none'\s*\+\s*\(\s*arenaShow && focusMode\s*\?\s*' arena-focus-mode'\s*:\s*''\s*\)\s*:\s*'space-y-3 select-none'/
+  );
+  assert.equal(
+    (arena.match(/arena-focus-mode'/g) ?? []).length,
+    1,
+    'the focus class is gated in exactly one expression'
+  );
+
+  // Scoped stylesheet: all ten briefing testids hidden with !important, and
+  // nothing else. Panels are only display:none — they stay mounted.
+  const cssStart = arena.indexOf('<style>{`');
+  const cssEnd = arena.indexOf('`}</style>', cssStart);
+  assert.ok(cssStart > 0 && cssEnd > cssStart, 'inline scoped style exists');
+  const css = arena.slice(cssStart, cssEnd);
+  const hiddenTestIds = [
+    'arena-stipulation-banner',
+    'arena-rival-banner',
+    'arena-verdict',
+    'arena-fight-plan',
+    'arena-wager',
+    'arena-live-book',
+    'champion-court-banner',
+    'crowd-demand',
+    'arena-career',
+    'combat-combo-banner',
+  ];
+  for (const id of hiddenTestIds) {
+    assert.ok(
+      css.includes(`.arena-focus-mode [data-testid='${id}']`),
+      `${id} is hidden in focus mode`
+    );
+  }
+  assert.equal(
+    (css.match(/\.arena-focus-mode \[data-testid='[^']+'\]/g) ?? []).length,
+    hiddenTestIds.length,
+    'only the listed briefing testids are hidden'
+  );
+  assert.match(css, /display: none !important;/);
+  assert.equal((css.match(/display: none/g) ?? []).length, 1, 'one display:none rule only');
+  for (const preserved of ['arena-fighter-rail', 'arena-momentum', 'canvas', 'combat-arena-3d']) {
+    assert.equal(css.includes(preserved), false, `${preserved} must stay visible in focus mode`);
+  }
+  assert.ok(
+    cssStart > arena.indexOf('data-testid="combat-arena-3d"'),
+    'the stylesheet lives inside the arena root'
+  );
+
+  // Header button inside the sticky spectacle header, beside the camera bar
+  // and Pause, rendered only when arenaShow exists.
+  const buttonAt = arena.indexOf('data-testid="arena-focus-toggle"');
+  assert.ok(buttonAt > 0);
+  const buttonOpen = arena.lastIndexOf('<button', buttonAt);
+  const buttonClose = arena.indexOf('</button>', buttonAt);
+  const button = arena.slice(buttonOpen, buttonClose);
+  assert.match(button, /type="button"/);
+  assert.match(button, /aria-pressed=\{focusMode\}/);
+  assert.ok(button.includes("'Focus on the Sand'"));
+  assert.ok(button.includes("'Show Briefing'"));
+  assert.ok(button.includes('Hide Fight Plan, wagers and briefings to watch the arena'));
+  assert.ok(button.includes('Show the Fight Plan, wagers and briefings'));
+  assert.match(button, /title=\{/);
+  assert.match(button, /aria-label=\{/);
+  assert.match(button, /onClick=\{\(\) => setFocusMode\(\(wasFocused\) => !wasFocused\)\}/);
+  assert.match(button, /text-\[10px\]/);
+  assert.ok(button.includes('border-[#D4A44A]'), 'active state has the gold border');
+  // Rendered only for arena shows: immediately wrapped in `{arenaShow && (` ...
+  // `)}` and placed before the Pause button inside the show header cluster.
+  assert.match(arena.slice(arena.lastIndexOf('/>', buttonAt), buttonAt), /\{arenaShow && \(/);
+  assert.match(arena.slice(buttonClose, buttonClose + 80), /^<\/button>\s*\)\}/);
+  const headerAt = arena.indexOf('{showSpectacleHeader && (');
+  const pauseAt = arena.indexOf('data-testid="spectacle-pause"', buttonAt);
+  assert.ok(headerAt > 0 && headerAt < buttonAt && buttonAt < pauseAt, 'button sits in the sticky show header');
+  assert.equal((arena.match(/data-testid="arena-focus-toggle"/g) ?? []).length, 1);
+});
+
+test('Wave 11 — Focus on the Sand scrolls the root to the top via rAF and respects reduced motion', async () => {
+  const arena = await read('components/CombatArena3D.tsx');
+  const effStart = arena.indexOf('// Wave 11 — Focus on the Sand: when the briefing');
+  assert.ok(effStart > 0, 'focus scroll effect exists');
+  const effEnd = arena.indexOf('}, [focusMode, hasArenaShow]);', effStart);
+  assert.ok(effEnd > effStart, 'effect has the focusMode/hasArenaShow dependency list');
+  const eff = arena.slice(effStart, effEnd + '}, [focusMode, hasArenaShow]);'.length);
+
+  assert.match(eff, /if \(!focusMode \|\| !hasArenaShow\) return;/);
+  assert.match(eff, /window\.requestAnimationFrame\(\(\) => \{/);
+  assert.match(eff, /arenaRootRef\.current\?\.scrollTo\(\{/);
+  assert.match(eff, /top: 0,/);
+  assert.match(eff, /behavior: prefersReducedMotion\(\) \? 'auto' : 'smooth',/);
+  assert.match(eff, /return \(\) => window\.cancelAnimationFrame\(raf\);/);
+  assert.equal(eff.includes('localStorage'), false, 'focus mode is not persisted');
+});
+
+test('Wave 11 — Surge atmosphere: display-only SURGE_FERVOR_BOOST in the stadium sync effect', async () => {
+  const arena = await read('components/CombatArena3D.tsx');
+
+  assert.ok(arena.includes('const SURGE_FERVOR_BOOST = 0.22;'));
+  assert.equal(
+    (arena.match(/SURGE_FERVOR_BOOST/g) ?? []).length,
+    2,
+    'one declaration and one surge-gated use'
+  );
+
+  // Isolate the existing crowd-fervor stadium sync effect.
+  const baseAt = arena.indexOf('ctx.baseFervor = Math.min(1, Math.max(0, fervor + surgeBoost))');
+  const effStart = arena.lastIndexOf('useEffect(() => {', baseAt);
+  const depsAt = arena.indexOf('}, [', effStart);
+  const effEnd = arena.indexOf(']);', depsAt) + ']);'.length;
+  const eff = arena.slice(effStart, effEnd);
+  assert.ok(effStart > 0 && effEnd > depsAt && eff.includes('setCrowdFervor'));
+
+  // Boost is applied only while the momentum view reports a surge, and the
+  // existing clamp (and surge-off value of 0) is kept.
+  assert.match(eff, /const surgeBoost = momentumView\?\.surgeActive \? SURGE_FERVOR_BOOST : 0;/);
+  assert.match(eff, /ctx\.baseFervor = Math\.min\(1, Math\.max\(0, fervor \+ surgeBoost\)\);/);
+  assert.match(eff, /ctx\.stadium\.setCrowdFervor\(Math\.min\(1, ctx\.baseFervor \+ ctx\.fervorBoost\)\);/);
+  // The fixed formula that fed the stadium before Wave 11 is still intact.
+  assert.match(eff, /0\.45 \+/);
+  assert.match(eff, /Math\.min\(0\.09, combat\.combosTriggered \* 0\.015\)/);
+  assert.match(eff, /\(combat\.phase === 'victory' \? 0\.08 : 0\)/);
+
+  // Surge start/end re-runs the stadium effect even without a new event; all
+  // pre-existing dependencies stay in place.
+  assert.match(
+    eff,
+    /\}, \[\s*combat\.spectacle,\s*combat\.spectatorBout,\s*combat\.combosTriggered,\s*combat\.phase,\s*combat\.lastActionSeq,\s*combat\.spectator,\s*crowd,\s*momentumView\?\.surgeActive,\s*\]\);/
+  );
+
+  // Display only: no crowd/engine/campaign mutation and no save write here.
+  assert.equal(/\bcrowd\.[A-Za-z_$][\w$]*\s*=[^=]/.test(eff), false);
+  assert.equal(/\bcombat\.[\w.]+\s*=[^=]/.test(eff), false);
+  assert.equal(/\bcampaign\.[\w.]+\s*=[^=]/.test(eff), false);
+  assert.equal(eff.includes('localStorage'), false);
+  assert.equal(eff.includes('updateCrowdMeter'), false);
+});

@@ -1,6 +1,7 @@
 import { appendCulturaeEvent, createInitialCulturaeEntries } from './culturaeEngine';
 import { getImperatorMood, initialImperatorWickedness, stepImperatorTemperament } from './imperatorTemperament';
 import { settleAtrocityDebt } from './atrocityDebt';
+import { slaveSlotCursor } from './slaveIdentity';
 import { applyMaintenance } from './maintenance';
 import { publicMoodLine } from './npcSentiment';
 import { dispositionLine } from './npcDisposition';
@@ -489,6 +490,7 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     interrogation: null,
     accusations: [],
     slaves: [],
+    nextSlaveSlot: 0,
     barbarianConventionsProgress: 0,
     companionBond: { affinity: 50, discontent: 0 },
     companionEnded: false,
@@ -1638,12 +1640,53 @@ export function enactPunishment(
 
 const SLAVE_NAMES = ['Draven', 'Livia', 'Corvus', 'Sabina', 'Marius', 'Tacita', 'Ferox', 'Aelia'];
 
-function generateSlave(campaign: CampaignState, origin: string, idx: number): Slave {
-  const seed = campaign.cycle + idx;
+/**
+ * Reserve slave instance ids and display names while generating a batch.
+ * A raid used to build ids from `cycle + idx` only, so two raids in the same
+ * cycle produced two entries with the same id (the UI then listed the same
+ * slave twice and every action hit both). Passing this shared bucket lets a
+ * joined raid reserve both captives before the campaign state is rebuilt.
+ */
+interface SlaveIdentityReservations {
+  ids: Set<string>;
+  names: Set<string>;
+  /** Persisted allocator cursor: slots below this are never reissued. */
+  nextSlot: number;
+}
+
+function slaveIdentityReservations(campaign: CampaignState): SlaveIdentityReservations {
   return {
-    id: `slave_${campaign.cycle}_${idx}`,
-    name: `${SLAVE_NAMES[seed % SLAVE_NAMES.length]} ${campaign.cycle}-${idx + 1}`,
-    gender: idx % 2 === 0 ? 'male' : 'female',
+    ids: new Set(campaign.slaves.map((s) => s.id)),
+    names: new Set(campaign.slaves.map((s) => s.name)),
+    nextSlot: slaveSlotCursor(campaign),
+  };
+}
+
+function generateSlave(
+  campaign: CampaignState,
+  origin: string,
+  idx: number,
+  reserved?: SlaveIdentityReservations
+): Slave {
+  const taken = reserved ?? slaveIdentityReservations(campaign);
+  let slot = Math.max(0, idx, taken.nextSlot);
+  let id = `slave_${campaign.cycle}_${slot}`;
+  let name = `${SLAVE_NAMES[(campaign.cycle + slot) % SLAVE_NAMES.length]} ${campaign.cycle}-${slot + 1}`;
+  // First free slot: repeat raids in one cycle (and an existing buyer's
+  // name) skip ahead instead of reusing a live slave's identity.
+  while (taken.ids.has(id) || taken.names.has(name)) {
+    slot += 1;
+    id = `slave_${campaign.cycle}_${slot}`;
+    name = `${SLAVE_NAMES[(campaign.cycle + slot) % SLAVE_NAMES.length]} ${campaign.cycle}-${slot + 1}`;
+  }
+  taken.ids.add(id);
+  taken.names.add(name);
+  taken.nextSlot = Math.max(taken.nextSlot, slot + 1);
+  const seed = campaign.cycle + slot;
+  return {
+    id,
+    name,
+    gender: slot % 2 === 0 ? 'male' : 'female',
     origin,
     capturedCycle: campaign.cycle,
     working: false,
@@ -1785,11 +1828,16 @@ export function conductSlaveRaid(
       };
       return applyRaidReaction(failed, imperatorRaidReaction(campaign, false));
     }
-    const captives = [generateSlave(campaign, nation.name, 0), generateSlave(campaign, nation.name, 1)];
+    const taken = slaveIdentityReservations(campaign);
+    const captives = [
+      generateSlave(campaign, nation.name, 0, taken),
+      generateSlave(campaign, nation.name, 1, taken),
+    ];
     const raided = recordDeed(advanceWarAgainstConventions({
       ...campaign,
       dinarii: Math.max(0, campaign.dinarii - raidCost),
       slaves: [...campaign.slaves, ...captives],
+      nextSlaveSlot: taken.nextSlot,
       // A personally led raid brings home more grain than a delegated one; the
       // Imperium's food stockpile otherwise only ever drains (slave upkeep,
       // Legio hunger), leaving garrisons and war-stock to starve permanently.
@@ -1810,7 +1858,8 @@ export function conductSlaveRaid(
   }
 
   // Delegated to the Manciparius.
-  const captive = generateSlave(campaign, nation.name, 0);
+  const taken = slaveIdentityReservations(campaign);
+  const captive = generateSlave(campaign, nation.name, 0, taken);
   const nextAgents = campaign.autonomousAgents.map((a) =>
     a.id === 'agent_manciparius'
       ? {
@@ -1824,6 +1873,7 @@ export function conductSlaveRaid(
     ...campaign,
     dinarii: Math.max(0, campaign.dinarii - raidCost),
     slaves: [...campaign.slaves, captive],
+    nextSlaveSlot: taken.nextSlot,
     // Delegated raids still return with captured stores (+20 grain).
     foodStockpile: Math.min(10000, (campaign.foodStockpile ?? 0) + 20),
     autonomousAgents: nextAgents,

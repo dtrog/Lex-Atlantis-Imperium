@@ -15,6 +15,7 @@ import { normalizeArenaRecord } from './arenaCircuitEngine';
 import { listRaceEntrants, placeRaceBet, resolveRace, startRace } from './raceEngine';
 import { openArenaSeason, recordArenaSeasonBout, stageArenaSeasonCard } from './arenaSeason';
 import { rivalShowcaseLaurels } from './arenaRivals';
+import { ARENA_CALLINGS } from './arenaCallings';
 import { ARENA_STIPULATIONS, applyArenaStipulation, arenaStipulationStipend } from './arenaStipulations';
 import { applyCombatOutcome, createInitialCampaign } from './strategyEngine';
 import { SPECTACLE_GRADES, gradeForSpectacle } from './spectacleGrade';
@@ -815,4 +816,84 @@ test('the Wave 10 Mob Momentum and Crowd Surge section matches arenaShow, the UI
     4,
     'approve, rage, combo awe and surge awe are the four guarded reaction call sites'
   );
+});
+
+test('the Wave 11 Focus on the Sand and surge atmosphere section matches CombatArena3D', () => {
+  const sectionStart = DOC.indexOf('### The Wave 11 Focus Pass');
+  assert.ok(sectionStart >= 0, 'the Wave 11 section exists');
+  const nextHeading = DOC.indexOf('\n### ', sectionStart + 1);
+  const section = DOC.slice(sectionStart, nextHeading < 0 ? undefined : nextHeading);
+  assert.ok(section.includes('`data-testid="arena-focus-toggle"`'), 'the focus test id');
+  assert.ok(section.includes('`aria-pressed={focusMode}`'), 'aria-pressed');
+  assert.ok(section.includes('**`Focus on the Sand`** when off and **`Show Briefing`** when on'), 'both labels');
+  assert.ok(
+    section.includes(
+      '`Hide Fight Plan, wagers and briefings to watch the arena` when off, `Show the Fight Plan, wagers and briefings` when on'
+    ),
+    'both title/aria-label strings'
+  );
+  assert.ok(section.includes('**`arena-focus-mode`**'), 'the root class');
+  assert.ok(section.includes('gated on `arenaShow && focusMode`'), 'the class gate');
+  const hidden = [
+    'arena-stipulation-banner',
+    'arena-rival-banner',
+    'arena-verdict',
+    'arena-fight-plan',
+    'arena-wager',
+    'arena-live-book',
+    'champion-court-banner',
+    'crowd-demand',
+    'arena-career',
+    'combat-combo-banner',
+  ];
+  for (const testid of hidden) {
+    assert.ok(section.includes(`\`${testid}\``), `the hidden testid ${testid} is named`);
+  }
+  assert.ok(section.includes('**mounted**'), 'the panels stay mounted');
+  assert.ok(section.includes('`display: none !important`'), 'hiding is display-only');
+  assert.ok(section.includes("prefersReducedMotion() ? 'auto' : 'smooth'"), 'reduced-motion scroll');
+  assert.ok(section.includes('**no localStorage/campaign persistence**'), 'local-only');
+  assert.ok(section.includes('non-arena AP mission never receives it'), 'non-arena gating');
+  assert.ok(section.includes('`arena-fighter-rail`'), 'the rail is preserved');
+  assert.ok(section.includes('`arena-momentum`'), 'the momentum strip is preserved');
+  assert.ok(section.includes('`const SURGE_FERVOR_BOOST = 0.22;`'), 'the surge boost constant');
+  assert.ok(
+    section.includes('`const surgeBoost = momentumView?.surgeActive ? SURGE_FERVOR_BOOST : 0;`'),
+    'the surge-only gating'
+  );
+  assert.ok(
+    section.includes('`ctx.baseFervor = Math.min(1, Math.max(0, fervor + surgeBoost));`'),
+    'the clamp to 1'
+  );
+  assert.ok(section.includes('**display-only**'), 'the boost is display-only');
+  assert.ok(section.includes('`setCrowdFervor`'), 'the boost feeds setCrowdFervor');
+  assert.ok(section.includes('no new render loop, light, material or asset'), 'no new assets or loops');
+
+  const ui = readFileSync(join(process.cwd(), 'src/components/CombatArena3D.tsx'), 'utf8');
+  assert.ok(ui.includes('const SURGE_FERVOR_BOOST = 0.22;'), 'the constant matches the UI');
+  assert.ok(ui.includes('data-testid="arena-focus-toggle"'), 'the toggle test id is rendered');
+  assert.ok(ui.includes('aria-pressed={focusMode}'), 'the toggle carries aria-pressed');
+  assert.ok(ui.includes("{focusMode ? 'Show Briefing' : 'Focus on the Sand'}"), 'the labels match the UI');
+  assert.ok(ui.includes("(arenaShow && focusMode ? ' arena-focus-mode' : '')"), 'the class gate matches the UI');
+  assert.ok(ui.includes('ref={arenaRootRef}'), 'arenaRootRef is attached');
+  assert.ok(ui.includes("behavior: prefersReducedMotion() ? 'auto' : 'smooth',"), 'the reduced-motion scroll matches');
+  assert.ok(ui.includes('momentumView?.surgeActive,'), 'surgeActive is an effect dependency');
+});
+
+test('the Wave 12 Four Callings cross-link in the arena guide points at the owner guide', () => {
+  const start = DOC.indexOf('### The Four Callings of the Ludus (Wave 12)');
+  assert.ok(start >= 0, 'the Wave 12 cross-link section exists in the arena guide');
+  const next = DOC.indexOf('\n## ', start + 1);
+  const section = DOC.slice(start, next < 0 ? undefined : next);
+  for (const calling of ARENA_CALLINGS) {
+    assert.ok(section.includes(calling.name), `the section names ${calling.name}`);
+    assert.ok(section.includes(calling.tradeName), `the section names ${calling.tradeName}`);
+    assert.ok(section.includes(calling.spectacleName), `the section names ${calling.spectacleName}`);
+  }
+  assert.ok(section.includes('docs/arena-callings.md'), 'the section links to the owner guide');
+  for (const category of ['monstrum_match', 'slave_ludus', 'beast_venatio', 'ludi_asyli']) {
+    assert.ok(section.includes(category), `the section names the ${category} launch category`);
+  }
+  assert.ok(section.includes('round(base × (1 + standing / 200))'), 'the section restates the payout formula');
+  assert.ok(section.includes('polity_arena'), 'the section restates the stage gate');
 });

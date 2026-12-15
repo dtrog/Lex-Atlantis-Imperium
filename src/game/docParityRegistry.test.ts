@@ -40,7 +40,7 @@ import { GENERAL_LIMIT, LLM_LIMIT, LLM_ROUTES } from './httpRateLimit';
 import { DOCTRINAL_OFFICES } from './polityEngine';
 import { WUNDERWAFFEN_CATALOG } from './psychwarEngine';
 import { CREED_COST_DA, DEIFICATION_COST_DA, DIVUS_COST_DA } from './religionEngine';
-import { slaveValue } from './slaveEconomyEngine';
+import { SLAVE_MARKET_RESALE_CAP, buySlave, slaveValue } from './slaveEconomyEngine';
 import { PRAGMATIC_TITHE_RATE } from './titheEngine';
 import { WORLD_LIMITS, WORLD_STAGE_RANK } from './livingWorld/model';
 import { CHAMPION_BOOST, challengeStakeEffect } from './championCourt';
@@ -70,7 +70,29 @@ import {
   arenaStipulationStipend,
 } from './arenaStipulations';
 import { createCombatEncounter } from './combatEngine';
-import { createInitialCampaign } from './strategyEngine';
+import { conductSlaveRaid, createInitialCampaign } from './strategyEngine';
+import { normalizeCampaign } from './saveSystem';
+import { beastPower } from './beastArenaEngine';
+import { beastSalePrice, guildBeastSalePrice } from './beastLabEngine';
+import {
+  ARENA_CALLINGS,
+  ARENA_CALLING_BREEDER_STUD_BASE,
+  ARENA_CALLING_IDS,
+  ARENA_CALLING_PSYCH_BASE,
+  ARENA_CALLING_PSYCH_HEAL,
+  ARENA_CALLING_RANKS,
+  ARENA_CALLING_STANDING_MAX,
+  ARENA_CALLING_STANDING_PER_SPECTACLE,
+  ARENA_CALLING_STANDING_PER_TRADE,
+  ARENA_CALLING_TRADE_BONUS_DIVISOR,
+  arenaCallingOffer,
+  arenaCallingProgressOf,
+  arenaCallingRank,
+  arenaCallingTradePayout,
+  normalizeArenaCallings,
+  performArenaCallingTrade,
+  recordArenaCallingSpectacle,
+} from './arenaCallings';
 import { spectacleBuyMob } from './spectacleInterventions';
 import {
   ARENA_SHOW_DAMAGE_SCALE,
@@ -116,6 +138,8 @@ import {
 import type {
   ArenaPatronRequest,
   ArenaRecord,
+  AsylumInmate,
+  BeastCompanion,
   CampaignState,
   CombatState,
   CrowdDemand,
@@ -142,6 +166,76 @@ function realTimeCampaign(): CampaignState {
 function realTimeShow(campaign: CampaignState): CombatState {
   const encounter = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
   return startArenaShow(encounter, campaign);
+}
+
+// ── Wave 12 fixtures: a magistrate-era campaign past the Trial of Spirit ──
+const CALLING_PROFILE = {
+  name: 'Valerius Corvus',
+  gender: 'male' as const,
+  roleId: 'arbitrator' as const,
+  companionId: 'sentinel' as const,
+  sigilId: 'aquila' as const,
+  traitIds: ['silver_tongued' as const],
+};
+
+function callingCampaign(): CampaignState {
+  const base = createInitialCampaign(CALLING_PROFILE);
+  return {
+    ...base,
+    dinarii: 1000,
+    vetting: { ...base.vetting, completed: true, duelWon: true },
+    currentOfficeId: 'vetting_agent',
+    unlockedOfficeIds: ['aspirans', 'civis', 'vetting_agent'],
+  };
+}
+
+function callingSlave(id: string, overrides: Partial<Slave> = {}): Slave {
+  return {
+    id,
+    name: `Slave ${id}`,
+    gender: 'male',
+    origin: 'Captive',
+    capturedCycle: 1,
+    stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+    working: false,
+    health: 85,
+    workRate: 40,
+    rations: 'full',
+    ...overrides,
+  };
+}
+
+function callingBeast(id: string, overrides: Partial<BeastCompanion> = {}): BeastCompanion {
+  return {
+    id,
+    name: `Beast ${id}`,
+    species: 'Test Beast',
+    origin: 'Wild Beast',
+    summary: 'A test beast.',
+    costDinarii: 100,
+    tamed: true,
+    loyalty: 70,
+    stats: { maxHp: 60, attack: 10, armor: 2, moveRange: 3 },
+    abilityId: 'beast_bite',
+    ...overrides,
+  };
+}
+
+function callingInmate(id: string, overrides: Partial<AsylumInmate> = {}): AsylumInmate {
+  return {
+    id,
+    name: `Inmate ${id}`,
+    originKind: 'citizen',
+    originId: 'cit_1',
+    psyche: 20,
+    disorder: 'Test Melancholy',
+    criminalRecord: 20,
+    institutionalized: true,
+    enslaved: false,
+    tortured: false,
+    committedCycle: 1,
+    ...overrides,
+  };
 }
 
 /** The master codex restates some owner-guide bounds; a drift must fail here too. */
@@ -1558,6 +1652,597 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       ui,
       /if \(surgeCount <= prev \|\| !arenaShowLive\) return;[\s\S]{0,500}?triggerImperatorReaction\?\.\('awe'\);/,
       'a new surge triggers Imperator awe once'
+    );
+  },
+  'arena-focus-mode': () => {
+    const ui = source('src/components/CombatArena3D.tsx');
+    assert.match(ui, /const \[focusMode, setFocusMode\] = useState\(false\);/, 'the local focusMode state defaults off');
+    assert.match(
+      ui,
+      /const arenaRootRef = useRef<HTMLDivElement \| null>\(null\);/,
+      'the arena root ref exists'
+    );
+    assert.match(
+      ui,
+      /ref=\{arenaRootRef\}\s*\n\s*data-testid="combat-arena-3d"/,
+      'arenaRootRef is attached to the combat-arena-3d root'
+    );
+    // The class is appended only to the spectacle root and only on arenaShow &&
+    // focusMode; the non-spectacle (tactical) className stays untouched.
+    const classAt = ui.indexOf("(arenaShow && focusMode ? ' arena-focus-mode' : '')");
+    assert.ok(classAt > 0, 'the focus class is gated on arenaShow && focusMode');
+    const aroundClass = ui.slice(classAt - 400, classAt + 150);
+    assert.ok(aroundClass.includes('combat.spectacle'), 'the focus class is appended to the spectacle branch');
+    assert.ok(aroundClass.includes("'space-y-3 select-none'"), 'the non-spectacle branch is unchanged');
+    assert.equal(
+      (ui.match(/\? ' arena-focus-mode' : ''/g) ?? []).length,
+      1,
+      'there is a single gated focus-class append'
+    );
+
+    const styleStart = ui.indexOf('{`\n        .arena-focus-mode');
+    const styleEnd = ui.indexOf('`}</style>', styleStart);
+    assert.ok(styleStart > 0 && styleEnd > styleStart, 'the inline scoped focus style exists');
+    const styleBlock = ui.slice(styleStart, styleEnd);
+    const hidden = [
+      'arena-stipulation-banner',
+      'arena-rival-banner',
+      'arena-verdict',
+      'arena-fight-plan',
+      'arena-wager',
+      'arena-live-book',
+      'champion-court-banner',
+      'crowd-demand',
+      'arena-career',
+      'combat-combo-banner',
+    ];
+    for (const testid of hidden) {
+      assert.ok(
+        styleBlock.includes(`.arena-focus-mode [data-testid='${testid}']`),
+        `the scoped style hides ${testid}`
+      );
+    }
+    assert.equal(
+      (styleBlock.match(/\[data-testid='/g) ?? []).length,
+      hidden.length,
+      'the focus style hides exactly the ten listed briefing testids'
+    );
+    assert.match(styleBlock, /display: none !important;/, 'hiding is display-only and important');
+    for (const kept of ['arena-fighter-rail', 'arena-momentum', 'combat-arena-3d', 'canvas']) {
+      assert.ok(!styleBlock.includes(kept), `focus mode keeps ${kept} visible`);
+    }
+
+    const buttonStart = ui.indexOf('data-testid="arena-focus-toggle"');
+    assert.ok(buttonStart > 0, 'the Focus toggle exists');
+    assert.match(
+      ui,
+      /\{arenaShow && \(\s*<button\s+type="button"\s+data-testid="arena-focus-toggle"\s+aria-pressed=\{focusMode\}/,
+      'the toggle is a type=button with aria-pressed, rendered only when an arenaShow exists'
+    );
+    assert.match(
+      ui,
+      /onClick=\{\(\) => setFocusMode\(\(wasFocused\) => !wasFocused\)\}/,
+      'the toggle flips the local focusMode state'
+    );
+    assert.match(ui, /\{focusMode \? 'Show Briefing' : 'Focus on the Sand'\}/, 'the off/on labels');
+    assert.equal(
+      (ui.match(
+        /focusMode\s*\n\s*\?\s*'Show the Fight Plan, wagers and briefings'\s*\n\s*:\s*'Hide Fight Plan, wagers and briefings to watch the arena'/g
+      ) ?? []).length,
+      2,
+      'both aria-label and title carry the off/on help copy'
+    );
+    const headerAt = ui.indexOf('showSpectacleHeader && (');
+    const pauseAt = ui.indexOf('data-testid="spectacle-pause"');
+    assert.ok(
+      headerAt > 0 && buttonStart > headerAt && buttonStart < pauseAt,
+      'the toggle sits in the sticky show-header action cluster beside Pause'
+    );
+
+    const effectStart = ui.indexOf('// Wave 11 — Focus on the Sand: when the briefing is folded away');
+    assert.ok(effectStart > 0, 'the focus scroll effect exists');
+    const effectEnd = ui.indexOf('}, [focusMode, hasArenaShow]);', effectStart);
+    assert.ok(effectEnd > effectStart, 'the focus scroll effect deps are [focusMode, hasArenaShow]');
+    const effect = ui.slice(effectStart, effectEnd + 36);
+    assert.ok(effect.includes('if (!focusMode || !hasArenaShow) return;'), 'the effect only runs while focused on a show');
+    assert.ok(effect.includes('const raf = window.requestAnimationFrame(() => {'), 'the scroll runs after layout in a rAF');
+    assert.ok(effect.includes('arenaRootRef.current?.scrollTo({'), 'the root is scrolled');
+    assert.ok(effect.includes('top: 0,'), 'the scroll target is the top');
+    assert.ok(
+      effect.includes("behavior: prefersReducedMotion() ? 'auto' : 'smooth',"),
+      'reduced motion gets an instant auto jump, everyone else a smooth scroll'
+    );
+    assert.ok(effect.includes('return () => window.cancelAnimationFrame(raf);'), 'the rAF is cancelled in cleanup');
+    assert.ok(!effect.includes('localStorage'), 'focus mode is local-only and never persisted');
+    assertContractRestates('arena-focus-toggle', 'Focus on the Sand', 'SURGE_FERVOR_BOOST = 0.22');
+  },
+  'arena-surge-atmosphere': () => {
+    const ui = source('src/components/CombatArena3D.tsx');
+    assert.match(ui, /const SURGE_FERVOR_BOOST = 0\.22;/, 'the surge fervor boost constant is 0.22');
+    assert.equal(
+      (ui.match(/SURGE_FERVOR_BOOST/g) ?? []).length,
+      2,
+      'the boost is declared once and read once'
+    );
+    const syncAt = ui.indexOf('ctx.stadium.setCrowdFervor(');
+    assert.ok(syncAt > 0, 'the existing crowd-fervor sync effect exists');
+    const syncStart = ui.lastIndexOf('useEffect(() => {', syncAt);
+    const depsAt = ui.indexOf('  }, [', syncAt);
+    const depsEnd = ui.indexOf(']);', depsAt) + 3;
+    const effect = ui.slice(syncStart, depsEnd);
+    assert.ok(
+      effect.includes('const surgeBoost = momentumView?.surgeActive ? SURGE_FERVOR_BOOST : 0;'),
+      'the boost is applied only while momentumView.surgeActive is true'
+    );
+    assert.ok(
+      effect.includes('ctx.baseFervor = Math.min(1, Math.max(0, fervor + surgeBoost));'),
+      'the boost enters the clamped stadium display fervor'
+    );
+    assert.ok(
+      effect.includes('ctx.stadium.setCrowdFervor('),
+      'the boosted display fervor feeds the existing setCrowdFervor call'
+    );
+    const deps = effect.slice(effect.indexOf('  }, [', syncAt - syncStart));
+    assert.ok(deps.includes('momentumView?.surgeActive,'), 'surgeActive is an effect dependency');
+    for (const existing of [
+      'combat.spectacle,',
+      'combat.spectatorBout,',
+      'combat.combosTriggered,',
+      'combat.phase,',
+      'combat.lastActionSeq,',
+      'combat.spectator,',
+      'crowd,',
+    ]) {
+      assert.ok(deps.includes(existing), `the existing dependency ${existing} is kept`);
+    }
+    // Display-only: the effect must not write the crowd/engine/save state or
+    // add a render loop.
+    assert.ok(!/crowd\.[A-Za-z_]+\s*=(?!=)/.test(effect), 'the surge boost never mutates the crowd meter');
+    assert.ok(!/combat\.[A-Za-z_]+\s*=(?!=)/.test(effect), 'the surge boost never mutates combat state');
+    assert.ok(!/arenaShow\.[A-Za-z_]+\s*=(?!=)/.test(effect), 'the surge boost never mutates the show runtime');
+    assert.ok(!effect.includes('localStorage'), 'the surge boost is never persisted');
+    assert.ok(!effect.includes('requestAnimationFrame'), 'no new render loop is added');
+    const arenaEnv = source('src/components/scene3d/arenaEnvironment.ts');
+    assert.ok(!/setSurge|surgeFervor|SURGE_FERVOR/.test(arenaEnv), 'no surge-specific stadium handle method is added');
+  },
+  'arena-callings-standing-and-ranks': () => {
+    assert.equal(ARENA_CALLING_STANDING_PER_TRADE, 8, 'a trade adds 8 standing');
+    assert.equal(ARENA_CALLING_STANDING_PER_SPECTACLE, 12, 'an accepted spectacle adds 12 standing');
+    assert.equal(ARENA_CALLING_STANDING_MAX, 100, 'calling standing caps at 100');
+    assert.equal(ARENA_CALLING_TRADE_BONUS_DIVISOR, 200, 'standing 100 is +50% on the trade base');
+    assert.equal(ARENA_CALLING_BREEDER_STUD_BASE, 20, 'the Stud Contract base is 20');
+    assert.equal(ARENA_CALLING_PSYCH_BASE, 25, 'the Private Practice base is 25');
+    assert.equal(ARENA_CALLING_PSYCH_HEAL, 12, 'Private Practice heals 12 psyche');
+    assert.deepEqual(ARENA_CALLING_IDS, ['breeder', 'slaver', 'beastmaster', 'psychiatrist']);
+    assert.deepEqual(ARENA_CALLINGS.map((c) => c.id), [...ARENA_CALLING_IDS]);
+    assert.deepEqual(
+      ARENA_CALLINGS.map((c) => [c.name, c.latin, c.tradeName, c.spectacleName]),
+      [
+        ['Breeder', 'Vivarius', 'Stud Contract', 'Ludi Monstrorum'],
+        ['Slaver', 'Manciparius', 'Auction Lot', 'The Slave Games'],
+        ['Beastmaster', 'Bestiarius', 'Menagerie Sale', 'The Beast Hunt'],
+        ['Psychiatrist', 'Medicus Mentis', 'Private Practice', 'Ludi Asyli'],
+      ]
+    );
+    assert.deepEqual(
+      ARENA_CALLING_RANKS.map((r) => [r.min, r.label]),
+      [
+        [0, 'Apprentice'],
+        [30, 'Journeyman'],
+        [60, 'Master'],
+        [85, 'Grandmaster'],
+      ]
+    );
+    assert.equal(arenaCallingRank(0).label, 'Apprentice');
+    assert.equal(arenaCallingRank(0).nextAt, 30);
+    assert.equal(arenaCallingRank(30).label, 'Journeyman');
+    assert.equal(arenaCallingRank(60).label, 'Master');
+    assert.equal(arenaCallingRank(85).label, 'Grandmaster');
+    assert.equal(arenaCallingRank(100).nextAt, null);
+    assert.equal(arenaCallingTradePayout(200, 0), 200);
+    assert.equal(arenaCallingTradePayout(200, 100), 300);
+    assert.equal(arenaCallingTradePayout(200, 50), 250);
+    assert.equal(arenaCallingTradePayout(Number.NaN, Number.NaN), 0);
+    assert.equal(arenaCallingProgressOf(callingCampaign(), 'breeder').standing, 0, 'no seeded standing');
+    assertContractRestates('arena-callings', 'The Four Callings of the Ludus', 'arena-calling-trade-');
+  },
+  'arena-callings-trades-and-eligibility': () => {
+    // Breeder — the best tamed generation 1+ beast; wild stock is ignored and the beast stays.
+    const weak = callingBeast('bred_low', { generation: 1 });
+    const best = callingBeast('bred_best', {
+      generation: 2,
+      stats: { maxHp: 120, attack: 20, armor: 4, moveRange: 3 },
+    });
+    const wild = callingBeast('wild', {
+      generation: 0,
+      stats: { maxHp: 200, attack: 40, armor: 10, moveRange: 4 },
+    });
+    const breederBase: CampaignState = { ...callingCampaign(), pets: [weak, best, wild], activePetId: best.id };
+    const breederOffer = arenaCallingOffer(breederBase, 'breeder');
+    assert.equal(breederOffer.trade.available, true);
+    assert.equal(breederOffer.trade.assetId, best.id, 'the highest-beastPower tamed generation 1+ beast is chosen');
+    assert.equal(breederOffer.trade.payout, 20 + beastPower(best));
+    assert.equal(breederOffer.spectacle.available, false, 'no living tier-2+ spliced slave yet');
+    const bred = performArenaCallingTrade(breederBase, 'breeder');
+    assert.equal(bred.ok, true, bred.message);
+    assert.deepEqual(bred.state.pets, breederBase.pets, 'the Stud Contract keeps the beast');
+    assert.equal(arenaCallingProgressOf(bred.state, 'breeder').standing, ARENA_CALLING_STANDING_PER_TRADE);
+
+    // Slaver — the lowest-valued healthy non-active slave; the strongest living slave stages the show.
+    const active = callingSlave('active', { name: 'Active Livia' });
+    const low = callingSlave('weak', { name: 'Weak Sabina', workRate: 30, health: 60 });
+    const strong = callingSlave('strong', { name: 'Strong Corvus', workRate: 80, health: 95 });
+    const slaverBase: CampaignState = {
+      ...callingCampaign(),
+      slaves: [active, strong, low],
+      activeSlaveId: active.id,
+    };
+    const slaverOffer = arenaCallingOffer(slaverBase, 'slaver');
+    assert.equal(slaverOffer.trade.assetId, low.id);
+    assert.equal(slaverOffer.trade.payout, slaveValue(low));
+    assert.equal(slaverOffer.spectacle.assetId, strong.id);
+    const auctionStock = callingSlave('bought', {
+      name: 'Auction Livia',
+      origin: 'Market Auction',
+      workRate: 100,
+      health: 100,
+    });
+    const cappedBase: CampaignState = {
+      ...callingCampaign(),
+      cycle: 3,
+      slaves: [auctionStock],
+      arenaCallings: { slaver: { standing: 100, trades: 0, spectacles: 0 } },
+    };
+    assert.equal(SLAVE_MARKET_RESALE_CAP, 59);
+    assert.equal(arenaCallingOffer(cappedBase, 'slaver').trade.payout, SLAVE_MARKET_RESALE_CAP);
+
+    // Beastmaster — the cheapest non-active tamed beast; the active tamed beast stages the hunt.
+    const activeBeast = callingBeast('active', { costDinarii: 500 });
+    const cheap = callingBeast('cheap', { costDinarii: 20 });
+    const pricey = callingBeast('pricey', {
+      costDinarii: 500,
+      stats: { maxHp: 150, attack: 30, armor: 6, moveRange: 3 },
+    });
+    const beastBase: CampaignState = {
+      ...callingCampaign(),
+      pets: [activeBeast, pricey, cheap],
+      activePetId: activeBeast.id,
+    };
+    const beastOffer = arenaCallingOffer(beastBase, 'beastmaster');
+    assert.equal(beastOffer.trade.assetId, cheap.id);
+    assert.equal(beastOffer.trade.payout, guildBeastSalePrice(cheap, 0));
+    assert.equal(beastOffer.trade.payout, beastSalePrice(cheap));
+    assert.equal(beastOffer.spectacle.assetId, activeBeast.id);
+    const clone = callingBeast('clone', {
+      cloneOf: 'parent',
+      costDinarii: 500,
+      stats: { maxHp: 150, attack: 40, armor: 8, moveRange: 3 },
+    });
+    assert.ok(beastSalePrice(clone) <= 200, 'a vat copy never appraises above 200 DA');
+    assert.equal(guildBeastSalePrice(clone, 100), 200, 'the standing bonus never lifts a clone above 200 DA');
+
+    // Psychiatrist — the lowest-psyche non-enslaved inmate is healed, not removed; the show takes the first inmate.
+    const distressed = callingInmate('distressed', { name: 'Livia of the Veil', psyche: 12 });
+    const calm = callingInmate('calm', { name: 'Calm Corvus', psyche: 70 });
+    const psychBase: CampaignState = { ...callingCampaign(), asylumInmates: [calm, distressed] };
+    const psychOffer = arenaCallingOffer(psychBase, 'psychiatrist');
+    assert.equal(psychOffer.trade.assetId, distressed.id);
+    assert.equal(psychOffer.trade.payout, 25 + Math.floor(12 / 4));
+    assert.equal(psychOffer.spectacle.assetId, calm.id, 'the show uses asylumInmates[0], like launchSpectatorBout');
+    const treated = performArenaCallingTrade(psychBase, 'psychiatrist');
+    assert.equal(treated.ok, true, treated.message);
+    assert.equal(treated.state.asylumInmates.length, 2, 'the patient stays in the asylum');
+    assert.equal(treated.state.asylumInmates.find((i) => i.id === distressed.id)!.psyche, 24);
+    const enslavedOnly: CampaignState = {
+      ...callingCampaign(),
+      asylumInmates: [callingInmate('enslaved', { psyche: 1, enslaved: true })],
+    };
+    assert.equal(arenaCallingOffer(enslavedOnly, 'psychiatrist').trade.available, false);
+  },
+  'arena-callings-cycle-gate-and-launch': () => {
+    // The gate: an unvetted campaign sees every action locked by the Trial of Spirit.
+    const fresh = createInitialCampaign(CALLING_PROFILE);
+    for (const id of ARENA_CALLING_IDS) {
+      const offer = arenaCallingOffer(fresh, id);
+      assert.equal(offer.trade.available, false);
+      assert.equal(offer.spectacle.available, false);
+      assert.match(`${offer.trade.reason} ${offer.spectacle.reason}`, /Trial of Spirit/);
+    }
+    assert.equal(performArenaCallingTrade(fresh, 'breeder').ok, false);
+    assert.equal(recordArenaCallingSpectacle(fresh, 'breeder').ok, false);
+
+    // One trade per calling per cycle, +8 standing, + payout; the next cycle reopens it.
+    const base: CampaignState = { ...callingCampaign(), pets: [callingBeast('bred', { generation: 1 })] };
+    const tradeOffer = arenaCallingOffer(base, 'breeder');
+    const traded = performArenaCallingTrade(base, 'breeder');
+    assert.equal(traded.ok, true, traded.message);
+    assert.equal(traded.state.dinarii, base.dinarii + tradeOffer.trade.payout!);
+    const progress = arenaCallingProgressOf(traded.state, 'breeder');
+    assert.equal(progress.standing, ARENA_CALLING_STANDING_PER_TRADE);
+    assert.equal(progress.trades, 1);
+    assert.equal(progress.lastTradeCycle, base.cycle);
+    assert.equal(arenaCallingOffer(traded.state, 'breeder').trade.available, false);
+    assert.match(arenaCallingOffer(traded.state, 'breeder').trade.reason, /Already traded this cycle/);
+    assert.equal(performArenaCallingTrade(traded.state, 'breeder').ok, false);
+    assert.equal(
+      arenaCallingOffer({ ...traded.state, cycle: base.cycle + 1 }, 'breeder').trade.available,
+      true
+    );
+
+    // Spectacle: the first living tier-2+ spliced slave; +12 standing and no coin; locked for the cycle.
+    const spliced = callingSlave('spliced', { name: 'Livia Two-Souls', geneticTier: 2 });
+    const showBase: CampaignState = {
+      ...callingCampaign(),
+      slaves: [
+        callingSlave('weak', { health: 20 }),
+        spliced,
+        callingSlave('dead', { geneticTier: 3, health: 0 }),
+      ],
+    };
+    const showOffer = arenaCallingOffer(showBase, 'breeder');
+    assert.equal(showOffer.spectacle.available, true);
+    assert.equal(showOffer.spectacle.assetId, spliced.id);
+    const recorded = recordArenaCallingSpectacle(showBase, 'breeder');
+    assert.equal(recorded.ok, true, recorded.message);
+    assert.equal(recorded.state.dinarii, showBase.dinarii, 'no extra calling purse from a spectacle');
+    const spec = arenaCallingProgressOf(recorded.state, 'breeder');
+    assert.equal(spec.standing, ARENA_CALLING_STANDING_PER_SPECTACLE);
+    assert.equal(spec.spectacles, 1);
+    assert.equal(spec.lastSpectacleCycle, showBase.cycle);
+    assert.equal(arenaCallingOffer(recorded.state, 'breeder').spectacle.available, false);
+    assert.match(arenaCallingOffer(recorded.state, 'breeder').spectacle.reason, /Already staged this cycle/);
+    assert.equal(recordArenaCallingSpectacle(recorded.state, 'breeder').ok, false);
+    assert.equal(
+      arenaCallingOffer({ ...recorded.state, cycle: showBase.cycle + 1 }, 'breeder').spectacle.available,
+      true
+    );
+    assert.equal(
+      arenaCallingOffer({ ...showBase, slaves: [callingSlave('weak', { health: 20 })] }, 'breeder').spectacle
+        .available,
+      false
+    );
+
+    // Beastmaster and Psychiatrist shows take the active tamed beast / first inmate, exactly as their launches do.
+    const activeBeast = callingBeast('active_show');
+    const beastShowBase: CampaignState = {
+      ...callingCampaign(),
+      pets: [callingBeast('other'), activeBeast],
+      activePetId: activeBeast.id,
+    };
+    assert.equal(
+      arenaCallingOffer(beastShowBase, 'beastmaster').spectacle.assetId,
+      activeBeast.id
+    );
+    const inmateShow = arenaCallingOffer(
+      { ...callingCampaign(), asylumInmates: [callingInmate('first'), callingInmate('second')] },
+      'psychiatrist'
+    );
+    assert.equal(inmateShow.spectacle.assetId, 'first');
+    // Slaver show takes the strongest living slave (combatLevel, then health), not the lowest-valued.
+    const slaverShow = arenaCallingOffer(
+      { ...callingCampaign(), slaves: [callingSlave('lv1'), callingSlave('lv3', { combatLevel: 3 })] },
+      'slaver'
+    );
+    assert.equal(slaverShow.spectacle.assetId, 'lv3');
+
+    // App launch wiring: each calling lands on its existing category, and standing is recorded only after launch.
+    const app = source('src/App.tsx');
+    assert.ok(app.includes("if (id === 'breeder') launched = launchSpectatorBout('monstrum_match');"));
+    assert.ok(app.includes("else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli');"));
+    assert.ok(app.includes("else if (id === 'beastmaster') launched = launchOwnFighterBout('beast_venatio');"));
+    assert.ok(app.includes("launched = launchOwnFighterBout('slave_ludus', offer.spectacle.assetId);"));
+    assert.ok(app.includes('if (!launched) return;'), 'no standing when the launch is rejected');
+    assert.ok(app.includes('if (recorded.ok) setCampaign(recorded.state);'));
+    const spectatorFn = app.slice(
+      app.indexOf('const launchSpectatorBout = useCallback('),
+      app.indexOf('const launchOwnFighterBout = useCallback(')
+    );
+    const ownFn = app.slice(
+      app.indexOf('const launchOwnFighterBout = useCallback('),
+      app.indexOf('/** Wave 12 — the four arena callings')
+    );
+    assert.ok(
+      spectatorFn.includes('return false;') && spectatorFn.includes('return true;'),
+      'launchSpectatorBout reports success and rejection'
+    );
+    assert.ok(
+      ownFn.includes('return false;') && ownFn.includes('return true;'),
+      'launchOwnFighterBout reports success and rejection'
+    );
+  },
+  'arena-callings-ui': () => {
+    const panel = source('src/components/ArenaCallingsPanel.tsx');
+    for (const token of [
+      'data-testid="arena-callings"',
+      'data-calling={offer.id}',
+      'data-standing={progress.standing}',
+      'arena-calling-trade-${offer.id}',
+      'arena-calling-spectacle-${offer.id}',
+      'disabled={!tradeAvailable}',
+      'disabled={!spectacleAvailable}',
+      'if (!tradeAvailable) return;',
+      'if (!spectacleAvailable) return;',
+      'onTradeArenaCalling(offer.id)',
+      'onStageArenaCalling(offer.id)',
+      'role="progressbar"',
+      'aria-valuemin={0}',
+      'aria-valuemax={100}',
+      'aria-valuenow={progress.standing}',
+      'Trade unavailable',
+      'Stage Spectacle',
+      'Spectacle unavailable',
+      'ARENA_CALLINGS.map',
+      'arenaCallingOffer(campaign, calling.id)',
+    ]) {
+      assert.ok(panel.includes(token), `ArenaCallingsPanel must render ${token}`);
+    }
+    assert.ok(panel.includes('The Four Callings of the Ludus'));
+    assert.ok(panel.includes('Collegia of the Sand'));
+    assert.ok(panel.includes('One trade and one spectacle per calling each cycle'));
+    assert.ok(panel.includes('data-testid={`arena-calling-trade-${offer.id}`}'));
+    assert.ok(panel.includes('data-testid={`arena-calling-spectacle-${offer.id}`}'));
+
+    // Mounted below the Ludus Magni board with both callbacks forwarded.
+    const polity = source('src/components/PolityView.tsx');
+    assert.ok(polity.includes("import { ArenaCallingsPanel } from './ArenaCallingsPanel';"));
+    assert.ok(polity.includes('onTradeArenaCalling: (id: ArenaCallingId) => void;'));
+    assert.ok(polity.includes('onStageArenaCalling: (id: ArenaCallingId) => void;'));
+    assert.ok(polity.indexOf('<ArenaSeasonBoard') > 0, 'the season board mounts in Arena');
+    assert.ok(
+      polity.indexOf('<ArenaSeasonBoard') < polity.indexOf('<ArenaCallingsPanel'),
+      'the callings panel mounts below the Ludus Magni season board'
+    );
+    assert.match(
+      polity,
+      /<ArenaCallingsPanel\s+campaign=\{campaign\}\s+onTradeArenaCalling=\{onTradeArenaCalling\}\s+onStageArenaCalling=\{onStageArenaCalling\}\s*\/>/
+    );
+
+    // App callbacks feed the pure engine and route the panel ids through the offer model.
+    const app = source('src/App.tsx');
+    assert.ok(app.includes('performArenaCallingTrade(campaign, id)'));
+    assert.ok(app.includes('recordArenaCallingSpectacle(campaign, id)'));
+    assert.ok(app.includes('arenaCallingOffer(campaign, id)'));
+    assert.ok(app.includes('onTradeArenaCalling={tradeArenaCalling}'));
+    assert.ok(app.includes('onStageArenaCalling={stageArenaCalling}'));
+    assertContractRestates('arena-callings', 'arena-calling-spectacle-', 'arena-calling-trade-');
+  },
+  'arena-callings-save-compatibility': () => {
+    assert.deepEqual(normalizeArenaCallings(undefined), {});
+    assert.deepEqual(normalizeArenaCallings(null), {});
+    assert.deepEqual(normalizeArenaCallings('garbage'), {});
+    assert.deepEqual(normalizeArenaCallings({ bogus: { standing: 100 } }), {});
+    assert.equal(normalizeArenaCallings({ breeder: 'garbage' }).breeder, undefined);
+    assert.deepEqual(
+      normalizeArenaCallings({
+        breeder: { standing: 250, trades: 3, spectacles: 2, lastTradeCycle: 4.8, lastSpectacleCycle: -2 },
+        slaver: { standing: Number.NaN, trades: -5, spectacles: 'x' },
+        bogus: { standing: 100 },
+      }),
+      {
+        breeder: { standing: 100, trades: 3, spectacles: 2, lastTradeCycle: 4, lastSpectacleCycle: 0 },
+        slaver: { standing: 0, trades: 0, spectacles: 0 },
+      }
+    );
+
+    const campaign: CampaignState = {
+      ...callingCampaign(),
+      arenaCallings: {
+        breeder: { standing: 16, trades: 2, spectacles: 1, lastTradeCycle: 1, lastSpectacleCycle: 1 },
+        psychiatrist: { standing: 8, trades: 1, spectacles: 0 },
+      },
+    };
+    const loaded = normalizeCampaign(JSON.parse(JSON.stringify(campaign)) as CampaignState);
+    assert.deepEqual(loaded.arenaCallings, normalizeArenaCallings(campaign.arenaCallings));
+    assert.deepEqual(
+      normalizeCampaign(JSON.parse(JSON.stringify(loaded))).arenaCallings,
+      loaded.arenaCallings
+    );
+    const legacy = normalizeCampaign({ ...campaign, arenaCallings: undefined } as unknown as CampaignState);
+    assert.deepEqual(legacy.arenaCallings, {}, 'legacy saves gain an empty calling map');
+    assert.equal(arenaCallingProgressOf(legacy, 'breeder').standing, 0);
+    const corrupt: CampaignState = {
+      ...campaign,
+      arenaCallings: {
+        breeder: { standing: 999, trades: -4, spectacles: 1, lastTradeCycle: -3 },
+      },
+    };
+    const recovered = arenaCallingProgressOf(corrupt, 'breeder');
+    assert.equal(recovered.standing, 100);
+    assert.equal(recovered.trades, 0);
+    assert.equal(recovered.lastTradeCycle, 0);
+
+    assert.ok(
+      source('src/game/saveSystem.ts').includes('arenaCallings: (value) => normalizeArenaCallings(value)'),
+      'saveSystem normalizes the optional calling map'
+    );
+    assert.ok(source('src/game/types.ts').includes('arenaCallings?: ArenaCallingsState;'));
+    assert.ok(
+      source('src/game/arenaCallings.ts').includes(
+        'export function normalizeArenaCallings(value: unknown): ArenaCallingsState'
+      )
+    );
+  },
+  'slave-identity-allocation-and-dedupe': () => {
+    const strategy = source('src/game/strategyEngine.ts');
+    assert.ok(strategy.includes('interface SlaveIdentityReservations'));
+    assert.ok(
+      strategy.includes('function slaveIdentityReservations(campaign: CampaignState): SlaveIdentityReservations')
+    );
+    assert.match(
+      strategy,
+      /const taken = slaveIdentityReservations\(campaign\);\s*\n\s*const captives = \[\s*\n\s*generateSlave\(campaign, nation\.name, 0, taken\),\s*\n\s*generateSlave\(campaign, nation\.name, 1, taken\),/,
+      'a joined raid passes one shared reservations bucket to both captures'
+    );
+    assert.ok(strategy.includes('while (taken.ids.has(id) || taken.names.has(name))'));
+    const market = source('src/game/slaveEconomyEngine.ts');
+    assert.ok(market.includes('while (usedIds.has(id) || usedNames.has(name))'));
+    const save = source('src/game/saveSystem.ts');
+    assert.ok(save.includes('if (seenIds.has(slave.id as string)) return false;'));
+
+    // Repeated same-cycle raids (two delegated, then two joined pairs) allocate unique ids and names.
+    const base = createInitialCampaign(CALLING_PROFILE);
+    const nation = base.nations.find((n) => n.stance !== 'subjugated')!;
+    const strong: CampaignState = {
+      ...base,
+      dinarii: 5000,
+      characterStats: { ...base.characterStats, might: 12 },
+      civicSkills: { ...base.civicSkills, brawling: 30 },
+      nations: base.nations.map((n) => (n.id === nation.id ? { ...n, garrisonPower: 1 } : n)),
+    };
+    let state = conductSlaveRaid(strong, nation.id, false);
+    state = conductSlaveRaid(state, nation.id, false);
+    state = conductSlaveRaid(state, nation.id, true);
+    state = conductSlaveRaid(state, nation.id, true);
+    const added = state.slaves.slice(base.slaves.length);
+    assert.equal(added.length, 6, 'two delegated captives and two joined pairs all arrive');
+    assert.equal(new Set(state.slaves.map((s) => s.id)).size, state.slaves.length);
+    assert.equal(new Set(state.slaves.map((s) => s.name)).size, state.slaves.length);
+    assert.ok(added.every((slave) => /^slave_\d+_\d+$/.test(slave.id)));
+
+    // Auction purchases skip a used name (and id), advancing the slot instead of colliding.
+    const marketBase: CampaignState = {
+      ...callingCampaign(),
+      dominance: 50,
+      cycle: 1,
+      dinarii: 1000,
+      slaves: [callingSlave('slave_test', { name: 'Corvus 1-2' })],
+    };
+    const bought = buySlave(marketBase);
+    assert.equal(bought.ok, true, bought.message);
+    assert.equal(new Set(bought.state.slaves.map((s) => s.name)).size, bought.state.slaves.length);
+    assert.notEqual(bought.state.slaves[1].name, 'Corvus 1-2');
+    assert.match(bought.state.slaves[1].name, /^Sabina 1-3$/);
+
+    // Load repair collapses duplicate slave ids to the first occurrence, keeping its state and other fields.
+    const first = {
+      id: 'slave_7_0',
+      name: 'Livia 7-1',
+      origin: 'Raid',
+      health: 85,
+      working: true,
+      stats: {},
+    };
+    const broken = {
+      ...callingCampaign(),
+      slaves: [
+        first,
+        { ...first, health: 12, working: false },
+        { ...first, id: 'slave_7_1', name: 'Corvus 7-2' },
+      ],
+    };
+    const repaired = normalizeCampaign(broken as unknown as CampaignState);
+    assert.deepEqual(
+      repaired.slaves.map((s) => s.id),
+      ['slave_7_0', 'slave_7_1'],
+      'only the first occurrence of a duplicate id survives'
+    );
+    assert.equal(repaired.slaves[0].health, 85, 'the surviving duplicate keeps the first state');
+    assert.equal(repaired.slaves[0].working, true);
+    const twice = normalizeCampaign(JSON.parse(JSON.stringify(repaired)) as CampaignState);
+    assert.deepEqual(
+      twice.slaves.map((s) => s.id),
+      ['slave_7_0', 'slave_7_1'],
+      'the repair is idempotent'
     );
   },
 };

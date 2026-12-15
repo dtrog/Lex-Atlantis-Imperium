@@ -1,0 +1,134 @@
+{
+  "timestamp": "2026-12-15T05:28:11.403Z",
+  "swiftshader": true,
+  "totalDurationMs": 265695,
+  "total": 11,
+  "passed": 11,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 11,
+      "passed": 11,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 11,
+      "passed": 11,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-01",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Gladiator Games opens a watch-only real-time show: fighter rail, live book, auto clock, crowd HUD and a wager placeable before the first fall",
+      "status": "passed",
+      "durationMs": 27754,
+      "error": null
+    },
+    {
+      "id": "LA-02",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Advancing cycles generates a dispatch; the inbox opens and resolves a response",
+      "status": "passed",
+      "durationMs": 17336,
+      "error": null
+    },
+    {
+      "id": "LA-03",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Champion's Court: an accepted arena challenge brands the named champion and shows the banner",
+      "status": "passed",
+      "durationMs": 23832,
+      "error": null
+    },
+    {
+      "id": "LA-04",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Ludus Magni board at hegemon: proclaim, four rivals, patron cards, scoring text and no narrow-viewport overflow",
+      "status": "passed",
+      "durationMs": 17777,
+      "error": null
+    },
+    {
+      "id": "LA-05",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Ludus Magni: patron card launches a stipulated rival bout; terminal-victory autosave settles onto the board once",
+      "status": "passed",
+      "durationMs": 31208,
+      "error": null
+    },
+    {
+      "id": "LA-06",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "The Live Book: choose side + stake, ticket appears and persists in the autosave, then settles on the next fall",
+      "status": "passed",
+      "durationMs": 28680,
+      "error": null
+    },
+    {
+      "id": "LA-07",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Fight Plan: choose before the first fall, persisted to the autosave, the Action camera is armed, and the first fall seals all four plans",
+      "status": "passed",
+      "durationMs": 24151,
+      "error": null
+    },
+    {
+      "id": "LA-08",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 10: Mob Momentum reads as a numeric strip; a seeded quick fall triggers Crowd Surge with the Action-view pill, and the dedicated Imperator clean shot hides the pill but keeps the strip",
+      "status": "passed",
+      "durationMs": 28556,
+      "error": null
+    },
+    {
+      "id": "LA-09",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 11: Focus on the Sand folds every mounted briefing panel with display:none, scrolls the show to the top, lifts the stage into one 1440x900 screen, and restores the briefing on toggle-off",
+      "status": "passed",
+      "durationMs": 25291,
+      "error": null
+    },
+    {
+      "id": "LA-10",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 12: Four Callings panel — baseline disabled reasons and purse badges, seeded roster enables all eight offers, Breeder stud trade pays DA, raises standing to 8 and locks for the cycle",
+      "status": "passed",
+      "durationMs": 14782,
+      "error": null
+    },
+    {
+      "id": "LA-11",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 12: Four Callings — the Slaver spectacle launches the real Ludi Servorum arena show (Fight Plan + Live Book, no End Turn) and autosaves the live bout and +12 calling standing",
+      "status": "passed",
+      "durationMs": 18715,
+      "error": null
+    }
+  ]
+}

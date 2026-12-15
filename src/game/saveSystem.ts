@@ -1,5 +1,7 @@
 import { canLaunchCombatMission } from './actionGating';
 import { LUCK_NEUTRAL, luckOf } from './attributes';
+import { normalizeArenaCallings } from './arenaCallings';
+import { LEGACY_SLAVE_SLOT_BASE } from './slaveIdentity';
 import { normalizeArenaRecord } from './arenaCircuitEngine';
 import { normalizeArenaSeason } from './arenaSeason';
 import { normalizeLivingWorld } from './livingWorld/model';
@@ -896,11 +898,19 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
       : [],
   interrogation: (value) => nullableRecord(value),
   accusations: (value) => objectArray(value),
-  slaves: (value) =>
-    Array.isArray(value)
-      ? value
-          .filter((slave) => isRawRecord(slave) && typeof slave.id === 'string')
-          .map((slave) => {
+  slaves: (value) => {
+    if (!Array.isArray(value)) return [];
+    const seenIds = new Set<string>();
+    return value
+      .filter((slave) => isRawRecord(slave) && typeof slave.id === 'string')
+      // Repairs older saves hit by the same-cycle raid id collision: one
+      // physical slave must appear once, and first occurrence wins.
+      .filter((slave) => {
+        if (seenIds.has(slave.id as string)) return false;
+        seenIds.add(slave.id as string);
+        return true;
+      })
+      .map((slave) => {
             const rawStats = isRawRecord(slave.stats) ? (slave.stats as Partial<CharacterStats>) : {};
             return {
               ...slave,
@@ -923,8 +933,8 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
               combatLevel: finiteNumber(slave.combatLevel, 1),
               geneticTier: finiteNumber(slave.geneticTier, 0),
             };
-          })
-      : [],
+          });
+  },
   barbarianConventionsProgress: (value) => finiteNumber(value, 0),
   companionBond: (value) => {
     const bond = isRawRecord(value) ? value : {};
@@ -993,6 +1003,8 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   activePetId: (value) => nullableString(value),
   activeAllySupport: (value) => nullableRecord(value),
   activeSlaveId: (value) => nullableString(value),
+  nextSlaveSlot: (value) =>
+    Math.max(0, Math.floor(finiteNumber(value, LEGACY_SLAVE_SLOT_BASE))),
   gladiatorWins: (value) => finiteNumber(value, 0),
   arenaTournament: (value) => {
     // The arena engine iterates `tournament.fighters`; a truncated object must
@@ -1087,6 +1099,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   remains: (value) => objectArray(value).slice(-40),
   undertakerStigma: (value) => finiteNumber(value, 0),
   warProfessionals: (value) => objectArray(value),
+  arenaCallings: (value) => normalizeArenaCallings(value),
   unterkind: (value) => objectArray(value),
   apotheosis: (value) => {
     const raw = isRawRecord(value) ? value : {};

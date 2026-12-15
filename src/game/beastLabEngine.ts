@@ -566,6 +566,26 @@ export function crossBreedBeasts(
 /** A vat-grown copy is war-stock, not capital: the Bazaar pays what the vat cost. */
 const CLONED_BEAST_RESALE_CAP = 200;
 
+/** Standard Bazaar price for a beast (provenance-capped for vat-grown copies). */
+export function beastSalePrice(beast: BeastCompanion): number {
+  const rawPrice = Math.round(
+    beast.costDinarii * 0.8 + beastPowerOf(beast) * 2 + (beast.mutations?.length ?? 0) * 40
+  );
+  return beast.cloneOf ? Math.min(rawPrice, CLONED_BEAST_RESALE_CAP) : rawPrice;
+}
+
+/**
+ * Bestiarius-brokered sale price: the standard price plus the calling's
+ * standing bonus (standing 100 = +50%), never lifting a vat-copy above its
+ * resale cap.
+ */
+export function guildBeastSalePrice(beast: BeastCompanion, standing: number): number {
+  const base = beastSalePrice(beast);
+  const safeStanding = Number.isFinite(standing) ? Math.max(0, Math.min(100, standing)) : 0;
+  const withBonus = base + Math.round((base * safeStanding) / 200);
+  return beast.cloneOf ? Math.min(CLONED_BEAST_RESALE_CAP, withBonus) : withBonus;
+}
+
 /** Sell a beast for coin. */
 export function sellBeast(
   campaign: CampaignState,
@@ -574,12 +594,7 @@ export function sellBeast(
   const beast = campaign.pets.find((b) => b.id === beastId);
   if (!beast) return { state: campaign, ok: false, message: 'Beast not found.' };
   if (campaign.activePetId === beastId) return { state: campaign, ok: false, message: 'Stand the beast down before selling it.' };
-  const rawPrice = Math.round(
-    beast.costDinarii * 0.8 + beastPowerOf(beast) * 2 + (beast.mutations?.length ?? 0) * 40
-  );
-  // Provenance cap (RT-2): cloning costs 200 DA + 60 energy, so a copy must
-  // never resell for more than it cost to grow, or the vat is a money printer.
-  const price = beast.cloneOf ? Math.min(rawPrice, CLONED_BEAST_RESALE_CAP) : rawPrice;
+  const price = beastSalePrice(beast);
   return {
     state: {
       ...campaign,

@@ -2719,6 +2719,24 @@ export interface WarProfessional {
 }
 
 /**
+ * The four trade-callings of the Amphitheatrum (Wave 12): each keeps one
+ * trade deal and one signature spectacle per cycle, and earns standing from
+ * both.
+ */
+export type ArenaCallingId = 'breeder' | 'slaver' | 'beastmaster' | 'psychiatrist';
+
+export interface ArenaCallingProgress {
+  /** 0-100; raises trade payouts and the calling's rank. */
+  standing: number;
+  trades: number;
+  spectacles: number;
+  lastTradeCycle?: number;
+  lastSpectacleCycle?: number;
+}
+
+export type ArenaCallingsState = Partial<Record<ArenaCallingId, ArenaCallingProgress>>;
+
+/**
  * The last lustrum: the household's declared valuation, the class it bought and
  * the censor's suspicion of it. Never seeded by `createInitialCampaign` — a
  * campaign with `lastCensusCycle === 0` has never been censused (and is never
@@ -2821,6 +2839,8 @@ export interface CampaignState {
   undertakerStigma?: number;
   /** Mercenaries and gladiators — the willing professionals of blood and war. */
   warProfessionals?: WarProfessional[];
+  /** Wave 12 — the four arena trade-callings: standing and per-cycle actions. */
+  arenaCallings?: ArenaCallingsState;
   /** Set once Markus terminates the player's companion and takes over himself. */
   markusTakeover?: { cycle: number; previousCompanionId: AICompanionId } | null;
   /** The Chancery's accumulated displeasure with the sovereign (0-100). */
@@ -2947,6 +2967,11 @@ export interface CampaignState {
   } | null;
   /** The enslaved fighter currently enlisted to fight beside the player. */
   activeSlaveId?: string | null;
+  /**
+   * Monotonic allocator slot for slave ids/names. Kept after a slave leaves
+   * the roster so a same-cycle sale + buy/raid never reissues its identity.
+   */
+  nextSlaveSlot?: number;
   gladiatorWins: number;
   /** The live Amphitheatrum tournament, if one is in progress. */
   arenaTournament?: ArenaTournament | null;

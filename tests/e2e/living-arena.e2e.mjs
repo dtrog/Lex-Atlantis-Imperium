@@ -409,6 +409,152 @@ async function loadAutosaveThroughSaveDialog(driver, label) {
   );
 }
 
+// --- Wave 11: Focus on the Sand --------------------------------------------
+// The ids the root's scoped `.arena-focus-mode` CSS hides. Only the ones that
+// actually mounted are asserted (e.g. the verdict only exists on a finished
+// show), but a live show must carry the fight plan, wager, live book and the
+// demand/career panels, so those are pinned as present below.
+const ARENA_FOCUS_HIDDEN_IDS = [
+  'arena-stipulation-banner',
+  'arena-rival-banner',
+  'arena-verdict',
+  'arena-fight-plan',
+  'arena-wager',
+  'arena-live-book',
+  'champion-court-banner',
+  'crowd-demand',
+  'arena-career',
+  'combat-combo-banner',
+];
+const ARENA_FOCUS_LIVE_BRIEFING_IDS = [
+  'arena-fight-plan',
+  'arena-wager',
+  'arena-live-book',
+  'crowd-demand',
+  'arena-career',
+];
+
+/**
+ * One CDP round-trip for the Wave 11 assertions: the focus toggle, the sticky
+ * show header, the briefing panels' computed styles/bounding boxes and the
+ * surfaces that must stay visible (rail, momentum, stage/canvas, camera bar,
+ * pause, inset). `stageTop/Bottom` are viewport-relative, so they show the
+ * one-screen layout directly.
+ */
+async function readArenaFocusSurface(driver) {
+  return await driver.cdp.evaluate((hiddenIds) => {
+    const root = document.querySelector('[data-testid="combat-arena-3d"]');
+    const canvas = root ? root.querySelector('canvas') : null;
+    const stage = canvas ? canvas.parentElement?.parentElement ?? null : null;
+    const toggle = document.querySelector('[data-testid="arena-focus-toggle"]');
+    let header = toggle;
+    while (header && header !== root && !header.classList.contains('sticky')) {
+      header = header.parentElement;
+    }
+    const readBox = (el) => {
+      if (!el) return null;
+      const s = getComputedStyle(el);
+      const b = el.getBoundingClientRect();
+      return {
+        display: s.display,
+        visibility: s.visibility,
+        opacity: Number(s.opacity),
+        position: s.position,
+        left: b.left,
+        top: b.top,
+        right: b.right,
+        bottom: b.bottom,
+        width: b.width,
+        height: b.height,
+        visible:
+          s.display !== 'none' &&
+          s.visibility === 'visible' &&
+          Number(s.opacity) > 0.99 &&
+          b.width > 0 &&
+          b.height > 0,
+      };
+    };
+    const text = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+    return {
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      root: root
+        ? {
+            show: root.getAttribute('data-arena-show'),
+            phase: root.getAttribute('data-combat-phase'),
+            focusClass: root.classList.contains('arena-focus-mode'),
+            scrollTop: root.scrollTop,
+            scrollHeight: root.scrollHeight,
+            clientHeight: root.clientHeight,
+          }
+        : null,
+      toggle: toggle
+        ? {
+            text: text(toggle),
+            ariaPressed: toggle.getAttribute('aria-pressed'),
+            ariaLabel: toggle.getAttribute('aria-label'),
+            title: toggle.getAttribute('title'),
+            box: readBox(toggle),
+          }
+        : null,
+      header: header
+        ? {
+            position: getComputedStyle(header).position,
+            box: readBox(header),
+            text: text(header),
+          }
+        : null,
+      briefings: hiddenIds.map((id) => {
+        const el = document.querySelector(`[data-testid="${id}"]`);
+        if (!el) return { id, present: false };
+        return { id, present: true, ...readBox(el) };
+      }),
+      rail: readBox(document.querySelector('[data-testid="arena-fighter-rail"]')),
+      momentum: readBox(document.querySelector('[data-testid="arena-momentum"]')),
+      stage: readBox(stage),
+      canvas: canvas
+        ? { ...readBox(canvas), drawingWidth: canvas.width, drawingHeight: canvas.height }
+        : null,
+      cameraBar: readBox(document.querySelector('[data-testid="camera-preset-action"]')),
+      pause: readBox(document.querySelector('[data-testid="spectacle-pause"]')),
+      inset: readBox(document.querySelector('[data-testid="imperial-inset"]')),
+    };
+  }, ARENA_FOCUS_HIDDEN_IDS);
+}
+
+function assertArenaFocusBoxVisible(box, label) {
+  assert.ok(box, `${label}: element did not render`);
+  assert.notEqual(box.display, 'none', `${label}: display:none`);
+  assert.equal(box.visibility, 'visible', `${label}: visibility is ${box.visibility}`);
+  assert.ok(box.opacity > 0.99, `${label}: opacity ${box.opacity}`);
+  assert.ok(box.width > 0 && box.height > 0, `${label}: zero layout box (${box.width}x${box.height})`);
+  assert.equal(box.visible, true, `${label}: element is not visibly rendered`);
+  return box;
+}
+
+/** Real mouse click at the focus button's current (sticky) viewport rect. */
+async function clickArenaFocusToggle(driver) {
+  const pos = await driver.cdp.evaluate(() => {
+    const button = document.querySelector('[data-testid="arena-focus-toggle"]');
+    if (!button) return null;
+    const r = button.getBoundingClientRect();
+    return {
+      x: r.x + r.width / 2,
+      y: r.y + r.height / 2,
+      top: r.top,
+      width: r.width,
+      height: r.height,
+      viewportHeight: window.innerHeight,
+    };
+  });
+  assert.ok(pos, 'arena-focus-toggle did not render in the sticky show header');
+  assert.ok(
+    pos.top >= -1 && pos.top + pos.height <= pos.viewportHeight + 1,
+    `arena-focus-toggle is outside the header viewport (top ${pos.top}, height ${pos.height})`
+  );
+  await driver.cdp.mouseClick(pos.x, pos.y);
+  return pos;
+}
+
 export function registerTests(register) {
   register({
     id: 'LA-01',
@@ -2546,6 +2692,751 @@ export function registerTests(register) {
       assert.equal(backToAction.stageHud.crowdMeterVisible, true, 'the Action view should restore the stage crowd meter');
 
       await driver.clearErrorsAndAssertClean('LA-08');
+    },
+  });
+
+  register({
+    id: 'LA-09',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 11: Focus on the Sand folds every mounted briefing panel with display:none, scrolls the show to the top, lifts the stage into one 1440x900 screen, and restores the briefing on toggle-off',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await driver.launchGladiatorGamesWatch();
+      await driver.waitFor(
+        () =>
+          Boolean(document.querySelector('[data-testid="arena-focus-toggle"]')) &&
+          Boolean(document.querySelector('[data-testid="arena-fight-plan"]')) &&
+          Boolean(document.querySelector('[data-testid="arena-wager"]')) &&
+          Boolean(document.querySelector('[data-testid="arena-momentum"]')),
+        8000,
+        20,
+        'the live arena show did not mount its focus toggle and briefing panels'
+      );
+      // Freeze the real-time clock so every assertion below reads a static show.
+      await driver.pauseArenaShow();
+      // Pause is clicked through scrollIntoView; put the show root back at its
+      // top so "before" is the same starting frame Focus on the Sand restores.
+      await driver.cdp.evaluate(() => {
+        const root = document.querySelector('[data-testid="combat-arena-3d"]');
+        if (root) root.scrollTop = 0;
+      });
+
+      // --- Before: the briefing is mounted, visible and pushes the stage down -
+      const before = await readArenaFocusSurface(driver);
+      assert.ok(before.root, 'LA-09: the arena show root did not render');
+      assert.equal(before.viewport.width, 1440, 'LA-09 runs at 1440x900');
+      assert.equal(before.viewport.height, 900, 'LA-09 runs at 1440x900');
+      assert.equal(before.root.show, 'live', 'LA-09 needs a live arena show');
+      assert.equal(before.root.focusClass, false, 'Focus mode must start off (no arena-focus-mode class)');
+      assert.equal(before.root.scrollTop, 0, 'the before frame should be at the top of the show root');
+
+      assert.ok(before.toggle, 'arena-focus-toggle did not render');
+      assert.equal(before.toggle.text, 'Focus on the Sand', 'the off label should be Focus on the Sand');
+      assert.equal(before.toggle.ariaPressed, 'false', 'the off toggle should have aria-pressed=false');
+      assertArenaFocusBoxVisible(before.toggle.box, 'LA-09 focus toggle (off)');
+      assert.ok(before.header, 'the sticky show header did not render');
+      assert.equal(before.header.position, 'sticky', 'the show header must be sticky');
+      assertArenaFocusBoxVisible(before.header.box, 'LA-09 sticky show header (before)');
+
+      const presentBriefings = before.briefings.filter((entry) => entry.present);
+      for (const id of ARENA_FOCUS_LIVE_BRIEFING_IDS) {
+        const entry = before.briefings.find((b) => b.id === id);
+        assert.equal(entry?.present, true, `${id} did not exist in the live arena show`);
+      }
+      assert.ok(presentBriefings.length >= 5, `expected at least 5 mounted briefing panels (got ${presentBriefings.length})`);
+      const visibleBefore = presentBriefings.filter((entry) => entry.visible);
+      assert.ok(
+        visibleBefore.length >= 5,
+        `the live briefing panels should be visible before toggling (visible ${visibleBefore.length}/${presentBriefings.length})`
+      );
+      const planBefore = before.briefings.find((entry) => entry.id === 'arena-fight-plan');
+      assert.equal(planBefore.visible, true, 'the Fight Plan panel should be visible before Focus on the Sand');
+      assert.ok(planBefore.height > 40, `the Fight Plan panel should have a real layout box before focus (h=${planBefore.height})`);
+      assertArenaFocusBoxVisible(before.rail, 'LA-09 fighter rail (before)');
+      assertArenaFocusBoxVisible(before.momentum, 'LA-09 momentum strip (before)');
+      assertArenaFocusBoxVisible(before.stage, 'LA-09 3D stage (before)');
+      assertArenaFocusBoxVisible(before.canvas, 'LA-09 3D canvas (before)');
+      assert.ok(before.canvas.drawingWidth > 0 && before.canvas.drawingHeight > 0, 'the 3D canvas should have a drawable backing store');
+      assertArenaFocusBoxVisible(before.cameraBar, 'LA-09 camera bar (before)');
+      assertArenaFocusBoxVisible(before.pause, 'LA-09 Pause button (before)');
+      assert.ok(
+        before.stage.height >= 300,
+        `the stage should be at its full pre-focus height (got ${before.stage.height})`
+      );
+
+      // Scroll the show root down first so the toggle must also pull it back to
+      // the top: a fixed layout alone would leave root.scrollTop > 0.
+      const scrollBefore = await driver.cdp.evaluate(() => {
+        const root = document.querySelector('[data-testid="combat-arena-3d"]');
+        if (!root) return { ok: false, scrollTop: null };
+        root.scrollTop = Math.min(600, Math.max(0, root.scrollHeight - root.clientHeight));
+        return {
+          ok: root.scrollTop > 0,
+          scrollTop: root.scrollTop,
+          headerSticky: Boolean(
+            document
+              .querySelector('[data-testid="arena-focus-toggle"]')
+              ?.closest('.sticky')
+          ),
+        };
+      });
+      assert.equal(scrollBefore.ok, true, `the live show should scroll before the focus toggle (scrollTop=${scrollBefore.scrollTop})`);
+      assert.equal(scrollBefore.headerSticky, true, 'the focus toggle should live inside the sticky show header');
+
+      // --- Toggle ON with a real mouse click on the sticky header button ----
+      await clickArenaFocusToggle(driver);
+      await driver.waitFor(
+        () => {
+          const root = document.querySelector('[data-testid="combat-arena-3d"]');
+          const toggle = document.querySelector('[data-testid="arena-focus-toggle"]');
+          return (
+            root?.classList.contains('arena-focus-mode') === true &&
+            toggle?.getAttribute('aria-pressed') === 'true' &&
+            (toggle?.textContent || '').trim() === 'Show Briefing' &&
+            root.scrollTop === 0
+          );
+        },
+        3000,
+        20,
+        'Focus on the Sand did not set the class, aria-pressed/label, or settle root scrollTop at 0'
+      );
+
+      const focused = await readArenaFocusSurface(driver);
+      assert.equal(focused.root.focusClass, true, 'the show root should carry the arena-focus-mode class while focused');
+      assert.equal(focused.root.show, 'live', 'the show should still be live in Focus on the Sand');
+      assert.equal(focused.root.scrollTop, 0, 'the show root scrollTop should settle at 0 in Focus mode');
+      assert.ok(focused.toggle, 'the focus toggle must stay mounted in Focus mode');
+      assert.equal(focused.toggle.text, 'Show Briefing', 'the on label should read Show Briefing');
+      assert.equal(focused.toggle.ariaPressed, 'true', 'the on toggle should have aria-pressed=true');
+      assert.match(
+        focused.toggle.ariaLabel || '',
+        /Show the Fight Plan, wagers and briefings/i,
+        'the on toggle aria-label should offer to show the briefing again'
+      );
+      assert.match(
+        focused.toggle.title || '',
+        /Show the Fight Plan, wagers and briefings/i,
+        'the on toggle title should offer to show the briefing again'
+      );
+      assertArenaFocusBoxVisible(focused.toggle.box, 'LA-09 focus toggle (on)');
+
+      // Every briefing panel that mounted before the toggle must still be in
+      // the DOM (state stays reachable) but compute display:none and collapse.
+      for (const entry of presentBriefings) {
+        const after = focused.briefings.find((b) => b.id === entry.id);
+        assert.equal(after?.present, true, `${entry.id} should stay mounted while the briefing is hidden`);
+        assert.equal(
+          after.display,
+          'none',
+          `${entry.id} should compute display:none in Focus mode (got ${after.display})`
+        );
+        assert.equal(after.width, 0, `${entry.id} should collapse to zero width while hidden`);
+        assert.equal(after.height, 0, `${entry.id} should collapse to zero height while hidden`);
+      }
+      const visibleFocused = focused.briefings.filter((entry) => entry.present && entry.display !== 'none');
+      assert.equal(visibleFocused.length, 0, `no briefing panel may stay displayed in Focus mode (${visibleFocused.map((b) => b.id).join(', ')})`);
+      for (const id of ARENA_FOCUS_LIVE_BRIEFING_IDS) {
+        assert.equal(
+          focused.briefings.find((b) => b.id === id)?.display,
+          'none',
+          `${id} should be hidden by Focus on the Sand`
+        );
+      }
+
+      // The rail, momentum strip, 3D stage/canvas, sticky header, camera bar,
+      // Pause and the Imperial inset must survive Focus mode.
+      assertArenaFocusBoxVisible(focused.header.box, 'LA-09 sticky show header (focused)');
+      assert.equal(focused.header.position, 'sticky', 'the show header should stay sticky in Focus mode');
+      assert.ok(
+        focused.header.box.top >= -1 && focused.header.box.top <= 1,
+        `the sticky header should sit at the top of the viewport (top ${focused.header.box.top})`
+      );
+      assertArenaFocusBoxVisible(focused.rail, 'LA-09 fighter rail (focused)');
+      assertArenaFocusBoxVisible(focused.momentum, 'LA-09 momentum strip (focused)');
+      assertArenaFocusBoxVisible(focused.stage, 'LA-09 3D stage (focused)');
+      assertArenaFocusBoxVisible(focused.canvas, 'LA-09 3D canvas (focused)');
+      assert.ok(focused.canvas.drawingWidth > 0 && focused.canvas.drawingHeight > 0, 'the 3D canvas should still own a drawable backing store');
+      assertArenaFocusBoxVisible(focused.cameraBar, 'LA-09 camera bar (focused)');
+      assertArenaFocusBoxVisible(focused.pause, 'LA-09 Pause button (focused)');
+      assertArenaFocusBoxVisible(focused.inset, 'LA-09 Imperial Box inset (focused)');
+      assert.ok(
+        focused.stage.width >= 600 && focused.stage.height >= 240,
+        `the focused stage should stay above the 600x240 inset threshold (${focused.stage.width}x${focused.stage.height})`
+      );
+
+      // Folding the briefing lifts the stage and fits header + rail + momentum
+      // strip + full stage inside the one 1440x900 screen.
+      assert.ok(
+        focused.stage.top < before.stage.top - 100,
+        `the stage top should move higher after the briefing collapses (before ${before.stage.top}, after ${focused.stage.top})`
+      );
+      assert.ok(
+        focused.rail.top >= focused.header.box.bottom - 1,
+        'the fighter rail should sit directly below the sticky header in Focus mode'
+      );
+      assert.ok(
+        focused.momentum.bottom <= focused.stage.top + 1,
+        'the momentum strip should stay above the stage in Focus mode'
+      );
+      assert.ok(
+        focused.stage.bottom <= focused.viewport.height + 1,
+        `the focused stage should fit one screen (stage bottom ${focused.stage.bottom}, viewport ${focused.viewport.height})`
+      );
+      assert.ok(
+        focused.root.scrollHeight < before.root.scrollHeight,
+        `the focused show should collapse its scroll height (before ${before.root.scrollHeight}, after ${focused.root.scrollHeight})`
+      );
+
+      // --- Toggle OFF: the briefing comes back and the layout is restored -----
+      await clickArenaFocusToggle(driver);
+      await driver.waitFor(
+        () => {
+          const root = document.querySelector('[data-testid="combat-arena-3d"]');
+          const toggle = document.querySelector('[data-testid="arena-focus-toggle"]');
+          return (
+            root?.classList.contains('arena-focus-mode') === false &&
+            toggle?.getAttribute('aria-pressed') === 'false' &&
+            (toggle?.textContent || '').trim() === 'Focus on the Sand'
+          );
+        },
+        3000,
+        20,
+        'turning Focus on the Sand off did not clear the class or restore the toggle state'
+      );
+
+      const restored = await readArenaFocusSurface(driver);
+      assert.equal(restored.root.focusClass, false, 'turning focus off should remove the arena-focus-mode class');
+      assert.equal(restored.root.show, 'live', 'the show should remain live after toggling focus off');
+      assert.equal(restored.toggle.text, 'Focus on the Sand', 'the off label should return Focus on the Sand');
+      assert.equal(restored.toggle.ariaPressed, 'false', 'turning focus off should restore aria-pressed=false');
+      assertArenaFocusBoxVisible(restored.toggle.box, 'LA-09 focus toggle (restored)');
+      for (const entry of presentBriefings) {
+        const after = restored.briefings.find((b) => b.id === entry.id);
+        assert.equal(after?.present, true, `${entry.id} should remain mounted after toggling focus off`);
+        assert.notEqual(after.display, 'none', `${entry.id} should be displayed again after toggling focus off`);
+        assert.ok(
+          after.width > 0 && after.height > 0,
+          `${entry.id} should regain its layout box after toggling focus off (${after.width}x${after.height})`
+        );
+      }
+      const planRestored = restored.briefings.find((entry) => entry.id === 'arena-fight-plan');
+      assert.equal(planRestored.visible, true, 'the Fight Plan panel should be visible again after toggling focus off');
+      assert.ok(
+        restored.stage.top >= before.stage.top - 4,
+        `the stage should drop back below the restored briefing (before ${before.stage.top}, restored ${restored.stage.top})`
+      );
+      assert.ok(restored.root.scrollHeight >= before.root.scrollHeight - 4, 'the restored briefing should restore the show scroll height');
+
+      await driver.clearErrorsAndAssertClean('LA-09');
+    },
+  });
+
+  // --- Wave 12: The Four Callings of the Ludus -------------------------------
+  // The panel lives in Polity -> Arena. The baseline hegemon boot has no
+  // slaves or inmates and only one tamed (active) beast, so every offer except
+  // the Beastmaster's hunt shows its disabled reason. A calling-ready roster is
+  // seeded into the real autosave and loaded through the real Save & Load flow.
+  //
+  // This box's headless SwiftShader Chrome dies after ~32s of soft-GL, so the
+  // panel/trade assertions (LA-10) and the real arena-show launch (LA-11) are
+  // two tests, each with a fresh browser. Clicks are the app's own DOM button
+  // clicks (the same route as activateButtonByText): a pointer click that has
+  // to scroll this tall tab costs several seconds under SwiftShader.
+
+  const C_CALLING_IDS = ['breeder', 'slaver', 'beastmaster', 'psychiatrist'];
+  const C_BASELINE_LOCKS = {
+    'arena-calling-trade-breeder': 'A tamed beast of generation 1+ is needed.',
+    'arena-calling-spectacle-breeder': 'A living tier-2+ spliced slave is needed.',
+    'arena-calling-trade-slaver': 'A healthy non-active slave is needed.',
+    'arena-calling-spectacle-slaver': 'A living slave is needed.',
+    'arena-calling-trade-beastmaster': 'A non-active tamed beast is needed.',
+    'arena-calling-trade-psychiatrist': 'An asylum inmate is needed for a consultation.',
+    'arena-calling-spectacle-psychiatrist': 'An asylum inmate is needed for the Asylum Games.',
+  };
+  const C_SPECTACLE_PURSE = { breeder: 180, slaver: 80, beastmaster: 140, psychiatrist: 110 };
+
+  const fourCallingsClick = async (driver, selector, label = selector) => {
+    const clicked = await driver.cdp.evaluate((sel) => {
+      const el = document.querySelector(sel);
+      if (!el) return { found: false };
+      if (el.disabled) return { found: true, disabled: true };
+      el.click();
+      return { found: true, disabled: false };
+    }, selector);
+    assert.equal(clicked.found, true, `${label}: ${selector} not found`);
+    assert.notEqual(clicked.disabled, true, `${label}: ${selector} is disabled`);
+  };
+
+  const readFourCallings = (driver) =>
+    driver.cdp.evaluate(() => {
+      const panel = document.querySelector('[data-testid="arena-callings"]');
+      if (!panel) return null;
+      const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+      const treasury = document.querySelector('span[title="Denarius Atlantis Treasury"] strong');
+      return {
+        treasury: Number((treasury?.textContent || '').trim()),
+        cards: Array.from(panel.querySelectorAll('article[data-calling]')).map((card) => ({
+          id: card.getAttribute('data-calling') || '',
+          standing: card.getAttribute('data-standing') || '',
+          text: textOf(card),
+          progress: card.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow') || '',
+          progressLabel: card.querySelector('[role="progressbar"]')?.getAttribute('aria-label') || '',
+          buttons: Array.from(card.querySelectorAll('button[data-testid]')).map((b) => ({
+            id: b.getAttribute('data-testid') || '',
+            disabled: Boolean(b.disabled),
+            title: b.getAttribute('title') || '',
+            text: textOf(b),
+          })),
+        })),
+      };
+    });
+
+  const fourCallingsCard = (panel, id) => panel.cards.find((card) => card.id === id);
+  const fourCallingsButton = (card, id) => card?.buttons.find((b) => b.id === id);
+
+  async function openFourCallingsPanel(driver) {
+    await driver.cdp.evaluate(() => {
+      const re = /^Polity$/i;
+      const nav = document.querySelector('nav[aria-label="Campaign Theaters"]');
+      Array.from(nav?.querySelectorAll('button') || [])
+        .find((b) => re.test((b.textContent || '').trim()))
+        ?.click();
+    });
+    await driver.waitFor(
+      () => Boolean(document.querySelector('[data-testid="polity-subtab-arena"]')),
+      5000,
+      40,
+      'Arena sub-tab did not render'
+    );
+    await driver.cdp.evaluate(() =>
+      document.querySelector('[data-testid="polity-subtab-arena"]')?.click()
+    );
+    await driver.waitFor(
+      () => Boolean(document.querySelector('[data-testid="arena-callings"]')),
+      6000,
+      40,
+      'The Four Callings panel did not mount in the Arena tab'
+    );
+  }
+
+  async function seedFourCallingsRoster(driver) {
+    // Let the boot-time autosave debounce settle before rewriting its payload.
+    await sleep(900);
+    return await driver.cdp.evaluate((key) => {
+      const raw = localStorage.getItem(key);
+      if (!raw) return { ok: false, reason: 'no autosave archive' };
+      let archive;
+      try {
+        archive = JSON.parse(raw);
+      } catch {
+        return { ok: false, reason: 'autosave archive is not valid JSON' };
+      }
+      const payload = archive?.autosave?.payload;
+      const camp = payload?.campaign;
+      if (!camp) return { ok: false, reason: 'no campaign in the autosave' };
+      if (payload.combat) return { ok: false, reason: 'expected a non-combat autosave before seeding' };
+      const panther = (camp.pets || []).find((pet) => pet.id === 'beast_caspian_panther');
+      if (!panther) return { ok: false, reason: 'the base Caspian panther fixture was not found' };
+      // Tame a non-active beast at generation 1: enables both the Breeder's
+      // stud contract and the Beastmaster's menagerie sale while leaving
+      // Brutus (the active hound) for the Beast Hunt.
+      panther.tamed = true;
+      panther.generation = Math.max(1, Number(panther.generation) || 0);
+      camp.pets = [
+        ...(camp.pets || []),
+        {
+          id: 'e2e_calling_beast',
+          name: 'Ferrum (E2E Tamed Beast)',
+          species: 'Test Beast',
+          origin: 'Wild Beast',
+          summary: 'A tamed beast seeded for the Four Callings smoke.',
+          costDinarii: 100,
+          tamed: true,
+          loyalty: 70,
+          stats: { maxHp: 60, attack: 10, armor: 2, moveRange: 3 },
+          abilityId: 'beast_bite',
+          generation: 1,
+        },
+      ];
+      // One healthy non-active tier-2 spliced slave: auction lot, Ludi
+      // Monstrorum and the Slaver's own Ludi Servorum spectacle.
+      camp.slaves = [
+        ...(camp.slaves || []),
+        {
+          id: 'e2e_calling_slave',
+          name: 'Calla (E2E Spliced Slave)',
+          gender: 'female',
+          origin: 'Captive',
+          capturedCycle: camp.cycle ?? 1,
+          stats: { might: 6, agility: 6, intellect: 4, charisma: 4, cunning: 5, resilience: 6 },
+          working: false,
+          health: 85,
+          workRate: 50,
+          rations: 'full',
+          geneticTier: 2,
+          combatLevel: 2,
+        },
+      ];
+      // One asylum inmate for the Psychiatrist's consultation / Ludi Asyli.
+      camp.asylumInmates = [
+        ...(camp.asylumInmates || []),
+        {
+          id: 'e2e_calling_inmate',
+          name: 'Sextus (E2E Inmate)',
+          originKind: 'citizen',
+          originId: 'cit_e2e_calling',
+          psyche: 22,
+          disorder: 'E2E Melancholia',
+          criminalRecord: 18,
+          institutionalized: true,
+          enslaved: false,
+          tortured: false,
+          committedCycle: camp.cycle ?? 1,
+        },
+      ];
+      localStorage.setItem(key, JSON.stringify(archive));
+      return {
+        ok: true,
+        dinarii: camp.dinarii,
+        cycle: camp.cycle,
+        tamedBeasts: camp.pets.filter((pet) => pet.tamed).map((pet) => pet.id),
+        slaves: camp.slaves.length,
+        inmates: camp.asylumInmates.length,
+        theater: payload.theater ?? null,
+      };
+    }, SAVE_STORAGE_KEY);
+  }
+
+  async function loadSeededFourCallings(driver, label) {
+    await loadAutosaveThroughSaveDialog(driver, label);
+    // Loading keeps the Arena tab mounted; if the subtab state ever resets,
+    // reopen it before waiting for the seeded offers.
+    const panelMounted = await driver.cdp.evaluate(() =>
+      Boolean(document.querySelector('[data-testid="arena-callings"]'))
+    );
+    if (!panelMounted) {
+      await driver.cdp.evaluate(() =>
+        document.querySelector('[data-testid="polity-subtab-arena"]')?.click()
+      );
+    }
+    await driver.waitFor(
+      () => {
+        const panel = document.querySelector('[data-testid="arena-callings"]');
+        const trade = document.querySelector('[data-testid="arena-calling-trade-slaver"]');
+        return Boolean(panel) && Boolean(trade) && !trade.disabled;
+      },
+      6000,
+      40,
+      `loading the seeded autosave did not enable the Four Callings offers (${label})`
+    );
+  }
+
+  register({
+    id: 'LA-10',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 12: Four Callings panel — baseline disabled reasons and purse badges, seeded roster enables all eight offers, Breeder stud trade pays DA, raises standing to 8 and locks for the cycle',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      await openFourCallingsPanel(driver);
+
+      // --- Baseline: four cards, eight offers, visible reasons on every lock --
+      const baseline = await readFourCallings(driver);
+      assert.ok(baseline, 'arena-callings must render in the Arena tab');
+      assert.deepEqual(
+        baseline.cards.map((card) => card.id),
+        C_CALLING_IDS,
+        'the panel must list the four callings in order'
+      );
+      assert.equal(
+        baseline.cards.flatMap((card) => card.buttons).length,
+        8,
+        'each calling must render a trade and a spectacle button'
+      );
+      for (const card of baseline.cards) {
+        const name = card.id.charAt(0).toUpperCase() + card.id.slice(1);
+        assert.equal(card.standing, '0', `${card.id} should start at standing 0`);
+        assert.equal(card.progress, '0', `${card.id} progressbar should start at 0`);
+        assert.equal(card.progressLabel, `${name} standing`);
+        assert.match(card.text, /Standing 0\/100/, `${card.id} should show its standing total and rank ladder`);
+        assert.match(card.text, /Apprentice/, `${card.id} should start at Apprentice rank`);
+        assert.ok(
+          card.text.includes(`Purse ${C_SPECTACLE_PURSE[card.id]} DA · Lethal`),
+          `${card.id} should show its spectacle purse badge (got "${card.text.slice(0, 200)}")`
+        );
+        for (const kind of ['trade', 'spectacle']) {
+          assert.ok(
+            fourCallingsButton(card, `arena-calling-${kind}-${card.id}`),
+            `${card.id} is missing arena-calling-${kind}-${card.id}`
+          );
+        }
+      }
+      for (const [buttonId, expectedReason] of Object.entries(C_BASELINE_LOCKS)) {
+        const card = baseline.cards.find((entry) => entry.buttons.some((b) => b.id === buttonId));
+        const button = fourCallingsButton(card, buttonId);
+        assert.equal(button.disabled, true, `baseline ${buttonId} should be disabled on the fresh hegemon roster`);
+        assert.equal(button.title, expectedReason, `baseline ${buttonId} should expose its exact disabled reason`);
+        assert.match(
+          button.text,
+          buttonId.includes('-trade-') ? /Trade unavailable/i : /Spectacle unavailable/i,
+          `baseline ${buttonId} should label itself unavailable`
+        );
+      }
+      const baselineHunt = fourCallingsButton(
+        fourCallingsCard(baseline, 'beastmaster'),
+        'arena-calling-spectacle-beastmaster'
+      );
+      assert.equal(
+        baselineHunt.disabled,
+        false,
+        'the active tamed hound should make the Beast Hunt available on a fresh boot'
+      );
+      assert.match(baselineHunt.title, /Beast Hunt/, 'the armed hunt title should name its spectacle');
+      assert.match(baselineHunt.title, /Lethal card\.$/, 'an armed spectacle must warn that the card is lethal');
+      assert.equal(baselineHunt.text, 'Stage Spectacle', 'the available hunt should read Stage Spectacle');
+
+      // --- Calling-ready roster in the real autosave -> real Save & Load ------
+      const seeded = await seedFourCallingsRoster(driver);
+      assert.equal(seeded.ok, true, `could not seed the Four Callings fixture: ${seeded.reason}`);
+      assert.equal(seeded.tamedBeasts.includes('beast_molossian_hound'), true, 'Brutus should stay tamed');
+      assert.equal(seeded.tamedBeasts.includes('beast_caspian_panther'), true, 'the seeded panther should be tamed');
+      assert.equal(seeded.slaves, 1, 'the seeded autosave should carry one slave');
+      assert.equal(seeded.inmates, 1, 'the seeded autosave should carry one inmate');
+      await loadSeededFourCallings(driver, 'LA-10');
+
+      // --- Stocked roster: every one of the eight offers is now available ----
+      const stocked = await readFourCallings(driver);
+      assert.ok(stocked, 'the callings panel must still mount after loading the seeded autosave');
+      assert.equal(stocked.treasury, seeded.dinarii, 'the HUD treasury should read the seeded DA');
+      for (const card of stocked.cards) {
+        assert.equal(card.standing, '0', `${card.id} should still have no calling record in the seeded save`);
+        for (const button of card.buttons) {
+          assert.equal(button.disabled, false, `a stocked roster should enable ${button.id} (title: ${button.title})`);
+          if (button.id.includes('-spectacle-')) {
+            assert.equal(button.text, 'Stage Spectacle', `${button.id} should offer Stage Spectacle`);
+            assert.match(button.title, /Purse \d+ DA\. Lethal card\.$/, `${button.id} should warn of the purse and lethal card`);
+          } else {
+            assert.match(button.text, /Trade · \+\d+ DA/, `${button.id} should preview its DA payout`);
+          }
+        }
+      }
+
+      // --- Trade: Breeder's Stud Contract pays DA, +8 standing, then locks ----
+      const breederTrade = fourCallingsButton(fourCallingsCard(stocked, 'breeder'), 'arena-calling-trade-breeder');
+      const payoutMatch = /\+(\d+)\s*DA/.exec(breederTrade.text);
+      assert.ok(payoutMatch, `the Breeder trade button should preview a payout (got "${breederTrade.text}")`);
+      const payout = Number(payoutMatch[1]);
+      assert.ok(payout > 0, 'the Breeder stud payout should be positive');
+      const beforeTreasury = stocked.treasury;
+
+      await fourCallingsClick(driver, '[data-testid="arena-calling-trade-breeder"]', 'Breeder trade');
+      await driver.waitFor(
+        () => {
+          const card = document.querySelector('article[data-calling="breeder"]');
+          const button = document.querySelector('[data-testid="arena-calling-trade-breeder"]');
+          return (
+            card?.getAttribute('data-standing') === '8' &&
+            button?.disabled === true &&
+            (button?.getAttribute('title') || '') === 'Already traded this cycle.'
+          );
+        },
+        4000,
+        30,
+        'the Breeder stud trade did not raise standing to 8 and lock its button'
+      );
+      const traded = await readFourCallings(driver);
+      const breederAfter = fourCallingsCard(traded, 'breeder');
+      assert.equal(breederAfter.standing, '8', 'the Breeder card should carry data-standing=8 after one trade');
+      assert.equal(breederAfter.progress, '8', 'the Breeder progressbar should read 8');
+      assert.match(breederAfter.text, /Standing 8\/100/, 'the standing copy should read 8/100');
+      assert.match(breederAfter.text, /1 trade\b/, 'the Breeder should count one trade');
+      assert.match(breederAfter.text, /0 spectacles/, 'the trade must not count as a spectacle');
+      const breederTradeAfter = fourCallingsButton(breederAfter, 'arena-calling-trade-breeder');
+      assert.equal(breederTradeAfter.disabled, true, 'the Breeder trade button should lock after trading');
+      assert.equal(breederTradeAfter.text, 'Trade unavailable', 'the locked trade should label itself unavailable');
+      assert.equal(breederTradeAfter.title, 'Already traded this cycle.', 'the locked trade should explain the per-cycle lock');
+      assert.equal(
+        fourCallingsButton(breederAfter, 'arena-calling-spectacle-breeder').disabled,
+        false,
+        'the Breeder spectacle should stay available after the trade'
+      );
+      for (const id of ['slaver', 'beastmaster', 'psychiatrist']) {
+        const other = fourCallingsCard(traded, id);
+        assert.equal(other.standing, '0', `${id} should not gain standing from the Breeder trade`);
+        assert.equal(
+          other.buttons.every((button) => !button.disabled),
+          true,
+          `${id}'s offers should stay available after another calling trades`
+        );
+      }
+      assert.equal(
+        traded.treasury,
+        beforeTreasury + payout,
+        `the HUD DA should rise by the previewed ${payout} DA (got ${traded.treasury}, before ${beforeTreasury})`
+      );
+
+      // The debounced autosave must carry both the calling record and the DA.
+      const tradedSave = await driver.waitFor(
+        (key, expectedTreasury) => {
+          try {
+            const archive = JSON.parse(localStorage.getItem(key) || '{}');
+            const payload = archive?.autosave?.payload;
+            const camp = payload?.campaign;
+            const breeder = camp?.arenaCallings?.breeder;
+            if (!breeder || breeder.trades !== 1 || breeder.standing !== 8) return null;
+            if (breeder.lastTradeCycle !== camp.cycle) return null;
+            if (camp.dinarii !== expectedTreasury) return null;
+            return {
+              dinarii: camp.dinarii,
+              standing: breeder.standing,
+              trades: breeder.trades,
+              spectacles: breeder.spectacles,
+              lastTradeCycle: breeder.lastTradeCycle,
+              cycle: camp.cycle,
+              theater: payload.theater ?? null,
+            };
+          } catch {
+            return null;
+          }
+        },
+        6000,
+        60,
+        'the Breeder trade (standing, trades, lastTradeCycle, DA) did not persist to the autosave',
+        [SAVE_STORAGE_KEY, beforeTreasury + payout]
+      );
+      assert.equal(tradedSave.lastTradeCycle, tradedSave.cycle, 'the trade should be stamped with the current cycle');
+      assert.equal(tradedSave.spectacles, 0, 'the trade should not record a spectacle');
+      assert.equal(tradedSave.dinarii, beforeTreasury + payout, 'the autosave should carry the paid DA');
+
+      await driver.clearErrorsAndAssertClean('LA-10');
+    },
+  });
+
+  register({
+    id: 'LA-11',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 12: Four Callings — the Slaver spectacle launches the real Ludi Servorum arena show (Fight Plan + Live Book, no End Turn) and autosaves the live bout and +12 calling standing',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      await openFourCallingsPanel(driver);
+      const seeded = await seedFourCallingsRoster(driver);
+      assert.equal(seeded.ok, true, `could not seed the Four Callings roster: ${seeded.reason}`);
+      assert.equal(seeded.slaves, 1, 'the seeded autosave should carry one slave');
+      await loadSeededFourCallings(driver, 'LA-11');
+
+      const ready = await driver.cdp.evaluate(() => {
+        const button = document.querySelector('[data-testid="arena-calling-spectacle-slaver"]');
+        return {
+          exists: Boolean(button),
+          disabled: Boolean(button?.disabled),
+          title: button?.getAttribute('title') || '',
+          text: (button?.textContent || '').trim(),
+        };
+      });
+      assert.equal(ready.exists, true, 'the Slaver spectacle button should render');
+      assert.equal(ready.disabled, false, 'the Slaver spectacle should be available with a living slave');
+      assert.match(ready.title, /Send Calla \(E2E Spliced Slave\) to the sand/, 'the Slaver spectacle title should send the offered slave to the Murmillo Champion');
+      assert.match(ready.title, /Purse 80 DA\. Lethal card\.$/, 'the Slaver spectacle should warn of its purse and lethal card');
+      assert.equal(ready.text, 'Stage Spectacle', 'the Slaver spectacle should read Stage Spectacle');
+
+      // --- Click the real button: the Ludi Servorum show must mount -----------
+      await fourCallingsClick(driver, '[data-testid="arena-calling-spectacle-slaver"]', 'Slaver spectacle');
+      await driver.waitFor(
+        () =>
+          Boolean(document.querySelector('[data-testid="combat-arena-3d"]')) &&
+          Boolean(document.querySelector('[data-testid="arena-fight-plan"]')) &&
+          Boolean(document.querySelector('[data-testid="arena-live-book"]')) &&
+          Boolean(document.querySelector('[data-testid="spectacle-pause"]')),
+        8000,
+        30,
+        'the Slaver spectacle did not launch the real arena show with its Fight Plan and Live Book'
+      );
+      await fourCallingsClick(driver, '[data-testid="spectacle-pause"]', 'Arena show pause');
+
+      const show = await driver.waitFor(
+        () => {
+          const root = document.querySelector('[data-testid="combat-arena-3d"]');
+          const pause = document.querySelector('[data-testid="spectacle-pause"]');
+          if (!root || !root.querySelector('[data-testid="arena-fight-plan"]')) return null;
+          if (!root.querySelector('[data-testid="arena-live-book"]')) return null;
+          if (pause?.getAttribute('data-paused') !== 'true') return null;
+          const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+          const inner = root.innerText || '';
+          return {
+            arenaShow: root.getAttribute('data-arena-show') || '',
+            headings: Array.from(root.querySelectorAll('h2')).map(textOf).join(' | '),
+            bodyHasFighter: inner.includes('Calla (E2E Spliced Slave)'),
+            fightPlan: Boolean(root.querySelector('[data-testid="arena-fight-plan"]')),
+            liveBook: Boolean(root.querySelector('[data-testid="arena-live-book"]')),
+            endTurn: /\bEnd Turn\b/i.test(inner),
+            paused: pause?.getAttribute('data-paused') || '',
+          };
+        },
+        4000,
+        30,
+        'the paused Ludi Servorum show did not expose its live Fight Plan and Live Book'
+      );
+      assert.equal(show.arenaShow, 'live', 'the Slaver spectacle should mount the live auto-resolved arena show');
+      assert.match(show.headings, /The Slave Games/, 'the show bill should be the Ludi Servorum (Slave Games)');
+      assert.equal(show.bodyHasFighter, true, 'the seeded slave should be the fighter named on the show bill');
+      assert.equal(show.fightPlan, true, 'the live show should mount the Fight Plan panel');
+      assert.equal(show.liveBook, true, 'the live show should mount the Live Book panel');
+      assert.equal(show.endTurn, false, 'the auto-resolved arena show must not expose tactical End Turn buttons');
+      assert.equal(show.paused, 'true', 'the show should be paused while the autosave is inspected');
+
+      // --- Autosave: live bout + Slaver calling record (+12 standing) ---------
+      const showSave = await driver.waitFor(
+        (key) => {
+          try {
+            const archive = JSON.parse(localStorage.getItem(key) || '{}');
+            const payload = archive?.autosave?.payload;
+            const camp = payload?.campaign;
+            const combat = payload?.combat;
+            const runtime = combat?.arenaShow;
+            const slaver = camp?.arenaCallings?.slaver;
+            if (!payload || !camp || !combat || !runtime) return null;
+            if (runtime.finished === true) return null;
+            if (!slaver || slaver.spectacles !== 1 || slaver.standing !== 12) return null;
+            if (slaver.lastSpectacleCycle !== camp.cycle) return null;
+            return {
+              theater: payload.theater ?? null,
+              category: combat.spectatorBout?.category ?? null,
+              fighterId: combat.spectatorBout?.fighter?.id ?? null,
+              finished: Boolean(runtime.finished),
+              slaverStanding: slaver.standing,
+              slaverSpectacles: slaver.spectacles,
+              lastSpectacleCycle: slaver.lastSpectacleCycle,
+              cycle: camp.cycle,
+              dinarii: camp.dinarii,
+              units: Array.isArray(combat.units) ? combat.units.length : 0,
+            };
+          } catch {
+            return null;
+          }
+        },
+        7000,
+        60,
+        'the Slaver spectacle launch did not autosave the live show and the Slaver calling record',
+        [SAVE_STORAGE_KEY]
+      );
+      assert.equal(showSave.theater, 'combat', 'the autosave should record the combat theater');
+      assert.equal(showSave.category, 'slave_ludus', 'the autosave should carry the slave_ludus spectator bout');
+      assert.equal(showSave.fighterId, 'e2e_calling_slave', 'the spectacle should use the offered slave asset');
+      assert.equal(showSave.finished, false, 'the paused show should still be live in the autosave');
+      assert.equal(showSave.slaverStanding, 12, 'the Slaver should gain +12 standing for the spectacle');
+      assert.equal(showSave.slaverSpectacles, 1, 'the Slaver should count one spectacle');
+      assert.equal(showSave.lastSpectacleCycle, showSave.cycle, 'the spectacle should be stamped with the current cycle');
+      assert.equal(showSave.dinarii, seeded.dinarii, 'the spectacle launch must not change the treasury');
+      assert.ok(showSave.units >= 2, 'the autosaved show should carry its fighter units');
+
+      await driver.clearErrorsAndAssertClean('LA-11');
     },
   });
 }

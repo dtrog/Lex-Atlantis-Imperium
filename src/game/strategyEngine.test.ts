@@ -36,6 +36,7 @@ import { apotheosisStageOf } from './religionEngine';
 import { initialSpouseState } from './spouseDynamics';
 import type { CampaignState, DoctrinalOfficeId } from './types';
 import { ensureLivingWorld } from './livingWorld/model';
+import { LEGACY_SLAVE_SLOT_BASE } from './slaveIdentity';
 
 const defaultProfile = {
   name: 'Valerius Corvus',
@@ -62,6 +63,80 @@ test('slave raids need no office and the Imperator reacts by temperament', () =>
   assert.ok(raidedBen.dinarii < 500, 'a benevolent Imperator fines the raid');
   assert.ok(raidedBen.imperialSuspicion > 10, 'condemnation raises suspicion');
   assert.match(raidedBen.markusBriefing, /condemns/i);
+});
+
+test('repeated slave raids in one cycle allocate distinct slave instances and names', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const nation = base.nations.find((n) => n.stance !== 'subjugated')!;
+  // Same strong, cheap-target setup as the joined-raid success test above,
+  // so both delegated and personally led raids return captives.
+  const strong: CampaignState = {
+    ...base,
+    dinarii: 5_000,
+    characterStats: { ...base.characterStats, might: 12 },
+    civicSkills: { ...base.civicSkills, brawling: 30 },
+    nations: base.nations.map((n) => (n.id === nation.id ? { ...n, garrisonPower: 1 } : n)),
+  };
+
+  let state = conductSlaveRaid(strong, nation.id, false); // +1
+  state = conductSlaveRaid(state, nation.id, false); // +1
+  state = conductSlaveRaid(state, nation.id, true); // +2 (same batch)
+  state = conductSlaveRaid(state, nation.id, true); // +2 (same cycle again)
+
+  const added = state.slaves.slice(base.slaves.length);
+  assert.equal(added.length, 6, 'two delegated captives and two joined pairs should all arrive');
+  assert.equal(
+    new Set(state.slaves.map((s) => s.id)).size,
+    state.slaves.length,
+    'every slave in the roster has a unique instance id'
+  );
+  assert.equal(
+    new Set(state.slaves.map((s) => s.name)).size,
+    state.slaves.length,
+    'generated slave names do not repeat when raids share a cycle'
+  );
+  assert.equal(new Set(added.map((s) => s.id)).size, 6, 'each new captive gets its own id');
+  assert.ok(
+    added.every((slave) => /^slave_\d+_\d+$/.test(slave.id)),
+    'captured slaves keep the cycle-slot id shape'
+  );
+});
+
+test('freed captive identities are not reissued within the same cycle', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const nation = base.nations.find((n) => n.stance !== 'subjugated')!;
+  const strong: CampaignState = {
+    ...base,
+    dinarii: 5_000,
+    characterStats: { ...base.characterStats, might: 12 },
+    civicSkills: { ...base.civicSkills, brawling: 30 },
+    nations: base.nations.map((n) => (n.id === nation.id ? { ...n, garrisonPower: 1 } : n)),
+  };
+  let state = conductSlaveRaid(strong, nation.id, true); // two captives
+  const freed = state.slaves[0];
+  state = { ...state, slaves: state.slaves.filter((s) => s.id !== freed.id) };
+  state = conductSlaveRaid(state, nation.id, true); // two more in the same cycle
+  const ids = state.slaves.map((s) => s.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(ids.includes(freed.id), false, 'the freed id is not reissued by a later raid');
+  assert.equal(state.slaves.some((s) => s.name === freed.name), false, 'its name is not reissued either');
+  assert.equal(state.slaves.length, 3);
+
+  // A legacy campaign has no cursor at all. Its freed low slots may still be
+  // referenced by old arena loadouts, so the first post-load allocation must
+  // jump above every normal legacy slot rather than recycle one.
+  const freed2 = state.slaves[1];
+  const legacy: CampaignState = {
+    ...state,
+    slaves: state.slaves.filter((s) => s.id !== freed2.id),
+  };
+  delete legacy.nextSlaveSlot;
+  const legacyRaid = conductSlaveRaid(legacy, nation.id, true);
+  assert.equal(legacyRaid.slaves.some((s) => s.id === freed2.id), false, 'legacy load never reissues a freed id');
+  assert.equal(legacyRaid.slaves.some((s) => s.name === freed2.name), false);
+  assert.ok((legacyRaid.nextSlaveSlot ?? 0) >= LEGACY_SLAVE_SLOT_BASE);
+  const legacyIds = legacyRaid.slaves.map((s) => s.id);
+  assert.equal(new Set(legacyIds).size, legacyIds.length);
 });
 
 test('successful slave raids return grain to the otherwise-draining stockpile', () => {

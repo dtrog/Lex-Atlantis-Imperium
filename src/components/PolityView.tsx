@@ -19,6 +19,7 @@ import {
 } from '../game/polityEngine';
 import {
   AgentSwarm,
+  ArenaCallingId,
   AutonomousMissionKind,
   BftConsensusTopicKind,
   CampaignState,
@@ -51,6 +52,7 @@ import { WunderwaffenPanel } from './WunderwaffenPanel';
 import { ImperatorDispositionPanel } from './ImperatorDispositionPanel';
 import { HouseholdHubPanel } from './HouseholdHubPanel';
 import { ArenaSeasonBoard } from './ArenaSeasonBoard';
+import { ArenaCallingsPanel } from './ArenaCallingsPanel';
 import { Vetting3D } from './Vetting3D';
 import { CharacterStage3D } from './CharacterStage3D';
 import type { BeastArchetype, HumanoidArchetype } from './scene3d';
@@ -145,6 +147,8 @@ interface PolityViewProps {
   onEnterArenaFinale: () => void;
   onLaunchSpectatorBout: (category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle' | 'monstrum_match') => void;
   onLaunchOwnFighterBout: (category: 'beast_venatio' | 'child_ludus' | 'spouse_arena' | 'slave_ludus', fighterId?: string) => void;
+  onTradeArenaCalling: (id: ArenaCallingId) => void;
+  onStageArenaCalling: (id: ArenaCallingId) => void;
   onApplyOffice: (officeId: DoctrinalOfficeId, statement: string) => { approved: boolean; message: string };
   onPetitionLaw: (lawId: string) => { ok: boolean; message: string };
   onOpenCouncilLaws: () => void;
@@ -328,6 +332,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onEnterArenaFinale,
   onLaunchSpectatorBout,
   onLaunchOwnFighterBout,
+  onTradeArenaCalling,
+  onStageArenaCalling,
   onApplyOffice,
   onPetitionLaw,
   onOpenCouncilLaws,
@@ -4505,6 +4511,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
               onOpenArenaSeason={onOpenArenaSeason}
               onStagePatron={onStageArenaPatron}
               onEnterFinale={onEnterArenaFinale}
+            />
+
+            <ArenaCallingsPanel
+              campaign={campaign}
+              onTradeArenaCalling={onTradeArenaCalling}
+              onStageArenaCalling={onStageArenaCalling}
             />
 
             <div className="rounded overflow-hidden border border-[#473A2B]">
