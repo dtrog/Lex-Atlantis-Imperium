@@ -14,6 +14,7 @@ import {
   tryOwnOfficers,
 } from './benevolenceEngine';
 import { capturePrisoner } from './tortureEngine';
+import { normalizeCampaign } from './saveSystem';
 import { isHeirFit, listUnfitHeirs } from './eugenicsEngine';
 import type { CampaignState, DynastyHeir } from './types';
 
@@ -73,6 +74,73 @@ test('humanitarian aid, healing, and rehabilitation are the gentle hand', () => 
   assert.equal(rehab.ok, true);
   assert.ok(rehab.state.asylumInmates[0].psyche > 30);
   assert.ok(rehab.state.asylumInmates[0].criminalRecord < 60);
+});
+
+test('care for an inmate is once per cycle, grants +2 ethics, and the care cycle survives saving', () => {
+  const base: CampaignState = { ...createInitialCampaign(PROFILE), ethicalScore: 10 };
+  const withInmate: CampaignState = {
+    ...base,
+    asylumInmates: [
+      {
+        id: 'inm1',
+        name: 'Kael',
+        originKind: 'citizen',
+        originId: 'a',
+        psyche: 30,
+        disorder: 'Paranoid delusions',
+        criminalRecord: 60,
+        institutionalized: true,
+        enslaved: false,
+        tortured: false,
+        committedCycle: 0,
+        psychState: 'feral',
+      },
+    ],
+  };
+
+  const first = rehabilitateInmate(withInmate, 'inm1');
+  assert.equal(first.ok, true);
+  assert.equal(first.state.ethicalScore, 12, 'care grants +2 ethics, not +6');
+  const cared = first.state.asylumInmates[0];
+  assert.equal(cared.lastCareCycle, withInmate.cycle);
+  assert.equal(cared.psyche, 60, 'psyche +30');
+  assert.equal(cared.criminalRecord, 45, 'criminalRecord -15');
+  assert.equal(cared.psychState, 'steady', 'care resets the arena condition');
+  assert.ok(first.state.deeds.some((d) => d.kind === 'mercy'), 'care is still recorded as a mercy deed');
+  assert.equal(first.state.markusBriefing, first.message);
+  assert.match(first.message, /healed by care, not cruelty/);
+  assert.equal(withInmate.asylumInmates[0].lastCareCycle, undefined, 'input state is untouched');
+
+  const repeat = rehabilitateInmate(first.state, 'inm1');
+  assert.equal(repeat.ok, false);
+  assert.equal(repeat.message, 'Already received care this cycle.');
+  assert.equal(repeat.state, first.state, 'refusal returns the same state');
+  assert.equal(first.state.asylumInmates[0].psyche, 60, 'refusal grants no second recovery');
+  assert.equal(first.state.ethicalScore, 12, 'refusal grants no ethics');
+
+  const nextCycle = rehabilitateInmate({ ...first.state, cycle: withInmate.cycle + 1 }, 'inm1');
+  assert.equal(nextCycle.ok, true, nextCycle.message);
+  assert.equal(nextCycle.state.ethicalScore, 14, 'next cycle grants another +2');
+  assert.equal(nextCycle.state.asylumInmates[0].psyche, 90);
+  assert.equal(nextCycle.state.asylumInmates[0].criminalRecord, 30);
+  assert.equal(nextCycle.state.asylumInmates[0].lastCareCycle, withInmate.cycle + 1);
+
+  const missing = rehabilitateInmate(withInmate, 'ghost');
+  assert.equal(missing.ok, false);
+  assert.equal(missing.message, 'Inmate not found.');
+  assert.equal(missing.state, withInmate);
+
+  // Save compatibility: the optional field round-trips, and legacy inmates
+  // without it remain eligible for care.
+  const loaded = normalizeCampaign(first.state);
+  assert.equal(loaded.asylumInmates[0].lastCareCycle, withInmate.cycle);
+  assert.equal(rehabilitateInmate(loaded, 'inm1').ok, false, 'saved care lock still holds');
+  const legacy = normalizeCampaign({
+    ...base,
+    asylumInmates: [{ ...withInmate.asylumInmates[0], lastCareCycle: undefined }],
+  } as unknown as CampaignState);
+  assert.equal(legacy.asylumInmates[0].lastCareCycle, undefined);
+  assert.equal(rehabilitateInmate(legacy, 'inm1').ok, true, 'legacy inmates can still receive care');
 });
 
 test('alliances are priced on leverage, not moral character (§0.5)', () => {

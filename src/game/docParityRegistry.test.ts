@@ -1808,6 +1808,9 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       'crowd-demand',
       'arena-career',
       'combat-combo-banner',
+      'arena-stage-bill',
+      'crowd-meter',
+      'barker-box',
     ];
     for (const testid of hidden) {
       assert.ok(
@@ -1818,7 +1821,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.equal(
       (styleBlock.match(/\[data-testid='/g) ?? []).length,
       hidden.length,
-      'the focus style hides exactly the ten listed briefing testids'
+      'the focus style hides exactly the thirteen listed focus-hidden testids (Wave 23 adds the stage bill, crowd meter and Barker\'s Box)'
     );
     assert.match(styleBlock, /display: none !important;/, 'hiding is display-only and important');
     for (const kept of ['arena-fighter-rail', 'arena-momentum', 'combat-arena-3d', 'canvas']) {

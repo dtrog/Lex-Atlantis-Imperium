@@ -845,6 +845,9 @@ test('the Wave 11 Focus on the Sand and surge atmosphere section matches CombatA
     'crowd-demand',
     'arena-career',
     'combat-combo-banner',
+    'arena-stage-bill',
+    'crowd-meter',
+    'barker-box',
   ];
   for (const testid of hidden) {
     assert.ok(section.includes(`\`${testid}\``), `the hidden testid ${testid} is named`);

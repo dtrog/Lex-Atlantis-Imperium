@@ -243,6 +243,9 @@ Also elevates `tyranny` and `shadow`, raises Global Dominance proportionally to 
 ### 3. The Forged New Identity (`requestNewIdentity` — `300 DA`)
 For **`300 DA`**, Markus Vellus executes an archival erasure under **§2.10**: assigns a fresh cyber-Roman name (`HEIR_NAMES`), persona, and biography, and clears **Torturer** and **Executioner** stigma brands via `clearedStigmaDeeds` — letting a sovereign harvest `500 DA` verdicts and step back into the Basilica unblemished.
 
+### 4. The Aether Coil's Doubled Yield (Wave 24)
+The dungeon's **Aether Coil** (`aether_coil` in `TORTURE_TECHNIQUES`, `src/game/tortureEngine.ts`) raises `infoYield` from `1.0` to **`2.0`**. Nothing else about the technique moves: it is still **coercive**, still requires the **Executioner** (or the Imperium), and keeps `deterrence: 30`, `ethicalCost: 12`, the coercive half-yield rule, the deferred Atrocity Debt (`depositAtrocityDebt`, severity `infoValue`) and the `torture` deed. In `interrogatePrisoner`, `intel = round(clamp(infoValue, 0, 100) × infoYield)` and `reward = round(intel × 2 × officeBonus × (coercive ? 0.5 : 1))`, so the coil now yields **`40 DA` at intel `20`** and **`200 DA` at intel `100`** (was `20`/`100`); the non-coercive **Truth Serum** (`infoYield: 0.8`) still pays `32`/`160`. The full interrogation table and the other Wave 24 care/office changes: [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md) §II.5 and [`docs/office-practica.md`](office-practica.md) §XIII.
+
 ![The Sentient Arena — Deterrence Made Spectacle](../src/assets/images/lore_sentient_arena.jpg)
 
 ---

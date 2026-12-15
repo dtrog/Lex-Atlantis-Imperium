@@ -131,6 +131,8 @@ interface ArenaActor {
   markers: THREE.Object3D[];
   selectionRing?: THREE.Mesh;
   defeatedAt?: number;
+  /** Wave 23 — render-clock time of the last footstep sand puff. */
+  lastDustAt?: number;
 }
 
 type CameraPreset =
@@ -188,6 +190,10 @@ interface SceneCtx {
 
 const TILE_PITCH = 2.4;
 const TILE_SIZE = 2.16;
+/** Wave 23 — nameplate height as a fraction of the stage height (constant). */
+const NAMEPLATE_SCREEN_FRACTION = 0.034;
+/** Wave 23 — pause between footstep sand puffs for a fighter on the move. */
+const FOOTSTEP_DUST_INTERVAL = 0.55;
 
 /** The table's fixed stakes for the pre-fight purse (whole DA). */
 const WAGER_STAKES = [25, 50, 100, 250] as const;
@@ -786,13 +792,19 @@ function buildNameplate(
       map: tex,
       transparent: true,
       depthTest: false,
-      opacity: 0.92,
+      opacity: 0.9,
+      // Wave 23 — constant screen size. Without size attenuation the sprite is
+      // sized in clip space, so the plate is the same readable chip in every
+      // framing instead of swelling into a banner when the Action camera closes
+      // in. The render loop sizes it each frame from the live camera FOV.
+      sizeAttenuation: false,
     }),
   );
   // Keep the plate clear of the torso/head so weapon silhouettes stay readable.
   // +0.6 world units reads as roughly 16-20 px at the tactical camera distance.
-  const plateWorldHeight = 0.58;
-  sprite.scale.set(plateWorldHeight * (plateWidth / PLATE_HEIGHT), plateWorldHeight, 1);
+  sprite.name = 'nameplate';
+  sprite.userData.plateAspect = plateWidth / PLATE_HEIGHT;
+  sprite.scale.set(0.2, 0.03, 1);
   sprite.position.y = 3.05;
   sprite.renderOrder = 5;
   return sprite;
@@ -1476,6 +1488,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       // Sound is a nicety.
     }
     sceneRef.current?.stadium.triggerImperatorReaction?.('awe');
+    // Wave 23 — the stands answer the surge: a rising band sweeps the cavea.
+    sceneRef.current?.stadium.triggerCrowdWave?.();
   }, [surgeCount, arenaShowLive, loadEpoch]);
 
   useEffect(
@@ -1826,6 +1840,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     let lastRenderEnd = 0;
     let lastRenderDuration = 0;
     const clock = { elapsed: 0 };
+    const footstepDustScratch = new THREE.Vector3();
     const renderSizeScratch = new THREE.Vector2();
     // Software WebGL draws the PiP every third rendered frame; the inset is a
     // slow, observational shot and this keeps SwiftShader's doubled scene pass
@@ -1925,6 +1940,21 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           actor.ctrl.setWeaponTrail(false);
         }
 
+        // Wave 23 — living sand. A fighter closing on its target kicks a small
+        // puff of dust every FOOTSTEP_DUST_INTERVAL on the render clock (kept
+        // off the engine: purely decorative, skipped for the fallen and under
+        // reduced motion). One preallocated scratch vector, no per-frame heap.
+        if (!reduced && !actor.defeatedAt) {
+          const dx = actor.target.x - actor.rig.root.position.x;
+          const dz = actor.target.z - actor.rig.root.position.z;
+          if (dx * dx + dz * dz > 0.06 &&
+              clock.elapsed - (actor.lastDustAt ?? -FOOTSTEP_DUST_INTERVAL) > FOOTSTEP_DUST_INTERVAL) {
+            actor.lastDustAt = clock.elapsed;
+            footstepDustScratch.set(actor.rig.root.position.x, 0.06, actor.rig.root.position.z);
+            vfx.spawnGroundDust({ position: footstepDustScratch, radius: 0.38 });
+          }
+        }
+
         // Clean up defeated actor after collapse animation finishes. Spectacle
         // bouts keep the fallen body on the sand so the corpse is the show.
         if (actor.defeatedAt && now - actor.defeatedAt > 680 && !ctx.spectacle) {
@@ -1974,6 +2004,23 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       stadium.update(dt, clock.elapsed);
       vfx.update(dt, reduced);
       controls.update();
+
+      // Wave 23 — screen-constant nameplates. With sizeAttenuation off the
+      // sprite lives in clip space, so its height as a fraction of the stage is
+      // scale.y / (2 * tan(fov / 2)). Size each plate from the live FOV (Action
+      // follow and every preset move it) so a name is always ~3.4% of stage
+      // height — never a distant speck, never a banner over the fighters.
+      const plateTanHalf = Math.tan((camera.fov * Math.PI) / 360);
+      const plateHeight = NAMEPLATE_SCREEN_FRACTION * 2 * plateTanHalf;
+      for (const actor of actors.values()) {
+        for (let mi = 0; mi < actor.markers.length; mi += 1) {
+          const marker = actor.markers[mi];
+          if (marker.name !== 'nameplate') continue;
+          const sprite = marker as THREE.Sprite;
+          const aspect = (sprite.userData.plateAspect as number) || 4.75;
+          sprite.scale.set(plateHeight * aspect, plateHeight, 1);
+        }
+      }
 
       // Subtle impact micro-shake, applied only around the render call and
       // restored immediately so OrbitControls never accumulates the offset.
@@ -3394,7 +3441,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         .arena-focus-mode [data-testid='champion-court-banner'],
         .arena-focus-mode [data-testid='crowd-demand'],
         .arena-focus-mode [data-testid='arena-career'],
-        .arena-focus-mode [data-testid='combat-combo-banner'] {
+        .arena-focus-mode [data-testid='combat-combo-banner'],
+        /* Wave 23 — once the briefing is folded away, the in-stage broadcast
+           chrome folds too: card bill, live crowd meter and Barker's Box stay
+           mounted but leave the sand clean. The Crowd Surge pill, fighter rail,
+           momentum strip, camera bar and toggles stay visible. */
+        .arena-focus-mode [data-testid='arena-stage-bill'],
+        .arena-focus-mode [data-testid='crowd-meter'],
+        .arena-focus-mode [data-testid='barker-box'] {
           display: none !important;
         }
       `}</style>
@@ -4346,7 +4400,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               <>
                 <div className={`absolute left-1/2 -translate-x-1/2 pointer-events-none w-full max-w-3xl px-4 space-y-1 z-10 md:pr-80 ${combat.spectacle ? 'top-3' : 'top-14'} ${stageHudHidden ? 'invisible' : ''}`}>
                   {combat.spectacle && (
-                    <>
+                    <div data-testid="arena-stage-bill" className="space-y-1">
                       <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1.5 font-mono-num text-[11px] text-[#C6BAA6] text-center">
                         {showHeading} · {showFighterLine}
                       </div>
@@ -4359,7 +4413,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                           {spectacleImperatorLine}
                         </div>
                       </div>
-                    </>
+                    </div>
                   )}
                   {/* The mob's live meter: three counters, a verdict and a quote */}
                   <div

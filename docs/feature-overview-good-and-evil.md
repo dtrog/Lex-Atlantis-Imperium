@@ -113,6 +113,8 @@ Merciful, balanced, and ruthless moral rulings all pass this inquiry with differ
 | **Interrogative Suggestibility** | **GUDJONSSON** |
 | **Beast-Assisted Interrogation** | Bred/mutated Menagerie beast loosed on the captive |
 
+**Wave 24 — the Aether Coil doubles its yield.** The **Aether Coil** (`aether_coil` in `TORTURE_TECHNIQUES`, `src/game/tortureEngine.ts`) rises from `infoYield: 1.0` to **`infoYield: 2.0`** while staying **coercive**, **Executioner**-gated (or Imperator) with `deterrence: 30`, `ethicalCost: 12`, the coercive half-yield discount, the deferred Atrocity Debt (severity `infoValue`) and the `torture` deed. `interrogatePrisoner` computes `intel = round(clamp(infoValue, 0, 100) × infoYield)` and `reward = round(intel × 2 × officeBonus × (coercive ? 0.5 : 1))`, so the coil pays **`40 DA` at intel `20`** and **`200 DA` at intel `100`** (was `20`/`100`), against the non-coercive **Truth Serum**'s `32`/`160` (`infoYield: 0.8`). The Executioner gate, ethics, deterrence, debt and deed are unchanged; the rest of the dungeon table is untouched. The companion Wave 24 care and office changes are in [`docs/office-practica.md`](office-practica.md) §XIII.
+
 ![The Interrogation Chamber — Codified Elicitation & Coercive Precision](../src/assets/images/lore_interrogation.jpg)
 
 ### 6. Justice, Accusations & the Amphitheatrum
@@ -213,7 +215,7 @@ Unlike iron rule — which pays up front in blood and bills later in Atrocity De
 | **Democratize Society** | `democratizeSociety` | `stateControl ≥ 25`, **`150 DA`** | **`-25` State Control**; **`+10` Ethical Score**; **`-8` Tyranny**; **`+8` Symbiosis**; `reform` deed | **`25 DA/cycle`** Open Councils upkeep |
 | **Humanitarian Aid** | `humanitarianAid` | **`100 DA`**, valid nation | **`+8` Ethical Score**; **`+6` Symbiosis**; target **`+10` Stability**, **`+8` Doctrine Spread**; `charity` deed | **`10 DA/cycle`** foreign relief upkeep |
 | **Heal Psyche** | `healPsyche` | Target `agent` or `heir` | **`+25` Psyche** (capped 100); clears `disorder` (reverses *Zersetzung*) | Preserves loyal councilors and household heirs |
-| **Rehabilitate Inmate** | `rehabilitateInmate` | Inmate in Asylum | **`+30` Psyche**; **`-15` Criminal Record**; **`+6` Ethical Score**; `mercy` deed | Restores institutionalized citizens |
+| **Rehabilitate Inmate** | `rehabilitateInmate` | Inmate in Asylum; once per inmate per cycle (`lastCareCycle`) | **`+30` Psyche**; **`-15` Criminal Record**; **`+2` Ethical Score** (Wave 24; was `+6`); `psychState` → **`steady`**; `lastCareCycle = campaign.cycle`; `mercy` deed. A same-cycle repeat is refused with `Already received care this cycle.` and returns the campaign unchanged | Restores institutionalized citizens; the next cycle reopens care |
 | **Iudicium Militum** | `tryOwnOfficers` | None | **`+14` Ethical Score**; **`-6` Tyranny**; **`+10` Symbiosis**; `reform` deed | **Expensive virtue:** **`-12%` Dominance**, **`+14%` Opposition** |
 | **Amnestia (Pardon)** | `pardonPrisoners` | `prisoners.length > 0` | Empties all prisons; **`+8` Ethical Score**; `mercy` deed | **`-6%` Dominance**, **`+8%` Opposition** as elites mutter |
 | **Propose Alliance** | `proposeAlliance` | **`150 DA`**, non-allied/non-subjugated nation | Nation becomes **`allied`**; **`+2%` Dominance**; target **`-20` Regulatory Grip** | Priced strictly on leverage (§0.5 / §7.4), never sentiment |

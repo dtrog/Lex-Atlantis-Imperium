@@ -137,7 +137,7 @@ const PRACTICES: Record<OfficePracticeId, PracticeMeta> = {
     targetLabel: 'Living slave or war captive',
     emptyReason: 'No living slave or war captive is available.',
     costDinarii: 0,
-    costEnergy: 20,
+    costEnergy: 15,
   },
   psychiatrist: {
     name: 'Psychiatrist',
@@ -565,10 +565,13 @@ function spliceOrDose(
       health: clamp(finite(slave.health) - healthLoss, 1, 100),
       geneticTier: Math.min(3, tier + 1),
       experimentalStrain: STRAINS[protocolId],
-      ...(protocolId === 'oracle' ? { psychState: 'lucid' as PsychState } : {}),
+      // Each splice fixes its own arena condition: only the Oracle is Lucid.
+      psychState: (protocolId === 'oracle' ? 'lucid' : 'steady') as PsychState,
     };
     message = `The Eugenicist splices ${slave.name} into the ${STRAINS[protocolId]}: splice tier ${next.geneticTier}/3, experimental creature ready for the arena.${
-      protocolId === 'oracle' ? ' The Oracle strain gains the Lucid arena condition.' : ''
+      protocolId === 'oracle'
+        ? ' The Oracle strain gains the Lucid arena condition.'
+        : ' The splice steadies the creature and clears any prior arena condition.'
     }${
       (next.geneticTier ?? 0) >= 2 ? ' Eligible for the Ludi Monstrorum.' : ''
     }`;

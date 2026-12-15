@@ -134,7 +134,7 @@ test('five office practica expose their own targets, protocols, costs and office
     ['tier1', 'tier3', 'p1', 'p2'],
     'living slaves (including tier 3) and every prisoner'
   );
-  assert.equal(chemist.protocols[0].costEnergy, 20);
+  assert.equal(chemist.protocols[0].costEnergy, 15);
   assert.equal(chemist.protocols[0].costDinarii, 0);
   assert.match(chemist.subjects.find((s) => s.id === 'tier1')!.detail, /^Health 80 · Steady/);
   assert.equal(
@@ -195,8 +195,8 @@ test('a practice requires holding its office (or the Imperium), its costs, a sub
     'Requires 15 energy.'
   );
   assert.equal(
-    officePracticeView({ ...base, currentOfficeId: 'chemist', energyStockpile: 19 }, 'chemist').protocols[0].reason,
-    'Requires 20 energy.'
+    officePracticeView({ ...base, currentOfficeId: 'chemist', energyStockpile: 14 }, 'chemist').protocols[0].reason,
+    'Requires 15 energy.'
   );
   assert.equal(
     officePracticeView({ ...base, currentOfficeId: 'psychiatrist', dinarii: 9, asylumInmates: [inmate('i1')] }, 'psychiatrist').protocols[0].reason,
@@ -245,7 +245,7 @@ test('Eugenicist protocols create tiered experimental creatures with protocol st
   assert.equal(spliced.experimentalStrain, 'Legion Strain');
   assert.equal(spliced.lastDraught, undefined, 'Eugenicist keeps the strain marker, not the Chemist draught');
   assert.equal(spliced.chemistDoses, undefined);
-  assert.equal(spliced.psychState, undefined);
+  assert.equal(spliced.psychState, 'steady', 'Legion strain steadies the creature');
   assert.equal(legion.state.slaves.find((s) => s.id === 's2')!.experimentalStrain, undefined);
   assert.equal(legion.state.officePractices?.lastCycle?.eugenicist, base.cycle);
   assert.match(legion.state.markusBriefing ?? '', /Legion Strain/);
@@ -276,8 +276,9 @@ test('Eugenicist protocols create tiered experimental creatures with protocol st
     assert.equal(s.experimentalStrain, protocol === 'venator' ? 'Venator Strain' : 'Oracle Strain');
     assert.equal(s.lastDraught, undefined);
     assert.equal(s.chemistDoses, undefined);
-    assert.equal(s.psychState, protocol === 'oracle' ? 'lucid' : undefined, `${protocol} psychState`);
+    assert.equal(s.psychState, protocol === 'oracle' ? 'lucid' : 'steady', `${protocol} psychState`);
     if (protocol === 'oracle') assert.match(fresh.message, /Lucid arena condition/);
+    else assert.match(fresh.message, /steadies the creature/);
   }
 
   const capped = performOfficePractice(
@@ -303,6 +304,38 @@ test('Eugenicist protocols create tiered experimental creatures with protocol st
   assert.equal(capped.state.officePractices?.lastCycle?.eugenicist, capped.state.cycle);
 });
 
+test('Eugenicist strains own their arena condition: Lucid never carries into Legion or Venator', () => {
+  const base = readyCampaign({
+    currentOfficeId: 'eugenicist',
+    slaves: [slave('s1', { geneticTier: 0 })],
+  });
+  const oracle = performOfficePractice(base, 'eugenicist', 'oracle', 's1');
+  assert.equal(oracle.ok, true, oracle.message);
+  assert.equal(oracle.state.slaves[0].psychState, 'lucid');
+  assert.equal(oracle.state.slaves[0].geneticTier, 1);
+  for (const protocol of ['legion', 'venator', 'oracle'] as const) {
+    const nextCycle = { ...oracle.state, cycle: base.cycle + 1, officePractices: {} };
+    const res = performOfficePractice(nextCycle, 'eugenicist', protocol, 's1');
+    assert.equal(res.ok, true, res.message);
+    const s = res.state.slaves[0];
+    assert.equal(s.geneticTier, 2);
+    assert.equal(s.psychState, protocol === 'oracle' ? 'lucid' : 'steady', `${protocol} overwrites the prior Lucid`);
+    if (protocol === 'oracle') assert.match(res.message, /Lucid arena condition/);
+    else assert.match(res.message, /clears any prior arena condition/);
+  }
+  // A legacy record with no psychState splices to the same deterministic state.
+  const legacy = performOfficePractice(
+    readyCampaign({
+      currentOfficeId: 'eugenicist',
+      slaves: [slave('legacy', { geneticTier: 1, health: 80 })],
+    }),
+    'eugenicist',
+    'venator',
+    'legacy'
+  );
+  assert.equal(legacy.state.slaves[0].psychState, 'steady');
+});
+
 test('Chemist compounds set psych states, use lastDraught and bump stats for the first two doses only', () => {
   const base = readyCampaign({
     currentOfficeId: 'chemist',
@@ -315,7 +348,7 @@ test('Chemist compounds set psych states, use lastDraught and bump stats for the
   ] as const) {
     const result = performOfficePractice(base, 'chemist', protocol, 's1');
     assert.equal(result.ok, true, result.message);
-    assert.equal(result.state.energyStockpile, 80);
+    assert.equal(result.state.energyStockpile, 85);
     const s = result.state.slaves.find((x) => x.id === 's1')!;
     assert.equal(s.psychState, state);
     for (const [stat, value] of Object.entries(stats)) {
@@ -387,7 +420,7 @@ test('Chemist compounds set psych states, use lastDraught and bump stats for the
   assert.match(third.message, /the draught only shifts the arena condition now/);
 });
 
-test('Chemist can dose any prisoner for 20 energy, setting only their psych state', () => {
+test('Chemist can dose any prisoner for 15 energy, setting only their psych state', () => {
   const base = readyCampaign({
     currentOfficeId: 'chemist',
     slaves: [slave('s1')],
@@ -400,7 +433,7 @@ test('Chemist can dose any prisoner for 20 energy, setting only their psych stat
   ] as const) {
     const result = performOfficePractice(base, 'chemist', protocol, 'p1');
     assert.equal(result.ok, true, result.message);
-    assert.equal(result.state.energyStockpile, 80, 'prisoner dosing costs 20 energy');
+    assert.equal(result.state.energyStockpile, 85, 'prisoner dosing costs 15 energy');
     assert.equal(result.state.dinarii, 1000);
     const dosed = result.state.prisoners.find((p) => p.id === 'p1')!;
     assert.equal(dosed.psychState, state);
@@ -791,7 +824,7 @@ test('office practice state and subject fields survive save normalization; corru
   const loadedSlave = loaded.slaves.find((s) => s.id === 's1')!;
   assert.equal(loadedSlave.geneticTier, 2);
   assert.equal(loadedSlave.experimentalStrain, 'Legion Strain');
-  assert.equal(loadedSlave.psychState, undefined);
+  assert.equal(loadedSlave.psychState, 'steady');
   const psych = performOfficePractice(
     readyCampaign({ currentOfficeId: 'psychiatrist', asylumInmates: [inmate('i1')] }),
     'psychiatrist',

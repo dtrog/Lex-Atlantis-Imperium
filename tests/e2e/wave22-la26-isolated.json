@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-12-15T10:41:53.787Z",
+  "swiftshader": true,
+  "totalDurationMs": 22570,
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-26",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 21: the Servitude Ration policy buttons retier the three-slave pen (working full, idle full, idle reduced) with no health change; per-slave rows show Eats/tends and update with the policy; All reduced / Workers full · idle reduced / Full rations persist through autosave; the limit buttons (Eat More on full, Eat Less on reduced, Work Harder at 100) are disabled and a click on each does not change health twice",
+      "status": "passed",
+      "durationMs": 21488,
+      "error": null
+    }
+  ]
+}

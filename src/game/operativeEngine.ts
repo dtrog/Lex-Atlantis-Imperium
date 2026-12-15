@@ -115,9 +115,6 @@ function firstNonSubjugatedNation(campaign: CampaignState) {
 function firstRivalFaction(campaign: CampaignState) {
   return campaign.rivalFactions.find((f) => !f.disenfranchised) ?? campaign.rivalFactions[0];
 }
-function firstSlave(campaign: CampaignState) {
-  return campaign.slaves[0];
-}
 function firstEugenicistSubject(campaign: CampaignState) {
   return (campaign.slaves ?? []).find((s) => {
     const tier = typeof s.geneticTier === 'number' && Number.isFinite(s.geneticTier) ? s.geneticTier : 0;

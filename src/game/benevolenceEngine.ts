@@ -137,6 +137,9 @@ export function rehabilitateInmate(
 ): { state: CampaignState; ok: boolean; message: string } {
   const inmate = campaign.asylumInmates.find((i) => i.id === inmateId);
   if (!inmate) return { state: campaign, ok: false, message: 'Inmate not found.' };
+  if (inmate.lastCareCycle === campaign.cycle) {
+    return { state: campaign, ok: false, message: 'Already received care this cycle.' };
+  }
   let state: CampaignState = {
     ...campaign,
     asylumInmates: campaign.asylumInmates.map((i) =>
@@ -148,10 +151,11 @@ export function rehabilitateInmate(
             // Care unwinds the Office's conditioning; the arena condition is
             // a choice, not a free permanent buff retained through treatment.
             psychState: 'steady',
+            lastCareCycle: campaign.cycle,
           }
         : i
     ),
-    ethicalScore: clamp(campaign.ethicalScore + 6, -100, 100),
+    ethicalScore: clamp(campaign.ethicalScore + 2, -100, 100),
   };
   state = recordDeed(state, 'mercy', `Rehabilitated ${inmate.name} by care.`);
   const briefing = `${inmate.name} was healed by care, not cruelty. Their psyche recovers toward wholeness and their arena condition returns to steady.`;

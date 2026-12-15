@@ -152,6 +152,8 @@ export interface AsylumInmate {
   committedCycle: number;
   /** Wave 16 — lasting psychological state set by the Psychiatrist. */
   psychState?: PsychState;
+  /** Wave 24 — cycle in which the inmate last received care; care is once per cycle. */
+  lastCareCycle?: number;
 }
 
 /** A formal command in a swarm-forged Lingua Franca (ATH "Lingua Atlantea"). */

@@ -974,8 +974,9 @@ test('Wave 11 — Focus on the Sand: local state, root ref, scoped CSS, gated cl
     'the focus class is gated in exactly one expression'
   );
 
-  // Scoped stylesheet: all ten briefing testids hidden with !important, and
-  // nothing else. Panels are only display:none — they stay mounted.
+  // Scoped stylesheet: the ten briefing testids plus (Wave 23) the three
+  // in-stage broadcast chrome testids hidden with !important, and nothing
+  // else. Panels are only display:none — they stay mounted.
   const cssStart = arena.indexOf('<style>{`');
   const cssEnd = arena.indexOf('`}</style>', cssStart);
   assert.ok(cssStart > 0 && cssEnd > cssStart, 'inline scoped style exists');
@@ -991,6 +992,9 @@ test('Wave 11 — Focus on the Sand: local state, root ref, scoped CSS, gated cl
     'crowd-demand',
     'arena-career',
     'combat-combo-banner',
+    'arena-stage-bill',
+    'crowd-meter',
+    'barker-box',
   ];
   for (const id of hiddenTestIds) {
     assert.ok(

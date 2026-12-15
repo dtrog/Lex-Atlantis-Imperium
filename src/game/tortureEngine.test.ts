@@ -51,6 +51,63 @@ test('interrogation extracts intel and brands the player a Torturer', () => {
   assert.equal(denied.ok, false, 'advanced technique requires the Torturer office');
 });
 
+test('Aether Coil yields 40/200 DA at intel 20/100 — double Truth Serum — while coercive and office-gated', () => {
+  const coil = TORTURE_TECHNIQUES.find((t) => t.id === 'aether_coil')!;
+  const serum = TORTURE_TECHNIQUES.find((t) => t.id === 'truth_serum')!;
+  assert.equal(coil.infoYield, 2.0);
+  assert.equal(serum.infoYield, 0.8);
+  assert.equal(coil.coercive, true, 'still coercive');
+  assert.equal(coil.ethicalCost, 12, 'ethical cost unchanged');
+  assert.equal(coil.deterrence, 30);
+  assert.equal(coil.requiresOffice, 'executioner', 'still office-gated');
+
+  const base = createInitialCampaign(PROFILE);
+  const prisonerAt = (infoValue: number) => ({
+    id: `pr_${infoValue}`,
+    name: 'Kael',
+    originNationId: 'n_test',
+    originNationName: 'Test Nation',
+    source: 'siege' as const,
+    capturedCycle: 0,
+    infoValue,
+    broken: false,
+  });
+  for (const [infoValue, coilReward] of [
+    [20, 40],
+    [100, 200],
+  ] as const) {
+    const prisoner = prisonerAt(infoValue);
+    const state: CampaignState = { ...base, currentOfficeId: 'imperator', dinarii: 1000, prisoners: [prisoner] };
+    const coilRes = interrogatePrisoner(state, prisoner.id, 'aether_coil');
+    assert.equal(coilRes.ok, true, coilRes.message);
+    assert.equal(coilRes.state.dinarii - state.dinarii, coilReward, `Aether Coil reward at intel ${infoValue}`);
+    assert.equal(coilRes.state.ethicalScore, base.ethicalScore - 12, 'ethics cost unchanged');
+    assert.equal(coilRes.state.atrocityDebts!.at(-1)!.kind, 'torture', 'coercive technique still plants a debt');
+    assert.equal(coilRes.state.atrocityDebts!.at(-1)!.severity, infoValue);
+    assert.match(coilRes.message, /unreliable/);
+
+    const serumRes = interrogatePrisoner({ ...state, prisoners: [prisoner] }, prisoner.id, 'truth_serum');
+    assert.equal(serumRes.ok, true, serumRes.message);
+    assert.equal(
+      serumRes.state.dinarii - state.dinarii,
+      Math.round(Math.round(infoValue * 0.8) * 2),
+      `Truth Serum reward at intel ${infoValue}`
+    );
+    assert.equal(serumRes.state.atrocityDebts?.length ?? 0, 0, 'Truth Serum is non-coercive');
+    assert.ok(coilReward > serumRes.state.dinarii - state.dinarii, 'the buffed coercion out-yields truthful serum');
+  }
+
+  const locked: CampaignState = {
+    ...base,
+    currentOfficeId: 'chemist',
+    prisoners: [prisonerAt(20)],
+  };
+  const denied = interrogatePrisoner(locked, 'pr_20', 'aether_coil');
+  assert.equal(denied.ok, false);
+  assert.equal(denied.message, 'Requires the office of executioner.');
+  assert.equal(denied.state, locked);
+});
+
 test('making an example deters enemies and brands the player an Executioner', () => {
   const base: CampaignState = createInitialCampaign(PROFILE);
   const nation = base.nations.find((n) => n.stance === 'hostile')!;

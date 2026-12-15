@@ -14,6 +14,7 @@ import {
 import { ASSET_PATHS } from '../game/data';
 import { OFFICE_CHANCERY_CREST, OFFICE_CRESTS } from '../game/officeCrests';
 import { isMarkusInPower, markusPurgeImminent, markusStandingTier } from '../game/markusLedger';
+import { aetherCapacity } from '../game/diplomacyEngine';
 
 interface OfficePracticesPanelProps {
   campaign: CampaignState;
@@ -71,6 +72,12 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
   const [openOffices, setOpenOffices] = useState<Partial<Record<OfficePracticeId, boolean>>>({});
   const views: OfficePracticeView[] = OFFICE_PRACTICE_IDS.map((id) => officePracticeView(campaign, id));
   const inPower = isMarkusInPower(campaign) && !campaign.endingReached;
+  const aetherCap = aetherCapacity(campaign);
+  const aetherStockRaw = Number.isFinite(campaign.energyStockpile) ? campaign.energyStockpile : 0;
+  const aetherStock = Math.min(aetherCap, Math.max(0, aetherStockRaw));
+  const aetherPips = Math.max(1, Math.ceil(aetherCap / 20));
+  const filledAetherPips = Math.min(aetherPips, Math.floor(aetherStock / 20));
+  const aetherHeadroom = Math.max(0, aetherCap - aetherStock);
   const firstReadyOffice = OFFICE_PRACTICE_IDS.find((id) => {
     const v = officePracticeView(campaign, id);
     return v.protocols.some((p) => p.available) && v.subjects.length > 0;
@@ -224,6 +231,29 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
                   className="h-28 w-full rounded border border-[#2F2822] object-cover"
                 />
                 <p className="text-[10px] leading-snug text-[#A39887]">{view.blurb}</p>
+                {view.id === 'libitinarius' && (
+                  <div
+                    data-testid="office-aether-pips"
+                    className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded border border-[#2F2822] bg-[#0D0B10] px-2 py-1.5"
+                  >
+                    <div className="flex flex-wrap gap-0.5" aria-hidden="true">
+                      {Array.from({ length: aetherPips }, (_, index) => (
+                        <span
+                          key={index}
+                          data-filled={index < filledAetherPips ? 'true' : 'false'}
+                          className={`h-2 w-2 rounded-sm ${
+                            index < filledAetherPips
+                              ? 'bg-[#E0B04E] shadow-[0_0_4px_rgba(224,176,78,0.55)]'
+                              : 'bg-[#2E2A24]'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="font-mono-num text-[9px] text-[#C6BAA6]">
+                      {aetherStock}/{aetherCap} aether · {aetherHeadroom} free · Study up to +20
+                    </span>
+                  </div>
+                )}
                 <div className="rounded border border-[#2F2822] bg-[#0D0B10] p-2 space-y-1">
                   <div className="font-mono-num text-[8px] uppercase tracking-wider text-[#8E8476]">
                     {view.targetLabel}

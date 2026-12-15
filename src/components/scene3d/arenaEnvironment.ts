@@ -81,6 +81,13 @@ export interface ArenaStadiumHandle {
    * dispose. The guards keep their own idle.
    */
   triggerImperatorReaction(kind: ImperatorReaction): void;
+  /**
+   * Wave 23 — the "ola": a rising band of the mob sweeps once around the
+   * cavea for CROWD_WAVE_DURATION seconds. Ignored under reduced motion; a new
+   * call restarts the lap; inert before mount and after dispose. Optional so
+   * older handles and test doubles stay valid.
+   */
+  triggerCrowdWave?(): void;
 }
 
 const TAU = Math.PI * 2;
@@ -91,6 +98,12 @@ export const CROWD_FLASH_COUNT_LOW_FIDELITY = 12;
 /** Drifting sand-mote budget (full / low-fidelity half count). */
 export const SAND_MOTE_COUNT = 64;
 export const SAND_MOTE_COUNT_LOW_FIDELITY = 32;
+/** Wave 23 — duration of the crowd "ola" lap, in seconds. */
+export const CROWD_WAVE_DURATION = 2.6;
+/** Fraction of the ring the rising band spans at once (0..1 of a full lap). */
+const CROWD_WAVE_BAND = 0.16;
+/** Peak world-unit lift at the crest of the wave. */
+const CROWD_WAVE_LIFT = 0.36;
 
 /** Duration (seconds) of an Imperator reaction beat. */
 export const IMPERATOR_REACTION_DURATION = 1.6;
@@ -1617,6 +1630,8 @@ export function buildArenaStadium(
     phase: number;
     amp: number;
     scale: number;
+    /** Wave 23 — seat position around the ring, normalised to 0..1. */
+    waveAngle: number;
   }
   const seats: SeatInfo[] = [];
   const seatSpacing = lowFidelity ? 1.65 : 0.27;
@@ -1640,6 +1655,7 @@ export function buildArenaStadium(
         phase: (i * 0.733 + tier * 1.31) % TAU,
         amp: 0.7 + ((i * 37) % 11) * 0.05,
         scale: 0.92 + ((i * 29 + tier * 7) % 13) * 0.012,
+        waveAngle: (((angle % TAU) + TAU) % TAU) / TAU,
       });
     }
   }
@@ -2111,6 +2127,8 @@ export function buildArenaStadium(
   // -------------------------------------------------------------------------
   let pulse = 0;
   let sealSpin = 0;
+  /** Wave 23 — seconds into the crowd "ola" lap, or -1 when idle. */
+  let waveTimer = -1;
   const flameCount = brazierCount * 2;
 
   const update = (rawDt: number, rawElapsed: number): void => {
@@ -2119,6 +2137,10 @@ export function buildArenaStadium(
     const elapsed = Number.isFinite(rawElapsed) ? rawElapsed : 0;
     const motionScale = reducedMotion ? 0.18 : 1;
     pulse = Math.max(0, pulse - dt * 0.42);
+    if (waveTimer >= 0) {
+      waveTimer += dt;
+      if (waveTimer >= CROWD_WAVE_DURATION) waveTimer = -1;
+    }
 
     // Imperator reaction timeline: ramp in, hold, settle. A newer trigger
     // overwrites the running beat, and the animator is parked back on idle
@@ -2176,12 +2198,29 @@ export function buildArenaStadium(
     for (let i = 0; i < seats.length; i += 1) {
       const seat = seats[i];
       const bob = Math.sin(elapsed * bobSpeed + seat.phase) * bobAmp * seat.amp;
-      scratch.position.set(seat.x, seat.y + bob, seat.z);
+      // Wave 23 — the "ola": while a lap is running, the band of seats nearest
+      // the travelling head rises (smooth band × a sine envelope over the lap),
+      // so the mob visibly comes to its feet and rolls round the cavea on every
+      // Crowd Surge. Skipped entirely under reduced motion.
+      let waveLift = 0;
+      if (waveTimer >= 0 && !reducedMotion) {
+        const progress = waveTimer / CROWD_WAVE_DURATION;
+        let d = Math.abs(seat.waveAngle - progress);
+        if (d > 0.5) d = 1 - d;
+        const band = Math.max(0, 1 - d / CROWD_WAVE_BAND);
+        const envelope = Math.sin(Math.min(1, progress) * Math.PI);
+        waveLift = band * band * envelope * CROWD_WAVE_LIFT;
+      }
+      scratch.position.set(seat.x, seat.y + bob + waveLift, seat.z);
       scratch.rotation.set(0, seat.yaw + Math.sin(elapsed * 0.8 + seat.phase) * 0.06, 0);
       scratch.scale.set(seat.scale, seat.scale, seat.scale);
       scratch.updateMatrix();
       crowdBody.setMatrixAt(i, scratch.matrix);
-      scratch.position.set(seat.x, seat.y + 0.65 * seat.scale + bob * 1.15, seat.z);
+      scratch.position.set(
+        seat.x,
+        seat.y + 0.65 * seat.scale + bob * 1.15 + waveLift * 1.08,
+        seat.z,
+      );
       scratch.updateMatrix();
       crowdHead.setMatrixAt(i, scratch.matrix);
     }
@@ -2393,6 +2432,11 @@ export function buildArenaStadium(
     });
   };
 
+  const triggerCrowdWave = (): void => {
+    if (disposed || reducedMotion) return;
+    waveTimer = 0;
+  };
+
   const dispose = (): void => {
     if (disposed) return;
     disposed = true;
@@ -2447,5 +2491,6 @@ export function buildArenaStadium(
     setCrowdFervor,
     triggerVictoryPulse,
     triggerImperatorReaction,
+    triggerCrowdWave,
   };
 }
