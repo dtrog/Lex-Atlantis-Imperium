@@ -51,17 +51,20 @@ try {
   );
   console.log('terminal phase:', phase);
 
-  await sleep(1400);
-  await save('arena-laurel-shower.png', await driver.cdp.captureScreenshot());
-  await sleep(2200);
-  await save('arena-laurel-shower-late.png', await driver.cdp.captureScreenshot());
-
-  // Wide view: switch to Cinematic so the petal fall over the bowl is in frame.
+  // Victory-pulse roar: the whole cavea throws its arms up while the pulse is
+  // fresh (above 0.45 for ~1.3 s). Jump to Cinematic immediately so the stands
+  // and the raised arms are in frame.
   await driver.cdp.evaluate(() => {
     document.querySelector('[data-testid="camera-preset-cinematic"]')?.click();
   });
-  await sleep(1200);
+  await sleep(420);
+  await save('arena-crowd-arms.png', await driver.cdp.captureScreenshot());
+
+  // ~1.4 s after victory: the laurel shower over the bowl, in the same wide shot.
+  await sleep(980);
   await save('arena-laurel-shower-wide.png', await driver.cdp.captureScreenshot());
+  await sleep(2200);
+  await save('arena-laurel-shower-wide-late.png', await driver.cdp.captureScreenshot());
 
   const state = await driver.cdp.evaluate(() => {
     const root = document.querySelector('[data-testid="combat-arena-3d"]');

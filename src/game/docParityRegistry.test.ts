@@ -78,6 +78,19 @@ import {
   tickArenaWounds,
   treatArenaWounds,
 } from './arenaWounds';
+import {
+  ARENA_EPITHETS,
+  ARENA_EPITHET_CROWD_WINS,
+  ARENA_EPITHET_STREAK,
+  ARENA_EPITHET_VETERAN_BOUTS,
+  ARENA_LEGEND_BOARD_SIZE,
+  arenaEpithetsForFighter,
+  arenaLegendBoard,
+  arenaTitleForFighter,
+  arenaTitleForUnit,
+  normalizeArenaCareers,
+  recordArenaCareers,
+} from './arenaHonour';
 import { createCrowd } from './crowdMoodEngine';
 import {
   ARENA_DIPLOMACY_DELTAS,
@@ -6965,6 +6978,119 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(source('src/components/scene3d/arenaWoundProps.ts'), /const WOUND_PREFIX = 'arena_wound_'/);
     assert.match(source('src/game/arenaWounds.ts'), /ARENA_WOUND_TREAT_COST = 30/);
     assert.match(doc, /The Sand Remembers — arena wounds \(Wave 30\)/);
+  },
+  'arena-roll-of-honour': (doc) => {
+    const base = createInitialCampaign({
+      name: 'Valerius Corvus',
+      gender: 'male',
+      roleId: 'arbitrator',
+      companionId: 'sentinel',
+      sigilId: 'aquila',
+      traitIds: ['silver_tongued', 'ascetic_jurist'],
+    });
+    const petKey = 'beast:beast_molossian_hound';
+    const petUnit = 'pet_beast_molossian_hound';
+    const championCareer = {
+      fighterKey: petKey,
+      name: 'Brutus',
+      bouts: 6,
+      wins: 5,
+      currentStreak: 3,
+      bestStreak: 3,
+      lastBoutCycle: 2,
+    };
+    const champion = { ...base, arenaCareers: { [petKey]: championCareer } };
+    assert.deepEqual(ARENA_EPITHETS.map((e) => e.id), [
+      'crowd_own',
+      'unbroken',
+      'veteran',
+      'shamed',
+      'jester',
+      'scarred',
+      'blooded',
+    ]);
+    assert.equal(ARENA_EPITHET_CROWD_WINS, 5);
+    assert.equal(ARENA_EPITHET_STREAK, 3);
+    assert.equal(ARENA_EPITHET_VETERAN_BOUTS, 8);
+    assert.equal(ARENA_LEGEND_BOARD_SIZE, 5);
+    assert.equal(arenaTitleForFighter(champion, petKey)?.id, 'crowd_own');
+    assert.equal(arenaTitleForUnit(champion, petUnit)?.id, 'crowd_own');
+    assert.equal(arenaTitleForUnit(champion, 'hero'), null);
+
+    const shamed = {
+      ...base,
+      arenaWeaponLoadouts: { [petKey]: 'diaper_of_shame' as const },
+    };
+    assert.deepEqual(
+      arenaEpithetsForFighter(shamed, petKey).map((e) => e.id),
+      ['shamed', 'jester'],
+      'humiliation gear outranks comical gear before any career epithet'
+    );
+    const jester = {
+      ...base,
+      arenaWeaponLoadouts: { [petKey]: 'rubber_chicken' as const },
+    };
+    assert.equal(arenaTitleForFighter(jester, petKey)?.id, 'jester');
+    const wounded = {
+      ...base,
+      arenaWounds: [
+        { woundId: 'split_brow' as const, fighterKey: petKey, fighterName: 'Brutus', gainedCycle: 1, healOnCycle: 4 },
+      ],
+    };
+    assert.equal(arenaTitleForFighter(wounded, petKey)?.id, 'scarred');
+
+    const recorded = recordArenaCareers(
+      { ...base, cycle: 4, arenaCareers: { [petKey]: { ...championCareer, bouts: 1, wins: 1, currentStreak: 1, bestStreak: 1, lastBoutCycle: 4 } } },
+      {
+        victory: true,
+        arenaFighters: [{ fighterKey: petKey, unitId: petUnit, name: 'Brutus', survived: true }],
+      } as never
+    );
+    assert.equal(recorded.arenaCareers?.[petKey].bouts, 2);
+    assert.equal(recorded.arenaCareers?.[petKey].wins, 2);
+    assert.equal(recorded.arenaCareers?.[petKey].bestStreak, 2);
+    assert.equal(recorded.arenaCareers?.[petKey].lastBoutCycle, 4);
+    const lost = recordArenaCareers(recorded, {
+      victory: false,
+      arenaFighters: [{ fighterKey: petKey, unitId: petUnit, name: 'Brutus', survived: true }],
+    } as never);
+    assert.equal(lost.arenaCareers?.[petKey].currentStreak, 0);
+    assert.equal(lost.arenaCareers?.[petKey].bestStreak, 2, 'best streak survives a defeat');
+
+    const limited = normalizeArenaCareers({ [petKey]: { ...championCareer, wins: 99, bouts: 2 } });
+    assert.equal(limited[petKey].wins, 2, 'wins clamp to bouts');
+
+    const board = arenaLegendBoard({
+      ...champion,
+      arenaCareers: {
+        [petKey]: championCareer,
+        'slave:s1': {
+          fighterKey: 'slave:s1',
+          name: 'Daga',
+          bouts: 2,
+          wins: 1,
+          currentStreak: 1,
+          bestStreak: 1,
+          lastBoutCycle: 2,
+        },
+      },
+    });
+    assert.equal(board.length, 2);
+    assert.equal(board[0].career.fighterKey, petKey);
+    assert.equal(board[0].title?.id, 'crowd_own');
+    assert.equal(board[1].title?.id, 'blooded');
+    assert.equal(board[1].career.wins, 1);
+
+    assert.match(source('src/game/strategyEngine.ts'), /recordArenaCareers\(withWounds, outcome\)/);
+    assert.match(source('src/game/saveSystem.ts'), /arenaCareers: \(value\) => normalizeArenaCareers\(value\)/);
+    assert.match(source('src/components/CombatArena3D.tsx'), /data-epithet=\{railTitle\?\.id \?\? 'none'\}/);
+    assert.match(source('src/components/CombatArena3D.tsx'), /data-testid="arena-fighter-epithet"/);
+    assert.match(source('src/components/CombatArena3D.tsx'), /arenaTitleForUnit\(campaign, unit\.id\)/);
+    assert.match(source('src/components/PolityView.tsx'), /data-testid="arena-roll-of-honour"/);
+    assert.match(source('src/components/PolityView.tsx'), /arena-career-\$\{career\.fighterKey\}/);
+    assert.match(source('src/game/arenaHonour.ts'), /ARENA_CAREER_LIMIT = 64/);
+    assert.match(doc, /### The Roll of Honour — arena careers & epithets \(Wave 33\)/);
+    assert.ok(doc.includes("| **the Crowd's Own** | `crowd_own` | `5` arena victories |"));
   },
 
   'arena-wave31-cards': (doc) => {

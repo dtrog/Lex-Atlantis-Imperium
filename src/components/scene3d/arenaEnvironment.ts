@@ -1701,7 +1701,28 @@ export function buildArenaStadium(
   }
   if (crowdBody.instanceColor) crowdBody.instanceColor.needsUpdate = true;
   if (crowdHead.instanceColor) crowdHead.instanceColor.needsUpdate = true;
-  root.add(crowdBody, crowdHead);
+
+  // Raised arms — one per seat, zero-scaled until the crowd ola band or a
+  // victory roar passes. A small tapered cylinder pivots at the shoulder and
+  // reuses the crowd's cloth palette (lifted a little so it reads in the dark).
+  const crowdArmGeometry = new THREE.CylinderGeometry(0.03, 0.045, 0.34, lowFidelity ? 4 : 5);
+  crowdArmGeometry.translate(0, 0.17, 0);
+  const crowdArm = new THREE.InstancedMesh(crowdArmGeometry, crowdBodyMat, seats.length);
+  crowdArm.name = 'arena_crowd_arms';
+  crowdArm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  crowdArm.frustumCulled = false;
+  for (let i = 0; i < seats.length; i += 1) {
+    scratchColor.setHex(bodyPalette[i % bodyPalette.length]).offsetHSL(0, 0, 0.09);
+    crowdArm.setColorAt(i, scratchColor);
+    scratch.position.set(seats[i].x, seats[i].y, seats[i].z);
+    scratch.rotation.set(0, 0, 0);
+    scratch.scale.set(0.0001, 0.0001, 0.0001);
+    scratch.updateMatrix();
+    crowdArm.setMatrixAt(i, scratch.matrix);
+  }
+  if (crowdArm.instanceColor) crowdArm.instanceColor.needsUpdate = true;
+  crowdArm.instanceMatrix.needsUpdate = true;
+  root.add(crowdBody, crowdHead, crowdArm);
 
   // -------------------------------------------------------------------------
   // Bronze tripod braziers, flames, embers and lights
@@ -2249,13 +2270,15 @@ export function buildArenaStadium(
       // so the mob visibly comes to its feet and rolls round the cavea on every
       // Crowd Surge. Skipped entirely under reduced motion.
       let waveLift = 0;
+      let waveStrength = 0;
       if (waveTimer >= 0 && !reducedMotion) {
         const progress = waveTimer / CROWD_WAVE_DURATION;
         let d = Math.abs(seat.waveAngle - progress);
         if (d > 0.5) d = 1 - d;
         const band = Math.max(0, 1 - d / CROWD_WAVE_BAND);
         const envelope = Math.sin(Math.min(1, progress) * Math.PI);
-        waveLift = band * band * envelope * CROWD_WAVE_LIFT;
+        waveStrength = band * band * envelope;
+        waveLift = waveStrength * CROWD_WAVE_LIFT;
       }
       scratch.position.set(seat.x, seat.y + bob + waveLift, seat.z);
       scratch.rotation.set(0, seat.yaw + Math.sin(elapsed * 0.8 + seat.phase) * 0.06, 0);
@@ -2269,9 +2292,27 @@ export function buildArenaStadium(
       );
       scratch.updateMatrix();
       crowdHead.setMatrixAt(i, scratch.matrix);
+      // Crowd arms: raised within the ola band, and across the whole cavea
+      // while the victory pulse roar is fresh (pulse falls from 1 to 0.45 in
+      // ~1.3 s). Zero-scaled otherwise; skipped under reduced motion.
+      const roar =
+        !reducedMotion && pulse > 0.45 ? Math.min(1, (pulse - 0.45) / 0.45) : 0;
+      const armStrength = Math.max(waveStrength, roar);
+      if (armStrength > 0.01) {
+        scratch.position.set(seat.x, seat.y + 0.5 * seat.scale + bob + waveLift, seat.z);
+        scratch.rotation.set(0, seat.yaw, 0.3);
+        scratch.scale.set(seat.scale, seat.scale * (0.55 + 0.45 * armStrength), seat.scale);
+      } else {
+        scratch.position.set(seat.x, seat.y, seat.z);
+        scratch.rotation.set(0, 0, 0);
+        scratch.scale.set(0.0001, 0.0001, 0.0001);
+      }
+      scratch.updateMatrix();
+      crowdArm.setMatrixAt(i, scratch.matrix);
     }
     crowdBody.instanceMatrix.needsUpdate = true;
     crowdHead.instanceMatrix.needsUpdate = true;
+    crowdArm.instanceMatrix.needsUpdate = true;
 
     // Banners sway from their top edge; a victory pulse whips them.
     const swayAmp = (0.035 + crowdFervor * 0.05) * (reducedMotion ? 0.3 : 1) + pulse * 0.28;
