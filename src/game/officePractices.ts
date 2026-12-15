@@ -396,6 +396,16 @@ export function chanceryChoiceProtocolId(officeId: OfficePracticeId, cycle: numb
   return protocols[Math.floor(Math.max(0, finite(cycle))) % protocols.length].id;
 }
 
+/**
+ * Wave 34 — the cycle the next-docket preview reads. The current cycle is
+ * floored at 0 (missing/non-finite counts as 0) before advancing one, so a
+ * negative or corrupt current cycle still previews the following rotation
+ * instead of clamping back onto this cycle's rite.
+ */
+export function nextDocketCycle(cycle: unknown): number {
+  return Math.max(0, Math.floor(finite(cycle))) + 1;
+}
+
 export function stateOf(campaign: CampaignState, id: string): PsychState {
   const slave = (campaign.slaves ?? []).find((s) => s && s.id === id);
   if (slave) return psychStateOf(slave.psychState);

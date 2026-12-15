@@ -7,6 +7,7 @@ import {
   CHANCERY_AUDIT_LABELS,
   PSYCH_STATE_LABELS,
   chanceryChoiceProtocolId,
+  nextDocketCycle,
   previewPsychArenaStats,
   psychStateLabel,
   roosterFarcePurse,
@@ -61,12 +62,6 @@ function ledgerHealth(value: unknown): number | undefined {
 function ledgerCount(value: unknown, max: number): number | undefined {
   const n = finiteNumber(value);
   return n === undefined ? undefined : Math.max(0, Math.min(max, Math.floor(n)));
-}
-
-/** Wave 34 — current cycle floored at 0; non-finite/missing reads as cycle 0. */
-function currentCycleOf(value: unknown): number {
-  const n = finiteNumber(value);
-  return n === undefined ? 0 : Math.max(0, Math.floor(n));
 }
 
 function hasSubjectLedger(subject: OfficePracticeSubjectOption | undefined): boolean {
@@ -238,10 +233,7 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
             campaign.currentOfficeId === view.id ||
             (campaign.currentOfficeId === 'imperator' && view.id === firstReadyOffice);
           const open = openOffices[view.id] ?? defaultOpen;
-          const nextProtocolId = chanceryChoiceProtocolId(
-            view.id,
-            currentCycleOf(campaign.cycle) + 1
-          );
+          const nextProtocolId = chanceryChoiceProtocolId(view.id, nextDocketCycle(campaign.cycle));
           const nextProtocolName = view.protocols.find((p) => p.id === nextProtocolId)?.name;
           const showLedger =
             (view.id === 'chemist' || view.id === 'eugenicist') &&

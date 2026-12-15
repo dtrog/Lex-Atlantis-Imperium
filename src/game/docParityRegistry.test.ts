@@ -7093,6 +7093,15 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.ok(doc.includes("| **the Crowd's Own** | `crowd_own` | `5` arena victories |"));
   },
 
+  'arena-crowd-arms': (doc) => {
+    const env = source('src/components/scene3d/arenaEnvironment.ts');
+    assert.match(env, /crowdArm\.name = 'arena_crowd_arms'/);
+    assert.match(env, /pulse > 0\.2 \? Math\.min\(1, \(pulse - 0\.2\) \/ 0\.6\) : 0/);
+    assert.match(env, /scratch\.rotation\.set\(0, seat\.yaw, -0\.32\)/);
+    assert.match(env, /const armSide = 0\.17 \* seat\.scale/);
+    assert.match(doc, /\*\*Crowd arms — the roar made visible\.\*\*/);
+  },
+
   'arena-wave31-cards': (doc) => {
     assert.equal(BOUT_PURSES.pram_spectacle, 130);
     assert.equal(BOUT_PURSES.cruelty_match, 200);
