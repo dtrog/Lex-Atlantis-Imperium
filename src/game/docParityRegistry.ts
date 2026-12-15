@@ -2926,4 +2926,15 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     owner: 'src/game/cursusChampionship.ts',
     note: 'Wave 40 Cursus Championship: three rounds (The Trial / The Ordeal / The Crown), 12-point table [10,6,4,2,1], final awards [500,200,75] DA, 120 DA bond, Hilarity dividend rate 0.3, career Momentum start 20 + 2 per Golden Cursus (cap 10 at five titles), live Hilarity bands + crowd reaction, the Boo Ledger (cursusSoftnessBoos) and throne ledger (cursusThroneLedger), persisted in CampaignState.cursusChampionship; the race HUD banner/steps/momentum carry race-cursus-* test ids.',
   },
+  {
+    id: 'arena-stewards-inquiry',
+    doc: 'docs/arena-breeding-gambling.md',
+    includes: [
+      "**Odds Lock at Placement & The Stewards' Inquiry:**",
+      'the stewards void the book at settlement: every side ticket is refunded with no winnings (stake back, `won: false`), and the opening wager is returned to the treasury instead of being doubled into the prize',
+      "**Wave 41 — The Stewards' Inquiry (Wave 40 follow-ups closed).**",
+    ],
+    owner: 'src/game/raceEngine.ts',
+    note: "Wave 41 Stewards' Inquiry: any recorded intervention (race.interventions non-empty) voids the race book in resolveRace — side tickets refunded (won:false, payout=stake), the opening wager returned (wagerRefund) and the 2×wager prize term zeroed; a clean race settles as before. Legacy unleash_beast also adds the hellhound hazard once (no duplicate). Regression tests in raceEngine.test.ts (void/refund, wager-premium parity, legacy hellhound hazard).",
+  },
 ];

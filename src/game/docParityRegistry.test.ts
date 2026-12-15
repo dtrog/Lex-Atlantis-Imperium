@@ -7770,6 +7770,17 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(doc, /### 4\. The Cursus Championship Series — three races, one laurel \(Wave 40\)/);
   },
 
+  'arena-stewards-inquiry': (doc) => {
+    const engine = source('src/game/raceEngine.ts');
+    assert.match(engine, /const bookVoided = \(race\.interventions \?\? \[\]\)\.length > 0;/);
+    assert.match(engine, /\(bookVoided \? 0 : race\.wager \* 2\)/);
+    assert.match(engine, /const wagerRefund = bookVoided && Number\.isFinite\(race\.wager\) \? Math\.max\(0, race\.wager\) : 0;/);
+    assert.match(engine, /The stewards void the side book;/);
+    assert.match(engine, /hellhoundHazards/);
+    assert.match(source('src/game/raceEngine.test.ts'), /Stewards|voids the side book|void the side book/);
+    assert.match(doc, /\*\*Wave 41 — The Stewards' Inquiry \(Wave 40 follow-ups closed\)\.\*\*/);
+  },
+
   'arena-crowd-arms': (doc) => {
     const env = source('src/components/scene3d/arenaEnvironment.ts');
     assert.match(env, /crowdArm\.name = 'arena_crowd_arms'/);
