@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcessByStdio } from 'node:child_process';
+import net from 'node:net';
 import type { Readable } from 'node:stream';
 import test from 'node:test';
 
@@ -70,6 +71,57 @@ async function stopServer(child: ServerChild): Promise<void> {
   }
 }
 
+interface RawResponse {
+  status: number;
+  headers: Record<string, string>;
+  body: string;
+}
+
+/**
+ * Send a raw HTTP/1.1 request over a TCP socket so the request line can carry an
+ * absolute-form request target (`POST http://host/api/chat HTTP/1.1`), which
+ * `fetch` cannot produce for an origin server. Connection: close lets the body
+ * be read to EOF without chunked decoding.
+ */
+function rawHttpRequest(port: number, requestLine: string, body = ''): Promise<RawResponse> {
+  return new Promise((resolve, reject) => {
+    const socket = net.connect({ host: '127.0.0.1', port }, () => {
+      socket.write(
+        [
+          requestLine,
+          `Host: 127.0.0.1:${port}`,
+          'Content-Type: application/json',
+          `Content-Length: ${Buffer.byteLength(body)}`,
+          'Connection: close',
+          '',
+          body,
+        ].join('\r\n'),
+      );
+    });
+    let raw = '';
+    socket.setEncoding('utf8');
+    socket.on('data', (chunk: string) => {
+      raw += chunk;
+    });
+    socket.on('error', reject);
+    socket.on('end', () => {
+      const headerEnd = raw.indexOf('\r\n\r\n');
+      if (headerEnd < 0) {
+        reject(new Error(`malformed HTTP response: ${raw.slice(0, 200)}`));
+        return;
+      }
+      const lines = raw.slice(0, headerEnd).split('\r\n');
+      const status = Number(lines[0].split(' ')[1] ?? '0');
+      const headers: Record<string, string> = {};
+      for (const line of lines.slice(1)) {
+        const colon = line.indexOf(':');
+        if (colon > 0) headers[line.slice(0, colon).trim().toLowerCase()] = line.slice(colon + 1).trim();
+      }
+      resolve({ status, headers, body: raw.slice(headerEnd + 4) });
+    });
+  });
+}
+
 test(
   'H12: the real server charges every alias to the LLM tier',
   { timeout: 90_000 },
@@ -118,6 +170,43 @@ test(
         assert.equal(res.headers.get('ratelimit-limit'), '12', `RateLimit-Limit for POST ${path}`);
         assert.equal(res.status, 400, `status for POST ${path}`);
         assert.deepEqual(body, { error: 'Message text is required.' });
+      }
+    } finally {
+      await stopServer(child);
+    }
+  },
+);
+
+test(
+  'H16: absolute-form request targets are charged the LLM tier and reach the chat handler',
+  { timeout: 90_000 },
+  async () => {
+    const child = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
+      cwd: process.cwd(),
+      env: { ...process.env, PORT: '0', HOST: '127.0.0.1', DISABLE_HMR: 'true' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    try {
+      const port = await waitForPort(child);
+      // Spend-free: `{}` is rejected by the `/api/chat` handler with 400 before any
+      // provider-config check or provider call; never send a non-empty `message`.
+      for (const target of [
+        `http://127.0.0.1:${port}/api/chat`,
+        `HTTP://127.0.0.1:${port}/API/CHAT/?x=1`,
+      ]) {
+        const res = await rawHttpRequest(port, `POST ${target} HTTP/1.1`, '{}');
+        assert.equal(res.headers['ratelimit-limit'], '12', `RateLimit-Limit for POST ${target}`);
+        assert.equal(res.status, 400, `status for POST ${target}: ${res.body.slice(0, 200)}`);
+        assert.deepEqual(JSON.parse(res.body), { error: 'Message text is required.' });
+      }
+      // Absolute-form general routes stay on the general bucket.
+      for (const target of [
+        `http://127.0.0.1:${port}/api/docs`,
+        `http://127.0.0.1:${port}/api/llm-config`,
+      ]) {
+        const res = await rawHttpRequest(port, `GET ${target} HTTP/1.1`);
+        assert.equal(res.headers['ratelimit-limit'], '60', `RateLimit-Limit for GET ${target}`);
+        assert.equal(res.status, 200, `status for GET ${target}`);
       }
     } finally {
       await stopServer(child);

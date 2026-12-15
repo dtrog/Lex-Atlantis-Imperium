@@ -126,18 +126,21 @@ So the spellings that must land in the **LLM tier** because Express routes them 
    ```
    Rules, in this order:
    1. `typeof path !== 'string' || path.length === 0` → return `''`.
-   2. Cut at the first `?` and at the first `#` (query/fragment are never part of the matched path) — equivalent to slicing before whichever comes first.
-   3. Lower-case the whole remaining string (ASCII paths; `.toLowerCase()`).
-   4. Collapse every run of `/` to a single `/` (`replace(/\/{2,}/g, '/')`).
-   5. Remove trailing `/` characters while leaving the root `/` intact (`'/'.length === 1` stays `'/'`).
-   6. Do **not** percent-decode, do **not** resolve `.`/`..`, do **not** trim whitespace.
+   2. **Absolute-form prefix strip (amended after t9 F-1):** remove an optional `scheme://authority` prefix with `path.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, '')` — case-insensitively, and **before** the query/fragment cut. RFC 9112 §3.2.2 allows an absolute-form request target (`POST http://host/api/chat HTTP/1.1`): Express routes on the pathname (`/api/chat`) while `req.originalUrl` keeps the whole URI, so the prefix must be dropped first. Only the optional prefix is removed; a string without such a prefix is left as-is. The origin-form rules below still hold for every `/api/...` path.
+   3. Cut at the first `?` and at the first `#` (query/fragment are never part of the matched path) — equivalent to slicing before whichever comes first.
+   4. Lower-case the whole remaining string (ASCII paths; `.toLowerCase()`).
+   5. Collapse every run of `/` to a single `/` (`replace(/\/{2,}/g, '/')`).
+   6. Remove trailing `/` characters while leaving the root `/` intact (`'/'.length === 1` stays `'/'`).
+   7. Do **not** percent-decode, do **not** resolve `.`/`..`, do **not** trim whitespace.
 
    Reference implementation (binding semantics; the function name is fixed):
 
    ```ts
    export function canonicalRoutePath(path: string): string {
      if (typeof path !== 'string' || path.length === 0) return '';
-     let out = path;
+     // Absolute-form request target (RFC 9112 §3.2.2): drop the optional
+     // scheme + authority; Express routes on the pathname that follows it.
+     let out = path.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, '');
      const q = out.indexOf('?');
      if (q >= 0) out = out.slice(0, q);
      const h = out.indexOf('#');
@@ -147,6 +150,11 @@ So the spellings that must land in the **LLM tier** because Express routes them 
      return out;
    }
    ```
+
+   **Origin-form rules still hold; absolute-form amendment (t9 F-1, closed by the t14 repair).** The original origin-form rules above are unchanged, and the prefix strip fires only for a `scheme://authority` prefix. The t9 security review's finding **F-1** (high, blocking) showed that an absolute-form request target (`POST http://host/api/chat HTTP/1.1`) reached the `/api/chat` handler on the **general** bucket: `req.originalUrl` keeps the whole URI, so the old `canonicalRoutePath` produced `http:/host/api/chat` and `isLlmRoute` returned false. The t14 repair added the prefix-strip step (`src/game/httpRateLimit.ts:111-121`) and these tests; **it closes t9 F-1**. Tests added:
+   - **H10 absolute cases** (`src/game/httpRateLimit.test.ts`): `canonicalRoutePath('http://host/api/chat') === '/api/chat'`; `'HTTP://host/API/CHAT/?x=1' → '/api/chat'`; `'http://host/api/docs' → '/api/docs'`; `'https://user:pass@host:8443/api/chat?x=1#frag' → '/api/chat'`; `'http://host/api//chat' → '/api/chat'`; `'http://host' → ''`; `'http://host?x=1' → ''`.
+   - **H11 absolute cases**: `isLlmRoute('http://host/api/chat') === true`; `isLlmRoute('HTTP://host/API/CHAT/?x=1') === true`; `isLlmRoute('http://host/api/audience/') === true`; `isLlmRoute('http://host/api/docs') === false`; `isLlmRoute('https://host/api/llm-config') === false`; `isLlmRoute('http://host/api/chat/extra') === false`; `isLlmRoute('http://host') === false`.
+   - **H16 raw-socket absolute-form test** (`src/game/httpRateLimit.server.test.ts`): a raw HTTP/1.1 request over a TCP socket whose request line carries the absolute-form target, proving on the real server: `POST http://127.0.0.1:<port>/api/chat` and `POST HTTP://127.0.0.1:<port>/API/CHAT/?x=1` with the empty body `{}` → **400** `{"error":"Message text is required."}` and `RateLimit-Limit: 12`; `GET http://127.0.0.1:<port>/api/docs` and `GET http://127.0.0.1:<port>/api/llm-config` → **200** and `RateLimit-Limit: 60`. (Spend-free, as H12: the empty body is rejected before any provider check.)
 
 2. **`isLlmRoute` uses it**; `LLM_ROUTES` itself is **unchanged** (still 18 lower-case canonical strings, still a `ReadonlySet<string>`):
 
