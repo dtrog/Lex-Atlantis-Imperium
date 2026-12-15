@@ -77,6 +77,7 @@ import { arenaEnvoys } from '../game/arenaDiplomacy';
 import { arenaGearWeaponKind, arenaWeaponForUnit } from '../game/arenaGear';
 import { attachArenaGear } from './scene3d/arenaGearProps';
 import { arenaWoundEffectLabel, arenaWoundForUnit } from '../game/arenaWounds';
+import { arenaTitleForUnit } from '../game/arenaHonour';
 import { attachArenaWound } from './scene3d/arenaWoundProps';
 import {
   ARENA_SHOW_LIVE_BET_OPEN_CAP,
@@ -4346,6 +4347,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     : 0;
                 const railGear = arenaWeaponForUnit(campaign, unit.id);
                 const railWound = arenaWoundForUnit(campaign, unit.id);
+                const railTitle = arenaTitleForUnit(campaign, unit.id);
                 const weaponLabel =
                   railGear?.name ??
                   fighterState?.weaponLabel ??
@@ -4370,6 +4372,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     data-weapon={weaponLabel}
                     data-gear={railGear?.id ?? 'none'}
                     data-wound={railWound?.wound.woundId ?? 'none'}
+                    data-epithet={railTitle?.id ?? 'none'}
                     className={`shrink-0 w-[170px] rounded border px-2 py-1.5 ${sideRing} ${
                       fallen ? 'opacity-60' : ''
                     }`}
@@ -4390,6 +4393,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                         >
                           {unit.name}
                         </div>
+                        {railTitle && (
+                          <div
+                            data-testid="arena-fighter-epithet"
+                            className="font-display text-[9px] italic text-[#C89B54] truncate"
+                          >
+                            {railTitle.label}
+                          </div>
+                        )}
                         <div className="font-mono-num text-[9px] text-[#A39887] truncate">
                           {weaponLabel}
                         </div>

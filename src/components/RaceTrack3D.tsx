@@ -450,6 +450,10 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
           : 'The Imperator wants a profitable race. The bookmakers agree.'
     : null;
   const player = race.entrants.find((e) => e.key === race.playerKey);
+  const avgSpeed = race.entrants.length
+    ? race.entrants.reduce((sum, e) => sum + e.speed, 0) / race.entrants.length
+    : 1;
+  const winOdds = (e: RaceEvent['entrants'][number]) => Math.max(1.3, 2.2 - (e.speed - avgSpeed) / 60);
   const targetOptions = race.entrants.filter((e) => e.alive !== false);
 
   return (
@@ -478,12 +482,44 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
           <div className="bg-[#0B0A0C]/80 border border-[#473A2B] rounded px-3 py-1 text-center">
             <div className="font-mono-num text-[10px] text-[#E6C7F5]">{crowdLine}</div>
             {imperatorLine && <div className="font-mono-num text-[10px] text-[#D4A44A] mt-0.5">{imperatorLine}</div>}
+            {race.crowdChant && (
+              <div className="font-mono-num text-[11px] text-[#F08E8E] tracking-[0.2em] mt-0.5">
+                “{race.crowdChant}! {race.crowdChant}!” — the mob chants
+              </div>
+            )}
           </div>
         </div>
 
         {running && (
           <div className="absolute bottom-2 left-1/2 -translate-x-1/2 w-full max-w-5xl px-3">
             <div className="bg-[#0B0A0C]/92 border border-[#3B322B] rounded-lg p-2.5 space-y-2">
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-[#2F2823] pb-1.5">
+                <span className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Live odds:</span>
+                {race.entrants.map((e) => (
+                  <span
+                    key={e.key}
+                    className={
+                      'rounded border px-1.5 py-0.5 font-mono-num text-[9px] ' +
+                      (e.alive === false
+                        ? 'border-[#3B322B] text-[#6B6258] line-through'
+                        : selectedTarget === e.key
+                          ? 'border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]'
+                          : 'border-[#3B322B] bg-[#15121A] text-[#C6BAA6]')
+                    }
+                  >
+                    {e.name} <strong className="text-[#D4A44A]">{winOdds(e).toFixed(1)}×</strong>
+                  </span>
+                ))}
+                {(race.bets ?? []).length > 0 && (
+                  <span className="font-mono-num text-[9px] text-[#8B7B63]">
+                    · {race.bets!.length} bet(s):{' '}
+                    {race.bets!.map((b) => {
+                      const e = race.entrants.find((x) => x.key === b.entrantKey);
+                      return e ? e.name.split(' ')[0] + ' ' + b.kind + ' ' + b.amount + ' DA' : b.kind;
+                    }).join(' · ')}
+                  </span>
+                )}
+              </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Target:</span>
                 {race.entrants.map((e) => (

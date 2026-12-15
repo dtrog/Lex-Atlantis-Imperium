@@ -87,6 +87,7 @@ import {
   getArenaWound,
   remainingWoundCycles,
 } from '../game/arenaWounds';
+import { arenaLegendBoard } from '../game/arenaHonour';
 import { getArenaCircuitRank, nextCircuitRank } from '../game/arenaCircuitEngine';
 import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
@@ -5387,6 +5388,41 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       {activeWounds.length === 0 && (
                         <span className="font-mono-num text-[9px] text-[#8E8476]">
                           No active wounds. The sand has been kind.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+              {/* Wave 33 — the Roll of Honour: arena careers & epithets. */}
+              {(() => {
+                const board = arenaLegendBoard(campaign);
+                return (
+                  <div
+                    data-testid="arena-roll-of-honour"
+                    className="rounded border border-[#332C22] bg-[#0D0B10] px-2 py-1.5 space-y-1"
+                  >
+                    <span className="font-mono-num text-[9px] uppercase tracking-widest text-[#C89B54]">
+                      Roll of Honour — Arena Careers
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {board.map(({ career, title }) => (
+                        <span
+                          key={career.fighterKey}
+                          data-testid={`arena-career-${career.fighterKey}`}
+                          title={title?.description ?? 'No epithet yet.'}
+                          className="inline-flex items-center gap-1 rounded border border-[#3B322B] bg-[#121016] px-1.5 py-0.5 font-mono-num text-[9px] text-[#C6BAA6]"
+                        >
+                          <strong className="text-[#F5DBA0]">{career.name}</strong>
+                          {title && <span className="italic text-[#C89B54]">· {title.label}</span>}
+                          <span className="text-[#8E8476]">
+                            · {career.wins}W/{career.bouts}B · best streak {career.bestStreak}
+                          </span>
+                        </span>
+                      ))}
+                      {board.length === 0 && (
+                        <span className="font-mono-num text-[9px] text-[#8E8476]">
+                          No bouts recorded. The sand is waiting.
                         </span>
                       )}
                     </div>

@@ -11339,4 +11339,111 @@ export function registerTests(register) {
       await driver.clearErrorsAndAssertClean('LA-33');
     },
   });
+
+  register({
+    id: 'LA-34',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 33: a career with five wins earns the Crowd\'s Own byname in the Armory Roll of Honour and on the arena fighter rail',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+
+      // Seed a champion career for the active beast in the autosave.
+      let seeded = 'not seeded';
+      for (let attempt = 0; attempt < 25 && seeded !== 'ok'; attempt += 1) {
+        seeded = await driver.cdp.evaluate(() => {
+          const key = 'lex_atlantis_imperium_slots_v2';
+          const raw = localStorage.getItem(key);
+          if (!raw) return 'no archive';
+          const archive = JSON.parse(raw);
+          const campaign = archive?.autosave?.payload?.campaign;
+          if (!campaign) return 'no autosave campaign';
+          const petId = campaign.activePetId || campaign.pets?.find((p) => p.tamed)?.id;
+          if (!petId) return 'no active pet';
+          const pet = campaign.pets?.find((p) => p.id === petId);
+          const fighterKey = `beast:${petId}`;
+          campaign.arenaCareers = {
+            ...(campaign.arenaCareers || {}),
+            [fighterKey]: {
+              fighterKey,
+              name: pet?.name || 'Brutus',
+              bouts: 6,
+              wins: 5,
+              currentStreak: 3,
+              bestStreak: 3,
+              lastBoutCycle: Number.isFinite(campaign.cycle) ? campaign.cycle : 1,
+            },
+          };
+          localStorage.setItem(key, JSON.stringify(archive));
+          return 'ok';
+        });
+        if (seeded !== 'ok') await sleep(200);
+      }
+      assert.equal(seeded, 'ok', `LA-34: the career must be seeded into the autosave (got: ${seeded})`);
+
+      await loadAutosaveThroughSaveDialog(driver, 'LA-34');
+      await sleep(250);
+      await dismissTransientModals(driver);
+
+      await driver.clickNavTab(/^(Polity|Vetting.*)$/i);
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-roll-of-honour"]')),
+        5000,
+        40,
+        'LA-34: the Roll of Honour panel did not render'
+      );
+      const honour = await driver.cdp.evaluate(() => {
+        const board = document.querySelector('[data-testid="arena-roll-of-honour"]');
+        const chip = document.querySelector('[data-testid^="arena-career-beast:"]');
+        return {
+          text: (board?.textContent || '').replace(/\s+/g, ' ').trim(),
+          chip: (chip?.textContent || '').replace(/\s+/g, ' ').trim(),
+        };
+      });
+      assert.ok(
+        honour.text.includes("Crowd's Own") || honour.text.includes('the Crowd'),
+        `LA-34: the Roll of Honour should show the Crowd's Own byname (got: ${honour.text.slice(0, 180)})`
+      );
+      assert.ok(
+        honour.chip.includes('5W/6B'),
+        `LA-34: the career chip should show 5W/6B (got: ${honour.chip.slice(0, 120)})`
+      );
+
+      await driver.clickSelector('[data-testid="arena-gladiator-games-btn"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-fighter-rail"]')),
+        9000,
+        40,
+        'LA-34: arena fighter rail did not render'
+      );
+      const rail = await driver.cdp.evaluate(() => {
+        const cards = Array.from(
+          document.querySelectorAll('[data-testid="arena-fighter-card"]')
+        ).map((el) => ({
+          unitId: el.getAttribute('data-unit-id') || '',
+          epithet: el.getAttribute('data-epithet') || '',
+          text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
+        }));
+        return {
+          cards,
+          epithetLine: Boolean(document.querySelector('[data-testid="arena-fighter-epithet"]')),
+        };
+      });
+      const titled = rail.cards.find((card) => card.epithet === 'crowd_own');
+      assert.ok(
+        titled,
+        `LA-34: a fighter card should carry data-epithet="crowd_own" (${JSON.stringify(rail.cards.map((c) => [c.unitId, c.epithet]))})`
+      );
+      assert.ok(
+        /Crowd's Own/i.test(titled.text),
+        `LA-34: the titled card should show the byname (got: ${titled.text})`
+      );
+      assert.equal(rail.epithetLine, true, 'LA-34: the arena-fighter-epithet line should mount');
+
+      await driver.clearErrorsAndAssertClean('LA-34');
+    },
+  });
 }

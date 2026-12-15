@@ -17,6 +17,7 @@ import { ARENA_BOUT_LEDGER_CAP } from './arenaCareer';
 import { recordArenaSeasonBout, stepArenaSeason } from './arenaSeason';
 import { applyArenaDiplomacy } from './arenaDiplomacy';
 import { applyArenaWounds, tickArenaWounds } from './arenaWounds';
+import { recordArenaCareers } from './arenaHonour';
 import { crowdDemandPayout } from './crowdDemand';
 import { stepFamilyLife } from './familyLifeEngine';
 import { createEmptyLivingWorld, ensureLivingWorld, worldPairKey } from './livingWorld/model';
@@ -3245,9 +3246,11 @@ function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome):
   // Wave 30: the sand remembers its victors — surviving roster fighters may
   // take a persistent wound home from the card.
   const withWounds = applyArenaWounds(settled, outcome);
+  // Wave 33: every arena card also writes the fighters' career ledger.
+  const withCareers = recordArenaCareers(withWounds, outcome);
   const withDiplomacy = outcome.spectacleGrade
-    ? applyArenaDiplomacy(withWounds, { victory: bout.victory, spectacle: bout.spectacle })
-    : withWounds;
+    ? applyArenaDiplomacy(withCareers, { victory: bout.victory, spectacle: bout.spectacle })
+    : withCareers;
   return recordArenaSeasonBout(withDiplomacy, outcome);
 }
 

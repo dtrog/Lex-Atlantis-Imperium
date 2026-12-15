@@ -373,6 +373,28 @@ Victory is not absolution. Every arena card reports the house roster that fought
 
 Save compatibility: `campaign.arenaWounds?: ArenaWound[]` is a new optional field; `saveSystem` normalizes it with `normalizeArenaWounds` (unknown wound ids drop out, a bad `healOnCycle` is repaired to at least `gainedCycle + 1`), and saves without it read as no wounds.
 
+### The Roll of Honour — arena careers & epithets (Wave 33)
+
+Wounds fade; careers remain. Every settled arena card reports its `arenaFighters` (`buildCombatOutcome`, Wave 30) and `applyArenaOutcomePost` feeds them to `recordArenaCareers` in `src/game/arenaHonour.ts`. Each report adds one bout; a fighter who wins (`victory && survived !== false`) adds a win and extends the streak, a fallen fighter or a defeat adds only the bout and resets the current streak, and the best streak keeps its high-water mark. A fighter counts once per outcome, `lastBoutCycle` is the settling cycle, and an outcome without an `arenaFighters` report (legacy) leaves careers untouched.
+
+Careers live in `campaign.arenaCareers?: Record<string, ArenaCareer>` keyed by loadout key (`beast:<id>`, `slave:<id>`, `child:<id>`, `spouse:<id>`, `ally:<id>`). `normalizeArenaCareers` drops corrupt entries, caps the map at `64` fighters, clamps `wins` to `bouts` and both streaks to `wins` (with `bestStreak >= currentStreak`), and repairs missing names.
+
+**Bynames.** Epithets are pure reads (`arenaEpithetsForFighter`, `arenaTitleForFighter`, `arenaTitleForUnit`) of the career, the fighter's current gear and any active wound; the first matching row wins:
+
+| Byname | Id | Earned by |
+| :--- | :--- | :--- |
+| **the Crowd's Own** | `crowd_own` | `5` arena victories |
+| **the Unbroken** | `unbroken` | a best win streak of `3` |
+| **the Veteran of the Sand** | `veteran` | `8` arena bouts |
+| **the Shamed** | `shamed` | currently wearing humiliation gear |
+| **the Laughing-Stock** | `jester` | currently wearing comical gear |
+| **the Scarred** | `scarred` | currently carrying an active arena wound |
+| **the Blooded** | `blooded` | at least `1` arena victory |
+
+The first match in that order is the byname; a fighter with no career, no comedic gear and no wound has none (the Roll of Honour still lists its bouts). This is separate from the record-wide title ladder in `arenaCareer.ts`.
+
+**On screen.** The arena fighter rail carries `data-epithet="<id>"` and an italic byname line (`arena-fighter-epithet`, e.g. *the Crowd's Own*) beneath the fighter's name. The Arena Armory's **Roll of Honour — Arena Careers** panel (`arena-roll-of-honour`) lists the top `5` careers by wins, then best streak, then bouts (`arena-career-<fighterKey>`: name, byname, `W/B`, best streak); with no careers it says *No bouts recorded. The sand is waiting.* `arenaLegendBoard` is the same pure ranking.
+
 ![The Imperial Menagerie — War-Stock Behind Iron](../src/assets/images/lore_menagerie.jpg)
 
 ---

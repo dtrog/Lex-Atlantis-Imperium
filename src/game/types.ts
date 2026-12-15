@@ -653,6 +653,17 @@ export interface ArenaFighterReport {
   survived: boolean;
 }
 
+/** Wave 33 — a fighter's persistent arena career (the Roll of Honour). */
+export interface ArenaCareer {
+  fighterKey: string;
+  name: string;
+  bouts: number;
+  wins: number;
+  currentStreak: number;
+  bestStreak: number;
+  lastBoutCycle: number;
+}
+
 /** A snapshot of an eligible fighter, reduced to what the arena needs. */
 export interface ArenaFighter {
   /** Stable key: `${kind}:${id}` (a spouse uses their agent id). */
@@ -899,6 +910,8 @@ export interface RaceEvent {
   hazards?: RaceHazard[];
   /** One-line obituaries for racers removed by cruelty or hazards. */
   eulogies?: string[];
+  /** The epithet the crowd chants at the sovereign, if earned. */
+  crowdChant?: string;
 }
 
 export interface RaceRecord {
@@ -3078,6 +3091,8 @@ export interface CampaignState {
   arenaWeaponLoadouts?: Record<string, ArenaWeaponId>;
   /** Wave 30 — persistent arena wounds carried by the roster. */
   arenaWounds?: ArenaWound[];
+  /** Wave 33 — per-fighter arena careers, keyed by loadout key (`beast:<id>`…). */
+  arenaCareers?: Record<string, ArenaCareer>;
   /** Lifetime arena performance and crowd popularity. */
   arenaRecord?: ArenaRecord;
   /**

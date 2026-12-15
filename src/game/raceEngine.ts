@@ -28,7 +28,7 @@ import type {
 import { getImperatorMood } from './imperatorTemperament';
 import { beastAppearance, consumeSentient, hashString } from './beastLabEngine';
 import { arenaWeaponForFighter, isHybridBeast } from './arenaGear';
-import { recordDeed } from './deedsEngine';
+import { computeBrands, recordDeed } from './deedsEngine';
 import { recordRemains } from './undertakerEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -475,6 +475,7 @@ export function startRace(
     starvingHellhound: unleashHellhound,
     hazards: unleashHellhound ? [HAZARD_DEFS.hellhound] : [],
     bets: [],
+    crowdChant: computeBrands(campaign)[0],
   };
 
   return {
@@ -1113,6 +1114,11 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
   });
   const betPayout = bets.reduce((sum, b) => sum + b.payout, 0);
 
+  const existingEulogies = race.eulogies ?? [];
+  const hazardDeaths = entrants.filter(
+    (e) => e.alive === false && !existingEulogies.some((line) => line.startsWith(e.name + ','))
+  );
+  const eulogies = [...existingEulogies, ...hazardDeaths.map((e) => eulogyFor(e.name, e.kind, campaign.cycle))];
   const resolved: RaceEvent = {
     ...race,
     status: 'resolved',
@@ -1124,6 +1130,7 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
     imperatorScore,
     imperatorReaction,
     bets,
+    eulogies: eulogies.length > 0 ? eulogies : undefined,
   };
   const playerName = playerEntrant?.name ?? 'Your racer';
   const betNote = betPayout > 0 ? ' Bets paid ' + betPayout + ' DA.' : '';
