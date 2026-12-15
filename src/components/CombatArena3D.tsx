@@ -79,6 +79,7 @@ import { arenaGearWeaponKind, arenaWeaponForUnit } from '../game/arenaGear';
 import { attachArenaGear } from './scene3d/arenaGearProps';
 import { arenaWoundEffectLabel, arenaWoundForUnit } from '../game/arenaWounds';
 import { arenaTitleForUnit } from '../game/arenaHonour';
+import { arenaRivalTitleForName } from '../game/arenaFoes';
 import { attachArenaWound } from './scene3d/arenaWoundProps';
 import {
   ARENA_SHOW_LIVE_BET_OPEN_CAP,
@@ -4387,6 +4388,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                 const railGear = arenaWeaponForUnit(campaign, unit.id);
                 const railWound = arenaWoundForUnit(campaign, unit.id);
                 const railTitle = arenaTitleForUnit(campaign, unit.id);
+                const rivalTitle =
+                  unit.faction === 'enemy' ? arenaRivalTitleForName(campaign, unit.name) : null;
                 const weaponLabel =
                   railGear?.name ??
                   fighterState?.weaponLabel ??
@@ -4411,7 +4414,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     data-weapon={weaponLabel}
                     data-gear={railGear?.id ?? 'none'}
                     data-wound={railWound?.wound.woundId ?? 'none'}
-                    data-epithet={railTitle?.id ?? 'none'}
+                    data-epithet={railTitle?.id ?? rivalTitle?.id ?? 'none'}
                     className={`shrink-0 w-[170px] rounded border px-2 py-1.5 ${sideRing} ${
                       fallen ? 'opacity-60' : ''
                     }`}
@@ -4438,6 +4441,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                             className="font-display text-[9px] italic text-[#C89B54] truncate"
                           >
                             {railTitle.label}
+                          </div>
+                        )}
+                        {rivalTitle && (
+                          <div
+                            data-testid="arena-rival-epithet"
+                            className="font-display text-[9px] italic text-[#E08A8A] truncate"
+                          >
+                            {rivalTitle.label}
                           </div>
                         )}
                         <div className="font-mono-num text-[9px] text-[#A39887] truncate">

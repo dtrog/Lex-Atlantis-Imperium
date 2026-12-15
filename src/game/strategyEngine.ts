@@ -18,6 +18,7 @@ import { recordArenaSeasonBout, stepArenaSeason } from './arenaSeason';
 import { applyArenaDiplomacy } from './arenaDiplomacy';
 import { applyArenaWounds, tickArenaWounds } from './arenaWounds';
 import { recordArenaCareers } from './arenaHonour';
+import { recordArenaRivals } from './arenaFoes';
 import { crowdDemandPayout } from './crowdDemand';
 import { stepFamilyLife } from './familyLifeEngine';
 import { createEmptyLivingWorld, ensureLivingWorld, worldPairKey } from './livingWorld/model';
@@ -3248,9 +3249,11 @@ function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome):
   const withWounds = applyArenaWounds(settled, outcome);
   // Wave 33: every arena card also writes the fighters' career ledger.
   const withCareers = recordArenaCareers(withWounds, outcome);
+  // Wave 36: the enemy champions on the card are remembered in the Rivals' Dossier.
+  const withRivals = recordArenaRivals(withCareers, outcome);
   const withDiplomacy = outcome.spectacleGrade
-    ? applyArenaDiplomacy(withCareers, { victory: bout.victory, spectacle: bout.spectacle })
-    : withCareers;
+    ? applyArenaDiplomacy(withRivals, { victory: bout.victory, spectacle: bout.spectacle })
+    : withRivals;
   return recordArenaSeasonBout(withDiplomacy, outcome);
 }
 

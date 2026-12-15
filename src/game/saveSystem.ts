@@ -7,6 +7,7 @@ import { normalizeArenaRecord } from './arenaCircuitEngine';
 import { normalizeArenaSeason } from './arenaSeason';
 import { normalizeArenaWounds } from './arenaWounds';
 import { normalizeArenaCareers } from './arenaHonour';
+import { normalizeArenaRivals } from './arenaFoes';
 import { normalizeLivingWorld } from './livingWorld/model';
 import { INITIAL_NATIONS, RESOURCE_META } from './data';
 import { DAMNATIO_MAX_RECORDS } from './damnatioEngine';
@@ -1023,6 +1024,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   arenaWeaponLoadouts: (value) => (isRawRecord(value) ? value : {}),
   arenaWounds: (value) => normalizeArenaWounds(value),
   arenaCareers: (value) => normalizeArenaCareers(value),
+  arenaRivals: (value) => normalizeArenaRivals(value),
   arenaRecord: (value) => normalizeArenaRecord(isRawRecord(value) ? (value as unknown as ArenaRecord) : null),
   // Wave 6: the season engine owns the total, idempotent repair of its state.
   arenaSeason: (value) => normalizeArenaSeason(value),

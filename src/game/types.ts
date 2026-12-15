@@ -664,6 +664,20 @@ export interface ArenaCareer {
   lastBoutCycle: number;
 }
 
+/** Wave 36 — a named enemy champion's record against the house. */
+export interface ArenaRivalRecord {
+  foeKey: string;
+  name: string;
+  bouts: number;
+  /** Bouts the rival won (the house lost). */
+  wins: number;
+  /** Bouts the rival lost (it fell to the house). */
+  losses: number;
+  currentStreak: number;
+  bestStreak: number;
+  lastBoutCycle: number;
+}
+
 /** A snapshot of an eligible fighter, reduced to what the arena needs. */
 export interface ArenaFighter {
   /** Stable key: `${kind}:${id}` (a spouse uses their agent id). */
@@ -2248,6 +2262,8 @@ export interface CombatOutcome {
   gear?: CombatGearSummary;
   /** Wave 30 — the house roster who fought an arena card, for scar settlement. */
   arenaFighters?: ArenaFighterReport[];
+  /** Wave 36 — the enemy champions who fought an arena card, for the Rivals' Dossier. */
+  arenaFoes?: ArenaFighterReport[];
   /** Ludus Magni card metadata (Wave 6); absent on legacy/non-season cards. */
   arenaOpponent?: ArenaOpponent;
   arenaStipulation?: ArenaStipulationId;
@@ -3102,6 +3118,8 @@ export interface CampaignState {
   arenaWounds?: ArenaWound[];
   /** Wave 33 — per-fighter arena careers, keyed by loadout key (`beast:<id>`…). */
   arenaCareers?: Record<string, ArenaCareer>;
+  /** Wave 36 — named enemy champions the house has faced (keyed by `foe:<slug>`). */
+  arenaRivals?: Record<string, ArenaRivalRecord>;
   /** Lifetime arena performance and crowd popularity. */
   arenaRecord?: ArenaRecord;
   /**

@@ -1,22 +1,22 @@
 {
-  "timestamp": "2026-12-15T17:11:43.384Z",
+  "timestamp": "2026-12-15T17:14:52.575Z",
   "swiftshader": true,
-  "totalDurationMs": 79715,
+  "totalDurationMs": 29742,
   "total": 1,
-  "passed": 0,
-  "failed": 1,
+  "passed": 1,
+  "failed": 0,
   "byTier": {
     "Tier 1": {
       "total": 1,
-      "passed": 0,
-      "failed": 1
+      "passed": 1,
+      "failed": 0
     }
   },
   "byTrack": {
     "living_arena": {
       "total": 1,
-      "passed": 0,
-      "failed": 1
+      "passed": 1,
+      "failed": 0
     }
   },
   "results": [
@@ -26,9 +26,9 @@
       "feature": "LA",
       "track": "living_arena",
       "name": "Wave 34: the Chemist and Eugenicist subject ledgers show the selected slave’s exact stats, health, dose/tier and state, and all five offices preview the next docket while collapsed",
-      "status": "failed",
-      "durationMs": 76176,
-      "error": "LA-36: the held Chemist card did not show its subject ledger: condition not met; last={\"cards\":[{\"id\":\"eugenicist\",\"exists\":true,\"held\":\"true\",\"expanded\":\"true\",\"bodyHidden\":false,\"bodyRects\":1,\"ledger\":{\"text\":\"MGT 9 · AGI 4 · INT 11 · CHA 6 · CUN 7 · RES 8health 61Splice tier 2/3\",\"statsText\":\"MGT 9 · AGI 4 · INT 11 · CHA 6 · CUN 7 · RES 8\",\"rects\":1,\"visible\":true,\"inBody\":true,\"insideCard\":true},\"ledgerInCard\":1,\"next\":{\"text\":\"Next docket · Oracle Strain\",\"protocol\":\"oracle\",\"tag\":\"P\",\"rects\":1,\"visible\":true,\"inBody\":false,\"inHidden\":false,\"display\":\"block\",\"visibility\":\"visible\"},\"nextCount\":1,\"purseMarked\":[\"office-practice-purse-eugenicist-venator\"],\"protocolButtons\":[{\"protocol\":\"legion\",\"testid\":\"office-practice-eugenicist-legion\"},{\"protocol\":\"venator\",\"testid\":\"office-practice-eugenicist-venator\"},{\"protocol\":\"oracle\",\"testid\":\"office-practice-eugenicist-oracle\"}],\"select\":{\"value\":\"e2e_wave34_chemist_a\",\"options\":[{\"value\":\"e2e_wave34_chemist_a\",\"text\":\"Drusa (E2E Chemist) — Splice tier 2 · health 61\"},{\"value\":\"e2e_wave34_chemist_b\",\"text\":\"Tiro (E2E Chemist) — Splice tier 0 · health 74\"}]}},{\"id\":\"chemist\",\"exists\":true,\"held\":\"false\",\"expanded\":\"false\",\"bodyHidden\":true,\"bodyRects\":0,\"ledger\":{\"text\":\"MGT 9 · AGI 4 · INT 11 · CHA 6 · CUN 7 · RES 8health 61Dose 1/2Serene — +8 shield\",\"statsText\":\"MGT 9 · AGI 4 · INT 11 · CHA 6 · CUN 7 · RES 8\",\"rects\":0,\"visible\":false,\"inBody\":true,\"insideCard\":true},\"ledgerInCard\":1,\"next\":{\"text\":\"Next docket · Clarity Tonic\",\"protocol\":\"clarity\",\"tag\":\"P\",\"rects\":1,\"visible\":true,\"inBody\":false,\"inHidden\":false,\"display\":\"block\",\"visibility\":\"visible\"},\"nextCount\":1,\"purseMarked\":[\"office-practice-purse-chemist-serenity\"],\"protocolButtons\":[{\"protocol\":\"fury\",\"testid\":\"office-practice-chemist-fury\"},{\"protocol\":\"serenity\",\"testid\":\"office-practice-chemist-serenity\"},{\"protocol\":\"clarity\",\"testid\":\"off"
+      "status": "passed",
+      "durationMs": 26931,
+      "error": null
     }
   ]
 }

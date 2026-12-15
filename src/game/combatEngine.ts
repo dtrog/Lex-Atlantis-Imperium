@@ -14,6 +14,7 @@ import {
   arenaGearSummaryForCombat,
   arenaWeaponForFighter,
 } from './arenaGear';
+import { arenaRivalBoonForName, arenaRivalKeyForName } from './arenaFoes';
 import { circuitPurseBonus } from './arenaCircuitEngine';
 import { createCrowdDemand, evaluateCrowdDemand } from './crowdDemand';
 import {
@@ -2082,6 +2083,19 @@ export function createCombatEncounter(
     }
   }
 
+  // Wave 36 — named rival champions carry their byname's boon onto the sand.
+  const isArenaEncounter =
+    missionType === 'gladiator_games' || isSpectator || Boolean(options?.spectatorBout);
+  if (isArenaEncounter) {
+    for (const foe of enemies) {
+      const rivalBoon = arenaRivalBoonForName(campaign, foe.name);
+      if (rivalBoon.attack !== 0) foe.attack = Math.max(1, foe.attack + rivalBoon.attack);
+      if (rivalBoon.maxHp !== 0) {
+        foe.maxHp = Math.max(1, foe.maxHp + rivalBoon.maxHp);
+        foe.hp = Math.max(1, foe.hp + rivalBoon.maxHp);
+      }
+    }
+  }
   const allUnits = computeEnemyIntents([...alliedUnits, ...enemies], tiles);
   const overwatchCharges = deployedSwarm ? 2 : stationedSwarm ? 1 : 0;
 
@@ -3207,6 +3221,24 @@ export function buildCombatOutcome(state: CombatState, campaign: CampaignState):
       });
     }
   }
+  // Wave 36 — the enemy champions on the card, for the Rivals' Dossier.
+  const arenaFoes: Array<{
+    fighterKey: string;
+    unitId: string;
+    name: string;
+    survived: boolean;
+  }> = [];
+  if (isArena) {
+    for (const unit of Array.isArray(state.units) ? state.units : []) {
+      if (!unit || unit.faction !== 'enemy') continue;
+      arenaFoes.push({
+        fighterKey: arenaRivalKeyForName(unit.name),
+        unitId: unit.id,
+        name: unit.name,
+        survived: unit.hp > 0,
+      });
+    }
+  }
 
   return {
     victory,
@@ -3239,6 +3271,7 @@ export function buildCombatOutcome(state: CombatState, campaign: CampaignState):
         }
       : {}),
     ...(arenaFighters.length > 0 ? { arenaFighters } : {}),
+    ...(arenaFoes.length > 0 ? { arenaFoes } : {}),
     // Wave 6: the Ludus Magni card metadata rides with the outcome so
     // settlement (still only in strategyEngine) can record the season bout.
     ...(state.arenaOpponent ? { arenaOpponent: state.arenaOpponent } : {}),

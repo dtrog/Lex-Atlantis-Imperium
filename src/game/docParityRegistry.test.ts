@@ -101,6 +101,16 @@ import { createCrowd } from './crowdMoodEngine';
 import { gradeBout } from './spectacleGrade';
 import { getFighterCombatStats } from './fighterProgression';
 import {
+  ARENA_RIVAL_TITLES,
+  arenaRivalBoard,
+  arenaRivalBoonForName,
+  arenaRivalKeyForName,
+  arenaRivalTitleForName,
+  getArenaRivalBoon,
+  normalizeArenaRivals,
+  recordArenaRivals,
+} from './arenaFoes';
+import {
   ARENA_DIPLOMACY_DELTAS,
   ARENA_DIPLOMACY_TRIUMPH_SPECTACLE,
   ARENA_DIPLOMACY_WIN_SPECTACLE,
@@ -136,7 +146,7 @@ import {
   applyArenaStipulation,
   arenaStipulationStipend,
 } from './arenaStipulations';
-import { LUDI_ASYLI_FIGHTER_BASE, createCombatEncounter } from './combatEngine';
+import { LUDI_ASYLI_FIGHTER_BASE, buildCombatOutcome, createCombatEncounter } from './combatEngine';
 import { conductSlaveRaid, createInitialCampaign } from './strategyEngine';
 import { normalizeCampaign } from './saveSystem';
 import { beastPower } from './beastArenaEngine';
@@ -6809,7 +6819,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.ok(shifts.every((shift) => shift.delta === 6));
     assert.match(
       source('src/game/strategyEngine.ts'),
-      /const withWounds = applyArenaWounds\(settled, outcome\);[\s\S]{0,260}const withCareers = recordArenaCareers\(withWounds, outcome\);[\s\S]{0,140}outcome\.spectacleGrade\s*\?\s*applyArenaDiplomacy\(withCareers, \{ victory: bout\.victory, spectacle: bout\.spectacle \}\)\s*:\s*withCareers/,
+      /const withWounds = applyArenaWounds\(settled, outcome\);[\s\S]{0,280}const withCareers = recordArenaCareers\(withWounds, outcome\);[\s\S]{0,220}const withRivals = recordArenaRivals\(withCareers, outcome\);[\s\S]{0,140}outcome\.spectacleGrade\s*\?\s*applyArenaDiplomacy\(withRivals, \{ victory: bout\.victory, spectacle: bout\.spectacle \}\)\s*:\s*withRivals/,
       'only graded arena outcomes move the relation ledger'
     );
     assert.match(doc, /The World in the Stands — arena diplomacy/, 'the arena guide owns the diplomacy table');
@@ -7093,7 +7103,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
 
     assert.match(source('src/game/strategyEngine.ts'), /recordArenaCareers\(withWounds, outcome\)/);
     assert.match(source('src/game/saveSystem.ts'), /arenaCareers: \(value\) => normalizeArenaCareers\(value\)/);
-    assert.match(source('src/components/CombatArena3D.tsx'), /data-epithet=\{railTitle\?\.id \?\? 'none'\}/);
+    assert.match(source('src/components/CombatArena3D.tsx'), /data-epithet=\{railTitle\?\.id \?\? rivalTitle\?\.id \?\? 'none'\}/);
     assert.match(source('src/components/CombatArena3D.tsx'), /data-testid="arena-fighter-epithet"/);
     assert.match(source('src/components/CombatArena3D.tsx'), /arenaTitleForUnit\(campaign, unit\.id\)/);
     assert.match(source('src/components/PolityView.tsx'), /data-testid="arena-roll-of-honour"/);
@@ -7208,6 +7218,96 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(source('src/game/crowdMoodEngine.ts'), /Math\.min\(8, boons\.bloodlust\)/);
     assert.match(source('src/components/PolityView.tsx'), /data-testid=\{`arena-boon-\$\{career\.fighterKey\}`\}/);
     assert.match(doc, /\*\*Bynames with teeth \(Wave 35\)\.\*\*/);
+  },
+  'arena-rivals-dossier': (doc) => {
+    const base = createInitialCampaign({
+      name: 'Valerius Corvus',
+      gender: 'male',
+      roleId: 'arbitrator',
+      companionId: 'sentinel',
+      sigilId: 'aquila',
+      traitIds: ['silver_tongued', 'ascetic_jurist'],
+    });
+    const murmillo = 'Murmillo Arena Champion';
+    const murmilloKey = arenaRivalKeyForName(murmillo);
+    assert.equal(murmilloKey, 'foe:murmillo-arena-champion');
+    assert.equal(arenaRivalKeyForName('Retiarius Trident-Master'), 'foe:retiarius-trident-master');
+    assert.equal(arenaRivalKeyForName('Caspian Arena Lion'), 'foe:caspian-arena-lion');
+    assert.deepEqual(ARENA_RIVAL_TITLES.map((t) => t.id), [
+      'scourge',
+      'house_breaker',
+      'unfallen',
+      'blooded',
+      'fallen',
+    ]);
+    assert.deepEqual(getArenaRivalBoon('scourge'), { attack: 3, maxHp: 0 });
+    assert.deepEqual(getArenaRivalBoon('house_breaker'), { attack: 2, maxHp: 0 });
+    assert.deepEqual(getArenaRivalBoon('unfallen'), { attack: 0, maxHp: 4 });
+    assert.deepEqual(getArenaRivalBoon('blooded'), { attack: 1, maxHp: 0 });
+    assert.deepEqual(getArenaRivalBoon('fallen'), { attack: 0, maxHp: 0 });
+
+    let campaign = base;
+    for (let i = 0; i < 5; i += 1) {
+      campaign = recordArenaRivals(
+        { ...campaign, cycle: base.cycle + i },
+        {
+          victory: false,
+          arenaFoes: [{ fighterKey: murmilloKey, unitId: 'enemy_murmillo', name: murmillo, survived: true }],
+        } as never
+      );
+    }
+    assert.equal(campaign.arenaRivals?.[murmilloKey].wins, 5);
+    assert.equal(arenaRivalTitleForName(campaign, murmillo)?.id, 'scourge');
+    assert.deepEqual(arenaRivalBoonForName(campaign, murmillo), { attack: 3, maxHp: 0 });
+
+    const plainCombat = createCombatEncounter(base.nations[0], 'gladiator_games', base);
+    const rivalCombat = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
+    const plainMurmillo = plainCombat.units.find((u) => u.name === murmillo)!;
+    const rivalMurmillo = rivalCombat.units.find((u) => u.name === murmillo)!;
+    assert.equal(rivalMurmillo.attack, plainMurmillo.attack + 3, 'the Scourge boon reaches the enemy unit');
+    assert.equal(plainCombat.units.find((u) => u.name === murmillo)?.attack, plainMurmillo.attack, 'the catalog stays fresh');
+
+    const board = arenaRivalBoard(campaign);
+    assert.equal(board[0].record.foeKey, murmilloKey);
+    assert.equal(board[0].title?.id, 'scourge');
+    const bad = normalizeArenaRivals({
+      [murmilloKey]: {
+        foeKey: murmilloKey,
+        name: murmillo,
+        bouts: 1,
+        wins: 9,
+        losses: 9,
+        currentStreak: 9,
+        bestStreak: 9,
+        lastBoutCycle: 1,
+      },
+    });
+    assert.equal(bad[murmilloKey].wins, 1, 'wins clamp to bouts');
+    assert.equal(bad[murmilloKey].losses, 0);
+
+    const settledOutcome = buildCombatOutcome(
+      {
+        ...plainCombat,
+        phase: 'victory',
+        units: plainCombat.units.map((u) => (u.faction === 'enemy' ? { ...u, hp: 0 } : u)),
+      },
+      base
+    );
+    assert.ok((settledOutcome.arenaFoes?.length ?? 0) > 0, 'the outcome reports the foes');
+    assert.ok(settledOutcome.arenaFoes?.every((f) => f.survived === false));
+
+    assert.match(source('src/game/combatEngine.ts'), /arenaRivalBoonForName\(campaign, foe\.name\)/);
+    assert.match(source('src/game/combatEngine.ts'), /arenaRivalKeyForName\(unit\.name\)/);
+    assert.match(source('src/game/strategyEngine.ts'), /recordArenaRivals\(withCareers, outcome\)/);
+    assert.match(source('src/game/saveSystem.ts'), /arenaRivals: \(value\) => normalizeArenaRivals\(value\)/);
+    assert.match(source('src/components/CombatArena3D.tsx'), /data-epithet=\{railTitle\?\.id \?\? rivalTitle\?\.id \?\? 'none'\}/);
+    assert.match(source('src/components/CombatArena3D.tsx'), /data-testid="arena-rival-epithet"/);
+    assert.match(source('src/components/CombatArena3D.tsx'), /arenaRivalTitleForName\(campaign, unit\.name\)/);
+    assert.match(source('src/components/PolityView.tsx'), /data-testid="arena-rivals"/);
+    assert.match(source('src/components/PolityView.tsx'), /arena-rival-\$\{record\.foeKey\}/);
+    assert.match(source('src/game/arenaFoes.ts'), /ARENA_RIVAL_LIMIT = 64/);
+    assert.match(doc, /### The Rivals' Dossier — named champions of the sand \(Wave 36\)/);
+    assert.ok(doc.includes("| **the Scourge of the House** | `scourge` | `5` wins against the house |"));
   },
 
   'arena-crowd-arms': (doc) => {

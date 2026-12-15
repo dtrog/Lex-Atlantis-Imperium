@@ -92,6 +92,7 @@ import {
   arenaEpithetBoonLabel,
   arenaLegendBoard,
 } from '../game/arenaHonour';
+import { arenaRivalBoard } from '../game/arenaFoes';
 import { getArenaCircuitRank, nextCircuitRank } from '../game/arenaCircuitEngine';
 import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
@@ -5435,6 +5436,41 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       {board.length === 0 && (
                         <span className="font-mono-num text-[9px] text-[#8E8476]">
                           No bouts recorded. The sand is waiting.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+              {/* Wave 36 — Rivals' Dossier: named enemy champions & their records. */}
+              {(() => {
+                const rivals = arenaRivalBoard(campaign);
+                return (
+                  <div
+                    data-testid="arena-rivals"
+                    className="rounded border border-[#3A2A2A] bg-[#120D0F] px-2 py-1.5 space-y-1"
+                  >
+                    <span className="font-mono-num text-[9px] uppercase tracking-widest text-[#C08A8A]">
+                      Rivals&apos; Dossier — Champions of the Sand
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {rivals.map(({ record, title }) => (
+                        <span
+                          key={record.foeKey}
+                          data-testid={`arena-rival-${record.foeKey}`}
+                          title={title?.description ?? 'No byname yet.'}
+                          className="inline-flex items-center gap-1 rounded border border-[#4A3030] bg-[#1A1012] px-1.5 py-0.5 font-mono-num text-[9px] text-[#E0BABA]"
+                        >
+                          <strong className="text-[#F5C8A0]">{record.name}</strong>
+                          {title && <span className="italic text-[#E08A8A]">· {title.label}</span>}
+                          <span className="text-[#A08A8A]">
+                            · {record.wins}W/{record.losses}L vs the house · best streak {record.bestStreak}
+                          </span>
+                        </span>
+                      ))}
+                      {rivals.length === 0 && (
+                        <span className="font-mono-num text-[9px] text-[#8E7A7A]">
+                          No rival champions recorded. The sand has not yet named an enemy.
                         </span>
                       )}
                     </div>

@@ -11605,7 +11605,7 @@ export function registerTests(register) {
           camp.energyStockpile = Math.max(Number(camp.energyStockpile) || 0, 100);
           camp.currentOfficeId = 'chemist';
           camp.unlockedOfficeIds = Array.from(
-            new Set([...(camp.unlockedOfficeIds || []), 'chemist', 'eugenicist'])
+            new Set([...(camp.unlockedOfficeIds || []), 'scientist', 'chemist'])
           );
           camp.slaves = [
             slave(a.id, a.name, statsA, 61, 1, 'serene', 2),
@@ -11690,10 +11690,11 @@ export function registerTests(register) {
               expanded: toggle?.getAttribute('aria-expanded') ?? null,
               bodyHidden: body ? Boolean(body.hidden) : null,
               bodyRects: body ? body.getClientRects().length : -1,
-              ledger: ledger
+                  ledger: ledger
                 ? {
                     text: textOf(ledger),
                     statsText: textOf(ledgerStats),
+                    spans: Array.from(ledger.children).map((el) => textOf(el)),
                     rects: ledgerRects.length,
                     visible: ledgerRects.length > 0,
                     inBody: Boolean(body?.contains(ledger)),
@@ -11811,8 +11812,8 @@ export function registerTests(register) {
         'LA-36: the Chemist stats line should read the exact seeded stat block'
       );
       assert.equal(
-        chem.ledger.text,
-        `${LINE_A} health 61 Dose 1/2 ${SERENE}`,
+        chem.ledger.spans.join(' | '),
+        `${LINE_A} | health 61 | Dose 1/2 | ${SERENE}`,
         'LA-36: the Chemist ledger should show the exact stats, health, dose and effective state label'
       );
       assert.deepEqual(
@@ -11876,8 +11877,8 @@ export function registerTests(register) {
         (s) => cardOf(s, 'chemist')?.expanded === 'true' && cardOf(s, 'chemist')?.ledger?.visible === true
       );
       assert.equal(
-        cardOf(reopened, 'chemist').ledger.text,
-        `${LINE_A} health 61 Dose 1/2 ${SERENE}`,
+        cardOf(reopened, 'chemist').ledger.spans.join(' | '),
+        `${LINE_A} | health 61 | Dose 1/2 | ${SERENE}`,
         'LA-36: reopening the Chemist card should restore the same ledger'
       );
 
@@ -11889,8 +11890,8 @@ export function registerTests(register) {
       );
       const chemB = cardOf(switched, 'chemist');
       assert.equal(
-        chemB.ledger.text,
-        `${LINE_B} health 74 Dose 2/2 ${FERAL}`,
+        chemB.ledger.spans.join(' | '),
+        `${LINE_B} | health 74 | Dose 2/2 | ${FERAL}`,
         'LA-36: switching the Chemist subject should update stats, health, dose and state together'
       );
       assert.equal(chemB.ledger.visible, true, 'LA-36: the updated Chemist ledger should stay visible');
@@ -11903,8 +11904,8 @@ export function registerTests(register) {
         (s) => cardOf(s, 'chemist').select?.value === A.id && cardOf(s, 'chemist').ledger.statsText === LINE_A
       );
       assert.equal(
-        cardOf(back, 'chemist').ledger.text,
-        `${LINE_A} health 61 Dose 1/2 ${SERENE}`,
+        cardOf(back, 'chemist').ledger.spans.join(' | '),
+        `${LINE_A} | health 61 | Dose 1/2 | ${SERENE}`,
         'LA-36: switching the Chemist subject back should restore the original ledger'
       );
 
@@ -11922,8 +11923,8 @@ export function registerTests(register) {
       assert.equal(eug.ledger.insideCard, true, 'LA-36: the Eugenicist ledger should stay inside the Eugenicist card');
       assert.equal(eug.ledger.statsText, LINE_A, 'LA-36: the Eugenicist stats line should read the exact seeded stat block');
       assert.equal(
-        eug.ledger.text,
-        `${LINE_A} health 61 Splice tier 2/3`,
+        eug.ledger.spans.join(' | '),
+        `${LINE_A} | health 61 | Splice tier 2/3`,
         'LA-36: the Eugenicist ledger should show stats, health and the splice tier'
       );
       assert.equal(eug.select.value, A.id, 'LA-36: the Eugenicist select should default to the first slave');
@@ -11935,13 +11936,13 @@ export function registerTests(register) {
       );
       const eugB = cardOf(eugSwitched, 'eugenicist');
       assert.equal(
-        eugB.ledger.text,
-        `${LINE_B} health 74 Splice tier 0/3`,
+        eugB.ledger.spans.join(' | '),
+        `${LINE_B} | health 74 | Splice tier 0/3`,
         'LA-36: switching the Eugenicist subject should update stats, health and tier together'
       );
       assert.equal(
-        cardOf(eugSwitched, 'chemist').ledger.text,
-        `${LINE_A} health 61 Dose 1/2 ${SERENE}`,
+        cardOf(eugSwitched, 'chemist').ledger.spans.join(' | '),
+        `${LINE_A} | health 61 | Dose 1/2 | ${SERENE}`,
         'LA-36: switching the Eugenicist subject must not disturb the Chemist ledger'
       );
 
@@ -12087,6 +12088,113 @@ export function registerTests(register) {
       await writeFile(shotPath, screenshot);
 
       await driver.clearErrorsAndAssertClean('LA-36');
+    },
+  });
+
+  register({
+    id: 'LA-37',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 36: a rival with five wins vs the house shows as the Scourge of the House in the Armory Rivals\' Dossier and on the enemy arena rail card',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+
+      let seeded = 'not seeded';
+      for (let attempt = 0; attempt < 25 && seeded !== 'ok'; attempt += 1) {
+        seeded = await driver.cdp.evaluate(() => {
+          const key = 'lex_atlantis_imperium_slots_v2';
+          const raw = localStorage.getItem(key);
+          if (!raw) return 'no archive';
+          const archive = JSON.parse(raw);
+          const campaign = archive?.autosave?.payload?.campaign;
+          if (!campaign) return 'no autosave campaign';
+          const foeKey = 'foe:murmillo-arena-champion';
+          const cycle = Number.isFinite(campaign.cycle) ? campaign.cycle : 1;
+          campaign.arenaRivals = {
+            ...(campaign.arenaRivals || {}),
+            [foeKey]: {
+              foeKey,
+              name: 'Murmillo Arena Champion',
+              bouts: 5,
+              wins: 5,
+              losses: 0,
+              currentStreak: 5,
+              bestStreak: 5,
+              lastBoutCycle: cycle,
+            },
+          };
+          localStorage.setItem(key, JSON.stringify(archive));
+          return 'ok';
+        });
+        if (seeded !== 'ok') await sleep(200);
+      }
+      assert.equal(seeded, 'ok', `LA-37: the rival record must be seeded into the autosave (got: ${seeded})`);
+
+      await loadAutosaveThroughSaveDialog(driver, 'LA-37');
+      await sleep(250);
+      await dismissTransientModals(driver);
+
+      await driver.clickNavTab(/^(Polity|Vetting.*)$/i);
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-rivals"]')),
+        5000,
+        40,
+        'LA-37: the Rivals\' Dossier panel did not render'
+      );
+      const dossier = await driver.cdp.evaluate(() => {
+        const panel = document.querySelector('[data-testid="arena-rivals"]');
+        const chip = document.querySelector('[data-testid^="arena-rival-foe:"]');
+        return {
+          text: (panel?.textContent || '').replace(/\s+/g, ' ').trim(),
+          chip: (chip?.textContent || '').replace(/\s+/g, ' ').trim(),
+        };
+      });
+      assert.ok(
+        dossier.text.includes('Scourge of the House'),
+        `LA-37: the dossier should name the Scourge of the House (got: ${dossier.text.slice(0, 180)})`
+      );
+      assert.ok(
+        dossier.chip.includes('5W/0L'),
+        `LA-37: the rival chip should show 5W/0L against the house (got: ${dossier.chip.slice(0, 140)})`
+      );
+
+      await driver.clickSelector('[data-testid="arena-gladiator-games-btn"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-fighter-rail"]')),
+        9000,
+        40,
+        'LA-37: arena fighter rail did not render'
+      );
+      const rail = await driver.cdp.evaluate(() => {
+        const cards = Array.from(
+          document.querySelectorAll('[data-testid="arena-fighter-card"]')
+        ).map((el) => ({
+          side: el.getAttribute('data-side') || '',
+          epithet: el.getAttribute('data-epithet') || '',
+          text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
+        }));
+        return {
+          cards,
+          rivalLine: Boolean(document.querySelector('[data-testid="arena-rival-epithet"]')),
+        };
+      });
+      const titled = rail.cards.find(
+        (card) => card.side === 'enemy' && card.epithet === 'scourge'
+      );
+      assert.ok(
+        titled,
+        `LA-37: an enemy card should carry data-epithet="scourge" (${JSON.stringify(rail.cards.map((c) => [c.side, c.epithet]))})`
+      );
+      assert.ok(
+        /Scourge of the House/i.test(titled.text),
+        `LA-37: the enemy card should show the rival byname (got: ${titled.text})`
+      );
+      assert.equal(rail.rivalLine, true, 'LA-37: the arena-rival-epithet line should mount');
+
+      await driver.clearErrorsAndAssertClean('LA-37');
     },
   });
 }

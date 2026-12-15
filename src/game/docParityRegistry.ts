@@ -2442,6 +2442,28 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     note: 'Wave 35 bynames with teeth: only the fighter\'s current (highest-priority) byname grants its boon. crowd_own +3 spectacle/+6 fervor; unbroken +2 attack; veteran +4 maxHp/+2 fervor; shamed +4 spectacle/+3 bloodlust; jester +2 spectacle/+4 fervor; scarred +1 attack/+2 spectacle/+2 fervor; blooded +1 attack/+1 spectacle. getFighterCombatStats adds attack/maxHp; gradeBout adds clamp(min(12, sum boons.spectacle), 0, 12) from fielded player units; createCrowd adds min(10, sum fervor) and min(8, sum bloodlust) on top of the gear seed; Armory displays the boon as arena-boon-<fighterKey>; no new save field.',
   },
   {
+    id: 'arena-rivals-dossier',
+    doc: 'docs/arena-breeding-gambling.md',
+    includes: [
+      '### The Rivals\' Dossier — named champions of the sand (Wave 36)',
+      '| **the Scourge of the House** | `scourge` | `5` wins against the house |',
+      '| **the House-Breaker** | `house_breaker` | `3` wins against the house |',
+      '| **the Unfallen** | `unfallen` | at least one bout and `0` losses |',
+      '| **the Blooded** | `blooded` | at least `1` win against the house |',
+      '| **the Fallen** | `fallen` | at least `1` loss to the house |',
+      '`foe:<slug>` from the unit name (`Murmillo Arena Champion` → `foe:murmillo-arena-champion`, `Retiarius Trident-Master`, `Caspian Arena Lion`)',
+      'a champion that survived a house victory is a no-decision (bout only)',
+      '`campaign.arenaRivals` save map is normalized by `normalizeArenaRivals`',
+      'the Scourge `+3` attack, the House-Breaker `+2` attack, the Unfallen `+4` max HP (and current HP), the Blooded `+1` attack, the Fallen none',
+      '`arena-rivals`',
+      '`arena-rival-<foeKey>`',
+      '`arena-rival-epithet`',
+      '`data-epithet`',
+    ],
+    owner: 'src/game/arenaFoes.ts',
+    note: 'Wave 36 Rivals\' Dossier: arenaFoes reports the enemy units; recordArenaRivals keeps per-foe records (foe:<slug>: murmillos, retiarius, caspian arena lion). bouts+1; rival wins when house lost & rival survived; losses when rival fell; survivor of a house win = no decision; currentStreak extends on win/resets on loss/kept on no-decision; bestStreak high-water; lastBoutCycle. Titles in priority: scourge (5 wins, +3 attack), house_breaker (3 wins, +2 attack), unfallen (bout with 0 losses, +4 maxHp/hp), blooded (1 win, +1 attack), fallen (1 loss, none). createCombatEncounter applies arenaRivalBoonForName to enemy units on arena encounters only. normalizeArenaRivals caps 64, clamps wins/losses within bouts and streaks to wins. arenaRivalBoard top 5 by wins/bestStreak/bouts; Armory arena-rivals panel with arena-rival-<foeKey>; rail enemy data-epithet + arena-rival-epithet line. Separate from the Ludus Magni arenaRivals.ts; optional arenaRivals save field.',
+  },
+  {
     id: 'race-favor-wave26',
     doc: 'docs/arena-breeding-gambling.md',
     includes: [
