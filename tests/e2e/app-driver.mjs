@@ -292,7 +292,9 @@ export class AppDriver {
         }
       })
       .catch(() => false);
-    if (!hasSavedCampaign) {
+    // Only a playing/autostart boot has a campaign to autosave; on the title
+    // screen no autosave exists by design, so do not wait for one there.
+    if (expectedState === 'playing' && !hasSavedCampaign) {
       await this.cdp.evaluate(() => window.dispatchEvent(new Event('pagehide'))).catch(() => {});
       await this.waitFor(
         () => Boolean(localStorage.getItem('lex_atlantis_imperium_slots_v2')),

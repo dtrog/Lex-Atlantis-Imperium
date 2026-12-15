@@ -46,7 +46,12 @@ import {
   BOX_SPOT_REACTION_PULSE,
 } from '../components/scene3d/arenaEnvironment';
 import { LUDI_ASYLI_FIGHTER_BASE, createCombatEncounter } from './combatEngine';
-import { applySubjectPsychologyToEncounter, previewPsychArenaStats } from './officePractices';
+import {
+  applySubjectPsychologyToEncounter,
+  previewChemistOutcome,
+  previewEugenicistOutcome,
+  previewPsychArenaStats,
+} from './officePractices';
 import { spectacleBuyMob } from './spectacleInterventions';
 import { WAGER_LIMITS } from './arenaWager';
 import type { CampaignState, CombatOutcome, CombatState, SpectatorBout } from './types';
@@ -1396,4 +1401,45 @@ test('the Wave 29 Asylum on the Sand paragraph in the arena guide matches the Lu
       `${state}: live application equals the preview`
     );
   }
+});
+
+test('the Wave 38 Before the Dose paragraph in the arena guide matches the Chemist/Eugenicist previews', () => {
+  const start = DOC.indexOf('**Before the Dose — Chemist & Eugenicist outcome previews (Wave 38).**');
+  assert.ok(start >= 0, 'the Wave 38 Before the Dose paragraph exists in the arena guide');
+  const lineEnd = DOC.indexOf('\n', start);
+  const section = DOC.slice(start, lineEnd < 0 ? undefined : lineEnd);
+  for (const token of [
+    '`previewChemistOutcome(subject, protocolId)`',
+    '`previewEugenicistOutcome(subject, protocolId)`',
+    '`CHEMIST_EFFECTS`',
+    '`EUGENICIST_EFFECTS`',
+    '`office-chemist-outcome-preview`',
+    '`Chemist outcome preview · Dose N/2`',
+    '`office-eugenicist-outcome-preview`',
+    '`Eugenicist outcome preview`',
+    '`stats fixed · only the condition shifts`',
+    '`tierBefore`',
+    '`tierAfter`',
+    '`office-subject-ledger-<office>`',
+    '`hidden={!open}`',
+    '`docs/office-practica.md`',
+    '§XVII',
+  ]) {
+    assert.ok(section.includes(token), `the Wave 38 arena paragraph includes ${JSON.stringify(token)}`);
+  }
+  // The paragraph's caps and baseline numbers come from the live helpers.
+  const baseline = { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 };
+  const fury = previewChemistOutcome({ stats: baseline, health: 80, chemistDoses: 0 }, 'fury');
+  assert.ok(fury);
+  assert.equal(fury.nextState, 'feral');
+  assert.equal(fury.healthAfter, 74);
+  const capped = previewChemistOutcome({ stats: baseline, health: 80, chemistDoses: 2 }, 'fury');
+  assert.ok(capped);
+  assert.equal(capped.capped, true);
+  assert.deepEqual(capped.statChanges, []);
+  const legion = previewEugenicistOutcome({ stats: baseline, health: 80, geneticTier: 0 }, 'legion');
+  assert.ok(legion);
+  assert.equal(legion.nextState, 'steady');
+  assert.equal(legion.healthAfter, 70);
+  assert.equal(legion.tierAfter, 1);
 });

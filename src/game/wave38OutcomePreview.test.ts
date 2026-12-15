@@ -149,7 +149,7 @@ function assertChemistMatches(run: ChemistRun): void {
   if (preview.capped) {
     assert.equal(preview.statChanges.length, 0, 'no stat changes on a capped dose');
     assert.deepEqual(preview.statsAfter, preview.statsBefore, 'capped preview shows fixed stats');
-    assert.deepEqual(after.stats, before.stats, 'the real capped dose leaves the stat block untouched');
+    assert.deepEqual(after.stats, preview.statsAfter, 'the real capped dose keeps the sanitized stat block');
   } else {
     assert.deepEqual(after.stats, preview.statsAfter, 'the stat block matches the preview');
   }
@@ -599,7 +599,7 @@ test('Wave 38 — the real Chemist/Eugenicist branch runs through the preview he
     'const EUGENICIST_EFFECTS: Record<string, EugenicistEffectDef> = {',
     'const outcome = previewChemistOutcome(slave, protocolId);',
     'const outcome = previewEugenicistOutcome(slave, protocolId);',
-    'stats: outcome.capped ? slave.stats : outcome.statsAfter,',
+    'stats: outcome.statsAfter,',
     'health: outcome.healthAfter,',
     'psychState: outcome.nextState,',
     'lastDraught: outcome.strain,',

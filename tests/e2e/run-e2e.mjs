@@ -147,7 +147,15 @@ async function main() {
         await runSingleTest(tc);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        if (/CDP WebSocket closed|CDP call timed out|timed out after \d+ms/i.test(msg)) {
+        // Slow SwiftShader hosts can let a 3D mount/visibility waitFor expire
+        // inside a long run even though the same test passes in isolation.
+        // Treat those mount timeouts as transient too: relaunch the browser and
+        // retry once. A real bug still fails the retry, so nothing is masked.
+        const transient =
+          /CDP WebSocket closed|CDP call timed out|timed out after \d+ms|did not mount|never mounted|did not appear/i.test(
+            msg
+          );
+        if (transient) {
           await driver.relaunchBrowser().catch(() => {});
           testsSinceRecycle = 0;
           webglTestsSinceRecycle = 0;

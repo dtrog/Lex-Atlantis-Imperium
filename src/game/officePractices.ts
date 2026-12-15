@@ -66,6 +66,8 @@ export interface OfficePracticeSubjectOption {
   stats?: CharacterStats;
   /** Wave 34 — floored current health for the Chemist/Eugenicist ledger. */
   health?: number;
+  /** Wave 38 — unrounded health used by outcome previews (fractional legacy saves). */
+  rawHealth?: number;
   /** Wave 34 — clamped splice tier (0–3) for Eugenicist subjects. */
   geneticTier?: number;
   /** Wave 34 — clamped Chemist doses already administered (0–2). */
@@ -444,6 +446,7 @@ function subjectOptions(campaign: CampaignState, id: OfficePracticeId): OfficePr
           detail: `Splice tier ${tier} · health ${health}`,
           stats: s.stats,
           health,
+          rawHealth: finite(s.health),
           geneticTier: tier,
         };
       });
@@ -457,6 +460,7 @@ function subjectOptions(campaign: CampaignState, id: OfficePracticeId): OfficePr
         detail: `Health ${Math.floor(finite(s.health))} · ${psychStateLabel(s.psychState)} · Dose ${clamp(Math.floor(finite(s.chemistDoses)), 0, 2)}/2`,
         stats: s.stats,
         health: Math.floor(finite(s.health)),
+        rawHealth: finite(s.health),
         chemistDoses: clamp(Math.floor(finite(s.chemistDoses)), 0, 2),
         psychState: psychStateOf(s.psychState),
       }));
@@ -663,14 +667,13 @@ export interface EugenicistOutcomePreview {
 
 type OutcomeSubjectInput = Pick<
   OfficePracticeSubjectOption,
-  'stats' | 'health' | 'geneticTier' | 'chemistDoses'
+  'stats' | 'health' | 'rawHealth' | 'geneticTier' | 'chemistDoses'
 >;
 
 function outcomeHealth(subject: OutcomeSubjectInput | undefined): number | undefined {
   if (!subject) return undefined;
-  return typeof subject.health === 'number' && Number.isFinite(subject.health)
-    ? subject.health
-    : undefined;
+  const health = subject.rawHealth ?? subject.health;
+  return typeof health === 'number' && Number.isFinite(health) ? health : undefined;
 }
 
 function statChangesOf(
@@ -790,7 +793,7 @@ function spliceOrDose(
     if (!outcome) return null;
     next = {
       ...slave,
-      stats: outcome.capped ? slave.stats : outcome.statsAfter,
+      stats: outcome.statsAfter,
       health: outcome.healthAfter,
       psychState: outcome.nextState,
       lastDraught: outcome.strain,

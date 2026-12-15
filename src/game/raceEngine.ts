@@ -380,6 +380,20 @@ const HAZARD_DEFS: Record<RaceHazardKind, RaceHazard> = {
   },
 };
 
+export const RACE_HAZARD_BASE_COSTS: Record<RaceHazardKind, number> = {
+  hellhound: 90,
+  mauling_beast: 140,
+  breeding_beast: 160,
+  angry_spouse: 20,
+  ravens: 40,
+  cannibals: 180,
+};
+
+/** Cost to loose a hazard: base price plus 40 DA per hazard already on the track. */
+export function raceHazardCost(kind: RaceHazardKind, currentHazards: number): number {
+  return (RACE_HAZARD_BASE_COSTS[kind] ?? 60) + 40 * Math.max(0, currentHazards);
+}
+
 const RIVAL_POOL: Array<{ name: string; kind: RaceEntrantKind; model: 'beast' | 'humanoid'; note: string }> = [
   { name: 'Numidian Courser', kind: 'beast', model: 'beast', note: 'A bought desert racer with more speed than loyalty.' },
   { name: 'Vat-Grown Horror', kind: 'hybrid', model: 'beast', note: 'Spliced for muscle and spectacle, not for corners.' },
@@ -1015,11 +1029,15 @@ export function unleashHazard(
   if ((race.hazards ?? []).some((h) => h.kind === hazardKind)) {
     return { state: campaign, ok: false, message: hazard.name + ' is already on the track.' };
   }
+  const cost = raceHazardCost(hazardKind, (race.hazards ?? []).length);
+  if (campaign.dinarii < cost) {
+    return { state: campaign, ok: false, message: 'Loosing the ' + hazard.name + ' costs ' + cost + ' DA (you have ' + campaign.dinarii + ').' };
+  }
   const intervention: RaceIntervention = {
     kind: 'unleash_beast',
     targetKey: targetKey ?? race.playerKey,
     label: 'Unleash ' + hazard.name,
-    effectHint: 'All racers +' + hazard.fearBonus + ' fear-speed · ' + hazard.target + ' targeted · ' + hazard.ethics + ' Ethics',
+    effectHint: 'Cost ' + cost + ' DA · All racers +' + hazard.fearBonus + ' fear-speed · ' + hazard.target + ' targeted · ' + hazard.ethics + ' Ethics',
     speedDelta: 0,
     staminaDelta: 0,
     comedyDelta: hazard.comedy,
@@ -1037,6 +1055,7 @@ export function unleashHazard(
         starvingHellhound: race.starvingHellhound || hazardKind === 'hellhound',
         interventions: [...race.interventions, intervention],
       },
+      dinarii: campaign.dinarii - cost,
       ethicalScore: clamp(campaign.ethicalScore + hazard.ethics, -100, 100),
       imperialSuspicion: clamp((campaign.imperialSuspicion ?? 0) + hazard.suspicion, 0, 100),
       markusBriefing: hazard.description,

@@ -222,6 +222,8 @@ import {
   normalizeOfficePractices,
   officePracticeView,
   performOfficePractice,
+  previewChemistOutcome,
+  previewEugenicistOutcome,
   previewPsychArenaStats,
   psychStateLabel,
   psychStateOf,
@@ -283,6 +285,7 @@ import type {
   AsylumInmate,
   BeastCompanion,
   CampaignState,
+  CharacterStats,
   CombatState,
   CrowdDemand,
   CrowdDemandKind,
@@ -7922,7 +7925,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       assert.ok(office.includes(link), `the office owner guide links ${link}`);
     }
     assert.ok(office.includes('## XIV. Wave 26 — Fine Print & Favour'), 'the Wave 26 owner section exists');
-    assert.ok(office.includes('## XVII. Archival Provenance & Cross-References'), 'the provenance section is renumbered');
+    assert.ok(office.includes('## XVIII. Archival Provenance & Cross-References'), 'the provenance section is renumbered');
     const documentation = source('DOCUMENTATION.md');
     for (const token of [
       'arenaFavorPrizeMultiplier',
@@ -7934,7 +7937,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     ]) {
       assert.ok(documentation.includes(token), `DOCUMENTATION.md restates ${JSON.stringify(token)}`);
     }
-    assert.ok(documentation.includes('**Doctrinal Office Practica (Waves 16–34)**'), 'the docs map header is current');
+    assert.ok(documentation.includes('**Doctrinal Office Practica (Waves 16–38)**'), 'the docs map header is current');
     const gameplay = source('docs/gameplay-complete-guide.md');
     for (const token of [
       'arenaFavorPrizeMultiplier(favor)',
@@ -8140,7 +8143,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
 
     // Doc: owner guide carries the section, helper contract, table and preview copy.
     assert.ok(doc.includes('## XV. Wave 29 — Asylum on the Sand'));
-    assert.ok(doc.includes('## XVII. Archival Provenance & Cross-References'));
+    assert.ok(doc.includes('## XVIII. Archival Provenance & Cross-References'));
   },
 
   'wave-29-cross-links': () => {
@@ -8156,7 +8159,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     }
     const office = source('docs/office-practica.md');
     assert.ok(office.includes('## XV. Wave 29 — Asylum on the Sand'), 'the Wave 29 owner section exists');
-    assert.ok(office.includes('## XVII. Archival Provenance & Cross-References'), 'provenance follows at XVII');
+    assert.ok(office.includes('## XVIII. Archival Provenance & Cross-References'), 'provenance follows at XVIII');
     for (const link of [
       'docs/arena-breeding-gambling.md',
       'docs/arena-callings.md',
@@ -8173,7 +8176,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       'office-psych-arena-preview',
       'LUDI_ASYLI_FIGHTER_BASE = { hp: 34, attack: 9, shield: 0 } as const',
       'inmate-psych-state-<id>',
-      'Doctrinal Office Practica (Waves 16–34)',
+      'Doctrinal Office Practica (Waves 16–38)',
       'docs/office-practica.md',
       'docs/family-relationships.md',
     ]) {
@@ -8494,7 +8497,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       '`health n`',
       '`Dose n/2`',
       '`Splice tier n/3`',
-      '## XVII. Archival Provenance & Cross-References',
+      '## XVIII. Archival Provenance & Cross-References',
     ]) {
       assert.ok(doc.includes(token), `docs/office-practica.md must include ${JSON.stringify(token)}`);
     }
@@ -8506,7 +8509,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     }
     const office = source('docs/office-practica.md');
     assert.ok(office.includes('## XVI. Wave 34 — The Docket & the Ledger'), 'the Wave 34 owner section exists');
-    assert.ok(office.includes('## XVII. Archival Provenance & Cross-References'), 'provenance follows at XVII');
+    assert.ok(office.includes('## XVIII. Archival Provenance & Cross-References'), 'provenance follows at XVIII');
     for (const link of ['docs/gameplay-complete-guide.md', 'DOCUMENTATION.md', 'docs/arena-breeding-gambling.md', 'docs/arena-callings.md']) {
       assert.ok(office.includes(link), `the office owner guide links ${link}`);
     }
@@ -8519,7 +8522,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       'office-subject-ledger-<office>',
       'data-next-protocol',
       'markedForPurse',
-      'Doctrinal Office Practica (Waves 16–34)',
+      'Doctrinal Office Practica (Waves 16–38)',
       'docs/office-practica.md',
       '§XVI',
     ]) {
@@ -8542,6 +8545,384 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       assert.ok(gameplay.includes(token), `the gameplay guide restates ${JSON.stringify(token)}`);
     }
     for (const id of ['office-practica-wave34-docket-ledger', 'wave-34-cross-links']) {
+      assert.ok(DOC_PARITY_REGISTRY.some((entry) => entry.id === id), `the registry carries ${id}`);
+    }
+  },
+
+  'office-practica-wave38-outcome-preview': (doc) => {
+    // Doc: section numbering, API, caps, copy and the parity promise.
+    for (const token of [
+      '## XVII. Wave 38 — Before the Dose',
+      '## XVIII. Archival Provenance & Cross-References',
+      '`previewChemistOutcome(subject, protocolId)`',
+      '`previewEugenicistOutcome(subject, protocolId)`',
+      '`ChemistOutcomePreview`',
+      '`EugenicistOutcomePreview`',
+      '`PracticeStatChange`',
+      '`CHEMIST_EFFECTS`',
+      '`EUGENICIST_EFFECTS`',
+      '`rawHealth?: number`',
+      '`rawHealth: finite(s.health)`',
+      '`dosesBefore = clamp(Math.floor(finite(subject.chemistDoses)), 0, 2)`',
+      '`tierBefore = clamp(Math.floor(finite(subject.geneticTier)), 0, 3)`',
+      '`healthAfter = clamp(finite(health) - effect.healthLoss, 1, 100)`',
+      '`healthAfter = capped ? clamp(finite(health), 1, 100) : clamp(finite(health) + effect.healthDelta, 1, 100)`',
+      '`stats fixed · only the condition shifts`',
+      '`Chemist outcome preview · Dose {dosesBefore}/2`',
+      '`Eugenicist outcome preview`',
+      '`office-chemist-outcome-preview`',
+      '`office-eugenicist-outcome-preview`',
+    ]) {
+      assert.ok(doc.includes(token), `docs/office-practica.md must include ${JSON.stringify(token)}`);
+    }
+
+    // Engine: shared tables, exported types/helpers, clamps, null guards and the real-branch wiring.
+    const engine = source('src/game/officePractices.ts');
+    for (const token of [
+      'const CHEMIST_EFFECTS: Record<string, ChemistEffectDef> = {',
+      'const EUGENICIST_EFFECTS: Record<string, EugenicistEffectDef> = {',
+      "fury: { bumps: { might: 2 }, healthDelta: -6, state: 'feral' },",
+      "serenity: { bumps: { resilience: 2 }, healthDelta: 8, state: 'serene' },",
+      "clarity: { bumps: { intellect: 2, agility: 2 }, healthDelta: 0, state: 'lucid' },",
+      "legion: { bumps: { might: 3, resilience: 3 }, healthLoss: 10, state: 'steady' },",
+      "venator: { bumps: { agility: 4, might: 2 }, healthLoss: 8, state: 'steady' },",
+      "oracle: { bumps: { intellect: 4, resilience: 3 }, healthLoss: 6, state: 'lucid' },",
+      'export interface PracticeStatChange {',
+      '  stat: keyof CharacterStats;',
+      '  from: number;',
+      '  to: number;',
+      'export interface ChemistOutcomePreview {',
+      '  protocolId: string;',
+      '  strain: string;',
+      '  nextState: PsychState;',
+      '  dosesBefore: number;',
+      '  dosesAfter: number;',
+      '  capped: boolean;',
+      '  rawHealth?: number;',
+      '  statsBefore: CharacterStats;',
+      '  statsAfter: CharacterStats;',
+      '  healthBefore: number;',
+      '  healthAfter: number;',
+      '  healthDelta: number;',
+      '  statChanges: PracticeStatChange[];',
+      'export interface EugenicistOutcomePreview {',
+      '  tierBefore: number;',
+      '  tierAfter: number;',
+      'export function previewChemistOutcome(',
+      'export function previewEugenicistOutcome(',
+      '  rawHealth: finite(s.health),',
+      'const health = subject.rawHealth ?? subject.health;',
+      'const health = outcomeHealth(subject);',
+      'if (!effect || !subject || health === undefined) return null;',
+      'const dosesBefore = clamp(Math.floor(finite(subject.chemistDoses)), 0, 2);',
+      'const capped = dosesBefore >= 2;',
+      'dosesAfter: Math.min(2, dosesBefore + 1),',
+      'const statsAfter = capped ? statsBefore : bumpStats(subject.stats, effect.bumps);',
+      'healthAfter = capped',
+      'clamp(finite(health), 1, 100)',
+      'clamp(finite(health) + effect.healthDelta, 1, 100)',
+      'healthDelta: capped ? 0 : effect.healthDelta,',
+      'statChanges: capped ? [] : statChangesOf(statsBefore, statsAfter, effect.bumps),',
+      'const tierBefore = clamp(Math.floor(finite(subject.geneticTier)), 0, 3);',
+      'tierAfter: Math.min(3, tierBefore + 1),',
+      'healthAfter: clamp(finite(health) - effect.healthLoss, 1, 100),',
+      'statChanges: statChangesOf(statsBefore, statsAfter, effect.bumps),',
+      'const outcome = previewEugenicistOutcome(slave, protocolId);',
+      'const outcome = previewChemistOutcome(slave, protocolId);',
+      'if (!outcome) return null;',
+      'stats: outcome.statsAfter,',
+      'health: outcome.healthAfter,',
+      'geneticTier: outcome.tierAfter,',
+      'experimentalStrain: outcome.strain,',
+      'stats: outcome.statsAfter,',
+      'psychState: outcome.nextState,',
+      'lastDraught: outcome.strain,',
+      'chemistDoses: outcome.dosesAfter,',
+      "psychState: (protocolId === 'oracle' ? 'lucid' : 'steady') as PsychState,",
+      'outcome.nextState',
+      'outcome.strain',
+    ]) {
+      assert.ok(engine.includes(token), `officePractices.ts must contain ${JSON.stringify(token)}`);
+    }
+    // The real branch no longer keeps a second copy of the protocol tables.
+    assert.equal(engine.includes('const healthLoss = protocolId ==='), false, 'no duplicate health-loss table in spliceOrDose');
+    assert.equal(engine.includes("const psychState: PsychState = protocolId === 'fury'"), false, 'no duplicate Chemist state table in spliceOrDose');
+    assert.equal(engine.includes('stats: outcome.capped ? slave.stats : outcome.statsAfter,'), false, 'the capped Chemist dose writes the sanitized preview stats');
+
+    // Engine behaviour matches the documented baseline copy, caps and null guards.
+    const baseline: CharacterStats = { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 };
+    const fury = previewChemistOutcome({ stats: baseline, health: 80, chemistDoses: 0 }, 'fury');
+    assert.ok(fury, 'Fury previews at baseline');
+    assert.equal(fury.strain, 'Fury Tincture');
+    assert.equal(fury.nextState, 'feral');
+    assert.equal(fury.dosesBefore, 0);
+    assert.equal(fury.dosesAfter, 1);
+    assert.equal(fury.capped, false);
+    assert.equal(fury.healthBefore, 80);
+    assert.equal(fury.healthAfter, 74);
+    assert.equal(fury.healthDelta, -6);
+    assert.deepEqual(fury.statChanges, [{ stat: 'might', from: 5, to: 7 }]);
+    assert.equal(fury.statsAfter.might, 7);
+
+    const serenity = previewChemistOutcome({ stats: baseline, health: 80, chemistDoses: 0 }, 'serenity');
+    assert.ok(serenity);
+    assert.equal(serenity.nextState, 'serene');
+    assert.equal(serenity.healthAfter, 88);
+    assert.deepEqual(serenity.statChanges, [{ stat: 'resilience', from: 5, to: 7 }]);
+
+    const clarity = previewChemistOutcome({ stats: baseline, health: 80, chemistDoses: 0 }, 'clarity');
+    assert.ok(clarity);
+    assert.equal(clarity.nextState, 'lucid');
+    assert.equal(clarity.healthDelta, 0);
+    assert.equal(clarity.healthAfter, 80);
+    assert.deepEqual(clarity.statChanges, [
+      { stat: 'intellect', from: 5, to: 7 },
+      { stat: 'agility', from: 5, to: 7 },
+    ]);
+
+    const cappedDose = previewChemistOutcome({ stats: baseline, health: 80, chemistDoses: 2 }, 'fury');
+    assert.ok(cappedDose);
+    assert.equal(cappedDose.capped, true);
+    assert.equal(cappedDose.dosesBefore, 2);
+    assert.equal(cappedDose.dosesAfter, 2);
+    assert.equal(cappedDose.healthDelta, 0);
+    assert.equal(cappedDose.healthAfter, 80);
+    assert.deepEqual(cappedDose.statChanges, []);
+    assert.deepEqual(cappedDose.statsAfter, cappedDose.statsBefore);
+    const cappedOverHealth = previewChemistOutcome({ stats: baseline, health: 150, chemistDoses: 2 }, 'serenity');
+    assert.ok(cappedOverHealth);
+    assert.equal(cappedOverHealth.healthBefore, 150);
+    assert.equal(cappedOverHealth.healthAfter, 100);
+    const cappedAtTwelve = previewChemistOutcome(
+      { stats: { ...baseline, might: 12 }, health: 80, chemistDoses: 0 },
+      'fury'
+    );
+    assert.ok(cappedAtTwelve);
+    assert.deepEqual(cappedAtTwelve.statChanges, [{ stat: 'might', from: 12, to: 12 }]);
+    const floorHealth = previewChemistOutcome({ stats: baseline, health: 3, chemistDoses: 1 }, 'fury');
+    assert.ok(floorHealth);
+    assert.equal(floorHealth.healthAfter, 1);
+    const corruptDose = previewChemistOutcome({ stats: baseline, health: 80, chemistDoses: 99 }, 'fury');
+    assert.ok(corruptDose);
+    assert.equal(corruptDose.dosesBefore, 2);
+    assert.equal(corruptDose.capped, true);
+    assert.equal(corruptDose.dosesAfter, 2);
+    const rawFraction = previewChemistOutcome({ stats: baseline, health: 80, rawHealth: 80.7, chemistDoses: 0 }, 'fury');
+    assert.ok(rawFraction);
+    assert.equal(rawFraction.healthBefore, 80.7, 'rawHealth overrides the floored ledger health');
+    assert.equal(rawFraction.healthAfter, 74.7, 'fractional health is previewed unrounded');
+    const noRawFraction = previewChemistOutcome({ stats: baseline, health: 80.7, chemistDoses: 0 }, 'fury');
+    assert.ok(noRawFraction);
+    assert.equal(noRawFraction.healthBefore, 80.7, 'health alone still previews unrounded');
+    const rawEug = previewEugenicistOutcome({ stats: baseline, health: 80, rawHealth: 80.5, geneticTier: 0 }, 'legion');
+    assert.ok(rawEug);
+    assert.equal(rawEug.healthBefore, 80.5);
+    assert.equal(rawEug.healthAfter, 70.5);
+
+    assert.equal(previewChemistOutcome(undefined, 'fury'), null);
+    assert.equal(previewChemistOutcome({ stats: baseline, health: 80 }, 'legion'), null);
+    assert.equal(previewChemistOutcome({ stats: baseline, health: Number.NaN }, 'fury'), null);
+    assert.equal(previewChemistOutcome({ stats: baseline }, 'fury'), null, 'a war captive has no health metadata and no preview');
+
+    const legion = previewEugenicistOutcome({ stats: baseline, health: 80, geneticTier: 0 }, 'legion');
+    assert.ok(legion);
+    assert.equal(legion.strain, 'Legion Strain');
+    assert.equal(legion.nextState, 'steady');
+    assert.equal(legion.tierBefore, 0);
+    assert.equal(legion.tierAfter, 1);
+    assert.equal(legion.healthBefore, 80);
+    assert.equal(legion.healthAfter, 70);
+    assert.deepEqual(legion.statChanges, [
+      { stat: 'might', from: 5, to: 8 },
+      { stat: 'resilience', from: 5, to: 8 },
+    ]);
+
+    const venator = previewEugenicistOutcome({ stats: baseline, health: 80, geneticTier: 0 }, 'venator');
+    assert.ok(venator);
+    assert.equal(venator.nextState, 'steady');
+    assert.equal(venator.healthAfter, 72);
+    assert.deepEqual(venator.statChanges, [
+      { stat: 'agility', from: 5, to: 9 },
+      { stat: 'might', from: 5, to: 7 },
+    ]);
+
+    const oracle = previewEugenicistOutcome({ stats: baseline, health: 80, geneticTier: 0 }, 'oracle');
+    assert.ok(oracle);
+    assert.equal(oracle.strain, 'Oracle Strain');
+    assert.equal(oracle.nextState, 'lucid');
+    assert.equal(oracle.healthAfter, 74);
+    assert.deepEqual(oracle.statChanges, [
+      { stat: 'intellect', from: 5, to: 9 },
+      { stat: 'resilience', from: 5, to: 8 },
+    ]);
+
+    const topTier = previewEugenicistOutcome({ stats: baseline, health: 80, geneticTier: 99 }, 'legion');
+    assert.ok(topTier);
+    assert.equal(topTier.tierBefore, 3);
+    assert.equal(topTier.tierAfter, 3);
+    const fracTier = previewEugenicistOutcome({ stats: baseline, health: 80, geneticTier: 2.9 }, 'oracle');
+    assert.ok(fracTier);
+    assert.equal(fracTier.tierBefore, 2);
+    assert.equal(fracTier.tierAfter, 3);
+    const lowHealth = previewEugenicistOutcome({ stats: baseline, health: 5, geneticTier: 0 }, 'legion');
+    assert.ok(lowHealth);
+    assert.equal(lowHealth.healthAfter, 1);
+    const fullHealth = previewEugenicistOutcome({ stats: baseline, health: 100, geneticTier: 0 }, 'oracle');
+    assert.ok(fullHealth);
+    assert.equal(fullHealth.healthAfter, 94);
+    const clampedEug = previewEugenicistOutcome(
+      { stats: { ...baseline, might: 12, resilience: 12 }, health: 80, geneticTier: 0 },
+      'legion'
+    );
+    assert.ok(clampedEug);
+    assert.deepEqual(clampedEug.statChanges, [
+      { stat: 'might', from: 12, to: 12 },
+      { stat: 'resilience', from: 12, to: 12 },
+    ]);
+    assert.equal(previewEugenicistOutcome(undefined, 'legion'), null);
+    assert.equal(previewEugenicistOutcome({ stats: baseline, health: 80 }, 'fury'), null);
+    assert.equal(previewEugenicistOutcome({ stats: baseline, health: Number.POSITIVE_INFINITY }, 'legion'), null);
+    assert.equal(previewEugenicistOutcome({ stats: baseline }, 'legion'), null);
+
+    // Panel: imports, helpers, exact copy, one block per own office and inside-body placement.
+    const panel = source('src/components/OfficePracticesPanel.tsx');
+    for (const token of [
+      'previewChemistOutcome,',
+      'previewEugenicistOutcome,',
+      'type ChemistOutcomePreview,',
+      'type EugenicistOutcomePreview,',
+      'type PracticeStatChange,',
+      'function statChangeCopy(changes: PracticeStatChange[]): string {',
+      'function chemistOutcomeCopy(outcome: ChemistOutcomePreview): string {',
+      'function eugenicistOutcomeCopy(outcome: EugenicistOutcomePreview): string {',
+      "fury: 'Fury',",
+      "serenity: 'Serenity',",
+      "clarity: 'Clarity',",
+      "legion: 'Legion',",
+      "venator: 'Venator',",
+      "oracle: 'Oracle',",
+      "steady: 'Steady',",
+      "feral: 'Feral',",
+      "serene: 'Serene',",
+      "devout: 'Devout',",
+      "lucid: 'Lucid',",
+      'stats fixed · only the condition shifts',
+      'Chemist outcome preview · Dose {chemistOutcomes[0].dosesBefore}/2',
+      "{chemistOutcomes[0].capped ? ' · capped' : ''}",
+      'Eugenicist outcome preview',
+      'tier ${outcome.tierBefore}/3→${outcome.tierAfter}/3',
+      'health ${outcome.healthBefore}→${outcome.healthAfter}',
+      'outcome.healthAfter !== outcome.healthBefore',
+      'const chemistOutcomes =',
+      'const eugenicistOutcomes =',
+      "view.id === 'chemist' && showLedger",
+      "view.id === 'eugenicist' && showLedger",
+      '.map((protocol) => previewChemistOutcome(selectedSubject, protocol.id))',
+      '.map((protocol) => previewEugenicistOutcome(selectedSubject, protocol.id))',
+      'data-testid="office-chemist-outcome-preview"',
+      'data-testid="office-eugenicist-outcome-preview"',
+      "{view.id === 'chemist' && chemistOutcomes.length > 0 && (",
+      "{view.id === 'eugenicist' && eugenicistOutcomes.length > 0 && (",
+      '{chemistOutcomes.map((outcome) => (',
+      '{eugenicistOutcomes.map((outcome) => (',
+      'data-testid={`office-subject-ledger-${view.id}`}',
+      'data-testid="office-psych-arena-preview"',
+      'data-testid="office-executioner-preview"',
+      'data-testid={`office-practice-${view.id}-${protocol.id}`}',
+    ]) {
+      assert.ok(panel.includes(token), `OfficePracticesPanel.tsx must contain ${JSON.stringify(token)}`);
+    }
+    assert.equal((panel.match(/office-chemist-outcome-preview/g) ?? []).length, 1, 'exactly one Chemist outcome preview block');
+    assert.equal((panel.match(/office-eugenicist-outcome-preview/g) ?? []).length, 1, 'exactly one Eugenicist outcome preview block');
+    assert.equal((panel.match(/outcome-preview/g) ?? []).length, 2, 'no other office gains an outcome preview');
+    assert.equal((panel.match(/previewChemistOutcome\(/g) ?? []).length, 1, 'only the Chemist card calls the Chemist preview');
+    assert.equal((panel.match(/previewEugenicistOutcome\(/g) ?? []).length, 1, 'only the Eugenicist card calls the Eugenicist preview');
+
+    const bodyStart = panel.indexOf('id={`office-practice-body-${view.id}`}');
+    const bodyEnd = panel.indexOf('</article>', bodyStart);
+    const body = panel.slice(bodyStart, bodyEnd);
+    assert.ok(body.slice(0, 120).includes('hidden={!open}'), 'the body still carries hidden={!open}');
+    const ledgerInBody = body.indexOf('office-subject-ledger-${view.id}');
+    const chemPreview = body.indexOf('office-chemist-outcome-preview');
+    const eugPreview = body.indexOf('office-eugenicist-outcome-preview');
+    const psychPreview = body.indexOf('office-psych-arena-preview');
+    const executionerPreview = body.indexOf('office-executioner-preview');
+    const protocolGrid = body.indexOf('office-practice-${view.id}-${protocol.id}');
+    assert.ok(ledgerInBody > 0, 'the subject ledger is still inside the body');
+    assert.ok(chemPreview > ledgerInBody, 'the Chemist preview follows the subject ledger');
+    assert.ok(eugPreview > ledgerInBody, 'the Eugenicist preview follows the subject ledger');
+    assert.ok(chemPreview < psychPreview && eugPreview < psychPreview, 'both previews precede the Psychiatrist preview');
+    assert.ok(chemPreview < executionerPreview && eugPreview < executionerPreview, 'both previews precede the Executioner preview');
+    assert.ok(chemPreview < protocolGrid && eugPreview < protocolGrid, 'both previews precede the protocol grid');
+    assert.ok(chemPreview < eugPreview, 'the Chemist preview comes before the Eugenicist preview');
+  },
+
+  'wave-38-cross-links': () => {
+    for (const rel of [
+      'DOCUMENTATION.md',
+      'docs/office-practica.md',
+      'docs/gameplay-complete-guide.md',
+      'docs/arena-breeding-gambling.md',
+    ]) {
+      assert.ok(source(rel).includes('Wave 38'), `${rel} mentions Wave 38`);
+    }
+    const office = source('docs/office-practica.md');
+    assert.ok(office.includes('## XVII. Wave 38 — Before the Dose'), 'the Wave 38 owner section exists');
+    assert.ok(office.includes('## XVIII. Archival Provenance & Cross-References'), 'provenance follows at XVIII');
+    for (const link of ['docs/gameplay-complete-guide.md', 'DOCUMENTATION.md', 'docs/arena-breeding-gambling.md']) {
+      assert.ok(office.includes(link), `the office owner guide links ${link}`);
+    }
+    assert.ok(office.includes('src/game/wave38OutcomePreview.test.ts'), 'the office guide cites the Wave 38 unit suite');
+    const documentation = source('DOCUMENTATION.md');
+    for (const token of [
+      'Wave 38 — Before the Dose',
+      'CHEMIST_EFFECTS',
+      'EUGENICIST_EFFECTS',
+      'previewChemistOutcome',
+      'previewEugenicistOutcome',
+      'office-chemist-outcome-preview',
+      'office-eugenicist-outcome-preview',
+      'stats fixed · only the condition shifts',
+      '**Doctrinal Office Practica (Waves 16–38)**',
+      'docs/office-practica.md',
+      '§XVII',
+    ]) {
+      assert.ok(documentation.includes(token), `DOCUMENTATION.md restates ${JSON.stringify(token)}`);
+    }
+    const gameplay = source('docs/gameplay-complete-guide.md');
+    for (const token of [
+      'Before the Dose — Chemist & Eugenicist outcome previews (Wave 38)',
+      'CHEMIST_EFFECTS',
+      'EUGENICIST_EFFECTS',
+      'previewChemistOutcome(subject, protocolId)',
+      'previewEugenicistOutcome(subject, protocolId)',
+      'office-chemist-outcome-preview',
+      'office-eugenicist-outcome-preview',
+      'Chemist outcome preview · Dose N/2',
+      'Eugenicist outcome preview',
+      'stats fixed · only the condition shifts',
+      'Fury → Feral · might 5→7 · health 80→74',
+      'Legion → might 5→8 · resilience 5→8 · health 80→70 · tier 0/3→1/3 · Steady',
+      'hidden={!open}',
+      'docs/office-practica.md',
+      '§XVII',
+    ]) {
+      assert.ok(gameplay.includes(token), `the gameplay guide restates ${JSON.stringify(token)}`);
+    }
+    const arena = source('docs/arena-breeding-gambling.md');
+    for (const token of [
+      'Before the Dose — Chemist & Eugenicist outcome previews (Wave 38)',
+      'previewChemistOutcome(subject, protocolId)',
+      'previewEugenicistOutcome(subject, protocolId)',
+      'office-chemist-outcome-preview',
+      'office-eugenicist-outcome-preview',
+      'stats fixed · only the condition shifts',
+      'docs/office-practica.md',
+      '§XVII',
+    ]) {
+      assert.ok(arena.includes(token), `the arena guide restates ${JSON.stringify(token)}`);
+    }
+    for (const id of ['office-practica-wave38-outcome-preview', 'wave-38-cross-links', 'arena-fallen-wall']) {
       assert.ok(DOC_PARITY_REGISTRY.some((entry) => entry.id === id), `the registry carries ${id}`);
     }
   },
