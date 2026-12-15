@@ -179,6 +179,11 @@ test('generated demands always target a playable spectacle bracket and are reach
     'child_ludus',
     'spouse_arena',
     'slave_ludus',
+    'monstrum_match',
+    'poultry_spectacle',
+    'pram_spectacle',
+    'cruelty_match',
+    'hybrid_spectacle',
   ]);
   let seen = 0;
   for (let cycle = 1; cycle <= 40; cycle += 1) {
@@ -309,4 +314,25 @@ test('fulfilling a demand pays the purse and cools imperial suspicion', () => {
   assert.ok(outcome?.matched, 'a clean victory at the ceiling satisfies any-category demand');
   assert.equal(outcome!.suspicionDelta, -Math.round(demand.suspicionOnFail / 2), 'fulfilment cools suspicion');
   assert.equal(campaign.imperialSuspicion + outcome!.suspicionDelta, 45);
+});
+
+test('named demands ask for the card that bears their name (Wave 32)', () => {
+  const base = createInitialCampaign(PROFILE);
+  const byTitle = new Map<string, string>();
+  for (let cycle = 1; cycle <= 200; cycle += 1) {
+    for (const wickedness of [95, 0, -95]) {
+      const demand = generateArenaDemand({
+        ...base,
+        cycle,
+        imperatorWickedness: wickedness,
+        arenaRecord: withRecord(cycle % 18),
+      });
+      if (demand) byTitle.set(demand.title, demand.category);
+    }
+  }
+  assert.equal(byTitle.get('The Gilded Pram'), 'pram_spectacle');
+  assert.equal(byTitle.get('The Red Sand Mandate'), 'cruelty_match');
+  assert.equal(byTitle.get('The Colossus Trial'), 'hybrid_spectacle');
+  assert.equal(byTitle.get('The Monstrum Edict'), 'monstrum_match');
+  assert.equal(byTitle.get('A Useful Monster'), 'hybrid_spectacle');
 });

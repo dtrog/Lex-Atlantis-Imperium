@@ -138,11 +138,13 @@ interface DemandTemplate {
 
 // Demands target brackets that the cinematic Amphitheatrum can actually field.
 // Direct-AP gladiator_games cards have no fighter-category tags at settlement,
-// so a demand must be satisfiable by the playable spectator cards:
-// Ludi Asyli, Ludi Captivorum, Ludi Unterkind, the Beast Hunt, the Child's
-// Trial, the Consort's Duel and the Slave Games. `requiredTags` is left empty
-// for generated demands because cinematic settlement passes no tag list;
-// legacy/custom demands may still carry tags and are evaluated normally.
+// so a demand must be satisfiable by a playable spectator card: Ludi Asyli,
+// Ludi Captivorum, Ludi Unterkind, Supplicium Gallinaceum, Ludi Monstrorum,
+// The Gilded Pram, The Red Sand Mandate, The Colossus Trial, the Beast Hunt,
+// the Child's Trial, the Consort's Duel and the Slave Games. `requiredTags`
+// is left empty for generated demands because cinematic settlement passes no
+// tag list; legacy/custom demands may still carry tags and are evaluated
+// normally.
 const SADISTIC_DEMANDS: DemandTemplate[] = [
   {
     key: 'monstrum',
@@ -150,7 +152,7 @@ const SADISTIC_DEMANDS: DemandTemplate[] = [
     title: 'The Monstrum Edict',
     description:
       'The Imperator wants a thing that should not exist on the sand: a cross-bred, inbred or spliced horror, dragged into the light while the mob decides whether to cheer or vomit.',
-    category: 'beast_venatio',
+    category: 'monstrum_match',
     requiredTags: [],
     baseSpectacle: 52,
     baseReward: 320,
@@ -163,7 +165,7 @@ const SADISTIC_DEMANDS: DemandTemplate[] = [
     title: 'The Gilded Pram',
     description:
       'A slave in a diaper and pacifier, wheeled into the arena in a gilded pram and made to fight for the mob. The Imperator does not want a duel. He wants the sound the crowd makes.',
-    category: 'slave_ludus',
+    category: 'pram_spectacle',
     requiredTags: [],
     baseSpectacle: 58,
     baseReward: 300,
@@ -176,7 +178,7 @@ const SADISTIC_DEMANDS: DemandTemplate[] = [
     title: 'The Red Sand Mandate',
     description:
       'No clean kills, no merciful pauses. The Imperator demands a card that ends in blood, with a captive or a monster at its centre. The mob must leave disturbed and satisfied.',
-    category: 'captivi_arena',
+    category: 'cruelty_match',
     requiredTags: [],
     baseSpectacle: 62,
     baseReward: 380,
@@ -189,7 +191,7 @@ const SADISTIC_DEMANDS: DemandTemplate[] = [
     title: 'The Colossus Trial',
     description:
       'The throne is bored of trained beasts. It wants a champion bred until the bloodline screams — inbred, enormous, and barely controllable. Win, and the Imperator will call it art.',
-    category: 'beast_venatio',
+    category: 'hybrid_spectacle',
     requiredTags: [],
     baseSpectacle: 48,
     baseReward: 260,
@@ -218,7 +220,7 @@ const PRAGMATIC_DEMANDS: DemandTemplate[] = [
     title: 'A Useful Monster',
     description:
       "A monstrous but *stable* cross-breed would impress the throne — proof that the laboratory can be trusted with the Imperium's violence.",
-    category: 'beast_venatio',
+    category: 'hybrid_spectacle',
     requiredTags: [],
     baseSpectacle: 44,
     baseReward: 240,

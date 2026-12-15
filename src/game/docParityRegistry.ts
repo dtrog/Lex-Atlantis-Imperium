@@ -2561,4 +2561,17 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     owner: 'src/game/combatEngine.ts',
     note: 'Wave 31 — the last three ArenaCategory cards are playable lethal real-time spectacle shows: pram_spectacle (130 DA, first living slave vs wolf + lion), cruelty_match (200 DA, first war captive vs Executor + lion) and hybrid_spectacle (180 DA, first tamed hybrid beast vs Murmillo + Retiarius). BOUT_PURSES/BOUT_TITLES, boutOpponents cards, crowd seeding, launchSpectatorBout selection and the PolityView buttons arena-bout-pram/cruelty/hybrid all match the arena guide.',
   },
+  {
+    id: 'arena-wave32-demand-brackets',
+    doc: 'docs/arena-breeding-gambling.md',
+    includes: [
+      '**Ludi Monstrorum** (`monstrum_match`)',
+      '**The Gilded Pram** (`pram_spectacle`)',
+      '**The Red Sand Mandate** (`cruelty_match`)',
+      '**The Colossus Trial** (`hybrid_spectacle`)',
+      'the Gilded Pram asks for `pram_spectacle`',
+    ],
+    owner: 'src/game/arenaCircuitEngine.ts',
+    note: 'Wave 32 — the Imperator demand brackets now name the playable cards that share their titles: monstrum_match (Ludi Monstrorum), pram_spectacle (The Gilded Pram), cruelty_match (The Red Sand Mandate), hybrid_spectacle (The Colossus Trial and A Useful Monster); requiredTags stay empty and every generated bracket is playable at the 30-spectacle floor.',
+  },
 ];

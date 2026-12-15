@@ -6787,7 +6787,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.ok(shifts.every((shift) => shift.delta === 6));
     assert.match(
       source('src/game/strategyEngine.ts'),
-      /const withWounds = applyArenaWounds\(settled, outcome\);[\s\S]{0,220}outcome\.spectacleGrade\s*\?\s*applyArenaDiplomacy\(withWounds, \{ victory: bout\.victory, spectacle: bout\.spectacle \}\)\s*:\s*withWounds/,
+      /const withWounds = applyArenaWounds\(settled, outcome\);[\s\S]{0,260}const withCareers = recordArenaCareers\(withWounds, outcome\);[\s\S]{0,140}outcome\.spectacleGrade\s*\?\s*applyArenaDiplomacy\(withCareers, \{ victory: bout\.victory, spectacle: bout\.spectacle \}\)\s*:\s*withCareers/,
       'only graded arena outcomes move the relation ledger'
     );
     assert.match(doc, /The World in the Stands — arena diplomacy/, 'the arena guide owns the diplomacy table');
@@ -6986,6 +6986,16 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(source('src/App.tsx'), /category === 'pram_spectacle'/);
     assert.match(source('src/App.tsx'), /category === 'hybrid_spectacle'/);
     assert.match(doc, /Eight lethal spectator cards/);
+  },
+
+  'arena-wave32-demand-brackets': (doc) => {
+    const engine = source('src/game/arenaCircuitEngine.ts');
+    assert.match(engine, /category: 'monstrum_match'/);
+    assert.match(engine, /category: 'pram_spectacle'/);
+    assert.match(engine, /category: 'cruelty_match'/);
+    assert.match(engine, /category: 'hybrid_spectacle'/);
+    assert.match(doc, /\*\*The Gilded Pram\*\* \(`pram_spectacle`\)/);
+    assert.match(doc, /the Gilded Pram asks for `pram_spectacle`/);
   },
 
   'race-favor-wave26': (doc) => {
