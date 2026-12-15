@@ -9,7 +9,11 @@ import { getActiveOfficeBonuses } from './polityEngine';
 import { deriveAgentSpecialization } from './swarmEngine';
 import { getFighterCombatStats, FighterKind } from './fighterProgression';
 import { beastAppearance } from './beastLabEngine';
-import { arenaGearSummaryForCombat, arenaWeaponForFighter } from './arenaGear';
+import {
+  arenaFighterKeyForUnit,
+  arenaGearSummaryForCombat,
+  arenaWeaponForFighter,
+} from './arenaGear';
 import { circuitPurseBonus } from './arenaCircuitEngine';
 import { createCrowdDemand, evaluateCrowdDemand } from './crowdDemand';
 import {
@@ -3030,6 +3034,26 @@ export function buildCombatOutcome(state: CombatState, campaign: CampaignState):
   const gearSummary = isArena
     ? arenaGearSummaryForCombat(campaign, state, state.spectatorBout)
     : null;
+  // Wave 30: the house roster that actually took the sand, for scar settlement.
+  const arenaFighters: Array<{
+    fighterKey: string;
+    unitId: string;
+    name: string;
+    survived: boolean;
+  }> = [];
+  if (isArena) {
+    for (const unit of Array.isArray(state.units) ? state.units : []) {
+      if (!unit || unit.faction !== 'player') continue;
+      const fighterKey = arenaFighterKeyForUnit(campaign, unit.id);
+      if (!fighterKey) continue;
+      arenaFighters.push({
+        fighterKey,
+        unitId: unit.id,
+        name: unit.name,
+        survived: unit.hp > 0,
+      });
+    }
+  }
 
   return {
     victory,
@@ -3061,6 +3085,7 @@ export function buildCombatOutcome(state: CombatState, campaign: CampaignState):
           },
         }
       : {}),
+    ...(arenaFighters.length > 0 ? { arenaFighters } : {}),
     // Wave 6: the Ludus Magni card metadata rides with the outcome so
     // settlement (still only in strategyEngine) can record the season bout.
     ...(state.arenaOpponent ? { arenaOpponent: state.arenaOpponent } : {}),

@@ -5,6 +5,7 @@ import { normalizeOfficePractices } from './officePractices';
 import { LEGACY_SLAVE_SLOT_BASE } from './slaveIdentity';
 import { normalizeArenaRecord } from './arenaCircuitEngine';
 import { normalizeArenaSeason } from './arenaSeason';
+import { normalizeArenaWounds } from './arenaWounds';
 import { normalizeLivingWorld } from './livingWorld/model';
 import { INITIAL_NATIONS, RESOURCE_META } from './data';
 import { DAMNATIO_MAX_RECORDS } from './damnatioEngine';
@@ -1019,6 +1020,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   },
   arenaArmory: (value) => stringArray(value),
   arenaWeaponLoadouts: (value) => (isRawRecord(value) ? value : {}),
+  arenaWounds: (value) => normalizeArenaWounds(value),
   arenaRecord: (value) => normalizeArenaRecord(isRawRecord(value) ? (value as unknown as ArenaRecord) : null),
   // Wave 6: the season engine owns the total, idempotent repair of its state.
   arenaSeason: (value) => normalizeArenaSeason(value),

@@ -248,6 +248,7 @@ import {
 } from './game/arenaCallings';
 import { applySubjectPsychologyToEncounter, performOfficePractice } from './game/officePractices';
 import { buyArenaWeapon, equipArenaWeapon } from './game/arenaGear';
+import { treatArenaWounds } from './game/arenaWounds';
 import { enrollInMadchen } from './game/madchenEngine';
 import { spawnOperative, dismissOperative } from './game/operativeEngine';
 import { trainBeast, breedBeasts } from './game/beastArenaEngine';
@@ -2991,6 +2992,14 @@ export default function App() {
               setCampaign((prev) => {
                 const res = equipArenaWeapon(prev, loadoutKey, weaponId as ArenaWeaponId);
                 if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onTreatArenaWounds={(fighterKey) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = treatArenaWounds(prev, fighterKey);
+                showToast(res.message);
                 return res.state;
               });
             }}

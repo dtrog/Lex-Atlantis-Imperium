@@ -76,6 +76,8 @@ import { worldDispatchById } from '../game/livingWorld/model';
 import { arenaEnvoys } from '../game/arenaDiplomacy';
 import { arenaGearWeaponKind, arenaWeaponForUnit } from '../game/arenaGear';
 import { attachArenaGear } from './scene3d/arenaGearProps';
+import { arenaWoundEffectLabel, arenaWoundForUnit } from '../game/arenaWounds';
+import { attachArenaWound } from './scene3d/arenaWoundProps';
 import {
   ARENA_SHOW_LIVE_BET_OPEN_CAP,
   ARENA_SHOW_LIVE_BET_STAKES,
@@ -676,6 +678,7 @@ function buildCombatUnitRig(
   const arenaGearKind = arenaGear
     ? (arenaGearWeaponKind(arenaGear.id) as RigWeaponKind | null)
     : null;
+  const arenaWound = arenaWoundForUnit(campaign, unit.id);
 
   if (isBeastCombatUnit(unit)) {
     const archetype = resolveBeastArchetype(unit);
@@ -698,6 +701,7 @@ function buildCombatUnitRig(
       receiveShadow,
     });
     if (arenaGear) attachArenaGear(rig, arenaGear);
+    if (arenaWound) attachArenaWound(rig, arenaWound.wound.woundId);
     return { rig, isBeast: true };
   }
 
@@ -774,6 +778,7 @@ function buildCombatUnitRig(
   });
 
   if (arenaGear) attachArenaGear(rig, arenaGear);
+  if (arenaWound) attachArenaWound(rig, arenaWound.wound.woundId);
   return { rig, isBeast: false };
 }
 
@@ -4340,6 +4345,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     ? Math.max(0, Math.min(100, (unit.hp / unit.maxHp) * 100))
                     : 0;
                 const railGear = arenaWeaponForUnit(campaign, unit.id);
+                const railWound = arenaWoundForUnit(campaign, unit.id);
                 const weaponLabel =
                   railGear?.name ??
                   fighterState?.weaponLabel ??
@@ -4363,6 +4369,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     data-max-hp={unit.maxHp}
                     data-weapon={weaponLabel}
                     data-gear={railGear?.id ?? 'none'}
+                    data-wound={railWound?.wound.woundId ?? 'none'}
                     className={`shrink-0 w-[170px] rounded border px-2 py-1.5 ${sideRing} ${
                       fallen ? 'opacity-60' : ''
                     }`}
@@ -4386,6 +4393,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                         <div className="font-mono-num text-[9px] text-[#A39887] truncate">
                           {weaponLabel}
                         </div>
+                        {railWound && (
+                          <div
+                            data-testid="arena-fighter-wound"
+                            className="font-mono-num text-[9px] text-[#E7A5A5] truncate"
+                          >
+                            {railWound.def.name} · {arenaWoundEffectLabel(railWound.def)}
+                          </div>
+                        )}
                       </div>
                       <div className="text-right shrink-0 font-mono-num text-[9px] leading-tight">
                         <div className="text-[#C6BAA6]">

@@ -65,6 +65,19 @@ import {
   arenaGearSummaryForCombat,
   arenaWeaponForUnit,
 } from './arenaGear';
+import {
+  ARENA_WOUNDS,
+  ARENA_WOUND_CHANCE,
+  ARENA_WOUND_DEFEAT_CHANCE,
+  ARENA_WOUND_MAX_ACTIVE,
+  ARENA_WOUND_TREAT_COST,
+  applyArenaWounds,
+  getArenaWound,
+  normalizeArenaWounds,
+  planArenaWounds,
+  tickArenaWounds,
+  treatArenaWounds,
+} from './arenaWounds';
 import { createCrowd } from './crowdMoodEngine';
 import {
   ARENA_DIPLOMACY_DELTAS,
@@ -6774,7 +6787,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.ok(shifts.every((shift) => shift.delta === 6));
     assert.match(
       source('src/game/strategyEngine.ts'),
-      /outcome\.spectacleGrade\s*\?\s*applyArenaDiplomacy\(settled, \{ victory: bout\.victory, spectacle: bout\.spectacle \}\)\s*:\s*settled/,
+      /const withWounds = applyArenaWounds\(settled, outcome\);[\s\S]{0,220}outcome\.spectacleGrade\s*\?\s*applyArenaDiplomacy\(withWounds, \{ victory: bout\.victory, spectacle: bout\.spectacle \}\)\s*:\s*withWounds/,
       'only graded arena outcomes move the relation ledger'
     );
     assert.match(doc, /The World in the Stands — arena diplomacy/, 'the arena guide owns the diplomacy table');
@@ -6875,6 +6888,83 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(source('src/components/scene3d/arenaGearProps.ts'), /const GEAR_PREFIX = 'arena_gear_'/);
     assert.match(source('src/components/PolityView.tsx'), /data-testid="arena-armory-fitted"/);
     assert.match(doc, /Worn, Seen, Felt — how arena gear actually works \(Wave 28\)/);
+  },
+  'arena-wounds-sand-remembers': (doc) => {
+    const base = createInitialCampaign({
+      name: 'Valerius Corvus',
+      gender: 'male',
+      roleId: 'arbitrator',
+      companionId: 'sentinel',
+      sigilId: 'aquila',
+      traitIds: ['silver_tongued', 'ascetic_jurist'],
+    });
+    const expected: Record<string, { attack: number; maxHp: number; heal: number }> = {
+      split_brow: { attack: -1, maxHp: 0, heal: 3 },
+      black_eye: { attack: -1, maxHp: 0, heal: 2 },
+      bandaged_arm: { attack: -2, maxHp: 0, heal: 4 },
+      rib_wrap: { attack: -1, maxHp: -6, heal: 5 },
+      gored_shoulder: { attack: -3, maxHp: -4, heal: 5 },
+      leg_splint: { attack: -2, maxHp: 0, heal: 4 },
+      knuckle_wrap: { attack: -2, maxHp: 0, heal: 3 },
+      bandaged_eye: { attack: -2, maxHp: 0, heal: 3 },
+    };
+    assert.equal(ARENA_WOUNDS.length, 8, 'the wound catalog holds eight wounds');
+    for (const [id, exp] of Object.entries(expected)) {
+      const def = getArenaWound(id);
+      assert.ok(def, `${id} exists`);
+      assert.equal(def.attackMod, exp.attack, `${id} attack`);
+      assert.equal(def.maxHpMod, exp.maxHp, `${id} max HP`);
+      assert.equal(def.healCycles, exp.heal, `${id} heal cycles`);
+    }
+    assert.equal(ARENA_WOUND_CHANCE, 35);
+    assert.equal(ARENA_WOUND_DEFEAT_CHANCE, 55);
+    assert.equal(ARENA_WOUND_MAX_ACTIVE, 2);
+    assert.equal(ARENA_WOUND_TREAT_COST, 30);
+
+    const campaign = { ...base, cycle: 5, dinarii: 100 };
+    const fighters = [
+      {
+        fighterKey: 'beast:beast_molossian_hound',
+        unitId: 'pet_beast_molossian_hound',
+        name: 'Brutus',
+        survived: true,
+      },
+    ];
+    const fresh = planArenaWounds(campaign, fighters, true);
+    assert.equal(fresh.length, 1, 'a victory always leaves one mark');
+    assert.deepEqual(planArenaWounds(campaign, fighters, true), fresh, 'deterministic');
+    const wounded = applyArenaWounds(campaign, { victory: true, arenaFighters: fighters } as never);
+    assert.equal(wounded.arenaWounds?.length, 1);
+    assert.equal(planArenaWounds(wounded, fighters, true).length, 0, 'same cycle is idempotent');
+    assert.equal(applyArenaWounds(campaign, { victory: true } as never), campaign, 'no fighter report, no wound');
+    const treated = treatArenaWounds(wounded, 'beast:beast_molossian_hound');
+    assert.equal(treated.ok, true);
+    assert.equal(treated.cost, 30);
+    assert.equal(treated.state.arenaWounds?.length, 0);
+    assert.equal(treated.state.dinarii, 70);
+    const wound = wounded.arenaWounds![0];
+    assert.equal(tickArenaWounds({ ...wounded, cycle: wound.healOnCycle }).arenaWounds?.length, 0);
+    assert.equal(
+      normalizeArenaWounds([
+        wound,
+        { woundId: 'bogus', fighterKey: 'x', fighterName: 'x', gainedCycle: 1, healOnCycle: 2 },
+      ]).length,
+      1,
+      'the save normalizer drops unknown wound ids'
+    );
+
+    assert.match(source('src/game/fighterProgression.ts'), /arenaWoundModifiersForFighter\(campaign, kind, id\)/);
+    assert.match(source('src/game/strategyEngine.ts'), /applyArenaWounds\(settled, outcome\)/);
+    assert.match(source('src/game/strategyEngine.ts'), /tickArenaWounds\(afterCycle\)/);
+    assert.match(source('src/game/saveSystem.ts'), /arenaWounds: \(value\) => normalizeArenaWounds\(value\)/);
+    assert.match(source('src/components/CombatArena3D.tsx'), /attachArenaWound\(rig, arenaWound\.wound\.woundId\)/);
+    assert.match(source('src/components/CombatArena3D.tsx'), /data-wound=\{railWound\?\.wound\.woundId \?\? 'none'\}/);
+    assert.match(source('src/components/CombatArena3D.tsx'), /data-testid="arena-fighter-wound"/);
+    assert.match(source('src/components/PolityView.tsx'), /data-testid="arena-wound-list"/);
+    assert.match(source('src/components/PolityView.tsx'), /onTreatArenaWounds\(wound\.fighterKey\)/);
+    assert.match(source('src/components/scene3d/arenaWoundProps.ts'), /const WOUND_PREFIX = 'arena_wound_'/);
+    assert.match(source('src/game/arenaWounds.ts'), /ARENA_WOUND_TREAT_COST = 30/);
+    assert.match(doc, /The Sand Remembers — arena wounds \(Wave 30\)/);
   },
 
   'race-favor-wave26': (doc) => {

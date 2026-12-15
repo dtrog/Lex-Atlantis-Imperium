@@ -81,6 +81,12 @@ import { UNDERTAKER_WAGE, spouseToleratesUndertaking } from '../game/undertakerL
 import { warProfessionals } from '../game/warProfessionEngine';
 import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from '../game/madchenEngine';
 import { ARENA_WEAPONS, arenaWeaponForFighter } from '../game/arenaGear';
+import {
+  activeArenaWounds,
+  arenaWoundEffectLabel,
+  getArenaWound,
+  remainingWoundCycles,
+} from '../game/arenaWounds';
 import { getArenaCircuitRank, nextCircuitRank } from '../game/arenaCircuitEngine';
 import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
@@ -267,6 +273,7 @@ interface PolityViewProps {
   ) => void;
   onBuyArenaWeapon: (weaponId: string) => void;
   onEquipArenaWeapon: (loadoutKey: string, weaponId: string) => void;
+  onTreatArenaWounds: (fighterKey: string) => void;
   onEnrollMadchen: (heirId: string) => void;
   onSpawnOperative: (roleId: OperativeRoleId) => void;
   onDismissOperative: (operativeId: string) => void;
@@ -440,6 +447,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onTakeUpWarProfession,
   onBuyArenaWeapon,
   onEquipArenaWeapon,
+  onTreatArenaWounds,
   onEnrollMadchen,
   onSpawnOperative,
   onDismissOperative,
@@ -5249,6 +5257,56 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   )}
                 </div>
               </div>
+              {/* Wave 30 — active wounds and the Medicus. */}
+              {(() => {
+                const activeWounds = activeArenaWounds(campaign);
+                return (
+                  <div
+                    data-testid="arena-wound-list"
+                    className="rounded border border-[#3B2727] bg-[#130E10] px-2 py-1.5 space-y-1"
+                  >
+                    <span className="font-mono-num text-[9px] uppercase tracking-widest text-[#B98A8A]">
+                      Wounds &amp; the Medicus
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {activeWounds.map((wound) => {
+                        const def = getArenaWound(wound.woundId);
+                        const sameFighter = activeWounds.filter(
+                          (other) => other.fighterKey === wound.fighterKey
+                        ).length;
+                        const cycles = remainingWoundCycles(campaign, wound);
+                        return (
+                          <span
+                            key={`${wound.fighterKey}-${wound.gainedCycle}-${wound.woundId}`}
+                            data-testid={`arena-wound-${wound.fighterKey}-${wound.woundId}`}
+                            className="inline-flex items-center gap-1 rounded border border-[#5A2E2E] bg-[#1A1012] px-1.5 py-0.5 font-mono-num text-[9px] text-[#E7B0B0]"
+                          >
+                            <strong className="text-[#F5DBA0]">{wound.fighterName}</strong>
+                            <span>
+                              · {def?.name ?? wound.woundId}
+                              {def ? ` (${arenaWoundEffectLabel(def)})` : ''} · heals in {cycles}{' '}
+                              cycle{cycles === 1 ? '' : 's'}
+                            </span>
+                            <button
+                              type="button"
+                              data-testid={`arena-treat-${wound.fighterKey}-${wound.woundId}`}
+                              onClick={() => onTreatArenaWounds(wound.fighterKey)}
+                              className="px-1 py-0.5 rounded border border-[#7C5A34] bg-[#241A10] text-[8px] font-display uppercase text-[#E0B04E] hover:border-[#C89B54]"
+                            >
+                              Medicus · {sameFighter * 30} DA
+                            </button>
+                          </span>
+                        );
+                      })}
+                      {activeWounds.length === 0 && (
+                        <span className="font-mono-num text-[9px] text-[#8E8476]">
+                          No active wounds. The sand has been kind.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </section>
 

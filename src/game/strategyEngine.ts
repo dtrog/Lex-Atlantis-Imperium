@@ -16,6 +16,7 @@ import {
 import { ARENA_BOUT_LEDGER_CAP } from './arenaCareer';
 import { recordArenaSeasonBout, stepArenaSeason } from './arenaSeason';
 import { applyArenaDiplomacy } from './arenaDiplomacy';
+import { applyArenaWounds, tickArenaWounds } from './arenaWounds';
 import { crowdDemandPayout } from './crowdDemand';
 import { stepFamilyLife } from './familyLifeEngine';
 import { createEmptyLivingWorld, ensureLivingWorld, worldPairKey } from './livingWorld/model';
@@ -3241,9 +3242,12 @@ function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome):
   // (never overwrite) what the base and Wave 3 settlements just paid.
   // Wave 25: a graded card also moves the living-world relation ledger for the
   // envoys who attended. Ungraded legacy fixtures keep their old, inert path.
+  // Wave 30: the sand remembers its victors — surviving roster fighters may
+  // take a persistent wound home from the card.
+  const withWounds = applyArenaWounds(settled, outcome);
   const withDiplomacy = outcome.spectacleGrade
-    ? applyArenaDiplomacy(settled, { victory: bout.victory, spectacle: bout.spectacle })
-    : settled;
+    ? applyArenaDiplomacy(withWounds, { victory: bout.victory, spectacle: bout.spectacle })
+    : withWounds;
   return recordArenaSeasonBout(withDiplomacy, outcome);
 }
 
@@ -3925,7 +3929,7 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
     markusBriefing: `“Cycle ${campaign.cycle + 1} cleared. Your AMS routes yielded +${totalNet} DA (+${totalTax} DA routed to Treasury via §A.7), and your autonomous citizens advanced their missions.”`,
   };
 
-  const withMisbehavior = stepChildMisbehavior(afterCycle);
+  const withMisbehavior = stepChildMisbehavior(tickArenaWounds(afterCycle));
   const withPlans = autoProgressFiveYearPlans(withMisbehavior);
   // Anti-Imperial CONDUCT accrues suspicion — §0.5: suspicion follows tyranny
   // (conduct), never a low ethicalScore (reputation).

@@ -236,6 +236,29 @@ export function arenaWeaponForUnit(
   return undefined;
 }
 
+/**
+ * Wave 30 — the stable injury/loadout key for a live combat unit id:
+ * `pet_<id>` → `beast:<id>`, `slave_<id>` → `slave:<id>`, `ally_<id>` → the
+ * consort (`spouse:<id>`), an heir (`child:<id>`), or another battle ally
+ * (`ally:<id>`). Hero, companion and enemies return null.
+ */
+export function arenaFighterKeyForUnit(
+  campaign: CampaignState,
+  unitId: string
+): string | null {
+  if (typeof unitId !== 'string' || !unitId) return null;
+  if (unitId.startsWith('pet_')) return `beast:${unitId.slice(4)}`;
+  if (unitId.startsWith('slave_')) return `slave:${unitId.slice(6)}`;
+  if (unitId.startsWith('ally_')) {
+    const id = unitId.slice(5);
+    if (!id) return null;
+    if (campaign.dynasty?.spouseAgentId === id) return `spouse:${id}`;
+    if (campaign.dynasty?.heirs?.some((heir) => heir.id === id)) return `child:${id}`;
+    return `ally:${id}`;
+  }
+  return null;
+}
+
 export interface ArenaGearUnitEntry {
   unitId: string;
   weaponId: ArenaWeaponId;

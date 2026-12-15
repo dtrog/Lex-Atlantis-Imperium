@@ -11237,4 +11237,106 @@ export function registerTests(register) {
       await driver.clearErrorsAndAssertClean('LA-32');
     },
   });
+
+  register({
+    id: 'LA-33',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 30: a seeded arena wound is listed in the Armory wound panel and worn by the gladiator in the arena show',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+
+      // Seed one active ribs wound on the active beast in the autosave.
+      let seeded = 'not seeded';
+      for (let attempt = 0; attempt < 25 && seeded !== 'ok'; attempt += 1) {
+        seeded = await driver.cdp.evaluate(() => {
+          const key = 'lex_atlantis_imperium_slots_v2';
+          const raw = localStorage.getItem(key);
+          if (!raw) return 'no archive';
+          const archive = JSON.parse(raw);
+          const campaign = archive?.autosave?.payload?.campaign;
+          if (!campaign) return 'no autosave campaign';
+          const petId = campaign.activePetId || campaign.pets?.find((p) => p.tamed)?.id;
+          if (!petId) return 'no active pet';
+          const pet = campaign.pets?.find((p) => p.id === petId);
+          const cycle = Number.isFinite(campaign.cycle) ? campaign.cycle : 1;
+          campaign.arenaWounds = [
+            {
+              woundId: 'rib_wrap',
+              fighterKey: `beast:${petId}`,
+              fighterName: pet?.name || 'Brutus',
+              gainedCycle: cycle,
+              healOnCycle: cycle + 5,
+            },
+          ];
+          localStorage.setItem(key, JSON.stringify(archive));
+          return 'ok';
+        });
+        if (seeded !== 'ok') await sleep(200);
+      }
+      assert.equal(seeded, 'ok', `LA-33: the wound must be seeded into the autosave (got: ${seeded})`);
+
+      await loadAutosaveThroughSaveDialog(driver, 'LA-33');
+      await sleep(250);
+      await dismissTransientModals(driver);
+
+      await driver.clickNavTab(/^(Polity|Vetting.*)$/i);
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-wound-list"]')),
+        5000,
+        40,
+        'LA-33: the armory wound panel did not render'
+      );
+      const armory = await driver.cdp.evaluate(() => {
+        const list = document.querySelector('[data-testid="arena-wound-list"]');
+        return {
+          text: (list?.textContent || '').replace(/\s+/g, ' ').trim(),
+          chip: Boolean(document.querySelector('[data-testid^="arena-wound-beast:"]')),
+          treat: Boolean(document.querySelector('[data-testid^="arena-treat-beast:"]')),
+        };
+      });
+      assert.ok(
+        armory.text.includes('Cracked Ribs'),
+        `LA-33: the Armory wound panel should name Cracked Ribs (got: ${armory.text.slice(0, 160)})`
+      );
+      assert.equal(armory.chip, true, 'LA-33: a per-fighter wound chip should render');
+      assert.equal(armory.treat, true, 'LA-33: the Medicus button should render');
+
+      await driver.clickSelector('[data-testid="arena-gladiator-games-btn"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-fighter-rail"]')),
+        9000,
+        40,
+        'LA-33: arena fighter rail did not render'
+      );
+      const rail = await driver.cdp.evaluate(() => {
+        const cards = Array.from(
+          document.querySelectorAll('[data-testid="arena-fighter-card"]')
+        ).map((el) => ({
+          unitId: el.getAttribute('data-unit-id') || '',
+          wound: el.getAttribute('data-wound') || '',
+          text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
+        }));
+        return {
+          cards,
+          woundLine: Boolean(document.querySelector('[data-testid="arena-fighter-wound"]')),
+        };
+      });
+      const wounded = rail.cards.find((card) => card.wound === 'rib_wrap');
+      assert.ok(
+        wounded,
+        `LA-33: a fighter card should carry data-wound="rib_wrap" (${JSON.stringify(rail.cards.map((c) => [c.unitId, c.wound]))})`
+      );
+      assert.ok(
+        /Cracked Ribs/i.test(wounded.text),
+        `LA-33: the wounded card should show Cracked Ribs (got: ${wounded.text})`
+      );
+      assert.equal(rail.woundLine, true, 'LA-33: the arena-fighter-wound line should mount');
+
+      await driver.clearErrorsAndAssertClean('LA-33');
+    },
+  });
 }

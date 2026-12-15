@@ -348,6 +348,28 @@ The fitted gear is read from the fielded **house units** of the bout (`arenaWeap
 
 **Visible in the armory.** The equip dropdown shows each fighter's current fitting (`Beast: Brutus — Ceremonial Rubber Chicken`), and the **Currently fitted** panel (`arena-armory-fitted`, chips `arena-fitted-<kind:id>`) lists every loadout at a glance; an empty armory says *No arena gear fitted yet.*
 
+### The Sand Remembers — arena wounds (Wave 30)
+
+Victory is not absolution. Every arena card reports the house roster that fought it (`arenaFighters` on the outcome, built from the player-side units the card fielded — active beast, armed slave, consort, heir, battle ally or professional); `applyArenaOutcomePost` turns that report into persistent wounds via `applyArenaWounds` in `src/game/arenaWounds.ts`.
+
+- **The roll.** Each surviving fighter rolls once, seeded by `cycle|fighterKey|unitId`: under `35 %` on a victory, `55 %` on a survival after a defeat. A victory always leaves at least one mark — the lowest-rolling survivor takes it. Fallen fighters never get a wound; a fighter carries at most `2` active wounds and takes at most one new wound per cycle. `planArenaWounds` is pure and deterministic; re-settling the same card at the same cycle cannot add a second wound.
+- **What a wound does.** While active (`campaign.cycle < healOnCycle`), it is subtracted from the fighter's attack and max HP in `getFighterCombatStats` (floored at `1`), so it bites in the next arena show and tactical fight. The `hybrid:<id>` key shares `beast:<id>`. A wound heals when the campaign reaches `gainedCycle + healCycles`; `tickArenaWounds` prunes it on `advanceGlobalCycle`, and an expired wound stops applying even before pruning.
+- **The Medicus.** The Arena Armory's **Wounds & the Medicus** panel (`arena-wound-list`; chips `arena-wound-<fighterKey>-<woundId>`) shows the active wounds with their effect and remaining cycles. **Medicus · N DA** calls `treatArenaWounds`: `30 DA` per active wound on that fighter, all of that fighter's wounds removed at once; a short purse or an unwounded fighter is refused with the campaign untouched.
+- **Seen on the fighter.** The arena rail carries `data-wound="<id>"` and a wound line (`arena-fighter-wound`) beside the weapon. In 3D the wound is worn on the animated rig: a split brow, black eye, bandaged eye patch, wrapped sword arm, cracked-rib wrap, gored shoulder pad, splinted leg or wrapped knuckles; each prop is named `arena_wound_<id>` and is attached once (beasts receive it too).
+
+| Wound | Effect | Heals in | On the gladiator |
+| :--- | :--- | ---: | :--- |
+| **Split Brow** | `−1` attack | `3` cycles | a dark cut and linen strip on the brow |
+| **Black Eye** | `−1` attack | `2` cycles | a swollen purple socket |
+| **Bandaged Arm** | `−2` attack | `4` cycles | three linen wraps on the sword arm |
+| **Cracked Ribs** | `−1` attack, `−6` max HP | `5` cycles | four bandage rings around the torso |
+| **Gored Shoulder** | `−3` attack, `−4` max HP | `5` cycles | a bloodied pad on the shoulder |
+| **Splinted Leg** | `−2` attack | `4` cycles | two wooden slats and bindings on the leg |
+| **Broken Knuckles** | `−2` attack | `3` cycles | a mummified, wrapped fist |
+| **Bandaged Eye** | `−2` attack | `3` cycles | a black eye patch with a strap |
+
+Save compatibility: `campaign.arenaWounds?: ArenaWound[]` is a new optional field; `saveSystem` normalizes it with `normalizeArenaWounds` (unknown wound ids drop out, a bad `healOnCycle` is repaired to at least `gainedCycle + 1`), and saves without it read as no wounds.
+
 ![The Imperial Menagerie — War-Stock Behind Iron](../src/assets/images/lore_menagerie.jpg)
 
 ---

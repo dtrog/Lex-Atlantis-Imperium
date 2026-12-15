@@ -623,6 +623,36 @@ export interface ArenaWeaponDef {
   lore?: string;
 }
 
+/** Wave 30 — persistent arena wounds (the sand remembers its victors). */
+export type ArenaWoundId =
+  | 'split_brow'
+  | 'black_eye'
+  | 'bandaged_arm'
+  | 'rib_wrap'
+  | 'gored_shoulder'
+  | 'leg_splint'
+  | 'knuckle_wrap'
+  | 'bandaged_eye';
+
+export interface ArenaWound {
+  woundId: ArenaWoundId;
+  /** Loadout-style fighter key: `beast:<id>`, `slave:<id>`, `child:<id>`, `spouse:<id>`. */
+  fighterKey: string;
+  fighterName: string;
+  gainedCycle: number;
+  /** The wound stops applying when the campaign reaches this cycle. */
+  healOnCycle: number;
+}
+
+/** One house fighter who took part in an arena card (Wave 30 settlement input). */
+export interface ArenaFighterReport {
+  fighterKey: string;
+  unitId: string;
+  name: string;
+  /** False when the fighter fell on the sand. */
+  survived: boolean;
+}
+
 /** A snapshot of an eligible fighter, reduced to what the arena needs. */
 export interface ArenaFighter {
   /** Stable key: `${kind}:${id}` (a spouse uses their agent id). */
@@ -2194,6 +2224,8 @@ export interface CombatOutcome {
   crowdDemand?: CrowdDemand;
   /** The arena gear worn by the fielded house units (Wave 28). Transient. */
   gear?: CombatGearSummary;
+  /** Wave 30 — the house roster who fought an arena card, for scar settlement. */
+  arenaFighters?: ArenaFighterReport[];
   /** Ludus Magni card metadata (Wave 6); absent on legacy/non-season cards. */
   arenaOpponent?: ArenaOpponent;
   arenaStipulation?: ArenaStipulationId;
@@ -3041,6 +3073,8 @@ export interface CampaignState {
   arenaArmory?: ArenaWeaponId[];
   /** Fighter key → equipped arena weapon. */
   arenaWeaponLoadouts?: Record<string, ArenaWeaponId>;
+  /** Wave 30 — persistent arena wounds carried by the roster. */
+  arenaWounds?: ArenaWound[];
   /** Lifetime arena performance and crowd popularity. */
   arenaRecord?: ArenaRecord;
   /**
