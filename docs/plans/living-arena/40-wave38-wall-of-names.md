@@ -55,19 +55,24 @@ bare.* No new screen, no 3D prop.
   legacy outcome leaving `arenaFallen` undefined.
 - New parity row `arena-fallen-wall` with engine/source/doc check.
 - **Unit suite: 1760 / 1760 pass**, lint clean, production build green.
-- **Browser E2E LA-40 is written but not verified in this session.** It seeds two fallen names
+- **Browser E2E LA-40 PASS (1470 ms, headless-Chrome GPU run).** It seeds two fallen names
   (`Brutus / the Blooded / 2W 4B` and `Daga / the Shamed`) into the autosave, loads it, opens
   Polity → Arena and asserts the Wall of Names panel shows both bynames, both names, `2W/4B`
-  and the `+2 opening fervor` line (no 3D show launch). Its attempt failed with
-  `CDP WebSocket closed while waiting for Input.dispatchMouseEvent` while another agent's
-  `LA-41` SwiftShader run was active; earlier in the same session LA-39 passed when the host
-  was quiet. Re-run `E2E_CHROME_NO_SANDBOX=1 node tests/e2e/run-e2e.mjs --tier=1 --swiftshader
-  --filter="LA-40"` on a quiet machine.
+  and the `+2 opening fervor` line (no 3D show launch) — all steps passed with `error=null`.
+  Evidence: `tests/e2e/wave38-la-final-gpu.log` line `[40/41] PASS LA-40 [T1|LA|living_arena]
+  (1470ms)` and `tests/e2e/wave38-la-final-gpu.json` (runner `--tier=1 --filter="LA-"`,
+  `swiftshader=false`, 41/41 LA tests PASS in 172.8 s, timestamp 2026-12-15T18:52:25Z),
+  independently re-read for `docs/plans/living-arena/41-verification-closeout.md`. The earlier
+  attempt failed with `CDP WebSocket closed while waiting for Input.dispatchMouseEvent` only
+  while another agent's `LA-41` SwiftShader run was active; a fresh SwiftShader quiet-window
+  re-run was not possible during closeout because an external full tier-1 SwiftShader
+  `--build` run kept the host loaded (see the closeout's §3.3).
 
-Note: in the quiet window this session, **LA-39 (Wave 37 Training Yard) passed (~27 s)**; the
-Wave 37 report was updated from "unverified" to PASS. **LA-37 (Wave 36 rivals) remains
-unverified**: it now fails at browser boot (marker runs never reached `booted`) whenever it is
-tried under the concurrent E2E load; re-run it on a quiet host.
+Note: **LA-39 (Wave 37 Training Yard) PASS** — 2161 ms on the GPU run above (previously
+~27 s under SwiftShader in a quiet window), and **LA-37 (Wave 36 rivals) PASS** — 2669 ms on
+the same GPU run; the Wave 37 report and the Wave 36 report were updated from "unverified" to
+PASS. The earlier boot/`CDP WebSocket closed` failures were contention from concurrent
+SwiftShader LA suites, not assertion failures.
 
 ## 5. Docs
 

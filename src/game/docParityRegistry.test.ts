@@ -59,11 +59,12 @@ import {
 } from './slaveEconomyEngine';
 import { PRAGMATIC_TITHE_RATE } from './titheEngine';
 import { WORLD_LIMITS, WORLD_STAGE_RANK } from './livingWorld/model';
-import { CHAMPION_BOOST, challengeStakeEffect } from './championCourt';
+import { CHAMPION_BOOST, brandChallengerChampion, challengeStakeEffect } from './championCourt';
 import {
   ARENA_GEAR_WEAPON_KIND,
   arenaGearSummaryForCombat,
   arenaWeaponForUnit,
+  isLudusFighterKey,
   normalizeArenaWeaponLoadouts,
   unequipArenaWeapon,
 } from './arenaGear';
@@ -168,7 +169,12 @@ import {
   applyArenaStipulation,
   arenaStipulationStipend,
 } from './arenaStipulations';
-import { LUDI_ASYLI_FIGHTER_BASE, buildCombatOutcome, createCombatEncounter } from './combatEngine';
+import {
+  LUDI_ASYLI_FIGHTER_BASE,
+  applyArenaRivalBoons,
+  buildCombatOutcome,
+  createCombatEncounter,
+} from './combatEngine';
 import { conductSlaveRaid, createInitialCampaign } from './strategyEngine';
 import { normalizeCampaign } from './saveSystem';
 import { beastPower } from './beastArenaEngine';
@@ -7482,6 +7488,71 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(source('src/game/arenaFallen.ts'), /ARENA_FALLEN_FERVOR_CAP = 5/);
     assert.match(doc, /### The Wall of Names — the fallen of the Ludus \(Wave 38\)/);
     assert.ok(doc.includes('`arena-fallen-<fighterKey>`'));
+  },
+  'arena-clean-sand': (doc) => {
+    const base = createInitialCampaign({
+      name: 'Valerius Corvus',
+      gender: 'male',
+      roleId: 'arbitrator',
+      companionId: 'sentinel',
+      sigilId: 'aquila',
+      traitIds: ['silver_tongued', 'ascetic_jurist'],
+    });
+    const petKey = `beast:${base.pets![0].id}`;
+    assert.equal(isLudusFighterKey(base, petKey), true, 'an owned pet is a Ludus fighter');
+    assert.equal(isLudusFighterKey(base, 'ally:bout_w29'), false, 'a ridicule victim is not a Ludus fighter');
+    assert.equal(isLudusFighterKey(base, 'foe:murmillo-arena-champion'), false, 'a rival is not a Ludus fighter');
+
+    const murmillo = 'Murmillo Arena Champion';
+    const murmilloKey = arenaRivalKeyForName(murmillo);
+    const plainEncounter = createCombatEncounter(base.nations[0], 'gladiator_games', base);
+    const plainMurmillo = plainEncounter.units.find((u) => u.name === murmillo)!;
+    let scarred = base;
+    for (let i = 0; i < 5; i += 1) {
+      scarred = recordArenaRivals(
+        { ...scarred, cycle: base.cycle + i },
+        {
+          victory: false,
+          arenaFoes: [{ fighterKey: murmilloKey, unitId: 'enemy_murmillo', name: murmillo, survived: true }],
+        } as never
+      );
+    }
+    const rawEncounter = createCombatEncounter(scarred.nations[0], 'gladiator_games', scarred);
+    assert.equal(
+      rawEncounter.units.find((u) => u.name === murmillo)!.attack,
+      plainMurmillo.attack,
+      'createCombatEncounter applies no rival boon'
+    );
+    assert.equal(applyArenaRivalBoons(rawEncounter, base), rawEncounter, 'no dossier boon returns the same combat reference');
+    assert.notEqual(applyArenaRivalBoons(rawEncounter, scarred), rawEncounter, 'a dossier boon returns a copy');
+    const started = startArenaShow(rawEncounter, scarred);
+    assert.equal(
+      started.units.find((u) => u.name === murmillo)!.attack,
+      plainMurmillo.attack + 3,
+      'startArenaShow applies the final name’s boon'
+    );
+    assert.equal(startArenaShow(started, scarred), started, 'a started show never gets the boon twice');
+    const branded = startArenaShow(brandChallengerChampion(rawEncounter, 'Lucius the Challenger'), scarred);
+    assert.equal(
+      branded.units.find((u) => u.name === 'Lucius the Challenger')!.attack,
+      plainMurmillo.attack + 2,
+      'a branded stranger gets no stock Murmillo boon'
+    );
+
+    assert.match(
+      source('src/game/arenaGear.ts'),
+      /export function isLudusFighterKey\(campaign: CampaignState, fighterKey: string\): boolean/
+    );
+    assert.match(source('src/game/combatEngine.ts'), /if \(!isLudusFighterKey\(campaign, fighterKey\)\) continue;/);
+    assert.match(source('src/game/combatEngine.ts'), /arenaRivalBoonForName\(campaign, foe\.name\)/);
+    assert.match(
+      source('src/game/combatEngine.ts'),
+      /export function applyArenaRivalBoons\(combat: CombatState, campaign: CampaignState\): CombatState/
+    );
+    assert.match(source('src/game/arenaShow.ts'), /combat = applyArenaRivalBoons\(combat, campaign\);/);
+    assert.match(doc, /### The Clean Sand — only the Ludus is named \(Wave 39\)/);
+    assert.ok(doc.includes('`isLudusFighterKey(campaign, fighterKey)`'));
+    assert.ok(doc.includes('`applyArenaRivalBoons(combat, campaign)`'));
   },
   'arena-ludus-roll-call': (doc) => {
     const base = createInitialCampaign({

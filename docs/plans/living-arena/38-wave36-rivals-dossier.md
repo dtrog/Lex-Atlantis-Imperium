@@ -72,16 +72,20 @@ Magni patron-season rival champions, used by `arenaSeason.ts`) is untouched.
   victory recording a fallen rival, plus legacy outcomes leaving `arenaRivals` untouched.
 - New parity row `arena-rivals-dossier` with engine/source/doc check.
 - **Unit suite: 1731 / 1731 pass**, lint clean, production build green.
-- **Browser E2E LA-37 is written but was NOT verified in this session.** The test seeds a
-  5-win rival record for `foe:murmillo-arena-champion` in the autosave, loads it, asserts the
-  Armory Rivals' Dossier shows *Scourge of the House* and a `5W/0L` chip, launches the
-  gladiator show and asserts an enemy rail card with `data-epithet="scourge"`, the byname
-  text and the `arena-rival-epithet` line. Every attempt failed at browser boot or the
-  show-launch click with `CDP WebSocket closed` while other agents' SwiftShader LA suites
-  were running (a baseline LA-35 also failed at boot in the same window; marker runs never
-  reached the dossier check). Re-run `E2E_CHROME_NO_SANDBOX=1 node tests/e2e/run-e2e.mjs
-  --tier=1 --swiftshader --filter="LA-37"` on a quiet machine; the engine, outcomes, UI
-  hooks and rail markup are covered by the unit tests and parity source checks above.
+- **Browser E2E LA-37 PASS (2669 ms, headless-Chrome GPU run).** The test seeds a 5-win rival
+  record for `foe:murmillo-arena-champion` in the autosave, loads it, asserts the Armory
+  Rivals' Dossier shows *Scourge of the House* and a `5W/0L` chip, launches the gladiator
+  show and asserts an enemy rail card with `data-epithet="scourge"`, the byname text and the
+  `arena-rival-epithet` line — all steps passed with `error=null`. Evidence:
+  `tests/e2e/wave38-la-final-gpu.log` line `[37/41] PASS LA-37 [T1|LA|living_arena]
+  (2669ms)` and `tests/e2e/wave38-la-final-gpu.json` (runner `--tier=1 --filter="LA-"`,
+  `swiftshader=false`, 41/41 LA tests PASS in 172.8 s, timestamp 2026-12-15T18:52:25Z),
+  independently re-read for `docs/plans/living-arena/41-verification-closeout.md`. Earlier
+  attempts failed at browser boot or the show-launch click with `CDP WebSocket closed` only
+  while other SwiftShader LA suites were running; a fresh SwiftShader quiet-window re-run was
+  not possible during closeout because an external full tier-1 SwiftShader `--build` run kept
+  the host loaded (see the closeout's §3.3). The engine, outcomes, UI hooks and rail markup
+  remain covered by the unit tests and parity source checks above.
 
 ## 5. Docs
 

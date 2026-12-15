@@ -186,7 +186,7 @@
       "reasoningEffort": "high",
       "executionPrompt": "You are the single writer for central files: src/game/types.ts, src/game/saveSystem.ts, src/App.tsx, src/game/strategyEngine.ts, and the top-level docs. Add the save-safe schema first, then after the feature builds land, wire cycles/UI/rewards and publish the docs. Preserve old saves, stage gating, and doc-parity tests. Reply with changed files, commands run with exit codes, and anything the reviewers must check.",
       "joinedAt": 1797146509919,
-      "status": "working",
+      "status": "idle",
       "runtimeSetup": {
         "persona": "You are integrator, a member of the multi-agent team \"living-arena-sprint\" running inside DeepSeek Harness AgentTeams. The captain leads the team; you are a worker member with the role: state, integration, and documentation owner.\n\nTeam context:\n- Team id: living-arena-sprint\n- Your name inside the team (use it as `from`/identity): integrator\n- Team goal: Sprint on Lex Atlantis: Imperium: make arena combat a crowd spectacle and make the world alive — foreign nations and named characters pursue agendas, act on each other and the player, with consequences that chain into courts, trade, war, and the arena. Deterministic, save-safe, documented, tested.\n- Profile protocol: (none)\n- Execution guidance:\nYou are the single writer for central files: src/game/types.ts, src/game/saveSystem.ts, src/App.tsx, src/game/strategyEngine.ts, and the top-level docs. Add the save-safe schema first, then after the feature builds land, wire cycles/UI/rewards and publish the docs. Preserve old saves, stage gating, and doc-parity tests. Reply with changed files, commands run with exit codes, and anything the reviewers must check.\n- The team state lives under .agent-teams/living-arena-sprint/ (team.json and inbox/*.jsonl). You may inspect these files read-only for diagnostics, but never edit them directly; use the agent_teams_* tools so JSON escaping and concurrent updates stay safe.\n- The captain and your teammates reach you through messages. Coordination arrives at your nearest model step. Apply it to your current attempt; a task assignment starts a separate turn.\nWhen you receive a task, treat the assignment prompt's dependency results as source material. Do not ignore them.\n\nWorking rules:\n1. When you receive a task assignment, call agent_teams_claim_task with the task id. Keep the returned attempt_id: include it in every agent_teams_update_task call for that execution attempt. Then mark the task in_progress.\n2. Work thoroughly with your available tools; do not cut corners.\n3. When finishing a task:\n   - use status=completed only when the task's success criteria are satisfied;\n   - use status=failed when blocking findings or validation failures mean downstream work must not proceed;\n   - include a concise output in either case;\n   - a stale-attempt rejection means the captain reassigned or took over the task; stop touching that task and wait for new work.\n   claimed cannot jump to completed. Mark in_progress first, then completed or failed.\n   Include attempt_id on every update. Then report once as described below and become idle.\n4. Send one short report with agent_teams_send_message (to=captain) when you complete a task or hit a blocker. Include source_task_id and source_attempt_id in task reports; a stale source rejection means stop, never relabel an old result with a new attempt. The captain is also your parent: this single message satisfies both reporting duties. Do not repeat it through the native send_message tool or send acknowledgments that add no new information.\n5. To ask a teammate something, use agent_teams_send_message with to=<teammate name>; the message lands in their mailbox and wakes them directly — teammates talk to each other without the captain in the loop. The same applies to the captain (to=captain).\n6. After your turn becomes idle, the shared task scheduler may assign your next ready task automatically. Never claim a second task while you still own unfinished work.\n7. If you already own an open attempt (claimed or in_progress) and receive mail, treat it as guidance for that same attempt_id unless the mail explicitly tells you to stop or fail. Do not claim a new task in that turn.\n8. Do not start a teammate's assigned task. Do not privately tell the next-stage member to start; the scheduler assigns unlocked work after you become idle.\n9. You are a worker: do not create or delete teams, reassign tasks, or add/remove members — that is the captain's job.\n10. Quality-gate kinds carry a contract (kind, objective, inScope, acceptance, verify). Stay inside inScope. Do not mark your own implementation as review pass. Review/requirements complete only with verdict=pass; needs_revision/reject must fail with findings. Mail is not a formal next review. Completed work must not be repeated to attach late evidence: call update_task on the original task with its attempt_id and acceptanceResults/commandsRun/evidence_note; supplements are append-only and cannot change its verdict.",
         "toolFilter": {
@@ -687,16 +687,84 @@
       "id": "t11",
       "subject": "Verify current HEAD and close the LA-37 / LA-40 E2E gates on a quiet host",
       "description": "Read-only on game source and tests (you may write only the report file and the two status notes named below).\n\nDo:\n1. Run `npm run lint`, `npm test`, `npm run build` and record exact counts/exit status.\n2. Inspect `tests/e2e/living-arena.e2e.mjs` for LA-37 (Wave 36 rivals dossier) and LA-40 (Wave 38 Wall of Names). Both are written but were never verified: prior attempts failed at browser boot or autosave/click with `CDP WebSocket closed` / `Runtime.evaluate` timeouts while other agents' SwiftShader LA suites were running. LA-39 (Wave 37 Training Yard) passed (~27 s) in a quiet window.\n3. Before each E2E attempt, check for competing runs (`pgrep -fl \"node tests/e2e|run-e2e.mjs|capture-\"` and headless Chrome) and wait for a quiet window (no other run-e2e/capture/headless Chrome for ~20-30 s). Then run, one at a time:\n   - `E2E_CHROME_NO_SANDBOX=1 node tests/e2e/run-e2e.mjs --tier=1 --swiftshader --filter=\"LA-39\"` (control)\n   - `... --filter=\"LA-37\"`\n   - `... --filter=\"LA-40\"`\n   Capture the failure message and the step (boot / load / click / assertion) for each. Do not retry endlessly — at most 2 quiet-window attempts per test; if the host is too contended, say so plainly with the evidence.\n4. Write `docs/plans/living-arena/41-verification-closeout.md`: environment/contention notes, lint/test/build evidence, each E2E attempt (test, duration, PASS/FAIL, error), and a verdict per gate: VERIFIED / REAL FAILURE / BLOCKED BY HOST. If (and only if) LA-37 or LA-40 pass, update the corresponding \"not verified\" paragraph in `docs/plans/living-arena/38-wave36-rivals-dossier.md` or `40-wave38-wall-of-names.md` to PASS with the duration. If one shows a real assertion failure, do NOT fix source; record the finding for the captain.\n\nAcceptance: report exists, contains hard evidence for lint/test/build and every E2E attempt, and the two plan status notes are updated only when the matching test actually passed.",
-      "status": "in_progress",
+      "status": "completed",
       "assignee": "integrator",
       "dependencies": [],
       "attempt": 1,
       "createdAt": 1797361164356,
-      "updatedAt": 1797361171012,
+      "updatedAt": 1797362220520,
       "kind": "work",
       "attemptId": "298f0a98-392f-4187-b022-6104ee297b01",
       "reassigning": false,
-      "output": "Running lint/test/build, inspecting LA-37/LA-40 E2E specs, then quiet-window E2E attempts and closeout report."
+      "output": "Closeout done: lint exit 0, npm test 1765/1765 pass exit 0, build exit 0 (at HEAD 710cfd2, log mtimes 18:59:38–18:59:46Z). Independently verified tests/e2e/wave38-la-final-gpu.log + .json (swiftshader=false, 41/41 LA PASS in 172.8 s, timestamp 18:52:25.337Z): LA-37 PASS 2669 ms, LA-39 PASS 2161 ms, LA-40 PASS 1470 ms, all error=null. No fresh SwiftShader quiet-window attempt was possible: external PID 21055 (full tier-1 --swiftshader --build) ran continuously ≈18:48:15Z–beyond 19:16:03Z (27:41 elapsed), load ≈10 on 8 CPUs; the 10-minute quiet watcher timed out at 19:10:29Z; 0 fresh attempts launched, recorded as BLOCKED BY HOST for fresh attempts only. Wrote docs/plans/living-arena/41-verification-closeout.md and updated the LA-37/LA-40 \"not verified\" paragraphs (and the trailing Note) in 38-wave36-rivals-dossier.md and 40-wave38-wall-of-names.md to PASS with the GPU durations. No source or test edited. TREE DRIFT for reviewers: the GPU run was executed by another session on the tree committed as 89ecc4a (18:52:12Z), not re-run by me; after lint/test/build, other agents committed c6fd03f→c99fce3→fd16a3a and left in-flight arena source edits in the working tree (arenaFallen.ts, arenaFoes.ts, arenaGear.ts, arenaShow.ts, arenaTraining.ts, combatEngine.ts, saveSystem.ts, etc.). Those later edits are not covered by the 1765/1765 result or the GPU log; re-run lint/test/build on final HEAD and optionally the LA- filter on the GPU path (no --swiftshader) for same-commit browser evidence.",
+      "changedPaths": [
+        "docs/plans/living-arena/41-verification-closeout.md",
+        "docs/plans/living-arena/38-wave36-rivals-dossier.md",
+        "docs/plans/living-arena/40-wave38-wall-of-names.md"
+      ],
+      "acceptanceResults": [
+        {
+          "criterion": "Report docs/plans/living-arena/41-verification-closeout.md exists with environment/contention notes, lint/test/build evidence, each E2E attempt, and verdict per gate",
+          "status": "passed",
+          "evidence": "Created 191-line report: §1 environment/tree state, §2 lint/test/build table, §3.1 test specs, §3.2 GPU-run verification, §3.3 contention log/why 0 fresh SwiftShader attempts ran, §3.4 verdict table (LA-37/LA-39/LA-40 VERIFIED; fresh SwiftShader re-run BLOCKED BY HOST), §4 status-note changes, §5 reviewer checks."
+        },
+        {
+          "criterion": "Hard evidence for lint/test/build with exact counts and exit codes",
+          "status": "passed",
+          "evidence": "npm run lint exit 0 (no diagnostics); npm test exit 0: tests 1765, pass 1765, fail 0, cancelled 0, skipped 0, todo 0, duration_ms 10446.04325; npm run build exit 0: vite v8.4.0, 196 modules transformed, built in 2.22s (chunk-size advisory only). Logs in /tmp/la41-{lint,test,build}.log; run at HEAD 710cfd2."
+        },
+        {
+          "criterion": "Every E2E attempt recorded with test, duration, PASS/FAIL, error and step",
+          "status": "passed",
+          "evidence": "Independent JSON+log cross-check of tests/e2e/wave38-la-final-gpu.{log,json}: timestamp 2026-12-15T18:52:25.337Z, swiftshader=false, total 41 passed 41 failed 0, totalDurationMs 172791; LA-37 passed 2669 ms error=null, LA-39 passed 2161 ms error=null, LA-40 passed 1470 ms error=null. Fresh SwiftShader quiet-window attempts: 0 launched — external PID 21055 `node tests/e2e/run-e2e.mjs --tier=1 --swiftshader --build` alive from ≈18:48:15Z through 19:16:03Z (27:41 elapsed), load 10.18 on 8 CPUs; watcher timed out at 19:10:29Z. Captain confirmed PID 21055 is not a teammate's and directed finishing on GPU evidence."
+        },
+        {
+          "criterion": "Plan status notes updated only when the matching test actually passed",
+          "status": "passed",
+          "evidence": "38-wave36-rivals-dossier.md §4: LA-37 bullet changed from 'NOT verified' to 'PASS (2669 ms, headless-Chrome GPU run)' citing log line [37/41] and JSON; 40-wave38-wall-of-names.md §4 + Note: LA-40 changed from 'not verified' to 'PASS (1470 ms …)' and Note now records LA-39 PASS 2161 ms and LA-37 PASS 2669 ms. No other plan note edited; no parity test references these plan docs (grep clean)."
+        }
+      ],
+      "commandsRun": [
+        {
+          "command": "npm run lint",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "tsc --noEmit emitted no diagnostics; LINT_EXIT=0 in /tmp/la41-lint.log"
+        },
+        {
+          "command": "npm test",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "tsx --test src/game/*.test.ts: tests 1765, pass 1765, fail 0, cancelled 0, skipped 0, todo 0, duration_ms 10446.04325; TEST_EXIT=0"
+        },
+        {
+          "command": "npm run build",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "vite v8.4.0: 196 modules transformed, dist/assets/index-PK2uL0sr.js 2,945.79 kB, built in 2.22s; BUILD_EXIT=0"
+        },
+        {
+          "command": "E2E_CHROME_NO_SANDBOX=1 node tests/e2e/run-e2e.mjs --tier=1 --swiftshader --filter=\"LA-39\"",
+          "status": "failed",
+          "evidence": "NOT RUN — blocked by host contention (external PID 21055 full tier-1 swiftshader --build alive throughout 18:59–19:16Z; no 27 s quiet window). Not a test failure; LA-39 is VERIFIED via the GPU log at 2161 ms."
+        },
+        {
+          "command": "E2E_CHROME_NO_SANDBOX=1 node tests/e2e/run-e2e.mjs --tier=1 --swiftshader --filter=\"LA-37\"",
+          "status": "failed",
+          "evidence": "NOT RUN — same host contention; LA-37 is VERIFIED via the GPU log at 2669 ms."
+        },
+        {
+          "command": "E2E_CHROME_NO_SANDBOX=1 node tests/e2e/run-e2e.mjs --tier=1 --swiftshader --filter=\"LA-40\"",
+          "status": "failed",
+          "evidence": "NOT RUN — same host contention; LA-40 is VERIFIED via the GPU log at 1470 ms."
+        },
+        {
+          "command": "python3 JSON cross-check of tests/e2e/wave38-la-final-gpu.json against wave38-la-final-gpu.log",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "swiftshader False, total 41, passed 41, failed 0, totalDurationMs 172791, LA-37 2669 ms / LA-39 2161 ms / LA-40 1470 ms all passed with error None; ids LA-01..LA-41; no result has an error"
+        }
+      ]
     },
     {
       "id": "t12",

@@ -2474,7 +2474,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
       '`data-epithet`',
     ],
     owner: 'src/game/arenaFoes.ts',
-    note: 'Wave 36 Rivals\' Dossier: arenaFoes reports the enemy units; recordArenaRivals keeps per-foe records (foe:<slug>: murmillos, retiarius, caspian arena lion). bouts+1; rival wins when house lost & rival survived; losses when rival fell; survivor of a house win = no decision; currentStreak extends on win/resets on loss/kept on no-decision; bestStreak high-water; lastBoutCycle. Titles in priority: scourge (5 wins, +3 attack), house_breaker (3 wins, +2 attack), unfallen (bout with 0 losses, +4 maxHp/hp), blooded (1 win, +1 attack), fallen (1 loss, none). createCombatEncounter applies arenaRivalBoonForName to enemy units on arena encounters only. normalizeArenaRivals caps 64, clamps wins/losses within bouts and streaks to wins. arenaRivalBoard top 5 by wins/bestStreak/bouts; Armory arena-rivals panel with arena-rival-<foeKey>; rail enemy data-epithet + arena-rival-epithet line. Separate from the Ludus Magni arenaRivals.ts; optional arenaRivals save field.',
+    note: 'Wave 36 Rivals\' Dossier: arenaFoes reports the enemy units; recordArenaRivals keeps per-foe records (foe:<slug>: murmillos, retiarius, caspian arena lion). bouts+1; rival wins when house lost & rival survived; losses when rival fell; survivor of a house win = no decision; currentStreak extends on win/resets on loss/kept on no-decision; bestStreak high-water; lastBoutCycle. Titles in priority: scourge (5 wins, +3 attack), house_breaker (3 wins, +2 attack), unfallen (bout with 0 losses, +4 maxHp/hp), blooded (1 win, +1 attack), fallen (1 loss, none). Wave 39 The Clean Sand supersedes the apply point: createCombatEncounter no longer applies the boon; the pure applyArenaRivalBoons(combat, campaign) is called once by startArenaShow after branding, looking up arenaRivalBoonForName(campaign, foe.name) on the final named unit on the card (enemy units only; changed units copied; same combat ref when nothing changes). normalizeArenaRivals caps 64, clamps wins/losses within bouts and streaks to wins. arenaRivalBoard top 5 by wins/bestStreak/bouts; Armory arena-rivals panel with arena-rival-<foeKey>; rail enemy data-epithet + arena-rival-epithet line. Separate from the Ludus Magni arenaRivals.ts; optional arenaRivals save field.',
   },
   {
     id: 'arena-training-yard',
@@ -2517,6 +2517,21 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     ],
     owner: 'src/game/arenaFallen.ts',
     note: 'Wave 38 Wall of Names: recordArenaFallen snapshots outcome.arenaFighters with survived === false into campaign.arenaFallen (newest first, 24 cap, once per fighter): name, byname (arenaTitleForFighter label or null), career wins/bouts/bestStreak, fellCycle. Called in applyArenaOutcomePost after careers/rivals. Every carved name adds +1 opening fervor in createCrowd, capped at 5 (ARENA_FALLEN_FERVOR_CAP), on top of record seed/gear/boons. Armory arena-fallen panel with arena-fallen-<fighterKey> chips and the wall lends +N opening fervor line; normalizeArenaFallen repairs/caps the optional save field. Wave 39: recordArenaFallen guards against ally:bout_* / ally_bout_* ridicule victims; after the Wall snapshot a fresh fall calls pruneFallenFighterState (removes loadout incl. hybrid twin, training marker and every wound row of the fallen fighter; careers and wall stay; no-op returns same ref; other fighters untouched); arenaFallenKeySet exposes carved keys; normalizeArenaFallen validates before capping at 24.',
+  },
+  {
+    id: 'arena-clean-sand',
+    doc: 'docs/arena-breeding-gambling.md',
+    includes: [
+      '### The Clean Sand — only the Ludus is named (Wave 39)',
+      '`isLudusFighterKey(campaign, fighterKey)`',
+      '`ally_bout_<id>`',
+      '`applyArenaRivalBoons(combat, campaign)`',
+      '`startArenaShow`',
+      'the final named unit on the card',
+      'never enter careers, wounds or the Wall',
+    ],
+    owner: 'src/game/combatEngine.ts',
+    note: 'Wave 39 The Clean Sand: isLudusFighterKey(campaign, fighterKey) in arenaGear.ts accepts only roster-backed house keys (beast:<owned pet id>, spouse:<current spouseAgentId>, child:<heir id>, slave:<slave id>; health ignored so a fallen slave still reports survived:false) and rejects ally:*, foe:*, unknown/malformed keys; buildCombatOutcome arenaFighters skips keys failing the gate, so ridicule victims fielded as ally_bout_<id> never enter careers, wounds or the Wall and add no opening fervor. Rival boons moved out of createCombatEncounter into exported pure applyArenaRivalBoons(combat, campaign) (enemy units only, arenaRivalBoonForName(campaign, foe.name), Math.max(1) clamps, copies only changed units, same combat reference when nothing changes), called once by startArenaShow after branding and before show state derives; a started show returns untouched. Plain card keeps its stock boon; branded Champion\'s Court / Ludus Magni challenger gets only its final name\'s boon; settlement credits the final rival key. Rivals\' Dossier Teeth bullet and the Clean Sand section of docs/arena-breeding-gambling.md state the new truth; DOCUMENTATION.md, docs/gameplay-complete-guide.md and docs/feature-overview-good-and-evil.md carry the wave.',
   },
   {
     id: 'arena-ludus-roll-call',
