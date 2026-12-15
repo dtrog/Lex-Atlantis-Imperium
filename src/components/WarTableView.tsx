@@ -12,7 +12,12 @@ import {
 import { counselOnThreat, type ThreatApproach, type ThreatCounsel } from '../game/strategicCounselEngine';
 import { assessMissionPlan } from '../game/missionPlannerEngine';
 import { suggestNextOffice } from '../game/polityEngine';
-import { canPerformAction } from '../game/actionGating';
+import {
+  canPerformAction,
+  intercessioVeto,
+  INTERCESSIO_OVERRIDE_DOMINANCE_COST,
+  INTERCESSIO_OVERRIDE_TYRANNY,
+} from '../game/actionGating';
 import { canAccessStageFeature, deriveProgressionStage } from '../game/progressionGuide';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { PROPAGANDA_TECHNIQUES } from '../game/propagandaEngine';
@@ -41,7 +46,7 @@ const DICTATE_TITLES: ReadonlyMap<string, string> = new Map(
 interface WarTableViewProps {
   campaign: CampaignState;
   onDeclareAlliance: (nationId: string) => void;
-  onDeclareWar: (nationId: string) => void;
+  onDeclareWar: (nationId: string, overrideIntercessio?: boolean) => void;
   onExecuteScheme: (nationId: string) => void;
   onPlantSleeperCell: (nationId: string) => void;
   onActivateSleeperCell: (cellId: string) => void;
@@ -277,6 +282,10 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
     canDeclareAlliance && selectedNation.stance !== 'allied' && selectedNation.stance !== 'subjugated';
   const showWarBtn =
     canDeclareWar && selectedNation.stance !== 'hostile' && selectedNation.stance !== 'subjugated';
+  // Lex Intercessionis: the Tribune's one veto per cycle may stand against a war declaration.
+  const warIntercessio = intercessioVeto(campaign, 'declare_war');
+  const warVetoStanding = warIntercessio.usedThisCycle && warIntercessio.vetoed;
+  const canOverrideWarVeto = warVetoStanding && warIntercessio.canOverride;
   const showCovertOps = isHegemon;
 
   const markusPortraitSrc = getCharacterPortrait('markus');
@@ -1641,13 +1650,27 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                     </button>
                   )}
                   {showWarBtn && (
-                    <button
-                      type="button"
-                      onClick={() => onDeclareWar(selectedNation.id)}
-                      className="px-3 py-2 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] text-xs rounded hover:border-[#B83232] transition-colors"
-                    >
-                      Declare War
-                    </button>
+                    <div className="flex flex-col gap-2">
+                      <button
+                        type="button"
+                        disabled={warVetoStanding}
+                        onClick={() => onDeclareWar(selectedNation.id)}
+                        className="px-3 py-2 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] text-xs rounded hover:border-[#B83232] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                      >
+                        {warVetoStanding ? 'Vetoed by Intercessio' : 'Declare War'}
+                      </button>
+                      {canOverrideWarVeto && (
+                        <button
+                          type="button"
+                          onClick={() => onDeclareWar(selectedNation.id, true)}
+                          className="px-3 py-2 bg-[#2B2113] text-[#F5DBA0] border border-[#8C6A2B] text-xs rounded hover:border-[#D4A44A] transition-colors"
+                          title={warIntercessio.reason}
+                        >
+                          Override Intercessio ({INTERCESSIO_OVERRIDE_DOMINANCE_COST} Dom, +
+                          {INTERCESSIO_OVERRIDE_TYRANNY} Tyr) &amp; Declare War
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               )}

@@ -19,6 +19,7 @@ import type {
   MissionObjectiveKind,
 } from './types';
 import { clearExpiredAuthority, grantMissionAuthority } from './actionGating';
+import { corridorThreatBonus, closedCorridorCount, CORRIDOR_THREAT_PER_CLOSURE } from './corridorLedger';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -57,6 +58,16 @@ export function assessImperialThreat(campaign: CampaignState): ImperialThreat {
   if (hostile > 0) {
     score += hostile * 7;
     causes.push(`${hostile} nation${hostile === 1 ? '' : 's'} hostile`);
+  }
+
+  // Corridor Ledger teeth: each chokepoint closed by a hostile naval power is
+  // a standing emergency (+6 threat) and feeds the existing leash mission.
+  const closedCorridors = closedCorridorCount(campaign);
+  if (closedCorridors > 0) {
+    score += corridorThreatBonus(campaign);
+    causes.push(
+      `${closedCorridors} closed trade corridor${closedCorridors === 1 ? '' : 's'} (+${CORRIDOR_THREAT_PER_CLOSURE} each)`
+    );
   }
 
   const ethicalDebt = campaign.alignment.ethicalDebt;

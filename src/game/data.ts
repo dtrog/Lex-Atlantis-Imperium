@@ -1224,6 +1224,7 @@ export const IMPERIAL_LAWS: ImperialLaw[] = [
     latinPrinciple: 'Ultima ratio regum.',
     description: 'Suspends foreign councils and seizes emergency authority across all contested theaters.',
     dinariiCost: 260,
+    constitutional: true,
     effects: {
       oppositionDelta: -25,
       regulationDelta: -24,

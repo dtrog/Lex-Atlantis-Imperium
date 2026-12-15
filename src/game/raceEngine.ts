@@ -12,6 +12,12 @@
 import type {
   BeastCompanion,
   CampaignState,
+  CursusChampionship,
+  CursusHonour,
+  CursusRankedStanding,
+  CursusRoundNumber,
+  CursusRoundResult,
+  CursusStanding,
   DynastyHeir,
   RaceEntrant,
   RaceEntrantKind,
@@ -27,6 +33,36 @@ import type {
   RaceRecord,
   Slave,
 } from './types';
+import {
+  CURSUS_BOND_DA,
+  CURSUS_FINAL_AWARDS,
+  CURSUS_HONOUR_CAP,
+  CURSUS_HILARITY_CAP,
+  CURSUS_ROUNDS,
+  CURSUS_STANDING_CAP,
+  RACE_CONDITION_SEQUENCE,
+  cursusConditionCard,
+  cursusHilarityAct,
+  cursusHilarityDividend,
+  cursusHilarityFinal,
+  cursusIdleChampionship,
+  cursusMomentumStart,
+  cursusMomentumTier,
+  cursusOverdoseHilarityBonus,
+  cursusPlaceLabel,
+  cursusPlacementPurse,
+  cursusPlacementSwing,
+  cursusPointsForPlace,
+  rankCursusStandings,
+  cursusRivalEntrant,
+  cursusRivalsForSeries,
+  cursusRoundDef,
+  cursusSoftnessBoos,
+  cursusThroneLedger,
+  normalizeCursusChampionship,
+} from './cursusChampionship';
+
+export { cursusOverdoseHilarityBonus } from './cursusChampionship';
 import { getImperatorMood } from './imperatorTemperament';
 import { beastAppearance, consumeSentient, hashString } from './beastLabEngine';
 import { arenaWeaponForFighter, isHybridBeast } from './arenaGear';
@@ -394,6 +430,45 @@ export function raceHazardCost(kind: RaceHazardKind, currentHazards: number): nu
   return (RACE_HAZARD_BASE_COSTS[kind] ?? 60) + 40 * Math.max(0, currentHazards);
 }
 
+export interface CursusHazardPreview {
+  cost: number;
+  hilarity: number;
+  target: RaceHazard['target'];
+  killsAt: number;
+  warning: string;
+}
+
+/**
+ * Wave 40 (43a R4) — the hazard paddock's live price tag: cost, Hilarity gain
+ * and targeting warning for the button tooltip. Never throws.
+ */
+export function cursusHazardPreview(args: {
+  kind: RaceHazardKind;
+  hazardsOnTrack: number;
+  priorKinds: RaceInterventionKind[];
+  houseStreak: number;
+  condition: RaceConditionId;
+}): CursusHazardPreview {
+  const def = args && HAZARD_DEFS[args.kind];
+  if (!def) return { cost: 0, hilarity: 0, target: 'slowest', killsAt: 99, warning: 'Unknown hazard.' };
+  const onTrack = Number.isFinite(args.hazardsOnTrack) ? Math.max(0, Math.floor(args.hazardsOnTrack)) : 0;
+  const cost = raceHazardCost(args.kind, onTrack);
+  const hilarity = cursusHilarityAct({
+    kind: 'unleash_beast',
+    hazardKind: args.kind,
+    priorKinds: Array.isArray(args.priorKinds) ? args.priorKinds : [],
+    priorSameHazard: 0,
+    houseStreak: Number.isFinite(args.houseStreak) ? args.houseStreak : 0,
+    condition: args.condition ?? 'clear',
+  });
+  let warning: string;
+  if (def.target === 'slowest') warning = 'Hunts the slowest racer each segment — out after ' + def.killsAt + ' bites.';
+  else if (def.target === 'leader') warning = 'Pecks the leader each segment; never kills.';
+  else if (def.target === 'spouse') warning = 'Goes for the consort; with no consort on the track it falls back to your champion.';
+  else warning = 'Targets your champion each segment.';
+  return { cost, hilarity, target: def.target, killsAt: def.killsAt, warning };
+}
+
 const RIVAL_POOL: Array<{ name: string; kind: RaceEntrantKind; model: 'beast' | 'humanoid'; note: string }> = [
   { name: 'Numidian Courser', kind: 'beast', model: 'beast', note: 'A bought desert racer with more speed than loyalty.' },
   { name: 'Vat-Grown Horror', kind: 'hybrid', model: 'beast', note: 'Spliced for muscle and spectacle, not for corners.' },
@@ -461,11 +536,18 @@ export const RACE_CONDITIONS: Record<RaceConditionId, { name: string; descriptio
   },
 };
 
-const RACE_CONDITION_ORDER: RaceConditionId[] = ['clear', 'mud', 'heat', 'night'];
-
-/** The track condition that will greet the next race, deterministic per cycle/race count. */
+/**
+ * The track condition that will greet the next race. While a Cursus
+ * Championship is active the condition comes from the fixed series card;
+ * otherwise it is deterministic per cycle/race count.
+ */
 export function raceConditionFor(campaign: CampaignState): RaceConditionId {
-  return RACE_CONDITION_ORDER[(campaign.cycle + getRaceRecord(campaign).racesHeld) % RACE_CONDITION_ORDER.length];
+  const champ = campaign.cursusChampionship;
+  if (champ?.phase === 'active' && Array.isArray(champ.conditions) && champ.conditions[champ.round - 1]) {
+    return champ.conditions[champ.round - 1];
+  }
+  const seq = RACE_CONDITION_SEQUENCE;
+  return seq[(campaign.cycle + getRaceRecord(campaign).racesHeld) % seq.length];
 }
 
 const RACE_BYNAMES: Array<{ minWins?: number; minStreak?: number; minRaces?: number; label: string }> = [
@@ -529,60 +611,306 @@ export function topRaceCareers(campaign: CampaignState, limit = 3): RaceCareer[]
     .slice(0, limit);
 }
 
+// ---------------------------------------------------------------------------
+// Wave 40 — the Cursus Championship Series engine API
+// ---------------------------------------------------------------------------
+
+/** Normalized view of the Championship; never throws, legacy/missing reads idle. */
+export function getCursusChampionship(campaign: CampaignState): CursusChampionship {
+  try {
+    return normalizeCursusChampionship(campaign.cursusChampionship) ?? cursusIdleChampionship();
+  } catch {
+    return cursusIdleChampionship();
+  }
+}
+
+function rivalStanding(key: string): CursusStanding {
+  const rival = cursusRivalEntrant(key);
+  return { key, name: rival?.name ?? key, house: false, finishes: [0, 0, 0] };
+}
+
+function copyChampionshipForWrite(champ: CursusChampionship): CursusChampionship {
+  return {
+    ...champ,
+    activeRivalKeys: [...champ.activeRivalKeys],
+    reserveKeys: [...champ.reserveKeys],
+    conditions: [...champ.conditions],
+    standings: champ.standings.map((s) => ({
+      ...s,
+      finishes: [0, 1, 2].map((i) => {
+        const v = Array.isArray(s.finishes) ? s.finishes[i] : 0;
+        return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(5, Math.floor(v))) : 0;
+      }),
+    })),
+    honours: champ.honours.map((h) => ({ ...h })),
+    lastResult: champ.lastResult ?? null,
+  };
+}
+
+/** Proclaim a new three-round Cursus Championship against four named rivals. */
+export function proclaimCursusChampionship(
+  campaign: CampaignState,
+  championKey: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const refuse = (message: string) => ({ state: campaign, ok: false, message });
+  const current = getCursusChampionship(campaign);
+  if (current.phase === 'active') {
+    return refuse('A Cursus Championship is already underway. Finish it or withdraw first.');
+  }
+  if (campaign.lastRace?.status === 'running') return refuse('A race is already running.');
+  const entrant = listRaceEntrants(campaign).find((e) => e.key === championKey);
+  if (!entrant) return refuse('That racer is not on your roster.');
+  if (!Number.isFinite(campaign.dinarii) || campaign.dinarii < CURSUS_BOND_DA) {
+    return refuse('The Cursus Championship bond costs 120 DA.');
+  }
+  const series = Math.max(0, Math.floor(Number.isFinite(current.series) ? current.series : 0)) + 1;
+  const { activeRivalKeys, reserveKeys } = cursusRivalsForSeries(series);
+  const conditions = cursusConditionCard(series, campaign.cycle);
+  const houseTitles = current.houseTitles;
+  const standings: CursusStanding[] = [
+    { key: championKey, name: entrant.name, house: true, finishes: [0, 0, 0] },
+    ...activeRivalKeys.map((k) => rivalStanding(k)),
+  ];
+  const nextChamp: CursusChampionship = {
+    phase: 'active',
+    series,
+    round: 1,
+    championKey,
+    championName: entrant.name,
+    activeRivalKeys,
+    reserveKeys,
+    conditions,
+    standings,
+    momentum: cursusMomentumStart(houseTitles),
+    houseTitles,
+    honours: current.honours.map((h) => ({ ...h })),
+    lastResult: null,
+  };
+  const next: CampaignState = {
+    ...campaign,
+    dinarii: campaign.dinarii - CURSUS_BOND_DA,
+    cursusChampionship: nextChamp,
+  };
+  return {
+    state: next,
+    ok: true,
+    message:
+      'The Cursus Championship Series ' + series + ' is proclaimed. ' + entrant.name +
+      ' carries the house colours. Round 1 of 3 — ' + cursusRoundDef(1).name + '.',
+  };
+}
+
+/** Nominate a successor when the house champion can no longer run (free). */
+export function nominateCursusChampion(
+  campaign: CampaignState,
+  newKey: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const refuse = (message: string) => ({ state: campaign, ok: false, message });
+  const current = getCursusChampionship(campaign);
+  if (current.phase !== 'active') return refuse('No Cursus Championship is underway.');
+  if (campaign.lastRace?.status === 'running') return refuse('A race is already running.');
+  const entrants = listRaceEntrants(campaign);
+  if (entrants.some((e) => e.key === current.championKey)) {
+    return refuse(current.championName + ' can still run. The house does not change horses mid-Cursus.');
+  }
+  if (newKey === current.championKey) return refuse('They already carry the house colours.');
+  const successor = entrants.find((e) => e.key === newKey);
+  if (!successor) return refuse('That racer is not on your roster.');
+  const working = copyChampionshipForWrite(current);
+  const existingIndex = working.standings.findIndex((s) => s.key === newKey);
+  if (existingIndex >= 0) {
+    working.standings[existingIndex] = {
+      ...working.standings[existingIndex],
+      name: successor.name,
+      house: true,
+      finishes: [0, 0, 0],
+    };
+  } else {
+    if (working.standings.length >= CURSUS_STANDING_CAP) working.standings.pop();
+    working.standings.push({ key: newKey, name: successor.name, house: true, finishes: [0, 0, 0] });
+  }
+  working.championKey = newKey;
+  working.championName = successor.name;
+  return {
+    state: { ...campaign, cursusChampionship: working },
+    ok: true,
+    message: successor.name + ' takes up the house colours for Round ' + current.round + ' of 3.',
+  };
+}
+
+/** Withdraw from an active Championship: the bond and all honours are forfeit. */
+export function abandonCursusChampionship(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+  const refuse = (message: string) => ({ state: campaign, ok: false, message });
+  const current = getCursusChampionship(campaign);
+  if (current.phase !== 'active') return refuse('No Cursus Championship is underway.');
+  if (campaign.lastRace?.status === 'running') return refuse('A race is already running.');
+  const honour: CursusHonour = {
+    series: current.series,
+    cycle: campaign.cycle,
+    championKey: null,
+    championName: '',
+    house: false,
+    points: 0,
+    momentum: current.momentum,
+  };
+  const honours = [honour, ...current.honours.map((h) => ({ ...h }))].slice(0, CURSUS_HONOUR_CAP);
+  const lastResult: CursusRoundResult = {
+    kind: 'abandoned',
+    series: current.series,
+    round: current.round,
+    cycle: campaign.cycle,
+  };
+  const idle = cursusIdleChampionship();
+  const nextChamp: CursusChampionship = {
+    ...idle,
+    series: current.series,
+    houseTitles: current.houseTitles,
+    honours,
+    lastResult,
+  };
+  return {
+    state: { ...campaign, cursusChampionship: nextChamp },
+    ok: true,
+    message: 'The house withdraws from the Cursus Championship. The bond and all honours are forfeit.',
+  };
+}
+
 export function startRace(
   campaign: CampaignState,
   playerKey: string,
   wager: number,
   unleashHellhound = false
 ): { state: CampaignState; ok: boolean; message: string; race: RaceEvent | null } {
+  const champ = getCursusChampionship(campaign);
+  const champActive = champ.phase === 'active';
   const entrants = listRaceEntrants(campaign);
-  const player = entrants.find((e) => e.key === playerKey);
-  if (!player) return { state: campaign, ok: false, message: 'That racer is not on your roster.', race: null };
-  if (campaign.lastRace && campaign.lastRace.status === 'running') {
-    return { state: campaign, ok: false, message: 'A race is already running.', race: null };
-  }
   // A non-finite wager (empty input, parse failure) must never poison the treasury.
   const stake = clamp(Number.isFinite(wager) ? Math.floor(wager) : 10, 10, 1000);
   const entryFee = ENTRY_FEE;
-  if (campaign.dinarii < entryFee + stake) {
-    return { state: campaign, ok: false, message: 'The entry fee and wager cost ' + (entryFee + stake) + ' DA.', race: null };
-  }
+  const condition = raceConditionFor(campaign);
+  const houseStreak = getRaceRecord(campaign).streak ?? 0;
+  let player: RaceEntrant;
+  let field: RaceEntrant[];
+  let title: string;
+  let cursus: { series: number; round: CursusRoundNumber } | undefined;
+  let successMessage: string;
+  let rivalIndex = 0;
 
-  const rivals = entrants.filter((e) => e.key !== playerKey);
-  const field: RaceEntrant[] = [player];
-  const used = new Set<string>([player.key]);
-  // Prefer variety: one beast, one hybrid, one child, one spouse, one slave
-  // where the household can supply them. Then fill with the rest.
-  for (const kind of ['beast', 'hybrid', 'child', 'spouse', 'slave'] as RaceEntrantKind[]) {
-    if (field.length >= 5) break;
-    const pick = rivals.find((e) => e.kind === kind && !used.has(e.key));
-    if (pick) {
+  if (champActive) {
+    const champion = entrants.find((e) => e.key === champ.championKey);
+    if (!champion) {
+      return {
+        state: campaign,
+        ok: false,
+        message: champ.championName + ' can no longer run. Nominate a successor before Round ' + champ.round + '.',
+        race: null,
+      };
+    }
+    if (playerKey !== champ.championKey) {
+      return {
+        state: campaign,
+        ok: false,
+        message: 'Only ' + champ.championName + ' carries the house colours in this Championship.',
+        race: null,
+      };
+    }
+    if (campaign.lastRace && campaign.lastRace.status === 'running') {
+      return { state: campaign, ok: false, message: 'A race is already running.', race: null };
+    }
+    if (campaign.dinarii < entryFee + stake) {
+      return { state: campaign, ok: false, message: 'The entry fee and wager cost ' + (entryFee + stake) + ' DA.', race: null };
+    }
+    player = { ...champion };
+    field = [player];
+    for (const key of champ.activeRivalKeys) {
+      const rival = cursusRivalEntrant(key);
+      if (rival) field.push(rival);
+    }
+    // Defensive fill for a corrupt save whose active key list is short.
+    while (field.length < 5) {
+      field.push(rivalEntrant(campaign.cycle + rivalIndex, rivalIndex));
+      rivalIndex += 1;
+    }
+    // Roar boon: the momentum tier's speed/comedy applies to the house champion only.
+    const tier = cursusMomentumTier(champ.momentum);
+    if (tier.speed > 0 || tier.comedy > 0) {
+      player = {
+        ...player,
+        speed: Math.round(clamp(player.speed + tier.speed, 5, 100)),
+        comedy: Math.round(clamp(player.comedy + tier.comedy, 0, 100)),
+        entrantNote:
+          player.entrantNote +
+          ' The roar carries them: +' + tier.speed + ' Speed, +' + tier.comedy + ' Comedy.',
+      };
+      field[0] = player;
+    }
+    const roundDef = cursusRoundDef(champ.round);
+    title = roundDef.title;
+    cursus = { series: champ.series, round: champ.round };
+    successMessage =
+      'Race started with ' + champ.championName + '. Cursus Championship Round ' + champ.round + ' of 3: ' + roundDef.name + '.';
+  } else {
+    const found = entrants.find((e) => e.key === playerKey);
+    if (!found) return { state: campaign, ok: false, message: 'That racer is not on your roster.', race: null };
+    if (campaign.lastRace && campaign.lastRace.status === 'running') {
+      return { state: campaign, ok: false, message: 'A race is already running.', race: null };
+    }
+    if (campaign.dinarii < entryFee + stake) {
+      return { state: campaign, ok: false, message: 'The entry fee and wager cost ' + (entryFee + stake) + ' DA.', race: null };
+    }
+    player = found;
+    const rivals = entrants.filter((e) => e.key !== playerKey);
+    field = [player];
+    const used = new Set<string>([player.key]);
+    // Prefer variety: one beast, one hybrid, one child, one spouse, one slave
+    // where the household can supply them. Then fill with the rest.
+    for (const kind of ['beast', 'hybrid', 'child', 'spouse', 'slave'] as RaceEntrantKind[]) {
+      if (field.length >= 5) break;
+      const pick = rivals.find((e) => e.kind === kind && !used.has(e.key));
+      if (pick) {
+        field.push(pick);
+        used.add(pick.key);
+      }
+    }
+    for (let i = 0; i < rivals.length && field.length < 5; i += 1) {
+      const pick = rivals[i];
+      if (used.has(pick.key)) continue;
       field.push(pick);
       used.add(pick.key);
     }
+    while (field.length < 5) {
+      field.push(rivalEntrant(campaign.cycle + rivalIndex, rivalIndex));
+      rivalIndex += 1;
+    }
+    title = 'Ludi Cursus — the Beast & Household Race';
+    successMessage = 'Race started with ' + player.name + '.';
   }
-  for (let i = 0; i < rivals.length && field.length < 5; i += 1) {
-    const pick = rivals[i];
-    if (used.has(pick.key)) continue;
-    field.push(pick);
-    used.add(pick.key);
-  }
-  let rivalIndex = 0;
-  while (field.length < 5) {
-    field.push(rivalEntrant(campaign.cycle + rivalIndex, rivalIndex));
-    rivalIndex += 1;
-  }
+
+  const initialHilarity = unleashHellhound
+    ? clamp(
+        cursusHilarityAct({
+          kind: 'unleash_beast',
+          hazardKind: 'hellhound',
+          priorKinds: [],
+          priorSameHazard: 0,
+          houseStreak,
+          condition,
+        }),
+        0,
+        CURSUS_HILARITY_CAP
+      )
+    : 0;
 
   const imperatorPresent = Boolean(campaign.imperatorArenaDemand) || (campaign.imperatorWickedness ?? 0) > 35;
   const race: RaceEvent = {
     id: 'race_' + campaign.cycle + '_' + Date.now(),
     cycle: campaign.cycle,
-    title: 'Ludi Cursus — the Beast & Household Race',
+    title,
     wager: stake,
     purse: 300 + getRaceRecord(campaign).racesWon * 40,
     imperatorPresent,
     imperatorMood: getImperatorMood(campaign.imperatorWickedness ?? 0),
-    condition: raceConditionFor(campaign),
+    condition,
     status: 'running',
     entrants: field,
     playerKey,
@@ -597,6 +925,8 @@ export function startRace(
     hazards: unleashHellhound ? [HAZARD_DEFS.hellhound] : [],
     bets: [],
     crowdChant: computeBrands(campaign)[0],
+    hilarity: initialHilarity,
+    ...(cursus ? { cursus } : {}),
   };
 
   return {
@@ -609,7 +939,7 @@ export function startRace(
         (unleashHellhound ? ' A starving hellhound has been loosed behind them.' : ''),
     },
     ok: true,
-    message: 'Race started with ' + player.name + '.',
+    message: successMessage,
     race,
   };
 }
@@ -653,6 +983,16 @@ export function interveneInRace(
   if (target.alive === false && kind !== 'unleash_beast') {
     return { state: campaign, ok: false, message: target.name + ' is already out of the race.' };
   }
+
+  const priorKinds = race.interventions.map((i) => i.kind);
+  const hilarityGain = cursusHilarityAct({
+    kind,
+    priorKinds,
+    houseStreak: getRaceRecord(campaign).streak ?? 0,
+    condition: race.condition ?? 'clear',
+  });
+  const currentHilarity = typeof race.hilarity === 'number' && Number.isFinite(race.hilarity) ? race.hilarity : 0;
+  const nextHilarity = clamp(currentHilarity + hilarityGain, 0, CURSUS_HILARITY_CAP);
 
   let next: CampaignState = campaign;
   let speedDelta = 0;
@@ -710,7 +1050,7 @@ export function interveneInRace(
     effectHint = '+Fear speed to all · slowest gets chewed · −5 Ethics';
     ethicsDelta = -5; suspicionDelta = 2;
     outcomeText = 'A starving hellhound is loosed. Everyone runs faster. Someone gets chewed.';
-    next = { ...next, lastRace: { ...race, starvingHellhound: true, interventions: [...race.interventions, {
+    next = { ...next, lastRace: { ...race, starvingHellhound: true, hilarity: nextHilarity, interventions: [...race.interventions, {
       kind, targetKey, label, effectHint, speedDelta: 0, staminaDelta: 0, comedyDelta: 0, humiliationDelta: 0,
       ethicsDelta, suspicionDelta, outcomeText,
     }] }, ethicalScore: clamp(next.ethicalScore + ethicsDelta, -100, 100), imperialSuspicion: clamp((next.imperialSuspicion ?? 0) + suspicionDelta, 0, 100) };
@@ -765,6 +1105,7 @@ export function interveneInRace(
     entrants,
     interventions: [...race.interventions, intervention],
     eulogies: addedEulogies.length > 0 ? [...(race.eulogies ?? []), ...addedEulogies] : race.eulogies,
+    hilarity: nextHilarity,
   };
 
   next = {
@@ -866,6 +1207,22 @@ function doseEffect(substance: string): { speed: number; stamina: number; comedy
   return { speed: 16, stamina: -18, comedy: 6, humiliation: 0, ethics: -4, addiction: 14 };
 }
 
+/**
+ * Wave 40 (43a R5) — the apothecary's roulette: overdose risk in percentage
+ * points for the next dose. Non-finite inputs fall back to the base risk.
+ */
+export function cursusOverdoseRisk(
+  substance: 'alcohol' | 'soma' | 'nectar' | 'dust',
+  nextDose: number,
+  withdrawal: number
+): number {
+  const base = substance === 'alcohol' ? 6 : substance === 'soma' ? 18 : substance === 'nectar' ? 12 : substance === 'dust' ? 30 : 6;
+  if (!Number.isFinite(nextDose)) return base;
+  const dose = Math.max(1, Math.floor(nextDose));
+  const wd = Number.isFinite(withdrawal) ? Math.max(0, withdrawal) : 0;
+  return base + (dose - 1) * 15 + wd * 0.1;
+}
+
 /** Dose a racer with alcohol or a performance-enhancing substance. */
 export function doseRacer(
   campaign: CampaignState,
@@ -892,12 +1249,25 @@ export function doseRacer(
     : baseEffect;
 
   let next = campaign;
+  const isCursusRace = Boolean(race.cursus);
   if (substance === 'alcohol') {
     const cost = 25;
     if (next.dinarii < cost) return { state: campaign, ok: false, message: 'Not enough DA for a round.' };
     if (next.tavernState && (next.tavernState.stock ?? 0) < 1) return { state: campaign, ok: false, message: 'The tavern is dry.' };
     next = { ...next, dinarii: next.dinarii - cost };
-    if (next.tavernState) next = { ...next, tavernState: { ...next.tavernState, stock: Math.max(0, (next.tavernState.stock ?? 0) - 1) } };
+    if (next.tavernState) {
+      next = {
+        ...next,
+        tavernState: {
+          ...next.tavernState,
+          stock: Math.max(0, (next.tavernState.stock ?? 0) - 1),
+          // 43a R6 — race-day thirst bump: one cup on the sand brings one more regular.
+          regulars: isCursusRace
+            ? clamp((next.tavernState.regulars ?? 0) + 1, 0, 200)
+            : next.tavernState.regulars,
+        },
+      };
+    }
   } else {
     const stock = next.viceState?.substances?.[substance]?.stock ?? 0;
     if (stock < 1) return { state: campaign, ok: false, message: 'No ' + substance + ' in the vice supply. Build a lab or buy stock.' };
@@ -905,6 +1275,10 @@ export function doseRacer(
     const sub = (substances[substance] ?? {}) as Record<string, unknown>;
     substances[substance] = { ...sub, stock: Math.max(0, (Number(sub.stock) ?? 0) - 1) };
     next = { ...next, viceState: { ...(next.viceState ?? {}), substances } } as CampaignState;
+    // 43a R7 — Championship vice heat tick (non-alcohol substances only).
+    if (isCursusRace && next.viceState) {
+      next = { ...next, viceState: { ...next.viceState, heat: clamp((next.viceState.heat ?? 0) + 1, 0, 100) } };
+    }
   }
 
   // Apply household addiction so the dose is not a free lunch.
@@ -935,9 +1309,18 @@ export function doseRacer(
     outcomeText,
   };
   const dosedRace = applyEntrantDelta(race, targetKey, { speed: effect.speed, stamina: effect.stamina, comedy: effect.comedy, humiliation: effect.humiliation });
+  const currentHilarity = typeof race.hilarity === 'number' && Number.isFinite(race.hilarity) ? race.hilarity : 0;
+  const doseHilarity =
+    cursusHilarityAct({
+      kind: intervention.kind,
+      priorKinds: race.interventions.map((i) => i.kind),
+      houseStreak: getRaceRecord(campaign).streak ?? 0,
+      condition: race.condition ?? 'clear',
+    }) + cursusOverdoseHilarityBonus(overdosed, collapsed);
   const updatedRace = logIntervention(
     {
       ...dosedRace,
+      hilarity: clamp(currentHilarity + doseHilarity, 0, CURSUS_HILARITY_CAP),
       entrants: dosedRace.entrants.map((e) =>
         e.key === targetKey ? { ...e, doses, alive: collapsed ? false : e.alive } : e
       ),
@@ -991,6 +1374,10 @@ export function sabotageRacer(
   }
 
   let next: CampaignState = { ...campaign, dinarii: campaign.dinarii - cost };
+  // 43a R7 — Championship vice heat tick for an accepted sabotage.
+  if (race.cursus && next.viceState) {
+    next = { ...next, viceState: { ...next.viceState, heat: clamp((next.viceState.heat ?? 0) + 1, 0, 100) } };
+  }
   if (target.kind === 'slave') {
     next = { ...next, slaves: next.slaves.map((s) => (s.id === target.id ? { ...s, health: clamp(s.health - 8, 0, 100) } : s)) };
   } else if (target.kind === 'spouse' && next.spouseState) {
@@ -1004,7 +1391,20 @@ export function sabotageRacer(
     effectHint: speedDelta + ' speed · ' + staminaDelta + ' stamina · +' + humiliationDelta + ' humiliation',
     speedDelta, staminaDelta, comedyDelta, humiliationDelta, ethicsDelta, suspicionDelta, outcomeText,
   };
-  const updatedRace = logIntervention(applyEntrantDelta(race, targetKey, { speed: speedDelta, stamina: staminaDelta, comedy: comedyDelta, humiliation: humiliationDelta }), intervention);
+  const sabotageHilarity = cursusHilarityAct({
+    kind: intervention.kind,
+    priorKinds: race.interventions.map((i) => i.kind),
+    houseStreak: getRaceRecord(campaign).streak ?? 0,
+    condition: race.condition ?? 'clear',
+  });
+  const currentHilarity = typeof race.hilarity === 'number' && Number.isFinite(race.hilarity) ? race.hilarity : 0;
+  const updatedRace = logIntervention(
+    {
+      ...applyEntrantDelta(race, targetKey, { speed: speedDelta, stamina: staminaDelta, comedy: comedyDelta, humiliation: humiliationDelta }),
+      hilarity: clamp(currentHilarity + sabotageHilarity, 0, CURSUS_HILARITY_CAP),
+    },
+    intervention
+  );
 
   next = {
     ...next,
@@ -1046,6 +1446,17 @@ export function unleashHazard(
     suspicionDelta: hazard.suspicion,
     outcomeText: hazard.description,
   };
+  const priorKinds = race.interventions.map((i) => i.kind);
+  const priorSameHazard = (race.hazards ?? []).filter((h) => h.kind === hazardKind).length;
+  const hilarityGain = cursusHilarityAct({
+    kind: 'unleash_beast',
+    hazardKind,
+    priorKinds,
+    priorSameHazard,
+    houseStreak: getRaceRecord(campaign).streak ?? 0,
+    condition: race.condition ?? 'clear',
+  });
+  const currentHilarity = typeof race.hilarity === 'number' && Number.isFinite(race.hilarity) ? race.hilarity : 0;
   return {
     state: {
       ...campaign,
@@ -1054,6 +1465,7 @@ export function unleashHazard(
         hazards: [...(race.hazards ?? []), hazard],
         starvingHellhound: race.starvingHellhound || hazardKind === 'hellhound',
         interventions: [...race.interventions, intervention],
+        hilarity: clamp(currentHilarity + hilarityGain, 0, CURSUS_HILARITY_CAP),
       },
       dinarii: campaign.dinarii - cost,
       ethicalScore: clamp(campaign.ethicalScore + hazard.ethics, -100, 100),
@@ -1173,6 +1585,11 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
   const hazardHumiliationTotal = [...hazardHumiliation.values()].reduce((sum, v) => sum + v, 0);
   const comedy = entrants.reduce((sum, e) => sum + e.comedy, 0) + hazardComedyTotal;
   const humiliation = entrants.reduce((sum, e) => sum + e.humiliation, 0) + hazardHumiliationTotal;
+  const finalHilarity = cursusHilarityFinal(
+    typeof race.hilarity === 'number' ? race.hilarity : 0,
+    comedy,
+    humiliation
+  );
   const hazardBonus = hazards.length * 10 + (hazards.some((h) => h.kind === 'hellhound') ? 10 : 0);
   const spectacle = clamp(
     20 + Math.round(comedy / 3) + Math.round(humiliation / 3) + hazardBonus + deadCount * 20 + crueltyCount * 10,
@@ -1182,9 +1599,15 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
 
   const mood = getImperatorMood(campaign.imperatorWickedness ?? 0);
   let imperatorScore = (PLACEMENT_POINTS[playerPlace] ?? 10) + Math.round(spectacle * 0.5);
-  if (mood === 'sadistic') imperatorScore += crueltyCount * 15 + Math.round(humiliation / 2) + hazardBonus - mercyCount * 5;
-  else if (mood === 'benevolent') imperatorScore += mercyCount * 10 - crueltyCount * 15 - hazardBonus;
-  else imperatorScore += playerWon ? 25 : 0;
+  // 43a R2 — the throne's ledger, shared with the HUD projection.
+  imperatorScore += cursusThroneLedger({
+    mood,
+    crueltyCount,
+    mercyCount,
+    hazardBonus,
+    humiliation,
+    playerWon,
+  }).delta;
   imperatorScore = clamp(Math.round(imperatorScore), 0, 200);
 
   const imperatorReaction =
@@ -1264,6 +1687,7 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
       currentStreak,
       bestStreak: Math.max(prev?.bestStreak ?? 0, currentStreak),
       lastRaceCycle: campaign.cycle,
+      cursusTitles: Math.max(0, Math.floor(prev?.cursusTitles ?? 0)),
     };
     nextCareer.byname = raceBynameFor(nextCareer);
     nextRaceCareers[e.key] = nextCareer;
@@ -1285,6 +1709,214 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
   });
   const betPayout = bets.reduce((sum, b) => sum + b.payout, 0);
 
+  const champBefore = getCursusChampionship(campaign);
+  const roundCursor = race.cursus;
+  const champRound: CursusRoundNumber | null =
+    roundCursor && (roundCursor.round === 1 || roundCursor.round === 2 || roundCursor.round === 3)
+      ? (roundCursor.round as CursusRoundNumber)
+      : null;
+  const isChampionshipSettlement =
+    champBefore.phase === 'active' &&
+    Boolean(roundCursor) &&
+    champRound !== null &&
+    roundCursor!.series === champBefore.series &&
+    champRound === champBefore.round;
+
+  let nextChampionship: CursusChampionship = champBefore;
+  let finalRaceCareers: Record<string, RaceCareer> = nextRaceCareers;
+  let placementPurse = 0;
+  let dividend = 0;
+  let seriesAwardTotal = 0;
+  let championshipNote = '';
+  const booMood: 'benevolent' | 'pragmatic' | 'sadistic' = race.imperatorMood ?? mood;
+
+  if (isChampionshipSettlement && roundCursor && champRound) {
+    const round = champRound;
+    const working = copyChampionshipForWrite(champBefore);
+    const placeOf = (key: string): number => {
+      const ent = entrants.find((e) => e.key === key);
+      if (!ent || ent.alive === false) return 0;
+      const idx = finish.indexOf(key);
+      return idx >= 0 ? idx + 1 : 0;
+    };
+    const upsertRow = (key: string, name: string): CursusStanding => {
+      let row = working.standings.find((s) => s.key === key);
+      if (!row) {
+        row = { key, name, house: !key.startsWith('rival:'), finishes: [0, 0, 0] };
+        if (working.standings.length >= CURSUS_STANDING_CAP) working.standings.pop();
+        working.standings.push(row);
+      }
+      if (!Array.isArray(row.finishes) || row.finishes.length < 3) {
+        const old = Array.isArray(row.finishes) ? row.finishes : [];
+        row.finishes = [0, 1, 2].map((i) => (typeof old[i] === 'number' && Number.isFinite(old[i]) ? old[i] : 0));
+      }
+      return row;
+    };
+
+    // 1. Every entrant in the round gets finishes[round - 1] written.
+    const entryPlaces = new Map<string, number>();
+    for (const ent of entrants) {
+      const place = placeOf(ent.key);
+      entryPlaces.set(ent.key, place);
+      const row = upsertRow(ent.key, ent.name);
+      row.finishes[round - 1] = place;
+    }
+
+    // 2. Final hilarity / dividend / house place / momentum (with R1 boo penalty).
+    const housePlace = entryPlaces.get(champBefore.championKey) ?? 0;
+    dividend = cursusHilarityDividend(finalHilarity);
+    const pointsAwarded = cursusPointsForPlace(housePlace);
+    placementPurse = housePlace >= 1 ? cursusPlacementPurse(round, housePlace) : 0;
+    const momentumBefore = champBefore.momentum;
+    const boo = cursusSoftnessBoos(race.interventions, race.imperatorMood ?? mood);
+    const swing = cursusPlacementSwing(housePlace);
+    const momentumAfter = clamp(momentumBefore + Math.round(finalHilarity / 10) + swing - boo.penalty, 0, 100);
+    working.momentum = momentumAfter;
+    const series = champBefore.series;
+    const baseResult = {
+      series,
+      cycle: campaign.cycle,
+      raceId: race.id,
+      condition: race.condition ?? 'clear',
+      housePlace,
+      pointsAwarded,
+      placementPurse,
+      hilarity: finalHilarity,
+      dividend,
+      momentumBefore,
+      momentumAfter,
+    };
+
+    if (round < 3) {
+      // 3. Replace dead active rivals from the reserve queue (round 3 needs none).
+      const nextActive: string[] = [];
+      for (const rivalKey of working.activeRivalKeys) {
+        const ent = entrants.find((e) => e.key === rivalKey);
+        const dead = Boolean(ent && ent.alive === false);
+        if (!dead) {
+          nextActive.push(rivalKey);
+          continue;
+        }
+        if (working.reserveKeys.length > 0) {
+          const replacement = working.reserveKeys.shift() as string;
+          nextActive.push(replacement);
+          if (!working.standings.some((s) => s.key === replacement)) {
+            if (working.standings.length >= CURSUS_STANDING_CAP) working.standings.pop();
+            working.standings.push(rivalStanding(replacement));
+          }
+        }
+        // else: corrupt save with no reserve left — drop the dead key.
+      }
+      working.activeRivalKeys = nextActive;
+      working.round = (round + 1) as CursusRoundNumber;
+      const lastResult: CursusRoundResult = { kind: 'round', round, ...baseResult };
+      working.lastResult = lastResult;
+      nextChampionship = working;
+    } else {
+      // 4. Round 3 — rank the board, apply no-contest, crown and reset to idle.
+      const ranked = rankCursusStandings(working.standings).slice(0, CURSUS_STANDING_CAP);
+      const anyPoints = ranked.some((r) => r.points > 0);
+      const top = anyPoints ? ranked[0] : null;
+      const championKey = top ? top.key : null;
+      const championName = top ? top.name : null;
+      const houseChampion = Boolean(top && top.house);
+      const houseTrophy = houseChampion;
+      const seriesAwards: Array<{ rank: number; key: string; name: string; amount: number }> = [];
+      if (top) {
+        for (const row of ranked.slice(0, 3)) {
+          if (!row.house) continue;
+          const amount = CURSUS_FINAL_AWARDS[row.rank - 1] ?? 0;
+          if (amount > 0) seriesAwards.push({ rank: row.rank, key: row.key, name: row.name, amount });
+        }
+      }
+      seriesAwardTotal = seriesAwards.reduce((sum, a) => sum + a.amount, 0);
+      let houseTitles = working.houseTitles;
+      let careersFinal = nextRaceCareers;
+      if (top && houseChampion) {
+        houseTitles += 1;
+        const prev = careersFinal[top.key];
+        const kindFromKey = (key: string): RaceEntrantKind => {
+          const prefix = key.split(':')[0];
+          if (prefix === 'beast' || prefix === 'hybrid' || prefix === 'child' || prefix === 'spouse' || prefix === 'slave') {
+            return prefix;
+          }
+          return 'beast';
+        };
+        const baseCareer: RaceCareer = prev ?? {
+          key: top.key,
+          name: top.name,
+          kind: kindFromKey(top.key),
+          races: 0,
+          wins: 0,
+          currentStreak: 0,
+          bestStreak: 0,
+          lastRaceCycle: campaign.cycle,
+        };
+        careersFinal = {
+          ...careersFinal,
+          [top.key]: { ...baseCareer, cursusTitles: Math.max(0, Math.floor(baseCareer.cursusTitles ?? 0)) + 1 },
+        };
+      }
+      finalRaceCareers = careersFinal;
+      const honour: CursusHonour = {
+        series,
+        cycle: campaign.cycle,
+        championKey,
+        championName: championName ?? '',
+        house: houseChampion,
+        points: top ? top.points : 0,
+        momentum: momentumAfter,
+      };
+      const honours = [honour, ...working.honours].slice(0, CURSUS_HONOUR_CAP);
+      const lastResult: CursusRoundResult = {
+        kind: 'final',
+        round,
+        ...baseResult,
+        standings: ranked,
+        championKey,
+        championName,
+        houseChampion,
+        houseTrophy,
+        seriesAwards,
+        seriesAwardTotal,
+      };
+      const idle = cursusIdleChampionship();
+      nextChampionship = {
+        ...idle,
+        series,
+        houseTitles,
+        honours,
+        lastResult,
+      };
+      if (!top) {
+        championshipNote += ' The Cursus Championship ends without a champion.';
+      } else if (houseChampion) {
+        championshipNote +=
+          ' The Golden Cursus is yours: ' + top.name + ' is Cursus Champion, Series ' + series + ', with ' + top.points +
+          ' points (+' + seriesAwardTotal + ' DA).';
+      } else {
+        championshipNote +=
+          ' ' + top.name + ' is Cursus Champion, Series ' + series + ', with ' + top.points +
+          ' points; the laurel leaves the house.';
+      }
+    }
+
+    championshipNote =
+      ' Cursus Championship, Round ' + round + ' of 3: ' + champBefore.championName + ' places ' +
+      cursusPlaceLabel(housePlace) + ' for ' + pointsAwarded + ' points. Hilarity ' + finalHilarity + ' (+' +
+      dividend + ' DA), round purse +' + placementPurse + ' DA. Momentum ' + momentumBefore + ' → ' + momentumAfter + '.' +
+      championshipNote;
+
+    // 43a R1/R9 — the boo sentence rides the briefing (Championship settlement only).
+    if (boo.penalty > 0) {
+      championshipNote +=
+        ' The mob booed your tenderness ' + boo.count + '× (Momentum −' + boo.penalty + ').';
+    } else if (booMood === 'benevolent' && boo.count > 0) {
+      championshipNote +=
+        ' The mob booed ' + boo.count + '×, but the Imperator’s glare waived the price.';
+    }
+  }
+
   const existingEulogies = race.eulogies ?? [];
   const hazardDeaths = entrants.filter(
     (e) => e.alive === false && !existingEulogies.some((line) => line.startsWith(e.name + ','))
@@ -1304,6 +1936,7 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
     awards,
     winnerByname,
     eulogies: eulogies.length > 0 ? eulogies : undefined,
+    hilarity: finalHilarity,
   };
   const playerName = playerEntrant?.name ?? 'Your racer';
   const betNote = betPayout > 0 ? ' Bets paid ' + betPayout + ' DA.' : '';
@@ -1312,15 +1945,17 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
   return {
     state: {
       ...campaign,
-      dinarii: campaign.dinarii + prize + betPayout,
+      dinarii: campaign.dinarii + prize + betPayout + placementPurse + dividend + seriesAwardTotal,
       lastRace: resolved,
-      raceCareers: nextRaceCareers,
+      raceCareers: finalRaceCareers,
+      ...(isChampionshipSettlement ? { cursusChampionship: nextChampionship } : {}),
       imperatorArenaFavor: clamp((campaign.imperatorArenaFavor ?? 0) + Math.round(imperatorScore / 10), -100, 200),
       raceRecord,
       markusBriefing:
-        playerWon
+        (playerWon
           ? 'Victory in the Ludi Cursus! ' + playerName + ' takes the finish (+' + prize + ' DA, spectacle ' + spectacle + ').' + betNote + boredomNote + (favorNote ? ' ' + favorNote : '') + ' ' + imperatorReaction
-          : 'The Ludi Cursus ends in defeat. ' + playerName + ' placed ' + (playerPlace + 1) + ' (+' + prize + ' DA).' + betNote + boredomNote + ' ' + imperatorReaction,
+          : 'The Ludi Cursus ends in defeat. ' + playerName + ' placed ' + (playerPlace + 1) + ' (+' + prize + ' DA).' + betNote + boredomNote + ' ' + imperatorReaction) +
+        championshipNote,
     },
     ok: true,
     message: playerWon ? 'Race won.' + (favorNote ? ' ' + favorNote : '') : 'Race lost.',

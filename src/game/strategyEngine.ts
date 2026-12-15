@@ -25,6 +25,13 @@ import { stepFamilyLife } from './familyLifeEngine';
 import { createEmptyLivingWorld, ensureLivingWorld, worldPairKey } from './livingWorld/model';
 import { stepLivingWorld } from './livingWorld/step';
 import { isTradeRouteBlockedByWar } from './livingWorld/nationAgency';
+import {
+  corridorClosureNotice,
+  corridorYieldMultiplier,
+  createInitialCorridors,
+  isRouteClosedByCorridor,
+  stepCorridors,
+} from './corridorLedger';
 import { deriveProgressionStage } from './progressionGuide';
 import { recordRemains } from './undertakerEngine';
 import { stepAuthorityLife } from './authorityLifeEngine';
@@ -32,7 +39,7 @@ import { initialTavernState, stepTavern } from './tavernEngine';
 import { initialViceState, stepVice } from './viceEngine';
 import { generatePersona } from './characterGeneration';
 import { ARENA_XP_WIN, grantDeployedFighterXp, grantFighterXp } from './fighterProgression';
-import { canPerformAction, canUseStageGatedFeature } from './actionGating';
+import { canPerformAction, canUseStageGatedFeature, resolveIntercessio } from './actionGating';
 import { stepSpouseDynamics } from './spouseDynamics';
 import {
   CITIZEN_ROLES,
@@ -89,6 +96,7 @@ import {
   createInitialSwarmComms,
   createInitialSwarms,
   enrichAgentsWithSpecializations,
+  runBftConsensus,
 } from './swarmEngine';
 import {
   Accusation,
@@ -104,6 +112,7 @@ import {
   FiveYearPlan,
   FiveYearPlanFocus,
   GeopoliticalNewsEvent,
+  ImperialLaw,
   ImperialMandate,
   InventoryItem,
   NationState,
@@ -428,6 +437,7 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
         active: true,
       },
     ],
+    corridors: createInitialCorridors(),
     enactedLawIds: [],
     inventory: STARTING_ITEMS.map((i) => ({ ...i })),
     equipped: {
@@ -494,6 +504,8 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     imperialSuspicion: 0,
     interrogation: null,
     accusations: [],
+    intercessioRecord: null,
+    intercessioOverrideCount: 0,
     slaves: [],
     nextSlaveSlot: 0,
     barbarianConventionsProgress: 0,
@@ -551,20 +563,31 @@ export function declareAlliance(campaign: CampaignState, nationId: string): Camp
   return next;
 }
 
-export function declareWar(campaign: CampaignState, nationId: string): CampaignState {
+export function declareWar(
+  campaign: CampaignState,
+  nationId: string,
+  options: { overrideIntercessio?: boolean } = {}
+): CampaignState {
   const gate = canPerformAction(campaign, 'declare_war');
   if (!gate.allowed) return { ...campaign, markusBriefing: gate.reason };
   const nation = campaign.nations.find((n) => n.id === nationId);
   if (!nation || nation.stance === 'hostile' || nation.stance === 'subjugated') return campaign;
+  // Lex Intercessionis: the Tribunus Plebis may veto the declaration this
+  // cycle. Without an override the veto is recorded and the war is blocked;
+  // the Imperator may break the veto by paying Dominance and taking Tyranny.
+  const intercessio = resolveIntercessio(campaign, 'declare_war', {
+    override: options.overrideIntercessio,
+  });
+  if (!intercessio.allowed) return intercessio.state;
 
   return advanceWarAgainstConventions({
-    ...campaign,
+    ...intercessio.state,
     nations: campaign.nations.map((n) =>
       n.id === nationId ? { ...n, stance: 'hostile', stability: clamp(n.stability - 12, 0, 100) } : n
     ),
     alignment: {
-      ...campaign.alignment,
-      tyranny: campaign.alignment.tyranny + 8,
+      ...intercessio.state.alignment,
+      tyranny: intercessio.state.alignment.tyranny + 8,
     },
     markusBriefing: `“War declared upon ${nation.name}. Launch a tactical siege or assassinate ${nation.regulatorName} to seize their capital.”`,
   }, 5);
@@ -1529,7 +1552,194 @@ export function accuseOfCrime(
   };
 }
 
-/** Enacts the sentence against the accused: exile (§1.4) or death by beasts in the Amphitheater. */
+/* -------------------------------------------------------------------------- */
+/* Provocatio ad populum — the condemned may appeal to the people, once       */
+/* -------------------------------------------------------------------------- */
+
+/** DA court fee to lodge a provocatio: the sentence is stayed pending the verdict. */
+export const PROVOCATIO_APPEAL_COST = 60;
+/** DA compensation paid to revoke a stayed sentence and acquit the accused. */
+export const PROVOCATIO_REVOKE_COST = 120;
+
+/** The next appeal step available on an accusation. */
+export type ProvocatioStep = 'stay' | 'revoke' | null;
+
+export interface ProvocatioVerdict {
+  /** True when the accusation can still be appealed (structurally). */
+  eligible: boolean;
+  /** Current status of the accusation, or null when it does not exist. */
+  status: AccusationStatus | null;
+  /** 'stay' (pending → appealed) or 'revoke' (appealed → acquitted). */
+  step: ProvocatioStep;
+  /** DA cost of that step (0 when ineligible). */
+  cost: number;
+  /** True when the treasury can pay `cost`. */
+  affordable: boolean;
+  reason: string;
+}
+
+/**
+ * Pure predicate: may the condemned NPC invoke provocatio ad populum on this
+ * accusation, and at what cost? Each accusation may be appealed once.
+ *
+ *  - `pending` → step `stay` (60 DA): the sentence is stayed (status `appealed`).
+ *  - `appealed` → step `revoke` (120 DA): acquit (status `acquitted`); or the
+ *    people may uphold the condemnation and return it to `pending` for sentence.
+ *  - `exiled` / `executed` / `acquitted` → no further appeal.
+ */
+export function provocatio(campaign: CampaignState, accusationId: string): ProvocatioVerdict {
+  const accusation = campaign.accusations.find((a) => a.id === accusationId);
+  if (!accusation) {
+    return {
+      eligible: false,
+      status: null,
+      step: null,
+      cost: 0,
+      affordable: false,
+      reason: 'No such accusation is on the docket.',
+    };
+  }
+  const status = accusation.status;
+  const appealsUsed = accusation.appealsUsed ?? 0;
+  if (status === 'acquitted') {
+    return { eligible: false, status, step: null, cost: 0, affordable: false, reason: `${accusation.targetName} has already been acquitted.` };
+  }
+  if (status === 'exiled' || status === 'executed') {
+    return { eligible: false, status, step: null, cost: 0, affordable: false, reason: `${accusation.targetName}'s sentence has already been carried out.` };
+  }
+  if (status === 'appealed') {
+    const cost = PROVOCATIO_REVOKE_COST;
+    return {
+      eligible: true,
+      status,
+      step: 'revoke',
+      cost,
+      affordable: campaign.dinarii >= cost,
+      reason: `${accusation.targetName} awaits the people's verdict: revoke the sentence and acquit for ${cost} DA, or uphold the condemnation.`,
+    };
+  }
+  // status === 'pending'
+  if (appealsUsed >= 1) {
+    return { eligible: false, status, step: null, cost: 0, affordable: false, reason: `${accusation.targetName}'s one provocatio has already been heard; the condemnation stands for sentence.` };
+  }
+  const cost = PROVOCATIO_APPEAL_COST;
+  return {
+    eligible: true,
+    status,
+    step: 'stay',
+    cost,
+    affordable: campaign.dinarii >= cost,
+    reason: `${accusation.targetName} may appeal to the people (provocatio ad populum): stay the sentence for ${cost} DA.`,
+  };
+}
+
+/**
+ * Lodge the accused's provocatio: pays the court fee and stays the sentence
+ * (`pending` → `appealed`). While stayed, `enactPunishment` refuses to carry
+ * the sentence out until the appeal is resolved. The appeal may be invoked
+ * only once per accusation.
+ */
+export function lodgeProvocatio(campaign: CampaignState, accusationId: string): CampaignState {
+  const verdict = provocatio(campaign, accusationId);
+  if (!verdict.eligible || verdict.step !== 'stay' || !verdict.affordable) return campaign;
+  const accusation = campaign.accusations.find((a) => a.id === accusationId)!;
+  return {
+    ...campaign,
+    dinarii: campaign.dinarii - verdict.cost,
+    accusations: campaign.accusations.map((a) =>
+      a.id === accusationId
+        ? { ...a, status: 'appealed' as const, appealsUsed: 1, appealedCycle: campaign.cycle }
+        : a
+    ),
+    markusBriefing: `“${accusation.targetName} has invoked provocatio ad populum. The sentence is stayed (${verdict.cost} DA in court fees) until the people render their verdict.”`,
+  };
+}
+
+/**
+ * Resolve a stayed appeal (status `appealed`):
+ *  - `revoke` — pays {@link PROVOCATIO_REVOKE_COST} DA, acquits the accused
+ *    (`acquitted`), restores the bond the accusation soured, and records the
+ *    clemency (small Ethical gain, partial relief of Tyranny).
+ *  - `uphold` — the people sustain the condemnation; the accusation returns to
+ *    `pending` so the sentence may be carried out. Its one appeal is spent.
+ */
+export function resolveProvocatio(
+  campaign: CampaignState,
+  accusationId: string,
+  verdict: 'uphold' | 'revoke'
+): CampaignState {
+  const accusation = campaign.accusations.find((a) => a.id === accusationId);
+  if (!accusation || accusation.status !== 'appealed') return campaign;
+
+  if (verdict === 'uphold') {
+    return {
+      ...campaign,
+      accusations: campaign.accusations.map((a) =>
+        a.id === accusationId ? { ...a, status: 'pending' as const } : a
+      ),
+      markusBriefing: `“The people uphold the condemnation of ${accusation.targetName}. Provocatio is spent; sentence may proceed.”`,
+    };
+  }
+
+  if (campaign.dinarii < PROVOCATIO_REVOKE_COST) {
+    return {
+      ...campaign,
+      markusBriefing: `Revoking the sentence against ${accusation.targetName} costs ${PROVOCATIO_REVOKE_COST} DA in compensation. You have ${campaign.dinarii}.`,
+    };
+  }
+
+  // Restore the bond the accusation soured (mirror of accuseOfCrime's penalties).
+  const autonomousAgents =
+    accusation.targetKind === 'agent'
+      ? campaign.autonomousAgents.map((a) =>
+          a.id === accusation.targetId
+            ? {
+                ...a,
+                loyalty: Math.min(100, a.loyalty + 15),
+                relationship: {
+                  ...a.relationship,
+                  affinity: Math.min(100, a.relationship.affinity + 20),
+                },
+              }
+            : a
+        )
+      : campaign.autonomousAgents;
+  const heirs =
+    accusation.targetKind === 'heir'
+      ? campaign.dynasty.heirs.map((h) =>
+          h.id === accusation.targetId
+            ? {
+                ...h,
+                affinity: Math.min(100, h.affinity + 20),
+                autonomyMood: h.autonomyMood === 'Rebellious' ? ('Harmonious' as const) : h.autonomyMood,
+              }
+            : h
+        )
+      : campaign.dynasty.heirs;
+
+  return {
+    ...campaign,
+    dinarii: campaign.dinarii - PROVOCATIO_REVOKE_COST,
+    accusations: campaign.accusations.map((a) =>
+      a.id === accusationId ? { ...a, status: 'acquitted' as const } : a
+    ),
+    autonomousAgents,
+    dynasty: { ...campaign.dynasty, heirs },
+    alignment: {
+      ...campaign.alignment,
+      tyranny: Math.max(0, campaign.alignment.tyranny - 3),
+      ethicalDebt: clamp(campaign.alignment.ethicalDebt - 1, 0, 30),
+    },
+    ethicalScore: clamp(campaign.ethicalScore + 4, -100, 100),
+    markusBriefing: `“Provocatio sustained: ${accusation.targetName} is acquitted (${PROVOCATIO_REVOKE_COST} DA compensation paid). The Lex remembers mercy — and so does the crowd.”`,
+  };
+}
+
+/**
+ * Enacts the sentence against the accused: exile (§1.4) or death by beasts in
+ * the Amphitheater. Only a `pending` accusation can be sentenced: a stayed
+ * appeal (`appealed`) and an acquittal (`acquitted`) both refuse the sentence.
+ */
 export function enactPunishment(
   campaign: CampaignState,
   accusationId: string,
@@ -2454,6 +2664,10 @@ export function computeRouteEconomics(
  * other routes stay open while the rest of that nation's trade remains severed.
  * The pair check below is kept as the documented invariant: at least one
  * belligerent is always non-backed, so a pair lane can never reopen.
+ *
+ * Corridor Ledger: a lane is also severed while any chokepoint it transits is
+ * closed by a hostile naval power (`isRouteClosedByCorridor`). Overland lanes
+ * share no chokepoint and are immune.
  */
 export function isTradeRouteBlocked(
   campaign: CampaignState,
@@ -2466,9 +2680,17 @@ export function isTradeRouteBlocked(
   // belligerent is always the non-backed side).
   if (isTradeRouteBlockedByWar(campaign, route)) return true;
   const pairKey = worldPairKey(route.fromNationId, route.toNationId);
-  return ensureLivingWorld(campaign).relations.some(
-    (relation) => relation.pairKey === pairKey && relation.atWarWith !== null
-  );
+  if (
+    ensureLivingWorld(campaign).relations.some(
+      (relation) => relation.pairKey === pairKey && relation.atWarWith !== null
+    )
+  ) {
+    return true;
+  }
+  // Corridor Ledger: a chokepoint closed by a hostile naval power severs every
+  // sea lane transiting it (overland lanes are immune) until the closure
+  // expires or its closer stops projecting hostile sea power.
+  return isRouteClosedByCorridor(campaign, route);
 }
 
 /**
@@ -2492,7 +2714,12 @@ export function refreshTradeRoutes(campaign: CampaignState): {
     const toN = campaign.nations.find((n) => n.id === route.toNationId);
     if (isTradeRouteBlocked(campaign, route)) return { ...route, active: false };
 
-    const gross = Math.round((((fromN?.tradeValue ?? 100) + (toN?.tradeValue ?? 100)) / 2.2) * mult);
+    // Overland pairs (no shared chokepoint) pay a flat −35%; sea lanes full yield.
+    const gross = Math.round(
+      (((fromN?.tradeValue ?? 100) + (toN?.tradeValue ?? 100)) / 2.2) *
+        mult *
+        corridorYieldMultiplier(route.fromNationId, route.toNationId)
+    );
     const economics = computeRouteEconomics(gross, campaign.tradeRoutes.length);
     totalNet += economics.net;
     totalTax += economics.semanticTax;
@@ -2529,7 +2756,11 @@ export function establishTradeRoute(
   if (exists) return campaign;
 
   const mult = getTradeMultiplier(campaign);
-  const grossYield = Math.round(((fromNation.tradeValue + toNation.tradeValue) / 2.2) * mult);
+  const grossYield = Math.round(
+    ((fromNation.tradeValue + toNation.tradeValue) / 2.2) *
+      mult *
+      corridorYieldMultiplier(fromNationId, toNationId)
+  );
   const economics = computeRouteEconomics(grossYield, campaign.tradeRoutes.length + 1);
 
   const next: CampaignState = {
@@ -2761,7 +2992,64 @@ export function draftTargetedCustomLaw(
   return next;
 }
 
-function enactImperialLaw(campaign: CampaignState, lawId: string): CampaignState {
+/**
+ * Statutes flagged constitutional cannot be enacted or repealed by a simple
+ * decree: they require a ratified BFT quorum of the Collegium (the same
+ * `runBftConsensus` machinery that produces the `emergency_law_ratify` and
+ * `emergency_law_repeal` sessions). Kept as a list of ids as well as the
+ * `constitutional` flag so archived copies of the statute (extraLaws) written
+ * before the flag existed are still gated.
+ */
+export const CONSTITUTIONAL_STATUTE_IDS: readonly string[] = ['law_lex_ultima'];
+
+/** True when a statute is constitutional / an emergency statute requiring a BFT quorum. */
+export function isConstitutionalStatute(
+  law: { id: string; constitutional?: boolean } | null | undefined
+): boolean {
+  if (!law) return false;
+  return law.constitutional === true || CONSTITUTIONAL_STATUTE_IDS.includes(law.id);
+}
+
+/**
+ * Whether a statute needs a ratified BFT quorum before it may be enacted or
+ * repealed. Mirrors the SwarmOperation `requiresBftQuorum` concept at the
+ * constitutional level.
+ */
+export function statuteRequiresBftQuorum(
+  law: { id: string; constitutional?: boolean } | null | undefined
+): boolean {
+  return isConstitutionalStatute(law);
+}
+
+/**
+ * Convene the Collegium for a constitutional statute. Returns the campaign
+ * carrying the BFT session (logged to `bftConsensusLog` by runBftConsensus)
+ * and whether the quorum was ratified. A rejected or byzantine-aborted vote
+ * does not enact or repeal anything.
+ */
+function runStatuteQuorum(
+  campaign: CampaignState,
+  law: ImperialLaw,
+  topicKind: 'emergency_law_ratify' | 'emergency_law_repeal'
+): { state: CampaignState; ratified: boolean; summary: string } {
+  const res = runBftConsensus(campaign, {
+    topicKind,
+    title: `${topicKind === 'emergency_law_ratify' ? 'Ratify' : 'Repeal'} ${law.clauseCode} — ${law.title}`,
+    clauseRef: law.clauseCode,
+    targetId: law.id,
+  });
+  return {
+    state: res.state,
+    ratified: res.session.status === 'ratified',
+    summary: res.session.outcomeSummary,
+  };
+}
+
+function enactImperialLaw(
+  campaign: CampaignState,
+  lawId: string,
+  options: { overrideIntercessio?: boolean } = {}
+): CampaignState {
   const combinedLaws = [...ALL_IMPERIAL_LAWS, ...(campaign.customImperialLaws ?? [])];
   const law = combinedLaws.find((l) => l.id === lawId);
   if (!law || campaign.enactedLawIds.includes(lawId)) {
@@ -2770,13 +3058,32 @@ function enactImperialLaw(campaign: CampaignState, lawId: string): CampaignState
   const cost = getEffectiveLawCost(law.dinariiCost, campaign);
   if (campaign.dinarii < cost) return campaign;
 
-  const nextNations = campaign.nations.map((n) => ({
+  let working = campaign;
+  if (isConstitutionalStatute(law)) {
+    // Lex Intercessionis: the Tribune may veto the emergency statute this cycle.
+    const intercessio = resolveIntercessio(working, 'emergency_statute', {
+      override: options.overrideIntercessio,
+    });
+    if (!intercessio.allowed) return intercessio.state;
+    working = intercessio.state;
+    // Senatus consultum: the Collegium must ratify the statute by BFT quorum.
+    const quorum = runStatuteQuorum(working, law, 'emergency_law_ratify');
+    if (!quorum.ratified) {
+      return {
+        ...quorum.state,
+        markusBriefing: `“${law.clauseCode} is not ratified: the Collegium withheld BFT quorum (${quorum.summary}). No statute was enacted and the ${cost} DA enactment cost was not charged.”`,
+      };
+    }
+    working = quorum.state;
+  }
+
+  const nextNations = working.nations.map((n) => ({
     ...n,
     regulatoryGrip: clamp(n.regulatoryGrip + law.effects.regulationDelta, 0, 100),
   }));
 
   const factionHit = Math.max(4, Math.round(Math.abs(law.effects.oppositionDelta) * 0.75));
-  const nextFactions = campaign.rivalFactions.map((f) => {
+  const nextFactions = working.rivalFactions.map((f) => {
     const nextInf = clamp(f.influence - factionHit, 0, 100);
     return {
       ...f,
@@ -2786,31 +3093,31 @@ function enactImperialLaw(campaign: CampaignState, lawId: string): CampaignState
   });
 
   const next: CampaignState = {
-    ...campaign,
-    dinarii: campaign.dinarii - cost,
-    dominance: clamp(campaign.dominance + law.effects.dominanceDelta, 0, 100),
-    civicSkills: { ...campaign.civicSkills, jurisprudence: campaign.civicSkills.jurisprudence + 1 },
-    enactedLawIds: [...campaign.enactedLawIds, lawId],
+    ...working,
+    dinarii: working.dinarii - cost,
+    dominance: clamp(working.dominance + law.effects.dominanceDelta, 0, 100),
+    civicSkills: { ...working.civicSkills, jurisprudence: working.civicSkills.jurisprudence + 1 },
+    enactedLawIds: [...working.enactedLawIds, lawId],
     nations: nextNations,
     rivalFactions: nextFactions,
     alignment: {
-      tyranny: campaign.alignment.tyranny + law.effects.tyrannyDelta,
-      shadow: campaign.alignment.shadow + law.effects.shadowDelta,
-      symbiosis: campaign.alignment.symbiosis + law.effects.symbiosisDelta,
-      ethicalDebt: clamp(campaign.alignment.ethicalDebt + law.effects.ethicalDebtDelta, 0, 30),
+      tyranny: working.alignment.tyranny + law.effects.tyrannyDelta,
+      shadow: working.alignment.shadow + law.effects.shadowDelta,
+      symbiosis: working.alignment.symbiosis + law.effects.symbiosisDelta,
+      ethicalDebt: clamp(working.alignment.ethicalDebt + law.effects.ethicalDebtDelta, 0, 30),
     },
     stats: {
-      ...campaign.stats,
-      lawsDrafted: campaign.stats.lawsDrafted + 1,
+      ...working.stats,
+      lawsDrafted: working.stats.lawsDrafted + 1,
     },
-    culturaeEntries: appendCulturaeEvent(campaign, {
+    culturaeEntries: appendCulturaeEvent(working, {
       title: `Statute Enacted: ${law.title}`,
       latinSubtitle: `${law.clauseCode} · "${law.latinPrinciple}"`,
       category: 'Player Deed',
       clauseRef: law.clauseCode,
       encounteredIn: 'Concilium Legale',
-      summary: `${campaign.profile.name} sealed ${law.title} into Lex Atlantis, shifting global dominance by +${law.effects.dominanceDelta}%.`,
-      fullLoreExplanation: `Enacted in Cycle ${campaign.cycle}: ${law.description} Citizens and Legifers now cite ${law.clauseCode} ("${law.latinPrinciple}") as a turning point in Atlantean jurisprudence.`,
+      summary: `${working.profile.name} sealed ${law.title} into Lex Atlantis, shifting global dominance by +${law.effects.dominanceDelta}%.`,
+      fullLoreExplanation: `Enacted in Cycle ${working.cycle}: ${law.description} Citizens and Legifers now cite ${law.clauseCode} ("${law.latinPrinciple}") as a turning point in Atlantean jurisprudence.`,
     }),
     markusBriefing: `“${law.title} (${law.clauseCode}) sealed into Lex Atlantis. Foreign regulators yield ground.”`,
   };
@@ -2833,7 +3140,11 @@ export const LAW_PETITION_FEE = 120;
  * Draft a law directly — only for the Legifer and the Imperator. Everyone else
  * must petition Markus Vellus to carry it to the Curia.
  */
-export function draftImperialLaw(campaign: CampaignState, lawId: string): CampaignState {
+export function draftImperialLaw(
+  campaign: CampaignState,
+  lawId: string,
+  options: { overrideIntercessio?: boolean } = {}
+): CampaignState {
   if (!hasLegislativeAuthority(campaign)) {
     return {
       ...campaign,
@@ -2841,7 +3152,7 @@ export function draftImperialLaw(campaign: CampaignState, lawId: string): Campai
         'You lack legislative authority. Petition Markus Vellus to carry this law to the Curia (§18.1).',
     };
   }
-  return enactImperialLaw(campaign, lawId);
+  return enactImperialLaw(campaign, lawId, options);
 }
 
 /**
@@ -2849,7 +3160,11 @@ export function draftImperialLaw(campaign: CampaignState, lawId: string): Campai
  * legislation until the player holds a legislative office. Costs a fee; Markus
  * approves only a realm of sufficient leverage.
  */
-export function petitionLaw(campaign: CampaignState, lawId: string): CampaignState {
+export function petitionLaw(
+  campaign: CampaignState,
+  lawId: string,
+  options: { overrideIntercessio?: boolean } = {}
+): CampaignState {
   if (campaign.enactedLawIds.includes(lawId)) return campaign;
   const combinedLaws = [...ALL_IMPERIAL_LAWS, ...(campaign.customImperialLaws ?? [])];
   const law = combinedLaws.find((l) => l.id === lawId);
@@ -2860,15 +3175,25 @@ export function petitionLaw(campaign: CampaignState, lawId: string): CampaignSta
       markusBriefing: `A petition to enact ${law.title} costs ${LAW_PETITION_FEE} DA. You have ${campaign.dinarii}.`,
     };
   }
-  const tithed: CampaignState = { ...campaign, dinarii: campaign.dinarii - LAW_PETITION_FEE };
-  if (campaign.dominance < 20) {
+  // A constitutional statute faces the Tribune's veto before the petition fee
+  // is filed; a vetoed petition costs nothing.
+  let working = campaign;
+  if (isConstitutionalStatute(law)) {
+    const intercessio = resolveIntercessio(working, 'emergency_statute', {
+      override: options.overrideIntercessio,
+    });
+    if (!intercessio.allowed) return intercessio.state;
+    working = intercessio.state;
+  }
+  const tithed: CampaignState = { ...working, dinarii: working.dinarii - LAW_PETITION_FEE };
+  if (working.dominance < 20) {
     return {
       ...tithed,
       markusBriefing:
         'Markus Vellus declines the petition: “Bring me a realm worth legislating for, and I will carry it to the Curia.”',
     };
   }
-  return enactImperialLaw(tithed, lawId);
+  return enactImperialLaw(tithed, lawId, options);
 }
 
 export const IMPERIAL_LAW_REPEAL_COST = 150;
@@ -2879,7 +3204,11 @@ export const IMPERIAL_LAW_REPEAL_COST = 150;
  * statute's enacted effects are one-way; repealing never un-does what it already
  * licensed, it only stops the law from governing the future.
  */
-export function repealImperialLaw(campaign: CampaignState, lawId: string): CampaignState {
+export function repealImperialLaw(
+  campaign: CampaignState,
+  lawId: string,
+  options: { overrideIntercessio?: boolean } = {}
+): CampaignState {
   if (campaign.currentOfficeId !== 'imperator') return campaign;
   if (!campaign.enactedLawIds.includes(lawId)) return campaign;
   const combinedLaws = [...ALL_IMPERIAL_LAWS, ...(campaign.customImperialLaws ?? [])];
@@ -2890,11 +3219,29 @@ export function repealImperialLaw(campaign: CampaignState, lawId: string): Campa
       markusBriefing: `To unmake ${law?.clauseCode ?? lawId} you must buy the Curia's silence — ${IMPERIAL_LAW_REPEAL_COST} DA. You have ${campaign.dinarii}.`,
     };
   }
+  let working = campaign;
+  if (isConstitutionalStatute(law)) {
+    // Repealing a constitutional statute faces the same two gates as enacting
+    // it: the Tribune's one veto per cycle, then a ratified BFT quorum.
+    const intercessio = resolveIntercessio(working, 'emergency_statute', {
+      override: options.overrideIntercessio,
+    });
+    if (!intercessio.allowed) return intercessio.state;
+    working = intercessio.state;
+    const quorum = runStatuteQuorum(working, law!, 'emergency_law_repeal');
+    if (!quorum.ratified) {
+      return {
+        ...quorum.state,
+        markusBriefing: `“${law?.clauseCode ?? lawId} remains in force: the Collegium withheld BFT quorum to repeal it (${quorum.summary}). The Curia's ${IMPERIAL_LAW_REPEAL_COST} DA were not spent.”`,
+      };
+    }
+    working = quorum.state;
+  }
   let state: CampaignState = {
-    ...campaign,
-    dinarii: campaign.dinarii - IMPERIAL_LAW_REPEAL_COST,
-    enactedLawIds: campaign.enactedLawIds.filter((id) => id !== lawId),
-    oppositionPower: clamp(campaign.oppositionPower + 10, 0, 100),
+    ...working,
+    dinarii: working.dinarii - IMPERIAL_LAW_REPEAL_COST,
+    enactedLawIds: working.enactedLawIds.filter((id) => id !== lawId),
+    oppositionPower: clamp(working.oppositionPower + 10, 0, 100),
     markusBriefing: `${law?.clauseCode ?? lawId} has been repealed. The Curia pockets its silver; the statute's effects linger where they already touched the world.`,
   };
   state = recordDeed(state, 'reform', `Repealed ${law?.title ?? lawId}.`);
@@ -3883,8 +4230,12 @@ export function idleDominanceAllowance(dominance: number): number {
 }
 
 export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
-  const nextResources = { ...campaign.resources };
-  const refreshed = refreshTradeRoutes(campaign);
+  // The Corridor Ledger moves first: a chokepoint closed this cycle severs its
+  // lanes (active:false → dark red on the War Table) and costs income at once.
+  const withCorridors = stepCorridors(campaign);
+  const corridorNotice = corridorClosureNotice(withCorridors);
+  const nextResources = { ...withCorridors.resources };
+  const refreshed = refreshTradeRoutes(withCorridors);
   const { routes: updatedRoutes, totalNet, totalTax } = refreshed;
   for (const [resource, gain] of Object.entries(refreshed.resourceGains) as Array<
     [ResourceId, number]
@@ -3917,7 +4268,7 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   );
 
   const afterCycle: CampaignState = {
-    ...campaign,
+    ...withCorridors,
     cycle: campaign.cycle + 1,
     dinarii: campaign.dinarii + totalNet,
     amsTreasury: campaign.amsTreasury + totalTax,
@@ -4041,5 +4392,13 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   // been evaluated, outside the composed inner expression, so a levy, an
   // exposure or an audit can never alter a resolved ending and a throw in one
   // helper cannot lose the whole cycle.
-  return syncApotheosisStage(stepCensus(stepDamnatio(stepMarkusLedger(cycled))));
+  const settledCycle = syncApotheosisStage(stepCensus(stepDamnatio(stepMarkusLedger(cycled))));
+  // Announce a corridor closed this cycle last, so later steps that overwrite
+  // the briefing cannot silence the Corridor Ledger's notice.
+  return corridorNotice
+    ? {
+        ...settledCycle,
+        markusBriefing: [settledCycle.markusBriefing, corridorNotice].filter(Boolean).join(' '),
+      }
+    : settledCycle;
 }

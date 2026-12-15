@@ -40,6 +40,9 @@ import {
   getEffectiveLawCost,
   hasLegislativeAuthority,
   LAW_PETITION_FEE,
+  PROVOCATIO_APPEAL_COST,
+  PROVOCATIO_REVOKE_COST,
+  provocatio,
 } from '../game/strategyEngine';
 import { SPECULATOR_STATE_CONTROL_GAIN } from '../game/stateSecurityEngine';
 import { OfficeApplicationBanner } from './OfficeApplicationBanner';
@@ -124,7 +127,17 @@ import { consultChildren } from '../game/spouseDynamics';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
 import { beastAppearance, isLegionReady } from '../game/beastLabEngine';
 import type { RaceInterventionKind } from '../game/types';
-import { listRaceEntrants, RACE_CONDITIONS, raceCareerBoon, raceConditionFor, topRaceCareers } from '../game/raceEngine';
+import {
+  getCursusChampionship,
+  listRaceEntrants,
+  RACE_CONDITIONS,
+  raceCareerBoon,
+  raceConditionFor,
+  topRaceCareers,
+} from '../game/raceEngine';
+import { CURSUS_ROUNDS, cursusMomentumTier, rankCursusStandings } from '../game/cursusChampionship';
+import { GoldenCursusIcon, WheelGlyph } from './CursusGlyphs';
+import { MOMENTUM_ART, momentumArtId } from './raceArt';
 
 function resolveCitizenArchetype(role?: string): HumanoidArchetype {
   switch (role) {
@@ -219,6 +232,8 @@ interface PolityViewProps {
   onResolveInterrogation: (choice: 'confess' | 'resist') => void;
   onAccuse: (targetId: string, targetKind: 'agent' | 'heir', chargeId: string) => void;
   onEnactPunishment: (accusationId: string, mode: 'exile' | 'beasts') => void;
+  onLodgeProvocatio?: (accusationId: string) => void;
+  onResolveProvocatio?: (accusationId: string, verdict: 'uphold' | 'revoke') => void;
   onGrantCitizenship: (slaveId: string) => void;
   onMarrySlave: (slaveId: string) => void;
   onAssignSlaveToWork: (slaveId: string) => void;
@@ -341,6 +356,9 @@ interface PolityViewProps {
   onOpenCompanionGuide: () => void;
   onOpenImperialBriefing: () => void;
   onStartRace: (playerKey: string, wager: number, unleashHellhound: boolean) => { ok: boolean; message: string };
+  onProclaimCursus: (championKey: string) => { ok: boolean; message: string };
+  onNominateCursusChampion: (newKey: string) => { ok: boolean; message: string };
+  onAbandonCursus: () => { ok: boolean; message: string };
   onResolveRace: () => { ok: boolean; message: string };
   onInterveneRace: (kind: RaceInterventionKind, targetKey: string) => { ok: boolean; message: string };
   onOpenRace3D: () => void;
@@ -405,6 +423,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onResolveInterrogation,
   onAccuse,
   onEnactPunishment,
+  onLodgeProvocatio,
+  onResolveProvocatio,
   onGrantCitizenship,
   onMarrySlave,
   onAssignSlaveToWork,
@@ -476,6 +496,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onHybridBreedSentient,
   onCloneBeast,
   onStartRace,
+  onProclaimCursus,
+  onNominateCursusChampion,
+  onAbandonCursus,
   onOpenRace3D,
   onRequestMissionAlly,
   onTriggerFamilyArgument,
@@ -583,7 +606,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const [recruitFeedback, setRecruitFeedback] = useState<string | null>(null);
   const [candidateSet, setCandidateSet] = useState<VettingCandidate[]>(() => suggestCitizenCandidates(campaign, 3));
   const raceEntrants = listRaceEntrants(campaign);
+  const cursusState = getCursusChampionship(campaign);
+  const cursusActive = cursusState.phase === 'active';
+  const cursusRoundDef = CURSUS_ROUNDS[cursusState.round - 1] ?? CURSUS_ROUNDS[0];
+  const raceInProgress = campaign.lastRace?.status === 'running';
   const [raceEntrantKey, setRaceEntrantKey] = useState<string>(() => raceEntrants[0]?.key ?? '');
+  const [cursusSuccessorKey, setCursusSuccessorKey] = useState<string>('');
   const [raceWager, setRaceWager] = useState<number>(100);
   const [raceHellhound, setRaceHellhound] = useState<boolean>(false);
   const [candidateLoading, setCandidateLoading] = useState(false);
@@ -607,6 +635,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
     }, 7000);
     return () => window.clearInterval(timer);
   }, [autoSimulate, onStepPolity]);
+
+  // Keep the racer picker on the house champion while a Championship is active.
+  useEffect(() => {
+    if (!cursusActive) return;
+    setRaceEntrantKey(cursusState.championKey);
+  }, [cursusActive, cursusState.championKey]);
 
   const currentOffice = getOfficeDef(campaign.currentOfficeId);
   const moral = getMoralAlignmentInfo(campaign.ethicalScore);
@@ -640,7 +674,20 @@ export const PolityView: React.FC<PolityViewProps> = ({
 
   const raceRecord = campaign.raceRecord;
   const lastRace = campaign.lastRace ?? null;
-  const selectedRaceEntrant = raceEntrants.find((e) => e.key === raceEntrantKey) ?? raceEntrants[0] ?? null;
+  const championEligible = cursusActive && raceEntrants.some((e) => e.key === cursusState.championKey);
+  const selectableRaceEntrants = cursusActive
+    ? raceEntrants.filter((e) => e.key === cursusState.championKey)
+    : raceEntrants;
+  const selectedRaceEntrant =
+    selectableRaceEntrants.find((e) => e.key === raceEntrantKey) ?? selectableRaceEntrants[0] ?? null;
+  const cursusSuccessors = cursusActive
+    ? raceEntrants.filter((e) => e.key !== cursusState.championKey)
+    : [];
+  const selectedSuccessorKey = cursusSuccessors.some((e) => e.key === cursusSuccessorKey)
+    ? cursusSuccessorKey
+    : (cursusSuccessors[0]?.key ?? '');
+  const cursusTier = cursusMomentumTier(cursusState.momentum);
+  const rankedCursus = cursusActive ? rankCursusStandings(cursusState.standings) : [];
   const unfitHeirs = listUnfitHeirs(campaign);
   const selectedAgent =
     campaign.autonomousAgents.find((a) => a.id === selectedAgentId) ?? campaign.autonomousAgents[0];
@@ -1432,41 +1479,84 @@ export const PolityView: React.FC<PolityViewProps> = ({
             </section>
           )}
 
-          {/* Pending Accusations */}
-          {campaign.accusations.some((a) => a.status === 'pending') && (
+          {/* Accusations & provocatio appeals */}
+          {campaign.accusations.some((a) => a.status === 'pending' || a.status === 'appealed') && (
             <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#8C3B3B]">
               <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
-                <AccusationEmblem className="w-4 h-4" /> Pending Accusations
+                <AccusationEmblem className="w-4 h-4" /> Accusations &amp; Provocatio Appeals
               </h3>
               <div className="space-y-2">
                 {campaign.accusations
-                  .filter((a) => a.status === 'pending')
-                  .map((acc) => (
+                  .filter((a) => a.status === 'pending' || a.status === 'appealed')
+                  .map((acc) => {
+                    const appeal = provocatio(campaign, acc.id);
+                    const stayed = acc.status === 'appealed';
+                    return (
                     <div key={acc.id} className="bg-[#141019] border border-[#4A3E33] rounded p-3 space-y-1.5">
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <span className="font-display font-bold text-[#F5DBA0]">
                           {acc.targetName} ({acc.targetKind === 'agent' ? 'Citizen' : 'Heir'})
                         </span>
-                        <span className="font-mono-num text-[10px] text-[#F08E8E]">{acc.chargeLabel}</span>
+                        <span className="font-mono-num text-[10px] text-[#F08E8E]">
+                          {acc.chargeLabel}
+                          {stayed ? ' · SENTENCE STAYED (provocatio)' : ''}
+                        </span>
                       </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => onEnactPunishment(acc.id, 'exile')}
-                          className="py-1.5 bg-[#1D1A21] text-[#EAE1D0] border border-[#4A3E33] text-xs rounded hover:border-[#D4A44A]"
-                        >
-                          Exile (§1.4)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onEnactPunishment(acc.id, 'beasts')}
-                          className="py-1.5 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] text-xs rounded hover:border-[#B83232]"
-                        >
-                          Amphitheater (Real-Time Show)
-                        </button>
-                      </div>
+                      {stayed ? (
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            disabled={!appeal.affordable || typeof onResolveProvocatio !== 'function'}
+                            title={appeal.reason}
+                            onClick={() => onResolveProvocatio?.(acc.id, 'revoke')}
+                            className="py-1.5 bg-[#142622] text-[#7CE0C9] border border-[#2F6E60] text-xs rounded hover:border-[#4DC4A8] disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            Revoke &amp; Acquit ({PROVOCATIO_REVOKE_COST} DA)
+                          </button>
+                          <button
+                            type="button"
+                            disabled={typeof onResolveProvocatio !== 'function'}
+                            title={appeal.reason}
+                            onClick={() => onResolveProvocatio?.(acc.id, 'uphold')}
+                            className="py-1.5 bg-[#1D1A21] text-[#EAE1D0] border border-[#4A3E33] text-xs rounded hover:border-[#D4A44A] disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            Uphold Condemnation
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => onEnactPunishment(acc.id, 'exile')}
+                              className="py-1.5 bg-[#1D1A21] text-[#EAE1D0] border border-[#4A3E33] text-xs rounded hover:border-[#D4A44A]"
+                            >
+                              Exile (§1.4)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onEnactPunishment(acc.id, 'beasts')}
+                              className="py-1.5 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] text-xs rounded hover:border-[#B83232]"
+                            >
+                              Amphitheater (Real-Time Show)
+                            </button>
+                          </div>
+                          {appeal.eligible && typeof onLodgeProvocatio === 'function' && (
+                            <button
+                              type="button"
+                              disabled={!appeal.affordable}
+                              title={appeal.reason}
+                              onClick={() => onLodgeProvocatio(acc.id)}
+                              className="w-full py-1.5 bg-[#1A1A2B] text-[#C6BAA6] border border-[#4A3E5A] text-[11px] rounded hover:border-[#8C6A2B] disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              Provocatio ad Populum — Stay Sentence ({PROVOCATIO_APPEAL_COST} DA)
+                            </button>
+                          )}
+                        </>
+                      )}
                     </div>
-                  ))}
+                    );
+                  })}
               </div>
             </section>
           )}
@@ -4545,11 +4635,290 @@ export const PolityView: React.FC<PolityViewProps> = ({
               </div>
             </div>
 
+
+            {/* Wave 40 — Cursus Championship Series */}
+            <div data-testid="cursus-championship" className="rounded-lg border border-[#6E5327] bg-[#0B0A0C]/80 p-3 space-y-3">
+              {cursusActive ? (
+                <>
+                  <div
+                    data-testid="cursus-series-ribbon"
+                    className="rounded border border-[#6E5327] bg-[linear-gradient(90deg,rgba(140,47,54,0.42),rgba(11,10,12,0.9)_46%)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 border-l-[3px] border-l-[#D4A44A]"
+                  >
+                    <div>
+                      <div className="font-mono-num text-[9px] uppercase tracking-[0.24em] text-[#C89B54]">THE GOLDEN CURSUS</div>
+                      <div className="font-display text-2xl text-[#F5DBA0]">Series {cursusState.series}</div>
+                    </div>
+                    <div className="text-right font-mono-num text-[10px] text-[#C6BAA6]">
+                      <div>Round {cursusState.round} of 3 — {cursusRoundDef.name}</div>
+                      <div data-testid="cursus-stepper" className="mt-1 flex items-center gap-1 justify-end">
+                        {[1, 2, 3].map((r) => (
+                          <span
+                            key={r}
+                            data-state={r < cursusState.round ? 'done' : r === cursusState.round ? 'current' : 'upcoming'}
+                            className={
+                              'inline-flex h-4 w-4 items-center justify-center rounded-full font-display text-[9px] ' +
+                              (r < cursusState.round
+                                ? 'bg-[#D4A44A] text-[#0B0A0C]'
+                                : r === cursusState.round
+                                  ? 'border border-[#D4A44A] text-[#F5DBA0]'
+                                  : 'border border-[#3B322B] text-[#6B6258]')
+                            }
+                          >
+                            {['I', 'II', 'III'][r - 1]}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="font-display text-sm text-[#F5DBA0]">
+                    Cursus Championship Series {cursusState.series} · Round {cursusState.round} of 3 — {cursusRoundDef.name}
+                  </div>
+                  <div data-testid="cursus-card" className="font-mono-num text-[10px] text-[#C6BAA6]">
+                    The Championship card: Round 1 {RACE_CONDITIONS[cursusState.conditions[0] ?? 'clear'].name} · Round 2 {RACE_CONDITIONS[cursusState.conditions[1] ?? 'clear'].name} · Round 3 {RACE_CONDITIONS[cursusState.conditions[2] ?? 'clear'].name}
+                  </div>
+                  <div className="flex flex-wrap font-mono-num text-[9px] text-[#8B7B63] gap-1.5">
+                    {cursusState.conditions.map((cond, i) => (
+                      <span
+                        key={cond + i}
+                        data-testid={'cursus-condition-chip-' + i}
+                        data-current={i === cursusState.round - 1 ? 'true' : undefined}
+                        className={
+                          'rounded border px-2 py-0.5 ' +
+                          (i === cursusState.round - 1 ? 'border-[#D4A44A] text-[#F5DBA0]' : 'border-[#3B322B] text-[#A39887]')
+                        }
+                      >
+                        {RACE_CONDITIONS[cond].name}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <div data-testid="cursus-champion" className="font-display text-sm text-[#F5DBA0]">
+                        {championEligible
+                          ? 'Champion of the House: ' + cursusState.championName
+                          : cursusState.championName + ' can no longer run. Nominate a successor.'}
+                        {championEligible && campaign.raceCareers?.[cursusState.championKey]?.byname && (
+                          <span className="italic font-display text-[#E6C7F5] ml-1">
+                            · {campaign.raceCareers[cursusState.championKey].byname}
+                          </span>
+                        )}
+                        {championEligible && (campaign.raceCareers?.[cursusState.championKey]?.cursusTitles ?? 0) > 0 && (
+                          <span className="ml-1 inline-flex items-center gap-1 rounded-full border border-[#6E5327] bg-[#241B14] px-1.5 py-px font-mono-num text-[9px] uppercase tracking-[0.14em] text-[#F5DBA0]">
+                            <WheelGlyph className="h-2.5 w-2.5" />
+                            Cursus Champion ×{campaign.raceCareers![cursusState.championKey].cursusTitles}
+                          </span>
+                        )}
+                      </div>
+                      <div
+                        data-testid="cursus-momentum"
+                        className="font-mono-num text-[10px]"
+                        style={{ color: MOMENTUM_ART[momentumArtId(cursusTier.id)].colour }}
+                      >
+                        Crowd momentum {cursusState.momentum}/100 · {cursusTier.name} —{' '}
+                        {cursusTier.speed && cursusTier.comedy
+                          ? '+' + cursusTier.speed + ' Speed, +' + cursusTier.comedy + ' Comedy to your champion'
+                          : 'no favour'}
+                      </div>
+                      <div data-testid="cursus-momentum-bar" className="h-1.5 rounded-full bg-[#15121A] border border-[#3B322B] overflow-hidden">
+                        <div
+                          style={{
+                            width: Math.max(0, Math.min(100, cursusState.momentum)) + '%',
+                            height: '100%',
+                            background: MOMENTUM_ART[momentumArtId(cursusTier.id)].colour,
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5 font-mono-num text-[10px] text-[#C6BAA6]">
+                      {!championEligible && cursusSuccessors.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <select
+                            data-testid="cursus-successor-select"
+                            value={selectedSuccessorKey}
+                            onChange={(e) => setCursusSuccessorKey(e.target.value)}
+                            className="rounded border border-[#4A3E33] bg-[#0D0B10] px-2 py-1 text-[11px] text-[#EAE1D0]"
+                          >
+                            {cursusSuccessors.map((e) => (
+                              <option key={e.key} value={e.key}>
+                                {e.name} · {e.kind}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            data-testid="cursus-successor-btn"
+                            disabled={raceInProgress || !selectedSuccessorKey}
+                            onClick={() => {
+                              if (selectedSuccessorKey) onNominateCursusChampion(selectedSuccessorKey);
+                            }}
+                            className="px-2 py-1 rounded border border-[#3DA68F] text-[#7CE0C9] disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            Nominate for the House
+                          </button>
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        data-testid="cursus-abandon-btn"
+                        disabled={raceInProgress}
+                        onClick={() => onAbandonCursus()}
+                        className="px-2.5 py-1 rounded border border-[#8C2F36] bg-[#1A0D0F] text-[#F08E8E] disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        Withdraw (forfeit bond and all honours)
+                      </button>
+                    </div>
+                  </div>
+                  <div data-testid="cursus-standings" className="space-y-0.5">
+                    {rankedCursus.map((row) => (
+                      <div
+                        key={row.key}
+                        data-testid={'cursus-standing-' + row.key}
+                        data-house={row.house ? 'true' : undefined}
+                        className={
+                          'rounded px-2 py-0.5 font-mono-num text-[10px] ' +
+                          (row.house
+                            ? 'bg-[linear-gradient(90deg,rgba(212,164,74,0.10),transparent_70%)] border-l-2 border-l-[#D4A44A] text-[#F5DBA0]'
+                            : 'text-[#C6BAA6]')
+                        }
+                      >
+                        {row.rank}. {row.name}
+                        {row.house ? ' (house)' : ''} — {row.points} pts ·{' '}
+                        {row.finishes.map((f) => (f > 0 ? f : '—')).join(' · ')}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <h4 className="font-display text-base text-[#F5DBA0]">
+                        Cursus Championship Series — Three races. One laurel.
+                      </h4>
+                      <p data-testid="cursus-why" className="font-mono-num text-[10px] text-[#C6BAA6] leading-snug">
+                        Your selected racer carries the house colours against four named rivals for three rounds. The mob's hilarity pays; the crowd's momentum carries.
+                      </p>
+                      <button
+                        type="button"
+                        data-testid="cursus-proclaim-btn"
+                        disabled={!selectedRaceEntrant || campaign.dinarii < 120 || raceInProgress}
+                        title={
+                          !selectedRaceEntrant
+                            ? 'Select an eligible racer first.'
+                            : campaign.dinarii < 120
+                              ? 'The Cursus Championship bond costs 120 DA.'
+                              : raceInProgress
+                                ? 'A race is already running.'
+                                : 'Proclaim the Cursus Championship Series.'
+                        }
+                        onClick={() => {
+                          if (selectedRaceEntrant) onProclaimCursus(selectedRaceEntrant.key);
+                        }}
+                        className="w-full py-2 rounded bg-[#D4A44A] hover:bg-[#E5B85C] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-[0.18em] disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        Proclaim the Cursus Championship — 120 DA
+                      </button>
+                      <div data-testid="cursus-bond-hint" className="font-mono-num text-[9px] text-[#8B7B63]">
+                        Bond 120 DA · each round still costs 60 DA + wager.
+                      </div>
+                    </div>
+                    <div className="rounded border border-[#3B322B] bg-[#121016] p-3 space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <GoldenCursusIcon className="h-5 w-5 text-[#D4A44A]" />
+                        <div data-testid="cursus-trophies" className="font-display text-sm text-[#F5DBA0]">
+                          {cursusState.houseTitles > 0 ? 'The Golden Cursus ×' + cursusState.houseTitles : 'No Golden Cursus yet.'}
+                        </div>
+                      </div>
+                      {cursusState.houseTitles > 0 && (
+                        <div className="font-mono-num text-[9px] text-[#C89B54]">
+                          +{2 * Math.min(5, cursusState.houseTitles)} starting momentum
+                        </div>
+                      )}
+                      <div data-testid="cursus-trophy-medallions" className="flex gap-1 items-center">
+                        {Array.from({ length: Math.min(5, cursusState.houseTitles) }).map((_, i) => (
+                          <GoldenCursusIcon key={i} className="h-4 w-4 text-[#D4A44A]" />
+                        ))}
+                        {cursusState.houseTitles > 5 && (
+                          <span className="font-mono-num text-[9px] text-[#C89B54]">+{cursusState.houseTitles - 5}</span>
+                        )}
+                        {cursusState.houseTitles === 0 && <WheelGlyph className="h-4 w-4 text-[#3B322B]" />}
+                      </div>
+                      <div data-testid="cursus-honours" className="space-y-0.5 font-mono-num text-[10px] text-[#C6BAA6]">
+                        {cursusState.honours.map((h) => (
+                          <div key={h.series} className="flex items-center gap-1">
+                            <span aria-hidden="true" className={h.house ? 'text-[#D4A44A]' : 'text-[#6E5327]'}>
+                              {h.house ? '●' : '○'}
+                            </span>
+                            <span>
+                              Series {h.series} · {h.championName || 'no champion'} · {h.points} pts
+                              {!h.championKey &&
+                              !h.house &&
+                              cursusState.lastResult?.kind === 'abandoned' &&
+                              cursusState.lastResult.series === h.series
+                                ? ' · abandoned'
+                                : ''}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  {cursusState.lastResult && (
+                    <div
+                      data-testid="cursus-last-result"
+                      className={
+                        'rounded border px-2 py-1 font-mono-num text-[10px] ' +
+                        (cursusState.lastResult.kind === 'abandoned'
+                          ? 'border-[#8C2F36] bg-[#1A0D0F] text-[#F08E8E]'
+                          : 'border-[#6E5327] bg-[#15121A] text-[#F5DBA0]')
+                      }
+                    >
+                      {cursusState.lastResult.kind === 'final'
+                        ? cursusState.lastResult.championKey == null
+                          ? 'No champion is crowned in Series ' +
+                            cursusState.lastResult.series +
+                            '. The laurel is withheld.'
+                          : 'Cursus Champion, Series ' +
+                            cursusState.lastResult.series +
+                            ': ' +
+                            (cursusState.lastResult.championName ?? '') +
+                            ' — ' +
+                            (cursusState.lastResult.standings?.[0]?.points ?? 0) +
+                            ' pts' +
+                            (cursusState.lastResult.houseChampion
+                              ? ' — the Golden Cursus is yours.'
+                              : ' — the laurel leaves the house.')
+                        : cursusState.lastResult.kind === 'abandoned'
+                          ? 'Series ' +
+                            cursusState.lastResult.series +
+                            ' was abandoned. No champion; bond and honours forfeit.'
+                          : 'Series ' +
+                            cursusState.lastResult.series +
+                            ' · Round ' +
+                            cursusState.lastResult.round +
+                            ' settled — Hilarity ' +
+                            (cursusState.lastResult.hilarity ?? 0) +
+                            '/100 → +' +
+                            (cursusState.lastResult.dividend ?? 0) +
+                            ' DA · Momentum ' +
+                            (cursusState.lastResult.momentumBefore ?? 0) +
+                            ' → ' +
+                            (cursusState.lastResult.momentumAfter ?? 0)}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
               <div className="rounded border border-[#3B322B] bg-[#121016] p-3 space-y-2">
                 <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Your Racer</div>
-                {raceEntrants.length === 0 ? (
-                  <p className="text-xs text-[#F08E8E]">No eligible racers. Tame a beast, take a spouse, or welcome an heir.</p>
+                {selectableRaceEntrants.length === 0 ? (
+                  <p className="text-xs text-[#F08E8E]">
+                    {cursusActive
+                      ? 'The house champion can no longer run. Nominate a successor above or withdraw.'
+                      : 'No eligible racers. Tame a beast, take a spouse, or welcome an heir.'}
+                  </p>
                 ) : (
                   <>
                     <select
@@ -4557,7 +4926,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       onChange={(e) => setRaceEntrantKey(e.target.value)}
                       className="w-full rounded border border-[#4A3E33] bg-[#0D0B10] px-2 py-1.5 text-xs text-[#EAE1D0]"
                     >
-                      {raceEntrants.map((e) => (
+                      {selectableRaceEntrants.map((e) => (
                         <option key={e.key} value={e.key}>
                           {e.name} · {e.kind} · speed {e.speed}
                         </option>
@@ -4578,6 +4947,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             {campaign.raceCareers[selectedRaceEntrant.key].wins}W/{campaign.raceCareers[selectedRaceEntrant.key].races}R
                             {' · '}
                             {raceCareerBoon(campaign.raceCareers[selectedRaceEntrant.key]).label || 'No career boon yet.'}
+                            {(campaign.raceCareers[selectedRaceEntrant.key].cursusTitles ?? 0) > 0 && (
+                              <span className="text-[#F5DBA0]">
+                                {' '}· Cursus Champion ×{campaign.raceCareers[selectedRaceEntrant.key].cursusTitles}
+                              </span>
+                            )}
                           </p>
                         )}
                       </div>
@@ -4612,19 +4986,25 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 <div className="font-mono-num text-[10px] text-[#8B7B63]">
                   Entry 60 DA · Purse {300 + (raceRecord?.racesWon ?? 0) * 40} DA
                 </div>
+                {cursusActive && (
+                  <div data-testid="cursus-round-purse" className="font-mono-num text-[10px] text-[#C89B54]">
+                    Round purse to your champion: 1st {cursusRoundDef.placementPurse[0]} · 2nd{' '}
+                    {cursusRoundDef.placementPurse[1]} · 3rd {cursusRoundDef.placementPurse[2]} DA · Hilarity dividend up to 30 DA
+                  </div>
+                )}
                 <div className="font-mono-num text-[10px] text-[#D4A44A]">
                   Next track: {RACE_CONDITIONS[raceConditionFor(campaign)].name} — {RACE_CONDITIONS[raceConditionFor(campaign)].effect}
                 </div>
                 <button
                   type="button"
-                  disabled={!selectedRaceEntrant || campaign.dinarii < 60 + raceWager}
+                  disabled={!selectedRaceEntrant || campaign.dinarii < 60 + raceWager || (cursusActive && !championEligible)}
                   onClick={() => {
                     if (!selectedRaceEntrant) return;
                     onStartRace(selectedRaceEntrant.key, raceWager, raceHellhound);
                   }}
                   className="w-full py-2.5 rounded bg-[#D4A44A] hover:bg-[#E5B85C] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-[0.18em] disabled:opacity-40"
                 >
-                  Open the Ludi Cursus
+                  Open the Ludi Cursus{cursusActive ? ' · Round ' + cursusState.round + ' of 3' : ''}
                 </button>
                 {lastRace?.status === 'running' && (
                   <button
@@ -4682,6 +5062,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     <span key={career.key} className="rounded border border-[#3B322B] bg-[#15121A] px-2 py-1 font-mono-num text-[10px] text-[#C6BAA6]">
                       <strong className="text-[#F5DBA0]">{career.name}</strong>
                       {career.byname ? ' ' + career.byname : ''} · {career.wins}W/{career.races}R · best streak {career.bestStreak}
+                      {(career.cursusTitles ?? 0) > 0 ? ' · Cursus Champion ×' + career.cursusTitles : ''}
                     </span>
                   ))}
                 </div>

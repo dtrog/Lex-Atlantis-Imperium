@@ -12,6 +12,8 @@ import { normalizeArenaTraining } from './arenaTraining';
 import { normalizeArenaFallen } from './arenaFallen';
 import { normalizeArenaWeaponLoadouts } from './arenaGear';
 import { normalizeLivingWorld } from './livingWorld/model';
+import { cursusIdleChampionship, normalizeCursusChampionship } from './cursusChampionship';
+import { normalizeCorridors } from './corridorLedger';
 import { INITIAL_NATIONS, RESOURCE_META } from './data';
 import { DAMNATIO_MAX_RECORDS } from './damnatioEngine';
 import { DOCTRINAL_OFFICES, getOfficeDef, VETTING_INQUIRIES } from './polityEngine';
@@ -23,6 +25,8 @@ import {
   enrichAgentsWithSpecializations,
 } from './swarmEngine';
 import {
+  Accusation,
+  AccusationStatus,
   ActiveTheater,
   AgentSwarm,
   ArenaRecord,
@@ -524,6 +528,9 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
             active: booleanOr(route.active, true),
           }))
       : [],
+  // Corridor Ledger: legacy saves backfill six open chokepoints; malformed
+  // closures reopen, unknown ids and duplicates are dropped.
+  corridors: (value) => normalizeCorridors(value),
   enactedLawIds: (value) => stringArray(value),
   inventory: (value) =>
     Array.isArray(value)
@@ -905,7 +912,44 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
           }))
       : [],
   interrogation: (value) => nullableRecord(value),
-  accusations: (value) => objectArray(value),
+  accusations: (value) =>
+    objectArray<Accusation>(value)
+      .filter((a) => isRawRecord(a) && typeof a.id === 'string' && typeof a.targetId === 'string')
+      .map((a) => {
+        const rawStatus = a.status as string;
+        const status: AccusationStatus =
+          rawStatus === 'appealed' ||
+          rawStatus === 'acquitted' ||
+          rawStatus === 'exiled' ||
+          rawStatus === 'executed'
+            ? rawStatus
+            : 'pending';
+        // An accusation already in an appeal state consumed its one provocatio.
+        const appealConsumed = status === 'appealed' || status === 'acquitted' ? 1 : 0;
+        return {
+          ...a,
+          status,
+          falseAccusation: booleanOr(a.falseAccusation, false),
+          appealsUsed: Math.max(0, Math.floor(finiteNumber(a.appealsUsed, appealConsumed))),
+          appealedCycle: finiteNumber(a.appealedCycle, 0),
+        };
+      }),
+  intercessioRecord: (value) => {
+    // A malformed veto record must never brick a load or freeze an action:
+    // unreadable records are dropped (no standing veto), stale cycles expire
+    // in `intercessioVeto`.
+    if (!isRawRecord(value)) return null;
+    const cycle = finiteNumber(value.cycle, Number.NaN);
+    if (!Number.isFinite(cycle) || typeof value.action !== 'string' || value.action.length === 0) {
+      return null;
+    }
+    return {
+      cycle,
+      action: value.action,
+      overridden: booleanOr(value.overridden, false),
+    };
+  },
+  intercessioOverrideCount: (value) => Math.max(0, Math.floor(finiteNumber(value, 0))),
   slaves: (value) => {
     if (!Array.isArray(value)) return [];
     const seenIds = new Set<string>();
@@ -1136,7 +1180,26 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
       crowdBoredom: finiteNumber(record.crowdBoredom, 0),
     };
   },
-  lastRace: (value) => (isRawRecord(value) && Array.isArray(value.entrants) ? value : null),
+  // Wave 40 — the Cursus Championship Series (legacy/missing reads idle).
+  cursusChampionship: (value) => normalizeCursusChampionship(value) ?? cursusIdleChampionship(),
+  lastRace: (value) => {
+    if (!(isRawRecord(value) && Array.isArray(value.entrants))) return null;
+    const hilarity = Math.round(clampNumber(value.hilarity, 0, 100, 0));
+    const out: RawRecord = { ...value, hilarity };
+    const cursus = value.cursus;
+    if (
+      isRawRecord(cursus) &&
+      typeof cursus.series === 'number' &&
+      Number.isInteger(cursus.series) &&
+      cursus.series > 0 &&
+      (cursus.round === 1 || cursus.round === 2 || cursus.round === 3)
+    ) {
+      out.cursus = { series: cursus.series, round: cursus.round };
+    } else {
+      delete out.cursus;
+    }
+    return out;
+  },
   raceCareers: (value) => {
     if (!isRawRecord(value)) return {};
     const out: Record<string, RaceCareer> = {};
@@ -1152,6 +1215,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
         bestStreak: finiteNumber(raw.bestStreak, 0),
         lastRaceCycle: finiteNumber(raw.lastRaceCycle, 0),
         byname: typeof raw.byname === 'string' ? raw.byname : undefined,
+        cursusTitles: Math.max(0, Math.floor(finiteNumber(raw.cursusTitles, 0))),
       };
     }
     return out;

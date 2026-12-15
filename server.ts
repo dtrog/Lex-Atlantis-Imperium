@@ -755,9 +755,12 @@ async function startServer() {
   app.use('/api', (req, res, next) => {
     const peer = clientAddress(req);
     // `app.use('/api', …)` strips the mount from `req.path`, so the tier match
-    // must run against the original URL (query string stripped).
-    const pathOnly = (req.originalUrl || req.url || '').split('?')[0];
-    const bucket = isLlmRoute(pathOnly) ? llmApiBucket : generalApiBucket;
+    // must run against the original URL. `isLlmRoute` canonicalises it the way
+    // Express's default router matches a route (case-insensitive, optional
+    // trailing slash, query/fragment excluded, duplicate slashes collapsed)
+    // before the exact lookup, so every spelling Express routes to an LLM
+    // handler is charged the LLM bucket.
+    const bucket = isLlmRoute(req.originalUrl || req.url || '') ? llmApiBucket : generalApiBucket;
     const decision = bucket.take(peer);
     res.setHeader('RateLimit-Limit', String(decision.limit));
     res.setHeader('RateLimit-Remaining', String(decision.remaining));

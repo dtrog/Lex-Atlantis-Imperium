@@ -333,7 +333,13 @@ export interface InterrogationState {
 }
 
 export type AccusationTargetKind = 'agent' | 'heir';
-export type AccusationStatus = 'pending' | 'exiled' | 'executed';
+/**
+ * `pending`   — charged, sentence not yet carried out.
+ * `appealed`  — provocatio lodged: the sentence is stayed pending the people's verdict.
+ * `acquitted` — the appeal revoked the sentence; the accused stands clear.
+ * `exiled` / `executed` — the sentence was carried out.
+ */
+export type AccusationStatus = 'pending' | 'appealed' | 'exiled' | 'executed' | 'acquitted';
 
 /** A (possibly false) accusation levelled by the player against a citizen or family member. */
 export interface Accusation {
@@ -346,6 +352,25 @@ export interface Accusation {
   clauseRef: string;
   status: AccusationStatus;
   falseAccusation: boolean;
+  /** How many times the accused has invoked provocatio ad populum (at most one). */
+  appealsUsed?: number;
+  /** Cycle in which the appeal was lodged, if any. */
+  appealedCycle?: number;
+}
+
+/**
+ * A tribunician veto (intercessio) against one gated action. The Tribunus
+ * Plebis may exercise exactly one veto per cycle; a record from an earlier
+ * cycle has expired. An Imperator may override the veto by paying Dominance
+ * and accepting Tyranny — recorded here as `overridden`.
+ */
+export interface IntercessioRecord {
+  /** Cycle in which the veto was invoked. */
+  cycle: number;
+  /** The gated action the veto blocks (a `GatedActionId` string). */
+  action: string;
+  /** True once the Imperator has overridden this veto. */
+  overridden: boolean;
 }
 
 /** A captured slave, raided from an enemy nation, awaiting citizenship or marriage. */
@@ -953,6 +978,10 @@ export interface RaceEvent {
     funniestKey: string;
     funniestName: string;
   };
+  /** Wave 40 — live (and at resolution, final) Hilarity 0-100; legacy absent reads 0. */
+  hilarity?: number;
+  /** Wave 40 — present when this race is a Cursus Championship round. */
+  cursus?: { series: number; round: CursusRoundNumber };
 }
 
 export interface RaceCareer {
@@ -965,6 +994,93 @@ export interface RaceCareer {
   bestStreak: number;
   lastRaceCycle: number;
   byname?: string;
+  /** Wave 40 — Cursus Championships won by this racer (default/absent = 0). */
+  cursusTitles?: number;
+}
+
+/** Wave 40 — the Cursus Championship Series (see cursusChampionship.ts). */
+export type CursusRoundNumber = 1 | 2 | 3;
+
+export interface CursusStanding {
+  /** Entrant key; rivals are 'rival:cursus_<slug>'. */
+  key: string;
+  name: string;
+  /** True only for a house racer (champion or nominated successor). */
+  house: boolean;
+  /** Always length 3, index = round - 1; 0 = no race/DNF, 1..5 = place among survivors. */
+  finishes: number[];
+}
+
+export interface CursusRankedStanding extends CursusStanding {
+  rank: number;
+  points: number;
+  roundWins: number;
+  bestFinish: number;
+}
+
+export interface CursusRoundResult {
+  kind: 'round' | 'final' | 'abandoned';
+  series: number;
+  round: CursusRoundNumber;
+  cycle: number;
+  raceId?: string;
+  condition?: RaceConditionId;
+  /** 0 = DNF, 1..5 among survivors. */
+  housePlace?: number;
+  pointsAwarded?: number;
+  placementPurse?: number;
+  /** Final Hilarity 0..100. */
+  hilarity?: number;
+  dividend?: number;
+  momentumBefore?: number;
+  momentumAfter?: number;
+  /** Final ranked board, present when kind === 'final'. */
+  standings?: CursusRankedStanding[];
+  championKey?: string | null;
+  championName?: string | null;
+  houseChampion?: boolean;
+  houseTrophy?: boolean;
+  seriesAwards?: Array<{ rank: number; key: string; name: string; amount: number }>;
+  seriesAwardTotal?: number;
+}
+
+export interface CursusHonour {
+  series: number;
+  cycle: number;
+  /** null = abandoned or no contest. */
+  championKey: string | null;
+  /** '' when no champion. */
+  championName: string;
+  /** True = a Golden Cursus. */
+  house: boolean;
+  points: number;
+  momentum: number;
+}
+
+export interface CursusChampionship {
+  phase: 'active' | 'idle';
+  /** Active series number; idle = last series number (0 = never). */
+  series: number;
+  /** Active: next round to run; idle: 1. */
+  round: CursusRoundNumber;
+  /** Active only; '' when idle. */
+  championKey: string;
+  championName: string;
+  /** Active only; exactly 4, lane order. */
+  activeRivalKeys: string[];
+  /** Active only; ordered queue, up to 8. */
+  reserveKeys: string[];
+  /** Active only; 3 distinct, round order. */
+  conditions: RaceConditionId[];
+  /** Active only. */
+  standings: CursusStanding[];
+  /** Active only 0..100; idle 0. */
+  momentum: number;
+  /** All-time Golden Cursus count (monotonic, not capped). */
+  houseTitles: number;
+  /** Newest first, <= 8. */
+  honours: CursusHonour[];
+  lastResult?: CursusRoundResult | null;
 }
 
 export interface RaceRecord {
@@ -1970,6 +2086,7 @@ export type BftConsensusTopicKind =
   | 'office_investiture'
   | 'swarm_theater_op'
   | 'emergency_law_ratify'
+  | 'emergency_law_repeal'
   | 'architect_evolution'
   | 'byzantine_audit';
 
@@ -2532,6 +2649,19 @@ export interface TradeRoute {
   active: boolean;
 }
 
+/** The six chokepoints of the Corridor Ledger (see `corridorLedger.ts`). */
+export type CorridorId = 'gibraltar' | 'bosphorus' | 'suez' | 'hormuz' | 'malacca' | 'panama';
+
+/** Persisted state of one chokepoint; `closedBy: null` means the corridor is open. */
+export interface CorridorState {
+  id: CorridorId;
+  /** Nation that closed the corridor, or null when open. */
+  closedBy: string | null;
+  closedAtCycle: number | null;
+  /** Cycle at which the closure lifts (exclusive). */
+  reopensAtCycle: number | null;
+}
+
 export type SkillBranch =
   | 'martial'
   | 'shadow'
@@ -2590,6 +2720,11 @@ export interface ImperialLaw {
   latinPrinciple: string;
   description: string;
   dinariiCost: number;
+  /**
+   * Constitutional / emergency statutes cannot be enacted or repealed by a
+   * simple decree: they require a ratified BFT quorum of the Collegium.
+   */
+  constitutional?: boolean;
   effects: {
     oppositionDelta: number;
     regulationDelta: number;
@@ -2978,6 +3113,11 @@ export interface CampaignState {
   rivalFactions: RivalFaction[];
   draftedCustomLaws: DraftedCustomLaw[];
   tradeRoutes: TradeRoute[];
+  /**
+   * The Corridor Ledger: one persisted record per chokepoint, six in all.
+   * Optional for legacy saves/tests; `saveSystem` backfills all six as open.
+   */
+  corridors?: CorridorState[];
   enactedLawIds: string[];
   inventory: InventoryItem[];
   equipped: {
@@ -3061,6 +3201,8 @@ export interface CampaignState {
   lastRace?: RaceEvent | null;
   /** Wave 37 — Ludi Cursus racing careers (the Hall of the Course), keyed by entrant key. */
   raceCareers?: Record<string, RaceCareer>;
+  /** Wave 40 — the Cursus Championship Series state (optional; legacy saves read idle). */
+  cursusChampionship?: CursusChampionship;
   sleeperCells: SleeperCell[];
   fiveYearPlans: FiveYearPlan[];
   wonderWeapons: string[];
@@ -3106,6 +3248,10 @@ export interface CampaignState {
   maintenanceObligations?: MaintenanceObligation[];
   interrogation: InterrogationState | null;
   accusations: Accusation[];
+  /** Tribunician intercessio — this cycle's single veto, if one has been invoked. */
+  intercessioRecord?: IntercessioRecord | null;
+  /** Lifetime count of imperial overrides of a tribunician veto. */
+  intercessioOverrideCount?: number;
   slaves: Slave[];
   barbarianConventionsProgress: number;
   companionBond: CompanionBond;

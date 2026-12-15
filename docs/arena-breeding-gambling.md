@@ -771,6 +771,52 @@ From the race overlay, the sovereign may intervene personally: **Aid / Nourish /
 
 ---
 
+### 4. The Cursus Championship Series — three races, one laurel (Wave 40)
+
+*Three races, one laurel.* The sovereign proclaims a three-round **Cursus Championship Series** against four named rival champions, enters a single house champion, plays the mob's **live Hilarity**, carries **Crowd Momentum** from round to round, and crowns a **Cursus Champion** who takes the **Golden Cursus** trophy. Implemented in `src/game/cursusChampionship.ts` (pure rules) and `src/game/raceEngine.ts` (engine wiring); persisted as `CampaignState.cursusChampionship`, `RaceEvent.hilarity` / `RaceEvent.cursus` and `RaceCareer.cursusTitles`.
+
+**Rounds and the track card.** `CURSUS_ROUNDS` fixes three rounds: **1 The Trial**, **2 The Ordeal**, **3 The Crown** (race titles `Cursus Championship — Round N of 3: Name`). At proclamation the three round conditions are drawn as three successive entries of `RACE_CONDITION_SEQUENCE = ['clear', 'mud', 'heat', 'night']` starting at `(series + cycle) mod 4` — always three different tracks. While a series is active, `raceConditionFor(campaign)` reads `championship.conditions[round - 1]`; otherwise it keeps the open `(cycle + racesHeld) % 4` formula.
+
+**Entry, bond and rivals.** Proclaiming (`proclaimCursusChampionship(campaign, championKey)`) charges a one-time non-refundable **120 DA** bond (`CURSUS_BOND_DA`), then each round costs the normal **60 DA** entry + opening wager (10–1000 DA). Four named rivals from `CURSUS_RIVALS` (12 profiles, keys `rival:cursus_<slug>`) are drawn for the series: `start = ((series - 1) * 4) mod 12` gives the active four and the remaining eight become the reserve queue. Series 1 fields Numidian Storm, The Vat-Born Bicorn, The Patrician's Tears and The Debt-Bound Dancer. While active, `startRace` only accepts the house champion (`Only {name} carries the house colours in this Championship.`), the field is exactly `[champion, ...four active rivals]` and a dead champion must be succeeded (`nominateCursusChampion`, free) or the house withdraws (`abandonCursusChampionship`: bond and honours forfeit, no title or trophy).
+
+**Points, purses and awards.**
+
+| Official place | 1st | 2nd | 3rd | 4th | 5th | DNF / out |
+| :--- | :-: | :-: | :-: | :-: | :-: | :-: |
+| `CURSUS_POINTS` | **10** | **6** | **4** | **2** | **1** | **0** |
+
+Standings rank by points → round wins → best finish → countback → key (`rankCursusStandings`). Every entrant gets `finishes[round - 1]` (0 for a DNF; 1–5 among survivors); points are derived by `cursusStandingPoints`. A dead rival is replaced from the reserve queue after rounds 1–2; the fallen stays on the board with its points and can still be crowned.
+
+| Round | 1st | 2nd | 3rd | 4th | 5th |
+| :--- | :-: | :-: | :-: | :-: | :-: |
+| 1 · The Trial | 60 | 30 | 15 | 0 | 0 |
+| 2 · The Ordeal | 90 | 45 | 20 | 0 | 0 |
+| 3 · The Crown | 150 | 80 | 40 | 15 | 0 |
+
+Placement purses are paid to the house champion on top of the normal Ludi Cursus prize; a **Hilarity dividend** of `round(finalHilarity × 0.3)` DA (0–30) is paid every Championship round whatever the placing. At the Round 3 settlement, house racers in the final top three receive `CURSUS_FINAL_AWARDS` = **500 / 200 / 75 DA** (Champion's Purse, Runner-up's Purse, Third Laurel). The champion is the top-ranked row (a rival may win the series); every racer on 0 points means **no champion** (no title, trophy or awards). The house champion earns the title **Cursus Champion, Series N** (`cursusTitles += 1` on that racer's career, including posthumously) and the house gains the **Golden Cursus** (`houseTitles` +1, honour row `house: true`, newest first, capped at 8). Rival champions earn only an honour row. The trophy bites: `cursusMomentumStart(houseTitles) = clamp(20 + 2 × min(5, houseTitles), 0, 100)` — each Golden Cursus adds +2 starting Momentum, capped at +10 (five trophies).
+
+**Live Hilarity (0–100).** `RaceEvent.hilarity` starts at 0 (or the pre-race hellhound gain) and is written by every accepted mutator: `interveneInRace`, `unleashHazard`, `doseRacer` and `sabotageRacer`. `cursusHilarityAct` computes each gain:
+
+| Family | Acts | Base hilarity |
+| :--- | :--- | :-: |
+| Applause | `decapitate` 14 · `familicide` 20 · `humiliate` 8 · `enter_track` 8 · `beat` 6 · `unleash_beast` 4 | per act |
+| Scheme | `dose_alcohol` / `dose_nectar` 5 · `dose_soma` / `dose_dust` 1 · `sabotage_alcohol` / `sabotage_comfort` 6 · `sabotage_chemical` 4 | per act |
+| Mercy | `aid` / `nourish` −3 · `motivate` −2 | cools, no decay or factors |
+| Hazards | `CURSUS_HAZARD_HILARITY`: hellhound 4 · mauling_beast 8 · breeding_beast 12 · angry_spouse 10 · ravens 8 · cannibals 12 | passed as `unleash_beast` + `hazardKind` |
+
+Positive gains are `Math.round(base × 0.5^priorSame × heat × combo × conditionFactor)`: `heat = 1 + 0.1 × min(6, max(0, houseStreak))` (the prior `raceRecord.streak`); `combo = 1 + 0.1 × min(6, trailingApplauseRun)` for applause only; schemes take no combo. Same-kind repeats halve, so button-mashing cannot fill the meter. Condition factors: **mud** applause ×1.25; **heat** cruelty acts (`decapitate`, `familicide`, any `unleash_beast`/hazard) ×1.25; **night** schemes ×1.5. Worked values: `humiliate` 8 then 4; `beat` after `humiliate` 7; `decapitate` after `humiliate, enter_track` 17; `decapitate` on heat 18; `humiliate` on mud 10; `dose_alcohol` on night 8; hazard cannibals on heat 15; `aid` −3. A pre-race hellhound seeds `round(4 × heat × conditionFactor)` (4 clear, 5 heat). Overdosing adds the 43a farce bonus (+6 staggering, +12 collapse) after rounding.
+
+**Resolution and Momentum.** `finalHilarity = clamp(live + round(comedy / 30) + round(humiliation / 60), 0, 100)` (the funny field: entrant comedy/humiliation plus hazard bite totals), written to `resolved.hilarity` on every race. Only in a matching Championship round: `dividend = round(finalHilarity × 0.3)`; `swing` = +10 / +5 / +2 / −4 / −8 for places 1–5 and DNF; `momentumAfter = clamp(before + round(finalHilarity / 10) + swing − booPenalty, 0, 100)`. A DNF gains at most +2 Momentum, only on a 90+ hilarity round. `Crowd Momentum` is persistent per series (0–100) and yields the **roar boon** to the house champion at the next `startRace` only (race-local, clamped): **Cold** 0–24 none; **Warming** 25–49 +1 Speed/+1 Comedy; **Roaring** 50–74 +2/+2; **Frenzied** 75–100 +3/+3. The entrant note appends `The roar carries them: +N Speed, +N Comedy.`
+
+**43a cruelty, vice and mercy hooks.** `cursusSoftnessBoos` is the **Boo Ledger**: a mercy act after an applause run of ≥2 (pragmatic, −2 per boo, cap 6) or ≥1 (sadistic, −4, cap 12) costs Momentum; benevolent boos are counted but waived (0). `cursusThroneLedger` mirrors `resolveRace`'s `imperatorScore` terms as the throne's ledger; `cursusRoundLedger` audits cruelty / mercy / schemes / hazards / ethics / suspicion. `cursusHazardPreview` prices a hazard's cost, Hilarity gain and targeting warning (the full six-hazard spree costs 1230 DA and yields +69 Hilarity on clear, +87 on heat). `cursusOverdoseRisk` exposes the overdose ladder (alcohol 6/21/36…%, nectar 12/27…, soma 18/33…, dust 30/45…), `cursusOverdoseHilarityBonus` pays +6/+12, and `tavernForecast` projects next cycle's tavern demand. Championship-only nudges: an accepted alcohol dose adds +1 tavern regular (cap 200) and non-alcohol doses / sabotage add +1 vice heat. `cursusHilarityBand` returns the four live bands (cold 0–24 · chuckling 25–49 · roaring 50–74 · hysterical 75–100; display words **Stony / Tittering / Howling / Hysterical**), `cursusCrowdReaction` picks the live crowd line (boo → gasp → cheer → laugh → silence), and `cursusPostRaceBeat` picks the post-race verdict beat.
+
+**Save compatibility.** `normalizeCursusChampionship` is total, pure and idempotent: non-objects or bad `phase` → absent (idle); invalid active cards fall back to idle keeping `honours` / `houseTitles`; corrupt leading rows never evict valid rows (standings capped 16, honours capped 8, deduped by series); finishes are repaired to three slots clamped 0–5; `lastResult` is validated field-by-field; `saveSystem` normalizes `lastRace.hilarity` (0–100) and validates `lastRace.cursus`, and adds `cursusTitles` (default 0) to `raceCareers`. Loading never pays or mutates game state.
+
+**UI hooks and test ids.** The Polity → Arena racing panel gains a full-width `cursus-championship` block: idle (`cursus-why`, `cursus-proclaim-btn`, `cursus-bond-hint`, `cursus-trophies`, `cursus-trophy-medallions`, `cursus-honours`, `cursus-last-result`) and active (`cursus-series-ribbon`, `cursus-card`, `cursus-condition-chip-0/1/2`, `cursus-champion`, `cursus-momentum`, `cursus-momentum-bar`, `cursus-standings`, `cursus-standing-{key}`, `cursus-round-purse`, `cursus-successor-select`, `cursus-successor-btn`, `cursus-abandon-btn`). The 3D race HUD adds `race-cursus-banner` / `race-cursus-steps` / `race-cursus-step-{1,2,3}` / `race-cursus-round` / `race-cursus-momentum`, the Laughter Ledger (`race-hilarity`, `race-hilarity-band`, `race-hilarity-bar`, `race-hilarity-delta`), `race-condition-bonus`, `race-byname-strip` / `race-byname-title-chip`, `race-crowd-reaction`, `race-throne-ledger`, `race-vice-heat`, `race-tavern-forecast`, `race-hazard-preview-{kind}` and `race-overdose-risk-{substance}`. Resolved Championship races render `race-ceremony` (`data-ceremony`, `data-outcome`, `data-posthumous`, `race-ceremony-title`, `race-ceremony-champion`, `race-ceremony-podium-{1,2,3}`, `race-ceremony-awards`, `race-ceremony-standings`, `race-ceremony-continue`, `race-post-race-beat`, `race-post-race-receipt`) with the 3D podium, Golden Cursus wheel and laurel shower (`src/components/raceCeremony.ts`); open races keep the Official Finish card. Unit coverage lives in `src/game/cursusChampionship.test.ts` and `src/game/raceEngine.test.ts`.
+
+
+---
+
 ## VIII. Archival Provenance & Cross-References
 
 | Concern | Source File |

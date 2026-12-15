@@ -29,7 +29,21 @@ import {
 import { applyDamnatio } from './game/damnatioEngine';
 import { getImperatorMood } from './game/imperatorTemperament';
 import { executeMissionPlan } from './game/missionPlannerEngine';
-import { doseRacer, interveneInRace, placeRaceBet, resolveRace, sabotageRacer, startRace, unleashHazard } from './game/raceEngine';
+import {
+  abandonCursusChampionship,
+  doseRacer,
+  getCursusChampionship,
+  getRaceRecord,
+  interveneInRace,
+  nominateCursusChampion,
+  placeRaceBet,
+  proclaimCursusChampionship,
+  resolveRace,
+  sabotageRacer,
+  startRace,
+  unleashHazard,
+} from './game/raceEngine';
+import { tavernForecast } from './game/tavernEngine';
 import { musicEngine } from './game/musicEngine';
 import { PunishmentCeremony } from './components/PunishmentCeremony';
 import { RiteOfConsequence, diffConsequences, type RitePrompt } from './components/RiteOfConsequence';
@@ -157,6 +171,8 @@ import {
   resolveInterrogation,
   accuseOfCrime,
   enactPunishment,
+  lodgeProvocatio,
+  resolveProvocatio,
   conductSlaveRaid,
   grantCitizenship,
   marrySlave,
@@ -171,6 +187,7 @@ import {
   bargainWithImperator,
   obeyImperialMandate,
   draftImperialLaw,
+  repealImperialLaw,
   draftTargetedCustomLaw,
   getEffectiveLawCost,
   hasLegislativeAuthority,
@@ -2569,6 +2586,20 @@ export default function App() {
                 audioEngine.playClick();
               }
             }}
+            onLodgeProvocatio={(accusationId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => lodgeProvocatio(prev, accusationId));
+              showToast('Provocatio ad populum lodged — the sentence is stayed pending the people\'s verdict.');
+            }}
+            onResolveProvocatio={(accusationId, verdict) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => resolveProvocatio(prev, accusationId, verdict));
+              showToast(
+                verdict === 'revoke'
+                  ? 'Provocatio sustained — the accused is acquitted and the bond restored.'
+                  : 'The people uphold the condemnation; sentence may proceed.'
+              );
+            }}
             onGrantCitizenship={(slaveId) => {
               audioEngine.playSealStamp();
               setCampaign((prev) => grantCitizenship(prev, slaveId));
@@ -3163,6 +3194,38 @@ export default function App() {
               showToast('The Ludi Cursus is open. Five racers. One finish.');
               return { ok: true, message: res.message };
             }}
+            onProclaimCursus={(championKey) => {
+              const res = proclaimCursusChampionship(campaign, championKey);
+              if (!res.ok) {
+                showToast(res.message);
+                return { ok: false, message: res.message };
+              }
+              audioEngine.playSealStamp();
+              setCampaign(res.state);
+              showToast(res.message);
+              return { ok: true, message: res.message };
+            }}
+            onNominateCursusChampion={(newKey) => {
+              const res = nominateCursusChampion(campaign, newKey);
+              if (!res.ok) {
+                showToast(res.message);
+                return { ok: false, message: res.message };
+              }
+              audioEngine.playSealStamp();
+              setCampaign(res.state);
+              showToast(res.message);
+              return { ok: true, message: res.message };
+            }}
+            onAbandonCursus={() => {
+              const res = abandonCursusChampionship(campaign);
+              if (!res.ok) {
+                showToast(res.message);
+                return { ok: false, message: res.message };
+              }
+              setCampaign(res.state);
+              showToast(res.message);
+              return { ok: true, message: res.message };
+            }}
             onResolveRace={() => {
               const res = resolveRace(campaign);
               if (!res.ok) {
@@ -3425,9 +3488,9 @@ export default function App() {
               audioEngine.playSealStamp();
               setCampaign((prev) => declareAlliance(prev, id));
             }}
-            onDeclareWar={(id) => {
+            onDeclareWar={(id, overrideIntercessio) => {
               audioEngine.playAttack(true);
-              setCampaign((prev) => declareWar(prev, id));
+              setCampaign((prev) => declareWar(prev, id, { overrideIntercessio }));
             }}
             onExecuteScheme={(id) => {
               audioEngine.playClick();
@@ -3771,7 +3834,7 @@ export default function App() {
               audioEngine.playSealStamp();
               setCampaign((prev) => resolveNarrativeChoice(prev, chId, choiceId));
             }}
-            onDraftImperialLaw={(lawId) => {
+            onDraftImperialLaw={(lawId, overrideIntercessio) => {
               audioEngine.playSealStamp();
               const customFound = extraLaws.find((l) => l.id === lawId);
               const withSyncedCustom =
@@ -3781,7 +3844,7 @@ export default function App() {
 
               // Direct legislation is reserved to the Legifer and the Imperator.
               if (hasLegislativeAuthority(withSyncedCustom)) {
-                const next = draftImperialLaw(withSyncedCustom, lawId);
+                const next = draftImperialLaw(withSyncedCustom, lawId, { overrideIntercessio });
                 setCampaign(next);
                 showToast(
                   next.enactedLawIds.includes(lawId)
@@ -3812,12 +3875,22 @@ export default function App() {
                 );
                 return;
               }
-              const next = petitionLaw(withSyncedCustom, lawId);
+              const next = petitionLaw(withSyncedCustom, lawId, { overrideIntercessio });
               setCampaign(next);
               showToast(
                 next.enactedLawIds.includes(lawId)
                   ? `Markus Vellus carried the petition to the Curia — statute enacted (${LAW_PETITION_FEE} DA fee paid).`
                   : next.markusBriefing ?? 'Markus Vellus declined the petition.'
+              );
+            }}
+            onRepealImperialLaw={(lawId, overrideIntercessio) => {
+              audioEngine.playSealStamp();
+              const next = repealImperialLaw(campaign, lawId, { overrideIntercessio });
+              setCampaign(next);
+              showToast(
+                !next.enactedLawIds.includes(lawId)
+                  ? 'Constitutional statute repealed by BFT quorum.'
+                  : next.markusBriefing ?? 'The repeal did not carry.'
               );
             }}
             onDraftCustomLaw={(clauseId, targetId, title) => {
@@ -4203,7 +4276,13 @@ export default function App() {
 
       {race3DOpen && campaign.lastRace && (
         <RaceTrack3D
+          key={campaign.lastRace.id}
           race={campaign.lastRace}
+          championship={getCursusChampionship(campaign)}
+          raceCareers={campaign.raceCareers}
+          houseStreak={getRaceRecord(campaign).streak ?? 0}
+          viceHeat={campaign.viceState?.heat ?? null}
+          tavernForecastData={tavernForecast(campaign)}
           onResolve={() => {
             const res = resolveRace(campaign);
             if (!res.ok) {

@@ -7,7 +7,13 @@
  * Engines call `canPerformAction` as their first guard; the UI reads the same
  * function to hide or disable buttons.
  */
-import type { AssignedMission, CampaignState, DoctrinalOfficeId, MissionType } from './types';
+import type {
+  AssignedMission,
+  CampaignState,
+  DoctrinalOfficeId,
+  IntercessioRecord,
+  MissionType,
+} from './types';
 import {
   canAccessStageFeature,
   canAccessStageTheater,
@@ -42,7 +48,8 @@ export type GatedActionId =
   | 'develop_wonder_weapon'
   | 'deploy_wonder_weapon'
   | 'swarm_command'
-  | 'power_plant';
+  | 'power_plant'
+  | 'emergency_statute';
 
 export const ACTION_OFFICE_REQUIREMENTS: Record<GatedActionId, DoctrinalOfficeId> = {
   declare_war: 'imperator',
@@ -61,6 +68,9 @@ export const ACTION_OFFICE_REQUIREMENTS: Record<GatedActionId, DoctrinalOfficeId
   deploy_wonder_weapon: 'imperator',
   swarm_command: 'imperator',
   power_plant: 'scientist',
+  // Ratifying or repealing a constitutional / emergency statute (e.g. the
+  // §10.1 Lex Ultima) is an imperial act — and one the Tribune may veto.
+  emergency_statute: 'imperator',
 };
 
 export interface GatingResult {
@@ -213,4 +223,202 @@ export function clearExpiredAuthority(campaign: CampaignState): CampaignState {
     return { ...campaign, activeAuthorityGrant: null };
   }
   return campaign;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Lex Intercessionis — the Tribunus Plebis may veto one gated action per cycle */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Opposition at or above which the Tribunus Plebis answers the plebs with a
+ * veto. A calm realm (below the threshold) is not vetoed; a restive one is.
+ */
+export const INTERCESSIO_OPPOSITION_THRESHOLD = 55;
+
+/** Dominance an Imperator must pay to override a tribunician veto. */
+export const INTERCESSIO_OVERRIDE_DOMINANCE_COST = 6;
+
+/** Tyranny an Imperator accrues by overriding a tribunician veto. */
+export const INTERCESSIO_OVERRIDE_TYRANNY = 4;
+
+const GATED_ACTION_IDS: readonly GatedActionId[] = Object.keys(
+  ACTION_OFFICE_REQUIREMENTS
+) as GatedActionId[];
+
+/** Runtime guard for action ids read from saves or UI payloads. */
+export function isGatedActionId(value: unknown): value is GatedActionId {
+  return typeof value === 'string' && (GATED_ACTION_IDS as readonly string[]).includes(value);
+}
+
+/**
+ * Whether the Tribunus Plebis is willing to intercede this cycle: the plebs
+ * are restive when Opposition is at or above the constitutional threshold.
+ */
+export function tribuneWillIntercede(campaign: CampaignState): boolean {
+  const opposition = campaign.oppositionPower;
+  return Number.isFinite(opposition) && opposition >= INTERCESSIO_OPPOSITION_THRESHOLD;
+}
+
+/** The current cycle's intercessio record, or null when none/expired. */
+function currentIntercessioRecord(campaign: CampaignState): IntercessioRecord | null {
+  const record = campaign.intercessioRecord;
+  if (!record || typeof record !== 'object') return null;
+  if (!Number.isFinite(record.cycle) || record.cycle !== campaign.cycle) return null;
+  if (typeof record.action !== 'string') return null;
+  return record;
+}
+
+export interface IntercessioStatus {
+  /** True when the Tribune's veto blocks (or will block) `action` right now. */
+  vetoed: boolean;
+  /** True when this cycle's single veto has already been invoked. */
+  usedThisCycle: boolean;
+  /** True when an Imperator can pay to override the standing veto. */
+  canOverride: boolean;
+  /** Dominance price of an override. */
+  overrideDominanceCost: number;
+  /** Tyranny added by an override. */
+  overrideTyranny: number;
+  /** Human-readable explanation ('' when the action is unobstructed). */
+  reason: string;
+}
+
+/**
+ * Pure predicate: does the Tribunus Plebis's veto block `action` right now?
+ *
+ * Deliberately separate from `canPerformAction`: the office gate still answers
+ * "may this office act?", while intercessio answers "does the Tribune's veto
+ * stand in the way this cycle?". It never mutates state, so it is safe to call
+ * from UI render paths and on fresh/old saves (which carry no intercessio
+ * record and therefore are never vetoed until a veto is invoked).
+ *
+ * Semantics — one veto per cycle:
+ *  - A standing veto (recorded this cycle and not overridden) blocks only the
+ *    action it names; every other action is free, because the Tribune gets
+ *    exactly one veto.
+ *  - With no veto yet invoked this cycle, a restive Tribune (Opposition ≥
+ *    {@link INTERCESSIO_OPPOSITION_THRESHOLD}) will veto the next eligible
+ *    action that is attempted.
+ */
+export function intercessioVeto(campaign: CampaignState, action: GatedActionId): IntercessioStatus {
+  const base: IntercessioStatus = {
+    vetoed: false,
+    usedThisCycle: false,
+    canOverride: false,
+    overrideDominanceCost: INTERCESSIO_OVERRIDE_DOMINANCE_COST,
+    overrideTyranny: INTERCESSIO_OVERRIDE_TYRANNY,
+    reason: '',
+  };
+  if (!isGatedActionId(action)) return base;
+
+  const isImperator = campaign.currentOfficeId === 'imperator';
+  const canAffordOverride =
+    isImperator && campaign.dominance >= INTERCESSIO_OVERRIDE_DOMINANCE_COST;
+
+  const record = currentIntercessioRecord(campaign);
+  if (record) {
+    if (record.action === action && !record.overridden) {
+      return {
+        ...base,
+        vetoed: true,
+        usedThisCycle: true,
+        canOverride: canAffordOverride,
+        reason: `Intercessio: the Tribunus Plebis has vetoed ${action} this cycle. The Imperator may override at ${INTERCESSIO_OVERRIDE_DOMINANCE_COST} Dominance and +${INTERCESSIO_OVERRIDE_TYRANNY} Tyranny, or wait until the next cycle.`,
+      };
+    }
+    // This cycle's single veto is spent — on another action, or overridden.
+    return { ...base, usedThisCycle: true };
+  }
+
+  if (!tribuneWillIntercede(campaign)) return base;
+  return {
+    ...base,
+    vetoed: true,
+    canOverride: canAffordOverride,
+    reason: `Intercessio: the Tribunus Plebis will veto ${action} — the plebs are restive (Opposition ${campaign.oppositionPower} ≥ ${INTERCESSIO_OPPOSITION_THRESHOLD}). The Imperator may override at ${INTERCESSIO_OVERRIDE_DOMINANCE_COST} Dominance and +${INTERCESSIO_OVERRIDE_TYRANNY} Tyranny.`,
+  };
+}
+
+export interface IntercessioResolution {
+  /** The campaign after the veto is recorded or overridden. */
+  state: CampaignState;
+  /** True when the action may proceed. */
+  allowed: boolean;
+  /** The verdict as it stood before this resolution mutated state. */
+  verdict: IntercessioStatus;
+}
+
+/**
+ * Resolve the Tribune's veto for a gated action.
+ *
+ * - Unobstructed action → unchanged state, allowed.
+ * - Vetoed and not overridden → the veto is recorded against `action` for this
+ *   cycle (consuming the one veto), and the action is blocked.
+ * - Vetoed and overridden → the Imperator pays
+ *   {@link INTERCESSIO_OVERRIDE_DOMINANCE_COST} Dominance, takes
+ *   {@link INTERCESSIO_OVERRIDE_TYRANNY} Tyranny, the override is logged in
+ *   `intercessioOverrideCount`, and the action is allowed.
+ */
+export function resolveIntercessio(
+  campaign: CampaignState,
+  action: GatedActionId,
+  options: { override?: boolean } = {}
+): IntercessioResolution {
+  const verdict = intercessioVeto(campaign, action);
+  if (!verdict.vetoed) return { state: campaign, allowed: true, verdict };
+
+  const record = currentIntercessioRecord(campaign);
+  if (!options.override) {
+    if (record) return { state: campaign, allowed: false, verdict };
+    return {
+      state: {
+        ...campaign,
+        intercessioRecord: { cycle: campaign.cycle, action, overridden: false },
+        markusBriefing: `“${verdict.reason}”`,
+      },
+      allowed: false,
+      verdict,
+    };
+  }
+
+  // Override requested: only the Imperator may break a tribunician veto.
+  if (campaign.currentOfficeId !== 'imperator') {
+    return {
+      state: campaign,
+      allowed: false,
+      verdict: {
+        ...verdict,
+        canOverride: false,
+        reason: `Intercessio stands: only the Imperator may override the Tribune's veto on ${action}.`,
+      },
+    };
+  }
+  if (campaign.dominance < INTERCESSIO_OVERRIDE_DOMINANCE_COST) {
+    return {
+      state: campaign,
+      allowed: false,
+      verdict: {
+        ...verdict,
+        canOverride: false,
+        reason: `Intercessio stands: overriding the veto on ${action} costs ${INTERCESSIO_OVERRIDE_DOMINANCE_COST} Dominance; the Imperator holds ${campaign.dominance}.`,
+      },
+    };
+  }
+
+  const dominance = Math.max(0, campaign.dominance - INTERCESSIO_OVERRIDE_DOMINANCE_COST);
+  return {
+    state: {
+      ...campaign,
+      dominance,
+      intercessioRecord: { cycle: campaign.cycle, action, overridden: true },
+      intercessioOverrideCount: (campaign.intercessioOverrideCount ?? 0) + 1,
+      alignment: {
+        ...campaign.alignment,
+        tyranny: campaign.alignment.tyranny + INTERCESSIO_OVERRIDE_TYRANNY,
+      },
+      markusBriefing: `“Intercessio overridden on ${action}: ${INTERCESSIO_OVERRIDE_DOMINANCE_COST} Dominance spent and +${INTERCESSIO_OVERRIDE_TYRANNY} Tyranny recorded. The Council reads the paper trail.”`,
+    },
+    allowed: true,
+    verdict,
+  };
 }

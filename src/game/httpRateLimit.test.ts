@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
+  canonicalRoutePath,
   clientAddress,
   createTokenBucket,
   GENERAL_LIMIT,
@@ -10,6 +11,7 @@ import {
   isLoopbackAddress,
   LLM_LIMIT,
   LLM_ROUTES,
+  MAX_TRACKED_KEYS,
   RATE_LIMIT_IDLE_MS,
   type RateLimitDecision,
 } from './httpRateLimit';
@@ -185,6 +187,106 @@ test('H9: the limiter module is timer-free, RNG-free and express-free', () => {
   assert.doesNotMatch(source, /Math\.random/);
   assert.doesNotMatch(source, /from\s+['"]express['"]/);
   assert.doesNotMatch(source, /from\s+['"]node:http['"]/);
+});
+
+test('H10: canonicalRoutePath folds case, trailing slashes, duplicate slashes, query and fragment', () => {
+  assert.equal(canonicalRoutePath('/API/CHAT'), '/api/chat');
+  assert.equal(canonicalRoutePath('/api/chat/'), '/api/chat');
+  assert.equal(canonicalRoutePath('/api/chat?x=1'), '/api/chat');
+  assert.equal(canonicalRoutePath('/api/chat/?x=1'), '/api/chat');
+  assert.equal(canonicalRoutePath('/api/chat#frag'), '/api/chat');
+  assert.equal(canonicalRoutePath('/api/chat?x=1#frag'), '/api/chat');
+  assert.equal(canonicalRoutePath('/api//chat'), '/api/chat');
+  assert.equal(canonicalRoutePath('/api/chat//'), '/api/chat');
+  assert.equal(canonicalRoutePath('/Api/Geopolitics-News/AUTO/'), '/api/geopolitics-news/auto');
+  assert.equal(canonicalRoutePath('/api/chat/extra'), '/api/chat/extra');
+  assert.equal(canonicalRoutePath('/'), '/');
+  assert.equal(canonicalRoutePath(''), '');
+});
+
+test('H11: isLlmRoute matches every alias of the 18 paid routes and keeps general routes general', () => {
+  for (const route of LLM_ROUTES) {
+    assert.equal(isLlmRoute(route), true, route);
+    assert.equal(isLlmRoute(route.toUpperCase()), true, `${route.toUpperCase()}`);
+    assert.equal(isLlmRoute(`${route}/`), true, `${route}/`);
+    assert.equal(isLlmRoute(`${route.toUpperCase()}/?x=1`), true, `${route.toUpperCase()}/?x=1`);
+    assert.equal(isLlmRoute(`${route}//`), true, `${route}//`);
+  }
+  assert.equal(isLlmRoute('/API/CHAT'), true);
+  assert.equal(isLlmRoute('/api/chat/'), true);
+  assert.equal(isLlmRoute('/api/chat?x=1'), true); // already true today — regression guard
+  assert.equal(isLlmRoute('/API/CHAT?x=1'), true);
+  assert.equal(isLlmRoute('/api/chat/?x=1'), true);
+  assert.equal(isLlmRoute('/api//chat'), true);
+  assert.equal(isLlmRoute('/Api/Audience/'), true);
+  assert.equal(isLlmRoute('/api/geopolitics-news/AUTO/'), true);
+  assert.equal(isLlmRoute('/api/geopolitics-news//auto'), true);
+  assert.equal(isLlmRoute('/api/chat/extra'), false);
+  assert.equal(isLlmRoute('/api/chat/extra/'), false);
+  assert.equal(isLlmRoute('/API/DOCS'), false);
+  assert.equal(isLlmRoute('/api/docs/'), false);
+  assert.equal(isLlmRoute('/API/LLM-CONFIG'), false);
+  assert.equal(isLlmRoute('/api/llm-config/'), false);
+  assert.equal(isLlmRoute('/api/chat%2F'), false);
+  assert.equal(isLlmRoute('/api/%63hat'), false);
+  assert.equal(isLlmRoute(''), false);
+  assert.equal(isLlmRoute('/api'), false);
+  assert.equal(isLlmRoute('/api/'), false);
+  assert.equal(isLlmRoute('/apichat'), false);
+  assert.equal(LLM_ROUTES.size, 18);
+});
+
+test('H13: the tracked-key map is hard-capped at MAX_TRACKED_KEYS under a flood of distinct active keys', () => {
+  assert.equal(MAX_TRACKED_KEYS, 512);
+  const clock = fakeClock(1_000_000);
+  const bucket = createTokenBucket({ capacity: 2, refillPerSecond: 0 }, clock.now);
+  for (let i = 0; i < 600; i += 1) {
+    bucket.take('10.1.' + Math.floor(i / 250) + '.' + (i % 250));
+    assert.ok(bucket.size() <= MAX_TRACKED_KEYS, `size after ${i + 1} distinct keys`);
+  }
+  assert.equal(bucket.size(), MAX_TRACKED_KEYS);
+  // Frozen clock => all lastRefillMs tie => the lexicographically smallest keys were evicted.
+  // '10.1.0.0' (the smallest key, taken once, never refreshed) is gone: taking it now returns a
+  // FRESH bucket (capacity 2 -> remaining 1) instead of the survivor's remaining 0.
+  assert.equal(bucket.take('10.1.0.0').remaining, 1);
+  assert.equal(bucket.size(), MAX_TRACKED_KEYS);
+});
+
+test('H14: at the cap the idle sweep runs first, then the least-recently-seen key is evicted', () => {
+  // (a) least-recently-SEEN, not oldest-inserted:
+  const clock = fakeClock(0);
+  const bucket = createTokenBucket({ capacity: 3, refillPerSecond: 0 }, clock.now);
+  for (let i = 0; i < MAX_TRACKED_KEYS; i += 1) {
+    bucket.take(`peer-${String(i).padStart(3, '0')}`);
+    clock.advance(1);
+  }
+  // peer-000 (lastRefill 0) is refreshed at t=513; peer-001 (lastRefill 1) becomes the LRU.
+  bucket.take('peer-000');
+  clock.advance(1);
+  bucket.take('peer-512'); // new key at the cap -> evicts peer-001
+  assert.equal(bucket.size(), MAX_TRACKED_KEYS);
+  assert.equal(bucket.take('peer-000').remaining, 0, 'the refreshed key survived with 1 token left');
+  assert.equal(bucket.take('peer-001').remaining, 2, 'peer-001 was evicted and restarts fresh (capacity 3)');
+
+  // (b) idle sweep before any eviction:
+  const clock2 = fakeClock(0);
+  const bucket2 = createTokenBucket({ capacity: 2, refillPerSecond: 0 }, clock2.now);
+  for (let i = 0; i < MAX_TRACKED_KEYS; i += 1) bucket2.take(`old-${i}`);
+  clock2.advance(RATE_LIMIT_IDLE_MS + 1);
+  assert.equal(bucket2.take('new-peer').allowed, true);
+  assert.equal(bucket2.size(), 1, 'all 512 idle keys were swept, none needed active eviction');
+});
+
+test('H15: LLM_ROUTES is exactly the POST /api route table minus /api/llm-config', () => {
+  const serverSource = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
+  const postRoutes = [...serverSource.matchAll(/app\.post\('(\/api\/[^']+)'/g)].map((m) => m[1]);
+  assert.equal(postRoutes.length, 19);
+  assert.deepEqual(
+    [...new Set(postRoutes)].sort(),
+    [...LLM_ROUTES, '/api/llm-config'].sort(),
+  );
+  assert.equal(LLM_ROUTES.has('/api/llm-config'), false);
+  assert.equal(isLlmRoute('/api/docs'), false); // the only other /api GET
 });
 
 test('the bucket key is the peer socket address and never a forwarding header', () => {

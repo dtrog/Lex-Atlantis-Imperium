@@ -56,7 +56,7 @@ const grant = (over: Partial<MissionAuthorityGrant> = {}): MissionAuthorityGrant
 
 test('every gated action maps to an office', () => {
   const actions = Object.keys(ACTION_OFFICE_REQUIREMENTS);
-  assert.equal(actions.length, 16);
+  assert.equal(actions.length, 17);
   assert.equal(new Set(actions).size, actions.length, 'action keys are unique');
 
   const expected: Partial<Record<keyof typeof ACTION_OFFICE_REQUIREMENTS, DoctrinalOfficeId>> = {

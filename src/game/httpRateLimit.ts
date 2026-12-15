@@ -56,8 +56,15 @@ export const RATE_LIMIT_IDLE_MS = 10 * 60 * 1000;
 /** How often the housekeeping sweep may run at most. */
 const SWEEP_INTERVAL_MS = 60 * 1000;
 
-/** Hard ceiling on tracked keys; crossing it forces a sweep regardless of the interval. */
-const MAX_TRACKED_KEYS = 512;
+/**
+ * Hard ceiling on tracked keys (SV-F2). A new key arriving at the cap first
+ * sweeps every entry idle longer than `RATE_LIMIT_IDLE_MS` (regardless of the
+ * minute timer); if the map is still full it evicts the least-recently-seen
+ * entry (smallest `lastRefillMs`, ties broken by ascending lexicographic key
+ * order) until there is room. The new key is inserted afterwards, so `size()`
+ * never exceeds this value. Existing keys are never evicted by their own take.
+ */
+export const MAX_TRACKED_KEYS = 512;
 
 /**
  * Exact, query-stripped paths that spend a provider call. `/api/llm-config` and
@@ -85,11 +92,37 @@ export const LLM_ROUTES: ReadonlySet<string> = new Set<string>([
   '/api/torture-act',
 ]);
 
-/** True when the path (query string tolerated) is one of the paid LLM routes. */
+/**
+ * Canonical form of a request path for tier classification. Mirrors how
+ * Express's default router matches a route: case-insensitive, non-strict
+ * (one optional trailing slash), query and fragment excluded. Duplicate
+ * slashes are collapsed and trailing slashes removed as defence in depth:
+ * Express does not route those spellings to a handler, but they must never
+ * be charged to the cheaper bucket either. No percent-decoding, no dot
+ * segment resolution, no timers, no RNG.
+ */
+export function canonicalRoutePath(path: string): string {
+  if (typeof path !== 'string' || path.length === 0) return '';
+  let out = path;
+  const q = out.indexOf('?');
+  if (q >= 0) out = out.slice(0, q);
+  const h = out.indexOf('#');
+  if (h >= 0) out = out.slice(0, h);
+  out = out.toLowerCase().replace(/\/{2,}/g, '/');
+  if (out.length > 1) out = out.replace(/\/+$/, '');
+  return out;
+}
+
+/**
+ * True when the path is one of the paid LLM routes after canonicalisation:
+ * every spelling Express's default router would match (any case, one optional
+ * trailing slash, query/fragment tolerated) is classified into the LLM tier.
+ * Duplicate-slash spellings are classified defensively even though Express
+ * routes them to its 404 handler.
+ */
 export function isLlmRoute(path: string): boolean {
   if (typeof path !== 'string' || path.length === 0) return false;
-  const pathOnly = path.split('?')[0].split('#')[0];
-  return LLM_ROUTES.has(pathOnly);
+  return LLM_ROUTES.has(canonicalRoutePath(path));
 }
 
 function isLoopbackIpv4(value: string): boolean {
@@ -159,12 +192,49 @@ export function createTokenBucket(
     return Math.ceil((1 - tokens) / refillPerSecond);
   };
 
+  /** Housekeeping sweep: drop every entry idle longer than the idle window. */
+  const sweepIdle = (nowMs: number): void => {
+    lastSweepMs = nowMs;
+    for (const [bucketKey, bucketState] of buckets) {
+      if (nowMs - bucketState.lastRefillMs > RATE_LIMIT_IDLE_MS) buckets.delete(bucketKey);
+    }
+  };
+
+  /**
+   * Deterministic eviction for room-making at the hard cap: the entry with the
+   * smallest `lastRefillMs` (least recently seen) goes first; equal timestamps
+   * are broken by ascending lexicographic key order, never by Map insertion
+   * order. Returns false only when the map is empty.
+   */
+  const evictLeastRecentlySeen = (): boolean => {
+    let victimKey: string | null = null;
+    let victimMs = Infinity;
+    for (const [bucketKey, bucketState] of buckets) {
+      if (
+        bucketState.lastRefillMs < victimMs ||
+        (bucketState.lastRefillMs === victimMs && (victimKey === null || bucketKey < victimKey))
+      ) {
+        victimKey = bucketKey;
+        victimMs = bucketState.lastRefillMs;
+      }
+    }
+    if (victimKey === null) return false;
+    buckets.delete(victimKey);
+    return true;
+  };
+
   return {
     take(key: string, cost = 1): RateLimitDecision {
       const nowMs = now();
       const requestedCost = Math.max(1, cost);
       let state = buckets.get(key);
       if (!state) {
+        if (buckets.size >= MAX_TRACKED_KEYS) {
+          sweepIdle(nowMs); // idle entries go first, even off the minute timer
+          while (buckets.size >= MAX_TRACKED_KEYS) {
+            if (!evictLeastRecentlySeen()) break; // deterministic LRU, ties by ascending key
+          }
+        }
         state = { tokens: capacity, lastRefillMs: nowMs };
         buckets.set(key, state);
       } else {
@@ -197,13 +267,9 @@ export function createTokenBucket(
         };
       }
 
-      if (nowMs - lastSweepMs >= SWEEP_INTERVAL_MS || buckets.size > MAX_TRACKED_KEYS) {
-        lastSweepMs = nowMs;
-        for (const [bucketKey, bucketState] of buckets) {
-          if (bucketKey === key) continue;
-          if (nowMs - bucketState.lastRefillMs > RATE_LIMIT_IDLE_MS) buckets.delete(bucketKey);
-        }
-      }
+      // Periodic housekeeping, unchanged cadence. The current key was just
+      // touched (`lastRefillMs = nowMs`), so it is never idle and needs no skip.
+      if (nowMs - lastSweepMs >= SWEEP_INTERVAL_MS) sweepIdle(nowMs);
 
       return decision;
     },

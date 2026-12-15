@@ -8,16 +8,63 @@ import {
   buildArticulatedHumanoid,
   configureCinematicRenderer,
   createActorAnimController,
+  detectSoftwareWebGL,
   enableRigShadows,
+  prefersReducedMotion,
 } from './scene3d';
 import { CinematicOverlay } from './CinematicOverlay';
 import { disposeSceneResources } from './scene3d/disposeSceneResources';
 import { buildRaceStage, RaceStage } from './raceStage';
-import type { RaceBetKind, RaceEvent, RaceHazardKind, RaceInterventionKind } from '../game/types';
-import { RACE_CONDITIONS, raceHazardCost } from '../game/raceEngine';
+import { buildCursusCeremony, CursusCeremony, CursusCeremonyOutcome } from './raceCeremony';
+import {
+  CEREMONY_CAM,
+  CONDITION_ART,
+  FINISH_CAM,
+  HILARITY_BAND_ART,
+  HILARITY_RAMP,
+  MOMENTUM_ART,
+  isHilarityBoosted,
+  momentumArtId,
+  raceCrowdEnergy,
+  roundPlaceLabel,
+} from './raceArt';
+import { BrokenWreathIcon, GoldenCursusIcon, LaurelDivider, WheelGlyph } from './CursusGlyphs';
+import type {
+  CursusChampionship,
+  CursusRoundResult,
+  RaceBetKind,
+  RaceCareer,
+  RaceConditionId,
+  RaceEvent,
+  RaceHazardKind,
+  RaceInterventionKind,
+} from '../game/types';
+import {
+  RACE_CONDITIONS,
+  cursusHazardPreview,
+  cursusOverdoseRisk,
+  raceHazardCost,
+} from '../game/raceEngine';
+import {
+  CURSUS_ROUNDS,
+  cursusCrowdReaction,
+  cursusHilarityBand,
+  cursusMomentumTier,
+  cursusPostRaceBeat,
+  cursusRoundLedger,
+  cursusSoftnessBoos,
+  cursusThroneLedger,
+} from '../game/cursusChampionship';
+import type { CursusPostRaceBeat } from '../game/cursusChampionship';
+import type { TavernForecast } from '../game/tavernEngine';
 
 export interface RaceTrack3DProps {
   race: RaceEvent;
+  championship?: CursusChampionship | null;
+  raceCareers?: Record<string, RaceCareer>;
+  houseStreak?: number;
+  viceHeat?: number | null;
+  tavernForecastData?: TavernForecast | null;
   onResolve: () => void;
   onIntervene: (kind: RaceInterventionKind, targetKey: string) => void;
   onUnleashHazard: (kind: RaceHazardKind) => void;
@@ -28,8 +75,18 @@ export interface RaceTrack3DProps {
 }
 
 const RACE_DURATION = 10;
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const clampHilarity = (v: unknown) => {
+  const n = typeof v === 'number' && Number.isFinite(v) ? v : 0;
+  return Math.max(0, Math.min(100, Math.round(n)));
+};
+const smoothstep = (edge0: number, edge1: number, x: number) => {
+  const t = clamp01((x - edge0) / (edge1 - edge0));
+  return t * t * (3 - 2 * t);
+};
+const signed = (n: number) => (n >= 0 ? '+' + n : String(n));
 
-function rigFor(entrant: RaceEvent['entrants'][number]): ArticulatedActorRig {
+function rigFor(entrant: RaceEvent['entrants'][number], castShadow: boolean): ArticulatedActorRig {
   if (entrant.model === 'beast') {
     const look = entrant.colors;
     const monstrous = look?.hasHorns || (look?.scale ?? 1) > 1.2;
@@ -44,8 +101,8 @@ function rigFor(entrant: RaceEvent['entrants'][number]): ArticulatedActorRig {
       hasHorns: look?.hasHorns ?? false,
       emissiveColor: look?.emissiveColor,
       emissiveIntensity: look?.emissiveIntensity,
-      castShadow: true,
-      receiveShadow: true,
+      castShadow,
+      receiveShadow: castShadow,
     });
   }
   const archetype =
@@ -57,18 +114,28 @@ function rigFor(entrant: RaceEvent['entrants'][number]): ArticulatedActorRig {
     archetype,
     scale: baseScale * (starving ? 0.9 : overfed ? 1.08 : 1.0),
     skinColor: starving ? 0xb89a7a : overfed ? 0xe0b48a : undefined,
-    castShadow: true,
-    receiveShadow: true,
+    castShadow,
+    receiveShadow: castShadow,
   });
 }
 
-/**
- * The Ludi Cursus in 3D: five lanes, five racers, a checkered finish, a
- * laughing crowd, the Imperator's box and a starved hellhound. The 3D is a
- * visual layer; the deterministic raceEngine decides the official finish and
- * the reward, and the overlay exposes the player's mid-race cruelty.
- */
-export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onIntervene, onUnleashHazard, onDose, onSabotage, onBet, onClose }) => {
+export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({
+  race,
+  championship = null,
+  raceCareers,
+  houseStreak = 0,
+  viceHeat = null,
+  tavernForecastData = null,
+  onResolve,
+  onIntervene,
+  onUnleashHazard,
+  onDose,
+  onSabotage,
+  onBet,
+  onClose,
+}) => {
+  const lowFidelity = detectSoftwareWebGL();
+  const reducedMotion = prefersReducedMotion();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const raceRef = useRef(race);
   const onResolveRef = useRef(onResolve);
@@ -77,12 +144,29 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
   onResolveRef.current = onResolve;
   onInterveneRef.current = onIntervene;
 
+  const championshipRef = useRef<CursusChampionship | null>(championship);
+  championshipRef.current = championship;
+
+  const activeChampionship = championship?.phase === 'active' ? championship : null;
+  const lastResult = championship?.lastResult ?? null;
+  const momentumForMood = activeChampionship
+    ? activeChampionship.momentum
+    : lastResult?.kind === 'final'
+      ? (lastResult.momentumAfter ?? 0)
+      : 0;
+  const hilarityNow = clampHilarity(race.hilarity ?? 0);
+  const moodRef = useRef<{ energy: number; hilarity: number }>({ energy: 0.22, hilarity: 0 });
+  moodRef.current = { energy: raceCrowdEnergy(hilarityNow, momentumForMood, reducedMotion), hilarity: hilarityNow };
+
   const [phase, setPhase] = useState<'racing' | 'photo' | 'results'>('racing');
   const [selectedTarget, setSelectedTarget] = useState<string>(race.playerKey);
   const [timeLeft, setTimeLeft] = useState<number>(RACE_DURATION);
   const resolvingRef = useRef(false);
+  const prevHilarityRef = useRef<number>(hilarityNow);
+  const prevCountRef = useRef<number>(race.interventions.length);
+  const [deltaInfo, setDeltaInfo] = useState<{ value: number; key: number } | null>(null);
+  const [reactionInfo, setReactionInfo] = useState<{ key: number; line: string } | null>(null);
 
-  // Wall-clock race timer: independent of the software renderer's frame rate.
   useEffect(() => {
     if (race.status !== 'running') return;
     resolvingRef.current = false;
@@ -102,45 +186,82 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
   }, [race.status]);
 
   useEffect(() => {
+    const len = race.interventions.length;
+    const h = hilarityNow;
+    if (len > prevCountRef.current) {
+      const last = race.interventions[len - 1];
+      const before = prevHilarityRef.current;
+      const value = h - before;
+      setDeltaInfo({ value, key: len });
+      const casualty = last.kind === 'decapitate' || last.kind === 'familicide' || last.label.startsWith('Overdose ');
+      const boo = cursusSoftnessBoos(race.interventions, race.imperatorMood).lastWasBoo;
+      const reaction = cursusCrowdReaction({
+        before,
+        after: h,
+        kind: last.kind,
+        comedyDelta: last.comedyDelta,
+        casualty,
+        boo,
+      });
+      setReactionInfo({ key: len, line: reaction.line });
+    }
+    prevCountRef.current = len;
+    prevHilarityRef.current = h;
+  }, [race.interventions.length, race.hilarity]);
+
+  useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
     const initial = raceRef.current;
+    const initialChamp = championshipRef.current;
+    const initialCondition: RaceConditionId = initial.condition ?? 'clear';
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x080a12);
-    scene.fog = new THREE.Fog(0x080a12, 22, 55);
-
     const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 120);
     camera.position.set(0, 7.4, 24);
     camera.lookAt(0, 1.4, 0);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    configureCinematicRenderer(renderer, { exposure: 1.1 });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !lowFidelity,
+      powerPreference: 'high-performance',
+      alpha: false,
+    });
+    configureCinematicRenderer(renderer, {
+      exposure: 1.1,
+      pixelRatioCap: lowFidelity ? 1 : 2,
+      shadows: !lowFidelity,
+    });
+    renderer.setPixelRatio(lowFidelity ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     container.appendChild(renderer.domElement);
 
-    const stage: RaceStage = buildRaceStage(scene, { imperatorPresent: initial.imperatorPresent });
-    const condition = initial.condition ?? 'clear';
-    if (condition === 'night') {
-      scene.background = new THREE.Color(0x050918);
-      scene.fog = new THREE.Fog(0x050918, 22, 55);
-      scene.add(new THREE.HemisphereLight(0x4060a0, 0x05060a, 0.5));
-    } else if (condition === 'heat') {
-      scene.background = new THREE.Color(0x1a0d08);
-      scene.fog = new THREE.Fog(0x1a0d08, 20, 52);
-      scene.add(new THREE.PointLight(0xffa050, 12, 40, 2));
-    } else if (condition === 'mud') {
-      scene.background = new THREE.Color(0x0c0a08);
-      scene.fog = new THREE.Fog(0x0c0a08, 16, 46);
-      scene.add(new THREE.HemisphereLight(0x6b5a3a, 0x080604, 0.5));
-    }
+    const houseKeyForColour = initialChamp?.phase === 'active' ? initialChamp.championKey : initial.playerKey;
+    const houseEntrantForColour = initial.entrants.find((e) => e.key === houseKeyForColour);
+    const stage: RaceStage = buildRaceStage(scene, {
+      imperatorPresent: initial.imperatorPresent,
+      condition: initialCondition,
+      lowFidelity,
+      reducedMotion,
+      cursus: initial.cursus
+        ? {
+            series: initial.cursus.series,
+            round: initial.cursus.round,
+            houseColour: houseEntrantForColour?.colors?.bardingColor,
+          }
+        : null,
+    });
+    const ceremony: CursusCeremony = buildCursusCeremony(scene, {
+      finishX: stage.finishX,
+      lowFidelity,
+      reducedMotion,
+    });
     const vfx = new CombatVfxManager(scene);
 
-    const imperator = buildArticulatedHumanoid({ archetype: 'imperator', scale: 1.15, castShadow: true });
+    const imperator = buildArticulatedHumanoid({ archetype: 'imperator', scale: 1.15, castShadow: !lowFidelity });
     imperator.root.position.copy(stage.imperatorAnchor);
     imperator.root.rotation.y = 0;
     scene.add(imperator.root);
     const imperatorCtrl = createActorAnimController(imperator);
-    enableRigShadows(imperator.root);
+    if (!lowFidelity) enableRigShadows(imperator.root);
 
     const racerRigs: Array<{
       entrantKey: string;
@@ -150,13 +271,13 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
       finishRank: number;
     }> = [];
     initial.entrants.forEach((entrant, index) => {
-      const rig = rigFor(entrant);
+      const rig = rigFor(entrant, !lowFidelity);
       const laneZ = stage.laneZs[index] ?? 0;
       rig.root.position.set(stage.startX - index * 0.7, 0, laneZ);
       rig.root.rotation.y = Math.PI / 2;
       scene.add(rig.root);
       const controller = createActorAnimController(rig, { phaseOffset: index * 0.4 });
-      enableRigShadows(rig.root);
+      if (!lowFidelity) enableRigShadows(rig.root);
       racerRigs.push({ entrantKey: entrant.key, rig, controller, laneZ, finishRank: -1 });
     });
 
@@ -167,25 +288,25 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
       eyeColor: 0xff3a24,
       scale: 0.95,
       hasSaddle: false,
-      castShadow: true,
+      castShadow: !lowFidelity,
     });
     hound.root.position.set(stage.startX - 5, 0, 0);
     hound.root.rotation.y = Math.PI / 2;
     hound.root.visible = initial.starvingHellhound;
     scene.add(hound.root);
     const houndCtrl = createActorAnimController(hound, { phaseOffset: 0.9 });
-    enableRigShadows(hound.root);
+    if (!lowFidelity) enableRigShadows(hound.root);
     const hazardHumanoid = buildArticulatedHumanoid({
       archetype: 'barbarian_raider',
       scale: 1.05,
-      castShadow: true,
+      castShadow: !lowFidelity,
     });
     hazardHumanoid.root.position.set(stage.startX - 7, 0, 0);
     hazardHumanoid.root.rotation.y = Math.PI / 2;
     hazardHumanoid.root.visible = false;
     scene.add(hazardHumanoid.root);
     const hazardHumanoidCtrl = createActorAnimController(hazardHumanoid, { phaseOffset: 0.5 });
-    enableRigShadows(hazardHumanoid.root);
+    if (!lowFidelity) enableRigShadows(hazardHumanoid.root);
 
     const ravens = new THREE.Group();
     const ravenMat = new THREE.MeshStandardMaterial({ color: 0x111018, roughness: 0.9 });
@@ -206,14 +327,14 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
       scale: 1.5,
       hasMane: true,
       hasSaddle: false,
-      castShadow: true,
+      castShadow: !lowFidelity,
     });
     hazardLion.root.position.set(stage.startX - 6, 0, 0);
     hazardLion.root.rotation.y = Math.PI / 2;
     hazardLion.root.visible = false;
     scene.add(hazardLion.root);
     const hazardLionCtrl = createActorAnimController(hazardLion, { phaseOffset: 0.3 });
-    enableRigShadows(hazardLion.root);
+    if (!lowFidelity) enableRigShadows(hazardLion.root);
 
     const hazardBreeder = buildArticulatedBeast({
       archetype: 'panther',
@@ -226,57 +347,109 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
       emissiveColor: 0x2a1040,
       emissiveIntensity: 0.6,
       hasSaddle: false,
-      castShadow: true,
+      castShadow: !lowFidelity,
     });
     hazardBreeder.root.position.set(stage.startX - 6, 0, 0);
     hazardBreeder.root.rotation.y = Math.PI / 2;
     hazardBreeder.root.visible = false;
     scene.add(hazardBreeder.root);
     const hazardBreederCtrl = createActorAnimController(hazardBreeder, { phaseOffset: 0.6 });
-    enableRigShadows(hazardBreeder.root);
+    if (!lowFidelity) enableRigShadows(hazardBreeder.root);
 
     const hazardSpouse = buildArticulatedHumanoid({
       archetype: 'spouse',
       scale: 1.0,
       armorColor: 0x8c2f36,
-      castShadow: true,
+      castShadow: !lowFidelity,
     });
     hazardSpouse.root.position.set(stage.startX - 7, 0, 0);
     hazardSpouse.root.rotation.y = Math.PI / 2;
     hazardSpouse.root.visible = false;
     scene.add(hazardSpouse.root);
     const hazardSpouseCtrl = createActorAnimController(hazardSpouse, { phaseOffset: 0.2 });
-    enableRigShadows(hazardSpouse.root);
-
-
+    if (!lowFidelity) enableRigShadows(hazardSpouse.root);
 
     let raf = 0;
     const startedAt = performance.now();
     let last = startedAt;
     let elapsed = 0;
-    let resolveSent = false;
-    let lastInterventionCount = initial.interventions.length;
     let lastHitAt = -1;
+    let lastInterventionCount = initial.interventions.length;
+    let startOlaDone = false;
+    let prevLoopHilarity = clampHilarity(initial.hilarity ?? 0);
+    let resolvedAt = -1;
+    let resolvedOutcome: CursusCeremonyOutcome = 'round';
+    let resolvedMatched = false;
+    let resultsReported = false;
     let finishFxDone = false;
+    let wheelTriggered = false;
+    let petalsTriggered = false;
+    let olaFinalDone = false;
+    let ceremonyFxDone = false;
+    let ceremonyMarksBuilt = false;
+    const camStartPos = new THREE.Vector3();
+    const camStartLook = new THREE.Vector3(0, 1.4, 0);
+    const camLook = new THREE.Vector3(0, 1.4, 0);
+    const camPosScratch = new THREE.Vector3();
+    const camTargetScratch = new THREE.Vector3();
+    const ceremonyMarks: Array<{
+      entry: (typeof racerRigs)[number];
+      target: THREE.Vector3;
+      startPos: THREE.Vector3;
+      rotY: number;
+    }> = [];
 
     const render = (now: number) => {
       raf = requestAnimationFrame(render);
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
-      // Race time is wall-clock, not frame-accumulated: a slow software
-      // renderer must not stretch a 10-second race into minutes.
       elapsed = Math.max(0, (now - startedAt) / 1000);
       const current = raceRef.current;
+      const liveChamp = championshipRef.current;
 
+      stage.setCrowdMood(moodRef.current.energy);
       stage.update(dt, elapsed);
       imperatorCtrl.update(dt, elapsed, false);
 
-      // Reposition anything whose racer was just removed.
       const byKey = new Map(current.entrants.map((e) => [e.key, e]));
 
       if (current.status === 'resolved') {
-        // Snap to the official finish order on the final frame.
-        if (phase !== 'results') setPhase('results');
+        if (!resultsReported) {
+          resultsReported = true;
+          setPhase('results');
+        }
+        const lastRes = liveChamp?.lastResult ?? null;
+        const matched =
+          Boolean(current.cursus) &&
+          Boolean(lastRes) &&
+          lastRes!.series === current.cursus!.series &&
+          lastRes!.round === current.cursus!.round;
+        const isFinal = matched && lastRes!.kind === 'final';
+        if (resolvedAt < 0) {
+          resolvedAt = elapsed;
+          resolvedMatched = matched;
+          resolvedOutcome = isFinal
+            ? lastRes!.championKey == null
+              ? 'none'
+              : lastRes!.houseChampion
+                ? 'house'
+                : 'rival'
+            : 'round';
+          camStartPos.copy(camera.position);
+          camStartLook.copy(camLook);
+          if (matched) {
+            const championEntrant = lastRes!.championKey
+              ? current.entrants.find((e) => e.key === lastRes!.championKey)
+              : undefined;
+            const posthumous =
+              resolvedOutcome === 'house' && Boolean(championEntrant && championEntrant.alive === false);
+            ceremony.show(resolvedOutcome, {
+              posthumous,
+              championColour: championEntrant?.colors?.bardingColor,
+            });
+            if (isFinal && resolvedOutcome !== 'none') stage.triggerCeremonyWhip();
+          }
+        }
         current.finish.forEach((key, rank) => {
           const entry = racerRigs.find((r) => r.entrantKey === key);
           if (!entry) return;
@@ -286,6 +459,38 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
           entry.rig.root.position.x = stage.finishX + 1.2 + rank * 1.35;
           entry.rig.root.rotation.y = Math.PI / 2;
         });
+        if (matched && isFinal && resolvedOutcome !== 'none' && !ceremonyMarksBuilt) {
+          ceremonyMarksBuilt = true;
+          const standings = lastRes!.standings ?? [];
+          const topKeys = standings.slice(0, 3).map((s) => s.key);
+          racerRigs.forEach((entry, idx) => {
+            const ent = byKey.get(entry.entrantKey);
+            const alive = Boolean(ent && ent.alive !== false);
+            const rankIdx = topKeys.indexOf(entry.entrantKey);
+            let target: THREE.Vector3;
+            let rotY = 0;
+            if (rankIdx >= 0 && alive) {
+              const rank = (rankIdx + 1) as 1 | 2 | 3;
+              target = new THREE.Vector3(ceremony.slotX(rank), ceremony.slotY(rank), 0);
+              rotY = 0;
+            } else if (alive) {
+              target = new THREE.Vector3(ceremony.podiumX + 5.6 + idx * 1.05, 0, -3.4);
+              rotY = Math.PI / 2;
+            } else {
+              target = new THREE.Vector3(ceremony.podiumX - 6.0 - idx * 0.9, 0, -3.4);
+              rotY = Math.PI / 2;
+            }
+            ceremonyMarks.push({ entry, target, startPos: entry.rig.root.position.clone(), rotY });
+          });
+        }
+        if (ceremonyMarks.length > 0) {
+          const mk = reducedMotion ? 1 : smoothstep(0, 1, Math.min(1, (elapsed - resolvedAt) / 0.9));
+          for (const mark of ceremonyMarks) {
+            mark.entry.rig.root.position.lerpVectors(mark.startPos, mark.target, mk);
+            mark.entry.rig.root.rotation.y = THREE.MathUtils.lerp(Math.PI / 2, mark.rotY, mk);
+            mark.entry.controller.setState('idle');
+          }
+        }
         for (const entry of racerRigs) {
           const e = byKey.get(entry.entrantKey);
           if (e && e.alive === false) entry.controller.setState('defeat');
@@ -299,28 +504,100 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
         ravens.visible = false;
         if (!finishFxDone) {
           finishFxDone = true;
-          const winner = racerRigs.find((r) => r.entrantKey === current.finish[0]);
-          if (winner) {
-            const origin = winner.rig.root.position.clone();
-            origin.y = 0.15;
-            vfx.spawnShockwaveRing({ position: origin, color: 0xd4a44a, maxRadius: 5.5, duration: 1.1 });
-            for (let c = 0; c < 3; c += 1) {
-              vfx.spawnHitBurst({
-                position: new THREE.Vector3(stage.finishX + 2 + c * 1.5, 1.6, -6 + c * 6),
-                color: 0xf5dba0,
-                count: 40,
-                speed: 4.2,
-                duration: 1.2,
-              });
+          if (!(resolvedMatched && isFinal && resolvedOutcome === 'house')) {
+            const winner = racerRigs.find((r) => r.entrantKey === current.finish[0]);
+            if (winner) {
+              const origin = winner.rig.root.position.clone();
+              origin.y = 0.15;
+              vfx.spawnShockwaveRing({ position: origin, color: 0xd4a44a, maxRadius: 5.5, duration: 1.1 });
+              for (let c = 0; c < 3; c += 1) {
+                vfx.spawnHitBurst({
+                  position: new THREE.Vector3(stage.finishX + 2 + c * 1.5, 1.6, -6 + c * 6),
+                  color: 0xf5dba0,
+                  count: 40,
+                  speed: 4.2,
+                  duration: 1.2,
+                });
+              }
             }
           }
         }
+        if (resolvedMatched) {
+          const ct = elapsed - resolvedAt;
+          const houseFinal = resolvedOutcome === 'house';
+          if (ct >= 0.9 && !wheelTriggered) {
+            wheelTriggered = true;
+            ceremony.triggerWheel();
+            if (houseFinal && !ceremonyFxDone) {
+              ceremonyFxDone = true;
+              vfx.spawnShockwaveRing({
+                position: new THREE.Vector3(ceremony.podiumX, 0.12, 0),
+                color: 0xd4a44a,
+                maxRadius: 6.0,
+                duration: 1.2,
+              });
+              if (!lowFidelity) {
+                for (const side of [-2.2, 2.2]) {
+                  vfx.spawnHitBurst({
+                    position: new THREE.Vector3(ceremony.podiumX + side, 2.6, 0.6),
+                    color: 0xf5dba0,
+                    count: 32,
+                    speed: 4.0,
+                    duration: 1.1,
+                  });
+                }
+              }
+            }
+          }
+          if (ct >= 1.3 && !petalsTriggered) {
+            petalsTriggered = true;
+            if (houseFinal) ceremony.triggerPetals(lastRes!.series ?? 1);
+          }
+          if (ct >= 1.8 && !olaFinalDone) {
+            olaFinalDone = true;
+            if (houseFinal) stage.triggerCrowdWave();
+          }
+        }
+        const useCeremonyCam = resolvedMatched && isFinal;
+        const camSpec = useCeremonyCam ? CEREMONY_CAM : FINISH_CAM;
+        camPosScratch.set(stage.finishX + camSpec.pos[0], camSpec.pos[1], camSpec.pos[2]);
+        camTargetScratch.set(stage.finishX + camSpec.target[0], camSpec.target[1], camSpec.target[2]);
+        const duration = useCeremonyCam ? 1.3 : 0.8;
+        const k = reducedMotion ? 1 : smoothstep(0, 1, Math.min(1, (elapsed - resolvedAt) / duration));
+        camera.position.lerpVectors(camStartPos, camPosScratch, k);
+        camLook.lerpVectors(camStartLook, camTargetScratch, k);
+        if (useCeremonyCam && resolvedOutcome === 'house' && !reducedMotion && !lowFidelity) {
+          camera.position.x += Math.sin(elapsed * 0.25) * 0.45;
+        }
+        camera.lookAt(camLook);
+        const exposureTarget = useCeremonyCam
+          ? resolvedOutcome === 'house'
+            ? 1.22
+            : resolvedOutcome === 'rival'
+              ? 0.96
+              : 0.82
+          : 1.1;
+        renderer.toneMappingExposure = THREE.MathUtils.lerp(1.1, exposureTarget, k);
+        ceremony.update(dt, elapsed);
         vfx.update(dt, false);
         renderer.render(scene, camera);
         return;
       }
 
-      // A new intervention triggers a visible hit at the target.
+      if (initial.cursus && !startOlaDone && elapsed > 0.4) {
+        startOlaDone = true;
+        stage.triggerCrowdWave();
+      }
+      const currentH = clampHilarity(current.hilarity ?? 0);
+      if (currentH > prevLoopHilarity) {
+        const gain = currentH - prevLoopHilarity;
+        const bandNow = cursusHilarityBand(currentH).index;
+        const bandPrev = cursusHilarityBand(prevLoopHilarity).index;
+        if (gain >= 4) stage.triggerLaughRipple(Math.max(0.25, Math.min(1, gain / 18)));
+        if (bandNow >= 2 && bandPrev < 2) stage.triggerCrowdWave();
+      }
+      prevLoopHilarity = currentH;
+
       if (current.interventions.length > lastInterventionCount) {
         const lastIntervention = current.interventions[current.interventions.length - 1];
         const entry = racerRigs.find((r) => r.entrantKey === lastIntervention.targetKey);
@@ -353,13 +630,9 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
         entry.rig.root.position.y = Math.abs(Math.sin(elapsed * 8 + i)) * 0.05;
         entry.rig.root.rotation.y = Math.PI / 2;
         leaderX = Math.max(leaderX, entry.rig.root.position.x);
-        if (p >= 1) {
-          entry.controller.setState('idle');
-        } else {
-          entry.controller.setState('move');
-        }
-        if (elapsed - lastHitAt > 0.5) entry.controller.update(dt, elapsed, false);
-        else entry.controller.update(dt, elapsed, false);
+        if (p >= 1) entry.controller.setState('idle');
+        else entry.controller.setState('move');
+        entry.controller.update(dt, elapsed, false);
       }
 
       const hazardKinds = new Set((current.hazards ?? []).map((h) => h.kind));
@@ -417,12 +690,12 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
       hazardSpouseCtrl.update(dt, elapsed, false);
       hazardHumanoidCtrl.update(dt, elapsed, false);
 
-      // Camera gently tracks the pack.
       const targetCamX = stage.startX + (stage.finishX - stage.startX) * progress * 0.35;
       camera.position.x = THREE.MathUtils.lerp(camera.position.x, targetCamX * 0.25, dt * 1.2);
       camera.position.z = THREE.MathUtils.lerp(camera.position.z, 24 - progress * 3, dt * 1.2);
-      camera.lookAt(targetCamX * 0.4, 1.4, 0);
-
+      camLook.set(targetCamX * 0.4, 1.4, 0);
+      camera.lookAt(camLook);
+      ceremony.update(dt, elapsed);
       vfx.update(dt, false);
       renderer.render(scene, camera);
     };
@@ -446,6 +719,7 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
       cancelAnimationFrame(raf);
       cancelAnimationFrame(firstResize);
       observer.disconnect();
+      ceremony.dispose();
       for (const entry of racerRigs) entry.rig.dispose();
       imperator.dispose();
       hound.dispose();
@@ -462,6 +736,16 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
   }, []);
 
   const running = race.status === 'running';
+  const condition: RaceConditionId = race.condition ?? 'clear';
+  const conditionDef = RACE_CONDITIONS[condition];
+  const conditionArt = CONDITION_ART[condition];
+  const hilarity = hilarityNow;
+  const band = cursusHilarityBand(hilarity);
+  const bandArt = HILARITY_BAND_ART[band.id];
+  const tier = cursusMomentumTier(activeChampionship ? activeChampionship.momentum : 0);
+  const tierArt = MOMENTUM_ART[momentumArtId(tier.id)];
+  const cursusInfo = race.cursus ?? null;
+  const roundDef = cursusInfo ? CURSUS_ROUNDS[cursusInfo.round - 1] ?? CURSUS_ROUNDS[0] : null;
   const mood = race.imperatorMood ?? 'pragmatic';
   const lastAct = race.interventions[race.interventions.length - 1];
   const hazardNames = (race.hazards ?? []).map((h) => h.name).join(', ');
@@ -484,18 +768,153 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
           : 'The Imperator wants a profitable race. The bookmakers agree.'
     : null;
   const player = race.entrants.find((e) => e.key === race.playerKey);
-  const conditionDef = RACE_CONDITIONS[race.condition ?? 'clear'];
   const avgSpeed = race.entrants.length
     ? race.entrants.reduce((sum, e) => sum + e.speed, 0) / race.entrants.length
     : 1;
   const winOdds = (e: RaceEvent['entrants'][number]) => Math.max(1.3, 2.2 - (e.speed - avgSpeed) / 60);
-  const targetOptions = race.entrants.filter((e) => e.alive !== false);
+  const selectedEntrant = race.entrants.find((e) => e.key === selectedTarget) ?? player;
+
+  const houseKey = activeChampionship?.championKey || race.playerKey;
+  const houseEntrant = race.entrants.find((e) => e.key === houseKey);
+  const bynameIsFinalWinner = race.status === 'resolved' && lastResult?.kind === 'final' && lastResult.championKey != null;
+  const stripName = bynameIsFinalWinner
+    ? (lastResult?.championName ?? '')
+    : houseEntrant?.name ?? player?.name ?? 'Your racer';
+  const stripKey = bynameIsFinalWinner ? (lastResult?.championKey ?? houseKey) : houseKey;
+  const stripCareer = raceCareers?.[stripKey];
+  const stripByname = stripCareer?.byname ?? '';
+  const stripTitles = stripCareer?.cursusTitles ?? 0;
+
+  const crueltyCount = race.interventions.filter((i) => i.kind === 'decapitate' || i.kind === 'familicide').length;
+  const mercyCount = race.interventions.filter((i) => i.kind === 'aid' || i.kind === 'nourish' || i.kind === 'motivate').length;
+  const hazardBonus = (race.hazards?.length ?? 0) * 10 + ((race.hazards ?? []).some((h) => h.kind === 'hellhound') ? 10 : 0);
+  const projectedHumiliation = race.entrants.reduce((sum, e) => sum + e.humiliation, 0);
+  const throneProjection = cursusThroneLedger({
+    mood,
+    crueltyCount,
+    mercyCount,
+    hazardBonus,
+    humiliation: projectedHumiliation,
+    playerWon: false,
+  });
+
+  const matchedCeremony =
+    race.status === 'resolved' &&
+    Boolean(race.cursus) &&
+    Boolean(lastResult) &&
+    lastResult!.series === race.cursus!.series &&
+    lastResult!.round === race.cursus!.round;
+  const houseWon = race.finish[0] === race.playerKey && player?.alive !== false;
+  const openPlace = player?.alive === false ? 0 : race.finish.indexOf(race.playerKey) + 1;
+  const resolvedHousePlace = matchedCeremony ? (lastResult?.housePlace ?? 0) : openPlace;
+  const houseActs = race.interventions.filter((i) => i.targetKey === race.playerKey);
+  const lastHouseAct = houseActs[houseActs.length - 1];
+  let dnfCause: 'overdose' | 'hazard' | 'cruelty' | 'unknown' = 'unknown';
+  if (resolvedHousePlace === 0) {
+    if (lastHouseAct && lastHouseAct.kind.startsWith('dose_') && lastHouseAct.label.startsWith('Overdose ')) dnfCause = 'overdose';
+    else if (lastHouseAct && (lastHouseAct.kind === 'decapitate' || lastHouseAct.kind === 'familicide')) dnfCause = 'cruelty';
+    else if ((race.hazards?.length ?? 0) > 0) dnfCause = 'hazard';
+  }
+  const booResult = cursusSoftnessBoos(race.interventions, race.imperatorMood ?? 'pragmatic');
+  const beatFinalHilarity = matchedCeremony ? (lastResult?.hilarity ?? hilarity) : hilarity;
+  const beat: CursusPostRaceBeat = cursusPostRaceBeat({
+    isChampionship: matchedCeremony,
+    isFinal: matchedCeremony && lastResult?.kind === 'final',
+    houseChampion: Boolean(lastResult?.houseChampion),
+    championExists: lastResult?.championKey != null,
+    series: lastResult?.series ?? race.cursus?.series ?? 0,
+    championName: lastResult?.championName ?? '',
+    championPoints: lastResult?.standings?.[0]?.points ?? 0,
+    houseName: player?.name ?? 'Your racer',
+    houseWon,
+    housePlace: resolvedHousePlace,
+    houseDnfCause: dnfCause,
+    finalHilarity: beatFinalHilarity,
+    booCount: booResult.count,
+    booPenalty: booResult.penalty,
+    dividend: lastResult?.dividend ?? 0,
+    placementPurse: lastResult?.placementPurse ?? 0,
+  });
+
+  const receipts: string[] = [];
+  if (matchedCeremony) {
+    receipts.push(
+      'Hilarity dividend +' + (lastResult?.dividend ?? 0) + ' DA (final Hilarity ' + beatFinalHilarity +
+        ' · ' + HILARITY_BAND_ART[cursusHilarityBand(beatFinalHilarity).id].label + ').'
+    );
+  }
+  if (booResult.count > 0) {
+    receipts.push(
+      mood === 'benevolent'
+        ? 'The mob booed ' + booResult.count + '×, but the Imperator’s glare waived the price.'
+        : 'The mob booed softness ' + booResult.count + '× (Momentum −' + booResult.penalty + ').'
+    );
+  }
+  receipts.push(
+    cursusThroneLedger({
+      mood,
+      crueltyCount,
+      mercyCount,
+      hazardBonus,
+      humiliation: projectedHumiliation,
+      playerWon: houseWon,
+    }).line
+  );
+  const roundLedger = cursusRoundLedger({
+    interventions: race.interventions,
+    hazards: race.hazards,
+    imperatorMood: race.imperatorMood,
+  });
+  receipts.push(
+    'The Price of the Sand — cruelty ' + roundLedger.crueltyCount + ' · mercy ' + roundLedger.mercyCount +
+      ' · schemes ' + roundLedger.schemeCount + ' · hazards ' + roundLedger.hazardCount +
+      ' · ethics ' + signed(roundLedger.ethicsDelta) + ' · suspicion ' + signed(roundLedger.suspicionDelta) + '.'
+  );
+  if (roundLedger.mercyCount > 0) {
+    const aidN = race.interventions.filter((i) => i.kind === 'aid').length;
+    const motN = race.interventions.filter((i) => i.kind === 'motivate').length;
+    const norN = race.interventions.filter((i) => i.kind === 'nourish').length;
+    const cooled = 3 * aidN + 2 * motN + 3 * norN;
+    const imperatorPay = mood === 'benevolent' ? '+10 each' : mood === 'sadistic' ? '−5 each' : '0';
+    receipts.push(
+      'Mercy ' + roundLedger.mercyCount + '×: the mob cooled ' + cooled + ' Hilarity; the Imperator ' + imperatorPay +
+        '. Grants: aid +10/+10 ×' + aidN + ' · motivate +8/+8 ×' + motN + ' · nourish +4/+10 ×' + norN + '.'
+    );
+  }
+  const alcoholActs = race.interventions.filter((i) => i.kind === 'dose_alcohol' || i.kind === 'sabotage_alcohol').length;
+  if (alcoholActs > 0 && tavernForecastData) {
+    receipts.push(
+      'The cellar: ' + alcoholActs + ' cup(s) on the sand; next cycle’s forecast ' + tavernForecastData.sold +
+        ' cups × ' + tavernForecastData.pricePerDrink + ' DA = ' + tavernForecastData.revenue + ' DA.'
+    );
+  }
+
+  const deltaText =
+    deltaInfo == null
+      ? ''
+      : deltaInfo.value > 0
+        ? '+' + deltaInfo.value
+        : deltaInfo.value < 0
+          ? '−' + Math.abs(deltaInfo.value)
+          : '+0';
+
+  const priorKinds = race.interventions.map((i) => i.kind);
+  const hazardsOnTrack = (race.hazards ?? []).length;
+  const nextConditionId =
+    matchedCeremony && lastResult && lastResult.kind === 'round'
+      ? championship?.conditions?.[lastResult.round]
+      : undefined;
+  const nextConditionName = nextConditionId ? RACE_CONDITIONS[nextConditionId].name : '';
+  const keyframes =
+    '@keyframes cursus-delta { 0% { opacity: 0; transform: translateY(4px); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px); } } ' +
+    '@keyframes cursus-haze { 0% { background-position: 0 0; } 100% { background-position: 0 7px; } }';
 
   return (
     <div className="fixed inset-0 z-[70] flex flex-col bg-[#05060a]/96" role="dialog" aria-modal="true">
+      <style>{keyframes}</style>
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 border-b border-[#3B322B]">
         <div>
-          <h2 className="font-display text-lg text-[#F5DBA0]">Ludi Cursus — the Beast & Household Race</h2>
+          <h2 className="font-display text-lg text-[#F5DBA0]">Ludi Cursus — the Beast &amp; Household Race</h2>
           <p className="font-mono-num text-[10px] uppercase tracking-wider text-[#3EE8D2]">
             {race.imperatorPresent ? 'IMPERATOR PRESENT' : 'IMPERATOR ABSENT'} · WAGER {race.wager} DA · PURSE {race.purse} DA
             {race.starvingHellhound ? ' · STARVING HELLHOUND LOOSED' : ''}
@@ -508,17 +927,202 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
 
       <div className="relative flex-1 min-h-[360px]">
         <div ref={containerRef} className="absolute inset-0" data-testid="race-track-canvas" />
+        {condition === 'heat' && !lowFidelity && !reducedMotion && (
+          <div
+            data-testid="race-heat-haze"
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              backgroundImage:
+                'repeating-linear-gradient(0deg, rgba(255,170,100,0.05) 0px, rgba(255,170,100,0.05) 3px, transparent 3px, transparent 7px)',
+              animation: 'cursus-haze 1.5s linear infinite',
+            }}
+          />
+        )}
         <CinematicOverlay intensity={0.5} />
         <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none w-full max-w-3xl px-4 space-y-1">
+          {cursusInfo && (
+            <div
+              data-testid="race-cursus-banner"
+              data-series={cursusInfo.series}
+              data-round={cursusInfo.round}
+              className="rounded border border-[#6E5327] bg-[linear-gradient(90deg,rgba(140,47,54,0.42),rgba(11,10,12,0.88)_46%)] px-3 py-1.5 border-l-[3px]"
+              style={{ borderLeftColor: '#' + ((houseEntrant?.colors?.bardingColor ?? 0xd4a44a) >>> 0).toString(16).padStart(6, '0') }}
+            >
+              <div className="font-mono-num text-[9px] uppercase tracking-[0.24em] text-[#C89B54]">
+                CURSUS CHAMPIONSHIP · SERIES {cursusInfo.series}
+              </div>
+              <div data-testid="race-cursus-steps" className="flex items-start justify-center gap-1 my-0.5">
+                {[1, 2, 3].map((r) => {
+                  const st = r < cursusInfo.round ? 'done' : r === cursusInfo.round ? 'current' : 'upcoming';
+                  const rd = CURSUS_ROUNDS[r - 1];
+                  const condId = championship?.conditions?.[r - 1];
+                  const condName = condId ? RACE_CONDITIONS[condId].name : '';
+                  return (
+                    <React.Fragment key={r}>
+                      {r > 1 && <span className="h-px w-4 bg-[#6E5327] mt-2" aria-hidden="true" />}
+                      <div data-testid={'race-cursus-step-' + r} data-state={st} data-condition={condId ?? ''} className="text-center">
+                        <span
+                          className={
+                            'inline-flex h-4 w-4 items-center justify-center rounded-full font-display text-[9px] ' +
+                            (st === 'done'
+                              ? 'bg-[#D4A44A] text-[#0B0A0C]'
+                              : st === 'current'
+                                ? 'border border-[#D4A44A] text-[#F5DBA0]'
+                                : 'border border-[#3B322B] text-[#6B6258]')
+                          }
+                        >
+                          {['I', 'II', 'III'][r - 1]}
+                        </span>
+                        <div className="text-[8px] text-[#F5DBA0]">{rd.name.replace('The ', '')}</div>
+                        <div className="text-[8px] text-[#8B7B63]">{condName}</div>
+                      </div>
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+              <div data-testid="race-cursus-round" className="font-mono-num text-[10px] text-[#C6BAA6] text-center">
+                Cursus Championship · Round {cursusInfo.round} of 3 — {roundDef?.name ?? ''}
+              </div>
+              {activeChampionship && (
+                <div
+                  data-testid="race-cursus-momentum"
+                  data-momentum={activeChampionship.momentum}
+                  data-tier={tier.id}
+                  className="font-mono-num text-[9px] text-center mt-0.5"
+                  style={{ color: tierArt.colour }}
+                >
+                  MOMENTUM {activeChampionship.momentum} · {tier.name}{' '}
+                  {tier.speed > 0 ? '+' + tier.speed + ' Speed, ' + tier.comedy + ' Comedy' : 'no favour'}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1.5 font-mono-num text-[11px] text-[#C6BAA6] text-center">
             {race.title} · {player?.name ?? 'Your racer'} in lane {race.entrants.findIndex((e) => e.key === race.playerKey) + 1}
             {race.starvingHellhound ? ' · run faster, or be chewed' : ''}
           </div>
-          <div className="bg-[#0B0A0C]/80 border border-[#473A2B] rounded px-3 py-0.5 text-center font-mono-num text-[10px] text-[#D4A44A]">
-            {conditionDef.name} — {conditionDef.effect}
+          <div
+            data-testid="race-byname-strip"
+            data-byname={stripByname}
+            className="font-mono-num text-[10px] flex flex-wrap items-center justify-center gap-1"
+          >
+            <span className="text-[#F5DBA0]">{stripName}</span>
+            {stripByname ? (
+              <>
+                <span className="text-[#8B7B63]">·</span>
+                <span className="italic font-display text-[#E6C7F5]">{stripByname}</span>
+              </>
+            ) : (
+              <span className="text-[#8B7B63]">Unproven</span>
+            )}
+            {stripTitles > 0 && (
+              <span
+                data-testid="race-byname-title-chip"
+                className="ml-1 inline-flex items-center gap-1 rounded-full border border-[#6E5327] bg-[#241B14] px-1.5 py-px font-mono-num text-[9px] uppercase tracking-[0.14em] text-[#F5DBA0]"
+              >
+                <WheelGlyph className="h-2.5 w-2.5" />
+                Cursus Champion ×{stripTitles}
+              </span>
+            )}
           </div>
+          <div
+            className="bg-[#0B0A0C]/80 border border-[#473A2B] rounded px-3 py-0.5 text-center font-mono-num text-[10px] text-[#D4A44A]"
+            style={{ borderColor: conditionArt.tint }}
+          >
+            <span>{conditionDef.name} — {conditionDef.effect}</span>{' '}
+            <span
+              data-testid="race-condition-bonus"
+              className="rounded-full border px-1.5 py-px text-[9px] font-mono-num"
+              style={{ color: conditionArt.colour, borderColor: conditionArt.border }}
+            >
+              {conditionArt.chip}
+            </span>
+          </div>
+
+          {race.hilarity !== undefined && (
+            <div
+              data-testid="race-hilarity"
+              role="meter"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={hilarity}
+              data-hilarity={hilarity}
+              data-hilarity-band={band.id}
+              data-hilarity-max={hilarity >= 100 ? 'true' : undefined}
+              className="rounded border border-[#3B322B] bg-[#0B0A0C]/85 px-3 py-1.5"
+            >
+              <div className="flex items-center justify-between gap-2 font-mono-num text-[10px]">
+                <div>
+                  <span className="text-[#F5DBA0]">Hilarity {hilarity}/100</span>
+                  <span className="text-[#8B7B63]"> · </span>
+                  <span data-testid="race-hilarity-band" data-band-index={band.index} data-band-id={band.id} style={{ color: bandArt.colour }}>
+                    {bandArt.label}
+                  </span>
+                </div>
+                {running && deltaInfo && (
+                  <span
+                    key={deltaInfo.key}
+                    data-testid="race-hilarity-delta"
+                    data-delta={String(deltaInfo.value)}
+                    className="font-mono-num text-[11px]"
+                    style={{ color: deltaInfo.value >= 0 ? '#F08E8E' : '#7CE0C9', animation: 'cursus-delta 1.1s ease-out forwards' }}
+                  >
+                    {deltaText}
+                  </span>
+                )}
+              </div>
+              <div className="relative h-2 rounded-full bg-[#15121A] border border-[#3B322B] overflow-hidden mt-1">
+                <div
+                  data-testid="race-hilarity-bar"
+                  data-value={hilarity}
+                  style={{
+                    height: '100%',
+                    width: Math.max(0, Math.min(100, hilarity)) + '%',
+                    background: HILARITY_RAMP,
+                    transition: 'width 220ms ease-out',
+                    boxShadow: hilarity >= 75 ? '0 0 10px rgba(240,142,142,0.45)' : undefined,
+                  }}
+                />
+                {[25, 50, 75].map((tick) => (
+                  <span key={tick} aria-hidden="true" className="absolute top-0 bottom-0 w-px bg-[#3B322B]" style={{ left: tick + '%' }} />
+                ))}
+              </div>
+              <div className="flex justify-between font-mono-num text-[8px] text-[#8B7B63] mt-0.5">
+                <span>0</span>
+                <span>Tittering ↑ at 25</span>
+                <span>Howling ↑ at 50</span>
+                <span>Hysterical ↑ at 75</span>
+              </div>
+            </div>
+          )}
+
+          {running && (
+            <>
+              <div data-testid="race-throne-ledger" className="bg-[#0B0A0C]/80 border border-[#473A2B] rounded px-3 py-0.5 text-center font-mono-num text-[9px] text-[#D4A44A]">
+                Projected {throneProjection.line}
+              </div>
+              {viceHeat != null && (
+                <div data-testid="race-vice-heat" className="font-mono-num text-[9px] text-[#F08E8E] text-center">
+                  Vice heat {viceHeat}/100
+                </div>
+              )}
+              {tavernForecastData && (
+                <div data-testid="race-tavern-forecast" className="font-mono-num text-[9px] text-[#7CE0C9] text-center">
+                  Tavern forecast next cycle: {tavernForecastData.sold} cups × {tavernForecastData.pricePerDrink} DA = {tavernForecastData.revenue} DA · crowd fervor {tavernForecastData.crowdFervor} · ×{tavernForecastData.moodDrink} mood
+                </div>
+              )}
+            </>
+          )}
+
           <div className="bg-[#0B0A0C]/80 border border-[#473A2B] rounded px-3 py-1 text-center">
             <div className="font-mono-num text-[10px] text-[#E6C7F5]">{crowdLine}</div>
+            {running && race.interventions.length > 0 && reactionInfo && (
+              <div data-testid="race-crowd-reaction" className="font-mono-num text-[10px] text-[#E6C7F5] mt-0.5">
+                {reactionInfo.line}
+              </div>
+            )}
             {imperatorLine && <div className="font-mono-num text-[10px] text-[#D4A44A] mt-0.5">{imperatorLine}</div>}
             {race.crowdChant && (
               <div className="font-mono-num text-[11px] text-[#F08E8E] tracking-[0.2em] mt-0.5">
@@ -587,17 +1191,23 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
                   ['enter_track', 'Enter Track', '#3EE8D2'],
                   ['decapitate', 'Decapitate', '#F08E8E'],
                   ['familicide', 'Familicide', '#8C3B3B'],
-                ] as Array<[RaceInterventionKind, string, string]>).map(([kind, label, colour]) => (
-                  <button
-                    key={kind}
-                    type="button"
-                    onClick={() => onInterveneRef.current(kind, selectedTarget)}
-                    className="px-2.5 py-1 rounded text-[10px] font-display uppercase tracking-wider border bg-[#15121A] hover:bg-[#221B24]"
-                    style={{ borderColor: colour, color: colour }}
-                  >
-                    {label}
-                  </button>
-                ))}
+                ] as Array<[RaceInterventionKind, string, string]>).map(([kind, label, colour]) => {
+                  const boosted = isHilarityBoosted(condition, kind);
+                  return (
+                    <button
+                      key={kind}
+                      type="button"
+                      data-hilarity-boosted={boosted ? 'true' : undefined}
+                      title={boosted ? 'Boosted ×1.25 by ' + conditionDef.name : undefined}
+                      onClick={() => onInterveneRef.current(kind, selectedTarget)}
+                      className="px-2.5 py-1 rounded text-[10px] font-display uppercase tracking-wider border bg-[#15121A] hover:bg-[#221B24]"
+                      style={{ borderColor: colour, color: colour }}
+                    >
+                      {boosted && <span aria-hidden="true" className="text-[#F5DBA0] mr-0.5">▴</span>}
+                      {label}
+                    </button>
+                  );
+                })}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Loose a hazard:</span>
@@ -610,15 +1220,21 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
                   ['cannibals', 'Cannibals'],
                 ] as Array<[RaceHazardKind, string]>).map(([kind, label]) => {
                   const active = (race.hazards ?? []).some((h) => h.kind === kind);
-                  const cost = raceHazardCost(kind, (race.hazards ?? []).length);
+                  const cost = raceHazardCost(kind, hazardsOnTrack);
+                  const preview = cursusHazardPreview({ kind, hazardsOnTrack, priorKinds, houseStreak, condition });
+                  const boosted = isHilarityBoosted(condition, kind);
                   return (
                     <button
                       key={kind}
                       type="button"
                       disabled={active}
+                      data-testid={'race-hazard-preview-' + kind}
+                      data-hilarity-boosted={boosted ? 'true' : undefined}
+                      title={'+' + preview.hilarity + ' hilarity · ' + preview.warning + ' · ' + preview.cost + ' DA'}
                       onClick={() => onUnleashHazard(kind)}
                       className="px-2 py-0.5 rounded text-[9px] font-mono-num uppercase border border-[#6E5327] bg-[#1A1410] text-[#E0B04E] hover:border-[#D4A44A] disabled:opacity-40"
                     >
+                      {boosted && <span aria-hidden="true" className="text-[#F5DBA0] mr-0.5">▴</span>}
                       {active ? label + ' ✓' : label + ' · ' + cost + ' DA'}
                     </button>
                   );
@@ -626,29 +1242,44 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Dose target:</span>
-                {(['alcohol', 'soma', 'nectar', 'dust'] as Array<'alcohol' | 'soma' | 'nectar' | 'dust'>).map((substance) => (
-                  <button
-                    key={substance}
-                    type="button"
-                    onClick={() => onDose(substance, selectedTarget)}
-                    className="px-2 py-0.5 rounded text-[9px] font-mono-num uppercase border border-[#3DA68F]/70 bg-[#102422] text-[#7CE0C9] hover:border-[#3EE8D2]"
-                  >
-                    {substance}
-                  </button>
-                ))}
+                {(['alcohol', 'soma', 'nectar', 'dust'] as Array<'alcohol' | 'soma' | 'nectar' | 'dust'>).map((substance) => {
+                  const risk = cursusOverdoseRisk(substance, (selectedEntrant?.doses ?? 0) + 1, selectedEntrant?.withdrawal ?? 0);
+                  const shownRisk = Math.min(100, Math.round(risk));
+                  const boosted = isHilarityBoosted(condition, ('dose_' + substance) as RaceInterventionKind);
+                  return (
+                    <button
+                      key={substance}
+                      type="button"
+                      data-testid={'race-overdose-risk-' + substance}
+                      data-hilarity-boosted={boosted ? 'true' : undefined}
+                      title={'Next dose: ' + shownRisk + '% overdose · collapses at dose ≥ 2 (or stamina ≤ 20, withdrawal ≥ 50)'}
+                      onClick={() => onDose(substance, selectedTarget)}
+                      className="px-2 py-0.5 rounded text-[9px] font-mono-num uppercase border border-[#3DA68F]/70 bg-[#102422] text-[#7CE0C9] hover:border-[#3EE8D2]"
+                    >
+                      {boosted && <span aria-hidden="true" className="text-[#F5DBA0] mr-0.5">▴</span>}
+                      {substance} · {shownRisk}%
+                    </button>
+                  );
+                })}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Sabotage rival:</span>
-                {(['chemical', 'alcohol', 'comfort'] as Array<'chemical' | 'alcohol' | 'comfort'>).map((method) => (
-                  <button
-                    key={method}
-                    type="button"
-                    onClick={() => onSabotage(method, selectedTarget)}
-                    className="px-2 py-0.5 rounded text-[9px] font-mono-num uppercase border border-[#B83232]/70 bg-[#241317] text-[#F4B4B8] hover:border-[#F08E8E]"
-                  >
-                    {method}
-                  </button>
-                ))}
+                {(['chemical', 'alcohol', 'comfort'] as Array<'chemical' | 'alcohol' | 'comfort'>).map((method) => {
+                  const boosted = isHilarityBoosted(condition, ('sabotage_' + method) as RaceInterventionKind);
+                  return (
+                    <button
+                      key={method}
+                      type="button"
+                      data-hilarity-boosted={boosted ? 'true' : undefined}
+                      title={boosted ? 'Boosted ×1.5 by ' + conditionDef.name : undefined}
+                      onClick={() => onSabotage(method, selectedTarget)}
+                      className="px-2 py-0.5 rounded text-[9px] font-mono-num uppercase border border-[#B83232]/70 bg-[#241317] text-[#F4B4B8] hover:border-[#F08E8E]"
+                    >
+                      {boosted && <span aria-hidden="true" className="text-[#F5DBA0] mr-0.5">▴</span>}
+                      {method}
+                    </button>
+                  );
+                })}
                 <span className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54] ml-2">Bet:</span>
                 {([
                   ['win', 'Win 50'],
@@ -671,15 +1302,28 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
           </div>
         )}
 
-        {race.status === 'resolved' && (
+        {race.status === 'resolved' && matchedCeremony && lastResult && (
+          <CursusCeremonyCard
+            race={race}
+            last={lastResult}
+            career={lastResult.championKey ? raceCareers?.[lastResult.championKey] : undefined}
+            beat={beat}
+            receipts={receipts}
+            nextConditionName={nextConditionName}
+            onClose={onClose}
+          />
+        )}
+
+        {race.status === 'resolved' && !matchedCeremony && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="bg-[#0B0A0C]/94 border-2 border-[#D4A44A] rounded-xl px-6 py-5 max-w-2xl w-full mx-4 shadow-[0_0_80px_rgba(212,164,74,0.35)] pointer-events-auto">
+            <div className="bg-[#0B0A0C]/94 border-2 border-[#D4A44A] rounded-xl px-6 py-5 max-w-2xl w-full mx-4 shadow-[0_0_80px_rgba(212,164,74,0.35)] pointer-events-auto max-h-[86%] overflow-y-auto">
               <div className="font-mono-num text-[10px] uppercase tracking-[0.28em] text-[#3EE8D2]">Official Finish</div>
-              <div className="font-display text-2xl text-[#F5DBA0] mt-1">
-                {race.finish[0] === race.playerKey && player?.alive !== false
-                  ? 'YOUR RACER WINS'
-                  : 'THE CROWD HAS DECIDED'}
+              <div data-testid="race-post-race-beat" className="font-display text-2xl text-[#F5DBA0] mt-1">
+                {beat.headline}
               </div>
+              {beat.id !== 'open_race' && beat.subline && (
+                <div className="font-mono-num text-[11px] text-[#C6BAA6] mt-1">{beat.subline}</div>
+              )}
               {race.winnerByname && (
                 <div className="mt-0.5 font-mono-num text-[11px] italic text-[#E6C7F5]">
                   The crowd calls the winner {race.winnerByname}.
@@ -731,6 +1375,14 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
                 </div>
               )}
               <p className="mt-2 text-[11px] text-[#C6BAA6] leading-relaxed">{race.imperatorReaction}</p>
+              <div
+                data-testid="race-post-race-receipt"
+                className="mt-2 rounded border border-[#3B322B] bg-[#15121A] px-2 py-1 font-mono-num text-[10px] text-[#C6BAA6] space-y-0.5"
+              >
+                {receipts.map((line, i) => (
+                  <div key={i}>{line}</div>
+                ))}
+              </div>
               <div className="mt-4 flex justify-center">
                 <button
                   type="button"
@@ -750,6 +1402,287 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
         <button type="button" onClick={onClose} className="text-[#C89B54] hover:text-[#F5DBA0] uppercase tracking-wider">
           Close
         </button>
+      </div>
+    </div>
+  );
+};
+
+function clampInt(v: number, lo: number, hi: number): number {
+  if (!Number.isFinite(v)) return lo;
+  return Math.max(lo, Math.min(hi, Math.floor(v)));
+}
+
+interface CursusCeremonyCardProps {
+  race: RaceEvent;
+  last: CursusRoundResult;
+  career?: RaceCareer;
+  beat: CursusPostRaceBeat;
+  receipts: string[];
+  nextConditionName?: string;
+  onClose: () => void;
+}
+
+const CursusCeremonyCard: React.FC<CursusCeremonyCardProps> = ({ race, last, career, beat, receipts, nextConditionName, onClose }) => {
+  const isFinal = last.kind === 'final';
+  const outcome: 'house' | 'rival' | 'none' = isFinal
+    ? last.championKey == null
+      ? 'none'
+      : last.houseChampion
+        ? 'house'
+        : 'rival'
+    : last.housePlace === 1
+      ? 'house'
+      : 'rival';
+  const championEntrant = last.championKey ? race.entrants.find((e) => e.key === last.championKey) : undefined;
+  const posthumous = outcome === 'house' && isFinal && Boolean(championEntrant && championEntrant.alive === false);
+  const top = last.standings?.[0];
+  const championName = last.championName ?? championEntrant?.name ?? '';
+  const roundDef = CURSUS_ROUNDS[clampInt(last.round, 1, 3) - 1];
+  const tier = cursusMomentumTier(last.momentumAfter ?? 0);
+  const houseName = race.entrants.find((e) => e.key === race.playerKey)?.name ?? 'Your racer';
+  const nextRoundDef = last.round < 3 ? CURSUS_ROUNDS[last.round] : null;
+  const hilarityShown = last.hilarity ?? 0;
+  const borderClass =
+    outcome === 'house' && isFinal
+      ? 'border-[#D4A44A] shadow-[0_0_80px_rgba(212,164,74,0.35)]'
+      : outcome === 'rival' && isFinal
+        ? 'border-[#8C8A84] shadow-none'
+        : !isFinal
+          ? 'border-[#D4A44A] shadow-[0_0_50px_rgba(212,164,74,0.22)]'
+          : 'border-[#4A443C] shadow-none';
+  const podiumRows = (last.standings ?? []).slice(0, 3);
+  const remainingRows = (last.standings ?? []).slice(3);
+  const awardsEmpty =
+    outcome === 'rival'
+      ? 'No house awards. A rival wears the Golden Cursus.'
+      : outcome === 'none'
+        ? 'No awards — the laurel is withheld.'
+        : 'No house racer reached the final three.';
+
+  return (
+    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+      <div
+        data-testid="race-ceremony"
+        data-ceremony={isFinal ? 'final' : 'round'}
+        data-outcome={outcome}
+        data-series={last.series}
+        data-round={last.round}
+        data-posthumous={posthumous ? 'true' : undefined}
+        className={
+          'bg-[#0B0A0C]/94 border-2 rounded-xl px-6 py-5 w-full mx-4 pointer-events-auto max-h-[86%] overflow-y-auto ' +
+          (isFinal ? 'max-w-2xl ' : 'max-w-xl ') +
+          borderClass
+        }
+      >
+        {!isFinal ? (
+          <>
+            <div className="font-mono-num text-[10px] uppercase tracking-[0.24em] text-[#C89B54] text-center">
+              ROUND {last.round} OF 3 SETTLED · SERIES {last.series}
+            </div>
+            <h2 data-testid="race-ceremony-title" className="font-display text-2xl text-[#F5DBA0] text-center mt-1">
+              {roundDef.name}
+            </h2>
+            <div className="text-center font-mono-num text-[11px] text-[#C6BAA6] mt-1">
+              {houseName} places {roundPlaceLabel(last.housePlace ?? 0)} — {last.pointsAwarded ?? 0} pts
+            </div>
+            <div data-testid="race-ceremony-awards" className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-1.5 font-mono-num text-[10px]">
+              <div data-testid="race-ceremony-round-purse" className="rounded border border-[#3B322B] bg-[#15121A] px-2 py-1">
+                Round purse <span className="text-[#7CE0C9]">+{last.placementPurse ?? 0} DA</span>
+              </div>
+              <div data-testid="race-ceremony-dividend" className="rounded border border-[#3B322B] bg-[#15121A] px-2 py-1">
+                Hilarity <span className="text-[#E6C7F5]">{hilarityShown}/100</span> → <span className="text-[#7CE0C9]">+{last.dividend ?? 0} DA</span>
+              </div>
+              <div data-testid="race-ceremony-momentum" className="rounded border border-[#3B322B] bg-[#15121A] px-2 py-1">
+                Momentum <span className="text-[#F5DBA0]">{last.momentumBefore ?? 0} → {last.momentumAfter ?? 0}</span> · {tier.name}
+              </div>
+              <div className="rounded border border-[#3B322B] bg-[#15121A] px-2 py-1">
+                Round {last.round} of 3 — {roundDef.name}
+              </div>
+              {nextRoundDef && (
+                <div className="rounded border border-[#3B322B] bg-[#15121A] px-2 py-1 sm:col-span-2">
+                  Next Round {last.round + 1} of 3 — {nextRoundDef.name}
+                  {(nextConditionName || last.condition) && (
+                    <span className="text-[#8B7B63]">
+                      {' '}· {nextConditionName || (last.condition ? RACE_CONDITIONS[last.condition].name : '')}
+                    </span>
+                  )}
+                </div>
+              )}
+              <div className="rounded border border-[#3B322B] bg-[#15121A] px-2 py-1 sm:col-span-2">
+                Race top three:{' '}
+                {race.finish.slice(0, 3).map((key, i) => {
+                  const e = race.entrants.find((x) => x.key === key);
+                  return (i > 0 ? ' · ' : '') + (i + 1) + '. ' + (e?.name ?? key);
+                })}
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex flex-col items-center text-center">
+              <div className="font-mono-num text-[10px] uppercase tracking-[0.28em] text-[#C89B54] flex items-center gap-1.5">
+                {outcome === 'none' ? <BrokenWreathIcon className="h-4 w-4" /> : <GoldenCursusIcon className="h-4 w-4" />}
+                THE GOLDEN CURSUS
+              </div>
+              {outcome !== 'none' && <LaurelDivider className="h-4 w-48 text-[#D4A44A]" />}
+              <h2
+                data-testid="race-ceremony-title"
+                className={
+                  'font-display text-3xl sm:text-4xl mt-1 ' +
+                  (outcome === 'rival' ? 'text-[#CFC7B8]' : outcome === 'none' ? 'text-[#B8AFA0]' : 'text-[#F5DBA0]')
+                }
+              >
+                {outcome === 'none' ? 'No champion is crowned' : 'Cursus Champion, Series ' + last.series}
+              </h2>
+              {outcome !== 'none' && (
+                <>
+                  <div data-testid="race-ceremony-champion" className="font-display text-2xl text-[#F5DBA0] mt-1">
+                    {championName}
+                    {(posthumous || (championEntrant && championEntrant.alive === false)) && (
+                      <span className="text-[#8B7B63] ml-1" aria-label="deceased">†</span>
+                    )}
+                  </div>
+                  {(career?.byname || (outcome === 'house' && (career?.cursusTitles ?? 0) > 0)) && (
+                    <div className="flex flex-wrap items-center justify-center gap-2 mt-0.5">
+                      {career?.byname && (
+                        <span data-testid="race-ceremony-byname" className="italic font-display text-[#E6C7F5] text-base">
+                          {career.byname}
+                        </span>
+                      )}
+                      {outcome === 'house' && (career?.cursusTitles ?? 0) > 0 && (
+                        <span
+                          data-testid="race-ceremony-title-chip"
+                          className="ml-1 inline-flex items-center gap-1 rounded-full border border-[#6E5327] bg-[#241B14] px-1.5 py-px font-mono-num text-[9px] uppercase tracking-[0.14em] text-[#F5DBA0]"
+                        >
+                          <WheelGlyph className="h-2.5 w-2.5" />
+                          Cursus Champion ×{career?.cursusTitles ?? 0}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {top && (
+                    <div className="font-mono-num text-[10px] text-[#C89B54] mt-1">
+                      {top.points} points · {top.roundWins} round wins
+                    </div>
+                  )}
+                  <div className="italic font-display text-[#D9E8D8] text-sm mt-1">
+                    {posthumous
+                      ? 'Crowned in absentia — the laurel does not ask for a pulse.'
+                      : outcome === 'house'
+                        ? '— the Golden Cursus is yours. —'
+                        : '— the laurel leaves the house.'}
+                  </div>
+                </>
+              )}
+              {outcome === 'none' && (
+                <div className="italic font-display text-[#C6BAA6] text-sm mt-1">
+                  The Cursus ends without a champion — the laurel is withheld.
+                </div>
+              )}
+            </div>
+
+            {outcome !== 'none' && podiumRows.length > 0 && (
+              <div data-testid="race-ceremony-podium" className="mt-4 grid grid-cols-3 gap-2 items-end">
+                {[podiumRows[1], podiumRows[0], podiumRows[2]].map((row, col) => {
+                  if (!row) return <div key={'empty' + col} />;
+                  const dead = race.entrants.some((e) => e.key === row.key && e.alive === false);
+                  return (
+                    <div
+                      key={row.key}
+                      data-testid={'race-ceremony-podium-' + row.rank}
+                      data-key={row.key}
+                      className={
+                        'rounded border px-2 py-2 text-center ' +
+                        (row.rank === 1
+                          ? '-mt-2 border-[#D4A44A] bg-[#1D1710]'
+                          : row.house
+                            ? 'border-[#6E5327] bg-[#15121A] border-l-2 border-l-[#D4A44A]'
+                            : 'border-[#3B322B] bg-[#15121A]')
+                      }
+                    >
+                      <div className="font-mono-num text-[8px] uppercase tracking-wider text-[#C89B54]">
+                        {roundPlaceLabel(row.rank)}
+                      </div>
+                      <div className="font-display text-xs text-[#F5DBA0] leading-tight">
+                        {row.name}
+                        {row.house ? ' (house)' : ''}
+                        {dead ? ' †' : ''}
+                      </div>
+                      <div className="font-mono-num text-[9px] text-[#C6BAA6]">{row.points} pts</div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div
+              data-testid="race-ceremony-awards"
+              data-total={last.seriesAwardTotal ?? 0}
+              className="mt-3 rounded border border-[#3B322B] bg-[#15121A] px-2.5 py-1.5 font-mono-num text-[10px] text-[#C6BAA6] space-y-0.5"
+            >
+              <div className="text-[8px] uppercase tracking-wider text-[#C89B54]">Series awards</div>
+              {(last.seriesAwards ?? []).length > 0 ? (
+                (last.seriesAwards ?? []).map((a) => (
+                  <div key={a.rank + a.key} className="flex justify-between gap-2">
+                    <span>
+                      {a.rank === 1 ? "Champion's Purse" : a.rank === 2 ? "Runner-up's Purse" : 'Third Laurel'} · {a.name}
+                      {a.key.startsWith('rival:') ? '' : ' (house)'}
+                    </span>
+                    <span className="text-[#7CE0C9]">+{a.amount} DA</span>
+                  </div>
+                ))
+              ) : (
+                <div className="text-[#8B7B63]">{awardsEmpty}</div>
+              )}
+            </div>
+
+            <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5 font-mono-num text-[10px]">
+              <div className="rounded border border-[#3B322B] bg-[#15121A] px-2 py-1">
+                Hilarity <span className="text-[#E6C7F5]">{hilarityShown}/100</span> → <span className="text-[#7CE0C9]">+{last.dividend ?? 0} DA</span> · Momentum {last.momentumBefore ?? 0} → {last.momentumAfter ?? 0} · {tier.name}
+              </div>
+              <div className="rounded border border-[#3B322B] bg-[#15121A] px-2 py-1">
+                Round 3 purse <span className="text-[#7CE0C9]">+{last.placementPurse ?? 0} DA</span>
+              </div>
+            </div>
+
+            {remainingRows.length > 0 && (
+              <div data-testid="race-ceremony-standings" className="mt-2 font-mono-num text-[10px] text-[#C6BAA6] space-y-0.5">
+                {remainingRows.map((row) => (
+                  <div key={row.key} className="flex justify-between gap-2">
+                    <span>
+                      {row.rank}. {row.name}
+                      {row.house ? ' (house)' : ''}
+                    </span>
+                    <span className="text-[#D4A44A]">{row.points} pts</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        <div data-testid="race-ceremony-verdict" className="mt-3 font-mono-num text-[10px] text-[#C6BAA6] space-y-1">
+          <div data-testid="race-post-race-beat">
+            <div className="font-display text-[13px] uppercase tracking-wider text-[#F5DBA0]">{beat.headline}</div>
+            {beat.id !== 'open_race' && beat.subline && <div className="mt-0.5">{beat.subline}</div>}
+          </div>
+          <div data-testid="race-post-race-receipt" className="rounded border border-[#3B322B] bg-[#15121A] px-2 py-1 space-y-0.5">
+            {receipts.map((line, i) => (
+              <div key={i}>{line}</div>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-4 flex justify-center">
+          <button
+            type="button"
+            data-testid="race-ceremony-continue"
+            onClick={onClose}
+            className="px-8 py-2.5 rounded bg-[#D4A44A] hover:bg-[#E5B85C] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-[0.2em]"
+          >
+            Return to the Arena
+          </button>
+        </div>
       </div>
     </div>
   );

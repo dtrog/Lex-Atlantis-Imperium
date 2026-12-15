@@ -16,7 +16,12 @@ import {
   GRADUS_OBSCURITATIS,
 } from '../game/optimizedCodex';
 import { getOfficeDef } from '../game/polityEngine';
-import { canPerformStageGatedAction } from '../game/actionGating';
+import {
+  canPerformStageGatedAction,
+  intercessioVeto,
+  INTERCESSIO_OVERRIDE_DOMINANCE_COST,
+  INTERCESSIO_OVERRIDE_TYRANNY,
+} from '../game/actionGating';
 import { ZERSETZUNG_TECHNIQUES } from '../game/propagandaEngine';
 import {
   ALL_CUSTOM_CLAUSES,
@@ -24,6 +29,8 @@ import {
   DICTATE_REPEAL_COST,
   getEffectiveLawCost,
   hasLegislativeAuthority,
+  IMPERIAL_LAW_REPEAL_COST,
+  isConstitutionalStatute,
   LAW_PETITION_FEE,
 } from '../game/strategyEngine';
 import { getCharacterPortrait } from '../game/characterPortraits';
@@ -55,7 +62,8 @@ interface CouncilViewProps {
   onLaunchGeneratedMission: (mission: GeneratedMission) => void;
   onApplyAudienceOutcome: (outcome: AudienceOutcome) => void;
   onResolveNarrative: (chapterId: string, choiceId: string) => void;
-  onDraftImperialLaw: (lawId: string) => void;
+  onDraftImperialLaw: (lawId: string, overrideIntercessio?: boolean) => void;
+  onRepealImperialLaw?: (lawId: string, overrideIntercessio?: boolean) => void;
   onDraftCustomLaw: (clauseId: string, targetFactionId: string, title: string) => void;
   onUncoverScandal: (factionId: string) => void;
   onLeverageScandal: (factionId: string, action: 'blackmailed' | 'exposed' | 'imprisoned') => void;
@@ -161,6 +169,7 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
   onApplyAudienceOutcome,
   onResolveNarrative,
   onDraftImperialLaw,
+  onRepealImperialLaw,
   onDraftCustomLaw,
   onUncoverScandal,
   onLeverageScandal,
@@ -1495,6 +1504,19 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                 const actionCost = canDirectLegislate ? effectiveLawCost : petitionTotalCost;
                 const canAfford = campaign.dinarii >= actionCost;
                 const dominanceTooLow = !canDirectLegislate && campaign.dominance < 20;
+                // Constitutional / emergency statutes: BFT quorum + the Tribune's veto.
+                const constitutional = isConstitutionalStatute(law);
+                const statuteVeto = constitutional
+                  ? intercessioVeto(campaign, 'emergency_statute')
+                  : null;
+                const vetoStanding = Boolean(statuteVeto?.usedThisCycle && statuteVeto.vetoed);
+                const canOverrideVeto = Boolean(vetoStanding && statuteVeto?.canOverride);
+                const canAffordRepeal = campaign.dinarii >= IMPERIAL_LAW_REPEAL_COST;
+                const canRepeal =
+                  enacted &&
+                  constitutional &&
+                  campaign.currentOfficeId === 'imperator' &&
+                  typeof onRepealImperialLaw === 'function';
                 return (
                   <div
                     key={law.id}
@@ -1521,6 +1543,19 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                       <div className="text-[11px] font-mono-num text-[#7CE0C9] pt-1">
                         Dom +{law.effects.dominanceDelta}% · Reg {law.effects.regulationDelta}% · Opp {law.effects.oppositionDelta}%
                       </div>
+                      {constitutional && (
+                        <div className="text-[10px] font-mono-num text-[#D4A44A] pt-1">
+                          CONSTITUTIONAL · BFT QUORUM REQUIRED
+                        </div>
+                      )}
+                      {vetoStanding && (
+                        <p className="text-[10px] text-[#F08E8E] pt-1 leading-snug">
+                          Intercessio: the Tribunus Plebis has vetoed this statute for Cycle {campaign.cycle}.
+                          {canOverrideVeto
+                            ? ` Override for ${INTERCESSIO_OVERRIDE_DOMINANCE_COST} Dominance and +${INTERCESSIO_OVERRIDE_TYRANNY} Tyranny.`
+                            : ' Only an Imperator with enough Dominance may override; otherwise wait for the next cycle.'}
+                        </p>
+                      )}
                     </div>
 
                     {!enacted && (
@@ -1531,15 +1566,39 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                       ) : (
                         <button
                           type="button"
-                          disabled={!canAfford}
-                          onClick={() => onDraftImperialLaw(law.id)}
+                          disabled={!canAfford || (vetoStanding && !canOverrideVeto)}
+                          onClick={() => onDraftImperialLaw(law.id, canOverrideVeto ? true : undefined)}
                           className="w-full py-2 bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider rounded hover:bg-[#E4B860] disabled:bg-[#231F26] disabled:text-[#786E62] transition-colors"
                         >
-                          {canDirectLegislate
-                            ? 'Ratify Into Lex Atlantis'
-                            : `Petition Markus Vellus (${petitionTotalCost} DA)`}
+                          {vetoStanding
+                            ? canOverrideVeto
+                              ? `Override Intercessio (${INTERCESSIO_OVERRIDE_DOMINANCE_COST} Dom, +${INTERCESSIO_OVERRIDE_TYRANNY} Tyr) & ${canDirectLegislate ? 'Ratify' : 'Petition'}`
+                              : 'Vetoed by Intercessio — Wait for Next Cycle'
+                            : constitutional
+                              ? canDirectLegislate
+                                ? 'Ratify by BFT Quorum'
+                                : `Petition Markus Vellus (${petitionTotalCost} DA · BFT Quorum)`
+                              : canDirectLegislate
+                                ? 'Ratify Into Lex Atlantis'
+                                : `Petition Markus Vellus (${petitionTotalCost} DA)`}
                         </button>
                       )
+                    )}
+                    {canRepeal && (
+                      <button
+                        type="button"
+                        disabled={!canAffordRepeal || (vetoStanding && !canOverrideVeto)}
+                        onClick={() =>
+                          onRepealImperialLaw?.(law.id, canOverrideVeto ? true : undefined)
+                        }
+                        className="w-full py-2 border border-[#732B2B] bg-[#2B1517] text-[#F08E8E] font-display font-bold text-xs uppercase tracking-wider rounded hover:border-[#B83232] disabled:bg-[#231F26] disabled:text-[#786E62] transition-colors"
+                      >
+                        {vetoStanding
+                          ? canOverrideVeto
+                            ? `Override Intercessio (${INTERCESSIO_OVERRIDE_DOMINANCE_COST} Dom, +${INTERCESSIO_OVERRIDE_TYRANNY} Tyr) & Repeal`
+                            : 'Vetoed by Intercessio — Wait for Next Cycle'
+                          : `Repeal by BFT Quorum (${IMPERIAL_LAW_REPEAL_COST} DA)`}
+                      </button>
                     )}
                   </div>
                 );

@@ -32,6 +32,31 @@ export function ensureTavern(campaign: CampaignState): CampaignState {
   return { ...campaign, tavernState: initialTavernState() };
 }
 
+export interface TavernForecast {
+  sold: number;
+  revenue: number;
+  pricePerDrink: number;
+  crowdFervor: number;
+  moodDrink: number;
+}
+
+/**
+ * Wave 40 (43a R6) — pure forecast of the next cycle's tavern demand, mirroring
+ * stepTavern's four lines with the same clamps and number guards. Non-finite
+ * fields fall back to the initial tavern values.
+ */
+export function tavernForecast(campaign: CampaignState): TavernForecast {
+  const tavern = campaign.tavernState ?? initialTavernState();
+  const stock = clamp(num(tavern.stock, 0), 0, TAVERN_STOCK_CAP);
+  const pricePerDrink = clamp(num(tavern.pricePerDrink, INITIAL_DRINK_PRICE), MIN_DRINK_PRICE, MAX_DRINK_PRICE);
+  const regulars = clamp(num(tavern.regulars, 0), 0, 200);
+  const crowdFervor = clamp(num(campaign.arenaRecord?.crowdFervor, 20), 0, 100);
+  const wicked = num(campaign.imperatorWickedness, 0);
+  const moodDrink = wicked > 40 ? 1.15 : wicked < -40 ? 0.9 : 1;
+  const sold = Math.min(stock, Math.max(0, Math.round(regulars * (0.45 + crowdFervor / 250) * moodDrink)));
+  return { sold, revenue: sold * pricePerDrink, pricePerDrink, crowdFervor, moodDrink };
+}
+
 export function stepTavern(campaign: CampaignState): CampaignState {
   let next = ensureTavern(campaign);
   const tavern = next.tavernState!;

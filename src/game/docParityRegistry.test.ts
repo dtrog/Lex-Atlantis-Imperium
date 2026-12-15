@@ -9189,6 +9189,58 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     }
   },
 
+
+  'constitutional-core-intercessio': () => {
+    const gating = source('src/game/actionGating.ts');
+    assert.match(gating, /INTERCESSIO_OPPOSITION_THRESHOLD = 55/, 'intercessio Opposition threshold is 55');
+    assert.match(gating, /INTERCESSIO_OVERRIDE_DOMINANCE_COST = 6/, 'override costs 6 Dominance');
+    assert.match(gating, /INTERCESSIO_OVERRIDE_TYRANNY = 4/, 'override adds 4 Tyranny');
+    assert.match(gating, /export function intercessioVeto\(/, 'intercessioVeto predicate exists');
+    assert.match(gating, /export function resolveIntercessio\(/, 'resolveIntercessio exists');
+    assert.match(gating, /emergency_statute: 'imperator'/, 'emergency_statute is a gated action');
+  },
+  'constitutional-core-quorum': () => {
+    const engine = source('src/game/strategyEngine.ts');
+    const data = source('src/game/data.ts');
+    assert.match(engine, /CONSTITUTIONAL_STATUTE_IDS: readonly string\[\] = \['law_lex_ultima'\]/);
+    assert.match(engine, /export function isConstitutionalStatute\(/);
+    assert.match(engine, /export function statuteRequiresBftQuorum\(/);
+    assert.match(engine, /'emergency_law_ratify'/, 'ratification quorum topic is wired');
+    assert.match(engine, /'emergency_law_repeal'/, 'repeal quorum topic is wired');
+    assert.match(data, /id: 'law_lex_ultima',[\s\S]*?constitutional: true/, 'Lex Ultima is flagged constitutional');
+  },
+  'constitutional-core-provocatio': () => {
+    const engine = source('src/game/strategyEngine.ts');
+    assert.match(engine, /PROVOCATIO_APPEAL_COST = 60/, 'appeal stay costs 60 DA');
+    assert.match(engine, /PROVOCATIO_REVOKE_COST = 120/, 'revocation costs 120 DA');
+    assert.match(engine, /export function provocatio\(/);
+    assert.match(engine, /export function lodgeProvocatio\(/);
+    assert.match(engine, /export function resolveProvocatio\(/);
+    assert.match(source('src/game/types.ts'), /'pending' \| 'appealed' \| 'exiled' \| 'executed' \| 'acquitted'/);
+  },
+  'corridor-ledger': (doc) => {
+    const ledger = source('src/game/corridorLedger.ts');
+    const engine = source('src/game/strategyEngine.ts');
+    const missions = source('src/game/imperialMissionEngine.ts');
+    const save = source('src/game/saveSystem.ts');
+    assert.match(ledger, /export const CORRIDOR_CLOSURE_CYCLES = 3/, 'closures last 3 cycles');
+    assert.match(ledger, /export const CORRIDOR_CLOSURE_CHANCE = 0\.4/, '40% closure chance');
+    assert.match(ledger, /export const NAVAL_GARRISON_MIN = 3/, 'naval threshold garrisonPower >= 3');
+    assert.match(ledger, /export const CORRIDOR_THREAT_PER_CLOSURE = 6/, '+6 threat per closure');
+    assert.match(ledger, /export const OVERLAND_YIELD_MULTIPLIER = 0\.65/, 'overland -35%');
+    for (const id of ["'gibraltar'", "'bosphorus'", "'suez'", "'hormuz'", "'malacca'", "'panama'"]) {
+      assert.ok(ledger.includes(`id: ${id}`), `corridor ${id} is defined`);
+    }
+    assert.match(ledger, /export function stepCorridors\(/, 'stepCorridors exists');
+    assert.match(ledger, /export function normalizeCorridors\(/, 'normalizeCorridors exists');
+    assert.match(engine, /const withCorridors = stepCorridors\(campaign\)/, 'cycle steps the ledger');
+    assert.match(engine, /refreshTradeRoutes\(withCorridors\)/, 'routes refresh after the ledger step');
+    assert.match(engine, /isRouteClosedByCorridor\(campaign, route\)/, 'blocked lanes consult the ledger');
+    assert.match(engine, /corridorYieldMultiplier\(/, 'route yields apply the overland multiplier');
+    assert.match(missions, /corridorThreatBonus\(campaign\)/, 'threat assessment reads closures');
+    assert.match(save, /corridors: \(value\) => normalizeCorridors\(value\)/, 'save normalizer wired');
+    assert.match(doc, /`stepCorridors` runs at the top of `advanceGlobalCycle`/);
+  },
 };
 
 for (const entry of DOC_PARITY_REGISTRY) {

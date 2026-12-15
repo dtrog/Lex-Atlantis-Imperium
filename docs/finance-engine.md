@@ -118,7 +118,7 @@ Every system below runs **deterministically and LLM-free**; the power grid and d
 
 Research is permanent, non-refundable, funded jointly by **DA + Energy**, and supports **Allied Exchange** (`exchangeEnergy`, `exchangeTech`): `exchangeTech` requires an allied nation, enforces the target node's prerequisites, charges **70% of the node's DA cost** (`TECH_LICENSE_RATE`) and raises that ally's Doctrine Spread by **`+3`**; `exchangeEnergy` requires an allied nation and **≥ 40 energy**, pays **`round(tradeValue × 0.9)` DA** and raises that ally's stability by **`+3`**.
 
-Trade corridors cost **`200 DA`** to establish (`TRADE_ROUTE_COST`). Net yield is `max(0, saturatedGross − 5% semantic tax − 50% upkeep)`, where saturation is **`1 / (1 + 0.1 × (routes − 1))`** — reciprocal, not a flat 10% per route. Corridors are severed when either endpoint turns hostile.
+Trade corridors cost **`200 DA`** to establish (`TRADE_ROUTE_COST`). Net yield is `max(0, saturatedGross − 5% semantic tax − 50% upkeep)`, where saturation is **`1 / (1 + 0.1 × (routes − 1))`** — reciprocal, not a flat 10% per route. Corridors are severed when either endpoint turns hostile. A pair of nations sharing no chokepoint trades overland at a flat **`−35%`** yield (`× 0.65`) and is immune to naval closure; sea lanes are also severed while any Corridor Ledger chokepoint they transit is closed by a hostile naval power (see [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md) §VIII).
 
 | Lane | Latin Designation | Strategic Focus |
 | :--- | :--- | :--- |

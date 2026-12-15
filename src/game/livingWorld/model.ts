@@ -43,6 +43,7 @@ import {
   type WorldResponse,
 } from '../types';
 import { challengeStakeEffect } from '../championCourt';
+import { isRouteClosedByCorridor } from '../corridorLedger';
 
 /** The player's actor id — the throne answers as `imperium`, never a nation id. */
 export { WORLD_PLAYER_ACTOR_ID };
@@ -1291,11 +1292,15 @@ function applyWorldCommand(
       if (touching.length === 0) return campaign;
       return {
         ...campaign,
-        tradeRoutes: routes.map((route) =>
-          route.fromNationId === nationId || route.toNationId === nationId
-            ? { ...route, active: command.active === true }
-            : route
-        ),
+        tradeRoutes: routes.map((route) => {
+          if (route.fromNationId !== nationId && route.toNationId !== nationId) return route;
+          // F4: a dispatch answer may reopen a war-severed lane, but never a
+          // lane whose chokepoint the Corridor Ledger has closed. The income
+          // would already be withheld by the next refresh; this keeps the
+          // ledger/War-Table flag honest in the meantime.
+          const active = command.active === true && !isRouteClosedByCorridor(campaign, route);
+          return { ...route, active };
+        }),
       };
     }
     case 'issue_standing_mission': {
