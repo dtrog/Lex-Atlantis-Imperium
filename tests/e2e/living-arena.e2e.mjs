@@ -12316,7 +12316,7 @@ export function registerTests(register) {
         };
       });
       assert.ok(
-        show.railCards.some((card) => card.side === 'player' && /Pram-Bearer/.test(card.text)),
+        show.railCards.some((card) => card.side === 'house' && /Pram-Bearer/.test(card.text)),
         `LA-38: the Pram-Bearer slave should be the house fighter on the rail (${JSON.stringify(show.railCards.map((c) => [c.side, c.text.slice(0, 60)]))})`
       );
       assert.ok(/The Gilded Pram/i.test(show.text), 'LA-38: the show bill should name The Gilded Pram');

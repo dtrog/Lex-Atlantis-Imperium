@@ -50,3 +50,4 @@ Each is a **real-time arena show** (`combat.arenaShow`, no AP/turns) and is
 
 - `npm run lint` — clean.
 - `npm test` — green.
+- **Browser E2E LA-38** (`E2E_CHROME_NO_SANDBOX=1 node tests/e2e/run-e2e.mjs --tier=1 --filter="LA-38"`): seeds a slave, a prisoner and a `sentient_hybrid` mutation on the active pet in the autosave, loads it, asserts `arena-bout-pram` / `arena-bout-cruelty` / `arena-bout-hybrid` enable with their 130 / 200 / 180 DA purses, launches The Gilded Pram and asserts the Pram-Bearer slave is the house fighter on the rail (`data-side="house"`) and the show bill names The Gilded Pram. PASS.
