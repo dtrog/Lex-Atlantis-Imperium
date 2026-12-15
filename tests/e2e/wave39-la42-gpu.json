@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-12-15T19:14:37.705Z",
+  "swiftshader": false,
+  "totalDurationMs": 5902,
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-42",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 39: the Ludus Roll-Call shows a living beast in one line (byname, boon, gear, wound, XP, W/B), a ghost slave stays out of the living panels, a fallen career reads fallen with no boon, and Strip removes the fitted rig and persists",
+      "status": "passed",
+      "durationMs": 3614,
+      "error": null
+    }
+  ]
+}

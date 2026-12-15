@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
-import { ARENA_WEAPONS, buyArenaWeapon, equipArenaWeapon, arenaWeaponForFighter, getArenaWeapon, isHybridBeast } from './arenaGear';
+import {
+  ARENA_WEAPONS,
+  buyArenaWeapon,
+  equipArenaWeapon,
+  unequipArenaWeapon,
+  normalizeArenaWeaponLoadouts,
+  arenaWeaponForFighter,
+  getArenaWeapon,
+  isHybridBeast,
+} from './arenaGear';
 import type { ArenaRecord, BeastCompanion, CampaignState } from './types';
 
 function beastFixture(overrides: Partial<BeastCompanion> = {}): BeastCompanion {
@@ -137,4 +146,85 @@ test('buyArenaWeapon refuses when the purse is too light', () => {
   assert.match(res.message, /40 DA/);
   assert.equal(res.state.dinarii, 39, 'a refused purchase leaves the purse untouched');
   assert.equal(res.state.arenaArmory, undefined, 'a refused purchase records nothing');
+});
+
+test('unequipArenaWeapon strips only the chosen loadout and refuses unfitted or unknown keys', () => {
+  const campaign = campaignWith({
+    arenaArmory: ['gladius', 'rubber_chicken'],
+    arenaWeaponLoadouts: {
+      'beast:beast_x': 'gladius',
+      'slave:s1': 'rubber_chicken',
+    },
+  });
+  const before = JSON.stringify(campaign);
+  const stripped = unequipArenaWeapon(campaign, 'beast:beast_x');
+  assert.equal(stripped.ok, true);
+  assert.deepEqual(stripped.state.arenaWeaponLoadouts, { 'slave:s1': 'rubber_chicken' });
+  assert.equal(stripped.state.arenaArmory?.length, 2, 'stripping keeps ownership in the armory');
+  assert.match(stripped.message, /Arena Gladius/);
+  assert.equal(JSON.stringify(campaign), before, 'the input campaign is not mutated');
+
+  const alreadyBare: CampaignState = { ...campaign, arenaWeaponLoadouts: { 'slave:s1': 'rubber_chicken' } };
+  const unfitted = unequipArenaWeapon(alreadyBare, 'beast:beast_x');
+  assert.equal(unfitted.ok, false);
+  assert.equal(unfitted.state, alreadyBare, 'an unfitted key returns the same reference');
+  const unknown = unequipArenaWeapon(alreadyBare, 'nonsense');
+  assert.equal(unknown.ok, false);
+  assert.equal(unknown.state, alreadyBare, 'an unknown key returns the same reference');
+  const empty = unequipArenaWeapon(alreadyBare, '');
+  assert.equal(empty.ok, false);
+  assert.equal(empty.state, alreadyBare);
+  const noMap = unequipArenaWeapon(campaignWith(), 'beast:beast_x');
+  assert.equal(noMap.ok, false);
+});
+
+test('normalizeArenaWeaponLoadouts keeps only known kinds and weapon ids and drops corrupt shapes', () => {
+  assert.deepEqual(normalizeArenaWeaponLoadouts(null), {});
+  assert.deepEqual(normalizeArenaWeaponLoadouts('nope'), {});
+  assert.deepEqual(normalizeArenaWeaponLoadouts([]), {});
+  assert.deepEqual(normalizeArenaWeaponLoadouts({}), {});
+
+  const normalized = normalizeArenaWeaponLoadouts({
+    'beast:beast_x': 'gladius',
+    'hybrid:beast_x': 'rubber_chicken',
+    'spouse:agent_a': 'man_dress',
+    'child:heir_a': 'caestus',
+    'slave:s1': 'falx',
+    'ally:battle_a': 'beast_goad',
+    // Corrupt keys / values:
+    'beast:': 'gladius',
+    'nokey': 'gladius',
+    'hero:1': 'gladius',
+    'pet:1': 'gladius',
+    'beast:beast_y': 'bogus_weapon',
+    'beast:beast_z': 42,
+    'beast:beast_obj': { id: 'gladius' },
+    'beast:beast_null': null,
+  });
+  assert.deepEqual(normalized, {
+    'beast:beast_x': 'gladius',
+    'hybrid:beast_x': 'rubber_chicken',
+    'spouse:agent_a': 'man_dress',
+    'child:heir_a': 'caestus',
+    'slave:s1': 'falx',
+    'ally:battle_a': 'beast_goad',
+  });
+});
+
+test('normalizeArenaWeaponLoadouts caps at 64 valid entries and corrupt leading rows never evict valid ones', () => {
+  const raw: Record<string, unknown> = {};
+  for (let i = 0; i < 40; i += 1) {
+    raw[`corrupt${i}`] = 'gladius';
+    raw[`beast:bad${i}`] = 'not_a_weapon';
+    raw[`slave:obj${i}`] = { id: 'gladius' };
+  }
+  for (let i = 0; i < 80; i += 1) {
+    raw[`slave:valid${i}`] = 'gladius';
+  }
+  const normalized = normalizeArenaWeaponLoadouts(raw);
+  const keys = Object.keys(normalized);
+  assert.equal(keys.length, 64, 'valid entries cap at 64');
+  assert.equal(keys[0], 'slave:valid0', 'corrupt leading rows are skipped, not counted');
+  assert.equal(keys[63], 'slave:valid63');
+  assert.equal(normalized['slave:valid64'], undefined);
 });

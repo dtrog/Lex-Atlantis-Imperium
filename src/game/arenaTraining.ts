@@ -56,7 +56,8 @@ function nonNegativeCycle(value: unknown): number | null {
 export function normalizeArenaTraining(value: unknown): Record<string, number> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const out: Record<string, number> = {};
-  for (const [key, raw] of Object.entries(value as Record<string, unknown>).slice(0, ARENA_TRAINING_LIMIT)) {
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (Object.keys(out).length >= ARENA_TRAINING_LIMIT) break;
     if (!key) continue;
     const cycle = nonNegativeCycle(raw);
     if (cycle === null) continue;
@@ -75,7 +76,10 @@ interface TrainingCandidate {
 function trainingCandidates(campaign: CampaignState): TrainingCandidate[] {
   const list: TrainingCandidate[] = [];
   const pet = campaign.pets?.find((p) => p.id === campaign.activePetId);
-  if (pet && pet.id) list.push({ kind: 'beast', id: pet.id, name: pet.name || pet.id });
+  // Only a tamed active beast stands in the Ludus (legacy corrupt saves only).
+  if (pet && pet.id && pet.tamed === true) {
+    list.push({ kind: 'beast', id: pet.id, name: pet.name || pet.id });
+  }
   const spouseId = campaign.dynasty?.spouseAgentId;
   if (spouseId) {
     const spouse = campaign.autonomousAgents?.find((a) => a.id === spouseId);
@@ -187,10 +191,23 @@ export function trainArenaFighter(
   const progress = getFighterXpProgress(trained, offer.kind, offer.id);
   const level = progress?.level ?? offer.level;
   const leveledUp = level > offer.level;
+  const training: Record<string, number> = { ...normalizeArenaTraining(campaign.arenaTraining) };
+  if (
+    !Object.prototype.hasOwnProperty.call(training, fighterKey) &&
+    Object.keys(training).length >= ARENA_TRAINING_LIMIT
+  ) {
+    // Evict the oldest cycle (ties by key) so the fresh marker always survives
+    // its own normalizer and the paid session cannot repeat after a reload.
+    const oldest = Object.entries(training).sort(
+      (a, b) => a[1] - b[1] || a[0].localeCompare(b[0])
+    )[0];
+    if (oldest) delete training[oldest[0]];
+  }
+  training[fighterKey] = campaign.cycle;
   const state: CampaignState = {
     ...trained,
     dinarii: trained.dinarii - offer.cost,
-    arenaTraining: { ...(campaign.arenaTraining ?? {}), [fighterKey]: campaign.cycle },
+    arenaTraining: training,
   };
   return {
     state,

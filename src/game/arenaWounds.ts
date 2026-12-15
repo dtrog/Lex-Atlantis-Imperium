@@ -35,6 +35,7 @@ export const ARENA_WOUND_CHANCE = 35;
 export const ARENA_WOUND_DEFEAT_CHANCE = 55;
 export const ARENA_WOUND_MAX_ACTIVE = 2;
 export const ARENA_WOUND_TREAT_COST = 30;
+export const ARENA_WOUND_LIMIT = 64;
 
 export const ARENA_WOUNDS: ArenaWoundDef[] = [
   {
@@ -121,7 +122,8 @@ export function getArenaWound(woundId: string): ArenaWoundDef | undefined {
 export function normalizeArenaWounds(value: unknown): ArenaWound[] {
   if (!Array.isArray(value)) return [];
   const out: ArenaWound[] = [];
-  for (const raw of value.slice(0, 64)) {
+  for (const raw of value) {
+    if (out.length >= ARENA_WOUND_LIMIT) break;
     if (!raw || typeof raw !== 'object') continue;
     const entry = raw as Partial<ArenaWound>;
     const def = typeof entry.woundId === 'string' ? getArenaWound(entry.woundId) : undefined;
@@ -236,7 +238,14 @@ export function planArenaWounds(
   victory: boolean
 ): ArenaWound[] {
   const reports = (Array.isArray(fighters) ? fighters : []).filter(
-    (fighter) => fighter && fighter.survived && typeof fighter.fighterKey === 'string' && fighter.fighterKey
+    (fighter) =>
+      fighter &&
+      fighter.survived &&
+      typeof fighter.fighterKey === 'string' &&
+      fighter.fighterKey &&
+      // Ridicule-bout victims are stage props, never wounded house fighters.
+      !fighter.fighterKey.startsWith('ally:bout_') &&
+      !(typeof fighter.unitId === 'string' && fighter.unitId.startsWith('ally_bout_'))
   );
   if (reports.length === 0) return [];
 

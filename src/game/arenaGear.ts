@@ -191,6 +191,33 @@ export function arenaWeaponForFighter(
   return undefined;
 }
 
+const ARENA_LOADOUT_KINDS = new Set(['beast', 'hybrid', 'spouse', 'child', 'slave', 'ally']);
+const ARENA_LOADOUT_LIMIT = 64;
+
+/**
+ * Validate a persisted loadout map: plain object only, keys `<kind>:<id>` with
+ * a known roster kind and a non-empty id, values known `ArenaWeaponId`s. Valid
+ * entries are kept (in save order) and capped at 64; corrupt entries drop
+ * without evicting the valid entries behind them.
+ */
+export function normalizeArenaWeaponLoadouts(value: unknown): Record<string, ArenaWeaponId> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const out: Record<string, ArenaWeaponId> = {};
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (Object.keys(out).length >= ARENA_LOADOUT_LIMIT) break;
+    const separator = key.indexOf(':');
+    if (separator <= 0) continue;
+    const kind = key.slice(0, separator);
+    const id = key.slice(separator + 1);
+    if (!ARENA_LOADOUT_KINDS.has(kind) || !id) continue;
+    if (typeof raw !== 'string') continue;
+    const weapon = ARENA_WEAPONS.find((entry) => entry.id === raw);
+    if (!weapon) continue;
+    out[key] = weapon.id;
+  }
+  return out;
+}
+
 /** A bred beast is a "hybrid" when spliced, cross-bred, or of a hybrid line. */
 export function isHybridBeast(beast: BeastCompanion): boolean {
   const species = beast.species.toLowerCase();
@@ -257,6 +284,36 @@ export function arenaFighterKeyForUnit(
     return `ally:${id}`;
   }
   return null;
+}
+
+/**
+ * Wave 39 — True when `fighterKey` names a fighter the campaign actually owns:
+ * a pet, the consort, an heir or a slave. Only roster-backed house fighters are
+ * reported in `outcome.arenaFighters`; `ally:*` auxiliaries (ridicule victims,
+ * battle allies), `foe:*` keys and malformed keys are not Ludus fighters.
+ * The slave roster is checked without a health filter: the slave who just fell
+ * is still in the roster when the outcome is built and must be reported as
+ * `survived: false` so the Wall can carve it before the roster removes it.
+ */
+export function isLudusFighterKey(campaign: CampaignState, fighterKey: string): boolean {
+  if (typeof fighterKey !== 'string') return false;
+  const split = fighterKey.indexOf(':');
+  if (split <= 0) return false;
+  const kind = fighterKey.slice(0, split);
+  const id = fighterKey.slice(split + 1);
+  if (!id) return false;
+  switch (kind) {
+    case 'beast':
+      return (campaign?.pets ?? []).some((p) => Boolean(p) && p.id === id);
+    case 'spouse':
+      return campaign?.dynasty?.spouseAgentId === id;
+    case 'child':
+      return (campaign?.dynasty?.heirs ?? []).some((h) => Boolean(h) && h.id === id);
+    case 'slave':
+      return (campaign?.slaves ?? []).some((s) => Boolean(s) && s.id === id);
+    default:
+      return false;
+  }
 }
 
 export interface ArenaGearUnitEntry {
@@ -354,7 +411,7 @@ export function arenaGearWeaponKind(weaponId: ArenaWeaponId): ArenaGearWeaponKin
   return ARENA_GEAR_WEAPON_KIND[weaponId] ?? null;
 }
 
-interface ArenaArmoryResult {
+export interface ArenaArmoryResult {
   state: CampaignState;
   ok: boolean;
   message: string;
@@ -424,5 +481,29 @@ export function equipArenaWeapon(
     },
     ok: true,
     message: `Fitted ${weapon?.name ?? weaponId} to ${loadoutKey}.`,
+  };
+}
+
+/**
+ * Strip the arena weapon fitted to a fighter loadout. Refused (campaign
+ * returned untouched) when the key is empty or has nothing fitted.
+ */
+export function unequipArenaWeapon(
+  campaign: CampaignState,
+  loadoutKey: string
+): ArenaArmoryResult {
+  if (!loadoutKey) return { state: campaign, ok: false, message: 'No fighter loadout specified.' };
+  const loadouts = campaign.arenaWeaponLoadouts ?? {};
+  if (!Object.prototype.hasOwnProperty.call(loadouts, loadoutKey)) {
+    return { state: campaign, ok: false, message: `No arena gear is fitted to ${loadoutKey}.` };
+  }
+  const fitted = loadouts[loadoutKey];
+  const next: Record<string, ArenaWeaponId> = { ...loadouts };
+  delete next[loadoutKey];
+  const weapon = getArenaWeapon(fitted);
+  return {
+    state: { ...campaign, arenaWeaponLoadouts: next },
+    ok: true,
+    message: `Stripped ${weapon?.name ?? fitted} from ${loadoutKey}.`,
   };
 }

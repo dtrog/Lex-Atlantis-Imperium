@@ -13,6 +13,7 @@ import {
   arenaFighterKeyForUnit,
   arenaGearSummaryForCombat,
   arenaWeaponForFighter,
+  isLudusFighterKey,
 } from './arenaGear';
 import { arenaRivalBoonForName, arenaRivalKeyForName } from './arenaFoes';
 import { circuitPurseBonus } from './arenaCircuitEngine';
@@ -2083,19 +2084,6 @@ export function createCombatEncounter(
     }
   }
 
-  // Wave 36 — named rival champions carry their byname's boon onto the sand.
-  const isArenaEncounter =
-    missionType === 'gladiator_games' || isSpectator || Boolean(options?.spectatorBout);
-  if (isArenaEncounter) {
-    for (const foe of enemies) {
-      const rivalBoon = arenaRivalBoonForName(campaign, foe.name);
-      if (rivalBoon.attack !== 0) foe.attack = Math.max(1, foe.attack + rivalBoon.attack);
-      if (rivalBoon.maxHp !== 0) {
-        foe.maxHp = Math.max(1, foe.maxHp + rivalBoon.maxHp);
-        foe.hp = Math.max(1, foe.hp + rivalBoon.maxHp);
-      }
-    }
-  }
   const allUnits = computeEnemyIntents([...alliedUnits, ...enemies], tiles);
   const overwatchCharges = deployedSwarm ? 2 : stationedSwarm ? 1 : 0;
 
@@ -2162,6 +2150,32 @@ export function createCombatEncounter(
 
   state.advice = analyzeTacticalBoard(state, campaign.profile.companionId);
   return state;
+}
+
+/**
+ * Wave 39 — apply rival byname boons to the enemy units of a finished arena card.
+ * Called once by startArenaShow AFTER branding/stipulation/calling transforms, so the
+ * boon is looked up by the name the rival actually fights under. Returns the same
+ * combat reference when no enemy has a boon; never adds a boon twice by itself.
+ */
+export function applyArenaRivalBoons(combat: CombatState, campaign: CampaignState): CombatState {
+  if (!combat || typeof combat !== 'object' || !Array.isArray(combat.units)) return combat;
+  let changed = false;
+  const units = combat.units.map((unit) => {
+    if (!unit || typeof unit !== 'object' || unit.faction !== 'enemy') return unit;
+    const foe = unit;
+    const rivalBoon = arenaRivalBoonForName(campaign, foe.name);
+    if (!rivalBoon || (rivalBoon.attack === 0 && rivalBoon.maxHp === 0)) return unit;
+    const next = { ...unit };
+    if (rivalBoon.attack !== 0) next.attack = Math.max(1, foe.attack + rivalBoon.attack);
+    if (rivalBoon.maxHp !== 0) {
+      next.maxHp = Math.max(1, foe.maxHp + rivalBoon.maxHp);
+      next.hp = Math.max(1, foe.hp + rivalBoon.maxHp);
+    }
+    changed = true;
+    return next;
+  });
+  return changed ? { ...combat, units } : combat;
 }
 
 export function activateCompanionGuidance(
@@ -3213,6 +3227,11 @@ export function buildCombatOutcome(state: CombatState, campaign: CampaignState):
       if (!unit || unit.faction !== 'player') continue;
       const fighterKey = arenaFighterKeyForUnit(campaign, unit.id);
       if (!fighterKey) continue;
+      // Wave 39 H1: only roster-backed house fighters enter the Ludus ledgers.
+      if (!isLudusFighterKey(campaign, fighterKey)) continue;
+      // Wave 39 H1: ridicule-bout victims (`ally_bout_*` units) are stage
+      // props, never house fighters in the arena ledgers.
+      if (fighterKey.startsWith('ally:bout_') || unit.id.startsWith('ally_bout_')) continue;
       arenaFighters.push({
         fighterKey,
         unitId: unit.id,

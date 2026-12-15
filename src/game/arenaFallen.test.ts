@@ -4,10 +4,14 @@ import {
   ARENA_FALLEN_FERVOR_CAP,
   ARENA_FALLEN_LIMIT,
   arenaFallenFervor,
+  arenaFallenKeySet,
   arenaWallOfNames,
   normalizeArenaFallen,
+  pruneFallenFighterState,
   recordArenaFallen,
 } from './arenaFallen';
+import { recordArenaCareers } from './arenaHonour';
+import { applyArenaWounds, planArenaWounds } from './arenaWounds';
 import { createInitialCampaign, applyCombatOutcome } from './strategyEngine';
 import { createCombatEncounter, buildCombatOutcome } from './combatEngine';
 import { createCrowd } from './crowdMoodEngine';
@@ -216,4 +220,174 @@ test('a fallen house fighter is carved on the wall by applyCombatOutcome; legacy
   delete legacy.arenaFighters;
   const legacySettled = applyCombatOutcome(campaign, legacy as never);
   assert.equal(legacySettled.arenaFallen, undefined);
+});
+
+test('arenaFallenKeySet reads the carved fighter keys', () => {
+  assert.deepEqual([...arenaFallenKeySet(baseCampaign())], []);
+  const set = arenaFallenKeySet({
+    ...baseCampaign(),
+    arenaFallen: [fall(), fall({ fighterKey: 'slave:s1', name: 'Daga' })],
+  });
+  assert.deepEqual([...set].sort(), [PET_KEY, 'slave:s1'].sort());
+});
+
+test('a fresh fall releases the fighter gear (+ hybrid twin), wounds and training marker after the wall snapshot', () => {
+  const otherKey = 'slave:s1';
+  const campaign: CampaignState = {
+    ...baseCampaign(5),
+    arenaWeaponLoadouts: {
+      [PET_KEY]: 'diaper_of_shame',
+      [`hybrid:${PET}`]: 'rubber_chicken',
+      [otherKey]: 'gladius',
+    },
+    arenaTraining: { [PET_KEY]: 4, [otherKey]: 3 },
+    arenaCareers: {
+      [PET_KEY]: career({ bouts: 4, wins: 2, bestStreak: 2 }),
+      [otherKey]: career({ fighterKey: otherKey, name: 'Daga', bouts: 1, wins: 1, bestStreak: 1 }),
+    },
+    arenaWounds: [
+      { woundId: 'rib_wrap', fighterKey: PET_KEY, fighterName: 'Brutus', gainedCycle: 4, healOnCycle: 9 },
+      {
+        woundId: 'split_brow',
+        fighterKey: `hybrid:${PET}`,
+        fighterName: 'Brutus',
+        gainedCycle: 4,
+        healOnCycle: 7,
+      },
+      { woundId: 'black_eye', fighterKey: otherKey, fighterName: 'Daga', gainedCycle: 4, healOnCycle: 6 },
+    ],
+  };
+  const outcome = {
+    victory: false,
+    arenaFighters: [{ fighterKey: PET_KEY, unitId: `pet_${PET}`, name: 'Brutus', survived: false }],
+  } as never;
+  const next = recordArenaFallen(campaign, outcome);
+  assert.notEqual(next, campaign);
+  // The wall snapshot is read BEFORE pruning: the Shamed comes from the rig
+  // that is about to be stripped.
+  assert.deepEqual(next.arenaFallen, [
+    {
+      fighterKey: PET_KEY,
+      name: 'Brutus',
+      byname: 'the Shamed',
+      wins: 2,
+      bouts: 4,
+      bestStreak: 2,
+      fellCycle: 5,
+    },
+  ]);
+  assert.deepEqual(next.arenaWeaponLoadouts, { [otherKey]: 'gladius' }, 'fallen beast loadout and hybrid twin removed');
+  assert.equal(next.arenaWeaponLoadouts?.[PET_KEY], undefined);
+  assert.equal(next.arenaWeaponLoadouts?.[`hybrid:${PET}`], undefined);
+  assert.deepEqual(next.arenaTraining, { [otherKey]: 3 }, 'fallen training marker removed');
+  assert.deepEqual(
+    next.arenaWounds?.map((wound) => `${wound.fighterKey}:${wound.woundId}`),
+    [`${otherKey}:black_eye`],
+    'every wound row of the fallen fighter is removed, other fighters keep theirs'
+  );
+  assert.deepEqual(next.arenaCareers?.[PET_KEY], campaign.arenaCareers?.[PET_KEY], 'career kept');
+  assert.deepEqual(next.arenaCareers?.[otherKey], campaign.arenaCareers?.[otherKey], 'other career kept');
+  assert.equal(campaign.arenaWeaponLoadouts?.[PET_KEY], 'diaper_of_shame', 'input campaign untouched');
+
+  // Repeat settlement is a no-op: same reference, wall and state unchanged.
+  assert.equal(recordArenaFallen(next, outcome), next);
+  // Legacy outcomes without an arenaFighters report keep the same reference.
+  assert.equal(recordArenaFallen(campaign, { victory: false } as never), campaign);
+  // Pruning with no matches keeps the same reference.
+  assert.equal(pruneFallenFighterState(campaign, []), campaign);
+  assert.equal(pruneFallenFighterState(campaign, ['slave:ghost']), campaign);
+});
+
+test('normalizeArenaFallen skips corrupt leading rows instead of letting them evict valid names', () => {
+  const raw: unknown[] = [];
+  for (let i = 0; i < ARENA_FALLEN_LIMIT * 2 + 5; i += 1) raw.push(null, 'bad', { fighterKey: '' });
+  for (let i = 0; i < ARENA_FALLEN_LIMIT + 5; i += 1) {
+    raw.push(fall({ fighterKey: `slave:valid${i}`, name: `Valid ${i}` }));
+  }
+  const normalized = normalizeArenaFallen(raw);
+  assert.equal(normalized.length, ARENA_FALLEN_LIMIT);
+  assert.equal(normalized[0].fighterKey, 'slave:valid0', 'the first valid name survives corrupt leading rows');
+  assert.equal(normalized[ARENA_FALLEN_LIMIT - 1].fighterKey, `slave:valid${ARENA_FALLEN_LIMIT - 1}`);
+});
+
+test('ridicule-bout victims (ally:bout_*) never enter careers, the wall or wounds', () => {
+  const campaign = baseCampaign(5);
+  const victimKey = 'ally:bout_inmate_1';
+  const victimReport = {
+    fighterKey: victimKey,
+    unitId: 'ally_bout_inmate_1',
+    name: 'Asylum Inmate',
+    survived: false,
+  };
+  const lostCard = { victory: false, arenaFighters: [victimReport] } as never;
+  assert.equal(recordArenaCareers(campaign, lostCard), campaign, 'no career for a ridicule victim');
+  assert.equal(recordArenaFallen(campaign, lostCard), campaign, 'no wall name for a ridicule victim');
+  assert.equal(applyArenaWounds(campaign, lostCard), campaign, 'no wound for a lost ridicule victim');
+  assert.deepEqual(
+    planArenaWounds(campaign, [{ ...victimReport, survived: true }], true),
+    [],
+    'a surviving ridicule victim is never wounded by the arena engine'
+  );
+  // A defensive guard also catches a report keyed by the fighter key with no
+  // matching unit id prefix.
+  assert.equal(
+    recordArenaCareers(campaign, {
+      victory: false,
+      arenaFighters: [{ fighterKey: victimKey, unitId: 'x', name: 'Victim', survived: false }],
+    } as never),
+    campaign
+  );
+  assert.equal(
+    recordArenaFallen(campaign, {
+      victory: false,
+      arenaFighters: [{ fighterKey: victimKey, unitId: 'x', name: 'Victim', survived: false }],
+    } as never),
+    campaign
+  );
+
+  // With a real active-beast fall on the same lost card, only the beast is carved.
+  const beastReport = {
+    fighterKey: PET_KEY,
+    unitId: `pet_${PET}`,
+    name: 'Brutus',
+    survived: false,
+  };
+  const mixed = { victory: false, arenaFighters: [victimReport, beastReport] } as never;
+  const withCareer = recordArenaCareers(campaign, mixed);
+  assert.deepEqual(Object.keys(withCareer.arenaCareers ?? {}), [PET_KEY]);
+  const withWall = recordArenaFallen(withCareer, mixed);
+  assert.deepEqual((withWall.arenaFallen ?? []).map((entry) => entry.fighterKey), [PET_KEY]);
+  assert.equal(withWall.arenaWounds, undefined, 'no wound rows were added for either fighter on a loss');
+});
+
+test('buildCombatOutcome leaves ally_bout_* ridicule units out of the arena fighter report', () => {
+  const campaign = baseCampaign(3);
+  const combat = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
+  const template = combat.units.find((unit) => unit.faction === 'player');
+  assert.ok(template, 'fixture: the arena encounter fields a player unit');
+  const units = combat.units.map((unit) =>
+    unit.faction === 'player' ? { ...unit, hp: 0 } : unit
+  );
+  units.push({
+    ...template,
+    id: 'ally_bout_inmate_1',
+    name: 'Asylum Inmate',
+    hp: 0,
+  });
+  const outcome = buildCombatOutcome({ ...combat, phase: 'defeat', units }, campaign);
+  assert.ok((outcome.arenaFighters?.length ?? 0) > 0, 'the real beast is still reported');
+  assert.equal(
+    outcome.arenaFighters?.some((report) => report.fighterKey.startsWith('ally:bout_')),
+    false,
+    'ridicule victims are not house fighters on the outcome'
+  );
+  assert.ok(
+    outcome.arenaFighters?.some((report) => report.fighterKey === PET_KEY && report.survived === false),
+    'the real fallen beast is reported'
+  );
+  const settled = applyCombatOutcome(campaign, outcome);
+  assert.equal(JSON.stringify(settled.arenaCareers ?? {}).includes('ally:bout_'), false);
+  assert.equal(JSON.stringify(settled.arenaFallen ?? []).includes('ally:bout_'), false);
+  assert.equal(JSON.stringify(settled.arenaWounds ?? []).includes('ally:bout_'), false);
+  assert.ok(settled.arenaFallen?.some((entry) => entry.fighterKey === PET_KEY), 'the beast is carved');
 });

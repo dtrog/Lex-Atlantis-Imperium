@@ -118,7 +118,8 @@ function finiteNonNegative(value: unknown, fallback = 0): number {
 export function normalizeArenaRivals(value: unknown): Record<string, ArenaRivalRecord> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const out: Record<string, ArenaRivalRecord> = {};
-  for (const [key, raw] of Object.entries(value as Record<string, unknown>).slice(0, ARENA_RIVAL_LIMIT)) {
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (Object.keys(out).length >= ARENA_RIVAL_LIMIT) break;
     if (!raw || typeof raw !== 'object') continue;
     const entry = raw as Partial<ArenaRivalRecord>;
     const foeKey =

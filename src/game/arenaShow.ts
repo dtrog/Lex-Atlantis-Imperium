@@ -32,7 +32,7 @@ import type {
   ElementType,
   ElementalPrime,
 } from './types';
-import { resolveElementalCombo } from './combatEngine';
+import { applyArenaRivalBoons, resolveElementalCombo } from './combatEngine';
 import { COMBAT_ABILITIES } from './data';
 import { WAGER_LIMITS } from './arenaWager';
 import { hashString } from './beastLabEngine';
@@ -641,10 +641,14 @@ function primeForElement(element: ElementType): ElementalPrime | undefined {
  * refuses cards that already have a runtime, a non-player phase, or a side
  * with no living unit.
  */
-export function startArenaShow(combat: CombatState, _campaign: CampaignState): CombatState {
+export function startArenaShow(combat: CombatState, campaign: CampaignState): CombatState {
   if (!combat || typeof combat !== 'object') return combat;
   if (combat.arenaShow) return combat;
   if (combat.phase !== 'player') return combat;
+
+  // Wave 39 — rival byname boons are applied here, after branding transforms,
+  // so the boon belongs to the name the rival actually fights under.
+  combat = applyArenaRivalBoons(combat, campaign);
 
   const rawUnits = Array.isArray(combat.units)
     ? combat.units.filter((u): u is CombatUnit => Boolean(u && typeof u === 'object'))
@@ -699,7 +703,7 @@ export function startArenaShow(combat: CombatState, _campaign: CampaignState): C
 
   const fighters: Record<string, ArenaShowFighterState> = {};
   for (const unit of units) {
-    if (isLiving(unit)) fighters[unit.id] = buildArenaShowFighterState(unit, _campaign);
+    if (isLiving(unit)) fighters[unit.id] = buildArenaShowFighterState(unit, campaign);
   }
 
   const hazards: ArenaShowHazard[] = [];

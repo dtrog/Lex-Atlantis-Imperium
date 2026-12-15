@@ -18,6 +18,7 @@ import {
 } from './arenaFoes';
 import { createInitialCampaign, applyCombatOutcome } from './strategyEngine';
 import { createCombatEncounter, buildCombatOutcome } from './combatEngine';
+import { startArenaShow } from './arenaShow';
 import type { ArenaRivalRecord, CampaignState } from './types';
 
 const PROFILE = {
@@ -277,7 +278,14 @@ test('rival bynames apply their boon to the enemy units of the next arena encoun
       }),
     },
   };
-  const combat = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
+  // Wave 39 — rival boons are applied once at startArenaShow, after branding.
+  const rawCombat = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
+  assert.equal(
+    rawCombat.units.find((u) => u.name === MURMILLO)!.attack,
+    plainMurmillo.attack,
+    'the encounter catalog carries no boon before the show starts'
+  );
+  const combat = startArenaShow(rawCombat, campaign);
   const enemies = new Map(
     combat.units.filter((u) => u.faction === 'enemy').map((u) => [u.name, u] as const)
   );
@@ -328,4 +336,25 @@ test('the settled arena outcome reports its foes and records a beaten rival', ()
   delete legacy.arenaFoes;
   const legacySettled = applyCombatOutcome(baseCampaign(3), legacy as never);
   assert.equal(legacySettled.arenaRivals, undefined);
+});
+
+test('normalizeArenaRivals validates before capping: corrupt leading rows never evict valid rivals', () => {
+  const raw: Record<string, unknown> = {};
+  for (let i = 0; i < 100; i += 1) raw[`bad${i}`] = i % 2 === 0 ? null : 42;
+  for (let i = 0; i < 70; i += 1) {
+    raw[`foe:valid-${i}`] = {
+      foeKey: `foe:valid-${i}`,
+      name: `Rival ${i}`,
+      bouts: 2,
+      wins: 1,
+      losses: 1,
+      currentStreak: 0,
+      bestStreak: 1,
+      lastBoutCycle: 1,
+    };
+  }
+  const normalized = normalizeArenaRivals(raw);
+  assert.equal(Object.keys(normalized).length, 64);
+  assert.equal(normalized['foe:valid-0']?.name, 'Rival 0', 'the first valid rival survives corrupt leading rows');
+  assert.equal(normalized['foe:valid-64'], undefined, 'valid entries still cap at 64');
 });

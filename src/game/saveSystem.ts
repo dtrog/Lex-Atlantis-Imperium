@@ -10,6 +10,7 @@ import { normalizeArenaCareers } from './arenaHonour';
 import { normalizeArenaRivals } from './arenaFoes';
 import { normalizeArenaTraining } from './arenaTraining';
 import { normalizeArenaFallen } from './arenaFallen';
+import { normalizeArenaWeaponLoadouts } from './arenaGear';
 import { normalizeLivingWorld } from './livingWorld/model';
 import { INITIAL_NATIONS, RESOURCE_META } from './data';
 import { DAMNATIO_MAX_RECORDS } from './damnatioEngine';
@@ -1024,7 +1025,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
     return value;
   },
   arenaArmory: (value) => stringArray(value),
-  arenaWeaponLoadouts: (value) => (isRawRecord(value) ? value : {}),
+  arenaWeaponLoadouts: (value) => normalizeArenaWeaponLoadouts(value),
   arenaWounds: (value) => normalizeArenaWounds(value),
   arenaCareers: (value) => normalizeArenaCareers(value),
   arenaRivals: (value) => normalizeArenaRivals(value),

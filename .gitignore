@@ -10,3 +10,20 @@ coverage/
 
 # EGM review working artifacts (not shipped)
 goldfish_review_report.md
+.agent-teams/living-arena-sprint/team.json
+.agent-teams/living-arena-sprint/team.json
+.agent-teams/living-arena-sprint/inbox/captain.jsonl
+.agent-teams/living-arena-sprint/inbox/designer.jsonl
+.agent-teams/governance-roadmap/team.json
+.agent-teams/lex-atlantis-continue/team.json
+.agent-teams/lex-atlantis-continue/inbox/captain.jsonl
+.agent-teams/lex-atlantis-continue/inbox/feature-engineer.jsonl
+.agent-teams/living-arena-sprint/team.json
+.agent-teams/living-arena-sprint/inbox/captain.jsonl
+.agent-teams/living-arena-sprint/inbox/designer.jsonl
+.agent-teams/living-arena-sprint/inbox/integrator.jsonl
+.agent-teams/living-arena-wave39/team.json
+.agent-teams/ludi-cursus-sprint/team.json
+docs/plans/living-arena/41-arena-refresh.md
+docs/plans/living-arena/42-wave39-clean-sand.md
+docs/plans/living-arena/43-candidate-ludus-roll-call.md

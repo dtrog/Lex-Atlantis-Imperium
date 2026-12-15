@@ -106,7 +106,8 @@ function finiteNonNegative(value: unknown, fallback = 0): number {
 export function normalizeArenaCareers(value: unknown): Record<string, ArenaCareer> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const out: Record<string, ArenaCareer> = {};
-  for (const [key, raw] of Object.entries(value as Record<string, unknown>).slice(0, ARENA_CAREER_LIMIT)) {
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (Object.keys(out).length >= ARENA_CAREER_LIMIT) break;
     if (!raw || typeof raw !== 'object') continue;
     const entry = raw as Partial<ArenaCareer>;
     const fighterKey = typeof entry.fighterKey === 'string' && entry.fighterKey ? entry.fighterKey : key;
@@ -148,6 +149,9 @@ export function recordArenaCareers(campaign: CampaignState, outcome: CombatOutco
   let changed = false;
   for (const report of outcome.arenaFighters) {
     if (!report || typeof report.fighterKey !== 'string' || !report.fighterKey) continue;
+    // Ridicule-bout victims are stage props, never house careers.
+    if (report.fighterKey.startsWith('ally:bout_')) continue;
+    if (typeof report.unitId === 'string' && report.unitId.startsWith('ally_bout_')) continue;
     if (seen.has(report.fighterKey)) continue;
     seen.add(report.fighterKey);
     const prev: ArenaCareer = careers[report.fighterKey] ?? {

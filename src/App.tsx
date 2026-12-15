@@ -247,7 +247,7 @@ import {
   recordArenaCallingSpectacle,
 } from './game/arenaCallings';
 import { applySubjectPsychologyToEncounter, performOfficePractice } from './game/officePractices';
-import { buyArenaWeapon, equipArenaWeapon, isHybridBeast } from './game/arenaGear';
+import { buyArenaWeapon, equipArenaWeapon, unequipArenaWeapon, isHybridBeast } from './game/arenaGear';
 import { treatArenaWounds } from './game/arenaWounds';
 import { trainArenaFighter } from './game/arenaTraining';
 import { enrollInMadchen } from './game/madchenEngine';
@@ -3008,6 +3008,14 @@ export default function App() {
               setCampaign((prev) => {
                 const res = equipArenaWeapon(prev, loadoutKey, weaponId as ArenaWeaponId);
                 if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onUnequipArenaWeapon={(loadoutKey) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = unequipArenaWeapon(prev, loadoutKey);
+                showToast(res.message);
                 return res.state;
               });
             }}

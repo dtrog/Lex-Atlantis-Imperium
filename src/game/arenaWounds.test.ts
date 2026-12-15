@@ -242,3 +242,16 @@ test('a arena victory outcome carries the fighters and applyCombatOutcome leaves
   for (let i = 0; i < 8; i += 1) cycled = advanceGlobalCycle(cycled);
   assert.equal((cycled.arenaWounds ?? []).length, 0, 'the wound heals over the cycles');
 });
+
+test('normalizeArenaWounds validates before capping: corrupt leading rows never evict valid wounds', () => {
+  const raw: unknown[] = [];
+  for (let i = 0; i < 100; i += 1) raw.push(null, 42, { ...wound(), woundId: 'bogus' }, { ...wound(), fighterKey: '' });
+  for (let i = 0; i < 70; i += 1) {
+    raw.push(wound({ fighterKey: `slave:valid${i}`, fighterName: `Valid ${i}` }));
+  }
+  const normalized = normalizeArenaWounds(raw);
+  assert.equal(normalized.length, 64);
+  assert.equal(normalized[0].fighterKey, 'slave:valid0', 'the first valid wound survives corrupt leading rows');
+  assert.equal(normalized[63].fighterKey, 'slave:valid63');
+  assert.equal(normalized.some((entry) => entry.fighterKey === 'slave:valid64'), false);
+});

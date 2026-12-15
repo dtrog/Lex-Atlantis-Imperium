@@ -80,9 +80,8 @@ import { pendingRemains, canTendTheDead } from '../game/undertakerEngine';
 import { UNDERTAKER_WAGE, spouseToleratesUndertaking } from '../game/undertakerLifeEngine';
 import { warProfessionals } from '../game/warProfessionEngine';
 import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from '../game/madchenEngine';
-import { ARENA_WEAPONS, arenaWeaponForFighter, isHybridBeast } from '../game/arenaGear';
+import { ARENA_WEAPONS, isHybridBeast } from '../game/arenaGear';
 import {
-  activeArenaWounds,
   arenaWoundEffectLabel,
   getArenaWound,
   remainingWoundCycles,
@@ -94,7 +93,8 @@ import {
 } from '../game/arenaHonour';
 import { arenaRivalBoard } from '../game/arenaFoes';
 import { arenaTrainingOptions } from '../game/arenaTraining';
-import { arenaFallenFervor } from '../game/arenaFallen';
+import { arenaFallenFervor, arenaFallenKeySet } from '../game/arenaFallen';
+import { arenaLedger } from '../game/arenaLedger';
 import { getArenaCircuitRank, nextCircuitRank } from '../game/arenaCircuitEngine';
 import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
@@ -281,6 +281,7 @@ interface PolityViewProps {
   ) => void;
   onBuyArenaWeapon: (weaponId: string) => void;
   onEquipArenaWeapon: (loadoutKey: string, weaponId: string) => void;
+  onUnequipArenaWeapon: (loadoutKey: string) => void;
   onTreatArenaWounds: (fighterKey: string) => void;
   onTrainArenaFighter: (fighterKey: string) => void;
   onEnrollMadchen: (heirId: string) => void;
@@ -456,6 +457,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onTakeUpWarProfession,
   onBuyArenaWeapon,
   onEquipArenaWeapon,
+  onUnequipArenaWeapon,
   onTreatArenaWounds,
   onTrainArenaFighter,
   onEnrollMadchen,
@@ -5261,36 +5263,93 @@ export const PolityView: React.FC<PolityViewProps> = ({
               <div className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
                 Arena Armory — Spectacle &amp; Humiliation Gear
               </div>
+              {/* Wave 39 — The Ludus Roll-Call: one living roster, one line per fighter. */}
+              {(() => {
+                const ledger = arenaLedger(campaign);
+                return (
+                  <div
+                    data-testid="arena-roll-call"
+                    className="rounded border border-[#3B322B] bg-[#0D0B10] px-2 py-1.5 space-y-1"
+                  >
+                    <span className="font-mono-num text-[9px] uppercase tracking-widest text-[#C89B54]">
+                      The Ludus Roll-Call — every fighter, one line
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {ledger.map((entry) => (
+                        <span
+                          key={entry.fighterKey}
+                          data-testid={`arena-rollcall-${entry.fighterKey}`}
+                          title={entry.title?.description ?? 'No byname yet.'}
+                          className="inline-flex flex-wrap items-center gap-1 rounded border border-[#3B322B] bg-[#121016] px-1.5 py-0.5 font-mono-num text-[9px] text-[#C6BAA6]"
+                        >
+                          <strong className="text-[#F5DBA0]">{entry.name}</strong>
+                          {entry.title ? (
+                            <>
+                              <span className="italic text-[#C89B54]">· {entry.title.label}</span>
+                              <span className="text-[#9FC9A6]">· {arenaEpithetBoonLabel(entry.boon)}</span>
+                            </>
+                          ) : (
+                            <span className="text-[#8E8476]">· no byname yet</span>
+                          )}
+                          <span className="text-[#8E8476]">
+                            · {entry.weapon ? entry.weapon.name : 'bare'}
+                          </span>
+                          {entry.wounds.map((wound) => {
+                            const def = getArenaWound(wound.woundId);
+                            const cycles = remainingWoundCycles(campaign, wound);
+                            return (
+                              <span
+                                key={`${wound.woundId}-${wound.gainedCycle}`}
+                                className="text-[#E7B0B0]"
+                              >
+                                · {def?.name ?? wound.woundId} ({cycles} cycle
+                                {cycles === 1 ? '' : 's'})
+                              </span>
+                            );
+                          })}
+                          <span className="text-[#8E8476]">
+                            · Lv {entry.level} · {entry.xp}/{entry.nextLevelXp} XP
+                          </span>
+                          <span className="text-[#8E8476]">
+                            · {entry.career?.wins ?? 0}W/{entry.career?.bouts ?? 0}B
+                          </span>
+                          {entry.trainedThisCycle && (
+                            <span className="text-[#A9B98A]">· trained this cycle</span>
+                          )}
+                        </span>
+                      ))}
+                      {ledger.length === 0 && (
+                        <span className="font-mono-num text-[9px] text-[#8E8476]">
+                          The Ludus stands empty. Take a beast, a consort, an heir or a slave to the sand.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
               <div className="flex flex-wrap gap-1.5">
                 {(() => {
-                  const beastName = campaign.pets.find((p) => p.id === campaign.activePetId)?.name;
-                  const equipOptions = [
-                    ...(campaign.activePetId
-                      ? [{ key: `beast:${campaign.activePetId}`, label: `Beast: ${beastName ?? campaign.activePetId}` }]
-                      : []),
-                    ...(campaign.dynasty.spouseAgentId && campaign.dynasty.spouseName
-                      ? [
-                          {
-                            key: `spouse:${campaign.dynasty.spouseAgentId}`,
-                            label: `Consort: ${campaign.dynasty.spouseName}`,
-                          },
-                        ]
-                      : []),
-                    ...campaign.dynasty.heirs.map((h) => ({ key: `child:${h.id}`, label: `Heir: ${h.name}` })),
-                    ...campaign.slaves.map((s) => ({ key: `slave:${s.id}`, label: `Slave: ${s.name}` })),
-                  ];
-                  const equipOptionsWithGear = equipOptions.map((option) => {
-                    const separator = option.key.indexOf(':');
-                    const kind = option.key.slice(0, separator);
-                    const id = option.key.slice(separator + 1);
-                    const fitted = arenaWeaponForFighter(campaign, kind, id);
-                    return fitted
-                      ? { ...option, label: `${option.label} — ${fitted.name}` }
-                      : option;
+                  const equipOptions = arenaLedger(campaign).map((entry) => {
+                    const prefix =
+                      entry.kind === 'beast'
+                        ? 'Beast'
+                        : entry.kind === 'spouse'
+                          ? 'Consort'
+                          : entry.kind === 'child'
+                            ? 'Heir'
+                            : 'Slave';
+                    const base = `${prefix}: ${entry.name}`;
+                    return {
+                      key: entry.fighterKey,
+                      label: entry.weapon ? `${base} — ${entry.weapon.name}` : base,
+                    };
                   });
                   return ARENA_WEAPONS.map((w) => {
                     const owned = (campaign.arenaArmory ?? []).includes(w.id);
-                    const target = arenaEquipTargets[w.id] ?? equipOptions[0]?.key ?? '';
+                    const remembered = arenaEquipTargets[w.id] ?? '';
+                    const target = equipOptions.some((option) => option.key === remembered)
+                      ? remembered
+                      : equipOptions[0]?.key ?? '';
                     return (
                       <div key={w.id} className="flex flex-wrap items-center gap-1">
                         <button
@@ -5316,7 +5375,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                               aria-label={`Fighter to equip with ${w.name}`}
                               className="max-w-[150px] rounded border border-[#4A3E33] bg-[#0D0B10] px-1 py-1 text-[9px] text-[#C6BAA6]"
                             >
-                              {equipOptionsWithGear.map((option) => (
+                              {equipOptions.map((option) => (
                                 <option key={option.key} value={option.key}>
                                   {option.label}
                                 </option>
@@ -5337,49 +5396,47 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 })()}
               </div>
               {/* Wave 28 — what is fitted to whom, so the armory shows its work. */}
-              <div
-                data-testid="arena-armory-fitted"
-                className="rounded border border-[#2F2822] bg-[#0D0B10] px-2 py-1.5 space-y-1"
-              >
-                <span className="font-mono-num text-[9px] uppercase tracking-widest text-[#8E8476]">
-                  Currently fitted
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {Object.entries(campaign.arenaWeaponLoadouts ?? {}).map(([key, weaponId]) => {
-                    const gear = ARENA_WEAPONS.find((w) => w.id === weaponId);
-                    const [kind, ...rest] = key.split(':');
-                    const id = rest.join(':');
-                    const owner =
-                      kind === 'beast'
-                        ? campaign.pets.find((p) => p.id === id)?.name ?? id
-                        : kind === 'child'
-                          ? campaign.dynasty.heirs.find((h) => h.id === id)?.name ?? id
-                          : kind === 'spouse'
-                            ? campaign.dynasty.spouseName ?? id
-                            : kind === 'slave'
-                              ? campaign.slaves.find((s) => s.id === id)?.name ?? id
-                              : id;
-                    return (
-                      <span
-                        key={key}
-                        data-testid={`arena-fitted-${key}`}
-                        className="inline-flex items-center gap-1 rounded border border-[#3B322B] bg-[#121016] px-1.5 py-0.5 font-mono-num text-[9px] text-[#C6BAA6]"
-                      >
-                        <strong className="text-[#F5DBA0]">{owner}</strong>
-                        <span className="text-[#8E8476]">· {gear?.name ?? weaponId}</span>
-                      </span>
-                    );
-                  })}
-                  {Object.keys(campaign.arenaWeaponLoadouts ?? {}).length === 0 && (
-                    <span className="font-mono-num text-[9px] text-[#8E8476]">
-                      No arena gear fitted yet.
-                    </span>
-                  )}
-                </div>
-              </div>
-              {/* Wave 30 — active wounds and the Medicus. */}
               {(() => {
-                const activeWounds = activeArenaWounds(campaign);
+                const fitted = arenaLedger(campaign).filter((entry) => entry.weapon);
+                return (
+                  <div
+                    data-testid="arena-armory-fitted"
+                    className="rounded border border-[#2F2822] bg-[#0D0B10] px-2 py-1.5 space-y-1"
+                  >
+                    <span className="font-mono-num text-[9px] uppercase tracking-widest text-[#8E8476]">
+                      Currently fitted
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {fitted.map((entry) => (
+                        <span
+                          key={entry.fighterKey}
+                          data-testid={`arena-fitted-${entry.fighterKey}`}
+                          className="inline-flex items-center gap-1 rounded border border-[#3B322B] bg-[#121016] px-1.5 py-0.5 font-mono-num text-[9px] text-[#C6BAA6]"
+                        >
+                          <strong className="text-[#F5DBA0]">{entry.name}</strong>
+                          <span className="text-[#8E8476]">· {entry.weapon?.name}</span>
+                          <button
+                            type="button"
+                            data-testid={`arena-unequip-${entry.fighterKey}`}
+                            onClick={() => onUnequipArenaWeapon(entry.fighterKey)}
+                            className="px-1 py-0.5 rounded border border-[#5A4632] bg-[#1A1410] text-[8px] font-display uppercase text-[#D8B06A] hover:border-[#C89B54]"
+                          >
+                            Strip
+                          </button>
+                        </span>
+                      ))}
+                      {fitted.length === 0 && (
+                        <span className="font-mono-num text-[9px] text-[#8E8476]">
+                          No arena gear fitted yet.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+              {/* Wave 30 — active wounds and the Medicus (living roster only). */}
+              {(() => {
+                const living = arenaLedger(campaign);
                 return (
                   <div
                     data-testid="arena-wound-list"
@@ -5389,36 +5446,36 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       Wounds &amp; the Medicus
                     </span>
                     <div className="flex flex-wrap gap-1.5">
-                      {activeWounds.map((wound) => {
-                        const def = getArenaWound(wound.woundId);
-                        const sameFighter = activeWounds.filter(
-                          (other) => other.fighterKey === wound.fighterKey
-                        ).length;
-                        const cycles = remainingWoundCycles(campaign, wound);
-                        return (
-                          <span
-                            key={`${wound.fighterKey}-${wound.gainedCycle}-${wound.woundId}`}
-                            data-testid={`arena-wound-${wound.fighterKey}-${wound.woundId}`}
-                            className="inline-flex items-center gap-1 rounded border border-[#5A2E2E] bg-[#1A1012] px-1.5 py-0.5 font-mono-num text-[9px] text-[#E7B0B0]"
-                          >
-                            <strong className="text-[#F5DBA0]">{wound.fighterName}</strong>
-                            <span>
-                              · {def?.name ?? wound.woundId}
-                              {def ? ` (${arenaWoundEffectLabel(def)})` : ''} · heals in {cycles}{' '}
-                              cycle{cycles === 1 ? '' : 's'}
-                            </span>
-                            <button
-                              type="button"
-                              data-testid={`arena-treat-${wound.fighterKey}-${wound.woundId}`}
-                              onClick={() => onTreatArenaWounds(wound.fighterKey)}
-                              className="px-1 py-0.5 rounded border border-[#7C5A34] bg-[#241A10] text-[8px] font-display uppercase text-[#E0B04E] hover:border-[#C89B54]"
+                      {living.flatMap((entry) =>
+                        entry.wounds.map((wound) => {
+                          const def = getArenaWound(wound.woundId);
+                          const sameFighter = entry.wounds.length;
+                          const cycles = remainingWoundCycles(campaign, wound);
+                          return (
+                            <span
+                              key={`${wound.fighterKey}-${wound.gainedCycle}-${wound.woundId}`}
+                              data-testid={`arena-wound-${wound.fighterKey}-${wound.woundId}`}
+                              className="inline-flex items-center gap-1 rounded border border-[#5A2E2E] bg-[#1A1012] px-1.5 py-0.5 font-mono-num text-[9px] text-[#E7B0B0]"
                             >
-                              Medicus · {sameFighter * 30} DA
-                            </button>
-                          </span>
-                        );
-                      })}
-                      {activeWounds.length === 0 && (
+                              <strong className="text-[#F5DBA0]">{wound.fighterName}</strong>
+                              <span>
+                                · {def?.name ?? wound.woundId}
+                                {def ? ` (${arenaWoundEffectLabel(def)})` : ''} · heals in {cycles}{' '}
+                                cycle{cycles === 1 ? '' : 's'}
+                              </span>
+                              <button
+                                type="button"
+                                data-testid={`arena-treat-${wound.fighterKey}-${wound.woundId}`}
+                                onClick={() => onTreatArenaWounds(wound.fighterKey)}
+                                className="px-1 py-0.5 rounded border border-[#7C5A34] bg-[#241A10] text-[8px] font-display uppercase text-[#E0B04E] hover:border-[#C89B54]"
+                              >
+                                Medicus · {sameFighter * 30} DA
+                              </button>
+                            </span>
+                          );
+                        })
+                      )}
+                      {living.every((entry) => entry.wounds.length === 0) && (
                         <span className="font-mono-num text-[9px] text-[#8E8476]">
                           No active wounds. The sand has been kind.
                         </span>
@@ -5430,6 +5487,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
               {/* Wave 33 — the Roll of Honour: arena careers & epithets. */}
               {(() => {
                 const board = arenaLegendBoard(campaign);
+                const fallenKeys = arenaFallenKeySet(campaign);
+                const fallenByKey = new Map(
+                  (campaign.arenaFallen ?? []).map((entry) => [entry.fighterKey, entry])
+                );
                 return (
                   <div
                     data-testid="arena-roll-of-honour"
@@ -5439,28 +5500,48 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       Roll of Honour — Arena Careers
                     </span>
                     <div className="flex flex-wrap gap-1.5">
-                      {board.map(({ career, title }) => (
-                        <span
-                          key={career.fighterKey}
-                          data-testid={`arena-career-${career.fighterKey}`}
-                          title={title?.description ?? 'No epithet yet.'}
-                          className="inline-flex items-center gap-1 rounded border border-[#3B322B] bg-[#121016] px-1.5 py-0.5 font-mono-num text-[9px] text-[#C6BAA6]"
-                        >
-                          <strong className="text-[#F5DBA0]">{career.name}</strong>
-                          {title && <span className="italic text-[#C89B54]">· {title.label}</span>}
-                          {title && (
-                            <span
-                              data-testid={`arena-boon-${career.fighterKey}`}
-                              className="text-[#9FC9A6]"
-                            >
-                              · {arenaEpithetBoonLabel(arenaEpithetBoonForKey(campaign, career.fighterKey))}
+                      {board.map(({ career, title }) => {
+                        const fallen = fallenKeys.has(career.fighterKey);
+                        const snapshotByname = fallen
+                          ? fallenByKey.get(career.fighterKey)?.byname ?? null
+                          : null;
+                        const byname = fallen ? snapshotByname : title?.label ?? null;
+                        return (
+                          <span
+                            key={career.fighterKey}
+                            data-testid={`arena-career-${career.fighterKey}`}
+                            title={fallen ? 'Fallen on the sand.' : title?.description ?? 'No epithet yet.'}
+                            className="inline-flex items-center gap-1 rounded border border-[#3B322B] bg-[#121016] px-1.5 py-0.5 font-mono-num text-[9px] text-[#C6BAA6]"
+                          >
+                            <strong className="text-[#F5DBA0]">{career.name}</strong>
+                            {fallen && <span className="text-[#B8A7C9]">†</span>}
+                            {byname && <span className="italic text-[#C89B54]">· {byname}</span>}
+                            {fallen ? (
+                              <span
+                                data-testid={`arena-career-fallen-${career.fighterKey}`}
+                                className="text-[#B8A7C9]"
+                              >
+                                · fallen
+                              </span>
+                            ) : (
+                              title && (
+                                <span
+                                  data-testid={`arena-boon-${career.fighterKey}`}
+                                  className="text-[#9FC9A6]"
+                                >
+                                  ·{' '}
+                                  {arenaEpithetBoonLabel(
+                                    arenaEpithetBoonForKey(campaign, career.fighterKey)
+                                  )}
+                                </span>
+                              )
+                            )}
+                            <span className="text-[#8E8476]">
+                              · {career.wins}W/{career.bouts}B · best streak {career.bestStreak}
                             </span>
-                          )}
-                          <span className="text-[#8E8476]">
-                            · {career.wins}W/{career.bouts}B · best streak {career.bestStreak}
                           </span>
-                        </span>
-                      ))}
+                        );
+                      })}
                       {board.length === 0 && (
                         <span className="font-mono-num text-[9px] text-[#8E8476]">
                           No bouts recorded. The sand is waiting.

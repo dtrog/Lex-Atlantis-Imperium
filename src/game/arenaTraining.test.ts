@@ -236,3 +236,65 @@ test('normalizeArenaTraining drops corrupt entries, floors values and caps the m
   for (let i = 0; i < 100; i += 1) big[`beast:b${i}`] = i;
   assert.equal(Object.keys(normalizeArenaTraining(big)).length, ARENA_TRAINING_LIMIT);
 });
+
+test('normalizeArenaTraining skips corrupt leading rows instead of evicting valid entries behind them', () => {
+  const raw: Record<string, unknown> = {};
+  for (let i = 0; i < ARENA_TRAINING_LIMIT * 2; i += 1) {
+    raw[`bad${i}`] = i < ARENA_TRAINING_LIMIT ? -1 : 'nope';
+  }
+  for (let i = 0; i < ARENA_TRAINING_LIMIT + 5; i += 1) raw[`slave:valid${i}`] = i;
+  const normalized = normalizeArenaTraining(raw);
+  assert.equal(Object.keys(normalized).length, ARENA_TRAINING_LIMIT);
+  assert.equal(normalized['slave:valid0'], 0, 'the first valid entry survives corrupt leading entries');
+  assert.equal(normalized['slave:valid63'], 63);
+  assert.equal(normalized['slave:valid64'], undefined);
+});
+
+test('trainArenaFighter at the 64-key cap evicts the oldest cycle so the fresh marker survives normalization', () => {
+  const training: Record<string, number> = {
+    'slave:tie_a': 5,
+    'slave:tie_b': 5,
+  };
+  for (let i = 2; i < ARENA_TRAINING_LIMIT; i += 1) {
+    const key = `slave:s${String(i).padStart(2, '0')}`;
+    training[key] = 30 + i;
+  }
+  assert.equal(Object.keys(training).length, ARENA_TRAINING_LIMIT);
+  const campaign: CampaignState = { ...baseCampaign(50), dinarii: 500, arenaTraining: training };
+  const result = trainArenaFighter(campaign, PET_KEY);
+  assert.equal(result.ok, true);
+  const written = result.state.arenaTraining ?? {};
+  assert.equal(Object.keys(written).length, ARENA_TRAINING_LIMIT, 'the map stays at the cap');
+  assert.equal(written[PET_KEY], 50, 'the fresh marker is written');
+  assert.equal(written['slave:tie_a'], undefined, 'the oldest cycle is evicted (ties by key order)');
+  assert.equal(written['slave:tie_b'], 5, 'the other tied entry survives');
+
+  const normalized = normalizeArenaTraining(written);
+  assert.equal(Object.keys(normalized).length, ARENA_TRAINING_LIMIT);
+  assert.equal(normalized[PET_KEY], 50, 'the fresh marker survives its own normalizer');
+  const reloaded: CampaignState = { ...result.state, arenaTraining: normalized };
+  assert.equal(
+    arenaTrainingOptions(reloaded).find((option) => option.fighterKey === PET_KEY)?.trainedThisCycle,
+    true,
+    'a reloaded save still knows the fighter trained this cycle'
+  );
+  const again = trainArenaFighter(reloaded, PET_KEY);
+  assert.equal(again.ok, false, 'the paid session cannot repeat after a reload');
+  assert.equal(again.state, reloaded);
+});
+
+test('arenaTrainingOptions requires the active beast to be tamed (legacy corrupt saves only)', () => {
+  const campaign = baseCampaign();
+  const untamed: CampaignState = {
+    ...campaign,
+    pets: campaign.pets.map((pet) => (pet.id === PET ? { ...pet, tamed: false } : pet)),
+  };
+  assert.equal(untamed.activePetId, PET, 'fixture: the hound is still the active pet id');
+  assert.equal(
+    arenaTrainingOptions(untamed).some((option) => option.fighterKey === PET_KEY),
+    false,
+    'an untamed active beast is not offered in the Training Yard'
+  );
+  // A tamed active beast (the normal save) is still offered.
+  assert.equal(arenaTrainingOptions(campaign).some((option) => option.fighterKey === PET_KEY), true);
+});

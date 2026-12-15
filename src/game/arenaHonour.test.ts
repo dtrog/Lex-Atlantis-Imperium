@@ -318,3 +318,23 @@ test('a settled arena victory writes the fighter career through applyCombatOutco
   const legacy = applyCombatOutcome(baseCampaign(3), legacyOutcome as never);
   assert.equal(legacy.arenaCareers, undefined);
 });
+
+test('normalizeArenaCareers validates before capping: corrupt leading rows never evict valid careers', () => {
+  const raw: Record<string, unknown> = {};
+  for (let i = 0; i < 100; i += 1) raw[`bad${i}`] = i % 2 === 0 ? null : 42;
+  for (let i = 0; i < 70; i += 1) {
+    raw[`slave:valid${i}`] = {
+      fighterKey: `slave:valid${i}`,
+      name: `Valid ${i}`,
+      bouts: 2,
+      wins: 1,
+      currentStreak: 0,
+      bestStreak: 1,
+      lastBoutCycle: 1,
+    };
+  }
+  const normalized = normalizeArenaCareers(raw);
+  assert.equal(Object.keys(normalized).length, 64);
+  assert.equal(normalized['slave:valid0']?.name, 'Valid 0', 'the first valid career survives corrupt leading rows');
+  assert.equal(normalized['slave:valid64'], undefined, 'valid entries still cap at 64');
+});

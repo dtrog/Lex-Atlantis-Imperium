@@ -12992,4 +12992,221 @@ export function registerTests(register) {
       await driver.clearErrorsAndAssertClean('LA-41');
     },
   });
+
+  register({
+    id: 'LA-42',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 39: the Ludus Roll-Call shows a living beast in one line (byname, boon, gear, wound, XP, W/B), a ghost slave stays out of the living panels, a fallen career reads fallen with no boon, and Strip removes the fitted rig and persists',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      // Let the boot-time autosave debounce settle before rewriting its payload.
+      await sleep(900);
+
+      let seeded = 'not seeded';
+      for (let attempt = 0; attempt < 25 && seeded !== 'ok'; attempt += 1) {
+        seeded = await driver.cdp.evaluate(() => {
+          const key = 'lex_atlantis_imperium_slots_v2';
+          const raw = localStorage.getItem(key);
+          if (!raw) return 'no archive';
+          const archive = JSON.parse(raw);
+          const campaign = archive?.autosave?.payload?.campaign;
+          if (!campaign) return 'no autosave campaign';
+          const petId = campaign.activePetId || campaign.pets?.find((p) => p.tamed)?.id;
+          if (!petId) return 'no active pet';
+          const pet = campaign.pets?.find((p) => p.id === petId);
+          const petKey = `beast:${petId}`;
+          const ghostKey = 'slave:gone_daga';
+          const cycle = Number.isFinite(campaign.cycle) ? campaign.cycle : 1;
+          campaign.dinarii = 500;
+          campaign.slaves = (campaign.slaves || []).filter((slave) => slave.id !== 'gone_daga');
+          campaign.arenaArmory = Array.from(new Set([...(campaign.arenaArmory || []), 'gladius']));
+          campaign.arenaWeaponLoadouts = {
+            ...(campaign.arenaWeaponLoadouts || {}),
+            [petKey]: 'gladius',
+            [ghostKey]: 'gladius',
+          };
+          campaign.pets = (campaign.pets || []).map((entry) =>
+            entry.id === petId ? { ...entry, combatXp: 90, combatLevel: 1 } : entry
+          );
+          campaign.arenaWounds = [
+            {
+              woundId: 'rib_wrap',
+              fighterKey: petKey,
+              fighterName: pet?.name || 'Brutus',
+              gainedCycle: cycle,
+              healOnCycle: cycle + 5,
+            },
+            {
+              woundId: 'rib_wrap',
+              fighterKey: ghostKey,
+              fighterName: 'Daga',
+              gainedCycle: cycle,
+              healOnCycle: cycle + 5,
+            },
+          ];
+          campaign.arenaTraining = { ...(campaign.arenaTraining || {}), [ghostKey]: cycle };
+          campaign.arenaCareers = {
+            ...(campaign.arenaCareers || {}),
+            [petKey]: {
+              fighterKey: petKey,
+              name: pet?.name || 'Brutus',
+              bouts: 4,
+              wins: 2,
+              currentStreak: 1,
+              bestStreak: 2,
+              lastBoutCycle: cycle,
+            },
+            [ghostKey]: {
+              fighterKey: ghostKey,
+              name: 'Daga',
+              bouts: 3,
+              wins: 1,
+              currentStreak: 0,
+              bestStreak: 1,
+              lastBoutCycle: cycle,
+            },
+          };
+          campaign.arenaFallen = [
+            ...(campaign.arenaFallen || []).filter((entry) => entry?.fighterKey !== ghostKey),
+            {
+              fighterKey: ghostKey,
+              name: 'Daga',
+              byname: 'the Shamed',
+              wins: 1,
+              bouts: 3,
+              bestStreak: 1,
+              fellCycle: cycle,
+            },
+          ];
+          localStorage.setItem(key, JSON.stringify(archive));
+          return 'ok';
+        });
+        if (seeded !== 'ok') await sleep(200);
+      }
+      assert.equal(seeded, 'ok', `LA-42: the Roll-Call fixture must be seeded into the autosave (got: ${seeded})`);
+
+      await loadAutosaveThroughSaveDialog(driver, 'LA-42');
+      await sleep(250);
+      await dismissTransientModals(driver);
+
+      await driver.clickNavTab(/^(Polity|Vetting.*)$/i);
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-roll-call"]')),
+        5000,
+        40,
+        'LA-42: the Ludus Roll-Call panel did not render'
+      );
+
+      const initial = await driver.cdp.evaluate(() => {
+        const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+        const rollCall = document.querySelector('[data-testid="arena-roll-call"]');
+        const chips = Array.from(document.querySelectorAll('[data-testid^="arena-rollcall-"]'));
+        const beastChip = chips.find((el) => (el.getAttribute('data-testid') || '').startsWith('arena-rollcall-beast:'));
+        const fitted = document.querySelector('[data-testid="arena-armory-fitted"]');
+        const wounds = document.querySelector('[data-testid="arena-wound-list"]');
+        const dagaChip = document.querySelector('[data-testid="arena-career-slave:gone_daga"]');
+        return {
+          rollCallText: textOf(rollCall),
+          rollCallTestIds: chips.map((el) => el.getAttribute('data-testid')),
+          beastTestId: beastChip?.getAttribute('data-testid') || '',
+          beastText: textOf(beastChip),
+          fittedText: textOf(fitted),
+          hasGhostFitted: Boolean(document.querySelector('[data-testid="arena-fitted-slave:gone_daga"]')),
+          hasBeastFitted: Boolean(document.querySelector('[data-testid^="arena-fitted-beast:"]')),
+          woundText: textOf(wounds),
+          hasGhostTreat: Boolean(document.querySelector('[data-testid="arena-treat-slave:gone_daga-rib_wrap"]')),
+          hasBeastTreat: Boolean(document.querySelector('[data-testid^="arena-treat-beast:"]')),
+          ghostRollCall: Boolean(document.querySelector('[data-testid="arena-rollcall-slave:gone_daga"]')),
+          dagaText: textOf(dagaChip),
+          ghostBoon: Boolean(document.querySelector('[data-testid="arena-boon-slave:gone_daga"]')),
+          beastBoon: Boolean(document.querySelector('[data-testid^="arena-boon-beast:"]')),
+          hasStrip: Boolean(document.querySelector('[data-testid^="arena-unequip-beast:"]')),
+        };
+      });
+
+      assert.ok(initial.beastTestId.startsWith('arena-rollcall-beast:'), `LA-42: the Roll-Call chip should carry arena-rollcall-beast:<id> (got: ${initial.beastTestId})`);
+      assert.equal(
+        initial.beastText.includes('the Scarred'),
+        true,
+        `LA-42: the beast chip should show the Scarred byname (got: ${initial.beastText.slice(0, 260)})`
+      );
+      assert.equal(
+        initial.beastText.includes('+1 attack, +2 spectacle, +2 fervor'),
+        true,
+        `LA-42: the beast chip should show the Scarred boon label (got: ${initial.beastText.slice(0, 260)})`
+      );
+      assert.ok(initial.beastText.includes('Arena Gladius'), `LA-42: the beast chip should name its fitted weapon (got: ${initial.beastText.slice(0, 260)})`);
+      assert.ok(initial.beastText.includes('Cracked Ribs'), `LA-42: the beast chip should name its active wound (got: ${initial.beastText.slice(0, 260)})`);
+      assert.ok(initial.beastText.includes('Lv 1'), `LA-42: the beast chip should show Lv 1 (got: ${initial.beastText.slice(0, 260)})`);
+      assert.ok(initial.beastText.includes('90/100 XP'), `LA-42: the beast chip should show 90/100 XP (got: ${initial.beastText.slice(0, 260)})`);
+      assert.ok(initial.beastText.includes('2W/4B'), `LA-42: the beast chip should show 2W/4B (got: ${initial.beastText.slice(0, 260)})`);
+      assert.equal(initial.ghostRollCall, false, 'LA-42: the ghost slave must not appear in the Roll-Call');
+      assert.equal(initial.rollCallTestIds.some((id) => id.includes('gone_daga')), false);
+
+      assert.equal(initial.hasBeastFitted, true, 'LA-42: the living beast should still have a fitted chip');
+      assert.equal(initial.hasGhostFitted, false, 'LA-42: the ghost must be absent from Currently fitted');
+      assert.equal(/Daga|gone_daga/.test(initial.fittedText), false, `LA-42: Currently fitted should not name the ghost (got: ${initial.fittedText.slice(0, 200)})`);
+      assert.equal(initial.hasBeastTreat, true, 'LA-42: the living beast wound should keep its Medicus button');
+      assert.equal(initial.hasGhostTreat, false, 'LA-42: the ghost wound must have no Medicus button');
+      assert.equal(/Daga|gone_daga/.test(initial.woundText), false, `LA-42: Wounds & the Medicus should not list the ghost (got: ${initial.woundText.slice(0, 200)})`);
+
+      assert.ok(initial.dagaText.includes('fallen'), `LA-42: Daga's Roll of Honour chip should be marked fallen (got: ${initial.dagaText.slice(0, 200)})`);
+      assert.ok(initial.dagaText.includes('the Shamed'), `LA-42: Daga's chip should print the wall snapshot byname (got: ${initial.dagaText.slice(0, 200)})`);
+      assert.ok(initial.dagaText.includes('1W/3B'), `LA-42: Daga's chip should keep her career record (got: ${initial.dagaText.slice(0, 200)})`);
+      assert.equal(initial.ghostBoon, false, 'LA-42: a fallen career must render no arena-boon-<key> span');
+      assert.equal(initial.beastBoon, true, 'LA-42: the living beast keeps its arena-boon span');
+      assert.equal(initial.hasStrip, true, 'LA-42: the fitted beast chip should carry a Strip button');
+
+      const petKey = initial.beastTestId.slice('arena-rollcall-'.length);
+      await driver.clickSelector(`[data-testid="arena-unequip-${petKey}"]`);
+
+      let saved = null;
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        saved = await driver.cdp.evaluate((key) => {
+          const raw = localStorage.getItem('lex_atlantis_imperium_slots_v2');
+          if (!raw) return null;
+          const campaign = JSON.parse(raw)?.autosave?.payload?.campaign;
+          if (!campaign) return null;
+          const loadouts = campaign.arenaWeaponLoadouts || {};
+          return {
+            hasKey: Object.prototype.hasOwnProperty.call(loadouts, key),
+            value: loadouts[key] ?? null,
+          };
+        }, petKey);
+        if (saved && saved.hasKey === false) break;
+        await sleep(150);
+      }
+      assert.equal(saved?.hasKey, false, `LA-42: the autosave should drop arenaWeaponLoadouts[${petKey}] after Strip (got: ${JSON.stringify(saved)})`);
+
+      await driver.waitFor(
+        () => {
+          const fitted = document.querySelector('[data-testid="arena-armory-fitted"]');
+          const beastChip = document.querySelector('[data-testid^="arena-rollcall-beast:"]');
+          const text = (beastChip?.textContent || '').replace(/\s+/g, ' ');
+          return !fitted?.querySelector('[data-testid^="arena-fitted-beast:"]') && /\bbare\b/.test(text) && !/Arena Gladius/.test(text);
+        },
+        5000,
+        40,
+        'LA-42: stripping the beast rig should remove its fitted chip and show bare on the Roll-Call'
+      );
+      const after = await driver.cdp.evaluate(() => {
+        const fitted = document.querySelector('[data-testid="arena-armory-fitted"]');
+        const beastChip = document.querySelector('[data-testid^="arena-rollcall-beast:"]');
+        return {
+          hasBeastFitted: Boolean(document.querySelector('[data-testid^="arena-fitted-beast:"]')),
+          fittedText: (fitted?.textContent || '').replace(/\s+/g, ' ').trim(),
+          beastText: (beastChip?.textContent || '').replace(/\s+/g, ' ').trim(),
+        };
+      });
+      assert.equal(after.hasBeastFitted, false, 'LA-42: the striped beast should have no fitted chip');
+      assert.ok(/\bbare\b/.test(after.beastText), `LA-42: the Roll-Call should read bare after Strip (got: ${after.beastText.slice(0, 240)})`);
+      assert.equal(/Arena Gladius/.test(after.beastText), false, 'LA-42: the stripped weapon name should leave the Roll-Call chip');
+
+      await driver.clearErrorsAndAssertClean('LA-42');
+    },
+  });
 }

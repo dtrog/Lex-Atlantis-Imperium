@@ -10,7 +10,13 @@
  * Pure helpers over the optional `campaign.arenaFallen` array; old saves read
  * as an empty wall.
  */
-import type { ArenaFallRecord, CampaignState, CombatOutcome } from './types';
+import type {
+  ArenaFallRecord,
+  ArenaWeaponId,
+  ArenaWound,
+  CampaignState,
+  CombatOutcome,
+} from './types';
 import { arenaTitleForFighter } from './arenaHonour';
 
 export const ARENA_FALLEN_LIMIT = 24;
@@ -27,7 +33,7 @@ export function normalizeArenaFallen(value: unknown): ArenaFallRecord[] {
   if (!Array.isArray(value)) return [];
   const out: ArenaFallRecord[] = [];
   const seen = new Set<string>();
-  for (const raw of value.slice(0, ARENA_FALLEN_LIMIT * 2)) {
+  for (const raw of value) {
     if (out.length >= ARENA_FALLEN_LIMIT) break;
     if (!raw || typeof raw !== 'object') continue;
     const entry = raw as Partial<ArenaFallRecord>;
@@ -56,6 +62,80 @@ export function normalizeArenaFallen(value: unknown): ArenaFallRecord[] {
   return out;
 }
 
+/** Every fighter key carved on the Wall of Names. */
+export function arenaFallenKeySet(campaign: CampaignState): Set<string> {
+  const keys = new Set<string>();
+  for (const entry of campaign.arenaFallen ?? []) {
+    if (entry && typeof entry.fighterKey === 'string' && entry.fighterKey) {
+      keys.add(entry.fighterKey);
+    }
+  }
+  return keys;
+}
+
+/**
+ * Release the arena state of fallen fighters: their fitted weapon (plus the
+ * `hybrid:<id>` twin of a `beast:<id>` fitting), their training marker and
+ * every wound row they carry. Careers and the Wall of Names are kept, as is
+ * every other fighter's state. Returns the same campaign reference when
+ * nothing needed pruning.
+ */
+export function pruneFallenFighterState(
+  campaign: CampaignState,
+  fighterKeys: Iterable<string>
+): CampaignState {
+  const remove = new Set<string>();
+  for (const key of fighterKeys) {
+    if (typeof key !== 'string' || !key) continue;
+    remove.add(key);
+    if (key.startsWith('beast:')) remove.add(`hybrid:${key.slice('beast:'.length)}`);
+  }
+  if (remove.size === 0) return campaign;
+
+  let loadoutsChanged = false;
+  let nextLoadouts: Record<string, ArenaWeaponId> | null = null;
+  const loadouts = campaign.arenaWeaponLoadouts;
+  if (loadouts) {
+    for (const key of Object.keys(loadouts)) {
+      if (!remove.has(key)) continue;
+      if (!nextLoadouts) nextLoadouts = { ...loadouts };
+      delete nextLoadouts[key];
+      loadoutsChanged = true;
+    }
+  }
+
+  let trainingChanged = false;
+  let nextTraining: Record<string, number> | null = null;
+  const training = campaign.arenaTraining;
+  if (training) {
+    for (const key of Object.keys(training)) {
+      if (!remove.has(key)) continue;
+      if (!nextTraining) nextTraining = { ...training };
+      delete nextTraining[key];
+      trainingChanged = true;
+    }
+  }
+
+  let woundsChanged = false;
+  let nextWounds: ArenaWound[] | null = null;
+  const wounds = campaign.arenaWounds;
+  if (wounds && wounds.length > 0) {
+    const kept = wounds.filter((wound) => !wound || !remove.has(wound.fighterKey));
+    if (kept.length !== wounds.length) {
+      nextWounds = kept;
+      woundsChanged = true;
+    }
+  }
+
+  if (!loadoutsChanged && !trainingChanged && !woundsChanged) return campaign;
+  return {
+    ...campaign,
+    ...(loadoutsChanged && nextLoadouts ? { arenaWeaponLoadouts: nextLoadouts } : {}),
+    ...(trainingChanged && nextTraining ? { arenaTraining: nextTraining } : {}),
+    ...(woundsChanged && nextWounds ? { arenaWounds: nextWounds } : {}),
+  };
+}
+
 /**
  * Add this card's fallen house fighters to the wall. Only reports with
  * `survived === false` are remembered; the snapshot (`wins`, `bouts`,
@@ -74,6 +154,9 @@ export function recordArenaFallen(campaign: CampaignState, outcome: CombatOutcom
   for (const report of outcome.arenaFighters) {
     if (!report || report.survived !== false) continue;
     if (typeof report.fighterKey !== 'string' || !report.fighterKey) continue;
+    // Ridicule-bout victims are stage props, never house fighters on the wall.
+    if (report.fighterKey.startsWith('ally:bout_')) continue;
+    if (typeof report.unitId === 'string' && report.unitId.startsWith('ally_bout_')) continue;
     if (seen.has(report.fighterKey)) continue;
     seen.add(report.fighterKey);
     const career = campaign.arenaCareers?.[report.fighterKey];
@@ -89,10 +172,14 @@ export function recordArenaFallen(campaign: CampaignState, outcome: CombatOutcom
     });
   }
   if (fresh.length === 0) return campaign;
-  return {
+  const withWall: CampaignState = {
     ...campaign,
     arenaFallen: [...fresh, ...existing].slice(0, ARENA_FALLEN_LIMIT),
   };
+  return pruneFallenFighterState(
+    withWall,
+    fresh.map((entry) => entry.fighterKey)
+  );
 }
 
 /** Opening fervor the wall lends the house: +1 per fallen name, capped at 5. */

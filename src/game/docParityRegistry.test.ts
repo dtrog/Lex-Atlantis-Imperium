@@ -64,6 +64,8 @@ import {
   ARENA_GEAR_WEAPON_KIND,
   arenaGearSummaryForCombat,
   arenaWeaponForUnit,
+  normalizeArenaWeaponLoadouts,
+  unequipArenaWeapon,
 } from './arenaGear';
 import {
   ARENA_WOUNDS,
@@ -114,9 +116,12 @@ import {
   ARENA_FALLEN_FERVOR_CAP,
   ARENA_FALLEN_LIMIT,
   arenaFallenFervor,
+  arenaFallenKeySet,
   normalizeArenaFallen,
+  pruneFallenFighterState,
   recordArenaFallen,
 } from './arenaFallen';
+import { arenaLedger, arenaLedgerEntry } from './arenaLedger';
 import {
   ARENA_RIVAL_TITLES,
   arenaRivalBoard,
@@ -7280,8 +7285,14 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.equal(arenaRivalTitleForName(campaign, murmillo)?.id, 'scourge');
     assert.deepEqual(arenaRivalBoonForName(campaign, murmillo), { attack: 3, maxHp: 0 });
 
-    const plainCombat = createCombatEncounter(base.nations[0], 'gladiator_games', base);
-    const rivalCombat = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
+    const plainCombat = startArenaShow(
+      createCombatEncounter(base.nations[0], 'gladiator_games', base),
+      base
+    );
+    const rivalCombat = startArenaShow(
+      createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign),
+      campaign
+    );
     const plainMurmillo = plainCombat.units.find((u) => u.name === murmillo)!;
     const rivalMurmillo = rivalCombat.units.find((u) => u.name === murmillo)!;
     assert.equal(rivalMurmillo.attack, plainMurmillo.attack + 3, 'the Scourge boon reaches the enemy unit');
@@ -7471,6 +7482,184 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(source('src/game/arenaFallen.ts'), /ARENA_FALLEN_FERVOR_CAP = 5/);
     assert.match(doc, /### The Wall of Names — the fallen of the Ludus \(Wave 38\)/);
     assert.ok(doc.includes('`arena-fallen-<fighterKey>`'));
+  },
+  'arena-ludus-roll-call': (doc) => {
+    const base = createInitialCampaign({
+      name: 'Valerius Corvus',
+      gender: 'male',
+      roleId: 'arbitrator',
+      companionId: 'sentinel',
+      sigilId: 'aquila',
+      traitIds: ['silver_tongued', 'ascetic_jurist'],
+    });
+    const petId = 'beast_molossian_hound';
+    const petKey = `beast:${petId}`;
+    const slaveKey = 'slave:s1';
+    const slave = {
+      id: 's1',
+      name: 'Daga',
+      health: 60,
+      combatXp: 0,
+      combatLevel: 1,
+    } as unknown as CampaignState['slaves'][number];
+    const roster: CampaignState = {
+      ...base,
+      cycle: 5,
+      dinarii: 500,
+      slaves: [...(base.slaves ?? []), slave],
+      arenaArmory: ['rubber_chicken', 'gladius'],
+      arenaWeaponLoadouts: { [petKey]: 'rubber_chicken', [slaveKey]: 'gladius' },
+      arenaCareers: {
+        [petKey]: {
+          fighterKey: petKey,
+          name: 'Brutus',
+          bouts: 6,
+          wins: 5,
+          currentStreak: 2,
+          bestStreak: 3,
+          lastBoutCycle: 4,
+        },
+      },
+      arenaWounds: [
+        {
+          woundId: 'rib_wrap',
+          fighterKey: petKey,
+          fighterName: 'Brutus',
+          gainedCycle: 4,
+          healOnCycle: 9,
+        },
+      ],
+      arenaTraining: { [petKey]: 5 },
+      pets: base.pets.map((pet) =>
+        pet.id === petId ? { ...pet, combatXp: 130, combatLevel: 2 } : pet
+      ),
+    };
+    const ledger = arenaLedger(roster);
+    assert.deepEqual(
+      ledger.map((entry) => entry.fighterKey),
+      arenaTrainingOptions(roster).map((option) => option.fighterKey),
+      'one ledger entry per living roster fighter, in Training Yard order'
+    );
+    const entry = arenaLedgerEntry(roster, petKey);
+    assert.ok(entry);
+    assert.equal(entry?.title?.id, 'crowd_own');
+    assert.deepEqual(entry?.boon, { attack: 0, maxHp: 0, spectacle: 3, fervor: 6, bloodlust: 0 });
+    assert.equal(entry?.weapon?.id, 'rubber_chicken');
+    assert.deepEqual(entry?.wounds.map((wound) => wound.woundId), ['rib_wrap']);
+    assert.equal(entry?.level, 2);
+    assert.equal(entry?.xp, 130);
+    assert.equal(entry?.nextLevelXp, 200);
+    assert.equal(entry?.trainedThisCycle, true);
+    assert.equal(entry?.career?.wins, 5);
+    const bare = arenaLedgerEntry(roster, slaveKey);
+    assert.ok(bare);
+    assert.equal(bare?.career, null);
+    assert.equal(bare?.title, null);
+    assert.deepEqual(bare?.boon, { attack: 0, maxHp: 0, spectacle: 0, fervor: 0, bloodlust: 0 });
+    assert.equal(bare?.weapon?.id, 'gladius');
+    assert.deepEqual(bare?.wounds, []);
+    assert.equal(arenaLedgerEntry(roster, 'beast:nope'), null);
+
+    // A Wall key is never in the ledger; the key set exposes the carved names.
+    const walled: CampaignState = {
+      ...roster,
+      arenaFallen: [
+        {
+          fighterKey: petKey,
+          name: 'Brutus',
+          byname: "the Crowd's Own",
+          wins: 5,
+          bouts: 6,
+          bestStreak: 3,
+          fellCycle: 5,
+        },
+      ],
+    };
+    assert.equal(arenaLedgerEntry(walled, petKey), null);
+    assert.deepEqual([...arenaFallenKeySet(walled)], [petKey]);
+
+    // A fresh fall releases gear (+ hybrid twin), wounds and training marker;
+    // the Wall snapshot and career stay, and a repeat settlement is a no-op.
+    const fallFixture: CampaignState = {
+      ...roster,
+      arenaWeaponLoadouts: {
+        ...roster.arenaWeaponLoadouts,
+        [`hybrid:${petId}`]: 'rubber_chicken',
+      },
+      arenaCareers: { [petKey]: { ...roster.arenaCareers![petKey] } },
+    };
+    const fallOutcome = {
+      victory: false,
+      arenaFighters: [{ fighterKey: petKey, unitId: `pet_${petId}`, name: 'Brutus', survived: false }],
+    } as never;
+    const afterFall = recordArenaFallen(fallFixture, fallOutcome);
+    assert.equal(afterFall.arenaFallen?.length, 1);
+    assert.equal(afterFall.arenaFallen?.[0].byname, "the Crowd's Own");
+    assert.equal(afterFall.arenaFallen?.[0].wins, 5);
+    assert.equal(afterFall.arenaFallen?.[0].bouts, 6);
+    assert.equal(afterFall.arenaWeaponLoadouts?.[petKey], undefined);
+    assert.equal(afterFall.arenaWeaponLoadouts?.[`hybrid:${petId}`], undefined);
+    assert.equal(afterFall.arenaWeaponLoadouts?.[slaveKey], 'gladius');
+    assert.equal(afterFall.arenaTraining?.[petKey], undefined);
+    assert.equal((afterFall.arenaWounds ?? []).some((wound) => wound.fighterKey === petKey), false);
+    assert.equal(afterFall.arenaCareers?.[petKey].wins, 5, 'career kept');
+    assert.equal(recordArenaFallen(afterFall, fallOutcome), afterFall, 'repeat settlement no-op');
+    assert.equal(pruneFallenFighterState(roster, ['slave:nobody']), roster, 'no-op returns same reference');
+
+    assert.deepEqual(
+      normalizeArenaWeaponLoadouts({
+        [petKey]: 'gladius',
+        'bad:x': 'gladius',
+        'slave:s2': 'nope',
+        'child:h1': { id: 'gladius' },
+      }),
+      { [petKey]: 'gladius' }
+    );
+    const stripped = unequipArenaWeapon(roster, petKey);
+    assert.equal(stripped.ok, true);
+    assert.equal(stripped.state.arenaWeaponLoadouts?.[petKey], undefined);
+    assert.equal(stripped.state.arenaWeaponLoadouts?.[slaveKey], 'gladius');
+    const unfitted = unequipArenaWeapon(stripped.state, petKey);
+    assert.equal(unfitted.ok, false);
+    assert.equal(unfitted.state, stripped.state);
+
+    // H1: a ridicule victim alone never enters careers, the wall or wounds.
+    const victimOutcome = {
+      victory: false,
+      arenaFighters: [
+        {
+          fighterKey: 'ally:bout_inmate_1',
+          unitId: 'ally_bout_inmate_1',
+          name: 'Asylum Inmate',
+          survived: false,
+        },
+      ],
+    } as never;
+    assert.equal(recordArenaCareers(base, victimOutcome), base);
+    assert.equal(recordArenaFallen(base, victimOutcome), base);
+    assert.equal(applyArenaWounds(base, victimOutcome), base);
+
+    // Validate-then-cap: corrupt leading rows never evict valid entries.
+    const bigTraining: Record<string, number> = {};
+    for (let i = 0; i < 80; i += 1) bigTraining[`bad${i}`] = -1;
+    for (let i = 0; i < 70; i += 1) bigTraining[`slave:v${i}`] = i;
+    const normalizedTraining = normalizeArenaTraining(bigTraining);
+    assert.equal(Object.keys(normalizedTraining).length, 64);
+    assert.equal(normalizedTraining['slave:v0'], 0);
+    assert.ok(ARENA_TRAINING_LIMIT === 64);
+
+    assert.match(source('src/game/arenaLedger.ts'), /export function arenaLedger\(campaign: CampaignState\)/);
+    assert.match(source('src/game/arenaLedger.ts'), /export function arenaLedgerEntry\(/);
+    assert.match(source('src/game/saveSystem.ts'), /arenaWeaponLoadouts: \(value\) => normalizeArenaWeaponLoadouts\(value\)/);
+    assert.match(source('src/components/PolityView.tsx'), /data-testid="arena-roll-call"/);
+    assert.match(source('src/components/PolityView.tsx'), /arena-rollcall-\$\{entry\.fighterKey\}/);
+    assert.match(source('src/components/PolityView.tsx'), /arena-unequip-\$\{entry\.fighterKey\}/);
+    assert.match(source('src/components/PolityView.tsx'), /data-testid=\{`arena-career-fallen-\$\{career\.fighterKey\}`\}/);
+    assert.match(source('src/App.tsx'), /unequipArenaWeapon\(prev, loadoutKey\)/);
+    assert.match(source('src/game/combatEngine.ts'), /unit\.id\.startsWith\('ally_bout_'\)/);
+    assert.match(doc, /### The Ludus Roll-Call — one roster, one story \(Wave 39\)/);
+    assert.ok(doc.includes('`arena-rollcall-<fighterKey>`'));
+    assert.ok(doc.includes('`normalizeArenaWeaponLoadouts`'));
   },
 
   'arena-race-careers': (doc) => {
