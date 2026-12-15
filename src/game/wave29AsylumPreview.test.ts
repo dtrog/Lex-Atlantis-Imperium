@@ -277,7 +277,7 @@ test('Wave 29 — OfficePracticesPanel renders the Psychiatrist live Ludi Asyli 
     'const stats = previewPsychArenaStats(state, base);',
     'const nowState = stateOf(campaign, subjectId);',
     "const nowLabel = PSYCH_STATE_LABELS[nowState].split(' — ')[0];",
-    '`On the sand (Ludi Asyli ${base.hp} HP · ${base.attack} ATK · ${base.shield} shield): ` +',
+    '`On the sand, before calling boons (Ludi Asyli ${base.hp} HP · ${base.attack} ATK · ${base.shield} shield): ` +',
     "`now ${nowLabel} ${statline(nowState)} · Serene ${statline('serene')} · Devout ${statline('devout')} · Feral ${statline('feral')}`",
     "view.id === 'psychiatrist' && selectedSubject && (",
     'data-testid="office-psych-arena-preview"',

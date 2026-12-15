@@ -10845,7 +10845,7 @@ export function registerTests(register) {
       const PSYCH_SELECT = '[data-testid="office-practice-subject-psychiatrist"]';
       const PSYCH_PREVIEW = '[data-testid="office-psych-arena-preview"]';
       const PSYCH_TOGGLE = '[data-testid="office-practice-toggle-psychiatrist"]';
-      const HEAD = 'On the sand (Ludi Asyli 34 HP · 9 ATK · 0 shield): ';
+      const HEAD = 'On the sand, before calling boons (Ludi Asyli 34 HP · 9 ATK · 0 shield): ';
       const TAIL =
         ' · Serene 34 HP · 9 ATK · 8 SHD · Devout 39 HP · 8 ATK · 4 SHD · Feral 31 HP · 11 ATK · 0 SHD';
       const STEADY_TEXT = `${HEAD}now Steady 34 HP · 9 ATK · 0 SHD${TAIL}`;

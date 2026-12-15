@@ -102,7 +102,7 @@ import {
   applyArenaStipulation,
   arenaStipulationStipend,
 } from './arenaStipulations';
-import { createCombatEncounter } from './combatEngine';
+import { LUDI_ASYLI_FIGHTER_BASE, createCombatEncounter } from './combatEngine';
 import { conductSlaveRaid, createInitialCampaign } from './strategyEngine';
 import { normalizeCampaign } from './saveSystem';
 import { beastPower } from './beastArenaEngine';
@@ -160,6 +160,7 @@ import {
   normalizeOfficePractices,
   officePracticeView,
   performOfficePractice,
+  previewPsychArenaStats,
   psychStateLabel,
   psychStateOf,
   roosterFarcePurse,
@@ -224,6 +225,7 @@ import type {
   CrowdDemand,
   CrowdDemandKind,
   Prisoner,
+  PsychState,
   RemainsRecord,
   Slave,
   UnterkindChild,
@@ -406,6 +408,14 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
   'arena-monstrum-card': () => {
     assert.equal(BOUT_PURSES.monstrum_match, 180, 'the Monstrorum purse is 180 DA');
     assert.match(BOUT_TITLES.monstrum_match, /Ludi Monstrorum/);
+  },
+  'arena-laurel-shower': () => {
+    const env = source('src/components/scene3d/arenaEnvironment.ts');
+    assert.match(env, /LAUREL_SHOWER_DURATION = 7/);
+    assert.match(env, /LAUREL_PETAL_COUNT = 140/);
+    assert.match(env, /LAUREL_PETAL_COUNT_LOW_FIDELITY = 48/);
+    assert.match(env, /triggerLaurelShower\?\(\): void/);
+    assert.match(source('src/components/CombatArena3D.tsx'), /triggerLaurelShower\?\.\(\)/);
   },
   'arena-wager-limits-and-spectacle-floor': (doc) => {
     assert.equal(WAGER_LIMITS.min, 25, 'the purse asks at least 25 DA');
@@ -7259,7 +7269,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       assert.ok(office.includes(link), `the office owner guide links ${link}`);
     }
     assert.ok(office.includes('## XIV. Wave 26 — Fine Print & Favour'), 'the Wave 26 owner section exists');
-    assert.ok(office.includes('## XV. Archival Provenance & Cross-References'), 'the provenance section is renumbered');
+    assert.ok(office.includes('## XVI. Archival Provenance & Cross-References'), 'the provenance section is renumbered');
     const documentation = source('DOCUMENTATION.md');
     for (const token of [
       'arenaFavorPrizeMultiplier',
@@ -7271,7 +7281,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     ]) {
       assert.ok(documentation.includes(token), `DOCUMENTATION.md restates ${JSON.stringify(token)}`);
     }
-    assert.ok(documentation.includes('**Doctrinal Office Practica (Waves 16–26)**'), 'the docs map header is Wave 26');
+    assert.ok(documentation.includes('**Doctrinal Office Practica (Waves 16–29)**'), 'the docs map header is current');
     const gameplay = source('docs/gameplay-complete-guide.md');
     for (const token of [
       'arenaFavorPrizeMultiplier(favor)',
@@ -7297,6 +7307,279 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     ]) {
       assert.ok(DOC_PARITY_REGISTRY.some((entry) => entry.id === id), `the registry carries ${id}`);
     }
+  },
+
+  'office-practica-wave29-psych-preview': (doc) => {
+    // Engine contract: the shared statline arithmetic and the exported preview helper.
+    const office = source('src/game/officePractices.ts');
+    for (const token of [
+      'export interface PsychArenaStatline {',
+      'maxHp: number;',
+      'export function previewPsychArenaStats(',
+      'function applyPsychStateToStatline(',
+      'return applyPsychStateToStatline(psychStateOf(state), {',
+      'const next = applyPsychStateToStatline(state, { hp, maxHp, attack, shield });',
+    ]) {
+      assert.ok(office.includes(token), `officePractices must include ${JSON.stringify(token)}`);
+    }
+    const combat = source('src/game/combatEngine.ts');
+    assert.ok(combat.includes('export const LUDI_ASYLI_FIGHTER_BASE = { hp: 34, attack: 9, shield: 0 } as const;'));
+    assert.ok(
+      combat.includes('ludi_asyli: { hp: LUDI_ASYLI_FIGHTER_BASE.hp, attack: LUDI_ASYLI_FIGHTER_BASE.attack'),
+      'boutStats.ludi_asyli reads the exported base'
+    );
+    assert.deepEqual(LUDI_ASYLI_FIGHTER_BASE, { hp: 34, attack: 9, shield: 0 });
+
+    // The five-state table on the real Ludi Asyli base (preview side).
+    const expected: Record<PsychState, { maxHp: number; hp: number; attack: number; shield: number }> = {
+      steady: { maxHp: 34, hp: 34, attack: 9, shield: 0 },
+      serene: { maxHp: 34, hp: 34, attack: 9, shield: 8 },
+      devout: { maxHp: 39, hp: 39, attack: 8, shield: 4 },
+      feral: { maxHp: 31, hp: 31, attack: 11, shield: 0 },
+      lucid: { maxHp: 34, hp: 34, attack: 10, shield: 4 },
+    };
+    const states: PsychState[] = ['steady', 'feral', 'serene', 'devout', 'lucid'];
+    for (const state of states) {
+      assert.deepEqual(previewPsychArenaStats(state, LUDI_ASYLI_FIGHTER_BASE), expected[state], `${state} statline`);
+    }
+    // Corrupt / absent inputs are floored, unknown states behave like Steady, base is never mutated.
+    assert.deepEqual(previewPsychArenaStats('serene', { hp: NaN, attack: Infinity, shield: NaN }), {
+      maxHp: 0,
+      hp: 0,
+      attack: 0,
+      shield: 8,
+    });
+    assert.deepEqual(previewPsychArenaStats('devout', { hp: NaN, attack: NaN, shield: Infinity }), {
+      maxHp: 2,
+      hp: 2,
+      attack: 1,
+      shield: 4,
+    });
+    assert.deepEqual(
+      previewPsychArenaStats('bogus' as unknown as PsychState, LUDI_ASYLI_FIGHTER_BASE),
+      expected.steady
+    );
+    assert.deepEqual(LUDI_ASYLI_FIGHTER_BASE, { hp: 34, attack: 9, shield: 0 }, 'the helper never mutates its base');
+
+    // Preview ↔ live application parity: full health for every state.
+    const campaignFor = (state: PsychState): CampaignState =>
+      practiceCampaign({ asylumInmates: [callingInmate('w29', { psychState: state })] });
+    const unitFrom = (seed: { hp?: number; maxHp?: number; attack?: number; shield?: number } = {}) =>
+      ({
+        id: 'ally_bout_w29',
+        faction: 'player',
+        hp: 34,
+        maxHp: 34,
+        attack: 9,
+        shield: 0,
+        ...seed,
+      }) as unknown as CombatState['units'][number];
+    for (const state of states) {
+      const input: CombatState = { units: [unitFrom()] } as unknown as CombatState;
+      const before = JSON.stringify(input);
+      const out = applySubjectPsychologyToEncounter(input, campaignFor(state), 'w29');
+      const unit = out.units[0];
+      assert.deepEqual(
+        { maxHp: unit.maxHp, hp: unit.hp, attack: unit.attack, shield: unit.shield },
+        expected[state],
+        `${state}: live unit equals the preview`
+      );
+      assert.equal(JSON.stringify(input), before, 'live application never mutates its input');
+    }
+    // Partial health stays live: the devout bonus raises current hp by the same amount, capped.
+    const partial = (state: PsychState, seed: { hp?: number; maxHp?: number; attack?: number; shield?: number } = {}) =>
+      applySubjectPsychologyToEncounter(
+        { units: [unitFrom({ hp: 20, ...seed })] } as unknown as CombatState,
+        campaignFor(state),
+        'w29'
+      ).units[0];
+    const partialDevout = partial('devout');
+    assert.deepEqual(
+      {
+        maxHp: partialDevout.maxHp,
+        hp: partialDevout.hp,
+        attack: partialDevout.attack,
+        shield: partialDevout.shield,
+      },
+      { maxHp: 39, hp: 25, attack: 8, shield: 4 }
+    );
+    assert.equal(partial('feral').hp, 20, 'feral clamps the penalty without lowering current hp');
+    assert.equal(partial('devout', { attack: 1 }).attack, 1, 'the devout attack floor stays 1');
+    // Dead / corrupt-health units and unknown subjects are untouched, preserving the old contract.
+    const dead: CombatState = { units: [unitFrom({ hp: 0 })] } as unknown as CombatState;
+    assert.equal(applySubjectPsychologyToEncounter(dead, campaignFor('serene'), 'w29'), dead);
+    const unknownSubject: CombatState = { units: [unitFrom()] } as unknown as CombatState;
+    assert.equal(applySubjectPsychologyToEncounter(unknownSubject, campaignFor('feral'), 'nobody'), unknownSubject);
+
+    // The generated Ludi Asyli bout fields the exported base and keeps shield 0.
+    const campaign = createInitialCampaign(CALLING_PROFILE);
+    const encounter = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign, {
+      spectator: true,
+      spectatorBout: {
+        category: 'ludi_asyli',
+        fighter: { kind: 'asylum', id: 'w29', name: 'Mad Livia' },
+      },
+    });
+    const fielded = encounter.units.find((unit) => unit.id === 'ally_bout_w29');
+    assert.ok(fielded, 'the asylum inmate is fielded as ally_bout_<id>');
+    assert.equal(fielded!.faction, 'player');
+    assert.equal(fielded!.hp, LUDI_ASYLI_FIGHTER_BASE.hp);
+    assert.equal(fielded!.maxHp, LUDI_ASYLI_FIGHTER_BASE.hp);
+    assert.equal(fielded!.attack, LUDI_ASYLI_FIGHTER_BASE.attack);
+    assert.equal(fielded!.shield, 0);
+    assert.deepEqual(
+      { maxHp: fielded!.maxHp, hp: fielded!.hp, attack: fielded!.attack, shield: fielded!.shield },
+      previewPsychArenaStats('steady', LUDI_ASYLI_FIGHTER_BASE)
+    );
+
+    // The Polity line shows the effective (twin-aware) state, never the raw record.
+    const twinCampaign: CampaignState = practiceCampaign({
+      asylumInmates: [callingInmate('twin', { enslaved: true, psychState: 'steady' })],
+      slaves: [callingSlave('slave_asylum_twin', { psychState: 'feral' })],
+    });
+    assert.equal(stateOf(twinCampaign, 'twin'), 'feral');
+    assert.equal(psychStateLabel(stateOf(twinCampaign, 'twin')), 'Feral — +15% attack (min +2), −10% max HP');
+
+    // Panel: the preview is rendered only inside the Psychiatrist's collapsible body, once, in position.
+    const panel = source('src/components/OfficePracticesPanel.tsx');
+    for (const token of [
+      "import { LUDI_ASYLI_FIGHTER_BASE } from '../game/combatEngine';",
+      'previewPsychArenaStats,',
+      'stateOf,',
+      'function psychArenaPreviewCopy(campaign: CampaignState, subjectId: string): string {',
+      'const stats = previewPsychArenaStats(state, base);',
+      'const nowState = stateOf(campaign, subjectId);',
+      "const nowLabel = PSYCH_STATE_LABELS[nowState].split(' — ')[0];",
+      '`On the sand, before calling boons (Ludi Asyli ${base.hp} HP · ${base.attack} ATK · ${base.shield} shield): ` +',
+      "`now ${nowLabel} ${statline(nowState)} · Serene ${statline('serene')} · Devout ${statline('devout')} · Feral ${statline('feral')}`",
+      "view.id === 'psychiatrist' && selectedSubject && (",
+      'data-testid="office-psych-arena-preview"',
+      '{psychArenaPreviewCopy(campaign, selectedSubject.id)}',
+      'hidden={!open}',
+    ]) {
+      assert.ok(panel.includes(token), `OfficePracticesPanel must contain ${JSON.stringify(token)}`);
+    }
+    assert.equal(panel.split('data-testid="office-psych-arena-preview"').length - 1, 1, 'one preview element');
+    const bodyStart = panel.indexOf('id={`office-practice-body-${view.id}`}');
+    const bodyEnd = panel.indexOf('</article>', bodyStart);
+    assert.ok(bodyStart >= 0 && bodyEnd > bodyStart, 'the preview sits inside the office body');
+    const body = panel.slice(bodyStart, bodyEnd);
+    const targetBox = body.indexOf('{view.targetLabel}');
+    const preview = body.indexOf('data-testid="office-psych-arena-preview"');
+    const protocolGrid = body.indexOf('<div className="grid grid-cols-1 gap-1.5 md:grid-cols-3">');
+    assert.ok(targetBox >= 0 && preview > targetBox, 'preview renders after the subject box');
+    assert.ok(protocolGrid > preview, 'preview renders before the protocol grid');
+
+    // Polity: the effective-state line and its data hooks.
+    const polity = source('src/components/PolityView.tsx');
+    for (const token of [
+      "import { psychStateLabel, stateOf } from '../game/officePractices';",
+      'const psychState = stateOf(campaign, inmate.id);',
+      'data-testid={`inmate-psych-state-${inmate.id}`}',
+      'data-psych-state={psychState}',
+      'psyche {inmate.psyche} · {psychStateLabel(psychState)}',
+    ]) {
+      assert.ok(polity.includes(token), `PolityView must contain ${JSON.stringify(token)}`);
+    }
+    const lineStart = polity.indexOf('psyche {inmate.psyche}');
+    const lineBlock = polity.slice(polity.lastIndexOf('<div', lineStart), polity.indexOf('</div>', lineStart));
+    assert.equal(lineBlock.includes('inmate.psychState'), false, 'the line never shows the raw inmate state');
+
+    // Doc: owner guide carries the section, helper contract, table and preview copy.
+    assert.ok(doc.includes('## XV. Wave 29 — Asylum on the Sand'));
+    assert.ok(doc.includes('## XVI. Archival Provenance & Cross-References'));
+  },
+
+  'wave-29-cross-links': () => {
+    for (const rel of [
+      'DOCUMENTATION.md',
+      'docs/office-practica.md',
+      'docs/family-relationships.md',
+      'docs/arena-breeding-gambling.md',
+      'docs/arena-callings.md',
+      'docs/gameplay-complete-guide.md',
+    ]) {
+      assert.ok(source(rel).includes('Wave 29'), `${rel} mentions Wave 29`);
+    }
+    const office = source('docs/office-practica.md');
+    assert.ok(office.includes('## XV. Wave 29 — Asylum on the Sand'), 'the Wave 29 owner section exists');
+    assert.ok(office.includes('## XVI. Archival Provenance & Cross-References'), 'provenance follows at XVI');
+    for (const link of [
+      'docs/arena-breeding-gambling.md',
+      'docs/arena-callings.md',
+      'docs/family-relationships.md',
+      'docs/gameplay-complete-guide.md',
+      'DOCUMENTATION.md',
+    ]) {
+      assert.ok(office.includes(link), `the office owner guide links ${link}`);
+    }
+    const documentation = source('DOCUMENTATION.md');
+    for (const token of [
+      'Wave 29 — Asylum on the Sand',
+      'previewPsychArenaStats(state, base)',
+      'office-psych-arena-preview',
+      'LUDI_ASYLI_FIGHTER_BASE = { hp: 34, attack: 9, shield: 0 } as const',
+      'inmate-psych-state-<id>',
+      'Doctrinal Office Practica (Waves 16–29)',
+      'docs/office-practica.md',
+      'docs/family-relationships.md',
+    ]) {
+      assert.ok(documentation.includes(token), `DOCUMENTATION.md restates ${JSON.stringify(token)}`);
+    }
+    const gameplay = source('docs/gameplay-complete-guide.md');
+    for (const token of [
+      'Wave 29 — Asylum on the Sand',
+      'previewPsychArenaStats(state, base)',
+      'LUDI_ASYLI_FIGHTER_BASE = { hp: 34, attack: 9, shield: 0 } as const',
+      'office-psych-arena-preview',
+      'inmate-psych-state-<id>',
+      'data-psych-state={psychState}',
+      'docs/office-practica.md',
+      '§XV',
+    ]) {
+      assert.ok(gameplay.includes(token), `the gameplay guide restates ${JSON.stringify(token)}`);
+    }
+    const family = source('docs/family-relationships.md');
+    for (const token of [
+      'Wave 29 — the asylum card names the effective condition.',
+      'psyche {inmate.psyche} · {psychStateLabel(psychState)}',
+      'inmate-psych-state-<id>',
+      'data-psych-state={psychState}',
+      'stateOf(campaign, inmate.id)',
+      'slave_asylum_<id>',
+      'docs/office-practica.md',
+      '§XV',
+    ]) {
+      assert.ok(family.includes(token), `the asylum guide restates ${JSON.stringify(token)}`);
+    }
+    const arena = source('docs/arena-breeding-gambling.md');
+    for (const token of [
+      '**Wave 29 — Asylum on the Sand.**',
+      'office-psych-arena-preview',
+      'previewPsychArenaStats(state, base)',
+      'LUDI_ASYLI_FIGHTER_BASE = { hp: 34, attack: 9, shield: 0 }',
+      'docs/office-practica.md',
+      '§XV',
+    ]) {
+      assert.ok(arena.includes(token), `the arena guide restates ${JSON.stringify(token)}`);
+    }
+    const callings = source('docs/arena-callings.md');
+    for (const token of [
+      'Wave 29',
+      'office-psych-arena-preview',
+      'previewPsychArenaStats',
+      'docs/office-practica.md',
+      '§XV',
+    ]) {
+      assert.ok(callings.includes(token), `the callings guide restates ${JSON.stringify(token)}`);
+    }
+    for (const id of ['office-practica-wave29-psych-preview', 'wave-29-cross-links']) {
+      assert.ok(DOC_PARITY_REGISTRY.some((entry) => entry.id === id), `the registry carries ${id}`);
+    }
+    assert.ok(
+      source('src/game/arenaDocParity.test.ts').includes('Wave 29 — Asylum on the Sand'),
+      'arenaDocParity pins the Wave 29 arena paragraph'
+    );
   },
 
 };

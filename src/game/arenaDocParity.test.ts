@@ -45,7 +45,8 @@ import {
   BOX_SPOT_PRESENT_INTENSITY,
   BOX_SPOT_REACTION_PULSE,
 } from '../components/scene3d/arenaEnvironment';
-import { createCombatEncounter } from './combatEngine';
+import { LUDI_ASYLI_FIGHTER_BASE, createCombatEncounter } from './combatEngine';
+import { applySubjectPsychologyToEncounter, previewPsychArenaStats } from './officePractices';
 import { spectacleBuyMob } from './spectacleInterventions';
 import { WAGER_LIMITS } from './arenaWager';
 import type { CampaignState, CombatOutcome, CombatState, SpectatorBout } from './types';
@@ -1322,4 +1323,77 @@ test('the Wave 26 fine-print paragraph in the arena guide matches the office and
     'officePractices exports stateOf for the selector'
   );
   assert.ok(callings.includes('detail: `psyche ${finiteNonNegative(p.psyche)}`,'));
+});
+
+test('the Wave 29 Asylum on the Sand paragraph in the arena guide matches the Ludi Asyli preview', () => {
+  const start = DOC.indexOf('**Wave 29 — Asylum on the Sand.**');
+  assert.ok(start >= 0, 'the Wave 29 Asylum on the Sand paragraph exists in the arena guide');
+  const lineEnd = DOC.indexOf('\n', start);
+  const section = DOC.slice(start, lineEnd < 0 ? undefined : lineEnd);
+  for (const token of [
+    '`data-testid="office-psych-arena-preview"`',
+    '`previewPsychArenaStats(state, base)`',
+    '`LUDI_ASYLI_FIGHTER_BASE = { hp: 34, attack: 9, shield: 0 }`',
+    '`Steady 34 HP · 9 ATK · 0 SHD`',
+    '`Serene 34 HP · 9 ATK · 8 SHD`',
+    '`Devout 39 HP · 8 ATK · 4 SHD`',
+    '`Feral 31 HP · 11 ATK · 0 SHD`',
+    '`Lucid 34 HP · 10 ATK · 4 SHD`',
+    '`applySubjectPsychologyToEncounter`',
+    '`ally_bout_<id>`',
+    '`stateOf(campaign, selectedSubject.id)`',
+    '`data-testid="inmate-psych-state-<id>"`',
+    '`data-psych-state={psychState}`',
+    '`slave_asylum_<id>`',
+    '`docs/office-practica.md`',
+    '§XV',
+    'docs/family-relationships.md',
+    '§VIII',
+  ]) {
+    assert.ok(section.includes(token), `the Wave 29 arena paragraph includes ${JSON.stringify(token)}`);
+  }
+  // The base the guide quotes is the one the generated ludi_asyli bout fields.
+  assert.deepEqual(LUDI_ASYLI_FIGHTER_BASE, { hp: 34, attack: 9, shield: 0 });
+  const campaign = createInitialCampaign(PROFILE);
+  const encounter = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign, {
+    spectator: true,
+    spectatorBout: {
+      category: 'ludi_asyli',
+      fighter: { kind: 'asylum', id: 'w29', name: 'Mad Livia' },
+    },
+  });
+  const fielded = encounter.units.find((unit) => unit.id === 'ally_bout_w29');
+  assert.ok(fielded, 'the asylum inmate is fielded as ally_bout_<id>');
+  assert.equal(fielded!.hp, LUDI_ASYLI_FIGHTER_BASE.hp);
+  assert.equal(fielded!.maxHp, LUDI_ASYLI_FIGHTER_BASE.hp);
+  assert.equal(fielded!.attack, LUDI_ASYLI_FIGHTER_BASE.attack);
+  assert.equal(fielded!.shield, 0);
+  // The preview and the live helper agree for every state, on the quoted base.
+  const expected: Record<string, { maxHp: number; hp: number; attack: number; shield: number }> = {
+    steady: { maxHp: 34, hp: 34, attack: 9, shield: 0 },
+    serene: { maxHp: 34, hp: 34, attack: 9, shield: 8 },
+    devout: { maxHp: 39, hp: 39, attack: 8, shield: 4 },
+    feral: { maxHp: 31, hp: 31, attack: 11, shield: 0 },
+    lucid: { maxHp: 34, hp: 34, attack: 10, shield: 4 },
+  };
+  for (const state of ['steady', 'serene', 'devout', 'feral', 'lucid'] as const) {
+    assert.deepEqual(
+      previewPsychArenaStats(state, LUDI_ASYLI_FIGHTER_BASE),
+      expected[state],
+      `${state}: preview statline`
+    );
+    const input = {
+      units: [{ id: 'ally_bout_w29', faction: 'player', hp: 34, maxHp: 34, attack: 9, shield: 0 }],
+    } as unknown as CombatState;
+    const withState = {
+      ...campaign,
+      asylumInmates: [{ id: 'w29', psychState: state }],
+    } as unknown as CampaignState;
+    const unit = applySubjectPsychologyToEncounter(input, withState, 'w29').units[0];
+    assert.deepEqual(
+      { maxHp: unit.maxHp, hp: unit.hp, attack: unit.attack, shield: unit.shield },
+      expected[state],
+      `${state}: live application equals the preview`
+    );
+  }
 });

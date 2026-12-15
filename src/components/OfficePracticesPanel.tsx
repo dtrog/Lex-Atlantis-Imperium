@@ -59,7 +59,7 @@ function psychArenaPreviewCopy(campaign: CampaignState, subjectId: string): stri
   const nowState = stateOf(campaign, subjectId);
   const nowLabel = PSYCH_STATE_LABELS[nowState].split(' — ')[0];
   return (
-    `On the sand (Ludi Asyli ${base.hp} HP · ${base.attack} ATK · ${base.shield} shield): ` +
+    `On the sand, before calling boons (Ludi Asyli ${base.hp} HP · ${base.attack} ATK · ${base.shield} shield): ` +
     `now ${nowLabel} ${statline(nowState)} · Serene ${statline('serene')} · Devout ${statline('devout')} · Feral ${statline('feral')}`
   );
 }

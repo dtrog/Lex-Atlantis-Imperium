@@ -228,6 +228,8 @@ test('stadium adds bounded camera-flash and sand-mote layers (full and low fidel
   full.update(0.016, 1);
   full.setCrowdFervor(1);
   full.triggerVictoryPulse();
+  assert.equal(typeof full.triggerLaurelShower, 'function', 'the stadium handle exposes the laurel shower trigger');
+  full.triggerLaurelShower?.();
   assert.equal(fullScene.children.length, 0);
 
   drifting.dispose();

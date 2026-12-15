@@ -88,6 +88,12 @@ export interface ArenaStadiumHandle {
    * older handles and test doubles stay valid.
    */
   triggerCrowdWave?(): void;
+  /**
+   * Victory laurel shower: instanced rose and gold petals drift down over the
+   * sand for LAUREL_SHOWER_DURATION seconds. Optional so older handles stay
+   * valid; a new call restarts the shower; inert after dispose.
+   */
+  triggerLaurelShower?(): void;
 }
 
 const TAU = Math.PI * 2;
@@ -100,6 +106,11 @@ export const SAND_MOTE_COUNT = 64;
 export const SAND_MOTE_COUNT_LOW_FIDELITY = 32;
 /** Wave 23 — duration of the crowd "ola" lap, in seconds. */
 export const CROWD_WAVE_DURATION = 2.6;
+/** Laurel shower: instanced petals on full fidelity / the software-WebGL path. */
+export const LAUREL_PETAL_COUNT = 140;
+export const LAUREL_PETAL_COUNT_LOW_FIDELITY = 48;
+/** How long the victory petal shower lasts, in seconds. */
+export const LAUREL_SHOWER_DURATION = 7;
 /** Fraction of the ring the rising band spans at once (0..1 of a full lap). */
 const CROWD_WAVE_BAND = 0.16;
 /** Peak world-unit lift at the crest of the wave. */
@@ -2123,12 +2134,47 @@ export function buildArenaStadium(
   root.add(burstPoints);
 
   // -------------------------------------------------------------------------
+  // Laurel shower — instanced rose and gold petals drifting down on a victory
+  // (preallocated; nothing allocates or draws while the shower is idle)
+  // -------------------------------------------------------------------------
+  const petalCount = lowFidelity ? LAUREL_PETAL_COUNT_LOW_FIDELITY : LAUREL_PETAL_COUNT;
+  const petalGeometry = new THREE.PlaneGeometry(0.12, 0.2);
+  const petalMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+    fog: false,
+  });
+  const petalMesh = new THREE.InstancedMesh(petalGeometry, petalMaterial, petalCount);
+  petalMesh.name = 'arena_laurel_petals';
+  petalMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  petalMesh.frustumCulled = false;
+  petalMesh.visible = false;
+  const petalColors = [0xd4a44a, 0xf0c060, 0xc0392b, 0xe56b6b, 0xf5e6c8, 0xb83232];
+  const petalPositions = new Float32Array(petalCount * 3);
+  const petalDrift = new Float32Array(petalCount * 3);
+  const petalPhase = new Float32Array(petalCount);
+  const petalTint = new Float32Array(petalCount);
+  for (let i = 0; i < petalCount; i += 1) {
+    scratchColor.setHex(petalColors[i % petalColors.length]);
+    petalMesh.setColorAt(i, scratchColor);
+    petalPhase[i] = Math.random() * TAU;
+    petalTint[i] = 0.8 + Math.random() * 1.8;
+  }
+  if (petalMesh.instanceColor) petalMesh.instanceColor.needsUpdate = true;
+  root.add(petalMesh);
+
+  // -------------------------------------------------------------------------
   // Animation state
   // -------------------------------------------------------------------------
   let pulse = 0;
   let sealSpin = 0;
   /** Wave 23 — seconds into the crowd "ola" lap, or -1 when idle. */
   let waveTimer = -1;
+  /** Laurel shower: seconds left of the victory petal fall, 0 when idle. */
+  let petalTimer = 0;
   const flameCount = brazierCount * 2;
 
   const update = (rawDt: number, rawElapsed: number): void => {
@@ -2382,6 +2428,44 @@ export function buildArenaStadium(
       burstPoints.visible = burstLife > 0;
     }
 
+    // Laurel shower: petals flutter down over the sand on a victory. Fallen
+    // petals are recycled to the top while the shower lasts; each petal spins
+    // and sways from its own phase, and the whole shower shrinks away over the
+    // final 0.8 s. Idle frames skip the loop entirely (no draw while hidden).
+    if (petalTimer > 0) {
+      petalTimer = Math.max(0, petalTimer - dt);
+      const petalFade = Math.min(1, petalTimer / 0.8);
+      for (let i = 0; i < petalCount; i += 1) {
+        const p = i * 3;
+        const phase = petalPhase[i];
+        const rate = petalTint[i];
+        const sway = Math.sin(elapsed * rate + phase) * 0.5;
+        petalPositions[p] += (petalDrift[p] + sway * 0.5) * dt;
+        petalPositions[p + 1] -= petalDrift[p + 1] * dt;
+        petalPositions[p + 2] +=
+          (petalDrift[p + 2] + Math.cos(elapsed * rate * 0.8 + phase) * 0.35) * dt;
+        if (petalPositions[p + 1] < 0.2) {
+          // Recycle the fallen petal to the top while the shower lasts.
+          const angle = (i * 2.399) % TAU;
+          const radius = 2 + (((i * 37) % 100) / 100) * 7;
+          petalPositions[p] = Math.cos(angle) * radius;
+          petalPositions[p + 1] = 13 + (i % 5);
+          petalPositions[p + 2] = Math.sin(angle) * radius;
+        }
+        scratch.position.set(petalPositions[p], petalPositions[p + 1], petalPositions[p + 2]);
+        scratch.rotation.set(
+          elapsed * rate * 1.3 + phase,
+          elapsed * rate * 0.7 + phase,
+          Math.sin(elapsed * 2 + phase) * 0.9,
+        );
+        scratch.scale.set(petalFade, petalFade, petalFade);
+        scratch.updateMatrix();
+        petalMesh.setMatrixAt(i, scratch.matrix);
+      }
+      petalMesh.instanceMatrix.needsUpdate = true;
+      petalMesh.visible = petalTimer > 0;
+    }
+
     // Cathedral windows breathe.
     windowMat.opacity = 0.42 + Math.sin(elapsed * 1.1) * 0.06;
   };
@@ -2435,6 +2519,23 @@ export function buildArenaStadium(
   const triggerCrowdWave = (): void => {
     if (disposed || reducedMotion) return;
     waveTimer = 0;
+  };
+
+  const triggerLaurelShower = (): void => {
+    if (disposed) return;
+    petalTimer = LAUREL_SHOWER_DURATION;
+    petalMesh.visible = true;
+    for (let i = 0; i < petalCount; i += 1) {
+      const p = i * 3;
+      const angle = Math.random() * TAU;
+      const radius = 2 + Math.random() * 7;
+      petalPositions[p] = Math.cos(angle) * radius;
+      petalPositions[p + 1] = 8 + Math.random() * 10;
+      petalPositions[p + 2] = Math.sin(angle) * radius;
+      petalDrift[p] = (Math.random() - 0.5) * 0.8;
+      petalDrift[p + 1] = 1.3 + Math.random() * 1.5;
+      petalDrift[p + 2] = (Math.random() - 0.5) * 0.8;
+    }
   };
 
   const dispose = (): void => {
@@ -2492,5 +2593,6 @@ export function buildArenaStadium(
     triggerVictoryPulse,
     triggerImperatorReaction,
     triggerCrowdWave,
+    triggerLaurelShower,
   };
 }

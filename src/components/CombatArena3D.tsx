@@ -2312,6 +2312,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     lastStadiumPhaseRef.current = combat.phase;
     if (combat.phase === 'victory' && previous !== 'victory') {
       sceneRef.current?.stadium.triggerVictoryPulse();
+      // The victory laurel shower: rose and gold petals drift down over the sand.
+      sceneRef.current?.stadium.triggerLaurelShower?.();
     }
   }, [combat.phase]);
 
