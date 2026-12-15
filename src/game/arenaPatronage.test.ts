@@ -1,0 +1,506 @@
+/**
+ * Acceptance for Ludus Magni patronage (Wave 6 §1.3).
+ *
+ * Covers the four constants, deterministic generation of up to two requests
+ * per cycle (agent + nation), named patrons, distinct/rotating rivals,
+ * previous-cycle avoidance, id uniqueness, every field, all three condition
+ * gates, success/failure/lapse effects through the real world resolver, the
+ * readable condition line and total behaviour on legacy/partial state.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  PATRON_FAILURE_FAVOR,
+  PATRON_PAY_RANGE,
+  PATRON_REQUEST_LIMIT,
+  PATRON_SUCCESS_FAVOR,
+  evaluatePatronRequest,
+  generatePatronRequests,
+  lapsePatronRequestEffect,
+  patronRequestConditionLine,
+  patronRequestEffect,
+} from './arenaPatronage';
+import { ARENA_STIPULATIONS } from './arenaStipulations';
+import {
+  DEFAULT_LIVING_WORLD_DEPS,
+  WORLD_PLAYER_ACTOR_ID,
+  applyWorldEffects,
+  createEmptyLivingWorld,
+  worldPairKey,
+} from './livingWorld/model';
+import type {
+  ArenaPatronCondition,
+  ArenaPatronRequest,
+  ArenaSeasonState,
+  ArenaStipulationId,
+  CampaignState,
+  RivalChampion,
+} from './types';
+
+const STIPULATION_IDS = ARENA_STIPULATIONS.map((entry) => entry.id);
+const CONDITIONS: readonly ArenaPatronCondition[] = ['victory', 'spectacle', 'crowd_demand'];
+
+function rival(id: string, overrides: Partial<RivalChampion> = {}): RivalChampion {
+  return {
+    id,
+    agentId: null,
+    name: `Rival ${id}`,
+    epithet: 'The Tested',
+    nationId: null,
+    nationName: 'The Free Sands',
+    styleId: 'murmillo',
+    bouts: 0,
+    wins: 0,
+    bestSpectacle: 0,
+    titles: [],
+    seasonLaurels: 0,
+    seasonBouts: 0,
+    seasonWins: 0,
+    showcaseCycle: 0,
+    lastShowcaseLine: '',
+    ...overrides,
+  };
+}
+
+function fourRivals(): RivalChampion[] {
+  return [
+    rival('rival_house_1', { styleId: 'murmillo' }),
+    rival('rival_house_2', { styleId: 'retiarius' }),
+    rival('rival_house_3', { styleId: 'praetorian' }),
+    rival('rival_house_4', { styleId: 'barbarian_warlord' }),
+  ];
+}
+
+const AGENTS = [
+  { id: 'agent_a', name: 'Aurelia Vex', officeTitle: 'Aedile of the Games', designation: 'Aedile', loyalty: 50 },
+  { id: 'agent_b', name: 'Cassius Drax', officeTitle: 'Tribune of the Plebs', designation: 'Tribune', loyalty: 50 },
+  { id: 'agent_c', name: 'Livia Noctua', officeTitle: 'Quaestor', designation: 'Quaestor', loyalty: 50 },
+];
+
+const NATIONS = [
+  { id: 'nation_a', name: 'Aurelian League', leaderTitle: 'Archon' },
+  { id: 'nation_b', name: 'Caspian Host', leaderTitle: 'Khan' },
+  { id: 'nation_c', name: 'Free Ports', leaderTitle: 'Doge' },
+];
+
+function baseCampaign(overrides: Partial<Record<string, unknown>> = {}): CampaignState {
+  return {
+    cycle: 10,
+    dinarii: 100,
+    autonomousAgents: AGENTS.map((agent) => ({ ...agent })),
+    nations: NATIONS.map((nation) => ({ ...nation })),
+    livingWorld: createEmptyLivingWorld(),
+    alignment: { tyranny: 0, shadow: 0, symbiosis: 0, ethicalDebt: 0 },
+    ...overrides,
+  } as unknown as CampaignState;
+}
+
+function seasonState(
+  requestList: ArenaPatronRequest[],
+  seasonIndex = 1,
+  startCycle = 10
+): ArenaSeasonState {
+  return {
+    version: 1,
+    seasonIndex,
+    phase: 'programme',
+    startCycle,
+    lastStepCycle: startCycle,
+    laurels: 0,
+    playerSeasonWins: 0,
+    rivals: [],
+    patronRequests: requestList,
+    finale: null,
+    lastResult: null,
+    lastSeason: null,
+    honours: [],
+  };
+}
+
+function campaignWithRequests(
+  requests: ArenaPatronRequest[],
+  seasonIndex = 1,
+  startCycle = 10
+): CampaignState {
+  return baseCampaign({ arenaSeason: seasonState(requests, seasonIndex, startCycle) });
+}
+
+function makeRequest(overrides: Partial<ArenaPatronRequest> = {}): ArenaPatronRequest {
+  return {
+    id: 'arena_patron_s1_c10_agent',
+    seasonIndex: 1,
+    cycle: 10,
+    expiresCycle: 10,
+    patronKind: 'agent',
+    patronId: 'agent_a',
+    patronName: 'Aurelia Vex',
+    patronLabel: 'Aedile of the Games',
+    rivalId: 'rival_house_1',
+    stipulationId: 'burning_sand',
+    condition: 'victory',
+    minSpectacle: 0,
+    payDinarii: 55,
+    favor: PATRON_SUCCESS_FAVOR,
+    status: 'open',
+    outcomeNote: '',
+    ...overrides,
+  };
+}
+
+test('constants match the contract', () => {
+  assert.equal(PATRON_REQUEST_LIMIT, 4);
+  assert.equal(PATRON_SUCCESS_FAVOR, 4);
+  assert.equal(PATRON_FAILURE_FAVOR, 2);
+  assert.deepEqual(PATRON_PAY_RANGE, { min: 40, max: 90 });
+});
+
+test('generation: deterministic, up to two requests, one agent and one nation patron', () => {
+  const rivals = fourRivals();
+  const campaign = baseCampaign();
+  const first = generatePatronRequests(campaign, 2, 7, rivals);
+  const second = generatePatronRequests(campaign, 2, 7, rivals);
+  assert.deepEqual(first, second);
+
+  assert.equal(first.length, 2);
+  assert.ok(first.length <= 2 && first.length <= PATRON_REQUEST_LIMIT);
+  assert.deepEqual(
+    first.map((r) => r.patronKind),
+    ['agent', 'nation']
+  );
+  assert.deepEqual(
+    first.map((r) => r.id),
+    ['arena_patron_s2_c7_agent', 'arena_patron_s2_c7_nation']
+  );
+  assert.equal(new Set(first.map((r) => r.id)).size, 2);
+  assert.equal(new Set(first.map((r) => r.rivalId)).size, 2, 'the two requests use distinct rivals');
+
+  const agent = first.find((r) => r.patronKind === 'agent')!;
+  const nation = first.find((r) => r.patronKind === 'nation')!;
+  const agentSource = AGENTS.find((a) => a.id === agent.patronId);
+  const nationSource = NATIONS.find((n) => n.id === nation.patronId);
+  assert.ok(agentSource, 'agent patron comes from campaign.autonomousAgents');
+  assert.ok(nationSource, 'nation patron comes from campaign.nations');
+  assert.equal(agent.patronName, agentSource!.name);
+  assert.equal(agent.patronLabel, agentSource!.officeTitle);
+  assert.equal(nation.patronName, nationSource!.name);
+  assert.equal(nation.patronLabel, nationSource!.name);
+  assert.notEqual(agent.patronId, nation.patronId);
+
+  for (const request of first) {
+    assert.equal(request.seasonIndex, 2);
+    assert.equal(request.cycle, 7);
+    assert.equal(request.expiresCycle, 7);
+    assert.equal(request.status, 'open');
+    assert.equal(request.outcomeNote, '');
+    assert.equal(request.favor, PATRON_SUCCESS_FAVOR);
+    assert.ok(STIPULATION_IDS.includes(request.stipulationId));
+    assert.ok(CONDITIONS.includes(request.condition));
+    assert.ok(Number.isInteger(request.payDinarii));
+    assert.ok(request.payDinarii >= 40 && request.payDinarii <= 90);
+    assert.ok(rivals.some((r) => r.id === request.rivalId));
+    if (request.condition === 'spectacle') {
+      assert.ok([60, 65, 70].includes(request.minSpectacle));
+    } else {
+      assert.equal(request.minSpectacle, 0);
+    }
+  }
+});
+
+test('generation: empty or unusable rival rosters produce no requests', () => {
+  const campaign = baseCampaign();
+  assert.deepEqual(generatePatronRequests(campaign, 1, 1, []), []);
+  assert.deepEqual(
+    generatePatronRequests(campaign, 1, 1, [null as unknown as RivalChampion]),
+    []
+  );
+  assert.deepEqual(
+    generatePatronRequests(campaign, 1, 1, [
+      rival(''),
+      rival('rival_house_1'),
+      rival('rival_house_1'),
+    ]).map((r) => r.rivalId),
+    ['rival_house_1']
+  );
+  // A one-rival roster still yields up to two requests but cannot make them distinct.
+  const single = generatePatronRequests(campaign, 1, 1, [rival('rival_house_1')]);
+  assert.ok(single.length >= 1 && single.length <= 2);
+  assert.ok(single.every((r) => r.rivalId === 'rival_house_1'));
+});
+
+test('generation: missing agent/nation pools degrade gracefully (legacy/partial campaign)', () => {
+  const rivals = fourRivals();
+  const noAgents = baseCampaign({ autonomousAgents: [] });
+  const nationOnly = generatePatronRequests(noAgents, 1, 3, rivals);
+  assert.deepEqual(nationOnly.map((r) => r.patronKind), ['nation']);
+
+  const noNations = baseCampaign({ nations: [] });
+  const agentOnly = generatePatronRequests(noNations, 1, 3, rivals);
+  assert.deepEqual(agentOnly.map((r) => r.patronKind), ['agent']);
+
+  assert.deepEqual(generatePatronRequests({} as CampaignState, 1, 3, rivals), []);
+  assert.deepEqual(generatePatronRequests(null as unknown as CampaignState, 1, 3, rivals), []);
+  assert.deepEqual(
+    generatePatronRequests(
+      { autonomousAgents: [null, { id: '' }, { id: 'agent_ok' }], nations: null } as unknown as CampaignState,
+      1,
+      3,
+      rivals
+    ).map((r) => r.patronId),
+    ['agent_ok']
+  );
+});
+
+test('generation: avoids the immediately previous agent/nation patron when another candidate exists', () => {
+  const rivals = fourRivals();
+  for (const agent of AGENTS) {
+    const previous = makeRequest({
+      cycle: 6,
+      expiresCycle: 6,
+      patronKind: 'agent',
+      patronId: agent.id,
+      status: 'met',
+    });
+    const campaign = campaignWithRequests([previous]);
+    const next = generatePatronRequests(campaign, 1, 7, rivals);
+    const agentRequest = next.find((r) => r.patronKind === 'agent');
+    assert.ok(agentRequest);
+    assert.notEqual(agentRequest!.patronId, agent.id, 'another agent candidate exists');
+  }
+  for (const nation of NATIONS) {
+    const previous = makeRequest({
+      cycle: 6,
+      expiresCycle: 6,
+      patronKind: 'nation',
+      patronId: nation.id,
+      status: 'met',
+    });
+    const campaign = campaignWithRequests([previous]);
+    const next = generatePatronRequests(campaign, 1, 7, rivals);
+    const nationRequest = next.find((r) => r.patronKind === 'nation');
+    assert.ok(nationRequest);
+    assert.notEqual(nationRequest!.patronId, nation.id);
+  }
+  // With a single candidate the previous patron is unavoidable and is reused.
+  const onlyAgent = baseCampaign({
+    autonomousAgents: [{ ...AGENTS[0] }],
+    arenaSeason: seasonState([
+      makeRequest({ cycle: 6, expiresCycle: 6, patronKind: 'agent', patronId: 'agent_a' }),
+    ]),
+  });
+  const reused = generatePatronRequests(onlyAgent, 1, 7, rivals);
+  assert.equal(reused.find((r) => r.patronKind === 'agent')?.patronId, 'agent_a');
+});
+
+test('generation: rival rotation uses distinct rivals and all four appear across a four-rival season', () => {
+  const rivals = fourRivals();
+  const all: ArenaPatronRequest[] = [];
+  for (let cycle = 10; cycle <= 12; cycle += 1) {
+    const campaign = campaignWithRequests(all);
+    const generated = generatePatronRequests(campaign, 1, cycle, rivals);
+    assert.equal(generated.length, 2);
+    assert.equal(new Set(generated.map((r) => r.rivalId)).size, 2);
+    assert.ok(generated.every((r) => r.cycle === cycle && r.expiresCycle === cycle));
+    all.push(...generated);
+  }
+  assert.equal(new Set(all.map((r) => r.rivalId)).size, 4, 'all four rivals headline a card in the season');
+
+  // With four rivals the previous cycle's pair is avoided, so pairs alternate.
+  const cycle10 = new Set(all.filter((r) => r.cycle === 10).map((r) => r.rivalId));
+  const cycle11 = new Set(all.filter((r) => r.cycle === 11).map((r) => r.rivalId));
+  for (const id of cycle10) assert.equal(cycle11.has(id), false);
+});
+
+test('generation: id collisions get a deterministic numeric suffix and never duplicate', () => {
+  const rivals = fourRivals();
+  const existing = makeRequest({ id: 'arena_patron_s1_c10_agent', cycle: 9, expiresCycle: 9 });
+  const campaign = campaignWithRequests([existing]);
+  const generated = generatePatronRequests(campaign, 1, 10, rivals);
+  const agent = generated.find((r) => r.patronKind === 'agent')!;
+  assert.equal(agent.id, 'arena_patron_s1_c10_agent_2');
+  assert.equal(new Set(generated.map((r) => r.id)).size, generated.length);
+  assert.deepEqual(generated, generatePatronRequests(campaign, 1, 10, rivals));
+
+  const twice = campaignWithRequests([
+    existing,
+    { ...existing, id: 'arena_patron_s1_c10_agent_2' },
+  ]);
+  const again = generatePatronRequests(twice, 1, 10, rivals);
+  assert.equal(again.find((r) => r.patronKind === 'agent')!.id, 'arena_patron_s1_c10_agent_3');
+});
+
+test('condition evaluation needs a victory and applies each condition exactly', () => {
+  const outcome = (victory: boolean, spectacle: number, crowdDemandMet: boolean) => ({
+    victory,
+    spectacle,
+    crowdDemandMet,
+  });
+
+  const victoryRequest = makeRequest({ condition: 'victory', minSpectacle: 0 });
+  assert.equal(evaluatePatronRequest(victoryRequest, outcome(true, 0, false)), true);
+  assert.equal(evaluatePatronRequest(victoryRequest, outcome(false, 100, true)), false);
+
+  const spectacleRequest = makeRequest({ condition: 'spectacle', minSpectacle: 65 });
+  assert.equal(evaluatePatronRequest(spectacleRequest, outcome(true, 65, false)), true);
+  assert.equal(evaluatePatronRequest(spectacleRequest, outcome(true, 100, false)), true);
+  assert.equal(evaluatePatronRequest(spectacleRequest, outcome(true, 64.99, true)), false);
+  assert.equal(evaluatePatronRequest(spectacleRequest, outcome(false, 100, true)), false);
+  assert.equal(evaluatePatronRequest(spectacleRequest, { victory: true, spectacle: NaN, crowdDemandMet: true }), false);
+
+  const crowdRequest = makeRequest({ condition: 'crowd_demand', minSpectacle: 0 });
+  assert.equal(evaluatePatronRequest(crowdRequest, outcome(true, 0, true)), true);
+  assert.equal(evaluatePatronRequest(crowdRequest, outcome(true, 100, false)), false);
+  assert.equal(evaluatePatronRequest(crowdRequest, outcome(false, 100, true)), false);
+  assert.equal(
+    evaluatePatronRequest(crowdRequest, { victory: true, spectacle: 100, crowdDemandMet: 'yes' as unknown as boolean }),
+    false
+  );
+
+  // Spectacle conditions are bounded by the request's own threshold.
+  const low = makeRequest({ condition: 'spectacle', minSpectacle: 60 });
+  assert.equal(evaluatePatronRequest(low, outcome(true, 60, false)), true);
+  assert.equal(evaluatePatronRequest(low, outcome(true, 59, false)), false);
+});
+
+test('patronRequestEffect: success pays the purse and adds favor to the right target', () => {
+  const agentRequest = makeRequest({ patronKind: 'agent', patronId: 'agent_a', payDinarii: 73, favor: 4 });
+  assert.deepEqual(patronRequestEffect(agentRequest, true), {
+    player: { dinarii: 73 },
+    agent: { agentId: 'agent_a', loyalty: 4 },
+  });
+  const nationRequest = makeRequest({ patronKind: 'nation', patronId: 'nation_b', payDinarii: 41, favor: 4 });
+  assert.deepEqual(patronRequestEffect(nationRequest, true), {
+    player: { dinarii: 41 },
+    relation: { aId: 'imperium', bId: 'nation_b', delta: 4 },
+  });
+  assert.equal(WORLD_PLAYER_ACTOR_ID, 'imperium');
+});
+
+test('patronRequestEffect: failure pays nothing and drops PATRON_FAILURE_FAVOR from the patron', () => {
+  const agentRequest = makeRequest({ patronKind: 'agent', patronId: 'agent_a', payDinarii: 73 });
+  assert.deepEqual(patronRequestEffect(agentRequest, false), {
+    agent: { agentId: 'agent_a', loyalty: -2 },
+  });
+  const nationRequest = makeRequest({ patronKind: 'nation', patronId: 'nation_b', payDinarii: 73 });
+  assert.deepEqual(patronRequestEffect(nationRequest, false), {
+    relation: { aId: 'imperium', bId: 'nation_b', delta: -2 },
+  });
+});
+
+test('lapsePatronRequestEffect is the same no-pay failure effect', () => {
+  for (const kind of ['agent', 'nation'] as const) {
+    const request = makeRequest({ patronKind: kind, patronId: kind === 'agent' ? 'agent_a' : 'nation_a' });
+    const lapse = lapsePatronRequestEffect(request);
+    assert.deepEqual(lapse, patronRequestEffect(request, false));
+    assert.equal(lapse.player, undefined);
+    assert.equal(
+      lapse.agent?.loyalty ?? lapse.relation?.delta,
+      -PATRON_FAILURE_FAVOR
+    );
+  }
+});
+
+test('effects apply through the real world resolver (success, failure, lapse)', () => {
+  const campaign = baseCampaign();
+  const agentRequest = makeRequest({ patronKind: 'agent', patronId: 'agent_a', payDinarii: 60, favor: 4 });
+  const met = applyWorldEffects(
+    campaign,
+    patronRequestEffect(agentRequest, true),
+    DEFAULT_LIVING_WORLD_DEPS,
+    'test patron met'
+  );
+  assert.equal(met.dinarii, 160);
+  assert.equal(met.autonomousAgents.find((a) => a.id === 'agent_a')!.loyalty, 54);
+  // Pure: the input campaign is not mutated.
+  assert.equal(campaign.dinarii, 100);
+  assert.equal(campaign.autonomousAgents.find((a) => a.id === 'agent_a')!.loyalty, 50);
+
+  const failed = applyWorldEffects(
+    campaign,
+    patronRequestEffect(agentRequest, false),
+    DEFAULT_LIVING_WORLD_DEPS,
+    'test patron failed'
+  );
+  assert.equal(failed.dinarii, 100);
+  assert.equal(failed.autonomousAgents.find((a) => a.id === 'agent_a')!.loyalty, 48);
+
+  const lapsed = applyWorldEffects(
+    campaign,
+    lapsePatronRequestEffect(agentRequest),
+    DEFAULT_LIVING_WORLD_DEPS,
+    'test patron lapsed'
+  );
+  assert.equal(lapsed.dinarii, 100);
+  assert.equal(lapsed.autonomousAgents.find((a) => a.id === 'agent_a')!.loyalty, 48);
+
+  const nationRequest = makeRequest({ patronKind: 'nation', patronId: 'nation_b', payDinarii: 80, favor: 4 });
+  const nationMet = applyWorldEffects(
+    campaign,
+    patronRequestEffect(nationRequest, true),
+    DEFAULT_LIVING_WORLD_DEPS,
+    'test nation met'
+  );
+  assert.equal(nationMet.dinarii, 180);
+  const relation = nationMet.livingWorld!.relations.find(
+    (entry) => entry.pairKey === worldPairKey(WORLD_PLAYER_ACTOR_ID, 'nation_b')
+  );
+  assert.ok(relation);
+  assert.equal(relation!.value, 4);
+
+  const nationFailed = applyWorldEffects(
+    campaign,
+    patronRequestEffect(nationRequest, false),
+    DEFAULT_LIVING_WORLD_DEPS,
+    'test nation failed'
+  );
+  assert.equal(nationFailed.dinarii, 100);
+  const loser = nationFailed.livingWorld!.relations.find(
+    (entry) => entry.pairKey === worldPairKey(WORLD_PLAYER_ACTOR_ID, 'nation_b')
+  );
+  assert.ok(loser);
+  assert.equal(loser!.value, -2);
+});
+
+test('patronRequestConditionLine: readable copy for every condition', () => {
+  assert.equal(
+    patronRequestConditionLine(makeRequest({ stipulationId: 'burning_sand', condition: 'spectacle', minSpectacle: 65 })),
+    'Win under The Burning Sand with spectacle 65+'
+  );
+  assert.equal(
+    patronRequestConditionLine(makeRequest({ stipulationId: 'beast_gate', condition: 'crowd_demand' })),
+    "Win under The Beast Gate and satisfy the mob's demand"
+  );
+  assert.equal(
+    patronRequestConditionLine(makeRequest({ stipulationId: 'no_quarter', condition: 'victory' })),
+    'Win under No Quarter'
+  );
+  for (const entry of ARENA_STIPULATIONS) {
+    const line = patronRequestConditionLine(makeRequest({ stipulationId: entry.id, condition: 'victory' }));
+    assert.ok(line.includes(entry.label));
+  }
+});
+
+test('no-op safety: partial/corrupt requests and unknown stipulations never throw', () => {
+  assert.deepEqual(patronRequestEffect({} as ArenaPatronRequest, true), {});
+  assert.deepEqual(patronRequestEffect({} as ArenaPatronRequest, false), {});
+  assert.deepEqual(lapsePatronRequestEffect({} as ArenaPatronRequest), {});
+  assert.equal(
+    evaluatePatronRequest({} as ArenaPatronRequest, { victory: true, spectacle: 100, crowdDemandMet: true }),
+    false
+  );
+  assert.equal(patronRequestConditionLine({} as ArenaPatronRequest), 'Win under the stipulated sand');
+
+  const unknown = makeRequest({
+    stipulationId: 'bogus' as ArenaStipulationId,
+    condition: 'victory',
+  });
+  assert.doesNotThrow(() => patronRequestConditionLine(unknown));
+  assert.equal(
+    patronRequestConditionLine(unknown).startsWith('Win under '),
+    true
+  );
+
+  // A request pointing at an unknown agent/nation kind yields no favor target but still validates safely.
+  assert.doesNotThrow(() =>
+    patronRequestEffect(makeRequest({ patronKind: 'bogus' as 'agent' }), true)
+  );
+});

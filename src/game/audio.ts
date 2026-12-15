@@ -1,32 +1,83 @@
 // Procedural Web Audio API synthesizer for gothic brass, ink clicks, weapon strikes, and elemental combos.
 
+export type AudioMuteListener = (muted: boolean) => void;
+
 class GothicAudioEngine {
   private ctx: AudioContext | null = null;
   private muted: boolean = false;
+  private muteListeners = new Set<AudioMuteListener>();
 
   public isMuted(): boolean {
     return this.muted;
   }
 
   public setMuted(val: boolean): void {
-    this.muted = val;
+    const next = Boolean(val);
+    if (next === this.muted) return;
+    this.muted = next;
+    this.emitMuteChange();
   }
 
   public toggleMute(): boolean {
     this.muted = !this.muted;
+    this.emitMuteChange();
     return this.muted;
+  }
+
+  /**
+   * Subscribe to mute changes (used by the arena audio facade to silence its
+   * own looping ambience and FX). Returns an unsubscribe function.
+   * Never throws into callers/listeners.
+   */
+  public onMuteChange(listener: AudioMuteListener): () => void {
+    if (typeof listener !== 'function') return () => {};
+    this.muteListeners.add(listener);
+    return () => {
+      this.muteListeners.delete(listener);
+    };
+  }
+
+  private emitMuteChange(): void {
+    for (const listener of Array.from(this.muteListeners)) {
+      try {
+        listener(this.muted);
+      } catch {
+        // A broken listener must never break the audio engine.
+      }
+    }
+  }
+
+  /**
+   * Shared, lazily-created AudioContext. Returns null when muted, when there is
+   * no DOM, or when the browser refuses/does not support Web Audio.
+   */
+  public getAudioContext(): AudioContext | null {
+    return this.getContext();
   }
 
   private getContext(): AudioContext | null {
     if (this.muted || typeof window === 'undefined') return null;
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.ctx = null;
+    }
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtx) {
-        this.ctx = new AudioCtx();
+      try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+        }
+      } catch {
+        // AudioContext can be unavailable/blocked (headless browsers, quotas).
+        this.ctx = null;
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+      try {
+        const resumed = this.ctx.resume();
+        if (resumed && typeof resumed.catch === 'function') resumed.catch(() => {});
+      } catch {
+        // Autoplay policy may reject resume until the next user gesture.
+      }
     }
     return this.ctx;
   }

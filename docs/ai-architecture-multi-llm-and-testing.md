@@ -74,9 +74,9 @@ Located in **Codex → Architect & Judges** (`POST /api/architect-propose` + `sr
 
 > *Markus Vellus:* "A petty magistrate pulls every lever by hand and collapses by Cycle Ten. An Imperator commands **Swarms** — specialized cells bound by Byzantine Fault-Tolerant quorums so no bribed agent can poison a verdict — backed by a standing **Operative Cadre** bleeding rival capitals every cycle."
 
-Chartered under **§4.4** and audited under **§5.3**, Swarms unlock at Stage 5 (`hegemon`) and pool `2–5` autonomous agents (`AutonomousAgent`) across **Polity → Swarm Board**, **Top HUD → Swarms**, **Global War Table**, and **3D Turn-Based AP Combat (`CombatArena3D`)**:
+Chartered under **§4.4** and audited under **§5.3**, Swarms unlock at Stage 5 (`hegemon`) and pool `2–5` autonomous agents (`AutonomousAgent`) across **Polity → Swarm Board**, **Top HUD → Swarms**, **Global War Table**, and the **non-arena 3D Turn-Based AP missions (`CombatArena3D`)**:
 
-- **Interactive SVG `@mention` Graph & Multi-LLM Deliberation (`POST /api/swarm-deliberate`):** Routes directives such as `@TF-UMBRA destabilize #europa` or `@Aurelia-VII` across Polity, War Room, Council BFT, Arena Link, and Shadow Cell channels, distributing agent turns across configured LLMs in parallel (with deterministic offline parity) and deploying Swarm Strike operatives + `0 AP` **Swarm Overwatch** inside `CombatArena3D`. The server sanitizes model-authored votes (`APPROVE` / `VETO` / `EQUIVOCATE`), operation kinds, handoff artifacts and `@mention` ids against the canonical §4.4 vocabulary before the client engine applies a deliberation; an empty agent roster holds operations instead of crashing the Swarm simulator, and an empty BFT roster is **rejected**, never ratified by an empty roster vacuously satisfying the quorum check.
+- **Interactive SVG `@mention` Graph & Multi-LLM Deliberation (`POST /api/swarm-deliberate`):** Routes directives such as `@TF-UMBRA destabilize #europa` or `@Aurelia-VII` across Polity, War Room, Council BFT, Arena Link, and Shadow Cell channels, distributing agent turns across configured LLMs in parallel (with deterministic offline parity) and deploying Swarm Strike operatives + `0 AP` **Swarm Overwatch** inside the non-arena 3D AP missions of `CombatArena3D` (the real-time Amphitheatrum show is watch-only and takes no player AP or turn commands). The server sanitizes model-authored votes (`APPROVE` / `VETO` / `EQUIVOCATE`), operation kinds, handoff artifacts and `@mention` ids against the canonical §4.4 vocabulary before the client engine applies a deliberation; an empty agent roster holds operations instead of crashing the Swarm simulator, and an empty BFT roster is **rejected**, never ratified by an empty roster vacuously satisfying the quorum check.
 
 ### 1. The Nine Doctrinal Specialties
 Every autonomous agent carries one of nine specialties, granting strategic potency plus a two-ability combat kit and preferred elemental prime:
@@ -197,7 +197,7 @@ Verified phases can append up to two additional ratified compression tokens (`LE
 
 ## VII. Interactive Demo Walkthrough, Verification Suites & E2E Playthroughs
 
-Launch **Watch Demo & Test** from the **Pause Menu**, **Title Screen Footer**, or **Codex → Guide & Reference** — both a narrated showcase (`1×`/`2×`/`Fast` speed, clean state restore on exit) and a live assertion runner exercising the 5-Stage Guided Loop, **AP-Only 3D Combat (`CombatArena3D`)**, and **2D + 3D Character Galleries**:
+Launch **Watch Demo & Test** from the **Pause Menu**, **Title Screen Footer**, or **Codex → Guide & Reference** — both a narrated showcase (`1×`/`2×`/`Fast` speed, clean state restore on exit) and a live assertion runner exercising the 5-Stage Guided Loop, the **real-time Amphitheatrum show and the non-arena 3D Turn-Based AP missions (`CombatArena3D`)**, and **2D + 3D Character Galleries**:
 
 | Suite | Theater / View | Live Features Exercised & Asserted |
 | :---: | :--- | :--- |
@@ -207,7 +207,7 @@ Launch **Watch Demo & Test** from the **Pause Menu**, **Title Screen Footer**, o
 | **4** | Council (`Audience Hall`) | Formal audiences with **The Imperator Throne**, **Consilium Legis**, & **Manus Velium (§2.10)** |
 | **5** | Armory & Bazaar | Bazaar Buy & Barter transactions, Skill Tree node unlock, *Lex Atlantis* statute enactment |
 | **6** | Polity (`House & Lineage`) | Civic bonding, Marriage, Heir birth & tutoring, **2D + 3D Spouse & Heir cards**, Family Debate, War Beast taming |
-| **7** | `CombatArena3D` (AP-Only) | Gladiator Games 4-unit squad deployment, Companion Guidance, Swarm Overwatch, 3D tile movement & combo strike |
+| **7** | `CombatArena3D` (Amphitheatrum show) | Real-time, auto-resolved 4-unit squad show — watch-only (no AP/turns), fighter rail & live book; AP tile movement, Companion Guidance and Swarm Overwatch remain non-arena mission tools |
 | **8** | Codex (`Companion Guide`) | Arena victory, 6 illustrated chapters, animated diorama, alignment motivation & on-request advice |
 | **9** | Envoy (`LLM Engine`) | Live `HTTP 200` `/api/llm-config`, Gemini standard default, OpenAI-compatible routing, zero client key UI |
 | **10** | Codex (`Architect & Judges`) | Synthetic bug injection & auto-repair + user-permitted Architect rewrite |
@@ -222,7 +222,7 @@ Launch **Watch Demo & Test** from the **Pause Menu**, **Title Screen Footer**, o
 | **19** | Polity (`Offices`) | State Security Commission: *Speculator Civitatis* & Markus Vellus's takeover |
 | **20** | Council (`Laws`) | Legislative authority: petitioning Markus vs. direct Legifer drafting |
 | **21** | Polity (`House & Lineage`) | The Atlantis Mädchen: from gifted daughter to elite graduation |
-| **22** | War Table | Professions of Blood: gladiator enlistment & 3D AP combat |
+| **22** | War Table | Professions of Blood: gladiator enlistment, the real-time arena card & the non-arena 3D AP missions |
 | **23** | Undertaker (`Libitinarius`) | Burn/Bury disposal, stigma, and the remains ledger |
 | **24** | Faith & Deeds | Terminal *Apotheosis* — *Divus Atlantis* ending |
 

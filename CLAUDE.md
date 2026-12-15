@@ -8,7 +8,7 @@ Lex Atlantis: Imperium — a dystopian Cyberpunk × Roman Empire grand strategy 
 
 ## Commands
 
-- `npm run dev` (or `npm start`) — dev server on port 3000 (Express + Vite middleware, no build step)
+- `npm run dev` (or `npm start`) — dev server starting at port 3000 (Express + Vite middleware, no build step). A busy port auto-advances to the next free one (up to 40); HMR shares the main HTTP server, so multiple instances can run side by side.
 - `npm run build` — production client build to `dist/`; serve with `NODE_ENV=production npm start`; `npm run clean` removes build output
 - `npm run lint` — typecheck via `tsc --noEmit`
 - `npm test` — all unit tests: `tsx --test src/game/*.test.ts` (node:test)
@@ -46,6 +46,7 @@ Lex Atlantis: Imperium — a dystopian Cyberpunk × Roman Empire grand strategy 
 ## Docs map
 
 - `docs/ai-architecture-multi-llm-and-testing.md` — LLM routing/failover, Architect & 3-Seat Council of Judges, demo walkthrough & test strategy
+- `docs/arena-breeding-gambling.md` — the Amphitheatrum economy: **one real-time, auto-resolved 3D arena show style** (`src/game/arenaShow.ts`; no player AP/turns), the live book, interventions, the Ludus Magni season and *Ludi Cursus*; 3D turn-based AP combat is only for non-arena missions (siege, assassination, brawl, vetting)
 - `docs/feature-overview-good-and-evil.md` — complete feature index by good/evil path
 - `docs/gameplay-complete-guide.md` — full player-facing mechanics reference
 - Remaining `docs/*.md` are per-system guides (slavery, eugenics, beasts, Zersetzung & propaganda, swarms, missions, political manipulation, …)

@@ -4,12 +4,10 @@ import {
   buildFallbackAudienceOutcome,
 } from './audienceEngine';
 import {
-  activateCompanionGuidance,
   buildCombatOutcome,
   createCombatEncounter,
-  executeAbility,
-  executeMove,
 } from './combatEngine';
+import { advanceArenaShow, startArenaShow } from './arenaShow';
 import { buildCompanionMotivation, COMPANION_LORE_CHAPTERS } from './companionLore';
 import {
   adoptOrTameBeast,
@@ -56,6 +54,7 @@ import {
   CampaignState,
   CharacterProfile,
   CombatState,
+  CombatVisualEvent,
 } from './types';
 import {
   applyArchitectProposal,
@@ -327,17 +326,17 @@ export const DEMO_WALKTHROUGH_STEPS: DemoStepSpec[] = [
   {
     id: 'gladiator_tactical_combat',
     stepNumber: 7,
-    title: 'Amphitheatrum Atlantidis: 3D Turn-Based AP Gladiator Combat',
+    title: 'Amphitheatrum Atlantidis: Watch-Only 3D Real-Time Arena Show',
     chapterTag: 'ACT VII · GLADIATOR GAMES',
     durationMs: 5200,
     coveredFeatures: [
       'Roman Gladiator Games Arena Launch',
       'Hero + AI Companion + Tamed Beast + Ally Squad',
-      '3D AP Movement & Elemental Ability Cast',
-      'AI Companion Tactical Guidance Buff',
+      'Watch-Only Real-Time Auto-Battle (50 ms Fixed Steps)',
+      'Automatic Windups, Elemental Primes & Combos',
     ],
     narration:
-      'Stepping onto the holographic sand of Amphitheatrum Atlantidis! Deploying a full 4-unit squad (Hero, AI Companion, Tamed Panther, Allied Gladiator), activating Companion Guidance, moving, and executing a live tactical strike.',
+      'Stepping onto the holographic sand of Amphitheatrum Atlantidis! The full squad (Hero, AI Companion, Tamed Panther, Allied Gladiator) enters a watch-only real-time show: the fighters close, wind up and land their own strikes while the sovereign watches and the live book takes wagers on who falls next.',
     ui: {
       theater: 'combat',
       envoyOpen: false,
@@ -589,17 +588,17 @@ export const DEMO_WALKTHROUGH_STEPS: DemoStepSpec[] = [
   {
     id: 'war_profession_gladiator',
     stepNumber: 22,
-    title: 'Professions of Blood: Gladiator Enlistment & 3D AP Combat',
+    title: 'Professions of Blood: Gladiator Enlistment & Real-Time Arena Show',
     chapterTag: 'ACT VII · GLADIATOR GAMES',
     durationMs: 4600,
     coveredFeatures: [
       'Take Up a War Profession',
-      'Enlist Graduated Champion in 3D AP Gladiator Combat',
-      'Turn-Based AP Strike & Arena Victory',
+      'Enlist Graduated Champion in the Real-Time Arena Show',
+      'Watch-Only Auto-Resolution to Arena Victory',
       'Professional Record & Arena Triumphs Ledger',
     ],
     narration:
-      'The graduated Mädchen takes up the gladiator’s trade and steps onto the 3D Amphitheatrum sand alongside you in turn-based AP combat.',
+      'The graduated Mädchen takes up the gladiator’s trade and steps onto the 3D Amphitheatrum sand alongside you in a watch-only real-time show, resolved start to finish by the fixed-step arena engine.',
     ui: { theater: 'combat', envoyOpen: false, saveModalOpen: false },
   },
   {
@@ -998,62 +997,65 @@ export function executeDemoStep(
     }
 
     case 'gladiator_tactical_combat': {
-      let encounter = createCombatEncounter(
+      const ready = createCombatEncounter(
         currentCampaign.nations[0],
         'gladiator_games',
         currentCampaign
       );
-      const playerUnits = encounter.units.filter((u) => u.faction === 'player');
-      const enemyUnits = encounter.units.filter((u) => u.faction === 'enemy');
-      const hero = playerUnits[0];
-      const targetEnemy = enemyUnits[0];
+      const playerUnits = ready.units.filter((u) => u.faction === 'player');
+      const enemyUnits = ready.units.filter((u) => u.faction === 'enemy');
+      let encounter = startArenaShow(ready, currentCampaign);
+      const showStarted = Boolean(encounter.arenaShow) && encounter.spectacle === true;
+      const fightersCoverSquad = encounter.units
+        .filter((u) => u.hp > 0)
+        .every((u) => Boolean(encounter.arenaShow?.fighters[u.id]));
 
-      // Activate AI Companion tactical guidance buff
-      encounter = activateCompanionGuidance(encounter, currentCampaign.profile.companionId);
-
-      // Move hero one tile forward if unoccupied
-      const moveX = Math.min(5, hero.x + 1);
-      const moveOccupied = encounter.units.some((u) => u.hp > 0 && u.x === moveX && u.y === hero.y);
-      if (!moveOccupied) {
-        encounter = executeMove(encounter, hero.id, moveX, hero.y, currentCampaign.profile.companionId);
+      // The sand fights itself: drive the fixed 50 ms show engine — no AP, moves or orders.
+      let showCampaign: CampaignState = currentCampaign;
+      let events: CombatVisualEvent[] = [];
+      for (let i = 0; i < 25 && encounter.arenaShow && !encounter.arenaShow.finished; i += 1) {
+        const advanced = advanceArenaShow(showCampaign, encounter, 200);
+        showCampaign = advanced.campaign;
+        encounter = advanced.combat;
+        events = events.concat(advanced.events);
       }
-
-      // Cast an elemental / tactical ability toward enemy
-      const updatedHero = encounter.units.find((u) => u.id === hero.id)!;
-      const prevEnemyHp = targetEnemy.hp;
-      const castAbilityId = updatedHero.abilityIds[0];
-      encounter = executeAbility(
-        encounter,
-        updatedHero.id,
-        castAbilityId,
-        targetEnemy.x,
-        targetEnemy.y,
-        currentCampaign
-      );
-      const enemyAfter = encounter.units.find((u) => u.id === targetEnemy.id)!;
+      const elapsed = encounter.arenaShow?.elapsedMs ?? 0;
+      const attacks = events.filter((event) => event.kind === 'attack').length;
+      const hits = events.filter((event) => event.kind === 'hit').length;
 
       const assertions: DemoAssertionResult[] = [
         {
-          label: 'Roman Gladiator Games 4-Unit Squad Deployed',
-          passed: encounter.missionType === 'gladiator_games' && playerUnits.length >= 3,
+          label: 'Roman Gladiator Games Real-Time Squad Deployed',
+          passed:
+            encounter.missionType === 'gladiator_games' &&
+            playerUnits.length >= 3 &&
+            enemyUnits.length > 0,
           detail: `${playerUnits.length} allied units vs ${enemyUnits.length} arena foes (incl. Caspian Arena Lion)`,
         },
         {
-          label: 'AI Companion Guidance & 3D Arena Movement',
-          passed: encounter.companionBuffActive && updatedHero.x >= hero.x,
-          detail: `Guidance buff active · Hero at (${updatedHero.x}, ${updatedHero.y})`,
+          label: 'Real-Time Show Runtime Covers the Whole Living Squad',
+          passed:
+            showStarted &&
+            fightersCoverSquad &&
+            Object.keys(encounter.arenaShow?.fighters ?? {}).length > 0,
+          detail: `${Object.keys(encounter.arenaShow?.fighters ?? {}).length} fighters · elapsed ${Math.round(elapsed)} ms · phase ${encounter.phase}`,
         },
         {
-          label: 'Live Tactical Ability Executed in 3D Arena',
-          passed: encounter.logs.length >= 2 && enemyAfter.hp <= prevEnemyHp,
-          detail: `Target HP ${prevEnemyHp} → ${enemyAfter.hp} (${encounter.logs.length} combat events)`,
+          label: 'The Show Fights Itself: Automatic Telegraphs & Hits',
+          passed:
+            elapsed > 0 &&
+            attacks > 0 &&
+            hits > 0 &&
+            (encounter.lastActionSeq ?? 0) > 0,
+          detail: `${events.length} show events · ${attacks} attacks · ${hits} hits · turn ${encounter.turn}`,
         },
       ];
       return {
-        campaign: currentCampaign,
+        campaign: showCampaign,
         combat: encounter,
         assertions,
-        summaryNote: 'Roman Gladiator Games 3D AP tactical arena live with full squad, movement, and ability strike.',
+        summaryNote:
+          'Roman Gladiator Games real-time 3D arena show live: watch-only spectacle, automatic fighter windups and elemental strikes.',
       };
     }
 
@@ -1866,7 +1868,7 @@ export function executeDemoStep(
         (p) => p.targetKind === 'heir' && p.targetId === candidate.id
       );
 
-      // Enlist the champion into a live 3D AP Gladiator Games encounter (no non-AP instant bout).
+      // Enlist the champion into the watch-only real-time Amphitheatrum show.
       const enlistedState: CampaignState = {
         ...state,
         activeAllySupport: {
@@ -1878,40 +1880,28 @@ export function executeDemoStep(
           maxHp: 60 + (candidate.combatLevel ?? 1) * 8,
         },
       };
-      let encounter = createCombatEncounter(
+      const ready = createCombatEncounter(
         enlistedState.nations[0],
         'gladiator_games',
         enlistedState
       );
-      const hero = encounter.units.find((u) => u.id === 'hero')!;
-      const targetEnemy = encounter.units.find((u) => u.faction === 'enemy')!;
-      encounter = executeMove(
-        encounter,
-        hero.id,
-        Math.min(5, hero.x + 1),
-        hero.y,
-        enlistedState.profile.companionId
-      );
-      const movedHero = encounter.units.find((u) => u.id === 'hero')!;
-      encounter = executeAbility(
-        encounter,
-        movedHero.id,
-        movedHero.abilityIds[0],
-        targetEnemy.x,
-        targetEnemy.y,
-        enlistedState
-      );
+      let encounter = startArenaShow(ready, enlistedState);
       const allyPresent = encounter.units.some((u) => u.id === `ally_${candidate.id}`);
-      const wonCombat: CombatState = {
-        ...encounter,
-        phase: 'victory',
-        enemiesDefeated: encounter.units.filter((u) => u.faction === 'enemy').length,
-        units: encounter.units.map((u) => (u.faction === 'enemy' ? { ...u, hp: 0 } : u)),
-      };
-      const outcome = buildCombatOutcome(wonCombat, enlistedState);
+      const showStarted = Boolean(encounter.arenaShow) && encounter.spectacle === true;
+
+      // Run the real-time engine over enough fixed steps to reach its own terminal state.
+      let showCampaign: CampaignState = enlistedState;
+      let events: CombatVisualEvent[] = [];
+      for (let i = 0; i < 80 && encounter.arenaShow && !encounter.arenaShow.finished; i += 1) {
+        const advanced = advanceArenaShow(showCampaign, encounter, 200);
+        showCampaign = advanced.campaign;
+        encounter = advanced.combat;
+        events = events.concat(advanced.events);
+      }
+      const outcome = buildCombatOutcome(encounter, showCampaign);
       const winsBefore = enlistedState.gladiatorWins;
       const dinariiBefore = enlistedState.dinarii;
-      const afterWin = applyCombatOutcome(enlistedState, outcome);
+      const afterWin = applyCombatOutcome(showCampaign, outcome);
       state = afterWin;
 
       const assertions: DemoAssertionResult[] = [
@@ -1921,24 +1911,29 @@ export function executeDemoStep(
           detail: enlist.message,
         },
         {
-          label: '3D AP Gladiator Combat Encounter Deployed Champion Ally',
-          passed: encounter.missionType === 'gladiator_games' && allyPresent && encounter.lastActionSeq! > 0,
-          detail: `${candidate.name} deployed alongside sovereign in 3D AP CombatArena3D`,
+          label: 'Real-Time Gladiator Show Deployed Champion Ally',
+          passed:
+            encounter.missionType === 'gladiator_games' &&
+            allyPresent &&
+            showStarted &&
+            (encounter.arenaShow?.elapsedMs ?? 0) > 0 &&
+            (encounter.lastActionSeq ?? 0) > 0,
+          detail: `${candidate.name} entered the 3D real-time show alongside the sovereign · ${events.length} show events · phase ${encounter.phase}`,
         },
         {
-          label: '3D AP Victory Recorded in Gladiator Ledger',
+          label: 'Real-Time Arena Victory Recorded in Gladiator Ledger',
           passed:
             outcome.victory &&
             afterWin.gladiatorWins === winsBefore + 1 &&
             afterWin.dinarii > dinariiBefore,
-          detail: `Gladiator Wins ${winsBefore} → ${afterWin.gladiatorWins} · +${afterWin.dinarii - dinariiBefore} DA`,
+          detail: `Gladiator Wins ${winsBefore} → ${afterWin.gladiatorWins} · +${afterWin.dinarii - dinariiBefore} DA · show ${encounter.phase} at ${Math.round(encounter.arenaShow?.elapsedMs ?? 0)} ms`,
         },
       ];
       return {
         campaign: state,
         combat: encounter,
         assertions,
-        summaryNote: 'Gladiator enlistment and 3D AP Amphitheatrum combat verified.',
+        summaryNote: 'Gladiator enlistment and the watch-only real-time Amphitheatrum show verified.',
       };
     }
 

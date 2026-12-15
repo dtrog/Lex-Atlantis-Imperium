@@ -120,6 +120,30 @@ export function registerTests(register) {
       assert.match(text, /Murmillo Arena Champion/i);
       assert.match(text, /Retiarius Trident-Master/i);
       assert.match(text, /Caspian Arena Lion/i);
+      // Wave 7: the arena is a watch-only real-time show. The named gladiators
+      // and the Arena Lion are recognized through the fighter rail (the old
+      // tactical unit buttons no longer exist in an arena show).
+      const show = await driver.cdp.evaluate(() => {
+        const root = document.querySelector('[data-testid="combat-arena-3d"]');
+        return {
+          show: root?.getAttribute('data-arena-show'),
+          rail: Boolean(root?.querySelector('[data-testid="arena-fighter-rail"]')),
+          cards: Array.from(root?.querySelectorAll('[data-testid="arena-fighter-card"]') || []).map((el) =>
+            (el.textContent || '').replace(/\s+/g, ' ').trim()
+          ),
+          endTurn: Boolean(root?.querySelector('[data-testid="combat-end-turn"]')),
+          abilities: root?.querySelectorAll('[data-testid^="combat-ability-"]').length ?? -1,
+        };
+      });
+      assert.equal(show.show, 'live', 'Gladiator Games should launch a live real-time arena show');
+      assert.equal(show.rail, true, 'arena-fighter-rail should list the gladiators');
+      assert.equal(show.endTurn, false, 'the real-time show must not render an End Turn control');
+      assert.equal(show.abilities, 0, 'the real-time show must not render AP ability controls');
+      assert.ok(show.cards.length >= 3, `the fighter rail should list every fighter (got ${show.cards.length})`);
+      const railText = show.cards.join(' | ');
+      assert.match(railText, /Murmillo Arena Champion/i, 'the fighter rail should name the Murmillo');
+      assert.match(railText, /Retiarius Trident-Master/i, 'the fighter rail should name the Retiarius');
+      assert.match(railText, /Caspian Arena Lion/i, 'the fighter rail should name the Arena Lion');
       const seq = await driver.captureCanvasFrames(COMBAT_CANVAS_SELECTOR, 3, 260);
       assertCanvasAnimated(seq, 0.0001, 20, 'Gladiator Games 3D idle');
       await driver.clearErrorsAndAssertClean('T1-F1-04');
@@ -925,19 +949,50 @@ export function registerTests(register) {
     tier: 1,
     feature: 'F9',
     track: 'r2_world3d_anim',
-    name: 'Arena AP Combat shortcut from 3D Imperium enters CombatArena3D and renders 3D VFX pool cleanly',
+    name: 'Real-time arena show from the 3D Imperium shortcut renders the fighter rail, live book and auto-played VFX pool cleanly',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
       await driver.clickSelector('[data-testid="world3d-open-gladiator-ap"]');
       await driver.waitForCombatArenaReady();
-      const before = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
-      await driver.clickTile(2, 2);
-      await driver.clickAbility(2);
-      await driver.clickTile(4, 2);
-      await sleep(160);
-      const during = await driver.captureCanvasPng(COMBAT_CANVAS_SELECTOR);
-      assert.ok(diffPng(before, during, 10).changedPixels > 40, 'Expected CombatArena3D 3D VFX burst > 40px');
+
+      // Wave 7: the shortcut opens the watch-only real-time show, so there are
+      // no tiles or abilities to click — the show produces its own VFX.
+      const show = await driver.cdp.evaluate(() => {
+        const root = document.querySelector('[data-testid="combat-arena-3d"]');
+        return {
+          show: root?.getAttribute('data-arena-show'),
+          elapsed: Number(root?.getAttribute('data-arena-elapsed') ?? -1),
+          cards: root?.querySelectorAll('[data-testid="arena-fighter-card"]').length ?? -1,
+          rail: Boolean(root?.querySelector('[data-testid="arena-fighter-rail"]')),
+          liveBook: Boolean(root?.querySelector('[data-testid="arena-live-book"]')),
+          endTurn: Boolean(root?.querySelector('[data-testid="combat-end-turn"]')),
+          abilities: root?.querySelectorAll('[data-testid^="combat-ability-"]').length ?? -1,
+          tiles: root?.querySelectorAll('[data-testid^="combat-tile-"]').length ?? -1,
+        };
+      });
+      assert.equal(show.show, 'live', 'the 3D Imperium arena shortcut should start a real-time arena show');
+      assert.equal(show.rail, true, 'the arena show should render its fighter rail');
+      assert.equal(show.liveBook, true, 'the arena show should render its live book');
+      assert.ok(show.cards >= 2, `the fighter rail should list the fighters (got ${show.cards})`);
+      assert.equal(show.endTurn, false, 'the real-time show must not render an End Turn control');
+      assert.equal(show.abilities, 0, 'the real-time show must not render ability buttons');
+      assert.equal(show.tiles, 0, 'the real-time show must not render the tactical tile radar');
+      assert.ok(Number.isFinite(show.elapsed) && show.elapsed >= 0, `data-arena-elapsed should be a number (got ${show.elapsed})`);
+
+      const seq = await driver.captureCanvasFrames(COMBAT_CANVAS_SELECTOR, 4, 300);
+      assert.equal(seq.anyBlank, false, 'the real-time arena canvas rendered blank');
+      assert.ok(
+        seq.maxChangedPixels > 40,
+        `Expected auto-played arena VFX/actor motion > 40px, got ${seq.maxChangedPixels}`
+      );
+      const elapsedAfter = await driver.cdp.evaluate(() =>
+        Number(document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-elapsed') ?? -1)
+      );
+      assert.ok(
+        elapsedAfter > show.elapsed,
+        `the real-time show clock should advance without input (before ${show.elapsed}, after ${elapsedAfter})`
+      );
       await driver.clearErrorsAndAssertClean('T1-F9-01');
     },
   });
@@ -1109,13 +1164,30 @@ export function registerTests(register) {
     tier: 1,
     feature: 'F10',
     track: 'r2_world3d_anim',
-    name: 'Selecting Arena landmark in 3D Imperium displays guided AP 3D Combat prompt cleanly',
+    name: 'Selecting Arena landmark in 3D Imperium displays the real-time arena show prompt cleanly',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
       await driver.clickButton(/Gladiator Arena Fight/i);
       await driver.waitFor(() => Boolean(document.querySelector('[data-testid="world3d-ap-combat-prompt"]')));
-      assert.equal(await driver.hasButton(/Enter 3D AP Combat/i), true);
+      // Wave 7 copy: the prompt no longer advertises 3D AP combat; it invites the
+      // player into the real-time show (the world3d-launch-ap-combat testid stays).
+      const prompt = await driver.cdp.evaluate(() => {
+        const el = document.querySelector('[data-testid="world3d-ap-combat-prompt"]');
+        return (el?.textContent || '').replace(/\s+/g, ' ').trim();
+      });
+      assert.match(prompt, /Amphitheatrum\s*·\s*Real-Time Show Ready/i, 'the prompt should title the real-time show');
+      assert.match(prompt, /real time/i, 'the prompt should explain the real-time show');
+      assert.equal(await driver.hasButton(/Enter the Real-Time Show/i), true, 'the prompt should offer Enter the Real-Time Show');
+      assert.equal(await driver.hasButton(/Enter 3D AP Combat/i), false, 'the arena prompt must not advertise AP combat');
+      assert.match(
+        (await driver.cdp.evaluate(() => {
+          const el = document.querySelector('[data-testid="world3d-open-gladiator-ap"]');
+          return (el?.textContent || '').trim();
+        })),
+        /^Arena Real-Time Show$/i,
+        'the 3D Imperium arena shortcut should be labelled Arena Real-Time Show'
+      );
       const seq = await driver.captureCanvasFrames(WORLD_CANVAS_SELECTOR, 2, 220);
       assert.equal(seq.anyBlank, false);
       await driver.clearErrorsAndAssertClean('T1-F10-05');
@@ -1303,7 +1375,7 @@ export function registerTests(register) {
     tier: 1,
     feature: 'F12',
     track: 'baseline_interaction',
-    name: 'Gladiator Arena AP prompt from 3D World launches CombatArena3D Roman Gladiator Games',
+    name: 'Gladiator Arena prompt from 3D World launches the real-time CombatArena3D Gladiator Games show bill',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
@@ -1312,7 +1384,25 @@ export function registerTests(register) {
       await driver.clickSelector('[data-testid="world3d-launch-ap-combat"]');
       await driver.waitForCombatArenaReady();
       const text = await driver.cdp.evaluate(() => document.body.innerText || '');
-      assert.match(text, /Amphitheatrum Atlantidis|Roman Gladiator/i);
+      // Wave 7: the arena show bill replaces the old tactical "Amphitheatrum
+      // Atlantidis / Roman Gladiator" combat title bar; a house card is titled
+      // "House Card — The Sand Decides" and carries the purse / lethal-card line.
+      assert.match(text, /House Card\s+—\s+The Sand Decides/i, 'the real-time show should render its house-card show bill');
+      assert.match(text, /LETHAL CARD/i, 'the show bill should state the lethal card');
+      assert.match(text, /PURSE\s+\d+\s+DA/i, 'the show bill should show the purse');
+      const realtime = await driver.cdp.evaluate(() => {
+        const root = document.querySelector('[data-testid="combat-arena-3d"]');
+        return {
+          show: root?.getAttribute('data-arena-show'),
+          rail: Boolean(root?.querySelector('[data-testid="arena-fighter-rail"]')),
+          liveBook: Boolean(root?.querySelector('[data-testid="arena-live-book"]')),
+          endTurn: Boolean(root?.querySelector('[data-testid="combat-end-turn"]')),
+        };
+      });
+      assert.equal(realtime.show, 'live', 'the 3D World arena prompt should open a real-time arena show');
+      assert.equal(realtime.rail, true, 'the arena show should render its fighter rail');
+      assert.equal(realtime.liveBook, true, 'the arena show should render its live book');
+      assert.equal(realtime.endTurn, false, 'the arena show must not offer an AP End Turn control');
       await driver.clearErrorsAndAssertClean('T1-F12-04');
     },
   });

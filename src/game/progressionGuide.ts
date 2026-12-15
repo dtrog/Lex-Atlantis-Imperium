@@ -313,7 +313,7 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
       stageLabel: 'Stage 1 of 5 · Civis Aspirans',
       title: duelWon ? 'Seal Citizenship Record' : 'Enter the Regula Octava 3D Duel',
       detail:
-        'Your doctrinal inquiries are verified. Step onto the 3D Arena sand and win the turn-based AP duel against Examinator-III.',
+        'Your doctrinal inquiries are verified. Step into the 3D trial ground and win the turn-based AP duel against Examinator-III.',
       cta: 'Enter Regula Octava Duel',
       theater: 'polity',
     };
@@ -426,7 +426,7 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
       stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
       title: 'Ascend to Hegemon (Rank 4+ or 45% Dominance)',
       detail:
-        'Win Gladiator Games in the 3D Arena, expand your empire on the War Table, and claim a Rank 4 office to unlock High Power systems.',
+        'Win a Gladiator Games real-time show, expand your empire on the War Table, and claim a Rank 4 office to unlock High Power systems.',
       cta: 'Open Offices',
       theater: 'polity',
       politySubTab: 'offices',
@@ -478,9 +478,9 @@ export function getCampaignObjectives(campaign: CampaignState): CampaignObjectiv
     },
     {
       id: 'first_arena',
-      title: 'Win a Gladiator Games 3D AP Bout',
+      title: 'Win a Gladiator Games Real-Time Show',
       detail:
-        'Enter 3D Turn-Based AP Gladiator Games in the Amphitheatrum. The purse, the crowd and the Imperator\'s attention all begin on the sand.',
+        'Send your house into the Amphitheatrum\'s real-time auto-resolved show. Watch the sand, intervene and wager live — the purse, the crowd and the Imperator\'s attention all begin there.',
       cta: 'Open the Arena',
       theater: 'polity',
       politySubTab: 'arena',
@@ -535,7 +535,7 @@ export function getCampaignObjectives(campaign: CampaignState): CampaignObjectiv
       id: 'monstrum',
       title: 'Forge a monster for the sand',
       detail:
-        'Research Genetic Splicing and the Monstrum Forge, then deploy a cross-bred beast alongside you in 3D AP Gladiator Games.',
+        'Research Genetic Splicing and the Monstrum Forge, then deploy a cross-bred beast alongside you in the real-time Gladiator Games show.',
       cta: 'Open the Arena',
       theater: 'polity',
       politySubTab: 'arena',

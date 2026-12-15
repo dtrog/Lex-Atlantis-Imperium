@@ -94,3 +94,51 @@ test('the demo can be run on either the good or the evil path at random', () => 
     }
   }
 });
+
+test('the two arena demo flows drive the real-time show engine, not manual AP combat', () => {
+  const storage = createMemoryStorage();
+  let campaign = createInitialCampaign(DEMO_PROFILE);
+  let combat: import('./types').CombatState | null = null;
+  const arenaSteps = new Set(['gladiator_tactical_combat', 'war_profession_gladiator']);
+  const seen: string[] = [];
+
+  for (const step of DEMO_WALKTHROUGH_STEPS) {
+    const out = executeDemoStep(step.id, campaign, combat, storage);
+    campaign = out.campaign;
+    combat = out.combat;
+    if (!arenaSteps.has(step.id)) continue;
+    seen.push(step.id);
+    assert.ok(
+      out.assertions.length > 0 && out.assertions.every((a) => a.passed),
+      `${step.id} assertions: ${JSON.stringify(out.assertions.filter((a) => !a.passed))}`
+    );
+    assert.ok(combat, `${step.id} returns a combat snapshot`);
+    const show = combat.arenaShow;
+    assert.ok(show, `${step.id} starts a real-time show runtime`);
+    assert.equal(combat.spectacle, true);
+    assert.ok(show.elapsedMs > 0, `${step.id} advanced the show clock`);
+    assert.ok(show.sequence > 0, `${step.id} emitted show strikes`);
+    assert.ok((combat.lastActionSeq ?? 0) > 0, `${step.id} produced show events`);
+    if (combat.lastActionEvents && combat.lastActionEvents.length > 0) {
+      for (const event of combat.lastActionEvents) {
+        assert.match(event.id, /^show_\d+_\d+$/);
+      }
+    }
+    if (step.id === 'war_profession_gladiator') {
+      assert.equal(combat.phase, 'victory', 'the real-time show resolves itself to victory');
+      assert.equal(show.finished, true);
+      assert.ok(
+        out.assertions.some((a) => /Real-Time Arena Victory/i.test(a.label) && a.passed),
+        'the victory assertion is real-time worded'
+      );
+    }
+  }
+
+  assert.deepEqual(seen.sort(), ['gladiator_tactical_combat', 'war_profession_gladiator']);
+  for (const id of seen) {
+    const step = DEMO_WALKTHROUGH_STEPS.find((s) => s.id === id)!;
+    assert.match(step.title, /real-time/i, `${id} title is real-time worded`);
+    const copy = `${step.title} ${step.narration} ${step.coveredFeatures.join(' ')}`;
+    assert.equal(/3D AP|Turn-Based AP|AP Combat/i.test(copy), false, `${id} no longer advertises AP controls`);
+  }
+});

@@ -26,7 +26,7 @@ flowchart LR
 
 - **Shadow Rule (§2.10 *Concilium Umbrae*):** **Markus Vellus** governs the Imperium from behind the veil. Provisional AI companions (*Sentinel-IV*, *Justiciar-VII*, *Logician-XII*) are Chancery constructs; even when you hold the visible *Imperator* Throne or ascend as *Divus Atlantis*, Markus retains the master ledger and iron keys.
 - **5-Stage Guided Flow & Contextual UI:** Progress cleanly through **`vetting` → `citizen` → `magistrate` → `domus` → `hegemon`**, with `GuidedNextStepBanner` spotlighting immediate next steps and un-unlocked tabs/actions omitted from the DOM until earned.
-- **3D Turn-Based AP Combat Only (`CombatArena3D`):** All five tactical combat types (*Regula Octava* vetting duel, *Alley Brawl*, *Gladiator Games*, *Imperial Siege*, *Assassination*) run exclusively inside the **3D Turn-Based Action Point Arena** with 30 elevated/elemental tiles, reachable-tile movement, elemental combos, Companion Guidance, Swarm Overwatch, and tamed war beasts. (Non-combat *Ludi Cursus* chariot racing unlocks at `domus`.)
+- **Amphitheatrum Real-Time Show & 3D Turn-Based AP Missions (`CombatArena3D`):** The arena has **ONE** 3D battle style — a **real-time, auto-resolved spectacle**. Every *Gladiator Games* card (house *Munera*, Spectator Sands, ridicule and own-fighter spectacles, Champion's Court, patron cards and the Grand Munus) is watched, not commanded: no AP, no turns, no tile clicks. The player watches their own house/retinue or whoever was sent, may pause, change speed/camera, intervene, and bet **The Live Book** ("who takes the next fall?"). **3D turn-based AP combat remains only for non-arena missions** — the *Regula Octava* vetting duel, *Alley Brawl*, *Imperial Siege* and *Assassination* — with 30 elevated/elemental tiles, reachable-tile movement, elemental combos, Companion Guidance, Swarm Overwatch, and tamed war beasts. (Non-combat *Ludi Cursus* chariot racing unlocks at `domus`.)
 - **Unified 2D + 3D Character Galleries (`CharacterStage3D`):** Every presented character — Protagonist, Markus Vellus, Examinator-III, *Imperator Aurelian Prime*, Companions, Citizens, **Spouse**, **every Heir**, Subjects, Foreign/Rival Leaders, and Beasts — renders both a dedicated 2D portrait (`91 Imperial Plates`) and a live 3D rig via a single-WebGL-to-2D-canvas blit pipeline.
 - **Deterministic Core + Multi-LLM Orchestration:** Every strategic, fiscal, and combat rule runs deterministically offline, while Google Gemini (default) and optional OpenAI-compatible providers power live audiences, family/companion dialogue, news-driven missions, graded cruelty, and the Autonomous Architect & 3-Seat Council of Judges.
 
@@ -57,6 +57,22 @@ npm run dev
 ```
 
 Open the printed local URL (default `http://127.0.0.1:3000`). The server binds **loopback only** unless you say otherwise.
+
+### Running More Than One Instance
+
+Port `3000` is only the starting point. If it is already taken, `npm run dev`
+automatically takes the next free port (within a 40-port search) and prints the
+URL it chose. Vite's HMR WebSocket shares that same HTTP port instead of a
+global `24678` side server, so a second instance cannot collide with the first.
+
+- Run `npm run dev` again in another terminal to start a second instance; use
+  the URL printed by each terminal (or its "port was busy — this instance took
+  …" notice).
+- `PORT=3100 npm run dev` starts at an explicit port and still falls forward to
+  the next free one if that port is busy. `PORT=0 npm run dev` asks the OS for
+  an ephemeral port.
+- `HOST=0.0.0.0` still exposes the chosen port to the LAN; the loopback bind,
+  rate limits and loopback-only LLM registry behaviour are unchanged.
 
 ### Network Exposure & Admission
 

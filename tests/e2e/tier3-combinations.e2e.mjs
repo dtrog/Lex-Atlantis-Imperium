@@ -242,7 +242,7 @@ export function registerTests(register) {
     tier: 3,
     feature: 'F7+F8+F9+F12',
     track: 'r2_world3d_anim',
-    name: '3D Arena Gladiator Fight multi-frame duel -> Enter 3D AP Combat -> CombatArena3D',
+    name: '3D Arena Gladiator Fight multi-frame duel -> Enter the Real-Time Show -> CombatArena3D real-time arena show',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
@@ -252,6 +252,19 @@ export function registerTests(register) {
       assert.ok(seq.maxChangedPixels >= 40, '3D Arena duel landmark must animate');
       await driver.clickSelector('[data-testid="world3d-launch-ap-combat"]');
       await driver.waitForCombatArenaReady();
+      const show = await driver.cdp.evaluate(() => {
+        const root = document.querySelector('[data-testid="combat-arena-3d"]');
+        return {
+          show: root?.getAttribute('data-arena-show'),
+          rail: Boolean(root?.querySelector('[data-testid="arena-fighter-rail"]')),
+          liveBook: Boolean(root?.querySelector('[data-testid="arena-live-book"]')),
+          endTurn: Boolean(root?.querySelector('[data-testid="combat-end-turn"]')),
+        };
+      });
+      assert.equal(show.show, 'live', 'the 3D Arena launch should open the real-time arena show');
+      assert.equal(show.rail, true, 'the real-time arena show should render its fighter rail');
+      assert.equal(show.liveBook, true, 'the real-time arena show should render its live book');
+      assert.equal(show.endTurn, false, 'the real-time arena show must not render an End Turn control');
       const arenaSeq = await driver.captureCanvasFrames(COMBAT_CANVAS_SELECTOR, 2, 240);
       assert.equal(arenaSeq.anyBlank, false);
       await driver.clearErrorsAndAssertClean('T3-08');
@@ -375,16 +388,46 @@ export function registerTests(register) {
     tier: 3,
     feature: 'F1+F6+F16',
     track: 'baseline_interaction',
-    name: 'Adopt & deploy wild beast in Polity Menagerie -> Enter Amphitheatrum Sands deploys beast in CombatArena3D',
+    name: 'Adopt & deploy wild beast in Polity Menagerie -> the real-time Gladiator Games show deploys the beast in the arena fighter rail',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.clickSelector('[data-testid="polity-subtab-arena"]');
       await driver.clickButton(/Adopt \/ Tame/i);
       await driver.clickSelector('[data-testid="arena-gladiator-games-btn"]');
       await driver.waitForCombatArenaReady();
-      const tiles = await driver.getGridTiles();
-      const petTile = tiles.find((t) => /Wolf|Beast|Panther|Hound|Lion|Eagle|Basilisk|Brutus/i.test(t.unitName || ''));
-      assert.ok(petTile && petTile.unitName, 'Adopted beast should deploy in Gladiator Games');
+      const show = await driver.cdp.evaluate(() => {
+        const root = document.querySelector('[data-testid="combat-arena-3d"]');
+        const cards = Array.from(root?.querySelectorAll('[data-testid="arena-fighter-card"]') || []).map(
+          (el) => ({
+            unitId: el.getAttribute('data-unit-id') || '',
+            side: el.getAttribute('data-side') || '',
+            hp: Number(el.getAttribute('data-hp')),
+            text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
+          })
+        );
+        return {
+          show: root?.getAttribute('data-arena-show'),
+          endTurn: Boolean(root?.querySelector('[data-testid="combat-end-turn"]')),
+          tileButtons: root?.querySelectorAll('[data-testid^="combat-tile-"]').length ?? -1,
+          cards,
+        };
+      });
+      assert.equal(show.show, 'live', 'the adopted-beast card should open the real-time arena show');
+      assert.equal(show.endTurn, false, 'the real-time show must not render an End Turn control');
+      assert.equal(show.tileButtons, 0, 'the real-time show deploys units in the fighter rail, not the AP tile radar');
+      const petCard = show.cards.find(
+        (card) =>
+          card.unitId.startsWith('pet_') ||
+          /Wolf|Beast|Panther|Hound|Lion|Eagle|Basilisk|Brutus/i.test(card.text)
+      );
+      assert.ok(petCard, 'Adopted beast should deploy in Gladiator Games');
+      assert.match(petCard.unitId, /^pet_/, 'the adopted beast should deploy as a house pet unit');
+      assert.equal(petCard.side, 'house', 'the adopted beast should fight on the house side');
+      assert.ok(petCard.hp > 0, 'the adopted beast should be alive at the opening bell');
+      assert.ok(
+        show.cards.length >= 2,
+        `the fighter rail should list the whole card (got ${show.cards.length})`
+      );
       await driver.clearErrorsAndAssertClean('T3-14');
     },
   });
@@ -504,63 +547,187 @@ export function registerTests(register) {
     tier: 3,
     feature: 'F6+F7+F12',
     track: 'r3_integration',
-    name: 'Arena enforces AP-only Gladiator Games (no auto-tournaments/bouts) while non-combat Ludi Cursus 3D Race works',
+    name: 'Arena enforces real-time watch-only Gladiator Games (no auto-tournaments/bouts, no AP turns): spectator show clock, live book and terminal settlement',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.clickSelector('[data-testid="polity-subtab-arena"]');
       // Auto-resolved tournament / bout buttons must NOT exist in DOM
       assert.equal(await driver.hasButton(/Enter Tournament|3D Arena Bout|Gamble 100 DA|Send to Fight/i), false);
-      // Adopt a beast so Ludi Cursus has an entrant ready, then launch non-combat Ludi Cursus 3D Track
+      // Adopt a beast so the retinue has its war hound, then launch the
+      // watch-only spectator show. (The non-combat Ludi Cursus 3D Race is its own
+      // test T3-20: mixing that second 3D scene into this flow blew the per-test
+      // 35s budget and crashed the SwiftShader renderer before the arena part.)
       await driver.clickButton(/Adopt \/ Tame/i);
-      await driver.clickButton(/Open the Ludi Cursus/i);
-      const raceCanvasSel = '[data-testid="race-track-canvas"] canvas';
-      const info = await driver.waitForCanvasReady(raceCanvasSel, 240, 200);
-      assert.ok(info.hasContext, 'Ludi Cursus race track canvas must have a WebGL context');
-      assert.equal(info.contextLost, false);
-      assert.equal(info.glError, 0);
-      const seq = await driver.captureCanvasFrames(raceCanvasSel, 3, 280);
-      assert.equal(seq.anyBlank, false, 'Ludi Cursus 3D race track rendered blank');
-      await driver.clickButton(/^Close$/i, '[role="dialog"]');
-      await driver.waitFor(() => !document.querySelector('[data-testid="race-track-canvas"]'));
-
-      // Spectator sands: the retinue (active war hound) fights without the sovereign
-      await driver.clickSelector('[data-testid="arena-spectator-btn"]');
+      // DOM-activate the spectator CTA: its pointer path scrolls and repaints the
+      // long Arena page (seconds under SwiftShader). The real onClick still runs.
+      const spectatorClick = await driver.cdp.evaluate(() => {
+        const btn = document.querySelector('[data-testid="arena-spectator-btn"]');
+        if (!btn) return 'not-found';
+        if (btn.disabled) return 'disabled';
+        btn.click();
+        return 'clicked';
+      });
+      assert.equal(spectatorClick, 'clicked', `the spectator arena CTA could not be activated (${spectatorClick})`);
       await driver.waitForCombatArenaReady();
       const spectatorAudit = await driver.cdp.evaluate(() => {
         const arena = document.querySelector('[data-testid="combat-arena-3d"]');
+        const cards = Array.from(arena?.querySelectorAll('[data-testid="arena-fighter-card"]') ?? []);
+        const unitIds = cards.map((el) => el.getAttribute('data-unit-id') ?? '');
         return {
           missionType: arena?.getAttribute('data-mission-type'),
-          hasHero: Boolean(arena?.querySelector('[data-testid="combat-unit-hero"]')),
-          hasCompanion: Boolean(arena?.querySelector('[data-testid="combat-unit-companion"]')),
+          show: arena?.getAttribute('data-arena-show'),
+          elapsed: Number(arena?.getAttribute('data-arena-elapsed') ?? -1),
+          hasHero: unitIds.includes('hero'),
+          hasCompanion: unitIds.includes('companion'),
           hasEndTurn: Boolean(arena?.querySelector('[data-testid="combat-end-turn"]')),
-          hasPet: Boolean(
-            Array.from(arena?.querySelectorAll('[data-testid^="combat-unit-"]') ?? []).some((el) =>
-              (el.getAttribute('data-testid') ?? '').startsWith('combat-unit-pet_')
-            )
-          ),
+          hasPet: unitIds.some((id) => id.startsWith('pet_')),
+          hasRail: Boolean(arena?.querySelector('[data-testid="arena-fighter-rail"]')),
+          hasLiveBook: Boolean(arena?.querySelector('[data-testid="arena-live-book"]')),
+          abilityButtons: arena?.querySelectorAll('[data-testid^="combat-ability-"]').length ?? -1,
+          tileButtons: arena?.querySelectorAll('[data-testid^="combat-tile-"]').length ?? -1,
         };
       });
       assert.equal(spectatorAudit.missionType, 'gladiator_games');
+      assert.equal(spectatorAudit.show, 'live', 'spectator battles now run as a real-time arena show');
       assert.equal(spectatorAudit.hasHero, false, 'the sovereign must not take the spectator sands');
       assert.equal(spectatorAudit.hasCompanion, false, 'the companion stays in the stands too');
       assert.equal(spectatorAudit.hasEndTurn, false, 'spectator battles hide the End Turn control');
       assert.equal(spectatorAudit.hasPet, true, 'the retinue beast deploys onto the sands');
+      assert.equal(spectatorAudit.hasRail, true, 'the spectator show should render its fighter rail');
+      assert.equal(spectatorAudit.hasLiveBook, true, 'the spectator show should render its live book');
+      assert.equal(spectatorAudit.abilityButtons, 0, 'watch-only spectator shows hide the AP ability buttons');
+      assert.equal(spectatorAudit.tileButtons, 0, 'watch-only spectator shows hide the AP tile radar');
 
-      // Fast-forward rounds via the Space hotkey until the battle concludes.
-      for (let i = 0; i < 60; i += 1) {
-        const concluded = await driver.cdp.evaluate(() =>
-          Boolean(document.querySelector('[data-testid="combat-conclude"]'))
-        );
-        if (concluded) break;
-        await driver.cdp.keyTap(' ');
-        await sleep(140);
-      }
+      // The old fast-forward Space loop is gone: the Space hotkey must not end a
+      // turn or unlock AP control, while the show clock advances on its own.
+      await driver.cdp.keyTap(' ');
       await driver.waitFor(
-        () => Boolean(document.querySelector('[data-testid="combat-conclude"]')),
-        8000,
-        30,
-        'Spectator battle must auto-resolve to victory or defeat'
+        (started) =>
+          Number(document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-elapsed') ?? -1) >=
+          started + 100,
+        6000,
+        40,
+        'the spectator show clock did not advance without input',
+        [spectatorAudit.elapsed]
       );
+      assert.equal(
+        await driver.cdp.evaluate(() =>
+          Boolean(document.querySelector('[data-testid="combat-end-turn"]'))
+        ),
+        false,
+        'the Space hotkey must not switch the spectator show into a turn-based battle'
+      );
+
+      // The show has no player turns to fast-forward. Freeze it with its own
+      // Pause control, then write a terminal spectator autosave and load it
+      // through the real Save & Load flow (a natural finish needs a long
+      // software-GL animation, which this suite cannot reliably idle through).
+      await driver.pauseArenaShow();
+      const spectatorSave = await driver.waitFor(
+        (key) => {
+          let archive;
+          try {
+            archive = JSON.parse(localStorage.getItem(key) || '{}');
+          } catch {
+            return null;
+          }
+          const payload = archive?.autosave?.payload;
+          const combat = payload?.combat;
+          if (!combat || !combat.arenaShow) return null;
+          if (combat.missionType !== 'gladiator_games') return null;
+          if (payload.theater !== 'combat') return null;
+          return { phase: combat.phase, finished: Boolean(combat.arenaShow.finished) };
+        },
+        5000,
+        80,
+        'the spectator show autosave was not written',
+        ['lex_atlantis_imperium_slots_v2']
+      );
+      assert.equal(spectatorSave.phase, 'player', 'the paused spectator autosave should still be a live show');
+      assert.equal(spectatorSave.finished, false, 'the saved spectator show should not be finished yet');
+
+      const injectedSpectator = await driver.cdp.evaluate((key) => {
+        let archive;
+        try {
+          archive = JSON.parse(localStorage.getItem(key) || '{}');
+        } catch {
+          return { ok: false, reason: 'unparseable archive' };
+        }
+        const payload = archive?.autosave?.payload;
+        const combat = payload?.combat;
+        if (!combat || !combat.arenaShow) return { ok: false, reason: 'no arena show in the autosave' };
+        const enemies = (combat.units || []).filter((u) => u && u.faction === 'enemy');
+        if (enemies.length === 0) return { ok: false, reason: 'no enemy units in the spectator show' };
+        combat.phase = 'victory';
+        combat.arenaShow.finished = true;
+        combat.arenaShow.elapsedMs = Math.max(Number(combat.arenaShow.elapsedMs) || 0, 5400);
+        combat.enemiesDefeated = Math.max(3, Number(combat.enemiesDefeated) || 0, enemies.length);
+        combat.combosTriggered = Math.max(8, Number(combat.combosTriggered) || 0);
+        combat.units = (combat.units || []).map((u) =>
+          u && u.faction === 'enemy' ? { ...u, hp: 0, ap: 0 } : u
+        );
+        payload.theater = 'combat';
+        localStorage.setItem(key, JSON.stringify(archive));
+        return { ok: true, phase: combat.phase, showFinished: Boolean(combat.arenaShow.finished), enemies: enemies.length };
+      }, 'lex_atlantis_imperium_slots_v2');
+      assert.equal(injectedSpectator.ok, true, `terminal spectator injection failed: ${injectedSpectator.reason}`);
+      assert.equal(injectedSpectator.phase, 'victory', 'injected spectator fixture should be terminal victory');
+      assert.equal(injectedSpectator.showFinished, true, 'the injected fixture must finish the arena show');
+      assert.ok(injectedSpectator.enemies > 0, 'the spectator fixture should have enemies to fell');
+
+      // The running show's fixed z-70 overlay covers the HUD and the z-50
+      // Save & Load modal, so activate the real buttons through their own click
+      // handlers instead of pointer hit-testing covered controls.
+      await driver.activateButtonByText(/^Save$/i);
+      const saveModalSelector = '[aria-labelledby="save-load-modal-title"]';
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[aria-labelledby="save-load-modal-title"]')),
+        4000,
+        25,
+        'save dialog did not open'
+      );
+      await driver.waitFor(
+        () =>
+          Array.from(document.querySelectorAll('[aria-labelledby="save-load-modal-title"] button')).some((b) =>
+            /^Load Autosave$/i.test((b.textContent || '').trim())
+          ),
+        4000,
+        25,
+        'save dialog did not offer Load Autosave'
+      );
+      await driver.activateButtonByText(/^Load Autosave$/i, saveModalSelector);
+      await driver.waitFor(
+        () => !document.querySelector('[aria-labelledby="save-load-modal-title"]'),
+        4000,
+        25,
+        'save dialog did not close after Load Autosave'
+      );
+      await driver.waitFor(
+        () => {
+          const root = document.querySelector('[data-testid="combat-arena-3d"]');
+          return (
+            Boolean(root) &&
+            root.getAttribute('data-combat-phase') === 'victory' &&
+            Boolean(document.querySelector('[data-testid="combat-conclude"]'))
+          );
+        },
+        8000,
+        40,
+        'loaded terminal spectator autosave did not mount the victory card with combat-conclude'
+      );
+      const closedBook = await driver.cdp.evaluate(() => {
+        const book = document.querySelector('[data-testid="arena-live-book"]');
+        const place = document.querySelector('[data-testid="arena-live-book-place"]');
+        return {
+          finished: book?.getAttribute('data-finished') ?? null,
+          open: book?.getAttribute('data-open') ?? null,
+          placeDisabled: place ? Boolean(place.disabled) : null,
+        };
+      });
+      assert.equal(closedBook.finished, 'true', 'a terminal spectator show should mark its live book finished');
+      assert.equal(closedBook.open, 'false', 'a terminal spectator show must close its live book');
+      assert.equal(closedBook.placeDisabled, true, 'a terminal spectator show must refuse new live tickets');
+
       await driver.clickSelector('[data-testid="combat-conclude"]');
       await driver.waitFor(() => !document.querySelector('[data-testid="combat-arena-3d"]'));
       if (await driver.hasButton(/^Continue$/i)) {
@@ -602,6 +769,37 @@ export function registerTests(register) {
         'the asylum card is disabled while the roster is empty'
       );
       await driver.clearErrorsAndAssertClean('T3-19');
+    },
+  });
+
+  register({
+    id: 'T3-20',
+    tier: 3,
+    feature: 'F6+F12',
+    track: 'r3_integration',
+    name: 'Non-combat Ludi Cursus 3D Race mounts a live WebGL track and renders a non-blank composited frame',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      // Adopt a beast so Ludi Cursus has an entrant ready, then launch the
+      // non-combat Ludi Cursus 3D Track.
+      await driver.clickButton(/Adopt \/ Tame/i);
+      await driver.clickButton(/Open the Ludi Cursus/i);
+      const raceCanvasSel = '[data-testid="race-track-canvas"] canvas';
+      const info = await driver.waitForCanvasReady(raceCanvasSel, 240, 200);
+      assert.ok(info.hasContext, 'Ludi Cursus race track canvas must have a WebGL context');
+      assert.equal(info.contextLost, false);
+      assert.equal(info.glError, 0);
+      // One composited frame is enough for the non-blank assertion (the old
+      // 3-frame sequence only checked anyBlank). Under SwiftShader, repeated
+      // screenshots of the live race canvas crash the renderer once the race
+      // scene has been rendering for a few seconds (reproduced with no arena
+      // show mounted at all), so take a single capture.
+      const racePng = await driver.captureCanvasPng(raceCanvasSel);
+      assert.equal(analyzePng(racePng).isBlank, false, 'Ludi Cursus 3D race track rendered blank');
+      await driver.clickButton(/^Close$/i, '[role="dialog"]');
+      await driver.waitFor(() => !document.querySelector('[data-testid="race-track-canvas"]'));
+      await driver.clearErrorsAndAssertClean('T3-20');
     },
   });
 }

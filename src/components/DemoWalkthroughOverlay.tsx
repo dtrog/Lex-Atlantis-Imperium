@@ -57,7 +57,7 @@ export const DemoWalkthroughOverlay: React.FC<DemoWalkthroughOverlayProps> = ({
           <div className="px-4 py-2.5 border-b border-[#2A2D3C] bg-[#0F1320] flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="text-[11px] font-mono-num uppercase tracking-widest text-[#3EE8D2]">
-                Feature Test Coverage Matrix · 5-Stage Guided Loop &amp; 3D AP Arena
+                Feature Test Coverage Matrix · 5-Stage Guided Loop, Real-Time Amphitheatrum &amp; 3D AP Missions
               </span>
               <span
                 className={`px-2 py-0.5 rounded text-[10px] font-mono-num font-bold uppercase ${

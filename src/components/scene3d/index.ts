@@ -59,8 +59,20 @@ export type {
   VfxManagerStats,
 } from './combatVfx3d';
 
-export { buildArenaStadium } from './arenaEnvironment';
-export type { ArenaStadiumHandle, ArenaStadiumOptions } from './arenaEnvironment';
+export {
+  buildArenaStadium,
+  ARENA_CAMERA_ANCHORS,
+  IMPERATOR_REACTION_DURATION,
+  IMPERATOR_RIG_SCALE,
+  PRAETORIAN_RIG_SCALE,
+  IMPERATOR_OBJECT_NAME,
+  PRAETORIAN_OBJECT_NAMES,
+} from './arenaEnvironment';
+export type {
+  ArenaStadiumHandle,
+  ArenaStadiumOptions,
+  ImperatorReaction,
+} from './arenaEnvironment';
 
 export {
   configureCinematicRenderer,

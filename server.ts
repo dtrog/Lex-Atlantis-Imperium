@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import fs from 'fs';
+import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
@@ -35,7 +36,10 @@ import { gradeTortureActFallback } from './src/game/tortureEngine';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT || 3000);
+/** First port to try. If it is busy, this instance takes the next free one. */
+const REQUESTED_PORT = Number(process.env.PORT || 3000);
+/** How far to search for a free port before falling back to an OS-assigned one. */
+const PORT_SEARCH_SPAN = 40;
 /**
  * Bind address (RT-4). Loopback by default so the paid LLM endpoints are not
  * reachable from the LAN. `HOST=0.0.0.0` (or a LAN address) is the documented
@@ -43,6 +47,55 @@ const PORT = Number(process.env.PORT || 3000);
  */
 const HOST = (process.env.HOST ?? '').trim() || '127.0.0.1';
 const isProduction = process.env.NODE_ENV === 'production';
+
+/**
+ * Listen on the first free port at/after `requested`. Multiple `npm run dev`
+ * instances are a normal workflow, so a busy default port must not kill the
+ * second one; an explicit `PORT=0` asks the OS for any free port. HMR shares
+ * this same HTTP server (no fixed 24678 WebSocket port), so a second instance
+ * cannot collide there either.
+ */
+async function listenOnAvailablePort(
+  server: http.Server,
+  requested: number,
+  host: string
+): Promise<number> {
+  const start =
+    Number.isInteger(requested) && requested >= 0 && requested <= 65535 ? requested : 3000;
+  const candidates: number[] = [];
+  if (start === 0) {
+    candidates.push(0);
+  } else {
+    for (let port = start; port <= Math.min(65535, start + PORT_SEARCH_SPAN); port += 1) {
+      candidates.push(port);
+    }
+  }
+
+  for (const port of candidates) {
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const onError = (err: Error) => {
+          server.off('listening', onListening);
+          reject(err);
+        };
+        const onListening = () => {
+          server.off('error', onError);
+          resolve();
+        };
+        server.once('error', onError);
+        server.once('listening', onListening);
+        server.listen(port, host);
+      });
+      const address = server.address();
+      return typeof address === 'object' && address ? address.port : port;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw err;
+    }
+  }
+  throw new Error(
+    `No free port in ${start}–${Math.min(65535, start + PORT_SEARCH_SPAN)} on ${host}; retry with PORT=0.`
+  );
+}
 
 type LlmProviderId = 'gemini' | 'openai' | 'openrouter' | 'custom_openai';
 
@@ -2552,9 +2605,18 @@ Respond STRICTLY with valid JSON matching this schema:
     });
   });
 
+  // One HTTP server owns both Express and (in dev) Vite's HMR WebSocket. This
+  // removes the old fixed-port 24678 side server, so any number of instances
+  // can run concurrently — each just needs its own free main port.
+  const httpServer = http.createServer(app);
   if (!isProduction) {
+    const hmrEnabled = process.env.DISABLE_HMR !== 'true';
     const vite = await createViteServer({
-      server: { middlewareMode: true, fs: { strict: false } },
+      server: {
+        middlewareMode: true,
+        fs: { strict: false },
+        ...(hmrEnabled ? { ws: { server: httpServer } } : {}),
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -2566,14 +2628,18 @@ Respond STRICTLY with valid JSON matching this schema:
     });
   }
 
-  app.listen(PORT, HOST, () => {
-    console.log(`Lex Atlantis: Imperium server running on http://${HOST}:${PORT}`);
-    if (!isLoopbackAddress(HOST)) {
-      console.warn(
-        `[security] HOST=${HOST} exposes /api/* to other machines; a per-IP rate limit and a loopback-only /api/llm-config are enforced.`,
-      );
-    }
-  });
+  const port = await listenOnAvailablePort(httpServer, REQUESTED_PORT, HOST);
+  console.log(`Lex Atlantis: Imperium server running on http://${HOST}:${port}`);
+  if (port !== REQUESTED_PORT) {
+    console.log(
+      `[port] ${HOST}:${REQUESTED_PORT} was busy — this instance took ${port}. Open http://${HOST}:${port} (or set PORT to choose explicitly).`,
+    );
+  }
+  if (!isLoopbackAddress(HOST)) {
+    console.warn(
+      `[security] HOST=${HOST} exposes /api/* to other machines; a per-IP rate limit and a loopback-only /api/llm-config are enforced.`,
+    );
+  }
 }
 
 startServer().catch((err) => {

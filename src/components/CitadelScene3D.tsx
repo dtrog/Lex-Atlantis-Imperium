@@ -1410,7 +1410,7 @@ export const CitadelScene3D: React.FC<CitadelScene3DProps> = ({
       <div className="px-4 py-2 bg-[#14111A] border-t border-[#3B322B] flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="px-2.5 py-1 rounded text-[10px] font-mono-num uppercase tracking-wider border border-[#2E4652] bg-[#0E1820] text-[#7CE0C9]">
-            Citadel Inspection · Combat via 3D AP Arena
+            Citadel Inspection · Real-Time Amphitheatrum &amp; 3D AP Missions
           </span>
           <button
             type="button"

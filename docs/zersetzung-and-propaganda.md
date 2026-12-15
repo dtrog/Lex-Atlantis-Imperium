@@ -6,7 +6,7 @@
 
 ![The Zersetzer — A Hooded Quaestor Animi Holding a Single Red Thread](../src/assets/images/lore_zersetzer.jpg)
 
-> *Markus Vellus:* "Do not kill the enemy when you can dissolve him. A corpse becomes a martyr; a rival whose allies doubt him, whose house whispers against him, and whose name carries `_Schuld` across every register is merely gone. Beneath this seal stand all eleven techniques of *Zersetzung*, the State Security Commission, the eight broadcasts of *Vox Atlantis*, covert foreign infiltration, `_Schuld`/`_Culpa` legal warfare, **3D Turn-Based AP Combat (`CombatArena3D`)**, and the Graded Act of the *Carnifex*."
+> *Markus Vellus:* "Do not kill the enemy when you can dissolve him. A corpse becomes a martyr; a rival whose allies doubt him, whose house whispers against him, and whose name carries `_Schuld` across every register is merely gone. Beneath this seal stand all eleven techniques of *Zersetzung*, the State Security Commission, the eight broadcasts of *Vox Atlantis*, covert foreign infiltration, `_Schuld`/`_Culpa` legal warfare, **3D Turn-Based AP Combat (`CombatArena3D`) outside the arena**, and the Graded Act of the *Carnifex*."
 
 ---
 
@@ -185,7 +185,7 @@ Audit off-ledger transfers and §1.9 / §6.2 anomalies (`90 DA`), then exploit a
 
 ---
 
-## VI. Tactical Field Execution — 3D Turn-Based AP Combat (`CombatArena3D` + `combatEngine.ts`)
+## VI. Tactical Field Execution — 3D Turn-Based AP Combat, Non-Arena Missions (`CombatArena3D` + `combatEngine.ts`)
 
 ![Bellum Tacticum — 3D Turn-Based AP Combat & Elemental Combos](../src/assets/images/diagram_combat_ap_3d.jpg)
 
@@ -193,7 +193,7 @@ Audit off-ledger transfers and §1.9 / §6.2 anomalies (`90 DA`), then exploit a
 
 ![Europan Regulator Enforcer — Foreign Hostile Combatant](../src/assets/images/portrait_enemy_regulator.jpg)
 
-All five tactical mission types (`vetting_duel`, `brawl`, `gladiator_games`, `siege`, `assassination`) execute exclusively inside **`CombatArena3D`** over a 30-tile (`6×5`) 3D arena with elevated geometry, reachable-tile cyan/emerald click-to-move highlights, AP pips, Shield & Prime HUD markers, Companion Guidance (`activateCompanionGuidance`), Swarm Overwatch (`triggerSwarmOverwatch`), and `1–4` / `Space` controls:
+The four **non-arena** tactical mission types (`vetting_duel`, `brawl`, `siege`, `assassination`) execute inside **`CombatArena3D`**'s turn-based loop over a 30-tile (`6×5`) 3D arena with elevated geometry, reachable-tile cyan/emerald click-to-move highlights, AP pips, Shield & Prime HUD markers, Companion Guidance (`activateCompanionGuidance`), Swarm Overwatch (`triggerSwarmOverwatch`), and `1–4` / `Space` controls. The fifth `gladiator_games` card is the Amphitheatrum's **real-time, auto-resolved show** — the player commands no AP, turns, tiles or abilities there (see [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md) §II.0). The terrain and combo rules below are the non-arena AP table:
 
 | 3D Tile / Geometry | Visual Mesh & Tactical Effect |
 | :--- | :--- |

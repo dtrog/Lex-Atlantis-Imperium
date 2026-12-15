@@ -13,9 +13,35 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { normalizeArenaRecord } from './arenaCircuitEngine';
 import { listRaceEntrants, placeRaceBet, resolveRace, startRace } from './raceEngine';
+import { openArenaSeason, recordArenaSeasonBout, stageArenaSeasonCard } from './arenaSeason';
+import { rivalShowcaseLaurels } from './arenaRivals';
+import { ARENA_STIPULATIONS, applyArenaStipulation, arenaStipulationStipend } from './arenaStipulations';
 import { applyCombatOutcome, createInitialCampaign } from './strategyEngine';
 import { SPECTACLE_GRADES, gradeForSpectacle } from './spectacleGrade';
-import type { CampaignState, CombatOutcome, SpectatorBout } from './types';
+import {
+  ARENA_SHOW_LIVE_BET_OPEN_CAP,
+  ARENA_SHOW_LIVE_BET_STAKES,
+  ARENA_SHOW_MOMENTUM_GAIN,
+  ARENA_SHOW_STEP_MS,
+  ARENA_SHOW_SURGE,
+  ARENA_SHOW_SURGE_MESSAGE,
+  ARENA_SHOW_TEAM_BUFF_MS,
+  advanceArenaShow,
+  liveBookOdds,
+  placeArenaShowLiveBet,
+  refundArenaShowBets,
+  startArenaShow,
+} from './arenaShow';
+import {
+  ARENA_CAMERA_ANCHORS,
+  BOX_SPOT_ABSENT_INTENSITY,
+  BOX_SPOT_PRESENT_INTENSITY,
+  BOX_SPOT_REACTION_PULSE,
+} from '../components/scene3d/arenaEnvironment';
+import { createCombatEncounter } from './combatEngine';
+import { spectacleBuyMob } from './spectacleInterventions';
+import { WAGER_LIMITS } from './arenaWager';
+import type { CampaignState, CombatOutcome, CombatState, SpectatorBout } from './types';
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -77,6 +103,66 @@ function cardOutcome(victory: boolean, bout: SpectatorBout | undefined, purse: n
     spectator: true,
     spectatorBout: bout,
   };
+}
+
+/** "**`25 DA`**" -> 25. */
+function laurelCell(cell: string): number {
+  return cell
+    .replace(/[`*]/g, '')
+    .replace(/[^0-9.+]/g, '')
+    .split('+')
+    .map((part) => Number(part.trim()))
+    .reduce((sum, value) => sum + value, 0);
+}
+
+/** A vetted sovereign at cycle 3, already at the magistrate stage. */
+function magistrateCampaign(): CampaignState {
+  const base = createInitialCampaign(PROFILE);
+  return {
+    ...base,
+    cycle: 3,
+    vetting: {
+      ...base.vetting,
+      completed: true,
+      duelWon: true,
+      passedInquiryIds: (base.vetting.inquiries ?? []).map((inquiry) => inquiry.id),
+    },
+  };
+}
+
+/** A programme gladiator outcome with an optional graded spectacle object. */
+function seasonOutcome(
+  grade: 'mediocre' | 'good' | 'magnificent' | 'legendary',
+  overrides: Partial<CombatOutcome>
+): CombatOutcome {
+  return {
+    victory: true,
+    nationId: 'europa',
+    missionType: 'gladiator_games',
+    turnsTaken: 4,
+    combosTriggered: 0,
+    enemiesDefeated: 1,
+    regulatorsAssassinated: 0,
+    xpEarned: 0,
+    dinariiEarned: 0,
+    lootDrop: null,
+    materialsEarned: {},
+    spectacle: 50,
+    crowdDemandMet: false,
+    spectacleGrade: { grade },
+    ...overrides,
+  } as unknown as CombatOutcome;
+}
+
+/** Laurels a settled programme card adds to the opened season. */
+function programmeLaurels(
+  base: CampaignState,
+  grade: 'mediocre' | 'good' | 'magnificent' | 'legendary',
+  overrides: Partial<CombatOutcome>
+): number {
+  const before = base.arenaSeason!.laurels;
+  const after = recordArenaSeasonBout(base, seasonOutcome(grade, overrides));
+  return after.arenaSeason!.laurels - before;
 }
 
 test('the Card Outcomes table matches the spectacle settlement in strategyEngine', () => {
@@ -281,5 +367,452 @@ test('a legacy outcome without a spectacleGrade pays the fixed purse and the leg
     normalizeArenaRecord(after.arenaRecord).crowdBoredom - normalizeArenaRecord(base.arenaRecord).crowdBoredom,
     0,
     'no grade ⇒ no boredom delta'
+  );
+});
+
+test('the Ludus Magni stipulations table matches ARENA_STIPULATIONS', () => {
+  const rows = tableRows('Stipend (victory only)');
+  assert.equal(rows.length, ARENA_STIPULATIONS.length, 'the guide lists every stipulation');
+  for (let i = 0; i < rows.length; i += 1) {
+    const [labelCell, effectCell, stipendCell] = rows[i];
+    const entry = ARENA_STIPULATIONS[i];
+    assert.ok(labelCell.includes(`\`${entry.id}\``), `row ${i + 1} names the ${entry.id} id`);
+    const label = labelCell.replace(/\*\*/g, '').replace(/\([^)]*\)/, '').trim();
+    assert.equal(label, entry.label, `${entry.id}: label`);
+    assert.equal(effectCell, entry.effectLine, `${entry.id}: effect line`);
+    assert.equal(laurelCell(stipendCell), entry.stipendDinarii, `${entry.id}: stipend`);
+    assert.equal(
+      arenaStipulationStipend(entry.id, true),
+      entry.stipendDinarii,
+      `${entry.id}: a win pays the stipend`
+    );
+    assert.equal(arenaStipulationStipend(entry.id, false), 0, `${entry.id}: a loss pays nothing`);
+  }
+});
+
+test('the Ludus Magni rival showcase table matches rivalShowcaseLaurels', () => {
+  const scenarios: Record<string, { win: boolean; spectacle: number }> = {
+    Win: { win: true, spectacle: 0 },
+    'Win with spectacle `80+`': { win: true, spectacle: 80 },
+    'Loss with spectacle `60+`': { win: false, spectacle: 60 },
+    'Loss below `60`': { win: false, spectacle: 59 },
+  };
+  const rows = tableRows('Showcase result');
+  assert.equal(rows.length, Object.keys(scenarios).length, 'the guide lists every showcase row');
+  for (const [label, cell] of rows) {
+    const scenario = scenarios[label];
+    assert.ok(scenario, `the showcase row "${label}" has an engine scenario`);
+    assert.equal(
+      laurelCell(cell),
+      rivalShowcaseLaurels(scenario!.win, scenario!.spectacle),
+      `showcase row "${label}"`
+    );
+  }
+});
+
+test('the Ludus Magni player laurel table matches recordArenaSeasonBout', () => {
+  const opened = openArenaSeason(magistrateCampaign());
+  assert.equal(opened.ok, true, opened.message);
+  const base = opened.campaign;
+  assert.equal(base.arenaSeason?.phase, 'programme', 'fixture: the season opens in its programme');
+
+  const rows = tableRows('Player laurel');
+  const labelFor = (prefix: string): string => {
+    const row = rows.find(([label]) => label.startsWith(prefix));
+    assert.ok(row, `the guide has a "${prefix}" laurel row`);
+    return row![0];
+  };
+  const cellFor = (prefix: string): number => laurelCell(rows.find(([label]) => label.startsWith(prefix))![1]);
+
+  assert.equal(programmeLaurels(base, 'mediocre', { victory: true }), cellFor('Win'), 'win');
+  assert.equal(
+    programmeLaurels(base, 'good', { victory: false, spectacle: 65 }),
+    cellFor('Good-or-better grade'),
+    'a good grade pays on a loss too'
+  );
+  assert.equal(
+    programmeLaurels(base, 'mediocre', {
+      victory: false,
+      spectacle: 45,
+      crowdDemandMet: true,
+    }),
+    cellFor('Crowd demand met'),
+    'a met demand pays on a loss too'
+  );
+  assert.equal(
+    programmeLaurels(base, 'magnificent', { victory: false, spectacle: 85 }),
+    cellFor('Good-or-better grade') + cellFor('Magnificent-or-better defeat'),
+    'a Magnificent loss earns the grade point and the defeat point'
+  );
+  assert.equal(
+    programmeLaurels(base, 'good', {
+      victory: true,
+      spectacle: 65,
+      crowdDemandMet: true,
+    }),
+    cellFor('Win') + cellFor('Good-or-better grade') + cellFor('Crowd demand met'),
+    'win, grade and demand laurels stack'
+  );
+  assert.equal(
+    programmeLaurels(base, 'mediocre', { victory: true, spectacle: 50, crowdDemandMet: false }),
+    cellFor('Win'),
+    'a plain win pays only the win row'
+  );
+  assert.ok(labelFor('Patron request met').includes('requires the win'));
+});
+
+test('a staged patron card pays its +1 laurel only when met, and every condition needs a win', () => {
+  const opened = openArenaSeason(magistrateCampaign());
+  assert.equal(opened.ok, true, opened.message);
+  const base = opened.campaign;
+  const request = base.arenaSeason!.patronRequests[0];
+  assert.ok(request, 'fixture: the opened season posts a patron request');
+  const withCondition = (
+    condition: 'victory' | 'spectacle',
+    minSpectacle: number
+  ): CampaignState => ({
+    ...base,
+    arenaSeason: {
+      ...base.arenaSeason!,
+      patronRequests: base.arenaSeason!.patronRequests.map((entry, index) =>
+        index === 0 ? { ...entry, condition, minSpectacle } : entry
+      ),
+    },
+  });
+  const stage = (campaign: CampaignState) => {
+    const result = stageArenaSeasonCard(campaign, { kind: 'patron', requestId: request.id });
+    assert.equal(result.ok, true, result.message);
+    return { campaign: result.campaign, launch: result.launch!, card: result.launch!.card };
+  };
+
+  // Win under a 'victory' condition: win 3 + met patron 1 = 4.
+  const met = stage(withCondition('victory', 0));
+  const metOutcome = seasonOutcome('mediocre', {
+    victory: true,
+    spectacle: 50,
+    crowdDemandMet: false,
+    arenaSeasonCard: met.card,
+    arenaOpponent: met.launch.opponent,
+    arenaStipulation: met.launch.stipulationId,
+  });
+  const metAfter = recordArenaSeasonBout(met.campaign, metOutcome);
+  assert.equal(
+    metAfter.arenaSeason!.laurels - met.campaign.arenaSeason!.laurels,
+    4,
+    'the met patron adds its +1 on top of the win'
+  );
+  assert.equal(metAfter.arenaSeason!.patronRequests[0].status, 'met');
+
+  // Lose under the same 'victory' condition: no win, no patron laurel, request failed.
+  const lost = stage(withCondition('victory', 0));
+  const lostAfter = recordArenaSeasonBout(
+    lost.campaign,
+    seasonOutcome('mediocre', {
+      victory: false,
+      spectacle: 50,
+      crowdDemandMet: false,
+      arenaSeasonCard: lost.card,
+      arenaOpponent: lost.launch.opponent,
+      arenaStipulation: lost.launch.stipulationId,
+    })
+  );
+  assert.equal(lostAfter.arenaSeason!.laurels - lost.campaign.arenaSeason!.laurels, 0);
+  assert.equal(lostAfter.arenaSeason!.patronRequests[0].status, 'failed');
+
+  // Win but miss a spectacle floor: the win pays 3, the unmet patron adds nothing.
+  const missed = stage(withCondition('spectacle', 90));
+  const missedAfter = recordArenaSeasonBout(
+    missed.campaign,
+    seasonOutcome('mediocre', {
+      victory: true,
+      spectacle: 50,
+      crowdDemandMet: false,
+      arenaSeasonCard: missed.card,
+      arenaOpponent: missed.launch.opponent,
+      arenaStipulation: missed.launch.stipulationId,
+    })
+  );
+  assert.equal(
+    missedAfter.arenaSeason!.laurels - missed.campaign.arenaSeason!.laurels,
+    3,
+    'an unmet patron condition does not add the patron laurel'
+  );
+  assert.equal(missedAfter.arenaSeason!.patronRequests[0].status, 'failed');
+});
+
+/** Numbers appearing in a markdown table cell, in order (`0.72`, `900`, `137`). */
+function numberTokens(cell: string): number[] {
+  return (cell.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+}
+
+test('the real-time show rules table matches arenaShow and the 900 ms / 5 damage hazard', () => {
+  const rows = tableRows('Real-time rule');
+  const row = (prefix: string): string => {
+    const hit = rows.find(([rule]) => rule.startsWith(prefix));
+    assert.ok(hit, `the arena guide has a real-time rule row starting "${prefix}"`);
+    return hit![1];
+  };
+
+  assert.deepEqual(numberTokens(row('Simulation step')), [ARENA_SHOW_STEP_MS], '50 ms step');
+  assert.deepEqual(numberTokens(row('One `advanceArenaShow` call')), [2000], '2000 ms advance cap');
+  assert.deepEqual(
+    numberTokens(row('Render cadence')),
+    [1, 2, 2000, 50],
+    'one batched per-frame call at 1x/2x, capped at 2000 ms, engine substeps 50 ms'
+  );
+  assert.ok(row('Show turn').includes('8 s') && row('Show turn').includes('8000'), '8 s show turn');
+  assert.deepEqual(numberTokens(row('Burning-oil tick')), [900, 5], '900 ms tick for 5 damage');
+  assert.deepEqual(numberTokens(row('Burning-oil disc')), [0.72, 900, 137], 'radius and phase');
+  assert.deepEqual(numberTokens(row('Team buff')), [ARENA_SHOW_TEAM_BUFF_MS / 1000], '12 s buff');
+  assert.deepEqual(numberTokens(row('Attack wind-up')), [220, 360, 70], 'strike wind-ups');
+  assert.deepEqual(numberTokens(row('Power strike')), [4, 3, 1.5, 1.35], 'power-strike cadence');
+  assert.deepEqual(numberTokens(row('Elemental follow-through')), [1200, 8, 0.9], 'stun and splash');
+
+  const ui = readFileSync(join(process.cwd(), 'src/components/CombatArena3D.tsx'), 'utf8');
+  assert.match(ui, /if \(acc < ARENA_SHOW_STEP_MS\) return;/, 'the cadence waits for one 50 ms step');
+  assert.match(ui, /const dtMs = Math\.min\(2000, acc\);/, 'the per-frame batch is capped at 2000 ms');
+  assert.match(
+    ui,
+    /onArenaShowTickRef\.current\?\.\(dtMs\);/,
+    'one tick call per frame carries the whole accumulated batch'
+  );
+  assert.equal(
+    (ui.match(/onArenaShowTickRef\.current\?\.\(/g) ?? []).length,
+    1,
+    'the rAF loop never dispatches one call per 50 ms step'
+  );
+  const engine = readFileSync(join(process.cwd(), 'src/game/arenaShow.ts'), 'utf8');
+  assert.match(engine, /const ARENA_SHOW_MAX_ADVANCE_MS = 2000/, 'the engine caps one advance at 2 s');
+  assert.match(engine, /1 \+ Math\.floor\([^\n]*\/ 8000\)/, 'the show clock stamps 8-second turns');
+
+  const campaign = midCampaign();
+  const shaped = applyArenaStipulation(
+    createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign),
+    'burning_sand'
+  );
+  const combat = startArenaShow(shaped, campaign);
+  const hazards = combat.arenaShow!.hazards;
+  assert.ok(hazards.length > 0, 'Burning Sand adds burning_oil hazards for its oil_trench tiles');
+  hazards.forEach((hazard, index) => {
+    assert.equal(hazard.kind, 'burning_oil');
+    assert.equal(hazard.radius, 0.72);
+    assert.equal(hazard.damage, 5);
+    assert.equal(hazard.expiresAtMs, 0, 'the oil lasts until the show ends');
+    assert.equal(hazard.nextTickAtMs, 900 + index * 137);
+  });
+  assert.ok(
+    advanceArenaShow(campaign, combat, 9999).combat.arenaShow!.elapsedMs <= 2000,
+    'a single advance call caps at 2000 ms'
+  );
+  assert.equal(
+    advanceArenaShow(campaign, combat, 75).combat.arenaShow!.elapsedMs,
+    75,
+    'a final partial 50 ms step is allowed'
+  );
+
+  // Freeze every fighter so the first burning-oil tick is the only damage source.
+  const frozen = Object.fromEntries(
+    Object.entries(combat.arenaShow!.fighters).map(([id, fighter]) => [
+      id,
+      { ...fighter, stunnedMs: 999999, cooldownMs: 999999, attackIntervalMs: 999999 },
+    ])
+  );
+  const firstHazard = hazards[0];
+  const victim = combat.units.find((unit) => unit.faction === 'player' && unit.hp > 0)!;
+  const primed: CombatState = {
+    ...combat,
+    arenaShow: { ...combat.arenaShow!, fighters: frozen },
+    units: combat.units.map((unit) =>
+      unit.id === victim.id
+        ? { ...unit, x: firstHazard.x, y: firstHazard.y, hp: 50, shield: 0 }
+        : unit
+    ),
+  };
+  const ticked = advanceArenaShow(campaign, primed, 900).combat;
+  assert.equal(
+    ticked.units.find((unit) => unit.id === victim.id)!.hp,
+    45,
+    'the first 900 ms burning-oil tick deals 5 damage'
+  );
+});
+
+test('the mob team buff lasts 12 s and is set by spectacleBuyMob', () => {
+  const campaign = midCampaign();
+  const show = startArenaShow(
+    createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign),
+    campaign
+  );
+  const bought = spectacleBuyMob(campaign, show, 'laurels');
+  assert.equal(bought.ok, true, bought.message);
+  assert.deepEqual(bought.combat.arenaShow!.teamBuff, {
+    kind: 'laurels',
+    expiresAtMs: (show.arenaShow?.elapsedMs ?? 0) + ARENA_SHOW_TEAM_BUFF_MS,
+  });
+  assert.equal(ARENA_SHOW_TEAM_BUFF_MS, 12000);
+});
+
+test('the Live Book rules table matches arenaShow and placeArenaShowLiveBet gates', () => {
+  const rows = tableRows('Live-book rule');
+  const row = (prefix: string): string => {
+    const hit = rows.find(([rule]) => rule.startsWith(prefix));
+    assert.ok(hit, `the arena guide has a live-book rule row starting "${prefix}"`);
+    return hit![1];
+  };
+
+  assert.deepEqual(numberTokens(row('Ticket buttons')), [...ARENA_SHOW_LIVE_BET_STAKES], 'ticket chips');
+  const stake = numberTokens(row('Accepted stake'));
+  assert.equal(stake[0], WAGER_LIMITS.min, 'live-book floor 25 DA');
+  assert.equal(stake[1], WAGER_LIMITS.max, 'live-book ceiling 500 DA');
+  assert.equal(stake[3], WAGER_LIMITS.maxShare, '25% treasury cap');
+  assert.deepEqual(numberTokens(row('Open tickets')), [ARENA_SHOW_LIVE_BET_OPEN_CAP], 'four open tickets');
+  assert.deepEqual(numberTokens(row('Ticket history kept')), [24], 'newest 24 settled tickets kept');
+  assert.ok(row('Payout').includes('`round(amount × locked odds)`'), 'payout rounding');
+  assert.ok(row('Refund').includes('refunded once'), 'unsettled tickets are refunded once');
+
+  const campaign = midCampaign();
+  const show = startArenaShow(
+    createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign),
+    campaign
+  );
+  const odds = liveBookOdds(show);
+  const living = show.units.filter((unit) => unit.hp > 0);
+  const power = (faction: 'player' | 'enemy'): number =>
+    living
+      .filter((unit) => unit.faction === faction)
+      .reduce((sum, unit) => sum + unit.hp + 3 * unit.attack + 2 * unit.armor, 0);
+  const round2 = (value: number): number => Math.round(value * 100) / 100;
+  const clamp = (value: number, lo: number, hi: number): number =>
+    Math.max(lo, Math.min(hi, value));
+  assert.equal(odds.housePower, power('player'), 'house power is hp + 3*attack + 2*armour');
+  assert.equal(odds.enemyPower, power('enemy'), 'enemy power is hp + 3*attack + 2*armour');
+  assert.equal(
+    odds.house,
+    round2(clamp(0.75 + odds.enemyPower / Math.max(1, odds.housePower), 1.15, 4.5)),
+    'house price formula'
+  );
+  assert.equal(
+    odds.enemy,
+    round2(clamp(0.75 + odds.housePower / Math.max(1, odds.enemyPower), 1.15, 4.5)),
+    'enemy price formula'
+  );
+  for (const price of [odds.house, odds.enemy]) {
+    assert.ok(price >= 1.15 && price <= 4.5, 'live-book odds clamp 1.15-4.50');
+  }
+
+  let cam = { ...campaign, dinarii: 10000 };
+  let live = show;
+  for (const amount of ARENA_SHOW_LIVE_BET_STAKES) {
+    const placed = placeArenaShowLiveBet(cam, live, 'house', amount);
+    assert.equal(placed.ok, true, placed.message);
+    assert.equal(placed.odds, liveBookOdds(live).house, 'odds lock at placement');
+    assert.equal(placed.payout, Math.round(amount * placed.odds), 'quote = round(amount × odds)');
+    assert.equal(placed.campaign.dinarii, cam.dinarii - amount, 'stake leaves the treasury once');
+    cam = placed.campaign;
+    live = placed.combat;
+  }
+  assert.equal(live.arenaShow!.liveBets.length, 4, 'four open tickets');
+  const fifth = placeArenaShowLiveBet(cam, live, 'house', 25);
+  assert.equal(fifth.ok, false, 'a fifth open ticket is refused');
+  assert.equal(fifth.campaign, cam);
+  assert.equal(fifth.combat, live);
+  assert.equal(placeArenaShowLiveBet(cam, live, 'house', 24).ok, false, 'below 25 DA is refused');
+  assert.equal(placeArenaShowLiveBet(cam, live, 'house', 501).ok, false, 'above 500 DA is refused');
+  assert.equal(placeArenaShowLiveBet(cam, live, 'house', 25.5).ok, false, 'whole DA only');
+  const poor = { ...campaign, dinarii: 99 };
+  assert.equal(
+    placeArenaShowLiveBet(poor, show, 'house', 25).ok,
+    false,
+    '25 DA exceeds 25% of a 99 DA purse'
+  );
+  assert.equal(
+    placeArenaShowLiveBet({ ...campaign, dinarii: 100 }, show, 'house', 25).ok,
+    true,
+    '25 DA is exactly 25% of a 100 DA purse'
+  );
+
+  const first = placeArenaShowLiveBet(campaign, show, 'house', 25);
+  assert.equal(first.ok, true, first.message);
+  let settled = first.combat;
+  let settledCam = first.campaign;
+  let guard = 0;
+  while (settled.arenaShow && settled.arenaShow.liveBets[0] && !settled.arenaShow.liveBets[0].settled && guard < 200) {
+    const step = advanceArenaShow(settledCam, settled, 50);
+    settledCam = step.campaign;
+    settled = step.combat;
+    guard += 1;
+  }
+  const ticket = settled.arenaShow!.liveBets[0];
+  assert.equal(ticket.settled, true, 'a fall settles the ticket');
+  assert.equal(
+    ticket.payout,
+    ticket.won ? Math.round(ticket.amount * ticket.odds) : 0,
+    'the winning ticket pays round(amount × locked odds)'
+  );
+  assert.equal(
+    settledCam.dinarii,
+    first.campaign.dinarii + (ticket.won ? ticket.payout! : 0),
+    'payout is credited once'
+  );
+  assert.ok(settled.arenaShow!.liveMarket.round >= 1, 'the fall opens the next round');
+
+  const refundable = placeArenaShowLiveBet(campaign, show, 'enemy', 50);
+  const refund = refundArenaShowBets(refundable.campaign, refundable.combat);
+  assert.equal(refund.refunded, 50, 'an unsettled ticket is refunded once');
+  assert.equal(refund.campaign.dinarii, campaign.dinarii, 'the stake comes back to the treasury');
+  assert.equal(refund.combat.arenaShow!.liveBets[0].settled, true);
+  assert.equal(refund.combat.arenaShow!.liveBets[0].payout, 50);
+  assert.equal(refundArenaShowBets(refund.campaign, refund.combat).refunded, 0, 'refund is once-only');
+});
+
+test('the Wave 10 Mob Momentum and Crowd Surge section matches arenaShow, the UI hooks and the closer Imperial court', () => {
+  assert.deepEqual(
+    ARENA_SHOW_MOMENTUM_GAIN,
+    { houseFall: 55, houseCombo: 15, enemyFallLoss: 25 },
+    'the Mob Momentum gain/loss tuple'
+  );
+  assert.deepEqual(
+    ARENA_SHOW_SURGE,
+    {
+      threshold: 100,
+      durationMs: 8000,
+      damageMultiplier: 1.15,
+      attackRateMultiplier: 1.15,
+      moveSpeedMultiplier: 1.1,
+    },
+    'the Crowd Surge threshold, duration and multipliers'
+  );
+  const sectionStart = DOC.indexOf('### The Wave 10 Crowd Surge');
+  assert.ok(sectionStart >= 0, 'the Wave 10 section exists');
+  const nextHeading = DOC.indexOf('\n### ', sectionStart + 1);
+  const section = DOC.slice(sectionStart, nextHeading < 0 ? undefined : nextHeading);
+  assert.ok(section.includes('ARENA_SHOW_MOMENTUM_GAIN'), 'the section names the gain constants');
+  assert.ok(section.includes('ARENA_SHOW_SURGE'), 'the section names the surge constants');
+  assert.ok(section.includes(ARENA_SHOW_SURGE_MESSAGE), 'the section quotes the exact surge message');
+  assert.match(section, /Enemy falls \+55 · house combos \+15 · house falls cost 25/);
+  assert.match(section, /CROWD SURGE ACTIVE — \{ceil\(surgeRemainingMs \/ 1000\)\}s/);
+  assert.match(section, /House \+15% damage · \+15% attack speed · \+10% move/);
+  assert.ok(section.includes('`data-testid="arena-momentum"`'));
+  assert.ok(section.includes('`data-testid="arena-crowd-surge"`'));
+  assert.ok(section.includes('surgeActive && !stageHudHidden'));
+  assert.ok(section.includes('The sand has settled'));
+  assert.match(section, /`\[0, 8\.6, -3\.6\]` → `\[0, 7\.25, -14\.0\]`/);
+  assert.ok(section.includes('31.9%'));
+  assert.ok(section.includes('±0.47'));
+  assert.equal(ARENA_CAMERA_ANCHORS.imperator.position[1], 8.6);
+  assert.equal(ARENA_CAMERA_ANCHORS.imperator.position[2], -3.6);
+  assert.equal(ARENA_CAMERA_ANCHORS.imperator.target[1], 7.25);
+  assert.equal(BOX_SPOT_PRESENT_INTENSITY, 165);
+  assert.equal(BOX_SPOT_ABSENT_INTENSITY, 42);
+  assert.equal(BOX_SPOT_REACTION_PULSE, 85);
+
+  const ui = readFileSync(join(process.cwd(), 'src/components/CombatArena3D.tsx'), 'utf8');
+  assert.ok(ui.includes('data-testid="arena-momentum"'), 'the strip test id is rendered');
+  assert.ok(ui.includes('data-testid="arena-crowd-surge"'), 'the stage surge pill test id is rendered');
+  assert.ok(ui.includes("arenaAudio.playArenaCrowd('cheer')"), 'a new surge cheers');
+  assert.ok(ui.includes("arenaAudio.playArenaCue('war_horn')"), 'a new surge sounds the war horn');
+  assert.equal(
+    (ui.match(/triggerImperatorReaction\?\.\(/g) ?? []).length,
+    4,
+    'approve, rage, combo awe and surge awe are the four guarded reaction call sites'
   );
 });

@@ -1,22 +1,24 @@
-# The Amphitheatre Economy — 3D AP Gladiator Games, Professions of Blood, *Atlantis Mädchen* & *Ludi Cursus*
+# The Amphitheatre Economy — Real-Time 3D Gladiator Spectacle, Professions of Blood, *Atlantis Mädchen* & *Ludi Cursus*
 
 > **Codex Classification:** Volumen 9999 (*Volumen Ultima Initii*) · Volumen XIV (*Anima Imperii*) · Spectacle, Genetics & Chariot Racing
-> **Principium:** *"Atlantidem intrando, pugnare debes."* — §9999.9999 *(Coin, genetics, and tactical blood on the 3D Arena sand.)*
+> **Principium:** *"Atlantidem intrando, pugnare debes."* — §9999.9999 *(Coin, genetics, and blood on the 3D Arena sand.)*
 > **Archival Seal:** *Audited by the Chancery of Markus Vellus, Magister Umbrae (§2.10), Patron of the Imperial Box*
 
 ![Venatio — Coin and Blood Upon the Marble](../src/assets/images/lore_venatio.jpg)
 
-> *Markus Vellus:* "Auto-resolved brackets belong to idle clerks; in Neo-Roma, every clash of steel is commanded personally in **3D Turn-Based AP Combat (`CombatArena3D`)**. Step onto the elevated sand beside your AI Companion, tamed War Beast, and enlisted Spouse or Heir, spend every Action Point deliberately, and when the blood dries, open the non-combat **Ludi Cursus** lanes at `domus`."
+> *Markus Vellus:* "Auto-resolved brackets belong to idle clerks; in Neo-Roma the Amphitheatrum has **ONE** way of showing steel — a **real-time, auto-resolved 3D spectacle (`CombatArena3D`)**. The sand does the fighting. You watch your own house, your retinue, or whoever was sent; you touch no Action Point, command no turn, and click no tile. Pause the show, pick a camera, bend the odds with an intervention, and wager on who takes the next fall — the crowd is watching you as much as the fighters. When the blood dries, open the non-combat **Ludi Cursus** lanes at `domus`."
 
 ---
 
-## I. Precedent of the Sand — AP-Only 3D Combat & Non-Combat Racing
+## I. Precedent of the Sand — Real-Time Spectacle & Non-Combat Racing
 
-Under **Lex Atlantis**, all *tactical* arena fighting is **3D Turn-Based AP Combat (`CombatArena3D`)** — non-AP auto-resolved tournament brackets and instant-roll bouts are retired. Two arena modes play out without the sovereign's commands — **Spectator Sands** and the **cinematic spectacle cards** (§II.1) — but both still resolve turn by turn inside `CombatArena3D`, never as an instant roll:
+Under **Lex Atlantis**, every Amphitheatrum bout — the sovereign's *Munera*, **Spectator Sands**, the ridicule cards, the household spectacle cards, Champion's Court challenges, patron cards and the Grand Munus — uses **ONE 3D battle style: a real-time, auto-resolved show** inside `CombatArena3D`. The fighters pick their targets, close, strike, prime and detonate combos on their own fixed simulation clock. **You do not command them:** there is no Action Point bar, no *End Turn*, no tile click, no `1–4` ability and no tactical turn in the arena. You watch your own house or retinue, or whoever was sent to the sand — and you may pause, change speed or camera, intervene, and bet the live book. Old non-AP auto-resolved tournament brackets and instant-roll bout buttons remain retired; the show is a real 3D bout, not a dice roll.
 
-- **The *Munera* (3D AP *Gladiator Games*):** Enter `gladiator_games` in **Polity → Arena** (`magistrate`+). Lead your core 4-unit squad (Hero · Companion · Beast · Ally) — reinforced by an armed active slave, contracted professionals, and up to two swarm envoys — across 30 3D tiles (`high_ground`, `ruins`, `oil_trench`, `aether_conduit`, `barricade`), earn purses, XP, *Promethium*, and **`gladiatorWins`** (which directly fulfills `first_arena` progression). The sovereign alone is directly controlled; companions and retinue spend their own Action Points each turn.
-- **The *Venatio* (Beast Allies in 3D Combat):** Tamed war-stock and spliced hybrids deploy directly as AP-controlled squad allies inside `CombatArena3D` ([`docs/pets-and-beasts.md`](pets-and-beasts.md)).
-- ***Supplicium* & *Damnatio ad Bestias*:** Doctrinal spectacle cards (*Supplicium Gallinaceum*, *Ludi Asyli*, *Ludi Monstrorum*, *Ludi Unterkind*) feed the Amphitheatrum economy, *Crowd Fervor*, and *Libitinarius* remains ledgers under **§0.5**.
+**3D Turn-Based AP Combat is not the arena.** The turn-based AP engine — 30 elevated tiles, per-unit Action Points, reachable-tile movement, `1–4` abilities, Companion Guidance, Swarm Overwatch and `Space` to end a turn — remains only for **non-arena missions**: the `vetting_duel` (*Regula Octava*), `brawl` (Alley Brawl), `siege` (Imperial Siege) and `assassination`. No arena card enters that loop, and no arena hotkey ends a turn.
+
+- **The *Munera* (House card, auto-fought in real time):** Enter `gladiator_games` in **Polity → Arena** (`magistrate`+) — the CTA reads **"Send the House to the Sand — Watch the Real-Time Show."** Your core 4-unit squad (Hero · Companion · Beast · Ally) — reinforced by an armed active slave, contracted professionals, and up to two swarm envoys — takes the sand and fights automatically. Victory still pays the ordinary Sovereign *Gladiator Games* rewards (purse, XP, **`gladiatorWins`** for `first_arena` progression, Dominance, Brawling, the Skill Point cadence) and the show is still graded, demanded and settled as before.
+- **The *Venatio* (Beast Allies on the Sand):** Tamed war-stock and spliced hybrids deploy as auto-fighting squad allies inside the real-time arena show, and as AP-controlled squad allies only in the non-arena missions ([`docs/pets-and-beasts.md`](pets-and-beasts.md)).
+- ***Supplicium* & *Damnatio ad Bestias*:** Doctrinal spectacle cards (*Supplicium Gallinaceum*, *Ludi Asyli*, *Ludi Monstrorum*, *Ludi Unterkind*) feed the Amphitheatrum economy, *Crowd Fervor*, and *Libitinarius* remains ledgers under **§0.5**. They run through the same real-time show.
 - **The *Ludi Cursus* (Non-Combat Chariot Racing):** Five-lane 3D racing (`RaceTrack3D.tsx` + `raceEngine.ts`) gated in **Polity → Arena** to **`domus` / `hegemon`** stages (the gate lives in the Arena view; `raceEngine.ts` itself does not check the stage) — track wagering, doping, sabotage, and hazards, with no squad combat.
 
 ![Amphitheatrum Atlantidis — Blood, Neon and the Roar of the Crowd](../src/assets/images/lore_culture_amphitheatre_1796066281896.jpg)
@@ -29,34 +31,142 @@ Under **Lex Atlantis**, all *tactical* arena fighting is **3D Turn-Based AP Comb
 
 ```mermaid
 flowchart LR
-  ARENA[Polity · Arena\nGladiator Games CTA] --> LAUNCH[CombatArena3D\n3D AP Combat Engine]
-  LAUNCH --> SQUAD[Core 4-Unit Squad + retinue\nHero · Companion · Beast · Ally]
-  SQUAD --> AP[Spend AP & Detonate Combos\nClick 3D Tiles · Keys 1-4 · Space]
-  AP --> OUTCOME[Victory: Purse + XP + gladiatorWins\nSatisfies first_arena & Demands]
+  ARENA[Polity · Arena\nSend the House to the Sand] --> LAUNCH[CombatArena3D\nReal-Time Auto-Show]
+  LAUNCH --> WATCH[Watch the House / Retinue / Sent Fighter\nNo AP · No Turn Commands · No Tile Clicks]
+  WATCH --> MEDDLE[Pause · 1×/2× · Camera\nDose · Sabotage · Beast · Mob Buffs · Live Book]
+  MEDDLE --> OUTCOME[Auto-Fought to Victory or Defeat\nHouse Purse + XP + gladiatorWins / Fixed Spectacle Purse]
 ```
+
+### 0. One Show on the Sand — the Real-Time Engine (`arenaShow.ts`)
+
+Every amphitheatre launch — `launchCombatMission` for `gladiator_games`, **Spectator Sands**, the ridicule cards, **Send Your Own to the Sand**, an accepted Champion's Court challenge, a staged patron card and the Grand Munus — is shaped as before (stipulation → rival/champion branding → metadata) and then handed to `startArenaShow(combat, campaign)` instead of the old NPC-ally turn loop. The show is **deterministic and read-only against your inputs**: same state + same elapsed time produces the same result, with no `Math.random`, `Date`, timers or network in the engine.
+
+| Real-time rule | Value |
+| :--- | :--- |
+| Simulation step | **`50 ms`** fixed substeps |
+| One `advanceArenaShow` call | caps at **`2000 ms`** (a final partial step is allowed) |
+| Render cadence | one batched `advanceArenaShow` call per frame at the chosen **`1×` / `2×`** speed (accumulated time capped at **`2000 ms`**); the engine substeps **`50 ms`** internally |
+| Show turn used by grade, demands & `swift_doom` | **`8 s`** of show time — `turn = max(turn, 1 + floor(elapsedMs / 8000))` |
+| Burning-oil tick | **`900 ms`**, **`5`** damage (shield first) |
+| Burning-oil disc | radius **`0.72`** grid units; first tick at **`900 + i × 137 ms`**; lasts until the show ends |
+| Team buff from the mob | **`12 s`** |
+| Attack wind-up | **`220 ms`** melee, **`360 ms`** ranged, **`+70 ms`** for a power strike |
+| Power strike | every **`4`** attacks for humanoids, every **`3`** for beasts and casters; **`×1.5`** damage and **`×1.35`** cooldown |
+| Elemental follow-through | Superconduct stuns **`1200 ms`**; Overload splashes **`8`** damage within **`0.9`** grid units |
+| Damage tempo | after armour mitigation, a strike deals `max(3, round(mitigated × ARENA_SHOW_DAMAGE_SCALE))` with **`ARENA_SHOW_DAMAGE_SCALE = 0.2`** — a default starter house card settles in about **`16 s`** (15.7 s in the deterministic fixture), long enough to intervene and bet |
+| Client event history | the newest **`300`** show events in `App` (render mirror, hydration and saves), so a whole real-time show — not only its last few seconds — feeds the crowd story, barker and grade; the visual alert ledger stays capped at **`60`** |
+
+**Start of the show.** `startArenaShow` is idempotent and refuses (returns the state unchanged) unless the combat has not started a show, is in the `'player'` phase and has living units on both sides. It marks the card `spectacle: true`, resets the bout counters, keeps the pre-fight wager, crowd demand, opponent, stipulation, season card, challenge id and verdict untouched, and places the living units in deterministic, floating-point side formations (the house on the left, the enemy on the right; the dead stay dead). It builds a runtime (`ArenaShowRuntime`, `version: 1`) for every living unit with a human-readable weapon label and attack style — reach, interval, movement speed, periodic special — so each fighter is recognizable on the sand and in the rail. It adds one **burning-oil** hazard per existing `oil_trench` tile only when the card carries **The Burning Sand** stipulation. A new runtime is `elapsedMs: 0`, `finished: false`, `liveMarket.round: 0`, no bets, no buff and no fall yet.
+
+**Who fights.** Every living unit, on both sides, is driven by the same heuristic: pick the nearest living enemy (distance tie → lower HP → id), face it, close to attack range, and strike when the cooldown is ready. Basic strikes are physical; every few attacks a fighter unleashes an elemental power strike that can prime the target and trigger the arena's elemental combos (the shared combo table sets the multiplier; **Superconduct** stuns for `1200 ms` and **Overload** splashes `8` damage within `0.9` grid units). Attack wind-ups are `220 ms` in melee and `360 ms` by ranged/cast (plus `70 ms` on a power strike), so the visible choreography matches the damage. A haste effect (`+15%`), the house team buffs and the chosen speed are applied without ever reading player input. The engine schedules telegraphed `ArenaShowPendingStrike`s, moves units with soft separation so no two settle on the same coordinates, and clamps them to the sand. A beast released mid-show by an intervention is picked up lazily as a new runtime fighter.
+
+**No manual control.** While `combat.arenaShow` exists, `CombatArena3D` hides the AP/ability/move HUD and the *End Turn* bar and gates all tile/actor click commands; `App` ignores the arena turn hotkeys, so `Space` never ends a turn here. The pre-show intro title card (`1.2 s`, skipped under reduced motion) and a finisher hold also hold the simulation. Pause/Resume holds the real-time clock; `1×`/`2×` scales the elapsed time; the camera presets are **Action**, **Close**, **Imperator**, **Crowd**, **Top** and **Cinematic** — an arena show opens on the closer **Action** framing so weapons, shields, armor and nameplates read clearly, and the choice is remembered in `localStorage` only (never in the campaign save; the v1 board-camera preference is ignored). The tick loop (`advanceArenaShow`) runs only while `combat.arenaShow` exists, the phase is `'player'` and the show is not paused, intro-covered or finished. Even untouched, the show resolves itself to a conclusion.
+
+**The end of the show.** When the last living enemy falls the phase becomes `'victory'`; when the last house unit falls it becomes `'defeat'` (a mutual wipe counts as a defeat for the house). The show sets `arenaShow.finished = true`, clears pending strikes and any team buff, refunds any unsettled live-book tickets if no fall ever happened, writes a result log line and stops. A unit left at 0 HP by an intervention (sabotage, an overdose or any future effect) is detected on the next 50 ms step and runs the same death-and-fall path exactly once via `handledDeaths`, so intervention kills also settle the live book; no `defeat` is emitted twice. The show clock advances `combat.turn` every 8 seconds (`max(turn, 1 + floor(elapsedMs / 8000))`), which is the turn the grade, crowd demands and `swift_doom` read. The existing settlement path (`buildCombatOutcome` → `applyCombatOutcome`, plus the grade, crowd-demand, season, stipend, crown and pre-fight wager rules) then runs exactly once. Show logs are newest-first and capped at **14** lines; emitted visual events carry one shared `lastActionSeq`, deterministic ids and a `stepIndex`, and attack/hit/defeat events carry `isRanged`/`attackStyle`/`attackerId`/`strikeId` so the renderer always uses the right weapon choreography even for floating-point positions and delayed hits.
+
+**House rewards vs fixed spectacle purses.** A **house card** keeps `spectator` falsy and pays the ordinary Sovereign *Gladiator Games* rewards — the standard victory purse, `120 + 30 × combosTriggered` XP, **`+5` Dominance**, **`+2` Brawling**, **`+1` `gladiatorWins`** and the Skill Point on a victory whose pre-win `gladiatorWins` is even (see §II.1). Rival-branded patron and Grand Munus cards are ordinary house cards carrying season metadata. A **Spectator Sands** retinue engagement keeps its existing spectator branch: the standard battle purse, **`+2` Dominance**, **`+1` `gladiatorWins`**, one circuit win, and no personal XP, loot or materials (§II.1). A **single-fighter spectacle card** (a ridicule card or a *Send Your Own* card — *Venatio*, *Ludi Pueriles*, *Consort's Duel*, *Ludi Servorum*) keeps `spectator: true` + its `spectatorBout`, pays its **fixed `BOUT_PURSES`** through the graded purse and the **Card Outcomes** table below, and remains lethal. Running the show never rewrites any reward table and never settles twice: the single conclusion path reads the finished `CombatState`.
+
+**Save compatibility.** `CombatState.arenaShow` is an optional Wave 7 field and `CombatState` remains the durable carrier for units, wagers, crowd demands, grades, season cards and settlement. Legacy saves and legacy turn-based states without `arenaShow` load unchanged and keep their old fallback presentation; non-arena missions never carry a runtime. A saved mid-show bout resumes from its serialized runtime (`elapsedMs`, `fighters`, `pendingStrikes`, `hazards`, `liveBets`, `liveMarket`, `teamBuff`, `lastFall`, `liveWinnings`, `handledDeaths`), with settled tickets marked so a reload cannot pay twice, and a finished show is never advanced again. The pre-fight wager dock stays open until the first fall (`liveMarket.round === 0`) instead of closing on a turn that no longer exists.
+
+### The Show on Screen — Fighter Rail, Nameplates, Hazards & Sound
+
+- **Fighter rail (`arena-fighter-rail`):** a row of compact cards — one per unit, living or dead (`arena-fighter-card` with `data-unit-id`, `data-side`, `data-hp` and `data-max-hp`) — sits over the 3D stage. Each card carries the fighter's portrait/icon, name, **weapon label** (`Gladius & Scutum`, `Energy Trident`, `Barbed Axe`, `Poleaxe`, `Gilded Staff`, `Claws & Barding`, …), HP bar, visually distinct house/enemy accent and `FALLEN` once down. The rail is the "recognizable characters and weapons" HUD; the house leader's name, current HP and weapon also appear beside the **Dose** intervention and the lead card.
+- **Nameplates & hazards:** both sides' 3D actors — heroes, rivals, allies and beasts — carry nameplates above them, so a sent fighter is recognizable in the bowl. `arenaShow.hazards` render as glowing, slowly pulsing **burning-oil** discs/rings at their grid positions; hazard ticks and elemental combos drive the existing screen shake and fervor spike (screen shake is skipped under reduced motion). All meshes are disposed with the scene.
+- **Sound cues & ambience (`arenaAudio.ts`):** all arena sound is procedural Web Audio — no asset files or network. A looping, filtered crowd-murmur bed is driven by the live crowd meter (the same `stadiumFervor(crowd)` intensity, `0..1`); a war horn opens the show and marks victory or defeat; real-time visual events map through `cueForArenaVisualEvent` to distinct, bounded cues catalogued in `ARENA_SFX_CUES`: weapon whoosh, heavy swing, blade clash, shield block, armour/flesh impact, trident thrust, poleaxe cleave, beast claw/bite and roar, projectile/cast, elemental combo boom, knockout drum, crowd cheer/gasp/boo/murmur, coin stake/win/lose, intervention dose/sabotage/unleash/rally, victory fanfare, defeat drone and a brazier fire swell. The global mute is respected, overlapping effects are capped, and every call is safe with no `AudioContext` (headless browsers never throw). Ambience starts with the live show and stops on finish or unmount.
 
 **The Stagecraft of the Bowl.** Every bout opens inside the rebuilt *Amphitheatrum Atlantidis*: a six-tier *cavea* of lathed stone seats over a segmented podium wall, wrapped by a pointed-arch arcade and a red velarium canopy, with two rows of crimson banners and pennants swaying above the mob. Four arched gates bore into the seating bank — an iron portcullis and gilded framing mark the main gate, flanked by two fluted gold columns, architrave, crown and dentils. The Imperator's canopied box with its gilded throne overlooks the sand from the far wall, and a gothic cathedral cluster — nave, twin towers, three spires, cross finials, lit lancets, flying buttresses and rose window — rises behind the arcade. Overhead a clouded sky dome carries a blood-red annular eclipse inside an additive corona; on the sand a cyan holographic seal and four tilted rune rings turn in alternating directions while bronze tripod braziers throw flames, rising embers and warm point light. The instanced crowd (over a thousand seated silhouettes, thinned to a few hundred with shadows and detail reduced on the software-WebGL path) bobs in per-seat phase, faster and higher as **Crowd Fervor** rises.
 
 **Battle Presentation.** Every combatant carries the mesh its HUD badge names — gladius and scutum, energy trident, poleaxe, barbed axe, law scroll, gilded staff — while beasts fight with claws, fangs and barding. Strikes choose choreography from the ability and the equipped weapon: sword slash or high chop, trident thrust, axe/poleaxe cleave, staff/scroll cast, beast claw or bite, a two-strike combo for chained visual events, and a two-handed slam for AoE. The deferred clash beat samples the weapon tip mid-swing: blade on blade throws two-tone sparks and a shockwave ring, a lunge kicks sand dust, blood mists in spectacle or on a lethal hit, a shield absorb braces into a `block` pose with a cyan ward-glyph pulse, and the fallen drop into a death fall with dust and blood at the body. Crowd fervor tracks the fight, impacts give the camera a micro-shake (unless reduced motion is requested), and a victory fires the stadium pulse — holo rings and seal flare, banners whip, and an ember burst rises from the sand.
 
+### The Wave 8 Spectacle Pass — Fight Plans, a Director Camera & Living Sand
+
+**Fight Plan — how shall the house fight?** (`arenaShow.ts`; panel `arena-fight-plan`). A real-time show still fights itself; the Fight Plan is a pre-first-fall stance for the whole house, not a command to any unit. It is **not a paid intervention** — no dinarii change, no ledger entry, no campaign input — and no plan button attacks, moves or ends a turn. `startArenaShow` writes `plan: 'balanced'`; an old runtime without a `plan` reads as Balanced through `arenaShowPlanOf(combat)` and never throws. The panel sits at the top of the show, above the wager and the Live Book; its four buttons (`arena-plan-balanced`, `arena-plan-ferocity`, `arena-plan-discipline`, `arena-plan-spectacle`, each carrying `data-plan-id`, with `aria-pressed` on the current plan) show the label and the effect line. **The first fall seals the plan:** once `liveMarket.round > 0`, the phase leaves `'player'` or the show has finished, the selected plan stays highlighted and all four buttons are disabled with the title reason **"The first fall has sealed the plan."**
+
+| Fight Plan | Effect |
+| :--- | :--- |
+| **Balanced** (`balanced`) | No modifiers. The house fights as drilled. |
+| **Ferocity** (`ferocity`) | +22% house damage; the house takes +12% damage. |
+| **Discipline** (`discipline`) | The house takes −20% damage; −8% attack speed. |
+| **Spectacle** (`spectacle`) | +12% house attack speed; power strikes come one attack sooner (minimum every 2). |
+
+| Fight Plan rule | Value |
+| :--- | :--- |
+| House outgoing strike damage — Ferocity | `×1.22` |
+| Incoming damage to a house unit — Ferocity / Discipline | `×1.12` / `×0.80` |
+| House attack interval and cooldown — Discipline / Spectacle | `÷ 0.92` / `÷ 1.12` |
+| House power-strike cadence — Spectacle | `specialEvery − 1`, floor `2` (humanoids `4 → 3`, beasts and casters `3 → 2`) |
+| Change window | live, not finished, phase `'player'`, `liveMarket.round === 0` — sealed by the first fall |
+
+Only the house is changed: enemy damage, enemy attack cadence and enemy power strikes are untouched, and the plan stacks multiplicatively with `hasteMs` and the bought-mob team buffs. Base damage and price formulas, hazard damage, combo multipliers, the minimum `3` damage, stipends, purses, grades and live odds are unchanged. `setArenaShowPlan(combat, plan)` validates the plan literal and the window; on a real change it writes only `arenaShow.plan` and appends one short log line. Same plan → unchanged combat, `ok: true`; invalid plan, sealed window or a non-arena combat → `ok: false`, unchanged combat, readable message. The plan persists in a saved show; a legacy runtime without it reads Balanced.
+
+**The Action Director Camera.** In a live arena show the **Action** preset is no longer static. While the director follow is active it frames the living fighters: the centroid of the living units (grid → world through `gridToWorld`) becomes `desiredTarget` at chest height (about `1.0`), and `desiredCamPos` is that centroid plus a side-on offset that grows mildly with the fighters' horizontal spread (roughly `8–12` world units away and `4–6` high, with a modest FOV). The existing render loop lerps position, target and FOV, so the camera breathes instead of snapping. **Action follows the fight; drag takes over; Action re-enables.** Dragging the orbit controls starts the existing `start` listener and turns director follow off, so the camera never fights the player's drag; selecting **Action** again re-enables follow (and restarts the camera move), while Close, Imperator, Crowd, Top and Cinematic leave it off. Follow initializes true when an arena show mounts on Action. Under reduced motion tracking remains stable with smaller, slower moves. When the show ends the camera keeps its framing or settles on the arena and never chases dead units. Real-time shows open on Action; a saved v2 Imperator, Crowd, Overhead or Cinematic preference still wins, while a saved Tactical or Close preference reopens on Action, and old v1 preferences are ignored.
+
+**Blood on the sand — persistent pools (cap `16`).** `CombatVfxManager.spawnBloodPool({ position, scale })` lays a flat, dark-red procedural blood decal on the sand, just above the surface with depth-write/polygon offset so it never z-fights, with a deterministic shape variation by pool index and a safe guard against NaN input or a missing/throwing canvas context. Pools are **persistent for the whole show** — the timed-VFX expiry never removes them — and the manager keeps **at most 16**, recycling the oldest pool when a seventeenth is spawned; all are disposed by `dispose()`. `CombatArena3D` spawns a pool at every `defeat` (the fallen actor's world position, scale `0.8–1.25` by the last blow's damage or beast size) and a smaller stain on real heavy strikes (strike-carried `isAoE` or damage `≥ 14`; splash and burning-oil ticks never spawn pools, so hazard ticks cannot churn the pool ring); the ordinary blood mist still plays.
+
+**Living crowd — camera flashes and atmosphere.** The stands now sparkle: bright, brief white/gold **camera-flash sprites** sit among the crowd — **24 on full fidelity, 12 on low fidelity** — seeded deterministically from the existing seat list, each on an independent cycle that flashes longer and more often as `crowdFervor` rises. They use additive/basic materials, allocate nothing per frame, add no lights, and are disposed with the arena handle. One restrained layer of drifting sand/dust **motes** hangs above the sand as a small `THREE.Points` cloud — **64 points on full fidelity, 32 (half) on low fidelity** (inside the spec's `40–80` budget) — slower under `reducedMotion`, with no per-frame garbage; the objects remain bounded and dispose cleanly with the arena handle. The `ArenaStadiumHandle.update(dt, elapsed)` and `dispose()` signatures are unchanged.
+
+### The Wave 9 Imperial Pass — a Living Box, Two New Cameras & the Imperial Inset
+
+**The Imperator is in the box.** *Amphitheatrum Atlantidis* no longer shows an empty throne: the **Imperator** stands at the front centre of the canopied box (`archetype: 'imperator'`, `visualTheme: 'imperial_gold'`, `weaponKind: 'none'`, `hasShield: false`, `scale 1.26`, box-local `(0, 6.24, 1.45)` — the box itself is centred at world `z = -14`), facing the sand in front of the throne and lit by the existing box spotlight. **Two Praetorian guards** flank him at box-local `(±2.6, 6.24, 1.32)` (`archetype: 'praetorian'`, `visualTheme: 'imperial_gold'`, halberds and shields, `scale 1.05`, at attention). All three are built with `buildArticulatedHumanoid`, named `arena_imperator`, `arena_praetorian_left` and `arena_praetorian_right`, and run a slow idle animator. They stand on a new dark stone dais named `arena_imperial_dais` (top exactly at `y = 6.24`) in front of the throne; the existing box spotlight (`arena_box_spot`) widens its cone from `0.5` to `0.68` rad so both guards are lit, with no new lights (three in total). Every arena show treats the Imperator as **present** (`IMPERATOR PRESENT`, bright box spotlight and holo ring) so the body in the box and the show bill agree; the older demand/wickedness presence rule still applies outside arena shows. The throne, canopy, banners, holo ring, crowd layout and the rest of the stagecraft are unchanged. Low fidelity keeps the same rigs with shadows off and reduced weapon glow, and every rig disposes through the arena's existing `dispose()` path with no leaked geometries, materials or textures.
+
+**Imperator reactions.** `ArenaStadiumHandle` adds `triggerImperatorReaction(kind: 'approve' | 'rage' | 'awe'): void`. The beat lasts **`1.6 s`** (`IMPERATOR_REACTION_DURATION`) — `approve` raises an arm in a cheer with a small hop, `rage` is a sharp stomp/shake, `awe` rocks back with arms high — then eases back to idle, with a small holo/spot pulse. The latest call wins, the beat is bounded (safe to call repeatedly), invalid kinds are ignored, and after `dispose()` it is a no-op. `CombatArena3D` fires it from the arena visual-event handler only: an enemy **`defeat`** event → `approve`, a house `defeat` → `rage`, and a `combo` event when its action batch contains no fall → `awe`. A new **Crowd Surge** (Wave 10) also fires `awe` from the surge beat effect, so there are four guarded `triggerImperatorReaction?.` call sites in `CombatArena3D`. Calls are optional-guarded (`?.`) so older handles and tests remain safe; non-arena missions never trigger it.
+
+**Imperator and Crowd cameras.** An arena show's camera bar now reads **Action · Close · Imperator · Crowd · Top · Cinematic** (`camera-preset-action`, `camera-preset-close`, `camera-preset-imperator`, `camera-preset-crowd`, `camera-preset-overhead`, `camera-preset-cinematic`; flex-wrapped, and non-arena missions keep Tactical · Close · Top). **Imperator** is a static shot of the box and its figures with the cavea behind; **Crowd** is an elevated sweep above the seating tiers looking toward the box. In either dedicated framing the in-stage crowd meter, card bill, Barker's Box and corner mode pill are hidden (`invisible`, still mounted for tests/screen readers) so the cut reads cleanly; Action/Close/Top/Cinematic restore them, and the PiP frame stays. Selecting either preset smoothly moves to the anchor tuple and FOV below and turns `directorFollowRef` off (Action re-arms the director). A saved v2 `imperator` or `crowd` preference reopens on that view; saved `tactical`/`close` values normalize to **Action** for arena shows, and a non-arena battle always resets its camera to its own tactical/cinematic default. The anchors live in `ARENA_CAMERA_ANCHORS` (`arenaEnvironment.ts`), imported by `CombatArena3D`; the inset uses the same `imperator` transform at aspect `284 / 152`.
+
+| Camera anchor | Position | Target | FOV |
+| :--- | :--- | :--- | :--- |
+| **Imperator** (`imperator`) | `[0, 8.6, -3.6]` | `[0, 7.25, -14.0]` | `36°` |
+| **Crowd** (`crowd`) | `[-11.5, 10.2, 7.0]` | `[0.5, 4.8, -6.0]` | `58°` |
+| Inset frame (`inset`) | `284 × 152` CSS px | `12 px` margin | aspect `284 / 152` |
+
+**The Imperial Box picture-in-picture inset.** While any `arenaShow` exists, a second `THREE.PerspectiveCamera` (`insetCamera`, named `imperial_inset_camera`, with the `imperator` FOV/transform and aspect `284 / 152`) renders the box into the bottom-right of the same 3D canvas **after** the main render — `284 × 152` CSS px, `12` px margin (clamped to the canvas), `setViewport`/`setScissor`, `clearDepth()`, then scissor test off and the full-canvas viewport restored from `renderer.getSize()`. The key light's shadow map is refreshed once in the main pass (`shadowMap.autoUpdate = false; needsUpdate = true`) and reused by the inset. On software WebGL the inset refreshes every third rendered frame so the doubled scene pass cannot starve the simulation; hardware GPUs draw it every frame. It renders only when the arena show is present in a **`≥ 768 px` viewport**, the stage container is at least **`600` CSS px wide and `240` CSS px high**, and the shared `insetEligible` state/`insetEligibleRef` gates both pixels and overlay (the eligibility resets when the show ends); below those thresholds the inset is not drawn and the frame is not mounted. The matching HTML overlay carries `data-testid="imperial-inset"` and `data-inset="imperial-box"`, sits absolute bottom-right, is `w-[284px] h-[152px]`, `pointer-events-none` with a gold border, and presents the top label **IMPERIAL BOX · LIVE**, the current `spectacleImperatorLine` and the crowd verdict in its bottom strip. The ≥768 viewport gate keeps it clear of the narrow Barker's Box, which only occupies the top-right at `md`. It is above the canvas (z-20) but below the barker/controls, appears on every kind of arena show (house, sent-fighter, ridicule, patron, finale), adds no `requestAnimationFrame` loop of its own, never interferes with OrbitControls or screenshot capture, and disposes only its camera. The Imperator anchor uses an OrbitControls `maxPolarAngle` of **`0.49π`**, so the smooth camera move can actually reach it (the old `0.46π` clamp left it chasing an unreachable point).
+
+### The Wave 10 Crowd Surge — Mob Momentum & the Closer Imperial Court
+
+**Mob Momentum.** Every fall feeds the mob. `ARENA_SHOW_MOMENTUM_GAIN` in `arenaShow.ts` is `{ houseFall: 55, houseCombo: 15, enemyFallLoss: 25 }`: every fallen **enemy** adds `55` — by strike, splash, hazard, sabotage or overdose, from the shared `handleDeath` path, including the final killing blow — every **house** fighter's fall subtracts `25`, clamped at `0`, and every **house** attacker's detonated elemental **combo** adds `15` (enemy combos add nothing, splash-only hits do not add again, one combo event = one gain). `ARENA_SHOW_SURGE` is `{ threshold: 100, durationMs: 8000, damageMultiplier: 1.15, attackRateMultiplier: 1.15, moveSpeedMultiplier: 1.10 }`.
+
+After each gain or loss, while the meter is at or above **`100`** it banks a surge: subtract `100`, keep the carry-over remainder (clamped to a finite integer `≥ 0`), set `surgeUntilMs = Math.max(current surgeUntilMs || 0, now) + 8000`, increment `surgeCount`, push the message **`The mob is on its feet — CROWD SURGE! The house fights on the roar.`** (`ARENA_SHOW_SURGE_MESSAGE`) and a `combo`-tone log line naming Crowd Surge. A batch that crosses more than one threshold resolves every threshold. An already active surge is extended by another `8 s` from its current end (or from now, if it had expired).
+
+While `now < surgeUntilMs` the **house only** fights harder: outgoing strike damage `× 1.15` (applied with the other outgoing multipliers at strike scheduling), attack rate `× 1.15` (interval/cooldown `÷ 1.15`, multiplicative with Fight Plan, haste and team buffs), and move speed `× 1.10` (multiplicative with `hasteMs`, laurels, chant and the rest). Enemy damage, cadence and speed are unchanged, as are fixed hazard ticks, Overload's splash of `8`, base armour and minimum-`3` damage. The buffs expire exactly at `elapsedMs >= surgeUntilMs` and stack multiplicatively with Ferocity, Discipline, Spectacle, `hasteMs`, laurels and chant.
+
+`arenaShowMomentumOf(combat: CombatState)` is the total read model: `{ momentum, surgeActive, surgeRemainingMs, surgeCount }`. Missing runtimes and non-finite fields read as zeros; finished shows keep their stored `momentum` and `surgeCount` but `surgeActive` is false and `surgeRemainingMs` is 0, and the helper never throws. Out-of-range or corrupt momentum normalizes to **`0..99`** (the engine also clamps it on save-load/advance, so a value like `1e20` can never spin the threshold loop); absent fields on old saves read as `0`. `surgeCount` is a finite non-negative integer, `surgeActive` is `live && elapsedMs < surgeUntilMs`, and `surgeRemainingMs` is `max(0, surgeUntilMs − elapsedMs)` (0 when inactive). `startArenaShow` initializes `momentum`, `surgeUntilMs` and `surgeCount` to `0`; all three fields survive a save/JSON round-trip.
+
+| Mob Momentum rule | Value |
+| :--- | :--- |
+| Enemy falls | **`+55`** |
+| House attacker's detonated combo | **`+15`** (enemy combos add nothing) |
+| House fighter falls | **`−25`**, clamped at **`0`** |
+| Surge threshold | **`100`** (carry-over kept; a batch resolves every threshold) |
+| Surge duration | **`8 s`** (`8000 ms`); a new threshold while active extends it by another `8 s` |
+| House outgoing strike damage during a surge | `× 1.15` |
+| House attack rate during a surge | `× 1.15` (interval/cooldown `÷ 1.15`) |
+| House move speed during a surge | `× 1.10` |
+| Surge expiry | `elapsedMs >= surgeUntilMs` |
+
+**Mob Momentum & surge UI.** The strip `data-testid="arena-momentum"` sits outside the 3D stage between the fighter rail and the show controls, so it is visible whenever `combat.arenaShow` exists — including finished shows and the dedicated Imperator/Crowd shots — and never covers the stage. It carries `data-momentum`, `data-surge`, `data-surge-count` and `data-finished`, the label **THE MOB'S MOMENTUM**, a `0–100` bar (`width = momentum%`) and the numeric value. Its copy is: while calm, **`Enemy falls +55 · house combos +15 · house falls cost 25`** (formatted from the constants); while surging and live, **`CROWD SURGE ACTIVE — {ceil(surgeRemainingMs / 1000)}s`** plus **`House +15% damage · +15% attack speed · +10% move`**; once finished, **`The sand has settled`** with no countdown. While `surgeActive && !stageHudHidden` (Action, Close, Top and Cinematic stage views; not the clean Imperator/Crowd shots) a static gold pill `data-testid="arena-crowd-surge"` sits in the top stage HUD stack reading **`CROWD SURGE — {n}s`** with `pointer-events-none`, no animation, and a `z-10` below the controls and modals; it stays clear of the card bill, crowd meter and Barker's Box.
+
+**The surge beat.** A ref remembers the last seen `surgeCount`, initialized from the current count so a mount or save reload never replays the cue. App also passes a `loadEpoch` that increments whenever a saved payload replaces the mounted combat; the effect (`surgeLoadSeenRef`) rebases the seen count on that change, so loading an in-app save of a past surge is silent too. On a change where the new count is greater than the previous and the show is still live it fires once: `arenaAudio.playArenaCrowd('cheer')`, `arenaAudio.playArenaCue('war_horn')`, and `sceneRef.current?.stadium.triggerImperatorReaction?.('awe')`. Lower counts, save-loads and non-live shows do nothing.
+
+**The closer Imperial Court.** Wave 10 pulls the **Imperator** camera anchor in to `[0, 8.6, -3.6]` → `[0, 7.25, -14.0]` at FOV `36` — the same anchor the Imperial Box inset uses. The Imperator now fills about **`31.9%`** of the frame height (both guards sit around `±0.47` NDC, each filling about `27.6%` of the frame height) while the box canopy and far crowd stay in frame, with the camera inside the bowl, above the sand and clear of all geometry. The existing box spotlight `arena_box_spot` keeps its widened `0.68` rad cone and **three lights** in total, but brightens its present baseline from `120` to **`165`** (`BOX_SPOT_PRESENT_INTENSITY`), dims to **`42`** when absent (`BOX_SPOT_ABSENT_INTENSITY`), and adds up to **`85`** on a reaction (`BOX_SPOT_REACTION_PULSE`). The palette, PiP size and gates, and all Wave 9 court rigs are unchanged.
+
 ### 1. Squad Deployment & Rewards (`combatEngine.ts`)
 
-- **Launch Gate:** Unlocked at Stage 3 (`magistrate`+) via **Polity → Arena → Enter Gladiator Games** (`missionType: 'gladiator_games'`).
-- **Spectator Sands (Watch Without Fighting):** **Polity → Arena → "Watch the Sands — Retinue Fights Without You"** launches a spectator `gladiator_games` engagement — the sovereign stays in the stands while the beast, slave fighter, battle ally, and enlisted professionals resolve every turn themselves in `CombatArena3D`, exactly like watching a *Ludi Cursus* race. The throne earns no personal XP, loot, or materials; the fighters keep their XP, contracts settle, and a victory still pays the purse with **`+2` Dominance**, **`+1` `gladiatorWins`**, and one circuit win (§II.2). The button stays visible but `disabled` until at least one fighter is ready (tamed beast, battle ally, enlisted consort/heir, or slave).
-- **Ridicule Bouts (Send Someone Else to the Sand):** Five lethal spectator cards throw an involuntary fighter onto the sand — resolved as a **cinematic spectacle** in `CombatArena3D` (`spectacle` mode: no tactical grid, no AP HUD, no ability dock — the fighters clash and fall on their own like a *Ludi Cursus* race replay):
+- **Launch Gate:** Unlocked at Stage 3 (`magistrate`+) via **Polity → Arena → "Send the House to the Sand — Watch the Real-Time Show"** (`missionType: 'gladiator_games'`). The house card is a **real-time, auto-fought show** — read the show from the stands, not from a command bar.
+- **Spectator Sands (Watch Without Fighting):** **Polity → Arena → "Watch the Sands — Retinue Fights Without You"** launches a spectator `gladiator_games` engagement — the sovereign stays in the stands while the beast, slave fighter, battle ally, and enlisted professionals **auto-fight in real time** in `CombatArena3D`, exactly like watching a *Ludi Cursus* race. The throne earns no personal XP, loot, or materials; the fighters keep their XP, contracts settle, and a victory still pays the purse with **`+2` Dominance**, **`+1` `gladiatorWins`**, and one circuit win (§II.2). The button stays visible but `disabled` until at least one fighter is ready (tamed beast, battle ally, enlisted consort/heir, or slave).
+- **Ridicule Bouts (Send Someone Else to the Sand):** Five lethal spectator cards throw an involuntary fighter onto the sand — each runs as a **real-time arena show** in `CombatArena3D` (`combat.arenaShow`: no tactical grid, no AP HUD, no ability dock, no *End Turn* — the fighters clash and fall on their own, like a *Ludi Cursus* race replay):
   - ***Ludi Asyli* (purse 110 DA):** the first institutionalized asylum inmate faces two starved wolves and a retiarius.
   - ***Ludi Captivorum* (purse 200 DA):** the first war captive is handed a blade against a Barbarian Champion, a Rival Captive, and the Executioner.
   - ***Ludi Unterkind* (purse 60 DA):** if a daughter is enrolled in the **Atlantis Mädchen**, *your* Mädchen takes the sand for her **first kill** against the first branded UNTERKIND orphan — if no Unterkind is currently branded, the arena supplies one for her first blood. She earns combat XP and the purse, and the child dies. Without a Mädchen, the Unterkind is the one thrown to the sand against a Mädchen cadet and a retiarius trident-master.
   - ***Supplicium Gallinaceum* (purse 120 DA):** the first available condemned body (asylum inmate, then war captive, then Unterkind) is dressed in feathers and staked out among two starved cockerels and a battle-fed rooster. The oldest humiliation on the sand — and still lethal.
   - ***Ludi Monstrorum* (purse 180 DA):** a tier-2+ spliced slave from your own stock is loosed against a chimeric arena horror. The crowd pays for monstrosity; a loss removes the slave and queues the body for the *Libitinarius*.
   - These cards are **lethal**: if the fighter falls, they are removed from the realm's roster and their body queues for the **Libitinarius** (`recordRemains`). A ridicule death or a Mädchen's kill records an `execution` deed; a survivor records a `harsh_punishment` deed. The throne's toll for every outcome is in the **Card Outcomes** table below.
-- **Spectacle Fights (Send Your Own to the Sand):** **Polity → Arena → "Spectacle Fights — Send Your Own to the Sand"** launches a **lethal** cinematic spectacle where a fighter from your own household — a tamed beast, your spouse, an heir, or a slave — takes the sand in `CombatArena3D` `spectacle` mode (no tactical grid, no AP HUD), resolved turn-by-turn like the races:
+- **Spectacle Fights (Send Your Own to the Sand):** **Polity → Arena → "Spectacle Fights — Send Your Own to the Sand"** launches a **lethal** real-time arena show where a fighter from your own household — a tamed beast, your spouse, an heir, or a slave — takes the sand in `CombatArena3D` (no tactical grid, no AP HUD, no manual control), auto-fought to the fall like the races:
   - ***The Beast Hunt · Venatio* (purse 140 DA):** your active tamed beast faces two wild beasts (a starved arena wolf and a wild Caspian lion).
   - ***The Child's Trial · Ludi Pueriles* (purse 90 DA):** your heir faces a wild Caspian lion.
   - ***The Consort's Duel* (purse 160 DA):** your spouse faces a Retiarius gladiator.
   - ***The Slave Games · Ludi Servorum* (purse 80 DA):** a slave faces a Murmillo champion.
   - These are **lethal**: a loss kills the fighter — they are removed from the realm's roster (a spouse's grievance dies with her) and their body queues for the **Libitinarius** (`recordRemains`); a winner keeps their combat XP. The toll is in the **Card Outcomes** table below.
-  - **The Amphitheatrum Bowl & the Sovereign's Hand:** the duel plays out under the full stagecraft above — the arcaded cavea, banners, braziers, eclipse sky, holographic sand ritual and the Imperator's box all in frame. Spectacle bouts open on the wide *Cinematic* camera, and the show header now carries the camera presets (`Tactical`, `Close`, `Top`, `Cinematic`), **Pause / Resume** and **`1×` / `2×`** speed — saved to `localStorage` only, never to the campaign. The title card no longer eats the first exchange, and the card still resolves unattended if the sovereign never touches a control. The crowd reacts to every clash — its meter drives the stadium — and the fallen body stays on the sand at the end. While the fight resolves, the sovereign may still intervene as at the track — **dose** the fighter with alcohol or a vice substance (Soma / Nectar / Dust, consuming supply and building addiction, with an overdose risk), **sabotage** the opponent with chemicals, drink, or a comfort-district distraction (DA cost, `−Ethical Score`, `+Imperial Suspicion`), or **shape the show** with the three new showman verbs.
+  - **The Amphitheatrum Bowl & the Sovereign's Hand:** the duel plays out under the full stagecraft above — the arcaded cavea, banners, braziers, eclipse sky, holographic sand ritual and the Imperator's box all in frame. Arena shows open on the closer **Action** camera, and the show header carries the camera presets (`Action`, `Close`, `Imperator`, `Crowd`, `Top`, `Cinematic`), **Pause / Resume** and **`1×` / `2×`** speed — saved to `localStorage` only, never to the campaign. The `1.2 s` intro title card holds the opening beat (and is skipped under reduced motion); the card still resolves unattended if the sovereign never touches a control. The crowd reacts to every clash — the crowd meter drives the stadium and the ambience — and the fallen body stays on the sand at the end. While the fight resolves, the sovereign may still intervene as at the track — **dose** the fighter with alcohol or a vice substance (Soma / Nectar / Dust, consuming supply and building addiction, with an overdose risk), **sabotage** the opponent with chemicals, drink, or a comfort-district distraction (DA cost, `−Ethical Score`, `+Imperial Suspicion`), or **shape the show** with the showman verbs below. Every arena show has the fighter rail, nameplates, hazard visuals and live book described above.
 
 ### The Mob Has a Mood — Fervor, Boredom & Bloodlust
 
@@ -104,15 +214,19 @@ The title above the fighter's name is **derived**, never stored, from durable ar
 
 ### The Sovereign's Showman Verbs
 
+Interventions are available on **every live arena show**, including house cards that never sent a single fighter — a live `combat.arenaShow` is a valid spectacle even with no `spectatorBout`. **Dose** (`spectacleDose`) and **Sabotage** (`spectacleSabotage`) work as before: dose adds alcohol or a vice (Soma / Nectar / Dust) to the live fighter, consuming supply and building addiction with an overdose risk; sabotage spends DA and costs `−Ethical Score` / `+Imperial Suspicion`. When no single fighter was sent, both target the **first living house fighter** — the `hero` unit first, then the first living player unit — and the live engine reads the changed unit stats on its next step. Their once-per-bout guards and prices remain.
+
 | Verb | Cost | Effect | Limit |
 | :--- | ---: | :--- | :--- |
-| **Unleash Beast** — wolf / lion / chimera | `180 / 220 / 300 DA` | one hostile beast on an open tile not adjacent to your fighter (`64/15/2`, `88/19/3`, `120/23/5` HP/attack/armor), `+12` fervor, `+4` bloodlust, `+3` Imperial Suspicion, `−4` Ethical Score | once per bout |
-| **Buy the Mob** — laurels | `150 DA` | `+18` fervor, `+4` Ethical Score | once per bout |
-| **Buy the Mob** — chant | `250 DA` | `+1` AP for your first living fighter (clamped at `maxAp`), `+2` Imperial Suspicion, and the live crowd meter rises (`+18` fervour) | once per bout |
+| **Unleash Beast** — wolf / lion / chimera | `180 / 220 / 300 DA` | one hostile beast on an open spot not adjacent to your fighter (`64/15/2`, `88/19/3`, `120/23/5` HP/attack/armor), `+12` fervor, `+4` bloodlust, `+3` Imperial Suspicion, `−4` Ethical Score | once per bout |
+| **Buy the Mob** — laurels | `150 DA` | `+18` fervor, `+4` Ethical Score; a live arena show also gets the **`12 s` laurels team buff** on the house side: `+15%` outgoing damage and `+15%` move speed | once per bout |
+| **Buy the Mob** — chant | `250 DA` | `+1` AP for your first living fighter (clamped at `maxAp`), `+2` Imperial Suspicion, and the live crowd meter rises (`+18` fervour); a live arena show also gets the **`12 s` chant team buff** on the house side: `+20%` attack speed (shorter interval/cooldown) and `+15%` move speed | once per bout |
 | **The Thumbs** — spare | free | `+4` Ethics, `−2` Dominance, `−4` Imperial Suspicion — **no suspicion relief under a sadistic Imperator**; the crowd cools (`−10` fervor, `−8` bloodlust) | once per bout, at victory only |
 | **The Thumbs** — slay | free | `−6` Ethics, `+3` Tyranny, the fallen body is queued for the *Libitinarius*, and the crowd heats (`+14` fervor, `+6` bloodlust) | once per bout, at victory only |
 
 The thumbs never change *who* died — the sand already decided that — and they never change the combat phase. Every cost is printed on its button, and a disabled button explains itself in its tooltip.
+
+**The live team buffs.** In a live real-time show, buying the mob with **laurels** or a **chant** additionally sets `arenaShow.teamBuff = { kind, expiresAtMs: elapsedMs + ARENA_SHOW_TEAM_BUFF_MS }` with `ARENA_SHOW_TEAM_BUFF_MS = 12000`. The buff applies to **house units only**: laurels gives `+15%` outgoing damage and `+15%` move speed; chant gives `+20%` attack speed (shorter attack interval and cooldown) and `+15%` move speed. It expires when the show clock passes `expiresAtMs` (or when the show finishes), and haste's `+15%` stacks multiplicatively with it. The chant's old `+1` AP clause belongs to the legacy turn-based fight and hands the player no arena command — on the sand the chant is the 12-second team buff. A beast unleashed by **Unleash Beast** is added to the live runtime lazily and fights as a normal hostile unit for the rest of the show, so its fall also settles the live book.
 
 **Card Outcomes (`applyCombatOutcome`, `strategyEngine.ts`):** no spectacle card grants the sovereign XP, loot, or materials. A won card pays its fixed purse **multiplied by its spectacle grade** (×1.00–×1.35, a cap of **`+35 %`**) and counts as one circuit win (§II.2) but adds no `gladiatorWins`. The graded bonus is paid only when the outcome carries a `spectacleGrade`; a legacy outcome without one pays exactly the fixed purse below (and credits the legacy `2 × combos + 4` fervor).
 
@@ -140,7 +254,7 @@ The verdict card is read out **before** the card is banked: grade seal, spectacl
 `spectacle = max(30 + 8 × combos, graded)` on a victory, so the legacy floor and the Imperator demand floor can never regress; a defeat takes the *worse* of the two and pays no bonus, and its card reads **zero** fame, fervor and boredom because settlement credits none of them on a loss (the grade and verdict line still judge the losing show). `bonusDinarii = round(purse × (multiplier − 1))`, never above `35 %` of the purse. `arenaFame` (`0–100`) is the durable fame of your games — distinct from the fickle `crowdFervor` — while `arenaRecord.crowdBoredom` is how tired the mob is of safe cards; the verdict settles both on a victory.
 
 - **True 3D Rigs & Portraits:** Every combatant renders both a 2D portrait (`getCharacterPortrait`) and a distinct 3D rig (`sovereign`, `markus`/`sentinel`/`justiciar`/`logician`, `murmillo`, `retiarius`, `arena_lion` / `household_hound` / `panther` / `dire_wolf` with `beastAppearance` mutations, `spouse`, `heir`).
-- **Tactical Resolution:** Move across reachable 3D tiles, chain elemental primes (`oiled`, `frosted`, `charged`, `corrupted`), invoke **Companion Guidance**, and trigger **Swarm Overwatch** when a task force is deployed.
+- **Automatic Resolution:** the real-time engine picks targets, closes, attacks and chains elemental primes (`oiled`, `frosted`, `charged`, `corrupted`) on its own, with the same shared combo table (Superconduct's `1200 ms` stun, Overload's splash and the rest of the multipliers). **Companion Guidance** and **Swarm Overwatch** remain turn-based, non-arena battle tools — the player invokes neither in the Amphitheatrum.
 - **Standard *Gladiator Games* Rewards:** Victory pays a purse of `dinariiEarned + 85` with the circuit bonus applied, where `dinariiEarned = 230 + 35 × combosTriggered + commissionedBonus`; XP is `120 + 30 × combosTriggered`. A win also grants **`+5` Dominance**, **`+2` Brawling**, **`+1` `gladiatorWins`**, and a Skill Point on every victory whose pre-win `gladiatorWins` counter is even (wins 1, 3, 5, …). (Spectacle cards pay their fixed `BOUT_PURSES` instead — see the card lists and **Card Outcomes** above.)
 
 ### 2. Imperator Demands, Temperament & Humiliation Lore (`imperatorTemperament.ts`)
@@ -161,7 +275,7 @@ The verdict card is read out **before** the card is banked: grade seal, spectacl
 
 ![Imperial Arena Lion — Cyber-Barded War-Stock of the Sand](../src/assets/images/portrait_beast_lion.jpg)
 
-Beast acquisition, training, breeding, cross-breeding, splicing, cloning, exposure, costs, stat caps, and 3D AP squad deployment are owned by [`docs/pets-and-beasts.md`](pets-and-beasts.md). Training and splicing your active tamed beast directly strengthens your 3D squad in `CombatArena3D`.
+Beast acquisition, training, breeding, cross-breeding, splicing, cloning, exposure, costs, stat caps, and 3D squad deployment are owned by [`docs/pets-and-beasts.md`](pets-and-beasts.md). Training and splicing your active tamed beast directly strengthens your squad in `CombatArena3D` — as an auto-fighting ally in the real-time arena show and as an AP-controlled ally in the non-arena missions.
 
 ### Arena Armory & Fighter Loadouts (`arenaGear.ts`)
 
@@ -209,6 +323,25 @@ On the player's **first turn** of a ***Gladiator Games*** card (`gladiator_games
 
 Odds are rounded to two decimals at computation, and the numbers shown in the dock are exactly the numbers settlement pays.
 
+### The Live Book — who takes the next fall? (`arenaShow.ts`)
+
+The pre-fight purse is not the only wager. While a show lives — and only then — `CombatArena3D` opens **The Live Book — who takes the next fall?** beneath the stage: the current market round, the two live odds, the ticket buttons, a stake → total-return quote, and the open tickets (hooks `arena-live-book`, `arena-live-bet`, `arena-live-side-house`, `arena-live-side-enemy`, `arena-live-amount-25|50|100|250`, `arena-live-book-place`). It is hidden or disabled once the show finishes.
+
+| Live-book rule | Value |
+| :--- | :--- |
+| Ticket buttons | **`25`**, **`50`**, **`100`**, **`250 DA`** |
+| Accepted stake | whole DA **`25`**–**`500`**; never more than **`25%`** of the current treasury (`floor(dinarii × 0.25)`) |
+| Open tickets | at most **`4`** unsettled tickets at once |
+| Ticket history kept | newest **`24`** settled tickets |
+| Payout | `round(amount × locked odds)` — on the winning side only; the stake was already deducted at placement |
+| Refund | every unsettled ticket is refunded once if the show ends with no fall |
+
+**The odds.** `liveBookOdds(combat)` counts **living units only**; each side's power is `Σ (hp + 3 × attack + 2 × armour)` (finite, clamped at least `0`). The **house** price is `round2(clamp(0.75 + enemyPower / max(1, housePower), 1.15, 4.50))`; the **enemy** price is the mirror `round2(clamp(0.75 + housePower / max(1, enemyPower), 1.15, 4.50))`. A **house** ticket pays when the next fighter to fall is an **enemy**; an **enemy** ticket pays when the next fall is a **house** fighter.
+
+**The gates and the settlement.** A ticket can be placed only while `combat.arenaShow` is live, the phase is `'player'` and the show is not finished; the side must be `house` or `enemy`, the amount a whole number in `25–500`, no more than `floor(campaign.dinarii × 0.25)`, and fewer than **4** unsettled live tickets must be open. Every gate failure leaves both campaign and combat untouched and returns a readable message. The stake leaves `campaign.dinarii` once at placement, the odds lock there, and the ticket is stored with that round's market (`round`, `side`, `amount`, `odds`, `settled: false`); settled history is pruned to the newest `24`.
+
+**Every fall settles the book.** When any fighter falls — by steel, a power strike, a combo, an Overload splash, a hazard tick, an intervention kill (sabotage or overdose), or the final blow that ends the show — all unsettled tickets for the current market resolve together: a winner adds `round(amount × odds)` to `campaign.dinarii` and is marked `settled` with `won: true` and its `payout` (total winnings accrue in `arenaShow.liveWinnings`), a loser is marked `settled` with `won: false` and no pay. The market then opens the next round (`liveMarket.round + 1`), `lastFall` records the fallen side, victim and the show cycle, and a toast reports the result ("The fall pays your live ticket: +42 DA." / "Your live ticket is lost."). Payouts happen once and even when the final fall ends the show; if a show ever ends with no fall, `refundArenaShowBets` returns each unsettled stake once and marks it `settled` with `payout: amount`. A reload cannot pay a settled ticket again, and the live book never touches the pre-fight **Purse and the Odds** wager.
+
 ### Champion's Court — living-world challenges (`championCourt.ts`)
 
 An accepted `arena_challenge` dispatch opens a real *Gladiator Games* card. The living world names the challenger: **the strongest living enemy on the card is branded as the named champion** — `+20%` health, `+2` attack, `+1` armour and the `champion` role tag — preserving the unit's id, and the arena shows a Champion's Court banner naming the challenger, the called-out target (*the sovereign*, *your heir*, or *your consort*) and the stake. Branding is idempotent and a card with no living enemy is left untouched.
@@ -222,6 +355,78 @@ The declared stake adds its own win/loss swing on top of the ordinary challenge 
 | **Honour** | `+4` Dominance | `−3` Dominance |
 
 The stake swing is applied exactly once by `settleArenaChallenge`; a second settlement is a no-op.
+
+### Ludus Magni — The Patron Season (`arenaSeason.ts`, `arenaRivals.ts`, `arenaPatronage.ts`, `arenaStipulations.ts`)
+
+A single afternoon's card is a wager; a **season** is a story. At **Polity → Arena** the **Ludus Magni — The Patron Season** board sits above the launch buttons (magistrate+). Press **Proclaim the Ludus Magni** — or let the next global cycle proclaim it — and the arena posts a programme of named rivals, named patrons, vows of the sand and a single crown. The board is the read-out for all of it: the season and round (`Round N of 3`, `Grand Munus`, `Season closed`), the player's laurels and rank, every rival's line, the open patron cards, the finale offer, the season recap and the honours ledger (hooks `arena-season-board`, `arena-open-season`, `arena-patron-stage`, `arena-finale-btn`, `arena-season-honours`).
+
+| Season rule | Value |
+| :--- | :--- |
+| Programme length | **`3` cycles** |
+| Rival champions | **`4`** named rivals |
+| Patron requests posted per cycle | up to **`2`** — one named agent, one named nation |
+| Request ledger kept per season | **`8`** (at most **`4`** live) |
+| Grand Munus qualifiers | the **top two** laurel-holders after round 3 |
+| Honour records kept | **`6`**, newest first |
+| Titles per rival | **`8`** |
+
+**The four rivals.** The roster is built once from up to four named `autonomousAgents` (best combat XP, then combat level, then id) and filled out with deterministic house champions; styles and nations are dealt round-robin across `murmillo`, `retiarius`, `praetorian`, `barbarian_warlord` and your `nations` (`The Free Sands` when none exists). A rival keeps career `bouts`, `wins`, `bestSpectacle` and `titles` across seasons; a new season resets only the season counters. Every cycle each rival fights one deterministic off-screen **showcase** whose line appears on the board. Rival showcase laurels:
+
+| Showcase result | Laurels |
+| :--- | :---: |
+| Win | `3` |
+| Win with spectacle `80+` | `3 + 1` |
+| Loss with spectacle `60+` | `1` |
+| Loss below `60` | `0` |
+
+A rival who headlines a player's card only has that bout written into the W–L/best-spectacle career — rivals never take laurels from the sovereign's cards.
+
+**Patron cards.** Each programme cycle posts up to two requests: one from a named citizen (agent) and one from a named nation, chosen deterministically and kept distinct, each headlined by a different rival (rotating so all four appear over the season). A request names its rival, a stipulation and a victory-gated condition — win outright, win with spectacle `60`/`65`/`70`+, or win and satisfy the mob's demand — and offers:
+
+| Patron request | Value |
+| :--- | :--- |
+| Pay on success | **`40–90 DA`** |
+| Favor on success | **`+4`** |
+| Favor on failure or lapse | **`−2`** |
+| Spectacle condition floor | one of **`60`**, **`65`**, **`70`** |
+
+Favor is not a new meter: an agent patron moves that citizen's **loyalty**, a nation patron moves the **Imperium–nation pair standing** — the same living-world ledgers every dispatch writes ([`docs/living-world-dispatches.md`](living-world-dispatches.md)). A request is live only for the cycle that posted it (`expiresCycle` is its posting cycle). **Stage the patron's card** flips it to `staged` and opens a real *Gladiator Games* card with that rival branded on the strongest enemy, under the named stipulation. Settling it writes `met` (pays the `40–90 DA` and the `+4` favor) or `failed` (no coin, `−2` favor); a staged or open card left when the cycle turns is marked `lapsed` (no coin, `−2` favor) exactly once. A resolved or lapsed request never pays again.
+
+**Stipulations of the sand.** Each patron card and the Grand Munus carry one vow. The card is shaped once, before the opening turn; a card already carrying a stipulation is returned untouched, and a victory pays the stipend once (no stipend on defeat):
+
+| Stipulation | Effect on the sand | Stipend (victory only) |
+| :--- | :--- | ---: |
+| **The Burning Sand** (`burning_sand`) | Three dry lanes become oil trenches. | **`25 DA`** |
+| **The Beast Gate** (`beast_gate`) | A wild arena wolf joins the other side. | **`35 DA`** |
+| **No Quarter** (`no_quarter`) | Every enemy enters the sand with +2 attack. | **`30 DA`** |
+
+The Beast Gate wolf is a real enemy (`52` HP, `15` attack, `2` armour, `2` AP, move `3`).
+
+**The stipulations in the real-time show.** The vows shape the card *before* the show starts, and the real-time engine reads them live. **The Burning Sand** converts three dry lanes to `oil_trench`; at `startArenaShow` each `oil_trench` tile becomes one `burning_oil` hazard (sorted y, then x), radius **`0.72`** grid units, damage **`5`** to every living unit in range (shield first), first tick at **`900 + i × 137 ms`**, then every **`900 ms`**, lasting until the show ends. **The Beast Gate** wolf joins as an auto-fighting hostile unit; **No Quarter**'s `+2` attack is applied before the fight and read by the engine like any other stat. A hazard tick can kill and therefore **counts as a fall** for the live book; a show-ending tick resolves its tickets, the defeat, and the settlement exactly like a sword blow. All patron cards and the Grand Munus enter the same real-time show; the Wave 6 stipends, laurels, favours, lapses and ledger write-backs are unchanged.
+
+**Laurels.** The player earns laurels only while the season is in its `programme` phase — from a staged patron card and from any sovereign, non-spectator *Gladiator Games* card in the programme (the free-card path); spectator, cinematic and non-arena cards never earn them. A settled card reads as:
+
+| Player laurel | Laurels |
+| :--- | :---: |
+| Win | **`3`** |
+| Good-or-better grade (`good`/`magnificent`/`legendary`; legacy spectacle `≥ 60`) | **`+1`** |
+| Crowd demand met | **`+1`** |
+| Patron request met (requires the win) | **`+1`** |
+| Magnificent-or-better defeat (grade `magnificent`/`legendary`, or spectacle `≥ 80`) | **`+1`** |
+
+A good grade and a met demand pay their point on a win **or** a loss; the Magnificent-or-better point is the losing show's consolation; patron laurels follow only a met request, and every patron condition requires a victory. `playerSeasonWins` counts the wins. Once the season has closed, cards earn no laurels until the next season opens. Standings rank laurels, then wins, then the player ahead of equals, then roster order.
+
+**The Grand Munus.** At the cycle three turns after `startCycle` the programme ends: live requests lapse, no further showcase runs, the field is ranked, and the **top two** qualify. The best rival headlines a finale card under a deterministic stipulation, offered for that cycle only. If the player is not top two the season closes at once — no purse, no fervor, and the top rival takes the season title. An offered card left to expire is a **forfeit**: no purse, no title, **arena fervor `−5`**, the top rival crowned, and the next season opens in the same step. A settled finale closes the season; the next cycle opens the next season.
+
+| Grand Munus result | Purse | Arena fervor | Rival's nation standing | Rival's linked citizen loyalty |
+| :--- | ---: | ---: | ---: | ---: |
+| **Champion** | **`150 DA`** | **`+10`** | **`+3`** | **`−2`** |
+| **Runner-up** (loss) | **`60 DA`** | **`+2`** | **`−3`** | **`+2`** |
+| **Forfeit** | — | **`−5`** | — | — |
+
+The champion earns the title `Ludus Magnus, Season {n}`; the runner-up earns `Runner-up, Ludus Magnus Season {n}`. The rival's home nation pair standing and, when that rival is a linked citizen, that citizen's loyalty swing through the same ledger resolver as everything else — seeded first, so the arena does not suppress normal living-world seeding — and every campaign change goes through `applyWorldEffects`. The write happens once; a repeated settlement is a no-op. Honours are capped at **`6`** newest-first and rival titles at **`8`** each; a rival's season counters reset while career totals and honours persist.
+
+**Save safety.** `CampaignState.arenaSeason` is optional: legacy saves load unchanged and the next cycle opens Season 1 at `magistrate`. `normalizeArenaSeason` is total and idempotent — garbage or missing input becomes `undefined`; invalid rivals, requests, finale, recaps and honours are dropped or repaired, unknown fields stripped, arrays capped, and no effect is ever applied while loading. The season's numbers are finite-safe; a reloaded save cannot re-pay a stipend or a finale.
 
 ![The Manciparius — Supplying the Arena & Pens](../src/assets/images/lore_manciparius.jpg)
 
@@ -241,13 +446,13 @@ The stake swing is applied exactly once by `settleArenaChallenge`; a second sett
 
 ![The Gladiators of the Amphitheatrum — Gladiatrix, Murmillo, Youth Initiate & Cyber-Hound](../src/assets/images/lore_gladiators_professions.jpg)
 
-### 2. Assuming the Trade — Enlistment & AP Arena Resolution
+### 2. Assuming the Trade — Enlistment & Real-Time Arena Resolution
 
 From **Polity → Arena / Professions of Blood** (`takeUpWarProfession` in `src/game/warProfessionEngine.ts`, unlocked at Stage 3 (`magistrate`+)):
 
 - **Sovereign (`targetKind: 'player'`), Consort (`'spouse'`), or Any Heir (`'heir'`):** Enlist into **Mercenary** or **Gladiator** standing (`starting bloodlust = 25`, idle gain **`+8 / cycle`** up to `100`). Per-fight contract pay is **`90 DA`** (Mercenary) or **`70 DA`** (Gladiator), stored as `payPerFight`.
-- **AP-Only Combat Execution:** Instant auto-resolved fight buttons are retired; enlisted fighters deploy directly into **`CombatArena3D`** (`gladiator_games` / `siege` / `assassination`) where every strike is resolved turn-by-turn with Action Points.
-- **The Slipped Leash (`bloodlust >= 100`):** Leaving an enlisted professional idle until `bloodlust = 100` logs Markus Vellus's readiness briefing (`stepWarProfessions`) and points the fighter at a 3D AP contract — the contract itself is launched from **Polity → Arena** (the enlisted-fighter card) and resolves in `CombatArena3D`. Bloodlust stays at `100` until the fighter deploys; no bout, reward, injury, or death is auto-resolved.
+- **Combat Execution:** Instant auto-resolved fight buttons are retired; enlisted fighters deploy directly into **`CombatArena3D`**. On the arena sand (`gladiator_games`) the bout is the real-time auto-fought show — no AP, no turns, the professional fights on their own. The turn-based AP loop remains only for the non-arena `siege` and `assassination` missions (and the vetting duel / brawl).
+- **The Slipped Leash (`bloodlust >= 100`):** Leaving an enlisted professional idle until `bloodlust = 100` logs Markus Vellus's readiness briefing (`stepWarProfessions`) and points the fighter at a contract — the contract itself is launched from **Polity → Arena** (the enlisted-fighter card) and resolves in `CombatArena3D` as the real-time show (or as an AP mission outside the arena). Bloodlust stays at `100` until the fighter deploys; no bout, reward, injury, or death is auto-resolved.
 
 ![A Duel of Spectacle — Blood on the Sand](../src/assets/images/gladiator_duel_spectacle.jpg)
 
@@ -352,7 +557,9 @@ From the race overlay, the sovereign may intervene personally: **Aid / Nourish /
 
 | Concern | Source File |
 | :--- | :--- |
-| Unified 3D Turn-Based AP Combat & Gladiator Games | `src/game/combatEngine.ts`, `src/components/CombatArena3D.tsx` |
+| Real-time arena show (`arenaShow.ts`), live book, hazards & team buffs | `src/game/arenaShow.ts`, `src/game/spectacleInterventions.ts` |
+| 3D Turn-Based AP Combat (non-arena missions) & house settlement | `src/game/combatEngine.ts`, `src/components/CombatArena3D.tsx` |
+| Procedural arena sound cues & crowd ambience | `src/game/arenaAudio.ts`, `src/game/audio.ts` |
 | Imperator temperament, demands & circuit ranks | `src/game/imperatorTemperament.ts`, `src/game/arenaCircuitEngine.ts` |
 | Arena weapons, loadouts & circuit-tier gear | `src/game/arenaGear.ts` |
 | Spectacle dosing, sabotage & overdose | `src/game/spectacleInterventions.ts` |
@@ -360,10 +567,11 @@ From the race overlay, the sovereign may intervene personally: **Aid / Nourish /
 | Crowd mood fold, verdict bands & stadium fervor | `src/game/crowdMoodEngine.ts` |
 | Spectacle grade, graded purse & fame | `src/game/spectacleGrade.ts` |
 | Live crowd demands (Wave 3), payout & progress | `src/game/crowdDemand.ts` |
+| Ludus Magni — Patron Season rivals, patron cards, stipulations, laurels & Grand Munus | `src/game/arenaSeason.ts`, `src/game/arenaRivals.ts`, `src/game/arenaPatronage.ts`, `src/game/arenaStipulations.ts`, `src/components/ArenaSeasonBoard.tsx` |
 | Arena titles, next milestone & the bout ledger | `src/game/arenaCareer.ts`, `src/game/arenaCircuitEngine.ts` |
 | Non-combat five-lane *Ludi Cursus* racing, doping & hazards | `src/game/raceEngine.ts`, `src/components/RaceTrack3D.tsx`, `src/components/raceStage.ts` |
 | Professions of Blood, bloodlust & *Atlantis Mädchen* camps | `src/game/warProfessionEngine.ts`, `src/game/madchenEngine.ts` |
 | Beast genetics, breeding & splicing | `src/game/beastLabEngine.ts`, `src/game/beastArenaEngine.ts` |
-| Unit verification suites | `src/game/combatEngine.test.ts`, `src/game/raceEngine.test.ts`, `src/game/warProfessionEngine.test.ts`, `src/game/madchenEngine.test.ts`, `src/game/arenaBarker.test.ts`, `src/game/crowdMoodEngine.test.ts`, `src/game/spectacleGrade.test.ts`, `src/game/spectacleInterventions.test.ts`, `src/game/crowdDemand.test.ts`, `src/game/arenaCareer.test.ts`, `src/game/arenaWave3.test.ts` |
+| Unit verification suites | `src/game/combatEngine.test.ts`, `src/game/raceEngine.test.ts`, `src/game/warProfessionEngine.test.ts`, `src/game/madchenEngine.test.ts`, `src/game/arenaBarker.test.ts`, `src/game/crowdMoodEngine.test.ts`, `src/game/spectacleGrade.test.ts`, `src/game/spectacleInterventions.test.ts`, `src/game/crowdDemand.test.ts`, `src/game/arenaCareer.test.ts`, `src/game/arenaWave3.test.ts`, `src/game/arenaSeason.test.ts`, `src/game/arenaRivals.test.ts`, `src/game/arenaPatronage.test.ts`, `src/game/arenaStipulations.test.ts`, `src/game/arenaSeasonIntegration.test.ts`, `src/game/arenaShow.test.ts`, `src/game/arenaAudio.test.ts`, `src/game/arenaDocParity.test.ts` |
 
 - See also: [`docs/pets-and-beasts.md`](pets-and-beasts.md), [`docs/family-relationships.md`](family-relationships.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/finance-engine.md`](finance-engine.md), [`docs/artwork-gallery.md`](artwork-gallery.md)

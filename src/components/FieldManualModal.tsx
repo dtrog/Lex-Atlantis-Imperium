@@ -10,9 +10,9 @@ interface FieldManualModalProps {
 }
 
 const LOOP = [
-  ['1', 'Vetting', 'Answer Examinator-III (4 inquiries) & win Regula Octava in the 3D Turn-Based AP Arena.'],
+  ['1', 'Vetting', 'Answer Examinator-III (4 inquiries) & win the turn-based Regula Octava duel.'],
   ['2', 'Citizen', 'Equip Armory gear, spend Skill Points, fight an Alley Brawl & claim Vetting Agent.'],
-  ['3', 'Magistrate', 'Open War Table trade & power, Council audiences & laws, and 3D AP missions.'],
+  ['3', 'Magistrate', 'Open War Table trade & power, Council audiences & laws, the real-time Amphitheatrum show, and 3D AP missions.'],
   ['4', 'Domus', 'Court & marry a citizen (2D + 3D Spouse), raise Heirs, train War Beasts & Ludi Cursus.'],
   ['5', 'Hegemon', 'Master Swarms, Shadow Ops & Divus Apotheosis under Markus Vellus (§2.10).'],
 ];
@@ -107,7 +107,7 @@ export const FieldManualModal: React.FC<FieldManualModalProps> = ({
           <section className="rounded border border-[#2F2823] bg-[#141118] p-3">
             <h3 className="font-display text-sm text-[#F5DBA0] mb-2">Controls</h3>
             <p className="text-[10px] text-[#A39887] leading-relaxed">
-              In 3D Imperium: WASD / arrows to walk, drag to orbit, click to inspect, double-click to walk. In the 3D Turn-Based AP Arena: click a highlighted tile to move, press 1–4 for elemental abilities, and press Space to end your turn. Esc pauses, F5 quicksaves, and M toggles sound.
+              In 3D Imperium: WASD / arrows to walk, drag to orbit, click to inspect, double-click to walk. In the Amphitheatrum: the fight runs in real time — pause, pick a camera, intervene, and bet the live book. In the turn-based 3D missions (vetting, brawl, siege, assassination): click a highlighted tile to move, press 1–4 for elemental abilities, and press Space to end your turn. Esc pauses, F5 quicksaves, and M toggles sound.
             </p>
           </section>
         </div>

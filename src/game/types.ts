@@ -906,6 +906,285 @@ export interface ArenaBoutRecord {
   /** Base purse paid, before circuit and crowd-demand bonuses. */
   purse: number;
   crowdDemandMet: boolean;
+  /** Ludus Magni rival who headlined the card, when one did (Wave 6). */
+  opponentRivalId?: string;
+  opponentName?: string;
+  /** Stipulation that shaped the sand, when one was imposed (Wave 6). */
+  stipulationId?: ArenaStipulationId;
+}
+
+// ---------------------------------------------------------------------------
+// Ludus Magni — The Patron Season (Wave 6)
+// ---------------------------------------------------------------------------
+
+/** Existing 3D rigs a rival champion may wear on the sand. */
+export type ArenaRivalStyleId = 'murmillo' | 'retiarius' | 'praetorian' | 'barbarian_warlord';
+
+/** The three vows that change the sand itself. */
+export type ArenaStipulationId = 'burning_sand' | 'beast_gate' | 'no_quarter';
+
+/**
+ * A named rival champion on the Ludus Magni circuit. Rivals are durable
+ * snapshots: they keep their career across seasons even if their linked
+ * citizen or nation disappears from the campaign.
+ */
+export interface RivalChampion {
+  id: string;
+  agentId: string | null;
+  name: string;
+  epithet: string;
+  nationId: string | null;
+  nationName: string;
+  styleId: ArenaRivalStyleId;
+  /** Career totals, kept across seasons. */
+  bouts: number;
+  wins: number;
+  bestSpectacle: number;
+  titles: string[];
+  /** Current season only; reset when a new season opens. */
+  seasonLaurels: number;
+  seasonBouts: number;
+  seasonWins: number;
+  showcaseCycle: number;
+  lastShowcaseLine: string;
+}
+
+export type ArenaPatronKind = 'agent' | 'nation';
+export type ArenaPatronCondition = 'victory' | 'spectacle' | 'crowd_demand';
+export type ArenaPatronRequestStatus = 'open' | 'staged' | 'met' | 'failed' | 'lapsed';
+
+/**
+ * A named citizen or nation pays for a card fought under a stipulation. A
+ * request is posted by the season, staged by the player, and settled exactly
+ * once by the bout outcome (or lapses unpaid when its cycle passes).
+ */
+export interface ArenaPatronRequest {
+  id: string;
+  seasonIndex: number;
+  cycle: number;
+  expiresCycle: number;
+  patronKind: ArenaPatronKind;
+  patronId: string;
+  patronName: string;
+  /** Human-readable office/title or nation name. */
+  patronLabel: string;
+  /** The named rival champion headlining this patron's card. */
+  rivalId: string;
+  stipulationId: ArenaStipulationId;
+  condition: ArenaPatronCondition;
+  minSpectacle: number;
+  payDinarii: number;
+  /** Loyalty (agent patron) or throne standing (nation patron) on success; negated on failure. */
+  favor: number;
+  status: ArenaPatronRequestStatus;
+  outcomeNote: string;
+}
+
+export interface ArenaSeasonFinale {
+  rivalId: string;
+  stipulationId: ArenaStipulationId;
+  offeredCycle: number;
+  expiresCycle: number;
+}
+
+/** Metadata copied onto a combat (and its outcome) so settlement knows the card. */
+export interface ArenaSeasonCard {
+  seasonIndex: number;
+  kind: 'patron' | 'finale';
+  patronRequestId?: string;
+  rivalId?: string;
+}
+
+export interface ArenaSeasonRecap {
+  cycle: number;
+  title: string;
+  detail: string;
+  laurelsDelta: number;
+  victory?: boolean;
+}
+
+export interface ArenaSeasonHonour {
+  seasonIndex: number;
+  title: string;
+  cycle: number;
+  champion: boolean;
+}
+
+export interface ArenaSeasonResult {
+  seasonIndex: number;
+  cycle: number;
+  champion: boolean;
+  runnerUp: boolean;
+  forfeited: boolean;
+  qualified: boolean;
+  laurels: number;
+  opponentName: string;
+  purse: number;
+  note: string;
+}
+
+export type ArenaSeasonPhase = 'programme' | 'finale' | 'closed';
+
+export interface ArenaSeasonState {
+  version: 1;
+  seasonIndex: number;
+  phase: ArenaSeasonPhase;
+  startCycle: number;
+  lastStepCycle: number;
+  laurels: number;
+  playerSeasonWins: number;
+  rivals: RivalChampion[];
+  patronRequests: ArenaPatronRequest[];
+  finale: ArenaSeasonFinale | null;
+  lastResult: ArenaSeasonRecap | null;
+  lastSeason: ArenaSeasonResult | null;
+  honours: ArenaSeasonHonour[];
+}
+
+/** The named rival headlining a card; copied on the combat and the outcome. */
+export interface ArenaOpponent {
+  rivalId: string;
+  name: string;
+  epithet: string;
+  styleId: ArenaRivalStyleId;
+  nationId: string | null;
+  nationName: string;
+  finale: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// The real-time arena spectacle (Wave 7)
+// ---------------------------------------------------------------------------
+
+/** Which side of a live arena book a bet backs: the house entrance or its enemies. */
+export type ArenaShowSide = 'house' | 'enemy';
+
+/** Pre-fight doctrine the sovereign sets before the first fall (Wave 8). */
+export type ArenaShowPlanId = 'balanced' | 'ferocity' | 'discipline' | 'spectacle';
+
+/** Choreography family the real-time engine maps onto the 3D weapon rig. */
+export type ArenaShowAttackStyle =
+  | 'slash'
+  | 'thrust'
+  | 'cleave'
+  | 'slam'
+  | 'claw'
+  | 'bite'
+  | 'bolt'
+  | 'cast';
+
+/** Per-fighter live AI state for a real-time show, keyed by CombatUnit.id. */
+export interface ArenaShowFighterState {
+  cooldownMs: number;
+  attackIntervalMs: number;
+  /** Grid units per second (the 3D renderer converts grid units to world units). */
+  moveSpeed: number;
+  /** Grid units at which the fighter can begin an attack. */
+  attackRange: number;
+  attackStyle: ArenaShowAttackStyle;
+  /** Element used by the periodic power strike; basic strikes stay physical. */
+  specialElement: ElementType;
+  specialEvery: number;
+  attacksMade: number;
+  targetId: string | null;
+  stunnedMs: number;
+  hasteMs: number;
+  damageMultiplier: number;
+  /** Human-readable weapon/training label for the roster rail. */
+  weaponLabel: string;
+}
+
+/** A telegraphed attack in flight; damage resolves at dueAtMs. */
+export interface ArenaShowPendingStrike {
+  id: string;
+  dueAtMs: number;
+  attackerId: string;
+  targetId: string;
+  fromX: number;
+  fromY: number;
+  targetX: number;
+  targetY: number;
+  element: ElementType;
+  style: ArenaShowAttackStyle;
+  isRanged: boolean;
+  isHeavy: boolean;
+  isSpecial: boolean;
+  damage: number;
+  label: string;
+}
+
+/** A patch of burning oil / fire on the sand. `expiresAtMs === 0` lasts the whole show. */
+export interface ArenaShowHazard {
+  id: string;
+  kind: 'burning_oil';
+  x: number;
+  y: number;
+  radius: number;
+  nextTickAtMs: number;
+  expiresAtMs: number;
+  damage: number;
+}
+
+/** One in-show wager on who takes the next fall. Odds are locked at placement. */
+export interface ArenaShowLiveBet {
+  id: string;
+  round: number;
+  side: ArenaShowSide;
+  amount: number;
+  odds: number;
+  settled: boolean;
+  won?: boolean;
+  payout?: number;
+}
+
+/** The currently open "next fall" market. */
+export interface ArenaShowLiveMarket {
+  round: number;
+  lastFallSide?: ArenaShowSide | null;
+  lastFallCycle?: number;
+}
+
+/** A short team-wide boon bought from the mob during the show. */
+export interface ArenaShowTeamBuff {
+  kind: 'laurels' | 'chant';
+  expiresAtMs: number;
+}
+
+/**
+ * The live runtime for one amphitheatre show. The surrounding CombatState is
+ * still the durable carrier (units, wagers, crowd demand, season card) so all
+ * existing settlement and save plumbing keeps working. Absent on legacy/turn-
+ * based states and on non-arena missions.
+ */
+export interface ArenaShowRuntime {
+  version: 1;
+  elapsedMs: number;
+  finished: boolean;
+  sequence: number;
+  fighters: Record<string, ArenaShowFighterState>;
+  pendingStrikes: ArenaShowPendingStrike[];
+  hazards: ArenaShowHazard[];
+  liveBets: ArenaShowLiveBet[];
+  liveMarket: ArenaShowLiveMarket;
+  /** Current Fight Plan; absent on older runtimes ⇒ balanced. */
+  plan?: ArenaShowPlanId;
+  teamBuff?: ArenaShowTeamBuff | null;
+  lastFall?: {
+    side: ArenaShowSide;
+    victimId: string;
+    victimName: string;
+    cycle: number;
+  } | null;
+  liveWinnings: number;
+  /** Wave 10 Mob Momentum (0..100 carry + surge trigger) and Crowd Surge clock. */
+  momentum?: number;
+  surgeUntilMs?: number;
+  surgeCount?: number;
+  /**
+   * Victims whose fall has already been emitted/settled (Wave 7 review fix).
+   * Optional for legacy-in-memory runtimes; the engine treats absence as [].
+   */
+  handledDeaths?: string[];
 }
 
 /**
@@ -1879,6 +2158,10 @@ export interface CombatOutcome {
    * purse paid can never disagree. Absent on legacy and non-arena outcomes.
    */
   crowdDemand?: CrowdDemand;
+  /** Ludus Magni card metadata (Wave 6); absent on legacy/non-season cards. */
+  arenaOpponent?: ArenaOpponent;
+  arenaStipulation?: ArenaStipulationId;
+  arenaSeasonCard?: ArenaSeasonCard;
 }
 
 export type CombatVisualEventKind =
@@ -1920,6 +2203,12 @@ export interface CombatVisualEvent {
   stunApplied?: boolean;
   defeated?: boolean;
   label?: string;
+  /** Wave 7 real-time metadata: avoids guessing melee/ranged from a float grid. */
+  isRanged?: boolean;
+  attackStyle?: string;
+  /** Attacker/target correlation across ticks (hits land after the wind-up). */
+  attackerId?: string;
+  strikeId?: string;
 }
 
 export interface CombatState {
@@ -1978,6 +2267,20 @@ export interface CombatState {
    * missions and legacy states, which behave exactly as before.
    */
   crowdDemand?: CrowdDemand;
+  /** Ludus Magni rival headlining this card (Wave 6); absent otherwise. */
+  arenaOpponent?: ArenaOpponent;
+  /** Stipulation already applied to this sand (Wave 6); idempotence marker. */
+  arenaStipulation?: ArenaStipulationId;
+  /** Season programme card metadata (Wave 6), copied to the outcome. */
+  arenaSeasonCard?: ArenaSeasonCard;
+  /** Real-time show runtime (Wave 7). Present on every amphitheatre card. */
+  arenaShow?: ArenaShowRuntime;
+  /**
+   * Capped mid-bout show telemetry (Wave 6). Optional and legacy-safe: when
+   * present it lets a reload resume the same crowd story and grade.
+   */
+  boutEvents?: CombatVisualEvent[];
+  spectacleLedger?: SpectacleInterventionEntry[];
 }
 
 /** An involuntary fighter sent to the sands for the crowd's ridicule. */
@@ -2653,6 +2956,11 @@ export interface CampaignState {
   arenaWeaponLoadouts?: Record<string, ArenaWeaponId>;
   /** Lifetime arena performance and crowd popularity. */
   arenaRecord?: ArenaRecord;
+  /**
+   * Ludus Magni — the recurring patron season (Wave 6). Absent on legacy
+   * saves; every reader goes through `ensureArenaSeason`/selectors.
+   */
+  arenaSeason?: ArenaSeasonState;
   /** The Imperator's current demand for the arena circuit (new circuits). */
   imperatorArenaDemand?: ImperatorArenaDemand | null;
   /**

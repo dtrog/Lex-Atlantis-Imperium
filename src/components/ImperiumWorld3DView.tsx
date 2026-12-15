@@ -341,7 +341,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       name: campaign.profile.name,
       subtitle: `${officeDef.title} · House ${campaign.dynasty.houseName}`,
       category: 'Sovereign',
-      description: `Move freely across the 3D Imperium using WASD / Arrow Keys or double-clicking the terrain. Click the Amphitheatrum or Barbarian Frontier to launch turn-based 3D AP Combat, or click any citizen or landmark to inspect.`,
+      description: `Move freely across the 3D Imperium using WASD / Arrow Keys or double-clicking the terrain. Click the Amphitheatrum for a real-time arena show, the Barbarian Frontier for turn-based 3D AP combat, or any citizen or landmark to inspect.`,
       imagePath: heroPortrait,
       statsLine: `Dom ${campaign.dominance}% · ${campaign.dinarii} DA · Ethics ${campaign.ethicalScore}`,
       position: [0, 0.02, 1.8],
@@ -478,11 +478,11 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       subtitle: `Murmillo vs Retiarius · ${campaign.gladiatorWins} Arena Triumphs`,
       category: 'Gladiator Arena',
       description:
-        'Live cyber-Roman gladiator spectacle! Watch the armored Murmillo clash Promethium steel against the Retiarius’s voltaic trident while a Caspian Arena Lion prowls the blood-sand.',
+        'Live cyber-Roman gladiator spectacle, auto-resolved in real time! Watch the armored Murmillo clash Promethium steel against the Retiarius’s voltaic trident — intervene, bet on the next fall and read the crowd while a Caspian Arena Lion prowls the blood-sand.',
       imagePath: ASSET_PATHS.gladiatorDuel,
       statsLine: `Your Arena Wins: ${campaign.gladiatorWins} · Purse: +230+ DA & +5% Dom`,
       position: [10.2, 0, 6.2],
-      actionLabel: 'Enter Gladiator Fight Now',
+      actionLabel: 'Enter the Real-Time Show',
       actionTarget: { kind: 'gladiator' },
     });
 
@@ -1278,10 +1278,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       arenaLabelAnchor.position.set(ARENA_CENTER_WORLD[0], 3.85, ARENA_CENTER_WORLD[2]);
       addDynLabel(
         arenaLabelAnchor,
-        'Amphitheatrum Fight',
+        'Amphitheatrum Show',
         '#F08E8E',
         0,
-        `Live Duel · ${camp.gladiatorWins} Wins`,
+        `Real-Time Show · ${camp.gladiatorWins} Wins`,
       );
       dynamicRoot.add(arenaLabelAnchor);
 
@@ -1927,7 +1927,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
               <kbd className="px-1.5 py-0.5 rounded bg-[#181520] border border-[#3B322B] font-mono-num text-[10px] text-[#F5DBA0]">
                 WASD
               </kbd>{' '}
-              / Arrow keys, double-click ground to walk, or click any character, the Arena, or the Frontier to inspect &amp; launch 3D AP Combat!
+              / Arrow keys, double-click ground to walk, or click any character, the Arena, or the
+              Frontier to inspect &amp; launch combat — the Amphitheatrum show runs in real time, the
+              Frontier in turn-based AP!
             </p>
           </div>
           <button
@@ -1977,7 +1979,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
             <div ref={containerRef} className="w-full h-[500px] cursor-grab active:cursor-grabbing" />
           )}
 
-          {/* Guided AP 3D Combat Prompt when Arena or Barbarian Frontier is clicked */}
+          {/* Guided combat prompt when the Arena or Barbarian Frontier is clicked */}
           {selectedEntity &&
             (selectedEntity.id === 'entity_gladiator_arena' ||
               selectedEntity.id === 'entity_barbarians') && (
@@ -1988,12 +1990,12 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                 <div className="min-w-0">
                   <div className="font-display text-xs font-bold uppercase tracking-wider text-[#F5DBA0]">
                     {selectedEntity.id === 'entity_gladiator_arena'
-                      ? 'Amphitheatrum · 3D AP Combat Ready'
+                      ? 'Amphitheatrum · Real-Time Show Ready'
                       : 'Limes Barbarorum · 3D AP Siege Ready'}
                   </div>
                   <p className="text-[11px] text-[#C6BAA6] mt-0.5">
                     {selectedEntity.id === 'entity_gladiator_arena'
-                      ? 'All combat runs in turn-based 3D AP CombatArena3D. Step onto the sand?'
+                      ? 'Watch the sand auto-resolve in real time — intervene, place live-book bets and read the fall. Step onto the sand?'
                       : 'Launch a turn-based 3D AP siege encounter against the frontier raiders?'}
                   </p>
                 </div>
@@ -2009,12 +2011,14 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                   }}
                   className="px-3 py-1.5 rounded bg-[#D4A44A] hover:bg-[#E4B860] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-wider shrink-0"
                 >
-                  Enter 3D AP Combat
+                  {selectedEntity.id === 'entity_gladiator_arena'
+                    ? 'Enter the Real-Time Show'
+                    : 'Enter 3D AP Combat'}
                 </button>
               </div>
             )}
 
-          {/* Peaceful Exploration & Guided AP Combat Bar */}
+          {/* Peaceful Exploration & Guided Combat Bar */}
           <div className="px-3.5 py-2 bg-[#13141E]/95 border-t border-[#2E3244] flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <span
@@ -2024,7 +2028,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                 Sovereign: {sovereignHudState.toUpperCase()}
               </span>
               <span className="text-[11px] text-[#A39887]">
-                Peaceful Imperium Inspection · All combat uses turn-based AP in 3D CombatArena3D
+                Peaceful Imperium Inspection · Arena is a real-time show · Frontier uses turn-based AP
               </span>
             </div>
 
@@ -2035,7 +2039,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                 onClick={() => onLaunchGladiatorGames()}
                 className="px-2.5 py-1 rounded bg-[#251E18] hover:bg-[#342A20] border border-[#D4A44A]/70 text-[11px] font-display text-[#F5DBA0] transition-colors"
               >
-                Arena AP Combat
+                Arena Real-Time Show
               </button>
               <button
                 type="button"

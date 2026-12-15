@@ -18,6 +18,7 @@ import type {
   ArenaTournament,
   CampaignState,
   ImperatorArenaDemand,
+  ArenaStipulationId,
   SpectacleGradeId,
 } from './types';
 import { getImperatorMood } from './imperatorTemperament';
@@ -297,6 +298,17 @@ const SPECTACLE_GRADE_IDS: ReadonlyArray<SpectacleGradeId> = [
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+const ARENA_STIPULATION_IDS: readonly ArenaStipulationId[] = [
+  'burning_sand',
+  'beast_gate',
+  'no_quarter',
+];
+
+/** Trimmed, non-empty persisted string, or null. */
+function boutString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim().length > 0 ? value : null;
+}
+
 /**
  * Sanitize one ledger row from a save; `null` means the row is unusable and is
  * dropped. Never throws.
@@ -312,6 +324,16 @@ function normalizeBoutRecord(value: unknown): ArenaBoutRecord | null {
     if (grade !== null && !SPECTACLE_GRADE_IDS.includes(grade as SpectacleGradeId)) return null;
     if (typeof purse !== 'number' || !Number.isFinite(purse) || purse < 0) return null;
     if (typeof crowdDemandMet !== 'boolean') return null;
+    // Wave 6 card metadata is optional: keep only well-formed values and omit
+    // the key entirely otherwise (legacy rows read back unchanged).
+    const opponentRivalId = boutString((value as Record<string, unknown>).opponentRivalId);
+    const opponentName = boutString((value as Record<string, unknown>).opponentName);
+    const rawStipulation = (value as Record<string, unknown>).stipulationId;
+    const stipulationId =
+      typeof rawStipulation === 'string' &&
+      ARENA_STIPULATION_IDS.includes(rawStipulation as ArenaStipulationId)
+        ? (rawStipulation as ArenaStipulationId)
+        : null;
     return {
       cycle,
       label,
@@ -320,6 +342,9 @@ function normalizeBoutRecord(value: unknown): ArenaBoutRecord | null {
       grade: grade as SpectacleGradeId | null,
       purse,
       crowdDemandMet,
+      ...(opponentRivalId !== null ? { opponentRivalId } : {}),
+      ...(opponentName !== null ? { opponentName } : {}),
+      ...(stipulationId !== null ? { stipulationId } : {}),
     };
   } catch {
     return null;

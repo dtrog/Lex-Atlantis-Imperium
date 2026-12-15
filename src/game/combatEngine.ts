@@ -3039,5 +3039,10 @@ export function buildCombatOutcome(state: CombatState, campaign: CampaignState):
     // The full demand rides along so settlement pays exactly the rewards the
     // verdict card displayed — it is never folded into `dinariiEarned`.
     ...(crowdDemand && isArena ? { crowdDemand } : {}),
+    // Wave 6: the Ludus Magni card metadata rides with the outcome so
+    // settlement (still only in strategyEngine) can record the season bout.
+    ...(state.arenaOpponent ? { arenaOpponent: state.arenaOpponent } : {}),
+    ...(state.arenaStipulation ? { arenaStipulation: state.arenaStipulation } : {}),
+    ...(state.arenaSeasonCard ? { arenaSeasonCard: state.arenaSeasonCard } : {}),
   };
 }

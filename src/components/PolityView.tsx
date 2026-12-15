@@ -50,6 +50,7 @@ import { ZERSETZUNG_TECHNIQUES } from '../game/propagandaEngine';
 import { WunderwaffenPanel } from './WunderwaffenPanel';
 import { ImperatorDispositionPanel } from './ImperatorDispositionPanel';
 import { HouseholdHubPanel } from './HouseholdHubPanel';
+import { ArenaSeasonBoard } from './ArenaSeasonBoard';
 import { Vetting3D } from './Vetting3D';
 import { CharacterStage3D } from './CharacterStage3D';
 import type { BeastArchetype, HumanoidArchetype } from './scene3d';
@@ -138,6 +139,10 @@ interface PolityViewProps {
   onLaunchAlleyBrawl: () => void;
   onLaunchGladiatorGames: () => void;
   onLaunchSpectatorArena: () => void;
+  /** Ludus Magni — the Patron Season (Wave 6). */
+  onOpenArenaSeason: () => void;
+  onStageArenaPatron: (requestId: string) => void;
+  onEnterArenaFinale: () => void;
   onLaunchSpectatorBout: (category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle' | 'monstrum_match') => void;
   onLaunchOwnFighterBout: (category: 'beast_venatio' | 'child_ludus' | 'spouse_arena' | 'slave_ludus', fighterId?: string) => void;
   onApplyOffice: (officeId: DoctrinalOfficeId, statement: string) => { approved: boolean; message: string };
@@ -318,6 +323,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onLaunchAlleyBrawl,
   onLaunchGladiatorGames,
   onLaunchSpectatorArena,
+  onOpenArenaSeason,
+  onStageArenaPatron,
+  onEnterArenaFinale,
   onLaunchSpectatorBout,
   onLaunchOwnFighterBout,
   onApplyOffice,
@@ -805,8 +813,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
     arena: {
       image: ASSET_PATHS.loreCulture,
       tag: 'AMPHITHEATRUM ATLANTIDIS · VENATIO',
-      title: '3D AP Gladiator Games & Beastmaster Menagerie',
-      subtitle: 'Deploy alongside your AI Companion, tamed wild beasts, and allied citizens into 3D Turn-Based AP combat.',
+      title: 'Real-Time Arena Spectacle & Beastmaster Menagerie',
+      subtitle: 'Watch your house, companions, tamed beasts and allied citizens fight automatically on the 3D sand — meddle, wager live, and shape the crowd.',
     },
     offices: {
       image: ASSET_PATHS.loreDoctrine,
@@ -1397,7 +1405,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           onClick={() => onEnactPunishment(acc.id, 'beasts')}
                           className="py-1.5 bg-[#2B1517] text-[#F08E8E] border border-[#732B2B] text-xs rounded hover:border-[#B83232]"
                         >
-                          Amphitheater (3D AP)
+                          Amphitheater (Real-Time Show)
                         </button>
                       </div>
                     </div>
@@ -1442,7 +1450,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
               >
                 <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">3D Arena &amp; Stock</div>
                 <div className="text-[10px] text-[#A39887] mt-1">
-                  {campaign.gladiatorWins} AP victories · {(campaign.pets ?? []).filter((p) => p.tamed).length} tamed beasts
+                  {campaign.gladiatorWins} arena victories · {(campaign.pets ?? []).filter((p) => p.tamed).length} tamed beasts
                 </div>
                 <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-display uppercase tracking-wider text-[#F5DBA0]">
                   Open Arena <span aria-hidden="true">→</span>
@@ -4478,19 +4486,26 @@ export const PolityView: React.FC<PolityViewProps> = ({
           </section>
           )}
 
-          {/* Left 5 Cols: 3D Turn-Based AP Gladiator Games */}
+          {/* Left 5 Cols: Real-Time Gladiator Games */}
           <section className="lg:col-span-5 gothic-panel rounded-lg p-5 space-y-4">
             <div className="border-b border-[#3B322B] pb-3">
               <div className="text-[11px] font-mono-num uppercase tracking-wider text-[#C89B54]">
-                Amphitheatrum Atlantidis · 3D Turn-Based AP Combat
+                Amphitheatrum Atlantidis · Real-Time Auto-Spectacle
               </div>
               <h3 className="font-display text-lg font-bold text-[#F5DBA0] mt-0.5">
                 Roman Empire Gladiator Games
               </h3>
               <p className="text-xs text-[#A39887] mt-1 leading-relaxed">
-                Step onto the crimson sands with your AI companion, active war beast, and enlisted ally for turn-based AP combat against Murmillones, Retiarii, and Arena Lions.
+                Send your house, AI companion, active war beast and enlisted allies onto the crimson sand. They fight automatically in real time against Murmillones, Retiarii and Arena Lions — you watch, intervene, and bet on who takes the next fall.
               </p>
             </div>
+
+            <ArenaSeasonBoard
+              campaign={campaign}
+              onOpenArenaSeason={onOpenArenaSeason}
+              onStagePatron={onStageArenaPatron}
+              onEnterFinale={onEnterArenaFinale}
+            />
 
             <div className="rounded overflow-hidden border border-[#473A2B]">
               <img
@@ -4508,7 +4523,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
 
             <div className="grid grid-cols-2 gap-2.5 text-xs font-mono-num">
               <div className="gothic-surface p-3 rounded">
-                <div className="text-[#A39887]">AP Arena Victories</div>
+                <div className="text-[#A39887]">Arena Victories</div>
                 <div className="text-lg font-bold text-[#F5DBA0]">{campaign.gladiatorWins}</div>
               </div>
               <div className="gothic-surface p-3 rounded">
@@ -4589,7 +4604,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
               onClick={onLaunchGladiatorGames}
               className="w-full py-3 px-4 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#E4B860] transition-colors"
             >
-              Enter the Amphitheatrum Sands (3D AP Combat)
+              Send the House to the Sand — Watch the Real-Time Show
             </button>
             {(() => {
               const spectatorFighters =
@@ -5015,7 +5030,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   Imperial Menagerie: Pets &amp; Wild Beasts
                 </h3>
                 <p className="text-xs text-[#A39887]">
-                  Adopt hounds or tame wild arena lions, panthers, and dire wolves. Your active beast deploys directly inside 3D AP combat!
+                  Adopt hounds or tame wild arena lions, panthers, and dire wolves. Your active beast fights at your side in the real-time arena show and in tactical combat.
                 </p>
               </div>
               <button type="button" onClick={onViewBeastZoo3D} className="shrink-0 px-2.5 py-1 rounded border border-[#B778D6] bg-[#1D1624] text-[#E6C7F5] text-[10px] font-display uppercase hover:border-[#D9A6F2]">

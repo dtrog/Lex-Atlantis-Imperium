@@ -25,6 +25,39 @@
  * no side effects at import time; canvas access is guarded inside the builder.
  */
 import * as THREE from 'three';
+import { buildArticulatedHumanoid } from './rigFactory';
+import type { ArticulatedActorRig } from './rigFactory';
+import { createActorAnimController } from './actorAnimator';
+import type { ActorAnimController, AttackVariant } from './actorAnimator';
+
+export type ImperatorReaction = 'approve' | 'rage' | 'awe';
+
+/**
+ * Shared camera anchors for the Wave 9 Imperator / Crowd presets and the
+ * Imperial Box picture-in-picture inset. The UI imports these directly so the
+ * full-stage Imperator shot and the inset always agree.
+ */
+export const ARENA_CAMERA_ANCHORS = {
+  /**
+   * Main-stage Imperator shot (Wave 10): a close hero framing from inside the
+   * bowl, above the sand and clear of all set geometry. The Imperator and both
+   * Praetorians fill ~28-32% of the frame height (up from ~19-21%) while the
+   * box canopy and the far crowd tiers stay in frame.
+   */
+  imperator: {
+    position: [0, 8.6, -3.6] as const,
+    target: [0, 7.25, -14.0] as const,
+    fov: 36,
+  },
+  /** Seat-level crowd view across the cavea toward the far tiers/box. */
+  crowd: {
+    position: [-11.5, 10.2, 7.0] as const,
+    target: [0.5, 4.8, -6.0] as const,
+    fov: 58,
+  },
+  /** Inset frame size (CSS pixels); same camera as `imperator`, aspect 1.868. */
+  inset: { width: 284, height: 152, margin: 12 },
+} as const;
 
 export interface ArenaStadiumOptions {
   imperatorPresent?: boolean;
@@ -42,9 +75,63 @@ export interface ArenaStadiumHandle {
   setImperatorPresent(present: boolean): void;
   setCrowdFervor(fervor: number): void;
   triggerVictoryPulse(): void;
+  /**
+   * Play a short (1.6 s) Imperator reaction beat — approve / rage / awe —
+   * then settle back to idle. Latest call wins; inert before mount and after
+   * dispose. The guards keep their own idle.
+   */
+  triggerImperatorReaction(kind: ImperatorReaction): void;
 }
 
 const TAU = Math.PI * 2;
+
+/** Camera-flash sprite budget (full / software-WebGL low-fidelity). */
+export const CROWD_FLASH_COUNT = 24;
+export const CROWD_FLASH_COUNT_LOW_FIDELITY = 12;
+/** Drifting sand-mote budget (full / low-fidelity half count). */
+export const SAND_MOTE_COUNT = 64;
+export const SAND_MOTE_COUNT_LOW_FIDELITY = 32;
+
+/** Duration (seconds) of an Imperator reaction beat. */
+export const IMPERATOR_REACTION_DURATION = 1.6;
+
+/** Animated rig scales and named objects for the Imperial court. */
+export const IMPERATOR_RIG_SCALE = 1.26;
+export const PRAETORIAN_RIG_SCALE = 1.05;
+/** Existing box spotlight baselines, with the reaction pulse added on top. */
+export const BOX_SPOT_PRESENT_INTENSITY = 165;
+export const BOX_SPOT_ABSENT_INTENSITY = 42;
+export const BOX_SPOT_REACTION_PULSE = 85;
+export const IMPERATOR_OBJECT_NAME = 'arena_imperator';
+export const PRAETORIAN_OBJECT_NAMES = [
+  'arena_praetorian_left',
+  'arena_praetorian_right',
+] as const;
+
+/**
+ * Pure camera-flash envelope. `cycle` is a (fractional) cycle position; the
+ * flash occupies the start of each cycle, then fades out. Higher `fervor`
+ * makes flashes last longer (bigger duty cycle) and burn brighter; reduced
+ * motion shortens/dims them. Always returns a finite value in [0, 1].
+ */
+export function crowdFlashIntensity(
+  cycle: number,
+  fervor = 0.5,
+  reducedMotion = false,
+): number {
+  if (!Number.isFinite(cycle)) return 0;
+  const energy = Number.isFinite(fervor) ? clamp01(fervor) : 0.5;
+  const c = cycle - Math.floor(cycle);
+  const duty = (0.035 + 0.075 * energy) * (reducedMotion ? 0.7 : 1);
+  if (c >= duty) return 0;
+  const t = 1 - c / duty;
+  return t * t * (0.5 + 0.5 * energy);
+}
+
+/** Pure motion-rate multiplier for the drifting sand/dust layer. */
+export function sandMoteMotionScale(reducedMotion: boolean): number {
+  return reducedMotion ? 0.3 : 1;
+}
 
 const SAND_RADIUS = 9.6;
 const PODIUM_RADIUS = 9.6;
@@ -121,6 +208,17 @@ function createCanvasTexture(
 // ---------------------------------------------------------------------------
 // Procedural canvases (all <= 256px, drawn once at build time)
 // ---------------------------------------------------------------------------
+
+function drawFlashTexture(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const gradient = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+  gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  gradient.addColorStop(0.28, 'rgba(255, 248, 224, 0.92)');
+  gradient.addColorStop(0.55, 'rgba(255, 224, 160, 0.28)');
+  gradient.addColorStop(1, 'rgba(255, 214, 140, 0)');
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, w, h);
+}
 
 function drawStoneTexture(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   const rand = seededRandom(0x51a7);
@@ -1677,6 +1775,108 @@ export function buildArenaStadium(
   embers.frustumCulled = false;
   root.add(embers);
 
+  // -------------------------------------------------------------------------
+  // Crowd camera flashes (one additive Points draw call) and the drifting
+  // sand/dust mote layer. Both use preallocated arrays only.
+  // -------------------------------------------------------------------------
+  const flashTexture = texture(32, 32, drawFlashTexture);
+  const flashCount = lowFidelity
+    ? CROWD_FLASH_COUNT_LOW_FIDELITY
+    : CROWD_FLASH_COUNT;
+  const flashPositions = new Float32Array(flashCount * 3);
+  const flashColors = new Float32Array(flashCount * 3);
+  const flashTint = new Float32Array(flashCount * 3);
+  const flashOffsets = new Float32Array(flashCount);
+  const flashRates = new Float32Array(flashCount);
+  {
+    const flashRand = seededRandom(0xf1a5);
+    const stride = Math.max(1, Math.floor(seats.length / flashCount));
+    const start = Math.floor(flashRand() * Math.max(1, seats.length));
+    for (let i = 0; i < flashCount; i += 1) {
+      const seat = seats[(start + i * stride) % seats.length];
+      const p = i * 3;
+      flashPositions[p] = seat.x * 0.985 + (flashRand() - 0.5) * 0.18;
+      flashPositions[p + 1] = seat.y + 0.6 + flashRand() * 0.16;
+      flashPositions[p + 2] = seat.z * 0.985 + (flashRand() - 0.5) * 0.18;
+      const golden = flashRand() > 0.45;
+      flashTint[p] = 1;
+      flashTint[p + 1] = golden ? 0.84 + flashRand() * 0.08 : 0.95 + flashRand() * 0.05;
+      flashTint[p + 2] = golden ? 0.58 + flashRand() * 0.14 : 0.84 + flashRand() * 0.14;
+      flashOffsets[i] = 0.18 + flashRand() * 0.82;
+      flashRates[i] = 0.78 + flashRand() * 0.5;
+    }
+  }
+  const flashGeometry = new THREE.BufferGeometry();
+  const flashPositionAttr = new THREE.BufferAttribute(flashPositions, 3);
+  flashPositionAttr.setUsage(THREE.StaticDrawUsage);
+  const flashColorAttr = new THREE.BufferAttribute(flashColors, 3);
+  flashColorAttr.setUsage(THREE.DynamicDrawUsage);
+  flashGeometry.setAttribute('position', flashPositionAttr);
+  flashGeometry.setAttribute('color', flashColorAttr);
+  const flashMaterial = new THREE.PointsMaterial({
+    color: 0xffffff,
+    map: flashTexture,
+    size: 0.62,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 1,
+    vertexColors: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+  });
+  const crowdFlashes = new THREE.Points(flashGeometry, flashMaterial);
+  crowdFlashes.name = 'arena_crowd_flashes';
+  crowdFlashes.frustumCulled = false;
+  root.add(crowdFlashes);
+
+  const sandMoteCount = lowFidelity
+    ? SAND_MOTE_COUNT_LOW_FIDELITY
+    : SAND_MOTE_COUNT;
+  const motePositions = new Float32Array(sandMoteCount * 3);
+  const moteBaseX = new Float32Array(sandMoteCount);
+  const moteBaseZ = new Float32Array(sandMoteCount);
+  const moteBaseY = new Float32Array(sandMoteCount);
+  const motePhases = new Float32Array(sandMoteCount);
+  const moteSpeeds = new Float32Array(sandMoteCount);
+  {
+    const moteRand = seededRandom(0x5a4d);
+    for (let i = 0; i < sandMoteCount; i += 1) {
+      const angle = moteRand() * TAU;
+      const radius = 0.6 + Math.sqrt(moteRand()) * 7.4;
+      const x = Math.cos(angle) * radius;
+      const z = Math.sin(angle) * radius;
+      const baseY = moteRand() * 2.2;
+      moteBaseX[i] = x;
+      moteBaseZ[i] = z;
+      moteBaseY[i] = baseY;
+      motePhases[i] = moteRand() * TAU;
+      moteSpeeds[i] = 0.55 + moteRand() * 0.9;
+      motePositions[i * 3] = x;
+      motePositions[i * 3 + 1] = 0.14 + baseY;
+      motePositions[i * 3 + 2] = z;
+    }
+  }
+  const moteGeometry = new THREE.BufferGeometry();
+  const motePositionAttr = new THREE.BufferAttribute(motePositions, 3);
+  motePositionAttr.setUsage(THREE.DynamicDrawUsage);
+  moteGeometry.setAttribute('position', motePositionAttr);
+  const moteMaterial = new THREE.PointsMaterial({
+    color: 0xe4c892,
+    map: flashTexture,
+    size: 0.075,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0.42,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+  });
+  const sandMotes = new THREE.Points(moteGeometry, moteMaterial);
+  sandMotes.name = 'arena_sand_motes';
+  sandMotes.frustumCulled = false;
+  root.add(sandMotes);
+
   const brazierLights: THREE.PointLight[] = [];
   // Two warm pools keep the whole set within a six-light scene budget
   // (hemi + key + rim from the host, plus these and the Imperator spot).
@@ -1770,15 +1970,113 @@ export function buildArenaStadium(
   boxGroup.add(boxBanner);
 
   const imperatorHolo = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.028, 6, 44), imperatorHoloMat);
+  imperatorHolo.name = 'arena_imperator_holo';
   imperatorHolo.position.set(0, 8.55, 0);
   imperatorHolo.rotation.x = Math.PI / 2;
   boxGroup.add(imperatorHolo);
 
-  const boxSpot = new THREE.SpotLight(0xffd9a0, imperatorPresent ? 120 : 42, 26, 0.5, 0.6, 2);
+  const boxSpot = new THREE.SpotLight(
+    0xffd9a0,
+    imperatorPresent ? BOX_SPOT_PRESENT_INTENSITY : BOX_SPOT_ABSENT_INTENSITY,
+    26,
+    0.5,
+    0.6,
+    2,
+  );
+  boxSpot.name = 'arena_box_spot';
   boxSpot.position.set(0, 11.4, 1.2);
   boxSpot.target.position.set(0, 6.1, 0.2);
+  // A slightly wider cone (was 0.5 rad) keeps both flanking Praetorians inside
+  // the existing box spotlight pool now that the court stands on the dais.
+  boxSpot.angle = 0.68;
   boxSpot.castShadow = false;
   boxGroup.add(boxSpot, boxSpot.target);
+
+  // Raised tribunal step in front of the throne. Its top sits at local
+  // y = 6.24, the height the court rigs stand at, so the Imperator reads at
+  // the centre of the 36-degree Imperator shot above the balcony rail.
+  const boxDais = new THREE.Mesh(new THREE.BoxGeometry(7.4, 1.0, 1.06), darkStoneMat);
+  boxDais.name = 'arena_imperial_dais';
+  boxDais.position.set(0, 5.74, 1.53);
+  boxDais.receiveShadow = !lowFidelity;
+  boxGroup.add(boxDais);
+  const boxDaisTrim = new THREE.Mesh(new THREE.BoxGeometry(7.48, 0.09, 0.07), goldMat);
+  boxDaisTrim.position.set(0, 6.2, 2.035);
+  boxGroup.add(boxDaisTrim);
+
+  // -------------------------------------------------------------------------
+  // The Imperial court: Imperator + two Praetorian guards
+  // -------------------------------------------------------------------------
+  // Built from the shared articulated rigs so they stay consistent with every
+  // other character, but they are decorative: they never leave the box, never
+  // cast shadows on the software path and only run idle / short reactions.
+  const courtGroup = new THREE.Group();
+  courtGroup.name = 'arena_imperial_court';
+  boxGroup.add(courtGroup);
+
+  const IMPERATOR_REST = { x: 0, y: 6.24, z: 1.45 } as const;
+  const PRAETORIAN_REST = [
+    { x: -2.6, y: 6.24, z: 1.32 },
+    { x: 2.6, y: 6.24, z: 1.32 },
+  ] as const;
+
+  const imperatorRig: ArticulatedActorRig = buildArticulatedHumanoid({
+    archetype: 'imperator',
+    visualTheme: 'imperial_gold',
+    weaponKind: 'none',
+    hasShield: false,
+    scale: IMPERATOR_RIG_SCALE,
+    castShadow: !lowFidelity,
+    receiveShadow: false,
+    weaponGlow: lowFidelity ? 0 : 1,
+  });
+  imperatorRig.root.name = IMPERATOR_OBJECT_NAME;
+  imperatorRig.root.position.set(IMPERATOR_REST.x, IMPERATOR_REST.y, IMPERATOR_REST.z);
+  // Local +Z faces the sand; the box itself sits at z = -14 with no yaw.
+  imperatorRig.root.rotation.y = 0;
+  courtGroup.add(imperatorRig.root);
+  const imperatorCtrl: ActorAnimController = createActorAnimController(imperatorRig, {
+    initialState: 'idle',
+    phaseOffset: 0.35,
+  });
+
+  const guardRigs: ArticulatedActorRig[] = [];
+  const guardCtrls: ActorAnimController[] = [];
+  for (let i = 0; i < 2; i += 1) {
+    const rest = PRAETORIAN_REST[i];
+    const rig = buildArticulatedHumanoid({
+      archetype: 'praetorian',
+      visualTheme: 'imperial_gold',
+      weaponKind: 'halberd',
+      hasShield: true,
+      scale: PRAETORIAN_RIG_SCALE,
+      castShadow: !lowFidelity,
+      receiveShadow: false,
+      weaponGlow: lowFidelity ? 0.35 : 1,
+    });
+    rig.root.name = PRAETORIAN_OBJECT_NAMES[i];
+    rig.root.position.set(rest.x, rest.y, rest.z);
+    rig.root.rotation.y = 0;
+    courtGroup.add(rig.root);
+    guardRigs.push(rig);
+    guardCtrls.push(
+      createActorAnimController(rig, {
+        initialState: 'idle',
+        phaseOffset: 1.7 + i * 1.15,
+      }),
+    );
+  }
+
+  // Reaction timeline (seconds since the last trigger). `reactionKind` is null
+  // at rest; a new trigger simply overwrites the running beat (latest wins).
+  let reactionKind: ImperatorReaction | null = null;
+  let reactionTime = 0;
+  let reactionPulse = 0;
+  const REACTION_VARIANTS: Record<ImperatorReaction, AttackVariant> = {
+    approve: 'cast',
+    rage: 'slam',
+    awe: 'overhead',
+  };
 
   // -------------------------------------------------------------------------
   // Victory ember burst (preallocated particle pool)
@@ -1821,6 +2119,27 @@ export function buildArenaStadium(
     const elapsed = Number.isFinite(rawElapsed) ? rawElapsed : 0;
     const motionScale = reducedMotion ? 0.18 : 1;
     pulse = Math.max(0, pulse - dt * 0.42);
+
+    // Imperator reaction timeline: ramp in, hold, settle. A newer trigger
+    // overwrites the running beat, and the animator is parked back on idle
+    // when the envelope closes.
+    if (reactionKind !== null) {
+      reactionTime += dt;
+      const k = reactionTime / IMPERATOR_REACTION_DURATION;
+      if (k >= 1) {
+        reactionKind = null;
+        reactionTime = 0;
+        reactionPulse = 0;
+        imperatorCtrl.setState('idle');
+      } else {
+        const rise = Math.min(1, k / 0.14);
+        const fall = Math.min(1, (1 - k) / 0.26);
+        const env = Math.min(rise, fall);
+        reactionPulse = env * env * (3 - 2 * env);
+      }
+    } else {
+      reactionPulse = 0;
+    }
 
     // Sky drift and corona breathe.
     skyDome.rotation.y += dt * 0.006 * (reducedMotion ? 0.15 : 1);
@@ -1921,6 +2240,40 @@ export function buildArenaStadium(
     }
     emberGeometry.attributes.position.needsUpdate = true;
 
+    // Crowd camera flashes: deterministic independent cycles, more frequent
+    // and brighter with fervour. Additive vertex colours -> invisible at 0.
+    const flashRate =
+      (1.05 + crowdFervor * 1.55) * (reducedMotion ? 0.6 : 1);
+    for (let i = 0; i < flashCount; i += 1) {
+      const cycle = elapsed * flashRate * flashRates[i] + flashOffsets[i];
+      const intensity = crowdFlashIntensity(cycle, crowdFervor, reducedMotion);
+      const c = i * 3;
+      flashColors[c] = flashTint[c] * intensity;
+      flashColors[c + 1] = flashTint[c + 1] * intensity;
+      flashColors[c + 2] = flashTint[c + 2] * intensity;
+    }
+    flashColorAttr.needsUpdate = true;
+
+    // Drifting sand/dust motes: slow looping drift above the sand, preallocated.
+    const moteMotion = sandMoteMotionScale(reducedMotion);
+    for (let i = 0; i < sandMoteCount; i += 1) {
+      const p = i * 3;
+      const phase = motePhases[i];
+      const speed = moteSpeeds[i];
+      const drift = elapsed * speed * moteMotion;
+      motePositions[p] =
+        moteBaseX[i] +
+        Math.sin(drift * 0.21 + phase) * 0.45 * moteMotion +
+        Math.sin(drift * 0.07 + phase * 1.7) * 0.65 * moteMotion;
+      motePositions[p + 1] =
+        0.14 + ((moteBaseY[i] + drift * 0.055) % 2.3);
+      motePositions[p + 2] =
+        moteBaseZ[i] +
+        Math.cos(drift * 0.19 + phase * 1.3) * 0.45 * moteMotion +
+        Math.sin(drift * 0.05 + phase * 0.6) * 0.65 * moteMotion;
+    }
+    motePositionAttr.needsUpdate = true;
+
     // Brazier light flicker.
     for (let i = 0; i < brazierLights.length; i += 1) {
       const base = lowFidelity ? 7 : 10;
@@ -1928,10 +2281,51 @@ export function buildArenaStadium(
         base + Math.sin(elapsed * 9 + i * 2.1) * base * 0.16 + pulse * base * 0.4;
     }
 
-    // Imperator's holographic ring.
-    imperatorHolo.rotation.z += dt * (reducedMotion ? 0.15 : 0.9);
+    // Imperial court: slow idle through the shared animator, with a bounded
+    // root layer (cheer hop / stomp-shake / awed rock-back) for reactions.
+    // Zero per-frame allocations: only transforms and numbers are touched.
+    imperatorCtrl.update(dt, elapsed, reducedMotion);
+    guardCtrls[0].update(dt, elapsed, reducedMotion);
+    guardCtrls[1].update(dt, elapsed, reducedMotion);
+    {
+      const motion = reducedMotion ? 0.45 : 1;
+      let x = IMPERATOR_REST.x;
+      let y = IMPERATOR_REST.y;
+      let rx = 0;
+      if (reactionKind !== null && reactionPulse > 0) {
+        if (reactionKind === 'approve') {
+          // Cheer hop with a proud back-rock under the raised arm.
+          y +=
+            Math.sin(Math.PI * Math.min(1, reactionTime / IMPERATOR_REACTION_DURATION)) *
+            0.12 *
+            motion;
+          rx = -0.06 * reactionPulse * motion;
+        } else if (reactionKind === 'rage') {
+          // Stomp-shake leaning into the sand.
+          rx = 0.09 * reactionPulse * motion;
+          x += Math.sin(reactionTime * 38) * 0.04 * reactionPulse * motion;
+        } else {
+          // Awe: rock back on the heels, arms flung high by the animator.
+          rx = -0.13 * reactionPulse * motion;
+          y += 0.05 * reactionPulse * motion;
+        }
+      }
+      imperatorRig.root.position.set(x, y, IMPERATOR_REST.z);
+      imperatorRig.root.rotation.x = rx;
+    }
+
+    // Imperator's holographic ring + box spotlight pulse with the reaction.
+    imperatorHolo.rotation.z +=
+      dt * (reducedMotion ? 0.15 : 0.9) * (1 + reactionPulse * 3.5);
+    imperatorHolo.scale.setScalar(1 + reactionPulse * 0.22);
     imperatorHoloMat.opacity =
-      (imperatorPresent ? 0.7 : 0.4) + Math.sin(elapsed * 2.2) * 0.05 + pulse * 0.12;
+      (imperatorPresent ? 0.7 : 0.4) +
+      Math.sin(elapsed * 2.2) * 0.05 +
+      pulse * 0.12 +
+      reactionPulse * 0.22;
+    boxSpot.intensity =
+      (imperatorPresent ? BOX_SPOT_PRESENT_INTENSITY : BOX_SPOT_ABSENT_INTENSITY) +
+      reactionPulse * BOX_SPOT_REACTION_PULSE;
 
     // Victory ember burst.
     if (burstLife > 0) {
@@ -1956,7 +2350,7 @@ export function buildArenaStadium(
   const setImperatorPresent = (present: boolean): void => {
     if (disposed) return;
     imperatorPresent = present;
-    boxSpot.intensity = present ? 120 : 42;
+    boxSpot.intensity = present ? BOX_SPOT_PRESENT_INTENSITY : BOX_SPOT_ABSENT_INTENSITY;
     imperatorHoloMat.opacity = present ? 0.82 : 0.45;
   };
 
@@ -1985,9 +2379,30 @@ export function buildArenaStadium(
     burstGeometry.attributes.position.needsUpdate = true;
   };
 
+  const triggerImperatorReaction = (kind: ImperatorReaction): void => {
+    if (disposed) return;
+    if (kind !== 'approve' && kind !== 'rage' && kind !== 'awe') return;
+    reactionKind = kind;
+    reactionTime = 0;
+    reactionPulse = 0;
+    imperatorCtrl.setState('attack', {
+      variant: REACTION_VARIANTS[kind],
+      duration: IMPERATOR_REACTION_DURATION,
+      returnTo: 'idle',
+      forceRestart: true,
+    });
+  };
+
   const dispose = (): void => {
     if (disposed) return;
     disposed = true;
+
+    // Animators own (optional) weapon-trail meshes attached under the rigs;
+    // the rigs' own geometries/materials are released by the root traversal
+    // below, so they are not disposed twice here.
+    imperatorCtrl.dispose();
+    guardCtrls[0].dispose();
+    guardCtrls[1].dispose();
 
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
@@ -2031,5 +2446,6 @@ export function buildArenaStadium(
     setImperatorPresent,
     setCrowdFervor,
     triggerVictoryPulse,
+    triggerImperatorReaction,
   };
 }

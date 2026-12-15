@@ -13,6 +13,7 @@ import {
   stepArenaDemand,
 } from './arenaCircuitEngine';
 import { ARENA_BOUT_LEDGER_CAP } from './arenaCareer';
+import { recordArenaSeasonBout, stepArenaSeason } from './arenaSeason';
 import { crowdDemandPayout } from './crowdDemand';
 import { stepFamilyLife } from './familyLifeEngine';
 import { createEmptyLivingWorld, ensureLivingWorld, worldPairKey } from './livingWorld/model';
@@ -3142,6 +3143,20 @@ function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome):
   const combos = finiteOutcomeNumber(outcome.combosTriggered, 0);
   const legacySpectacle = Math.min(100, 30 + combos * 8);
   const boutLabel = outcome.spectatorBout?.category;
+  const opponentRivalId =
+    typeof outcome.arenaOpponent?.rivalId === 'string' && outcome.arenaOpponent.rivalId.trim()
+      ? outcome.arenaOpponent.rivalId
+      : null;
+  const opponentName =
+    typeof outcome.arenaOpponent?.name === 'string' && outcome.arenaOpponent.name.trim()
+      ? outcome.arenaOpponent.name
+      : null;
+  const stipulationId =
+    outcome.arenaStipulation === 'burning_sand' ||
+    outcome.arenaStipulation === 'beast_gate' ||
+    outcome.arenaStipulation === 'no_quarter'
+      ? outcome.arenaStipulation
+      : null;
   const bout: ArenaBoutRecord = {
     cycle: Math.max(0, Math.floor(finiteOutcomeNumber(campaign.cycle, 1))),
     label: boutLabel && boutLabel.length > 0 ? boutLabel : 'gladiator_games',
@@ -3151,9 +3166,12 @@ function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome):
     // The base purse paid, before circuit and crowd-demand bonuses.
     purse: Math.max(0, finiteOutcomeNumber(outcome.dinariiEarned, 0)),
     crowdDemandMet: Boolean(outcome.crowdDemandMet),
+    ...(opponentRivalId ? { opponentRivalId } : {}),
+    ...(opponentName ? { opponentName } : {}),
+    ...(stipulationId ? { stipulationId } : {}),
   };
 
-  return {
+  const settled: CampaignState = {
     ...next,
     dinarii: next.dinarii + (demandPayout?.dinarii ?? 0),
     arenaRecord: {
@@ -3164,6 +3182,10 @@ function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome):
       lastBouts: [bout, ...record.lastBouts].slice(0, ARENA_BOUT_LEDGER_CAP),
     },
   };
+  // Wave 6: the season recorder runs last so it sees the post-circuit,
+  // post-demand campaign, and its stipend / patron purse / season purse add to
+  // (never overwrite) what the base and Wave 3 settlements just paid.
+  return recordArenaSeasonBout(settled, outcome);
 }
 
 /** A finite number from an outcome field, or `fallback`: settlement never stores NaN. */
@@ -3915,8 +3937,10 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
                 stepTavern(
                   stepAuthorityLife(
                     stepFamilyLife(
-                      stepArenaDemand(
-                        stepImperialMissions(stepImperatorTemperament(stepSpouseDynamics(stepInfrastructureThreats(withEnding))))
+                      stepArenaSeason(
+                        stepArenaDemand(
+                          stepImperialMissions(stepImperatorTemperament(stepSpouseDynamics(stepInfrastructureThreats(withEnding))))
+                        )
                       )
                     )
                   )

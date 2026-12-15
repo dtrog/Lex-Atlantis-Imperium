@@ -16,12 +16,14 @@ import type {
   CombatLogEntry,
   CombatState,
   CombatUnit,
+  SpectatorBout,
   SpectacleInterventionEntry,
   SpectacleInterventionKind,
 } from './types';
 import { hashString } from './beastLabEngine';
 import { getImperatorMood } from './imperatorTemperament';
 import { recordRemains } from './undertakerEngine';
+import { ARENA_SHOW_TEAM_BUFF_MS } from './arenaShow';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -107,13 +109,31 @@ export function spectacleDose(
   substance: SpectacleSubstance
 ): SpectacleInterventionResult {
   const bout = combat.spectatorBout;
-  if (!bout) return { campaign, combat, ok: false, message: 'No spectacle fight in progress.' };
+  if (!bout && !combat.arenaShow) {
+    return { campaign, combat, ok: false, message: 'No spectacle fight in progress.' };
+  }
   if (combat.phase === 'victory' || combat.phase === 'defeat') {
     return { campaign, combat, ok: false, message: 'The sand has already settled.' };
   }
-  const fighter = bout.fighter;
+  // House cards have no spectatorBout: the dose goes to the first living house
+  // fighter, preferring the sovereign. Fighter identity is synthetic and does
+  // not touch any household ledger.
+  let fighter: {
+    kind: SpectatorBout['fighter']['kind'] | 'player';
+    id: string;
+    name: string;
+    heirId?: string;
+  };
+  let unit: CombatUnit | undefined;
+  if (bout) {
+    fighter = bout.fighter;
+    unit = combat.units.find((u) => u.faction === 'player');
+  } else {
+    const players = combat.units.filter((u) => u.faction === 'player' && u.hp > 0);
+    unit = players.find((u) => u.id === 'hero') ?? players[0];
+    fighter = { kind: 'player', id: unit?.id ?? '', name: unit?.name ?? 'Your fighter' };
+  }
   const fighterId = fighter.kind === 'madchen' ? (fighter.heirId ?? fighter.id) : fighter.id;
-  const unit = combat.units.find((u) => u.faction === 'player');
   if (!unit) return { campaign, combat, ok: false, message: 'Your fighter is not on the sand.' };
 
   // Pay the cost: tavern stock for alcohol, vice supply for the compounds.
@@ -216,10 +236,13 @@ export function spectacleDose(
     overdosed ? 'warning' : 'combo'
   );
   // A lethal hot dose ends the card immediately — the sand has settled even if
-  // the enemy phase has not run yet.
+  // the enemy phase has not run yet. A live arenaShow instead settles on its
+  // next engine tick (the show finishes, refunds open tickets, and logs it).
   const dosedUnit = nextCombat.units.find((u) => u.id === unit.id);
   const settledCombat: CombatState =
-    dosedUnit && dosedUnit.hp <= 0 ? { ...nextCombat, phase: 'defeat' } : nextCombat;
+    dosedUnit && dosedUnit.hp <= 0 && !combat.arenaShow
+      ? { ...nextCombat, phase: 'defeat' }
+      : nextCombat;
 
   return { campaign: next, combat: settledCombat, ok: true, message: outcomeText };
 }
@@ -231,7 +254,9 @@ export function spectacleSabotage(
   method: SpectacleSabotageMethod
 ): SpectacleInterventionResult {
   const bout = combat.spectatorBout;
-  if (!bout) return { campaign, combat, ok: false, message: 'No spectacle fight in progress.' };
+  if (!bout && !combat.arenaShow) {
+    return { campaign, combat, ok: false, message: 'No spectacle fight in progress.' };
+  }
   if (combat.phase === 'victory' || combat.phase === 'defeat') {
     return { campaign, combat, ok: false, message: 'The sand has already settled.' };
   }
@@ -340,6 +365,24 @@ function withMobBought(combat: CombatState, kind: SpectacleMobKind): CombatState
   return { ...combat, spectacleMobBought: [...bought, kind] };
 }
 
+/**
+ * A live arenaShow also carries the mob's short team boon. The real-time engine
+ * reads it on every fighter update; older turn-based spectacle cards keep their
+ * existing AP/stat behaviour and simply have no arenaShow to stamp.
+ */
+function withArenaTeamBuff(combat: CombatState, kind: SpectacleMobKind): CombatState {
+  const show = combat.arenaShow;
+  if (!show) return combat;
+  const elapsed = Number.isFinite(show.elapsedMs) ? show.elapsedMs : 0;
+  return {
+    ...combat,
+    arenaShow: {
+      ...show,
+      teamBuff: { kind, expiresAtMs: Math.max(0, elapsed) + ARENA_SHOW_TEAM_BUFF_MS },
+    },
+  };
+}
+
 interface UnleashedBeastStats {
   name: string;
   hp: number;
@@ -396,16 +439,38 @@ function pushSpectacleLog(combat: CombatState, text: string, tone: CombatLogEntr
 }
 
 /**
- * The first open tile (sorted by row, then column) that is not orthogonally
- * adjacent to a living player-faction unit. Deterministic; `null` when the sand
- * is full.
+ * Deterministic spawn tile, sorted by row then column.
+ *
+ * Live arenaShow cards fight on a float grid, so their spawn point is chosen
+ * with Euclidean clearances: at least 1.25 grid units from every living player
+ * unit and strictly more than 0.4 from every living enemy. Legacy turn-based
+ * spectacle cards keep the old tile-occupancy / Manhattan rule.
  */
 function beastSpawnTile(combat: CombatState): { x: number; y: number } | null {
+  const tiles = [...combat.tiles].sort((a, b) => a.y - b.y || a.x - b.x);
+  if (combat.arenaShow) {
+    const num = (value: number): number => (Number.isFinite(value) ? value : 0);
+    const players = combat.units.filter((unit) => unit.faction === 'player' && unit.hp > 0);
+    const enemies = combat.units.filter((unit) => unit.faction === 'enemy' && unit.hp > 0);
+    for (const tile of tiles) {
+      const tx = num(tile.x);
+      const ty = num(tile.y);
+      const tooCloseToPlayers = players.some(
+        (player) => Math.hypot(num(player.x) - tx, num(player.y) - ty) < 1.25
+      );
+      if (tooCloseToPlayers) continue;
+      const tooCloseToEnemies = enemies.some(
+        (enemy) => Math.hypot(num(enemy.x) - tx, num(enemy.y) - ty) <= 0.4
+      );
+      if (tooCloseToEnemies) continue;
+      return { x: tile.x, y: tile.y };
+    }
+    return null;
+  }
   const occupied = new Set(
     combat.units.filter((unit) => unit.hp > 0).map((unit) => `${unit.x},${unit.y}`)
   );
   const players = combat.units.filter((unit) => unit.faction === 'player' && unit.hp > 0);
-  const tiles = [...combat.tiles].sort((a, b) => a.y - b.y || a.x - b.x);
   for (const tile of tiles) {
     if (occupied.has(`${tile.x},${tile.y}`)) continue;
     const adjacentToPlayer = players.some(
@@ -450,7 +515,7 @@ export function spectacleInterventionAvailable(
 
   const deny = (reason: string) => ({ available: false, reason, cost });
 
-  if (!combat.spectatorBout) return deny('No spectacle fight in progress.');
+  if (!combat.spectatorBout && !combat.arenaShow) return deny('No spectacle fight in progress.');
   if (isTerminalPhase(combat)) return deny('The sand has already settled.');
 
   switch (kind) {
@@ -509,7 +574,7 @@ export function spectacleUnleashBeast(
   combat: CombatState,
   beast: SpectacleBeast
 ): SpectacleInterventionResult {
-  if (!combat.spectatorBout) {
+  if (!combat.spectatorBout && !combat.arenaShow) {
     return { campaign, combat, ok: false, message: 'No spectacle fight in progress.' };
   }
   if (isTerminalPhase(combat)) {
@@ -597,7 +662,7 @@ export function spectacleBuyMob(
   combat: CombatState,
   kind: SpectacleMobKind
 ): SpectacleInterventionResult {
-  if (!combat.spectatorBout) {
+  if (!combat.spectatorBout && !combat.arenaShow) {
     return { campaign, combat, ok: false, message: 'No spectacle fight in progress.' };
   }
   if (isTerminalPhase(combat)) {
@@ -642,7 +707,7 @@ export function spectacleBuyMob(
       units: combat.units.map((unit) => (unit.id === target.id ? { ...unit, ap } : unit)),
     };
     const nextCombat = pushSpectacleLog(
-      withMobBought(combatWithAp, kind),
+      withArenaTeamBuff(withMobBought(combatWithAp, kind), kind),
       outcomeText,
       'combo',
       `${MOB_LOG_PREFIX}chant`
@@ -651,7 +716,7 @@ export function spectacleBuyMob(
   }
 
   const nextCombat = pushSpectacleLog(
-    withMobBought(combat, kind),
+    withArenaTeamBuff(withMobBought(combat, kind), kind),
     outcomeText,
     'victory',
     `${MOB_LOG_PREFIX}laurels`
@@ -674,7 +739,7 @@ export function spectacleVerdict(
   combat: CombatState,
   choice: 'spare' | 'slay'
 ): SpectacleInterventionResult {
-  if (!combat.spectatorBout) {
+  if (!combat.spectatorBout && !combat.arenaShow) {
     return { campaign, combat, ok: false, message: 'No spectacle fight in progress.' };
   }
   if (combat.phase !== 'victory') {

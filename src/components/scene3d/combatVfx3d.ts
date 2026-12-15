@@ -43,6 +43,9 @@ const DUST_MIN_COUNT = 6;
 const DUST_MAX_COUNT = 12;
 const BLOOD_MIN_COUNT = 8;
 const BLOOD_MAX_COUNT = 16;
+/** Persistent blood decals live outside the timed VFX pool and never expire. */
+const BLOOD_POOL_MAX_COUNT = 16;
+const BLOOD_POOL_FALLBACK_COLOR = 0x5a0d16;
 
 const DUST_COLOR = 0xd8c39a;
 const BLOOD_COLOR = 0x8f2430;
@@ -133,6 +136,13 @@ export interface BloodMistOptions {
   power?: number;
 }
 
+export interface BloodPoolOptions {
+  /** World position on the sand. The pool renders just above this y. */
+  position: Vec3Input;
+  /** 0.2..4 — pool diameter in world units (default 1). */
+  scale?: number;
+}
+
 export interface HoloGlyphPulseOptions {
   position: Vec3Input;
   /** Overrides the default cyan rune/ring tint. */
@@ -142,8 +152,18 @@ export interface HoloGlyphPulseOptions {
 export interface VfxManagerStats {
   activeCount: number;
   activeByType: Record<VfxKind, number>;
+  /** Persistent blood decals (not part of activeCount / activeByType). */
+  bloodPoolCount: number;
   disposedResources: number;
   isDisposed: boolean;
+}
+
+/** Persistent blood-pool decal (not an ActiveVfxEntry: it never expires). */
+interface BloodPoolEntry {
+  mesh: THREE.Mesh;
+  geometry: THREE.BufferGeometry;
+  material: THREE.MeshBasicMaterial;
+  texture: THREE.Texture | null;
 }
 
 interface ActiveVfxBase {
@@ -359,6 +379,72 @@ function buildCanvasCalloutTexture(
   return texture;
 }
 
+function seededUnit(seed: number): () => number {
+  let state = (Math.floor(Number.isFinite(seed) ? seed : 0) >>> 0) || 1;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+/**
+ * Deterministic blood-splat alpha texture for one persistent pool. Returns
+ * null outside a DOM or when the 2D context throws/returns null so the pool
+ * falls back to a flat dark-red irregular disc.
+ */
+function buildBloodPoolTexture(variant: number): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const rand = seededUnit(variant * 7919 + 0x51a7);
+    ctx.clearRect(0, 0, 128, 128);
+
+    // Central pool: layered radial blotches, never pure red (reads as blood
+    // on sun-baked sand rather than neon).
+    const cx = 60 + rand() * 8;
+    const cy = 62 + rand() * 6;
+    const mainR = 30 + rand() * 10;
+    const core = ctx.createRadialGradient(cx, cy, 2, cx, cy, mainR);
+    core.addColorStop(0, 'rgba(104, 12, 22, 0.96)');
+    core.addColorStop(0.55, 'rgba(88, 10, 19, 0.9)');
+    core.addColorStop(0.86, 'rgba(72, 8, 15, 0.55)');
+    core.addColorStop(1, 'rgba(60, 6, 13, 0)');
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, mainR * (0.92 + rand() * 0.2), mainR * (0.8 + rand() * 0.2), rand() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Satellite spatters and a few darker pooled centres.
+    const satellites = 5 + Math.floor(rand() * 5);
+    for (let i = 0; i < satellites; i += 1) {
+      const angle = rand() * Math.PI * 2;
+      const dist = mainR * (0.55 + rand() * 0.95);
+      const radius = 2 + rand() * (4 + mainR * 0.16);
+      const sx = cx + Math.cos(angle) * dist;
+      const sy = cy + Math.sin(angle) * dist;
+      const blot = ctx.createRadialGradient(sx, sy, 0, sx, sy, radius);
+      blot.addColorStop(0, 'rgba(96, 11, 20, 0.92)');
+      blot.addColorStop(0.7, 'rgba(78, 8, 16, 0.8)');
+      blot.addColorStop(1, 'rgba(64, 6, 13, 0)');
+      ctx.fillStyle = blot;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, radius * (0.8 + rand() * 0.5), radius * (0.65 + rand() * 0.5), rand() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.needsUpdate = true;
+    return texture;
+  } catch {
+    return null;
+  }
+}
+
 function buildSoftPuffTexture(): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
@@ -454,6 +540,8 @@ export class CombatVfxManager {
   private readonly trackedGeometries = new Set<THREE.BufferGeometry>();
   private readonly trackedMaterials = new Set<THREE.Material>();
   private readonly trackedTextures = new Set<THREE.Texture>();
+  private readonly bloodPools: BloodPoolEntry[] = [];
+  private bloodPoolSequence = 0;
 
   // Pre-allocated scratch vectors & pending impact buffer (zero per-frame heap allocations)
   private readonly scratchVecA = new THREE.Vector3();
@@ -534,6 +622,93 @@ export class CombatVfxManager {
     }
     this.activeEffects.push(entry);
     this.scene.add(entry.object);
+  }
+
+  private disposeBloodPool(pool: BloodPoolEntry): void {
+    this.scene.remove(pool.mesh);
+    pool.geometry.dispose();
+    this.disposedResources++;
+    pool.material.dispose();
+    this.disposedResources++;
+    if (pool.texture) {
+      pool.texture.dispose();
+      this.disposedResources++;
+    }
+  }
+
+  /**
+   * Persistent flat blood decal on the sand. Pools are kept in their own
+   * 16-entry ring (oldest recycled first) and are untouched by the timed-VFX
+   * cap and update loop. Deterministic per-spawn-index shape/rotation/texture
+   * variation keeps repeated pools from reading as identical stamps.
+   */
+  spawnBloodPool(opts: BloodPoolOptions): void {
+    if (this.disposed) return;
+    const position = assignVec3(this.scratchVecA, opts.position);
+    const scale = clampOr(opts.scale, 1, 0.2, 4);
+
+    while (this.bloodPools.length >= BLOOD_POOL_MAX_COUNT) {
+      const oldest = this.bloodPools.shift();
+      if (oldest) this.disposeBloodPool(oldest);
+    }
+
+    const index = this.bloodPoolSequence++;
+    const rand = seededUnit(index * 2654435761 + 0x9e3779b9);
+
+    const geometry = new THREE.CircleGeometry(0.5, 18);
+    // Irregular outline: deterministic harmonic distortion by pool index.
+    const phaseA = rand() * Math.PI * 2;
+    const phaseB = rand() * Math.PI * 2;
+    const phaseC = rand() * Math.PI * 2;
+    const posAttr = geometry.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 1; i < posAttr.count; i += 1) {
+      const x = posAttr.getX(i);
+      const y = posAttr.getY(i);
+      const angle = Math.atan2(y, x);
+      const radiusScale =
+        1 +
+        Math.sin(angle * 3 + phaseA) * 0.16 +
+        Math.sin(angle * 5 + phaseB) * 0.09 +
+        Math.sin(angle * 7 + phaseC) * 0.045;
+      posAttr.setXY(i, x * radiusScale, y * radiusScale);
+    }
+    posAttr.needsUpdate = true;
+    geometry.computeBoundingSphere();
+
+    const texture = buildBloodPoolTexture(index);
+    const material = new THREE.MeshBasicMaterial({
+      color: texture ? 0xffffff : BLOOD_POOL_FALLBACK_COLOR,
+      map: texture,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.NormalBlending,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+      side: THREE.DoubleSide,
+    });
+
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = 'vfx_blood_pool';
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.rotation.z = rand() * Math.PI * 2;
+    mesh.position.set(
+      position.x,
+      position.y + 0.02 + (index % 4) * 0.0008,
+      position.z,
+    );
+    const stretch = 0.86 + rand() * 0.28;
+    mesh.scale.set(scale * stretch, scale * (1.9 - stretch), 1);
+    mesh.renderOrder = 2;
+    this.scene.add(mesh);
+
+    this.bloodPools.push({ mesh, geometry, material, texture });
+  }
+
+  /** Number of live persistent blood pools (capped at 16). */
+  getBloodPoolCount(): number {
+    return this.bloodPools.length;
   }
 
   spawnSlashArc(opts: SlashArcOptions): void {
@@ -1444,6 +1619,7 @@ export class CombatVfxManager {
     return {
       activeCount: this.activeEffects.length,
       activeByType,
+      bloodPoolCount: this.bloodPools.length,
       disposedResources: this.disposedResources,
       isDisposed: this.disposed,
     };
@@ -1456,6 +1632,11 @@ export class CombatVfxManager {
     while (this.activeEffects.length > 0) {
       const entry = this.activeEffects.pop();
       if (entry) this.disposeEntry(entry);
+    }
+
+    while (this.bloodPools.length > 0) {
+      const pool = this.bloodPools.pop();
+      if (pool) this.disposeBloodPool(pool);
     }
 
     for (const geo of this.trackedGeometries) {

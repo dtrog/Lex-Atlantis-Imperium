@@ -737,3 +737,158 @@ test('completed defeat pose across all 26 archetypes stays visibly collapsed and
     rig.dispose();
   }
 });
+
+test('CombatVfxManager blood pools: persistent flat decals, deterministic variation, cap 16 recycling, NaN safety and disposal', () => {
+  // ------------------------------------------------------------------
+  // Spawn, appearance and persistence outside the timed-VFX pool.
+  // ------------------------------------------------------------------
+  const scene = new THREE.Scene();
+  const vfx = new CombatVfxManager(scene, { maxActive: 2 });
+
+  vfx.spawnBloodPool({ position: [1.5, 0, -2], scale: 1.2 });
+  vfx.spawnBloodPool({ position: new THREE.Vector3(-3, 0, 4), scale: 0.8 });
+  assert.equal(vfx.getBloodPoolCount(), 2);
+  assert.equal(vfx.getStats().bloodPoolCount, 2);
+  assert.equal(vfx.getActiveCount(), 0, 'blood pools must not occupy timed effects');
+
+  const pools = scene.children.filter((c) => c.name === 'vfx_blood_pool');
+  assert.equal(pools.length, 2);
+  for (const pool of pools) {
+    assert.ok(pool instanceof THREE.Mesh);
+    const mesh = pool as THREE.Mesh;
+    const material = mesh.material as THREE.MeshBasicMaterial;
+    assert.equal(mesh.geometry instanceof THREE.BufferGeometry, true);
+    assert.ok(Number.isFinite(mesh.position.x) && Number.isFinite(mesh.position.z));
+    assert.ok(Math.abs(mesh.rotation.x - -Math.PI / 2) < 1e-6, 'pool lies flat on the sand');
+    assert.ok(mesh.position.y > 0 && mesh.position.y < 0.1, 'pool sits just above the sand');
+    assert.equal(material.transparent, true);
+    assert.equal(material.depthWrite, false);
+    assert.equal(material.polygonOffset, true);
+    assert.ok(material.polygonOffsetFactor < 0);
+    assert.equal(material.blending, THREE.NormalBlending);
+    assert.equal(material.map, null, 'headless/no-canvas fallback has no texture');
+    assert.equal(material.color.getHex(), 0x5a0d16, 'headless fallback is flat dark red');
+    // Deterministic irregular outline (not a perfect circle): rim radii vary.
+    const posAttr = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const radii = new Set<string>();
+    for (let i = 1; i < posAttr.count; i++) {
+      radii.add(Math.hypot(posAttr.getX(i), posAttr.getY(i)).toFixed(4));
+    }
+    assert.ok(radii.size > 3, 'pool outline should be an irregular blood splat');
+    // Every vertex must stay finite.
+    for (let i = 0; i < posAttr.count; i++) {
+      assert.ok(Number.isFinite(posAttr.getX(i)) && Number.isFinite(posAttr.getY(i)));
+    }
+  }
+  const firstMesh = pools[0] as THREE.Mesh;
+
+  // A flood of timed VFX beyond maxActive, then drain everything: the pools stay.
+  for (let i = 0; i < 6; i++) {
+    vfx.spawnSlashArc({ origin: [i, 1, 0], duration: 0.1 });
+  }
+  for (let i = 0; i < 30; i++) vfx.update(0.05);
+  assert.equal(vfx.getActiveCount(), 0);
+  assert.equal(vfx.getBloodPoolCount(), 2, 'pools survive timed VFX expiry and pool pressure');
+  assert.equal(scene.children.length, 2);
+  assert.ok(scene.children.includes(firstMesh));
+
+  // ------------------------------------------------------------------
+  // Deterministic variation by spawn index: same index => same shape/orientation.
+  // ------------------------------------------------------------------
+  const sceneA = new THREE.Scene();
+  const sceneB = new THREE.Scene();
+  const vfxA = new CombatVfxManager(sceneA);
+  const vfxB = new CombatVfxManager(sceneB);
+  for (const manager of [vfxA, vfxB]) {
+    for (let i = 0; i < 4; i++) manager.spawnBloodPool({ position: [i, 0, 0], scale: 1 });
+  }
+  const meshesA = sceneA.children.filter((c) => c.name === 'vfx_blood_pool') as THREE.Mesh[];
+  const meshesB = sceneB.children.filter((c) => c.name === 'vfx_blood_pool') as THREE.Mesh[];
+  assert.equal(meshesA.length, 4);
+  const signatures = new Set<string>();
+  for (let i = 0; i < 4; i++) {
+    const a = meshesA[i];
+    const b = meshesB[i];
+    assert.deepEqual(
+      Array.from((a.geometry.getAttribute('position') as THREE.BufferAttribute).array),
+      Array.from((b.geometry.getAttribute('position') as THREE.BufferAttribute).array),
+      'pool shape must be deterministic by spawn index',
+    );
+    assert.ok(Math.abs(a.rotation.z - b.rotation.z) < 1e-9, 'pool rotation deterministic');
+    assert.ok(Math.abs(a.scale.x - b.scale.x) < 1e-9 && Math.abs(a.scale.y - b.scale.y) < 1e-9);
+    signatures.add(`${a.scale.x.toFixed(3)}:${a.scale.y.toFixed(3)}`);
+  }
+  assert.ok(signatures.size > 1, 'variation should differ between pool indices');
+  vfxA.dispose();
+  vfxB.dispose();
+  vfx.dispose();
+
+  // ------------------------------------------------------------------
+  // Cap at 16, oldest recycled first; disposed resources counted.
+  // ------------------------------------------------------------------
+  const capScene = new THREE.Scene();
+  const capVfx = new CombatVfxManager(capScene);
+  for (let i = 0; i < 16; i++) {
+    capVfx.spawnBloodPool({ position: [i, 0, 0], scale: 1 });
+  }
+  assert.equal(capVfx.getBloodPoolCount(), 16);
+  const disposedAtCap = capVfx.getStats().disposedResources;
+  for (let i = 16; i < 20; i++) {
+    capVfx.spawnBloodPool({ position: [i, 0, 0], scale: 1 });
+  }
+  assert.equal(capVfx.getBloodPoolCount(), 16, 'blood pool cap is 16');
+  assert.equal(capScene.children.length, 16);
+  assert.ok(capVfx.getStats().disposedResources > disposedAtCap, 'recycled pool resources are disposed');
+  const xs = capScene.children.map((c) => c.position.x).sort((a, b) => a - b);
+  assert.deepEqual(xs, Array.from({ length: 16 }, (_, i) => i + 4), 'oldest four pools recycled');
+
+  // ------------------------------------------------------------------
+  // NaN / Infinity / out-of-range options never throw or produce NaN.
+  // ------------------------------------------------------------------
+  capVfx.spawnBloodPool({
+    position: [Number.NaN, 0, Number.POSITIVE_INFINITY],
+    scale: Number.NaN,
+  });
+  capVfx.spawnBloodPool({ position: [0, Number.NaN, 0], scale: Number.POSITIVE_INFINITY });
+  capVfx.spawnBloodPool({ position: [2, 0, 2], scale: -50 });
+  for (const child of capScene.children) {
+    assertAllTransformsFinite(child, 'blood pool NaN options');
+    const m = child as THREE.Mesh;
+    assert.ok(Number.isFinite(m.position.x) && Number.isFinite(m.position.y) && Number.isFinite(m.position.z));
+    assert.ok(Number.isFinite(m.scale.x) && m.scale.x > 0 && m.scale.y > 0);
+  }
+
+  // ------------------------------------------------------------------
+  // dispose() clears pools and is idempotent / post-dispose safe.
+  // ------------------------------------------------------------------
+  const doomed = capScene.children.find((c) => c.name === 'vfx_blood_pool') as THREE.Mesh;
+  let geometryDisposed = 0;
+  let materialDisposed = 0;
+  const originalGeoDispose = doomed.geometry.dispose.bind(doomed.geometry);
+  doomed.geometry.dispose = () => {
+    geometryDisposed++;
+    originalGeoDispose();
+  };
+  const doomedMaterial = doomed.material as THREE.MeshBasicMaterial;
+  const originalMatDispose = doomedMaterial.dispose.bind(doomedMaterial);
+  doomedMaterial.dispose = () => {
+    materialDisposed++;
+    originalMatDispose();
+  };
+  const sceneChildrenBeforeDispose = capScene.children.length;
+
+  capVfx.dispose();
+  capVfx.dispose();
+  assert.equal(capVfx.getBloodPoolCount(), 0);
+  assert.equal(capVfx.getStats().bloodPoolCount, 0);
+  assert.equal(capVfx.getStats().isDisposed, true);
+  assert.equal(capScene.children.length, 0, 'all pools removed from the scene on dispose');
+  assert.ok(sceneChildrenBeforeDispose > 0);
+  assert.equal(geometryDisposed, 1, 'pool geometry disposed');
+  assert.equal(materialDisposed, 1, 'pool material disposed');
+
+  capVfx.spawnBloodPool({ position: [0, 0, 0], scale: 1 });
+  capVfx.update(0.016);
+  assert.equal(capVfx.getBloodPoolCount(), 0, 'spawning after dispose is ignored');
+  assert.equal(capScene.children.length, 0);
+});

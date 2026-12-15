@@ -20,6 +20,10 @@ import {
   detectSoftwareWebGL,
   prefersReducedMotion,
 } from './scene3d';
+// Wave 9 — the shared Imperial-box camera anchors. Imported straight from the
+// environment module (not the barrel) so the PiP camera and the Imperator /
+// Crowd presets can never drift apart.
+import { ARENA_CAMERA_ANCHORS } from './scene3d/arenaEnvironment';
 import { AI_COMPANIONS, COMBAT_ABILITIES } from '../game/data';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { beastAppearance } from '../game/beastLabEngine';
@@ -32,7 +36,9 @@ import {
   manhattan,
 } from '../game/combatEngine';
 import type {
+  ArenaShowPlanId,
   ArenaBetKind,
+  ArenaShowHazard,
   BoutNarrativeInput,
   CampaignState,
   CombatAbility,
@@ -55,12 +61,30 @@ import {
   spectacleInterventionAvailable,
   spectacleMobBought,
 } from '../game/spectacleInterventions';
-import { WAGER_LIMITS, computeWagerOdds } from '../game/arenaWager';
+import {
+  WAGER_LIMITS,
+  computeWagerOdds,
+  projectArenaWagerResult,
+  quoteArenaWager,
+} from '../game/arenaWager';
 import { normalizeArenaRecord } from '../game/arenaCircuitEngine';
 import { arenaTitle, nextArenaMilestone, recentBouts } from '../game/arenaCareer';
 import { crowdDemandPayout, evaluateCrowdDemand } from '../game/crowdDemand';
 import { challengeStakeLabel, challengeTargetLabel } from '../game/championCourt';
+import { arenaStipulationById } from '../game/arenaStipulations';
 import { worldDispatchById } from '../game/livingWorld/model';
+import {
+  ARENA_SHOW_LIVE_BET_OPEN_CAP,
+  ARENA_SHOW_LIVE_BET_STAKES,
+  ARENA_SHOW_MOMENTUM_GAIN,
+  ARENA_SHOW_PLANS,
+  ARENA_SHOW_STEP_MS,
+  ARENA_SHOW_SURGE,
+  arenaShowMomentumOf,
+  arenaShowPlanOf,
+  liveBookOdds,
+} from '../game/arenaShow';
+import { arenaAudio } from '../game/arenaAudio';
 
 export interface CombatArena3DProps {
   combat: CombatState;
@@ -87,6 +111,14 @@ export interface CombatArena3DProps {
   onSpectacleVerdict?: (choice: 'spare' | 'slay') => void;
   /** The sovereign's pre-fight wager (Wave 2). Optional: absent means the purse stays shut. */
   onPlaceWager?: (kind: ArenaBetKind, amount: number) => void;
+  /** Wave 7 — advance the real-time show by one or more fixed steps (rAF accumulator). */
+  onArenaShowTick?: (dtMs: number) => void;
+  /** Wave 7 — stake on the next fighter to fall in the live book. */
+  onPlaceArenaShowLiveBet?: (side: 'house' | 'enemy', amount: number) => void;
+  /** Wave 8 — choose how the house auto-fights before the first fall. */
+  onSetArenaShowPlan?: (plan: ArenaShowPlanId) => void;
+  /** Incremented by App whenever a saved payload is loaded into this mounted arena. */
+  loadEpoch?: number;
 }
 
 interface ArenaActor {
@@ -101,7 +133,14 @@ interface ArenaActor {
   defeatedAt?: number;
 }
 
-type CameraPreset = 'tactical' | 'close' | 'overhead' | 'cinematic';
+type CameraPreset =
+  | 'action'
+  | 'tactical'
+  | 'close'
+  | 'imperator'
+  | 'crowd'
+  | 'overhead'
+  | 'cinematic';
 
 /** Deferred battle beat driven from the render loop (never a bare setTimeout). */
 interface PendingBattleFx {
@@ -117,6 +156,8 @@ interface SceneCtx {
   tileOverlays: Map<string, THREE.Mesh>;
   tilePickables: THREE.Object3D[];
   camera: THREE.PerspectiveCamera;
+  /** Wave 9 — second viewport (Imperial Box PiP) sharing the same scene. */
+  insetCamera: THREE.PerspectiveCamera;
   controls: OrbitControls;
   renderer: THREE.WebGLRenderer;
   container: HTMLDivElement;
@@ -128,6 +169,9 @@ interface SceneCtx {
   builtTilesSig: string;
   spectacle: boolean;
   stadium: ArenaStadiumHandle;
+  /** Wave 7 — glowing burning-oil hazards owned by the real-time show. */
+  hazardGroup: THREE.Group;
+  hazardSig: string;
   /** Seconds since mount, mirrored from the render clock for deferred beats. */
   elapsed: number;
   pendingFx: PendingBattleFx[];
@@ -163,6 +207,14 @@ const CAMERA_FRAMINGS: Record<
     position: [0, 9.6, 17.6],
     target: [0, 2.6, -1.2],
   },
+  // Wave 7 action camera: the default real-time show framing. Close enough to
+  // read weapons, shields, armor and nameplates across the whole 5×4 sand,
+  // while the cavea, banners and eclipse still fill the frame behind it.
+  action: {
+    fov: 46,
+    position: [0, 4.6, 9.4],
+    target: [0, 1.15, 0.25],
+  },
   overhead: {
     fov: 46,
     position: [0, 17.6, 5.2],
@@ -176,6 +228,19 @@ const CAMERA_FRAMINGS: Record<
     position: [0, 7.0, 16.0],
     target: [0, 5.8, -2.2],
   },
+  // Wave 9 — dedicated show shots. Imperator is the Imperial box + its
+  // figures/tiers; the PiP inset reuses this same transform. Crowd is a
+  // seat-level look across the cavea toward the far tiers and the box.
+  imperator: {
+    fov: ARENA_CAMERA_ANCHORS.imperator.fov,
+    position: ARENA_CAMERA_ANCHORS.imperator.position,
+    target: ARENA_CAMERA_ANCHORS.imperator.target,
+  },
+  crowd: {
+    fov: ARENA_CAMERA_ANCHORS.crowd.fov,
+    position: ARENA_CAMERA_ANCHORS.crowd.position,
+    target: ARENA_CAMERA_ANCHORS.crowd.target,
+  },
 };
 
 const CLOSE_FOV = 42;
@@ -183,29 +248,34 @@ const CLOSE_FOV = 42;
 /** The finisher hold: 1.2 s of held breath, skipped under reduced motion / software GL. */
 const FINISHER_HOLD_MS = 1200;
 /** Spectacle prefs live in localStorage only — never in the campaign save. */
-const ARENA_PREFS_KEY = 'lex_atlantis_arena_prefs_v1';
+const ARENA_PREFS_KEY = 'lex_atlantis_arena_prefs_v2';
 
 interface ArenaPrefs {
-  paused: boolean;
   speed: 1 | 2;
   preset: CameraPreset;
 }
 
 function readArenaPrefs(fallbackPreset: CameraPreset): ArenaPrefs {
-  const fallback: ArenaPrefs = { paused: false, speed: 1, preset: fallbackPreset };
+  const fallback: ArenaPrefs = { speed: 1, preset: fallbackPreset };
   try {
     if (typeof window === 'undefined' || !window.localStorage) return fallback;
     const raw = window.localStorage.getItem(ARENA_PREFS_KEY);
     if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as Partial<ArenaPrefs>;
+    // Old builds also wrote `paused`. It is deliberately ignored: pause is
+    // per-bout UI state, never restored from storage, so every new bout
+    // starts live instead of silently stalling on the first turn.
+    const parsed = JSON.parse(raw) as Partial<ArenaPrefs> & { paused?: boolean };
     const preset =
+      parsed.preset === 'action' ||
       parsed.preset === 'tactical' ||
       parsed.preset === 'close' ||
+      parsed.preset === 'imperator' ||
+      parsed.preset === 'crowd' ||
       parsed.preset === 'overhead' ||
       parsed.preset === 'cinematic'
         ? parsed.preset
         : fallbackPreset;
-    return { paused: parsed.paused === true, speed: parsed.speed === 2 ? 2 : 1, preset };
+    return { speed: parsed.speed === 2 ? 2 : 1, preset };
   } catch {
     return fallback;
   }
@@ -215,18 +285,39 @@ interface CameraPresetBarProps {
   preset: CameraPreset;
   onSelect: (preset: CameraPreset) => void;
   includeCinematic: boolean;
+  /** Wave 9 — arena shows add the Imperator and Crowd full-stage shots. */
+  includeArenaPresets?: boolean;
 }
 
 /** One camera bar used by both headers (the tactical bar and the spectacle bill). */
-const CameraPresetBar: React.FC<CameraPresetBarProps> = ({ preset, onSelect, includeCinematic }) => {
-  const presets: Array<[CameraPreset, string]> = [
-    ['tactical', 'Tactical'],
-    ['close', 'Close'],
-    ['overhead', 'Top'],
-    ...(includeCinematic ? ([['cinematic', 'Cinematic']] as Array<[CameraPreset, string]>) : []),
-  ];
+const CameraPresetBar: React.FC<CameraPresetBarProps> = ({
+  preset,
+  onSelect,
+  includeCinematic,
+  includeArenaPresets = false,
+}) => {
+  const arenaPresets: Array<[CameraPreset, string]> = includeArenaPresets
+    ? [
+        ['imperator', 'Imperator'],
+        ['crowd', 'Crowd'],
+      ]
+    : [];
+  const presets: Array<[CameraPreset, string]> = includeCinematic
+    ? [
+        ['action', 'Action'],
+        ['close', 'Close'],
+        ...arenaPresets,
+        ['overhead', 'Top'],
+        ['cinematic', 'Cinematic'],
+      ]
+    : [
+        ['tactical', 'Tactical'],
+        ['close', 'Close'],
+        ...arenaPresets,
+        ['overhead', 'Top'],
+      ];
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex flex-wrap items-center gap-1">
       {presets.map(([id, label]) => (
         <button
           key={id}
@@ -254,6 +345,19 @@ const BARKER_SPEAKER_CLASS: Record<'praeco' | 'crowd' | 'imperator', string> = {
 };
 
 const signed = (value: number): string => (value >= 0 ? `+${value}` : `${value}`);
+
+/** True on touch-first / coarse-pointer devices (safe in SSR and headless). */
+function isCoarsePointer(): boolean {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches
+    );
+  } catch {
+    return false;
+  }
+}
 
 const getTerrainElevation = (terrain?: TerrainType): number =>
   terrain === 'high_ground' ? 0.28 : 0;
@@ -626,6 +730,68 @@ function buildCombatUnitRig(
   return { rig, isBeast: false };
 }
 
+/**
+ * A readable floating nameplate sprite above an actor. Shared by the enemy and
+ * player-side markers (Wave 7) so heroes, rivals and allies are recognizable in
+ * the bowl, with distinct house/enemy accent colours.
+ */
+function buildNameplate(
+  unitName: string,
+  prefix: string,
+  strokeColor: string,
+  textColor: string,
+): THREE.Sprite {
+  const PLATE_HEIGHT = 64;
+  const FULL_NAME_FONT = 'bold 21px Cinzel, Georgia, serif';
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = PLATE_HEIGHT;
+  const g = canvas.getContext('2d');
+  const cleanName = unitName.split('(')[0].trim();
+  const plateLabel = `${prefix} · ${cleanName}`;
+  let plateWidth = 280;
+  if (g) {
+    // Auto-size the plate to the full unit name instead of truncating it.
+    g.font = FULL_NAME_FONT;
+    let fontSize = 21;
+    let measured = g.measureText(plateLabel).width;
+    while (measured > 430 && fontSize > 15) {
+      fontSize -= 1;
+      g.font = `bold ${fontSize}px Cinzel, Georgia, serif`;
+      measured = g.measureText(plateLabel).width;
+    }
+    plateWidth = Math.max(280, Math.min(480, Math.ceil(measured) + 32));
+    canvas.width = plateWidth;
+    g.fillStyle = 'rgba(12,8,10,0.9)';
+    g.fillRect(0, 0, plateWidth, PLATE_HEIGHT);
+    g.strokeStyle = strokeColor;
+    g.lineWidth = 4;
+    g.strokeRect(3, 3, plateWidth - 6, PLATE_HEIGHT - 6);
+    g.font = `bold ${fontSize}px Cinzel, Georgia, serif`;
+    g.fillStyle = textColor;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(plateLabel, plateWidth / 2, 33);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.minFilter = THREE.LinearFilter;
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      depthTest: false,
+      opacity: 0.92,
+    }),
+  );
+  // Keep the plate clear of the torso/head so weapon silhouettes stay readable.
+  // +0.6 world units reads as roughly 16-20 px at the tactical camera distance.
+  const plateWorldHeight = 0.58;
+  sprite.scale.set(plateWorldHeight * (plateWidth / PLATE_HEIGHT), plateWorldHeight, 1);
+  sprite.position.y = 3.05;
+  sprite.renderOrder = 5;
+  return sprite;
+}
+
 function buildEnemyMarkers(unitName: string): THREE.Object3D[] {
   const markers: THREE.Object3D[] = [];
 
@@ -647,59 +813,12 @@ function buildEnemyMarkers(unitName: string): THREE.Object3D[] {
   ring.renderOrder = 2;
   markers.push(ring);
 
-  const PLATE_HEIGHT = 64;
-  const FULL_NAME_FONT = 'bold 21px Cinzel, Georgia, serif';
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = PLATE_HEIGHT;
-  const g = canvas.getContext('2d');
-  const plateLabel = `ENEMY · ${unitName.split('(')[0].trim()}`;
-  let plateWidth = 280;
-  if (g) {
-    // Auto-size the plate to the full unit name instead of truncating it.
-    g.font = FULL_NAME_FONT;
-    let fontSize = 21;
-    let measured = g.measureText(plateLabel).width;
-    while (measured > 430 && fontSize > 15) {
-      fontSize -= 1;
-      g.font = `bold ${fontSize}px Cinzel, Georgia, serif`;
-      measured = g.measureText(plateLabel).width;
-    }
-    plateWidth = Math.max(280, Math.min(480, Math.ceil(measured) + 32));
-    canvas.width = plateWidth;
-    g.fillStyle = 'rgba(12,8,10,0.9)';
-    g.fillRect(0, 0, plateWidth, PLATE_HEIGHT);
-    g.strokeStyle = '#ff4438';
-    g.lineWidth = 4;
-    g.strokeRect(3, 3, plateWidth - 6, PLATE_HEIGHT - 6);
-    g.font = `bold ${fontSize}px Cinzel, Georgia, serif`;
-    g.fillStyle = '#ff7b6e';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(plateLabel, plateWidth / 2, 33);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.minFilter = THREE.LinearFilter;
-  const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: tex,
-      transparent: true,
-      depthTest: false,
-      opacity: 0.92,
-    }),
-  );
-  // Keep the plate clear of the torso/head so weapon silhouettes stay readable.
-  // +0.6 world units reads as roughly 16-20 px at the tactical camera distance.
-  const plateWorldHeight = 0.58;
-  sprite.scale.set(plateWorldHeight * (plateWidth / PLATE_HEIGHT), plateWorldHeight, 1);
-  sprite.position.y = 3.05;
-  sprite.renderOrder = 5;
-  markers.push(sprite);
+  markers.push(buildNameplate(unitName, 'ENEMY', '#ff4438', '#ff7b6e'));
 
   return markers;
 }
 
-function buildPlayerMarkers(isControllable: boolean): {
+function buildPlayerMarkers(isControllable: boolean, unitName: string): {
   markers: THREE.Object3D[];
   selectionRing: THREE.Mesh;
 } {
@@ -725,6 +844,17 @@ function buildPlayerMarkers(isControllable: boolean): {
   selectionRing.renderOrder = 2;
   markers.push(selectionRing);
 
+  // Wave 7: house-side nameplates mirror the enemy plates so the player's own
+  // fighters — and everyone they sent to the sand — are recognizable in the bowl.
+  markers.push(
+    buildNameplate(
+      unitName,
+      'HOUSE',
+      isControllable ? '#D4A44A' : '#45C4A8',
+      isControllable ? '#F5DBA0' : '#7CE0C9',
+    ),
+  );
+
   return { markers, selectionRing };
 }
 
@@ -744,6 +874,62 @@ function disposeObject3D(obj: THREE.Object3D): void {
     if (Array.isArray(mat)) mat.forEach(disposeMaterial);
     else if (mat) disposeMaterial(mat);
   });
+}
+
+/**
+ * Wave 7 — burning-oil hazards are field-space visuals, not 6×5 tiles: the
+ * real-time engine places them at floating grid coordinates. Rebuild only when
+ * the hazard set itself changes (the 50 ms tick keeps the same hazards).
+ */
+function syncHazardVisuals(ctx: SceneCtx, hazards: readonly ArenaShowHazard[]): void {
+  const sig = hazards
+    .map((h) => `${h.id}:${h.x.toFixed(2)}:${h.y.toFixed(2)}:${h.radius.toFixed(2)}`)
+    .join('|');
+  if (sig === ctx.hazardSig) return;
+  ctx.hazardSig = sig;
+  while (ctx.hazardGroup.children.length > 0) {
+    const child = ctx.hazardGroup.children[0];
+    ctx.hazardGroup.remove(child);
+    disposeObject3D(child);
+  }
+  for (const hazard of hazards) {
+    const radius = Number.isFinite(hazard.radius) ? Math.max(0.1, hazard.radius) : 0.72;
+    const group = new THREE.Group();
+    group.position.copy(gridToWorld(hazard.x, hazard.y));
+    group.userData = { hazardId: hazard.id, kind: hazard.kind };
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(radius, 28),
+      new THREE.MeshStandardMaterial({
+        color: 0x2a1208,
+        emissive: 0xe06d44,
+        emissiveIntensity: 1.05,
+        roughness: 0.45,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.68,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = 0.045;
+    disc.renderOrder = 3;
+    group.add(disc);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(radius, 0.055, 6, 36),
+      new THREE.MeshBasicMaterial({
+        color: 0xff8a3c,
+        transparent: true,
+        opacity: 0.8,
+        depthWrite: false,
+      }),
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.06;
+    ring.renderOrder = 4;
+    group.add(ring);
+    ctx.hazardGroup.add(group);
+  }
 }
 
 function rebuildTiles(ctx: SceneCtx, combat: CombatState): void {
@@ -930,6 +1116,7 @@ function resolvePortraitForUnit(unit: CombatUnit, campaign: CampaignState): stri
 export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   combat,
   campaign,
+  loadEpoch = 0,
   onSelectUnit,
   onSelectAbility,
   onExecuteMove,
@@ -948,6 +1135,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   onSpectacleBuyMob,
   onSpectacleVerdict,
   onPlaceWager,
+  onArenaShowTick,
+  onPlaceArenaShowLiveBet,
+  onSetArenaShowPlan,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<SceneCtx | null>(null);
@@ -957,9 +1147,21 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const staggerTimersRef = useRef<number[]>([]);
   const finisherHoldRef = useRef<number | null>(null);
   const lastFinisherSigRef = useRef<string>('');
+  // Wave 7: latest tick callback + one-shot audio/ledger markers. Refs keep the
+  // rAF loop's effect from being torn down and restarted every time App
+  // re-renders with a new combat object (which happens on every 50 ms step).
+  const onArenaShowTickRef = useRef(onArenaShowTick);
+  onArenaShowTickRef.current = onArenaShowTick;
+  const arenaShowStartedRef = useRef<boolean>(false);
+  const arenaTerminalRef = useRef<string | null>(null);
+  const ledgerCountRef = useRef<number>((spectacleLedger ?? []).length);
+  const prefsPersistReadyRef = useRef<boolean>(false);
+  // Distinguishes pointer-originated focus (mouse/touch) from keyboard focus,
+  // so only Tab-focus pins an inspect-first target (Wave 6).
+  const pointerFocusRef = useRef<boolean>(false);
   const pointerHandlersRef = useRef<{
-    clickEnemy: (id: string) => void;
-    clickTile: (x: number, y: number) => void;
+    clickEnemy: (id: string, options?: { inspectFirst?: boolean }) => void;
+    clickTile: (x: number, y: number, options?: { inspectFirst?: boolean }) => void;
   }>({
     clickEnemy: () => {},
     clickTile: () => {},
@@ -971,17 +1173,40 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   );
   const [moveMode, setMoveMode] = useState<boolean>(false);
   const [hoveredEnemyId, setHoveredEnemyId] = useState<string | null>(null);
+  // Touch/keyboard inspect-first target: pinned by a first selection, cleared
+  // when it dies, when the active unit changes, or once a Strike is committed.
+  const [inspectedEnemyId, setInspectedEnemyId] = useState<string | null>(null);
   const [logExpanded, setLogExpanded] = useState<boolean>(false);
   const [chronicleOpen, setChronicleOpen] = useState<boolean>(false);
   const [holdActive, setHoldActive] = useState<boolean>(false);
   const [finisherBanner, setFinisherBanner] = useState<boolean>(false);
   // Spectacle cards open on the wide cinematic framing; tactical bouts open on
   // the raised board framing. Pause / speed / preset persist in localStorage.
-  const [arenaPrefs, setArenaPrefs] = useState<ArenaPrefs>(() =>
-    readArenaPrefs(combat.spectacle ? 'cinematic' : 'tactical'),
-  );
+  const [arenaPrefs, setArenaPrefs] = useState<ArenaPrefs>(() => {
+    // Wave 7/8: v2 prefs make the closer Action camera the default for a
+    // real-time show; old v1 board-camera prefs are ignored on purpose. A
+    // saved tactical/close preset is normalised before first render so the
+    // framed shot, the camera bar and the Action director always agree.
+    const prefs = readArenaPrefs(
+      combat.arenaShow ? 'action' : combat.spectacle ? 'cinematic' : 'tactical',
+    );
+    if (combat.arenaShow) {
+      if (prefs.preset === 'tactical' || prefs.preset === 'close') {
+        return { ...prefs, preset: 'action' };
+      }
+      return prefs;
+    }
+    // Non-arena battles always open on their own framing; carrying an
+    // Imperator/Crowd/Action preference over would leave the camera bar with
+    // no active button while the scene sits on the tactical default.
+    const nonArenaPreset: CameraPreset = combat.spectacle ? 'cinematic' : 'tactical';
+    return prefs.preset === nonArenaPreset ? prefs : { ...prefs, preset: nonArenaPreset };
+  });
+  // Authoritative pause: local to this bout and never restored from storage.
+  // Only speed/camera ride in `arenaPrefs` (localStorage), so a new bout can
+  // never open silently frozen on the first turn.
+  const [paused, setPaused] = useState<boolean>(false);
   const cameraPreset = arenaPrefs.preset;
-  const paused = arenaPrefs.paused;
   const speed = arenaPrefs.speed;
   const [webglError, setWebglError] = useState<string | null>(null);
   // The title card no longer eats the first exchange: auto-play waits for it,
@@ -991,6 +1216,37 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   );
   // The Purse and the Odds: which market the throne is considering.
   const [wagerKind, setWagerKind] = useState<ArenaBetKind>('win');
+  // Wave 7 — the live book's selection.
+  const [liveBookSide, setLiveBookSide] = useState<'house' | 'enemy'>('house');
+  const [liveBookStake, setLiveBookStake] = useState<number>(() => ARENA_SHOW_LIVE_BET_STAKES[0]);
+  // Wave 9 — the HTML PiP frame mirrors the render loop's 600×240 threshold so
+  // it is never visible when the WebGL inset is not actually drawn.
+  const [insetEligible, setInsetEligible] = useState<boolean>(false);
+
+  const arenaShow = combat.arenaShow;
+  const hasArenaShow = Boolean(arenaShow);
+  const arenaShowLive = Boolean(arenaShow) && combat.phase === 'player' && !arenaShow?.finished;
+  // Wave 8 — Action director camera. Starts armed for a real-time show that
+  // opens on the Action preset; a drag or another preset hands the camera back
+  // to the player until they pick Action again. A ref survives combat ticks.
+  const directorFollowRef = useRef<boolean>(
+    Boolean(combat.arenaShow) && arenaPrefs.preset === 'action',
+  );
+  const arenaShowLiveRef = useRef<boolean>(arenaShowLive);
+  arenaShowLiveRef.current = arenaShowLive;
+  // Read by the (once-mounted) render loop to gate the Imperial Box PiP.
+  const arenaShowActiveRef = useRef<boolean>(hasArenaShow);
+  arenaShowActiveRef.current = hasArenaShow;
+  // Wave 10 — Mob Momentum & Crowd Surge (pure, total and legacy-safe). The
+  // last-seen surge count is initialised from the current engine count so a
+  // mount or a save reload never replays the surge beat.
+  const momentumView = arenaShow ? arenaShowMomentumOf(combat) : null;
+  const surgeCount = momentumView?.surgeCount ?? 0;
+  const surgeCountSeenRef = useRef<number>(surgeCount);
+  // App bumps loadEpoch when a saved combat payload replaces this mounted
+  // show (including an earlier save of the same show). Baseline the surge
+  // count on every load so an already-recorded surge never replays its beat.
+  const surgeLoadSeenRef = useRef<number>(loadEpoch);
 
   // --- The Purse and the Odds (Wave 2) ---------------------------------------
   // The wager dock is only live before the first blow; once combat.arenaWager is
@@ -1004,7 +1260,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const wagerDockOpen =
     combat.missionType === 'gladiator_games' &&
     combat.phase === 'player' &&
-    combat.turn === 1;
+    (arenaShow
+      ? !arenaShow.finished && arenaShow.liveMarket.round === 0
+      : combat.turn === 1);
   const showWagerDock =
     combat.missionType === 'gladiator_games' &&
     (wagerDockOpen || Boolean(combat.arenaWager));
@@ -1045,6 +1303,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const barkerFeed = useMemo(() => barkerLines(narrativeInput), [narrativeInput]);
   const crowd = useMemo(() => deriveCrowd(narrativeInput), [narrativeInput]);
   const crowdView = useMemo(() => crowdVerdict(crowd), [crowd]);
+  const crowdIntensity = useMemo(
+    () => Math.max(0, Math.min(1, stadiumFervor(crowd))),
+    [crowd],
+  );
   const isArenaCard = combat.missionType === 'gladiator_games';
   const challengeDispatch = combat.livingWorldChallengeId
     ? worldDispatchById(campaign, combat.livingWorldChallengeId)
@@ -1070,7 +1332,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const hoveredEnemy = hoveredEnemyId
     ? enemyUnits.find((u) => u.id === hoveredEnemyId)
     : undefined;
-  const previewTarget = hoveredEnemy ?? (enemyUnits.length === 1 ? enemyUnits[0] : undefined);
+  const inspectedEnemy = inspectedEnemyId
+    ? enemyUnits.find((u) => u.id === inspectedEnemyId)
+    : undefined;
+  // Hover (desktop mouse) wins while present; otherwise the pinned touch/
+  // keyboard target; otherwise the historical single-enemy preview fallback.
+  const previewTarget =
+    hoveredEnemy ?? inspectedEnemy ?? (enemyUnits.length === 1 ? enemyUnits[0] : undefined);
+  const previewPinned = Boolean(inspectedEnemy && previewTarget?.id === inspectedEnemy.id);
   const previewAbility =
     selectedAbility ??
     (selectedUnit?.abilityIds[0] ? COMBAT_ABILITIES[selectedUnit.abilityIds[0]] : undefined);
@@ -1085,12 +1354,152 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         )
       : null;
 
+  // A pinned inspect-first target only lives while it is on the sand. The id
+  // signature keeps this effect from running on every unrelated render.
+  const enemyIdSig = enemyUnits.map((u) => u.id).join('|');
+  useEffect(() => {
+    if (inspectedEnemyId === null) return;
+    if (enemyUnits.some((u) => u.id === inspectedEnemyId)) return;
+    setInspectedEnemyId(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inspectedEnemyId, enemyIdSig]);
+
+  // A new active unit invalidates the pinned target (it was previewed with
+  // the old unit's abilities).
+  useEffect(() => {
+    setInspectedEnemyId(null);
+  }, [selectedUnit?.id]);
+
   // Sync local selection when engine resets combat.selectedAbilityId via keyboard 1-4
   useEffect(() => {
     if (combat.selectedAbilityId) {
       setLocalSelectedAbilityId(combat.selectedAbilityId);
     }
   }, [combat.selectedAbilityId]);
+
+  // --- Wave 7: real-time arena show rAF accumulator -------------------------
+  // Only a live show ticks; pause, the 1.2 s intro card and the finisher hold
+  // suspend it exactly like the old turn timers did. Real elapsed time is
+  // scaled by 1×/2× and handed to App ONCE per frame (capped at 2000 ms).
+  // advanceArenaShow substeps 50 ms internally and returns every event from the
+  // whole batch — looping one call per 50 ms step would let React batch the
+  // setState calls and drop earlier batches' `lastActionEvents`.
+  useEffect(() => {
+    if (!arenaShowLive) return;
+    if (paused || holdActive || spectacleIntro) return;
+    if (!onArenaShowTickRef.current) return;
+    let raf = 0;
+    let last = performance.now();
+    let acc = 0;
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const elapsed = Math.max(0, Math.min(250, now - last));
+      last = now;
+      acc += elapsed * speed;
+      if (acc < ARENA_SHOW_STEP_MS) return;
+      const dtMs = Math.min(2000, acc);
+      acc -= dtMs;
+      onArenaShowTickRef.current?.(dtMs);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [arenaShowLive, paused, holdActive, spectacleIntro, speed]);
+
+  // Wave 7 audio: horn + ambience on the first live render of an arena show,
+  // crowd bed scaled from the same meter the HUD shows, and one-shot result
+  // stings when the show ends. Every call is guarded — Web Audio may be absent
+  // in headless browsers and audio must never break the simulation tick.
+  useEffect(() => {
+    if (!arenaShowLive || arenaShowStartedRef.current) return;
+    arenaShowStartedRef.current = true;
+    try {
+      arenaAudio.unlock();
+      arenaAudio.startArenaAmbience(crowdIntensity);
+      arenaAudio.playArenaHorn('start');
+    } catch {
+      // Sound is a nicety.
+    }
+  }, [arenaShowLive, crowdIntensity]);
+
+  useEffect(() => {
+    if (!arenaShowLive) return;
+    try {
+      arenaAudio.setArenaAmbience(crowdIntensity);
+    } catch {
+      // Sound is a nicety.
+    }
+  }, [arenaShowLive, crowdIntensity]);
+
+  useEffect(() => {
+    if (!arenaShow) return;
+    if (combat.phase !== 'victory' && combat.phase !== 'defeat') return;
+    const key = `${combat.phase}|${arenaShow.elapsedMs}`;
+    if (arenaTerminalRef.current === key) return;
+    arenaTerminalRef.current = key;
+    try {
+      arenaAudio.stopArenaAmbience();
+      arenaAudio.playArenaHorn(combat.phase === 'victory' ? 'victory' : 'defeat');
+      arenaAudio.playArenaCrowd(combat.phase === 'victory' ? 'cheer' : 'gasp');
+    } catch {
+      // Sound is a nicety.
+    }
+  }, [arenaShow, combat.phase]);
+
+  // Wave 10 — surge beat: each NEW Crowd Surge (a higher surgeCount while the
+  // show is live) gets exactly one cheer, war horn and Imperator "awe". The
+  // ref is initialised from the current count on mount/reload and always
+  // tracks the latest count; an App save-load (loadEpoch change) rebases it,
+  // so a remount, save-load or lower count never replays the cue; the audio
+  // calls stay guarded like the other cues.
+  useEffect(() => {
+    const loaded = surgeLoadSeenRef.current !== loadEpoch;
+    surgeLoadSeenRef.current = loadEpoch;
+    const prev = surgeCountSeenRef.current;
+    surgeCountSeenRef.current = surgeCount;
+    if (loaded) return;
+    if (surgeCount <= prev || !arenaShowLive) return;
+    try {
+      arenaAudio.playArenaCrowd('cheer');
+      arenaAudio.playArenaCue('war_horn');
+    } catch {
+      // Sound is a nicety.
+    }
+    sceneRef.current?.stadium.triggerImperatorReaction?.('awe');
+  }, [surgeCount, arenaShowLive, loadEpoch]);
+
+  useEffect(
+    () => () => {
+      try {
+        arenaAudio.stopArenaAudio();
+      } catch {
+        // Sound is a nicety.
+      }
+    },
+    [],
+  );
+
+  // Wave 7: intervention sounds follow ledger growth (one cue per new entry).
+  useEffect(() => {
+    const count = (spectacleLedger ?? []).length;
+    if (count > ledgerCountRef.current) {
+      const entry = spectacleLedger?.[count - 1];
+      const kind: 'dose' | 'sabotage' | 'unleash' | 'rally' = !entry
+        ? 'dose'
+        : entry.kind.startsWith('dose')
+          ? 'dose'
+          : entry.kind.startsWith('sabotage')
+            ? 'sabotage'
+            : entry.kind === 'unleash_beast'
+              ? 'unleash'
+              : 'rally';
+      try {
+        arenaAudio.playArenaIntervention(kind);
+      } catch {
+        // Sound is a nicety.
+      }
+    }
+    ledgerCountRef.current = count;
+  }, [spectacleLedger]);
 
   // Spectator engagements resolve themselves: after a short beat on each turn,
   // the engine runs the enemy phase and the retinue's own actions. Spectacles
@@ -1099,6 +1508,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   // The card must still resolve unattended: pause, the intro card and the
   // finisher hold only *delay* the timer, they never cancel it.
   useEffect(() => {
+    // Wave 7: real-time arena shows are driven by the rAF tick, never by the
+    // legacy auto-end-turn timer. Keep the old timer only for legacy cards.
+    if (combat.arenaShow) return;
     if (!combat.spectator || combat.phase !== 'player') return;
     if (paused || holdActive || spectacleIntro) return;
     const beat = Math.round((combat.spectacle ? 1700 : 1900) / speed);
@@ -1119,15 +1531,60 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   ]);
 
   // Persist the show controls (localStorage only — never campaign state).
+  // Pause is intentionally absent: it is per-bout state, not a preference.
   useEffect(() => {
+    // Do not overwrite saved prefs on the very first render with the arena-show
+    // cinematic default; only a later user choice should persist.
+    if (!prefsPersistReadyRef.current) {
+      prefsPersistReadyRef.current = true;
+      return;
+    }
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.setItem(ARENA_PREFS_KEY, JSON.stringify(arenaPrefs));
+        window.localStorage.setItem(
+          ARENA_PREFS_KEY,
+          JSON.stringify({ speed: arenaPrefs.speed, preset: arenaPrefs.preset }),
+        );
       }
     } catch {
       // Storage can be unavailable (private mode); the prefs are a nicety.
     }
   }, [arenaPrefs]);
+
+  // Wave 9 — mirror the PiP render threshold (container ≥ 600 × 240 CSS px) in
+  // React state, and require a ≥768px viewport so the overlay never collides
+  // with the narrow Barker's Box (which moves to the top-right at md). The
+  // render loop reads the same eligibility ref, so pixels and frame agree.
+  const insetEligibleRef = useRef<boolean>(false);
+  useEffect(() => {
+    if (!arenaShow) {
+      insetEligibleRef.current = false;
+      setInsetEligible(false);
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) return;
+    const measure = () => {
+      const next =
+        window.innerWidth >= 768 &&
+        container.clientWidth >= 600 &&
+        container.clientHeight >= 240;
+      insetEligibleRef.current = next;
+      setInsetEligible((prev) => (prev === next ? prev : next));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [hasArenaShow]);
 
   // The finisher hold: a 1.2 s held breath on a processed defeat event. Skipped
   // entirely — no hold, no banner — under reduced motion or software WebGL.
@@ -1212,10 +1669,30 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     const w0 = Math.max(320, container.clientWidth || 640);
     const h0 = Math.max(320, container.clientHeight || 480);
 
-    const initialPreset: Exclude<CameraPreset, 'close'> = combat.spectacle ? 'cinematic' : 'tactical';
+    // Wave 7: real-time shows open on the Action camera (weapons and
+    // nameplates readable) unless the player saved another spectacle framing.
+    const initialPreset: Exclude<CameraPreset, 'close'> = combat.arenaShow
+      ? arenaPrefs.preset === 'close' || arenaPrefs.preset === 'tactical'
+        ? 'action'
+        : arenaPrefs.preset
+      : combat.spectacle
+        ? 'cinematic'
+        : 'tactical';
     const initialFraming = CAMERA_FRAMINGS[initialPreset];
     const camera = new THREE.PerspectiveCamera(initialFraming.fov, w0 / h0, 0.1, 160);
     camera.position.set(...initialFraming.position);
+    // Wave 9 — Imperial Box picture-in-picture camera. Same transform as the
+    // Imperator preset, fixed to the inset frame's aspect. It is never parented
+    // to the scene and has no GPU allocations of its own.
+    const insetCamera = new THREE.PerspectiveCamera(
+      CAMERA_FRAMINGS.imperator.fov,
+      ARENA_CAMERA_ANCHORS.inset.width / ARENA_CAMERA_ANCHORS.inset.height,
+      0.1,
+      160,
+    );
+    insetCamera.name = 'imperial_inset_camera';
+    insetCamera.position.set(...CAMERA_FRAMINGS.imperator.position);
+    insetCamera.lookAt(...CAMERA_FRAMINGS.imperator.target);
 
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w0, h0, false);
@@ -1227,6 +1704,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     renderer.toneMappingExposure = 1.36;
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // The PiP inset renders the same scene a second time each frame. Refresh
+    // the key light's shadow map once in the main pass, then let the inset
+    // reuse it instead of doubling the shadow-map cost.
+    renderer.shadowMap.autoUpdate = false;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
@@ -1239,7 +1720,11 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     controls.dampingFactor = 0.08;
     controls.minDistance = 4.2;
     controls.maxDistance = 34;
-    controls.maxPolarAngle = Math.PI * 0.46;
+    // The Imperator anchor is nearly level (phi ≈ 1.4645 rad); 0.46π would
+    // clamp it to 1.445 and leave the camera lerp chasing an unreachable
+    // target forever. 0.49π keeps the more elevated 3D tier under control
+    // while letting the Imperial Box shot converge.
+    controls.maxPolarAngle = Math.PI * 0.49;
     controls.update();
 
     // Lighting — eclipse palette: cool blue-grey sky fill, a warm sand key
@@ -1273,6 +1758,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
 
     const vfx = new CombatVfxManager(scene, { maxActive: 64 });
     const actors = new Map<string, ArenaActor>();
+    const hazardGroup = new THREE.Group();
+    hazardGroup.name = 'arena_show_hazards';
+    scene.add(hazardGroup);
 
     // The enriched Amphitheatrum is the setting of every bout — tactical
     // skirmishes and spectacle cards alike. The tactical grid overlays the sand.
@@ -1280,7 +1768,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       lowFidelity: isSoftwareGl,
       reducedMotion: prefersReducedMotion(),
       imperatorPresent:
-        Boolean(campaign.imperatorArenaDemand) || (campaign.imperatorWickedness ?? 0) > 35,
+        Boolean(combat.arenaShow) ||
+        Boolean(campaign.imperatorArenaDemand) ||
+        (campaign.imperatorWickedness ?? 0) > 35,
       crowdFervor: combat.spectacle ? 0.85 : 0.45,
     });
 
@@ -1292,6 +1782,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       tileOverlays: new Map(),
       tilePickables: [],
       camera,
+      insetCamera,
       controls,
       renderer,
       container,
@@ -1303,6 +1794,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       builtTilesSig: '',
       spectacle: Boolean(combat.spectacle),
       stadium,
+      hazardGroup,
+      hazardSig: '',
       elapsed: 0,
       pendingFx: [],
       baseFervor: combat.spectacle ? 0.85 : 0.45,
@@ -1322,10 +1815,44 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     let lastRenderEnd = 0;
     let lastRenderDuration = 0;
     const clock = { elapsed: 0 };
+    const renderSizeScratch = new THREE.Vector2();
+    // Software WebGL draws the PiP every third rendered frame; the inset is a
+    // slow, observational shot and this keeps SwiftShader's doubled scene pass
+    // from starving the simulation. Hardware GPUs draw it every frame.
+    let insetSoftGlFrame = 0;
 
     const renderFrame = () => {
       const t0 = performance.now();
+      if (!isSoftwareGl) renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
+      // Wave 9 — Imperial Box PiP drawn into the same canvas after the main
+      // render: a scissored bottom-right viewport (logical CSS px; WebGL's
+      // origin is bottom-left) at the shared 284×152 anchor. Only during
+      // arena shows and only when the stage container clears 600×240. The
+      // full-canvas viewport is restored before returning so OrbitControls,
+      // resize and canvas screenshots keep seeing the main render.
+      if (arenaShowActiveRef.current && insetEligibleRef.current) {
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (w >= 600 && h >= 240) {
+          insetSoftGlFrame += 1;
+          if (!isSoftwareGl || insetSoftGlFrame % 3 === 0) {
+            const insetW = ARENA_CAMERA_ANCHORS.inset.width;
+            const insetH = ARENA_CAMERA_ANCHORS.inset.height;
+            const margin = ARENA_CAMERA_ANCHORS.inset.margin;
+            const x = Math.max(0, w - insetW - margin);
+            const y = Math.max(0, Math.min(h - insetH, margin));
+            renderer.setScissorTest(true);
+            renderer.setViewport(x, y, insetW, insetH);
+            renderer.setScissor(x, y, insetW, insetH);
+            renderer.clearDepth();
+            renderer.render(scene, insetCamera);
+            renderer.setScissorTest(false);
+            renderer.getSize(renderSizeScratch);
+            renderer.setViewport(0, 0, renderSizeScratch.x, renderSizeScratch.y);
+          }
+        }
+      }
       const t1 = performance.now();
       lastRenderEnd = t1;
       lastRenderDuration = t1 - t0;
@@ -1349,11 +1876,19 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       clock.elapsed += dt;
       ctx.elapsed = clock.elapsed;
       const reduced = prefersReducedMotion();
+      // Wave 8 — the Action director keeps easing (more slowly under reduced
+      // motion) while it follows living fighters; preset snaps still finish
+      // immediately under reduced motion.
+      const directorEase = directorFollowRef.current && arenaShowLiveRef.current;
+      const cameraAlpha = reduced
+        ? directorEase
+          ? Math.min(1, dt * 1.8)
+          : 1
+        : Math.min(1, dt * (directorEase ? 3.4 : 5.5));
 
       if (ctx.cameraAnimating) {
-        const alpha = reduced ? 1 : Math.min(1, dt * 5.5);
-        camera.position.lerp(ctx.desiredCamPos, alpha);
-        controls.target.lerp(ctx.desiredTarget, alpha);
+        camera.position.lerp(ctx.desiredCamPos, cameraAlpha);
+        controls.target.lerp(ctx.desiredTarget, cameraAlpha);
         if (
           camera.position.distanceToSquared(ctx.desiredCamPos) < 0.01 &&
           controls.target.distanceToSquared(ctx.desiredTarget) < 0.01
@@ -1362,7 +1897,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         }
       }
       if (Math.abs(camera.fov - ctx.desiredFov) > 0.01) {
-        camera.fov += (ctx.desiredFov - camera.fov) * (reduced ? 1 : Math.min(1, dt * 5.5));
+        camera.fov += (ctx.desiredFov - camera.fov) * cameraAlpha;
         camera.updateProjectionMatrix();
       }
 
@@ -1390,6 +1925,21 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           actor.ctrl.dispose();
           actor.rig.dispose();
           actors.delete(id);
+        }
+      }
+
+      // Wave 7: pulsing burning-oil hazards (subtle; static under reduced motion).
+      for (let i = 0; i < ctx.hazardGroup.children.length; i += 1) {
+        const group = ctx.hazardGroup.children[i];
+        const pulse = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(clock.elapsed * 3.1 + i * 1.7);
+        const disc = group.children[0] as THREE.Mesh | undefined;
+        const ring = group.children[1] as THREE.Mesh | undefined;
+        if (disc) {
+          (disc.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.8 + pulse * 0.6;
+        }
+        if (ring) {
+          (ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + pulse * 0.4;
+          ring.scale.setScalar(1 + pulse * 0.05);
         }
       }
 
@@ -1473,6 +2023,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
 
       const rect = renderer.domElement.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
+      // Touch/pen: the first tap only pins the preview (inspect-first). A
+      // desktop mouse keeps the immediate hover→click attack flow.
+      const inspectFirst = e.pointerType !== 'mouse';
       ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(ndc, camera);
@@ -1489,13 +2042,13 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         const faction = obj?.userData?.faction as string | undefined;
         if (unitId) {
           if (faction === 'enemy') {
-            pointerHandlersRef.current.clickEnemy(unitId);
+            pointerHandlersRef.current.clickEnemy(unitId, { inspectFirst });
             return;
           }
           const tileX = obj?.userData?.tileX as number | undefined;
           const tileY = obj?.userData?.tileY as number | undefined;
           if (typeof tileX === 'number' && typeof tileY === 'number') {
-            pointerHandlersRef.current.clickTile(tileX, tileY);
+            pointerHandlersRef.current.clickTile(tileX, tileY, { inspectFirst });
             return;
           }
         }
@@ -1509,12 +2062,15 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         const tx = obj?.userData?.tileX as number | undefined;
         const ty = obj?.userData?.tileY as number | undefined;
         if (typeof tx === 'number' && typeof ty === 'number') {
-          pointerHandlersRef.current.clickTile(tx, ty);
+          pointerHandlersRef.current.clickTile(tx, ty, { inspectFirst });
         }
       }
     };
 
     const onControlStart = () => {
+      // Wave 8 — a drag is the player taking the camera: the director must
+      // never fight their orbit again until Action is picked afresh.
+      directorFollowRef.current = false;
       ctx.cameraAnimating = false;
     };
 
@@ -1549,10 +2105,19 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         tilesGroup.remove(ch);
         disposeObject3D(ch);
       }
+      while (hazardGroup.children.length > 0) {
+        const ch = hazardGroup.children[0];
+        hazardGroup.remove(ch);
+        disposeObject3D(ch);
+      }
+      scene.remove(hazardGroup);
       vfx.dispose();
       // The stadium owns every geometry/material/texture it created; dispose it
       // before the renderer so nothing is left holding GPU resources.
       stadium.dispose();
+      // Wave 9 — the PiP camera owns no geometries/materials/textures and is
+      // not in the scene graph; dropping the context reference is enough.
+      insetCamera.removeFromParent();
       renderer.dispose();
       if (renderer.domElement.parentElement === container) {
         container.removeChild(renderer.domElement);
@@ -1568,9 +2133,11 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     const stadium = sceneRef.current?.stadium;
     if (!stadium) return;
     stadium.setImperatorPresent(
-      Boolean(campaign.imperatorArenaDemand) || (campaign.imperatorWickedness ?? 0) > 35,
+      Boolean(combat.arenaShow) ||
+        Boolean(campaign.imperatorArenaDemand) ||
+        (campaign.imperatorWickedness ?? 0) > 35,
     );
-  }, [campaign.imperatorArenaDemand, campaign.imperatorWickedness]);
+  }, [campaign.imperatorArenaDemand, campaign.imperatorWickedness, combat.arenaShow]);
 
   useEffect(() => {
     const ctx = sceneRef.current;
@@ -1606,6 +2173,13 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       sceneRef.current?.stadium.triggerVictoryPulse();
     }
   }, [combat.phase]);
+
+  // Wave 7 — burning-oil hazard visuals follow the real-time show's hazard list.
+  useEffect(() => {
+    const ctx = sceneRef.current;
+    if (!ctx) return;
+    syncHazardVisuals(ctx, combat.arenaShow?.hazards ?? []);
+  }, [combat.arenaShow?.hazards]);
 
   // --- Sync 3D Tiles, Actors, Highlights & Visual Events ----------------------
   useEffect(() => {
@@ -1694,7 +2268,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             enemyMarkers.forEach((m) => rig.root.add(m));
             markers.push(...enemyMarkers);
           } else {
-            const pm = buildPlayerMarkers(unit.controller !== 'npc');
+            const pm = buildPlayerMarkers(unit.controller !== 'npc', unit.name);
             pm.markers.forEach((m) => rig.root.add(m));
             markers.push(...pm.markers);
             selectionRing = pm.selectionRing;
@@ -1731,6 +2305,59 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           isSel ? 0xf5dba0 : unit.controller !== 'npc' ? 0xd4a44a : 0x45c4a8,
         );
         actor.selectionRing.scale.setScalar(isSel ? 1.15 : 0.95);
+      }
+    }
+
+    // 4b. Wave 8 — Action director camera. While the show is live and the
+    // player has not taken the orbit controls, aim the side-on Action framing
+    // at the living fighters' centroid. A wider spread pulls the camera back
+    // only mildly. The render loop does the actual lerp, so this can never
+    // snap or jitter. A drag or another preset sets directorFollowRef false;
+    // once the show ends the guard stops the chase and keeps the last framing.
+    if (directorFollowRef.current && arenaShowLive) {
+      const living = combat.units.filter((unit) => unit.hp > 0);
+      if (living.length > 0) {
+        let sumX = 0;
+        let sumZ = 0;
+        for (const unit of living) {
+          const world = gridToWorld(
+            unit.x,
+            unit.y,
+            getTileAt(combat.tiles, unit.x, unit.y)?.terrain,
+          );
+          sumX += world.x;
+          sumZ += world.z;
+        }
+        const centroidX = sumX / living.length;
+        const centroidZ = sumZ / living.length;
+        let spread = 0;
+        for (const unit of living) {
+          const world = gridToWorld(
+            unit.x,
+            unit.y,
+            getTileAt(combat.tiles, unit.x, unit.y)?.terrain,
+          );
+          spread = Math.max(spread, Math.hypot(world.x - centroidX, world.z - centroidZ));
+        }
+        const spreadClamped = Math.max(0, Math.min(6.5, spread));
+        const reducedMotion = prefersReducedMotion();
+        // Reduced motion: coarser, wider and steadier. Quantise the centroid
+        // and ignore tiny drifts so the shot breathes instead of twitching.
+        const goalX = reducedMotion ? Math.round(centroidX * 2) / 2 : centroidX;
+        const goalZ = reducedMotion ? Math.round(centroidZ * 2) / 2 : centroidZ;
+        const goalSpread = reducedMotion ? Math.max(3.2, spreadClamped) : spreadClamped;
+        const followDistance = 8.3 + goalSpread * 0.5; // ~8.3–11.6 world units
+        const followHeight = 4.2 + goalSpread * 0.24; // ~4.2–5.8 world units
+        const planar = Math.sqrt(
+          Math.max(9, followDistance * followDistance - followHeight * followHeight),
+        );
+        const drift = Math.hypot(goalX - ctx.desiredTarget.x, goalZ - ctx.desiredTarget.z);
+        if (!reducedMotion || drift >= 0.25) {
+          ctx.desiredTarget.set(goalX, 1.0, goalZ);
+          ctx.desiredCamPos.set(goalX, followHeight, goalZ + planar);
+          ctx.desiredFov = 45 + goalSpread * 0.55; // modest, ~45–48.6
+        }
+        ctx.cameraAnimating = true;
       }
     }
 
@@ -1794,12 +2421,25 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     if (seq > lastSeqRef.current) {
       lastSeqRef.current = seq;
       const events = combat.lastActionEvents ?? [];
+      // Wave 8 — blood on the sand belongs to the arena (show/spectacle), not
+      // to non-arena tactical missions.
+      const bloodOnSand = Boolean(arenaShow || combat.spectacle);
       const unitById = new Map(combat.units.map((u) => [u.id, u] as const));
       const comboUnits = new Set(
         events.filter((ev) => ev.kind === 'combo').map((ev) => ev.unitId),
       );
+      // Wave 9 — a fall in this visual-event batch outranks the combo flourish;
+      // only real-time arena shows drive the Imperator's reactions.
+      const hasDefeatEvent = events.some((ev) => ev.kind === 'defeat');
       let lastAttackEvent: CombatVisualEvent | null = null;
       const playEvent = (ev: CombatVisualEvent) => {
+        // Wave 7 — one procedural cue per real-time visual event (safe no-op
+        // without Web Audio); the AudioEngine mute is respected inside.
+        try {
+          arenaAudio.playArenaVisualEvent(ev);
+        } catch {
+          // Sound is a nicety.
+        }
         const actor = actors.get(ev.unitId);
         const targetActor = ev.targetUnitId ? actors.get(ev.targetUnitId) : undefined;
         const elem = toVfxElement(ev.element);
@@ -1826,20 +2466,28 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             const ability = ev.abilityId ? COMBAT_ABILITIES[ev.abilityId] : undefined;
             const unit = unitById.get(ev.unitId);
             const targetUnit = ev.targetUnitId ? unitById.get(ev.targetUnitId) : undefined;
+            // Wave 7: real-time attack events carry `isRanged` from the
+            // engine's fighter heuristics (float grid coordinates make the old
+            // Manhattan<=1 guess unreliable). Non-arena turn-based events omit
+            // it and keep the historical heuristic byte-for-byte.
             const isMelee =
-              ev.abilityId === 'beast_maul' ||
-              ev.abilityId === 'beast_pounce' ||
-              ev.abilityId === 'void_stiletto' ||
-              (ev.fromX !== undefined &&
-                ev.fromY !== undefined &&
-                manhattan(ev.fromX, ev.fromY, ev.toX, ev.toY) <= 1 &&
-                ev.abilityId !== 'bolter_shot');
+              ev.isRanged !== undefined
+                ? !ev.isRanged
+                : ev.abilityId === 'beast_maul' ||
+                  ev.abilityId === 'beast_pounce' ||
+                  ev.abilityId === 'void_stiletto' ||
+                  (ev.fromX !== undefined &&
+                    ev.fromY !== undefined &&
+                    manhattan(ev.fromX, ev.fromY, ev.toX, ev.toY) <= 1 &&
+                    ev.abilityId !== 'bolter_shot');
             const isSupport = Boolean(ability?.healsTarget || ability?.grantsShield);
             const relatedHit = events.find(
               (candidate) =>
                 candidate.kind === 'hit' &&
-                candidate.stepIndex === ev.stepIndex &&
-                candidate.unitId === ev.targetUnitId,
+                (ev.strikeId && candidate.strikeId
+                  ? candidate.strikeId === ev.strikeId
+                  : candidate.stepIndex === ev.stepIndex &&
+                    candidate.unitId === ev.targetUnitId),
             );
             const damage = relatedHit?.damage ?? ability?.baseDamage ?? 14;
             const variant = resolveAttackVariant(
@@ -2003,6 +2651,22 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             if (combat.spectacle || ev.defeated) {
               vfx.spawnBloodMist({ position: hitChest, power: hitPower });
             }
+            // Wave 8 — heavy hits leave a smaller persistent pool at the
+            // defender's feet on the sand. The mist above stays unchanged.
+            // Only real strikes (they carry strikeId) leave a heavy-hit pool;
+            // splash and burning-oil ticks must not churn the 16-pool ring.
+            if (
+              bloodOnSand &&
+              Boolean(ev.strikeId) &&
+              !ev.isSplash &&
+              (ev.isAoE || (ev.damage ?? 0) >= 14)
+            ) {
+              const ground = actor ? actor.rig.root.position : tilePos;
+              vfx.spawnBloodPool({
+                position: ctx.dustScratch.set(ground.x, 0.03, ground.z),
+                scale: Math.max(0.4, Math.min(0.72, 0.42 + (ev.damage ?? 14) / 160)),
+              });
+            }
             if (!prefersReducedMotion()) {
               ctx.shakeUntil = ctx.elapsed + 0.12;
               ctx.shakeStrength = Math.max(
@@ -2102,6 +2766,11 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               ctx.shakeUntil = ctx.elapsed + 0.12;
               ctx.shakeStrength = Math.max(ctx.shakeStrength, 0.55);
             }
+            // Wave 9 — the Imperator leans into a combo (awe) — unless the
+            // same batch already settles a fall.
+            if (arenaShow && !hasDefeatEvent) {
+              sceneRef.current?.stadium.triggerImperatorReaction?.('awe');
+            }
             break;
           case 'buff':
             actor?.ctrl.setState('attack', { variant: 'cast', forceRestart: true });
@@ -2154,6 +2823,24 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             });
             break;
           case 'defeat':
+            try {
+              arenaAudio.playArenaCrowd(
+                unitById.get(ev.unitId)?.faction === 'enemy' ? 'cheer' : 'gasp',
+              );
+            } catch {
+              // Sound is a nicety.
+            }
+            // Wave 9 — the Imperator approves an enemy fall and rages when the
+            // house falls. Arena shows only; guarded for older handles.
+            if (arenaShow) {
+              const fallenFaction =
+                unitById.get(ev.unitId)?.faction ?? actor?.rig.root.userData.faction;
+              if (fallenFaction === 'enemy') {
+                sceneRef.current?.stadium.triggerImperatorReaction?.('approve');
+              } else if (fallenFaction === 'player') {
+                sceneRef.current?.stadium.triggerImperatorReaction?.('rage');
+              }
+            }
             if (actor) {
               actor.defeatedAt = performance.now();
               actor.ctrl.setWeaponTrail(false);
@@ -2172,6 +2859,33 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                 ctx.deathPulseUnits.add(ev.unitId);
                 ctx.stadium.triggerVictoryPulse();
               }
+            }
+            if (bloodOnSand) {
+              // Wave 8 — a lasting pool at the fallen fighter's world position
+              // (or the target tile when there is no actor, e.g. a remote
+              // hazard kill), sized by the blow and a beast's bulk.
+              const fallenUnit = unitById.get(ev.unitId);
+              const lastBlow = events.find(
+                (candidate) =>
+                  candidate.kind === 'hit' &&
+                  candidate.unitId === ev.unitId &&
+                  candidate.defeated === true,
+              );
+              const lastBlowDamage = lastBlow?.damage ?? 12;
+              const fallenWorld = actor ? actor.rig.root.position : tilePos;
+              const fallScale = Math.max(
+                0.8,
+                Math.min(
+                  1.25,
+                  0.82 +
+                    lastBlowDamage / 70 +
+                    (fallenUnit && isBeastCombatUnit(fallenUnit) ? 0.22 : 0),
+                ),
+              );
+              vfx.spawnBloodPool({
+                position: ctx.dustScratch.set(fallenWorld.x, 0.03, fallenWorld.z),
+                scale: fallScale,
+              });
             }
             vfx.spawnShockwaveRing({
               position: tilePos.clone().add(new THREE.Vector3(0, 0.08, 0)),
@@ -2214,6 +2928,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   // --- Action Handlers ---------------------------------------------------------
   const applyCameraPreset = (preset: CameraPreset) => {
     setArenaPrefs((prefs) => ({ ...prefs, preset }));
+    // Wave 8 — Action re-arms the director camera; every other preset is the
+    // player's framing and disables tracking.
+    directorFollowRef.current = preset === 'action';
     const ctx = sceneRef.current;
     if (!ctx) return;
     if (preset === 'close') {
@@ -2248,9 +2965,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     ctx.cameraAnimating = true;
   };
 
-  const clickEnemy = (enemyId: string) => {
-    const enemy = enemyUnits.find((u) => u.id === enemyId);
-    if (!enemy || !selectedUnit || combat.phase !== 'player') return;
+  /** Commit the armed attack (or the move-mode approach) on one enemy now. */
+  const commitEnemyStrike = (enemy: CombatUnit) => {
+    if (!selectedUnit) return;
+    if (combat.arenaShow || combat.spectacle) return;
     if (moveMode) {
       if (reachableTiles.length > 0) {
         const best = reachableTiles.reduce((a, b) =>
@@ -2267,10 +2985,32 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         : selectedUnit.abilityIds[0];
     if (abilityId) {
       onExecuteAbility(selectedUnit.id, abilityId, enemy.x, enemy.y);
+      setInspectedEnemyId(null);
     }
   };
 
-  const clickTile = (x: number, y: number) => {
+  /**
+   * `inspectFirst` is used by coarse pointers and keyboard activation: the
+   * first selection pins the existing preview without executing; a second
+   * activation (or the preview's Strike button) commits. Desktop mouse paths
+   * omit it and keep the historical hover→click immediate attack.
+   */
+  const clickEnemy = (enemyId: string, options?: { inspectFirst?: boolean }) => {
+    // Wave 7: the arena show is watch-only. Tile/actor clicks must never issue
+    // an ability or move command while the real-time sand is moving.
+    if (combat.arenaShow || combat.spectacle) return;
+    const enemy = enemyUnits.find((u) => u.id === enemyId);
+    if (!enemy || !selectedUnit || combat.phase !== 'player') return;
+    if (options?.inspectFirst && !moveMode && inspectedEnemyId !== enemyId) {
+      setHoveredEnemyId(null);
+      setInspectedEnemyId(enemyId);
+      return;
+    }
+    commitEnemyStrike(enemy);
+  };
+
+  const clickTile = (x: number, y: number, options?: { inspectFirst?: boolean }) => {
+    if (combat.arenaShow || combat.spectacle) return;
     if (combat.phase !== 'player') return;
     const unitOnTile = getUnitAt(combat.units, x, y);
 
@@ -2292,7 +3032,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     }
 
     if (unitOnTile && unitOnTile.faction === 'enemy' && selectedUnit) {
-      clickEnemy(unitOnTile.id);
+      clickEnemy(unitOnTile.id, options);
       return;
     }
 
@@ -2364,14 +3104,22 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         crowd: SPECTACLE_TITLES[combat.spectatorBout.category]?.crowd ?? '',
       }
     : undefined;
-  const showSpectacleHeader = Boolean(combat.spectacle && spectacleCard);
+  // Wave 7: every arenaShow also gets the show bill even when it is a house
+  // card with no spectatorBout (no tactical bar, no End Turn button).
+  const isHouseShow = Boolean(arenaShow) && !combat.spectatorBout;
+  const houseShowTitle = combat.arenaOpponent
+    ? `${combat.arenaOpponent.finale ? 'Grand Munus' : 'Patron Card'} — ${combat.arenaOpponent.name}`
+    : 'House Card — The Sand Decides';
+  const showSpectacleHeader = Boolean(combat.spectacle && (spectacleCard || arenaShow));
   const ownFighterKinds = ['beast', 'child', 'spouse', 'slave'] as const;
   const isOwnSpectacle = combat.spectatorBout
     ? (ownFighterKinds as readonly string[]).includes(combat.spectatorBout.fighter.kind)
     : false;
   // Match the Ludi Cursus presence rule so both arenas agree on the throne's mood.
   const spectacleImperatorPresent =
-    Boolean(campaign.imperatorArenaDemand) || (campaign.imperatorWickedness ?? 0) > 35;
+    Boolean(combat.arenaShow) ||
+    Boolean(campaign.imperatorArenaDemand) ||
+    (campaign.imperatorWickedness ?? 0) > 35;
   const spectacleMood = getImperatorMood(campaign.imperatorWickedness);
   const spectacleImperatorLine =
     spectacleMood === 'sadistic'
@@ -2384,6 +3132,19 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       ? `${combat.spectatorBout.fighter.name} vs ${combat.spectatorBout.victim.name}`
       : combat.spectatorBout.fighter.name
     : '';
+  const showHeading = spectacleCard?.title ?? houseShowTitle;
+  const showFighterLine =
+    spectacleFighterLine ||
+    (arenaShow ? 'The house against the card — the sand decides' : '');
+  // The real-time engine doles dose/sabotage out to the first living house
+  // fighter (preferring the hero); the label names the same lead.
+  const arenaShowLeader =
+    combat.units.find((u) => u.faction === 'player' && u.id === 'hero' && u.hp > 0) ??
+    playerUnits.find((u) => u.id === 'hero') ??
+    playerUnits[0] ??
+    combat.units.find((u) => u.faction === 'player');
+  const spectacleLeadName =
+    combat.spectatorBout?.fighter.name ?? arenaShowLeader?.name ?? 'your champion';
   // The engine sabotages the first *living* opponent; the label must name the
   // same target or the player cannot tell who was poisoned.
   const spectacleSabotageTargetName =
@@ -2394,15 +3155,22 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     combat.phase === 'victory'
       ? isOwnSpectacle
         ? 'The crowd roars the house name — the Imperator nods, and the purse is yours.'
-        : 'The crowd roars — blood has been paid, and the Imperator is satisfied.'
+        : isHouseShow
+          ? 'The house card is settled — the crowd roars its verdict.'
+          : 'The crowd roars — blood has been paid, and the Imperator is satisfied.'
       : combat.phase === 'defeat'
         ? isOwnSpectacle
           ? 'The crowd winces as your fighter falls — the body is left to the sand, and the Imperator looks away.'
-          : 'The sand drinks deep — the Imperator does not flinch.'
+          : isHouseShow
+            ? 'The house card falls silent — the sand keeps its dead.'
+            : 'The sand drinks deep — the Imperator does not flinch.'
         : undefined;
   // --- Verdict card & showman dock -------------------------------------------
   const ledger = spectacleLedger ?? [];
   const purseBase = Math.max(0, buildCombatOutcome(combat, campaign).dinariiEarned);
+  const showPurse = combat.spectatorBout
+    ? BOUT_PURSES[combat.spectatorBout.category] ?? 0
+    : purseBase;
   const fameTotal = Math.max(
     0,
     Math.min(100, (campaign.arenaRecord?.arenaFame ?? 0) + (grade?.fameDelta ?? 0)),
@@ -2410,6 +3178,48 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const verdictGiven = combat.spectacleVerdict === 'spare' || combat.spectacleVerdict === 'slay';
   const beastAvailability = spectacleInterventionAvailable(campaign, combat, ledger, 'unleash_beast');
   const mobAvailability = spectacleInterventionAvailable(campaign, combat, ledger, 'buy_mob');
+
+  // --- Wave 7: fighter rail + the live book ----------------------------------
+  const fighterStates = arenaShow?.fighters ?? {};
+  const liveOdds = arenaShow ? liveBookOdds(combat) : null;
+  const liveBookOpen = Boolean(arenaShow) && !arenaShow?.finished && combat.phase === 'player';
+  const unsettledLiveBets = arenaShow
+    ? arenaShow.liveBets.filter((bet) => !bet.settled).length
+    : 0;
+  const liveStakeCap = Math.min(
+    WAGER_LIMITS.max,
+    Math.floor(wagerPurse * WAGER_LIMITS.maxShare)
+  );
+  const liveSideOdds = liveOdds
+    ? liveBookSide === 'house'
+      ? liveOdds.house
+      : liveOdds.enemy
+    : 0;
+  const liveQuotePayout = Math.round(liveBookStake * liveSideOdds);
+  const livePlaceBlockedReason =
+    !onPlaceArenaShowLiveBet
+      ? 'The bookmaker has not opened his slate.'
+      : !liveBookOpen
+        ? 'The live book is closed — the sand has spoken.'
+        : unsettledLiveBets >= ARENA_SHOW_LIVE_BET_OPEN_CAP
+          ? `The book takes at most ${ARENA_SHOW_LIVE_BET_OPEN_CAP} open live tickets.`
+          : liveBookStake > liveStakeCap
+            ? `Your purse allows at most ${liveStakeCap} DA on a live ticket (25% of ${wagerPurse} DA).`
+            : null;
+  const liveBetsView = arenaShow ? [...arenaShow.liveBets].reverse().slice(0, 12) : [];
+
+  // --- Wave 8: the Fight Plan (how the house auto-fights) --------------------
+  // A plan may only change before the first fall; after that it is sealed and
+  // all four buttons stay visible, highlighted and disabled with the reason.
+  const arenaShowPlan = arenaShow ? arenaShowPlanOf(combat) : 'balanced';
+  const fightPlanSealed = Boolean(
+    arenaShow && (!arenaShowLive || arenaShow.liveMarket.round > 0),
+  );
+  // A dedicated Imperator/Crowd framing should read like a broadcast cut, not
+  // be covered by the meter and barker. The overlay elements stay mounted
+  // (tests and screen readers still see them) but become invisible in those
+  // two static camera views; Action/Close/Top/Cinematic bring them back.
+  const stageHudHidden = Boolean(arenaShow) && (cameraPreset === 'imperator' || cameraPreset === 'crowd');
 
   // --- The crowd's demand & the arena career (Wave 3) -------------------------
   // One live objective per arena card, judged against the same state the HUD
@@ -2460,6 +3270,50 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     return () => window.clearTimeout(timer);
   }, [combat.spectacle]);
 
+  const arenaStipulationInfo = combat.arenaStipulation
+    ? arenaStipulationById(combat.arenaStipulation)
+    : null;
+
+  // Wave 6: the pre-fight wager projected against the final result (pure —
+  // `settleArenaWager` still runs once, on conclude). Shown in the spectacle
+  // verdict and on the placed ticket so the purse never vanishes from the
+  // ceremony just because settlement happens on the conclude click.
+  const wagerTerminalView =
+    combat.arenaWager && (combat.phase === 'victory' || combat.phase === 'defeat')
+      ? projectArenaWagerResult(combat.arenaWager, combat.phase === 'victory', grade ?? null)
+      : null;
+  const placedWagerQuote = combat.arenaWager
+    ? quoteArenaWager(combat.arenaWager.amount, combat.arenaWager.odds)
+    : null;
+  const wagerResultBlock = (testId: string) =>
+    wagerTerminalView ? (
+      <div
+        data-testid={testId}
+        data-kind={wagerTerminalView.kind}
+        data-won={wagerTerminalView.won}
+        data-stake={wagerTerminalView.stake}
+        data-payout={wagerTerminalView.payout}
+        data-net={wagerTerminalView.net}
+        className={`w-full flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded border px-2 py-1 font-mono-num text-[10px] ${
+          wagerTerminalView.won
+            ? 'border-[#3DA68F]/60 bg-[#132622]/70 text-[#7CE0C9]'
+            : 'border-[#7A3030]/60 bg-[#1F1215]/70 text-[#F08E8E]'
+        }`}
+      >
+        <span className="font-display font-bold uppercase tracking-wider">
+          Purse {wagerTerminalView.won ? 'WON' : 'LOST'}
+        </span>
+        <span className="text-[#C6BAA6]">
+          {wagerTerminalView.kind} market · stake {wagerTerminalView.stake} DA · payout{' '}
+          {wagerTerminalView.payout} DA · net {signed(wagerTerminalView.net)} DA
+        </span>
+      </div>
+    ) : null;
+
+  // Short/narrow watch screens: the whole show scrolls (the stage keeps a
+  // usable floor), so the wager, interventions, verdict and conclude CTA are
+  // always reachable. Safe-area insets keep the bill clear of notches and home
+  // indicators; `dvh` tracks a moving browser chrome.
   return (
     <div
       data-testid="combat-arena-3d"
@@ -2467,33 +3321,57 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       data-combat-phase={combat.phase}
       data-combat-turn={combat.turn}
       data-grid-tiles={combat.tiles.length}
+      data-arena-show={arenaShow ? 'live' : 'none'}
+      data-arena-elapsed={Math.round(arenaShow?.elapsedMs ?? 0)}
+      onPointerDownCapture={() => {
+        // A focus event that follows this pointer press is pointer-originated
+        // (not keyboard Tab): don't let it pin an inspect-first target.
+        pointerFocusRef.current = true;
+        window.setTimeout(() => {
+          pointerFocusRef.current = false;
+        }, 0);
+      }}
       role={combat.spectacle ? 'dialog' : undefined}
       aria-modal={combat.spectacle ? true : undefined}
       className={
         combat.spectacle
-          ? 'fixed inset-0 z-[70] flex flex-col bg-[#05060a]/96 select-none'
+          ? 'fixed inset-0 z-[70] flex h-[100dvh] max-h-[100dvh] flex-col overflow-y-auto overflow-x-hidden overscroll-y-contain bg-[#05060a]/96 select-none'
           : 'space-y-3 select-none'
       }
+      style={
+        combat.spectacle
+          ? {
+              paddingTop: 'env(safe-area-inset-top)',
+              paddingBottom: 'env(safe-area-inset-bottom)',
+              paddingLeft: 'env(safe-area-inset-left)',
+              paddingRight: 'env(safe-area-inset-right)',
+            }
+          : undefined
+      }
     >
-      {showSpectacleHeader && spectacleCard && (
+      {showSpectacleHeader && (
         /* --- Spectacle header: a show bill, not a battlefield bar --- */
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 border-b border-[#3B322B]">
+        <div className="sticky top-0 z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#3B322B] bg-[#05060a]/95 px-5 py-2.5 backdrop-blur-sm">
           <div>
-            <h2 className="font-display text-lg text-[#F5DBA0]">{spectacleCard.title}</h2>
+            <h2 className="font-display text-lg text-[#F5DBA0]">{showHeading}</h2>
             <p className="font-mono-num text-[10px] uppercase tracking-wider text-[#3EE8D2]">
               {spectacleImperatorPresent ? 'IMPERATOR PRESENT' : 'IMPERATOR ABSENT'} · PURSE{' '}
-              {BOUT_PURSES[combat.spectatorBout!.category] ?? 0} DA ·{' '}
-              LETHAL CARD
+              {showPurse} DA · LETHAL CARD
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <CameraPresetBar preset={cameraPreset} onSelect={applyCameraPreset} includeCinematic />
+            <CameraPresetBar
+              preset={cameraPreset}
+              onSelect={applyCameraPreset}
+              includeCinematic
+              includeArenaPresets={Boolean(arenaShow)}
+            />
             <button
               type="button"
               data-testid="spectacle-pause"
               data-paused={paused}
               aria-pressed={paused}
-              onClick={() => setArenaPrefs((prefs) => ({ ...prefs, paused: !prefs.paused }))}
+              onClick={() => setPaused((wasPaused) => !wasPaused)}
               className={`px-2 py-1 rounded text-[10px] font-mono-num uppercase border ${
                 paused
                   ? 'bg-[#261E16] border-[#D4A44A] text-[#F5DBA0]'
@@ -2586,6 +3464,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             preset={cameraPreset}
             onSelect={applyCameraPreset}
             includeCinematic={Boolean(combat.spectacle)}
+            includeArenaPresets={Boolean(arenaShow)}
           />
 
           {/* XP / Level Readout */}
@@ -2634,6 +3513,52 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         </div>
       )}
 
+      {/* Ludus Magni — the vow that shaped the sand and the named rival (Wave 6) */}
+      {(arenaStipulationInfo || combat.arenaOpponent) && (
+        <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row sm:flex-wrap">
+          {arenaStipulationInfo && (
+            <div
+              data-testid="arena-stipulation-banner"
+              data-stipulation-id={arenaStipulationInfo.id}
+              className="gothic-panel rounded-md px-4 py-1.5 min-w-0 flex-1 basis-64"
+            >
+              <span className="font-mono-num text-[9px] uppercase tracking-widest text-[#8E8476]">
+                Vow of the Sand
+              </span>
+              <div className="font-display text-xs font-bold uppercase tracking-wider text-[#F5DBA0]">
+                {arenaStipulationInfo.label}
+              </div>
+              <p className="font-mono-num text-[10px] text-[#A39887] leading-snug">
+                {arenaStipulationInfo.effectLine}
+                {arenaStipulationInfo.stipendDinarii > 0
+                  ? ` · Victory stipend ${arenaStipulationInfo.stipendDinarii} DA`
+                  : ''}
+              </p>
+            </div>
+          )}
+          {combat.arenaOpponent && (
+            <div
+              data-testid="arena-rival-banner"
+              data-rival-id={combat.arenaOpponent.rivalId}
+              data-finale={combat.arenaOpponent.finale}
+              className="gothic-panel rounded-md px-4 py-1.5 min-w-0 flex-1 basis-64"
+            >
+              <span className="font-mono-num text-[9px] uppercase tracking-widest text-[#8E8476]">
+                {combat.arenaOpponent.finale ? 'Grand Munus · The Rival Champion' : 'Patron Card · The Rival Champion'}
+              </span>
+              <div className="font-display text-xs font-bold uppercase tracking-wider text-[#F5DBA0]">
+                {combat.arenaOpponent.name}
+                {combat.arenaOpponent.finale ? ' — Grand Munus' : ''}
+              </div>
+              <p className="font-mono-num text-[10px] text-[#A39887] leading-snug">
+                {combat.arenaOpponent.epithet ? `${combat.arenaOpponent.epithet} · ` : ''}
+                {combat.arenaOpponent.nationName}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Arena ceremony — the mob's judgment on a sovereign card (Wave 3) */}
       {isArenaBout && !combat.spectacle && terminalPhase && crowdDemandResult && (
         <div
@@ -2652,6 +3577,70 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               : 'A defeated card pays no card purse — but the mob still judges whether its demand was met.'}
           </p>
           {crowdDemandResult}
+        </div>
+      )}
+
+      {/* Wave 8 — Fight Plan: the house's doctrine, sealed by the first fall */}
+      {arenaShow && (
+        <div
+          data-testid="arena-fight-plan"
+          data-plan={arenaShowPlan}
+          className="gothic-panel rounded-md px-4 py-2.5 space-y-2"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-display text-xs font-bold uppercase tracking-wider text-[#F5DBA0]">
+              Fight Plan — how shall the house fight?
+            </div>
+            <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54]">
+              {fightPlanSealed
+                ? 'Sealed — the first fall has spoken.'
+                : 'Choose before the first fall · the house fights on its own'}
+            </span>
+          </div>
+          <div
+            role="group"
+            aria-label="Fight Plan"
+            className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4"
+          >
+            {ARENA_SHOW_PLANS.map((plan) => {
+              const active = plan.id === arenaShowPlan;
+              const sealedReason = fightPlanSealed
+                ? 'The first fall has sealed the plan.'
+                : undefined;
+              return (
+                <button
+                  key={plan.id}
+                  type="button"
+                  data-testid={`arena-plan-${plan.id}`}
+                  data-plan-id={plan.id}
+                  aria-pressed={active}
+                  disabled={fightPlanSealed}
+                  title={sealedReason ?? `${plan.label} — ${plan.effectLine}`}
+                  onClick={() => {
+                    if (fightPlanSealed) return;
+                    onSetArenaShowPlan?.(plan.id);
+                  }}
+                  className={`rounded border px-2.5 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                    active
+                      ? 'border-[#D4A44A] bg-[#261E16] text-[#F5DBA0]'
+                      : 'border-[#342C26] bg-[#121016] text-[#A39887] hover:border-[#6B573C] disabled:hover:border-[#342C26]'
+                  }`}
+                >
+                  <span className="block font-display text-[11px] font-bold uppercase tracking-wider">
+                    {plan.label}
+                  </span>
+                  <span className="block font-mono-num text-[9px] leading-snug text-[#C6BAA6]">
+                    {plan.effectLine}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {fightPlanSealed && (
+            <p className="font-mono-num text-[10px] text-[#C89B54]">
+              The first fall has sealed the plan.
+            </p>
+          )}
         </div>
       )}
 
@@ -2689,13 +3678,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             >
               <div>
                 <div className="font-display text-xs uppercase tracking-wider text-[#F5DBA0]">
-                  Purse placed — {combat.arenaWager.amount} DA on the {combat.arenaWager.kind}{' '}
+                  Locked ticket — {combat.arenaWager.amount} DA on the {combat.arenaWager.kind}{' '}
                   market
                 </div>
                 <div className="font-mono-num text-[10px] text-[#C6BAA6]">
-                  Locked at {combat.arenaWager.odds.toFixed(2)}:1 on turn{' '}
-                  {combat.arenaWager.placedTurn} · pays{' '}
-                  {Math.round(combat.arenaWager.amount * combat.arenaWager.odds)} DA
+                  Stake {combat.arenaWager.amount} DA → total return{' '}
+                  {placedWagerQuote?.payout ?? 0} DA ({signed(placedWagerQuote?.profit ?? 0)} DA
+                  profit) · odds locked at {combat.arenaWager.odds.toFixed(2)}:1 on turn{' '}
+                  {combat.arenaWager.placedTurn}
                 </div>
               </div>
               <span
@@ -2707,6 +3697,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               >
                 {combat.arenaWager.settled ? 'Settled' : 'Riding on the sand'}
               </span>
+              {wagerResultBlock('arena-wager-result')}
             </div>
           ) : (
             <>
@@ -2743,7 +3734,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54] mr-1">
-                  Stake:
+                  Stake → total return (profit):
                 </span>
                 {WAGER_STAKES.map((stake) => {
                   const blocked =
@@ -2752,6 +3743,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                       : stake > wagerStakeCap
                         ? `This stake is over today's ${wagerStakeCap} DA quarter-purse limit.`
                         : null;
+                  const liveOdds = wagerKind === 'win' ? wagerOdds.win : wagerOdds.spectacle;
+                  const quote = quoteArenaWager(stake, liveOdds);
                   return (
                     <button
                       key={stake}
@@ -2760,19 +3753,19 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                       disabled={Boolean(blocked)}
                       title={
                         blocked ??
-                        `Stake ${stake} DA on the ${wagerKind} market at ${
-                          wagerKind === 'win'
-                            ? wagerOdds.win.toFixed(2)
-                            : wagerOdds.spectacle.toFixed(2)
-                        }:1 — pays ${Math.round(
-                          stake *
-                            (wagerKind === 'win' ? wagerOdds.win : wagerOdds.spectacle)
-                        )} DA if it lands.`
+                        `Stake ${stake} DA on the ${wagerKind} market at ${liveOdds.toFixed(
+                          2
+                        )}:1 — returns ${quote.payout} DA total (${signed(
+                          quote.profit
+                        )} DA profit) if it lands.`
                       }
                       onClick={() => onPlaceWager?.(wagerKind, stake)}
-                      className="px-3 py-1 rounded border border-[#6B4A22] bg-[#221810] text-[#E0B04E] text-[10px] font-mono-num hover:bg-[#2E2116] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                      className="px-3 py-1 rounded border border-[#6B4A22] bg-[#221810] text-[#E0B04E] text-[10px] font-mono-num hover:bg-[#2E2116] disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-left"
                     >
-                      {stake} DA
+                      <span className="block">{stake} DA</span>
+                      <span className="block text-[9px] text-[#C6BAA6]">
+                        → return {quote.payout} DA ({signed(quote.profit)} profit)
+                      </span>
                     </button>
                   );
                 })}
@@ -2785,6 +3778,164 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     : `Stakes ${WAGER_LIMITS.min}–${WAGER_LIMITS.max} DA, never more than ${wagerStakeCap} DA (25% of your purse) on this bout. The stake leaves your purse now; a lost market keeps it.`}
               </p>
             </>
+          )}
+        </div>
+      )}
+
+      {/* Wave 7 — the live book: who takes the next fall? */}
+      {arenaShow && liveOdds && (
+        <div
+          data-testid="arena-live-book"
+          data-round={arenaShow.liveMarket.round}
+          data-open={liveBookOpen}
+          data-finished={Boolean(arenaShow.finished)}
+          className="gothic-panel rounded-md px-4 py-3 space-y-2"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="font-display text-xs font-bold uppercase tracking-wider text-[#F5DBA0]">
+                The Live Book — who takes the next fall?
+              </div>
+              <p className="text-[10px] text-[#A39887]">
+                Pick the side you think wins the next fall — House wins when an enemy falls; Enemy
+                wins when a house fighter falls. Odds lock when the ticket is written; the purse
+                pays on that fall.
+              </p>
+            </div>
+            <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54]">
+              Round {arenaShow.liveMarket.round} ·{' '}
+              {arenaShow.liveMarket.lastFallSide
+                ? `last fall: ${arenaShow.liveMarket.lastFallSide}`
+                : 'no fall yet'}{' '}
+              · {unsettledLiveBets}/{ARENA_SHOW_LIVE_BET_OPEN_CAP} open
+              {arenaShow.liveWinnings > 0 ? ` · won ${arenaShow.liveWinnings} DA` : ''}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54] mr-1">
+              Next to fall:
+            </span>
+            <button
+              type="button"
+              data-testid="arena-live-side-house"
+              aria-pressed={liveBookSide === 'house'}
+              disabled={!liveBookOpen}
+              title={
+                liveBookOpen
+                  ? `Back the House: the enemy must fall next — pays ${liveOdds.house.toFixed(2)}:1`
+                  : 'The live book is closed — the sand has spoken.'
+              }
+              onClick={() => setLiveBookSide('house')}
+              className={`px-3 py-1.5 rounded border text-[10px] font-display uppercase tracking-wider transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                liveBookSide === 'house'
+                  ? 'border-[#3DA68F] bg-[#132622] text-[#7CE0C9]'
+                  : 'border-[#342C26] bg-[#121016] text-[#A39887] hover:border-[#6B573C]'
+              }`}
+            >
+              House wins · enemy falls · {liveOdds.house.toFixed(2)}:1
+            </button>
+            <button
+              type="button"
+              data-testid="arena-live-side-enemy"
+              aria-pressed={liveBookSide === 'enemy'}
+              disabled={!liveBookOpen}
+              title={
+                liveBookOpen
+                  ? `Back the Enemy: a house fighter must fall next — pays ${liveOdds.enemy.toFixed(2)}:1`
+                  : 'The live book is closed — the sand has spoken.'
+              }
+              onClick={() => setLiveBookSide('enemy')}
+              className={`px-3 py-1.5 rounded border text-[10px] font-display uppercase tracking-wider transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                liveBookSide === 'enemy'
+                  ? 'border-[#B83232] bg-[#241014] text-[#F08E8E]'
+                  : 'border-[#342C26] bg-[#121016] text-[#A39887] hover:border-[#6B573C]'
+              }`}
+            >
+              Enemy wins · house falls · {liveOdds.enemy.toFixed(2)}:1
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54] mr-1">
+              Stake:
+            </span>
+            {ARENA_SHOW_LIVE_BET_STAKES.map((stake) => (
+              <button
+                key={stake}
+                type="button"
+                data-testid={`arena-live-amount-${stake}`}
+                aria-pressed={liveBookStake === stake}
+                disabled={!liveBookOpen}
+                onClick={() => setLiveBookStake(stake)}
+                className={`px-2.5 py-1 rounded border text-[10px] font-mono-num transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                  liveBookStake === stake
+                    ? 'border-[#D4A44A] bg-[#2A2114] text-[#F5DBA0]'
+                    : 'border-[#342C26] bg-[#121016] text-[#A39887] hover:border-[#6B573C]'
+                }`}
+              >
+                {stake} DA
+              </button>
+            ))}
+            <span className="font-mono-num text-[10px] text-[#C6BAA6]">
+              → total return {liveQuotePayout} DA ({signed(liveQuotePayout - liveBookStake)} profit)
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="arena-live-book-place"
+              disabled={Boolean(livePlaceBlockedReason)}
+              title={
+                livePlaceBlockedReason ??
+                `Stake ${liveBookStake} DA on the ${liveBookSide} side to take the next fall at ${liveSideOdds.toFixed(
+                  2
+                )}:1 — returns ${liveQuotePayout} DA total.`
+              }
+              onClick={() => onPlaceArenaShowLiveBet?.(liveBookSide, liveBookStake)}
+              className="px-4 py-2 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#E4B860] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              Back the {liveBookSide === 'house' ? 'House' : 'Enemy'} — {liveBookStake} DA
+            </button>
+            {livePlaceBlockedReason && (
+              <span className="font-mono-num text-[10px] text-[#A39887]">
+                {livePlaceBlockedReason}
+              </span>
+            )}
+          </div>
+          {liveBetsView.length > 0 && (
+            <div className="space-y-1 border-t border-[#2B241E] pt-2">
+              {liveBetsView.map((bet) => (
+                <div
+                  key={bet.id}
+                  data-testid="arena-live-bet"
+                  data-side={bet.side}
+                  data-amount={bet.amount}
+                  data-odds={bet.odds}
+                  data-settled={bet.settled}
+                  data-won={bet.settled ? String(Boolean(bet.won)) : 'false'}
+                  data-payout={bet.payout ?? 0}
+                  className={`flex flex-wrap items-center justify-between gap-2 rounded border px-2 py-1 font-mono-num text-[10px] ${
+                    bet.settled
+                      ? bet.won
+                        ? 'border-[#3DA68F]/50 bg-[#10201C]/70 text-[#7CE0C9]'
+                        : 'border-[#7A3030]/50 bg-[#1B1012]/70 text-[#F08E8E]'
+                      : 'border-[#6B4A22] bg-[#1D160E]/70 text-[#E0B04E]'
+                  }`}
+                >
+                  <span>
+                    {bet.settled ? (bet.won ? 'WON' : 'LOST') : 'OPEN'} · {bet.amount} DA on the{' '}
+                    {bet.side === 'house' ? 'house (enemy falls)' : 'enemy (house falls)'} at{' '}
+                    {Number(bet.odds).toFixed(2)}:1
+                  </span>
+                  <span>
+                    {bet.settled
+                      ? bet.won
+                        ? `pays +${bet.payout ?? Math.round(bet.amount * bet.odds)} DA`
+                        : 'ticket lost'
+                      : `returns ${Math.round(bet.amount * bet.odds)} DA if it lands`}
+                  </span>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       )}
@@ -2917,13 +4068,164 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       )}
 
       {/* Main Layout: 8-Col 3D Battlefield + Action Dock | 4-Col Advisor, Radar, Enemy Intent & Chronicle */}
-      <div className={combat.spectacle ? 'flex-1 flex flex-col min-h-0' : 'grid grid-cols-1 xl:grid-cols-12 gap-4'}>
+      {/* No `min-h-0` here: the spectacle column must be free to grow past the
+          viewport so the scrollable show root can reveal its lower panels. */}
+      <div className={combat.spectacle ? 'flex flex-1 flex-col gap-3' : 'grid grid-cols-1 xl:grid-cols-12 gap-4'}>
         <div className={`${combat.spectacle ? 'flex-1' : 'xl:col-span-8'} flex flex-col gap-3 min-w-0`}>
+          {/* Wave 7 — the fighter rail: every living and fallen unit, with
+              portrait, name, weapon and HP, in house/enemy accents. */}
+          {arenaShow && (
+            <div
+              data-testid="arena-fighter-rail"
+              className="flex gap-2 overflow-x-auto px-1 pb-1"
+            >
+              {combat.units.map((unit) => {
+                const side = unit.faction === 'player' ? 'house' : 'enemy';
+                const fighterState = fighterStates[unit.id];
+                const fallen = unit.hp <= 0;
+                const hpPct =
+                  unit.maxHp > 0
+                    ? Math.max(0, Math.min(100, (unit.hp / unit.maxHp) * 100))
+                    : 0;
+                const weaponLabel =
+                  fighterState?.weaponLabel ??
+                  (unit.beastArchetype ? 'Claws & Barding' : 'Gladius & Scutum');
+                const portrait = resolvePortraitForUnit(unit, campaign);
+                const sideRing =
+                  side === 'house' ? 'border-[#3DA68F]/60 bg-[#0E1A18]/90' : 'border-[#7A3030]/60 bg-[#1B1012]/90';
+                const statusLabel =
+                  unit.id === arenaShowLeader?.id
+                    ? 'LEAD'
+                    : fighterState && fighterState.stunnedMs > 0
+                      ? 'STUNNED'
+                      : '';
+                return (
+                  <div
+                    key={unit.id}
+                    data-testid="arena-fighter-card"
+                    data-unit-id={unit.id}
+                    data-side={side}
+                    data-hp={unit.hp}
+                    data-max-hp={unit.maxHp}
+                    data-weapon={weaponLabel}
+                    className={`shrink-0 w-[170px] rounded border px-2 py-1.5 ${sideRing} ${
+                      fallen ? 'opacity-60' : ''
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <img
+                        src={portrait}
+                        alt={unit.name}
+                        className={`w-9 h-9 rounded object-cover border shrink-0 ${
+                          side === 'house' ? 'border-[#3DA68F]/60' : 'border-[#7A3030]/60'
+                        }`}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div
+                          className={`font-display text-[11px] font-bold truncate ${
+                            side === 'house' ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'
+                          }`}
+                        >
+                          {unit.name}
+                        </div>
+                        <div className="font-mono-num text-[9px] text-[#A39887] truncate">
+                          {weaponLabel}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0 font-mono-num text-[9px] leading-tight">
+                        <div className="text-[#C6BAA6]">
+                          {unit.hp}/{unit.maxHp}
+                        </div>
+                        {fallen ? (
+                          <div className="text-[#F08E8E] font-bold tracking-wider">FALLEN</div>
+                        ) : statusLabel ? (
+                          <div className="text-[#E0B04E] tracking-wider">{statusLabel}</div>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className="mt-1 h-1 rounded bg-[#17141C] overflow-hidden">
+                      <div
+                        className="h-full"
+                        style={{
+                          width: `${hpPct}%`,
+                          backgroundColor: side === 'house' ? '#3DA68F' : '#B83232',
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {/* Wave 10 — THE MOB'S MOMENTUM. A compact strip outside the 3D
+              stage, between the fighter rail and the show controls, so it is
+              never covered by stage HUD and survives the dedicated Imperator
+              and Crowd camera shots. Present for every arena show, including
+              finished ones (the engine view is total and legacy-safe). */}
+          {arenaShow && momentumView && (
+            <div
+              data-testid="arena-momentum"
+              data-momentum={momentumView.momentum}
+              data-surge={momentumView.surgeActive}
+              data-surge-count={momentumView.surgeCount}
+              data-finished={Boolean(arenaShow.finished)}
+              className={`flex flex-col gap-1 rounded-md border px-3 py-1.5 ${
+                momentumView.surgeActive
+                  ? 'border-[#F0A43A] bg-gradient-to-r from-[#3A1410]/95 via-[#221510]/95 to-[#3A1410]/95 shadow-[0_0_16px_rgba(240,150,50,0.35)]'
+                  : 'border-[#3B322B] bg-[#0B0A0C]/92'
+              }`}
+            >
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="font-display text-[10px] font-bold uppercase tracking-[0.16em] text-[#F5DBA0]">
+                  THE MOB'S MOMENTUM
+                </span>
+                <div
+                  role="progressbar"
+                  aria-label="The mob's momentum"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={momentumView.momentum}
+                  className="h-1.5 min-w-[120px] flex-1 basis-32 overflow-hidden rounded bg-[#17141C]"
+                >
+                  <div
+                    className="h-full"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, momentumView.momentum))}%`,
+                      backgroundColor: momentumView.surgeActive ? '#FFC24A' : '#D4A44A',
+                    }}
+                  />
+                </div>
+                <span className="font-mono-num text-[11px] text-[#F5DBA0]">
+                  {Math.max(0, Math.round(momentumView.momentum))}/100
+                </span>
+              </div>
+              {momentumView.surgeActive && !arenaShow.finished ? (
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono-num text-[10px]">
+                  <span className="font-display text-[11px] font-bold uppercase tracking-wider text-[#FFD36B] drop-shadow-[0_0_8px_rgba(255,150,50,0.8)]">
+                    CROWD SURGE ACTIVE — {Math.ceil(momentumView.surgeRemainingMs / 1000)}s
+                  </span>
+                  <span className="text-[#FFB08A]">
+                    House +{Math.round((ARENA_SHOW_SURGE.damageMultiplier - 1) * 100)}% damage ·{' '}
+                    +{Math.round((ARENA_SHOW_SURGE.attackRateMultiplier - 1) * 100)}% attack speed ·{' '}
+                    +{Math.round((ARENA_SHOW_SURGE.moveSpeedMultiplier - 1) * 100)}% move
+                  </span>
+                </div>
+              ) : arenaShow.finished ? (
+                <div className="font-mono-num text-[10px] text-[#A39887]">The sand has settled</div>
+              ) : (
+                <div className="font-mono-num text-[10px] text-[#A39887]">
+                  Enemy falls +{ARENA_SHOW_MOMENTUM_GAIN.houseFall} · house combos +
+                  {ARENA_SHOW_MOMENTUM_GAIN.houseCombo} · house falls cost{' '}
+                  {ARENA_SHOW_MOMENTUM_GAIN.enemyFallLoss}
+                </div>
+              )}
+            </div>
+          )}
           {/* 3D WebGL Arena Viewport */}
           <div
             className={
               combat.spectacle
-                ? 'relative flex-1 min-h-[360px] overflow-hidden'
+                ? 'relative min-h-[300px] flex-1 overflow-hidden sm:min-h-[360px]'
                 : 'relative w-full h-[420px] md:h-[490px] rounded-md overflow-hidden border border-[#3B322B] bg-[#0B0A0C]'
             }
           >
@@ -2935,18 +4237,50 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               <div ref={containerRef} className="absolute inset-0 cursor-grab active:cursor-grabbing" />
             )}
             <CinematicOverlay intensity={0.45} />
+            {/* Wave 9 — Imperial Box PiP frame. Exactly matches the scissored
+                WebGL viewport (right-3 bottom-3, 284×152) and is only mounted
+                while an arenaShow exists at a ≥768px viewport on a ≥600×240
+                stage (the same insetEligible gate as the WebGL inset). Purely
+                decorative: it never takes pointer events from the orbit
+                controls. */}
+            {arenaShow && insetEligible && (
+              <div
+                data-testid="imperial-inset"
+                data-inset="imperial-box"
+                aria-hidden="true"
+                className="absolute right-3 bottom-3 w-[284px] h-[152px] pointer-events-none z-20 overflow-hidden rounded-sm border border-[#D4A44A] bg-gradient-to-b from-[#0B0A0C]/80 via-transparent to-[#0B0A0C]/85 shadow-[0_0_18px_rgba(212,164,74,0.35)]"
+              >
+                <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-[#0B0A0C]/90 to-transparent px-2 py-1">
+                  <span className="font-mono-num text-[8px] uppercase tracking-[0.18em] text-[#F5DBA0]">
+                    IMPERIAL BOX · LIVE
+                  </span>
+                  <span className="font-mono-num text-[8px] text-[#B83232]">◉</span>
+                </div>
+                <div className="absolute inset-x-0 bottom-0 space-y-0.5 bg-gradient-to-t from-[#0B0A0C]/95 via-[#0B0A0C]/70 to-transparent px-2 pb-1.5 pt-3">
+                  <div className="font-mono-num text-[9px] leading-tight text-[#D4A44A]">
+                    {spectacleImperatorLine}
+                  </div>
+                  <div className="font-mono-num text-[8px] uppercase tracking-wider text-[#C6BAA6]">
+                    The Mob: {crowdView.label}
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Arena show HUD: the card bill (spectacle only), the live crowd and the barker */}
             {isArenaCard && (
               <>
-                <div className={`absolute left-1/2 -translate-x-1/2 pointer-events-none w-full max-w-3xl px-4 space-y-1 z-10 md:pr-80 ${combat.spectacle ? 'top-3' : 'top-14'}`}>
+                <div className={`absolute left-1/2 -translate-x-1/2 pointer-events-none w-full max-w-3xl px-4 space-y-1 z-10 md:pr-80 ${combat.spectacle ? 'top-3' : 'top-14'} ${stageHudHidden ? 'invisible' : ''}`}>
                   {combat.spectacle && (
                     <>
                       <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1.5 font-mono-num text-[11px] text-[#C6BAA6] text-center">
-                        {spectacleCard?.title} · {spectacleFighterLine}
+                        {showHeading} · {showFighterLine}
                       </div>
                       <div className="bg-[#0B0A0C]/80 border border-[#473A2B] rounded px-3 py-1 text-center">
-                        <div className="font-mono-num text-[10px] text-[#E6C7F5]">{spectacleCard?.crowd}</div>
+                        <div className="font-mono-num text-[10px] text-[#E6C7F5]">
+                          {spectacleCard?.crowd ||
+                            (arenaShow ? 'The crowd settles in — the sand will decide.' : '')}
+                        </div>
                         <div className="font-mono-num text-[10px] text-[#D4A44A] mt-0.5">
                           {spectacleImperatorLine}
                         </div>
@@ -2984,14 +4318,35 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                       </div>
                     ))}
                   </div>
+                  {/* Wave 10 — the stage Crowd Surge pill. Only while the surge
+                      is live and the stage HUD is showing (Action/Close/Top/
+                      Cinematic), so the dedicated Imperator/Crowd clean shots
+                      stay clear. It renders in the top briefing stack below
+                      the card bill and crowd meter (never on top of them or
+                      the Barker's Box), is pointer-events-none, sits at the
+                      HUD's z-10 (below the z-20/30 controls and modals) and
+                      has a static gold glow with no animation, so reduced
+                      motion needs no special case. */}
+                  {arenaShow && momentumView?.surgeActive && !stageHudHidden && (
+                    <div
+                      data-testid="arena-crowd-surge"
+                      role="status"
+                      className="pointer-events-none flex justify-center pt-0.5"
+                    >
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F0C165] bg-gradient-to-r from-[#4A1410]/95 via-[#2A1508]/95 to-[#4A1410]/95 px-3 py-1 font-display text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFE6A3] shadow-[0_0_18px_rgba(255,190,80,0.75),0_0_36px_rgba(220,64,36,0.5)] [text-shadow:0_0_10px_rgba(255,200,90,0.8)]">
+                        <span aria-hidden="true">✦</span>
+                        CROWD SURGE — {Math.ceil(momentumView.surgeRemainingMs / 1000)}s
+                      </span>
+                    </div>
+                  )}
                 </div>
                 {combat.spectacle && spectacleIntro && (
                   <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#05060a]/75 px-6 text-center">
                     <div className="font-display text-2xl md:text-4xl text-[#F5DBA0] tracking-widest uppercase">
-                      {spectacleCard?.title}
+                      {showHeading}
                     </div>
                     <div className="font-mono-num text-[11px] md:text-xs text-[#3EE8D2] mt-3 uppercase tracking-[0.3em]">
-                      {spectacleFighterLine}
+                      {showFighterLine}
                     </div>
                     <div className="font-mono-num text-[10px] text-[#A39887] mt-2">
                       {isOwnSpectacle ? 'Your own blood on the sand — a lethal spectacle card' : 'A lethal card — the sand decides'}
@@ -3013,7 +4368,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                 {/* The Barker's Box: the praeco's curated feed (bottom sheet on narrow) */}
                 <div
                   data-testid="barker-box"
-                  className={`pointer-events-auto absolute inset-x-3 bottom-3 z-20 space-y-1.5 rounded border border-[#3B322B] bg-[#0B0A0C]/90 px-2.5 py-2 md:inset-x-auto md:right-3 md:bottom-auto md:w-80 ${combat.spectacle ? 'md:top-3' : 'md:top-16'}`}
+                  className={`pointer-events-auto absolute inset-x-3 bottom-3 z-20 space-y-1.5 rounded border border-[#3B322B] bg-[#0B0A0C]/90 px-2.5 py-2 md:inset-x-auto md:right-3 md:bottom-auto md:w-80 ${combat.spectacle ? 'md:top-3' : 'md:top-16'} ${stageHudHidden ? 'invisible pointer-events-none' : ''}`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-display text-[10px] uppercase tracking-widest text-[#C89B54]">
@@ -3077,10 +4432,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             )}
 
             {/* Top-left Mode & Attack Preview Pill */}
-            <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 z-10">
+            <div className={`pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 z-10 ${stageHudHidden ? 'invisible' : ''}`}>
               <div className="bg-[#0B0A0C]/88 border border-[#3B322B] rounded px-2.5 py-1 text-[11px] font-mono-num text-[#EAE1D0]">
                 {combat.spectacle
-                  ? 'Spectacle Bout — the mob decides; intervene from the side panel'
+                  ? arenaShow
+                    ? `Real-Time Show — ${(arenaShow.elapsedMs / 1000).toFixed(1)}s · round ${arenaShow.liveMarket.round} — the sand decides; intervene below`
+                    : 'Spectacle Bout — the mob decides; intervene from the side panel'
                   : moveMode
                     ? `Move Mode: Click any highlighted tile (${reachableTiles.length} reachable)`
                     : selectedAbility
@@ -3095,13 +4452,33 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             </div>
 
             {/* Bottom Attack Preview Strip */}
-            {attackPreview && previewTarget && (
-              <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 z-10 flex justify-center">
+            {!combat.spectacle && !combat.arenaShow && attackPreview && previewTarget && (
+              <div
+                data-testid="attack-preview"
+                data-target-id={previewTarget.id}
+                data-damage={attackPreview.damage}
+                data-pinned={previewPinned}
+                // On a coarse pointer a pinned target follows the viewport (the
+                // enemy card that was tapped may be far below the 3D stage), so
+                // the preview + Strike stay in reach wherever the player is.
+                className={`pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 z-10 flex justify-center ${
+                  previewPinned
+                    ? 'pointer-coarse:fixed pointer-coarse:bottom-2 pointer-coarse:z-40'
+                    : ''
+                }`}
+              >
                 <div className="bg-[#0B0A0C]/90 border border-[#5B4830] rounded px-3 py-1.5 flex flex-wrap items-center gap-2 text-xs text-[#EAE1D0]">
                   <span className="font-display text-[#F5DBA0]">Target: {previewTarget.name}</span>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono-num text-[#E06D44] font-semibold">
                     Est. {attackPreview.damage} DMG
+                  </span>
+                  <span
+                    data-testid="attack-preview-hp"
+                    className="font-mono-num text-[11px] text-[#C6BAA6]"
+                  >
+                    HP {previewTarget.hp}/{previewTarget.maxHp} → est.{' '}
+                    {Math.max(0, previewTarget.hp - attackPreview.damage)}
                   </span>
                   {attackPreview.combo && (
                     <span className="font-display font-bold text-[#7CE0C9]">
@@ -3111,6 +4488,21 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                   {attackPreview.highGround && <span className="text-[11px] text-[#F5DBA0]">High Ground +25%</span>}
                   {attackPreview.flanking && <span className="text-[11px] text-[#7CE0C9]">Flank +35%</span>}
                   {attackPreview.exposed && <span className="text-[11px] text-[#F5DBA0]">Exposed +25%</span>}
+                  {previewPinned && (
+                    <span className="font-mono-num text-[10px] text-[#C89B54]">
+                      Target pinned — Strike or tap again to commit
+                    </span>
+                  )}
+                  {!moveMode && combat.phase === 'player' && (
+                    <button
+                      type="button"
+                      data-testid="attack-preview-strike"
+                      onClick={() => commitEnemyStrike(previewTarget)}
+                      className="pointer-events-auto ml-1 px-2.5 py-1 rounded border border-[#D4A44A] bg-[#2A2114] text-[#F5DBA0] text-[10px] font-display font-bold uppercase tracking-wider hover:bg-[#3A2C18] transition-colors"
+                    >
+                      Strike
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -3121,7 +4513,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             <div className="px-5 pb-4 space-y-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#7CE0C9] mr-1">
-                  Dose {combat.spectatorBout?.fighter.name}:
+                  Dose {spectacleLeadName}:
                 </span>
                 {(['alcohol', 'soma', 'nectar', 'dust'] as const).map((substance) => (
                   <button
@@ -3198,8 +4590,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                       title={
                         blocked ??
                         (kind === 'laurels'
-                          ? 'Scatter laurels: +18 crowd fervor, +4 Ethics'
-                          : 'The mob chants: +1 AP for your fighter, +2 Suspicion')
+                          ? 'Scatter laurels: +15% house damage and move speed for 12s, +18 crowd fervor, +4 Ethics'
+                          : 'The mob chants: +20% house attack speed and +15% move speed for 12s, +2 Suspicion')
                       }
                       onClick={() => onSpectacleBuyMob?.(kind)}
                       className="px-2.5 py-1 rounded border border-[#3DA68F] bg-[#102220] text-[#7CE0C9] text-[10px] font-display uppercase hover:bg-[#173029] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
@@ -3259,9 +4651,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     <div className="font-mono-num text-[10px] text-[#C6BAA6]">{spectacleResultLine}</div>
                   )}
                   {crowdDemandResult}
+                  {wagerResultBlock('spectacle-wager-result')}
                 </div>
               ) : (
-                (spectacleResultLine || crowdDemandResult) && (
+                (spectacleResultLine || crowdDemandResult || wagerTerminalView) && (
                   <div className="max-w-2xl text-center">
                     {spectacleResultLine && (
                       <>
@@ -3272,6 +4665,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                       </>
                     )}
                     {crowdDemandResult}
+                    {wagerResultBlock('spectacle-wager-result')}
                   </div>
                 )
               )}
@@ -3644,10 +5038,31 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     data-testid={`combat-tile-${tile.x}-${tile.y}`}
                     data-tile-x={tile.x}
                     data-tile-y={tile.y}
+                    data-inspected={unit?.faction === 'enemy' && inspectedEnemyId === unit.id}
                     title={`(${tile.x},${tile.y}) ${TERRAIN_SHORT_LABEL[tile.terrain]}${unit ? ` — ${unit.name}` : ''}`}
-                    onClick={() => clickTile(tile.x, tile.y)}
-                    onMouseEnter={() => unit?.faction === 'enemy' && setHoveredEnemyId(unit.id)}
-                    onMouseLeave={() => setHoveredEnemyId(null)}
+                    onClick={(event) =>
+                      clickTile(tile.x, tile.y, {
+                        inspectFirst: event.detail === 0 || isCoarsePointer(),
+                      })
+                    }
+                    onFocus={() => {
+                      if (pointerFocusRef.current) {
+                        pointerFocusRef.current = false;
+                        return;
+                      }
+                      if (unit?.faction === 'enemy') {
+                        setHoveredEnemyId(null);
+                        setInspectedEnemyId(unit.id);
+                      }
+                    }}
+                    onPointerEnter={(event) => {
+                      if (event.pointerType === 'mouse' && unit?.faction === 'enemy') {
+                        setHoveredEnemyId(unit.id);
+                      }
+                    }}
+                    onPointerLeave={(event) => {
+                      if (event.pointerType === 'mouse') setHoveredEnemyId(null);
+                    }}
                     className={`h-9 rounded border text-[9px] font-mono-num flex flex-col items-center justify-center leading-tight transition-colors ${
                       isSelected
                         ? 'bg-[#2A2218] border-[#F5DBA0] text-[#F5DBA0]'
@@ -3704,10 +5119,33 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                       data-unit-faction="enemy"
                       data-weapon={loadout.weapon}
                       data-shield={loadout.shield ? 'true' : 'false'}
-                      onClick={() => clickEnemy(e.id)}
-                      onMouseEnter={() => setHoveredEnemyId(e.id)}
-                      onMouseLeave={() => setHoveredEnemyId(null)}
-                      className="w-full text-left gothic-surface p-2 rounded border border-[#3B2628] hover:border-[#B83232] transition-colors flex items-center gap-2.5"
+                      data-inspected={inspectedEnemyId === e.id}
+                      onClick={(event) =>
+                        clickEnemy(e.id, {
+                          inspectFirst: event.detail === 0 || isCoarsePointer(),
+                        })
+                      }
+                      onFocus={() => {
+                        if (pointerFocusRef.current) {
+                          pointerFocusRef.current = false;
+                          return;
+                        }
+                        setHoveredEnemyId(null);
+                        setInspectedEnemyId(e.id);
+                      }}
+                      onPointerEnter={(event) => {
+                        if (event.pointerType === 'mouse') setHoveredEnemyId(e.id);
+                      }}
+                      onPointerLeave={(event) => {
+                        if (event.pointerType === 'mouse') {
+                          setHoveredEnemyId((prev) => (prev === e.id ? null : prev));
+                        }
+                      }}
+                      className={`w-full text-left gothic-surface p-2 rounded border transition-colors flex items-center gap-2.5 ${
+                        inspectedEnemyId === e.id
+                          ? 'border-[#F5DBA0] bg-[#221A14]'
+                          : 'border-[#3B2628] hover:border-[#B83232]'
+                      }`}
                     >
                       <img
                         src={resolvePortraitForUnit(e, campaign)}

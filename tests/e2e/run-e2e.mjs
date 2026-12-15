@@ -98,9 +98,17 @@ async function main() {
   const results = [];
   let testsSinceRecycle = 0;
   let webglTestsSinceRecycle = 0;
+  let livingArenaTestsSinceRecycle = 0;
+
+  // Wave 7: real-time arena shows run ~16s and the SwiftShader boot/arena
+  // renders are slow, so the living-arena tier-1 tests get a larger budget.
+  const DEFAULT_TEST_TIMEOUT_MS = 35_000;
+  const LIVING_ARENA_TIMEOUT_MS = 60_000;
+  const timeoutFor = (tc) =>
+    tc.track === 'living_arena' ? LIVING_ARENA_TIMEOUT_MS : DEFAULT_TEST_TIMEOUT_MS;
 
   async function runSingleTest(tc) {
-    return await withTimeout(tc.run(driver), 35_000, `${tc.id} ${tc.name}`);
+    return await withTimeout(tc.run(driver), timeoutFor(tc), `${tc.id} ${tc.name}`);
   }
 
   try {
@@ -110,12 +118,23 @@ async function main() {
         tc.track === 'r2_world3d_anim' ||
         tc.track === 'r2_citadel_anim' ||
         tc.track === 'r3_integration' ||
+        tc.track === 'living_arena' ||
         /F7|F8|F9|F10|F11|F12|F13|F14|F15/.test(tc.feature);
 
-      if (i > 0 && (testsSinceRecycle >= 15 || webglTestsSinceRecycle >= 6)) {
+      const isLivingArenaTest = tc.track === 'living_arena';
+
+      // A real-time arena show keeps a WebGL CombatArena3D render loop alive for
+      // its whole run; under SwiftShader leaving several such scenes in one
+      // renderer slows every later test until an evaluate times out. Give each
+      // living-arena test a fresh browser (the LA-* suite runs back to back).
+      if (
+        i > 0 &&
+        (testsSinceRecycle >= 15 || webglTestsSinceRecycle >= 6 || livingArenaTestsSinceRecycle >= 1)
+      ) {
         await driver.relaunchBrowser();
         testsSinceRecycle = 0;
         webglTestsSinceRecycle = 0;
+        livingArenaTestsSinceRecycle = 0;
       }
 
       const t0 = Date.now();
@@ -125,10 +144,11 @@ async function main() {
         await runSingleTest(tc);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        if (/CDP WebSocket closed|CDP call timed out|timed out after 35000ms/i.test(msg)) {
+        if (/CDP WebSocket closed|CDP call timed out|timed out after \d+ms/i.test(msg)) {
           await driver.relaunchBrowser().catch(() => {});
           testsSinceRecycle = 0;
           webglTestsSinceRecycle = 0;
+          livingArenaTestsSinceRecycle = 0;
           try {
             await runSingleTest(tc);
           } catch (retryErr) {
@@ -142,6 +162,7 @@ async function main() {
       }
       testsSinceRecycle++;
       if (isWebGlTest) webglTestsSinceRecycle++;
+      if (isLivingArenaTest) livingArenaTestsSinceRecycle++;
       const durationMs = Date.now() - t0;
       results.push({
         id: tc.id,

@@ -170,7 +170,7 @@
 *Plate XLIII — **Civitas Promenade** (`citizens_houses_promenade.jpg`): Patrician residences and citizens’ quarters of the Domus Imperii.*
 
 ![Gladiator Duel Spectacle](../src/assets/images/gladiator_duel_spectacle.jpg)
-*Plate XLIV — **Duel of Spectacle** (`gladiator_duel_spectacle.jpg`): High ground, elemental fire, and gladiatorial clash on the 3D AP arena sand.*
+*Plate XLIV — **Duel of Spectacle** (`gladiator_duel_spectacle.jpg`): High ground, elemental fire, and gladiatorial clash on the 3D arena sand — today a real-time, auto-resolved show (no player AP or turns).*
 
 ![Rival Leaders Cabal](../src/assets/images/rival_leaders_cabal.jpg)
 *Plate XLV — **The Rival Cabal** (`rival_leaders_cabal.jpg`): The four transnational opposition blocs conspiring against Neo-Roma.*
@@ -312,7 +312,7 @@
 *Plate LXXXIX — **5-Stage Guided Campaign Flow** (`diagram_progression_flow.jpg`): Contextual UI gating from Vetting through Citizen, Magistrate, Domus, and Hegemon.*
 
 ![Bellum Tacticum — 3D Turn-Based AP Combat](../src/assets/images/diagram_combat_ap_3d.jpg)
-*Plate XC — **3D Turn-Based AP Combat (6×5 Arena)** (`diagram_combat_ap_3d.jpg`): Tactical terrain, Action Point loop, and the four elemental detonation combos.*
+*Plate XC — **3D Turn-Based AP Combat (6×5 Arena)** (`diagram_combat_ap_3d.jpg`): Tactical terrain, Action Point loop, and the four elemental detonation combos — the non-arena mission ruleset (the Amphitheatrum runs its real-time show instead).*
 
 ![Domus Imperii — Characters, Dynasty & 2D+3D Stage](../src/assets/images/diagram_domus_dynasty.jpg)
 *Plate XCI — **Domus Imperii & 2D+3D Character Stage** (`diagram_domus_dynasty.jpg`): Single-WebGL-to-2D-canvas blit pipeline uniting 2D portraits and live 3D rigs across Sovereign, Spouse, Heirs, and Beasts.*

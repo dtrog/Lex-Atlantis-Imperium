@@ -395,6 +395,9 @@ test('An old-shape save missing fields, with wrong types and null numbers, loads
   const canonicalKeys = Object.keys(normalizeCampaign(createInitialCampaign(TEST_PROFILE))).sort();
   assert.deepEqual(Object.keys(campaign).sort(), canonicalKeys, 'all campaign fields are backfilled');
   for (const [key, value] of Object.entries(campaign)) {
+    // Wave 6: the season state is optional and its total normalizer returns
+    // `undefined` for a legacy save with no active season.
+    if (key === 'arenaSeason') continue;
     assert.notEqual(value, undefined, `campaign.${key} must be defined after normalization`);
   }
 
@@ -859,7 +862,13 @@ test('save → load round-trip preserves the fully normalized campaign', () => {
   assert.ok(loaded);
   // JSON persistence drops explicit `undefined` keys, so compare against the
   // same serialization step the save itself went through.
-  assert.deepEqual(loaded!.campaign, JSON.parse(JSON.stringify(expected)));
+  // Compare after a JSON pass on both sides: a legacy campaign is normalized
+  // with the optional `arenaSeason` key present but `undefined`, which the
+  // archive round-trip drops.
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(loaded!.campaign)),
+    JSON.parse(JSON.stringify(expected))
+  );
 });
 
 test('a forged Imperator office is demoted when its prerequisite chain is incomplete', () => {

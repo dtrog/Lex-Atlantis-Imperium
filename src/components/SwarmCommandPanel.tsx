@@ -54,7 +54,7 @@ const OPERATION_LABELS: Record<SwarmOperationKind, string> = {
   crisis_counter_sweep: 'Anti-Regulation Crisis Sweep (War Room → Council)',
   scandal_tribunal_chain: '_Schuld Scandal & Tribunal Chain (Shadow → BFT)',
   sanctuary_aether_surge: 'Sanctuarium Aether Convoy (Polity → Armory)',
-  praetorian_arena_strike: 'Praetorian Arena Strike (Polity → 3D Turn-Based AP Arena)',
+  praetorian_arena_strike: 'Praetorian Arena Strike (Polity → Real-Time Amphitheatrum Show)',
 };
 
 const CHANNEL_LABELS: Array<{ id: 'all' | SwarmCommsChannel; label: string }> = [
@@ -247,7 +247,7 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
             </h3>
           </div>
           <p className="text-xs text-[#A39887] mt-1">
-            Command coordinated Multi-Agent Task Forces across Geopolitics, Council BFT, Polity, and 3D Turn-Based AP Arena Combat—with live <code className="text-[#7CE0C9]">@mention</code> topology and Multi-LLM ensemble routing.
+            Command coordinated Multi-Agent Task Forces across Geopolitics, Council BFT, Polity, the real-time Amphitheatrum, and turn-based 3D missions—with live <code className="text-[#7CE0C9]">@mention</code> topology and Multi-LLM ensemble routing.
           </p>
         </div>
 
@@ -738,7 +738,7 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
                         }
                         className="px-3 py-1.5 rounded bg-[#8E2525] hover:bg-[#A82E2E] text-[#FAF2E4] font-display font-bold text-xs uppercase tracking-wider"
                       >
-                        Deploy Swarm Strike (3D AP Arena)
+                        Deploy Swarm Strike (Amphitheatrum Show)
                       </button>
                     </div>
                   )}

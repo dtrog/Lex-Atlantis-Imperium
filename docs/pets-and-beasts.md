@@ -1,12 +1,12 @@
 # Pets, War-Beasts, 3D Combat Allies & the *Legio Superorganico*
 
 > **Codex Classification:** Volumen 9999 (*Volumen Ultima Initii*) · Volumen XIV (*Anima Imperii*) · Menagerie, Splicing & Arena Beasts
-> **Principium:** *"Atlantidem intrando, pugnare debes."* — §9999.9999 *(Even the Menagerie fights in 3D AP Combat, breeds in the Gene-Vats, and pays tribute to the Throne.)*
+> **Principium:** *"Atlantidem intrando, pugnare debes."* — §9999.9999 *(Even the Menagerie fights in 3D Combat — auto-fought in the Amphitheatrum, AP-commanded outside it — breeds in the Gene-Vats, and pays tribute to the Throne.)*
 > **Archival Seal:** *Catalogued by the Chancery of Markus Vellus, Magister Umbrae (§2.10), with the Imperial Beastmaster*
 
 ![The Beastmaster — Standing Beside a Bred War-Beast on the Arena Sand](../src/assets/images/lore_beastmaster.jpg)
 
-> *Markus Vellus:* "Sentimental citizens adopt a Molossian hound for companionship; sovereigns breed twenty-five bloodlines — from Caspian panthers to Colchian drakes — to fight directly alongside them inside **3D Turn-Based AP Combat (`CombatArena3D`)**, break prisoners in the dungeon, race in *Ludi Cursus*, and muster the *Legio Superorganico*. Keep the beasts fed and loyal, or turn their hunger outward as a cannibal avalanche upon foreign provinces."
+> *Markus Vellus:* "Sentimental citizens adopt a Molossian hound for companionship; sovereigns breed twenty-five bloodlines — from Caspian panthers to Colchian drakes — to fight directly alongside them inside **`CombatArena3D`**: auto-fighting arena allies in the Amphitheatrum's real-time show, and AP-controlled squad units in the non-arena turn-based missions. They break prisoners in the dungeon, race in *Ludi Cursus*, and muster the *Legio Superorganico*. Keep the beasts fed and loyal, or turn their hunger outward as a cannibal avalanche upon foreign provinces."
 
 ---
 
@@ -52,14 +52,16 @@ Beasts reside in **Polity → Arena & Menagerie** (`lifeSimEngine.ts`). Every Me
 
 ---
 
-## III. AP-Controlled 3D Battlefield Deployment (`CombatArena3D`)
+## III. 3D Battlefield Deployment — Auto-Fighting Arena Allies & AP Non-Arena Units (`CombatArena3D`)
 
 ![Venatio — War-Beasts Fighting Alongside the Sovereign](../src/assets/images/lore_venatio.jpg)
 
-Non-AP auto-resolved beast bouts and instant-roll gambling buttons are retired. Instead, your **active tamed beast** deploys directly as an **AP-controlled 3D squad unit** (`pet_<id>`) alongside your Sovereign, AI Companion, and Enlisted Ally across **all five `CombatArena3D` mission types** (*Regula Octava*, *Alley Brawl*, *Gladiator Games*, *Imperial Siege*, and *Assassination*):
+Non-AP auto-resolved beast bouts and instant-roll gambling buttons are retired. Instead, your **active tamed beast** deploys directly as a 3D squad unit (`pet_<id>`) alongside your Sovereign, AI Companion, and Enlisted Ally — but the rules depend on where it fights. The Amphitheatrum has **one** 3D battle style: a **real-time, auto-resolved show** in which the player commands no AP and no turns. So:
 
-- **3D Rig & Mutation Parity:** `CombatArena3D` maps beasts onto four animal rigs (`arena_lion`, `household_hound`, `panther`, `dire_wolf`; unmapped species fall back to the hound) tinted by `beastAppearance(beast)` (mutations, horns, mane, radioactive/genetic/cross-species emissives) and displays its 2D portrait + AP pips on the squad bar.
-- **Autonomous AP Tactics:** the beast deploys as an NPC-controlled squad unit — it spends its own Action Points each turn, closes to range, and fires its combat ability automatically, while your sovereign repositions to flank for **`+35%` Flanking Strike**. Its live attack and max HP are recomputed at deployment from training, splicing, exposure, fitted arena gear, and combat-XP levels.
+- **On the arena sand (real-time show):** in every `gladiator_games` card — house *Munera*, **Spectator Sands**, the household *Venatio*, patron/finale cards and the rest — the beast joins the **auto-fought spectacle** (`arenaShow.ts`), choosing targets and striking on its own like every other unit. The player watches, may pause/speed/camera, intervene and bet the live book; there is no AP bar, *End Turn* or tile command. See [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md) §II.0.
+- **Outside the arena (turn-based AP):** only in the four non-arena mission types (*Regula Octava*, *Alley Brawl*, *Imperial Siege*, *Assassination*) is the beast an **AP-controlled squad unit** in `CombatArena3D`'s 3D turn-based loop.
+- **3D Rig & Mutation Parity:** `CombatArena3D` maps beasts onto four animal rigs (`arena_lion`, `household_hound`, `panther`, `dire_wolf`; unmapped species fall back to the hound) tinted by `beastAppearance(beast)` (mutations, horns, mane, radioactive/genetic/cross-species emissives) and displays its 2D portrait (with AP pips on the non-arena squad bar).
+- **Autonomous AP Tactics (non-arena missions only):** the beast deploys as an NPC-controlled squad unit — it spends its own Action Points each turn, closes to range, and fires its combat ability automatically, while your sovereign repositions to flank for **`+35%` Flanking Strike**. Its live attack and max HP are recomputed at deployment from training, splicing, exposure, fitted arena gear, and combat-XP levels.
 - **Beast Power Rating:** A beast’s **`beastPower`** (`round(ATK × 2 + maxHP ÷ 4 + ARM × 2 + loyalty ÷ 5)`) governs *Legio Superorganico* strength and market resale value. *Ludi Cursus* track power does **not** use it: race speed/stamina derive from attack, move range, armor, generation, mutations, and gear (`raceEngine.ts`).
 
 ---
@@ -157,7 +159,7 @@ The four classics carry named abilities in §I; every other entry is listed here
 | Training, selective breeding & `beastPower` | `src/game/beastArenaEngine.ts` |
 | Beast Lab arms, exposures, cross-breed, splicing, cloning & *Legio* | `src/game/beastLabEngine.ts` |
 | 3D Menagerie Zoo, Breeding Lab & CharacterStage3D | `src/components/BeastZoo3D.tsx`, `src/components/BeastBreeding3D.tsx`, `src/components/CharacterStage3D.tsx` |
-| AP-Only 3D Combat deployment & Polity Menagerie UI | `src/game/combatEngine.ts`, `src/components/CombatArena3D.tsx`, `src/components/PolityView.tsx` |
+| 3D combat deployment (arena auto-fighter, AP unit in non-arena missions) & Polity Menagerie UI | `src/game/arenaShow.ts`, `src/game/combatEngine.ts`, `src/components/CombatArena3D.tsx`, `src/components/PolityView.tsx` |
 | Unit verification suites | `src/game/beastArenaEngine.test.ts`, `src/game/beastLabEngine.test.ts` |
 
 - See also: [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/family-relationships.md`](family-relationships.md), [`docs/finance-engine.md`](finance-engine.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md)

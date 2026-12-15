@@ -70,7 +70,14 @@ import {
 } from './game/spectacleInterventions';
 import { gradeBout } from './game/spectacleGrade';
 import { placeArenaWager, settleArenaWager } from './game/arenaWager';
+import { advanceArenaShow, placeArenaShowLiveBet, startArenaShow } from './game/arenaShow';
+// Wave 8 — Fight Plan setter lives alongside the Wave 7 show API.
+import { setArenaShowPlan } from './game/arenaShow';
+import { arenaAudio } from './game/arenaAudio';
 import { brandChallengerChampion } from './game/championCourt';
+import { openArenaSeason, stageArenaSeasonCard } from './game/arenaSeason';
+import { applyArenaStipulation } from './game/arenaStipulations';
+import { brandGladiatorRival } from './game/arenaRivals';
 import {
   activeWorldDispatches,
   pendingWorldDispatchCount,
@@ -270,6 +277,7 @@ import {
   ActiveTheater,
   ArchitectProposal,
   ArenaBetKind,
+  ArenaShowPlanId,
   ArenaWeaponId,
   AutonomousMissionKind,
   CampaignState,
@@ -306,6 +314,14 @@ const DEFAULT_PROFILE: CharacterProfile = {
   sigilId: 'aquila',
   traitIds: ['ascetic_jurist', 'silver_tongued'],
 };
+
+/**
+ * Visual-event history cap for a single bout. Wave 7 real-time shows run
+ * 15–18 s and easily emit more than 60 events, so the old cap dropped the
+ * opening exchanges that feed the barker, the crowd and the grade. The
+ * intervention ledger keeps its own smaller cap (60).
+ */
+export const BOUT_EVENT_CAP = 300;
 
 /** Ledger kinds for the pre-existing dose/sabotage verbs (they predate the union). */
 const DOSE_LEDGER_KIND: Record<
@@ -426,10 +442,15 @@ export default function App() {
   }, [campaign.assignedMission]);
 
   const [combat, setCombat] = useState<CombatState | null>(null);
+  // Bumped on every loaded save payload so a mounted arena can rebase one-shot
+  // cues (Crowd Surge) without replaying a beat that belongs to the saved past.
+  const [combatLoadEpoch, setCombatLoadEpoch] = useState(0);
   const [muted, setMuted] = useState<boolean>(false);
   const [sandboxContinued, setSandboxContinued] = useState<boolean>(false);
-  // Transient bout telemetry: the raw event stream and intervention ledger feed
-  // the barker, the crowd meter and the grade. Never persisted (see spec §7.6).
+  // Bout telemetry: the raw event stream and intervention ledger feed the
+  // barker, the crowd meter, the grade and the wager projection. Both are
+  // capped and mirrored onto CombatState (Wave 6) so a mid-bout save/reload
+  // restores the same story. They are single-bout state: cleared on conclude.
   const [boutEvents, setBoutEvents] = useState<CombatVisualEvent[]>([]);
   const [spectacleLedger, setSpectacleLedger] = useState<SpectacleInterventionEntry[]>([]);
   const [worldInboxOpen, setWorldInboxOpen] = useState<boolean>(false);
@@ -501,6 +522,16 @@ export default function App() {
     combat,
   });
   demoStateRef.current = { campaign, combat };
+  // Wave 7: synchronous latest-state refs for the real-time arena rAF tick.
+  // Repeated tick calls inside one frame must each see the previous call's
+  // committed combat (setState is async), so the tick handler writes these
+  // before scheduling a render and every render re-syncs them.
+  const campaignRef = useRef(campaign);
+  const combatRef = useRef<CombatState | null>(combat);
+  campaignRef.current = campaign;
+  combatRef.current = combat;
+  const lastArenaToastRef = useRef<{ message: string; at: number } | null>(null);
+  const lastArenaAutosaveRef = useRef(0);
 
   // Sync document.body.dataset.state strictly to the Game State Machine
   useEffect(() => {
@@ -522,12 +553,39 @@ export default function App() {
     }, 4200);
   }, []);
 
-  /** Accumulate a combat state's new visual events into the bout stream (cap 60). */
+  /** Accumulate a combat state's new visual events into the bout stream. */
   const appendBoutEvents = useCallback((next: CombatState) => {
     const events = next.lastActionEvents ?? [];
     if (events.length === 0) return;
-    setBoutEvents((prev) => [...prev, ...events].slice(-60));
+    setBoutEvents((prev) => [...prev, ...events].slice(-BOUT_EVENT_CAP));
   }, []);
+
+  // Wave 6: keep the same capped arrays on CombatState so autosave, F5 and a
+  // page reload carry the barker/crowd/grade/wager story with the bout. The
+  // reference guard means this effect settles after one pass — it never
+  // re-triggers itself or a render loop.
+  useEffect(() => {
+    setCombat((prev) => {
+      if (!prev) return prev;
+      if (prev.boutEvents === boutEvents && prev.spectacleLedger === spectacleLedger) return prev;
+      return {
+        ...prev,
+        boutEvents: boutEvents.slice(-BOUT_EVENT_CAP),
+        spectacleLedger,
+      };
+    });
+  }, [boutEvents, spectacleLedger]);
+
+  // Defensive save view: the mirror effect lands the same arrays on `combat`
+  // right after they change; this merged object also covers the frame before
+  // that effect commits, so autosave / F5 / manual saves never drop telemetry.
+  const savedCombat = useMemo<CombatState | null>(
+    () =>
+      combat
+        ? { ...combat, boutEvents: boutEvents.slice(-BOUT_EVENT_CAP), spectacleLedger }
+        : null,
+    [combat, boutEvents, spectacleLedger]
+  );
 
   // Graded show quality: computed ONCE here and passed down to the arena. It is
   // the single source of truth for the verdict card AND for settlement.
@@ -570,7 +628,7 @@ export default function App() {
       return;
     }
     autosaveFlushRef.current = () => {
-      const res = saveGameToSlot('autosave', campaign, combat, theater, extraLaws);
+      const res = saveGameToSlot('autosave', campaign, savedCombat, theater, extraLaws);
       if (res.ok) setSavedExists(true);
       else showToast(res.error ?? 'Autosave failed: browser storage is unavailable.');
     };
@@ -585,7 +643,7 @@ export default function App() {
         autosaveTimerRef.current = null;
       }
     };
-  }, [campaign, combat, theater, extraLaws, screen, showToast]);
+  }, [campaign, savedCombat, theater, extraLaws, screen, showToast]);
 
   // Flush the pending autosave when the tab is hidden or closed so the last
   // state change is not lost inside the debounce window.
@@ -608,12 +666,22 @@ export default function App() {
       audioEngine.playSealStamp();
       setCampaign(payload.campaign);
       setCombat(payload.combat);
+      setCombatLoadEpoch((epoch) => epoch + 1);
       setTheater(payload.combat ? 'combat' : payload.theater);
       setExtraLaws(payload.extraLaws ?? []);
       setSandboxContinued(Boolean(payload.campaign.endingReached));
-      // Bout telemetry is transient and not part of the save payload.
-      setBoutEvents([]);
-      setSpectacleLedger([]);
+      // Wave 6: mid-bout telemetry rides on the saved CombatState. Legacy
+      // payloads have no arrays — fall back to [] (and keep the caps).
+      setBoutEvents(
+        Array.isArray(payload.combat?.boutEvents)
+          ? (payload.combat?.boutEvents ?? []).slice(-BOUT_EVENT_CAP)
+          : []
+      );
+      setSpectacleLedger(
+        Array.isArray(payload.combat?.spectacleLedger)
+          ? (payload.combat?.spectacleLedger ?? []).slice(-60)
+          : []
+      );
       setScreen('playing');
       setSavedExists(true);
       showToast(notice);
@@ -910,9 +978,20 @@ export default function App() {
       });
       setBoutEvents([]);
       setSpectacleLedger([]);
-      // NPC allies (companion, spouse/child, beasts, swarm) decide their own actions.
-      const started = executeNpcAlliesTurn(encounter, campaign);
-      setBoutEvents(started.lastActionEvents ?? []);
+      if (missionType === 'gladiator_games') {
+        try {
+          arenaAudio.unlock();
+        } catch {
+          // Audio is a nicety; the show must launch even without Web Audio.
+        }
+      }
+      // Wave 7: every Amphitheatrum card is a real-time auto-resolved show.
+      // Non-arena missions keep the turn-based opening ally exchange.
+      const started =
+        missionType === 'gladiator_games'
+          ? startArenaShow(encounter, campaign)
+          : executeNpcAlliesTurn(encounter, campaign);
+      setBoutEvents((started.lastActionEvents ?? []).slice(-BOUT_EVENT_CAP));
       setCombat(started);
       setTheater('combat');
     },
@@ -934,9 +1013,14 @@ export default function App() {
     });
     setBoutEvents([]);
     setSpectacleLedger([]);
-    // The retinue fights without the sovereign; allies act on their own from the start.
-    const started = executeNpcAlliesTurn(encounter, campaign);
-    setBoutEvents(started.lastActionEvents ?? []);
+    // The retinue fights without the sovereign in the one real-time show style.
+    try {
+      arenaAudio.unlock();
+    } catch {
+      // Audio is a nicety; the show must launch even without Web Audio.
+    }
+    const started = startArenaShow(encounter, campaign);
+    setBoutEvents((started.lastActionEvents ?? []).slice(-BOUT_EVENT_CAP));
     setCombat(started);
     setTheater('combat');
   }, [campaign, demoActive, showToast]);
@@ -1018,8 +1102,13 @@ export default function App() {
       });
       setBoutEvents([]);
       setSpectacleLedger([]);
-      const started = executeNpcAlliesTurn(encounter, campaign);
-      setBoutEvents(started.lastActionEvents ?? []);
+      try {
+        arenaAudio.unlock();
+      } catch {
+        // Audio is a nicety; the show must launch even without Web Audio.
+      }
+      const started = startArenaShow(encounter, campaign);
+      setBoutEvents((started.lastActionEvents ?? []).slice(-BOUT_EVENT_CAP));
       setCombat(started);
       setTheater('combat');
     },
@@ -1068,8 +1157,13 @@ export default function App() {
       });
       setBoutEvents([]);
       setSpectacleLedger([]);
-      const started = executeNpcAlliesTurn(encounter, campaign);
-      setBoutEvents(started.lastActionEvents ?? []);
+      try {
+        arenaAudio.unlock();
+      } catch {
+        // Audio is a nicety; the show must launch even without Web Audio.
+      }
+      const started = startArenaShow(encounter, campaign);
+      setBoutEvents((started.lastActionEvents ?? []).slice(-BOUT_EVENT_CAP));
       setCombat(started);
       setTheater('combat');
     },
@@ -1095,14 +1189,109 @@ export default function App() {
       const encounter = createCombatEncounter(nation, 'gladiator_games', campaign, {});
       // Champion's Court: the named challenger becomes the strongest enemy on the card.
       const branded = brandChallengerChampion(encounter, launch.challengerName);
+      const ready: CombatState = { ...branded, livingWorldChallengeId: launch.challengeId };
       setBoutEvents([]);
       setSpectacleLedger([]);
-      const started = executeNpcAlliesTurn(branded, campaign);
-      setBoutEvents(started.lastActionEvents ?? []);
-      setCombat({ ...started, livingWorldChallengeId: launch.challengeId });
+      try {
+        arenaAudio.unlock();
+      } catch {
+        // Audio is a nicety; the show must launch even without Web Audio.
+      }
+      const started = startArenaShow(ready, campaign);
+      setBoutEvents((started.lastActionEvents ?? []).slice(-BOUT_EVENT_CAP));
+      setCombat(started);
       setTheater('combat');
     },
     [campaign, demoActive, showToast]
+  );
+
+  /** Proclaim a new Ludus Magni season (Wave 6). No combat is launched. */
+  const handleOpenArenaSeason = useCallback(() => {
+    const res = openArenaSeason(campaign);
+    if (!res.ok) {
+      showToast(res.message || 'The Ludus Magni cannot be proclaimed yet.');
+      return;
+    }
+    audioEngine.playSealStamp();
+    setCampaign(res.campaign);
+    showToast(res.message);
+  }, [campaign, showToast]);
+
+  /**
+   * Stage a patron card or the Grand Munus, then launch a real gladiator_games
+   * bout shaped by the stipulation and the named rival. Both are applied once,
+   * before the opening ally turn, and the card metadata is carried across it.
+   */
+  const launchArenaSeasonCard = useCallback(
+    (target: { kind: 'patron'; requestId: string } | { kind: 'finale' }) => {
+      if (!demoActive) {
+        const gate = canLaunchCombatMission(campaign, 'gladiator_games');
+        if (!gate.allowed) {
+          showToast(gate.reason ?? 'This combat engagement is not yet unlocked at your current stage.');
+          return;
+        }
+      }
+      const res = stageArenaSeasonCard(campaign, target);
+      if (!res.ok || !res.launch) {
+        showToast(res.message);
+        return;
+      }
+      const launch = res.launch;
+      const stagedCampaign = res.campaign;
+      const rival = stagedCampaign.arenaSeason?.rivals.find((r) => r.id === launch.rivalId);
+      const nation =
+        (rival?.nationId
+          ? stagedCampaign.nations.find((n) => n.id === rival.nationId)
+          : undefined) ?? stagedCampaign.nations[0];
+      if (!rival || !nation) {
+        showToast('The rival champion or their nation is missing from the ledger — the card cannot be staged.');
+        return;
+      }
+      audioEngine.playSealStamp();
+      const encounter = createCombatEncounter(nation, 'gladiator_games', stagedCampaign, {});
+      const stipulated = applyArenaStipulation(encounter, launch.stipulationId);
+      const branded = brandGladiatorRival(stipulated, rival, launch.kind === 'finale');
+      const ready: CombatState = {
+        ...branded,
+        arenaSeasonCard: launch.card,
+        arenaOpponent: launch.opponent,
+        arenaStipulation: launch.stipulationId,
+        boutEvents: [],
+        spectacleLedger: [],
+      };
+      setCampaign(stagedCampaign);
+      setBoutEvents([]);
+      setSpectacleLedger([]);
+      try {
+        arenaAudio.unlock();
+      } catch {
+        // Audio is a nicety; the show must launch even without Web Audio.
+      }
+      // Every Ludus Magni card — patron or finale — enters the real-time show.
+      const started = startArenaShow(ready, stagedCampaign);
+      // Re-stamp the card so settlement sees it even if the engine returned a clone.
+      const carded: CombatState = {
+        ...started,
+        arenaSeasonCard: launch.card,
+        arenaOpponent: launch.opponent,
+        arenaStipulation: launch.stipulationId,
+      };
+      setBoutEvents((carded.lastActionEvents ?? []).slice(-BOUT_EVENT_CAP));
+      setCombat(carded);
+      setTheater('combat');
+      showToast(res.message);
+    },
+    [campaign, demoActive, showToast]
+  );
+
+  const handleStageArenaPatron = useCallback(
+    (requestId: string) => launchArenaSeasonCard({ kind: 'patron', requestId }),
+    [launchArenaSeasonCard]
+  );
+
+  const handleEnterArenaFinale = useCallback(
+    () => launchArenaSeasonCard({ kind: 'finale' }),
+    [launchArenaSeasonCard]
   );
 
   /** Answer a dispatch through the single resolver, then honour a launch intent. */
@@ -1144,7 +1333,7 @@ export default function App() {
   );
 
   const handleEndCombatTurn = useCallback(() => {
-    if (!combat || combat.phase !== 'player') return;
+    if (!combat || combat.phase !== 'player' || combat.arenaShow) return;
     audioEngine.playClick();
     const afterEnemy = executeEnemyTurn(combat, campaign.profile.companionId);
     if (afterEnemy.phase === 'defeat') {
@@ -1183,6 +1372,108 @@ export default function App() {
       showToast(res.message);
     },
     [combat, campaign, showToast]
+  );
+
+  /**
+   * Wave 7 — the real-time arena tick. CombatArena3D's rAF accumulator calls
+   * this with 50 ms show steps. It reads the latest campaign/combat from
+   * synchronous refs so several steps inside one frame never re-run a stale
+   * state, and writes those refs before scheduling the render.
+   */
+  const handleArenaShowTick = useCallback(
+    (dtMs: number) => {
+      const currentCombat = combatRef.current;
+      if (!currentCombat || !currentCombat.arenaShow || currentCombat.phase !== 'player') return;
+      let res;
+      try {
+        res = advanceArenaShow(campaignRef.current, currentCombat, dtMs);
+      } catch (err) {
+        console.warn('[App] arena show tick failed', err);
+        return;
+      }
+      if (
+        res.combat === currentCombat &&
+        res.campaign === campaignRef.current &&
+        res.events.length === 0 &&
+        res.messages.length === 0
+      ) {
+        return;
+      }
+      if (res.campaign !== campaignRef.current) {
+        campaignRef.current = res.campaign;
+        setCampaign(res.campaign);
+      }
+      if (res.combat !== combatRef.current) {
+        combatRef.current = res.combat;
+        setCombat(res.combat);
+      }
+      const events = res.events;
+      if (events.length > 0) {
+        setBoutEvents((prev) => [...prev, ...events].slice(-BOUT_EVENT_CAP));
+      }
+      if (res.messages.length > 0) {
+        // A busy step (hazard cascade, several deaths) can return many lines:
+        // only the latest reaches the toast, and an identical line inside the
+        // same beat is not repeated.
+        const message = res.messages[res.messages.length - 1];
+        const previous = lastArenaToastRef.current;
+        const now = Date.now();
+        if (!previous || previous.message !== message || now - previous.at > 1500) {
+          lastArenaToastRef.current = { message, at: now };
+          showToast(message);
+        }
+        for (const text of res.messages) {
+          if (/live ticket/i.test(text)) {
+            try {
+              arenaAudio.playArenaBet(/lost/i.test(text) ? 'lose' : 'win');
+            } catch {
+              // Sound must never break the simulation tick.
+            }
+          }
+        }
+      }
+      // A live show commits a new combat every 50 ms, which keeps resetting the
+      // debounced autosave effect. Flush it on a slower cadence while ticking so
+      // a crash mid-bout cannot lose the whole show; pagehide/visibility flush
+      // still covers an immediate close.
+      const now = Date.now();
+      if (now - lastArenaAutosaveRef.current >= 1500) {
+        lastArenaAutosaveRef.current = now;
+        autosaveFlushRef.current?.();
+      }
+    },
+    [showToast]
+  );
+
+  /** Wave 7 — stake on the next fighter to fall (live book, any time while it is open). */
+  const handlePlaceArenaShowLiveBet = useCallback(
+    (side: 'house' | 'enemy', amount: number) => {
+      const currentCombat = combatRef.current;
+      if (!currentCombat) return;
+      let res;
+      try {
+        res = placeArenaShowLiveBet(campaignRef.current, currentCombat, side, amount);
+      } catch (err) {
+        console.warn('[App] live book placement failed', err);
+        showToast('The bookmaker\u2019s slate could not be read.');
+        return;
+      }
+      if (!res.ok) {
+        showToast(res.message);
+        return;
+      }
+      campaignRef.current = res.campaign;
+      setCampaign(res.campaign);
+      combatRef.current = res.combat;
+      setCombat(res.combat);
+      try {
+        arenaAudio.playArenaBet('stake');
+      } catch {
+        // Sound must never break a placement.
+      }
+      showToast(res.message);
+    },
+    [showToast]
   );
 
   const handleConcludeCombat = useCallback(() => {
@@ -1246,6 +1537,41 @@ export default function App() {
     if (wagerMessage) showToast(wagerMessage);
   }, [combat, campaign, spectacleGrade, showToast]);
 
+  /**
+   * Wave 8 — the house's Fight Plan. A pure engine call gated to the
+   * pre-first-fall window; it never touches AP, turn order or fighter commands.
+   */
+  const handleSetArenaShowPlan = useCallback(
+    (plan: ArenaShowPlanId) => {
+      const currentCombat = combatRef.current;
+      if (!currentCombat || !currentCombat.arenaShow) return;
+      let res;
+      try {
+        res = setArenaShowPlan(currentCombat, plan);
+      } catch (err) {
+        console.warn('[App] fight plan change failed', err);
+        showToast('The lanista could not hear the order over the crowd.');
+        return;
+      }
+      if (!res.ok) {
+        showToast(res.message);
+        return;
+      }
+      const changed = res.combat !== currentCombat;
+      if (changed) {
+        combatRef.current = res.combat;
+        setCombat(res.combat);
+        try {
+          arenaAudio.playArenaCue('buff_chime');
+        } catch {
+          // Sound must never break the order.
+        }
+      }
+      if (changed && res.message) showToast(res.message);
+    },
+    [showToast]
+  );
+
   const handleSpectacleDose = useCallback(
     (substance: 'alcohol' | 'soma' | 'nectar' | 'dust') => {
       if (!combat) return;
@@ -1265,7 +1591,7 @@ export default function App() {
           DOSE_LEDGER_COST[substance],
           res.message
         ),
-      ]);
+      ].slice(-60));
       showToast(res.message);
     },
     [combat, campaign, showToast]
@@ -1290,7 +1616,7 @@ export default function App() {
           SABOTAGE_LEDGER_COST[method],
           res.message
         ),
-      ]);
+      ].slice(-60));
       showToast(res.message);
     },
     [combat, campaign, showToast]
@@ -1316,7 +1642,7 @@ export default function App() {
           SPECTACLE_INTERVENTION_COSTS[`unleash_${beast}`],
           res.message
         ),
-      ]);
+      ].slice(-60));
       showToast(res.message);
     },
     [combat, campaign, showToast]
@@ -1344,7 +1670,7 @@ export default function App() {
             : SPECTACLE_INTERVENTION_COSTS.mob_chant,
           res.message
         ),
-      ]);
+      ].slice(-60));
       showToast(res.message);
     },
     [combat, campaign, showToast]
@@ -1370,7 +1696,8 @@ export default function App() {
   // Global keyboard bindings: Enter/Space on Title, Esc/P Pause, M Mute, 1-4 & Space in Combat
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
+      const targetEl = e.target instanceof Element ? e.target : null;
+      const tag = targetEl?.tagName;
       const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 
       if (screen === 'title' && !isTyping && (e.key === 'Enter' || e.key === ' ')) {
@@ -1389,7 +1716,7 @@ export default function App() {
 
       if (e.key === 'F5' && screen === 'playing') {
         e.preventDefault();
-        const res = saveGameToSlot('slot_1', campaign, combat, theater, extraLaws);
+        const res = saveGameToSlot('slot_1', campaign, savedCombat, theater, extraLaws);
         if (res.ok) {
           setSavedExists(true);
           audioEngine.playSealStamp();
@@ -1443,7 +1770,17 @@ export default function App() {
 
       // Tactical combat hotkeys (1-4 select ability, Space ends turn)
       if (screen === 'playing' && theater === 'combat' && combat && combat.phase === 'player') {
+        // Wave 7: the real-time arena show is watch-only. No hotkey — Space,
+        // 1–4 or anything else — may issue a command while the sand moves.
+        if (combat.arenaShow) return;
         if (e.key === ' ') {
+          // Wave 6: Space never ends a turn in a cinematic spectacle card —
+          // the show auto-plays and a focused Pause/Resume keeps its native
+          // Space activation. In tactical combat the documented Space hotkey
+          // still ends the turn after a click left focus on a tile/ability
+          // button; preventDefault stops that button from being re-activated.
+          // Text-entry/contenteditable focus always keeps Space for typing.
+          if (combat.spectacle || isTyping || targetEl?.closest('[contenteditable]')) return;
           e.preventDefault();
           handleEndCombatTurn();
           return;
@@ -1472,6 +1809,7 @@ export default function App() {
     cycleDigest,
     cyclePreflight,
     startNewCampaign,
+    savedCombat,
     handleEndCombatTurn,
   ]);
 
@@ -1503,7 +1841,7 @@ export default function App() {
           open={saveModalOpen}
           mode={saveModalMode}
           campaign={campaign}
-          combat={combat}
+          combat={savedCombat}
           theater={theater}
           extraLaws={extraLaws}
           onLoadPayload={applyLoadedPayload}
@@ -1573,7 +1911,7 @@ export default function App() {
       {/* Unified World-Matched Imperial HUD — identity/resources row + always-visible theater row */}
       <header className={`sticky top-0 z-30 bg-[#10111A]/97 backdrop-blur border-b ${themeBorderClass}`}>
         {/* Row 1 — identity, resources, global utilities */}
-        <div className="flex items-center justify-between gap-3 px-3 xl:px-5 py-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 xl:px-5 py-1.5">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex items-center gap-2 text-[#F5DBA0] whitespace-nowrap shrink-0">
               <HouseSigilIcon sigil={campaign.profile.sigilId} className="w-5 h-5 text-[#E0B04E]" />
@@ -1646,7 +1984,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
             {progressionStage !== 'vetting' && (
               <button
                 type="button"
@@ -1866,6 +2204,9 @@ export default function App() {
             onLaunchAlleyBrawl={() => launchCombatMission(campaign.nations[0].id, 'brawl')}
             onLaunchGladiatorGames={() => launchCombatMission(campaign.nations[0].id, 'gladiator_games')}
             onLaunchSpectatorArena={launchSpectatorArena}
+            onOpenArenaSeason={handleOpenArenaSeason}
+            onStageArenaPatron={handleStageArenaPatron}
+            onEnterArenaFinale={handleEnterArenaFinale}
             onLaunchSpectatorBout={launchSpectatorBout}
             onLaunchOwnFighterBout={launchOwnFighterBout}
             onApplyOffice={(officeId: DoctrinalOfficeId, statement: string) => {
@@ -3156,6 +3497,7 @@ export default function App() {
           <CombatArena3D
             combat={combat}
             campaign={campaign}
+            loadEpoch={combatLoadEpoch}
             onSelectUnit={(unitId) => {
               audioEngine.playClick();
               const unit = combat.units.find((u) => u.id === unitId);
@@ -3207,6 +3549,9 @@ export default function App() {
               setCombat((prev) => (prev ? triggerSwarmOverwatch(prev, campaign) : prev));
             }}
             onEndTurn={handleEndCombatTurn}
+            onArenaShowTick={handleArenaShowTick}
+            onPlaceArenaShowLiveBet={handlePlaceArenaShowLiveBet}
+            onSetArenaShowPlan={handleSetArenaShowPlan}
             onConcludeCombat={handleConcludeCombat}
             onPlaceWager={handlePlaceWager}
             onSpectacleDose={handleSpectacleDose}
@@ -3488,7 +3833,7 @@ export default function App() {
         open={saveModalOpen}
         mode={saveModalMode}
         campaign={campaign}
-        combat={combat}
+        combat={savedCombat}
         theater={theater}
         extraLaws={extraLaws}
         onLoadPayload={applyLoadedPayload}

@@ -86,13 +86,44 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F1',
     track: 'r1_tactical_anim',
-    name: 'Units on special terrains (oil_trench, high_ground) animate in CombatArena3D Gladiator Games',
+    name: 'Real-time Gladiator Games keeps its terrain board data, deploys its fighters on the arena board and animates the 3D show without AP terrain controls',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.launchGladiatorGames();
-      const tiles = await driver.getGridTiles();
-      const beast = tiles.find((t) => /Brutus|Hound|Wolf|Panther|Lion|Beast/i.test(t.unitName || ''));
-      assert.ok(beast && beast.unitName, 'Beast expected deployed in Gladiator Games');
+      // Wave 7: arena shows no longer render the interactive terrain radar.
+      // The board data is still carried by the show, the units are recognized
+      // through the fighter rail, and the 3D show animates itself.
+      const show = await driver.cdp.evaluate(() => {
+        const root = document.querySelector('[data-testid="combat-arena-3d"]');
+        const cards = Array.from(root?.querySelectorAll('[data-testid="arena-fighter-card"]') || []).map(
+          (el) => ({
+            unitId: el.getAttribute('data-unit-id') || '',
+            side: el.getAttribute('data-side') || '',
+            hp: Number(el.getAttribute('data-hp')),
+            text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
+          })
+        );
+        return {
+          show: root?.getAttribute('data-arena-show'),
+          gridTiles: Number(root?.getAttribute('data-grid-tiles')),
+          tiles: root?.querySelectorAll('[data-testid^="combat-tile-"]').length ?? -1,
+          abilities: root?.querySelectorAll('[data-testid^="combat-ability-"]').length ?? -1,
+          endTurn: Boolean(root?.querySelector('[data-testid="combat-end-turn"]')),
+          cards,
+        };
+      });
+      assert.equal(show.show, 'live', 'Gladiator Games should open a real-time arena show');
+      assert.ok(show.gridTiles > 0, 'the arena card should still carry its terrain board');
+      assert.equal(show.tiles, 0, 'watch-only arena shows must not render clickable terrain tiles');
+      assert.equal(show.abilities, 0, 'watch-only arena shows must not render AP ability buttons');
+      assert.equal(show.endTurn, false, 'watch-only arena shows must not render an End Turn control');
+      const beast = show.cards.find((card) => /Brutus|Hound|Wolf|Panther|Lion|Beast/i.test(card.text));
+      assert.ok(beast, 'Beast expected deployed in the Gladiator Games fighter rail');
+      assert.ok(beast.hp > 0, `the deployed beast should be alive at the opening bell (hp ${beast.hp})`);
+      assert.ok(
+        show.cards.some((card) => card.side === 'enemy'),
+        'the enemy gladiators should stand in the fighter rail'
+      );
       const seq = await driver.captureCanvasFrames(COMBAT_CANVAS_SELECTOR, 3, 240);
       assert.equal(seq.anyBlank, false);
       assert.ok(seq.maxChangedPixels >= 20, 'Gladiator Games 3D scene should animate');

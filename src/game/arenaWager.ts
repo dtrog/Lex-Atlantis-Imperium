@@ -119,6 +119,71 @@ function stakeCap(dinarii: number): number {
   return Math.min(WAGER_LIMITS.max, Math.floor(purse * WAGER_LIMITS.maxShare));
 }
 
+/** `stake → total return (profit)` for quoting a wager before it is placed. */
+export interface ArenaWagerQuote {
+  /** The stake the sovereign would put up. */
+  stake: number;
+  /** Total returned if the market lands — the stake included. */
+  payout: number;
+  /** `payout − stake`, positive on any winning quote. */
+  profit: number;
+}
+
+/** Quote a stake at locked odds using the same rounding as `placeArenaWager`. */
+export function quoteArenaWager(stake: number, odds: number): ArenaWagerQuote {
+  const safeStake = Math.max(0, finite(stake));
+  const safeOdds = Math.max(0, finite(odds));
+  const payout = Math.round(safeStake * safeOdds);
+  return { stake: safeStake, payout, profit: payout - safeStake };
+}
+
+/**
+ * A placed wager projected against the final result (the verdict card's
+ * pre-settlement view). Pure: it mirrors `settleArenaWager`'s decision without
+ * touching the treasury or marking the wager settled.
+ */
+export interface ArenaWagerResult {
+  kind: ArenaBetKind;
+  /** The stake locked at placement. */
+  stake: number;
+  /** The locked multiplier. */
+  odds: number;
+  /** Total returned on a win (stake included); 0 when the market loses. */
+  payout: number;
+  /** `payout − stake`: positive on a win, `−stake` on a loss. */
+  net: number;
+  won: boolean;
+  /** Whether the engine has already paid this wager. */
+  settled: boolean;
+}
+
+export function projectArenaWagerResult(
+  wager: CombatState['arenaWager'] | null | undefined,
+  victory: boolean | null | undefined,
+  grade: SpectacleGrade | null | undefined
+): ArenaWagerResult | null {
+  if (!wager) return null;
+  const stake = Math.max(0, finite(wager.amount));
+  const odds = Math.max(0, finite(wager.odds));
+  const spectacle = grade && Number.isFinite(grade.spectacle) ? grade.spectacle : null;
+  const won =
+    wager.kind === 'win'
+      ? Boolean(victory)
+      : wager.kind === 'spectacle'
+        ? spectacle !== null && spectacle >= SPECTACLE_PAYOUT_FLOOR
+        : false;
+  const payout = won ? Math.round(stake * odds) : 0;
+  return {
+    kind: wager.kind,
+    stake,
+    odds,
+    payout,
+    net: payout - stake,
+    won,
+    settled: Boolean(wager.settled),
+  };
+}
+
 /**
  * Place the sovereign's one wager on this bout.
  *
@@ -152,7 +217,25 @@ export function placeArenaWager(
       odds: oddsFor(odds, kind),
     };
   }
-  if (combat.turn !== 1) {
+  if (combat.arenaShow) {
+    // Wave 7: a real-time show starts on turn 1 but the engine advances
+    // `combat.turn` every 8 s of show time. The pre-fight market therefore
+    // closes at the first fall (`liveMarket.round >= 1`) or at the finish,
+    // not when the clock happens to tick past 8 s with no fall.
+    const round =
+      combat.arenaShow.liveMarket && Number.isFinite(combat.arenaShow.liveMarket.round)
+        ? combat.arenaShow.liveMarket.round
+        : 0;
+    if (combat.arenaShow.finished || round >= 1) {
+      return {
+        campaign,
+        combat,
+        ok: false,
+        message: 'The pre-fight purse closes at the first fall — the live book takes it from here.',
+        odds: oddsFor(odds, kind),
+      };
+    }
+  } else if (combat.turn !== 1) {
     return {
       campaign,
       combat,
@@ -283,18 +366,11 @@ export function settleArenaWager(
     };
   }
 
-  const victory = Boolean(outcome?.victory);
-  const spectacle = grade && Number.isFinite(grade.spectacle) ? grade.spectacle : null;
-  const won =
-    wager.kind === 'win'
-      ? victory
-      : wager.kind === 'spectacle'
-        ? spectacle !== null && spectacle >= SPECTACLE_PAYOUT_FLOOR
-        : false;
-
   const amount = Math.max(0, finite(wager.amount));
   const odds = Math.max(0, finite(wager.odds));
-  const payout = won ? Math.round(amount * odds) : 0;
+  const projected = projectArenaWagerResult(wager, outcome?.victory, grade);
+  const won = projected?.won ?? false;
+  const payout = projected?.payout ?? 0;
 
   return {
     campaign:

@@ -74,7 +74,7 @@ The Bureau flags **foreign stock** (`isForeignSlave` — captives seized abroad 
 - **Set or repeal the Trait Standard:** Petition Markus Vellus in `Polity → Eugenics` (`chooseEugenicsTraits`), or abolish the policy through the clemency path.
 - **Acquire and grade stock:** Foreign captives, asylum inmates, market slaves, and household heirs enter through their own systems; phrenology grading is available independently of breeding.
 - **Refine or dispose:** Use gene-vat refinement where permitted; heir disposition options are governed by the active standard and current fitness, not by a mandatory sequence. A single termination queues the body for the Libitinarius (`recordRemains`), and a lineage purge records every body, so the Undertaker’s ledger matches the cull.
-- **Use other systems optionally:** `UNTERKIND`, 3D AP *Gladiator Games* (`CombatArena3D`), labor, and organic-power interactions are consequences available through their own interfaces, not mandatory steps in a campaign pipeline.
+- **Use other systems optionally:** `UNTERKIND`, the real-time, auto-resolved 3D *Gladiator Games* and *Supplicium* shows (`CombatArena3D`), the non-arena 3D AP missions, labor, and organic-power interactions are consequences available through their own interfaces, not mandatory steps in a campaign pipeline.
 
 ![Organic Power Plants — Rendering Unfit Stock Into Thermal Light](../src/assets/images/lore_organic_plants.jpg)
 

@@ -1,6 +1,7 @@
 import { canLaunchCombatMission } from './actionGating';
 import { LUCK_NEUTRAL, luckOf } from './attributes';
 import { normalizeArenaRecord } from './arenaCircuitEngine';
+import { normalizeArenaSeason } from './arenaSeason';
 import { normalizeLivingWorld } from './livingWorld/model';
 import { INITIAL_NATIONS, RESOURCE_META } from './data';
 import { DAMNATIO_MAX_RECORDS } from './damnatioEngine';
@@ -1005,6 +1006,8 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   arenaArmory: (value) => stringArray(value),
   arenaWeaponLoadouts: (value) => (isRawRecord(value) ? value : {}),
   arenaRecord: (value) => normalizeArenaRecord(isRawRecord(value) ? (value as unknown as ArenaRecord) : null),
+  // Wave 6: the season engine owns the total, idempotent repair of its state.
+  arenaSeason: (value) => normalizeArenaSeason(value),
   imperatorArenaDemand: (value) => {
     // The circuit engine reads `demand.requiredTags`; validate the shape used.
     if (!isRawRecord(value)) return null;

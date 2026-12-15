@@ -12,10 +12,13 @@ import {
   WAGER_LIMITS,
   computeWagerOdds,
   placeArenaWager,
+  projectArenaWagerResult,
+  quoteArenaWager,
   settleArenaWager,
 } from './arenaWager';
 import { createCombatEncounter } from './combatEngine';
 import { createInitialCampaign } from './strategyEngine';
+import { startArenaShow } from './arenaShow';
 import type {
   ArenaBetKind,
   CampaignState,
@@ -219,6 +222,55 @@ test('placement rejects outside the player phase or on a later turn', () => {
   assert.match(turnResult.message, /turn 1/i);
 });
 
+test('real-time show: the pre-fight purse stays open past the 8 s turn clock until the first fall', () => {
+  const campaign = makeCampaign();
+  const started = startArenaShow(makeCombat(campaign), campaign);
+  assert.ok(started.arenaShow, 'the launch opens a real-time show');
+  assert.equal(started.arenaShow?.liveMarket.round, 0);
+  // advanceArenaShow bumps combat.turn every 8 s even before any fighter falls.
+  const afterEightSeconds: CombatState = { ...started, turn: 2 };
+  const result = placeArenaWager(campaign, afterEightSeconds, 'win', 100);
+  assert.equal(result.ok, true, 'round 0 stays open regardless of the show turn clock');
+  assert.equal(result.campaign.dinarii, 900);
+  assert.equal(result.combat.arenaWager?.amount, 100);
+  assert.equal(result.combat.arenaWager?.placedTurn, 2);
+});
+
+test('real-time show: the pre-fight purse closes at the first fall and at the finish', () => {
+  const campaign = makeCampaign();
+  const started = startArenaShow(makeCombat(campaign), campaign);
+  assert.ok(started.arenaShow);
+  const show = started.arenaShow!;
+  const afterFirstFall: CombatState = {
+    ...started,
+    turn: 2,
+    arenaShow: {
+      ...show,
+      liveMarket: { ...show.liveMarket, round: 1, lastFallSide: 'house', lastFallCycle: 2 },
+      lastFall: { side: 'house', victimId: 'victim', victimName: 'Victim', cycle: 2 },
+    },
+  };
+  const fall = placeArenaWager(campaign, afterFirstFall, 'win', 100);
+  assert.equal(fall.ok, false, 'the live book takes over once a fighter has fallen');
+  assert.match(fall.message, /first fall/i);
+  assert.equal(fall.campaign, campaign);
+  assert.equal(fall.combat, afterFirstFall);
+
+  const finished: CombatState = {
+    ...started,
+    turn: 2,
+    arenaShow: {
+      ...show,
+      finished: true,
+      liveMarket: { ...show.liveMarket, round: 0 },
+    },
+  };
+  const done = placeArenaWager(campaign, finished, 'win', 100);
+  assert.equal(done.ok, false, 'a finished show never accepts a pre-fight wager');
+  assert.match(done.message, /first fall/i);
+  assert.equal(done.campaign, campaign);
+});
+
 test('an opening ally exchange on turn 1 does not close the purse', () => {
   const campaign = makeCampaign();
   // Every real gladiator launch auto-resolves the retinue before the player can
@@ -406,4 +458,92 @@ test('a placed wager is save-safe across a JSON round-trip and settles once', ()
   const reloaded = JSON.parse(JSON.stringify(settled.combat)) as CombatState;
   const again = settleArenaWager(settled.campaign, reloaded, outcome(true), null);
   assert.equal(again.payout, 0, 'the settled flag survives the save');
+});
+
+test('quoteArenaWager: stake → total return (profit), matching the placement payout', () => {
+  assert.deepEqual(quoteArenaWager(100, 2.35), { stake: 100, payout: 235, profit: 135 });
+  // The same rounding placeArenaWager uses: round(stake × odds).
+  assert.deepEqual(quoteArenaWager(35, 1.55), { stake: 35, payout: 54, profit: 19 });
+  assert.deepEqual(quoteArenaWager(25, 1.4), { stake: 25, payout: 35, profit: 10 });
+
+  const placed = placeArenaWager(makeCampaign(1000), makeCombat(makeCampaign(1000)), 'win', 100);
+  assert.ok(placed.ok);
+  const quote = quoteArenaWager(100, placed.odds);
+  assert.equal(quote.payout, Math.round(100 * placed.odds));
+  assert.match(placed.message, new RegExp(`pays ${quote.payout} DA`));
+
+  // A losing outcome never pays less than zero, and garbage never leaks NaN.
+  assert.deepEqual(quoteArenaWager(NaN, 2), { stake: 0, payout: 0, profit: 0 });
+  assert.deepEqual(quoteArenaWager(100, NaN), { stake: 100, payout: 0, profit: -100 });
+  assert.deepEqual(quoteArenaWager(-50, 2), { stake: 0, payout: 0, profit: 0 });
+  assert.deepEqual(quoteArenaWager(100, -3), { stake: 100, payout: 0, profit: -100 });
+});
+
+test('projectArenaWagerResult: null without a wager, and a pure win projection', () => {
+  assert.equal(projectArenaWagerResult(null, true, gradeAt(90)), null);
+  assert.equal(projectArenaWagerResult(undefined, true, gradeAt(90)), null);
+
+  const campaign = makeCampaign(1000);
+  const placed = placeArenaWager(campaign, makeCombat(campaign), 'win', 100);
+  assert.ok(placed.ok);
+  assert.ok(placed.combat.arenaWager);
+
+  const projected = projectArenaWagerResult(placed.combat.arenaWager, true, null);
+  assert.ok(projected);
+  assert.equal(projected.kind, 'win');
+  assert.equal(projected.stake, 100);
+  assert.equal(projected.odds, placed.odds);
+  assert.equal(projected.won, true);
+  assert.equal(projected.payout, Math.round(100 * placed.odds));
+  assert.equal(projected.net, projected.payout - 100);
+  assert.equal(projected.settled, false);
+  assert.equal(placed.combat.arenaWager.settled, undefined, 'the projection never settles the wager');
+
+  const lost = projectArenaWagerResult(placed.combat.arenaWager, false, gradeAt(99));
+  assert.ok(lost);
+  assert.equal(lost.won, false);
+  assert.equal(lost.payout, 0);
+  assert.equal(lost.net, -100, 'a lost stake shows as a negative net');
+});
+
+test('projectArenaWagerResult: the spectacle market pays exactly at the 65 floor', () => {
+  const wager = { kind: 'spectacle' as const, amount: 50, odds: 2.4, placedTurn: 1 };
+  const atFloor = projectArenaWagerResult(wager, false, gradeAt(SPECTACLE_PAYOUT_FLOOR));
+  assert.equal(atFloor?.won, true, 'a defeat can win the spectacle market');
+  assert.equal(atFloor?.payout, 120);
+  assert.equal(atFloor?.net, 70);
+
+  const below = projectArenaWagerResult(wager, true, gradeAt(SPECTACLE_PAYOUT_FLOOR - 1));
+  assert.equal(below?.won, false);
+  assert.equal(below?.payout, 0);
+  assert.equal(below?.net, -50);
+
+  const ungraded = projectArenaWagerResult(wager, true, null);
+  assert.equal(ungraded?.won, false, 'no grade means no spectacle payout');
+});
+
+test('projectArenaWagerResult agrees with settleArenaWager and stays finite/settled-aware', () => {
+  const campaign = makeCampaign(1000);
+  const placed = placeArenaWager(campaign, makeCombat(campaign), 'win', 100);
+  assert.ok(placed.ok && placed.combat.arenaWager);
+
+  for (const victory of [true, false]) {
+    const settled = settleArenaWager(placed.campaign, placed.combat, outcome(victory), null);
+    const projected = projectArenaWagerResult(placed.combat.arenaWager, victory, null);
+    assert.equal(projected?.won, settled.won);
+    assert.equal(projected?.payout, settled.payout);
+    assert.equal(projected?.net, settled.payout - projected!.stake);
+  }
+
+  const settledWager = { ...placed.combat.arenaWager, settled: true };
+  assert.equal(projectArenaWagerResult(settledWager, true, null)?.settled, true);
+
+  const corrupt = projectArenaWagerResult(
+    { kind: 'win', amount: NaN, odds: NaN, placedTurn: 1 },
+    true,
+    null
+  );
+  assert.ok(corrupt);
+  assert.ok(Number.isFinite(corrupt.payout) && Number.isFinite(corrupt.net));
+  assert.equal(corrupt.payout, 0);
 });

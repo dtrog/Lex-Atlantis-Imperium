@@ -277,6 +277,30 @@ export class AppDriver {
     ) {
       await this.dismissStartupModalsAndUnlockTheaters(targetStage);
     }
+
+    // The unlock flow deletes the temporary archive (including its autosave)
+    // after loading it. Whether the debounced autosave has re-finished writing
+    // by then is a race, so flush it through the app's own pagehide handler:
+    // tests that seed the saved campaign right after boot need it to exist.
+    const hasSavedCampaign = await this.cdp
+      .evaluate(() => {
+        try {
+          const raw = localStorage.getItem('lex_atlantis_imperium_slots_v2');
+          return Boolean(raw && JSON.parse(raw)?.autosave?.payload?.campaign);
+        } catch {
+          return false;
+        }
+      })
+      .catch(() => false);
+    if (!hasSavedCampaign) {
+      await this.cdp.evaluate(() => window.dispatchEvent(new Event('pagehide'))).catch(() => {});
+      await this.waitFor(
+        () => Boolean(localStorage.getItem('lex_atlantis_imperium_slots_v2')),
+        3000,
+        30,
+        'autosave did not flush after boot'
+      );
+    }
   }
 
   async dismissStartupModalsAndUnlockTheaters(targetStage = 'hegemon') {
@@ -578,6 +602,41 @@ export class AppDriver {
     );
   }
 
+  /**
+   * Wave 7: a running arena show is a full-screen fixed overlay (z-70) that
+   * covers the HUD Save button and the Save & Load modal (z-50). Tests that
+   * must load a rewritten autosave while the show is mounted cannot pointer-hit
+   * those controls, so activate the real buttons through their own click
+   * handlers. This is still the app's real UI path (no engine shortcut); it
+   * only skips the pointer hit-test that the arena overlay intercepts.
+   */
+  async activateButtonByText(textRegex, rootSelector = 'body') {
+    const spec = toRegexSpec(textRegex);
+    const result = await this.cdp.evaluate(
+      (src, flags, rootSel) => {
+        const re = new RegExp(src, flags);
+        const root = document.querySelector(rootSel) || document.body;
+        const btn = Array.from(root.querySelectorAll('button')).find(
+          (b) => re.test((b.textContent || '').trim()) || re.test((b.getAttribute('aria-label') || '').trim())
+        );
+        if (!btn) return { found: false };
+        if (btn.disabled) return { found: true, disabled: true, text: (btn.textContent || '').trim().slice(0, 60) };
+        btn.click();
+        return { found: true, disabled: false, text: (btn.textContent || '').trim().slice(0, 60) };
+      },
+      spec.source,
+      spec.flags,
+      rootSelector
+    );
+    if (!result?.found) {
+      throw new Error(`activateButtonByText(${spec.source}): button not found in ${rootSelector}`);
+    }
+    if (result.disabled) {
+      throw new Error(`activateButtonByText(${spec.source}): button "${result.text}" is disabled`);
+    }
+    return result;
+  }
+
   async hasButton(textRegex, rootSelector = 'body') {
     const spec = toRegexSpec(textRegex);
     return await this.cdp.evaluate(
@@ -636,6 +695,45 @@ export class AppDriver {
     await this.clickSelector('[data-testid="polity-subtab-arena"]');
     await this.clickSelector('[data-testid="arena-gladiator-games-btn"]');
     await this.waitForCombatArenaReady();
+  }
+
+  /**
+   * Wave 7: open the gladiator show without blocking on the WebGL canvas.
+   * The real-time show starts after its intro card and the pre-fight wager dock
+   * only stays open until the first fall, so tests that stake before that fall
+   * must act on the DOM immediately instead of waiting for a software-GL canvas
+   * to finish its first paint. Callers wait for their own arena surfaces.
+   */
+  async launchGladiatorGamesWatch() {
+    await this.clickNavTab(/^(Polity|Vetting.*)$/i);
+    await this.clickSelector('[data-testid="polity-subtab-arena"]');
+    await this.clickSelector('[data-testid="arena-gladiator-games-btn"]');
+  }
+
+  /**
+   * Pause a live arena show from its show-bill header (a real control, not a
+   * test hook) so the real-time clock stops while a test inspects or rewrites
+   * the bout. Waits until the button reports data-paused="true".
+   */
+  async pauseArenaShow() {
+    await this.waitFor(
+      () => Boolean(document.querySelector('[data-testid="combat-arena-3d"] [data-testid="spectacle-pause"]')),
+      4000,
+      20,
+      'arena show did not render its spectacle-pause control'
+    );
+    const paused = await this.cdp.evaluate(
+      () => document.querySelector('[data-testid="spectacle-pause"]')?.getAttribute('data-paused') === 'true'
+    );
+    if (!paused) {
+      await this.clickSelector('[data-testid="spectacle-pause"]');
+    }
+    await this.waitFor(
+      () => document.querySelector('[data-testid="spectacle-pause"]')?.getAttribute('data-paused') === 'true',
+      3000,
+      20,
+      'Pause did not hold the arena show'
+    );
   }
 
   async launchSiege() {

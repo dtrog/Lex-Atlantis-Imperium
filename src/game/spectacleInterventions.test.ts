@@ -16,6 +16,12 @@ import {
   spectacleVerdict,
 } from './spectacleInterventions';
 import type { CampaignState, CombatState, DoctrinalOfficeId } from './types';
+import {
+  ARENA_SHOW_TEAM_BUFF_MS,
+  advanceArenaShow,
+  placeArenaShowLiveBet,
+  startArenaShow,
+} from './arenaShow';
 
 const defaultProfile = {
   name: 'Valerius Corvus',
@@ -523,4 +529,425 @@ test('spectacleInterventionAvailable reports cost, phase and once-per-bout with 
   assert.equal(spectacleInterventionAvailable(campaign, combat, empty, 'sabotage_chemical').cost, 120);
   assert.equal(spectacleInterventionAvailable(campaign, combat, empty, 'sabotage_comfort').cost, 150);
   assert.equal(spectacleBeastUnleashed(combat), false);
+});
+
+// ---------------------------------------------------------------------------
+// Wave 7 — house cards with a live arenaShow and no spectatorBout
+// ---------------------------------------------------------------------------
+
+function makeHouseShow(campaign: CampaignState): CombatState {
+  const ready = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
+  const started = startArenaShow(ready, campaign);
+  assert.ok(started.arenaShow, 'the house card starts a real-time show');
+  assert.equal(started.spectatorBout, undefined, 'a house card has no spectatorBout');
+  return started;
+}
+
+test('house arenaShow is a valid spectacle: dose prefers the living hero and uses a synthetic house identity', () => {
+  const campaign = makeSpectacleCampaign();
+  let combat = makeHouseShow(campaign);
+  const heroBefore = combat.units.find((u) => u.id === 'hero')!;
+  const companionBefore = combat.units.find((u) => u.id === 'companion')!;
+  // Put the hero last so "first player unit" would pick the wrong fighter if preference were ignored.
+  combat = {
+    ...combat,
+    units: [...combat.units.filter((u) => u.id !== 'hero'), heroBefore],
+  };
+
+  const res = spectacleDose(campaign, combat, 'soma');
+  assert.equal(res.ok, true, res.message);
+  assert.equal(res.combat.spectatorBout, undefined, 'still a house card');
+  assert.ok(res.combat.arenaShow, 'the live runtime survives the dose');
+  const afterHero = res.combat.units.find((u) => u.id === 'hero')!;
+  const afterCompanion = res.combat.units.find((u) => u.id === 'companion')!;
+  assert.notEqual(afterHero.attack, heroBefore.attack, 'the hero is the one dosed');
+  assert.equal(afterCompanion.attack, companionBefore.attack, 'other house fighters are untouched');
+  assert.equal(
+    res.campaign.viceState!.substances.soma.stock,
+    campaign.viceState!.substances.soma.stock - 1,
+    'vice stock is still consumed'
+  );
+  assert.ok(res.campaign.ethicalScore < campaign.ethicalScore, 'doping still stains ethics');
+  assert.deepEqual(res.campaign.dynasty, campaign.dynasty, 'synthetic house identity touches no heir');
+  assert.match(res.combat.logs[0].text, /soma/);
+
+  // With the hero dead, the first living player unit (the companion) is dosed.
+  let withDeadHero: CombatState = {
+    ...makeHouseShow(campaign),
+    units: combat.units.map((unit) => (unit.id === 'hero' ? { ...unit, hp: 0 } : unit)),
+  };
+  const companionBefore2 = withDeadHero.units.find((u) => u.id === 'companion')!;
+  const fallback = spectacleDose(campaign, withDeadHero, 'soma');
+  assert.equal(fallback.ok, true, fallback.message);
+  assert.equal(fallback.combat.units.find((u) => u.id === 'hero')!.hp, 0, 'the dead hero is not dosed');
+  assert.notEqual(
+    fallback.combat.units.find((u) => u.id === 'companion')!.attack,
+    companionBefore2.attack,
+    'the first living player unit is dosed'
+  );
+
+  // No living house fighter at all → refusal.
+  const noHouse: CombatState = {
+    ...makeHouseShow(campaign),
+    units: combat.units.filter((unit) => unit.faction === 'enemy'),
+  };
+  const refused = spectacleDose(campaign, noHouse, 'soma');
+  assert.equal(refused.ok, false);
+  assert.match(refused.message, /Your fighter is not on the sand/i);
+});
+
+test('house arenaShow is a valid spectacle: alcohol still costs DA and consumes tavern stock', () => {
+  const base = makeSpectacleCampaign();
+  const campaign: CampaignState = {
+    ...base,
+    dinarii: 100,
+    tavernState: { ...base.tavernState!, stock: 2 },
+  };
+  const combat = makeHouseShow(campaign);
+  const before = combat.units.find((u) => u.id === 'hero')!;
+  const res = spectacleDose(campaign, combat, 'alcohol');
+  assert.equal(res.ok, true, res.message);
+  assert.equal(res.campaign.dinarii, 100 - 25);
+  assert.equal(res.campaign.tavernState?.stock, 1);
+  assert.notEqual(res.combat.units.find((u) => u.id === 'hero')!.attack, before.attack);
+});
+
+test('house arenaShow sabotage still targets the first living enemy and charges the usual costs', () => {
+  const campaign = makeSpectacleCampaign();
+  const combat = makeHouseShow(campaign);
+  const targetBefore = combat.units.find((u) => u.faction === 'enemy' && u.hp > 0)!;
+  const res = spectacleSabotage(campaign, combat, 'chemical');
+  assert.equal(res.ok, true, res.message);
+  assert.equal(res.combat.spectatorBout, undefined);
+  const after = res.combat.units.find((u) => u.id === targetBefore.id)!;
+  assert.equal(after.attack, Math.max(0, targetBefore.attack - 4));
+  assert.equal(after.hp, targetBefore.hp - 6);
+  assert.equal(res.campaign.dinarii, campaign.dinarii - 120);
+  assert.equal(res.campaign.imperialSuspicion, (campaign.imperialSuspicion ?? 0) + 3);
+  assert.ok(res.combat.arenaShow, 'the runtime is untouched by the stat change');
+});
+
+test('spectacleInterventionAvailable accepts a live arenaShow without spectatorBout (and still denies no-show cards)', () => {
+  const campaign = makeSpectacleCampaign();
+  const combat = makeHouseShow(campaign);
+  const ledger = [] as ReturnType<typeof interventionEntry>[];
+  for (const kind of [
+    'dose_soma',
+    'sabotage_chemical',
+    'buy_mob',
+    'unleash_beast',
+  ] as const) {
+    const availability = spectacleInterventionAvailable(campaign, combat, ledger, kind);
+    assert.equal(availability.available, true, `${kind}: ${availability.reason}`);
+    assert.equal(availability.reason, null);
+  }
+  assert.equal(spectacleInterventionAvailable(campaign, combat, ledger, 'buy_mob').cost, 150);
+  assert.equal(spectacleInterventionAvailable(campaign, combat, ledger, 'unleash_beast').cost, 180);
+
+  // A plain house/cinematic card with neither bout nor arenaShow is still refused.
+  const plain = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
+  const denied = spectacleInterventionAvailable(campaign, plain, ledger, 'buy_mob');
+  assert.equal(denied.available, false);
+  assert.match(denied.reason ?? '', /No spectacle fight/i);
+  const deniedDose = spectacleDose(campaign, plain, 'soma');
+  assert.equal(deniedDose.ok, false);
+  const deniedSabotage = spectacleSabotage(campaign, plain, 'chemical');
+  assert.equal(deniedSabotage.ok, false);
+  const deniedBeast = spectacleUnleashBeast(campaign, plain, 'wolf');
+  assert.equal(deniedBeast.ok, false);
+  const deniedMob = spectacleBuyMob(campaign, plain, 'laurels');
+  assert.equal(deniedMob.ok, false);
+});
+
+test('spectacleBuyMob on a house show also stamps the 12 s teamBuff for both laurels and chant', () => {
+  const campaign = makeSpectacleCampaign();
+  const live = makeHouseShow(campaign);
+  const played = advanceArenaShow(campaign, live, 500);
+  assert.ok(played.combat.arenaShow, 'the show is still live');
+  assert.equal(played.combat.arenaShow!.elapsedMs, 500);
+  const playedCombat = played.combat;
+  const playedCampaign = played.campaign;
+
+  const laurels = spectacleBuyMob(playedCampaign, playedCombat, 'laurels');
+  assert.equal(laurels.ok, true, laurels.message);
+  assert.deepEqual(laurels.combat.arenaShow!.teamBuff, {
+    kind: 'laurels',
+    expiresAtMs: playedCombat.arenaShow!.elapsedMs + ARENA_SHOW_TEAM_BUFF_MS,
+  });
+  assert.equal(laurels.combat.arenaShow!.teamBuff!.expiresAtMs, 12500);
+  assert.equal(playedCombat.arenaShow!.teamBuff, null, 'the input combat is not mutated');
+  assert.equal(laurels.campaign.dinarii, playedCampaign.dinarii - 150);
+  assert.equal(laurels.campaign.ethicalScore, playedCampaign.ethicalScore + 4);
+  assert.equal(spectacleMobBought(laurels.combat, 'laurels'), true);
+
+  const repeatLaurels = spectacleBuyMob(laurels.campaign, laurels.combat, 'laurels');
+  assert.equal(repeatLaurels.ok, false);
+  assert.equal(repeatLaurels.campaign, laurels.campaign);
+  assert.equal(repeatLaurels.combat, laurels.combat);
+
+  const chant = spectacleBuyMob(laurels.campaign, laurels.combat, 'chant');
+  assert.equal(chant.ok, true, chant.message);
+  assert.deepEqual(chant.combat.arenaShow!.teamBuff, {
+    kind: 'chant',
+    expiresAtMs: laurels.combat.arenaShow!.elapsedMs + ARENA_SHOW_TEAM_BUFF_MS,
+  });
+  assert.equal(chant.combat.arenaShow!.teamBuff!.expiresAtMs, 12500);
+  assert.equal(chant.campaign.dinarii, laurels.campaign.dinarii - 250);
+  assert.equal(chant.campaign.imperialSuspicion, (laurels.campaign.imperialSuspicion ?? 0) + 2);
+  assert.equal(spectacleMobBought(chant.combat, 'chant'), true);
+  const repeatChant = spectacleBuyMob(chant.campaign, chant.combat, 'chant');
+  assert.equal(repeatChant.ok, false);
+  assert.match(repeatChant.message, /already chanted/i);
+
+  // An old card without arenaShow keeps working and gains no runtime.
+  const old = makeSpectacleCombat(campaign);
+  const oldMob = spectacleBuyMob(campaign, old, 'laurels');
+  assert.equal(oldMob.ok, true, oldMob.message);
+  assert.equal(oldMob.combat.arenaShow, undefined);
+  assert.equal(oldMob.combat.spectacleMobBought?.includes('laurels'), true);
+});
+
+test('the mob teamBuff is consumed by the next advance and expires after 12 s', () => {
+  const campaign = makeSpectacleCampaign();
+  // Make the roster unkillable for 12 s so the show does not finish and clear the buff first.
+  const live = {
+    ...makeHouseShow(campaign),
+    units: makeHouseShow(campaign).units.map((u) => ({
+      ...u,
+      hp: 100000,
+      maxHp: 100000,
+      attack: 1,
+      armor: 1000,
+    })),
+  };
+  const bought = spectacleBuyMob(campaign, live, 'laurels');
+  assert.equal(bought.ok, true, bought.message);
+  assert.equal(bought.combat.arenaShow!.elapsedMs, 0);
+  assert.equal(bought.combat.arenaShow!.teamBuff!.expiresAtMs, 12000);
+
+  let c = bought.campaign;
+  let k = bought.combat;
+  for (let i = 0; i < 5; i += 1) {
+    const step = advanceArenaShow(c, k, 2000);
+    c = step.campaign;
+    k = step.combat;
+  }
+  const stillLive = advanceArenaShow(c, k, 1950);
+  assert.equal(stillLive.combat.arenaShow!.elapsedMs, 11950);
+  assert.ok(stillLive.combat.arenaShow!.teamBuff, 'the buff is alive just before 12 s');
+  const atDeadline = advanceArenaShow(stillLive.campaign, stillLive.combat, 50);
+  assert.equal(atDeadline.combat.arenaShow!.elapsedMs, 12000);
+  assert.ok(atDeadline.combat.arenaShow!.teamBuff, 'now === expiresAt is still active');
+  const expired = advanceArenaShow(atDeadline.campaign, atDeadline.combat, 50);
+  assert.equal(expired.combat.arenaShow!.teamBuff, null, 'the buff expires once now > 12000');
+});
+
+test('spectacleUnleashBeast works on a house show and the engine lazily creates the new fighter', () => {
+  const campaign = makeSpectacleCampaign();
+  const live = makeHouseShow(campaign);
+  const before = live.units.length;
+  const res = spectacleUnleashBeast(campaign, live, 'wolf');
+  assert.equal(res.ok, true, res.message);
+  assert.equal(res.combat.units.length, before + 1);
+  const beast = res.combat.units.find((u) => u.id.startsWith('beast_unleashed_'))!;
+  assert.ok(beast);
+  assert.equal(beast.faction, 'enemy');
+  assert.equal(res.combat.arenaShow!.fighters[beast.id], undefined, 'not yet in the runtime');
+
+  const next = advanceArenaShow(res.campaign, res.combat, 50);
+  const fighter = next.combat.arenaShow!.fighters[beast.id];
+  assert.ok(fighter, 'the engine lazily creates the beast fighter');
+  assert.equal(fighter.attackStyle, 'claw');
+  assert.equal(fighter.attackRange, 0.95);
+  const unit = next.combat.units.find((u) => u.id === beast.id)!;
+  assert.ok(unit.x >= 0.35 && unit.x <= 4.65 && unit.y >= 0.35 && unit.y <= 3.65, 'clamped to the float field');
+
+  const twice = spectacleUnleashBeast(res.campaign, res.combat, 'lion');
+  assert.equal(twice.ok, false, 'the once-per-bout guard is preserved');
+  assert.match(twice.message, /already been loosed/i);
+  const ledger = [interventionEntry('unleash_beast', 1, 180, 'wolf')];
+  assert.equal(
+    spectacleInterventionAvailable(res.campaign, res.combat, ledger, 'unleash_beast').available,
+    false
+  );
+});
+
+test('a lethal dose on a house show settles as a real fall: enemy tickets pay and the show ends in defeat', () => {
+  const base = makeSpectacleCampaign();
+  const campaign: CampaignState = {
+    ...base,
+    viceState: {
+      ...base.viceState!,
+      substances: {
+        ...base.viceState!.substances,
+        dust: { stock: 5, price: 12, quality: 1 },
+      },
+    },
+  };
+  let live = makeHouseShow(campaign);
+  // The hero is the last hope of the house: drop the companion/pet so the dose can end the show.
+  live = {
+    ...live,
+    units: live.units.filter((u) => u.faction === 'enemy' || u.id === 'hero'),
+  };
+  live = {
+    ...live,
+    units: live.units.map((u) => (u.id === 'hero' ? { ...u, hp: 1, shield: 0 } : u)),
+  };
+  const placedHouse = placeArenaShowLiveBet(campaign, live, 'house', 25);
+  assert.equal(placedHouse.ok, true, placedHouse.message);
+  assert.equal(placedHouse.campaign.dinarii, campaign.dinarii - 25);
+  const placedEnemy = placeArenaShowLiveBet(placedHouse.campaign, placedHouse.combat, 'enemy', 25);
+  assert.equal(placedEnemy.ok, true, placedEnemy.message);
+  assert.equal(placedEnemy.campaign.dinarii, campaign.dinarii - 50);
+  const enemyPayout = Math.round(25 * placedEnemy.odds);
+
+  const dosed = spectacleDose(placedEnemy.campaign, placedEnemy.combat, 'dust');
+  assert.equal(dosed.ok, true, dosed.message);
+  assert.equal(dosed.combat.units.find((u) => u.id === 'hero')!.hp, 0, 'the hero collapses');
+  assert.equal(dosed.combat.phase, 'player', 'the arenaShow defers the ending to the engine');
+  assert.equal(dosed.combat.arenaShow!.finished, false);
+
+  const finished = advanceArenaShow(dosed.campaign, dosed.combat, 50);
+  assert.equal(finished.combat.phase, 'defeat');
+  assert.equal(finished.combat.arenaShow!.finished, true);
+  assert.equal(
+    finished.campaign.dinarii,
+    placedEnemy.campaign.dinarii + enemyPayout,
+    'the enemy ticket pays — the overdose is a real fall, not a refund'
+  );
+  const [houseBet, enemyBet] = finished.combat.arenaShow!.liveBets;
+  assert.equal(houseBet.settled, true);
+  assert.equal(houseBet.won, false);
+  assert.equal(houseBet.payout, 0, 'the house ticket loses on the hero fall');
+  assert.equal(enemyBet.settled, true);
+  assert.equal(enemyBet.won, true);
+  assert.equal(enemyBet.payout, enemyPayout);
+  assert.equal(finished.combat.arenaShow!.liveWinnings, enemyPayout);
+  assert.equal(finished.combat.arenaShow!.liveMarket.round, 1);
+  assert.equal(finished.combat.arenaShow!.liveMarket.lastFallSide, 'enemy');
+  assert.equal(finished.combat.arenaShow!.lastFall?.side, 'house');
+  assert.equal(finished.combat.arenaShow!.lastFall?.victimId, 'hero');
+  assert.ok(finished.combat.arenaShow!.handledDeaths?.includes('hero'));
+  const defeat = finished.events.find((event) => event.kind === 'defeat');
+  assert.ok(defeat, 'the overdose now emits a defeat event');
+  assert.equal(defeat!.unitId, 'hero');
+  assert.equal(defeat!.attackerId, undefined);
+});
+
+test('sabotage that fells the last enemy is a real fall: house tickets pay, then victory', () => {
+  const campaign = makeSpectacleCampaign();
+  let live = makeHouseShow(campaign);
+  const enemyId = live.units.find((u) => u.faction === 'enemy')!.id;
+  // Keep one enemy and the hero; set the enemy low enough that chemical sabotage fells it.
+  live = {
+    ...live,
+    units: live.units
+      .filter((u) => u.id === 'hero' || u.id === enemyId)
+      .map((u) => (u.id === enemyId ? { ...u, hp: 4, maxHp: 60, shield: 0 } : u)),
+  };
+  const placed = placeArenaShowLiveBet(campaign, live, 'house', 25);
+  assert.equal(placed.ok, true, placed.message);
+  const payout = Math.round(25 * placed.odds);
+
+  const sabotaged = spectacleSabotage(placed.campaign, placed.combat, 'chemical');
+  assert.equal(sabotaged.ok, true, sabotaged.message);
+  assert.equal(sabotaged.combat.units.find((u) => u.id === enemyId)!.hp, 0, 'the enemy falls');
+  assert.equal(sabotaged.combat.phase, 'player', 'the engine owns the ending');
+
+  const finished = advanceArenaShow(sabotaged.campaign, sabotaged.combat, 50);
+  assert.equal(finished.combat.phase, 'victory');
+  assert.equal(finished.combat.arenaShow!.finished, true);
+  assert.equal(finished.combat.enemiesDefeated, 1);
+  const bet = finished.combat.arenaShow!.liveBets[0];
+  assert.equal(bet.settled, true);
+  assert.equal(bet.won, true);
+  assert.equal(bet.payout, payout);
+  assert.equal(finished.campaign.dinarii, sabotaged.campaign.dinarii + payout);
+  assert.equal(finished.combat.arenaShow!.liveMarket.round, 1);
+  assert.equal(finished.combat.arenaShow!.lastFall?.side, 'enemy');
+  assert.equal(finished.combat.arenaShow!.lastFall?.victimId, enemyId);
+  assert.ok(finished.combat.arenaShow!.handledDeaths?.includes(enemyId));
+  assert.ok(finished.events.some((event) => event.kind === 'defeat' && event.unitId === enemyId));
+});
+
+test('the thumbs work on a finished house show with no spectatorBout (and still need victory)', () => {
+  const campaign = makeSpectacleCampaign();
+  const live = makeHouseShow(campaign);
+  const early = spectacleVerdict(campaign, live, 'spare');
+  assert.equal(early.ok, false);
+  assert.match(early.message, /only at the victory/i);
+
+  const won: CombatState = {
+    ...live,
+    phase: 'victory',
+    arenaShow: { ...live.arenaShow!, finished: true },
+    units: live.units.map((u) => (u.faction === 'enemy' ? { ...u, hp: 0 } : u)),
+  };
+  assert.equal(won.spectatorBout, undefined);
+  const spared = spectacleVerdict(campaign, won, 'spare');
+  assert.equal(spared.ok, true, spared.message);
+  assert.equal(spared.combat.spectacleVerdict, 'spare');
+  assert.equal(spared.combat.phase, 'victory');
+  assert.ok(spared.campaign.ethicalScore > campaign.ethicalScore);
+
+  // A verdict on a card with neither bout nor arenaShow is still refused.
+  const plain = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
+  const denied = spectacleVerdict({ ...campaign }, { ...plain, phase: 'victory' }, 'slay');
+  assert.equal(denied.ok, false);
+  assert.match(denied.message, /No spectacle fight/i);
+});
+
+test('arenaShow beast spawn uses Euclidean clearance from players and enemies, deterministically', () => {
+  const campaign = makeSpectacleCampaign();
+  const base = makeHouseShow(campaign);
+  // Keep only one player (the hero) so the clearance geometry is unambiguous.
+  let live: CombatState = {
+    ...base,
+    units: base.units
+      .filter((u) => u.id === 'hero' || u.faction === 'enemy')
+      .map((u) => (u.id === 'hero' ? { ...u, x: 0.8, y: 0.8 } : u)),
+  };
+  // (0,0) is the first tile in y,x order. The old integer rule would allow it:
+  // the hero is not on the exact tile and its Manhattan distance is 1.6, not 1.
+  assert.equal(live.tiles.some((t) => t.x === 0 && t.y === 0), true);
+  const livePlayers = live.units.filter((u) => u.faction === 'player' && u.hp > 0);
+  const liveEnemies = live.units.filter((u) => u.faction === 'enemy' && u.hp > 0);
+  const expected = [...live.tiles]
+    .sort((a, b) => a.y - b.y || a.x - b.x)
+    .find(
+      (tile) =>
+        livePlayers.every((p) => Math.hypot(p.x - tile.x, p.y - tile.y) >= 1.25) &&
+        liveEnemies.every((e) => Math.hypot(e.x - tile.x, e.y - tile.y) > 0.4)
+    );
+  assert.ok(expected, 'some tile is clear');
+  assert.notDeepEqual([expected!.x, expected!.y], [0, 0], 'the nearby tile is refused by Euclidean clearance');
+  assert.ok(Math.hypot(0.8 - 0, 0.8 - 0) < 1.25);
+
+  const res = spectacleUnleashBeast(campaign, live, 'wolf');
+  assert.equal(res.ok, true, res.message);
+  const beast = res.combat.units.find((u) => u.id.startsWith('beast_unleashed_'))!;
+  assert.deepEqual([beast.x, beast.y], [expected!.x, expected!.y]);
+  for (const p of livePlayers) {
+    assert.ok(Math.hypot(p.x - beast.x, p.y - beast.y) >= 1.25, 'at least 1.25 from every living player');
+  }
+  for (const e of liveEnemies) {
+    assert.ok(Math.hypot(e.x - beast.x, e.y - beast.y) > 0.4, 'strictly > 0.4 from every living enemy');
+  }
+
+  // Deterministic: the same state and same beast pick the same tile.
+  const again = spectacleUnleashBeast(campaign, live, 'wolf');
+  assert.equal(again.ok, true, again.message);
+  const beastAgain = again.combat.units.find((u) => u.id.startsWith('beast_unleashed_'))!;
+  assert.deepEqual([beastAgain.x, beastAgain.y], [beast.x, beast.y]);
+
+  // If the player clearance blocks every tile, the arenaShow path refuses — it
+  // does not fall back to the legacy integer-occupancy rule.
+  const blocked: CombatState = {
+    ...live,
+    tiles: [{ x: 0, y: 0, terrain: 'stone' }],
+  };
+  const none = spectacleUnleashBeast(campaign, blocked, 'wolf');
+  assert.equal(none.ok, false);
+  assert.match(none.message, /No open sand/i);
 });
