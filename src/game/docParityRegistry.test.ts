@@ -7724,12 +7724,14 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(source('src/game/saveSystem.ts'), /arenaWeaponLoadouts: \(value\) => normalizeArenaWeaponLoadouts\(value\)/);
     assert.match(source('src/components/PolityView.tsx'), /data-testid="arena-roll-call"/);
     assert.match(source('src/components/PolityView.tsx'), /arena-rollcall-\$\{entry\.fighterKey\}/);
+    assert.match(source('src/components/PolityView.tsx'), /data-testid=\{`arena-rollcall-boon-\$\{entry\.fighterKey\}`\}/);
     assert.match(source('src/components/PolityView.tsx'), /arena-unequip-\$\{entry\.fighterKey\}/);
     assert.match(source('src/components/PolityView.tsx'), /data-testid=\{`arena-career-fallen-\$\{career\.fighterKey\}`\}/);
     assert.match(source('src/App.tsx'), /unequipArenaWeapon\(prev, loadoutKey\)/);
     assert.match(source('src/game/combatEngine.ts'), /unit\.id\.startsWith\('ally_bout_'\)/);
     assert.match(doc, /### The Ludus Roll-Call — one roster, one story \(Wave 39\)/);
     assert.ok(doc.includes('`arena-rollcall-<fighterKey>`'));
+    assert.ok(doc.includes('`arena-rollcall-boon-<fighterKey>`'));
     assert.ok(doc.includes('`normalizeArenaWeaponLoadouts`'));
   },
 

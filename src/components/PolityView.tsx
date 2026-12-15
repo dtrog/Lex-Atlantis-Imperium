@@ -5286,7 +5286,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           {entry.title ? (
                             <>
                               <span className="italic text-[#C89B54]">· {entry.title.label}</span>
-                              <span className="text-[#9FC9A6]">· {arenaEpithetBoonLabel(entry.boon)}</span>
+                              <span
+                                data-testid={`arena-rollcall-boon-${entry.fighterKey}`}
+                                className="text-[#9FC9A6]"
+                              >
+                                · {arenaEpithetBoonLabel(entry.boon)}
+                              </span>
                             </>
                           ) : (
                             <span className="text-[#8E8476]">· no byname yet</span>
@@ -5505,7 +5510,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         const snapshotByname = fallen
                           ? fallenByKey.get(career.fighterKey)?.byname ?? null
                           : null;
-                        const byname = fallen ? snapshotByname : title?.label ?? null;
+                        const byname = fallen
+                          ? snapshotByname ?? title?.label ?? null
+                          : title?.label ?? null;
                         return (
                           <span
                             key={career.fighterKey}
@@ -5513,8 +5520,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             title={fallen ? 'Fallen on the sand.' : title?.description ?? 'No epithet yet.'}
                             className="inline-flex items-center gap-1 rounded border border-[#3B322B] bg-[#121016] px-1.5 py-0.5 font-mono-num text-[9px] text-[#C6BAA6]"
                           >
+                            {fallen && <span className="text-[#B8A7C9]">† </span>}
                             <strong className="text-[#F5DBA0]">{career.name}</strong>
-                            {fallen && <span className="text-[#B8A7C9]">†</span>}
                             {byname && <span className="italic text-[#C89B54]">· {byname}</span>}
                             {fallen ? (
                               <span

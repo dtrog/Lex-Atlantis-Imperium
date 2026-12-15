@@ -168,14 +168,62 @@ test('unequipArenaWeapon strips only the chosen loadout and refuses unfitted or 
   const unfitted = unequipArenaWeapon(alreadyBare, 'beast:beast_x');
   assert.equal(unfitted.ok, false);
   assert.equal(unfitted.state, alreadyBare, 'an unfitted key returns the same reference');
+  assert.equal(unfitted.message, 'No arena gear fitted to that fighter.');
   const unknown = unequipArenaWeapon(alreadyBare, 'nonsense');
   assert.equal(unknown.ok, false);
   assert.equal(unknown.state, alreadyBare, 'an unknown key returns the same reference');
+  assert.equal(unknown.message, 'No arena gear fitted to that fighter.');
   const empty = unequipArenaWeapon(alreadyBare, '');
   assert.equal(empty.ok, false);
   assert.equal(empty.state, alreadyBare);
+  assert.equal(empty.message, 'No arena gear fitted to that fighter.');
   const noMap = unequipArenaWeapon(campaignWith(), 'beast:beast_x');
   assert.equal(noMap.ok, false);
+  assert.equal(noMap.message, 'No arena gear fitted to that fighter.');
+});
+
+test('unequipArenaWeapon strips the beast:/hybrid: twin fitting in both directions', () => {
+  const campaign = campaignWith({
+    arenaArmory: ['gladius', 'rubber_chicken'],
+    arenaWeaponLoadouts: {
+      'beast:beast_x': 'gladius',
+      'hybrid:beast_x': 'rubber_chicken',
+      'slave:s1': 'gladius',
+    },
+  });
+  const stripped = unequipArenaWeapon(campaign, 'beast:beast_x');
+  assert.equal(stripped.ok, true);
+  assert.deepEqual(stripped.state.arenaWeaponLoadouts, { 'slave:s1': 'gladius' });
+  assert.deepEqual(campaign.arenaWeaponLoadouts, {
+    'beast:beast_x': 'gladius',
+    'hybrid:beast_x': 'rubber_chicken',
+    'slave:s1': 'gladius',
+  });
+
+  // Asking under the hybrid key strips a legacy beast fitting as well.
+  const legacyOnly: CampaignState = {
+    ...campaignWith({ arenaWeaponLoadouts: { 'beast:beast_x': 'gladius', 'slave:s1': 'falx' } }),
+  };
+  const viaHybrid = unequipArenaWeapon(legacyOnly, 'hybrid:beast_x');
+  assert.equal(viaHybrid.ok, true);
+  assert.deepEqual(viaHybrid.state.arenaWeaponLoadouts, { 'slave:s1': 'falx' });
+
+  // Twin-only Strip names the fitted twin's weapon, never "undefined".
+  const twinOnly: CampaignState = {
+    ...campaignWith({ arenaWeaponLoadouts: { 'hybrid:beast_x': 'rubber_chicken', 'slave:s1': 'falx' } }),
+  };
+  const namedTwin = unequipArenaWeapon(twinOnly, 'beast:beast_x');
+  assert.equal(namedTwin.ok, true);
+  assert.deepEqual(namedTwin.state.arenaWeaponLoadouts, { 'slave:s1': 'falx' });
+  assert.match(namedTwin.message, /Ceremonial Rubber Chicken/);
+  assert.equal(/undefined/.test(namedTwin.message), false, 'twin-only Strip never names an undefined weapon');
+
+  // Nothing fitted under the key or its twin is refused with the same reference.
+  const bare = campaignWith({ arenaWeaponLoadouts: { 'slave:s1': 'falx' } });
+  const refused = unequipArenaWeapon(bare, 'hybrid:beast_x');
+  assert.equal(refused.ok, false);
+  assert.equal(refused.state, bare);
+  assert.equal(refused.message, 'No arena gear fitted to that fighter.');
 });
 
 test('normalizeArenaWeaponLoadouts keeps only known kinds and weapon ids and drops corrupt shapes', () => {

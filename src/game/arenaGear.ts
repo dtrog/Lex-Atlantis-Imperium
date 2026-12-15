@@ -492,14 +492,22 @@ export function unequipArenaWeapon(
   campaign: CampaignState,
   loadoutKey: string
 ): ArenaArmoryResult {
-  if (!loadoutKey) return { state: campaign, ok: false, message: 'No fighter loadout specified.' };
   const loadouts = campaign.arenaWeaponLoadouts ?? {};
-  if (!Object.prototype.hasOwnProperty.call(loadouts, loadoutKey)) {
-    return { state: campaign, ok: false, message: `No arena gear is fitted to ${loadoutKey}.` };
+  const keys: string[] = [];
+  if (loadoutKey) keys.push(loadoutKey);
+  // A legacy `hybrid:<id>` fitting and a `beast:<id>` fitting are twins: strip both.
+  if (loadoutKey.startsWith('beast:')) keys.push(`hybrid:${loadoutKey.slice('beast:'.length)}`);
+  else if (loadoutKey.startsWith('hybrid:')) keys.push(`beast:${loadoutKey.slice('hybrid:'.length)}`);
+  const present = keys.filter(
+    (key) => key && Object.prototype.hasOwnProperty.call(loadouts, key)
+  );
+  if (present.length === 0) {
+    return { state: campaign, ok: false, message: 'No arena gear fitted to that fighter.' };
   }
-  const fitted = loadouts[loadoutKey];
+  // The first fitted key (the requested key, or its twin when only the twin is fitted).
+  const fitted = loadouts[present[0]];
   const next: Record<string, ArenaWeaponId> = { ...loadouts };
-  delete next[loadoutKey];
+  for (const key of present) delete next[key];
   const weapon = getArenaWeapon(fitted);
   return {
     state: { ...campaign, arenaWeaponLoadouts: next },

@@ -13175,12 +13175,29 @@ export function registerTests(register) {
           return {
             hasKey: Object.prototype.hasOwnProperty.call(loadouts, key),
             value: loadouts[key] ?? null,
+            hasGhostKey: Object.prototype.hasOwnProperty.call(loadouts, 'slave:gone_daga'),
+            ghostValue: loadouts['slave:gone_daga'] ?? null,
+            hasHybridKey: Object.prototype.hasOwnProperty.call(
+              loadouts,
+              `hybrid:${key.slice('beast:'.length)}`
+            ),
           };
         }, petKey);
         if (saved && saved.hasKey === false) break;
         await sleep(150);
       }
       assert.equal(saved?.hasKey, false, `LA-42: the autosave should drop arenaWeaponLoadouts[${petKey}] after Strip (got: ${JSON.stringify(saved)})`);
+      assert.equal(
+        saved?.hasGhostKey,
+        true,
+        `LA-42: Strip must not destructively migrate the ghost's stored loadout key (got: ${JSON.stringify(saved)})`
+      );
+      assert.equal(saved?.ghostValue, 'gladius', 'LA-42: the ghost loadout value stays untouched in the save');
+      assert.equal(
+        saved?.hasHybridKey,
+        false,
+        `LA-42: no hybrid:<petId> fitting may remain after Strip (got: ${JSON.stringify(saved)})`
+      );
 
       await driver.waitFor(
         () => {

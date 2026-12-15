@@ -88,9 +88,13 @@ export function pruneFallenFighterState(
   for (const key of fighterKeys) {
     if (typeof key !== 'string' || !key) continue;
     remove.add(key);
-    if (key.startsWith('beast:')) remove.add(`hybrid:${key.slice('beast:'.length)}`);
   }
   if (remove.size === 0) return campaign;
+  // A `beast:<id>` and `hybrid:<id>` key are twins: a fall releases both.
+  for (const key of remove) {
+    if (key.startsWith('beast:')) remove.add(`hybrid:${key.slice('beast:'.length)}`);
+    else if (key.startsWith('hybrid:')) remove.add(`beast:${key.slice('hybrid:'.length)}`);
+  }
 
   let loadoutsChanged = false;
   let nextLoadouts: Record<string, ArenaWeaponId> | null = null;

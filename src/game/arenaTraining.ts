@@ -196,11 +196,9 @@ export function trainArenaFighter(
     !Object.prototype.hasOwnProperty.call(training, fighterKey) &&
     Object.keys(training).length >= ARENA_TRAINING_LIMIT
   ) {
-    // Evict the oldest cycle (ties by key) so the fresh marker always survives
+    // Evict the oldest cycle (ties: insertion order) so the fresh marker always survives
     // its own normalizer and the paid session cannot repeat after a reload.
-    const oldest = Object.entries(training).sort(
-      (a, b) => a[1] - b[1] || a[0].localeCompare(b[0])
-    )[0];
+    const oldest = Object.entries(training).sort((a, b) => a[1] - b[1])[0];
     if (oldest) delete training[oldest[0]];
   }
   training[fighterKey] = campaign.cycle;

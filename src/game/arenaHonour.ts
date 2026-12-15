@@ -108,7 +108,7 @@ export function normalizeArenaCareers(value: unknown): Record<string, ArenaCaree
   const out: Record<string, ArenaCareer> = {};
   for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
     if (Object.keys(out).length >= ARENA_CAREER_LIMIT) break;
-    if (!raw || typeof raw !== 'object') continue;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
     const entry = raw as Partial<ArenaCareer>;
     const fighterKey = typeof entry.fighterKey === 'string' && entry.fighterKey ? entry.fighterKey : key;
     if (!fighterKey) continue;

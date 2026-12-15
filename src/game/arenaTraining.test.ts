@@ -252,8 +252,9 @@ test('normalizeArenaTraining skips corrupt leading rows instead of evicting vali
 
 test('trainArenaFighter at the 64-key cap evicts the oldest cycle so the fresh marker survives normalization', () => {
   const training: Record<string, number> = {
+    // Tied on cycle; insertion order differs from key order so the tie-break is observable.
+    'slave:tie_z': 5,
     'slave:tie_a': 5,
-    'slave:tie_b': 5,
   };
   for (let i = 2; i < ARENA_TRAINING_LIMIT; i += 1) {
     const key = `slave:s${String(i).padStart(2, '0')}`;
@@ -266,8 +267,8 @@ test('trainArenaFighter at the 64-key cap evicts the oldest cycle so the fresh m
   const written = result.state.arenaTraining ?? {};
   assert.equal(Object.keys(written).length, ARENA_TRAINING_LIMIT, 'the map stays at the cap');
   assert.equal(written[PET_KEY], 50, 'the fresh marker is written');
-  assert.equal(written['slave:tie_a'], undefined, 'the oldest cycle is evicted (ties by key order)');
-  assert.equal(written['slave:tie_b'], 5, 'the other tied entry survives');
+  assert.equal(written['slave:tie_z'], undefined, 'the oldest cycle is evicted (ties: insertion order)');
+  assert.equal(written['slave:tie_a'], 5, 'the other tied entry survives');
 
   const normalized = normalizeArenaTraining(written);
   assert.equal(Object.keys(normalized).length, ARENA_TRAINING_LIMIT);

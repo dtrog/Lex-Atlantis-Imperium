@@ -298,6 +298,36 @@ test('a fresh fall releases the fighter gear (+ hybrid twin), wounds and trainin
   assert.equal(pruneFallenFighterState(campaign, ['slave:ghost']), campaign);
 });
 
+test('pruneFallenFighterState treats beast:/hybrid: fittings as twins and leaves other state intact', () => {
+  const hybridKey = `hybrid:${PET}`;
+  const otherKey = 'slave:s1';
+  const campaign: CampaignState = {
+    ...baseCampaign(5),
+    arenaWeaponLoadouts: {
+      [PET_KEY]: 'gladius',
+      [hybridKey]: 'rubber_chicken',
+      [otherKey]: 'falx',
+    },
+    arenaTraining: { [PET_KEY]: 4, [hybridKey]: 3, [otherKey]: 2 },
+    arenaWounds: [
+      { woundId: 'rib_wrap', fighterKey: PET_KEY, fighterName: 'Brutus', gainedCycle: 4, healOnCycle: 9 },
+      { woundId: 'split_brow', fighterKey: otherKey, fighterName: 'Daga', gainedCycle: 4, healOnCycle: 7 },
+    ],
+  };
+  // Pruning under the legacy hybrid key removes the beast twin as well.
+  const pruned = pruneFallenFighterState(campaign, [hybridKey]);
+  assert.deepEqual(pruned.arenaWeaponLoadouts, { [otherKey]: 'falx' });
+  assert.deepEqual(pruned.arenaTraining, { [otherKey]: 2 }, 'the twin training marker goes too, others stay');
+  assert.deepEqual(
+    pruned.arenaWounds?.map((wound) => `${wound.fighterKey}:${wound.woundId}`),
+    [`${otherKey}:split_brow`],
+    'the twin beast wound goes too, other fighters keep theirs'
+  );
+  // No-op paths return the same reference.
+  assert.equal(pruneFallenFighterState(pruned, [hybridKey]), pruned);
+  assert.equal(pruneFallenFighterState(pruned, ['beast:nobody']), pruned);
+});
+
 test('normalizeArenaFallen skips corrupt leading rows instead of letting them evict valid names', () => {
   const raw: unknown[] = [];
   for (let i = 0; i < ARENA_FALLEN_LIMIT * 2 + 5; i += 1) raw.push(null, 'bad', { fighterKey: '' });

@@ -1,0 +1,84 @@
+{
+  "timestamp": "2026-12-15T19:20:06.635Z",
+  "swiftshader": false,
+  "totalDurationMs": 61561,
+  "total": 6,
+  "passed": 6,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 6,
+      "passed": 6,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 6,
+      "passed": 6,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-33",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 30: a seeded arena wound is listed in the Armory wound panel and worn by the gladiator in the arena show",
+      "status": "passed",
+      "durationMs": 4357,
+      "error": null
+    },
+    {
+      "id": "LA-37",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 36: a rival with five wins vs the house shows as the Scourge of the House in the Armory Rivals' Dossier and on the enemy arena rail card",
+      "status": "passed",
+      "durationMs": 7841,
+      "error": null
+    },
+    {
+      "id": "LA-39",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 37: the Training Yard shows the active beast at Lv 1 with 90/100 XP; one 30 DA session levels it to Lv 2 (130/200 XP), marks it trained this cycle and is written to the autosave",
+      "status": "passed",
+      "durationMs": 4521,
+      "error": null
+    },
+    {
+      "id": "LA-40",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 38: the Wall of Names lists the seeded fallen fighters with their bynames, records and the +2 opening fervor line",
+      "status": "passed",
+      "durationMs": 3576,
+      "error": null
+    },
+    {
+      "id": "LA-41",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 38: the Chemist and Eugenicist cards preview exact per-protocol outcomes for the selected slave (including dose cap copy), stay inside the collapsed body, and no other office gains a preview",
+      "status": "passed",
+      "durationMs": 8041,
+      "error": null
+    },
+    {
+      "id": "LA-42",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 39: the Ludus Roll-Call shows a living beast in one line (byname, boon, gear, wound, XP, W/B), a ghost slave stays out of the living panels, a fallen career reads fallen with no boon, and Strip removes the fitted rig and persists",
+      "status": "passed",
+      "durationMs": 6866,
+      "error": null
+    }
+  ]
+}

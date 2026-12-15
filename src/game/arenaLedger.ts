@@ -22,8 +22,8 @@ import { arenaWeaponForFighter } from './arenaGear';
 import { arenaFallenKeySet } from './arenaFallen';
 import {
   ARENA_BOON_ZERO,
+  arenaEpithetBoonForKey,
   arenaTitleForFighter,
-  getArenaEpithetBoon,
   type ArenaEpithetBoon,
   type ArenaEpithetDef,
 } from './arenaHonour';
@@ -67,7 +67,9 @@ export function arenaLedger(campaign: CampaignState): ArenaLedgerEntry[] {
     const careers = campaign.arenaCareers;
     const rawCareer = careers ? careers[option.fighterKey] : undefined;
     const career =
-      rawCareer && typeof rawCareer === 'object' ? (rawCareer as ArenaCareer) : null;
+      rawCareer && typeof rawCareer === 'object' && rawCareer.bouts !== 0
+        ? (rawCareer as ArenaCareer)
+        : null;
     entries.push({
       fighterKey: option.fighterKey,
       kind,
@@ -78,7 +80,7 @@ export function arenaLedger(campaign: CampaignState): ArenaLedgerEntry[] {
       nextLevelXp: option.nextLevelXp,
       trainedThisCycle: option.trainedThisCycle,
       title,
-      boon: title ? getArenaEpithetBoon(title.id) : ARENA_BOON_ZERO,
+      boon: title ? arenaEpithetBoonForKey(campaign, option.fighterKey) : ARENA_BOON_ZERO,
       weapon: arenaWeaponForFighter(campaign, kind, option.id) ?? null,
       wounds: wounds.filter((wound) => wound.fighterKey === option.fighterKey),
       career,

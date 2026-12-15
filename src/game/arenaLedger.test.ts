@@ -153,6 +153,29 @@ test('a fighter with no career has no byname, the zero boon and no weapon or wou
   assert.equal(entry.trainedThisCycle, false);
 });
 
+test('a career with bouts: 0 reads as no career, no byname and the zero boon', () => {
+  const roster = withRoster(baseCampaign(5));
+  const campaign: CampaignState = {
+    ...roster,
+    arenaCareers: {
+      [SLAVE_KEY]: {
+        fighterKey: SLAVE_KEY,
+        name: 'Daga',
+        bouts: 0,
+        wins: 0,
+        currentStreak: 0,
+        bestStreak: 0,
+        lastBoutCycle: 0,
+      },
+    },
+  };
+  const entry = arenaLedgerEntry(campaign, SLAVE_KEY);
+  assert.ok(entry);
+  assert.equal(entry.career, null, 'zero bouts is treated as no career');
+  assert.equal(entry.title, null, 'no byname without a real career');
+  assert.deepEqual(entry.boon, ARENA_BOON_ZERO);
+});
+
 test('dead slaves, missing consorts, fallen keys and unknown keys are absent from the ledger', () => {
   const roster = withRoster(baseCampaign());
   assert.equal(arenaLedgerEntry(roster, DEAD_SLAVE_KEY), null, 'dead slave absent');

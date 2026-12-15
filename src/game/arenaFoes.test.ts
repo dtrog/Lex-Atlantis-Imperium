@@ -341,6 +341,9 @@ test('the settled arena outcome reports its foes and records a beaten rival', ()
 test('normalizeArenaRivals validates before capping: corrupt leading rows never evict valid rivals', () => {
   const raw: Record<string, unknown> = {};
   for (let i = 0; i < 100; i += 1) raw[`bad${i}`] = i % 2 === 0 ? null : 42;
+  // Array-valued rows are corrupt records too and must not consume a cap slot.
+  raw['badArray'] = [];
+  raw['badArrayWithFoeKey'] = Object.assign([], { foeKey: 'foe:fake' });
   for (let i = 0; i < 70; i += 1) {
     raw[`foe:valid-${i}`] = {
       foeKey: `foe:valid-${i}`,

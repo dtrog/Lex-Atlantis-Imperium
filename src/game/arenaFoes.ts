@@ -120,7 +120,7 @@ export function normalizeArenaRivals(value: unknown): Record<string, ArenaRivalR
   const out: Record<string, ArenaRivalRecord> = {};
   for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
     if (Object.keys(out).length >= ARENA_RIVAL_LIMIT) break;
-    if (!raw || typeof raw !== 'object') continue;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
     const entry = raw as Partial<ArenaRivalRecord>;
     const foeKey =
       typeof entry.foeKey === 'string' && entry.foeKey ? entry.foeKey : key || 'foe:unknown';

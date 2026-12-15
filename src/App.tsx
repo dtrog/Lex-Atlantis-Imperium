@@ -3015,7 +3015,7 @@ export default function App() {
               audioEngine.playClick();
               setCampaign((prev) => {
                 const res = unequipArenaWeapon(prev, loadoutKey);
-                showToast(res.message);
+                if (!res.ok) showToast(res.message);
                 return res.state;
               });
             }}
