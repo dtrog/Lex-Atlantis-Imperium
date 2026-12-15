@@ -382,3 +382,30 @@ test('racing careers track wins, streaks and bynames', () => {
   assert.ok(sorted.length > 0);
   assert.ok(sorted[0].wins >= sorted[sorted.length - 1].wins);
 });
+
+test('earned race bynames grant racing boons', () => {
+  const campaign = withHousehold(createInitialCampaign(PROFILE));
+  const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
+  const careerCampaign: CampaignState = {
+    ...campaign,
+    raceCareers: {
+      [player.key]: {
+        key: player.key,
+        name: player.name,
+        kind: player.kind,
+        races: 10,
+        wins: 8,
+        currentStreak: 2,
+        bestStreak: 4,
+        lastRaceCycle: 1,
+        byname: 'the Course Tyrant',
+      },
+    },
+  };
+  const boosted = listRaceEntrants(careerCampaign).find((e) => e.key === player.key)!;
+  assert.ok(boosted.speed > player.speed, 'course tyrant speeds the racer up');
+  assert.ok(boosted.stamina > player.stamina, 'career mileage adds stamina');
+  assert.ok(boosted.comedy > player.comedy, 'the tyrant is funnier');
+  assert.match(boosted.entrantNote, /Career boon/);
+});
+

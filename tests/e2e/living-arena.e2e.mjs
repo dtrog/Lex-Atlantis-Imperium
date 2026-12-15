@@ -12106,7 +12106,15 @@ export function registerTests(register) {
     track: 'living_arena',
     name: 'Wave 36: a rival with five wins vs the house shows as the Scourge of the House in the Armory Rivals\' Dossier and on the enemy arena rail card',
     async run(driver) {
+      const fs = await import('node:fs');
+      const mark = (m) => {
+        try {
+          fs.appendFileSync('/tmp/la37-progress.log', `${new Date().toISOString()} ${m}\n`);
+        } catch {}
+      };
+      mark('start');
       await driver.resetAndBoot('?autostart=1');
+      mark('booted');
       await dismissTransientModals(driver);
 
       // Let the boot-time autosave debounce settle before rewriting its payload.
@@ -12141,19 +12149,24 @@ export function registerTests(register) {
         if (seeded !== 'ok') await sleep(200);
       }
       assert.equal(seeded, 'ok', `LA-37: the rival record must be seeded into the autosave (got: ${seeded})`);
+      mark``` `seeded ${seeded}` ```;
 
       await loadAutosaveThroughSaveDialog(driver, 'LA-37');
+      mark('loaded autosave');
       await sleep(250);
       await dismissTransientModals(driver);
 
       await driver.clickNavTab(/^(Polity|Vetting.*)$/i);
+      mark('clicked polity');
       await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      mark('clicked arena subtab');
       await driver.waitFor(
         () => Boolean(document.querySelector('[data-testid="arena-rivals"]')),
         5000,
         40,
         'LA-37: the Rivals\' Dossier panel did not render'
       );
+      mark('dossier rendered');
       const dossier = await driver.cdp.evaluate(() => {
         const panel = document.querySelector('[data-testid="arena-rivals"]');
         const chip = document.querySelector('[data-testid^="arena-rival-foe:"]');
@@ -12170,14 +12183,17 @@ export function registerTests(register) {
         dossier.chip.includes('5W/0L'),
         `LA-37: the rival chip should show 5W/0L against the house (got: ${dossier.chip.slice(0, 140)})`
       );
+      mark('dossier checked');
 
       await driver.clickSelector('[data-testid="arena-gladiator-games-btn"]');
+      mark('clicked gladiator games');
       await driver.waitFor(
         () => Boolean(document.querySelector('[data-testid="arena-fighter-rail"]')),
         9000,
         40,
         'LA-37: arena fighter rail did not render'
       );
+      mark('rail rendered');
       const rail = await driver.cdp.evaluate(() => {
         const cards = Array.from(
           document.querySelectorAll('[data-testid="arena-fighter-card"]')
@@ -12203,6 +12219,7 @@ export function registerTests(register) {
         `LA-37: the enemy card should show the rival byname (got: ${titled.text})`
       );
       assert.equal(rail.rivalLine, true, 'LA-37: the arena-rival-epithet line should mount');
+      mark('rail checked');
 
       await driver.clearErrorsAndAssertClean('LA-37');
     },

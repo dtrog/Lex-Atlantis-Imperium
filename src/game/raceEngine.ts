@@ -282,7 +282,20 @@ export function listRaceEntrants(campaign: CampaignState): RaceEntrant[] {
   for (const slave of campaign.slaves) {
     if (slave.health > 0) entrants.push(slaveEntrant(campaign, slave));
   }
-  return entrants;
+  return entrants.map((entrant) => {
+    const career = campaign.raceCareers?.[entrant.key];
+    if (!career) return entrant;
+    const boon = raceCareerBoon(career);
+    if (!boon.label) return entrant;
+    return {
+      ...entrant,
+      speed: Math.round(clamp(entrant.speed + boon.speed, 5, 100)),
+      stamina: Math.round(clamp(entrant.stamina + boon.stamina, 5, 100)),
+      comedy: Math.round(clamp(entrant.comedy + boon.comedy, 0, 100)),
+      spectacleTags: [...entrant.spectacleTags, 'byname'],
+      entrantNote: entrant.entrantNote + ' Career boon — ' + boon.label + '.',
+    };
+  });
 }
 
 const HAZARD_DEFS: Record<RaceHazardKind, RaceHazard> = {
@@ -429,6 +442,39 @@ export function raceBynameFor(career: Pick<RaceCareer, 'wins' | 'bestStreak' | '
     }
   }
   return undefined;
+}
+
+export interface RaceCareerBoon {
+  speed: number;
+  stamina: number;
+  comedy: number;
+  label: string;
+}
+
+/** Small racing boons earned by a racer's course career. */
+export function raceCareerBoon(career: Pick<RaceCareer, 'wins' | 'bestStreak' | 'races'>): RaceCareerBoon {
+  let speed = 0;
+  let stamina = 0;
+  let comedy = 0;
+  const parts: string[] = [];
+  if (career.races >= 6) {
+    stamina += 2;
+    parts.push('Course Regular +2 stamina');
+  }
+  if (career.wins >= 3) {
+    speed += 2;
+    parts.push('Laurel Chaser +2 speed');
+  }
+  if (career.bestStreak >= 4) {
+    stamina += 3;
+    parts.push('Unbroken +3 stamina');
+  }
+  if (career.wins >= 8) {
+    speed += 4;
+    comedy += 2;
+    parts.push('Course Tyrant +4 speed, +2 comedy');
+  }
+  return { speed, stamina, comedy, label: parts.join(' · ') };
 }
 
 /** Top racers of the Hall of the Course, strongest careers first. */

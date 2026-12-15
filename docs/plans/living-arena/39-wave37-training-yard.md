@@ -52,17 +52,14 @@ Armory: one paid session per fighter per cycle, `+40 XP`, level-ups through the 
   repair/floor/cap.
 - New parity row `arena-training-yard` with engine/source/doc check.
 - **Unit suite: 1741 / 1741 pass**, lint clean, production build green.
-- **Browser E2E LA-39 is written but was NOT verified in this session.** The test boots, seeds
-  the active beast at `combatXp 90` / `combatLevel 1` and `dinarii 500` in the autosave, loads
-  it, asserts the Training Yard chip `Lv 1 · 90/100 XP` and the button `Train · 30 DA (+40 XP)`,
-  clicks train, then asserts the autosave has `130 XP`, `Lv 2`, `470 DA` and
-  `arenaTraining[beast:<id>] === cycle`, and that the chip/button update to `Lv 2 · 130/200 XP`
-  and disabled `Trained this cycle`. Every attempt failed at browser boot or immediately after
-  loading the autosave (`CDP WebSocket closed ... CDP call timed out after 15000ms:
-  Runtime.evaluate`) while other agents' SwiftShader LA suites/captures were running on this
-  host; marker runs never reached the training button. Re-run
-  `E2E_CHROME_NO_SANDBOX=1 node tests/e2e/run-e2e.mjs --tier=1 --swiftshader --filter="LA-39"`
-  on a quiet machine.
+- **Browser E2E LA-39 PASS (~27 s, re-run on a quiet host).** The test boots, seeds the active
+  beast at `combatXp 90` / `combatLevel 1` and `dinarii 500` in the autosave, loads it, asserts
+  the Training Yard chip `Lv 1 · 90/100 XP` and the button `Train · 30 DA (+40 XP)`, clicks
+  train, then asserts the autosave has `130 XP`, `Lv 2`, `470 DA` and
+  `arenaTraining[beast:<id>] === cycle`, and that the chip/button update to
+  `Lv 2 · 130/200 XP` and disabled `Trained this cycle`. Earlier attempts in the same session
+  failed at boot/autosave load (CDP timeouts) only while other agents' SwiftShader LA suites
+  were running; the quiet-host re-run passed.
 
 ## 4. Docs
 

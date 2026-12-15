@@ -123,7 +123,7 @@ import { consultChildren } from '../game/spouseDynamics';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
 import { beastAppearance, isLegionReady } from '../game/beastLabEngine';
 import type { RaceInterventionKind } from '../game/types';
-import { listRaceEntrants, topRaceCareers } from '../game/raceEngine';
+import { listRaceEntrants, raceCareerBoon, topRaceCareers } from '../game/raceEngine';
 
 function resolveCitizenArchetype(role?: string): HumanoidArchetype {
   switch (role) {
@@ -4569,6 +4569,14 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           <span>Humiliation <strong className="text-[#F08E8E]">{selectedRaceEntrant.humiliation}</strong></span>
                         </div>
                         <p className="text-[10px] text-[#C6BAA6] leading-snug">{selectedRaceEntrant.entrantNote}</p>
+                        {campaign.raceCareers?.[selectedRaceEntrant.key] && (
+                          <p className="font-mono-num text-[10px] text-[#E6C7F5] leading-snug">
+                            {campaign.raceCareers[selectedRaceEntrant.key].byname ?? 'Unproven'} ·{' '}
+                            {campaign.raceCareers[selectedRaceEntrant.key].wins}W/{campaign.raceCareers[selectedRaceEntrant.key].races}R
+                            {' · '}
+                            {raceCareerBoon(campaign.raceCareers[selectedRaceEntrant.key]).label || 'No career boon yet.'}
+                          </p>
+                        )}
                       </div>
                     )}
                   </>
