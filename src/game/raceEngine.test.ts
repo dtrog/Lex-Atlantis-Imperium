@@ -9,6 +9,7 @@ import {
   listRaceEntrants,
   placeRaceBet,
   raceConditionFor,
+  raceHazardCost,
   resolveRace,
   sabotageRacer,
   startRace,
@@ -423,4 +424,21 @@ test('track conditions are deterministic and applied to a race', () => {
   const mudRace = resolveRace({ ...first.state, lastRace: { ...first.state.lastRace!, condition: 'mud' } });
   assert.equal(mudRace.ok, true, mudRace.message);
   assert.equal(mudRace.state.lastRace?.condition, 'mud');
+});
+
+test('hazards cost coin and escalate with each hazard already loose', () => {
+  const campaign = withHousehold(createInitialCampaign(PROFILE));
+  const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
+  const started = startRace(campaign, player.key, 50);
+  const before = started.state.dinarii;
+  const first = unleashHazard(started.state, 'ravens');
+  assert.equal(first.ok, true, first.message);
+  assert.equal(first.state.dinarii, before - raceHazardCost('ravens', 0));
+  const second = unleashHazard(first.state, 'hellhound');
+  assert.equal(second.ok, true, second.message);
+  assert.equal(second.state.dinarii, first.state.dinarii - raceHazardCost('hellhound', 1));
+  const poor = { ...started.state, dinarii: 0 };
+  const refused = unleashHazard(poor, 'ravens');
+  assert.equal(refused.ok, false);
+  assert.equal(refused.state.dinarii, 0);
 });
