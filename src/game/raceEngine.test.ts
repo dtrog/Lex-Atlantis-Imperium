@@ -3,10 +3,12 @@ import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import { initialSpouseState } from './spouseDynamics';
 import {
+  RACE_CONDITIONS,
   doseRacer,
   interveneInRace,
   listRaceEntrants,
   placeRaceBet,
+  raceConditionFor,
   resolveRace,
   sabotageRacer,
   startRace,
@@ -409,3 +411,16 @@ test('earned race bynames grant racing boons', () => {
   assert.match(boosted.entrantNote, /Career boon/);
 });
 
+test('track conditions are deterministic and applied to a race', () => {
+  const campaign = withHousehold(createInitialCampaign(PROFILE));
+  const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
+  const first = startRace(campaign, player.key, 50);
+  const second = startRace(campaign, player.key, 50);
+  assert.ok(first.state.lastRace?.condition);
+  assert.equal(first.state.lastRace?.condition, second.state.lastRace?.condition);
+  assert.equal(first.state.lastRace?.condition, raceConditionFor(campaign));
+  assert.ok(RACE_CONDITIONS[first.state.lastRace!.condition!].name.length > 0);
+  const mudRace = resolveRace({ ...first.state, lastRace: { ...first.state.lastRace!, condition: 'mud' } });
+  assert.equal(mudRace.ok, true, mudRace.message);
+  assert.equal(mudRace.state.lastRace?.condition, 'mud');
+});

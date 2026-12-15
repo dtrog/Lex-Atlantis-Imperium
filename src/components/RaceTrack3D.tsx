@@ -14,6 +14,7 @@ import { CinematicOverlay } from './CinematicOverlay';
 import { disposeSceneResources } from './scene3d/disposeSceneResources';
 import { buildRaceStage, RaceStage } from './raceStage';
 import type { RaceBetKind, RaceEvent, RaceHazardKind, RaceInterventionKind } from '../game/types';
+import { RACE_CONDITIONS } from '../game/raceEngine';
 
 export interface RaceTrack3DProps {
   race: RaceEvent;
@@ -118,6 +119,20 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
     container.appendChild(renderer.domElement);
 
     const stage: RaceStage = buildRaceStage(scene, { imperatorPresent: initial.imperatorPresent });
+    const condition = initial.condition ?? 'clear';
+    if (condition === 'night') {
+      scene.background = new THREE.Color(0x050918);
+      scene.fog = new THREE.Fog(0x050918, 22, 55);
+      scene.add(new THREE.HemisphereLight(0x4060a0, 0x05060a, 0.5));
+    } else if (condition === 'heat') {
+      scene.background = new THREE.Color(0x1a0d08);
+      scene.fog = new THREE.Fog(0x1a0d08, 20, 52);
+      scene.add(new THREE.PointLight(0xffa050, 12, 40, 2));
+    } else if (condition === 'mud') {
+      scene.background = new THREE.Color(0x0c0a08);
+      scene.fog = new THREE.Fog(0x0c0a08, 16, 46);
+      scene.add(new THREE.HemisphereLight(0x6b5a3a, 0x080604, 0.5));
+    }
     const vfx = new CombatVfxManager(scene);
 
     const imperator = buildArticulatedHumanoid({ archetype: 'imperator', scale: 1.15, castShadow: true });
@@ -469,6 +484,7 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
           : 'The Imperator wants a profitable race. The bookmakers agree.'
     : null;
   const player = race.entrants.find((e) => e.key === race.playerKey);
+  const conditionDef = RACE_CONDITIONS[race.condition ?? 'clear'];
   const avgSpeed = race.entrants.length
     ? race.entrants.reduce((sum, e) => sum + e.speed, 0) / race.entrants.length
     : 1;
@@ -497,6 +513,9 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
           <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1.5 font-mono-num text-[11px] text-[#C6BAA6] text-center">
             {race.title} · {player?.name ?? 'Your racer'} in lane {race.entrants.findIndex((e) => e.key === race.playerKey) + 1}
             {race.starvingHellhound ? ' · run faster, or be chewed' : ''}
+          </div>
+          <div className="bg-[#0B0A0C]/80 border border-[#473A2B] rounded px-3 py-0.5 text-center font-mono-num text-[10px] text-[#D4A44A]">
+            {conditionDef.name} — {conditionDef.effect}
           </div>
           <div className="bg-[#0B0A0C]/80 border border-[#473A2B] rounded px-3 py-1 text-center">
             <div className="font-mono-num text-[10px] text-[#E6C7F5]">{crowdLine}</div>

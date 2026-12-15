@@ -12106,15 +12106,7 @@ export function registerTests(register) {
     track: 'living_arena',
     name: 'Wave 36: a rival with five wins vs the house shows as the Scourge of the House in the Armory Rivals\' Dossier and on the enemy arena rail card',
     async run(driver) {
-      const fs = await import('node:fs');
-      const mark = (m) => {
-        try {
-          fs.appendFileSync('/tmp/la37-progress.log', `${new Date().toISOString()} ${m}\n`);
-        } catch {}
-      };
-      mark('start');
       await driver.resetAndBoot('?autostart=1');
-      mark('booted');
       await dismissTransientModals(driver);
 
       // Let the boot-time autosave debounce settle before rewriting its payload.
@@ -12149,24 +12141,19 @@ export function registerTests(register) {
         if (seeded !== 'ok') await sleep(200);
       }
       assert.equal(seeded, 'ok', `LA-37: the rival record must be seeded into the autosave (got: ${seeded})`);
-      mark(`seeded ${seeded}`);
 
       await loadAutosaveThroughSaveDialog(driver, 'LA-37');
-      mark('loaded autosave');
       await sleep(250);
       await dismissTransientModals(driver);
 
       await driver.clickNavTab(/^(Polity|Vetting.*)$/i);
-      mark('clicked polity');
       await driver.clickSelector('[data-testid="polity-subtab-arena"]');
-      mark('clicked arena subtab');
       await driver.waitFor(
         () => Boolean(document.querySelector('[data-testid="arena-rivals"]')),
         5000,
         40,
         'LA-37: the Rivals\' Dossier panel did not render'
       );
-      mark('dossier rendered');
       const dossier = await driver.cdp.evaluate(() => {
         const panel = document.querySelector('[data-testid="arena-rivals"]');
         const chip = document.querySelector('[data-testid^="arena-rival-foe:"]');
@@ -12183,17 +12170,14 @@ export function registerTests(register) {
         dossier.chip.includes('5W/0L'),
         `LA-37: the rival chip should show 5W/0L against the house (got: ${dossier.chip.slice(0, 140)})`
       );
-      mark('dossier checked');
 
       await driver.clickSelector('[data-testid="arena-gladiator-games-btn"]');
-      mark('clicked gladiator games');
       await driver.waitFor(
         () => Boolean(document.querySelector('[data-testid="arena-fighter-rail"]')),
         9000,
         40,
         'LA-37: arena fighter rail did not render'
       );
-      mark('rail rendered');
       const rail = await driver.cdp.evaluate(() => {
         const cards = Array.from(
           document.querySelectorAll('[data-testid="arena-fighter-card"]')
@@ -12219,7 +12203,6 @@ export function registerTests(register) {
         `LA-37: the enemy card should show the rival byname (got: ${titled.text})`
       );
       assert.equal(rail.rivalLine, true, 'LA-37: the arena-rival-epithet line should mount');
-      mark('rail checked');
 
       await driver.clearErrorsAndAssertClean('LA-37');
     },
@@ -12468,6 +12451,545 @@ export function registerTests(register) {
       assert.equal(after.disabled, true, 'LA-39: the train button should be disabled after training this cycle');
 
       await driver.clearErrorsAndAssertClean('LA-39');
+    },
+  });
+
+  register({
+    id: 'LA-40',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 38: the Wall of Names lists the seeded fallen fighters with their bynames, records and the +2 opening fervor line',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+
+      let seeded = 'not seeded';
+      for (let attempt = 0; attempt < 25 && seeded !== 'ok'; attempt += 1) {
+        seeded = await driver.cdp.evaluate(() => {
+          const key = 'lex_atlantis_imperium_slots_v2';
+          const raw = localStorage.getItem(key);
+          if (!raw) return 'no archive';
+          const archive = JSON.parse(raw);
+          const campaign = archive?.autosave?.payload?.campaign;
+          if (!campaign) return 'no autosave campaign';
+          const cycle = Number.isFinite(campaign.cycle) ? campaign.cycle : 1;
+          campaign.arenaFallen = [
+            {
+              fighterKey: 'beast:beast_molossian_hound',
+              name: 'Brutus',
+              byname: 'the Blooded',
+              wins: 2,
+              bouts: 4,
+              bestStreak: 2,
+              fellCycle: cycle,
+            },
+            {
+              fighterKey: 'slave:fallen_daga',
+              name: 'Daga',
+              byname: 'the Shamed',
+              wins: 1,
+              bouts: 3,
+              bestStreak: 1,
+              fellCycle: cycle,
+            },
+          ];
+          localStorage.setItem(key, JSON.stringify(archive));
+          return 'ok';
+        });
+        if (seeded !== 'ok') await sleep(200);
+      }
+      assert.equal(seeded, 'ok', `LA-40: the Wall of Names fixture must be seeded into the autosave (got: ${seeded})`);
+
+      await loadAutosaveThroughSaveDialog(driver, 'LA-40');
+      await sleep(250);
+      await dismissTransientModals(driver);
+
+      await driver.clickNavTab(/^(Polity|Vetting.*)$/i);
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-fallen"]')),
+        5000,
+        40,
+        'LA-40: the Wall of Names panel did not render'
+      );
+      const wall = await driver.cdp.evaluate(() => {
+        const panel = document.querySelector('[data-testid="arena-fallen"]');
+        return {
+          text: (panel?.textContent || '').replace(/\s+/g, ' ').trim(),
+          chips: Array.from(document.querySelectorAll('[data-testid^="arena-fallen-"]')).map((el) =>
+            (el.textContent || '').replace(/\s+/g, ' ').trim()
+          ),
+        };
+      });
+      assert.ok(
+        wall.text.includes('the Blooded') && wall.text.includes('the Shamed'),
+        `LA-40: the wall should show both bynames (got: ${wall.text.slice(0, 200)})`
+      );
+      assert.ok(
+        wall.text.includes('Brutus') && wall.text.includes('Daga'),
+        `LA-40: the wall should name both fallen fighters (got: ${wall.text.slice(0, 200)})`
+      );
+      assert.ok(
+        /\+2 opening fervor/.test(wall.text),
+        `LA-40: two carved names should lend +2 opening fervor (got: ${wall.text.slice(0, 200)})`
+      );
+      assert.ok(
+        wall.chips.some((chip) => chip.includes('2W/4B')),
+        `LA-40: a fallen chip should show its career record (got: ${JSON.stringify(wall.chips)})`
+      );
+
+      await driver.clearErrorsAndAssertClean('LA-40');
+    },
+  });
+
+  register({
+    id: 'LA-41',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 38: the Chemist and Eugenicist cards preview exact per-protocol outcomes for the selected slave (including dose cap copy), stay inside the collapsed body, and no other office gains a preview',
+    async run(driver) {
+      const A = { id: 'e2e_wave38_slave_a', name: 'Drusa (E2E Wave 38)' };
+      const B = { id: 'e2e_wave38_slave_b', name: 'Tiro (E2E Wave 38)' };
+      // Baseline A: all stats 5, health 80, tier 0, no doses. B differs everywhere
+      // that matters and sits at the 2/2 dose cap so only its condition shifts.
+      const STATS_A = { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 };
+      const STATS_B = { might: 9, agility: 4, intellect: 11, charisma: 6, cunning: 7, resilience: 8 };
+      const EUG_HEADER = 'Eugenicist outcome preview';
+      const EUG_LINES_A = [
+        'Legion → might 5→8 · resilience 5→8 · health 80→70 · tier 0/3→1/3 · Steady',
+        'Venator → agility 5→9 · might 5→7 · health 80→72 · tier 0/3→1/3 · Steady',
+        'Oracle → intellect 5→9 · resilience 5→8 · health 80→74 · tier 0/3→1/3 · Lucid',
+      ];
+      const EUG_LINES_B = [
+        'Legion → might 9→12 · resilience 8→11 · health 80→70 · tier 0/3→1/3 · Steady',
+        'Venator → agility 4→8 · might 9→11 · health 80→72 · tier 0/3→1/3 · Steady',
+        'Oracle → intellect 11→12 · resilience 8→11 · health 80→74 · tier 0/3→1/3 · Lucid',
+      ];
+      const CHEM_HEADER_A = 'Chemist outcome preview · Dose 0/2';
+      const CHEM_LINES_A = [
+        'Fury → Feral · might 5→7 · health 80→74',
+        'Serenity → Serene · resilience 5→7 · health 80→88',
+        'Clarity → Lucid · intellect 5→7 · agility 5→7',
+      ];
+      const CHEM_HEADER_B = 'Chemist outcome preview · Dose 2/2 · capped';
+      const CHEM_LINES_B = [
+        'Fury → Feral · stats fixed · only the condition shifts',
+        'Serenity → Serene · stats fixed · only the condition shifts',
+        'Clarity → Lucid · stats fixed · only the condition shifts',
+      ];
+      const OTHER_OFFICES = ['psychiatrist', 'executioner', 'libitinarius'];
+
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      // Let the boot-time autosave debounce settle before rewriting its payload.
+      await sleep(900);
+      const seeded = await driver.cdp.evaluate(
+        (key, a, b, statsA, statsB) => {
+          const raw = localStorage.getItem(key);
+          if (!raw) return { ok: false, reason: 'no autosave archive' };
+          let archive;
+          try {
+            archive = JSON.parse(raw);
+          } catch {
+            return { ok: false, reason: 'autosave archive is not valid JSON' };
+          }
+          const payload = archive?.autosave?.payload;
+          const camp = payload?.campaign;
+          if (!camp) return { ok: false, reason: 'no campaign in the autosave' };
+          if (payload.combat) return { ok: false, reason: 'expected a non-combat autosave before seeding' };
+          const slave = (id, name, stats, health, doses, psychState, geneticTier) => ({
+            id,
+            name,
+            gender: 'male',
+            origin: 'Captive',
+            capturedCycle: 1,
+            stats,
+            working: false,
+            health,
+            workRate: 40,
+            rations: 'full',
+            psychState,
+            chemistDoses: doses,
+            geneticTier,
+          });
+          // Wave 38 fixture: cycle 1, Chemist held; A is the clean baseline and B
+          // is a second living slave already at the Chemist dose cap.
+          camp.cycle = 1;
+          camp.dinarii = Math.max(Number(camp.dinarii) || 0, 1000);
+          camp.energyStockpile = Math.max(Number(camp.energyStockpile) || 0, 100);
+          camp.currentOfficeId = 'chemist';
+          camp.unlockedOfficeIds = Array.from(
+            new Set([...(camp.unlockedOfficeIds || []), 'scientist', 'chemist'])
+          );
+          camp.slaves = [
+            slave(a.id, a.name, statsA, 80, 0, 'steady', 0),
+            slave(b.id, b.name, statsB, 80, 2, 'feral', 0),
+          ];
+          camp.prisoners = [];
+          camp.officePractices = { lastCycle: {} };
+          camp.markusTakeover = null;
+          if (camp.markusAttention) {
+            camp.markusAttention = { ...camp.markusAttention, takenOver: false };
+          }
+          localStorage.setItem(key, JSON.stringify(archive));
+          return {
+            ok: true,
+            cycle: camp.cycle,
+            currentOfficeId: camp.currentOfficeId,
+            slaves: camp.slaves.map((s) => ({
+              id: s.id,
+              health: s.health,
+              chemistDoses: s.chemistDoses,
+              geneticTier: s.geneticTier,
+              psychState: s.psychState,
+            })),
+          };
+        },
+        SAVE_STORAGE_KEY,
+        A,
+        B,
+        STATS_A,
+        STATS_B
+      );
+      assert.equal(seeded.ok, true, `LA-41: could not seed the Wave 38 autosave (${seeded.reason || ''})`);
+      assert.equal(seeded.cycle, 1, 'LA-41: the fixture should set the current cycle to 1');
+      assert.equal(seeded.currentOfficeId, 'chemist', 'LA-41: the Chemist office should be held');
+      assert.deepEqual(
+        seeded.slaves,
+        [
+          { id: A.id, health: 80, chemistDoses: 0, geneticTier: 0, psychState: 'steady' },
+          { id: B.id, health: 80, chemistDoses: 2, geneticTier: 0, psychState: 'feral' },
+        ],
+        'LA-41: the fixture should carry both slaves with their known stats/health/dose/tier/state'
+      );
+
+      await loadAutosaveThroughSaveDialog(driver, 'LA-41 outcome preview');
+      await sleep(250);
+      await dismissTransientModals(driver);
+
+      await driver.clickNavTab(/^Polity$/i);
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="polity-subtab-arena"]')),
+        5000,
+        40,
+        'LA-41: Polity sub-tabs did not render'
+      );
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="office-practices"]')),
+        6000,
+        40,
+        'LA-41: the Doctrinal Office Practica panel did not mount under Polity → Arena'
+      );
+
+      const readSurface = () =>
+        driver.cdp.evaluate(() => {
+          const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+          const ids = ['eugenicist', 'chemist', 'psychiatrist', 'executioner', 'libitinarius'];
+          const previews = {};
+          for (const id of ids) {
+            const el = document.querySelector(`[data-testid="office-${id}-outcome-preview"]`);
+            const card = document.querySelector(`article[data-office-practice="${id}"]`);
+            const body = document.querySelector(`#office-practice-body-${id}`);
+            const toggle = document.querySelector(`[data-testid="office-practice-toggle-${id}"]`);
+            const select = document.querySelector(`[data-testid="office-practice-subject-${id}"]`);
+            if (el) {
+              const children = Array.from(el.children).map((child) => textOf(child));
+              const rects = el.getClientRects();
+              previews[id] = {
+                text: textOf(el),
+                header: children[0] ?? '',
+                lines: children.slice(1),
+                count: document.querySelectorAll(`[data-testid="office-${id}-outcome-preview"]`).length,
+                inCard: Boolean(card?.contains(el)),
+                inBody: Boolean(body?.contains(el)),
+                inHidden: Boolean(el.closest('[hidden]')),
+                visible:
+                  rects.length > 0 &&
+                  Boolean(el.getBoundingClientRect().width) &&
+                  Boolean(el.getBoundingClientRect().height),
+              };
+            } else {
+              previews[id] = null;
+            }
+            previews[id] = previews[id]
+              ? {
+                  ...previews[id],
+                  card: {
+                    exists: Boolean(card),
+                    expanded: toggle?.getAttribute('aria-expanded') ?? null,
+                    bodyHidden: body ? Boolean(body.hidden) : null,
+                    previewsInCard: card
+                      ? card.querySelectorAll('[data-testid$="-outcome-preview"]').length
+                      : -1,
+                    selectValue: select?.value ?? null,
+                  },
+                }
+              : null;
+          }
+          const cardState = {};
+          for (const id of ids) {
+            const card = document.querySelector(`article[data-office-practice="${id}"]`);
+            const body = document.querySelector(`#office-practice-body-${id}`);
+            const toggle = document.querySelector(`[data-testid="office-practice-toggle-${id}"]`);
+            cardState[id] = {
+              exists: Boolean(card),
+              expanded: toggle?.getAttribute('aria-expanded') ?? null,
+              bodyHidden: body ? Boolean(body.hidden) : null,
+            };
+          }
+          return {
+            previews,
+            cards: cardState,
+            allOutcomeTestIds: Array.from(
+              document.querySelectorAll('[data-testid="office-practices"] [data-testid$="-outcome-preview"]')
+            ).map((el) => el.getAttribute('data-testid')),
+          };
+        });
+
+      const waitSurface = async (label, predicate) => {
+        let last = null;
+        for (let attempt = 0; attempt < 160; attempt += 1) {
+          last = await readSurface();
+          if (predicate(last)) return last;
+          await sleep(60);
+        }
+        throw new Error(`${label}: condition not met; last=${JSON.stringify(last).slice(0, 2400)}`);
+      };
+      const choose = async (office, value) => {
+        const changed = await driver.cdp.evaluate(
+          (officeId, nextValue) => {
+            const el = document.querySelector(`[data-testid="office-practice-subject-${officeId}"]`);
+            if (!el) return { ok: false, reason: `no select for ${officeId}` };
+            const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+            setter.call(el, nextValue);
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            return { ok: true, value: el.value };
+          },
+          office,
+          value
+        );
+        assert.equal(changed.ok, true, `LA-41: could not choose ${value} in ${office} (${changed.reason || ''})`);
+        assert.equal(changed.value, value, `LA-41: the ${office} select should hold the chosen subject`);
+      };
+
+      // --- Initial surface: held Chemist open, Eugenicist collapsed, other offices clean ----
+      const initial = await waitSurface(
+        'LA-41: the held Chemist outcome preview did not become visible',
+        (s) =>
+          s.cards.chemist?.expanded === 'true' &&
+          s.previews.chemist?.visible === true &&
+          s.previews.eugenicist?.count === 1
+      );
+      assert.deepEqual(
+        initial.allOutcomeTestIds,
+        ['office-eugenicist-outcome-preview', 'office-chemist-outcome-preview'],
+        'LA-41: only the Eugenicist and Chemist cards may mount an outcome preview'
+      );
+      for (const id of OTHER_OFFICES) {
+        assert.equal(initial.previews[id], null, `LA-41: the ${id} card must not render an outcome preview`);
+        assert.equal(initial.cards[id].exists, true, `LA-41: the ${id} card should exist`);
+        assert.equal(initial.cards[id].expanded, 'false', `LA-41: the ${id} card should start collapsed`);
+      }
+      const chem0 = initial.previews.chemist;
+      assert.equal(chem0.count, 1, 'LA-41: exactly one Chemist outcome preview should mount');
+      assert.equal(chem0.inCard, true, 'LA-41: the Chemist preview should live inside the Chemist card');
+      assert.equal(chem0.inBody, true, 'LA-41: the Chemist preview should live inside the Chemist card body');
+      assert.equal(chem0.inHidden, false, 'LA-41: the open Chemist preview must not be inside a hidden ancestor');
+      assert.equal(chem0.visible, true, 'LA-41: the held Chemist preview should be visible');
+      assert.equal(chem0.header, CHEM_HEADER_A, 'LA-41: the Chemist header should read the baseline Dose 0/2 line');
+      assert.deepEqual(chem0.lines, CHEM_LINES_A, 'LA-41: the Chemist preview should spell out all three protocols');
+      assert.equal(chem0.card.previewsInCard, 1, 'LA-41: the Chemist card should contain exactly its own preview');
+      assert.equal(chem0.card.selectValue, A.id, 'LA-41: the Chemist select should default to the baseline slave');
+
+      const eugHidden = initial.previews.eugenicist;
+      assert.equal(eugHidden.count, 1, 'LA-41: exactly one Eugenicist outcome preview should mount');
+      assert.equal(eugHidden.inCard, true, 'LA-41: the Eugenicist preview should live inside the Eugenicist card');
+      assert.equal(eugHidden.inBody, true, 'LA-41: the Eugenicist preview should live inside the Eugenicist card body');
+      assert.equal(eugHidden.card.previewsInCard, 1, 'LA-41: the Eugenicist card should contain exactly its own preview');
+      assert.equal(initial.cards.eugenicist.expanded, 'false', 'LA-41: the unheld Eugenicist card should start collapsed');
+      assert.equal(initial.cards.eugenicist.bodyHidden, true, 'LA-41: the collapsed Eugenicist body should be hidden');
+      assert.equal(eugHidden.inHidden, true, 'LA-41: the collapsed Eugenicist preview should sit inside a hidden ancestor');
+      assert.equal(eugHidden.visible, false, 'LA-41: the collapsed Eugenicist preview should not be visible');
+
+      // --- Collapsing the held Chemist card hides the preview but keeps it mounted -------------
+      await driver.clickSelector('[data-testid="office-practice-toggle-chemist"]');
+      const collapsed = await waitSurface(
+        'LA-41: collapsing the Chemist card did not hide its outcome preview',
+        (s) =>
+          s.cards.chemist?.expanded === 'false' &&
+          s.cards.chemist?.bodyHidden === true &&
+          s.previews.chemist?.inHidden === true &&
+          s.previews.chemist?.visible === false
+      );
+      assert.equal(collapsed.previews.chemist.count, 1, 'LA-41: the hidden Chemist preview should stay mounted in the DOM');
+      assert.equal(collapsed.previews.chemist.inBody, true, 'LA-41: the hidden Chemist preview should stay inside the card body');
+      assert.equal(collapsed.previews.chemist.lines.length, 3, 'LA-41: the hidden Chemist preview should keep its three lines');
+
+      await driver.clickSelector('[data-testid="office-practice-toggle-chemist"]');
+      const reopened = await waitSurface(
+        'LA-41: reopening the Chemist card did not restore its outcome preview',
+        (s) =>
+          s.cards.chemist?.expanded === 'true' &&
+          s.previews.chemist?.visible === true &&
+          s.previews.chemist?.inHidden === false
+      );
+      assert.equal(reopened.previews.chemist.header, CHEM_HEADER_A, 'LA-41: reopening should restore the same Chemist header');
+      assert.deepEqual(reopened.previews.chemist.lines, CHEM_LINES_A, 'LA-41: reopening should restore the same Chemist lines');
+
+      // --- Switch the Chemist subject to the Dose 2/2 slave: header shows · capped ------------
+      await choose('chemist', B.id);
+      const chemCapped = await waitSurface(
+        'LA-41: choosing the Dose 2/2 Chemist subject did not show the capped preview',
+        (s) =>
+          s.previews.chemist?.card.selectValue === B.id &&
+          s.previews.chemist?.header === CHEM_HEADER_B &&
+          s.previews.chemist?.visible === true
+      );
+      const chemB = chemCapped.previews.chemist;
+      assert.equal(chemB.inBody, true, 'LA-41: the capped Chemist preview should stay inside the card body');
+      assert.equal(chemB.inCard, true, 'LA-41: the capped Chemist preview should stay inside the Chemist card');
+      assert.deepEqual(chemB.lines, CHEM_LINES_B, 'LA-41: the capped Chemist preview should show stats fixed for every protocol');
+      assert.ok(
+        chemB.lines.every((line) => line.includes('stats fixed · only the condition shifts')),
+        `LA-41: every capped line should say stats fixed (got: ${JSON.stringify(chemB.lines)})`
+      );
+      assert.equal(
+        chemB.lines.some((line) => line.includes('might 9→') || line.includes('agility 4→') || line.includes('intellect 11→')),
+        false,
+        'LA-41: a capped preview must not advertise the second slave’s stat gains'
+      );
+      assert.equal(chemB.count, 1, 'LA-41: the capped preview should still mount exactly once');
+
+      await choose('chemist', A.id);
+      const chemBack = await waitSurface(
+        'LA-41: switching the Chemist subject back did not restore the baseline preview',
+        (s) => s.previews.chemist?.card.selectValue === A.id && s.previews.chemist?.header === CHEM_HEADER_A
+      );
+      assert.deepEqual(chemBack.previews.chemist.lines, CHEM_LINES_A, 'LA-41: switching back should restore the baseline Chemist lines');
+
+      // --- Open the Eugenicist card: exact baseline lines, then switch subject -----------------
+      await driver.clickSelector('[data-testid="office-practice-toggle-eugenicist"]');
+      const eugOpen = await waitSurface(
+        'LA-41: opening the Eugenicist card did not reveal its outcome preview',
+        (s) =>
+          s.cards.eugenicist?.expanded === 'true' &&
+          s.cards.eugenicist?.bodyHidden === false &&
+          s.previews.eugenicist?.visible === true &&
+          s.previews.eugenicist?.inHidden === false
+      );
+      const eugA = eugOpen.previews.eugenicist;
+      assert.equal(eugA.count, 1, 'LA-41: exactly one Eugenicist outcome preview should mount after opening');
+      assert.equal(eugA.inCard, true, 'LA-41: the opened Eugenicist preview should live inside the Eugenicist card');
+      assert.equal(eugA.inBody, true, 'LA-41: the opened Eugenicist preview should live inside the Eugenicist card body');
+      assert.equal(eugA.header, EUG_HEADER, 'LA-41: the Eugenicist preview header should read exactly');
+      assert.deepEqual(eugA.lines, EUG_LINES_A, 'LA-41: the Eugenicist preview should spell out all three strains');
+      assert.equal(eugA.card.selectValue, A.id, 'LA-41: the Eugenicist select should default to the baseline slave');
+
+      await choose('eugenicist', B.id);
+      const eugSwitched = await waitSurface(
+        'LA-41: choosing the second Eugenicist subject did not update its outcome preview',
+        (s) =>
+          s.previews.eugenicist?.card.selectValue === B.id &&
+          s.previews.eugenicist?.header === EUG_HEADER &&
+          s.previews.eugenicist?.lines?.[0] === EUG_LINES_B[0]
+      );
+      const eugB = eugSwitched.previews.eugenicist;
+      assert.equal(eugB.inBody, true, 'LA-41: the switched Eugenicist preview should stay inside the card body');
+      assert.equal(eugB.visible, true, 'LA-41: the switched Eugenicist preview should stay visible');
+      assert.deepEqual(eugB.lines, EUG_LINES_B, 'LA-41: switching the Eugenicist subject should recompute every strain line');
+      assert.notDeepEqual(eugB.lines, EUG_LINES_A, 'LA-41: the Eugenicist preview should change with the subject');
+      assert.equal(
+        eugSwitched.previews.chemist?.header,
+        CHEM_HEADER_A,
+        'LA-41: switching the Eugenicist subject must not disturb the Chemist preview'
+      );
+      assert.deepEqual(
+        eugSwitched.previews.chemist?.lines,
+        CHEM_LINES_A,
+        'LA-41: switching the Eugenicist subject must not disturb the Chemist lines'
+      );
+
+      await choose('eugenicist', A.id);
+      const eugBack = await waitSurface(
+        'LA-41: switching the Eugenicist subject back did not restore the baseline preview',
+        (s) =>
+          s.previews.eugenicist?.card.selectValue === A.id &&
+          s.previews.eugenicist?.lines?.[0] === EUG_LINES_A[0]
+      );
+      assert.deepEqual(eugBack.previews.eugenicist.lines, EUG_LINES_A, 'LA-41: switching back should restore the baseline Eugenicist lines');
+      assert.deepEqual(
+        eugBack.allOutcomeTestIds,
+        ['office-eugenicist-outcome-preview', 'office-chemist-outcome-preview'],
+        'LA-41: still only the two outcome previews after both cards are open'
+      );
+      for (const id of OTHER_OFFICES) {
+        assert.equal(eugBack.previews[id], null, `LA-41: the ${id} card must stay without an outcome preview`);
+      }
+
+      // --- Capture evidence: both outcome previews visible on the baseline slave --------------
+      await driver.cdp.evaluate(() => {
+        document.querySelector('[data-testid="office-practices"]')?.scrollIntoView({ block: 'start' });
+        document.querySelectorAll('button').forEach((button) => {
+          if (
+            button.classList.contains('fixed') &&
+            button.classList.contains('bottom-4') &&
+            button.classList.contains('right-4')
+          ) {
+            button.style.visibility = 'hidden';
+          }
+        });
+      });
+      await sleep(200);
+      const panelBottom = await driver.cdp.evaluate(() => {
+        const panel = document.querySelector('[data-testid="office-practices"]');
+        if (!panel) return null;
+        const rect = panel.getBoundingClientRect();
+        return Math.ceil(rect.bottom + window.scrollY) + 32;
+      });
+      assert.ok(panelBottom, 'LA-41: the office-practices panel was not found for the screenshot');
+      let screenshot = null;
+      try {
+        await driver.cdp.send('Emulation.setDeviceMetricsOverride', {
+          width: 1440,
+          height: Math.max(900, panelBottom),
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await sleep(350);
+        await driver.cdp.evaluate(() => window.scrollTo(0, 0));
+        await sleep(150);
+        const clip = await driver.cdp.evaluate(() => {
+          const panel = document.querySelector('[data-testid="office-practices"]');
+          if (!panel) return null;
+          const rect = panel.getBoundingClientRect();
+          return {
+            x: 0,
+            y: Math.max(0, Math.floor(rect.top + window.scrollY) - 12),
+            width: 1440,
+            height: Math.ceil(rect.height) + 24,
+            panelBottom: Math.ceil(rect.bottom),
+            innerHeight: window.innerHeight,
+          };
+        });
+        assert.ok(clip, 'LA-41: the office-practices panel was not found for the screenshot clip');
+        assert.ok(
+          clip.panelBottom <= clip.innerHeight,
+          `LA-41: the screenshot panel bottom ${clip.panelBottom} exceeds the ${clip.innerHeight}px viewport`
+        );
+        screenshot = await driver.cdp.captureScreenshot(clip);
+      } finally {
+        await driver.cdp.send('Emulation.clearDeviceMetricsOverride').catch(() => {});
+        await driver.cdp.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+      }
+      const { writeFile } = await import('node:fs/promises');
+      const shotPath = new URL('../../docs/screenshots/office-outcomes-wave38.png', import.meta.url);
+      await writeFile(shotPath, screenshot);
+
+      await driver.clearErrorsAndAssertClean('LA-41');
     },
   });
 }

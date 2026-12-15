@@ -2483,6 +2483,25 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     note: 'Wave 37 Training Yard: trainArenaFighter(campaign, fighterKey) trains active beast/consort/heirs/living slaves once per campaign cycle (campaign.arenaTraining key -> cycle). Session costs 30 DA at Lv1 +10 DA per level above (arenaTrainingCost), grants +40 XP via grantFighterXp; level thresholds 100*level, each level +3 attack/+3 maxHP via fighterPowerBonus; getFighterXpProgress exposes xp/level/nextLevelXp. Refuses already-trained, short purse and unknown fighter with the state unchanged. Armory arena-training panel with arena-trainer-<fighterKey> and arena-train-<fighterKey> buttons; App onTrainArenaFighter wiring. normalizeArenaTraining caps 64; optional arenaTraining save field.',
   },
   {
+    id: 'arena-fallen-wall',
+    doc: 'docs/arena-breeding-gambling.md',
+    includes: [
+      '### The Wall of Names — the fallen of the Ludus (Wave 38)',
+      '`campaign.arenaFallen`',
+      'snapshots every `arenaFighters` report with `survived === false`',
+      'A fighter already on the wall is never carved twice (a repeat settlement is a no-op); the wall holds the newest `24` names (`ARENA_FALLEN_LIMIT`) and older names drop off.',
+      '**+1 fervor per name, capped at `5`** (`ARENA_FALLEN_FERVOR_CAP`)',
+      'stacked with the record seed, gear, byname boons and card reputation',
+      '`arena-fallen`',
+      '`arena-fallen-<fighterKey>`',
+      '`· the wall lends +N opening fervor`',
+      'The optional save field is normalized by `normalizeArenaFallen` (repairs the stat snapshot, collapses duplicate fighter keys, caps at `24`)',
+      'No names on the wall. May it stay bare.',
+    ],
+    owner: 'src/game/arenaFallen.ts',
+    note: 'Wave 38 Wall of Names: recordArenaFallen snapshots outcome.arenaFighters with survived === false into campaign.arenaFallen (newest first, 24 cap, once per fighter): name, byname (arenaTitleForFighter label or null), career wins/bouts/bestStreak, fellCycle. Called in applyArenaOutcomePost after careers/rivals. Every carved name adds +1 opening fervor in createCrowd, capped at 5 (ARENA_FALLEN_FERVOR_CAP), on top of record seed/gear/boons. Armory arena-fallen panel with arena-fallen-<fighterKey> chips and the wall lends +N opening fervor line; normalizeArenaFallen repairs/caps the optional save field.',
+  },
+  {
     id: 'race-favor-wave26',
     doc: 'docs/arena-breeding-gambling.md',
     includes: [

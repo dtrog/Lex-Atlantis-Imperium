@@ -19,6 +19,7 @@ import { applyArenaDiplomacy } from './arenaDiplomacy';
 import { applyArenaWounds, tickArenaWounds } from './arenaWounds';
 import { recordArenaCareers } from './arenaHonour';
 import { recordArenaRivals } from './arenaFoes';
+import { recordArenaFallen } from './arenaFallen';
 import { crowdDemandPayout } from './crowdDemand';
 import { stepFamilyLife } from './familyLifeEngine';
 import { createEmptyLivingWorld, ensureLivingWorld, worldPairKey } from './livingWorld/model';
@@ -3251,9 +3252,11 @@ function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome):
   const withCareers = recordArenaCareers(withWounds, outcome);
   // Wave 36: the enemy champions on the card are remembered in the Rivals' Dossier.
   const withRivals = recordArenaRivals(withCareers, outcome);
+  // Wave 38: the fallen of the house are remembered on the Wall of Names.
+  const withFallen = recordArenaFallen(withRivals, outcome);
   const withDiplomacy = outcome.spectacleGrade
-    ? applyArenaDiplomacy(withRivals, { victory: bout.victory, spectacle: bout.spectacle })
-    : withRivals;
+    ? applyArenaDiplomacy(withFallen, { victory: bout.victory, spectacle: bout.spectacle })
+    : withFallen;
   return recordArenaSeasonBout(withDiplomacy, outcome);
 }
 

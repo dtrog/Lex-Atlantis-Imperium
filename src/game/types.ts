@@ -678,6 +678,18 @@ export interface ArenaRivalRecord {
   lastBoutCycle: number;
 }
 
+/** Wave 38 — one fallen house fighter remembered on the Wall of Names. */
+export interface ArenaFallRecord {
+  fighterKey: string;
+  name: string;
+  /** The byname the fighter carried when it fell, or null. */
+  byname: string | null;
+  wins: number;
+  bouts: number;
+  bestStreak: number;
+  fellCycle: number;
+}
+
 /** A snapshot of an eligible fighter, reduced to what the arena needs. */
 export interface ArenaFighter {
   /** Stable key: `${kind}:${id}` (a spouse uses their agent id). */
@@ -896,6 +908,8 @@ export interface RaceIntervention {
   outcomeText: string;
 }
 
+export type RaceConditionId = 'clear' | 'mud' | 'heat' | 'night';
+
 export interface RaceEvent {
   id: string;
   cycle: number;
@@ -904,6 +918,8 @@ export interface RaceEvent {
   purse: number;
   imperatorPresent: boolean;
   imperatorMood?: 'sadistic' | 'benevolent' | 'pragmatic';
+  /** Track condition for this race (clear, mud, heat or night). */
+  condition?: RaceConditionId;
   status: 'open' | 'running' | 'resolved';
   entrants: RaceEntrant[];
   playerKey: string;
@@ -3138,6 +3154,8 @@ export interface CampaignState {
   arenaRivals?: Record<string, ArenaRivalRecord>;
   /** Wave 37 — last training cycle per fighter key in the Ludus Training Yard. */
   arenaTraining?: Record<string, number>;
+  /** Wave 38 — the fallen of the Ludus, remembered on the Wall of Names. */
+  arenaFallen?: ArenaFallRecord[];
   /** Lifetime arena performance and crowd popularity. */
   arenaRecord?: ArenaRecord;
   /**

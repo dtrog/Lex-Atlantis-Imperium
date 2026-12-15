@@ -1,4 +1,4 @@
-# Doctrinal Office Practica — The Five Offices at Work (Waves 16–34)
+# Doctrinal Office Practica — The Five Offices at Work (Waves 16–38)
 
 > **Codex Classification:** Volumen XIV (*Anima Imperii*) · The Five Doctrinal Offices of the Sand, the Alembic, the Mind and the Grave
 > **Principium:** *"Officium tenet; opera facit."* — The office is held; the work is done.
@@ -24,9 +24,13 @@
 
 > *Markus Vellus (Wave 34):* "In the thirty-fourth wave I hung the docket outside the door. No need to open the office to read what the Chancery will mark next cycle — and when the Chemist or the Eugenicist brings a slave before the bench, the ledger lays the true numbers on the table instead of one line of prose. The purse has not moved a denarius; only now you can see it coming."
 
+> *Markus Vellus (Wave 38):* "In the thirty-eighth wave the Chemist and the Eugenicist were made to show the flesh before the knife. No more guessing what a draught takes or what a splice gives: the card prints the exact before and after, the clamped numbers and the cap. The rite is unchanged — only now you read the dose before you pay for it."
+
 **Wave 29 at a glance.** (1) **One arithmetic for preview and sand:** `previewPsychArenaStats(state, base)` (exported from `officePractices.ts`) and `applySubjectPsychologyToEncounter` both run through the private `applyPsychStateToStatline(state, stats)`; the live helper's behaviour is preserved. (2) **The base is shared:** `combatEngine.ts` exports `LUDI_ASYLI_FIGHTER_BASE = { hp: 34, attack: 9, shield: 0 } as const`, and `boutStats.ludi_asyli` takes its `hp`/`attack` from it (the generated unit's shield stays `0`). (3) **The Psychiatrist's card prints it:** only the Psychiatrist renders `data-testid="office-psych-arena-preview"`, inside the collapsible office body after the subject box and before the protocol grid, from the **effective** state `stateOf(campaign, selectedSubject.id)`. (4) **The asylum card names the condition:** the Polity asylum line is `psyche {inmate.psyche} · {psychStateLabel(psychState)}` with `data-testid="inmate-psych-state-<id>"` and `data-psych-state={psychState}`, where `psychState = stateOf(campaign, inmate.id)` follows an enslaved inmate's `slave_asylum_<id>` twin. No new save field, no new gate, no engine rule change.
 
-**Wave 34 at a glance.** (1) **The next docket is readable while the card is shut:** every office card prints, after its toggle button and outside the `hidden={!open}` body, a line with the test id `office-next-docket-<office>` (template literal `office-next-docket-${view.id}`) and `data-next-protocol={nextProtocolId}` — title `Next cycle's marked rite (Chancery's Purse).`, text **`Next docket · {nextProtocolName}`** (e.g. `Next docket · Serenity Draught`). It is computed as `chanceryChoiceProtocolId(view.id, nextDocketCycle(campaign.cycle))` and resolved from `view.protocols`; `nextDocketCycle(cycle)` (new export) is `max(0, floor(finite(cycle))) + 1`, so `0 → 1`, `2.9 → 3` and corrupt/negative/missing cycles advance from `0` to `1`. It is deterministic, never gated by Markus's power or the ending, and display-only: the current `markedForPurse` flag and the `+10 DA` purse still read the **current** cycle. (2) **The Chemist and Eugenicist slaves get a ledger:** `OfficePracticeSubjectOption` gains optional `stats`, `health`, `geneticTier`, `chemistDoses` and `psychState`, populated only for Chemist and Eugenicist slave subjects. Inside the body, after the subject box and before the previews/protocol grid, the selected slave prints `office-subject-ledger-<office>` (template literal `office-subject-ledger-${view.id}`): `MGT n · AGI n · INT n · CHA n · CUN n · RES n`, `health n`, plus `Dose n/2` and the full psych-state label (Chemist) or `Splice tier n/3` (Eugenicist). Detail strings, eligibility, prisoners, the other three offices' options and every gameplay rule are unchanged; missing/corrupt values are sanitised and a missing stat block skips only the stat line. (3) **No gameplay or save change:** no field is added to the campaign or save, and no cost, protocol outcome, audit, purse, lock or `detail` string moves. §XVI has the exact contract; §XVII the provenance.
+**Wave 34 at a glance.** (1) **The next docket is readable while the card is shut:** every office card prints, after its toggle button and outside the `hidden={!open}` body, a line with the test id `office-next-docket-<office>` (template literal `office-next-docket-${view.id}`) and `data-next-protocol={nextProtocolId}` — title `Next cycle's marked rite (Chancery's Purse).`, text **`Next docket · {nextProtocolName}`** (e.g. `Next docket · Serenity Draught`). It is computed as `chanceryChoiceProtocolId(view.id, nextDocketCycle(campaign.cycle))` and resolved from `view.protocols`; `nextDocketCycle(cycle)` (new export) is `max(0, floor(finite(cycle))) + 1`, so `0 → 1`, `2.9 → 3` and corrupt/negative/missing cycles advance from `0` to `1`. It is deterministic, never gated by Markus's power or the ending, and display-only: the current `markedForPurse` flag and the `+10 DA` purse still read the **current** cycle. (2) **The Chemist and Eugenicist slaves get a ledger:** `OfficePracticeSubjectOption` gains optional `stats`, `health`, `geneticTier`, `chemistDoses` and `psychState`, populated only for Chemist and Eugenicist slave subjects. Inside the body, after the subject box and before the previews/protocol grid, the selected slave prints `office-subject-ledger-<office>` (template literal `office-subject-ledger-${view.id}`): `MGT n · AGI n · INT n · CHA n · CUN n · RES n`, `health n`, plus `Dose n/2` and the full psych-state label (Chemist) or `Splice tier n/3` (Eugenicist). Detail strings, eligibility, prisoners, the other three offices' options and every gameplay rule are unchanged; missing/corrupt values are sanitised and a missing stat block skips only the stat line. (3) **No gameplay or save change:** no field is added to the campaign or save, and no cost, protocol outcome, audit, purse, lock or `detail` string moves. §XVI has the exact contract; §XVII the Wave 38 previews; §XVIII the provenance.
+
+**Wave 38 at a glance.** (1) **One arithmetic for preview and practice:** `officePractices.ts` now keeps the Chemist and Eugenicist protocol constants in shared `CHEMIST_EFFECTS` / `EUGENICIST_EFFECTS` tables, and `spliceOrDose` runs through the new exported `previewChemistOutcome(subject, protocolId)` and `previewEugenicistOutcome(subject, protocolId)` instead of its own copies. The helpers return a `ChemistOutcomePreview` or `EugenicistOutcomePreview` with `strain`, `nextState`, before/after stats, health and stat changes (Chemist also `dosesBefore`/`dosesAfter`/`capped`/`healthDelta`; Eugenicist `tierBefore`/`tierAfter`), clamp stats `1–12`, health `1–100`, doses `0–2` and tier `0–3`, and return `null` for an unknown protocol, a missing subject, missing/non-finite health metadata or a Chemist war captive. (2) **The card reads the dose before the rite:** only the Chemist and Eugenicist cards render, inside their `hidden={!open}` body after the subject ledger and before the Psychiatrist/Executioner previews and the protocol grid, one `office-chemist-outcome-preview` / `office-eugenicist-outcome-preview` block. The Chemist header is `Chemist outcome preview · Dose N/2` (plus ` · capped` at two prior doses); each protocol line is the short protocol name, an arrow, the next condition, the stat changes and health, or `stats fixed · only the condition shifts` when capped. The Eugenicist header is `Eugenicist outcome preview`; each line gives the bump changes, health, tier and next condition. (3) **No gameplay or save change:** no new field, cost, eligibility, lock, audit, purse or protocol outcome moves; the same numbers are now produced from one shared source. §XVII has the exact contract and copy; §XVIII the provenance.
 
 ---
 
@@ -723,7 +727,118 @@ The gameplay reference [`docs/gameplay-complete-guide.md`](gameplay-complete-gui
 
 ---
 
-## XVII. Archival Provenance & Cross-References
+## XVII. Wave 38 — Before the Dose
+
+> *Markus Vellus (Wave 38):* "In the thirty-eighth wave the Chemist and the Eugenicist were made to show the flesh before the knife. No more guessing what a draught takes or what a splice gives: the card prints the exact before and after, the clamped numbers and the cap. The rite is unchanged — only now you read the dose before you pay for it."
+
+Wave 38 is a **pre-commit legibility** pass for the two offices that rewrite a slave's body: the **Chemist** and the **Eugenicist**. Two exported, pure outcome previews and one shared pair of protocol-effect tables let the office card show exactly what the next draught or splice will do to the selected slave. The real `spliceOrDose` branch now runs through those same helpers, so the preview and the performed practice are one arithmetic and cannot drift. No cost, protocol effect, eligibility, cycle lock, audit, purse or save field changes.
+
+### 1. Shared effect tables and exported helpers
+
+`officePractices.ts` now owns the protocol constants in two private tables read by both the previews and the real practice:
+
+```ts
+const CHEMIST_EFFECTS: Record<string, ChemistEffectDef> = {
+  fury: { bumps: { might: 2 }, healthDelta: -6, state: 'feral' },
+  serenity: { bumps: { resilience: 2 }, healthDelta: 8, state: 'serene' },
+  clarity: { bumps: { intellect: 2, agility: 2 }, healthDelta: 0, state: 'lucid' },
+};
+const EUGENICIST_EFFECTS: Record<string, EugenicistEffectDef> = {
+  legion: { bumps: { might: 3, resilience: 3 }, healthLoss: 10, state: 'steady' },
+  venator: { bumps: { agility: 4, might: 2 }, healthLoss: 8, state: 'steady' },
+  oracle: { bumps: { intellect: 4, resilience: 3 }, healthLoss: 6, state: 'lucid' },
+};
+```
+
+| Protocol | Strain marker (`strain`) | Stat bumps (in order) | Health | `nextState` |
+| :--- | :--- | :--- | :--- | :--- |
+| Chemist `fury` | `Fury Tincture` | `might +2` | `−6` (`healthDelta: -6`) | `feral` |
+| Chemist `serenity` | `Serenity Draught` | `resilience +2` | `+8` (`healthDelta: 8`) | `serene` |
+| Chemist `clarity` | `Clarity Tonic` | `intellect +2`, `agility +2` | `0` | `lucid` |
+| Eugenicist `legion` | `Legion Strain` | `might +3`, `resilience +3` | `−10` (`healthLoss: 10`) | `steady` |
+| Eugenicist `venator` | `Venator Strain` | `agility +4`, `might +2` | `−8` (`healthLoss: 8`) | `steady` |
+| Eugenicist `oracle` | `Oracle Strain` | `intellect +4`, `resilience +3` | `−6` (`healthLoss: 6`) | `lucid` |
+
+**Exports.** `PracticeStatChange` (`{ stat, from, to }`), `ChemistOutcomePreview`, `EugenicistOutcomePreview`, `previewChemistOutcome(subject, protocolId)` and `previewEugenicistOutcome(subject, protocolId)`. Both helpers accept the subject metadata (`Pick<OfficePracticeSubjectOption, 'stats' | 'health' | 'geneticTier' | 'chemistDoses'>`) and return `null` — never throw — when:
+
+- the protocol id is not one of the helper's own three (`fury`/`serenity`/`clarity`, `legion`/`venator`/`oracle`), e.g. a Chemist id passed to the Eugenicist helper;
+- the subject is missing; or
+- `health` is missing or non-finite (`NaN`, `±Infinity`).
+
+A **Chemist war captive** carries no `stats`/`health`/`chemistDoses` metadata on its subject option, so `previewChemistOutcome(captive, …)` returns `null` and no numeric preview is offered for captives. A subject with finite health but missing/corrupt `stats` still previews from `safeStats`' baseline (each stat `6`, clamped `1–12`).
+
+**`ChemistOutcomePreview` fields (exact names).** `protocolId`, `strain`, `nextState`, `dosesBefore`, `dosesAfter`, `capped`, `statsBefore`, `statsAfter`, `healthBefore`, `healthAfter`, `healthDelta`, `statChanges`.
+
+- `dosesBefore = clamp(Math.floor(finite(subject.chemistDoses)), 0, 2)` — missing/`NaN`/negative → `0`, `2+` → `2`, fractions floored; `capped = dosesBefore >= 2`; `dosesAfter = Math.min(2, dosesBefore + 1)` (so a capped dose stays at `2`, a corrupt `99` reads `2 → 2`).
+- `statsBefore = safeStats(subject.stats)`; `statsAfter = capped ? statsBefore : bumpStats(subject.stats, effect.bumps)`; stats clamp to `1–12` and a stat already at `12` still appears as `12→12` in `statChanges`.
+- `healthBefore` is the **raw finite** subject health (so a corrupt over-cap `150` is reported as `150`); `healthAfter = capped ? clamp(finite(health), 1, 100) : clamp(finite(health) + effect.healthDelta, 1, 100)`. Health clamps `1–100` in every case — even a capped dose normalizes an over-100 health to `100`.
+- `healthDelta` is `effect.healthDelta` while quickening and `0` when capped; `statChanges` is `[]` when capped, otherwise one entry per bump in protocol order (`statChangesOf` walks the bump keys).
+- Chemist fields are computed from the sanitized `statsBefore`, so `statChanges[i].from = statsBefore[stat]` and `.to = statsAfter[stat]`.
+
+**`EugenicistOutcomePreview` fields (exact names).** `protocolId`, `nextState`, `strain`, `tierBefore`, `tierAfter`, `statsBefore`, `statsAfter`, `healthBefore`, `healthAfter`, `statChanges`.
+
+- `tierBefore = clamp(Math.floor(finite(subject.geneticTier)), 0, 3)`; `tierAfter = Math.min(3, tierBefore + 1)` — a corrupt `99` reads `3 → 3`, a fractional `2.9` reads `2 → 3`. The helper still models the cap for a tier-3 subject (`3 → 3`) with the stat bumps applied; the ordinary subject list keeps tier-3 slaves ineligible, so the practiced next tier is always `≤ 3`.
+- `statsAfter = bumpStats(subject.stats, effect.bumps)` (clamped `1–12`); `healthAfter = clamp(finite(health) - effect.healthLoss, 1, 100)` (floors at `1`, caps at `100`); `statChanges` lists every bump in protocol order, including clamped `12→12` entries.
+- `nextState` is `steady` for `legion`/`venator` and `lucid` only for `oracle`.
+
+Both helpers are **pure**: they allocate fresh `statsBefore`/`statsAfter`/`statChanges` objects and never mutate the subject or its `stats`.
+
+### 2. The real branch runs through the same helpers
+
+`spliceOrDose` (called by `performOfficePractice`) no longer keeps its own bump or health-loss tables. Its Eugenicist arm calls `const outcome = previewEugenicistOutcome(slave, protocolId); if (!outcome) return null;` and writes `stats: outcome.statsAfter`, `health: outcome.healthAfter`, `geneticTier: outcome.tierAfter`, `experimentalStrain: outcome.strain`. Its Chemist arm calls `const outcome = previewChemistOutcome(slave, protocolId); if (!outcome) return null;` and writes `stats: outcome.capped ? slave.stats : outcome.statsAfter`, `health: outcome.healthAfter`, `psychState: outcome.nextState`, `lastDraught: outcome.strain`, `chemistDoses: outcome.dosesAfter`. The messages read the same previewed values (`outcome.strain`, `outcome.tierAfter`, `outcome.nextState`, `outcome.dosesBefore`); the capped sentence remains `The attributes are set; the draught only shifts the arena condition now.` and the quickening sentence remains `Dose N of 2: the attributes quicken.`
+
+The old pinned expressions are preserved: the Eugenicist still sets the condition with exactly `psychState: (protocolId === 'oracle' ? 'lucid' : 'steady') as PsychState,`; the Chemist keeps its capped-dose `slave.stats` reference (so a capped dose leaves the raw stat block untouched, with the preview's sanitized `statsAfter === statsBefore` only describing it); the Oracle line `The Oracle strain gains the Lucid arena condition.`, the non-Oracle `The splice steadies the creature and clears any prior arena condition.`, and `Eligible for the Ludi Monstrorum.` at tier `≥ 2` are unchanged, as are `lastDraught`, `chemistDoses`, costs, eligibility/order and the once-per-cycle lock.
+
+For every Chemist protocol × prior dose (`0`, `1`, `2+`) × health/stat clamp edge the performed slave equals the preview: `psychState === nextState`, `lastDraught === strain`, `chemistDoses === dosesAfter`, `health === healthAfter`, and (when not capped) `stats` deep-equal `statsAfter`; `geneticTier` is untouched. For every Eugenicist protocol × tier (`0–2`) × clamp edge: `psychState === nextState`, `experimentalStrain === strain`, `geneticTier === tierAfter`, `health === healthAfter`, `stats` deep-equal `statsAfter`, and no Chemist dose is written. Chemist war captives stay **condition-only** (`The captive will carry it onto the sand.`), gain no `chemistDoses`/`lastDraught`/`health`, and get no preview.
+
+### 3. The panel copy and placement
+
+In `OfficePracticesPanel.tsx` the Chemist and Eugenicist cards compute their preview lists only for the own office while `showLedger` is true:
+
+```ts
+const chemistOutcomes =
+  view.id === 'chemist' && showLedger
+    ? view.protocols.map((protocol) => previewChemistOutcome(selectedSubject, protocol.id))
+        .filter((outcome): outcome is ChemistOutcomePreview => outcome !== null)
+    : [];
+```
+
+(the Eugenicist list likewise guards `view.id === 'eugenicist' && showLedger` and maps `previewEugenicistOutcome`). `showLedger` is the Wave 34 `hasSubjectLedger(selectedSubject)` guard for the Chemist/Eugenicist only; a subject with no metadata (a Chemist war captive) yields an empty list, so **no block renders**. Protocol order follows `view.protocols`: Chemist `Fury, Serenity, Clarity`; Eugenicist `Legion, Venator, Oracle`.
+
+Inside the **`hidden={!open}`** office body — after the subject box and the Wave 34 `office-subject-ledger-<office>` ledger, and **before** the Psychiatrist `office-psych-arena-preview`, the Executioner `office-executioner-preview` and the protocol grid — the panel renders exactly one block per own office:
+
+| test id | office | header |
+| :--- | :--- | :--- |
+| `data-testid="office-chemist-outcome-preview"` | Chemist only | `Chemist outcome preview · Dose {dosesBefore}/2` (` · capped` appended when capped) |
+| `data-testid="office-eugenicist-outcome-preview"` | Eugenicist only | `Eugenicist outcome preview` |
+
+There is exactly **one** occurrence of each test id, one call of each preview helper, and no other office gets an `outcome-preview` block. The Chemist's header reads its first outcome's `dosesBefore`; because every outcome shares one subject, that is the current dose count.
+
+**Chemist line copy.** `statChangeCopy` joins `${stat} ${from}→${to}` with ` · `. Each line begins `{Protocol} → {State}` using the short labels `Fury`/`Serenity`/`Clarity` and `Steady`/`Feral`/`Serene`/`Devout`/`Lucid`:
+
+- **quickening (dose 1 or 2):** `{Protocol} → {State} · {statChanges} · health {healthBefore}→{healthAfter}`. The health part is **omitted** only when `healthDelta === 0` and `healthAfter === healthBefore` (so `Clarity → Lucid · intellect 5→7 · agility 5→7` has no health on a valid subject).
+- **capped (dose 3+):** `{Protocol} → {State} · stats fixed · only the condition shifts`, plus ` · health {healthBefore}→{healthAfter}` only when the clamped health differs (a corrupt over-cap health can append ` · health 150→100`).
+- Baseline stats `5`, health `80`, dose `0`: `Fury → Feral · might 5→7 · health 80→74`, `Serenity → Serene · resilience 5→7 · health 80→88`, `Clarity → Lucid · intellect 5→7 · agility 5→7`.
+
+**Eugenicist line copy.** `{Protocol} → {statChanges} · health {healthBefore}→{healthAfter} · tier {tierBefore}/3→{tierAfter}/3 · {State}`. Baseline stats `5`, health `80`, tier `0`:
+
+- `Legion → might 5→8 · resilience 5→8 · health 80→70 · tier 0/3→1/3 · Steady`
+- `Venator → agility 5→9 · might 5→7 · health 80→72 · tier 0/3→1/3 · Steady`
+- `Oracle → intellect 5→9 · resilience 5→8 · health 80→74 · tier 0/3→1/3 · Lucid`
+
+Clamped stats are explicit (`might 12→12`), health floors at `1` (`health 5→1` for Legion, `health 3→1` for Fury), health caps at `100`, doses cap at `2` (` · capped`) and tier caps at `3` (`tier 2/3→3/3`). Every number displayed comes from the exported helper fields; the panel only chooses labels and separators.
+
+### 4. No gameplay, cost or save change
+
+This wave adds no field to `CampaignState`, `Slave`, `Prisoner`, `AsylumInmate` or any save normalizer. No cost, eligibility, roster order, protocol effect, audit verdict, purse, lock, `detail` string, arena helper or saved value changes. The previews are read-only reads of the existing `OfficePracticeSubjectOption` metadata; the real protocol outcomes are the same numbers as before, now produced through the shared tables so the card and the outcome cannot drift. War captives, the other three offices, their protocol cards and legacy/corrupt campaigns behave exactly as in Wave 34.
+
+### 5. Cross-links and verification
+
+The gameplay reference [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md) carries the Wave 38 bullet; the master directory [`DOCUMENTATION.md`](../DOCUMENTATION.md) lists the same tuple; the arena guide [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md) links this section for the arena-facing summary. **Unit coverage:** `src/game/wave38OutcomePreview.test.ts` (10 tests: Chemist and Eugenicist preview↔`performOfficePractice` parity across protocols, doses/tiers and clamp edges; exact line copy; corrupt metadata sanitization; war-captive no-preview; helper purity; the real-branch source pins and the panel test ids/placement). **Parity rows:** `office-practica-wave38-outcome-preview` and `wave-38-cross-links` in `src/game/docParityRegistry.ts` / `src/game/docParityRegistry.test.ts`.
+
+---
+
+## XVIII. Archival Provenance & Cross-References
 
 | Concern | Source File |
 | :--- | :--- |
@@ -759,6 +874,8 @@ The gameplay reference [`docs/gameplay-complete-guide.md`](gameplay-complete-gui
 | Wave 34 `nextDocketCycle(cycle)` (`max(0, floor(finite(cycle))) + 1`), next-docket rotation via `chanceryChoiceProtocolId`, unchanged current-cycle `markedForPurse` and `+10 DA` purse | `src/game/officePractices.ts` (`nextDocketCycle`, `chanceryChoiceProtocolId`, `officePracticeView`, `performOfficePractice`) |
 | Wave 34 `OfficePracticeSubjectOption` ledger metadata (`stats`, `health`, `geneticTier`, `chemistDoses`, `psychState`) on Chemist/Eugenicist slave subjects only; unchanged `detail` strings | `src/game/officePractices.ts` (`OfficePracticeSubjectOption`, `subjectOptions`) |
 | Wave 34 `office-next-docket-<office>` collapsed docket line (`data-next-protocol`, title, `Next docket · <protocol name>`) and `office-subject-ledger-<office>` ledger (sanitised `MGT`/`AGI`/`INT`/`CHA`/`CUN`/`RES`, `health`, `Dose n/2` + psych label, `Splice tier n/3`) | `src/components/OfficePracticesPanel.tsx` |
-| Unit verification suites | `src/game/officePractices.test.ts`, `src/game/wave22Balance.test.ts`, `src/game/eugenicsGeneticsEngine.test.ts`, `src/game/officePracticesUi.test.ts`, `src/game/world3dOfficesUi.test.ts`, `src/game/benevolenceEngine.test.ts`, `src/game/tortureEngine.test.ts`, `src/game/wave24CareClarityUi.test.ts`, `src/game/wave26FinePrint.test.ts`, `src/game/wave29AsylumPreview.test.ts`, `src/game/wave34DocketLedger.test.ts`, `src/game/docParityRegistry.test.ts`, `src/game/arenaDocParity.test.ts` |
+| Wave 38 shared Chemist/Eugenicist effect tables (`CHEMIST_EFFECTS`, `EUGENICIST_EFFECTS`), exported `previewChemistOutcome`/`previewEugenicistOutcome`, `ChemistOutcomePreview`/`EugenicistOutcomePreview`/`PracticeStatChange`, and the `spliceOrDose` parity wiring | `src/game/officePractices.ts` |
+| Wave 38 `office-chemist-outcome-preview` / `office-eugenicist-outcome-preview` blocks, copy helpers (`statChangeCopy`, `chemistOutcomeCopy`, `eugenicistOutcomeCopy`) and short protocol/state labels | `src/components/OfficePracticesPanel.tsx` |
+| Unit verification suites | `src/game/officePractices.test.ts`, `src/game/wave22Balance.test.ts`, `src/game/eugenicsGeneticsEngine.test.ts`, `src/game/officePracticesUi.test.ts`, `src/game/world3dOfficesUi.test.ts`, `src/game/benevolenceEngine.test.ts`, `src/game/tortureEngine.test.ts`, `src/game/wave24CareClarityUi.test.ts`, `src/game/wave26FinePrint.test.ts`, `src/game/wave29AsylumPreview.test.ts`, `src/game/wave34DocketLedger.test.ts`, `src/game/wave38OutcomePreview.test.ts`, `src/game/docParityRegistry.test.ts`, `src/game/arenaDocParity.test.ts` |
 
 - See also: [`docs/arena-callings.md`](arena-callings.md), [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/family-relationships.md`](family-relationships.md), [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/servitude-and-the-slaver.md`](servitude-and-the-slaver.md), [`docs/artwork-gallery.md`](artwork-gallery.md)

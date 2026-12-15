@@ -20,6 +20,40 @@ const OUT_DIR = path.join(REPO_ROOT, 'docs', 'screenshots');
 const SWIFTSHADER = process.env.SWIFTSHADER === '1';
 const SAVE_STORAGE_KEY = 'lex_atlantis_imperium_slots_v2';
 
+
+// In-page DOM clicks (no CDP Input.dispatchMouseEvent): robust when the host is busy.
+async function clickSelectorInPage(driver, sel) {
+  await driver.waitFor((s) => Boolean(document.querySelector(s)), 10000, 40, `waiting for ${sel}`, [sel]);
+  const ok = await driver.cdp.evaluate((s) => {
+    const el = document.querySelector(s);
+    if (!el) return false;
+    el.click();
+    return true;
+  }, sel);
+  if (!ok) throw new Error(`could not click ${sel}`);
+}
+
+async function clickTextInPage(driver, reSrc, rootSel = 'body') {
+  const clicked = await driver.waitFor(
+    (src, root) => {
+      const rx = new RegExp(src, 'i');
+      const scope = root === 'body' ? document : document.querySelector(root);
+      if (!scope) return false;
+      const el = Array.from(scope.querySelectorAll('button,[role="button"],[role="tab"],a')).find((b) =>
+        rx.test((b.textContent || '').trim())
+      );
+      if (!el) return false;
+      el.click();
+      return true;
+    },
+    10000,
+    40,
+    `clicking button /${reSrc}/ in ${rootSel}`,
+    [reSrc, rootSel]
+  );
+  if (!clicked) throw new Error(`could not click button ${reSrc}`);
+}
+
 async function save(name, buffer) {
   const file = path.join(OUT_DIR, name);
   await writeFile(file, buffer);
@@ -31,11 +65,13 @@ let failed = false;
 try {
   await mkdir(OUT_DIR, { recursive: true });
   await driver.resetAndBoot('?autostart=1');
-  console.log('booted');
-  await driver.launchGladiatorGamesWatch();
-  console.log('launched');
+  // Launch Gladiator Games through in-page clicks (the same Polity → Arena →
+  // Gladiator Games path, but without CDP mouse dispatch).
+  await clickTextInPage(driver, '^(Polity|Vetting.*)$');
+  await clickSelectorInPage(driver, '[data-testid="polity-subtab-arena"]');
+  await clickSelectorInPage(driver, '[data-testid="arena-gladiator-games-btn"]');
   await driver.waitForCanvasReady(COMBAT_CANVAS_SELECTOR, 240, 200);
-  console.log('canvas ready');
+  console.log('show launched, canvas ready');
 
   // Let the app's debounced autosave capture the fresh live show.
   await driver.waitFor(
@@ -86,20 +122,20 @@ try {
   console.log('opening save dialog');
   if (!seeded.ok) throw new Error(`could not seed the defeat fixture: ${seeded.reason}`);
 
-  // Real Save → Load Autosave picks the rewritten autosave up.
-  await driver.activateButtonByText(/^Save$/i);
+  // Real Save → Load Autosave picks the rewritten autosave up (in-page clicks).
+  await clickTextInPage(driver, '^Save$');
   const modal = '[aria-labelledby="save-load-modal-title"]';
   await driver.waitFor(
     () => Boolean(document.querySelector('[aria-labelledby="save-load-modal-title"]')),
-    4000,
-    25,
+    6000,
+    40,
     'save dialog did not open'
   );
-  await driver.activateButtonByText(/^Load Autosave$/i, modal);
+  await clickTextInPage(driver, '^Load Autosave$', modal);
   await driver.waitFor(
     () => !document.querySelector('[aria-labelledby="save-load-modal-title"]'),
-    4000,
-    25,
+    6000,
+    40,
     'save dialog did not close after Load Autosave'
   );
 

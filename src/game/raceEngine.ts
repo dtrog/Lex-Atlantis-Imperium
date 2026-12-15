@@ -19,6 +19,7 @@ import type {
   RaceBet,
   RaceBetKind,
   RaceCareer,
+  RaceConditionId,
   RaceHazard,
   RaceHazardKind,
   RaceIntervention,
@@ -423,6 +424,36 @@ export function getRaceRecord(campaign: CampaignState): RaceRecord {
   };
 }
 
+export const RACE_CONDITIONS: Record<RaceConditionId, { name: string; description: string; effect: string }> = {
+  clear: {
+    name: 'Clear Skies',
+    description: 'A clean, dry track under the arena sky.',
+    effect: 'No modifiers.',
+  },
+  mud: {
+    name: 'Churned Mud',
+    description: 'The track is a churned grey-brown bog after the morning rains.',
+    effect: 'Heavy and overfed racers sink; beasts lose a little pace.',
+  },
+  heat: {
+    name: 'Imperial Heat',
+    description: 'The sand bakes and the air shimmers above the track.',
+    effect: 'Late-race fatigue is harsher for every racer.',
+  },
+  night: {
+    name: 'Eclipse Night',
+    description: 'The track runs under a cold blue eclipse.',
+    effect: 'Beasts and fearful racers gain a small pace bonus.',
+  },
+};
+
+const RACE_CONDITION_ORDER: RaceConditionId[] = ['clear', 'mud', 'heat', 'night'];
+
+/** The track condition that will greet the next race, deterministic per cycle/race count. */
+export function raceConditionFor(campaign: CampaignState): RaceConditionId {
+  return RACE_CONDITION_ORDER[(campaign.cycle + getRaceRecord(campaign).racesHeld) % RACE_CONDITION_ORDER.length];
+}
+
 const RACE_BYNAMES: Array<{ minWins?: number; minStreak?: number; minRaces?: number; label: string }> = [
   { minWins: 8, label: 'the Course Tyrant' },
   { minStreak: 4, label: 'the Unbroken' },
@@ -537,6 +568,7 @@ export function startRace(
     purse: 300 + getRaceRecord(campaign).racesWon * 40,
     imperatorPresent,
     imperatorMood: getImperatorMood(campaign.imperatorWickedness ?? 0),
+    condition: raceConditionFor(campaign),
     status: 'running',
     entrants: field,
     playerKey,
@@ -1039,6 +1071,7 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
   const hazards = race.hazards ?? (race.starvingHellhound ? [HAZARD_DEFS.hellhound] : []);
   const hazardFear = hazards.reduce((sum, h) => sum + h.fearBonus, 0);
   const dosedKeys = new Set(race.interventions.filter((i) => i.kind.startsWith('dose_')).map((i) => i.targetKey));
+  const condition = race.condition ?? 'clear';
 
   for (let segment = 1; segment <= SEGMENTS; segment += 1) {
     const liveScores = alive
@@ -1052,8 +1085,21 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
       const fatigue = segment > 6 ? (100 - e.stamina) * 0.18 : 0;
       const catchUp = segment >= 6 ? clamp((leaderBefore - (scores.get(e.key) ?? 0)) * 0.12, 0, 12) : 0;
       const withdrawalFatigue = segment > 6 && !dosedKeys.has(e.key) ? (e.withdrawal ?? 0) * 0.12 : 0;
+      const mudPenalty = condition === 'mud' ? e.fatness * 0.12 + (e.kind === 'beast' || e.kind === 'hybrid' ? 2 : 0) : 0;
+      const heatFatigue = condition === 'heat' && segment > 5 ? 4 : 0;
+      const nightBonus =
+        condition === 'night'
+          ? e.kind === 'beast' || e.kind === 'hybrid'
+            ? 2
+            : e.spectacleTags.includes('fearful')
+              ? 4
+              : 0
+          : 0;
       const noise = roll01(campaign.cycle * 313 + segment * 37 + hashString(e.key) * 11) * 8;
-      const step = Math.max(1, e.speed * 0.12 + noise + hungerBoost + hazardFear - fatPenalty - fatigue - withdrawalFatigue + catchUp);
+      const step = Math.max(
+        1,
+        e.speed * 0.12 + noise + hungerBoost + hazardFear - fatPenalty - fatigue - withdrawalFatigue + catchUp - mudPenalty - heatFatigue + nightBonus
+      );
       scores.set(e.key, (scores.get(e.key) ?? 0) + step);
     }
     for (const hazard of hazards) {

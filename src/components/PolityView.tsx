@@ -94,6 +94,7 @@ import {
 } from '../game/arenaHonour';
 import { arenaRivalBoard } from '../game/arenaFoes';
 import { arenaTrainingOptions } from '../game/arenaTraining';
+import { arenaFallenFervor } from '../game/arenaFallen';
 import { getArenaCircuitRank, nextCircuitRank } from '../game/arenaCircuitEngine';
 import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
@@ -123,7 +124,7 @@ import { consultChildren } from '../game/spouseDynamics';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
 import { beastAppearance, isLegionReady } from '../game/beastLabEngine';
 import type { RaceInterventionKind } from '../game/types';
-import { listRaceEntrants, raceCareerBoon, topRaceCareers } from '../game/raceEngine';
+import { listRaceEntrants, RACE_CONDITIONS, raceCareerBoon, raceConditionFor, topRaceCareers } from '../game/raceEngine';
 
 function resolveCitizenArchetype(role?: string): HumanoidArchetype {
   switch (role) {
@@ -4609,6 +4610,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 <div className="font-mono-num text-[10px] text-[#8B7B63]">
                   Entry 60 DA · Purse {300 + (raceRecord?.racesWon ?? 0) * 40} DA
                 </div>
+                <div className="font-mono-num text-[10px] text-[#D4A44A]">
+                  Next track: {RACE_CONDITIONS[raceConditionFor(campaign)].name} — {RACE_CONDITIONS[raceConditionFor(campaign)].effect}
+                </div>
                 <button
                   type="button"
                   disabled={!selectedRaceEntrant || campaign.dinarii < 60 + raceWager}
@@ -5553,6 +5557,48 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       {trainees.length === 0 && (
                         <span className="font-mono-num text-[9px] text-[#8E9A80]">
                           No one in the Ludus can train — adopt a beast, take a consort or keep a slave.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+              {/* Wave 38 — The Wall of Names: the fallen of the Ludus. */}
+              {(() => {
+                const fallen = campaign.arenaFallen ?? [];
+                const legacyFervor = arenaFallenFervor(campaign);
+                return (
+                  <div
+                    data-testid="arena-fallen"
+                    className="rounded border border-[#2F2A33] bg-[#0E0C11] px-2 py-1.5 space-y-1"
+                  >
+                    <span className="font-mono-num text-[9px] uppercase tracking-widest text-[#B8A7C9]">
+                      The Wall of Names — the fallen of the Ludus
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {fallen.map((entry) => (
+                        <span
+                          key={entry.fighterKey}
+                          data-testid={`arena-fallen-${entry.fighterKey}`}
+                          className="inline-flex items-center gap-1 rounded border border-[#3B3340] bg-[#141017] px-1.5 py-0.5 font-mono-num text-[9px] text-[#CBBED6]"
+                        >
+                          <strong className="text-[#EADFF2]">{entry.name}</strong>
+                          {entry.byname && (
+                            <span className="italic text-[#C89B54]">· {entry.byname}</span>
+                          )}
+                          <span className="text-[#92869C]">
+                            · {entry.wins}W/{entry.bouts}B · fell cycle {entry.fellCycle}
+                          </span>
+                        </span>
+                      ))}
+                      {fallen.length === 0 && (
+                        <span className="font-mono-num text-[9px] text-[#8A7F94]">
+                          No names on the wall. May it stay bare.
+                        </span>
+                      )}
+                      {fallen.length > 0 && (
+                        <span className="font-mono-num text-[9px] text-[#9C8EA6]">
+                          · the wall lends +{legacyFervor} opening fervor
                         </span>
                       )}
                     </div>

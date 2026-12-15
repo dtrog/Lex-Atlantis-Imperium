@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-12-15T18:42:37.635Z",
+  "swiftshader": false,
+  "totalDurationMs": 10840,
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-41",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 38: the Chemist and Eugenicist cards preview exact per-protocol outcomes for the selected slave (including dose cap copy), stay inside the collapsed body, and no other office gains a preview",
+      "status": "passed",
+      "durationMs": 6662,
+      "error": null
+    }
+  ]
+}

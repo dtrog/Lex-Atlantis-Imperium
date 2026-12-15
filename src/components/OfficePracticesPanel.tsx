@@ -8,14 +8,19 @@ import {
   PSYCH_STATE_LABELS,
   chanceryChoiceProtocolId,
   nextDocketCycle,
+  previewChemistOutcome,
+  previewEugenicistOutcome,
   previewPsychArenaStats,
   psychStateLabel,
   roosterFarcePurse,
   officePracticeView,
   stateOf,
+  type ChemistOutcomePreview,
+  type EugenicistOutcomePreview,
   type OfficePracticeProtocolOption,
   type OfficePracticeSubjectOption,
   type OfficePracticeView,
+  type PracticeStatChange,
 } from '../game/officePractices';
 import { LUDI_ASYLI_FIGHTER_BASE } from '../game/combatEngine';
 import { ASSET_PATHS } from '../game/data';
@@ -96,6 +101,59 @@ function psychArenaPreviewCopy(campaign: CampaignState, subjectId: string): stri
   return (
     `On the sand, before calling boons (Ludi Asyli ${base.hp} HP · ${base.attack} ATK · ${base.shield} shield): ` +
     `now ${nowLabel} ${statline(nowState)} · Serene ${statline('serene')} · Devout ${statline('devout')} · Feral ${statline('feral')}`
+  );
+}
+
+/**
+ * Wave 38 — short, wrap-friendly copy for the Chemist/Eugenicist pre-commit
+ * outcome previews. Every number comes from the shared engine preview helpers,
+ * which in turn drive the real `performOfficePractice` arithmetic.
+ */
+const CHEMIST_PROTOCOL_SHORT: Record<string, string> = {
+  fury: 'Fury',
+  serenity: 'Serenity',
+  clarity: 'Clarity',
+};
+
+const EUGENICIST_PROTOCOL_SHORT: Record<string, string> = {
+  legion: 'Legion',
+  venator: 'Venator',
+  oracle: 'Oracle',
+};
+
+const PSYCH_STATE_SHORT: Record<PsychState, string> = {
+  steady: 'Steady',
+  feral: 'Feral',
+  serene: 'Serene',
+  devout: 'Devout',
+  lucid: 'Lucid',
+};
+
+function statChangeCopy(changes: PracticeStatChange[]): string {
+  return changes.map((change) => `${change.stat} ${change.from}→${change.to}`).join(' · ');
+}
+
+function chemistOutcomeCopy(outcome: ChemistOutcomePreview): string {
+  const head = `${CHEMIST_PROTOCOL_SHORT[outcome.protocolId] ?? outcome.protocolId} → ${PSYCH_STATE_SHORT[outcome.nextState]}`;
+  if (outcome.capped) {
+    const cap = `${head} · stats fixed · only the condition shifts`;
+    // A corrupt over-cap health is still clamped 1–100 by the real practice.
+    return outcome.healthAfter !== outcome.healthBefore
+      ? `${cap} · health ${outcome.healthBefore}→${outcome.healthAfter}`
+      : cap;
+  }
+  const parts = [head, statChangeCopy(outcome.statChanges)];
+  if (outcome.healthDelta !== 0 || outcome.healthAfter !== outcome.healthBefore) {
+    parts.push(`health ${outcome.healthBefore}→${outcome.healthAfter}`);
+  }
+  return parts.join(' · ');
+}
+
+function eugenicistOutcomeCopy(outcome: EugenicistOutcomePreview): string {
+  return (
+    `${EUGENICIST_PROTOCOL_SHORT[outcome.protocolId] ?? outcome.protocolId} → ${statChangeCopy(outcome.statChanges)} · ` +
+    `health ${outcome.healthBefore}→${outcome.healthAfter} · ` +
+    `tier ${outcome.tierBefore}/3→${outcome.tierAfter}/3 · ${PSYCH_STATE_SHORT[outcome.nextState]}`
   );
 }
 
@@ -246,6 +304,18 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
           const ledgerTier = showLedger
             ? (ledgerCount(selectedSubject?.geneticTier, 3) ?? 0)
             : 0;
+          const chemistOutcomes =
+            view.id === 'chemist' && showLedger
+              ? view.protocols
+                  .map((protocol) => previewChemistOutcome(selectedSubject, protocol.id))
+                  .filter((outcome): outcome is ChemistOutcomePreview => outcome !== null)
+              : [];
+          const eugenicistOutcomes =
+            view.id === 'eugenicist' && showLedger
+              ? view.protocols
+                  .map((protocol) => previewEugenicistOutcome(selectedSubject, protocol.id))
+                  .filter((outcome): outcome is EugenicistOutcomePreview => outcome !== null)
+              : [];
           return (
             <article
               key={view.id}
@@ -393,6 +463,33 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
                     ) : (
                       <span>Splice tier {ledgerTier}/3</span>
                     )}
+                  </div>
+                )}
+                {view.id === 'chemist' && chemistOutcomes.length > 0 && (
+                  <div
+                    data-testid="office-chemist-outcome-preview"
+                    className="space-y-0.5 rounded border border-[#2F2822] bg-[#0D0B10] px-2 py-1.5 font-mono-num text-[8px] leading-snug text-[#C6BAA6]"
+                  >
+                    <div className="uppercase tracking-wider text-[#8E8476]">
+                      Chemist outcome preview · Dose {chemistOutcomes[0].dosesBefore}/2
+                      {chemistOutcomes[0].capped ? ' · capped' : ''}
+                    </div>
+                    {chemistOutcomes.map((outcome) => (
+                      <div key={outcome.protocolId}>{chemistOutcomeCopy(outcome)}</div>
+                    ))}
+                  </div>
+                )}
+                {view.id === 'eugenicist' && eugenicistOutcomes.length > 0 && (
+                  <div
+                    data-testid="office-eugenicist-outcome-preview"
+                    className="space-y-0.5 rounded border border-[#2F2822] bg-[#0D0B10] px-2 py-1.5 font-mono-num text-[8px] leading-snug text-[#C6BAA6]"
+                  >
+                    <div className="uppercase tracking-wider text-[#8E8476]">
+                      Eugenicist outcome preview
+                    </div>
+                    {eugenicistOutcomes.map((outcome) => (
+                      <div key={outcome.protocolId}>{eugenicistOutcomeCopy(outcome)}</div>
+                    ))}
                   </div>
                 )}
                 {view.id === 'psychiatrist' && selectedSubject && (

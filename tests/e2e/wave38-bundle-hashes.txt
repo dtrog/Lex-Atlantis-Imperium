@@ -1,0 +1,2 @@
+6f6251d47bc1d5f2550a37e9a7c274f8aa5187fe8c110554b0d9a622cccf8433  dist/assets/index-BXWN9-Xx.js
+8425bf89b18110409131a46a707d7224435ca1d8ddf13bb8517bbcd7384170fc  dist/assets/index-Dg1xVPPd.css

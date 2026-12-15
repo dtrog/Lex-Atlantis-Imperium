@@ -21,6 +21,7 @@ import type {
 } from './types';
 import { arenaGearSummaryForCombat } from './arenaGear';
 import { arenaBoonSummaryForCombat } from './arenaHonour';
+import { arenaFallenFervor } from './arenaFallen';
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
@@ -118,6 +119,8 @@ export function createCrowd(
 ): BoutCrowd {
   const record = campaign.arenaRecord;
   let fervor = clamp(Math.round(25 + (record?.crowdFervor ?? 0) / 4), 0, 100);
+  // Wave 38 — every name on the Wall of Names lends the house its opening fervor.
+  fervor = clamp(fervor + arenaFallenFervor(campaign), 0, 100);
   const seededBoredom = Math.round(record?.crowdBoredom ?? 0) + (card ? CARD_BOREDOM[card.category] ?? 0 : 0);
   let boredom = clamp(seededBoredom, 0, 100);
   let bloodlust = card ? CARD_BLOODLUST[card.category] ?? 0 : 0;

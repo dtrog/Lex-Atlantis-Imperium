@@ -111,6 +111,13 @@ import {
   trainArenaFighter,
 } from './arenaTraining';
 import {
+  ARENA_FALLEN_FERVOR_CAP,
+  ARENA_FALLEN_LIMIT,
+  arenaFallenFervor,
+  normalizeArenaFallen,
+  recordArenaFallen,
+} from './arenaFallen';
+import {
   ARENA_RIVAL_TITLES,
   arenaRivalBoard,
   arenaRivalBoonForName,
@@ -6829,7 +6836,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.ok(shifts.every((shift) => shift.delta === 6));
     assert.match(
       source('src/game/strategyEngine.ts'),
-      /const withWounds = applyArenaWounds\(settled, outcome\);[\s\S]{0,280}const withCareers = recordArenaCareers\(withWounds, outcome\);[\s\S]{0,220}const withRivals = recordArenaRivals\(withCareers, outcome\);[\s\S]{0,140}outcome\.spectacleGrade\s*\?\s*applyArenaDiplomacy\(withRivals, \{ victory: bout\.victory, spectacle: bout\.spectacle \}\)\s*:\s*withRivals/,
+      /const withWounds = applyArenaWounds\(settled, outcome\);[\s\S]{0,280}const withCareers = recordArenaCareers\(withWounds, outcome\);[\s\S]{0,220}const withRivals = recordArenaRivals\(withCareers, outcome\);[\s\S]{0,200}const withFallen = recordArenaFallen\(withRivals, outcome\);[\s\S]{0,140}outcome\.spectacleGrade\s*\?\s*applyArenaDiplomacy\(withFallen, \{ victory: bout\.victory, spectacle: bout\.spectacle \}\)\s*:\s*withFallen/,
       'only graded arena outcomes move the relation ledger'
     );
     assert.match(doc, /The World in the Stands — arena diplomacy/, 'the arena guide owns the diplomacy table');
@@ -7385,6 +7392,82 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(source('src/game/arenaTraining.ts'), /ARENA_TRAINING_XP = 40/);
     assert.match(doc, /### The Training Yard — invest coin in the Ludus \(Wave 37\)/);
     assert.ok(doc.includes('A session costs `30 DA` at Level 1, `+10 DA` per level above it'));
+  },
+  'arena-fallen-wall': (doc) => {
+    const base = createInitialCampaign({
+      name: 'Valerius Corvus',
+      gender: 'male',
+      roleId: 'arbitrator',
+      companionId: 'sentinel',
+      sigilId: 'aquila',
+      traitIds: ['silver_tongued', 'ascetic_jurist'],
+    });
+    const petKey = 'beast:beast_molossian_hound';
+    const campaign = {
+      ...base,
+      cycle: 5,
+      arenaCareers: {
+        [petKey]: {
+          fighterKey: petKey,
+          name: 'Brutus',
+          bouts: 4,
+          wins: 2,
+          currentStreak: 1,
+          bestStreak: 2,
+          lastBoutCycle: 4,
+        },
+      },
+    };
+    const fallenOutcome = {
+      victory: false,
+      arenaFighters: [
+        { fighterKey: petKey, unitId: 'pet_beast_molossian_hound', name: 'Brutus', survived: false },
+        { fighterKey: 'slave:s1', unitId: 'slave_s1', name: 'Daga', survived: true },
+      ],
+    } as never;
+    const next = recordArenaFallen(campaign, fallenOutcome);
+    assert.deepEqual(next.arenaFallen, [
+      {
+        fighterKey: petKey,
+        name: 'Brutus',
+        byname: 'the Blooded',
+        wins: 2,
+        bouts: 4,
+        bestStreak: 2,
+        fellCycle: 5,
+      },
+    ]);
+    assert.equal(recordArenaFallen(next, fallenOutcome), next, 'a repeat settlement never carves twice');
+    assert.equal(ARENA_FALLEN_LIMIT, 24);
+    assert.equal(ARENA_FALLEN_FERVOR_CAP, 5);
+    const names = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        fighterKey: `slave:s${i}`,
+        name: `S${i}`,
+        byname: null,
+        wins: 0,
+        bouts: 1,
+        bestStreak: 0,
+        fellCycle: 5,
+      }));
+    assert.equal(arenaFallenFervor({ ...base, arenaFallen: names(3) }), 3);
+    assert.equal(arenaFallenFervor({ ...base, arenaFallen: names(8) }), 5);
+    const plainCrowd = createCrowd(base);
+    assert.equal(
+      createCrowd({ ...base, arenaFallen: names(3) }).fervor,
+      plainCrowd.fervor + 3,
+      'three carved names lend +3 opening fervor'
+    );
+    assert.equal(normalizeArenaFallen([...names(2), { fighterKey: 'slave:s0', name: 'dup' }, null]).length, 2);
+
+    assert.match(source('src/game/strategyEngine.ts'), /recordArenaFallen\(withRivals, outcome\)/);
+    assert.match(source('src/game/saveSystem.ts'), /arenaFallen: \(value\) => normalizeArenaFallen\(value\)/);
+    assert.match(source('src/game/crowdMoodEngine.ts'), /arenaFallenFervor\(campaign\)/);
+    assert.match(source('src/components/PolityView.tsx'), /data-testid="arena-fallen"/);
+    assert.match(source('src/components/PolityView.tsx'), /arena-fallen-\$\{entry\.fighterKey\}/);
+    assert.match(source('src/game/arenaFallen.ts'), /ARENA_FALLEN_FERVOR_CAP = 5/);
+    assert.match(doc, /### The Wall of Names — the fallen of the Ludus \(Wave 38\)/);
+    assert.ok(doc.includes('`arena-fallen-<fighterKey>`'));
   },
 
   'arena-race-careers': (doc) => {

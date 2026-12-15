@@ -585,6 +585,173 @@ function bumpStats(
   return next;
 }
 
+interface ChemistEffectDef {
+  bumps: Partial<Record<keyof CharacterStats, number>>;
+  /** Health change the protocol attempts while the subject can still be quickened. */
+  healthDelta: number;
+  state: PsychState;
+}
+
+interface EugenicistEffectDef {
+  bumps: Partial<Record<keyof CharacterStats, number>>;
+  healthLoss: number;
+  state: PsychState;
+}
+
+/**
+ * Wave 38 — the single source of truth for what each Chemist/Eugenicist
+ * protocol does to a living slave. `spliceOrDose` (the real practice) and the
+ * exported preview helpers both read these tables, so the pre-commit preview
+ * cannot silently drift from the outcome.
+ */
+const CHEMIST_EFFECTS: Record<string, ChemistEffectDef> = {
+  fury: { bumps: { might: 2 }, healthDelta: -6, state: 'feral' },
+  serenity: { bumps: { resilience: 2 }, healthDelta: 8, state: 'serene' },
+  clarity: { bumps: { intellect: 2, agility: 2 }, healthDelta: 0, state: 'lucid' },
+};
+
+const EUGENICIST_EFFECTS: Record<string, EugenicistEffectDef> = {
+  legion: { bumps: { might: 3, resilience: 3 }, healthLoss: 10, state: 'steady' },
+  venator: { bumps: { agility: 4, might: 2 }, healthLoss: 8, state: 'steady' },
+  oracle: { bumps: { intellect: 4, resilience: 3 }, healthLoss: 6, state: 'lucid' },
+};
+
+/** Wave 38 — one stat's current→next value in a pre-commit outcome preview. */
+export interface PracticeStatChange {
+  stat: keyof CharacterStats;
+  from: number;
+  to: number;
+}
+
+/** Wave 38 — the exact result a Chemist draught would have on one slave. */
+export interface ChemistOutcomePreview {
+  protocolId: string;
+  /** The draught marker the Chemist writes to `lastDraught`. */
+  strain: string;
+  /** The arena condition the draught will leave behind (it always shifts). */
+  nextState: PsychState;
+  dosesBefore: number;
+  dosesAfter: number;
+  /** True at two or more prior doses: stats and health stay put, only the condition shifts. */
+  capped: boolean;
+  /** Sanitized current stat block (1–12; missing/corrupt stats fall back per `safeStats`). */
+  statsBefore: CharacterStats;
+  /** Predicted stat block; equals `statsBefore` when capped (the real practice leaves stats untouched). */
+  statsAfter: CharacterStats;
+  healthBefore: number;
+  healthAfter: number;
+  /** Health delta applied while quickening; 0 when capped or when the protocol does not touch health. */
+  healthDelta: number;
+  /** Stats this dose quickens, in protocol order; empty when capped. */
+  statChanges: PracticeStatChange[];
+}
+
+/** Wave 38 — the exact result a Eugenicist splice would have on one slave. */
+export interface EugenicistOutcomePreview {
+  protocolId: string;
+  nextState: PsychState;
+  strain: string;
+  tierBefore: number;
+  tierAfter: number;
+  statsBefore: CharacterStats;
+  statsAfter: CharacterStats;
+  healthBefore: number;
+  healthAfter: number;
+  /** Stats this splice quickens, in protocol order. */
+  statChanges: PracticeStatChange[];
+}
+
+type OutcomeSubjectInput = Pick<
+  OfficePracticeSubjectOption,
+  'stats' | 'health' | 'geneticTier' | 'chemistDoses'
+>;
+
+function outcomeHealth(subject: OutcomeSubjectInput | undefined): number | undefined {
+  if (!subject) return undefined;
+  return typeof subject.health === 'number' && Number.isFinite(subject.health)
+    ? subject.health
+    : undefined;
+}
+
+function statChangesOf(
+  before: CharacterStats,
+  after: CharacterStats,
+  bumps: Partial<Record<keyof CharacterStats, number>>
+): PracticeStatChange[] {
+  return (Object.keys(bumps) as Array<keyof CharacterStats>).map((stat) => ({
+    stat,
+    from: before[stat] ?? 0,
+    to: after[stat] ?? 0,
+  }));
+}
+
+/**
+ * Wave 38 — predict the Chemist's exact outcome for one subject and protocol.
+ * Returns null for an unknown protocol or a subject with no usable metadata
+ * (for example a war captive, whose Chemist dose only sets the condition).
+ * Missing/corrupt stats are sanitized exactly as `bumpStats`/`safeStats` do in
+ * the real practice; doses clamp to 0–2, stats to 1–12 and health to 1–100.
+ */
+export function previewChemistOutcome(
+  subject: OutcomeSubjectInput | undefined,
+  protocolId: string
+): ChemistOutcomePreview | null {
+  const effect = CHEMIST_EFFECTS[protocolId];
+  const health = outcomeHealth(subject);
+  if (!effect || !subject || health === undefined) return null;
+  const dosesBefore = clamp(Math.floor(finite(subject.chemistDoses)), 0, 2);
+  const capped = dosesBefore >= 2;
+  const statsBefore = safeStats(subject.stats);
+  const statsAfter = capped ? statsBefore : bumpStats(subject.stats, effect.bumps);
+  const healthAfter = capped
+    ? clamp(finite(health), 1, 100)
+    : clamp(finite(health) + effect.healthDelta, 1, 100);
+  return {
+    protocolId,
+    strain: STRAINS[protocolId],
+    nextState: effect.state,
+    dosesBefore,
+    dosesAfter: Math.min(2, dosesBefore + 1),
+    capped,
+    statsBefore,
+    statsAfter,
+    healthBefore: health,
+    healthAfter,
+    healthDelta: capped ? 0 : effect.healthDelta,
+    statChanges: capped ? [] : statChangesOf(statsBefore, statsAfter, effect.bumps),
+  };
+}
+
+/**
+ * Wave 38 — predict the Eugenicist's exact outcome for one subject and
+ * protocol. Returns null for an unknown protocol or a subject with no usable
+ * health metadata. Stats clamp to 1–12, health to 1–100 and the splice tier
+ * rises by one to a maximum of 3; the condition is set by the protocol.
+ */
+export function previewEugenicistOutcome(
+  subject: OutcomeSubjectInput | undefined,
+  protocolId: string
+): EugenicistOutcomePreview | null {
+  const effect = EUGENICIST_EFFECTS[protocolId];
+  const health = outcomeHealth(subject);
+  if (!effect || !subject || health === undefined) return null;
+  const statsBefore = safeStats(subject.stats);
+  const statsAfter = bumpStats(subject.stats, effect.bumps);
+  const tierBefore = clamp(Math.floor(finite(subject.geneticTier)), 0, 3);
+  return {
+    protocolId,
+    nextState: effect.state,
+    strain: STRAINS[protocolId],
+    tierBefore,
+    tierAfter: Math.min(3, tierBefore + 1),
+    statsBefore,
+    statsAfter,
+    healthBefore: health,
+    healthAfter: clamp(finite(health) - effect.healthLoss, 1, 100),
+    statChanges: statChangesOf(statsBefore, statsAfter, effect.bumps),
+  };
+}
+
 /**
  * Alter a living slave through one Eugenicist or Chemist protocol. Keeps the
  * roster otherwise intact, clamps stats to 1–12 and health to 1–100, and sets
@@ -600,52 +767,39 @@ function spliceOrDose(
   let next: Slave = slave;
   let message = '';
   if (protocolId === 'legion' || protocolId === 'venator' || protocolId === 'oracle') {
-    const bumps: Partial<Record<keyof CharacterStats, number>> =
-      protocolId === 'legion'
-        ? { might: 3, resilience: 3 }
-        : protocolId === 'venator'
-          ? { agility: 4, might: 2 }
-          : { intellect: 4, resilience: 3 };
-    const healthLoss = protocolId === 'legion' ? 10 : protocolId === 'venator' ? 8 : 6;
-    const tier = Math.max(0, Math.min(3, Math.floor(finite(slave.geneticTier))));
+    const outcome = previewEugenicistOutcome(slave, protocolId);
+    if (!outcome) return null;
     next = {
       ...slave,
-      stats: bumpStats(slave.stats, bumps),
-      health: clamp(finite(slave.health) - healthLoss, 1, 100),
-      geneticTier: Math.min(3, tier + 1),
-      experimentalStrain: STRAINS[protocolId],
+      stats: outcome.statsAfter,
+      health: outcome.healthAfter,
+      geneticTier: outcome.tierAfter,
+      experimentalStrain: outcome.strain,
       // Each splice fixes its own arena condition: only the Oracle is Lucid.
       psychState: (protocolId === 'oracle' ? 'lucid' : 'steady') as PsychState,
     };
-    message = `The Eugenicist splices ${slave.name} into the ${STRAINS[protocolId]}: splice tier ${next.geneticTier}/3, experimental creature ready for the arena.${
+    message = `The Eugenicist splices ${slave.name} into the ${outcome.strain}: splice tier ${outcome.tierAfter}/3, experimental creature ready for the arena.${
       protocolId === 'oracle'
         ? ' The Oracle strain gains the Lucid arena condition.'
         : ' The splice steadies the creature and clears any prior arena condition.'
     }${
-      (next.geneticTier ?? 0) >= 2 ? ' Eligible for the Ludi Monstrorum.' : ''
+      outcome.tierAfter >= 2 ? ' Eligible for the Ludi Monstrorum.' : ''
     }`;
   } else if (protocolId === 'fury' || protocolId === 'serenity' || protocolId === 'clarity') {
-    const psychState: PsychState = protocolId === 'fury' ? 'feral' : protocolId === 'serenity' ? 'serene' : 'lucid';
-    const bumps: Partial<Record<keyof CharacterStats, number>> =
-      protocolId === 'fury'
-        ? { might: 2 }
-        : protocolId === 'serenity'
-          ? { resilience: 2 }
-          : { intellect: 2, agility: 2 };
-    const health = protocolId === 'fury' ? finite(slave.health) - 6 : protocolId === 'serenity' ? finite(slave.health) + 8 : finite(slave.health);
-    const doses = clamp(Math.floor(finite(slave.chemistDoses)), 0, 2);
+    const outcome = previewChemistOutcome(slave, protocolId);
+    if (!outcome) return null;
     next = {
       ...slave,
-      stats: doses < 2 ? bumpStats(slave.stats, bumps) : slave.stats,
-      health: doses < 2 ? clamp(health, 1, 100) : clamp(finite(slave.health), 1, 100),
-      psychState,
-      lastDraught: STRAINS[protocolId],
-      chemistDoses: Math.min(2, doses + 1),
+      stats: outcome.capped ? slave.stats : outcome.statsAfter,
+      health: outcome.healthAfter,
+      psychState: outcome.nextState,
+      lastDraught: outcome.strain,
+      chemistDoses: outcome.dosesAfter,
     };
-    message = `The Chemist doses ${slave.name} with the ${STRAINS[protocolId]}: ${psychStateLabel(psychState)}. ${
-      doses < 2
-        ? `Dose ${doses + 1} of 2: the attributes quicken.`
-        : 'The attributes are set; the draught only shifts the arena condition now.'
+    message = `The Chemist doses ${slave.name} with the ${outcome.strain}: ${psychStateLabel(outcome.nextState)}. ${
+      outcome.capped
+        ? 'The attributes are set; the draught only shifts the arena condition now.'
+        : `Dose ${outcome.dosesBefore + 1} of 2: the attributes quicken.`
     }`;
   } else {
     return null;
