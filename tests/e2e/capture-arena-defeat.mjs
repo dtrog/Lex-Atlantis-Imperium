@@ -31,8 +31,11 @@ let failed = false;
 try {
   await mkdir(OUT_DIR, { recursive: true });
   await driver.resetAndBoot('?autostart=1');
+  console.log('booted');
   await driver.launchGladiatorGamesWatch();
+  console.log('launched');
   await driver.waitForCanvasReady(COMBAT_CANVAS_SELECTOR, 240, 200);
+  console.log('canvas ready');
 
   // Let the app's debounced autosave capture the fresh live show.
   await driver.waitFor(
@@ -80,6 +83,7 @@ try {
     return { ok: true, house: house.length, enemies: enemies.length };
   }, SAVE_STORAGE_KEY);
   console.log('seeded', JSON.stringify(seeded));
+  console.log('opening save dialog');
   if (!seeded.ok) throw new Error(`could not seed the defeat fixture: ${seeded.reason}`);
 
   // Real Save → Load Autosave picks the rewritten autosave up.

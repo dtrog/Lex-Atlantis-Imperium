@@ -12149,7 +12149,7 @@ export function registerTests(register) {
         if (seeded !== 'ok') await sleep(200);
       }
       assert.equal(seeded, 'ok', `LA-37: the rival record must be seeded into the autosave (got: ${seeded})`);
-      mark``` `seeded ${seeded}` ```;
+      mark(`seeded ${seeded}`);
 
       await loadAutosaveThroughSaveDialog(driver, 'LA-37');
       mark('loaded autosave');
