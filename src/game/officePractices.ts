@@ -64,7 +64,7 @@ export interface OfficePracticeSubjectOption {
    * blocks are tolerated by the panel, which falls back to 0 per stat.
    */
   stats?: CharacterStats;
-  /** Wave 34 — floored current health (0–100) for the Chemist/Eugenicist ledger. */
+  /** Wave 34 — floored current health for the Chemist/Eugenicist ledger. */
   health?: number;
   /** Wave 34 — clamped splice tier (0–3) for Eugenicist subjects. */
   geneticTier?: number;
