@@ -15,7 +15,11 @@ import {
   arenaWeaponForFighter,
   isLudusFighterKey,
 } from './arenaGear';
-import { arenaRivalBoonForName, arenaRivalKeyForName } from './arenaFoes';
+import {
+  arenaRivalBoonForName,
+  arenaRivalKeyForName,
+  isArenaRivalChampionUnit,
+} from './arenaFoes';
 import { circuitPurseBonus } from './arenaCircuitEngine';
 import { createCrowdDemand, evaluateCrowdDemand } from './crowdDemand';
 import {
@@ -3250,6 +3254,10 @@ export function buildCombatOutcome(state: CombatState, campaign: CampaignState):
   if (isArena) {
     for (const unit of Array.isArray(state.units) ? state.units : []) {
       if (!unit || unit.faction !== 'enemy') continue;
+      // Wave 42 — only champions are rivals: stock champions/aliases or a
+      // roleTag branded `champion`/`Rival Champion`. Spectacle beasts, fowl,
+      // captives and cadets never enter the Rivals' Dossier.
+      if (!isArenaRivalChampionUnit(unit)) continue;
       arenaFoes.push({
         fighterKey: arenaRivalKeyForName(unit.name),
         unitId: unit.id,
