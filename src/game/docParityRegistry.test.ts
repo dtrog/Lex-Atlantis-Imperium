@@ -7755,6 +7755,21 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(doc, /Non-rival entrants build persistent \*\*racing careers\*\* \(`raceCareers`, the \*\*Hall of the Course\*\*\)/);
   },
 
+  'arena-cursus-championship': (doc) => {
+    const engine = source('src/game/cursusChampionship.ts');
+    assert.match(engine, /export const CURSUS_POINTS: readonly number\[\] = \[10, 6, 4, 2, 1\]/);
+    assert.match(engine, /export const CURSUS_BOND_DA = 120/);
+    assert.match(engine, /export const CURSUS_FINAL_AWARDS: readonly number\[\] = \[500, 200, 75\]/);
+    assert.match(engine, /export const CURSUS_HILARITY_DIVIDEND_RATE = 0\.3/);
+    assert.match(engine, /export const CURSUS_HILARITY_BANDS/);
+    assert.match(engine, /export function cursusSoftnessBoos/);
+    assert.match(engine, /export function cursusThroneLedger/);
+    assert.match(source('src/game/raceEngine.ts'), /cursusChampionship/);
+    assert.match(source('src/game/types.ts'), /cursusChampionship\?: CursusChampionship/);
+    assert.match(source('src/components/RaceTrack3D.tsx'), /data-testid="race-cursus-banner"/);
+    assert.match(doc, /### 4\. The Cursus Championship Series — three races, one laurel \(Wave 40\)/);
+  },
+
   'arena-crowd-arms': (doc) => {
     const env = source('src/components/scene3d/arenaEnvironment.ts');
     assert.match(env, /crowdArm\.name = 'arena_crowd_arms'/);

@@ -2913,4 +2913,17 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     owner: 'src/game/corridorLedger.ts',
     note: 'Corridor Ledger: six chokepoints as transit lists, 40% closure chance per cycle by a hostile naval power (garrisonPower >= 3) for 3 cycles, +6 threat per live closure, overland -35% yield, corridors state normalized by saveSystem.',
   },
+  {
+    id: 'arena-cursus-championship',
+    doc: 'docs/arena-breeding-gambling.md',
+    includes: [
+      '### 4. The Cursus Championship Series — three races, one laurel (Wave 40)',
+      '`CURSUS_ROUNDS` fixes three rounds: **1 The Trial**, **2 The Ordeal**, **3 The Crown**',
+      '`CURSUS_FINAL_AWARDS` = **500 / 200 / 75 DA**',
+      '`cursusMomentumStart(houseTitles) = clamp(20 + 2 × min(5, houseTitles), 0, 100)`',
+      '`cursusSoftnessBoos` is the **Boo Ledger**',
+    ],
+    owner: 'src/game/cursusChampionship.ts',
+    note: 'Wave 40 Cursus Championship: three rounds (The Trial / The Ordeal / The Crown), 12-point table [10,6,4,2,1], final awards [500,200,75] DA, 120 DA bond, Hilarity dividend rate 0.3, career Momentum start 20 + 2 per Golden Cursus (cap 10 at five titles), live Hilarity bands + crowd reaction, the Boo Ledger (cursusSoftnessBoos) and throne ledger (cursusThroneLedger), persisted in CampaignState.cursusChampionship; the race HUD banner/steps/momentum carry race-cursus-* test ids.',
+  },
 ];
