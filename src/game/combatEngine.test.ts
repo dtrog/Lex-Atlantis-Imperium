@@ -523,6 +523,62 @@ test('own-roster spectacle bouts field the player fighter and pay their category
   }
 });
 
+test('Wave 31 cards — the Gilded Pram, Red Sand Mandate and Colossus Trial field their fighter and pay their purses', () => {
+  const base = createInitialCampaign(defaultProfile);
+  const slave = {
+    id: 'slave_pram',
+    name: 'Pram-Bearer',
+    gender: 'male' as const,
+    origin: 'Germania',
+    capturedCycle: 0,
+    stats: { might: 6, agility: 5, intellect: 4, charisma: 3, cunning: 4, resilience: 5 },
+    working: false,
+    health: 100,
+    workRate: 0,
+    rations: 'full' as const,
+  };
+  const campaign: CampaignState = { ...base, slaves: [slave] };
+  const activePet = base.pets.find((p) => p.id === base.activePetId && p.tamed)!;
+  const nation = campaign.nations[0];
+
+  const cases = [
+    {
+      category: 'pram_spectacle' as const,
+      fighter: { kind: 'slave' as const, id: slave.id, name: slave.name },
+      opponentCount: 2,
+      purse: 130,
+    },
+    {
+      category: 'cruelty_match' as const,
+      fighter: { kind: 'prisoner' as const, id: 'prisoner_red', name: 'Red Sand Captive' },
+      opponentCount: 2,
+      purse: 200,
+    },
+    {
+      category: 'hybrid_spectacle' as const,
+      fighter: { kind: 'beast' as const, id: activePet.id, name: activePet.name },
+      opponentCount: 2,
+      purse: 180,
+    },
+  ];
+
+  for (const c of cases) {
+    const state = createCombatEncounter(nation, 'gladiator_games', campaign, {
+      spectator: true,
+      spectatorBout: { category: c.category, fighter: c.fighter },
+    });
+    assert.equal(state.spectacle, true, `${c.category} is a cinematic spectacle`);
+    const allies = state.units.filter((u) => u.faction === 'player');
+    assert.equal(allies.length, 1, `${c.category} fields exactly one fighter`);
+    assert.equal(allies[0].name, c.fighter.name);
+    const enemies = state.units.filter((u) => u.faction === 'enemy');
+    assert.equal(enemies.length, c.opponentCount, `${c.category} fields its opponent card`);
+    const won = { ...state, phase: 'victory' as const };
+    const outcome = buildCombatOutcome(won, campaign);
+    assert.equal(outcome.dinariiEarned, c.purse, `${c.category} purse`);
+  }
+});
+
 test('own-beast spectacle preserves mutation colours and applies fitted arena gear', () => {
   const base = createInitialCampaign(defaultProfile);
   const activePet = base.pets.find((p) => p.id === base.activePetId && p.tamed);
@@ -661,6 +717,9 @@ test('BOUT_PURSES and BOUT_TITLES match the documented card table exactly', () =
     child_ludus: 90,
     spouse_arena: 160,
     slave_ludus: 80,
+    pram_spectacle: 130,
+    cruelty_match: 200,
+    hybrid_spectacle: 180,
   });
   assert.deepEqual(BOUT_TITLES, {
     monstrum_match: 'Ludi Monstrorum — the Monster Games',
@@ -672,6 +731,9 @@ test('BOUT_PURSES and BOUT_TITLES match the documented card table exactly', () =
     child_ludus: "The Child's Trial — Ludi Pueriles",
     spouse_arena: "The Consort's Duel",
     slave_ludus: 'The Slave Games — Ludi Servorum',
+    pram_spectacle: 'The Gilded Pram — Humiliation on the Sand',
+    cruelty_match: 'The Red Sand Mandate — the Blood Game',
+    hybrid_spectacle: "The Colossus Trial — the Hybrid's Champion",
   });
 });
 

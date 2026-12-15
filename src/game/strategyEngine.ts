@@ -3387,7 +3387,9 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
             ? 'Ludi Captivorum'
             : category === 'poultry_spectacle'
               ? 'Supplicium Gallinaceum'
-              : 'Ludi Unterkind';
+              : category === 'cruelty_match'
+                ? 'The Red Sand Mandate'
+                : 'Ludi Unterkind';
       if (!outcome.victory) {
         const removed =
           fighter.kind === 'asylum'

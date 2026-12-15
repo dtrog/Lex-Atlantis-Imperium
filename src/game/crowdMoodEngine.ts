@@ -49,6 +49,9 @@ const CARD_BLOODLUST: Record<SpectatorBout['category'], number> = {
   child_ludus: 8,
   spouse_arena: 6,
   slave_ludus: 8,
+  pram_spectacle: 8,
+  cruelty_match: 16,
+  hybrid_spectacle: 12,
 };
 
 /** A farce or a practice card opens with the tiers already half-tired of it. */
@@ -62,6 +65,9 @@ const CARD_BOREDOM: Record<SpectatorBout['category'], number> = {
   child_ludus: 0,
   spouse_arena: 0,
   slave_ludus: 0,
+  pram_spectacle: 0,
+  cruelty_match: 0,
+  hybrid_spectacle: 0,
 };
 
 const VERDICT_LABEL: Record<BoutCrowdVerdictId, string> = {

@@ -80,7 +80,7 @@ import { pendingRemains, canTendTheDead } from '../game/undertakerEngine';
 import { UNDERTAKER_WAGE, spouseToleratesUndertaking } from '../game/undertakerLifeEngine';
 import { warProfessionals } from '../game/warProfessionEngine';
 import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from '../game/madchenEngine';
-import { ARENA_WEAPONS, arenaWeaponForFighter } from '../game/arenaGear';
+import { ARENA_WEAPONS, arenaWeaponForFighter, isHybridBeast } from '../game/arenaGear';
 import {
   activeArenaWounds,
   arenaWoundEffectLabel,
@@ -163,7 +163,7 @@ interface PolityViewProps {
   onOpenArenaSeason: () => void;
   onStageArenaPatron: (requestId: string) => void;
   onEnterArenaFinale: () => void;
-  onLaunchSpectatorBout: (category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle' | 'monstrum_match') => void;
+  onLaunchSpectatorBout: (category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle' | 'monstrum_match' | 'pram_spectacle' | 'cruelty_match' | 'hybrid_spectacle') => void;
   onLaunchOwnFighterBout: (category: 'beast_venatio' | 'child_ludus' | 'spouse_arena' | 'slave_ludus', fighterId?: string) => void;
   onTradeArenaCalling: (id: ArenaCallingId, preferredTradeAssetId?: string) => void;
   onStageArenaCalling: (id: ArenaCallingId, preferredSpectacleAssetId?: string) => void;
@@ -4825,6 +4825,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     campaign.dynasty.heirs.find((h) => h.madchen?.enrolled);
                   const poultryName = inmate?.name ?? captive?.name ?? unterkind?.name;
                   const spliced = campaign.slaves.find((s) => (s.geneticTier ?? 0) >= 2 && s.health > 0);
+                  const pramSlave = campaign.slaves.find((s) => s.health > 0) ?? campaign.slaves[0];
+                  const hybridBeast = campaign.pets.find((p) => p.tamed && isHybridBeast(p));
                   return (
                     <div className="space-y-1.5 pt-2 border-t border-[#2B241E]">
                       <div className="font-display text-[10px] uppercase tracking-wider text-[#F0A0A0]">
@@ -4971,6 +4973,90 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           {spliced
                             ? `Fighter: ${spliced.name} (genetic tier ${spliced.geneticTier})`
                             : 'Fighter: none — refine a slave to tier 2+'}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="arena-bout-pram"
+                        disabled={!pramSlave}
+                        onClick={() => onLaunchSpectatorBout('pram_spectacle')}
+                        title={
+                          pramSlave
+                            ? `The Gilded Pram: ${pramSlave.name} is wheeled out in a gilded pram before starved beasts. Lethal.`
+                            : 'No slave is available for the gilded pram.'
+                        }
+                        className="w-full text-left rounded border border-[#8C6B3B] bg-[#1F1810] p-2.5 space-y-1 hover:bg-[#2A2015] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-display text-[11px] font-bold text-[#D8B06A]">
+                            The Gilded Pram — Humiliation on the Sand
+                          </span>
+                          <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 130 DA · LETHAL</span>
+                        </div>
+                        <p className="text-[10px] leading-snug text-[#C6BAA6]">
+                          A slave in a diaper and pacifier is wheeled into the arena in a gilded pram and left
+                          to the beasts. The Imperator does not want a duel. He wants the sound the crowd makes.
+                        </p>
+                        <div className="font-mono-num text-[10px] text-[#F5DBA0]">
+                          {pramSlave
+                            ? `Fighter: ${pramSlave.name}`
+                            : 'Fighter: none — a slave is needed for the gilded pram'}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="arena-bout-cruelty"
+                        disabled={!captive}
+                        onClick={() => onLaunchSpectatorBout('cruelty_match')}
+                        title={
+                          captive
+                            ? `The Red Sand Mandate: ${captive.name} is handed a blade against the Executor and a wild lion. Lethal.`
+                            : 'No war captive awaits the Red Sand.'
+                        }
+                        className="w-full text-left rounded border border-[#7A3030] bg-[#1F1215] p-2.5 space-y-1 hover:bg-[#2A181B] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-display text-[11px] font-bold text-[#F08E8E]">
+                            The Red Sand Mandate — the Blood Game
+                          </span>
+                          <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 200 DA · LETHAL</span>
+                        </div>
+                        <p className="text-[10px] leading-snug text-[#C6BAA6]">
+                          No clean kills, no merciful pauses. A captive is handed a blade against the Executor
+                          and a wild lion — a card that must end in blood.
+                        </p>
+                        <div className="font-mono-num text-[10px] text-[#F5DBA0]">
+                          {captive
+                            ? `Fighter: ${captive.name}`
+                            : 'Fighter: none — take a war captive first'}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="arena-bout-hybrid"
+                        disabled={!hybridBeast}
+                        onClick={() => onLaunchSpectatorBout('hybrid_spectacle')}
+                        title={
+                          hybridBeast
+                            ? `The Colossus Trial: ${hybridBeast.name} is loosed against two gladiators. Lethal.`
+                            : 'No tamed hybrid beast is ready for the Colossus Trial.'
+                        }
+                        className="w-full text-left rounded border border-[#6E487D] bg-[#1A1420] p-2.5 space-y-1 hover:bg-[#241A2C] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-display text-[11px] font-bold text-[#C9A0E8]">
+                            The Colossus Trial — the Hybrid's Champion
+                          </span>
+                          <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 180 DA · LETHAL</span>
+                        </div>
+                        <p className="text-[10px] leading-snug text-[#C6BAA6]">
+                          The throne is bored of trained beasts. A hybrid champion is loosed against two
+                          gladiators — inbred, enormous, and barely controllable.
+                        </p>
+                        <div className="font-mono-num text-[10px] text-[#F5DBA0]">
+                          {hybridBeast
+                            ? `Fighter: ${hybridBeast.name}`
+                            : 'Fighter: none — tame or splice a hybrid beast'}
                         </div>
                       </button>
                     </div>

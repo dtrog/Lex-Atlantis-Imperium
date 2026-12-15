@@ -2549,4 +2549,16 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     owner: 'src/game/arenaWounds.ts',
     note: 'Wave 30 The Sand Remembers: persistent arena wounds from the surviving house roster — planArenaWounds/applyArenaWounds roll 35% on victory, 55% on a survival after defeat, at most 2 active per fighter and one new per cycle; getFighterCombatStats applies the attack/max HP penalties; tickArenaWounds prunes healed wounds on advanceGlobalCycle; treatArenaWounds charges 30 DA per wound via the Medicus; 3D rig wound props are named arena_wound_<id>; saveSystem normalizes arenaWounds for old saves.',
   },
+  {
+    id: 'arena-wave31-cards',
+    doc: 'docs/arena-breeding-gambling.md',
+    includes: [
+      'Eight lethal spectator cards',
+      '***The Gilded Pram* (purse 130 DA):**',
+      '***The Red Sand Mandate* (purse 200 DA):**',
+      '***The Colossus Trial* (purse 180 DA):**',
+    ],
+    owner: 'src/game/combatEngine.ts',
+    note: 'Wave 31 — the last three ArenaCategory cards are playable lethal real-time spectacle shows: pram_spectacle (130 DA, first living slave vs wolf + lion), cruelty_match (200 DA, first war captive vs Executor + lion) and hybrid_spectacle (180 DA, first tamed hybrid beast vs Murmillo + Retiarius). BOUT_PURSES/BOUT_TITLES, boutOpponents cards, crowd seeding, launchSpectatorBout selection and the PolityView buttons arena-bout-pram/cruelty/hybrid all match the arena guide.',
+  },
 ];

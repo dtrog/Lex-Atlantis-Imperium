@@ -6967,6 +6967,27 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(doc, /The Sand Remembers — arena wounds \(Wave 30\)/);
   },
 
+  'arena-wave31-cards': (doc) => {
+    assert.equal(BOUT_PURSES.pram_spectacle, 130);
+    assert.equal(BOUT_PURSES.cruelty_match, 200);
+    assert.equal(BOUT_PURSES.hybrid_spectacle, 180);
+    assert.match(BOUT_TITLES.pram_spectacle, /Gilded Pram/);
+    assert.match(BOUT_TITLES.cruelty_match, /Red Sand/);
+    assert.match(BOUT_TITLES.hybrid_spectacle, /Colossus Trial/);
+    const engine = source('src/game/combatEngine.ts');
+    assert.match(engine, /pram_spectacle: \[/);
+    assert.match(engine, /cruelty_match: \[/);
+    assert.match(engine, /hybrid_spectacle: \[/);
+    assert.match(source('src/game/strategyEngine.ts'), /category === 'cruelty_match'/);
+    assert.match(source('src/game/crowdMoodEngine.ts'), /cruelty_match: 16/);
+    assert.match(source('src/components/PolityView.tsx'), /data-testid="arena-bout-pram"/);
+    assert.match(source('src/components/PolityView.tsx'), /data-testid="arena-bout-cruelty"/);
+    assert.match(source('src/components/PolityView.tsx'), /data-testid="arena-bout-hybrid"/);
+    assert.match(source('src/App.tsx'), /category === 'pram_spectacle'/);
+    assert.match(source('src/App.tsx'), /category === 'hybrid_spectacle'/);
+    assert.match(doc, /Eight lethal spectator cards/);
+  },
+
   'race-favor-wave26': (doc) => {
     for (const [favor, expected] of [
       [Number.NaN, 1],

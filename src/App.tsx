@@ -247,7 +247,7 @@ import {
   recordArenaCallingSpectacle,
 } from './game/arenaCallings';
 import { applySubjectPsychologyToEncounter, performOfficePractice } from './game/officePractices';
-import { buyArenaWeapon, equipArenaWeapon } from './game/arenaGear';
+import { buyArenaWeapon, equipArenaWeapon, isHybridBeast } from './game/arenaGear';
 import { treatArenaWounds } from './game/arenaWounds';
 import { enrollInMadchen } from './game/madchenEngine';
 import { spawnOperative, dismissOperative } from './game/operativeEngine';
@@ -1039,7 +1039,7 @@ export default function App() {
 
   const launchSpectatorBout = useCallback(
     (
-      category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle' | 'monstrum_match',
+      category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle' | 'monstrum_match' | 'pram_spectacle' | 'cruelty_match' | 'hybrid_spectacle',
       calling?: ArenaCallingId,
       subjectId?: string
     ) => {
@@ -1109,6 +1109,15 @@ export default function App() {
                     }
                   : null
           : null;
+      // Wave 31 — The Gilded Pram: the first living slave is wheeled out in
+      // the gilded pram; The Red Sand Mandate takes the first war captive; The
+      // Colossus Trial looses the first tamed hybrid beast.
+      const pramSlave =
+        category === 'pram_spectacle'
+          ? (campaign.slaves.find((s) => s.health > 0) ?? campaign.slaves[0])
+          : undefined;
+      const hybridBeast =
+        category === 'hybrid_spectacle' ? campaign.pets.find((p) => p.tamed && isHybridBeast(p)) : undefined;
       const fighter =
         madchen
           ? {
@@ -1125,9 +1134,15 @@ export default function App() {
                 ? poultryFighter
                 : category === 'monstrum_match' && spliced
                   ? { kind: 'slave' as const, id: spliced.id, name: spliced.name }
-                  : unterkind
-                    ? { kind: 'unterkind' as const, id: unterkind.id, name: unterkind.name }
-                    : null;
+                  : category === 'pram_spectacle' && pramSlave
+                    ? { kind: 'slave' as const, id: pramSlave.id, name: pramSlave.name }
+                    : category === 'cruelty_match' && prisoner
+                      ? { kind: 'prisoner' as const, id: prisoner.id, name: prisoner.name }
+                      : category === 'hybrid_spectacle' && hybridBeast
+                        ? { kind: 'beast' as const, id: hybridBeast.id, name: hybridBeast.name }
+                        : unterkind
+                          ? { kind: 'unterkind' as const, id: unterkind.id, name: unterkind.name }
+                          : null;
       if (!fighter) {
         showToast('No one from that roster is available for the sand.');
         return false;
