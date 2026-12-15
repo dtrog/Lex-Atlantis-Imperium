@@ -58,6 +58,20 @@ export interface OfficePracticeSubjectOption {
   detail: string;
   /** Wave 26 — clamped prisoner intel (0–100) for Executioner subjects. */
   intel?: number;
+  /**
+   * Wave 34 — the living slave's actual stat block for the subject ledger.
+   * Only Chemist and Eugenicist slave subjects carry it; corrupt/missing
+   * blocks are tolerated by the panel, which falls back to 0 per stat.
+   */
+  stats?: CharacterStats;
+  /** Wave 34 — floored current health (0–100) for the Chemist/Eugenicist ledger. */
+  health?: number;
+  /** Wave 34 — clamped splice tier (0–3) for Eugenicist subjects. */
+  geneticTier?: number;
+  /** Wave 34 — clamped Chemist doses already administered (0–2). */
+  chemistDoses?: number;
+  /** Wave 34 — the normalized current psychological state for Chemist subjects. */
+  psychState?: PsychState;
 }
 
 export interface OfficePracticeProtocolOption {
@@ -411,11 +425,18 @@ function subjectOptions(campaign: CampaignState, id: OfficePracticeId): OfficePr
           finite(s.health) > 0 &&
           Math.max(0, Math.min(3, Math.floor(finite(s.geneticTier)))) < 3
       )
-      .map((s) => ({
-        id: s.id,
-        name: s.name || 'Unnamed slave',
-        detail: `Splice tier ${clamp(Math.floor(finite(s.geneticTier)), 0, 3)} · health ${Math.floor(finite(s.health))}`,
-      }));
+      .map((s) => {
+        const tier = clamp(Math.floor(finite(s.geneticTier)), 0, 3);
+        const health = Math.floor(finite(s.health));
+        return {
+          id: s.id,
+          name: s.name || 'Unnamed slave',
+          detail: `Splice tier ${tier} · health ${health}`,
+          stats: s.stats,
+          health,
+          geneticTier: tier,
+        };
+      });
   }
   if (id === 'chemist') {
     const slaves = (campaign.slaves ?? [])
@@ -424,6 +445,10 @@ function subjectOptions(campaign: CampaignState, id: OfficePracticeId): OfficePr
         id: s.id,
         name: s.name || 'Unnamed slave',
         detail: `Health ${Math.floor(finite(s.health))} · ${psychStateLabel(s.psychState)} · Dose ${clamp(Math.floor(finite(s.chemistDoses)), 0, 2)}/2`,
+        stats: s.stats,
+        health: Math.floor(finite(s.health)),
+        chemistDoses: clamp(Math.floor(finite(s.chemistDoses)), 0, 2),
+        psychState: psychStateOf(s.psychState),
       }));
     const prisoners = (campaign.prisoners ?? []).map((p) => ({
       id: p.id,

@@ -69,6 +69,8 @@ test('stadium adds bounded camera-flash and sand-mote layers (full and low fidel
   const motes = full.root.getObjectByName('arena_sand_motes');
   assert.ok(flashes instanceof THREE.Points);
   assert.ok(motes instanceof THREE.Points);
+  const arms = full.root.getObjectByName('arena_crowd_arms');
+  assert.ok(arms instanceof THREE.InstancedMesh, 'the stadium carries the crowd-arms instanced layer');
 
   const fullFlashPositions = positionsOf(flashes);
   assert.equal(fullFlashPositions.length / 3, CROWD_FLASH_COUNT);
@@ -223,6 +225,11 @@ test('stadium adds bounded camera-flash and sand-mote layers (full and low fidel
     fullScene.getObjectByName('arena_crowd_flashes'),
     undefined,
     'the disposed arena root is detached from the scene (layers are no longer reachable)'
+  );
+  assert.equal(
+    fullScene.getObjectByName('arena_crowd_arms'),
+    undefined,
+    'the crowd-arms layer is detached on dispose'
   );
   // Post-dispose calls are inert.
   full.update(0.016, 1);

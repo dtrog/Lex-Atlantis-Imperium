@@ -1705,8 +1705,8 @@ export function buildArenaStadium(
   // Raised arms — one per seat, zero-scaled until the crowd ola band or a
   // victory roar passes. A small tapered cylinder pivots at the shoulder and
   // reuses the crowd's cloth palette (lifted a little so it reads in the dark).
-  const crowdArmGeometry = new THREE.CylinderGeometry(0.03, 0.045, 0.34, lowFidelity ? 4 : 5);
-  crowdArmGeometry.translate(0, 0.17, 0);
+  const crowdArmGeometry = new THREE.CylinderGeometry(0.03, 0.048, 0.46, lowFidelity ? 4 : 5);
+  crowdArmGeometry.translate(0, 0.23, 0);
   const crowdArm = new THREE.InstancedMesh(crowdArmGeometry, crowdBodyMat, seats.length);
   crowdArm.name = 'arena_crowd_arms';
   crowdArm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -2295,13 +2295,21 @@ export function buildArenaStadium(
       // Crowd arms: raised within the ola band, and across the whole cavea
       // while the victory pulse roar is fresh (pulse falls from 1 to 0.45 in
       // ~1.3 s). Zero-scaled otherwise; skipped under reduced motion.
+      // The roar lingers: fully up from pulse 0.8, fading to nothing by 0.2.
       const roar =
-        !reducedMotion && pulse > 0.45 ? Math.min(1, (pulse - 0.45) / 0.45) : 0;
+        !reducedMotion && pulse > 0.2 ? Math.min(1, (pulse - 0.2) / 0.6) : 0;
       const armStrength = Math.max(waveStrength, roar);
       if (armStrength > 0.01) {
-        scratch.position.set(seat.x, seat.y + 0.5 * seat.scale + bob + waveLift, seat.z);
-        scratch.rotation.set(0, seat.yaw, 0.3);
-        scratch.scale.set(seat.scale, seat.scale * (0.55 + 0.45 * armStrength), seat.scale);
+        // One raised arm per seat, offset to the side so it clears the head and
+        // reads as an arm rather than a hat, tilted outward in the seat's frame.
+        const armSide = 0.17 * seat.scale;
+        scratch.position.set(
+          seat.x + Math.cos(seat.yaw) * armSide,
+          seat.y + 0.5 * seat.scale + bob + waveLift,
+          seat.z - Math.sin(seat.yaw) * armSide,
+        );
+        scratch.rotation.set(0, seat.yaw, -0.32);
+        scratch.scale.set(seat.scale, seat.scale * (0.7 + 0.4 * armStrength), seat.scale);
       } else {
         scratch.position.set(seat.x, seat.y, seat.z);
         scratch.rotation.set(0, 0, 0);

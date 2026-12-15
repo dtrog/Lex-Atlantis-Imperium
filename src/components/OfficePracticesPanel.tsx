@@ -8,10 +8,12 @@ import {
   PSYCH_STATE_LABELS,
   chanceryChoiceProtocolId,
   previewPsychArenaStats,
+  psychStateLabel,
   roosterFarcePurse,
   officePracticeView,
   stateOf,
   type OfficePracticeProtocolOption,
+  type OfficePracticeSubjectOption,
   type OfficePracticeView,
 } from '../game/officePractices';
 import { LUDI_ASYLI_FIGHTER_BASE } from '../game/combatEngine';
@@ -38,6 +40,44 @@ function costLabel(costDA: number, costEnergy: number): string {
   if (costDA > 0) parts.push(`${costDA} DA`);
   if (costEnergy > 0) parts.push(`${costEnergy} energy`);
   return parts.length > 0 ? parts.join(' · ') : 'No materials';
+}
+
+function finiteNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+/** Wave 34 — one sanitized subject-ledger stat; corrupt/missing values read 0. */
+function ledgerStat(value: unknown): number {
+  return Math.max(0, Math.min(12, Math.round(finiteNumber(value) ?? 0)));
+}
+
+/** Wave 34 — floored/clamped health for the subject ledger; corrupt/missing → none. */
+function ledgerHealth(value: unknown): number | undefined {
+  const n = finiteNumber(value);
+  return n === undefined ? undefined : Math.max(0, Math.min(100, Math.round(n)));
+}
+
+/** Wave 34 — floored/clamped dose or splice counter; corrupt/missing → none. */
+function ledgerCount(value: unknown, max: number): number | undefined {
+  const n = finiteNumber(value);
+  return n === undefined ? undefined : Math.max(0, Math.min(max, Math.floor(n)));
+}
+
+/** Wave 34 — current cycle floored at 0; non-finite/missing reads as cycle 0. */
+function currentCycleOf(value: unknown): number {
+  const n = finiteNumber(value);
+  return n === undefined ? 0 : Math.max(0, Math.floor(n));
+}
+
+function hasSubjectLedger(subject: OfficePracticeSubjectOption | undefined): boolean {
+  return (
+    !!subject &&
+    (!!subject.stats ||
+      finiteNumber(subject.health) !== undefined ||
+      finiteNumber(subject.geneticTier) !== undefined ||
+      finiteNumber(subject.chemistDoses) !== undefined ||
+      subject.psychState !== undefined)
+  );
 }
 
 function protocolTooltip(protocol: OfficePracticeProtocolOption): string {
@@ -198,6 +238,22 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
             campaign.currentOfficeId === view.id ||
             (campaign.currentOfficeId === 'imperator' && view.id === firstReadyOffice);
           const open = openOffices[view.id] ?? defaultOpen;
+          const nextProtocolId = chanceryChoiceProtocolId(
+            view.id,
+            currentCycleOf(campaign.cycle) + 1
+          );
+          const nextProtocolName = view.protocols.find((p) => p.id === nextProtocolId)?.name;
+          const showLedger =
+            (view.id === 'chemist' || view.id === 'eugenicist') &&
+            hasSubjectLedger(selectedSubject);
+          const ledgerStats = showLedger ? selectedSubject?.stats : undefined;
+          const ledgerHealthValue = showLedger ? ledgerHealth(selectedSubject?.health) : undefined;
+          const ledgerDoses = showLedger
+            ? (ledgerCount(selectedSubject?.chemistDoses, 2) ?? 0)
+            : 0;
+          const ledgerTier = showLedger
+            ? (ledgerCount(selectedSubject?.geneticTier, 3) ?? 0)
+            : 0;
           return (
             <article
               key={view.id}
@@ -239,6 +295,16 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
                   {badge}
                 </span>
               </button>
+              {nextProtocolName ? (
+                <p
+                  data-testid={`office-next-docket-${view.id}`}
+                  data-next-protocol={nextProtocolId}
+                  title="Next cycle's marked rite (Chancery's Purse)."
+                  className="font-mono-num text-[8px] leading-snug text-[#8E8476]"
+                >
+                  Next docket · {nextProtocolName}
+                </p>
+              ) : null}
               {!open && reason ? (
                 <p className="font-mono-num text-[9px] leading-snug text-[#8E8476]">{reason}</p>
               ) : null}
@@ -312,6 +378,31 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
                     <p className="font-mono-num text-[8px] text-[#8E8476]">{reason}</p>
                   )}
                 </div>
+                {showLedger && (
+                  <div
+                    data-testid={`office-subject-ledger-${view.id}`}
+                    className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded border border-[#2F2822] bg-[#0D0B10] px-2 py-1.5 font-mono-num text-[8px] leading-snug text-[#C6BAA6]"
+                  >
+                    {ledgerStats ? (
+                      <span>
+                        MGT {ledgerStat(ledgerStats.might)} · AGI {ledgerStat(ledgerStats.agility)} · INT{' '}
+                        {ledgerStat(ledgerStats.intellect)} · CHA {ledgerStat(ledgerStats.charisma)} · CUN{' '}
+                        {ledgerStat(ledgerStats.cunning)} · RES {ledgerStat(ledgerStats.resilience)}
+                      </span>
+                    ) : null}
+                    {ledgerHealthValue !== undefined ? (
+                      <span>health {ledgerHealthValue}</span>
+                    ) : null}
+                    {view.id === 'chemist' ? (
+                      <>
+                        <span>Dose {ledgerDoses}/2</span>
+                        <span>{psychStateLabel(selectedSubject?.psychState)}</span>
+                      </>
+                    ) : (
+                      <span>Splice tier {ledgerTier}/3</span>
+                    )}
+                  </div>
+                )}
                 {view.id === 'psychiatrist' && selectedSubject && (
                   <p
                     data-testid="office-psych-arena-preview"

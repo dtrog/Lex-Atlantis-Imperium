@@ -36,7 +36,13 @@ try {
     const b = document.querySelector('[data-testid="spectacle-speed"]');
     if (b && b.getAttribute('data-speed') !== '2') b.click();
   });
-  await sleep(1400);
+  await sleep(600);
+  // Watch the show in the wide Cinematic framing so the victory roar's raised
+  // arms (and the laurel shower) are in frame the instant victory lands.
+  await driver.cdp.evaluate(() => {
+    document.querySelector('[data-testid="camera-preset-cinematic"]')?.click();
+  });
+  await sleep(700);
 
   // The show resolves itself; wait for the victory phase to land on the root.
   const phase = await driver.waitFor(
@@ -52,16 +58,12 @@ try {
   console.log('terminal phase:', phase);
 
   // Victory-pulse roar: the whole cavea throws its arms up while the pulse is
-  // fresh (above 0.45 for ~1.3 s). Jump to Cinematic immediately so the stands
-  // and the raised arms are in frame.
-  await driver.cdp.evaluate(() => {
-    document.querySelector('[data-testid="camera-preset-cinematic"]')?.click();
-  });
-  await sleep(420);
+  // fresh (fully up from pulse 0.8, fading out by 0.2 — about 1.9 s).
+  await sleep(160);
   await save('arena-crowd-arms.png', await driver.cdp.captureScreenshot());
 
   // ~1.4 s after victory: the laurel shower over the bowl, in the same wide shot.
-  await sleep(980);
+  await sleep(1150);
   await save('arena-laurel-shower-wide.png', await driver.cdp.captureScreenshot());
   await sleep(2200);
   await save('arena-laurel-shower-wide-late.png', await driver.cdp.captureScreenshot());

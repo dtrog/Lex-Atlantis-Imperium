@@ -2598,4 +2598,17 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     owner: 'src/game/arenaCircuitEngine.ts',
     note: 'Wave 32 — the Imperator demand brackets now name the playable cards that share their titles: monstrum_match (Ludi Monstrorum), pram_spectacle (The Gilded Pram), cruelty_match (The Red Sand Mandate), hybrid_spectacle (The Colossus Trial and A Useful Monster); requiredTags stay empty and every generated bracket is playable at the 30-spectacle floor.',
   },
+  {
+    id: 'arena-crowd-arms',
+    doc: 'docs/arena-breeding-gambling.md',
+    includes: [
+      '**Crowd arms — the roar made visible.**',
+      '`arena_crowd_arms`',
+      '`0.03`/`0.048` radius, `0.46` tall',
+      '`roar = pulse > 0.2 ? min(1, (pulse - 0.2) / 0.6) : 0`',
+      '`rotation.z = -0.32`',
+    ],
+    owner: 'src/components/scene3d/arenaEnvironment.ts',
+    note: 'Wave 34 — the crowd-arms instanced layer (arena_crowd_arms): one tapered, cloth-tinted arm cylinder per seat, zero-scaled at rest and raised within the crowd ola band or across the whole cavea while the victory pulse roar is fresh (roar = pulse > 0.2 ? min(1, (pulse - 0.2) / 0.6) : 0), offset to the side and tilted outward (rotation.z = -0.32). Skipped under reduced motion and disposed with the stadium root.',
+  },
 ];
