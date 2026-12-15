@@ -173,7 +173,12 @@ export function consumeSentient(
       childMisbehavior: campaign.childMisbehavior?.childId === targetId ? null : campaign.childMisbehavior,
       imperialMandate: campaign.imperialMandate?.childId === targetId ? null : campaign.imperialMandate,
       accusations: campaign.accusations.filter(
-        (a) => !(a.targetId === targetId && a.targetKind === 'heir' && a.status === 'pending')
+        (a) =>
+          !(
+            a.targetId === targetId &&
+            a.targetKind === 'heir' &&
+            (a.status === 'pending' || a.status === 'appealed')
+          )
       ),
       activeAllySupport: campaign.activeAllySupport?.id === targetId ? null : campaign.activeAllySupport,
     };
@@ -201,7 +206,12 @@ export function consumeSentient(
     },
     courtship: campaign.courtship?.agentId === agentId ? undefined : campaign.courtship,
     accusations: campaign.accusations.filter(
-      (a) => !(a.targetId === agentId && a.targetKind === 'agent' && a.status === 'pending')
+      (a) =>
+        !(
+          a.targetId === agentId &&
+          a.targetKind === 'agent' &&
+          (a.status === 'pending' || a.status === 'appealed')
+        )
     ),
     activeAllySupport: campaign.activeAllySupport?.id === agentId ? null : campaign.activeAllySupport,
     swarms: (campaign.swarms ?? []).map((s) => ({

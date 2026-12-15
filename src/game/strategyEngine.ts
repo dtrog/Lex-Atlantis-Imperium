@@ -1490,7 +1490,12 @@ export function accuseOfCrime(
   falseAccusation = true
 ): CampaignState {
   const charge = ACCUSATION_CHARGES.find((c) => c.id === chargeId) ?? ACCUSATION_CHARGES[0];
-  const existing = campaign.accusations.some((a) => a.targetId === targetId && a.status === 'pending');
+  // A stayed ('appealed') accusation is still live: re-accusing the same target
+  // would let a second sentence proceed while the first is under appeal and
+  // defeat the one-appeal stay (double jeopardy).
+  const existing = campaign.accusations.some(
+    (a) => a.targetId === targetId && (a.status === 'pending' || a.status === 'appealed')
+  );
   if (existing) return campaign;
 
   let targetName = targetId;

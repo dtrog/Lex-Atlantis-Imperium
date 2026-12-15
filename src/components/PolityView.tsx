@@ -39,6 +39,7 @@ import {
   ALL_IMPERIAL_LAWS,
   getEffectiveLawCost,
   hasLegislativeAuthority,
+  isConstitutionalStatute,
   LAW_PETITION_FEE,
   PROVOCATIO_APPEAL_COST,
   PROVOCATIO_REVOKE_COST,
@@ -101,7 +102,13 @@ import { arenaLedger } from '../game/arenaLedger';
 import { getArenaCircuitRank, nextCircuitRank } from '../game/arenaCircuitEngine';
 import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
-import { canPerformAction, canPerformStageGatedAction } from '../game/actionGating';
+import {
+  canPerformAction,
+  canPerformStageGatedAction,
+  intercessioVeto,
+  INTERCESSIO_OVERRIDE_DOMINANCE_COST,
+  INTERCESSIO_OVERRIDE_TYRANNY,
+} from '../game/actionGating';
 import {
   CENSUS_AUDIT_THRESHOLD,
   CENSUS_FINE_CAP,
@@ -190,7 +197,7 @@ interface PolityViewProps {
   onStageArenaCalling: (id: ArenaCallingId, preferredSpectacleAssetId?: string) => void;
   onPerformOfficePractice: (officeId: OfficePracticeId, protocolId: string, subjectId: string) => void;
   onApplyOffice: (officeId: DoctrinalOfficeId, statement: string) => { approved: boolean; message: string };
-  onPetitionLaw: (lawId: string) => { ok: boolean; message: string };
+  onPetitionLaw: (lawId: string, overrideIntercessio?: boolean) => { ok: boolean; message: string };
   onOpenCouncilLaws: () => void;
   onStepPolity: () => void;
   onIssueDirective: (
@@ -662,6 +669,18 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const petitionTotalCost = LAW_PETITION_FEE + selectedPetitionLawCost;
   const petitionDominanceMet = campaign.dominance >= 20;
   const petitionAffordable = campaign.dinarii >= petitionTotalCost;
+  // Constitutional / emergency statutes face two extra gates on the petition
+  // path: the Tribune's intercessio (one veto per cycle) and then the BFT quorum.
+  const petitionConstitutional = isConstitutionalStatute(selectedPetitionLaw);
+  const petitionIntercessio = petitionConstitutional
+    ? intercessioVeto(campaign, 'emergency_statute')
+    : null;
+  const petitionVetoStanding = Boolean(
+    petitionIntercessio?.usedThisCycle && petitionIntercessio.vetoed
+  );
+  const canOverridePetitionVeto = Boolean(
+    petitionVetoStanding && petitionIntercessio?.canOverride
+  );
 
   /** Jump straight to the offices tab with the recommended dossier selected. */
   const openOfficeApplications = (officeId?: DoctrinalOfficeId) => {
@@ -3086,20 +3105,35 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           {petitionableLaws.map((law) => (
                             <option key={law.id} value={law.id}>
                               {law.clauseCode} · {law.title} ({getEffectiveLawCost(law.dinariiCost, campaign)} DA)
+                              {isConstitutionalStatute(law) ? ' · CONSTITUTIONAL — BFT QUORUM' : ''}
                             </option>
                           ))}
                         </select>
                         {petitionAffordable && petitionDominanceMet && (
                           <button
                             type="button"
+                            disabled={petitionVetoStanding && !canOverridePetitionVeto}
                             onClick={() => {
                               if (!selectedPetitionLaw) return;
-                              const res = onPetitionLaw(selectedPetitionLaw.id);
+                              const res = onPetitionLaw(
+                                selectedPetitionLaw.id,
+                                canOverridePetitionVeto ? true : undefined
+                              );
                               setPetitionFeedback({ ok: res.ok, text: res.message });
                             }}
-                            className="px-3 py-1.5 rounded bg-[#8C262E] hover:bg-[#A82E38] border border-[#D4A44A] text-[#FFF6E5] font-display text-xs uppercase tracking-wider font-bold transition-colors"
+                            className={`px-3 py-1.5 rounded border border-[#D4A44A] font-display text-xs uppercase tracking-wider font-bold transition-colors disabled:bg-[#231F26] disabled:text-[#786E62] disabled:border-[#3B322B] disabled:cursor-not-allowed ${
+                              petitionVetoStanding && canOverridePetitionVeto
+                                ? 'bg-[#2B2113] hover:bg-[#3A2E1D] text-[#F5DBA0]'
+                                : 'bg-[#8C262E] hover:bg-[#A82E38] text-[#FFF6E5]'
+                            }`}
                           >
-                            Petition Markus Vellus ({LAW_PETITION_FEE} DA)
+                            {petitionVetoStanding
+                              ? canOverridePetitionVeto
+                                ? `Override Intercessio (${INTERCESSIO_OVERRIDE_DOMINANCE_COST} Dom, +${INTERCESSIO_OVERRIDE_TYRANNY} Tyr) & Petition (${LAW_PETITION_FEE} DA)`
+                                : 'Vetoed by Intercessio — Only an Imperator May Override'
+                              : petitionConstitutional
+                                ? `Petition Markus Vellus (${LAW_PETITION_FEE} DA · BFT Quorum)`
+                                : `Petition Markus Vellus (${LAW_PETITION_FEE} DA)`}
                           </button>
                         )}
                         <button
@@ -3118,6 +3152,28 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           Dominance {campaign.dominance}% / 20% required
                         </span>
                       </div>
+                      {petitionConstitutional && selectedPetitionLaw && (
+                        <div className="mt-2 rounded border border-[#7A613F] bg-[#1E1813] px-2.5 py-2 space-y-1">
+                          <div className="text-[10px] font-mono-num uppercase tracking-wider text-[#D4A44A]">
+                            Constitutional statute · BFT quorum required
+                          </div>
+                          <p className="text-[10px] text-[#A39887] leading-snug">
+                            {selectedPetitionLaw.clauseCode} is an emergency statute: the Collegium must ratify it by
+                            BFT quorum (<span className="font-mono-num">emergency_law_ratify</span>) before it is
+                            enacted; a shortfall enacts nothing. While Opposition is 55 or higher the Tribunus Plebis
+                            may also veto it once per cycle (intercessio) — only an Imperator with enough Dominance may
+                            override.
+                          </p>
+                          {petitionVetoStanding && (
+                            <p className="text-[10px] text-[#F08E8E] leading-snug">
+                              Intercessio: the Tribune has vetoed this statute for Cycle {campaign.cycle}.
+                              {canOverridePetitionVeto
+                                ? ` Override for ${INTERCESSIO_OVERRIDE_DOMINANCE_COST} Dominance and +${INTERCESSIO_OVERRIDE_TYRANNY} Tyranny.`
+                                : ' The veto stands for this cycle — an Imperator may override it; otherwise wait for a calmer cycle.'}
+                            </p>
+                          )}
+                        </div>
+                      )}
                       {petitionFeedback && (
                         <p className={`mt-2 text-[11px] ${petitionFeedback.ok ? 'text-[#7CE0C9]' : 'text-[#F08E8E]'}`}>
                           {petitionFeedback.text}

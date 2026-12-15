@@ -1,4 +1,4 @@
-import { canLaunchCombatMission } from './actionGating';
+import { canLaunchCombatMission, isGatedActionId } from './actionGating';
 import { LUCK_NEUTRAL, luckOf } from './attributes';
 import { normalizeArenaCallings } from './arenaCallings';
 import { normalizeOfficePractices } from './officePractices';
@@ -930,7 +930,12 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
           ...a,
           status,
           falseAccusation: booleanOr(a.falseAccusation, false),
-          appealsUsed: Math.max(0, Math.floor(finiteNumber(a.appealsUsed, appealConsumed))),
+          // An appealed/acquitted record has already consumed its one appeal —
+          // a tampered `appealsUsed: 0` must not reopen a second stay.
+          appealsUsed: Math.max(
+            appealConsumed,
+            Math.floor(finiteNumber(a.appealsUsed, appealConsumed))
+          ),
           appealedCycle: finiteNumber(a.appealedCycle, 0),
         };
       }),
@@ -940,9 +945,9 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
     // in `intercessioVeto`.
     if (!isRawRecord(value)) return null;
     const cycle = finiteNumber(value.cycle, Number.NaN);
-    if (!Number.isFinite(cycle) || typeof value.action !== 'string' || value.action.length === 0) {
-      return null;
-    }
+    // Only a real gated action can carry a veto: a corrupt record naming an
+    // unknown action must not consume the cycle's veto (usedThisCycle).
+    if (!Number.isFinite(cycle) || !isGatedActionId(value.action)) return null;
     return {
       cycle,
       action: value.action,

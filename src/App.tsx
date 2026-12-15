@@ -2360,9 +2360,9 @@ export default function App() {
               setCampaign(res.state);
               return { approved: res.approved, message: res.message };
             }}
-            onPetitionLaw={(lawId) => {
+            onPetitionLaw={(lawId, overrideIntercessio) => {
               audioEngine.playSealStamp();
-              const next = petitionLaw(campaign, lawId);
+              const next = petitionLaw(campaign, lawId, { overrideIntercessio });
               setCampaign(next);
               const enacted = next.enactedLawIds.includes(lawId);
               const message = enacted

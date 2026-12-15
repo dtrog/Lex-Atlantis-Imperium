@@ -162,7 +162,11 @@ function detachPurgedAgent(
     courtship: campaign.courtship?.agentId === victimId ? undefined : campaign.courtship,
     accusations: (campaign.accusations ?? []).filter(
       (accusation) =>
-        !(accusation.targetId === victimId && accusation.targetKind === 'agent' && accusation.status === 'pending')
+        !(
+          accusation.targetId === victimId &&
+          accusation.targetKind === 'agent' &&
+          (accusation.status === 'pending' || accusation.status === 'appealed')
+        )
     ),
     activeAllySupport: campaign.activeAllySupport?.id === victimId ? null : campaign.activeAllySupport,
     ...(isSpouse

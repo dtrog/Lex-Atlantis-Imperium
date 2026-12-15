@@ -32,6 +32,7 @@ import {
 } from './strategyEngine';
 import { assessImperialThreat } from './imperialMissionEngine';
 import { normalizeCampaign } from './saveSystem';
+import { applyWorldEffects, DEFAULT_LIVING_WORLD_DEPS } from './livingWorld/model';
 import type { CampaignState, CorridorState, NationState, TradeRoute } from './types';
 
 const PROFILE = {
@@ -518,5 +519,72 @@ test('effectiveClosures ignores closures whose closer was subjugated or disarmed
   assert.equal(
     closedCorridorCount(withStances(closed, { europa: { garrisonPower: NAVAL_GARRISON_MIN - 1 } })),
     0
+  );
+});
+
+/* ------------------------------ Review finding F4 ------------------------------ */
+
+test('F4: a dispatch set_trade_route answer cannot reopen a lane through a closed corridor', () => {
+  const start = base();
+  const hostilePacific = withStances(start, { pacific: { stance: 'hostile' } });
+  const campaign: CampaignState = {
+    ...hostilePacific,
+    cycle: 2,
+    corridors: normalizeCorridors(hostilePacific.corridors).map((entry) =>
+      entry.id === 'panama' ? closedCorridor('panama', 'pacific', 2) : entry
+    ),
+    tradeRoutes: [
+      // north_atlantic↔southern_dominion transits Panama (closed, closer not
+      // an endpoint); india↔australia transits Malacca (open).
+      route('r_panama', 'north_atlantic', 'southern_dominion', false),
+      route('r_malacca', 'india', 'australia', false),
+    ],
+  };
+  const reopen = (state: CampaignState, nationId: string) =>
+    applyWorldEffects(
+      state,
+      { commands: [{ kind: 'set_trade_route', nationId, active: true }] },
+      DEFAULT_LIVING_WORLD_DEPS,
+      'F4 regression'
+    );
+
+  // North Atlantic transits the closed Panama Canal: its lane must stay dark.
+  const blocked = reopen(campaign, 'north_atlantic');
+  assert.equal(
+    blocked.tradeRoutes.find((candidate) => candidate.id === 'r_panama')?.active,
+    false,
+    'a dispatch answer cannot flip a closed-corridor lane to active'
+  );
+
+  // India's lane transits Malacca, which is open: reopening still works.
+  const opened = reopen(campaign, 'india');
+  assert.equal(
+    opened.tradeRoutes.find((candidate) => candidate.id === 'r_malacca')?.active,
+    true,
+    'an open-corridor lane still reopens on a dispatch answer'
+  );
+  assert.equal(opened.tradeRoutes.find((candidate) => candidate.id === 'r_panama')?.active, false);
+
+  // Once the three-cycle term expires, the same answer reopens the Panama lane.
+  const expired = reopen(
+    { ...campaign, cycle: 2 + CORRIDOR_CLOSURE_CYCLES },
+    'north_atlantic'
+  );
+  assert.equal(
+    expired.tradeRoutes.find((candidate) => candidate.id === 'r_panama')?.active,
+    true,
+    'after expiry the dispatch answer reopens the lane'
+  );
+
+  // A closing answer (active:false) still darkens an open lane.
+  const closed = applyWorldEffects(
+    opened,
+    { commands: [{ kind: 'set_trade_route', nationId: 'india', active: false }] },
+    DEFAULT_LIVING_WORLD_DEPS,
+    'F4 regression'
+  );
+  assert.equal(
+    closed.tradeRoutes.find((candidate) => candidate.id === 'r_malacca')?.active,
+    false
   );
 });

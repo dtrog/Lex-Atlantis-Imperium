@@ -4,7 +4,11 @@
  * constitutional / emergency statutes.
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { hybridBreedSentient } from './beastLabEngine';
+import { stepMarkusLedger } from './markusLedger';
 import {
   INTERCESSIO_OPPOSITION_THRESHOLD,
   INTERCESSIO_OVERRIDE_DOMINANCE_COST,
@@ -593,4 +597,245 @@ test('save normalizer: accusations round-trip appeal state; legacy and corrupt r
   assert.equal(corrupt.accusations[0].status, 'pending');
   assert.equal(corrupt.accusations[1].status, 'appealed');
   assert.equal(corrupt.accusations[1].appealsUsed, 1, 'an already-appealed record cannot appeal again');
+});
+
+
+/* -------------------------------------------------------------------------- */
+/* t5 regressions — F1 (stay / double jeopardy), F2/F3 (normalizer), F5 (UI)   */
+/* -------------------------------------------------------------------------- */
+
+test('F1: a stayed (appealed) accusation is live — the same target cannot be re-accused around the stay', () => {
+  const { state, agent, accusation } = withAccused();
+  const stayed = lodgeProvocatio(state, accusation.id);
+  assert.equal(stayed.accusations.length, 1);
+  assert.equal(stayed.accusations[0].status, 'appealed');
+
+  // Re-accusing while the stay is open must be a no-op (no second 'pending' case).
+  const reaccused = accuseOfCrime(stayed, agent.id, 'agent', 'treason', true);
+  assert.equal(reaccused, stayed, 'the duplicate guard returns the campaign unchanged');
+  assert.equal(reaccused.accusations.length, 1, 'no second accusation is added');
+  assert.deepEqual(
+    reaccused.accusations.map((a) => a.status),
+    ['appealed'],
+    'the only accusation remains the stayed one'
+  );
+  // The stay still blocks the sentence: no ['appealed', 'exiled'] split docket.
+  const afterSentence = enactPunishment(reaccused, accusation.id, 'exile');
+  assert.deepEqual(afterSentence.accusations.map((a) => a.status), ['appealed']);
+  assert.ok(afterSentence.autonomousAgents.some((a) => a.id === agent.id), 'the accused is still protected by the stay');
+
+  // A different target can still be accused, and a resolved (acquitted) case no longer blocks the guard.
+  const other = stayed.autonomousAgents.find((a) => a.id !== agent.id)!;
+  const withOther = accuseOfCrime(stayed, other.id, 'agent', 'treason', true);
+  assert.equal(withOther.accusations.length, 2, 'the guard is per target');
+  const acquitted = resolveProvocatio(stayed, accusation.id, 'revoke');
+  const afterAcquittal = accuseOfCrime(acquitted, agent.id, 'agent', 'treason', true);
+  assert.equal(afterAcquittal.accusations.length, 2, 'a resolved accusation is not a live stay');
+
+  // A stayed heir likewise cannot be re-accused while the stay is open.
+  const heir = {
+    id: 'heir_f1', name: 'Cassia', gender: 'female' as const,
+    stats: { might: 4, agility: 4, intellect: 6, charisma: 6, cunning: 4, resilience: 4 },
+    generation: 2, bornCycle: 1, ageCycles: 5, parentSpouseName: 'X', inheritedTraitIds: [],
+    potentialStats: {}, doctrineFocus: 'Jurisprudence' as const, isDesignatedHeir: true, tutoringLevel: 1,
+    affinity: 70, politicalStance: 'AI Symbiosis' as const, autonomyMood: 'Harmonious' as const, willingToJoinMission: true,
+  };
+  let heirState = base({ dinarii: 500 });
+  heirState = { ...heirState, dynasty: { ...heirState.dynasty, heirs: [heir] } };
+  heirState = accuseOfCrime(heirState, heir.id, 'heir', 'treason', true);
+  const stayedHeir = lodgeProvocatio(heirState, heirState.accusations[0].id);
+  const heirReaccused = accuseOfCrime(stayedHeir, heir.id, 'heir', 'treason', true);
+  assert.equal(heirReaccused.accusations.length, 1);
+  assert.equal(heirReaccused.accusations[0].status, 'appealed');
+});
+
+test('F1: a removed victim’s appealed accusation is scrubbed by the Markus purge and by sentient hybrid-breeding', () => {
+  // --- Markus Vault purge: the least loyal agent is removed; both pending and
+  // appealed accusations naming the victim must go, while a survivor's stay stays.
+  const start = base();
+  const [keep, purge] = start.autonomousAgents;
+  const baseDispleasure: NonNullable<CampaignState['markusAttention']> = {
+    tier: 0, noticeCount: 0, lastTutorCycle: 0, seenLineIds: [], takenOver: false,
+  };
+  const mkAccusation = (id: string, targetId: string, targetName: string, kind: 'agent' | 'heir', status: 'pending' | 'appealed') => ({
+    id, targetId, targetName, targetKind: kind, chargeId: 'treason', chargeLabel: 'Treason (§9.2)', clauseRef: '§9.2', status, falseAccusation: true, appealsUsed: 1,
+  });
+  const ledgerState: CampaignState = {
+    ...start,
+    markusAttention: { ...baseDispleasure, takenOver: true },
+    markusDispleasure: 98,
+    autonomousAgents: start.autonomousAgents.map((a) =>
+      a.id === purge.id ? { ...a, loyalty: 10 } : a.id === keep.id ? { ...a, loyalty: 90 } : a
+    ),
+    accusations: [
+      mkAccusation('acc_purged_appealed', purge.id, purge.name, 'agent', 'appealed'),
+      mkAccusation('acc_purged_pending', purge.id, purge.name, 'agent', 'pending'),
+      mkAccusation('acc_kept_appealed', keep.id, keep.name, 'agent', 'appealed'),
+    ],
+  };
+  const afterPurge = stepMarkusLedger(ledgerState);
+  assert.equal(afterPurge.autonomousAgents.some((a) => a.id === purge.id), false, 'the purge landed on the least loyal agent');
+  assert.equal(
+    afterPurge.accusations.some((a) => a.targetId === purge.id),
+    false,
+    'no accusation (pending or appealed) survives its removed victim'
+  );
+  assert.deepEqual(
+    afterPurge.accusations.map((a) => a.id),
+    ['acc_kept_appealed'],
+    'a surviving citizen’s appealed accusation is untouched'
+  );
+
+  // --- Sentient hybrid-breeding: consumed heir and consumed spouse leave no
+  // appealed accusation behind.
+  const hound = start.pets.find((b) => b.id === 'beast_molossian_hound')!;
+  const techReady: CampaignState = {
+    ...start,
+    dinarii: 5000,
+    researchedTechs: [...start.researchedTechs, 'genetic_splicing'],
+  };
+  const heir = {
+    id: 'heir_f1_splice', name: 'Titus Minor', gender: 'male' as const,
+    stats: { might: 4, agility: 4, intellect: 6, charisma: 6, cunning: 4, resilience: 4 },
+    generation: 2, bornCycle: 1, ageCycles: 5, parentSpouseName: 'X', inheritedTraitIds: [],
+    potentialStats: {}, doctrineFocus: 'Jurisprudence' as const, isDesignatedHeir: true, tutoringLevel: 1,
+    affinity: 70, politicalStance: 'AI Symbiosis' as const, autonomyMood: 'Harmonious' as const, willingToJoinMission: true,
+  };
+  let heirCase: CampaignState = { ...techReady, dynasty: { ...techReady.dynasty, heirs: [heir] } };
+  heirCase = accuseOfCrime(heirCase, heir.id, 'heir', 'treason', true);
+  heirCase = lodgeProvocatio(heirCase, heirCase.accusations[0].id);
+  assert.equal(heirCase.accusations[0].status, 'appealed');
+  const splicedHeir = hybridBreedSentient(heirCase, hound.id, heir.id, 'heir');
+  assert.equal(splicedHeir.ok, true);
+  assert.equal(
+    splicedHeir.state.accusations.some((a) => a.targetId === heir.id),
+    false,
+    'the consumed heir’s appealed accusation is dropped'
+  );
+
+  const spouse = start.autonomousAgents[0];
+  let spouseCase: CampaignState = {
+    ...techReady,
+    dynasty: { ...techReady.dynasty, spouseAgentId: spouse.id, spouseName: spouse.name, marriedCycle: start.cycle },
+  };
+  spouseCase = accuseOfCrime(spouseCase, spouse.id, 'agent', 'treason', true);
+  spouseCase = lodgeProvocatio(spouseCase, spouseCase.accusations[0].id);
+  assert.equal(spouseCase.accusations[0].status, 'appealed');
+  const splicedSpouse = hybridBreedSentient(spouseCase, hound.id, spouse.id, 'spouse');
+  assert.equal(splicedSpouse.ok, true);
+  assert.equal(
+    splicedSpouse.state.accusations.some((a) => a.targetId === spouse.id),
+    false,
+    'the consumed spouse’s appealed accusation is dropped'
+  );
+});
+
+test('F2: an intercessio record naming an unknown action is dropped, so it cannot consume the cycle’s veto', () => {
+  const corrupt = normalizeCampaign({
+    ...base({ currentOfficeId: 'imperator', oppositionPower: 70 }),
+    intercessioRecord: { cycle: 1, action: 'bogus', overridden: false },
+  } as unknown as CampaignState);
+  assert.equal(corrupt.intercessioRecord, null, 'a non-gated action cannot carry a veto');
+  const verdict = intercessioVeto(corrupt, 'declare_war');
+  assert.equal(verdict.usedThisCycle, false, 'the cycle’s veto was not consumed by the corrupt record');
+  assert.equal(verdict.vetoed, true, 'the Tribune can still veto a real gated action');
+  assert.equal(resolveIntercessio(corrupt, 'declare_war').allowed, false);
+
+  // Other non-gated strings are rejected too, while a genuine gated action survives.
+  for (const action of ['', 'not_an_action', '__proto__', 'declare_WAR']) {
+    const normalized = normalizeCampaign({
+      ...base({ currentOfficeId: 'imperator', oppositionPower: 70 }),
+      intercessioRecord: { cycle: 1, action, overridden: false },
+    } as unknown as CampaignState);
+    assert.equal(normalized.intercessioRecord, null, `action ${JSON.stringify(action)} is not a gated action`);
+    assert.equal(intercessioVeto(normalized, 'declare_war').usedThisCycle, false);
+  }
+  const valid = normalizeCampaign({
+    ...base({ currentOfficeId: 'imperator', oppositionPower: 70 }),
+    intercessioRecord: { cycle: 1, action: 'declare_war', overridden: false },
+  } as unknown as CampaignState);
+  assert.equal(valid.intercessioRecord?.action, 'declare_war');
+  assert.equal(intercessioVeto(valid, 'declare_war').usedThisCycle, true);
+});
+
+test('F3: an appealed/acquitted accusation always has its one appeal consumed, even if a save says appealsUsed: 0', () => {
+  const { state, accusation } = withAccused();
+  const stayed = lodgeProvocatio(state, accusation.id);
+  const tampered: CampaignState = {
+    ...stayed,
+    accusations: stayed.accusations.map((a) => ({ ...a, appealsUsed: 0 })),
+  };
+  const normalized = normalizeCampaign(tampered as unknown as CampaignState);
+  assert.equal(normalized.accusations[0].status, 'appealed');
+  assert.equal(normalized.accusations[0].appealsUsed, 1, 'appealed records cannot be reset to zero appeals');
+
+  // Uphold → pending with the appeal spent: no second stay is possible.
+  const upheld = resolveProvocatio(normalized, accusation.id, 'uphold');
+  assert.equal(upheld.accusations[0].status, 'pending');
+  assert.equal(upheld.accusations[0].appealsUsed, 1);
+  assert.equal(provocatio(upheld, accusation.id).eligible, false);
+  const secondStay = lodgeProvocatio(upheld, accusation.id);
+  assert.equal(secondStay.accusations[0].status, 'pending', 'a tampered save cannot buy a second stay');
+  assert.equal(secondStay.dinarii, upheld.dinarii);
+
+  // Acquitted records are likewise pinned to at least one consumed appeal.
+  const acquitted = resolveProvocatio(stayed, accusation.id, 'revoke');
+  const tamperedAcquittal = normalizeCampaign({
+    ...acquitted,
+    accusations: acquitted.accusations.map((a) => ({ ...a, appealsUsed: 0 })),
+  } as unknown as CampaignState);
+  assert.equal(tamperedAcquittal.accusations[0].appealsUsed, 1);
+
+  // A pending accusation with no appeal still defaults to zero; a legitimate count survives.
+  const pending = normalizeCampaign({
+    ...state,
+    accusations: [{ ...state.accusations[0], appealsUsed: 0 }],
+  } as unknown as CampaignState);
+  assert.equal(pending.accusations[0].appealsUsed, 0);
+  assert.equal(provocatio(pending, accusation.id).eligible, true);
+  const used = normalizeCampaign({
+    ...state,
+    accusations: [{ ...state.accusations[0], appealsUsed: 3 }],
+  } as unknown as CampaignState);
+  assert.equal(used.accusations[0].appealsUsed, 3);
+});
+
+test('F5: the Polity petition UI marks constitutional statutes and forwards the intercessio override to petitionLaw', () => {
+  const root = process.cwd();
+  const polity = readFileSync(join(root, 'src/components/PolityView.tsx'), 'utf8');
+  const app = readFileSync(join(root, 'src/App.tsx'), 'utf8');
+
+  // Marker: constitutional statutes are flagged in the select options and in a
+  // dedicated BFT-quorum note, mirroring the CouncilView badge.
+  assert.match(polity, /isConstitutionalStatute\(law\) \? ' · CONSTITUTIONAL — BFT QUORUM' : ''/, 'select option marker');
+  assert.match(polity, /Constitutional statute · BFT quorum required/, 'petition panel BFT marker');
+  assert.match(polity, /emergency_law_ratify/, 'marker names the quorum session kind');
+
+  // Override path: the petition callback accepts overrideIntercessio, the panel
+  // computes the veto from intercessioVeto(campaign, 'emergency_statute') and
+  // forwards `true` only when an override is available.
+  assert.match(polity, /onPetitionLaw: \(lawId: string, overrideIntercessio\?: boolean\) => \{ ok: boolean; message: string \}/);
+  assert.match(polity, /intercessioVeto\(campaign, 'emergency_statute'\)/);
+  assert.match(polity, /onPetitionLaw\(\s*selectedPetitionLaw\.id,\s*canOverridePetitionVeto \? true : undefined\s*\)/);
+  assert.match(polity, /Override Intercessio \(\$\{INTERCESSIO_OVERRIDE_DOMINANCE_COST\} Dom, \+\$\{INTERCESSIO_OVERRIDE_TYRANNY\} Tyr\) & Petition/);
+  assert.match(app, /onPetitionLaw=\{\(lawId, overrideIntercessio\) => \{[\s\S]*?petitionLaw\(campaign, lawId, \{ overrideIntercessio \}\)/, 'App forwards the override to petitionLaw');
+
+  // Engine check for the override path the UI calls: an Imperator petitioning
+  // the Lex Ultima is vetoed first, then succeeds by overriding (paying the
+  // override price, the petition fee, and passing the BFT quorum).
+  const restiveImperator = cooperative({ oppositionPower: 70, dominance: 80, dinarii: 1000 });
+  const vetoed = petitionLaw(restiveImperator, 'law_lex_ultima');
+  assert.ok(!vetoed.enactedLawIds.includes('law_lex_ultima'));
+  assert.equal(vetoed.intercessioRecord?.action, 'emergency_statute');
+  assert.equal(vetoed.dinarii, 1000, 'a vetoed petition charges nothing');
+  const overridden = petitionLaw(vetoed, 'law_lex_ultima', { overrideIntercessio: true });
+  assert.ok(overridden.enactedLawIds.includes('law_lex_ultima'));
+  assert.equal(overridden.intercessioOverrideCount, 1);
+  assert.equal(
+    overridden.dinarii,
+    1000 - LAW_PETITION_FEE - getEffectiveLawCost(LEX_ULTIMA.dinariiCost, restiveImperator),
+    'the override does not change the petition fee or enactment cost'
+  );
+  assert.equal((overridden.bftConsensusLog ?? [])[0].topicKind, 'emergency_law_ratify');
+  assert.equal((overridden.bftConsensusLog ?? [])[0].status, 'ratified');
 });
