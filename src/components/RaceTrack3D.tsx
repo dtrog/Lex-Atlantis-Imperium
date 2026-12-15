@@ -14,7 +14,7 @@ import { CinematicOverlay } from './CinematicOverlay';
 import { disposeSceneResources } from './scene3d/disposeSceneResources';
 import { buildRaceStage, RaceStage } from './raceStage';
 import type { RaceBetKind, RaceEvent, RaceHazardKind, RaceInterventionKind } from '../game/types';
-import { RACE_CONDITIONS } from '../game/raceEngine';
+import { RACE_CONDITIONS, raceHazardCost } from '../game/raceEngine';
 
 export interface RaceTrack3DProps {
   race: RaceEvent;
@@ -610,6 +610,7 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
                   ['cannibals', 'Cannibals'],
                 ] as Array<[RaceHazardKind, string]>).map(([kind, label]) => {
                   const active = (race.hazards ?? []).some((h) => h.kind === kind);
+                  const cost = raceHazardCost(kind, (race.hazards ?? []).length);
                   return (
                     <button
                       key={kind}
@@ -618,7 +619,7 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
                       onClick={() => onUnleashHazard(kind)}
                       className="px-2 py-0.5 rounded text-[9px] font-mono-num uppercase border border-[#6E5327] bg-[#1A1410] text-[#E0B04E] hover:border-[#D4A44A] disabled:opacity-40"
                     >
-                      {active ? label + ' ✓' : label}
+                      {active ? label + ' ✓' : label + ' · ' + cost + ' DA'}
                     </button>
                   );
                 })}
