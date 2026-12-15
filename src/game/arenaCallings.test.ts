@@ -3,13 +3,18 @@ import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import {
   ARENA_CALLINGS,
+  ARENA_CALLING_BOON_PER_TIER,
   ARENA_CALLING_IDS,
+  ARENA_CALLING_PSYCH_SHIELD_PER_TIER,
   ARENA_CALLING_SPECTACLE_PURSE,
   ARENA_CALLING_STANDING_MAX,
   arenaCallingOffer,
+  arenaCallingBoon,
+  arenaCallingBoonTier,
   arenaCallingProgressOf,
   arenaCallingRank,
   arenaCallingTradePayout,
+  applyArenaCallingBoon,
   normalizeArenaCallings,
   performArenaCallingTrade,
   recordArenaCallingSpectacle,
@@ -23,6 +28,9 @@ import type {
   AsylumInmate,
   BeastCompanion,
   CampaignState,
+  CombatState,
+  Prisoner,
+  RemainsRecord,
   Slave,
 } from './types';
 
@@ -89,18 +97,58 @@ const inmate = (id: string, overrides: Partial<AsylumInmate> = {}): AsylumInmate
   ...overrides,
 });
 
-test('the four callings have stable ids, rank ladder and standing-scaled payout', () => {
-  assert.deepEqual(ARENA_CALLING_IDS, ['breeder', 'slaver', 'beastmaster', 'psychiatrist']);
+const prisoner = (id: string, overrides: Partial<Prisoner> = {}): Prisoner => ({
+  id,
+  name: `Prisoner ${id}`,
+  originNationId: 'n_test',
+  originNationName: 'Test Nation',
+  source: 'siege',
+  capturedCycle: 1,
+  infoValue: 20,
+  broken: false,
+  ...overrides,
+});
+
+const remains = (id: string, overrides: Partial<RemainsRecord> = {}): RemainsRecord => ({
+  id,
+  name: `Remains ${id}`,
+  kind: 'slave',
+  cause: 'Fell on the sand',
+  cycle: 1,
+  location: 'Amphitheatrum',
+  ...overrides,
+});
+
+test('the eight callings have stable ids, rank ladder and standing-scaled payout', () => {
+  assert.deepEqual(ARENA_CALLING_IDS, [
+    'breeder',
+    'slaver',
+    'beastmaster',
+    'psychiatrist',
+    'executioner',
+    'eugenicist',
+    'chemist',
+    'libitinarius',
+  ]);
   assert.deepEqual(
     ARENA_CALLINGS.map((c) => c.id),
     [...ARENA_CALLING_IDS]
   );
-  assert.equal(new Set(ARENA_CALLINGS.map((c) => c.name)).size, 4);
+  assert.equal(new Set(ARENA_CALLINGS.map((c) => c.name)).size, 8);
+  assert.equal(
+    ARENA_CALLINGS.filter((c) => c.officeId).map((c) => c.officeId).sort().join(','),
+    'chemist,eugenicist,executioner,libitinarius,psychiatrist',
+    'all five arena-relevant Doctrinal Offices are callings'
+  );
   assert.deepEqual(ARENA_CALLING_SPECTACLE_PURSE, {
     breeder: BOUT_PURSES.monstrum_match,
     slaver: BOUT_PURSES.slave_ludus,
     beastmaster: BOUT_PURSES.beast_venatio,
     psychiatrist: BOUT_PURSES.ludi_asyli,
+    executioner: BOUT_PURSES.poultry_spectacle,
+    eugenicist: BOUT_PURSES.monstrum_match,
+    chemist: BOUT_PURSES.captivi_arena,
+    libitinarius: BOUT_PURSES.ludi_asyli,
   });
   assert.equal(arenaCallingRank(0).label, 'Apprentice');
   assert.equal(arenaCallingRank(0).nextAt, 30);
@@ -112,6 +160,167 @@ test('the four callings have stable ids, rank ladder and standing-scaled payout'
   assert.equal(arenaCallingTradePayout(200, 100), 300);
   assert.equal(arenaCallingTradePayout(200, 50), 250);
   assert.equal(arenaCallingTradePayout(Number.NaN, Number.NaN), 0);
+});
+
+test('calling boons unlock at Journeyman/Master/Grandmaster with calling-specific labels and copy', () => {
+  assert.equal(ARENA_CALLING_BOON_PER_TIER, 0.08);
+  assert.equal(ARENA_CALLING_PSYCH_SHIELD_PER_TIER, 8);
+  assert.equal(arenaCallingBoonTier(-10), 0);
+  assert.equal(arenaCallingBoonTier(29), 0);
+  assert.equal(arenaCallingBoonTier(30), 1);
+  assert.equal(arenaCallingBoonTier(59), 1);
+  assert.equal(arenaCallingBoonTier(60), 2);
+  assert.equal(arenaCallingBoonTier(84), 2);
+  assert.equal(arenaCallingBoonTier(85), 3);
+  assert.equal(arenaCallingBoonTier(100), 3);
+  assert.equal(arenaCallingBoonTier(Number.NaN), 0);
+  assert.equal(arenaCallingBoonTier(Number.POSITIVE_INFINITY), 0);
+  assert.deepEqual(arenaCallingBoon('breeder', 60), {
+    tier: 2,
+    label: 'Bloodline Pride',
+    detail: 'House +16% max HP in this show.',
+  });
+  assert.deepEqual(arenaCallingBoon('slaver', 30), {
+    tier: 1,
+    label: 'Desperation of the Chain',
+    detail: 'House +8% attack in this show.',
+  });
+  assert.deepEqual(arenaCallingBoon('beastmaster', 85), {
+    tier: 3,
+    label: 'Pack Fury',
+    detail: 'House +24% max HP and attack in this show.',
+  });
+  assert.deepEqual(arenaCallingBoon('psychiatrist', 60), {
+    tier: 2,
+    label: 'Nerves of Steel',
+    detail: 'House +16 starting shield in this show.',
+  });
+  assert.match(arenaCallingBoon('breeder', 0).detail, /Journeyman \(30 standing\).*8% max HP/);
+  assert.match(arenaCallingBoon('beastmaster', 29).detail, /max HP and attack/);
+  assert.equal(arenaCallingBoon('psychiatrist', 0).tier, 0);
+});
+
+test('arenaCallingOffer exposes boons on gate-locked and live offers and previews the pre-record tier', () => {
+  const locked = arenaCallingOffer(createInitialCampaign(PROFILE), 'breeder');
+  assert.equal(locked.trade.available, false);
+  assert.deepEqual(locked.boon, arenaCallingBoon('breeder', 0), 'the early gate return still carries the tier-0 boon');
+
+  const base: CampaignState = {
+    ...readyCampaign(),
+    slaves: [slave('show_slave', { health: 70 })],
+    arenaCallings: { slaver: { standing: 24, trades: 0, spectacles: 0 } },
+  };
+  const before = arenaCallingOffer(base, 'slaver');
+  assert.equal(before.spectacle.available, true);
+  assert.deepEqual(before.boon, arenaCallingBoon('slaver', 24));
+  assert.equal(before.boon.tier, 0);
+  const recorded = recordArenaCallingSpectacle(base, 'slaver');
+  assert.equal(recorded.ok, true, recorded.message);
+  const after = arenaCallingOffer(recorded.state, 'slaver');
+  assert.equal(arenaCallingProgressOf(recorded.state, 'slaver').standing, 36);
+  assert.deepEqual(after.boon, arenaCallingBoon('slaver', 36));
+  assert.equal(after.boon.tier, 1, 'the next offer previews the raised tier');
+  assert.equal(after.boon.label, 'Desperation of the Chain');
+});
+
+test('applyArenaCallingBoon modifies only living player units and never mutates its input', () => {
+  const makeCombat = () =>
+    ({
+      marker: 'preserved',
+      units: [
+        { id: 'hero', faction: 'player', hp: 100, maxHp: 100, attack: 20, shield: 0 },
+        { id: 'ally', faction: 'player', hp: 40, maxHp: 60, attack: 10, shield: 5 },
+        { id: 'dead', faction: 'player', hp: 0, maxHp: 50, attack: 30, shield: 3 },
+        { id: 'enemy', faction: 'enemy', hp: 100, maxHp: 100, attack: 20, shield: 0 },
+      ],
+    }) as unknown as CombatState;
+  const standing = (id: string, value: number): CampaignState => ({
+    ...readyCampaign(),
+    arenaCallings: {
+      [id as 'breeder']: { standing: value, trades: 0, spectacles: 0 },
+    },
+  });
+
+  for (const [id, value] of [
+    ['breeder', 0],
+    ['slaver', 29],
+    ['beastmaster', 12],
+    ['psychiatrist', 0],
+  ] as const) {
+    const combat = makeCombat();
+    const result = applyArenaCallingBoon(combat, standing(id, value), id);
+    assert.equal(result, combat, `${id} below Journeyman changes nothing`);
+  }
+
+  const combat = makeCombat();
+  const breeder = applyArenaCallingBoon(combat, standing('breeder', 60), 'breeder');
+  assert.equal((breeder as unknown as { marker: string }).marker, 'preserved');
+  assert.deepEqual(
+    breeder.units.map((u) => [u.id, u.hp, u.maxHp, u.attack, u.shield]),
+    [
+      ['hero', 116, 116, 20, 0],
+      ['ally', 50, 70, 10, 5],
+      ['dead', 0, 50, 30, 3],
+      ['enemy', 100, 100, 20, 0],
+    ]
+  );
+  assert.equal(combat.units[0].hp, 100, 'input units are not mutated');
+  assert.notEqual(breeder.units[0], combat.units[0]);
+  assert.equal(breeder.units[2], combat.units[2], 'untouched units keep identity');
+
+  const slaver = applyArenaCallingBoon(combat, standing('slaver', 60), 'slaver');
+  assert.deepEqual(
+    slaver.units.map((u) => [u.id, u.hp, u.maxHp, u.attack, u.shield]),
+    [
+      ['hero', 100, 100, 23, 0],
+      ['ally', 40, 60, 12, 5],
+      ['dead', 0, 50, 30, 3],
+      ['enemy', 100, 100, 20, 0],
+    ]
+  );
+  const beastmaster = applyArenaCallingBoon(combat, standing('beastmaster', 85), 'beastmaster');
+  assert.deepEqual(
+    [beastmaster.units[0].hp, beastmaster.units[0].maxHp, beastmaster.units[0].attack],
+    [124, 124, 25]
+  );
+  assert.equal(beastmaster.units[3].attack, 20);
+  const psychiatrist = applyArenaCallingBoon(combat, standing('psychiatrist', 30), 'psychiatrist');
+  assert.deepEqual(
+    psychiatrist.units.map((u) => [u.id, u.shield, u.hp, u.attack]),
+    [
+      ['hero', 8, 100, 20],
+      ['ally', 13, 40, 10],
+      ['dead', 3, 0, 30],
+      ['enemy', 0, 100, 20],
+    ]
+  );
+  const higherTier = applyArenaCallingBoon(combat, standing('breeder', 30), 'breeder');
+  assert.equal(higherTier.units[0].maxHp, 108, 'Journeyman tier is +8%');
+  const grand = applyArenaCallingBoon(combat, standing('breeder', 85), 'breeder');
+  assert.equal(grand.units[0].maxHp, 124, 'Grandmaster tier is +24%');
+});
+
+test('a corrupt or partial combat survives boon application without NaN', () => {
+  const combat = {
+    units: [{ id: 'odd', faction: 'player', hp: 10, maxHp: Number.NaN, attack: Number.NaN, shield: Number.NaN }],
+  } as unknown as CombatState;
+  const campaign: CampaignState = {
+    ...readyCampaign(),
+    arenaCallings: { psychiatrist: { standing: 30, trades: 0, spectacles: 0 } },
+  };
+  const treated = applyArenaCallingBoon(combat, campaign, 'psychiatrist');
+  assert.equal(treated.units[0].shield, 8);
+  const beast = applyArenaCallingBoon(combat, { ...campaign, arenaCallings: { breeder: { standing: 30, trades: 0, spectacles: 0 } } }, 'breeder');
+  assert.ok(Number.isFinite(beast.units[0].hp));
+  assert.ok(Number.isFinite(beast.units[0].maxHp));
+  assert.equal(beast.units[0].attack, Number.NaN, 'unrelated corrupt attack is not invented as a stat');
+  const slaver = applyArenaCallingBoon(
+    combat,
+    { ...campaign, arenaCallings: { slaver: { standing: 30, trades: 0, spectacles: 0 } } },
+    'slaver'
+  );
+  assert.equal(slaver.units[0].attack, 0, 'the targeted attack stat is sanitised even when its bonus is zero');
+  assert.ok(Number.isFinite(slaver.units[0].attack));
 });
 
 test('an unready campaign sees every trade and spectacle locked by the arena gate', () => {
@@ -316,4 +525,180 @@ test('standing is capped and cycle comparisons tolerate corrupt cycle numbers', 
   assert.equal(traded.ok, true, traded.message);
   assert.equal(arenaCallingProgressOf(traded.state, 'breeder').standing, ARENA_CALLING_STANDING_MAX);
   assert.equal(traded.state.dinarii, 1000 + arenaCallingTradePayout(20 + beastPower(base.pets[0]), 100));
+});
+
+test('Executioner: deterrence fee counts prisoners without consuming them, and the spectacle uses the rooster-farce precedence', () => {
+  const base: CampaignState = {
+    ...readyCampaign(),
+    prisoners: [prisoner('p1'), prisoner('p2'), prisoner('p3')],
+  };
+  const offer = arenaCallingOffer(base, 'executioner');
+  assert.equal(offer.definition.officeId, 'executioner');
+  assert.equal(offer.trade.available, true);
+  assert.equal(offer.trade.title, 'Deterrence Fee');
+  assert.equal(offer.trade.assetId, 'p1');
+  assert.equal(offer.trade.payout, 25 + 5 * 3);
+  assert.equal(offer.spectacle.available, true);
+  assert.equal(offer.spectacle.title, 'Supplicium Gallinaceum');
+  assert.equal(offer.spectacle.assetId, 'p1');
+  const traded = performArenaCallingTrade(base, 'executioner');
+  assert.equal(traded.ok, true, traded.message);
+  assert.equal(traded.state.dinarii, base.dinarii + 40);
+  assert.equal(traded.state.prisoners.length, 3, 'the condemned are not consumed by the fee');
+  assert.equal(arenaCallingProgressOf(traded.state, 'executioner').standing, 8);
+
+  const withInmate: CampaignState = { ...base, asylumInmates: [inmate('first_insane')] };
+  assert.equal(
+    arenaCallingOffer(withInmate, 'executioner').spectacle.assetId,
+    'first_insane',
+    'the rooster show keeps launchSpectatorBout’s asylum-inmate precedence'
+  );
+  assert.equal(arenaCallingOffer({ ...base, prisoners: [] }, 'executioner').trade.available, false);
+  assert.equal(arenaCallingOffer({ ...base, prisoners: [] }, 'executioner').spectacle.available, false);
+});
+
+test('Eugenicist: pedigree assay picks the highest-tier living slave, keeps it, and stages Ludi Monstrorum', () => {
+  const base: CampaignState = {
+    ...readyCampaign(),
+    slaves: [
+      slave('raw', { health: 80, geneticTier: 0, workRate: 20 }),
+      slave('spliced', { health: 90, geneticTier: 2, workRate: 50 }),
+      slave('spliced_worker', { health: 95, geneticTier: 1, workRate: 100 }),
+      slave('dead_spliced', { health: 0, geneticTier: 3, workRate: 90 }),
+    ],
+  };
+  const offer = arenaCallingOffer(base, 'eugenicist');
+  assert.equal(offer.definition.officeId, 'eugenicist');
+  assert.equal(offer.trade.available, true);
+  assert.equal(offer.trade.title, 'Pedigree Assay');
+  assert.equal(offer.trade.assetId, 'spliced', 'highest genetic tier wins among living slaves; dead stock is ignored');
+  assert.equal(offer.trade.payout, 20 + 10 * 2 + Math.floor(50 / 10));
+  assert.equal(offer.spectacle.available, true);
+  assert.equal(offer.spectacle.title, 'Ludi Monstrorum');
+  assert.equal(offer.spectacle.assetId, 'spliced', 'first living tier-2+ spliced slave is shown');
+  const traded = performArenaCallingTrade(base, 'eugenicist');
+  assert.equal(traded.ok, true, traded.message);
+  assert.equal(traded.state.slaves.length, 4, 'the assayed slave stays on the roster');
+  assert.equal(traded.state.dinarii, base.dinarii + offer.trade.payout!);
+  assert.equal(arenaCallingProgressOf(traded.state, 'eugenicist').standing, 8);
+  const recorded = recordArenaCallingSpectacle(base, 'eugenicist');
+  assert.equal(recorded.ok, true, recorded.message);
+  assert.equal(arenaCallingProgressOf(recorded.state, 'eugenicist').spectacles, 1);
+  assert.equal(arenaCallingOffer({ ...base, slaves: [base.slaves[0]] }, 'eugenicist').spectacle.available, false);
+});
+
+test('Chemist: tincture batch spends exactly 20 energy, keeps prisoners, and stages Ludi Captivorum', () => {
+  const base: CampaignState = {
+    ...readyCampaign(),
+    energyStockpile: 50,
+    prisoners: [prisoner('p1'), prisoner('p2')],
+  };
+  const offer = arenaCallingOffer(base, 'chemist');
+  assert.equal(offer.definition.officeId, 'chemist');
+  assert.equal(offer.trade.available, true);
+  assert.equal(offer.trade.title, 'Tincture Batch');
+  assert.equal(offer.trade.assetId, undefined);
+  assert.equal(offer.trade.payout, 35);
+  assert.equal(offer.spectacle.available, true);
+  assert.equal(offer.spectacle.title, 'Ludi Captivorum');
+  assert.equal(offer.spectacle.assetId, 'p1');
+  const traded = performArenaCallingTrade(base, 'chemist');
+  assert.equal(traded.ok, true, traded.message);
+  assert.equal(traded.state.energyStockpile, 30);
+  assert.equal(traded.state.dinarii, base.dinarii + 35);
+  assert.equal(traded.state.prisoners.length, 2, 'the dosed captive is not consumed by the trade');
+  assert.equal(arenaCallingProgressOf(traded.state, 'chemist').standing, 8);
+  assert.equal(arenaCallingOffer({ ...base, energyStockpile: 19 }, 'chemist').trade.available, false);
+  assert.equal(arenaCallingOffer({ ...base, energyStockpile: 19 }, 'chemist').trade.reason, '20 energy is needed for the alembic.');
+  assert.equal(arenaCallingOffer({ ...base, prisoners: [] }, 'chemist').spectacle.available, false);
+  const fraction = performArenaCallingTrade({ ...base, energyStockpile: 25.5 }, 'chemist');
+  assert.equal(fraction.ok, true, fraction.message);
+  assert.equal(fraction.state.energyStockpile, 5.5, 'fractional energy is burned exactly, not floored first');
+});
+
+test('Libitinarius: funeral rites count the waiting dead without consuming them, and Ludi Asyli uses the first inmate', () => {
+  const base: CampaignState = {
+    ...readyCampaign(),
+    remains: [remains('r1'), remains('r2')],
+    asylumInmates: [inmate('first_insane'), inmate('second_insane')],
+  };
+  const offer = arenaCallingOffer(base, 'libitinarius');
+  assert.equal(offer.definition.officeId, 'libitinarius');
+  assert.equal(offer.trade.available, true);
+  assert.equal(offer.trade.title, 'Funeral Rites');
+  assert.equal(offer.trade.assetId, 'r1');
+  assert.equal(offer.trade.payout, 30 + 5 * 2);
+  assert.equal(offer.spectacle.available, true);
+  assert.equal(offer.spectacle.title, 'Ludi Asyli');
+  assert.equal(offer.spectacle.assetId, 'first_insane');
+  const traded = performArenaCallingTrade(base, 'libitinarius');
+  assert.equal(traded.ok, true, traded.message);
+  assert.equal(traded.state.remains?.length, 2, 'reading the rites does not consume the bodies');
+  assert.equal(traded.state.dinarii, base.dinarii + 40);
+  assert.equal(arenaCallingProgressOf(traded.state, 'libitinarius').standing, 8);
+  assert.equal(arenaCallingOffer({ ...base, remains: [] }, 'libitinarius').trade.available, false);
+  assert.equal(arenaCallingOffer({ ...base, asylumInmates: [] }, 'libitinarius').spectacle.available, false);
+});
+
+test('office boons add their new debuffs and hybrid buffs to the right side', () => {
+  const combat = {
+    marker: 'kept',
+    units: [
+      { id: 'hero', faction: 'player', hp: 100, maxHp: 100, attack: 20, shield: 0 },
+      { id: 'ally', faction: 'player', hp: 50, maxHp: 50, attack: 10, shield: 4 },
+      { id: 'enemy', faction: 'enemy', hp: 100, maxHp: 100, attack: 20, shield: 3 },
+      { id: 'enemy_frail', faction: 'enemy', hp: 30, maxHp: 100, attack: 20, shield: 0 },
+      { id: 'enemy_dead', faction: 'enemy', hp: 0, maxHp: 100, attack: 20, shield: 0 },
+    ],
+  } as unknown as CombatState;
+  const at = (id: 'executioner' | 'eugenicist' | 'chemist' | 'libitinarius', standing: number): CampaignState => ({
+    ...readyCampaign(),
+    arenaCallings: { [id]: { standing, trades: 0, spectacles: 0 } },
+  });
+
+  const exec = applyArenaCallingBoon(combat, at('executioner', 60), 'executioner');
+  assert.deepEqual(
+    exec.units.map((u) => [u.id, u.attack, u.maxHp, u.hp, u.shield]),
+    [
+      ['hero', 20, 100, 100, 0],
+      ['ally', 10, 50, 50, 4],
+      ['enemy', 17, 100, 100, 3],
+      ['enemy_frail', 17, 100, 30, 0],
+      ['enemy_dead', 20, 100, 0, 0],
+    ]
+  );
+  const eug = applyArenaCallingBoon(combat, at('eugenicist', 85), 'eugenicist');
+  assert.deepEqual(
+    eug.units.map((u) => [u.id, u.attack, u.maxHp, u.hp, u.shield]),
+    [
+      ['hero', 20, 124, 124, 24],
+      ['ally', 10, 62, 62, 28],
+      ['enemy', 20, 100, 100, 3],
+      ['enemy_frail', 20, 100, 30, 0],
+      ['enemy_dead', 20, 100, 0, 0],
+    ]
+  );
+  const chem = applyArenaCallingBoon(combat, at('chemist', 30), 'chemist');
+  assert.deepEqual(
+    chem.units.map((u) => [u.id, u.attack, u.maxHp, u.hp, u.shield]),
+    [
+      ['hero', 22, 100, 100, 8],
+      ['ally', 11, 50, 50, 12],
+      ['enemy', 20, 100, 100, 3],
+      ['enemy_frail', 20, 100, 30, 0],
+      ['enemy_dead', 20, 100, 0, 0],
+    ]
+  );
+  const lib = applyArenaCallingBoon(combat, at('libitinarius', 60), 'libitinarius');
+  assert.deepEqual(
+    lib.units.map((u) => [u.id, u.attack, u.maxHp, u.hp, u.shield]),
+    [
+      ['hero', 20, 100, 100, 0],
+      ['ally', 10, 50, 50, 4],
+      ['enemy', 20, 84, 84, 3],
+      ['enemy_frail', 20, 84, 30, 0],
+      ['enemy_dead', 20, 100, 0, 0],
+    ]
+  );
+  assert.equal((combat.units[2] as { attack: number }).attack, 20, 'input remains untouched');
 });

@@ -239,6 +239,7 @@ import { declareAtlantisReligion, declareImperatorGod, proclaimDivus } from './g
 import { disposeRemains, disposeAllRemains } from './game/undertakerEngine';
 import { takeUpWarProfession } from './game/warProfessionEngine';
 import {
+  applyArenaCallingBoon,
   arenaCallingOffer,
   performArenaCallingTrade,
   recordArenaCallingSpectacle,
@@ -1032,7 +1033,10 @@ export default function App() {
   }, [campaign, demoActive, showToast]);
 
   const launchSpectatorBout = useCallback(
-    (category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle' | 'monstrum_match') => {
+    (
+      category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle' | 'monstrum_match',
+      calling?: ArenaCallingId
+    ) => {
       if (!demoActive) {
         const gate = canLaunchCombatMission(campaign, 'gladiator_games');
         if (!gate.allowed) {
@@ -1102,10 +1106,11 @@ export default function App() {
           : undefined;
       const nation = campaign.nations[0];
       audioEngine.playSealStamp();
-      const encounter = createCombatEncounter(nation, 'gladiator_games', campaign, {
+      let encounter = createCombatEncounter(nation, 'gladiator_games', campaign, {
         spectator: true,
         spectatorBout: { category, fighter, victim },
       });
+      if (calling) encounter = applyArenaCallingBoon(encounter, campaign, calling);
       setBoutEvents([]);
       setSpectacleLedger([]);
       try {
@@ -1123,7 +1128,11 @@ export default function App() {
   );
 
   const launchOwnFighterBout = useCallback(
-    (category: 'beast_venatio' | 'child_ludus' | 'spouse_arena' | 'slave_ludus', fighterId?: string) => {
+    (
+      category: 'beast_venatio' | 'child_ludus' | 'spouse_arena' | 'slave_ludus',
+      fighterId?: string,
+      calling?: ArenaCallingId
+    ) => {
       if (!demoActive) {
         const gate = canLaunchCombatMission(campaign, 'gladiator_games');
         if (!gate.allowed) {
@@ -1158,10 +1167,11 @@ export default function App() {
       }
       const nation = campaign.nations[0];
       audioEngine.playSealStamp();
-      const encounter = createCombatEncounter(nation, 'gladiator_games', campaign, {
+      let encounter = createCombatEncounter(nation, 'gladiator_games', campaign, {
         spectator: true,
         spectatorBout: { category, fighter },
       });
+      if (calling) encounter = applyArenaCallingBoon(encounter, campaign, calling);
       setBoutEvents([]);
       setSpectacleLedger([]);
       try {
@@ -1178,7 +1188,7 @@ export default function App() {
     [campaign, demoActive, showToast]
   );
 
-  /** Wave 12 — the four arena callings: one trade deal and one spectacle per cycle. */
+  /** Wave 12–14 — the arena callings: one trade deal and one spectacle per cycle. */
   const tradeArenaCalling = useCallback(
     (id: ArenaCallingId) => {
       const res = performArenaCallingTrade(campaign, id);
@@ -1200,11 +1210,15 @@ export default function App() {
         return;
       }
       let launched = false;
-      if (id === 'breeder') launched = launchSpectatorBout('monstrum_match');
-      else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli');
-      else if (id === 'beastmaster') launched = launchOwnFighterBout('beast_venatio');
+      if (id === 'breeder') launched = launchSpectatorBout('monstrum_match', id);
+      else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli', id);
+      else if (id === 'executioner') launched = launchSpectatorBout('poultry_spectacle', id);
+      else if (id === 'eugenicist') launched = launchSpectatorBout('monstrum_match', id);
+      else if (id === 'chemist') launched = launchSpectatorBout('captivi_arena', id);
+      else if (id === 'libitinarius') launched = launchSpectatorBout('ludi_asyli', id);
+      else if (id === 'beastmaster') launched = launchOwnFighterBout('beast_venatio', undefined, id);
       else if (id === 'slaver' && offer.spectacle.assetId) {
-        launched = launchOwnFighterBout('slave_ludus', offer.spectacle.assetId);
+        launched = launchOwnFighterBout('slave_ludus', offer.spectacle.assetId, id);
       }
       if (!launched) return;
       const recorded = recordArenaCallingSpectacle(campaign, id);

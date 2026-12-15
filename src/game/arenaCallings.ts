@@ -1,6 +1,7 @@
 /**
- * The Four Callings of the Ludus (Wave 12) — Breeder, Slaver, Beastmaster and
- * Psychiatrist. Each calling keeps one trade deal and one signature arena
+ * The Callings of the Ludus — Breeder, Slaver, Beastmaster, Psychiatrist and
+ * the four Doctrinal Office callings (Executioner, Eugenicist, Chemist,
+ * Libitinarius). Each calling keeps one trade deal and one signature arena
  * spectacle per cycle. Trades build standing (0–100), which raises the rank
  * and swells trade payouts; the spectacles are the real arena shows, staged
  * through the existing launch paths with the calling's chosen stock.
@@ -11,6 +12,8 @@ import type {
   ArenaCallingsState,
   BeastCompanion,
   CampaignState,
+  CombatState,
+  DoctrinalOfficeId,
   Slave,
 } from './types';
 import { canUseStageGatedFeature } from './actionGating';
@@ -23,6 +26,10 @@ export const ARENA_CALLING_IDS: readonly ArenaCallingId[] = [
   'slaver',
   'beastmaster',
   'psychiatrist',
+  'executioner',
+  'eugenicist',
+  'chemist',
+  'libitinarius',
 ];
 
 export const ARENA_CALLING_STANDING_PER_TRADE = 8;
@@ -33,6 +40,20 @@ export const ARENA_CALLING_TRADE_BONUS_DIVISOR = 200;
 export const ARENA_CALLING_BREEDER_STUD_BASE = 20;
 export const ARENA_CALLING_PSYCH_BASE = 25;
 export const ARENA_CALLING_PSYCH_HEAL = 12;
+export const ARENA_CALLING_EXECUTIONER_BASE = 25;
+export const ARENA_CALLING_EXECUTIONER_PER_PRISONER = 5;
+export const ARENA_CALLING_EXECUTIONER_MAX_PRISONERS = 10;
+export const ARENA_CALLING_EUGENICIST_BASE = 20;
+export const ARENA_CALLING_EUGENICIST_PER_TIER = 10;
+export const ARENA_CALLING_CHEMIST_BASE = 35;
+export const ARENA_CALLING_CHEMIST_ENERGY = 20;
+export const ARENA_CALLING_LIBITINARIUS_BASE = 30;
+export const ARENA_CALLING_LIBITINARIUS_PER_REMAIN = 5;
+export const ARENA_CALLING_LIBITINARIUS_MAX_REMAINS = 6;
+/** Calling-rank boon scaling: +8% HP/attack per rank tier. */
+export const ARENA_CALLING_BOON_PER_TIER = 0.08;
+/** Psychiatrist rank boon: +8 starting shield per rank tier. */
+export const ARENA_CALLING_PSYCH_SHIELD_PER_TIER = 8;
 
 /** Existing arena-card purses for each calling's spectacle (mirrors BOUT_PURSES). */
 export const ARENA_CALLING_SPECTACLE_PURSE: Record<ArenaCallingId, number> = {
@@ -40,6 +61,10 @@ export const ARENA_CALLING_SPECTACLE_PURSE: Record<ArenaCallingId, number> = {
   slaver: 80,
   beastmaster: 140,
   psychiatrist: 110,
+  executioner: 120,
+  eugenicist: 180,
+  chemist: 200,
+  libitinarius: 110,
 };
 
 export const ARENA_CALLING_RANKS = [
@@ -48,6 +73,65 @@ export const ARENA_CALLING_RANKS = [
   { min: 60, label: 'Master' },
   { min: 85, label: 'Grandmaster' },
 ] as const;
+
+export type ArenaCallingBoonTier = 0 | 1 | 2 | 3;
+
+export interface ArenaCallingBoon {
+  tier: ArenaCallingBoonTier;
+  label: string;
+  detail: string;
+}
+
+const ARENA_CALLING_BOON_LABELS: Record<ArenaCallingId, string> = {
+  breeder: 'Bloodline Pride',
+  slaver: 'Desperation of the Chain',
+  beastmaster: 'Pack Fury',
+  psychiatrist: 'Nerves of Steel',
+  executioner: 'Deterrence',
+  eugenicist: 'Selective Perfection',
+  chemist: 'Adrenal Fire',
+  libitinarius: 'Grave Tithe',
+};
+
+/** Tier thresholds mirror the rank ladder: Journeyman 30, Master 60, Grandmaster 85. */
+export function arenaCallingBoonTier(standing: number): ArenaCallingBoonTier {
+  const safe = clamp(Number.isFinite(standing) ? standing : 0, 0, ARENA_CALLING_STANDING_MAX);
+  if (safe >= 85) return 3;
+  if (safe >= 60) return 2;
+  if (safe >= 30) return 1;
+  return 0;
+}
+
+/** Human-readable boon for a calling at a given standing (always includes the unlock hint at tier 0). */
+export function arenaCallingBoon(id: ArenaCallingId, standing: number): ArenaCallingBoon {
+  const tier = arenaCallingBoonTier(standing);
+  const label = ARENA_CALLING_BOON_LABELS[id] ?? ARENA_CALLING_BOON_LABELS.breeder;
+  const percent = Math.round(ARENA_CALLING_BOON_PER_TIER * tier * 100);
+  const shield = ARENA_CALLING_PSYCH_SHIELD_PER_TIER * tier;
+  if (tier === 0) {
+    const hint: Record<ArenaCallingId, string> = {
+      breeder: 'house +8% max HP',
+      slaver: 'house +8% attack',
+      beastmaster: 'house +8% max HP and attack',
+      psychiatrist: 'house +8 starting shield',
+      executioner: 'enemy −8% attack',
+      eugenicist: 'house +8% max HP and +8 starting shield',
+      chemist: 'house +8% attack and +8 starting shield',
+      libitinarius: 'enemy −8% max HP',
+    };
+    return { tier, label, detail: `Unlocks at Journeyman (30 standing): ${hint[id] ?? hint.breeder}.` };
+  }
+  let detail: string;
+  if (id === 'breeder') detail = `House +${percent}% max HP in this show.`;
+  else if (id === 'slaver') detail = `House +${percent}% attack in this show.`;
+  else if (id === 'beastmaster') detail = `House +${percent}% max HP and attack in this show.`;
+  else if (id === 'psychiatrist') detail = `House +${shield} starting shield in this show.`;
+  else if (id === 'executioner') detail = `Enemy −${percent}% attack in this show.`;
+  else if (id === 'eugenicist') detail = `House +${percent}% max HP and +${shield} starting shield in this show.`;
+  else if (id === 'chemist') detail = `House +${percent}% attack and +${shield} starting shield in this show.`;
+  else detail = `Enemy −${percent}% max HP in this show.`;
+  return { tier, label, detail };
+}
 
 export interface ArenaCallingDef {
   id: ArenaCallingId;
@@ -58,6 +142,8 @@ export interface ArenaCallingDef {
   spectacleName: string;
   tradeRequirement: string;
   spectacleRequirement: string;
+  /** Present when this calling is a Doctrinal Office (all relevant offices are callings). */
+  officeId?: DoctrinalOfficeId;
 }
 
 export const ARENA_CALLINGS: readonly ArenaCallingDef[] = [
@@ -100,6 +186,51 @@ export const ARENA_CALLINGS: readonly ArenaCallingDef[] = [
     spectacleName: 'Ludi Asyli',
     tradeRequirement: 'An asylum inmate is needed for a consultation.',
     spectacleRequirement: 'An asylum inmate is needed for the Asylum Games.',
+    officeId: 'psychiatrist',
+  },
+  {
+    id: 'executioner',
+    name: 'Executioner',
+    latin: 'Carnifex Imperii',
+    blurb: 'Turns the condemned into public examples and the amphitheatre into a warning.',
+    tradeName: 'Deterrence Fee',
+    spectacleName: 'Supplicium Gallinaceum',
+    tradeRequirement: 'A war captive under your seal is needed.',
+    spectacleRequirement: 'Someone condemned — an asylum inmate, captive or Unterkind — is needed.',
+    officeId: 'executioner',
+  },
+  {
+    id: 'eugenicist',
+    name: 'Eugenicist',
+    latin: 'Magister Generis',
+    blurb: 'Reads the bloodline, grades the stock and refines the chosen for the sand.',
+    tradeName: 'Pedigree Assay',
+    spectacleName: 'Ludi Monstrorum',
+    tradeRequirement: 'A living slave is needed for the pedigree assay.',
+    spectacleRequirement: 'A living tier-2+ spliced slave is needed.',
+    officeId: 'eugenicist',
+  },
+  {
+    id: 'chemist',
+    name: 'Chemist',
+    latin: 'Magister Chemiae',
+    blurb: 'Sells the tincture that steadies a hand or lights a fire under the condemned.',
+    tradeName: 'Tincture Batch',
+    spectacleName: 'Ludi Captivorum',
+    tradeRequirement: '20 energy is needed for the alembic.',
+    spectacleRequirement: 'A war captive is needed for the dosed games.',
+    officeId: 'chemist',
+  },
+  {
+    id: 'libitinarius',
+    name: 'Libitinarius',
+    latin: 'Undertaker of the Marble',
+    blurb: 'Reads the last rites for the fallen and takes the grave’s due before the sand drinks.',
+    tradeName: 'Funeral Rites',
+    spectacleName: 'Ludi Asyli',
+    tradeRequirement: 'A body awaiting the rites is needed.',
+    spectacleRequirement: 'An asylum inmate is needed for the Asylum Games.',
+    officeId: 'libitinarius',
   },
 ];
 
@@ -128,6 +259,8 @@ export interface ArenaCallingOffer {
   progress: ArenaCallingProgress;
   rank: string;
   nextRankAt: number | null;
+  /** Rank privilege applied only when this calling stages its own spectacle. */
+  boon: ArenaCallingBoon;
   trade: ArenaCallingTradeOffer;
   spectacle: ArenaCallingSpectacleOffer;
 }
@@ -214,6 +347,72 @@ export function arenaCallingTradePayout(base: number, standing: number): number 
   return Math.round(safeBase * (1 + safeStanding / ARENA_CALLING_TRADE_BONUS_DIVISOR));
 }
 
+function finiteNonNegative(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0;
+}
+
+/**
+ * Apply the calling's rank boon to a battle before the arena show starts.
+ * Player buffs touch living player-faction units; the two office debuffs
+ * (Executioner attack, Libitinarius max HP) touch living enemy units. Dead
+ * units and the untargeted side survive unchanged. Never mutates the input.
+ */
+export function applyArenaCallingBoon(
+  combat: CombatState,
+  campaign: CampaignState,
+  id: ArenaCallingId
+): CombatState {
+  const progress = arenaCallingProgressOf(campaign, id);
+  const tier = arenaCallingBoonTier(progress.standing);
+  if (tier <= 0 || !combat || !Array.isArray(combat.units) || combat.units.length === 0) {
+    return combat;
+  }
+  const rate = ARENA_CALLING_BOON_PER_TIER * tier;
+  const playerHp = id === 'breeder' || id === 'beastmaster' || id === 'eugenicist';
+  const playerAttack = id === 'slaver' || id === 'beastmaster' || id === 'chemist';
+  const playerShield =
+    id === 'psychiatrist' || id === 'eugenicist' || id === 'chemist';
+  const enemyAttackPenalty = id === 'executioner';
+  const enemyMaxHpPenalty = id === 'libitinarius';
+  let changed = false;
+  const units = combat.units.map((unit) => {
+    if (!unit || (unit.faction !== 'player' && unit.faction !== 'enemy')) return unit;
+    const hp = finiteNonNegative(unit.hp);
+    if (hp <= 0) return unit;
+    if (unit.faction === 'enemy') {
+      let next = unit;
+      if (enemyAttackPenalty) {
+        const attack = finiteNonNegative(unit.attack);
+        next = { ...next, attack: Math.max(0, attack - Math.round(attack * rate)) };
+      }
+      if (enemyMaxHpPenalty) {
+        const maxHp = Math.max(finiteNonNegative(unit.maxHp), hp);
+        const reducedMax = Math.max(0, maxHp - Math.round(maxHp * rate));
+        next = { ...next, maxHp: reducedMax, hp: Math.min(hp, reducedMax) };
+      }
+      if (next !== unit) changed = true;
+      return next;
+    }
+    let next = unit;
+    if (playerHp) {
+      const maxHp = Math.max(finiteNonNegative(unit.maxHp), hp);
+      const bonus = Math.round(maxHp * rate);
+      next = { ...next, maxHp: maxHp + bonus, hp: Math.min(maxHp + bonus, hp + bonus) };
+    }
+    if (playerAttack) {
+      const attack = finiteNonNegative(next.attack);
+      next = { ...next, attack: attack + Math.round(attack * rate) };
+    }
+    if (playerShield) {
+      const shield = finiteNonNegative(next.shield) + ARENA_CALLING_PSYCH_SHIELD_PER_TIER * tier;
+      next = { ...next, shield };
+    }
+    if (next !== unit) changed = true;
+    return next;
+  });
+  return changed ? { ...combat, units } : combat;
+}
+
 function guildSlavePrice(slave: Slave, standing: number): number {
   const base = slaveValue(slave);
   const withBonus = base + Math.round((base * clamp(standing, 0, 100)) / 200);
@@ -279,6 +478,42 @@ function eligibleAsylumInmate(campaign: CampaignState): CampaignState['asylumInm
   return safeList(campaign.asylumInmates)[0];
 }
 
+function eligibleExecutionerPrisoner(campaign: CampaignState) {
+  return safeList(campaign.prisoners)[0];
+}
+
+function eligibleEugenicistSlave(campaign: CampaignState): Slave | undefined {
+  return safeList(campaign.slaves)
+    .filter((s) => s && s.health > 0)
+    .slice()
+    .sort(
+      (a, b) =>
+        (b.geneticTier ?? 0) - (a.geneticTier ?? 0) ||
+        finiteNonNegative(b.workRate) - finiteNonNegative(a.workRate) ||
+        a.id.localeCompare(b.id)
+    )[0];
+}
+
+function availableChemistEnergy(campaign: CampaignState): number {
+  const raw = campaign.energyStockpile;
+  // Energy can legitimately be fractional (hoard decay); qualify and deduct in
+  // the same units so a batch burns exactly 20, never a rounded 20.5.
+  return Number.isFinite(raw) ? Math.max(0, raw as number) : 0;
+}
+
+function eligibleLibitinariusRemains(campaign: CampaignState) {
+  return safeList(campaign.remains)[0];
+}
+
+/** Exactly the precedence launchSpectatorBout('poultry_spectacle') uses. */
+function eligibleRoosterCondemned(campaign: CampaignState): { id: string; name: string } | undefined {
+  const inmate = safeList(campaign.asylumInmates)[0];
+  if (inmate) return inmate;
+  const prisoner = safeList(campaign.prisoners)[0];
+  if (prisoner) return prisoner;
+  return safeList(campaign.unterkind)[0];
+}
+
 /**
  * Full, side-effect-free preview for one calling: rank, current progress, and
  * whether its trade and spectacle are available this cycle (and with which
@@ -288,6 +523,7 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
   const definition = ARENA_CALLINGS.find((c) => c.id === id) ?? ARENA_CALLINGS[0];
   const progress = arenaCallingProgressOf(campaign, id);
   const rank = arenaCallingRank(progress.standing);
+  const boon = arenaCallingBoon(id, progress.standing);
   const cycle = effectiveCycle(campaign);
   const gate = canUseStageGatedFeature(campaign, 'polity_arena');
   const tradeTitle = definition.tradeName;
@@ -299,7 +535,7 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
   if (!gate.allowed) {
     trade = { available: false, reason: gate.reason, title: tradeTitle, detail: gate.reason };
     spectacle = { available: false, reason: gate.reason, title: spectacleTitle, detail: gate.reason };
-    return { id, definition, progress, rank: rank.label, nextRankAt: rank.nextAt, trade, spectacle };
+    return { id, definition, progress, rank: rank.label, nextRankAt: rank.nextAt, boon, trade, spectacle };
   }
 
   const tradedThisCycle = progress.lastTradeCycle === cycle;
@@ -361,7 +597,7 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
         detail: `Auction ${slave.name}; the slave leaves your roster.`,
       };
     }
-  } else {
+  } else if (id === 'psychiatrist') {
     const patient = eligiblePatient(campaign);
     if (!patient) {
       trade = { available: false, reason: definition.tradeRequirement, title: tradeTitle, detail: definition.tradeRequirement };
@@ -377,6 +613,78 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
           progress.standing
         ),
         detail: `Treat ${patient.name}: psyche +${ARENA_CALLING_PSYCH_HEAL}, consulting fee paid by the asylum.`,
+      };
+    }
+  } else if (id === 'executioner') {
+    const prisoner = eligibleExecutionerPrisoner(campaign);
+    if (!prisoner) {
+      trade = { available: false, reason: definition.tradeRequirement, title: tradeTitle, detail: definition.tradeRequirement };
+    } else {
+      const counted = Math.min(safeList(campaign.prisoners).length, ARENA_CALLING_EXECUTIONER_MAX_PRISONERS);
+      trade = {
+        available: true,
+        reason: '',
+        title: tradeTitle,
+        assetId: prisoner.id,
+        assetName: prisoner.name,
+        payout: arenaCallingTradePayout(
+          ARENA_CALLING_EXECUTIONER_BASE + ARENA_CALLING_EXECUTIONER_PER_PRISONER * counted,
+          progress.standing
+        ),
+        detail: `Sell the deterrence of ${prisoner.name} and the condemned under your seal (${counted} counted); no prisoner is consumed.`,
+      };
+    }
+  } else if (id === 'eugenicist') {
+    const slave = eligibleEugenicistSlave(campaign);
+    if (!slave) {
+      trade = { available: false, reason: definition.tradeRequirement, title: tradeTitle, detail: definition.tradeRequirement };
+    } else {
+      const geneticTier = Math.max(0, Math.floor(slave.geneticTier ?? 0));
+      trade = {
+        available: true,
+        reason: '',
+        title: tradeTitle,
+        assetId: slave.id,
+        assetName: slave.name,
+        payout: arenaCallingTradePayout(
+          ARENA_CALLING_EUGENICIST_BASE +
+            ARENA_CALLING_EUGENICIST_PER_TIER * geneticTier +
+            Math.floor(finiteNonNegative(slave.workRate) / 10),
+          progress.standing
+        ),
+        detail: `Assay ${slave.name}'s pedigree (genetic tier ${geneticTier}); the slave stays on your roster.`,
+      };
+    }
+  } else if (id === 'chemist') {
+    const energy = availableChemistEnergy(campaign);
+    if (energy < ARENA_CALLING_CHEMIST_ENERGY) {
+      trade = { available: false, reason: definition.tradeRequirement, title: tradeTitle, detail: definition.tradeRequirement };
+    } else {
+      trade = {
+        available: true,
+        reason: '',
+        title: tradeTitle,
+        payout: arenaCallingTradePayout(ARENA_CALLING_CHEMIST_BASE, progress.standing),
+        detail: `Distil a tincture batch from ${ARENA_CALLING_CHEMIST_ENERGY} energy; the energy is consumed.`,
+      };
+    }
+  } else {
+    const remains = eligibleLibitinariusRemains(campaign);
+    if (!remains) {
+      trade = { available: false, reason: definition.tradeRequirement, title: tradeTitle, detail: definition.tradeRequirement };
+    } else {
+      const counted = Math.min(safeList(campaign.remains).length, ARENA_CALLING_LIBITINARIUS_MAX_REMAINS);
+      trade = {
+        available: true,
+        reason: '',
+        title: tradeTitle,
+        assetId: remains.id,
+        assetName: remains.name,
+        payout: arenaCallingTradePayout(
+          ARENA_CALLING_LIBITINARIUS_BASE + ARENA_CALLING_LIBITINARIUS_PER_REMAIN * counted,
+          progress.standing
+        ),
+        detail: `Read the last rites over ${remains.name} and the unquiet dead (${counted} counted); the bodies remain yours to bury.`,
       };
     }
   }
@@ -424,7 +732,7 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
           detail: `Loose ${beast.name} on the sand in the Beast Hunt.`,
         }
       : { available: false, reason: definition.spectacleRequirement, title: spectacleTitle, detail: definition.spectacleRequirement };
-  } else {
+  } else if (id === 'psychiatrist') {
     const inmate = eligibleAsylumInmate(campaign);
     spectacle = inmate
       ? {
@@ -436,9 +744,57 @@ export function arenaCallingOffer(campaign: CampaignState, id: ArenaCallingId): 
           detail: `Lead ${inmate.name} out for the Ludi Asyli.`,
         }
       : { available: false, reason: definition.spectacleRequirement, title: spectacleTitle, detail: definition.spectacleRequirement };
+  } else if (id === 'executioner') {
+    const condemned = eligibleRoosterCondemned(campaign);
+    spectacle = condemned
+      ? {
+          available: true,
+          reason: '',
+          title: spectacleTitle,
+          assetId: condemned.id,
+          assetName: condemned.name,
+          detail: `Hand ${condemned.name} to the roosters in the Supplicium Gallinaceum.`,
+        }
+      : { available: false, reason: definition.spectacleRequirement, title: spectacleTitle, detail: definition.spectacleRequirement };
+  } else if (id === 'eugenicist') {
+    const slave = eligibleSplicedSlave(campaign);
+    spectacle = slave
+      ? {
+          available: true,
+          reason: '',
+          title: spectacleTitle,
+          assetId: slave.id,
+          assetName: slave.name,
+          detail: `Present ${slave.name} in the Ludi Monstrorum as the Eugenicist's perfected specimen.`,
+        }
+      : { available: false, reason: definition.spectacleRequirement, title: spectacleTitle, detail: definition.spectacleRequirement };
+  } else if (id === 'chemist') {
+    const prisoner = eligibleExecutionerPrisoner(campaign);
+    spectacle = prisoner
+      ? {
+          available: true,
+          reason: '',
+          title: spectacleTitle,
+          assetId: prisoner.id,
+          assetName: prisoner.name,
+          detail: `Dose ${prisoner.name} and send them into the Ludi Captivorum.`,
+        }
+      : { available: false, reason: definition.spectacleRequirement, title: spectacleTitle, detail: definition.spectacleRequirement };
+  } else {
+    const inmate = eligibleAsylumInmate(campaign);
+    spectacle = inmate
+      ? {
+          available: true,
+          reason: '',
+          title: spectacleTitle,
+          assetId: inmate.id,
+          assetName: inmate.name,
+          detail: `Lead ${inmate.name} out for the Ludi Asyli with the Libitinarius at the graveside.`,
+        }
+      : { available: false, reason: definition.spectacleRequirement, title: spectacleTitle, detail: definition.spectacleRequirement };
   }
 
-  return { id, definition, progress, rank: rank.label, nextRankAt: rank.nextAt, trade, spectacle };
+  return { id, definition, progress, rank: rank.label, nextRankAt: rank.nextAt, boon, trade, spectacle };
 }
 
 /**
@@ -450,7 +806,7 @@ export function performArenaCallingTrade(
   id: ArenaCallingId
 ): { state: CampaignState; ok: boolean; message: string } {
   const offer = arenaCallingOffer(campaign, id);
-  if (!offer.trade.available || !offer.trade.assetId || offer.trade.payout === undefined) {
+  if (!offer.trade.available || offer.trade.payout === undefined) {
     return { state: campaign, ok: false, message: offer.trade.reason };
   }
   const progress = offer.progress;
@@ -475,7 +831,7 @@ export function performArenaCallingTrade(
     if (!slave) return { state: campaign, ok: false, message: 'That slave is no longer available.' };
     state = { ...base, slaves: safeList(campaign.slaves).filter((s) => s.id !== offer.trade.assetId) };
     message = `The Slaver auctioned ${slave.name} under the guild hammer for ${payout} DA.`;
-  } else {
+  } else if (id === 'psychiatrist') {
     const patient = safeList(campaign.asylumInmates).find((p) => p.id === offer.trade.assetId);
     if (!patient) return { state: campaign, ok: false, message: 'That patient is no longer in the asylum.' };
     state = {
@@ -485,6 +841,25 @@ export function performArenaCallingTrade(
       ),
     };
     message = `The Psychiatrist treated ${patient.name}: psyche +${ARENA_CALLING_PSYCH_HEAL}, consulting fees ${payout} DA.`;
+  } else if (id === 'executioner') {
+    const prisoner = safeList(campaign.prisoners).find((p) => p.id === offer.trade.assetId);
+    if (!prisoner) return { state: campaign, ok: false, message: 'That prisoner is no longer under your seal.' };
+    message = `The Executioner sells the deterrence of ${prisoner.name} and the condemned for ${payout} DA.`;
+  } else if (id === 'eugenicist') {
+    const slave = safeList(campaign.slaves).find((s) => s.id === offer.trade.assetId);
+    if (!slave) return { state: campaign, ok: false, message: 'That slave is no longer available for the assay.' };
+    message = `The Eugenicist assays ${slave.name}'s pedigree for ${payout} DA.`;
+  } else if (id === 'chemist') {
+    const energy = availableChemistEnergy(campaign);
+    if (energy < ARENA_CALLING_CHEMIST_ENERGY) {
+      return { state: campaign, ok: false, message: 'The alembic needs 20 energy.' };
+    }
+    state = { ...base, energyStockpile: energy - ARENA_CALLING_CHEMIST_ENERGY };
+    message = `The Chemist distils a tincture batch from ${ARENA_CALLING_CHEMIST_ENERGY} energy and sells it for ${payout} DA.`;
+  } else {
+    const remains = safeList(campaign.remains).find((r) => r.id === offer.trade.assetId);
+    if (!remains) return { state: campaign, ok: false, message: 'Those remains are no longer awaiting the rites.' };
+    message = `The Libitinarius reads the last rites over ${remains.name} for ${payout} DA.`;
   }
 
   const nextProgress: ArenaCallingProgress = {

@@ -13,7 +13,8 @@ interface ArenaCallingsPanelProps {
 }
 
 /**
- * The four trade-callings of the Amphitheatrum. Each card is a preview of the
+ * The eight trade-callings of the Amphitheatrum (guild trades and Doctrinal
+ * Office callings). Each card is a preview of the
  * current cycle's single trade deal and single signature spectacle, driven by
  * the pure `arenaCallingOffer` model: no hidden costs, disabled reasons visible.
  */
@@ -36,23 +37,27 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
             Collegia of the Sand
           </div>
           <h4 className="font-display text-sm font-bold uppercase tracking-wider text-[#F5DBA0]">
-            The Four Callings of the Ludus
+            The Eight Callings of the Ludus
           </h4>
         </div>
         <p className="font-mono-num text-[9px] text-[#8E8476]">
-          One trade and one spectacle per calling each cycle
+          Five Doctrinal Office callings, three guild trades — one trade and one spectacle per
+          calling each cycle
         </p>
       </div>
       <p className="text-[10px] leading-snug text-[#A39887]">
         The Breeder sells pedigree and stages monsters; the Slaver auctions the chain and sends
         slaves to the sand; the Beastmaster brokers the menagerie and looses the hunt; the
-        Psychiatrist keeps the asylum and presents its broken minds. Trades build calling
-        standing, raising rank and swelling trade payouts. Spectacles are real arena shows.
+        Psychiatrist keeps the asylum and presents its broken minds. The Executioner turns the
+        condemned into public examples; the Eugenicist grades blood and perfects the chosen; the
+        Chemist sells the tincture that fires the blood; the Libitinarius reads the last rites and
+        takes the grave’s due. Trades build calling standing, raising rank and swelling trade
+        payouts. Each calling’s spectacle carries its own rank boon onto the sand.
       </p>
 
-      <div className="grid grid-cols-1 gap-2">
+      <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
         {offers.map((offer) => {
-          const { definition, progress, trade, spectacle } = offer;
+          const { definition, progress, trade, spectacle, boon } = offer;
           const tradeAvailable = trade.available;
           const spectacleAvailable = spectacle.available;
           const spectaclePurse = ARENA_CALLING_SPECTACLE_PURSE[offer.id];
@@ -61,6 +66,7 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
               key={offer.id}
               data-calling={offer.id}
               data-standing={progress.standing}
+              data-office={definition.officeId ?? 'free'}
               className="rounded border border-[#342C26] bg-[#121016] p-2.5 space-y-1.5"
             >
               <div className="flex items-start justify-between gap-2">
@@ -68,6 +74,14 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
                   <div className="font-mono-num text-[8px] uppercase tracking-[0.2em] text-[#C89B54]">
                     {definition.latin}
                   </div>
+                  {definition.officeId && (
+                    <div
+                      title={`Doctrinal Office: ${definition.officeId}`}
+                      className="font-mono-num text-[8px] uppercase tracking-wider text-[#7CE0C9]"
+                    >
+                      Doctrinal Office
+                    </div>
+                  )}
                   <div className="font-display text-sm font-bold uppercase tracking-wider text-[#F5DBA0]">
                     {definition.name}
                   </div>
@@ -106,7 +120,7 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-1.5 xl:grid-cols-2">
               <div className="rounded border border-[#2B241E] bg-[#0B0A0C]/70 p-2 space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-display text-[10px] font-bold uppercase tracking-wider text-[#D8B06A]">
@@ -148,13 +162,22 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
                 <p className="font-mono-num text-[9px] leading-snug text-[#C6BAA6]">
                   {spectacle.detail}
                 </p>
+                <div
+                  data-testid={`arena-calling-boon-${offer.id}`}
+                  data-boon-tier={boon.tier}
+                  className={`font-mono-num text-[8px] leading-snug ${
+                    boon.tier > 0 ? 'text-[#D8B06A]' : 'text-[#8E8476]'
+                  }`}
+                >
+                  <strong>{boon.label}</strong> — {boon.detail}
+                </div>
                 <button
                   type="button"
                   data-testid={`arena-calling-spectacle-${offer.id}`}
                   disabled={!spectacleAvailable}
                   title={
                     spectacleAvailable
-                      ? `${spectacle.detail} Purse ${spectaclePurse} DA. Lethal card.`
+                      ? `${spectacle.detail} Purse ${spectaclePurse} DA. Lethal card. ${boon.label}: ${boon.detail}`
                       : spectacle.reason
                   }
                   onClick={() => {

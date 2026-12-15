@@ -4513,12 +4513,6 @@ export const PolityView: React.FC<PolityViewProps> = ({
               onEnterFinale={onEnterArenaFinale}
             />
 
-            <ArenaCallingsPanel
-              campaign={campaign}
-              onTradeArenaCalling={onTradeArenaCalling}
-              onStageArenaCalling={onStageArenaCalling}
-            />
-
             <div className="rounded overflow-hidden border border-[#473A2B]">
               <img
                 src={ASSET_PATHS.gladiatorDuel}
@@ -5223,6 +5217,13 @@ export const PolityView: React.FC<PolityViewProps> = ({
               })}
             </div>
           </section>
+          <div className="lg:col-span-12">
+            <ArenaCallingsPanel
+              campaign={campaign}
+              onTradeArenaCalling={onTradeArenaCalling}
+              onStageArenaCalling={onStageArenaCalling}
+            />
+          </div>
         </div>
       )}
 

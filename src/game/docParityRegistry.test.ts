@@ -76,15 +76,31 @@ import { beastPower } from './beastArenaEngine';
 import { beastSalePrice, guildBeastSalePrice } from './beastLabEngine';
 import {
   ARENA_CALLINGS,
+  ARENA_CALLING_BOON_PER_TIER,
   ARENA_CALLING_BREEDER_STUD_BASE,
+  ARENA_CALLING_CHEMIST_BASE,
+  ARENA_CALLING_CHEMIST_ENERGY,
+  ARENA_CALLING_EUGENICIST_BASE,
+  ARENA_CALLING_EUGENICIST_PER_TIER,
+  ARENA_CALLING_EXECUTIONER_BASE,
+  ARENA_CALLING_EXECUTIONER_MAX_PRISONERS,
+  ARENA_CALLING_EXECUTIONER_PER_PRISONER,
+  ARENA_CALLING_LIBITINARIUS_BASE,
+  ARENA_CALLING_LIBITINARIUS_MAX_REMAINS,
+  ARENA_CALLING_LIBITINARIUS_PER_REMAIN,
+  ARENA_CALLING_PSYCH_SHIELD_PER_TIER,
   ARENA_CALLING_IDS,
   ARENA_CALLING_PSYCH_BASE,
   ARENA_CALLING_PSYCH_HEAL,
   ARENA_CALLING_RANKS,
+  ARENA_CALLING_SPECTACLE_PURSE,
   ARENA_CALLING_STANDING_MAX,
   ARENA_CALLING_STANDING_PER_SPECTACLE,
   ARENA_CALLING_STANDING_PER_TRADE,
   ARENA_CALLING_TRADE_BONUS_DIVISOR,
+  applyArenaCallingBoon,
+  arenaCallingBoon,
+  arenaCallingBoonTier,
   arenaCallingOffer,
   arenaCallingProgressOf,
   arenaCallingRank,
@@ -144,7 +160,10 @@ import type {
   CombatState,
   CrowdDemand,
   CrowdDemandKind,
+  Prisoner,
+  RemainsRecord,
   Slave,
+  UnterkindChild,
 } from './types';
 
 const source = (rel: string): string => readFileSync(join(process.cwd(), rel), 'utf8');
@@ -234,6 +253,42 @@ function callingInmate(id: string, overrides: Partial<AsylumInmate> = {}): Asylu
     enslaved: false,
     tortured: false,
     committedCycle: 1,
+    ...overrides,
+  };
+}
+
+function callingPrisoner(id: string, overrides: Partial<Prisoner> = {}): Prisoner {
+  return {
+    id,
+    name: `Prisoner ${id}`,
+    originNationId: 'n_test',
+    originNationName: 'Test Nation',
+    source: 'siege',
+    capturedCycle: 1,
+    infoValue: 20,
+    broken: false,
+    ...overrides,
+  };
+}
+
+function callingRemains(id: string, overrides: Partial<RemainsRecord> = {}): RemainsRecord {
+  return {
+    id,
+    name: `Remains ${id}`,
+    kind: 'slave',
+    cause: 'Fell on the sand',
+    cycle: 1,
+    location: 'Amphitheatrum',
+    ...overrides,
+  };
+}
+
+function callingUnterkind(id: string, overrides: Partial<UnterkindChild> = {}): UnterkindChild {
+  return {
+    id,
+    name: `Unterkind ${id}`,
+    ageCycles: 1,
+    brand: 'Unterkind',
     ...overrides,
   };
 }
@@ -1813,7 +1868,16 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.equal(ARENA_CALLING_BREEDER_STUD_BASE, 20, 'the Stud Contract base is 20');
     assert.equal(ARENA_CALLING_PSYCH_BASE, 25, 'the Private Practice base is 25');
     assert.equal(ARENA_CALLING_PSYCH_HEAL, 12, 'Private Practice heals 12 psyche');
-    assert.deepEqual(ARENA_CALLING_IDS, ['breeder', 'slaver', 'beastmaster', 'psychiatrist']);
+    assert.deepEqual(ARENA_CALLING_IDS, [
+      'breeder',
+      'slaver',
+      'beastmaster',
+      'psychiatrist',
+      'executioner',
+      'eugenicist',
+      'chemist',
+      'libitinarius',
+    ]);
     assert.deepEqual(ARENA_CALLINGS.map((c) => c.id), [...ARENA_CALLING_IDS]);
     assert.deepEqual(
       ARENA_CALLINGS.map((c) => [c.name, c.latin, c.tradeName, c.spectacleName]),
@@ -1822,6 +1886,10 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
         ['Slaver', 'Manciparius', 'Auction Lot', 'The Slave Games'],
         ['Beastmaster', 'Bestiarius', 'Menagerie Sale', 'The Beast Hunt'],
         ['Psychiatrist', 'Medicus Mentis', 'Private Practice', 'Ludi Asyli'],
+        ['Executioner', 'Carnifex Imperii', 'Deterrence Fee', 'Supplicium Gallinaceum'],
+        ['Eugenicist', 'Magister Generis', 'Pedigree Assay', 'Ludi Monstrorum'],
+        ['Chemist', 'Magister Chemiae', 'Tincture Batch', 'Ludi Captivorum'],
+        ['Libitinarius', 'Undertaker of the Marble', 'Funeral Rites', 'Ludi Asyli'],
       ]
     );
     assert.deepEqual(
@@ -1844,7 +1912,14 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.equal(arenaCallingTradePayout(200, 50), 250);
     assert.equal(arenaCallingTradePayout(Number.NaN, Number.NaN), 0);
     assert.equal(arenaCallingProgressOf(callingCampaign(), 'breeder').standing, 0, 'no seeded standing');
-    assertContractRestates('arena-callings', 'The Four Callings of the Ludus', 'arena-calling-trade-');
+    assertContractRestates(
+      'arena-callings',
+      'The Eight Callings of the Ludus',
+      'arena-calling-trade-',
+      'Five Doctrinal Office callings, three guild trades',
+      'lg:col-span-12',
+      'data-office'
+    );
   },
   'arena-callings-trades-and-eligibility': () => {
     // Breeder — the best tamed generation 1+ beast; wild stock is ignored and the beast stays.
@@ -2027,10 +2102,14 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
 
     // App launch wiring: each calling lands on its existing category, and standing is recorded only after launch.
     const app = source('src/App.tsx');
-    assert.ok(app.includes("if (id === 'breeder') launched = launchSpectatorBout('monstrum_match');"));
-    assert.ok(app.includes("else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli');"));
-    assert.ok(app.includes("else if (id === 'beastmaster') launched = launchOwnFighterBout('beast_venatio');"));
-    assert.ok(app.includes("launched = launchOwnFighterBout('slave_ludus', offer.spectacle.assetId);"));
+    assert.ok(app.includes("if (id === 'breeder') launched = launchSpectatorBout('monstrum_match', id);"));
+    assert.ok(app.includes("else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli', id);"));
+    assert.ok(app.includes("else if (id === 'executioner') launched = launchSpectatorBout('poultry_spectacle', id);"));
+    assert.ok(app.includes("else if (id === 'eugenicist') launched = launchSpectatorBout('monstrum_match', id);"));
+    assert.ok(app.includes("else if (id === 'chemist') launched = launchSpectatorBout('captivi_arena', id);"));
+    assert.ok(app.includes("else if (id === 'libitinarius') launched = launchSpectatorBout('ludi_asyli', id);"));
+    assert.ok(app.includes("else if (id === 'beastmaster') launched = launchOwnFighterBout('beast_venatio', undefined, id);"));
+    assert.ok(app.includes("launched = launchOwnFighterBout('slave_ludus', offer.spectacle.assetId, id);"));
     assert.ok(app.includes('if (!launched) return;'), 'no standing when the launch is rejected');
     assert.ok(app.includes('if (recorded.ok) setCampaign(recorded.state);'));
     const spectatorFn = app.slice(
@@ -2039,7 +2118,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     );
     const ownFn = app.slice(
       app.indexOf('const launchOwnFighterBout = useCallback('),
-      app.indexOf('/** Wave 12 — the four arena callings')
+      app.indexOf('/** Wave 12–14 — the arena callings')
     );
     assert.ok(
       spectatorFn.includes('return false;') && spectatorFn.includes('return true;'),
@@ -2056,6 +2135,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       'data-testid="arena-callings"',
       'data-calling={offer.id}',
       'data-standing={progress.standing}',
+      "data-office={definition.officeId ?? 'free'}",
       'arena-calling-trade-${offer.id}',
       'arena-calling-spectacle-${offer.id}',
       'disabled={!tradeAvailable}',
@@ -2076,22 +2156,29 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     ]) {
       assert.ok(panel.includes(token), `ArenaCallingsPanel must render ${token}`);
     }
-    assert.ok(panel.includes('The Four Callings of the Ludus'));
+    assert.ok(panel.includes('The Eight Callings of the Ludus'));
+    assert.ok(panel.includes('Five Doctrinal Office callings, three guild trades'));
+    assert.ok(panel.includes('Doctrinal Office'));
+    assert.ok(panel.includes('grid-cols-1 gap-2 xl:grid-cols-2'));
     assert.ok(panel.includes('Collegia of the Sand'));
-    assert.ok(panel.includes('One trade and one spectacle per calling each cycle'));
     assert.ok(panel.includes('data-testid={`arena-calling-trade-${offer.id}`}'));
     assert.ok(panel.includes('data-testid={`arena-calling-spectacle-${offer.id}`}'));
+    assert.equal(ARENA_CALLINGS.length, 8, 'the panel maps all eight callings');
 
-    // Mounted below the Ludus Magni board with both callbacks forwarded.
+    // Mounted full-width after both Arena columns with both callbacks forwarded.
     const polity = source('src/components/PolityView.tsx');
     assert.ok(polity.includes("import { ArenaCallingsPanel } from './ArenaCallingsPanel';"));
     assert.ok(polity.includes('onTradeArenaCalling: (id: ArenaCallingId) => void;'));
     assert.ok(polity.includes('onStageArenaCalling: (id: ArenaCallingId) => void;'));
     assert.ok(polity.indexOf('<ArenaSeasonBoard') > 0, 'the season board mounts in Arena');
     assert.ok(
-      polity.indexOf('<ArenaSeasonBoard') < polity.indexOf('<ArenaCallingsPanel'),
-      'the callings panel mounts below the Ludus Magni season board'
+      polity.indexOf('<ArenaCallingsPanel') > polity.indexOf('<ArenaSeasonBoard'),
+      'the callings panel mounts after the season board'
     );
+    const panelMountAt = polity.indexOf('<ArenaCallingsPanel');
+    const mountContext = polity.slice(Math.max(0, panelMountAt - 400), panelMountAt);
+    assert.ok(mountContext.includes('lg:col-span-12'), 'the callings panel is a full-width lg:col-span-12 block');
+    assert.ok(mountContext.includes('<div'), 'the panel follows both Arena columns rather than sitting inside one');
     assert.match(
       polity,
       /<ArenaCallingsPanel\s+campaign=\{campaign\}\s+onTradeArenaCalling=\{onTradeArenaCalling\}\s+onStageArenaCalling=\{onStageArenaCalling\}\s*\/>/
@@ -2161,6 +2248,694 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
         'export function normalizeArenaCallings(value: unknown): ArenaCallingsState'
       )
     );
+  },
+  'arena-callings-rank-boons': () => {
+    assert.equal(ARENA_CALLING_BOON_PER_TIER, 0.08, 'the boon is +8% per tier');
+    assert.equal(ARENA_CALLING_PSYCH_SHIELD_PER_TIER, 8, 'the Psychiatrist adds 8 shield per tier');
+    const boundaries = [0, 29, 30, 59, 60, 84, 85, 100];
+    assert.deepEqual(
+      boundaries.map(arenaCallingBoonTier),
+      [0, 0, 1, 1, 2, 2, 3, 3],
+      'tier thresholds mirror the rank ladder at 30 / 60 / 85'
+    );
+    assert.equal(arenaCallingBoonTier(Number.NaN), 0, 'non-finite standing is tier 0');
+    assert.equal(arenaCallingBoonTier(Number.POSITIVE_INFINITY), 0, 'infinite standing is tier 0');
+    assert.equal(arenaCallingBoonTier(-50), 0, 'corrupt low standing clamps to 0');
+    assert.equal(arenaCallingBoonTier(500), 3, 'corrupt high standing clamps to 100');
+
+    const labels = {
+      breeder: 'Bloodline Pride',
+      slaver: 'Desperation of the Chain',
+      beastmaster: 'Pack Fury',
+      psychiatrist: 'Nerves of Steel',
+      executioner: 'Deterrence',
+      eugenicist: 'Selective Perfection',
+      chemist: 'Adrenal Fire',
+      libitinarius: 'Grave Tithe',
+    } as const;
+    const details: Record<keyof typeof labels, [string, string, string]> = {
+      breeder: [
+        'House +8% max HP in this show.',
+        'House +16% max HP in this show.',
+        'House +24% max HP in this show.',
+      ],
+      slaver: [
+        'House +8% attack in this show.',
+        'House +16% attack in this show.',
+        'House +24% attack in this show.',
+      ],
+      beastmaster: [
+        'House +8% max HP and attack in this show.',
+        'House +16% max HP and attack in this show.',
+        'House +24% max HP and attack in this show.',
+      ],
+      psychiatrist: [
+        'House +8 starting shield in this show.',
+        'House +16 starting shield in this show.',
+        'House +24 starting shield in this show.',
+      ],
+      executioner: [
+        'Enemy −8% attack in this show.',
+        'Enemy −16% attack in this show.',
+        'Enemy −24% attack in this show.',
+      ],
+      eugenicist: [
+        'House +8% max HP and +8 starting shield in this show.',
+        'House +16% max HP and +16 starting shield in this show.',
+        'House +24% max HP and +24 starting shield in this show.',
+      ],
+      chemist: [
+        'House +8% attack and +8 starting shield in this show.',
+        'House +16% attack and +16 starting shield in this show.',
+        'House +24% attack and +24 starting shield in this show.',
+      ],
+      libitinarius: [
+        'Enemy −8% max HP in this show.',
+        'Enemy −16% max HP in this show.',
+        'Enemy −24% max HP in this show.',
+      ],
+    };
+    const unlocks: Record<keyof typeof labels, string> = {
+      breeder: 'Unlocks at Journeyman (30 standing): house +8% max HP.',
+      slaver: 'Unlocks at Journeyman (30 standing): house +8% attack.',
+      beastmaster: 'Unlocks at Journeyman (30 standing): house +8% max HP and attack.',
+      psychiatrist: 'Unlocks at Journeyman (30 standing): house +8 starting shield.',
+      executioner: 'Unlocks at Journeyman (30 standing): enemy −8% attack.',
+      eugenicist: 'Unlocks at Journeyman (30 standing): house +8% max HP and +8 starting shield.',
+      chemist: 'Unlocks at Journeyman (30 standing): house +8% attack and +8 starting shield.',
+      libitinarius: 'Unlocks at Journeyman (30 standing): enemy −8% max HP.',
+    };
+    const ids = [
+      'breeder',
+      'slaver',
+      'beastmaster',
+      'psychiatrist',
+      'executioner',
+      'eugenicist',
+      'chemist',
+      'libitinarius',
+    ] as const;
+    assert.deepEqual([...ids], [...ARENA_CALLING_IDS]);
+    for (const id of ids) {
+      assert.deepEqual(arenaCallingBoon(id, 0), { tier: 0, label: labels[id], detail: unlocks[id] });
+      assert.deepEqual(arenaCallingBoon(id, 29), { tier: 0, label: labels[id], detail: unlocks[id] });
+      [30, 60, 85].forEach((standing, index) => {
+        assert.deepEqual(
+          arenaCallingBoon(id, standing),
+          { tier: index + 1, label: labels[id], detail: details[id][index] },
+          `${id} at standing ${standing} reads the documented tier text`
+        );
+      });
+    }
+  },
+  'arena-callings-boon-application': () => {
+    const makeCombat = (): CombatState =>
+      ({
+        marker: 'preserved',
+        units: [
+          { id: 'hero', faction: 'player', hp: 100, maxHp: 100, attack: 20, shield: 0 },
+          { id: 'ally', faction: 'player', hp: 40, maxHp: 60, attack: 10, shield: 5 },
+          { id: 'dead', faction: 'player', hp: 0, maxHp: 50, attack: 30, shield: 3 },
+          { id: 'enemy', faction: 'enemy', hp: 100, maxHp: 100, attack: 20, shield: 0 },
+        ],
+      }) as unknown as CombatState;
+    const withStanding = (
+      id: (typeof ARENA_CALLING_IDS)[number],
+      standing: number
+    ): CampaignState => ({
+      ...callingCampaign(),
+      arenaCallings: { [id]: { standing, trades: 0, spectacles: 0 } },
+    });
+
+    for (const id of ARENA_CALLING_IDS) {
+      for (const standing of [0, 29]) {
+        const combat = makeCombat();
+        assert.equal(
+          applyArenaCallingBoon(combat, withStanding(id, standing), id),
+          combat,
+          `${id} below Journeyman returns the same combat unchanged`
+        );
+      }
+    }
+
+    const combat = makeCombat();
+    const statsOf = (
+      id: (typeof ARENA_CALLING_IDS)[number],
+      standing: number
+    ): number[][] => {
+      const out = applyArenaCallingBoon(combat, withStanding(id, standing), id);
+      assert.notEqual(out, combat, `${id} at ${standing} returns a new CombatState`);
+      assert.equal(
+        (out as unknown as { marker: string }).marker,
+        'preserved',
+        'all other combat fields survive'
+      );
+      assert.equal(out.units[2], combat.units[2], 'dead player units keep identity');
+      assert.equal(out.units[3], combat.units[3], 'enemy units keep identity');
+      assert.deepEqual(
+        [combat.units[0].hp, combat.units[0].maxHp, combat.units[0].attack, combat.units[0].shield],
+        [100, 100, 20, 0],
+        'the input combat and its units are never mutated'
+      );
+      return out.units.slice(0, 2).map((u) => [u.maxHp, u.hp, u.attack, u.shield]);
+    };
+
+    // [maxHp, hp, attack, shield] for hero then ally.
+    assert.deepEqual(statsOf('breeder', 30), [[108, 108, 20, 0], [65, 45, 10, 5]]);
+    assert.deepEqual(statsOf('breeder', 60), [[116, 116, 20, 0], [70, 50, 10, 5]]);
+    assert.deepEqual(statsOf('breeder', 85), [[124, 124, 20, 0], [74, 54, 10, 5]]);
+    assert.deepEqual(statsOf('slaver', 30), [[100, 100, 22, 0], [60, 40, 11, 5]]);
+    assert.deepEqual(statsOf('slaver', 60), [[100, 100, 23, 0], [60, 40, 12, 5]]);
+    assert.deepEqual(statsOf('slaver', 85), [[100, 100, 25, 0], [60, 40, 12, 5]]);
+    assert.deepEqual(statsOf('beastmaster', 30), [[108, 108, 22, 0], [65, 45, 11, 5]]);
+    assert.deepEqual(statsOf('beastmaster', 60), [[116, 116, 23, 0], [70, 50, 12, 5]]);
+    assert.deepEqual(statsOf('beastmaster', 85), [[124, 124, 25, 0], [74, 54, 12, 5]]);
+    assert.deepEqual(statsOf('psychiatrist', 30), [[100, 100, 20, 8], [60, 40, 10, 13]]);
+    assert.deepEqual(statsOf('psychiatrist', 60), [[100, 100, 20, 16], [60, 40, 10, 21]]);
+    assert.deepEqual(statsOf('psychiatrist', 85), [[100, 100, 20, 24], [60, 40, 10, 29]]);
+
+    // An over-healed unit's effective max is its hp; the bonus is computed from that.
+    // Non-finite stats never become NaN.
+    const overHealed = {
+      units: [{ id: 'o', faction: 'player', hp: 50, maxHp: 40, attack: 0, shield: 0 }],
+    } as unknown as CombatState;
+    const capped = applyArenaCallingBoon(overHealed, withStanding('breeder', 30), 'breeder');
+    assert.equal(capped.units[0].maxHp, 54, 'maxHp uses the effective max (hp 50) + round(50 × 0.08)');
+    assert.equal(capped.units[0].hp, 54, 'hp stays at the new maxHp');
+    const odd = {
+      units: [
+        { id: 'odd', faction: 'player', hp: 10, maxHp: Number.NaN, attack: Number.NaN, shield: Number.NaN },
+      ],
+    } as unknown as CombatState;
+    const psych = applyArenaCallingBoon(odd, withStanding('psychiatrist', 30), 'psychiatrist');
+    assert.equal(psych.units[0].shield, 8, 'a NaN shield falls back to 0 then adds the boon');
+    const breederOdd = applyArenaCallingBoon(odd, withStanding('breeder', 30), 'breeder');
+    assert.ok(Number.isFinite(breederOdd.units[0].hp), 'hp stays finite');
+    assert.ok(Number.isFinite(breederOdd.units[0].maxHp), 'maxHp stays finite');
+
+    // Wave 14 office buffs: Selective Perfection adds +8% max HP and +8 shield per tier;
+    // Adrenal Fire adds +8% attack and +8 shield per tier.
+    assert.deepEqual(statsOf('eugenicist', 30), [[108, 108, 20, 8], [65, 45, 10, 13]]);
+    assert.deepEqual(statsOf('eugenicist', 60), [[116, 116, 20, 16], [70, 50, 10, 21]]);
+    assert.deepEqual(statsOf('eugenicist', 85), [[124, 124, 20, 24], [74, 54, 10, 29]]);
+    assert.deepEqual(statsOf('chemist', 30), [[100, 100, 22, 8], [60, 40, 11, 13]]);
+    assert.deepEqual(statsOf('chemist', 60), [[100, 100, 23, 16], [60, 40, 12, 21]]);
+    assert.deepEqual(statsOf('chemist', 85), [[100, 100, 25, 24], [60, 40, 12, 29]]);
+
+    // Wave 14 office debuffs: Deterrence lowers living enemy attack; Grave Tithe lowers
+    // living enemy maxHp and clamps hp to the new max. The player side and dead/other
+    // units are untouched, and untargeted fields survive.
+    const enemyCombat = (): CombatState =>
+      ({
+        marker: 'preserved',
+        units: [
+          { id: 'hero', faction: 'player', hp: 100, maxHp: 100, attack: 20, shield: 0 },
+          { id: 'enemy', faction: 'enemy', hp: 100, maxHp: 100, attack: 20, shield: 2 },
+          { id: 'enemy_low', faction: 'enemy', hp: 40, maxHp: 100, attack: 10, shield: 3 },
+          { id: 'dead_enemy', faction: 'enemy', hp: 0, maxHp: 100, attack: 30, shield: 1 },
+        ],
+      }) as unknown as CombatState;
+    for (const [standing, expectedAttack, expectedLowAttack] of [
+      [30, 18, 9],
+      [60, 17, 8],
+      [85, 15, 8],
+    ] as const) {
+      const baseEnemy = enemyCombat();
+      const out = applyArenaCallingBoon(baseEnemy, withStanding('executioner', standing), 'executioner');
+      assert.notEqual(out, baseEnemy, 'Executioner returns a new CombatState above tier 0');
+      assert.equal(out.units[0], baseEnemy.units[0], 'Deterrence leaves living player units untouched');
+      assert.equal(out.units[3], baseEnemy.units[3], 'Deterrence leaves dead enemies untouched');
+      assert.equal(out.units[1].attack, expectedAttack, `enemy attack 20 → ${expectedAttack} at standing ${standing}`);
+      assert.equal(out.units[2].attack, expectedLowAttack, `enemy attack 10 → ${expectedLowAttack} at standing ${standing}`);
+      assert.equal(out.units[1].maxHp, 100, 'Deterrence leaves enemy max HP untouched');
+      assert.equal(out.units[1].shield, 2, 'untargeted enemy fields are preserved');
+      assert.equal(out.units[0].hp, 100, 'player hp is untouched');
+      assert.equal(out.units[0].attack, 20, 'player attack is untouched');
+      assert.equal(baseEnemy.units[1].attack, 20, 'the input combat is never mutated');
+      assert.equal((out as unknown as { marker: string }).marker, 'preserved');
+    }
+    for (const [standing, expectedMax, expectedLowHp] of [
+      [30, 92, 40],
+      [60, 84, 40],
+      [85, 76, 40],
+    ] as const) {
+      const baseEnemy = enemyCombat();
+      const out = applyArenaCallingBoon(baseEnemy, withStanding('libitinarius', standing), 'libitinarius');
+      assert.notEqual(out, baseEnemy, 'Libitinarius returns a new CombatState above tier 0');
+      assert.equal(out.units[0], baseEnemy.units[0], 'Grave Tithe leaves living player units untouched');
+      assert.equal(out.units[3], baseEnemy.units[3], 'Grave Tithe leaves dead enemies untouched');
+      assert.equal(out.units[1].maxHp, expectedMax, `enemy maxHp 100 → ${expectedMax} at standing ${standing}`);
+      assert.equal(out.units[1].hp, expectedMax, 'enemy hp is clamped to the new max');
+      assert.equal(out.units[2].maxHp, expectedMax, 'every living enemy loses the same max HP percentage');
+      assert.equal(out.units[2].hp, expectedLowHp, 'an enemy below the new max keeps its hp');
+      assert.equal(out.units[1].attack, 20, 'Grave Tithe leaves enemy attack untouched');
+      assert.equal(out.units[1].shield, 2, 'untargeted enemy fields are preserved');
+      assert.equal(out.units[0].maxHp, 100, 'player max HP is untouched');
+      assert.equal(out.units[0].hp, 100, 'player hp is untouched');
+      assert.equal(baseEnemy.units[1].maxHp, 100, 'the input combat is never mutated');
+      assert.equal((out as unknown as { marker: string }).marker, 'preserved');
+    }
+
+    // No units: the same combat reference comes back.
+    const empty = { units: [] } as unknown as CombatState;
+    assert.equal(applyArenaCallingBoon(empty, withStanding('breeder', 60), 'breeder'), empty);
+  },
+  'arena-callings-boon-wiring': () => {
+    const app = source('src/App.tsx');
+    const panel = source('src/components/ArenaCallingsPanel.tsx');
+    for (const [name, next] of [
+      ['launchSpectatorBout', 'const launchOwnFighterBout = useCallback('],
+      ['launchOwnFighterBout', '/** Wave 12–14 — the arena callings'],
+    ] as const) {
+      const fn = app.slice(app.indexOf(`const ${name} = useCallback(`), app.indexOf(next));
+      assert.ok(fn.includes('calling?: ArenaCallingId'), `${name} takes an optional trailing calling id`);
+      assert.ok(
+        fn.includes('if (calling) encounter = applyArenaCallingBoon(encounter, campaign, calling);'),
+        `${name} applies the boon only when a calling id is supplied`
+      );
+      const created = fn.indexOf('createCombatEncounter(');
+      const applied = fn.indexOf('applyArenaCallingBoon(encounter, campaign, calling)');
+      const started = fn.indexOf('startArenaShow(');
+      assert.ok(created >= 0 && applied > created, `${name} applies the boon after creating the encounter`);
+      assert.ok(started > applied, `${name} applies the boon before startArenaShow`);
+    }
+    assert.ok(app.includes("if (id === 'breeder') launched = launchSpectatorBout('monstrum_match', id);"));
+    assert.ok(app.includes("else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli', id);"));
+    assert.ok(app.includes("else if (id === 'executioner') launched = launchSpectatorBout('poultry_spectacle', id);"));
+    assert.ok(app.includes("else if (id === 'eugenicist') launched = launchSpectatorBout('monstrum_match', id);"));
+    assert.ok(app.includes("else if (id === 'chemist') launched = launchSpectatorBout('captivi_arena', id);"));
+    assert.ok(app.includes("else if (id === 'libitinarius') launched = launchSpectatorBout('ludi_asyli', id);"));
+    assert.ok(
+      app.includes("else if (id === 'beastmaster') launched = launchOwnFighterBout('beast_venatio', undefined, id);")
+    );
+    assert.ok(app.includes("launched = launchOwnFighterBout('slave_ludus', offer.spectacle.assetId, id);"));
+
+    assert.ok(panel.includes('const { definition, progress, trade, spectacle, boon } = offer;'));
+    for (const token of [
+      'data-testid={`arena-calling-boon-${offer.id}`}',
+      'data-boon-tier={boon.tier}',
+      '<strong>{boon.label}</strong> — {boon.detail}',
+      '${boon.label}: ${boon.detail}',
+    ]) {
+      assert.ok(panel.includes(token), `ArenaCallingsPanel must render the boon hook ${token}`);
+    }
+    assert.ok(!panel.includes('{boon.tier > 0 &&'), 'the boon line is not gated by tier');
+    assert.ok(!panel.includes('{spectacleAvailable &&'), 'the boon line is not gated by availability');
+    const boonAt = panel.indexOf('arena-calling-boon-');
+    const titleAt = panel.indexOf('${boon.label}: ${boon.detail}');
+    assert.ok(boonAt >= 0 && titleAt > boonAt, 'the button title includes the boon after the line');
+    assert.ok(panel.includes('Purse ${spectaclePurse} DA. Lethal card.'), 'the existing purse/lethal title stays');
+  },
+  'arena-callings-doctrinal-offices': () => {
+    const withOffice = ARENA_CALLINGS.filter((c) => c.officeId);
+    assert.equal(withOffice.length, 5, 'five callings are Doctrinal Offices');
+    assert.deepEqual(
+      withOffice.map((c) => c.id).sort(),
+      ['chemist', 'eugenicist', 'executioner', 'libitinarius', 'psychiatrist']
+    );
+    for (const calling of withOffice) {
+      const office = DOCTRINAL_OFFICES.find((o) => o.id === calling.officeId);
+      assert.ok(office, `${calling.id} maps to a real Doctrinal Office`);
+    }
+    assert.deepEqual(
+      ARENA_CALLINGS.filter((c) => !c.officeId).map((c) => c.id),
+      ['breeder', 'slaver', 'beastmaster'],
+      'Breeder, Slaver and Beastmaster remain guild trades with no officeId'
+    );
+    const engine = source('src/game/arenaCallings.ts');
+    assert.ok(!engine.includes('currentOfficeId'), 'calling availability never checks the held office');
+    assert.ok(!engine.includes('unlockedOfficeIds'), 'calling availability never checks unlocked offices');
+    for (const id of [
+      'legifer',
+      'debt_collector',
+      'secret_agent',
+      'scientist',
+      'diplomat',
+      'archivist',
+      'bartender',
+      'custos_umbrae',
+    ]) {
+      assert.ok(DOCTRINAL_OFFICES.some((o) => o.id === id), `${id} is a real Doctrinal Office`);
+      assert.ok(!withOffice.some((c) => c.officeId === id), `${id} is not a calling`);
+    }
+    const doc = source('docs/arena-callings.md');
+    for (const name of ['Carnifex Imperii', 'Amphitheatrum Atlantidis', 'Magister Generis', 'Bureau of Heredity', 'Magister Chemiae', 'Collegium Chemicum', 'Undertaker of the Marble', 'Office of Burial', 'Medicus Mentis']) {
+      assert.ok(doc.includes(name), `the owner guide names ${name}`);
+    }
+  },
+  'arena-callings-office-trades': () => {
+    assert.equal(ARENA_CALLING_EXECUTIONER_BASE, 25);
+    assert.equal(ARENA_CALLING_EXECUTIONER_PER_PRISONER, 5);
+    assert.equal(ARENA_CALLING_EXECUTIONER_MAX_PRISONERS, 10);
+    assert.equal(ARENA_CALLING_EUGENICIST_BASE, 20);
+    assert.equal(ARENA_CALLING_EUGENICIST_PER_TIER, 10);
+    assert.equal(ARENA_CALLING_CHEMIST_BASE, 35);
+    assert.equal(ARENA_CALLING_CHEMIST_ENERGY, 20);
+    assert.equal(ARENA_CALLING_LIBITINARIUS_BASE, 30);
+    assert.equal(ARENA_CALLING_LIBITINARIUS_PER_REMAIN, 5);
+    assert.equal(ARENA_CALLING_LIBITINARIUS_MAX_REMAINS, 6);
+
+    // Executioner — at least one prisoner, first named, count capped at 10, none consumed.
+    const prisoners = [callingPrisoner('p1'), callingPrisoner('p2')];
+    const execBase: CampaignState = { ...callingCampaign(), prisoners };
+    const execOffer = arenaCallingOffer(execBase, 'executioner');
+    assert.equal(execOffer.trade.available, true);
+    assert.equal(execOffer.trade.assetId, 'p1');
+    assert.equal(execOffer.trade.payout, 25 + 5 * 2);
+    const execTraded = performArenaCallingTrade(execBase, 'executioner');
+    assert.equal(execTraded.ok, true, execTraded.message);
+    assert.deepEqual(execTraded.state.prisoners, prisoners, 'the condemned are not consumed');
+    assert.equal(arenaCallingProgressOf(execTraded.state, 'executioner').standing, 8);
+    assert.equal(arenaCallingOffer({ ...callingCampaign(), prisoners: [] }, 'executioner').trade.available, false);
+    const manyPrisoners = Array.from({ length: 12 }, (_, i) => callingPrisoner(`many_${i}`));
+    assert.equal(
+      arenaCallingOffer({ ...callingCampaign(), prisoners: manyPrisoners }, 'executioner').trade.payout,
+      25 + 5 * 10,
+      'the prisoner count is capped at 10'
+    );
+    assert.equal(
+      arenaCallingOffer(
+        {
+          ...execBase,
+          arenaCallings: { executioner: { standing: 100, trades: 0, spectacles: 0 } },
+        },
+        'executioner'
+      ).trade.payout,
+      Math.round((25 + 5 * 2) * 1.5),
+      'the Deterrence Fee is standing-scaled'
+    );
+
+    // Eugenicist — highest geneticTier, then workRate, then id; living only; slave stays.
+    const lowTier = callingSlave('low_tier', { geneticTier: 1, workRate: 100, health: 80 });
+    const highTierLowWork = callingSlave('high_tier_low_work', { geneticTier: 3, workRate: 40, health: 80 });
+    const highTierHighWork = callingSlave('high_tier_high_work', { geneticTier: 3, workRate: 90, health: 80 });
+    const deadTier = callingSlave('dead_tier', { geneticTier: 5, workRate: 100, health: 0 });
+    const eugBase: CampaignState = {
+      ...callingCampaign(),
+      slaves: [lowTier, highTierLowWork, deadTier, highTierHighWork],
+    };
+    const eugOffer = arenaCallingOffer(eugBase, 'eugenicist');
+    assert.equal(eugOffer.trade.assetId, 'high_tier_high_work');
+    assert.equal(eugOffer.trade.payout, 20 + 10 * 3 + Math.floor(90 / 10));
+    const eugTraded = performArenaCallingTrade(eugBase, 'eugenicist');
+    assert.equal(eugTraded.ok, true);
+    assert.deepEqual(eugTraded.state.slaves, eugBase.slaves, 'the assayed slave stays on the roster');
+    assert.equal(arenaCallingProgressOf(eugTraded.state, 'eugenicist').standing, 8);
+    const tieA = callingSlave('tie_a', { geneticTier: 2, workRate: 50, health: 80 });
+    const tieB = callingSlave('tie_b', { geneticTier: 2, workRate: 50, health: 80 });
+    assert.equal(
+      arenaCallingOffer({ ...callingCampaign(), slaves: [tieB, tieA] }, 'eugenicist').trade.assetId,
+      'tie_a',
+      'ties break by ascending id'
+    );
+    assert.equal(
+      arenaCallingOffer({ ...callingCampaign(), slaves: [deadTier] }, 'eugenicist').trade.available,
+      false,
+      'a dead slave is not eligible for the pedigree assay'
+    );
+
+    // Chemist — needs 20 energy, consumes exactly 20, base 35, no asset.
+    const chemBase: CampaignState = { ...callingCampaign(), energyStockpile: 25 };
+    const chemOffer = arenaCallingOffer(chemBase, 'chemist');
+    assert.equal(chemOffer.trade.available, true);
+    assert.equal(chemOffer.trade.payout, 35);
+    assert.equal(chemOffer.trade.assetId, undefined, 'Tincture Batch names no asset');
+    const chemTraded = performArenaCallingTrade(chemBase, 'chemist');
+    assert.equal(chemTraded.ok, true);
+    assert.equal(chemTraded.state.energyStockpile, 5);
+    assert.equal(chemTraded.state.remains, chemBase.remains);
+    assert.equal(chemTraded.state.prisoners, chemBase.prisoners);
+    assert.equal(chemTraded.state.slaves, chemBase.slaves);
+    assert.equal(
+      arenaCallingOffer({ ...callingCampaign(), energyStockpile: 19 }, 'chemist').trade.available,
+      false
+    );
+
+    // Libitinarius — at least one remains record, first named, count capped at 6, bodies stay.
+    const bodies = [callingRemains('r1'), callingRemains('r2')];
+    const libBase: CampaignState = { ...callingCampaign(), remains: bodies };
+    const libOffer = arenaCallingOffer(libBase, 'libitinarius');
+    assert.equal(libOffer.trade.available, true);
+    assert.equal(libOffer.trade.assetId, 'r1');
+    assert.equal(libOffer.trade.payout, 30 + 5 * 2);
+    const libTraded = performArenaCallingTrade(libBase, 'libitinarius');
+    assert.equal(libTraded.ok, true);
+    assert.deepEqual(libTraded.state.remains, bodies, 'the bodies are not consumed');
+    assert.equal(arenaCallingProgressOf(libTraded.state, 'libitinarius').standing, 8);
+    const manyBodies = Array.from({ length: 9 }, (_, i) => callingRemains(`b${i}`));
+    assert.equal(
+      arenaCallingOffer({ ...callingCampaign(), remains: manyBodies }, 'libitinarius').trade.payout,
+      30 + 5 * 6,
+      'the remains count is capped at 6'
+    );
+    assert.equal(
+      arenaCallingOffer({ ...callingCampaign(), remains: [] }, 'libitinarius').trade.available,
+      false
+    );
+    assert.equal(
+      arenaCallingOffer({ ...callingCampaign(), remains: [] }, 'libitinarius').trade.reason,
+      'A body awaiting the rites is needed.'
+    );
+  },
+  'arena-callings-office-spectacles': () => {
+    assert.equal(BOUT_PURSES.poultry_spectacle, 120);
+    assert.equal(BOUT_PURSES.monstrum_match, 180);
+    assert.equal(BOUT_PURSES.captivi_arena, 200);
+    assert.equal(BOUT_PURSES.ludi_asyli, 110);
+    assert.deepEqual(
+      ARENA_CALLING_SPECTACLE_PURSE,
+      {
+        breeder: BOUT_PURSES.monstrum_match,
+        slaver: BOUT_PURSES.slave_ludus,
+        beastmaster: BOUT_PURSES.beast_venatio,
+        psychiatrist: BOUT_PURSES.ludi_asyli,
+        executioner: BOUT_PURSES.poultry_spectacle,
+        eugenicist: BOUT_PURSES.monstrum_match,
+        chemist: BOUT_PURSES.captivi_arena,
+        libitinarius: BOUT_PURSES.ludi_asyli,
+      },
+      'all eight purses mirror BOUT_PURSES'
+    );
+
+    const base = callingCampaign();
+    const inmate = callingInmate('inmate_first');
+    const prisoner = callingPrisoner('prisoner_first');
+    const child = callingUnterkind('child_first');
+    // Executioner precedence: asylumInmates[0] > prisoners[0] > unterkind[0].
+    assert.equal(
+      arenaCallingOffer(
+        { ...base, asylumInmates: [inmate], prisoners: [prisoner], unterkind: [child] },
+        'executioner'
+      ).spectacle.assetId,
+      'inmate_first'
+    );
+    assert.equal(
+      arenaCallingOffer(
+        { ...base, asylumInmates: [], prisoners: [prisoner], unterkind: [child] },
+        'executioner'
+      ).spectacle.assetId,
+      'prisoner_first'
+    );
+    assert.equal(
+      arenaCallingOffer(
+        { ...base, asylumInmates: [], prisoners: [], unterkind: [child] },
+        'executioner'
+      ).spectacle.assetId,
+      'child_first'
+    );
+    assert.equal(
+      arenaCallingOffer(
+        { ...base, asylumInmates: [], prisoners: [], unterkind: [] },
+        'executioner'
+      ).spectacle.available,
+      false
+    );
+
+    // Eugenicist: first living tier-2+ spliced slave (a dead spliced slave is skipped).
+    const spliced = callingSlave('spliced_first', { geneticTier: 2, health: 50 });
+    const deadSpliced = callingSlave('dead_spliced', { geneticTier: 4, health: 0 });
+    assert.equal(
+      arenaCallingOffer(
+        { ...base, slaves: [deadSpliced, spliced] },
+        'eugenicist'
+      ).spectacle.assetId,
+      'spliced_first'
+    );
+    assert.equal(
+      arenaCallingOffer(
+        { ...base, slaves: [callingSlave('tier_one', { geneticTier: 1 })] },
+        'eugenicist'
+      ).spectacle.available,
+      false
+    );
+
+    // Chemist: first prisoner.
+    assert.equal(
+      arenaCallingOffer(
+        { ...base, prisoners: [callingPrisoner('chem_first'), callingPrisoner('chem_second')] },
+        'chemist'
+      ).spectacle.assetId,
+      'chem_first'
+    );
+    assert.equal(
+      arenaCallingOffer({ ...base, prisoners: [] }, 'chemist').spectacle.available,
+      false
+    );
+
+    // Libitinarius: first asylum inmate, the same category and asset as Psychiatrist.
+    const asylumBase: CampaignState = {
+      ...base,
+      asylumInmates: [inmate, callingInmate('inmate_second')],
+    };
+    assert.equal(
+      arenaCallingOffer(asylumBase, 'libitinarius').spectacle.assetId,
+      arenaCallingOffer(asylumBase, 'psychiatrist').spectacle.assetId
+    );
+    const recorded = recordArenaCallingSpectacle(asylumBase, 'libitinarius');
+    assert.equal(recorded.ok, true, recorded.message);
+    assert.deepEqual(recorded.state.asylumInmates, asylumBase.asylumInmates, 'the spectacle does not consume the inmate');
+    assert.equal(recorded.state.dinarii, asylumBase.dinarii, 'no extra calling purse');
+    assert.equal(arenaCallingProgressOf(recorded.state, 'libitinarius').standing, 12);
+  },
+  'arena-callings-office-boons': () => {
+    const expected: Record<
+      'executioner' | 'eugenicist' | 'chemist' | 'libitinarius',
+      [string, [string, string, string], string]
+    > = {
+      executioner: [
+        'Deterrence',
+        [
+          'Enemy −8% attack in this show.',
+          'Enemy −16% attack in this show.',
+          'Enemy −24% attack in this show.',
+        ],
+        'Unlocks at Journeyman (30 standing): enemy −8% attack.',
+      ],
+      eugenicist: [
+        'Selective Perfection',
+        [
+          'House +8% max HP and +8 starting shield in this show.',
+          'House +16% max HP and +16 starting shield in this show.',
+          'House +24% max HP and +24 starting shield in this show.',
+        ],
+        'Unlocks at Journeyman (30 standing): house +8% max HP and +8 starting shield.',
+      ],
+      chemist: [
+        'Adrenal Fire',
+        [
+          'House +8% attack and +8 starting shield in this show.',
+          'House +16% attack and +16 starting shield in this show.',
+          'House +24% attack and +24 starting shield in this show.',
+        ],
+        'Unlocks at Journeyman (30 standing): house +8% attack and +8 starting shield.',
+      ],
+      libitinarius: [
+        'Grave Tithe',
+        [
+          'Enemy −8% max HP in this show.',
+          'Enemy −16% max HP in this show.',
+          'Enemy −24% max HP in this show.',
+        ],
+        'Unlocks at Journeyman (30 standing): enemy −8% max HP.',
+      ],
+    };
+    for (const id of ['executioner', 'eugenicist', 'chemist', 'libitinarius'] as const) {
+      const [label, details, hint] = expected[id];
+      assert.deepEqual(arenaCallingBoon(id, 29), { tier: 0, label, detail: hint });
+      [30, 60, 85].forEach((standing, index) => {
+        assert.deepEqual(arenaCallingBoon(id, standing), {
+          tier: index + 1,
+          label,
+          detail: details[index],
+        });
+      });
+    }
+    const campaignAt = (id: 'executioner' | 'libitinarius', standing: number): CampaignState => ({
+      ...callingCampaign(),
+      arenaCallings: { [id]: { standing, trades: 0, spectacles: 0 } },
+    });
+    const enemyCombat = (() =>
+      ({
+        units: [
+          { id: 'hero', faction: 'player', hp: 100, maxHp: 100, attack: 20, shield: 0 },
+          { id: 'enemy', faction: 'enemy', hp: 100, maxHp: 100, attack: 20, shield: 0 },
+          { id: 'enemy_low', faction: 'enemy', hp: 40, maxHp: 100, attack: 10, shield: 0 },
+          { id: 'dead', faction: 'enemy', hp: 0, maxHp: 100, attack: 30, shield: 0 },
+        ],
+      }) as unknown as CombatState);
+    for (const [standing, expectedAttack] of [[30, 18], [60, 17], [85, 15]] as const) {
+      const baseCombat = enemyCombat();
+      const out = applyArenaCallingBoon(baseCombat, campaignAt('executioner', standing), 'executioner');
+      assert.equal(out.units[1].attack, expectedAttack, 'Deterrence scales enemy attack');
+      assert.equal(out.units[0].attack, 20, 'Deterrence never changes the player side');
+      assert.equal(out.units[3], baseCombat.units[3], 'dead enemies are untouched');
+    }
+    for (const [standing, expectedMax] of [[30, 92], [60, 84], [85, 76]] as const) {
+      const out = applyArenaCallingBoon(enemyCombat(), campaignAt('libitinarius', standing), 'libitinarius');
+      assert.equal(out.units[1].maxHp, expectedMax, 'Grave Tithe scales enemy max HP');
+      assert.equal(out.units[1].hp, expectedMax, 'hp is clamped to the new max');
+      assert.equal(out.units[2].maxHp, expectedMax);
+      assert.equal(out.units[2].hp, 40, 'an enemy already below the new max keeps its hp');
+      assert.equal(out.units[0].maxHp, 100, 'Grave Tithe never changes the player side');
+    }
+  },
+  'arena-callings-office-panel-wiring': () => {
+    const panel = source('src/components/ArenaCallingsPanel.tsx');
+    for (const token of [
+      'The Eight Callings of the Ludus',
+      'Five Doctrinal Office callings, three guild trades',
+      "data-office={definition.officeId ?? 'free'}",
+      'Doctrinal Office',
+      'grid-cols-1 gap-2 xl:grid-cols-2',
+      'ARENA_CALLINGS.map',
+      'ARENA_CALLING_SPECTACLE_PURSE',
+    ]) {
+      assert.ok(panel.includes(token), `ArenaCallingsPanel must render ${token}`);
+    }
+    assert.ok(panel.includes('{definition.officeId && ('), 'only office callings carry the Doctrinal Office label');
+    assert.ok(panel.includes('Doctrinal Office: ${definition.officeId}'), 'the office label names the office id');
+
+    // The panel mounts full-width after both Arena columns (left 5-col and right 7-col).
+    const polity = source('src/components/PolityView.tsx');
+    const panelAt = polity.indexOf('<ArenaCallingsPanel');
+    assert.ok(panelAt > 0, 'PolityView mounts the callings panel');
+    assert.ok(
+      polity.indexOf('<ArenaSeasonBoard') < panelAt,
+      'the callings panel mounts after the season board'
+    );
+    const mountContext = polity.slice(Math.max(0, panelAt - 600), panelAt);
+    assert.ok(mountContext.includes('lg:col-span-12'), 'the callings panel is a full-width lg:col-span-12 block');
+    assert.ok(
+      mountContext.includes('<div') && mountContext.includes('</section>'),
+      'the full-width block follows the closing of both Arena columns'
+    );
+    assert.equal(
+      polity.includes('lg:col-span-7') && polity.includes('lg:col-span-5'),
+      true,
+      'the two Arena columns still exist before the full-width callings block'
+    );
+    for (const token of [
+      'campaign={campaign}',
+      'onTradeArenaCalling={onTradeArenaCalling}',
+      'onStageArenaCalling={onStageArenaCalling}',
+    ]) {
+      const panelSource = polity.slice(panelAt, polity.indexOf('/>', panelAt) + 2);
+      assert.ok(panelSource.includes(token), `PolityView forwards ${token}`);
+    }
+
+    const app = source('src/App.tsx');
+    for (const mapping of [
+      "if (id === 'breeder') launched = launchSpectatorBout('monstrum_match', id);",
+      "else if (id === 'psychiatrist') launched = launchSpectatorBout('ludi_asyli', id);",
+      "else if (id === 'executioner') launched = launchSpectatorBout('poultry_spectacle', id);",
+      "else if (id === 'eugenicist') launched = launchSpectatorBout('monstrum_match', id);",
+      "else if (id === 'chemist') launched = launchSpectatorBout('captivi_arena', id);",
+      "else if (id === 'libitinarius') launched = launchSpectatorBout('ludi_asyli', id);",
+      "else if (id === 'beastmaster') launched = launchOwnFighterBout('beast_venatio', undefined, id);",
+      "launched = launchOwnFighterBout('slave_ludus', offer.spectacle.assetId, id);",
+    ]) {
+      assert.ok(app.includes(mapping), `stageArenaCalling maps ${mapping}`);
+    }
   },
   'slave-identity-allocation-and-dedupe': () => {
     const strategy = source('src/game/strategyEngine.ts');

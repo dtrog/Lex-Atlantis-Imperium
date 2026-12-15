@@ -880,8 +880,8 @@ test('the Wave 11 Focus on the Sand and surge atmosphere section matches CombatA
   assert.ok(ui.includes('momentumView?.surgeActive,'), 'surgeActive is an effect dependency');
 });
 
-test('the Wave 12 Four Callings cross-link in the arena guide points at the owner guide', () => {
-  const start = DOC.indexOf('### The Four Callings of the Ludus (Wave 12)');
+test('the Wave 12 Eight Callings cross-link in the arena guide points at the owner guide', () => {
+  const start = DOC.indexOf('### The Eight Callings of the Ludus (Wave 12)');
   assert.ok(start >= 0, 'the Wave 12 cross-link section exists in the arena guide');
   const next = DOC.indexOf('\n## ', start + 1);
   const section = DOC.slice(start, next < 0 ? undefined : next);
@@ -891,9 +891,17 @@ test('the Wave 12 Four Callings cross-link in the arena guide points at the owne
     assert.ok(section.includes(calling.spectacleName), `the section names ${calling.spectacleName}`);
   }
   assert.ok(section.includes('docs/arena-callings.md'), 'the section links to the owner guide');
-  for (const category of ['monstrum_match', 'slave_ludus', 'beast_venatio', 'ludi_asyli']) {
+  for (const category of [
+    'poultry_spectacle',
+    'monstrum_match',
+    'captivi_arena',
+    'ludi_asyli',
+    'slave_ludus',
+    'beast_venatio',
+  ]) {
     assert.ok(section.includes(category), `the section names the ${category} launch category`);
   }
   assert.ok(section.includes('round(base × (1 + standing / 200))'), 'the section restates the payout formula');
   assert.ok(section.includes('polity_arena'), 'the section restates the stage gate');
+  assert.ok(section.includes('lg:col-span-12'), 'the section restates the full-width panel placement');
 });

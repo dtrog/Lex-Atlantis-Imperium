@@ -1,21 +1,21 @@
 {
-  "timestamp": "2026-12-15T05:28:11.403Z",
+  "timestamp": "2026-12-15T06:11:05.068Z",
   "swiftshader": true,
-  "totalDurationMs": 265695,
-  "total": 11,
-  "passed": 11,
+  "totalDurationMs": 355185,
+  "total": 15,
+  "passed": 15,
   "failed": 0,
   "byTier": {
     "Tier 1": {
-      "total": 11,
-      "passed": 11,
+      "total": 15,
+      "passed": 15,
       "failed": 0
     }
   },
   "byTrack": {
     "living_arena": {
-      "total": 11,
-      "passed": 11,
+      "total": 15,
+      "passed": 15,
       "failed": 0
     }
   },
@@ -27,7 +27,7 @@
       "track": "living_arena",
       "name": "Gladiator Games opens a watch-only real-time show: fighter rail, live book, auto clock, crowd HUD and a wager placeable before the first fall",
       "status": "passed",
-      "durationMs": 27754,
+      "durationMs": 23755,
       "error": null
     },
     {
@@ -37,7 +37,7 @@
       "track": "living_arena",
       "name": "Advancing cycles generates a dispatch; the inbox opens and resolves a response",
       "status": "passed",
-      "durationMs": 17336,
+      "durationMs": 15083,
       "error": null
     },
     {
@@ -47,7 +47,7 @@
       "track": "living_arena",
       "name": "Champion's Court: an accepted arena challenge brands the named champion and shows the banner",
       "status": "passed",
-      "durationMs": 23832,
+      "durationMs": 19498,
       "error": null
     },
     {
@@ -57,7 +57,7 @@
       "track": "living_arena",
       "name": "Ludus Magni board at hegemon: proclaim, four rivals, patron cards, scoring text and no narrow-viewport overflow",
       "status": "passed",
-      "durationMs": 17777,
+      "durationMs": 15545,
       "error": null
     },
     {
@@ -67,7 +67,7 @@
       "track": "living_arena",
       "name": "Ludus Magni: patron card launches a stipulated rival bout; terminal-victory autosave settles onto the board once",
       "status": "passed",
-      "durationMs": 31208,
+      "durationMs": 27862,
       "error": null
     },
     {
@@ -77,7 +77,7 @@
       "track": "living_arena",
       "name": "The Live Book: choose side + stake, ticket appears and persists in the autosave, then settles on the next fall",
       "status": "passed",
-      "durationMs": 28680,
+      "durationMs": 26873,
       "error": null
     },
     {
@@ -87,7 +87,7 @@
       "track": "living_arena",
       "name": "Fight Plan: choose before the first fall, persisted to the autosave, the Action camera is armed, and the first fall seals all four plans",
       "status": "passed",
-      "durationMs": 24151,
+      "durationMs": 27391,
       "error": null
     },
     {
@@ -97,7 +97,7 @@
       "track": "living_arena",
       "name": "Wave 10: Mob Momentum reads as a numeric strip; a seeded quick fall triggers Crowd Surge with the Action-view pill, and the dedicated Imperator clean shot hides the pill but keeps the strip",
       "status": "passed",
-      "durationMs": 28556,
+      "durationMs": 27613,
       "error": null
     },
     {
@@ -107,7 +107,7 @@
       "track": "living_arena",
       "name": "Wave 11: Focus on the Sand folds every mounted briefing panel with display:none, scrolls the show to the top, lifts the stage into one 1440x900 screen, and restores the briefing on toggle-off",
       "status": "passed",
-      "durationMs": 25291,
+      "durationMs": 25807,
       "error": null
     },
     {
@@ -115,9 +115,9 @@
       "tier": 1,
       "feature": "LA",
       "track": "living_arena",
-      "name": "Wave 12: Four Callings panel — baseline disabled reasons and purse badges, seeded roster enables all eight offers, Breeder stud trade pays DA, raises standing to 8 and locks for the cycle",
+      "name": "Wave 12/14: Eight Callings panel — 8 cards / 16 offers with office badges, purse badges and tier-0 hints; baseline disabled reasons, seeded roster enables every offer, Breeder stud trade pays DA, raises standing to 8 and locks for the cycle",
       "status": "passed",
-      "durationMs": 14782,
+      "durationMs": 20774,
       "error": null
     },
     {
@@ -125,9 +125,49 @@
       "tier": 1,
       "feature": "LA",
       "track": "living_arena",
-      "name": "Wave 12: Four Callings — the Slaver spectacle launches the real Ludi Servorum arena show (Fight Plan + Live Book, no End Turn) and autosaves the live bout and +12 calling standing",
+      "name": "Wave 12: Eight Callings — the Slaver spectacle launches the real Ludi Servorum arena show (Fight Plan + Live Book, no End Turn) and autosaves the live bout and +12 calling standing",
       "status": "passed",
-      "durationMs": 18715,
+      "durationMs": 22800,
+      "error": null
+    },
+    {
+      "id": "LA-12",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 13: Calling rank boons — the panel shows tier-1/2/3 boon lines and a tier-0 unlock hint, and a standing-30 Slaver spectacle applies the rounded +8% house attack (25 vs 23) while the Murmillo stays at 14 and standing records at 42",
+      "status": "passed",
+      "durationMs": 22622,
+      "error": null
+    },
+    {
+      "id": "LA-13",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 14: Office callings panel — eight cards in order with Doctrinal Office badges, full-width mount below both Arena columns, all 16 offers armed by the seeded roster, Executioner Deterrence Fee and Chemist Tincture Batch pay DA, raise standing to 8, lock the cycle, spend exactly 20 energy and preserve every carrier",
+      "status": "passed",
+      "durationMs": 18553,
+      "error": null
+    },
+    {
+      "id": "LA-14",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 14: Executioner office spectacle — seeded standing 30 unlocks Deterrence tier 1, Supplicium Gallinaceum stages the real poultry_spectacle show, pauses live and autosaves standing 42 with cockerel attacks 7→6 and the Battle-Fed Rooster 10→9",
+      "status": "passed",
+      "durationMs": 28009,
+      "error": null
+    },
+    {
+      "id": "LA-15",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 14: Libitinarius office spectacle — seeded standing 60 unlocks Grave Tithe tier 2, Ludi Asyli stages the real ludi_asyli show, pauses live and autosaves standing 72 with enemy maxHp 30→25 and 44→37 (hp clamped, attack unchanged)",
+      "status": "passed",
+      "durationMs": 21653,
       "error": null
     }
   ]

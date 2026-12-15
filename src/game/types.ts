@@ -2719,11 +2719,19 @@ export interface WarProfessional {
 }
 
 /**
- * The four trade-callings of the Amphitheatrum (Wave 12): each keeps one
- * trade deal and one signature spectacle per cycle, and earns standing from
- * both.
+ * The eight trade-callings of the Amphitheatrum (guild trades and Doctrinal
+ * Office callings): each keeps one trade deal and one signature spectacle per
+ * cycle, and earns standing from both.
  */
-export type ArenaCallingId = 'breeder' | 'slaver' | 'beastmaster' | 'psychiatrist';
+export type ArenaCallingId =
+  | 'breeder'
+  | 'slaver'
+  | 'beastmaster'
+  | 'psychiatrist'
+  | 'executioner'
+  | 'eugenicist'
+  | 'chemist'
+  | 'libitinarius';
 
 export interface ArenaCallingProgress {
   /** 0-100; raises trade payouts and the calling's rank. */

@@ -2933,19 +2933,43 @@ export function registerTests(register) {
     },
   });
 
-  // --- Wave 12: The Four Callings of the Ludus -------------------------------
-  // The panel lives in Polity -> Arena. The baseline hegemon boot has no
-  // slaves or inmates and only one tamed (active) beast, so every offer except
-  // the Beastmaster's hunt shows its disabled reason. A calling-ready roster is
-  // seeded into the real autosave and loaded through the real Save & Load flow.
+  // --- Wave 12–14: The Eight Callings of the Ludus ----------------------------
+  // The panel lives full-width below both Arena columns in Polity -> Arena.
+  // The baseline hegemon boot has no slaves, inmates, prisoners or remains and
+  // only one tamed (active) beast, so every offer except the Beastmaster's hunt
+  // and the Chemist's 60-energy tincture shows its disabled reason. A
+  // calling-ready roster is seeded into the real autosave and loaded through
+  // the real Save & Load flow.
   //
   // This box's headless SwiftShader Chrome dies after ~32s of soft-GL, so the
-  // panel/trade assertions (LA-10) and the real arena-show launch (LA-11) are
-  // two tests, each with a fresh browser. Clicks are the app's own DOM button
-  // clicks (the same route as activateButtonByText): a pointer click that has
-  // to scroll this tall tab costs several seconds under SwiftShader.
+  // panel/trade assertions (LA-10, LA-13) and the real arena-show launch
+  // (LA-11, LA-14) are separate tests, each with a fresh browser. Clicks are the
+  // app's own DOM button clicks (the same route as activateButtonByText): a
+  // pointer click that has to scroll this tall tab costs several seconds under
+  // SwiftShader.
 
-  const C_CALLING_IDS = ['breeder', 'slaver', 'beastmaster', 'psychiatrist'];
+  const C_CALLING_IDS = [
+    'breeder',
+    'slaver',
+    'beastmaster',
+    'psychiatrist',
+    'executioner',
+    'eugenicist',
+    'chemist',
+    'libitinarius',
+  ];
+  const C_OFFICE_BY_CALLING = {
+    breeder: 'free',
+    slaver: 'free',
+    beastmaster: 'free',
+    psychiatrist: 'psychiatrist',
+    executioner: 'executioner',
+    eugenicist: 'eugenicist',
+    chemist: 'chemist',
+    libitinarius: 'libitinarius',
+  };
+  // Exact disabled reasons on the unseeded hegemon roster. The Beastmaster's
+  // hunt and the Chemist's tincture batch are the only offers already enabled.
   const C_BASELINE_LOCKS = {
     'arena-calling-trade-breeder': 'A tamed beast of generation 1+ is needed.',
     'arena-calling-spectacle-breeder': 'A living tier-2+ spliced slave is needed.',
@@ -2954,10 +2978,39 @@ export function registerTests(register) {
     'arena-calling-trade-beastmaster': 'A non-active tamed beast is needed.',
     'arena-calling-trade-psychiatrist': 'An asylum inmate is needed for a consultation.',
     'arena-calling-spectacle-psychiatrist': 'An asylum inmate is needed for the Asylum Games.',
+    'arena-calling-trade-executioner': 'A war captive under your seal is needed.',
+    'arena-calling-spectacle-executioner':
+      'Someone condemned — an asylum inmate, captive or Unterkind — is needed.',
+    'arena-calling-trade-eugenicist': 'A living slave is needed for the pedigree assay.',
+    'arena-calling-spectacle-eugenicist': 'A living tier-2+ spliced slave is needed.',
+    'arena-calling-spectacle-chemist': 'A war captive is needed for the dosed games.',
+    'arena-calling-trade-libitinarius': 'A body awaiting the rites is needed.',
+    'arena-calling-spectacle-libitinarius': 'An asylum inmate is needed for the Asylum Games.',
   };
-  const C_SPECTACLE_PURSE = { breeder: 180, slaver: 80, beastmaster: 140, psychiatrist: 110 };
+  const C_SPECTACLE_PURSE = {
+    breeder: 180,
+    slaver: 80,
+    beastmaster: 140,
+    psychiatrist: 110,
+    executioner: 120,
+    eugenicist: 180,
+    chemist: 200,
+    libitinarius: 110,
+  };
+  const C_BOON_TIER0 = {
+    breeder: 'Bloodline Pride — Unlocks at Journeyman (30 standing): house +8% max HP.',
+    slaver: 'Desperation of the Chain — Unlocks at Journeyman (30 standing): house +8% attack.',
+    beastmaster: 'Pack Fury — Unlocks at Journeyman (30 standing): house +8% max HP and attack.',
+    psychiatrist: 'Nerves of Steel — Unlocks at Journeyman (30 standing): house +8 starting shield.',
+    executioner: 'Deterrence — Unlocks at Journeyman (30 standing): enemy −8% attack.',
+    eugenicist:
+      'Selective Perfection — Unlocks at Journeyman (30 standing): house +8% max HP and +8 starting shield.',
+    chemist:
+      'Adrenal Fire — Unlocks at Journeyman (30 standing): house +8% attack and +8 starting shield.',
+    libitinarius: 'Grave Tithe — Unlocks at Journeyman (30 standing): enemy −8% max HP.',
+  };
 
-  const fourCallingsClick = async (driver, selector, label = selector) => {
+  const eightCallingsClick = async (driver, selector, label = selector) => {
     const clicked = await driver.cdp.evaluate((sel) => {
       const el = document.querySelector(sel);
       if (!el) return { found: false };
@@ -2969,7 +3022,7 @@ export function registerTests(register) {
     assert.notEqual(clicked.disabled, true, `${label}: ${selector} is disabled`);
   };
 
-  const readFourCallings = (driver) =>
+  const readEightCallings = (driver) =>
     driver.cdp.evaluate(() => {
       const panel = document.querySelector('[data-testid="arena-callings"]');
       if (!panel) return null;
@@ -2980,9 +3033,22 @@ export function registerTests(register) {
         cards: Array.from(panel.querySelectorAll('article[data-calling]')).map((card) => ({
           id: card.getAttribute('data-calling') || '',
           standing: card.getAttribute('data-standing') || '',
+          office: card.getAttribute('data-office') || '',
+          hasOfficeLabel: /Doctrinal Office/.test(textOf(card)),
           text: textOf(card),
           progress: card.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow') || '',
           progressLabel: card.querySelector('[role="progressbar"]')?.getAttribute('aria-label') || '',
+          boon: (() => {
+            const el = card.querySelector('[data-testid^="arena-calling-boon-"]');
+            if (!el) return null;
+            return {
+              testid: el.getAttribute('data-testid') || '',
+              tier: el.getAttribute('data-boon-tier') || '',
+              text: textOf(el),
+              label: textOf(el.querySelector('strong')),
+              visible: Boolean(el.getClientRects().length),
+            };
+          })(),
           buttons: Array.from(card.querySelectorAll('button[data-testid]')).map((b) => ({
             id: b.getAttribute('data-testid') || '',
             disabled: Boolean(b.disabled),
@@ -2993,10 +3059,10 @@ export function registerTests(register) {
       };
     });
 
-  const fourCallingsCard = (panel, id) => panel.cards.find((card) => card.id === id);
-  const fourCallingsButton = (card, id) => card?.buttons.find((b) => b.id === id);
+  const eightCallingsCard = (panel, id) => panel.cards.find((card) => card.id === id);
+  const eightCallingsButton = (card, id) => card?.buttons.find((b) => b.id === id);
 
-  async function openFourCallingsPanel(driver) {
+  async function openEightCallingsPanel(driver) {
     await driver.cdp.evaluate(() => {
       const re = /^Polity$/i;
       const nav = document.querySelector('nav[aria-label="Campaign Theaters"]');
@@ -3017,14 +3083,14 @@ export function registerTests(register) {
       () => Boolean(document.querySelector('[data-testid="arena-callings"]')),
       6000,
       40,
-      'The Four Callings panel did not mount in the Arena tab'
+      'The Eight Callings panel did not mount in the Arena tab'
     );
   }
 
-  async function seedFourCallingsRoster(driver) {
+  async function seedEightCallingsRoster(driver, standings = null) {
     // Let the boot-time autosave debounce settle before rewriting its payload.
     await sleep(900);
-    return await driver.cdp.evaluate((key) => {
+    return await driver.cdp.evaluate((key, seededStanding) => {
       const raw = localStorage.getItem(key);
       if (!raw) return { ok: false, reason: 'no autosave archive' };
       let archive;
@@ -3051,7 +3117,7 @@ export function registerTests(register) {
           name: 'Ferrum (E2E Tamed Beast)',
           species: 'Test Beast',
           origin: 'Wild Beast',
-          summary: 'A tamed beast seeded for the Four Callings smoke.',
+          summary: 'A tamed beast seeded for the Eight Callings smoke.',
           costDinarii: 100,
           tamed: true,
           loyalty: 70,
@@ -3096,6 +3162,45 @@ export function registerTests(register) {
           committedCycle: camp.cycle ?? 1,
         },
       ];
+      // Wave 14: one war captive (Executioner trade + rooster farce + Ludi
+      // Captivorum) and one unburied remains record (Libitinarius rites).
+      camp.prisoners = [
+        ...(camp.prisoners || []),
+        {
+          id: 'e2e_calling_prisoner',
+          name: 'Drusus (E2E War Captive)',
+          originNationId: camp.nations?.[0]?.id ?? 'e2e_nation',
+          originNationName: camp.nations?.[0]?.name ?? 'E2E Enemy',
+          source: 'siege',
+          capturedCycle: camp.cycle ?? 1,
+          infoValue: 55,
+          broken: false,
+        },
+      ];
+      camp.remains = [
+        ...(camp.remains || []),
+        {
+          id: 'e2e_calling_remains',
+          name: 'Lucius (E2E Remains)',
+          kind: 'other',
+          cause: 'E2E arena death',
+          cycle: camp.cycle ?? 1,
+          location: 'Ludus',
+        },
+      ];
+      // 60.5 energy: enough for the Chemist's 20-energy alembic, and the .5
+      // proves the trade deducts exactly 20 without flooring the stockpile.
+      camp.energyStockpile = 60.5;
+      // Wave 13: optional calling-standing fixture for the rank boon proof.
+      // Callers that pass nothing keep the untouched standing-0 roster that
+      // LA-10/LA-11 assert; LA-12/LA-14 seed explicit tiers.
+      if (seededStanding && typeof seededStanding === 'object') {
+        const callings = { ...(camp.arenaCallings || {}) };
+        for (const [id, standing] of Object.entries(seededStanding)) {
+          callings[id] = { standing, trades: 0, spectacles: 0 };
+        }
+        camp.arenaCallings = callings;
+      }
       localStorage.setItem(key, JSON.stringify(archive));
       return {
         ok: true,
@@ -3104,12 +3209,16 @@ export function registerTests(register) {
         tamedBeasts: camp.pets.filter((pet) => pet.tamed).map((pet) => pet.id),
         slaves: camp.slaves.length,
         inmates: camp.asylumInmates.length,
+        prisoners: camp.prisoners.length,
+        remains: camp.remains.length,
+        energyStockpile: camp.energyStockpile,
         theater: payload.theater ?? null,
+        callings: camp.arenaCallings ?? null,
       };
-    }, SAVE_STORAGE_KEY);
+    }, SAVE_STORAGE_KEY, standings);
   }
 
-  async function loadSeededFourCallings(driver, label) {
+  async function loadSeededEightCallings(driver, label) {
     await loadAutosaveThroughSaveDialog(driver, label);
     // Loading keeps the Arena tab mounted; if the subtab state ever resets,
     // reopen it before waiting for the seeded offers.
@@ -3129,7 +3238,7 @@ export function registerTests(register) {
       },
       6000,
       40,
-      `loading the seeded autosave did not enable the Four Callings offers (${label})`
+      `loading the seeded autosave did not enable the Eight Callings offers (${label})`
     );
   }
 
@@ -3138,27 +3247,37 @@ export function registerTests(register) {
     tier: 1,
     feature: 'LA',
     track: 'living_arena',
-    name: 'Wave 12: Four Callings panel — baseline disabled reasons and purse badges, seeded roster enables all eight offers, Breeder stud trade pays DA, raises standing to 8 and locks for the cycle',
+    name: 'Wave 12/14: Eight Callings panel — 8 cards / 16 offers with office badges, purse badges and tier-0 hints; baseline disabled reasons, seeded roster enables every offer, Breeder stud trade pays DA, raises standing to 8 and locks for the cycle',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await dismissTransientModals(driver);
-      await openFourCallingsPanel(driver);
+      await openEightCallingsPanel(driver);
 
-      // --- Baseline: four cards, eight offers, visible reasons on every lock --
-      const baseline = await readFourCallings(driver);
+      // --- Baseline: eight cards, sixteen offers, visible reasons on every lock
+      const baseline = await readEightCallings(driver);
       assert.ok(baseline, 'arena-callings must render in the Arena tab');
       assert.deepEqual(
         baseline.cards.map((card) => card.id),
         C_CALLING_IDS,
-        'the panel must list the four callings in order'
+        'the panel must list the eight callings in order'
       );
       assert.equal(
         baseline.cards.flatMap((card) => card.buttons).length,
-        8,
+        16,
         'each calling must render a trade and a spectacle button'
       );
       for (const card of baseline.cards) {
         const name = card.id.charAt(0).toUpperCase() + card.id.slice(1);
+        assert.equal(
+          card.office,
+          C_OFFICE_BY_CALLING[card.id],
+          `${card.id} should expose data-office=${C_OFFICE_BY_CALLING[card.id]}`
+        );
+        assert.equal(
+          card.hasOfficeLabel,
+          C_OFFICE_BY_CALLING[card.id] !== 'free',
+          `${card.id} should show the Doctrinal Office badge only on the five office callings`
+        );
         assert.equal(card.standing, '0', `${card.id} should start at standing 0`);
         assert.equal(card.progress, '0', `${card.id} progressbar should start at 0`);
         assert.equal(card.progressLabel, `${name} standing`);
@@ -3168,16 +3287,30 @@ export function registerTests(register) {
           card.text.includes(`Purse ${C_SPECTACLE_PURSE[card.id]} DA · Lethal`),
           `${card.id} should show its spectacle purse badge (got "${card.text.slice(0, 200)}")`
         );
+        assert.ok(card.boon, `${card.id} should render its rank boon line`);
+        assert.equal(
+          card.boon.testid,
+          `arena-calling-boon-${card.id}`,
+          `${card.id} boon line should carry its testid`
+        );
+        assert.equal(card.boon.tier, '0', `${card.id} should start at boon tier 0`);
+        assert.equal(
+          card.boon.text,
+          C_BOON_TIER0[card.id],
+          `${card.id} tier-0 boon line should be the Journeyman unlock hint`
+        );
+        assert.equal(card.boon.label, C_BOON_TIER0[card.id].split(' — ')[0]);
+        assert.equal(card.boon.visible, true, `${card.id} boon line should be visible at tier 0`);
         for (const kind of ['trade', 'spectacle']) {
           assert.ok(
-            fourCallingsButton(card, `arena-calling-${kind}-${card.id}`),
+            eightCallingsButton(card, `arena-calling-${kind}-${card.id}`),
             `${card.id} is missing arena-calling-${kind}-${card.id}`
           );
         }
       }
       for (const [buttonId, expectedReason] of Object.entries(C_BASELINE_LOCKS)) {
         const card = baseline.cards.find((entry) => entry.buttons.some((b) => b.id === buttonId));
-        const button = fourCallingsButton(card, buttonId);
+        const button = eightCallingsButton(card, buttonId);
         assert.equal(button.disabled, true, `baseline ${buttonId} should be disabled on the fresh hegemon roster`);
         assert.equal(button.title, expectedReason, `baseline ${buttonId} should expose its exact disabled reason`);
         assert.match(
@@ -3186,8 +3319,8 @@ export function registerTests(register) {
           `baseline ${buttonId} should label itself unavailable`
         );
       }
-      const baselineHunt = fourCallingsButton(
-        fourCallingsCard(baseline, 'beastmaster'),
+      const baselineHunt = eightCallingsButton(
+        eightCallingsCard(baseline, 'beastmaster'),
         'arena-calling-spectacle-beastmaster'
       );
       assert.equal(
@@ -3196,44 +3329,90 @@ export function registerTests(register) {
         'the active tamed hound should make the Beast Hunt available on a fresh boot'
       );
       assert.match(baselineHunt.title, /Beast Hunt/, 'the armed hunt title should name its spectacle');
-      assert.match(baselineHunt.title, /Lethal card\.$/, 'an armed spectacle must warn that the card is lethal');
+      assert.match(baselineHunt.title, /Lethal card\. /, 'an armed spectacle must warn that the card is lethal');
+      assert.match(
+        baselineHunt.title,
+        /Pack Fury: Unlocks at Journeyman \(30 standing\): house \+8% max HP and attack\.$/,
+        'the armed hunt title should end with its tier-0 boon hint'
+      );
       assert.equal(baselineHunt.text, 'Stage Spectacle', 'the available hunt should read Stage Spectacle');
+      const baselineTincture = eightCallingsButton(
+        eightCallingsCard(baseline, 'chemist'),
+        'arena-calling-trade-chemist'
+      );
+      assert.equal(baselineTincture.disabled, false, 'the baseline 60 energy should make the Tincture Batch available');
+      assert.equal(baselineTincture.text, 'Trade · +35 DA', 'the Chemist trade should preview its 35 DA base payout');
+      assert.equal(
+        baselineTincture.title,
+        'Distil a tincture batch from 20 energy; the energy is consumed.',
+        'the Chemist trade should explain its 20-energy cost'
+      );
+      assert.deepEqual(
+        baseline.cards
+          .flatMap((card) => card.buttons)
+          .filter((button) => !button.disabled)
+          .map((button) => button.id)
+          .sort(),
+        ['arena-calling-spectacle-beastmaster', 'arena-calling-trade-chemist'],
+        'only the Beast Hunt and the Chemist tincture may be armed on the fresh hegemon roster'
+      );
+      assert.equal(Object.keys(C_BASELINE_LOCKS).length, 14, 'fourteen baseline offers should stay locked');
 
       // --- Calling-ready roster in the real autosave -> real Save & Load ------
-      const seeded = await seedFourCallingsRoster(driver);
-      assert.equal(seeded.ok, true, `could not seed the Four Callings fixture: ${seeded.reason}`);
+      const seeded = await seedEightCallingsRoster(driver);
+      assert.equal(seeded.ok, true, `could not seed the Eight Callings fixture: ${seeded.reason}`);
       assert.equal(seeded.tamedBeasts.includes('beast_molossian_hound'), true, 'Brutus should stay tamed');
       assert.equal(seeded.tamedBeasts.includes('beast_caspian_panther'), true, 'the seeded panther should be tamed');
       assert.equal(seeded.slaves, 1, 'the seeded autosave should carry one slave');
       assert.equal(seeded.inmates, 1, 'the seeded autosave should carry one inmate');
-      await loadSeededFourCallings(driver, 'LA-10');
+      assert.equal(seeded.prisoners, 1, 'the seeded autosave should carry one war captive');
+      assert.equal(seeded.remains, 1, 'the seeded autosave should carry one unburied remains record');
+      assert.equal(seeded.energyStockpile, 60.5, 'the seeded autosave should carry 60.5 energy');
+      await loadSeededEightCallings(driver, 'LA-10');
 
-      // --- Stocked roster: every one of the eight offers is now available ----
-      const stocked = await readFourCallings(driver);
+      // --- Stocked roster: every one of the sixteen offers is now available --
+      const stocked = await readEightCallings(driver);
       assert.ok(stocked, 'the callings panel must still mount after loading the seeded autosave');
       assert.equal(stocked.treasury, seeded.dinarii, 'the HUD treasury should read the seeded DA');
+      assert.equal(stocked.cards.length, 8, 'all eight calling cards should mount after loading');
+      assert.equal(
+        stocked.cards.flatMap((card) => card.buttons).length,
+        16,
+        'all sixteen calling offer buttons should mount after loading'
+      );
       for (const card of stocked.cards) {
         assert.equal(card.standing, '0', `${card.id} should still have no calling record in the seeded save`);
+        assert.equal(card.office, C_OFFICE_BY_CALLING[card.id], `${card.id} should keep its data-office after loading`);
         for (const button of card.buttons) {
           assert.equal(button.disabled, false, `a stocked roster should enable ${button.id} (title: ${button.title})`);
           if (button.id.includes('-spectacle-')) {
             assert.equal(button.text, 'Stage Spectacle', `${button.id} should offer Stage Spectacle`);
-            assert.match(button.title, /Purse \d+ DA\. Lethal card\.$/, `${button.id} should warn of the purse and lethal card`);
+            assert.match(button.title, /Purse \d+ DA\. Lethal card\. /, `${button.id} should warn of the purse and lethal card`);
+            assert.ok(
+              button.title.endsWith(`: ${C_BOON_TIER0[card.id].split(' — ')[1]}`),
+              `${button.id} should end with its tier-0 boon detail (got "${button.title}")`
+            );
           } else {
             assert.match(button.text, /Trade · \+\d+ DA/, `${button.id} should preview its DA payout`);
           }
         }
+        assert.equal(card.boon?.tier, '0', `${card.id} should stay at boon tier 0 with no calling record`);
+        assert.equal(
+          card.boon?.text,
+          C_BOON_TIER0[card.id],
+          `${card.id} should keep its tier-0 unlock hint after loading`
+        );
       }
 
       // --- Trade: Breeder's Stud Contract pays DA, +8 standing, then locks ----
-      const breederTrade = fourCallingsButton(fourCallingsCard(stocked, 'breeder'), 'arena-calling-trade-breeder');
+      const breederTrade = eightCallingsButton(eightCallingsCard(stocked, 'breeder'), 'arena-calling-trade-breeder');
       const payoutMatch = /\+(\d+)\s*DA/.exec(breederTrade.text);
       assert.ok(payoutMatch, `the Breeder trade button should preview a payout (got "${breederTrade.text}")`);
       const payout = Number(payoutMatch[1]);
       assert.ok(payout > 0, 'the Breeder stud payout should be positive');
       const beforeTreasury = stocked.treasury;
 
-      await fourCallingsClick(driver, '[data-testid="arena-calling-trade-breeder"]', 'Breeder trade');
+      await eightCallingsClick(driver, '[data-testid="arena-calling-trade-breeder"]', 'Breeder trade');
       await driver.waitFor(
         () => {
           const card = document.querySelector('article[data-calling="breeder"]');
@@ -3248,24 +3427,24 @@ export function registerTests(register) {
         30,
         'the Breeder stud trade did not raise standing to 8 and lock its button'
       );
-      const traded = await readFourCallings(driver);
-      const breederAfter = fourCallingsCard(traded, 'breeder');
+      const traded = await readEightCallings(driver);
+      const breederAfter = eightCallingsCard(traded, 'breeder');
       assert.equal(breederAfter.standing, '8', 'the Breeder card should carry data-standing=8 after one trade');
       assert.equal(breederAfter.progress, '8', 'the Breeder progressbar should read 8');
       assert.match(breederAfter.text, /Standing 8\/100/, 'the standing copy should read 8/100');
       assert.match(breederAfter.text, /1 trade\b/, 'the Breeder should count one trade');
       assert.match(breederAfter.text, /0 spectacles/, 'the trade must not count as a spectacle');
-      const breederTradeAfter = fourCallingsButton(breederAfter, 'arena-calling-trade-breeder');
+      const breederTradeAfter = eightCallingsButton(breederAfter, 'arena-calling-trade-breeder');
       assert.equal(breederTradeAfter.disabled, true, 'the Breeder trade button should lock after trading');
       assert.equal(breederTradeAfter.text, 'Trade unavailable', 'the locked trade should label itself unavailable');
       assert.equal(breederTradeAfter.title, 'Already traded this cycle.', 'the locked trade should explain the per-cycle lock');
       assert.equal(
-        fourCallingsButton(breederAfter, 'arena-calling-spectacle-breeder').disabled,
+        eightCallingsButton(breederAfter, 'arena-calling-spectacle-breeder').disabled,
         false,
         'the Breeder spectacle should stay available after the trade'
       );
-      for (const id of ['slaver', 'beastmaster', 'psychiatrist']) {
-        const other = fourCallingsCard(traded, id);
+      for (const id of ['slaver', 'beastmaster', 'psychiatrist', 'executioner', 'eugenicist', 'chemist', 'libitinarius']) {
+        const other = eightCallingsCard(traded, id);
         assert.equal(other.standing, '0', `${id} should not gain standing from the Breeder trade`);
         assert.equal(
           other.buttons.every((button) => !button.disabled),
@@ -3321,15 +3500,15 @@ export function registerTests(register) {
     tier: 1,
     feature: 'LA',
     track: 'living_arena',
-    name: 'Wave 12: Four Callings — the Slaver spectacle launches the real Ludi Servorum arena show (Fight Plan + Live Book, no End Turn) and autosaves the live bout and +12 calling standing',
+    name: 'Wave 12: Eight Callings — the Slaver spectacle launches the real Ludi Servorum arena show (Fight Plan + Live Book, no End Turn) and autosaves the live bout and +12 calling standing',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await dismissTransientModals(driver);
-      await openFourCallingsPanel(driver);
-      const seeded = await seedFourCallingsRoster(driver);
-      assert.equal(seeded.ok, true, `could not seed the Four Callings roster: ${seeded.reason}`);
+      await openEightCallingsPanel(driver);
+      const seeded = await seedEightCallingsRoster(driver);
+      assert.equal(seeded.ok, true, `could not seed the Eight Callings roster: ${seeded.reason}`);
       assert.equal(seeded.slaves, 1, 'the seeded autosave should carry one slave');
-      await loadSeededFourCallings(driver, 'LA-11');
+      await loadSeededEightCallings(driver, 'LA-11');
 
       const ready = await driver.cdp.evaluate(() => {
         const button = document.querySelector('[data-testid="arena-calling-spectacle-slaver"]');
@@ -3343,11 +3522,16 @@ export function registerTests(register) {
       assert.equal(ready.exists, true, 'the Slaver spectacle button should render');
       assert.equal(ready.disabled, false, 'the Slaver spectacle should be available with a living slave');
       assert.match(ready.title, /Send Calla \(E2E Spliced Slave\) to the sand/, 'the Slaver spectacle title should send the offered slave to the Murmillo Champion');
-      assert.match(ready.title, /Purse 80 DA\. Lethal card\.$/, 'the Slaver spectacle should warn of its purse and lethal card');
+      assert.match(ready.title, /Purse 80 DA\. Lethal card\. /, 'the Slaver spectacle should warn of its purse and lethal card');
+      assert.match(
+        ready.title,
+        /Desperation of the Chain: Unlocks at Journeyman \(30 standing\): house \+8% attack\.$/,
+        'the Slaver spectacle title should end with its tier-0 boon hint'
+      );
       assert.equal(ready.text, 'Stage Spectacle', 'the Slaver spectacle should read Stage Spectacle');
 
       // --- Click the real button: the Ludi Servorum show must mount -----------
-      await fourCallingsClick(driver, '[data-testid="arena-calling-spectacle-slaver"]', 'Slaver spectacle');
+      await eightCallingsClick(driver, '[data-testid="arena-calling-spectacle-slaver"]', 'Slaver spectacle');
       await driver.waitFor(
         () =>
           Boolean(document.querySelector('[data-testid="combat-arena-3d"]')) &&
@@ -3358,7 +3542,7 @@ export function registerTests(register) {
         30,
         'the Slaver spectacle did not launch the real arena show with its Fight Plan and Live Book'
       );
-      await fourCallingsClick(driver, '[data-testid="spectacle-pause"]', 'Arena show pause');
+      await eightCallingsClick(driver, '[data-testid="spectacle-pause"]', 'Arena show pause');
 
       const show = await driver.waitFor(
         () => {
@@ -3437,6 +3621,1113 @@ export function registerTests(register) {
       assert.ok(showSave.units >= 2, 'the autosaved show should carry its fighter units');
 
       await driver.clearErrorsAndAssertClean('LA-11');
+    },
+  });
+
+  register({
+    id: 'LA-12',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 13: Calling rank boons — the panel shows tier-1/2/3 boon lines and a tier-0 unlock hint, and a standing-30 Slaver spectacle applies the rounded +8% house attack (25 vs 23) while the Murmillo stays at 14 and standing records at 42',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      await openEightCallingsPanel(driver);
+
+      // --- Fresh boot: every unseeded calling shows the tier-0 unlock hint -----
+      const cold = await readEightCallings(driver);
+      assert.ok(cold, 'arena-callings must render in the Arena tab before seeding');
+      for (const card of cold.cards) {
+        assert.ok(card.boon, `${card.id} should render its rank boon line at tier 0`);
+        assert.equal(card.boon.testid, `arena-calling-boon-${card.id}`, `${card.id} boon line should carry its testid`);
+        assert.equal(card.boon.tier, '0', `${card.id} fresh-boot boon should be tier 0`);
+        assert.equal(
+          card.boon.text,
+          C_BOON_TIER0[card.id],
+          `${card.id} fresh-boot boon line should be the exact Journeyman unlock hint`
+        );
+        assert.equal(card.boon.label, C_BOON_TIER0[card.id].split(' — ')[0], `${card.id} boon label`);
+        assert.equal(card.boon.visible, true, `${card.id} tier-0 unlock hint should be visible`);
+      }
+
+      // --- Seed a calling-ready roster plus every rank ------------------------
+      // Tier 1 = 30-59, tier 2 = 60-84, tier 3 = 85+. The five office callings
+      // share the same ladder; Psychiatrist and Libitinarius stay unseeded so
+      // the panel must still carry their tier-0 unlock hints later.
+      const seeded = await seedEightCallingsRoster(driver, {
+        slaver: 30,
+        breeder: 60,
+        beastmaster: 85,
+        executioner: 30,
+        eugenicist: 60,
+        chemist: 85,
+      });
+      assert.equal(seeded.ok, true, `could not seed the Eight Callings ranked fixture: ${seeded.reason}`);
+      assert.equal(seeded.callings?.slaver?.standing, 30, 'the autosave should carry slaver standing 30');
+      assert.equal(seeded.callings?.breeder?.standing, 60, 'the autosave should carry breeder standing 60');
+      assert.equal(seeded.callings?.beastmaster?.standing, 85, 'the autosave should carry beastmaster standing 85');
+      assert.equal(seeded.callings?.executioner?.standing, 30, 'the autosave should carry executioner standing 30');
+      assert.equal(seeded.callings?.eugenicist?.standing, 60, 'the autosave should carry eugenicist standing 60');
+      assert.equal(seeded.callings?.chemist?.standing, 85, 'the autosave should carry chemist standing 85');
+      await loadSeededEightCallings(driver, 'LA-12');
+
+      // --- Panel boons: data-boon-tier + gold copy per rank, tier-0 hint ------
+      const ranked = await readEightCallings(driver);
+      assert.ok(ranked, 'the callings panel must mount after loading the ranked autosave');
+      const expectedBoons = {
+        breeder: ['2', 'Bloodline Pride', 'Bloodline Pride — House +16% max HP in this show.', '60'],
+        slaver: ['1', 'Desperation of the Chain', 'Desperation of the Chain — House +8% attack in this show.', '30'],
+        beastmaster: ['3', 'Pack Fury', 'Pack Fury — House +24% max HP and attack in this show.', '85'],
+        psychiatrist: ['0', 'Nerves of Steel', C_BOON_TIER0.psychiatrist, '0'],
+        executioner: ['1', 'Deterrence', 'Deterrence — Enemy −8% attack in this show.', '30'],
+        eugenicist: [
+          '2',
+          'Selective Perfection',
+          'Selective Perfection — House +16% max HP and +16 starting shield in this show.',
+          '60',
+        ],
+        chemist: [
+          '3',
+          'Adrenal Fire',
+          'Adrenal Fire — House +24% attack and +24 starting shield in this show.',
+          '85',
+        ],
+        libitinarius: ['0', 'Grave Tithe', C_BOON_TIER0.libitinarius, '0'],
+      };
+      for (const [id, [tier, label, text, standing]] of Object.entries(expectedBoons)) {
+        const card = eightCallingsCard(ranked, id);
+        assert.ok(card, `${id} card should exist after loading the ranked autosave`);
+        assert.equal(card.office, C_OFFICE_BY_CALLING[id], `${id} card should keep its data-office`);
+        assert.equal(card.standing, standing, `${id} card should show data-standing=${standing}`);
+        assert.match(card.text, new RegExp(`Standing ${standing}/100`), `${id} card should show Standing ${standing}/100`);
+        assert.ok(card.boon, `${id} should render its boon line`);
+        assert.equal(card.boon.testid, `arena-calling-boon-${id}`, `${id} boon testid`);
+        assert.equal(card.boon.tier, tier, `${id} boon should declare data-boon-tier=${tier}`);
+        assert.equal(card.boon.label, label, `${id} boon should name "${label}"`);
+        assert.equal(card.boon.text, text, `${id} boon copy should match tier ${tier}`);
+        assert.equal(card.boon.visible, true, `${id} boon line should be visible`);
+      }
+      for (const id of ['psychiatrist', 'libitinarius']) {
+        const unseededHint = eightCallingsCard(ranked, id);
+        assert.equal(unseededHint.standing, '0', `the unseeded ${id} should still have standing 0`);
+        assert.equal(
+          unseededHint.boon.text,
+          C_BOON_TIER0[id],
+          `the unseeded ${id} should still advertise its exact tier-0 unlock hint`
+        );
+      }
+
+      const slaverSpectacle = eightCallingsButton(
+        eightCallingsCard(ranked, 'slaver'),
+        'arena-calling-spectacle-slaver'
+      );
+      assert.equal(slaverSpectacle.disabled, false, 'the ranked Slaver spectacle should be available with a living slave');
+      assert.match(
+        slaverSpectacle.title,
+        /Purse 80 DA\. Lethal card\. Desperation of the Chain: House \+8% attack in this show\.$/,
+        'the Slaver spectacle title should include its tier-1 boon text'
+      );
+      assert.equal(slaverSpectacle.text, 'Stage Spectacle', 'the ranked Slaver spectacle should read Stage Spectacle');
+
+      // --- Stage the ranked Slaver spectacle: real show, no extra flags -------
+      await eightCallingsClick(
+        driver,
+        '[data-testid="arena-calling-spectacle-slaver"]',
+        'Ranked Slaver spectacle'
+      );
+      await driver.waitFor(
+        () =>
+          Boolean(document.querySelector('[data-testid="combat-arena-3d"]')) &&
+          Boolean(document.querySelector('[data-testid="arena-fight-plan"]')) &&
+          Boolean(document.querySelector('[data-testid="arena-live-book"]')) &&
+          Boolean(document.querySelector('[data-testid="spectacle-pause"]')),
+        8000,
+        30,
+        'the ranked Slaver spectacle did not launch the real arena show with its Fight Plan and Live Book'
+      );
+      await eightCallingsClick(driver, '[data-testid="spectacle-pause"]', 'Arena show pause');
+      await driver.waitFor(
+        () => document.querySelector('[data-testid="spectacle-pause"]')?.getAttribute('data-paused') === 'true',
+        4000,
+        30,
+        'the ranked Ludi Servorum show did not pause for the autosave read'
+      );
+
+      // --- Autosave: pre-record 30 standing gave tier 1; record adds +12 ------
+      const showSave = await driver.waitFor(
+        (key) => {
+          try {
+            const archive = JSON.parse(localStorage.getItem(key) || '{}');
+            const payload = archive?.autosave?.payload;
+            const camp = payload?.campaign;
+            const combat = payload?.combat;
+            const runtime = combat?.arenaShow;
+            const slaver = camp?.arenaCallings?.slaver;
+            if (!payload || !camp || !combat || !runtime) return null;
+            if (runtime.finished === true) return null;
+            if (!slaver || slaver.spectacles !== 1 || slaver.standing !== 42) return null;
+            if (slaver.lastSpectacleCycle !== camp.cycle) return null;
+            return {
+              theater: payload.theater ?? null,
+              category: combat.spectatorBout?.category ?? null,
+              fighterId: combat.spectatorBout?.fighter?.id ?? null,
+              finished: Boolean(runtime.finished),
+              cycle: camp.cycle,
+              dinarii: camp.dinarii,
+              slaver: {
+                standing: slaver.standing,
+                trades: slaver.trades,
+                spectacles: slaver.spectacles,
+                lastSpectacleCycle: slaver.lastSpectacleCycle,
+              },
+              callings: Object.fromEntries(
+                Object.entries(camp.arenaCallings || {}).map(([id, record]) => [
+                  id,
+                  {
+                    standing: record?.standing ?? null,
+                    trades: record?.trades ?? null,
+                    spectacles: record?.spectacles ?? null,
+                  },
+                ])
+              ),
+              units: (Array.isArray(combat.units) ? combat.units : []).map((u) => ({
+                id: u.id,
+                name: u.name,
+                faction: u.faction,
+                attack: u.attack,
+                hp: u.hp,
+                maxHp: u.maxHp,
+                shield: u.shield,
+                armor: u.armor,
+              })),
+            };
+          } catch {
+            return null;
+          }
+        },
+        7000,
+        60,
+        'the ranked Slaver spectacle did not autosave the live show with slaver standing 42 (+12 recorded after the launch)',
+        [SAVE_STORAGE_KEY]
+      );
+
+      assert.equal(showSave.theater, 'combat', 'the autosave should record the combat theater');
+      assert.equal(showSave.category, 'slave_ludus', 'the autosave should carry the slave_ludus spectator bout');
+      assert.equal(showSave.fighterId, 'e2e_calling_slave', 'the spectacle should use the offered slave asset');
+      assert.equal(showSave.finished, false, 'the paused show should still be live in the autosave');
+      assert.equal(showSave.dinarii, seeded.dinarii, 'the spectacle launch must not change the treasury');
+      assert.equal(showSave.slaver.standing, 42, 'the Slaver should record seeded 30 + 12 spectacle standing');
+      assert.equal(showSave.slaver.spectacles, 1, 'the Slaver should count one spectacle');
+      assert.equal(showSave.slaver.trades, 0, 'the seeded Slaver should not gain a phantom trade');
+      assert.equal(showSave.slaver.lastSpectacleCycle, showSave.cycle, 'the spectacle should be stamped with the current cycle');
+      assert.equal(showSave.callings.breeder?.standing, 60, 'staging the Slaver spectacle must not touch the Breeder standing');
+      assert.equal(showSave.callings.beastmaster?.standing, 85, 'staging the Slaver spectacle must not touch the Beastmaster standing');
+      assert.equal(showSave.callings.executioner?.standing, 30, 'staging the Slaver spectacle must not touch the Executioner standing');
+      assert.equal(showSave.callings.eugenicist?.standing, 60, 'staging the Slaver spectacle must not touch the Eugenicist standing');
+      assert.equal(showSave.callings.chemist?.standing, 85, 'staging the Slaver spectacle must not touch the Chemist standing');
+      assert.equal(showSave.callings.psychiatrist, undefined, 'staging the Slaver spectacle must not create a Psychiatrist record');
+      assert.equal(showSave.callings.libitinarius, undefined, 'staging the Slaver spectacle must not create a Libitinarius record');
+
+      // --- The boon: player attack 23 -> 25 (round(23 * 1.08)) ---------------
+      // Baseline for this exact LA-12 fixture: the seeded slave has
+      // stats { might 6, agility 6, resilience 6 } and combatLevel 2, so
+      // characterCombatStats gives attack 8 + round(6*1.5 + 6*0.5) = 20, plus
+      // fighterPowerBonus(2) = 3 -> 23. Tier 1 adds round(23 * 0.08) = +2 -> 25.
+      const BASELINE_ATTACK = 23;
+      const BOOSTED_ATTACK = BASELINE_ATTACK + Math.round(BASELINE_ATTACK * 0.08);
+      assert.equal(BOOSTED_ATTACK, 25, 'the tier-1 Slaver boon should round 23 * 1.08 to 25');
+      const playerUnits = showSave.units.filter((u) => u.faction === 'player');
+      assert.equal(playerUnits.length, 1, 'the Slaver spectacle should field exactly one house fighter');
+      const playerUnit = playerUnits[0];
+      assert.equal(playerUnit.name, 'Calla (E2E Spliced Slave)', 'the boosted house unit should be the offered slave');
+      assert.equal(
+        playerUnit.attack,
+        BOOSTED_ATTACK,
+        `the house fighter should carry the tier-1 Slaver boon: ${BASELINE_ATTACK} + round(8%) = ${BOOSTED_ATTACK} (got ${playerUnit.attack})`
+      );
+      assert.ok(
+        playerUnit.attack > BASELINE_ATTACK,
+        `the ranked Slaver show must raise the house attack above the unboosted ${BASELINE_ATTACK} baseline`
+      );
+
+      const murmillo = showSave.units.find((u) => u.id === 'enemy_bout_murmillo');
+      assert.ok(murmillo, 'the Murmillo Champion should be on the sand in the autosaved show');
+      assert.equal(murmillo.faction, 'enemy', 'the Murmillo should be an enemy unit');
+      assert.equal(
+        murmillo.attack,
+        14,
+        `the enemy Murmillo attack must stay at its unboosted 14 baseline (got ${murmillo.attack})`
+      );
+      for (const enemy of showSave.units.filter((u) => u.faction === 'enemy')) {
+        assert.equal(
+          enemy.attack,
+          14,
+          `${enemy.name} is an enemy and must not receive the house attack boon (got ${enemy.attack})`
+        );
+      }
+
+      await driver.clearErrorsAndAssertClean('LA-12');
+    },
+  });
+
+  register({
+    id: 'LA-13',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 14: Office callings panel — eight cards in order with Doctrinal Office badges, full-width mount below both Arena columns, all 16 offers armed by the seeded roster, Executioner Deterrence Fee and Chemist Tincture Batch pay DA, raise standing to 8, lock the cycle, spend exactly 20 energy and preserve every carrier',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      await openEightCallingsPanel(driver);
+
+      // --- Panel shell: title, subtitle, full-width mount below both columns --
+      const shell = await driver.cdp.evaluate(() => {
+        const panel = document.querySelector('[data-testid="arena-callings"]');
+        if (!panel) return null;
+        const wrap = panel.parentElement;
+        const grid = wrap?.parentElement;
+        if (!wrap || !grid) return null;
+        const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+        const rectOf = (el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            top: Math.round(r.top + scrollY),
+            bottom: Math.round(r.bottom + scrollY),
+            left: Math.round(r.left),
+            width: Math.round(r.width),
+          };
+        };
+        const columns = Array.from(grid.children).filter(
+          (el) => el.tagName === 'SECTION' && /lg:col-span-(5|7)/.test(el.className)
+        );
+        return {
+          title: textOf(panel.querySelector('h4')),
+          kicker: textOf(panel.querySelector('h4')?.previousElementSibling),
+          subtitle: textOf(panel.querySelector('h4')?.parentElement?.parentElement?.querySelector('p')),
+          wrapClass: wrap.className,
+          panel: rectOf(panel),
+          grid: rectOf(grid),
+          columns: columns.map((el) => ({ cls: el.className, ...rectOf(el) })),
+        };
+      });
+      assert.ok(shell, 'the callings panel should mount in the Arena tab');
+      assert.equal(shell.title, 'The Eight Callings of the Ludus', 'the panel title should name the eight callings');
+      assert.equal(shell.kicker, 'Collegia of the Sand', 'the panel kicker should read Collegia of the Sand');
+      assert.equal(
+        shell.subtitle,
+        'Five Doctrinal Office callings, three guild trades — one trade and one spectacle per calling each cycle',
+        'the subtitle should state the five office callings, three guild trades and per-cycle limit'
+      );
+      assert.equal(shell.wrapClass, 'lg:col-span-12', 'the panel wrapper should be a full-width lg:col-span-12 block');
+      assert.equal(shell.columns.length, 2, 'both Arena columns (lg:col-span-5 and lg:col-span-7) should be present');
+      assert.ok(
+        shell.panel.left === shell.grid.left && shell.panel.width === shell.grid.width,
+        `the panel should span the full Arena grid (panel ${shell.panel.left}/${shell.panel.width}, grid ${shell.grid.left}/${shell.grid.width})`
+      );
+      for (const column of shell.columns) {
+        assert.ok(
+          shell.panel.top >= column.bottom - 1,
+          `the callings panel should mount below both Arena columns (panel top ${shell.panel.top}, column bottom ${column.bottom}, ${column.cls})`
+        );
+      }
+
+      // --- Baseline: eight cards in order, 5 office badges, 3 guild cards -----
+      const baseline = await readEightCallings(driver);
+      assert.ok(baseline, 'arena-callings must render in the Arena tab before seeding');
+      assert.deepEqual(baseline.cards.map((card) => card.id), C_CALLING_IDS, 'the panel must list the eight callings in order');
+      assert.equal(baseline.cards.length, 8, 'the panel should render eight calling cards');
+      assert.equal(baseline.cards.flatMap((card) => card.buttons).length, 16, 'the panel should render sixteen offer buttons');
+      for (const card of baseline.cards) {
+        const expectedOffice = C_OFFICE_BY_CALLING[card.id];
+        assert.equal(card.office, expectedOffice, `${card.id} should expose data-office=${expectedOffice}`);
+        assert.equal(card.hasOfficeLabel, expectedOffice !== 'free', `${card.id} Doctrinal Office badge visibility`);
+        assert.equal(
+          card.buttons.length,
+          2,
+          `${card.id} should render exactly one trade and one spectacle button`
+        );
+        assert.match(card.text, /Apprentice/, `${card.id} should start at Apprentice`);
+      }
+      for (const id of ['psychiatrist', 'executioner', 'eugenicist', 'chemist', 'libitinarius']) {
+        const card = eightCallingsCard(baseline, id);
+        assert.equal(card.office, id, `${id} should expose its office id as data-office`);
+        assert.match(card.text, /Doctrinal Office/, `${id} should show the Doctrinal Office label`);
+        assert.ok(
+          card.text.includes(`Purse ${C_SPECTACLE_PURSE[id]} DA · Lethal`),
+          `${id} should show its spectacle purse badge`
+        );
+      }
+      for (const id of ['breeder', 'slaver', 'beastmaster']) {
+        const card = eightCallingsCard(baseline, id);
+        assert.equal(card.office, 'free', `${id} should be a guild trade with data-office=free`);
+        assert.doesNotMatch(card.text, /Doctrinal Office/, `${id} must not carry a Doctrinal Office badge`);
+      }
+
+      // --- Baseline office offers: Chemist armed by 60 energy, the rest locked --
+      for (const card of baseline.cards.filter((entry) => C_OFFICE_BY_CALLING[entry.id] !== 'free')) {
+        for (const button of card.buttons) {
+          const expectedReason = C_BASELINE_LOCKS[button.id];
+          if (button.id === 'arena-calling-trade-chemist') {
+            assert.equal(button.disabled, false, 'the baseline 60 energy should arm the Chemist Tincture Batch');
+            assert.equal(button.text, 'Trade · +35 DA', 'the Chemist should preview its 35 DA base payout');
+            assert.equal(
+              button.title,
+              'Distil a tincture batch from 20 energy; the energy is consumed.',
+              'the Chemist trade title should state its 20-energy cost'
+            );
+          } else {
+            assert.ok(expectedReason, `${button.id} should have a baseline disabled reason in the fixture`);
+            assert.equal(button.disabled, true, `baseline ${button.id} should be disabled on the fresh hegemon roster`);
+            assert.equal(button.title, expectedReason, `baseline ${button.id} should expose its exact disabled reason`);
+          }
+        }
+      }
+
+      // --- Calling-ready roster in the real autosave -> real Save & Load ------
+      const seeded = await seedEightCallingsRoster(driver);
+      assert.equal(seeded.ok, true, `could not seed the Eight Callings fixture: ${seeded.reason}`);
+      assert.equal(seeded.slaves, 1, 'the seeded autosave should carry one spliced slave');
+      assert.equal(seeded.inmates, 1, 'the seeded autosave should carry one asylum inmate');
+      assert.equal(seeded.prisoners, 1, 'the seeded autosave should carry one war captive');
+      assert.equal(seeded.remains, 1, 'the seeded autosave should carry one remains record');
+      assert.equal(seeded.energyStockpile, 60.5, 'the seeded autosave should carry 60.5 energy');
+      await loadSeededEightCallings(driver, 'LA-13');
+
+      // --- Stocked: every one of the sixteen offers is now available ----------
+      const stocked = await readEightCallings(driver);
+      assert.ok(stocked, 'the callings panel must still mount after loading the seeded autosave');
+      assert.equal(stocked.cards.length, 8, 'all eight cards should mount after loading the seeded roster');
+      const stockedButtons = stocked.cards.flatMap((card) => card.buttons);
+      assert.equal(stockedButtons.length, 16, 'all sixteen offer buttons should mount after loading');
+      for (const button of stockedButtons) {
+        assert.equal(button.disabled, false, `the seeded roster should enable ${button.id} (${button.title})`);
+      }
+      const previewPayouts = {
+        'arena-calling-trade-executioner': 30,
+        'arena-calling-trade-eugenicist': 45,
+        'arena-calling-trade-chemist': 35,
+        'arena-calling-trade-libitinarius': 35,
+      };
+      for (const [id, payout] of Object.entries(previewPayouts)) {
+        const button = stockedButtons.find((entry) => entry.id === id);
+        assert.ok(button, `${id} should exist in the stocked panel`);
+        assert.equal(button.text, `Trade · +${payout} DA`, `${id} should preview its computed payout`);
+      }
+      assert.match(
+        stockedButtons.find((entry) => entry.id === 'arena-calling-trade-executioner').title,
+        /no prisoner is consumed/,
+        'the Deterrence Fee should say its prisoners stay on the roster'
+      );
+      assert.match(
+        stockedButtons.find((entry) => entry.id === 'arena-calling-trade-chemist').title,
+        /the energy is consumed/,
+        'the Tincture Batch should say its 20 energy is spent'
+      );
+      for (const [id, name, purge] of [
+        ['executioner', 'Supplicium Gallinaceum', 120],
+        ['eugenicist', 'Ludi Monstrorum', 180],
+        ['chemist', 'Ludi Captivorum', 200],
+        ['libitinarius', 'Ludi Asyli', 110],
+      ]) {
+        const button = stockedButtons.find((entry) => entry.id === `arena-calling-spectacle-${id}`);
+        assert.ok(button, `arena-calling-spectacle-${id} should exist`);
+        assert.equal(button.text, 'Stage Spectacle', `${id} spectacle should read Stage Spectacle once armed`);
+        assert.ok(button.title.includes(name), `${id} spectacle title should name ${name} (got "${button.title}")`);
+        assert.ok(
+          button.title.includes(`Purse ${purge} DA. Lethal card. `),
+          `${id} spectacle title should carry its ${purge} DA lethal-card warning`
+        );
+        assert.ok(
+          button.title.endsWith(`: ${C_BOON_TIER0[id].split(' — ')[1]}`),
+          `${id} spectacle title should end with its tier-0 boon detail`
+        );
+        assert.ok(
+          eightCallingsCard(stocked, id).text.includes(`Purse ${C_SPECTACLE_PURSE[id]} DA · Lethal`),
+          `${id} card should keep its purse badge`
+        );
+      }
+
+      // --- Trade 1: Executioner Deterrence Fee (30 DA, +8 standing) -----------
+      const treasuryBefore = stocked.treasury;
+      await eightCallingsClick(
+        driver,
+        '[data-testid="arena-calling-trade-executioner"]',
+        'Executioner Deterrence Fee'
+      );
+      await driver.waitFor(
+        () => {
+          const card = document.querySelector('article[data-calling="executioner"]');
+          const button = document.querySelector('[data-testid="arena-calling-trade-executioner"]');
+          return (
+            card?.getAttribute('data-standing') === '8' &&
+            button?.disabled === true &&
+            (button?.getAttribute('title') || '') === 'Already traded this cycle.'
+          );
+        },
+        4000,
+        30,
+        'the Executioner trade did not raise standing to 8 and lock its button'
+      );
+      const afterExecutioner = await readEightCallings(driver);
+      const executionerAfter = eightCallingsCard(afterExecutioner, 'executioner');
+      assert.equal(executionerAfter.standing, '8', 'the Executioner card should carry data-standing=8 after one trade');
+      assert.equal(executionerAfter.progress, '8', 'the Executioner progressbar should read 8');
+      assert.match(executionerAfter.text, /Standing 8\/100/, 'the Executioner standing copy should read 8/100');
+      assert.match(executionerAfter.text, /1 trade\b/, 'the Executioner should count one trade');
+      assert.match(executionerAfter.text, /0 spectacles/, 'the trade must not count as a spectacle');
+      const executionerTradeAfter = eightCallingsButton(
+        executionerAfter,
+        'arena-calling-trade-executioner'
+      );
+      assert.equal(executionerTradeAfter.disabled, true, 'the Executioner trade should lock after trading');
+      assert.equal(executionerTradeAfter.text, 'Trade unavailable', 'the locked Executioner trade should label itself unavailable');
+      assert.equal(
+        executionerTradeAfter.title,
+        'Already traded this cycle.',
+        'the locked Executioner trade should explain the per-cycle lock'
+      );
+      assert.equal(
+        eightCallingsButton(executionerAfter, 'arena-calling-spectacle-executioner').disabled,
+        false,
+        'the Executioner spectacle should stay available after its trade'
+      );
+      assert.deepEqual(
+        afterExecutioner.cards
+          .flatMap((card) => card.buttons)
+          .filter((button) => button.disabled)
+          .map((button) => button.id),
+        ['arena-calling-trade-executioner'],
+        'only the Executioner trade may lock; every other offer must stay armed'
+      );
+      assert.equal(
+        afterExecutioner.treasury,
+        treasuryBefore + 30,
+        `the HUD DA should rise by the previewed 30 DA (got ${afterExecutioner.treasury}, before ${treasuryBefore})`
+      );
+      for (const id of ['breeder', 'slaver', 'beastmaster', 'psychiatrist', 'eugenicist', 'chemist', 'libitinarius']) {
+        assert.equal(eightCallingsCard(afterExecutioner, id).standing, '0', `${id} should not gain standing from the Executioner trade`);
+      }
+
+      // The debounced autosave must carry the Deterrence Fee, the DA and every
+      // carrier (prisoner, slave, inmate, remains, tamed beasts, energy).
+      const afterExecutionerSave = await driver.waitFor(
+        (key, expected) => {
+          try {
+            const archive = JSON.parse(localStorage.getItem(key) || '{}');
+            const payload = archive?.autosave?.payload;
+            const camp = payload?.campaign;
+            const ex = camp?.arenaCallings?.executioner;
+            if (!camp) return null;
+            if (!ex || ex.trades !== 1 || ex.standing !== 8) return null;
+            if (ex.lastTradeCycle !== camp.cycle) return null;
+            if (camp.dinarii !== expected.dinarii) return null;
+            if (camp.energyStockpile !== expected.energy) return null;
+            if ((camp.prisoners || []).length !== 1) return null;
+            if ((camp.remains || []).length !== 1) return null;
+            if ((camp.slaves || []).length !== 1) return null;
+            if ((camp.asylumInmates || []).length !== 1) return null;
+            return {
+              theater: payload.theater ?? null,
+              cycle: camp.cycle,
+              dinarii: camp.dinarii,
+              energyStockpile: camp.energyStockpile,
+              executioner: {
+                standing: ex.standing,
+                trades: ex.trades,
+                spectacles: ex.spectacles,
+                lastTradeCycle: ex.lastTradeCycle,
+              },
+              callingKeys: Object.keys(camp.arenaCallings || {}).sort(),
+              prisonerIds: (camp.prisoners || []).map((p) => p.id),
+              remainIds: (camp.remains || []).map((r) => r.id),
+              slaveIds: (camp.slaves || []).map((s) => s.id),
+              slaveTiers: (camp.slaves || []).map((s) => s.geneticTier),
+              inmateIds: (camp.asylumInmates || []).map((p) => p.id),
+              inmatePsyches: (camp.asylumInmates || []).map((p) => p.psyche),
+              tamedBeasts: (camp.pets || []).filter((p) => p.tamed).map((p) => p.id),
+            };
+          } catch {
+            return null;
+          }
+        },
+        6000,
+        60,
+        'the Executioner Deterrence Fee (standing, trade count, cycle stamp, DA, carriers, energy) did not persist to the autosave',
+        [SAVE_STORAGE_KEY, { dinarii: treasuryBefore + 30, energy: 60.5 }]
+      );
+      assert.equal(afterExecutionerSave.theater, 'polity', 'the trade should stay in the polity theater');
+      assert.equal(afterExecutionerSave.cycle, seeded.cycle, 'the trade should not advance the cycle');
+      assert.equal(afterExecutionerSave.dinarii, treasuryBefore + 30, 'the autosave should carry the paid DA');
+      assert.equal(afterExecutionerSave.energyStockpile, 60.5, 'the Executioner trade must not touch energy');
+      assert.equal(afterExecutionerSave.executioner.lastTradeCycle, afterExecutionerSave.cycle, 'the trade should be stamped with the current cycle');
+      assert.equal(afterExecutionerSave.executioner.spectacles, 0, 'the trade should not record a spectacle');
+      assert.deepEqual(afterExecutionerSave.callingKeys, ['executioner'], 'no other calling record should exist');
+      assert.deepEqual(afterExecutionerSave.prisonerIds, ['e2e_calling_prisoner'], 'the Executioner trade must not consume its war captive');
+      assert.deepEqual(afterExecutionerSave.remainIds, ['e2e_calling_remains'], 'the Executioner trade must not consume the remains');
+      assert.deepEqual(afterExecutionerSave.slaveIds, ['e2e_calling_slave'], 'the Executioner trade must not consume the slave');
+      assert.deepEqual(afterExecutionerSave.slaveTiers, [2], 'the seeded tier-2 spliced slave should stay on the roster');
+      assert.deepEqual(afterExecutionerSave.inmateIds, ['e2e_calling_inmate'], 'the Executioner trade must not consume the asylum inmate');
+      assert.deepEqual(afterExecutionerSave.inmatePsyches, [22], 'the Executioner trade must not treat the inmate');
+      assert.equal(afterExecutionerSave.tamedBeasts.length, 3, 'the three tamed beasts should stay on the roster');
+      assert.ok(afterExecutionerSave.tamedBeasts.includes('e2e_calling_beast'), 'the seeded tamed beast must survive');
+
+      // --- Trade 2: Chemist Tincture Batch (35 DA, +8 standing, -20 energy) ----
+      const treasuryBeforeChemist = afterExecutioner.treasury;
+      await eightCallingsClick(
+        driver,
+        '[data-testid="arena-calling-trade-chemist"]',
+        'Chemist Tincture Batch'
+      );
+      await driver.waitFor(
+        () => {
+          const card = document.querySelector('article[data-calling="chemist"]');
+          const button = document.querySelector('[data-testid="arena-calling-trade-chemist"]');
+          return (
+            card?.getAttribute('data-standing') === '8' &&
+            button?.disabled === true &&
+            (button?.getAttribute('title') || '') === 'Already traded this cycle.'
+          );
+        },
+        4000,
+        30,
+        'the Chemist trade did not raise standing to 8 and lock its button'
+      );
+      const afterChemist = await readEightCallings(driver);
+      const chemistAfter = eightCallingsCard(afterChemist, 'chemist');
+      assert.equal(chemistAfter.standing, '8', 'the Chemist card should carry data-standing=8 after one trade');
+      assert.equal(chemistAfter.progress, '8', 'the Chemist progressbar should read 8');
+      assert.match(chemistAfter.text, /Standing 8\/100/, 'the Chemist standing copy should read 8/100');
+      assert.match(chemistAfter.text, /1 trade\b/, 'the Chemist should count one trade');
+      assert.equal(
+        eightCallingsButton(chemistAfter, 'arena-calling-trade-chemist').title,
+        'Already traded this cycle.',
+        'the locked Chemist trade should explain the per-cycle lock'
+      );
+      assert.equal(
+        eightCallingsButton(chemistAfter, 'arena-calling-spectacle-chemist').disabled,
+        false,
+        'the Chemist spectacle should stay available after its trade'
+      );
+      assert.deepEqual(
+        afterChemist.cards
+          .flatMap((card) => card.buttons)
+          .filter((button) => button.disabled)
+          .map((button) => button.id)
+          .sort(),
+        ['arena-calling-trade-chemist', 'arena-calling-trade-executioner'],
+        'the two executed trades should be the only locked offers'
+      );
+      assert.equal(
+        afterChemist.treasury,
+        treasuryBeforeChemist + 35,
+        `the HUD DA should rise by the previewed 35 DA (got ${afterChemist.treasury}, before ${treasuryBeforeChemist})`
+      );
+      for (const id of ['breeder', 'slaver', 'beastmaster', 'psychiatrist', 'executioner', 'eugenicist', 'libitinarius']) {
+        const expectedStanding = id === 'executioner' ? '8' : '0';
+        assert.equal(
+          eightCallingsCard(afterChemist, id).standing,
+          expectedStanding,
+          `${id} should have standing ${expectedStanding} after the Chemist trade`
+        );
+      }
+
+      const afterChemistSave = await driver.waitFor(
+        (key, expected) => {
+          try {
+            const archive = JSON.parse(localStorage.getItem(key) || '{}');
+            const payload = archive?.autosave?.payload;
+            const camp = payload?.campaign;
+            const ex = camp?.arenaCallings?.executioner;
+            const chemist = camp?.arenaCallings?.chemist;
+            if (!camp) return null;
+            if (!ex || ex.trades !== 1 || ex.standing !== 8) return null;
+            if (!chemist || chemist.trades !== 1 || chemist.standing !== 8) return null;
+            if (ex.lastTradeCycle !== camp.cycle || chemist.lastTradeCycle !== camp.cycle) return null;
+            if (camp.dinarii !== expected.dinarii) return null;
+            if (camp.energyStockpile !== expected.energy) return null;
+            return {
+              cycle: camp.cycle,
+              dinarii: camp.dinarii,
+              energyStockpile: camp.energyStockpile,
+              executioner: {
+                standing: ex.standing,
+                trades: ex.trades,
+                spectacles: ex.spectacles,
+                lastTradeCycle: ex.lastTradeCycle,
+              },
+              chemist: {
+                standing: chemist.standing,
+                trades: chemist.trades,
+                spectacles: chemist.spectacles,
+                lastTradeCycle: chemist.lastTradeCycle,
+              },
+              callingKeys: Object.keys(camp.arenaCallings || {}).sort(),
+              prisonerIds: (camp.prisoners || []).map((p) => p.id),
+              remainIds: (camp.remains || []).map((r) => r.id),
+              slaveIds: (camp.slaves || []).map((s) => s.id),
+              inmateIds: (camp.asylumInmates || []).map((p) => p.id),
+              tamedBeasts: (camp.pets || []).filter((p) => p.tamed).map((p) => p.id),
+            };
+          } catch {
+            return null;
+          }
+        },
+        6000,
+        60,
+        'the Chemist Tincture Batch (standing 8, 35 DA, energy 60.5 -> 40.5, carriers) did not persist to the autosave',
+        [SAVE_STORAGE_KEY, { dinarii: treasuryBefore + 30 + 35, energy: 40.5 }]
+      );
+      assert.equal(afterChemistSave.dinarii, treasuryBefore + 65, 'the autosave should carry both trade payouts');
+      assert.equal(
+        afterChemistSave.energyStockpile,
+        40.5,
+        'the Chemist trade should deduct exactly 20 energy from the fractional 60.5 stockpile (60.5 -> 40.5)'
+      );
+      assert.equal(afterChemistSave.chemist.lastTradeCycle, afterChemistSave.cycle, 'the Chemist trade should be stamped with the current cycle');
+      assert.equal(afterChemistSave.chemist.spectacles, 0, 'the Chemist trade should not record a spectacle');
+      assert.equal(afterChemistSave.executioner.standing, 8, 'the Executioner record should stay at standing 8');
+      assert.deepEqual(afterChemistSave.callingKeys, ['chemist', 'executioner'], 'only the two traded callings should have records');
+      assert.deepEqual(afterChemistSave.prisonerIds, ['e2e_calling_prisoner'], 'the Chemist trade must not consume the war captive');
+      assert.deepEqual(afterChemistSave.remainIds, ['e2e_calling_remains'], 'the Chemist trade must not consume the remains');
+      assert.deepEqual(afterChemistSave.slaveIds, ['e2e_calling_slave'], 'the Chemist trade must not consume the slave');
+      assert.deepEqual(afterChemistSave.inmateIds, ['e2e_calling_inmate'], 'the Chemist trade must not consume the inmate');
+      assert.equal(afterChemistSave.tamedBeasts.length, 3, 'the Chemist trade must not consume a beast');
+
+      await driver.clearErrorsAndAssertClean('LA-13');
+    },
+  });
+
+  register({
+    id: 'LA-14',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 14: Executioner office spectacle — seeded standing 30 unlocks Deterrence tier 1, Supplicium Gallinaceum stages the real poultry_spectacle show, pauses live and autosaves standing 42 with cockerel attacks 7→6 and the Battle-Fed Rooster 10→9',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      await openEightCallingsPanel(driver);
+
+      // --- Seed the calling-ready roster with Executioner standing 30 --------
+      const seeded = await seedEightCallingsRoster(driver, { executioner: 30 });
+      assert.equal(seeded.ok, true, `could not seed the Executioner-ranked fixture: ${seeded.reason}`);
+      assert.equal(seeded.callings?.executioner?.standing, 30, 'the autosave should carry Executioner standing 30');
+      assert.equal(seeded.inmates, 1, 'the seeded autosave should carry one asylum inmate');
+      assert.equal(seeded.prisoners, 1, 'the seeded autosave should carry one war captive');
+      await loadSeededEightCallings(driver, 'LA-14');
+
+      // --- Panel: the office card and its tier-1 gold boon --------------------
+      const ranked = await readEightCallings(driver);
+      assert.ok(ranked, 'the callings panel must mount after loading the ranked autosave');
+      const card = eightCallingsCard(ranked, 'executioner');
+      assert.ok(card, 'the Executioner card should exist after loading the ranked autosave');
+      assert.equal(card.office, 'executioner', 'the Executioner card should carry data-office=executioner');
+      assert.equal(card.standing, '30', 'the Executioner card should show data-standing=30');
+      assert.match(card.text, /Standing 30\/100/, 'the Executioner standing copy should read 30/100');
+      assert.match(card.text, /Journeyman/, 'standing 30 should show the Journeyman rank');
+      assert.ok(card.boon, 'the Executioner card should render its boon line');
+      assert.equal(card.boon.testid, 'arena-calling-boon-executioner', 'the Executioner boon testid');
+      assert.equal(card.boon.tier, '1', 'standing 30 should unlock boon tier 1');
+      assert.equal(card.boon.label, 'Deterrence', 'the tier-1 Executioner boon should be Deterrence');
+      assert.equal(
+        card.boon.text,
+        'Deterrence — Enemy −8% attack in this show.',
+        'the Executioner tier-1 boon copy should promise enemy −8% attack'
+      );
+      assert.equal(card.boon.visible, true, 'the tier-1 boon line should be visible');
+      assert.ok(
+        card.text.includes('Purse 120 DA · Lethal'),
+        'the Executioner card should show its 120 DA lethal spectacle purse'
+      );
+      const spectacle = eightCallingsButton(card, 'arena-calling-spectacle-executioner');
+      assert.equal(spectacle.disabled, false, 'the Executioner spectacle should be available with an asylum inmate');
+      assert.equal(spectacle.text, 'Stage Spectacle', 'the armed Executioner spectacle should read Stage Spectacle');
+      assert.equal(
+        spectacle.title,
+        'Hand Sextus (E2E Inmate) to the roosters in the Supplicium Gallinaceum. Purse 120 DA. Lethal card. Deterrence: Enemy −8% attack in this show.',
+        'the Executioner spectacle title should name the condemned, its category, purse and tier-1 boon'
+      );
+      for (const id of ['breeder', 'slaver', 'beastmaster', 'psychiatrist', 'eugenicist', 'chemist', 'libitinarius']) {
+        assert.equal(eightCallingsCard(ranked, id).standing, '0', `${id} should stay at standing 0`);
+        assert.equal(eightCallingsCard(ranked, id).boon.tier, '0', `${id} should stay at tier 0`);
+      }
+
+      // --- Click the real button: the Supplicium Gallinaceum show mounts ------
+      await eightCallingsClick(
+        driver,
+        '[data-testid="arena-calling-spectacle-executioner"]',
+        'Executioner Supplicium Gallinaceum'
+      );
+      await driver.waitFor(
+        () =>
+          Boolean(document.querySelector('[data-testid="combat-arena-3d"]')) &&
+          Boolean(document.querySelector('[data-testid="arena-fight-plan"]')) &&
+          Boolean(document.querySelector('[data-testid="arena-live-book"]')) &&
+          Boolean(document.querySelector('[data-testid="spectacle-pause"]')),
+        8000,
+        30,
+        'the Executioner spectacle did not launch the real arena show with its Fight Plan and Live Book'
+      );
+      await eightCallingsClick(driver, '[data-testid="spectacle-pause"]', 'Arena show pause');
+      await driver.waitFor(
+        () => document.querySelector('[data-testid="spectacle-pause"]')?.getAttribute('data-paused') === 'true',
+        4000,
+        30,
+        'the Supplicium Gallinaceum show did not pause for the autosave read'
+      );
+      const show = await driver.cdp.evaluate(() => {
+        const root = document.querySelector('[data-testid="combat-arena-3d"]');
+        const pause = document.querySelector('[data-testid="spectacle-pause"]');
+        if (!root) return null;
+        const inner = root.innerText || '';
+        return {
+          arenaShow: root.getAttribute('data-arena-show') || '',
+          headings: Array.from(root.querySelectorAll('h2')).map((h) =>
+            (h.textContent || '').replace(/\s+/g, ' ').trim()
+          ),
+          bodyHasFighter: inner.includes('Sextus (E2E Inmate)'),
+          fightPlan: Boolean(root.querySelector('[data-testid="arena-fight-plan"]')),
+          liveBook: Boolean(root.querySelector('[data-testid="arena-live-book"]')),
+          endTurn: /\bEnd Turn\b/i.test(inner),
+          paused: pause?.getAttribute('data-paused') || '',
+        };
+      });
+      assert.ok(show, 'the combat arena root should exist after the Executioner spectacle launch');
+      assert.equal(show.arenaShow, 'live', 'the Executioner spectacle should mount the live auto-resolved arena show');
+      assert.ok(
+        show.headings.includes('Supplicium Gallinaceum — the Rooster Farce'),
+        `the show bill h2 should be the rooster farce (got "${show.headings.join(' | ')}")`
+      );
+      assert.equal(show.bodyHasFighter, true, 'the seeded asylum inmate should be the condemned named on the show bill');
+      assert.equal(show.fightPlan, true, 'the live show should mount the Fight Plan panel');
+      assert.equal(show.liveBook, true, 'the live show should mount the Live Book panel');
+      assert.equal(show.endTurn, false, 'the auto-resolved arena show must not expose tactical End Turn buttons');
+      assert.equal(show.paused, 'true', 'the show should be paused while the autosave is inspected');
+
+      // --- Autosave: live bout + Executioner record (+12 standing -> 42) ------
+      const showSave = await driver.waitFor(
+        (key) => {
+          try {
+            const archive = JSON.parse(localStorage.getItem(key) || '{}');
+            const payload = archive?.autosave?.payload;
+            const camp = payload?.campaign;
+            const combat = payload?.combat;
+            const runtime = combat?.arenaShow;
+            const ex = camp?.arenaCallings?.executioner;
+            if (!payload || !camp || !combat || !runtime) return null;
+            if (runtime.finished === true) return null;
+            if (!ex || ex.spectacles !== 1 || ex.standing !== 42) return null;
+            if (ex.lastSpectacleCycle !== camp.cycle) return null;
+            return {
+              theater: payload.theater ?? null,
+              category: combat.spectatorBout?.category ?? null,
+              fighterId: combat.spectatorBout?.fighter?.id ?? null,
+              fighterKind: combat.spectatorBout?.fighter?.kind ?? null,
+              finished: Boolean(runtime.finished),
+              cycle: camp.cycle,
+              dinarii: camp.dinarii,
+              executioner: {
+                standing: ex.standing,
+                trades: ex.trades,
+                spectacles: ex.spectacles,
+                lastSpectacleCycle: ex.lastSpectacleCycle,
+              },
+              callingKeys: Object.keys(camp.arenaCallings || {}),
+              prisoners: (camp.prisoners || []).length,
+              inmates: (camp.asylumInmates || []).length,
+              units: (Array.isArray(combat.units) ? combat.units : []).map((u) => ({
+                id: u.id,
+                name: u.name,
+                faction: u.faction,
+                attack: u.attack,
+                hp: u.hp,
+                maxHp: u.maxHp,
+                shield: u.shield,
+                armor: u.armor,
+              })),
+            };
+          } catch {
+            return null;
+          }
+        },
+        7000,
+        60,
+        'the Executioner spectacle did not autosave the live Supplicium Gallinaceum show with Executioner standing 42 (+12 recorded after the launch)',
+        [SAVE_STORAGE_KEY]
+      );
+      assert.equal(showSave.theater, 'combat', 'the autosave should record the combat theater');
+      assert.equal(showSave.category, 'poultry_spectacle', 'the autosave should carry the poultry_spectacle spectator bout');
+      assert.equal(showSave.fighterId, 'e2e_calling_inmate', 'the rooster farce should use the first asylum inmate');
+      assert.equal(showSave.fighterKind, 'asylum', 'the condemned fighter should be the asylum inmate');
+      assert.equal(showSave.finished, false, 'the paused show should still be live in the autosave');
+      assert.equal(showSave.dinarii, seeded.dinarii, 'the spectacle launch must not change the treasury');
+      assert.equal(showSave.executioner.standing, 42, 'the Executioner should record seeded 30 + 12 spectacle standing');
+      assert.equal(showSave.executioner.trades, 0, 'the seeded Executioner should not gain a phantom trade');
+      assert.equal(showSave.executioner.spectacles, 1, 'the Executioner should count one spectacle');
+      assert.equal(showSave.executioner.lastSpectacleCycle, showSave.cycle, 'the spectacle should be stamped with the current cycle');
+      assert.deepEqual(showSave.callingKeys, ['executioner'], 'staging the Executioner spectacle must not create another calling record');
+      assert.equal(showSave.prisoners, 1, 'the rooster farce should not consume the war captive while the show is live');
+      assert.equal(showSave.inmates, 1, 'the rooster farce should not consume the asylum inmate while the show is live');
+
+      // --- The boon: tier 1 Deterrence on the pre-record standing 30 ----------
+      // Real poultry_spectacle enemy stats: two Starved Cockerels at attack 7
+      // and the Battle-Fed Rooster at attack 10. round(7 * 0.08) = 1 -> 6;
+      // round(10 * 0.08) = 1 -> 9.
+      const enemyBaseAttack = {
+        enemy_bout_cockerel_1: 7,
+        enemy_bout_cockerel_2: 7,
+        enemy_bout_rooster: 10,
+      };
+      const enemies = showSave.units.filter((unit) => unit.faction === 'enemy');
+      assert.equal(enemies.length, Object.keys(enemyBaseAttack).length, 'the rooster farce should field its three enemies');
+      for (const enemy of enemies) {
+        const base = enemyBaseAttack[enemy.id];
+        assert.ok(base, `unexpected enemy ${enemy.id} in the rooster farce`);
+        const expectedAttack = base - Math.round(base * 0.08);
+        assert.equal(
+          enemy.attack,
+          expectedAttack,
+          `${enemy.name} should carry the tier-1 Deterrence attack: ${base} - round(8%) = ${expectedAttack} (got ${enemy.attack})`
+        );
+        assert.ok(
+          enemy.attack < base,
+          `${enemy.name} attack must be lowered below its unboosted ${base}`
+        );
+        assert.equal(
+          enemy.maxHp,
+          enemy.id === 'enemy_bout_rooster' ? 30 : 16,
+          `${enemy.name} maxHp should stay at its unboosted value under Deterrence`
+        );
+      }
+      assert.equal(
+        enemies.find((unit) => unit.id === 'enemy_bout_cockerel_1').attack,
+        6,
+        'the Starved Cockerel should read attack 6 after Deterrence'
+      );
+      assert.equal(
+        enemies.find((unit) => unit.id === 'enemy_bout_rooster').attack,
+        9,
+        'the Battle-Fed Rooster should read attack 9 after Deterrence'
+      );
+      const playerUnits = showSave.units.filter((unit) => unit.faction === 'player');
+      assert.equal(playerUnits.length, 1, 'the rooster farce should field exactly one condemned house fighter');
+      const condemned = playerUnits[0];
+      assert.equal(condemned.id, 'ally_bout_e2e_calling_inmate', 'the condemned unit should be the seeded inmate');
+      assert.equal(condemned.name, 'Sextus (E2E Inmate)', 'the condemned unit should keep the inmate name');
+      assert.equal(condemned.attack, 8, 'the Executioner debuff must not change the condemned house fighter attack');
+      assert.equal(condemned.hp, 30, 'the Executioner debuff must not change the condemned house fighter HP');
+      assert.equal(condemned.maxHp, 30, 'the Executioner debuff must not change the condemned house fighter max HP');
+      assert.equal(condemned.shield, 0, 'the Executioner debuff must not add a shield to the house fighter');
+
+      await driver.clearErrorsAndAssertClean('LA-14');
+    },
+  });
+
+  register({
+    id: 'LA-15',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 14: Libitinarius office spectacle — seeded standing 60 unlocks Grave Tithe tier 2, Ludi Asyli stages the real ludi_asyli show, pauses live and autosaves standing 72 with enemy maxHp 30→25 and 44→37 (hp clamped, attack unchanged)',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      await openEightCallingsPanel(driver);
+
+      const seeded = await seedEightCallingsRoster(driver, { libitinarius: 60 });
+      assert.equal(seeded.ok, true, `could not seed the Libitinarius-ranked fixture: ${seeded.reason}`);
+      assert.equal(seeded.callings?.libitinarius?.standing, 60, 'the autosave should carry Libitinarius standing 60');
+      assert.equal(seeded.inmates, 1, 'the seeded autosave should carry one asylum inmate');
+      assert.equal(seeded.remains, 1, 'the seeded autosave should carry one remains record');
+      await loadSeededEightCallings(driver, 'LA-15');
+
+      const ranked = await readEightCallings(driver);
+      assert.ok(ranked, 'the callings panel must mount after loading the ranked autosave');
+      const card = eightCallingsCard(ranked, 'libitinarius');
+      assert.ok(card, 'the Libitinarius card should exist after loading the ranked autosave');
+      assert.equal(card.office, 'libitinarius', 'the Libitinarius card should carry data-office=libitinarius');
+      assert.equal(card.standing, '60', 'the Libitinarius card should show data-standing=60');
+      assert.match(card.text, /Standing 60\/100/, 'the Libitinarius standing copy should read 60/100');
+      assert.match(card.text, /Master/, 'standing 60 should show the Master rank');
+      assert.ok(card.boon, 'the Libitinarius card should render its boon line');
+      assert.equal(card.boon.testid, 'arena-calling-boon-libitinarius', 'the Libitinarius boon testid');
+      assert.equal(card.boon.tier, '2', 'standing 60 should unlock boon tier 2');
+      assert.equal(card.boon.label, 'Grave Tithe', 'the tier-2 Libitinarius boon should be Grave Tithe');
+      assert.equal(
+        card.boon.text,
+        'Grave Tithe — Enemy −16% max HP in this show.',
+        'the Libitinarius tier-2 boon copy should promise enemy −16% max HP'
+      );
+      assert.equal(card.boon.visible, true, 'the tier-2 boon line should be visible');
+      assert.ok(
+        card.text.includes('Purse 110 DA · Lethal'),
+        'the Libitinarius card should show its 110 DA lethal spectacle purse'
+      );
+      const spectacle = eightCallingsButton(card, 'arena-calling-spectacle-libitinarius');
+      assert.equal(spectacle.disabled, false, 'the Libitinarius spectacle should be available with an asylum inmate');
+      assert.equal(spectacle.text, 'Stage Spectacle', 'the armed Libitinarius spectacle should read Stage Spectacle');
+      assert.equal(
+        spectacle.title,
+        'Lead Sextus (E2E Inmate) out for the Ludi Asyli with the Libitinarius at the graveside. Purse 110 DA. Lethal card. Grave Tithe: Enemy −16% max HP in this show.',
+        'the Libitinarius spectacle title should name the inmate, its category, purse and tier-2 boon'
+      );
+      for (const id of ['breeder', 'slaver', 'beastmaster', 'psychiatrist', 'executioner', 'eugenicist', 'chemist']) {
+        assert.equal(eightCallingsCard(ranked, id).standing, '0', `${id} should stay at standing 0`);
+        assert.equal(eightCallingsCard(ranked, id).boon.tier, '0', `${id} should stay at tier 0`);
+      }
+
+      // --- Click the real button: the Ludi Asyli show mounts and pauses ------
+      await eightCallingsClick(
+        driver,
+        '[data-testid="arena-calling-spectacle-libitinarius"]',
+        'Libitinarius Ludi Asyli'
+      );
+      await driver.waitFor(
+        () =>
+          Boolean(document.querySelector('[data-testid="combat-arena-3d"]')) &&
+          Boolean(document.querySelector('[data-testid="arena-fight-plan"]')) &&
+          Boolean(document.querySelector('[data-testid="arena-live-book"]')) &&
+          Boolean(document.querySelector('[data-testid="spectacle-pause"]')),
+        8000,
+        30,
+        'the Libitinarius spectacle did not launch the real arena show with its Fight Plan and Live Book'
+      );
+      await eightCallingsClick(driver, '[data-testid="spectacle-pause"]', 'Arena show pause');
+      await driver.waitFor(
+        () => document.querySelector('[data-testid="spectacle-pause"]')?.getAttribute('data-paused') === 'true',
+        4000,
+        30,
+        'the Ludi Asyli show did not pause for the autosave read'
+      );
+      const show = await driver.cdp.evaluate(() => {
+        const root = document.querySelector('[data-testid="combat-arena-3d"]');
+        const pause = document.querySelector('[data-testid="spectacle-pause"]');
+        if (!root) return null;
+        return {
+          arenaShow: root.getAttribute('data-arena-show') || '',
+          headings: Array.from(root.querySelectorAll('h2')).map((h) =>
+            (h.textContent || '').replace(/\s+/g, ' ').trim()
+          ),
+          paused: pause?.getAttribute('data-paused') || '',
+        };
+      });
+      assert.ok(show, 'the combat arena root should exist after the Libitinarius spectacle launch');
+      assert.equal(show.arenaShow, 'live', 'the Libitinarius spectacle should mount the live auto-resolved arena show');
+      assert.ok(
+        show.headings.includes('Ludi Asyli — the Asylum Games'),
+        `the show bill h2 should be the Ludi Asyli (got "${show.headings.join(' | ')}")`
+      );
+      assert.equal(show.paused, 'true', 'the show should be paused while the autosave is inspected');
+
+      // --- Autosave: live bout + Libitinarius record (+12 standing -> 72) -----
+      const showSave = await driver.waitFor(
+        (key) => {
+          try {
+            const archive = JSON.parse(localStorage.getItem(key) || '{}');
+            const payload = archive?.autosave?.payload;
+            const camp = payload?.campaign;
+            const combat = payload?.combat;
+            const runtime = combat?.arenaShow;
+            const lib = camp?.arenaCallings?.libitinarius;
+            if (!payload || !camp || !combat || !runtime) return null;
+            if (runtime.finished === true) return null;
+            if (!lib || lib.spectacles !== 1 || lib.standing !== 72) return null;
+            if (lib.lastSpectacleCycle !== camp.cycle) return null;
+            return {
+              theater: payload.theater ?? null,
+              category: combat.spectatorBout?.category ?? null,
+              fighterId: combat.spectatorBout?.fighter?.id ?? null,
+              finished: Boolean(runtime.finished),
+              cycle: camp.cycle,
+              dinarii: camp.dinarii,
+              libitinarius: {
+                standing: lib.standing,
+                trades: lib.trades,
+                spectacles: lib.spectacles,
+                lastSpectacleCycle: lib.lastSpectacleCycle,
+              },
+              callingKeys: Object.keys(camp.arenaCallings || {}),
+              units: (Array.isArray(combat.units) ? combat.units : []).map((u) => ({
+                id: u.id,
+                name: u.name,
+                faction: u.faction,
+                attack: u.attack,
+                hp: u.hp,
+                maxHp: u.maxHp,
+                shield: u.shield,
+                armor: u.armor,
+              })),
+            };
+          } catch {
+            return null;
+          }
+        },
+        7000,
+        60,
+        'the Libitinarius spectacle did not autosave the live Ludi Asyli show with Libitinarius standing 72 (+12 recorded after the launch)',
+        [SAVE_STORAGE_KEY]
+      );
+      assert.equal(showSave.theater, 'combat', 'the autosave should record the combat theater');
+      assert.equal(showSave.category, 'ludi_asyli', 'the autosave should carry the ludi_asyli spectator bout');
+      assert.equal(showSave.fighterId, 'e2e_calling_inmate', 'the Ludi Asyli should use the first asylum inmate');
+      assert.equal(showSave.finished, false, 'the paused show should still be live in the autosave');
+      assert.equal(showSave.dinarii, seeded.dinarii, 'the spectacle launch must not change the treasury');
+      assert.equal(showSave.libitinarius.standing, 72, 'the Libitinarius should record seeded 60 + 12 spectacle standing');
+      assert.equal(showSave.libitinarius.trades, 0, 'the seeded Libitinarius should not gain a phantom trade');
+      assert.equal(showSave.libitinarius.spectacles, 1, 'the Libitinarius should count one spectacle');
+      assert.equal(showSave.libitinarius.lastSpectacleCycle, showSave.cycle, 'the spectacle should be stamped with the current cycle');
+      assert.deepEqual(showSave.callingKeys, ['libitinarius'], 'staging the Libitinarius spectacle must not create another calling record');
+
+      // --- The boon: tier 2 Grave Tithe on the pre-record standing 60 --------
+      // Real ludi_asyli enemy stats: two wolves maxHp 30 and the Retiarius
+      // maxHp 44. round(30 * 0.16) = 5 -> 25; round(44 * 0.16) = 7 -> 37.
+      // The debuff clamps current hp to the new max and leaves attack alone.
+      const enemyBaseMaxHp = {
+        enemy_bout_wolf_1: 30,
+        enemy_bout_wolf_2: 30,
+        enemy_bout_retiarius: 44,
+      };
+      const enemies = showSave.units.filter((unit) => unit.faction === 'enemy');
+      assert.equal(enemies.length, Object.keys(enemyBaseMaxHp).length, 'the Ludi Asyli should field its three enemies');
+      for (const enemy of enemies) {
+        const base = enemyBaseMaxHp[enemy.id];
+        assert.ok(base, `unexpected enemy ${enemy.id} in the Ludi Asyli`);
+        const expectedMaxHp = base - Math.round(base * 0.16);
+        assert.equal(
+          enemy.maxHp,
+          expectedMaxHp,
+          `${enemy.name} should carry the tier-2 Grave Tithe maxHp: ${base} - round(16%) = ${expectedMaxHp} (got ${enemy.maxHp})`
+        );
+        assert.equal(
+          enemy.hp,
+          expectedMaxHp,
+          `${enemy.name} current hp should be clamped to its reduced maxHp (got ${enemy.hp})`
+        );
+        assert.equal(enemy.attack, 13, `${enemy.name} attack should stay at its unboosted 13 under Grave Tithe`);
+      }
+      assert.equal(
+        enemies.find((unit) => unit.id === 'enemy_bout_wolf_1').maxHp,
+        25,
+        'the Starved Arena Wolf should read maxHp 25 after Grave Tithe'
+      );
+      assert.equal(
+        enemies.find((unit) => unit.id === 'enemy_bout_retiarius').maxHp,
+        37,
+        'the Retiarius should read maxHp 37 after Grave Tithe'
+      );
+      const playerUnits = showSave.units.filter((unit) => unit.faction === 'player');
+      assert.equal(playerUnits.length, 1, 'the Ludi Asyli should field exactly one house fighter');
+      const houseFighter = playerUnits[0];
+      assert.equal(houseFighter.id, 'ally_bout_e2e_calling_inmate', 'the house fighter should be the seeded inmate');
+      assert.equal(houseFighter.name, 'Sextus (E2E Inmate)', 'the house fighter should keep the inmate name');
+      assert.equal(houseFighter.attack, 9, 'the Grave Tithe debuff must not change the house fighter attack');
+      assert.equal(houseFighter.hp, 34, 'the Grave Tithe debuff must not change the house fighter HP');
+      assert.equal(houseFighter.maxHp, 34, 'the Grave Tithe debuff must not change the house fighter max HP');
+      assert.equal(houseFighter.shield, 0, 'the Grave Tithe debuff must not add a shield to the house fighter');
+
+      await driver.clearErrorsAndAssertClean('LA-15');
     },
   });
 }
