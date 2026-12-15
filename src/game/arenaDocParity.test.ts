@@ -974,9 +974,9 @@ test('the Wave 15 spectacle-subject paragraph in the arena guide points at the o
   }
 });
 
-test('the Wave 16-18 office-practica paragraph in the arena guide points at the owner guide', () => {
-  const start = DOC.indexOf('**Office practica and the psychology of the sand (Wave 16; rebalanced Wave 18).**');
-  assert.ok(start >= 0, 'the Wave 16-18 office-practica paragraph exists in the arena guide');
+test('the Wave 16-22 office-practica paragraph in the arena guide points at the owner guide', () => {
+  const start = DOC.indexOf('**Office practica and the psychology of the sand (Wave 16; rebalanced Waves 18 & 22).**');
+  assert.ok(start >= 0, 'the Wave 16-22 office-practica paragraph exists in the arena guide');
   const lineEnd = DOC.indexOf('\n', start);
   const section = DOC.slice(start, lineEnd < 0 ? undefined : lineEnd);
   for (const token of [
@@ -993,7 +993,12 @@ test('the Wave 16-18 office-practica paragraph in the arena guide points at the 
     '`lastDraught`',
     '`chemistDoses`',
     '`Prisoner.psychState`',
-    '`25 + round(intel × 0.75)`',
+    '`50 + round(intel × 1.1)`',
+    'default `20 → 72`, `100 → 160`',
+    'both attributes and health stay unchanged',
+    '`+4` shield',
+    '`min(20, max(0, aetherCapacity(campaign) − max(0, finite(energyStockpile))))`',
+    '`headroom <= 0`',
     '`The aether grid has no room for another charge.`',
     '`faith +2`',
     '**The Chancery Audit (Wave 18):**',
@@ -1009,6 +1014,26 @@ test('the Wave 16-18 office-practica paragraph in the arena guide points at the 
     '`ally_<id>`',
     '`pet_<id>`',
     '`rehabilitateInmate`',
+    '**The Chancery\'s Purse (Wave 22):**',
+    '`CHANCERY_PURSE_DA = 10`',
+    '`chanceryChoiceProtocolId(officeId, cycle)`',
+    '`PROTOCOLS[office][cycle % 3].id`',
+    "unknown office `''`",
+    'The Chancery’s Purse: ${protocol.name} was marked on this cycle’s docket. His clerk counts out 10 DA.',
+    '`+10 dinarii`',
+    '**Legacy gene-vat (Wave 22):**',
+    '`Splice Tier 3 is complete — the Office Practica has no further strain to give.`',
+    '`Already practised this cycle.`',
+    '`{ autonomous: true }`',
+    '`No living slave below Splice Tier 3 to refine.`',
+    '`office-crest-<id>`',
+    '`office-chancery-crest`',
+    '`world3d-office-dossier-crest`',
+    '`OFFICE_CRESTS` / `OFFICE_CHANCERY_CREST`',
+    '97-plate gallery stays 97',
+    '`officeAnimations`',
+    '`holoRate`',
+    '`reducedMotion` at 20% amplitude',
     'optional `officePractices` save field',
     'docs/office-practica.md',
   ]) {

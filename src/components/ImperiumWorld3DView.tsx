@@ -13,6 +13,7 @@ import {
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { getOfficeDef } from '../game/polityEngine';
 import { OFFICE_PRACTICE_IDS, officePracticeView } from '../game/officePractices';
+import { OFFICE_CRESTS } from '../game/officeCrests';
 import { ActiveTheater, CampaignState, MissionType, OfficePracticeId } from '../game/types';
 import { CharacterStage3D, type CharacterStage3DProps } from './CharacterStage3D';
 import {
@@ -1140,6 +1141,13 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     scene.add(arenaGroup);
 
     // ==================== 5b. DOCTRINAL OFFICES — THE FIVE PLAYABLE PAVILIONS ====================
+    const officeAnimations: Array<{
+      pivot: THREE.Group;
+      ring: THREE.Mesh;
+      phase: number;
+      spin: number;
+      direction: number;
+    }> = [];
     OFFICE_PRACTICE_IDS.forEach((officeId) => {
       const meta = OFFICE_WORLD_META[officeId];
       const officeGroup = new THREE.Group();
@@ -1172,10 +1180,33 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       else if (meta.glyph === 'cone') glyphGeometry = new THREE.ConeGeometry(0.28, 0.52, 4);
       else glyphGeometry = new THREE.BoxGeometry(0.4, 0.4, 0.4);
       const glyph = new THREE.Mesh(glyphGeometry, new THREE.MeshBasicMaterial({ color: meta.colorNum }));
-      glyph.position.y = 1.62;
       if (meta.glyph === 'cone') glyph.rotation.y = Math.PI / 4;
       if (meta.glyph === 'cube') glyph.rotation.set(0.55, 0.6, 0);
-      officeGroup.add(glyph);
+      const glyphPivot = new THREE.Group();
+      glyphPivot.position.y = 1.62;
+      glyphPivot.add(glyph);
+      officeGroup.add(glyphPivot);
+
+      const sigilRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.56, 0.022, isSoftwareGl ? 3 : 6, isSoftwareGl ? 12 : 28),
+        new THREE.MeshBasicMaterial({
+          color: meta.colorNum,
+          transparent: true,
+          opacity: 0.72,
+          depthWrite: false,
+        }),
+      );
+      sigilRing.rotation.x = Math.PI / 2;
+      sigilRing.position.y = 1.22;
+      officeGroup.add(sigilRing);
+      const officeIndex = officeAnimations.length;
+      officeAnimations.push({
+        pivot: glyphPivot,
+        ring: sigilRing,
+        phase: officeIndex * 1.2566,
+        spin: 0.55 + officeIndex * 0.05,
+        direction: officeIndex % 2 === 0 ? 1 : -1,
+      });
 
       addStaticLabel(officeGroup, meta.name, meta.color, 2.4, meta.latin);
       attachPickableTo(staticPickables, officeGroup, `entity_office_${officeId}`);
@@ -1868,6 +1899,16 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       bftCore.rotation.y -= dt * 0.9 * holoRate;
       bftCore.position.y = 1.65 + Math.sin(simElapsed * 2.2) * 0.1 * holoRate;
       arenaHoloRing.rotation.z += dt * 0.4 * holoRate;
+      // 1b) The five office sigils: slow orbit, bob and a breathing holo ring.
+      for (const sigil of officeAnimations) {
+        sigil.pivot.rotation.y = simElapsed * sigil.spin * holoRate + sigil.phase;
+        sigil.pivot.position.y =
+          1.62 + Math.sin(simElapsed * 1.6 + sigil.phase) * 0.07 * (reducedMotion ? 0.2 : 1);
+        sigil.ring.rotation.z = simElapsed * 0.45 * sigil.direction * holoRate;
+        sigil.ring.scale.setScalar(
+          1 + Math.sin(simElapsed * 2.0 + sigil.phase) * 0.07 * (reducedMotion ? 0.2 : 1)
+        );
+      }
 
       // 2) Peaceful Arena & Barbarian Frontier idle poses (no real-time combat)
       murmilloCtrl.update(dt, simElapsed, reducedMotion);
@@ -2282,6 +2323,22 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                 <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#102427]/90 border border-[#3EE8D2]/70 text-[10px] font-mono-num uppercase text-[#8CF5E7]">
                   {selectedEntity.category}
                 </span>
+                {selectedEntity.id.startsWith('entity_office_') &&
+                  (() => {
+                    const officeId = selectedEntity.id.slice('entity_office_'.length) as OfficePracticeId;
+                    const crest = OFFICE_CRESTS[officeId];
+                    return crest ? (
+                      <img
+                        src={crest}
+                        alt=""
+                        aria-hidden="true"
+                        data-testid="world3d-office-dossier-crest"
+                        loading="lazy"
+                        decoding="async"
+                        className="absolute bottom-2.5 left-2.5 h-20 w-20 rounded-full object-cover ring-1 ring-[#C89B54]/80 shadow-[0_6px_16px_rgba(0,0,0,0.55)]"
+                      />
+                    ) : null;
+                  })()}
                 {dossierStageProps && (
                   <div className="absolute bottom-2.5 right-2.5 z-10 shadow-xl">
                     <CharacterStage3D

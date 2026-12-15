@@ -118,6 +118,13 @@ function firstRivalFaction(campaign: CampaignState) {
 function firstSlave(campaign: CampaignState) {
   return campaign.slaves[0];
 }
+function firstEugenicistSubject(campaign: CampaignState) {
+  return (campaign.slaves ?? []).find((s) => {
+    const tier = typeof s.geneticTier === 'number' && Number.isFinite(s.geneticTier) ? s.geneticTier : 0;
+    const health = typeof s.health === 'number' && Number.isFinite(s.health) ? s.health : 0;
+    return health > 0 && tier < 3;
+  });
+}
 function firstAsylumInmate(campaign: CampaignState) {
   return campaign.asylumInmates[0];
 }
@@ -180,10 +187,11 @@ function runOperative(campaign: CampaignState, op: Operative): { state: Campaign
       return { state: res.ok ? res.state : campaign, note: res.message };
     }
     case 'eugenicist': {
-      const slave = firstSlave(campaign);
-      if (!slave) return { state: campaign, note: 'No slave stock to refine.' };
+      const slave = firstEugenicistSubject(campaign);
+      if (!slave) return { state: campaign, note: 'No living slave below Splice Tier 3 to refine.' };
       // Temporarily assume the Eugenicist office so the autonomous agent may operate.
-      const res = experimentGenetics({ ...campaign, currentOfficeId: 'eugenicist' as const }, slave.id);
+      // Autonomous refinement neither obeys nor consumes the player's once-per-cycle practice lock.
+      const res = experimentGenetics({ ...campaign, currentOfficeId: 'eugenicist' as const }, slave.id, { autonomous: true });
       const state = res.ok ? { ...res.state, currentOfficeId: campaign.currentOfficeId } : campaign;
       return { state, note: res.message };
     }

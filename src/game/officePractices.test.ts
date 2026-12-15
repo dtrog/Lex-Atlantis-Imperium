@@ -379,11 +379,12 @@ test('Chemist compounds set psych states, use lastDraught and bump stats for the
   const third = performOfficePractice({ ...second.state, cycle: base.cycle + 2 }, 'chemist', 'fury', 's1');
   assert.equal(third.ok, true, third.message);
   assert.equal(third.state.slaves[0].stats.might, 9, 'third dose does not increase stats');
-  assert.equal(third.state.slaves[0].health, 62, 'third dose still moves health');
+  assert.equal(third.state.slaves[0].health, 68, 'third dose leaves health unchanged');
   assert.equal(third.state.slaves[0].chemistDoses, 2, 'doses stay capped at two');
   assert.equal(third.state.slaves[0].psychState, 'feral');
   assert.equal(third.state.slaves[0].lastDraught, 'Fury Tincture');
   assert.match(third.message, /attributes are set/);
+  assert.match(third.message, /the draught only shifts the arena condition now/);
 });
 
 test('Chemist can dose any prisoner for 20 energy, setting only their psych state', () => {
@@ -546,7 +547,7 @@ test('Executioner sentences execute the chosen prisoner and apply their distinct
 
   const farce = performOfficePractice(base, 'executioner', 'rooster_farce', 'p1');
   assert.equal(farce.ok, true, farce.message);
-  assert.equal(farce.state.dinarii, 1040, '25 + round(20 intel * .75)');
+  assert.equal(farce.state.dinarii, 1072, '50 + round(20 intel * 1.1)');
   assert.equal(farce.state.dominance, 51);
   assert.equal(farce.state.ethicalScore, -4);
   assert.equal(farce.state.imperialSuspicion, 50);
@@ -559,15 +560,15 @@ test('Executioner sentences execute the chosen prisoner and apply their distinct
   assert.equal(farce.state.remains![0].kind, 'prisoner');
   assert.match(farce.state.remains![0].cause, /Rooster Farce/);
 
-  // The rooster purse scales with clamped intel: 25 + round(intel * 0.75).
+  // The rooster purse scales with clamped intel: 50 + round(intel * 1.1).
   for (const [infoValue, payout] of [
-    [-20, 25],
-    [0, 25],
-    [10, 33],
-    [20, 40],
-    [99, 99],
-    [100, 100],
-    [250, 100],
+    [-20, 50],
+    [0, 50],
+    [10, 61],
+    [20, 72],
+    [99, 159],
+    [100, 160],
+    [250, 160],
   ] as const) {
     const paid = performOfficePractice(
       {
@@ -647,6 +648,7 @@ test('Libitinarius rites consume the chosen remains with distinct rewards', () =
   const study = performOfficePractice(base, 'libitinarius', 'study', 'r1');
   assert.equal(study.ok, true, study.message);
   assert.equal(study.state.energyStockpile, 120);
+  assert.match(study.message, /energy \+20 within the aether grid’s capacity/);
   assert.equal(study.state.ethicalScore, -2);
   assert.equal(study.state.alignment.shadow, 1);
   assert.equal(study.state.officePractices?.lastCycle?.libitinarius, base.cycle);
@@ -669,23 +671,37 @@ test('Libitinarius rites consume the chosen remains with distinct rewards', () =
   assert.equal(nearCap.ok, true, nearCap.message);
   assert.equal(nearCap.state.energyStockpile, 300, 'study caps at the standard 300 aether capacity');
 
-  const cramped = officePracticeView({ ...base, energyStockpile: 281 }, 'libitinarius');
-  const crampedStudy = cramped.protocols.find((p) => p.id === 'study')!;
-  assert.equal(crampedStudy.available, false, 'study needs 20 headroom');
-  assert.equal(crampedStudy.reason, 'The aether grid has no room for another charge.');
-  assert.equal(cramped.protocols.find((p) => p.id === 'pyre')!.available, true, 'pyre needs no headroom');
-  assert.equal(cramped.protocols.find((p) => p.id === 'grave')!.available, true, 'grave needs no headroom');
+  // Wave 22 — partial headroom is usable: 281 with 19 room gains +19 to 300.
+  const partialBase = { ...base, energyStockpile: 281, remains: [remains('r1')] };
+  const partialView = officePracticeView(partialBase, 'libitinarius');
+  const partialStudy = partialView.protocols.find((p) => p.id === 'study')!;
+  assert.equal(partialStudy.available, true, 'study is usable with any headroom');
+  assert.equal(partialStudy.reason, '');
+  assert.equal(partialView.protocols.find((p) => p.id === 'pyre')!.available, true, 'pyre needs no headroom');
+  assert.equal(partialView.protocols.find((p) => p.id === 'grave')!.available, true, 'grave needs no headroom');
+  const partial = performOfficePractice(partialBase, 'libitinarius', 'study', 'r1');
+  assert.equal(partial.ok, true, partial.message);
+  assert.equal(partial.state.energyStockpile, 300, 'partial study fills the remaining 19 headroom');
+  assert.match(partial.message, /energy \+19 within the aether grid’s capacity/);
+  assert.equal(partial.state.ethicalScore, -2, 'partial study still pays its full ethical cost');
+  assert.equal(partial.state.alignment.shadow, 1);
   assert.equal(
     officePracticeView({ ...base, energyStockpile: 300 }, 'libitinarius').protocols.find((p) => p.id === 'study')!
       .available,
     false,
     'a full 300 grid has no headroom'
   );
-  const crampedBase = { ...base, energyStockpile: 281, remains: [remains('r1')] };
-  const refusedStudy = performOfficePractice(crampedBase, 'libitinarius', 'study', 'r1');
+  assert.equal(
+    officePracticeView({ ...base, energyStockpile: 299 }, 'libitinarius').protocols.find((p) => p.id === 'study')!
+      .available,
+    true,
+    'one point of headroom is enough to study'
+  );
+  const fullBase = { ...base, energyStockpile: 300, remains: [remains('r1')] };
+  const refusedStudy = performOfficePractice(fullBase, 'libitinarius', 'study', 'r1');
   assert.equal(refusedStudy.ok, false);
   assert.equal(refusedStudy.message, 'The aether grid has no room for another charge.');
-  assert.equal(refusedStudy.state, crampedBase, 'a refused study leaves the campaign untouched');
+  assert.equal(refusedStudy.state, fullBase, 'a refused study leaves the campaign untouched');
 
   // void_capacitor raises the aether grid to 500.
   const capacitorBase = {
@@ -710,8 +726,25 @@ test('Libitinarius rites consume the chosen remains with distinct rewards', () =
   assert.equal(
     officePracticeView({ ...capacitorBase, energyStockpile: 481 }, 'libitinarius').protocols.find(
       (p) => p.id === 'study'
-    )!.reason,
-    'The aether grid has no room for another charge.'
+    )!.available,
+    true,
+    '19 headroom below the capacitor cap is usable'
+  );
+  const capacitorPartial = performOfficePractice(
+    { ...capacitorBase, energyStockpile: 481, remains: [remains('r1')] },
+    'libitinarius',
+    'study',
+    'r1'
+  );
+  assert.equal(capacitorPartial.ok, true, capacitorPartial.message);
+  assert.equal(capacitorPartial.state.energyStockpile, 500);
+  assert.match(capacitorPartial.message, /energy \+19 within the aether grid’s capacity/);
+  assert.equal(
+    officePracticeView({ ...capacitorBase, energyStockpile: 500 }, 'libitinarius').protocols.find(
+      (p) => p.id === 'study'
+    )!.available,
+    false,
+    'a full capacitor grid is blocked'
   );
 
   const missing = performOfficePractice(base, 'libitinarius', 'pyre', 'not_remains');
@@ -863,6 +896,7 @@ test('psych states alter only the matching living player unit and never mutate t
   assert.equal(devout.units[0].maxHp, 115, 'devout adds 15% max HP');
   assert.equal(devout.units[0].hp, 95, 'devout heals by the same bonus');
   assert.equal(devout.units[0].attack, 19, 'devout loses 5% attack');
+  assert.equal(devout.units[0].shield, 4, 'devout adds +4 shield');
   const devoutMissingMax = applySubjectPsychologyToEncounter(
     combatWith([{ id: 'ally_bout_s1', faction: 'player', hp: 10, attack: 20, shield: 0 }], 's1'),
     readyCampaign({ slaves: [slave('s1', { psychState: 'devout' })] })
@@ -901,7 +935,7 @@ test('psych states alter only the matching living player unit and never mutate t
   );
   assert.equal(inmateEffect.units[0].maxHp, 115);
   assert.equal(psychStateLabel('feral'), 'Feral — +15% attack (min +2), −10% max HP');
-  assert.equal(psychStateLabel('devout'), 'Devout — +15% max HP (min +2), −5% attack');
+  assert.equal(psychStateLabel('devout'), 'Devout — +15% max HP (min +2), +4 shield, −5% attack');
   assert.equal(psychStateLabel('lucid'), 'Lucid — +10% attack, +4 shield');
   assert.equal(psychStateLabel('serene'), 'Serene — +8 shield');
   assert.equal(psychStateLabel('bogus'), 'Steady — no arena effect');

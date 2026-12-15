@@ -3409,7 +3409,8 @@ export function registerTests(register) {
   const OFFICE_LEGEND_PHRASES = [
     'Feral: +15% attack (min +2), −10% max HP',
     'Serene: +8 shield',
-    'Devout: +15% max HP (min +2), −5% attack',
+    // Wave 22: Devout also grants +4 shield in the derived psych legend.
+    'Devout: +15% max HP (min +2), +4 shield, −5% attack',
     'Lucid: +10% attack, +4 shield',
     'Steady has no effect',
   ];
@@ -5765,6 +5766,14 @@ export function registerTests(register) {
         30,
         'the office practices panel did not mount below the callings panel'
       );
+      // Wave 22: the six crests are loading="lazy"; bring the panel (its header
+      // crests and the Chancery audit strip sit at its top) into the viewport
+      // before requiring every office image to be decoded.
+      await driver.cdp.evaluate(() =>
+        document
+          .querySelector('[data-testid="office-practices"]')
+          ?.scrollIntoView({ block: 'start' })
+      );
       await driver.waitFor(
         () => {
           const images = Array.from(
@@ -5772,7 +5781,7 @@ export function registerTests(register) {
           );
           return images.length >= 6 && images.every((img) => img.complete && img.naturalWidth > 0);
         },
-        4000,
+        5000,
         40,
         'the Wave 18 office banners and Chancery audit art did not load in the panel'
       );
@@ -7722,7 +7731,7 @@ export function registerTests(register) {
     tier: 1,
     feature: 'LA',
     track: 'living_arena',
-    name: 'Wave 18: the held Eugenicist accordion opens by default and the other four stay collapsed; toggling Chemist opens its body and loaded banner art; every office banner and the Chancery Audit strip use loaded Wave 18 art; seeded with Markus in power the strip reports data-markus-in-power="true" and all 15 protocols carry their verdict stamp; a FLAGGED Venator practice on the tier-1 slave costs 60 DA / 15 energy, autosaves the Venator Strain at tier 2, raises markusDispleasure 20→22 without an immediate levy, ends markusBriefing with the exact FLAGGED audit sentence, and locks the Eugenicist cycle',
+    name: 'Wave 18: the held Eugenicist accordion opens by default and the other four stay collapsed; toggling Chemist opens its body and loaded banner art; every office banner and the Chancery Audit strip use loaded Wave 18 art; seeded with Markus in power the strip reports data-markus-in-power="true" and all 15 protocols carry their verdict stamp; a FLAGGED Venator practice on the tier-1 slave costs 60 DA / 15 energy, autosaves the Venator Strain at tier 2, raises markusDispleasure 20→22 without an immediate levy, ends markusBriefing with the exact FLAGGED audit sentence, and locks the Eugenicist cycle (Wave 22: cycle 1 marks Venator, so the in-power Purse appends its sentence and pays +10 DA → net −50 DA)',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await dismissTransientModals(driver);
@@ -7751,6 +7760,13 @@ export function registerTests(register) {
         30,
         'the office practices panel did not mount below the callings panel'
       );
+      // Wave 22: scroll the panel into the viewport so its lazy crest images
+      // (accordion headers + the Chancery audit strip) begin to load.
+      await driver.cdp.evaluate(() =>
+        document
+          .querySelector('[data-testid="office-practices"]')
+          ?.scrollIntoView({ block: 'start' })
+      );
       await driver.waitFor(
         () => {
           const images = Array.from(
@@ -7758,7 +7774,7 @@ export function registerTests(register) {
           );
           return images.length >= 6 && images.every((img) => img.complete && img.naturalWidth > 0);
         },
-        4000,
+        5000,
         40,
         'the Wave 18 office banners and Chancery audit art did not load in the in-power panel'
       );
@@ -8054,8 +8070,8 @@ export function registerTests(register) {
       assert.equal(saved.cycle, seeded.cycle, 'an office practice must not advance the cycle');
       assert.equal(
         saved.dinarii,
-        seeded.dinarii - 60,
-        `the Venator practice should charge exactly 60 DA (got ${saved.dinarii}, before ${seeded.dinarii})`
+        seeded.dinarii - 60 + 10,
+        `Wave 22: the Venator practice charges 60 DA, then in-power cycle 1 marks Venator on the docket and the Chancery's Purse pays +10 DA (got ${saved.dinarii}, before ${seeded.dinarii})`
       );
       assert.equal(
         saved.energy,
@@ -8105,11 +8121,12 @@ export function registerTests(register) {
       );
       const expectedBriefing =
         'The Eugenicist splices Gaius (E2E Tier One) into the Venator Strain: splice tier 2/3, experimental creature ready for the arena. Eligible for the Ludi Monstrorum.' +
-        ' Chancery audit — FLAGGED: “A hunter answers to blood, not to the ledger. I distrust an instrument I cannot audit.” The ledger is marked against you.';
+        ' Chancery audit — FLAGGED: “A hunter answers to blood, not to the ledger. I distrust an instrument I cannot audit.” The ledger is marked against you.' +
+        ' The Chancery’s Purse: Venator Strain was marked on this cycle’s docket. His clerk counts out 10 DA.';
       assert.equal(
         saved.markusBriefing,
         expectedBriefing,
-        'the briefing should end with the exact FLAGGED Chancery audit, remark and ledger sentence'
+        'the briefing should end with the exact FLAGGED Chancery audit, remark and ledger sentence, then the Wave 22 in-power Purse sentence for the cycle-1 docket (Venator)'
       );
       assert.equal(
         saved.markusBriefing.includes('Chancery’s Due is collected'),
@@ -8882,6 +8899,1022 @@ export function registerTests(register) {
       );
 
       await driver.clearErrorsAndAssertClean('LA-25');
+    },
+  });
+
+  register({
+    id: 'LA-26',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 21: the Servitude Ration policy buttons retier the three-slave pen (working full, idle full, idle reduced) with no health change; per-slave rows show Eats/tends and update with the policy; All reduced / Workers full · idle reduced / Full rations persist through autosave; the limit buttons (Eat More on full, Eat Less on reduced, Work Harder at 100) are disabled and a click on each does not change health twice',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+
+      // Let the boot-time autosave debounce settle before rewriting the payload.
+      await sleep(900);
+      const seeded = await driver.cdp.evaluate((key) => {
+        const raw = localStorage.getItem(key);
+        if (!raw) return { ok: false, reason: 'no autosave archive' };
+        let archive;
+        try {
+          archive = JSON.parse(raw);
+        } catch {
+          return { ok: false, reason: 'autosave archive is not valid JSON' };
+        }
+        const payload = archive?.autosave?.payload;
+        const camp = payload?.campaign;
+        if (!camp) return { ok: false, reason: 'no campaign in the autosave' };
+        if (payload.combat) return { ok: false, reason: 'expected a non-combat autosave' };
+        const slave = (id, name, working, rations, health, workRate) => ({
+          id,
+          name,
+          gender: 'male',
+          origin: 'Captive',
+          capturedCycle: camp.cycle ?? 1,
+          stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+          working,
+          health,
+          workRate,
+          rations,
+        });
+        camp.slaves = [
+          slave('e2e_ration_worker', 'Tiro (E2E Working Full)', true, 'full', 80, 85),
+          slave('e2e_ration_idle_full', 'Otium (E2E Idle Full)', false, 'full', 70, 40),
+          slave('e2e_ration_idle_reduced', 'Ieiunius (E2E Idle Reduced)', false, 'reduced', 60, 25),
+        ];
+        camp.foodStockpile = 10;
+        camp.dinarii = 500;
+        // Keep the already-unlocked hegemon progression intact for Servitude.
+        camp.unlockedOfficeIds = Array.from(
+          new Set([...(camp.unlockedOfficeIds || []), 'consiliarius_ethicorum'])
+        );
+        localStorage.setItem(key, JSON.stringify(archive));
+        return {
+          ok: true,
+          cycle: camp.cycle,
+          dinarii: camp.dinarii,
+          food: camp.foodStockpile,
+          slaves: camp.slaves.map((s) => ({
+            id: s.id,
+            working: Boolean(s.working),
+            rations: s.rations,
+            health: s.health,
+            workRate: s.workRate,
+          })),
+        };
+      }, SAVE_STORAGE_KEY);
+      assert.equal(seeded.ok, true, `LA-26: could not seed the ration autosave (${seeded.reason})`);
+      assert.equal(seeded.food, 10, 'LA-26: seeded granary');
+      assert.deepEqual(
+        seeded.slaves.map((s) => [s.working, s.rations, s.health, s.workRate]),
+        [
+          [true, 'full', 80, 85],
+          [false, 'full', 70, 40],
+          [false, 'reduced', 60, 25],
+        ],
+        'LA-26: seeded pen = working full, idle full, idle reduced'
+      );
+
+      await loadAutosaveThroughSaveDialog(driver, 'LA-26 rations');
+
+      await driver.clickNavTab(/^Polity$/i);
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="polity-subtab-lineage"]')),
+        5000,
+        40,
+        'LA-26: Polity sub-tabs did not render'
+      );
+      // Servitude lives inside Polity → Domus & Lineage.
+      await driver.clickSelector('[data-testid="polity-subtab-lineage"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="slave-ration-policy"]')),
+        6000,
+        40,
+        'LA-26: the Servitude ration policy did not mount under Polity → Domus & Lineage'
+      );
+
+      const readRationState = () =>
+        driver.cdp.evaluate(() => {
+          const policy = document.querySelector('[data-testid="slave-ration-policy"]');
+          const section = policy?.closest('section');
+          if (!policy || !section) return null;
+          const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+          const policyButtons = Array.from(policy.querySelectorAll('button')).map((b) => ({
+            id: b.getAttribute('data-testid') || '',
+            text: textOf(b),
+            title: b.getAttribute('title') || '',
+            disabled: Boolean(b.disabled),
+          }));
+          const cards = Array.from(section.querySelectorAll('button'))
+            .filter((b) => textOf(b) === 'Work Harder')
+            .map((btn) => {
+              const card = btn.parentElement?.parentElement;
+              if (!card) return null;
+              const buttons = Array.from(card.querySelectorAll('button')).map((b) => ({
+                text: textOf(b),
+                disabled: Boolean(b.disabled),
+              }));
+              const pick = (label) => buttons.find((b) => b.text === label) || null;
+              const detail = textOf(card);
+              const hp = /HP (-?\d+(?:\.\d+)?)/.exec(detail);
+              const work = /Work (-?\d+(?:\.\d+)?)/.exec(detail);
+              const food = /Eats (\d+) · tends (\d+)/.exec(detail);
+              const eatLess = pick('Eat Less');
+              const eatMore = pick('Eat More');
+              return {
+                name: textOf(card.querySelector('.font-display.font-bold')),
+                hp: hp ? Number(hp[1]) : null,
+                work: work ? Number(work[1]) : null,
+                eats: food ? Number(food[1]) : null,
+                tends: food ? Number(food[2]) : null,
+                working: Boolean(pick('Working')),
+                rations: eatLess?.disabled ? 'reduced' : eatMore?.disabled ? 'full' : 'unknown',
+                workHarder: pick('Work Harder'),
+                eatLess,
+                workLess: pick('Work Less'),
+                eatMore,
+              };
+            })
+            .filter(Boolean);
+          return {
+            policyButtons,
+            policyText: textOf(policy),
+            cards,
+            grain: textOf(section.querySelector('[data-testid="slave-grain-status"]')),
+          };
+        });
+
+      const readSavedSlaves = () =>
+        driver.cdp.evaluate((key) => {
+          try {
+            const camp = JSON.parse(localStorage.getItem(key) || '{}')?.autosave?.payload?.campaign;
+            if (!camp) return null;
+            return {
+              cycle: camp.cycle,
+              food: camp.foodStockpile,
+              slaves: (camp.slaves || []).map((s) => ({
+                id: s.id,
+                rations: s.rations,
+                health: s.health,
+                workRate: s.workRate,
+              })),
+            };
+          } catch {
+            return null;
+          }
+        }, SAVE_STORAGE_KEY);
+
+      const waitSavedSlaves = (label, rations, health, workRate) =>
+        driver.waitFor(
+          (key, expRations, expHealth, expWork) => {
+            try {
+              const camp = JSON.parse(localStorage.getItem(key) || '{}')?.autosave?.payload?.campaign;
+              if (!camp || !Array.isArray(camp.slaves) || camp.slaves.length !== expRations.length) {
+                return null;
+              }
+              const matches = camp.slaves.every(
+                (s, i) =>
+                  s.rations === expRations[i] &&
+                  s.health === expHealth[i] &&
+                  (expWork == null || s.workRate === expWork[i])
+              );
+              return matches
+                ? {
+                    cycle: camp.cycle,
+                    food: camp.foodStockpile,
+                    slaves: camp.slaves.map((s) => ({
+                      id: s.id,
+                      rations: s.rations,
+                      health: s.health,
+                      workRate: s.workRate,
+                    })),
+                  }
+                : null;
+            } catch {
+              return null;
+            }
+          },
+          5000,
+          80,
+          `LA-26: autosave did not persist ${label}`,
+          [SAVE_STORAGE_KEY, rations, health, workRate ?? null]
+        );
+
+      const waitGrain = (text, label) =>
+        driver.waitFor(
+          (expected) =>
+            (document.querySelector('[data-testid="slave-grain-status"]')?.textContent || '')
+              .replace(/\s+/g, ' ')
+              .trim() === expected,
+          4000,
+          50,
+          label,
+          [text]
+        );
+
+      const cardOf = (state, name) => state.cards.find((c) => c.name === name);
+      const WORKER = 'Tiro (E2E Working Full)';
+      const IDLE_FULL = 'Otium (E2E Idle Full)';
+      const IDLE_REDUCED = 'Ieiunius (E2E Idle Reduced)';
+
+      const waitCard = async (name, expected, label, timeout = 4000) => {
+        const deadline = Date.now() + timeout;
+        let last = null;
+        while (Date.now() < deadline) {
+          const state = await readRationState();
+          last = state?.cards.find((c) => c.name === name) || null;
+          if (last && Object.entries(expected).every(([key, value]) => last[key] === value)) {
+            return last;
+          }
+          await sleep(60);
+        }
+        assert.fail(`LA-26: ${label} (last=${JSON.stringify(last)})`);
+      };
+
+      // Click a per-slave discipline button through its real DOM node; a
+      // disabled button still receives `.click()` (a no-op) so the test can
+      // prove the ceiling does not silently repeat its health change.
+      const clickSlaveButton = async (name, label) => {
+        const res = await driver.cdp.evaluate((slaveName, buttonLabel) => {
+          const policy = document.querySelector('[data-testid="slave-ration-policy"]');
+          const section = policy?.closest('section');
+          if (!section) return { ok: false, reason: 'no servitude section' };
+          const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+          const btn = Array.from(section.querySelectorAll('button')).find(
+            (b) =>
+              textOf(b) === buttonLabel &&
+              textOf(
+                b.parentElement?.parentElement?.querySelector('.font-display.font-bold')
+              ) === slaveName
+          );
+          if (!btn) return { ok: false, reason: 'no button for slave' };
+          const disabled = Boolean(btn.disabled);
+          btn.click();
+          return { ok: true, disabled };
+        }, name, label);
+        assert.equal(
+          res.ok,
+          true,
+          `LA-26: could not find the ${label} button for ${name} (${res.reason || 'unknown'})`
+        );
+        return res;
+      };
+
+      // --- Baseline: policy buttons, rows, Eats/tends, disabled limits ------
+      await driver.cdp.evaluate(() =>
+        document
+          .querySelector('[data-testid="slave-ration-policy"]')
+          ?.scrollIntoView({ block: 'center' })
+      );
+      const before = await readRationState();
+      assert.ok(before, 'LA-26: the Servitude ration panel should render');
+      assert.deepEqual(
+        before.policyButtons.map((b) => [b.id, b.text]),
+        [
+          ['slave-ration-policy-all_full', 'Full rations'],
+          ['slave-ration-policy-idle_reduced', 'Workers full · idle reduced'],
+          ['slave-ration-policy-all_reduced', 'All reduced'],
+        ],
+        'LA-26: the three policy buttons should carry the exact Wave 21 labels/ids in order'
+      );
+      assert.equal(
+        before.policyText.includes('Ration policy'),
+        true,
+        'LA-26: the policy row should be labelled Ration policy'
+      );
+      assert.equal(
+        before.policyButtons.some((b) => b.disabled),
+        false,
+        'LA-26: none of the ration policy buttons should be disabled'
+      );
+      assert.deepEqual(
+        before.cards.map((c) => [c.name, c.working, c.hp, c.work, c.eats, c.tends, c.rations]),
+        [
+          [WORKER, true, 80, 85, 2, 1, 'full'],
+          [IDLE_FULL, false, 70, 40, 1, 0, 'full'],
+          [IDLE_REDUCED, false, 60, 25, 0, 0, 'reduced'],
+        ],
+        'LA-26: baseline rows should show the seeded working full / idle full / idle reduced pen with Eats · tends'
+      );
+      assert.deepEqual(
+        before.cards.map((c) => [
+          c.workHarder.disabled,
+          c.eatLess.disabled,
+          c.workLess.disabled,
+          c.eatMore.disabled,
+        ]),
+        [
+          [false, false, false, true],
+          [false, false, false, true],
+          [false, true, false, false],
+        ],
+        'LA-26: baseline discipline states — Eat More disabled on full, Eat Less disabled on reduced'
+      );
+      assert.equal(before.grain, 'Food 10 · fields +1 · upkeep 3', 'LA-26: baseline granary upkeep 3');
+
+      // --- All reduced: every living slave goes reduced, nobody loses health --
+      await driver.clickSelector('[data-testid="slave-ration-policy-all_reduced"]');
+      await waitGrain(
+        'Food 10 · fields +1 · upkeep 1',
+        'LA-26: All reduced did not lower the pen upkeep to 1 in the Servitude header'
+      );
+      const allReduced = await readRationState();
+      assert.deepEqual(
+        allReduced.cards.map((c) => c.rations),
+        ['reduced', 'reduced', 'reduced'],
+        'LA-26: All reduced should retier every one of the three living slaves'
+      );
+      assert.deepEqual(
+        allReduced.cards.map((c) => [c.hp, c.work, c.eats, c.tends]),
+        [
+          [80, 85, 1, 1],
+          [70, 40, 0, 0],
+          [60, 25, 0, 0],
+        ],
+        'LA-26: All reduced changes rations only — health and workRate unchanged, Eats/tends reflects reduced'
+      );
+      assert.deepEqual(
+        allReduced.cards.map((c) => [c.eatLess.disabled, c.eatMore.disabled]),
+        [
+          [true, false],
+          [true, false],
+          [true, false],
+        ],
+        'LA-26: once all are reduced, Eat Less is disabled and Eat More enabled on every row'
+      );
+      const savedAllReduced = await waitSavedSlaves(
+        'All reduced',
+        ['reduced', 'reduced', 'reduced'],
+        [80, 70, 60],
+        [85, 40, 25]
+      );
+      assert.equal(savedAllReduced.cycle, seeded.cycle, 'LA-26: a ration policy must not advance the cycle');
+      assert.equal(savedAllReduced.food, seeded.food, 'LA-26: a ration policy must not change the granary stock');
+
+      // --- Workers full · idle reduced: worker back to full, both idle reduced -
+      await driver.clickSelector('[data-testid="slave-ration-policy-idle_reduced"]');
+      await waitGrain(
+        'Food 10 · fields +1 · upkeep 2',
+        'LA-26: Workers full · idle reduced did not set the pen upkeep to 2'
+      );
+      const idlePolicy = await readRationState();
+      assert.deepEqual(
+        idlePolicy.cards.map((c) => c.rations),
+        ['full', 'reduced', 'reduced'],
+        'LA-26: Workers full · idle reduced should leave only the working slave on full rations'
+      );
+      assert.deepEqual(
+        idlePolicy.cards.map((c) => [c.hp, c.work, c.eats, c.tends]),
+        [
+          [80, 85, 2, 1],
+          [70, 40, 0, 0],
+          [60, 25, 0, 0],
+        ],
+        'LA-26: the working slave returns to Eats 2 · tends 1 with no health change'
+      );
+      assert.deepEqual(
+        idlePolicy.cards.map((c) => [
+          c.workHarder.disabled,
+          c.eatLess.disabled,
+          c.workLess.disabled,
+          c.eatMore.disabled,
+        ]),
+        [
+          [false, false, false, true],
+          [false, true, false, false],
+          [false, true, false, false],
+        ],
+        'LA-26: the full worker has Eat More disabled; both reduced idle slaves have Eat Less disabled'
+      );
+      await waitSavedSlaves(
+        'Workers full · idle reduced',
+        ['full', 'reduced', 'reduced'],
+        [80, 70, 60],
+        [85, 40, 25]
+      );
+
+      // --- Full rations: the pen back to full, still no health change --------
+      await driver.clickSelector('[data-testid="slave-ration-policy-all_full"]');
+      await waitGrain(
+        'Food 10 · fields +1 · upkeep 4',
+        'LA-26: Full rations did not restore the all-full upkeep of 4'
+      );
+      const allFull = await readRationState();
+      assert.deepEqual(
+        allFull.cards.map((c) => c.rations),
+        ['full', 'full', 'full'],
+        'LA-26: Full rations should retier all three living slaves to full'
+      );
+      assert.deepEqual(
+        allFull.cards.map((c) => [c.hp, c.work, c.eats, c.tends]),
+        [
+          [80, 85, 2, 1],
+          [70, 40, 1, 0],
+          [60, 25, 1, 0],
+        ],
+        'LA-26: Full rations changes rations only — health/workRate unchanged, Eats 2/1/1'
+      );
+      assert.deepEqual(
+        allFull.cards.map((c) => [c.eatMore.disabled, c.eatLess.disabled]),
+        [
+          [true, false],
+          [true, false],
+          [true, false],
+        ],
+        'LA-26: Eat More is disabled again on every full-ration slave'
+      );
+      const savedAllFull = await waitSavedSlaves(
+        'Full rations',
+        ['full', 'full', 'full'],
+        [80, 70, 60],
+        [85, 40, 25]
+      );
+      assert.equal(savedAllFull.cycle, seeded.cycle, 'LA-26: Full rations must not advance the cycle');
+
+      // --- A repeated policy click is safe: same tiers, same health ----------
+      await driver.clickSelector('[data-testid="slave-ration-policy-idle_reduced"]');
+      await waitGrain(
+        'Food 10 · fields +1 · upkeep 2',
+        'LA-26: the repeated Workers full · idle reduced click did not restore upkeep 2'
+      );
+      await waitSavedSlaves(
+        'a repeated Workers full · idle reduced click',
+        ['full', 'reduced', 'reduced'],
+        [80, 70, 60],
+        [85, 40, 25]
+      );
+      const beforeDiscipline = await readRationState();
+      assert.deepEqual(
+        beforeDiscipline.cards.map((c) => [c.hp, c.work]),
+        [
+          [80, 85],
+          [70, 40],
+          [60, 25],
+        ],
+        'LA-26: repeated policy clicks must not touch health or workRate'
+      );
+
+      // --- Work Harder: one normal click, then the ceiling disables the button -
+      const harder = await clickSlaveButton(WORKER, 'Work Harder');
+      assert.equal(harder.disabled, false, 'LA-26: Work Harder should be enabled at workRate 85');
+      await waitCard(
+        WORKER,
+        { work: 100, hp: 76, rations: 'full' },
+        'Work Harder did not take the worker to workRate 100 / health 76'
+      );
+      const atCeiling = await readRationState();
+      assert.equal(
+        cardOf(atCeiling, WORKER).workHarder.disabled,
+        true,
+        'LA-26: Work Harder should be disabled once workRate reaches 100'
+      );
+      await waitSavedSlaves(
+        'Work Harder (workRate 100, health 76)',
+        ['full', 'reduced', 'reduced'],
+        [76, 70, 60],
+        [100, 40, 25]
+      );
+      const harderRetry = await clickSlaveButton(WORKER, 'Work Harder');
+      assert.equal(harderRetry.disabled, true, 'LA-26: Work Harder should stay disabled at the 100 ceiling');
+      await sleep(450);
+      const afterHarderRetry = await readRationState();
+      assert.deepEqual(
+        [cardOf(afterHarderRetry, WORKER).hp, cardOf(afterHarderRetry, WORKER).work],
+        [76, 100],
+        'LA-26: a click on the disabled Work Harder must not cost another 4 health'
+      );
+      const savedAfterHarderRetry = await readSavedSlaves();
+      assert.deepEqual(
+        savedAfterHarderRetry.slaves.map((s) => [s.health, s.workRate]),
+        [
+          [76, 100],
+          [70, 40],
+          [60, 25],
+        ],
+        'LA-26: autosave health/workRate must stay unchanged after the repeated Work Harder attempt'
+      );
+
+      // --- Eat Less: full → reduced costs 4 health once, then the limit holds --
+      const less = await clickSlaveButton(WORKER, 'Eat Less');
+      assert.equal(less.disabled, false, 'LA-26: Eat Less should be enabled for the full-ration worker');
+      await waitCard(
+        WORKER,
+        { rations: 'reduced', hp: 72 },
+        'Eat Less did not move the worker to reduced rations / health 72'
+      );
+      const afterLess = await readRationState();
+      const workerLess = cardOf(afterLess, WORKER);
+      assert.equal(workerLess.eatLess.disabled, true, 'LA-26: Eat Less should disable itself once reduced');
+      assert.equal(workerLess.eatMore.disabled, false, 'LA-26: Eat More should enable once reduced');
+      assert.deepEqual(
+        [workerLess.eats, workerLess.tends, afterLess.grain],
+        [1, 1, 'Food 10 · fields +1 · upkeep 1'],
+        'LA-26: the reduced worker now reads Eats 1 · tends 1 and the pen upkeep falls to 1'
+      );
+      await waitSavedSlaves(
+        'Eat Less (reduced rations, health 72)',
+        ['reduced', 'reduced', 'reduced'],
+        [72, 70, 60],
+        [100, 40, 25]
+      );
+      const lessRetry = await clickSlaveButton(WORKER, 'Eat Less');
+      assert.equal(lessRetry.disabled, true, 'LA-26: Eat Less should stay disabled once rations are reduced');
+      await sleep(450);
+      const savedAfterLessRetry = await readSavedSlaves();
+      assert.deepEqual(
+        savedAfterLessRetry.slaves.map((s) => [s.health, s.rations]),
+        [
+          [72, 'reduced'],
+          [70, 'reduced'],
+          [60, 'reduced'],
+        ],
+        'LA-26: a click on the disabled Eat Less must not cost another 4 health'
+      );
+
+      // --- Eat More: reduced → full heals +6 once, then the limit holds -------
+      const more = await clickSlaveButton(WORKER, 'Eat More');
+      assert.equal(more.disabled, false, 'LA-26: Eat More should be enabled for the reduced worker');
+      await waitCard(
+        WORKER,
+        { rations: 'full', hp: 78 },
+        'Eat More did not move the worker back to full rations / health 78'
+      );
+      const afterMore = await readRationState();
+      const workerMore = cardOf(afterMore, WORKER);
+      assert.equal(workerMore.eatMore.disabled, true, 'LA-26: Eat More should disable itself once full');
+      assert.equal(workerMore.eatLess.disabled, false, 'LA-26: Eat Less should enable once full');
+      assert.deepEqual(
+        [workerMore.eats, workerMore.tends],
+        [2, 1],
+        'LA-26: the full worker reads Eats 2 · tends 1 again'
+      );
+      await waitSavedSlaves(
+        'Eat More (full rations, health 78)',
+        ['full', 'reduced', 'reduced'],
+        [78, 70, 60],
+        [100, 40, 25]
+      );
+      const moreRetry = await clickSlaveButton(WORKER, 'Eat More');
+      assert.equal(moreRetry.disabled, true, 'LA-26: Eat More should stay disabled at full rations');
+      await sleep(450);
+      const savedAfterMoreRetry = await readSavedSlaves();
+      assert.deepEqual(
+        savedAfterMoreRetry.slaves.map((s) => [s.id, s.rations, s.health, s.workRate]),
+        [
+          ['e2e_ration_worker', 'full', 78, 100],
+          ['e2e_ration_idle_full', 'reduced', 70, 40],
+          ['e2e_ration_idle_reduced', 'reduced', 60, 25],
+        ],
+        'LA-26: a click on the disabled Eat More must not heal again; all three slaves remain and the pen is stable'
+      );
+      assert.equal(savedAfterMoreRetry.cycle, seeded.cycle, 'LA-26: ration policy and discipline must not advance the cycle');
+      assert.equal(savedAfterMoreRetry.food, seeded.food, 'LA-26: ration policy and discipline must not change the granary stock');
+      const finalState = await readRationState();
+      assert.equal(finalState.cards.length, 3, 'LA-26: the three-slave pen should survive every click');
+      assert.equal(finalState.grain, 'Food 10 · fields +1 · upkeep 2', 'LA-26: final granary upkeep (full worker 2 + reduced idle 0 + 0)');
+
+      await driver.clearErrorsAndAssertClean('LA-26');
+    },
+  });
+
+  register({
+    id: 'LA-27',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: "Wave 22: the six loaded crests render in the Office Practica (five accordion-header crests, the Chancery crest inside the audit strip), the in-power Purse copy and round protocol chips mark each cycle-1 docket protocol with 'His purse · +10 DA', the audit verdict pills are rounded-full, and the 3D World replaces the office dossier crest when the selected office changes while the offices canvas stays non-blank",
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      await openEightCallingsPanel(driver);
+
+      // Wave 18 Chancery fixture (Markus in power at cycle 1): the docket
+      // protocol for each office is the second of its three (venator, serenity,
+      // aversion, rooster_farce, grave).
+      const seeded = await seedEightCallingsRoster(driver, null, {
+        extraSlave: {
+          id: 'e2e_wave22_tier1',
+          name: 'Gaius (E2E Tier One)',
+          health: 95,
+          workRate: 90,
+          geneticTier: 1,
+        },
+        currentOfficeId: 'eugenicist',
+        markusInPower: true,
+        markusDispleasure: 20,
+      });
+      assert.equal(seeded.ok, true, `LA-27: could not seed the Wave 22 office fixture: ${seeded.reason}`);
+      assert.equal(seeded.markusInPower, true, 'LA-27: Markus Vellus should be in power');
+      assert.equal(seeded.cycle, 1, 'LA-27: the autostart fixture is the cycle-1 Chancery docket');
+      assert.equal(seeded.currentOfficeId, 'eugenicist', 'LA-27: the seeded autosave should hold the Eugenicist office');
+      await loadSeededEightCallings(driver, 'LA-27');
+
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="office-practices"]')),
+        5000,
+        30,
+        'LA-27: the office practices panel did not mount below the callings panel'
+      );
+      // The Wave 22 crests are loading="lazy": scroll the panel into the
+      // viewport so its headers and audit strip actually request them.
+      await driver.cdp.evaluate(() =>
+        document
+          .querySelector('[data-testid="office-practices"]')
+          ?.scrollIntoView({ block: 'start' })
+      );
+      await driver.waitFor(
+        () => {
+          const panel = document.querySelector('[data-testid="office-practices"]');
+          const images = Array.from(panel?.querySelectorAll('img') || []);
+          const crests = Array.from(
+            panel?.querySelectorAll(
+              '[data-testid^="office-crest-"], [data-testid="office-chancery-crest"]'
+            ) || []
+          );
+          return (
+            crests.length === 6 &&
+            images.length >= 12 &&
+            images.every((img) => img.complete && img.naturalWidth > 0)
+          );
+        },
+        6000,
+        50,
+        'LA-27: the five office crests, the Chancery crest and the existing art did not all load in the office panel'
+      );
+
+      const surface = await driver.cdp.evaluate(() => {
+        const panel = document.querySelector('[data-testid="office-practices"]');
+        if (!panel) return null;
+        const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+        const imgState = (img) =>
+          img
+            ? {
+                id: img.getAttribute('data-testid') || '',
+                src: img.getAttribute('src') || '',
+                complete: Boolean(img.complete),
+                naturalWidth: img.naturalWidth,
+                naturalHeight: img.naturalHeight,
+                visible: img.getClientRects().length > 0,
+                roundedFull: img.classList.contains('rounded-full'),
+                ariaHidden: img.getAttribute('aria-hidden'),
+                inToggle:
+                  img
+                    .closest('button[data-testid^="office-practice-toggle-"]')
+                    ?.getAttribute('data-testid') || null,
+                width: Math.round(img.getBoundingClientRect().width),
+                height: Math.round(img.getBoundingClientRect().height),
+              }
+            : null;
+        const auditStrip = panel.querySelector('[data-testid="office-practica-audit"]');
+        const chancery = panel.querySelector('[data-testid="office-chancery-crest"]');
+        const chanceryState = imgState(chancery);
+        if (chanceryState) {
+          chanceryState.inAudit = Boolean(auditStrip && auditStrip.contains(chancery));
+          chanceryState.hiddenOnSmall = chancery.classList.contains('hidden');
+          chanceryState.visibleOnSmallUp = chancery.classList.contains('sm:block');
+        }
+        const cards = Array.from(panel.querySelectorAll('article[data-office-practice]')).map(
+          (card) => {
+            const id = card.getAttribute('data-office-practice') || '';
+            return {
+              id,
+              crest: imgState(card.querySelector(`[data-testid="office-crest-${id}"]`)),
+              toggleId:
+                card
+                  .querySelector('[data-testid^="office-practice-toggle-"]')
+                  ?.getAttribute('data-testid') || '',
+              purseChips: Array.from(
+                card.querySelectorAll('[data-testid^="office-practice-purse-"]')
+              ).map((chip) => ({
+                id: chip.getAttribute('data-testid') || '',
+                text: textOf(chip),
+                roundedFull: chip.classList.contains('rounded-full'),
+                visible: chip.getClientRects().length > 0,
+              })),
+              auditChips: Array.from(
+                card.querySelectorAll('[data-testid^="office-practice-audit-"]')
+              ).map((chip) => ({
+                id: chip.getAttribute('data-testid') || '',
+                roundedFull: chip.classList.contains('rounded-full'),
+                text: textOf(chip),
+              })),
+            };
+          }
+        );
+        const allPurseChips = Array.from(
+          panel.querySelectorAll(
+            'article[data-office-practice] [data-testid^="office-practice-purse-"]'
+          )
+        ).map((chip) => ({
+          id: chip.getAttribute('data-testid') || '',
+          text: textOf(chip),
+          roundedFull: chip.classList.contains('rounded-full'),
+          visible: chip.getClientRects().length > 0,
+        }));
+        return {
+          cardIds: cards.map((c) => c.id),
+          cards,
+          crestCount: panel.querySelectorAll('[data-testid^="office-crest-"]').length,
+          chanceryCrest: chanceryState,
+          auditStripInPower:
+            auditStrip?.getAttribute('data-markus-in-power') ?? null,
+          purseCopy: textOf(panel.querySelector('[data-testid="office-practice-purse-copy"]')),
+          purseCopyExists: Boolean(
+            panel.querySelector('[data-testid="office-practice-purse-copy"]')
+          ),
+          allPurseChips,
+          auditChipCount: cards.reduce((n, card) => n + card.auditChips.length, 0),
+          auditChipsAllRounded: cards.every((card) =>
+            card.auditChips.every((chip) => chip.roundedFull)
+          ),
+          allPurseChipsRounded: cards.every((card) =>
+            card.purseChips.every((chip) => chip.roundedFull)
+          ),
+          panelText: textOf(panel),
+        };
+      });
+      assert.ok(surface, 'LA-27: the office practices panel should render in the Arena tab');
+      assert.deepEqual(surface.cardIds, OFFICE_PRACTICE_ORDER, 'LA-27: the five office cards in engine order');
+
+      // --- Five loaded crests in the accordion headers -----------------------
+      assert.equal(surface.crestCount, 5, 'LA-27: exactly five office-accordion crest images should render');
+      const CREST_FILES = {
+        eugenicist: 'office_crest_eugenicist.jpg',
+        chemist: 'office_crest_chemist.jpg',
+        psychiatrist: 'office_crest_psychiatrist.jpg',
+        executioner: 'office_crest_executioner.jpg',
+        libitinarius: 'office_crest_libitinarius.jpg',
+      };
+      for (const id of OFFICE_PRACTICE_ORDER) {
+        const card = surface.cards.find((c) => c.id === id);
+        assert.ok(card, `LA-27: missing ${id} office card`);
+        const crest = card.crest;
+        assert.ok(crest, `LA-27: the ${id} accordion header is missing its crest image`);
+        assert.equal(crest.id, `office-crest-${id}`, `LA-27: the ${id} header crest should carry its testid`);
+        assert.match(
+          crest.src,
+          new RegExp(`/src/assets/images/crests/${CREST_FILES[id].replace('.', '\\.')}$`),
+          `LA-27: the ${id} header crest should use the Wave 22 ${CREST_FILES[id]} file`
+        );
+        assert.equal(crest.complete, true, `LA-27: the ${id} header crest should finish loading`);
+        assert.equal(crest.naturalWidth, 512, `LA-27: the ${id} header crest should decode at 512px wide`);
+        assert.equal(crest.naturalHeight, 512, `LA-27: the ${id} header crest should decode at 512px high`);
+        assert.equal(
+          crest.inToggle,
+          `office-practice-toggle-${id}`,
+          `LA-27: the ${id} crest should sit inside its accordion header button`
+        );
+        assert.equal(crest.ariaHidden, 'true', `LA-27: the ${id} crest is decorative (aria-hidden)`);
+        assert.equal(crest.roundedFull, true, `LA-27: the ${id} crest should be circular (rounded-full)`);
+        assert.equal(crest.visible, true, `LA-27: the ${id} header crest should have a layout box even when collapsed`);
+        assert.ok(
+          crest.width >= 24 && crest.height >= 24,
+          `LA-27: the ${id} header crest should render at a legible size (got ${crest.width}x${crest.height})`
+        );
+        assert.equal(card.toggleId, `office-practice-toggle-${id}`, `LA-27: ${id} toggle id`);
+      }
+
+      // --- Chancery crest in the loaded, in-power audit strip ----------------
+      const chancery = surface.chanceryCrest;
+      assert.ok(chancery, 'LA-27: the audit strip should carry the Chancery crest image');
+      assert.match(
+        chancery.src,
+        /\/src\/assets\/images\/crests\/office_crest_chancery_markus\.jpg$/,
+        'LA-27: the audit-strip crest should use the Wave 22 Chancery file'
+      );
+      assert.equal(chancery.complete, true, 'LA-27: the Chancery crest should finish loading');
+      assert.equal(chancery.naturalWidth, 512, 'LA-27: the Chancery crest should decode at 512px wide');
+      assert.equal(chancery.naturalHeight, 512, 'LA-27: the Chancery crest should decode at 512px high');
+      assert.equal(chancery.inAudit, true, 'LA-27: the Chancery crest should sit inside the audit strip');
+      assert.equal(chancery.roundedFull, true, 'LA-27: the Chancery crest should be circular');
+      assert.equal(chancery.visible, true, 'LA-27: the Chancery crest should be visible at the 1440px viewport');
+      assert.equal(chancery.hiddenOnSmall, true, 'LA-27: the Chancery crest should be hidden on small viewports');
+      assert.equal(chancery.visibleOnSmallUp, true, 'LA-27: the Chancery crest should show again from the sm breakpoint');
+      assert.equal(surface.auditStripInPower, 'true', 'LA-27: the seeded audit strip should report Markus in power');
+
+      // --- Wave 22 Purse copy and the cycle-1 marked protocol per office -----
+      assert.equal(surface.purseCopyExists, true, 'LA-27: the audit strip should carry the Purse copy paragraph');
+      assert.equal(
+        surface.purseCopy,
+        'The Chancery’s Purse · this cycle he pays 10 DA for the marked rite in each office. His audit still takes its due.',
+        'LA-27: the in-power Purse copy should be the exact Wave 22 sentence'
+      );
+      const expectedPurse = [
+        ['eugenicist', 'eugenicist-venator'],
+        ['chemist', 'chemist-serenity'],
+        ['psychiatrist', 'psychiatrist-aversion'],
+        ['executioner', 'executioner-rooster_farce'],
+        ['libitinarius', 'libitinarius-grave'],
+      ];
+      assert.deepEqual(
+        surface.allPurseChips.map((c) => c.id),
+        expectedPurse.map(([, suffix]) => `office-practice-purse-${suffix}`),
+        'LA-27: cycle 1 should mark exactly the second protocol of each office'
+      );
+      assert.equal(surface.allPurseChips.length, 5, 'LA-27: exactly one marked protocol chip per office in power');
+      for (const chip of surface.allPurseChips) {
+        assert.equal(chip.text, 'His purse · +10 DA', `LA-27: ${chip.id} should read His purse · +10 DA`);
+        assert.equal(chip.roundedFull, true, `LA-27: ${chip.id} should be a rounded-full pill`);
+      }
+      for (const [office, suffix] of expectedPurse) {
+        const card = surface.cards.find((c) => c.id === office);
+        assert.equal(
+          card.purseChips.length,
+          1,
+          `LA-27: the ${office} card should carry only its one marked-protocol purse chip`
+        );
+        assert.equal(
+          card.purseChips[0].id,
+          `office-practice-purse-${suffix}`,
+          `LA-27: the ${office} purse chip should be on the cycle-1 docket protocol ${suffix}`
+        );
+      }
+      const eugPurse = surface.cards
+        .find((c) => c.id === 'eugenicist')
+        .purseChips[0];
+      assert.equal(eugPurse.visible, true, 'LA-27: the open Eugenicist card should visibly show its marked Venator purse chip');
+      assert.equal(
+        surface.panelText.includes('Marked in the margin'),
+        false,
+        'LA-27: the advisory margin marker must not show while Markus holds the seat'
+      );
+      assert.equal(surface.allPurseChipsRounded, true, 'LA-27: every Purse chip should be rounded-full');
+
+      // --- Audit verdict pills are rounded-full ------------------------------
+      assert.equal(surface.auditChipCount, 15, 'LA-27: all fifteen protocol verdict pills should still render');
+      assert.equal(surface.auditChipsAllRounded, true, 'LA-27: every audit verdict pill should carry rounded-full');
+
+      // --- 3D World: the office dossier's crest follows the selected office --
+      await driver.navigateToWorld3D();
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="world3d-offices"]')),
+        6000,
+        40,
+        'LA-27: the Doctrinal Offices strip did not mount in the 3D World'
+      );
+      // Select the Doctrinal Offices landmark first (the held Eugenicist is its default).
+      const landmarkClicked = await driver.cdp.evaluate(() => {
+        const btn = Array.from(document.querySelectorAll('button')).find(
+          (b) => (b.textContent || '').replace(/\s+/g, ' ').trim() === 'Doctrinal Offices'
+        );
+        if (!btn) return false;
+        btn.click();
+        return true;
+      });
+      assert.equal(landmarkClicked, true, 'LA-27: the Doctrinal Offices landmark could not be clicked');
+      await driver.waitFor(
+        () => (document.querySelector('aside h3')?.textContent || '').trim() === 'Office of the Eugenicist',
+        4000,
+        40,
+        'LA-27: the Doctrinal Offices landmark did not select the held Eugenicist dossier'
+      );
+      await driver.waitFor(
+        () => {
+          const img = document.querySelector('aside [data-testid="world3d-office-dossier-crest"]');
+          return Boolean(
+            img &&
+              img.complete &&
+              img.naturalWidth > 0 &&
+              /\/src\/assets\/images\/crests\/office_crest_eugenicist\.jpg$/.test(
+                img.getAttribute('src') || ''
+              )
+          );
+        },
+        4000,
+        40,
+        'LA-27: the selected Eugenicist dossier did not load its Wave 22 crest'
+      );
+      const readDossierCrest = () =>
+        driver.cdp.evaluate(() => {
+          const aside = document.querySelector('aside');
+          const crest = aside?.querySelector(
+            '[data-testid="world3d-office-dossier-crest"]'
+          ) ?? null;
+          const stageImage = aside?.querySelector('img[alt]:not([aria-hidden="true"])') ?? null;
+          return {
+            title: (aside?.querySelector('h3')?.textContent || '').trim(),
+            crest: crest
+              ? {
+                  src: crest.getAttribute('src') || '',
+                  complete: Boolean(crest.complete),
+                  naturalWidth: crest.naturalWidth,
+                  naturalHeight: crest.naturalHeight,
+                  visible: crest.getClientRects().length > 0,
+                  roundedFull: crest.classList.contains('rounded-full'),
+                  ariaHidden: crest.getAttribute('aria-hidden'),
+                  count: aside.querySelectorAll(
+                    '[data-testid="world3d-office-dossier-crest"]'
+                  ).length,
+                  width: Math.round(crest.getBoundingClientRect().width),
+                  height: Math.round(crest.getBoundingClientRect().height),
+                }
+              : null,
+            stageImage: stageImage
+              ? {
+                  src: stageImage.getAttribute('src') || '',
+                  complete: Boolean(stageImage.complete),
+                  naturalWidth: stageImage.naturalWidth,
+                }
+              : null,
+          };
+        });
+      const eugDossier = await readDossierCrest();
+      assert.equal(eugDossier.title, 'Office of the Eugenicist', 'LA-27: the Eugenicist dossier should be selected');
+      assert.ok(eugDossier.crest, 'LA-27: selecting an office should add the 3D dossier crest');
+      assert.match(
+        eugDossier.crest.src,
+        /\/src\/assets\/images\/crests\/office_crest_eugenicist\.jpg$/,
+        'LA-27: the Eugenicist dossier crest should use the Eugenicist crest file'
+      );
+      assert.equal(eugDossier.crest.complete, true, 'LA-27: the Eugenicist dossier crest should finish loading');
+      assert.equal(eugDossier.crest.naturalWidth, 512, 'LA-27: the dossier crest should decode at 512px wide');
+      assert.equal(eugDossier.crest.naturalHeight, 512, 'LA-27: the dossier crest should decode at 512px high');
+      assert.equal(eugDossier.crest.visible, true, 'LA-27: the Eugenicist dossier crest should be visible');
+      assert.equal(eugDossier.crest.count, 1, 'LA-27: exactly one dossier crest should overlay the selected office plate');
+      assert.equal(eugDossier.crest.roundedFull, true, 'LA-27: the dossier crest should be circular');
+      assert.equal(eugDossier.crest.ariaHidden, 'true', 'LA-27: the dossier crest is decorative');
+      assert.ok(
+        eugDossier.crest.width >= 40 && eugDossier.crest.height >= 40,
+        `LA-27: the dossier crest should render at a legible size (got ${eugDossier.crest.width}x${eugDossier.crest.height})`
+      );
+      assert.match(
+        eugDossier.stageImage?.src || '',
+        /office_eugenicist_magister_generis\.jpg$/,
+        'LA-27: the existing Eugenicist dossier art should remain the stage image'
+      );
+
+      // Switch to another office through its chip: the crest must follow.
+      const chemistClicked = await driver.cdp.evaluate(() => {
+        const btn = document.querySelector('[data-testid="world3d-office-chip-chemist"]');
+        if (!btn) return false;
+        btn.click();
+        return true;
+      });
+      assert.equal(chemistClicked, true, 'LA-27: the Chemist office chip could not be clicked');
+      await driver.waitFor(
+        () => (document.querySelector('aside h3')?.textContent || '').trim() === 'Office of the Chemist',
+        4000,
+        40,
+        'LA-27: clicking the Chemist chip did not switch the 3D dossier'
+      );
+      await driver.waitFor(
+        () => {
+          const img = document.querySelector('aside [data-testid="world3d-office-dossier-crest"]');
+          return Boolean(
+            img &&
+              img.complete &&
+              img.naturalWidth > 0 &&
+              /\/src\/assets\/images\/crests\/office_crest_chemist\.jpg$/.test(
+                img.getAttribute('src') || ''
+              )
+          );
+        },
+        4000,
+        40,
+        'LA-27: switching to the Chemist dossier did not swap in the Chemist crest'
+      );
+      const chemDossier = await readDossierCrest();
+      assert.equal(chemDossier.title, 'Office of the Chemist', 'LA-27: the Chemist dossier should be selected');
+      assert.ok(chemDossier.crest, 'LA-27: the Chemist dossier should still show its crest');
+      assert.match(
+        chemDossier.crest.src,
+        /\/src\/assets\/images\/crests\/office_crest_chemist\.jpg$/,
+        'LA-27: selecting the Chemist should swap the dossier crest to the Chemist file'
+      );
+      assert.equal(chemDossier.crest.complete, true, 'LA-27: the Chemist dossier crest should finish loading');
+      assert.equal(chemDossier.crest.visible, true, 'LA-27: the Chemist dossier crest should be visible');
+      assert.equal(chemDossier.crest.count, 1, 'LA-27: still exactly one dossier crest after the office switch');
+
+      // Canvas proof: the 3D offices camera is alive and rendering a non-blank frame.
+      const canvas = await driver.getCanvasInfo(WORLD_CANVAS_SELECTOR);
+      assert.equal(canvas.found, true, 'LA-27: the 3D World canvas should be mounted');
+      assert.equal(canvas.hasContext, true, 'LA-27: the 3D World canvas should hold a live WebGL context');
+      assert.equal(canvas.contextLost, false, 'LA-27: the 3D World WebGL context must not be lost');
+      assert.ok(
+        canvas.width >= 200 && canvas.height >= 200,
+        `LA-27: the 3D World canvas should have a real layout box (got ${JSON.stringify(canvas)})`
+      );
+      let worldPng = null;
+      let worldStats = null;
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        worldPng = await driver.captureCanvasPng(WORLD_CANVAS_SELECTOR);
+        worldStats = analyzePng(worldPng);
+        if (!worldStats.isBlank) break;
+        await sleep(300);
+      }
+      assert.equal(
+        worldStats.isBlank,
+        false,
+        `LA-27: the 3D World canvas is blank at the Doctrinal Offices camera (colors=${worldStats.uniqueSampleColors}, nonBg=${worldStats.nonBackgroundRatio})`
+      );
+      assert.ok(
+        worldStats.uniqueSampleColors > 12,
+        `LA-27: the offices canvas should render a rich frame (got ${worldStats.uniqueSampleColors} sample colours)`
+      );
+
+      await driver.clearErrorsAndAssertClean('LA-27');
     },
   });
 }

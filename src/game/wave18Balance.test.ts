@@ -384,8 +384,11 @@ test('in-power success messages and briefings carry the exact non-advisory stamp
   const sealed = performOfficePractice(sealedBase, 'chemist', 'serenity', 's1');
   assert.equal(sealed.ok, true, sealed.message);
   assert.ok(
-    sealed.message.endsWith(` Chancery audit — SEALED: “${sealedRemark}” The ledger eases.`)
+    sealed.message.endsWith(
+      ` Chancery audit — SEALED: “${sealedRemark}” The ledger eases. The Chancery’s Purse: Serenity Draught was marked on this cycle’s docket. His clerk counts out 10 DA.`
+    )
   );
+  assert.equal(sealed.state.dinarii, 1010, 'the cycle’s marked serenity protocol adds the 10 DA purse');
   assert.equal(sealed.state.markusBriefing, sealed.message);
   assert.equal(sealed.state.markusDispleasure, 9);
 

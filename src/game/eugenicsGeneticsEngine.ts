@@ -45,7 +45,8 @@ const STAT_KEYS: Array<Exclude<keyof Slave['stats'], 'luck'>> = ['might', 'agili
 /** Experiment on a slave's genetics — refine the stock, with a mutation risk. */
 export function experimentGenetics(
   campaign: CampaignState,
-  slaveId: string
+  slaveId: string,
+  options?: { autonomous?: boolean }
 ): { state: CampaignState; ok: boolean; message: string } {
   if (campaign.currentOfficeId !== 'eugenicist' && campaign.currentOfficeId !== 'imperator') {
     return { state: campaign, ok: false, message: 'Requires the office of Eugenicist.' };
@@ -54,6 +55,21 @@ export function experimentGenetics(
   if (!slave) return { state: campaign, ok: false, message: 'Slave not found.' };
   const health = typeof slave.health === 'number' && Number.isFinite(slave.health) ? slave.health : 0;
   if (health <= 0) return { state: campaign, ok: false, message: 'The subject is already dead.' };
+  // Wave 22 — full-vat containment: the legacy experiment cannot push a slave
+  // past Splice Tier 3 and joins the Office Practica's one-practice-per-cycle lock.
+  const tier = typeof slave.geneticTier === 'number' && Number.isFinite(slave.geneticTier) ? slave.geneticTier : 0;
+  if (tier >= 3) {
+    return {
+      state: campaign,
+      ok: false,
+      message: 'Splice Tier 3 is complete — the Office Practica has no further strain to give.',
+    };
+  }
+  const cycle = typeof campaign.cycle === 'number' && Number.isFinite(campaign.cycle) ? campaign.cycle : 0;
+  const autonomous = options?.autonomous === true;
+  if (!autonomous && campaign.officePractices?.lastCycle?.eugenicist === cycle) {
+    return { state: campaign, ok: false, message: 'Already practised this cycle.' };
+  }
   const purse = typeof campaign.dinarii === 'number' && Number.isFinite(campaign.dinarii) ? campaign.dinarii : 0;
   const energy = typeof campaign.energyStockpile === 'number' && Number.isFinite(campaign.energyStockpile) ? campaign.energyStockpile : 0;
   const costDA = 80;
@@ -61,7 +77,6 @@ export function experimentGenetics(
   if (purse < costDA) return { state: campaign, ok: false, message: `Requires ${costDA} DA.` };
   if (energy < costEnergy) return { state: campaign, ok: false, message: `Requires ${costEnergy} energy.` };
 
-  const cycle = typeof campaign.cycle === 'number' && Number.isFinite(campaign.cycle) ? campaign.cycle : 0;
   const foreign = isForeignSlave(slave);
   const bonus = foreign ? 2 : 1;
   // Seeded mutation check: frail subjects are at greater risk.
@@ -76,13 +91,18 @@ export function experimentGenetics(
 
   const nextHealth = mutate ? clamp(health - 15, 0, 100) : clamp(health + (foreign ? 8 : 5), 1, 100);
   const perished = nextHealth <= 0;
-  const tier = typeof slave.geneticTier === 'number' && Number.isFinite(slave.geneticTier) ? slave.geneticTier : 0;
   const nextTier = clamp(tier + 1, 0, 3);
 
   let state: CampaignState = {
     ...campaign,
     dinarii: purse - costDA,
     energyStockpile: energy - costEnergy,
+    officePractices: autonomous
+      ? campaign.officePractices
+      : {
+          ...campaign.officePractices,
+          lastCycle: { ...(campaign.officePractices?.lastCycle ?? {}), eugenicist: cycle },
+        },
     slaves: perished
       ? campaign.slaves.filter((s) => s.id !== slaveId)
       : campaign.slaves.map((s) =>

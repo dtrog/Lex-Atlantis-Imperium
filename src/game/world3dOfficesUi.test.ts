@@ -72,6 +72,48 @@ test('the 3D Imperium has five Doctrinal Office pavilions, a landmark camera and
   assert.ok(world.includes('· Your office'));
 });
 
+test('office pavilions animate their sigil crests and the dossier shows the office crest', async () => {
+  const world = await read('src/components/ImperiumWorld3DView.tsx');
+  assert.ok(world.includes("import { OFFICE_CRESTS } from '../game/officeCrests';"), 'world imports the wave 22 crests');
+
+  // Office pavilion animation registry.
+  assert.ok(world.includes('const officeAnimations: Array<{'), 'officeAnimations registry is declared');
+  assert.ok(world.includes('pivot: THREE.Group;'));
+  assert.ok(world.includes('ring: THREE.Mesh;'));
+  assert.ok(world.includes('const glyphPivot = new THREE.Group();'), 'glyph is parented to a pivot group');
+  assert.ok(world.includes('glyphPivot.position.y = 1.62;'), 'glyph pivot sits at y 1.62');
+  assert.ok(world.includes('glyphPivot.add(glyph);'));
+
+  // Sigil ring torus around the glyph.
+  assert.ok(world.includes('const sigilRing = new THREE.Mesh('), 'sigil ring mesh is declared');
+  assert.ok(world.includes('new THREE.TorusGeometry(0.56, 0.022, isSoftwareGl ? 3 : 6, isSoftwareGl ? 12 : 28)'), 'sigil ring torus dimensions pinned');
+  assert.ok(world.includes('new THREE.MeshBasicMaterial({\n          color: meta.colorNum,'), 'sigil ring takes the office colour');
+  assert.ok(world.includes('sigilRing.rotation.x = Math.PI / 2;'), 'sigil ring lies flat');
+  assert.ok(world.includes('sigilRing.position.y = 1.22;'), 'sigil ring sits at y 1.22');
+  assert.ok(world.includes('officeGroup.add(sigilRing);'));
+  assert.ok(world.includes('pivot: glyphPivot,\n        ring: sigilRing,'), 'registry wires the glyph pivot and ring');
+
+  // Animation loop driven by holoRate/reducedMotion.
+  assert.ok(world.includes('for (const sigil of officeAnimations) {'), 'animation loop walks the office registrations');
+  assert.ok(world.includes('sigil.pivot.rotation.y = simElapsed * sigil.spin * holoRate + sigil.phase;'));
+  assert.ok(world.includes('sigil.pivot.position.y ='), 'pivot bobs');
+  assert.ok(world.includes('1.62 + Math.sin(simElapsed * 1.6 + sigil.phase) * 0.07 * (reducedMotion ? 0.2 : 1)'));
+  assert.ok(world.includes('sigil.ring.rotation.z = simElapsed * 0.45 * sigil.direction * holoRate;'));
+  assert.ok(world.includes('sigil.ring.scale.setScalar('), 'ring breathes by scale');
+  assert.ok(world.includes('reducedMotion ? 0.2 : 1') && world.includes('holoRate'), 'motion slows with reduced motion');
+  assert.ok(world.includes('const holoRate = reducedMotion ? 0.25 : 1.0;'));
+
+  // Dossier crest for selected office entities, bottom-left over the portrait.
+  assert.ok(world.includes('data-testid="world3d-office-dossier-crest"'));
+  assert.ok(world.includes("const crest = OFFICE_CRESTS[officeId];"), 'dossier looks up the crest');
+  assert.ok(world.includes("selectedEntity.id.startsWith('entity_office_')"), 'crest only renders for office entities');
+  assert.ok(world.includes('absolute bottom-2.5 left-2.5 h-20 w-20 rounded-full'), 'dossier crest anchored bottom-left');
+  const dossierCrestStart = world.indexOf('data-testid="world3d-office-dossier-crest"');
+  const dossierCrest = world.slice(Math.max(0, dossierCrestStart - 400), dossierCrestStart + 400);
+  assert.ok(dossierCrest.includes('src={crest}'), 'dossier crest uses the resolved crest path');
+  assert.ok(dossierCrest.includes('aria-hidden="true"'));
+});
+
 test('office dossiers open the Arena Office Practica tab through App', async () => {
   const world = await read('src/components/ImperiumWorld3DView.tsx');
   assert.ok(world.includes('onOpenOfficePractica?: () => void;'));

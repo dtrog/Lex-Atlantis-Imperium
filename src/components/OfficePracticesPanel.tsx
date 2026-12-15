@@ -2,14 +2,17 @@ import React, { useState } from 'react';
 import type { CampaignState, OfficePracticeId } from '../game/types';
 import {
   OFFICE_PRACTICE_IDS,
+  CHANCERY_PURSE_DA,
   CHANCERY_AUDIT_GLOSS,
   CHANCERY_AUDIT_LABELS,
   PSYCH_STATE_LABELS,
+  chanceryChoiceProtocolId,
   officePracticeView,
   type OfficePracticeProtocolOption,
   type OfficePracticeView,
 } from '../game/officePractices';
 import { ASSET_PATHS } from '../game/data';
+import { OFFICE_CHANCERY_CREST, OFFICE_CRESTS } from '../game/officeCrests';
 import { isMarkusInPower, markusPurgeImminent, markusStandingTier } from '../game/markusLedger';
 
 interface OfficePracticesPanelProps {
@@ -115,6 +118,17 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
             inPower ? '' : 'grayscale opacity-60'
           }`}
         />
+        <img
+          src={OFFICE_CHANCERY_CREST}
+          alt=""
+          aria-hidden="true"
+          data-testid="office-chancery-crest"
+          loading="lazy"
+          decoding="async"
+          className={`hidden h-20 w-20 shrink-0 rounded-full object-cover ring-1 ring-[#C89B54]/70 sm:block ${
+            inPower ? 'shadow-[0_0_18px_rgba(200,155,84,0.35)]' : 'grayscale opacity-60'
+          }`}
+        />
         <div className="min-w-0 space-y-0.5">
           <div className="font-mono-num text-[9px] uppercase tracking-widest text-[#C89B54]">
             Chancery Audit · Markus Vellus
@@ -125,6 +139,11 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
               : 'The Shadow Chancellor keeps his verdicts in the margin — SEALED, NOTED, FLAGGED. They bind only once Markus Vellus has taken the Shadow Chancellor’s seat.'}
           </p>
           <p className="font-mono-num text-[10px] text-[#E0B04E]">{markusStandingLine(campaign)}</p>
+          <p data-testid="office-practice-purse-copy" className="text-[10px] leading-snug text-[#C6BAA6]">
+            {inPower
+              ? `The Chancery’s Purse · this cycle he pays ${CHANCERY_PURSE_DA} DA for the marked rite in each office. His audit still takes its due.`
+              : 'The Chancery’s Purse · the rite is marked in the margin; no stipend is paid while the seal is advisory.'}
+          </p>
         </div>
       </section>
 
@@ -166,12 +185,23 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
                 }
                 className="flex w-full items-start justify-between gap-2 text-left"
               >
-                <span className="min-w-0">
-                  <span className="block font-mono-num text-[8px] uppercase tracking-widest text-[#C89B54]">
-                    {view.latin}
-                  </span>
-                  <span className="block font-display text-sm font-bold uppercase tracking-wider text-[#F5DBA0]">
-                    {view.name}
+                <span className="flex min-w-0 items-center gap-2">
+                  <img
+                    src={OFFICE_CRESTS[view.id]}
+                    alt=""
+                    aria-hidden="true"
+                    data-testid={`office-crest-${view.id}`}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-10 w-10 shrink-0 rounded-full object-cover ring-1 ring-[#C89B54]/70 shadow-[0_4px_10px_rgba(0,0,0,0.45)]"
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-mono-num text-[8px] uppercase tracking-widest text-[#C89B54]">
+                      {view.latin}
+                    </span>
+                    <span className="block font-display text-sm font-bold uppercase tracking-wider text-[#F5DBA0]">
+                      {view.name}
+                    </span>
                   </span>
                 </span>
                 <span className="shrink-0 rounded border border-[#4A3B2C] px-1.5 py-0.5 font-mono-num text-[8px] uppercase tracking-wider text-[#C6BAA6]">
@@ -234,6 +264,9 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
                     const usable = protocol.available && hasSubject;
                     const tooltip = protocolTooltip(protocol);
                     const auditLabel = CHANCERY_AUDIT_LABELS[protocol.auditVerdict];
+                    const isPurseMarked =
+                      protocol.markedForPurse ||
+                      (!inPower && chanceryChoiceProtocolId(view.id, campaign.cycle) === protocol.id);
                     const auditClasses =
                       protocol.auditVerdict === 'sealed'
                         ? 'border-[#C89B54] text-[#F5DBA0]'
@@ -271,10 +304,24 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
                           <span
                             data-testid={`office-practice-audit-${view.id}-${protocol.id}`}
                             data-audit-verdict={protocol.auditVerdict}
-                            className={`rounded border px-1 font-mono-num text-[7px] uppercase tracking-wider ${auditClasses}`}
+                            className={`rounded-full border px-1.5 font-mono-num text-[7px] uppercase tracking-wider ${auditClasses}`}
                           >
                             {auditLabel}
                           </span>
+                          {isPurseMarked && (
+                            <span
+                              data-testid={`office-practice-purse-${view.id}-${protocol.id}`}
+                              className={`rounded-full border px-1.5 font-mono-num text-[7px] uppercase tracking-wider ${
+                                protocol.markedForPurse
+                                  ? 'border-[#C89B54] bg-[#2D2415] text-[#F5DBA0]'
+                                  : 'border-[#3B322B] text-[#8E8476]'
+                              }`}
+                            >
+                              {protocol.markedForPurse
+                                ? `His purse · +${CHANCERY_PURSE_DA} DA`
+                                : 'Marked in the margin'}
+                            </span>
+                          )}
                           <span className="font-mono-num text-[8px] italic text-[#C6BAA6]">
                             “{protocol.auditRemark}”
                           </span>

@@ -147,3 +147,100 @@ test('experimentGenetics tolerates a missing target stat (safeCurrent fallback)'
   assert.ok(typeof (refined.stats as unknown as Record<string, unknown>)[targetKey] === 'number', 'target stat must be a number after refine');
   assert.ok(computeGeneticPurity(res.state) > 0);
 });
+
+test('experimentGenetics stamps the Eugenicist cycle lock and refuses a second practice in the same cycle', () => {
+  const slave = mkSlave();
+  const state = lab(slave);
+  const first = experimentGenetics(state, slave.id);
+  assert.equal(first.ok, true, first.message);
+  assert.equal(
+    first.state.officePractices?.lastCycle?.eugenicist,
+    state.cycle,
+    'a successful experiment stamps lastCycle.eugenicist with the current cycle'
+  );
+
+  // Stamping one office must not clear the other offices' locks.
+  const withOther = lab(slave);
+  withOther.officePractices = { lastCycle: { chemist: 2, eugenicist: state.cycle - 1 } };
+  const preserved = experimentGenetics(withOther, slave.id);
+  assert.equal(preserved.ok, true, preserved.message);
+  assert.equal(preserved.state.officePractices?.lastCycle?.chemist, 2);
+  assert.equal(preserved.state.officePractices?.lastCycle?.eugenicist, state.cycle);
+
+  const locked = { ...first.state, cycle: state.cycle };
+  const again = experimentGenetics(locked, slave.id);
+  assert.equal(again.ok, false);
+  assert.equal(again.message, 'Already practised this cycle.');
+  assert.equal(again.state, locked, 'a refused second call leaves the exact campaign untouched');
+  assert.equal(again.state.dinarii, first.state.dinarii, 'no further cost is charged');
+
+  const nextCycle = experimentGenetics({ ...first.state, cycle: state.cycle + 1 }, slave.id);
+  assert.equal(nextCycle.ok, true, nextCycle.message);
+  assert.equal(nextCycle.state.officePractices?.lastCycle?.eugenicist, state.cycle + 1);
+});
+
+test('experimentGenetics refuses a living slave already at Splice Tier 3 without charging the purse', () => {
+  const maxed = mkSlave({ geneticTier: 3, health: 80 });
+  const state = lab(maxed);
+  const res = experimentGenetics(state, maxed.id);
+  assert.equal(res.ok, false);
+  assert.equal(
+    res.message,
+    'Splice Tier 3 is complete — the Office Practica has no further strain to give.'
+  );
+  assert.equal(res.state, state);
+  assert.equal(res.state.dinarii, 5000, 'the refused experiment costs no DA');
+  assert.equal(res.state.energyStockpile, 300, 'the refused experiment costs no energy');
+  assert.equal(res.state.officePractices?.lastCycle?.eugenicist, undefined, 'a refusal does not consume the cycle');
+
+  const over = mkSlave({ geneticTier: 99 });
+  assert.equal(experimentGenetics(lab(over), over.id).ok, false, 'a corrupt tier above 3 is refused too');
+
+  // Tier 2 is still eligible and may reach the cap of Tier 3.
+  const tier2 = mkSlave({ geneticTier: 2, health: 80 });
+  const reached = experimentGenetics(lab(tier2), tier2.id);
+  assert.equal(reached.ok, true, reached.message);
+  assert.equal(reached.state.slaves[0].geneticTier, 3);
+  const cappedAgain = experimentGenetics({ ...reached.state, cycle: reached.state.cycle + 1 }, tier2.id);
+  assert.equal(cappedAgain.ok, false, 'once at Tier 3 the experiment is refused on later cycles too');
+  assert.equal(
+    cappedAgain.message,
+    'Splice Tier 3 is complete — the Office Practica has no further strain to give.'
+  );
+});
+
+test('autonomous experiments bypass and preserve the player cycle lock', () => {
+  const slave = mkSlave();
+  const base = lab(slave);
+  const locked = { ...base, officePractices: { lastCycle: { eugenicist: base.cycle, chemist: 2 } } };
+
+  const playerBlocked = experimentGenetics(locked, slave.id);
+  assert.equal(playerBlocked.ok, false);
+  assert.equal(playerBlocked.message, 'Already practised this cycle.');
+  assert.equal(playerBlocked.state, locked);
+
+  const explicitPlayer = experimentGenetics(locked, slave.id, { autonomous: false });
+  assert.equal(explicitPlayer.ok, false, 'only an explicit autonomous run bypasses the player lock');
+  assert.equal(explicitPlayer.state, locked);
+
+  const autonomous = experimentGenetics(locked, slave.id, { autonomous: true });
+  assert.equal(autonomous.ok, true, autonomous.message);
+  assert.equal(autonomous.state.slaves[0].geneticTier, 1);
+  assert.deepEqual(
+    autonomous.state.officePractices,
+    locked.officePractices,
+    'autonomous leaves every office lock untouched'
+  );
+  assert.equal(autonomous.state.dinarii, 4920);
+  assert.equal(autonomous.state.energyStockpile, 280);
+
+  // An autonomous run does not create a lock where none existed.
+  const fresh = experimentGenetics(base, slave.id, { autonomous: true });
+  assert.equal(fresh.ok, true, fresh.message);
+  assert.equal(fresh.state.officePractices, undefined, 'no officePractices object is synthesized');
+
+  // After an autonomous run the player still has their practice for the cycle.
+  const playerAfter = experimentGenetics(fresh.state, slave.id);
+  assert.equal(playerAfter.ok, true, playerAfter.message);
+  assert.equal(playerAfter.state.officePractices?.lastCycle?.eugenicist, base.cycle);
+});

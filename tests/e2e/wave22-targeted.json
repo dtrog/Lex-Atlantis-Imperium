@@ -1,0 +1,74 @@
+{
+  "timestamp": "2026-12-15T10:28:54.332Z",
+  "swiftshader": true,
+  "totalDurationMs": 104298,
+  "total": 5,
+  "passed": 5,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-18",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 16/18: the Doctrinal Office Practica accordion opens the held Eugenicist by default and collapses the four unheld offices (OFFICE REQUIRED + disabled protocols); a Legion practice on the chosen tier-1 slave autosaves −60 DA / −15 energy, tier 2, might +3, resilience +3, health −10, Legion Strain and lastCycle.eugenicist === cycle, locks the three Eugenicist protocols for the cycle, appends the advisory NOTED Chancery audit, and turns that slave into a selectable tier-2 Ludi Monstrorum subject for the Eugenicist and Breeder callings",
+      "status": "passed",
+      "durationMs": 17324,
+      "error": null
+    },
+    {
+      "id": "LA-19",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 16/18: Psychiatrist Conditioning on the chosen of two inmates autosaves −10 DA, psyche 42→37, unchanged criminal record, feral state, an advisory FLAGGED Chancery audit that leaves markusDispleasure at 20 and lastCycle.psychiatrist === cycle; the Psychiatrist calling stages the Ludi Asyli with that inmate and autosaves ally_bout_<inmate> at attack 11 (base 9 + max(2, round(15%))), maxHp/hp 31 (34 − round(10%)) while enemies stay 30/30/44 HP and attack 13, spectatorBout.fighter.id === inmate, and Psychiatrist standing 12 / 1 spectacle",
+      "status": "passed",
+      "durationMs": 21456,
+      "error": null
+    },
+    {
+      "id": "LA-23",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 18: the held Eugenicist accordion opens by default and the other four stay collapsed; toggling Chemist opens its body and loaded banner art; every office banner and the Chancery Audit strip use loaded Wave 18 art; seeded with Markus in power the strip reports data-markus-in-power=\"true\" and all 15 protocols carry their verdict stamp; a FLAGGED Venator practice on the tier-1 slave costs 60 DA / 15 energy, autosaves the Venator Strain at tier 2, raises markusDispleasure 20→22 without an immediate levy, ends markusBriefing with the exact FLAGGED audit sentence, and locks the Eugenicist cycle (Wave 22: cycle 1 marks Venator, so the in-power Purse appends its sentence and pays +10 DA → net −50 DA)",
+      "status": "passed",
+      "durationMs": 15214,
+      "error": null
+    },
+    {
+      "id": "LA-26",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 21: the Servitude Ration policy buttons retier the three-slave pen (working full, idle full, idle reduced) with no health change; per-slave rows show Eats/tends and update with the policy; All reduced / Workers full · idle reduced / Full rations persist through autosave; the limit buttons (Eat More on full, Eat Less on reduced, Work Harder at 100) are disabled and a click on each does not change health twice",
+      "status": "passed",
+      "durationMs": 25047,
+      "error": null
+    },
+    {
+      "id": "LA-27",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 22: the six loaded crests render in the Office Practica (five accordion-header crests, the Chancery crest inside the audit strip), the in-power Purse copy and round protocol chips mark each cycle-1 docket protocol with 'His purse · +10 DA', the audit verdict pills are rounded-full, and the 3D World replaces the office dossier crest when the selected office changes while the offices canvas stays non-blank",
+      "status": "passed",
+      "durationMs": 21033,
+      "error": null
+    }
+  ]
+}

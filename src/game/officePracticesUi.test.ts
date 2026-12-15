@@ -8,14 +8,20 @@ test('OfficePracticesPanel renders five offices with target selectors and protoc
   const panel = await read('src/components/OfficePracticesPanel.tsx');
   assert.ok(panel.includes("OFFICE_PRACTICE_IDS.map((id) => officePracticeView(campaign, id))"), 'views come from the engine');
   for (const token of [
+    "CHANCERY_PURSE_DA,",
     "CHANCERY_AUDIT_GLOSS,",
     "CHANCERY_AUDIT_LABELS,",
     "PSYCH_STATE_LABELS,",
+    "chanceryChoiceProtocolId,",
     "ASSET_PATHS",
     "isMarkusInPower, markusPurgeImminent, markusStandingTier",
   ]) {
     assert.ok(panel.includes(token), `panel imports ${token}`);
   }
+  assert.ok(
+    panel.includes("import { OFFICE_CHANCERY_CREST, OFFICE_CRESTS } from '../game/officeCrests';"),
+    'panel imports the wave 22 crests'
+  );
   assert.ok(panel.includes('data-testid="office-practices"'));
   assert.ok(panel.includes('Doctrinal Office Practica'));
   assert.ok(panel.includes('The Offices at Work'));
@@ -126,6 +132,72 @@ test('OfficePracticesPanel uses the compact accordion, per-office art and office
   assert.ok(panel.includes('title={tooltip}'), 'protocol tooltip is wired');
   assert.ok(panel.includes('const tooltip = protocolTooltip(protocol);'));
   assert.ok(panel.includes('return `${protocol.available ? protocol.effect : `${protocol.reason} ${protocol.effect}`} — ${audit}`;'));
+});
+
+test('OfficePracticesPanel shows the wave 22 crests and the Chancery’s Purse UI', async () => {
+  const panel = await read('src/components/OfficePracticesPanel.tsx');
+
+  // Audit strip: the editorial Markus art is retained alongside the new 80x80
+  // Chancery crest, which greys out while the seal is advisory.
+  const auditStart = panel.indexOf('data-testid="office-practica-audit"');
+  const auditEnd = panel.indexOf('data-testid="office-practice-purse-copy"');
+  assert.ok(auditStart > 0 && auditEnd > auditStart, 'audit strip block is present');
+  const audit = panel.slice(auditStart, auditEnd);
+  assert.ok(audit.includes('src={ASSET_PATHS.officeMarkusAuditArt}'), 'editorial Markus audit art remains');
+  assert.ok(audit.includes('src={OFFICE_CHANCERY_CREST}'), 'chancery crest is rendered in the audit strip');
+  assert.ok(audit.includes('data-testid="office-chancery-crest"'));
+  assert.match(audit, /className=\{`hidden h-20 w-20 shrink-0 rounded-full object-cover[^`]*\$\{\s*inPower \?/, 'chancery crest is 80x80 with inPower styling');
+  assert.match(audit, /inPower \? 'shadow-\[0_0_18px_rgba\(200,155,84,0\.35\)\]' : 'grayscale opacity-60'/, 'chancery crest greyed out without power');
+  assert.ok(audit.includes('aria-hidden="true"'));
+  // Existing audit strip grayscale logic for the editorial plate stays.
+  assert.ok(panel.includes("inPower ? '' : 'grayscale opacity-60'"), 'editorial plate keeps its advisory grayscale');
+
+  // Purse copy: both the in-power and advisory strings exist verbatim.
+  assert.ok(panel.includes('data-testid="office-practice-purse-copy"'));
+  assert.ok(
+    panel.includes(
+      '`The Chancery’s Purse · this cycle he pays ${CHANCERY_PURSE_DA} DA for the marked rite in each office. His audit still takes its due.`'
+    ),
+    'in-power purse copy pinned'
+  );
+  assert.ok(panel.includes('His audit still takes its due.'), 'audit due caveat stays in the copy');
+  assert.ok(
+    panel.includes(
+      "'The Chancery’s Purse · the rite is marked in the margin; no stipend is paid while the seal is advisory.'"
+    ),
+    'advisory purse copy pinned'
+  );
+
+  // Accordion header crest per office, keyed by the engine view id.
+  assert.ok(panel.includes('src={OFFICE_CRESTS[view.id]}'), 'per-office crest maps through OFFICE_CRESTS');
+  assert.ok(panel.includes('data-testid={`office-crest-${view.id}`}'));
+  const toggleStart = panel.indexOf('data-testid={`office-practice-toggle-${view.id}`}');
+  const bodyStart = panel.indexOf('id={`office-practice-body-${view.id}`}');
+  const header = panel.slice(toggleStart, bodyStart);
+  assert.ok(header.includes('src={OFFICE_CRESTS[view.id]}'), 'crest lives inside the accordion header button');
+  assert.ok(header.includes('data-testid={`office-crest-${view.id}`}'));
+  assert.ok(header.includes('aria-expanded={open}'), 'accordion toggle/aria pins survive');
+  assert.ok(header.includes('aria-controls={`office-practice-body-${view.id}`}'));
+
+  // Audit chip is now a rounded pill; the conditional purse chip is a rounded pill too.
+  const auditChipStart = panel.indexOf('data-testid={`office-practice-audit-${view.id}-${protocol.id}`}');
+  const auditChipEnd = panel.indexOf('</span>', auditChipStart);
+  const auditChip = panel.slice(auditChipStart, auditChipEnd);
+  assert.ok(auditChip.includes('rounded-full border px-1.5'), 'audit chip uses rounded-full pill');
+  assert.ok(auditChip.includes('{auditLabel}'), 'audit chip still shows the verdict label');
+
+  assert.ok(panel.includes('const isPurseMarked ='), 'isPurseMarked is computed');
+  assert.ok(panel.includes('protocol.markedForPurse ||'), 'purse marking uses the engine flag');
+  assert.ok(
+    panel.includes("(!inPower && chanceryChoiceProtocolId(view.id, campaign.cycle) === protocol.id)"),
+    'advisory fallback derives the marked protocol through chanceryChoiceProtocolId'
+  );
+  assert.ok(panel.includes('{isPurseMarked && ('), 'purse chip is conditional');
+  assert.ok(panel.includes('data-testid={`office-practice-purse-${view.id}-${protocol.id}`}'));
+  assert.ok(panel.includes('protocol.markedForPurse') && panel.includes('chanceryChoiceProtocolId'));
+  assert.ok(panel.includes('`His purse · +${CHANCERY_PURSE_DA} DA`'), 'in-power purse chip names the stipend');
+  assert.ok(panel.includes("'Marked in the margin'"), 'advisory purse chip fallback copy');
+  assert.ok(panel.includes('chanceryChoiceProtocolId(view.id, campaign.cycle)'));
 });
 
 test('PolityView mounts OfficePracticesPanel full-width after the callings panel and forwards the callback', async () => {

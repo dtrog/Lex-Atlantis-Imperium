@@ -49,6 +49,8 @@ export const CHANCERY_AUDIT_GLOSS: Record<ChanceryAuditVerdict, string> = {
   noted: 'Nothing is written.',
   flagged: 'The ledger is marked against you.',
 };
+/** Wave 22 — the purse Markus pays when the cycle's marked protocol succeeds in his power. */
+export const CHANCERY_PURSE_DA = 10;
 
 export interface OfficePracticeSubjectOption {
   id: string;
@@ -69,6 +71,12 @@ export interface OfficePracticeProtocolOption {
   /** Wave 18 — Markus Vellus's Chancery stamp for this protocol. */
   auditVerdict: ChanceryAuditVerdict;
   auditRemark: string;
+  /**
+   * Wave 22 — true only for the protocol marked on this cycle's docket while
+   * Markus holds the seat (and the ending has not been reached); that success
+   * pays CHANCERY_PURSE_DA extra.
+   */
+  markedForPurse: boolean;
 }
 
 export interface OfficePracticeView {
@@ -87,7 +95,7 @@ export const PSYCH_STATE_LABELS: Record<PsychState, string> = {
   steady: 'Steady — no arena effect',
   feral: 'Feral — +15% attack (min +2), −10% max HP',
   serene: 'Serene — +8 shield',
-  devout: 'Devout — +15% max HP (min +2), −5% attack',
+  devout: 'Devout — +15% max HP (min +2), +4 shield, −5% attack',
   lucid: 'Lucid — +10% attack, +4 shield',
 };
 
@@ -272,7 +280,7 @@ const PROTOCOLS: Record<OfficePracticeId, ProtocolDef[]> = {
       id: 'rooster_farce',
       name: 'Rooster Farce',
       description: 'Sell the spectacle to the crowd and let them laugh at death.',
-      effect: 'The prisoner is executed and removed. Dinarii +25 plus 75% of the captive’s intelligence, dominance +1, tyranny +1, ethical score −4.',
+      effect: 'The prisoner is executed and removed. Dinarii +50 plus 110% of the captive’s intelligence, dominance +1, tyranny +1, ethical score −4.',
       auditVerdict: 'sealed',
       auditRemark: 'The crowd laughs, the fisc fills, and no one looks at the throne. Seal it.',
     },
@@ -306,7 +314,7 @@ const PROTOCOLS: Record<OfficePracticeId, ProtocolDef[]> = {
       id: 'study',
       name: 'Anatomical Study',
       description: 'The dead may still serve as a map.',
-      effect: 'The remains are consumed. Energy +20 within the aether grid’s capacity, ethical score −2, shadow +1.',
+      effect: 'The remains are consumed. Energy up to +20 within the aether grid’s capacity (partial headroom is filled), ethical score −2, shadow +1.',
       auditVerdict: 'sealed',
       auditRemark: 'The dead make excellent maps. Seal it.',
     },
@@ -349,6 +357,17 @@ export function psychStateOf(value: unknown): PsychState {
 
 export function psychStateLabel(value: unknown): string {
   return PSYCH_STATE_LABELS[psychStateOf(value)];
+}
+
+/**
+ * Wave 22 — the protocol Markus Vellus has marked on his docket for the given
+ * office and cycle. Each office has three protocols; cycles rotate through
+ * them, floors, and clamps negative/NaN cycles to zero. Unknown offices ''.
+ */
+export function chanceryChoiceProtocolId(officeId: OfficePracticeId, cycle: number): string {
+  const protocols = PROTOCOLS[officeId];
+  if (!protocols || protocols.length === 0) return '';
+  return protocols[Math.floor(Math.max(0, finite(cycle))) % protocols.length].id;
 }
 
 function stateOf(campaign: CampaignState, id: string): PsychState {
@@ -443,6 +462,8 @@ export function officePracticeView(campaign: CampaignState, id: OfficePracticeId
   const held = officeHeld(campaign, id);
   const energyStock = Math.max(0, finite(campaign.energyStockpile));
   const headroom = Math.max(0, aetherCapacity(campaign) - energyStock);
+  const inPower = isMarkusInPower(campaign) && !campaign.endingReached;
+  const purseProtocolId = chanceryChoiceProtocolId(id, cycle);
 
   let sharedReason = '';
   if (!held) {
@@ -462,7 +483,7 @@ export function officePracticeView(campaign: CampaignState, id: OfficePracticeId
       if (finite(campaign.dinarii) < costDinarii) lacking.push(`${costDinarii} DA`);
       if (energyStock < costEnergy) lacking.push(`${costEnergy} energy`);
       if (lacking.length > 0) reason = `Requires ${lacking.join(' and ')}.`;
-      else if (id === 'libitinarius' && p.id === 'study' && headroom < 20) {
+      else if (id === 'libitinarius' && p.id === 'study' && headroom <= 0) {
         reason = 'The aether grid has no room for another charge.';
       }
     }
@@ -472,6 +493,7 @@ export function officePracticeView(campaign: CampaignState, id: OfficePracticeId
       costEnergy,
       available: reason === '',
       reason,
+      markedForPurse: inPower && purseProtocolId === p.id,
     };
   });
 
@@ -563,7 +585,7 @@ function spliceOrDose(
     next = {
       ...slave,
       stats: doses < 2 ? bumpStats(slave.stats, bumps) : slave.stats,
-      health: clamp(health, 1, 100),
+      health: doses < 2 ? clamp(health, 1, 100) : clamp(finite(slave.health), 1, 100),
       psychState,
       lastDraught: STRAINS[protocolId],
       chemistDoses: Math.min(2, doses + 1),
@@ -752,7 +774,7 @@ export function performOfficePractice(
       });
       message = `The Executioner makes a public example of ${prisoner.name}: dominance +4, imperial suspicion −3, tyranny +2, ethical score −4, origin stability −2. An execution deed and a body for the marble remain. The prisoner is gone.`;
     } else if (protocolId === 'rooster_farce') {
-      const purse = 25 + Math.round(intel * 0.75);
+      const purse = 50 + Math.round(intel * 1.1);
       next = {
         ...next,
         dominance: clamp(clampCounter(next.dominance, 0, 100) + 1, 0, 100),
@@ -803,16 +825,19 @@ export function performOfficePractice(
       };
       message = `The Libitinarius lays ${remains.name} in the marble grave: ethical score +2, faith +2, imperial arena favour +2.`;
     } else {
+      const capacity = aetherCapacity(campaign);
+      const stock = Math.max(0, finite(next.energyStockpile));
+      const gained = Math.min(20, Math.max(0, capacity - stock));
       next = {
         ...next,
-        energyStockpile: Math.min(aetherCapacity(campaign), finite(next.energyStockpile) + 20),
+        energyStockpile: stock + gained,
         ethicalScore: clamp(clampCounter(next.ethicalScore, -100, 100) - 2, -100, 100),
         alignment: {
           ...next.alignment,
           shadow: clamp(clampCounter(next.alignment?.shadow, -100, 100) + 1, -100, 100),
         },
       };
-      message = `The Libitinarius makes an anatomical study of ${remains.name}: energy +20 within the aether grid’s capacity, ethical score −2, shadow +1.`;
+      message = `The Libitinarius makes an anatomical study of ${remains.name}: energy +${gained} within the aether grid’s capacity, ethical score −2, shadow +1.`;
     }
   }
 
@@ -834,8 +859,16 @@ export function performOfficePractice(
     audit.delta,
     audit.inPower
   )}`;
+  const markedForPurse =
+    audit.inPower && chanceryChoiceProtocolId(officeId, campaign.cycle) === protocolId;
+  if (markedForPurse) {
+    message += ` The Chancery’s Purse: ${protocol.name} was marked on this cycle’s docket. His clerk counts out ${CHANCERY_PURSE_DA} DA.`;
+  }
   next = {
     ...audit.state,
+    ...(markedForPurse
+      ? { dinarii: Math.max(0, finite(audit.state.dinarii)) + CHANCERY_PURSE_DA }
+      : {}),
     officePractices: {
       ...next.officePractices,
       lastCycle: { ...(next.officePractices?.lastCycle ?? {}), [officeId]: safeCycle(campaign) },
@@ -901,6 +934,7 @@ export function applySubjectPsychologyToEncounter(
       nextMaxHp = maxHp + bonus;
       nextHp = Math.min(nextMaxHp, hp + bonus);
       nextAttack = Math.max(1, attack - Math.max(1, Math.round(attack * 0.05)));
+      nextShield = shield + 4;
     } else if (state === 'lucid') {
       nextAttack = attack + Math.round(attack * 0.1);
       nextShield = shield + 4;

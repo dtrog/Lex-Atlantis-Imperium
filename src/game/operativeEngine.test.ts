@@ -7,7 +7,9 @@ import {
   spawnOperative,
   stepOperatives,
 } from './operativeEngine';
-import type { CampaignState, DynastyHeir, Operative } from './types';
+import { experimentGenetics } from './eugenicsGeneticsEngine';
+import { officePracticeView, performOfficePractice } from './officePractices';
+import type { CampaignState, DynastyHeir, Operative, Slave } from './types';
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -19,6 +21,20 @@ const PROFILE = {
 };
 
 const rich = (): CampaignState => ({ ...createInitialCampaign(PROFILE), dinarii: 5000 });
+
+const opSlave = (id: string, overrides: Partial<Slave> = {}): Slave => ({
+  id,
+  name: `Slave ${id}`,
+  gender: 'male',
+  origin: 'Europan Regulatory Directorate',
+  capturedCycle: 0,
+  stats: { might: 6, agility: 6, intellect: 6, charisma: 6, cunning: 6, resilience: 6 },
+  working: false,
+  health: 80,
+  workRate: 40,
+  rations: 'full',
+  ...overrides,
+});
 
 test('the player can spawn and dismiss doctrine operatives', () => {
   const state = rich();
@@ -263,4 +279,169 @@ test('a terror psychiatrist removes a legacy duplicate heir without double-commi
   assert.equal(stepped.dynasty.heirs.length, 0, 'the stale roster entry is cleared');
   assert.equal(stepped.asylumInmates.length, 1, 'the heir is not committed twice');
   assert.equal(stepped.asylumInmates[0].id, 'asylum_legacy', 'the existing asylum record is preserved');
+});
+
+test('Wave 22 regression — the Eugenicist operative runs through the player lock and leaves it intact', () => {
+  const base = rich();
+  const locked: CampaignState = {
+    ...base,
+    currentOfficeId: 'eugenicist',
+    slaves: [opSlave('s_locked', { geneticTier: 0, health: 80 })],
+    officePractices: { lastCycle: { eugenicist: base.cycle, chemist: 2, executioner: 0 } },
+  };
+
+  // The player's once-per-cycle lock still blocks the manual experiment.
+  const blocked = experimentGenetics(locked, 's_locked');
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.message, 'Already practised this cycle.');
+  assert.equal(blocked.state, locked, 'the blocked player experiment leaves the campaign untouched');
+
+  // The autonomous operative ignores the player's lock for the cycle.
+  const spawned = spawnOperative(locked, 'eugenicist');
+  assert.equal(spawned.ok, true, spawned.message);
+  const stepped = stepOperatives(spawned.state);
+  assert.notEqual(
+    stepped.operatives[0].lastResult,
+    'Already practised this cycle.',
+    'the operative actually refines the slave instead of hitting the player lock'
+  );
+  assert.equal(
+    stepped.deeds.find((d) => d.kind === 'eugenics')?.note,
+    'Experimented on the genetics of Slave s_locked.',
+    'the refinement is recorded as an eugenics deed'
+  );
+  assert.equal(stepped.slaves[0].geneticTier, 1);
+  assert.equal(stepped.slaves[0].health, 88);
+  assert.equal(stepped.slaves[0].workRate, 55);
+  assert.equal(stepped.slaves[0].stats.charisma, 8);
+  assert.equal(stepped.currentOfficeId, locked.currentOfficeId, 'the sovereign seat is restored');
+  assert.deepEqual(
+    stepped.officePractices,
+    locked.officePractices,
+    'the autonomous refinement neither clears nor advances the player lock or other offices'
+  );
+  assert.equal(stepped.officePractices?.lastCycle?.eugenicist, locked.cycle);
+  assert.equal(stepped.officePractices?.lastCycle?.chemist, 2);
+  assert.equal(stepped.officePractices?.lastCycle?.executioner, 0);
+
+  // The preserved lock still blocks the player afterwards.
+  const stillBlocked = experimentGenetics(stepped, 's_locked');
+  assert.equal(stillBlocked.ok, false);
+  assert.equal(stillBlocked.message, 'Already practised this cycle.');
+  assert.equal(stillBlocked.state, stepped);
+});
+
+test('Wave 22 regression — an operative on a fresh cycle does not consume the player practice', () => {
+  const base = rich();
+  const fresh: CampaignState = {
+    ...base,
+    currentOfficeId: 'eugenicist',
+    slaves: [opSlave('s_fresh', { geneticTier: 0, health: 80 })],
+    officePractices: { lastCycle: { eugenicist: base.cycle - 1, chemist: 2 } },
+  };
+
+  const spawned = spawnOperative(fresh, 'eugenicist');
+  assert.equal(spawned.ok, true, spawned.message);
+  const stepped = stepOperatives(spawned.state);
+  assert.notEqual(stepped.operatives[0].lastResult, 'Already practised this cycle.');
+  assert.equal(
+    stepped.deeds.find((d) => d.kind === 'eugenics')?.note,
+    'Experimented on the genetics of Slave s_fresh.',
+    'the operative refinement is recorded as an eugenics deed'
+  );
+  assert.equal(stepped.slaves[0].geneticTier, 1);
+  assert.equal(
+    stepped.officePractices?.lastCycle?.eugenicist,
+    fresh.cycle - 1,
+    'the autonomous run does not stamp the current cycle'
+  );
+  assert.equal(stepped.officePractices?.lastCycle?.chemist, 2, 'other locks are preserved');
+  assert.equal(
+    officePracticeView(stepped, 'eugenicist').usedThisCycle,
+    false,
+    'the player view still sees a fresh cycle'
+  );
+
+  // The player can still practise after the operative ran.
+  const practice = performOfficePractice(stepped, 'eugenicist', 'legion', 's_fresh');
+  assert.equal(practice.ok, true, practice.message);
+  assert.equal(practice.state.officePractices?.lastCycle?.eugenicist, fresh.cycle);
+  assert.equal(practice.state.officePractices?.lastCycle?.chemist, 2, 'the other-office lock survives the stamp');
+  assert.equal(practice.state.slaves[0].geneticTier, 2, 'the player practice applies after the operative refinement');
+});
+
+test('Wave 22 regression — the Eugenicist operative skips Tier 3 and dead slaves for a lower-tier living one', () => {
+  const base = rich();
+  const tier3 = opSlave('s_tier3', { geneticTier: 3, health: 90 });
+  const dead = opSlave('s_dead', { geneticTier: 0, health: 0 });
+  const nanHealth = opSlave('s_nan', { geneticTier: 0, health: Number.NaN });
+  const lower = opSlave('s_tier1', { geneticTier: 1, health: 80 });
+  const state: CampaignState = {
+    ...base,
+    slaves: [tier3, dead, nanHealth, lower],
+  };
+  const spawned = spawnOperative(state, 'eugenicist');
+  assert.equal(spawned.ok, true, spawned.message);
+  const stepped = stepOperatives(spawned.state);
+  const after = (id: string) => stepped.slaves.find((s) => s.id === id)!;
+
+  assert.deepEqual(after('s_tier3'), tier3, 'the first, Tier 3 slave is skipped untouched');
+  assert.deepEqual(after('s_dead'), dead, 'the dead slave is skipped untouched');
+  assert.deepEqual(after('s_nan'), nanHealth, 'a non-finite-health slave is skipped untouched');
+  assert.equal(after('s_tier1').geneticTier, 2, 'the lower-tier living slave is refined');
+  assert.equal(after('s_tier1').health, 88);
+  assert.equal(after('s_tier1').workRate, 55);
+  assert.equal(after('s_tier1').stats.intellect, 8);
+  assert.equal(after('s_tier1').stats.charisma, 6);
+  assert.equal(stepped.slaves.length, 4, 'no slave is removed by a non-lethal refinement');
+  assert.equal(
+    stepped.deeds.find((d) => d.kind === 'eugenics')?.note,
+    'Experimented on the genetics of Slave s_tier1.',
+    'only the lower-tier living slave is refined'
+  );
+  assert.equal(stepped.officePractices?.lastCycle?.eugenicist, undefined, 'the autonomous run sets no lock');
+  assert.equal(stepped.dinarii, 5000 - 260 - 80, 'only the spawned cost and the single refinement are charged');
+  assert.equal(stepped.energyStockpile, 60 - 20);
+});
+
+test('Wave 22 regression — an operative with no eligible slave refuses cleanly without a lock or state corruption', () => {
+  const base = rich();
+  const tier3 = opSlave('s_t3', { geneticTier: 3, health: 90 });
+  const corruptTier = opSlave('s_t99', { geneticTier: 99, health: 90 });
+  const dead = opSlave('s_dead', { health: 0 });
+  const nanHealth = opSlave('s_nan', { health: Number.NaN });
+  const state: CampaignState = {
+    ...base,
+    currentOfficeId: 'imperator',
+    slaves: [tier3, corruptTier, dead, nanHealth],
+    officePractices: { lastCycle: { chemist: 2 } },
+  };
+  const spawned = spawnOperative(state, 'eugenicist');
+  assert.equal(spawned.ok, true, spawned.message);
+  const before = spawned.state;
+  const stepped = stepOperatives(before);
+
+  assert.equal(
+    stepped.operatives[0].lastResult,
+    'No living slave below Splice Tier 3 to refine.',
+    'the operative reports the exact no-eligible-slave note'
+  );
+  assert.equal(stepped.operatives[0].missionsRun, 1, 'the operative still counts the attempted mission');
+  assert.equal(stepped.dinarii, before.dinarii, 'no 80 DA experiment is charged');
+  assert.equal(stepped.energyStockpile, before.energyStockpile, 'no 20 energy is charged');
+  assert.deepEqual(stepped.slaves, before.slaves, 'no slave is touched or removed');
+  assert.deepEqual(stepped.officePractices, before.officePractices, 'the player locks are untouched');
+  assert.equal(stepped.officePractices?.lastCycle?.eugenicist, undefined, 'no failed lock is stamped');
+  assert.equal(stepped.officePractices?.lastCycle?.chemist, 2);
+  assert.equal(stepped.currentOfficeId, 'imperator', 'the sovereign seat is restored');
+  assert.equal(officePracticeView(stepped, 'eugenicist').usedThisCycle, false);
+
+  // An empty roster takes the same clean no-op path.
+  const empty = { ...rich(), slaves: [] };
+  const emptySpawned = spawnOperative(empty, 'eugenicist');
+  const emptyStepped = stepOperatives(emptySpawned.state);
+  assert.equal(emptyStepped.operatives[0].lastResult, 'No living slave below Splice Tier 3 to refine.');
+  assert.deepEqual(emptyStepped.slaves, []);
+  assert.equal(emptyStepped.officePractices, undefined, 'an empty roster stamps no lock');
+  assert.equal(emptyStepped.dinarii, emptySpawned.state.dinarii, 'an empty roster charges no experiment');
 });
