@@ -266,6 +266,14 @@ function lapseEffectsFor(dispatch: WorldDispatch): WorldEffectDelta | null {
     }
     case 'arena_challenge':
       return CHARACTER_DISPATCH_LOGIC.arena_challenge;
+    case 'envoy_letter':
+      return {
+        relation: {
+          aId: dispatch.payload.nationId,
+          bId: WORLD_PLAYER_ACTOR_ID,
+          delta: -3,
+        },
+      } as WorldEffectDelta;
     default:
       return null;
   }
@@ -289,6 +297,8 @@ function lapseNote(dispatch: WorldDispatch): string {
       return `The feud between ${dispatch.actorName} and its rival is left to fester.`;
     case 'arena_challenge':
       return `The challenge of ${dispatch.actorName} goes unanswered. The crowd seethes, and the throne looks afraid.`;
+    case 'envoy_letter':
+      return `The letter from ${dispatch.actorName} is left to yellow on the marble. Its court takes the silence as a snub.`;
     default:
       return 'The dispatch lapses unanswered.';
   }

@@ -1328,7 +1328,8 @@ export type WorldDispatchKind =
   | 'npc_rivalry'
   | 'arena_challenge'
   | 'alliance_offer'
-  | 'npc_scandal';
+  | 'npc_scandal'
+  | 'envoy_letter';
 
 export interface WorldParticipant {
   kind: 'nation' | 'agent';
@@ -1475,6 +1476,16 @@ export interface NpcScandalPayload {
   severity: number;
 }
 
+/** The five impressions a graded arena card leaves on the foreign box (Wave 25/27). */
+export type EnvoyLetterTone = 'triumph' | 'win' | 'dull_win' | 'brave_loss' | 'disgrace';
+
+/** A follow-up letter a foreign envoy sends after a graded arena card (Wave 27). */
+export interface EnvoyLetterPayload {
+  nationId: string;
+  tone: EnvoyLetterTone;
+  spectacle: number;
+}
+
 /** One dispatch, discriminated over `kind`; `payload` is kind-specific. */
 export type WorldDispatch =
   | (WorldDispatchBase & { kind: 'tribute_demand'; payload: TributeDemandPayload })
@@ -1484,7 +1495,8 @@ export type WorldDispatch =
   | (WorldDispatchBase & { kind: 'npc_rivalry'; payload: RivalryPayload })
   | (WorldDispatchBase & { kind: 'arena_challenge'; payload: ArenaChallengePayload })
   | (WorldDispatchBase & { kind: 'alliance_offer'; payload: AllianceOfferPayload })
-  | (WorldDispatchBase & { kind: 'npc_scandal'; payload: NpcScandalPayload });
+  | (WorldDispatchBase & { kind: 'npc_scandal'; payload: NpcScandalPayload })
+  | (WorldDispatchBase & { kind: 'envoy_letter'; payload: EnvoyLetterPayload });
 
 export interface NationRelation {
   pairKey: string; // `${a}|${b}`, ids sorted, player = 'imperium'

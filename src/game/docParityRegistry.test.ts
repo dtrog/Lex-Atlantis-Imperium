@@ -61,6 +61,17 @@ import { PRAGMATIC_TITHE_RATE } from './titheEngine';
 import { WORLD_LIMITS, WORLD_STAGE_RANK } from './livingWorld/model';
 import { CHAMPION_BOOST, challengeStakeEffect } from './championCourt';
 import {
+  ARENA_DIPLOMACY_DELTAS,
+  ARENA_DIPLOMACY_TRIUMPH_SPECTACLE,
+  ARENA_DIPLOMACY_WIN_SPECTACLE,
+  ARENA_ENVOY_COUNT,
+  ENVOY_LETTER_LAPSE_STANDING,
+  arenaDiplomacyShifts,
+  arenaEnvoys,
+  arenaImpression,
+  planEnvoyLetter,
+} from './arenaDiplomacy';
+import {
   ARENA_SEASON_CHAMPION_FERVOR,
   ARENA_SEASON_CHAMPION_PURSE,
   ARENA_SEASON_FORFEIT_FERVOR,
@@ -145,9 +156,14 @@ import {
   performOfficePractice,
   psychStateLabel,
   psychStateOf,
+  roosterFarcePurse,
+  stateOf,
 } from './officePractices';
+import { arenaFavorPrizeMultiplier, resolveRace, startRace } from './raceEngine';
 import { OFFICE_CHANCERY_CREST, OFFICE_CRESTS } from './officeCrests';
 import { experimentGenetics } from './eugenicsGeneticsEngine';
+import { rehabilitateInmate } from './benevolenceEngine';
+import { TORTURE_TECHNIQUES, interrogatePrisoner } from './tortureEngine';
 import { stepOperatives } from './operativeEngine';
 import { aetherCapacity } from './diplomacyEngine';
 import { ASSET_PATHS } from './data';
@@ -1292,7 +1308,11 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     );
     assert.match(ui, /directorFollowRef\.current = preset === 'action';/, 'selecting Action re-enables follow');
     assert.match(ui, /const onControlStart = \(\) => \{[\s\S]*?directorFollowRef\.current = false;/, 'a drag disables follow');
-    assert.match(ui, /if \(directorFollowRef\.current && arenaShowLive\) \{/, 'follow only runs in a live show');
+    assert.match(
+      ui,
+      /if \(\s*directorFollowRef\.current &&\s*arenaShowLive &&\s*performance\.now\(\) >= finisherCamRef\.current\s*\) \{/,
+      'follow only runs in a live show, and yields while the finisher camera holds the shot'
+    );
     assert.match(ui, /ctx\.desiredTarget\.set\(goalX, 1\.0, goalZ\);/, 'the camera aims at chest height');
     assert.match(ui, /const followDistance = 8\.3 \+ goalSpread \* 0\.5;/, 'the side-on distance grows mildly with spread');
     assert.match(ui, /const followHeight = 4\.2 \+ goalSpread \* 0\.24;/, 'the camera height grows mildly with spread');
@@ -2558,13 +2578,16 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     const mental = arenaCallingSpectacleSubjects(base, 'psychiatrist');
     assert.deepEqual(
       mental.map((s) => [s.id, s.detail]),
-      [['calm', 'psyche 70'], ['low', 'psyche 12']],
-      'psychiatrist lists all asylum inmates in roster order, enslaved included'
+      [
+        ['calm', 'psyche 70 · Steady — no arena effect'],
+        ['low', 'psyche 12 · Steady — no arena effect'],
+      ],
+      'psychiatrist lists all asylum inmates in roster order, enslaved included, with the Wave 26 psych-state label'
     );
     assert.deepEqual(
       arenaCallingSpectacleSubjects(base, 'libitinarius').map((s) => [s.id, s.detail]),
       [['calm', 'psyche 70'], ['low', 'psyche 12']],
-      'libitinarius shares the asylum roster list and detail'
+      'libitinarius shares the asylum roster list but keeps the bare psyche detail'
     );
     assert.deepEqual(
       arenaCallingSpectacleSubjects(base, 'executioner').map((s) => [s.id, s.detail]),
@@ -3637,9 +3660,9 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       'Requires 15 energy.'
     );
     assert.equal(
-      officePracticeView(practiceCampaign({ currentOfficeId: 'chemist', energyStockpile: 19 }), 'chemist')
+      officePracticeView(practiceCampaign({ currentOfficeId: 'chemist', energyStockpile: 14 }), 'chemist')
         .protocols[0].reason,
-      'Requires 20 energy.'
+      'Requires 15 energy.'
     );
     const psychiatristBroke = officePracticeView(
       practiceCampaign({ currentOfficeId: 'psychiatrist', dinarii: 14 }),
@@ -3697,7 +3720,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
   'office-practica-costs': () => {
     const expected: Record<string, [number, number]> = {
       eugenicist: [60, 15],
-      chemist: [0, 20],
+      chemist: [0, 15],
       executioner: [0, 0],
       libitinarius: [0, 0],
     };
@@ -3725,7 +3748,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.equal(eugenicist.state.dinarii, ready.dinarii - 60);
     assert.equal(eugenicist.state.energyStockpile, ready.energyStockpile - 15);
     const chemist = performOfficePractice(ready, 'chemist', 'fury', 'slot_s1');
-    assert.equal(chemist.state.energyStockpile, ready.energyStockpile - 20);
+    assert.equal(chemist.state.energyStockpile, ready.energyStockpile - 15, 'Wave 24: a draught costs 15 energy');
     assert.equal(chemist.state.dinarii, ready.dinarii);
     const catharsis = performOfficePractice(ready, 'psychiatrist', 'catharsis', 'slot_i1');
     assert.equal(catharsis.state.dinarii, ready.dinarii - 15);
@@ -3768,7 +3791,16 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       for (const [stat, value] of Object.entries(stats)) {
         assert.equal(slave.stats[stat as keyof typeof slave.stats], value, `${protocolId} ${stat}`);
       }
-      assert.equal(slave.psychState, protocolId === 'oracle' ? 'lucid' : undefined, `${protocolId} psychState`);
+      assert.equal(
+        slave.psychState,
+        protocolId === 'oracle' ? 'lucid' : 'steady',
+        `${protocolId} psychState (Wave 24: every splice writes its own condition)`
+      );
+      if (protocolId === 'oracle') {
+        assert.match(out.message, /The Oracle strain gains the Lucid arena condition\./);
+      } else {
+        assert.match(out.message, /The splice steadies the creature and clears any prior arena condition\./);
+      }
       assert.equal(out.state.dinarii, base.dinarii - 60);
       assert.equal(out.state.energyStockpile, base.energyStockpile - 15);
       assert.equal(out.state.officePractices?.lastCycle?.eugenicist, base.cycle);
@@ -3862,7 +3894,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.equal(view.targetLabel, 'Living slave or war captive');
     for (const p of view.protocols) {
       assert.equal(p.costDinarii, 0);
-      assert.equal(p.costEnergy, 20);
+      assert.equal(p.costEnergy, 15);
     }
     const fury = performOfficePractice(base, 'chemist', 'fury', 'slot_s1');
     assert.equal(fury.ok, true);
@@ -3873,7 +3905,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.equal(fury.state.slaves[0].stats.might, 7);
     assert.equal(fury.state.slaves[0].health, 74);
     assert.equal(fury.state.slaves[0].geneticTier, 1, 'the Chemist leaves the tier alone');
-    assert.equal(fury.state.energyStockpile, 80);
+    assert.equal(fury.state.energyStockpile, 85, 'Wave 24: the base 100 energy pays 15 for the draught');
     assert.equal(fury.state.dinarii, base.dinarii);
     const serene = performOfficePractice(base, 'chemist', 'serenity', 'slot_s1');
     assert.equal(serene.state.slaves[0].psychState, 'serene');
@@ -4013,7 +4045,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.equal('lastDraught' in captiveOut.state.prisoners[0], false, 'prisoners get no lastDraught');
     assert.equal(captiveOut.state.slaves[0].psychState, undefined, 'the slave is untouched');
     assert.equal(captiveOut.state.slaves[0].chemistDoses, undefined);
-    assert.equal(captiveOut.state.energyStockpile, captiveBase.energyStockpile - 20);
+    assert.equal(captiveOut.state.energyStockpile, captiveBase.energyStockpile - 15);
   },
   'office-practica-psychiatrist-protocols': () => {
     const base = practiceCampaign({ currentOfficeId: 'psychiatrist' });
@@ -4371,8 +4403,16 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     const chemist = officePracticeView(base, 'chemist');
     assert.deepEqual(chemist.subjects.map((s) => s.id), ['alive_tier2', 'alive_tier3', 'alive_tier1', 'p1', 'p2']);
     assert.equal(chemist.targetLabel, 'Living slave or war captive');
-    assert.equal(chemist.subjects[0].detail, 'Health 70 · Feral — +15% attack (min +2), −10% max HP');
-    assert.equal(chemist.subjects[1].detail, 'Health 60 · Steady — no arena effect');
+    assert.equal(
+      chemist.subjects[0].detail,
+      'Health 70 · Feral — +15% attack (min +2), −10% max HP · Dose 0/2'
+    );
+    assert.equal(chemist.subjects[1].detail, 'Health 60 · Steady — no arena effect · Dose 0/2');
+    assert.equal(
+      chemist.subjects[2].detail,
+      'Health 80 · Steady — no arena effect · Dose 0/2',
+      'Wave 26: every living Chemist slave subject prints its clamped dose'
+    );
     assert.equal(chemist.subjects[3].detail, 'War captive · Steady — no arena effect');
     assert.equal(chemist.subjects[4].detail, 'War captive · Steady — no arena effect');
     const psychiatrist = officePracticeView(base, 'psychiatrist');
@@ -6327,6 +6367,878 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       'office-practica-wave22-crests',
       'office-practica-wave22-animation',
       'eugenics-gene-vat-wave22',
+    ]) {
+      assert.ok(DOC_PARITY_REGISTRY.some((entry) => entry.id === id), `the registry carries ${id}`);
+    }
+  },
+  'office-practica-wave24-care-cap': () => {
+    const base = practiceCampaign({
+      ethicalScore: 10,
+      asylumInmates: [
+        callingInmate('slot_i1', { enslaved: false, psyche: 30, criminalRecord: 60, psychState: 'feral' }),
+      ],
+    });
+    const first = rehabilitateInmate(base, 'slot_i1');
+    assert.equal(first.ok, true, first.message);
+    const cared = first.state.asylumInmates[0];
+    assert.equal(cared.lastCareCycle, base.cycle, 'care stamps the current cycle');
+    assert.equal(first.state.ethicalScore, 12, 'Wave 24: care pays +2 ethics, not +6');
+    assert.equal(cared.psyche, 60, 'psyche +30');
+    assert.equal(cared.criminalRecord, 45, 'criminalRecord −15');
+    assert.equal(cared.psychState, 'steady', 'care returns the arena condition to steady');
+    assert.ok(first.state.deeds.some((deed) => deed.kind === 'mercy'), 'care records a mercy deed');
+    assert.equal(first.state.markusBriefing, first.message, 'the care briefing is mirrored');
+    assert.equal(base.asylumInmates[0].lastCareCycle, undefined, 'the input campaign is not mutated');
+    assert.equal(base.asylumInmates[0].psyche, 30, 'the input inmate is not mutated');
+
+    const repeat = rehabilitateInmate(first.state, 'slot_i1');
+    assert.equal(repeat.ok, false);
+    assert.equal(repeat.message, 'Already received care this cycle.');
+    assert.equal(repeat.state, first.state, 'a same-cycle refusal returns the exact campaign unchanged');
+    assert.equal(repeat.state.ethicalScore, 12, 'the refusal pays no ethics');
+    assert.equal(repeat.state.asylumInmates[0].psyche, 60, 'the refusal heals nothing');
+    assert.equal(repeat.state.asylumInmates[0].lastCareCycle, base.cycle, 'the refusal leaves the stamp as it was');
+    const missing = rehabilitateInmate(base, 'ghost');
+    assert.equal(missing.ok, false);
+    assert.equal(missing.message, 'Inmate not found.');
+    assert.equal(missing.state, base);
+
+    const nextCycle = rehabilitateInmate({ ...first.state, cycle: base.cycle + 1 }, 'slot_i1');
+    assert.equal(nextCycle.ok, true, 'the next cycle reopens care');
+    assert.equal(nextCycle.state.ethicalScore, 14, 'the next cycle pays another +2');
+    assert.equal(nextCycle.state.asylumInmates[0].lastCareCycle, base.cycle + 1);
+    assert.equal(nextCycle.state.asylumInmates[0].psyche, 90, 'psyche +30 again, capped at 100');
+    assert.equal(nextCycle.state.asylumInmates[0].criminalRecord, 30, 'criminalRecord −15 again');
+
+    // Legacy saves with no lastCareCycle stay eligible; the stamp survives normalization.
+    const legacy = practiceCampaign({ asylumInmates: [callingInmate('slot_i1', { enslaved: false })] });
+    assert.equal(legacy.asylumInmates[0].lastCareCycle, undefined);
+    assert.equal(rehabilitateInmate(legacy, 'slot_i1').ok, true, 'legacy inmates without lastCareCycle are eligible');
+    const saved = normalizeCampaign(first.state);
+    assert.equal(saved.asylumInmates[0].lastCareCycle, base.cycle, 'lastCareCycle round-trips through the save normalizer');
+    assert.equal(rehabilitateInmate(saved, 'slot_i1').ok, false, 'the saved care lock still holds');
+    assert.equal(rehabilitateInmate(saved, 'slot_i1').message, 'Already received care this cycle.');
+
+    const engine = source('src/game/benevolenceEngine.ts');
+    for (const token of [
+      'if (inmate.lastCareCycle === campaign.cycle)',
+      "return { state: campaign, ok: false, message: 'Already received care this cycle.' };",
+      'lastCareCycle: campaign.cycle,',
+      'ethicalScore: clamp(campaign.ethicalScore + 2, -100, 100),',
+      'psyche: clamp(i.psyche + 30, 0, 100),',
+      'criminalRecord: clamp(i.criminalRecord - 15, 0, 100),',
+    ]) {
+      assert.ok(engine.includes(token), `benevolenceEngine must contain ${JSON.stringify(token)}`);
+    }
+    const types = source('src/game/types.ts');
+    assert.ok(types.includes('lastCareCycle?: number;'), 'the optional care-cycle field is typed');
+    const polity = source('src/components/PolityView.tsx');
+    for (const token of [
+      'const caredThisCycle = inmate.lastCareCycle === campaign.cycle;',
+      'data-testid={`inmate-rehabilitate-${inmate.id}`}',
+      'disabled={caredThisCycle}',
+      "title={caredThisCycle ? 'Already received care this cycle.' : undefined}",
+      "caredThisCycle ? 'opacity-40 cursor-not-allowed' : ''",
+      'onClick={() => onRehabilitateInmate(inmate.id)}',
+    ]) {
+      assert.ok(polity.includes(token), `PolityView must contain ${JSON.stringify(token)}`);
+    }
+  },
+  'torture-aether-coil-wave24': () => {
+    const coil = TORTURE_TECHNIQUES.find((technique) => technique.id === 'aether_coil');
+    assert.ok(coil, 'the Aether Coil technique exists');
+    assert.equal(coil.infoYield, 2.0, 'Wave 24 doubles the Aether Coil yield');
+    assert.equal(coil.coercive, true);
+    assert.equal(coil.ethicalCost, 12);
+    assert.equal(coil.deterrence, 30);
+    assert.equal(coil.requiresOffice, 'executioner', 'the coil stays Executioner-gated');
+    const serum = TORTURE_TECHNIQUES.find((technique) => technique.id === 'truth_serum');
+    assert.equal(serum?.infoYield, 0.8, 'Truth Serum yield is unchanged');
+    assert.equal(serum?.coercive, false);
+    assert.equal(serum?.ethicalCost, 6);
+
+    const withPrisoner = (infoValue: number, office: CampaignState['currentOfficeId']) =>
+      practiceCampaign({
+        currentOfficeId: office,
+        ethicalScore: 0,
+        prisoners: [callingPrisoner('slot_p1', { infoValue, broken: false })],
+      });
+    for (const [infoValue, expected] of [
+      [20, 40],
+      [100, 200],
+    ] as const) {
+      const base = withPrisoner(infoValue, 'executioner');
+      const res = interrogatePrisoner(base, 'slot_p1', 'aether_coil');
+      assert.equal(res.ok, true, res.message);
+      assert.equal(res.state.dinarii - base.dinarii, expected, `Aether Coil pays ${expected} at intel ${infoValue}`);
+      assert.equal(res.state.prisoners[0].broken, true, 'the prisoner breaks');
+      assert.equal(res.state.ethicalScore, base.ethicalScore - 12, 'the coil keeps its ethical cost');
+      assert.equal(res.state.dinarii, 1000 + expected, 'the reward is added to the treasury');
+      assert.ok(res.message.includes('unreliable'), 'coercive intel stays unreliable');
+      assert.ok(
+        res.state.atrocityDebts?.some((debt) => debt.kind === 'torture'),
+        'coercive interrogation still deposits an Atrocity Debt'
+      );
+      assert.ok(res.state.deeds.some((deed) => deed.kind === 'torture'), 'the torture deed is recorded');
+    }
+    // Truth Serum is non-coercive and still pays 32/160.
+    for (const [infoValue, expected] of [
+      [20, 32],
+      [100, 160],
+    ] as const) {
+      const base = withPrisoner(infoValue, 'imperator');
+      const res = interrogatePrisoner(base, 'slot_p1', 'truth_serum');
+      assert.equal(res.ok, true, res.message);
+      assert.equal(res.state.dinarii - base.dinarii, expected, `Truth Serum pays ${expected} at intel ${infoValue}`);
+      assert.equal(res.state.atrocityDebts, undefined, 'non-coercive elicitation deposits no debt');
+    }
+    // The Executioner gate and the ethics/deterrence constants are unchanged.
+    const refused = interrogatePrisoner(withPrisoner(100, 'chemist'), 'slot_p1', 'aether_coil');
+    assert.equal(refused.ok, false);
+    assert.equal(refused.message, 'Requires the office of executioner.');
+    assert.equal(refused.state.prisoners[0].broken, false);
+    assert.equal(withPrisoner(100, 'imperator').prisoners[0].broken, false);
+
+    const engine = source('src/game/tortureEngine.ts');
+    assert.ok(
+      engine.includes(
+        "id: 'aether_coil', name: 'Aether Coil', infoYield: 2.0, deterrence: 30, ethicalCost: 12, coercive: true, requiresOffice: 'executioner'"
+      ),
+      'tortureEngine carries the Wave 24 coil tuple'
+    );
+    assert.ok(
+      engine.includes('const reward = Math.round(intel * 2 * officeBonus * (coercive ? 0.5 : 1));'),
+      'the payout formula is unchanged'
+    );
+    assert.ok(engine.includes("const intel = Math.round(infoValue * technique.infoYield);"));
+    // The interrogation and dungeon owner guides restate the same tuple.
+    const overview = source('docs/feature-overview-good-and-evil.md');
+    assert.ok(overview.includes('`infoYield: 2.0`'));
+    assert.ok(overview.includes('`40 DA` at intel `20`'));
+    assert.ok(overview.includes('`200 DA` at intel `100`'));
+    assert.ok(overview.includes('`32`/`160`'));
+    const tortureGuide = source('docs/zersetzung-and-propaganda.md');
+    assert.ok(tortureGuide.includes('`infoYield: 2.0`'), 'the torture guide restates the coil yield');
+    assert.ok(tortureGuide.includes('`40 DA` at intel `20`'), 'the torture guide restates the coil payout');
+    assert.ok(tortureGuide.includes('`200 DA` at intel `100`'));
+    assert.ok(tortureGuide.includes('`32`/`160`'));
+  },
+  'office-practica-wave24-chemist-price': () => {
+    const base = practiceCampaign({ currentOfficeId: 'chemist', energyStockpile: 100 });
+    for (const protocol of officePracticeView(base, 'chemist').protocols) {
+      assert.equal(protocol.costDinarii, 0, `${protocol.id} costs no dinarii`);
+      assert.equal(protocol.costEnergy, 15, `${protocol.id} costs 15 energy`);
+    }
+    const short = practiceCampaign({ currentOfficeId: 'chemist', energyStockpile: 14 });
+    for (const protocol of officePracticeView(short, 'chemist').protocols) {
+      assert.equal(protocol.available, false);
+      assert.equal(protocol.reason, 'Requires 15 energy.');
+    }
+    const exact = practiceCampaign({ currentOfficeId: 'chemist', energyStockpile: 15 });
+    const exactOut = performOfficePractice(exact, 'chemist', 'fury', 'slot_s1');
+    assert.equal(exactOut.ok, true, exactOut.message);
+    assert.equal(exactOut.state.energyStockpile, 0, 'exactly 15 energy pays for a draught');
+    for (const protocol of ['fury', 'serenity', 'clarity'] as const) {
+      const res = performOfficePractice(base, 'chemist', protocol, 'slot_s1');
+      assert.equal(res.ok, true, res.message);
+      assert.equal(res.state.energyStockpile, 85, `${protocol} spends 15 energy`);
+      assert.equal(res.state.dinarii, base.dinarii, `${protocol} costs no dinarii`);
+    }
+    const captive = performOfficePractice(base, 'chemist', 'serenity', 'slot_p1');
+    assert.equal(captive.ok, true, captive.message);
+    assert.equal(captive.state.energyStockpile, 85, 'a prisoner dose costs the same 15 energy');
+
+    const engine = source('src/game/officePractices.ts');
+    const chemistBlock = engine.slice(engine.indexOf('chemist: {'), engine.indexOf('psychiatrist: {'));
+    assert.ok(chemistBlock.includes('costEnergy: 15,'), 'the Chemist base costEnergy is 15');
+    assert.equal(chemistBlock.includes('costEnergy: 20,'), false, 'the old 20-energy base is gone');
+    // The Tincture Batch arena calling is a separate economy and still consumes 20 energy.
+    assert.equal(ARENA_CALLING_CHEMIST_ENERGY, 20, 'the Chemist calling keeps its separate 20-energy cost');
+  },
+  'office-practica-wave24-eugenicist-strains': () => {
+    const base = practiceCampaign({ currentOfficeId: 'eugenicist' });
+    for (const [protocol, state, message] of [
+      ['legion', 'steady', 'The splice steadies the creature and clears any prior arena condition.'],
+      ['venator', 'steady', 'The splice steadies the creature and clears any prior arena condition.'],
+      ['oracle', 'lucid', 'The Oracle strain gains the Lucid arena condition.'],
+    ] as const) {
+      const res = performOfficePractice(base, 'eugenicist', protocol, 'slot_s1');
+      assert.equal(res.ok, true, res.message);
+      assert.equal(res.state.slaves[0].psychState, state, `${protocol} writes ${state}`);
+      assert.ok(res.message.includes(message), `${protocol} message`);
+      assert.equal(res.state.slaves[0].geneticTier, 2, `${protocol} still raises the tier`);
+    }
+    const oracle = performOfficePractice(base, 'eugenicist', 'oracle', 'slot_s1');
+    assert.equal(oracle.state.slaves[0].psychState, 'lucid');
+    for (const protocol of ['legion', 'venator', 'oracle'] as const) {
+      const nextCycle = { ...oracle.state, cycle: base.cycle + 1, officePractices: {} };
+      const res = performOfficePractice(nextCycle, 'eugenicist', protocol, 'slot_s1');
+      assert.equal(res.ok, true, res.message);
+      assert.equal(res.state.slaves[0].geneticTier, 3, `${protocol} raises tier 2 → 3 on the next cycle`);
+      assert.equal(
+        res.state.slaves[0].psychState,
+        protocol === 'oracle' ? 'lucid' : 'steady',
+        `${protocol} overwrites the prior Lucid across cycles`
+      );
+      if (protocol === 'oracle') {
+        assert.ok(res.message.includes('The Oracle strain gains the Lucid arena condition.'));
+      } else {
+        assert.ok(res.message.includes('The splice steadies the creature and clears any prior arena condition.'));
+      }
+    }
+    // A Chemist state is overwritten by the splice too.
+    const feral = practiceCampaign({
+      currentOfficeId: 'eugenicist',
+      slaves: [callingSlave('slot_s1', { geneticTier: 0, psychState: 'feral' })],
+    });
+    assert.equal(
+      performOfficePractice(feral, 'eugenicist', 'venator', 'slot_s1').state.slaves[0].psychState,
+      'steady'
+    );
+    // Legacy slaves with no psychState splice to the same deterministic state.
+    const legacy = practiceCampaign({ currentOfficeId: 'eugenicist' });
+    assert.equal(legacy.slaves[0].psychState, undefined);
+    assert.equal(
+      performOfficePractice(legacy, 'eugenicist', 'legion', 'slot_s1').state.slaves[0].psychState,
+      'steady'
+    );
+    assert.equal(
+      performOfficePractice(legacy, 'eugenicist', 'oracle', 'slot_s1').state.slaves[0].psychState,
+      'lucid'
+    );
+    const engine = source('src/game/officePractices.ts');
+    assert.ok(engine.includes("psychState: (protocolId === 'oracle' ? 'lucid' : 'steady') as PsychState,"));
+    assert.ok(engine.includes('The splice steadies the creature and clears any prior arena condition.'));
+    assert.ok(engine.includes('The Oracle strain gains the Lucid arena condition.'));
+  },
+  'office-practica-wave24-aether-pips': () => {
+    const panel = source('src/components/OfficePracticesPanel.tsx');
+    for (const token of [
+      "import { aetherCapacity } from '../game/diplomacyEngine';",
+      'const aetherCap = aetherCapacity(campaign);',
+      'const aetherStockRaw = Number.isFinite(campaign.energyStockpile) ? campaign.energyStockpile : 0;',
+      'const aetherStock = Math.min(aetherCap, Math.max(0, aetherStockRaw));',
+      'const aetherPips = Math.max(1, Math.ceil(aetherCap / 20));',
+      'const filledAetherPips = Math.min(aetherPips, Math.floor(aetherStock / 20));',
+      'const aetherHeadroom = Math.max(0, aetherCap - aetherStock);',
+      "{view.id === 'libitinarius' && (",
+      'data-testid="office-aether-pips"',
+      '{Array.from({ length: aetherPips }, (_, index) => (',
+      "data-filled={index < filledAetherPips ? 'true' : 'false'}",
+      'index < filledAetherPips',
+      '{aetherStock}/{aetherCap} aether · {aetherHeadroom} free · Study up to +20',
+    ]) {
+      assert.ok(panel.includes(token), `OfficePracticesPanel must contain ${JSON.stringify(token)}`);
+    }
+    assert.equal(panel.split('data-testid="office-aether-pips"').length - 1, 1, 'the aether strip renders once');
+    assert.equal(panel.split("view.id === 'libitinarius'").length - 1, 1, 'only Libitinarius is gated for the pips');
+    const gateAt = panel.indexOf("{view.id === 'libitinarius' && (");
+    const pipsAt = panel.indexOf('data-testid="office-aether-pips"');
+    assert.ok(gateAt >= 0 && pipsAt > gateAt, 'the strip sits inside the Libitinarius gate');
+    const bodyAt = panel.lastIndexOf('id={`office-practice-body-${view.id}`}', pipsAt);
+    assert.ok(bodyAt >= 0 && bodyAt < pipsAt, 'the strip lives inside the office body');
+
+    // Pip math mirrors the render: 300 → 15 pips, 500 → 25; filled = floor(stock / 20).
+    const base = practiceCampaign();
+    const pipsFor = (cap: number) => Math.max(1, Math.ceil(cap / 20));
+    const filledFor = (cap: number, rawStock: number) => {
+      const stock = Math.min(cap, Math.max(0, Number.isFinite(rawStock) ? rawStock : 0));
+      return Math.min(pipsFor(cap), Math.floor(stock / 20));
+    };
+    assert.equal(aetherCapacity(base), 300);
+    assert.equal(pipsFor(aetherCapacity(base)), 15);
+    assert.equal(filledFor(300, 281), 14, '281 of 300 fills 14 of 15 pips, 19 headroom');
+    assert.equal(300 - 281, 19);
+    assert.equal(filledFor(300, 300), 15, 'a full grid fills every pip');
+    assert.equal(filledFor(300, Number.NaN), 0, 'a non-finite stock reads as zero');
+    assert.equal(filledFor(300, -50), 0, 'a negative stock reads as zero');
+    assert.equal(filledFor(300, 999), 15, 'a stock above capacity displays at capacity');
+    const voidCap = aetherCapacity({ ...base, researchedTechs: [...base.researchedTechs, 'void_capacitor'] });
+    assert.equal(voidCap, 500);
+    assert.equal(pipsFor(voidCap), 25);
+    assert.equal(filledFor(500, 480), 24, '480 of 500 fills 24 of 25 pips');
+    assert.equal(500 - 480, 20);
+    assert.equal(source('src/components/OfficePracticesPanel.tsx').includes('office-aether-pips'), true);
+    // Display-only: no save field references the strip or the pip count.
+    const save = source('src/game/saveSystem.ts');
+    assert.equal(save.includes('aetherPips'), false, 'the pips add no save field');
+    assert.equal(save.includes('filledAetherPips'), false, 'the pips add no save field');
+  },
+  'wave-24-cross-links': () => {
+    for (const rel of [
+      'DOCUMENTATION.md',
+      'docs/office-practica.md',
+      'docs/gameplay-complete-guide.md',
+      'docs/family-relationships.md',
+      'docs/feature-overview-good-and-evil.md',
+      'docs/zersetzung-and-propaganda.md',
+      'docs/eugenics-doctrine.md',
+      'docs/arena-breeding-gambling.md',
+      'docs/arena-callings.md',
+    ]) {
+      assert.ok(source(rel).includes('Wave 24'), `${rel} mentions Wave 24`);
+    }
+    const owner = source('docs/office-practica.md');
+    for (const rel of [
+      'docs/feature-overview-good-and-evil.md',
+      'docs/family-relationships.md',
+      'docs/zersetzung-and-propaganda.md',
+      'docs/gameplay-complete-guide.md',
+      'docs/arena-breeding-gambling.md',
+      'docs/arena-callings.md',
+      'docs/eugenics-doctrine.md',
+    ]) {
+      assert.ok(owner.includes(rel), `the office guide links ${rel}`);
+    }
+    const gameplay = source('docs/gameplay-complete-guide.md');
+    assert.ok(gameplay.includes('docs/office-practica.md'), 'the gameplay guide links the office-practica owner guide');
+    assert.ok(
+      gameplay.includes('docs/feature-overview-good-and-evil.md'),
+      'the gameplay guide links the interrogation owner guide'
+    );
+    const family = source('docs/family-relationships.md');
+    assert.ok(family.includes('docs/office-practica.md'), 'the asylum owner guide links office-practica');
+    const overview = source('docs/feature-overview-good-and-evil.md');
+    assert.ok(overview.includes('docs/office-practica.md'), 'the interrogation owner guide links office-practica');
+    const documentation = source('DOCUMENTATION.md');
+    assert.ok(documentation.includes('docs/office-practica.md'), 'the master directory links the office-practica guide');
+    for (const token of ['lastCareCycle', '15 energy', 'infoYield', 'office-aether-pips', 'steady', 'lucid']) {
+      assert.ok(documentation.includes(token), `DOCUMENTATION.md restates ${JSON.stringify(token)}`);
+      assert.ok(gameplay.includes(token), `the gameplay guide restates ${JSON.stringify(token)}`);
+    }
+    for (const id of [
+      'office-practica-wave24-care-cap',
+      'torture-aether-coil-wave24',
+      'office-practica-wave24-chemist-price',
+      'office-practica-wave24-eugenicist-strains',
+      'office-practica-wave24-aether-pips',
+    ]) {
+      assert.ok(DOC_PARITY_REGISTRY.some((entry) => entry.id === id), `the registry carries ${id}`);
+    }
+    // No stale Wave 22-era office values remain in the current-cost / splice prose.
+    for (const rel of ['docs/office-practica.md', 'docs/arena-breeding-gambling.md', 'docs/arena-callings.md']) {
+      assert.equal(source(rel).includes('Requires 20 energy.'), false, `${rel} carries no stale 20-energy reason`);
+    }
+    assert.equal(owner.includes('the Chemist still charges'), false, 'the old Chemist price claim is gone');
+    assert.equal(owner.includes("does **not** clear a Chemist's state"), false, 'the old splice-condition claim is gone');
+    const eugenics = source('docs/eugenics-doctrine.md');
+    assert.ok(eugenics.includes("**Legion** and **Venator** set **`'steady'`**"), 'the eugenics guide carries the steady strains');
+    assert.ok(eugenics.includes('only **Oracle** sets **`\'lucid\'`**'), 'the eugenics guide keeps Oracle Lucid');
+  },
+  'arena-diplomacy-impressions': (doc) => {
+    assert.deepEqual(ARENA_DIPLOMACY_DELTAS, {
+      triumph: 6,
+      win: 3,
+      dull_win: -1,
+      brave_loss: -2,
+      disgrace: -5,
+    });
+    assert.equal(ARENA_DIPLOMACY_TRIUMPH_SPECTACLE, 65);
+    assert.equal(ARENA_DIPLOMACY_WIN_SPECTACLE, 40);
+    assert.equal(ARENA_ENVOY_COUNT, 3);
+    assert.equal(arenaImpression({ victory: true, spectacle: 65 }), 'triumph');
+    assert.equal(arenaImpression({ victory: true, spectacle: 64 }), 'win');
+    assert.equal(arenaImpression({ victory: true, spectacle: 40 }), 'win');
+    assert.equal(arenaImpression({ victory: true, spectacle: 39 }), 'dull_win');
+    assert.equal(arenaImpression({ victory: false, spectacle: 40 }), 'brave_loss');
+    assert.equal(arenaImpression({ victory: false, spectacle: 39 }), 'disgrace');
+    const campaign = createInitialCampaign({
+      name: 'Lucia Vex',
+      gender: 'female',
+      roleId: 'tactician',
+      companionId: 'sentinel',
+      sigilId: 'trident',
+      traitIds: ['silver_tongued', 'ascetic_jurist'],
+    });
+    const envoys = arenaEnvoys(campaign);
+    assert.equal(envoys.length, 3, 'up to three courts send envoys');
+    assert.ok(envoys.every((envoy) => envoy.nationName && envoy.envoyName && envoy.moodLabel));
+    const shifts = arenaDiplomacyShifts(campaign, { victory: true, spectacle: 80 });
+    assert.equal(shifts.length, envoys.length);
+    assert.ok(shifts.every((shift) => shift.delta === 6));
+    assert.match(
+      source('src/game/strategyEngine.ts'),
+      /outcome\.spectacleGrade\s*\?\s*applyArenaDiplomacy\(settled, \{ victory: bout\.victory, spectacle: bout\.spectacle \}\)\s*:\s*settled/,
+      'only graded arena outcomes move the relation ledger'
+    );
+    assert.match(doc, /The World in the Stands — arena diplomacy/, 'the arena guide owns the diplomacy table');
+  },
+  'envoy-letter-tones': (doc) => {
+    const campaign = createInitialCampaign({
+      name: 'Lucia Vex',
+      gender: 'female',
+      roleId: 'tactician',
+      companionId: 'sentinel',
+      sigilId: 'trident',
+      traitIds: ['silver_tongued', 'ascetic_jurist'],
+    });
+    const cases = [
+      [{ victory: true, spectacle: 90 }, 'triumph', ['accept_homage', 'demand_more', 'decline_gift'], [60, 100, 0], [0, 0, 0]],
+      [{ victory: true, spectacle: 50 }, 'win', ['accept_courtesy', 'press_for_more', 'decline_politely'], [30, 50, 0], [0, 0, 0]],
+      [{ victory: true, spectacle: 20 }, 'dull_win', ['promise_better', 'send_gift', 'dismiss_complaint'], [0, 0, 0], [0, 40, 0]],
+      [{ victory: false, spectacle: 50 }, 'brave_loss', ['accept_condolence', 'ask_for_loan', 'decline_with_dignity'], [0, 50, 0], [0, 0, 0]],
+      [{ victory: false, spectacle: 20 }, 'disgrace', ['appease', 'defy', 'shift_blame'], [0, 0, 0], [80, 0, 0]],
+    ] as const;
+    for (const [result, tone, ids, dinarii, costs] of cases) {
+      const letter = planEnvoyLetter(campaign, result);
+      assert.ok(letter && letter.kind === 'envoy_letter', `${tone} writes a letter`);
+      assert.equal(letter.payload.tone, tone);
+      assert.equal(letter.source, 'nation');
+      assert.equal(letter.status, 'pending');
+      assert.equal(letter.expiresCycle, campaign.cycle + 2, `${tone} lapses after two cycles`);
+      assert.deepEqual(letter.responses.map((response) => response.id), ids, `${tone} answer ids`);
+      assert.deepEqual(
+        letter.responses.map((response) => response.effects.player?.dinarii ?? 0),
+        dinarii,
+        `${tone} purse effects`
+      );
+      assert.deepEqual(
+        letter.responses.map((response) => response.requiresDinarii),
+        costs,
+        `${tone} priced answers`
+      );
+      assert.ok(
+        letter.responses.every((response) => response.label.length > 0 && response.outcomeText.length > 0),
+        `${tone} answers have copy`
+      );
+    }
+    assert.equal(ENVOY_LETTER_LAPSE_STANDING, -3);
+    assert.match(doc, /nine dispatch kinds/, 'the living-world guide counts nine dispatch kinds');
+    assert.match(doc, /Envoy's Letter/, 'the living-world guide owns the letter table');
+    assert.match(
+      source('src/game/livingWorld/step.ts'),
+      /case 'envoy_letter':[\s\S]{0,220}delta: -3/,
+      'a lapsed envoy letter costs -3 standing'
+    );
+  },
+
+  'race-favor-wave26': (doc) => {
+    for (const [favor, expected] of [
+      [Number.NaN, 1],
+      [Number.POSITIVE_INFINITY, 1],
+      [-0, 1],
+      [0, 1],
+      [24, 1],
+      [24.999, 1],
+      [25, 1.05],
+      [49, 1.05],
+      [50, 1.1],
+      [75, 1.15],
+      [100, 1.2],
+      [125, 1.25],
+      [150, 1.3],
+      [175, 1.35],
+      [200, 1.4],
+      [250, 1.4],
+      [-1, 0.95],
+      [-25, 0.95],
+      [-26, 0.9],
+      [-50, 0.9],
+      [-51, 0.85],
+      [-75, 0.85],
+      [-76, 0.8],
+      [-100, 0.8],
+      [-250, 0.8],
+    ] as const) {
+      assert.equal(arenaFavorPrizeMultiplier(favor), expected, `favour ${favor} maps to ×${expected}`);
+    }
+    const raceBase: CampaignState = {
+      ...callingCampaign(),
+      dinarii: 5000,
+      slaves: [
+        callingSlave('slave_starved', {
+          stats: { might: 5, agility: 6, intellect: 3, charisma: 3, cunning: 4, resilience: 4 },
+          health: 35,
+          workRate: 20,
+          rations: 'reduced',
+        }),
+        callingSlave('slave_fat', {
+          stats: { might: 5, agility: 5, intellect: 3, charisma: 3, cunning: 4, resilience: 5 },
+          health: 98,
+          workRate: 40,
+          rations: 'full',
+        }),
+      ],
+    };
+    const WINNER = 'slave:slave_starved';
+    const LOSER = 'beast:beast_molossian_hound';
+    const neutral = resolveRace(startRace({ ...raceBase, imperatorArenaFavor: 0 }, WINNER, 50).state);
+    assert.equal(neutral.ok, true, neutral.message);
+    const neutralRace = neutral.state.lastRace!;
+    assert.equal(neutralRace.finish[0], WINNER, 'fixture: the starved slave wins the household race');
+    assert.equal(neutral.message, 'Race won.', 'a neutral win keeps the plain message');
+    assert.equal((neutral.state.markusBriefing ?? '').includes('favour'), false, 'no favour note on a neutral win');
+    const neutralPrize = neutralRace.prizePaid;
+    const favourGain = Math.round(neutralRace.imperatorScore / 10);
+    for (const [favor, multiplier, phrase] of [
+      [24, 1, ''],
+      [25, 1.05, 'The Imperator’s favour lifts the purse by 5%.'],
+      [100, 1.2, 'The Imperator’s favour lifts the purse by 20%.'],
+      [200, 1.4, 'The Imperator’s favour lifts the purse by 40%.'],
+      [999, 1.4, 'The Imperator’s favour lifts the purse by 40%.'],
+      [-1, 0.95, 'The Imperator’s favour dims the purse by 5%.'],
+      [-25, 0.95, 'The Imperator’s favour dims the purse by 5%.'],
+      [-100, 0.8, 'The Imperator’s favour dims the purse by 20%.'],
+      [-999, 0.8, 'The Imperator’s favour dims the purse by 20%.'],
+    ] as const) {
+      const input: CampaignState = { ...raceBase, imperatorArenaFavor: favor };
+      const run = resolveRace(startRace(input, WINNER, 50).state);
+      assert.equal(run.ok, true, run.message);
+      const race = run.state.lastRace!;
+      assert.equal(race.finish[0], WINNER, `favour ${favor}: the fixture still wins`);
+      const expectedPrize = Math.round(neutralPrize * multiplier);
+      assert.equal(race.prizePaid, expectedPrize, `favour ${favor}: win purse is multiplied before rounding`);
+      assert.equal(
+        run.state.dinarii,
+        input.dinarii - 60 - 50 + expectedPrize,
+        `favour ${favor}: the treasury receives the scaled win purse`
+      );
+      assert.equal(run.message, phrase ? `Race won. ${phrase}` : 'Race won.', `favour ${favor}: message copy`);
+      if (phrase) {
+        assert.ok((run.state.markusBriefing ?? '').includes(phrase), `favour ${favor}: briefing mirrors the note`);
+      } else {
+        assert.equal(
+          (run.state.markusBriefing ?? '').includes('favour'),
+          false,
+          `favour ${favor}: neutral briefing carries no favour phrase`
+        );
+      }
+      assert.equal(
+        run.state.imperatorArenaFavor,
+        Math.max(-100, Math.min(200, favor + favourGain)),
+        `favour ${favor}: the post-race round(imperatorScore / 10) gain and clamp are unchanged`
+      );
+    }
+    // A losing finish ignores favour entirely and carries no favour phrase.
+    const lowLoss = resolveRace(startRace({ ...raceBase, imperatorArenaFavor: -100 }, LOSER, 50).state);
+    const highLoss = resolveRace(startRace({ ...raceBase, imperatorArenaFavor: 200 }, LOSER, 50).state);
+    assert.equal(lowLoss.ok, true, lowLoss.message);
+    assert.equal(highLoss.ok, true, highLoss.message);
+    assert.notEqual(lowLoss.state.lastRace!.finish[0], LOSER, 'fixture: the Molossian loses the household race');
+    assert.equal(lowLoss.state.lastRace!.prizePaid, Math.min(Math.round(lowLoss.state.lastRace!.spectacle * 2), 59));
+    assert.equal(highLoss.state.lastRace!.prizePaid, lowLoss.state.lastRace!.prizePaid, 'favour never scales a loss');
+    assert.equal(lowLoss.message, 'Race lost.');
+    assert.equal(highLoss.message, 'Race lost.');
+    assert.equal((highLoss.state.markusBriefing ?? '').includes('favour'), false);
+    assert.equal((lowLoss.state.markusBriefing ?? '').includes('favour'), false);
+
+    const engine = source('src/game/raceEngine.ts');
+    for (const token of [
+      'export function arenaFavorPrizeMultiplier(favor: number): number {',
+      'return 1 + 0.05 * arenaFavorTier(favor);',
+      'const favorTier = arenaFavorTier(campaign.imperatorArenaFavor);',
+      'const favorMultiplier = arenaFavorPrizeMultiplier(campaign.imperatorArenaFavor ?? 0);',
+      "The Imperator’s favour ${favorTier > 0 ? 'lifts' : 'dims'} the purse by ${Math.abs(favorTier) * 5}%.",
+      "message: playerWon ? 'Race won.' + (favorNote ? ' ' + favorNote : '') : 'Race lost.',",
+      'imperatorArenaFavor: clamp((campaign.imperatorArenaFavor ?? 0) + Math.round(imperatorScore / 10), -100, 200),',
+    ]) {
+      assert.ok(engine.includes(token), `raceEngine must contain ${JSON.stringify(token)}`);
+    }
+    assert.match(
+      engine,
+      /\(1 \+ streakBonus\) \*\s*favorMultiplier\s*\)/,
+      'the favour multiplier sits inside the winning prize Math.round, before it rounds'
+    );
+    assert.ok(doc.includes('`arenaFavorPrizeMultiplier(favor)`'), 'the arena guide restates the helper');
+    assert.ok(doc.includes('a neutral win keeps `Race won.` and a loss keeps `Race lost.`'));
+  },
+  'office-practica-wave26-fineprint': (doc) => {
+    for (const [intel, expected] of [
+      [-20, 50],
+      [-0.4, 50],
+      [0, 50],
+      [0.4, 50],
+      [10, 61],
+      [20, 72],
+      [24.4, 76],
+      [24.6, 78],
+      [50, 105],
+      [99, 159],
+      [99.4, 159],
+      [100, 160],
+      [250, 160],
+      [Number.NaN, 72],
+      [Number.POSITIVE_INFINITY, 72],
+      [Number.NEGATIVE_INFINITY, 72],
+      [undefined as unknown as number, 72],
+    ] as const) {
+      assert.equal(roosterFarcePurse(intel), expected, `roosterFarcePurse(${String(intel)})`);
+    }
+    // Executioner subjects expose the same clamped intel the detail prints, and nothing else exposes it.
+    const executionerBase = practiceCampaign({
+      currentOfficeId: 'executioner',
+      prisoners: [
+        callingPrisoner('p20', { infoValue: 20 }),
+        callingPrisoner('p0', { infoValue: -20 }),
+        callingPrisoner('p250', { infoValue: 250 }),
+        callingPrisoner('pnan', { infoValue: Number.NaN }),
+        callingPrisoner('pmissing', { infoValue: undefined as unknown as number, broken: true }),
+        callingPrisoner('p50', { infoValue: 50.4 }),
+      ],
+    });
+    const executioner = officePracticeView(executionerBase, 'executioner');
+    assert.deepEqual(
+      executioner.subjects.map((s) => [s.id, s.intel]),
+      [
+        ['p20', 20],
+        ['p0', 0],
+        ['p250', 100],
+        ['pnan', 20],
+        ['pmissing', 20],
+        ['p50', 50],
+      ]
+    );
+    assert.deepEqual(
+      executioner.subjects.map((s) => s.detail),
+      [
+        'war captive · intel 20',
+        'war captive · intel 0',
+        'war captive · intel 100',
+        'war captive · intel 20',
+        'war captive · intel 20 · broken',
+        'war captive · intel 50',
+      ]
+    );
+    for (const officeId of ['eugenicist', 'chemist', 'psychiatrist', 'libitinarius'] as const) {
+      for (const subject of officePracticeView(executionerBase, officeId).subjects) {
+        assert.equal('intel' in subject, false, `${officeId} subject ${subject.id} exposes no intel`);
+      }
+    }
+    // Every Rooster Farce protocol call pays exactly what the shared helper quotes.
+    for (const infoValue of [-20, 0, 10, 20, 24.6, 50, 99, 100, 250, Number.NaN]) {
+      const intel = Math.max(0, Math.min(100, Math.round(Number.isFinite(infoValue) ? infoValue : 20)));
+      const expectedPurse = roosterFarcePurse(intel);
+      const base = practiceCampaign({
+        currentOfficeId: 'executioner',
+        dinarii: 1000,
+        prisoners: [callingPrisoner('farce', { infoValue, broken: true })],
+      });
+      const run = performOfficePractice(base, 'executioner', 'rooster_farce', 'farce');
+      assert.equal(run.ok, true, run.message);
+      assert.equal(run.state.dinarii, 1000 + expectedPurse, `intel ${infoValue}: payout ${expectedPurse}`);
+      assert.equal(run.state.dinarii - 1000, 50 + Math.round(intel * 1.1));
+      assert.ok(run.message.includes(`dinarii +${expectedPurse} (intel ${intel})`), 'message quotes the same purse');
+      assert.equal(run.state.prisoners?.length, 0, 'the prisoner is consumed');
+      assert.equal(
+        run.state.remains?.length,
+        (base.remains?.length ?? 0) + 1,
+        'the remains are recorded'
+      );
+    }
+    // Chemist slave detail appends the floored/clamped dose; prisoners and other offices do not.
+    const chemistBase = practiceCampaign({
+      currentOfficeId: 'chemist',
+      energyStockpile: 100,
+      slaves: [
+        callingSlave('d0', { health: 80, psychState: 'steady' }),
+        callingSlave('d1', { health: 61, psychState: 'serene', chemistDoses: 1 }),
+        callingSlave('d2', { health: 90, psychState: 'feral', chemistDoses: 2 }),
+        callingSlave('over', { health: 70, chemistDoses: 5 }),
+        callingSlave('under', { health: 70, chemistDoses: -3 }),
+        callingSlave('frac', { health: 70, chemistDoses: 1.9 }),
+        callingSlave('nan', { health: 70, chemistDoses: Number.NaN }),
+        callingSlave('dead', { health: 0, chemistDoses: 2 }),
+      ],
+      prisoners: [
+        callingPrisoner('p1', { psychState: 'steady' }),
+        callingPrisoner('p2', { psychState: 'devout' }),
+      ],
+    });
+    const chemist = officePracticeView(chemistBase, 'chemist');
+    assert.deepEqual(chemist.subjects.map((s) => s.id), [
+      'd0',
+      'd1',
+      'd2',
+      'over',
+      'under',
+      'frac',
+      'nan',
+      'p1',
+      'p2',
+    ]);
+    const chemDetail = (id: string) => chemist.subjects.find((s) => s.id === id)!.detail;
+    assert.equal(chemDetail('d0'), 'Health 80 · Steady — no arena effect · Dose 0/2');
+    assert.equal(chemDetail('d1'), 'Health 61 · Serene — +8 shield · Dose 1/2');
+    assert.equal(chemDetail('d2'), 'Health 90 · Feral — +15% attack (min +2), −10% max HP · Dose 2/2');
+    assert.equal(chemDetail('over'), 'Health 70 · Steady — no arena effect · Dose 2/2');
+    assert.equal(chemDetail('under'), 'Health 70 · Steady — no arena effect · Dose 0/2');
+    assert.equal(chemDetail('frac'), 'Health 70 · Steady — no arena effect · Dose 1/2');
+    assert.equal(chemDetail('nan'), 'Health 70 · Steady — no arena effect · Dose 0/2');
+    assert.equal(chemDetail('p1'), 'War captive · Steady — no arena effect', 'prisoners keep no dose suffix');
+    assert.equal(chemDetail('p2'), 'War captive · Devout — +15% max HP (min +2), +4 shield, −5% attack');
+    for (const officeId of ['eugenicist', 'psychiatrist', 'executioner', 'libitinarius'] as const) {
+      for (const subject of officePracticeView(chemistBase, officeId).subjects) {
+        assert.ok(!subject.detail.includes('Dose '), `${officeId} subject ${subject.id} has no dose suffix`);
+      }
+    }
+    const engine = source('src/game/officePractices.ts');
+    for (const token of [
+      'export function roosterFarcePurse(intel: number): number {',
+      'const safeIntel = clamp(Math.round(finite(intel, 20)), 0, 100);',
+      'return 50 + Math.round(safeIntel * 1.1);',
+      'intel?: number;',
+      'detail: `Health ${Math.floor(finite(s.health))} · ${psychStateLabel(s.psychState)} · Dose ${clamp(Math.floor(finite(s.chemistDoses)), 0, 2)}/2`,',
+      'const purse = roosterFarcePurse(intel);',
+      'intel,',
+    ]) {
+      assert.ok(engine.includes(token), `officePractices must contain ${JSON.stringify(token)}`);
+    }
+    const panel = source('src/components/OfficePracticesPanel.tsx');
+    for (const token of [
+      'roosterFarcePurse,',
+      'const selectedSubject = view.subjects.find((subject) => subject.id === selectedSubjectId);',
+      "view.id === 'executioner' && selectedSubject?.intel !== undefined",
+      'data-testid="office-executioner-preview"',
+      "Sentence preview · Rooster Farce on {selectedSubject.name}:{' '}",
+      '+{roosterFarcePurse(selectedSubject.intel)} DA',
+      '(intel {selectedSubject.intel}) · Public Example +4 dominance · Quiet Mercy +4 ethics',
+    ]) {
+      assert.ok(panel.includes(token), `OfficePracticesPanel must contain ${JSON.stringify(token)}`);
+    }
+    assert.ok(doc.includes('`office-executioner-preview`'), 'the owner guide pins the preview test id');
+  },
+  'arena-callings-wave26-psych-state': (doc) => {
+    const base: CampaignState = {
+      ...callingCampaign(),
+      slaves: [
+        // Enslavement moved this inmate's condition onto the `slave_asylum_<id>` twin
+        // and cleared the asylum record to steady — the selector must show the twin's feral.
+        callingSlave('slave_asylum_twinned', { psychState: 'feral', health: 80 }),
+      ],
+      asylumInmates: [
+        callingInmate('calm', { name: 'Calm Corvus', psyche: 70 }),
+        callingInmate('serene', { name: 'Serene Livia', psyche: 42, psychState: 'serene', enslaved: true }),
+        callingInmate('feral', { name: 'Feral Marcus', psyche: 12, psychState: 'feral' }),
+        callingInmate('devout', { name: 'Devout Titus', psyche: Number.NaN, psychState: 'devout' }),
+        callingInmate('lucid', { name: 'Lucid Julia', psyche: 5, psychState: 'lucid' }),
+        callingInmate('weird', { name: 'Weird Tullia', psyche: -5, psychState: 'bogus' as AsylumInmate['psychState'] }),
+        callingInmate('twinned', {
+          name: 'Twinned Enslaved',
+          psyche: 33,
+          psychState: 'steady',
+          enslaved: true,
+        }),
+      ],
+    };
+    assert.equal(
+      stateOf(base, 'twinned'),
+      'feral',
+      'stateOf follows an enslaved inmate id to its slave_asylum_<id> twin when the twin carries a state'
+    );
+    assert.equal(stateOf(base, 'serene'), 'serene', 'a twin-less enslaved inmate falls back to its own field');
+    assert.equal(stateOf(base, 'calm'), 'steady');
+    assert.deepEqual(
+      arenaCallingSpectacleSubjects(base, 'psychiatrist').map((s) => [s.id, s.detail]),
+      [
+        ['calm', 'psyche 70 · Steady — no arena effect'],
+        ['serene', 'psyche 42 · Serene — +8 shield'],
+        ['feral', 'psyche 12 · Feral — +15% attack (min +2), −10% max HP'],
+        ['devout', 'psyche 0 · Devout — +15% max HP (min +2), +4 shield, −5% attack'],
+        ['lucid', 'psyche 5 · Lucid — +10% attack, +4 shield'],
+        ['weird', 'psyche 0 · Steady — no arena effect'],
+        ['twinned', 'psyche 33 · Feral — +15% attack (min +2), −10% max HP'],
+      ],
+      'Wave 26: the Psychiatrist selector prints psyche plus the effective state label, in roster order, enslaved included'
+    );
+    assert.deepEqual(
+      arenaCallingSpectacleSubjects(base, 'libitinarius').map((s) => [s.id, s.detail]),
+      [
+        ['calm', 'psyche 70'],
+        ['serene', 'psyche 42'],
+        ['feral', 'psyche 12'],
+        ['devout', 'psyche 0'],
+        ['lucid', 'psyche 5'],
+        ['weird', 'psyche 0'],
+        ['twinned', 'psyche 33'],
+      ],
+      'Libitinarius keeps the bare psyche P reading'
+    );
+    assert.equal(psychStateLabel('bogus'), 'Steady — no arena effect');
+    assert.equal(psychStateLabel(undefined), 'Steady — no arena effect');
+    const trade = arenaCallingTradeSubjects(base, 'psychiatrist');
+    assert.equal(trade.find((s) => s.id === 'calm')?.detail, 'psyche 70', 'the trade detail stays psyche N');
+    assert.equal(arenaCallingOffer(base, 'psychiatrist').spectacle.assetId, 'calm');
+    assert.equal(arenaCallingOffer(base, 'libitinarius').spectacle.assetId, 'calm');
+    assert.equal(arenaCallingOffer(base, 'psychiatrist').spectacle.available, true);
+
+    const engine = source('src/game/arenaCallings.ts');
+    for (const token of [
+      "import { psychStateLabel, stateOf } from './officePractices';",
+      "if (id === 'psychiatrist') {",
+      'detail: `psyche ${finiteNonNegative(p.psyche)} · ${psychStateLabel(stateOf(campaign, p.id))}`,',
+      "if (id === 'libitinarius') {",
+      'detail: `psyche ${finiteNonNegative(p.psyche)}`,',
+    ]) {
+      assert.ok(engine.includes(token), `arenaCallings must contain ${JSON.stringify(token)}`);
+    }
+    const office = source('src/game/officePractices.ts');
+    assert.ok(
+      office.includes('export function stateOf(campaign: CampaignState, id: string): PsychState {'),
+      'officePractices exports stateOf for the selector and the arena psychology helper'
+    );
+    assert.ok(
+      engine.includes('psychStateLabel(stateOf(campaign, p.id))'),
+      'the Psychiatrist detail uses the effective state resolver, not the raw inmate field'
+    );
+    assert.equal(engine.includes('psychStateLabel(p.psychState)'), false, 'no raw psychState label remains');
+    assert.ok(doc.includes('`psychStateLabel(stateOf(campaign, p.id))`'), 'the callings guide names the resolver');
+    assert.ok(doc.includes('`slave_asylum_<id>`'), 'the callings guide documents the enslaved twin');
+  },
+  'wave-26-cross-links': (doc) => {
+    for (const rel of [
+      'DOCUMENTATION.md',
+      'docs/office-practica.md',
+      'docs/arena-breeding-gambling.md',
+      'docs/arena-callings.md',
+      'docs/gameplay-complete-guide.md',
+    ]) {
+      assert.ok(source(rel).includes('Wave 26'), `${rel} mentions Wave 26`);
+    }
+    const office = source('docs/office-practica.md');
+    for (const link of [
+      'docs/arena-breeding-gambling.md',
+      'docs/arena-callings.md',
+      'docs/gameplay-complete-guide.md',
+      'DOCUMENTATION.md',
+    ]) {
+      assert.ok(office.includes(link), `the office owner guide links ${link}`);
+    }
+    assert.ok(office.includes('## XIV. Wave 26 — Fine Print & Favour'), 'the Wave 26 owner section exists');
+    assert.ok(office.includes('## XV. Archival Provenance & Cross-References'), 'the provenance section is renumbered');
+    const documentation = source('DOCUMENTATION.md');
+    for (const token of [
+      'arenaFavorPrizeMultiplier',
+      'roosterFarcePurse(intel)',
+      'office-executioner-preview',
+      'Dose N/2',
+      'psychStateLabel',
+      'docs/office-practica.md',
+    ]) {
+      assert.ok(documentation.includes(token), `DOCUMENTATION.md restates ${JSON.stringify(token)}`);
+    }
+    assert.ok(documentation.includes('**Doctrinal Office Practica (Waves 16–26)**'), 'the docs map header is Wave 26');
+    const gameplay = source('docs/gameplay-complete-guide.md');
+    for (const token of [
+      'arenaFavorPrizeMultiplier(favor)',
+      'roosterFarcePurse(intel)',
+      'office-executioner-preview',
+      'Dose N/2',
+      'psychStateLabel',
+      'docs/office-practica.md',
+    ]) {
+      assert.ok(gameplay.includes(token), `the gameplay guide restates ${JSON.stringify(token)}`);
+    }
+    const arena = source('docs/arena-breeding-gambling.md');
+    assert.ok(arena.includes('**The Imperator\'s favour on the *Ludi Cursus* purse (Wave 26).**'));
+    assert.ok(arena.includes('office-practica.md) §XIV'), 'the arena guide links the Wave 26 owner section');
+    const callings = source('docs/arena-callings.md');
+    assert.ok(callings.includes('**Wave 26 — the Psychiatrist selector prints the arena condition.**'));
+    assert.ok(callings.includes('docs/office-practica.md'), 'the callings guide links the office owner guide');
+    for (const id of [
+      'race-favor-wave26',
+      'office-practica-wave26-fineprint',
+      'arena-callings-wave26-psych-state',
+      'wave-26-cross-links',
     ]) {
       assert.ok(DOC_PARITY_REGISTRY.some((entry) => entry.id === id), `the registry carries ${id}`);
     }

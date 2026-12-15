@@ -35,6 +35,21 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 const SEGMENTS = 10;
 const ENTRY_FEE = 60;
 
+/**
+ * Wave 26 — the Imperator's arena favour breaks into 25-point tiers from
+ * −4 (favour −100) to +8 (favour 200). Each tier shifts the Ludi Cursus win
+ * purse by 5%: 0–24 favour is neutral, 25 favour is +5%, 200 is +40%.
+ */
+function arenaFavorTier(favor: unknown): number {
+  const safe = typeof favor === 'number' && Number.isFinite(favor) ? favor : 0;
+  return clamp(Math.floor(clamp(safe, -100, 200) / 25), -4, 8);
+}
+
+/** Wave 26 — multiplier applied to the Ludi Cursus winning purse only. */
+export function arenaFavorPrizeMultiplier(favor: number): number {
+  return 1 + 0.05 * arenaFavorTier(favor);
+}
+
 function hashInt(n: number): number {
   let x = n | 0;
   x = ((x >> 16) ^ x) * 0x45d9f3b;
@@ -1051,11 +1066,18 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
   const streakBonus = playerWon ? Math.min(0.25, streak * 0.05) : 0;
   // Only a win earns the purse and placement bonus; a losing finish is capped
   // below the entry fee so a race can never be a guaranteed payout.
+  const favorTier = arenaFavorTier(campaign.imperatorArenaFavor);
+  const favorMultiplier = arenaFavorPrizeMultiplier(campaign.imperatorArenaFavor ?? 0);
+  const favorNote =
+    playerWon && favorTier !== 0
+      ? `The Imperator’s favour ${favorTier > 0 ? 'lifts' : 'dims'} the purse by ${Math.abs(favorTier) * 5}%.`
+      : '';
   const prize = playerWon
     ? Math.round(
         (race.purse + 250 + Math.round(spectacle * 2) + race.wager * 2) *
           boredomPenalty *
-          (1 + streakBonus)
+          (1 + streakBonus) *
+          favorMultiplier
       )
     : Math.min(Math.round(spectacle * 2), ENTRY_FEE - 1);
   const nextBoredom = spectacle < 40 ? Math.min(100, boredom + 1) : spectacle >= 70 ? 0 : boredom;
@@ -1116,10 +1138,10 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
       raceRecord,
       markusBriefing:
         playerWon
-          ? 'Victory in the Ludi Cursus! ' + playerName + ' takes the finish (+' + prize + ' DA, spectacle ' + spectacle + ').' + betNote + boredomNote + ' ' + imperatorReaction
+          ? 'Victory in the Ludi Cursus! ' + playerName + ' takes the finish (+' + prize + ' DA, spectacle ' + spectacle + ').' + betNote + boredomNote + (favorNote ? ' ' + favorNote : '') + ' ' + imperatorReaction
           : 'The Ludi Cursus ends in defeat. ' + playerName + ' placed ' + (playerPlace + 1) + ' (+' + prize + ' DA).' + betNote + boredomNote + ' ' + imperatorReaction,
     },
     ok: true,
-    message: playerWon ? 'Race won.' : 'Race lost.',
+    message: playerWon ? 'Race won.' + (favorNote ? ' ' + favorNote : '') : 'Race lost.',
   };
 }

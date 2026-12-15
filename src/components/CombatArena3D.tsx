@@ -73,6 +73,7 @@ import { crowdDemandPayout, evaluateCrowdDemand } from '../game/crowdDemand';
 import { challengeStakeLabel, challengeTargetLabel } from '../game/championCourt';
 import { arenaStipulationById } from '../game/arenaStipulations';
 import { worldDispatchById } from '../game/livingWorld/model';
+import { arenaEnvoys } from '../game/arenaDiplomacy';
 import {
   ARENA_SHOW_LIVE_BET_OPEN_CAP,
   ARENA_SHOW_LIVE_BET_STAKES,
@@ -1167,6 +1168,11 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const staggerTimersRef = useRef<number[]>([]);
   const finisherHoldRef = useRef<number | null>(null);
   const lastFinisherSigRef = useRef<string>('');
+  // Finisher Camera: render-clock deadline until which the death-blow push-in
+  // owns the Action framing (0 = inactive). While it is armed the director
+  // follow does not overwrite the shot; the hold timeout clears it and the
+  // resumed sim re-arms the normal Action framing on its next tick.
+  const finisherCamRef = useRef<number>(0);
   // Wave 7: latest tick callback + one-shot audio/ledger markers. Refs keep the
   // rAF loop's effect from being torn down and restarted every time App
   // re-renders with a new combat object (which happens on every 50 ms step).
@@ -1338,6 +1344,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     challengeDispatch && challengeDispatch.kind === 'arena_challenge'
       ? challengeDispatch.payload
       : null;
+  const envoys = isArenaCard ? arenaEnvoys(campaign) : [];
 
   const reachableTiles = useMemo(
     () => (selectedUnit && combat.phase === 'player' ? getReachableTiles(selectedUnit, combat) : []),
@@ -1630,8 +1637,37 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     if (finisherHoldRef.current !== null) window.clearTimeout(finisherHoldRef.current);
     setHoldActive(true);
     setFinisherBanner(true);
+    // Finisher Camera: on that same 1.2 s held breath the Action-follow view
+    // pushes in on the fallen fighter, then eases back to the director framing
+    // when the sim resumes. Only while the Action follow is armed and the card
+    // is a real-time arena show — explicit presets, a dragged orbit camera,
+    // reduced motion and software WebGL keep their own framing (the guards
+    // above already returned for the last two).
+    if (combat.arenaShow && directorFollowRef.current) {
+      const camCtx = sceneRef.current;
+      const fallen = camCtx?.actors.get(defeat.unitId);
+      if (camCtx && fallen) {
+        const target = new THREE.Vector3(
+          fallen.rig.root.position.x,
+          fallen.isBeast ? 0.55 : 0.95,
+          fallen.rig.root.position.z,
+        );
+        // Keep the current azimuth so the push-in reads as a dolly, not a cut.
+        const dir = new THREE.Vector3().subVectors(camCtx.camera.position, target);
+        dir.y = 0;
+        if (dir.lengthSq() < 0.01) dir.set(0, 0, 1);
+        dir.normalize();
+        camCtx.desiredTarget.copy(target);
+        camCtx.desiredCamPos.copy(target).addScaledVector(dir, 4.4);
+        camCtx.desiredCamPos.y = target.y + 1.45;
+        camCtx.desiredFov = 38;
+        camCtx.cameraAnimating = true;
+        finisherCamRef.current = performance.now() + FINISHER_HOLD_MS;
+      }
+    }
     finisherHoldRef.current = window.setTimeout(() => {
       finisherHoldRef.current = null;
+      finisherCamRef.current = 0;
       setHoldActive(false);
       setFinisherBanner(false);
     }, FINISHER_HOLD_MS);
@@ -2377,7 +2413,13 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     // only mildly. The render loop does the actual lerp, so this can never
     // snap or jitter. A drag or another preset sets directorFollowRef false;
     // once the show ends the guard stops the chase and keeps the last framing.
-    if (directorFollowRef.current && arenaShowLive) {
+    // Finisher Camera: during the death-blow hold the pushed-in shot owns the
+    // framing; the centroid follow resumes as soon as finisherCamRef expires.
+    if (
+      directorFollowRef.current &&
+      arenaShowLive &&
+      performance.now() >= finisherCamRef.current
+    ) {
       const living = combat.units.filter((unit) => unit.hp > 0);
       if (living.length > 0) {
         let sumX = 0;
@@ -4181,6 +4223,44 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           {careerMilestone && (
             <p className="font-mono-num text-[10px] text-[#C89B54]">{careerMilestone}</p>
           )}
+        </div>
+      )}
+
+      {/* The World in the Stands — foreign envoys attend every graded arena card (Wave 25) */}
+      {isArenaCard && (
+        <div
+          data-testid="arena-envoys"
+          data-envoy-count={envoys.length}
+          className="gothic-panel rounded-md px-4 py-2 space-y-1"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="font-mono-num text-[9px] uppercase tracking-widest text-[#8E8476]">
+              The World in the Stands
+            </span>
+            <span className="font-mono-num text-[10px] text-[#A39887]">
+              Envoys watch the sand — a graded card moves their courts
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {envoys.length === 0 && (
+              <span className="font-mono-num text-[10px] text-[#8E8476]">
+                No foreign envoy attends — the stands are yours alone.
+              </span>
+            )}
+            {envoys.map((envoy) => (
+              <span
+                key={envoy.nationId}
+                data-testid={`arena-envoy-${envoy.nationId}`}
+                data-mood={envoy.mood}
+                data-standing={envoy.standing}
+                className="inline-flex items-center gap-1.5 rounded border border-[#2F2822] bg-[#0D0B10] px-2 py-1 font-mono-num text-[10px] text-[#C6BAA6]"
+              >
+                <strong className="text-[#F5DBA0]">{envoy.envoyName}</strong>
+                <span className="text-[#8E8476]">· {envoy.nationName}</span>
+                <span className="text-[#C89B54]">· {envoy.moodLabel}</span>
+              </span>
+            ))}
+          </div>
         </div>
       )}
 

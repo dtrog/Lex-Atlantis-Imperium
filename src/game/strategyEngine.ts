@@ -15,6 +15,7 @@ import {
 } from './arenaCircuitEngine';
 import { ARENA_BOUT_LEDGER_CAP } from './arenaCareer';
 import { recordArenaSeasonBout, stepArenaSeason } from './arenaSeason';
+import { applyArenaDiplomacy } from './arenaDiplomacy';
 import { crowdDemandPayout } from './crowdDemand';
 import { stepFamilyLife } from './familyLifeEngine';
 import { createEmptyLivingWorld, ensureLivingWorld, worldPairKey } from './livingWorld/model';
@@ -3235,7 +3236,12 @@ function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome):
   // Wave 6: the season recorder runs last so it sees the post-circuit,
   // post-demand campaign, and its stipend / patron purse / season purse add to
   // (never overwrite) what the base and Wave 3 settlements just paid.
-  return recordArenaSeasonBout(settled, outcome);
+  // Wave 25: a graded card also moves the living-world relation ledger for the
+  // envoys who attended. Ungraded legacy fixtures keep their old, inert path.
+  const withDiplomacy = outcome.spectacleGrade
+    ? applyArenaDiplomacy(settled, { victory: bout.victory, spectacle: bout.spectacle })
+    : settled;
+  return recordArenaSeasonBout(withDiplomacy, outcome);
 }
 
 /** A finite number from an outcome field, or `fallback`: settlement never stores NaN. */

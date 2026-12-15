@@ -12,7 +12,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { normalizeArenaRecord } from './arenaCircuitEngine';
-import { listRaceEntrants, placeRaceBet, resolveRace, startRace } from './raceEngine';
+import {
+  arenaFavorPrizeMultiplier,
+  listRaceEntrants,
+  placeRaceBet,
+  resolveRace,
+  startRace,
+} from './raceEngine';
 import { openArenaSeason, recordArenaSeasonBout, stageArenaSeasonCard } from './arenaSeason';
 import { rivalShowcaseLaurels } from './arenaRivals';
 import { ARENA_CALLINGS } from './arenaCallings';
@@ -267,9 +273,13 @@ test('the §VII.2 purse base and prize formula match resolveRace', () => {
   assert.match(DOC, /purse base is \*\*`300 \+ 40 × prior races won`\*\*/);
   assert.match(
     DOC,
-    /round\(\(purse \+ 250 \+ 2 × spectacle \+ 2 × wager\) × boredomPenalty × \(1 \+ streakBonus\)\)/
+    /round\(\(purse \+ 250 \+ 2 × spectacle \+ 2 × wager\) × boredomPenalty × \(1 \+ streakBonus\) × arenaFavorPrizeMultiplier\(imperatorArenaFavor\)\)/
   );
   assert.match(DOC, /a loss pays only \*\*`min\(2 × spectacle, 59\)`\*\*/);
+  assert.match(
+    DOC,
+    /\*\*The Imperator's favour on the \*Ludi Cursus\* purse \(Wave 26\)\.\*\*/
+  );
 
   const { campaign, playerKey } = raceCampaign();
   const started = startRace(campaign, playerKey, 200);
@@ -1145,4 +1155,171 @@ test('the Wave 19 Arena quick nav and calling accordion paragraph matches the UI
   assert.ok(panel.includes('How the Eight Callings work'));
   assert.ok(panel.includes('data-testid={`arena-calling-toggle-${offer.id}`}'));
   assert.ok(panel.includes('hidden={!isExpanded}'));
+});
+
+test('the Wave 26 Ludi Cursus favour rule in the arena guide matches raceEngine', () => {
+  const start = DOC.indexOf("**The Imperator's favour on the *Ludi Cursus* purse (Wave 26).**");
+  assert.ok(start >= 0, 'the Wave 26 favour paragraph exists in the arena guide');
+  const lineEnd = DOC.indexOf('\n', start);
+  const section = DOC.slice(start, lineEnd < 0 ? undefined : lineEnd);
+  for (const token of [
+    '`arenaFavorPrizeMultiplier(favor)`',
+    '`1 + 0.05 × tier`',
+    '`tier = clamp(floor(clamp(finite(favor), −100, 200) / 25), −4, 8)`',
+    'Favour `0–24` is neutral (`×1`)',
+    '`25` is `+5%`',
+    '`200` is `+40%`',
+    '`−100` is `−20%`',
+    '`NaN` is `×1`',
+    '**only to the winning purse, before `Math.round`**',
+    '`min(2 × spectacle, 59)`',
+    '`clamp((favor ?? 0) + round(imperatorScore / 10), −100, 200)`',
+    '`The Imperator’s favour lifts the purse by ${|tier| × 5}%.`',
+    '`The Imperator’s favour dims the purse by ${|tier| × 5}%.`',
+    '`message` and `markusBriefing`',
+    'a neutral win keeps `Race won.` and a loss keeps `Race lost.`',
+    '`imperatorArenaFavor +2`',
+    'docs/office-practica.md',
+    '§XIV',
+  ]) {
+    assert.ok(section.includes(token), `the Wave 26 favour paragraph includes ${JSON.stringify(token)}`);
+  }
+  for (const [favor, expected] of [
+    [Number.NaN, 1],
+    [0, 1],
+    [24, 1],
+    [25, 1.05],
+    [100, 1.2],
+    [200, 1.4],
+    [250, 1.4],
+    [-1, 0.95],
+    [-26, 0.9],
+    [-100, 0.8],
+    [-250, 0.8],
+  ] as const) {
+    assert.equal(arenaFavorPrizeMultiplier(favor), expected, `favour ${favor}`);
+  }
+
+  const campaign: CampaignState = {
+    ...createInitialCampaign(PROFILE),
+    dinarii: 5000,
+    slaves: [
+      {
+        id: 'slave_starved',
+        name: 'Starved Dren',
+        gender: 'male',
+        origin: 'Market',
+        capturedCycle: 1,
+        stats: { might: 5, agility: 6, intellect: 3, charisma: 3, cunning: 4, resilience: 4 },
+        working: false,
+        health: 35,
+        workRate: 20,
+        rations: 'reduced',
+      },
+      {
+        id: 'slave_fat',
+        name: 'Fed Cassius',
+        gender: 'male',
+        origin: 'Market',
+        capturedCycle: 1,
+        stats: { might: 5, agility: 5, intellect: 3, charisma: 3, cunning: 4, resilience: 5 },
+        working: false,
+        health: 98,
+        workRate: 40,
+        rations: 'full',
+      },
+    ],
+  };
+  const WINNER = 'slave:slave_starved';
+  const neutral = resolveRace(startRace({ ...campaign, imperatorArenaFavor: 0 }, WINNER, 50).state);
+  assert.equal(neutral.ok, true, neutral.message);
+  assert.equal(neutral.message, 'Race won.');
+  const neutralRace = neutral.state.lastRace!;
+  assert.equal(neutralRace.finish[0], WINNER, 'fixture: the starved slave wins');
+  const neutralPrize = neutralRace.prizePaid;
+  const gain = Math.round(neutralRace.imperatorScore / 10);
+  for (const [favor, multiplier, phrase] of [
+    [24, 1, ''],
+    [25, 1.05, 'The Imperator’s favour lifts the purse by 5%.'],
+    [100, 1.2, 'The Imperator’s favour lifts the purse by 20%.'],
+    [200, 1.4, 'The Imperator’s favour lifts the purse by 40%.'],
+    [-100, 0.8, 'The Imperator’s favour dims the purse by 20%.'],
+  ] as const) {
+    const input: CampaignState = { ...campaign, imperatorArenaFavor: favor };
+    const run = resolveRace(startRace(input, WINNER, 50).state);
+    assert.equal(run.ok, true, run.message);
+    assert.equal(run.state.lastRace!.prizePaid, Math.round(neutralPrize * multiplier), `favour ${favor}: prize`);
+    assert.equal(run.message, phrase ? `Race won. ${phrase}` : 'Race won.');
+    if (phrase) assert.ok((run.state.markusBriefing ?? '').includes(phrase));
+    assert.equal(run.state.imperatorArenaFavor, Math.max(-100, Math.min(200, favor + gain)));
+  }
+  // A loss is not scaled and carries no favour phrase.
+  const LOSER = 'beast:beast_molossian_hound';
+  const lowLoss = resolveRace(startRace({ ...campaign, imperatorArenaFavor: -100 }, LOSER, 50).state);
+  const highLoss = resolveRace(startRace({ ...campaign, imperatorArenaFavor: 200 }, LOSER, 50).state);
+  assert.notEqual(lowLoss.state.lastRace!.finish[0], LOSER);
+  assert.equal(lowLoss.state.lastRace!.prizePaid, highLoss.state.lastRace!.prizePaid);
+  assert.equal(lowLoss.message, 'Race lost.');
+  assert.equal(highLoss.message, 'Race lost.');
+  assert.equal((highLoss.state.markusBriefing ?? '').includes('favour'), false);
+});
+
+test('the Wave 26 fine-print paragraph in the arena guide matches the office and calling changes', () => {
+  const start = DOC.indexOf('**Wave 26 — Fine Print & Favour on the sand.**');
+  assert.ok(start >= 0, 'the Wave 26 fine-print paragraph exists in the arena guide');
+  const lineEnd = DOC.indexOf('\n', start);
+  const section = DOC.slice(start, lineEnd < 0 ? undefined : lineEnd);
+  for (const token of [
+    '`arenaFavorPrizeMultiplier`',
+    '25-point tiers',
+    '`0–24`',
+    '`25` → `+5%`',
+    '`200` → `+40%`',
+    '`−100` → `−20%`',
+    '`NaN` → `×1`',
+    '**only to the winning purse, before `Math.round`**',
+    '`The Imperator’s favour lifts the purse by ${|tier| × 5}%.`',
+    '`The Imperator’s favour dims the purse by ${|tier| × 5}%.`',
+    '`message` and `markusBriefing`',
+    '`Race won.`',
+    '`imperatorArenaFavor +2`',
+    '`office-executioner-preview`',
+    '`Sentence preview · Rooster Farce on {name}: +{roosterFarcePurse(intel)} DA (intel {intel}) · Public Example +4 dominance · Quiet Mercy +4 ethics`',
+    '`roosterFarcePurse(intel)`',
+    '`50 + Math.round(clamp(round(finite(intel, 20)), 0, 100) * 1.1)`',
+    '`intel?: number`',
+    '`Health H · <psych label> · Dose N/2`',
+    '`War captive · <psych label>`',
+    '`psyche P · <psych-state label>`',
+    '`psychStateLabel(stateOf(campaign, p.id))`',
+    '`slave_asylum_<id>`',
+    'effective state',
+    '`psyche 70 · Steady — no arena effect`',
+    '**Libitinarius** keeps bare `psyche P`',
+    'docs/office-practica.md',
+    '§XIV',
+    'docs/arena-callings.md',
+    '§II.2',
+  ]) {
+    assert.ok(section.includes(token), `the Wave 26 fine-print paragraph includes ${JSON.stringify(token)}`);
+  }
+  const panel = readFileSync(join(process.cwd(), 'src/components/OfficePracticesPanel.tsx'), 'utf8');
+  assert.ok(panel.includes('data-testid="office-executioner-preview"'));
+  assert.ok(panel.includes('roosterFarcePurse(selectedSubject.intel)'));
+  assert.ok(panel.includes('(intel {selectedSubject.intel}) · Public Example +4 dominance · Quiet Mercy +4 ethics'));
+  const engine = readFileSync(join(process.cwd(), 'src/game/officePractices.ts'), 'utf8');
+  assert.ok(engine.includes('export function roosterFarcePurse(intel: number): number {'));
+  const callings = readFileSync(join(process.cwd(), 'src/game/arenaCallings.ts'), 'utf8');
+  assert.ok(callings.includes("import { psychStateLabel, stateOf } from './officePractices';"));
+  assert.ok(
+    callings.includes(
+      'detail: `psyche ${finiteNonNegative(p.psyche)} · ${psychStateLabel(stateOf(campaign, p.id))}`,'
+    )
+  );
+  assert.equal(callings.includes('psychStateLabel(p.psychState)'), false, 'the selector reads the effective state');
+  assert.ok(
+    engine.includes('export function stateOf(campaign: CampaignState, id: string): PsychState {'),
+    'officePractices exports stateOf for the selector'
+  );
+  assert.ok(callings.includes('detail: `psyche ${finiteNonNegative(p.psyche)}`,'));
 });

@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-12-15T11:27:03.780Z",
+  "swiftshader": true,
+  "totalDurationMs": 16334,
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-23",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 18: the held Eugenicist accordion opens by default and the other four stay collapsed; toggling Chemist opens its body and loaded banner art; every office banner and the Chancery Audit strip use loaded Wave 18 art; seeded with Markus in power the strip reports data-markus-in-power=\"true\" and all 15 protocols carry their verdict stamp; a FLAGGED Venator practice on the tier-1 slave costs 60 DA / 15 energy, autosaves the Venator Strain at tier 2, raises markusDispleasure 20→22 without an immediate levy, ends markusBriefing with the exact FLAGGED audit sentence, and locks the Eugenicist cycle (Wave 22: cycle 1 marks Venator, so the in-power Purse appends its sentence and pays +10 DA → net −50 DA)",
+      "status": "passed",
+      "durationMs": 15165,
+      "error": null
+    }
+  ]
+}

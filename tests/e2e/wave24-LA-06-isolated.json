@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-12-15T11:28:06.861Z",
+  "swiftshader": true,
+  "totalDurationMs": 28060,
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-06",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "The Live Book: choose side + stake, ticket appears and persists in the autosave, then settles on the next fall",
+      "status": "passed",
+      "durationMs": 26838,
+      "error": null
+    }
+  ]
+}

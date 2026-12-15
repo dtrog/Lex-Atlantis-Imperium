@@ -526,7 +526,9 @@ test('Wave 8 — Action director camera: armed on Action, drag disarms, Action r
 
   // Live-show follow: living-fighter centroid + horizontal spread, mapped from
   // grid coordinates through gridToWorld into the existing lerp targets.
-  const followStart = arena.indexOf('if (directorFollowRef.current && arenaShowLive) {');
+  // The follow condition also yields while the Finisher Camera holds the shot
+  // (performance.now() < finisherCamRef.current), so anchor on the guard.
+  const followStart = arena.indexOf('performance.now() >= finisherCamRef.current');
   assert.ok(followStart > 0, 'director follow block exists');
   const follow = arena.slice(followStart, arena.indexOf('// 5. Update 3D tile highlight overlays', followStart));
   assert.match(follow, /const living = combat\.units\.filter\(\(unit\) => unit\.hp > 0\);/);

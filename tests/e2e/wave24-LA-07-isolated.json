@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-12-15T11:28:34.866Z",
+  "swiftshader": true,
+  "totalDurationMs": 25945,
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-07",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Fight Plan: choose before the first fall, persisted to the autosave, the Action camera is armed, and the first fall seals all four plans",
+      "status": "passed",
+      "durationMs": 24814,
+      "error": null
+    }
+  ]
+}

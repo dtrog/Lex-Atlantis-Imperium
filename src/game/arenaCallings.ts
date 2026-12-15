@@ -20,6 +20,7 @@ import { canUseStageGatedFeature } from './actionGating';
 import { beastPower } from './beastArenaEngine';
 import { beastSalePrice, guildBeastSalePrice } from './beastLabEngine';
 import { SLAVE_MARKET_RESALE_CAP, slaveValue } from './slaveEconomyEngine';
+import { psychStateLabel, stateOf } from './officePractices';
 
 export const ARENA_CALLING_IDS: readonly ArenaCallingId[] = [
   'breeder',
@@ -639,7 +640,14 @@ export function arenaCallingSpectacleSubjects(
         detail: `combat level ${s.combatLevel ?? 1} · health ${finiteNonNegative(s.health)}`,
       }));
   }
-  if (id === 'psychiatrist' || id === 'libitinarius') {
+  if (id === 'psychiatrist') {
+    return safeList(campaign.asylumInmates).map((p) => ({
+      id: p.id,
+      name: p.name,
+      detail: `psyche ${finiteNonNegative(p.psyche)} · ${psychStateLabel(stateOf(campaign, p.id))}`,
+    }));
+  }
+  if (id === 'libitinarius') {
     return safeList(campaign.asylumInmates).map((p) => ({
       id: p.id,
       name: p.name,

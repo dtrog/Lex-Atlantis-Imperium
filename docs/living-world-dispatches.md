@@ -6,13 +6,13 @@
 
 > *Markus Vellus:* "The throne used to wait for petitions it had already written. Now the world writes first: a foreign court bills the treasury, a friendly court offers a pact, saboteurs burn a power plant, two neighbours go to war, a clerk asks for a stipend, a citizen sells a rival's scandal, two courtiers drag a feud into the audience hall, and a champion calls for the sand. Every answer has a price, every price is paid once, and the silence of the throne is also an answer — the most expensive one."
 
-The world used to be a stage. Nations were stat blocks the throne pushed around; named citizens ran generic missions and never wanted anything. Now they **initiate**. One drawer answers all of it, every answer has a price, and the consequences chain. This guide covers the eight dispatch kinds — four from the nations, four from the court — the response economy, the two persistent ledgers, the caps and the lapse rule, the inbox, and why none of it can corrupt a save. Every number below is the engine's own constant (`src/game/livingWorld/model.ts` → `WORLD_LIMITS`, and the planners beside it); nothing here is a UI estimate.
+The world used to be a stage. Nations were stat blocks the throne pushed around; named citizens ran generic missions and never wanted anything. Now they **initiate**. One drawer answers all of it, every answer has a price, and the consequences chain. This guide covers the nine dispatch kinds — four from the nations, four from the court, and the envoy's letter that follows a graded arena card — the response economy, the two persistent ledgers, the caps and the lapse rule, the inbox, and why none of it can corrupt a save. Every number below is the engine's own constant (`src/game/livingWorld/model.ts` → `WORLD_LIMITS`, and the planners beside it); nothing here is a UI estimate.
 
 ---
 
 ## I. What the world can say
 
-Eight verbs — four from the nations and four from the court. A dispatch is created by the cycle — never by the player.
+Nine kinds — four from the nations, four from the court, and one from the arena. The cycle creates the planner dispatches; a graded arena card creates the envoy's letter. The player never writes a dispatch.
 
 | Kind | Source | What it is | The culprit / actor |
 | :--- | :--- | :--- | :--- |
@@ -24,6 +24,7 @@ Eight verbs — four from the nations and four from the court. A dispatch is cre
 | **Court scandal** | Court | A citizen brings a rival's documented shame to the throne and asks what it is worth | The ambitious or cruel citizen; the rival is the target |
 | **Rivalry** | Court | Two named citizens hate each other; one brings the feud to the throne | The aggrieved citizen; the other is the target |
 | **Arena challenge** | Court | A champion calls the throne (or its heir or consort) onto the sand | The most seasoned fighter in the city (highest combat XP), or failing that a deterministic citizen |
+| **Envoy's letter** | Nation | A foreign envoy writes after a graded arena card — gift, courtesy, complaint, condolence or demand | The attending envoy who felt the result most (Wave 25's foreign box) |
 
 A nation will not repeat an unanswered tribute demand or an unanswered raid, a court with an alliance offer already pending does not send a second one, and a foreign war keeps a **four-cycle** silence between declarations. A citizen cannot petition again for **three cycles** after an answer, a feud between the same pair is not raised again for **three cycles**, only one scandal is live at a time and the same pair of names is not used again for **three cycles**, and no second arena challenge follows within **four cycles** of the last. The arena only calls a champion when the mob is hot: crowd fervour of at least **`40`**, or a win streak of at least **`2`**.
 
@@ -64,6 +65,22 @@ From `citizen` onward, a citizen whose disposition leans hard toward ambition or
 | **Suppress the story** | free | the target's loyalty `+10`, the bond `+8`, Ethical Score `-2`, Opposition `+2` |
 
 Silence stains both names. A lapsed scandal costs the accuser `2` loyalty and the target `2` more while they still stand, and it never touches the treasury.
+
+### Envoy's Letter (`envoy_letter`)
+
+Not every dispatch is planned in the cycle. After a **graded** `gladiator_games` card, one of the attending envoys (Wave 25, `arenaDiplomacy.ts`) writes to the throne: the letter is created by `applyArenaDiplomacy` in `src/game/arenaDiplomacy.ts`, sits in the Nations tab as a pending dispatch, and expires after **two cycles**. At most **one** envoy letter is pending at a time, and it counts against the same pending and live caps as every other dispatch: if the inbox is full, no letter is written.
+
+The writer is the attending envoy who feels the result most — the **highest-standing** envoy after a triumph, win or brave loss, the **lowest-standing** envoy after a dull win or a disgrace. Its tone is the card's impression:
+
+| Tone | Writer | The letter | Answers (three each) |
+| :--- | :--- | :--- | :--- |
+| **Triumph** | highest-standing envoy | a purple-lined gift | accept the homage (`+60 DA`, standing `+4`); demand more (`+100 DA`, standing `−5`); decline (`+1` standing) |
+| **Win** | highest-standing envoy | a courteous note | accept courtesy (`+30 DA`, standing `+2`); press for more (`+50 DA`, standing `−4`); decline politely (`+1` standing) |
+| **Dull win** | lowest-standing envoy | a complaint | promise a better card (`+2` standing); send a gift (`40 DA`, `+5` standing); dismiss the complaint (`−4` standing) |
+| **Brave loss** | highest-standing envoy | condolences | accept courtesy (`+2` standing); ask for a loan (`+50 DA`, `−3` standing); decline with dignity (`+1` standing) |
+| **Disgrace** | lowest-standing envoy | a demand for an accounting | appease (`80 DA`, `+4` standing); defy (`−3` standing, `+1` Dominance); shift blame (`−1` standing, `+1` Shadow) |
+
+A costly answer is validated against the purse at resolution like any other reply; a refused answer leaves the campaign untouched. An unanswered letter lapses like any other dispatch and costs the pair **`−3` standing** beyond the ordinary drift — it never touches the treasury. The letter's effects are declared like every other reply and applied exactly once by the single resolver; the record moves to history when answered or lapsed.
 
 ---
 
@@ -146,6 +163,8 @@ The drawer opens from the **Dispatches** button in the HUD, whose badge counts t
 The interesting part is that answers leave the drawing room.
 
 - **A foreign war strands the lanes.** The declaration cuts every trade route touching either belligerent, and the block lasts while the war does. A silent throne severs every lane touching either court — the war's bill for both. Backing a side immediately reopens that side's other lanes and keeps the other's severed; the pair lane between the two belligerents stays severed either way, because at least one of them is always the unbacked side. Mediating, or the three-cycle auto-peace, clears the war flag and reopens everything. The War Table's route economy is the visible bill.
+- **The world watches the sand.** Every graded arena card seats up to **3** foreign envoys (`arena-envoys` in the show HUD) and moves each attending court's pair standing by the card's impression — **Triumph** `+6` (victory, spectacle `>= 65`), **Win** `+3` (victory, `40–64`), **Dull win** `−1` (victory, `< 40`), **Brave loss** `−2` (defeat, `>= 40`) or **Disgrace** `−5` (defeat, `< 40`). The deltas go through the same living-world resolver and stay within `−100..100`; ungraded legacy outcomes never move the ledger. Full rules: [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md).
+- **The envoys answer.** One attending envoy follows the card with an `envoy_letter` — a gift after a triumph, a complaint after a dull win, or a demand after a disgrace — with three priced answers and a two-cycle TTL. At most one letter is pending; silence costs the pair `−3` standing. See *Envoy's Letter* above.
 - **A refused tribute leaves a bill, not a raid.** Standing with the power that was refused drops by `15`, a casus belli is attached to the pair, its court rattles by `-6` stability and Opposition rises by `3`. It does not turn a power hostile: raids come from powers that are already hostile, and their frequency grows with how many hostile powers exist — but a soured standing moves that power toward the front of the raid queue, where standing breaks ties between equal garrisons.
 - **The same act hardens the ledger.** Paying a tribute buys `+12` standing, `+4` stability for the foreign court and `-1` Dominance; countering at half the sum buys `+4` standing and `+2` Shadow. A bribe is a position, not a settlement.
 - **A countered offer comes back as a bill.** Swearing an alliance turns the court `allied` for `200 DA`, `+15` standing and `-3` Opposition; declining costs `-8` standing and `-2` stability in that court; countering for `120 DA` buys `+8` standing and leaves the stance neutral — and the same power returns **next cycle** with a tribute demand chained to the countered offer by `chainId`. The chain is a real dispatch, so the ledger, the lapse rule and the caps all apply to it unchanged.

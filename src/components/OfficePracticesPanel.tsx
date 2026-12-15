@@ -7,6 +7,7 @@ import {
   CHANCERY_AUDIT_LABELS,
   PSYCH_STATE_LABELS,
   chanceryChoiceProtocolId,
+  roosterFarcePurse,
   officePracticeView,
   type OfficePracticeProtocolOption,
   type OfficePracticeView,
@@ -161,6 +162,7 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
             ? preferred
             : view.subjects[0]?.id;
           const hasSubject = selectedSubjectId !== undefined;
+          const selectedSubject = view.subjects.find((subject) => subject.id === selectedSubjectId);
           const officeLocked = !view.officeHeld;
           const reason = view.protocols.find((p) => !p.available)?.reason ?? '';
           const badge = view.usedThisCycle
@@ -288,6 +290,16 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
                     <p className="font-mono-num text-[8px] text-[#8E8476]">{reason}</p>
                   )}
                 </div>
+                {view.id === 'executioner' && selectedSubject?.intel !== undefined && (
+                  <p
+                    data-testid="office-executioner-preview"
+                    className="rounded border border-[#3B322B] bg-[#0D0B10] px-2 py-1.5 font-mono-num text-[9px] leading-snug text-[#C6BAA6]"
+                  >
+                    Sentence preview · Rooster Farce on {selectedSubject.name}:{' '}
+                    <strong className="text-[#F5DBA0]">+{roosterFarcePurse(selectedSubject.intel)} DA</strong>{' '}
+                    (intel {selectedSubject.intel}) · Public Example +4 dominance · Quiet Mercy +4 ethics
+                  </p>
+                )}
 
                 <div className="grid grid-cols-1 gap-1.5 md:grid-cols-3">
                   {view.protocols.map((protocol) => {

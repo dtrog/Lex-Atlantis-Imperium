@@ -1,0 +1,44 @@
+{
+  "timestamp": "2026-12-15T12:02:09.898Z",
+  "swiftshader": false,
+  "totalDurationMs": 41017,
+  "total": 2,
+  "passed": 2,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-01",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Gladiator Games opens a watch-only real-time show: fighter rail, live book, auto clock, crowd HUD and a wager placeable before the first fall",
+      "status": "passed",
+      "durationMs": 15833,
+      "error": null
+    },
+    {
+      "id": "LA-08",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 10: Mob Momentum reads as a numeric strip; a seeded quick fall triggers Crowd Surge with the Action-view pill, and the dedicated Imperator clean shot hides the pill but keeps the strip",
+      "status": "passed",
+      "durationMs": 23004,
+      "error": null
+    }
+  ]
+}

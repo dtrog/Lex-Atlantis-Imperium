@@ -24,6 +24,7 @@ import {
   type BorderRaidPayload,
   type CampaignState,
   type CharacterBond,
+  type EnvoyLetterPayload,
   type LivingWorldState,
   type NpcScandalPayload,
   type NationRelation,
@@ -102,6 +103,14 @@ const DISPATCH_KINDS: ReadonlySet<string> = new Set<WorldDispatchKind>([
   'arena_challenge',
   'alliance_offer',
   'npc_scandal',
+  'envoy_letter',
+]);
+const ENVOY_LETTER_TONES: ReadonlySet<string> = new Set([
+  'triumph',
+  'win',
+  'dull_win',
+  'brave_loss',
+  'disgrace',
 ]);
 const NATION_STANCES: ReadonlySet<string> = new Set<NationStance>([
   'hostile',
@@ -464,6 +473,10 @@ function normalizeDispatch(value: unknown): WorldDispatch | null {
       const payload = normalizeNpcScandalPayload(value.payload);
       return payload ? { ...base, kind, payload } : null;
     }
+    case 'envoy_letter': {
+      const payload = normalizeEnvoyLetterPayload(value.payload);
+      return payload ? { ...base, kind, payload } : null;
+    }
     default:
       return null;
   }
@@ -619,6 +632,18 @@ function normalizeNpcScandalPayload(value: unknown): NpcScandalPayload | null {
     // A negative or non-finite severity reads as 0 rather than dropping the
     // dispatch: the plot still happened, it just stings less.
     severity: clamp(truncOr(value.severity, 0), 0, 100),
+  };
+}
+
+function normalizeEnvoyLetterPayload(value: unknown): EnvoyLetterPayload | null {
+  if (!isRawRecord(value)) return null;
+  const nationId = idOr(value.nationId);
+  const tone = idOr(value.tone);
+  if (!nationId || !tone || !ENVOY_LETTER_TONES.has(tone)) return null;
+  return {
+    nationId,
+    tone: tone as EnvoyLetterPayload['tone'],
+    spectacle: clamp(truncOr(value.spectacle, 0), 0, 100),
   };
 }
 

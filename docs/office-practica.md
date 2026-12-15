@@ -1,4 +1,4 @@
-# Doctrinal Office Practica — The Five Offices at Work (Waves 16–24)
+# Doctrinal Office Practica — The Five Offices at Work (Waves 16–26)
 
 > **Codex Classification:** Volumen XIV (*Anima Imperii*) · The Five Doctrinal Offices of the Sand, the Alembic, the Mind and the Grave
 > **Principium:** *"Officium tenet; opera facit."* — The office is held; the work is done.
@@ -12,9 +12,13 @@
 
 > *Markus Vellus (Wave 24):* "In the twenty-fourth wave the Chancery counted the price of mercy and found it had been overpaid. **Care** is now one act per patient per cycle — **`+2` Ethical Score**, not `+6` — and the ledger remembers the cycle. The **Chemist** distils for **`15 energy`**. The **Eugenicist**'s Legion and Venator strains leave the arena condition **Steady**, only the Oracle keeps **Lucid**, and every splice overwrites whatever came before. The **Aether Coil** doubles what a broken captive yields while its price in blood and debt stays the same. And the **Libitinarius**'s card now shows the aether grid as pips — `{stock}/{cap} aether · {headroom} free · Study up to +20`."
 
+> *Markus Vellus (Wave 26):* "In the twenty-sixth wave I turned to the fine print. The Imperator's arena favour now weighs on every *Ludi Cursus* purse in 25-point tiers — the **`+2`** the Libitinarius's Grave lays on that favour at last has a price on the track. The **Executioner**'s card shows the farce's purse before the axe falls (`office-executioner-preview`), the **Chemist**'s roster prints the dose it will clamp (`Dose N/2`), and the **Psychiatrist**'s spectacle selector lets you read the mind you are about to hand to the mob. No new fields and no new save — only the numbers where the player can see them."
+
 **Wave 22 at a glance.** (1) **Balance:** Chemist third+ doses leave both attributes and health unchanged; Rooster Farce pays `50 + round(intel × 1.1)` (intel clamped `0–100`); Anatomical Study is available whenever `headroom > 0` and fills `min(20, max(0, aetherCapacity(campaign) − max(0, finite(energyStockpile))))`; Devout also adds `+4` shield (label `Devout — +15% max HP (min +2), +4 shield, −5% attack`); the legacy `experimentGenetics` refuses a living Tier 3 slave and shares the office's once-per-cycle lock. (2) **The Chancery's Purse:** `CHANCERY_PURSE_DA = 10`, `chanceryChoiceProtocolId(officeId, cycle)` rotates the docket, and a marked success in power pays `+10 DA` after the audit suffix. (3) **Graphics:** six original **512×512 crests** in `src/assets/images/crests/` via the standalone `src/game/officeCrests.ts` registry (not in `ASSET_PATHS`), an animated glyph pivot and holo ring per 3D office pavilion. The full rules, tables and edge cases are below; the 97-plate artwork catalogue is unchanged.
 
 **Wave 24 at a glance.** (1) **Care:** `rehabilitateInmate` is once per inmate per cycle (`AsylumInmate.lastCareCycle?: number`), refuses a repeat with **`Already received care this cycle.`** and returns the campaign unchanged, and pays **`+2` Ethical Score** (was `+6`); `psyche +30`, `criminalRecord −15`, `psychState = 'steady'`, the `mercy` deed and the briefing are unchanged; the next cycle reopens care and legacy saves without the field stay eligible. (2) **Chemist:** `costEnergy` `20` → **`15`**. (3) **Eugenicist:** every splice writes its own condition — **Oracle** `lucid`; **Legion/Venator** `steady`, clearing a prior Lucid. (4) **Aether Coil:** `infoYield` `1.0` → **`2.0`** (payouts `40`/`200` DA at intel `20`/`100`; Truth Serum stays `32`/`160`). (5) **Libitinarius:** the office card body shows `data-testid="office-aether-pips"` — 15 or 25 pips for `300`/`500` capacity, filled by `floor(stock / 20)`, with `{stock}/{cap} aether · {headroom} free · Study up to +20`. No new save field beyond the optional `lastCareCycle`; §XIII has the exact rules.
+
+**Wave 26 at a glance.** (1) **Favour pays:** `arenaFavorPrizeMultiplier(favor)` (`raceEngine.ts`) is `1 + 0.05 × tier` with `tier = clamp(floor(clamp(finite(favor), −100, 200) / 25), −4, 8)` — `0–24` is ×1, `25` is +5%, `200` is +40%, `−100` is −20%, `NaN` is ×1. It multiplies **only the winning *Ludi Cursus* purse, before `Math.round`**; the losing prize and the post-race `round(imperatorScore / 10)` gain are untouched. A non-neutral win appends **`The Imperator’s favour lifts the purse by ${|tier| × 5}%.`** or **`The Imperator’s favour dims the purse by ${|tier| × 5}%.`** to `message` and `markusBriefing`; neutral winners keep `Race won.`. The Libitinarius's Grave (`imperatorArenaFavor +2`) finally pays off through the track. (2) **Rooster Farce:** `roosterFarcePurse(intel)` = `50 + Math.round(clamp(round(finite(intel, 20)), 0, 100) * 1.1)`, shared by the protocol branch and the new `intel?: number` on Executioner subject options; the card renders the live **`office-executioner-preview`** sentence. (3) **Chemist:** slave subject detail appends **` · Dose N/2`** (dose floored and clamped `0–2`); prisoners keep `War captive · <psych label>`. (4) **Psychiatrist calling:** Ludi Asyli spectacle subjects print **`psyche P · <psych-state label>`** via `psychStateLabel(stateOf(campaign, p.id))` — the **effective** arena state, so an enslaved inmate shows its `slave_asylum_<id>` twin's condition; Libitinarius keeps bare `psyche P`. No save shape changes; §XIV has the exact contract.
 
 ---
 
@@ -83,7 +87,7 @@ The Office Practica's own Eugenicist view already excludes tier-3 slaves from `s
 
 ## III. Chemist — *Magister Chemiae*: The Draughts
 
-**Target:** any living slave (`health > 0`), at any splice tier, **and all prisoners** (`campaign.prisoners`, in roster order after the slaves). The target label is **`Living slave or war captive`**. A slave's detail is **`Health H · <label>`**, where `<label>` is the current psych-state label; a prisoner's detail is **`War captive · <psych label>`**. **Cost:** `15 energy` (`0 DA`; Wave 24, was 20 energy). An empty list reports `No living slave or war captive is available.`
+**Target:** any living slave (`health > 0`), at any splice tier, **and all prisoners** (`campaign.prisoners`, in roster order after the slaves). The target label is **`Living slave or war captive`**. **Wave 26 — the dose on the roster:** a slave's detail is **`Health H · <label> · Dose N/2`**, where `<label>` is the current psych-state label and `N` is `Slave.chemistDoses` clamped and floored by `clamp(Math.floor(finite(chemistDoses)), 0, 2)` (missing/`NaN` → `0`, negative → `0`, `2` or more → `2`, fractional floored); a prisoner's detail stays **`War captive · <psych label>`** with no dose suffix (prisoners are never dosed). **Cost:** `15 energy` (`0 DA`; Wave 24, was 20 energy). An empty list reports `No living slave or war captive is available.`
 
 | Protocol (`id`) | Outcome (slave — first two doses) |
 | :--- | :--- |
@@ -132,6 +136,19 @@ The Office Practica's own Eugenicist view already excludes tier-3 slaves from `s
 `ethicalScore` stays within `−100..100`, `dominance` within `0–100`, `imperialSuspicion` within `0–100`, and the tyranny axis is clamped to `−100..100`. The payment/ethical deltas are applied once, on top of the execution; the prisoner is gone even when a clamped meter cannot move further. `RecordDeed` is called with kind **`execution`** for Public Example / Rooster Farce (note `Executed <name> via <protocol>.`) and **`mercy`** for Quiet Mercy (`Released <name> by quiet mercy.`). The execution paths call `recordRemains` with `{ kind: 'prisoner', name, cause: 'executed by the Carnifex (<protocol>)', location: 'the marble' }`, so a later **Libitinarius** can bury, burn or study that body; Quiet Mercy queues nothing. The origin-nation stability loss only matches a nation whose `id === prisoner.originNationId`; an unknown nation id changes no nation.
 
 **Rooster Farce's purse (Wave 22).** The farce now pays **`50 + Math.round(intel * 1.1)`**, where `intel` is the clamped prisoner intelligence (`clamp(Math.round(infoValue), 0, 100)`, with a missing/non-finite `infoValue` defaulting to `20`). The protocol's effect text is exactly **`The prisoner is executed and removed. Dinarii +50 plus 110% of the captive’s intelligence, dominance +1, tyranny +1, ethical score −4.`** The message names the computed purse and intel: `dinarii +<purse> (intel <intel>)`.
+
+**Wave 26 — the farce's fine print and live preview.** The purse is now a single shared helper, **`roosterFarcePurse(intel)`**, exported from `officePractices.ts`:
+
+```ts
+const safeIntel = clamp(Math.round(finite(intel, 20)), 0, 100);
+return 50 + Math.round(safeIntel * 1.1);
+```
+
+So `50 + Math.round(clamp(round(finite(intel, 20)), 0, 100) * 1.1)` — intel is defaulted to `20` only when missing/non-finite, rounded once, then clamped `0–100`, and the purse formula is applied once (`20 → 72`, `100 → 160`, `0 → 50`; `24.4 → 76`, `24.6 → 78`; `NaN`, `±Infinity` and `undefined` → `72`; a negative `infoValue` clamps to `0 → 50`; `250` clamps to `100 → 160`). The Rooster Farce branch calls this helper, so the preview and the eventual payment cannot drift. **`OfficePracticeSubjectOption`** carries the matching **`intel?: number`** on Executioner subjects only — `clamp(Math.round(finite(infoValue, 20)), 0, 100)`, exactly the number the detail prints (`war captive · intel N`, plus ` · broken` when broken). When the selected Executioner subject has `intel`, `OfficePracticesPanel.tsx` renders **`data-testid="office-executioner-preview"`**:
+
+`Sentence preview · Rooster Farce on {name}: +{roosterFarcePurse(intel)} DA (intel {intel}) · Public Example +4 dominance · Quiet Mercy +4 ethics`
+
+with `+{purse} DA` in a `<strong>` and the name/intel following the currently selected subject (e.g. `Sentence preview · Rooster Farce on Prisoner One: +72 DA (intel 20) · Public Example +4 dominance · Quiet Mercy +4 ethics`). The preview is display-only: it changes no protocol effect, availability, cost, gate, message or save, and it re-renders from the same `view.subjects` list that drives the selector.
 
 | `intel` | `50 + round(intel × 1.1)` |
 | :---: | :---: |
@@ -309,6 +326,7 @@ Each marked protocol button carries a purse chip `data-testid={`office-practice-
 | `data-testid="office-practica-psych-legend"` | the psych-state legend, derived from `PSYCH_STATE_LABELS` |
 | `data-testid="office-aether-pips"` | the **Wave 24** aether strip in the **Libitinarius** office body only: 15 or 25 pips, `data-filled`, and `{stock}/{cap} aether · {headroom} free · Study up to +20` (§XIII) |
 | `data-testid="inmate-rehabilitate-${inmate.id}"` | the **Wave 24** PolityView Rehabilitate button: `disabled` / `opacity-40 cursor-not-allowed` / title `Already received care this cycle.` when the inmate was cared for this cycle (§XIII) |
+| `data-testid="office-executioner-preview"` | the **Wave 26** live Rooster Farce sentence preview under the Executioner subject selector (rendered only when the selected Executioner subject exposes `intel`): `Sentence preview · Rooster Farce on {name}: +{roosterFarcePurse(intel)} DA (intel {intel}) · Public Example +4 dominance · Quiet Mercy +4 ethics` (§V, §XIV) |
 
 **Accordion (Wave 18).** Each office card header is a button `office-practice-toggle-<id>` with `aria-expanded={open}` and `aria-controls="office-practice-body-<id>"`. The panel keeps local `openOffices` state (`Partial<Record<OfficePracticeId, boolean>>`, not saved); a card's effective `open` is its entry or a `defaultOpen` computed as `campaign.currentOfficeId === view.id`, and for the Imperator (`currentOfficeId === 'imperator'`) the **first ready office** (the first office whose view has an available protocol and subjects). The body (`data-testid="office-practice-body-<id>"`, `id="office-practice-body-<id>"`) carries **`hidden={!open}`** and contains the banner art, blurb, target selector and protocols — so every protocol button stays in the DOM while collapsed. A collapsed card still shows its one-line blocking `reason` under the header. `officeLocked` is now **`!view.officeHeld`** (no reason-string sniffing); the badge reason is the first unavailable protocol's reason.
 
@@ -318,7 +336,7 @@ Each marked protocol button carries a purse chip `data-testid={`office-practice-
 
 **The psych legend (Wave 18; label refreshed Wave 22).** The legend is derived from `PSYCH_STATE_LABELS` (not hard-coded) and renders as: `Psychological states on the sand — Feral: +15% attack (min +2), −10% max HP · Serene: +8 shield · Devout: +15% max HP (min +2), +4 shield, −5% attack · Lucid: +10% attack, +4 shield. Steady has no effect. Psyche is the asylum’s recovery and private-practice measure; it does not set the arena condition — care (Rehabilitate) returns a patient to Steady.` The last sentences matter: `psyche` is the asylum's recovery/private-practice measure and does **not** imply an arena state; the arena condition is `psychState`, and only care (`rehabilitateInmate`) resets it to Steady.
 
-**Subject selection.** The panel keeps a local `subjectChoices` map (`Partial<Record<OfficePracticeId, string>>`, not persisted). The effective `selectedSubjectId` is the preferred id only when `view.subjects.some((subject) => subject.id === preferred)`, otherwise `view.subjects[0]?.id` — a valid preference, else the first eligible subject. The subject `<select>` (`office-practice-subject-<id>`) renders only when `view.subjects.length > 1`, with `{subject.name} — {subject.detail}` options and `aria-label` `<Name> practice subject`; exactly one subject is shown as a line of text, and zero subjects shows the engine's empty reason. Each protocol button (`office-practice-<office>-<protocol>`) displays its name, its per-protocol cost label (`N DA`, `N energy`, joined with ` · `, or `No materials`), its effect text, its audit chip, and — when unavailable — its reason. Buttons are `disabled={!usable}` with `aria-disabled={!usable}` where `usable = protocol.available && hasSubject`; clicking calls **`onPerformOfficePractice(view.id, protocol.id, selectedSubjectId)`**.
+**Subject selection.** The panel keeps a local `subjectChoices` map (`Partial<Record<OfficePracticeId, string>>`, not persisted). The effective `selectedSubjectId` is the preferred id only when `view.subjects.some((subject) => subject.id === preferred)`, otherwise `view.subjects[0]?.id` — a valid preference, else the first eligible subject. The subject `<select>` (`office-practice-subject-<id>`) renders only when `view.subjects.length > 1`, with `{subject.name} — {subject.detail}` options and `aria-label` `<Name> practice subject`; exactly one subject is shown as a line of text, and zero subjects shows the engine's empty reason. Each protocol button (`office-practice-<office>-<protocol>`) displays its name, its per-protocol cost label (`N DA`, `N energy`, joined with ` · `, or `No materials`), its effect text, its audit chip, and — when unavailable — its reason. Buttons are `disabled={!usable}` with `aria-disabled={!usable}` where `usable = protocol.available && hasSubject`; clicking calls **`onPerformOfficePractice(view.id, protocol.id, selectedSubjectId)`**. **Wave 26:** the panel resolves `selectedSubject = view.subjects.find((subject) => subject.id === selectedSubjectId)` and, for the Executioner only when that subject carries `intel`, renders the live **`office-executioner-preview`** sentence below the subject control (before the protocol buttons); the Chemist's slave options now end in ` · Dose N/2` because the engine's `detail` prints it.
 
 **Wiring.** `PolityView` mounts `<OfficePracticesPanel campaign={campaign} onPerformOfficePractice={onPerformOfficePractice} />` inside the full-width `lg:col-span-12` block after `ArenaCallingsPanel`, and types the prop **`onPerformOfficePractice: (officeId: OfficePracticeId, protocolId: string, subjectId: string) => void`**. `App.tsx` defines `performOfficePracticeAction`: it calls **`performOfficePractice(campaign, officeId, protocolId, subjectId)`**; on success it calls `setCampaign(res.state)` and `showToast(res.message)`; on failure it only shows the failure toast and leaves the campaign untouched. It switches no screen. The panel is passed as `onPerformOfficePractice={performOfficePracticeAction}`.
 
@@ -468,7 +486,7 @@ The **Aether Coil** (`aether_coil` in `TORTURE_TECHNIQUES`, `src/game/tortureEng
 
 ### 3. Chemist draughts cost `15 energy`
 
-The Chemist's base **`costEnergy` falls from `20` to `15`** (`0 DA`; `src/game/officePractices.ts`). Fury, Serenity and Clarity each cost `15 energy`; with a stockpile of `14` the reason is now **`Requires 15 energy.`** (it was `Requires 20 energy.`), and the deduct happens before the protocol resolves (floored at zero). The protocol button's cost label is derived from the same `costEnergy` field, so all three buttons show `15 energy` without further copy. Every effect, the two-dose cap and third+ dose behaviour, prisoner dosing, `lastDraught` / `chemistDoses` and the target list are unchanged. (The **Tincture Batch** arena calling trade is a separate economy and still consumes `20` energy — see [`docs/arena-callings.md`](arena-callings.md).)
+The Chemist's base **`costEnergy` falls from `20` to `15`** (`0 DA`; `src/game/officePractices.ts`). Fury, Serenity and Clarity each cost `15 energy`; with a stockpile of `14` the reason is now **`Requires 15 energy.`** (it was a 20-energy requirement before Wave 24), and the deduct happens before the protocol resolves (floored at zero). The protocol button's cost label is derived from the same `costEnergy` field, so all three buttons show `15 energy` without further copy. Every effect, the two-dose cap and third+ dose behaviour, prisoner dosing, `lastDraught` / `chemistDoses` and the target list are unchanged. (The **Tincture Batch** arena calling trade is a separate economy and still consumes `20` energy — see [`docs/arena-callings.md`](arena-callings.md).)
 
 ### 4. Eugenicist strains own their arena condition
 
@@ -490,7 +508,70 @@ The strip draws `aetherPips` spans — **`15` pips** at capacity `300`, **`25` p
 
 ---
 
-## XIV. Archival Provenance & Cross-References
+## XIV. Wave 26 — Fine Print & Favour
+
+> *Markus Vellus:* "A number the player cannot read is a number the Chancery can bend. In the twenty-sixth wave I had the clerks print the fine print: the Imperator's favour priced into the *Ludi Cursus* purse, the Executioner's farce counted to the coin before the axe falls, the Chemist's dose written beside the mind it has already changed, and the Psychiatrist's patient labelled with the condition the mob will meet."
+
+Wave 26 is a **legibility-and-payoff** pass: one rule changes — the Imperator's arena favour now prices the *Ludi Cursus* winning purse — and three cards begin printing numbers the engine already used. There is **no new save field, no new gate, no new resource and no new protocol**; the practice lock, costs, audit, purse and psych helper are unchanged.
+
+### 1. The Imperator's favour on the *Ludi Cursus* purse
+
+- **Helper.** `src/game/raceEngine.ts` exports **`arenaFavorPrizeMultiplier(favor)`** = **`1 + 0.05 × tier`**, with **`tier = clamp(floor(clamp(finite(favor), −100, 200) / 25), −4, 8)`**. A non-number or non-finite favour reads as `0` (`×1`); a favour outside `−100..200` clamps before the tier is taken. Fractions less than `25` floor to tier `0`, so `24.999` is still neutral while `25` is the first bonus tier; on the negative side `−1` already floors to tier `−1`. **The Libitinarius's Grave** (`imperatorArenaFavor +2`, clamped `−100..200`; §VI) now feeds this multiplier: at favour `24` a Grave reaches `26` and turns the next *Ludi Cursus* win from `×1` to `×1.05`, while at `−27` it reaches `−25` and eases `×0.90` to `×0.95`.
+
+| Favour band (`imperatorArenaFavor`) | Tier | Multiplier | Winning purse |
+| :--- | :---: | :---: | :---: |
+| non-finite (`NaN`, `±Infinity`, non-number) | `0` | `×1` | unchanged |
+| `−100…−76` (below `−100` clamps to `−100`) | `−4` | `×0.80` | `−20%` |
+| `−75…−51` | `−3` | `×0.85` | `−15%` |
+| `−50…−26` | `−2` | `×0.90` | `−10%` |
+| `−25…−1` | `−1` | `×0.95` | `−5%` |
+| `0…24` | `0` | `×1` | none |
+| `25…49` | `1` | `×1.05` | `+5%` |
+| `50…74` | `2` | `×1.10` | `+10%` |
+| `75…99` | `3` | `×1.15` | `+15%` |
+| `100…124` | `4` | `×1.20` | `+20%` |
+| `125…149` | `5` | `×1.25` | `+25%` |
+| `150…174` | `6` | `×1.30` | `+30%` |
+| `175…199` | `7` | `×1.35` | `+35%` |
+| `200` (above `200` clamps to `200`) | `8` | `×1.40` | `+40%` |
+
+- **Winning purse only, before the single `Math.round`.** The multiplier joins the existing win formula inside the same rounding:
+
+```
+prize = playerWon
+  ? Math.round((race.purse + 250 + Math.round(spectacle * 2) + race.wager * 2) × boredomPenalty × (1 + streakBonus) × favorMultiplier)
+  : Math.min(Math.round(spectacle * 2), 59)
+```
+
+The losing payout is **unchanged** and never scaled. The post-race favour gain is also unchanged: `imperatorArenaFavor` becomes `clamp((campaign.imperatorArenaFavor ?? 0) + Math.round(imperatorScore / 10), −100, 200)`. So a win at favour `25` pays `Math.round(basePrize × 1.05)` — the multiplication happens before the round, not after a pre-rounded purse — and the favour gained at the end still follows the old rule (a win at `200` stays at the cap, a win at `−100` with `imperatorScore 150` becomes `−85`).
+- **Messages.** Only a **win** with a non-zero tier appends the favour note; `favorNote = 'The Imperator’s favour ' + (favorTier > 0 ? 'lifts' : 'dims') + ' the purse by ' + Math.abs(favorTier) * 5 + '%.'`. The exact copy is **`The Imperator’s favour lifts the purse by 5%.`** / **`The Imperator’s favour dims the purse by 20%.`** and so on (curly apostrophe, tier magnitude × `5`). `message` becomes `Race won. ${favorNote}` (e.g. `Race won. The Imperator’s favour lifts the purse by 5%.`), and the same note is inserted into **`markusBriefing`** before the Imperator reaction. A neutral winner (`0–24`, or a non-finite favour) keeps exactly **`Race won.`** and no favour phrase in the briefing; a loss keeps **`Race lost.`** and carries no favour phrase at either tier.
+- **What did not change.** Entry fee, wager clamps, odds, purse base, boredom/streak modifiers, spectacle, bets, the losing payout `min(Math.round(spectacle * 2), 59)`, the post-race favour gain and every other race rule in [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md) §VII.2. The rule is pinned by the `race-favor-wave26` parity row and `src/game/arenaDocParity.test.ts`.
+
+### 2. Rooster Farce — the shared purse helper, exposed intel and live preview
+
+The Executioner's Rooster Farce purse is now a single exported helper, **`roosterFarcePurse(intel)`** (`officePractices.ts`): `50 + Math.round(clamp(round(finite(intel, 20)), 0, 100) * 1.1)`. Missing/non-finite intel defaults to `20` (`72 DA`); finite intel is rounded once, clamped `0–100` and then priced (`0 → 50`, `10 → 61`, `20 → 72`, `24.4 → 76`, `24.6 → 78`, `50 → 105`, `99 → 159`, `100 → 160`, `250 → 160`). The protocol branch calls the helper, so the shown preview, the message and the payment cannot drift (§V).
+
+**`OfficePracticeSubjectOption.intel?: number`** is populated on Executioner subjects only: `clamp(Math.round(finite(infoValue, 20)), 0, 100)` — the same clamped intel the detail prints (`war captive · intel N`, plus ` · broken` when broken). When the selected Executioner subject has `intel`, the office card renders **`data-testid="office-executioner-preview"`**:
+
+`Sentence preview · Rooster Farce on {name}: +{roosterFarcePurse(intel)} DA (intel {intel}) · Public Example +4 dominance · Quiet Mercy +4 ethics`
+
+with `+{purse} DA` in a `<strong>`. The preview is display-only: it changes no availability, cost, protocol effect, audit, gate or save.
+
+### 3. Chemist — the dose on the roster
+
+Slave subject detail is **`Health H · <label> · Dose N/2`**, where `N = clamp(Math.floor(finite(s.chemistDoses)), 0, 2)` (`0` when missing, `NaN` or negative; `2` for any stored value at or above `2`; fractional values floored) and `<label>` is the current `psychStateLabel`. Examples: `Health 80 · Steady — no arena effect · Dose 0/2`, `Health 61 · Serene — +8 shield · Dose 1/2`, `Health 90 · Feral — +15% attack (min +2), −10% max HP · Dose 2/2` — the suffix reads `Dose 0/2`, `Dose 1/2` or `Dose 2/2` after clamping. **Prisoners are unchanged** — `War captive · <psych label>`, with no dose suffix, because a prisoner is never given a draught. The suffix is display-only; dosing rules, the two-dose cap and the detail of every other office are unchanged.
+
+### 4. Psychiatrist — the arena calling's selector prints the condition
+
+In `arenaCallingSpectacleSubjects`, the **Psychiatrist** Ludi Asyli detail is **`psyche P · <psychStateLabel>`** where the label is `psychStateLabel(stateOf(campaign, p.id))` — both exported from `officePractices.ts` (`stateOf` is the Wave 26 export of the psych-state resolver). `stateOf` reads the **effective** arena state: the slave with that id wins; for an **enslaved** inmate it follows the **`slave_asylum_<id>`** twin when that twin carries a `psychState` (the condition `enslaveInmate` moved there and cleared to `steady` on the inmate record), falling back to the inmate's own field; absent/invalid states read `steady`. So an enslaved inmate whose raw record says `steady` but whose twin slave is `feral` prints `psyche 12 · Feral — +15% attack (min +2), −10% max HP`, not `Steady`. Other examples: `psyche 70 · Steady — no arena effect`, `psyche 42 · Serene — +8 shield`. The **Libitinarius** list shares the asylum roster and order but keeps the bare **`psyche P`**. Eligibility, roster order, enslaved inclusion, selection, spectacle subject fallback, launches, boon, purse and saves are unchanged — see [`docs/arena-callings.md`](arena-callings.md) §II.2 and the `arena-callings-wave26-psych-state` parity row.
+
+### 5. Cross-links and verification
+
+The full *Ludi Cursus* rules and worked favour cases live in [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md) §VII.2; the calling selector rules live in [`docs/arena-callings.md`](arena-callings.md) §II.2; the gameplay reference [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md) carries the Wave 26 summary and links back here; the master directory [`DOCUMENTATION.md`](../DOCUMENTATION.md) lists the same tuple. Unit coverage: `src/game/wave26FinePrint.test.ts` (tier table, win-only rounding, messages, helper edges, intel/dose/selector details), plus the `race-favor-wave26`, `office-practica-wave26-fineprint`, `arena-callings-wave26-psych-state` and `wave-26-cross-links` parity rows in `src/game/docParityRegistry.test.ts` and the *Ludi Cursus* pin in `src/game/arenaDocParity.test.ts`.
+
+---
+
+## XV. Archival Provenance & Cross-References
 
 | Concern | Source File |
 | :--- | :--- |
@@ -507,6 +588,10 @@ The strip draws `aetherPips` spans — **`15` pips** at capacity `300`, **`25` p
 | Panel, accordion, art banners, crests, audit strip, purse copy/chips, audit chips, testids, psych legend & Wave 24 Libitinarius aether pips | `src/components/OfficePracticesPanel.tsx` |
 | Full-width arena-tab mount & callback prop; Wave 24 care-cycle button hook | `src/components/PolityView.tsx` |
 | Wave 24 Aether Coil `infoYield` (`2.0`), payouts and gate | `src/game/tortureEngine.ts` (`TORTURE_TECHNIQUES`, `interrogatePrisoner`) |
+| Wave 26 *Ludi Cursus* favour multiplier (`arenaFavorPrizeMultiplier`, tiers, win-only rounding, `lifts`/`dims` messages) | `src/game/raceEngine.ts` (`arenaFavorTier`, `resolveRace`) |
+| Wave 26 `roosterFarcePurse(intel)`, Executioner `intel` options and Chemist ` · Dose N/2` detail | `src/game/officePractices.ts` (`roosterFarcePurse`, `subjectOptions`, `performOfficePractice`) |
+| Wave 26 `office-executioner-preview` live Rooster Farce sentence | `src/components/OfficePracticesPanel.tsx` |
+| Wave 26 Psychiatrist spectacle detail (`psyche P · psychStateLabel(stateOf(campaign, p.id))`, effective state incl. the `slave_asylum_<id>` twin) vs Libitinarius bare `psyche P` | `src/game/arenaCallings.ts` (`arenaCallingSpectacleSubjects`), `src/game/officePractices.ts` (`stateOf`) |
 | Practice callback, toast & arena psychology hooks (both launches, before rank boons) | `src/App.tsx` (`performOfficePracticeAction`, `launchSpectatorBout`, `launchOwnFighterBout`) |
 | Five 3D office pavilions, `entity_office_<id>`, landmark `offices`, chips & dossiers, dossier crest | `src/components/ImperiumWorld3DView.tsx` (`OFFICE_WORLD_META`, `LANDMARK_CAMERAS.offices`) |
 | Animated office sigils (`officeAnimations`, glyph pivot, holo torus ring, loop 1b, reduced-motion scaling) | `src/components/ImperiumWorld3DView.tsx` (§5b + animation loop 1b) |
@@ -516,6 +601,6 @@ The strip draws `aetherPips` spans — **`15` pips** at capacity `300`, **`25` p
 | Eugenics programme, phrenology & gene-vats | `src/game/eugenicsGeneticsEngine.ts`, [`docs/eugenics-doctrine.md`](eugenics-doctrine.md) |
 | Undertaker rites & asylum operations | `src/game/undertakerEngine.ts`, [`docs/family-relationships.md`](family-relationships.md) §VII–§VIII |
 | New office art (6 files) & plate catalogue | `src/assets/images/office_*.jpg`, `src/game/data.ts`, `src/game/artworkCatalog.ts`, [`docs/artwork-gallery.md`](artwork-gallery.md) |
-| Unit verification suites | `src/game/officePractices.test.ts`, `src/game/wave22Balance.test.ts`, `src/game/eugenicsGeneticsEngine.test.ts`, `src/game/officePracticesUi.test.ts`, `src/game/world3dOfficesUi.test.ts`, `src/game/benevolenceEngine.test.ts`, `src/game/tortureEngine.test.ts`, `src/game/wave24CareClarityUi.test.ts`, `src/game/docParityRegistry.test.ts`, `src/game/arenaDocParity.test.ts` |
+| Unit verification suites | `src/game/officePractices.test.ts`, `src/game/wave22Balance.test.ts`, `src/game/eugenicsGeneticsEngine.test.ts`, `src/game/officePracticesUi.test.ts`, `src/game/world3dOfficesUi.test.ts`, `src/game/benevolenceEngine.test.ts`, `src/game/tortureEngine.test.ts`, `src/game/wave24CareClarityUi.test.ts`, `src/game/wave26FinePrint.test.ts`, `src/game/docParityRegistry.test.ts`, `src/game/arenaDocParity.test.ts` |
 
 - See also: [`docs/arena-callings.md`](arena-callings.md), [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/family-relationships.md`](family-relationships.md), [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/servitude-and-the-slaver.md`](servitude-and-the-slaver.md), [`docs/artwork-gallery.md`](artwork-gallery.md)

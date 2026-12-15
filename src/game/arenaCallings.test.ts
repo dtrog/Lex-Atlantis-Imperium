@@ -929,10 +929,19 @@ test('spectacle subject lists follow each launcher’s default precedence and re
     ['calm', 'low'],
     'asylum spectacles keep roster order, not lowest-psyche first'
   );
-  assert.equal(arenaCallingSpectacleSubjects(base, 'psychiatrist')[0].detail, 'psyche 70');
+  assert.equal(
+    arenaCallingSpectacleSubjects(base, 'psychiatrist')[0].detail,
+    'psyche 70 · Steady — no arena effect',
+    'psychiatrist shows the inmate’s psych state beside psyche'
+  );
   assert.deepEqual(
     arenaCallingSpectacleSubjects(base, 'libitinarius').map((o) => o.id),
     ['calm', 'low']
+  );
+  assert.deepEqual(
+    arenaCallingSpectacleSubjects(base, 'libitinarius').map((o) => o.detail),
+    ['psyche 70', 'psyche 12'],
+    'libitinarius keeps the bare psyche reading'
   );
   assert.deepEqual(
     arenaCallingSpectacleSubjects(base, 'executioner').map((o) => [o.id, o.detail]),

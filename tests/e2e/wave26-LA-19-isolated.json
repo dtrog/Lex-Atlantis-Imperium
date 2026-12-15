@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-12-15T12:03:19.514Z",
+  "swiftshader": true,
+  "totalDurationMs": 28845,
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-19",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 16/18: Psychiatrist Conditioning on the chosen of two inmates autosaves −10 DA, psyche 42→37, unchanged criminal record, feral state, an advisory FLAGGED Chancery audit that leaves markusDispleasure at 20 and lastCycle.psychiatrist === cycle; the Psychiatrist calling stages the Ludi Asyli with that inmate and autosaves ally_bout_<inmate> at attack 11 (base 9 + max(2, round(15%))), maxHp/hp 31 (34 − round(10%)) while enemies stay 30/30/44 HP and attack 13, spectatorBout.fighter.id === inmate, and Psychiatrist standing 12 / 1 spectacle",
+      "status": "passed",
+      "durationMs": 26727,
+      "error": null
+    }
+  ]
+}

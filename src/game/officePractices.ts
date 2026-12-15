@@ -56,6 +56,8 @@ export interface OfficePracticeSubjectOption {
   id: string;
   name: string;
   detail: string;
+  /** Wave 26 — clamped prisoner intel (0–100) for Executioner subjects. */
+  intel?: number;
 }
 
 export interface OfficePracticeProtocolOption {
@@ -339,6 +341,16 @@ function clamp(value: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, value));
 }
 
+/**
+ * Wave 26 — the Executioner's live Rooster Farce purse: 50 DA plus 110% of
+ * the captive's intel, with intel rounded and clamped to 0–100 (missing or
+ * non-finite intel defaults to 20).
+ */
+export function roosterFarcePurse(intel: number): number {
+  const safeIntel = clamp(Math.round(finite(intel, 20)), 0, 100);
+  return 50 + Math.round(safeIntel * 1.1);
+}
+
 function clampCounter(value: unknown, lo: number, hi: number): number {
   return clamp(finite(value), lo, hi);
 }
@@ -370,7 +382,7 @@ export function chanceryChoiceProtocolId(officeId: OfficePracticeId, cycle: numb
   return protocols[Math.floor(Math.max(0, finite(cycle))) % protocols.length].id;
 }
 
-function stateOf(campaign: CampaignState, id: string): PsychState {
+export function stateOf(campaign: CampaignState, id: string): PsychState {
   const slave = (campaign.slaves ?? []).find((s) => s && s.id === id);
   if (slave) return psychStateOf(slave.psychState);
   const inmate = (campaign.asylumInmates ?? []).find((i) => i && i.id === id);
@@ -411,7 +423,7 @@ function subjectOptions(campaign: CampaignState, id: OfficePracticeId): OfficePr
       .map((s) => ({
         id: s.id,
         name: s.name || 'Unnamed slave',
-        detail: `Health ${Math.floor(finite(s.health))} · ${psychStateLabel(s.psychState)}`,
+        detail: `Health ${Math.floor(finite(s.health))} · ${psychStateLabel(s.psychState)} · Dose ${clamp(Math.floor(finite(s.chemistDoses)), 0, 2)}/2`,
       }));
     const prisoners = (campaign.prisoners ?? []).map((p) => ({
       id: p.id,
@@ -430,13 +442,15 @@ function subjectOptions(campaign: CampaignState, id: OfficePracticeId): OfficePr
       }));
   }
   if (id === 'executioner') {
-    return (campaign.prisoners ?? []).map((p) => ({
-      id: p.id,
-      name: p.name || 'Unnamed prisoner',
-      detail: `war captive · intel ${clamp(Math.round(finite(p.infoValue, 20)), 0, 100)}${
-        p.broken ? ' · broken' : ''
-      }`,
-    }));
+    return (campaign.prisoners ?? []).map((p) => {
+      const intel = clamp(Math.round(finite(p.infoValue, 20)), 0, 100);
+      return {
+        id: p.id,
+        name: p.name || 'Unnamed prisoner',
+        detail: `war captive · intel ${intel}${p.broken ? ' · broken' : ''}`,
+        intel,
+      };
+    });
   }
   return (campaign.remains ?? []).map((r) => {
     const cause = typeof r.cause === 'string' && r.cause.trim() ? r.cause.trim() : 'cause unknown';
@@ -777,7 +791,7 @@ export function performOfficePractice(
       });
       message = `The Executioner makes a public example of ${prisoner.name}: dominance +4, imperial suspicion −3, tyranny +2, ethical score −4, origin stability −2. An execution deed and a body for the marble remain. The prisoner is gone.`;
     } else if (protocolId === 'rooster_farce') {
-      const purse = 50 + Math.round(intel * 1.1);
+      const purse = roosterFarcePurse(intel);
       next = {
         ...next,
         dominance: clamp(clampCounter(next.dominance, 0, 100) + 1, 0, 100),

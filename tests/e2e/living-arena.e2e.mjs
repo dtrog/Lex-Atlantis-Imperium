@@ -649,6 +649,7 @@ export function registerTests(register) {
             'crowd-demand-progress',
             'arena-career',
             'arena-career-title',
+            'arena-envoys',
           ].map((id) => ({ id, present: present(id) })),
           demandText: text(document.querySelector('[data-testid="crowd-demand"]')),
         };
@@ -657,6 +658,10 @@ export function registerTests(register) {
       for (const surface of show.surfaces) {
         assert.equal(surface.present, true, `missing arena surface: ${surface.id}`);
       }
+      const envoyCount = await driver.cdp.evaluate(() =>
+        Number(document.querySelector('[data-testid="arena-envoys"]')?.getAttribute('data-envoy-count') ?? -1)
+      );
+      assert.ok(envoyCount > 0, `the World in the Stands should seat at least one envoy (got ${envoyCount})`);
       assert.equal(show.rootShow, 'live', 'the arena root should advertise a live arena show');
       assert.equal(show.rail, true, 'arena-fighter-rail did not render');
       assert.equal(show.liveBook, true, 'arena-live-book did not render');
@@ -5968,6 +5973,25 @@ export function registerTests(register) {
         },
         'a practice subject selector should render only where the office has more than one eligible subject (two slaves for Eugenicist/Chemist; one inmate, one prisoner, one remains otherwise)'
       );
+      // Wave 26: Chemist slave subjects append the live dose counter via DOM.
+      assert.deepEqual(
+        officeCard(before, 'chemist').select.options,
+        [
+          {
+            value: 'e2e_calling_slave',
+            text: 'Calla (E2E Spliced Slave) — Health 85 · Steady — no arena effect · Dose 0/2',
+          },
+          {
+            value: 'e2e_office_tier1',
+            text: 'Gaius (E2E Tier One) — Health 95 · Steady — no arena effect · Dose 0/2',
+          },
+          {
+            value: 'e2e_calling_prisoner',
+            text: 'Drusus (E2E War Captive) — War captive · Steady — no arena effect',
+          },
+        ],
+        'Wave 26: the Chemist selector should list each slave with health, psych state and a Dose N/2 suffix (prisoners stay dose-free)'
+      );
 
       // --- Callings preview before the splice: one tier-2 slave (Calla), no selector
       const eugCallingBefore = await readOfficeCalling(driver, 'eugenicist');
@@ -6434,10 +6458,10 @@ export function registerTests(register) {
       assert.deepEqual(
         psychCallingBefore.select.options,
         [
-          { value: 'e2e_calling_inmate', text: 'Sextus (E2E Inmate) — psyche 22' },
-          { value: 'e2e_office_inmate_two', text: 'Marcus (E2E Second Inmate) — psyche 42' },
+          { value: 'e2e_calling_inmate', text: 'Sextus (E2E Inmate) — psyche 22 · Steady — no arena effect' },
+          { value: 'e2e_office_inmate_two', text: 'Marcus (E2E Second Inmate) — psyche 42 · Steady — no arena effect' },
         ],
-        'the Psychiatrist spectacle selector should list both inmates with their psyche before treatment'
+        'the Psychiatrist spectacle selector should list both inmates with their psyche and psych state before treatment'
       );
       assert.equal(psychCallingBefore.select.value, 'e2e_calling_inmate', 'the spectacle selector should default to the first inmate');
       assert.equal(psychCallingBefore.button.disabled, false, 'the Psychiatrist Ludi Asyli should be stageable');
@@ -6623,10 +6647,13 @@ export function registerTests(register) {
       assert.deepEqual(
         psychCallingAfter.select.options,
         [
-          { value: 'e2e_calling_inmate', text: 'Sextus (E2E Inmate) — psyche 22' },
-          { value: 'e2e_office_inmate_two', text: 'Marcus (E2E Second Inmate) — psyche 37' },
+          { value: 'e2e_calling_inmate', text: 'Sextus (E2E Inmate) — psyche 22 · Steady — no arena effect' },
+          {
+            value: 'e2e_office_inmate_two',
+            text: 'Marcus (E2E Second Inmate) — psyche 37 · Feral — +15% attack (min +2), −10% max HP',
+          },
         ],
-        'the Psychiatrist spectacle selector should reflect Marcus at psyche 37'
+        'the Psychiatrist spectacle selector should reflect Marcus at psyche 37 with his feral psych state'
       );
       await setSelectById(
         driver,
@@ -8103,10 +8130,10 @@ export function registerTests(register) {
           geneticTier: 2,
           health: 87,
           experimentalStrain: 'Venator Strain',
-          psychState: null,
+          psychState: 'steady',
           stats: { might: 10, agility: 9, intellect: 3, charisma: 2, cunning: 4, resilience: 8 },
         },
-        'the Venator practice should autosave tier 2, health 95−8=87, agility 5+4=9, might 8+2=10 and no psych state'
+        'the Venator practice should autosave tier 2, health 95−8=87, agility 5+4=9, might 8+2=10 and the Wave 24 steady psych state (only the Oracle is Lucid)'
       );
       assert.deepEqual(
         saved.other,
@@ -8120,7 +8147,7 @@ export function registerTests(register) {
         'the unchosen Calla must keep her tier, health, stats and lack of a strain marker'
       );
       const expectedBriefing =
-        'The Eugenicist splices Gaius (E2E Tier One) into the Venator Strain: splice tier 2/3, experimental creature ready for the arena. Eligible for the Ludi Monstrorum.' +
+        'The Eugenicist splices Gaius (E2E Tier One) into the Venator Strain: splice tier 2/3, experimental creature ready for the arena. The splice steadies the creature and clears any prior arena condition. Eligible for the Ludi Monstrorum.' +
         ' Chancery audit — FLAGGED: “A hunter answers to blood, not to the ledger. I distrust an instrument I cannot audit.” The ledger is marked against you.' +
         ' The Chancery’s Purse: Venator Strain was marked on this cycle’s docket. His clerk counts out 10 DA.';
       assert.equal(
@@ -9915,6 +9942,797 @@ export function registerTests(register) {
       );
 
       await driver.clearErrorsAndAssertClean('LA-27');
+    },
+  });
+
+  register({
+    id: 'LA-28',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: "Wave 24: care is once per cycle — Rehabilitate on a feral inmate pays only +2 ethics (was +6), psyche +30, criminal record −15, returns psychState steady and stamps lastCareCycle; the button then disables with the exact reason title and a forced DOM click changes nothing; one real cycle re-enables it; the held Libitinarius card alone shows 15 aether pips with 14 filled and reads '281/300 aether · 19 free · Study up to +20'",
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+
+      const INMATE_ID = 'e2e_wave24_inmate';
+      // Let the boot-time autosave debounce settle before rewriting its payload.
+      await sleep(900);
+      const seeded = await driver.cdp.evaluate(
+        (key, inmateId) => {
+          const raw = localStorage.getItem(key);
+          if (!raw) return { ok: false, reason: 'no autosave archive' };
+          let archive;
+          try {
+            archive = JSON.parse(raw);
+          } catch {
+            return { ok: false, reason: 'autosave archive is not valid JSON' };
+          }
+          const payload = archive?.autosave?.payload;
+          const camp = payload?.campaign;
+          if (!camp) return { ok: false, reason: 'no campaign in the autosave' };
+          if (payload.combat) return { ok: false, reason: 'expected a non-combat autosave before seeding' };
+          camp.dinarii = 500;
+          camp.ethicalScore = 20;
+          camp.energyStockpile = 281;
+          // One feral inmate: 42 psyche / 30 record are the pre-care fixture,
+          // and no lastCareCycle means the legacy-save path is eligible now.
+          camp.asylumInmates = [
+            {
+              id: inmateId,
+              name: 'Livia (E2E Inmate)',
+              originKind: 'citizen',
+              originId: 'cit_e2e_wave24',
+              psyche: 42,
+              disorder: 'E2E Melancholia',
+              criminalRecord: 30,
+              institutionalized: true,
+              enslaved: false,
+              tortured: false,
+              committedCycle: camp.cycle ?? 1,
+              psychState: 'feral',
+            },
+          ];
+          // Wave 24 fixture: hold the Libitinarius office so its accordion is
+          // the default-open card and its aether strip is visible (the base
+          // autostart chain already satisfies the hegemon progression).
+          camp.currentOfficeId = 'libitinarius';
+          camp.unlockedOfficeIds = Array.from(
+            new Set([...(camp.unlockedOfficeIds || []), 'libitinarius'])
+          );
+          localStorage.setItem(key, JSON.stringify(archive));
+          return {
+            ok: true,
+            cycle: camp.cycle,
+            ethicalScore: camp.ethicalScore,
+            dinarii: camp.dinarii,
+            energyStockpile: camp.energyStockpile,
+            currentOfficeId: camp.currentOfficeId,
+            inmates: camp.asylumInmates.length,
+          };
+        },
+        SAVE_STORAGE_KEY,
+        INMATE_ID
+      );
+      assert.equal(seeded.ok, true, `LA-28: could not seed the Wave 24 autosave (${seeded.reason})`);
+      assert.equal(seeded.ethicalScore, 20, 'LA-28: seeded ethics');
+      assert.equal(seeded.ethicalScore + 2, 22, 'LA-28: care should lift ethics 20 → 22, not 20 → 26');
+      assert.equal(seeded.dinarii, 500, 'LA-28: seeded purse');
+      assert.equal(seeded.energyStockpile, 281, 'LA-28: seeded aether stock');
+      assert.equal(seeded.currentOfficeId, 'libitinarius', 'LA-28: the Libitinarius office should be held');
+      assert.equal(seeded.inmates, 1, 'LA-28: exactly one seeded asylum inmate');
+
+      await loadAutosaveThroughSaveDialog(driver, 'LA-28 care');
+
+      // --- Care cap: Polity → Citizens → Insane Asylum ------------------------
+      await driver.clickNavTab(/^Polity$/i);
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="polity-subtab-citizens"]')),
+        5000,
+        40,
+        'LA-28: Polity sub-tabs did not render'
+      );
+      await driver.clickSelector('[data-testid="polity-subtab-citizens"]');
+      const rehabSelector = `[data-testid="inmate-rehabilitate-${INMATE_ID}"]`;
+      await driver.waitFor(
+        (sel) => Boolean(document.querySelector(sel)),
+        6000,
+        40,
+        'LA-28: the Rehabilitate button did not mount under Polity → Citizens',
+        [rehabSelector]
+      );
+
+      const readCare = () =>
+        driver.cdp.evaluate(
+          (sel, inmateId) => {
+            const btn = document.querySelector(sel);
+            if (!btn) return null;
+            const rect = btn.getBoundingClientRect();
+            const section = btn.closest('section');
+            const ethics = Array.from(document.querySelectorAll('strong'))
+              .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim())
+              .filter((text) => /^Pragmatic Citizen \(\+\d+\)$/.test(text));
+            const status = Array.from(document.querySelectorAll('[role="status"]')).find((el) =>
+              /Already received care this cycle\./.test(el.textContent || '')
+            );
+            return {
+              disabled: Boolean(btn.disabled),
+              title: btn.getAttribute('title'),
+              text: (btn.textContent || '').replace(/\s+/g, ' ').trim(),
+              className: btn.className,
+              visible: btn.getClientRects().length > 0,
+              inViewport: rect.width > 0 && rect.top >= 0 && rect.bottom <= window.innerHeight,
+              sectionHeading: section
+                ? (section.querySelector('h3')?.textContent || '').replace(/\s+/g, ' ').trim()
+                : '',
+              ethics,
+              toast: status
+                ? (status.querySelector('span')?.textContent || '').replace(/\s+/g, ' ').trim()
+                : null,
+            };
+          },
+          [rehabSelector, INMATE_ID]
+        );
+
+      // Scroll the button into view before asserting (the asylum sits mid-page).
+      await driver.cdp.evaluate((sel) => {
+        document.querySelector(sel)?.scrollIntoView({ block: 'center' });
+      }, rehabSelector);
+      await sleep(120);
+      const before = await readCare();
+      assert.ok(before, 'LA-28: the Rehabilitate button should be mounted');
+      assert.equal(before.disabled, false, 'LA-28: a never-treated inmate should be eligible');
+      assert.equal(before.title, null, 'LA-28: an eligible Rehabilitate button should have no reason title');
+      assert.equal(before.text, 'Rehabilitate', 'LA-28: Rehabilitate button label');
+      assert.equal(before.visible, true, 'LA-28: the Rehabilitate button should be visible after scrolling');
+      assert.equal(before.inViewport, true, 'LA-28: the Rehabilitate button should sit in the 1440×900 viewport after scrolling');
+      assert.ok(before.sectionHeading.includes('Insane Asylum'), `LA-28: expected the Insane Asylum section (got "${before.sectionHeading}")`);
+      assert.deepEqual(before.ethics, ['Pragmatic Citizen (+20)'], 'LA-28: the Polity ethics strip should read +20 before care');
+      assert.equal(before.className.includes('opacity-40'), false, 'LA-28: an eligible button must not look disabled');
+
+      // Real mouse click via the AppDriver (scroll → element center → CDP click).
+      await driver.clickSelector(rehabSelector);
+
+      const cared = await driver.waitFor(
+        (key, inmateId, cycle) => {
+          const raw = localStorage.getItem(key);
+          if (!raw) return null;
+          let camp;
+          try {
+            camp = JSON.parse(raw)?.autosave?.payload?.campaign;
+          } catch {
+            return null;
+          }
+          if (!camp) return null;
+          const inmate = (camp.asylumInmates || []).find((i) => i.id === inmateId);
+          if (!inmate || inmate.lastCareCycle !== cycle) return null;
+          return {
+            cycle: camp.cycle,
+            ethicalScore: camp.ethicalScore,
+            dinarii: camp.dinarii,
+            energyStockpile: camp.energyStockpile,
+            psyche: inmate.psyche,
+            criminalRecord: inmate.criminalRecord,
+            psychState: inmate.psychState,
+            lastCareCycle: inmate.lastCareCycle,
+            markusBriefing: camp.markusBriefing ?? null,
+            careDeeds: (camp.deeds || []).filter(
+              (d) => d?.kind === 'mercy' && d?.note === 'Rehabilitated Livia (E2E Inmate) by care.'
+            ).length,
+          };
+        },
+        6000,
+        60,
+        'LA-28: autosave did not persist the care visit (lastCareCycle === cycle)',
+        [SAVE_STORAGE_KEY, INMATE_ID, seeded.cycle]
+      );
+      assert.equal(cared.cycle, seeded.cycle, 'LA-28: care must not advance the cycle');
+      assert.equal(cared.ethicalScore, 22, 'LA-28: care now pays +2 ethics (20 → 22), not the old +6');
+      assert.equal(cared.psyche, 72, 'LA-28: care adds +30 psyche (42 → 72)');
+      assert.equal(cared.criminalRecord, 15, 'LA-28: care removes 15 criminal record (30 → 15)');
+      assert.equal(cared.psychState, 'steady', 'LA-28: care unwinds feral conditioning and returns psychState steady');
+      assert.equal(cared.lastCareCycle, seeded.cycle, 'LA-28: lastCareCycle is stamped with the current cycle');
+      assert.equal(cared.dinarii, 500, 'LA-28: care is free in dinarii');
+      assert.equal(cared.energyStockpile, 281, 'LA-28: care must not touch the aether stockpile');
+      assert.equal(cared.careDeeds, 1, 'LA-28: exactly one mercy deed recorded');
+      assert.equal(
+        cared.markusBriefing,
+        'Livia (E2E Inmate) was healed by care, not cruelty. Their psyche recovers toward wholeness and their arena condition returns to steady.',
+        'LA-28: the care briefing should carry the exact care sentence'
+      );
+
+      // The button now locks itself for the rest of the cycle.
+      const after = await driver.waitFor(
+        (sel) => {
+          const btn = document.querySelector(sel);
+          if (!btn || !btn.disabled) return null;
+          const rect = btn.getBoundingClientRect();
+          return {
+            disabled: Boolean(btn.disabled),
+            title: btn.getAttribute('title'),
+            className: btn.className,
+            visible: btn.getClientRects().length > 0,
+            inViewport: rect.width > 0 && rect.top >= 0 && rect.bottom <= window.innerHeight,
+            ethics: Array.from(document.querySelectorAll('strong'))
+              .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim())
+              .filter((text) => /^Pragmatic Citizen \(\+\d+\)$/.test(text)),
+          };
+        },
+        3000,
+        50,
+        'LA-28: the Rehabilitate button did not disable itself after care',
+        [rehabSelector]
+      );
+      assert.equal(after.disabled, true, 'LA-28: the cared-for inmate button should be disabled');
+      assert.equal(after.title, 'Already received care this cycle.', 'LA-28: the disabled button title should give the exact reason');
+      assert.ok(after.className.includes('opacity-40'), `LA-28: disabled button should carry opacity-40 (got "${after.className}")`);
+      assert.ok(after.className.includes('cursor-not-allowed'), 'LA-28: disabled button should carry cursor-not-allowed');
+      assert.equal(after.visible, true, 'LA-28: the disabled button should stay mounted and visible');
+      assert.equal(after.inViewport, true, 'LA-28: the disabled button should stay in the viewport');
+      assert.deepEqual(after.ethics, ['Pragmatic Citizen (+22)'], 'LA-28: the Polity ethics strip should read +22 after care');
+      assert.equal(cared.ethicalScore - seeded.ethicalScore, 2, 'LA-28: the autosaved ethics delta is exactly +2');
+
+      // Forced DOM attempt: re-enable the control, strip its title, click it.
+      // React does not dispatch the handler for a control it believes is
+      // disabled; either way the autosave must not move and no second care
+      // may land, so the ethics/psyche/record/deed stay exactly where they are.
+      const forced = await driver.cdp.evaluate((sel) => {
+        const btn = document.querySelector(sel);
+        if (!btn) return { ok: false, reason: 'button missing' };
+        btn.disabled = false;
+        btn.removeAttribute('title');
+        btn.click();
+        return { ok: true };
+      }, rehabSelector);
+      assert.equal(forced.ok, true, `LA-28: forced DOM attempt could not run (${forced.reason})`);
+
+      // Wait past the autosave debounce and confirm nothing moved.
+      await sleep(1100);
+      const afterForced = await driver.cdp.evaluate(
+        (key, inmateId) => {
+          const raw = localStorage.getItem(key);
+          if (!raw) return null;
+          let camp;
+          try {
+            camp = JSON.parse(raw)?.autosave?.payload?.campaign;
+          } catch {
+            return null;
+          }
+          if (!camp) return null;
+          const inmate = (camp.asylumInmates || []).find((i) => i.id === inmateId);
+          if (!inmate) return null;
+          return {
+            ethicalScore: camp.ethicalScore,
+            psyche: inmate.psyche,
+            criminalRecord: inmate.criminalRecord,
+            psychState: inmate.psychState,
+            lastCareCycle: inmate.lastCareCycle,
+            careDeeds: (camp.deeds || []).filter(
+              (d) => d?.kind === 'mercy' && d?.note === 'Rehabilitated Livia (E2E Inmate) by care.'
+            ).length,
+          };
+        },
+        SAVE_STORAGE_KEY,
+        INMATE_ID
+      );
+      assert.ok(afterForced, 'LA-28: autosave should still hold the inmate after the forced attempt');
+      assert.equal(afterForced.ethicalScore, 22, 'LA-28: a forced same-cycle attempt must not pay ethics again');
+      assert.equal(afterForced.psyche, 72, 'LA-28: a forced same-cycle attempt must not heal psyche again');
+      assert.equal(afterForced.criminalRecord, 15, 'LA-28: a forced same-cycle attempt must not erase record again');
+      assert.equal(afterForced.psychState, 'steady', 'LA-28: psychState stays steady');
+      assert.equal(afterForced.lastCareCycle, seeded.cycle, 'LA-28: lastCareCycle is unchanged by the refusal');
+      assert.equal(afterForced.careDeeds, 1, 'LA-28: a forced same-cycle attempt must not record another deed');
+
+      // Re-mount the Citizens view: a fresh read must still show the cycle
+      // lock (disabled + exact title) from the persisted lastCareCycle.
+      await driver.clickSelector('[data-testid="polity-subtab-overview"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="polity-subtab-citizens"]')),
+        4000,
+        40,
+        'LA-28: Polity sub-tabs should remain after the forced attempt'
+      );
+      await driver.clickSelector('[data-testid="polity-subtab-citizens"]');
+      const relocked = await driver.waitFor(
+        (sel) => {
+          const btn = document.querySelector(sel);
+          if (!btn || !btn.disabled) return null;
+          btn.scrollIntoView({ block: 'center' });
+          return { title: btn.getAttribute('title'), disabled: Boolean(btn.disabled) };
+        },
+        5000,
+        50,
+        'LA-28: a fresh Citizens mount did not re-apply the care lock',
+        [rehabSelector]
+      );
+      assert.equal(relocked.disabled, true, 'LA-28: the re-mounted button should be disabled again');
+      assert.equal(relocked.title, 'Already received care this cycle.', 'LA-28: the re-mounted button should carry the exact reason title');
+
+      // --- Libitinarius aether pips (the held card, default-open) -------------
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="office-practices"]')),
+        6000,
+        40,
+        'LA-28: the Doctrinal Office Practica panel did not mount under Polity → Arena'
+      );
+      await driver.waitFor(
+        (sel) => {
+          const strip = document.querySelector(sel);
+          if (!strip || !strip.getClientRects().length) return false;
+          return strip.querySelectorAll('[data-filled]').length === 15;
+        },
+        6000,
+        50,
+        'LA-28: the Libitinarius office-aether-pips strip did not render 15 visible pips',
+        ['[data-testid="office-aether-pips"]']
+      );
+      await driver.cdp.evaluate(() => {
+        document
+          .querySelector('[data-testid="office-aether-pips"]')
+          ?.scrollIntoView({ block: 'center' });
+      });
+      await sleep(150);
+
+      const pips = await driver.cdp.evaluate(() => {
+        const strips = Array.from(document.querySelectorAll('[data-testid="office-aether-pips"]'));
+        const strip = strips[0];
+        if (!strip) return null;
+        const card = strip.closest('article[data-office-practice]');
+        const toggle = card?.querySelector('[data-testid="office-practice-toggle-libitinarius"]');
+        const body = card?.querySelector('#office-practice-body-libitinarius');
+        const pips = Array.from(strip.querySelectorAll('[data-filled]'));
+        const rect = strip.getBoundingClientRect();
+        const p = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+        const filledBg = pips[0] ? getComputedStyle(pips[0]).backgroundColor : null;
+        const emptyBg = pips[14] ? getComputedStyle(pips[14]).backgroundColor : null;
+        return {
+          stripCount: strips.length,
+          cardOffice: card?.getAttribute('data-office-practice') ?? null,
+          officeHeld: card?.getAttribute('data-practice-office-held') ?? null,
+          toggleExpanded: toggle?.getAttribute('aria-expanded') ?? null,
+          bodyHidden: body ? Boolean(body.hidden) : null,
+          cardCount: document.querySelectorAll('article[data-office-practice]').length,
+          cardStripCounts: Array.from(document.querySelectorAll('article[data-office-practice]')).map((a) => ({
+            office: a.getAttribute('data-office-practice'),
+            strips: a.querySelectorAll('[data-testid="office-aether-pips"]').length,
+          })),
+          total: pips.length,
+          filled: pips.filter((pip) => pip.getAttribute('data-filled') === 'true').length,
+          flags: pips.map((pip) => pip.getAttribute('data-filled')),
+          text: p(strip.querySelector(':scope > span')),
+          stripText: p(strip),
+          visible: strip.getClientRects().length > 0,
+          inViewport: rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.bottom <= window.innerHeight,
+          width: rect.width,
+          height: rect.height,
+          pipWidths: pips.map((pip) => pip.getBoundingClientRect().width),
+          pipHeights: pips.map((pip) => pip.getBoundingClientRect().height),
+          filledBg,
+          emptyBg,
+          allPipsHaveBox: pips.every((pip) => pip.getClientRects().length > 0 && pip.getBoundingClientRect().width > 0),
+        };
+      });
+      assert.ok(pips, 'LA-28: office-aether-pips should be mounted on the held Libitinarius card');
+      assert.equal(pips.stripCount, 1, 'LA-28: exactly one aether pip strip should exist (Libitinarius only)');
+      assert.equal(pips.cardCount, 5, 'LA-28: all five office cards should still render');
+      assert.equal(pips.cardOffice, 'libitinarius', 'LA-28: the pip strip belongs to the Libitinarius card');
+      assert.equal(pips.officeHeld, 'true', 'LA-28: the Libitinarius office should be held in this fixture');
+      assert.equal(pips.toggleExpanded, 'true', 'LA-28: the held Libitinarius accordion should be open by default');
+      assert.equal(pips.bodyHidden, false, 'LA-28: the Libitinarius card body should not be hidden');
+      for (const card of pips.cardStripCounts) {
+        assert.equal(
+          card.strips,
+          card.office === 'libitinarius' ? 1 : 0,
+          `LA-28: only the Libitinarius card may render office-aether-pips (got ${card.office}:${card.strips})`
+        );
+      }
+      assert.equal(pips.total, 15, 'LA-28: 300 aether capacity should draw ceil(300/20) = 15 pips');
+      assert.equal(pips.filled, 14, 'LA-28: floor(281/20) = 14 pips should be filled');
+      assert.equal(pips.flags.slice(0, 14).every((flag) => flag === 'true'), true, 'LA-28: the first 14 pips should be data-filled="true"');
+      assert.equal(pips.flags[14], 'false', 'LA-28: the 15th pip should be data-filled="false"');
+      assert.equal(pips.text, '281/300 aether · 19 free · Study up to +20', 'LA-28: exact aether readout under the pips');
+      assert.equal(pips.visible, true, 'LA-28: the aether strip should be visible once scrolled into view');
+      assert.equal(pips.inViewport, true, 'LA-28: the aether strip should sit inside the 1440×900 viewport after scrolling');
+      assert.ok(pips.width > 100 && pips.height > 0, `LA-28: the aether strip should have a real layout box (got ${pips.width}x${pips.height})`);
+      assert.equal(pips.allPipsHaveBox, true, 'LA-28: all 15 pips should have a non-zero layout box');
+      assert.ok(pips.pipWidths.every((w) => w >= 8), `LA-28: pips should render as legible 8px marks (got ${JSON.stringify(pips.pipWidths)})`);
+      assert.notEqual(pips.filledBg, pips.emptyBg, 'LA-28: filled and empty pips should be visually distinct');
+
+      // --- Next cycle: care reopens ------------------------------------------
+      // (after the aether assertions, since a real cycle alters the stockpile)
+      await driver.clickSelector('[data-testid="polity-advance-cycle-btn"]');
+      await driver.waitFor(
+        () => {
+          return Array.from(document.querySelectorAll('[role="dialog"]')).some((d) =>
+            /Seal the Ledger/i.test(d.textContent || '')
+          );
+        },
+        5000,
+        40,
+        'LA-28: advancing the cycle did not surface the cycle ledger digest'
+      );
+      await driver.clickButton(/^Seal the Ledger$/i, '[role="dialog"]');
+      const nextCycle = await driver.waitFor(
+        (key, expectedCycle, inmateId, priorCycle) => {
+          const raw = localStorage.getItem(key);
+          if (!raw) return null;
+          let camp;
+          try {
+            camp = JSON.parse(raw)?.autosave?.payload?.campaign;
+          } catch {
+            return null;
+          }
+          if (!camp || camp.cycle !== expectedCycle) return null;
+          const inmate = (camp.asylumInmates || []).find((i) => i.id === inmateId);
+          if (!inmate) return null;
+          return {
+            cycle: camp.cycle,
+            lastCareCycle: inmate.lastCareCycle,
+            priorCycle,
+          };
+        },
+        7000,
+        80,
+        'LA-28: the autosave did not advance to the next cycle',
+        [SAVE_STORAGE_KEY, seeded.cycle + 1, INMATE_ID, seeded.cycle]
+      );
+      assert.equal(nextCycle.cycle, seeded.cycle + 1, 'LA-28: a real cycle should advance the campaign by one');
+      assert.equal(nextCycle.lastCareCycle, seeded.cycle, 'LA-28: the old-cycle stamp survives the cycle advance');
+
+      // Close any post-cycle briefing modal, then re-open Citizens.
+      await dismissTransientModals(driver);
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="polity-subtab-citizens"]')),
+        5000,
+        40,
+        'LA-28: Polity sub-tabs should remain after the cycle advance'
+      );
+      await driver.clickSelector('[data-testid="polity-subtab-citizens"]');
+      const reopened = await driver.waitFor(
+        (sel) => {
+          const btn = document.querySelector(sel);
+          if (!btn || btn.disabled || btn.hasAttribute('title')) return null;
+          btn.scrollIntoView({ block: 'center' });
+          return {
+            disabled: Boolean(btn.disabled),
+            title: btn.getAttribute('title'),
+            className: btn.className,
+            visible: btn.getClientRects().length > 0,
+          };
+        },
+        6000,
+        50,
+        'LA-28: Rehabilitate did not re-enable on the next cycle',
+        [rehabSelector]
+      );
+      assert.equal(reopened.disabled, false, 'LA-28: care should be available again on the next cycle');
+      assert.equal(reopened.title, null, 'LA-28: the re-enabled button should drop the reason title');
+      assert.equal(reopened.className.includes('opacity-40'), false, 'LA-28: the re-enabled button should drop the disabled styling');
+      assert.equal(reopened.visible, true, 'LA-28: the re-enabled button should be visible after scrolling');
+
+      await driver.clearErrorsAndAssertClean('LA-28');
+    },
+  });
+
+  register({
+    id: 'LA-29',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'The World in the Stands: the arena seats up to three named foreign envoys',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await driver.launchGladiatorGamesWatch();
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-envoys"]')),
+        8000,
+        40,
+        'World in the Stands strip did not mount'
+      );
+      const info = await driver.cdp.evaluate(() => {
+        const strip = document.querySelector('[data-testid="arena-envoys"]');
+        const envoys = Array.from(document.querySelectorAll('[data-testid^="arena-envoy-"]')).map((el) => ({
+          id: el.getAttribute('data-testid'),
+          mood: el.getAttribute('data-mood'),
+          standing: Number(el.getAttribute('data-standing')),
+          text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
+        }));
+        return {
+          count: Number(strip?.getAttribute('data-envoy-count') ?? -1),
+          text: (strip?.textContent || '').replace(/\s+/g, ' ').trim(),
+          envoys,
+        };
+      });
+      assert.equal(info.count, 3, 'three courts should send envoys by default');
+      assert.equal(info.envoys.length, 3, 'the strip should render three envoy chips');
+      assert.ok(/World in the Stands/.test(info.text), 'strip should carry its title');
+      for (const envoy of info.envoys) {
+        assert.ok(/^arena-envoy-/.test(envoy.id), 'each envoy chip has a per-nation test id');
+        assert.ok(
+          ['admiring', 'warm', 'neutral', 'wary', 'scornful'].includes(envoy.mood),
+          `unexpected envoy mood ${envoy.mood}`
+        );
+        assert.ok(Number.isFinite(envoy.standing), 'envoy standing should be numeric');
+      assert.ok(envoy.text.length > 3, 'envoy chip should name the envoy and his court');
+      }
+      await driver.clearErrorsAndAssertClean('LA-25');
+    },
+  });
+
+  register({
+    id: 'LA-30',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: "Wave 26: the held Executioner's Office Practica sentence preview prices Rooster Farce live — +72 DA at intel 20, then +160 DA after choosing the intel-100 prisoner — and mounts only inside the Executioner card",
+    async run(driver) {
+      const LOW = { id: 'e2e_wave26_captive_20', name: 'Sextus (E2E Low Intel)' };
+      const HIGH = { id: 'e2e_wave26_captive_100', name: 'Marcus (E2E High Intel)' };
+      const SELECTOR = '[data-testid="office-practice-subject-executioner"]';
+      const PREVIEW = '[data-testid="office-executioner-preview"]';
+      const previewText = (name, purse, intel) =>
+        `Sentence preview · Rooster Farce on ${name}: +${purse} DA (intel ${intel}) · Public Example +4 dominance · Quiet Mercy +4 ethics`;
+
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      // Let the boot-time autosave debounce settle before rewriting its payload.
+      await sleep(900);
+      const seeded = await driver.cdp.evaluate(
+        (key, low, high) => {
+          const raw = localStorage.getItem(key);
+          if (!raw) return { ok: false, reason: 'no autosave archive' };
+          let archive;
+          try {
+            archive = JSON.parse(raw);
+          } catch {
+            return { ok: false, reason: 'autosave archive is not valid JSON' };
+          }
+          const payload = archive?.autosave?.payload;
+          const camp = payload?.campaign;
+          if (!camp) return { ok: false, reason: 'no campaign in the autosave' };
+          if (payload.combat) return { ok: false, reason: 'expected a non-combat autosave before seeding' };
+          const nationId = camp.nations?.[0]?.id ?? 'e2e_nation';
+          const nationName = camp.nations?.[0]?.name ?? 'E2E Enemy';
+          camp.prisoners = [
+            {
+              id: low.id,
+              name: low.name,
+              originNationId: nationId,
+              originNationName: nationName,
+              source: 'siege',
+              capturedCycle: camp.cycle ?? 1,
+              infoValue: 20,
+              broken: false,
+              psychState: 'steady',
+            },
+            {
+              id: high.id,
+              name: high.name,
+              originNationId: nationId,
+              originNationName: nationName,
+              source: 'siege',
+              capturedCycle: camp.cycle ?? 1,
+              infoValue: 100,
+              broken: false,
+              psychState: 'steady',
+            },
+          ];
+          // Wave 26 fixture: hold the Executioner office so its accordion is the
+          // default-open card and the sentence preview is visible.
+          camp.currentOfficeId = 'executioner';
+          camp.unlockedOfficeIds = Array.from(
+            new Set([...(camp.unlockedOfficeIds || []), 'executioner'])
+          );
+          localStorage.setItem(key, JSON.stringify(archive));
+          return {
+            ok: true,
+            cycle: camp.cycle,
+            currentOfficeId: camp.currentOfficeId,
+            prisoners: camp.prisoners.map((p) => ({ id: p.id, infoValue: p.infoValue })),
+          };
+        },
+        SAVE_STORAGE_KEY,
+        LOW,
+        HIGH
+      );
+      assert.equal(seeded.ok, true, `LA-30: could not seed the Wave 26 autosave (${seeded.reason})`);
+      assert.equal(seeded.currentOfficeId, 'executioner', 'LA-30: the Executioner office should be held');
+      assert.deepEqual(
+        seeded.prisoners,
+        [
+          { id: LOW.id, infoValue: 20 },
+          { id: HIGH.id, infoValue: 100 },
+        ],
+        'LA-30: the fixture should carry two prisoners at intel 20 and 100'
+      );
+
+      await loadAutosaveThroughSaveDialog(driver, 'LA-30 executioner preview');
+      await driver.clickNavTab(/^Polity$/i);
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="polity-subtab-arena"]')),
+        5000,
+        40,
+        'LA-30: Polity sub-tabs did not render'
+      );
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="office-practices"]')),
+        6000,
+        40,
+        'LA-30: the Doctrinal Office Practica panel did not mount under Polity → Arena'
+      );
+
+      const readPreview = () =>
+        driver.cdp.evaluate(
+          (sel, previewSel) => {
+            const select = document.querySelector(sel);
+            const preview = document.querySelector(previewSel);
+            const card = document.querySelector('article[data-office-practice="executioner"]');
+            if (!select || !preview || !card) return null;
+            const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+            const toggle = card.querySelector('[data-testid="office-practice-toggle-executioner"]');
+            const body = card.querySelector('#office-practice-body-executioner');
+            const rect = preview.getBoundingClientRect();
+            return {
+              selectId: select.getAttribute('data-testid'),
+              selectAria: select.getAttribute('aria-label'),
+              selectValue: select.value,
+              options: Array.from(select.options).map((option) => ({
+                value: option.value,
+                text: textOf(option),
+              })),
+              previewCount: document.querySelectorAll(previewSel).length,
+              previewText: textOf(preview),
+              previewStrong: textOf(preview.querySelector('strong')),
+              previewTag: preview.tagName,
+              previewInExecutioner: card.contains(preview),
+              previewVisible: preview.getClientRects().length > 0 && rect.width > 0 && rect.height > 0,
+              officeHeld: card.getAttribute('data-practice-office-held'),
+              toggleExpanded: toggle?.getAttribute('aria-expanded') ?? null,
+              bodyHidden: body ? Boolean(body.hidden) : null,
+              cardCount: document.querySelectorAll('article[data-office-practice]').length,
+              perCard: Array.from(document.querySelectorAll('article[data-office-practice]')).map(
+                (article) => ({
+                  office: article.getAttribute('data-office-practice'),
+                  previews: article.querySelectorAll(previewSel).length,
+                })
+              ),
+            };
+          },
+          SELECTOR,
+          PREVIEW
+        );
+
+      // --- Default subject: the first prisoner at intel 20 -------------------
+      const mounted = await driver.waitFor(
+        (sel, previewSel) => {
+          const select = document.querySelector(sel);
+          const preview = document.querySelector(previewSel);
+          return Boolean(select && preview && preview.getClientRects().length);
+        },
+        5000,
+        40,
+        'LA-30: the Executioner subject selector and sentence preview did not mount visibly',
+        [SELECTOR, PREVIEW]
+      );
+      assert.equal(mounted, true, 'LA-30: the held Executioner preview should be mounted and visible');
+      const initial = await readPreview();
+      assert.ok(initial, 'LA-30: could not read the initial Executioner preview');
+      assert.equal(initial.cardCount, 5, 'LA-30: all five office cards should render');
+      assert.equal(initial.officeHeld, 'true', 'LA-30: the Executioner office should be held');
+      assert.equal(initial.toggleExpanded, 'true', 'LA-30: the held Executioner accordion should be open by default');
+      assert.equal(initial.bodyHidden, false, 'LA-30: the Executioner card body should not be hidden');
+      assert.equal(initial.selectId, 'office-practice-subject-executioner', 'LA-30: the subject select testid');
+      assert.equal(initial.selectAria, 'Executioner practice subject', 'LA-30: the subject select aria-label');
+      assert.equal(initial.selectValue, LOW.id, 'LA-30: the selector should default to the first prisoner');
+      assert.deepEqual(
+        initial.options,
+        [
+          { value: LOW.id, text: `${LOW.name} — war captive · intel 20` },
+          { value: HIGH.id, text: `${HIGH.name} — war captive · intel 100` },
+        ],
+        'LA-30: the Executioner selector should list both prisoners with their intel'
+      );
+      assert.equal(initial.previewCount, 1, 'LA-30: exactly one speech preview should mount');
+      assert.equal(initial.previewTag, 'P', 'LA-30: the preview should be the paragraph with the testid');
+      assert.equal(initial.previewInExecutioner, true, 'LA-30: the preview should live inside the Executioner card');
+      assert.equal(initial.previewVisible, true, 'LA-30: the preview should be visible');
+      assert.deepEqual(
+        initial.perCard,
+        [
+          { office: 'eugenicist', previews: 0 },
+          { office: 'chemist', previews: 0 },
+          { office: 'psychiatrist', previews: 0 },
+          { office: 'executioner', previews: 1 },
+          { office: 'libitinarius', previews: 0 },
+        ],
+        'LA-30: only the Executioner card may render office-executioner-preview'
+      );
+      assert.equal(
+        initial.previewText,
+        previewText(LOW.name, 72, 20),
+        'LA-30: the default intel-20 preview should price Rooster Farce at 50 + round(20 × 1.1) = +72 DA'
+      );
+      assert.equal(initial.previewStrong, '+72 DA', 'LA-30: the purse should be the emphasized +72 DA');
+
+      // --- Choose the intel-100 prisoner through React's real onChange path --
+      const changed = await driver.cdp.evaluate(
+        (sel, nextValue) => {
+          const el = document.querySelector(sel);
+          if (!el) return { ok: false, reason: `no select ${sel}` };
+          const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+          setter.call(el, nextValue);
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          return { ok: true, value: el.value };
+        },
+        SELECTOR,
+        HIGH.id
+      );
+      assert.equal(changed.ok, true, `LA-30: could not choose the second prisoner (${changed.reason || ''})`);
+      assert.equal(changed.value, HIGH.id, 'LA-30: the select should hold the intel-100 prisoner');
+      const chosen = await driver.waitFor(
+        (sel, previewSel, expectedName, expectedValue) => {
+          const select = document.querySelector(sel);
+          const preview = document.querySelector(previewSel);
+          if (!select || select.value !== expectedValue) return null;
+          const text = (preview?.textContent || '').replace(/\s+/g, ' ').trim();
+          if (!text.includes(`Rooster Farce on ${expectedName}:`)) return null;
+          return text;
+        },
+        4000,
+        40,
+        'LA-30: choosing the intel-100 prisoner did not re-price the preview live',
+        [SELECTOR, PREVIEW, HIGH.name, HIGH.id]
+      );
+      assert.equal(
+        chosen,
+        previewText(HIGH.name, 160, 100),
+        'LA-30: the intel-100 preview should price Rooster Farce at 50 + round(100 × 1.1) = +160 DA'
+      );
+      const after = await readPreview();
+      assert.ok(after, 'LA-30: could not re-read the Executioner preview after choosing');
+      assert.equal(after.selectValue, HIGH.id, 'LA-30: the selector should keep the chosen intel-100 prisoner');
+      assert.deepEqual(after.options, initial.options, 'LA-30: choosing a subject must not drop the other option');
+      assert.equal(after.previewCount, 1, 'LA-30: still exactly one preview after the switch');
+      assert.equal(after.previewInExecutioner, true, 'LA-30: the updated preview stays on the Executioner card');
+      assert.equal(after.previewStrong, '+160 DA', 'LA-30: the updated purse should be emphasized +160 DA');
+
+      // --- Opening another office card must not create a second preview ------
+      await driver.clickSelector('[data-testid="office-practice-toggle-chemist"]');
+      const expanded = await driver.waitFor(
+        (sel, previewSel) => {
+          const chemBody = document.querySelector('#office-practice-body-chemist');
+          const chemCard = document.querySelector('article[data-office-practice="chemist"]');
+          const toggle = document.querySelector('[data-testid="office-practice-toggle-chemist"]');
+          if (!chemBody || chemBody.hidden || !chemBody.getClientRects().length) return null;
+          return {
+            toggleExpanded: toggle?.getAttribute('aria-expanded') ?? null,
+            previewsTotal: document.querySelectorAll(previewSel).length,
+            previewsInChemist: chemCard?.querySelectorAll(previewSel).length ?? -1,
+            executionerPreviewText: (document
+              .querySelector('article[data-office-practice="executioner"]')
+              ?.querySelector(previewSel)?.textContent || '')
+              .replace(/\s+/g, ' ')
+              .trim(),
+          };
+        },
+        4000,
+        40,
+        'LA-30: opening the Chemist card should not disturb the Executioner preview',
+        [SELECTOR, PREVIEW]
+      );
+      assert.equal(expanded.toggleExpanded, 'true', 'LA-30: the Chemist accordion should open on click');
+      assert.equal(expanded.previewsTotal, 1, 'LA-30: opening the Chemist card must not mount another preview');
+      assert.equal(expanded.previewsInChemist, 0, 'LA-30: the Chemist card must never render the Executioner preview');
+      assert.equal(
+        expanded.executionerPreviewText,
+        previewText(HIGH.name, 160, 100),
+        'LA-30: the Executioner preview should stay priced for the chosen intel-100 prisoner'
+      );
+
+      await driver.clearErrorsAndAssertClean('LA-30');
     },
   });
 }

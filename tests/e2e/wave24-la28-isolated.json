@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-12-15T11:25:56.882Z",
+  "swiftshader": true,
+  "totalDurationMs": 24344,
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-28",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 24: care is once per cycle — Rehabilitate on a feral inmate pays only +2 ethics (was +6), psyche +30, criminal record −15, returns psychState steady and stamps lastCareCycle; the button then disables with the exact reason title and a forced DOM click changes nothing; one real cycle re-enables it; the held Libitinarius card alone shows 15 aether pips with 14 filled and reads '281/300 aether · 19 free · Study up to +20'",
+      "status": "passed",
+      "durationMs": 23026,
+      "error": null
+    }
+  ]
+}
