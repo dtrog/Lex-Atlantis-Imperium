@@ -10,4 +10,4 @@ coverage/
 
 # EGM review working artifacts (not shipped)
 goldfish_review_report.md
-.agent-teams/*
+.agent-teams/
