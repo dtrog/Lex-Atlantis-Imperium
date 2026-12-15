@@ -12197,4 +12197,131 @@ export function registerTests(register) {
       await driver.clearErrorsAndAssertClean('LA-37');
     },
   });
+
+  register({
+    id: 'LA-38',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 31: the Gilded Pram, Red Sand Mandate and Colossus Trial cards enable from the roster and launch their real-time shows',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+
+      let seeded = 'not seeded';
+      for (let attempt = 0; attempt < 25 && seeded !== 'ok'; attempt += 1) {
+        seeded = await driver.cdp.evaluate(() => {
+          const key = 'lex_atlantis_imperium_slots_v2';
+          const raw = localStorage.getItem(key);
+          if (!raw) return 'no archive';
+          const archive = JSON.parse(raw);
+          const campaign = archive?.autosave?.payload?.campaign;
+          if (!campaign) return 'no autosave campaign';
+          if (!Array.isArray(campaign.nations) || campaign.nations.length === 0) return 'no nations';
+          if (!Array.isArray(campaign.pets) || campaign.pets.length === 0) return 'no pets';
+          const nation = campaign.nations[0];
+          const cycle = Number.isFinite(campaign.cycle) ? campaign.cycle : 1;
+          const slave = {
+            id: 'slave_pram_e2e',
+            name: 'Pram-Bearer',
+            gender: 'male',
+            origin: 'Germania',
+            capturedCycle: cycle,
+            stats: { might: 6, agility: 5, intellect: 4, charisma: 3, cunning: 4, resilience: 5 },
+            working: false,
+            health: 100,
+            workRate: 0,
+            rations: 'full',
+          };
+          const prisoner = {
+            id: 'prisoner_red_e2e',
+            name: 'Red Sand Captive',
+            originNationId: nation.id,
+            originNationName: nation.name,
+            source: 'raid',
+            capturedCycle: cycle,
+            infoValue: 20,
+            broken: false,
+          };
+          campaign.slaves = [...(campaign.slaves || []).filter((s) => s.id !== slave.id), slave];
+          campaign.prisoners = [...(campaign.prisoners || []).filter((p) => p.id !== prisoner.id), prisoner];
+          const pet = campaign.pets.find((p) => p.tamed) || campaign.pets[0];
+          if (!pet) return 'no tamed pet';
+          pet.tamed = true;
+          pet.mutations = Array.from(new Set([...(pet.mutations || []), 'sentient_hybrid']));
+          localStorage.setItem(key, JSON.stringify(archive));
+          return 'ok';
+        });
+        if (seeded !== 'ok') await sleep(200);
+      }
+      assert.equal(seeded, 'ok', `LA-38: the arena roster must be seeded into the autosave (got: ${seeded})`);
+
+      await loadAutosaveThroughSaveDialog(driver, 'LA-38');
+      await sleep(250);
+      await dismissTransientModals(driver);
+
+      await driver.clickNavTab(/^(Polity|Vetting.*)$/i);
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-bout-pram"]')),
+        5000,
+        40,
+        'LA-38: the Gilded Pram card button did not render'
+      );
+
+      const cards = await driver.cdp.evaluate(() => {
+        const read = (id) => {
+          const el = document.querySelector(`[data-testid="${id}"]`);
+          if (!el) return null;
+          return {
+            disabled: el.disabled === true,
+            text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
+          };
+        };
+        return {
+          pram: read('arena-bout-pram'),
+          cruelty: read('arena-bout-cruelty'),
+          hybrid: read('arena-bout-hybrid'),
+        };
+      });
+      assert.ok(cards.pram && !cards.pram.disabled, `LA-38: the Gilded Pram card must be enabled with a seeded slave (${JSON.stringify(cards.pram)})`);
+      assert.ok(cards.cruelty && !cards.cruelty.disabled, 'LA-38: the Red Sand Mandate card must be enabled with a seeded prisoner');
+      assert.ok(cards.hybrid && !cards.hybrid.disabled, 'LA-38: the Colossus Trial card must be enabled with a hybrid tamed beast');
+      assert.match(cards.pram.text, /130 DA/);
+      assert.match(cards.cruelty.text, /200 DA/);
+      assert.match(cards.hybrid.text, /180 DA/);
+
+      await driver.clickSelector('[data-testid="arena-bout-pram"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="combat-arena-3d"]')),
+        9000,
+        40,
+        'LA-38: the Gilded Pram card did not launch its real-time arena show'
+      );
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-fighter-rail"]')),
+        9000,
+        40,
+        'LA-38: the arena fighter rail did not render'
+      );
+
+      const show = await driver.cdp.evaluate(() => {
+        const railCards = Array.from(document.querySelectorAll('[data-testid="arena-fighter-card"]')).map((el) => ({
+          side: el.getAttribute('data-side') || '',
+          text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
+        }));
+        return {
+          railCards,
+          text: (document.body.innerText || '').replace(/\s+/g, ' '),
+        };
+      });
+      assert.ok(
+        show.railCards.some((card) => card.side === 'player' && /Pram-Bearer/.test(card.text)),
+        `LA-38: the Pram-Bearer slave should be the house fighter on the rail (${JSON.stringify(show.railCards.map((c) => [c.side, c.text.slice(0, 60)]))})`
+      );
+      assert.ok(/The Gilded Pram/i.test(show.text), 'LA-38: the show bill should name The Gilded Pram');
+
+      await driver.clearErrorsAndAssertClean('LA-38');
+    },
+  });
 }
