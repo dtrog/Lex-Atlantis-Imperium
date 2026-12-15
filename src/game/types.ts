@@ -926,6 +926,8 @@ export interface RaceEvent {
   eulogies?: string[];
   /** The epithet the crowd chants at the sovereign, if earned. */
   crowdChant?: string;
+  /** The winner's earned course byname, if any. */
+  winnerByname?: string;
   /** Post-race crowd awards (most humiliated, first blood, loudest laugh). */
   awards?: {
     mostHumiliatedKey: string;
@@ -935,6 +937,18 @@ export interface RaceEvent {
     funniestKey: string;
     funniestName: string;
   };
+}
+
+export interface RaceCareer {
+  key: string;
+  name: string;
+  kind: RaceEntrantKind;
+  races: number;
+  wins: number;
+  currentStreak: number;
+  bestStreak: number;
+  lastRaceCycle: number;
+  byname?: string;
 }
 
 export interface RaceRecord {
@@ -3029,6 +3043,8 @@ export interface CampaignState {
   /** The racing circuit: cumulative record and the active/last race. */
   raceRecord?: RaceRecord;
   lastRace?: RaceEvent | null;
+  /** Wave 37 — Ludi Cursus racing careers (the Hall of the Course), keyed by entrant key. */
+  raceCareers?: Record<string, RaceCareer>;
   sleeperCells: SleeperCell[];
   fiveYearPlans: FiveYearPlan[];
   wonderWeapons: string[];
@@ -3120,6 +3136,8 @@ export interface CampaignState {
   arenaCareers?: Record<string, ArenaCareer>;
   /** Wave 36 — named enemy champions the house has faced (keyed by `foe:<slug>`). */
   arenaRivals?: Record<string, ArenaRivalRecord>;
+  /** Wave 37 — last training cycle per fighter key in the Ludus Training Yard. */
+  arenaTraining?: Record<string, number>;
   /** Lifetime arena performance and crowd popularity. */
   arenaRecord?: ArenaRecord;
   /**

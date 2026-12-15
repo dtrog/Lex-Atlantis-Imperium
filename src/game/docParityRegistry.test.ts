@@ -99,7 +99,17 @@ import {
 } from './arenaHonour';
 import { createCrowd } from './crowdMoodEngine';
 import { gradeBout } from './spectacleGrade';
-import { getFighterCombatStats } from './fighterProgression';
+import { getFighterCombatStats, getFighterXpProgress } from './fighterProgression';
+import {
+  ARENA_TRAINING_LIMIT,
+  ARENA_TRAINING_PER_CYCLE,
+  ARENA_TRAINING_XP,
+  arenaTrainingCost,
+  arenaTrainingKey,
+  arenaTrainingOptions,
+  normalizeArenaTraining,
+  trainArenaFighter,
+} from './arenaTraining';
 import {
   ARENA_RIVAL_TITLES,
   arenaRivalBoard,
@@ -7308,6 +7318,73 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(source('src/game/arenaFoes.ts'), /ARENA_RIVAL_LIMIT = 64/);
     assert.match(doc, /### The Rivals' Dossier — named champions of the sand \(Wave 36\)/);
     assert.ok(doc.includes("| **the Scourge of the House** | `scourge` | `5` wins against the house |"));
+  },
+  'arena-training-yard': (doc) => {
+    const base = createInitialCampaign({
+      name: 'Valerius Corvus',
+      gender: 'male',
+      roleId: 'arbitrator',
+      companionId: 'sentinel',
+      sigilId: 'aquila',
+      traitIds: ['silver_tongued', 'ascetic_jurist'],
+    });
+    const petId = 'beast_molossian_hound';
+    const petKey = `beast:${petId}`;
+    assert.equal(arenaTrainingCost(1), 30);
+    assert.equal(arenaTrainingCost(2), 40);
+    assert.equal(arenaTrainingCost(3), 50);
+    assert.equal(arenaTrainingCost(Number.NaN), 30);
+    assert.equal(ARENA_TRAINING_XP, 40);
+    assert.equal(ARENA_TRAINING_PER_CYCLE, 1);
+    assert.equal(ARENA_TRAINING_LIMIT, 64);
+    assert.equal(arenaTrainingKey('hybrid', petId), petKey);
+    const options = arenaTrainingOptions(base);
+    assert.equal(options.length, 1);
+    assert.equal(options[0].fighterKey, petKey);
+    assert.equal(options[0].cost, 30);
+    assert.equal(options[0].xpGain, 40);
+    assert.equal(options[0].trainedThisCycle, false);
+    assert.deepEqual(getFighterXpProgress(base, 'beast', petId), { xp: 0, level: 1, nextLevelXp: 100 });
+
+    const near = {
+      ...base,
+      dinarii: 500,
+      pets: base.pets.map((p) => (p.id === petId ? { ...p, combatXp: 90, combatLevel: 1 } : p)),
+    };
+    const before = getFighterCombatStats(near, 'beast', petId)!;
+    const trained = trainArenaFighter(near, petKey);
+    assert.equal(trained.ok, true);
+    assert.equal(trained.cost, 30);
+    assert.equal(trained.xpGained, 40);
+    assert.equal(trained.leveledUp, true);
+    assert.equal(trained.level, 2);
+    assert.equal(trained.state.dinarii, 470);
+    assert.equal(trained.state.arenaTraining?.[petKey], near.cycle);
+    const pet = trained.state.pets.find((p) => p.id === petId)!;
+    assert.equal(pet.combatXp, 130);
+    assert.equal(pet.combatLevel, 2);
+    const after = getFighterCombatStats(trained.state, 'beast', petId)!;
+    assert.equal(after.attack, before.attack + 3);
+    assert.equal(after.maxHp, before.maxHp + 3);
+    assert.match(trained.message, /level up/i);
+    const again = trainArenaFighter(trained.state, petKey);
+    assert.equal(again.ok, false);
+    assert.equal(again.state, trained.state, 'a repeat session is refused untouched');
+    assert.equal(trainArenaFighter({ ...trained.state, cycle: near.cycle + 1 }, petKey).ok, true);
+    const poor = { ...base, dinarii: 10 };
+    const refused = trainArenaFighter(poor, petKey);
+    assert.equal(refused.ok, false);
+    assert.equal(refused.state, poor);
+    assert.deepEqual(normalizeArenaTraining({ [petKey]: 3, bad: -1, nope: 'x' }), { [petKey]: 3 });
+
+    assert.match(source('src/game/saveSystem.ts'), /arenaTraining: \(value\) => normalizeArenaTraining\(value\)/);
+    assert.match(source('src/components/PolityView.tsx'), /data-testid="arena-training"/);
+    assert.match(source('src/components/PolityView.tsx'), /arena-train-\$\{option\.fighterKey\}/);
+    assert.match(source('src/components/PolityView.tsx'), /onTrainArenaFighter\(option\.fighterKey\)/);
+    assert.match(source('src/App.tsx'), /trainArenaFighter\(prev, fighterKey\)/);
+    assert.match(source('src/game/arenaTraining.ts'), /ARENA_TRAINING_XP = 40/);
+    assert.match(doc, /### The Training Yard — invest coin in the Ludus \(Wave 37\)/);
+    assert.ok(doc.includes('A session costs `30 DA` at Level 1, `+10 DA` per level above it'));
   },
 
   'arena-crowd-arms': (doc) => {

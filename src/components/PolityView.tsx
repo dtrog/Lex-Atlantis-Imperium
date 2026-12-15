@@ -93,6 +93,7 @@ import {
   arenaLegendBoard,
 } from '../game/arenaHonour';
 import { arenaRivalBoard } from '../game/arenaFoes';
+import { arenaTrainingOptions } from '../game/arenaTraining';
 import { getArenaCircuitRank, nextCircuitRank } from '../game/arenaCircuitEngine';
 import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
@@ -122,7 +123,7 @@ import { consultChildren } from '../game/spouseDynamics';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
 import { beastAppearance, isLegionReady } from '../game/beastLabEngine';
 import type { RaceInterventionKind } from '../game/types';
-import { listRaceEntrants } from '../game/raceEngine';
+import { listRaceEntrants, topRaceCareers } from '../game/raceEngine';
 
 function resolveCitizenArchetype(role?: string): HumanoidArchetype {
   switch (role) {
@@ -280,6 +281,7 @@ interface PolityViewProps {
   onBuyArenaWeapon: (weaponId: string) => void;
   onEquipArenaWeapon: (loadoutKey: string, weaponId: string) => void;
   onTreatArenaWounds: (fighterKey: string) => void;
+  onTrainArenaFighter: (fighterKey: string) => void;
   onEnrollMadchen: (heirId: string) => void;
   onSpawnOperative: (roleId: OperativeRoleId) => void;
   onDismissOperative: (operativeId: string) => void;
@@ -454,6 +456,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onBuyArenaWeapon,
   onEquipArenaWeapon,
   onTreatArenaWounds,
+  onTrainArenaFighter,
   onEnrollMadchen,
   onSpawnOperative,
   onDismissOperative,
@@ -4657,6 +4660,19 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 )}
               </div>
             </div>
+            {topRaceCareers(campaign, 3).length > 0 && (
+              <div className="rounded border border-[#3B322B] bg-[#121016] p-3">
+                <div className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">Hall of the Course</div>
+                <div className="mt-1 flex flex-wrap gap-2">
+                  {topRaceCareers(campaign, 3).map((career) => (
+                    <span key={career.key} className="rounded border border-[#3B322B] bg-[#15121A] px-2 py-1 font-mono-num text-[10px] text-[#C6BAA6]">
+                      <strong className="text-[#F5DBA0]">{career.name}</strong>
+                      {career.byname ? ' ' + career.byname : ''} · {career.wins}W/{career.races}R · best streak {career.bestStreak}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
           )}
 
@@ -5471,6 +5487,64 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       {rivals.length === 0 && (
                         <span className="font-mono-num text-[9px] text-[#8E7A7A]">
                           No rival champions recorded. The sand has not yet named an enemy.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+              {/* Wave 37 — Training Yard: invest coin in the Ludus roster. */}
+              {(() => {
+                const trainees = arenaTrainingOptions(campaign);
+                return (
+                  <div
+                    data-testid="arena-training"
+                    className="rounded border border-[#2F3328] bg-[#0E110C] px-2 py-1.5 space-y-1"
+                  >
+                    <span className="font-mono-num text-[9px] uppercase tracking-widest text-[#A9B98A]">
+                      Training Yard — Invest in the Ludus
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {trainees.map((option) => {
+                        const shortPurse = campaign.dinarii < option.cost;
+                        const disabled = option.trainedThisCycle || shortPurse;
+                        const reason = option.trainedThisCycle
+                          ? 'Already trained this cycle'
+                          : shortPurse
+                            ? 'Not enough DA'
+                            : `Train for ${option.cost} DA`;
+                        return (
+                          <span
+                            key={option.fighterKey}
+                            data-testid={`arena-trainer-${option.fighterKey}`}
+                            className="inline-flex items-center gap-1 rounded border border-[#33402B] bg-[#121710] px-1.5 py-0.5 font-mono-num text-[9px] text-[#C9D6B4]"
+                          >
+                            <strong className="text-[#E8F0C8]">{option.name}</strong>
+                            <span className="text-[#93A07E]">
+                              · Lv {option.level} · {option.xp}/{option.nextLevelXp} XP
+                            </span>
+                            <button
+                              type="button"
+                              data-testid={`arena-train-${option.fighterKey}`}
+                              disabled={disabled}
+                              title={reason}
+                              onClick={() => onTrainArenaFighter(option.fighterKey)}
+                              className={`px-1 py-0.5 rounded border text-[8px] font-display uppercase ${
+                                disabled
+                                  ? 'border-[#2E3428] bg-[#141810] text-[#6E7A60]'
+                                  : 'border-[#6F8A4A] bg-[#1B2413] text-[#C6E08E] hover:border-[#9CBF68]'
+                              }`}
+                            >
+                              {option.trainedThisCycle
+                                ? 'Trained this cycle'
+                                : `Train · ${option.cost} DA (+${option.xpGain} XP)`}
+                            </button>
+                          </span>
+                        );
+                      })}
+                      {trainees.length === 0 && (
+                        <span className="font-mono-num text-[9px] text-[#8E9A80]">
+                          No one in the Ludus can train — adopt a beast, take a consort or keep a slave.
                         </span>
                       )}
                     </div>

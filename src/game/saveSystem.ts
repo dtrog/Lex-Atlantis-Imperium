@@ -8,6 +8,7 @@ import { normalizeArenaSeason } from './arenaSeason';
 import { normalizeArenaWounds } from './arenaWounds';
 import { normalizeArenaCareers } from './arenaHonour';
 import { normalizeArenaRivals } from './arenaFoes';
+import { normalizeArenaTraining } from './arenaTraining';
 import { normalizeLivingWorld } from './livingWorld/model';
 import { INITIAL_NATIONS, RESOURCE_META } from './data';
 import { DAMNATIO_MAX_RECORDS } from './damnatioEngine';
@@ -33,6 +34,7 @@ import {
   DoctrinalOfficeId,
   ImperialLaw,
   MaintenanceObligation,
+  RaceCareer,
   ResourceId,
   SwarmCommsMessage,
   TraitId,
@@ -1025,6 +1027,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   arenaWounds: (value) => normalizeArenaWounds(value),
   arenaCareers: (value) => normalizeArenaCareers(value),
   arenaRivals: (value) => normalizeArenaRivals(value),
+  arenaTraining: (value) => normalizeArenaTraining(value),
   arenaRecord: (value) => normalizeArenaRecord(isRawRecord(value) ? (value as unknown as ArenaRecord) : null),
   // Wave 6: the season engine owns the total, idempotent repair of its state.
   arenaSeason: (value) => normalizeArenaSeason(value),
@@ -1131,6 +1134,25 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
     };
   },
   lastRace: (value) => (isRawRecord(value) && Array.isArray(value.entrants) ? value : null),
+  raceCareers: (value) => {
+    if (!isRawRecord(value)) return {};
+    const out: Record<string, RaceCareer> = {};
+    for (const [key, raw] of Object.entries(value)) {
+      if (!isRawRecord(raw) || typeof raw.name !== 'string') continue;
+      out[key] = {
+        key,
+        name: raw.name,
+        kind: typeof raw.kind === 'string' ? (raw.kind as RaceCareer['kind']) : 'beast',
+        races: finiteNumber(raw.races, 0),
+        wins: finiteNumber(raw.wins, 0),
+        currentStreak: finiteNumber(raw.currentStreak, 0),
+        bestStreak: finiteNumber(raw.bestStreak, 0),
+        lastRaceCycle: finiteNumber(raw.lastRaceCycle, 0),
+        byname: typeof raw.byname === 'string' ? raw.byname : undefined,
+      };
+    }
+    return out;
+  },
   lastAudienceCycle: (value) => finiteNumber(value, 0),
   customImperialLaws: (value) =>
     Array.isArray(value) ? objectArray<ImperialLaw>(value) : undefined,

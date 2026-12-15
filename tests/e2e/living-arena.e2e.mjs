@@ -904,6 +904,8 @@ export function registerTests(register) {
       await driver.resetAndBoot('?autostart=1');
       await dismissTransientModals(driver);
 
+      // Let the boot-time autosave debounce settle before rewriting its payload.
+      await sleep(900);
       // Seed one accepted arena_challenge into the autosave, then load it via the
       // real Save & Load drawer (no manual save-slot click needed).
       let seeded = 'not seeded';
@@ -10746,6 +10748,8 @@ export function registerTests(register) {
       await driver.resetAndBoot('?autostart=1');
       await dismissTransientModals(driver);
 
+      // Let the boot-time autosave debounce settle before rewriting its payload.
+      await sleep(900);
       // Seed the active beast with a comical armory fitting in the autosave.
       let seeded = 'not seeded';
       for (let attempt = 0; attempt < 25 && seeded !== 'ok'; attempt += 1) {
@@ -11350,6 +11354,8 @@ export function registerTests(register) {
       await driver.resetAndBoot('?autostart=1');
       await dismissTransientModals(driver);
 
+      // Let the boot-time autosave debounce settle before rewriting its payload.
+      await sleep(900);
       // Seed a champion career for the active beast in the autosave.
       let seeded = 'not seeded';
       for (let attempt = 0; attempt < 25 && seeded !== 'ok'; attempt += 1) {
@@ -11457,6 +11463,8 @@ export function registerTests(register) {
       await driver.resetAndBoot('?autostart=1');
       await dismissTransientModals(driver);
 
+      // Let the boot-time autosave debounce settle before rewriting its payload.
+      await sleep(900);
       let seeded = 'not seeded';
       for (let attempt = 0; attempt < 25 && seeded !== 'ok'; attempt += 1) {
         seeded = await driver.cdp.evaluate(() => {
@@ -12101,6 +12109,8 @@ export function registerTests(register) {
       await driver.resetAndBoot('?autostart=1');
       await dismissTransientModals(driver);
 
+      // Let the boot-time autosave debounce settle before rewriting its payload.
+      await sleep(900);
       let seeded = 'not seeded';
       for (let attempt = 0; attempt < 25 && seeded !== 'ok'; attempt += 1) {
         seeded = await driver.cdp.evaluate(() => {
@@ -12208,6 +12218,8 @@ export function registerTests(register) {
       await driver.resetAndBoot('?autostart=1');
       await dismissTransientModals(driver);
 
+      // Let the boot-time autosave debounce settle before rewriting its payload.
+      await sleep(900);
       let seeded = 'not seeded';
       for (let attempt = 0; attempt < 25 && seeded !== 'ok'; attempt += 1) {
         seeded = await driver.cdp.evaluate(() => {
@@ -12322,6 +12334,140 @@ export function registerTests(register) {
       assert.ok(/The Gilded Pram/i.test(show.text), 'LA-38: the show bill should name The Gilded Pram');
 
       await driver.clearErrorsAndAssertClean('LA-38');
+    },
+  });
+
+  register({
+    id: 'LA-39',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 37: the Training Yard shows the active beast at Lv 1 with 90/100 XP; one 30 DA session levels it to Lv 2 (130/200 XP), marks it trained this cycle and is written to the autosave',
+    async run(driver) {
+      const fs = await import('node:fs');
+      const mark = (m) => {
+        try {
+          fs.appendFileSync('/tmp/la39-progress.log', `${new Date().toISOString()} ${m}\n`);
+        } catch {}
+      };
+      mark('start');
+      await driver.resetAndBoot('?autostart=1');
+      mark('booted');
+      await dismissTransientModals(driver);
+
+      let seeded = 'not seeded';
+      for (let attempt = 0; attempt < 25 && seeded !== 'ok'; attempt += 1) {
+        seeded = await driver.cdp.evaluate(() => {
+          const key = 'lex_atlantis_imperium_slots_v2';
+          const raw = localStorage.getItem(key);
+          if (!raw) return 'no archive';
+          const archive = JSON.parse(raw);
+          const campaign = archive?.autosave?.payload?.campaign;
+          if (!campaign) return 'no autosave campaign';
+          const petId = campaign.activePetId || campaign.pets?.find((p) => p.tamed)?.id;
+          if (!petId) return 'no active pet';
+          campaign.dinarii = 500;
+          campaign.arenaTraining = {};
+          campaign.pets = (campaign.pets || []).map((pet) =>
+            pet.id === petId ? { ...pet, combatXp: 90, combatLevel: 1 } : pet
+          );
+          localStorage.setItem(key, JSON.stringify(archive));
+          return 'ok';
+        });
+        if (seeded !== 'ok') await sleep(200);
+      }
+      assert.equal(seeded, 'ok', `LA-39: the training fixture must be seeded into the autosave (got: ${seeded})`);
+      mark(`seeded ${seeded}`);
+
+      await loadAutosaveThroughSaveDialog(driver, 'LA-39');
+      mark('loaded autosave');
+      await sleep(250);
+      await dismissTransientModals(driver);
+
+      await driver.clickNavTab(/^(Polity|Vetting.*)$/i);
+      mark('clicked polity');
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      mark('clicked arena subtab');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-training"]')),
+        5000,
+        40,
+        'LA-39: the Training Yard panel did not render'
+      );
+      mark('training rendered');
+      const before = await driver.cdp.evaluate(() => {
+        const chip = document.querySelector('[data-testid^="arena-trainer-beast:"]');
+        const button = chip ? chip.querySelector('button') : null;
+        return {
+          chipText: (chip?.textContent || '').replace(/\s+/g, ' ').trim(),
+          buttonTestId: button?.getAttribute('data-testid') || '',
+          buttonText: (button?.textContent || '').replace(/\s+/g, ' ').trim(),
+          disabled: button?.disabled ?? null,
+        };
+      });
+      assert.ok(
+        /Lv 1/.test(before.chipText) && /90\/100 XP/.test(before.chipText),
+        `LA-39: the trainer chip should show Lv 1 and 90/100 XP (got: ${before.chipText.slice(0, 140)})`
+      );
+      assert.ok(
+        /Train · 30 DA \(\+40 XP\)/.test(before.buttonText),
+        `LA-39: the train button should read Train · 30 DA (+40 XP) (got: ${before.buttonText})`
+      );
+      assert.equal(before.disabled, false, 'LA-39: the train button should be enabled');
+      assert.ok(before.buttonTestId.startsWith('arena-train-beast:'), 'LA-39: the button should carry arena-train-beast:<id>');
+      const petId = before.buttonTestId.split(':')[1];
+      mark(`before click ${before.buttonTestId}`);
+
+      await driver.clickSelector(`[data-testid="${before.buttonTestId}"]`);
+      mark('clicked train');
+
+      let saved = null;
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        saved = await driver.cdp.evaluate((id) => {
+          const raw = localStorage.getItem('lex_atlantis_imperium_slots_v2');
+          if (!raw) return null;
+          const campaign = JSON.parse(raw)?.autosave?.payload?.campaign;
+          if (!campaign) return null;
+          const pet = (campaign.pets || []).find((p) => p.id === id);
+          return {
+            xp: pet?.combatXp ?? null,
+            level: pet?.combatLevel ?? null,
+            dinarii: campaign.dinarii,
+            marker: campaign.arenaTraining?.[`beast:${id}`] ?? null,
+            cycle: campaign.cycle,
+          };
+        }, petId);
+        if (saved && saved.xp === 130 && saved.level === 2) break;
+        await sleep(150);
+      }
+      assert.equal(saved?.xp, 130, `LA-39: the autosave should hold the beast at 130 XP (got: ${JSON.stringify(saved)})`);
+      assert.equal(saved?.level, 2, 'LA-39: the beast should be Lv 2 in the autosave');
+      assert.equal(saved?.dinarii, 470, 'LA-39: the 30 DA session should be deducted');
+      assert.equal(saved?.marker, saved?.cycle, 'LA-39: arenaTraining should mark the beast trained this cycle');
+      mark(`saved ${JSON.stringify(saved)}`);
+
+      await driver.waitFor(
+        () => {
+          const chip = document.querySelector('[data-testid^="arena-trainer-beast:"]');
+          const text = chip?.textContent || '';
+          return /Lv 2/.test(text) && /130\/200 XP/.test(text) && /Trained this cycle/i.test(text);
+        },
+        5000,
+        40,
+        'LA-39: the Training Yard chip did not update to Lv 2 / 130/200 XP / Trained this cycle'
+      );
+      const after = await driver.cdp.evaluate(() => {
+        const chip = document.querySelector('[data-testid^="arena-trainer-beast:"]');
+        const button = chip ? chip.querySelector('button') : null;
+        return {
+          chipText: (chip?.textContent || '').replace(/\s+/g, ' ').trim(),
+          disabled: button?.disabled ?? null,
+        };
+      });
+      assert.equal(after.disabled, true, 'LA-39: the train button should be disabled after training this cycle');
+      mark('ui updated');
+
+      await driver.clearErrorsAndAssertClean('LA-39');
     },
   });
 }

@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-12-15T17:48:23.974Z",
+  "swiftshader": true,
+  "totalDurationMs": 67040,
+  "total": 1,
+  "passed": 0,
+  "failed": 1,
+  "byTier": {
+    "Tier 1": {
+      "total": 1,
+      "passed": 0,
+      "failed": 1
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 1,
+      "passed": 0,
+      "failed": 1
+    }
+  },
+  "results": [
+    {
+      "id": "LA-36",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 34: the Chemist and Eugenicist subject ledgers show the selected slave’s exact stats, health, dose/tier and state, and all five offices preview the next docket while collapsed",
+      "status": "failed",
+      "durationMs": 62943,
+      "error": "CDP WebSocket closed while waiting for Input.dispatchMouseEvent (#29)"
+    }
+  ]
+}

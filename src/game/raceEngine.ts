@@ -18,6 +18,7 @@ import type {
   RaceEvent,
   RaceBet,
   RaceBetKind,
+  RaceCareer,
   RaceHazard,
   RaceHazardKind,
   RaceIntervention,
@@ -407,6 +408,34 @@ export function getRaceRecord(campaign: CampaignState): RaceRecord {
     streak: 0,
     crowdBoredom: 0,
   };
+}
+
+const RACE_BYNAMES: Array<{ minWins?: number; minStreak?: number; minRaces?: number; label: string }> = [
+  { minWins: 8, label: 'the Course Tyrant' },
+  { minStreak: 4, label: 'the Unbroken' },
+  { minWins: 3, label: 'the Laurel Chaser' },
+  { minRaces: 6, label: 'the Course Regular' },
+];
+
+/** The earned course byname for a racer career (undefined until one is earned). */
+export function raceBynameFor(career: Pick<RaceCareer, 'wins' | 'bestStreak' | 'races'>): string | undefined {
+  for (const rule of RACE_BYNAMES) {
+    if (
+      (rule.minWins === undefined || career.wins >= rule.minWins) &&
+      (rule.minStreak === undefined || career.bestStreak >= rule.minStreak) &&
+      (rule.minRaces === undefined || career.races >= rule.minRaces)
+    ) {
+      return rule.label;
+    }
+  }
+  return undefined;
+}
+
+/** Top racers of the Hall of the Course, strongest careers first. */
+export function topRaceCareers(campaign: CampaignState, limit = 3): RaceCareer[] {
+  return Object.values(campaign.raceCareers ?? {})
+    .sort((a, b) => b.wins - a.wins || b.bestStreak - a.bestStreak || b.races - a.races)
+    .slice(0, limit);
 }
 
 export function startRace(
@@ -1109,6 +1138,26 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
     funniestKey: funniestEntrant?.key ?? race.playerKey,
     funniestName: funniestEntrant?.name ?? 'Unknown',
   };
+  const nextRaceCareers: Record<string, RaceCareer> = { ...(campaign.raceCareers ?? {}) };
+  for (const e of entrants) {
+    if (e.key.startsWith('rival:')) continue;
+    const prev = nextRaceCareers[e.key];
+    const won = e.key === finish[0];
+    const currentStreak = won ? (prev?.currentStreak ?? 0) + 1 : 0;
+    const nextCareer: RaceCareer = {
+      key: e.key,
+      name: e.name,
+      kind: e.kind,
+      races: (prev?.races ?? 0) + 1,
+      wins: (prev?.wins ?? 0) + (won ? 1 : 0),
+      currentStreak,
+      bestStreak: Math.max(prev?.bestStreak ?? 0, currentStreak),
+      lastRaceCycle: campaign.cycle,
+    };
+    nextCareer.byname = raceBynameFor(nextCareer);
+    nextRaceCareers[e.key] = nextCareer;
+  }
+  const winnerByname = nextRaceCareers[finish[0]]?.byname;
   const bets = (race.bets ?? []).map((bet) => {
     const target = entrants.find((e) => e.key === bet.entrantKey);
     const won =
@@ -1142,6 +1191,7 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
     imperatorReaction,
     bets,
     awards,
+    winnerByname,
     eulogies: eulogies.length > 0 ? eulogies : undefined,
   };
   const playerName = playerEntrant?.name ?? 'Your racer';
@@ -1153,6 +1203,7 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
       ...campaign,
       dinarii: campaign.dinarii + prize + betPayout,
       lastRace: resolved,
+      raceCareers: nextRaceCareers,
       imperatorArenaFavor: clamp((campaign.imperatorArenaFavor ?? 0) + Math.round(imperatorScore / 10), -100, 200),
       raceRecord,
       markusBriefing:

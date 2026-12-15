@@ -109,6 +109,38 @@ export interface FighterCombatStats {
   maxHp: number;
 }
 
+export interface FighterXpProgress {
+  xp: number;
+  level: number;
+  /** Total XP needed to reach the next level (level × XP_PER_LEVEL). */
+  nextLevelXp: number;
+}
+
+/**
+ * Current combat XP / level for a roster fighter, or null when the entity is
+ * missing. Training Yard (Wave 37) and any UI read this.
+ */
+export function getFighterXpProgress(
+  campaign: CampaignState,
+  kind: FighterKind,
+  id: string
+): FighterXpProgress | null {
+  if (!id) return null;
+  let xpRaw: number | undefined;
+  if (kind === 'beast' || kind === 'hybrid') {
+    xpRaw = campaign.pets.find((p) => p.id === id)?.combatXp;
+  } else if (kind === 'child') {
+    xpRaw = campaign.dynasty.heirs.find((h) => h.id === id)?.combatXp;
+  } else if (kind === 'spouse') {
+    xpRaw = campaign.autonomousAgents.find((a) => a.id === id)?.combatXp;
+  } else {
+    xpRaw = campaign.slaves.find((s) => s.id === id)?.combatXp;
+  }
+  const xp = typeof xpRaw === 'number' && Number.isFinite(xpRaw) ? Math.max(0, Math.round(xpRaw)) : 0;
+  const level = fighterLevel(xp);
+  return { xp, level, nextLevelXp: Math.max(XP_PER_LEVEL, level * XP_PER_LEVEL) };
+}
+
 /** Grant battle experience to every fighter currently in the player's retinue. */
 export function grantDeployedFighterXp(campaign: CampaignState, won: boolean): CampaignState {
   const xp = won ? BATTLE_XP_WIN : BATTLE_XP_LOSS;

@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-12-15T17:57:49.742Z",
+  "swiftshader": false,
+  "totalDurationMs": 8887,
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-03",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Champion's Court: an accepted arena challenge brands the named champion and shows the banner",
+      "status": "passed",
+      "durationMs": 5890,
+      "error": null
+    }
+  ]
+}

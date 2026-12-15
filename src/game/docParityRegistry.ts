@@ -2464,6 +2464,25 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     note: 'Wave 36 Rivals\' Dossier: arenaFoes reports the enemy units; recordArenaRivals keeps per-foe records (foe:<slug>: murmillos, retiarius, caspian arena lion). bouts+1; rival wins when house lost & rival survived; losses when rival fell; survivor of a house win = no decision; currentStreak extends on win/resets on loss/kept on no-decision; bestStreak high-water; lastBoutCycle. Titles in priority: scourge (5 wins, +3 attack), house_breaker (3 wins, +2 attack), unfallen (bout with 0 losses, +4 maxHp/hp), blooded (1 win, +1 attack), fallen (1 loss, none). createCombatEncounter applies arenaRivalBoonForName to enemy units on arena encounters only. normalizeArenaRivals caps 64, clamps wins/losses within bouts and streaks to wins. arenaRivalBoard top 5 by wins/bestStreak/bouts; Armory arena-rivals panel with arena-rival-<foeKey>; rail enemy data-epithet + arena-rival-epithet line. Separate from the Ludus Magni arenaRivals.ts; optional arenaRivals save field.',
   },
   {
+    id: 'arena-training-yard',
+    doc: 'docs/arena-breeding-gambling.md',
+    includes: [
+      '### The Training Yard — invest coin in the Ludus (Wave 37)',
+      'A session costs `30 DA` at Level 1, `+10 DA` per level above it (`arenaTrainingCost(level) = 30 + 10 × (level − 1)`), and grants **`+40 XP`** through `grantFighterXp`.',
+      'each level is `+3` attack and `+3` max HP via `fighterPowerBonus`',
+      'The button shows `Train · <cost> DA (+40 XP)`.',
+      '**One session per fighter per cycle.** `campaign.arenaTraining` maps a fighter key',
+      'Refusals (already trained, short purse, unknown fighter) return the campaign untouched',
+      '`arena-training`',
+      '`arena-trainer-<fighterKey>`',
+      '`arena-train-<fighterKey>`',
+      '`campaign.arenaTraining?: Record<string, number>` is optional and normalized by `normalizeArenaTraining`',
+      '`Trained this cycle`',
+    ],
+    owner: 'src/game/arenaTraining.ts',
+    note: 'Wave 37 Training Yard: trainArenaFighter(campaign, fighterKey) trains active beast/consort/heirs/living slaves once per campaign cycle (campaign.arenaTraining key -> cycle). Session costs 30 DA at Lv1 +10 DA per level above (arenaTrainingCost), grants +40 XP via grantFighterXp; level thresholds 100*level, each level +3 attack/+3 maxHP via fighterPowerBonus; getFighterXpProgress exposes xp/level/nextLevelXp. Refuses already-trained, short purse and unknown fighter with the state unchanged. Armory arena-training panel with arena-trainer-<fighterKey> and arena-train-<fighterKey> buttons; App onTrainArenaFighter wiring. normalizeArenaTraining caps 64; optional arenaTraining save field.',
+  },
+  {
     id: 'race-favor-wave26',
     doc: 'docs/arena-breeding-gambling.md',
     includes: [

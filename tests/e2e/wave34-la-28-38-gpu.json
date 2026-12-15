@@ -1,0 +1,134 @@
+{
+  "timestamp": "2026-12-15T18:05:02.624Z",
+  "swiftshader": false,
+  "totalDurationMs": 143320,
+  "total": 11,
+  "passed": 10,
+  "failed": 1,
+  "byTier": {
+    "Tier 1": {
+      "total": 11,
+      "passed": 10,
+      "failed": 1
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 11,
+      "passed": 10,
+      "failed": 1
+    }
+  },
+  "results": [
+    {
+      "id": "LA-28",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 24: care is once per cycle — Rehabilitate on a feral inmate pays only +2 ethics (was +6), psyche +30, criminal record −15, returns psychState steady and stamps lastCareCycle; the button then disables with the exact reason title and a forced DOM click changes nothing; one real cycle re-enables it; the held Libitinarius card alone shows 15 aether pips with 14 filled and reads '281/300 aether · 19 free · Study up to +20'",
+      "status": "passed",
+      "durationMs": 11577,
+      "error": null
+    },
+    {
+      "id": "LA-29",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "The World in the Stands: the arena seats up to three named foreign envoys",
+      "status": "passed",
+      "durationMs": 5173,
+      "error": null
+    },
+    {
+      "id": "LA-30",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 26: the held Executioner's Office Practica sentence preview prices Rooster Farce live — +72 DA at intel 20, then +160 DA after choosing the intel-100 prisoner — and mounts only inside the Executioner card",
+      "status": "passed",
+      "durationMs": 8105,
+      "error": null
+    },
+    {
+      "id": "LA-31",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Arena Armory gear is fitted, shown in the armory list and worn by the gladiator in the arena show",
+      "status": "passed",
+      "durationMs": 6981,
+      "error": null
+    },
+    {
+      "id": "LA-32",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 29: the held Psychiatrist shows a live Ludi Asyli statline preview for two non-enslaved inmates (Steady 34/9/0 then Feral 31/11/0) inside the Psychiatrist card only, hides it when the card collapses, and the Polity asylum list shows the effective psych state of an enslaved inpatient from its slave_asylum_<id> twin (Feral, not raw Steady)",
+      "status": "failed",
+      "durationMs": 8534,
+      "error": "Expected document.body.dataset.state === \"playing\" (after 8000ms)"
+    },
+    {
+      "id": "LA-33",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 30: a seeded arena wound is listed in the Armory wound panel and worn by the gladiator in the arena show",
+      "status": "passed",
+      "durationMs": 10008,
+      "error": null
+    },
+    {
+      "id": "LA-34",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 33: a career with five wins earns the Crowd's Own byname in the Armory Roll of Honour and on the arena fighter rail",
+      "status": "passed",
+      "durationMs": 8126,
+      "error": null
+    },
+    {
+      "id": "LA-35",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 35: the Crowd's Own byname shows its boon in the Armory Roll of Honour and stays on the arena rail",
+      "status": "passed",
+      "durationMs": 7570,
+      "error": null
+    },
+    {
+      "id": "LA-36",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 34: the Chemist and Eugenicist subject ledgers show the selected slave’s exact stats, health, dose/tier and state, and all five offices preview the next docket while collapsed",
+      "status": "passed",
+      "durationMs": 7911,
+      "error": null
+    },
+    {
+      "id": "LA-37",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 36: a rival with five wins vs the house shows as the Scourge of the House in the Armory Rivals' Dossier and on the enemy arena rail card",
+      "status": "passed",
+      "durationMs": 8898,
+      "error": null
+    },
+    {
+      "id": "LA-38",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 31: the Gilded Pram, Red Sand Mandate and Colossus Trial cards enable from the roster and launch their real-time shows",
+      "status": "passed",
+      "durationMs": 7798,
+      "error": null
+    }
+  ]
+}

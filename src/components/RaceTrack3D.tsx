@@ -660,6 +660,11 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({ race, onResolve, onInt
                   ? 'YOUR RACER WINS'
                   : 'THE CROWD HAS DECIDED'}
               </div>
+              {race.winnerByname && (
+                <div className="mt-0.5 font-mono-num text-[11px] italic text-[#E6C7F5]">
+                  The crowd calls the winner {race.winnerByname}.
+                </div>
+              )}
               <div className="mt-3 space-y-1">
                 {race.finish.map((key, rank) => {
                   const e = race.entrants.find((x) => x.key === key);

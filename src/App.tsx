@@ -249,6 +249,7 @@ import {
 import { applySubjectPsychologyToEncounter, performOfficePractice } from './game/officePractices';
 import { buyArenaWeapon, equipArenaWeapon, isHybridBeast } from './game/arenaGear';
 import { treatArenaWounds } from './game/arenaWounds';
+import { trainArenaFighter } from './game/arenaTraining';
 import { enrollInMadchen } from './game/madchenEngine';
 import { spawnOperative, dismissOperative } from './game/operativeEngine';
 import { trainBeast, breedBeasts } from './game/beastArenaEngine';
@@ -3014,6 +3015,14 @@ export default function App() {
               audioEngine.playClick();
               setCampaign((prev) => {
                 const res = treatArenaWounds(prev, fighterKey);
+                showToast(res.message);
+                return res.state;
+              });
+            }}
+            onTrainArenaFighter={(fighterKey) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = trainArenaFighter(prev, fighterKey);
                 showToast(res.message);
                 return res.state;
               });

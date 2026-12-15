@@ -1,0 +1,64 @@
+{
+  "timestamp": "2026-12-15T17:56:12.924Z",
+  "swiftshader": false,
+  "totalDurationMs": 32868,
+  "total": 4,
+  "passed": 3,
+  "failed": 1,
+  "byTier": {
+    "Tier 1": {
+      "total": 4,
+      "passed": 3,
+      "failed": 1
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 4,
+      "passed": 3,
+      "failed": 1
+    }
+  },
+  "results": [
+    {
+      "id": "LA-03",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Champion's Court: an accepted arena challenge brands the named champion and shows the banner",
+      "status": "failed",
+      "durationMs": 8696,
+      "error": "accepted challenge did not offer Enter the sand (after 5000ms)"
+    },
+    {
+      "id": "LA-31",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Arena Armory gear is fitted, shown in the armory list and worn by the gladiator in the arena show",
+      "status": "passed",
+      "durationMs": 4914,
+      "error": null
+    },
+    {
+      "id": "LA-34",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 33: a career with five wins earns the Crowd's Own byname in the Armory Roll of Honour and on the arena fighter rail",
+      "status": "passed",
+      "durationMs": 4942,
+      "error": null
+    },
+    {
+      "id": "LA-37",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 36: a rival with five wins vs the house shows as the Scourge of the House in the Armory Rivals' Dossier and on the enemy arena rail card",
+      "status": "passed",
+      "durationMs": 5141,
+      "error": null
+    }
+  ]
+}

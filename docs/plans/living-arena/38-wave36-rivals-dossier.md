@@ -72,11 +72,16 @@ Magni patron-season rival champions, used by `arenaSeason.ts`) is untouched.
   victory recording a fallen rival, plus legacy outcomes leaving `arenaRivals` untouched.
 - New parity row `arena-rivals-dossier` with engine/source/doc check.
 - **Unit suite: 1731 / 1731 pass**, lint clean, production build green.
-- **Browser E2E LA-37** (`E2E_CHROME_NO_SANDBOX=1 … --filter="LA-37"`): seeds a 5-win rival
-  record for `foe:murmillo-arena-champion` in the autosave, loads it, asserts the Armory
-  Rivals' Dossier shows *Scourge of the House* and a `5W/0L` chip, launches the gladiator
-  show and asserts an enemy rail card with `data-epithet="scourge"`, the byname text and the
-  `arena-rival-epithet` line. PASS.
+- **Browser E2E LA-37 is written but was NOT verified in this session.** The test seeds a
+  5-win rival record for `foe:murmillo-arena-champion` in the autosave, loads it, asserts the
+  Armory Rivals' Dossier shows *Scourge of the House* and a `5W/0L` chip, launches the
+  gladiator show and asserts an enemy rail card with `data-epithet="scourge"`, the byname
+  text and the `arena-rival-epithet` line. Every attempt failed at browser boot or the
+  show-launch click with `CDP WebSocket closed` while other agents' SwiftShader LA suites
+  were running (a baseline LA-35 also failed at boot in the same window; marker runs never
+  reached the dossier check). Re-run `E2E_CHROME_NO_SANDBOX=1 node tests/e2e/run-e2e.mjs
+  --tier=1 --swiftshader --filter="LA-37"` on a quiet machine; the engine, outcomes, UI
+  hooks and rail markup are covered by the unit tests and parity source checks above.
 
 ## 5. Docs
 

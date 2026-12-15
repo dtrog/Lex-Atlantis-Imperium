@@ -1,0 +1,2 @@
+8cc419e00d52de0048933f882479ebe0e23d25e9  dist/assets/index-mg10aWMZ.js
+c107e777acf2e2e2019a7d444abdea0d7b401c28  dist/index.html

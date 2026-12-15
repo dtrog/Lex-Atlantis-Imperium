@@ -10,6 +10,7 @@ import {
   resolveRace,
   sabotageRacer,
   startRace,
+  topRaceCareers,
   unleashHazard,
 } from './raceEngine';
 import type { AutonomousAgent, CampaignState, DynastyHeir } from './types';
@@ -366,4 +367,18 @@ test('decapitating the active beast or armed slave clears the active battle slot
   assert.equal(slaveKilled.state.activeSlaveId, null, 'a dead slave cannot remain the armed retinue');
 });
 
-
+test('racing careers track wins, streaks and bynames', () => {
+  const campaign = withHousehold(createInitialCampaign(PROFILE));
+  const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
+  const started = startRace(campaign, player.key, 50);
+  const resolved = resolveRace(started.state).state;
+  const career = resolved.raceCareers?.[player.key];
+  assert.ok(career, 'the entrant gains a race career');
+  assert.equal(career?.races, 1);
+  assert.equal(career?.wins, career?.key === resolved.lastRace?.finish[0] ? 1 : 0);
+  assert.equal(career?.currentStreak, career?.wins);
+  assert.ok(resolved.lastRace?.awards);
+  const sorted = topRaceCareers(resolved, 3);
+  assert.ok(sorted.length > 0);
+  assert.ok(sorted[0].wins >= sorted[sorted.length - 1].wins);
+});
