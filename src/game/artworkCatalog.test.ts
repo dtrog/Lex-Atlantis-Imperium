@@ -21,7 +21,7 @@ function fileNameOf(webPath: string): string {
 
 test('the artwork catalogue covers every ASSET_PATHS plate exactly once', () => {
   const assetKeys = Object.keys(ASSET_PATHS);
-  assert.equal(assetKeys.length, 91, 'expected the documented 91-plate archive');
+  assert.equal(assetKeys.length, 97, 'expected the documented 97-plate archive');
   assert.equal(ARTWORK_PLATES.length, assetKeys.length, 'catalogue must list every plate');
   assert.equal(new Set(ARTWORK_PLATES.map((p) => p.key)).size, ARTWORK_PLATES.length, 'duplicate keys');
 
@@ -34,7 +34,7 @@ test('the artwork catalogue covers every ASSET_PATHS plate exactly once', () => 
 
 test('every catalogued plate maps to a real non-empty .jpg in src/assets/images', () => {
   const files = fs.readdirSync(IMAGES_DIR).filter((f) => f.toLowerCase().endsWith('.jpg'));
-  assert.equal(files.length, 91, 'src/assets/images should hold exactly the 91 catalogued plates');
+  assert.equal(files.length, 97, 'src/assets/images should hold exactly the 97 catalogued plates');
   for (const plate of ARTWORK_PLATES) {
     const fileName = fileNameOf(plate.image);
     const full = path.join(IMAGES_DIR, fileName);
@@ -81,7 +81,7 @@ test('the catalogue matches docs/artwork-gallery.md plate-for-plate', () => {
     documented.set(img[1], { title: caption[1].trim(), category });
   }
 
-  assert.equal(documented.size, 91, 'artwork gallery doc should document all 91 plates');
+  assert.equal(documented.size, 97, 'artwork gallery doc should document all 97 plates');
   for (const plate of ARTWORK_PLATES) {
     const entry = documented.get(fileNameOf(plate.image));
     assert.ok(entry, `plate ${plate.key} is missing from docs/artwork-gallery.md`);
@@ -103,8 +103,8 @@ test('every plate ships a lightweight gallery thumbnail', () => {
   }
   assert.equal(
     fs.readdirSync(thumbsDir).filter((f) => f.toLowerCase().endsWith('.jpg')).length,
-    91,
-    'thumbnail folder should mirror the 91-plate archive'
+    97,
+    'thumbnail folder should mirror the 97-plate archive'
   );
 });
 

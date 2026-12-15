@@ -19,6 +19,10 @@ import type {
   PsychState,
   Slave,
 } from './types';
+import { aetherCapacity } from './diplomacyEngine';
+import { recordDeed } from './deedsEngine';
+import { isMarkusInPower } from './markusLedger';
+import { recordRemains } from './undertakerEngine';
 
 export const OFFICE_PRACTICE_IDS: readonly OfficePracticeId[] = [
   'eugenicist',
@@ -27,6 +31,24 @@ export const OFFICE_PRACTICE_IDS: readonly OfficePracticeId[] = [
   'executioner',
   'libitinarius',
 ];
+
+export type ChanceryAuditVerdict = 'sealed' | 'noted' | 'flagged';
+export const CHANCERY_AUDIT_LABELS: Record<ChanceryAuditVerdict, string> = {
+  sealed: 'SEALED',
+  noted: 'NOTED',
+  flagged: 'FLAGGED',
+};
+/** Applied to markusDispleasure only while Markus holds the seat. */
+export const CHANCERY_AUDIT_DELTA: Record<ChanceryAuditVerdict, number> = {
+  sealed: -1,
+  noted: 0,
+  flagged: 2,
+};
+export const CHANCERY_AUDIT_GLOSS: Record<ChanceryAuditVerdict, string> = {
+  sealed: 'The ledger eases.',
+  noted: 'Nothing is written.',
+  flagged: 'The ledger is marked against you.',
+};
 
 export interface OfficePracticeSubjectOption {
   id: string;
@@ -41,8 +63,12 @@ export interface OfficePracticeProtocolOption {
   effect: string;
   costDinarii: number;
   costEnergy: number;
+  ethicalDelta?: number;
   available: boolean;
   reason: string;
+  /** Wave 18 — Markus Vellus's Chancery stamp for this protocol. */
+  auditVerdict: ChanceryAuditVerdict;
+  auditRemark: string;
 }
 
 export interface OfficePracticeView {
@@ -52,19 +78,29 @@ export interface OfficePracticeView {
   blurb: string;
   targetLabel: string;
   usedThisCycle: boolean;
+  officeHeld: boolean;
   subjects: OfficePracticeSubjectOption[];
   protocols: OfficePracticeProtocolOption[];
 }
 
 export const PSYCH_STATE_LABELS: Record<PsychState, string> = {
   steady: 'Steady — no arena effect',
-  feral: 'Feral — +15% attack',
+  feral: 'Feral — +15% attack (min +2), −10% max HP',
   serene: 'Serene — +8 shield',
-  devout: 'Devout — +10% max HP',
-  lucid: 'Lucid — +5% attack, +3 shield',
+  devout: 'Devout — +15% max HP (min +2), −5% attack',
+  lucid: 'Lucid — +10% attack, +4 shield',
 };
 
 const PSYCH_STATES: readonly PsychState[] = ['steady', 'feral', 'serene', 'devout', 'lucid'];
+
+const REMAINS_KIND_LABELS: Record<string, string> = {
+  heir: 'Heir',
+  spouse: 'Spouse',
+  slave: 'Slave',
+  prisoner: 'Prisoner',
+  citizen: 'Citizen',
+  other: 'Other',
+};
 
 interface PracticeMeta {
   name: string;
@@ -83,15 +119,15 @@ const PRACTICES: Record<OfficePracticeId, PracticeMeta> = {
     blurb: 'Cut a new strain from living flesh; the result is a creature made for the sand.',
     targetLabel: 'Living slave below Splice Tier 3',
     emptyReason: 'No living slave below Splice Tier 3 is available.',
-    costDinarii: 40,
-    costEnergy: 10,
+    costDinarii: 60,
+    costEnergy: 15,
   },
   chemist: {
     name: 'Chemist',
     latin: 'Magister Chemiae',
     blurb: 'Compound a draught and watch the mind bend to the mirror of the arena.',
-    targetLabel: 'Living slave',
-    emptyReason: 'No living slave is available.',
+    targetLabel: 'Living slave or war captive',
+    emptyReason: 'No living slave or war captive is available.',
     costDinarii: 0,
     costEnergy: 20,
   },
@@ -129,6 +165,13 @@ interface ProtocolDef {
   name: string;
   description: string;
   effect: string;
+  /** Per-protocol price override (defaults to the office's base cost). */
+  costDinarii?: number;
+  costEnergy?: number;
+  /** Applied to ethicalScore on success (clamped). */
+  ethicalDelta?: number;
+  auditVerdict: ChanceryAuditVerdict;
+  auditRemark: string;
 }
 
 const PROTOCOLS: Record<OfficePracticeId, ProtocolDef[]> = {
@@ -138,18 +181,24 @@ const PROTOCOLS: Record<OfficePracticeId, ProtocolDef[]> = {
       name: 'Legion Strain',
       description: 'Bulk of a legionary; a foundation for the sand.',
       effect: 'Might +3, resilience +3, health −10; splice tier +1; becomes a Legion Strain experimental creature.',
+      auditVerdict: 'noted',
+      auditRemark: 'Bulk is honest, and honesty is expensive. I note the purchase.',
     },
     {
       id: 'venator',
       name: 'Venator Strain',
       description: 'A hunter’s blood, quick and cunning.',
-      effect: 'Agility +4, cunning +2, health −8; splice tier +1; becomes a Venator Strain experimental creature.',
+      effect: 'Agility +4, might +2, health −8; splice tier +1; becomes a Venator Strain experimental creature.',
+      auditVerdict: 'flagged',
+      auditRemark: 'A hunter answers to blood, not to the ledger. I distrust an instrument I cannot audit.',
     },
     {
       id: 'oracle',
       name: 'Oracle Strain',
       description: 'A mind fit for the pulpit and the betting ring.',
-      effect: 'Intellect +4, charisma +2, health −6; splice tier +1; becomes an Oracle Strain experimental creature.',
+      effect: 'Intellect +4, resilience +3, health −6; splice tier +1; becomes an Oracle Strain experimental creature and gains Lucid.',
+      auditVerdict: 'sealed',
+      auditRemark: 'A mind that reads the crowd reads the board. Seal it.',
     },
   ],
   chemist: [
@@ -157,19 +206,25 @@ const PROTOCOLS: Record<OfficePracticeId, ProtocolDef[]> = {
       id: 'fury',
       name: 'Fury Tincture',
       description: 'The old red draught; it makes a creature want the sand.',
-      effect: 'Feral; might +2, health −6. Experimental strain: Fury Tincture.',
+      effect: 'Feral; might +2, health −6. Draught: Fury Tincture.',
+      auditVerdict: 'flagged',
+      auditRemark: 'A hammer with a heartbeat. Loud, costly, and yours to explain.',
     },
     {
       id: 'serenity',
       name: 'Serenity Draught',
       description: 'A calm that settles the hand and closes the wounds.',
-      effect: 'Serene; resilience +2, health +8. Experimental strain: Serenity Draught.',
+      effect: 'Serene; resilience +2, health +8. Draught: Serenity Draught.',
+      auditVerdict: 'sealed',
+      auditRemark: 'A calm hand is a useful hand. Seal the draught.',
     },
     {
       id: 'clarity',
       name: 'Clarity Tonic',
       description: 'The mirror is polished until it shows only the next blow.',
-      effect: 'Lucid; intellect +2. Experimental strain: Clarity Tonic.',
+      effect: 'Lucid; intellect +2, agility +2. Draught: Clarity Tonic.',
+      auditVerdict: 'noted',
+      auditRemark: 'A sharper mirror, noted. See that it reflects only what you own.',
     },
   ],
   psychiatrist: [
@@ -177,19 +232,31 @@ const PROTOCOLS: Record<OfficePracticeId, ProtocolDef[]> = {
       id: 'catharsis',
       name: 'Catharsis',
       description: 'Open the wound and let the old poison run clear.',
-      effect: 'Psyche +20, criminal record −10; psych state becomes serene.',
+      effect: 'Psyche +20, criminal record −10, ethical score +2; psych state becomes serene.',
+      costDinarii: 15,
+      ethicalDelta: 2,
+      auditVerdict: 'noted',
+      auditRemark: 'You opened a wound and called the weeping a cure. I note the charity.',
     },
     {
       id: 'aversion',
       name: 'Aversion Therapy',
       description: 'Teach the body to recoil from every soft thought.',
-      effect: 'Psyche −15; psych state becomes feral.',
+      effect: 'Psyche −15, ethical score −3; psych state becomes devout.',
+      costDinarii: 5,
+      ethicalDelta: -3,
+      auditVerdict: 'sealed',
+      auditRemark: 'A patient taught to recoil from every soft thought. That is governance. Seal it.',
     },
     {
       id: 'conditioning',
       name: 'Conditioning',
       description: 'A patient who does not need to be told twice.',
-      effect: 'Psyche −5; psych state becomes devout.',
+      effect: 'Psyche −5, ethical score −2; psych state becomes feral.',
+      costDinarii: 10,
+      ethicalDelta: -2,
+      auditVerdict: 'flagged',
+      auditRemark: 'You spend a patient to make a brute. The Chancery dislikes waste.',
     },
   ],
   executioner: [
@@ -197,19 +264,25 @@ const PROTOCOLS: Record<OfficePracticeId, ProtocolDef[]> = {
       id: 'public_example',
       name: 'Public Example',
       description: 'A sentence heard across the forum; fear does the rest.',
-      effect: 'The prisoner is executed and removed. Dominance +4, imperial suspicion −3, tyranny +1.',
+      effect: 'The prisoner is executed and removed. Dominance +4, imperial suspicion −3, tyranny +2, ethical score −4, origin nation stability −2.',
+      auditVerdict: 'noted',
+      auditRemark: 'A sentence heard across the forum is a sentence the crowd thinks it owns. Note it.',
     },
     {
       id: 'rooster_farce',
       name: 'Rooster Farce',
       description: 'Sell the spectacle to the crowd and let them laugh at death.',
-      effect: 'The prisoner is executed and removed. Dinarii +25, dominance +1, tyranny +1, ethical score −2.',
+      effect: 'The prisoner is executed and removed. Dinarii +25 plus 75% of the captive’s intelligence, dominance +1, tyranny +1, ethical score −4.',
+      auditVerdict: 'sealed',
+      auditRemark: 'The crowd laughs, the fisc fills, and no one looks at the throne. Seal it.',
     },
     {
       id: 'quiet_mercy',
       name: 'Quiet Mercy',
-      description: 'The block falls where no crowd can make a holiday of it.',
-      effect: 'The prisoner is executed and removed. Ethical score +4, imperial suspicion +1.',
+      description: 'The block stays empty where no crowd can make a holiday of it.',
+      effect: 'The prisoner is released, not executed. Ethical score +4, imperial suspicion +1; a mercy deed.',
+      auditVerdict: 'flagged',
+      auditRemark: 'Mercy is a private luxury. The ledger is public. I mark the sentiment.',
     },
   ],
   libitinarius: [
@@ -218,18 +291,24 @@ const PROTOCOLS: Record<OfficePracticeId, ProtocolDef[]> = {
       name: 'Pyre',
       description: 'Give the body to flame and the old anger with it.',
       effect: 'The remains are consumed. Ethical score +3, dominance +1.',
+      auditVerdict: 'noted',
+      auditRemark: 'Ash is tidy. The Chancery notes tidiness.',
     },
     {
       id: 'grave',
       name: 'Grave',
       description: 'The marble remembers the rites even when the city forgets.',
-      effect: 'The remains are consumed. Ethical score +2, imperial arena favour +2.',
+      effect: 'The remains are consumed. Ethical score +2, faith +2, imperial arena favour +2.',
+      auditVerdict: 'flagged',
+      auditRemark: 'Marble keeps what the dead should have paid forward. I mark the sentiment.',
     },
     {
       id: 'study',
       name: 'Anatomical Study',
       description: 'The dead may still serve as a map.',
-      effect: 'The remains are consumed. Energy +20, ethical score −2, shadow +1.',
+      effect: 'The remains are consumed. Energy +20 within the aether grid’s capacity, ethical score −2, shadow +1.',
+      auditVerdict: 'sealed',
+      auditRemark: 'The dead make excellent maps. Seal it.',
     },
   ],
 };
@@ -276,7 +355,20 @@ function stateOf(campaign: CampaignState, id: string): PsychState {
   const slave = (campaign.slaves ?? []).find((s) => s && s.id === id);
   if (slave) return psychStateOf(slave.psychState);
   const inmate = (campaign.asylumInmates ?? []).find((i) => i && i.id === id);
-  return inmate ? psychStateOf(inmate.psychState) : 'steady';
+  if (inmate) {
+    // Enslavement moves the condition onto slave_asylum_<id> and steadies the
+    // asylum record. An enslaved inmate can still be fielded by an asylum
+    // spectacle under the original id, so follow the condition to that twin.
+    if (inmate.enslaved) {
+      const twin = (campaign.slaves ?? []).find((s) => s && s.id === `slave_asylum_${id}`);
+      // Legacy saves held the state only on the inmate; prefer the twin only
+      // when the moved state is actually present, otherwise read the old value.
+      if (twin && twin.psychState !== undefined) return psychStateOf(twin.psychState);
+    }
+    return psychStateOf(inmate.psychState);
+  }
+  const prisoner = (campaign.prisoners ?? []).find((p) => p && p.id === id);
+  return prisoner ? psychStateOf(prisoner.psychState) : 'steady';
 }
 
 function subjectOptions(campaign: CampaignState, id: OfficePracticeId): OfficePracticeSubjectOption[] {
@@ -295,13 +387,19 @@ function subjectOptions(campaign: CampaignState, id: OfficePracticeId): OfficePr
       }));
   }
   if (id === 'chemist') {
-    return (campaign.slaves ?? [])
+    const slaves = (campaign.slaves ?? [])
       .filter((s): s is Slave => !!s && finite(s.health) > 0)
       .map((s) => ({
         id: s.id,
         name: s.name || 'Unnamed slave',
         detail: `Health ${Math.floor(finite(s.health))} · ${psychStateLabel(s.psychState)}`,
       }));
+    const prisoners = (campaign.prisoners ?? []).map((p) => ({
+      id: p.id,
+      name: p.name || 'Unnamed prisoner',
+      detail: `War captive · ${psychStateLabel(p.psychState)}`,
+    }));
+    return [...slaves, ...prisoners];
   }
   if (id === 'psychiatrist') {
     return (campaign.asylumInmates ?? [])
@@ -316,14 +414,20 @@ function subjectOptions(campaign: CampaignState, id: OfficePracticeId): OfficePr
     return (campaign.prisoners ?? []).map((p) => ({
       id: p.id,
       name: p.name || 'Unnamed prisoner',
-      detail: 'war captive',
+      detail: `war captive · intel ${clamp(Math.round(finite(p.infoValue, 20)), 0, 100)}${
+        p.broken ? ' · broken' : ''
+      }`,
     }));
   }
-  return (campaign.remains ?? []).map((r) => ({
-    id: r.id,
-    name: r.name || 'Unnamed remains',
-    detail: 'awaiting the rites',
-  }));
+  return (campaign.remains ?? []).map((r) => {
+    const cause = typeof r.cause === 'string' && r.cause.trim() ? r.cause.trim() : 'cause unknown';
+    const cycle = Number.isFinite(r.cycle) ? Math.max(0, Math.floor(r.cycle)) : 0;
+    return {
+      id: r.id,
+      name: r.name || 'Unnamed remains',
+      detail: `awaiting the rites · ${REMAINS_KIND_LABELS[r.kind] ?? 'Other'} · ${cause} · cycle ${cycle}`,
+    };
+  });
 }
 
 function officeHeld(campaign: CampaignState, id: OfficePracticeId): boolean {
@@ -336,28 +440,40 @@ export function officePracticeView(campaign: CampaignState, id: OfficePracticeId
   const lastCycle = campaign.officePractices?.lastCycle?.[id];
   const usedThisCycle = lastCycle === cycle;
   const subjects = subjectOptions(campaign, id);
+  const held = officeHeld(campaign, id);
+  const energyStock = Math.max(0, finite(campaign.energyStockpile));
+  const headroom = Math.max(0, aetherCapacity(campaign) - energyStock);
 
-  let reason = '';
-  if (!officeHeld(campaign, id)) {
-    reason = `Requires the office of ${meta.name} (or the Imperium).`;
+  let sharedReason = '';
+  if (!held) {
+    sharedReason = `Requires the office of ${meta.name} (or the Imperium).`;
   } else if (usedThisCycle) {
-    reason = 'Already practised this cycle.';
+    sharedReason = 'Already practised this cycle.';
   } else if (subjects.length === 0) {
-    reason = meta.emptyReason;
-  } else {
-    const lacking: string[] = [];
-    if (finite(campaign.dinarii) < meta.costDinarii) lacking.push(`${meta.costDinarii} DA`);
-    if (finite(campaign.energyStockpile) < meta.costEnergy) lacking.push(`${meta.costEnergy} energy`);
-    if (lacking.length > 0) reason = `Requires ${lacking.join(' and ')}.`;
+    sharedReason = meta.emptyReason;
   }
 
-  const protocols: OfficePracticeProtocolOption[] = PROTOCOLS[id].map((p) => ({
-    ...p,
-    costDinarii: meta.costDinarii,
-    costEnergy: meta.costEnergy,
-    available: reason === '',
-    reason,
-  }));
+  const protocols: OfficePracticeProtocolOption[] = PROTOCOLS[id].map((p) => {
+    const costDinarii = p.costDinarii ?? meta.costDinarii;
+    const costEnergy = p.costEnergy ?? meta.costEnergy;
+    let reason = sharedReason;
+    if (reason === '') {
+      const lacking: string[] = [];
+      if (finite(campaign.dinarii) < costDinarii) lacking.push(`${costDinarii} DA`);
+      if (energyStock < costEnergy) lacking.push(`${costEnergy} energy`);
+      if (lacking.length > 0) reason = `Requires ${lacking.join(' and ')}.`;
+      else if (id === 'libitinarius' && p.id === 'study' && headroom < 20) {
+        reason = 'The aether grid has no room for another charge.';
+      }
+    }
+    return {
+      ...p,
+      costDinarii,
+      costEnergy,
+      available: reason === '',
+      reason,
+    };
+  });
 
   return {
     id,
@@ -366,6 +482,7 @@ export function officePracticeView(campaign: CampaignState, id: OfficePracticeId
     blurb: meta.blurb,
     targetLabel: meta.targetLabel,
     usedThisCycle,
+    officeHeld: held,
     subjects,
     protocols,
   };
@@ -416,8 +533,8 @@ function spliceOrDose(
       protocolId === 'legion'
         ? { might: 3, resilience: 3 }
         : protocolId === 'venator'
-          ? { agility: 4, cunning: 2 }
-          : { intellect: 4, charisma: 2 };
+          ? { agility: 4, might: 2 }
+          : { intellect: 4, resilience: 3 };
     const healthLoss = protocolId === 'legion' ? 10 : protocolId === 'venator' ? 8 : 6;
     const tier = Math.max(0, Math.min(3, Math.floor(finite(slave.geneticTier))));
     next = {
@@ -426,8 +543,11 @@ function spliceOrDose(
       health: clamp(finite(slave.health) - healthLoss, 1, 100),
       geneticTier: Math.min(3, tier + 1),
       experimentalStrain: STRAINS[protocolId],
+      ...(protocolId === 'oracle' ? { psychState: 'lucid' as PsychState } : {}),
     };
     message = `The Eugenicist splices ${slave.name} into the ${STRAINS[protocolId]}: splice tier ${next.geneticTier}/3, experimental creature ready for the arena.${
+      protocolId === 'oracle' ? ' The Oracle strain gains the Lucid arena condition.' : ''
+    }${
       (next.geneticTier ?? 0) >= 2 ? ' Eligible for the Ludi Monstrorum.' : ''
     }`;
   } else if (protocolId === 'fury' || protocolId === 'serenity' || protocolId === 'clarity') {
@@ -437,16 +557,22 @@ function spliceOrDose(
         ? { might: 2 }
         : protocolId === 'serenity'
           ? { resilience: 2 }
-          : { intellect: 2 };
+          : { intellect: 2, agility: 2 };
     const health = protocolId === 'fury' ? finite(slave.health) - 6 : protocolId === 'serenity' ? finite(slave.health) + 8 : finite(slave.health);
+    const doses = clamp(Math.floor(finite(slave.chemistDoses)), 0, 2);
     next = {
       ...slave,
-      stats: bumpStats(slave.stats, bumps),
+      stats: doses < 2 ? bumpStats(slave.stats, bumps) : slave.stats,
       health: clamp(health, 1, 100),
       psychState,
-      experimentalStrain: STRAINS[protocolId],
+      lastDraught: STRAINS[protocolId],
+      chemistDoses: Math.min(2, doses + 1),
     };
-    message = `The Chemist doses ${slave.name} with the ${STRAINS[protocolId]}: ${psychStateLabel(psychState)}. Experimental strain recorded for the arena.`;
+    message = `The Chemist doses ${slave.name} with the ${STRAINS[protocolId]}: ${psychStateLabel(psychState)}. ${
+      doses < 2
+        ? `Dose ${doses + 1} of 2: the attributes quicken.`
+        : 'The attributes are set; the draught only shifts the arena condition now.'
+    }`;
   } else {
     return null;
   }
@@ -454,6 +580,65 @@ function spliceOrDose(
     campaign: { ...campaign, slaves: (campaign.slaves ?? []).map((s) => (s.id === slaveId ? next : s)) },
     message,
   };
+}
+
+/** Markus Vellus's static Chancery stamp for one protocol. */
+export function chanceryAudit(
+  officeId: OfficePracticeId,
+  protocolId: string
+): { verdict: ChanceryAuditVerdict; remark: string } {
+  const protocol = PROTOCOLS[officeId]?.find((p) => p.id === protocolId);
+  if (!protocol) return { verdict: 'noted', remark: '' };
+  return { verdict: protocol.auditVerdict, remark: protocol.auditRemark };
+}
+
+/**
+ * Apply Markus's verdict to the existing markusDispleasure ledger, and only
+ * while he holds the Shadow Chancellor's seat. It never collects a levy or a
+ * purge itself — stepMarkusLedger remains the single collector next cycle.
+ */
+export function applyChanceryAudit(
+  campaign: CampaignState,
+  officeId: OfficePracticeId,
+  protocolId: string
+): {
+  state: CampaignState;
+  verdict: ChanceryAuditVerdict;
+  remark: string;
+  delta: number;
+  inPower: boolean;
+} {
+  const { verdict, remark } = chanceryAudit(officeId, protocolId);
+  const inPower = isMarkusInPower(campaign) && !campaign.endingReached;
+  const raw = CHANCERY_AUDIT_DELTA[verdict];
+  if (!inPower || raw === 0) {
+    return { state: campaign, verdict, remark, delta: 0, inPower };
+  }
+  const before = clamp(finite(campaign.markusDispleasure), 0, 100);
+  const after = clamp(before + raw, 0, 100);
+  if (after === before) {
+    return { state: campaign, verdict, remark, delta: 0, inPower };
+  }
+  return {
+    state: { ...campaign, markusDispleasure: after },
+    verdict,
+    remark,
+    delta: after - before,
+    inPower,
+  };
+}
+
+export function chanceryAuditSuffix(
+  verdict: ChanceryAuditVerdict,
+  remark: string,
+  delta: number,
+  inPower: boolean
+): string {
+  const head = ` Chancery audit — ${CHANCERY_AUDIT_LABELS[verdict]}${inPower ? '' : ' (advisory)'}: “${remark}”`;
+  if (!inPower) return head;
+  if (delta < 0) return `${head} The ledger eases.`;
+  if (delta > 0) return `${head} The ledger is marked against you.`;
+  return head;
 }
 
 /**
@@ -492,7 +677,18 @@ export function performOfficePractice(
   };
   let message = '';
 
-  if (officeId === 'eugenicist' || officeId === 'chemist') {
+  if (officeId === 'chemist' && (next.prisoners ?? []).some((p) => p && p.id === subjectId)) {
+    const prisoner = next.prisoners!.find((p) => p.id === subjectId)!;
+    const psychState: PsychState =
+      protocolId === 'fury' ? 'feral' : protocolId === 'serenity' ? 'serene' : 'lucid';
+    next = {
+      ...next,
+      prisoners: (next.prisoners ?? []).map((p) =>
+        p.id === subjectId ? { ...p, psychState } : p
+      ),
+    };
+    message = `The Chemist doses ${prisoner.name} with the ${STRAINS[protocolId]}: ${psychStateLabel(psychState)}. The captive will carry it onto the sand.`;
+  } else if (officeId === 'eugenicist' || officeId === 'chemist') {
     const result = spliceOrDose(next, subjectId, protocolId);
     if (!result) {
       return { state: campaign, ok: false, message: 'The subject can no longer take the protocol.' };
@@ -503,7 +699,7 @@ export function performOfficePractice(
     const inmate = (next.asylumInmates ?? []).find((i) => i && i.id === subjectId);
     if (!inmate) return { state: campaign, ok: false, message: 'Patient not found.' };
     const psychState: PsychState =
-      protocolId === 'catharsis' ? 'serene' : protocolId === 'aversion' ? 'feral' : 'devout';
+      protocolId === 'catharsis' ? 'serene' : protocolId === 'aversion' ? 'devout' : 'feral';
     const updated: AsylumInmate = {
       ...inmate,
       psyche: clamp(
@@ -526,6 +722,7 @@ export function performOfficePractice(
   } else if (officeId === 'executioner') {
     const prisoner = (next.prisoners ?? []).find((p) => p && p.id === subjectId);
     if (!prisoner) return { state: campaign, ok: false, message: 'Prisoner not found.' };
+    const intel = clamp(Math.round(finite(prisoner.infoValue, 20)), 0, 100);
     next = {
       ...next,
       prisoners: (next.prisoners ?? []).filter((p) => p.id !== subjectId),
@@ -535,31 +732,53 @@ export function performOfficePractice(
         ...next,
         dominance: clamp(clampCounter(next.dominance, 0, 100) + 4, 0, 100),
         imperialSuspicion: clamp(clampCounter(next.imperialSuspicion, 0, 100) - 3, 0, 100),
+        ethicalScore: clamp(clampCounter(next.ethicalScore, -100, 100) - 4, -100, 100),
         alignment: {
           ...next.alignment,
-          tyranny: clamp(clampCounter(next.alignment?.tyranny, -100, 100) + 1, -100, 100),
+          tyranny: clamp(clampCounter(next.alignment?.tyranny, -100, 100) + 2, -100, 100),
         },
+        nations: (next.nations ?? []).map((n) =>
+          n.id === prisoner.originNationId
+            ? { ...n, stability: clamp(clampCounter(n.stability, 0, 100) - 2, 0, 100) }
+            : n
+        ),
       };
-      message = `The Executioner makes a public example of ${prisoner.name}: dominance +4, imperial suspicion −3, tyranny +1. The prisoner is gone.`;
+      next = recordDeed(next, 'execution', `Executed ${prisoner.name} via ${protocol.name}.`);
+      next = recordRemains(next, {
+        name: prisoner.name,
+        kind: 'prisoner',
+        cause: `executed by the Carnifex (${protocol.name})`,
+        location: 'the marble',
+      });
+      message = `The Executioner makes a public example of ${prisoner.name}: dominance +4, imperial suspicion −3, tyranny +2, ethical score −4, origin stability −2. An execution deed and a body for the marble remain. The prisoner is gone.`;
     } else if (protocolId === 'rooster_farce') {
+      const purse = 25 + Math.round(intel * 0.75);
       next = {
         ...next,
         dominance: clamp(clampCounter(next.dominance, 0, 100) + 1, 0, 100),
-        dinarii: finite(next.dinarii) + 25,
-        ethicalScore: clamp(clampCounter(next.ethicalScore, -100, 100) - 2, -100, 100),
+        dinarii: finite(next.dinarii) + purse,
+        ethicalScore: clamp(clampCounter(next.ethicalScore, -100, 100) - 4, -100, 100),
         alignment: {
           ...next.alignment,
           tyranny: clamp(clampCounter(next.alignment?.tyranny, -100, 100) + 1, -100, 100),
         },
       };
-      message = `The Executioner sells ${prisoner.name} to the rooster farce: dinarii +25, dominance +1, tyranny +1, ethical score −2. The prisoner is gone.`;
+      next = recordDeed(next, 'execution', `Executed ${prisoner.name} via ${protocol.name}.`);
+      next = recordRemains(next, {
+        name: prisoner.name,
+        kind: 'prisoner',
+        cause: `executed by the Carnifex (${protocol.name})`,
+        location: 'the marble',
+      });
+      message = `The Executioner sells ${prisoner.name} to the rooster farce: dinarii +${purse} (intel ${intel}), dominance +1, tyranny +1, ethical score −4. An execution deed and a body for the marble remain. The prisoner is gone.`;
     } else {
       next = {
         ...next,
         ethicalScore: clamp(clampCounter(next.ethicalScore, -100, 100) + 4, -100, 100),
         imperialSuspicion: clamp(clampCounter(next.imperialSuspicion, 0, 100) + 1, 0, 100),
       };
-      message = `The Executioner grants ${prisoner.name} a quiet mercy: ethical score +4, imperial suspicion +1. The prisoner is gone.`;
+      next = recordDeed(next, 'mercy', `Released ${prisoner.name} by quiet mercy.`);
+      message = `The Executioner grants ${prisoner.name} a quiet mercy and releases them: ethical score +4, imperial suspicion +1; a mercy deed. The prisoner leaves the cells.`;
     }
   } else {
     const remains = (next.remains ?? []).find((r) => r && r.id === subjectId);
@@ -579,25 +798,44 @@ export function performOfficePractice(
       next = {
         ...next,
         ethicalScore: clamp(clampCounter(next.ethicalScore, -100, 100) + 2, -100, 100),
+        faithLevel: clamp(clampCounter(next.faithLevel, 0, 100) + 2, 0, 100),
         imperatorArenaFavor: clamp(clampCounter(next.imperatorArenaFavor, -100, 200) + 2, -100, 200),
       };
-      message = `The Libitinarius lays ${remains.name} in the marble grave: ethical score +2, imperial arena favour +2.`;
+      message = `The Libitinarius lays ${remains.name} in the marble grave: ethical score +2, faith +2, imperial arena favour +2.`;
     } else {
       next = {
         ...next,
-        energyStockpile: finite(next.energyStockpile) + 20,
+        energyStockpile: Math.min(aetherCapacity(campaign), finite(next.energyStockpile) + 20),
         ethicalScore: clamp(clampCounter(next.ethicalScore, -100, 100) - 2, -100, 100),
         alignment: {
           ...next.alignment,
           shadow: clamp(clampCounter(next.alignment?.shadow, -100, 100) + 1, -100, 100),
         },
       };
-      message = `The Libitinarius makes an anatomical study of ${remains.name}: energy +20, ethical score −2, shadow +1.`;
+      message = `The Libitinarius makes an anatomical study of ${remains.name}: energy +20 within the aether grid’s capacity, ethical score −2, shadow +1.`;
     }
   }
 
+  if (typeof protocol.ethicalDelta === 'number' && protocol.ethicalDelta !== 0) {
+    next = {
+      ...next,
+      ethicalScore: clamp(
+        clampCounter(next.ethicalScore, -100, 100) + protocol.ethicalDelta,
+        -100,
+        100
+      ),
+    };
+  }
+
+  const audit = applyChanceryAudit(next, officeId, protocolId);
+  message = `${message}${chanceryAuditSuffix(
+    audit.verdict,
+    audit.remark,
+    audit.delta,
+    audit.inPower
+  )}`;
   next = {
-    ...next,
+    ...audit.state,
     officePractices: {
       ...next.officePractices,
       lastCycle: { ...(next.officePractices?.lastCycle ?? {}), [officeId]: safeCycle(campaign) },
@@ -653,16 +891,19 @@ export function applySubjectPsychologyToEncounter(
     let nextMaxHp = maxHp;
     let nextHp = hp;
     if (state === 'feral') {
-      nextAttack = attack + Math.round(attack * 0.15);
+      nextAttack = attack + Math.max(2, Math.round(attack * 0.15));
+      nextMaxHp = Math.max(1, maxHp - Math.max(1, Math.round(maxHp * 0.1)));
+      nextHp = Math.min(hp, nextMaxHp);
     } else if (state === 'serene') {
       nextShield = shield + 8;
     } else if (state === 'devout') {
-      const bonus = Math.round(maxHp * 0.1);
+      const bonus = Math.max(2, Math.round(maxHp * 0.15));
       nextMaxHp = maxHp + bonus;
       nextHp = Math.min(nextMaxHp, hp + bonus);
+      nextAttack = Math.max(1, attack - Math.max(1, Math.round(attack * 0.05)));
     } else if (state === 'lucid') {
-      nextAttack = attack + Math.round(attack * 0.05);
-      nextShield = shield + 3;
+      nextAttack = attack + Math.round(attack * 0.1);
+      nextShield = shield + 4;
     }
     if (
       nextAttack === attack &&

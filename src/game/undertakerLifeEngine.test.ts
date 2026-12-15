@@ -119,6 +119,44 @@ test('an heir broken by the toll develops Corpse dread', () => {
   assert.equal(next.dynasty.heirs[0].disorder, HEIR_DISORDER);
 });
 
+test('the Undertaker’s ethics bleed is capped at −2 after the stigma gain (Wave 19)', () => {
+  const base = withHousehold(createInitialCampaign(PROFILE), 5, 5);
+  const bereaved = (undertakerStigma: number, ethicalScore = 0): CampaignState => ({
+    ...base,
+    currentOfficeId: 'libitinarius',
+    undertakerStigma,
+    ethicalScore,
+  });
+
+  // Stigma 95 + 5 = 100: capped at −2, not the old −5.
+  const veteran = stepUndertakerLife(bereaved(95));
+  assert.equal(veteran.undertakerStigma, 100);
+  assert.equal(veteran.ethicalScore, -2, 'a veteran’s rites bleed −2 ethics, not −5');
+  // Wage, spouse and heir expectations carry over unchanged.
+  assert.equal(veteran.dinarii, base.dinarii + UNDERTAKER_WAGE, 'the trade still pays');
+  assert.equal(veteran.dynasty.heirs[0].psyche, 95, 'the heir still darkens');
+  assert.ok(veteran.spouseState!.grievance > 30, 'the household still bears the work');
+
+  // Stigma 35 + 5 = 40: −1.
+  const mid = stepUndertakerLife(bereaved(35));
+  assert.equal(mid.undertakerStigma, 40);
+  assert.equal(mid.ethicalScore, -1);
+  // Stigma 15 + 5 = 20 crosses the first threshold: −1.
+  const firstBleed = stepUndertakerLife(bereaved(15));
+  assert.equal(firstBleed.undertakerStigma, 20);
+  assert.equal(firstBleed.ethicalScore, -1);
+  // Stigma 0 + 5 = 5: no bleed at all.
+  const fresh = stepUndertakerLife(bereaved(0));
+  assert.equal(fresh.undertakerStigma, 5);
+  assert.equal(fresh.ethicalScore, 0);
+
+  // Ethics stay clamped to −100..100.
+  const floored = stepUndertakerLife(bereaved(95, -100));
+  assert.equal(floored.ethicalScore, -100, 'the −2 bleed cannot push below −100');
+  const ceiling = stepUndertakerLife(bereaved(95, 100));
+  assert.equal(ceiling.ethicalScore, 98, 'the −2 bleed applies even at the top of the scale');
+});
+
 test('the psychiatrist mends an heir broken by the Undertaker’s toll', () => {
   const base = withHousehold(createInitialCampaign(PROFILE), 5, 5);
   const troubled: CampaignState = {

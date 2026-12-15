@@ -2,15 +2,28 @@ import React, { useState } from 'react';
 import type { CampaignState, OfficePracticeId } from '../game/types';
 import {
   OFFICE_PRACTICE_IDS,
+  CHANCERY_AUDIT_GLOSS,
+  CHANCERY_AUDIT_LABELS,
+  PSYCH_STATE_LABELS,
   officePracticeView,
   type OfficePracticeProtocolOption,
   type OfficePracticeView,
 } from '../game/officePractices';
+import { ASSET_PATHS } from '../game/data';
+import { isMarkusInPower, markusPurgeImminent, markusStandingTier } from '../game/markusLedger';
 
 interface OfficePracticesPanelProps {
   campaign: CampaignState;
   onPerformOfficePractice: (officeId: OfficePracticeId, protocolId: string, subjectId: string) => void;
 }
+
+const OFFICE_ART: Record<OfficePracticeId, string> = {
+  eugenicist: ASSET_PATHS.officeEugenicistArt,
+  chemist: ASSET_PATHS.officeChemistArt,
+  psychiatrist: ASSET_PATHS.officePsychiatristArt,
+  executioner: ASSET_PATHS.officeExecutionerArt,
+  libitinarius: ASSET_PATHS.officeLibitinariusArt,
+};
 
 function costLabel(costDA: number, costEnergy: number): string {
   const parts: string[] = [];
@@ -20,20 +33,48 @@ function costLabel(costDA: number, costEnergy: number): string {
 }
 
 function protocolTooltip(protocol: OfficePracticeProtocolOption): string {
-  return protocol.available ? protocol.effect : `${protocol.reason} ${protocol.effect}`;
+  const audit = `Chancery ${CHANCERY_AUDIT_LABELS[protocol.auditVerdict]}: ${CHANCERY_AUDIT_GLOSS[protocol.auditVerdict]}`;
+  return `${protocol.available ? protocol.effect : `${protocol.reason} ${protocol.effect}`} — ${audit}`;
+}
+
+function markusStandingLine(campaign: CampaignState): string {
+  if (!isMarkusInPower(campaign) || campaign.endingReached) {
+    return 'The Shadow Chancellor keeps his verdicts in the margin — SEALED, NOTED, FLAGGED. They bind only once Markus Vellus has taken the Shadow Chancellor’s seat.';
+  }
+  const tier = markusStandingTier(campaign.markusDispleasure);
+  const base =
+    tier === 'quiet'
+      ? 'The Chancery is quiet.'
+      : tier === 'noted'
+        ? 'The Chancery has noted you.'
+        : tier === 'due'
+          ? 'A debt to the Chancery is accruing.'
+          : 'The Chancery will levy what it is owed.';
+  return `${base}${markusPurgeImminent(campaign) ? ' The Chancery is preparing a purge.' : ''}`;
 }
 
 /**
- * Wave 16 — the five arena-relevant Doctrinal Offices are playable. A card is
- * only a preview of `officePracticeView`: office gate, per-cycle lock, costs,
- * eligible subjects and protocol outcomes all come from the pure engine.
+ * Wave 16–18 — five playable Doctrinal Offices, now with unique art, a compact
+ * accordion (the held office opens first), per-protocol pricing and the
+ * Chancery Audit. Every state and verdict comes from the pure engine view;
+ * all action buttons stay in the DOM (hidden while collapsed) so tests and
+ * deep links keep working.
  */
 export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
   campaign,
   onPerformOfficePractice,
 }) => {
   const [subjectChoices, setSubjectChoices] = useState<Partial<Record<OfficePracticeId, string>>>({});
+  const [openOffices, setOpenOffices] = useState<Partial<Record<OfficePracticeId, boolean>>>({});
   const views: OfficePracticeView[] = OFFICE_PRACTICE_IDS.map((id) => officePracticeView(campaign, id));
+  const inPower = isMarkusInPower(campaign) && !campaign.endingReached;
+  const firstReadyOffice = OFFICE_PRACTICE_IDS.find((id) => {
+    const v = officePracticeView(campaign, id);
+    return v.protocols.some((p) => p.available) && v.subjects.length > 0;
+  });
+  const psychLegend = (['feral', 'serene', 'devout', 'lucid'] as const)
+    .map((state) => `${state[0].toUpperCase()}${state.slice(1)}: ${PSYCH_STATE_LABELS[state].split(' — ')[1]}`)
+    .join(' · ');
 
   return (
     <section
@@ -61,6 +102,32 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
         leaves a lasting mark on a chosen subject.
       </p>
 
+      <section
+        data-testid="office-practica-audit"
+        data-markus-in-power={inPower ? 'true' : 'false'}
+        className="flex flex-col gap-2 rounded border border-[#4A3B2C] bg-[#121016] p-2 sm:flex-row"
+      >
+        <img
+          src={ASSET_PATHS.officeMarkusAuditArt}
+          alt=""
+          aria-hidden="true"
+          className={`w-full sm:w-32 h-20 shrink-0 rounded object-cover border border-[#C89B54] ${
+            inPower ? '' : 'grayscale opacity-60'
+          }`}
+        />
+        <div className="min-w-0 space-y-0.5">
+          <div className="font-mono-num text-[9px] uppercase tracking-widest text-[#C89B54]">
+            Chancery Audit · Markus Vellus
+          </div>
+          <p className="text-[10px] leading-snug text-[#C6BAA6]">
+            {inPower
+              ? 'The Shadow Chancellor reads every protocol before it is performed. SEALED eases his displeasure by 1 · FLAGGED adds 2 · NOTED writes nothing.'
+              : 'The Shadow Chancellor keeps his verdicts in the margin — SEALED, NOTED, FLAGGED. They bind only once Markus Vellus has taken the Shadow Chancellor’s seat.'}
+          </p>
+          <p className="font-mono-num text-[10px] text-[#E0B04E]">{markusStandingLine(campaign)}</p>
+        </div>
+      </section>
+
       <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
         {views.map((view) => {
           const preferred = subjectChoices[view.id];
@@ -68,8 +135,8 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
             ? preferred
             : view.subjects[0]?.id;
           const hasSubject = selectedSubjectId !== undefined;
-          const reason = view.protocols[0]?.reason ?? '';
-          const officeLocked = reason.startsWith('Requires the office of');
+          const officeLocked = !view.officeHeld;
+          const reason = view.protocols.find((p) => !p.available)?.reason ?? '';
           const badge = view.usedThisCycle
             ? 'PERFORMED THIS CYCLE'
             : officeLocked
@@ -77,6 +144,10 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
               : reason
                 ? 'NOT READY'
                 : 'READY';
+          const defaultOpen =
+            campaign.currentOfficeId === view.id ||
+            (campaign.currentOfficeId === 'imperator' && view.id === firstReadyOffice);
+          const open = openOffices[view.id] ?? defaultOpen;
           return (
             <article
               key={view.id}
@@ -85,98 +156,141 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
               data-practice-office-held={officeLocked ? 'false' : 'true'}
               className="rounded border border-[#342C26] bg-[#121016] p-2.5 space-y-2"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="font-mono-num text-[8px] uppercase tracking-widest text-[#C89B54]">
+              <button
+                type="button"
+                data-testid={`office-practice-toggle-${view.id}`}
+                aria-expanded={open}
+                aria-controls={`office-practice-body-${view.id}`}
+                onClick={() =>
+                  setOpenOffices((prev) => ({ ...prev, [view.id]: !(prev[view.id] ?? defaultOpen) }))
+                }
+                className="flex w-full items-start justify-between gap-2 text-left"
+              >
+                <span className="min-w-0">
+                  <span className="block font-mono-num text-[8px] uppercase tracking-widest text-[#C89B54]">
                     {view.latin}
-                  </div>
-                  <h5 className="font-display text-sm font-bold uppercase tracking-wider text-[#F5DBA0]">
+                  </span>
+                  <span className="block font-display text-sm font-bold uppercase tracking-wider text-[#F5DBA0]">
                     {view.name}
-                  </h5>
-                </div>
+                  </span>
+                </span>
                 <span className="shrink-0 rounded border border-[#4A3B2C] px-1.5 py-0.5 font-mono-num text-[8px] uppercase tracking-wider text-[#C6BAA6]">
                   {badge}
                 </span>
-              </div>
-              <p className="text-[10px] leading-snug text-[#A39887]">{view.blurb}</p>
+              </button>
+              {!open && reason ? (
+                <p className="font-mono-num text-[9px] leading-snug text-[#8E8476]">{reason}</p>
+              ) : null}
 
-              <div className="rounded border border-[#2F2822] bg-[#0D0B10] p-2 space-y-1">
-                <div className="font-mono-num text-[8px] uppercase tracking-wider text-[#8E8476]">
-                  {view.targetLabel}
+              <div
+                id={`office-practice-body-${view.id}`}
+                hidden={!open}
+                className="space-y-2"
+              >
+                <img
+                  src={OFFICE_ART[view.id]}
+                  alt=""
+                  aria-hidden="true"
+                  className="h-28 w-full rounded border border-[#2F2822] object-cover"
+                />
+                <p className="text-[10px] leading-snug text-[#A39887]">{view.blurb}</p>
+                <div className="rounded border border-[#2F2822] bg-[#0D0B10] p-2 space-y-1">
+                  <div className="font-mono-num text-[8px] uppercase tracking-wider text-[#8E8476]">
+                    {view.targetLabel}
+                  </div>
+                  {view.subjects.length > 1 ? (
+                    <label className="block space-y-0.5 font-mono-num text-[8px] uppercase tracking-wider text-[#8E8476]">
+                      Choose subject
+                      <select
+                        data-testid={`office-practice-subject-${view.id}`}
+                        aria-label={`${view.name} practice subject`}
+                        value={selectedSubjectId ?? ''}
+                        onChange={(event) =>
+                          setSubjectChoices((prev) => ({ ...prev, [view.id]: event.target.value }))
+                        }
+                        className="w-full rounded border border-[#3B322B] bg-[#0B0A0C] px-1.5 py-1 font-mono-num text-[9px] normal-case tracking-normal text-[#EAE1D0]"
+                      >
+                        {view.subjects.map((subject) => (
+                          <option key={subject.id} value={subject.id}>
+                            {subject.name} — {subject.detail}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : view.subjects.length === 1 ? (
+                    <p className="font-mono-num text-[9px] text-[#EAE1D0]">
+                      {view.subjects[0].name} — {view.subjects[0].detail}
+                    </p>
+                  ) : (
+                    <p className="font-mono-num text-[9px] text-[#8E8476]">{reason}</p>
+                  )}
+                  {view.subjects.length > 1 && !hasSubject && (
+                    <p className="font-mono-num text-[8px] text-[#8E8476]">{reason}</p>
+                  )}
                 </div>
-                {view.subjects.length > 1 ? (
-                  <label className="block space-y-0.5 font-mono-num text-[8px] uppercase tracking-wider text-[#8E8476]">
-                    Choose subject
-                    <select
-                      data-testid={`office-practice-subject-${view.id}`}
-                      aria-label={`${view.name} practice subject`}
-                      value={selectedSubjectId ?? ''}
-                      onChange={(event) =>
-                        setSubjectChoices((prev) => ({ ...prev, [view.id]: event.target.value }))
-                      }
-                      className="w-full rounded border border-[#3B322B] bg-[#0B0A0C] px-1.5 py-1 font-mono-num text-[9px] normal-case tracking-normal text-[#EAE1D0]"
-                    >
-                      {view.subjects.map((subject) => (
-                        <option key={subject.id} value={subject.id}>
-                          {subject.name} — {subject.detail}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ) : view.subjects.length === 1 ? (
-                  <p className="font-mono-num text-[9px] text-[#EAE1D0]">
-                    {view.subjects[0].name} — {view.subjects[0].detail}
-                  </p>
-                ) : (
-                  <p className="font-mono-num text-[9px] text-[#8E8476]">{reason}</p>
-                )}
-                {view.subjects.length > 1 && !hasSubject && (
-                  <p className="font-mono-num text-[8px] text-[#8E8476]">{reason}</p>
-                )}
-              </div>
 
-              <div className="grid grid-cols-1 gap-1.5 md:grid-cols-3">
-                {view.protocols.map((protocol) => {
-                  const usable = protocol.available && hasSubject;
-                  const tooltip = protocolTooltip(protocol);
-                  return (
-                    <button
-                      key={protocol.id}
-                      type="button"
-                      data-testid={`office-practice-${view.id}-${protocol.id}`}
-                      data-protocol={protocol.id}
-                      aria-disabled={!usable}
-                      disabled={!usable}
-                      title={tooltip}
-                      onClick={() => {
-                        if (!usable || !selectedSubjectId) return;
-                        onPerformOfficePractice(view.id, protocol.id, selectedSubjectId);
-                      }}
-                      className={`rounded border border-[#3B322B] px-2 py-1.5 text-left transition-colors ${
-                        usable
-                          ? 'bg-[#1A1410] hover:border-[#C89B54] hover:bg-[#251B12]'
-                          : 'cursor-not-allowed bg-[#141116] opacity-60'
-                      }`}
-                    >
-                      <span className="flex items-baseline justify-between gap-1">
-                        <span className="font-mono-num text-[9px] font-semibold uppercase tracking-wider text-[#F5DBA0]">
-                          {protocol.name}
+                <div className="grid grid-cols-1 gap-1.5 md:grid-cols-3">
+                  {view.protocols.map((protocol) => {
+                    const usable = protocol.available && hasSubject;
+                    const tooltip = protocolTooltip(protocol);
+                    const auditLabel = CHANCERY_AUDIT_LABELS[protocol.auditVerdict];
+                    const auditClasses =
+                      protocol.auditVerdict === 'sealed'
+                        ? 'border-[#C89B54] text-[#F5DBA0]'
+                        : protocol.auditVerdict === 'flagged'
+                          ? 'border-[#B78067] text-[#F0A0A0]'
+                          : 'border-[#3B322B] text-[#A39887]';
+                    return (
+                      <button
+                        key={protocol.id}
+                        type="button"
+                        data-testid={`office-practice-${view.id}-${protocol.id}`}
+                        data-protocol={protocol.id}
+                        aria-disabled={!usable}
+                        disabled={!usable}
+                        title={tooltip}
+                        onClick={() => {
+                          if (!usable || !selectedSubjectId) return;
+                          onPerformOfficePractice(view.id, protocol.id, selectedSubjectId);
+                        }}
+                        className={`rounded border border-[#3B322B] px-2 py-1.5 text-left transition-colors ${
+                          usable
+                            ? 'bg-[#1A1410] hover:border-[#C89B54] hover:bg-[#251B12]'
+                            : 'cursor-not-allowed bg-[#141116] opacity-60'
+                        }`}
+                      >
+                        <span className="flex items-baseline justify-between gap-1">
+                          <span className="font-mono-num text-[9px] font-semibold uppercase tracking-wider text-[#F5DBA0]">
+                            {protocol.name}
+                          </span>
+                          <span className="font-mono-num text-[8px] text-[#C89B54]">
+                            {costLabel(protocol.costDinarii, protocol.costEnergy)}
+                          </span>
                         </span>
-                        <span className="font-mono-num text-[8px] text-[#C89B54]">
-                          {costLabel(protocol.costDinarii, protocol.costEnergy)}
+                        <span className="mt-0.5 flex items-center gap-1">
+                          <span
+                            data-testid={`office-practice-audit-${view.id}-${protocol.id}`}
+                            data-audit-verdict={protocol.auditVerdict}
+                            className={`rounded border px-1 font-mono-num text-[7px] uppercase tracking-wider ${auditClasses}`}
+                          >
+                            {auditLabel}
+                          </span>
+                          <span className="font-mono-num text-[8px] italic text-[#C6BAA6]">
+                            “{protocol.auditRemark}”
+                          </span>
                         </span>
-                      </span>
-                      <span className="mt-0.5 block text-[9px] leading-snug text-[#C6BAA6]">
-                        {protocol.effect}
-                      </span>
-                      {!protocol.available && protocol.reason && (
-                        <span className="mt-0.5 block font-mono-num text-[8px] text-[#B78067]">
-                          {protocol.reason}
+                        <span className="mt-0.5 block text-[9px] leading-snug text-[#C6BAA6]">
+                          {protocol.effect}
                         </span>
-                      )}
-                    </button>
-                  );
-                })}
+                        {!protocol.available && protocol.reason && (
+                          <span className="mt-0.5 block font-mono-num text-[8px] text-[#B78067]">
+                            {protocol.reason}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </article>
           );
@@ -187,8 +301,9 @@ export const OfficePracticesPanel: React.FC<OfficePracticesPanelProps> = ({
         data-testid="office-practica-psych-legend"
         className="font-mono-num text-[8px] leading-snug text-[#8E8476]"
       >
-        Psychological states on the sand — Feral: +15% attack · Serene: +8 shield · Devout: +10% max
-        HP · Lucid: +5% attack and +3 shield. Steady has no effect.
+        Psychological states on the sand — {psychLegend}. Steady has no effect. Psyche is the
+        asylum’s recovery and private-practice measure; it does not set the arena condition — care
+        (Rehabilitate) returns a patient to Steady.
       </p>
     </section>
   );

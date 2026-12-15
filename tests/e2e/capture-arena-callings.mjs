@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 /**
- * Wave 15 doc screenshot: docs/screenshots/arena-callings.png
+ * Wave 19 doc screenshot: docs/screenshots/arena-callings.png
  *
  * Boots a fresh autostart campaign through the same AppDriver as the e2e
  * suites, seeds a calling-ready roster with a second, costlier slave (so the
  * Breeder, Slaver, Beastmaster and Eugenicist cards render their Wave 14
  * "Choose subject" trade <select>, and the Slaver card plus the Executioner's
  * inmate/prisoner pair render their Wave 15 "Choose spectacle subject"
- * <select>), loads it through the real Save & Load dialog and writes a
+ * <select>), loads it through the real Save & Load dialog, gates the Wave 19
+ * single-open card accordion (first ready calling expanded, seven bodies
+ * hidden but mounted, always-visible header/standing/status chips and the
+ * default-closed "How the Eight Callings work" details) and writes a
  * 1440-wide PNG of the full arena-callings panel.
  *
  * Usage:
@@ -243,6 +246,88 @@ try {
     );
   }
 
+  // Wave 19 gate: the callings panel is now a single-open accordion. The
+  // first calling with any available offer is expanded; the seven other
+  // bodies are hidden yet mounted; every card keeps its header, standing
+  // meter and both status chips; the about details stays default-closed.
+  const accordion = await driver.cdp.evaluate(() => {
+    const cardText = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+    const panel = document.querySelector('[data-testid="arena-callings"]');
+    const cards = Array.from(panel?.querySelectorAll('article[data-calling]') || []);
+    const readyId =
+      cards
+        .find((card) => {
+          const id = card.getAttribute('data-calling');
+          const trade = card.querySelector(`[data-testid="arena-calling-trade-${id}"]`);
+          const spectacle = card.querySelector(`[data-testid="arena-calling-spectacle-${id}"]`);
+          return Boolean((trade && !trade.disabled) || (spectacle && !spectacle.disabled));
+        })
+        ?.getAttribute('data-calling') ?? 'breeder';
+    const about = panel?.querySelector('[data-testid="arena-callings-about"]');
+    return {
+      readyId,
+      expandedIds: cards
+        .filter(
+          (card) =>
+            card.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') === 'true'
+        )
+        .map((card) => card.getAttribute('data-calling')),
+      hiddenIds: cards
+        .filter((card) => {
+          const id = card.getAttribute('data-calling');
+          return card.querySelector(`[id="arena-calling-body-${id}"]`)?.hidden === true;
+        })
+        .map((card) => card.getAttribute('data-calling')),
+      mountedOfferButtons: cards.reduce(
+        (total, card) =>
+          total +
+          Array.from(card.querySelectorAll('button[data-testid]')).filter((button) =>
+            /^arena-calling-(trade|spectacle)-/.test(button.getAttribute('data-testid') || '')
+          ).length,
+        0
+      ),
+      aboutOpen: about ? about.open === true : null,
+      aboutSummary: cardText(about?.querySelector('summary')),
+      chipProblems: cards
+        .map((card) => ({
+          id: card.getAttribute('data-calling'),
+          chips: Array.from(card.querySelectorAll('span'))
+            .filter((el) =>
+              /^(Trade ready|Trade locked|Spectacle ready|Spectacle locked)/.test(cardText(el))
+            )
+            .map((el) => ({ text: cardText(el), visible: Boolean(el.getClientRects().length) })),
+          progressVisible: Boolean(card.querySelector('[role="progressbar"]')?.getClientRects().length),
+        }))
+        .filter(
+          (entry) =>
+            entry.chips.length !== 2 ||
+            entry.chips.some((chip) => !chip.visible) ||
+            !entry.progressVisible
+        ),
+    };
+  });
+  if (accordion.expandedIds.join(',') !== accordion.readyId) {
+    throw new Error(
+      `the Wave 19 accordion should default-open only the first ready calling: ${JSON.stringify(accordion)}`
+    );
+  }
+  if (accordion.hiddenIds.length !== 7 || accordion.hiddenIds.includes(accordion.readyId)) {
+    throw new Error(
+      `the seven non-default calling bodies should be hidden: ${JSON.stringify(accordion)}`
+    );
+  }
+  if (accordion.mountedOfferButtons !== 16) {
+    throw new Error(`all sixteen offer buttons should stay mounted: ${JSON.stringify(accordion)}`);
+  }
+  if (accordion.aboutOpen !== false || accordion.aboutSummary !== 'How the Eight Callings work') {
+    throw new Error(`the callings about details should be default-closed: ${JSON.stringify(accordion)}`);
+  }
+  if (accordion.chipProblems.length > 0) {
+    throw new Error(
+      `the status chips/standing bar should be visible on every card: ${JSON.stringify(accordion.chipProblems)}`
+    );
+  }
+
   // Make the viewport tall enough that the whole panel sits inside it without
   // scrolling (avoids the sticky Polity sub-nav overlapping the clip).
   const panelBottom = await driver.cdp.evaluate(() => {
@@ -285,6 +370,17 @@ try {
       innerHeight: window.innerHeight,
       tradeSelectCount: panel.querySelectorAll('select[data-testid^="arena-calling-trade-subject-"]').length,
       spectacleSelectCount: panel.querySelectorAll('select[data-testid^="arena-calling-spectacle-subject-"]').length,
+      expandedId:
+        Array.from(panel.querySelectorAll('article[data-calling]'))
+          .find(
+            (card) =>
+              card.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') === 'true'
+          )
+          ?.getAttribute('data-calling') ?? null,
+      hiddenBodyCount: Array.from(panel.querySelectorAll('[id^="arena-calling-body-"]')).filter(
+        (body) => body.hidden
+      ).length,
+      aboutOpen: panel.querySelector('[data-testid="arena-callings-about"]')?.open ?? null,
       scrollY: window.scrollY,
     };
   });
@@ -295,7 +391,7 @@ try {
   await mkdir(OUT_DIR, { recursive: true });
   await writeFile(OUT_FILE, png);
   console.log(
-    `[capture] saved ${path.relative(REPO_ROOT, OUT_FILE)} (${png.length} bytes, ${clip.width}x${clip.height}, tradeSelectors=${clip.tradeSelectCount}, spectacleSelectors=${clip.spectacleSelectCount}, scrollY=${clip.scrollY})`
+    `[capture] saved ${path.relative(REPO_ROOT, OUT_FILE)} (${png.length} bytes, ${clip.width}x${clip.height}, tradeSelectors=${clip.tradeSelectCount}, spectacleSelectors=${clip.spectacleSelectCount}, scrollY=${clip.scrollY}, expanded=${clip.expandedId}, hiddenBodies=${clip.hiddenBodyCount}, aboutOpen=${clip.aboutOpen})`
   );
   await driver.clearErrorsAndAssertClean('capture-arena-callings');
 } finally {

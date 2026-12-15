@@ -57,6 +57,110 @@ test('the Arena callings panel renders eight calling offers and disabled-reason 
   assert.ok(panel.includes('Choose spectacle subject'));
 });
 
+test('the Arena callings panel collapses cards into an accordion with one open calling (Wave 19)', async () => {
+  const panel = await read('components/ArenaCallingsPanel.tsx');
+
+  // State: undefined = player has not chosen, so the first available calling opens.
+  assert.ok(
+    panel.includes(
+      'const [chosenCalling, setChosenCalling] = useState<ArenaCallingId | null | undefined>(undefined);'
+    ),
+    'the chosen calling is explicit accordion state'
+  );
+  assert.match(
+    panel,
+    /const defaultExpandedId =\s*offers\.find\(\(\{ offer \}\) => offer\.trade\.available \|\| offer\.spectacle\.available\)\?\.offer\.id \?\?\s*offers\[0\]\.offer\.id;/
+  );
+  assert.ok(
+    panel.includes('const expandedId = chosenCalling === undefined ? defaultExpandedId : chosenCalling;'),
+    'no choice follows the default, null closes every card'
+  );
+
+  // Toggle button and its aria contract + the setChosenCalling logic.
+  assert.ok(panel.includes('data-testid={`arena-calling-toggle-${offer.id}`}'));
+  assert.ok(panel.includes('aria-expanded={isExpanded}'));
+  assert.ok(panel.includes('aria-controls={`arena-calling-body-${offer.id}`}'));
+  assert.ok(panel.includes('setChosenCalling((current) => {'));
+  assert.ok(panel.includes('const openId = current === undefined ? defaultExpandedId : current;'));
+  assert.ok(
+    panel.includes('return openId === offer.id ? null : offer.id;'),
+    'clicking the open calling closes it; clicking another opens only that one'
+  );
+
+  // Body wrapper hidden when collapsed.
+  assert.ok(panel.includes('id={`arena-calling-body-${offer.id}`}'));
+  assert.ok(panel.includes('hidden={!isExpanded}'));
+
+  // Status chips shown on the collapsed header.
+  assert.ok(panel.includes('Trade ready · +${trade.payout} DA'));
+  assert.ok(panel.includes('Spectacle ready'));
+  assert.ok(panel.includes("'Trade locked'"));
+  assert.ok(panel.includes("'Spectacle locked'"));
+
+  // The old intro now lives in a closed "about" details block.
+  assert.ok(panel.includes('data-testid="arena-callings-about"'));
+  const aboutMarker = panel.indexOf('data-testid="arena-callings-about"');
+  const aboutStart = panel.lastIndexOf('<details', aboutMarker);
+  const aboutEnd = panel.indexOf('</details>', aboutStart);
+  assert.ok(aboutMarker > 0 && aboutStart > 0 && aboutEnd > aboutStart, 'the about intro is a details element');
+  const about = panel.slice(aboutStart, aboutEnd + '</details>'.length);
+  assert.ok(about.includes('How the Eight Callings work'), 'the about block has a summary');
+  assert.ok(
+    about.includes('The Breeder sells pedigree and stages monsters; the Slaver auctions the chain and sends'),
+    'the old intro paragraph moved inside the about details'
+  );
+  assert.ok(about.includes('takes the grave’s due.'), 'the whole old intro is preserved');
+  assert.ok(about.includes('Each calling’s spectacle carries its own rank boon onto the sand.'));
+  assert.equal(about.includes(' open='), false, 'the about details starts collapsed');
+
+  // The old trade and spectacle blocks live inside the collapsible body, after it opens.
+  const bodyStart = panel.indexOf('id={`arena-calling-body-${offer.id}`}');
+  const bodyEnd = panel.indexOf('</article>', bodyStart);
+  assert.ok(bodyStart > 0 && bodyEnd > bodyStart, 'the body wrapper closes inside the card');
+  const body = panel.slice(bodyStart, bodyEnd);
+  assert.ok(body.includes('hidden={!isExpanded}'), 'hidden is on the body wrapper');
+  for (const token of [
+    'Trade · {trade.title}',
+    'Spectacle · {spectacle.title}',
+    'data-testid={`arena-calling-trade-${offer.id}`}',
+    'data-testid={`arena-calling-spectacle-${offer.id}`}',
+    'data-testid={`arena-calling-trade-subject-${offer.id}`}',
+    'data-testid={`arena-calling-spectacle-subject-${offer.id}`}',
+    'data-testid={`arena-calling-boon-${offer.id}`}',
+    'disabled={!tradeAvailable}',
+    'disabled={!spectacleAvailable}',
+    'aria-label={`${definition.name} trade subject`}',
+    'aria-label={`${definition.name} spectacle subject`}',
+    'Purse {spectaclePurse} DA · Lethal',
+    'Lethal card.',
+    'onTradeArenaCalling(offer.id, selectedSubjectId)',
+    'onStageArenaCalling(offer.id, selectedSpectacleId)',
+  ]) {
+    assert.ok(body.includes(token), `${token} stays inside the collapsible body`);
+  }
+
+  // Prior pinned tokens stay outside or inside the accordion unchanged.
+  for (const token of [
+    'ARENA_CALLING_SPECTACLE_PURSE',
+    'role="progressbar"',
+    'aria-valuemax={100}',
+    '{progress.standing}/100',
+    '{progress.trades} trade',
+    '{progress.spectacles}',
+    'grid-cols-1 gap-2 xl:grid-cols-2',
+    'ARENA_CALLINGS.map',
+    'arenaCallingTradeSubjects(campaign, calling.id)',
+    'arenaCallingOffer(campaign, calling.id, selectedSubjectId, selectedSpectacleId)',
+  ]) {
+    assert.ok(panel.includes(token), `${token} remains pinned`);
+  }
+  assert.ok(
+    panel.indexOf('data-testid="arena-callings-about"') <
+      panel.indexOf('id={`arena-calling-body-${offer.id}`}'),
+    'the about block sits above the cards'
+  );
+});
+
 test('PolityView mounts the callings panel and forwards both callbacks', async () => {
   const polity = await read('components/PolityView.tsx');
   assert.ok(polity.includes("import { ArenaCallingsPanel } from './ArenaCallingsPanel';"));

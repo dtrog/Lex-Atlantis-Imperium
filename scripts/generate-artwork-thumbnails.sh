@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Generates the lightweight gallery thumbnails used by the in-game Illustrated
-# Atlas and ArtPlateStrip panels. Keeps the 91-tile grid responsive without
+# Atlas and ArtPlateStrip panels. Keeps the 97-tile grid responsive without
 # touching the full-resolution plates used by the lightbox and screen banners.
 #
 # Requires macOS sips. Run after adding or replacing a plate in src/assets/images:

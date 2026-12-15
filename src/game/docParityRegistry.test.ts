@@ -38,9 +38,25 @@ import {
 } from './financeEngine';
 import { GENERAL_LIMIT, LLM_LIMIT, LLM_ROUTES } from './httpRateLimit';
 import { DOCTRINAL_OFFICES } from './polityEngine';
-import { WUNDERWAFFEN_CATALOG } from './psychwarEngine';
+import { WUNDERWAFFEN_CATALOG, enslaveInmate } from './psychwarEngine';
+import { stepUndertakerLife } from './undertakerLifeEngine';
 import { CREED_COST_DA, DEIFICATION_COST_DA, DIVUS_COST_DA } from './religionEngine';
-import { SLAVE_MARKET_RESALE_CAP, buySlave, slaveValue } from './slaveEconomyEngine';
+import {
+  SLAVE_GRAIN_BATCH,
+  SLAVE_GRAIN_CAP,
+  SLAVE_GRAIN_PRICE,
+  SLAVE_GRAIN_YIELD_PER_WORKER,
+  SLAVE_MARKET_RESALE_CAP,
+  SLAVE_RATION_POLICIES,
+  buySlave,
+  buySlaveGrain,
+  disciplineSlave,
+  setSlaveRationPolicy,
+  slaveFoodCost,
+  slaveFoodYield,
+  slaveValue,
+  stepSlaveEconomy,
+} from './slaveEconomyEngine';
 import { PRAGMATIC_TITHE_RATE } from './titheEngine';
 import { WORLD_LIMITS, WORLD_STAGE_RANK } from './livingWorld/model';
 import { CHAMPION_BOOST, challengeStakeEffect } from './championCourt';
@@ -113,15 +129,23 @@ import {
 } from './arenaCallings';
 import { spectacleBuyMob } from './spectacleInterventions';
 import {
+  CHANCERY_AUDIT_DELTA,
+  CHANCERY_AUDIT_GLOSS,
+  CHANCERY_AUDIT_LABELS,
   OFFICE_PRACTICE_IDS,
   PSYCH_STATE_LABELS,
+  applyChanceryAudit,
   applySubjectPsychologyToEncounter,
+  chanceryAudit,
+  chanceryAuditSuffix,
   normalizeOfficePractices,
   officePracticeView,
   performOfficePractice,
   psychStateLabel,
   psychStateOf,
 } from './officePractices';
+import { aetherCapacity } from './diplomacyEngine';
+import { ASSET_PATHS } from './data';
 import {
   ARENA_SHOW_DAMAGE_SCALE,
   ARENA_SHOW_LIVE_BET_OPEN_CAP,
@@ -3546,6 +3570,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       const view = officePracticeView(ready, id);
       assert.equal(view.id, id);
       assert.equal(view.protocols.length, 3);
+      assert.equal(view.officeHeld, true, `${id} is officeHeld under the Imperium`);
       assert.equal(
         view.protocols.every((p) => p.available),
         true,
@@ -3559,10 +3584,11 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     }
     const wrongOffice = officePracticeView({ ...ready, currentOfficeId: 'eugenicist' }, 'chemist');
     assert.equal(wrongOffice.protocols[0].available, false);
+    assert.equal(wrongOffice.officeHeld, false);
     assert.equal(wrongOffice.protocols[0].reason, 'Requires the office of Chemist (or the Imperium).');
-    assert.equal(wrongOffice.subjects.length, 1, 'subjects are previewed even when the office is not held');
+    assert.equal(wrongOffice.subjects.length, 2, 'subjects (slave and prisoner) are previewed even when the office is not held');
 
-    // Reason precedence: office gate → cycle → subjects → costs.
+    // Reason precedence: office gate → cycle → subjects → per-protocol costs.
     const unheld = practiceCampaign({
       currentOfficeId: 'chemist',
       slaves: [],
@@ -3595,23 +3621,42 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     const broke = practiceCampaign({ currentOfficeId: 'eugenicist', dinarii: 0, energyStockpile: 0 });
     assert.equal(
       officePracticeView(broke, 'eugenicist').protocols[0].reason,
-      'Requires 40 DA and 10 energy.'
+      'Requires 60 DA and 15 energy.'
     );
     assert.equal(
-      officePracticeView(practiceCampaign({ currentOfficeId: 'eugenicist', energyStockpile: 9 }), 'eugenicist')
+      officePracticeView(practiceCampaign({ currentOfficeId: 'eugenicist', energyStockpile: 14 }), 'eugenicist')
         .protocols[0].reason,
-      'Requires 10 energy.'
+      'Requires 15 energy.'
     );
     assert.equal(
       officePracticeView(practiceCampaign({ currentOfficeId: 'chemist', energyStockpile: 19 }), 'chemist')
         .protocols[0].reason,
       'Requires 20 energy.'
     );
+    const psychiatristBroke = officePracticeView(
+      practiceCampaign({ currentOfficeId: 'psychiatrist', dinarii: 14 }),
+      'psychiatrist'
+    );
+    assert.equal(psychiatristBroke.protocols[0].reason, 'Requires 15 DA.');
+    assert.equal(psychiatristBroke.protocols[1].available, true, 'Aversion costs 5 DA and stays available');
+    assert.equal(psychiatristBroke.protocols[2].available, true, 'Conditioning costs 10 DA and stays available');
     assert.equal(
-      officePracticeView(practiceCampaign({ currentOfficeId: 'psychiatrist', dinarii: 9 }), 'psychiatrist')
+      officePracticeView(practiceCampaign({ currentOfficeId: 'psychiatrist', dinarii: 4 }), 'psychiatrist')
         .protocols[0].reason,
+      'Requires 15 DA.'
+    );
+    assert.equal(
+      officePracticeView(practiceCampaign({ currentOfficeId: 'psychiatrist', dinarii: 7 }), 'psychiatrist')
+        .protocols[2].reason,
       'Requires 10 DA.'
     );
+    const veryBroke = officePracticeView(
+      practiceCampaign({ currentOfficeId: 'psychiatrist', dinarii: 0 }),
+      'psychiatrist'
+    );
+    assert.equal(veryBroke.protocols[0].reason, 'Requires 15 DA.');
+    assert.equal(veryBroke.protocols[1].reason, 'Requires 5 DA.');
+    assert.equal(veryBroke.protocols[2].reason, 'Requires 10 DA.');
 
     // One practice per office per cycle; only a success stamps the lock.
     const base = practiceCampaign({ currentOfficeId: 'eugenicist' });
@@ -3643,29 +3688,44 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
   },
   'office-practica-costs': () => {
     const expected: Record<string, [number, number]> = {
-      eugenicist: [40, 10],
+      eugenicist: [60, 15],
       chemist: [0, 20],
-      psychiatrist: [10, 0],
       executioner: [0, 0],
       libitinarius: [0, 0],
     };
     const ready = practiceCampaign();
     for (const id of OFFICE_PRACTICE_IDS) {
+      if (id === 'psychiatrist') continue;
       const [da, energy] = expected[id];
       for (const p of officePracticeView(ready, id).protocols) {
         assert.equal(p.costDinarii, da, `${id} dinarii cost`);
         assert.equal(p.costEnergy, energy, `${id} energy cost`);
       }
     }
+    // The Psychiatrist has per-protocol prices: Catharsis 15 DA, Aversion 5 DA, Conditioning 10 DA.
+    const psych = officePracticeView(ready, 'psychiatrist');
+    assert.deepEqual(
+      psych.protocols.map((p) => [p.id, p.costDinarii, p.costEnergy]),
+      [
+        ['catharsis', 15, 0],
+        ['aversion', 5, 0],
+        ['conditioning', 10, 0],
+      ]
+    );
+    assert.equal(psych.protocols.every((p) => p.ethicalDelta !== undefined), true);
     const eugenicist = performOfficePractice(ready, 'eugenicist', 'legion', 'slot_s1');
-    assert.equal(eugenicist.state.dinarii, ready.dinarii - 40);
-    assert.equal(eugenicist.state.energyStockpile, ready.energyStockpile - 10);
+    assert.equal(eugenicist.state.dinarii, ready.dinarii - 60);
+    assert.equal(eugenicist.state.energyStockpile, ready.energyStockpile - 15);
     const chemist = performOfficePractice(ready, 'chemist', 'fury', 'slot_s1');
     assert.equal(chemist.state.energyStockpile, ready.energyStockpile - 20);
     assert.equal(chemist.state.dinarii, ready.dinarii);
-    const psychiatrist = performOfficePractice(ready, 'psychiatrist', 'catharsis', 'slot_i1');
-    assert.equal(psychiatrist.state.dinarii, ready.dinarii - 10);
-    assert.equal(psychiatrist.state.energyStockpile, ready.energyStockpile);
+    const catharsis = performOfficePractice(ready, 'psychiatrist', 'catharsis', 'slot_i1');
+    assert.equal(catharsis.state.dinarii, ready.dinarii - 15);
+    assert.equal(catharsis.state.energyStockpile, ready.energyStockpile);
+    const aversion = performOfficePractice(ready, 'psychiatrist', 'aversion', 'slot_i1');
+    assert.equal(aversion.state.dinarii, ready.dinarii - 5);
+    const conditioning = performOfficePractice(ready, 'psychiatrist', 'conditioning', 'slot_i1');
+    assert.equal(conditioning.state.dinarii, ready.dinarii - 10);
     const zeroCost: Array<[string, string, string]> = [
       ['executioner', 'quiet_mercy', 'slot_p1'],
       ['libitinarius', 'pyre', 'slot_r1'],
@@ -3682,13 +3742,13 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     const view = officePracticeView(base, 'eugenicist');
     assert.deepEqual(view.protocols.map((p) => p.id), ['legion', 'venator', 'oracle']);
     for (const p of view.protocols) {
-      assert.equal(p.costDinarii, 40);
-      assert.equal(p.costEnergy, 10);
+      assert.equal(p.costDinarii, 60);
+      assert.equal(p.costEnergy, 15);
     }
     const expected = [
       ['legion', 'Legion Strain', { might: 8, resilience: 8, agility: 5, intellect: 5, charisma: 5, cunning: 5 }, 70],
-      ['venator', 'Venator Strain', { might: 5, resilience: 5, agility: 9, intellect: 5, charisma: 5, cunning: 7 }, 72],
-      ['oracle', 'Oracle Strain', { might: 5, resilience: 5, agility: 5, intellect: 9, charisma: 7, cunning: 5 }, 74],
+      ['venator', 'Venator Strain', { might: 7, resilience: 5, agility: 9, intellect: 5, charisma: 5, cunning: 5 }, 72],
+      ['oracle', 'Oracle Strain', { might: 5, resilience: 8, agility: 5, intellect: 9, charisma: 5, cunning: 5 }, 74],
     ] as const;
     for (const [protocolId, strain, stats, health] of expected) {
       const out = performOfficePractice(base, 'eugenicist', protocolId, 'slot_s1');
@@ -3700,8 +3760,9 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       for (const [stat, value] of Object.entries(stats)) {
         assert.equal(slave.stats[stat as keyof typeof slave.stats], value, `${protocolId} ${stat}`);
       }
-      assert.equal(out.state.dinarii, base.dinarii - 40);
-      assert.equal(out.state.energyStockpile, base.energyStockpile - 10);
+      assert.equal(slave.psychState, protocolId === 'oracle' ? 'lucid' : undefined, `${protocolId} psychState`);
+      assert.equal(out.state.dinarii, base.dinarii - 60);
+      assert.equal(out.state.energyStockpile, base.energyStockpile - 15);
       assert.equal(out.state.officePractices?.lastCycle?.eugenicist, base.cycle);
     }
     // Caps and clamps: stats 1–12, health 1–100, tier cap 3.
@@ -3762,6 +3823,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     const base = practiceCampaign({ currentOfficeId: 'chemist' });
     const view = officePracticeView(base, 'chemist');
     assert.deepEqual(view.protocols.map((p) => p.id), ['fury', 'serenity', 'clarity']);
+    assert.equal(view.targetLabel, 'Living slave or war captive');
     for (const p of view.protocols) {
       assert.equal(p.costDinarii, 0);
       assert.equal(p.costEnergy, 20);
@@ -3769,7 +3831,9 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     const fury = performOfficePractice(base, 'chemist', 'fury', 'slot_s1');
     assert.equal(fury.ok, true);
     assert.equal(fury.state.slaves[0].psychState, 'feral');
-    assert.equal(fury.state.slaves[0].experimentalStrain, 'Fury Tincture');
+    assert.equal(fury.state.slaves[0].lastDraught, 'Fury Tincture');
+    assert.equal(fury.state.slaves[0].experimentalStrain, undefined, 'the Chemist no longer writes experimentalStrain');
+    assert.equal(fury.state.slaves[0].chemistDoses, 1);
     assert.equal(fury.state.slaves[0].stats.might, 7);
     assert.equal(fury.state.slaves[0].health, 74);
     assert.equal(fury.state.slaves[0].geneticTier, 1, 'the Chemist leaves the tier alone');
@@ -3777,20 +3841,45 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.equal(fury.state.dinarii, base.dinarii);
     const serene = performOfficePractice(base, 'chemist', 'serenity', 'slot_s1');
     assert.equal(serene.state.slaves[0].psychState, 'serene');
-    assert.equal(serene.state.slaves[0].experimentalStrain, 'Serenity Draught');
+    assert.equal(serene.state.slaves[0].lastDraught, 'Serenity Draught');
     assert.equal(serene.state.slaves[0].stats.resilience, 7);
     assert.equal(serene.state.slaves[0].health, 88);
     const clarity = performOfficePractice(base, 'chemist', 'clarity', 'slot_s1');
     assert.equal(clarity.state.slaves[0].psychState, 'lucid');
-    assert.equal(clarity.state.slaves[0].experimentalStrain, 'Clarity Tonic');
+    assert.equal(clarity.state.slaves[0].lastDraught, 'Clarity Tonic');
     assert.equal(clarity.state.slaves[0].stats.intellect, 7);
+    assert.equal(clarity.state.slaves[0].stats.agility, 7);
     assert.equal(clarity.state.slaves[0].health, 80);
+    // A pre-existing splice marker survives a Chemist draught.
+    const spliced = practiceCampaign({
+      currentOfficeId: 'chemist',
+      slaves: [callingSlave('spliced', { experimentalStrain: 'Legion Strain' })],
+    });
+    const splicedOut = performOfficePractice(spliced, 'chemist', 'clarity', 'spliced').state.slaves[0];
+    assert.equal(splicedOut.experimentalStrain, 'Legion Strain');
+    assert.equal(splicedOut.lastDraught, 'Clarity Tonic');
+    // Only the first two doses bump stats; the third still bends the mind and health.
+    const dose1 = performOfficePractice(base, 'chemist', 'fury', 'slot_s1').state;
+    const dose2 = performOfficePractice({ ...dose1, cycle: dose1.cycle + 1 }, 'chemist', 'serenity', 'slot_s1').state;
+    assert.equal(dose2.slaves[0].chemistDoses, 2);
+    assert.equal(dose2.slaves[0].stats.resilience, 7, 'the second dose still bumps');
+    assert.equal(dose2.slaves[0].health, 82);
+    const dose3 = performOfficePractice({ ...dose2, cycle: dose2.cycle + 1 }, 'chemist', 'clarity', 'slot_s1').state;
+    assert.equal(dose3.slaves[0].chemistDoses, 2, 'the dose counter caps at 2');
+    assert.equal(dose3.slaves[0].stats.intellect, 5, 'the third dose grants no intellect');
+    assert.equal(dose3.slaves[0].stats.agility, 5, 'the third dose grants no agility');
+    assert.equal(dose3.slaves[0].psychState, 'lucid', 'the third dose still sets the condition');
+    assert.equal(dose3.slaves[0].lastDraught, 'Clarity Tonic');
     // Living at any tier; health clamps 1–100.
     const tierThree = practiceCampaign({
       currentOfficeId: 'chemist',
       slaves: [callingSlave('t3', { geneticTier: 3, health: 100 })],
     });
-    assert.deepEqual(officePracticeView(tierThree, 'chemist').subjects.map((s) => s.id), ['t3']);
+    assert.deepEqual(
+      officePracticeView(tierThree, 'chemist').subjects.map((s) => s.id),
+      ['t3', 'slot_p1'],
+      'living slaves at any tier and prisoners are both eligible'
+    );
     assert.equal(
       performOfficePractice(tierThree, 'chemist', 'serenity', 't3').state.slaves[0].health,
       100,
@@ -3809,29 +3898,72 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       currentOfficeId: 'chemist',
       slaves: [callingSlave('dead', { health: 0 })],
     });
-    assert.equal(officePracticeView(dead, 'chemist').subjects.length, 0);
+    assert.deepEqual(
+      officePracticeView(dead, 'chemist').subjects.map((s) => s.id),
+      ['slot_p1'],
+      'a dead slave is excluded but prisoners are still eligible'
+    );
+    // War captives: all prisoners are targets after the slaves, and the Chemist only sets their psychState.
+    const captiveView = officePracticeView(
+      practiceCampaign({
+        currentOfficeId: 'chemist',
+        slaves: [callingSlave('slot_s1')],
+        prisoners: [callingPrisoner('cap', { psychState: 'devout', broken: true, infoValue: 60 })],
+      }),
+      'chemist'
+    );
+    assert.deepEqual(captiveView.subjects.map((s) => s.id), ['slot_s1', 'cap']);
+    assert.equal(captiveView.subjects[1].detail, 'War captive · Devout — +15% max HP (min +2), −5% attack');
+    const captiveBase = practiceCampaign({
+      currentOfficeId: 'chemist',
+      slaves: [callingSlave('slot_s1')],
+      prisoners: [callingPrisoner('cap', { infoValue: 60, broken: true })],
+    });
+    const captiveOut = performOfficePractice(captiveBase, 'chemist', 'fury', 'cap');
+    assert.equal(captiveOut.ok, true);
+    assert.equal(captiveOut.state.prisoners[0].psychState, 'feral');
+    assert.equal(captiveOut.state.prisoners[0].infoValue, 60);
+    assert.equal(captiveOut.state.prisoners[0].broken, true);
+    assert.equal('chemistDoses' in captiveOut.state.prisoners[0], false, 'prisoners get no dose counter');
+    assert.equal('lastDraught' in captiveOut.state.prisoners[0], false, 'prisoners get no lastDraught');
+    assert.equal(captiveOut.state.slaves[0].psychState, undefined, 'the slave is untouched');
+    assert.equal(captiveOut.state.slaves[0].chemistDoses, undefined);
+    assert.equal(captiveOut.state.energyStockpile, captiveBase.energyStockpile - 20);
   },
   'office-practica-psychiatrist-protocols': () => {
     const base = practiceCampaign({ currentOfficeId: 'psychiatrist' });
     const view = officePracticeView(base, 'psychiatrist');
     assert.deepEqual(view.protocols.map((p) => p.id), ['catharsis', 'aversion', 'conditioning']);
-    for (const p of view.protocols) {
-      assert.equal(p.costDinarii, 10);
-      assert.equal(p.costEnergy, 0);
-    }
+    assert.deepEqual(
+      view.protocols.map((p) => p.costDinarii),
+      [15, 5, 10]
+    );
+    assert.deepEqual(
+      view.protocols.map((p) => p.costEnergy),
+      [0, 0, 0]
+    );
+    assert.deepEqual(
+      view.protocols.map((p) => p.ethicalDelta),
+      [2, -3, -2]
+    );
     const catharsis = performOfficePractice(base, 'psychiatrist', 'catharsis', 'slot_i1');
     assert.equal(catharsis.ok, true);
     assert.equal(catharsis.state.asylumInmates[0].psyche, 70);
     assert.equal(catharsis.state.asylumInmates[0].criminalRecord, 20);
     assert.equal(catharsis.state.asylumInmates[0].psychState, 'serene');
-    assert.equal(catharsis.state.dinarii, base.dinarii - 10);
+    assert.equal(catharsis.state.ethicalScore, base.ethicalScore + 2);
+    assert.equal(catharsis.state.dinarii, base.dinarii - 15);
     const aversion = performOfficePractice(base, 'psychiatrist', 'aversion', 'slot_i1');
     assert.equal(aversion.state.asylumInmates[0].psyche, 35);
     assert.equal(aversion.state.asylumInmates[0].criminalRecord, 30);
-    assert.equal(aversion.state.asylumInmates[0].psychState, 'feral');
+    assert.equal(aversion.state.asylumInmates[0].psychState, 'devout');
+    assert.equal(aversion.state.ethicalScore, base.ethicalScore - 3);
+    assert.equal(aversion.state.dinarii, base.dinarii - 5);
     const conditioning = performOfficePractice(base, 'psychiatrist', 'conditioning', 'slot_i1');
     assert.equal(conditioning.state.asylumInmates[0].psyche, 45);
-    assert.equal(conditioning.state.asylumInmates[0].psychState, 'devout');
+    assert.equal(conditioning.state.asylumInmates[0].psychState, 'feral');
+    assert.equal(conditioning.state.ethicalScore, base.ethicalScore - 2);
+    assert.equal(conditioning.state.dinarii, base.dinarii - 10);
     assert.equal(conditioning.state.asylumInmates.length, 1, 'the inmate is not removed');
     // Clamps.
     const high = practiceCampaign({
@@ -3849,6 +3981,18 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.equal(
       performOfficePractice(low, 'psychiatrist', 'conditioning', 'lo').state.asylumInmates[0].psyche,
       0
+    );
+    const floor = practiceCampaign({ currentOfficeId: 'psychiatrist', ethicalScore: -100 });
+    assert.equal(
+      performOfficePractice(floor, 'psychiatrist', 'aversion', 'slot_i1').state.ethicalScore,
+      -100,
+      'ethicalScore floors at -100'
+    );
+    const top = practiceCampaign({ currentOfficeId: 'psychiatrist', ethicalScore: 100 });
+    assert.equal(
+      performOfficePractice(top, 'psychiatrist', 'catharsis', 'slot_i1').state.ethicalScore,
+      100,
+      'ethicalScore caps at 100'
     );
     // Only non-enslaved inmates are subjects.
     const guarded = practiceCampaign({
@@ -3875,22 +4019,75 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       assert.equal(p.costDinarii, 0);
       assert.equal(p.costEnergy, 0);
     }
-    const publicExample = performOfficePractice(base, 'executioner', 'public_example', 'slot_p1');
+    assert.equal(view.subjects[0].detail, 'war captive · intel 20');
+    // Public Example: executed, removed, origin nation loses 2 stability, execution deed + remains.
+    const nation = base.nations[0];
+    assert.ok(nation, 'the fixture campaign has at least one nation');
+    const nationBase = practiceCampaign({
+      currentOfficeId: 'executioner',
+      dominance: 50,
+      imperialSuspicion: 10,
+      ethicalScore: 0,
+      nations: base.nations.map((n) => (n.id === nation.id ? { ...n, stability: 50 } : n)),
+      prisoners: [callingPrisoner('slot_p1', { originNationId: nation.id, originNationName: nation.name })],
+    });
+    const publicExample = performOfficePractice(nationBase, 'executioner', 'public_example', 'slot_p1');
     assert.equal(publicExample.ok, true);
     assert.deepEqual(publicExample.state.prisoners, [], 'the prisoner is executed and removed');
     assert.equal(publicExample.state.dominance, 54);
     assert.equal(publicExample.state.imperialSuspicion, 7);
-    assert.equal(publicExample.state.alignment.tyranny, base.alignment.tyranny + 1);
+    assert.equal(publicExample.state.alignment.tyranny, nationBase.alignment.tyranny + 2);
+    assert.equal(publicExample.state.ethicalScore, -4);
+    assert.equal(publicExample.state.nations.find((n) => n.id === nation.id)?.stability, 48);
+    assert.equal((publicExample.state.remains ?? []).length, (nationBase.remains ?? []).length + 1);
+    const executionBody = (publicExample.state.remains ?? []).find((r) => r.name === 'Prisoner slot_p1');
+    assert.ok(executionBody, 'the executed prisoner queues a remains record');
+    assert.equal(executionBody.kind, 'prisoner');
+    assert.equal(executionBody.cause, 'executed by the Carnifex (Public Example)');
+    assert.equal(
+      publicExample.state.deeds?.filter((d) => d.kind === 'execution').length,
+      1,
+      'an execution deed is recorded'
+    );
+    assert.equal(publicExample.message.includes('execution deed'), true);
+    // Rooster Farce: 25 + round(intel × 0.75), default intel 20 → 40 DA.
     const rooster = performOfficePractice(base, 'executioner', 'rooster_farce', 'slot_p1');
-    assert.equal(rooster.state.dinarii, 1025);
+    assert.equal(rooster.state.dinarii, 1040);
     assert.equal(rooster.state.dominance, 51);
-    assert.equal(rooster.state.ethicalScore, -2);
+    assert.equal(rooster.state.ethicalScore, -4);
     assert.equal(rooster.state.alignment.tyranny, base.alignment.tyranny + 1);
     assert.deepEqual(rooster.state.prisoners, []);
+    assert.equal((rooster.state.remains ?? []).length, (base.remains ?? []).length + 1);
+    const roosterBody = (rooster.state.remains ?? []).find((r) => r.name === 'Prisoner slot_p1');
+    assert.ok(roosterBody, 'the rooster farce queues a remains record');
+    assert.equal(roosterBody.kind, 'prisoner');
+    assert.equal(rooster.state.deeds?.filter((d) => d.kind === 'execution').length, 1);
+    const highIntel = performOfficePractice(
+      practiceCampaign({ currentOfficeId: 'executioner', prisoners: [callingPrisoner('rich', { infoValue: 100 })] }),
+      'executioner',
+      'rooster_farce',
+      'rich'
+    );
+    assert.equal(highIntel.state.dinarii, 1000 + 100, 'intel 100 pays 25 + 75 = 100 DA');
+    assert.ok((highIntel.state.remains ?? []).some((r) => r.name === 'Prisoner rich'), 'the high-intel farce queues a body');
+    // Quiet Mercy releases the prisoner; no execution deed and no remains.
     const mercy = performOfficePractice(base, 'executioner', 'quiet_mercy', 'slot_p1');
     assert.equal(mercy.state.ethicalScore, 4);
     assert.equal(mercy.state.imperialSuspicion, 11);
-    assert.deepEqual(mercy.state.remains, base.remains, 'no remains record is queued by the practice');
+    assert.deepEqual(mercy.state.prisoners, [], 'the prisoner leaves the cells');
+    assert.equal((mercy.state.remains ?? []).length, (base.remains ?? []).length, 'no remains are queued by mercy');
+    assert.equal(mercy.state.deeds?.filter((d) => d.kind === 'mercy').length, 1);
+    assert.equal(mercy.state.deeds?.filter((d) => d.kind === 'execution').length ?? 0, 0);
+    assert.equal(mercy.state.dominance, base.dominance, 'mercy leaves dominance alone');
+    // Broken captives show their intel and broken tag in the subject detail.
+    const brokenView = officePracticeView(
+      practiceCampaign({
+        currentOfficeId: 'executioner',
+        prisoners: [callingPrisoner('brk', { infoValue: 37.6, broken: true })],
+      }),
+      'executioner'
+    );
+    assert.equal(brokenView.subjects[0].detail, 'war captive · intel 38 · broken');
     // Clamps.
     const high = practiceCampaign({
       currentOfficeId: 'executioner',
@@ -3942,21 +4139,58 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.equal(pyre.state.dominance, 51);
     const grave = performOfficePractice(base, 'libitinarius', 'grave', 'slot_r1');
     assert.equal(grave.state.ethicalScore, 2);
+    assert.equal(grave.state.faithLevel, base.faithLevel + 2, 'Grave adds faith +2');
     assert.equal(grave.state.imperatorArenaFavor, 2);
     assert.deepEqual(grave.state.remains, []);
     const study = performOfficePractice(base, 'libitinarius', 'study', 'slot_r1');
     assert.equal(study.state.energyStockpile, 120);
     assert.equal(study.state.ethicalScore, -2);
     assert.equal(study.state.alignment.shadow, base.alignment.shadow + 1);
-    // Clamps: arena favour −100..200 and ethical score −100..100; energy has no upper clamp.
+    // The aether grid caps the study: aetherCapacity is 300, or 500 with the void capacitor.
+    assert.equal(aetherCapacity(base), 300);
     const fullGrid = practiceCampaign({
       currentOfficeId: 'libitinarius',
-      energyStockpile: 500,
+      energyStockpile: 300,
       imperatorArenaFavor: 199,
     });
-    const fullStudy = performOfficePractice(fullGrid, 'libitinarius', 'study', 'slot_r1').state;
-    assert.equal(fullStudy.energyStockpile, 520, 'Anatomical Study has no upper clamp');
-    const fullGrave = performOfficePractice(fullGrid, 'libitinarius', 'grave', 'slot_r1').state;
+    const fullStudy = performOfficePractice(fullGrid, 'libitinarius', 'study', 'slot_r1');
+    assert.equal(fullStudy.ok, false, 'study is unavailable with no grid headroom');
+    assert.equal(fullStudy.message, 'The aether grid has no room for another charge.');
+    assert.equal(fullStudy.state, fullGrid, 'the refused study changes nothing and consumes no cycle lock');
+    const fullGridView = officePracticeView(fullGrid, 'libitinarius');
+    assert.equal(fullGridView.protocols[2].available, false);
+    assert.equal(fullGridView.protocols[2].reason, 'The aether grid has no room for another charge.');
+    assert.equal(fullGridView.protocols[0].available, true, 'Pyre stays available');
+    assert.equal(fullGridView.protocols[1].available, true, 'Grave stays available');
+    const nearFull = practiceCampaign({ currentOfficeId: 'libitinarius', energyStockpile: 290 });
+    assert.equal(
+      officePracticeView(nearFull, 'libitinarius').protocols[2].reason,
+      'The aether grid has no room for another charge.',
+      'less than 20 headroom blocks study'
+    );
+    const twentyRoom = performOfficePractice(
+      practiceCampaign({ currentOfficeId: 'libitinarius', energyStockpile: 280 }),
+      'libitinarius',
+      'study',
+      'slot_r1'
+    ).state;
+    assert.equal(twentyRoom.energyStockpile, 300, '20 headroom fills the 300 grid exactly');
+    const voidBase = practiceCampaign({
+      currentOfficeId: 'libitinarius',
+      energyStockpile: 480,
+      researchedTechs: [...base.researchedTechs, 'void_capacitor'],
+    });
+    assert.equal(aetherCapacity(voidBase), 500);
+    const voidStudy = performOfficePractice(voidBase, 'libitinarius', 'study', 'slot_r1').state;
+    assert.equal(voidStudy.energyStockpile, 500, 'void_capacitor raises the cap to 500');
+    // Faith and arena-favour clamps.
+    const fullGrave = performOfficePractice(
+      practiceCampaign({ currentOfficeId: 'libitinarius', faithLevel: 100, imperatorArenaFavor: 199 }),
+      'libitinarius',
+      'grave',
+      'slot_r1'
+    ).state;
+    assert.equal(fullGrave.faithLevel, 100);
     assert.equal(fullGrave.imperatorArenaFavor, 200);
     const floor = practiceCampaign({ currentOfficeId: 'libitinarius', ethicalScore: -100 });
     assert.equal(performOfficePractice(floor, 'libitinarius', 'study', 'slot_r1').state.ethicalScore, -100);
@@ -3976,7 +4210,10 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
         callingInmate('free', { psyche: 50, enslaved: false, psychState: 'serene' }),
         callingInmate('enslaved', { psyche: 10, enslaved: true }),
       ],
-      prisoners: [callingPrisoner('p1'), callingPrisoner('p2')],
+      prisoners: [
+        callingPrisoner('p1'),
+        callingPrisoner('p2', { infoValue: 55, broken: true }),
+      ],
       remains: [callingRemains('r1'), callingRemains('r2', { kind: 'other' })],
     });
     const eugenicist = officePracticeView(base, 'eugenicist');
@@ -3984,21 +4221,29 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.equal(eugenicist.targetLabel, 'Living slave below Splice Tier 3');
     assert.equal(eugenicist.subjects[0].detail, 'Splice tier 2 · health 70');
     const chemist = officePracticeView(base, 'chemist');
-    assert.deepEqual(chemist.subjects.map((s) => s.id), ['alive_tier2', 'alive_tier3', 'alive_tier1']);
-    assert.equal(chemist.targetLabel, 'Living slave');
-    assert.equal(chemist.subjects[0].detail, 'Health 70 · Feral — +15% attack');
+    assert.deepEqual(chemist.subjects.map((s) => s.id), ['alive_tier2', 'alive_tier3', 'alive_tier1', 'p1', 'p2']);
+    assert.equal(chemist.targetLabel, 'Living slave or war captive');
+    assert.equal(chemist.subjects[0].detail, 'Health 70 · Feral — +15% attack (min +2), −10% max HP');
     assert.equal(chemist.subjects[1].detail, 'Health 60 · Steady — no arena effect');
+    assert.equal(chemist.subjects[3].detail, 'War captive · Steady — no arena effect');
+    assert.equal(chemist.subjects[4].detail, 'War captive · Steady — no arena effect');
     const psychiatrist = officePracticeView(base, 'psychiatrist');
     assert.deepEqual(psychiatrist.subjects.map((s) => s.id), ['free']);
     assert.equal(psychiatrist.targetLabel, 'Non-enslaved asylum inmate');
     assert.equal(psychiatrist.subjects[0].detail, 'Psyche 50 · Serene — +8 shield');
     const executioner = officePracticeView(base, 'executioner');
     assert.deepEqual(executioner.subjects.map((s) => s.id), ['p1', 'p2']);
-    assert.deepEqual(executioner.subjects.map((s) => s.detail), ['war captive', 'war captive']);
+    assert.deepEqual(executioner.subjects.map((s) => s.detail), [
+      'war captive · intel 20',
+      'war captive · intel 55 · broken',
+    ]);
     assert.equal(executioner.targetLabel, 'War captive');
     const libitinarius = officePracticeView(base, 'libitinarius');
     assert.deepEqual(libitinarius.subjects.map((s) => s.id), ['r1', 'r2']);
-    assert.deepEqual(libitinarius.subjects.map((s) => s.detail), ['awaiting the rites', 'awaiting the rites']);
+    assert.deepEqual(libitinarius.subjects.map((s) => s.detail), [
+      'awaiting the rites · Slave · Fell on the sand · cycle 1',
+      'awaiting the rites · Other · Fell on the sand · cycle 1',
+    ]);
     assert.equal(libitinarius.targetLabel, 'Remains awaiting the rites');
     // Empty-list copy for every office.
     const empty = practiceCampaign({
@@ -4012,21 +4257,32 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       officePracticeView(empty, 'eugenicist').protocols[0].reason,
       'No living slave below Splice Tier 3 is available.'
     );
-    assert.equal(officePracticeView(empty, 'chemist').protocols[0].reason, 'No living slave is available.');
+    assert.equal(
+      officePracticeView(empty, 'chemist').protocols[0].reason,
+      'No living slave or war captive is available.'
+    );
     assert.equal(
       officePracticeView(empty, 'psychiatrist').protocols[0].reason,
       'No non-enslaved asylum inmate is available.'
     );
     assert.equal(officePracticeView(empty, 'executioner').protocols[0].reason, 'No prisoner awaits sentence.');
     assert.equal(officePracticeView(empty, 'libitinarius').protocols[0].reason, 'No remains await the rites.');
+    // A prisoner alone keeps the Chemist available.
+    const captiveOnly = practiceCampaign({
+      currentOfficeId: 'chemist',
+      slaves: [],
+      prisoners: [callingPrisoner('only')],
+    });
+    assert.deepEqual(officePracticeView(captiveOnly, 'chemist').subjects.map((s) => s.id), ['only']);
+    assert.equal(officePracticeView(captiveOnly, 'chemist').protocols[0].available, true);
   },
   'office-practica-psych-arena': () => {
     assert.deepEqual(PSYCH_STATE_LABELS, {
       steady: 'Steady — no arena effect',
-      feral: 'Feral — +15% attack',
+      feral: 'Feral — +15% attack (min +2), −10% max HP',
       serene: 'Serene — +8 shield',
-      devout: 'Devout — +10% max HP',
-      lucid: 'Lucid — +5% attack, +3 shield',
+      devout: 'Devout — +15% max HP (min +2), −5% attack',
+      lucid: 'Lucid — +10% attack, +4 shield',
     });
     assert.equal(psychStateOf(undefined), 'steady');
     assert.equal(psychStateOf('bogus'), 'steady');
@@ -4034,12 +4290,14 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.equal(psychStateLabel('bogus'), 'Steady — no arena effect');
     const withState = (
       state: 'feral' | 'serene' | 'devout' | 'lucid' | 'steady',
-      via: 'slave' | 'inmate' = 'slave'
+      via: 'slave' | 'inmate' | 'prisoner' = 'slave'
     ): CampaignState =>
       practiceCampaign(
         via === 'slave'
           ? { slaves: [callingSlave('subject', { psychState: state })] }
-          : { asylumInmates: [callingInmate('subject', { psychState: state })] }
+          : via === 'inmate'
+            ? { asylumInmates: [callingInmate('subject', { psychState: state })] }
+            : { prisoners: [callingPrisoner('subject', { psychState: state })] }
       );
     const makeCombat = (extra: Record<string, unknown> = {}): CombatState =>
       ({
@@ -4058,9 +4316,10 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.notEqual(feral, feralCombat, 'a changed encounter is a new object');
     assert.equal(JSON.stringify(feralCombat), feralBefore, 'the input is never mutated');
     for (const i of [0, 1, 2, 3]) {
-      assert.equal(feral.units[i].attack, 23, 'feral adds round(attack × 0.15)');
+      assert.equal(feral.units[i].attack, 23, 'feral adds max(2, round(attack × 0.15))');
       assert.equal(feral.units[i].shield, 2);
-      assert.equal(feral.units[i].maxHp, 100);
+      assert.equal(feral.units[i].maxHp, 90, 'feral subtracts max(1, round(maxHp × 0.10)) from maxHp');
+      assert.equal(feral.units[i].hp, 50, 'hp is clamped to the new maxHp');
     }
     assert.equal(feral.units[4].attack, 20, 'a non-matching unit is untouched');
     const serene = applySubjectPsychologyToEncounter(makeCombat(), withState('serene'), 'subject');
@@ -4070,23 +4329,48 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     }
     const devout = applySubjectPsychologyToEncounter(makeCombat(), withState('devout'), 'subject');
     for (const i of [0, 1, 2, 3]) {
-      assert.equal(devout.units[i].maxHp, 110, 'devout adds round(maxHp × 0.10)');
-      assert.equal(devout.units[i].hp, 60, 'hp rises by the same amount');
-      assert.equal(devout.units[i].attack, 20);
+      assert.equal(devout.units[i].maxHp, 115, 'devout adds max(2, round(maxHp × 0.15))');
+      assert.equal(devout.units[i].hp, 65, 'hp rises by the same amount');
+      assert.equal(devout.units[i].attack, 19, 'devout subtracts max(1, round(attack × 0.05)) floored at 1');
     }
     const lucid = applySubjectPsychologyToEncounter(makeCombat(), withState('lucid'), 'subject');
     for (const i of [0, 1, 2, 3]) {
-      assert.equal(lucid.units[i].attack, 21, 'lucid adds round(attack × 0.05)');
-      assert.equal(lucid.units[i].shield, 5, 'lucid adds 3 shield');
+      assert.equal(lucid.units[i].attack, 22, 'lucid adds round(attack × 0.10)');
+      assert.equal(lucid.units[i].shield, 6, 'lucid adds 4 shield');
     }
+    // The min bonuses: tiny units still get +2 attack / +2 maxHp, −1 maxHp and −1 attack.
+    const tinyCombat = {
+      units: [{ id: 'ally_subject', faction: 'player', hp: 3, maxHp: 5, attack: 4, shield: 0 }],
+    } as unknown as CombatState;
+    const tinyFeral = applySubjectPsychologyToEncounter(tinyCombat, withState('feral'), 'subject').units[0];
+    assert.equal(tinyFeral.attack, 6, 'feral attack bonus floors at +2');
+    assert.equal(tinyFeral.maxHp, 4, 'feral maxHp cost floors at −1');
+    assert.equal(tinyFeral.hp, 3);
+    const tinyDevout = applySubjectPsychologyToEncounter(tinyCombat, withState('devout'), 'subject').units[0];
+    assert.equal(tinyDevout.maxHp, 7, 'devout maxHp bonus floors at +2');
+    assert.equal(tinyDevout.hp, 5);
+    assert.equal(tinyDevout.attack, 3, 'devout attack cost floors at −1');
+    // A missing maxHp is floored at the unit's current hp.
+    const missingMax = {
+      units: [{ id: 'ally_subject', faction: 'player', hp: 50, attack: 20, shield: 2 }],
+    } as unknown as CombatState;
+    const missingFeral = applySubjectPsychologyToEncounter(missingMax, withState('feral'), 'subject').units[0];
+    assert.equal(missingFeral.maxHp, 45);
+    assert.equal(missingFeral.hp, 45);
+    const missingDevout = applySubjectPsychologyToEncounter(missingMax, withState('devout'), 'subject').units[0];
+    assert.equal(missingDevout.maxHp, 58);
+    assert.equal(missingDevout.hp, 58);
     // steady / absent / invalid leaves the combat object unchanged.
     const steadyCombat = makeCombat();
     assert.equal(applySubjectPsychologyToEncounter(steadyCombat, withState('steady'), 'subject'), steadyCombat);
     assert.equal(applySubjectPsychologyToEncounter(steadyCombat, withState('feral'), 'nobody'), steadyCombat);
     assert.equal(applySubjectPsychologyToEncounter(steadyCombat, withState('feral'), undefined), steadyCombat);
-    // The state is also found on an inmate, and the spectator fighter id is the fallback.
+    // The state is also found on an inmate and (Wave 18) a prisoner, and the spectator fighter id is the fallback.
     const viaInmate = applySubjectPsychologyToEncounter(makeCombat(), withState('lucid', 'inmate'), 'subject');
-    assert.equal(viaInmate.units[0].attack, 21);
+    assert.equal(viaInmate.units[0].attack, 22);
+    const viaPrisoner = applySubjectPsychologyToEncounter(makeCombat(), withState('feral', 'prisoner'), 'subject');
+    assert.equal(viaPrisoner.units[0].attack, 23);
+    assert.equal(viaPrisoner.units[0].maxHp, 90);
     const spectatorCombat = makeCombat({ spectatorBout: { fighter: { id: 'subject' } } });
     assert.equal(applySubjectPsychologyToEncounter(spectatorCombat, withState('feral')).units[0].attack, 23);
     const explicitWins = applySubjectPsychologyToEncounter(
@@ -4122,8 +4406,8 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       units: [{ id: 'ally_subject', faction: 'player', hp: 95, maxHp: 100, attack: 20, shield: 0 }],
     } as unknown as CombatState;
     const nearFullOut = applySubjectPsychologyToEncounter(nearFull, withState('devout'), 'subject');
-    assert.equal(nearFullOut.units[0].maxHp, 110);
-    assert.equal(nearFullOut.units[0].hp, 105);
+    assert.equal(nearFullOut.units[0].maxHp, 115);
+    assert.equal(nearFullOut.units[0].hp, 110);
   },
   'office-practica-ui': () => {
     const panel = source('src/components/OfficePracticesPanel.tsx');
@@ -4153,13 +4437,65 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       'disabled={!usable}',
       'onPerformOfficePractice(view.id, protocol.id, selectedSubjectId)',
       'data-testid="office-practica-psych-legend"',
-      'Feral: +15% attack',
-      'Serene: +8 shield',
-      'Devout: +10% max',
-      'Lucid: +5% attack and +3 shield',
+      // Wave 18 accordion
+      'const [openOffices, setOpenOffices] = useState<Partial<Record<OfficePracticeId, boolean>>>({});',
+      'const firstReadyOffice = OFFICE_PRACTICE_IDS.find((id) => {',
+      'const open = openOffices[view.id] ?? defaultOpen;',
+      'data-testid={`office-practice-toggle-${view.id}`}',
+      'aria-expanded={open}',
+      'aria-controls={`office-practice-body-${view.id}`}',
+      'hidden={!open}',
+      'const officeLocked = !view.officeHeld;',
+      "const reason = view.protocols.find((p) => !p.available)?.reason ?? '';",
+      // Wave 18 art
+      'const OFFICE_ART: Record<OfficePracticeId, string> = {',
+      'eugenicist: ASSET_PATHS.officeEugenicistArt,',
+      'chemist: ASSET_PATHS.officeChemistArt,',
+      'psychiatrist: ASSET_PATHS.officePsychiatristArt,',
+      'executioner: ASSET_PATHS.officeExecutionerArt,',
+      'libitinarius: ASSET_PATHS.officeLibitinariusArt,',
+      'src={OFFICE_ART[view.id]}',
+      'src={ASSET_PATHS.officeMarkusAuditArt}',
+      // Wave 18 Chancery Audit strip and per-protocol chips
+      'data-testid="office-practica-audit"',
+      "data-markus-in-power={inPower ? 'true' : 'false'}",
+      'const inPower = isMarkusInPower(campaign) && !campaign.endingReached;',
+      'Chancery Audit · Markus Vellus',
+      'markusStandingTier(campaign.markusDispleasure)',
+      'markusPurgeImminent(campaign)',
+      'const auditLabel = CHANCERY_AUDIT_LABELS[protocol.auditVerdict];',
+      'data-testid={`office-practice-audit-${view.id}-${protocol.id}`}',
+      'data-audit-verdict={protocol.auditVerdict}',
+      'CHANCERY_AUDIT_GLOSS[protocol.auditVerdict]',
+      '“{protocol.auditRemark}”',
+      'The Chancery is quiet.',
+      'The Chancery has noted you.',
+      'A debt to the Chancery is accruing.',
+      'The Chancery will levy what it is owed.',
+      'The Chancery is preparing a purge.',
+      // Wave 18 legend derived from the shared labels
+      'const psychLegend = ',
+      'PSYCH_STATE_LABELS[state]',
+      'Psychological states on the sand — {psychLegend}. Steady has no effect.',
+      'asylum’s recovery and private-practice measure; it does not set the arena condition — care',
+      'care',
+      '(Rehabilitate) returns a patient to Steady.',
     ]) {
       assert.ok(panel.includes(token), `OfficePracticesPanel must render ${JSON.stringify(token)}`);
     }
+    assert.equal(panel.includes('reason.startsWith('), false, 'no reason-string sniffing');
+    assert.equal(panel.includes('Feral: +15% attack'), false, 'old hard-coded feral legend is gone');
+    assert.equal(panel.includes('Serene: +8 shield'), false, 'old hard-coded serene legend is gone');
+    assert.equal(panel.includes('Devout: +10% max'), false, 'old hard-coded devout legend is gone');
+    assert.equal(panel.includes('Lucid: +5% attack and +3 shield'), false, 'old hard-coded lucid legend is gone');
+    // The legend's derived text matches the engine labels.
+    const derivedLegend = (['feral', 'serene', 'devout', 'lucid'] as const)
+      .map((state) => `${state[0].toUpperCase()}${state.slice(1)}: ${PSYCH_STATE_LABELS[state].split(' — ')[1]}`)
+      .join(' · ');
+    assert.equal(
+      derivedLegend,
+      'Feral: +15% attack (min +2), −10% max HP · Serene: +8 shield · Devout: +15% max HP (min +2), −5% attack · Lucid: +10% attack, +4 shield'
+    );
     const polity = source('src/components/PolityView.tsx');
     assert.ok(polity.includes("import { OfficePracticesPanel } from './OfficePracticesPanel';"));
     assert.ok(
@@ -4254,24 +4590,55 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       normalizeCampaign(customSave as unknown as CampaignState).officePractices,
       { lastCycle: { eugenicist: 2 } }
     );
-    // The optional slave/inmate psych fields survive the roster normalizers.
+    // The optional slave/inmate/prisoner psych fields survive the roster normalizers.
     const withPsych = {
       ...callingCampaign(),
-      slaves: [callingSlave('slave_psych', { psychState: 'lucid', experimentalStrain: 'Clarity Tonic' })],
+      slaves: [
+        callingSlave('slave_psych', {
+          psychState: 'lucid',
+          experimentalStrain: 'Clarity Tonic',
+          chemistDoses: 5,
+          lastDraught: 'Clarity Tonic',
+        }),
+      ],
       asylumInmates: [callingInmate('inmate_psych', { psychState: 'devout' })],
+      prisoners: [callingPrisoner('prisoner_psych', { psychState: 'feral' })],
     };
     const reloaded = normalizeCampaign(withPsych as unknown as CampaignState);
     assert.equal(reloaded.slaves[0].psychState, 'lucid');
     assert.equal(reloaded.slaves[0].experimentalStrain, 'Clarity Tonic');
+    assert.equal(reloaded.slaves[0].lastDraught, 'Clarity Tonic');
+    assert.equal(reloaded.slaves[0].chemistDoses, 2, 'chemistDoses is clamped to 0..2 and floored');
     assert.equal(reloaded.asylumInmates[0].psychState, 'devout');
+    assert.equal(reloaded.prisoners[0].psychState, 'feral', 'Prisoner.psychState survives the object-array');
+    const doseClamp = {
+      ...callingCampaign(),
+      slaves: [
+        callingSlave('neg', { chemistDoses: -4 }),
+        callingSlave('frac', { chemistDoses: 1.9 }),
+        callingSlave('str', { chemistDoses: 'x' as unknown as number }),
+        callingSlave('missing'),
+      ],
+    };
+    const clamped = normalizeCampaign(doseClamp as unknown as CampaignState);
+    assert.deepEqual(
+      clamped.slaves.map((s) => s.chemistDoses),
+      [0, 1, 0, 0],
+      'chemistDoses normalizes to a whole number in 0..2 (missing/invalid → 0)'
+    );
     // The save mapping and optional type declarations are wired in source.
     const save = source('src/game/saveSystem.ts');
     assert.ok(save.includes("import { normalizeOfficePractices } from './officePractices';"));
     assert.ok(save.includes('officePractices: (value) => normalizeOfficePractices(value),'));
+    assert.ok(save.includes('chemistDoses: Math.max(0, Math.min(2, Math.floor(finiteNumber(slave.chemistDoses, 0)))),'));
+    assert.ok(save.includes('prisoners: (value) => objectArray(value),'));
+    assert.equal(save.includes('chanceryAudit'), false, 'the Chancery Audit adds no save field');
     const types = source('src/game/types.ts');
     assert.ok(types.includes('export type PsychState ='));
     assert.ok(types.includes('psychState?: PsychState;'));
     assert.ok(types.includes('experimentalStrain?: string;'));
+    assert.ok(types.includes('chemistDoses?: number;'));
+    assert.ok(types.includes('lastDraught?: string;'));
     assert.ok(types.includes('export interface OfficePracticesState {'));
     assert.ok(types.includes('lastCycle?: Partial<Record<OfficePracticeId, number>>;'));
     assert.ok(types.includes('officePractices?: OfficePracticesState;'));
@@ -4347,11 +4714,11 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       assert.ok(world.includes(token), `ImperiumWorld3DView includes ${JSON.stringify(token)}`);
     }
     for (const [id, x, z, color, glyph, imagePath] of [
-      ['eugenicist', '-5.4', '2.7', '#7CE0C9', 'octahedron', 'loreEugenicist'],
-      ['chemist', '-2.8', '4.0', '#E6C7F5', 'icosahedron', 'loreChemistViceVaults'],
-      ['psychiatrist', '0', '4.4', '#8FB7FF', 'sphere', 'loreMedicusAnimiAsylum'],
-      ['executioner', '2.8', '4.0', '#F08E8E', 'cone', 'loreDamnatioAdBestias'],
-      ['libitinarius', '5.4', '2.7', '#D8B06A', 'cube', 'loreLibitinariusMortuary'],
+      ['eugenicist', '-5.4', '2.7', '#7CE0C9', 'octahedron', 'officeEugenicistArt'],
+      ['chemist', '-2.8', '4.0', '#E6C7F5', 'icosahedron', 'officeChemistArt'],
+      ['psychiatrist', '0', '4.4', '#8FB7FF', 'sphere', 'officePsychiatristArt'],
+      ['executioner', '2.8', '4.0', '#F08E8E', 'cone', 'officeExecutionerArt'],
+      ['libitinarius', '5.4', '2.7', '#D8B06A', 'cube', 'officeLibitinariusArt'],
     ] as const) {
       const start = world.indexOf(`  ${id}: {`);
       assert.ok(start > 0, `OFFICE_WORLD_META has ${id}`);
@@ -4366,6 +4733,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
         assert.ok(block.includes(token), `OFFICE_WORLD_META.${id} includes ${token}`);
       }
     }
+    assert.equal(world.includes('imagePath: ASSET_PATHS.loreEugenicist,'), false, 'Wave 18 dossier art replaced the lore plate');
     const sim = source('src/components/world3d/worldSimulators.ts');
     const keyStart = sim.indexOf('export function computeStructuralSceneKey(');
     const keyEnd = sim.indexOf('\n}', keyStart);
@@ -4483,6 +4851,920 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       assert.ok(owner.includes(link), `the owner guide links ${link}`);
     }
   },
+  'office-practica-chancery-audit': (doc) => {
+    assert.deepEqual(CHANCERY_AUDIT_LABELS, { sealed: 'SEALED', noted: 'NOTED', flagged: 'FLAGGED' });
+    assert.deepEqual(CHANCERY_AUDIT_DELTA, { sealed: -1, noted: 0, flagged: 2 });
+    assert.deepEqual(CHANCERY_AUDIT_GLOSS, {
+      sealed: 'The ledger eases.',
+      noted: 'Nothing is written.',
+      flagged: 'The ledger is marked against you.',
+    });
+    const expected: Record<string, Record<string, [string, string]>> = {
+      eugenicist: {
+        legion: ['noted', 'Bulk is honest, and honesty is expensive. I note the purchase.'],
+        venator: ['flagged', 'A hunter answers to blood, not to the ledger. I distrust an instrument I cannot audit.'],
+        oracle: ['sealed', 'A mind that reads the crowd reads the board. Seal it.'],
+      },
+      chemist: {
+        fury: ['flagged', 'A hammer with a heartbeat. Loud, costly, and yours to explain.'],
+        serenity: ['sealed', 'A calm hand is a useful hand. Seal the draught.'],
+        clarity: ['noted', 'A sharper mirror, noted. See that it reflects only what you own.'],
+      },
+      psychiatrist: {
+        catharsis: ['noted', 'You opened a wound and called the weeping a cure. I note the charity.'],
+        aversion: ['sealed', 'A patient taught to recoil from every soft thought. That is governance. Seal it.'],
+        conditioning: ['flagged', 'You spend a patient to make a brute. The Chancery dislikes waste.'],
+      },
+      executioner: {
+        public_example: ['noted', 'A sentence heard across the forum is a sentence the crowd thinks it owns. Note it.'],
+        rooster_farce: ['sealed', 'The crowd laughs, the fisc fills, and no one looks at the throne. Seal it.'],
+        quiet_mercy: ['flagged', 'Mercy is a private luxury. The ledger is public. I mark the sentiment.'],
+      },
+      libitinarius: {
+        pyre: ['noted', 'Ash is tidy. The Chancery notes tidiness.'],
+        grave: ['flagged', 'Marble keeps what the dead should have paid forward. I mark the sentiment.'],
+        study: ['sealed', 'The dead make excellent maps. Seal it.'],
+      },
+    };
+    for (const id of OFFICE_PRACTICE_IDS) {
+      const view = officePracticeView(practiceCampaign(), id);
+      assert.equal(view.protocols.length, 3);
+      assert.equal(
+        new Set(view.protocols.map((p) => p.auditVerdict)).size,
+        3,
+        `${id} must carry exactly one of each stamp`
+      );
+      assert.deepEqual(
+        [...view.protocols.map((p) => p.auditVerdict)].sort(),
+        ['flagged', 'noted', 'sealed'],
+        `${id} stamps are one sealed, one noted, one flagged`
+      );
+      for (const p of view.protocols) {
+        const [verdict, remark] = expected[id][p.id];
+        assert.equal(p.auditVerdict, verdict, `${id} ${p.id} verdict`);
+        assert.equal(p.auditRemark, remark, `${id} ${p.id} remark`);
+        assert.deepEqual(chanceryAudit(id, p.id), { verdict, remark });
+        assert.ok(doc.includes(remark), `the guide quotes the ${id} ${p.id} remark`);
+      }
+    }
+    assert.deepEqual(chanceryAudit('eugenicist', 'bogus'), { verdict: 'noted', remark: '' });
+    const inPowerBase = (): CampaignState =>
+      practiceCampaign({
+        currentOfficeId: 'eugenicist',
+        markusTakeover: { cycle: 1, previousCompanionId: 'sentinel' },
+        markusDispleasure: 50,
+      });
+    const base = inPowerBase();
+    const sealed = applyChanceryAudit(base, 'eugenicist', 'oracle');
+    assert.equal(sealed.verdict, 'sealed');
+    assert.equal(sealed.inPower, true);
+    assert.equal(sealed.delta, -1);
+    assert.equal(sealed.state.markusDispleasure, 49);
+    assert.notEqual(sealed.state, base, 'an effective audit returns a new campaign');
+    const flagged = applyChanceryAudit(base, 'eugenicist', 'venator');
+    assert.equal(flagged.delta, 2);
+    assert.equal(flagged.state.markusDispleasure, 52);
+    const noted = applyChanceryAudit(base, 'eugenicist', 'legion');
+    assert.equal(noted.delta, 0);
+    assert.equal(noted.state, base, 'NOTED writes nothing');
+    // markusAttention.takenOver is the other in-power branch.
+    const viaAttention = practiceCampaign({
+      markusAttention: { tier: 4, noticeCount: 0, lastTutorCycle: 0, seenLineIds: [], takenOver: true },
+      markusDispleasure: 10,
+    });
+    assert.equal(applyChanceryAudit(viaAttention, 'chemist', 'fury').state.markusDispleasure, 12);
+    // Advisory when Markus is not in power or the ending has been reached.
+    const advisoryBase = practiceCampaign({ markusDispleasure: 50 });
+    const advisory = applyChanceryAudit(advisoryBase, 'eugenicist', 'oracle');
+    assert.equal(advisory.inPower, false);
+    assert.equal(advisory.delta, 0);
+    assert.equal(advisory.state, advisoryBase);
+    assert.equal(advisory.state.markusDispleasure, 50);
+    const ended = applyChanceryAudit(
+      { ...base, endingReached: 'apotheosis_divus' },
+      'eugenicist',
+      'oracle'
+    );
+    assert.equal(ended.inPower, false);
+    assert.equal(ended.delta, 0);
+    // Clamps: an effective delta of 0 at either bound, never below 0 or above 100.
+    const zeroBase = practiceCampaign({
+      markusTakeover: { cycle: 1, previousCompanionId: 'sentinel' },
+      markusDispleasure: 0,
+    });
+    const atZero = applyChanceryAudit(zeroBase, 'eugenicist', 'oracle');
+    assert.equal(atZero.delta, 0);
+    assert.equal(atZero.state, zeroBase);
+    const hundredBase = practiceCampaign({
+      markusTakeover: { cycle: 1, previousCompanionId: 'sentinel' },
+      markusDispleasure: 100,
+    });
+    const atHundred = applyChanceryAudit(hundredBase, 'eugenicist', 'venator');
+    assert.equal(atHundred.delta, 0);
+    assert.equal(atHundred.state, hundredBase);
+    // Exact suffix shapes.
+    const remark = 'A mind that reads the crowd reads the board. Seal it.';
+    assert.equal(
+      chanceryAuditSuffix('sealed', remark, -1, true),
+      ` Chancery audit — SEALED: “${remark}” The ledger eases.`
+    );
+    assert.equal(
+      chanceryAuditSuffix('noted', remark, 0, true),
+      ` Chancery audit — NOTED: “${remark}”`
+    );
+    assert.equal(
+      chanceryAuditSuffix('flagged', remark, 2, true),
+      ` Chancery audit — FLAGGED: “${remark}” The ledger is marked against you.`
+    );
+    assert.equal(
+      chanceryAuditSuffix('flagged', remark, 0, true),
+      ` Chancery audit — FLAGGED: “${remark}”`,
+      'a clamped STAMP gets no ledger sentence'
+    );
+    assert.equal(
+      chanceryAuditSuffix('sealed', remark, -1, false),
+      ` Chancery audit — SEALED (advisory): “${remark}”`
+    );
+    assert.equal(
+      chanceryAuditSuffix('flagged', remark, 2, false),
+      ` Chancery audit — FLAGGED (advisory): “${remark}”`,
+      'advisory never carries a ledger sentence'
+    );
+    // Integration: the suffix is appended to the success message and markusBriefing; failures are untouched.
+    const sealedRun = performOfficePractice(base, 'eugenicist', 'oracle', 'slot_s1');
+    assert.equal(sealedRun.ok, true);
+    assert.equal(sealedRun.state.markusDispleasure, 49);
+    assert.ok(sealedRun.message.endsWith(` Chancery audit — SEALED: “${remark}” The ledger eases.`));
+    assert.equal(sealedRun.state.markusBriefing, sealedRun.message);
+    const notedRun = performOfficePractice(base, 'eugenicist', 'legion', 'slot_s1');
+    assert.ok(
+      notedRun.message.includes(
+        ' Chancery audit — NOTED: “Bulk is honest, and honesty is expensive. I note the purchase.”'
+      )
+    );
+    assert.equal(notedRun.message.includes('The ledger eases.'), false);
+    assert.equal(notedRun.state.markusDispleasure, 50);
+    const advisoryRun = performOfficePractice(
+      practiceCampaign({ currentOfficeId: 'eugenicist', markusDispleasure: 50 }),
+      'eugenicist',
+      'oracle',
+      'slot_s1'
+    );
+    assert.ok(advisoryRun.message.includes(' Chancery audit — SEALED (advisory): '));
+    assert.equal(advisoryRun.message.includes('The ledger eases.'), false);
+    assert.equal(advisoryRun.state.markusDispleasure, 50);
+    const failedRun = performOfficePractice(base, 'eugenicist', 'oracle', 'missing');
+    assert.equal(failedRun.ok, false);
+    assert.equal(failedRun.state, base);
+    assert.equal(failedRun.message.includes('Chancery audit'), false);
+    // No direct levy/purge and no new save field: stepMarkusLedger remains the single collector.
+    const officeEngine = source('src/game/officePractices.ts');
+    assert.ok(officeEngine.includes("import { isMarkusInPower } from './markusLedger';"));
+    assert.equal(officeEngine.includes('applyPurge('), false);
+    assert.equal(officeEngine.includes('stepMarkusLedger('), false);
+  },
+  'office-practica-wave18-art': () => {
+    const art: Array<[keyof typeof ASSET_PATHS, string]> = [
+      ['officeEugenicistArt', 'office_eugenicist_magister_generis.jpg'],
+      ['officeChemistArt', 'office_chemist_magister_chemiae.jpg'],
+      ['officePsychiatristArt', 'office_psychiatrist_medicus_mentis.jpg'],
+      ['officeExecutionerArt', 'office_executioner_carnifex_imperii.jpg'],
+      ['officeLibitinariusArt', 'office_libitinarius_undertaker_of_the_marble.jpg'],
+      ['officeMarkusAuditArt', 'office_chancery_markus_vellus_audit.jpg'],
+    ];
+    const gallery = source('docs/artwork-gallery.md');
+    for (const [key, file] of art) {
+      assert.equal(ASSET_PATHS[key], `/src/assets/images/${file}`, `${key} maps to ${file}`);
+      assert.ok(gallery.includes(`src/assets/images/${file}`), `artwork-gallery catalogues ${file}`);
+      assert.ok(gallery.includes(file), `artwork-gallery names ${file}`);
+    }
+    const center = source('src/components/OfficePracticesPanel.tsx');
+    const world = source('src/components/ImperiumWorld3DView.tsx');
+    for (const [key] of art.slice(0, 5)) {
+      assert.ok(center.includes(`ASSET_PATHS.${key}`), `panel uses ${key}`);
+      assert.ok(world.includes(`imagePath: ASSET_PATHS.${key},`), `3D offce dossier uses ${key}`);
+    }
+    assert.ok(center.includes('src={ASSET_PATHS.officeMarkusAuditArt}'), 'audit strip uses the Markus art');
+    const catalog = source('src/game/artworkCatalog.ts');
+    for (const [key] of art) {
+      assert.ok(catalog.includes(`key: '${key}'`), `artworkCatalog catalogues ${key}`);
+    }
+    for (const [, file] of art) {
+      const bytes = readFileSync(join(process.cwd(), 'src/assets/images', file));
+      assert.ok(bytes.length > 0, `${file} exists and is non-empty`);
+    }
+  },
+  'office-practica-wave18-ui': () => {
+    const panel = source('src/components/OfficePracticesPanel.tsx');
+    for (const token of [
+      'const [openOffices, setOpenOffices] = useState<Partial<Record<OfficePracticeId, boolean>>>({});',
+      'const firstReadyOffice = OFFICE_PRACTICE_IDS.find((id) => {',
+      'campaign.currentOfficeId === view.id ||',
+      "campaign.currentOfficeId === 'imperator' && view.id === firstReadyOffice",
+      'const open = openOffices[view.id] ?? defaultOpen;',
+      'data-testid={`office-practice-toggle-${view.id}`}',
+      'aria-expanded={open}',
+      'aria-controls={`office-practice-body-${view.id}`}',
+      'setOpenOffices((prev) => ({ ...prev, [view.id]: !(prev[view.id] ?? defaultOpen) }))',
+      '{!open && reason ? (',
+      'id={`office-practice-body-${view.id}`}',
+      'hidden={!open}',
+      'const officeLocked = !view.officeHeld;',
+      'data-testid="office-practica-audit"',
+      "data-markus-in-power={inPower ? 'true' : 'false'}",
+      'const inPower = isMarkusInPower(campaign) && !campaign.endingReached;',
+      '{markusStandingLine(campaign)}',
+      'Chancery Audit · Markus Vellus',
+      'markusPurgeImminent(campaign)',
+      'markusStandingTier(campaign.markusDispleasure)',
+      'CHANCERY_AUDIT_LABELS[protocol.auditVerdict]',
+      'data-testid={`office-practice-audit-${view.id}-${protocol.id}`}',
+      'data-audit-verdict={protocol.auditVerdict}',
+      '“{protocol.auditRemark}”',
+      'CHANCERY_AUDIT_GLOSS[protocol.auditVerdict]',
+      'title={tooltip}',
+      'const tooltip = protocolTooltip(protocol);',
+      'return `${protocol.available ? protocol.effect : `${protocol.reason} ${protocol.effect}`} — ${audit}`;',
+      'const psychLegend = ',
+      'PSYCH_STATE_LABELS[state]',
+      'Psychological states on the sand — {psychLegend}. Steady has no effect.',
+      'asylum’s recovery and private-practice measure; it does not set the arena condition — care',
+      'The Shadow Chancellor reads every protocol before it is performed. SEALED eases his displeasure by 1 · FLAGGED adds 2 · NOTED writes nothing.',
+      'The Shadow Chancellor keeps his verdicts in the margin — SEALED, NOTED, FLAGGED. They bind only once Markus Vellus has taken the Shadow Chancellor’s seat.',
+    ]) {
+      assert.ok(panel.includes(token), `OfficePracticesPanel (Wave 18) must include ${JSON.stringify(token)}`);
+    }
+    assert.equal(panel.includes('reason.startsWith('), false);
+    assert.equal(panel.includes('Feral: +15% attack'), false);
+    assert.equal(panel.includes('+10% max'), false);
+    assert.equal(panel.includes('+5% attack and +3 shield'), false);
+  },
+  'arena-season-full-width': () => {
+    const polity = source('src/components/PolityView.tsx');
+    const mountAt = polity.indexOf('data-testid="arena-season-mount"');
+    assert.ok(mountAt > 0, 'PolityView has the arena-season-mount wrapper');
+    const wrapStart = polity.lastIndexOf('<div', mountAt);
+    const wrap = polity.slice(wrapStart, polity.indexOf('</div>', mountAt) + 6);
+    assert.ok(wrap.includes('lg:col-span-12'), 'the season mount is a full-width lg:col-span-12 cell');
+    assert.ok(wrap.includes('<ArenaSeasonBoard'), 'ArenaSeasonBoard is inside the mount');
+    assert.ok(wrap.includes('campaign={campaign}'));
+    assert.ok(wrap.includes('onOpenArenaSeason={onOpenArenaSeason}'));
+    assert.ok(wrap.includes('onStagePatron={onStageArenaPatron}'));
+    assert.ok(wrap.includes('onEnterFinale={onEnterArenaFinale}'));
+    assert.equal(polity.split('<ArenaSeasonBoard').length - 1, 1, 'the season board is mounted exactly once');
+    const ludiAt = polity.indexOf('Ludi Cursus · Non-Combat Track Race');
+    assert.ok(ludiAt > 0 && ludiAt < mountAt, 'the season mount sits after the Ludi Cursus block');
+    const leftAt = polity.indexOf('<section className="lg:col-span-5 gothic-panel', mountAt);
+    assert.ok(leftAt > mountAt, 'the season mount sits above the left 5-column games section');
+    assert.ok(polity.indexOf('lg:col-span-5', mountAt) > mountAt);
+    // It is no longer rendered inside the left column.
+    assert.equal(polity.slice(leftAt, polity.indexOf('</section>', leftAt)).includes('<ArenaSeasonBoard'), false);
+    assert.ok(polity.includes("/* Wave 18 — the tournament's next action sits at full width above the games. */"));
+  },
+  'arena-gallery-details': () => {
+    const polity = source('src/components/PolityView.tsx');
+    const testAt = polity.indexOf('data-testid="arena-gallery-details"');
+    assert.ok(testAt > 0, 'PolityView has the arena-gallery-details testid');
+    const start = polity.lastIndexOf('<details', testAt);
+    assert.ok(start > 0, 'PolityView wraps the arena gallery in a details element');
+    assert.ok(testAt - start < 120, 'the testid belongs to the details element');
+    const end = polity.indexOf('</details>', start);
+    assert.ok(end > start, 'the gallery details element closes');
+    const block = polity.slice(start, end + '</details>'.length);
+    assert.ok(block.includes('<summary'), 'the gallery details has a summary');
+    assert.ok(block.includes('Gallery of the sands'), 'the summary copy is Gallery of the sands');
+    assert.ok(block.includes('ASSET_PATHS.gladiatorDuel'), 'the hero image is inside the gallery details');
+    assert.ok(block.includes('ArtPlateStrip'), 'the ArtPlateStrip is inside the gallery details');
+    assert.ok(block.includes("plates={['loreBeastmaster', 'loreMenagerie', 'loreVenatio']}"));
+    assert.equal(block.includes(' open='), false, 'the gallery details is default-closed (no open attribute)');
+    // The tournament compact board stays unchanged outside this wrapper.
+    const boardStart = polity.indexOf('data-testid="arena-season-mount"');
+    assert.ok(boardStart > 0 && boardStart < start, 'the compact season board is mounted before the gallery details');
+    const seasonBoard = source('src/components/ArenaSeasonBoard.tsx');
+    assert.ok(seasonBoard.includes('const [detailsOpen, setDetailsOpen] = useState(false);'));
+    assert.ok(seasonBoard.includes('hidden={!detailsOpen}'));
+    assert.equal(source('src/game/arenaSeason.ts').includes('detailsOpen'), false);
+    assert.equal(source('src/game/saveSystem.ts').includes('detailsOpen'), false);
+  },
+  'wave-18-cross-links': () => {
+    for (const rel of [
+      'DOCUMENTATION.md',
+      'docs/arena-breeding-gambling.md',
+      'docs/arena-callings.md',
+      'docs/eugenics-doctrine.md',
+      'docs/family-relationships.md',
+      'docs/gameplay-complete-guide.md',
+    ]) {
+      const doc = source(rel);
+      assert.ok(doc.includes('Wave 18'), `${rel} mentions Wave 18`);
+      assert.ok(doc.includes('docs/office-practica.md'), `${rel} links the owner guide`);
+    }
+    const owner = source('docs/office-practica.md');
+    for (const link of [
+      'docs/arena-callings.md',
+      'docs/arena-breeding-gambling.md',
+      'docs/gameplay-complete-guide.md',
+      'docs/eugenics-doctrine.md',
+      'docs/family-relationships.md',
+      'docs/artwork-gallery.md',
+    ]) {
+      assert.ok(owner.includes(link), `the owner guide links ${link}`);
+    }
+  },
+  'arena-callings-accordion': () => {
+    const panel = source('src/components/ArenaCallingsPanel.tsx');
+    for (const token of [
+      'const [chosenCalling, setChosenCalling] = useState<ArenaCallingId | null | undefined>(undefined);',
+      'const defaultExpandedId =',
+      'offers.find(({ offer }) => offer.trade.available || offer.spectacle.available)?.offer.id ??',
+      'offers[0].offer.id;',
+      'const expandedId = chosenCalling === undefined ? defaultExpandedId : chosenCalling;',
+      'data-testid={`arena-calling-toggle-${offer.id}`}',
+      'aria-expanded={isExpanded}',
+      'aria-controls={`arena-calling-body-${offer.id}`}',
+      'id={`arena-calling-body-${offer.id}`}',
+      'hidden={!isExpanded}',
+      'data-testid="arena-callings-about"',
+      'How the Eight Callings work',
+      'const openId = current === undefined ? defaultExpandedId : current;',
+      'return openId === offer.id ? null : offer.id;',
+      'Trade ready · +${trade.payout} DA',
+      "'Trade locked'",
+      "'Spectacle ready'",
+      "'Spectacle locked'",
+      'role="progressbar"',
+    ]) {
+      assert.ok(panel.includes(token), `ArenaCallingsPanel (Wave 19 accordion) must include ${JSON.stringify(token)}`);
+    }
+    const aboutAt = panel.indexOf('data-testid="arena-callings-about"');
+    assert.ok(aboutAt > 0, 'the intro details element exists');
+    const aboutStart = panel.lastIndexOf('<details', aboutAt);
+    const aboutOpenTagEnd = panel.indexOf('>', aboutStart);
+    const aboutEnd = panel.indexOf('</details>', aboutAt);
+    assert.ok(aboutStart > 0 && aboutEnd > aboutStart, 'the intro is wrapped in <details>');
+    assert.equal(
+      panel.slice(aboutStart, aboutOpenTagEnd).includes(' open'),
+      false,
+      'the intro details is default-closed'
+    );
+    assert.ok(panel.slice(aboutStart, aboutEnd).includes('<summary'), 'the intro details has a summary');
+    assert.equal(source('src/game/arenaCallings.ts').includes('chosenCalling'), false, 'the accordion is local UI state only');
+    assert.equal(source('src/game/saveSystem.ts').includes('chosenCalling'), false, 'the accordion is not saved');
+  },
+  'arena-quick-nav': () => {
+    const polity = source('src/components/PolityView.tsx');
+    for (const token of [
+      'data-testid="arena-quick-nav"',
+      'Arena quick nav',
+      "['tournament', 'Tournament', 'arena-season-board']",
+      "['callings', 'Callings', 'arena-callings']",
+      "['offices', 'Office Practica', 'office-practices']",
+      "['menagerie', 'Menagerie', 'arena-menagerie']",
+      'data-testid={`arena-quick-nav-${key}`}',
+      "?.scrollIntoView({ behavior: 'smooth', block: 'start' });",
+      'data-testid="arena-menagerie"',
+    ]) {
+      assert.ok(polity.includes(token), `PolityView (Wave 19 quick nav) must include ${JSON.stringify(token)}`);
+    }
+    assert.ok(
+      polity.indexOf('data-testid="arena-quick-nav"') < polity.indexOf('data-testid="arena-season-mount"'),
+      'the quick nav sits at the top of the Arena tab before the season board'
+    );
+    assert.equal(
+      source('src/game/saveSystem.ts').includes('arenaQuickNav'),
+      false,
+      'the quick nav adds no save field'
+    );
+  },
+  'undertaker-bleed-cap': () => {
+    const cases: Array<[number, number]> = [
+      [0, 0],
+      [14, 0],
+      [15, 1],
+      [54, 1],
+      [55, 2],
+      [95, 2],
+    ];
+    for (const [stigmaBefore, expectedBleed] of cases) {
+      const next = stepUndertakerLife({
+        ...callingCampaign(),
+        currentOfficeId: 'libitinarius',
+        undertakerStigma: stigmaBefore,
+        ethicalScore: 0,
+      });
+      assert.equal(
+        next.ethicalScore,
+        expectedBleed === 0 ? 0 : -expectedBleed,
+        `stigma ${stigmaBefore} → ${Math.min(100, stigmaBefore + 5)} bleeds ${expectedBleed}`
+      );
+    }
+    const engine = source('src/game/undertakerLifeEngine.ts');
+    assert.ok(
+      engine.includes('ethicalScore: clamp(campaign.ethicalScore - Math.min(2, Math.round(stigma / 40)), -100, 100),'),
+      'the Wave 19 bleed is capped at −2 and clamped to −100..100'
+    );
+    assert.equal(engine.includes('Math.round(stigma / 20)'), false, 'the old uncapped bleed is gone');
+    for (const rel of ['docs/family-relationships.md', 'docs/gameplay-complete-guide.md']) {
+      assert.equal(source(rel).includes('round(stigma / 20)') && !source(rel).includes('no more `round(stigma / 20)`'),
+        false,
+        `${rel} no longer claims the old uncapped bleed`
+      );
+    }
+  },
+  'libitinarius-remains-legibility': () => {
+    const kinds: Array<[RemainsRecord['kind'], string]> = [
+      ['heir', 'Heir'],
+      ['spouse', 'Spouse'],
+      ['slave', 'Slave'],
+      ['prisoner', 'Prisoner'],
+      ['citizen', 'Citizen'],
+      ['other', 'Other'],
+    ];
+    const base = practiceCampaign({
+      remains: kinds.map(([kind]) => callingRemains(`r_${kind}`, { kind, cause: 'Fell on the sand', cycle: 7 })),
+    });
+    const view = officePracticeView(base, 'libitinarius');
+    assert.equal(view.targetLabel, 'Remains awaiting the rites');
+    assert.deepEqual(
+      view.subjects.map((s) => s.detail),
+      kinds.map(([, label]) => `awaiting the rites · ${label} · Fell on the sand · cycle 7`)
+    );
+    const unknown = practiceCampaign({
+      remains: [callingRemains('r_bogus', { kind: 'bogus' as RemainsRecord['kind'], cause: 'Unknown end', cycle: 2 })],
+    });
+    assert.equal(
+      officePracticeView(unknown, 'libitinarius').subjects[0].detail,
+      'awaiting the rites · Other · Unknown end · cycle 2'
+    );
+    assert.ok(source('src/game/officePractices.ts').includes("targetLabel: 'Remains awaiting the rites'"));
+  },
+  'enslavement-psych-state': () => {
+    const base = practiceCampaign({
+      asylumInmates: [
+        callingInmate('feral_inmate', { psychState: 'feral' }),
+        callingInmate('plain_inmate'),
+      ],
+    });
+    const feral = enslaveInmate(base, 'feral_inmate');
+    assert.equal(feral.ok, true);
+    const feralSlave = feral.state.slaves.find((s) => s.id === 'slave_asylum_feral_inmate');
+    assert.equal(feralSlave?.psychState, 'feral', 'the psych state travels to the new slave');
+    assert.equal(
+      feral.state.asylumInmates.find((i) => i.id === 'feral_inmate')?.psychState,
+      'steady',
+      'the source inmate is cleared to steady'
+    );
+    assert.equal(feral.state.asylumInmates.find((i) => i.id === 'feral_inmate')?.enslaved, true);
+    const plain = enslaveInmate(base, 'plain_inmate');
+    assert.equal(plain.ok, true);
+    const plainSlave = plain.state.slaves.find((s) => s.id === 'slave_asylum_plain_inmate');
+    assert.equal('psychState' in (plainSlave ?? {}), false, 'an absent state does not invent a field');
+    const engine = source('src/game/psychwarEngine.ts');
+    assert.ok(engine.includes('...(inmate.psychState ? { psychState: inmate.psychState } : {}),'));
+    assert.ok(
+      engine.includes("i.id === inmateId ? { ...i, enslaved: true, psychState: 'steady' } : i"),
+      'the source inmate is reset to steady on enslavement'
+    );
+    assert.ok(
+      source('src/game/officePractices.ts').includes('s.id === `slave_asylum_${id}`'),
+      'arena psych-state lookup follows an enslaved inmate to the slave twin'
+    );
+  },
+  'wave-19-cross-links': () => {
+    for (const rel of [
+      'DOCUMENTATION.md',
+      'docs/arena-callings.md',
+      'docs/arena-breeding-gambling.md',
+      'docs/gameplay-complete-guide.md',
+      'docs/family-relationships.md',
+      'docs/office-practica.md',
+    ]) {
+      const doc = source(rel);
+      assert.ok(doc.includes('Wave 19'), `${rel} mentions Wave 19`);
+    }
+    for (const rel of [
+      'DOCUMENTATION.md',
+      'docs/arena-callings.md',
+      'docs/arena-breeding-gambling.md',
+      'docs/gameplay-complete-guide.md',
+      'docs/family-relationships.md',
+    ]) {
+      assert.ok(source(rel).includes('docs/office-practica.md'), `${rel} links the office-practica owner guide`);
+    }
+    const owner = source('docs/office-practica.md');
+    for (const link of [
+      'docs/arena-callings.md',
+      'docs/arena-breeding-gambling.md',
+      'docs/gameplay-complete-guide.md',
+      'docs/family-relationships.md',
+    ]) {
+      assert.ok(owner.includes(link), `the office guide links ${link}`);
+    }
+    for (const rel of [
+      'DOCUMENTATION.md',
+      'docs/arena-callings.md',
+      'docs/arena-breeding-gambling.md',
+      'docs/gameplay-complete-guide.md',
+    ]) {
+      assert.ok(source(rel).includes('arena-quick-nav'), `${rel} mentions the Arena quick nav`);
+    }
+  },
+  'slave-grain-yield': () => {
+    assert.equal(SLAVE_GRAIN_YIELD_PER_WORKER, 1, 'one grain per working slave');
+    assert.equal(slaveFoodYield(callingSlave('y_idle')), 0, 'idle slaves yield nothing');
+    assert.equal(slaveFoodYield(callingSlave('y_work', { working: true })), 1, 'working slaves tend one grain');
+    const fed = stepSlaveEconomy({
+      ...callingCampaign(),
+      slaves: [callingSlave('y_full', { working: true, rations: 'full', health: 80, workRate: 40 })],
+      foodStockpile: 10,
+    });
+    assert.equal(fed.foodStockpile, 9, '10 + 1 yielded − 2 eaten = 9 (net −1)');
+    assert.equal(fed.dinarii, 1004, 'the working slave still banks 4 DA');
+    assert.equal(fed.slaves[0].health, 80, 'a fed worker is unharmed');
+    assert.equal(fed.markusBriefing, 'Slaves worked (+4 DA), tended 1 grain and consumed 2 food.');
+    const reduced = stepSlaveEconomy({
+      ...callingCampaign(),
+      slaves: [callingSlave('y_reduced', { working: true, rations: 'reduced', health: 80, workRate: 40 })],
+      foodStockpile: 0,
+    });
+    assert.equal(reduced.foodStockpile, 0, 'a reduced working slave eats exactly what they tend');
+    assert.equal(reduced.slaves.length, 1, 'the worker survives an empty granary');
+    assert.equal(reduced.slaves[0].health, 80, 'no starvation drain on a food-neutral worker');
+    const idle = stepSlaveEconomy({
+      ...callingCampaign(),
+      slaves: [callingSlave('y_idle_full', { working: false, rations: 'full', health: 85, workRate: 40 })],
+      foodStockpile: 0,
+    });
+    assert.equal(idle.slaves[0].health, 67, 'an idle full-ration slave still starves');
+    assert.match(idle.markusBriefing ?? '', /the granary ran short and the pen is weakened/);
+    const perished = stepSlaveEconomy({
+      ...callingCampaign(),
+      slaves: [callingSlave('y_dead', { health: 1, working: false, rations: 'full' })],
+      foodStockpile: 0,
+    });
+    assert.equal(perished.slaves.length, 0, 'a lethal shortfall still kills');
+    assert.match(perished.markusBriefing ?? '', /perished this cycle/);
+    assert.equal(
+      perished.markusBriefing?.includes('granary ran short'),
+      false,
+      'the perished message wins over the shortfall suffix'
+    );
+    const engine = source('src/game/slaveEconomyEngine.ts');
+    const yieldStep = engine.indexOf('food = Math.min(SLAVE_GRAIN_CAP, food + foodYield);');
+    const mealStep = engine.indexOf('if (food >= foodCost) {');
+    assert.ok(yieldStep > 0 && mealStep > yieldStep, 'yield is added before meals are counted');
+    assert.equal(
+      engine.includes('health -= Math.max(3, Math.round(18 * (starvation / foodCost)));'),
+      true,
+      'starvation health loss is unchanged'
+    );
+  },
+  'slave-grain-market': () => {
+    assert.equal(SLAVE_GRAIN_BATCH, 25, 'batch');
+    assert.equal(SLAVE_GRAIN_PRICE, 40, 'price');
+    assert.equal(SLAVE_GRAIN_CAP, 10000, 'cap');
+    const engine = source('src/game/slaveEconomyEngine.ts');
+    const start = engine.indexOf('export function buySlaveGrain');
+    const end = engine.indexOf('/** Put a captured slave to work. */');
+    assert.ok(start > 0 && end > start, 'buySlaveGrain exists');
+    const fnText = engine.slice(start, end);
+    assert.equal(fnText.includes('canUseStageGatedFeature'), false, 'buySlaveGrain has no stage gate');
+    assert.match(fnText, /clamp\(num\(campaign\.foodStockpile\), 0, SLAVE_GRAIN_CAP\)/, 'stock clamped 0..cap');
+    assert.match(fnText, /food >= SLAVE_GRAIN_CAP/, 'full-granary refusal');
+    assert.match(fnText, /num\(campaign\.dinarii\) < SLAVE_GRAIN_PRICE/, 'poor refusal');
+    assert.match(
+      fnText,
+      /const added = Math\.min\(SLAVE_GRAIN_BATCH, SLAVE_GRAIN_CAP - food\);/,
+      'batch clipped at cap'
+    );
+    assert.match(
+      fnText,
+      /dinarii: num\(campaign\.dinarii\) - SLAVE_GRAIN_PRICE,/,
+      'exact 40 DA charged'
+    );
+    assert.match(fnText, /markusBriefing: message,/, 'message mirrored into briefing');
+    const base = { ...callingCampaign(), foodStockpile: 10, dinarii: 100 };
+    const bought = buySlaveGrain(base);
+    assert.equal(bought.ok, true, bought.message);
+    assert.equal(bought.state.foodStockpile, 35);
+    assert.equal(bought.state.dinarii, 60);
+    assert.equal(bought.message, 'Bought 25 grain for 40 DA — the pens are fed.');
+    assert.equal(bought.state.markusBriefing, bought.message);
+    assert.equal(base.foodStockpile, 10, 'input food untouched');
+    assert.equal(base.dinarii, 100, 'input purse untouched');
+    const full = buySlaveGrain({ ...base, foodStockpile: SLAVE_GRAIN_CAP + 50 });
+    assert.equal(full.ok, false);
+    assert.equal(full.message, 'The granary is already full.');
+    assert.equal(full.state.foodStockpile, SLAVE_GRAIN_CAP + 50, 'a refusal returns the campaign untouched');
+    const poor = buySlaveGrain({ ...base, dinarii: 39 });
+    assert.equal(poor.ok, false);
+    assert.equal(poor.message, 'Requires 40 DA to buy grain.');
+    assert.equal(poor.state.dinarii, 39);
+    const nearFull = buySlaveGrain({ ...base, foodStockpile: 9990 });
+    assert.equal(nearFull.ok, true, nearFull.message);
+    assert.equal(nearFull.state.foodStockpile, 10000, 'partial batch clipped at cap');
+    assert.equal(nearFull.state.dinarii, 60, 'full price charged for a partial batch');
+    assert.equal(nearFull.message, 'Bought 10 grain for 40 DA — the pens are fed.');
+    const corrupt = buySlaveGrain({ ...base, foodStockpile: Number.NaN });
+    assert.equal(corrupt.ok, true);
+    assert.equal(corrupt.state.foodStockpile, 25, 'non-finite stock treated as 0');
+    const corruptPurse = buySlaveGrain({ ...base, dinarii: Number.NaN });
+    assert.equal(corruptPurse.ok, false, 'non-finite purse refuses');
+    assert.equal(corruptPurse.message, 'Requires 40 DA to buy grain.');
+  },
+  'slave-grain-ui-wiring': () => {
+    const polity = source('src/components/PolityView.tsx');
+    for (const token of [
+      'const livingSlaves = campaign.slaves.filter((slave) => Number.isFinite(slave.health) && slave.health > 0);',
+      'const granaryUpkeep = livingSlaves.reduce((sum, slave) => sum + slaveFoodCost(slave), 0);',
+      'const granaryYield = livingSlaves.reduce((sum, slave) => sum + slaveFoodYield(slave), 0);',
+      'const granaryShortfall = Math.max(',
+      'granaryUpkeep - granaryStock - granaryYield',
+      'const granaryFull = granaryStock >= SLAVE_GRAIN_CAP;',
+      'const granaryPurse = Number.isFinite(campaign.dinarii) ? campaign.dinarii : 0;',
+      'const grainUnaffordable = granaryPurse < SLAVE_GRAIN_PRICE;',
+      'data-testid="slave-grain-status"',
+      'Food {granaryStock} · fields +{granaryYield} · upkeep {granaryUpkeep}',
+      '· short {granaryShortfall}',
+      'data-testid="slave-buy-grain"',
+      'onClick={onBuySlaveGrain}',
+      'disabled={granaryFull || grainUnaffordable}',
+      'Buy Grain (+{SLAVE_GRAIN_BATCH} · {SLAVE_GRAIN_PRICE} DA)',
+      'Requires ${SLAVE_GRAIN_PRICE} DA to buy grain.',
+      'Buy ${SLAVE_GRAIN_BATCH} grain for ${SLAVE_GRAIN_PRICE} DA.',
+      'onBuySlaveGrain: () => void;',
+    ]) {
+      assert.ok(polity.includes(token), `PolityView (Wave 20 grain UI) must include ${JSON.stringify(token)}`);
+    }
+    assert.match(
+      polity,
+      /const granaryStock = Number\.isFinite\(campaign\.foodStockpile\)\s*\?\s*Math\.max\(0, campaign\.foodStockpile\)\s*:\s*0;/,
+      'granaryStock is finite and non-negative'
+    );
+    const app = source('src/App.tsx');
+    assert.ok(app.includes('  buySlaveGrain,'));
+    assert.ok(app.includes('onBuySlaveGrain={() => {'));
+    const handlerAt = app.indexOf('onBuySlaveGrain={() => {');
+    const handler = app.slice(handlerAt, handlerAt + 400);
+    assert.match(handler, /setCampaign\(\(prev\) => \{/, 'uses a functional updater so rapid purchases do not drop updates');
+    assert.match(handler, /const res = buySlaveGrain\(prev\);/, 'calls the pure action with the queued campaign');
+    assert.match(handler, /return res\.state;/, 'stores the returned state');
+    assert.match(handler, /showToast\(res\.message\);/, 'shows the result toast');
+    assert.match(handler, /if \(res\.ok\) audioEngine\.playCoins\(\);/, 'plays the coin cue only on a successful purchase');
+    assert.equal(source('src/game/saveSystem.ts').includes('granary'), false, 'no save field is added');
+  },
+  'wave-20-cross-links': () => {
+    for (const rel of [
+      'DOCUMENTATION.md',
+      'docs/gameplay-complete-guide.md',
+      'docs/servitude-and-the-slaver.md',
+    ]) {
+      assert.ok(source(rel).includes('Wave 20'), `${rel} mentions Wave 20`);
+    }
+    const gameplay = source('docs/gameplay-complete-guide.md');
+    assert.ok(gameplay.includes('docs/servitude-and-the-slaver.md'), 'the gameplay guide links the servitude owner guide');
+    assert.ok(
+      source('docs/servitude-and-the-slaver.md').includes('docs/gameplay-complete-guide.md'),
+      'the servitude guide links the gameplay guide'
+    );
+    assert.ok(
+      source('DOCUMENTATION.md').includes('docs/servitude-and-the-slaver.md'),
+      'the master directory links the servitude guide'
+    );
+    for (const id of ['slave-grain-yield', 'slave-grain-market', 'slave-grain-ui-wiring']) {
+      assert.ok(DOC_PARITY_REGISTRY.some((entry) => entry.id === id), `the registry carries ${id}`);
+    }
+  },
+  'slave-ration-policy': () => {
+    assert.deepEqual([...SLAVE_RATION_POLICIES], ['all_full', 'idle_reduced', 'all_reduced'], 'policy order');
+    const base = {
+      ...callingCampaign(),
+      dinarii: 777,
+      foodStockpile: 42,
+      slaves: [
+        callingSlave('rp_wf', { working: true, rations: 'full', health: 80 }),
+        callingSlave('rp_wr', { working: true, rations: 'reduced', health: 70 }),
+        callingSlave('rp_if', { working: false, rations: 'full', health: 60 }),
+        callingSlave('rp_ir', { working: false, rations: 'reduced', health: 50 }),
+        callingSlave('rp_dead', { working: true, rations: 'reduced', health: 0 }),
+      ],
+    };
+    const originalRations = base.slaves.map((s) => s.rations);
+    const assertNoSwing = (state: CampaignState) => {
+      assert.equal(state.dinarii, 777, 'DA unchanged');
+      assert.equal(state.foodStockpile, 42, 'food unchanged');
+      state.slaves.forEach((slave, index) => {
+        const before = base.slaves[index];
+        assert.equal(slave.health, before.health, 'health unchanged');
+        assert.equal(slave.workRate, before.workRate, 'workRate unchanged');
+        assert.equal(slave.working, before.working, 'working unchanged');
+      });
+    };
+
+    const full = setSlaveRationPolicy(base, 'all_full');
+    assert.equal(full.ok, true, full.message);
+    assert.equal(full.state.markusBriefing, full.message, 'message mirrored into briefing');
+    assert.equal(full.message, 'Ration policy set — full rations for the whole pen; 2 slaves changed.');
+    assert.deepEqual(full.state.slaves.map((s) => s.rations), ['full', 'full', 'full', 'full', 'reduced']);
+    assert.equal(full.state.slaves[4], base.slaves[4], 'dead slave untouched (same object)');
+    assertNoSwing(full.state);
+    assert.deepEqual(base.slaves.map((s) => s.rations), originalRations, 'input campaign not mutated');
+
+    const idle = setSlaveRationPolicy(base, 'idle_reduced');
+    assert.equal(idle.ok, true, idle.message);
+    assert.equal(
+      idle.message,
+      'Ration policy set — full rations for workers and reduced rations for the idle; 2 slaves changed.'
+    );
+    assert.deepEqual(idle.state.slaves.map((s) => s.rations), ['full', 'full', 'reduced', 'reduced', 'reduced']);
+    assert.equal(idle.state.slaves[4], base.slaves[4], 'dead slave untouched by idle_reduced');
+    assertNoSwing(idle.state);
+    assert.deepEqual(base.slaves.map((s) => s.rations), originalRations);
+
+    const reduced = setSlaveRationPolicy(base, 'all_reduced');
+    assert.equal(reduced.ok, true, reduced.message);
+    assert.equal(reduced.message, 'Ration policy set — reduced rations for the whole pen; 2 slaves changed.');
+    assert.deepEqual(reduced.state.slaves.map((s) => s.rations), ['reduced', 'reduced', 'reduced', 'reduced', 'reduced']);
+    assert.equal(reduced.state.slaves[4], base.slaves[4], 'dead slave untouched by all_reduced');
+    assertNoSwing(reduced.state);
+    assert.deepEqual(base.slaves.map((s) => s.rations), originalRations);
+
+    const again = setSlaveRationPolicy(reduced.state, 'all_reduced');
+    assert.equal(again.ok, true, again.message);
+    assert.equal(again.message, 'The pen already follows the ration policy: reduced rations for the whole pen.');
+    assert.equal(again.state.markusBriefing, again.message);
+    assert.deepEqual(
+      again.state.slaves.map((s) => ({ ...s })),
+      reduced.state.slaves.map((s) => ({ ...s })),
+      'an already-compliant pen is unchanged'
+    );
+
+    const single = setSlaveRationPolicy(
+      { ...base, slaves: [callingSlave('rp_one', { working: false, rations: 'full', health: 60 })] },
+      'all_reduced'
+    );
+    assert.equal(single.ok, true, single.message);
+    assert.equal(single.message, 'Ration policy set — reduced rations for the whole pen; 1 slave changed.');
+
+    const bad = setSlaveRationPolicy(base, 'bogus' as never);
+    assert.equal(bad.ok, false, 'invalid policy refused');
+    assert.equal(bad.message, 'Unknown ration policy.');
+    assert.equal(bad.state, base, 'invalid policy returns the campaign untouched');
+
+    const empty = setSlaveRationPolicy({ ...base, slaves: [] }, 'all_full');
+    assert.equal(empty.ok, false, 'empty pen refused');
+    assert.equal(empty.message, 'No living slaves in the pens.');
+    assert.equal(empty.state.slaves.length, 0);
+    const deadOnly = setSlaveRationPolicy({ ...base, slaves: [base.slaves[4]] }, 'all_full');
+    assert.equal(deadOnly.ok, false, 'no living slaves refused');
+    assert.equal(deadOnly.message, 'No living slaves in the pens.');
+    assert.equal(deadOnly.state.slaves[0], base.slaves[4], 'dead slave untouched on refusal');
+
+    assert.equal(slaveFoodCost(callingSlave('rp_cost', { working: true, rations: 'full' })), 2, 'working full-ration cost stays 2');
+
+    const engine = source('src/game/slaveEconomyEngine.ts');
+    for (const token of [
+      "export type SlaveRationPolicy = 'all_full' | 'idle_reduced' | 'all_reduced';",
+      'export const SLAVE_RATION_POLICIES',
+      'Unknown ration policy.',
+      'No living slaves in the pens.',
+      'full rations for the whole pen',
+      'full rations for workers and reduced rations for the idle',
+      'reduced rations for the whole pen',
+      "`Ration policy set — ${label}; ${changed} slave${changed === 1 ? '' : 's'} changed.`",
+      '`The pen already follows the ration policy: ${label}.`',
+      'markusBriefing: message,',
+      'if (num(s.health) <= 0) return s;',
+      'if (s.rations === rations) return s;',
+    ]) {
+      assert.ok(engine.includes(token), `slaveEconomyEngine (Wave 21 ration policy) must include ${JSON.stringify(token)}`);
+    }
+  },
+  'slave-discipline-idempotence': () => {
+    const base = callingCampaign();
+    const atHarder = callingSlave('di_harder', { workRate: 100, health: 50 });
+    const harder = disciplineSlave({ ...base, slaves: [atHarder] }, atHarder.id, 'work_harder');
+    assert.equal(harder.slaves[0], atHarder, 'work_harder at 100 returns the same slave');
+    assert.equal(harder.slaves[0].health, 50, 'no health loss at the limit');
+    assert.equal(
+      harder.markusBriefing,
+      'The slave is driven harder — more output, but the body wears thin.',
+      'the command briefing is still recorded'
+    );
+
+    const atLess = callingSlave('di_less', { rations: 'reduced', health: 50 });
+    const less = disciplineSlave({ ...base, slaves: [atLess] }, atLess.id, 'eat_less');
+    assert.equal(less.slaves[0], atLess, 'eat_less on reduced returns the same slave');
+    assert.equal(less.slaves[0].health, 50, 'no −4 at the limit');
+
+    const atLighter = callingSlave('di_lighter', { workRate: 0, health: 50 });
+    const lighter = disciplineSlave({ ...base, slaves: [atLighter] }, atLighter.id, 'work_less');
+    assert.equal(lighter.slaves[0], atLighter, 'work_less at 0 returns the same slave');
+    assert.equal(lighter.slaves[0].health, 50, 'no healing at the limit');
+
+    const atMore = callingSlave('di_more', { rations: 'full', health: 50 });
+    const more = disciplineSlave({ ...base, slaves: [atMore] }, atMore.id, 'eat_more');
+    assert.equal(more.slaves[0], atMore, 'eat_more on full returns the same slave');
+    assert.equal(more.slaves[0].health, 50, 'no free heal at the limit');
+
+    const dead = callingSlave('di_dead', { health: 0, workRate: 40, rations: 'full' });
+    const deadAfter = disciplineSlave({ ...base, slaves: [dead] }, dead.id, 'eat_less');
+    assert.equal(deadAfter.slaves[0], dead, 'a dead slave is untouched');
+    assert.equal(deadAfter.slaves[0].rations, 'full', 'a dead slave does not change rations');
+
+    const hardWorker = callingSlave('di_hard', { workRate: 80, health: 85, rations: 'full' });
+    const harder2 = disciplineSlave({ ...base, slaves: [hardWorker] }, hardWorker.id, 'work_harder');
+    assert.equal(harder2.slaves[0].workRate, 100, 'normal work_harder still raises workRate to the cap');
+    assert.equal(harder2.slaves[0].health, 81, 'normal work_harder still costs 4 health');
+
+    const eater = callingSlave('di_eater', { workRate: 40, health: 85, rations: 'full' });
+    const eatLess = disciplineSlave({ ...base, slaves: [eater] }, eater.id, 'eat_less');
+    assert.equal(eatLess.slaves[0].rations, 'reduced');
+    assert.equal(eatLess.slaves[0].health, 81, 'normal eat_less still costs 4 health');
+
+    const lightWorker = callingSlave('di_light', { workRate: 20, health: 85, rations: 'full' });
+    const workLess = disciplineSlave({ ...base, slaves: [lightWorker] }, lightWorker.id, 'work_less');
+    assert.equal(workLess.slaves[0].workRate, 0);
+    assert.equal(workLess.slaves[0].health, 91, 'normal work_less still heals 6');
+
+    const hungry = callingSlave('di_hungry', { workRate: 40, health: 95, rations: 'reduced' });
+    const eatMore = disciplineSlave({ ...base, slaves: [hungry] }, hungry.id, 'eat_more');
+    assert.equal(eatMore.slaves[0].rations, 'full');
+    assert.equal(eatMore.slaves[0].health, 100, 'normal eat_more heals 6 capped at 100');
+
+    const engine = source('src/game/slaveEconomyEngine.ts');
+    const start = engine.indexOf('export function disciplineSlave');
+    const end = engine.indexOf('/**\n * Set the ration tier');
+    assert.ok(start > 0 && end > start, 'disciplineSlave exists');
+    const fnText = engine.slice(start, end);
+    for (const token of [
+      'if (workRate >= 100) return s;',
+      "if (s.rations === 'reduced') return s;",
+      'if (workRate <= 0) return s;',
+      "if (s.rations === 'full') return s;",
+      'health: clamp(health - 4, 1, 100)',
+      'health: clamp(health + 6, 1, 100)',
+    ]) {
+      assert.ok(fnText.includes(token), `disciplineSlave must include ${JSON.stringify(token)}`);
+    }
+  },
+  'slave-roster-food-detail': () => {
+    const polity = source('src/components/PolityView.tsx');
+    for (const token of [
+      'onSetSlaveRationPolicy: (policy: SlaveRationPolicy) => void;',
+      '  onSetSlaveRationPolicy,',
+      'data-testid="slave-ration-policy"',
+      'data-testid={`slave-ration-policy-${policy}`}',
+      "'Full rations'",
+      "'Full rations for every living slave.'",
+      "'Workers full · idle reduced'",
+      "'Working slaves keep full rations; idle slaves go to reduced rations.'",
+      "'All reduced'",
+      "'Reduced rations for every living slave.'",
+      'onClick={() => onSetSlaveRationPolicy(policy)}',
+      '<span>Eats {slaveFoodCost(slave)} · tends {slaveFoodYield(slave)}</span>',
+      'disabled={slave.workRate >= 100}',
+      "disabled={slave.rations === 'reduced'}",
+      'disabled={slave.workRate <= 0}',
+      "disabled={slave.rations === 'full'}",
+      'disabled:opacity-40 disabled:cursor-not-allowed',
+    ]) {
+      assert.ok(polity.includes(token), `PolityView (Wave 21 ration UI) must include ${JSON.stringify(token)}`);
+    }
+    const app = source('src/App.tsx');
+    assert.ok(app.includes('  setSlaveRationPolicy,'), 'App imports setSlaveRationPolicy');
+    const handlerAt = app.indexOf('onSetSlaveRationPolicy={(policy) => {');
+    assert.ok(handlerAt > 0, 'App passes onSetSlaveRationPolicy');
+    const handler = app.slice(handlerAt, handlerAt + 400);
+    assert.match(handler, /setCampaign\(\(prev\) => \{/, 'uses a functional updater so rapid orders do not drop updates');
+    assert.match(handler, /const res = setSlaveRationPolicy\(prev, policy\);/, 'calls the pure action with the queued campaign');
+    assert.match(handler, /return res\.state;/, 'stores the returned state');
+    assert.match(handler, /showToast\(res\.message\);/, 'shows the result toast');
+    assert.equal(source('src/game/saveSystem.ts').includes('rationPolicy'), false, 'no save field is added');
+  },
+  'wave-21-cross-links': () => {
+    for (const rel of [
+      'DOCUMENTATION.md',
+      'docs/gameplay-complete-guide.md',
+      'docs/servitude-and-the-slaver.md',
+    ]) {
+      assert.ok(source(rel).includes('Wave 21'), `${rel} mentions Wave 21`);
+    }
+    const gameplay = source('docs/gameplay-complete-guide.md');
+    assert.ok(gameplay.includes('docs/servitude-and-the-slaver.md'), 'the gameplay guide links the servitude owner guide');
+    assert.ok(
+      source('docs/servitude-and-the-slaver.md').includes('docs/gameplay-complete-guide.md'),
+      'the servitude guide links the gameplay guide'
+    );
+    assert.ok(
+      source('DOCUMENTATION.md').includes('docs/servitude-and-the-slaver.md'),
+      'the master directory links the servitude guide'
+    );
+    for (const id of ['slave-ration-policy', 'slave-discipline-idempotence', 'slave-roster-food-detail']) {
+      assert.ok(DOC_PARITY_REGISTRY.some((entry) => entry.id === id), `the registry carries ${id}`);
+    }
+  },
+
 };
 
 for (const entry of DOC_PARITY_REGISTRY) {

@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-12-15T09:53:12.880Z",
+  "swiftshader": true,
+  "totalDurationMs": 15843,
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-13",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 14: Office callings panel — eight cards in order with Doctrinal Office badges, full-width mount below both Arena columns, all 16 offers armed by the seeded roster, Executioner Deterrence Fee and Chemist Tincture Batch pay DA, raise standing to 8, lock the cycle, spend exactly 20 energy and preserve every carrier",
+      "status": "passed",
+      "durationMs": 14694,
+      "error": null
+    }
+  ]
+}

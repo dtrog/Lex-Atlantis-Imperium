@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 /**
- * Wave 17 doc screenshot: docs/screenshots/world3d-offices.png
+ * Wave 17/18 doc screenshot: docs/screenshots/world3d-offices.png
  *
  * Boots a fresh autostart campaign through the same AppDriver as the e2e
  * suites, seeds the hegemon autosave with the Eugenicist office held plus one
  * eligible slave, loads it through the real Save & Load dialog, opens the 3D
  * Imperium, clicks the Doctrinal Offices landmark and the Eugenicist office
  * chip, asserts the office dossier and the non-blank WebGL offices canvas, and
- * writes a 1440-wide PNG of the Doctrinal Offices strip + 3D pavilion view +
- * selected office dossier.
+ * asserts the dossier's loaded Wave 18 Eugenicist art, and writes a 1440-wide
+ * PNG of the Doctrinal Offices strip + 3D pavilion view + selected office
+ * dossier.
  *
  * Usage:
  *   SWIFTSHADER=1 E2E_CHROME_NO_SANDBOX=1 node tests/e2e/capture-world3d-offices.mjs
@@ -154,16 +155,32 @@ try {
     const strip = document.querySelector('[data-testid="world3d-offices"]');
     const chips = Array.from(strip?.querySelectorAll('[data-testid^="world3d-office-chip-"]') || []);
     const aside = document.querySelector('aside');
+    const image = aside?.querySelector('img');
     return {
       chips: chips.map((c) => (c.textContent || '').replace(/\s+/g, ' ').trim()),
       dossierTitle: (aside?.querySelector('h3')?.textContent || '').trim(),
       dossierSubtitle: (aside?.querySelector('h3')?.nextElementSibling?.textContent || '').trim(),
+      dossierImage: image
+        ? {
+            src: image.getAttribute('src') || '',
+            complete: Boolean(image.complete),
+            naturalWidth: image.naturalWidth,
+          }
+        : null,
       cardCount: document.querySelectorAll('[data-testid="office-practices"]').length,
     };
   });
   if (packed.chips.length !== 5) throw new Error(`expected five office chips, got ${packed.chips.length}`);
   if (packed.dossierTitle !== 'Office of the Eugenicist') {
     throw new Error(`unexpected dossier for the screenshot: ${packed.dossierTitle}`);
+  }
+  if (
+    !packed.dossierImage ||
+    !/office_eugenicist_magister_generis\.jpg$/.test(packed.dossierImage.src) ||
+    !packed.dossierImage.complete ||
+    packed.dossierImage.naturalWidth <= 0
+  ) {
+    throw new Error(`the 3D office dossier did not load the Wave 18 Eugenicist art: ${JSON.stringify(packed.dossierImage)}`);
   }
 
   // WebGL proof: the Doctrinal Offices camera renders a non-blank frame.

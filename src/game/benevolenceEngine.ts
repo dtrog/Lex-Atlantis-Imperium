@@ -140,13 +140,23 @@ export function rehabilitateInmate(
   let state: CampaignState = {
     ...campaign,
     asylumInmates: campaign.asylumInmates.map((i) =>
-      i.id === inmateId ? { ...i, psyche: clamp(i.psyche + 30, 0, 100), criminalRecord: clamp(i.criminalRecord - 15, 0, 100) } : i
+      i.id === inmateId
+        ? {
+            ...i,
+            psyche: clamp(i.psyche + 30, 0, 100),
+            criminalRecord: clamp(i.criminalRecord - 15, 0, 100),
+            // Care unwinds the Office's conditioning; the arena condition is
+            // a choice, not a free permanent buff retained through treatment.
+            psychState: 'steady',
+          }
+        : i
     ),
     ethicalScore: clamp(campaign.ethicalScore + 6, -100, 100),
-    markusBriefing: `${inmate.name} was healed by care, not cruelty. Their psyche recovers toward wholeness.`,
   };
   state = recordDeed(state, 'mercy', `Rehabilitated ${inmate.name} by care.`);
-  return { state, ok: true, message: `Rehabilitated ${inmate.name}.` };
+  const briefing = `${inmate.name} was healed by care, not cruelty. Their psyche recovers toward wholeness and their arena condition returns to steady.`;
+  state = { ...state, markusBriefing: briefing };
+  return { state, ok: true, message: briefing };
 }
 
 /**

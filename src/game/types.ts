@@ -102,6 +102,8 @@ export interface Prisoner {
   capturedCycle: number;
   infoValue: number; // 0-100 — how much intelligence they hold
   broken: boolean; // already interrogated / made an example
+  /** Wave 18 — a Chemist draught can be given to a war captive before Ludi Captivorum. */
+  psychState?: PsychState;
 }
 
 /** A propaganda operation launched by the player (white/gray/black/deepfake…). */
@@ -375,6 +377,10 @@ export interface Slave {
   psychState?: PsychState;
   /** Wave 16 — the strain of an experimental creature made by an office. */
   experimentalStrain?: string;
+  /** Wave 16/18 — Chemist stat doses already administered (cap 2). */
+  chemistDoses?: number;
+  /** Wave 16/18 — the last alchemical draught; never overwrites a splice strain. */
+  lastDraught?: string;
 }
 
 export interface DynastyHeir {

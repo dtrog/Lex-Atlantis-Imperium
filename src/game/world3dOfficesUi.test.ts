@@ -13,20 +13,23 @@ test('the 3D Imperium has five Doctrinal Office pavilions, a landmark camera and
   for (const id of ['eugenicist', 'chemist', 'psychiatrist', 'executioner', 'libitinarius']) {
     assert.ok(world.includes(`${id}: {`), `office world meta for ${id}`);
   }
-  // Pin the plaza layout, visual identity and dossier plates so the landmarks
-  // cannot silently drift out of the documented positions or lose their art.
+  // Pin the plaza layout, visual identity and the dedicated per-office art plates
+  // so the landmarks cannot silently drift out of the documented positions or lose their art.
   for (const [id, x, z, color, image] of [
-    ['eugenicist', '-5.4', '2.7', '0x7ce0c9', 'loreEugenicist'],
-    ['chemist', '-2.8', '4.0', '0xe6c7f5', 'loreChemistViceVaults'],
-    ['psychiatrist', '0', '4.4', '0x8fb7ff', 'loreMedicusAnimiAsylum'],
-    ['executioner', '2.8', '4.0', '0xf08e8e', 'loreDamnatioAdBestias'],
-    ['libitinarius', '5.4', '2.7', '0xd8b06a', 'loreLibitinariusMortuary'],
+    ['eugenicist', '-5.4', '2.7', '0x7ce0c9', 'officeEugenicistArt'],
+    ['chemist', '-2.8', '4.0', '0xe6c7f5', 'officeChemistArt'],
+    ['psychiatrist', '0', '4.4', '0x8fb7ff', 'officePsychiatristArt'],
+    ['executioner', '2.8', '4.0', '0xf08e8e', 'officeExecutionerArt'],
+    ['libitinarius', '5.4', '2.7', '0xd8b06a', 'officeLibitinariusArt'],
   ] as const) {
     const block = world.slice(world.indexOf(`  ${id}: {`), world.indexOf(`  ${id}: {`) + 500);
     assert.ok(block.includes(`x: ${x},`), `${id} pavilion x position`);
     assert.ok(block.includes(`z: ${z},`), `${id} pavilion z position`);
     assert.ok(block.includes(`colorNum: ${color},`), `${id} pavilion colour`);
     assert.ok(block.includes(`imagePath: ASSET_PATHS.${image},`), `${id} dossier image plate`);
+  }
+  for (const oldArt of ['loreEugenicist', 'loreChemistViceVaults', 'loreMedicusAnimiAsylum', 'loreDamnatioAdBestias', 'loreLibitinariusMortuary']) {
+    assert.equal(world.includes(`imagePath: ASSET_PATHS.${oldArt},`), false, `old lore plate ${oldArt} is no longer used for the pavilions`);
   }
   assert.ok(
     world.includes("offices: { label: 'Doctrinal Offices', pos: [0, 7.2, 13.5], target: [0, 0.4, 2.6] },"),

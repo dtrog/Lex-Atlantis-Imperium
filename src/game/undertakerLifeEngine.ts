@@ -68,7 +68,9 @@ export function stepUndertakerLife(campaign: CampaignState): CampaignState {
     dinarii: campaign.dinarii + UNDERTAKER_WAGE,
     spouseState: spouseState ?? s,
     dynasty: { ...campaign.dynasty, heirs },
-    ethicalScore: clamp(campaign.ethicalScore - Math.round(stigma / 20), -100, 100),
+    // Wave 19 — the trade still stains, but the bleeding is capped at −2 so a
+    // veteran Undertaker’s honest rites are not wiped out by tenure alone.
+    ethicalScore: clamp(campaign.ethicalScore - Math.min(2, Math.round(stigma / 40)), -100, 100),
     markusBriefing: `The Libitinarius's trade pays ${UNDERTAKER_WAGE} DA, but the stain deepens (${stigma}/100). ${tolerates ? 'Your consort bears the work without flinching.' : 'Your household buckles under the work.'}`,
   };
 }

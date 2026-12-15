@@ -379,12 +379,17 @@ export function enslaveInmate(
     health: 60,
     workRate: 30,
     rations: 'full',
+    // Wave 19 — the person's arena conditioning travels with them into the
+    // chain; it is not left behind on an enslaved asylum record (split-brain).
+    ...(inmate.psychState ? { psychState: inmate.psychState } : {}),
   };
   return {
     state: {
       ...campaign,
       slaves: [...campaign.slaves, slave],
-      asylumInmates: campaign.asylumInmates.map((i) => (i.id === inmateId ? { ...i, enslaved: true } : i)),
+      asylumInmates: campaign.asylumInmates.map((i) =>
+        i.id === inmateId ? { ...i, enslaved: true, psychState: 'steady' } : i
+      ),
       ethicalScore: clamp(campaign.ethicalScore - 5, -100, 100),
       markusBriefing: `${inmate.name} was sold from the asylum into servitude. The broken have a price.`,
     },

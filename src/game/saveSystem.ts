@@ -933,6 +933,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
               combatXp: finiteNumber(slave.combatXp, 0),
               combatLevel: finiteNumber(slave.combatLevel, 1),
               geneticTier: finiteNumber(slave.geneticTier, 0),
+              chemistDoses: Math.max(0, Math.min(2, Math.floor(finiteNumber(slave.chemistDoses, 0)))),
             };
           });
   },

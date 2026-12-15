@@ -3028,34 +3028,96 @@ export function registerTests(register) {
       if (!panel) return null;
       const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
       const treasury = document.querySelector('span[title="Denarius Atlantis Treasury"] strong');
+      const bodyOf = (card, id) => card.querySelector(`[id="arena-calling-body-${id}"]`);
       return {
         treasury: Number((treasury?.textContent || '').trim()),
-        cards: Array.from(panel.querySelectorAll('article[data-calling]')).map((card) => ({
-          id: card.getAttribute('data-calling') || '',
-          standing: card.getAttribute('data-standing') || '',
-          office: card.getAttribute('data-office') || '',
-          hasOfficeLabel: /Doctrinal Office/.test(textOf(card)),
-          text: textOf(card),
-          progress: card.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow') || '',
-          progressLabel: card.querySelector('[role="progressbar"]')?.getAttribute('aria-label') || '',
-          boon: (() => {
-            const el = card.querySelector('[data-testid^="arena-calling-boon-"]');
-            if (!el) return null;
-            return {
-              testid: el.getAttribute('data-testid') || '',
-              tier: el.getAttribute('data-boon-tier') || '',
+        about: (() => {
+          const details = panel.querySelector('[data-testid="arena-callings-about"]');
+          if (!details) return null;
+          const intro = details.querySelector('p');
+          return {
+            tag: details.tagName,
+            open: Boolean(details.open),
+            summary: textOf(details.querySelector('summary')),
+            intro: textOf(intro),
+            // A closed <details> still gives its paragraphs a layout rect in
+            // Chrome; checkVisibility() is what reports the ::details-content
+            // content-visibility:hidden state honestly.
+            introVisible: intro
+              ? typeof intro.checkVisibility === 'function'
+                ? intro.checkVisibility({ checkVisibilityCSS: true, contentVisibilityAuto: true })
+                : Boolean(intro.getClientRects().length)
+              : false,
+          };
+        })(),
+        cards: Array.from(panel.querySelectorAll('article[data-calling]')).map((card) => {
+          const id = card.getAttribute('data-calling') || '';
+          const body = bodyOf(card, id);
+          const toggle = card.querySelector(`[data-testid="arena-calling-toggle-${id}"]`);
+          const progress = card.querySelector('[role="progressbar"]');
+          const chips = Array.from(card.querySelectorAll('span'))
+            .filter((el) =>
+              /^(Trade ready|Trade locked|Spectacle ready|Spectacle locked)/.test(textOf(el))
+            )
+            .map((el) => ({
               text: textOf(el),
-              label: textOf(el.querySelector('strong')),
               visible: Boolean(el.getClientRects().length),
-            };
-          })(),
-          buttons: Array.from(card.querySelectorAll('button[data-testid]')).map((b) => ({
-            id: b.getAttribute('data-testid') || '',
-            disabled: Boolean(b.disabled),
-            title: b.getAttribute('title') || '',
-            text: textOf(b),
-          })),
-        })),
+            }));
+          return {
+            id,
+            standing: card.getAttribute('data-standing') || '',
+            office: card.getAttribute('data-office') || '',
+            hasOfficeLabel: /Doctrinal Office/.test(textOf(card)),
+            text: textOf(card),
+            progress: progress?.getAttribute('aria-valuenow') || '',
+            progressLabel: progress?.getAttribute('aria-label') || '',
+            progressVisible: Boolean(progress?.getClientRects().length),
+            expanded: toggle?.getAttribute('aria-expanded') === 'true',
+            blurb: (() => {
+              const el = card.querySelector(':scope > p');
+              return el ? { text: textOf(el), visible: Boolean(el.getClientRects().length) } : null;
+            })(),
+            boon: (() => {
+              const el = card.querySelector('[data-testid^="arena-calling-boon-"]');
+              if (!el) return null;
+              return {
+                testid: el.getAttribute('data-testid') || '',
+                tier: el.getAttribute('data-boon-tier') || '',
+                text: textOf(el),
+                label: textOf(el.querySelector('strong')),
+                visible: Boolean(el.getClientRects().length),
+              };
+            })(),
+            toggle: toggle
+              ? {
+                  id: toggle.getAttribute('data-testid') || '',
+                  expanded: toggle.getAttribute('aria-expanded'),
+                  controls: toggle.getAttribute('aria-controls'),
+                  visible: Boolean(toggle.getClientRects().length),
+                  text: textOf(toggle),
+                }
+              : null,
+            body: body
+              ? {
+                  id: body.id,
+                  hidden: Boolean(body.hidden),
+                  rects: body.getClientRects().length,
+                  visible: Boolean(body.getClientRects().length),
+                }
+              : null,
+            chips,
+            buttons: Array.from(card.querySelectorAll('button[data-testid]'))
+              .filter(
+                (b) => !(b.getAttribute('data-testid') || '').startsWith('arena-calling-toggle-')
+              )
+              .map((b) => ({
+                id: b.getAttribute('data-testid') || '',
+                disabled: Boolean(b.disabled),
+                title: b.getAttribute('title') || '',
+                text: textOf(b),
+              })),
+          };
+        }),
       };
     });
 
@@ -3259,6 +3321,21 @@ export function registerTests(register) {
           new Set([...(camp.unlockedOfficeIds || []), officeId])
         );
       }
+      // Wave 18: optional Chancery-audit fixtures. "in power" is the same
+      // predicate the engine and panel use (markusAttention.takenOver).
+      if (seedingExtras && seedingExtras.markusInPower) {
+        camp.markusAttention = {
+          ...(camp.markusAttention || {}),
+          tier: 2,
+          noticeCount: 2,
+          lastTutorCycle: camp.cycle ?? 1,
+          seenLineIds: [],
+          takenOver: true,
+        };
+      }
+      if (seedingExtras && typeof seedingExtras.markusDispleasure === 'number') {
+        camp.markusDispleasure = seedingExtras.markusDispleasure;
+      }
       localStorage.setItem(key, JSON.stringify(archive));
       return {
         ok: true,
@@ -3273,6 +3350,12 @@ export function registerTests(register) {
         energyStockpile: camp.energyStockpile,
         theater: payload.theater ?? null,
         callings: camp.arenaCallings ?? null,
+        markusInPower: Boolean(camp.markusAttention?.takenOver || camp.markusTakeover),
+        markusDispleasure: camp.markusDispleasure ?? 0,
+        imperialSuspicion: camp.imperialSuspicion ?? 0,
+        dominance: camp.dominance ?? 0,
+        agentIds: (camp.autonomousAgents || []).map((agent) => agent.id),
+        remainsCount: (camp.remains || []).length,
       };
     }, SAVE_STORAGE_KEY, standings, extras);
   }
@@ -3316,11 +3399,18 @@ export function registerTests(register) {
     executioner: 'Executioner',
     libitinarius: 'Libitinarius',
   };
+  const OFFICE_BANNER_ART = {
+    eugenicist: 'office_eugenicist_magister_generis.jpg',
+    chemist: 'office_chemist_magister_chemiae.jpg',
+    psychiatrist: 'office_psychiatrist_medicus_mentis.jpg',
+    executioner: 'office_executioner_carnifex_imperii.jpg',
+    libitinarius: 'office_libitinarius_undertaker_of_the_marble.jpg',
+  };
   const OFFICE_LEGEND_PHRASES = [
-    'Feral: +15% attack',
+    'Feral: +15% attack (min +2), −10% max HP',
     'Serene: +8 shield',
-    'Devout: +10% max HP',
-    'Lucid: +5% attack and +3 shield',
+    'Devout: +15% max HP (min +2), −5% attack',
+    'Lucid: +10% attack, +4 shield',
     'Steady has no effect',
   ];
 
@@ -3330,18 +3420,65 @@ export function registerTests(register) {
       if (!panel) return null;
       const textOf = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
       const legend = panel.querySelector('[data-testid="office-practica-psych-legend"]');
+      const auditStrip = panel.querySelector('[data-testid="office-practica-audit"]');
+      const auditImg = auditStrip?.querySelector('img') ?? null;
+      const imgState = (img) =>
+        img
+          ? {
+              src: img.getAttribute('src') || '',
+              complete: Boolean(img.complete),
+              naturalWidth: img.naturalWidth,
+              visible: img.getClientRects().length > 0,
+            }
+          : null;
       return {
         title: textOf(panel.querySelector('h4')),
         legend: legend ? textOf(legend) : null,
         legendVisible: Boolean(legend && legend.getClientRects().length),
+        auditStrip: auditStrip
+          ? {
+              exists: true,
+              inPower: auditStrip.getAttribute('data-markus-in-power'),
+              text: textOf(auditStrip),
+              img: imgState(auditImg),
+            }
+          : { exists: false, inPower: null, text: '', img: null },
         cards: Array.from(panel.querySelectorAll('article[data-office-practice]')).map((card) => {
           const select = card.querySelector('select');
+          const toggle = card.querySelector('[data-testid^="office-practice-toggle-"]');
+          const body = card.querySelector('[id^="office-practice-body-"]');
+          const banner = body?.querySelector('img') ?? null;
+          const bodyVisible = Boolean(
+            body &&
+              !body.hidden &&
+              body.getClientRects().length > 0 &&
+              body.getBoundingClientRect().height > 0
+          );
           return {
             id: card.getAttribute('data-office-practice') || '',
             used: card.getAttribute('data-practice-used') === 'true',
             officeHeld: card.getAttribute('data-practice-office-held') === 'true',
             text: textOf(card),
-            buttons: Array.from(card.querySelectorAll('button[data-testid]')).map((button) => ({
+            toggle: {
+              id: toggle?.getAttribute('data-testid') || '',
+              expanded: toggle?.getAttribute('aria-expanded') ?? null,
+              controls: toggle?.getAttribute('aria-controls') || '',
+            },
+            body: {
+              id: body?.id || '',
+              hidden: body ? Boolean(body.hidden) : null,
+              rects: body ? body.getClientRects().length : 0,
+              visible: bodyVisible,
+            },
+            banner: imgState(banner),
+            audit: Array.from(card.querySelectorAll('[data-testid^="office-practice-audit-"]')).map(
+              (chip) => ({
+                id: chip.getAttribute('data-testid') || '',
+                verdict: chip.getAttribute('data-audit-verdict') || '',
+                text: textOf(chip),
+              })
+            ),
+            buttons: Array.from(card.querySelectorAll('button[data-protocol]')).map((button) => ({
               id: button.getAttribute('data-testid') || '',
               protocol: button.getAttribute('data-protocol') || '',
               text: textOf(button),
@@ -3510,7 +3647,11 @@ export function registerTests(register) {
           `${card.id} tier-0 boon line should be the Journeyman unlock hint`
         );
         assert.equal(card.boon.label, C_BOON_TIER0[card.id].split(' — ')[0]);
-        assert.equal(card.boon.visible, true, `${card.id} boon line should be visible at tier 0`);
+        assert.equal(
+          card.boon.visible,
+          card.expanded,
+          `${card.id} boon line visibility should follow the Wave 19 callings accordion (expanded=${card.expanded})`
+        );
         for (const kind of ['trade', 'spectacle']) {
           assert.ok(
             eightCallingsButton(card, `arena-calling-${kind}-${card.id}`),
@@ -3858,7 +3999,11 @@ export function registerTests(register) {
           `${card.id} fresh-boot boon line should be the exact Journeyman unlock hint`
         );
         assert.equal(card.boon.label, C_BOON_TIER0[card.id].split(' — ')[0], `${card.id} boon label`);
-        assert.equal(card.boon.visible, true, `${card.id} tier-0 unlock hint should be visible`);
+        assert.equal(
+          card.boon.visible,
+          card.expanded,
+          `${card.id} tier-0 unlock hint visibility should follow the Wave 19 callings accordion`
+        );
       }
 
       // --- Seed a calling-ready roster plus every rank ------------------------
@@ -3916,7 +4061,11 @@ export function registerTests(register) {
         assert.equal(card.boon.tier, tier, `${id} boon should declare data-boon-tier=${tier}`);
         assert.equal(card.boon.label, label, `${id} boon should name "${label}"`);
         assert.equal(card.boon.text, text, `${id} boon copy should match tier ${tier}`);
-        assert.equal(card.boon.visible, true, `${id} boon line should be visible`);
+        assert.equal(
+          card.boon.visible,
+          card.expanded,
+          `${id} boon line visibility should follow the Wave 19 callings accordion`
+        );
       }
       for (const id of ['psychiatrist', 'libitinarius']) {
         const unseededHint = eightCallingsCard(ranked, id);
@@ -4546,7 +4695,11 @@ export function registerTests(register) {
         'Deterrence — Enemy −8% attack in this show.',
         'the Executioner tier-1 boon copy should promise enemy −8% attack'
       );
-      assert.equal(card.boon.visible, true, 'the tier-1 boon line should be visible');
+      assert.equal(
+        card.boon.visible,
+        card.expanded,
+        'the tier-1 boon line visibility should follow the Wave 19 callings accordion'
+      );
       assert.ok(
         card.text.includes('Purse 120 DA · Lethal'),
         'the Executioner card should show its 120 DA lethal spectacle purse'
@@ -4770,7 +4923,11 @@ export function registerTests(register) {
         'Grave Tithe — Enemy −16% max HP in this show.',
         'the Libitinarius tier-2 boon copy should promise enemy −16% max HP'
       );
-      assert.equal(card.boon.visible, true, 'the tier-2 boon line should be visible');
+      assert.equal(
+        card.boon.visible,
+        card.expanded,
+        'the tier-2 boon line visibility should follow the Wave 19 callings accordion'
+      );
       assert.ok(
         card.text.includes('Purse 110 DA · Lethal'),
         'the Libitinarius card should show its 110 DA lethal spectacle purse'
@@ -5579,7 +5736,7 @@ export function registerTests(register) {
     tier: 1,
     feature: 'LA',
     track: 'living_arena',
-    name: 'Wave 16: the Doctrinal Office Practica panel gates the four unheld offices (OFFICE REQUIRED + disabled protocols) while the held Eugenicist is READY; a Legion practice on the chosen tier-1 slave autosaves −40 DA / −10 energy, tier 2, might +3, resilience +3, health −10, Legion Strain and lastCycle.eugenicist === cycle, locks the three Eugenicist protocols for the cycle, and turns that slave into a selectable tier-2 Ludi Monstrorum subject for the Eugenicist and Breeder callings',
+    name: 'Wave 16/18: the Doctrinal Office Practica accordion opens the held Eugenicist by default and collapses the four unheld offices (OFFICE REQUIRED + disabled protocols); a Legion practice on the chosen tier-1 slave autosaves −60 DA / −15 energy, tier 2, might +3, resilience +3, health −10, Legion Strain and lastCycle.eugenicist === cycle, locks the three Eugenicist protocols for the cycle, appends the advisory NOTED Chancery audit, and turns that slave into a selectable tier-2 Ludi Monstrorum subject for the Eugenicist and Breeder callings',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await dismissTransientModals(driver);
@@ -5607,6 +5764,17 @@ export function registerTests(register) {
         5000,
         30,
         'the office practices panel did not mount below the callings panel'
+      );
+      await driver.waitFor(
+        () => {
+          const images = Array.from(
+            document.querySelectorAll('[data-testid="office-practices"] img')
+          );
+          return images.length >= 6 && images.every((img) => img.complete && img.naturalWidth > 0);
+        },
+        4000,
+        40,
+        'the Wave 18 office banners and Chancery audit art did not load in the panel'
       );
       const loadedOffice = await driver.cdp.evaluate((key) => {
         const campaign = JSON.parse(localStorage.getItem(key) || '{}')?.autosave?.payload?.campaign;
@@ -5653,6 +5821,79 @@ export function registerTests(register) {
         'with currentOfficeId eugenicist only the Eugenicist card should be office-held'
       );
 
+      // --- Wave 18: held office open by default, the other four collapsed ---
+      for (const id of OFFICE_PRACTICE_ORDER) {
+        const card = officeCard(before, id);
+        const shouldBeOpen = id === 'eugenicist';
+        assert.equal(
+          card.toggle.id,
+          `office-practice-toggle-${id}`,
+          `${id} should carry its accordion toggle id`
+        );
+        assert.equal(
+          card.toggle.expanded,
+          shouldBeOpen ? 'true' : 'false',
+          `${id} aria-expanded should be ${shouldBeOpen} by default`
+        );
+        assert.equal(
+          card.toggle.controls,
+          `office-practice-body-${id}`,
+          `${id} toggle should control the office body`
+        );
+        assert.equal(card.body.id, `office-practice-body-${id}`, `${id} body id should match aria-controls`);
+        assert.equal(card.body.hidden, !shouldBeOpen, `${id} body hidden should be ${!shouldBeOpen} by default`);
+        assert.equal(card.body.visible, shouldBeOpen, `${id} body visibility should be ${shouldBeOpen} by default`);
+      }
+
+      // --- Wave 18: Chancery Audit strip + per-office banner art ---
+      assert.equal(before.auditStrip.exists, true, 'the Chancery Audit strip should render');
+      assert.equal(
+        before.auditStrip.inPower,
+        'false',
+        'the baseline fixture (no Markus takeover) should expose data-markus-in-power="false"'
+      );
+      assert.ok(
+        before.auditStrip.text.includes('Chancery Audit · Markus Vellus'),
+        'the audit strip should name Markus Vellus'
+      );
+      assert.ok(
+        before.auditStrip.text.includes('bind only once Markus Vellus has taken the Shadow Chancellor'),
+        'the advisory strip should explain that the verdicts bind only once Markus takes the seat'
+      );
+      assert.match(
+        before.auditStrip.img?.src || '',
+        /office_chancery_markus_vellus_audit\.jpg$/,
+        'the audit strip should use the new Markus Vellus audit art'
+      );
+      assert.equal(before.auditStrip.img?.complete, true, 'the audit strip art should finish loading');
+      assert.ok(
+        (before.auditStrip.img?.naturalWidth || 0) > 0,
+        'the audit strip art should decode to a real image'
+      );
+      for (const [id, file] of Object.entries(OFFICE_BANNER_ART)) {
+        const card = officeCard(before, id);
+        assert.match(
+          card.banner?.src || '',
+          new RegExp(`${file.replace('.', '\\.')}$`),
+          `${id} body banner should use ${file}`
+        );
+        assert.equal(card.banner?.complete, true, `${id} body banner should finish loading`);
+        assert.ok(
+          (card.banner?.naturalWidth || 0) > 0,
+          `${id} body banner should decode to a real image`
+        );
+      }
+      const eugStamps = officeCard(before, 'eugenicist').audit;
+      assert.deepEqual(
+        Object.fromEntries(eugStamps.map((chip) => [chip.id, [chip.verdict, chip.text]])),
+        {
+          'office-practice-audit-eugenicist-legion': ['noted', 'NOTED'],
+          'office-practice-audit-eugenicist-venator': ['flagged', 'FLAGGED'],
+          'office-practice-audit-eugenicist-oracle': ['sealed', 'SEALED'],
+        },
+        'the Eugenicist protocols should carry their Wave 18 Chancery verdict chips'
+      );
+
       // --- Gate: the held Eugenicist is READY; the other four require office
       const eug = officeCard(before, 'eugenicist');
       assert.ok(eug, 'the eugenicist office card should exist');
@@ -5679,7 +5920,7 @@ export function registerTests(register) {
           false,
           `the held Eugenicist ${button.protocol} protocol should be enabled (costs met, subjects available)`
         );
-        assert.ok(button.text.includes('40 DA · 10 energy'), `${button.protocol} should show the 40 DA + 10 energy cost`);
+        assert.ok(button.text.includes('60 DA · 15 energy'), `${button.protocol} should show the 60 DA + 15 energy cost`);
         assert.ok(
           !button.title.startsWith('Requires the office of'),
           `${button.protocol} should not carry the office gate reason when the office is held`
@@ -5805,6 +6046,7 @@ export function registerTests(register) {
               remainIds: (camp.remains || []).map((remain) => remain.id),
               currentOfficeId: camp.currentOfficeId,
               markusBriefing: camp.markusBriefing ?? '',
+              markusDispleasure: camp.markusDispleasure ?? 0,
             };
           } catch {
             return null;
@@ -5819,13 +6061,13 @@ export function registerTests(register) {
       assert.equal(saved.cycle, seeded.cycle, 'an office practice must not advance the cycle');
       assert.equal(
         saved.dinarii,
-        seeded.dinarii - 40,
-        `the Legion practice should charge exactly 40 DA (got ${saved.dinarii}, before ${seeded.dinarii})`
+        seeded.dinarii - 60,
+        `the Legion practice should charge exactly 60 DA (got ${saved.dinarii}, before ${seeded.dinarii})`
       );
       assert.equal(
         saved.energy,
-        seeded.energyStockpile - 10,
-        'the Legion practice should burn exactly 10 energy without flooring the fractional stockpile'
+        seeded.energyStockpile - 15,
+        'the Legion practice should burn exactly 15 energy without flooring the fractional stockpile'
       );
       assert.equal(saved.currentOfficeId, 'eugenicist', 'the practice must not change the held office');
       assert.deepEqual(
@@ -5870,6 +6112,18 @@ export function registerTests(register) {
         /Eligible for the Ludi Monstrorum/,
         'the autosave briefing should mark the new tier-2 creature as Ludi Monstrorum eligible'
       );
+      assert.equal(
+        saved.markusBriefing.endsWith(
+          ' Chancery audit — NOTED (advisory): “Bulk is honest, and honesty is expensive. I note the purchase.”'
+        ),
+        true,
+        'the advisory NOTED audit should end the briefing with its remark and no ledger sentence'
+      );
+      assert.equal(
+        saved.markusDispleasure,
+        0,
+        'an advisory audit (Markus not in power) must not move the markusDispleasure meter'
+      );
 
       // --- UI after: cycle lock on all three Eugenicist protocols
       await driver.waitFor(
@@ -5878,7 +6132,7 @@ export function registerTests(register) {
             '[data-testid="office-practices"] [data-office-practice="eugenicist"]'
           );
           if (!card || card.getAttribute('data-practice-used') !== 'true') return null;
-          const buttons = Array.from(card.querySelectorAll('button[data-testid]'));
+          const buttons = Array.from(card.querySelectorAll('button[data-protocol]'));
           if (buttons.length !== 3 || buttons.some((button) => !button.disabled)) return null;
           return true;
         },
@@ -5996,7 +6250,7 @@ export function registerTests(register) {
     tier: 1,
     feature: 'LA',
     track: 'living_arena',
-    name: 'Wave 16: Psychiatrist Aversion on the chosen of two inmates autosaves −10 DA, psyche 42→27, unchanged criminal record, feral state and lastCycle.psychiatrist === cycle; the Psychiatrist calling stages the Ludi Asyli with that inmate and autosaves ally_bout_<inmate> at attack 10 (base 9 + round(15%)) while enemies stay 30/30/44 HP and attack 13, spectatorBout.fighter.id === inmate, and Psychiatrist standing 12 / 1 spectacle',
+    name: 'Wave 16/18: Psychiatrist Conditioning on the chosen of two inmates autosaves −10 DA, psyche 42→37, unchanged criminal record, feral state, an advisory FLAGGED Chancery audit that leaves markusDispleasure at 20 and lastCycle.psychiatrist === cycle; the Psychiatrist calling stages the Ludi Asyli with that inmate and autosaves ally_bout_<inmate> at attack 11 (base 9 + max(2, round(15%))), maxHp/hp 31 (34 − round(10%)) while enemies stay 30/30/44 HP and attack 13, spectatorBout.fighter.id === inmate, and Psychiatrist standing 12 / 1 spectacle',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await dismissTransientModals(driver);
@@ -6010,6 +6264,7 @@ export function registerTests(register) {
           criminalRecord: 9,
         },
         currentOfficeId: 'psychiatrist',
+        markusDispleasure: 20,
       });
       assert.equal(seeded.ok, true, `could not seed the Wave 16 Psychiatrist fixture: ${seeded.reason}`);
       assert.equal(seeded.currentOfficeId, 'psychiatrist', 'the seeded autosave should hold the Psychiatrist office');
@@ -6028,6 +6283,7 @@ export function registerTests(register) {
         const campaign = JSON.parse(localStorage.getItem(key) || '{}')?.autosave?.payload?.campaign;
         return {
           office: campaign?.currentOfficeId ?? null,
+          ethicalScore: campaign?.ethicalScore ?? null,
           inmates: (campaign?.asylumInmates || []).map((inmate) => ({
             id: inmate.id,
             psyche: inmate.psyche,
@@ -6040,6 +6296,11 @@ export function registerTests(register) {
         loadedOffice.office,
         'psychiatrist',
         'loading the seeded save must keep the Psychiatrist office active (save normalization must not demote it)'
+      );
+      assert.equal(
+        typeof loadedOffice.ethicalScore,
+        'number',
+        'the loaded fixture should expose a numeric ethicalScore for the Conditioning −2 assertion'
       );
       assert.deepEqual(
         loadedOffice.inmates,
@@ -6067,6 +6328,22 @@ export function registerTests(register) {
         [false, false, true, false, false],
         'with currentOfficeId psychiatrist only the Psychiatrist card should be office-held'
       );
+      for (const id of OFFICE_PRACTICE_ORDER) {
+        const card = officeCard(before, id);
+        const shouldBeOpen = id === 'psychiatrist';
+        assert.equal(
+          card.toggle.expanded,
+          shouldBeOpen ? 'true' : 'false',
+          `${id} accordion aria-expanded should be ${shouldBeOpen} when the Psychiatrist is held`
+        );
+        assert.equal(card.body.hidden, !shouldBeOpen, `${id} body hidden should be ${!shouldBeOpen}`);
+        assert.equal(card.body.visible, shouldBeOpen, `${id} body visibility should be ${shouldBeOpen}`);
+      }
+      assert.equal(
+        before.auditStrip.inPower,
+        'false',
+        'the Psychiatrist fixture has no Markus takeover, so the audit strip is advisory'
+      );
 
       const psych = officeCard(before, 'psychiatrist');
       assert.ok(psych, 'the psychiatrist office card should exist');
@@ -6093,9 +6370,13 @@ export function registerTests(register) {
         ['catharsis', 'aversion', 'conditioning'],
         'the Psychiatrist card should expose its three protocols'
       );
+      const psychCosts = { catharsis: '15 DA', aversion: '5 DA', conditioning: '10 DA' };
       for (const button of psych.buttons) {
         assert.equal(button.disabled, false, `the held Psychiatrist ${button.protocol} protocol should be enabled`);
-        assert.ok(button.text.includes('10 DA'), `${button.protocol} should show its 10 DA cost`);
+        assert.ok(
+          button.text.includes(psychCosts[button.protocol]),
+          `${button.protocol} should show its ${psychCosts[button.protocol]} cost (got "${button.text}")`
+        );
         assert.ok(
           !button.title.startsWith('Requires the office of'),
           `${button.protocol} should not carry the office gate reason when the office is held`
@@ -6103,8 +6384,13 @@ export function registerTests(register) {
       }
       assert.equal(
         officeButton(psych, 'office-practice-psychiatrist-aversion').title,
-        'Psyche −15; psych state becomes feral.',
-        'the Aversion button title should state its outcome'
+        'Psyche −15, ethical score −3; psych state becomes devout. — Chancery SEALED: The ledger eases.',
+        'the Aversion button title should state its Wave 18 devout outcome and SEALED audit'
+      );
+      assert.equal(
+        officeButton(psych, 'office-practice-psychiatrist-conditioning').title,
+        'Psyche −5, ethical score −2; psych state becomes feral. — Chancery FLAGGED: The ledger is marked against you.',
+        'the Conditioning button title should state its feral outcome and FLAGGED audit'
       );
       for (const id of ['eugenicist', 'chemist', 'executioner', 'libitinarius']) {
         const card = officeCard(before, id);
@@ -6119,12 +6405,12 @@ export function registerTests(register) {
         Object.fromEntries(before.cards.map((card) => [card.id, Boolean(card.select)])),
         {
           eugenicist: false,
-          chemist: false,
+          chemist: true,
           psychiatrist: true,
           executioner: false,
           libitinarius: false,
         },
-        'the practice subject selector should render only for the two-inmate Psychiatrist (Eugenicist/Chemist have one slave, the others one prisoner/remains)'
+        'the practice subject selector should render only for offices with multiple eligible subjects (Chemist: one slave + one war captive; Psychiatrist: two inmates)'
       );
 
       // --- Callings preview before the practice: two inmates, selector present
@@ -6147,7 +6433,7 @@ export function registerTests(register) {
       assert.equal(psychCallingBefore.select.value, 'e2e_calling_inmate', 'the spectacle selector should default to the first inmate');
       assert.equal(psychCallingBefore.button.disabled, false, 'the Psychiatrist Ludi Asyli should be stageable');
 
-      // --- Choose Marcus (not the default Sextus) and run Aversion Therapy
+      // --- Choose Marcus (not the default Sextus) and run Conditioning
       await setSelectById(
         driver,
         'office-practice-subject-psychiatrist',
@@ -6162,11 +6448,11 @@ export function registerTests(register) {
       );
       await eightCallingsClick(
         driver,
-        '[data-testid="office-practice-psychiatrist-aversion"]',
-        'Psychiatrist Aversion protocol'
+        '[data-testid="office-practice-psychiatrist-conditioning"]',
+        'Psychiatrist Conditioning protocol'
       );
 
-      // --- Autosave: −10 DA, psyche 42−15=27, criminal record unchanged, feral, lock
+      // --- Autosave: −10 DA, psyche 42−5=37, criminal record unchanged, feral, lock
       const saved = await driver.waitFor(
         (key, inmateId) => {
           try {
@@ -6191,6 +6477,7 @@ export function registerTests(register) {
                 criminalRecord: target.criminalRecord,
                 psychState: target.psychState,
               },
+              ethicalScore: camp.ethicalScore ?? null,
               others: (camp.asylumInmates || [])
                 .filter((inmate) => inmate.id !== inmateId)
                 .map((inmate) => ({
@@ -6202,6 +6489,7 @@ export function registerTests(register) {
               inmateIds: (camp.asylumInmates || []).map((inmate) => inmate.id),
               slaveIds: (camp.slaves || []).map((slave) => slave.id),
               markusBriefing: camp.markusBriefing ?? '',
+              markusDispleasure: camp.markusDispleasure ?? 0,
             };
           } catch {
             return null;
@@ -6209,7 +6497,7 @@ export function registerTests(register) {
         },
         6000,
         50,
-        'the Psychiatrist Aversion practice did not autosave the feral inmate with lastCycle.psychiatrist set',
+        'the Psychiatrist Conditioning practice did not autosave the feral inmate with lastCycle.psychiatrist set',
         [SAVE_STORAGE_KEY, 'e2e_office_inmate_two']
       );
       assert.equal(saved.theater, 'polity', 'the office practice should stay in the polity theater');
@@ -6217,7 +6505,7 @@ export function registerTests(register) {
       assert.equal(
         saved.dinarii,
         seeded.dinarii - 10,
-        `Aversion Therapy should charge exactly 10 DA (got ${saved.dinarii}, before ${seeded.dinarii})`
+        `Conditioning should charge exactly 10 DA (got ${saved.dinarii}, before ${seeded.dinarii})`
       );
       assert.equal(saved.energy, seeded.energyStockpile, 'the Psychiatrist practice must not touch energy');
       assert.deepEqual(
@@ -6231,11 +6519,16 @@ export function registerTests(register) {
         {
           id: 'e2e_office_inmate_two',
           name: 'Marcus (E2E Second Inmate)',
-          psyche: 27,
+          psyche: 37,
           criminalRecord: 9,
           psychState: 'feral',
         },
-        'the chosen inmate should autosave with psyche 42−15=27, criminalRecord unchanged at 9, and psychState feral'
+        'the chosen inmate should autosave with psyche 42−5=37, criminalRecord unchanged at 9, and psychState feral'
+      );
+      assert.equal(
+        saved.ethicalScore,
+        loadedOffice.ethicalScore - 2,
+        'Conditioning should apply its Wave 18 ethical score −2 delta'
       );
       assert.deepEqual(
         saved.others,
@@ -6245,11 +6538,27 @@ export function registerTests(register) {
       assert.deepEqual(saved.slaveIds, ['e2e_calling_slave'], 'the Psychiatrist practice must not touch the slave roster');
       assert.match(
         saved.markusBriefing,
-        /Aversion Therapy/,
-        'the autosave briefing should record the Aversion Therapy outcome'
+        /Conditioning/,
+        'the autosave briefing should record the Conditioning outcome'
       );
-      assert.match(saved.markusBriefing, /psyche 27\/100/, 'the briefing should record the new 27/100 psyche');
-      assert.match(saved.markusBriefing, /Feral — \+15% attack/, 'the briefing should record the feral psych state');
+      assert.match(saved.markusBriefing, /psyche 37\/100/, 'the briefing should record the new 37/100 psyche');
+      assert.match(
+        saved.markusBriefing,
+        /Feral — \+15% attack \(min \+2\), −10% max HP/,
+        'the briefing should record the Wave 18 feral psych state'
+      );
+      assert.equal(
+        saved.markusBriefing.endsWith(
+          ' Chancery audit — FLAGGED (advisory): “You spend a patient to make a brute. The Chancery dislikes waste.”'
+        ),
+        true,
+        'the advisory FLAGGED audit should end the briefing with its remark and no ledger sentence'
+      );
+      assert.equal(
+        saved.markusDispleasure,
+        20,
+        'an advisory audit must leave the pre-seeded markusDispleasure of 20 untouched'
+      );
 
       // --- UI after: cycle lock and the refreshed feral subject detail
       await driver.waitFor(
@@ -6258,7 +6567,7 @@ export function registerTests(register) {
             '[data-testid="office-practices"] [data-office-practice="psychiatrist"]'
           );
           if (!card || card.getAttribute('data-practice-used') !== 'true') return null;
-          const buttons = Array.from(card.querySelectorAll('button[data-testid]'));
+          const buttons = Array.from(card.querySelectorAll('button[data-protocol]'));
           if (buttons.length !== 3 || buttons.some((button) => !button.disabled)) return null;
           return true;
         },
@@ -6288,10 +6597,10 @@ export function registerTests(register) {
           },
           {
             value: 'e2e_office_inmate_two',
-            text: 'Marcus (E2E Second Inmate) — Psyche 27 · Feral — +15% attack',
+            text: 'Marcus (E2E Second Inmate) — Psyche 37 · Feral — +15% attack (min +2), −10% max HP',
           },
         ],
-        'the refreshed Psychiatrist subject list should show Marcus at Psyche 27 with the feral state'
+        'the refreshed Psychiatrist subject list should show Marcus at Psyche 37 with the Wave 18 feral state'
       );
       for (const id of ['eugenicist', 'chemist', 'executioner', 'libitinarius']) {
         const card = officeCard(after, id);
@@ -6306,9 +6615,9 @@ export function registerTests(register) {
         psychCallingAfter.select.options,
         [
           { value: 'e2e_calling_inmate', text: 'Sextus (E2E Inmate) — psyche 22' },
-          { value: 'e2e_office_inmate_two', text: 'Marcus (E2E Second Inmate) — psyche 27' },
+          { value: 'e2e_office_inmate_two', text: 'Marcus (E2E Second Inmate) — psyche 37' },
         ],
-        'the Psychiatrist spectacle selector should reflect Marcus at psyche 27'
+        'the Psychiatrist spectacle selector should reflect Marcus at psyche 37'
       );
       await setSelectById(
         driver,
@@ -6514,11 +6823,11 @@ export function registerTests(register) {
         showSave.inmate,
         {
           id: 'e2e_office_inmate_two',
-          psyche: 27,
+          psyche: 37,
           criminalRecord: 9,
           psychState: 'feral',
         },
-        'the autosaved treated inmate should still be feral at psyche 27 with criminalRecord 9'
+        'the autosaved treated inmate should still be feral at psyche 37 with criminalRecord 9'
       );
       assert.deepEqual(
         showSave.otherInmate,
@@ -6536,7 +6845,8 @@ export function registerTests(register) {
         'the recording briefing should name the treated inmate and the +12 calling standing'
       );
 
-      // --- Feral attack + round(15%): base Ludi Asyli attack 9 → 10; HP stays 34
+      // --- Wave 18 feral: attack 9 + max(2, round(9×0.15)) = 11;
+      //     maxHp 34 − max(1, round(34×0.10)) = 31 and hp is clamped to 31.
       const playerUnits = showSave.units.filter((unit) => unit.faction === 'player');
       assert.equal(playerUnits.length, 1, 'the Ludi Asyli should field exactly one house fighter');
       const houseFighter = playerUnits[0];
@@ -6548,9 +6858,9 @@ export function registerTests(register) {
       assert.equal(houseFighter.faction, 'player', 'the feral unit must be the player-side house fighter');
       assert.equal(houseFighter.name, 'Marcus (E2E Second Inmate)', 'the house fighter should keep the inmate name');
       assert.equal(houseFighter.roleTag, 'Asylum Inmate', 'the house fighter role should prove the asylum branch');
-      assert.equal(houseFighter.attack, 10, 'feral gives base attack 9 + round(9×0.15)=+1 → 10');
-      assert.equal(houseFighter.hp, 34, 'feral must not change the Ludi Asyli base 34 HP');
-      assert.equal(houseFighter.maxHp, 34, 'feral must not change the Ludi Asyli base 34 max HP');
+      assert.equal(houseFighter.attack, 11, 'feral gives base attack 9 + max(2, round(9×0.15)=1) → 11');
+      assert.equal(houseFighter.hp, 31, 'feral clamps the Ludi Asyli base 34 HP to the reduced 31 maxHp');
+      assert.equal(houseFighter.maxHp, 31, 'feral gives base maxHp 34 − max(1, round(34×0.10)=3) → 31');
       assert.equal(houseFighter.shield, 0, 'feral must not add a shield');
       assert.equal(houseFighter.armor, 1, 'feral must not change armor');
       assert.equal(
@@ -6691,6 +7001,47 @@ export function registerTests(register) {
     );
   }
 
+  // Wave 18 arena layout: the season board sits in its own full-width grid row
+  // before the games row, and the gallery is a native closed <details>.
+  const readArenaWave18Layout = (driver) =>
+    driver.cdp.evaluate(() => {
+      const mount = document.querySelector('[data-testid="arena-season-mount"]');
+      const board = document.querySelector('[data-testid="arena-season-board"]');
+      const grid = mount?.parentElement ?? null;
+      const gallery = document.querySelector('[data-testid="arena-gallery-details"]');
+      const games = gallery?.closest('section') ?? null;
+      const rect = (el) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height };
+      };
+      const galleryBody = gallery?.querySelector(':scope > div') ?? null;
+      return {
+        mount: {
+          exists: Boolean(mount),
+          className: mount?.className ?? '',
+          rect: rect(mount),
+          boardInside: Boolean(board && mount?.contains(board)),
+        },
+        grid: { exists: Boolean(grid), rect: rect(grid) },
+        board: { exists: Boolean(board), rect: rect(board) },
+        games: { exists: Boolean(games), rect: rect(games) },
+        boardBeforeGames: Boolean(
+          board && games && board.compareDocumentPosition(games) & Node.DOCUMENT_POSITION_FOLLOWING
+        ),
+        gallery: {
+          exists: Boolean(gallery),
+          tag: gallery?.tagName ?? null,
+          open: gallery?.open ?? null,
+          summary: (gallery?.querySelector('summary')?.textContent || '').replace(/\s+/g, ' ').trim(),
+          rect: rect(gallery),
+          // Closed <details> content can still have client rects in modern
+          // Chrome (content-visibility), so use the native visibility check.
+          bodyVisible: Boolean(galleryBody && galleryBody.checkVisibility()),
+        },
+      };
+    });
+
   register({
     id: 'LA-20',
     tier: 1,
@@ -6703,6 +7054,54 @@ export function registerTests(register) {
       await openArenaTabAndBoard(driver);
       const phase = await ensureArenaSeasonOpen(driver);
       assert.equal(phase, 'programme', `LA-20 needs a fresh programme season (got ${phase})`);
+
+      // --- Wave 18: full-width season mount above the games row; gallery closed ---
+      const wave18Layout = await readArenaWave18Layout(driver);
+      assert.equal(wave18Layout.mount.exists, true, 'arena-season-mount should exist');
+      assert.match(
+        wave18Layout.mount.className,
+        /(^|\s)lg:col-span-12(\s|$)/,
+        'arena-season-mount should be the full-width lg:col-span-12 grid child'
+      );
+      assert.equal(wave18Layout.grid.exists, true, 'the mount should sit directly in the arena grid');
+      assert.equal(wave18Layout.mount.boardInside, true, 'the season board should render inside arena-season-mount');
+      assert.ok(
+        wave18Layout.mount.rect.width >= wave18Layout.grid.rect.width - 2,
+        `arena-season-mount should span the grid width (mount ${wave18Layout.mount.rect.width}, grid ${wave18Layout.grid.rect.width})`
+      );
+      assert.equal(wave18Layout.games.exists, true, 'the left real-time games section should still exist');
+      assert.ok(
+        wave18Layout.mount.rect.width > wave18Layout.games.rect.width * 1.5,
+        `the season mount should be wider than the 5-column games section (mount ${wave18Layout.mount.rect.width}, games ${wave18Layout.games.rect.width})`
+      );
+      assert.equal(wave18Layout.boardBeforeGames, true, 'the season board should come before the games section in the DOM');
+      assert.ok(
+        wave18Layout.board.rect.top < wave18Layout.games.rect.top,
+        'the full-width season board should be laid out above the games row'
+      );
+      assert.equal(wave18Layout.gallery.exists, true, 'arena-gallery-details should exist');
+      assert.equal(wave18Layout.gallery.tag, 'DETAILS', 'arena-gallery-details should be a native <details>');
+      assert.equal(wave18Layout.gallery.open, false, 'Gallery of the sands should be collapsed by default');
+      assert.equal(wave18Layout.gallery.summary, 'Gallery of the sands', 'the gallery summary should read Gallery of the sands');
+      assert.equal(wave18Layout.gallery.bodyVisible, false, 'the collapsed gallery body should have no layout box');
+      const galleryToggle = await driver.cdp.evaluate(() => {
+        const details = document.querySelector('[data-testid="arena-gallery-details"]');
+        if (!details) return null;
+        if (!details.open) details.querySelector('summary')?.click();
+        const body = details.querySelector(':scope > div');
+        const opened = {
+          open: details.open,
+          bodyVisible: Boolean(body && body.checkVisibility()),
+          imageCount: details.querySelectorAll('img').length,
+        };
+        details.querySelector('summary')?.click();
+        return { ...opened, reclosed: details.open === false };
+      });
+      assert.ok(galleryToggle, 'the gallery details should be reachable for its toggle proof');
+      assert.equal(galleryToggle.open, true, 'clicking the gallery summary should open the details');
+      assert.equal(galleryToggle.bodyVisible, true, 'the opened gallery should have a layout box');
+      assert.ok(galleryToggle.imageCount >= 1, 'the gallery should contain its art image(s)');
+      assert.equal(galleryToggle.reclosed, true, 'the gallery summary should close it again');
 
       // --- Default compact board ---
       const compact = await readSimpleTournamentState(driver);
@@ -6979,6 +7378,17 @@ export function registerTests(register) {
           ? {
               title: text(h3),
               subtitle: text(subtitleEl),
+              image: (() => {
+                const img = aside.querySelector('img');
+                return img
+                  ? {
+                      src: img.getAttribute('src') || '',
+                      alt: img.getAttribute('alt') || '',
+                      complete: Boolean(img.complete),
+                      naturalWidth: img.naturalWidth,
+                    }
+                  : null;
+              })(),
               category: Array.from(aside.querySelectorAll('span'))
                 .map((s) => text(s))
                 .find((t) => t === 'Doctrinal Office' || t === 'Palace & Holograms' || t === 'Sovereign') ?? null,
@@ -7089,6 +7499,20 @@ export function registerTests(register) {
         40,
         'the Doctrinal Offices landmark should select the held Eugenicist office dossier'
       );
+      await driver.waitFor(
+        () => {
+          const img = document.querySelector('aside img');
+          return Boolean(
+            img &&
+              img.complete &&
+              img.naturalWidth > 0 &&
+              /office_eugenicist_magister_generis\.jpg$/.test(img.getAttribute('src') || '')
+          );
+        },
+        3000,
+        40,
+        'the Eugenicist 3D dossier art did not load'
+      );
 
       const eug = await readOfficeWorldPanel(driver);
       assert.equal(eug.dossier.title, 'Office of the Eugenicist', 'the Eugenicist dossier should be selected');
@@ -7104,6 +7528,16 @@ export function registerTests(register) {
       assert.equal(eug.dossier.action?.label, 'Open Office Practica', 'the Eugenicist dossier action label should match');
       assert.equal(eug.dossier.action?.visible, true, 'the Eugenicist dossier action should be visible');
       assert.equal(eug.dossier.action?.disabled, false, 'the Eugenicist dossier action should be enabled');
+      assert.match(
+        eug.dossier.image?.src || '',
+        /office_eugenicist_magister_generis\.jpg$/,
+        'the Eugenicist 3D dossier should use the Wave 18 Eugenicist art'
+      );
+      assert.equal(eug.dossier.image?.complete, true, 'the Eugenicist dossier art should finish loading');
+      assert.ok(
+        (eug.dossier.image?.naturalWidth || 0) > 0,
+        'the Eugenicist dossier art should decode to a real image'
+      );
       assert.equal(eug.chipPressed[0], 'true', 'the selected Eugenicist chip should be aria-pressed');
 
       // --- Chip click: a dossier for an office that is not held ---
@@ -7120,6 +7554,20 @@ export function registerTests(register) {
         40,
         'clicking the Chemist chip did not switch the dossier'
       );
+      await driver.waitFor(
+        () => {
+          const img = document.querySelector('aside img');
+          return Boolean(
+            img &&
+              img.complete &&
+              img.naturalWidth > 0 &&
+              /office_chemist_magister_chemiae\.jpg$/.test(img.getAttribute('src') || '')
+          );
+        },
+        3000,
+        40,
+        'the Chemist 3D dossier art did not load'
+      );
       const chem = await readOfficeWorldPanel(driver);
       assert.equal(chem.dossier.title, 'Office of the Chemist', 'the Chemist dossier should be selected');
       assert.ok(chem.dossier.subtitle.includes('Magister Chemiae'), 'the Chemist subtitle should carry its latin title');
@@ -7135,6 +7583,16 @@ export function registerTests(register) {
         'the unheld Chemist description should say its practica require holding that office'
       );
       assert.match(chem.dossier.text, /Not held/, 'the Chemist stats line should read Not held');
+      assert.match(
+        chem.dossier.image?.src || '',
+        /office_chemist_magister_chemiae\.jpg$/,
+        'the Chemist 3D dossier should use the Wave 18 Chemist art'
+      );
+      assert.equal(chem.dossier.image?.complete, true, 'the Chemist dossier art should finish loading');
+      assert.ok(
+        (chem.dossier.image?.naturalWidth || 0) > 0,
+        'the Chemist dossier art should decode to a real image'
+      );
       assert.equal(chem.chipPressed[1], 'true', 'the selected Chemist chip should be aria-pressed');
       assert.equal(chem.chipPressed[0], 'false', 'the previous Eugenicist chip should no longer be aria-pressed');
 
@@ -7235,7 +7693,1195 @@ export function registerTests(register) {
         'the held Eugenicist card must not show OFFICE REQUIRED'
       );
 
+      // --- Wave 18: the landed office panel opens the held card and collapses the rest ---
+      const landedPanel = await readOfficePractices(driver);
+      assert.ok(landedPanel, 'the landed office panel should be readable');
+      assert.equal(
+        officeCard(landedPanel, 'eugenicist').toggle.expanded,
+        'true',
+        'the held Eugenicist accordion should be open when the dossier action lands on the Arena tab'
+      );
+      assert.equal(
+        officeCard(landedPanel, 'eugenicist').body.hidden,
+        false,
+        'the held Eugenicist body should not be hidden after landing'
+      );
+      for (const id of ['chemist', 'psychiatrist', 'executioner', 'libitinarius']) {
+        const card = officeCard(landedPanel, id);
+        assert.equal(card.toggle.expanded, 'false', `${id} accordion should stay collapsed after landing`);
+        assert.equal(card.body.hidden, true, `${id} body should stay hidden after landing`);
+      }
+
       await driver.clearErrorsAndAssertClean('LA-22');
+    },
+  });
+
+  // --- Wave 18: Office Practica accordion, art, Chancery Audit in power ------
+  register({
+    id: 'LA-23',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 18: the held Eugenicist accordion opens by default and the other four stay collapsed; toggling Chemist opens its body and loaded banner art; every office banner and the Chancery Audit strip use loaded Wave 18 art; seeded with Markus in power the strip reports data-markus-in-power="true" and all 15 protocols carry their verdict stamp; a FLAGGED Venator practice on the tier-1 slave costs 60 DA / 15 energy, autosaves the Venator Strain at tier 2, raises markusDispleasure 20→22 without an immediate levy, ends markusBriefing with the exact FLAGGED audit sentence, and locks the Eugenicist cycle',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      await openEightCallingsPanel(driver);
+
+      const seeded = await seedEightCallingsRoster(driver, null, {
+        extraSlave: {
+          id: 'e2e_office_tier1',
+          name: 'Gaius (E2E Tier One)',
+          health: 95,
+          workRate: 90,
+          geneticTier: 1,
+        },
+        currentOfficeId: 'eugenicist',
+        markusInPower: true,
+        markusDispleasure: 20,
+      });
+      assert.equal(seeded.ok, true, `could not seed the Wave 18 Chancery fixture: ${seeded.reason}`);
+      assert.equal(seeded.markusInPower, true, 'the Wave 18 fixture should seed Markus Vellus in power');
+      assert.equal(seeded.markusDispleasure, 20, 'the Wave 18 fixture should seed markusDispleasure at 20');
+      assert.equal(seeded.currentOfficeId, 'eugenicist', 'the seeded autosave should hold the Eugenicist office');
+      await loadSeededEightCallings(driver, 'LA-23');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="office-practices"]')),
+        5000,
+        30,
+        'the office practices panel did not mount below the callings panel'
+      );
+      await driver.waitFor(
+        () => {
+          const images = Array.from(
+            document.querySelectorAll('[data-testid="office-practices"] img')
+          );
+          return images.length >= 6 && images.every((img) => img.complete && img.naturalWidth > 0);
+        },
+        4000,
+        40,
+        'the Wave 18 office banners and Chancery audit art did not load in the in-power panel'
+      );
+
+      const before = await readOfficePractices(driver);
+      assert.ok(before, 'the office practices panel should render in the Arena tab');
+      assert.deepEqual(before.cards.map((card) => card.id), OFFICE_PRACTICE_ORDER, 'the five card order');
+      assert.deepEqual(
+        before.cards.map((card) => card.officeHeld),
+        [true, false, false, false, false],
+        'with currentOfficeId eugenicist only the Eugenicist card should be office-held'
+      );
+
+      // --- Chancery Audit strip in power + loaded Markus art ---
+      assert.equal(before.auditStrip.exists, true, 'the Chancery Audit strip should render');
+      assert.equal(
+        before.auditStrip.inPower,
+        'true',
+        'the seeded Markus takeover should expose data-markus-in-power="true"'
+      );
+      assert.ok(
+        before.auditStrip.text.includes('The Chancery has noted you.'),
+        'at markusDispleasure 20 the strip should use the standing line The Chancery has noted you.'
+      );
+      assert.ok(
+        before.auditStrip.text.includes('SEALED eases his displeasure by 1'),
+        'the in-power strip should explain the ledger effect of each verdict'
+      );
+      assert.match(
+        before.auditStrip.img?.src || '',
+        /office_chancery_markus_vellus_audit\.jpg$/,
+        'the audit strip should use the new Markus Vellus audit art'
+      );
+      assert.equal(before.auditStrip.img?.complete, true, 'the audit strip art should finish loading');
+      assert.ok(
+        (before.auditStrip.img?.naturalWidth || 0) > 0,
+        'the audit strip art should decode to a real image'
+      );
+
+      // --- Accordion default: the held Eugenicist is open, the rest collapsed ---
+      for (const id of OFFICE_PRACTICE_ORDER) {
+        const card = officeCard(before, id);
+        const shouldBeOpen = id === 'eugenicist';
+        assert.equal(
+          card.toggle.id,
+          `office-practice-toggle-${id}`,
+          `${id} should carry its accordion toggle id`
+        );
+        assert.equal(
+          card.toggle.expanded,
+          shouldBeOpen ? 'true' : 'false',
+          `${id} aria-expanded should be ${shouldBeOpen} by default`
+        );
+        assert.equal(card.toggle.controls, `office-practice-body-${id}`, `${id} aria-controls should match`);
+        assert.equal(card.body.id, `office-practice-body-${id}`, `${id} body id should match aria-controls`);
+        assert.equal(card.body.hidden, !shouldBeOpen, `${id} body hidden should be ${!shouldBeOpen} by default`);
+        assert.equal(card.body.visible, shouldBeOpen, `${id} body visibility should be ${shouldBeOpen} by default`);
+        assert.equal(card.body.rects > 0, shouldBeOpen, `${id} body should have ${shouldBeOpen ? 'a' : 'no'} layout box`);
+        assert.equal(
+          card.buttons.length,
+          3,
+          `${id} should keep all three protocol buttons in the DOM while its body is collapsed`
+        );
+      }
+
+      // --- Banner art for every office + loaded state ---
+      for (const [id, file] of Object.entries(OFFICE_BANNER_ART)) {
+        const card = officeCard(before, id);
+        assert.match(
+          card.banner?.src || '',
+          new RegExp(`${file.replace('.', '\\.')}$`),
+          `${id} body banner should use ${file}`
+        );
+        assert.equal(card.banner?.complete, true, `${id} body banner should finish loading`);
+        assert.ok(
+          (card.banner?.naturalWidth || 0) > 0,
+          `${id} body banner should decode to a real image`
+        );
+      }
+      assert.equal(
+        officeCard(before, 'eugenicist').banner?.visible,
+        true,
+        'the open Eugenicist banner should be visible'
+      );
+      assert.equal(
+        officeCard(before, 'chemist').banner?.visible,
+        false,
+        'the collapsed Chemist banner should have no layout box yet'
+      );
+
+      // --- All 15 protocol verdict stamps and their remarks ---
+      const expectedStamps = [
+        ['office-practice-audit-eugenicist-legion', 'noted', 'NOTED'],
+        ['office-practice-audit-eugenicist-venator', 'flagged', 'FLAGGED'],
+        ['office-practice-audit-eugenicist-oracle', 'sealed', 'SEALED'],
+        ['office-practice-audit-chemist-fury', 'flagged', 'FLAGGED'],
+        ['office-practice-audit-chemist-serenity', 'sealed', 'SEALED'],
+        ['office-practice-audit-chemist-clarity', 'noted', 'NOTED'],
+        ['office-practice-audit-psychiatrist-catharsis', 'noted', 'NOTED'],
+        ['office-practice-audit-psychiatrist-aversion', 'sealed', 'SEALED'],
+        ['office-practice-audit-psychiatrist-conditioning', 'flagged', 'FLAGGED'],
+        ['office-practice-audit-executioner-public_example', 'noted', 'NOTED'],
+        ['office-practice-audit-executioner-rooster_farce', 'sealed', 'SEALED'],
+        ['office-practice-audit-executioner-quiet_mercy', 'flagged', 'FLAGGED'],
+        ['office-practice-audit-libitinarius-pyre', 'noted', 'NOTED'],
+        ['office-practice-audit-libitinarius-grave', 'flagged', 'FLAGGED'],
+        ['office-practice-audit-libitinarius-study', 'sealed', 'SEALED'],
+      ];
+      const stamps = Object.fromEntries(
+        before.cards.flatMap((card) => card.audit.map((chip) => [chip.id, chip]))
+      );
+      assert.equal(Object.keys(stamps).length, 15, 'all fifteen protocol verdict chips should render');
+      for (const [id, verdict, label] of expectedStamps) {
+        assert.ok(stamps[id], `missing protocol audit chip ${id}`);
+        assert.equal(stamps[id].verdict, verdict, `${id} should carry data-audit-verdict="${verdict}"`);
+        assert.equal(stamps[id].text, label, `${id} should read ${label}`);
+      }
+      assert.ok(
+        officeCard(before, 'eugenicist').text.includes(
+          'A hunter answers to blood, not to the ledger. I distrust an instrument I cannot audit.'
+        ),
+        'the Venator verdict should quote its remark'
+      );
+
+      // --- Accordion interaction: close/reopen Eugenicist, open Chemist -----
+      const clickToggle = async (id) => {
+        const clicked = await driver.cdp.evaluate((officeId) => {
+          const btn = document.querySelector(`[data-testid="office-practice-toggle-${officeId}"]`);
+          if (!btn) return 'not-found';
+          btn.click();
+          return 'clicked';
+        }, id);
+        assert.equal(clicked, 'clicked', `LA-23: could not click the ${id} accordion toggle`);
+      };
+      await clickToggle('eugenicist');
+      await driver.waitFor(
+        () => {
+          const btn = document.querySelector('[data-testid="office-practice-toggle-eugenicist"]');
+          const body = document.querySelector('[id="office-practice-body-eugenicist"]');
+          return btn?.getAttribute('aria-expanded') === 'false' && Boolean(body?.hidden);
+        },
+        3000,
+        30,
+        'clicking the Eugenicist toggle did not collapse its body'
+      );
+      const collapsedEug = await readOfficePractices(driver);
+      assert.equal(officeCard(collapsedEug, 'eugenicist').toggle.expanded, 'false', 'Eugenicist aria-expanded should become false');
+      assert.equal(officeCard(collapsedEug, 'eugenicist').body.hidden, true, 'Eugenicist body should be hidden when collapsed');
+      assert.equal(officeCard(collapsedEug, 'eugenicist').body.rects, 0, 'the collapsed Eugenicist body should have no layout box');
+      assert.equal(officeCard(collapsedEug, 'eugenicist').body.visible, false, 'the collapsed Eugenicist body should not be visible');
+      await clickToggle('eugenicist');
+      await driver.waitFor(
+        () => {
+          const btn = document.querySelector('[data-testid="office-practice-toggle-eugenicist"]');
+          const body = document.querySelector('[id="office-practice-body-eugenicist"]');
+          return btn?.getAttribute('aria-expanded') === 'true' && Boolean(body && !body.hidden);
+        },
+        3000,
+        30,
+        'clicking the Eugenicist toggle again did not reopen its body'
+      );
+      await clickToggle('chemist');
+      await driver.waitFor(
+        () => {
+          const btn = document.querySelector('[data-testid="office-practice-toggle-chemist"]');
+          const card = document.querySelector('[data-office-practice="chemist"]');
+          const body = card?.querySelector('[id="office-practice-body-chemist"]');
+          const img = body?.querySelector('img');
+          return Boolean(
+            btn?.getAttribute('aria-expanded') === 'true' &&
+              body &&
+              !body.hidden &&
+              body.getClientRects().length > 0 &&
+              img &&
+              img.complete &&
+              img.naturalWidth > 0
+          );
+        },
+        3000,
+        30,
+        'the Chemist accordion did not open its body and loaded banner art'
+      );
+      const toggled = await readOfficePractices(driver);
+      const chem = officeCard(toggled, 'chemist');
+      assert.equal(chem.toggle.expanded, 'true', 'the Chemist toggle should report aria-expanded="true"');
+      assert.equal(chem.body.id, 'office-practice-body-chemist', 'the Chemist body should carry its id');
+      assert.equal(chem.body.hidden, false, 'the Chemist body should no longer be hidden');
+      assert.equal(chem.body.visible, true, 'the open Chemist body should be visible');
+      assert.match(
+        chem.banner?.src || '',
+        /office_chemist_magister_chemiae\.jpg$/,
+        'the opened Chemist banner should use the new Chemist art'
+      );
+      assert.equal(chem.banner?.complete, true, 'the opened Chemist art should be loaded');
+      assert.ok((chem.banner?.naturalWidth || 0) > 0, 'the opened Chemist art should decode');
+      assert.equal(chem.banner?.visible, true, 'the opened Chemist banner should be visible');
+      assert.equal(
+        officeCard(toggled, 'eugenicist').toggle.expanded,
+        'true',
+        'opening Chemist must not collapse the held Eugenicist accordion'
+      );
+      for (const id of ['psychiatrist', 'executioner', 'libitinarius']) {
+        const card = officeCard(toggled, id);
+        assert.equal(card.toggle.expanded, 'false', `${id} should stay collapsed while Chemist is open`);
+        assert.equal(card.body.hidden, true, `${id} body should stay hidden while Chemist is open`);
+      }
+      await clickToggle('chemist');
+      await driver.waitFor(
+        () => {
+          const btn = document.querySelector('[data-testid="office-practice-toggle-chemist"]');
+          const body = document.querySelector('[data-testid="office-practices"] [data-office-practice="chemist"] [id="office-practice-body-chemist"]');
+          return btn?.getAttribute('aria-expanded') === 'false' && Boolean(body?.hidden);
+        },
+        3000,
+        30,
+        'clicking the Chemist toggle again did not re-collapse its body'
+      );
+
+      // --- Perform the FLAGGED Venator protocol on the tier-1 slave -------
+      await setSelectById(
+        driver,
+        'office-practice-subject-eugenicist',
+        'e2e_office_tier1',
+        'LA-23 Eugenicist practice subject'
+      );
+      const chosen = await readOfficePractices(driver);
+      assert.equal(
+        officeCard(chosen, 'eugenicist').select.value,
+        'e2e_office_tier1',
+        'the Eugenicist select should keep Gaius after re-render'
+      );
+      await eightCallingsClick(
+        driver,
+        '[data-testid="office-practice-eugenicist-venator"]',
+        'Eugenicist Venator protocol'
+      );
+
+      const saved = await driver.waitFor(
+        (key, targetId) => {
+          try {
+            const archive = JSON.parse(localStorage.getItem(key) || '{}');
+            const payload = archive?.autosave?.payload;
+            const camp = payload?.campaign;
+            if (!camp) return null;
+            if (camp.officePractices?.lastCycle?.eugenicist !== camp.cycle) return null;
+            const target = (camp.slaves || []).find((slave) => slave.id === targetId);
+            if (!target || target.experimentalStrain !== 'Venator Strain') return null;
+            const other = (camp.slaves || []).find((slave) => slave.id !== targetId) || null;
+            return {
+              theater: payload.theater ?? null,
+              cycle: camp.cycle,
+              dinarii: camp.dinarii,
+              energy: camp.energyStockpile,
+              lastCycle: camp.officePractices?.lastCycle ?? null,
+              markusDispleasure: camp.markusDispleasure ?? 0,
+              markusBriefing: camp.markusBriefing ?? '',
+              imperialSuspicion: camp.imperialSuspicion ?? 0,
+              dominance: camp.dominance ?? 0,
+              agentIds: (camp.autonomousAgents || []).map((agent) => agent.id),
+              target: {
+                id: target.id,
+                name: target.name,
+                geneticTier: target.geneticTier,
+                health: target.health,
+                experimentalStrain: target.experimentalStrain,
+                psychState: target.psychState ?? null,
+                stats: target.stats ?? null,
+              },
+              other: other
+                ? {
+                    id: other.id,
+                    geneticTier: other.geneticTier,
+                    health: other.health,
+                    experimentalStrain: other.experimentalStrain ?? null,
+                    stats: other.stats ?? null,
+                  }
+                : null,
+              slaveIds: (camp.slaves || []).map((slave) => slave.id),
+              remainsCount: (camp.remains || []).length,
+              prisonerIds: (camp.prisoners || []).map((p) => p.id),
+              inmateIds: (camp.asylumInmates || []).map((p) => p.id),
+            };
+          } catch {
+            return null;
+          }
+        },
+        6000,
+        50,
+        'the FLAGGED Eugenicist Venator practice did not autosave the tier-2 Venator Strain and markusDispleasure 22',
+        [SAVE_STORAGE_KEY, 'e2e_office_tier1']
+      );
+      assert.equal(saved.theater, 'polity', 'the office practice should stay in the polity theater');
+      assert.equal(saved.cycle, seeded.cycle, 'an office practice must not advance the cycle');
+      assert.equal(
+        saved.dinarii,
+        seeded.dinarii - 60,
+        `the Venator practice should charge exactly 60 DA (got ${saved.dinarii}, before ${seeded.dinarii})`
+      );
+      assert.equal(
+        saved.energy,
+        seeded.energyStockpile - 15,
+        'the Venator practice should burn exactly 15 energy without flooring the fractional stockpile'
+      );
+      assert.equal(
+        saved.markusDispleasure,
+        22,
+        'the FLAGGED Chancery audit should raise markusDispleasure from 20 by exactly 2'
+      );
+      assert.equal(
+        saved.imperialSuspicion,
+        seeded.imperialSuspicion,
+        'the audit must not collect an immediate suspicion levy'
+      );
+      assert.equal(saved.dominance, seeded.dominance, 'the audit must not change dominance');
+      assert.deepEqual(saved.agentIds, seeded.agentIds, 'no immediate purge: the household agents must be unchanged');
+      assert.deepEqual(saved.slaveIds, ['e2e_calling_slave', 'e2e_office_tier1'], 'the practice must not add or remove slaves');
+      assert.equal(saved.remainsCount, seeded.remainsCount, 'the practice must not create or consume remains');
+      assert.deepEqual(saved.prisonerIds, ['e2e_calling_prisoner'], 'the practice must not touch the prisoner roster');
+      assert.deepEqual(saved.inmateIds, ['e2e_calling_inmate'], 'the practice must not touch the asylum roster');
+      assert.deepEqual(saved.lastCycle, { eugenicist: saved.cycle }, 'only the Eugenicist should be stamped this cycle');
+      assert.deepEqual(
+        saved.target,
+        {
+          id: 'e2e_office_tier1',
+          name: 'Gaius (E2E Tier One)',
+          geneticTier: 2,
+          health: 87,
+          experimentalStrain: 'Venator Strain',
+          psychState: null,
+          stats: { might: 10, agility: 9, intellect: 3, charisma: 2, cunning: 4, resilience: 8 },
+        },
+        'the Venator practice should autosave tier 2, health 95−8=87, agility 5+4=9, might 8+2=10 and no psych state'
+      );
+      assert.deepEqual(
+        saved.other,
+        {
+          id: 'e2e_calling_slave',
+          geneticTier: 2,
+          health: 85,
+          experimentalStrain: null,
+          stats: { might: 6, agility: 6, intellect: 4, charisma: 4, cunning: 5, resilience: 6 },
+        },
+        'the unchosen Calla must keep her tier, health, stats and lack of a strain marker'
+      );
+      const expectedBriefing =
+        'The Eugenicist splices Gaius (E2E Tier One) into the Venator Strain: splice tier 2/3, experimental creature ready for the arena. Eligible for the Ludi Monstrorum.' +
+        ' Chancery audit — FLAGGED: “A hunter answers to blood, not to the ledger. I distrust an instrument I cannot audit.” The ledger is marked against you.';
+      assert.equal(
+        saved.markusBriefing,
+        expectedBriefing,
+        'the briefing should end with the exact FLAGGED Chancery audit, remark and ledger sentence'
+      );
+      assert.equal(
+        saved.markusBriefing.includes('Chancery’s Due is collected'),
+        false,
+        'a FLAGGED audit must not trigger the next-cycle levy collector immediately'
+      );
+      assert.equal(
+        saved.markusBriefing.includes('closes an account'),
+        false,
+        'a FLAGGED audit must not trigger an immediate purge'
+      );
+      assert.equal(saved.markusDispleasure < 40, true, 'the ledger should not have been settled as a levy at 40');
+
+      // --- UI after: cycle lock + refreshed Gaius, with the accordion still open ---
+      await driver.waitFor(
+        () => {
+          const card = document.querySelector(
+            '[data-testid="office-practices"] [data-office-practice="eugenicist"]'
+          );
+          if (!card || card.getAttribute('data-practice-used') !== 'true') return null;
+          const buttons = Array.from(card.querySelectorAll('button[data-protocol]'));
+          if (buttons.length !== 3 || buttons.some((button) => !button.disabled)) return null;
+          return true;
+        },
+        4000,
+        30,
+        'the Eugenicist card did not switch to its performed-this-cycle lock state'
+      );
+      const after = await readOfficePractices(driver);
+      const eugAfter = officeCard(after, 'eugenicist');
+      assert.equal(eugAfter.used, true, 'the Eugenicist should be marked used this cycle');
+      assert.ok(eugAfter.text.includes('PERFORMED THIS CYCLE'), 'the Eugenicist badge should read PERFORMED THIS CYCLE');
+      assert.ok(eugAfter.text.includes('Already practised this cycle.'), 'the Eugenicist card should carry the cycle lock reason');
+      assert.ok(eugAfter.text.includes('60 DA · 15 energy'), 'the locked Eugenicist protocols should still show the 60 DA / 15 energy cost');
+      for (const button of eugAfter.buttons) {
+        assert.equal(button.disabled, true, `the Eugenicist ${button.protocol} protocol should be disabled after the practice`);
+        assert.ok(
+          button.title.startsWith('Already practised this cycle.'),
+          `the Eugenicist ${button.protocol} tooltip should explain the cycle lock (got "${button.title.slice(0, 60)}")`
+        );
+        assert.ok(button.text.includes('60 DA · 15 energy'), `${button.protocol} should keep the new cost`);
+      }
+      assert.equal(eugAfter.select?.value, 'e2e_office_tier1', 'the Eugenicist select should keep Gaius after the practice');
+      assert.deepEqual(
+        eugAfter.select.options,
+        [
+          { value: 'e2e_calling_slave', text: 'Calla (E2E Spliced Slave) — Splice tier 2 · health 85' },
+          { value: 'e2e_office_tier1', text: 'Gaius (E2E Tier One) — Splice tier 2 · health 87' },
+        ],
+        'the refreshed subject list should show Gaius at Splice tier 2 / health 87'
+      );
+      assert.equal(eugAfter.toggle.expanded, 'true', 'the Eugenicist accordion should remain open after the practice');
+      assert.equal(eugAfter.body.hidden, false, 'the open Eugenicist body should stay visible after the practice');
+      assert.equal(after.auditStrip.inPower, 'true', 'the Chancery Audit strip should stay in power after the practice');
+      assert.equal(after.cards.length, 5, 'the practice must not change the five office cards');
+
+      await driver.clearErrorsAndAssertClean('LA-23');
+    },
+  });
+
+  // --- Wave 19: Arena quick nav + the Eight Callings accordion --------------
+  register({
+    id: 'LA-24',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 19: Arena quick nav has four working jump targets; the callings accordion defaults to the first ready calling (the Beastmaster on the fresh roster, not the first Breeder card), hides non-default bodies while keeping headers/standing/status chips and the offer buttons mounted, single-opens, closes all on re-click, reveals the intro only from the closed about details, and a ready Chemist trade still executes from the opened body',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      await openEightCallingsPanel(driver);
+
+      const loaded = await readEightCallings(driver);
+      assert.ok(loaded, 'arena-callings must render in the Arena tab');
+      assert.equal(loaded.cards.length, 8, 'all eight calling cards should mount');
+      assert.deepEqual(
+        loaded.cards.map((card) => card.id),
+        C_CALLING_IDS,
+        'the accordion should keep the canonical eight-calling order'
+      );
+
+      // The expected default is computed from the rendered offers: the first
+      // card with an enabled trade or spectacle, else the Breeder fallback.
+      const expectedDefault = await driver.cdp.evaluate(() => {
+        const cards = Array.from(
+          document.querySelectorAll('[data-testid="arena-callings"] article[data-calling]')
+        );
+        for (const card of cards) {
+          const id = card.getAttribute('data-calling');
+          const trade = card.querySelector(`[data-testid="arena-calling-trade-${id}"]`);
+          const spectacle = card.querySelector(`[data-testid="arena-calling-spectacle-${id}"]`);
+          if ((trade && !trade.disabled) || (spectacle && !spectacle.disabled)) return id;
+        }
+        return 'breeder';
+      });
+      assert.equal(
+        expectedDefault,
+        'beastmaster',
+        'the fresh hegemon roster should make the Beastmaster the first calling with a ready offer'
+      );
+      assert.notEqual(
+        expectedDefault,
+        C_CALLING_IDS[0],
+        'the fixture should prove the default is the first ready calling, not the first Breeder card'
+      );
+
+      // --- Accordion defaults: exactly the first ready calling is expanded --
+      const expandedIds = loaded.cards.filter((card) => card.expanded).map((card) => card.id);
+      assert.deepEqual(
+        expandedIds,
+        [expectedDefault],
+        'exactly the first ready calling should start expanded'
+      );
+      const CALLING_LATIN = {
+        breeder: 'Vivarius',
+        slaver: 'Manciparius',
+        beastmaster: 'Bestiarius',
+        psychiatrist: 'Medicus Mentis',
+        executioner: 'Carnifex Imperii',
+        eugenicist: 'Magister Generis',
+        chemist: 'Magister Chemiae',
+        libitinarius: 'Undertaker of the Marble',
+      };
+      for (const card of loaded.cards) {
+        const id = card.id;
+        const name = id.charAt(0).toUpperCase() + id.slice(1);
+        const isExpanded = id === expectedDefault;
+        const trade = eightCallingsButton(card, `arena-calling-trade-${id}`);
+        const spectacle = eightCallingsButton(card, `arena-calling-spectacle-${id}`);
+
+        // Header/latin/office/name/rank/blurb/standing progress sit outside the
+        // hidden body and must stay visible on every collapsed card.
+        assert.ok(card.toggle, `${id} should carry its accordion toggle`);
+        assert.equal(card.toggle.id, `arena-calling-toggle-${id}`, `${id} toggle testid`);
+        assert.equal(
+          card.toggle.controls,
+          `arena-calling-body-${id}`,
+          `${id} aria-controls should point at its body`
+        );
+        assert.equal(card.toggle.expanded, isExpanded ? 'true' : 'false', `${id} aria-expanded default`);
+        assert.equal(card.toggle.visible, true, `${id} header toggle should stay visible`);
+        assert.ok(card.toggle.text.includes(name), `${id} header should show its name`);
+        assert.ok(card.toggle.text.includes(CALLING_LATIN[id]), `${id} header should show its latin`);
+        assert.ok(card.toggle.text.includes('Apprentice'), `${id} header should show its Apprentice rank`);
+        assert.equal(
+          card.toggle.text.includes('Doctrinal Office'),
+          card.office !== 'free',
+          `${id} header office label should follow data-office`
+        );
+        assert.ok(
+          card.blurb && card.blurb.visible && card.blurb.text.length > 20,
+          `${id} blurb should stay visible`
+        );
+        assert.equal(card.progressVisible, true, `${id} standing progressbar should stay visible`);
+        assert.equal(card.progressLabel, `${name} standing`, `${id} progressbar label`);
+        assert.equal(card.progress, '0', `${id} fresh-boot standing`);
+
+        // Two always-visible status chips, even on collapsed cards.
+        assert.equal(card.chips.length, 2, `${id} should render exactly two status chips`);
+        const tradeChip = card.chips.find((chip) => chip.text.startsWith('Trade '));
+        const spectacleChip = card.chips.find((chip) => chip.text.startsWith('Spectacle '));
+        const payout = /\+(\d+)\s*DA/.exec(trade?.text || '');
+        assert.equal(
+          tradeChip?.text,
+          trade?.disabled ? 'Trade locked' : `Trade ready · +${payout?.[1]} DA`,
+          `${id} trade status chip should mirror the trade offer`
+        );
+        assert.equal(
+          spectacleChip?.text,
+          spectacle?.disabled ? 'Spectacle locked' : 'Spectacle ready',
+          `${id} spectacle status chip should mirror the spectacle offer`
+        );
+        assert.equal(tradeChip?.visible, true, `${id} trade chip should stay visible`);
+        assert.equal(spectacleChip?.visible, true, `${id} spectacle chip should stay visible`);
+
+        // The hidden body keeps its offer buttons, boon and subject selectors
+        // mounted; hidden={!isExpanded} and aria-expanded agree.
+        assert.equal(card.body?.id, `arena-calling-body-${id}`, `${id} body id`);
+        assert.equal(card.body?.hidden, !isExpanded, `${id} body hidden default`);
+        assert.equal(card.body?.visible, isExpanded, `${id} body visibility default`);
+        assert.equal(card.body?.rects > 0, isExpanded, `${id} body layout box default`);
+        assert.equal(card.boon?.testid, `arena-calling-boon-${id}`, `${id} boon testid`);
+        assert.equal(card.boon?.visible, isExpanded, `${id} boon visibility default`);
+        assert.equal(card.buttons.length, 2, `${id} should keep both offer buttons mounted in its body`);
+        assert.ok(trade && spectacle, `${id} offer buttons should remain mounted`);
+      }
+
+      // Fixture sanity: the fresh roster shows ready and locked chips together.
+      const breeder = eightCallingsCard(loaded, 'breeder');
+      assert.deepEqual(
+        breeder.chips.map((chip) => chip.text),
+        ['Trade locked', 'Spectacle locked'],
+        'the locked Breeder card should show both locked chips'
+      );
+      const beastDefault = eightCallingsCard(loaded, expectedDefault);
+      assert.equal(beastDefault.chips[0].text, 'Trade locked', 'the Beastmaster trade chip should be locked');
+      assert.equal(
+        beastDefault.chips[1].text,
+        'Spectacle ready',
+        'the Beastmaster spectacle chip should be ready'
+      );
+      const chemBefore = eightCallingsCard(loaded, 'chemist');
+      assert.match(
+        chemBefore.chips[0].text,
+        /^Trade ready · \+\d+ DA$/,
+        'the collapsed Chemist card should show its ready trade chip'
+      );
+      assert.equal(chemBefore.chips[1].text, 'Spectacle locked', 'the Chemist spectacle chip should be locked');
+
+      // --- About details: closed by default, opens to the intro ---------------
+      assert.ok(loaded.about, 'the callings about details should render');
+      assert.equal(loaded.about.tag, 'DETAILS', 'the about intro should live in a details element');
+      assert.equal(loaded.about.open, false, 'the callings about details should start closed');
+      assert.equal(loaded.about.summary, 'How the Eight Callings work');
+      assert.equal(
+        loaded.about.introVisible,
+        false,
+        'the intro paragraph should not be visible while the details is closed'
+      );
+      assert.ok(
+        loaded.about.intro.startsWith('The Breeder sells pedigree'),
+        'the intro copy should live inside the closed details'
+      );
+      assert.ok(
+        loaded.about.intro.includes('Each calling’s spectacle carries its own rank boon onto the sand.'),
+        'the closed details should still contain the full intro copy'
+      );
+      const summaryClicked = await driver.cdp.evaluate(() => {
+        const details = document.querySelector('[data-testid="arena-callings-about"]');
+        const summary = details?.querySelector('summary');
+        if (!details || !summary) return false;
+        summary.click();
+        return true;
+      });
+      assert.equal(summaryClicked, true, 'the about summary should be clickable');
+      await driver.waitFor(
+        () => {
+          const details = document.querySelector('[data-testid="arena-callings-about"]');
+          const intro = details?.querySelector('p');
+          if (!details?.open || !intro) return false;
+          return typeof intro.checkVisibility === 'function'
+            ? intro.checkVisibility({ checkVisibilityCSS: true, contentVisibilityAuto: true })
+            : Boolean(intro.getClientRects().length);
+        },
+        2500,
+        30,
+        'opening the callings about details did not reveal the intro'
+      );
+      const withAbout = await readEightCallings(driver);
+      assert.equal(withAbout.about.open, true, 'the about details should open');
+      assert.equal(
+        withAbout.about.introVisible,
+        true,
+        'the intro paragraph should be visible after opening the details'
+      );
+
+      // --- Accordion interaction: single-open, then close-all -----------------
+      const clickToggle = async (id) => {
+        const clicked = await driver.cdp.evaluate((callingId) => {
+          const button = document.querySelector(`[data-testid="arena-calling-toggle-${callingId}"]`);
+          if (!button) return false;
+          button.click();
+          return true;
+        }, id);
+        assert.equal(clicked, true, `LA-24: could not click the ${id} accordion toggle`);
+      };
+      const waitAccordion = (expectedId, label) =>
+        driver.waitFor(
+          (callingId) => {
+            const cards = Array.from(
+              document.querySelectorAll('[data-testid="arena-callings"] article[data-calling]')
+            );
+            const expanded = cards
+              .filter(
+                (card) =>
+                  card.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') === 'true'
+              )
+              .map((card) => card.getAttribute('data-calling'));
+            if (callingId === null) return expanded.length === 0;
+            return expanded.length === 1 && expanded[0] === callingId;
+          },
+          2500,
+          30,
+          label,
+          [expectedId]
+        );
+
+      await clickToggle('chemist');
+      await waitAccordion('chemist', 'opening the Chemist calling did not single-open its body');
+      const openedChemist = await readEightCallings(driver);
+      const chemOpen = eightCallingsCard(openedChemist, 'chemist');
+      assert.equal(chemOpen.toggle.expanded, 'true', 'the Chemist toggle should be expanded');
+      assert.equal(chemOpen.body.hidden, false, 'the Chemist body should not be hidden when open');
+      assert.equal(chemOpen.body.visible, true, 'the Chemist body should be laid out when open');
+      for (const card of openedChemist.cards) {
+        if (card.id === 'chemist') continue;
+        assert.equal(card.toggle.expanded, 'false', `${card.id} should close when Chemist opens`);
+        assert.equal(card.body.hidden, true, `${card.id} body should be hidden when Chemist opens`);
+        assert.equal(card.body.visible, false, `${card.id} body should not be laid out when Chemist opens`);
+      }
+      const previousDefault = eightCallingsCard(openedChemist, expectedDefault);
+      assert.equal(
+        previousDefault.toggle.expanded,
+        'false',
+        'the previously expanded first-ready calling should close when Chemist opens'
+      );
+      assert.equal(
+        previousDefault.body.hidden,
+        true,
+        'the previously expanded first-ready body should be hidden while Chemist is open'
+      );
+      assert.equal(
+        previousDefault.buttons.length,
+        2,
+        'the closed previous card should still keep both offer buttons mounted'
+      );
+
+      await clickToggle('chemist');
+      await waitAccordion(null, 're-clicking the open Chemist toggle did not close every body');
+      const closed = await readEightCallings(driver);
+      assert.equal(
+        closed.cards.filter((card) => card.expanded).length,
+        0,
+        'no toggle should report aria-expanded="true" after clicking the open one'
+      );
+      for (const card of closed.cards) {
+        assert.equal(card.toggle.expanded, 'false', `${card.id} should be collapsed after close-all`);
+        assert.equal(card.body.hidden, true, `${card.id} body should be hidden after close-all`);
+        assert.equal(card.body.visible, false, `${card.id} body should not be laid out after close-all`);
+        assert.equal(card.toggle.visible, true, `${card.id} header should remain visible after close-all`);
+        assert.equal(card.progressVisible, true, `${card.id} standing should remain visible after close-all`);
+        assert.equal(card.chips.length, 2, `${card.id} status chips should remain mounted after close-all`);
+        assert.equal(
+          card.chips.every((chip) => chip.visible),
+          true,
+          `${card.id} status chips should remain visible after close-all`
+        );
+        assert.equal(card.buttons.length, 2, `${card.id} offer buttons should remain mounted after close-all`);
+      }
+
+      // --- Reopen Chemist: a ready trade still fires from the expanded body ---
+      await clickToggle('chemist');
+      await waitAccordion('chemist', 'reopening the Chemist calling did not single-open its body');
+      const chemReady = eightCallingsCard(await readEightCallings(driver), 'chemist');
+      const chemPayout = Number(/\+(\d+)\s*DA/.exec(chemReady.chips[0].text)?.[1]);
+      assert.ok(chemPayout > 0, 'the Chemist ready trade chip should preview a positive payout');
+      const chemTreasuryBefore = (await readEightCallings(driver)).treasury;
+      await eightCallingsClick(
+        driver,
+        '[data-testid="arena-calling-trade-chemist"]',
+        'Chemist tincture trade from its expanded accordion body'
+      );
+      await driver.waitFor(
+        () => {
+          const card = document.querySelector(
+            '[data-testid="arena-callings"] article[data-calling="chemist"]'
+          );
+          const button = document.querySelector('[data-testid="arena-calling-trade-chemist"]');
+          return Boolean(
+            card &&
+              card.getAttribute('data-standing') === '8' &&
+              button?.disabled === true &&
+              button.getAttribute('title') === 'Already traded this cycle.'
+          );
+        },
+        4000,
+        30,
+        'the Chemist trade in the opened accordion body did not execute and lock'
+      );
+      const traded = await readEightCallings(driver);
+      const chemAfter = eightCallingsCard(traded, 'chemist');
+      assert.equal(chemAfter.toggle.expanded, 'true', 'the Chemist accordion should stay open after its trade');
+      assert.equal(chemAfter.body.hidden, false, 'the Chemist body should stay visible after its trade');
+      assert.equal(chemAfter.standing, '8', 'the Chemist trade should raise standing to 8');
+      assert.equal(chemAfter.chips[0].text, 'Trade locked', 'the Chemist trade chip should turn locked after the trade');
+      assert.equal(
+        traded.treasury,
+        chemTreasuryBefore + chemPayout,
+        'the Chemist trade from the expanded body should pay its previewed DA'
+      );
+      assert.equal(
+        eightCallingsCard(traded, expectedDefault).standing,
+        '0',
+        'the trade must not change another calling standing'
+      );
+
+      // --- Arena quick nav: four buttons, four anchors, real scrolling --------
+      await driver.cdp.evaluate(() => window.scrollTo(0, 0));
+      await driver.waitFor(
+        () => window.scrollY === 0,
+        3000,
+        60,
+        'could not reset the Arena scroll to the top before the quick nav check'
+      );
+      const nav = await driver.cdp.evaluate(() => {
+        const bar = document.querySelector('[data-testid="arena-quick-nav"]');
+        if (!bar) return null;
+        return {
+          text: (bar.textContent || '').replace(/\s+/g, ' ').trim(),
+          visible: Boolean(bar.getClientRects().length),
+          buttons: Array.from(bar.querySelectorAll('button[data-testid]')).map((button) => ({
+            id: button.getAttribute('data-testid'),
+            text: (button.textContent || '').replace(/\s+/g, ' ').trim(),
+            visible: Boolean(button.getClientRects().length),
+            disabled: Boolean(button.disabled),
+          })),
+          targets: ['arena-season-board', 'arena-callings', 'office-practices', 'arena-menagerie'].map(
+            (id) => ({ id, exists: Boolean(document.querySelector(`[data-testid="${id}"]`)) })
+          ),
+        };
+      });
+      assert.ok(nav, 'arena-quick-nav should render at the top of the Arena tab');
+      assert.equal(nav.visible, true, 'arena-quick-nav should be visible at the top of the tab');
+      assert.ok(nav.text.includes('Arena quick nav'), 'the quick nav should carry its label');
+      assert.deepEqual(
+        nav.buttons.map((button) => button.id),
+        [
+          'arena-quick-nav-tournament',
+          'arena-quick-nav-callings',
+          'arena-quick-nav-offices',
+          'arena-quick-nav-menagerie',
+        ],
+        'the quick nav should render its four jump buttons in order'
+      );
+      assert.deepEqual(
+        nav.buttons.map((button) => button.text),
+        ['Tournament', 'Callings', 'Office Practica', 'Menagerie'],
+        'the quick nav button labels'
+      );
+      for (const button of nav.buttons) {
+        assert.equal(button.visible, true, `${button.id} should be visible`);
+        assert.equal(button.disabled, false, `${button.id} should be enabled`);
+      }
+      for (const target of nav.targets) {
+        assert.equal(target.exists, true, `Arena quick nav target ${target.id} should exist in the Arena tab`);
+      }
+
+      const NAV_STEPS = [
+        ['tournament', 'arena-season-board'],
+        ['callings', 'arena-callings'],
+        ['offices', 'office-practices'],
+        ['menagerie', 'arena-menagerie'],
+      ];
+      for (const [key, targetId] of NAV_STEPS) {
+        const before = await driver.cdp.evaluate((target) => {
+          const el = document.querySelector(`[data-testid="${target}"]`);
+          return {
+            y: Math.round(window.scrollY),
+            top: Math.round(el.getBoundingClientRect().top),
+          };
+        }, targetId);
+        const clicked = await driver.cdp.evaluate((k) => {
+          const button = document.querySelector(`[data-testid="arena-quick-nav-${k}"]`);
+          if (!button) return false;
+          button.click();
+          return true;
+        }, key);
+        assert.equal(clicked, true, `Arena quick nav button ${key} should be clickable`);
+        const landed = await driver.waitFor(
+          (target, start) => {
+            const el = document.querySelector(`[data-testid="${target}"]`);
+            if (!el) return null;
+            const top = el.getBoundingClientRect().top;
+            const y = window.scrollY;
+            if (Math.abs(y - start.y) <= 20 || Math.abs(top - start.top) <= 20) return null;
+            const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+            const atTop = top >= -8 && top <= 10;
+            const atPageEnd = y >= maxScroll - 2;
+            if (!atTop && !atPageEnd) return null;
+            return {
+              top: Math.round(top),
+              y: Math.round(y),
+              maxScroll: Math.round(maxScroll),
+              atTop,
+              atPageEnd,
+            };
+          },
+          7000,
+          150,
+          `Arena quick nav "${key}" did not scroll ${targetId} to the viewport top (or the page end)`,
+          [targetId, before]
+        );
+        assert.ok(
+          landed.atTop || landed.atPageEnd,
+          `Arena quick nav "${key}" should land ${targetId} near the top (top=${landed.top}, scrollY=${landed.y}, maxScroll=${landed.maxScroll})`
+        );
+        if (landed.atTop) {
+          assert.ok(
+            Math.abs(landed.top) <= 10,
+            `Arena quick nav "${key}" should put ${targetId} at the viewport top (got ${landed.top}px)`
+          );
+        }
+      }
+
+      await driver.clearErrorsAndAssertClean('LA-24');
+    },
+  });
+
+  register({
+    id: 'LA-25',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 20: Servitude shows the granary balance and a red shortfall, Buy Grain turns 40 DA into 25 grain (status, toast and autosave agree), and a real cycle adds working-slave field yield before charging upkeep',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+
+      // Let the boot-time autosave debounce settle before rewriting the payload.
+      await sleep(900);
+      const seeded = await driver.cdp.evaluate((key) => {
+        const raw = localStorage.getItem(key);
+        if (!raw) return { ok: false, reason: 'no autosave archive' };
+        let archive;
+        try {
+          archive = JSON.parse(raw);
+        } catch {
+          return { ok: false, reason: 'autosave archive is not valid JSON' };
+        }
+        const payload = archive?.autosave?.payload;
+        const camp = payload?.campaign;
+        if (!camp) return { ok: false, reason: 'no campaign in the autosave' };
+        if (payload.combat) return { ok: false, reason: 'expected a non-combat autosave' };
+        const slave = (id, name, working) => ({
+          id,
+          name,
+          gender: 'male',
+          origin: 'Captive',
+          capturedCycle: camp.cycle ?? 1,
+          stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+          working,
+          health: 80,
+          workRate: 40,
+          rations: 'full',
+        });
+        // Two living full-ration slaves: one works the fields (+1 grain, eats
+        // 2), one idles (eats 1). Upkeep 3, yield 1, stock 1 → short 1.
+        camp.slaves = [
+          slave('e2e_grain_worker', 'Tiro (E2E Working Slave)', true),
+          slave('e2e_grain_idle', 'Otium (E2E Idle Slave)', false),
+        ];
+        camp.foodStockpile = 1;
+        camp.dinarii = 500;
+        // Keep the already-unlocked hegemon progression intact for Servitude.
+        camp.unlockedOfficeIds = Array.from(
+          new Set([...(camp.unlockedOfficeIds || []), 'consiliarius_ethicorum'])
+        );
+        localStorage.setItem(key, JSON.stringify(archive));
+        return {
+          ok: true,
+          cycle: camp.cycle,
+          dinarii: camp.dinarii,
+          food: camp.foodStockpile,
+          slaves: camp.slaves.map((s) => ({ id: s.id, working: s.working, rations: s.rations })),
+        };
+      }, SAVE_STORAGE_KEY);
+      assert.equal(seeded.ok, true, `LA-25: could not seed the grain autosave (${seeded.reason})`);
+      assert.equal(seeded.dinarii, 500, 'seeded purse');
+      assert.equal(seeded.food, 1, 'seeded granary');
+      assert.deepEqual(
+        seeded.slaves.map((s) => [s.working, s.rations]),
+        [
+          [true, 'full'],
+          [false, 'full'],
+        ],
+        'seeded roster: one working full-ration slave and one idle full-ration slave'
+      );
+
+      await loadAutosaveThroughSaveDialog(driver, 'LA-25 grain');
+
+      await driver.clickNavTab(/^Polity$/i);
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="polity-subtab-lineage"]')),
+        5000,
+        40,
+        'LA-25: Polity sub-tabs did not render'
+      );
+      // Servitude lives inside Polity → Domus & Lineage.
+      await driver.clickSelector('[data-testid="polity-subtab-lineage"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="slave-grain-status"]')),
+        6000,
+        40,
+        'LA-25: Servitude grain status did not mount under Polity → Domus & Lineage'
+      );
+
+      const readGrain = () =>
+        driver.cdp.evaluate(() => {
+          const statusEl = document.querySelector('[data-testid="slave-grain-status"]');
+          const buy = document.querySelector('[data-testid="slave-buy-grain"]');
+          if (!statusEl || !buy) return null;
+          const text = (statusEl.textContent || '').replace(/\s+/g, ' ').trim();
+          const parsed =
+            /^Food (-?\d+(?:\.\d+)?) · fields \+(\d+) · upkeep (\d+)(?: · short (\d+))?$/.exec(text);
+          const shortEl = statusEl.querySelector('strong');
+          const toast = Array.from(document.querySelectorAll('[role="status"]'))
+            .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim())
+            .find((t) => t.includes('grain')) || '';
+          return {
+            text,
+            food: parsed ? Number(parsed[1]) : null,
+            yield: parsed ? Number(parsed[2]) : null,
+            upkeep: parsed ? Number(parsed[3]) : null,
+            shortfall: parsed && parsed[4] != null ? Number(parsed[4]) : 0,
+            parsed: Boolean(parsed),
+            shortText: shortEl ? (shortEl.textContent || '').replace(/\s+/g, ' ').trim() : null,
+            shortColor: shortEl ? getComputedStyle(shortEl).color : null,
+            buyText: (buy.textContent || '').replace(/\s+/g, ' ').trim(),
+            buyDisabled: Boolean(buy.disabled),
+            buyVisible: Boolean(buy.getClientRects().length),
+            toast,
+          };
+        });
+
+      // Scroll the Servitude header into view before asserting.
+      await driver.cdp.evaluate(() =>
+        document
+          .querySelector('[data-testid="slave-grain-status"]')
+          ?.scrollIntoView({ block: 'center' })
+      );
+
+      const before = await readGrain();
+      assert.ok(before, 'LA-25: Servitude grain status/buy controls should be mounted');
+      assert.equal(before.parsed, true, `LA-25: unexpected grain status text "${before.text}"`);
+      assert.ok(Number.isFinite(before.food), `LA-25: Food must be finite (got ${before.food})`);
+      assert.equal(before.food, 1, 'LA-25: seeded Food value');
+      assert.equal(before.yield, 1, 'LA-25: fields +Y should equal the one working slave');
+      assert.equal(before.upkeep, 3, 'LA-25: upkeep should equal 2 (working) + 1 (idle) full-ration slaves');
+      assert.equal(before.shortfall, 1, 'LA-25: shortfall should be upkeep − stock − yield = 1');
+      assert.equal(before.text, 'Food 1 · fields +1 · upkeep 3 · short 1', 'LA-25: shortage status text');
+      assert.equal(before.shortText, '· short 1', 'LA-25: the red shortfall marker should render');
+      const rgb = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(before.shortColor || '');
+      assert.ok(rgb, `LA-25: could not read the shortfall colour (${before.shortColor})`);
+      assert.ok(
+        Number(rgb[1]) > Number(rgb[2]) && Number(rgb[1]) > Number(rgb[3]),
+        `LA-25: the shortfall marker should be red (got ${before.shortColor})`
+      );
+      assert.equal(before.buyVisible, true, 'LA-25: Buy Grain should be visible');
+      assert.equal(before.buyDisabled, false, 'LA-25: Buy Grain should be enabled at 500 DA / 1 food');
+      assert.equal(
+        before.buyText,
+        'Buy Grain (+25 · 40 DA)',
+        'LA-25: Buy Grain should advertise the batch and price'
+      );
+
+      // Real pointer click on the Buy Grain button.
+      await driver.clickSelector('[data-testid="slave-buy-grain"]');
+      await driver.waitFor(
+        () => {
+          const text = (
+            document.querySelector('[data-testid="slave-grain-status"]')?.textContent || ''
+          )
+            .replace(/\s+/g, ' ')
+            .trim();
+          return text === 'Food 26 · fields +1 · upkeep 3';
+        },
+        4000,
+        40,
+        'LA-25: grain status did not move from Food 1 · short 1 to Food 26 after Buy Grain'
+      );
+      const afterBuy = await readGrain();
+      assert.equal(afterBuy.food, 26, 'LA-25: +25 grain after the purchase (1 → 26)');
+      assert.equal(afterBuy.shortfall, 0, 'LA-25: the shortfall should clear once stock+yield covers upkeep');
+      assert.equal(afterBuy.shortText, null, 'LA-25: the red short marker should disappear');
+      assert.equal(afterBuy.text, 'Food 26 · fields +1 · upkeep 3', 'LA-25: post-purchase status text');
+      assert.match(
+        afterBuy.toast,
+        /Bought 25 grain for 40 DA/,
+        `LA-25: purchase toast missing (got "${afterBuy.toast}")`
+      );
+
+      // The debounced autosave must agree with the DOM and toast.
+      const savedAfterBuy = await driver.waitFor(
+        (key) => {
+          const raw = localStorage.getItem(key);
+          if (!raw) return null;
+          let camp;
+          try {
+            camp = JSON.parse(raw)?.autosave?.payload?.campaign;
+          } catch {
+            return null;
+          }
+          if (!camp) return null;
+          if (camp.foodStockpile !== 26 || camp.dinarii !== 460) return null;
+          return {
+            food: camp.foodStockpile,
+            dinarii: camp.dinarii,
+            slaves: camp.slaves.map((s) => ({ id: s.id, working: s.working, rations: s.rations })),
+          };
+        },
+        5000,
+        80,
+        'LA-25: autosave did not persist the Buy Grain purchase (want 26 food / 460 DA)',
+        [SAVE_STORAGE_KEY]
+      );
+      assert.equal(savedAfterBuy.dinarii, seeded.dinarii - 40, 'LA-25: autosave must show Dinarii −40');
+      assert.equal(savedAfterBuy.food, before.food + 25, 'LA-25: autosave must show Food +25');
+      assert.deepEqual(
+        savedAfterBuy.slaves.map((s) => [s.working, s.rations]),
+        [
+          [true, 'full'],
+          [false, 'full'],
+        ],
+        'LA-25: buying grain must not disturb the slave roster'
+      );
+
+      // Advance one real cycle: the field yield comes in before the meals are
+      // charged, so 26 + 1 − 3 = 24 food (and nobody starves).
+      await driver.clickSelector('[data-testid="polity-advance-cycle-btn"]');
+      await driver.waitFor(
+        () => {
+          const heading = Array.from(document.querySelectorAll('[role="dialog"]')).some((d) =>
+            /Seal the Ledger/i.test(d.textContent || '')
+          );
+          return heading;
+        },
+        5000,
+        40,
+        'LA-25: advancing the cycle did not surface the cycle ledger digest'
+      );
+      await driver.clickButton(/^Seal the Ledger$/i, '[role="dialog"]');
+      await driver.waitFor(
+        () => {
+          const text = (
+            document.querySelector('[data-testid="slave-grain-status"]')?.textContent || ''
+          )
+            .replace(/\s+/g, ' ')
+            .trim();
+          return text === 'Food 24 · fields +1 · upkeep 3';
+        },
+        6000,
+        50,
+        'LA-25: after one cycle the granary should be 24 food (26 + 1 tended − 3 upkeep)'
+      );
+
+      const savedAfterCycle = await driver.waitFor(
+        (key, expectedCycle) => {
+          const raw = localStorage.getItem(key);
+          if (!raw) return null;
+          let camp;
+          try {
+            camp = JSON.parse(raw)?.autosave?.payload?.campaign;
+          } catch {
+            return null;
+          }
+          if (!camp) return null;
+          if (camp.cycle !== expectedCycle || camp.foodStockpile !== 24) return null;
+          const living = camp.slaves.filter((s) => s.health > 0);
+          return {
+            cycle: camp.cycle,
+            food: camp.foodStockpile,
+            living: living.map((s) => ({ id: s.id, working: s.working, health: s.health })),
+          };
+        },
+        5000,
+        80,
+        'LA-25: autosave did not persist the post-cycle granary (Food 24, cycle +1)',
+        [SAVE_STORAGE_KEY, seeded.cycle + 1]
+      );
+      assert.equal(savedAfterCycle.food, 24, 'LA-25: working fields yielded +1 before 3 upkeep');
+      assert.equal(savedAfterCycle.living.length, 2, 'LA-25: neither fed slave should starve');
+      assert.deepEqual(
+        savedAfterCycle.living.map((s) => s.working),
+        [true, false],
+        'LA-25: both slaves should survive the cycle with their assignments intact'
+      );
+      assert.ok(
+        savedAfterCycle.living.every((s) => s.health === 80),
+        'LA-25: a fed, non-overworked slave should keep full health'
+      );
+
+      await driver.clearErrorsAndAssertClean('LA-25');
     },
   });
 }

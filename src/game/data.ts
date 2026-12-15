@@ -81,6 +81,13 @@ export const ASSET_PATHS = {
   loreLibitinariusMortuary: '/src/assets/images/lore_libitinarius_mortuary.jpg',
   loreMedicusAnimiAsylum: '/src/assets/images/lore_medicus_animi_asylum.jpg',
   loreChemistViceVaults: '/src/assets/images/lore_chemist_vice_vaults.jpg',
+  // Wave 18 — new editorial art for the five playable offices and the Chancery Audit.
+  officeEugenicistArt: '/src/assets/images/office_eugenicist_magister_generis.jpg',
+  officeChemistArt: '/src/assets/images/office_chemist_magister_chemiae.jpg',
+  officePsychiatristArt: '/src/assets/images/office_psychiatrist_medicus_mentis.jpg',
+  officeExecutionerArt: '/src/assets/images/office_executioner_carnifex_imperii.jpg',
+  officeLibitinariusArt: '/src/assets/images/office_libitinarius_undertaker_of_the_marble.jpg',
+  officeMarkusAuditArt: '/src/assets/images/office_chancery_markus_vellus_audit.jpg',
   loreAtlantisMadchenArena: '/src/assets/images/lore_atlantis_madchen_arena.jpg',
   loreAtlantisMadchenVanguard: '/src/assets/images/lore_atlantis_madchen_vanguard.jpg',
   lorePoultryHumiliationRooster: '/src/assets/images/lore_poultry_humiliation_rooster.jpg',

@@ -1,6 +1,6 @@
 # The Imperial Plate Archive & Procedural Cyber-Roman Soundtrack
 
-> **Codex Classification:** Volumen XIV — *Anima Imperii* · Complete Visual Canon (All 91 Imperial Plates, Character Portraits, System Diagrams & Scenic Dioramas) & Procedural Web Audio Score
+> **Codex Classification:** Volumen XIV — *Anima Imperii* · Complete Visual Canon (All 97 Imperial Plates, Character Portraits, System Diagrams & Scenic Dioramas) & Procedural Web Audio Score
 > **Principium:** *"Veritas in signo, fraus in falso."* — §1.9 *Falsum Signum* *(Truth resides in the verified seal; every plate below is an authentic record of the Imperium.)*
 > **Archival Seal:** *Catalogued by the Chancery of Markus Vellus, Magister Umbrae (§2.10), for Codex → Guide & Reference*
 
@@ -319,6 +319,30 @@
 
 ---
 
+## VIII-C. Offices at Work — The Five Practica, the Mind & the Marble (Plates XCII–XCVII)
+
+The Wave 18 editorial plates for the five playable Doctrinal Offices and the Shadow Chancellor's audit. Each office plate is the banner art in its `OfficePracticesPanel` accordion card and the dossier image of its 3D office pavilion (`OFFICE_WORLD_META.imagePath`); the Markus plate opens the **Chancery Audit** strip. `ASSET_PATHS` keys are in parentheses.
+
+![The Eugenicist — Magister Generis](../src/assets/images/office_eugenicist_magister_generis.jpg)
+*Plate XCII — **The Eugenicist, Magister Generis** (`office_eugenicist_magister_generis.jpg`, `officeEugenicistArt`): The Magister measures a living arm with brass calipers before the gene-vats — every splice is a new strain cut from living flesh.*
+
+![The Chemist — Magister Chemiae](../src/assets/images/office_chemist_magister_chemiae.jpg)
+*Plate XCIII — **The Chemist, Magister Chemiae** (`office_chemist_magister_chemiae.jpg`, `officeChemistArt`): A violet draught is poured beneath the alembics while the seated patient's thoughts rise in smoke — the first two doses quicken, the next only bend the mind.*
+
+![The Psychiatrist — Medicus Mentis](../src/assets/images/office_psychiatrist_medicus_mentis.jpg)
+*Plate XCIV — **The Psychiatrist, Medicus Mentis** (`office_psychiatrist_medicus_mentis.jpg`, `officePsychiatristArt`): An inmate under the neural mirror of the asylum — where psyche is the recovery measure, not the arena condition.*
+
+![The Executioner — Carnifex Imperii](../src/assets/images/office_executioner_carnifex_imperii.jpg)
+*Plate XCV — **The Executioner, Carnifex Imperii** (`office_executioner_carnifex_imperii.jpg`, `officeExecutionerArt`): The axe raised above the condemned in the forum, the crowd's roar already bought — the sentence that leaves a deed and a body for the marble.*
+
+![The Libitinarius — Undertaker of the Marble](../src/assets/images/office_libitinarius_undertaker_of_the_marble.jpg)
+*Plate XCVI — **The Libitinarius, Undertaker of the Marble** (`office_libitinarius_undertaker_of_the_marble.jpg`, `officeLibitinariusArt`): The masked Undertaker weighs the dead by candlelight — before the pyre, the grave, or the anatomical study that charges the aether grid.*
+
+![The Chancery Audit — Markus Vellus](../src/assets/images/office_chancery_markus_vellus_audit.jpg)
+*Plate XCVII — **Chancery Audit — Markus Vellus** (`office_chancery_markus_vellus_audit.jpg`, `officeMarkusAuditArt`): The Shadow Chancellor reads every protocol in the margin — SEALED eases the ledger by 1, FLAGGED marks it by +2, NOTED writes nothing.*
+
+---
+
 ## IX. The Procedural Cyber-Roman Music Engine (`src/game/musicEngine.ts`)
 
 > *Markus Vellus:* "A silent palace breeds whispers; a disciplined score commands the room before a single magistrate speaks. Every brass drone in the Basilica, every Phrygian war-drum in the Amphitheatrum, and every crystalline choir in the Sanctuary is synthesized live inside the browser from deterministic mathematics."
@@ -354,13 +378,13 @@ The score starts after the first user gesture, follows theater changes automatic
 
 ## X. Archival Provenance, Asset Registry & Cross-References
 
-All **91 plates** above are registered in `ASSET_PATHS` (`src/game/data.ts`), catalogued once in `ARTWORK_PLATES` (`src/game/artworkCatalog.ts`, generated from this document by `scripts/generate-artwork-catalog.mjs`), and displayed through `DocsBrowserView` in **Codex → Guide & Reference**, with zoomable artwork in the shared `<dialog>` lightbox. The same catalogue drives the in-game **Illustrated Atlas of Neo-Roma Atlantis** (3D Imperium), which lists every plate with its archival number, category filter and full-screen lightbox, and feeds the reusable `ArtworkBanner` / `ArtPlateStrip` panels (`src/components/ArtworkPanels.tsx`) that anchor Polity, Council, War Table, Codex, Skills, Armory and the Domus to their dedicated plates. All plates on disk are non-empty `.jpg` files (zero `.svg` assets are permitted in `src/assets/images/` per `src/game/artwork.test.ts`), with the 23 character portrait & diagram plates generated via `node scripts/generate-character-and-diagram-assets.mjs`.
+All **97 plates** above are registered in `ASSET_PATHS` (`src/game/data.ts`), catalogued once in `ARTWORK_PLATES` (`src/game/artworkCatalog.ts`, generated from this document by `scripts/generate-artwork-catalog.mjs`), and displayed through `DocsBrowserView` in **Codex → Guide & Reference**, with zoomable artwork in the shared `<dialog>` lightbox. The same catalogue drives the in-game **Illustrated Atlas of Neo-Roma Atlantis** (3D Imperium), which lists every plate with its archival number, category filter and full-screen lightbox, and feeds the reusable `ArtworkBanner` / `ArtPlateStrip` panels (`src/components/ArtworkPanels.tsx`) that anchor Polity, Council, War Table, Codex, Skills, Armory and the Domus to their dedicated plates. All plates on disk are non-empty `.jpg` files (zero `.svg` assets are permitted in `src/assets/images/` per `src/game/artwork.test.ts`), with the 23 character portrait & diagram plates generated via `node scripts/generate-character-and-diagram-assets.mjs`.
 
 | Concern | Source File |
 | :--- | :--- |
-| Asset registry (`ASSET_PATHS`, all 91 plates) | `src/game/data.ts` |
+| Asset registry (`ASSET_PATHS`, all 97 plates) | `src/game/data.ts` |
 | Gallery, Markdown & Lightbox UI | `src/components/DocsBrowserView.tsx`, `src/components/DocMarkdown.tsx` |
-| Canonical plate catalogue (91 entries, 9 categories) | `src/game/artworkCatalog.ts` |
+| Canonical plate catalogue (97 entries, 9 categories) | `src/game/artworkCatalog.ts` |
 | Lightweight gallery thumbnails (`src/assets/images/thumbs/`) | `scripts/generate-artwork-thumbnails.sh` |
 | In-game Atlas, screen banners & plate strips | `src/components/ImperiumWorld3DView.tsx`, `src/components/ArtworkPanels.tsx` |
 | 9-mood ambient music director & UI SFX | `src/game/musicEngine.ts`, `src/game/audio.ts` |

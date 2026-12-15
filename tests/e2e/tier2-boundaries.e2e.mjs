@@ -1857,7 +1857,7 @@ export function registerTests(register) {
     tier: 2,
     feature: 'F17',
     track: 'baseline_interaction',
-    name: 'Illustrated Atlas starts collapsed and expands to all 91 plates',
+    name: 'Illustrated Atlas starts collapsed and expands to all 97 plates',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
@@ -1869,18 +1869,18 @@ export function registerTests(register) {
           docHeight: document.documentElement.scrollHeight,
         };
       });
-      assert.equal(collapsed.mounted, 91, 'all 91 plate cards stay mounted for deep links');
+      assert.equal(collapsed.mounted, 97, 'all 97 plate cards stay mounted for deep links');
       assert.equal(collapsed.visible, 0, 'atlas grid must start collapsed');
       assert.ok(collapsed.docHeight < 2500, `3D Imperium must stay compact when collapsed (height=${collapsed.docHeight})`);
-      await driver.clickButton(/Browse the 91-plate archive/i);
+      await driver.clickButton(/Browse the 97-plate archive/i);
       await driver.waitFor(
         () =>
           Array.from(document.querySelectorAll('[data-testid^="atlas-plate-"]')).filter(
             (c) => c.getBoundingClientRect().height > 0
-          ).length === 91,
+          ).length === 97,
         4000,
         50,
-        'Expected all 91 atlas plates to become visible after expanding'
+        'Expected all 97 atlas plates to become visible after expanding'
       );
       await driver.clearErrorsAndAssertClean('T2-F17-03');
     },

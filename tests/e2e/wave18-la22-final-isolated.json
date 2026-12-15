@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-12-15T08:49:15.873Z",
+  "swiftshader": true,
+  "totalDurationMs": 22284,
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-22",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 17: the 3D World shows the Doctrinal Offices landmark and five office chips (held Eugenicist marked, palace selected by default); office chips swap the dossier (held vs Not currently held + office-required wording), the Eugenicist dossier's Open Office Practica action lands on Polity → Arena with the OfficePractica panel and the office held, and the WebGL offices canvas is non-blank",
+      "status": "passed",
+      "durationMs": 21186,
+      "error": null
+    }
+  ]
+}

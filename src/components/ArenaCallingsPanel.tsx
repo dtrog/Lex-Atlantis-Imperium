@@ -27,6 +27,7 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
 }) => {
   const [tradeChoices, setTradeChoices] = useState<Partial<Record<ArenaCallingId, string>>>({});
   const [spectacleChoices, setSpectacleChoices] = useState<Partial<Record<ArenaCallingId, string>>>({});
+  const [chosenCalling, setChosenCalling] = useState<ArenaCallingId | null | undefined>(undefined);
   const offers = ARENA_CALLINGS.map((calling) => {
     const subjects = arenaCallingTradeSubjects(campaign, calling.id);
     const preferred = tradeChoices[calling.id];
@@ -47,6 +48,10 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
     };
   });
   if (offers.length === 0) return null;
+  const defaultExpandedId =
+    offers.find(({ offer }) => offer.trade.available || offer.spectacle.available)?.offer.id ??
+    offers[0].offer.id;
+  const expandedId = chosenCalling === undefined ? defaultExpandedId : chosenCalling;
 
   return (
     <section
@@ -67,15 +72,23 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
           calling each cycle
         </p>
       </div>
-      <p className="text-[10px] leading-snug text-[#A39887]">
-        The Breeder sells pedigree and stages monsters; the Slaver auctions the chain and sends
-        slaves to the sand; the Beastmaster brokers the menagerie and looses the hunt; the
-        Psychiatrist keeps the asylum and presents its broken minds. The Executioner turns the
-        condemned into public examples; the Eugenicist grades blood and perfects the chosen; the
-        Chemist sells the tincture that fires the blood; the Libitinarius reads the last rites and
-        takes the grave’s due. Trades build calling standing, raising rank and swelling trade
-        payouts. Each calling’s spectacle carries its own rank boon onto the sand.
-      </p>
+      <details
+        data-testid="arena-callings-about"
+        className="rounded border border-[#2F2822] bg-[#121016] px-2.5 py-2"
+      >
+        <summary className="cursor-pointer font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">
+          How the Eight Callings work
+        </summary>
+        <p className="mt-1.5 text-[10px] leading-snug text-[#A39887]">
+          The Breeder sells pedigree and stages monsters; the Slaver auctions the chain and sends
+          slaves to the sand; the Beastmaster brokers the menagerie and looses the hunt; the
+          Psychiatrist keeps the asylum and presents its broken minds. The Executioner turns the
+          condemned into public examples; the Eugenicist grades blood and perfects the chosen; the
+          Chemist sells the tincture that fires the blood; the Libitinarius reads the last rites and
+          takes the grave’s due. Trades build calling standing, raising rank and swelling trade
+          payouts. Each calling’s spectacle carries its own rank boon onto the sand.
+        </p>
+      </details>
 
       <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
         {offers.map(({ offer, subjects, selectedSubjectId, spectacleSubjects, selectedSpectacleId }) => {
@@ -83,6 +96,7 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
           const tradeAvailable = trade.available;
           const spectacleAvailable = spectacle.available;
           const spectaclePurse = ARENA_CALLING_SPECTACLE_PURSE[offer.id];
+          const isExpanded = expandedId === offer.id;
           return (
             <article
               key={offer.id}
@@ -91,7 +105,19 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
               data-office={definition.officeId ?? 'free'}
               className="rounded border border-[#342C26] bg-[#121016] p-2.5 space-y-1.5"
             >
-              <div className="flex items-start justify-between gap-2">
+              <button
+                type="button"
+                data-testid={`arena-calling-toggle-${offer.id}`}
+                aria-expanded={isExpanded}
+                aria-controls={`arena-calling-body-${offer.id}`}
+                onClick={() =>
+                  setChosenCalling((current) => {
+                    const openId = current === undefined ? defaultExpandedId : current;
+                    return openId === offer.id ? null : offer.id;
+                  })
+                }
+                className="flex w-full items-start justify-between gap-2 text-left"
+              >
                 <div className="min-w-0">
                   <div className="font-mono-num text-[8px] uppercase tracking-[0.2em] text-[#C89B54]">
                     {definition.latin}
@@ -111,7 +137,7 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
                 <span className="shrink-0 rounded border border-[#4A3E33] px-1.5 py-0.5 font-mono-num text-[8px] uppercase tracking-wider text-[#C6BAA6]">
                   {offer.rank}
                 </span>
-              </div>
+              </button>
               <p className="font-mono-num text-[9px] leading-snug text-[#A39887]">
                 {definition.blurb}
               </p>
@@ -142,6 +168,32 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
                 </div>
               </div>
 
+              <div className="flex flex-wrap gap-1.5 font-mono-num text-[8px] uppercase tracking-wider">
+                <span
+                  className={`rounded border px-1.5 py-0.5 ${
+                    tradeAvailable
+                      ? 'border-[#3DA68F] bg-[#132622] text-[#7CE0C9]'
+                      : 'border-[#342C26] bg-[#121016] text-[#8E8476]'
+                  }`}
+                >
+                  {tradeAvailable ? `Trade ready · +${trade.payout} DA` : 'Trade locked'}
+                </span>
+                <span
+                  className={`rounded border px-1.5 py-0.5 ${
+                    spectacleAvailable
+                      ? 'border-[#5C3A78] bg-[#1C1328] text-[#E6C7F5]'
+                      : 'border-[#342C26] bg-[#121016] text-[#8E8476]'
+                  }`}
+                >
+                  {spectacleAvailable ? 'Spectacle ready' : 'Spectacle locked'}
+                </span>
+              </div>
+
+              <div
+                id={`arena-calling-body-${offer.id}`}
+                hidden={!isExpanded}
+                className="space-y-1.5"
+              >
               <div className="grid grid-cols-1 gap-1.5 xl:grid-cols-2">
               <div className="rounded border border-[#2B241E] bg-[#0B0A0C]/70 p-2 space-y-1">
                 <div className="flex items-center justify-between gap-2">
@@ -252,6 +304,7 @@ export const ArenaCallingsPanel: React.FC<ArenaCallingsPanelProps> = ({
                 >
                   {spectacleAvailable ? 'Stage Spectacle' : 'Spectacle unavailable'}
                 </button>
+              </div>
               </div>
               </div>
             </article>

@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 /**
- * Wave 17 doc screenshot: docs/screenshots/arena-simple-tournament.png
+ * Wave 18/19 doc screenshot: docs/screenshots/arena-simple-tournament.png
  *
  * Boots a fresh autostart campaign through the same AppDriver as the e2e
  * suites, opens Polity -> Arena, proclaims the Ludus Magni if the save has no
  * season, verifies the simplified default compact board (details hidden, next
- * action visible, toggle collapsed) and writes a 1440x900 screenshot of the
- * default tournament view in its Arena context.
+ * action visible, toggle collapsed), plus the Wave 18 full-width season mount
+ * above the games row and the default-closed Gallery of the sands <details>,
+ * gates the Wave 19 Arena quick nav (four jump buttons over the four Arena
+ * anchors), and writes a 1440x900 screenshot with the quick nav above the
+ * default tournament view.
  *
  * Usage:
  *   SWIFTSHADER=1 E2E_CHROME_NO_SANDBOX=1 node tests/e2e/capture-arena-simple-tournament.mjs
@@ -121,8 +124,84 @@ try {
     throw new Error(`the compact board has no ready quick-stage action: ${JSON.stringify(compact)}`);
   }
 
-  // 1440x900 viewport scrolled so the compact board sits below the sticky
-  // Arena sub-tabs with some Arena context above/below it.
+  // Wave 18 layout gate: full-width season mount before the games row and the
+  // gallery collapsed by default.
+  const wave18 = await driver.cdp.evaluate(() => {
+    const mount = document.querySelector('[data-testid="arena-season-mount"]');
+    const board = document.querySelector('[data-testid="arena-season-board"]');
+    const grid = mount?.parentElement;
+    const gallery = document.querySelector('[data-testid="arena-gallery-details"]');
+    const games = gallery?.closest('section');
+    const width = (el) => el?.getBoundingClientRect().width ?? -1;
+    const galleryBody = gallery?.querySelector(':scope > div');
+    return {
+      mountExists: Boolean(mount),
+      mountClass: mount?.className ?? '',
+      mountWidth: width(mount),
+      gridWidth: width(grid),
+      gamesWidth: width(games),
+      boardInside: Boolean(board && mount?.contains(board)),
+      boardBeforeGames: Boolean(
+        board && games && board.compareDocumentPosition(games) & Node.DOCUMENT_POSITION_FOLLOWING
+      ),
+      galleryTag: gallery?.tagName ?? null,
+      galleryOpen: gallery?.open ?? null,
+      gallerySummary: (gallery?.querySelector('summary')?.textContent || '').trim(),
+      galleryBodyVisible: Boolean(galleryBody && galleryBody.checkVisibility()),
+    };
+  });
+  if (
+    !wave18.mountExists ||
+    !/(^|\s)lg:col-span-12(\s|$)/.test(wave18.mountClass) ||
+    !wave18.boardInside ||
+    !wave18.boardBeforeGames ||
+    wave18.mountWidth < wave18.gridWidth - 2 ||
+    wave18.mountWidth <= wave18.gamesWidth * 1.5
+  ) {
+    throw new Error(`the season board is not the full-width Wave 18 mount: ${JSON.stringify(wave18)}`);
+  }
+  if (
+    wave18.galleryTag !== 'DETAILS' ||
+    wave18.galleryOpen !== false ||
+    wave18.gallerySummary !== 'Gallery of the sands' ||
+    wave18.galleryBodyVisible
+  ) {
+    throw new Error(`the arena gallery is not the default-closed Wave 18 details: ${JSON.stringify(wave18)}`);
+  }
+
+  // Wave 19: the Arena quick nav sits at the top of the tab, above the season
+  // board, and links the four Arena anchors.
+  const wave19 = await driver.cdp.evaluate(() => {
+    const bar = document.querySelector('[data-testid="arena-quick-nav"]');
+    if (!bar) return null;
+    const rect = bar.getBoundingClientRect();
+    return {
+      text: (bar.textContent || '').replace(/\s+/g, ' ').trim(),
+      visible: Boolean(rect.width > 0 && rect.height > 0),
+      buttons: Array.from(bar.querySelectorAll('button[data-testid]')).map((button) => ({
+        id: button.getAttribute('data-testid'),
+        text: (button.textContent || '').trim(),
+        visible: Boolean(button.getClientRects().length),
+      })),
+      anchors: ['arena-season-board', 'arena-callings', 'office-practices', 'arena-menagerie'].map(
+        (id) => Boolean(document.querySelector(`[data-testid="${id}"]`))
+      ),
+    };
+  });
+  if (!wave19 || !wave19.visible) {
+    throw new Error(`the Wave 19 Arena quick nav did not mount: ${JSON.stringify(wave19)}`);
+  }
+  if (
+    wave19.buttons.map((button) => button.id).join(',') !==
+      'arena-quick-nav-tournament,arena-quick-nav-callings,arena-quick-nav-offices,arena-quick-nav-menagerie' ||
+    wave19.buttons.some((button) => !button.visible) ||
+    wave19.anchors.some((exists) => !exists)
+  ) {
+    throw new Error(`the Wave 19 Arena quick nav is incomplete: ${JSON.stringify(wave19)}`);
+  }
+
+  // 1440x900 viewport scrolled so the Wave 19 quick nav and the compact
+  // season board both sit below the sticky Arena sub-tabs.
   await driver.cdp.send('Emulation.setDeviceMetricsOverride', {
     width: 1440,
     height: 900,
@@ -131,9 +210,12 @@ try {
   });
   await sleep(300);
   await driver.cdp.evaluate(() => {
-    const board = document.querySelector('[data-testid="arena-season-board"]');
-    const rect = board.getBoundingClientRect();
+    const quick = document.querySelector('[data-testid="arena-quick-nav"]');
+    const rect = quick.getBoundingClientRect();
     window.scrollTo(0, Math.max(0, rect.top + window.scrollY - 150));
+    // Screenshot cleanup: the season-open toast floats over the sticky Arena
+    // sub-tabs at this scroll offset, so dismiss it for this one capture.
+    document.querySelector('[role="status"] button[aria-label="Dismiss notification"]')?.click();
     // Screenshot cleanup: the fixed Companion chat bubble overlaps the
     // board area's bottom-right corner, so hide it for this one capture only.
     document.querySelectorAll('button').forEach((button) => {
@@ -150,7 +232,11 @@ try {
   const layout = await driver.cdp.evaluate(() => {
     const board = document.querySelector('[data-testid="arena-season-board"]');
     const rect = board.getBoundingClientRect();
+    const quick = document.querySelector('[data-testid="arena-quick-nav"]');
+    const quickRect = quick.getBoundingClientRect();
     return {
+      quickTop: Math.round(quickRect.top),
+      quickBottom: Math.round(quickRect.bottom),
       boardTop: Math.round(rect.top),
       boardBottom: Math.round(rect.bottom),
       boardWidth: Math.round(rect.width),
@@ -161,12 +247,15 @@ try {
   if (layout.boardTop < 0 || layout.boardBottom > layout.innerHeight) {
     throw new Error(`compact board is not fully in the viewport: ${JSON.stringify(layout)}`);
   }
+  if (layout.quickTop < 0 || layout.quickBottom > layout.innerHeight) {
+    throw new Error(`the Wave 19 quick nav is not inside the tournament capture: ${JSON.stringify(layout)}`);
+  }
   await sleep(150);
   const png = await driver.cdp.captureScreenshot();
   await mkdir(OUT_DIR, { recursive: true });
   await writeFile(OUT_FILE, png);
   console.log(
-    `[capture] saved ${path.relative(REPO_ROOT, OUT_FILE)} (${png.length} bytes, 1440x900, boardTop=${layout.boardTop}, boardBottom=${layout.boardBottom}, quick="${compact.quickText}")`
+    `[capture] saved ${path.relative(REPO_ROOT, OUT_FILE)} (${png.length} bytes, 1440x900, quickTop=${layout.quickTop}, boardTop=${layout.boardTop}, boardBottom=${layout.boardBottom}, quick="${compact.quickText}")`
   );
   await driver.clearErrorsAndAssertClean('capture-arena-simple-tournament');
 } finally {

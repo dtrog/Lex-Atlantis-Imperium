@@ -78,8 +78,8 @@ const VOLUME_GROUPS: VolumeGroup[] = [
   {
     id: 'archivum',
     roman: 'Band VI',
-    label: 'Swarms, AI Engine & 91 Plates',
-    subtitle: 'Multi-LLM, BFT Swarms, Language Forge, Music & 91-Plate Character/Diagram Canon',
+    label: 'Swarms, AI Engine & 97 Plates',
+    subtitle: 'Multi-LLM, BFT Swarms, Language Forge, Music & 97-Plate Character/Diagram Canon',
     docIds: [
       'ai-architecture-multi-llm-and-testing',
       'artwork-gallery',

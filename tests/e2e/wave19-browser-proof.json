@@ -1,0 +1,128 @@
+{
+  "generatedAt": "2026-12-15T09:29:06.000Z",
+  "tree": "tree-03b0623679e41614",
+  "finalBundle": {
+    "indexHtml": {
+      "file": "dist/index.html",
+      "sha256": "2c3c6c77adfca88e94f1d009ab09597428f70e40006c4700a1ca070eb6e275fc"
+    },
+    "js": {
+      "file": "dist/assets/index-VEsO9Iv7.js",
+      "sha256": "c971bf567aff78081bdfae31c75dc811a2cd7bbb96c643442900a877671d18c1"
+    },
+    "css": {
+      "file": "dist/assets/index-DU5aO-LK.css",
+      "sha256": "0142595ebcb16426d7b66a1369e76a826d0da6826fa758a40fffc446b703e2fa"
+    },
+    "note": "Final production rebuild done after the last reviewer engine guard (stateOf only prefers the slave_asylum_<id> twin when twin.psychState !== undefined, else legacy inmate state). No file under src/, server.ts, index.html or vite.config.ts was newer than dist/index.html at report time."
+  },
+  "unit": {
+    "command": "npm test",
+    "log": "tests/e2e/wave19-units-final.log",
+    "tests": 1535,
+    "passed": 1535,
+    "failed": 0,
+    "durationMs": 6154.768,
+    "note": "Final source; the earlier pre-reviewer count was 1533/1533, the two added regression tests bring it to 1535."
+  },
+  "fullLaRegression": {
+    "command": "E2E_CHROME_NO_SANDBOX=1 node tests/e2e/run-e2e.mjs --tier=1 --swiftshader --filter=LA- --json=tests/e2e/wave19-la-regression.json",
+    "json": "tests/e2e/wave19-la-regression.json",
+    "log": "tests/e2e/wave19-la-regression.log",
+    "timestamp": "2026-12-15T09:27:43.401Z",
+    "total": 24,
+    "passed": 24,
+    "failed": 0,
+    "totalDurationMs": 453795,
+    "byTier": {
+      "Tier 1": {
+        "total": 24,
+        "passed": 24,
+        "failed": 0
+      }
+    },
+    "byTrack": {
+      "living_arena": {
+        "total": 24,
+        "passed": 24,
+        "failed": 0
+      }
+    },
+    "durationsMs": {
+      "LA-01": 26940,
+      "LA-02": 13125,
+      "LA-03": 16016,
+      "LA-04": 10816,
+      "LA-05": 23524,
+      "LA-06": 27176,
+      "LA-07": 25954,
+      "LA-08": 24569,
+      "LA-09": 21381,
+      "LA-10": 13710,
+      "LA-11": 17004,
+      "LA-12": 18151,
+      "LA-13": 16143,
+      "LA-14": 17567,
+      "LA-15": 19347,
+      "LA-16": 14863,
+      "LA-17": 18194,
+      "LA-18": 14130,
+      "LA-19": 18173,
+      "LA-20": 13464,
+      "LA-21": 18180,
+      "LA-22": 19669,
+      "LA-23": 12795,
+      "LA-24": 18285
+    },
+    "errors": {},
+    "autoRetries": 0,
+    "note": "Final 24-test LA-* suite on the final rebuilt bundle (LA-01..LA-24). Every test passed on its first attempt; no duration exceeded the living-arena budget and no automatic CDP relaunch/retry ran (LA-24 18285ms, longest LA-06 27176ms)."
+  },
+  "isolatedLa24OnFinalBundle": {
+    "command": "E2E_CHROME_NO_SANDBOX=1 node tests/e2e/run-e2e.mjs --tier=1 --swiftshader --filter=LA-24 --json=tests/e2e/wave19-la24-final-isolated.json",
+    "json": "tests/e2e/wave19-la24-final-isolated.json",
+    "log": "tests/e2e/wave19-la24-final-isolated.log",
+    "status": "passed",
+    "durationMs": 16961,
+    "totalDurationMs": 18295
+  },
+  "developmentFlakeRecord": {
+    "json": "tests/e2e/wave19-la24-iter2.json",
+    "durationMs": 76671,
+    "status": "passed",
+    "classification": "SwiftShader/CDP flake, not a bug: the first LA-24 attempt in this development run was cut off by the runner 60s timeout (CDP evaluate stall); the runner relaunched Chrome and the automatic retry passed. The next isolated run was 16.3s clean (superseded artifact removed) and all final-bundle runs (full 24/24, isolated 1/1) had no retries."
+  },
+  "screenshots": {
+    "arena-callings.png": {
+      "sha256": "1b066963bdd7fb79f3d72ec868aacec1bb26cd20cfc2c0b15c191c5cdd94c6c3",
+      "bytes": 132898,
+      "dimensions": "1440x822",
+      "shows": "Wave 19 single-open accordion on the seeded calling-ready roster: Breeder (first ready calling) expanded with its trade/spectacle actions and selectors; the other seven callings collapsed but showing latin/office/name/rank/blurb/Standing 0/100 meter and both status chips (Trade ready \u00b7 +N DA or Trade locked; Spectacle ready or Spectacle locked); default-closed \"How the Eight Callings work\" details. All 16 offer buttons stay mounted (7 hidden bodies)."
+    },
+    "arena-simple-tournament.png": {
+      "sha256": "6e1c43aad719e778280422c954da5d875b12372b06f6ecfdcfd22af5213f6ac7",
+      "bytes": 347057,
+      "dimensions": "1440x900",
+      "shows": "Wave 19 Arena quick nav (Arena quick nav \u00b7 Tournament \u00b7 Callings \u00b7 Office Practica \u00b7 Menagerie) above the full-width Ludus Magni season board (quickTop=150, boardTop=507, boardBottom=665 in the 1440x900 viewport); Gallery of the sands remains default-closed. The season-open toast was dismissed for the capture only."
+    }
+  },
+  "captureCommands": [
+    "SWIFTSHADER=1 E2E_CHROME_NO_SANDBOX=1 node tests/e2e/capture-arena-callings.mjs",
+    "SWIFTSHADER=1 E2E_CHROME_NO_SANDBOX=1 node tests/e2e/capture-arena-simple-tournament.mjs"
+  ],
+  "captureLogs": [
+    "tests/e2e/wave19-capture-callings.log",
+    "tests/e2e/wave19-capture-tournament.log"
+  ],
+  "filesChanged": [
+    "tests/e2e/living-arena.e2e.mjs (new LA-24 + accordion-aware readEightCallings and boon visibility assertions)",
+    "tests/e2e/capture-arena-callings.mjs (Wave 19 accordion gates + clip log fields)",
+    "tests/e2e/capture-arena-simple-tournament.mjs (Wave 19 quick-nav gate, quick-nav framing, toast dismissal)",
+    "docs/screenshots/arena-callings.png",
+    "docs/screenshots/arena-simple-tournament.png",
+    "tests/e2e/wave19-browser-proof.json"
+  ],
+  "notChanged": [
+    "No app/engine/docs edits were made by this agent. office-practica.png and world3d-offices.png are unaffected by Wave 19 (office panel clip content and 3D view unchanged) and were left as the Wave 18 refreshed captures."
+  ]
+}

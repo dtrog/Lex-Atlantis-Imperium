@@ -202,7 +202,7 @@ const OFFICE_WORLD_META: Record<
     z: 2.7,
     color: '#7CE0C9',
     colorNum: 0x7ce0c9,
-    imagePath: ASSET_PATHS.loreEugenicist,
+    imagePath: ASSET_PATHS.officeEugenicistArt,
     glyph: 'octahedron',
   },
   chemist: {
@@ -212,7 +212,7 @@ const OFFICE_WORLD_META: Record<
     z: 4.0,
     color: '#E6C7F5',
     colorNum: 0xe6c7f5,
-    imagePath: ASSET_PATHS.loreChemistViceVaults,
+    imagePath: ASSET_PATHS.officeChemistArt,
     glyph: 'icosahedron',
   },
   psychiatrist: {
@@ -222,7 +222,7 @@ const OFFICE_WORLD_META: Record<
     z: 4.4,
     color: '#8FB7FF',
     colorNum: 0x8fb7ff,
-    imagePath: ASSET_PATHS.loreMedicusAnimiAsylum,
+    imagePath: ASSET_PATHS.officePsychiatristArt,
     glyph: 'sphere',
   },
   executioner: {
@@ -232,7 +232,7 @@ const OFFICE_WORLD_META: Record<
     z: 4.0,
     color: '#F08E8E',
     colorNum: 0xf08e8e,
-    imagePath: ASSET_PATHS.loreDamnatioAdBestias,
+    imagePath: ASSET_PATHS.officeExecutionerArt,
     glyph: 'cone',
   },
   libitinarius: {
@@ -242,13 +242,13 @@ const OFFICE_WORLD_META: Record<
     z: 2.7,
     color: '#D8B06A',
     colorNum: 0xd8b06a,
-    imagePath: ASSET_PATHS.loreLibitinariusMortuary,
+    imagePath: ASSET_PATHS.officeLibitinariusArt,
     glyph: 'cube',
   },
 };
 
 // The Illustrated Atlas is driven by the canonical plate catalogue in
-// src/game/artworkCatalog.ts — all 91 plates of the documented archive.
+// src/game/artworkCatalog.ts — all 97 plates of the documented archive.
 
 interface DynamicActorSlot {
   rig: ArticulatedActorRig;

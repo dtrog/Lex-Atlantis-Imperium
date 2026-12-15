@@ -974,29 +974,32 @@ test('the Wave 15 spectacle-subject paragraph in the arena guide points at the o
   }
 });
 
-test('the Wave 16 office-practica paragraph in the arena guide points at the owner guide', () => {
-  const start = DOC.indexOf('**Office practica and the psychology of the sand (Wave 16).**');
-  assert.ok(start >= 0, 'the Wave 16 office-practica paragraph exists in the arena guide');
+test('the Wave 16-18 office-practica paragraph in the arena guide points at the owner guide', () => {
+  const start = DOC.indexOf('**Office practica and the psychology of the sand (Wave 16; rebalanced Wave 18).**');
+  assert.ok(start >= 0, 'the Wave 16-18 office-practica paragraph exists in the arena guide');
   const lineEnd = DOC.indexOf('\n', start);
   const section = DOC.slice(start, lineEnd < 0 ? undefined : lineEnd);
   for (const token of [
     'office-practices',
     'The Offices at Work',
     'Doctrinal Office Practica',
-    '`40 DA` + `10 energy`',
+    '`60 DA` + `15 energy`',
     '`geneticTier + 1`, cap `3`',
     '`experimentalStrain`',
     'tier-2+',
     '`20 energy`',
     '`feral`/`serene`/`lucid`',
-    '`10 DA`',
-    '`serene`/`feral`/`devout`',
-    '`0` cost each',
+    '`15 DA`/`5 DA`/`10 DA`',
+    '`lastDraught`',
+    '`chemistDoses`',
+    '`Prisoner.psychState`',
+    '`25 + round(intel × 0.75)`',
+    '`The aether grid has no room for another charge.`',
+    '`faith +2`',
+    '**The Chancery Audit (Wave 18):**',
     '`applySubjectPsychologyToEncounter`',
-    '`feral` `+15%` attack',
     '`serene` `+8` shield',
-    '`devout` `+10%` max HP',
-    '`lucid` `+5%` attack and `+3` shield',
+    '`steady` none',
     '`launchSpectatorBout`',
     '`launchOwnFighterBout`',
     '`createCombatEncounter`',
@@ -1005,9 +1008,113 @@ test('the Wave 16 office-practica paragraph in the arena guide points at the own
     '`slave_<id>`',
     '`ally_<id>`',
     '`pet_<id>`',
+    '`rehabilitateInmate`',
     'optional `officePractices` save field',
     'docs/office-practica.md',
   ]) {
-    assert.ok(section.includes(token), `the Wave 16 paragraph includes ${JSON.stringify(token)}`);
+    assert.ok(section.includes(token), `the Wave 16-18 paragraph includes ${JSON.stringify(token)}`);
   }
+});
+
+test('the Wave 18 arena layout paragraphs and PolityView placement are pinned', () => {
+  const seasonStart = DOC.indexOf('**Full-width season board (Wave 18).**');
+  assert.ok(seasonStart >= 0, 'the Wave 18 full-width season board paragraph exists');
+  const seasonLineEnd = DOC.indexOf('\n', seasonStart);
+  const seasonSection = DOC.slice(seasonStart, seasonLineEnd);
+  for (const token of [
+    '`data-testid="arena-season-mount"`',
+    '`lg:col-span-12`',
+    'after the *Ludi Cursus* block',
+    'above the left 5-column Gladiator Games and the right 7-column Ludus column row',
+    '`ArenaSeasonBoard`',
+    'no season rule, engine value or save field changes',
+  ]) {
+    assert.ok(seasonSection.includes(token), `the full-width season paragraph includes ${JSON.stringify(token)}`);
+  }
+  const galleryStart = DOC.indexOf('**Gallery of the sands (Wave 18).**');
+  assert.ok(galleryStart >= 0, 'the Wave 18 arena gallery paragraph exists');
+  const galleryLineEnd = DOC.indexOf('\n', galleryStart);
+  const gallerySection = DOC.slice(galleryStart, galleryLineEnd);
+  for (const token of [
+    '`<details data-testid="arena-gallery-details">`',
+    '**Gallery of the sands**',
+    'default-closed',
+    '`ASSET_PATHS.gladiatorDuel`',
+    '`ArtPlateStrip`',
+  ]) {
+    assert.ok(gallerySection.includes(token), `the gallery paragraph includes ${JSON.stringify(token)}`);
+  }
+  const polity = readFileSync(join(process.cwd(), 'src/components/PolityView.tsx'), 'utf8');
+  const mountAt = polity.indexOf('data-testid="arena-season-mount"');
+  assert.ok(mountAt > 0, 'PolityView has the arena-season-mount wrapper');
+  const wrapStart = polity.lastIndexOf('<div', mountAt);
+  const wrapEnd = polity.indexOf('</div>', mountAt) + 6;
+  const wrap = polity.slice(wrapStart, wrapEnd);
+  assert.ok(wrap.includes('lg:col-span-12'), 'the season mount is a full-width lg:col-span-12 cell');
+  assert.ok(wrap.includes('<ArenaSeasonBoard'), 'ArenaSeasonBoard is inside the mount');
+  assert.ok(wrap.includes('onOpenArenaSeason={onOpenArenaSeason}'));
+  assert.ok(wrap.includes('onStagePatron={onStageArenaPatron}'));
+  assert.ok(wrap.includes('onEnterFinale={onEnterArenaFinale}'));
+  assert.equal(polity.split('<ArenaSeasonBoard').length - 1, 1, 'the season board is mounted exactly once');
+  const ludiAt = polity.indexOf('Ludi Cursus · Non-Combat Track Race');
+  assert.ok(ludiAt > 0 && ludiAt < mountAt, 'the season mount sits after the Ludi Cursus block');
+  const leftAt = polity.indexOf('<section className="lg:col-span-5 gothic-panel', mountAt);
+  assert.ok(leftAt > mountAt, 'the season mount sits above the left 5-column games section');
+  assert.equal(polity.slice(leftAt, polity.indexOf('</section>', leftAt)).includes('<ArenaSeasonBoard'), false);
+  const testAt = polity.indexOf('data-testid="arena-gallery-details"');
+  assert.ok(testAt > 0, 'PolityView has the arena-gallery-details testid');
+  const detailsAt = polity.lastIndexOf('<details', testAt);
+  assert.ok(detailsAt > 0 && testAt - detailsAt < 120, 'the testid belongs to the details element');
+  const detailsEnd = polity.indexOf('</details>', detailsAt);
+  const block = polity.slice(detailsAt, detailsEnd + '</details>'.length);
+  assert.ok(block.includes('<summary'), 'the gallery details has a summary');
+  assert.ok(block.includes('Gallery of the sands'), 'the summary copy is Gallery of the sands');
+  assert.ok(block.includes('ASSET_PATHS.gladiatorDuel'), 'the hero image is inside the gallery details');
+  assert.ok(block.includes('ArtPlateStrip'), 'the ArtPlateStrip is inside the gallery details');
+  assert.ok(block.includes("plates={['loreBeastmaster', 'loreMenagerie', 'loreVenatio']}"));
+  assert.equal(block.includes(' open='), false, 'the gallery details is default-closed');
+  const board = readFileSync(join(process.cwd(), 'src/components/ArenaSeasonBoard.tsx'), 'utf8');
+  assert.ok(board.includes('const [detailsOpen, setDetailsOpen] = useState(false);'), 'the compact board is unchanged');
+  assert.ok(board.includes('hidden={!detailsOpen}'));
+});
+
+test('the Wave 19 Arena quick nav and calling accordion paragraph matches the UI', () => {
+  const start = DOC.indexOf('**Arena quick nav & the calling accordion (Wave 19).**');
+  assert.ok(start >= 0, 'the Wave 19 arena layout paragraph exists');
+  const lineEnd = DOC.indexOf('\n', start);
+  const section = DOC.slice(start, lineEnd < 0 ? undefined : lineEnd);
+  for (const token of [
+    '`data-testid="arena-quick-nav"`',
+    '**Arena quick nav**',
+    '`arena-quick-nav-tournament`',
+    '`arena-quick-nav-callings`',
+    '`arena-quick-nav-offices`',
+    '`arena-quick-nav-menagerie`',
+    '`data-testid="arena-menagerie"`',
+    '`<details data-testid="arena-callings-about">`',
+    '**How the Eight Callings work**',
+    '`arena-calling-toggle-<id>`',
+    '`aria-expanded`',
+    '`aria-controls="arena-calling-body-<id>"`',
+    '`arena-calling-body-<id>`',
+    '`hidden` while collapsed',
+    '`Trade ready · +<payout> DA` / `Trade locked`',
+    '`Spectacle ready` / `Spectacle locked`',
+    'No arena rule, payout, season value, engine value or save field changes',
+    'awaiting the rites · <Kind> · <cause> · cycle <N>',
+    '`psychState`',
+    '`steady`',
+  ]) {
+    assert.ok(section.includes(token), `the Wave 19 paragraph includes ${JSON.stringify(token)}`);
+  }
+  const polity = readFileSync(join(process.cwd(), 'src/components/PolityView.tsx'), 'utf8');
+  assert.ok(polity.includes('data-testid="arena-quick-nav"'));
+  assert.ok(polity.includes('data-testid={`arena-quick-nav-${key}`}'));
+  assert.ok(polity.includes('data-testid="arena-menagerie"'));
+  assert.ok(polity.includes("?.scrollIntoView({ behavior: 'smooth', block: 'start' });"));
+  const panel = readFileSync(join(process.cwd(), 'src/components/ArenaCallingsPanel.tsx'), 'utf8');
+  assert.ok(panel.includes('data-testid="arena-callings-about"'));
+  assert.ok(panel.includes('How the Eight Callings work'));
+  assert.ok(panel.includes('data-testid={`arena-calling-toggle-${offer.id}`}'));
+  assert.ok(panel.includes('hidden={!isExpanded}'));
 });

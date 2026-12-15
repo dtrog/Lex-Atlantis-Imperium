@@ -20,6 +20,20 @@ export const SLAVE_MARKET_PRICE = 60;
 /** Auction stock can never be resold for more than this — see `slaveValue`. */
 export const SLAVE_MARKET_RESALE_CAP = SLAVE_MARKET_PRICE - 1;
 
+/** Wave 20 — the granary market and the fields that feed the pens. */
+export const SLAVE_GRAIN_BATCH = 25;
+export const SLAVE_GRAIN_PRICE = 40;
+export const SLAVE_GRAIN_CAP = 10_000;
+export const SLAVE_GRAIN_YIELD_PER_WORKER = 1;
+
+/** Wave 21 — pen-wide ration orders. */
+export type SlaveRationPolicy = 'all_full' | 'idle_reduced' | 'all_reduced';
+export const SLAVE_RATION_POLICIES: readonly SlaveRationPolicy[] = [
+  'all_full',
+  'idle_reduced',
+  'all_reduced',
+];
+
 /**
  * A slave's market value in DA. Captives taken by raid/transfer fetch the full
  * appraisal (`60 + workRate/5 + health/5`). Stock bought at auction is capped
@@ -53,6 +67,50 @@ export function slaveFoodCost(slave: Slave): number {
   return slave.working ? 2 : 1;
 }
 
+/**
+ * Working slaves tend the granary plots as part of their labour, so a pen is
+ * not a pure drain on the stockpile. One working body yields one grain per
+ * cycle; idle slaves yield nothing. This cannot by itself feed a full-ration
+ * worker (who eats 2) — the player must still choose rations, buy grain, or raid.
+ */
+export function slaveFoodYield(slave: Slave): number {
+  return slave.working && num(slave.health) > 0 ? SLAVE_GRAIN_YIELD_PER_WORKER : 0;
+}
+
+/**
+ * Buy one batch of grain for the pens. A deliberate emergency valve for food
+ * shortages; no stage gate so early captives can be fed before Hegemon.
+ */
+export function buySlaveGrain(campaign: CampaignState): {
+  state: CampaignState;
+  ok: boolean;
+  message: string;
+} {
+  const food = clamp(num(campaign.foodStockpile), 0, SLAVE_GRAIN_CAP);
+  if (food >= SLAVE_GRAIN_CAP) {
+    return { state: campaign, ok: false, message: 'The granary is already full.' };
+  }
+  if (num(campaign.dinarii) < SLAVE_GRAIN_PRICE) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `Requires ${SLAVE_GRAIN_PRICE} DA to buy grain.`,
+    };
+  }
+  const added = Math.min(SLAVE_GRAIN_BATCH, SLAVE_GRAIN_CAP - food);
+  const message = `Bought ${added} grain for ${SLAVE_GRAIN_PRICE} DA — the pens are fed.`;
+  return {
+    state: {
+      ...campaign,
+      dinarii: num(campaign.dinarii) - SLAVE_GRAIN_PRICE,
+      foodStockpile: food + added,
+      markusBriefing: message,
+    },
+    ok: true,
+    message,
+  };
+}
+
 /** Put a captured slave to work. */
 export function assignSlaveToWork(campaign: CampaignState, slaveId: string): CampaignState {
   return {
@@ -83,17 +141,69 @@ export function disciplineSlave(
       if (s.id !== slaveId || health <= 0) return s;
       const workRate = clamp(num(s.workRate), 0, 100);
       if (mode === 'work_harder') {
+        if (workRate >= 100) return s;
         return { ...s, workRate: clamp(workRate + 20, 0, 100), health: clamp(health - 4, 1, 100) };
       }
       if (mode === 'eat_less') {
+        if (s.rations === 'reduced') return s;
         return { ...s, rations: 'reduced' as const, health: clamp(health - 4, 1, 100) };
       }
       if (mode === 'work_less') {
+        if (workRate <= 0) return s;
         return { ...s, workRate: clamp(workRate - 20, 0, 100), health: clamp(health + 6, 1, 100) };
       }
+      if (s.rations === 'full') return s;
       return { ...s, rations: 'full' as const, health: clamp(health + 6, 1, 100) };
     }),
     markusBriefing: SLAVE_MODE_BRIEFING[mode],
+  };
+}
+
+/**
+ * Set the ration tier for the whole living pen in one order. This is an
+ * administrative policy, not a discipline command: it changes rations only,
+ * with no immediate health bonus or penalty. A dead slave is left untouched.
+ */
+export function setSlaveRationPolicy(
+  campaign: CampaignState,
+  policy: SlaveRationPolicy
+): { state: CampaignState; ok: boolean; message: string } {
+  if (!SLAVE_RATION_POLICIES.includes(policy)) {
+    return { state: campaign, ok: false, message: 'Unknown ration policy.' };
+  }
+  const living = (campaign.slaves ?? []).filter((s) => num(s.health) > 0);
+  if (living.length === 0) {
+    return { state: campaign, ok: false, message: 'No living slaves in the pens.' };
+  }
+  let changed = 0;
+  const slaves = (campaign.slaves ?? []).map((s) => {
+    if (num(s.health) <= 0) return s;
+    const rations: Slave['rations'] =
+      policy === 'all_reduced'
+        ? 'reduced'
+        : policy === 'all_full'
+          ? 'full'
+          : s.working
+            ? 'full'
+            : 'reduced';
+    if (s.rations === rations) return s;
+    changed += 1;
+    return { ...s, rations };
+  });
+  const label =
+    policy === 'all_full'
+      ? 'full rations for the whole pen'
+      : policy === 'idle_reduced'
+        ? 'full rations for workers and reduced rations for the idle'
+        : 'reduced rations for the whole pen';
+  const message =
+    changed > 0
+      ? `Ration policy set — ${label}; ${changed} slave${changed === 1 ? '' : 's'} changed.`
+      : `The pen already follows the ration policy: ${label}.`;
+  return {
+    state: { ...campaign, slaves, markusBriefing: message },
+    ok: true,
+    message,
   };
 }
 
@@ -235,16 +345,20 @@ export function stepSlaveEconomy(campaign: CampaignState): CampaignState {
 
   let income = 0;
   let foodCost = 0;
+  let foodYield = 0;
   for (const s of slaves) {
     if (num(s.health) <= 0) continue;
     income += slaveIncome(s);
     foodCost += slaveFoodCost(s);
+    foodYield += slaveFoodYield(s);
   }
 
   // A corrupt save can carry a negative granary; clamp it before the shortfall
   // ratio so a zero-food pen (reduced idle rations) cannot divide by zero and
   // starve the whole roster with -Infinity health.
-  let food = Math.max(0, num(campaign.foodStockpile));
+  let food = Math.min(SLAVE_GRAIN_CAP, Math.max(0, num(campaign.foodStockpile)));
+  // Working the fields yields grain before the cycle's meals are counted.
+  food = Math.min(SLAVE_GRAIN_CAP, food + foodYield);
   let starvation = 0;
   if (food >= foodCost) {
     food -= foodCost;
@@ -274,10 +388,12 @@ export function stepSlaveEconomy(campaign: CampaignState): CampaignState {
   return {
     ...campaign,
     dinarii: num(campaign.dinarii) + income,
-    foodStockpile: clamp(food, 0, 10000),
+    foodStockpile: clamp(food, 0, SLAVE_GRAIN_CAP),
     slaves: nextSlaves,
     markusBriefing: perished > 0
       ? `${perished} slave(s) perished this cycle — starved or worked to death. The ledger notes the loss.`
-      : `Slaves worked (+${income} DA) and consumed ${foodCost} food.`,
+      : starvation > 0
+        ? `Slaves worked (+${income} DA), tended ${foodYield} grain and consumed ${foodCost} food — the granary ran short and the pen is weakened.`
+        : `Slaves worked (+${income} DA), tended ${foodYield} grain and consumed ${foodCost} food.`,
   };
 }

@@ -7,6 +7,15 @@ const read = (path: string) => readFile(new URL(`../../${path}`, import.meta.url
 test('OfficePracticesPanel renders five offices with target selectors and protocol buttons from the pure view', async () => {
   const panel = await read('src/components/OfficePracticesPanel.tsx');
   assert.ok(panel.includes("OFFICE_PRACTICE_IDS.map((id) => officePracticeView(campaign, id))"), 'views come from the engine');
+  for (const token of [
+    "CHANCERY_AUDIT_GLOSS,",
+    "CHANCERY_AUDIT_LABELS,",
+    "PSYCH_STATE_LABELS,",
+    "ASSET_PATHS",
+    "isMarkusInPower, markusPurgeImminent, markusStandingTier",
+  ]) {
+    assert.ok(panel.includes(token), `panel imports ${token}`);
+  }
   assert.ok(panel.includes('data-testid="office-practices"'));
   assert.ok(panel.includes('Doctrinal Office Practica'));
   assert.ok(panel.includes('The Offices at Work'));
@@ -32,10 +41,91 @@ test('OfficePracticesPanel renders five offices with target selectors and protoc
   assert.ok(panel.includes('{protocol.reason}'));
   assert.ok(panel.includes('costLabel(protocol.costDinarii, protocol.costEnergy)'));
   assert.ok(panel.includes('data-testid="office-practica-psych-legend"'));
-  assert.ok(panel.includes('Feral: +15% attack'));
-  assert.ok(panel.includes('Serene: +8 shield'));
-  assert.ok(panel.includes('Devout: +10% max'));
-  assert.ok(panel.includes('Lucid: +5% attack and +3 shield'));
+  // The legend is now derived from the engine's psychological-state labels
+  // rather than hard-coded copies.
+  assert.ok(panel.includes('const psychLegend = '), 'legend is derived from the shared labels');
+  assert.ok(panel.includes('PSYCH_STATE_LABELS[state]'), 'derived legend reads PSYCH_STATE_LABELS');
+  for (const state of ["'feral'", "'serene'", "'devout'", "'lucid'"]) {
+    assert.ok(panel.includes(state), `derived legend covers ${state}`);
+  }
+  assert.ok(panel.includes('Psychological states on the sand — {psychLegend}. Steady has no effect.'));
+  assert.ok(
+    panel.includes(
+      'asylum’s recovery and private-practice measure; it does not set the arena condition — care'
+    ),
+    'new psyche copy is pinned'
+  );
+  assert.match(panel, /care\s+\(Rehabilitate\) returns a patient to Steady\./, 'rehabilitate copy is pinned');
+  assert.equal(panel.includes('Feral: +15% attack'), false, 'old hard-coded legend literal is gone');
+  assert.equal(panel.includes('Serene: +8 shield'), false, 'old hard-coded legend literal is gone');
+  assert.equal(panel.includes('Lucid: +5% attack and +3 shield'), false, 'old hard-coded legend literal is gone');
+});
+
+test('OfficePracticesPanel uses the compact accordion, per-office art and officeHeld lock state', async () => {
+  const panel = await read('src/components/OfficePracticesPanel.tsx');
+  // Art: each office has its own ASSET_PATHS image and the audit strip uses the
+  // Markus Vellus plate.
+  assert.ok(panel.includes('const OFFICE_ART: Record<OfficePracticeId, string> = {'), 'per-office art map is declared');
+  for (const [id, asset] of [
+    ['eugenicist', 'officeEugenicistArt'],
+    ['chemist', 'officeChemistArt'],
+    ['psychiatrist', 'officePsychiatristArt'],
+    ['executioner', 'officeExecutionerArt'],
+    ['libitinarius', 'officeLibitinariusArt'],
+  ] as const) {
+    assert.ok(panel.includes(`${id}: ASSET_PATHS.${asset},`), `${id} office art maps to ${asset}`);
+  }
+  assert.ok(panel.includes('src={OFFICE_ART[view.id]}'), 'office card renders its own art');
+  assert.ok(panel.includes('src={ASSET_PATHS.officeMarkusAuditArt}'), 'audit strip renders the Markus audit art');
+
+  // Accordion state and controls.
+  assert.ok(panel.includes('const [openOffices, setOpenOffices] = useState<Partial<Record<OfficePracticeId, boolean>>>({});'), 'offices start with per-office open state');
+  assert.ok(panel.includes('const firstReadyOffice = OFFICE_PRACTICE_IDS.find((id) => {'), 'first ready office is computed');
+  assert.ok(panel.includes('campaign.currentOfficeId === view.id ||'));
+  assert.ok(panel.includes("campaign.currentOfficeId === 'imperator' && view.id === firstReadyOffice"));
+  assert.ok(panel.includes('const open = openOffices[view.id] ?? defaultOpen;'));
+  assert.ok(panel.includes('data-testid={`office-practice-toggle-${view.id}`}'));
+  assert.ok(panel.includes('aria-expanded={open}'));
+  assert.ok(panel.includes('aria-controls={`office-practice-body-${view.id}`}'));
+  assert.ok(panel.includes('setOpenOffices((prev) => ({ ...prev, [view.id]: !(prev[view.id] ?? defaultOpen) }))'));
+  assert.ok(panel.includes('{!open && reason ? ('), 'collapsed card still shows the blocking reason');
+  assert.ok(panel.includes('id={`office-practice-body-${view.id}`}'));
+  assert.ok(panel.includes('hidden={!open}'), 'body is hidden while collapsed but stays in the DOM');
+  const bodyStart = panel.indexOf('id={`office-practice-body-${view.id}`}');
+  const bodyEnd = panel.indexOf('</article>', bodyStart);
+  const body = panel.slice(bodyStart, bodyEnd);
+  assert.ok(body.includes('<img') && body.includes('{view.blurb}'), 'art and blurb live inside the body');
+  assert.ok(body.includes('office-practice-subject-${view.id}') || body.includes('data-testid={`office-practice-subject-${view.id}`}'));
+  assert.ok(body.includes('view.protocols.map((protocol) => {'), 'protocol buttons live inside the collapsible body');
+
+  // Lock/readiness comes from the pure view, not string sniffing.
+  assert.ok(panel.includes('const officeLocked = !view.officeHeld;'), 'lock state derives from officeHeld');
+  assert.equal(panel.includes('reason.startsWith('), false, 'no longer sniffs reason prefixes');
+  assert.equal(panel.includes("Requires the office of"), false, 'no hard-coded office-required reason');
+  assert.ok(panel.includes("const reason = view.protocols.find((p) => !p.available)?.reason ?? '';"));
+  assert.ok(panel.includes(`officeLocked
+              ? 'OFFICE REQUIRED'`), 'locked badge still shown');
+  assert.ok(panel.includes("data-practice-office-held={officeLocked ? 'false' : 'true'}"));
+
+  // Chancery Audit strip and per-protocol audit verdicts.
+  assert.ok(panel.includes('data-testid="office-practica-audit"'));
+  assert.ok(panel.includes("data-markus-in-power={inPower ? 'true' : 'false'}"));
+  assert.ok(panel.includes('const inPower = isMarkusInPower(campaign) && !campaign.endingReached;'));
+  assert.ok(panel.includes('if (!isMarkusInPower(campaign) || campaign.endingReached)'), 'ending state shows advisory copy');
+  assert.ok(panel.includes('{markusStandingLine(campaign)}'));
+  assert.ok(panel.includes('Chancery Audit · Markus Vellus'));
+  assert.ok(panel.includes('markusPurgeImminent(campaign)'));
+  assert.ok(panel.includes('markusStandingTier(campaign.markusDispleasure)'));
+  assert.ok(panel.includes('CHANCERY_AUDIT_LABELS[protocol.auditVerdict]'));
+  assert.ok(panel.includes('data-testid={`office-practice-audit-${view.id}-${protocol.id}`}'));
+  assert.ok(panel.includes('data-audit-verdict={protocol.auditVerdict}'));
+  assert.ok(panel.includes('{auditLabel}'));
+  assert.ok(panel.includes('“{protocol.auditRemark}”'), 'audit remark is quoted on each protocol');
+  assert.ok(panel.includes('CHANCERY_AUDIT_LABELS[protocol.auditVerdict]'));
+  assert.ok(panel.includes('CHANCERY_AUDIT_GLOSS[protocol.auditVerdict]'));
+  assert.ok(panel.includes('title={tooltip}'), 'protocol tooltip is wired');
+  assert.ok(panel.includes('const tooltip = protocolTooltip(protocol);'));
+  assert.ok(panel.includes('return `${protocol.available ? protocol.effect : `${protocol.reason} ${protocol.effect}`} — ${audit}`;'));
 });
 
 test('PolityView mounts OfficePracticesPanel full-width after the callings panel and forwards the callback', async () => {

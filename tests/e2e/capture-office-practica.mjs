@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 /**
- * Wave 16 doc screenshot: docs/screenshots/office-practica.png
+ * Wave 18 doc screenshot: docs/screenshots/office-practica.png
  *
  * Boots a fresh autostart campaign through the same AppDriver as the e2e
  * suites, seeds the hegemon autosave with the Eugenicist office held, two
  * living slaves (Calla at Splice Tier 2 and Gaius at Splice Tier 1), one
  * asylum inmate, one war captive and one remains record, loads it through the
- * real Save & Load dialog, runs the Eugenicist's Legion Strain practice on the
- * chosen tier-1 slave through the real DOM controls, and writes a 1440-wide
- * PNG of the full Doctrinal Office Practica panel in its post-practice
- * (PERFORMED THIS CYCLE) state: four OFFICE REQUIRED cards, the locked
- * Eugenicist protocols, and the spliced subject refreshed to Splice Tier 2.
+ * real Save & Load dialog, opens the held Eugenicist accordion by default
+ * (the other four cards stay collapsed), seeds Markus Vellus in power at 20
+ * displeasure, runs the FLAGGED Eugenicist Venator practice on the chosen
+ * tier-1 slave through the real DOM controls (60 DA / 15 energy, gate +2
+ * displeasure, no immediate levy), and writes a 1440-wide PNG of the full
+ * Doctrinal Office Practica panel in its post-practice state: the wave-18
+ * accordion, the Eugenicist banner art, the Chancery Audit strip with
+ * Markus's loaded art and verdict chips, and the locked, refreshed subject.
  *
  * Usage:
  *   SWIFTSHADER=1 E2E_CHROME_NO_SANDBOX=1 node tests/e2e/capture-office-practica.mjs
@@ -171,6 +174,17 @@ try {
     camp.unlockedOfficeIds = [
       ...new Set([...(camp.unlockedOfficeIds || []), 'eugenicist']),
     ];
+    // Wave 18: Markus holds the Shadow Chancellor's seat at 20 displeasure, so
+    // the audit strip is binding and the FLAGGED Venator practice adds 2.
+    camp.markusAttention = {
+      ...(camp.markusAttention || {}),
+      tier: 2,
+      noticeCount: 2,
+      lastTutorCycle: camp.cycle ?? 1,
+      seenLineIds: [],
+      takenOver: true,
+    };
+    camp.markusDispleasure = 20;
     localStorage.setItem(key, JSON.stringify(archive));
     return { ok: true, dinarii: camp.dinarii, cycle: camp.cycle };
   }, SAVE_STORAGE_KEY, TIER1_SLAVE_ID);
@@ -204,14 +218,38 @@ try {
   await driver.waitFor(
     () =>
       Boolean(document.querySelector('[data-testid="office-practices"]')) &&
-      !document.querySelector('[data-testid="office-practice-eugenicist-legion"]')?.disabled,
+      !document.querySelector('[data-testid="office-practice-eugenicist-venator"]')?.disabled,
     6000,
     40,
     'loading the seeded autosave did not render the armed office panel'
   );
+  await driver.waitFor(
+    () => {
+      const panel = document.querySelector('[data-testid="office-practices"]');
+      const images = Array.from(panel?.querySelectorAll('img') || []);
+      const eug = panel?.querySelector('[data-office-practice="eugenicist"]');
+      const toggle = panel?.querySelector('[data-testid="office-practice-toggle-eugenicist"]');
+      const collapsed = Array.from(
+        panel?.querySelectorAll('article[data-office-practice]:not([data-office-practice="eugenicist"])') || []
+      );
+      return Boolean(
+        images.length >= 6 &&
+          images.every((img) => img.complete && img.naturalWidth > 0) &&
+          eug?.getAttribute('data-practice-office-held') === 'true' &&
+          toggle?.getAttribute('aria-expanded') === 'true' &&
+          collapsed.every(
+            (card) =>
+              card.querySelector('[data-testid^="office-practice-toggle-"]')?.getAttribute('aria-expanded') === 'false'
+          )
+      );
+    },
+    4000,
+    40,
+    'the Wave 18 accordion, seeded in-power audit strip and office art did not load for the capture'
+  );
 
   // Choose the tier-1 Gaius through the real React select path, then run the
-  // Legion protocol through the real button.
+  // FLAGGED Venator protocol through the real button.
   const changed = await driver.cdp.evaluate((value) => {
     const el = document.querySelector('[data-testid="office-practice-subject-eugenicist"]');
     if (!el) return { ok: false, reason: 'no Eugenicist subject selector' };
@@ -230,14 +268,14 @@ try {
     [TIER1_SLAVE_ID]
   );
   const clicked = await driver.cdp.evaluate(() => {
-    const el = document.querySelector('[data-testid="office-practice-eugenicist-legion"]');
+    const el = document.querySelector('[data-testid="office-practice-eugenicist-venator"]');
     if (!el) return { found: false };
     if (el.disabled) return { found: true, disabled: true };
     el.click();
     return { found: true, disabled: false };
   });
   if (!clicked.found || clicked.disabled) {
-    throw new Error('the Eugenicist Legion protocol button was missing or disabled for the capture');
+    throw new Error('the Eugenicist Venator protocol button was missing or disabled for the capture');
   }
   await driver.waitFor(
     () => {
@@ -247,12 +285,12 @@ try {
       if (!card || card.getAttribute('data-practice-used') !== 'true') return null;
       const select = card.querySelector('[data-testid="office-practice-subject-eugenicist"]');
       const selected = select?.selectedOptions?.[0]?.textContent || '';
-      if (!/Splice tier 2 .* health 85/.test(selected)) return null;
+      if (!/Splice tier 2 .* health 87/.test(selected)) return null;
       return true;
     },
     5000,
     40,
-    'the Legion practice did not lock the Eugenicist card and refresh the chosen slave to Splice Tier 2'
+    'the Venator practice did not lock the Eugenicist card and refresh the chosen slave to Splice Tier 2'
   );
 
   // Make the viewport tall enough that the whole office panel sits inside it
@@ -300,6 +338,24 @@ try {
       performed: panel
         .querySelector('[data-office-practice="eugenicist"]')
         ?.getAttribute('data-practice-used'),
+      auditInPower: panel
+        .querySelector('[data-testid="office-practica-audit"]')
+        ?.getAttribute('data-markus-in-power'),
+      auditArtLoaded: (() => {
+        const img = panel.querySelector('[data-testid="office-practica-audit"] img');
+        return Boolean(img && img.complete && img.naturalWidth > 0);
+      })(),
+      eugExpanded: panel
+        .querySelector('[data-testid="office-practice-toggle-eugenicist"]')
+        ?.getAttribute('aria-expanded'),
+      otherExpanded: Array.from(
+        panel.querySelectorAll(
+          'article[data-office-practice]:not([data-office-practice="eugenicist"]) [data-testid^="office-practice-toggle-"]'
+        )
+      ).map((button) => button.getAttribute('aria-expanded')),
+      auditVerdicts: Array.from(
+        panel.querySelectorAll('[data-testid^="office-practice-audit-"]')
+      ).map((chip) => chip.getAttribute('data-audit-verdict')),
       callingsFollowed: Boolean(
         callings &&
           callings.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING
@@ -313,11 +369,21 @@ try {
   if (clip.cardCount !== 5 || clip.performed !== 'true') {
     throw new Error(`unexpected office panel state for the capture: ${JSON.stringify(clip)}`);
   }
+  if (
+    clip.auditInPower !== 'true' ||
+    !clip.auditArtLoaded ||
+    clip.eugExpanded !== 'true' ||
+    clip.otherExpanded.length !== 4 ||
+    clip.otherExpanded.some((value) => value !== 'false') ||
+    clip.auditVerdicts.length !== 15
+  ) {
+    throw new Error(`unexpected Wave 18 accordion/audit state for the capture: ${JSON.stringify(clip)}`);
+  }
   const png = await driver.cdp.captureScreenshot(clip);
   await mkdir(OUT_DIR, { recursive: true });
   await writeFile(OUT_FILE, png);
   console.log(
-    `[capture] saved ${path.relative(REPO_ROOT, OUT_FILE)} (${png.length} bytes, ${clip.width}x${clip.height}, cards=${clip.cardCount}, performed=${clip.performed}, panelTop=${clip.panelTop}, scrollY=${clip.scrollY})`
+    `[capture] saved ${path.relative(REPO_ROOT, OUT_FILE)} (${png.length} bytes, ${clip.width}x${clip.height}, cards=${clip.cardCount}, performed=${clip.performed}, inPower=${clip.auditInPower}, verdicts=${clip.auditVerdicts.length}, panelTop=${clip.panelTop}, scrollY=${clip.scrollY})`
   );
   await driver.clearErrorsAndAssertClean('capture-office-practica');
 } finally {

@@ -1,0 +1,87 @@
+{
+  "generatedAt": "2026-12-15T09:03:00.000Z",
+  "finalBundle": {
+    "indexHtml": { "file": "dist/index.html", "sha256": "597d34cabddfc22d19327014d1c88e56d0f6e494bb40aca51d10ea910d9222b1" },
+    "js": { "file": "dist/assets/index-DyKOcpN0.js", "sha256": "fb30f46110dcd1b044ac669007dc22c52290181cd7ce5b2023e9b8008f46af6d" },
+    "css": { "file": "dist/assets/index-DU5aO-LK.css", "sha256": "0142595ebcb16426d7b66a1369e76a826d0da6826fa758a40fffc446b703e2fa" }
+  },
+  "fullLaRegression": {
+    "command": "E2E_CHROME_NO_SANDBOX=1 node tests/e2e/run-e2e.mjs --tier=1 --swiftshader --filter=LA- --json=tests/e2e/wave18-la-regression.json",
+    "json": "tests/e2e/wave18-la-regression.json",
+    "log": "tests/e2e/wave18-la-regression.log",
+    "timestamp": "2026-12-15T08:59:17.301Z",
+    "total": 23,
+    "passed": 23,
+    "failed": 0,
+    "totalDurationMs": 550990,
+    "note": "Final full LA-* run on the final production rebuild (includes the P2 endingReached gate and the 97-plate catalogue)."
+  },
+  "supportingRuns": {
+    "tier2Atlas97": {
+      "id": "T2-F17-03",
+      "status": "passed",
+      "durationMs": 14302,
+      "json": "tests/e2e/wave18-t2-f17-03.json"
+    },
+    "la22AfterChemistArtWait": {
+      "id": "LA-22",
+      "status": "passed",
+      "durationMs": 21186,
+      "json": "tests/e2e/wave18-la22-final-isolated.json"
+    }
+  },
+  "preFinalFullRun": {
+    "json": "tests/e2e/wave18-la-regression-prefinal.json",
+    "log": "tests/e2e/wave18-la-regression-prefinal.log",
+    "total": 23,
+    "passed": 21,
+    "failed": 2,
+    "totalDurationMs": 546660,
+    "failures": [
+      {
+        "id": "LA-08",
+        "error": "the seeded quick fall did not trigger a Crowd Surge (after 15000ms) [lastErr: CDP call timed out after 15000ms: Runtime.evaluate]",
+        "classification": "SwiftShader/CDP Runtime.evaluate timeout flake; passed in the final full run."
+      },
+      {
+        "id": "LA-22",
+        "error": "the Chemist dossier art should finish loading",
+        "classification": "New-assertion race: the Chemist dossier image was read before it had loaded. Fixed by waiting for the Chemist art src + complete + naturalWidth; passed in the final full run and in isolation."
+      }
+    ]
+  },
+  "screenshots": {
+    "office-practica.png": {
+      "sha256": "c1ad3dcd2443c66d9862830b92b689a4e50c999338f9a33d6655f0cadf01e73c",
+      "bytes": 317765,
+      "shows": "Held Eugenicist accordion open with its loaded banner art, four collapsed offices, in-power Chancery Audit strip with the Markus art and standing line, the 15 verdict chips/remarks, and the post-Venator locked state at 60 DA / 15 energy with Gaius at tier 2/health 87."
+    },
+    "arena-simple-tournament.png": {
+      "sha256": "947aeee455ebfe7b621b894a1d426bb6aadda9b174ba6ecd387de60c650bdcf6",
+      "bytes": 408878,
+      "shows": "Full-width Ludus Magni season mount above the games row and the 'Gallery of the sands' details collapsed by default."
+    },
+    "world3d-offices.png": {
+      "sha256": "7f694425fc55d0b23b0cee80164657d4dc94f325abdabebadc173c72af581ffa",
+      "bytes": 743182,
+      "shows": "3D Doctrinal Offices camera and the Eugenicist dossier with the loaded Wave 18 office art."
+    }
+  },
+  "captureCommands": [
+    "SWIFTSHADER=1 E2E_CHROME_NO_SANDBOX=1 node tests/e2e/capture-office-practica.mjs",
+    "SWIFTSHADER=1 E2E_CHROME_NO_SANDBOX=1 node tests/e2e/capture-arena-simple-tournament.mjs",
+    "SWIFTSHADER=1 E2E_CHROME_NO_SANDBOX=1 node tests/e2e/capture-world3d-offices.mjs"
+  ],
+  "captureRetry": {
+    "world3dOffices": "The first final-bundle attempt failed at the screenshot step with 'CDP WebSocket closed while waiting for Page.captureScreenshot (#67)'; the isolated retry succeeded. The failed attempt log is tests/e2e/wave18-capture-world3d-failed-attempt.log."
+  },
+  "filesChanged": [
+    "tests/e2e/living-arena.e2e.mjs",
+    "tests/e2e/capture-office-practica.mjs",
+    "tests/e2e/capture-arena-simple-tournament.mjs",
+    "tests/e2e/capture-world3d-offices.mjs",
+    "docs/screenshots/office-practica.png",
+    "docs/screenshots/arena-simple-tournament.png",
+    "docs/screenshots/world3d-offices.png"
+  ]
+}

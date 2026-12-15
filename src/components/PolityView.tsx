@@ -46,7 +46,16 @@ import { OfficeApplicationBanner } from './OfficeApplicationBanner';
 import { LiveSwarmDeliberationPayload } from '../game/swarmEngine';
 import { LINEAGE_LAWS } from '../game/lineageLaws';
 import { AccusationEmblem, CourtingEmblem, InterrogationEmblem, LineageEmblem, SlaverEmblem } from './FeatureEmblems';
-import { SLAVE_MARKET_PRICE, slaveValue } from '../game/slaveEconomyEngine';
+import {
+  SLAVE_GRAIN_BATCH,
+  SLAVE_GRAIN_CAP,
+  SLAVE_GRAIN_PRICE,
+  SLAVE_MARKET_PRICE,
+  slaveFoodCost,
+  slaveFoodYield,
+  slaveValue,
+  type SlaveRationPolicy,
+} from '../game/slaveEconomyEngine';
 import { TORTURE_TECHNIQUES } from '../game/tortureEngine';
 import { ZERSETZUNG_TECHNIQUES } from '../game/propagandaEngine';
 import { WunderwaffenPanel } from './WunderwaffenPanel';
@@ -205,6 +214,8 @@ interface PolityViewProps {
   onSellFamilyMember: (kind: 'heir' | 'spouse', id?: string) => { ok: boolean; message: string };
   onSetActiveSlave: (slaveId: string | null) => void;
   onBuySlave: () => void;
+  onBuySlaveGrain: () => void;
+  onSetSlaveRationPolicy: (policy: SlaveRationPolicy) => void;
   onExperimentGenetics: (slaveId: string) => void;
   onFinanceAction: (action: 'borrow_personal' | 'repay_personal' | 'borrow_imperial' | 'repay_imperial' | 'embezzle' | 'invest', amount: number) => void;
   /** Open the Rite of Consequence for a census declaration; refusal text is shown in-world. */
@@ -386,6 +397,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onSellFamilyMember,
   onSetActiveSlave,
   onBuySlave,
+  onBuySlaveGrain,
+  onSetSlaveRationPolicy,
   onExperimentGenetics,
   onFinanceAction,
   onDeclareCensus,
@@ -614,6 +627,19 @@ export const PolityView: React.FC<PolityViewProps> = ({
     campaign.culturaeEntries.find((c) => c.id === selectedCulturaeId) ?? campaign.culturaeEntries[0];
   const nextOfficeSuggestion = suggestNextOffice(campaign);
   const canSeeServitude = canAccessStageFeature(campaign, 'slave_economy') || campaign.slaves.length > 0 || campaign.currentOfficeId === 'imperator';
+  const livingSlaves = campaign.slaves.filter((slave) => Number.isFinite(slave.health) && slave.health > 0);
+  const granaryUpkeep = livingSlaves.reduce((sum, slave) => sum + slaveFoodCost(slave), 0);
+  const granaryYield = livingSlaves.reduce((sum, slave) => sum + slaveFoodYield(slave), 0);
+  const granaryStock = Number.isFinite(campaign.foodStockpile)
+    ? Math.max(0, campaign.foodStockpile)
+    : 0;
+  const granaryShortfall = Math.max(
+    0,
+    granaryUpkeep - granaryStock - granaryYield
+  );
+  const granaryFull = granaryStock >= SLAVE_GRAIN_CAP;
+  const granaryPurse = Number.isFinite(campaign.dinarii) ? campaign.dinarii : 0;
+  const grainUnaffordable = granaryPurse < SLAVE_GRAIN_PRICE;
   const canSeeCourtship = canAccessStageFeature(campaign, 'courtship');
   const canApplyZersetzung = canPerformStageGatedAction(campaign, 'zersetzung', 'zersetzung').allowed;
   const canSeeZersetzung = Boolean(selectedAgent && canApplyZersetzung);
@@ -3875,7 +3901,31 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     <SlaverEmblem className="w-4 h-4" /> Servitude — Slave Economy
                   </h3>
                   <div className="flex items-center gap-2 text-[11px] font-mono-num text-[#A39887]">
-                    <span>Food {campaign.foodStockpile}</span>
+                    <span
+                      data-testid="slave-grain-status"
+                      title={`Working slaves tend ${granaryYield} grain and the pen eats ${granaryUpkeep} per cycle.`}
+                    >
+                      Food {granaryStock} · fields +{granaryYield} · upkeep {granaryUpkeep}
+                      {granaryShortfall > 0 && (
+                        <strong className="text-[#F08E8E]"> · short {granaryShortfall}</strong>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="slave-buy-grain"
+                      onClick={onBuySlaveGrain}
+                      disabled={granaryFull || grainUnaffordable}
+                      title={
+                        granaryFull
+                          ? 'The granary is already full.'
+                          : grainUnaffordable
+                            ? `Requires ${SLAVE_GRAIN_PRICE} DA to buy grain.`
+                            : `Buy ${SLAVE_GRAIN_BATCH} grain for ${SLAVE_GRAIN_PRICE} DA.`
+                      }
+                      className="px-2.5 py-1 rounded border border-[#6E5327] bg-[#241B14] text-[#F5DBA0] text-xs font-display uppercase disabled:opacity-45 disabled:cursor-not-allowed"
+                    >
+                      Buy Grain (+{SLAVE_GRAIN_BATCH} · {SLAVE_GRAIN_PRICE} DA)
+                    </button>
                     {canAccessStageFeature(campaign, 'slave_economy') ? (
                       <button type="button" onClick={onBuySlave} className="px-2.5 py-1 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-xs font-display uppercase">
                         Buy Slave ({SLAVE_MARKET_PRICE} DA)
@@ -3885,10 +3935,40 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         Market opens at Hegemon
                       </span>
                     )}
-                    <button type="button" onClick={onViewSlaveRanch3D} className="px-2.5 py-1 rounded border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] text-xs font-display uppercase">
+                      <button type="button" onClick={onViewSlaveRanch3D} className="px-2.5 py-1 rounded border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] text-xs font-display uppercase">
                       3D Ranch
                     </button>
                   </div>
+                </div>
+                <div
+                  data-testid="slave-ration-policy"
+                  className="flex flex-wrap items-center gap-1.5 rounded border border-[#2F2822] bg-[#121016] px-2.5 py-2"
+                >
+                  <span className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">
+                    Ration policy
+                  </span>
+                  {(
+                    [
+                      ['all_full', 'Full rations', 'Full rations for every living slave.'],
+                      [
+                        'idle_reduced',
+                        'Workers full · idle reduced',
+                        'Working slaves keep full rations; idle slaves go to reduced rations.',
+                      ],
+                      ['all_reduced', 'All reduced', 'Reduced rations for every living slave.'],
+                    ] as const
+                  ).map(([policy, label, title]) => (
+                    <button
+                      key={policy}
+                      type="button"
+                      data-testid={`slave-ration-policy-${policy}`}
+                      title={title}
+                      onClick={() => onSetSlaveRationPolicy(policy)}
+                      className="rounded border border-[#3B322B] bg-[#13141E] px-2 py-1 font-mono-num text-[9px] uppercase tracking-wider text-[#A4AEBF] hover:border-[#D4A44A] hover:text-[#F5DBA0]"
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
                 {campaign.slaves.length === 0 ? (
                   <p className="text-[11px] text-[#A39887]">No captives in the household.</p>
@@ -3921,6 +4001,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             <span className={slave.health < 30 ? 'text-[#F08E8E]' : 'text-[#7CE0C9]'}>HP {slave.health}</span>
                             <span>Work {slave.workRate}</span>
                             <span>{slave.working ? 'WORKING' : 'idle'}</span>
+                            <span>Eats {slaveFoodCost(slave)} · tends {slaveFoodYield(slave)}</span>
                             <span className="text-[#7CE0C9]">Lv {slave.combatLevel ?? 1}</span>
                           </div>
                           <div className="text-[10px] font-mono-num text-[#C89B54]">
@@ -3931,16 +4012,36 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             <button type="button" onClick={() => onAssignSlaveToWork(slave.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
                               {slave.working ? 'Working' : 'Put to Work'}
                             </button>
-                            <button type="button" onClick={() => onDisciplineSlave(slave.id, 'work_harder')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">
+                            <button
+                              type="button"
+                              disabled={slave.workRate >= 100}
+                              onClick={() => onDisciplineSlave(slave.id, 'work_harder')}
+                              className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
                               Work Harder
                             </button>
-                            <button type="button" onClick={() => onDisciplineSlave(slave.id, 'eat_less')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">
+                            <button
+                              type="button"
+                              disabled={slave.rations === 'reduced'}
+                              onClick={() => onDisciplineSlave(slave.id, 'eat_less')}
+                              className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
                               Eat Less
                             </button>
-                            <button type="button" onClick={() => onDisciplineSlave(slave.id, 'work_less')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
+                            <button
+                              type="button"
+                              disabled={slave.workRate <= 0}
+                              onClick={() => onDisciplineSlave(slave.id, 'work_less')}
+                              className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
                               Work Less
                             </button>
-                            <button type="button" onClick={() => onDisciplineSlave(slave.id, 'eat_more')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
+                            <button
+                              type="button"
+                              disabled={slave.rations === 'full'}
+                              onClick={() => onDisciplineSlave(slave.id, 'eat_more')}
+                              className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
                               Eat More
                             </button>
                             {canUseOffice(campaign, 'eugenicist') && (
@@ -4359,6 +4460,35 @@ export const PolityView: React.FC<PolityViewProps> = ({
       {/* TAB: 3D AP GLADIATOR GAMES, MENAGERIE WAR BEASTS & NON-COMBAT LUDI CURSUS */}
       {subTab === 'arena' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          {/* Wave 19 — one short jump bar instead of a long scroll through the Arena. */}
+          <div
+            data-testid="arena-quick-nav"
+            className="lg:col-span-12 flex flex-wrap items-center gap-1.5 rounded border border-[#342C26] bg-[#121016] px-2.5 py-2"
+          >
+            <span className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">
+              Arena quick nav
+            </span>
+            {[
+              ['tournament', 'Tournament', 'arena-season-board'],
+              ['callings', 'Callings', 'arena-callings'],
+              ['offices', 'Office Practica', 'office-practices'],
+              ['menagerie', 'Menagerie', 'arena-menagerie'],
+            ].map(([key, label, target]) => (
+              <button
+                key={key}
+                type="button"
+                data-testid={`arena-quick-nav-${key}`}
+                onClick={() => {
+                  document
+                    .querySelector(`[data-testid="${target}"]`)
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className="rounded border border-[#3B322B] bg-[#13141E] px-2 py-1 font-mono-num text-[9px] uppercase tracking-wider text-[#A4AEBF] hover:border-[#D4A44A] hover:text-[#F5DBA0]"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           {/* Ludi Cursus — strictly non-combat chariot/household racing (Domus / Hegemon) */}
           {canAccessStageFeature(campaign, 'ludi_cursus') && (
           <section className="lg:col-span-12 gothic-panel rounded-lg p-4 space-y-3 border-[#6E5327]">
@@ -4496,6 +4626,16 @@ export const PolityView: React.FC<PolityViewProps> = ({
           </section>
           )}
 
+          {/* Wave 18 — the tournament's next action sits at full width above the games. */}
+          <div className="lg:col-span-12" data-testid="arena-season-mount">
+            <ArenaSeasonBoard
+              campaign={campaign}
+              onOpenArenaSeason={onOpenArenaSeason}
+              onStagePatron={onStageArenaPatron}
+              onEnterFinale={onEnterArenaFinale}
+            />
+          </div>
+
           {/* Left 5 Cols: Real-Time Gladiator Games */}
           <section className="lg:col-span-5 gothic-panel rounded-lg p-5 space-y-4">
             <div className="border-b border-[#3B322B] pb-3">
@@ -4510,26 +4650,29 @@ export const PolityView: React.FC<PolityViewProps> = ({
               </p>
             </div>
 
-            <ArenaSeasonBoard
-              campaign={campaign}
-              onOpenArenaSeason={onOpenArenaSeason}
-              onStagePatron={onStageArenaPatron}
-              onEnterFinale={onEnterArenaFinale}
-            />
+            <details
+              data-testid="arena-gallery-details"
+              className="rounded border border-[#3B322B] bg-[#121016] p-2.5"
+            >
+              <summary className="cursor-pointer font-display text-xs uppercase tracking-wider text-[#C89B54]">
+                Gallery of the sands
+              </summary>
+              <div className="mt-2 space-y-3">
+                <div className="rounded overflow-hidden border border-[#473A2B]">
+                  <img
+                    src={ASSET_PATHS.gladiatorDuel}
+                    alt="Cyber-Roman Gladiator Duel & Arena Lion"
+                    className="w-full h-44 object-cover"
+                  />
+                </div>
 
-            <div className="rounded overflow-hidden border border-[#473A2B]">
-              <img
-                src={ASSET_PATHS.gladiatorDuel}
-                alt="Cyber-Roman Gladiator Duel & Arena Lion"
-                className="w-full h-44 object-cover"
-              />
-            </div>
-
-            <ArtPlateStrip
-              label="Amphitheatrum Athletae · The Beastmaster, the Menagerie & Venatio"
-              plates={['loreBeastmaster', 'loreMenagerie', 'loreVenatio']}
-              columns={3}
-            />
+                <ArtPlateStrip
+                  label="Amphitheatrum Athletae · The Beastmaster, the Menagerie & Venatio"
+                  plates={['loreBeastmaster', 'loreMenagerie', 'loreVenatio']}
+                  columns={3}
+                />
+              </div>
+            </details>
 
             <div className="grid grid-cols-2 gap-2.5 text-xs font-mono-num">
               <div className="gothic-surface p-3 rounded">
@@ -5040,7 +5183,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
           </section>
 
           {/* Right 7 Cols: Imperial Menagerie (2D + 3D War Beasts) */}
-          <section className="lg:col-span-7 gothic-panel rounded-lg p-5 space-y-3">
+          <section data-testid="arena-menagerie" className="lg:col-span-7 gothic-panel rounded-lg p-5 space-y-3">
             <div className="border-b border-[#3B322B] pb-3 flex items-center justify-between gap-2">
               <div>
                 <h3 className="font-display text-base font-bold text-[#F5DBA0]">

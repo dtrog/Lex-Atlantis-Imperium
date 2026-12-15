@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-12-15T09:41:34.869Z",
+  "swiftshader": true,
+  "totalDurationMs": 16073,
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-25",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 20: Servitude shows the granary balance and a red shortfall, Buy Grain turns 40 DA into 25 grain (status, toast and autosave agree), and a real cycle adds working-slave field yield before charging upkeep",
+      "status": "passed",
+      "durationMs": 14773,
+      "error": null
+    }
+  ]
+}

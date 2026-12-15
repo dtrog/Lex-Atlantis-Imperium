@@ -216,6 +216,8 @@ import {
   killSlave,
   sellSlave,
   buySlave,
+  buySlaveGrain,
+  setSlaveRationPolicy,
   tradeSlave,
 } from './game/slaveEconomyEngine';
 import { sellFamilyMember } from './game/familySale';
@@ -2627,6 +2629,21 @@ export default function App() {
               setCampaign((prev) => {
                 const res = buySlave(prev);
                 if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onBuySlaveGrain={() => {
+              setCampaign((prev) => {
+                const res = buySlaveGrain(prev);
+                showToast(res.message);
+                if (res.ok) audioEngine.playCoins();
+                return res.state;
+              });
+            }}
+            onSetSlaveRationPolicy={(policy) => {
+              setCampaign((prev) => {
+                const res = setSlaveRationPolicy(prev, policy);
+                showToast(res.message);
                 return res.state;
               });
             }}

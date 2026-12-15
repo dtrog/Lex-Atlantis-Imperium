@@ -124,23 +124,42 @@ test('five office practica expose their own targets, protocols, costs and office
   assert.deepEqual(eugenicist.subjects.map((s) => s.id), ['tier1'], 'only living slaves below tier 3 are eligible');
   assert.match(eugenicist.subjects[0].detail, /Splice tier 1 · health 80/);
   assert.deepEqual(eugenicist.protocols.map((p) => p.id), ['legion', 'venator', 'oracle']);
-  assert.equal(eugenicist.protocols[0].costDinarii, 40);
-  assert.equal(eugenicist.protocols[0].costEnergy, 10);
+  assert.equal(eugenicist.protocols[0].costDinarii, 60);
+  assert.equal(eugenicist.protocols[0].costEnergy, 15);
   assert.equal(eugenicist.protocols[0].available, true);
 
   const chemist = officePracticeView(base, 'chemist');
-  assert.deepEqual(chemist.subjects.map((s) => s.id), ['tier1', 'tier3'], 'living slaves including tier 3');
+  assert.deepEqual(
+    chemist.subjects.map((s) => s.id),
+    ['tier1', 'tier3', 'p1', 'p2'],
+    'living slaves (including tier 3) and every prisoner'
+  );
   assert.equal(chemist.protocols[0].costEnergy, 20);
   assert.equal(chemist.protocols[0].costDinarii, 0);
+  assert.match(chemist.subjects.find((s) => s.id === 'tier1')!.detail, /^Health 80 · Steady/);
+  assert.equal(
+    chemist.subjects.find((s) => s.id === 'p1')!.detail,
+    'War captive · Steady — no arena effect',
+    'prisoner subjects use the war-captive detail prefix'
+  );
 
   const psychiatrist = officePracticeView(base, 'psychiatrist');
   assert.deepEqual(psychiatrist.subjects.map((s) => s.id), ['free_inmate']);
   assert.match(psychiatrist.subjects[0].detail, /Psyche 50 · Steady/);
-  assert.equal(psychiatrist.protocols[0].costDinarii, 10);
+  assert.deepEqual(
+    psychiatrist.protocols.map((p) => [p.id, p.costDinarii]),
+    [
+      ['catharsis', 15],
+      ['aversion', 5],
+      ['conditioning', 10],
+    ],
+    'psychiatrist protocols are priced individually'
+  );
   assert.equal(psychiatrist.protocols[1].available, true);
 
   const executioner = officePracticeView(base, 'executioner');
   assert.deepEqual(executioner.subjects.map((s) => s.id), ['p1', 'p2']);
+  assert.equal(executioner.subjects[0].detail, 'war captive · intel 20');
   assert.equal(executioner.protocols[0].costDinarii, 0);
   assert.equal(executioner.protocols[0].available, true);
 
@@ -170,10 +189,10 @@ test('a practice requires holding its office (or the Imperium), its costs, a sub
 
   const noMoney = officePracticeView({ ...base, dinarii: 0, energyStockpile: 0 }, 'eugenicist');
   assert.equal(noMoney.protocols[0].available, false);
-  assert.equal(noMoney.protocols[0].reason, 'Requires 40 DA and 10 energy.');
+  assert.equal(noMoney.protocols[0].reason, 'Requires 60 DA and 15 energy.');
   assert.equal(
     officePracticeView({ ...base, energyStockpile: 9 }, 'eugenicist').protocols[0].reason,
-    'Requires 10 energy.'
+    'Requires 15 energy.'
   );
   assert.equal(
     officePracticeView({ ...base, currentOfficeId: 'chemist', energyStockpile: 19 }, 'chemist').protocols[0].reason,
@@ -181,7 +200,21 @@ test('a practice requires holding its office (or the Imperium), its costs, a sub
   );
   assert.equal(
     officePracticeView({ ...base, currentOfficeId: 'psychiatrist', dinarii: 9, asylumInmates: [inmate('i1')] }, 'psychiatrist').protocols[0].reason,
-    'Requires 10 DA.'
+    'Requires 15 DA.'
+  );
+  const cheapTherapy = officePracticeView(
+    { ...base, currentOfficeId: 'psychiatrist', dinarii: 5, asylumInmates: [inmate('i1')] },
+    'psychiatrist'
+  );
+  assert.equal(cheapTherapy.protocols[0].available, false, 'catharsis costs 15 DA');
+  assert.equal(cheapTherapy.protocols[1].available, true, 'aversion costs only 5 DA');
+  assert.equal(cheapTherapy.protocols[2].available, false, 'conditioning costs 10 DA');
+  assert.equal(
+    officePracticeView(
+      { ...base, currentOfficeId: 'psychiatrist', dinarii: 4, asylumInmates: [inmate('i1')] },
+      'psychiatrist'
+    ).protocols[1].reason,
+    'Requires 5 DA.'
   );
 
   const locked = { ...base, officePractices: { lastCycle: { eugenicist: base.cycle } } };
@@ -201,8 +234,8 @@ test('Eugenicist protocols create tiered experimental creatures with protocol st
   });
   const legion = performOfficePractice(base, 'eugenicist', 'legion', 's1');
   assert.equal(legion.ok, true, legion.message);
-  assert.equal(legion.state.dinarii, 960);
-  assert.equal(legion.state.energyStockpile, 90);
+  assert.equal(legion.state.dinarii, 940);
+  assert.equal(legion.state.energyStockpile, 85);
   const spliced = legion.state.slaves.find((s) => s.id === 's1')!;
   assert.equal(spliced.geneticTier, 2);
   assert.equal(spliced.stats.might, 8);
@@ -210,6 +243,9 @@ test('Eugenicist protocols create tiered experimental creatures with protocol st
   assert.equal(spliced.stats.agility, 5);
   assert.equal(spliced.health, 70);
   assert.equal(spliced.experimentalStrain, 'Legion Strain');
+  assert.equal(spliced.lastDraught, undefined, 'Eugenicist keeps the strain marker, not the Chemist draught');
+  assert.equal(spliced.chemistDoses, undefined);
+  assert.equal(spliced.psychState, undefined);
   assert.equal(legion.state.slaves.find((s) => s.id === 's2')!.experimentalStrain, undefined);
   assert.equal(legion.state.officePractices?.lastCycle?.eugenicist, base.cycle);
   assert.match(legion.state.markusBriefing ?? '', /Legion Strain/);
@@ -225,18 +261,23 @@ test('Eugenicist protocols create tiered experimental creatures with protocol st
   assert.equal(second.message, 'Already practised this cycle.');
   assert.equal(second.state, legion.state);
 
-  for (const [protocol, statA, statB, health] of [
-    ['venator', 'agility', 'cunning', 72],
-    ['oracle', 'intellect', 'charisma', 74],
+  for (const [protocol, stats, health] of [
+    ['venator', { agility: 9, might: 7, cunning: 5 }, 72],
+    ['oracle', { intellect: 9, resilience: 8, charisma: 5 }, 74],
   ] as const) {
     const fresh = performOfficePractice(base, 'eugenicist', protocol, 's1');
     assert.equal(fresh.ok, true, fresh.message);
     const s = fresh.state.slaves.find((x) => x.id === 's1')!;
     assert.equal(s.geneticTier, 2);
-    assert.equal(s.stats[statA], statA === 'agility' || statA === 'intellect' ? 9 : 7, `${protocol} ${statA}`);
-    assert.equal(s.stats[statB], statB === 'cunning' || statB === 'charisma' ? 7 : 7, `${protocol} ${statB}`);
+    for (const [stat, value] of Object.entries(stats)) {
+      assert.equal(s.stats[stat as keyof typeof s.stats], value, `${protocol} ${stat}`);
+    }
     assert.equal(s.health, health);
     assert.equal(s.experimentalStrain, protocol === 'venator' ? 'Venator Strain' : 'Oracle Strain');
+    assert.equal(s.lastDraught, undefined);
+    assert.equal(s.chemistDoses, undefined);
+    assert.equal(s.psychState, protocol === 'oracle' ? 'lucid' : undefined, `${protocol} psychState`);
+    if (protocol === 'oracle') assert.match(fresh.message, /Lucid arena condition/);
   }
 
   const capped = performOfficePractice(
@@ -262,24 +303,28 @@ test('Eugenicist protocols create tiered experimental creatures with protocol st
   assert.equal(capped.state.officePractices?.lastCycle?.eugenicist, capped.state.cycle);
 });
 
-test('Chemist compounds set distinct psych states and lasting experimental strains', () => {
+test('Chemist compounds set psych states, use lastDraught and bump stats for the first two doses only', () => {
   const base = readyCampaign({
     currentOfficeId: 'chemist',
     slaves: [slave('s1'), slave('s2', { name: 'Other Slave' })],
   });
-  for (const [protocol, state, stat, value, health] of [
-    ['fury', 'feral', 'might', 7, 74],
-    ['serenity', 'serene', 'resilience', 7, 88],
-    ['clarity', 'lucid', 'intellect', 7, 80],
+  for (const [protocol, state, stats, health] of [
+    ['fury', 'feral', { might: 7 }, 74],
+    ['serenity', 'serene', { resilience: 7 }, 88],
+    ['clarity', 'lucid', { intellect: 7, agility: 7 }, 80],
   ] as const) {
     const result = performOfficePractice(base, 'chemist', protocol, 's1');
     assert.equal(result.ok, true, result.message);
     assert.equal(result.state.energyStockpile, 80);
     const s = result.state.slaves.find((x) => x.id === 's1')!;
     assert.equal(s.psychState, state);
-    assert.equal(s.stats[stat], value);
+    for (const [stat, value] of Object.entries(stats)) {
+      assert.equal(s.stats[stat as keyof typeof s.stats], value, `${protocol} ${stat}`);
+    }
     assert.equal(s.health, health);
-    assert.equal(s.experimentalStrain, protocol === 'fury' ? 'Fury Tincture' : protocol === 'serenity' ? 'Serenity Draught' : 'Clarity Tonic');
+    assert.equal(s.chemistDoses, 1);
+    assert.equal(s.lastDraught, protocol === 'fury' ? 'Fury Tincture' : protocol === 'serenity' ? 'Serenity Draught' : 'Clarity Tonic');
+    assert.equal(s.experimentalStrain, undefined, 'Chemist writes lastDraught, never the Eugenicist strain');
     assert.equal(result.state.slaves.find((x) => x.id === 's2')!.psychState, undefined);
     assert.match(result.message, new RegExp(psychStateLabel(s.psychState).split(' —')[0]));
     assert.equal(result.state.officePractices?.lastCycle?.chemist, base.cycle);
@@ -298,16 +343,104 @@ test('Chemist compounds set distinct psych states and lasting experimental strai
   const unheld = performOfficePractice({ ...base, currentOfficeId: 'eugenicist' }, 'chemist', 'fury', 's1');
   assert.equal(unheld.ok, false);
   assert.match(unheld.message, /Requires the office of Chemist/);
+
+  // A Chemist never overwrites a splice strain left by the Eugenicist.
+  const crossed = performOfficePractice(
+    readyCampaign({
+      currentOfficeId: 'chemist',
+      slaves: [slave('s1', { geneticTier: 2, experimentalStrain: 'Legion Strain' })],
+    }),
+    'chemist',
+    'fury',
+    's1'
+  );
+  assert.equal(crossed.ok, true, crossed.message);
+  const crossedSlave = crossed.state.slaves[0];
+  assert.equal(crossedSlave.experimentalStrain, 'Legion Strain');
+  assert.equal(crossedSlave.lastDraught, 'Fury Tincture');
+
+  // Doses one and two quicken the attributes; the third only shifts the condition.
+  const first = performOfficePractice(base, 'chemist', 'fury', 's1');
+  assert.equal(first.ok, true, first.message);
+  assert.equal(first.state.slaves[0].stats.might, 7);
+  assert.equal(first.state.slaves[0].health, 74);
+  assert.equal(first.state.slaves[0].chemistDoses, 1);
+  assert.match(first.message, /Dose 1 of 2/);
+
+  const second = performOfficePractice({ ...first.state, cycle: base.cycle + 1 }, 'chemist', 'fury', 's1');
+  assert.equal(second.ok, true, second.message);
+  assert.equal(second.state.slaves[0].stats.might, 9);
+  assert.equal(second.state.slaves[0].health, 68);
+  assert.equal(second.state.slaves[0].chemistDoses, 2);
+  assert.equal(second.state.slaves[0].psychState, 'feral');
+  assert.equal(second.state.slaves[0].lastDraught, 'Fury Tincture');
+  assert.match(second.message, /Dose 2 of 2/);
+
+  const third = performOfficePractice({ ...second.state, cycle: base.cycle + 2 }, 'chemist', 'fury', 's1');
+  assert.equal(third.ok, true, third.message);
+  assert.equal(third.state.slaves[0].stats.might, 9, 'third dose does not increase stats');
+  assert.equal(third.state.slaves[0].health, 62, 'third dose still moves health');
+  assert.equal(third.state.slaves[0].chemistDoses, 2, 'doses stay capped at two');
+  assert.equal(third.state.slaves[0].psychState, 'feral');
+  assert.equal(third.state.slaves[0].lastDraught, 'Fury Tincture');
+  assert.match(third.message, /attributes are set/);
+});
+
+test('Chemist can dose any prisoner for 20 energy, setting only their psych state', () => {
+  const base = readyCampaign({
+    currentOfficeId: 'chemist',
+    slaves: [slave('s1')],
+    prisoners: [prisoner('p1', { name: 'Captive One' }), prisoner('p2')],
+  });
+  for (const [protocol, state] of [
+    ['fury', 'feral'],
+    ['serenity', 'serene'],
+    ['clarity', 'lucid'],
+  ] as const) {
+    const result = performOfficePractice(base, 'chemist', protocol, 'p1');
+    assert.equal(result.ok, true, result.message);
+    assert.equal(result.state.energyStockpile, 80, 'prisoner dosing costs 20 energy');
+    assert.equal(result.state.dinarii, 1000);
+    const dosed = result.state.prisoners.find((p) => p.id === 'p1')!;
+    assert.equal(dosed.psychState, state);
+    assert.equal((dosed as unknown as { stats?: unknown }).stats, undefined, 'prisoner dosing adds no stats');
+    assert.equal((dosed as unknown as { experimentalStrain?: unknown }).experimentalStrain, undefined);
+    assert.equal((dosed as unknown as { lastDraught?: unknown }).lastDraught, undefined);
+    assert.equal(result.state.prisoners.find((p) => p.id === 'p2')!.psychState, undefined);
+    assert.equal(result.state.slaves[0].psychState, undefined);
+    assert.equal(result.state.slaves[0].chemistDoses, undefined);
+    assert.match(result.message, /Captive One/);
+    assert.match(result.message, new RegExp(psychStateLabel(state).split(' —')[0]));
+    assert.match(
+      officePracticeView(result.state, 'chemist').subjects.find((s) => s.id === 'p1')!.detail,
+      new RegExp(`^War captive · ${psychStateLabel(state).split(' —')[0]}`)
+    );
+  }
+
+  // stateOf searches prisoners too: their draught reaches the arena unit.
+  const combat = combatWith(
+    [{ id: 'ally_bout_p1', faction: 'player', attack: 20, maxHp: 100, hp: 80, shield: 0 }],
+    'p1'
+  );
+  const affected = applySubjectPsychologyToEncounter(
+    combat,
+    readyCampaign({ prisoners: [prisoner('p1', { psychState: 'feral' })] })
+  );
+  assert.equal(affected.units[0].attack, 23);
+  assert.equal(affected.units[0].maxHp, 90);
+  assert.equal(affected.units[0].hp, 80);
 });
 
 test('Psychiatrist protocols reshape psyche, criminal record and psych state', () => {
   const base = readyCampaign({
     currentOfficeId: 'psychiatrist',
     asylumInmates: [inmate('i1'), inmate('i2', { psyche: 33 }), inmate('enslaved', { enslaved: true })],
+    ethicalScore: 0,
   });
   const catharsis = performOfficePractice(base, 'psychiatrist', 'catharsis', 'i1');
   assert.equal(catharsis.ok, true, catharsis.message);
-  assert.equal(catharsis.state.dinarii, 990);
+  assert.equal(catharsis.state.dinarii, 985, 'catharsis costs 15 DA');
+  assert.equal(catharsis.state.ethicalScore, 2, 'catharsis is worth +2 ethics');
   const calmed = catharsis.state.asylumInmates.find((i) => i.id === 'i1')!;
   assert.equal(calmed.psyche, 70);
   assert.equal(calmed.criminalRecord, 20);
@@ -318,14 +451,20 @@ test('Psychiatrist protocols reshape psyche, criminal record and psych state', (
 
   const aversion = performOfficePractice(base, 'psychiatrist', 'aversion', 'i1');
   const aversionState = aversion.state.asylumInmates.find((i) => i.id === 'i1')!;
+  assert.equal(aversion.state.dinarii, 995, 'aversion costs 5 DA');
+  assert.equal(aversion.state.ethicalScore, -3, 'aversion is worth -3 ethics');
   assert.equal(aversionState.psyche, 35);
   assert.equal(aversionState.criminalRecord, 30);
-  assert.equal(aversionState.psychState, 'feral');
+  assert.equal(aversionState.psychState, 'devout');
+  assert.match(aversion.message, /Devout/);
 
   const conditioning = performOfficePractice(base, 'psychiatrist', 'conditioning', 'i2');
   const conditioned = conditioning.state.asylumInmates.find((i) => i.id === 'i2')!;
+  assert.equal(conditioning.state.dinarii, 990, 'conditioning costs 10 DA');
+  assert.equal(conditioning.state.ethicalScore, -2, 'conditioning is worth -2 ethics');
   assert.equal(conditioned.psyche, 28);
-  assert.equal(conditioned.psychState, 'devout');
+  assert.equal(conditioned.psychState, 'feral');
+  assert.match(conditioning.message, /Feral/);
 
   const clamped = performOfficePractice(
     { ...base, asylumInmates: [inmate('low', { psyche: 5, criminalRecord: 3 }), inmate('high', { psyche: 95 })] },
@@ -341,41 +480,122 @@ test('Psychiatrist protocols reshape psyche, criminal record and psych state', (
     'low'
   );
   assert.equal(down.state.asylumInmates.find((i) => i.id === 'low')!.psyche, 0);
+  const highCatharsis = performOfficePractice(
+    { ...base, asylumInmates: [inmate('high', { psyche: 95 })] },
+    'psychiatrist',
+    'catharsis',
+    'high'
+  );
+  assert.equal(highCatharsis.state.asylumInmates[0].psyche, 100, 'psyche is clamped at 100');
+  const ethicsCeiling = performOfficePractice(
+    { ...base, ethicalScore: 100, asylumInmates: [inmate('i1')] },
+    'psychiatrist',
+    'catharsis',
+    'i1'
+  );
+  assert.equal(ethicsCeiling.state.ethicalScore, 100, 'ethical score is clamped at 100');
+  const ethicsFloor = performOfficePractice(
+    { ...base, ethicalScore: -100, asylumInmates: [inmate('i1')] },
+    'psychiatrist',
+    'aversion',
+    'i1'
+  );
+  assert.equal(ethicsFloor.state.ethicalScore, -100, 'ethical score is clamped at -100');
 
   const enslaved = performOfficePractice(base, 'psychiatrist', 'catharsis', 'enslaved');
   assert.equal(enslaved.ok, false, 'enslaved inmates are not eligible patients for the practice');
+  assert.ok(!officePracticeView(base, 'psychiatrist').subjects.some((s) => s.id === 'enslaved'));
 });
 
 test('Executioner sentences execute the chosen prisoner and apply their distinct civic outcomes', () => {
+  const seed = readyCampaign();
+  const nation = seed.nations[0];
+  const doomed = (id: string, overrides: Partial<Prisoner> = {}): Prisoner =>
+    prisoner(id, { originNationId: nation.id, originNationName: nation.name, ...overrides });
   const base = readyCampaign({
     currentOfficeId: 'executioner',
-    prisoners: [prisoner('p1'), prisoner('p2')],
+    prisoners: [doomed('p1'), doomed('p2')],
     dominance: 50,
     imperialSuspicion: 50,
     ethicalScore: 0,
-    alignment: { ...readyCampaign().alignment, tyranny: 0, shadow: 0 },
+    alignment: { ...seed.alignment, tyranny: 0, shadow: 0 },
   });
   const example = performOfficePractice(base, 'executioner', 'public_example', 'p2');
   assert.equal(example.ok, true, example.message);
   assert.deepEqual(example.state.prisoners.map((p) => p.id), ['p1']);
   assert.equal(example.state.dominance, 54);
   assert.equal(example.state.imperialSuspicion, 47);
-  assert.equal(example.state.alignment.tyranny, 1);
+  assert.equal(example.state.alignment.tyranny, 2);
+  assert.equal(example.state.ethicalScore, -4);
+  assert.equal(
+    example.state.nations.find((n) => n.id === nation.id)!.stability,
+    nation.stability - 2,
+    'the origin nation loses 2 stability'
+  );
   assert.equal(example.state.dinarii, 1000);
   assert.match(example.message, /Prisoner p2/);
+  const exampleDeeds = example.state.deeds ?? [];
+  assert.equal(exampleDeeds.filter((d) => d.kind === 'execution').length, 1);
+  assert.match(exampleDeeds.find((d) => d.kind === 'execution')!.note, /Prisoner p2/);
+  assert.equal(exampleDeeds.filter((d) => d.kind === 'mercy').length, 0);
+  assert.equal((example.state.remains ?? []).length, 1);
+  const exampleRemains = example.state.remains![0];
+  assert.equal(exampleRemains.name, 'Prisoner p2');
+  assert.equal(exampleRemains.kind, 'prisoner');
+  assert.match(exampleRemains.cause, /Public Example/);
 
   const farce = performOfficePractice(base, 'executioner', 'rooster_farce', 'p1');
-  assert.equal(farce.state.dinarii, 1025);
+  assert.equal(farce.ok, true, farce.message);
+  assert.equal(farce.state.dinarii, 1040, '25 + round(20 intel * .75)');
   assert.equal(farce.state.dominance, 51);
-  assert.equal(farce.state.ethicalScore, -2);
+  assert.equal(farce.state.ethicalScore, -4);
+  assert.equal(farce.state.imperialSuspicion, 50);
   assert.equal(farce.state.alignment.tyranny, 1);
   assert.deepEqual(farce.state.prisoners.map((p) => p.id), ['p2']);
+  assert.equal((farce.state.deeds ?? []).filter((d) => d.kind === 'execution').length, 1);
+  assert.equal((farce.state.deeds ?? []).filter((d) => d.kind === 'mercy').length, 0);
+  assert.equal((farce.state.remains ?? []).length, 1);
+  assert.equal(farce.state.remains![0].name, 'Prisoner p1');
+  assert.equal(farce.state.remains![0].kind, 'prisoner');
+  assert.match(farce.state.remains![0].cause, /Rooster Farce/);
+
+  // The rooster purse scales with clamped intel: 25 + round(intel * 0.75).
+  for (const [infoValue, payout] of [
+    [-20, 25],
+    [0, 25],
+    [10, 33],
+    [20, 40],
+    [99, 99],
+    [100, 100],
+    [250, 100],
+  ] as const) {
+    const paid = performOfficePractice(
+      {
+        ...base,
+        dinarii: 1000,
+        prisoners: [doomed('farce', { infoValue })],
+      },
+      'executioner',
+      'rooster_farce',
+      'farce'
+    );
+    assert.equal(paid.ok, true, paid.message);
+    assert.equal(paid.state.dinarii, 1000 + payout, `intel ${infoValue} pays ${payout}`);
+    assert.equal((paid.state.remains ?? []).length, 1);
+  }
 
   const mercy = performOfficePractice(base, 'executioner', 'quiet_mercy', 'p1');
+  assert.equal(mercy.ok, true, mercy.message);
   assert.equal(mercy.state.ethicalScore, 4);
   assert.equal(mercy.state.imperialSuspicion, 51);
   assert.equal(mercy.state.dominance, 50);
+  assert.equal(mercy.state.alignment.tyranny, 0);
   assert.deepEqual(mercy.state.prisoners.map((p) => p.id), ['p2']);
+  const mercyDeeds = mercy.state.deeds ?? [];
+  assert.equal(mercyDeeds.filter((d) => d.kind === 'mercy').length, 1);
+  assert.match(mercyDeeds.find((d) => d.kind === 'mercy')!.note, /Released Prisoner p1/);
+  assert.equal(mercyDeeds.filter((d) => d.kind === 'execution').length, 0, 'mercy is not an execution');
+  assert.equal((mercy.state.remains ?? []).length, 0, 'a released captive leaves no remains');
 
   const clamped = performOfficePractice(
     { ...base, prisoners: [prisoner('last')], dominance: 100, imperialSuspicion: 2 },
@@ -391,6 +611,12 @@ test('Executioner sentences execute the chosen prisoner and apply their distinct
   const missing = performOfficePractice(base, 'executioner', 'quiet_mercy', 'not_a_prisoner');
   assert.equal(missing.ok, false);
   assert.equal(missing.state, base);
+
+  const brokenView = officePracticeView(
+    { ...base, prisoners: [prisoner('broken', { infoValue: 123, broken: true })] },
+    'executioner'
+  );
+  assert.equal(brokenView.subjects[0].detail, 'war captive · intel 100 · broken');
 });
 
 test('Libitinarius rites consume the chosen remains with distinct rewards', () => {
@@ -398,6 +624,7 @@ test('Libitinarius rites consume the chosen remains with distinct rewards', () =
     currentOfficeId: 'libitinarius',
     remains: [remains('r1'), remains('r2', { name: 'Remains Two' })],
     ethicalScore: 0,
+    faithLevel: 10,
     dominance: 50,
     imperatorArenaFavor: 5,
     alignment: { ...readyCampaign().alignment, shadow: 0 },
@@ -411,15 +638,81 @@ test('Libitinarius rites consume the chosen remains with distinct rewards', () =
   assert.match(pyre.message, /Remains Two/);
 
   const grave = performOfficePractice(base, 'libitinarius', 'grave', 'r1');
+  assert.equal(grave.ok, true, grave.message);
   assert.equal(grave.state.ethicalScore, 2);
+  assert.equal(grave.state.faithLevel, 12, 'grave adds +2 faith');
   assert.equal(grave.state.imperatorArenaFavor, 7);
   assert.deepEqual(grave.state.remains?.map((r) => r.id), ['r2']);
 
   const study = performOfficePractice(base, 'libitinarius', 'study', 'r1');
+  assert.equal(study.ok, true, study.message);
   assert.equal(study.state.energyStockpile, 120);
   assert.equal(study.state.ethicalScore, -2);
   assert.equal(study.state.alignment.shadow, 1);
   assert.equal(study.state.officePractices?.lastCycle?.libitinarius, base.cycle);
+
+  const faithful = performOfficePractice(
+    { ...base, faithLevel: 99, remains: [remains('r1')] },
+    'libitinarius',
+    'grave',
+    'r1'
+  );
+  assert.equal(faithful.state.faithLevel, 100, 'faith is clamped at 100');
+
+  // Study fills the aether grid but cannot exceed its capacity.
+  const nearCap = performOfficePractice(
+    { ...base, energyStockpile: 280, remains: [remains('r1')] },
+    'libitinarius',
+    'study',
+    'r1'
+  );
+  assert.equal(nearCap.ok, true, nearCap.message);
+  assert.equal(nearCap.state.energyStockpile, 300, 'study caps at the standard 300 aether capacity');
+
+  const cramped = officePracticeView({ ...base, energyStockpile: 281 }, 'libitinarius');
+  const crampedStudy = cramped.protocols.find((p) => p.id === 'study')!;
+  assert.equal(crampedStudy.available, false, 'study needs 20 headroom');
+  assert.equal(crampedStudy.reason, 'The aether grid has no room for another charge.');
+  assert.equal(cramped.protocols.find((p) => p.id === 'pyre')!.available, true, 'pyre needs no headroom');
+  assert.equal(cramped.protocols.find((p) => p.id === 'grave')!.available, true, 'grave needs no headroom');
+  assert.equal(
+    officePracticeView({ ...base, energyStockpile: 300 }, 'libitinarius').protocols.find((p) => p.id === 'study')!
+      .available,
+    false,
+    'a full 300 grid has no headroom'
+  );
+  const crampedBase = { ...base, energyStockpile: 281, remains: [remains('r1')] };
+  const refusedStudy = performOfficePractice(crampedBase, 'libitinarius', 'study', 'r1');
+  assert.equal(refusedStudy.ok, false);
+  assert.equal(refusedStudy.message, 'The aether grid has no room for another charge.');
+  assert.equal(refusedStudy.state, crampedBase, 'a refused study leaves the campaign untouched');
+
+  // void_capacitor raises the aether grid to 500.
+  const capacitorBase = {
+    ...base,
+    researchedTechs: [...base.researchedTechs, 'void_capacitor'],
+  };
+  const capacious = performOfficePractice(
+    { ...capacitorBase, energyStockpile: 480, remains: [remains('r1')] },
+    'libitinarius',
+    'study',
+    'r1'
+  );
+  assert.equal(capacious.ok, true, capacious.message);
+  assert.equal(capacious.state.energyStockpile, 500, 'study caps at the void capacitor 500 capacity');
+  assert.equal(
+    officePracticeView({ ...capacitorBase, energyStockpile: 480 }, 'libitinarius').protocols.find(
+      (p) => p.id === 'study'
+    )!.available,
+    true,
+    '20 headroom remains below the void capacitor cap'
+  );
+  assert.equal(
+    officePracticeView({ ...capacitorBase, energyStockpile: 481 }, 'libitinarius').protocols.find(
+      (p) => p.id === 'study'
+    )!.reason,
+    'The aether grid has no room for another charge.'
+  );
 
   const missing = performOfficePractice(base, 'libitinarius', 'pyre', 'not_remains');
   assert.equal(missing.ok, false);
@@ -473,7 +766,50 @@ test('office practice state and subject fields survive save normalization; corru
     'i1'
   ).state;
   const loadedPsych = normalizeCampaign(psych);
-  assert.equal(loadedPsych.asylumInmates.find((i) => i.id === 'i1')!.psychState, 'feral');
+  assert.equal(loadedPsych.asylumInmates.find((i) => i.id === 'i1')!.psychState, 'devout');
+
+  // Chemist doses, draught and psych state survive a save; counters clamp to 0..2.
+  const dosed = performOfficePractice(
+    readyCampaign({ currentOfficeId: 'chemist', slaves: [slave('s1', { chemistDoses: 1 })] }),
+    'chemist',
+    'clarity',
+    's1'
+  ).state;
+  const loadedDosed = normalizeCampaign(dosed).slaves.find((s) => s.id === 's1')!;
+  assert.equal(loadedDosed.chemistDoses, 2);
+  assert.equal(loadedDosed.lastDraught, 'Clarity Tonic');
+  assert.equal(loadedDosed.psychState, 'lucid');
+  assert.equal(loadedDosed.stats.intellect, 7);
+  assert.equal(loadedDosed.stats.agility, 7);
+  const corruptCounters = normalizeCampaign({
+    ...base,
+    slaves: [
+      slave('high', { chemistDoses: 99, lastDraught: 'Fury Tincture' }),
+      slave('low', { chemistDoses: -7, lastDraught: 'Serenity Draught' }),
+    ],
+  });
+  assert.equal(corruptCounters.slaves.find((s) => s.id === 'high')!.chemistDoses, 2);
+  assert.equal(corruptCounters.slaves.find((s) => s.id === 'low')!.chemistDoses, 0);
+  assert.equal(corruptCounters.slaves.find((s) => s.id === 'high')!.lastDraught, 'Fury Tincture');
+  assert.equal(corruptCounters.slaves.find((s) => s.id === 'low')!.lastDraught, 'Serenity Draught');
+
+  const dosedPrisoner = performOfficePractice(
+    readyCampaign({ currentOfficeId: 'chemist', prisoners: [prisoner('p1')] }),
+    'chemist',
+    'serenity',
+    'p1'
+  ).state;
+  const loadedPrisoner = normalizeCampaign(dosedPrisoner).prisoners.find((p) => p.id === 'p1')!;
+  assert.equal(loadedPrisoner.psychState, 'serene');
+  // Prisoner records are passed through by the save normalizer, so legacy extra
+  // fields (lastDraught alongside psychState) are not stripped.
+  const legacyPrisoner = normalizeCampaign({
+    ...base,
+    prisoners: [{ ...prisoner('legacy'), psychState: 'feral', lastDraught: 'Fury Tincture' }],
+  } as unknown as CampaignState).prisoners.find((p) => p.id === 'legacy')!;
+  assert.equal(legacyPrisoner.psychState, 'feral');
+  assert.equal((legacyPrisoner as unknown as { lastDraught?: string }).lastDraught, 'Fury Tincture');
+
   const legacy = normalizeCampaign({ ...base, officePractices: { lastCycle: { bogus: 9 } } } as unknown as CampaignState);
   assert.deepEqual(legacy.officePractices, {});
 });
@@ -500,26 +836,52 @@ test('psych states alter only the matching living player unit and never mutate t
   assert.equal(feral.units[1].attack, 20);
   assert.equal(feral.units[2].attack, 20);
   assert.equal((base.units[0] as { attack: number }).attack, 20, 'input unchanged');
-  assert.equal(feral.units[0].maxHp, 100);
+  assert.equal(feral.units[0].maxHp, 90, 'feral loses 10% max HP');
+  assert.equal(feral.units[0].hp, 80);
   assert.equal(feral.units[0].shield, 0);
+  const feralClamped = applySubjectPsychologyToEncounter(
+    combatWith([unit('ally_bout_s1', { hp: 100, maxHp: 100, attack: 20 })], 's1'),
+    readyCampaign({ slaves: [slave('s1', { psychState: 'feral' })] })
+  );
+  assert.equal(feralClamped.units[0].maxHp, 90);
+  assert.equal(feralClamped.units[0].hp, 90, 'hp is clamped to the reduced max HP');
+  const feralMinimums = applySubjectPsychologyToEncounter(
+    combatWith([unit('ally_bout_s1', { attack: 1, maxHp: 4, hp: 4 })], 's1'),
+    readyCampaign({ slaves: [slave('s1', { psychState: 'feral' })] })
+  );
+  assert.equal(feralMinimums.units[0].attack, 3, 'feral attack bonus is at least +2');
+  assert.equal(feralMinimums.units[0].maxHp, 3, 'feral loses at least 1 max HP');
+  assert.equal(feralMinimums.units[0].hp, 3);
 
   const serene = applySubjectPsychologyToEncounter(base, readyCampaign({ slaves: [slave('s1', { psychState: 'serene' })] }));
   assert.equal(serene.units[0].shield, 8);
   assert.equal(serene.units[0].attack, 20);
+  assert.equal(serene.units[0].maxHp, 100);
+  assert.equal(serene.units[0].hp, 80);
 
   const devout = applySubjectPsychologyToEncounter(base, readyCampaign({ slaves: [slave('s1', { psychState: 'devout' })] }));
-  assert.equal(devout.units[0].maxHp, 110);
-  assert.equal(devout.units[0].hp, 90);
+  assert.equal(devout.units[0].maxHp, 115, 'devout adds 15% max HP');
+  assert.equal(devout.units[0].hp, 95, 'devout heals by the same bonus');
+  assert.equal(devout.units[0].attack, 19, 'devout loses 5% attack');
   const devoutMissingMax = applySubjectPsychologyToEncounter(
     combatWith([{ id: 'ally_bout_s1', faction: 'player', hp: 10, attack: 20, shield: 0 }], 's1'),
     readyCampaign({ slaves: [slave('s1', { psychState: 'devout' })] })
   );
   assert.equal(devoutMissingMax.units[0].hp > 0, true, 'missing maxHp cannot turn the devout bonus lethal');
-  assert.equal(devoutMissingMax.units[0].maxHp, 11);
+  assert.equal(devoutMissingMax.units[0].maxHp, 12);
+  const devoutFloor = applySubjectPsychologyToEncounter(
+    combatWith([unit('ally_bout_s1', { attack: 1, maxHp: 100, hp: 50 })], 's1'),
+    readyCampaign({ slaves: [slave('s1', { psychState: 'devout' })] })
+  );
+  assert.equal(devoutFloor.units[0].attack, 1, 'devout attack never drops below 1');
+  assert.equal(devoutFloor.units[0].maxHp, 115);
+  assert.equal(devoutFloor.units[0].hp, 65);
 
   const lucid = applySubjectPsychologyToEncounter(base, readyCampaign({ slaves: [slave('s1', { psychState: 'lucid' })] }));
-  assert.equal(lucid.units[0].attack, 21);
-  assert.equal(lucid.units[0].shield, 3);
+  assert.equal(lucid.units[0].attack, 22, 'lucid adds 10% attack');
+  assert.equal(lucid.units[0].shield, 4);
+  assert.equal(lucid.units[0].maxHp, 100);
+  assert.equal(lucid.units[0].hp, 80);
 
   const steady = applySubjectPsychologyToEncounter(base, readyCampaign({ slaves: [slave('s1', { psychState: 'steady' })] }));
   assert.equal(steady, base, 'steady/absent state returns the same combat object');
@@ -537,7 +899,10 @@ test('psych states alter only the matching living player unit and never mutate t
     inmateCombat,
     readyCampaign({ asylumInmates: [inmate('i1', { psychState: 'devout' })] })
   );
-  assert.equal(inmateEffect.units[0].maxHp, 110);
-  assert.equal(psychStateLabel('feral'), 'Feral — +15% attack');
+  assert.equal(inmateEffect.units[0].maxHp, 115);
+  assert.equal(psychStateLabel('feral'), 'Feral — +15% attack (min +2), −10% max HP');
+  assert.equal(psychStateLabel('devout'), 'Devout — +15% max HP (min +2), −5% attack');
+  assert.equal(psychStateLabel('lucid'), 'Lucid — +10% attack, +4 shield');
+  assert.equal(psychStateLabel('serene'), 'Serene — +8 shield');
   assert.equal(psychStateLabel('bogus'), 'Steady — no arena effect');
 });
