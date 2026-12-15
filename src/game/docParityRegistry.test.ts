@@ -7387,6 +7387,26 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.ok(doc.includes('A session costs `30 DA` at Level 1, `+10 DA` per level above it'));
   },
 
+  'arena-race-careers': (doc) => {
+    const engine = source('src/game/raceEngine.ts');
+    assert.match(engine, /export function raceBynameFor/);
+    assert.match(engine, /minWins: 8, label: 'the Course Tyrant'/);
+    assert.match(engine, /minStreak: 4, label: 'the Unbroken'/);
+    assert.match(engine, /minWins: 3, label: 'the Laurel Chaser'/);
+    assert.match(engine, /minRaces: 6, label: 'the Course Regular'/);
+    assert.match(engine, /export function raceCareerBoon/);
+    assert.match(engine, /stamina \+= 2/);
+    assert.match(engine, /speed \+= 2/);
+    assert.match(engine, /stamina \+= 3/);
+    assert.match(engine, /speed \+= 4/);
+    assert.match(engine, /comedy \+= 2/);
+    assert.match(source('src/game/types.ts'), /raceCareers\?: Record<string, RaceCareer>/);
+    assert.match(source('src/game/saveSystem.ts'), /raceCareers: \(value\) =>/);
+    assert.match(source('src/components/PolityView.tsx'), /Hall of the Course/);
+    assert.match(source('src/components/RaceTrack3D.tsx'), /race\.winnerByname/);
+    assert.match(doc, /Non-rival entrants build persistent \*\*racing careers\*\* \(`raceCareers`, the \*\*Hall of the Course\*\*\)/);
+  },
+
   'arena-crowd-arms': (doc) => {
     const env = source('src/components/scene3d/arenaEnvironment.ts');
     assert.match(env, /crowdArm\.name = 'arena_crowd_arms'/);

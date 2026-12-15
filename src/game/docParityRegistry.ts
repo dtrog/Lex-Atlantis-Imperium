@@ -2713,4 +2713,14 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     owner: 'docs/office-practica.md',
     note: 'Wave 34 cross-links: the office owner guide documents the docket helper and ledger, links the gameplay, arena and callings guides and this directory, and renumbers provenance to XVII; DOCUMENTATION, the gameplay guide and the office guide carry Wave 34; the parity rows office-practica-wave34-docket-ledger and wave-34-cross-links pin the helper, metadata, test ids and copy (the separate arena-crowd-arms row pins Wave 34 crowd arms).',
   },
+  {
+    id: 'arena-race-careers',
+    doc: 'docs/arena-breeding-gambling.md',
+    includes: [
+      'Non-rival entrants build persistent **racing careers** (`raceCareers`, the **Hall of the Course**)',
+      '**Course Regular** `+2` Stamina, **Laurel Chaser** `+2` Speed, **Unbroken** `+3` Stamina, and **Course Tyrant** `+4` Speed / `+2` Comedy',
+    ],
+    owner: 'src/game/raceEngine.ts',
+    note: 'Wave 37 Ludi Cursus racing careers + boons: raceCareers records races/wins/current+best streak per non-rival entrant; raceBynameFor grants the Course Regular (6 races), the Laurel Chaser (3 wins), the Unbroken (4-win streak) and the Course Tyrant (8 wins); raceCareerBoon gives +2 stamina / +2 speed / +3 stamina / +4 speed + +2 comedy (stacking) applied in listRaceEntrants with the byname tag and note; winnerByname rides the RaceEvent; Hall of the Course shows topRaceCareers(3); arenaTraining is a separate Wave 37 row.',
+  },
 ];
