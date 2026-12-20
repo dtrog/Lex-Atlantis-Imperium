@@ -30,6 +30,7 @@ import { AMS_REVISED_ALLOCATION } from '../game/optimizedCodex';
 import {
   TRADE_ROUTE_COST,
   computeImperiumSurvivalScore,
+  countOpenableTradeRoutes,
   imperatorRaidReaction,
   slaveRaidCost,
 } from '../game/strategyEngine';
@@ -86,6 +87,7 @@ interface WarTableViewProps {
   onExecuteSpyMission: (nationId: string, objective: 'gather_intel' | 'blackmail') => { success: boolean; message: string };
   onInvestFiveYearPlan: (planId: string, quantity: number) => void;
   onEstablishTrade: (fromId: string, toId: string) => void;
+  onMaximizeTradeRoutes?: () => void;
   onLaunchMission: (nationId: string, type: MissionType, swarmId?: string) => void;
   onAdvanceCycle: () => void;
   onOpenMapsForNation: (nation: NationState) => void;
@@ -130,6 +132,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   onExecuteSpyMission,
   onInvestFiveYearPlan,
   onEstablishTrade,
+  onMaximizeTradeRoutes,
   onLaunchMission,
   onAdvanceCycle,
   onOpenMapsForNation,
@@ -247,6 +250,7 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   const netRouteIncome = campaign.tradeRoutes
     .filter((r) => r.active)
     .reduce((acc, r) => acc + r.netYield, 0);
+  const openableTrade = countOpenableTradeRoutes(campaign);
 
   const currentRaidCost = slaveRaidCost(campaign);
   const availablePropagandaFactions = campaign.rivalFactions;
@@ -289,6 +293,22 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   const warVetoStanding = warIntercessio.usedThisCycle && warIntercessio.vetoed;
   const canOverrideWarVeto = warVetoStanding && warIntercessio.canOverride;
   const showCovertOps = isHegemon;
+  const showCovertTab =
+    selectedNation.stance === 'allied' || showCovertOps || showPropaganda || showInfiltration;
+  const hasInvestableFiveYearPlan = campaign.fiveYearPlans.some((plan) => {
+    if (plan.completed) return false;
+    const stock =
+      plan.focus === 'energy_independence'
+        ? campaign.resources.promethium ?? 0
+        : campaign.resources.aetherCores ?? 0;
+    return stock > 0;
+  });
+
+  useEffect(() => {
+    if (dossierTab === 'covert' && !showCovertTab) {
+      setDossierTab('directives');
+    }
+  }, [dossierTab, showCovertTab]);
 
   const markusPortraitSrc = getCharacterPortrait('markus');
   const nationLeaderPortraitSrc = getCharacterPortrait('nationLeader', { id: selectedNation.id });
@@ -757,15 +777,20 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
           </section>
         )}
         {showFiveYearPlans && (
-          <section className="gothic-panel rounded-md p-4 space-y-3">
-            <div className="border-b border-[#3B322B] pb-2.5">
-              <h3 className="font-display text-sm uppercase tracking-wider text-[#F5DBA0] flex items-center gap-1.5">
+          <details open={hasInvestableFiveYearPlan} className="gothic-panel rounded-md">
+            <summary className="cursor-pointer list-none px-4 py-3 flex flex-wrap items-center justify-between gap-2 hover:bg-[#16121A] rounded-md">
+              <span className="font-display text-xs uppercase tracking-wider text-[#F5DBA0] flex items-center gap-1.5">
                 <EnergyEmblem className="w-4 h-4" /> Five-Year Plans
-              </h3>
-              <p className="text-xs text-[#A39887] mt-0.5">
+              </span>
+              <span className="font-mono-num text-[11px] text-[#D4A44A]">
+                {campaign.fiveYearPlans.filter((p) => p.completed).length}/{campaign.fiveYearPlans.length} complete
+                {hasInvestableFiveYearPlan ? ' · Ready to invest' : ''}
+              </span>
+            </summary>
+            <div className="px-4 pb-4 pt-2 border-t border-[#3B322B] space-y-3">
+              <p className="text-xs text-[#A39887]">
                 Long-horizon energy sovereignty and Wunderwaffen research advance each cycle — invest Promethium or Aether Cores to accelerate them.
               </p>
-            </div>
             {campaign.fiveYearPlans.length === 0 ? (
               <p className="text-xs text-[#A39887]">No five-year plans drafted.</p>
             ) : (
@@ -819,35 +844,38 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                 Arsenal: {campaign.wonderWeapons.join(' · ')}
               </div>
             )}
-          </section>
+            </div>
+          </details>
         )}
 
         {/* Total War — Destroy the Barbarian Conventions (no war crimes in Atlantis) */}
         {showBellumTotale && (
-          <section className="gothic-panel rounded-md p-4 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
-                <BellumTotaleEmblem className="w-4 h-4" /> Bellum Totale — Destroy the Barbarian Conventions
-              </h3>
-              <span className="font-mono-num text-xs text-[#D4A44A]">
+          <details className="gothic-panel rounded-md">
+            <summary className="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-2 hover:bg-[#191215] rounded-md">
+              <span className="font-display text-xs uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
+                <BellumTotaleEmblem className="w-4 h-4" /> Bellum Totale · Barbarian Conventions
+              </span>
+              <span className="font-mono-num text-[11px] text-[#D4A44A]">
                 {campaign.barbarianConventionsProgress >= 100 ? 'DESTROYED' : `${campaign.barbarianConventionsProgress}/100`}
               </span>
-            </div>
-            <p className="text-[11px] text-[#A39887]">
-              In Atlantis there are no war crimes — war is total, liberating, and it educates the enemy. Sieges, terror, slave raids, and the Lex Ultima advance the cause.
-            </p>
-            <div className="w-full h-2 bg-[#0F0D12] rounded overflow-hidden">
-              <div
-                className="h-full bg-[#B83232] transition-all"
-                style={{ width: `${campaign.barbarianConventionsProgress}%` }}
+            </summary>
+            <div className="px-4 pb-4 pt-2 border-t border-[#3B322B] space-y-2">
+              <p className="text-[11px] text-[#A39887]">
+                In Atlantis there are no war crimes — war is total, liberating, and it educates the enemy. Sieges, terror, slave raids, and the Lex Ultima advance the cause.
+              </p>
+              <div className="w-full h-2 bg-[#0F0D12] rounded overflow-hidden">
+                <div
+                  className="h-full bg-[#B83232] transition-all"
+                  style={{ width: `${campaign.barbarianConventionsProgress}%` }}
+                />
+              </div>
+              <ArtPlateStrip
+                label="Bellum Totale · The Conventio Barbarorum Burns"
+                plates={['loreBellumTotale', 'loreBrokenCharter']}
+                columns={2}
               />
             </div>
-            <ArtPlateStrip
-              label="Bellum Totale · The Conventio Barbarorum Burns"
-              plates={['loreBellumTotale', 'loreBrokenCharter']}
-              columns={2}
-            />
-          </section>
+          </details>
         )}
       </div>
 
@@ -992,10 +1020,10 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
           )}
 
           {/* Operation groups — one console at a time keeps the dossier scannable */}
-          <div role="tablist" aria-label="Nation operation groups" className="grid grid-cols-4 gap-1">
+          <div role="tablist" aria-label="Nation operation groups" className={`grid gap-1 ${showCovertTab ? 'grid-cols-4' : 'grid-cols-3'}`}>
             {([
               ['directives', 'Directives'],
-              ['covert', 'Covert'],
+              ...(showCovertTab ? ([['covert', 'Covert']] as const) : []),
               ['war', 'War'],
               ['realm', 'Realm'],
             ] as const).map(([id, label]) => (
@@ -1738,6 +1766,21 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                   Open Route
                 </button>
               </div>
+              {onMaximizeTradeRoutes && (
+                <button
+                  type="button"
+                  data-testid="maximize-trade-routes-btn"
+                  disabled={openableTrade.affordable === 0}
+                  onClick={onMaximizeTradeRoutes}
+                  className="w-full px-3 py-2 rounded text-xs font-display font-bold uppercase tracking-wider border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] hover:bg-[#1B3530] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                >
+                  {openableTrade.openable === 0
+                    ? 'All Possible Trade Routes Open'
+                    : openableTrade.affordable > 0
+                      ? `Maximize Trade Routes (Open ${openableTrade.affordable} · ${openableTrade.affordableCost} DA)`
+                      : `Maximize Trade Routes (Need ${TRADE_ROUTE_COST} DA)`}
+                </button>
+              )}
               <p className="text-[11px] text-[#A39887]">
                 Active Routes: <span className="font-mono-num text-[#EAE1D0]">{campaign.tradeRoutes.length}</span> · Net Yield:{' '}
                 <span className="font-mono-num text-[#D4A44A]">+{netRouteIncome} DA/cycle</span>

@@ -195,6 +195,7 @@ import {
   petitionLaw,
   equipItem,
   establishTradeRoute,
+  maximizeTradeRoutes,
   executeShadowScheme,
   executeSpyMission,
   instructSleeperCell,
@@ -3761,6 +3762,18 @@ export default function App() {
             onEstablishTrade={(fromId, toId) => {
               audioEngine.playCoins();
               setCampaign((prev) => establishTradeRoute(prev, fromId, toId));
+            }}
+            onMaximizeTradeRoutes={() => {
+              setCampaign((prev) => {
+                const res = maximizeTradeRoutes(prev);
+                if (res.opened > 0) {
+                  audioEngine.playCoins();
+                  showToast(`Opened ${res.opened} trade route${res.opened === 1 ? '' : 's'} for ${res.spent} DA.`);
+                } else {
+                  showToast('No additional openable trade routes affordable.');
+                }
+                return res.state;
+              });
             }}
             onLaunchMission={(id, type, swarmId) => launchCombatMission(id, type, 0, swarmId)}
             onAdvanceCycle={() => {

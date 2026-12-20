@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AUDIENCE_AUTHORITIES,
   AudienceAgendaId,
@@ -40,6 +40,7 @@ import { CampaignState, ImperialLaw, MissionType } from '../game/types';
 import { CharacterStage3D } from './CharacterStage3D';
 import type { HumanoidArchetype } from './scene3d';
 import { CouncilEmblem, DictateEmblem } from './FeatureEmblems';
+import { type CouncilLawsTabId, getCouncilLawsTabs } from '../game/playerRelevance';
 
 export interface GeneratedMission {
   id: string;
@@ -178,6 +179,17 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
   onApplyZersetzung,
 }) => {
   const [activeTab, setActiveTab] = useState<CouncilTab>('audience');
+  const [lawsSubTab, setLawsSubTab] = useState<CouncilLawsTabId>('draft');
+  const lawsTabs = useMemo(
+    () => getCouncilLawsTabs(campaign, campaign.standingMissions.length),
+    [campaign]
+  );
+
+  useEffect(() => {
+    if (!lawsTabs.some((t) => t.id === lawsSubTab)) {
+      setLawsSubTab('draft');
+    }
+  }, [lawsTabs, lawsSubTab]);
   const [gradusLevel, setGradusLevel] = useState<1 | 2 | 3>(2);
   const [showDepartments, setShowDepartments] = useState<boolean>(false);
   // Rival-faction Zersetzung surface (State Security / Shadow Council).
@@ -1241,8 +1253,39 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
       {/* TAB 2: LAW DRAFTING CHAMBER + GEMINI AI DOCTRINE & MISSION EXPANDER */}
       {activeTab === 'laws' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-          {/* Left 5 Columns: Targeted Custom Law Workbench + Gemini AI Doctrine/Mission Forge */}
-          <div className="xl:col-span-5 space-y-5">
+          {lawsTabs.length > 1 && (
+            <div
+              role="tablist"
+              aria-label="Law Chamber Sections"
+              className="xl:col-span-12 flex flex-wrap items-center gap-2 border-b border-[#342C26] pb-2"
+            >
+              {lawsTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  data-testid={`council-laws-tab-${tab.id}`}
+                  aria-selected={lawsSubTab === tab.id}
+                  onClick={() => setLawsSubTab(tab.id)}
+                  className={`px-3 py-1.5 rounded border text-xs font-display uppercase tracking-wider transition-colors flex items-center gap-1.5 ${
+                    lawsSubTab === tab.id
+                      ? 'bg-[#2A2218] border-[#D4A44A] text-[#F5DBA0]'
+                      : 'bg-[#131117] border-[#342C26] text-[#A39887] hover:border-[#6B573C] hover:text-[#EAE1D0]'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {tab.badge && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#2D2415] border border-[#D4A44A]/70 font-mono-num text-[9px] text-[#F5DBA0]">
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Left 5 Columns: Targeted Custom Law Workbench + collapsed AI Doctrine Expander */}
+          <div className={lawsSubTab === 'draft' ? 'xl:col-span-5 space-y-5' : 'hidden'}>
             {/* Targeted Custom Law Drafting Workbench */}
             <div className="gothic-panel rounded-md p-5 space-y-3.5">
               <div className="border-b border-[#3B322B] pb-2.5">
@@ -1337,16 +1380,17 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
               </div>
             </div>
 
-            {/* Gemini AI Doctrine & Mission Expander */}
-            <form onSubmit={handleGenerateExpansion} className="gothic-panel rounded-md p-5 space-y-3">
-              <div className="border-b border-[#3B322B] pb-2.5">
-                <h2 className="font-display text-base text-[#7CE0C9]">
-                  AI Doctrine & Mission Expander
-                </h2>
-                <p className="text-xs text-[#A39887] mt-0.5">
-                  Synthesize new playable Lex Atlantis decrees or covert Markus Vellus tactical missions dynamically using your active Multi-LLM engine.
-                </p>
-              </div>
+            {/* AI Doctrine & Mission Expander (collapsed until opened) */}
+            <details className="gothic-panel rounded-md">
+              <summary className="cursor-pointer list-none px-5 py-3.5 flex items-center justify-between gap-2 hover:bg-[#131819] rounded-md">
+                <span className="font-display text-xs uppercase tracking-wider text-[#7CE0C9]">
+                  AI Doctrine &amp; Mission Expander
+                </span>
+                <span className="font-mono-num text-[10px] text-[#A39887]">
+                  Draft custom decrees with your active LLM
+                </span>
+              </summary>
+              <form onSubmit={handleGenerateExpansion} className="px-5 pb-5 pt-3 border-t border-[#3B322B] space-y-3">
 
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -1433,9 +1477,12 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                 </div>
               )}
             </form>
+            </details>
+          </div>
 
-            {/* Standing Mandates — auto-assigned missions (no audience request required) */}
-            <section className="gothic-panel rounded-md p-5 space-y-3">
+          {/* Standing Mandates — shown on its own tab when active */}
+          {lawsSubTab === 'mandates' && campaign.standingMissions.length > 0 && (
+            <section className="xl:col-span-12 gothic-panel rounded-md p-5 space-y-3">
               <div className="border-b border-[#3B322B] pb-2.5 flex items-center justify-between gap-2">
                 <div>
                   <h2 className="font-display text-base text-[#F5DBA0]">Standing Mandates</h2>
@@ -1478,10 +1525,10 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                 </div>
               )}
             </section>
-          </div>
+          )}
 
           {/* Right 7 Columns: Codified & Optimized Imperial Laws Catalog */}
-          <div className="xl:col-span-7 gothic-panel rounded-md p-5 space-y-4">
+          <div className={lawsSubTab === 'draft' ? 'xl:col-span-7 gothic-panel rounded-md p-5 space-y-4' : 'hidden'}>
             <div className="border-b border-[#3B322B] pb-3 flex items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-lg text-[#F5DBA0]">
@@ -1678,9 +1725,9 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
             )}
           </section>
 
-          {/* Imperial Dictates — only the Imperator has a usable action here. */}
-          {campaign.currentOfficeId === 'imperator' && (
-          <section className="gothic-panel rounded-md p-5 space-y-3">
+          {/* Imperial Dictates — shown on its own tab for the Imperator */}
+          {lawsSubTab === 'dictates' && campaign.currentOfficeId === 'imperator' && (
+          <section className="xl:col-span-12 gothic-panel rounded-md p-5 space-y-3">
             <div className="border-b border-[#3B322B] pb-2.5 flex items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-base text-[#F5DBA0] flex items-center gap-2"><DictateEmblem className="w-5 h-5" /> Imperial Dictates</h2>

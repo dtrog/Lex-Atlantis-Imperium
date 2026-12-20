@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ASSET_PATHS } from '../game/data';
 import { ArtPlateStrip } from './ArtworkPanels';
 import { suspicionBand } from './suspicionBand';
@@ -46,7 +46,6 @@ import {
   provocatio,
 } from '../game/strategyEngine';
 import { SPECULATOR_STATE_CONTROL_GAIN } from '../game/stateSecurityEngine';
-import { OfficeApplicationBanner } from './OfficeApplicationBanner';
 import { LiveSwarmDeliberationPayload } from '../game/swarmEngine';
 import { LINEAGE_LAWS } from '../game/lineageLaws';
 import { AccusationEmblem, CourtingEmblem, InterrogationEmblem, LineageEmblem, SlaverEmblem } from './FeatureEmblems';
@@ -130,6 +129,12 @@ import {
   deriveProgressionStage,
   getAllowedPolitySubTabsForStage,
 } from '../game/progressionGuide';
+import {
+  type DomusSubTabId,
+  getDomusTabsForPlayer,
+  getUrgentAgendaItems,
+  shouldShowFinancePanel,
+} from '../game/playerRelevance';
 import { consultChildren } from '../game/spouseDynamics';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
 import { beastAppearance, beastStrainOf, EXPERIMENTAL_STRAINS, isLegionReady } from '../game/beastLabEngine';
@@ -541,6 +546,17 @@ export const PolityView: React.FC<PolityViewProps> = ({
   // a stale guided tab on every render, locking manual sub-tab clicks out.
   const allowedSubTabs = useMemo(() => getAllowedPolitySubTabsForStage(stage), [stage]);
   const [subTab, setSubTab] = useState<PolitySubTab>('overview');
+  const [domusTab, setDomusTab] = useState<DomusSubTabId>('family');
+  const financeDetailsRef = useRef<HTMLDetailsElement>(null);
+  const domusTabs = useMemo(() => getDomusTabsForPlayer(campaign), [campaign]);
+  const urgentAgenda = useMemo(() => getUrgentAgendaItems(campaign), [campaign]);
+  const financeNeedsAttention = shouldShowFinancePanel(campaign);
+
+  useEffect(() => {
+    if (!domusTabs.some((t) => t.id === domusTab)) {
+      setDomusTab('family');
+    }
+  }, [domusTabs, domusTab]);
   const [arenaView, setArenaView] = useState<ArenaView>(() => {
     // Quick-start demo / E2E boots keep the classic all-sections arena. Normal
     // play lands on the compact Arena Command Deck.
@@ -1436,6 +1452,85 @@ export const PolityView: React.FC<PolityViewProps> = ({
 
       {subTab === 'overview' && (
         <div className="space-y-4">
+          {/* Your Agenda This Cycle — high-stakes crises & decisions surfaced first */}
+          {urgentAgenda.length > 0 && (
+            <section
+              data-testid="polity-urgent-agenda"
+              aria-label="Your Agenda This Cycle"
+              className="gothic-panel rounded-lg p-3 space-y-2 border border-[#6E5327] bg-[#131015]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono-num text-[9px] uppercase tracking-[0.2em] text-[#D4A44A]">
+                  Your Agenda This Cycle
+                </span>
+                <span className="font-mono-num text-[10px] text-[#A39887]">
+                  {urgentAgenda.length} item{urgentAgenda.length === 1 ? '' : 's'}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                {urgentAgenda.slice(0, 3).map((item) => {
+                  const tone =
+                    item.severity === 'critical'
+                      ? 'border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]'
+                      : item.severity === 'high'
+                        ? 'border-[#6E5327] bg-[#1A140C] text-[#F5DBA0]'
+                        : 'border-[#3DA68F]/60 bg-[#0F1E1B] text-[#7CE0C9]';
+                  const handleClick = () => {
+                    if (item.action === 'interrogation') {
+                      document.getElementById('polity-interrogation')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    } else if (item.action === 'accusations') {
+                      document.getElementById('polity-accusations')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    } else if (item.action === 'debt') {
+                      if (financeDetailsRef.current) {
+                        financeDetailsRef.current.open = true;
+                        financeDetailsRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      }
+                    } else if (item.action === 'misbehavior' || item.action === 'household_event') {
+                      setDomusTab('family');
+                      setSubTab('lineage');
+                    } else if (item.action === 'briefing') {
+                      onOpenImperialBriefing();
+                    } else if (item.action === 'office') {
+                      openOfficeApplications(nextOfficeSuggestion?.officeId);
+                    } else if (item.action === 'remains') {
+                      document.getElementById('polity-remains')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                  };
+                  const inlineOnlyHint =
+                    item.action === 'dispatches'
+                      ? 'Use Dispatches in the sidebar'
+                      : item.action === 'skills'
+                        ? 'Click SP in the top bar'
+                        : null;
+                  return (
+                    <div
+                      key={item.id}
+                      className={`rounded border px-2.5 py-2 flex flex-col justify-between gap-1.5 ${tone}`}
+                    >
+                      <div className="min-w-0">
+                        <div className="font-display text-[11px] font-bold truncate">{item.title}</div>
+                        <div className="text-[10px] text-[#C6BAA6] leading-snug line-clamp-2">{item.detail}</div>
+                      </div>
+                      {inlineOnlyHint ? (
+                        <span className="font-mono-num text-[9px] uppercase tracking-wider text-[#A39887]">
+                          {inlineOnlyHint}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleClick}
+                          className="self-start px-2 py-0.5 rounded border border-current/40 bg-[#0D0B10]/60 text-[9px] font-display uppercase tracking-wider hover:bg-[#0D0B10]"
+                        >
+                          {item.cta} →
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           {/* Active Imperial Mandate */}
           {campaign.activeAuthorityGrant && (
             <section className="gothic-panel rounded-lg p-3 border border-[#3EE8D2]/50 bg-[#0D1B1C]">
@@ -1491,7 +1586,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
 
           {/* Imperial Interrogation (only when active) */}
           {campaign.interrogation && !campaign.interrogation.resolved && (
-            <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#8C3B3B] bg-[#1F1215]">
+            <section id="polity-interrogation" className="gothic-panel rounded-lg p-4 space-y-3 border-[#8C3B3B] bg-[#1F1215]">
               <div className="flex items-center justify-between gap-2 border-b border-[#342C26] pb-2">
                 <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E]">
                   <InterrogationEmblem className="w-4 h-4" /> Imperial Interrogation — {campaign.interrogation.interrogator}
@@ -1529,7 +1624,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
 
           {/* Accusations & provocatio appeals */}
           {campaign.accusations.some((a) => a.status === 'pending' || a.status === 'appealed') && (
-            <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#8C3B3B]">
+            <section id="polity-accusations" className="gothic-panel rounded-lg p-4 space-y-3 border-[#8C3B3B]">
               <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
                 <AccusationEmblem className="w-4 h-4" /> Accusations &amp; Provocatio Appeals
               </h3>
@@ -1673,18 +1768,33 @@ export const PolityView: React.FC<PolityViewProps> = ({
             )}
           </div>
 
-          {/* Office Application Spotlight */}
-          <OfficeApplicationBanner campaign={campaign} onOpenApplications={openOfficeApplications} />
-
           {/* Public Throne & Markus Vellus Attention (Magistrate+) */}
           {stage !== 'citizen' && <ImperatorDispositionPanel campaign={campaign} />}
 
-          {/* Finance — Personal vs Imperial (Magistrate+) */}
+          {/* Finance — Personal vs Imperial (auto-expands under debt or low DA) */}
           {stage !== 'citizen' && (
-            <section className="gothic-panel rounded-lg p-4 space-y-3">
-              <h3 className="font-display text-sm uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
-                <LineageEmblem className="w-4 h-4" /> Finance — Personal vs Imperial
-              </h3>
+            <details
+              ref={financeDetailsRef}
+              open={financeNeedsAttention}
+              data-testid="polity-finance-details"
+              className={`gothic-panel rounded-lg ${campaign.debtCrisis ? 'border border-[#8C3B3B]' : ''}`}
+            >
+              <summary className="cursor-pointer list-none px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs hover:bg-[#16121A] rounded-lg">
+                <span className="font-display uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
+                  <LineageEmblem className="w-4 h-4" /> Treasury &amp; Loans
+                </span>
+                <span className="font-mono-num text-[11px] text-[#EAE1D0] flex flex-wrap items-center gap-2">
+                  <span>Personal <strong className="text-[#F5DBA0]">{campaign.dinarii} DA</strong></span>
+                  <span aria-hidden="true" className="text-[#4A3E33]">·</span>
+                  <span>Imperial <strong className="text-[#F5DBA0]">{campaign.imperialTreasury} DA</strong></span>
+                  {(campaign.personalDebt > 0 || campaign.imperialDebt > 0) && (
+                    <span className="px-1.5 py-0.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[10px] text-[#F08E8E]">
+                      Debt {campaign.personalDebt + campaign.imperialDebt} DA
+                    </span>
+                  )}
+                </span>
+              </summary>
+              <div className="px-4 pb-4 pt-2 border-t border-[#2E2722] space-y-3">
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="bg-[#141019] border border-[#4A3E33] rounded p-2.5 space-y-1">
                   <div className="text-[#A39887]">Personal Purse</div>
@@ -1737,12 +1847,13 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   </div>
                 </div>
               )}
-            </section>
+              </div>
+            </details>
           )}
 
           {/* Remains of the Imperium (only when pending remains exist) */}
           {pendingRemains(campaign).length > 0 && (
-            <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#5A4B3A]">
+            <section id="polity-remains" className="gothic-panel rounded-lg p-4 space-y-3 border-[#5A4B3A]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-display text-sm uppercase tracking-wider text-[#D8C6A6]">
                   Remains of the Imperium ({pendingRemains(campaign).length})
@@ -1793,31 +1904,35 @@ export const PolityView: React.FC<PolityViewProps> = ({
 
           {/* Deeds Ledger */}
           {(campaign.deeds?.length ?? 0) > 0 && (
-            <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#732B2B]">
-              <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
-                <AccusationEmblem className="w-4 h-4" /> Deeds Ledger — Notoriety {campaign.notoriety ?? 0}/100
-              </h3>
-              {(() => {
-                const brands = Array.from(new Set(campaign.deeds.filter((d) => d.ethical < 0).map((d) => d.epithet)));
-                return brands.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {brands.map((b) => (
-                      <span key={b} className="px-2 py-0.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[10px] font-mono-num uppercase text-[#F08E8E]">
-                        {b}
-                      </span>
-                    ))}
-                  </div>
-                ) : null;
-              })()}
-              <div className="space-y-1 max-h-32 overflow-y-auto">
-                {campaign.deeds.slice(-6).map((d) => (
+            <details className="gothic-panel rounded-lg border border-[#732B2B]">
+              <summary className="cursor-pointer list-none px-4 py-3 flex flex-wrap items-center justify-between gap-2 hover:bg-[#191215] rounded-lg">
+                <span className="font-display text-xs uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
+                  <AccusationEmblem className="w-4 h-4" /> Deeds Ledger · Notoriety {campaign.notoriety ?? 0}/100
+                </span>
+                {(() => {
+                  const brands = Array.from(new Set(campaign.deeds.filter((d) => d.ethical < 0).map((d) => d.epithet)));
+                  return brands.length > 0 ? (
+                    <span className="flex flex-wrap gap-1">
+                      {brands.map((b) => (
+                        <span key={b} className="px-1.5 py-0.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[9px] font-mono-num uppercase text-[#F08E8E]">
+                          {b}
+                        </span>
+                      ))}
+                    </span>
+                  ) : (
+                    <span className="font-mono-num text-[10px] text-[#A39887]">{campaign.deeds.length} deed{campaign.deeds.length === 1 ? '' : 's'}</span>
+                  );
+                })()}
+              </summary>
+              <div className="px-4 pb-3 pt-2 border-t border-[#3B2626] space-y-1 max-h-40 overflow-y-auto">
+                {campaign.deeds.slice(-8).map((d) => (
                   <div key={d.id} className="text-[11px] text-[#C6BAA6]">
                     <span className={d.ethical < 0 ? 'text-[#F08E8E]' : 'text-[#7CE0C9]'}>{d.ethical < 0 ? '✗' : '✓'} {d.label}</span>
                     <span className="text-[#A39887]"> — {d.note}</span>
                   </div>
                 ))}
               </div>
-            </section>
+            </details>
           )}
         </div>
       )}
@@ -3478,8 +3593,144 @@ export const PolityView: React.FC<PolityViewProps> = ({
           <div className="lg:col-span-12">
             <HouseholdHubPanel campaign={campaign} onUpdate={onReplaceCampaign} />
           </div>
+
+          {domusTabs.length > 1 && (
+            <div
+              role="tablist"
+              aria-label="Domus Sections"
+              className="lg:col-span-12 flex flex-wrap items-center gap-2 border-b border-[#342C26] pb-2"
+            >
+              {domusTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  data-testid={`domus-subtab-${tab.id}`}
+                  aria-selected={domusTab === tab.id}
+                  onClick={() => setDomusTab(tab.id)}
+                  className={`px-3 py-1.5 rounded border text-xs font-display uppercase tracking-wider transition-colors flex items-center gap-1.5 ${
+                    domusTab === tab.id
+                      ? 'bg-[#2A2218] border-[#D4A44A] text-[#F5DBA0]'
+                      : 'bg-[#131117] border-[#342C26] text-[#A39887] hover:border-[#6B573C] hover:text-[#EAE1D0]'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {tab.badge && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#2B1517] border border-[#8C3B3B] font-mono-num text-[9px] text-[#F08E8E]">
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Live household drama surfaces at the top of House & Heirs */}
+          {domusTab === 'family' && campaign.childMisbehavior && (
+            <div className="lg:col-span-12">
+              <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#732B2B]">
+                <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
+                  <AccusationEmblem className="w-4 h-4" /> Child Misbehavior — {campaign.childMisbehavior.childName}
+                </h3>
+                <p className="text-[12px] text-[#C6BAA6] leading-relaxed">
+                  {campaign.childMisbehavior.childName} has {campaign.childMisbehavior.offense} (severity {campaign.childMisbehavior.severity} · {campaign.childMisbehavior.clauseRef}).
+                </p>
+                {campaign.currentOfficeId === 'imperator' ? (
+                  <>
+                    <p className="text-[11px] font-mono-num text-[#A39887]">
+                      You hold the Public Throne of Imperator — the household sentence is yours to issue within Markus Vellus’s Shadow Chancery (§2.10).
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button type="button" onClick={() => onDecreeChildPunishment('forgive')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Forgive</button>
+                      <button type="button" onClick={() => onDecreeChildPunishment('discipline')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#4A3E33] bg-[#121016] text-[#EAE1D0]">Discipline Privately</button>
+                      <button type="button" onClick={() => onDecreeChildPunishment('tutor')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Tutor &amp; Correct</button>
+                      <button type="button" onClick={() => onDecreeChildPunishment('punish')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Punish Publicly</button>
+                    </div>
+                  </>
+                ) : !campaign.imperialMandate ? (
+                  <button
+                    type="button"
+                    onClick={onImperatorDictatesPunishment}
+                    className="px-3 py-1.5 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#E4B860]"
+                  >
+                    The Imperator Dictates Punishment
+                  </button>
+                ) : (
+                  <>
+                    <div className="rounded border border-[#8C3B3B] bg-[#1F1215] p-3">
+                      <div className="font-display text-xs text-[#F5DBA0] uppercase">Imperator&apos;s Mandate</div>
+                      <p className="text-[12px] text-[#F08E8E] mt-1">{campaign.imperialMandate.description}</p>
+                      <div className="text-[10px] font-mono-num text-[#A39887] mt-1">{campaign.imperialMandate.clauseRef}</div>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button type="button" onClick={() => onBargainWithImperator('reason')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Reason</button>
+                      <button type="button" onClick={() => onBargainWithImperator('plead')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Plead</button>
+                      <button type="button" onClick={() => onBargainWithImperator('bribe')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">Bribe (30 DA)</button>
+                      <button type="button" onClick={() => onObeyImperialMandate(false)} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#4A3E33] bg-[#121016] text-[#EAE1D0]">Obey As Ordered</button>
+                      <button type="button" onClick={() => onObeyImperialMandate(true)} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Obey Harsher</button>
+                    </div>
+                  </>
+                )}
+              </section>
+            </div>
+          )}
+
+          {domusTab === 'family' && campaign.dynasty.activeArgument && (
+            <div className="lg:col-span-12">
+              <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#8C3B3B] bg-[#1F1215]">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-display font-bold text-[#F5DBA0]">
+                    {campaign.dynasty.activeArgument.speakerName} ({campaign.dynasty.activeArgument.speakerRelation}) — {campaign.dynasty.activeArgument.headline}
+                  </span>
+                  <span className="font-mono-num text-[11px] text-[#F08E8E]">
+                    Topic: {campaign.dynasty.activeArgument.topic}
+                  </span>
+                </div>
+                <p className="text-xs italic text-[#EAE1D0] leading-relaxed">
+                  {campaign.dynasty.activeArgument.dialogue}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {campaign.dynasty.activeArgument.choices.map((ch) => (
+                    <button
+                      key={ch.id}
+                      type="button"
+                      onClick={() => {
+                        const res = onResolveFamilyArgument(ch.id);
+                        setInteractionNotice(res.message);
+                      }}
+                      className="p-2.5 rounded border border-[#4A3E33] bg-[#141118] hover:border-[#D4A44A] text-left text-xs transition-colors"
+                    >
+                      <div className="font-display font-bold text-[#F5DBA0]">{ch.label}</div>
+                      <div className="text-[10px] font-mono-num text-[#C6BAA6] mt-1">{ch.effectHint}</div>
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2 pt-2 border-t border-[#342C26]">
+                  <input
+                    type="text"
+                    value={familyChat}
+                    onChange={(e) => setFamilyChat(e.target.value)}
+                    placeholder="Answer in your own words — your Intellect & Charisma decide the outcome…"
+                    className="flex-1 min-w-0 px-2.5 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0] focus:outline-none focus:border-[#D4A44A]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const res = onResolveFamilyArgumentByChat(familyChat);
+                      setInteractionNotice(res.message);
+                      setFamilyChat('');
+                    }}
+                    className="px-3 py-1.5 bg-[#8E2525] text-[#FAF2E4] font-display text-[11px] uppercase rounded hover:bg-[#A82E2E] whitespace-nowrap shrink-0"
+                  >
+                    Address Directly
+                  </button>
+                </div>
+              </section>
+            </div>
+          )}
+
           {/* Left 5 Cols: House & Matrimonium Status + Welcome Heir (only when married) */}
-          <div className="lg:col-span-5 space-y-4">
+          <div className={domusTab === 'family' ? 'lg:col-span-5 space-y-4' : 'hidden'}>
             <div className="gothic-panel rounded-lg overflow-hidden">
               <img
                 src={ASSET_PATHS.loreForum}
@@ -3808,8 +4059,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
             </section>
           </div>
 
-          {/* Right 7 Cols: Living Heirs (2D + 3D), Servitude & Ancestral Hall */}
-          <div className="lg:col-span-7 space-y-4">
+          {/* Right 7 Cols: Living Heirs (2D + 3D), Family Chat & Debates */}
+          <div className={domusTab === 'family' ? 'lg:col-span-7 space-y-4' : 'hidden'}>
             <section className="gothic-panel rounded-lg p-4 space-y-3">
               <div className="border-b border-[#342C26] pb-2 flex items-center justify-between">
                 <h3 className="font-display text-sm uppercase tracking-wider text-[#F5DBA0]">
@@ -4006,53 +4257,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
               )}
             </section>
 
-            {/* Child Misbehavior & the Imperator's Mandate */}
-            {campaign.childMisbehavior && (
-              <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#732B2B]">
-                <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E] flex items-center gap-1.5">
-                  <AccusationEmblem className="w-4 h-4" /> Child Misbehavior — {campaign.childMisbehavior.childName}
-                </h3>
-                <p className="text-[12px] text-[#C6BAA6] leading-relaxed">
-                  {campaign.childMisbehavior.childName} has {campaign.childMisbehavior.offense} (severity {campaign.childMisbehavior.severity} · {campaign.childMisbehavior.clauseRef}).
-                </p>
-                {campaign.currentOfficeId === 'imperator' ? (
-                  <>
-                    <p className="text-[11px] font-mono-num text-[#A39887]">
-                      You hold the Public Throne of Imperator — the household sentence is yours to issue within Markus Vellus’s Shadow Chancery (§2.10).
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      <button type="button" onClick={() => onDecreeChildPunishment('forgive')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Forgive</button>
-                      <button type="button" onClick={() => onDecreeChildPunishment('discipline')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#4A3E33] bg-[#121016] text-[#EAE1D0]">Discipline Privately</button>
-                      <button type="button" onClick={() => onDecreeChildPunishment('tutor')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Tutor &amp; Correct</button>
-                      <button type="button" onClick={() => onDecreeChildPunishment('punish')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Punish Publicly</button>
-                    </div>
-                  </>
-                ) : !campaign.imperialMandate ? (
-                  <button
-                    type="button"
-                    onClick={onImperatorDictatesPunishment}
-                    className="px-3 py-1.5 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#E4B860]"
-                  >
-                    The Imperator Dictates Punishment
-                  </button>
-                ) : (
-                  <>
-                    <div className="rounded border border-[#8C3B3B] bg-[#1F1215] p-3">
-                      <div className="font-display text-xs text-[#F5DBA0] uppercase">Imperator&apos;s Mandate</div>
-                      <p className="text-[12px] text-[#F08E8E] mt-1">{campaign.imperialMandate.description}</p>
-                      <div className="text-[10px] font-mono-num text-[#A39887] mt-1">{campaign.imperialMandate.clauseRef}</div>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      <button type="button" onClick={() => onBargainWithImperator('reason')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Reason</button>
-                      <button type="button" onClick={() => onBargainWithImperator('plead')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Plead</button>
-                      <button type="button" onClick={() => onBargainWithImperator('bribe')} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">Bribe (30 DA)</button>
-                      <button type="button" onClick={() => onObeyImperialMandate(false)} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#4A3E33] bg-[#121016] text-[#EAE1D0]">Obey As Ordered</button>
-                      <button type="button" onClick={() => onObeyImperialMandate(true)} className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Obey Harsher</button>
-                    </div>
-                  </>
-                )}
-              </section>
-            )}
+            {/* Child Misbehavior rendered above the grid inside House & Heirs */}
 
             {/* Family Conversation — chat with spouse & children in character */}
             {(campaign.dynasty.spouseName || campaign.dynasty.heirs.length > 0) && (
@@ -4108,7 +4313,85 @@ export const PolityView: React.FC<PolityViewProps> = ({
               </section>
             )}
 
-            {/* Servitude — Slave Economy (2D + 3D per slave; Hegemon or when slaves exist) */}
+            {/* Household Arguments trigger when calm (active debate renders above the grid) */}
+            {!campaign.dynasty.activeArgument && (
+              <section className="gothic-panel rounded-lg p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E]">
+                      Household Arguments &amp; Debates
+                    </h3>
+                    <p className="text-[11px] text-[#A39887]">
+                      The atrium of {campaign.dynasty.houseName} is calm for now.
+                    </p>
+                  </div>
+                  {(campaign.dynasty.spouseAgentId || campaign.dynasty.heirs.length > 0) && (
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const res = onTriggerFamilyArgument('Politics');
+                          setInteractionNotice(res.message);
+                        }}
+                        className="px-2.5 py-1 rounded border border-[#6E443B] bg-[#241515] text-[11px] text-[#F5DBA0] hover:border-[#D4A44A]"
+                      >
+                        Debate Politics
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const res = onTriggerFamilyArgument('Money');
+                          setInteractionNotice(res.message);
+                        }}
+                        className="px-2.5 py-1 rounded border border-[#6E443B] bg-[#241515] text-[11px] text-[#F5DBA0] hover:border-[#D4A44A]"
+                      >
+                        Dispute Spending
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {/* Ancestral Hall */}
+            <details className="gothic-panel rounded-lg">
+              <summary className="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-2 hover:bg-[#16121A] rounded-lg">
+                <span className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
+                  Ancestral Hall of {campaign.dynasty.houseName}
+                </span>
+                <span className="font-mono-num text-[10px] text-[#A39887]">
+                  {campaign.dynasty.ancestors.length} enshrined
+                </span>
+              </summary>
+              <div className="px-4 pb-4 pt-2 border-t border-[#342C26]">
+                {campaign.dynasty.ancestors.length === 0 ? (
+                  <p className="text-xs text-[#A39887]">
+                    You are Generation 1, Founder of {campaign.dynasty.houseName}. When you pass the mantle to an heir, your reign will be enshrined here forever.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {campaign.dynasty.ancestors.map((anc) => (
+                      <div key={anc.id} className="rounded border border-[#2F2823] bg-[#131017] p-3 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-display font-bold text-[#F5DBA0]">
+                            Gen {anc.generation} · {anc.name} ({anc.officeTitle})
+                          </span>
+                          <span className="font-mono-num text-[#A39887]">
+                            Cycle {anc.reignCycles} · Ethics {anc.ethicalScore >= 0 ? `+${anc.ethicalScore}` : anc.ethicalScore}
+                          </span>
+                        </div>
+                        <p className="text-[#C6BAA6] mt-1">{anc.legacyNote}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </details>
+          </div>
+
+          {/* Servitude sub-tab (mounted while relevant so parity hooks stay alive) */}
+          {domusTabs.some((t) => t.id === 'servitude') && (
+            <div className={domusTab === 'servitude' ? 'lg:col-span-12 space-y-4' : 'hidden'}>
             {canSeeServitude && (
               <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#6E487D]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -4346,7 +4629,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 )}
               </section>
             )}
+          </div>
+          )}
 
+          {/* Eugenics & Doctrine sub-tab */}
+          {domusTabs.some((t) => t.id === 'doctrine') && (
+            <div className={domusTab === 'doctrine' ? 'lg:col-span-12 space-y-4' : 'hidden'}>
             {/* Eugenics — the Atlantean trait standard (Hegemon or Domus with heirs) */}
             {canSeeEugenics && (
               <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#732B2B]">
@@ -4543,131 +4831,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
               </div>
             </section>
             )}
-
-            {/* Real-Life Family Arguments Over Politics, Money & Morality */}
-            <section className="gothic-panel rounded-lg p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#342C26] pb-2">
-                <div>
-                  <h3 className="font-display text-sm uppercase tracking-wider text-[#F08E8E]">
-                    Household Arguments & Free-Will Family Debates
-                  </h3>
-                  <p className="text-[11px] text-[#A39887]">
-                    Your spouse and children hold their own political & financial convictions and will confront you over spending, morality, or mission risks.
-                  </p>
-                </div>
-                {!campaign.dynasty.activeArgument && (campaign.dynasty.spouseAgentId || campaign.dynasty.heirs.length > 0) && (
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const res = onTriggerFamilyArgument('Politics');
-                        setInteractionNotice(res.message);
-                      }}
-                      className="px-2.5 py-1 rounded border border-[#6E443B] bg-[#241515] text-[11px] text-[#F5DBA0] hover:border-[#D4A44A]"
-                    >
-                      Debate Politics
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const res = onTriggerFamilyArgument('Money');
-                        setInteractionNotice(res.message);
-                      }}
-                      className="px-2.5 py-1 rounded border border-[#6E443B] bg-[#241515] text-[11px] text-[#F5DBA0] hover:border-[#D4A44A]"
-                    >
-                      Dispute Spending
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {campaign.dynasty.activeArgument ? (
-                <div className="rounded border border-[#8C3B3B] bg-[#1F1215] p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-display font-bold text-[#F5DBA0]">
-                      {campaign.dynasty.activeArgument.speakerName} ({campaign.dynasty.activeArgument.speakerRelation}) — {campaign.dynasty.activeArgument.headline}
-                    </span>
-                    <span className="font-mono-num text-[11px] text-[#F08E8E]">
-                      Topic: {campaign.dynasty.activeArgument.topic}
-                    </span>
-                  </div>
-                  <p className="text-xs italic text-[#EAE1D0] leading-relaxed">
-                    {campaign.dynasty.activeArgument.dialogue}
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    {campaign.dynasty.activeArgument.choices.map((ch) => (
-                      <button
-                        key={ch.id}
-                        type="button"
-                        onClick={() => {
-                          const res = onResolveFamilyArgument(ch.id);
-                          setInteractionNotice(res.message);
-                        }}
-                        className="p-2.5 rounded border border-[#4A3E33] bg-[#141118] hover:border-[#D4A44A] text-left text-xs transition-colors"
-                      >
-                        <div className="font-display font-bold text-[#F5DBA0]">{ch.label}</div>
-                        <div className="text-[10px] font-mono-num text-[#C6BAA6] mt-1">{ch.effectHint}</div>
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Free-text reconciliation (Intellect + Charisma resolve the debate) */}
-                  <div className="flex items-center gap-2 pt-2 border-t border-[#342C26]">
-                    <input
-                      type="text"
-                      value={familyChat}
-                      onChange={(e) => setFamilyChat(e.target.value)}
-                      placeholder="Answer in your own words — your Intellect & Charisma decide the outcome…"
-                      className="flex-1 min-w-0 px-2.5 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0] focus:outline-none focus:border-[#D4A44A]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const res = onResolveFamilyArgumentByChat(familyChat);
-                        setInteractionNotice(res.message);
-                        setFamilyChat('');
-                      }}
-                      className="px-3 py-1.5 bg-[#8E2525] text-[#FAF2E4] font-display text-[11px] uppercase rounded hover:bg-[#A82E2E] whitespace-nowrap shrink-0"
-                    >
-                      Address Directly
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <p className="text-xs text-[#A39887]">
-                  The atrium of {campaign.dynasty.houseName} is calm for now. Political clashes or spending disputes will arise naturally as cycles advance or whenever a spouse/child refuses a mission.
-                </p>
-              )}
-            </section>
-
-            {/* Ancestral Hall */}
-            <section className="gothic-panel rounded-lg p-4 space-y-2.5">
-              <h3 className="font-display text-sm uppercase tracking-wider text-[#C89B54]">
-                Ancestral Hall of {campaign.dynasty.houseName} ({campaign.dynasty.ancestors.length})
-              </h3>
-              {campaign.dynasty.ancestors.length === 0 ? (
-                <p className="text-xs text-[#A39887]">
-                  You are Generation 1, Founder of {campaign.dynasty.houseName}. When you pass the mantle to an heir, your reign will be enshrined here forever.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {campaign.dynasty.ancestors.map((anc) => (
-                    <div key={anc.id} className="rounded border border-[#2F2823] bg-[#131017] p-3 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-display font-bold text-[#F5DBA0]">
-                          Gen {anc.generation} · {anc.name} ({anc.officeTitle})
-                        </span>
-                        <span className="font-mono-num text-[#A39887]">
-                          Cycle {anc.reignCycles} · Ethics {anc.ethicalScore >= 0 ? `+${anc.ethicalScore}` : anc.ethicalScore}
-                        </span>
-                      </div>
-                      <p className="text-[#C6BAA6] mt-1">{anc.legacyNote}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
+            </div>
+          )}
         </div>
         );
       })()}

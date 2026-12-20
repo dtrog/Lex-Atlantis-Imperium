@@ -2811,6 +2811,88 @@ export function establishTradeRoute(
   return next;
 }
 
+/**
+ * Unordered nation pairs that have no existing corridor and are not blocked by
+ * hostility, active war, or a closed chokepoint — sorted highest gross yield
+ * first so limited DA always opens the richest lanes.
+ */
+function listOpenableTradePairs(
+  campaign: CampaignState
+): Array<{ fromNationId: string; toNationId: string; grossYield: number }> {
+  if (!canUseStageGatedFeature(campaign).allowed) return [];
+  const mult = getTradeMultiplier(campaign);
+  const existingKeys = new Set(
+    campaign.tradeRoutes.map((r) => worldPairKey(r.fromNationId, r.toNationId))
+  );
+  const pairs: Array<{ fromNationId: string; toNationId: string; grossYield: number }> = [];
+  for (let i = 0; i < campaign.nations.length; i++) {
+    const a = campaign.nations[i];
+    for (let j = i + 1; j < campaign.nations.length; j++) {
+      const b = campaign.nations[j];
+      const key = worldPairKey(a.id, b.id);
+      if (existingKeys.has(key)) continue;
+      if (isTradeRouteBlocked(campaign, { fromNationId: a.id, toNationId: b.id })) continue;
+      const grossYield = Math.round(
+        ((a.tradeValue + b.tradeValue) / 2.2) *
+          mult *
+          corridorYieldMultiplier(a.id, b.id)
+      );
+      pairs.push({ fromNationId: a.id, toNationId: b.id, grossYield });
+    }
+  }
+  pairs.sort((x, y) => y.grossYield - x.grossYield);
+  return pairs;
+}
+
+/** Count how many new unblocked corridors exist and how many current DA can fund. */
+export function countOpenableTradeRoutes(campaign: CampaignState): {
+  openable: number;
+  affordable: number;
+  affordableCost: number;
+} {
+  const openable = listOpenableTradePairs(campaign).length;
+  const affordable = Math.min(
+    openable,
+    Math.floor(Math.max(0, campaign.dinarii) / TRADE_ROUTE_COST)
+  );
+  return { openable, affordable, affordableCost: affordable * TRADE_ROUTE_COST };
+}
+
+/**
+ * Open as many unblocked, non-duplicate AMS trade routes as the treasury can
+ * afford, prioritizing the highest-yield corridors first.
+ */
+export function maximizeTradeRoutes(campaign: CampaignState): {
+  state: CampaignState;
+  opened: number;
+  spent: number;
+} {
+  const pairs = listOpenableTradePairs(campaign);
+  let state = campaign;
+  let opened = 0;
+  for (const pair of pairs) {
+    if (state.dinarii < TRADE_ROUTE_COST) break;
+    const before = state.tradeRoutes.length;
+    const next = establishTradeRoute(state, pair.fromNationId, pair.toNationId);
+    if (next.tradeRoutes.length > before) {
+      state = next;
+      opened++;
+    }
+  }
+  if (opened === 0) {
+    return { state: campaign, opened: 0, spent: 0 };
+  }
+  const spent = opened * TRADE_ROUTE_COST;
+  return {
+    state: {
+      ...state,
+      markusBriefing: `“AMS shipping network maximized: opened ${opened} new corridor${opened === 1 ? '' : 's'} for ${spent} DA.”`,
+    },
+    opened,
+    spent,
+  };
+}
+
 export function uncoverRivalScandal(campaign: CampaignState, factionId: string): CampaignState {
   const faction = campaign.rivalFactions.find((f) => f.id === factionId);
   const cost = 90;
