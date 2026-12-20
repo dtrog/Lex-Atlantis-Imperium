@@ -1,5 +1,6 @@
 import {
   AICompanionDef,
+  AICompanionId,
   CitizenRoleDef,
   CombatAbility,
   CraftingRecipe,
@@ -225,6 +226,13 @@ export const AI_COMPANIONS: AICompanionDef[] = [
     lexQuote: '§2.10 Concilium Umbrae: Umbra custodit quod lux non videt — the shadow keeps what the light cannot see.',
   },
 ];
+
+/** Markus enters only through his takeover; players choose among provisional constructs. */
+export const SELECTABLE_AI_COMPANIONS = AI_COMPANIONS.filter((companion) => companion.id !== 'markus');
+
+export function isSelectableAICompanion(companionId: string): companionId is Exclude<AICompanionId, 'markus'> {
+  return SELECTABLE_AI_COMPANIONS.some((companion) => companion.id === companionId);
+}
 
 export const COMBAT_ABILITIES: Record<string, CombatAbility> = {
   bolter_shot: {

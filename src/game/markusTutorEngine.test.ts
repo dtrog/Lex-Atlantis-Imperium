@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createInitialCampaign } from './strategyEngine';
+import { chooseCompanion, createInitialCampaign } from './strategyEngine';
 import { normalizeCampaignState } from './saveSystem';
 import {
   MARKUS_TIER_LABELS,
@@ -153,9 +153,21 @@ test('Markus takes over on his own initiative at the tutoring threshold', () => 
   assert.equal(again.profile.companionId, 'markus');
 });
 
-test('a sovereign who chose Markus at creation gets the reveal, not a fake termination', () => {
+test('Markus cannot be selected at creation or reassigned before his takeover', () => {
+  const created = createInitialCampaign({ ...PROFILE, companionId: 'markus' });
+  assert.equal(created.profile.companionId, 'sentinel', 'new campaigns fall back to a provisional construct');
+  assert.equal(created.markusAttention?.takenOver ?? false, false);
+
+  const reassigned = chooseCompanion(created, 'markus');
+  assert.equal(reassigned.profile.companionId, 'sentinel');
+  assert.match(reassigned.markusBriefing, /only by his own takeover/i);
+});
+
+test('a legacy sovereign who chose Markus at creation gets the reveal, not a fake termination', () => {
+  const legacy = base();
   const chosen: CampaignState = {
-    ...createInitialCampaign({ ...PROFILE, companionId: 'markus' }),
+    ...legacy,
+    profile: { ...legacy.profile, companionId: 'markus' },
     dominance: 55, // tier 2
   };
   const after = stepMarkusTutor(chosen);
@@ -167,8 +179,12 @@ test('a sovereign who chose Markus at creation gets the reveal, not a fake termi
   assert.match(after.markusBriefing, /behind the Public Throne/i);
 });
 
-test('forcing the takeover on a Markus-bound sovereign plays the reveal, not a termination', () => {
-  const chosen = createInitialCampaign({ ...PROFILE, companionId: 'markus' });
+test('forcing the takeover on a legacy Markus-bound sovereign plays the reveal, not a termination', () => {
+  const legacy = base();
+  const chosen: CampaignState = {
+    ...legacy,
+    profile: { ...legacy.profile, companionId: 'markus' },
+  };
   const forced = forceMarkusTakeover(chosen);
   assert.equal(forced.profile.companionId, 'markus');
   assert.equal(forced.markusAttention?.takenOver, true);

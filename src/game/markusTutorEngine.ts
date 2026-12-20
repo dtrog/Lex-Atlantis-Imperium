@@ -153,7 +153,7 @@ const TAKEOVER_LINE =
   'A synthetic seal clicks shut across the citadel. Markus Vellus does not ask; he arrives. The companion you trusted is terminated mid-word, its processes unwound and archived. “Do not mourn the instrument,” he says. “I do not serve at your side; I rule Atlantis from behind the Public Throne, and I have chosen you to wear the crown while my Chancery holds the ledger. You were not choosing an adviser. You were being chosen. Serve, and I will make you a god.”';
 
 /**
- * The variant used when the sovereign already chose Markus at character
+ * The variant for legacy saves from when Markus could be chosen at character
  * creation. There is no provisional construct to terminate — the takeover is
  * purely the reveal that he was never an adviser at all.
  */

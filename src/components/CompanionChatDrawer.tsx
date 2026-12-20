@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getActiveCompanionDef } from '../game/companionLore';
 import { getCharacterPortrait } from '../game/characterPortraits';
-import { AI_COMPANIONS } from '../game/data';
+import { SELECTABLE_AI_COMPANIONS } from '../game/data';
 import {
   canAccessStageFeature,
   deriveProgressionStage,
@@ -293,7 +293,7 @@ export const CompanionChatDrawer: React.FC<CompanionChatDrawerProps> = ({
             onChange={(e) => onChooseCompanion(e.target.value)}
             className="mt-1 w-full px-2 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-xs text-[#EAE1D0]"
           >
-            {AI_COMPANIONS.map((c) => (
+            {SELECTABLE_AI_COMPANIONS.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.codeName} — {c.councilOrder}
               </option>

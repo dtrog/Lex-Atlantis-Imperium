@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AI_COMPANIONS, CITIZEN_ROLES, COMBAT_ABILITIES } from '../game/data';
+import { CITIZEN_ROLES, COMBAT_ABILITIES, isSelectableAICompanion, SELECTABLE_AI_COMPANIONS } from '../game/data';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { ArtworkBanner } from './ArtworkPanels';
 import {
@@ -46,7 +46,9 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
   const [name, setName] = useState(initialProfile.name);
   const [gender, setGender] = useState<'male' | 'female'>(initialProfile.gender ?? 'male');
   const [roleId, setRoleId] = useState<CitizenRoleId>(initialProfile.roleId);
-  const [companionId, setCompanionId] = useState<AICompanionId>(initialProfile.companionId);
+  const [companionId, setCompanionId] = useState<AICompanionId>(
+    isSelectableAICompanion(initialProfile.companionId) ? initialProfile.companionId : 'sentinel'
+  );
   const [sigilId, setSigilId] = useState<HouseSigilId>(initialProfile.sigilId);
   const [traitIds, setTraitIds] = useState<TraitId[]>(
     initialProfile.traitIds?.length ? initialProfile.traitIds.slice(0, 2) : ['ascetic_jurist']
@@ -78,7 +80,7 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
   };
 
   const selectedRole = CITIZEN_ROLES.find((r) => r.id === roleId) ?? CITIZEN_ROLES[0];
-  const selectedComp = AI_COMPANIONS.find((c) => c.id === companionId) ?? AI_COMPANIONS[0];
+  const selectedComp = SELECTABLE_AI_COMPANIONS.find((c) => c.id === companionId) ?? SELECTABLE_AI_COMPANIONS[0];
   const selectedSigil = SIGILS.find((s) => s.id === sigilId) ?? SIGILS[0];
   const selectedSigilMoral = SIGIL_MORAL[sigilId] ?? SIGIL_MORAL.aquila;
 
@@ -93,13 +95,11 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
           ? 'crimson_siege'
           : 'imperial_gold';
   const companionArchetype: HumanoidArchetype =
-    selectedComp.id === 'markus'
-      ? 'markus'
-      : selectedComp.id === 'justiciar'
-        ? 'justiciar'
-        : selectedComp.id === 'logician'
-          ? 'logician'
-          : 'sentinel';
+    selectedComp.id === 'justiciar'
+      ? 'justiciar'
+      : selectedComp.id === 'logician'
+        ? 'logician'
+        : 'sentinel';
 
   const preview = useMemo(
     () => rollCharacterStats(roleId, traitIds, statSeed),
@@ -426,9 +426,7 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
               </div>
               <div className="min-w-0">
                 <div className="text-[10px] font-mono-num uppercase text-[#C89B54]">
-                  {selectedComp.id === 'markus'
-                    ? 'Magister Umbrae (§2.10)'
-                    : 'Provisional Chancery Construct · Under Markus Vellus'}
+                  Provisional Chancery Construct · Under Markus Vellus
                 </div>
                 <div className="font-display text-sm text-[#66CCB5]">{selectedComp.codeName}</div>
                 <div className="text-[11px] text-[#A39887]">{selectedComp.councilOrder}</div>
@@ -520,21 +518,22 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <h2 className="font-display text-sm uppercase tracking-wider text-[#66CCB5]">
-                  3. Select Chancery Construct or Shadow Chancellor
+                  3. Select Provisional Chancery Construct
                 </h2>
                 <span className="text-[11px] text-[#A39887]">
                   Sentinel-IV, Justiciar-VII &amp; Logician-XII are provisional constructs under Markus Vellus (§2.10)
                 </span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {AI_COMPANIONS.map((comp) => {
+              <div data-testid="companion-choice-grid" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {SELECTABLE_AI_COMPANIONS.map((comp) => {
                   const active = comp.id === companionId;
                   const compPortraitSrc = getCharacterPortrait('companion', { companionId: comp.id });
-                  const isMarkus = comp.id === 'markus';
                   return (
                     <button
                       key={comp.id}
                       type="button"
+                      data-testid={`companion-choice-${comp.id}`}
+                      aria-pressed={active}
                       onClick={() => setCompanionId(comp.id)}
                       className={`text-left p-3 rounded border transition-colors ${
                         active
@@ -553,7 +552,7 @@ export const CharacterCustomizer: React.FC<CharacterCustomizerProps> = ({
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-display text-sm font-bold text-[#7CE0C9]">{comp.codeName}</span>
                             <span className="text-[9px] font-mono-num uppercase px-1.5 py-0.5 rounded border border-[#3B322B] text-[#C89B54]">
-                              {isMarkus ? 'Shadow Master' : 'Provisional Construct'}
+                              Provisional Construct
                             </span>
                           </div>
                           <div className="text-[11px] text-[#A39887] mt-0.5">{comp.councilOrder}</div>
