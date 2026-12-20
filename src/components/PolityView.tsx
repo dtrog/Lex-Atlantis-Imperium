@@ -375,6 +375,7 @@ interface PolityViewProps {
 }
 
 type PolitySubTab = 'overview' | 'citizens' | 'swarm' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle';
+type ArenaView = 'hub' | 'fight' | 'cursus' | 'house' | 'offices' | 'all';
 
 export const PolityView: React.FC<PolityViewProps> = ({
   campaign,
@@ -540,6 +541,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
   // a stale guided tab on every render, locking manual sub-tab clicks out.
   const allowedSubTabs = useMemo(() => getAllowedPolitySubTabsForStage(stage), [stage]);
   const [subTab, setSubTab] = useState<PolitySubTab>('overview');
+  const [arenaView, setArenaView] = useState<ArenaView>(() => {
+    // Quick-start demo / E2E boots keep the classic all-sections arena. Normal
+    // play lands on the compact Arena Command Deck.
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('autostart') === '1') return 'all';
+    return 'hub';
+  });
   const [showAllOffices, setShowAllOffices] = useState<boolean>(false);
   // Arena loadout target per weapon, and trade destination per slave.
   const [arenaEquipTargets, setArenaEquipTargets] = useState<Record<string, string>>({});
@@ -4650,37 +4657,139 @@ export const PolityView: React.FC<PolityViewProps> = ({
       {/* TAB: 3D AP GLADIATOR GAMES, MENAGERIE WAR BEASTS & NON-COMBAT LUDI CURSUS */}
       {subTab === 'arena' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Wave 19 — one short jump bar instead of a long scroll through the Arena. */}
+          {/* Arena Command Deck — compact entry point; deep ledgers live behind sections. */}
           <div
-            data-testid="arena-quick-nav"
-            className="lg:col-span-12 flex flex-wrap items-center gap-1.5 rounded border border-[#342C26] bg-[#121016] px-2.5 py-2"
+            data-testid="arena-command-deck"
+            className="lg:col-span-12 rounded-lg border border-[#4A3E33] bg-gradient-to-br from-[#17121A] via-[#121016] to-[#0D0B10] p-3.5 space-y-3"
           >
-            <span className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">
-              Arena quick nav
-            </span>
-            {[
-              ['tournament', 'Tournament', 'arena-season-board'],
-              ['callings', 'Callings', 'arena-callings'],
-              ['offices', 'Office Practica', 'office-practices'],
-              ['menagerie', 'Menagerie', 'arena-menagerie'],
-            ].map(([key, label, target]) => (
-              <button
-                key={key}
-                type="button"
-                data-testid={`arena-quick-nav-${key}`}
-                onClick={() => {
-                  document
-                    .querySelector(`[data-testid="${target}"]`)
-                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }}
-                className="rounded border border-[#3B322B] bg-[#13141E] px-2 py-1 font-mono-num text-[9px] uppercase tracking-wider text-[#A4AEBF] hover:border-[#D4A44A] hover:text-[#F5DBA0]"
-              >
-                {label}
-              </button>
-            ))}
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="font-mono-num text-[9px] uppercase tracking-[0.24em] text-[#C89B54]">Amphitheatrum Atlantidis</div>
+                <h3 className="font-display text-xl font-bold text-[#F5DBA0]">Arena Command Deck</h3>
+                <p className="text-[11px] text-[#A39887] mt-0.5">Pick an intent. The detailed ledgers stay out of your way until you ask for them.</p>
+              </div>
+              <div className="flex flex-wrap gap-1.5 font-mono-num text-[10px]">
+                <span className="rounded border border-[#3B322B] bg-[#0D0B10] px-2 py-1 text-[#C6BAA6]">Purse <strong className="text-[#F5DBA0]">{campaign.dinarii} DA</strong></span>
+                <span className="rounded border border-[#3B322B] bg-[#0D0B10] px-2 py-1 text-[#C6BAA6]">Glory <strong className="text-[#7CE0C9]">{campaign.gladiatorWins}</strong></span>
+                <span className="rounded border border-[#3B322B] bg-[#0D0B10] px-2 py-1 text-[#C6BAA6]">Crowd <strong className="text-[#D4A44A]">{campaign.arenaRecord?.crowdFervor ?? 0}</strong></span>
+                <span className="rounded border border-[#3B322B] bg-[#0D0B10] px-2 py-1 text-[#C6BAA6]">Office <strong className="text-[#E6C7F5]">{getOfficeDef(campaign.currentOfficeId).title}</strong></span>
+              </div>
+            </div>
+            <div role="tablist" aria-label="Arena sections" className="flex flex-wrap gap-1.5 border-t border-[#2F2823] pt-2.5">
+              {([
+                ['hub', 'Command Deck'],
+                ['fight', 'Fight Card'],
+                ...(canAccessStageFeature(campaign, 'ludi_cursus') ? [['cursus', 'Ludi Cursus'] as [ArenaView, string]] : []),
+                ['house', 'Menagerie'],
+                ['offices', 'Callings & Offices'],
+                ['all', 'All details'],
+              ] as Array<[ArenaView, string]>).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={arenaView === id}
+                  data-testid={'arena-view-' + id}
+                  onClick={() => setArenaView(id)}
+                  className={
+                    'rounded px-2.5 py-1.5 font-mono-num text-[10px] uppercase tracking-wider border transition-colors ' +
+                    (arenaView === id
+                      ? 'border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]'
+                      : 'border-[#342C26] bg-[#0D0B10] text-[#A39887] hover:text-[#F5DBA0]')
+                  }
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
+
+          {/* Compact hub: four intents and the current season on one screen. */}
+          {arenaView === 'hub' && (
+            <>
+              <div className="lg:col-span-12 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+                <div data-testid="arena-hub-fight" className="gothic-panel rounded-lg p-3.5 flex flex-col gap-2 border-[#4A3E33]">
+                  <div className="font-mono-num text-[9px] uppercase tracking-[0.2em] text-[#C89B54]">The Sand</div>
+                  <div className="font-display text-base font-bold text-[#F5DBA0]">Gladiator Games</div>
+                  <p className="text-[11px] text-[#A39887] leading-snug">Real-time auto-spectacle. You watch, intervene and bet on the next fall.</p>
+                  <div className="font-mono-num text-[10px] text-[#7CE0C9]">{campaign.arenaRecord?.tournamentsWon ?? 0} wins · {campaign.arenaRecord?.tournamentsHeld ?? 0} cards fought</div>
+                  <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
+                    <button type="button" onClick={() => setArenaView('fight')} className="rounded border border-[#D4A44A] bg-[#2D2415] px-2.5 py-1 text-[10px] font-display uppercase text-[#F5DBA0]">Open Fight Card</button>
+                    <button type="button" onClick={onLaunchGladiatorGames} data-testid="arena-hub-quick-fight" className="rounded border border-[#8C3B3B] bg-[#241317] px-2.5 py-1 text-[10px] font-display uppercase text-[#F4B4B8]">Fight Now</button>
+                  </div>
+                </div>
+                {canAccessStageFeature(campaign, 'ludi_cursus') && (
+                  <div data-testid="arena-hub-cursus" className="gothic-panel rounded-lg p-3.5 flex flex-col gap-2 border-[#6E5327]">
+                    <div className="font-mono-num text-[9px] uppercase tracking-[0.2em] text-[#C89B54]">The Track</div>
+                    <div className="font-display text-base font-bold text-[#F5DBA0]">Ludi Cursus</div>
+                    <p className="text-[11px] text-[#A39887] leading-snug">Five lanes of beasts, heirs, consorts and slaves. Doping, hazards and live odds.</p>
+                    <div className="font-mono-num text-[10px] text-[#7CE0C9]">
+                      {cursusState.phase === 'active' ? 'Championship · Round ' + cursusState.round + ' of 3' : (raceRecord?.racesHeld ?? 0) + ' races · ' + (raceRecord?.racesWon ?? 0) + ' wins'}
+                    </div>
+                    <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
+                      <button type="button" onClick={() => setArenaView('cursus')} className="rounded border border-[#D4A44A] bg-[#2D2415] px-2.5 py-1 text-[10px] font-display uppercase text-[#F5DBA0]">Open the Track</button>
+                    </div>
+                  </div>
+                )}
+                <div data-testid="arena-hub-house" className="gothic-panel rounded-lg p-3.5 flex flex-col gap-2 border-[#3B322B]">
+                  <div className="font-mono-num text-[9px] uppercase tracking-[0.2em] text-[#C89B54]">The House</div>
+                  <div className="font-display text-base font-bold text-[#F5DBA0]">Menagerie &amp; Beasts</div>
+                  <p className="text-[11px] text-[#A39887] leading-snug">Tame hounds, lions, hybrids and war-stock for the sand.</p>
+                  <div className="font-mono-num text-[10px] text-[#7CE0C9]">{campaign.pets.filter((p) => p.tamed).length} tamed · {campaign.pets.length} in the menagerie</div>
+                  <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
+                    <button type="button" onClick={() => setArenaView('house')} className="rounded border border-[#D4A44A] bg-[#2D2415] px-2.5 py-1 text-[10px] font-display uppercase text-[#F5DBA0]">Open Menagerie</button>
+                  </div>
+                </div>
+                <div data-testid="arena-hub-offices" className="gothic-panel rounded-lg p-3.5 flex flex-col gap-2 border-[#3B322B]">
+                  <div className="font-mono-num text-[9px] uppercase tracking-[0.2em] text-[#C89B54]">The Court</div>
+                  <div className="font-display text-base font-bold text-[#F5DBA0]">Callings &amp; Office Practica</div>
+                  <p className="text-[11px] text-[#A39887] leading-snug">Trade a calling's boon for coin and use the powers of your held office.</p>
+                  <div className="font-mono-num text-[10px] text-[#7CE0C9]">{getOfficeDef(campaign.currentOfficeId).title}</div>
+                  <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
+                    <button type="button" onClick={() => setArenaView('offices')} className="rounded border border-[#D4A44A] bg-[#2D2415] px-2.5 py-1 text-[10px] font-display uppercase text-[#F5DBA0]">Open Callings &amp; Offices</button>
+                  </div>
+                </div>
+              </div>
+              <div className="lg:col-span-12 flex flex-wrap items-center justify-between gap-2 rounded border border-[#342C26] bg-[#121016] px-3 py-2">
+                <span className="font-mono-num text-[10px] text-[#8B7B63]">The full ledgers — armory, wounds, careers, rivals, training, fallen — stay under <strong className="text-[#C6BAA6]">Fight Card</strong>; every panel is one click away.</span>
+                <button type="button" data-testid="arena-show-all" onClick={() => setArenaView('all')} className="rounded border border-[#3B322B] bg-[#0D0B10] px-2.5 py-1 font-mono-num text-[10px] uppercase text-[#A39887] hover:text-[#F5DBA0]">Show every panel</button>
+              </div>
+            </>
+          )}
+
+          {/* Wave 19 — the classic quick jump bar, only in the all-details view. */}
+          {arenaView === 'all' && (
+            <div
+              data-testid="arena-quick-nav"
+              className="lg:col-span-12 flex flex-wrap items-center gap-1.5 rounded border border-[#342C26] bg-[#121016] px-2.5 py-2"
+            >
+              <span className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">
+                Arena quick nav
+              </span>
+              {[
+                ['tournament', 'Tournament', 'arena-season-board'],
+                ['callings', 'Callings', 'arena-callings'],
+                ['offices', 'Office Practica', 'office-practices'],
+                ['menagerie', 'Menagerie', 'arena-menagerie'],
+              ].map(([key, label, target]) => (
+                <button
+                  key={key}
+                  type="button"
+                  data-testid={`arena-quick-nav-${key}`}
+                  onClick={() => {
+                    document
+                      .querySelector(`[data-testid="${target}"]`)
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className="rounded border border-[#3B322B] bg-[#13141E] px-2 py-1 font-mono-num text-[9px] uppercase tracking-wider text-[#A4AEBF] hover:border-[#D4A44A] hover:text-[#F5DBA0]"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           {/* Ludi Cursus — strictly non-combat chariot/household racing (Domus / Hegemon) */}
-          {canAccessStageFeature(campaign, 'ludi_cursus') && (
+          {(arenaView === 'all' || arenaView === 'cursus') && canAccessStageFeature(campaign, 'ludi_cursus') && (
           <section className="lg:col-span-12 gothic-panel rounded-lg p-4 space-y-3 border-[#6E5327]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#3B322B] pb-2">
               <div>
@@ -5132,6 +5241,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
           )}
 
           {/* Wave 18 — the tournament's next action sits at full width above the games. */}
+          {(arenaView === 'hub' || arenaView === 'all') && (
           <div className="lg:col-span-12" data-testid="arena-season-mount">
             <ArenaSeasonBoard
               campaign={campaign}
@@ -5140,8 +5250,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
               onEnterFinale={onEnterArenaFinale}
             />
           </div>
+          )}
 
           {/* Left 5 Cols: Real-Time Gladiator Games */}
+          {(arenaView === 'all' || arenaView === 'fight') && (
           <section className="lg:col-span-5 gothic-panel rounded-lg p-5 space-y-4">
             <div className="border-b border-[#3B322B] pb-3">
               <div className="text-[11px] font-mono-num uppercase tracking-wider text-[#C89B54]">
@@ -6136,8 +6248,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
               })()}
             </div>
           </section>
+          )}
 
           {/* Right 7 Cols: Imperial Menagerie (2D + 3D War Beasts) */}
+          {(arenaView === 'all' || arenaView === 'house') && (
           <section data-testid="arena-menagerie" className="lg:col-span-7 gothic-panel rounded-lg p-5 space-y-3">
             <div className="border-b border-[#3B322B] pb-3 flex items-center justify-between gap-2">
               <div>
@@ -6421,6 +6535,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
               })}
             </div>
           </section>
+          )}
+          {(arenaView === 'all' || arenaView === 'offices') && (
+          <>
           <div className="lg:col-span-12">
             <ArenaCallingsPanel
               campaign={campaign}
@@ -6434,6 +6551,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
               onPerformOfficePractice={onPerformOfficePractice}
             />
           </div>
+          </>
+          )}
         </div>
       )}
 
