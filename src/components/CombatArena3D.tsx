@@ -3505,7 +3505,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     return () => window.cancelAnimationFrame(raf);
   }, [focusMode, hasArenaShow]);
 
-  // Wave 43 — Autofocus the real-time show. When a real-time arena show opens
+  // Autofocus the real-time show. When a real-time arena show opens
   // (any launch path), bring the 3D stage into view once so the sand — not the
   // pre-show briefing — is what the player sees first. Briefings stay mounted
   // above and scrollable; Focus on the Sand still scrolls the root to the top.

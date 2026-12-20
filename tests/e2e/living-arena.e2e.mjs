@@ -13987,7 +13987,7 @@ export function registerTests(register) {
     tier: 1,
     feature: 'LA',
     track: 'living_arena',
-    name: 'Wave 43 Autofocus: every real-time arena show scrolls its 3D stage into view on open (focus mode stays off, briefings remain mounted above)',
+    name: 'Autofocus: every real-time arena show scrolls its 3D stage into view on open (focus mode stays off, briefings remain mounted above)',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await dismissTransientModals(driver);
