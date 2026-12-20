@@ -1071,6 +1071,23 @@ export function dissolveMarriage(campaign: CampaignState): { state: CampaignStat
   };
 }
 
+/**
+ * Wave 43 — deterministic birth dice for an heir's six inherited stats.
+ * FNV-1a over `<seed>:<stat>` maps to −2..+2, so two children of the same
+ * parents and doctrine still differ, while a reload of the same birth is
+ * identical. Fortune (`luck`) is never rolled here: it stays the exact
+ * parental average.
+ */
+export function heirStatVariance(seedKey: string, stat: string): number {
+  let hash = 0x811c9dc5;
+  const key = `${seedKey}:${stat}`;
+  for (let i = 0; i < key.length; i += 1) {
+    hash ^= key.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return ((hash >>> 0) % 5) - 2;
+}
+
 export function welcomeHeir(
   campaign: CampaignState,
   heirName: string,
@@ -1108,15 +1125,22 @@ export function welcomeHeir(
     Commerce: { might: 1, agility: 2, intellect: 2, charisma: 3, cunning: 2, resilience: 1 },
   };
 
-  // Inherit a portion of the sovereign's stats, shaped by the doctrine focus.
+  // Inherit a portion of the sovereign's stats, shaped by the doctrine focus,
+  // plus Wave 43 birth dice (−2..+2 per main stat).
   const playerStats = campaign.characterStats;
+  const heirDiceSeed = `${campaign.profile.name}|${campaign.dynasty.houseName}|${campaign.dynasty.spouseName ?? ''}|${campaign.cycle}|${campaign.dynasty.heirs.length}|${doctrineFocus}|${cleanName}`;
+  const rolled = (stat: 'might' | 'agility' | 'intellect' | 'charisma' | 'cunning' | 'resilience') =>
+    clampStat(
+      Math.round(4 + focusStats[doctrineFocus][stat] + playerStats[stat] / 3) +
+        heirStatVariance(heirDiceSeed, stat)
+    );
   const heirStats: CharacterStats = {
-    might: clampStat(Math.round(4 + focusStats[doctrineFocus].might + playerStats.might / 3)),
-    agility: clampStat(Math.round(4 + focusStats[doctrineFocus].agility + playerStats.agility / 3)),
-    intellect: clampStat(Math.round(4 + focusStats[doctrineFocus].intellect + playerStats.intellect / 3)),
-    charisma: clampStat(Math.round(4 + focusStats[doctrineFocus].charisma + playerStats.charisma / 3)),
-    cunning: clampStat(Math.round(4 + focusStats[doctrineFocus].cunning + playerStats.cunning / 3)),
-    resilience: clampStat(Math.round(4 + focusStats[doctrineFocus].resilience + playerStats.resilience / 3)),
+    might: rolled('might'),
+    agility: rolled('agility'),
+    intellect: rolled('intellect'),
+    charisma: rolled('charisma'),
+    cunning: rolled('cunning'),
+    resilience: rolled('resilience'),
     // Fortune is inherited from both bloodlines (missing legacy values default to 6).
     luck: clampStat(
       Math.round(((playerStats.luck ?? 6) + (spouse?.stats?.luck ?? 6)) / 2)

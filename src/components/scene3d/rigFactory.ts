@@ -99,6 +99,16 @@ export interface BeastRigOptions {
   hornColor?: number;
   /** Distinct mane colour (defaults to barding). */
   maneColor?: number;
+  /** Wave 43 — monstrous / experimental phenotype geometry. */
+  hornCount?: number;
+  extraEyes?: number;
+  spikes?: boolean;
+  tusks?: boolean;
+  bonePlates?: boolean;
+  mandibles?: boolean;
+  /** 0..1 lopsided growth applied to head, eye and horn symmetry. */
+  asymmetry?: number;
+  strainId?: string;
 }
 
 export interface ArticulatedRigParts {
@@ -1813,6 +1823,36 @@ export function buildArticulatedBeast(
   const hasHorns = options.hasHorns ?? false;
   const hornColor = options.hornColor ?? 0xd8d4cc;
   const maneColor = options.maneColor;
+  const asymmetry = Math.min(
+    1,
+    Math.max(0, typeof options.asymmetry === 'number' && Number.isFinite(options.asymmetry) ? options.asymmetry : 0),
+  );
+  const hornCount = Math.max(
+    0,
+    Math.min(
+      6,
+      Math.floor(
+        typeof options.hornCount === 'number' && Number.isFinite(options.hornCount)
+          ? options.hornCount
+          : hasHorns
+            ? 2
+            : 0,
+      ),
+    ),
+  );
+  const extraEyes = Math.max(
+    0,
+    Math.min(
+      8,
+      Math.floor(
+        typeof options.extraEyes === 'number' && Number.isFinite(options.extraEyes) ? options.extraEyes : 0,
+      ),
+    ),
+  );
+  const hasSpikes = options.spikes === true;
+  const hasTusks = options.tusks === true;
+  const hasBonePlates = options.bonePlates === true;
+  const hasMandibles = options.mandibles === true;
 
   const furMat = isHologram
     ? new THREE.MeshStandardMaterial({
@@ -1826,8 +1866,8 @@ export function buildArticulatedBeast(
       })
     : new THREE.MeshStandardMaterial({
         color: furColor,
-        roughness: 0.68,
-        metalness: 0.15,
+        roughness: 0.64,
+        metalness: 0.12,
       });
   if (!isHologram && emissiveColor !== undefined) {
     furMat.emissive = new THREE.Color(emissiveColor);
@@ -1839,16 +1879,62 @@ export function buildArticulatedBeast(
     : new THREE.MeshStandardMaterial({
         color: bardingColor,
         roughness: 0.36,
-        metalness: 0.8,
+        metalness: 0.72,
       });
 
   const eyeMat = new THREE.MeshStandardMaterial({
     color: eyeColor,
     emissive: eyeColor,
-    emissiveIntensity: 1.4,
-    roughness: 0.2,
+    emissiveIntensity: 1.5,
+    roughness: 0.18,
     metalness: 0.1,
   });
+
+  const hornMat = new THREE.MeshStandardMaterial({
+    color: hornColor,
+    roughness: 0.34,
+    metalness: 0.5,
+  });
+  const boneMat = new THREE.MeshStandardMaterial({
+    color: 0xdcd2b8,
+    roughness: 0.5,
+    metalness: 0.2,
+  });
+  const clawMat = new THREE.MeshStandardMaterial({
+    color: 0xf0e8d2,
+    roughness: 0.38,
+    metalness: 0.25,
+  });
+  const spikeMat = new THREE.MeshStandardMaterial({
+    color: 0x4a4038,
+    roughness: 0.42,
+    metalness: 0.45,
+  });
+  const noseMat = new THREE.MeshStandardMaterial({
+    color: 0x1b1418,
+    roughness: 0.45,
+    metalness: 0.15,
+  });
+  const pupilMat = new THREE.MeshStandardMaterial({
+    color: 0x07050a,
+    roughness: 0.25,
+    metalness: 0.1,
+  });
+  const earInnerMat = new THREE.MeshStandardMaterial({
+    color: 0x5c3038,
+    roughness: 0.7,
+    metalness: 0.05,
+  });
+  const glowMat =
+    !isHologram && emissiveColor !== undefined
+      ? new THREE.MeshStandardMaterial({
+          color: emissiveColor,
+          emissive: emissiveColor,
+          emissiveIntensity: Math.max(0.6, emissiveIntensity + 0.4),
+          roughness: 0.3,
+          metalness: 0.2,
+        })
+      : null;
 
   const basePelvisY = 0.32 * s;
   const root = new THREE.Group();
@@ -1866,89 +1952,393 @@ export function buildArticulatedBeast(
   torso.name = 'torso';
   pelvis.add(torso);
 
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(0.34 * s, 0.28 * s, 0.72 * s),
+  // Local helper: all positions/scales are written in rig-scale units.
+  const add = (
+    parent: THREE.Object3D,
+    geometry: THREE.BufferGeometry,
+    material: THREE.Material,
+    position: [number, number, number],
+    rotation?: [number, number, number],
+    scale?: [number, number, number],
+  ): THREE.Mesh => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(position[0] * s, position[1] * s, position[2] * s);
+    if (rotation) mesh.rotation.set(rotation[0], rotation[1], rotation[2]);
+    if (scale) mesh.scale.set(scale[0], scale[1], scale[2]);
+    parent.add(mesh);
+    return mesh;
+  };
+
+  // Sculpted barrel torso: chest, haunch and neck instead of a plain box.
+  const body = add(
+    torso,
+    new THREE.SphereGeometry(0.5 * s, 18, 14),
     furMat,
+    [0, 0.02, 0],
+    undefined,
+    [0.42, 0.34, 0.78],
   );
   body.name = 'body';
-  body.position.set(0, 0.02 * s, 0);
-  torso.add(body);
+  if (asymmetry > 0) torso.rotation.z = asymmetry * 0.025;
+  const chest = add(
+    torso,
+    new THREE.SphereGeometry(0.5 * s, 14, 10),
+    furMat,
+    [0, 0.03, 0.2],
+    undefined,
+    [0.36, 0.32, 0.34],
+  );
+  chest.name = 'chest';
+  const haunch = add(
+    torso,
+    new THREE.SphereGeometry(0.5 * s, 14, 10),
+    furMat,
+    [0, 0.03, -0.22],
+    undefined,
+    [0.38, 0.32, 0.36],
+  );
+  haunch.name = 'haunch';
+  const neck = add(
+    torso,
+    new THREE.CylinderGeometry(0.115 * s, 0.15 * s, 0.18 * s, 12),
+    furMat,
+    [0, 0.055, 0.315],
+    [Math.PI / 2 - 0.12, 0, 0],
+  );
+  neck.name = 'neck';
 
   if (hasSaddle) {
-    const saddle = new THREE.Mesh(
-      new THREE.BoxGeometry(0.37 * s, 0.13 * s, 0.34 * s),
+    const saddle = add(
+      torso,
+      new THREE.BoxGeometry(0.38 * s, 0.12 * s, 0.34 * s),
       bardingMat,
+      [0, 0.145, 0],
     );
     saddle.name = 'saddle';
-    saddle.position.set(0, 0.12 * s, 0);
-    torso.add(saddle);
+    const pad = add(
+      torso,
+      new THREE.BoxGeometry(0.4 * s, 0.025 * s, 0.37 * s),
+      bardingMat,
+      [0, 0.088, 0],
+    );
+    pad.name = 'saddle_pad';
   }
 
   if (hasMane) {
-    const maneMat = maneColor !== undefined
-      ? new THREE.MeshStandardMaterial({ color: maneColor, roughness: 0.5, metalness: 0.4 })
-      : bardingMat;
-    const mane = new THREE.Mesh(
-      new THREE.TorusGeometry(0.18 * s, 0.065 * s, 6, 12),
+    const maneMat =
+      maneColor !== undefined
+        ? new THREE.MeshStandardMaterial({ color: maneColor, roughness: 0.5, metalness: 0.35 })
+        : bardingMat;
+    const mane = add(
+      torso,
+      new THREE.TorusGeometry(0.185 * s, 0.055 * s, 10, 24),
       maneMat,
+      [0, 0.112, 0.315],
+      [0.12, 0, 0],
     );
     mane.name = 'mane';
-    mane.position.set(0, 0.11 * s, 0.31 * s);
-    torso.add(mane);
+    const ruff = add(
+      torso,
+      new THREE.TorusGeometry(0.155 * s, 0.045 * s, 8, 20),
+      maneMat,
+      [0, 0.085, 0.255],
+      [0.2, 0, 0],
+    );
+    ruff.name = 'mane_ruff';
   }
 
   const head = new THREE.Group();
   head.name = 'head';
-  head.position.set(0, 0.12 * s, 0.36 * s);
+  head.position.set(asymmetry * 0.035 * s, 0.12 * s, 0.36 * s);
+  if (asymmetry > 0) head.rotation.z = -asymmetry * 0.055;
   torso.add(head);
 
-  const cranium = new THREE.Mesh(
-    new THREE.SphereGeometry(0.17 * s, 8, 8),
+  const cranium = add(
+    head,
+    new THREE.SphereGeometry(0.18 * s, 16, 12),
     furMat,
+    [0, 0.04, 0.08],
+    undefined,
+    [1, 0.94, 1.02],
   );
-  cranium.position.set(0, 0.04 * s, 0.08 * s);
+  cranium.name = 'cranium';
 
-  const snout = new THREE.Mesh(
-    new THREE.BoxGeometry(0.14 * s, 0.11 * s, 0.16 * s),
+  const brow = add(
+    head,
+    new THREE.BoxGeometry(0.24 * s, 0.055 * s, 0.11 * s),
     furMat,
+    [0, 0.1, 0.155],
+    [0.22, 0, 0],
   );
-  snout.position.set(0, -0.01 * s, 0.2 * s);
-  head.add(cranium, snout);
+  brow.name = 'brow';
 
-  if (hasHorns) {
-    const hornMat = new THREE.MeshStandardMaterial({ color: hornColor, roughness: 0.35, metalness: 0.55 });
-    for (const side of [-1, 1]) {
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.04 * s, 0.22 * s, 5), hornMat);
-      horn.position.set(side * 0.09 * s, 0.2 * s, 0.04 * s);
-      horn.rotation.z = side * -0.45;
-      head.add(horn);
+  for (const side of [-1, 1] as const) {
+    const cheek = add(
+      head,
+      new THREE.SphereGeometry(0.09 * s, 10, 8),
+      furMat,
+      [side * 0.105, -0.01, 0.14],
+      undefined,
+      [1, 0.8, 0.9],
+    );
+    cheek.name = 'cheek';
+  }
+
+  const snout = add(
+    head,
+    new THREE.CylinderGeometry(0.06 * s, 0.095 * s, 0.21 * s, 12),
+    furMat,
+    [0, -0.012, 0.2],
+    [Math.PI / 2, 0, 0],
+  );
+  snout.name = 'snout';
+
+  add(
+    head,
+    new THREE.SphereGeometry(0.07 * s, 10, 8),
+    furMat,
+    [0, 0.018, 0.245],
+    undefined,
+    [1.15, 0.75, 1.15],
+  );
+  add(
+    head,
+    new THREE.SphereGeometry(0.075 * s, 10, 8),
+    furMat,
+    [0, -0.068, 0.185],
+    undefined,
+    [1.1, 0.55, 1.2],
+  );
+  const nose = add(
+    head,
+    new THREE.SphereGeometry(0.04 * s, 10, 8),
+    noseMat,
+    [0, 0.03, 0.3],
+    undefined,
+    [1.1, 0.8, 0.8],
+  );
+  nose.name = 'nose';
+
+  for (const side of [-1, 1] as const) {
+    const ear = add(
+      head,
+      new THREE.ConeGeometry(0.058 * s, 0.15 * s, 6),
+      furMat,
+      [side * 0.12, 0.185, 0.03],
+      [-0.12, 0, side * -0.34],
+    );
+    ear.name = 'ear';
+    add(
+      head,
+      new THREE.ConeGeometry(0.032 * s, 0.1 * s, 5),
+      earInnerMat,
+      [side * 0.116, 0.178, 0.052],
+      [-0.12, 0, side * -0.34],
+    );
+
+    const eyeScale = side === 1 ? 1 + asymmetry * 0.35 : 1 - asymmetry * 0.18;
+    const eye = add(
+      head,
+      new THREE.SphereGeometry(0.03 * s * eyeScale, 10, 8),
+      eyeMat,
+      [side * 0.078, 0.078, 0.2],
+    );
+    eye.name = 'eye';
+    add(
+      head,
+      new THREE.SphereGeometry(0.013 * s * eyeScale, 8, 6),
+      pupilMat,
+      [side * 0.078, 0.078, 0.223],
+      undefined,
+      [0.55, 1.5, 0.5],
+    );
+  }
+
+  // Extra eyes climb the brow in pairs for the void-touched strains.
+  for (let i = 0; i < extraEyes; i += 1) {
+    const pair = Math.floor(i / 2) + 1;
+    const side = i % 2 === 0 ? -1 : 1;
+    const ex = side * Math.max(0.022, 0.082 - pair * 0.018);
+    const ey = 0.112 + pair * 0.035;
+    const ez = 0.185 - pair * 0.025;
+    const extra = add(
+      head,
+      new THREE.SphereGeometry(Math.max(0.016, 0.026 - pair * 0.002) * s, 8, 6),
+      eyeMat,
+      [ex, ey, ez],
+    );
+    extra.name = 'extra_eye';
+  }
+
+  const addHornPair = (
+    x: number,
+    y: number,
+    z: number,
+    tiltZ: number,
+    tiltX: number,
+    radius: number,
+    height: number,
+  ) => {
+    for (const side of [-1, 1] as const) {
+      const lengthBoost = 1 + (side === 1 ? asymmetry * 0.35 : -asymmetry * 0.15);
+      const horn = add(
+        head,
+        new THREE.ConeGeometry(radius * s, height * lengthBoost * s, 8),
+        hornMat,
+        [side * x, y, z],
+        [tiltX, 0, side * tiltZ],
+      );
+      horn.name = 'horn';
+    }
+  };
+  if (hornCount >= 2) addHornPair(0.082, 0.195, 0.055, 0.5, -0.12, 0.046, 0.26);
+  if (hornCount >= 4) addHornPair(0.14, 0.135, 0.01, 1.02, -0.05, 0.036, 0.19);
+  if (hornCount >= 6) addHornPair(0.045, 0.235, 0.035, 0.14, -0.2, 0.032, 0.17);
+  if (hornCount % 2 === 1) {
+    const browHorn = add(
+      head,
+      new THREE.ConeGeometry(0.04 * s, 0.19 * s, 8),
+      hornMat,
+      [0, 0.215, 0.225],
+      [0.32, 0, 0],
+    );
+    browHorn.name = 'horn';
+  }
+
+  if (hasBonePlates) {
+    const browPlate = add(
+      head,
+      new THREE.BoxGeometry(0.215 * s, 0.034 * s, 0.115 * s),
+      boneMat,
+      [0, 0.115, 0.16],
+      [0.18, 0, 0],
+    );
+    browPlate.name = 'brow_plate';
+    for (let i = 0; i < 4; i += 1) {
+      const plate = add(
+        torso,
+        new THREE.BoxGeometry((0.28 - i * 0.025) * s, 0.035 * s, 0.125 * s),
+        boneMat,
+        [0, 0.192 - i * 0.006, 0.2 - i * 0.13],
+        [-0.06, 0, 0],
+      );
+      plate.name = 'bone_plate';
+    }
+    for (const side of [-1, 1] as const) {
+      const shoulder = add(
+        torso,
+        new THREE.SphereGeometry(0.1 * s, 10, 8),
+        boneMat,
+        [side * 0.155, 0.075, 0.155],
+        [0, 0, 0],
+        [0.56, 0.95, 0.9],
+      );
+      shoulder.name = 'shoulder_plate';
     }
   }
 
-  for (const side of [-1, 1]) {
-    const ear = new THREE.Mesh(
-      new THREE.ConeGeometry(0.045 * s, 0.1 * s, 4),
-      furMat,
+  if (hasSpikes) {
+    for (let i = 0; i < 5; i += 1) {
+      const spike = add(
+        torso,
+        new THREE.ConeGeometry(0.03 * s, 0.105 * s, 6),
+        spikeMat,
+        [0, 0.205 - Math.abs(i - 1.5) * 0.008, 0.26 - i * 0.135],
+        [-0.18, 0, 0],
+      );
+      spike.name = 'spine_spike';
+    }
+    for (const side of [-1, 1] as const) {
+      const spike = add(
+        torso,
+        new THREE.ConeGeometry(0.032 * s, 0.12 * s, 6),
+        spikeMat,
+        [side * 0.155, 0.105, 0.17],
+        [-0.1, 0, side * -0.95],
+      );
+      spike.name = 'shoulder_spike';
+    }
+  }
+
+  if (hasTusks) {
+    for (const side of [-1, 1] as const) {
+      const tusk = add(
+        head,
+        new THREE.ConeGeometry(0.028 * s, 0.17 * s, 8),
+        clawMat,
+        [side * 0.065, -0.075, 0.245],
+        [1.1, 0, side * -0.22],
+      );
+      tusk.name = 'tusk';
+    }
+  }
+
+  if (hasMandibles) {
+    for (const side of [-1, 1] as const) {
+      const base = add(
+        head,
+        new THREE.BoxGeometry(0.032 * s, 0.032 * s, 0.13 * s),
+        hornMat,
+        [side * 0.07, -0.075, 0.245],
+        [0.12, side * -0.42, 0],
+      );
+      base.name = 'mandible';
+      const tip = add(
+        head,
+        new THREE.ConeGeometry(0.02 * s, 0.09 * s, 6),
+        hornMat,
+        [side * 0.1, -0.085, 0.315],
+        [0.5, side * 0.65, 0],
+      );
+      tip.name = 'mandible_tip';
+    }
+  }
+
+  if (glowMat) {
+    for (const side of [-1, 1] as const) {
+      add(
+        torso,
+        new THREE.TorusGeometry(0.17 * s, 0.009 * s, 5, 16, Math.PI * 1.15),
+        glowMat,
+        [side * 0.13, 0.035, 0.02],
+        [0.15, Math.PI / 2, side * 0.2],
+      );
+      add(
+        head,
+        new THREE.TorusGeometry(0.09 * s, 0.006 * s, 5, 12, Math.PI),
+        glowMat,
+        [side * 0.095, 0.1, 0.1],
+        [0.2, Math.PI / 2, side * 0.4],
+      );
+    }
+    add(
+      torso,
+      new THREE.BoxGeometry(0.018 * s, 0.012 * s, 0.52 * s),
+      glowMat,
+      [0, 0.186, 0],
     );
-    ear.position.set(side * 0.1 * s, 0.18 * s, 0.06 * s);
-    const eye = new THREE.Mesh(
-      new THREE.SphereGeometry(0.024 * s, 6, 6),
-      eyeMat,
-    );
-    eye.position.set(side * 0.07 * s, 0.08 * s, 0.21 * s);
-    head.add(ear, eye);
   }
 
   const tail = new THREE.Group();
   tail.name = 'tail';
   tail.position.set(0, 0.08 * s, -0.35 * s);
-  const tailMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.025 * s, 0.018 * s, 0.38 * s, 6),
-    furMat,
-  );
-  tailMesh.position.set(0, 0.08 * s, -0.14 * s);
-  tailMesh.rotation.x = -0.65;
+  const tailCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0, 0.05 * s, -0.14 * s),
+    new THREE.Vector3(0, 0.015 * s, -0.27 * s),
+    new THREE.Vector3(0, 0.085 * s, -0.39 * s),
+  ]);
+  const tailMesh = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 14, 0.034 * s, 6, false), furMat);
+  tailMesh.name = 'tail_mesh';
   tail.add(tailMesh);
+  const tailTuft = add(
+    tail,
+    new THREE.ConeGeometry(0.05 * s, 0.14 * s, 7),
+    furMat,
+    [0, 0.13, -0.43],
+    [Math.PI / 2 + 0.3, 0, 0],
+  );
+  tailTuft.name = 'tail_tuft';
   torso.add(tail);
 
   const buildBeastLeg = (name: string, x: number, z: number): THREE.Group => {
@@ -1956,19 +2346,42 @@ export function buildArticulatedBeast(
     legGroup.name = name;
     legGroup.position.set(x, -0.02 * s, z);
 
-    const legMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.05 * s, 0.04 * s, 0.25 * s, 6),
+    add(
+      legGroup,
+      new THREE.SphereGeometry(0.085 * s, 10, 8),
       furMat,
+      [0, -0.055, 0],
+      undefined,
+      [0.85, 1.05, 0.95],
     );
-    legMesh.position.set(0, -0.125 * s, 0);
 
-    const pawMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.095 * s, 0.05 * s, 0.12 * s),
+    const legMesh = add(
+      legGroup,
+      new THREE.CylinderGeometry(0.052 * s, 0.04 * s, 0.26 * s, 10),
+      furMat,
+      [0, -0.13, 0],
+    );
+    legMesh.name = `${name}_leg`;
+
+    const pawMesh = add(
+      legGroup,
+      new THREE.BoxGeometry(0.1 * s, 0.05 * s, 0.13 * s),
       bardingMat,
+      [0, -0.275, 0.025],
     );
-    pawMesh.position.set(0, -0.275 * s, 0.02 * s);
+    pawMesh.name = `${name}_paw`;
 
-    legGroup.add(legMesh, pawMesh);
+    for (const dx of [-0.03, 0, 0.03]) {
+      const claw = add(
+        legGroup,
+        new THREE.ConeGeometry(0.014 * s, 0.07 * s, 5),
+        clawMat,
+        [dx, -0.281, 0.1],
+        [Math.PI / 2, 0, 0],
+      );
+      claw.name = `${name}_claw`;
+    }
+
     pelvis.add(legGroup);
     return legGroup;
   };

@@ -1,5 +1,11 @@
 import { appendCulturaeEvent, createInitialCulturaeEntries } from './culturaeEngine';
-import { getImperatorMood, initialImperatorWickedness, stepImperatorTemperament } from './imperatorTemperament';
+import {
+  getImperatorMood,
+  imperatorWickedness,
+  initialImperatorWickedness,
+  stepImperatorTemperament,
+} from './imperatorTemperament';
+import { humiliationCrowdEcho, humiliationImperatorFavor } from './arenaGear';
 import { settleAtrocityDebt } from './atrocityDebt';
 import { slaveSlotCursor } from './slaveIdentity';
 import { applyMaintenance } from './maintenance';
@@ -3578,12 +3584,26 @@ function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome):
     ...(stipulationId ? { stipulationId } : {}),
   };
 
+  // Wave 43 — a humiliated card pleases the crowd and (temperament depending)
+  // the Imperator: the mob's victory echo lifts fervor, while the throne's
+  // favour moves by mood. Graded cards already fold the echo into fervorDelta
+  // and expose the favor on the grade; legacy/ungraded outcomes still settle
+  // the raw gear summary once. Outcomes with no humiliation gear are no-ops.
+  const wickedness = imperatorWickedness(campaign);
+  const humiliationFavor = outcome.spectacleGrade?.humiliationFavor ?? humiliationImperatorFavor(outcome.gear, wickedness);
+  const humiliationEcho =
+    outcome.victory && !outcome.spectacleGrade
+      ? humiliationCrowdEcho(outcome.gear, wickedness)
+      : 0;
   const settled: CampaignState = {
     ...next,
     dinarii: next.dinarii + (demandPayout?.dinarii ?? 0),
+    ...(humiliationFavor !== 0
+      ? { imperatorArenaFavor: clamp((next.imperatorArenaFavor ?? 0) + humiliationFavor, -100, 200) }
+      : {}),
     arenaRecord: {
       ...record,
-      crowdFervor: clamp(record.crowdFervor + (demandPayout?.fervor ?? 0), 0, 100),
+      crowdFervor: clamp(record.crowdFervor + (demandPayout?.fervor ?? 0) + humiliationEcho, 0, 100),
       arenaFame: clamp(record.arenaFame + (demandPayout?.fame ?? 0), 0, 100),
       crowdBoredom: clamp(record.crowdBoredom + (demandPayout?.boredom ?? 0), 0, 100),
       // Wave 28: a card fought in humiliation rigs is booked as one more

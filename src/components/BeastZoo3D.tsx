@@ -16,7 +16,28 @@ import { disposeSceneResources } from './scene3d/disposeSceneResources';
 
 export interface ZooBeast {
   name: string;
-  colors: { furColor: number; bardingColor: number; eyeColor: number };
+  archetype?: 'arena_lion' | 'household_hound' | 'panther' | 'dire_wolf';
+  colors: {
+    furColor: number;
+    bardingColor: number;
+    eyeColor: number;
+    scale?: number;
+    hasMane?: boolean;
+    hasHorns?: boolean;
+    emissiveColor?: number;
+    emissiveIntensity?: number;
+    strainId?: string;
+    strainName?: string;
+    hornCount?: number;
+    extraEyes?: number;
+    spikes?: boolean;
+    tusks?: boolean;
+    bonePlates?: boolean;
+    mandibles?: boolean;
+    asymmetry?: number;
+    hornColor?: number;
+    maneColor?: number;
+  };
 }
 
 export interface BeastZoo3DProps {
@@ -52,6 +73,10 @@ export const BeastZoo3D: React.FC<BeastZoo3DProps> = ({ beasts, onClose }) => {
     sun.position.set(8, 16, 8);
     shadowizeLight(sun, { size: 2048 });
     scene.add(sun);
+    // Wave 43 — cool rim separates the beasts from the dusk sky.
+    const rim = new THREE.DirectionalLight(0x8fb6ff, 0.85);
+    rim.position.set(-10, 6, -12);
+    scene.add(rim);
     const dust = addDustMotes(scene, { count: 320, color: 0xffe8c0, spread: 40, height: 10, size: 0.06 });
 
     const ground = new THREE.Mesh(
@@ -87,14 +112,70 @@ export const BeastZoo3D: React.FC<BeastZoo3DProps> = ({ beasts, onClose }) => {
       scene.add(post);
     }
 
+    // Wave 43 — a marble colonnade rings the far edge of the menagerie.
+    const columnMat = new THREE.MeshStandardMaterial({ color: 0xc9c0ae, roughness: 0.55, metalness: 0.1 });
+    const columnCount = 14;
+    for (let i = 0; i < columnCount; i += 1) {
+      const a = (i / columnCount) * Math.PI * 2;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.4, 7.5, 12), columnMat);
+      col.name = 'zoo_colonnade_column';
+      col.position.set(Math.cos(a) * 21.5, 3.75, Math.sin(a) * 21.5);
+      col.castShadow = true;
+      scene.add(col);
+      const capital = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 1.1), columnMat);
+      capital.position.set(col.position.x, 7.65, col.position.z);
+      scene.add(capital);
+    }
+
     const rigs: Array<ReturnType<typeof buildArticulatedBeast>> = [];
     const beastCtrls: Array<{ ctrl: ActorAnimController; cx: number; cz: number; phase: number }> = [];
+    const strainAuras: Array<{ mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; phase: number }> = [];
     const list = beasts.slice(0, 6);
     list.forEach((b, i) => {
       const angle = (i / Math.max(1, penCount)) * Math.PI * 2;
       const cx = Math.cos(angle) * 13;
       const cz = Math.sin(angle) * 13;
-      const rig = buildArticulatedBeast({ furColor: b.colors.furColor, bardingColor: b.colors.bardingColor, eyeColor: b.colors.eyeColor, scale: 0.95 });
+      // Warm pen lantern on a post beside each fence.
+      const lantern = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xffc46a })
+      );
+      lantern.name = 'zoo_pen_lantern';
+      lantern.position.set(cx - 2.2, 2.0, cz + 0.6);
+      scene.add(lantern);
+      const lanternLight = new THREE.PointLight(0xffb45a, 0.9, 10, 1.5);
+      lanternLight.position.copy(lantern.position);
+      scene.add(lanternLight);
+      const post = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.07, 0.09, 2.0, 8),
+        fenceMat
+      );
+      post.position.set(cx - 2.2, 1.0, cz + 0.6);
+      scene.add(post);
+      // Wave 43 — experimental strains burn an aura ring into their pen floor.
+      if (b.colors.strainId || b.colors.emissiveColor !== undefined) {
+        const auraColor = b.colors.emissiveColor ?? 0xb44bff;
+        const auraMat = new THREE.MeshStandardMaterial({
+          color: auraColor,
+          emissive: auraColor,
+          emissiveIntensity: 1.3,
+          transparent: true,
+          opacity: 0.55,
+          roughness: 0.3,
+        });
+        const aura = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.06, 8, 36), auraMat);
+        aura.name = 'zoo_strain_aura';
+        aura.rotation.x = -Math.PI / 2;
+        aura.position.set(cx, 0.07, cz);
+        scene.add(aura);
+        strainAuras.push({ mesh: aura, mat: auraMat, phase: i * 0.9 });
+      }
+      const zooScale = 0.95 * Math.max(0.85, Math.min(1.35, b.colors.scale ?? 1));
+      const rig = buildArticulatedBeast({
+        ...b.colors,
+        archetype: b.archetype ?? (b.colors.hasHorns ? 'arena_lion' : 'household_hound'),
+        scale: zooScale,
+      });
       rig.root.position.set(cx, 0, cz);
       scene.add(rig.root);
       rigs.push(rig);
@@ -137,6 +218,16 @@ export const BeastZoo3D: React.FC<BeastZoo3DProps> = ({ beasts, onClose }) => {
       keeper.root.position.z = Math.sin(ka) * 8.6;
       keeper.root.rotation.y = -ka + Math.PI / 2;
       keeperCtrl.update(dt, elapsed, false);
+
+      // Wave 43 — strain auras pulse, and the camera drifts across the pens.
+      for (const aura of strainAuras) {
+        aura.mat.emissiveIntensity = 1.1 + Math.sin(elapsed * 2.2 + aura.phase) * 0.5;
+        aura.mat.opacity = 0.42 + Math.sin(elapsed * 2.2 + aura.phase) * 0.18;
+        aura.mesh.rotation.z = elapsed * 0.35 + aura.phase;
+      }
+      camera.position.x = Math.sin(elapsed * 0.06) * 2.4;
+      camera.position.z = 20 + Math.cos(elapsed * 0.045) * 1.2;
+      camera.lookAt(0, 1.2, 0);
 
       dust.update(dt, elapsed);
       renderer.render(scene, camera);

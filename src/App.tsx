@@ -270,7 +270,7 @@ import { trainArenaFighter } from './game/arenaTraining';
 import { enrollInMadchen } from './game/madchenEngine';
 import { spawnOperative, dismissOperative } from './game/operativeEngine';
 import { trainBeast, breedBeasts } from './game/beastArenaEngine';
-import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio } from './game/beastLabEngine';
+import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio, runBeastExperiment, type BeastAppearance } from './game/beastLabEngine';
 import { RaceTrack3D } from './components/RaceTrack3D';
 import { DiceRollOverlay } from './components/DiceRollOverlay';
 import { TechTreeModal } from './components/TechTreeModal';
@@ -452,11 +452,11 @@ export default function App() {
   const [slaveRanch3D, setSlaveRanch3D] = useState<boolean>(false);
   const [beastLab3D, setBeastLab3D] = useState<{
     parentAName: string;
-    parentAColors: { furColor: number; bardingColor: number; eyeColor: number };
+    parentAColors: BeastAppearance;
     parentBName: string;
-    parentBColors: { furColor: number; bardingColor: number; eyeColor: number };
+    parentBColors: BeastAppearance;
     progenyName: string;
-    progenyColors: { furColor: number; bardingColor: number; eyeColor: number };
+    progenyColors: BeastAppearance;
     mode: 'breed' | 'crossbreed';
   } | null>(null);
   const [screen, setScreen] = useState<GameScreen>(autostart ? 'playing' : 'title');
@@ -3182,6 +3182,15 @@ export default function App() {
                 return res.state;
               });
             }}
+            onExperimentBeast={(beastId, strainId) => {
+              audioEngine.playSealStamp();
+              setCampaign((prev) => {
+                const res = runBeastExperiment(prev, beastId, strainId);
+                if (!res.ok) showToast(res.message);
+                else showToast(res.message);
+                return res.state;
+              });
+            }}
             onStartRace={(playerKey, wager, unleashHellhound) => {
               const res = startRace(campaign, playerKey, wager, unleashHellhound);
               if (!res.ok) {
@@ -4197,7 +4206,18 @@ export default function App() {
 
       {beastZoo3D && (
         <BeastZoo3D
-          beasts={campaign.pets.slice(0, 6).map((b) => ({ name: b.name, colors: beastAppearance(b) }))}
+          beasts={campaign.pets.slice(0, 6).map((b) => ({
+            name: b.name,
+            archetype: `${b.species ?? ''} ${b.id}`.toLowerCase().includes('panther')
+              ? 'panther'
+              : `${b.species ?? ''} ${b.id}`.toLowerCase().includes('wolf')
+                ? 'dire_wolf'
+                : `${b.species ?? ''} ${b.id}`.toLowerCase().includes('hound') ||
+                    `${b.species ?? ''} ${b.id}`.toLowerCase().includes('molossian')
+                  ? 'household_hound'
+                  : 'arena_lion',
+            colors: beastAppearance(b),
+          }))}
           onClose={() => setBeastZoo3D(false)}
         />
       )}

@@ -815,7 +815,10 @@ test('Cursus Championship: a won round settles purses, momentum, points and riva
   assert.equal(last.momentumBefore, 20);
   assert.equal(last.momentumAfter, expectedMomentum);
   assert.equal(champ.momentum, expectedMomentum);
-  assert.equal(resolved.dinarii, dinariiBefore + race.prizePaid + 60 + dividend);
+  // The house champion won a round in which the sovereign killed every rival:
+  // the Stewards' Inquiry voids the opening wager's premium, so the stake is
+  // returned whole instead of being doubled into the prize.
+  assert.equal(resolved.dinarii, dinariiBefore + race.prizePaid + (race.wager ?? 0) + 60 + dividend);
   assert.equal(getRaceRecord(resolved).racesHeld, 1);
   assert.equal(getRaceRecord(resolved).racesWon, 1);
   assert.equal(getRaceRecord(resolved).streak, 1);
@@ -1564,4 +1567,58 @@ test('Championship settlement applies boo Momentum penalties by the Imperator mo
       assert.ok(res.state.markusBriefing.includes('The mob booed 1×, but the Imperator’s glare waived the price.'));
     }
   }
+});
+
+test("Stewards' Inquiry: a hand on the track voids side tickets and returns the opening wager", () => {
+  const campaign = withHousehold(createInitialCampaign(PROFILE));
+  const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
+  const started = startRace(campaign, player.key, 200);
+  assert.equal(started.ok, true, started.message);
+  const bet = placeRaceBet(started.state, player.key, 500, 'win');
+  assert.equal(bet.ok, true, bet.message);
+  const before = bet.state.dinarii;
+  // Even a benign intervention puts the sovereign's hand on the track.
+  const touched = interveneInRace(bet.state, 'aid', player.key);
+  assert.equal(touched.ok, true, touched.message);
+  const res = resolveRace(touched.state);
+  assert.equal(res.ok, true, res.message);
+  const race = res.state.lastRace!;
+  assert.equal(race.bets![0].won, false, 'the voided ticket is not a winner');
+  assert.equal(race.bets![0].payout, 500, 'the stake is returned and nothing more');
+  assert.equal(res.state.dinarii, before + 500 + race.wager + race.prizePaid, 'no winnings, wager returned, no double premium');
+  assert.ok(res.state.markusBriefing.includes('stewards void'), 'the briefing says the book is void');
+});
+
+test("Stewards' Inquiry: a bigger opening wager no longer buys a bigger manipulated prize", () => {
+  const run = (wager: number) => {
+    const campaign = withHousehold(createInitialCampaign(PROFILE));
+    const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
+    const started = startRace(campaign, player.key, wager);
+    let state = started.state;
+    const rivals = state.lastRace!.entrants.filter((e) => e.key !== player.key);
+    for (const rival of rivals) state = interveneInRace(state, 'decapitate', rival.key).state;
+    const res = resolveRace(state);
+    assert.equal(res.ok, true, res.message);
+    return res.state.lastRace!;
+  };
+  const small = run(10);
+  const big = run(1000);
+  assert.equal(big.finish[0], big.playerKey, 'the butchered race is won by the house champion');
+  assert.equal(small.prizePaid, big.prizePaid, 'a voided wager adds nothing to the prize');
+  assert.ok(small.prizePaid > 0, 'the ordinary purse still pays');
+});
+
+test('legacy unleash_beast puts a real hellhound hazard on the track, once', () => {
+  const campaign = withHousehold(createInitialCampaign(PROFILE));
+  const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
+  const started = startRace(campaign, player.key, 50);
+  const beforeHilarity = started.state.lastRace!.hilarity ?? 0;
+  const first = interveneInRace(started.state, 'unleash_beast', player.key);
+  assert.equal(first.ok, true, first.message);
+  const race = first.state.lastRace!;
+  assert.ok((race.hazards ?? []).some((h) => h.kind === 'hellhound'), 'a real hellhound hazard is on the track');
+  assert.ok((race.hilarity ?? 0) > beforeHilarity, 'the Hilarity comes with the hazard');
+  const second = interveneInRace(first.state, 'unleash_beast', player.key);
+  assert.equal(second.ok, true, second.message);
+  assert.equal((second.state.lastRace!.hazards ?? []).filter((h) => h.kind === 'hellhound').length, 1, 'never duplicated');
 });

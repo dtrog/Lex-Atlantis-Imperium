@@ -132,7 +132,7 @@ import {
 } from '../game/progressionGuide';
 import { consultChildren } from '../game/spouseDynamics';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
-import { beastAppearance, isLegionReady } from '../game/beastLabEngine';
+import { beastAppearance, beastStrainOf, EXPERIMENTAL_STRAINS, isLegionReady } from '../game/beastLabEngine';
 import type { RaceInterventionKind } from '../game/types';
 import {
   getCursusChampionship,
@@ -321,6 +321,7 @@ interface PolityViewProps {
   onSpliceBeast: (beastId: string) => void;
   onHybridBreedSentient: (beastId: string, targetId: string, kind: 'slave' | 'heir' | 'spouse') => void;
   onCloneBeast: (beastId: string) => void;
+  onExperimentBeast: (beastId: string, strainId: string) => void;
   onRequestMissionAlly: (
     target: { kind: 'citizen'; agentId: string } | { kind: 'child'; heirId: string }
   ) => { accepted: boolean; message: string };
@@ -502,6 +503,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onSpliceBeast,
   onHybridBreedSentient,
   onCloneBeast,
+  onExperimentBeast,
   onStartRace,
   onProclaimCursus,
   onNominateCursusChampion,
@@ -542,6 +544,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   // Arena loadout target per weapon, and trade destination per slave.
   const [arenaEquipTargets, setArenaEquipTargets] = useState<Record<string, string>>({});
   const [slaveTradeNations, setSlaveTradeNations] = useState<Record<string, string>>({});
+  // Imperial Menagerie: id of the single beast whose action drawer is open (null = all collapsed).
+  const [managePetId, setManagePetId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!externalSubTab) return;
@@ -6154,6 +6158,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 const isActive = campaign.activePetId === beast.id;
                 const beastImg = getCharacterPortrait('beast', { species: beast.species, beastId: beast.id });
                 const appearance = beastAppearance(beast);
+                const strain = beastStrainOf(beast);
                 const beastArch = resolveBeastArchetype(beast.species, beast.id);
                 return (
                   <div
@@ -6179,6 +6184,14 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         bardingColor={appearance.bardingColor}
                         eyeColor={appearance.eyeColor}
                         hasHorns={appearance.hasHorns}
+                        hornCount={appearance.hornCount}
+                        extraEyes={appearance.extraEyes}
+                        spikes={appearance.spikes}
+                        tusks={appearance.tusks}
+                        bonePlates={appearance.bonePlates}
+                        mandibles={appearance.mandibles}
+                        asymmetry={appearance.asymmetry}
+                        hornColor={appearance.hornColor}
                         hasMane={appearance.hasMane}
                         emissiveColor={appearance.emissiveColor}
                         emissiveIntensity={appearance.emissiveIntensity}
@@ -6196,7 +6209,14 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             {beast.origin}
                           </span>
                         </div>
-                        <div className="text-[11px] text-[#C89B54]">{beast.species}</div>
+                        <div className="text-[11px] text-[#C89B54]">
+                          {beast.species}
+                          {strain && (
+                            <span className="ml-1.5 px-1 py-0.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] text-[9px] font-display uppercase">
+                              {strain.name}
+                            </span>
+                          )}
+                        </div>
                         <p className="text-[11px] text-[#A39887] mt-1 leading-snug">{beast.summary}</p>
                         <div className="text-[10px] font-mono-num text-[#D4CBB8] mt-1.5">
                           HP {beast.stats.maxHp} · ATK {beast.stats.attack} · ARM {beast.stats.armor} · MOV {beast.stats.moveRange}
@@ -6219,104 +6239,183 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           ? 'Deploy in 3D Battle'
                           : `Adopt / Tame (${beast.costDinarii} DA)`}
                     </button>
-                    {beast.tamed && (
-                      <div className="flex flex-wrap gap-1.5">
-                        <button type="button" onClick={() => onTrainBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
-                          Train (50 DA)
-                        </button>
-                        <button type="button" onClick={() => onArmBeast(beast.id, 'iron_fang')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3B322B] bg-[#121016] text-[#EAE1D0]">
-                          Arm: Iron Fang (60 DA)
-                        </button>
-                        <button type="button" onClick={() => onViewBeastLab3D(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#B778D6] bg-[#1D1624] text-[#E6C7F5]">
-                          3D Lab
-                        </button>
-                        {stage === 'hegemon' && (
-                          <>
-                            <button type="button" onClick={() => onExposeBeast(beast.id, 'chemical')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
-                              Chemical Bath (70 DA)
-                            </button>
-                            <button type="button" onClick={() => onExposeBeast(beast.id, 'genetic')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
-                              Gene-Mod (130 DA)
-                            </button>
-                            <button type="button" onClick={() => onExposeBeast(beast.id, 'radioactive')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]">
-                              Radiation (110 DA)
-                            </button>
-                            <button
-                              type="button"
-                              disabled={!isLegionReady(beast)}
-                              title={
-                                isLegionReady(beast)
-                                  ? 'Clone this bred or mutated war-stock.'
-                                  : 'Only bred (generation ≥ 1) or mutated stock can be cloned. Breed or expose the beast first.'
-                              }
-                              onClick={() => onCloneBeast(beast.id)}
-                              className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] disabled:opacity-40 disabled:cursor-not-allowed"
+                    {beast.tamed && (() => {
+                      const isManaging = managePetId === beast.id;
+                      const hasPartner = campaign.pets.some((p) => p.tamed && p.id !== beast.id);
+                      const hasSplicing = hasTech(campaign, 'genetic_splicing');
+                      const hasTradeNation = campaign.nations.some((n) => n.stance !== 'subjugated');
+                      const hasWarStockActions =
+                        hasPartner || hasSplicing || stage === 'hegemon' || EXPERIMENTAL_STRAINS.length > 0;
+                      const hasJusticeActions =
+                        !isActive || Boolean(campaign.dynasty.spouseName) || (hasTradeNation && !isActive);
+                      const chip = 'px-1.5 py-0.5 rounded text-[9px] font-display uppercase leading-tight border';
+                      const groupLabel = 'font-mono-num text-[8px] uppercase tracking-[0.18em] text-[#93A07E]';
+                      return (
+                        <div className="space-y-1.5">
+                          <button
+                            type="button"
+                            data-testid={`menagerie-manage-${beast.id}`}
+                            aria-expanded={isManaging}
+                            aria-controls={`menagerie-actions-${beast.id}`}
+                            onClick={() => setManagePetId((current) => (current === beast.id ? null : beast.id))}
+                            className="w-full flex items-center justify-between gap-2 px-2.5 py-1 rounded border border-[#3B322B] bg-[#121016] text-[10px] font-display uppercase tracking-wider text-[#D4CBB8] hover:border-[#D4A44A] hover:text-[#F5DBA0] transition-colors"
+                          >
+                            <span>Manage</span>
+                            <svg
+                              aria-hidden="true"
+                              viewBox="0 0 10 6"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              className={`w-2 h-1.5 shrink-0 transition-transform ${isManaging ? 'rotate-180' : ''}`}
                             >
-                              Clone (200 DA + 60 E)
-                            </button>
-                          </>
-                        )}
-                        {!isActive && (
-                          <button type="button" onClick={() => onSellBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]">
-                            Sell
+                              <path d="M1 1l4 4 4-4" />
+                            </svg>
                           </button>
-                        )}
-                        {campaign.dynasty.spouseName && (
-                          <>
-                            <button type="button" onClick={() => setInteractionNotice(onExilePet(beast.id).message)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3B322B] bg-[#121016] text-[#EAE1D0]">
-                              Exile
-                            </button>
-                            <button type="button" onClick={() => setInteractionNotice(onArenaPet(beast.id).message)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
-                              Arena
-                            </button>
-                            <button type="button" onClick={() => setInteractionNotice(onTerminatePetInFrontOfFamily(beast.id).message)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
-                              Terminate Before Family
-                            </button>
-                          </>
-                        )}
-                        {(() => {
-                          const nation = campaign.nations.find((n) => n.stance !== 'subjugated');
-                          return nation && !isActive ? (
-                            <button type="button" onClick={() => onTradeBeast(beast.id, nation.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3B322B] bg-[#121016] text-[#EAE1D0]">
-                              Trade to {nation.name.split(' ')[0]}
-                            </button>
-                          ) : null;
-                        })()}
-                        {(() => {
-                          const partner = campaign.pets.find((p) => p.tamed && p.id !== beast.id);
-                          return partner ? (
-                            <>
-                              <button type="button" onClick={() => onBreedBeasts(beast.id, partner.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]">
-                                Breed w/ {partner.name.split(' ')[0]} (250 DA)
-                              </button>
-                              <button type="button" onClick={() => onCrossBreedBeasts(beast.id, partner.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
-                                Cross-Breed (350 DA)
-                              </button>
-                            </>
-                          ) : null;
-                        })()}
-                        {hasTech(campaign, 'genetic_splicing') && (
-                          <button type="button" onClick={() => onSpliceBeast(beast.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">
-                            Splice Genetics (180 DA)
-                          </button>
-                        )}
-                        {hasTech(campaign, 'genetic_splicing') && campaign.slaves.length > 0 && (
-                          <button type="button" onClick={() => onHybridBreedSentient(beast.id, campaign.slaves[0].id, 'slave')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
-                            Hybrid w/ Slave: {campaign.slaves[0].name.split(' ')[0]} (300 DA)
-                          </button>
-                        )}
-                        {hasTech(campaign, 'genetic_splicing') && campaign.dynasty.heirs.length > 0 && (
-                          <button type="button" onClick={() => onHybridBreedSentient(beast.id, campaign.dynasty.heirs[0].id, 'heir')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
-                            Hybrid w/ Heir: {campaign.dynasty.heirs[0].name.split(' ')[0]} (300 DA)
-                          </button>
-                        )}
-                        {hasTech(campaign, 'genetic_splicing') && campaign.dynasty.spouseName && campaign.dynasty.spouseAgentId && (
-                          <button type="button" onClick={() => onHybridBreedSentient(beast.id, campaign.dynasty.spouseAgentId as string, 'spouse')} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
-                            Hybrid w/ Spouse: {campaign.dynasty.spouseName.split(' ')[0]} (300 DA)
-                          </button>
-                        )}
-                      </div>
-                    )}
+                          {isManaging && (
+                            <div
+                              id={`menagerie-actions-${beast.id}`}
+                              data-testid={`menagerie-actions-${beast.id}`}
+                              role="region"
+                              aria-label={`${beast.name} actions`}
+                              className="rounded border border-[#342C26] bg-[#0E0C11] px-2 py-1.5 space-y-1.5"
+                            >
+                              <div role="group" aria-label="Train &amp; Gear" className="space-y-1">
+                                <div className={groupLabel}>Train &amp; Gear</div>
+                                <div className="flex flex-wrap gap-1">
+                                  <button type="button" onClick={() => onTrainBeast(beast.id)} className={`${chip} border-[#3DA68F] bg-[#132622] text-[#7CE0C9]`}>
+                                    Train (50 DA)
+                                  </button>
+                                  <button type="button" onClick={() => onArmBeast(beast.id, 'iron_fang')} className={`${chip} border-[#3B322B] bg-[#121016] text-[#EAE1D0]`}>
+                                    Arm: Iron Fang (60 DA)
+                                  </button>
+                                  <button type="button" onClick={() => onViewBeastLab3D(beast.id)} className={`${chip} border-[#B778D6] bg-[#1D1624] text-[#E6C7F5]`}>
+                                    3D Lab
+                                  </button>
+                                </div>
+                              </div>
+                              {hasWarStockActions && (
+                                <div role="group" aria-label="War-Stock" className="space-y-1">
+                                  <div className={groupLabel}>War-Stock</div>
+                                  <div className="flex flex-wrap gap-1">
+                                    {(() => {
+                                      const partner = campaign.pets.find((p) => p.tamed && p.id !== beast.id);
+                                      return partner ? (
+                                        <>
+                                          <button type="button" onClick={() => onBreedBeasts(beast.id, partner.id)} className={`${chip} border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]`}>
+                                            Breed w/ {partner.name.split(' ')[0]} (250 DA)
+                                          </button>
+                                          <button type="button" onClick={() => onCrossBreedBeasts(beast.id, partner.id)} className={`${chip} border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]`}>
+                                            Cross-Breed (350 DA)
+                                          </button>
+                                        </>
+                                      ) : null;
+                                    })()}
+                                    {hasSplicing && (
+                                      <button type="button" onClick={() => onSpliceBeast(beast.id)} className={`${chip} border-[#3DA68F] bg-[#132622] text-[#7CE0C9]`}>
+                                        Splice Genetics (180 DA)
+                                      </button>
+                                    )}
+                                    {stage === 'hegemon' && (
+                                      <button
+                                        type="button"
+                                        disabled={!isLegionReady(beast)}
+                                        title={
+                                          isLegionReady(beast)
+                                            ? 'Clone this bred or mutated war-stock.'
+                                            : 'Only bred (generation ≥ 1) or mutated stock can be cloned. Breed or expose the beast first.'
+                                        }
+                                        onClick={() => onCloneBeast(beast.id)}
+                                        className={`${chip} border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] disabled:opacity-40 disabled:cursor-not-allowed`}
+                                      >
+                                        Clone (200 DA + 60 E)
+                                      </button>
+                                    )}
+                                    {EXPERIMENTAL_STRAINS.map((st) => {
+                                      const already = (beast.mutations ?? []).includes(`strain_${st.id}`);
+                                      return (
+                                        <button
+                                          key={st.id}
+                                          type="button"
+                                          data-testid={`beast-experiment-${st.id}`}
+                                          disabled={already || campaign.dinarii < st.costDinarii}
+                                          title={`${st.description} (+${st.attackBonus} ATK, +${st.armorBonus} ARM, +${st.hpBonus} HP)`}
+                                          onClick={() => onExperimentBeast(beast.id, st.id)}
+                                          className={`${chip} border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] disabled:opacity-40 disabled:cursor-not-allowed`}
+                                        >
+                                          {already ? `${st.name} ✓` : `Experiment: ${st.name} (${st.costDinarii} DA)`}
+                                        </button>
+                                      );
+                                    })}
+                                    {stage === 'hegemon' && (
+                                      <>
+                                        <button type="button" onClick={() => onExposeBeast(beast.id, 'chemical')} className={`${chip} border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]`}>
+                                          Chemical Bath (70 DA)
+                                        </button>
+                                        <button type="button" onClick={() => onExposeBeast(beast.id, 'genetic')} className={`${chip} border-[#6E487D] bg-[#1D1624] text-[#E6C7F5]`}>
+                                          Gene-Mod (130 DA)
+                                        </button>
+                                        <button type="button" onClick={() => onExposeBeast(beast.id, 'radioactive')} className={`${chip} border-[#5B4933] bg-[#1A1613] text-[#E6C7F5]`}>
+                                          Radiation (110 DA)
+                                        </button>
+                                      </>
+                                    )}
+                                    {hasSplicing && campaign.slaves.length > 0 && (
+                                      <button type="button" onClick={() => onHybridBreedSentient(beast.id, campaign.slaves[0].id, 'slave')} className={`${chip} border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]`}>
+                                        Hybrid w/ Slave: {campaign.slaves[0].name.split(' ')[0]} (300 DA)
+                                      </button>
+                                    )}
+                                    {hasSplicing && campaign.dynasty.heirs.length > 0 && (
+                                      <button type="button" onClick={() => onHybridBreedSentient(beast.id, campaign.dynasty.heirs[0].id, 'heir')} className={`${chip} border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]`}>
+                                        Hybrid w/ Heir: {campaign.dynasty.heirs[0].name.split(' ')[0]} (300 DA)
+                                      </button>
+                                    )}
+                                    {hasSplicing && campaign.dynasty.spouseName && campaign.dynasty.spouseAgentId && (
+                                      <button type="button" onClick={() => onHybridBreedSentient(beast.id, campaign.dynasty.spouseAgentId as string, 'spouse')} className={`${chip} border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]`}>
+                                        Hybrid w/ Spouse: {campaign.dynasty.spouseName.split(' ')[0]} (300 DA)
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                              {hasJusticeActions && (
+                                <div role="group" aria-label="The House's Justice" className="space-y-1">
+                                  <div className={groupLabel}>The House&apos;s Justice</div>
+                                  <div className="flex flex-wrap gap-1">
+                                    {!isActive && (
+                                      <button type="button" onClick={() => onSellBeast(beast.id)} className={`${chip} border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]`}>
+                                        Sell
+                                      </button>
+                                    )}
+                                    {campaign.dynasty.spouseName && (
+                                      <>
+                                        <button type="button" onClick={() => setInteractionNotice(onExilePet(beast.id).message)} className={`${chip} border-[#3B322B] bg-[#121016] text-[#EAE1D0]`}>
+                                          Exile
+                                        </button>
+                                        <button type="button" onClick={() => setInteractionNotice(onArenaPet(beast.id).message)} className={`${chip} border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]`}>
+                                          Arena
+                                        </button>
+                                        <button type="button" onClick={() => setInteractionNotice(onTerminatePetInFrontOfFamily(beast.id).message)} className={`${chip} border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]`}>
+                                          Terminate Before Family
+                                        </button>
+                                      </>
+                                    )}
+                                    {(() => {
+                                      const nation = campaign.nations.find((n) => n.stance !== 'subjugated');
+                                      return nation && !isActive ? (
+                                        <button type="button" onClick={() => onTradeBeast(beast.id, nation.id)} className={`${chip} border-[#3B322B] bg-[#121016] text-[#EAE1D0]`}>
+                                          Trade to {nation.name.split(' ')[0]}
+                                        </button>
+                                      ) : null;
+                                    })()}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })}

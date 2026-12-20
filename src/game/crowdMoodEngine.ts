@@ -261,14 +261,27 @@ export function crowdAfterIntervention(
  * The single fold: seat the crowd, fold every event, apply the interventions
  * that were actually paid for, then the recorded thumbs. Legacy states with no
  * events or no ledger return the seeded crowd and never throw.
+ *
+ * Wave 42 (M5) — a corrupt saved bout can carry `null`, primitive or
+ * kind-less elements inside `boutEvents` / `spectacleLedger`. Those entries are
+ * skipped, so the fold matches a clean bout of the readable entries instead of
+ * crashing the arena meter and grading.
  */
 export function deriveCrowd(input: BoutNarrativeInput): BoutCrowd {
   let crowd = createCrowd(input.campaign, input.card, input.combat);
-  for (const event of input.events ?? []) {
-    crowd = stepCrowd(crowd, event, { card: input.card });
+  const events: readonly unknown[] = Array.isArray(input.events) ? input.events : [];
+  for (const event of events) {
+    if (!event || typeof event !== 'object' || typeof (event as CombatVisualEvent).kind !== 'string') {
+      continue;
+    }
+    crowd = stepCrowd(crowd, event as CombatVisualEvent, { card: input.card });
   }
-  for (const entry of input.interventions ?? []) {
-    crowd = crowdAfterIntervention(crowd, entry.kind);
+  const interventions: readonly unknown[] = Array.isArray(input.interventions) ? input.interventions : [];
+  for (const entry of interventions) {
+    if (!entry || typeof entry !== 'object') continue;
+    const kind = (entry as { kind?: unknown }).kind;
+    if (typeof kind !== 'string') continue;
+    crowd = crowdAfterIntervention(crowd, kind as SpectacleInterventionKind);
   }
   const verdict = input.combat.spectacleVerdict;
   if (verdict === 'slay') crowd = normalizeCrowdForVerdict(crowd, +14, -4, +6);

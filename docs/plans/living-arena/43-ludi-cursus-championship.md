@@ -259,7 +259,7 @@ dividend      = Math.round(finalHilarity × 0.3)                                
 swing         = place === 1 ? +10 : place === 2 ? +5 : place === 3 ? +2 : place === 4 ? −4 : −8   // place 0 (DNF) → −8
 momentumAfter = clamp(momentumBefore + Math.round(finalHilarity / 10) + swing, 0, 100)
 ```
-`place` is the house champion's place that round (0 for DNF). Max gain per round is +20 (hilarity 100 + a win); a DNF can never raise Momentum above `before`. The final round also updates Momentum (recorded in the honour and `lastResult`) before the series resets.
+`place` is the house champion's place that round (0 for DNF). Max gain per round is +20 (hilarity 100 + a win); a DNF gains at most +2 Momentum, and only on a 90+ hilarity round. The final round also updates Momentum (recorded in the honour and `lastResult`) before the series resets.
 
 ### 3.4 Momentum tiers and the roar boon
 

@@ -99,6 +99,14 @@ function rigFor(entrant: RaceEvent['entrants'][number], castShadow: boolean): Ar
       hasSaddle: true,
       hasMane: look?.hasMane ?? entrant.kind === 'hybrid',
       hasHorns: look?.hasHorns ?? false,
+      hornCount: look?.hornCount,
+      extraEyes: look?.extraEyes,
+      spikes: look?.spikes,
+      tusks: look?.tusks,
+      bonePlates: look?.bonePlates,
+      mandibles: look?.mandibles,
+      asymmetry: look?.asymmetry,
+      hornColor: look?.hornColor,
       emissiveColor: look?.emissiveColor,
       emissiveIntensity: look?.emissiveIntensity,
       castShadow,
@@ -146,6 +154,8 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({
 
   const championshipRef = useRef<CursusChampionship | null>(championship);
   championshipRef.current = championship;
+  const raceCareersRef = useRef<Record<string, RaceCareer> | undefined>(raceCareers);
+  raceCareersRef.current = raceCareers;
 
   const activeChampionship = championship?.phase === 'active' ? championship : null;
   const lastResult = championship?.lastResult ?? null;
@@ -447,6 +457,13 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({
               posthumous,
               championColour: championEntrant?.colors?.bardingColor,
             });
+            if (resolvedOutcome === 'house' && championEntrant && !lowFidelity) {
+              const career = raceCareersRef.current?.[championEntrant.key];
+              const subParts = ['Series ' + (lastRes!.series ?? 1)];
+              if (career?.byname) subParts.push(career.byname);
+              if ((career?.cursusTitles ?? 0) > 1) subParts.push('Cursus Champion ×' + (career?.cursusTitles ?? 0));
+              ceremony.showNameplate(championEntrant.name, subParts.join(' · '), championEntrant.colors?.bardingColor);
+            }
             if (isFinal && resolvedOutcome !== 'none') stage.triggerCeremonyWhip();
           }
         }
@@ -594,6 +611,18 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({
         const bandNow = cursusHilarityBand(currentH).index;
         const bandPrev = cursusHilarityBand(prevLoopHilarity).index;
         if (gain >= 4) stage.triggerLaughRipple(Math.max(0.25, Math.min(1, gain / 18)));
+        if (gain >= 4 && !lowFidelity && !reducedMotion) {
+          const packX =
+            racerRigs.reduce((sum, r) => sum + r.rig.root.position.x, 0) / Math.max(1, racerRigs.length);
+          vfx.spawnFloatingCallout({
+            text: gain >= 12 ? 'HA HA HA!' : gain >= 7 ? 'HA HA!' : 'HA!',
+            position: new THREE.Vector3(packX, 3.1, 0),
+            color: '#F5DBA0',
+            duration: 0.9,
+            riseDistance: 0.7,
+            scale: 0.85,
+          });
+        }
         if (bandNow >= 2 && bandPrev < 2) stage.triggerCrowdWave();
       }
       prevLoopHilarity = currentH;

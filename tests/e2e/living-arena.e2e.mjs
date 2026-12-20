@@ -13226,4 +13226,329 @@ export function registerTests(register) {
       await driver.clearErrorsAndAssertClean('LA-42');
     },
   });
+
+  register({
+    id: 'LA-43',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 42: the War Table dossier carries the read-only Court Ledger for the selected nation (standing/mood, casus belli, foreign war, newest touching consequence), swaps when another nation is selected, and a missing pair reads the empty Neutral ledger',
+    async run(driver) {
+      const FX = {
+        aStanding: 42,
+        aCasusBelli: 'The Europan grain fleet was seized in the strait',
+        aWarSinceCycle: 3,
+        bStanding: -40,
+        aTitle: 'The Europan Tribute',
+        aNote: 'The Europan court accepted the tribute and lowered its tariffs',
+        aCycle: 4,
+        bTitle: 'The North Atlantic Truce',
+        bNote: 'North Atlantic envoys signed a grain truce',
+        bCycle: 6,
+        olderTitle: 'Older Europan Note',
+        olderNote: 'An older Europan note that must not surface',
+        olderCycle: 2,
+      };
+
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      // Let the boot-time autosave debounce settle before rewriting its payload.
+      await sleep(900);
+
+      let seeded = null;
+      for (let attempt = 0; attempt < 25; attempt += 1) {
+        seeded = await driver.cdp.evaluate(
+          (key, fx) => {
+            const raw = localStorage.getItem(key);
+            if (!raw) return { ok: false, reason: 'no autosave archive yet' };
+            let archive;
+            try {
+              archive = JSON.parse(raw);
+            } catch {
+              return { ok: false, reason: 'autosave archive is not valid JSON' };
+            }
+            const campaign = archive?.autosave?.payload?.campaign;
+            if (!campaign) return { ok: false, reason: 'no campaign in the autosave' };
+            const nations = Array.isArray(campaign.nations) ? campaign.nations : [];
+            if (nations.length < 3) return { ok: false, reason: 'expected at least three nations' };
+            const [a, b, c] = nations;
+            if (!a?.id || !b?.id || !c?.id) return { ok: false, reason: 'nations missing ids' };
+            // The id the ledger sorts 'imperium' against, by code unit.
+            const pairKey = (id) => (id <= 'imperium' ? `${id}|imperium` : `imperium|${id}`);
+            const response = (id, label) => ({
+              id,
+              label,
+              hint: '',
+              requiresDinarii: 0,
+              effects: {},
+              outcomeText: '',
+            });
+            const dispatch = (id, cycle, nation, title, note) => ({
+              id,
+              kind: 'tribute_demand',
+              source: 'nation',
+              status: 'resolved',
+              cycle,
+              expiresCycle: cycle + 2,
+              resolvedCycle: cycle,
+              seq: cycle,
+              actorId: nation.id,
+              actorName: `${nation.name} Envoy`,
+              title,
+              body: 'A tribute demand dispatched to the Imperium.',
+              participants: [{ kind: 'nation', id: nation.id, name: nation.name, role: 'actor' }],
+              payload: { nationId: nation.id, amountDinarii: 120 },
+              responses: [
+                response('accept', 'Accept the tribute'),
+                response('refuse', 'Refuse the tribute'),
+              ],
+              chosenResponseId: 'accept',
+              consequenceNote: note,
+              chainId: null,
+              linkedMissionId: null,
+              linkedRouteIds: [],
+              seed: cycle * 17 + 3,
+            });
+            // Wave 42 fixture: A has a full pair record and two touching
+            // consequences (the newer cycle wins); B has its own pair record
+            // and its own newer consequence; C has no pair record at all.
+            campaign.livingWorld = {
+              version: 1,
+              seq: 12,
+              dispatches: [],
+              history: [
+                dispatch('wd_e2e42_b', fx.bCycle, b, fx.bTitle, fx.bNote),
+                dispatch('wd_e2e42_a', fx.aCycle, a, fx.aTitle, fx.aNote),
+                dispatch('wd_e2e42_a_old', fx.olderCycle, a, fx.olderTitle, fx.olderNote),
+              ],
+              relations: [
+                {
+                  pairKey: pairKey(a.id),
+                  value: fx.aStanding,
+                  casusBelli: fx.aCasusBelli,
+                  atWarWith: b.id,
+                  warSinceCycle: fx.aWarSinceCycle,
+                  lastEventCycle: fx.aCycle,
+                },
+                {
+                  pairKey: pairKey(b.id),
+                  value: fx.bStanding,
+                  casusBelli: null,
+                  atWarWith: null,
+                  warSinceCycle: null,
+                  lastEventCycle: fx.bCycle,
+                },
+              ],
+              bonds: [],
+              lastStepCycle: 0,
+            };
+            localStorage.setItem(key, JSON.stringify(archive));
+            return {
+              ok: true,
+              a: { id: a.id, name: a.name },
+              b: { id: b.id, name: b.name },
+              c: { id: c.id, name: c.name },
+              pairKeys: [pairKey(a.id), pairKey(b.id), pairKey(c.id)],
+            };
+          },
+          SAVE_STORAGE_KEY,
+          FX
+        );
+        if (seeded?.ok) break;
+        await sleep(200);
+      }
+      assert.equal(seeded?.ok, true, `LA-43: could not seed the Wave 42 autosave (${seeded?.reason || ''})`);
+      const A = seeded.a;
+      const B = seeded.b;
+      const C = seeded.c;
+      assert.equal(
+        seeded.pairKeys.filter((key) => key.startsWith('imperium|') || key.endsWith('|imperium')).length,
+        3,
+        'LA-43: every seeded pair key should anchor on the imperium actor'
+      );
+
+      await loadAutosaveThroughSaveDialog(driver, 'LA-43 court ledger');
+      await sleep(250);
+      await dismissTransientModals(driver);
+      await driver.clickNavTab(/^War Table$/i);
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="war-table-pair-standing"]')),
+        6000,
+        40,
+        'LA-43: the War Table Court Ledger strip did not mount'
+      );
+
+      const escapeRx = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const selectNation = async (nation) => {
+        await driver.clickButton(new RegExp(`^Select ${escapeRx(nation.name)} \\(`));
+        await driver.waitFor(
+          (name) => {
+            const strip = document.querySelector('[data-testid="war-table-pair-standing"]');
+            const heading = strip?.closest('aside')?.querySelector('h3');
+            return (heading?.textContent || '').trim() === name;
+          },
+          5000,
+          40,
+          `LA-43: selecting ${nation.name} did not swap the War Table dossier`,
+          [nation.name]
+        );
+      };
+      const readStrip = () =>
+        driver.cdp.evaluate(() => {
+          const strip = document.querySelector('[data-testid="war-table-pair-standing"]');
+          if (!strip) return null;
+          const rect = strip.getBoundingClientRect();
+          const aside = strip.closest('aside');
+          return {
+            tagName: strip.tagName,
+            standing: strip.getAttribute('data-standing'),
+            mood: strip.getAttribute('data-mood'),
+            casusBelli: strip.getAttribute('data-casus-belli'),
+            atWarWith: strip.getAttribute('data-at-war-with'),
+            lastConsequence: strip.getAttribute('data-last-consequence'),
+            text: (strip.textContent || '').replace(/\s+/g, ' ').trim(),
+            dossierHeading: (aside?.querySelector('h3')?.textContent || '').trim(),
+            interactive: strip.querySelectorAll(
+              'button, a, input, select, textarea, [role="button"], [tabindex], [contenteditable="true"]'
+            ).length,
+            stripCount: document.querySelectorAll('[data-testid="war-table-pair-standing"]').length,
+            visible: rect.width > 0 && rect.height > 0,
+          };
+        });
+
+      // ---- Nation A: full pair record + two touching consequences -----------
+      await selectNation(A);
+      const a = await readStrip();
+      assert.ok(a, 'LA-43: the Court Ledger strip should be present for the first nation');
+      assert.equal(a.visible, true, 'LA-43: the Court Ledger strip should be visible');
+      assert.equal(a.stripCount, 1, 'LA-43: exactly one Court Ledger strip should render');
+      assert.equal(a.tagName, 'DIV', 'LA-43: the Court Ledger strip should be a display-only div');
+      assert.equal(a.dossierHeading, A.name, `LA-43: the dossier should be showing ${A.name}`);
+      assert.equal(a.standing, '42', `LA-43: data-standing should carry the pair value (got: ${a.standing})`);
+      assert.equal(a.mood, 'admiring', `LA-43: data-mood should be admiring at 42 (got: ${a.mood})`);
+      assert.equal(a.casusBelli, FX.aCasusBelli, 'LA-43: data-casus-belli should carry the pair casus belli');
+      assert.equal(a.atWarWith, B.id, `LA-43: data-at-war-with should carry ${B.id} (got: ${a.atWarWith})`);
+      assert.equal(a.lastConsequence, FX.aNote, 'LA-43: data-last-consequence should carry the newest touching note');
+      assert.ok(a.text.includes('Court Ledger'), `LA-43: the strip should be headed Court Ledger (got: ${a.text.slice(0, 240)})`);
+      assert.ok(a.text.includes('Standing 42 · Admiring'), `LA-43: the strip should read Standing 42 · Admiring (got: ${a.text.slice(0, 240)})`);
+      assert.ok(a.text.includes(`Casus belli: ${FX.aCasusBelli}`), `LA-43: the strip should print the casus belli (got: ${a.text.slice(0, 300)})`);
+      assert.ok(a.text.includes(`Foreign war: ${B.name} (${B.id})`), `LA-43: the strip should resolve the foreign war name and id (got: ${a.text.slice(0, 300)})`);
+      assert.ok(
+        a.text.includes(`Last consequence: ${FX.aTitle} — ${FX.aNote} · Cycle ${FX.aCycle}`),
+        `LA-43: the strip should print the newest touching consequence with title, note and cycle (got: ${a.text.slice(0, 360)})`
+      );
+      assert.equal(a.text.includes(FX.olderNote), false, 'LA-43: an older consequence must not surface above the newest one');
+      assert.equal(a.interactive, 0, 'LA-43: the Court Ledger strip must carry no interactive controls');
+
+      // ---- Nation B: different standing, no casus belli / foreign war -------
+      await selectNation(B);
+      const b = await readStrip();
+      assert.ok(b, 'LA-43: the Court Ledger strip should still be present after switching nation');
+      assert.equal(b.dossierHeading, B.name, `LA-43: the dossier should have swapped to ${B.name}`);
+      assert.equal(b.standing, '-40', `LA-43: data-standing should follow the selected nation (got: ${b.standing})`);
+      assert.equal(b.mood, 'scornful', `LA-43: data-mood should be scornful at -40 (got: ${b.mood})`);
+      assert.equal(b.casusBelli, '', 'LA-43: a null casus belli should read as an empty attribute');
+      assert.equal(b.atWarWith, '', 'LA-43: a null atWarWith should read as an empty attribute');
+      assert.equal(b.lastConsequence, FX.bNote, 'LA-43: data-last-consequence should switch to the second nation’s newest note');
+      assert.ok(b.text.includes('Standing -40 · Scornful'), `LA-43: the strip should read Standing -40 · Scornful (got: ${b.text.slice(0, 240)})`);
+      assert.ok(b.text.includes('Casus belli: No casus belli recorded'), `LA-43: an absent casus belli should read No casus belli recorded (got: ${b.text.slice(0, 300)})`);
+      assert.ok(b.text.includes('Foreign war: No foreign war'), `LA-43: an absent foreign war should read No foreign war (got: ${b.text.slice(0, 300)})`);
+      assert.ok(
+        b.text.includes(`Last consequence: ${FX.bTitle} — ${FX.bNote} · Cycle ${FX.bCycle}`),
+        `LA-43: the strip should print the second nation’s newest consequence (got: ${b.text.slice(0, 360)})`
+      );
+      assert.equal(b.text.includes(FX.aNote), false, 'LA-43: the first nation’s consequence must leave the strip after switching');
+      assert.equal(b.interactive, 0, 'LA-43: the Court Ledger strip must carry no interactive controls after switching');
+
+      // ---- Nation C: no pair record → empty Neutral ledger -------------------
+      await selectNation(C);
+      const c = await readStrip();
+      assert.ok(c, 'LA-43: the Court Ledger strip should still be present for a nation with no pair record');
+      assert.equal(c.dossierHeading, C.name, `LA-43: the dossier should have swapped to ${C.name}`);
+      assert.equal(c.standing, '0', `LA-43: a missing pair should read standing 0 (got: ${c.standing})`);
+      assert.equal(c.mood, 'neutral', `LA-43: a missing pair should read neutral (got: ${c.mood})`);
+      assert.equal(c.casusBelli, '', 'LA-43: a missing pair should leave data-casus-belli empty');
+      assert.equal(c.atWarWith, '', 'LA-43: a missing pair should leave data-at-war-with empty');
+      assert.equal(c.lastConsequence, '', 'LA-43: an untouched nation should leave data-last-consequence empty');
+      assert.ok(c.text.includes('Standing 0 · Neutral'), `LA-43: a missing pair should read Standing 0 · Neutral (got: ${c.text.slice(0, 240)})`);
+      assert.ok(c.text.includes('Casus belli: No casus belli recorded'), `LA-43: a missing pair should read No casus belli recorded (got: ${c.text.slice(0, 300)})`);
+      assert.ok(c.text.includes('Foreign war: No foreign war'), `LA-43: a missing pair should read No foreign war (got: ${c.text.slice(0, 300)})`);
+      assert.ok(c.text.includes('Last consequence: No consequence recorded'), `LA-43: an untouched nation should read No consequence recorded (got: ${c.text.slice(0, 320)})`);
+      assert.equal(c.interactive, 0, 'LA-43: the empty Court Ledger still carries no interactive controls');
+
+      // ---- Screenshot: back to the full readout, clip the dossier + ledger ---
+      await selectNation(A);
+      const restored = await readStrip();
+      assert.equal(restored?.standing, '42', 'LA-43: the dossier should return to the seeded first nation');
+      assert.equal(restored?.mood, 'admiring', 'LA-43: returning to the first nation should restore Admiring');
+
+      const clip = await driver.cdp.evaluate(() => {
+        const strip = document.querySelector('[data-testid="war-table-pair-standing"]');
+        const aside = strip?.closest('aside');
+        const header = aside?.querySelector('h3')?.closest('div');
+        if (!strip || !aside || !header) return null;
+        strip.scrollIntoView({ block: 'center', inline: 'nearest' });
+        document.querySelectorAll('button').forEach((button) => {
+          if (
+            button.classList.contains('fixed') &&
+            button.classList.contains('bottom-4') &&
+            button.classList.contains('right-4')
+          ) {
+            button.style.visibility = 'hidden';
+          }
+        });
+        const s = strip.getBoundingClientRect();
+        const h = header.getBoundingClientRect();
+        const a = aside.getBoundingClientRect();
+        const top = Math.min(h.top, s.top);
+        const bottom = Math.max(s.bottom, h.bottom);
+        return {
+          x: Math.max(0, Math.floor(a.left) - 14),
+          y: Math.max(0, Math.floor(top + window.scrollY) - 14),
+          width: Math.ceil(a.width) + 28,
+          height: Math.ceil(bottom - top) + 28,
+          viewportTop: Math.floor(top),
+          viewportBottom: Math.ceil(bottom),
+          innerHeight: window.innerHeight,
+          innerWidth: window.innerWidth,
+          scrollWidth: document.documentElement.scrollWidth,
+        };
+      });
+      assert.ok(clip, 'LA-43: the dossier header and Court Ledger strip were not found for the screenshot');
+      assert.ok(
+        clip.viewportTop >= 0 && clip.viewportBottom <= clip.innerHeight,
+        `LA-43: the screenshot region should fit the viewport (top=${clip.viewportTop}, bottom=${clip.viewportBottom}, innerHeight=${clip.innerHeight})`
+      );
+      assert.ok(
+        clip.x + clip.width <= Math.max(clip.innerWidth, clip.scrollWidth) && clip.width > 200,
+        `LA-43: the screenshot clip should stay inside the page (x=${clip.x}, width=${clip.width}, innerWidth=${clip.innerWidth})`
+      );
+      await sleep(250);
+      let screenshot = null;
+      try {
+        screenshot = await driver.cdp.captureScreenshot(clip);
+      } finally {
+        await driver.cdp
+          .send('Emulation.setDeviceMetricsOverride', {
+            width: 1440,
+            height: 900,
+            deviceScaleFactor: 1,
+            mobile: false,
+          })
+          .catch(() => {});
+        await driver.cdp.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+      }
+      assert.ok(Buffer.isBuffer(screenshot) && screenshot.length > 10_000, 'LA-43: the screenshot capture should return a real PNG');
+      assert.equal(
+        screenshot.subarray(0, 8).toString('hex'),
+        '89504e470d0a1a0a',
+        'LA-43: the screenshot artifact should be a PNG'
+      );
+      const { writeFile } = await import('node:fs/promises');
+      const shotPath = new URL('../../docs/screenshots/war-table-court-ledger-wave42.png', import.meta.url);
+      await writeFile(shotPath, screenshot);
+
+      await driver.clearErrorsAndAssertClean('LA-43');
+    },
+  });
 }

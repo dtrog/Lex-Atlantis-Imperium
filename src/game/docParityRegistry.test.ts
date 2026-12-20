@@ -7770,6 +7770,17 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(doc, /### 4\. The Cursus Championship Series — three races, one laurel \(Wave 40\)/);
   },
 
+  'arena-stewards-inquiry': (doc) => {
+    const engine = source('src/game/raceEngine.ts');
+    assert.match(engine, /const bookVoided = \(race\.interventions \?\? \[\]\)\.length > 0;/);
+    assert.match(engine, /\(bookVoided \? 0 : race\.wager \* 2\)/);
+    assert.match(engine, /const wagerRefund = bookVoided && Number\.isFinite\(race\.wager\) \? Math\.max\(0, race\.wager\) : 0;/);
+    assert.match(engine, /The stewards void the side book;/);
+    assert.match(engine, /hellhoundHazards/);
+    assert.match(source('src/game/raceEngine.test.ts'), /Stewards|voids the side book|void the side book/);
+    assert.match(doc, /\*\*Wave 41 — The Stewards' Inquiry \(Wave 40 follow-ups closed\)\.\*\*/);
+  },
+
   'arena-crowd-arms': (doc) => {
     const env = source('src/components/scene3d/arenaEnvironment.ts');
     assert.match(env, /crowdArm\.name = 'arena_crowd_arms'/);
@@ -9233,6 +9244,33 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(engine, /export function resolveProvocatio\(/);
     assert.match(source('src/game/types.ts'), /'pending' \| 'appealed' \| 'exiled' \| 'executed' \| 'acquitted'/);
   },
+  'arena-wave43-strains-humiliations': (doc) => {
+    const gear = source('src/game/arenaGear.ts');
+    assert.match(gear, /export const HUMILIATION_FAVOR_BY_MOOD/);
+    assert.match(gear, /export const HUMILIATION_CROWD_ECHO_BY_MOOD/);
+    assert.match(gear, /export function humiliationImperatorFavor/);
+    assert.match(gear, /export function humiliationCrowdEcho/);
+    assert.match(gear, /id: 'cap_and_bells'/);
+    assert.match(gear, /id: 'wooden_rudis'/);
+    assert.match(source('src/game/spectacleGrade.ts'), /humiliationLine: HUMILIATION_LINES\[mood\]/);
+    assert.match(source('src/game/types.ts'), /humiliationLine\?: string/);
+    const settle = source('src/game/strategyEngine.ts');
+    assert.match(settle, /outcome\.spectacleGrade\?\.humiliationFavor \?\? humiliationImperatorFavor\(outcome\.gear, wickedness\)/);
+    assert.match(settle, /outcome\.victory && !outcome\.spectacleGrade/);
+    assert.match(source('src/components/CombatArena3D.tsx'), /data-testid="arena-humiliation-reaction"/);
+    const lab = source('src/game/beastLabEngine.ts');
+    assert.match(lab, /export const EXPERIMENTAL_STRAINS/);
+    assert.match(lab, /export function runBeastExperiment/);
+    assert.match(lab, /export function beastStrainOf/);
+    assert.match(source('src/game/lifeSimEngine.ts'), /export function heirStatVariance/);
+    const rig = source('src/components/scene3d/rigFactory.ts');
+    assert.match(rig, /extra\.name = 'extra_eye'/);
+    assert.match(rig, /tip\.name = 'mandible_tip'/);
+    assert.match(source('src/components/BeastBreeding3D.tsx'), /lab_summoning_sigil/);
+    assert.match(source('src/components/BeastZoo3D.tsx'), /zoo_strain_aura/);
+    assert.match(source('src/game/wave43StrainsAndHumiliations.test.ts'), /Wave 43 experimental strains/);
+    assert.match(doc, /Experimental Strains/);
+  },
   'corridor-ledger': (doc) => {
     const ledger = source('src/game/corridorLedger.ts');
     const engine = source('src/game/strategyEngine.ts');
@@ -9255,6 +9293,28 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(missions, /corridorThreatBonus\(campaign\)/, 'threat assessment reads closures');
     assert.match(save, /corridors: \(value\) => normalizeCorridors\(value\)/, 'save normalizer wired');
     assert.match(doc, /`stepCorridors` runs at the top of `advanceGlobalCycle`/);
+  },
+  'war-table-pair-standing': (doc) => {
+    const ledger = source('src/game/courtLedger.ts');
+    const view = source('src/components/WarTableView.tsx');
+    assert.match(ledger, /export function courtLedgerFor\(campaign: CampaignState, nationId: string\): CourtLedger/);
+    for (const band of ["'admiring'", "'warm'", "'neutral'", "'wary'", "'scornful'"]) {
+      assert.ok(ledger.includes(band), `Court Ledger mood includes ${band}`);
+    }
+    assert.match(view, /import \{ courtLedgerFor \} from '\.\.\/game\/courtLedger';/);
+    assert.match(view, /const courtLedger = courtLedgerFor\(campaign, selectedNation\?\.id \?\? selectedNationId\);/);
+    assert.match(view, /data-testid="war-table-pair-standing"/);
+    assert.match(view, /data-standing=\{courtLedger\.standing\}/);
+    assert.match(view, /data-mood=\{courtLedger\.mood\}/);
+    assert.match(view, /courtLedger\.moodLabel/);
+    assert.match(view, /courtLedger\.casusBelli/);
+    assert.match(view, /courtLedger\.atWarWith/);
+    assert.match(view, /courtLedger\.lastConsequence/);
+    assert.ok(!doc.includes('courtLedgerForNation'), 'arena guide no longer names the superseded selector');
+    assert.ok(!view.includes('courtLedgerForNation'), 'War Table no longer uses the superseded selector');
+    assert.match(doc, /\*\*The Court Ledger on the War Table\.\*\*/);
+    assert.ok(doc.includes('`courtLedgerFor(campaign, nationId)` in `src/game/courtLedger.ts`'));
+    assert.ok(doc.includes('**Admiring** ≥ `35` · **Warm** ≥ `10` · **Neutral** ≥ `−10` · **Wary** ≥ `−35` · **Scornful** below `−35`'));
   },
 };
 

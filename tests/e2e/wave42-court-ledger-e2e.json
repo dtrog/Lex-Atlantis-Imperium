@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-12-20T16:48:24.365Z",
+  "swiftshader": false,
+  "totalDurationMs": 4089,
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-43",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 42: the War Table dossier carries the read-only Court Ledger for the selected nation (standing/mood, casus belli, foreign war, newest touching consequence), swaps when another nation is selected, and a missing pair reads the empty Neutral ledger",
+      "status": "passed",
+      "durationMs": 2749,
+      "error": null
+    }
+  ]
+}

@@ -97,14 +97,16 @@ Pre-fix evidence: `/tmp/rt-sv/pre-fix-probe.ts` printed `pre-fix max tracked key
 
 ## 4. Commands and results
 
+Final gate run at 2026-12-15T19:52–19:53Z (after the concurrent streams settled):
+
 | Command | Exit | Result |
 | :--- | :---: | :--- |
-| `npm run lint` (19:43:14Z) | 1 | **No diagnostics in any SECURITY file.** 4 external diagnostics remain in files owned by the concurrent racing/championship and save streams: `src/game/cursusChampionship.test.ts(305,16): TS2532 Object is possibly 'undefined'` (1) and `src/game/raceEngine.test.ts(1221,37), (1229,37), (1235,38): TS2352` (3). Those files were already dirty/untracked before this task and were not edited here. |
-| `npm test` (19:42Z) | 1 | `tests 1877, pass 1875, fail 2, cancelled 0, skipped 0, todo 0, duration_ms 23515.7`. Both failures are **external** in-flight stream tests: `Cursus Championship: pure calls never mutate their input and resolve is once-only` (`src/game/cursusChampionship.test.ts`, racing lane) and `An old-shape save missing fields, with wrong types and null numbers, loads into a valid defaulted state` (`src/game/saveSystem.test.ts:402`, save lane: `campaign.cursusChampionship must be defined after normalization`). All 16 limiter tests (H1–H15 + clientAddress) passed in the full run. |
-| `npm run build` (19:42:50Z) | 0 | `✓ built in 3.44s`; `dist/assets/index-Ca0MkCtF.css 134.99 kB`, `dist/assets/index-iI4DOHqY.js 2,994.21 kB`; only the pre-existing >500 kB chunk advisory. Client bundle size/hash reflects the other streams' uncommitted changes; no build error in the SECURITY files. |
-| `./node_modules/.bin/tsx --test src/game/httpRateLimit.test.ts src/game/httpRateLimit.server.test.ts` | 0 | `tests 16, pass 16, fail 0, cancelled 0, skipped 0, todo 0, duration_ms 13576.7` (H1–H15 + clientAddress). |
+| `npm run lint` (19:52Z) | **0** | `tsc --noEmit` clean, no diagnostics. Earlier at 19:43:14Z the only diagnostics were external (`src/game/cursusChampionship.test.ts(305,16)` TS2532 ×1 and `src/game/raceEngine.test.ts(1221,37),(1229,37),(1235,38)` TS2352 ×3); the racing lane fixed them at ~19:43:48Z and lint has been green since 19:43:58Z. No diagnostic ever appeared in a SECURITY file. |
+| `npm test` (19:52:56Z) | **0** | `tests 1883, pass 1883, fail 0, cancelled 0, skipped 0, todo 0, duration_ms 19448.7`. All green, including H1–H15 + `clientAddress` and the H12 server-spawn test. (The total exceeds the 1800 SECURITY expectation because the concurrent external lanes added their own tests.) During the task the tree was moving: runs at 19:42–19:51Z showed only **external** failures — `Cursus Championship: pure calls never mutate their input and resolve is once-only` (`src/game/raceEngine.test.ts:1145`, timestamp-derived `raceId` diff) and earlier `An old-shape save...` (`src/game/saveSystem.test.ts:402`, `cursusChampionship must be defined after normalization`). The racing/save lanes fixed both by 19:51:27Z; SECURITY did not edit those files. **All 16 limiter tests passed in every full run.** |
+| `npm run build` (19:52Z) | **0** | `✓ built in 1.31s`; `dist/assets/index-0-73upiG.css 136.45 kB` (gzip 24.57 kB), `dist/assets/index-CfiTFdd9.js 3,047.80 kB` (gzip 860.27 kB); only the pre-existing >500 kB chunk advisory. Bundle size/hash reflects the other streams' uncommitted client changes; no build error in the SECURITY files. (Earlier build at 19:42:50Z also exit 0: `index-Ca0MkCtF.css` 134.99 kB, `index-iI4DOHqY.js` 2,994.21 kB, built in 3.44 s.) |
+| `./node_modules/.bin/tsx --test src/game/httpRateLimit.test.ts src/game/httpRateLimit.server.test.ts` (19:52Z) | **0** | `tests 16, pass 16, fail 0, cancelled 0, skipped 0, todo 0, duration_ms 6420.2` — H1–H15 + `the bucket key is the peer socket address and never a forwarding header`. (Earliest post-fix targeted run at 19:37Z: 16/16, 13.58 s.) Note: the full `npm test` at 19:52:56Z reported 1883 tests because the external streams added tests concurrently; SECURITY added exactly 6 (H10, H11, H12, H13, H14, H15). |
 
-**External dirt / attribution:** the worktree is moving under external uncommitted streams (living-arena/racing/championship, "Lex Intercessionis"). The lint/test diagnostics listed above are in `src/game/raceEngine.test.ts`, `src/game/cursusChampionship.test.ts`, `src/game/saveSystem.test.ts` (driven by modified `src/game/saveSystem.ts`) — none are Iteration-3 files or imports of `httpRateLimit`. They are **external** and not repaired here (out of scope, hot files). At the contract baseline (pristine `668326c`) lint was exit 0 and tests were 1794/1794; the four new limiter test blocks plus H12 raise the expected total by 6 tests (H10, H11, H12, H13, H14, H15) once the external stream settles.
+**External dirt / attribution:** the worktree is moving under external uncommitted streams (living-arena/racing/championship, "Lex Intercessionis"). Mid-task lint/test failures were all in external files (`raceEngine.test.ts`, `cursusChampionship.test.ts`, `saveSystem.test.ts`) and were fixed by those lanes before the final gate run; none was repaired here (out of scope, hot files). At the contract baseline (pristine `668326c`) lint was exit 0 and tests were 1794/1794; SECURITY's four new limiter test blocks plus H12 add exactly 6 tests (H10–H15); the final full-suite total 1883 reflects additional tests from the concurrent external lanes.
 
 **Other invariants checked:** `grep -n "trust proxy" server.ts` → only the comment at `:750`; `grep -n "app\.set(" server.ts` → none; `express.json` still at `:778` after the limiter at `:755`; `grep -n "isLlmRoute(" server.ts` → only `:763`; `LLM_ROUTES.size === 18` (H11/H15); no new dependency or config change; H9 purity check still green (no timers/RNG/express/node:http in `httpRateLimit.ts`).
 
@@ -124,4 +126,52 @@ DOCS should make exactly these two non-review edits after SECURITY is green, kee
 
 - Contract A (SV-F1): implemented as contracted; H10, H11, H12, H15 pass; H1–H9 and clientAddress unchanged/green; server admission block otherwise byte-identical.
 - Contract B (SV-F2): implemented as contracted; H13, H14 pass; H5/H9 green; `size()` never exceeds 512.
-- Gates: targeted limiter suite green; build exit 0; `npm run lint` and `npm test` have only **external** failures in in-flight other-stream files (see §4), no SECURITY-file diagnostic or failing limiter test. Honest attribution: not Iteration-3 work, not fixed here.
+- Gates: **all green** on the final run — `npm run lint` exit 0; `npm test` exit 0 (`tests 1883, pass 1883, fail 0, cancelled 0, skipped 0, todo 0`); `npm run build` exit 0; targeted limiter suite 16/16 (H1–H15 + clientAddress). Mid-task red gates were external in-flight failures in the racing/save lanes, fixed by those lanes before 19:52Z; SECURITY edited only its in-scope files.
+
+---
+
+## 7. Repair round 2 (t14) — absolute-form request targets (review F-1)
+
+**Input:** `review-security-r1.md` F-1 (high, blocking): Express routes an absolute-form request target (`POST http://host/api/chat HTTP/1.1`, RFC 9112 §3.2.2) on its pathname, but `req.originalUrl` keeps the whole URI; `canonicalRoutePath` left the scheme+authority in place (`http:/host/api/chat`), so the request reached the `/api/chat` handler on the **general** bucket (60, not 12) — a bypass of SV-F1's N2 rule. SV-F2 was accepted unchanged.
+**Timestamp:** 2026-12-15T20:13–20:15Z. HEAD at repair start `3717e92` (integration commit; security files clean at start). No commit, no reset.
+
+### Change (in scope: `src/game/httpRateLimit.ts`)
+
+`canonicalRoutePath` (`:111`) now strips an optional absolute-form prefix **before** the existing query/fragment cut:
+
+```ts
+let out = path.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, '');
+```
+
+(case-insensitive scheme `[a-z][a-z0-9+.-]*` + `://` + authority `[^/?#]*`). The existing steps then run unchanged: cut at first `?`/`#`, `.toLowerCase()`, collapse runs of `/`, strip trailing `/` keeping `'/'`, no percent-decode, no dot-segment resolution. A stripped remainder that is empty or starts with `?`/`#` canonicalises to `''` and stays general. Origin-form behaviour (H10/H11 origin rows) is unchanged. Doc comment on `canonicalRoutePath` updated. The module stays pure (no timers/RNG/express; H9 green). `server.ts` was **not changed** in this repair (still `isLlmRoute(req.originalUrl || req.url || '')` at `:763`); no `strict routing`/`case sensitive routing` flags were enabled (N6 holds); `trust proxy` still only in the comment at `:750`.
+
+Final SHA-256: `src/game/httpRateLimit.ts ffcf31fa40a0e2a78f65aae88686c5deb327c8529b45f9a6c7e307e09dcfa72f`; `src/game/httpRateLimit.test.ts b975cfaff1fcb5af2ebf128d7a9db89275fe82960496cccf104248dcdac20612`; `src/game/httpRateLimit.server.test.ts b73c0d2971bf8f54f238adf47123652773e199921148c23f96954ecc3fb15e4b`; `server.ts` unchanged `223febbe979250c620920f04fb55b8dd7ae5939b567df1e1060791da8306eb7b`.
+
+### Regression tests added (fail before the fix)
+
+- **H10** (`src/game/httpRateLimit.test.ts:205-214`, added to the existing H10 test):
+  `canonicalRoutePath('http://host/api/chat') === '/api/chat'`; `canonicalRoutePath('HTTP://host/API/CHAT/?x=1') === '/api/chat'`; `http://host/api/docs → '/api/docs'`; `https://user:pass@host:8443/api/chat?x=1#frag → '/api/chat'`; `http://host/api//chat → '/api/chat'`; `http://host → ''`; `http://host?x=1 → ''`.
+- **H11** (`:246-254`, added to the existing H11 test): `isLlmRoute('http://host/api/chat') === true`; `isLlmRoute('HTTP://host/API/CHAT/?x=1') === true`; `http://host/api/audience/ === true`; `http://host/api/docs === false`; `https://host/api/llm-config === false`; `http://host/api/chat/extra === false`; `http://host === false`.
+- **H16** — `H16: absolute-form request targets are charged the LLM tier and reach the chat handler` in `src/game/httpRateLimit.server.test.ts` (`:181`). Boots the real server on `PORT=0` loopback and sends raw HTTP/1.1 over a `node:net` TCP socket (`rawHttpRequest`, `:86`) — `fetch` cannot send an absolute-form request target. Asserts `POST http://127.0.0.1:<port>/api/chat` and `POST HTTP://127.0.0.1:<port>/API/CHAT/?x=1` with body `{}` → status **400**, JSON `{"error":"Message text is required."}`, `RateLimit-Limit: **12**` (spend-free: handler rejects `{}` before provider-config check/provider call; never sends a non-empty `message`), and `GET http://127.0.0.1:<port>/api/docs` / `/api/llm-config` → status **200**, `RateLimit-Limit: **60**`. 2 LLM-bucket and 2 general-bucket takes on a fresh process.
+
+### Pre-fix failure captured (before the one-line change)
+
+- Pure: `✖ H10 … actual: 'http:/host/api/chat', expected: '/api/chat'`; `✖ H11 … actual: false, expected: true` → `tests 15, pass 13, fail 2`.
+- Server H16: `✖ H16: absolute-form request targets are charged the LLM tier and reach the chat handler … RateLimit-Limit for POST http://127.0.0.1:50201/api/chat — actual: '60', expected: '12'` → `tests 1, pass 0, fail 1`.
+
+### Post-fix commands (2026-12-15T20:14Z)
+
+| Command | Exit | Result |
+| :--- | :---: | :--- |
+| `./node_modules/.bin/tsx --test src/game/httpRateLimit.test.ts src/game/httpRateLimit.server.test.ts` | 0 | `tests 17, pass 17, fail 0, cancelled 0, skipped 0, todo 0, duration_ms 10004.0` — H1–H15 + **H16** + `clientAddress`. |
+| `npm run lint` | 0 | `tsc --noEmit` clean. |
+| `npm test` | 0 | `tests 1892, pass 1892, fail 0, cancelled 0, skipped 0, todo 0, duration_ms 14663.9`. |
+| `npm run build` | 0 | `✓ built in 1.79s`; `dist/assets/index-0-73upiG.css 136.45 kB`, `dist/assets/index-fc5fF3bp.js 3,048.25 kB`; only the >500 kB advisory. |
+
+### Contract amendment requested
+
+The binding text of `docs/reviews/improvement-sprint-3/02-iteration-contracts.md` §1.3 rules 1–6 still describes only origin-form input. **Architect/captain** should amend §1.3 step 2 to add: "Before cutting query/fragment, strip an optional absolute-form prefix `^[a-z][a-z0-9+.-]*://[^/?#]*` (case-insensitive): Node accepts RFC 9112 absolute-form request targets, Express routes on the pathname, and `req.originalUrl` retains the absolute URI." (SECURITY does not edit the contract/other owners' files.)
+
+### Files touched by repair round 2
+
+`src/game/httpRateLimit.ts`, `src/game/httpRateLimit.test.ts`, `src/game/httpRateLimit.server.test.ts`, `docs/reviews/improvement-sprint-3/impl-security.md` (this section appended). `server.ts` untouched. No commits/resets; no docs/parity/component/e2e edits. SV-F2 unchanged and green (H13/H14/H5/H9).

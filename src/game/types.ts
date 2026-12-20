@@ -617,7 +617,9 @@ export type ArenaWeaponId =
   | 'pram_of_the_fallen'
   | 'shock_collar'
   | 'thorn_crown'
-  | 'gilded_manacles';
+  | 'gilded_manacles'
+  | 'cap_and_bells'
+  | 'wooden_rudis';
 
 export type ArenaHumiliationGearId =
   | 'pacifier_scepter'
@@ -625,7 +627,9 @@ export type ArenaHumiliationGearId =
   | 'pram_of_the_fallen'
   | 'shock_collar'
   | 'thorn_crown'
-  | 'gilded_manacles';
+  | 'gilded_manacles'
+  | 'cap_and_bells'
+  | 'wooden_rudis';
 
 export interface ArenaWeaponDef {
   id: ArenaWeaponId;
@@ -852,6 +856,16 @@ export interface RaceEntrant {
     hasHorns?: boolean;
     emissiveColor?: number;
     emissiveIntensity?: number;
+    strainId?: string;
+    strainName?: string;
+    hornCount?: number;
+    extraEyes?: number;
+    spikes?: boolean;
+    tusks?: boolean;
+    bonePlates?: boolean;
+    mandibles?: boolean;
+    asymmetry?: number;
+    hornColor?: number;
   };
   entrantNote: string;
   /** False once the racer is decapitated, familicided or dragged down. */
@@ -1466,6 +1480,12 @@ export interface SpectacleGrade {
   verdict: BoutCrowdVerdictId;
   verdictLine: string;
   imperatorLine: string;
+  /** Wave 43 — the throne's reaction to humiliation rigs on the card (absent when none were fielded). */
+  humiliationLine?: string;
+  /** Throne-favour delta for the fielded humiliation rigs (settled into `imperatorArenaFavor`). */
+  humiliationFavor?: number;
+  /** Extra victory crowd fervor from humiliating the sand (already included in `fervorDelta`). */
+  humiliationEcho?: number;
   crowd: BoutCrowd;
 }
 
@@ -2312,6 +2332,16 @@ export interface CombatUnit {
     hasHorns?: boolean;
     emissiveColor?: number;
     emissiveIntensity?: number;
+    strainId?: string;
+    strainName?: string;
+    hornCount?: number;
+    extraEyes?: number;
+    spikes?: boolean;
+    tusks?: boolean;
+    bonePlates?: boolean;
+    mandibles?: boolean;
+    asymmetry?: number;
+    hornColor?: number;
   };
   x: number;
   y: number;

@@ -89,8 +89,8 @@ test('beast rigs also receive the prop mesh', () => {
   assert.ok(rig.root.getObjectByName('arena_gear_rubber_chicken'));
 });
 
-test('all fourteen arena weapons are either props or weapon-kind overrides', () => {
-  assert.equal(ARENA_WEAPONS.length, 14);
+test('all sixteen arena weapons are either props or weapon-kind overrides', () => {
+  assert.equal(ARENA_WEAPONS.length, 16);
   const props = new Set<string>(ARENA_GEAR_PROP_IDS);
   const weaponOnly = new Set(['gladius', 'falx', 'beast_goad']);
   for (const weapon of ARENA_WEAPONS) {

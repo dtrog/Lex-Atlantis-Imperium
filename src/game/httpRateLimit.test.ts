@@ -202,6 +202,16 @@ test('H10: canonicalRoutePath folds case, trailing slashes, duplicate slashes, q
   assert.equal(canonicalRoutePath('/api/chat/extra'), '/api/chat/extra');
   assert.equal(canonicalRoutePath('/'), '/');
   assert.equal(canonicalRoutePath(''), '');
+  // Absolute-form request targets (RFC 9112 §3.2.2): Express routes on the
+  // pathname while `req.originalUrl` keeps the whole URI, so the classifier
+  // must drop the optional scheme+authority before the query/fragment cut.
+  assert.equal(canonicalRoutePath('http://host/api/chat'), '/api/chat');
+  assert.equal(canonicalRoutePath('HTTP://host/API/CHAT/?x=1'), '/api/chat');
+  assert.equal(canonicalRoutePath('http://host/api/docs'), '/api/docs');
+  assert.equal(canonicalRoutePath('https://user:pass@host:8443/api/chat?x=1#frag'), '/api/chat');
+  assert.equal(canonicalRoutePath('http://host/api//chat'), '/api/chat');
+  assert.equal(canonicalRoutePath('http://host'), '');
+  assert.equal(canonicalRoutePath('http://host?x=1'), '');
 });
 
 test('H11: isLlmRoute matches every alias of the 18 paid routes and keeps general routes general', () => {
@@ -233,6 +243,15 @@ test('H11: isLlmRoute matches every alias of the 18 paid routes and keeps genera
   assert.equal(isLlmRoute('/api'), false);
   assert.equal(isLlmRoute('/api/'), false);
   assert.equal(isLlmRoute('/apichat'), false);
+  // Absolute-form request targets: the same routes, never the general bucket
+  // for a paid handler; absolute-form general routes stay general.
+  assert.equal(isLlmRoute('http://host/api/chat'), true);
+  assert.equal(isLlmRoute('HTTP://host/API/CHAT/?x=1'), true);
+  assert.equal(isLlmRoute('http://host/api/audience/'), true);
+  assert.equal(isLlmRoute('http://host/api/docs'), false);
+  assert.equal(isLlmRoute('https://host/api/llm-config'), false);
+  assert.equal(isLlmRoute('http://host/api/chat/extra'), false);
+  assert.equal(isLlmRoute('http://host'), false);
   assert.equal(LLM_ROUTES.size, 18);
 });
 

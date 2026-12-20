@@ -196,6 +196,41 @@ function addCaestus(group: THREE.Object3D, s: number): void {
   addMesh(group, new THREE.TorusGeometry(0.062 * s, 0.018 * s, 6, 14), bronze, [0, 0.1 * s, 0], [Math.PI / 2, 0, 0]);
 }
 
+function addCapAndBells(group: THREE.Object3D, s: number): void {
+  const motleyA = material(0x7a2a8c, { rough: 0.7, metal: 0.05 });
+  const motleyB = material(0xd9a441, { rough: 0.6, metal: 0.1 });
+  const brass = material(GOLD_BRIGHT, { metal: 0.85, rough: 0.22, emissive: 0xb07a1a, glow: 0.25 });
+  // Soft motley hood fitted over the cranium with two flopping points.
+  const hood = addMesh(group, new THREE.SphereGeometry(0.175 * s, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), motleyA, [0, 0.19 * s, 0.02 * s]);
+  hood.scale.set(1.0, 0.95, 1.02);
+  addMesh(group, new THREE.TorusGeometry(0.165 * s, 0.024 * s, 8, 20), motleyB, [0, 0.15 * s, 0.02 * s], [Math.PI / 2, 0, 0]);
+  for (const side of [-1, 1] as const) {
+    const point = addMesh(group, new THREE.ConeGeometry(0.055 * s, 0.24 * s, 8), side < 0 ? motleyA : motleyB, [side * 0.15 * s, 0.28 * s, -0.02 * s], [0.1, 0, side * -0.72]);
+    point.scale.z = 0.86;
+    addMesh(group, new THREE.SphereGeometry(0.034 * s, 8, 8), brass, [side * 0.245 * s, 0.185 * s, 0.0]);
+  }
+  for (const x of [-0.11 * s, 0.11 * s, 0]) {
+    addMesh(group, new THREE.SphereGeometry(0.025 * s, 8, 8), brass, [x, 0.165 * s, 0.155 * s]);
+  }
+}
+
+function addWoodenRudis(group: THREE.Object3D, s: number): void {
+  const wood = material(0x9a6a3a, { rough: 0.82, metal: 0.02 });
+  const woodDark = material(0x5e3d20, { rough: 0.85, metal: 0.02 });
+  const leather = material(0x3a2a1e, { rough: 0.9, metal: 0.02 });
+  // Carved training blade: blunt rounded tip, crossguard, wrapped grip.
+  const blade = addMesh(group, new THREE.BoxGeometry(0.075 * s, 0.5 * s, 0.026 * s), wood, [0, 0.33 * s, 0]);
+  blade.rotation.z = 0.02;
+  addMesh(group, new THREE.SphereGeometry(0.04 * s, 8, 8), wood, [0, 0.585 * s, 0]);
+  addMesh(group, new THREE.BoxGeometry(0.19 * s, 0.035 * s, 0.045 * s), woodDark, [0, 0.075 * s, 0]);
+  addMesh(group, new THREE.CylinderGeometry(0.024 * s, 0.027 * s, 0.16 * s, 8), leather, [0, -0.02 * s, 0]);
+  addMesh(group, new THREE.SphereGeometry(0.036 * s, 8, 8), woodDark, [0, -0.105 * s, 0]);
+  // Tally notches painted down the flat.
+  for (let i = 0; i < 3; i += 1) {
+    addMesh(group, new THREE.BoxGeometry(0.045 * s, 0.012 * s, 0.03 * s), woodDark, [0, (0.2 + i * 0.1) * s, 0]);
+  }
+}
+
 /**
  * Attach the visible prop(s) for a piece of arena gear to a built rig. Returns
  * true when something was added (or was already present). Weapon-shaped gear
@@ -212,8 +247,8 @@ export function attachArenaGear(rig: ArticulatedActorRig, weapon: ArenaWeaponDef
   group.name = name;
   group.userData.gearId = weapon.id;
 
-  const handAnchored = ['rubber_chicken', 'pacifier_scepter', 'caestus', 'gilded_manacles'];
-  const headAnchored = ['laurel_dominator', 'thorn_crown'];
+  const handAnchored = ['rubber_chicken', 'pacifier_scepter', 'caestus', 'gilded_manacles', 'wooden_rudis'];
+  const headAnchored = ['laurel_dominator', 'thorn_crown', 'cap_and_bells'];
   const torsoAnchored = ['shock_collar', 'man_dress', 'diaper_of_shame', 'trident_net'];
   let parent: THREE.Object3D = rig.parts.rightArm;
   let position: [number, number, number] = [0, -0.36 * s, 0.06 * s];
@@ -270,6 +305,12 @@ export function attachArenaGear(rig: ArticulatedActorRig, weapon: ArenaWeaponDef
     case 'caestus':
       addCaestus(group, s);
       break;
+    case 'cap_and_bells':
+      addCapAndBells(group, s);
+      break;
+    case 'wooden_rudis':
+      addWoodenRudis(group, s);
+      break;
     case 'trident_net':
       addNet(group, s);
       position = [0.26 * s, 0.55 * s, 0.02 * s];
@@ -309,4 +350,6 @@ export const ARENA_GEAR_PROP_IDS: ReadonlyArray<ArenaWeaponId> = [
   'laurel_dominator',
   'caestus',
   'trident_net',
+  'cap_and_bells',
+  'wooden_rudis',
 ];

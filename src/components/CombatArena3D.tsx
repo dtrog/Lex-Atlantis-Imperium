@@ -698,6 +698,14 @@ function buildCombatUnitRig(
       scale: colors?.scale ?? 1.0,
       hasMane: colors?.hasMane,
       hasHorns: colors?.hasHorns,
+      hornCount: colors?.hornCount,
+      extraEyes: colors?.extraEyes,
+      spikes: colors?.spikes,
+      tusks: colors?.tusks,
+      bonePlates: colors?.bonePlates,
+      mandibles: colors?.mandibles,
+      asymmetry: colors?.asymmetry,
+      hornColor: colors?.hornColor,
       emissiveColor: colors?.emissiveColor,
       emissiveIntensity: colors?.emissiveIntensity,
       castShadow,
@@ -2332,6 +2340,22 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       tableau?.stadium.triggerLaurelShower?.();
       // The crowd's own ovation: one full ola lap rolls round the cavea.
       tableau?.stadium.triggerCrowdWave?.();
+    }
+    // The winners' salute — every surviving humanoid on the winning side raises
+    // its weapon arm once with the 'salute' clip (2.4 s, then back to idle). It
+    // runs whichever camera is showing; beasts keep their own idle.
+    if (tableau) {
+      const winnerSide = victoryDecided ? 'player' : 'enemy';
+      for (const actor of tableau.actors.values()) {
+        if (actor.defeatedAt || actor.isBeast) continue;
+        if (actor.rig.root.userData.faction !== winnerSide) continue;
+        actor.ctrl.setState('attack', {
+          variant: 'salute',
+          duration: 2400,
+          returnTo: 'idle',
+          forceRestart: true,
+        });
+      }
     }
     // The Victory / Defeat Tableau — the Action director pulls back from the
     // last finisher close-up to a wide shot of the side that won the sand
@@ -5045,6 +5069,17 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     </span>
                   </div>
                   <div className="font-mono-num text-[10px] text-[#D4A44A]">{grade.imperatorLine}</div>
+                  {grade.humiliationLine && (
+                    <div
+                      data-testid="arena-humiliation-reaction"
+                      className="font-mono-num text-[10px] text-[#F08E8E]"
+                    >
+                      {grade.humiliationLine}
+                      {grade.humiliationFavor
+                        ? ` Throne favour ${grade.humiliationFavor > 0 ? '+' : ''}${grade.humiliationFavor}.`
+                        : ''}
+                    </div>
+                  )}
                   {spectacleResultLine && (
                     <div className="font-mono-num text-[10px] text-[#C6BAA6]">{spectacleResultLine}</div>
                   )}

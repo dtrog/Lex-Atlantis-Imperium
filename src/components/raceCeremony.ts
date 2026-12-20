@@ -25,6 +25,8 @@ export interface CursusCeremony {
   slotX: (rank: 1 | 2 | 3) => number;
   slotY: (rank: 1 | 2 | 3) => number;
   show: (outcome: CursusCeremonyOutcome, opts?: { posthumous?: boolean; championColour?: number }) => void;
+  /** Show the 3D champion nameplate above the podium; hidden on low fidelity (the DOM strip carries it). */
+  showNameplate: (name: string, sub: string, colour?: number) => void;
   triggerWheel: () => void;
   triggerPetals: (seed?: number) => void;
   update: (dt: number, elapsed: number) => void;
@@ -52,6 +54,39 @@ export function buildCursusCeremony(scene: THREE.Scene, opts: CursusCeremonyOpti
   const root = new THREE.Group();
   root.name = 'cursus_ceremony';
   scene.add(root);
+
+  // 3D champion nameplate sprite (P1 art polish). Built lazily; skipped on low fidelity.
+  let nameplate: THREE.Sprite | null = null;
+  let nameplateMat: THREE.SpriteMaterial | null = null;
+  const drawNameplateTexture = (name: string, sub: string, colour?: number): THREE.CanvasTexture | null => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 80;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const accent = typeof colour === 'number' && Number.isFinite(colour) ? '#' + (colour & 0xffffff).toString(16).padStart(6, '0') : '#d4a44a';
+    ctx.fillStyle = 'rgba(10, 8, 12, 0.92)';
+    ctx.beginPath();
+    ctx.roundRect(2, 2, 252, 76, 9);
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = accent;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f5dba0';
+    ctx.font = 'bold 14px serif';
+    ctx.fillText('CURSUS CHAMPION', 128, 23);
+    ctx.fillStyle = '#fff1d6';
+    ctx.font = 'bold 24px serif';
+    ctx.fillText(name.slice(0, 24), 128, 48);
+    ctx.fillStyle = '#e6c7f5';
+    ctx.font = 'italic 12px serif';
+    ctx.fillText(sub.slice(0, 46), 128, 67);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 1;
+    return texture;
+  };
 
   // Podium: three stone steps + gold caps + a house-colour ribbon on the top step.
   const podium = new THREE.Group();
@@ -223,6 +258,7 @@ export function buildCursusCeremony(scene: THREE.Scene, opts: CursusCeremonyOpti
     showOpts: { posthumous?: boolean; championColour?: number } = {}
   ) => {
     const finalChampion = outcome === 'house' || outcome === 'rival';
+    if (nameplate) nameplate.visible = false;
     podium.visible = finalChampion;
     wheel.visible = finalChampion;
     wheelRevealAt = -1;
@@ -246,6 +282,33 @@ export function buildCursusCeremony(scene: THREE.Scene, opts: CursusCeremonyOpti
       petalsActive = false;
       petals.visible = false;
     }
+  };
+
+  const showNameplate = (name: string, sub: string, colour?: number) => {
+    if (lowFidelity) {
+      if (nameplate) nameplate.visible = false;
+      return;
+    }
+    if (!nameplate) {
+      nameplateMat = new THREE.SpriteMaterial({
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      });
+      nameplate = new THREE.Sprite(nameplateMat);
+      nameplate.name = 'cursus_champion_nameplate';
+      nameplate.position.set(podiumX, 4.55, 0);
+      nameplate.scale.set(3.4, 1.06, 1);
+      nameplate.renderOrder = 15;
+      root.add(nameplate);
+    }
+    const texture = drawNameplateTexture(name, sub, colour);
+    if (!texture || !nameplateMat || !nameplate) return;
+    const old = nameplateMat.map;
+    nameplateMat.map = texture;
+    nameplateMat.needsUpdate = true;
+    nameplate.visible = true;
+    old?.dispose();
   };
 
   const triggerWheel = () => {
@@ -309,6 +372,15 @@ export function buildCursusCeremony(scene: THREE.Scene, opts: CursusCeremonyOpti
         mat.dispose();
       }
     });
+    if (nameplateMat) {
+      nameplateMat.map?.dispose();
+      nameplateMat.dispose();
+      nameplateMat = null;
+    }
+    if (nameplate) {
+      root.remove(nameplate);
+      nameplate = null;
+    }
     if (petals.instanceColor) petals.instanceColor = null;
     const parent = root.parent;
     if (parent) parent.remove(root);
@@ -321,6 +393,7 @@ export function buildCursusCeremony(scene: THREE.Scene, opts: CursusCeremonyOpti
     slotX: (rank) => (rank === 1 ? podiumX : rank === 2 ? podiumX - 2.35 : podiumX + 2.35),
     slotY: (rank) => (rank === 1 ? 0.9 : rank === 2 ? 0.58 : 0.32),
     show,
+    showNameplate,
     triggerWheel,
     triggerPetals,
     update,

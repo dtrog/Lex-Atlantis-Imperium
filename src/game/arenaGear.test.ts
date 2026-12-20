@@ -125,6 +125,8 @@ test('the armory roster matches the documented gear table (docs/arena-breeding-g
     shock_collar: { cost: 100, attack: 3, spectacle: 12 },
     thorn_crown: { cost: 120, attack: 2, spectacle: 14 },
     gilded_manacles: { cost: 110, attack: 1, spectacle: 16 },
+    cap_and_bells: { cost: 55, attack: 0, spectacle: 15 },
+    wooden_rudis: { cost: 50, attack: 1, spectacle: 18 },
   };
   const byId = Object.fromEntries(ARENA_WEAPONS.map((w) => [w.id, w]));
   assert.deepEqual(Object.keys(byId).sort(), Object.keys(expected).sort(), 'armory holds exactly the documented weapons');

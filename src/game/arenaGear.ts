@@ -8,6 +8,7 @@ import type {
 } from './types';
 import { HYBRID_MUTATIONS } from './beastLabEngine';
 import { getArenaCircuitRank } from './arenaCircuitEngine';
+import { getImperatorMood, type ImperatorMood } from './imperatorTemperament';
 
 export const ARENA_WEAPONS: ArenaWeaponDef[] = [
   {
@@ -163,6 +164,30 @@ export const ARENA_WEAPONS: ArenaWeaponDef[] = [
     infamyBonus: 4,
     description: 'Gold-plated shackles that chime with every step. Freedom as jewellery; the chain is still a chain.',
     lore: 'A patrician\'s cruelty: prettier chains for a public humiliation.',
+  },
+  {
+    id: 'cap_and_bells',
+    name: 'Motley Cap & Bells',
+    costDinarii: 55,
+    attackBonus: 0,
+    spectacleBonus: 15,
+    comical: true,
+    humiliation: true,
+    infamyBonus: 3,
+    description: 'A jester\'s motley hood strung with brass bells that ring with every flinch. The mob knows the part before the first blow.',
+    lore: 'A cheap, ringing humiliation. The crowd laughs before the fighter has drawn breath.',
+  },
+  {
+    id: 'wooden_rudis',
+    name: 'Wooden Rudis of Mockery',
+    costDinarii: 50,
+    attackBonus: 1,
+    spectacleBonus: 18,
+    comical: true,
+    humiliation: true,
+    infamyBonus: 4,
+    description: 'A carved wooden training sword presented with mock ceremony — the gladiator\'s freedom-symbol turned into a gag.',
+    lore: 'The rudis frees a veteran; this one only frees the crowd to laugh at him.',
   },
 ];
 
@@ -405,7 +430,64 @@ export const ARENA_GEAR_WEAPON_KIND: Record<ArenaWeaponId, ArenaGearWeaponKind |
   shock_collar: null,
   thorn_crown: null,
   gilded_manacles: null,
+  cap_and_bells: null,
+  wooden_rudis: null,
 };
+
+// ---------------------------------------------------------------------------
+// Wave 43 — Humiliations that please the crowd and the Imperator
+// ---------------------------------------------------------------------------
+
+/** Throne favour per fielded humiliation rig, by the Imperator's temperament. */
+export const HUMILIATION_FAVOR_BY_MOOD: Record<ImperatorMood, number> = {
+  benevolent: -1,
+  pragmatic: 1,
+  sadistic: 3,
+};
+
+/** Extra opening-fervor echo on a victory for humiliating the sand, by mood. */
+export const HUMILIATION_CROWD_ECHO_BY_MOOD: Record<ImperatorMood, number> = {
+  benevolent: 0,
+  pragmatic: 1,
+  sadistic: 2,
+};
+
+type HumiliationCarrier = { humiliation?: boolean | number } | undefined;
+
+const clampMoodRigs = (gear: HumiliationCarrier): number => {
+  const raw = gear?.humiliation;
+  const count = raw === true ? 1 : Number.isFinite(raw) ? Number(raw) : 0;
+  return Math.max(0, Math.min(3, Math.floor(count)));
+};
+
+/**
+ * How much the settled card's humiliation rigs move `imperatorArenaFavor`
+ * (clamped by the caller to −100..200): up to three rigs count; a benevolent
+ * throne is disgusted (−1 each), a pragmatist tolerates the gate (+1 each),
+ * a sadist delights in it (+3 each). No rigs, no change.
+ */
+export function humiliationImperatorFavor(
+  gear: HumiliationCarrier,
+  wickedness: number
+): number {
+  const rigs = clampMoodRigs(gear);
+  if (rigs <= 0) return 0;
+  return HUMILIATION_FAVOR_BY_MOOD[getImperatorMood(wickedness)] * rigs;
+}
+
+/**
+ * Extra crowd fervor on a victory whose card fielded humiliation rigs:
+ * `min(6, rigs × 2) + mood echo` — the mob always loves a public shaming, and
+ * a sadistic throne's delight stokes the tiers a little further.
+ */
+export function humiliationCrowdEcho(
+  gear: HumiliationCarrier,
+  wickedness: number
+): number {
+  const rigs = clampMoodRigs(gear);
+  if (rigs <= 0) return 0;
+  return Math.min(6, rigs * 2) + HUMILIATION_CROWD_ECHO_BY_MOOD[getImperatorMood(wickedness)];
+}
 
 export function arenaGearWeaponKind(weaponId: ArenaWeaponId): ArenaGearWeaponKind | null {
   return ARENA_GEAR_WEAPON_KIND[weaponId] ?? null;

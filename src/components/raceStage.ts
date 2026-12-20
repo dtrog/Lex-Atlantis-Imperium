@@ -7,6 +7,7 @@ import {
 } from './scene3d';
 import type { RaceConditionId } from '../game/types';
 import { CURSUS_ROUNDS } from '../game/cursusChampionship';
+import { crowdFlashIntensity } from './scene3d/arenaEnvironment';
 
 /**
  * The straight track of the Ludi Cursus: five lanes of sand, gold rails, a
@@ -402,6 +403,37 @@ export function buildRaceStage(scene: THREE.Scene, opts: RaceStageOptions = {}):
   if (crowdArms.instanceColor) crowdArms.instanceColor.needsUpdate = true;
   root.add(crowd, crowdHeads, crowdArms);
 
+  // P2 — camera flashes in the stands: a single Points draw call, skipped for
+  // reduced motion and thinned to 8 specks on low-fidelity software WebGL.
+  let crowdFlashGeo: THREE.BufferGeometry | null = null;
+  let crowdFlashMat: THREE.PointsMaterial | null = null;
+  let crowdFlashes: THREE.Points | null = null;
+  if (!reducedMotion) {
+    const flashCount = lowFidelity ? 8 : 18;
+    const flashPositions = new Float32Array(flashCount * 3);
+    for (let i = 0; i < flashCount; i += 1) {
+      const pick = bases[Math.min(bases.length - 1, Math.floor(((i + 0.5) / flashCount) * bases.length))];
+      flashPositions[i * 3] = pick.x;
+      flashPositions[i * 3 + 1] = pick.y + 0.95;
+      flashPositions[i * 3 + 2] = pick.z;
+    }
+    crowdFlashGeo = new THREE.BufferGeometry();
+    crowdFlashGeo.setAttribute('position', new THREE.BufferAttribute(flashPositions, 3));
+    crowdFlashMat = new THREE.PointsMaterial({
+      color: 0xfff1c4,
+      size: 0.22,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      sizeAttenuation: true,
+    });
+    crowdFlashes = new THREE.Points(crowdFlashGeo, crowdFlashMat);
+    crowdFlashes.name = 'race_crowd_flashes';
+    crowdFlashes.frustumCulled = false;
+    root.add(crowdFlashes);
+  }
+
   // Imperator's box on the far side.
   const imperial = new THREE.Group();
   const platform = new THREE.Mesh(
@@ -572,6 +604,10 @@ export function buildRaceStage(scene: THREE.Scene, opts: RaceStageOptions = {}):
     crowd.instanceMatrix.needsUpdate = true;
     crowdHeads.instanceMatrix.needsUpdate = true;
     crowdArms.instanceMatrix.needsUpdate = true;
+    if (crowdFlashMat) {
+      const flash = crowdFlashIntensity(elapsed * (0.9 + 1.4 * energy) + 0.37, energy, reducedMotion);
+      crowdFlashMat.opacity = flash * (lowFidelity ? 0.7 : 1);
+    }
     for (let i = 0; i < torchLights.length; i += 1) {
       torchLights[i].intensity = torchBase + Math.sin(elapsed * 10 + i * 1.7) * (torchBase * 0.23);
     }
@@ -596,6 +632,8 @@ export function buildRaceStage(scene: THREE.Scene, opts: RaceStageOptions = {}):
       }
     });
     dust.dispose();
+    crowdFlashGeo?.dispose();
+    crowdFlashMat?.dispose();
     const parent = root.parent;
     if (parent) parent.remove(root);
   };

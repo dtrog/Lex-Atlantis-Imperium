@@ -18,6 +18,22 @@ export interface BeastColors {
   furColor: number;
   bardingColor: number;
   eyeColor: number;
+  scale?: number;
+  hasMane?: boolean;
+  hasHorns?: boolean;
+  emissiveColor?: number;
+  emissiveIntensity?: number;
+  strainId?: string;
+  strainName?: string;
+  hornCount?: number;
+  extraEyes?: number;
+  spikes?: boolean;
+  tusks?: boolean;
+  bonePlates?: boolean;
+  mandibles?: boolean;
+  asymmetry?: number;
+  hornColor?: number;
+  maneColor?: number;
 }
 
 export interface BeastBreeding3DProps {
@@ -74,6 +90,10 @@ export const BeastBreeding3D: React.FC<BeastBreeding3DProps> = ({
     const labGlow = new THREE.PointLight(mode === 'crossbreed' ? 0xb44bff : 0x3ee8d2, 2.2, 18, 1.6);
     labGlow.position.set(0, 2.4, 0);
     scene.add(labGlow);
+    // Wave 43 — rim light and a pulsing summoning sigil give the vats depth.
+    const labRim = new THREE.DirectionalLight(mode === 'crossbreed' ? 0xff6bd6 : 0x7cffe3, 1.35);
+    labRim.position.set(-7, 5, -8);
+    scene.add(labRim);
 
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(11, 56),
@@ -83,39 +103,84 @@ export const BeastBreeding3D: React.FC<BeastBreeding3DProps> = ({
     enableFloorShadows(floor);
     scene.add(floor);
 
+    const sigilColor = mode === 'crossbreed' ? 0xb44bff : 0x3ee8d2;
+    const sigilMat = new THREE.MeshStandardMaterial({
+      color: sigilColor,
+      emissive: sigilColor,
+      emissiveIntensity: 1.4,
+      transparent: true,
+      opacity: 0.55,
+      roughness: 0.3,
+    });
+    const sigil = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.07, 8, 48), sigilMat);
+    sigil.name = 'lab_summoning_sigil';
+    sigil.rotation.x = -Math.PI / 2;
+    sigil.position.set(0, 0.04, 0.4);
+    scene.add(sigil);
+    const sigilInner = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.32, 36), sigilMat);
+    sigilInner.name = 'lab_summoning_sigil_inner';
+    sigilInner.rotation.x = -Math.PI / 2;
+    sigilInner.position.set(0, 0.05, 0.4);
+    scene.add(sigilInner);
+
     // Aether vats (glowing cylinders) around the pen.
+    const vatColor = mode === 'crossbreed' ? 0x7a2ea0 : 0x1f6f66;
+    const vatEmissive = mode === 'crossbreed' ? 0x9a3ad0 : 0x2fa89a;
     const vatMat = new THREE.MeshStandardMaterial({
-      color: mode === 'crossbreed' ? 0x7a2ea0 : 0x1f6f66,
-      emissive: mode === 'crossbreed' ? 0x9a3ad0 : 0x2fa89a,
+      color: vatColor,
+      emissive: vatEmissive,
       emissiveIntensity: 0.9,
       transparent: true,
       opacity: 0.5,
       roughness: 0.2,
     });
+    const vatCoreMat = new THREE.MeshBasicMaterial({
+      color: vatEmissive,
+      transparent: true,
+      opacity: 0.75,
+    });
+    const vatRingMat = new THREE.MeshStandardMaterial({
+      color: 0x2a2434,
+      emissive: vatEmissive,
+      emissiveIntensity: 0.8,
+      metalness: 0.7,
+      roughness: 0.35,
+    });
     for (const [vx, vz] of [[-6, -2], [6, -2], [-5, 3], [5, 3]] as const) {
       const vat = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 2.2, 16), vatMat);
       vat.position.set(vx, 1.1, vz);
       scene.add(vat);
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.5, 10), vatCoreMat);
+      core.name = 'lab_vat_core';
+      core.position.set(vx, 1.15, vz);
+      scene.add(core);
+      const cap = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.08, 8, 20), vatRingMat);
+      cap.name = 'lab_vat_ring';
+      cap.rotation.x = -Math.PI / 2;
+      cap.position.set(vx, 2.2, vz);
+      scene.add(cap);
+      const base = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.09, 8, 20), vatRingMat);
+      base.rotation.x = -Math.PI / 2;
+      base.position.set(vx, 0.08, vz);
+      scene.add(base);
     }
 
     const vfx = new CombatVfxManager(scene);
 
-    const rigA = buildArticulatedBeast({ furColor: parentAColors.furColor, bardingColor: parentAColors.bardingColor, eyeColor: parentAColors.eyeColor });
+    const rigA = buildArticulatedBeast({ ...parentAColors, scale: 1.0 });
     rigA.root.position.set(-3.4, 0, 0.4);
     rigA.root.rotation.y = Math.PI / 2.4;
     scene.add(rigA.root);
     const ctrlA: ActorAnimController = createActorAnimController(rigA, { phaseOffset: 0.1 });
 
-    const rigB = buildArticulatedBeast({ furColor: parentBColors.furColor, bardingColor: parentBColors.bardingColor, eyeColor: parentBColors.eyeColor });
+    const rigB = buildArticulatedBeast({ ...parentBColors, scale: 1.0 });
     rigB.root.position.set(3.4, 0, 0.4);
     rigB.root.rotation.y = -Math.PI / 2.4;
     scene.add(rigB.root);
     const ctrlB: ActorAnimController = createActorAnimController(rigB, { phaseOffset: 0.55 });
 
     const rigProgeny = buildArticulatedBeast({
-      furColor: progenyColors.furColor,
-      bardingColor: progenyColors.bardingColor,
-      eyeColor: progenyColors.eyeColor,
+      ...progenyColors,
       scale: 0.7,
     });
     rigProgeny.root.position.set(0, 0, 0.4);
@@ -170,6 +235,12 @@ export const BeastBreeding3D: React.FC<BeastBreeding3DProps> = ({
       ctrlA.update(dt, elapsed, false);
       ctrlB.update(dt, elapsed, false);
       ctrlProgeny.update(dt, elapsed, false);
+      // Wave 43 — living lab pulse: vats breathe and the sigil turns.
+      vatMat.emissiveIntensity = 0.8 + Math.sin(elapsed * 2.4) * 0.25;
+      labGlow.intensity = 2.0 + Math.sin(elapsed * 3.1) * 0.45;
+      sigil.rotation.z = elapsed * 0.45;
+      sigilInner.rotation.z = -elapsed * 0.7;
+      sigilMat.emissiveIntensity = 1.2 + Math.sin(elapsed * 4) * 0.4;
       dust.update(dt, elapsed);
       vfx.update(dt, false);
       renderer.render(scene, camera);
@@ -226,6 +297,11 @@ export const BeastBreeding3D: React.FC<BeastBreeding3DProps> = ({
             <div className="bg-[#0B0A0C]/92 border-2 border-[#B778D6] rounded-lg px-8 py-5 text-center shadow-[0_0_60px_rgba(183,120,214,0.45)]">
               <div className="font-mono-num text-[11px] uppercase tracking-[0.3em] text-[#E6C7F5]">Progeny</div>
               <div className="font-display text-2xl font-bold text-[#F5DBA0] mt-1">{progenyName}</div>
+              {progenyColors.strainName && (
+                <div className="font-mono-num text-[11px] uppercase tracking-[0.2em] text-[#F08E8E] mt-1">
+                  {progenyColors.strainName} strain
+                </div>
+              )}
               <div className="font-mono-num text-sm text-[#7CE0C9] mt-1">a new bloodline for the Imperium</div>
             </div>
           </div>

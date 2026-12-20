@@ -100,10 +100,17 @@ export const LLM_ROUTES: ReadonlySet<string> = new Set<string>([
  * Express does not route those spellings to a handler, but they must never
  * be charged to the cheaper bucket either. No percent-decoding, no dot
  * segment resolution, no timers, no RNG.
+ *
+ * An absolute-form request target (RFC 9112 §3.2.2, e.g.
+ * `POST http://host/api/chat HTTP/1.1`) carries its scheme and authority in
+ * `req.originalUrl`, while Express routes on the pathname those precede. The
+ * optional `scheme://authority` prefix is therefore stripped before the
+ * query/fragment cut so such requests are classified like the path Express
+ * actually matched.
  */
 export function canonicalRoutePath(path: string): string {
   if (typeof path !== 'string' || path.length === 0) return '';
-  let out = path;
+  let out = path.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, '');
   const q = out.indexOf('?');
   if (q >= 0) out = out.slice(0, q);
   const h = out.indexOf('#');

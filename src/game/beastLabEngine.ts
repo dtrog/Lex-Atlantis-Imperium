@@ -71,6 +71,193 @@ export function getBeastArm(id: string): BeastArmDef | undefined {
 
 export const GENETIC_SPLICING_TECH = 'genetic_splicing';
 
+/**
+ * Wave 43 — Experimental Strains: named genetic experiments run in the Beast
+ * Laboratory. Each strain grafts a stable, recognisable phenotype onto a beast
+ * (`strain_<id>` mutation tag) and folds its stat bonuses within the splice
+ * ceilings. Strains inherit through cross-breeding and cloning like any other
+ * mutation, so a lineage keeps its look.
+ */
+export interface BeastStrainDef {
+  id: string;
+  name: string;
+  costDinarii: number;
+  description: string;
+  attackBonus: number;
+  armorBonus: number;
+  hpBonus: number;
+  /** Phenotype overrides folded by beastAppearance. */
+  furColor?: number;
+  bardingColor?: number;
+  eyeColor?: number;
+  emissiveColor?: number;
+  emissiveIntensity?: number;
+  scaleBonus?: number;
+  hornCount?: number;
+  hasMane?: boolean;
+  extraEyes?: number;
+  spikes?: boolean;
+  tusks?: boolean;
+  bonePlates?: boolean;
+  mandibles?: boolean;
+  asymmetry?: number;
+}
+
+export const EXPERIMENTAL_STRAINS: BeastStrainDef[] = [
+  {
+    id: 'crimson_colossus',
+    name: 'Crimson Colossus',
+    costDinarii: 260,
+    description: 'A blood-red giant with four gnarled horns, iron-hard bone plates and a ridge of spines.',
+    attackBonus: 7,
+    armorBonus: 2,
+    hpBonus: 30,
+    furColor: 0x8e1f24,
+    bardingColor: 0x5a171b,
+    eyeColor: 0xffd44a,
+    scaleBonus: 0.18,
+    hornCount: 4,
+    hasMane: true,
+    spikes: true,
+    bonePlates: true,
+  },
+  {
+    id: 'void_oracle',
+    name: 'Void Oracle',
+    costDinarii: 300,
+    description: 'A gaunt violet seer wreathed in aether-light, with a crown of six eyes and twitching mandibles.',
+    attackBonus: 4,
+    armorBonus: 1,
+    hpBonus: 18,
+    furColor: 0x2b2340,
+    bardingColor: 0x4a2b78,
+    eyeColor: 0x9d7bff,
+    emissiveColor: 0x6b3bff,
+    emissiveIntensity: 0.9,
+    scaleBonus: 0.08,
+    extraEyes: 6,
+    mandibles: true,
+    asymmetry: 0.35,
+  },
+  {
+    id: 'gilded_behemoth',
+    name: 'Gilded Behemoth',
+    costDinarii: 340,
+    description: 'A gilt-plated brute built like a siege tower, ivory tusks jutting from a scarred jaw.',
+    attackBonus: 5,
+    armorBonus: 3,
+    hpBonus: 36,
+    furColor: 0xb08a4a,
+    bardingColor: 0xf0c85a,
+    eyeColor: 0xfff0a0,
+    scaleBonus: 0.22,
+    hornCount: 2,
+    hasMane: true,
+    tusks: true,
+    bonePlates: true,
+  },
+  {
+    id: 'carrion_maw',
+    name: 'Carrion Maw',
+    costDinarii: 220,
+    description: 'A hunched scavenger-lord with split mandibles, a spined back and sickly green eyes.',
+    attackBonus: 8,
+    armorBonus: 0,
+    hpBonus: 14,
+    furColor: 0x6e5a4a,
+    bardingColor: 0x3a2a22,
+    eyeColor: 0xb8ff56,
+    emissiveColor: 0x4a7a1a,
+    emissiveIntensity: 0.6,
+    scaleBonus: 0.12,
+    spikes: true,
+    tusks: true,
+    mandibles: true,
+    asymmetry: 0.2,
+  },
+  {
+    id: 'chitin_warden',
+    name: 'Chitin Warden',
+    costDinarii: 250,
+    description: 'An armoured hive-guardian whose chitin plates and horned brow turn aside steel.',
+    attackBonus: 3,
+    armorBonus: 4,
+    hpBonus: 24,
+    furColor: 0x3c4a44,
+    bardingColor: 0x668a78,
+    eyeColor: 0x7cffd4,
+    emissiveColor: 0x2a8f74,
+    emissiveIntensity: 0.55,
+    scaleBonus: 0.14,
+    hornCount: 2,
+    spikes: true,
+    bonePlates: true,
+  },
+];
+
+export function getBeastStrain(id: string): BeastStrainDef | undefined {
+  return EXPERIMENTAL_STRAINS.find((strain) => strain.id === id);
+}
+
+/** The experimental strain grafted onto a beast, if any (from its `strain_<id>` tag). */
+export function beastStrainOf(beast: BeastCompanion): BeastStrainDef | undefined {
+  for (const mutation of beast?.mutations ?? []) {
+    if (typeof mutation !== 'string' || !mutation.startsWith('strain_')) continue;
+    const def = getBeastStrain(mutation.slice('strain_'.length));
+    if (def) return def;
+  }
+  return undefined;
+}
+
+/**
+ * Run a named genetic experiment on a tamed beast. One attempt per strain per
+ * beast; stats climb through `applyStatDelta` (never clawing back spliced stock
+ * above the ceilings), and the strain tag makes the beast legion-ready and
+ * inheritable through cross-breeding and cloning.
+ */
+export function runBeastExperiment(
+  campaign: CampaignState,
+  beastId: string,
+  strainId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const beast = campaign.pets.find((b) => b.id === beastId);
+  const strain = getBeastStrain(strainId);
+  if (!beast) return { state: campaign, ok: false, message: 'Beast not found.' };
+  if (!strain) return { state: campaign, ok: false, message: 'Unknown experimental strain.' };
+  if (!beast.tamed) return { state: campaign, ok: false, message: 'Tame the beast first.' };
+  const tag = `strain_${strain.id}`;
+  if ((beast.mutations ?? []).includes(tag)) {
+    return { state: campaign, ok: false, message: `${beast.name} already bears the ${strain.name} strain.` };
+  }
+  if (campaign.dinarii < strain.costDinarii) {
+    return { state: campaign, ok: false, message: `Requires ${strain.costDinarii} DA.` };
+  }
+
+  return {
+    state: {
+      ...campaign,
+      dinarii: campaign.dinarii - strain.costDinarii,
+      pets: campaign.pets.map((b) =>
+        b.id === beastId
+          ? {
+              ...b,
+              mutations: Array.from(new Set([...(b.mutations ?? []), tag])),
+              stats: {
+                ...b.stats,
+                attack: applyStatDelta(b.stats.attack, strain.attackBonus, 45),
+                armor: applyStatDelta(b.stats.armor, strain.armorBonus, 14),
+                maxHp: applyStatDelta(b.stats.maxHp, strain.hpBonus, 170),
+              },
+            }
+          : b
+      ),
+      markusBriefing: `${beast.name} leaves the vats as a ${strain.name} — ${strain.description}`,
+    },
+    ok: true,
+    message: `${beast.name} is remade as a ${strain.name} (+${strain.attackBonus} ATK, +${strain.armorBonus} ARM, +${strain.hpBonus} HP).`,
+  };
+}
+
 /** Mutation vocabulary that makes a beast eligible for hybrid breeding and spectacle. */
 export const HYBRID_MUTATIONS: readonly string[] = ['cross_species', 'genetic_splice', 'sentient_hybrid'];
 
@@ -374,6 +561,17 @@ export interface BeastAppearance {
   hasHorns: boolean;
   emissiveColor?: number;
   emissiveIntensity?: number;
+  /** Wave 43 — experimental strain + monstrous phenotype markers. */
+  strainId?: string;
+  strainName?: string;
+  hornCount?: number;
+  extraEyes?: number;
+  spikes?: boolean;
+  tusks?: boolean;
+  bonePlates?: boolean;
+  mandibles?: boolean;
+  asymmetry?: number;
+  hornColor?: number;
 }
 
 function desaturate(hex: number, amount: number): number {
@@ -398,6 +596,7 @@ export function beastAppearance(beast: BeastCompanion): BeastAppearance {
   const monstrous = generation >= 3 || muts.includes('monstrous');
   const inbred = generation >= 2;
   const geneticBuild = muts.includes('genetic') || muts.includes('genetic_splice');
+  const strain = beastStrainOf(beast);
 
   let furColor = radioactive
     ? 0x4fae3a
@@ -408,27 +607,62 @@ export function beastAppearance(beast: BeastCompanion): BeastAppearance {
         : cross
           ? 0xd4a44a
           : NATURAL_FUR_PALETTE[seed % NATURAL_FUR_PALETTE.length];
+  if (strain?.furColor !== undefined) furColor = strain.furColor;
   if (blight) furColor = desaturate(furColor, 0.45);
+
+  const strainScale = strain?.scaleBonus ?? 0;
+  const strainHorns = strain?.hornCount ?? 0;
+  const hasHorns = cross || monstrous || strainHorns > 0;
+  const hornCount = strainHorns > 0 ? strainHorns : hasHorns ? 2 : 0;
+  const extraEyes = strain?.extraEyes ?? (monstrous ? 2 : 0);
+  const spikes = strain?.spikes === true || monstrous;
+  const tusks = strain?.tusks === true || monstrous;
+  const bonePlates = strain?.bonePlates === true || (monstrous && generation >= 4);
+  const mandibles = strain?.mandibles === true || (monstrous && seed % 3 === 0);
+  const asymmetry = strain?.asymmetry ?? (monstrous ? 0.18 : cross ? 0.06 : 0);
+
+  const baseEmissive = radioactive
+    ? 0x2e8f20
+    : genetic
+      ? 0x4a1a6e
+      : chemical
+        ? 0x3a6a12
+        : undefined;
+  const emissiveColor = strain?.emissiveColor ?? baseEmissive;
+  const emissiveIntensity =
+    strain?.emissiveIntensity ?? (radioactive ? 0.9 : genetic ? 0.75 : chemical ? 0.5 : undefined);
 
   return {
     furColor,
-    bardingColor: beast.equipped?.length ? 0xc9a24a : monstrous ? 0x8c2f36 : 0xd4a44a,
-    eyeColor: radioactive ? 0x7cff4a : genetic ? 0xe05cff : inbred ? 0x7a1f3a : 0xff9442,
+    bardingColor: strain?.bardingColor ?? (beast.equipped?.length ? 0xc9a24a : monstrous ? 0x8c2f36 : 0xd4a44a),
+    eyeColor: strain?.eyeColor ?? (radioactive ? 0x7cff4a : genetic ? 0xe05cff : inbred ? 0x7a1f3a : 0xff9442),
     scale: Math.min(
-      1.7,
+      1.9,
       Math.max(
         0.8,
         1 +
           generation * 0.06 +
           (monstrous ? 0.2 : 0) +
           (geneticBuild ? 0.1 : 0) -
-          (inbred && !monstrous ? 0.15 : 0)
+          (inbred && !monstrous ? 0.15 : 0) +
+          strainScale
       )
     ),
-    hasMane: cross || monstrous || inbred,
-    hasHorns: cross || monstrous,
-    emissiveColor: radioactive ? 0x2e8f20 : genetic ? 0x4a1a6e : chemical ? 0x3a6a12 : undefined,
-    emissiveIntensity: radioactive ? 0.9 : genetic ? 0.75 : chemical ? 0.5 : undefined,
+    hasMane: cross || monstrous || inbred || strain?.hasMane === true,
+    hasHorns,
+    emissiveColor,
+    emissiveIntensity,
+    // Optional phenotype markers appear only when present so plain stock keeps
+    // its exact legacy appearance object shape.
+    ...(strain ? { strainId: strain.id, strainName: strain.name } : {}),
+    ...(hornCount > 0 ? { hornCount } : {}),
+    ...(extraEyes > 0 ? { extraEyes } : {}),
+    ...(spikes ? { spikes: true } : {}),
+    ...(tusks ? { tusks: true } : {}),
+    ...(bonePlates ? { bonePlates: true } : {}),
+    ...(mandibles ? { mandibles: true } : {}),
+    ...(asymmetry > 0 ? { asymmetry } : {}),
+    ...(hasHorns ? { hornColor: strain ? 0xf2e6c8 : 0xd8d4cc } : {}),
   };
 }
 

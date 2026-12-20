@@ -37,6 +37,15 @@ export interface CharacterStage3DProps {
   hasHorns?: boolean;
   hasMane?: boolean;
   maneColor?: number;
+  /** Wave 43 — monstrous phenotype controls threaded into the beast rig. */
+  hornCount?: number;
+  extraEyes?: number;
+  spikes?: boolean;
+  tusks?: boolean;
+  bonePlates?: boolean;
+  mandibles?: boolean;
+  asymmetry?: number;
+  hornColor?: number;
   scale?: number;
   width?: number;
   height?: number;
@@ -96,6 +105,14 @@ export const CharacterStage3D: React.FC<CharacterStage3DProps> = ({
   hasHorns,
   hasMane,
   maneColor,
+  hornCount,
+  extraEyes,
+  spikes,
+  tusks,
+  bonePlates,
+  mandibles,
+  asymmetry,
+  hornColor,
   scale,
   width = 128,
   height = 160,
@@ -129,6 +146,14 @@ export const CharacterStage3D: React.FC<CharacterStage3DProps> = ({
             emissiveColor,
             emissiveIntensity,
             hasHorns,
+            hornCount,
+            extraEyes,
+            spikes,
+            tusks,
+            bonePlates,
+            mandibles,
+            asymmetry,
+            hornColor,
             hasMane,
             maneColor,
             isHologram,
@@ -192,6 +217,14 @@ export const CharacterStage3D: React.FC<CharacterStage3DProps> = ({
     emissiveColor,
     emissiveIntensity,
     hasHorns,
+    hornCount,
+    extraEyes,
+    spikes,
+    tusks,
+    bonePlates,
+    mandibles,
+    asymmetry,
+    hornColor,
     hasMane,
     maneColor,
     scale,

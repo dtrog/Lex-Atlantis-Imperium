@@ -9,7 +9,7 @@
  * The legacy spectacle value (`30 + 8 × combos`) stays a floor, so the Imperator
  * demand threshold (`minSpectacle ≤ 30`) remains satisfiable on any victory.
  */
-import { arenaGearSummaryForCombat } from './arenaGear';
+import { arenaGearSummaryForCombat, humiliationCrowdEcho, humiliationImperatorFavor } from './arenaGear';
 import { arenaBoonSummaryForCombat } from './arenaHonour';
 import { buildCombatOutcome } from './combatEngine';
 import { crowdVerdict, deriveCrowd } from './crowdMoodEngine';
@@ -126,6 +126,13 @@ const IMPERATOR_LINES: Record<ImperatorMood, Record<SpectacleGradeId, string>> =
   },
 };
 
+/** Wave 43 — the throne's read on a card fielded in humiliation rigs, by mood. */
+const HUMILIATION_LINES: Record<ImperatorMood, string> = {
+  benevolent: 'The Imperator looks away from the motley and bells — shame dressed as sport is no sport at all.',
+  pragmatic: 'The Imperator hears the mob laugh and counts what its laughter is worth in silver.',
+  sadistic: 'The Imperator laughs before the crowd does: he wants the shame remembered.',
+};
+
 /**
  * Grade the bout. The purse is recomputed here from `buildCombatOutcome` so the
  * bonus shown on the card is exactly the bonus settlement pays.
@@ -205,11 +212,17 @@ export function gradeBout(input: BoutNarrativeInput): SpectacleGrade {
   );
 
   const verdict = crowdVerdict(crowd);
+  const mood = getImperatorMood(campaign.imperatorWickedness);
+  // Wave 43 — humiliation rigs move the throne's favour and (on a victory) add
+  // a crowd echo to the card's fervor delta, so the card and settlement agree.
+  const humiliationRigs = { humiliation: gear.humiliation };
+  const humiliationFavor = gear.humiliation > 0 ? humiliationImperatorFavor(humiliationRigs, campaign.imperatorWickedness) : 0;
+  const humiliationEcho = victory && gear.humiliation > 0 ? humiliationCrowdEcho(humiliationRigs, campaign.imperatorWickedness) : 0;
 
   // A defeat is judged but not paid: `applyArenaOutcomePost` credits fervor,
   // fame and boredom only on a victory, so the card must show the same zeros
   // (the grade, spectacle and verdict line still read the losing show).
-  const fervorDelta = victory ? band.fervorDelta : 0;
+  const fervorDelta = victory ? band.fervorDelta + humiliationEcho : 0;
   const fameDelta = victory ? band.fameDelta : 0;
   const effectiveBoredomDelta = victory ? boredomDelta : 0;
 
@@ -225,7 +238,14 @@ export function gradeBout(input: BoutNarrativeInput): SpectacleGrade {
     boredomDelta: effectiveBoredomDelta,
     verdict: verdict.id,
     verdictLine: verdict.line,
-    imperatorLine: IMPERATOR_LINES[getImperatorMood(campaign.imperatorWickedness)][band.id],
+    imperatorLine: IMPERATOR_LINES[mood][band.id],
+    ...(gear.humiliation > 0
+      ? {
+          humiliationLine: HUMILIATION_LINES[mood],
+          humiliationFavor,
+          humiliationEcho,
+        }
+      : {}),
     crowd,
   };
 }

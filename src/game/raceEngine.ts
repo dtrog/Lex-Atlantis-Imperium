@@ -1054,7 +1054,13 @@ export function interveneInRace(
     effectHint = '+Fear speed to all · slowest gets chewed · −5 Ethics';
     ethicsDelta = -5; suspicionDelta = 2;
     outcomeText = 'A starving hellhound is loosed. Everyone runs faster. Someone gets chewed.';
-    next = { ...next, lastRace: { ...race, starvingHellhound: true, hilarity: nextHilarity, interventions: [...race.interventions, {
+    // Legacy `unleash_beast` path: a hound's Hilarity only exists when a hound
+    // is really on the track. Add the hazard once (never duplicate it).
+    const priorHazards = race.hazards ?? [];
+    const hellhoundHazards = priorHazards.some((h) => h.kind === 'hellhound')
+      ? priorHazards
+      : [...priorHazards, HAZARD_DEFS.hellhound];
+    next = { ...next, lastRace: { ...race, starvingHellhound: true, hazards: hellhoundHazards, hilarity: nextHilarity, interventions: [...race.interventions, {
       kind, targetKey, label, effectHint, speedDelta: 0, staminaDelta: 0, comedyDelta: 0, humiliationDelta: 0,
       ethicsDelta, suspicionDelta, outcomeText,
     }] }, ethicalScore: clamp(next.ethicalScore + ethicsDelta, -100, 100), imperialSuspicion: clamp((next.imperialSuspicion ?? 0) + suspicionDelta, 0, 100) };
@@ -1507,6 +1513,12 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
   // Work on a private copy: hazard deaths must never mutate the caller's race
   // state (resolveRace is deterministic and may be previewed twice).
   const entrants = race.entrants.map((e) => ({ ...e }));
+  // The Stewards' Inquiry — the tote prices a race left to run itself. Once the
+  // sovereign lays a hand on the track (any recorded intervention: aid, cruelty,
+  // dose, sabotage or a bought hazard) the stewards void the book at settlement:
+  // every side ticket is refunded with no winnings, and the opening wager is
+  // returned instead of being doubled into the prize.
+  const bookVoided = (race.interventions ?? []).length > 0;
   const alive = entrants.filter((e) => e.alive !== false);
   const scores = new Map<string, number>();
   const chewed = new Map<string, number>();
@@ -1659,12 +1671,13 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
       : '';
   const prize = playerWon
     ? Math.round(
-        (race.purse + 250 + Math.round(spectacle * 2) + race.wager * 2) *
+        (race.purse + 250 + Math.round(spectacle * 2) + (bookVoided ? 0 : race.wager * 2)) *
           boredomPenalty *
           (1 + streakBonus) *
           favorMultiplier
       )
     : Math.min(Math.round(spectacle * 2), ENTRY_FEE - 1);
+  const wagerRefund = bookVoided && Number.isFinite(race.wager) ? Math.max(0, race.wager) : 0;
   const nextBoredom = spectacle < 40 ? Math.min(100, boredom + 1) : spectacle >= 70 ? 0 : boredom;
   const nextStreak = playerWon ? streak + 1 : 0;
   const raceRecord: RaceRecord = {
@@ -1714,7 +1727,14 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
     nextRaceCareers[e.key] = nextCareer;
   }
   const winnerByname = nextRaceCareers[finish[0]]?.byname;
+  // Stewards' Inquiry: when `bookVoided`, every side ticket is refunded with no
+  // winnings instead of being settled against the manipulated finish.
   const bets = (race.bets ?? []).map((bet) => {
+    if (bookVoided) {
+      // Void: the stake comes back, the winnings do not exist.
+      const stake = Number.isFinite(bet.amount) ? Math.max(0, Math.round(bet.amount)) : 0;
+      return { ...bet, won: false, payout: stake };
+    }
     const target = entrants.find((e) => e.key === bet.entrantKey);
     const won =
       bet.kind === 'win'
@@ -1960,13 +1980,21 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
     hilarity: finalHilarity,
   };
   const playerName = playerEntrant?.name ?? 'Your racer';
-  const betNote = betPayout > 0 ? ' Bets paid ' + betPayout + ' DA.' : '';
+  const betNote = bookVoided
+    ? betPayout > 0
+      ? ' The stewards void the side book; ' + betPayout + ' DA in ticket stakes returned.'
+      : ''
+    : betPayout > 0
+      ? ' Bets paid ' + betPayout + ' DA.'
+      : '';
+  const wagerNote =
+    bookVoided && wagerRefund > 0 ? ' The opening wager of ' + wagerRefund + ' DA is returned.' : '';
   const boredomNote = nextBoredom >= 5 ? ' The mob is growing bored of safe races; give them a worse nightmare.' : '';
 
   return {
     state: {
       ...campaign,
-      dinarii: campaign.dinarii + prize + betPayout + placementPurse + dividend + seriesAwardTotal,
+      dinarii: campaign.dinarii + prize + betPayout + wagerRefund + placementPurse + dividend + seriesAwardTotal,
       lastRace: resolved,
       raceCareers: finalRaceCareers,
       ...(isChampionshipSettlement ? { cursusChampionship: nextChampionship } : {}),
@@ -1974,8 +2002,8 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
       raceRecord,
       markusBriefing:
         (playerWon
-          ? 'Victory in the Ludi Cursus! ' + playerName + ' takes the finish (+' + prize + ' DA, spectacle ' + spectacle + ').' + betNote + boredomNote + (favorNote ? ' ' + favorNote : '') + ' ' + imperatorReaction
-          : 'The Ludi Cursus ends in defeat. ' + playerName + ' placed ' + (playerPlace + 1) + ' (+' + prize + ' DA).' + betNote + boredomNote + ' ' + imperatorReaction) +
+          ? 'Victory in the Ludi Cursus! ' + playerName + ' takes the finish (+' + prize + ' DA, spectacle ' + spectacle + ').' + betNote + wagerNote + boredomNote + (favorNote ? ' ' + favorNote : '') + ' ' + imperatorReaction
+          : 'The Ludi Cursus ends in defeat. ' + playerName + ' placed ' + (playerPlace + 1) + ' (+' + prize + ' DA).' + betNote + wagerNote + boredomNote + ' ' + imperatorReaction) +
         championshipNote,
     },
     ok: true,
