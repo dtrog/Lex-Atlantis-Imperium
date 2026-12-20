@@ -100,7 +100,7 @@ import {
   recordArenaCareers,
   getArenaEpithetBoon,
 } from './arenaHonour';
-import { createCrowd } from './crowdMoodEngine';
+import { createCrowd, deriveCrowd } from './crowdMoodEngine';
 import { gradeBout } from './spectacleGrade';
 import { getFighterCombatStats, getFighterXpProgress } from './fighterProgression';
 import {
@@ -124,12 +124,18 @@ import {
 } from './arenaFallen';
 import { arenaLedger, arenaLedgerEntry } from './arenaLedger';
 import {
+  ARENA_NON_CHAMPION_NAMES,
+  ARENA_RIVAL_CHAMPIONS,
+  ARENA_RIVAL_LIMIT,
   ARENA_RIVAL_TITLES,
   arenaRivalBoard,
   arenaRivalBoonForName,
+  arenaRivalCanonicalName,
   arenaRivalKeyForName,
   arenaRivalTitleForName,
   getArenaRivalBoon,
+  isArenaRivalChampionName,
+  isArenaRivalChampionUnit,
   normalizeArenaRivals,
   recordArenaRivals,
 } from './arenaFoes';
@@ -154,7 +160,7 @@ import {
   ARENA_SEASON_RUNNER_UP_FERVOR,
   ARENA_SEASON_RUNNER_UP_PURSE,
 } from './arenaSeason';
-import { RIVAL_COUNT, rivalShowcaseLaurels } from './arenaRivals';
+import { RIVAL_COUNT, brandGladiatorRival, buildRivalRoster, rivalShowcaseLaurels } from './arenaRivals';
 import {
   PATRON_FAILURE_FAVOR,
   PATRON_PAY_RANGE,
@@ -292,6 +298,8 @@ import {
 } from './markusLedger';
 import type {
   ArenaPatronRequest,
+  ArenaRivalRecord,
+  BoutNarrativeInput,
   ArenaRecord,
   AsylumInmate,
   BeastCompanion,
@@ -7345,6 +7353,449 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(source('src/game/arenaFoes.ts'), /ARENA_RIVAL_LIMIT = 64/);
     assert.match(doc, /### The Rivals' Dossier — named champions of the sand \(Wave 36\)/);
     assert.ok(doc.includes("| **the Scourge of the House** | `scourge` | `5` wins against the house |"));
+  },
+  'arena-rivals-true-names': (doc) => {
+    // ── Canonical champion table and display aliases ────────────────────────
+    assert.deepEqual(
+      ARENA_RIVAL_CHAMPIONS.map((champion) => [champion.key, champion.name, [...champion.aliases]]),
+      [
+        ['foe:murmillo-arena-champion', 'Murmillo Arena Champion', ['Murmillo Champion']],
+        ['foe:retiarius-trident-master', 'Retiarius Trident-Master', ['The Retiarius']],
+        ['foe:caspian-arena-lion', 'Caspian Arena Lion', ['Wild Caspian Lion']],
+        ['foe:the-executor', 'The Executor', []],
+        ['foe:barbarian-champion', 'Barbarian Champion', []],
+      ],
+      'the canonical champion table matches the guide'
+    );
+    for (const [alias, key, canonical] of [
+      ['Murmillo Champion', 'foe:murmillo-arena-champion', 'Murmillo Arena Champion'],
+      ['The Retiarius', 'foe:retiarius-trident-master', 'Retiarius Trident-Master'],
+      ['Wild Caspian Lion', 'foe:caspian-arena-lion', 'Caspian Arena Lion'],
+      ['  THE RETIARIUS  ', 'foe:retiarius-trident-master', 'Retiarius Trident-Master'],
+      ['Murmillo Arena Champion', 'foe:murmillo-arena-champion', 'Murmillo Arena Champion'],
+      ['The Executor', 'foe:the-executor', 'The Executor'],
+      ['Barbarian Champion', 'foe:barbarian-champion', 'Barbarian Champion'],
+    ] as const) {
+      assert.equal(arenaRivalKeyForName(alias), key, `${alias} resolves to ${key}`);
+      assert.equal(arenaRivalCanonicalName(alias), canonical, `${alias} canonicalizes to ${canonical}`);
+    }
+    assert.equal(arenaRivalKeyForName('Elite Guard'), 'foe:elite-guard', 'unknown names keep their own slug');
+    assert.equal(arenaRivalCanonicalName('  Elite Guard  '), 'Elite Guard');
+    assert.equal(arenaRivalKeyForName(''), 'foe:unknown');
+    assert.equal(arenaRivalCanonicalName(''), 'Unknown Champion');
+
+    // ── Champion policy: name alias or roleTag champion; stock non-champions never ──
+    assert.equal(isArenaRivalChampionUnit({ name: 'Lucius the Challenger', roleTag: 'champion' }), true);
+    assert.equal(isArenaRivalChampionUnit({ name: 'Drusa Vell', roleTag: 'Rival Champion' }), true);
+    assert.equal(isArenaRivalChampionUnit({ name: 'Drusa Vell', roleTag: 'Gladiator Rival Champion' }), true);
+    assert.equal(isArenaRivalChampionUnit({ name: 'The Retiarius', roleTag: 'Net & Trident Gladiator' }), true);
+    assert.equal(isArenaRivalChampionUnit({ name: 'Elite Guard', roleTag: 'Roman Heavy Gladiator' }), false);
+    assert.equal(isArenaRivalChampionUnit(null), false);
+    assert.equal(isArenaRivalChampionUnit(undefined), false);
+    assert.equal(isArenaRivalChampionUnit({}), false);
+    assert.deepEqual([...ARENA_NON_CHAMPION_NAMES], [
+      'Starved Arena Wolf',
+      'Ravenous Dire Wolf',
+      'Starved Cockerel',
+      'Battle-Fed Rooster',
+      'Rival Captive',
+      'Mädchen Cadet',
+      'Chimeric Arena Horror',
+    ]);
+    for (const name of ARENA_NON_CHAMPION_NAMES) {
+      assert.equal(isArenaRivalChampionName(name), false, `${name} is not a stock champion`);
+      assert.equal(isArenaRivalChampionUnit({ name, roleTag: 'Spectacle Performer' }), false);
+    }
+
+    const base = createInitialCampaign({
+      name: 'Valerius Corvus',
+      gender: 'male',
+      roleId: 'arbitrator',
+      companionId: 'sentinel',
+      sigilId: 'aquila',
+      traitIds: ['silver_tongued', 'ascetic_jurist'],
+    });
+    const murmilloKey = 'foe:murmillo-arena-champion';
+    const retiariusKey = 'foe:retiarius-trident-master';
+    const lionKey = 'foe:caspian-arena-lion';
+
+    // ── champion-only arenaFoes incl. roleTag-champion branded rivals ──────
+    const plainCombat = createCombatEncounter(base.nations[0], 'gladiator_games', base);
+    const plainOutcome = buildCombatOutcome(plainCombat, base);
+    assert.deepEqual(
+      (plainOutcome.arenaFoes ?? []).map((foe) => [foe.name, foe.fighterKey]),
+      [
+        ['Murmillo Arena Champion', murmilloKey],
+        ['Retiarius Trident-Master', retiariusKey],
+        ['Caspian Arena Lion', lionKey],
+      ],
+      'a plain card reports only its three stock champions under canonical keys'
+    );
+    assert.ok(
+      (plainOutcome.arenaFoes ?? []).every((foe) => isArenaRivalChampionUnit({ name: foe.name })),
+      'every reported foe is a champion'
+    );
+
+    const courtName = 'Lucius the Challenger';
+    const court = brandChallengerChampion(
+      createCombatEncounter(base.nations[0], 'gladiator_games', base),
+      courtName
+    );
+    assert.equal(isArenaRivalChampionUnit(court.units.find((u) => u.name === courtName)), true, 'a branded challenger is a champion via roleTag');
+    const courtOutcome = buildCombatOutcome(court, base);
+    assert.ok(
+      (courtOutcome.arenaFoes ?? []).some((foe) => foe.name === courtName && foe.fighterKey === 'foe:lucius-the-challenger'),
+      'the Champion’s Court rival is reported under its final name'
+    );
+    assert.equal(
+      (courtOutcome.arenaFoes ?? []).some((foe) => foe.fighterKey === murmilloKey),
+      false,
+      'the branded-over stock Murmillo is not double-counted'
+    );
+    const courtRecorded = recordArenaRivals(base, courtOutcome);
+    assert.equal(courtRecorded.arenaRivals?.['foe:lucius-the-challenger']?.bouts, 1);
+    assert.equal(courtRecorded.arenaRivals?.[murmilloKey], undefined);
+
+    const magniCampaign = { ...base, cycle: 7 };
+    const magniRival = { ...buildRivalRoster(magniCampaign)[0], name: 'Drusa Vell' };
+    const magni = brandGladiatorRival(
+      createCombatEncounter(magniCampaign.nations[0], 'gladiator_games', magniCampaign),
+      magniRival,
+      false
+    );
+    const magniOutcome = buildCombatOutcome(magni, magniCampaign);
+    assert.ok(
+      (magniOutcome.arenaFoes ?? []).some((foe) => foe.name === 'Drusa Vell' && foe.fighterKey === 'foe:drusa-vell'),
+      'the Ludus Magni Rival Champion roleTag keeps a branded rival in arenaFoes'
+    );
+    assert.equal((magniOutcome.arenaFoes ?? []).some((foe) => foe.fighterKey === murmilloKey), false);
+
+    const chickenCombat = createCombatEncounter(base.nations[0], 'gladiator_games', base, {
+      spectator: true,
+      spectatorBout: {
+        category: 'poultry_spectacle',
+        fighter: { kind: 'asylum', id: 'inmate_parity', name: 'Inmate Parity' },
+      } as never,
+    });
+    assert.deepEqual(buildCombatOutcome(chickenCombat, base).arenaFoes ?? [], [], 'a championless card reports no arenaFoes');
+    assert.equal(
+      recordArenaRivals({ ...base, cycle: 4 }, buildCombatOutcome(chickenCombat, base)).arenaRivals,
+      undefined,
+      'a championless card leaves the rivals untouched'
+    );
+
+    // ── duplicate namesakes: one bout, survived = OR, order-independent ─────
+    const namesake = (
+      victory: boolean,
+      reports: Array<[string, boolean]>
+    ) =>
+      recordArenaRivals(base, {
+        victory,
+        arenaFoes: reports.map(([name, survived], index) => ({
+          fighterKey: `raw-${index}`,
+          unitId: `unit_${index}`,
+          name,
+          survived,
+        })),
+      } as never).arenaRivals?.[lionKey];
+    const lossLiveFirst = namesake(false, [
+      ['Caspian Arena Lion', true],
+      ['Wild Caspian Lion', false],
+    ]);
+    const lossDeadFirst = namesake(false, [
+      ['Wild Caspian Lion', false],
+      ['Caspian Arena Lion', true],
+    ]);
+    assert.deepEqual(lossLiveFirst, lossDeadFirst, 'report order never flips the namesake result');
+    assert.equal(lossLiveFirst?.bouts, 1, 'duplicate namesakes are one bout');
+    assert.equal(lossLiveFirst?.wins, 1, 'a surviving namesake wins the bout for the rival');
+    assert.equal(lossLiveFirst?.losses, 0);
+    assert.equal(lossLiveFirst?.currentStreak, 1);
+    const winWithSurvivor = namesake(true, [
+      ['Caspian Arena Lion', false],
+      ['Wild Caspian Lion', true],
+    ]);
+    assert.equal(winWithSurvivor?.bouts, 1);
+    assert.equal(winWithSurvivor?.wins, 0);
+    assert.equal(winWithSurvivor?.losses, 0, 'a surviving namesake saves the rival from a loss on a house win');
+    const winAllDead = namesake(true, [
+      ['Caspian Arena Lion', false],
+      ['Wild Caspian Lion', false],
+    ]);
+    assert.equal(winAllDead?.bouts, 1);
+    assert.equal(winAllDead?.losses, 1);
+    assert.equal(winAllDead?.wins, 0);
+
+    // ── legacy alias-keyed record folds into the canonical rival on settle ──
+    const legacy: CampaignState = {
+      ...base,
+      cycle: 9,
+      arenaRivals: {
+        'foe:the-retiarius': {
+          foeKey: 'foe:the-retiarius',
+          name: 'The Retiarius',
+          bouts: 3,
+          wins: 2,
+          losses: 1,
+          currentStreak: 0,
+          bestStreak: 2,
+          lastBoutCycle: 4,
+        },
+      },
+    };
+    const folded = recordArenaRivals(legacy, {
+      victory: true,
+      arenaFoes: [{ fighterKey: 'foe:the-retiarius', unitId: 'u1', name: 'The Retiarius', survived: false }],
+    } as never);
+    assert.deepEqual(Object.keys(folded.arenaRivals ?? {}), [retiariusKey], 'legacy alias key folds into the canonical key');
+    assert.equal(folded.arenaRivals?.[retiariusKey].foeKey, retiariusKey);
+    assert.equal(folded.arenaRivals?.[retiariusKey].name, 'Retiarius Trident-Master');
+    assert.equal(folded.arenaRivals?.['foe:the-retiarius'], undefined);
+    assert.equal(folded.arenaRivals?.[retiariusKey].bouts, 4);
+    assert.equal(folded.arenaRivals?.[retiariusKey].wins, 2);
+    assert.equal(folded.arenaRivals?.[retiariusKey].losses, 2);
+    assert.equal(folded.arenaRivals?.[retiariusKey].lastBoutCycle, 9);
+
+    // ── normalizeArenaRivals: alias merge + stock non-champion drop ─────────
+    const record = (
+      foeKey: string,
+      name: string,
+      bouts: number,
+      wins: number,
+      losses: number,
+      currentStreak: number,
+      bestStreak: number,
+      lastBoutCycle: number
+    ) => ({ foeKey, name, bouts, wins, losses, currentStreak, bestStreak, lastBoutCycle });
+    const olderAlias = record('foe:the-retiarius', 'The Retiarius', 4, 2, 2, 0, 2, 3);
+    const newerCanonical = record(retiariusKey, 'Retiarius Trident-Master', 3, 3, 0, 3, 3, 7);
+    for (const entries of [[olderAlias, newerCanonical], [newerCanonical, olderAlias]]) {
+      const raw: Record<string, unknown> = {};
+      for (const entry of entries) raw[entry.foeKey] = entry;
+      const merged = normalizeArenaRivals(raw);
+      assert.deepEqual(Object.keys(merged), [retiariusKey], 'aliases merge into one canonical key');
+      assert.equal(merged[retiariusKey].name, 'Retiarius Trident-Master');
+      assert.equal(merged[retiariusKey].bouts, 7, 'bouts sum on merge');
+      assert.equal(merged[retiariusKey].wins, 5, 'wins sum on merge');
+      assert.equal(merged[retiariusKey].losses, 2, 'losses sum on merge');
+      assert.equal(merged[retiariusKey].bestStreak, 3, 'best streak is the max');
+      assert.equal(merged[retiariusKey].currentStreak, 3, 'current streak comes from the newer lastBoutCycle');
+      assert.equal(merged[retiariusKey].lastBoutCycle, 7, 'last bout cycle is the newest');
+    }
+    const keyOnly = normalizeArenaRivals({
+      'foe:the-retiarius': { bouts: 2, wins: 1, losses: 1, bestStreak: 1, lastBoutCycle: 4 },
+    });
+    assert.deepEqual(Object.keys(keyOnly), [retiariusKey], 'a legacy key-only record resolves through its key slug');
+    assert.equal(keyOnly[retiariusKey].name, 'Retiarius Trident-Master');
+    assert.equal(keyOnly[retiariusKey].wins, 1);
+    const stockAndAliases = normalizeArenaRivals({
+      'foe:starved-cockerel': { bouts: 3, wins: 3 },
+      'foe:rival-captive': { bouts: 5, wins: 5 },
+      'legacy:wolf': record('legacy:wolf', 'Starved Arena Wolf', 4, 4, 0, 4, 4, 9),
+      'foe:mädchen-cadet': { name: 'Mädchen Cadet', bouts: 2, wins: 2 },
+      'foe:wild-caspian-lion': record('foe:wild-caspian-lion', 'Wild Caspian Lion', 2, 1, 1, 0, 1, 5),
+      [murmilloKey]: record(murmilloKey, 'Murmillo Arena Champion', 3, 2, 1, 1, 2, 6),
+    });
+    assert.deepEqual(Object.keys(stockAndAliases).sort(), [lionKey, murmilloKey].sort(), 'stock non-champions drop by name or legacy key');
+    assert.equal(stockAndAliases[lionKey].name, 'Caspian Arena Lion', 'an alias record merges into the canonical lion');
+    assert.equal(stockAndAliases[lionKey].bouts, 2);
+
+    // ── the 64 cap: strongest kept (wins -> bouts -> best streak -> last bout -> insertion) ──
+    assert.equal(ARENA_RIVAL_LIMIT, 64);
+    const seventy: Record<string, unknown> = {};
+    for (let i = 0; i < 70; i += 1) {
+      seventy[`foe:rival-${i}`] = record(`foe:rival-${i}`, `Rival ${i}`, i, i, 0, 0, i, 1);
+    }
+    const capped = normalizeArenaRivals(seventy);
+    assert.equal(Object.keys(capped).length, 64, 'normalizeArenaRivals keeps 64 records');
+    for (let i = 0; i < 6; i += 1) {
+      assert.equal(capped[`foe:rival-${i}`], undefined, `weak oldest rival-${i} is evicted`);
+    }
+    assert.ok(capped['foe:rival-6'] && capped['foe:rival-69'], 'the 64 strongest survive, not the 64 oldest');
+    const ranked = normalizeArenaRivals({
+      'foe:cand-x': record('foe:cand-x', 'Candidate X', 5, 5, 0, 0, 5, 1),
+      'foe:cand-w': record('foe:cand-w', 'Candidate W', 8, 4, 4, 0, 4, 3),
+      'foe:cand-y': record('foe:cand-y', 'Candidate Y', 8, 4, 4, 0, 4, 1),
+      'foe:cand-v': record('foe:cand-v', 'Candidate V', 8, 4, 4, 0, 3, 9),
+      'foe:cand-z': record('foe:cand-z', 'Candidate Z', 6, 4, 2, 0, 4, 5),
+    });
+    assert.deepEqual(
+      Object.keys(ranked),
+      ['foe:cand-x', 'foe:cand-w', 'foe:cand-y', 'foe:cand-v', 'foe:cand-z'],
+      'ranking is wins, then bouts, then best streak, then last bout, then insertion order'
+    );
+    const recordCap: Record<string, ArenaRivalRecord> = {};
+    for (let i = 0; i < 63; i += 1) {
+      recordCap[`foe:strong-${i}`] = record(`foe:strong-${i}`, `Strong Rival ${i}`, 10, 9, 1, 0, 9, 1);
+    }
+    recordCap['foe:weak'] = record('foe:weak', 'Weak Rival', 1, 0, 1, 0, 0, 1);
+    const settledCap = recordArenaRivals(
+      { ...base, cycle: 10, arenaRivals: recordCap },
+      {
+        victory: false,
+        arenaFoes: [{ fighterKey: 'foe:newcomer', unitId: 'u1', name: 'Newcomer', survived: true }],
+      } as never
+    );
+    const cappedOut = settledCap.arenaRivals ?? {};
+    assert.equal(Object.keys(cappedOut).length, 64, 'recordArenaRivals caps at 64');
+    assert.equal(cappedOut['foe:newcomer']?.wins, 1, 'the winning newcomer takes the weakest seat');
+    assert.equal(cappedOut['foe:weak'], undefined, 'recordArenaRivals evicts the weakest rival, not the newest');
+    assert.equal(Object.keys(cappedOut)[0], 'foe:strong-0', 'the capped map is ordered strongest first');
+
+    // ── corrupt crowd events are skipped, clean output unchanged ────────────
+    const crowdCampaign = createInitialCampaign({
+      name: 'Valerius Corvus',
+      roleId: 'arbitrator',
+      companionId: 'sentinel',
+      sigilId: 'aquila',
+    });
+    const crowdCombat = createCombatEncounter(crowdCampaign.nations[0], 'gladiator_games', crowdCampaign, {
+      spectator: true,
+      spectatorBout: {
+        category: 'poultry_spectacle',
+        fighter: { kind: 'asylum', id: 'inmate_crowd_parity', name: 'Inmate Crowd Parity' },
+      },
+    });
+    const narrative = (events: unknown[], interventions: unknown[]) =>
+      ({
+        combat: crowdCombat,
+        campaign: crowdCampaign,
+        events,
+        interventions,
+        card: crowdCombat.spectatorBout,
+      }) as unknown as BoutNarrativeInput;
+    const cleanCrowd = deriveCrowd(narrative([], []));
+    for (const corrupt of [null, undefined, 0, 42, 'x', {}, [], { kind: undefined }, { kind: null }, { kind: 7 }]) {
+      assert.doesNotThrow(() => deriveCrowd(narrative([corrupt], [corrupt])), `corrupt element ${String(corrupt)} never throws`);
+      assert.deepEqual(
+        deriveCrowd(narrative([corrupt], [corrupt])),
+        cleanCrowd,
+        `corrupt event/intervention element ${String(corrupt)} contributes nothing`
+      );
+    }
+    const hit = { kind: 'hit', damage: 12 } as unknown as BoutNarrativeInput['events'][number];
+    const cleanHit = deriveCrowd(narrative([hit], []));
+    assert.deepEqual(
+      deriveCrowd(narrative([null, hit, undefined, 'x', {}, { kind: 7 }, []], [null, undefined, {}, 'x'])),
+      cleanHit,
+      'readable events fold exactly as in the clean bout'
+    );
+    assert.notDeepEqual(cleanHit, cleanCrowd, 'the valid hit did move the meter');
+    const missingArrays = deriveCrowd({ combat: crowdCombat, campaign: crowdCampaign } as unknown as BoutNarrativeInput);
+    assert.deepEqual(missingArrays, createCrowd(crowdCampaign, undefined), 'missing events/interventions read as a clean seed');
+
+    // ── source pins: owner + wiring ─────────────────────────────────────────
+    const foesSource = source('src/game/arenaFoes.ts');
+    assert.match(foesSource, /export const ARENA_RIVAL_LIMIT = 64/);
+    assert.match(foesSource, /export const ARENA_RIVAL_CHAMPIONS: ReadonlyArray<ArenaRivalChampionDef> = \[/);
+    assert.match(foesSource, /aliases: \['The Retiarius'\]/);
+    assert.match(foesSource, /export function isArenaRivalChampionUnit\(/);
+    assert.match(foesSource, /const keySlug = rawKey\.startsWith\('foe:'\) \? arenaRivalSlug\(rawKey\.slice\(4\)\) : '';/);
+    assert.match(foesSource, /existing\.survived = existing\.survived \|\| survived;/);
+    assert.match(foesSource, /function compareRivalStrength\(/);
+    assert.match(foesSource, /const rivals: Record<string, ArenaRivalRecord> = \{ \.\.\.normalizeArenaRivals\(campaign\.arenaRivals \?\? \{\}\) \};/);
+    const engineSource = source('src/game/combatEngine.ts');
+    assert.match(engineSource, /isArenaRivalChampionUnit\(unit\)/);
+    assert.match(engineSource, /arenaRivalKeyForName\(unit\.name\)/);
+    const moodSource = source('src/game/crowdMoodEngine.ts');
+    assert.match(moodSource, /Array\.isArray\(input\.events\) \? input\.events : \[\]/);
+    assert.match(moodSource, /typeof \(event as CombatVisualEvent\)\.kind !== 'string'/);
+    assert.match(moodSource, /Array\.isArray\(input\.interventions\) \? input\.interventions : \[\]/);
+    assert.match(moodSource, /typeof kind !== 'string'\) continue;/);
+    assert.match(doc, /### The Champions' True Names — one identity per rival \(Wave 42\)/);
+    assert.ok(doc.includes("| **Retiarius Trident-Master** | `foe:retiarius-trident-master` | `The Retiarius` |"));
+  },
+  'arena-menagerie-keep-it-simple': (doc) => {
+    const polity = source('src/components/PolityView.tsx');
+    // Local single-open drawer state.
+    assert.match(polity, /const \[managePetId, setManagePetId\] = useState<string \| null>\(null\);/);
+    assert.match(polity, /setManagePetId\(\(current\) => \(current === beast\.id \? null : beast\.id\)\)/);
+    // One primary CTA with its original labels.
+    assert.ok(polity.includes("? 'Active 3D Combat Companion'"), 'active CTA label preserved');
+    assert.ok(polity.includes("? 'Deploy in 3D Battle'"), 'inactive tamed CTA label preserved');
+    assert.ok(polity.includes('`Adopt / Tame (${beast.costDinarii} DA)`'), 'untamed CTA label preserved');
+    // The Manage disclosure hooks.
+    assert.ok(polity.includes('data-testid={`menagerie-manage-${beast.id}`}'));
+    assert.ok(polity.includes('aria-expanded={isManaging}'));
+    assert.ok(polity.includes('aria-controls={`menagerie-actions-${beast.id}`}'));
+    assert.ok(polity.includes('<span>Manage</span>'));
+    // The open drawer region and its three groups.
+    assert.ok(polity.includes('id={`menagerie-actions-${beast.id}`}'));
+    assert.ok(polity.includes('data-testid={`menagerie-actions-${beast.id}`}'));
+    assert.ok(polity.includes('role="region"'));
+    assert.ok(polity.includes('aria-label={`${beast.name} actions`}'));
+    assert.ok(polity.includes('aria-label="Train &amp; Gear"'));
+    assert.ok(polity.includes('<div className={groupLabel}>Train &amp; Gear</div>'));
+    assert.ok(polity.includes('aria-label="War-Stock"'));
+    assert.ok(polity.includes('<div className={groupLabel}>War-Stock</div>'));
+    assert.ok(polity.includes('aria-label="The House\'s Justice"'));
+    assert.ok(polity.includes("<div className={groupLabel}>The House&apos;s Justice</div>"));
+    // Original action labels/costs/testids preserved inside the drawer.
+    for (const label of [
+      'Train (50 DA)',
+      'Arm: Iron Fang (60 DA)',
+      '3D Lab',
+      'Breed w/ {partner.name.split(\' \')[0]} (250 DA)',
+      'Cross-Breed (350 DA)',
+      'Splice Genetics (180 DA)',
+      'Clone (200 DA + 60 E)',
+      'Chemical Bath (70 DA)',
+      'Gene-Mod (130 DA)',
+      'Radiation (110 DA)',
+      'Hybrid w/ Slave:',
+      'Hybrid w/ Heir:',
+      'Hybrid w/ Spouse:',
+      'Sell',
+      'Exile',
+      'Arena',
+      'Terminate Before Family',
+      'Trade to {nation.name.split(\' \')[0]}',
+    ]) {
+      assert.ok(polity.includes(label), `Menagerie drawer keeps the action label ${label}`);
+    }
+    assert.ok(polity.includes('data-testid={`beast-experiment-${st.id}`}'));
+    assert.ok(polity.includes('{already ? `${st.name} ✓` : `Experiment: ${st.name} (${st.costDinarii} DA)`}'));
+    assert.ok(polity.includes('onClick={() => onTrainBeast(beast.id)}'));
+    assert.ok(polity.includes('onClick={() => onArmBeast(beast.id, \'iron_fang\')}'));
+    assert.ok(polity.includes('onClick={() => onSellBeast(beast.id)}'));
+    // Group gating: each group renders only with at least one action.
+    assert.match(polity, /const hasWarStockActions =\s*hasPartner \|\| hasSplicing \|\| stage === 'hegemon' \|\| EXPERIMENTAL_STRAINS\.length > 0;/);
+    assert.match(polity, /const hasJusticeActions =\s*!isActive \|\| Boolean\(campaign\.dynasty\.spouseName\) \|\| \(hasTradeNation && !isActive\);/);
+    // Collapsed-card button count: between the beast card and the isManaging guard
+    // only the primary CTA and the Manage toggle exist; every action button is
+    // inside the guard (unmounted while collapsed).
+    const cardStart = polity.indexOf('data-testid="menagerie-beast-card"');
+    const guardAt = polity.indexOf('{isManaging && (', cardStart);
+    const sectionEnd = polity.indexOf('<ArenaCallingsPanel', cardStart);
+    assert.ok(cardStart > 0 && guardAt > cardStart && sectionEnd > guardAt, 'Menagerie card / drawer / section anchors exist');
+    const buttons = (slice: string) => (slice.match(/<button\b/g) ?? []).length;
+    const collapsedButtons = buttons(polity.slice(cardStart, guardAt));
+    const expandedButtons = buttons(polity.slice(guardAt, sectionEnd));
+    assert.equal(collapsedButtons, 2, 'a collapsed tamed card renders only its primary CTA and its Manage toggle');
+    assert.equal(expandedButtons, 19, 'the open drawer mounts its 19 grouped action button templates (the fifth experiment strain is the mapped template)');
+    assert.equal(
+      buttons(polity.slice(guardAt, sectionEnd).split('{isManaging && (')[1] ?? ''),
+      expandedButtons,
+      'no action button lives outside the isManaging guard'
+    );
+    // Quick nav keeps its four buttons (and the Menagerie anchor stays mounted).
+    const navStart = polity.indexOf('data-testid="arena-quick-nav"');
+    const navEnd = polity.indexOf('Ludi Cursus — strictly non-combat', navStart);
+    const nav = polity.slice(navStart, navEnd);
+    assert.ok(navStart > 0 && navEnd > navStart);
+    assert.ok(
+      nav.includes('arena-quick-nav-${key}') || nav.includes("'arena-quick-nav-' + key"),
+      'quick nav keeps its per-key test ids (template literal or string concatenation)'
+    );
+    for (const key of ['tournament', 'callings', 'offices', 'menagerie']) {
+      assert.ok(nav.includes(`'${key}'`), `quick nav keeps the ${key} button`);
+    }
+    assert.ok(polity.includes('data-testid="arena-menagerie"'));
+    assert.ok(polity.includes('onClick={onViewBeastZoo3D}'), 'the 3D Zoo header button is untouched');
+    // The header + 3D Zoo were not simplified away, and the five strains live on.
+    assert.ok(polity.includes('EXPERIMENTAL_STRAINS.map((st) => {'));
+    assert.ok(doc.includes("### The Keeper's Ledger — the Menagerie simplified"));
+    assert.ok(doc.includes('a collapsed tamed card carries at most **two** buttons (primary + `Manage`), an untamed card only its primary'));
   },
   'arena-training-yard': (doc) => {
     const base = createInitialCampaign({

@@ -1,0 +1,54 @@
+{
+  "timestamp": "2026-12-20T17:04:03.662Z",
+  "swiftshader": false,
+  "totalDurationMs": 13653,
+  "total": 3,
+  "passed": 3,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-24",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 19: Arena quick nav has four working jump targets; the callings accordion defaults to the first ready calling (the Beastmaster on the fresh roster, not the first Breeder card), hides non-default bodies while keeping headers/standing/status chips and the offer buttons mounted, single-opens, closes all on re-click, reveals the intro only from the closed about details, and a ready Chemist trade still executes from the opened body",
+      "status": "passed",
+      "durationMs": 4238,
+      "error": null
+    },
+    {
+      "id": "LA-37",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 36: a rival with five wins vs the house shows as the Scourge of the House in the Armory Rivals' Dossier and on the enemy arena rail card",
+      "status": "passed",
+      "durationMs": 3016,
+      "error": null
+    },
+    {
+      "id": "LA-42",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 39: the Ludus Roll-Call shows a living beast in one line (byname, boon, gear, wound, XP, W/B), a ghost slave stays out of the living panels, a fallen career reads fallen with no boon, and Strip removes the fitted rig and persists",
+      "status": "passed",
+      "durationMs": 3415,
+      "error": null
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "timestamp": "2026-12-20T17:03:33.360Z",
+  "swiftshader": false,
+  "totalDurationMs": 6479,
+  "total": 2,
+  "passed": 2,
+  "failed": 0,
+  "byTier": {
+    "Tier 1": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0
+    }
+  },
+  "byTrack": {
+    "living_arena": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "id": "LA-44",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "The Keeper's Ledger: each Menagerie beast shows one primary action plus at most one Manage disclosure; collapsed cards carry at most two buttons (untamed one); Manage opens the grouped Train & Gear / War-Stock / The House's Justice drawer with the original actions (Train (50 DA), Arm: Iron Fang (60 DA), 3D Lab, five experiment strains); only one beast is open at a time and re-clicking closes all; the quick nav keeps four buttons",
+      "status": "passed",
+      "durationMs": 2432,
+      "error": null
+    },
+    {
+      "id": "LA-45",
+      "tier": 1,
+      "feature": "LA",
+      "track": "living_arena",
+      "name": "Wave 42 True Names: an autosave seeded with legacy alias key foe:the-retiarius (The Retiarius, 5W/0L) plus a non-champion Starved Cockerel loads through the Save dialog with one canonical Rivals' Dossier chip (arena-rival-foe:retiarius-trident-master: Retiarius Trident-Master, Scourge of the House, 5W/0L, best streak 5), no alias-keyed chip and no Starved Cockerel",
+      "status": "passed",
+      "durationMs": 2206,
+      "error": null
+    }
+  ]
+}

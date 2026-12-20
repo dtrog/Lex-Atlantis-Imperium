@@ -1211,6 +1211,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   // Wave 11 — Focus on the Sand scrolls this root back to the top.
   const arenaRootRef = useRef<HTMLDivElement | null>(null);
+  // Autofocus the real-time show: the 3D stage is scrolled into view on open.
+  const arenaStageRef = useRef<HTMLDivElement | null>(null);
+  const autoScrolledShowRef = useRef(false);
   const sceneRef = useRef<SceneCtx | null>(null);
   const lastSeqRef = useRef<number>(combat.lastActionSeq ?? 0);
   const lastStadiumPhaseRef = useRef<CombatState['phase']>(combat.phase);
@@ -3502,6 +3505,29 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     return () => window.cancelAnimationFrame(raf);
   }, [focusMode, hasArenaShow]);
 
+  // Wave 43 — Autofocus the real-time show. When a real-time arena show opens
+  // (any launch path), bring the 3D stage into view once so the sand — not the
+  // pre-show briefing — is what the player sees first. Briefings stay mounted
+  // above and scrollable; Focus on the Sand still scrolls the root to the top.
+  // Runs once per mounted show; reduced motion jumps instead of animating.
+  useEffect(() => {
+    if (!hasArenaShow) {
+      autoScrolledShowRef.current = false;
+      return;
+    }
+    if (autoScrolledShowRef.current) return;
+    autoScrolledShowRef.current = true;
+    const raf = window.requestAnimationFrame(() => {
+      const stage = arenaStageRef.current;
+      if (!stage) return;
+      stage.scrollIntoView({
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        block: 'center',
+      });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [hasArenaShow]);
+
   const arenaStipulationInfo = combat.arenaStipulation
     ? arenaStipulationById(combat.arenaStipulation)
     : null;
@@ -4620,6 +4646,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           )}
           {/* 3D WebGL Arena Viewport */}
           <div
+            ref={arenaStageRef}
+            data-testid="arena-stage"
             className={
               combat.spectacle
                 ? 'relative min-h-[300px] flex-1 overflow-hidden sm:min-h-[360px]'

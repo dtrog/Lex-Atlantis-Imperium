@@ -13551,4 +13551,494 @@ export function registerTests(register) {
       await driver.clearErrorsAndAssertClean('LA-43');
     },
   });
+
+  register({
+    id: 'LA-44',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: "The Keeper's Ledger: each Menagerie beast shows one primary action plus at most one Manage disclosure; collapsed cards carry at most two buttons (untamed one); Manage opens the grouped Train & Gear / War-Stock / The House's Justice drawer with the original actions (Train (50 DA), Arm: Iron Fang (60 DA), 3D Lab, five experiment strains); only one beast is open at a time and re-clicking closes all; the quick nav keeps four buttons",
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      // Let the boot-time autosave debounce settle before rewriting its payload.
+      await sleep(900);
+
+      // Seed only enough coin to tame a second beast through its real CTA, so the
+      // active hound gains a partner and The House's Justice group.
+      let seeded = 'not seeded';
+      for (let attempt = 0; attempt < 25 && seeded !== 'ok'; attempt += 1) {
+        seeded = await driver.cdp.evaluate(() => {
+          const key = 'lex_atlantis_imperium_slots_v2';
+          const raw = localStorage.getItem(key);
+          if (!raw) return 'no archive';
+          const archive = JSON.parse(raw);
+          const campaign = archive?.autosave?.payload?.campaign;
+          if (!campaign) return 'no autosave campaign';
+          campaign.dinarii = Math.max(Number(campaign.dinarii) || 0, 900);
+          localStorage.setItem(key, JSON.stringify(archive));
+          return 'ok';
+        });
+        if (seeded !== 'ok') await sleep(200);
+      }
+      assert.equal(seeded, 'ok', `LA-44: the Menagerie autosave must be seeded (got: ${seeded})`);
+
+      await loadAutosaveThroughSaveDialog(driver, 'LA-44 menagerie');
+      await sleep(250);
+      await dismissTransientModals(driver);
+      await driver.clickNavTab(/^(Polity|Vetting.*)$/i);
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-menagerie"]')),
+        6000,
+        40,
+        'LA-44: the Imperial Menagerie did not render in the Arena tab'
+      );
+
+      const readMenagerie = () =>
+        driver.cdp.evaluate(() => {
+          const panel = document.querySelector('[data-testid="arena-menagerie"]');
+          if (!panel) return null;
+          const text = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+          const cards = Array.from(
+            panel.querySelectorAll('[data-testid="menagerie-beast-card"]')
+          ).map((card) => {
+            const buttons = Array.from(card.querySelectorAll('button')).map((button) => ({
+              text: text(button),
+              testid: button.getAttribute('data-testid') || '',
+              expanded: button.getAttribute('aria-expanded'),
+              controls: button.getAttribute('aria-controls'),
+            }));
+            const manage = card.querySelector('[data-testid^="menagerie-manage-"]');
+            const actions = card.querySelector('[data-testid^="menagerie-actions-"]');
+            return {
+              buttons,
+              manageId: manage?.getAttribute('data-testid') || null,
+              expanded: manage?.getAttribute('aria-expanded') ?? null,
+              controls: manage?.getAttribute('aria-controls') ?? null,
+              actionsTestid: actions?.getAttribute('data-testid') || null,
+              actionsId: actions?.getAttribute('id') || null,
+              actionsRole: actions?.getAttribute('role') || null,
+              actionsLabel: actions?.getAttribute('aria-label') || null,
+              drawerText: text(actions),
+              groups: actions
+                ? Array.from(actions.querySelectorAll('[role="group"]')).map((group) =>
+                    group.getAttribute('aria-label')
+                  )
+                : [],
+              groupHeadings: actions
+                ? Array.from(actions.querySelectorAll('[role="group"] > div:first-child')).map((el) =>
+                    text(el)
+                  )
+                : [],
+              actionButtons: actions
+                ? Array.from(actions.querySelectorAll('button')).map((button) => ({
+                    text: text(button),
+                    testid: button.getAttribute('data-testid') || '',
+                    disabled: Boolean(button.disabled),
+                  }))
+                : [],
+            };
+          });
+          const nav = document.querySelector('[data-testid="arena-quick-nav"]');
+          return {
+            cardCount: cards.length,
+            cards,
+            openDrawers: panel.querySelectorAll('[data-testid^="menagerie-actions-"]').length,
+            quickNav: nav
+              ? {
+                  text: text(nav),
+                  buttons: Array.from(nav.querySelectorAll('button')).map((button) => ({
+                    testid: button.getAttribute('data-testid') || '',
+                    text: text(button),
+                    visible: button.getClientRects().length > 0,
+                  })),
+                }
+              : null,
+            zooButton: Array.from(panel.querySelectorAll('button')).some(
+              (button) => text(button) === '3D Zoo'
+            ),
+          };
+        });
+
+      const collapsed = await readMenagerie();
+      assert.ok(collapsed, 'LA-44: the Menagerie panel must be readable');
+      assert.equal(collapsed.cardCount, 25, 'LA-44: the full roster of 25 beast cards renders');
+      assert.equal(collapsed.zooButton, true, 'LA-44: the header 3D Zoo button is untouched');
+      assert.ok(collapsed.quickNav, 'LA-44: the Arena quick nav still renders');
+      assert.deepEqual(
+        collapsed.quickNav.buttons.map((button) => button.testid),
+        [
+          'arena-quick-nav-tournament',
+          'arena-quick-nav-callings',
+          'arena-quick-nav-offices',
+          'arena-quick-nav-menagerie',
+        ],
+        'LA-44: the quick nav keeps its four buttons in order'
+      );
+      assert.deepEqual(
+        collapsed.quickNav.buttons.map((button) => button.text),
+        ['Tournament', 'Callings', 'Office Practica', 'Menagerie'],
+        'LA-44: the quick nav keeps its four labels'
+      );
+      assert.ok(
+        collapsed.quickNav.buttons.every((button) => button.visible),
+        'LA-44: every quick nav button stays visible'
+      );
+      assert.equal(collapsed.openDrawers, 0, 'LA-44: every Manage drawer starts collapsed (unmounted)');
+      const houndId = 'beast_molossian_hound';
+      const wolfId = 'beast_alpine_wolf';
+      for (const [index, card] of collapsed.cards.entries()) {
+        assert.ok(
+          card.buttons.length <= 2,
+          `LA-44: collapsed card ${index} shows at most two buttons (got ${card.buttons.length}: ${card.buttons.map((b) => b.text).join(' | ')})`
+        );
+        if (card.manageId) {
+          assert.equal(card.buttons.length, 2, `LA-44: a collapsed tamed card ${index} shows exactly its primary CTA + Manage`);
+          const manage = card.buttons.find((button) => button.testid === card.manageId);
+          assert.ok(manage, `LA-44: the Manage toggle ${card.manageId} is a button on its card`);
+          assert.equal(manage.text, 'Manage', 'LA-44: the disclosure is labelled Manage');
+          assert.equal(manage.expanded, 'false', 'LA-44: a fresh Manage toggle reports aria-expanded=false');
+          assert.equal(card.actionsTestid, null, 'LA-44: a collapsed card mounts no menagerie-actions drawer');
+        } else {
+          assert.equal(card.buttons.length, 1, `LA-44: an untamed card ${index} shows only its primary CTA`);
+          assert.match(card.buttons[0].text, /^Adopt \/ Tame \(\d+ DA\)$/, 'LA-44: the untamed CTA is the original Adopt / Tame button');
+        }
+      }
+      const tamedBefore = collapsed.cards.filter((card) => card.manageId);
+      assert.deepEqual(
+        tamedBefore.map((card) => card.manageId),
+        [`menagerie-manage-${houndId}`],
+        'LA-44: fresh boot has exactly the hound tamed and manageable'
+      );
+      const houndCard = collapsed.cards.find((card) => card.manageId === `menagerie-manage-${houndId}`);
+      assert.equal(houndCard.expanded, 'false');
+      assert.equal(houndCard.controls, `menagerie-actions-${houndId}`, 'LA-44: Manage points aria-controls at its drawer id');
+      assert.equal(houndCard.buttons[0].text, 'Active 3D Combat Companion', 'LA-44: the primary CTA keeps its active label');
+
+      // Open the hound drawer through its real Manage toggle.
+      await driver.clickSelector(`[data-testid="menagerie-manage-${houndId}"]`);
+      await driver.waitFor(
+        (id) => Boolean(document.querySelector(`[data-testid="menagerie-actions-${id}"]`)),
+        5000,
+        40,
+        'LA-44: clicking Manage did not open the hound action drawer',
+        [houndId]
+      );
+      const opened = await readMenagerie();
+      assert.equal(opened.openDrawers, 1, 'LA-44: exactly one drawer is open after clicking Manage');
+      const openedHound = opened.cards.find((card) => card.manageId === `menagerie-manage-${houndId}`);
+      assert.equal(openedHound.expanded, 'true', 'LA-44: the open Manage toggle reports aria-expanded=true');
+      assert.equal(openedHound.actionsTestid, `menagerie-actions-${houndId}`, 'LA-44: the hound drawer carries its data-testid');
+      assert.equal(openedHound.actionsId, `menagerie-actions-${houndId}`, 'LA-44: the hound drawer carries its id');
+      assert.equal(openedHound.actionsRole, 'region', 'LA-44: the open drawer is one bordered region');
+      assert.match(openedHound.actionsLabel, /actions$/, 'LA-44: the drawer is labelled for its beast');
+      assert.deepEqual(openedHound.groups, ['Train & Gear', 'War-Stock'], 'LA-44: the active hound with no partner opens Train & Gear + War-Stock only (empty groups are not rendered)');
+      assert.deepEqual(openedHound.groupHeadings, ['Train & Gear', 'War-Stock'], 'LA-44: each group prints its heading');
+      for (const label of ['Train (50 DA)', 'Arm: Iron Fang (60 DA)', '3D Lab']) {
+        assert.ok(
+          openedHound.drawerText.includes(label),
+          `LA-44: the open hound drawer carries "${label}" (got: ${openedHound.drawerText.slice(0, 200)})`
+        );
+      }
+      assert.ok(openedHound.buttons.length > 2, 'LA-44: the open drawer adds its action buttons to the card');
+      for (const key of ['arena-quick-nav-menagerie']) {
+        assert.ok(opened.quickNav.buttons.some((button) => button.testid === key && button.visible), `LA-44: ${key} stays visible while a drawer is open`);
+      }
+
+      // Tame the Alpine Dire Wolf through its real primary CTA (120 DA).
+      await driver.clickButton(/^Adopt \/ Tame \(120 DA\)$/);
+      await driver.waitFor(
+        () => document.querySelectorAll('[data-testid^="menagerie-manage-"]').length === 2,
+        6000,
+        40,
+        'LA-44: taming the wolf did not add a second Manage disclosure'
+      );
+      await sleep(150);
+      const afterTame = await readMenagerie();
+      assert.equal(afterTame.openDrawers, 1, 'LA-44: the still-open hound drawer survives the tame (single state)');
+      const houndAfter = afterTame.cards.find((card) => card.manageId === `menagerie-manage-${houndId}`);
+      const wolfAfter = afterTame.cards.find((card) => card.manageId === `menagerie-manage-${wolfId}`);
+      assert.ok(wolfAfter, 'LA-44: the newly tamed wolf gains a Manage toggle');
+      assert.equal(houndAfter.expanded, 'true', 'LA-44: the already-open hound drawer stays open after taming the wolf');
+      assert.ok(houndAfter.buttons.length > 2, 'LA-44: the open hound card shows its drawer actions');
+      assert.ok(houndAfter.groups.includes('War-Stock'), 'LA-44: the open hound drawer keeps its War-Stock group');
+      assert.equal(wolfAfter.buttons.length, 2, 'LA-44: the new active wolf is also a two-button card');
+      assert.equal(wolfAfter.expanded, 'false', 'LA-44: the new wolf starts collapsed');
+      assert.equal(wolfAfter.buttons[0].text, 'Active 3D Combat Companion', 'LA-44: the newly tamed wolf becomes the active companion CTA');
+      assert.equal(houndAfter.buttons[0].text, 'Deploy in 3D Battle', 'LA-44: the hound primary CTA returns to Deploy in 3D Battle');
+
+      // Single-open: opening the wolf closes the hound.
+      await driver.clickSelector(`[data-testid="menagerie-manage-${wolfId}"]`);
+      await driver.waitFor(
+        (hound, wolf) =>
+          Boolean(document.querySelector(`[data-testid="menagerie-actions-${wolf}"]`)) &&
+          !document.querySelector(`[data-testid="menagerie-actions-${hound}"]`),
+        5000,
+        40,
+        'LA-44: opening the wolf Manage should close the hound drawer',
+        [houndId, wolfId]
+      );
+      const wolfOpen = await readMenagerie();
+      assert.equal(wolfOpen.openDrawers, 1, 'LA-44: only one drawer is open at a time');
+      const wolfOpenCard = wolfOpen.cards.find((card) => card.manageId === `menagerie-manage-${wolfId}`);
+      assert.equal(wolfOpenCard.expanded, 'true');
+      assert.ok(wolfOpenCard.drawerText.includes('Train (50 DA)'), 'LA-44: the wolf drawer carries Train (50 DA)');
+      assert.ok(
+        wolfOpen.cards.find((card) => card.manageId === `menagerie-manage-${houndId}`).expanded === 'false',
+        'LA-44: the hound Manage toggle reports collapsed once the wolf opens'
+      );
+
+      // Opening the inactive hound reveals all three groups: partner breed/cross, Sell and Trade join Train & Gear and War-Stock.
+      await driver.clickSelector(`[data-testid="menagerie-manage-${houndId}"]`);
+      await driver.waitFor(
+        (hound, wolf) =>
+          Boolean(document.querySelector(`[data-testid="menagerie-actions-${hound}"]`)) &&
+          !document.querySelector(`[data-testid="menagerie-actions-${wolf}"]`),
+        5000,
+        40,
+        'LA-44: opening the hound Manage should close the wolf drawer',
+        [houndId, wolfId]
+      );
+      const houndOpen = await readMenagerie();
+      assert.equal(houndOpen.openDrawers, 1);
+      const houndDrawer = houndOpen.cards.find((card) => card.manageId === `menagerie-manage-${houndId}`);
+      assert.deepEqual(
+        houndDrawer.groups,
+        ['Train & Gear', 'War-Stock', "The House's Justice"],
+        "LA-44: the inactive hound with a partner renders all three groups in order"
+      );
+      assert.deepEqual(houndDrawer.groupHeadings, ['Train & Gear', 'War-Stock', "The House's Justice"]);
+      for (const label of [
+        'Train (50 DA)',
+        'Arm: Iron Fang (60 DA)',
+        '3D Lab',
+        'Breed w/ Lupa (250 DA)',
+        'Cross-Breed (350 DA)',
+        'Sell',
+      ]) {
+        assert.ok(
+          houndDrawer.drawerText.includes(label),
+          `LA-44: the inactive hound drawer carries "${label}" (got: ${houndDrawer.drawerText.slice(0, 260)})`
+        );
+      }
+      assert.ok(houndDrawer.drawerText.includes('Trade to '), 'LA-44: the inactive hound keeps its Trade action');
+      const experiments = houndDrawer.actionButtons.filter((button) =>
+        button.testid.startsWith('beast-experiment-')
+      );
+      assert.equal(experiments.length, 5, 'LA-44: all five Experimental Strains stay available inside Manage -> War-Stock');
+      assert.ok(
+        experiments.every((button) => /^Experiment: .+ \(\d+ DA\)/.test(button.text)),
+        'LA-44: each strain keeps its Experiment: <name> (<cost> DA) label'
+      );
+
+      // Re-clicking the open Manage closes every drawer.
+      await driver.clickSelector(`[data-testid="menagerie-manage-${houndId}"]`);
+      await driver.waitFor(
+        () => document.querySelectorAll('[data-testid^="menagerie-actions-"]').length === 0,
+        5000,
+        40,
+        'LA-44: re-clicking the open Manage should close every drawer'
+      );
+      const closedAgain = await readMenagerie();
+      assert.equal(closedAgain.openDrawers, 0, 'LA-44: re-clicking closes all drawers');
+      for (const card of closedAgain.cards) {
+        assert.ok(card.buttons.length <= 2, `LA-44: collapsed card stays at most two buttons (got ${card.buttons.length})`);
+        assert.equal(card.actionsTestid, null, 'LA-44: collapsed actions are unmounted again');
+        if (card.manageId) assert.equal(card.buttons.length, 2);
+        else assert.equal(card.buttons.length, 1);
+      }
+      assert.equal(
+        closedAgain.cards.filter((card) => card.manageId).length,
+        2,
+        'LA-44: both tamed beasts keep their Manage disclosure after closing'
+      );
+
+      await driver.clearErrorsAndAssertClean('LA-44');
+    },
+  });
+
+  register({
+    id: 'LA-45',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: "Wave 42 True Names: an autosave seeded with legacy alias key foe:the-retiarius (The Retiarius, 5W/0L) plus a non-champion Starved Cockerel loads through the Save dialog with one canonical Rivals' Dossier chip (arena-rival-foe:retiarius-trident-master: Retiarius Trident-Master, Scourge of the House, 5W/0L, best streak 5), no alias-keyed chip and no Starved Cockerel",
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      // Let the boot-time autosave debounce settle before rewriting its payload.
+      await sleep(900);
+
+      let seeded = 'not seeded';
+      for (let attempt = 0; attempt < 25 && seeded !== 'ok'; attempt += 1) {
+        seeded = await driver.cdp.evaluate(() => {
+          const key = 'lex_atlantis_imperium_slots_v2';
+          const raw = localStorage.getItem(key);
+          if (!raw) return 'no archive';
+          const archive = JSON.parse(raw);
+          const campaign = archive?.autosave?.payload?.campaign;
+          if (!campaign) return 'no autosave campaign';
+          const cycle = Number.isFinite(campaign.cycle) ? campaign.cycle : 1;
+          campaign.arenaRivals = {
+            ...(campaign.arenaRivals || {}),
+            'foe:the-retiarius': {
+              foeKey: 'foe:the-retiarius',
+              name: 'The Retiarius',
+              bouts: 5,
+              wins: 5,
+              losses: 0,
+              currentStreak: 5,
+              bestStreak: 5,
+              lastBoutCycle: cycle,
+            },
+            'foe:starved-cockerel': {
+              foeKey: 'foe:starved-cockerel',
+              name: 'Starved Cockerel',
+              bouts: 3,
+              wins: 2,
+              losses: 1,
+              currentStreak: 0,
+              bestStreak: 2,
+              lastBoutCycle: cycle,
+            },
+          };
+          localStorage.setItem(key, JSON.stringify(archive));
+          return 'ok';
+        });
+        if (seeded !== 'ok') await sleep(200);
+      }
+      assert.equal(seeded, 'ok', `LA-45: the rival records must be seeded into the autosave (got: ${seeded})`);
+
+      await loadAutosaveThroughSaveDialog(driver, 'LA-45 true names');
+      await sleep(250);
+      await dismissTransientModals(driver);
+
+      await driver.clickNavTab(/^(Polity|Vetting.*)$/i);
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-rivals"]')),
+        6000,
+        40,
+        "LA-45: the Rivals' Dossier panel did not render"
+      );
+      const dossier = await driver.cdp.evaluate(() => {
+        const panel = document.querySelector('[data-testid="arena-rivals"]');
+        const text = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+        return {
+          text: text(panel),
+          chips: Array.from(panel?.querySelectorAll('[data-testid^="arena-rival-foe:"]') ?? []).map(
+            (chip) => ({
+              id: chip.getAttribute('data-testid'),
+              text: text(chip),
+              title: chip.getAttribute('title') || '',
+            })
+          ),
+        };
+      });
+      const canonicalId = 'arena-rival-foe:retiarius-trident-master';
+      const canonical = dossier.chips.find((chip) => chip.id === canonicalId);
+      assert.ok(
+        canonical,
+        `LA-45: the canonical chip ${canonicalId} must exist (got: ${dossier.chips.map((chip) => chip.id).join(', ') || 'none'})`
+      );
+      assert.ok(
+        canonical.text.includes('Retiarius Trident-Master'),
+        `LA-45: the canonical name must replace The Retiarius (got: ${canonical.text})`
+      );
+      assert.ok(
+        /Scourge of the House/i.test(canonical.text),
+        `LA-45: five wins vs the house must show the Scourge of the House byname (got: ${canonical.text})`
+      );
+      assert.ok(
+        canonical.text.includes('5W/0L'),
+        `LA-45: the canonical chip must show 5W/0L against the house (got: ${canonical.text})`
+      );
+      assert.ok(
+        canonical.text.includes('best streak 5'),
+        `LA-45: the canonical chip must keep the 5-bout streak (got: ${canonical.text})`
+      );
+      assert.equal(
+        dossier.chips.some((chip) => chip.id === 'arena-rival-foe:the-retiarius'),
+        false,
+        'LA-45: the legacy alias key must never mint its own chip'
+      );
+      assert.equal(
+        dossier.chips.some((chip) => chip.id === 'arena-rival-foe:starved-cockerel'),
+        false,
+        'LA-45: the stock non-champion must not reach the Dossier'
+      );
+      assert.ok(
+        !/Starved Cockerel/i.test(dossier.text),
+        `LA-45: the Dossier must not mention Starved Cockerel (got: ${dossier.text.slice(0, 220)})`
+      );
+      assert.equal(
+        dossier.chips.length,
+        1,
+        `LA-45: only the one canonical champion is on the Dossier board (got: ${dossier.chips.map((chip) => chip.id).join(', ')})`
+      );
+
+      await driver.clearErrorsAndAssertClean('LA-45');
+    },
+  });
+
+  register({
+    id: 'LA-46',
+    tier: 1,
+    feature: 'LA',
+    track: 'living_arena',
+    name: 'Wave 43 Autofocus: every real-time arena show scrolls its 3D stage into view on open (focus mode stays off, briefings remain mounted above)',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await dismissTransientModals(driver);
+      await driver.clickNavTab(/^(Polity|Vetting.*)$/i);
+      await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-gladiator-games-btn"]')),
+        6000,
+        40,
+        'LA-46: the arena gladiator games button did not render'
+      );
+      await driver.clickSelector('[data-testid="arena-gladiator-games-btn"]');
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="arena-fighter-rail"]')),
+        9000,
+        40,
+        'LA-46: the real-time show did not mount'
+      );
+      await driver.waitFor(
+        () => {
+          const root = document.querySelector('[data-testid="combat-arena-3d"]');
+          const stage = document.querySelector('[data-testid="arena-stage"]');
+          if (!root || !stage) return false;
+          const rect = stage.getBoundingClientRect();
+          return root.scrollTop > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
+        },
+        6000,
+        50,
+        'LA-46: the 3D stage should be scrolled into view when the show opens'
+      );
+      const surface = await driver.cdp.evaluate(() => {
+        const root = document.querySelector('[data-testid="combat-arena-3d"]');
+        const stage = document.querySelector('[data-testid="arena-stage"]');
+        const rect = stage.getBoundingClientRect();
+        return {
+          scrollTop: root.scrollTop,
+          stageTop: Math.round(rect.top),
+          stageBottom: Math.round(rect.bottom),
+          viewportHeight: window.innerHeight,
+          focusClass: root.classList.contains('arena-focus-mode'),
+          fightPlan: Boolean(document.querySelector('[data-testid="arena-fight-plan"]')),
+        };
+      });
+      assert.ok(surface.scrollTop > 0, `LA-46: the show root should have scrolled to the stage (scrollTop=${surface.scrollTop})`);
+      assert.ok(
+        surface.stageBottom > 0 && surface.stageTop < surface.viewportHeight,
+        `LA-46: the 3D stage must be inside the viewport (top=${surface.stageTop}, bottom=${surface.stageBottom}, vh=${surface.viewportHeight})`
+      );
+      assert.equal(surface.focusClass, false, 'LA-46: autofocus must not switch on Focus-on-the-Sand mode');
+      assert.equal(surface.fightPlan, true, 'LA-46: the briefing panels remain mounted above the stage');
+      await driver.clearErrorsAndAssertClean('LA-46');
+    },
+  });
 }
