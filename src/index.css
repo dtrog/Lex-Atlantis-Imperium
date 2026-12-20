@@ -379,3 +379,6 @@ html {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--ink-umber-light);
 }
+
+/* Sidebar theater glyphs (CSS-generated so button text stays the plain label). */
+.nav-glyph::before { content: attr(data-glyph); }

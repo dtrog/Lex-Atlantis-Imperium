@@ -2028,6 +2028,17 @@ export default function App() {
     armory: 'Armory',
   };
 
+  const theaterGlyphs: Record<ActiveTheater, string> = {
+    polity: '♜',
+    world3d: '◈',
+    wartable: '⚔',
+    combat: '✹',
+    council: '⚖',
+    codex: '✦',
+    skills: '✧',
+    armory: '⛨',
+  };
+
   const imperatorWickedness = campaign.imperatorWickedness ?? 0;
   const imperatorMood = getImperatorMood(imperatorWickedness);
   const imperatorMoodLabel =
@@ -2126,7 +2137,103 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+
+        </div>
+
+
+      </header>
+
+      <div className="flex flex-1 w-full min-h-0 flex-col lg:flex-row">
+        <aside className="w-full shrink-0 border-b border-[#252838] bg-[#0C0D15]/80 lg:sticky lg:top-[57px] lg:h-[calc(100vh-57px)] lg:w-60 lg:overflow-y-auto lg:border-b-0 lg:border-r">
+          <div className="flex flex-col gap-3 p-3">
+            <nav aria-label="Campaign Theaters" className="flex flex-col gap-3">
+              {([
+                ['Imperium', ['polity', 'world3d', 'wartable']],
+                ['Power', ['council', 'combat']],
+                ['The Self', ['codex', 'skills', 'armory']],
+              ] as Array<[string, ActiveTheater[]]>).map(([groupLabel, ids]) => {
+                const visible = ids.filter((id) => allowedTheaters.includes(id));
+                if (visible.length === 0) return null;
+                return (
+                  <div key={groupLabel}>
+                    <div className="mb-1 px-2 font-mono-num text-[8px] uppercase tracking-[0.24em] text-[#6E6558]">{groupLabel}</div>
+                    <div className="flex flex-wrap gap-1 lg:flex-col lg:flex-nowrap">
+                      {visible.map((id) => (
+                        <button
+                          key={id}
+                          type="button"
+                          data-testid={`nav-tab-${id}`}
+                          aria-current={theater === id ? 'page' : undefined}
+                          onClick={() => {
+                            audioEngine.playClick();
+                            setCouncilTabRequest(null);
+                            if (canAccessStageTheater(campaign, id, Boolean(combat))) {
+                              setTheater(id);
+                            }
+                          }}
+                          className={`group flex items-center gap-2 rounded-md border px-2.5 py-2 text-left text-[11px] font-display uppercase tracking-wider transition-colors whitespace-nowrap lg:w-full ${
+                            theater === id
+                              ? 'border-[#D4A44A]/80 bg-gradient-to-r from-[#2D2415] to-[#1A1510] text-[#F5DBA0] shadow-[inset_2px_0_0_#D4A44A]'
+                              : 'border-transparent text-[#A4AEBF] hover:border-[#3B322B] hover:bg-[#131017] hover:text-[#EAE1D0]'
+                          }`}
+                        >
+                          <span aria-hidden="true" data-glyph={theaterGlyphs[id]} className={`nav-glyph w-4 text-center text-[12px] ${theater === id ? 'text-[#E0B04E]' : 'text-[#6E6558] group-hover:text-[#C89B54]'}`} />
+                          <span className="min-w-0 truncate">{theaterLabels[id]}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </nav>
+
+            <div className="space-y-2.5 border-t border-[#252838] pt-3 lg:mt-auto">
+              <div className="rounded-lg border border-[#342C26] bg-[#121016] p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono-num text-[9px] uppercase tracking-[0.2em] text-[#C89B54]">Cycle {campaign.cycle}</span>
+                  <span
+                    data-testid="progression-stage-badge"
+                    data-stage={progressionStage}
+                    title={'Current Progression Stage: ' + stageGuide.stageLabel}
+                    className="rounded border border-[#6E5327]/70 bg-[#231B11] px-1.5 py-0.5 text-[8px] uppercase tracking-[0.12em] text-[#F5DBA0]"
+                  >
+                    {stageGuide.stageLabel.replace(/^Stage\s+\d+\s+of\s+\d+\s*·\s*/i, '')}
+                  </span>
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <span
+                    title={
+                      'Imperator wickedness ' +
+                      (imperatorWickedness >= 0 ? '+' : '') +
+                      imperatorWickedness +
+                      ' / 100 — ' +
+                      imperatorMoodLabel +
+                      '. Slave raids and arena cruelty are judged by this needle.'
+                    }
+                    className={`inline-flex px-1.5 py-0.5 rounded border font-mono-num text-[9px] uppercase tracking-wider ${imperatorMoodClass}`}
+                  >
+                    <span className="opacity-70 mr-1">Throne</span>
+                    <strong>{imperatorMoodLabel}</strong>
+                  </span>
+                </div>
+                {canAccessStageFeature(campaign, 'advance_cycle') && (
+                  <button
+                    type="button"
+                    data-testid="hud-advance-cycle-btn"
+                    onClick={() => {
+                      audioEngine.playClick();
+                      advanceCycle();
+                    }}
+                    title="Advance one Imperial Cycle (process household, stipends & world events)"
+                    className="mt-2 w-full px-2.5 py-1.5 rounded text-[10px] font-display uppercase tracking-wider border border-[#D4A44A]/80 bg-gradient-to-b from-[#332817] to-[#241C10] text-[#F5DBA0] hover:border-[#E0B04E] hover:from-[#3A2E1A] hover:to-[#2A2113] transition-colors whitespace-nowrap"
+                  >
+                    Advance Cycle →
+                  </button>
+                )}
+              </div>
+              <div>
+                <div className="mb-1 px-1 font-mono-num text-[8px] uppercase tracking-[0.24em] text-[#6E6558]">Ledgers &amp; Envoys</div>
+                          <div className="flex min-w-0 flex-wrap items-center justify-start gap-1.5">
             {progressionStage !== 'vetting' && (
               <button
                 type="button"
@@ -2250,75 +2357,11 @@ export default function App() {
               II
             </button>
           </div>
-        </div>
-
-        {/* Row 2 — campaign theaters (never squeezed) + stage & cycle controls */}
-        <div className="flex items-center gap-2 border-t border-[#252838] bg-[#0C0D15]/55 px-3 xl:px-5 py-1">
-          <nav aria-label="Campaign Theaters" className="flex items-center gap-1 overflow-x-auto min-w-0 flex-1">
-            {allowedTheaters.map((id) => (
-              <button
-                key={id}
-                type="button"
-                data-testid={`nav-tab-${id}`}
-                aria-current={theater === id ? 'page' : undefined}
-                onClick={() => {
-                  audioEngine.playClick();
-                  setCouncilTabRequest(null);
-                  if (canAccessStageTheater(campaign, id, Boolean(combat))) {
-                    setTheater(id);
-                  }
-                }}
-                className={`px-2.5 py-1 rounded text-[11px] font-display uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 ${
-                  theater === id
-                    ? 'bg-[#2A2218] border-[#E0B04E] text-[#F5DBA0]'
-                    : 'bg-transparent border-transparent text-[#A4AEBF] hover:border-[#3B322B] hover:text-[#EAE1D0]'
-                }`}
-              >
-                {theaterLabels[id]}
-              </button>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-1.5 shrink-0 pl-2 border-l border-[#252838]">
-            <span
-              title={
-                'Imperator wickedness ' +
-                (imperatorWickedness >= 0 ? '+' : '') +
-                imperatorWickedness +
-                ' / 100 — ' +
-                imperatorMoodLabel +
-                '. Slave raids and arena cruelty are judged by this needle.'
-              }
-              className={`hidden lg:inline px-1.5 py-0.5 rounded border font-mono-num text-[9px] uppercase tracking-wider ${imperatorMoodClass}`}
-            >
-              <span className="opacity-70 mr-1">Throne</span>
-              <strong>{imperatorMoodLabel}</strong>
-            </span>
-            <span
-              data-testid="progression-stage-badge"
-              data-stage={progressionStage}
-              title={`Current Progression Stage: ${stageGuide.stageLabel}`}
-              className="px-2 py-0.5 rounded border border-[#6E5327]/70 bg-[#231B11] text-[9px] uppercase tracking-[0.14em] text-[#F5DBA0] whitespace-nowrap"
-            >
-              {stageGuide.stageLabel.replace(/^Stage\s+\d+\s+of\s+\d+\s*·\s*/i, '')}
-            </span>
-            {canAccessStageFeature(campaign, 'advance_cycle') && (
-              <button
-                type="button"
-                data-testid="hud-advance-cycle-btn"
-                onClick={() => {
-                  audioEngine.playClick();
-                  advanceCycle();
-                }}
-                title="Advance one Imperial Cycle (process household, stipends & world events)"
-                className="px-2.5 py-1 rounded text-[10px] font-display uppercase tracking-wider border border-[#D4A44A]/80 bg-[#2D2415] text-[#F5DBA0] hover:border-[#E0B04E] hover:bg-[#3A2E1A] transition-colors whitespace-nowrap shrink-0"
-              >
-                Advance Cycle
-              </button>
-            )}
+              </div>
+            </div>
           </div>
-        </div>
-      </header>
+        </aside>
+        <div className="flex-1 min-w-0">
 
       {/* Main Playfield Container */}
       <main className={`flex-1 w-full max-w-[1440px] mx-auto p-4 md:p-5 ${demoActive ? 'pb-44' : ''}`}>
@@ -4012,6 +4055,8 @@ export default function App() {
           />
         )}
       </main>
+        </div>
+      </div>
 
       {/* Context-Aware Multi-Turn Chatbot & Real-Time Google Maps Grounding Drawer */}
       <EnvoyDrawer
