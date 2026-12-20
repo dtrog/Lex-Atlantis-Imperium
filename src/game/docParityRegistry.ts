@@ -3020,4 +3020,15 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     owner: 'src/game/courtLedger.ts',
     note: 'Wave 42 Court Ledger: the War Table dossier reads courtLedgerFor(campaign, nationId) from courtLedger.ts — clamped pair standing, envoy mood bands (Admiring/Warm/Neutral/Wary/Scornful), casus belli, atWarWith + resolved name, warSinceCycle/lastEventCycle, and the newest history consequence touching the nation (participant or payload nation id). Missing pair reads Standing 0 · Neutral with explicit no-record copy. Display-only, no save field or handler.',
   },
+  {
+    id: 'arena-autofocus',
+    doc: 'docs/arena-breeding-gambling.md',
+    includes: [
+      '**Opening autofocus.**',
+      'On the first appearance of an `arenaShow` the component scrolls the stage (`data-testid="arena-stage"`) into view once per mounted show',
+      'A non-arena mission (no `arenaShow`) never auto-scrolls.',
+    ],
+    owner: 'src/components/CombatArena3D.tsx',
+    note: 'Wave 42 opening autofocus: on the first appearance of hasArenaShow in CombatArena3D, one requestAnimationFrame calls arenaStageRef.current.scrollIntoView({ behavior: prefersReducedMotion() ? auto : smooth, block: center }) once per mounted show via autoScrolledShowRef; the ref resets when no show is mounted; focusMode (off by default) and the Focus on the Sand scroll are unchanged; a non-arena mission never auto-scrolls.',
+  },
 ];

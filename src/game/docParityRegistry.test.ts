@@ -8232,6 +8232,17 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(doc, /\*\*Wave 41 — The Stewards' Inquiry \(Wave 40 follow-ups closed\)\.\*\*/);
   },
 
+  'arena-autofocus': (doc) => {
+    const ui = source('src/components/CombatArena3D.tsx');
+    assert.match(ui, /autoScrolledShowRef/);
+    assert.match(ui, /stage\.scrollIntoView\(\{/);
+    assert.match(ui, /behavior: prefersReducedMotion\(\) \? 'auto' : 'smooth',/);
+    assert.match(ui, /block: 'center',/);
+    assert.match(ui, /data-testid="arena-stage"/);
+    assert.match(doc, /\*\*Opening autofocus\.\*\*/);
+    assert.match(doc, /A non-arena mission \(no `arenaShow`\) never auto-scrolls\./);
+  },
+
   'arena-crowd-arms': (doc) => {
     const env = source('src/components/scene3d/arenaEnvironment.ts');
     assert.match(env, /crowdArm\.name = 'arena_crowd_arms'/);
