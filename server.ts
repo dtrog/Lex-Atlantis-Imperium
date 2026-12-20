@@ -744,6 +744,30 @@ interface ChatHistoryItem {
 async function startServer() {
   const app = express();
 
+  // Android shell (Capacitor) — the packaged app serves its UI from the WebView
+  // origin (`https://localhost`) and may call this server when the player points
+  // it at one (VITE_API_BASE_URL, or localStorage `lex_atlantis_api_base`; see
+  // src/platform/androidBridge.ts). Grant CORS to those shell origins only:
+  // browser same-origin callers send no Origin here and any other origin gets no
+  // `Access-Control-Allow-Origin`. The preflight is answered before the token
+  // bucket, like any bodyless request; the real answer still pays its bucket.
+  const SHELL_ORIGINS = new Set(['https://localhost', 'http://localhost', 'capacitor://localhost']);
+  app.use('/api', (req, res, next) => {
+    const origin = req.headers.origin;
+    if (typeof origin === 'string' && SHELL_ORIGINS.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Max-Age', '600');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    return next();
+  });
+
   // HTTP admission (RT-4). A deterministic per-IP token bucket guards every
   // `/api/*` request before body parsing, so a throttled caller never pays JSON
   // decoding and a LAN peer cannot drain the paid LLM quota. Two tiers: the
