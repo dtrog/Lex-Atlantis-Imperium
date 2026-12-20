@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ASSET_PATHS, SKILL_TREE } from '../game/data';
+import { canBuySkill, skillPrereqMet } from '../game/access';
 import { CHARACTER_TRAITS, getMoralAlignmentInfo } from '../game/lifeSimEngine';
 import { CampaignState } from '../game/types';
 
@@ -139,6 +140,7 @@ export const SkillTreeView: React.FC<SkillTreeViewProps> = ({ campaign, onUnlock
               key={b.id}
               type="button"
               onClick={() => setBranchId(b.id)}
+              aria-pressed={selected}
               data-testid={`skill-branch-${b.id}`}
               className={`text-left rounded-md border px-3 py-2 transition-colors ${
                 selected
@@ -171,8 +173,8 @@ export const SkillTreeView: React.FC<SkillTreeViewProps> = ({ campaign, onUnlock
         <div className="flex flex-col gap-2.5">
           {nodes.map((node) => {
             const unlocked = unlockedIds.includes(node.id);
-            const prereqMet = !node.requires || unlockedIds.includes(node.requires);
-            const canBuy = !unlocked && prereqMet && campaign.skillPoints >= node.costSp;
+            const prereqMet = skillPrereqMet(campaign, node);
+            const canBuy = canBuySkill(campaign, node);
             const status = unlocked
               ? 'Mastered'
               : !prereqMet
@@ -183,6 +185,7 @@ export const SkillTreeView: React.FC<SkillTreeViewProps> = ({ campaign, onUnlock
             return (
               <div
                 key={node.id}
+                data-testid={`skill-node-${node.id}`}
                 className={`rounded border px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3 ${
                   unlocked
                     ? 'bg-[#252017] border-[#D4A44A]'
@@ -209,9 +212,14 @@ export const SkillTreeView: React.FC<SkillTreeViewProps> = ({ campaign, onUnlock
                       type="button"
                       disabled={!canBuy}
                       onClick={() => onUnlockSkill(node.id)}
+                      data-testid={`skill-unlock-${node.id}`}
                       className="px-3 py-1.5 bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider rounded hover:bg-[#E4B860] disabled:bg-[#231F26] disabled:text-[#786E62] transition-colors"
                     >
-                      {canBuy ? `Unlock · ${node.costSp} SP` : 'Locked'}
+                      {canBuy
+                        ? `Unlock · ${node.costSp} SP`
+                        : prereqMet
+                          ? `Need ${node.costSp} SP`
+                          : 'Previous tier'}
                     </button>
                   )}
                 </div>

@@ -720,4 +720,81 @@ export function registerTests(register) {
       await driver.clearErrorsAndAssertClean('T4-OVH-05');
     },
   });
+
+  register({
+    id: 'T4-OVH-06',
+    tier: 4,
+    feature: 'OVERHAUL-PROGRESSION',
+    track: 'overhaul_playthrough',
+    name: 'Skills screen spends SP once, enforces tier prerequisites, and preserves mastery across branches',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1', { unlockStage: 'citizen' });
+      await driver.clickNavTab(/^Skills/i);
+      await driver.waitFor(
+        () => Boolean(document.querySelector('[data-testid="skill-node-martial_1"]')),
+        8000,
+        40,
+        'Skills screen did not render the Martial branch'
+      );
+
+      const locked = await driver.cdp.evaluate(() => ({
+        sp: document.querySelector('[data-testid="hud-skills-shortcut"]')?.textContent,
+        tier2Disabled: document.querySelector('[data-testid="skill-unlock-martial_2"]')?.disabled,
+      }));
+      assert.equal(locked.sp, 'SP2');
+      assert.equal(locked.tier2Disabled, true, 'Tier 2 must require Tier 1');
+
+      await driver.clickElementFromEval(
+        () => document.querySelector('[data-testid="skill-unlock-martial_1"]'),
+        [],
+        'Unlock Rampart Ballistics'
+      );
+      await driver.waitFor(
+        () => document.querySelector('[data-testid="skill-node-martial_1"]')?.textContent?.includes('Mastered'),
+        10000,
+        50,
+        'Rampart Ballistics did not become mastered'
+      );
+      const purchased = await driver.cdp.evaluate(() => ({
+        sp: document.querySelector('[data-testid="hud-skills-shortcut"]')?.textContent,
+        martial: document.querySelector('[data-testid="skill-branch-martial"]')?.textContent,
+        tier2Disabled: document.querySelector('[data-testid="skill-unlock-martial_2"]')?.disabled,
+      }));
+      assert.equal(purchased.sp, 'SP1', 'Exactly 1 SP must be spent');
+      assert.match(purchased.martial || '', /1\/5 mastered/);
+      assert.equal(purchased.tier2Disabled, false, 'Tier 2 must become purchasable');
+
+      await driver.clickElementFromEval(
+        () => document.querySelector('[data-testid="skill-branch-shadow"]'),
+        [],
+        'Select Shadow branch'
+      );
+      await driver.waitFor(() => Boolean(document.querySelector('[data-testid="skill-node-shadow_1"]')));
+      await driver.clickElementFromEval(
+        () => document.querySelector('[data-testid="skill-unlock-shadow_1"]'),
+        [],
+        'Unlock Markus Vellus Doctrine'
+      );
+      await driver.waitFor(
+        () => document.querySelector('[data-testid="skill-node-shadow_1"]')?.textContent?.includes('Mastered'),
+        10000,
+        50,
+        'Shadow Tier 1 did not become mastered'
+      );
+      const crossBranch = await driver.cdp.evaluate(() => ({
+        sp: document.querySelector('[data-testid="hud-skills-shortcut"]')?.textContent,
+        martial: document.querySelector('[data-testid="skill-branch-martial"]')?.textContent,
+        shadow: document.querySelector('[data-testid="skill-branch-shadow"]')?.textContent,
+        shadowPressed: document.querySelector('[data-testid="skill-branch-shadow"]')?.getAttribute('aria-pressed'),
+        martialNodeVisible: Boolean(document.querySelector('[data-testid="skill-node-martial_1"]')),
+      }));
+      assert.equal(crossBranch.sp, 'SP0');
+      assert.match(crossBranch.martial || '', /1\/5 mastered/, 'Changing branches must preserve mastery');
+      assert.match(crossBranch.shadow || '', /1\/5 mastered/);
+      assert.equal(crossBranch.shadowPressed, 'true');
+      assert.equal(crossBranch.martialNodeVisible, false, 'Only the selected branch should render');
+
+      await driver.clearErrorsAndAssertClean('T4-OVH-06');
+    },
+  });
 }

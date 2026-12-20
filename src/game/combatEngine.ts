@@ -173,6 +173,7 @@ export function getHeroCombatBonuses(campaign: CampaignState) {
   let maxHp = role.bonusStats.maxHp + resBonus;
   let armor = role.bonusStats.armor;
   let comboBonusPct = companion.bonusStats.comboBonusPct;
+  let highGroundBonusPct = 0;
   const unlockedAbilities: string[] = [];
 
   for (const sid of campaign.unlockedSkillIds) {
@@ -182,6 +183,7 @@ export function getHeroCombatBonuses(campaign: CampaignState) {
     if (node.statModifiers?.maxHp) maxHp += node.statModifiers.maxHp;
     if (node.statModifiers?.armor) armor += node.statModifiers.armor;
     if (node.statModifiers?.comboBonusPct) comboBonusPct += node.statModifiers.comboBonusPct;
+    if (node.statModifiers?.highGroundBonusPct) highGroundBonusPct += node.statModifiers.highGroundBonusPct;
     if (node.unlocksAbilityId) unlockedAbilities.push(node.unlocksAbilityId);
   }
 
@@ -201,6 +203,7 @@ export function getHeroCombatBonuses(campaign: CampaignState) {
     armor,
     moveRange: role.bonusStats.moveRange,
     comboBonusPct,
+    highGroundBonusPct,
     unlockedAbilities,
   };
 }
@@ -276,6 +279,7 @@ export function isFlankingAttack(
 export interface AttackPreview {
   damage: number;
   highGround: boolean;
+  highGroundBonusPct: number;
   flanking: boolean;
   inCover: boolean;
   exposed: boolean;
@@ -289,12 +293,14 @@ export function computeAttackPreview(
   target: CombatUnit,
   ability: CombatAbility,
   state: CombatState,
-  comboBonusPct: number = 0
+  comboBonusPct: number = 0,
+  heroHighGroundBonusPct: number = 0
 ): AttackPreview {
   const attackerTile = getTileAt(state.tiles, attacker.x, attacker.y);
   const targetTile = getTileAt(state.tiles, target.x, target.y);
 
   const highGround = attackerTile?.terrain === 'high_ground';
+  const highGroundBonusPct = attacker.id === 'hero' ? heroHighGroundBonusPct : 0;
   const effectiveRange = ability.range + (highGround ? 1 : 0);
   const flanking = isFlankingAttack(attacker, target, state.units);
   const inCover =
@@ -310,7 +316,7 @@ export function computeAttackPreview(
   const combo = resolveElementalCombo(effectivePrime, ability.element);
 
   let raw = ability.baseDamage + Math.round(attacker.attack * 0.45);
-  if (highGround) raw *= 1.25;
+  if (highGround) raw *= 1.25 * (1 + highGroundBonusPct / 100);
   if (flanking) raw *= 1.35;
   if (inCover) raw *= 0.7;
   if (exposed) raw *= 1.25;
@@ -327,6 +333,7 @@ export function computeAttackPreview(
   return {
     damage: Math.round(mitigated),
     highGround,
+    highGroundBonusPct,
     flanking,
     inCover,
     exposed,
@@ -2447,7 +2454,14 @@ export function executeAbility(
       const target = nextUnits.find((u) => u.id === rawTarget.id);
       if (!target || target.hp <= 0) continue;
 
-      const preview = computeAttackPreview(attacker, target, ability, state, bonuses.comboBonusPct);
+      const preview = computeAttackPreview(
+        attacker,
+        target,
+        ability,
+        state,
+        bonuses.comboBonusPct,
+        bonuses.highGroundBonusPct
+      );
       let dmgRemaining = preview.damage;
 
       // Shield absorption (Lex Annihilation shatters shields outright)

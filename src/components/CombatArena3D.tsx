@@ -1438,6 +1438,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           previewAbility,
           combat,
           bonuses.comboBonusPct,
+          bonuses.highGroundBonusPct,
         )
       : null;
 
@@ -4935,7 +4936,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                       COMBO: {attackPreview.combo.name}
                     </span>
                   )}
-                  {attackPreview.highGround && <span className="text-[11px] text-[#F5DBA0]">High Ground +25%</span>}
+                  {attackPreview.highGround && (
+                    <span className="text-[11px] text-[#F5DBA0]">
+                      High Ground +25%
+                      {attackPreview.highGroundBonusPct > 0 && ` · Rampart +${attackPreview.highGroundBonusPct}%`}
+                    </span>
+                  )}
                   {attackPreview.flanking && <span className="text-[11px] text-[#7CE0C9]">Flank +35%</span>}
                   {attackPreview.exposed && <span className="text-[11px] text-[#F5DBA0]">Exposed +25%</span>}
                   {previewPinned && (

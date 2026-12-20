@@ -1,5 +1,6 @@
 import {
   AICompanionDef,
+  AICompanionId,
   CitizenRoleDef,
   CombatAbility,
   CraftingRecipe,
@@ -225,6 +226,13 @@ export const AI_COMPANIONS: AICompanionDef[] = [
     lexQuote: '§2.10 Concilium Umbrae: Umbra custodit quod lux non videt — the shadow keeps what the light cannot see.',
   },
 ];
+
+/** Markus enters only through his takeover; players choose among provisional constructs. */
+export const SELECTABLE_AI_COMPANIONS = AI_COMPANIONS.filter((companion) => companion.id !== 'markus');
+
+export function isSelectableAICompanion(companionId: string): companionId is Exclude<AICompanionId, 'markus'> {
+  return SELECTABLE_AI_COMPANIONS.some((companion) => companion.id === companionId);
+}
 
 export const COMBAT_ABILITIES: Record<string, CombatAbility> = {
   bolter_shot: {
@@ -816,12 +824,12 @@ export const SKILL_TREE: SkillNode[] = [
     id: 'martial_1', branch: 'martial', tier: 1,
     name: 'Rampart Ballistics',
     description: '+5 Base Attack and +10% bonus damage when attacking from High Ground.',
-    costSp: 1, statModifiers: { attack: 5 },
+    costSp: 1, statModifiers: { attack: 5, highGroundBonusPct: 10 },
   },
   {
     id: 'martial_2', branch: 'martial', tier: 2,
     name: 'Aegis Siege Plate',
-    description: '+25 Max HP and +4 Armor for the Operative during tactical sieges.',
+    description: '+25 Max HP and +4 Armor for the Operative in tactical combat.',
     costSp: 1, requires: 'martial_1', statModifiers: { maxHp: 25, armor: 4 },
   },
   {
@@ -833,7 +841,7 @@ export const SKILL_TREE: SkillNode[] = [
   {
     id: 'martial_4', branch: 'martial', tier: 4,
     name: 'Trenchbreaker Doctrine',
-    description: '+5 Attack and +10% Elemental Combo damage when breaching fortified positions.',
+    description: '+5 Attack and +10% Elemental Combo damage in tactical combat.',
     costSp: 2, requires: 'martial_3', statModifiers: { attack: 5, comboBonusPct: 10 },
   },
   {
@@ -853,7 +861,7 @@ export const SKILL_TREE: SkillNode[] = [
   {
     id: 'shadow_2', branch: 'shadow', tier: 2,
     name: 'Regulator Slayer',
-    description: '+7 Base Attack and lethal flanking precision against high-value targets.',
+    description: '+7 Base Attack for the Operative in tactical combat.',
     costSp: 1, requires: 'shadow_1', statModifiers: { attack: 7 },
   },
   {

@@ -39,6 +39,7 @@ import {
   stepCorridors,
 } from './corridorLedger';
 import { deriveProgressionStage } from './progressionGuide';
+import { canBuySkill } from './access';
 import { recordRemains } from './undertakerEngine';
 import { stepAuthorityLife } from './authorityLifeEngine';
 import { initialTavernState, stepTavern } from './tavernEngine';
@@ -54,6 +55,7 @@ import {
   IMPERIAL_LAWS,
   INITIAL_NATIONS,
   INITIAL_RIVAL_FACTIONS,
+  isSelectableAICompanion,
   NARRATIVE_CHAPTERS,
   RESOURCE_META,
   SKILL_TREE,
@@ -336,6 +338,7 @@ export function generateStandingMissions(
 }
 
 export function createInitialCampaign(profile: CharacterProfile): CampaignState {
+  const companionId = isSelectableAICompanion(profile.companionId) ? profile.companionId : 'sentinel';
   const role = CITIZEN_ROLES.find((r) => r.id === profile.roleId) ?? CITIZEN_ROLES[0];
   const startingWeapon = STARTING_ITEMS.find((i) => i.slot === 'weapon') ?? null;
   const startingArmor = STARTING_ITEMS.find((i) => i.slot === 'armor') ?? null;
@@ -346,7 +349,7 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
   const { stats, skills } =
     rolledStats ?? computeInitialStatsAndSkills(profile.roleId, profile.traitIds ?? []);
   // The full moral compass: traits + stats + lineage (sigil) + AI companion.
-  const moralCompass = computeMoralCompass(profile.traitIds ?? [], profile.sigilId, profile.companionId, stats);
+  const moralCompass = computeMoralCompass(profile.traitIds ?? [], profile.sigilId, companionId, stats);
   const initialEthicalScore = moralCompass.score;
 
   const initialNations = INITIAL_NATIONS.map((n) => ({ ...n }));
@@ -389,7 +392,7 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
   ];
 
   return {
-    profile: { ...profile, traitIds: profile.traitIds ? [...profile.traitIds] : [] },
+    profile: { ...profile, companionId, traitIds: profile.traitIds ? [...profile.traitIds] : [] },
     cycle: 1,
     act: 1,
     dominance: 18,
@@ -2353,9 +2356,18 @@ export function chooseCompanion(campaign: CampaignState, companionId: string): C
         'Markus Vellus does not yield his seat: “You were not choosing an adviser. You were being chosen.”',
     };
   }
+  if (!isSelectableAICompanion(companionId)) {
+    return {
+      ...campaign,
+      markusBriefing:
+        companionId === 'markus'
+          ? 'Markus Vellus is no provisional construct for assignment. He takes the companion seat only by his own takeover.'
+          : 'That Chancery construct is not registered for assignment.',
+    };
+  }
   return {
     ...campaign,
-    profile: { ...campaign.profile, companionId: companionId as CampaignState['profile']['companionId'] },
+    profile: { ...campaign.profile, companionId },
     companionBond: { affinity: 50, discontent: 0 },
     companionEnded: false,
     markusBriefing: 'A new sworn companion now stands at your side.',
@@ -3261,15 +3273,12 @@ export function repealImperialLaw(
 
 export function unlockSkillNode(campaign: CampaignState, skillId: string): CampaignState {
   const node = SKILL_TREE.find((s) => s.id === skillId);
-  if (!node) return campaign;
-  if (campaign.unlockedSkillIds.includes(skillId)) return campaign;
-  if (campaign.skillPoints < node.costSp) return campaign;
-  if (node.requires && !campaign.unlockedSkillIds.includes(node.requires)) return campaign;
+  if (!node || !canBuySkill(campaign, node)) return campaign;
 
   return {
     ...campaign,
     skillPoints: campaign.skillPoints - node.costSp,
-    unlockedSkillIds: [...campaign.unlockedSkillIds, skillId],
+    unlockedSkillIds: [...(campaign.unlockedSkillIds ?? []), skillId],
     markusBriefing: `“Mastery acquired: ${node.name}. Your tactical and political leverage deepens.”`,
   };
 }
