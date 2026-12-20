@@ -247,7 +247,7 @@ Defined in `SKILL_TREE` (`src/game/data.ts`) and unlocked via `unlockSkillNode` 
 
 | Tier | Cost | Node Name | Exact Modifiers & Unlocks |
 | :---: | :---: | :--- | :--- |
-| 1 | `1 SP` | **Rampart Ballistics** | `+5` Attack |
+| 1 | `1 SP` | **Rampart Ballistics** | `+5` Attack · hero attacks from High Ground gain an additional `×1.10` damage multiplier |
 | 2 | `1 SP` | **Aegis Siege Plate** | `+25` Max HP, `+4` Armor |
 | 3 | `2 SP` | **Cathedral Orbital Lance** | `+6` Attack · **Unlocks Active Ability: `orbital_lance` (Cathedral Lance AoE Pyro)** |
 | 4 | `2 SP` | **Trenchbreaker Doctrine** | `+5` Attack, `+10%` Elemental Combo Damage |
@@ -382,7 +382,7 @@ In a non-arena AP battle, deploy your **retinue** — the Sovereign and their Sw
 
 **The Combat Contract (`combatEngine.ts`) — non-arena AP battles:**
 
-- **Damage:** `raw = ability.baseDamage + round(attacker.attack × 0.45)`, then situational multipliers — High Ground `×1.25`, Flanking `×1.35` (attacker adjacent to the target's far side, or any living same-faction ally adjacent to the target), Cover `×0.7` (target in ruins and attacked from distance > 1 — **not** ranged-only), Exposed `×1.25`, Companion Buff `×1.25`, `Volt` cast from an `aether_conduit` tile `×1.2` — then the combo factor `×(comboMultiplier × (1 + comboBonus%/100))`. Mitigation: `damage = max(4, raw − target.armor)`; the **THERMAL SHATTER** combo ignores armor.
+- **Damage:** `raw = ability.baseDamage + round(attacker.attack × 0.45)`, then situational multipliers — High Ground `×1.25` (plus Rampart Ballistics `×1.10` for the hero), Flanking `×1.35` (attacker adjacent to the target's far side, or any living same-faction ally adjacent to the target), Cover `×0.7` (target in ruins and attacked from distance > 1 — **not** ranged-only), Exposed `×1.25`, Companion Buff `×1.25`, `Volt` cast from an `aether_conduit` tile `×1.2` — then the combo factor `×(comboMultiplier × (1 + comboBonus%/100))`. Mitigation: `damage = max(4, raw − target.armor)`; the **THERMAL SHATTER** combo ignores armor.
 - **Action Points:** the Sovereign has `min(6, 2 + floor(level/3))` AP; the Sworn Companion has `2`; enemies have `2`. Every ability spends its `apCost` from `COMBAT_ABILITIES` (cast via keys `1`–`4`).
 - **Movement:** one move per turn within the unit's `moveRange`, costing **no** AP (a per-turn `hasMoved` flag); reachable tiles come from `getReachableTiles`.
 - **Shield:** units carry shield points that absorb incoming damage before HP (e.g. Companion `12`, Vetting Proctor `8`).

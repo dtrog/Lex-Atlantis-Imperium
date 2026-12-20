@@ -12,9 +12,10 @@ import {
   executeEnemyTurn,
   executeMove,
   executeNpcAlliesTurn,
+  getHeroCombatBonuses,
   resolveElementalCombo,
 } from './combatEngine';
-import { createInitialCampaign, applyCombatOutcome } from './strategyEngine';
+import { createInitialCampaign, applyCombatOutcome, unlockSkillNode } from './strategyEngine';
 import { COMBAT_ABILITIES } from './data';
 import { beastAppearance } from './beastLabEngine';
 import { getFighterCombatStats } from './fighterProgression';
@@ -61,6 +62,29 @@ test('high ground and exposed vulnerability boost tactical attack preview damage
   );
   assert.equal(hgPreview.highGround, true);
   assert.ok(hgPreview.damage > basePreview.damage);
+
+  const learned = unlockSkillNode(campaign, 'martial_1');
+  const rampartBonus = getHeroCombatBonuses(learned).highGroundBonusPct;
+  assert.equal(rampartBonus, 10);
+  const rampartPreview = computeAttackPreview(
+    state.units.find((u) => u.id === 'hero')!,
+    enemy,
+    ability,
+    state,
+    0,
+    rampartBonus
+  );
+  assert.equal(rampartPreview.highGroundBonusPct, 10);
+  assert.ok(rampartPreview.damage > hgPreview.damage, 'Rampart Ballistics increases high-ground damage');
+  const companionPreview = computeAttackPreview(
+    state.units.find((u) => u.id === 'companion')!,
+    enemy,
+    ability,
+    state,
+    0,
+    rampartBonus
+  );
+  assert.equal(companionPreview.highGroundBonusPct, 0, 'The hero mastery does not buff allies');
 
   const buffedState = activateCompanionGuidance(state, campaign.profile.companionId);
   assert.equal(buffedState.companionBuffActive, true);

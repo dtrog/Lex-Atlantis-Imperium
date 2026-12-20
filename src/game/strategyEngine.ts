@@ -33,6 +33,7 @@ import {
   stepCorridors,
 } from './corridorLedger';
 import { deriveProgressionStage } from './progressionGuide';
+import { canBuySkill } from './access';
 import { recordRemains } from './undertakerEngine';
 import { stepAuthorityLife } from './authorityLifeEngine';
 import { initialTavernState, stepTavern } from './tavernEngine';
@@ -3255,15 +3256,12 @@ export function repealImperialLaw(
 
 export function unlockSkillNode(campaign: CampaignState, skillId: string): CampaignState {
   const node = SKILL_TREE.find((s) => s.id === skillId);
-  if (!node) return campaign;
-  if (campaign.unlockedSkillIds.includes(skillId)) return campaign;
-  if (campaign.skillPoints < node.costSp) return campaign;
-  if (node.requires && !campaign.unlockedSkillIds.includes(node.requires)) return campaign;
+  if (!node || !canBuySkill(campaign, node)) return campaign;
 
   return {
     ...campaign,
     skillPoints: campaign.skillPoints - node.costSp,
-    unlockedSkillIds: [...campaign.unlockedSkillIds, skillId],
+    unlockedSkillIds: [...(campaign.unlockedSkillIds ?? []), skillId],
     markusBriefing: `“Mastery acquired: ${node.name}. Your tactical and political leverage deepens.”`,
   };
 }

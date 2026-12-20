@@ -2684,6 +2684,8 @@ export interface SkillNode {
     maxHp?: number;
     armor?: number;
     comboBonusPct?: number;
+    /** Additional hero damage multiplier while attacking from high ground. */
+    highGroundBonusPct?: number;
     tradeBonusPct?: number;
     schemeBonus?: number;
   };
