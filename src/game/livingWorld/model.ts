@@ -25,6 +25,8 @@ import {
   type CampaignState,
   type CharacterBond,
   type EnvoyLetterPayload,
+  type FavorCalledKind,
+  type FavorCalledPayload,
   type LivingWorldState,
   type NpcScandalPayload,
   type NationRelation,
@@ -105,6 +107,7 @@ const DISPATCH_KINDS: ReadonlySet<string> = new Set<WorldDispatchKind>([
   'alliance_offer',
   'npc_scandal',
   'envoy_letter',
+  'favor_called',
 ]);
 const ENVOY_LETTER_TONES: ReadonlySet<string> = new Set([
   'triumph',
@@ -113,6 +116,7 @@ const ENVOY_LETTER_TONES: ReadonlySet<string> = new Set([
   'brave_loss',
   'disgrace',
 ]);
+const FAVOR_CALLED_KINDS: ReadonlySet<string> = new Set(['stipend', 'release_prisoner']);
 const NATION_STANCES: ReadonlySet<string> = new Set<NationStance>([
   'hostile',
   'neutral',
@@ -478,6 +482,10 @@ function normalizeDispatch(value: unknown): WorldDispatch | null {
       const payload = normalizeEnvoyLetterPayload(value.payload);
       return payload ? { ...base, kind, payload } : null;
     }
+    case 'favor_called': {
+      const payload = normalizeFavorCalledPayload(value.payload);
+      return payload ? { ...base, kind, payload } : null;
+    }
     default:
       return null;
   }
@@ -648,6 +656,19 @@ function normalizeEnvoyLetterPayload(value: unknown): EnvoyLetterPayload | null 
   };
 }
 
+function normalizeFavorCalledPayload(value: unknown): FavorCalledPayload | null {
+  if (!isRawRecord(value)) return null;
+  const agentId = idOr(value.agentId);
+  const favorKind = idOr(value.favorKind);
+  if (!agentId || !favorKind || !FAVOR_CALLED_KINDS.has(favorKind)) return null;
+  return {
+    agentId,
+    favorKind: favorKind as FavorCalledKind,
+    amountDinarii: clamp(truncOr(value.amountDinarii, 0), 0, MAX_AMOUNT_DINARII),
+    targetId: idOr(value.targetId) ?? null,
+  };
+}
+
 // --- Declarative effects ----------------------------------------------------
 
 /**
@@ -793,6 +814,11 @@ function normalizeCommands(value: unknown): WorldCommand[] {
         if (challengeId && category && ARENA_CATEGORIES.has(category)) {
           commands.push({ kind, challengeId, category: category as ArenaCategory });
         }
+        break;
+      }
+      case 'release_prisoner': {
+        const prisonerId = idOr(entry.prisonerId);
+        if (prisonerId) commands.push({ kind, prisonerId });
         break;
       }
       default:
@@ -1317,6 +1343,16 @@ function applyWorldCommand(
         standingMissions: [...missions, mission].slice(-6),
       };
     }
+    case 'release_prisoner': {
+      const prisonerId = typeof command.prisonerId === 'string' ? command.prisonerId : '';
+      if (!prisonerId) return campaign;
+      const prisoners = Array.isArray(campaign.prisoners) ? campaign.prisoners : [];
+      if (!prisoners.some((prisoner) => prisoner.id === prisonerId)) return campaign;
+      return {
+        ...campaign,
+        prisoners: prisoners.filter((prisoner) => prisoner.id !== prisonerId),
+      };
+    }
     case 'launch_arena_bout':
     default:
       // The bout is launched by the host app: the resolver only marks the
@@ -1624,6 +1660,10 @@ function missingTarget(
         )
       );
       if (!missions.some((mission) => !previousIds.has(mission.id))) return true;
+    }
+    if (command.kind === 'release_prisoner') {
+      const prisoners = Array.isArray(before.prisoners) ? before.prisoners : [];
+      if (!prisoners.some((prisoner) => prisoner.id === command.prisonerId)) return true;
     }
   }
   return false;

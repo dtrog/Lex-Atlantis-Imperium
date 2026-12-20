@@ -274,6 +274,11 @@ function lapseEffectsFor(dispatch: WorldDispatch): WorldEffectDelta | null {
           delta: -3,
         },
       } as WorldEffectDelta;
+    case 'favor_called':
+      // Silence costs goodwill, never the favour and never the treasury.
+      return {
+        agent: { agentId: dispatch.payload.agentId, affinity: -8, loyalty: -4 },
+      } as WorldEffectDelta;
     default:
       return null;
   }
@@ -299,6 +304,8 @@ function lapseNote(dispatch: WorldDispatch): string {
       return `The challenge of ${dispatch.actorName} goes unanswered. The crowd seethes, and the throne looks afraid.`;
     case 'envoy_letter':
       return `The letter from ${dispatch.actorName} is left to yellow on the marble. Its court takes the silence as a snub.`;
+    case 'favor_called':
+      return `${dispatch.actorName} calls in the favour and is met with silence. The debt is remembered, and so is the slight.`;
     default:
       return 'The dispatch lapses unanswered.';
   }

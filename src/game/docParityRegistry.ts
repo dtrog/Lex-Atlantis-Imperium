@@ -2341,7 +2341,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     doc: 'docs/living-world-dispatches.md',
     includes: [
       '### Envoy\'s Letter (`envoy_letter`)',
-      'the nine dispatch kinds',
+      'the ten dispatch kinds',
       'At most **one** envoy letter is pending at a time',
       'expires after **two cycles**',
       '| **Triumph** | highest-standing envoy | a purple-lined gift | accept the homage (`+60 DA`, standing `+4`); demand more (`+100 DA`, standing `−5`); decline (`+1` standing) |',
@@ -3030,5 +3030,18 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     ],
     owner: 'src/components/CombatArena3D.tsx',
     note: 'Wave 42 opening autofocus: on the first appearance of hasArenaShow in CombatArena3D, one requestAnimationFrame calls arenaStageRef.current.scrollIntoView({ behavior: prefersReducedMotion() ? auto : smooth, block: center }) once per mounted show via autoScrolledShowRef; the ref resets when no show is mounted; focusMode (off by default) and the Focus on the Sand scroll are unchanged; a non-arena mission never auto-scrolls.',
+  },
+  {
+    id: 'living-world-favor-called',
+    doc: 'docs/living-world-dispatches.md',
+    includes: [
+      '### Favour Called (`favor_called`)',
+      '| **Favour called** | Court |',
+      '`owedFavors −1`, affinity `+15`, loyalty `+8`',
+      '`owedFavors` stays, affinity `−10`, loyalty `−5`',
+      '`amountDinarii` = `clamp(40 + loyalty, 60, 140)` DA',
+    ],
+    owner: 'src/game/livingWorld/characterAgency.ts',
+    note: 'Favour Called (tenth dispatch kind): agents with owedFavors > 0 call a stipend or a prisoner release; honour spends one favour (+15 affinity, +8 loyalty; release: ethical +3 and the prisoner freed), buy-out spends one favour for the stipend amount (+4 affinity, +2 shadow), refuse leaves the favour standing (−10 affinity, −5 loyalty); three-cycle cooldown.',
   },
 ];

@@ -6,13 +6,13 @@
 
 > *Markus Vellus:* "The throne used to wait for petitions it had already written. Now the world writes first: a foreign court bills the treasury, a friendly court offers a pact, saboteurs burn a power plant, two neighbours go to war, a clerk asks for a stipend, a citizen sells a rival's scandal, two courtiers drag a feud into the audience hall, and a champion calls for the sand. Every answer has a price, every price is paid once, and the silence of the throne is also an answer — the most expensive one."
 
-The world used to be a stage. Nations were stat blocks the throne pushed around; named citizens ran generic missions and never wanted anything. Now they **initiate**. One drawer answers all of it, every answer has a price, and the consequences chain. This guide covers the nine dispatch kinds — four from the nations, four from the court, and the envoy's letter that follows a graded arena card — the response economy, the two persistent ledgers, the caps and the lapse rule, the inbox, and why none of it can corrupt a save. Every number below is the engine's own constant (`src/game/livingWorld/model.ts` → `WORLD_LIMITS`, and the planners beside it); nothing here is a UI estimate.
+The world used to be a stage. Nations were stat blocks the throne pushed around; named citizens ran generic missions and never wanted anything. Now they **initiate**. One drawer answers all of it, every answer has a price, and the consequences chain. This guide covers the ten dispatch kinds — four from the nations, five from the court, and the envoy's letter that follows a graded arena card — the response economy, the two persistent ledgers, the caps and the lapse rule, the inbox, and why none of it can corrupt a save. Every number below is the engine's own constant (`src/game/livingWorld/model.ts` → `WORLD_LIMITS`, and the planners beside it); nothing here is a UI estimate.
 
 ---
 
 ## I. What the world can say
 
-Nine kinds — four from the nations, four from the court, and one from the arena. The cycle creates the planner dispatches; a graded arena card creates the envoy's letter. The player never writes a dispatch.
+Ten kinds — four from the nations, five from the court, and one from the arena. The cycle creates the planner dispatches; a graded arena card creates the envoy's letter. The player never writes a dispatch.
 
 | Kind | Source | What it is | The culprit / actor |
 | :--- | :--- | :--- | :--- |
@@ -24,6 +24,7 @@ Nine kinds — four from the nations, four from the court, and one from the aren
 | **Court scandal** | Court | A citizen brings a rival's documented shame to the throne and asks what it is worth | The ambitious or cruel citizen; the rival is the target |
 | **Rivalry** | Court | Two named citizens hate each other; one brings the feud to the throne | The aggrieved citizen; the other is the target |
 | **Arena challenge** | Court | A champion calls the throne (or its heir or consort) onto the sand | The most seasoned fighter in the city (highest combat XP), or failing that a deterministic citizen |
+| **Favour called** | Court | A citizen who once did the throne a service calls it in: a stipend or a prisoner's release | The citizen who is owed a favour (`owedFavors > 0`) |
 | **Envoy's letter** | Nation | A foreign envoy writes after a graded arena card — gift, courtesy, complaint, condolence or demand | The attending envoy who felt the result most (Wave 25's foreign box) |
 
 A nation will not repeat an unanswered tribute demand or an unanswered raid, a court with an alliance offer already pending does not send a second one, and a foreign war keeps a **four-cycle** silence between declarations. A citizen cannot petition again for **three cycles** after an answer, a feud between the same pair is not raised again for **three cycles**, only one scandal is live at a time and the same pair of names is not used again for **three cycles**, and no second arena challenge follows within **four cycles** of the last. The arena only calls a champion when the mob is hot: crowd fervour of at least **`40`**, or a win streak of at least **`2`**.
@@ -34,7 +35,7 @@ A foreign war is declared only against a pair whose standing has already fallen 
 
 | Dispatch | Earliest stage | Why |
 | :--- | :--- | :--- |
-| Citizen petition, court scandal, rivalry | `citizen` | The court exists before the war table does |
+| Citizen petition, court scandal, rivalry, favour called | `citizen` | The court exists before the war table does |
 | Tribute demand, alliance offer, border raid, foreign war | `magistrate` | A nation bargains with a magistrate, not an aspirant |
 | Arena challenge | `magistrate` | The sand opens with the Arena theater |
 
@@ -65,6 +66,18 @@ From `citizen` onward, a citizen whose disposition leans hard toward ambition or
 | **Suppress the story** | free | the target's loyalty `+10`, the bond `+8`, Ethical Score `-2`, Opposition `+2` |
 
 Silence stains both names. A lapsed scandal costs the accuser `2` loyalty and the target `2` more while they still stand, and it never touches the treasury.
+
+### Favour Called (`favor_called`)
+
+A citizen who once did the throne a service may call it in. Only an agent with **`owedFavors > 0`** can call, and the planner runs for characters from **`citizen`** onward: the ask is deterministic and is either a **stipend** from the treasury (`amountDinarii` = `clamp(40 + loyalty, 60, 140)` DA) or the **release of a prisoner** already in `campaign.prisoners` (the payload carries the named `targetId`). The agent's id is in the payload as `agentId`; every favour is a `character` dispatch and enters the Court inbox like a petition. A citizen with a favour already pending cannot call another, and after an answer the same citizen cannot call again for **three cycles**.
+
+| Answer | Price | What moves |
+| :--- | :--- | :--- |
+| **Honour the favour** | the stipend amount (a release costs no coin) | `owedFavors −1`, affinity `+15`, loyalty `+8`; a release also removes the named prisoner from `campaign.prisoners` and adds Ethical Score `+3` |
+| **Buy out the favour** | `amountDinarii` DA | `owedFavors −1`, affinity `+4`, Shadow `+2` |
+| **Refuse the favour** | free | `owedFavors` stays, affinity `−10`, loyalty `−5` |
+
+A release answer only succeeds while its prisoner still stands in `campaign.prisoners`: if the prisoner has vanished by the time the answer is given, the order finds nothing to act on and the consequence note says so. A lapsed favour costs affinity `−8` and loyalty `−4`, leaves the favour standing, and never touches the treasury.
 
 ### Envoy's Letter (`envoy_letter`)
 
@@ -139,6 +152,7 @@ When three dispatches already wait unanswered, the planners fall silent: the cyc
 - a forgotten petition costs its petitioner `3` loyalty;
 - a scandal left to rot costs the accuser `2` loyalty and the target `2` more while they stand;
 - a feud left to fester costs the aggrieved citizen `3` loyalty and sours the bond by `8` more;
+- a favour left unanswered costs its caller `4` loyalty and `8` affinity, leaves the favour standing and never touches the treasury;
 - an unanswered arena challenge is the refuse tier described above.
 
 The throne's treasury is never touched by a lapse — only standing, stability, loyalty, suspicion, dominance and the crowd move. No dispatch can move an ending: the living world steps after the ending has already been judged, so a lapse or a resolution lands on the next cycle at the earliest.

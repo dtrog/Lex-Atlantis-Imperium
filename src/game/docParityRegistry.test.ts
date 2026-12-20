@@ -6903,7 +6903,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       );
     }
     assert.equal(ENVOY_LETTER_LAPSE_STANDING, -3);
-    assert.match(doc, /nine dispatch kinds/, 'the living-world guide counts nine dispatch kinds');
+    assert.match(doc, /ten dispatch kinds/, 'the living-world guide counts ten dispatch kinds');
     assert.match(doc, /Envoy's Letter/, 'the living-world guide owns the letter table');
     assert.match(
       source('src/game/livingWorld/step.ts'),
@@ -9777,6 +9777,19 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.match(doc, /\*\*The Court Ledger on the War Table\.\*\*/);
     assert.ok(doc.includes('`courtLedgerFor(campaign, nationId)` in `src/game/courtLedger.ts`'));
     assert.ok(doc.includes('**Admiring** ≥ `35` · **Warm** ≥ `10` · **Neutral** ≥ `−10` · **Wary** ≥ `−35` · **Scornful** below `−35`'));
+  },
+  'living-world-favor-called': (doc) => {
+    const agency = source('src/game/livingWorld/characterAgency.ts');
+    const model = source('src/game/livingWorld/model.ts');
+    const step = source('src/game/livingWorld/step.ts');
+    assert.match(agency, /function planFavorCalled\(/, 'planner exists');
+    assert.match(agency, /planFavorCalled\(campaign, cycle, seq\) \?\?/, 'planner is in the character chain');
+    assert.match(agency, /favors: -1/, 'honour spends one favour');
+    assert.match(agency, /kind: 'release_prisoner'/, 'release command wired');
+    assert.match(model, /'favor_called',/, 'kind registered');
+    assert.match(model, /case 'favor_called':/, 'payload normalizer case');
+    assert.match(step, /case 'favor_called':[\s\S]{0,200}affinity: -8, loyalty: -4/, 'lapse costs affinity/loyalty');
+    assert.match(doc, /ten dispatch kinds/);
   },
 };
 

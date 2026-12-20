@@ -1561,7 +1561,8 @@ export type WorldDispatchKind =
   | 'arena_challenge'
   | 'alliance_offer'
   | 'npc_scandal'
-  | 'envoy_letter';
+  | 'envoy_letter'
+  | 'favor_called';
 
 export interface WorldParticipant {
   kind: 'nation' | 'agent';
@@ -1625,7 +1626,8 @@ export interface WorldEffectDelta {
 export type WorldCommand =
   | { kind: 'set_trade_route'; nationId: string; active: boolean }
   | { kind: 'issue_standing_mission'; nationId: string }
-  | { kind: 'launch_arena_bout'; challengeId: string; category: ArenaCategory };
+  | { kind: 'launch_arena_bout'; challengeId: string; category: ArenaCategory }
+  | { kind: 'release_prisoner'; prisonerId: string };
 
 export interface WorldResponse {
   id: string; // unique inside the dispatch: 'pay' | 'refuse' | 'counter' | …
@@ -1718,6 +1720,16 @@ export interface EnvoyLetterPayload {
   spectacle: number;
 }
 
+/** What a citizen calls in: a stipend from the treasury or a prisoner's release. */
+export type FavorCalledKind = 'stipend' | 'release_prisoner';
+
+export interface FavorCalledPayload {
+  agentId: string;
+  favorKind: FavorCalledKind;
+  amountDinarii: number;
+  targetId: string | null;
+}
+
 /** One dispatch, discriminated over `kind`; `payload` is kind-specific. */
 export type WorldDispatch =
   | (WorldDispatchBase & { kind: 'tribute_demand'; payload: TributeDemandPayload })
@@ -1728,7 +1740,8 @@ export type WorldDispatch =
   | (WorldDispatchBase & { kind: 'arena_challenge'; payload: ArenaChallengePayload })
   | (WorldDispatchBase & { kind: 'alliance_offer'; payload: AllianceOfferPayload })
   | (WorldDispatchBase & { kind: 'npc_scandal'; payload: NpcScandalPayload })
-  | (WorldDispatchBase & { kind: 'envoy_letter'; payload: EnvoyLetterPayload });
+  | (WorldDispatchBase & { kind: 'envoy_letter'; payload: EnvoyLetterPayload })
+  | (WorldDispatchBase & { kind: 'favor_called'; payload: FavorCalledPayload });
 
 export interface NationRelation {
   pairKey: string; // `${a}|${b}`, ids sorted, player = 'imperium'

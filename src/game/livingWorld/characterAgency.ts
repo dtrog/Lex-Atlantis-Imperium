@@ -209,6 +209,7 @@ export function planCharacterDispatch(
   const cycle = cycleOf(campaign);
   const seq = Math.max(1, Math.trunc(finite(args.seq, 1)));
   return (
+    planFavorCalled(campaign, cycle, seq) ??
     planCitizenPetition(campaign, cycle, seq) ??
     planCourtScandal(campaign, cycle, seq) ??
     planRivalry(campaign, cycle, seq) ??
@@ -354,6 +355,139 @@ function planCitizenPetition(
       petitionKind,
       amountDinarii,
       targetId: target.id,
+    },
+    linkedRouteIds: [],
+  });
+}
+
+// ---------------------------------------------------------------------------
+// C8 — favor_called: the favour comes due
+// ---------------------------------------------------------------------------
+
+/**
+ * A citizen who once did the throne a service calls it in: a stipend from the
+ * treasury or a prisoner's release. Only agents with `owedFavors > 0` can call;
+ * every honoured or bought-out answer spends exactly one favour (`favors: -1`),
+ * a refusal leaves the favour standing and costs only goodwill. A citizen
+ * cannot call a favour again for three cycles after it is answered.
+ */
+function favorCalledBlocked(campaign: CampaignState, agentId: string, cycle: number): boolean {
+  const state = ensureLivingWorld(campaign);
+  const pending = state.dispatches.some(
+    (dispatch) =>
+      dispatch.kind === 'favor_called' &&
+      dispatch.status === 'pending' &&
+      dispatch.payload.agentId === agentId
+  );
+  if (pending) return true;
+  return state.history.some(
+    (dispatch) =>
+      dispatch.kind === 'favor_called' &&
+      dispatch.payload.agentId === agentId &&
+      (dispatch.resolvedCycle ?? dispatch.cycle) > cycle - 3
+  );
+}
+
+function planFavorCalled(
+  campaign: CampaignState,
+  cycle: number,
+  seq: number
+): WorldDispatch | null {
+  const agents = agentList(campaign).sort((a, b) => a.id.localeCompare(b.id));
+  const pool = agents.filter(
+    (agent) =>
+      finite(agent.relationship?.owedFavors, 0) > 0 &&
+      !favorCalledBlocked(campaign, agent.id, cycle)
+  );
+  if (pool.length === 0) return null;
+  const poolSeed = worldDispatchSeed('favor_called', cycle, seq, pool.map((a) => a.id).join(','));
+  const agent = pool[poolIndex(poolSeed, pool.length)];
+  if (!agent) return null;
+  const seed = worldDispatchSeed('favor_called', cycle, seq, agent.id);
+
+  const prisoners = Array.isArray(campaign.prisoners) ? campaign.prisoners : [];
+  const wantsRelease = prisoners.length > 0 && (seed & 1) === 0;
+  const prisoner = wantsRelease ? prisoners[poolIndex(seed >>> 5, prisoners.length)] : undefined;
+  const prisonerId = wantsRelease && typeof prisoner?.id === 'string' && prisoner.id ? prisoner.id : null;
+  const prisonerName =
+    prisonerId && typeof (prisoner as { name?: unknown })?.name === 'string'
+      ? String((prisoner as { name?: unknown }).name)
+      : prisonerId ?? '';
+  const favorKind: 'stipend' | 'release_prisoner' = prisonerId ? 'release_prisoner' : 'stipend';
+  const amountDinarii = clamp(40 + Math.round(finite(agent.loyalty, 0)), 60, 140);
+  const targetRef = prisonerId ? prisonerName || 'a prisoner of the throne' : '';
+
+  const responses: WorldResponse[] = [];
+  if (favorKind === 'release_prisoner') {
+    const releaseEffects: WorldEffectDelta = {
+      agent: { agentId: agent.id, favors: -1, affinity: 15, loyalty: 8 },
+      player: { ethicalScore: 3 },
+      commands: [{ kind: 'release_prisoner', prisonerId: prisonerId as string }],
+    };
+    responses.push({
+      id: 'honour',
+      label: `Honour the favour · release ${targetRef}`,
+      hint: 'Free · favour −1 · affinity +15 · loyalty +8 · ethical score +3',
+      requiresDinarii: 0,
+      effects: releaseEffects,
+      outcomeText: `The gates open for ${targetRef}. ${agent.name} bows: "The debt is squared."`,
+    });
+  } else {
+    responses.push({
+      id: 'honour',
+      label: `Honour the favour · pay ${amountDinarii} DA`,
+      hint: `Costs ${amountDinarii} DA · favour −1 · affinity +15 · loyalty +8`,
+      requiresDinarii: amountDinarii,
+      effects: { agent: { agentId: agent.id, favors: -1, affinity: 15, loyalty: 8 } },
+      outcomeText: `${agent.name} takes the ${amountDinarii} DA with a bow. "The debt is squared."`,
+    });
+  }
+  responses.push({
+    id: 'buy_out',
+    label: `Buy out the favour · ${amountDinarii} DA`,
+    hint: `Costs ${amountDinarii} DA · favour −1 · affinity +4 · shadow +2`,
+    requiresDinarii: amountDinarii,
+    effects: {
+      agent: { agentId: agent.id, favors: -1, affinity: 4 },
+      player: { shadow: 2 },
+    },
+    outcomeText: `Coins change hands. ${agent.name} takes the ${amountDinarii} DA and says no more of the old debt.`,
+  });
+  responses.push({
+    id: 'refuse',
+    label: 'Refuse the favour',
+    hint: 'Free · favour stays · affinity −10 · loyalty −5',
+    requiresDinarii: 0,
+    effects: { agent: { agentId: agent.id, affinity: -10, loyalty: -5 } },
+    outcomeText: `${agent.name} hears the refusal in silence. "Then I will remember the throne's answer."`,
+  });
+
+  const title =
+    favorKind === 'release_prisoner'
+      ? `${agent.name} calls in a favour · release ${targetRef}`
+      : `${agent.name} calls in a favour`;
+  const body =
+    favorKind === 'release_prisoner'
+      ? `${agent.name} remembers the service the throne owes. "${targetRef} has languished long enough — release them, and the debt is squared."`
+      : `${agent.name} remembers the service the throne owes. "I ask a stipend of ${amountDinarii} DA — a small return on a large loyalty."`;
+
+  return buildDispatch({
+    kind: 'favor_called',
+    cycle,
+    seq,
+    seed,
+    source: 'character',
+    actorId: agent.id,
+    actorName: agent.name,
+    title,
+    body,
+    participants: [{ kind: 'agent', id: agent.id, name: agent.name, role: 'actor' }],
+    responses,
+    payload: {
+      agentId: agent.id,
+      favorKind,
+      amountDinarii,
+      targetId: prisonerId,
     },
     linkedRouteIds: [],
   });
