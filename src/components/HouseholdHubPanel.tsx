@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { canUseOffice } from '../game/access';
 import { canAccessStageFeature } from '../game/progressionGuide';
 import type { CampaignState, SubstanceId } from '../game/types';
-import { ArtPlateStrip } from './ArtworkPanels';
 import {
   brawlHouseholdMember,
   generateHouseholdEvent,
@@ -52,11 +51,30 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
   const [labChoiceId, setLabChoiceId] = useState<string>('');
   const [slaveChoiceId, setSlaveChoiceId] = useState<string>('');
   const [heirChoiceId, setHeirChoiceId] = useState<string>('');
+  const [hubTab, setHubTab] = useState<'affairs' | 'tavern' | 'vice'>('affairs');
 
   const hasSpouse = Boolean(campaign.dynasty?.spouseAgentId || campaign.dynasty?.spouseName);
   const hasHeirs = (campaign.dynasty?.heirs?.length ?? 0) > 0;
   const hasSlaves = campaign.slaves.some((s) => s.health > 0);
   const stageUnlocked = canAccessStageFeature(campaign, 'domus_household');
+
+  const tavern = campaign.tavernState;
+  const spouseAlcoholic = hasSpouse && (campaign.spouseState?.alcoholism ?? 0) > 0;
+  const worstHabit = (habit: 'alcoholism' | 'drugAddiction') =>
+    campaign.dynasty.heirs
+      .filter((h) => (h[habit] ?? 0) > 0)
+      .sort((a, b) => (b[habit] ?? 0) - (a[habit] ?? 0))[0];
+  const alcoholicHeir = worstHabit('alcoholism');
+  const showTavernTab =
+    Boolean(tavern) || canUseOffice(campaign, 'bartender') || spouseAlcoholic || Boolean(alcoholicHeir);
+  const showViceSection =
+    canAccessStageFeature(campaign, 'vice_economy') || canUseOffice(campaign, 'chemist');
+
+  useEffect(() => {
+    if ((hubTab === 'tavern' && !showTavernTab) || (hubTab === 'vice' && !showViceSection)) {
+      setHubTab('affairs');
+    }
+  }, [hubTab, showTavernTab, showViceSection]);
 
   // Hide completely until domus/hegemon or married/has heirs
   if (!stageUnlocked && !hasSpouse && !hasHeirs) {
@@ -65,8 +83,7 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
 
   const goals = campaign.familyGoals ?? [];
   const event = (campaign.householdEvents ?? []).find((e) => !e.resolved);
-  const incidents = (campaign.agentIncidents ?? []).slice(0, 5);
-  const tavern = campaign.tavernState;
+  const incidents = (campaign.agentIncidents ?? []).slice(0, 3);
   const vice = campaign.viceState;
   const drugLabs = campaign.drugLabs ?? [];
   const hasDrugLabs = drugLabs.length > 0;
@@ -91,24 +108,14 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
             : lab.assignedSpouseIds ?? [];
       return ids.includes(id);
     })?.name;
-  const spouseAlcoholic = hasSpouse && (campaign.spouseState?.alcoholism ?? 0) > 0;
   // Dependence is tracked as a 0-100 counter by the tavern/vice economies; the
   // boolean substanceAbuse flag alone carries no habit the rehab can reduce.
   const spouseAddicted = hasSpouse && (campaign.spouseState?.drugAddiction ?? 0) > 0;
-  const worstHabit = (habit: 'alcoholism' | 'drugAddiction') =>
-    campaign.dynasty.heirs
-      .filter((h) => (h[habit] ?? 0) > 0)
-      .sort((a, b) => (b[habit] ?? 0) - (a[habit] ?? 0))[0];
-  const alcoholicHeir = worstHabit('alcoholism');
   const addictedHeir = worstHabit('drugAddiction');
   const hasActiveGoal = goals.some((goal) => goal.status === 'active');
   // buildDrugLab enforces the Chemist (or Imperator) office itself; a Hegemon
   // without that seat must not be shown a button the engine will reject.
   const canBuildDrugLab = canUseOffice(campaign, 'chemist');
-  // Vice actions are Hegemon-stage powers. Existing dealers or labs must not
-  // render a panel whose every button the engine will reject at domus.
-  const showViceSection =
-    canAccessStageFeature(campaign, 'vice_economy') || canUseOffice(campaign, 'chemist');
 
   const apply = (res: { state: CampaignState; ok: boolean; message: string }) => {
     onUpdate(res.state);
@@ -195,23 +202,89 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
           <div className="font-mono-num text-[9px] uppercase tracking-[0.22em] text-[#C89B54]">Domus Imperii · Living Household</div>
           <h3 className="font-display text-base text-[#F5DBA0]">Family, Tavern &amp; Household Affairs</h3>
         </div>
-        {(hasSpouse || hasHeirs) && (
-          <div className="flex flex-wrap gap-1.5">
-            <button type="button" className={btn} onClick={provoke}>Provoke a Household Event</button>
-            {!hasActiveGoal && (
-              <button type="button" className={btn} onClick={() => onUpdate({ ...campaign, familyGoals: initialFamilyGoals(campaign) })}>
-                {goals.length === 0 ? 'Set Household Goals' : 'Set New Household Goals'}
-              </button>
-            )}
-          </div>
-        )}
+        <div className="flex flex-wrap gap-1.5">
+          {(hasSpouse || hasHeirs) && (
+            <>
+              <button type="button" className={btn} onClick={provoke}>Provoke a Household Event</button>
+              {!hasActiveGoal && (
+                <button type="button" className={btn} onClick={() => onUpdate({ ...campaign, familyGoals: initialFamilyGoals(campaign) })}>
+                  {goals.length === 0 ? 'Set Household Goals' : 'Set New Household Goals'}
+                </button>
+              )}
+            </>
+          )}
+          {!tavern && (
+            <button
+              type="button"
+              className={btn}
+              onClick={() => {
+                onUpdate(ensureTavern(campaign));
+                setHubTab('tavern');
+              }}
+            >
+              Establish Tavern
+            </button>
+          )}
+        </div>
       </div>
 
-      <ArtPlateStrip
-        label="Domus Imperii · Courtship, the Nocturne Tavern & the Household Menagerie"
-        plates={['loreCourtship', 'loreTavernViceDomus', 'loreBeastmaster']}
-        columns={3}
-      />
+      {(showTavernTab || showViceSection) && (
+        <div role="tablist" aria-label="Household hub sections" className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              {
+                id: 'affairs' as const,
+                label: 'Affairs & Goals',
+                badge: event ? '!' : undefined,
+              },
+              ...(showTavernTab
+                ? [
+                    {
+                      id: 'tavern' as const,
+                      label: 'Nocturne Tavern',
+                      badge: spouseAlcoholic || Boolean(alcoholicHeir) ? '!' : undefined,
+                    },
+                  ]
+                : []),
+              ...(showViceSection
+                ? [
+                    {
+                      id: 'vice' as const,
+                      label: 'Vice & Labs',
+                      badge:
+                        (vice?.heat ?? 0) > 0
+                          ? `heat ${vice!.heat}`
+                          : hasDrugLabs
+                            ? `${drugLabs.length} lab${drugLabs.length === 1 ? '' : 's'}`
+                            : undefined,
+                    },
+                  ]
+                : []),
+            ]
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              data-testid={`household-hub-tab-${tab.id}`}
+              aria-selected={hubTab === tab.id}
+              onClick={() => setHubTab(tab.id)}
+              className={`px-2.5 py-1 rounded border text-[10px] font-display uppercase tracking-wider transition-colors flex items-center gap-1.5 ${
+                hubTab === tab.id
+                  ? 'bg-[#2A2218] border-[#D4A44A] text-[#F5DBA0]'
+                  : 'bg-[#131117] border-[#342C26] text-[#A39887] hover:border-[#6B573C] hover:text-[#EAE1D0]'
+              }`}
+            >
+              <span>{tab.label}</span>
+              {tab.badge && (
+                <span className="px-1.5 py-0.5 rounded-full bg-[#2B1517] border border-[#8C3B3B] font-mono-num text-[9px] text-[#F08E8E]">
+                  {tab.badge}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
 
       {notice && (
         <div className="rounded border border-[#3DA68F]/50 bg-[#0F1E1B] px-2.5 py-1.5 text-[10px] text-[#7CE0C9]">
@@ -219,53 +292,89 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-        {(hasSpouse || hasHeirs || goals.length > 0) && (
-          <div className={card}>
-            <div className="font-display text-xs uppercase tracking-wider text-[#C89B54]">Household Goals</div>
-            {goals.length === 0 ? (
-              <p className="text-[10px] text-[#A39887]">No goals set yet. Click &ldquo;Set Household Goals&rdquo; to give your spouse and heirs clear ambitions.</p>
-            ) : (
-              goals.map((goal) => (
-                <div key={goal.id} className="text-[10px]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#F5DBA0]">{goal.title}</span>
-                    <span className="font-mono-num text-[#A39887]">{goal.progress}/{goal.target} · {goal.status}</span>
-                  </div>
-                  <p className="text-[#8B7B63]">{goal.ownerName} · {goal.description}</p>
-                </div>
-              ))
-            )}
-          </div>
-        )}
+      {hubTab === 'affairs' && (
+        <div className="space-y-3">
+          {event && (
+            <div className="rounded border border-[#8C3B3B] bg-[#1F1215] p-3 space-y-1.5">
+              <div className="font-display text-xs uppercase tracking-wider text-[#F08E8E]">Active Household Event</div>
+              <div className="text-[12px] font-display font-bold text-[#F5DBA0]">{event.headline}</div>
+              <p className="text-[11px] text-[#C6BAA6]">{event.dialogue}</p>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {event.choices.map((choice) => (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    className={btn}
+                    title={choice.effectHint}
+                    onClick={() => apply(resolveHouseholdEvent(campaign, event.id, choice.id))}
+                  >
+                    {choice.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
-        {(hasSpouse || hasHeirs || Boolean(event)) && (
-          <div className={card}>
-            <div className="font-display text-xs uppercase tracking-wider text-[#C89B54]">Active Household Event</div>
-            {!event ? (
-              <p className="text-[10px] text-[#A39887]">The Domus is quiet. Advance a cycle or provoke an event.</p>
-            ) : (
-              <div className="space-y-1.5">
-                <div className="text-[11px] font-display font-bold text-[#F5DBA0]">{event.headline}</div>
-                <p className="text-[10px] text-[#C6BAA6]">{event.dialogue}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {event.choices.map((choice) => (
-                    <button
-                      key={choice.id}
-                      type="button"
-                      className={btn}
-                      title={choice.effectHint}
-                      onClick={() => apply(resolveHouseholdEvent(campaign, event.id, choice.id))}
-                    >
-                      {choice.label}
-                    </button>
+          {(goals.length > 0 || incidents.length > 0) && (
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+              {goals.length > 0 && (
+                <div className={card}>
+                  <div className="font-display text-xs uppercase tracking-wider text-[#C89B54]">Household Goals</div>
+                  {goals.map((goal) => (
+                    <div key={goal.id} className="text-[10px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[#F5DBA0]">{goal.title}</span>
+                        <span className="font-mono-num text-[#A39887]">{goal.progress}/{goal.target} · {goal.status}</span>
+                      </div>
+                      <p className="text-[#8B7B63]">{goal.ownerName} · {goal.description}</p>
+                    </div>
                   ))}
                 </div>
-              </div>
-            )}
-          </div>
-        )}
+              )}
 
+              {incidents.length > 0 && (
+                <div className={card}>
+                  <div className="font-display text-xs uppercase tracking-wider text-[#C89B54]">Authority Incidents</div>
+                  {incidents.map((incident) => (
+                    <div key={incident.id} className="text-[10px] border-t border-[#2F2823] pt-1 first:border-t-0">
+                      <div className="text-[#F5DBA0]">{incident.headline}</div>
+                      <div className="text-[#8B7B63]">{incident.detail}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {!event && goals.length === 0 && incidents.length === 0 && (
+            <p className="text-[11px] text-[#A39887]">
+              The Domus is calm. Advance a cycle, set household goals, or provoke an event.
+            </p>
+          )}
+
+          {(hasSpouse || hasHeirs || hasSlaves) && (
+            <details className="rounded border border-[#3B322B] bg-[#141118]">
+              <summary className="cursor-pointer list-none px-3 py-2 flex items-center justify-between text-[10px] hover:bg-[#1A1419] rounded">
+                <span className="font-display uppercase tracking-wider text-[#F08E8E]">Domus Discipline</span>
+                <span className="text-[#A39887]">enforce order by force</span>
+              </summary>
+              <div className="px-3 pb-3 pt-2 border-t border-[#2F2823] flex flex-wrap gap-1.5">
+                {hasSpouse && (
+                  <button type="button" className={btn} onClick={() => apply(brawlHouseholdMember(campaign, 'spouse'))}>Strike Spouse</button>
+                )}
+                {hasHeirs && (
+                  <button type="button" className={btn} onClick={() => apply(brawlHouseholdMember(campaign, 'heir'))}>Strike Heir</button>
+                )}
+                {hasSlaves && (
+                  <button type="button" className={btn} onClick={() => apply(brawlHouseholdMember(campaign, 'slave'))}>Beat Slave</button>
+                )}
+              </div>
+            </details>
+          )}
+        </div>
+      )}
+
+      {hubTab === 'tavern' && (
         <div className={card}>
           <div className="font-display text-xs uppercase tracking-wider text-[#C89B54]">The Tavern</div>
           {!tavern ? (
@@ -320,9 +429,10 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
             </div>
           )}
         </div>
+      )}
 
-        {showViceSection && (
-          <div className={card}>
+      {hubTab === 'vice' && showViceSection && (
+        <div className={card}>
             <div className="flex items-center justify-between gap-2">
               <div className="font-display text-xs uppercase tracking-wider text-[#C89B54]">Vice Economy</div>
               <span className="font-mono-num text-[10px] text-[#F08E8E]">heat {vice?.heat ?? 0} · dealers {vice?.dealers ?? 0} · comfort {vice?.comfortDistrict ? 'OPEN' : 'closed'}</span>
@@ -467,38 +577,7 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
               </div>
             )}
           </div>
-        )}
-
-        {(hasSpouse || hasHeirs || hasSlaves) && (
-          <div className={card}>
-            <div className="font-display text-xs uppercase tracking-wider text-[#F08E8E]">Domus Discipline</div>
-            <p className="text-[10px] text-[#A39887]">Enforce household order directly over present members.</p>
-            <div className="flex flex-wrap gap-1">
-              {hasSpouse && (
-                <button type="button" className={btn} onClick={() => apply(brawlHouseholdMember(campaign, 'spouse'))}>Strike Spouse</button>
-              )}
-              {hasHeirs && (
-                <button type="button" className={btn} onClick={() => apply(brawlHouseholdMember(campaign, 'heir'))}>Strike Heir</button>
-              )}
-              {hasSlaves && (
-                <button type="button" className={btn} onClick={() => apply(brawlHouseholdMember(campaign, 'slave'))}>Beat Slave</button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {incidents.length > 0 && (
-          <div className={card}>
-            <div className="font-display text-xs uppercase tracking-wider text-[#C89B54]">Authority Incidents</div>
-            {incidents.map((incident) => (
-              <div key={incident.id} className="text-[10px] border-t border-[#2F2823] pt-1 first:border-t-0">
-                <div className="text-[#F5DBA0]">{incident.headline}</div>
-                <div className="text-[#8B7B63]">{incident.detail}</div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      )}
       <RiteOfConsequence
         open={Boolean(ritePrompt)}
         title={ritePrompt?.title ?? ''}

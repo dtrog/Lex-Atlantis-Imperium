@@ -9,6 +9,7 @@ import { canUseOffice } from './access';
 import { canAccessStageFeature } from './progressionGuide';
 import { canTendTheDead, pendingRemains } from './undertakerEngine';
 import { activeWorldDispatches } from './livingWorld/model';
+import { suggestNextOffice } from './polityEngine';
 
 export interface UrgentAgendaItem {
   id: string;
@@ -161,6 +162,20 @@ export function getUrgentAgendaItems(campaign: CampaignState): UrgentAgendaItem[
       cta: 'Tend Remains',
       action: 'remains',
     });
+  }
+
+  if (vettingDone) {
+    const nextOffice = suggestNextOffice(campaign);
+    if (nextOffice?.eligible) {
+      items.push({
+        id: 'agenda_office',
+        severity: 'medium',
+        title: `Eligible for Office: ${nextOffice.title}`,
+        detail: 'BFT Council investiture requirements met.',
+        cta: 'Apply Now',
+        action: 'office',
+      });
+    }
   }
 
   return items

@@ -2247,6 +2247,8 @@ export interface AutonomousAgent {
   alcoholism?: number;
   drugAddiction?: number;
   withdrawal?: number;
+  /** Last cycle this citizen's role service was invoked by the sovereign. */
+  lastServiceCycle?: number;
 }
 
 export interface PolityChronicleEntry {

@@ -154,6 +154,7 @@ import {
   vetCitizenCandidate,
   requestNewIdentity,
 } from './game/polityEngine';
+import { callCitizenRoleService } from './game/civicRolesEngine';
 import {
   advanceGlobalCycle,
   ALL_IMPERIAL_LAWS,
@@ -277,6 +278,7 @@ import { DiceRollOverlay } from './components/DiceRollOverlay';
 import { TechTreeModal } from './components/TechTreeModal';
 import { CompanionGuideModal } from './components/CompanionGuideModal';
 import { CampaignObjectivesPanel } from './components/CampaignObjectivesPanel';
+import { CommandPalette, type CommandPaletteAction } from './components/CommandPalette';
 import { FieldManualModal } from './components/FieldManualModal';
 import {
   type CampaignObjective,
@@ -462,6 +464,17 @@ export default function App() {
   } | null>(null);
   const [screen, setScreen] = useState<GameScreen>(autostart ? 'playing' : 'title');
   const [theater, setTheater] = useState<ActiveTheater>('polity');
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  useEffect(() => {
+    const onCommandPaletteKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onCommandPaletteKey);
+    return () => window.removeEventListener('keydown', onCommandPaletteKey);
+  }, []);
   const [campaign, setCampaign] = useState<CampaignState>(() => createInitialCampaign(DEFAULT_PROFILE));
   // Auto-open the Imperial Briefing the first time a new mission is offered.
   useEffect(() => {
@@ -2060,6 +2073,113 @@ export default function App() {
           ? 'border-b-[#C792E8]/70 shadow-[0_2px_20px_rgba(199,146,232,0.15)]'
           : 'border-b-[#343040]';
 
+  const commandPolityTabLabels: Record<string, string> = {
+    overview: 'Overview',
+    citizens: 'Citizens',
+    swarm: 'Swarm Board',
+    lineage: 'Domus & Lineage',
+    arena: 'Arena & Beasts',
+    offices: 'Offices',
+    culturae: 'Culturae',
+    chronicle: 'Chronicle',
+  };
+
+  const commandPaletteActions: CommandPaletteAction[] = [
+    ...allowedTheaters.map((id) => ({
+      id: 'theater-' + id,
+      label: theaterLabels[id],
+      group: 'Theaters',
+      hint: 'Switch theater',
+      glyph: theaterGlyphs[id],
+      keywords: id,
+      onRun: () => {
+        setCouncilTabRequest(null);
+        if (canAccessStageTheater(campaign, id, Boolean(combat))) setTheater(id);
+      },
+    })),
+    ...getAllowedPolitySubTabsForStage(progressionStage).map((tabId) => ({
+      id: 'polity-' + tabId,
+      label: 'Polity · ' + (commandPolityTabLabels[tabId] ?? tabId),
+      group: 'Polity sections',
+      hint: 'Jump straight to this Polity section',
+      glyph: '◈',
+      keywords: 'polity ' + tabId,
+      onRun: () => {
+        setTheater('polity');
+        setGuidePolityTab(null);
+        if (tabId !== 'overview') window.setTimeout(() => setGuidePolityTab(tabId), 0);
+      },
+    })),
+    ...(canAccessStageFeature(campaign, 'advance_cycle')
+      ? [
+          {
+            id: 'advance-cycle',
+            label: 'Advance Cycle',
+            group: 'Global actions',
+            hint: 'Run the household, stipends and world events',
+            glyph: '⏭',
+            keywords: 'next turn end cycle',
+            onRun: advanceCycle,
+          },
+        ]
+      : []),
+    {
+      id: 'save',
+      label: 'Save or Load Ledger',
+      group: 'Global actions',
+      hint: 'Save, load or export a campaign (F5 quick-save)',
+      glyph: '▣',
+      keywords: 'save load export import archive',
+      onRun: () => {
+        setSaveModalMode('both');
+        setSaveModalOpen(true);
+      },
+    },
+    {
+      id: 'manual',
+      label: 'Open Field Manual',
+      group: 'Global actions',
+      hint: 'How to rule, fight and gamble',
+      glyph: '?',
+      keywords: 'help guide manual rules',
+      onRun: () => setFieldManualOpen(true),
+    },
+    ...(allowedTheaters.includes('skills')
+      ? [
+          {
+            id: 'skills',
+            label: 'Skills & Advancement',
+            group: 'Global actions',
+            hint: 'Spend ' + campaign.skillPoints + ' Skill Points',
+            glyph: '✧',
+            keywords: 'skill points level up advancement',
+            onRun: () => setTheater('skills'),
+          },
+        ]
+      : []),
+    {
+      id: 'envoy',
+      label: 'Envoy & Maps',
+      group: 'Global actions',
+      hint: 'Open the envoy drawer, AI chat and maps',
+      glyph: '✉',
+      keywords: 'chat advisor maps envoy',
+      onRun: () => {
+        setEnvoyMode('advisor');
+        setEnvoyOpen(true);
+      },
+    },
+    {
+      id: 'dispatches',
+      label: 'World Dispatches',
+      group: 'Global actions',
+      hint: 'Answer pending world dispatches (' + worldDispatchCount + ')',
+      glyph: '⚑',
+      keywords: 'inbox dispatches letters',
+      onRun: () => setWorldInboxOpen(true),
+    },
+  ];
+
   return (
     <div className="min-h-screen w-full bg-[#0B0A0C] text-[#EAE1D0] flex flex-col">
       {/* Unified World-Matched Imperial HUD — identity/resources row + always-visible theater row */}
@@ -2138,7 +2258,20 @@ export default function App() {
             </div>
           </div>
 
-
+          <button
+            type="button"
+            data-testid="command-palette-open"
+            onClick={() => {
+              audioEngine.playClick();
+              setCommandPaletteOpen(true);
+            }}
+            title="Open the Imperial Command palette (Ctrl/⌘ K)"
+            className="inline-flex items-center gap-2 rounded-md border border-[#342C26] bg-[#0B0A0C] px-3 py-1.5 font-mono-num text-[10px] uppercase tracking-wider text-[#C6BAA6] transition-colors hover:border-[#D4A44A] hover:text-[#F5DBA0]"
+          >
+            <span aria-hidden="true" className="text-[#E0B04E]">✦</span>
+            <span>Jump to…</span>
+            <kbd className="hidden rounded border border-[#3B322B] bg-[#131017] px-1 py-0.5 text-[9px] text-[#8B8172] sm:inline">⌘K</kbd>
+          </button>
         </div>
 
 
@@ -2378,6 +2511,8 @@ export default function App() {
             campaign={campaign}
             onOpenCompanionGuide={() => setCompanionGuideOpen(true)}
             onOpenImperialBriefing={() => setImperialBriefingOpen(true)}
+            onOpenDispatches={() => setWorldInboxOpen(true)}
+            onOpenSkills={() => setTheater('skills')}
             externalSubTab={demoActive ? demoPolityTab : guidePolityTab}
             onExternalSubTabConsumed={demoActive ? undefined : consumeGuidePolityTab}
             onAnswerVetting={(inquiryId, optionIdx) => {
@@ -2455,6 +2590,14 @@ export default function App() {
               const res = interactWithCitizen(campaign, agentId, action);
               setCampaign(res.state);
               return { success: res.success, summary: res.summary };
+            }}
+            onCallCitizenRoleService={(agentId: string) => {
+              const res = callCitizenRoleService(campaign, agentId);
+              if (res.ok) audioEngine.playSealStamp();
+              else audioEngine.playClick();
+              setCampaign(res.state);
+              showToast(res.message);
+              return { ok: res.ok, message: res.message };
             }}
             onPerformPurgatio={() => {
               audioEngine.playSealStamp();
@@ -4070,6 +4213,12 @@ export default function App() {
       </main>
         </div>
       </div>
+
+      <CommandPalette
+        open={commandPaletteOpen}
+        actions={commandPaletteActions}
+        onClose={() => setCommandPaletteOpen(false)}
+      />
 
       {/* Context-Aware Multi-Turn Chatbot & Real-Time Google Maps Grounding Drawer */}
       <EnvoyDrawer

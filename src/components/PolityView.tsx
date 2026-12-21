@@ -135,6 +135,14 @@ import {
   getUrgentAgendaItems,
   shouldShowFinancePanel,
 } from '../game/playerRelevance';
+import {
+  type CitizenRoleCircle,
+  canCallCitizenRoleService,
+  describeOperativeReadiness,
+  getCitizenRoleSpec,
+  isCitizenPatronBonded,
+  summarizeCivicPatronage,
+} from '../game/civicRolesEngine';
 import { consultChildren } from '../game/spouseDynamics';
 import { SwarmCommandPanel } from './SwarmCommandPanel';
 import { beastAppearance, beastStrainOf, EXPERIMENTAL_STRAINS, isLegionReady } from '../game/beastLabEngine';
@@ -216,6 +224,7 @@ interface PolityViewProps {
   onReplaceCampaign: (next: CampaignState) => void;
   onApplyGeminiCollab: (payload: GeminiCollabPayload) => void;
   onInteractCitizen: (agentId: string, action: CitizenInteractionKind) => { success: boolean; summary: string };
+  onCallCitizenRoleService?: (agentId: string) => { ok: boolean; message: string };
   onPerformPurgatio: () => { ok: boolean; message: string };
   onProposeMarriage: (agentId: string) => { ok: boolean; message: string };
   onCourtAgent: (agentId: string, approach: 'gift' | 'chat', input?: string) => { ok: boolean; message: string; affinityDelta: number };
@@ -368,6 +377,8 @@ interface PolityViewProps {
   onAdoptLinguaFranca: () => void;
   onOpenCompanionGuide: () => void;
   onOpenImperialBriefing: () => void;
+  onOpenDispatches?: () => void;
+  onOpenSkills?: () => void;
   onStartRace: (playerKey: string, wager: number, unleashHellhound: boolean) => { ok: boolean; message: string };
   onProclaimCursus: (championKey: string) => { ok: boolean; message: string };
   onNominateCursusChampion: (newKey: string) => { ok: boolean; message: string };
@@ -409,6 +420,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onReplaceCampaign,
   onApplyGeminiCollab,
   onInteractCitizen,
+  onCallCitizenRoleService,
   onPerformPurgatio,
   onProposeMarriage,
   onCourtAgent,
@@ -537,6 +549,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onAdoptLinguaFranca,
   onOpenCompanionGuide,
   onOpenImperialBriefing,
+  onOpenDispatches,
+  onOpenSkills,
   onExplore3DWorld,
   onAdvanceCycle,
 }) => {
@@ -547,9 +561,14 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const allowedSubTabs = useMemo(() => getAllowedPolitySubTabsForStage(stage), [stage]);
   const [subTab, setSubTab] = useState<PolitySubTab>('overview');
   const [domusTab, setDomusTab] = useState<DomusSubTabId>('family');
+  const [citizenCircleFilter, setCitizenCircleFilter] = useState<'all' | 'bonded' | CitizenRoleCircle>('all');
+  const [citizenSearch, setCitizenSearch] = useState<string>('');
+  const [showAllCitizens, setShowAllCitizens] = useState<boolean>(false);
+  const [citizenDossierTab, setCitizenDossierTab] = useState<'bonds' | 'coerce' | 'errand'>('bonds');
   const financeDetailsRef = useRef<HTMLDetailsElement>(null);
   const domusTabs = useMemo(() => getDomusTabsForPlayer(campaign), [campaign]);
   const urgentAgenda = useMemo(() => getUrgentAgendaItems(campaign), [campaign]);
+  const civicPatronage = useMemo(() => summarizeCivicPatronage(campaign), [campaign]);
   const financeNeedsAttention = shouldShowFinancePanel(campaign);
 
   useEffect(() => {
@@ -557,13 +576,19 @@ export const PolityView: React.FC<PolityViewProps> = ({
       setDomusTab('family');
     }
   }, [domusTabs, domusTab]);
+
+  useEffect(() => {
+    if (stage === 'citizen' && citizenDossierTab === 'errand') {
+      setCitizenDossierTab('bonds');
+    }
+  }, [stage, citizenDossierTab]);
   const [arenaView, setArenaView] = useState<ArenaView>(() => {
     // Quick-start demo / E2E boots keep the classic all-sections arena. Normal
     // play lands on the compact Arena Command Deck.
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('autostart') === '1') return 'all';
     return 'hub';
   });
-  const [showAllOffices, setShowAllOffices] = useState<boolean>(false);
+  const [officeFilter, setOfficeFilter] = useState<'relevant' | 'unlocked' | 'all'>('relevant');
   // Arena loadout target per weapon, and trade destination per slave.
   const [arenaEquipTargets, setArenaEquipTargets] = useState<Record<string, string>>({});
   const [slaveTradeNations, setSlaveTradeNations] = useState<Record<string, string>>({});
@@ -1494,12 +1519,16 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       openOfficeApplications(nextOfficeSuggestion?.officeId);
                     } else if (item.action === 'remains') {
                       document.getElementById('polity-remains')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    } else if (item.action === 'dispatches' && onOpenDispatches) {
+                      onOpenDispatches();
+                    } else if (item.action === 'skills' && onOpenSkills) {
+                      onOpenSkills();
                     }
                   };
                   const inlineOnlyHint =
-                    item.action === 'dispatches'
+                    item.action === 'dispatches' && !onOpenDispatches
                       ? 'Use Dispatches in the sidebar'
-                      : item.action === 'skills'
+                      : item.action === 'skills' && !onOpenSkills
                         ? 'Click SP in the top bar'
                         : null;
                   return (
@@ -1957,51 +1986,131 @@ export const PolityView: React.FC<PolityViewProps> = ({
       )}
 
       {/* TAB 1: AUTONOMOUS AI AGENTS & REGULAR CIVIC LIFE / RELATIONSHIPS */}
-      {subTab === 'citizens' && (
+      {subTab === 'citizens' && (() => {
+        const searchLower = citizenSearch.trim().toLowerCase();
+        const filteredAgents = campaign.autonomousAgents
+          .filter((agent) => {
+            const spec = getCitizenRoleSpec(agent.role);
+            if (citizenCircleFilter === 'bonded') {
+              const hasFavor = (agent.relationship?.owedFavors ?? 0) > 0;
+              if (!isCitizenPatronBonded(campaign, agent) && !hasFavor) return false;
+            } else if (citizenCircleFilter !== 'all' && spec.circle !== citizenCircleFilter) {
+              return false;
+            }
+            if (!searchLower) return true;
+            return (
+              agent.name.toLowerCase().includes(searchLower) ||
+              agent.officeTitle.toLowerCase().includes(searchLower) ||
+              spec.shortTitle.toLowerCase().includes(searchLower)
+            );
+          })
+          .sort((a, b) => {
+            const score = (agent: typeof a) => {
+              let s = 0;
+              if (agent.id === selectedAgent?.id) s += 1000;
+              if (campaign.dynasty.spouseAgentId === agent.id) s += 500;
+              if (campaign.courtship?.agentId === agent.id) s += 400;
+              if (isCitizenPatronBonded(campaign, agent)) s += 200;
+              if ((agent.relationship?.owedFavors ?? 0) > 0) s += 150;
+              return s + (agent.relationship?.affinity ?? 0);
+            };
+            return score(b) - score(a);
+          });
+        const visibleAgents = showAllCitizens || searchLower ? filteredAgents : filteredAgents.slice(0, 8);
+        const hiddenAgentCount = Math.max(0, filteredAgents.length - visibleAgents.length);
+        const swarmById = new Map((campaign.swarms ?? []).map((sw) => [sw.id, sw]));
+
+        return (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left 7 Cols: Living Roster of Autonomous Citizens & Councillors */}
           <div className="lg:col-span-7 space-y-3">
-            {/* Gemini Live Multi-Agent Collaboration Bar (Magistrate+) */}
-            {stage !== 'citizen' && (
-              <div className="gothic-panel rounded-lg p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                  <div>
-                    <h3 className="font-display text-sm font-bold text-[#F5DBA0]">
-                      Live Multi-Agent Collaboration (§4.4)
-                    </h3>
-                    <p className="text-[11px] text-[#A39887]">
-                      Have your autonomous Citizens &amp; Councillors debate in-character and launch a new joint mission.
-                    </p>
+            {/* Civic Patronage & Three-Tier Personnel Bar */}
+            <section
+              data-testid="citizens-patronage-bar"
+              className="gothic-panel rounded-lg p-3.5 space-y-2.5 border border-[#4A3E33]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="font-mono-num text-[9px] uppercase tracking-[0.2em] text-[#D4A44A]">
+                    Civic Patronage · {civicPatronage.bondedCount} Bonded Patron{civicPatronage.bondedCount === 1 ? '' : 's'}
                   </div>
+                  <p className="text-[11px] text-[#C6BAA6] mt-0.5">
+                    {civicPatronage.activeDividends.length > 0 ? (
+                      <>
+                        Per cycle:{' '}
+                        <strong className="font-mono-num text-[#7CE0C9]">
+                          {civicPatronage.activeDividends.join(' · ')}
+                        </strong>
+                      </>
+                    ) : (
+                      'Raise any citizen to Confidant (55+ Aff) or Spouse to unlock passive per-cycle role dividends.'
+                    )}
+                  </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <input
-                    type="text"
-                    aria-label="Optional Council Agenda"
-                    value={collabAgenda}
-                    onChange={(e) => setCollabAgenda(e.target.value)}
-                    placeholder="Optional agenda (e.g., Counter EU AI regulations, Expand AMS Promethium trade)..."
-                    className="flex-1 min-w-[200px] px-3 py-1.5 rounded bg-[#0F0D13] border border-[#3B322B] text-xs text-[#EAE1D0] placeholder-[#7B7062]"
-                  />
+                {allowedSubTabs.includes('swarm') && (
                   <button
                     type="button"
-                    disabled={collabLoading}
-                    onClick={handleConveneGeminiCollab}
-                    className="px-3.5 py-1.5 rounded bg-[#183832] hover:bg-[#1E4740] border border-[#3DA68F] text-[#A8F2E2] font-display text-xs uppercase tracking-wider disabled:opacity-50"
+                    onClick={() => setSubTab('swarm')}
+                    className="px-2.5 py-1 rounded border border-[#2C4B4F] bg-[#102427] text-[10px] font-display uppercase tracking-wider text-[#3EE8D2] hover:border-[#3EE8D2] shrink-0"
                   >
-                    {collabLoading ? 'Deliberating...' : 'Convene AI Collaboration'}
+                    Open Swarms →
                   </button>
-                </div>
-                {collabError && <p className="text-xs text-[#F08E8E] mt-2">{collabError}</p>}
+                )}
               </div>
-            )}
 
-            {/* Autonomous Agent Cards Grid */}
+              <div className="rounded border border-[#2B241E] bg-[#110F16] px-2.5 py-1.5 text-[10px] text-[#A39887] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span><strong className="text-[#F5DBA0]">Citizens:</strong> individual bonds &amp; 11 civic services</span>
+                <span aria-hidden="true">·</span>
+                <span><strong className="text-[#E6C7F5]">Cadre:</strong> permanent solo specialists</span>
+                <span aria-hidden="true">·</span>
+                <span><strong className="text-[#3EE8D2]">Swarms:</strong> multi-agent BFT task forces</span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    ['all', 'All'],
+                    ['bonded', 'Bonded & Favors'],
+                    ['guild', 'Guilds'],
+                    ['curia', 'Curia'],
+                    ['shadow', 'Shadow'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    data-testid={`citizen-filter-${id}`}
+                    onClick={() => {
+                      setCitizenCircleFilter(id);
+                      setShowAllCitizens(false);
+                    }}
+                    className={`px-2.5 py-1 rounded border text-[10px] font-display uppercase tracking-wider transition-colors ${
+                      citizenCircleFilter === id
+                        ? 'bg-[#2A2218] border-[#D4A44A] text-[#F5DBA0]'
+                        : 'bg-[#131117] border-[#342C26] text-[#A39887] hover:border-[#6B573C] hover:text-[#EAE1D0]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <input
+                  type="text"
+                  aria-label="Search citizens"
+                  value={citizenSearch}
+                  onChange={(e) => setCitizenSearch(e.target.value)}
+                  placeholder="Filter name or role…"
+                  className="ml-auto min-w-[140px] flex-1 sm:flex-initial px-2.5 py-1 rounded bg-[#0F0D13] border border-[#3B322B] text-[11px] text-[#EAE1D0] placeholder-[#7B7062]"
+                />
+              </div>
+            </section>
+
+            {/* Autonomous Agent Cards Grid (capped at 8 by default to declutter) */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {campaign.autonomousAgents.map((agent) => {
+              {visibleAgents.map((agent) => {
                 const isSelected = selectedAgent?.id === agent.id;
-                // Imported/legacy saves can lack a mission record; render a
-                // stable placeholder instead of crashing on `undefined.title`.
+                const spec = getCitizenRoleSpec(agent.role);
+                const bonded = isCitizenPatronBonded(campaign, agent);
+                const memberSwarm = agent.swarmId ? swarmById.get(agent.swarmId) : null;
                 const mission = agent.activeMission;
                 const missionTitle = mission?.title ?? 'No active assignment';
                 const missionProgress = Number.isFinite(mission?.progress)
@@ -2019,7 +2128,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     key={agent.id}
                     type="button"
                     onClick={() => setSelectedAgentId(agent.id)}
-                    className={`text-left rounded-lg border p-3.5 transition-colors ${
+                    className={`text-left rounded-lg border p-3 transition-colors ${
                       isSelected
                         ? 'bg-[#211B16] border-[#D4A44A]'
                         : 'bg-[#141118] border-[#322A25] hover:border-[#6B573C]'
@@ -2036,31 +2145,48 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           <div className="min-w-0">
                             <div className="font-display text-sm font-bold text-[#F5DBA0] truncate">{agent.name}</div>
                             <div className="text-[11px] text-[#C6BAA6] truncate">
-                              {agent.officeTitle} · <span className="font-mono-num text-[#A39887]">{agent.clauseRef}</span>
+                              {spec.shortTitle} · <span className="font-mono-num text-[#A39887]">{agent.clauseRef}</span>
                             </div>
                           </div>
-                          <span className="text-[10px] font-mono-num uppercase text-[#7CE0C9] shrink-0">
-                            {agent.status}
+                          {agent.relationship.owedFavors > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#0F1E1B] border border-[#3DA68F] font-mono-num text-[9px] text-[#7CE0C9] shrink-0">
+                              {agent.relationship.owedFavors}★
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                          <span
+                            className={`px-1.5 py-0.5 rounded border font-mono-num text-[9px] ${
+                              bonded
+                                ? 'border-[#3DA68F]/80 bg-[#0F1E1B] text-[#7CE0C9]'
+                                : 'border-[#342C26] bg-[#121016] text-[#C89B54]'
+                            }`}
+                          >
+                            {spec.dividendLabel}
+                            {bonded ? ' · active' : ''}
                           </span>
+                          {memberSwarm && (
+                            <span className="px-1.5 py-0.5 rounded border border-[#2C4B4F] bg-[#102427] font-mono-num text-[9px] text-[#3EE8D2]">
+                              Swarm: {memberSwarm.codenameBadge}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
 
-                    <p className="text-[11px] text-[#B9AE9C] mt-2 line-clamp-2">{agent.currentActivity}</p>
-
                     {/* Active Autonomous Mission Progress */}
-                    <div className="mt-2.5 pt-2 border-t border-[#2A2320]">
+                    <div className="mt-2 pt-1.5 border-t border-[#2A2320]">
                       <div className="flex items-center justify-between text-[10px] font-mono-num text-[#D4A44A]">
                         <span className="truncate pr-2">{missionTitle}</span>
                         <span>{missionProgress}%</span>
                       </div>
-                      <div className="h-1.5 w-full bg-[#0C0A10] rounded mt-1 overflow-hidden">
+                      <div className="h-1 w-full bg-[#0C0A10] rounded mt-1 overflow-hidden">
                         <div
                           className="h-full bg-[#D4A44A] transition-all"
                           style={{ width: `${missionProgress}%` }}
                         />
                       </div>
-                      <div className="flex items-center justify-between mt-1.5 text-[10px] font-mono-num text-[#A39887]">
+                      <div className="flex items-center justify-between mt-1 text-[10px] font-mono-num text-[#A39887]">
                         <span>
                           {agent.relationship.bondStatus} ({agent.relationship.affinity >= 0 ? `+${agent.relationship.affinity}` : agent.relationship.affinity})
                         </span>
@@ -2071,6 +2197,70 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 );
               })}
             </div>
+
+            {filteredAgents.length === 0 && (
+              <p className="text-xs text-[#A39887] italic px-1">
+                No citizens match this filter.
+              </p>
+            )}
+
+            {hiddenAgentCount > 0 && (
+              <button
+                type="button"
+                data-testid="citizens-show-all-btn"
+                onClick={() => setShowAllCitizens(true)}
+                className="w-full py-2 rounded border border-[#3B322B] bg-[#141118] text-[11px] font-display uppercase tracking-wider text-[#C6BAA6] hover:border-[#D4A44A] hover:text-[#F5DBA0]"
+              >
+                Show all {filteredAgents.length} citizens ({hiddenAgentCount} more)
+              </button>
+            )}
+            {showAllCitizens && filteredAgents.length > 8 && !searchLower && (
+              <button
+                type="button"
+                onClick={() => setShowAllCitizens(false)}
+                className="w-full py-1.5 rounded border border-[#2C2520] bg-[#110E15] text-[10px] font-mono-num uppercase text-[#A39887] hover:text-[#EAE1D0]"
+              >
+                Show top 8 only
+              </button>
+            )}
+
+            {/* Live Multi-Agent Forum Debate — collapsed drawer (Magistrate+) */}
+            {stage !== 'citizen' && (
+              <details className="gothic-panel rounded-lg">
+                <summary className="cursor-pointer list-none px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-[#131819] rounded-lg">
+                  <span className="font-display text-xs uppercase tracking-wider text-[#7CE0C9]">
+                    Convene Forum Debate (§4.4)
+                  </span>
+                  <span className="font-mono-num text-[10px] text-[#A39887]">
+                    Drafts a joint citizen mission (LLM)
+                  </span>
+                </summary>
+                <div className="px-3.5 pb-3.5 pt-2 border-t border-[#2E2722]">
+                  <p className="text-[11px] text-[#A39887] mb-2">
+                    Have two citizens debate in-character and assign a personal joint errand (separate from BFT Swarms).
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      type="text"
+                      aria-label="Optional Council Agenda"
+                      value={collabAgenda}
+                      onChange={(e) => setCollabAgenda(e.target.value)}
+                      placeholder="Optional agenda (e.g., Counter EU AI regulations, Expand AMS Promethium trade)..."
+                      className="flex-1 min-w-[200px] px-3 py-1.5 rounded bg-[#0F0D13] border border-[#3B322B] text-xs text-[#EAE1D0] placeholder-[#7B7062]"
+                    />
+                    <button
+                      type="button"
+                      disabled={collabLoading}
+                      onClick={handleConveneGeminiCollab}
+                      className="px-3.5 py-1.5 rounded bg-[#183832] hover:bg-[#1E4740] border border-[#3DA68F] text-[#A8F2E2] font-display text-xs uppercase tracking-wider disabled:opacity-50"
+                    >
+                      {collabLoading ? 'Deliberating...' : 'Convene AI Collaboration'}
+                    </button>
+                  </div>
+                  {collabError && <p className="text-xs text-[#F08E8E] mt-2">{collabError}</p>}
+                </div>
+              </details>
+            )}
 
             {/* Vetting Agent Privilege — visible ONLY when holding Vetting Agent or Imperator */}
             {canSeeVettingPrivilege && (
@@ -2172,35 +2362,54 @@ export const PolityView: React.FC<PolityViewProps> = ({
               </div>
             )}
 
-            {/* Operative Cadre (Hegemon or when operatives exist) */}
+            {/* Operative Cadre — Standing Specialist Staff (distinct from BFT Swarms) */}
             {(stage === 'hegemon' || campaign.operatives.length > 0) && (
-              <section className="gothic-panel rounded-lg p-4 space-y-3 border-[#6E487D]">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-display text-sm uppercase tracking-wider text-[#E6C7F5]">
+              <details
+                open={campaign.operatives.length > 0}
+                className="gothic-panel rounded-lg border border-[#6E487D]"
+              >
+                <summary className="cursor-pointer list-none px-4 py-3 flex flex-wrap items-center justify-between gap-2 hover:bg-[#19131F] rounded-lg">
+                  <span className="font-display text-xs uppercase tracking-wider text-[#E6C7F5]">
                     Operative Cadre ({campaign.operatives.length})
-                  </h3>
-                  <span className="font-mono-num text-[10px] text-[#A39887]">Autonomous role agents</span>
-                </div>
+                  </span>
+                  <span className="font-mono-num text-[10px] text-[#A39887]">
+                    Standing solo specialists · distinct from BFT Swarms
+                  </span>
+                </summary>
+                <div className="px-4 pb-4 pt-2 border-t border-[#3B2C42] space-y-3">
                 {stage === 'hegemon' && (
                   <div className="flex flex-wrap gap-1.5">
-                    {OPERATIVE_ARCHETYPES.map((a) => (
-                      <button
-                        key={a.id}
-                        type="button"
-                        disabled={campaign.dinarii < a.costDinarii}
-                        onClick={() => onSpawnOperative(a.id)}
-                        className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#4A3E33] bg-[#1A1620] text-[#F5DBA0] disabled:opacity-40 hover:border-[#B778D6]"
-                        title={`${a.description} — ${a.sourceRef}`}
-                      >
-                        {a.name} ({a.costDinarii} DA)
-                      </button>
-                    ))}
+                    {OPERATIVE_ARCHETYPES.map((a) => {
+                      const readiness = describeOperativeReadiness(campaign, a.id);
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          disabled={campaign.dinarii < a.costDinarii}
+                          onClick={() => onSpawnOperative(a.id)}
+                          className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#4A3E33] bg-[#1A1620] text-[#F5DBA0] disabled:opacity-40 hover:border-[#B778D6] flex items-center gap-1.5"
+                          title={`${a.description} — ${readiness.targetLabel} — ${a.sourceRef}`}
+                        >
+                          <span>{a.name} ({a.costDinarii} DA)</span>
+                          <span
+                            className={`font-mono-num text-[8px] px-1 rounded ${
+                              readiness.ready
+                                ? 'bg-[#0F1E1B] text-[#7CE0C9]'
+                                : 'bg-[#1D1A21] text-[#8B7B63]'
+                            }`}
+                          >
+                            {readiness.ready ? 'Ready' : 'Idle'}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
                 {campaign.operatives.length > 0 && (
                   <div className="space-y-1.5">
                     {campaign.operatives.map((op) => {
                       const opImg = getCharacterPortrait('operative', { role: op.roleId });
+                      const readiness = describeOperativeReadiness(campaign, op.roleId);
                       return (
                         <div key={op.id} className="flex items-start justify-between gap-2 rounded border border-[#2F2823] bg-[#131017] p-2">
                           <div className="flex items-start gap-2 min-w-0">
@@ -2215,7 +2424,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
                               className="shrink-0"
                             />
                             <div className="min-w-0">
-                              <div className="text-[11px] font-display text-[#F5DBA0]">{op.name}</div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[11px] font-display text-[#F5DBA0]">{op.name}</span>
+                                <span className={`font-mono-num text-[9px] px-1 rounded ${readiness.ready ? 'bg-[#0F1E1B] text-[#7CE0C9]' : 'bg-[#1D1A21] text-[#8B7B63]'}`}>
+                                  {readiness.targetLabel}
+                                </span>
+                              </div>
                               <div className="text-[10px] text-[#A39887] font-mono-num">
                                 {op.sourceRef} · Loyalty {op.loyalty} · Skill {op.effectiveness} · Missions {op.missionsRun}
                               </div>
@@ -2234,7 +2448,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     })}
                   </div>
                 )}
-              </section>
+                </div>
+              </details>
             )}
 
             {/* Torture Dungeon (Hegemon/Mandate when prisoners exist) */}
@@ -2414,6 +2629,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 campaign.dynasty.spouseAgentId === selectedAgent.id
                   ? getCharacterPortrait('spouse', { gender: selectedAgent.gender })
                   : getCharacterPortrait('citizen', { role: selectedAgent.role, gender: selectedAgent.gender });
+              const roleSpec = getCitizenRoleSpec(selectedAgent.role);
+              const roleBonded = isCitizenPatronBonded(campaign, selectedAgent);
+              const serviceGate = canCallCitizenRoleService(campaign, selectedAgent);
               return (
               <div className="gothic-panel rounded-lg p-4 space-y-3" data-testid="selected-citizen-dossier">
                 <div className="border-b border-[#342C26] pb-3">
@@ -2476,11 +2694,79 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   </div>
                 </div>
 
-                {/* Daily Civic Life & Relationship Interactions */}
-                <div>
-                  <h4 className="font-display text-xs uppercase tracking-wider text-[#D4A44A] mb-2">
-                    Civic Life, Relationships &amp; Schemes
-                  </h4>
+                {/* Role Purpose & Patronage Service Card */}
+                <div
+                  data-testid="citizen-role-service-card"
+                  className="rounded border border-[#4A3E33] bg-[#141118] p-3 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-display font-bold text-[#F5DBA0]">
+                      {roleSpec.shortTitle} · <span className="font-mono-num text-[#7CE0C9]">{roleSpec.dividendLabel}</span>
+                    </span>
+                    <span
+                      className={`font-mono-num text-[9px] uppercase px-1.5 py-0.5 rounded border ${
+                        roleBonded
+                          ? 'border-[#3DA68F] bg-[#0F1E1B] text-[#7CE0C9]'
+                          : 'border-[#342C26] bg-[#110E15] text-[#A39887]'
+                      }`}
+                    >
+                      {roleBonded ? 'Dividend Active' : 'Confidant (55+) / Spouse'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="citizen-call-service-btn"
+                    disabled={!serviceGate.allowed || !onCallCitizenRoleService}
+                    title={serviceGate.reason}
+                    onClick={() => {
+                      if (!onCallCitizenRoleService) return;
+                      const res = onCallCitizenRoleService(selectedAgent.id);
+                      setInteractionNotice(res.message);
+                    }}
+                    className="w-full px-3 py-2 rounded border border-[#D4A44A] bg-[#2A2218] hover:bg-[#3A2E1D] text-left text-xs text-[#F5DBA0] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-between gap-2 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-display font-bold">{roleSpec.serviceTitle}</div>
+                      <div className="text-[10px] text-[#C6BAA6]">{roleSpec.serviceSummary}</div>
+                    </div>
+                    <span className="font-mono-num text-[10px] uppercase shrink-0 text-[#7CE0C9]">
+                      {serviceGate.usesFavor ? 'Spend 1 Favor' : serviceGate.costDa > 0 ? `${serviceGate.costDa} DA` : 'Spent'}
+                    </span>
+                  </button>
+                  {!serviceGate.allowed && (
+                    <p className="text-[10px] text-[#8B7B63]">{serviceGate.reason}</p>
+                  )}
+                </div>
+
+                {/* Dossier Action Tabs — replaces the 14-button scroll wall */}
+                <div role="tablist" aria-label="Citizen actions" className="grid grid-cols-3 gap-1">
+                  {(
+                    [
+                      ['bonds', 'Bonds & Courtship'],
+                      ['coerce', 'Coerce & Crime'],
+                      ...(stage !== 'citizen' ? ([['errand', 'Personal Errand']] as const) : []),
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      data-testid={`citizen-dossier-tab-${id}`}
+                      aria-selected={citizenDossierTab === id}
+                      onClick={() => setCitizenDossierTab(id)}
+                      className={`px-2 py-1.5 rounded border text-[10px] font-display uppercase tracking-wider transition-colors ${
+                        citizenDossierTab === id
+                          ? 'bg-[#2A2218] border-[#D4A44A] text-[#F5DBA0]'
+                          : 'bg-[#131117] border-[#342C26] text-[#A39887] hover:text-[#EAE1D0]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Tab: Bonds & Courtship */}
+                <div className={citizenDossierTab === 'bonds' ? 'space-y-2' : 'hidden'}>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -2527,40 +2813,44 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       <div className="text-[10px] text-[#A39887]">Req 50+ Aff · +1 Favor · Culturae</div>
                     </button>
 
-                    {/* Courtship & Matrimonium (Magistrate+) */}
-                    {canSeeCourtship && campaign.dynasty.spouseAgentId !== selectedAgent.id && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const res = onProposeMarriage(selectedAgent.id);
-                            setInteractionNotice(res.message);
-                            if (res.ok) setSubTab('lineage');
-                          }}
-                          className="col-span-2 px-3 py-2 rounded border border-[#9E7A3E] bg-[#281F14] hover:border-[#F5DBA0] text-left text-xs text-[#F5DBA0] flex items-center justify-between gap-2"
-                        >
-                          <div>
-                            <div className="font-display font-bold">Propose Imperial Matrimonium (§4.4)</div>
-                            <div className="text-[10px] text-[#C6BAA6]">
-                              Requires courtship (60/100) + 45 Affinity · Matching moral compass
-                            </div>
-                          </div>
-                          <span className="font-mono-num text-[11px] shrink-0">
-                            Aff {selectedAgent.relationship.affinity}/45
-                          </span>
-                        </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = onRequestMissionAlly({ kind: 'citizen', agentId: selectedAgent.id });
+                        setInteractionNotice(res.message);
+                      }}
+                      className="col-span-2 px-3 py-2 rounded border border-[#3DA68F] bg-[#132622] hover:border-[#7CE0C9] text-left text-xs text-[#7CE0C9] flex items-center justify-between gap-2"
+                    >
+                      <div>
+                        <div className="font-display font-bold">
+                          {campaign.activeAllySupport?.id === selectedAgent.id
+                            ? `Enlisted for Next Battle (${selectedAgent.name})`
+                            : `Ask ${selectedAgent.name} to Join Next Battle`}
+                        </div>
+                        <div className="text-[10px] text-[#A39887]">
+                          Free-will battle ally for your next 3D AP clash
+                        </div>
+                      </div>
+                      <span className="font-mono-num text-[11px] shrink-0">Ally</span>
+                    </button>
 
-                        <div className="col-span-2 bg-[#12101A] border border-[#4A3E33] rounded p-3 space-y-2">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-display uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
-                              <CourtingEmblem className="w-4 h-4" /> Courtship
-                            </span>
-                            <span className="font-mono-num text-[11px] text-[#D4A44A]">
-                              {campaign.courtship?.agentId === selectedAgent.id
-                                ? `${campaign.courtship.progress}/100`
-                                : '0/100'}
-                            </span>
-                          </div>
+                    {/* Courtship & Matrimonium (collapsed unless actively courting this citizen) */}
+                    {canSeeCourtship && campaign.dynasty.spouseAgentId !== selectedAgent.id && (
+                      <details
+                        open={campaign.courtship?.agentId === selectedAgent.id}
+                        className="col-span-2 bg-[#12101A] border border-[#4A3E33] rounded"
+                      >
+                        <summary className="cursor-pointer list-none px-3 py-2 flex items-center justify-between text-xs hover:bg-[#191522] rounded">
+                          <span className="font-display uppercase tracking-wider text-[#C89B54] flex items-center gap-1.5">
+                            <CourtingEmblem className="w-4 h-4" /> Courtship &amp; Matrimonium
+                          </span>
+                          <span className="font-mono-num text-[11px] text-[#D4A44A]">
+                            {campaign.courtship?.agentId === selectedAgent.id
+                              ? `${campaign.courtship.progress}/100`
+                              : '0/100'}
+                          </span>
+                        </summary>
+                        <div className="px-3 pb-3 pt-2 border-t border-[#2E2722] space-y-2">
                           <div className="w-full h-1.5 bg-[#0F0D12] rounded overflow-hidden">
                             <div
                               className="h-full bg-[#D4A44A]"
@@ -2569,8 +2859,27 @@ export const PolityView: React.FC<PolityViewProps> = ({
                               }}
                             />
                           </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const res = onProposeMarriage(selectedAgent.id);
+                              setInteractionNotice(res.message);
+                              if (res.ok) setSubTab('lineage');
+                            }}
+                            className="w-full px-3 py-2 rounded border border-[#9E7A3E] bg-[#281F14] hover:border-[#F5DBA0] text-left text-xs text-[#F5DBA0] flex items-center justify-between gap-2"
+                          >
+                            <div>
+                              <div className="font-display font-bold">Propose Imperial Matrimonium (§4.4)</div>
+                              <div className="text-[10px] text-[#C6BAA6]">
+                                Requires courtship (60/100) + 45 Affinity · Matching moral compass
+                              </div>
+                            </div>
+                            <span className="font-mono-num text-[11px] shrink-0">
+                              Aff {selectedAgent.relationship.affinity}/45
+                            </span>
+                          </button>
                           {courtshipLog.length > 0 && (
-                            <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                            <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
                               {courtshipLog.map((msg, idx) => (
                                 <div
                                   key={idx}
@@ -2622,47 +2931,14 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             </button>
                           </div>
                         </div>
-                      </>
+                      </details>
                     )}
+                  </div>
+                </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const res = onRequestMissionAlly({ kind: 'citizen', agentId: selectedAgent.id });
-                        setInteractionNotice(res.message);
-                      }}
-                      className="col-span-2 px-3 py-2 rounded border border-[#3DA68F] bg-[#132622] hover:border-[#7CE0C9] text-left text-xs text-[#7CE0C9] flex items-center justify-between gap-2"
-                    >
-                      <div>
-                        <div className="font-display font-bold">
-                          {campaign.activeAllySupport?.id === selectedAgent.id
-                            ? `Enlisted for Next Battle (${selectedAgent.name})`
-                            : `Ask ${selectedAgent.name} to Join Next Battle`}
-                        </div>
-                        <div className="text-[10px] text-[#A39887]">
-                          NPC &amp; Spouse exercise free will — may join in the 3D tactical arena or refuse on moral/affinity grounds
-                        </div>
-                      </div>
-                      <span className="font-mono-num text-[11px] shrink-0">Ally</span>
-                    </button>
-
-                    {stage !== 'citizen' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onAccuse(selectedAgent.id, 'agent', 'treason');
-                          setInteractionNotice(`${selectedAgent.name} has been accused of Treason (§9.2).`);
-                        }}
-                        className="col-span-2 px-3 py-2 rounded border border-[#8C3B3B] bg-[#1F1215] hover:border-[#F08E8E] text-left text-xs text-[#F08E8E] flex items-center justify-between gap-2"
-                      >
-                        <div>
-                          <div className="font-display font-bold">Accuse of Treason (§9.2)</div>
-                          <div className="text-[10px] text-[#A39887]">Falsely frame this citizen — punishable by exile or the beasts</div>
-                        </div>
-                      </button>
-                    )}
-
-                    {/* Street / Shadow Actions */}
+                {/* Tab: Coerce & Crime */}
+                <div className={citizenDossierTab === 'coerce' ? 'space-y-2' : 'hidden'}>
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => {
@@ -2706,36 +2982,48 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       <div className="font-semibold text-[#FF8C94]">Ruthless Extortion</div>
                       <div className="text-[10px] text-[#A39887]">Pure Evil · +115 DA · -24 Ethics</div>
                     </button>
+                    {stage !== 'citizen' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onAccuse(selectedAgent.id, 'agent', 'treason');
+                          setInteractionNotice(`${selectedAgent.name} has been accused of Treason (§9.2).`);
+                        }}
+                        className="col-span-2 px-3 py-2 rounded border border-[#8C3B3B] bg-[#1F1215] hover:border-[#F08E8E] text-left text-xs text-[#F08E8E]"
+                      >
+                        <div className="font-display font-bold">Accuse of Treason (§9.2)</div>
+                        <div className="text-[10px] text-[#A39887]">Falsely frame this citizen — punishable by exile or the beasts</div>
+                      </button>
+                    )}
                   </div>
+
+                  {canSeeZersetzung && (
+                    <details className="rounded border border-[#6E487D] bg-[#15101A]">
+                      <summary className="cursor-pointer list-none px-3 py-2 text-[11px] font-display uppercase tracking-wider text-[#E6C7F5] hover:bg-[#1E1626] rounded">
+                        Zersetzung — Decompose {selectedAgent.name}
+                      </summary>
+                      <div className="px-3 pb-3 pt-2 border-t border-[#3B2C42] flex flex-wrap gap-1.5">
+                        {ZERSETZUNG_TECHNIQUES.map((tech) => (
+                          <span key={tech.id} className="inline-flex rounded overflow-hidden border border-[#6E487D]">
+                            <button type="button" title={tech.description} onClick={() => onApplyZersetzung(selectedAgent.id, 'agent', tech.id)} className="px-2 py-1 text-[10px] font-display uppercase bg-[#1D1624] text-[#E6C7F5] hover:bg-[#2A1F35]">
+                              {tech.name}
+                            </button>
+                            <button type="button" title={`Watch ${tech.name} performed in 3D`} onClick={() => onViewZersetzung3D(selectedAgent.name, tech.id, tech.name)} className="px-1.5 py-1 text-[9px] font-mono-num uppercase bg-[#2B1537] text-[#D9A6F2] hover:bg-[#3B1D4A] border-l border-[#4A2E5A]">
+                              3D
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    </details>
+                  )}
                 </div>
 
-                {/* Zersetzung (Custos Umbrae / Hegemon) */}
-                {canSeeZersetzung && (
-                  <div className="pt-3 border-t border-[#342C26] space-y-2">
-                    <h4 className="font-display text-xs uppercase tracking-wider text-[#E6C7F5]">
-                      Zersetzung — Decompose {selectedAgent.name}
-                    </h4>
-                    <div className="flex flex-wrap gap-1.5">
-                      {ZERSETZUNG_TECHNIQUES.map((tech) => (
-                        <span key={tech.id} className="inline-flex rounded overflow-hidden border border-[#6E487D]">
-                          <button type="button" title={tech.description} onClick={() => onApplyZersetzung(selectedAgent.id, 'agent', tech.id)} className="px-2 py-1 text-[10px] font-display uppercase bg-[#1D1624] text-[#E6C7F5] hover:bg-[#2A1F35]">
-                            {tech.name}
-                          </button>
-                          <button type="button" title={`Watch ${tech.name} performed in 3D`} onClick={() => onViewZersetzung3D(selectedAgent.name, tech.id, tech.name)} className="px-1.5 py-1 text-[9px] font-mono-num uppercase bg-[#2B1537] text-[#D9A6F2] hover:bg-[#3B1D4A] border-l border-[#4A2E5A]">
-                            3D
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Assign Joint Autonomous Mission Directive (Magistrate+) */}
+                {/* Tab: Personal Errand (1–2 citizens; distinct from multi-agent BFT Swarms) */}
                 {stage !== 'citizen' && (
-                  <div className="pt-3 border-t border-[#342C26] space-y-2">
-                    <h4 className="font-display text-xs uppercase tracking-wider text-[#D4A44A]">
-                      Endorse Joint Mission Directive (§4.4)
-                    </h4>
+                  <div className={citizenDossierTab === 'errand' ? 'space-y-2' : 'hidden'}>
+                    <p className="text-[11px] text-[#A39887]">
+                      Assign a 1–2 citizen errand (for coordinated BFT multi-agent strikes, use <strong className="text-[#3EE8D2]">Swarms</strong>).
+                    </p>
                     <div className="grid grid-cols-2 gap-2">
                       <label className="text-[11px] text-[#A39887]">
                         Mission Type
@@ -2793,7 +3081,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           directiveKind,
                           directiveNationId
                         );
-                        setInteractionNotice(`Joint directive assigned to ${selectedAgent.name}.`);
+                        setInteractionNotice(`Personal errand assigned to ${selectedAgent.name}.`);
                       }}
                       className="w-full py-2 rounded bg-[#2A2218] hover:bg-[#3A2E1D] border border-[#D4A44A] text-xs font-display uppercase tracking-wider text-[#F5DBA0]"
                     >
@@ -2806,14 +3094,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
             })()}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* TAB 2: DOCTRINAL OFFICES & CAREER APPLICATION LADDER */}
       {subTab === 'offices' && (() => {
-        const visibleOffices =
-          stage === 'citizen' && !showAllOffices
-            ? DOCTRINAL_OFFICES.filter((o) => o.rank <= 3)
-            : DOCTRINAL_OFFICES;
         const recommendedIds = new Set<DoctrinalOfficeId>(
           [
             nextOfficeSuggestion?.officeId,
@@ -2822,21 +3107,29 @@ export const PolityView: React.FC<PolityViewProps> = ({
             ).map((o) => o.id),
           ].filter(Boolean) as DoctrinalOfficeId[]
         );
+        const relevantOffices = DOCTRINAL_OFFICES.filter(
+          (o) =>
+            o.id === campaign.currentOfficeId ||
+            campaign.unlockedOfficeIds.includes(o.id) ||
+            recommendedIds.has(o.id) ||
+            o.rank <= Math.max(3, currentOffice.rank + 1)
+        );
+        const unlockedOffices = DOCTRINAL_OFFICES.filter((o) =>
+          campaign.unlockedOfficeIds.includes(o.id)
+        );
+        const visibleOffices =
+          officeFilter === 'all'
+            ? DOCTRINAL_OFFICES
+            : officeFilter === 'unlocked'
+              ? unlockedOffices
+              : relevantOffices;
         // Always read the docket from the engine; this component never derives a sum, class or bill.
         const docket = censusDocket(campaign);
 
         return (
         <div className="space-y-4">
-          <ArtPlateStrip
-            label="Cursus Honorum · Elevatio & the Imperial Dictate"
-            plates={['loreElevatio', 'loreImperialDictate']}
-            columns={2}
-          />
-
-          {/* The Lustrum — the Chancery's assessment and the three professiones.
-              `lastCensusCycle === 0` is the engine's "never censused" grandfather, so a
-              default record written back by the save normalizer is not a census. */}
-          {(docket.due || docket.lastCensusCycle > 0) && (
+          {/* The Lustrum — full docket when open, compact 1-line strip when closed */}
+          {docket.due ? (
             <section
               className="gothic-panel rounded-lg p-3.5 border border-[#7A613F]"
               aria-labelledby="lustrum-heading"
@@ -2850,19 +3143,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     The Lustrum
                   </h2>
                 </div>
-                <span
-                  className={`font-mono-num text-[10px] uppercase px-2 py-0.5 rounded border ${
-                    docket.due
-                      ? 'border-[#7A613F] bg-[#1E1813] text-[#F0D7A8]'
-                      : 'border-[#3B322B] bg-[#131017] text-[#A39887]'
-                  }`}
-                >
-                  {docket.due ? `Docket open · cycle ${docket.cycle}` : 'Docket closed'}
+                <span className="font-mono-num text-[10px] uppercase px-2 py-0.5 rounded border border-[#7A613F] bg-[#1E1813] text-[#F0D7A8]">
+                  Docket open · cycle {docket.cycle}
                 </span>
               </div>
-
-              {docket.due ? (
-                <>
                   <p className="mt-2 text-xs text-[#C6BAA6] leading-relaxed">
                     The Chancery reads the household — purse, appraised chattels, beasts, works and
                     active routes, less your personal debt. The state fiscus is not assessed.
@@ -2937,36 +3221,44 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   <p className="mt-1 text-[11px] text-[#A39887]">
                     The declaration is sworn through the Rite of Consequence and cannot be recalled.
                   </p>
-                </>
-              ) : (
-                <p className="mt-1.5 text-xs text-[#C6BAA6]">
-                  Census:{' '}
-                  <strong className="text-[#F5DBA0]">
-                    {censusClassLabel(docket.currentClass ?? 0).latin}
-                  </strong>{' '}
-                  · the censor is {docket.currentTierWord}.
-                </p>
-              )}
             </section>
-          )}
+          ) : docket.lastCensusCycle > 0 ? (
+            <div className="rounded-lg border border-[#3B322B] bg-[#131017] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-mono-num text-[10px] text-[#C89B54] uppercase tracking-wider">
+                Lex Atlantis · Census §2.1
+              </span>
+              <span className="text-[#C6BAA6]">
+                <strong className="text-[#F5DBA0]">{censusClassLabel(docket.currentClass ?? 0).latin}</strong> · censor {docket.currentTierWord} · Docket closed
+              </span>
+            </div>
+          ) : null}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div className="lg:col-span-7 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono-num text-[11px] text-[#C89B54] uppercase tracking-wider">
-                  {stage === 'citizen' && !showAllOffices
-                    ? 'Recommended Early Career Offices (Ranks 1–3)'
-                    : `All ${DOCTRINAL_OFFICES.length} Doctrinal Offices`}
-                </span>
-                {stage === 'citizen' && (
+              <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Office filter">
+                {(
+                  [
+                    ['relevant', `Career Horizon (${relevantOffices.length})`],
+                    ['unlocked', `Unlocked (${unlockedOffices.length})`],
+                    ['all', `All (${DOCTRINAL_OFFICES.length})`],
+                  ] as const
+                ).map(([id, label]) => (
                   <button
+                    key={id}
                     type="button"
-                    onClick={() => setShowAllOffices((v) => !v)}
-                    className="px-2.5 py-1 rounded border border-[#4A3E33] bg-[#17141C] text-[10px] font-display uppercase text-[#C6BAA6] hover:border-[#D4A44A]"
+                    role="tab"
+                    data-testid={`office-filter-${id}`}
+                    aria-selected={officeFilter === id}
+                    onClick={() => setOfficeFilter(id)}
+                    className={`px-2.5 py-1 rounded border text-[10px] font-display uppercase tracking-wider transition-colors ${
+                      officeFilter === id
+                        ? 'bg-[#2A2218] border-[#D4A44A] text-[#F5DBA0]'
+                        : 'bg-[#131117] border-[#342C26] text-[#A39887] hover:border-[#6B573C] hover:text-[#EAE1D0]'
+                    }`}
                   >
-                    {showAllOffices ? 'Show Early Ranks Only' : `Show All ${DOCTRINAL_OFFICES.length} Offices`}
+                    {label}
                   </button>
-                )}
+                ))}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -3186,35 +3478,27 @@ export const PolityView: React.FC<PolityViewProps> = ({
           </div>
           </div>
 
-          {/* Legislative Authority — Petition Markus Vellus or Enact Directly (Magistrate+) */}
+          {/* Legislative Authority — collapsed by default so Offices stays career-focused */}
           {stage !== 'citizen' && (
-            <section
-              className={`gothic-panel rounded-lg p-3.5 border ${
+            <details
+              open={Boolean(petitionFeedback)}
+              className={`gothic-panel rounded-lg border ${
                 legislativeAuthority ? 'border-[#2E7A69]' : 'border-[#7A613F]'
               }`}
               aria-label="Legislative authority"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="font-mono-num text-[9px] uppercase tracking-[0.24em] text-[#C89B54]">
-                    Lex Atlantis · Legislative Authority
-                  </p>
-                  <h2 className="font-display text-sm font-bold text-[#F5DBA0]">
-                    {legislativeAuthority
-                      ? `Imperial Seal — ${currentOffice.title}`
-                      : 'Petition Markus Vellus to enact'}
-                  </h2>
-                </div>
-                <span
-                  className={`font-mono-num text-[10px] uppercase px-2 py-0.5 rounded border ${
-                    legislativeAuthority
-                      ? 'border-[#3DA68F] bg-[#102427] text-[#7CE0C9]'
-                      : 'border-[#7A613F] bg-[#1E1813] text-[#F0D7A8]'
-                  }`}
-                >
-                  {legislativeAuthority ? 'Direct Legislation' : 'Petition Only'}
+              <summary className="cursor-pointer list-none px-4 py-3 flex flex-wrap items-center justify-between gap-2 hover:bg-[#16131A] rounded-lg">
+                <span className="font-display text-xs uppercase tracking-wider text-[#F5DBA0]">
+                  Legislative Authority ·{' '}
+                  {legislativeAuthority
+                    ? `Imperial Seal (${currentOffice.title})`
+                    : `Petition Markus Vellus (${LAW_PETITION_FEE} DA)`}
                 </span>
-              </div>
+                <span className="font-mono-num text-[10px] text-[#C89B54]">
+                  {campaign.enactedLawIds.length}/{ALL_IMPERIAL_LAWS.length} enacted
+                </span>
+              </summary>
+              <div className="px-4 pb-4 pt-2 border-t border-[#2E2722]">
 
               {legislativeAuthority ? (
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
@@ -3327,7 +3611,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   )}
                 </>
               )}
-            </section>
+              </div>
+            </details>
           )}
 
           {/* Imperial Torturer — Graded Act (only when holding Torturer / Executioner / Imperator) */}

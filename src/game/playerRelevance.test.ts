@@ -81,6 +81,13 @@ test('getUrgentAgendaItems prioritizes critical crises before medium items and o
     unlockedOfficeIds: ['aspirans', 'civis', 'libitinarius'],
   });
   assert.ok(asUndertaker.some((i) => i.action === 'remains'), 'libitinarius sees pending remains');
+
+  const eligibleForOffice = getUrgentAgendaItems({
+    ...makeCitizenCampaign(),
+    dominance: 25,
+    dinarii: 400,
+  });
+  assert.ok(eligibleForOffice.some((i) => i.action === 'office'), 'eligible office appears in agenda');
 });
 
 test('shouldShowFinancePanel is false when solvent and true on debt, debtCrisis, or low DA', () => {

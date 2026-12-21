@@ -109,6 +109,7 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
   const handoffs = campaign.activeHandoffs ?? [];
   const bftLogs = campaign.bftConsensusLog ?? [];
 
+  const [swarmTab, setSwarmTab] = useState<'ops' | 'bft' | 'forge'>('ops');
   const [selectedSwarmId, setSelectedSwarmId] = useState<string>(swarms[0]?.id ?? '');
   const [selectedOpKind, setSelectedOpKind] = useState<SwarmOperationKind>('coordinated_destabilize');
   const [selectedTargetNation, setSelectedTargetNation] = useState<string>(
@@ -120,7 +121,6 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
   const [llmLoading, setLlmLoading] = useState<boolean>(false);
 
   // Custom Swarm Charter builder state
-  const [builderOpen, setBuilderOpen] = useState<boolean>(false);
   const [newSwarmName, setNewSwarmName] = useState<string>('Praetorian Cyber Cohort');
   const [newSwarmBadge, setNewSwarmBadge] = useState<string>('TF-PRAETOR');
   const [newSwarmDomain, setNewSwarmDomain] = useState<SwarmTheaterDomain>('geopolitics');
@@ -235,6 +235,27 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
 
   return (
     <div className="space-y-4">
+      {/* Three-Tier Doctrine Callout — keeps Citizens, Cadre, and Swarms cleanly distinct */}
+      <div
+        data-testid="swarm-tier-callout"
+        className="rounded-lg border border-[#2C4B4F] bg-[#0D191B]/90 px-3.5 py-2 text-[11px] text-[#C6BAA6] flex flex-wrap items-center gap-x-3 gap-y-1"
+      >
+        <span className="font-mono-num text-[9px] uppercase tracking-[0.2em] text-[#3EE8D2]">
+          Three-Tier Personnel
+        </span>
+        <span>
+          <strong className="text-[#3EE8D2]">Swarms (here):</strong> coordinated BFT strike cells (<span className="font-mono-num">n = 3f + 1</span>), handoff dossiers &amp; Language Forge
+        </span>
+        <span aria-hidden="true" className="text-[#3B4A4D]">·</span>
+        <span>
+          <strong className="text-[#F5DBA0]">Citizens:</strong> individual bonds &amp; 11 civic role services
+        </span>
+        <span aria-hidden="true" className="text-[#3B4A4D]">·</span>
+        <span>
+          <strong className="text-[#E6C7F5]">Operative Cadre:</strong> permanent solo specialists
+        </span>
+      </div>
+
       {/* Top Swarm Command Telemetry Banner */}
       <div className="gothic-panel rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -261,10 +282,10 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setBuilderOpen((v) => !v)}
+            onClick={() => setSwarmTab('forge')}
             className="px-3 py-1.5 rounded border border-[#5B492A] bg-[#1E1915] hover:border-[#E0B04E] text-xs font-display uppercase tracking-wider text-[#F5DBA0]"
           >
-            {builderOpen ? 'Close Swarm Charter' : '+ Charter Custom Swarm'}
+            + Charter Custom Swarm
           </button>
           <button
             type="button"
@@ -279,6 +300,52 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
         </div>
       </div>
 
+      {/* 3-Tab Tactical Command Bar */}
+      <div role="tablist" aria-label="Swarm command sections" className="flex flex-wrap items-center gap-2 border-b border-[#2C3A42] pb-2">
+        {(
+          [
+            {
+              id: 'ops' as const,
+              label: 'Operations & Handoffs',
+              badge: pendingHandoffs.length > 0 ? `${pendingHandoffs.length} Ready` : undefined,
+            },
+            {
+              id: 'bft' as const,
+              label: 'BFT Collegium & Comms',
+              badge: comms.length > 0 ? `${comms.length}` : undefined,
+            },
+            {
+              id: 'forge' as const,
+              label: 'Language Forge & Charter',
+              badge: (campaign.swarmLanguages ?? []).some((l) => l.status === 'forging') ? 'Forging' : undefined,
+            },
+          ]
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            data-testid={`swarm-subtab-${tab.id}`}
+            aria-selected={swarmTab === tab.id}
+            onClick={() => setSwarmTab(tab.id)}
+            className={`px-3 py-1.5 rounded border text-xs font-display uppercase tracking-wider transition-colors flex items-center gap-1.5 ${
+              swarmTab === tab.id
+                ? 'bg-[#102427] border-[#3EE8D2] text-[#8CF5E7]'
+                : 'bg-[#131117] border-[#342C26] text-[#A39887] hover:border-[#2C4B4F] hover:text-[#EAE1D0]'
+            }`}
+          >
+            <span>{tab.label}</span>
+            {tab.badge && (
+              <span className="px-1.5 py-0.5 rounded-full bg-[#2B2216] border border-[#D4A44A]/70 font-mono-num text-[9px] text-[#F5DBA0]">
+                {tab.badge}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab: Language Forge & Charter */}
+      <div className={swarmTab === 'forge' ? 'space-y-4' : 'hidden'}>
       {/* Language Forge — the ATH Talking Heads experiment (§17.1) */}
       <div className="gothic-panel rounded-lg p-4 space-y-2 border-[#5B492A]">
         <div className="flex items-center justify-between gap-2">
@@ -360,9 +427,8 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
         </div>
       )}
 
-      {/* Optional Custom Swarm Charter Builder */}
-      {builderOpen && (
-        <div className="gothic-panel rounded-lg p-4 space-y-3 border border-[#D4A44A]/60">
+      {/* Custom Swarm Charter Builder (always visible on the Forge & Charter tab) */}
+      <div className="gothic-panel rounded-lg p-4 space-y-3 border border-[#D4A44A]/60">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="font-display text-sm font-bold text-[#F5DBA0]">
               Charter Custom Multi-Agent Swarm (Select 2–5 Agents)
@@ -454,7 +520,7 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
                   stationedNationId: newSwarmNation,
                 });
                 setSwarmNotice(res.message);
-                if (res.ok) setBuilderOpen(false);
+                if (res.ok) setSwarmTab('ops');
               }}
               className="px-4 py-1.5 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#E4B860]"
             >
@@ -462,11 +528,236 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
             </button>
           </div>
         </div>
-      )}
+      </div>
 
-      {/* Main 12-Col Grid: Left 7 (Topology Graph + Active Swarms), Right 5 (Handoffs + BFT + Live Comms Feed) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        {/* LEFT 7 COLUMNS */}
+      {/* Tab: Operations & Handoffs (ready handoffs surfaced first across full width) */}
+      <div className={swarmTab === 'ops' ? 'space-y-4' : 'hidden'}>
+        {pendingHandoffs.length > 0 && (
+          <div className="gothic-panel rounded-lg p-4 space-y-2.5 border border-[#D4A44A]/60">
+            <div className="flex items-center justify-between">
+              <h4 className="font-display text-xs uppercase tracking-wider text-[#F5DBA0]">
+                Cross-Theater Swarm Handoffs ({pendingHandoffs.length} Ready)
+              </h4>
+              <span className="text-[10px] font-mono-num text-[#7CE0C9]">§4.4 Artifacts</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {pendingHandoffs.slice(0, 4).map((h) => (
+                <div
+                  key={h.id}
+                  className="gothic-surface rounded p-2.5 text-xs space-y-1.5 border border-[#D4A44A]/40"
+                >
+                  <div className="flex items-center justify-between font-mono-num text-[10px]">
+                    <span className="text-[#3EE8D2] uppercase">
+                      {h.artifactKind.replace(/_/g, ' ')} ({h.fromTheater} → {h.toTheater})
+                    </span>
+                    <span className="text-[#D4A44A]">+{h.potencyBonus} Potency</span>
+                  </div>
+                  <p className="text-[#EAE1D0] leading-snug">{renderHighlightedMentions(h.summary)}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const res = onAcceptHandoff(h.id);
+                      setSwarmNotice(res.message);
+                    }}
+                    className="w-full py-1.5 rounded bg-[#132925] hover:bg-[#1A3832] border border-[#3DA68F] text-[#8CF5E7] font-display text-[11px] uppercase tracking-wider"
+                  >
+                    Accept & Execute Handoff (@Imperator)
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-3">
+          {swarms.map((swarm) => {
+            const isSelected = selectedSwarm?.id === swarm.id;
+            const stationed = campaign.nations.find((n) => n.id === swarm.stationedNationId);
+            const members = swarm.memberAgentIds
+              .map((id) => campaign.autonomousAgents.find((a) => a.id === id))
+              .filter((a): a is NonNullable<typeof a> => Boolean(a));
+
+            return (
+              <div
+                key={swarm.id}
+                onClick={() => setSelectedSwarmId(swarm.id)}
+                className={`gothic-panel rounded-lg p-4 space-y-3 cursor-pointer transition-colors ${
+                  isSelected ? 'border-[#3EE8D2]' : 'hover:border-[#6B573C]'
+                }`}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded bg-[#102427] border border-[#3EE8D2]/70 font-mono-num text-[11px] font-bold text-[#3EE8D2]">
+                        {swarm.codenameBadge}
+                      </span>
+                      <h4 className="font-display text-sm font-bold text-[#F5DBA0]">
+                        {swarm.name}
+                      </h4>
+                      <span className="text-[10px] font-mono-num text-[#A39887]">
+                        {swarm.latinDesignation}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[#C6BAA6] mt-1 font-mono-num">
+                      Stationed: <strong className="text-[#EAE1D0]">{stationed?.name ?? 'Imperium'}</strong> · Cohesion{' '}
+                      <strong className="text-[#7CE0C9]">{swarm.cohesion}%</strong> · Ops Completed:{' '}
+                      <strong>{swarm.operationsCompleted}</strong>
+                    </div>
+                  </div>
+
+                  <select
+                    aria-label={`Autonomy Mode for ${swarm.codenameBadge}`}
+                    value={swarm.autonomyMode}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) =>
+                      onSetSwarmMode(swarm.id, e.target.value as AgentSwarm['autonomyMode'])
+                    }
+                    className="px-2.5 py-1 rounded bg-[#121016] border border-[#3B322B] text-[11px] font-mono-num text-[#7CE0C9]"
+                  >
+                    <option value="autonomous">Mode: Autonomous</option>
+                    <option value="defensive_watch">Mode: Defensive Watch</option>
+                    <option value="player_directed">Mode: Player-Directed</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {members.map((m) => {
+                    const spec = m.specialization ?? deriveAgentSpecialization(m.role);
+                    const isLead = m.id === swarm.leadAgentId;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          insertMention(`@${m.name}`);
+                          setSwarmTab('bft');
+                        }}
+                        className={`px-2 py-1 rounded border text-[11px] font-mono-num ${
+                          isLead
+                            ? 'bg-[#251E15] border-[#D4A44A]/70 text-[#F5DBA0]'
+                            : 'bg-[#141722] border-[#2E3648] text-[#C6BAA6]'
+                        }`}
+                      >
+                        {isLead ? '★ ' : ''}@{m.name}{' '}
+                        <span className="text-[#7CE0C9]">({spec.specialtyId.replace(/_/g, ' ')})</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {swarm.activeOperation && (
+                  <div className="gothic-surface rounded p-3 space-y-2">
+                    <div className="flex items-center justify-between text-xs font-mono-num">
+                      <span className="text-[#F5DBA0] font-semibold truncate pr-2">
+                        {swarm.activeOperation.title}
+                      </span>
+                      <span className="text-[#3EE8D2] shrink-0">
+                        {swarm.activeOperation.progress}% ({swarm.activeOperation.cohesionMultiplier}×)
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {swarm.activeOperation.stages.map((st) => {
+                        const resp = campaign.autonomousAgents.find(
+                          (a) => a.id === st.responsibleAgentId
+                        );
+                        return (
+                          <div
+                            key={st.stageIndex}
+                            className={`p-2 rounded border text-[11px] ${
+                              st.completed
+                                ? 'bg-[#112622] border-[#3DA68F]/70 text-[#8CF5E7]'
+                                : 'bg-[#121016] border-[#2F2A34] text-[#C6BAA6]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between font-mono-num text-[10px]">
+                              <span className="uppercase text-[#D4A44A]">{st.theater}</span>
+                              <span>{st.completed ? 'DONE' : `${st.progress}%`}</span>
+                            </div>
+                            <div className="truncate mt-0.5 font-medium">{st.label}</div>
+                            <div className="text-[10px] text-[#8E98AD] truncate">
+                              @{resp?.name ?? 'Agent'}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {isSelected && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="pt-2 border-t border-[#2D2833] flex flex-wrap items-center gap-2"
+                  >
+                    <select
+                      value={selectedOpKind}
+                      onChange={(e) => setSelectedOpKind(e.target.value as SwarmOperationKind)}
+                      className="flex-1 min-w-[190px] px-2.5 py-1.5 rounded bg-[#0F0D13] border border-[#3B322B] text-xs text-[#EAE1D0]"
+                    >
+                      {(Object.keys(OPERATION_LABELS) as SwarmOperationKind[]).map((k) => (
+                        <option key={k} value={k}>
+                          {OPERATION_LABELS[k]}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={selectedTargetNation}
+                      onChange={(e) => setSelectedTargetNation(e.target.value)}
+                      className="px-2.5 py-1.5 rounded bg-[#0F0D13] border border-[#3B322B] text-xs text-[#EAE1D0]"
+                    >
+                      {campaign.nations.map((n) => (
+                        <option key={n.id} value={n.id}>
+                          {n.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onLaunchSwarmOperation(swarm.id, selectedOpKind, selectedTargetNation);
+                        setSwarmNotice(
+                          `Dispatched ${swarm.codenameBadge} on ${OPERATION_LABELS[selectedOpKind]}!`
+                        );
+                      }}
+                      className="px-3 py-1.5 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#E4B860]"
+                    >
+                      Assign Op
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onDeploySwarmToBattle(
+                          swarm.stationedNationId ?? selectedTargetNation,
+                          'siege',
+                          swarm.id
+                        )
+                      }
+                      className="px-3 py-1.5 rounded bg-[#8E2525] hover:bg-[#A82E2E] text-[#FAF2E4] font-display font-bold text-xs uppercase tracking-wider"
+                    >
+                      Deploy Swarm Strike (Amphitheatrum Show)
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {pendingHandoffs.length === 0 && (
+          <p className="text-[11px] text-[#A39887] px-1">
+            No pending cross-theater handoffs. Step autonomous cycles or convene a Swarm to generate new artifacts.
+          </p>
+        )}
+      </div>
+
+      {/* Tab: BFT Collegium & Comms */}
+      <div className={swarmTab === 'bft' ? 'grid grid-cols-1 xl:grid-cols-12 gap-4' : 'hidden'}>
+        {/* LEFT 7 COLUMNS: Topology Graph */}
         <div className="xl:col-span-7 space-y-4">
           {/* Interactive @mention Topology Graph */}
           <div className="gothic-panel rounded-lg p-3.5 space-y-2">
@@ -564,235 +855,10 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
               </svg>
             </div>
           </div>
-
-          {/* Active Multi-Agent Swarms Grid */}
-          <div className="space-y-3">
-            {swarms.map((swarm) => {
-              const isSelected = selectedSwarm?.id === swarm.id;
-              const stationed = campaign.nations.find((n) => n.id === swarm.stationedNationId);
-              const members = swarm.memberAgentIds
-                .map((id) => campaign.autonomousAgents.find((a) => a.id === id))
-                .filter((a): a is NonNullable<typeof a> => Boolean(a));
-
-              return (
-                <div
-                  key={swarm.id}
-                  onClick={() => setSelectedSwarmId(swarm.id)}
-                  className={`gothic-panel rounded-lg p-4 space-y-3 cursor-pointer transition-colors ${
-                    isSelected ? 'border-[#3EE8D2]' : 'hover:border-[#6B573C]'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded bg-[#102427] border border-[#3EE8D2]/70 font-mono-num text-[11px] font-bold text-[#3EE8D2]">
-                          {swarm.codenameBadge}
-                        </span>
-                        <h4 className="font-display text-sm font-bold text-[#F5DBA0]">
-                          {swarm.name}
-                        </h4>
-                        <span className="text-[10px] font-mono-num text-[#A39887]">
-                          {swarm.latinDesignation}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-[#C6BAA6] mt-1 font-mono-num">
-                        Stationed: <strong className="text-[#EAE1D0]">{stationed?.name ?? 'Imperium'}</strong> · Cohesion{' '}
-                        <strong className="text-[#7CE0C9]">{swarm.cohesion}%</strong> · Ops Completed:{' '}
-                        <strong>{swarm.operationsCompleted}</strong>
-                      </div>
-                    </div>
-
-                    <select
-                      aria-label={`Autonomy Mode for ${swarm.codenameBadge}`}
-                      value={swarm.autonomyMode}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) =>
-                        onSetSwarmMode(swarm.id, e.target.value as AgentSwarm['autonomyMode'])
-                      }
-                      className="px-2.5 py-1 rounded bg-[#121016] border border-[#3B322B] text-[11px] font-mono-num text-[#7CE0C9]"
-                    >
-                      <option value="autonomous">Mode: Autonomous</option>
-                      <option value="defensive_watch">Mode: Defensive Watch</option>
-                      <option value="player_directed">Mode: Player-Directed</option>
-                    </select>
-                  </div>
-
-                  {/* Member Specialization Chips */}
-                  <div className="flex flex-wrap gap-1.5">
-                    {members.map((m) => {
-                      const spec = m.specialization ?? deriveAgentSpecialization(m.role);
-                      const isLead = m.id === swarm.leadAgentId;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            insertMention(`@${m.name}`);
-                          }}
-                          className={`px-2 py-1 rounded border text-[11px] font-mono-num ${
-                            isLead
-                              ? 'bg-[#251E15] border-[#D4A44A]/70 text-[#F5DBA0]'
-                              : 'bg-[#141722] border-[#2E3648] text-[#C6BAA6]'
-                          }`}
-                        >
-                          {isLead ? '★ ' : ''}@{m.name}{' '}
-                          <span className="text-[#7CE0C9]">({spec.specialtyId.replace(/_/g, ' ')})</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Multi-Stage Operation Pipeline */}
-                  {swarm.activeOperation && (
-                    <div className="gothic-surface rounded p-3 space-y-2">
-                      <div className="flex items-center justify-between text-xs font-mono-num">
-                        <span className="text-[#F5DBA0] font-semibold truncate pr-2">
-                          {swarm.activeOperation.title}
-                        </span>
-                        <span className="text-[#3EE8D2] shrink-0">
-                          {swarm.activeOperation.progress}% ({swarm.activeOperation.cohesionMultiplier}×)
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        {swarm.activeOperation.stages.map((st) => {
-                          const resp = campaign.autonomousAgents.find(
-                            (a) => a.id === st.responsibleAgentId
-                          );
-                          return (
-                            <div
-                              key={st.stageIndex}
-                              className={`p-2 rounded border text-[11px] ${
-                                st.completed
-                                  ? 'bg-[#112622] border-[#3DA68F]/70 text-[#8CF5E7]'
-                                  : 'bg-[#121016] border-[#2F2A34] text-[#C6BAA6]'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between font-mono-num text-[10px]">
-                                <span className="uppercase text-[#D4A44A]">{st.theater}</span>
-                                <span>{st.completed ? 'DONE' : `${st.progress}%`}</span>
-                              </div>
-                              <div className="truncate mt-0.5 font-medium">{st.label}</div>
-                              <div className="text-[10px] text-[#8E98AD] truncate">
-                                @{resp?.name ?? 'Agent'}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Quick Swarm Operation & Combat Deployment Controls */}
-                  {isSelected && (
-                    <div
-                      onClick={(e) => e.stopPropagation()}
-                      className="pt-2 border-t border-[#2D2833] flex flex-wrap items-center gap-2"
-                    >
-                      <select
-                        value={selectedOpKind}
-                        onChange={(e) => setSelectedOpKind(e.target.value as SwarmOperationKind)}
-                        className="flex-1 min-w-[190px] px-2.5 py-1.5 rounded bg-[#0F0D13] border border-[#3B322B] text-xs text-[#EAE1D0]"
-                      >
-                        {(Object.keys(OPERATION_LABELS) as SwarmOperationKind[]).map((k) => (
-                          <option key={k} value={k}>
-                            {OPERATION_LABELS[k]}
-                          </option>
-                        ))}
-                      </select>
-
-                      <select
-                        value={selectedTargetNation}
-                        onChange={(e) => setSelectedTargetNation(e.target.value)}
-                        className="px-2.5 py-1.5 rounded bg-[#0F0D13] border border-[#3B322B] text-xs text-[#EAE1D0]"
-                      >
-                        {campaign.nations.map((n) => (
-                          <option key={n.id} value={n.id}>
-                            {n.name}
-                          </option>
-                        ))}
-                      </select>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onLaunchSwarmOperation(swarm.id, selectedOpKind, selectedTargetNation);
-                          setSwarmNotice(
-                            `Dispatched ${swarm.codenameBadge} on ${OPERATION_LABELS[selectedOpKind]}!`
-                          );
-                        }}
-                        className="px-3 py-1.5 rounded bg-[#D4A44A] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#E4B860]"
-                      >
-                        Assign Op
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onDeploySwarmToBattle(
-                            swarm.stationedNationId ?? selectedTargetNation,
-                            'siege',
-                            swarm.id
-                          )
-                        }
-                        className="px-3 py-1.5 rounded bg-[#8E2525] hover:bg-[#A82E2E] text-[#FAF2E4] font-display font-bold text-xs uppercase tracking-wider"
-                      >
-                        Deploy Swarm Strike (Amphitheatrum Show)
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
         </div>
 
-        {/* RIGHT 5 COLUMNS: Cross-Theater Handoffs, BFT Quorum & Shared @mention Comms Feed */}
+        {/* RIGHT 5 COLUMNS: BFT Quorum & Shared @mention Comms Feed */}
         <div className="xl:col-span-5 space-y-4">
-          {/* Pending Cross-Theater Handoffs */}
-          <div className="gothic-panel rounded-lg p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <h4 className="font-display text-xs uppercase tracking-wider text-[#F5DBA0]">
-                Cross-Theater Swarm Handoffs ({pendingHandoffs.length} Ready)
-              </h4>
-              <span className="text-[10px] font-mono-num text-[#7CE0C9]">§4.4 Artifacts</span>
-            </div>
-
-            {pendingHandoffs.length === 0 ? (
-              <p className="text-xs text-[#A39887]">
-                No pending handoffs. Step autonomous cycles or convene a Swarm to synthesize new cross-theater artifacts.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {pendingHandoffs.slice(0, 4).map((h) => (
-                  <div
-                    key={h.id}
-                    className="gothic-surface rounded p-2.5 text-xs space-y-1.5 border border-[#D4A44A]/40"
-                  >
-                    <div className="flex items-center justify-between font-mono-num text-[10px]">
-                      <span className="text-[#3EE8D2] uppercase">
-                        {h.artifactKind.replace(/_/g, ' ')} ({h.fromTheater} → {h.toTheater})
-                      </span>
-                      <span className="text-[#D4A44A]">+{h.potencyBonus} Potency</span>
-                    </div>
-                    <p className="text-[#EAE1D0] leading-snug">{renderHighlightedMentions(h.summary)}</p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const res = onAcceptHandoff(h.id);
-                        setSwarmNotice(res.message);
-                      }}
-                      className="w-full py-1.5 rounded bg-[#132925] hover:bg-[#1A3832] border border-[#3DA68F] text-[#8CF5E7] font-display text-[11px] uppercase tracking-wider"
-                    >
-                      Accept & Execute Handoff (@Imperator)
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
           {/* Generalized Byzantine Fault-Tolerant (BFT) Consensus Tribunal */}
           <div className="gothic-panel rounded-lg p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">

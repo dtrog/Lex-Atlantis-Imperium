@@ -4,6 +4,7 @@ import { officeAlignmentWarning } from './authorityLifeEngine';
 import { forceMarkusTakeover } from './markusTutorEngine';
 import { officeAttributeShortfalls } from './attributes';
 import { deriveAgentSpecialization, stepSwarmSimulation } from './swarmEngine';
+import { applyBondedCitizenDividends } from './civicRolesEngine';
 import { canPerformAction } from './actionGating';
 import { generatePersona, suggestCitizenCandidates, suggestHeirNames } from './characterGeneration';
 import {
@@ -1956,7 +1957,7 @@ export function stepAutonomousPolity(campaign: CampaignState): CampaignState {
     },
   };
 
-  return stepSwarmSimulation(basePolityNext);
+  return stepSwarmSimulation(applyBondedCitizenDividends(basePolityNext));
 }
 
 export function issuePolityDirective(
